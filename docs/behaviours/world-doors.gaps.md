@@ -73,4 +73,13 @@ have no producer in the played loop. No cached row's touch leads into another ar
 `Doors` (with `Passage` and `Door`) derives no serde, and the crate's manifest lists serde only
 as a dev-dependency, so the engine can't hold it as `canonical::model::Model` (MODEL decision
 29). Until it does, saving a doors entry answers `SaveFault::Unsupported(Scope::Doors)`. The
-model asks for serde as a normal dependency; the manifest change is the root's.
+model asks for serde as a normal dependency: the manifest change is an engineer lane's, and the
+derives on the State are the next implementer round's.
+
+### G9. No case compares the held door itself (root, 2026-11-28)
+
+No indexed case compares the held door directly: its doorway against the door the record holds,
+or its dark flag against the two rooms' flags. Its effects are compared (the next room built, the
+arrival, the fades), and planted faults on the door cells, the dark flags and the arrival each
+move 9 to 17 played runs. The return-fade witness builds its touch from the door the record
+names. A direct comparison of the held door goes to the domain's next round.
