@@ -3,6 +3,7 @@
 //! paused each place from the highest down has its turn, drawing its lines in that order.
 
 use types::room_cell::{ReactingKind, ReactionName, RoomCell};
+use types::serde::{Deserialize, Serialize};
 use types::{Cell, Look, Script};
 
 use crate::cells::{self, RoomCells, offset};
@@ -32,8 +33,14 @@ struct Room<'a> {
 /// How many places there are: 40, numbered 0 to 39 (`Places`).
 pub const PLACE_COUNT: usize = 40;
 
+/// A place's number as it is saved, which loads only through `PlaceNumber::new`.
+#[derive(Deserialize)]
+#[serde(crate = "types::serde", rename = "PlaceNumber")]
+struct SavedPlaceNumber(usize);
+
 /// A place's number, 0 to 39.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(crate = "types::serde", try_from = "SavedPlaceNumber")]
 pub struct PlaceNumber(usize);
 
 impl PlaceNumber {
@@ -51,6 +58,14 @@ impl PlaceNumber {
     #[must_use]
     pub const fn get(self) -> usize {
         self.0
+    }
+}
+
+impl TryFrom<SavedPlaceNumber> for PlaceNumber {
+    type Error = &'static str;
+
+    fn try_from(saved: SavedPlaceNumber) -> Result<Self, Self::Error> {
+        Self::new(saved.0).ok_or("a place's number is 0 to 39")
     }
 }
 
@@ -86,12 +101,31 @@ impl OtherParts {
     }
 }
 
-/// The places, by number: `places.0[n]` is place `n`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// The places, by number: `places.0[n]` is place `n`. They save as a list of the 40 places, and
+/// a saved list of any other length fails to load.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde", into = "Vec<Place>", try_from = "Vec<Place>")]
 pub struct Places(pub [Place; PLACE_COUNT]);
 
+impl From<Places> for Vec<Place> {
+    fn from(places: Places) -> Self {
+        places.0.into()
+    }
+}
+
+impl TryFrom<Vec<Place>> for Places {
+    type Error = &'static str;
+
+    fn try_from(saved: Vec<Place>) -> Result<Self, Self::Error> {
+        <[Place; PLACE_COUNT]>::try_from(saved)
+            .map(Self)
+            .map_err(|_| "the places are 40, numbered 0 to 39")
+    }
+}
+
 /// What a place holds (spec §1).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub enum Place {
     /// Nothing: a start may take it.
     Free,
@@ -106,7 +140,8 @@ pub enum Place {
 }
 
 /// A running reaction (spec §1).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub struct Running {
     /// The name of the imported reaction it runs.
     pub reaction: ReactionName,
@@ -125,7 +160,8 @@ pub struct Running {
 }
 
 /// A scroll cell's reaction (`ScrollCells`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub struct ScrollReaction {
     /// Its cell.
     pub cell: Cell,
@@ -136,7 +172,8 @@ pub struct ScrollReaction {
 }
 
 /// Whether a scroll reaction's touch waits for the run.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub enum Touched {
     /// No touch waits.
     No,

@@ -1,6 +1,7 @@
 //! What the frame and the room's start give the model (spec §1.3).
 
 use types::room_cell::StandInWay;
+use types::serde::{Deserialize, Serialize};
 use types::{Cell, HitBy, Point, Screen, ScreenKind, Way};
 
 /// One of the frame's requests (spec §1.3), answered in the frame's order.
@@ -73,7 +74,8 @@ impl Placement {
 }
 
 /// A screen a scroll reaction changes, and the kind it takes (`ScrollCells`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub struct ScreenChange {
     /// The screen.
     pub screen: Screen,

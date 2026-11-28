@@ -3,13 +3,25 @@
 //! `BelowTheRoom`). A scroll cell's run sets them (`ScrollCells`) and a room's start gives them
 //! their kinds (`RoomStart`).
 
+use types::serde::{Deserialize, Serialize};
 use types::{Screen, ScreenKind};
 
 /// How many screens the room holds, its own and the run after them: 50.
 pub const SCREEN_COUNT: usize = 50;
 
+/// The room's size in screens as it is saved, which loads only through `ScreensSize::new`.
+#[derive(Deserialize)]
+#[serde(crate = "types::serde", rename = "ScreensSize")]
+struct SavedScreensSize {
+    /// Screens across.
+    across: u8,
+    /// Screens down.
+    down: u8,
+}
+
 /// The room's size in screens: `across` by `down`, each 1 or more, at most 50 screens.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde", try_from = "SavedScreensSize")]
 pub struct ScreensSize {
     /// Screens across, 1 or more.
     across: u8,
@@ -43,13 +55,60 @@ impl ScreensSize {
     }
 }
 
+impl TryFrom<SavedScreensSize> for ScreensSize {
+    type Error = &'static str;
+
+    fn try_from(saved: SavedScreensSize) -> Result<Self, Self::Error> {
+        Self::new(saved.across, saved.down)
+            .ok_or("a room is 1 or more screens across and down, at most 50 screens")
+    }
+}
+
+/// The room's screens as they are saved: its size, and its 50 screens' kinds as a list, which
+/// loads only when it holds 50.
+#[derive(Serialize, Deserialize)]
+#[serde(crate = "types::serde", rename = "Screens")]
+struct SavedScreens {
+    /// The room's size in screens.
+    size: ScreensSize,
+    /// The 50 screens' kinds.
+    kinds: Vec<ScreenKind>,
+}
+
 /// The room's 50 screens, and the size of its own grid among them.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    crate = "types::serde",
+    into = "SavedScreens",
+    try_from = "SavedScreens"
+)]
 pub struct Screens {
     /// The room's size in screens.
     pub size: ScreensSize,
     /// The 50 screens' kinds: the room's own row by row, then the run after them.
     pub kinds: [ScreenKind; SCREEN_COUNT],
+}
+
+impl From<Screens> for SavedScreens {
+    fn from(screens: Screens) -> Self {
+        Self {
+            size: screens.size,
+            kinds: screens.kinds.into(),
+        }
+    }
+}
+
+impl TryFrom<SavedScreens> for Screens {
+    type Error = &'static str;
+
+    fn try_from(saved: SavedScreens) -> Result<Self, Self::Error> {
+        let kinds = <[ScreenKind; SCREEN_COUNT]>::try_from(saved.kinds)
+            .map_err(|_| "a room holds 50 screens")?;
+        Ok(Self {
+            size: saved.size,
+            kinds,
+        })
+    }
 }
 
 /// The room's screens as a room starts (spec §1.3, `RoomStart`).

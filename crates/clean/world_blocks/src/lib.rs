@@ -21,9 +21,10 @@
 //! screens back. Her motion asks `RoomCells::meets` what she meets of each cell of a span of her
 //! body (`WhatHerMotionMeets`).
 //!
-//! The room's cells and content save and load with serde, which they reach through
+//! The `State` and the room's content save and load with serde, which they reach through
 //! `types::serde`; a saved form loads only through its constructor's check, so a load never
-//! admits a value the constructor would refuse.
+//! admits a value the constructor would refuse. The 40 places and the 50 screens' kinds save as
+//! lists, and a list of any other length fails to load.
 
 mod catalogue;
 mod cells;
