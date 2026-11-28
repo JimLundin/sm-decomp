@@ -340,8 +340,8 @@ Cells: phase, frames of work, next phase
   of a screen across the way she leaves.
 - params: none.
 - switch: Fixed.
-- `Squaring`, the arrival not yet taken → the held door's doorway's arrival is taken and held; the line
-  effects' objects are let go (`LeaveRoom`) [reading]
+- `Squaring`, the arrival not yet taken → the held door's doorway's arrival is taken and held;
+  the line effects' objects are let go (`LeaveRoom`) [reading]
 - `Squaring`, the way `Left` or `Right`: the view's y on a screen's edge (`y mod 256` = 0) →
   `BeforeTheSlide(0)`, the view stays [square-done, touch-passing]
 - `Squaring`, the way `Left` or `Right`, `y mod 256` 128 or more → y + 1, it stays

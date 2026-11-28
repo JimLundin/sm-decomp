@@ -319,11 +319,11 @@ palette 4 colour 4).
 - **Looks reach doors.** The near-wall test and pose fit's looks run the same door reactions; the
   collision direction Fh they set reaches only the special blocks' starts. So a look into a door
   to a doorway starts a passage, as a move's touch does.
-- **The 18 recorded touches.** `tools/touches.py` (in `$TEMP/collab/world-doors-1022-notes`) finds
-  every frame where game state goes from 8 to 9 over the cached rows and lists the door blocks
-  her box touches or borders: 18 touches, each beside one door's column of four cells, all with
-  one BTS, the BTS `078F` took. The model's door is the record's on 18 of 18; a do-nothing model,
-  which starts no passage, on 0.
+- **The 18 recorded touches.** The observer's notes script touches.py (in
+  `$TEMP/collab/world-doors-1022-notes`) finds every frame where game state goes from 8 to 9 over
+  the cached rows and lists the door blocks her box touches or borders: 18 touches, each beside
+  one door's column of four cells, all with one BTS, the BTS `078F` took. The model's door is the
+  record's on 18 of 18; a do-nothing model, which starts no passage, on 0.
 
 ## The harness (for the integrator)
 
