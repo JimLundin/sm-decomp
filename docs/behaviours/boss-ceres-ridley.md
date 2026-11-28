@@ -728,8 +728,10 @@ positions in hex, as part 1 does.
 - switch: Fixed.
 - Phase `Slammed` or `Locked` → drawn with Ridley [R-slam-last, R-locked]
 - Any other phase → Ridley doesn't draw it [R-slam-start, R-released]
-- So on the frame it is shut both the framework and Ridley draw it; from the next, he alone.
-  Where his picture puts it, and how the shake moves it, are §23's (`DoorWithHim`).
+- So from the frame after it is shut, he draws it and the framework no longer does. On the
+  frame it is shut the framework draws it, and before his fight his picture, made during his
+  turn, still reads it as it was before (§23, `PictureOrder`). Where his picture puts it, and
+  how the shake moves it, are §23's (`DoorWithHim`).
 - checked: oracle (every run in the cached rows).
 
 ### GetawayWalls
@@ -2309,7 +2311,7 @@ FP-rise, FP-hop-picture, FP-order-late]
 Within the early parts, the tip precedes the links in order back to the body,
 and wings follow. When the baby and attached door use the same draw
 opportunity, baby precedes door. In the layered room pass, the existing
-Samus and weapon slots precede Ridley's body on layer 5. The late baby and
+Samus and weapon slots precede Ridley's body. The late baby and
 door follow all those layers. The renderer advances the cursor by actual
 encoded pieces in this order. Changes in Samus's visible pieces can move
 the door even on otherwise identical Ridley looks. Clipped pieces follow
@@ -2716,13 +2718,15 @@ pieces drawn earlier show in front of later ones.
 
 **What this part reads and leaves.** It reads what §§12 to 21 give his picture: his look and
 position and the baby's (§12.4), his tail and wings (`FightParts`), the place of the baby and
-the door in the order (`FightPictureOrder`), and the doors drawn with him (`DrawnWithRidley`).
-It reads the view (the room's camera, world-camera) and the shake's frames left (R3). The
-figures are imported content (AF3): for each figure, its pieces, each with its offset from the
-figure's place, its size and its look (tile, flips, priority). Left to others: how many slots
+the door in the order (`FightPictureOrder`), and the actor right after him, his room's door,
+with whether it is drawn with him (`DrawnWithRidley`) before and after its turn. It reads the
+view (the room's camera, world-camera) before and after this frame's scroll, the shake's frames
+left (R3), and his own shake and run count (the enemy framework, C1). The figures are imported
+content (AF3): for each figure, its pieces, each with its offset from the figure's place, its
+size, its look (tile, flips, priority) and its own palette. Left to others: how many slots
 the sprite table has and which slot each piece takes (the sprite budget, 23.1); writing each
 piece's bytes at that slot (exact encoding); Samus's picture and her shots' (samus-appearance,
-weapons-projectiles); where the room's other actor layers fall in the frame (23.1).
+weapons-projectiles); where the room's other pictures fall in the frame (23.1).
 
 **What it replaces.** The order and clip game applies to his picture today: the sequence of
 the tail, wings, baby, door and body around Samus's picture; the seven links' figures; the
@@ -2732,9 +2736,11 @@ top-edge clip; the door's shake, park and colours; and the colour rows his colou
 
 His picture is a sequence of draws, in the order this part gives. Each draw is a figure's
 pieces in the figure's own order, each piece with its place on the screen (x and y: px,
-signed) or parked (below), its look (content), its palette and
-the draw's placing. The screen has eight palettes for pieces, the piece palettes 0 to 7, and
-eight for the backgrounds, the background palettes 0 to 7. The sprite budget
+signed) or parked (below), its look and size (content, passed through), its palette and
+the draw's placing. A piece's palette is its own content palette in the baby's draw; every
+other draw replaces it with the palette `PartPalettes` gives. The screen has eight palettes for
+pieces, the piece palettes 0 to 7, and eight for the backgrounds, the background palettes 0
+to 7. The sprite budget
 (game-sprite-budget, #1012) reads each draw's placing and its count of pieces, and gives
 each piece its slot. Its placings, alphabetically: `Capped` (the draw stops when the table
 fills), `Lone` (one sprite by itself) and `Wrapping` (the draw runs on from the table's first
@@ -2745,20 +2751,32 @@ slot past its end). This part uses two:
 A parked piece takes its slot and shows nothing: the budget counts it like any other. A piece
 left out takes no slot. A draw whose pieces are all left out stays in the sequence, with none.
 
-The picture comes in three groups, in this order: the **early** draws, before the room's actor
-layers; the **body**, on actor layer 5 of the room's eight (0 to 7); the **late** draws, after
-the last actor layer. Samus and her shots draw among the room's layers before layer 5.
-Where the layers fall in the frame, and the order of the other actors' draws among them, are
-the frame's drawing order's (#1013, #1025), not this part's. This part says which of its draws
-go in each group and their order within it.
+The picture comes in three groups, in this order:
+- the **early** draws, made during his own turn: before the pictures of Samus, her shots and the
+  room's other actors;
+- the **body**, after Samus's picture and her shots' pictures;
+- the **late** draws, after every other actor's picture and the body.
+
+Where the rest of the room's pictures fall around the body, and the order of the other actors'
+draws, are the frame's drawing order's (#1013, #1025), not this part's. This part says which of
+its draws go in each group and their order within it.
+
+The early draws are made during his turn, before the door's turn and before the view scrolls
+this frame. So they read the view before this frame's scroll, and the door as its last turn left
+it. The body and the late draws come after every turn and the scroll: they read the view after
+the scroll, and the door as its turn this frame leaves it.
 
 | Quantity | Type and units | Read by |
 | --- | --- | --- |
-| the view | x, y: px, 16-bit: the room's camera as the picture is drawn | `TopEdgeClip`, `BodyParts` |
-| the shake's frames left | frames, 0 to 65,535: the shake under way after the actors' turns (§22.3), before the quake counts this frame | `DoorWithHim` |
-| a figure | content: its pieces in order, each with an x offset (−256 to 255, stored as a word from 0 to 511), a y offset (−128 to 127), a size (small or large) and a look | every entry |
+| the view before the scroll | x, y: px, 16-bit: the room's camera as this frame's turns run, before it scrolls | `TopEdgeClip` (the early draws) |
+| the view | x, y: px, 16-bit: the room's camera after this frame's scroll | `TopEdgeClip` (the late draws), `BodyParts` |
+| the actor after him | his room's door, when the actor right after him is a door: its position, and whether it is drawn with him (`DrawnWithRidley`) before its turn this frame and after it | `PictureOrder`, `DoorWithHim` |
+| his own shake | frames left, 0 to 64, as the framework holds it when his body is drawn (C1, which the quake starts, R3), and his run count, the framework's count of his turns | `BodyParts` |
+| the shake's frames left | frames, 0 to 65,535: for a late door, the shake under way after the actors' turns (§22.3), before the quake counts this frame; for an early door, as his turn finds it | `DoorWithHim` |
+| a figure | content: its pieces in order, each with an x offset (−256 to 255, stored as a word from 0 to 511), a y offset (−128 to 127), a size (small or large), a look and a palette (0 to 7) | every entry |
 | a body figure | content: its parts in order, each with an offset (x, y: px, signed) and its pieces as a figure's | `BodyParts` |
 | his picture | the early draws, the body draw and the late draws, each a draw as above | output: the sprite budget, then exact encoding |
+| his shake after the draw | frames left, one fewer than before, when his body was drawn with frames left over 0 | output: the enemy framework (C1) |
 
 ### PictureOrder
 - kind: mechanic.
@@ -2771,22 +2789,31 @@ go in each group and their order within it.
 - Wings (`FightParts`) → one early draw after the tail's [RP-order-parts, RP-order-late,
   RP-recorded-fight]
 - The baby and the door before the room layers (`FightPictureOrder` `Before`) → after the tail
-  and wings, the baby's draw, if it is drawn, then the door's, if one is drawn with him
-  (`DoorWithHim`), as early draws [RP-order-early, RP-recorded-waiting]
-- The baby and the door placed behind the room layers (`After`) → the same two draws, baby first, as
-  the late draws [RP-order-late, RP-recorded-fight, RP-recorded-getaway]
-- His look drawn (§12.4) → the body draw, on actor layer 5 (`BodyParts`) [RP-order-early,
-  RP-order-late, RP-recorded-fight]
+  and wings, the baby's draw, if it is drawn, then the door's, if the actor after him is drawn
+  with him before its turn (`DoorWithHim`), as early draws [RP-order-early, RP-recorded-waiting,
+  RP-door-slam, RP-recorded-slam]
+- The baby and the door placed behind the room layers (`After`) → the same two draws, baby
+  first, as the late draws; the door's if the actor after him is drawn with him after its turn
+  [RP-order-late, RP-recorded-fight, RP-recorded-getaway, RP-door-late-reads-after,
+  RP-door-let-go, RP-recorded-released]
+- His look drawn (§12.4) → the body draw, after Samus's picture and her shots' and before the
+  late draws (`BodyParts`) [RP-order-early, RP-order-late, RP-recorded-fight]
+- The tail, the wings and an early baby → placed from the view before this frame's scroll; the
+  body and the late baby → from the view after it [RP-early-view]
 - No tail, no wings, no baby, no door, or no look → no draw for it; the others keep their
   order [RP-order-parts, RP-recorded-waiting, RP-recorded-getaway, RP-recorded-released]
 - So when the table fills during the late draws, the door loses its pieces first, and a change
   in the count of Samus's pieces moves the door to other slots though nothing of Ridley changed.
+- So on the frame his door is shut, before his fight, he doesn't draw it: the room draws it
+  (§12, `DrawnWithRidley`), and he draws it from the next frame on.
 - checked: oracle (`chain-any-0006-E0B5` cuts 7, 682, 702, 1158 and 1586, the slots each draw
-  takes); constructed.
+  takes; `chain-any-0005-E06B` cut 310, the frame the door is shut). The view never moves on a
+  frame his room's actors run in the cached rows, so the two views are constructed.
 
 ### TailFigures
 - kind: mechanic.
-- summary: the tail's tip shows its turn, and the links grow thicker toward his body.
+- summary: the tail's tip shows its turn, the links grow thicker toward his body, and the wings
+  show their beat.
 - params: none.
 - switch: Fixed.
 - The first place (the tip) → the tip's figure for the tip's look (`TailTipLook`, 0 to 15)
@@ -2794,6 +2821,8 @@ go in each group and their order within it.
 - The second and third places → the outer link's figure [RP-tail-figures]
 - The fourth and fifth → the middle link's figure [RP-tail-figures]
 - The sixth and seventh → the base link's figure [RP-tail-figures]
+- The wings → the wing figure for `FightParts`' facing and beat (content) [RP-clip-wrap,
+  RP-order-late]
 - checked: oracle (as `FightParts`, the prepared tail's pieces); constructed.
 
 The link figures are listed alphabetically: `Base`, `Middle`, `Outer`. The tip figures are
@@ -2824,6 +2853,12 @@ numbered as the tip's look.
 - switch: Fixed.
 - His look at position `p` → the body figure of that look, placed at `p − view` on
   each axis, 16-bit wrapping, read signed [RP-body, RP-body-cull]
+- His own shake with frames left over 0 → the body's place moves one pixel left when his run
+  count mod 4 is 2 or 3, one pixel right when it is 0 or 1, before its parts are placed; the
+  draw spends one of the frames left. With none left → it stays [RP-body-jitter-left,
+  RP-body-jitter-right, RP-body-still]
+- His shake moves the body alone: the tail, the wings, the baby and the door stay where their
+  own entries put them [RP-body-jitter-left]
 - A part → it is placed at the body's place plus the part's offset. Either axis outside −128 to
   383 → the part is left out, with all its pieces: they take no slot [RP-body-cull, RP-body-gone]
 - A piece of a kept part → x is the part's x plus its x offset, y the part's y plus its y
@@ -2832,7 +2867,8 @@ numbered as the tip's look.
   x word reaching 65,536 or more → y is one line lower [RP-body-carry]
 - A piece with y from 0 to 255 → drawn there; any other y → parked: drawn on line 240, below
   the picture, keeping its slot [RP-body-hidden]
-- checked: original only for the carry; constructed.
+- checked: original only for the carry and his shake (on every cached cut where his shake
+  runs he is above the room, at y −192); constructed.
 
 ### PartPalettes
 - kind: mechanic.
@@ -2846,11 +2882,13 @@ numbered as the tip's look.
 - `Hurt` → they take piece palette 0, the hurt palette [RP-hurt]
 - No parts this run (no `FightParts`) → the body takes piece palette 7 [RP-order-early,
   RP-recorded-waiting]
-- The baby → its figure's own palette (content) [RP-order-early, RP-order-late]
+- The baby → each piece keeps its own content palette [RP-order-early, RP-order-late,
+  RP-hurt]
 - The door drawn with him → piece palette 2, the `Own` palette of the door of his room
   (`TheDoorsColours`) [RP-door-still, RP-recorded-door-shift-1]
-- checked: oracle (the part colours, as `FightParts`; the door's pieces at every cut it is drawn
-  with him); constructed.
+- checked: oracle (the part colours, as `FightParts`; the body's palette taken from them agrees
+  with the room's own choice when it draws him on all 1,113 cuts of his fight in
+  `chain-any-0006-E0B5`; the door's pieces at every cut it is drawn with him); constructed.
 
 ### DoorWithHim
 - kind: mechanic and quirk.
@@ -2858,8 +2896,8 @@ numbered as the tip's look.
   and parks the pieces it can't show.
 - params: the shifts, −4 px and −1 px.
 - switch: Fixed.
-- The doors drawn with him (`DrawnWithRidley`) → only the first in the room's order is drawn
-  [RP-door-first]
+- The door he draws is the actor right after him, his room's door: the room's content places
+  it there (§22, `ActorsArrive`). Another actor after him, or none → no door [RP-order-parts]
 - The door at room position `(x, y)` → its figure is placed at `x` plus the shift, and
   line `y mod 256`, on the screen: the view doesn't move it [RP-door-still, RP-door-view,
   RP-recorded-door-still]
@@ -2896,9 +2934,11 @@ numbered as the tip's look.
 
 ### 23.2 Order that matters
 
-The picture reads the actors' turns as they leave them, so it shows the door's phase and
-Ridley's look after their turns this frame (§22). It reads the shake's frames left after
-the turns and before the quake counts this frame: a shake started this frame is in it.
-Within a draw, the pieces come in the figure's order. The early draws come before Samus's,
-the body after hers, the late draws after every actor layer. Every order here is in the
-vectors' `after` tables.
+The early draws are made during his turn: they read his tail, wings and baby as his turn
+leaves them, the door as its last turn left it, the view before this frame's scroll, and the
+shake's frames left as his turn finds them. The body and the late draws read every actor as
+the turns leave it (§22), the view after the scroll, and the shake's frames left after the
+turns and before the quake counts this frame: a shake started this frame is in it. Within a
+draw, the pieces come in the figure's order. The early draws come before Samus's picture, the
+body after hers and her shots', and the late draws after every other picture of the room. Every
+order here is in the vectors' `after` tables.
