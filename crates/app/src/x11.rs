@@ -33,6 +33,17 @@ pub struct X {
     pub setup: Setup,
 }
 
+/// An X error packet as an error.
+fn x_error(packet: &[u8]) -> io::Error {
+    let byte = |at: usize| packet.get(at).copied().unwrap_or(0);
+    fault(&format!(
+        "X error {} on request {}.{}",
+        byte(1),
+        byte(10),
+        u16::from_le_bytes([byte(8), byte(9)])
+    ))
+}
+
 impl X {
     /// Connect to `$DISPLAY` over its local socket, authorized by `$XAUTHORITY` if it names a
     /// cookie for this host.
@@ -177,11 +188,19 @@ impl X {
         loop {
             if let Some((reply, _)) = self.connection.poll_for_reply_or_error(sequence) {
                 if reply.first() == Some(&0) {
-                    return Err(fault(&format!("X error {:?}", reply.get(..4))));
+                    return Err(x_error(&reply));
                 }
                 return Ok(reply);
             }
             self.pump(true)?;
+        }
+    }
+
+    /// The next event, or the error of a request that has no reply, as an error.
+    fn queued(&mut self) -> io::Result<Option<Vec<u8>>> {
+        match self.connection.poll_for_event_with_sequence() {
+            Some((event, _)) if event.first() == Some(&0) => Err(x_error(&event)),
+            queued => Ok(queued.map(|(event, _)| event)),
         }
     }
 
@@ -191,7 +210,7 @@ impl X {
     /// The connection's I/O error, or an error the X server reports.
     pub fn event(&mut self) -> io::Result<Option<Vec<u8>>> {
         loop {
-            if let Some((event, _)) = self.connection.poll_for_event_with_sequence() {
+            if let Some(event) = self.queued()? {
                 return Ok(Some(event));
             }
             if !self.pump(false)? {
@@ -206,7 +225,7 @@ impl X {
     /// The connection's I/O error, or an error the X server reports.
     pub fn wait_event(&mut self) -> io::Result<Vec<u8>> {
         loop {
-            if let Some((event, _)) = self.connection.poll_for_event_with_sequence() {
+            if let Some(event) = self.queued()? {
                 return Ok(event);
             }
             self.pump(true)?;
