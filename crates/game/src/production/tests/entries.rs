@@ -83,10 +83,9 @@ fn camera_at(x: u16) -> world_camera::Camera {
         x: types::px(Wrapping(x)),
         y: types::px(Wrapping(0)),
     };
-    world_camera::Camera::restore(
+    world_camera::Camera::initialise(
         world_camera::ViewPosition(at),
         world_camera::RememberedPosition(at),
-        types::VerticalFraction(0),
     )
 }
 

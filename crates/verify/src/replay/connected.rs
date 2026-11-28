@@ -4,7 +4,7 @@ use super::{appearance, camera, compare::Observation, data_failure, movement, re
 use crate::lock::Sha256;
 use game::production::connected::{
     self,
-    inputs::{Activity, CameraInputs, Lead, Screen},
+    inputs::{Activity, CameraFrame, CameraInputs, Lead, Screen},
 };
 use serde::Deserialize;
 use std::{collections::BTreeMap, path::Path};
@@ -81,18 +81,31 @@ fn camera_input(bytes: &[u8]) -> Result<CameraInputs, Outcome> {
             _ => Screen::Open,
         })
         .collect();
-    let lead = match word(bytes, 0x0941)? {
+    Ok(CameraInputs {
+        screens,
+        size: [word(bytes, 0x07a9)?, word(bytes, 0x07ab)?],
+        heights: [word(bytes, 0x07ad)?, word(bytes, 0x07af)?],
+    })
+}
+
+fn lead(bytes: &[u8]) -> Result<Lead, Outcome> {
+    Ok(match word(bytes, 0x0941)? {
         0 => Lead::Ahead,
         2 => Lead::Near,
         4 => Lead::Left,
         6 => Lead::Right,
         _ => return Err(data_failure(None, "connected camera lead")),
-    };
-    Ok(CameraInputs {
-        screens,
-        size: [word(bytes, 0x07a9)?, word(bytes, 0x07ab)?],
-        heights: [word(bytes, 0x07ad)?, word(bytes, 0x07af)?],
-        lead,
+    })
+}
+
+/// The camera's inputs whose producers aren't integrated, as the records show them between
+/// `before` and `after`, two images of one frame, with their owners and timing unproved: time
+/// stopped at `after`, and a lead set where `0941` changed between them.
+pub(super) fn camera_frame(before: &[u8], after: &[u8]) -> Result<CameraFrame, Outcome> {
+    let changed = word(before, 0x0941)? != word(after, 0x0941)?;
+    Ok(CameraFrame {
+        time_stopped: word(after, 0x0a78)? != 0,
+        lead_set: changed.then(|| lead(after)).transpose()?,
     })
 }
 
@@ -182,6 +195,8 @@ fn step(
         charge: appearance::charge(animation)?,
         geometry: borrowed.world,
         camera: camera_input(cam)?,
+        // Her motion's opportunity comes before the enemies run, and the camera's after.
+        camera_frame: camera_frame(motion, cam)?,
         activity: Activity::Inactive,
     })
 }
@@ -218,6 +233,7 @@ pub(super) fn held_inputs(
         activities,
         geometry,
         camera,
+        camera_frame(seed, seed)?,
     ))
 }
 
@@ -243,6 +259,7 @@ impl AppearanceInputs {
         activities: types::Set<samus_appearance::Activity>,
         geometry: game::production::world::MovementWorld,
         camera: CameraInputs,
+        camera_frame: CameraFrame,
     ) -> connected::inputs::Inputs {
         connected::inputs::Inputs {
             held: types::Buttons::default(),
@@ -258,6 +275,7 @@ impl AppearanceInputs {
             charge: self.charge,
             geometry,
             camera,
+            camera_frame,
             activity: Activity::Inactive,
         }
     }

@@ -426,7 +426,7 @@ impl State {
         her.publish_suit_colours(&mut palette);
         let mut samus = her.samus;
         let pad_and_cover = self.station.pad(&mut samus, rules);
-        let camera = self.followed(&room, &her, &samus, rules);
+        let camera = self.followed(&room, &her, &samus, inputs.camera_frame, rules);
         let draw_at = passing.work_begun.then_some(inputs.parity);
         let body = self.ordinary_fight_body(&her, health, camera.position(), draw_at, content)?;
         let hud = warning::countdown_input(hud, enemies.warning.as_ref())?;
@@ -718,6 +718,8 @@ impl State {
         self.samus.movement.0 = moved;
         self.samus.last_draw_jump.0 = last_draw_jump;
         self.apply_passage_view(content, view, seen, exports.report.layer_2);
+        self.camera.0 =
+            camera::passage_lead(self.camera.0, exports.report.call, inputs.camera_frame);
         self.palette = palette;
         self.prepare_room_palette(passing.publishes);
         self.frame = self.frame.after(exports.report.finishing, random);

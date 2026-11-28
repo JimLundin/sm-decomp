@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::production::animation::AppearanceContent;
-use crate::production::connected::inputs::{CameraInputs, Lead, Screen};
+use crate::production::connected::inputs::{CameraFrame, CameraInputs, Screen};
 use crate::production::content::MovementContent;
 use crate::production::room_loading::Rooms;
 use crate::production::tests::{empty_world, fixtures};
@@ -42,13 +42,12 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             appearance: Model(samus_appearance::AppearanceState::INITIAL),
             figure: Model(figure()),
         },
-        camera: Model(world_camera::Camera::restore(
+        camera: Model(world_camera::Camera::initialise(
             ViewPosition(Pair {
                 x: Wrapping(0),
                 y: Wrapping(0),
             }),
             RememberedPosition(her),
-            types::VerticalFraction(0),
         )),
         progress: run_progress::Progress::default(),
         passage: passage::State {
@@ -144,7 +143,10 @@ pub(super) fn inputs(held: types::Buttons) -> Inputs {
             screens: vec![Screen::Open; 4],
             size: [2, 2],
             heights: [112, 128],
-            lead: Lead::Ahead,
+        },
+        camera_frame: CameraFrame {
+            time_stopped: false,
+            lead_set: None,
         },
         activity: crate::production::connected::inputs::Activity::Inactive,
     }

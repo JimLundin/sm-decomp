@@ -269,6 +269,7 @@ impl State {
             &samus,
             &outcome,
             &input.camera,
+            input.camera_frame,
             rules.camera.get(),
         )?;
 

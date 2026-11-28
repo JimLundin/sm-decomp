@@ -2,7 +2,7 @@
 
 use super::connected::{
     Fault,
-    inputs::{CameraInputs, Lead, Screen},
+    inputs::{CameraFrame, CameraInputs, Lead, Screen},
 };
 use core::num::Wrapping;
 use types::Parts;
@@ -22,6 +22,7 @@ pub(super) fn follow(
     current: &samus_movement::Samus,
     outputs: &samus_movement::Outcome,
     input: &CameraInputs,
+    input_frame: CameraFrame,
     rules: &world_camera::Rules,
 ) -> Result<(), Fault> {
     if camera.seen() != previous.position {
@@ -53,64 +54,48 @@ pub(super) fn follow(
     let frame = world_camera::Frame {
         samus: completed_samus(current, outputs),
         room: &room,
-        lead: match input.lead {
-            Lead::Ahead => world_camera::LeadSetting::Ahead,
-            Lead::Left => world_camera::LeadSetting::KeepLeft,
-            Lead::Right => world_camera::LeadSetting::KeepRight,
-            Lead::Near => world_camera::LeadSetting::Near,
-        },
-        time_stopped: false,
+        // The connected loop's frames build no room: its inputs hold one room throughout.
+        lead: lead_changes(false, input_frame),
+        time_stopped: input_frame.time_stopped,
     };
     step(camera, rules, &frame);
     Ok(())
 }
 
+/// What changes the camera's lead setting on a frame: `room_built` when the frame builds a room,
+/// and the lead the scoped case observes a boss set.
+pub(super) fn lead_changes(room_built: bool, frame: CameraFrame) -> world_camera::LeadChanges {
+    world_camera::LeadChanges {
+        room_built,
+        boss_sets: frame.lead_set.map(|lead| match lead {
+            Lead::Ahead => world_camera::LeadSetting::Ahead,
+            Lead::Left => world_camera::LeadSetting::KeepLeft,
+            Lead::Right => world_camera::LeadSetting::KeepRight,
+            Lead::Near => world_camera::LeadSetting::Near,
+        }),
+    }
+}
+
+/// What the camera reads of her on a frame her motion runs: `current` as the frame leaves her,
+/// and her motion's `outputs`.
 pub(super) fn completed_samus(
     current: &samus_movement::Samus,
     outputs: &samus_movement::Outcome,
 ) -> world_camera::Samus {
     world_camera::Samus {
         position: current.position,
-        placed: outputs
-            .placed
-            .map(|placed| types::PlacementY(placed.pixel().0)),
         facing: current.pose.facing,
-        backwards: backwards(current, outputs.skidding),
-        rising: outputs.rising,
-    }
-}
-
-/// World-camera §1.3's going backwards: she skids or moonwalks, or is in exactly one of a hit's
-/// push and the backward leap. The leap keeps her facing as she travels against it, and while the
-/// push still moves her the two turn the lead round twice.
-fn backwards(current: &samus_movement::Samus, skidding: bool) -> bool {
-    skidding
-        || current.pose.action == types::Action::Moonwalking
-        || (current.knockback.push.is_some() != (current.pose.action == types::Action::Leaping))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::backwards;
-    use crate::production::tests::fixtures;
-    use samus_movement::Push;
-    use types::Action;
-
-    /// Her, not skidding, in `action` with `push` under way.
-    fn goes_backwards(action: Action, push: Option<Push>) -> bool {
-        let mut samus = fixtures::samus();
-        samus.pose.action = action;
-        samus.knockback.push = push;
-        backwards(&samus, false)
-    }
-
-    /// The push and the leap each turn the lead round; together they cancel, so the camera reads
-    /// exactly one of them as going backwards (world-camera §1.3, `LeadingHer`).
-    #[test]
-    fn exactly_one_of_the_push_and_the_leap_goes_backwards() {
-        assert!(!goes_backwards(Action::Leaping, Some(Push::Up)));
-        assert!(goes_backwards(Action::Leaping, None));
-        assert!(goes_backwards(Action::Recoiling, Some(Push::Up)));
-        assert!(!goes_backwards(Action::Falling, None));
+        motion: world_camera::Motion::Runs(world_camera::MotionOutputs {
+            placed: outputs
+                .placed
+                .map(|placed| types::PlacementY(placed.pixel().0)),
+            turns: world_camera::TurnsRound {
+                skid: outputs.skidding,
+                moonwalk: current.pose.action == types::Action::Moonwalking,
+                push: current.knockback.push.is_some(),
+            },
+            leap: current.pose.action == types::Action::Leaping,
+            rising: outputs.rising,
+        }),
     }
 }

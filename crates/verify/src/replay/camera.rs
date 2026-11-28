@@ -4,7 +4,8 @@ use super::{compare::Observation, data_failure, result::Outcome};
 use core::num::Wrapping;
 use types::{Facing, Pair, Parts, ScreenKind, VerticalFraction, fixed};
 use world_camera::{
-    Camera, Frame, Heights, LeadSetting, RememberedPosition, Room, Samus, ViewPosition,
+    Camera, Frame, Heights, LeadChanges, LeadSetting, Motion, MotionOutputs, Reading,
+    RememberedPosition, Room, Samus, TurnsRound, ViewPosition,
 };
 
 pub struct Content;
@@ -32,6 +33,42 @@ fn position(wram: &[u8], x: usize, y: usize) -> Result<types::Position, Outcome>
     })
 }
 
+/// The lead setting `0941` holds.
+fn lead(wram: &[u8]) -> Result<LeadSetting, Outcome> {
+    Ok(match word(wram, 0x0941)? {
+        0 => LeadSetting::Ahead,
+        2 => LeadSetting::Near,
+        4 => LeadSetting::KeepLeft,
+        6 => LeadSetting::KeepRight,
+        _ => return Err(data_failure(None, "camera lead observation")),
+    })
+}
+
+/// Her motion's outputs as the scroll reads them. `0A1E` already holds the way she travels in her
+/// backward leap, and the facing read from it, so the leap's own turn is in that facing.
+fn outputs(wram: &[u8]) -> Result<MotionOutputs, Outcome> {
+    Ok(MotionOutputs {
+        placed: None,
+        turns: TurnsRound {
+            skid: word(wram, 0x0b4a)? == 1,
+            moonwalk: word(wram, 0x0a1e)?.to_le_bytes()[1] == 0x10,
+            push: word(wram, 0x0a52)? != 0,
+        },
+        leap: false,
+        rising: word(wram, 0x0b36)? == 1,
+    })
+}
+
+/// How the scroll last read her, from the words it reads as they stand.
+fn reading(wram: &[u8]) -> Result<Reading, Outcome> {
+    let outputs = outputs(wram)?;
+    let turns = outputs.turns;
+    Ok(Reading {
+        backwards: turns.skid || turns.moonwalk || turns.push,
+        rising: outputs.rising,
+    })
+}
+
 pub fn seed(wram: &[u8], _content: &Content) -> Result<Camera, Outcome> {
     Ok(Camera::restore(
         ViewPosition(Pair {
@@ -40,13 +77,14 @@ pub fn seed(wram: &[u8], _content: &Content) -> Result<Camera, Outcome> {
         }),
         RememberedPosition(position(wram, 0x0b10, 0x0b14)?),
         VerticalFraction(word(wram, 0x0da8)?),
+        lead(wram)?,
+        reading(wram)?,
     ))
 }
 
 pub struct OwnedInput {
     room: Room,
     samus: Samus,
-    lead: LeadSetting,
     time_stopped: bool,
 }
 impl OwnedInput {
@@ -54,7 +92,8 @@ impl OwnedInput {
         Frame {
             room: &self.room,
             samus: self.samus,
-            lead: self.lead,
+            // `validate_step` holds `0941` and the room unchanged across the step.
+            lead: LeadChanges::NONE,
             time_stopped: self.time_stopped,
         }
     }
@@ -105,13 +144,6 @@ pub fn input(prior: &[u8], _content: &Content) -> Result<OwnedInput, Outcome> {
         8 => Facing::Right,
         _ => return Err(data_failure(None, "camera facing observation")),
     };
-    let lead = match word(prior, 0x0941)? {
-        0 => LeadSetting::Ahead,
-        2 => LeadSetting::Near,
-        4 => LeadSetting::KeepLeft,
-        6 => LeadSetting::KeepRight,
-        _ => return Err(data_failure(None, "camera lead observation")),
-    };
     let room = Room::new(
         screens(prior)?
             .iter()
@@ -135,14 +167,9 @@ pub fn input(prior: &[u8], _content: &Content) -> Result<OwnedInput, Outcome> {
         room,
         samus: Samus {
             position: position(prior, 0x0af6, 0x0afa)?,
-            placed: None,
             facing,
-            backwards: word(prior, 0x0a52)? != 0
-                || word(prior, 0x0a1e)?.to_le_bytes()[1] == 0x10
-                || word(prior, 0x0b4a)? == 1,
-            rising: word(prior, 0x0b36)? == 1,
+            motion: Motion::Runs(outputs(prior)?),
         },
-        lead,
         time_stopped: word(prior, 0x0a78)? != 0,
     })
 }

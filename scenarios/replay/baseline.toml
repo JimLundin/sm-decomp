@@ -289,7 +289,7 @@ observation_sha256 = "2e8cf47b4143cc1c5d21cc4cdbbcd1b833e83a66f970fa8ceddd5efa93
 id = "connected-ordinary/early-mini-map"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "35cebcb0cd43d76e33310829ad6f440aa1f7bd7df87a1545de30d58870b81b23"
+observation_sha256 = "03e9c6e2f66f4cdcb7b8313c7a0b531475db8e36048b6923ac992db309aec977"
 
 [case.counts]
 cuts = 2

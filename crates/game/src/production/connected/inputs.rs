@@ -13,8 +13,16 @@ pub struct CameraInputs {
     pub size: [u16; 2],
     /// Normal/rising camera aim heights.
     pub heights: [u16; 2],
-    /// Actual current lead selection.
-    pub lead: Lead,
+}
+
+/// What the camera reads each frame from producers that aren't integrated yet: the scoped case
+/// observes them, their owners and timing unproved.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CameraFrame {
+    /// Whether time is stopped (x-ray and the reserve's refill, which have no producer).
+    pub time_stopped: bool,
+    /// The lead a boss sets this frame, if one does (the bosses, which have no producer).
+    pub lead_set: Option<Lead>,
 }
 
 /// Canonical current screen permission, independent of the clean room's content codec.
@@ -28,7 +36,7 @@ pub enum Screen {
     Short,
 }
 
-/// Current ordinary lead selection.
+/// A lead setting a boss sets.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Lead {
     /// Ordinary directional lead.
@@ -76,6 +84,8 @@ pub struct Inputs {
     pub geometry: crate::production::world::MovementWorld,
     /// Current camera room/settings.
     pub camera: CameraInputs,
+    /// This frame's camera inputs from producers outside the engine.
+    pub camera_frame: CameraFrame,
     /// Unsupported clock, interruption, AI/script or foreign writer activity.
     pub activity: Activity,
 }
@@ -85,5 +95,5 @@ pub struct InputsPin;
 impl Pinned for InputsPin {
     type State = Inputs;
     const NAME: &'static str = "production-connected-inputs";
-    const SHAPE: u64 = 0x84da_10f6_fd31_39a8;
+    const SHAPE: u64 = 0xe099_4ca3_5e5b_96aa;
 }

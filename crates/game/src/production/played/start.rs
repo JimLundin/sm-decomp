@@ -69,10 +69,9 @@ impl State {
                 shaft_sound: super::shaft_sound::State::default(),
                 room_tiles: super::room_tiles::ShaftBackground::Pending,
                 samus,
-                camera: Model(Camera::restore(
+                camera: Model(Camera::initialise(
                     ViewPosition(whole(handed_on.view)),
                     RememberedPosition(whole(handed_on.remembered)),
-                    types::VerticalFraction(0),
                 )),
                 health: Model(health),
                 hud: Model(hud),
