@@ -16,6 +16,8 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
         }),
         world_camera::RememberedPosition(position),
         types::VerticalFraction(0xBEEF),
+        world_camera::LeadSetting::Ahead,
+        world_camera::Reading::default(),
     );
     let content = ProductionContent::Camera;
     let rules = ProductionRules::Camera(CameraRules::new(world_camera::Rules::REFERENCE));
@@ -40,13 +42,20 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
                 y: Wrapping((128 * 65536) + 0x8000),
                 ..position
             },
-            placed: None,
             facing: types::Facing::Right,
-            backwards: false,
-            rising: false,
+            motion: world_camera::Motion::Runs(world_camera::MotionOutputs {
+                placed: None,
+                turns: world_camera::TurnsRound {
+                    skid: false,
+                    moonwalk: false,
+                    push: false,
+                },
+                leap: false,
+                rising: false,
+            }),
         },
         room: &room,
-        lead: world_camera::LeadSetting::Ahead,
+        lead: world_camera::LeadChanges::NONE,
         time_stopped: true,
     };
     let ProductionOutputs::Camera(first) =

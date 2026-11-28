@@ -7,7 +7,7 @@
 //! its cells, and the camera's room. Its door cells ([`door_cells`]) are read from its cells as
 //! they stand.
 
-use super::connected::inputs::{CameraInputs, Lead, Screen};
+use super::connected::inputs::{CameraInputs, Screen};
 use super::played::passage::{ActorFetch, Room};
 use super::shaft_entry;
 use super::world::{Boundary, MovementWorld};
@@ -339,8 +339,7 @@ fn actors_of(
 /// Ceres doors ([`ceres_actors`]), which play carries itself. The original places those blocks as
 /// the contents are fetched; nothing reads her room between. A door block of that level lets
 /// her through when its door leads to a room. The
-/// camera's room is the version's scroll areas, the room's size and its scrollers, and building
-/// it turns the camera's lead back to ahead. The following contents fetch applies the doorway rule and room setup to this built room.
+/// camera's room is the version's scroll areas, the room's size and its scrollers. The following contents fetch applies the doorway rule and room setup to this built room.
 ///
 /// # Errors
 /// A doorway or room the content lacks, a version placing PLMs no owner here places, or a level
@@ -402,7 +401,6 @@ fn built(
             screens,
             size: [room.size.width, room.size.height].map(u16::from),
             heights: [room.scrollers.up, room.scrollers.down].map(u16::from),
-            lead: Lead::Ahead,
         },
     })
 }
@@ -657,7 +655,6 @@ pub fn start(
                 screens: Vec::new(),
                 size: [0, 0],
                 heights: [0, 0],
-                lead: Lead::Ahead,
             },
         )?,
         actors: actors_of(version, run, false, random)?,
@@ -937,7 +934,7 @@ pub(super) const fn area(area: Area) -> Result<types::Area, LoadFault> {
 #[cfg(test)]
 mod tests {
     use super::{LoadFault, Rooms, Run, door_cells, load, room};
-    use crate::production::connected::inputs::{CameraInputs, Lead, Screen};
+    use crate::production::connected::inputs::{CameraInputs, Screen};
     use core::num::Wrapping;
     use data::assets::actors::{
         Actors, CERES_DOOR, CERES_RIDLEY, CeresDoorColours, CeresRidleyColours, EnemyGraphics,
@@ -1262,7 +1259,6 @@ mod tests {
             screens: vec![Screen::Closed; 3],
             size: [4, 4],
             heights: [1, 2],
-            lead: Lead::Near,
         };
         let progress = run_progress::Progress::default();
         let run = Run {
@@ -1313,14 +1309,8 @@ mod tests {
                 screens: vec![Screen::Short, Screen::Closed, Screen::Closed],
                 size: [1, 1],
                 heights: [0x70, 0xa0],
-                lead: Lead::Ahead,
             }
         );
-    }
-
-    #[test]
-    fn building_the_room_turns_the_cameras_lead_back_to_ahead() {
-        assert_eq!(built(&rooms()).unwrap().camera.lead, Lead::Ahead);
     }
 
     /// What the fixture's version places: its one door.

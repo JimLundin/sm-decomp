@@ -78,10 +78,10 @@ lead needs the damage domain, which the engine doesn't have yet, so it is never 
 goes for `rising` during a knockback: samus-movement gives it outside one, but while a knockback
 moves her its rise, and its tail's not rising, are the knockback's (the spec's §1.3 and §5;
 adversary 42, M3), so the engine's edge can't give it there until the damage domain comes. Likewise
-`time_stopped` is always false: the engine has none of the states that freeze time (the x-ray
-scope, the reserve tanks' refill). The harness reads both from the oracle (`0A52`, `0A78`) and
-matches on every compared frame (`TimeStopped` 95 of 95), so the model's rules hold; the engine's
-edge gains them when those domains come.
+the engine has none of the states that freeze time (the x-ray scope, the reserve tanks' refill),
+so whether time is stopped is an observed input (C7). The harness reads both from the oracle
+(`0A52`, `0A78`) and matches on every compared frame (`TimeStopped` 95 of 95), so the model's
+rules hold; the engine's edge gains them when those domains come.
 
 ### C5. Masks and skips beyond the harness note (open, to the camera's observer and samus-movement's)
 
@@ -129,3 +129,29 @@ pinned Camera. Receipt-only retention does not retain its entire remembered cent
 The full-view harness uses completed-next remembered centre as its upstream position and
 reports the resulting remembered centre without comparison credit. Its admission contract
 provides no additional full-Camera, whole-engine or weapons gain from the separate receipt.
+
+### C7. Time stopped and a boss's lead are observed inputs (open, their producers' rounds)
+
+The camera reads whether time is stopped and the lead a boss sets (`TimeStopped`,
+`TheLeadSetting`), and the engine has no producer for either: the x-ray scope and the reserve
+tanks' refill stop time, and Crocomire and Kraid set the lead. Each frame's
+`connected::inputs::CameraFrame` carries both, observed by the scoped case with their owners and
+timing unproved:
+
+- the connected loop reads time stopped at the camera's opportunity, and a lead set where `0941`
+  changed between her motion's opportunity and the camera's;
+- a played run reads both per cut, from the cut before and the cut itself;
+- a seed, the new game's start and the early Map's fixture hold them from one image, so no lead
+  is set there;
+- the single-step camera cases hold `0941` unchanged across the step, so no lead is set.
+
+The engine builds a room only in a door's passage, so a frame of play and the connected loop
+change the lead with no room built; a passage frame builds one when the doors' call is
+`BuildRoom`. The records set no lead other than `Ahead` (`0941` is 0 on every cached frame), so
+no case yet shows a boss's lead.
+
+The single-step camera cases and a seed read her going backwards from the words the scroll reads:
+`0A1E` holds the way she travels in her backward leap, so they read the leap's turn in her facing
+and report no leap. A played run and the connected loop take the skid, the moonwalk, the push and
+the leap from samus-movement's outputs and State.
+

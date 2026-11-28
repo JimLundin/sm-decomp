@@ -481,6 +481,7 @@ impl Run {
                     .ok_or_else(|| data_failure(None, "intro actor charge"))?,
             },
             enemy_staging: Some(screens.enemy_staging),
+            camera_frame: crate::replay::connected::camera_frame(&record.wram, &record.wram)?,
             quake: world_quake::State {
                 phase: world_quake::QuakePhase(0),
                 shake: None,

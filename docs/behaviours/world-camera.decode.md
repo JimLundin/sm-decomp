@@ -247,7 +247,8 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
   again in the leap: `(skid ∨ moonwalk ∨ push) ⊕ leap`. The spec before this amendment said
   "she skids or moonwalks, or exactly one of the push and the leap", which differs only when she
   skids or moonwalks in her leap: no record does (C-leap-skid states the original's). Game
-  works the bool out today in `crates/game/src/production/camera_semantic.rs` `backwards`.
+  worked the bool out in `crates/game/src/production/camera_semantic.rs` `backwards` until #1022's
+  integration.
 - **Held frames** (`HeldFrames`). A held frame is one samus-movement's step doesn't run (root,
   2026-11-28): state handler `0A42` = `$90:E8CD`. The elevator's ride (`0A42` = `$90:E713` with
   `0A44` = `$90:E8EC`) runs her movement handler and is samus-movement's `RidingTheElevator`,

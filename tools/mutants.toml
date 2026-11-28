@@ -761,8 +761,8 @@ case = "played chain-any-0003-DFD7 0 41"
 name = "played-camera-backwards-push-alone"
 responsibility = "played"
 file = "crates/game/src/production/camera_semantic.rs"
-before = "!= (current.pose.action == types::Action::Leaping))"
-after = "&& true)"
+before = "leap: current.pose.action == types::Action::Leaping,"
+after = "leap: false,"
 case = "played chain-any-0006-E0B5 0 727"
 
 [[fault]]

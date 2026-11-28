@@ -33,7 +33,7 @@ pub struct CameraPin;
 impl Pinned for CameraPin {
     type State = world_camera::Camera;
     const NAME: &'static str = "world-camera";
-    const SHAPE: u64 = 0x1ED5_DF03_BD0A_7BD4;
+    const SHAPE: u64 = 0xCDE3_DFE3_A549_E46B;
 }
 
 /// The ordinary Ridley picture's carried wing clock.

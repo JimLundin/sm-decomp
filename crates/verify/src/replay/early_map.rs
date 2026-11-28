@@ -196,6 +196,8 @@ impl Opportunity {
             charge: super::appearance::charge(seed)?,
             geometry: movement::level_world(seed, &content.movement, actors)?,
             camera: self.camera,
+            // Held from the origin, as the fixture holds the room's camera.
+            camera_frame: super::connected::camera_frame(seed, seed)?,
             activity: Activity::Inactive,
         };
         Ok(Current {

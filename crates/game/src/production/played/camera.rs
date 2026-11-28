@@ -3,7 +3,7 @@
 use super::samus::Her;
 use super::{Fault, Rules};
 use crate::production::camera_semantic;
-use crate::production::connected::inputs::{CameraInputs, Lead, Screen};
+use crate::production::connected::inputs::{CameraFrame, CameraInputs, Screen};
 use core::num::Wrapping;
 use types::{Pair, Parts, Px};
 use world_camera::{Camera, RememberedPosition, ViewPosition};
@@ -16,6 +16,7 @@ impl super::State {
         room: &world_camera::Room,
         her: &Her,
         samus: &samus_movement::Samus,
+        inputs: CameraFrame,
         rules: &Rules,
     ) -> Camera {
         let mut camera = self.camera.0;
@@ -25,8 +26,9 @@ impl super::State {
             &world_camera::Frame {
                 samus: seen(her, samus),
                 room,
-                lead: lead(self.passage.room.camera.lead),
-                time_stopped: false,
+                // A frame of play builds no room: only a passage's does.
+                lead: camera_semantic::lead_changes(false, inputs),
+                time_stopped: inputs.time_stopped,
             },
         );
         camera
@@ -45,19 +47,30 @@ pub(super) fn passed(camera: Camera, view: types::Position, seen: Pair<Px>) -> C
         }))
 }
 
-/// What the camera reads of her, at `samus` as the frame leaves her. While the pad holds her
-/// nothing placed her, and she neither goes backwards nor rises.
+/// What the camera reads of her, at `samus` as the frame leaves her: while the pad holds her
+/// her motion doesn't run.
 fn seen(her: &Her, samus: &samus_movement::Samus) -> world_camera::Samus {
     her.outcome.as_ref().map_or(
         world_camera::Samus {
             position: samus.position,
-            placed: None,
             facing: samus.pose.facing,
-            backwards: false,
-            rising: false,
+            motion: world_camera::Motion::Held,
         },
         |outcome| camera_semantic::completed_samus(samus, outcome),
     )
+}
+
+/// The camera after a passage's frame changes its lead setting: building the next room when the
+/// doors' `call` asks for it, and the lead the scoped case observes a boss set.
+pub(super) fn passage_lead(
+    camera: Camera,
+    call: Option<world_doors::RoomCall>,
+    inputs: CameraFrame,
+) -> Camera {
+    camera.change_lead(camera_semantic::lead_changes(
+        matches!(call, Some(world_doors::RoomCall::BuildRoom(_))),
+        inputs,
+    ))
 }
 
 /// The camera's room, from her room's screens, size and scrollers.
@@ -84,13 +97,4 @@ pub(super) fn room(input: &CameraInputs) -> Result<world_camera::Room, Fault> {
         },
     )
     .map_err(|_| Fault::CameraRoom)
-}
-
-const fn lead(lead: Lead) -> world_camera::LeadSetting {
-    match lead {
-        Lead::Ahead => world_camera::LeadSetting::Ahead,
-        Lead::Left => world_camera::LeadSetting::KeepLeft,
-        Lead::Right => world_camera::LeadSetting::KeepRight,
-        Lead::Near => world_camera::LeadSetting::Near,
-    }
 }

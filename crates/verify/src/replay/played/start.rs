@@ -17,6 +17,7 @@ pub(super) struct Carried {
     pub(super) appearance: connected::AppearanceInputs,
     pub(super) quake: world_quake::State,
     pub(super) enemy_staging: Option<EnemyStaging>,
+    pub(super) camera_frame: game::production::connected::inputs::CameraFrame,
 }
 
 impl Carried {
@@ -29,6 +30,7 @@ impl Carried {
             appearance: connected::AppearanceInputs::seed(wram)?,
             quake: super::quake::seed(wram)?,
             enemy_staging: EnemyStaging::admit(wram),
+            camera_frame: connected::camera_frame(wram, wram)?,
         })
     }
 
@@ -87,6 +89,7 @@ pub(super) fn admit(
         types::Set::default(),
         state.passage.room.geometry.clone(),
         state.passage.room.camera.clone(),
+        carried.camera_frame,
     );
     state.play_time = carried.play_time;
     Ok((
