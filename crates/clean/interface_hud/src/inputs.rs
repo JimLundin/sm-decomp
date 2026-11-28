@@ -2,13 +2,14 @@
 //! buttons, which the selection reads; where she is on her map; the values other domains own as
 //! the frame ends, which the status bar draws; what other domains drop before the status bar and
 //! after it; and what the escape countdown reads. Outside play, the mini-map's
-//! turn-on, a new area and a drop.
+//! turn-on, a new area, a drop and what the doors draw.
 
 use enum_map::EnumMap;
 use types::Pair;
 
-use crate::countdown::CountdownInputs;
+use crate::countdown::{CountdownInputs, PassageDraws};
 use crate::grid::Place;
+use crate::her_control::{Facing, MovedBy};
 use crate::item::{Ammo, SelectableItem};
 use crate::map::{HerMap, MapCellSet};
 
@@ -167,16 +168,15 @@ pub enum Mute {
     WallJump,
 }
 
-/// The buttons and what lets them act (§1.3).
+/// The buttons and her pose, which lets them act or not (§1.3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Controls {
     /// Item select.
     pub select: SelectButton,
     /// Item cancel.
     pub cancel: CancelButton,
-    /// The player controls her, or a demo that plays by itself moves her, and she doesn't face
-    /// the screen.
-    pub can_switch: bool,
+    /// Which way she faces as the frame begins.
+    pub facing: Facing,
 }
 
 /// Her room on her map (§1.3).
@@ -231,7 +231,9 @@ pub struct FrameInputs<'map> {
     pub frame: FrameCount,
     /// Her stock as the frame begins, which Select reads.
     pub stock_at_start: StockAtStart,
-    /// The buttons.
+    /// Who moves her as the frame begins, which the selection and the countdown read.
+    pub moved_by: MovedBy,
+    /// The buttons and which way she faces.
     pub controls: Controls,
     /// What the mini-map reads.
     pub mini_map: MiniMapInputs<'map>,
@@ -276,4 +278,6 @@ pub struct OutOfPlayInputs<'cells> {
     /// The selection dropped in this step: a door's passage with the game's drop-the-selection
     /// option on, the station exploding with her aboard.
     pub dropped: Dropped,
+    /// What the doors draw on this step of a passage, which the countdown's picture reads.
+    pub doors_draw: PassageDraws,
 }

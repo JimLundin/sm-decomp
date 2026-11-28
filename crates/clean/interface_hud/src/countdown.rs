@@ -5,11 +5,15 @@
 //! for its first 16 frames, then runs down there, one or two hundredths a frame by the rhythm,
 //! and after its 96th frame slides up and right into the screen's top right corner, where it
 //! stays. It runs on the frames whose scene runs it and stands still on every other, shown as it
-//! stands. When its time runs out it says so; what the escape does then is the scene's.
+//! stands: while the station's elevator holds her, and on every step of a passage, each of
+//! which shows it or not as the doors choose. When its time runs out it says so; what the escape
+//! does then is the scene's.
 
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 use types::Pair;
+
+use crate::her_control::MovedBy;
 
 /// Spec: CountdownWaits. The frames a countdown just begun stands still before it runs down.
 const STILL_FRAMES: u8 = 16;
@@ -274,13 +278,14 @@ impl CountdownPlace {
         self.0
     }
 
-    /// Spec: CountdownShown. Its x and y in whole screen pixels, each 1/256ths count `div 256`.
+    /// Spec: CountdownShown. Its x and y in whole screen pixels, each 1/256ths count `div 256`:
+    /// a place between the middle and the corner lies between them in whole pixels too.
     #[must_use]
-    pub const fn whole_pixels(self) -> Pair<u16> {
-        Pair {
+    pub const fn whole_pixels(self) -> PicturePlace {
+        PicturePlace(Pair {
             x: self.0.x / SUBPIXELS_PER_PIXEL,
             y: self.0.y / SUBPIXELS_PER_PIXEL,
-        }
+        })
     }
 
     /// Spec: CountdownSlides. One frame's slide: right and up by its step, each axis stopping at
@@ -304,6 +309,32 @@ impl TryFrom<Pair<u16>> for CountdownPlace {
 impl From<CountdownPlace> for Pair<u16> {
     fn from(place: CountdownPlace) -> Self {
         place.subpixels()
+    }
+}
+
+/// Where a countdown's picture is shown: its place in whole screen pixels, x 128 to 220 and y 48
+/// to 128, the places a countdown takes from the middle of the screen to its corner.
+///
+/// Spec: CountdownLayout. A place outside them, where the figures' pieces could leave the
+/// screen, is refused here, before any figure is laid out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PicturePlace(Pair<u16>);
+
+impl PicturePlace {
+    /// The place at these whole pixels, if a countdown can be shown there.
+    #[must_use]
+    pub fn new(pixels: Pair<u16>) -> Option<Self> {
+        let middle = MIDDLE.whole_pixels().0;
+        let corner = CORNER.whole_pixels().0;
+        let across = (middle.x..=corner.x).contains(&pixels.x);
+        let down = (corner.y..=middle.y).contains(&pixels.y);
+        (across && down).then_some(Self(pixels))
+    }
+
+    /// Its x and y in whole screen pixels.
+    #[must_use]
+    pub const fn pixels(self) -> Pair<u16> {
+        self.0
     }
 }
 
@@ -415,21 +446,33 @@ pub enum CountdownExpiry {
     Expired,
 }
 
-/// Spec: CountdownShown. The countdown's picture the frame gives the room's presentation.
+/// Spec: CountdownShown. The countdown's picture a step gives the room's presentation.
 ///
-/// It is apart from the status bar's cells. Which figures draw it, and where each sits around
-/// its place, are the importer's; the sprite encoder draws it.
+/// It is apart from the status bar's cells. Where its figures sit is `CountdownLayout`'s
+/// (`CountdownPicture::layout`); the sprite encoder draws their pieces.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CountdownPicture {
-    /// No countdown has begun: no picture.
+    /// No countdown shown: none has begun, or the doors don't draw it on this step.
     Absent,
-    /// The countdown as the frame leaves it.
+    /// The countdown as the step leaves it.
     Shown {
         /// Its place in whole screen pixels.
-        place: Pair<u16>,
+        place: PicturePlace,
         /// The time left it shows.
         time: TimeLeft,
     },
+    /// A step outside play on which the doors draw nothing: nothing is drawn anew, and the
+    /// picture shown last stays up.
+    Kept,
+}
+
+/// What the doors draw on a step of a passage (world-doors' `WhatRuns`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PassageDraws {
+    /// The doors draw the passage's sprites on this step: her, her shots, the enemies.
+    pub sprites: bool,
+    /// The doors draw the escape's countdown on this step.
+    pub countdown: bool,
 }
 
 /// The countdown's answer for a frame of play: one expiry answer and one picture.
@@ -447,6 +490,8 @@ pub struct CountdownAnswer {
 pub enum UnsupportedFrame {
     /// The countdown starts on a frame whose scene only shows it.
     StartWhileOnlyShown,
+    /// The countdown starts while the station's elevator holds her.
+    StartWhileTheElevatorHolds,
 }
 
 impl Countdown {
@@ -458,14 +503,20 @@ impl Countdown {
     /// - Spec: EscapeCountdown. Before a countdown begins, a running frame leaves it dormant.
     /// - Spec: CountdownBegins. A start, whatever the current countdown, begins it again.
     /// - Spec: CountdownShown. A frame that only shows it leaves it standing, its time, age and
-    ///   place carried to the next frame.
+    ///   place carried to the next frame; so does every frame while the station's elevator
+    ///   holds her, whatever the scene chooses.
     ///
     /// # Errors
     ///
-    /// `UnsupportedFrame::StartWhileOnlyShown` for a start on a frame that only shows the
+    /// `UnsupportedFrame::StartWhileTheElevatorHolds` for a start while the elevator holds her,
+    /// and `UnsupportedFrame::StartWhileOnlyShown` for one on a frame that only shows the
     /// countdown; nothing is changed.
-    pub fn play(&mut self, inputs: CountdownInputs) -> Result<CountdownAnswer, UnsupportedFrame> {
-        let expiry = match (inputs.runs, inputs.start) {
+    pub fn play(
+        &mut self,
+        inputs: CountdownInputs,
+        moved_by: MovedBy,
+    ) -> Result<CountdownAnswer, UnsupportedFrame> {
+        let expiry = match (frame_runs(inputs, moved_by)?, inputs.start) {
             (CountdownRuns::PresentationOnly, Some(_)) => {
                 return Err(UnsupportedFrame::StartWhileOnlyShown);
             }
@@ -485,6 +536,18 @@ impl Countdown {
         })
     }
 
+    /// Spec: CountdownShown. The picture on a step outside play, which leaves the countdown as
+    /// it stands: shown as it stands where the doors draw it, absent where they draw only the
+    /// passage's other sprites, and kept, nothing drawn anew, where they draw nothing.
+    #[must_use]
+    pub const fn passage_picture(self, doors_draw: PassageDraws) -> CountdownPicture {
+        match (doors_draw.countdown, doors_draw.sprites) {
+            (true, _) => self.picture(),
+            (false, true) => CountdownPicture::Absent,
+            (false, false) => CountdownPicture::Kept,
+        }
+    }
+
     /// Spec: CountdownShown. A begun countdown is shown at its place, in whole pixels, with its
     /// time left; a dormant one has no picture.
     const fn picture(self) -> CountdownPicture {
@@ -495,6 +558,20 @@ impl Countdown {
                 time: countdown.time_left,
             },
         }
+    }
+}
+
+/// Spec: CountdownShown. Whether a frame of play runs the countdown: the scene's choice, but
+/// while the station's elevator holds her the frame only shows it, whatever the scene chooses.
+/// A start while the elevator holds her is outside the spec, refused before any effect.
+const fn frame_runs(
+    inputs: CountdownInputs,
+    moved_by: MovedBy,
+) -> Result<CountdownRuns, UnsupportedFrame> {
+    match (moved_by, inputs.start) {
+        (MovedBy::Elevator, Some(_)) => Err(UnsupportedFrame::StartWhileTheElevatorHolds),
+        (MovedBy::Elevator, None) => Ok(CountdownRuns::PresentationOnly),
+        (MovedBy::Player | MovedBy::Demo | MovedBy::SomeoneElse, _) => Ok(inputs.runs),
     }
 }
 

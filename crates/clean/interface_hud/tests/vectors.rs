@@ -33,6 +33,8 @@ mod shape {
         pub pictures: PicturesIn,
         pub vector: Vec<VectorIn>,
         pub countdown: Vec<CountdownIn>,
+        pub countdown_figures: FiguresIn,
+        pub countdown_layout: Vec<LayoutIn>,
         pub startup_observed: Vec<StartupObservedIn>,
         pub startup: Vec<StartupIn>,
     }
@@ -128,18 +130,99 @@ mod shape {
         pub place: [[u8; 2]; 2],
     }
 
-    /// A frame's countdown picture: `"Absent"`, or its place in whole pixels and its time.
+    /// A step's countdown picture: `"Absent"`, `"Kept"`, or its place in whole pixels and its
+    /// time.
     #[derive(Deserialize)]
     #[serde(untagged)]
     pub enum CountdownPictureIn {
-        Absent(AbsentIn),
+        Unshown(UnshownIn),
         Shown(ShownPictureIn),
     }
 
-    /// `"Absent"`: no countdown picture.
-    #[derive(Deserialize)]
-    pub enum AbsentIn {
+    /// A picture with nothing shown: `"Absent"`, no countdown picture; `"Kept"`, nothing drawn
+    /// anew.
+    #[derive(Deserialize, Clone, Copy)]
+    pub enum UnshownIn {
         Absent,
+        Kept,
+    }
+
+    /// `[countdown_figures]` and a layout case's `figure_pieces`: how many pieces the word TIME
+    /// has, and each digit 0 to 9.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    pub struct FiguresIn {
+        pub time: u16,
+        pub digits: [u16; 10],
+    }
+
+    /// One `[[countdown_layout]]`: a countdown picture and the figures it is laid out as.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    pub struct LayoutIn {
+        pub id: String,
+        #[serde(rename = "source")]
+        pub _source: CountdownSource,
+        pub entries: Vec<String>,
+        pub picture: CountdownPictureIn,
+        pub figure_pieces: Option<FiguresIn>,
+        pub expected: Option<CountdownExpected>,
+        pub colours: Option<u8>,
+        pub draw: Option<DrawIn>,
+        pub figures: Vec<PlacedFigureIn>,
+    }
+
+    /// A layout's draw, for the budget of sprites.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    pub struct DrawIn {
+        pub placing: PlacingIn,
+        pub count: u16,
+    }
+
+    /// How a draw is placed: the countdown's is capped.
+    #[derive(Deserialize, Clone, Copy)]
+    pub enum PlacingIn {
+        Capped,
+    }
+
+    /// A figure at its place in whole screen pixels.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    pub struct PlacedFigureIn {
+        pub figure: FigureName,
+        pub at: [u16; 2],
+    }
+
+    /// A figure's name: the word TIME or a digit.
+    #[derive(Deserialize, Clone, Copy)]
+    pub enum FigureName {
+        Time,
+        Digit0,
+        Digit1,
+        Digit2,
+        Digit3,
+        Digit4,
+        Digit5,
+        Digit6,
+        Digit7,
+        Digit8,
+        Digit9,
+    }
+
+    /// The step a countdown case's frame takes: a frame of play unless it says otherwise.
+    #[derive(Deserialize, Clone, Copy)]
+    pub enum CountdownStepIn {
+        OutOfPlay,
+    }
+
+    /// Who moves her, as the file names it.
+    #[derive(Deserialize, Clone, Copy)]
+    pub enum MovedByIn {
+        Player,
+        Demo,
+        Held,
+        Elevator,
     }
 
     /// A countdown picture shown: `place = [x, y]`, `time = [minutes, seconds, hundredths]`.
@@ -195,14 +278,17 @@ mod shape {
     }
 
     /// One `[[countdown.frames]]`: a frame of play's countdown inputs and, unless it is
-    /// refused, its outputs.
+    /// refused, its outputs; or a step outside play's, what the doors draw and its picture.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct CountdownFrameIn {
-        pub scene: SceneIn,
-        #[serde(default)]
-        pub finished: u16,
+        pub step: Option<CountdownStepIn>,
+        pub scene: Option<SceneIn>,
+        pub finished: Option<u16>,
         pub start: Option<[u8; 2]>,
+        pub moved_by: Option<MovedByIn>,
+        pub sprites: Option<bool>,
+        pub drawn: Option<bool>,
         pub answer: Option<interface_hud::CountdownExpiry>,
         pub picture: Option<CountdownPictureIn>,
     }
@@ -367,7 +453,8 @@ mod shape {
         pub at_start: Option<AtStartIn>,
         pub select: Option<SelectIn>,
         pub cancel: Option<CancelIn>,
-        pub can_switch: Option<bool>,
+        pub moved_by: Option<MovedByIn>,
+        pub faces_screen: Option<bool>,
         pub muted_by: Option<MuteIn>,
         pub dropped: Option<DroppedIn>,
         pub new_area: Option<NewAreaIn>,
@@ -657,26 +744,28 @@ mod convert {
 
     use std::collections::BTreeMap;
 
-    use enum_map::enum_map;
+    use enum_map::{EnumMap, enum_map};
     use interface_hud::{
         Alternation, Ammo, Ammunition, BegunCountdown, Boss, CancelButton, ColourSet, Controls,
-        Countdown, CountdownAge, CountdownAnswer, CountdownInputs, CountdownPicture,
-        CountdownPlace, CountdownRuns, Dropped, Energy, Equipped, FinishedFrames, FrameCount,
-        FrameInputs, FrameOutputs, HerMap, HudEvent, HudGrid, HudPictures, HudState, Icons, Look,
-        MapCellSet, MapPictures, MiniMapInputs, MiniMapPower, Mute, NewArea, NewFileHud,
-        OpeningFrame, OpeningPreview, OutOfPlayInputs, Pair, Place, PreviewCell, Reserve,
-        ReserveMode, Room, Rules, Screen, SelectButton, SelectableItem, Selection, Shown,
-        StartTime, Status, Stock, StockAtStart, Tile, TimeLeft,
+        Countdown, CountdownAge, CountdownExpiry, CountdownInputs, CountdownPicture,
+        CountdownPlace, CountdownRuns, Digit, Draw, Dropped, Energy, Equipped, Facing, Figure,
+        FigurePieces, FinishedFrames, FrameCount, FrameInputs, FrameOutputs, HerMap, HudEvent,
+        HudGrid, HudPictures, HudState, Icons, Look, MapCellSet, MapPictures, MiniMapInputs,
+        MiniMapPower, MovedBy, Mute, NewArea, NewFileHud, OpeningFrame, OpeningPreview,
+        OutOfPlayInputs, Pair, PassageDraws, PicturePlace, Pieces, Place, PlacedFigure,
+        PreviewCell, Reserve, ReserveMode, Room, Rules, Screen, SelectButton, SelectableItem,
+        Selection, Shown, StartTime, Status, Stock, StockAtStart, Tile, TimeLeft,
     };
     use serde::de::DeserializeOwned;
 
     use super::shape::{
-        AbsentIn, AfterIn, BeforeIn, BegunIn, BossName, BossScreensIn, CancelIn, CountdownExpected,
-        CountdownFrameIn, CountdownIn, CountdownPictureIn, CountdownScope, CurrentCountdownIn,
-        DormantIn, DropWhatIn, DropWhenIn, DroppedIn, Equipment, IconsIn, InputsIn, ItemName,
-        MapIn, MiniMapIn, MuteIn, OpeningPlaceIn, PictureIn, PicturesIn, PlaceIn, PreviewPlaceIn,
-        RoomIn, RulesIn, SelectIn, ShownIn, ShownPictureIn, StartupIn, StartupObservedIn, StepIn,
-        TileIn, VectorFile, VectorIn,
+        AfterIn, BeforeIn, BegunIn, BossName, BossScreensIn, CancelIn, CountdownExpected,
+        CountdownFrameIn, CountdownIn, CountdownPictureIn, CountdownScope, CountdownStepIn,
+        CurrentCountdownIn, DormantIn, DrawIn, DropWhatIn, DropWhenIn, DroppedIn, Equipment,
+        FigureName, FiguresIn, IconsIn, InputsIn, ItemName, LayoutIn, MapIn, MiniMapIn, MovedByIn,
+        MuteIn, OpeningPlaceIn, PictureIn, PicturesIn, PlaceIn, PlacedFigureIn, PlacingIn,
+        PreviewPlaceIn, RoomIn, RulesIn, SelectIn, ShownIn, ShownPictureIn, StartupIn,
+        StartupObservedIn, StepIn, TileIn, UnshownIn, VectorFile, VectorIn,
     };
 
     /// The HUD's rows (Notation).
@@ -720,7 +809,7 @@ mod convert {
                     Ok((events, Some(selection_after_controls)))
                 }
                 Self::OutOfPlay(inputs) => {
-                    state.out_of_play(inputs);
+                    let _picture = state.out_of_play(inputs);
                     Ok((Vec::new(), None))
                 }
                 &Self::BossEncountered(boss, room) => {
@@ -876,7 +965,8 @@ mod convert {
         /// Each frame's scene is read into the frame's input through the model's own serde: a
         /// scene the spec leaves out has no value there, and the frame is refused before any
         /// effect, as is a frame the model refuses. A refused frame must leave the State as it
-        /// was, give no outputs, and be the case's last.
+        /// was, give no outputs, and be the case's last. A step outside play must leave the
+        /// whole State as it was.
         pub fn run(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
             let map = HerMap {
                 pictures: MapPictures::filled(pictures.map_blank),
@@ -884,7 +974,7 @@ mod convert {
             };
             let energy_inputs = InputsIn {
                 energy: Some([self.energy.unwrap_or(0), COUNTDOWN_CAPACITY]),
-                can_switch: Some(false),
+                faces_screen: Some(true),
                 ..InputsIn::default()
             };
             let mut inputs = frame_inputs(FrameCount(0), &energy_inputs, &map)?;
@@ -896,7 +986,10 @@ mod convert {
                 if refused {
                     return Err(format!("frame {index} follows a refused frame"));
                 }
-                let played = play_frame(&mut hud, frame, &mut inputs, pictures)?;
+                let played = match frame.step {
+                    None => play_frame(&mut hud, frame, &mut inputs, pictures)?,
+                    Some(CountdownStepIn::OutOfPlay) => Some(passage_step(&mut hud, frame)?),
+                };
                 refused = played.is_none();
                 let expected = frame_outputs(frame)?;
                 if played != expected {
@@ -1186,15 +1279,23 @@ mod convert {
         Ok(hud.state)
     }
 
-    /// Plays one frame of a countdown case on `hud`: its countdown's answer, or `None` when the
-    /// frame is refused, which must leave the State as it was.
+    /// A step's countdown outputs: its expiry answer (none outside play) and its picture.
+    type StepOutputs = (Option<CountdownExpiry>, CountdownPicture);
+
+    /// Plays one frame of play of a countdown case on `hud`: its countdown's answer, or `None`
+    /// when the frame is refused, which must leave the State as it was.
     fn play_frame(
         hud: &mut HudState,
         frame: &CountdownFrameIn,
         inputs: &mut FrameInputs<'_>,
         pictures: &HudPictures,
-    ) -> Result<Option<CountdownAnswer>, String> {
-        let Some(runs) = model_value::<CountdownRuns>(format!("{:?}", frame.scene).into()) else {
+    ) -> Result<Option<StepOutputs>, String> {
+        if frame.sprites.is_some() || frame.drawn.is_some() {
+            return Err("only a step outside play has sprites or drawn".to_owned());
+        }
+        let scene = frame.scene.ok_or("a frame of play has a scene")?;
+        inputs.moved_by = moved_by(frame.moved_by);
+        let Some(runs) = model_value::<CountdownRuns>(format!("{scene:?}").into()) else {
             return Ok(None);
         };
         let start = frame
@@ -1207,41 +1308,206 @@ mod convert {
         inputs.countdown = CountdownInputs {
             runs,
             start,
-            finished: FinishedFrames(frame.finished),
+            finished: FinishedFrames(frame.finished.unwrap_or(0)),
         };
         let before = hud.clone();
         let result = hud.frame_of_play(&Rules::reference(), pictures, inputs);
         if result.is_err() && *hud != before {
             return Err("a refused frame changed the State".to_owned());
         }
-        Ok(result.ok().map(|outputs| outputs.countdown))
+        Ok(result
+            .ok()
+            .map(|outputs| (Some(outputs.countdown.expiry), outputs.countdown.picture)))
     }
 
-    /// The outputs a countdown case's frame expects: both, or neither on a refused frame.
-    fn frame_outputs(frame: &CountdownFrameIn) -> Result<Option<CountdownAnswer>, String> {
-        match (frame.answer, frame.picture.as_ref()) {
-            (None, None) => Ok(None),
-            (Some(expiry), Some(picture)) => Ok(Some(CountdownAnswer {
-                expiry,
-                picture: countdown_picture(picture)?,
-            })),
-            (Some(_), None) | (None, Some(_)) => {
+    /// Takes one step outside play of a countdown case on `hud`, with nothing but what the
+    /// doors draw: its picture, the State left as it was.
+    fn passage_step(hud: &mut HudState, frame: &CountdownFrameIn) -> Result<StepOutputs, String> {
+        let CountdownFrameIn {
+            step: Some(CountdownStepIn::OutOfPlay),
+            scene: None,
+            finished: None,
+            start: None,
+            moved_by: None,
+            sprites,
+            drawn,
+            answer: None,
+            picture: _,
+        } = frame
+        else {
+            return Err(
+                "a step outside play has no scene, finished, start, moved_by or answer".to_owned(),
+            );
+        };
+        let before = hud.clone();
+        let picture = hud.out_of_play(&OutOfPlayInputs {
+            mini_map_turned_on: false,
+            new_area: NewArea::SameArea,
+            dropped: Dropped::Nothing,
+            doors_draw: doors_draw(*sprites, *drawn),
+        });
+        if *hud != before {
+            return Err("a step outside play changed the State".to_owned());
+        }
+        Ok((None, picture))
+    }
+
+    /// What the doors draw: the passage's sprites unless the step says not, the countdown only
+    /// where it says so.
+    fn doors_draw(sprites: Option<bool>, drawn: Option<bool>) -> PassageDraws {
+        PassageDraws {
+            sprites: sprites.unwrap_or(true),
+            countdown: drawn.unwrap_or(false),
+        }
+    }
+
+    /// Who moves her; left out, the player.
+    const fn moved_by(given: Option<MovedByIn>) -> MovedBy {
+        match given {
+            None | Some(MovedByIn::Player) => MovedBy::Player,
+            Some(MovedByIn::Demo) => MovedBy::Demo,
+            Some(MovedByIn::Held) => MovedBy::SomeoneElse,
+            Some(MovedByIn::Elevator) => MovedBy::Elevator,
+        }
+    }
+
+    /// The outputs a countdown case's step expects: a frame of play's both, or neither on a
+    /// refused frame; a step outside play's picture alone.
+    fn frame_outputs(frame: &CountdownFrameIn) -> Result<Option<StepOutputs>, String> {
+        match (frame.step, frame.answer, frame.picture.as_ref()) {
+            (None, None, None) => Ok(None),
+            (None, Some(expiry), Some(picture)) => {
+                Ok(Some((Some(expiry), countdown_picture(picture)?)))
+            }
+            (Some(CountdownStepIn::OutOfPlay), None, Some(picture)) => {
+                Ok(Some((None, countdown_picture(picture)?)))
+            }
+            (None, Some(_), None) | (None, None, Some(_)) => {
                 Err("a frame gives both its answer and its picture, or neither".to_owned())
+            }
+            (Some(CountdownStepIn::OutOfPlay), _, _) => {
+                Err("a step outside play gives its picture alone".to_owned())
             }
         }
     }
 
-    /// A countdown picture.
+    /// A countdown picture, its place one a countdown can be shown at.
     fn countdown_picture(given: &CountdownPictureIn) -> Result<CountdownPicture, String> {
+        picture_if_placed(given)?.ok_or_else(|| "a picture outside the countdown's places".into())
+    }
+
+    /// A countdown picture, or `None` when it is shown at a place no countdown takes.
+    fn picture_if_placed(given: &CountdownPictureIn) -> Result<Option<CountdownPicture>, String> {
         match given {
-            CountdownPictureIn::Absent(AbsentIn::Absent) => Ok(CountdownPicture::Absent),
+            CountdownPictureIn::Unshown(UnshownIn::Absent) => Ok(Some(CountdownPicture::Absent)),
+            CountdownPictureIn::Unshown(UnshownIn::Kept) => Ok(Some(CountdownPicture::Kept)),
             CountdownPictureIn::Shown(ShownPictureIn {
                 place: [x, y],
                 time,
-            }) => Ok(CountdownPicture::Shown {
-                place: Pair { x: *x, y: *y },
-                time: time_left(*time)?,
-            }),
+            }) => {
+                let time = time_left(*time)?;
+                Ok(PicturePlace::new(Pair { x: *x, y: *y })
+                    .map(|place| CountdownPicture::Shown { place, time }))
+            }
+        }
+    }
+
+    /// How many pieces each figure has.
+    pub fn figure_pieces(given: &FiguresIn) -> FigurePieces {
+        FigurePieces {
+            time: Pieces(given.time),
+            digits: EnumMap::from_array(given.digits.map(Pieces)),
+        }
+    }
+
+    /// The figure a name names.
+    fn figure(name: FigureName) -> Result<Figure, String> {
+        let digit = match name {
+            FigureName::Time => return Ok(Figure::Time),
+            FigureName::Digit0 => 0,
+            FigureName::Digit1 => 1,
+            FigureName::Digit2 => 2,
+            FigureName::Digit3 => 3,
+            FigureName::Digit4 => 4,
+            FigureName::Digit5 => 5,
+            FigureName::Digit6 => 6,
+            FigureName::Digit7 => 7,
+            FigureName::Digit8 => 8,
+            FigureName::Digit9 => 9,
+        };
+        Digit::new(digit)
+            .map(Figure::Digit)
+            .ok_or_else(|| format!("no digit {digit}"))
+    }
+
+    /// A laid-out countdown as the comparison reads it: its figures, its colour set's number
+    /// and its draw; or none.
+    type Laid = Option<(Vec<PlacedFigure>, u8, Draw)>;
+
+    impl LayoutIn {
+        /// Lays the case's picture out through the model, with the file's piece counts unless
+        /// the case gives its own: `Ok` with each way the model differs from the case, or `Err`
+        /// when the case breaks the file's format. A picture shown outside the countdown's
+        /// places is refused, with no figures.
+        pub fn run(&self, file_pieces: &FigurePieces) -> Result<Vec<String>, String> {
+            let pieces = self
+                .figure_pieces
+                .as_ref()
+                .map_or(*file_pieces, figure_pieces);
+            let expected = self.expected_layout()?;
+            let mut problems = Vec::new();
+            let Some(picture) = picture_if_placed(&self.picture)? else {
+                if self.expected != Some(CountdownExpected::Unsupported) {
+                    problems.push("the picture was refused".to_owned());
+                }
+                if expected.is_some() {
+                    return Err("a refused picture has no figures".to_owned());
+                }
+                return Ok(problems);
+            };
+            if self.expected == Some(CountdownExpected::Unsupported) {
+                problems.push("expected the picture refused".to_owned());
+            }
+            let laid: Laid = picture
+                .layout(&pieces)
+                .map(|laid| (laid.figures.to_vec(), laid.colours.number(), laid.draw));
+            if laid != expected {
+                problems.push(format!("expected {expected:?}, got {laid:?}"));
+            }
+            Ok(problems)
+        }
+
+        /// The layout the case expects: its figures, colours and draw, all or none.
+        fn expected_layout(&self) -> Result<Laid, String> {
+            match (self.figures.as_slice(), self.colours, self.draw.as_ref()) {
+                ([], None, None) => Ok(None),
+                (
+                    [_, ..],
+                    Some(colours),
+                    Some(DrawIn {
+                        placing: PlacingIn::Capped,
+                        count,
+                    }),
+                ) => {
+                    let figures = self
+                        .figures
+                        .iter()
+                        .map(
+                            |PlacedFigureIn {
+                                 figure: name,
+                                 at: [x, y],
+                             }| {
+                                Ok(PlacedFigure {
+                                    figure: figure(*name)?,
+                                    at: Pair { x: *x, y: *y },
+                                })
+                            },
+                        )
+                        .collect::<Result<_, String>>()?;
+                    Ok(Some((figures, colours, Draw::Capped(Pieces(*count)))))
+                }
+                _ => Err("a layout gives its figures, colours and draw, or none".to_owned()),
+            }
         }
     }
 
@@ -1370,7 +1636,8 @@ mod convert {
             at_start: None,
             select: None,
             cancel: None,
-            can_switch: None,
+            moved_by: None,
+            faces_screen: None,
             muted_by: None,
             dropped: None,
             new_area: None,
@@ -1422,7 +1689,8 @@ mod convert {
             at_start: None,
             select: None,
             cancel: None,
-            can_switch: None,
+            moved_by: None,
+            faces_screen: None,
             muted_by: None,
             dropped,
             new_area: _,
@@ -1454,6 +1722,7 @@ mod convert {
             mini_map_turned_on,
             new_area: new_area.map_or(NewArea::SameArea, NewArea::Entered),
             dropped,
+            doors_draw: doors_draw(None, None),
         })
     }
 
@@ -1512,6 +1781,7 @@ mod convert {
         Ok(FrameInputs {
             frame,
             stock_at_start: stock_at_start(inputs, &ammunition),
+            moved_by: moved_by(inputs.moved_by),
             controls: controls(inputs),
             mini_map,
             mother_brain_falls,
@@ -1579,7 +1849,11 @@ mod convert {
                 Some(CancelIn::Pressed) => CancelButton::Pressed,
                 Some(CancelIn::Held) => CancelButton::Held,
             },
-            can_switch: inputs.can_switch.unwrap_or(true),
+            facing: if inputs.faces_screen.unwrap_or(false) {
+                Facing::Screen
+            } else {
+                Facing::Away
+            },
         }
     }
 
@@ -1863,7 +2137,7 @@ mod tests {
     use interface_hud::{BehaviourId, CATALOGUE, Checked, HudEvent};
 
     use crate::convert::{
-        check_startup_observed, load, load_changed, pictures, runs_the_model,
+        check_startup_observed, figure_pieces, load, load_changed, pictures, runs_the_model,
         setup_then_quiet_frame,
     };
     use crate::shape::VectorIn;
@@ -1915,7 +2189,7 @@ mod tests {
     /// Changes to the file that each add a key or a name its header doesn't define: a key in
     /// each table, a place off its grid or not written "column,row" in each table keyed by
     /// places, and each kind of name.
-    const UNKNOWN: [(&str, &str); 48] = [
+    const UNKNOWN: [(&str, &str); 50] = [
         // The new file's tables: a key in each, a place off its grid in each keyed by places,
         // and a colour set the format lacks.
         (
@@ -1976,12 +2250,14 @@ mod tests {
             "shown = { energy = 333,",
             "shown = { speed = 1, energy = 333,",
         ),
-        ("can_switch = true", "can_switch = true\nspeed = 1"),
+        ("faces_screen = true", "faces_screen = true\nspeed = 1"),
         // The shot's cancel is no input of its own: it is the drop before the status bar.
         (
-            "can_switch = true",
-            "can_switch = true\nshot_cancels = true",
+            "faces_screen = true",
+            "faces_screen = true\nshot_cancels = true",
         ),
+        // Whether she can switch is no input of its own: who moves her and her pose decide it.
+        ("faces_screen = true", "can_switch = true"),
         ("runs = true", "runs = true\nspeed = 1"),
         ("blocks = [128, 32] }", "blocks = [128, 32], speed = 1 }"),
         ("collected = false", "collected = false\nspeed = 1"),
@@ -2015,6 +2291,7 @@ mod tests {
             "equipped = [\"SpeedBooster\"]",
         ),
         ("select = \"Pressed\"", "select = \"Held\""),
+        ("moved_by = \"Demo\"", "moved_by = \"Ghost\""),
         ("cancel = \"Pressed\"", "cancel = \"Released\""),
         ("collected = \"Missiles\"", "collected = \"Bombs\""),
         ("what = \"OneShot\"", "what = \"Everything\""),
@@ -2170,15 +2447,54 @@ mod tests {
                 "picture = { place = [128, 128], time = [1, 0, 0] }",
                 "picture = { place = [128, 128], time = [1, 0, 0], speed = 1 }",
             ),
+            ("moved_by = \"Elevator\"", "moved_by = \"Gunship\""),
+            ("step = \"OutOfPlay\"", "step = \"Pause\""),
+            ("picture = \"Kept\"", "picture = \"Held\""),
+            ("sprites = false", "sprites = \"no\""),
+            // The layout's tables: a key in each, and each kind of name.
+            ("[countdown_figures]", "[countdown_figures]\nspeed = 1"),
+            (
+                "id = \"R-layout-start\"",
+                "id = \"R-layout-start\"\nspeed = 1",
+            ),
+            (
+                "{ figure = \"Time\", at = [128, 128] }",
+                "{ figure = \"Time\", at = [128, 128], speed = 1 }",
+            ),
+            (
+                "{ figure = \"Time\", at = [128, 128] }",
+                "{ figure = \"Word\", at = [128, 128] }",
+            ),
+            (
+                "{ figure = \"Digit1\", at = [108, 128] }",
+                "{ figure = \"Digit10\", at = [108, 128] }",
+            ),
+            (
+                "draw = { placing = \"Capped\", count = 15 }",
+                "draw = { placing = \"Wrapping\", count = 15 }",
+            ),
+            (
+                "draw = { placing = \"Capped\", count = 15 }",
+                "draw = { placing = \"Capped\", count = 15, speed = 1 }",
+            ),
+            (
+                "figure_pieces = { time = 6,",
+                "figure_pieces = { speed = 1, time = 6,",
+            ),
+            (
+                "digits = [2, 1, 2, 2, 3, 2, 2, 1, 2, 3]",
+                "digits = [2, 1, 2]",
+            ),
         ] {
             assert!(load_changed(from, to).is_err(), "accepted {to}");
         }
     }
 
     /// Changes that each give a countdown case a value outside the range the spec gives it: an
-    /// age past 96, seconds past 59, a place past the corner, a start past 59 seconds; and a
-    /// refused frame that gives outputs.
-    const OUT_OF_RANGE: [(&str, &str); 5] = [
+    /// age past 96, seconds past 59, a place past the corner, a start past 59 seconds; a
+    /// refused frame that gives outputs; and a step outside play with a scene, an answer or who
+    /// moves her, or a frame of play with what the doors draw.
+    const OUT_OF_RANGE: [(&str, &str); 9] = [
         ("age = 4,", "age = 97,"),
         ("time = [1, 0, 0], age = 4", "time = [1, 60, 0], age = 4"),
         ("place = [[220, 0], [48, 0]]", "place = [[220, 1], [48, 0]]"),
@@ -2186,6 +2502,22 @@ mod tests {
         (
             "scene = \"Unknown\"",
             "scene = \"Unknown\"\nanswer = \"NoExpiry\"",
+        ),
+        (
+            "step = \"OutOfPlay\"\ndrawn = true",
+            "step = \"OutOfPlay\"\nscene = \"MaintainCountdown\"\ndrawn = true",
+        ),
+        (
+            "step = \"OutOfPlay\"\ndrawn = true",
+            "step = \"OutOfPlay\"\nanswer = \"NoExpiry\"\ndrawn = true",
+        ),
+        (
+            "step = \"OutOfPlay\"\ndrawn = true",
+            "step = \"OutOfPlay\"\nmoved_by = \"Elevator\"\ndrawn = true",
+        ),
+        (
+            "scene = \"PresentationOnly\"\nmoved_by = \"Elevator\"",
+            "scene = \"PresentationOnly\"\ndrawn = true\nmoved_by = \"Elevator\"",
         ),
     ];
 
@@ -2204,6 +2536,67 @@ mod tests {
     }
 
     #[test]
+    fn every_countdown_layout_case_passes() {
+        let file = load().unwrap();
+        let pieces = figure_pieces(&file.countdown_figures);
+        assert!(
+            !file.countdown_layout.is_empty(),
+            "the file holds no layout cases"
+        );
+        let failures: Vec<String> = file
+            .countdown_layout
+            .iter()
+            .filter_map(|case| match case.run(&pieces) {
+                Ok(problems) if problems.is_empty() => None,
+                Ok(problems) => Some(format!("{}: {}", case.id, problems.join("; "))),
+                Err(error) => Some(format!("{}: unreadable: {error}", case.id)),
+            })
+            .collect();
+        assert!(
+            failures.is_empty(),
+            "{} of {} layout cases fail:\n{}",
+            failures.len(),
+            file.countdown_layout.len(),
+            failures.join("\n")
+        );
+    }
+
+    /// Changes that each make a layout case wrong: a figure at another place, a refused
+    /// picture expected to pass, a draw count off by one, and the sprites' other colours.
+    const WRONG_LAYOUT: [(&str, &str); 4] = [
+        (
+            "{ figure = \"Digit1\", at = [108, 128] }",
+            "{ figure = \"Digit1\", at = [109, 128] }",
+        ),
+        (
+            "picture = { place = [250, 48], time = [0, 30, 0] }\nexpected = \"Unsupported\"",
+            "picture = { place = [250, 48], time = [0, 30, 0] }",
+        ),
+        (
+            "draw = { placing = \"Capped\", count = 15 }",
+            "draw = { placing = \"Capped\", count = 16 }",
+        ),
+        (
+            "picture = { place = [128, 128], time = [1, 0, 0] }\ncolours = 5",
+            "picture = { place = [128, 128], time = [1, 0, 0] }\ncolours = 4",
+        ),
+    ];
+
+    #[test]
+    fn a_wrong_layout_fails_its_case() {
+        for (from, to) in WRONG_LAYOUT {
+            let file = load_changed(from, to).unwrap();
+            let pieces = figure_pieces(&file.countdown_figures);
+            assert!(
+                file.countdown_layout
+                    .iter()
+                    .any(|case| !matches!(case.run(&pieces), Ok(problems) if problems.is_empty())),
+                "{to} passed"
+            );
+        }
+    }
+
+    #[test]
     fn ids_are_unique_and_entries_are_in_the_catalogue() {
         let file = load().unwrap();
         let mut ids = std::collections::BTreeSet::new();
@@ -2212,6 +2605,7 @@ mod tests {
             .iter()
             .map(|v| (&v.id, &v.entries))
             .chain(file.countdown.iter().map(|v| (&v.id, &v.entries)))
+            .chain(file.countdown_layout.iter().map(|v| (&v.id, &v.entries)))
             .chain(file.startup.iter().map(|v| (&v.id, &v.entries)));
         for record in &file.startup_observed {
             assert!(ids.insert(&record.id), "{} appears twice", record.id);
@@ -2228,8 +2622,8 @@ mod tests {
     }
 
     #[test]
-    fn the_catalogue_lists_the_specs_29_entries() {
-        assert_eq!(CATALOGUE.len(), 29);
+    fn the_catalogue_lists_the_specs_30_entries() {
+        assert_eq!(CATALOGUE.len(), 30);
     }
 
     #[test]
@@ -2244,6 +2638,10 @@ mod tests {
                         .countdown
                         .iter()
                         .any(|case| runs_the_model(case) && case.entries.contains(&name))
+                    || file
+                        .countdown_layout
+                        .iter()
+                        .any(|case| case.entries.contains(&name))
                     || file.startup.iter().any(|case| case.entries.contains(&name)),
                 "no vector exercises {name}"
             );
