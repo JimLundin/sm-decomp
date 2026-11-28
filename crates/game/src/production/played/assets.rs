@@ -12,6 +12,18 @@ use world_doors::{COLOURS, ColourGroup};
 pub struct Inadmissible(pub &'static str);
 
 impl Content {
+    /// Admit the bundle for a new game: its start room's area, and a new file's language.
+    ///
+    /// # Errors
+    /// [`Inadmissible`] names the first part whose content is malformed.
+    pub fn new_game(assets: &Assets) -> Result<Self, Inadmissible> {
+        let start = assets
+            .world
+            .room(assets.start_room)
+            .ok_or(Inadmissible("new game's room"))?;
+        Self::admit(assets, start.place.area, types::options::Language::English)
+    }
+
     /// Admit the bundle for a run in `area` whose file reads in `language`.
     ///
     /// # Errors
@@ -60,7 +72,8 @@ impl Content {
             ),
             map: hud.map_of(area).ok_or(Inadmissible("her map"))?.clone(),
             hud: hud.pictures,
-            start_x: core::num::Wrapping(assets.start.her.0),
+            new_game: assets.start,
+            start_room: assets.start_room,
             ridley: ridley::content(&rooms.actors.ceres_ridley, &assets.flyby)
                 .map_err(|ridley::ColourFault| Inadmissible("Ceres Ridley"))?,
             ridley_ribs_art: Some(assets.ridley_ribs.clone()),

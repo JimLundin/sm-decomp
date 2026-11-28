@@ -145,6 +145,8 @@ pub enum ProductionContent {
     Progress,
     /// Passage scene and doorway facts are carried State and explicit inputs.
     Doors,
+    /// A played run's admitted content.
+    Played(Box<super::played::Content>),
 }
 
 /// Rules selected by the same recipe.
@@ -194,6 +196,8 @@ pub enum ProductionRules {
     Progress(run_progress::Rules),
     /// Complete passage parameters.
     Doors(world_doors::Rules),
+    /// Every played owner's parameters.
+    Played(Box<super::played::Rules>),
 }
 
 /// Exact saved context; restoring with other content or rules is refused.

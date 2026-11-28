@@ -262,23 +262,7 @@ pub(super) fn advance_failure(
 }
 
 pub(super) fn pad(value: u16) -> Buttons {
-    use types::button as B;
-    [
-        (0x8000, B::RUN),
-        (0x0080, B::JUMP),
-        (0x0040, B::SHOOT),
-        (0x0200, B::LEFT),
-        (0x0100, B::RIGHT),
-        (0x0800, B::UP),
-        (0x0400, B::DOWN),
-        (0x0010, B::AIM_UP),
-        (0x0020, B::AIM_DOWN),
-    ]
-    .into_iter()
-    .filter(|(bit, _)| value & bit != 0)
-    .fold(Buttons::default(), |out, (_, button)| {
-        Buttons(out.0 | button.0)
-    })
+    game::production::played::live::Joypad(value).actions()
 }
 
 pub(super) fn items(value: u16) -> Set<Item> {

@@ -34,6 +34,54 @@ pub struct HudFrame {
 }
 
 impl HudFrame {
+    /// A new file's HUD as its play begins: no stock, reserve, ammunition or map, the capacity
+    /// `progress` gives her, no buttons, and the escape countdown not started.
+    #[must_use]
+    pub fn new_file(progress: &run_progress::Progress) -> Option<Self> {
+        let capacity = progress.inventory.capacity.0[run_progress::Supply::Energy].0;
+        Some(Self {
+            buttons: (SelectButton::NotPressed, CancelButton::NotPressed),
+            stock_at_start: StockAtStart {
+                counts: enum_map::EnumMap::default(),
+                equipped: interface_hud::Equipped::default(),
+            },
+            capacity,
+            reserve: Reserve {
+                energy: 0,
+                mode: interface_hud::ReserveMode::Manual,
+            },
+            ammunition: Ammunition::new(enum_map::EnumMap::default())?,
+            map_collected: false,
+            countdown: CountdownRuns::MaintainCountdown,
+            countdown_starts: None,
+        })
+    }
+
+    /// This frame's item select and cancel from a new file's bindings: Select selects and Y
+    /// cancels, `pressed` as they go down and `held` while they stay down.
+    #[must_use]
+    pub const fn pressing(
+        mut self,
+        held: super::live::Joypad,
+        pressed: super::live::Joypad,
+    ) -> Self {
+        use super::live::button;
+        let select = if pressed.0 & button::SELECT.0 != 0 {
+            SelectButton::Pressed
+        } else {
+            SelectButton::NotPressed
+        };
+        let cancel = if pressed.0 & button::Y.0 != 0 {
+            CancelButton::Pressed
+        } else if held.0 & button::Y.0 != 0 {
+            CancelButton::Held
+        } else {
+            CancelButton::NotPressed
+        };
+        self.buttons = (select, cancel);
+        self
+    }
+
     pub(super) const fn during_elevator(mut self) -> Self {
         self.countdown = CountdownRuns::PresentationOnly;
         self.buttons = (SelectButton::NotPressed, CancelButton::NotPressed);

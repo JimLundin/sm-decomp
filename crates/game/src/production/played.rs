@@ -64,6 +64,7 @@ pub mod intro;
 pub mod intro_missiles;
 pub mod intro_rooms;
 pub mod landing_site;
+pub mod live;
 pub mod passage;
 pub mod play_time;
 pub mod quake;
@@ -154,8 +155,10 @@ pub struct Content {
     pub opening_hud: Option<(interface_hud::OpeningFrame, interface_hud::OpeningPreview)>,
     /// Her map of the area she is in.
     pub map: HerMap,
-    /// Her place across the new game's start room, x in pixels.
-    pub start_x: types::Px,
+    /// Where a new game starts.
+    pub new_game: data::assets::start::NewGame,
+    /// The room a new game starts in.
+    pub start_room: data::id::RoomId,
     /// Ceres Ridley's eye's steps and his body's colour sets.
     pub ridley: RidleyContent,
     /// Imported object-strip pairs for Ridley's ordinary ribs looks.
@@ -187,6 +190,23 @@ pub struct Rules {
     pub ceres: boss_ceres_ridley::Rules,
     /// The arrival's parameters.
     pub arrival: screens_arrival::Rules,
+}
+
+impl Rules {
+    /// The original game's tuning for every owner.
+    #[must_use]
+    pub fn reference() -> Self {
+        Self {
+            movement: samus_movement::Rules::default(),
+            appearance: samus_appearance::Rules::VANILLA,
+            camera: CameraRules::new(world_camera::Rules::REFERENCE),
+            doors: world_doors::Rules::default(),
+            health: samus_health::Rules::REFERENCE,
+            hud: interface_hud::Rules::default(),
+            ceres: boss_ceres_ridley::Rules::default(),
+            arrival: screens_arrival::Rules::REFERENCE,
+        }
+    }
 }
 
 /// Each owner's State, carried frame to frame.

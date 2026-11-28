@@ -132,6 +132,8 @@ pub enum OwnedState {
     Progress(Box<run_progress::Progress>),
     /// Complete retained passage and scene.
     Doors(Box<crate::production::PassageState>),
+    /// A new game played live: every owner, its pad and its timing.
+    Played(Box<crate::production::played::live::Live>),
 }
 
 /// Codec-only values created at the save edge; these never own live gameplay.

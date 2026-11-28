@@ -173,7 +173,7 @@ impl super::State {
         rules: &Rules,
     ) -> Result<Outputs, Fault> {
         let start = Start {
-            x: content.start_x,
+            x: core::num::Wrapping(content.new_game.her.0),
             suit: suit(content, &self.progress.inventory)?,
             goal: types::Palette(self.palette.goal),
         };

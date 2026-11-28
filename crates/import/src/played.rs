@@ -20,6 +20,7 @@ pub fn assets(rom: &Rom) -> Result<Assets, Missing> {
         .map_err(|_| Missing("animation clips"))?;
     Ok(Assets {
         opening_hud: crate::start::hud(rom, &start).map_err(|_| Missing("opening HUD"))?,
+        start_room: crate::world::id(start.room).ok_or(Missing("new game's room"))?,
         start,
         tilesets: crate::tileset::import(rom, &world).map_err(|_| Missing("tilesets"))?,
         world,

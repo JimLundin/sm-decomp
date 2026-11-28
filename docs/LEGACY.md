@@ -164,6 +164,13 @@ uncompared; their observable timing/replies require modeled producers. Audio wav
 are unimplemented and have no exactness claim. See
 [ARCHITECTURE](architecture/ARCHITECTURE.md#116-what-isnt-compared-by-name).
 
+Live play takes the platform's and audio's answers from the `Timing::Ideal` profile, not from
+a record. Every frame of work finishes and publishes, each passage's interrupted work is done
+on its first frame, every sound is sent and no track waits, and a new game's start is made
+ready one stage a frame. The original lags, so a live run reaches each room in fewer frames and
+is not compared with a recorded one. A live new game also starts its frame counts and random
+number at 0, where the original carries them from power-on.
+
 ## Tolerated values kept as named variants
 
 Imported content can retain named unknown variants where the original tolerates them.

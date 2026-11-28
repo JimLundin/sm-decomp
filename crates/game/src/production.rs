@@ -97,6 +97,8 @@ pub enum Scope {
     Progress,
     /// Door passage and its carried scene.
     Doors,
+    /// Live play of a new game, its pad the only input.
+    Played,
 }
 
 /// Complete initial state, admitted once rather than reconstructed each cut.
@@ -148,6 +150,8 @@ pub enum ProductionSeed {
     Progress(Box<run_progress::Progress>),
     /// Full passage and scene.
     Doors(Box<PassageState>),
+    /// A new game played live, every owner and its timing.
+    Played(Box<played::live::Live>),
 }
 
 /// Independent stimuli for one selected entry.
@@ -231,6 +235,8 @@ pub enum AdvanceInput<'a> {
     Progress(&'a [run_progress::Report]),
     /// Actual passage work, sound, music and doorway inputs.
     Doors(&'a world_doors::Inputs),
+    /// The pad's buttons held this frame.
+    Played(played::live::Joypad),
     /// A required producer has no admitted value at this boundary.
     Missing(Scope),
 }
@@ -284,6 +290,8 @@ pub enum ProductionOutputs {
     Progress,
     /// Complete resulting scene and every passage report.
     Doors(Box<world_doors::Exports>),
+    /// What a live frame published.
+    Played(Box<played::Outputs>),
 }
 
 /// Why a selected start or checkpoint cannot be admitted.
@@ -388,6 +396,8 @@ pub enum ProductionFault {
     Appearance(ClipFault),
     /// A block request or placement lies outside the admitted room.
     Blocks(world_blocks::OutsideTheRoom),
+    /// A live frame was not played.
+    Played(played::Fault),
 }
 
 #[derive(Canonical, Clone, Debug, PartialEq, Eq)]
@@ -453,6 +463,7 @@ impl Production {
             ProductionSeed::Appearance(_) => Scope::Appearance,
             ProductionSeed::Progress(_) => Scope::Progress,
             ProductionSeed::Doors(_) => Scope::Doors,
+            ProductionSeed::Played(_) => Scope::Played,
         })?;
         let state = match (seed, &content, &rules) {
             (
@@ -554,6 +565,16 @@ impl Production {
         }
     }
 
+    /// The new game played live, in the played scope.
+    #[must_use]
+    pub fn played(&self) -> Option<&played::live::Live> {
+        if let OwnedState::Played(live) = &self.state {
+            Some(live)
+        } else {
+            None
+        }
+    }
+
     /// The exact battery image held by a cartridge scope.
     #[must_use]
     pub fn battery(&self) -> Option<types::save_files::BatteryImage> {
@@ -604,6 +625,7 @@ impl Production {
             OwnedState::Appearance(_) => Scope::Appearance,
             OwnedState::Progress(_) => Scope::Progress,
             OwnedState::Doors(_) => Scope::Doors,
+            OwnedState::Played(_) => Scope::Played,
         }
     }
 
@@ -752,7 +774,8 @@ impl Production {
             | OwnedState::Camera(_)
             | OwnedState::Appearance(_)
             | OwnedState::Progress(_)
-            | OwnedState::Doors(_) => None,
+            | OwnedState::Doors(_)
+            | OwnedState::Played(_) => None,
         }
     }
 
@@ -786,7 +809,8 @@ impl Production {
             OwnedState::Intro(_)
             | OwnedState::Blocks(_)
             | OwnedState::Progress(_)
-            | OwnedState::Doors(_) => {
+            | OwnedState::Doors(_)
+            | OwnedState::Played(_) => {
                 return Err(SaveFault::Unsupported(self.scope()));
             }
         };
@@ -934,7 +958,8 @@ fn validate_pins(scope: Scope) -> Result<(), AdmissionFault> {
         | Scope::LandingSite
         | Scope::Blocks
         | Scope::Progress
-        | Scope::Doors => Ok(()),
+        | Scope::Doors
+        | Scope::Played => Ok(()),
     }
     .map_err(AdmissionFault::StatePin)
 }

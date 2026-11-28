@@ -91,19 +91,6 @@ use platform::{
 use std::path::Path;
 use world_doors::Doors;
 
-fn reference_rules() -> played::Rules {
-    played::Rules {
-        movement: samus_movement::Rules::default(),
-        appearance: samus_appearance::Rules::VANILLA,
-        camera: game::production::CameraRules::new(world_camera::Rules::REFERENCE),
-        doors: world_doors::Rules::default(),
-        health: samus_health::Rules::REFERENCE,
-        hud: interface_hud::Rules::default(),
-        ceres: boss_ceres_ridley::Rules::default(),
-        arrival: screens_arrival::Rules::REFERENCE,
-    }
-}
-
 /// Room facts taken from the seed and held, or held at a constant, because no selected owner
 /// produces them yet. Each one is a missing owner; the list shrinks as owners join the played
 /// loop.
@@ -516,7 +503,7 @@ impl<'a> Run<'a> {
         Ok(Self {
             state,
             played,
-            rules: reference_rules(),
+            rules: played::Rules::reference(),
             room,
             content,
             rom: path,
@@ -1305,6 +1292,73 @@ pub(super) mod tests {
                 report.row, report.start, report.held, report.stop
             ));
         }
+    }
+
+    /// The pads the reviewed arrival run read, played live from a new game under the ideal
+    /// timing: no frame faults from her arrival through Ridley's fight into the flyby.
+    #[test]
+    #[ignore = "pinned record cache and player ROM"]
+    fn recorded_arrival_pads_play_live_through_the_flyby() {
+        use game::production::played::{
+            self,
+            live::{Joypad, Live, Timing},
+        };
+        use game::production::{
+            AdvanceInput, Production, ProductionContent, ProductionRules, ProductionSeed,
+        };
+        let sources = sources();
+        let image = data::rom::Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
+        let assets = import::played::assets(&image).unwrap();
+        let content = played::Content::new_game(&assets).unwrap();
+        let live = Live::ceres(&content, Timing::Ideal).unwrap();
+        let mut production = Production::admit(
+            ProductionSeed::Played(Box::new(live)),
+            ProductionContent::Played(Box::new(content)),
+            ProductionRules::Played(Box::new(played::Rules::reference())),
+        )
+        .unwrap();
+        let lock = super::read_lock(&sources).unwrap();
+        let mut rows = super::open_rows(&sources, &lock, "any-ceres-arrival").unwrap();
+        let mut previous = rows.record(0).unwrap();
+        let mut controller = super::seed_controller(&previous).unwrap();
+        let mut ready = false;
+        let mut pads = Vec::new();
+        for cut in 1..=4996 {
+            let record = rows.record(cut).unwrap();
+            if ready && super::passage::passing(&previous.wram) == Ok(false) {
+                pads.push(controller.held);
+            }
+            ready |= super::arrival::start(&previous, &record).unwrap()
+                == played::arrival::Readiness::Ready;
+            controller = controller.read(record.pad.0, super::platform::polled(&record));
+            previous = record;
+        }
+        let mut frames = 0_u64;
+        let mut flown_by = false;
+        let mut held = 0;
+        let mut next = pads.iter();
+        loop {
+            let state = production.played().unwrap().state();
+            flown_by |= state.station.ridley.is_some_and(|ridley| {
+                matches!(ridley.phase, boss_ceres_ridley::RidleyPhase::Getaway(_))
+            });
+            let in_play =
+                !state.arrival.preparing() && state.passage.doors == world_doors::Doors::Play;
+            let Some(&pad) = (if in_play { next.next() } else { Some(&held) }) else {
+                break;
+            };
+            held = pad;
+            assert!(frames < 10_000, "no end of play");
+            if let Err(fault) = production.advance(AdvanceInput::Played(Joypad(pad))) {
+                panic!("frame {frames}: {fault:?}");
+            }
+            frames += 1;
+        }
+        diagnostic(format_args!(
+            "LIVE frames={frames} pads={} flown_by={flown_by}",
+            pads.len()
+        ));
+        assert!(flown_by);
     }
 
     /// Ceres's first room from her arrival: alone to its last cut, then on through the rooms

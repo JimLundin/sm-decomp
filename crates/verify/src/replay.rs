@@ -175,6 +175,10 @@ fn production_failure(cut: u64, fault: game::production::ProductionFault) -> Out
         game::production::ProductionFault::Blocks(_) => {
             data_failure(Some(cut), "block input room bounds")
         }
+        game::production::ProductionFault::Played(fault) => Outcome::Unsupported {
+            cut: Some(cut),
+            dependency: format!("played frame {fault:?}"),
+        },
     }
 }
 

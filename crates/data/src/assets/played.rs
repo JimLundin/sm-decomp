@@ -19,6 +19,8 @@ use crate::pose::tiles::{Graphics, SamusTiles};
 pub struct Assets {
     /// Where a new game starts.
     pub start: start::NewGame,
+    /// The room a new game starts in.
+    pub start_room: crate::id::RoomId,
     /// The status bar and mini-map window a new game's first room publishes.
     pub opening_hud: start::Hud,
     /// The rooms a played run passes through.

@@ -76,3 +76,6 @@ played = [
     "replay::played::tests::retreat_continues_from_observed_checkpoints",
     "replay::played::return_fade::native_return_darkening",
 ]
+
+# Live play of a new game under the ideal timing carries the recorded pads through the flyby.
+live = ["replay::played::tests::recorded_arrival_pads_play_live_through_the_flyby"]

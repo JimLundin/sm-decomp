@@ -71,6 +71,11 @@ pub(super) fn admit(
             state.validate(content).map_err(AdmissionFault::Blackout)?;
             OwnedState::Blackout(state)
         }
+        (
+            ProductionSeed::Played(live),
+            ProductionContent::Played(_),
+            ProductionRules::Played(_),
+        ) => OwnedState::Played(live),
         (seed, content, rules) => admit_standalone(seed, content, rules)?,
     })
 }
@@ -156,6 +161,15 @@ pub(super) fn advance_scene(
     input: AdvanceInput<'_>,
 ) -> Result<ProductionOutputs, ProductionFault> {
     Ok(match (state, content, rules, input) {
+        (
+            OwnedState::Played(live),
+            ProductionContent::Played(content),
+            ProductionRules::Played(rules),
+            AdvanceInput::Played(held),
+        ) => ProductionOutputs::Played(Box::new(
+            live.step(held, content, rules)
+                .map_err(ProductionFault::Played)?,
+        )),
         (
             OwnedState::Escape(state),
             ProductionContent::Escape(content),

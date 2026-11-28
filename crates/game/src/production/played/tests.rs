@@ -246,7 +246,13 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         hud: HudPictures::default(),
         opening_hud: None,
         map: HerMap::default(),
-        start_x: Wrapping(0x80),
+        new_game: data::assets::start::NewGame {
+            room: data::room::RoomKey::MORPH_BALL_ROOM,
+            view: (0, 0),
+            her: (0x80, 0),
+            her_row: [data::assets::art::Colour(0); data::assets::art::ROW_COLOURS],
+        },
+        start_room: data::assets::world::rooms::CERES_ELEVATOR_ROOM,
         ridley: ridley_content(),
         ridley_ribs_art: Some(RibsArt {
             closed: strips(1, 2),
