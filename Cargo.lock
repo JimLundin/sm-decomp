@@ -704,3 +704,14 @@ dependencies = [
  "types",
  "vector_file",
 ]
+
+[[package]]
+name = "world_shaft_entry"
+version = "0.1.0"
+dependencies = [
+ "enum-map",
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
+]
