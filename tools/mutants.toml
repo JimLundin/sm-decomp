@@ -18,7 +18,7 @@ after = '''let again = samus.moves(admitted, world, rules).map_err(ProductionFau
         .moves(admitted, world, rules)
         .map_err(ProductionFault::Movement)?;
     Ok(samus.react(moves, None))'''
-case = "movement/W15"
+case = "movement/D-inherited-cut"
 
 [[fault]]
 name = "weapons-cannon-disabled"
@@ -173,9 +173,9 @@ name = "connected-motion-placement-omitted"
 rule = "samus-movement/MovesAsShePosed"
 responsibility = "movement"
 file = "crates/game/src/production/connected.rs"
-before = '''        if guard.rejected.get() {'''
+before = '''        if guard.rejected.get() || guard.world.unanswered().is_some() {'''
 after = '''        samus.position = previous.position;
-        if guard.rejected.get() {'''
+        if guard.rejected.get() || guard.world.unanswered().is_some() {'''
 case = "connected-ordinary/carried-running-camera"
 
 [[fault]]

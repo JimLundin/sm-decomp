@@ -10,6 +10,7 @@ fn missing_selected_body_refuses_after_an_actual_pose_transition() {
     let (mut production, _, _) = movement();
     let mut control = production.clone();
     let world = empty_world();
+    let world = world.asking();
     let input = || AdvanceInput::Movement {
         inputs: super::super::MovementInputs {
             pad: types::button::UP,

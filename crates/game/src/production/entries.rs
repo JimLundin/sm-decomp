@@ -21,8 +21,14 @@ pub struct PassageState {
 /// One independently admitted block entry.
 #[derive(Clone, Copy)]
 pub enum BlocksInput<'a> {
-    /// Exact ordered room placements from imported room content.
-    StartRoom(&'a [world_blocks::Placement]),
+    /// The room's screens at its start and its exact ordered placements, from imported room
+    /// content.
+    StartRoom {
+        /// Its screens: a table, or a preset room's own.
+        screens: &'a world_blocks::ScreensAtStart,
+        /// Its placements, in the room's order.
+        placements: &'a [world_blocks::Placement],
+    },
     /// Actual ordered collision requests and the selected run permission.
     Frame {
         /// Requests from the selected producer or admitted causal source.
@@ -133,9 +139,11 @@ fn admit_standalone(
             super::audio::validate(&state, content)?;
             OwnedState::Audio(Model(state))
         }
-        (ProductionSeed::Blocks(state), ProductionContent::Blocks, ProductionRules::Blocks(_)) => {
-            OwnedState::Blocks(state)
-        }
+        (
+            ProductionSeed::Blocks(state),
+            ProductionContent::Blocks(_),
+            ProductionRules::Blocks(_),
+        ) => OwnedState::Blocks(state),
         (ProductionSeed::Camera(state), ProductionContent::Camera, ProductionRules::Camera(_)) => {
             OwnedState::Camera(Model(state))
         }
@@ -256,10 +264,10 @@ fn advance(
 
         (
             OwnedState::Blocks(state),
-            ProductionContent::Blocks,
+            ProductionContent::Blocks(content),
             ProductionRules::Blocks(rules),
             AdvanceInput::Blocks(input),
-        ) => ProductionOutputs::Blocks(advance_blocks(state, rules, input)?),
+        ) => ProductionOutputs::Blocks(advance_blocks(state, content, rules, input)?),
         (
             OwnedState::Camera(state),
             ProductionContent::Camera,
@@ -313,13 +321,17 @@ fn advance(
 
 fn advance_blocks(
     state: &mut world_blocks::State,
+    content: &world_blocks::RoomContent,
     rules: &world_blocks::Rules,
     input: BlocksInput<'_>,
 ) -> Result<BlocksOutputs, ProductionFault> {
     Ok(match input {
-        BlocksInput::StartRoom(placements) => {
+        BlocksInput::StartRoom {
+            screens,
+            placements,
+        } => {
             state
-                .start_room(placements.iter().cloned())
+                .start_room(screens, placements)
                 .map_err(ProductionFault::Blocks)?;
             BlocksOutputs::RoomStarted
         }
@@ -331,7 +343,17 @@ fn advance_blocks(
             others,
         } => BlocksOutputs::Frame(
             state
-                .step(rules, requests, moving, run, view(camera)?, others)
+                .step(
+                    rules,
+                    content,
+                    world_blocks::Frame {
+                        requests,
+                        moving,
+                        run,
+                        view: view(camera)?,
+                        others,
+                    },
+                )
                 .map_err(ProductionFault::Blocks)?,
         ),
     })

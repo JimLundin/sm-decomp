@@ -147,6 +147,10 @@ pub(super) fn room(
         tileset,
         entry: crate::replay::shaft_entry::observed(record)?,
         geometry: inputs.geometry.clone(),
+        // Residual: the seed's places, the PLM slots, have no decoder in this provider; nothing
+        // in play steps the blocks, so none reads them (#1023).
+        places: world_blocks::Places::default(),
+        screens: screens(seed)?,
         camera: inputs.camera.clone(),
     };
     let held = Room {
@@ -177,6 +181,35 @@ fn imported_room<'a>(seed: &[u8], world: &'a world::World) -> Result<&'a world::
     world.room(id).ok_or_else(bad)
 }
 
+/// The blocks' 50 screens and the room's size in screens, as the seed holds them.
+fn screens(seed: &[u8]) -> Result<world_blocks::Screens, Outcome> {
+    let bad = || data_failure(None, "played blocks screens");
+    let size = |offset| {
+        word(
+            seed,
+            source::WramWord {
+                name: "played room screens",
+                offset,
+            },
+        )
+        .and_then(|screens| u8::try_from(screens).map_err(|_| bad()))
+    };
+    Ok(world_blocks::Screens {
+        size: world_blocks::ScreensSize::new(size(0x07a9)?, size(0x07ab)?).ok_or_else(bad)?,
+        kinds: screen_kinds(seed)?.try_into().map_err(|_| bad())?,
+    })
+}
+
+/// The blocks' 50 screens' kinds as `wram` holds them.
+pub(super) fn screen_kinds(wram: &[u8]) -> Result<Vec<types::ScreenKind>, Outcome> {
+    Ok(crate::source::SCROLLS
+        .read(wram)
+        .map_err(|_| data_failure(None, "played blocks screens"))?
+        .iter()
+        .map(|byte| data::level::ScrollArea::from(*byte).screen())
+        .collect())
+}
+
 /// The rooms the engine loads, their tilesets, the sprites' colours and the slopes, imported
 /// from the player's ROM.
 pub(in crate::replay) fn rooms(image: &Rom) -> Result<room_loading::Rooms, Outcome> {
@@ -189,6 +222,7 @@ pub(in crate::replay) fn rooms(image: &Rom) -> Result<room_loading::Rooms, Outco
         actors: import::actors::import(image.lorom()).map_err(|_| bad())?,
         samus: import::samus::palettes::import(image.lorom()).map_err(|_| bad())?,
         slopes: data::level::slope::Slopes::load(image.lorom()).map_err(|_| bad())?,
+        reactions: data::blocks::Reactions::load(image.lorom()).map_err(|_| bad())?,
     })
 }
 

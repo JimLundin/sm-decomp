@@ -162,7 +162,7 @@ pub(super) fn load(
 }
 
 struct Guard<'a> {
-    world: &'a game::production::world::MovementWorld,
+    world: game::production::world::Asking<'a>,
     width: u16,
     height: u16,
     outside: RefCell<Option<Cell>>,
@@ -206,7 +206,7 @@ impl Inputs {
         let initial_pose = state.0.pose;
         let inputs = &self.input;
         let guard = Guard {
-            world: &inputs.world,
+            world: inputs.world.asking(),
             width: self.width,
             height: self.height,
             outside: RefCell::new(None),
@@ -228,6 +228,7 @@ impl Inputs {
                 dependency: "native movement query outside independently admitted grid".to_owned(),
             });
         }
+        movement::answered(cut, &guard.world)?;
         *production = candidate;
         Ok(outputs)
     }

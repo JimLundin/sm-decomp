@@ -204,7 +204,6 @@ impl State {
         {
             return Err(Fault::Family);
         }
-        input.geometry.validate().map_err(|_| Fault::Inputs)?;
         running(self.playing.0, &content.appearance)?;
         if self.playing.0.pose != self.movement.0.pose {
             return Err(Fault::Figure);
@@ -215,7 +214,7 @@ impl State {
             .map_err(|_| Fault::Figure)?;
 
         let guard = world::Guard {
-            world: &input.geometry,
+            world: input.geometry.asking(),
             rejected: core::cell::Cell::new(false),
         };
         let mut samus = previous;
@@ -237,7 +236,7 @@ impl State {
             &guard,
         )
         .map_err(|_| Fault::Movement)?;
-        if guard.rejected.get() {
+        if guard.rejected.get() || guard.world.unanswered().is_some() {
             return Err(Fault::Family);
         }
         if let (Some(owner), Some(premises)) = (&mut self.early_map, map) {

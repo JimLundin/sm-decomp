@@ -286,6 +286,9 @@ pub enum Fault {
     CameraRoom,
     /// The room's geometry is malformed.
     Geometry,
+    /// Her motion asked the blocks a question no producer answers: a cell past the room's
+    /// cells, or a touch of a cell the blocks answer per touch.
+    Unanswered(super::world::Unanswered),
     /// The next room did not load from the content.
     Load(LoadFault),
     /// She wears a suit, whose frames Health doesn't play.
@@ -628,11 +631,6 @@ impl State {
     }
 
     fn ordinary_room(&self, inputs: &Inputs) -> Result<world_camera::Room, Fault> {
-        self.passage
-            .room
-            .geometry
-            .validate()
-            .map_err(|_| Fault::Geometry)?;
         if inputs.items[Item::VariaSuit] || inputs.items[Item::GravitySuit] {
             return Err(Fault::Suit);
         }

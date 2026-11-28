@@ -9,7 +9,6 @@
 
 use canonical::Canonical;
 
-use crate::blocks::SCROLL_CELL;
 use crate::level::{BlockKind, Offset, ScrollArea};
 use crate::rom::{AddressError, Lorom, RomAddress};
 
@@ -156,25 +155,6 @@ impl From<Extension> for BlockKind {
 }
 
 impl PlmPopulation {
-    /// The blocks its scroll PLMs and extensions write over the level as the room starts, in
-    /// order, in a room `width` blocks across: each one's block index and the block it becomes.
-    /// A scroll PLM's block ends a chain of stand-ins its extensions start, which the level's own
-    /// block there may not.
-    // open: the items and the PLMs no model runs write their blocks too, each with its part.
-    pub fn placed_blocks(&self, width: u16) -> impl Iterator<Item = (u16, BlockKind)> + '_ {
-        self.entries.iter().filter_map(move |entry| {
-            let kind = match entry.kind {
-                PlmKind::Extension(extension) => BlockKind::from(extension),
-                PlmKind::Scroll(_) => SCROLL_CELL,
-                PlmKind::Item(..) | PlmKind::Unmodelled { .. } => return None,
-            };
-            let index = u16::from(entry.y)
-                .wrapping_mul(width)
-                .wrapping_add(u16::from(entry.x));
-            Some((index, kind))
-        })
-    }
-
     /// The changes `id` names.
     #[must_use]
     pub fn changes(&self, id: ScrollChangesId) -> Option<&[ScrollChange]> {

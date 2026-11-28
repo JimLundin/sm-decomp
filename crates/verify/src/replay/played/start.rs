@@ -10,6 +10,10 @@ use game::production::room_loading::{self, Rooms};
 /// The actor, controls, room effects and held appearance inputs that precede room loading.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct Carried {
+    /// The blocks' 50 screens as memory holds them before the first room, in two halves (serde
+    /// takes arrays of 32 at most): an independently observed input of the start, its producer
+    /// and timing unproved (world-blocks' gaps).
+    pub(super) screens: [[types::ScreenKind; 25]; 2],
     pub(super) play_time: types::PlayTime,
     pub(super) language: types::options::Language,
     pub(super) health: samus_health::State,
@@ -20,9 +24,21 @@ pub(super) struct Carried {
     pub(super) camera_frame: game::production::connected::inputs::CameraFrame,
 }
 
+/// The blocks' 50 screens' kinds `wram` holds, in two halves.
+pub(super) fn screens_before(wram: &[u8]) -> Result<[[types::ScreenKind; 25]; 2], Outcome> {
+    let bad = || data_failure(None, "played screens before the start");
+    let kinds = super::seed::screen_kinds(wram)?;
+    let (first, rest) = kinds.split_at_checked(25).ok_or_else(bad)?;
+    Ok([
+        first.try_into().map_err(|_| bad())?,
+        rest.try_into().map_err(|_| bad())?,
+    ])
+}
+
 impl Carried {
     pub(super) fn seed(wram: &[u8]) -> Result<Self, Outcome> {
         Ok(Self {
+            screens: screens_before(wram)?,
             play_time: super::play_time::read(wram)?,
             language: super::seed::language(wram)?,
             health: crate::replay::health_tail::decode(wram, None)?,
@@ -75,6 +91,7 @@ pub(super) fn admit(
             },
             colours: super::colours::palette(&admitting.wram)?,
             hud: unseen_hud().ok_or_else(bad)?,
+            screens: carried.screens.concat().try_into().map_err(|_| bad())?,
         },
         carried.health,
         arrival,

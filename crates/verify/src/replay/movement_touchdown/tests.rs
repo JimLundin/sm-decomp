@@ -5,7 +5,6 @@ use game::production::{
     appearance::TouchdownGraphics,
     movement_touchdown::{Outputs, Publication},
     sender::Demo,
-    world::Boundary,
 };
 use game::state::owned::OwnedState;
 
@@ -26,10 +25,10 @@ fn admitted_windows() -> [AdmittedCase; 2] {
     })
 }
 
-fn opportunity(inputs: &Inputs) -> Input<'_> {
+fn opportunity<'a>(inputs: &Inputs, world: &'a dyn types::World) -> Input<'a> {
     Input {
         movement: inputs.movement,
-        world: &inputs.world,
+        world,
         suppression: inputs.suppression,
         audio: crate::replay::sender_offer::offers_only(),
         graphics_area: TouchdownArea::DryClear,
@@ -43,13 +42,14 @@ fn incoherent_figure_refuses_and_restored_owner_plays_on() {
         let InputReader::MovementTouchdown(inputs) = admitted.inputs else {
             panic!("touchdown inputs");
         };
+        let asking = inputs.world.asking();
         let before = admitted.production.save().unwrap();
         let wrong_figure = AdvanceInput::MovementTouchdown(Input {
             movement: MovementInputs {
                 sprite_before_movement: Sprite::ScrewAttack,
                 ..inputs.movement
             },
-            ..opportunity(&inputs)
+            ..opportunity(&inputs, &asking)
         });
         assert!(matches!(
             admitted.production.advance(wrong_figure),
@@ -74,8 +74,12 @@ fn incoherent_figure_refuses_and_restored_owner_plays_on() {
         // A repeated opportunity is one more frame: the restored owner plays it as the direct one.
         let direct = admitted
             .production
-            .advance(AdvanceInput::MovementTouchdown(opportunity(&inputs)));
-        let resumed = restored.advance(AdvanceInput::MovementTouchdown(opportunity(&inputs)));
+            .advance(AdvanceInput::MovementTouchdown(opportunity(
+                &inputs, &asking,
+            )));
+        let resumed = restored.advance(AdvanceInput::MovementTouchdown(opportunity(
+            &inputs, &asking,
+        )));
         assert!(direct == resumed, "restored and direct next frames agree");
         assert!(
             restored == admitted.production,
@@ -109,20 +113,22 @@ fn advance_without_enqueue(owner: &mut Production, input: Input<'_>) -> Box<Outp
 #[test]
 #[ignore = "pinned native Movement and Contact inputs"]
 fn graphics_and_contact_obey_separate_permissions() {
+    let air = data::level::cell::room_cell(data::level::Block::default(), None).unwrap();
+    let slopes = data::level::slope::Slopes::decode(&[0; 20], &[0; 512], &[0; 128]);
     let open = MovementWorld::new(
-        1,
-        vec![types::Block::Air],
-        vec![false],
+        world_blocks::RoomCells::new(1, vec![air]).unwrap(),
+        game::production::room_loading::content([], &slopes).unwrap(),
         vec![],
-        Boundary::Air,
     )
     .unwrap();
+    let open = open.asking();
     for admitted in admitted_windows() {
         let InputReader::MovementTouchdown(inputs) = admitted.inputs else {
             panic!("touchdown inputs");
         };
+        let asking = inputs.world.asking();
         let mut owner = admitted.production.clone();
-        let mut no_floor = opportunity(&inputs);
+        let mut no_floor = opportunity(&inputs, &asking);
         no_floor.world = &open;
         let no_contact = advance_without_enqueue(&mut owner, no_floor);
         assert!(no_contact.movement.floor_response.is_none());
@@ -130,7 +136,7 @@ fn graphics_and_contact_obey_separate_permissions() {
         assert_eq!(no_contact.publications.len(), 0);
 
         let mut owner = admitted.production.clone();
-        let mut cinematic = opportunity(&inputs);
+        let mut cinematic = opportunity(&inputs, &asking);
         cinematic.movement.cinematic_active = true;
         let silent = advance_without_enqueue(&mut owner, cinematic);
         assert!(silent.movement.floor_response.is_some());
@@ -143,7 +149,7 @@ fn graphics_and_contact_obey_separate_permissions() {
         ));
 
         let mut owner = admitted.production;
-        let mut demo = opportunity(&inputs);
+        let mut demo = opportunity(&inputs, &asking);
         demo.suppression.demo = Demo::Active;
         let suppressed = advance_without_enqueue(&mut owner, demo);
         assert!(matches!(

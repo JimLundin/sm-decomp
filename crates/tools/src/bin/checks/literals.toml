@@ -158,7 +158,7 @@
 "impl ShaftOverlay::fn publish" = { "2" = 1 }
 
 ["crates/game/src/production/played/samus/getaway_tests.rs"]
-"fn floor_and_wall" = { "128" = 2, "16" = 1, "4" = 1, "6" = 1 }
+"fn floor_and_wall" = { "128" = 1, "16" = 1, "4" = 1, "6" = 1 }
 
 ["crates/game/src/production/played/save_snapshot.rs"]
 "fn explored" = { "64" = 1 }
@@ -205,8 +205,6 @@
 
 ["crates/game/src/production/room_loading.rs"]
 "const SPRITE_ROW" = { "8" = 1 }
-"fn block" = { "17" = 1 }
-"fn blocks" = { "0x45" = 1 }
 "fn map_room" = { "16" = 1 }
 
 ["crates/game/src/production/sender.rs"]

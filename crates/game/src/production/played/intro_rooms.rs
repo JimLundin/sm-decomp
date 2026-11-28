@@ -3,7 +3,7 @@
 use super::samus::{self, Between, TurnContent, TurnInputs};
 use crate::production::health_tail::HealthPin;
 use crate::production::room_loading;
-use crate::production::world::{Boundary, MovementWorld};
+use crate::production::world::MovementWorld;
 use crate::state::owned::PowerPin;
 use canonical::Canonical;
 use canonical::model::{Model, Pinned};
@@ -48,12 +48,19 @@ struct Room {
 impl Room {
     fn new(content: IntroRoom, slopes: &Slopes) -> Result<Self, Fault> {
         let opened = content.content().ok_or(Fault::Layout)?;
-        let width = content.size.columns;
-        let kinds: Vec<_> = content.cells.iter().map(|block| block.kind).collect();
-        let (blocks, lets_through) = room_loading::blocks(&kinds, width, slopes, |_| false)
+        let width = u8::try_from(content.size.columns).map_err(|_| Fault::Layout)?;
+        // The intro's cells keep their own type until world-intro-rooms' next round (#1038):
+        // each converts to the room cell, a reacting cell's mark having no importer here.
+        let cells = content
+            .cells
+            .iter()
+            .map(|block| data::level::cell::room_cell(*block, None))
+            .collect::<Option<Vec<_>>>()
+            .ok_or(Fault::Layout)?;
+        let cells = world_blocks::RoomCells::new(width, cells).ok_or(Fault::Layout)?;
+        let content_of = room_loading::content([], slopes)
             .map_err(|fault| Fault::Samus(super::Fault::Load(fault)))?;
-        let world = MovementWorld::new(width, blocks, lets_through, Vec::new(), Boundary::Solid)
-            .map_err(|_| Fault::Layout)?;
+        let world = MovementWorld::new(cells, content_of, Vec::new()).map_err(|_| Fault::Layout)?;
         Ok(Self {
             content,
             opened,
@@ -402,7 +409,7 @@ impl State {
         let active = self.active().ok_or(Fault::Order)?;
         let actor = &mut self.actor;
         let world = Populated {
-            world: &content.room(active).world,
+            world: content.room(active).world.asking(),
             outside: Flag::new(false),
         };
         let mut activities = types::Set::default();
@@ -457,6 +464,9 @@ impl State {
             .map_err(Fault::Samus)?;
         if world.outside.get() {
             return Err(Fault::OutsideRoom);
+        }
+        if let Some(unanswered) = world.world.unanswered() {
+            return Err(Fault::Samus(super::Fault::Unanswered(unanswered)));
         }
         if her
             .outcome
@@ -524,7 +534,7 @@ const fn selection(weapon: SelectedWeapon) -> Option<Selection> {
 
 /// Record any query that would need the unpopulated part of the room.
 struct Populated<'a> {
-    world: &'a MovementWorld,
+    world: crate::production::world::Asking<'a>,
     outside: Flag<bool>,
 }
 

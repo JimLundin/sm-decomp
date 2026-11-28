@@ -38,6 +38,7 @@ impl State {
             run,
             colours,
             hud,
+            screens,
         } = begins;
         let (arrival_state, handed_on) = screens_arrival::a_new_game_begins(
             arrival.arrival.brightness,
@@ -49,6 +50,7 @@ impl State {
             run,
             rooms,
             &handed_on.goal.0,
+            &screens,
             &mut frame.random,
         )
         .map_err(|_| Fault::NewGame)?;
@@ -123,6 +125,9 @@ pub struct NewGameBegins<'a> {
     pub colours: Palette,
     /// The HUD as it stands until the status bar goes up.
     pub hud: interface_hud::HudState,
+    /// The blocks' 50 screens as memory holds them before the first room: a preset room keeps
+    /// those past its own.
+    pub screens: [types::ScreenKind; world_blocks::SCREEN_COUNT],
 }
 
 /// A place in whole pixels, with no fraction.

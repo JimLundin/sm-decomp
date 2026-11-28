@@ -24,7 +24,7 @@ fn audio_state_shape_remains_pinned() {
 use super::*;
 use crate::state::owned::OwnedState;
 use core::num::Wrapping;
-use types::{Block, Pair, Set, Sprite};
+use types::{Pair, Set, Sprite};
 
 mod audio_checkpoint;
 mod continuation;
@@ -74,12 +74,65 @@ pub(super) fn stimuli() -> MovementInputs {
 }
 
 pub(super) fn empty_world() -> world::MovementWorld {
+    terrain(32, vec![types::room_cell::CellKind::Air; 32 * 32])
+}
+
+/// A test room's cell of `kind`: a door marked for door 0, a slope for shape 0, a stand-in
+/// reaching 0, a reacting cell inert, any other numbered 0; picture 0.
+pub(super) fn cell(kind: types::room_cell::CellKind) -> types::room_cell::RoomCell {
+    use types::room_cell::{
+        CellKind, DoorMark, DoorPlace, Inside, Mark, MarkMeaning, ReactingMark, ShapeNumber,
+        SlopeMark,
+    };
+    let mark = match kind {
+        CellKind::Door => DoorPlace::new(0).map(|door| Mark::Door(DoorMark { door, flag: false })),
+        CellKind::Slope => ShapeNumber::new(0).map(|shape| {
+            Mark::Slope(SlopeMark {
+                shape,
+                flip: types::Flip::None,
+                flag: false,
+            })
+        }),
+        CellKind::StandIn(_) => Some(Mark::Reach(0)),
+        CellKind::Reacting(_) => Some(Mark::Reacting(ReactingMark {
+            number: 0,
+            means: MarkMeaning::Inert,
+            inside: Inside::HoldsNoPlace,
+        })),
+        CellKind::Air
+        | CellKind::AirWithSpikes
+        | CellKind::GrappleBlock
+        | CellKind::PlainAir
+        | CellKind::Solid
+        | CellKind::Spikes => Some(Mark::Number(0)),
+    };
+    types::room_cell::RoomCell {
+        kind,
+        mark: mark.unwrap(),
+        look: types::Look::default(),
+    }
+}
+
+/// A test room's content: no reactions, every door leading to another room, and every slope
+/// shape `slope`.
+pub(super) fn content(slope: world_blocks::SlopeShape) -> world_blocks::RoomContent {
+    world_blocks::RoomContent {
+        reactions: std::collections::BTreeMap::new(),
+        doors: vec![world_blocks::DoorLeads::ToAnotherRoom],
+        slopes: world_blocks::SlopeShapes([slope; types::room_cell::SHAPE_COUNT]),
+    }
+}
+
+/// A test room `width` cells across of `kinds`, row by row.
+pub(super) fn terrain(
+    width: u8,
+    kinds: impl IntoIterator<Item = types::room_cell::CellKind>,
+) -> world::MovementWorld {
+    let cells = world_blocks::RoomCells::new(width, kinds.into_iter().map(cell).collect()).unwrap();
     world::MovementWorld::new(
-        32,
-        vec![Block::Air; 32 * 32],
-        vec![false; 32 * 32],
-        vec![],
-        world::Boundary::Air,
+        cells,
+        content(world_blocks::SlopeShape::Square([[true; 2]; 2])),
+        Vec::new(),
     )
     .unwrap()
 }
@@ -88,6 +141,7 @@ pub(super) fn empty_world() -> world::MovementWorld {
 fn carried_movement_and_restored_continuation_preserve_accumulated_fall() {
     let (mut carried, content, rules) = movement();
     let world = empty_world();
+    let world = world.asking();
     let first = carried
         .advance(AdvanceInput::Movement {
             inputs: stimuli(),
@@ -145,7 +199,7 @@ fn unknown_movement_pose_refuses_without_committing() {
                     elevator_moving,
                     ..stimuli()
                 },
-                world: &empty_world(),
+                world: &empty_world().asking(),
             }),
             Err(ProductionFault::Unsupported(Unsupported::PoseContent(
                 missing
@@ -174,7 +228,7 @@ fn admitted_screen_pose_still_refuses_a_moving_elevator() {
                 elevator_moving: true,
                 ..stimuli()
             },
-            world: &empty_world(),
+            world: &empty_world().asking(),
         }),
         Err(ProductionFault::Unsupported(Unsupported::ElevatorBody)),
     );
@@ -246,6 +300,7 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
     seed.run.dash = Wrapping(65536);
     seed.run.dashing = samus_movement::Dashing::On;
     let world = empty_world();
+    let world = world.asking();
 
     for (button, aim, dash, dashing) in [
         (
@@ -287,5 +342,13 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
         assert_eq!(after.0.run.dash, dash);
         assert_eq!(after.0.run.dashing, dashing);
         assert_eq!(outputs.dash_lost, dashing == samus_movement::Dashing::Off);
+    }
+}
+
+/// A test room's screens: one, closed, and closed past it.
+pub(super) fn screens() -> world_blocks::Screens {
+    world_blocks::Screens {
+        size: world_blocks::ScreensSize::new(1, 1).unwrap(),
+        kinds: [types::ScreenKind::Closed; world_blocks::SCREEN_COUNT],
     }
 }

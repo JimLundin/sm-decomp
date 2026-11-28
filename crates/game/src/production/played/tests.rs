@@ -27,6 +27,21 @@ pub(super) fn figure() -> Figure {
     }
 }
 
+/// A Ceres room of open air, entered by no door.
+fn room() -> passage::Room {
+    passage::Room {
+        id: data::assets::world::rooms::CERES_ELEVATOR_ROOM,
+        area: data::room::Area::Ceres,
+        entered_through: None,
+        tileset: None,
+        entry: crate::production::shaft_entry::State::default(),
+        geometry: empty_world(),
+        places: world_blocks::Places::default(),
+        screens: crate::production::tests::screens(),
+        camera: inputs(types::Buttons::default()).camera,
+    }
+}
+
 pub(super) fn state(doors: Vec<CeresDoor>) -> State {
     let her = fixtures::samus().position;
     State {
@@ -54,15 +69,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             doors: Doors::Play,
             awaiting_actors: false,
             station: types::StationId(0),
-            room: passage::Room {
-                id: data::assets::world::rooms::CERES_ELEVATOR_ROOM,
-                area: data::room::Area::Ceres,
-                entered_through: None,
-                tileset: None,
-                entry: crate::production::shaft_entry::State::default(),
-                geometry: empty_world(),
-                camera: inputs(types::Buttons::default()).camera,
-            },
+            room: room(),
             // A room no block across, so the mini-map never reads her map.
             map_room: hud::Room {
                 cell: Pair { x: 0, y: 0 },
@@ -305,6 +312,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
             actors: data::assets::actors::Actors::default(),
             samus: data::assets::samus::palettes::SamusPalettes::default(),
             slopes: data::level::slope::Slopes::default(),
+            reactions: data::blocks::Reactions::default(),
         },
         hud: HudPictures::default(),
         opening_hud: None,
@@ -512,7 +520,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
 
 fn grounded() -> State {
     use samus_movement::{Choices, JumpButton, Phase};
-    use types::{Action, Block};
+    use types::Action;
 
     let mut state = state(Vec::new());
     let samus = &mut state.samus.movement.0;
@@ -523,23 +531,16 @@ fn grounded() -> State {
     state.samus.figure.0.pose = samus.pose;
     state.samus.last_draw_jump.0 = JumpButton::Held;
     let room = &mut state.passage.room;
-    let cells = (0..16 * 16)
-        .map(|index| {
-            if index < 16 * 8 {
-                Block::Air
-            } else {
-                Block::Solid
-            }
-        })
-        .collect();
-    room.geometry = crate::production::world::MovementWorld::new(
+    room.geometry = crate::production::tests::terrain(
         16,
-        cells,
-        vec![false; 16 * 16],
-        Vec::new(),
-        crate::production::world::Boundary::Air,
-    )
-    .unwrap();
+        (0..16 * 16).map(|index| {
+            if index < 16 * 8 {
+                types::room_cell::CellKind::Air
+            } else {
+                types::room_cell::CellKind::Solid
+            }
+        }),
+    );
 
     state
 }
