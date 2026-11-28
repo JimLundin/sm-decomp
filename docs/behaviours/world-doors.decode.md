@@ -331,6 +331,27 @@ palette 4 colour 4).
   `area-maridia`, `area-norfair`, `boss-kraid-defeated` (ends in `BeforeTheSlide(1)`),
   `samus-input-poses`, `chain-0014-96BA`, `chain-0097-ACF0` (ends in `Brightening`),
   `chain-0106-AD5E`, `chain-0224-D0B9`.
+- **The old code this round replaces.** Game's list of the room's doors to rooms, built with the
+  room (`crates/game/src/production/room_loading.rs`, `doorways`); its choice of the touched door
+  (`crates/game/src/production/played/passage.rs`, `touched`), which takes the first door in the
+  room's order of cells (the game bug of the findings above); the door it holds from the touch
+  until play goes on (`passage.rs`, `State::doorway`); and its OR of the two rooms' dark flags
+  (`Doorway::items_dark`).
+- **The door cells as the room's cells stand.** Pass the model the door cells of the room's
+  level as it stands on the frame, not as its content first gave them: the original reads the
+  level data `7F:0002` at each check, so a cell a room's setup has sealed (world-shaft-entry's
+  `ShaftDoorSeals`, the Ceres haze room's door) or a cap has replaced (W2) is no door. Game does
+  this today by dropping the sealed cells from its list when the contents are fetched
+  (`passage.rs` `load`, `room.doorways.retain(|door| door.cell != at)` over `shaft_entry::fetch`'s
+  closed cells); with `doorways` gone, derive the door cells from the current cells instead.
+- **Stand-ins.** A stand-in reached (block types 5 and Dh) is followed to the cell it stands for
+  (`$94:9411`, `$94:9447` move `0DC4`), and a door there runs its reaction with that door's BTS.
+  samus-movement reports such a reach as the cell stood for, so the model's lookup takes it. No
+  stand-in in the 41 rooms the cached rows enter names a door (the spec gate's count).
+- **The door into another area** stays refused: until its piece exists, the integrator keeps
+  game's typed refusal (`Fault::NewArea`, made a typed Unsupported) for a held door whose
+  doorway's room is in another area. Game reads the held door's map room (the HUD's) when play
+  goes on, before the model lets the door go; that read stays wiring.
 - **Decoded at the touch:** her position, the camera, `0B10`/`0B14`, the colours and targets.
   The door she goes through is compared from the frame after the touch to the passage's end: its
   doorway against `078D` (the importer's doorway for that door entry), its items kept dark
