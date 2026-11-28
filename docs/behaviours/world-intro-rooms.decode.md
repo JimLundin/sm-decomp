@@ -9,8 +9,18 @@ For room loading, the importer and the replay decoder. The spec is
 | --- | --- | --- |
 | ShowIntroRoom | The fight inherits the 16 × 16 shape set by `$8B:A395`. `$8B:AF21..AF2E` copies 224 words from `$8C:BEC3`. `$8B:AF30..AF3F` clears 512 marks. | Grid width and height at `$7E:07A5` and `$7E:07A7`. The first cell word is at `$7F:0002` and the first mark at `$7F:6402`. |
 | ShowIntroRoom | `$8B:AF83..AF8C` sets the discovery shape to 32 × 16. `$8B:AFDF..AFEF` copies 384 words from `$8C:C083`. It leaves marks as they were after the fight. | Same grid and base addresses. The first 512 cell words and their marks suffice to check the retained tail and both loads. |
+| PlaceSamusInIntroRoom | `$8B:AEF5..AF04` writes 9Bh and 73h to the whole words of current and previous centre. `$8B:AF41` selects missiles. `$8B:AF53` calls the demo clear `$91:8370`, which zeroes held and new presses. | Centres at `$7E:0AF6`/`$7E:0AFA` and `$7E:0B10`/`$7E:0B14`, fractions at `$7E:0AF8`/`$7E:0AFC` and `$7E:0B12`/`$7E:0B16` untouched. Selection `$7E:09D2`. Demo pad `$7E:0A84`/`$7E:0A86`. |
+| PlaceSamusInIntroRoom | `$8B:AFB5..AFC4` writes 178h and 93h the same way. The bank log's comment at `$8B:AFB8` says 17Bh; the immediate is 0178h, and the record shows 376. `$8B:AFF1` selects nothing. `$8B:B000` calls the same demo clear. | Same addresses. |
+| PlaceSamusInIntroRoom, pose | Both starts set the left-facing standing pose, shift the pose history and take the clip (`$8B:AECF..AEF2`, `$8B:AF8F..AFB2`). The spec cites RememberIntroPose for this. | Pose history as in the projection table below. |
 
 [Bank 8B](https://patrickjohnston.org/bank/8B) · [Bank 8C](https://patrickjohnston.org/bank/8C)
+
+The mark rule is keyed to the room start, not carried in the content: in the original the
+fight's mark clear is code that runs on that start (`$8B:AF30..AF3F`), not a property of the
+cell data, and the placement and selection are keyed to the same start. So the vectors' input
+names the start, and the content is only the size and the loaded cells. The loads are fixed in
+the original: 224 and 384 words, whole rows of 16 and 32, within 512 backed cells. The
+importer checks that shape for the content it supplies.
 
 Both source ranges give cell words without a length header or a mark table. Import them
 through the existing block-word decoder with neutral marks. Use
@@ -84,10 +94,16 @@ finished text cut. It compares both dimensions, 512 cell words and 512 marks, wi
 mask, at every cut of `any-intro-2219:0..2103` and `any-intro-4323:0..128`. It matches
 1,298 of 1,298 fight and page 2 cuts, including five interrupted cuts, and 935 of 935
 discovery cuts, including three interrupted cuts. Holding the finished text cut's
-geometry matches zero cuts. Three constructed cases exercise both loads and the carry.
-The movie reaches discovery with neutral marks after the fight cleared them.
-`C-discovery-room` adds a nonneutral mark inside the overwritten cells. A discovery
-fault that clears only the overwritten cells' marks differs at that mark.
+geometry matches zero cuts. Five constructed cases exercise both loads and the carry.
+`C-discovery-rows` and `C-fight-resizes` load two rows across a width change, so a model that
+lays rows at the old width, or a fight that keeps the incoming size, differs. `C-room-kept`
+only shows that a call without a start changes nothing; the interrupted cuts below witness the
+keep across a pending cut. Three constructed placement cases change the selection, clear a
+pressed demo pad and keep nonzero fractions in all four centre halves; `C-discovery-place` uses
+the recorded discovery fractions 2000h and FFFFh. The movie reaches discovery with neutral
+marks after the fight cleared them. `C-discovery-room` adds a nonneutral mark inside the
+overwritten cells. A discovery fault that clears only the overwritten cells' marks differs at
+that mark.
 
 Delaying the fight start until its first completed turn differs at `any-intro-2219:0`
 in the loaded cells. Omitting its last loaded cell and clearing the inherited tail also

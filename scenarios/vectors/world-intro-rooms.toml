@@ -1,18 +1,40 @@
+# Sizes are [width, height] in cells. Cells and marks list every backed cell in row-major
+# order, so their length is the backed cell count. The input names the room start and
+# carries the room's content: its size and its loaded cells. Centres are
+# [x, x fraction, y, y fraction], with whole pixels and fractions in 65536ths of a pixel.
+# A pad lists its held and new presses; an empty list is neutral.
+
 [[vector]]
 id = "C-fight-room"
 source = "constructed"
 entries = ["ShowIntroRoom"]
 before = { size = [2, 2], cells = ["a", "b", "c", "d", "e", "f"], marks = ["one", "neutral", "two", "neutral", "one", "two"] }
-input = { size = [2, 2], cells = ["g", "h"], clears_marks = true }
+input = { start = "fight", size = [2, 2], cells = ["g", "h"] }
 after = { size = [2, 2], cells = ["g", "h", "c", "d", "e", "f"], marks = ["neutral", "neutral", "neutral", "neutral", "neutral", "neutral"] }
+
+[[vector]]
+id = "C-fight-resizes"
+source = "constructed"
+entries = ["ShowIntroRoom"]
+before = { size = [3, 2], cells = ["a", "b", "c", "d", "e", "f"], marks = ["one", "two", "neutral", "one", "two", "one"] }
+input = { start = "fight", size = [2, 2], cells = ["w", "x", "y", "z"] }
+after = { size = [2, 2], cells = ["w", "x", "y", "z", "e", "f"], marks = ["neutral", "neutral", "neutral", "neutral", "neutral", "neutral"] }
 
 [[vector]]
 id = "C-discovery-room"
 source = "constructed"
 entries = ["ShowIntroRoom"]
 before = { size = [2, 2], cells = ["a", "b", "c", "d", "e", "f"], marks = ["neutral", "two", "neutral", "neutral", "one", "two"] }
-input = { size = [3, 2], cells = ["g", "h", "i"], clears_marks = false }
+input = { start = "discovery", size = [3, 2], cells = ["g", "h", "i"] }
 after = { size = [3, 2], cells = ["g", "h", "i", "d", "e", "f"], marks = ["neutral", "two", "neutral", "neutral", "one", "two"] }
+
+[[vector]]
+id = "C-discovery-rows"
+source = "constructed"
+entries = ["ShowIntroRoom"]
+before = { size = [2, 2], cells = ["a", "b", "c", "d", "e", "f", "g", "h"], marks = ["one", "neutral", "two", "neutral", "one", "two", "neutral", "one"] }
+input = { start = "discovery", size = [3, 2], cells = ["p", "q", "r", "s", "t", "u"] }
+after = { size = [3, 2], cells = ["p", "q", "r", "s", "t", "u", "g", "h"], marks = ["one", "neutral", "two", "neutral", "one", "two", "neutral", "one"] }
 
 [[vector]]
 id = "C-room-kept"
@@ -20,3 +42,27 @@ source = "constructed"
 entries = ["ShowIntroRoom"]
 before = { size = [3, 2], cells = ["g", "h", "i", "d", "e", "f"], marks = ["neutral", "neutral", "neutral", "neutral", "one", "two"] }
 after = { size = [3, 2], cells = ["g", "h", "i", "d", "e", "f"], marks = ["neutral", "neutral", "neutral", "neutral", "one", "two"] }
+
+[[vector]]
+id = "C-fight-place"
+source = "constructed"
+entries = ["PlaceSamusInIntroRoom"]
+before = { centre = [0, 0, 0, 0], previous = [0, 0, 0, 0], selection = "None", pad = { held = ["Left", "B"], new = ["B"] } }
+input = { start = "fight" }
+after = { centre = [155, 0, 115, 0], previous = [155, 0, 115, 0], selection = "Missiles", pad = { held = [], new = [] } }
+
+[[vector]]
+id = "C-fight-place-fractions"
+source = "constructed"
+entries = ["PlaceSamusInIntroRoom"]
+before = { centre = [200, 4096, 90, 49152], previous = [201, 1, 91, 2], selection = "Missiles", pad = { held = [], new = ["X"] } }
+input = { start = "fight" }
+after = { centre = [155, 4096, 115, 49152], previous = [155, 1, 115, 2], selection = "Missiles", pad = { held = [], new = [] } }
+
+[[vector]]
+id = "C-discovery-place"
+source = "constructed"
+entries = ["PlaceSamusInIntroRoom"]
+before = { centre = [380, 8192, 150, 65535], previous = [379, 4660, 149, 32768], selection = "Missiles", pad = { held = ["Right"], new = ["Right"] } }
+input = { start = "discovery" }
+after = { centre = [376, 8192, 147, 65535], previous = [376, 4660, 147, 32768], selection = "None", pad = { held = [], new = [] } }
