@@ -128,7 +128,7 @@ case = "movement-native-occupied-first-search"
 name = "movement-required-enemy-input-omitted"
 responsibility = "movement"
 file = "crates/game/src/production/world.rs"
-before = "&self.enemies"
+before = "&self.world.enemies"
 after = "&[]"
 case = "movement-native-enemy-stop-terrain-absence"
 
