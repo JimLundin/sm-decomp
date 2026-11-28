@@ -30,7 +30,7 @@ fn blocks() -> Production {
     Production::admit(
         ProductionSeed::Blocks(Box::new(state)),
         ProductionContent::Blocks,
-        ProductionRules::Blocks(BlockRules::new(world_blocks::Rules::reference())),
+        ProductionRules::Blocks(Box::default()),
     )
     .unwrap()
 }

@@ -161,7 +161,7 @@ pub enum ProductionRules {
     /// The existing power model's tuning parameters.
     WeaponsContact(weapons_projectiles::Rules),
     /// Complete immutable block rule tables.
-    Blocks(super::BlockRules),
+    Blocks(Box<world_blocks::Rules>),
     /// Complete following-camera parameters.
     Camera(super::CameraRules),
     /// Complete animation tuning.

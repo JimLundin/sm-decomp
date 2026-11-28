@@ -252,7 +252,7 @@ fn advance(
             ProductionContent::Blocks,
             ProductionRules::Blocks(rules),
             AdvanceInput::Blocks(input),
-        ) => ProductionOutputs::Blocks(advance_blocks(state, rules.get(), input)?),
+        ) => ProductionOutputs::Blocks(advance_blocks(state, rules, input)?),
         (
             OwnedState::Camera(state),
             ProductionContent::Camera,
