@@ -2,43 +2,57 @@
 
 use enum_map::Enum;
 use types::Set;
-use types::options::{FileBegins, WayOut};
+use types::options::{Settings, WayOut};
 
-/// What the player asks of the menu with a button just pressed. The binding to the pad's
-/// buttons is the caller's: A and Start choose, B goes back, Left and Right go sideways.
+/// A button of the pad. The menu answers each itself (`OptionsButtons`), so the caller binds
+/// none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
-pub enum MenuAction {
-    /// Up: the item above.
+pub enum Button {
+    /// The A button.
+    A,
+    /// The B button.
+    B,
+    /// The X button.
+    X,
+    /// The Y button.
+    Y,
+    /// The left shoulder button.
+    L,
+    /// The right shoulder button.
+    R,
+    /// Start.
+    Start,
+    /// Select.
+    Select,
+    /// Up on the pad.
     Up,
-    /// Down: the item below.
+    /// Down on the pad.
     Down,
-    /// B: back.
-    Back,
-    /// A or Start: act on the item under the cursor.
-    Choose,
-    /// Left or Right: switch the special setting under the cursor.
-    Sideways,
+    /// Left on the pad.
+    Left,
+    /// Right on the pad.
+    Right,
 }
 
-/// The actions just pressed as a finished frame began.
-pub type Pressed = Set<MenuAction>;
+/// The pad's buttons just pressed as a finished frame began.
+pub type Pressed = Set<Button>;
 
 /// How a frame ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameEnd {
-    /// The game had its work done: a finished frame, with the actions just pressed as it began.
+    /// The game had its work done: a finished frame, with the buttons just pressed as it began.
     Finished(Pressed),
     /// The game was still at its work: nothing changes.
     Busy,
 }
 
-/// How the chosen file begins, as save memory's owner tells it.
+/// Spec: `OptionsBegins`. Save memory's start for the chosen file, as the menu begins.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ChosenFile {
-    /// Through the dark, with the intro or the escape.
-    Begins(FileBegins),
-    /// Straight on in play.
-    InPlay,
+pub enum FileStart {
+    /// It can start the file, which has these settings (a new file has all three off).
+    Starts(Settings),
+    /// It has no way to start the file.
+    NoWay,
 }
 
 /// A sound the menu asks for.

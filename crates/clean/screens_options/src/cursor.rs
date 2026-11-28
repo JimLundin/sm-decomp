@@ -2,7 +2,8 @@
 
 use types::options::{OptionsItem, SpecialItem};
 
-use crate::frame::{MenuAction, MenuSound, Pressed};
+use crate::buttons::{Actions, MenuAction};
+use crate::frame::MenuSound;
 
 /// A menu's items in a ring: above the top is the bottom, below the bottom the top.
 pub trait Ring: Copy {
@@ -57,10 +58,10 @@ impl Ring for SpecialItem {
 
 /// The cursor after Up or Down, asking for `CursorMoved` when it moves. Up wins over Down
 /// (`OptionsCursor`'s C-up-beats-down).
-pub fn moved<I: Ring>(cursor: I, pressed: Pressed, sounds: &mut Vec<MenuSound>) -> I {
-    let moved = if pressed[MenuAction::Up] {
+pub fn moved<I: Ring>(cursor: I, actions: Actions, sounds: &mut Vec<MenuSound>) -> I {
+    let moved = if actions[MenuAction::Up] {
         cursor.above()
-    } else if pressed[MenuAction::Down] {
+    } else if actions[MenuAction::Down] {
         cursor.below()
     } else {
         return cursor;

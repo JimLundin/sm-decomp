@@ -5,29 +5,30 @@ use types::options::{
     DissolveCursor, FileBegins, Language, OptionsItem, OptionsStage, Settings, WayOut,
 };
 
+use crate::buttons::{Actions, MenuAction};
 use crate::cursor;
 use crate::dissolve;
-use crate::frame::{ChosenFile, MenuAction, MenuSound, Pressed};
+use crate::frame::MenuSound;
 
 /// Spec: `OptionsCursor`, `OptionsChoice`. One finished frame of the lit menu. B wins over A and
 /// Start; a choice asks for `Selected`.
 pub fn choose(
     cursor: OptionsItem,
-    pressed: Pressed,
-    file: ChosenFile,
+    actions: Actions,
+    begins: FileBegins,
     settings: &mut Settings,
     sounds: &mut Vec<MenuSound>,
 ) -> OptionsStage {
-    let cursor = cursor::moved(cursor, pressed, sounds);
-    if pressed[MenuAction::Back] {
+    let cursor = cursor::moved(cursor, actions, sounds);
+    if actions[MenuAction::Back] {
         return OptionsStage::Returning(cursor);
     }
-    if !pressed[MenuAction::Choose] {
+    if !actions[MenuAction::Choose] {
         return OptionsStage::Choosing(cursor);
     }
     sounds.push(MenuSound::Selected);
     match cursor {
-        OptionsItem::StartGame => start_game(file),
+        OptionsItem::StartGame => start_game(begins),
         OptionsItem::EnglishText => pick_language(settings, Language::English),
         OptionsItem::JapaneseText => pick_language(settings, Language::Japanese),
         OptionsItem::ControllerSettings => dissolve::start(DissolveCursor::ControllerSettings),
@@ -35,20 +36,18 @@ pub fn choose(
     }
 }
 
-/// Spec: `OptionsChoice`. Start game: a file that begins with the intro or the escape leaves
-/// through the dark, keeping how it begins; one that goes straight on in play hands on at once.
-const fn start_game(file: ChosenFile) -> OptionsStage {
-    match file {
-        ChosenFile::Begins(begins) => leaving(begins),
-        ChosenFile::InPlay => OptionsStage::HandedOn(WayOut::PlayContinues),
-    }
-}
-
-/// Spec: `OptionsChoice`. Leaving for the game, the cursor still on start game.
-const fn leaving(begins: FileBegins) -> OptionsStage {
-    OptionsStage::Leaving {
-        cursor: OptionsItem::StartGame,
-        begins,
+/// Spec: `OptionsChoice`. Start game: a file that begins with the intro, the escape or the
+/// arrival at Ceres leaves through the dark, keeping how it begins, the cursor still on start
+/// game; one that goes straight on in play hands on at once.
+const fn start_game(begins: FileBegins) -> OptionsStage {
+    match begins {
+        FileBegins::Intro | FileBegins::Escape | FileBegins::CeresArrival => {
+            OptionsStage::Leaving {
+                cursor: OptionsItem::StartGame,
+                begins,
+            }
+        }
+        FileBegins::InPlay => OptionsStage::HandedOn(WayOut::PlayContinues),
     }
 }
 

@@ -3,25 +3,26 @@
 
 use types::options::{DissolveCursor, OptionsStage, Settings, SpecialItem};
 
+use crate::buttons::{Actions, MenuAction};
 use crate::cursor;
 use crate::dissolve;
-use crate::frame::{MenuAction, MenuSound, Pressed};
+use crate::frame::MenuSound;
 
 /// Spec: `SpecialSettings`. One finished frame of the special settings. B wins over a switch;
 /// going back and a switch each ask for `Selected`.
 pub fn special_settings(
     cursor: SpecialItem,
-    pressed: Pressed,
+    actions: Actions,
     settings: &mut Settings,
     sounds: &mut Vec<MenuSound>,
 ) -> OptionsStage {
-    let cursor = cursor::moved(cursor, pressed, sounds);
-    let switches = pressed[MenuAction::Choose] || pressed[MenuAction::Sideways];
-    if !pressed[MenuAction::Back] && !switches {
+    let cursor = cursor::moved(cursor, actions, sounds);
+    let switches = actions[MenuAction::Choose] || actions[MenuAction::Sideways];
+    if !actions[MenuAction::Back] && !switches {
         return OptionsStage::Special(cursor);
     }
     sounds.push(MenuSound::Selected);
-    if pressed[MenuAction::Back] {
+    if actions[MenuAction::Back] {
         return back_to_options();
     }
     match cursor {
