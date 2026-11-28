@@ -13,19 +13,26 @@ The original's palette FX objects, [bank 8D](https://patrickjohnston.org/bank/8D
 | SampleShows | `$8D:C527..C549` runs the slots from `0Eh` down to 0 while palette FX objects are enabled (`1E79` bit 15). `$C54A..C594` decrements the instruction timer and, at 0, reads the list: `$C655` sets the colour index, a positive word is the next sample's timer, the colours follow and are written to the palette buffer `$7E:C000` from the colour index on, and `$C595` ends the sample, leaving the pointer after it. The timer the sample sets is its duration, so the spec's frames held is the timer minus 1. The handler runs once per finished frame, after the frame's requests, so a request's first sample shows on its own frame. |
 | AfterTheLastSample | The list read at `$8D:C55B..C567` (inside `$C54A`) meets the instruction after the last sample on the frame the last sample's time ends. `$C61E` (go to) jumps back to the first sample, which `$C56A..C586` writes on that frame. `$C5CF` (delete) clears the ID, leaves the palette as it is, and returns out of `$C54A` with no write that frame. |
 
-The flight uses three effects, all with RTS pre-instructions and no colour index changes inside a
-sample:
+The domain's content is four effects, all with RTS setup and pre-instructions and no colour index
+changes inside a sample:
 
 | Content | Definition and list | Our format |
 | --- | --- | --- |
+| navigation light | `$8D:E1B8`, list `$C906`, which sets the colour index and goes to the shared section `$C892` | first colour 109 (index `00DAh`), fourteen 4-frame samples of two colours, starts over |
 | engine accent | `$8D:E1A8`, list `$C87A` | first colour 95 (index `00BEh`), two 1-frame samples of one colour (`7FFF`, `0000`), starts over |
 | caption brightening | `$8D:E1B0`, list `$C90E` | first colour 129 (index `0102h`), eight 3-frame samples of three colours, ends |
 | caption dimming | `$8D:E1B4`, list `$C964` | the same colours as the brightening in reverse order, ends |
 
-The preceding scene's navigation light (`$8D:E1B8`, list `$C906` into the shared section
-`$C892`, fourteen 4-frame samples of two colours, starts over) is the effect the setup stops. The
-importer (`crates/import/src/zebes.rs`) decodes the three flight effects into `data`'s `Effect`
-and checks each list's layout; it rejects any other instruction.
+The navigation light runs in these places from the station's explosion scene on: screens-explosion
+asks for it to start (cut 283 of the record), and the flight's setup stops it (root ruling on the
+#1019 spec gate, finding 1). The importer (`crates/import/src/zebes.rs`) decodes the three flight
+effects into `data`'s `Effect` and checks each list's layout, rejecting any other instruction;
+the integration adds the light to it, with its goto into the shared section. Its sprite twin
+`$8D:E1AC` (list `$C88E`, index `01DAh`) never runs in the record and stays out.
+
+`RefusedInput` has no source in the original: its content is fixed and its State is never
+restored. It states the engine's admission (`Fault::ColourEffect` in the flight's
+`apply_colours` and `validate`), widened to the whole cut and to every State invariant.
 
 Out of scope here: pre-instructions other than RTS, the colour-index instructions
 (`$C5A2..C5CE`), the external call and the enabled flag (`$C4C2`, `$C4CD`). The flight never
@@ -53,8 +60,10 @@ The record is `chain-any-0011-DF45` in the pinned lean cache, the same row as
 caption brightening's start at 1,110 and the dimming's at 1,334. The last flight cut is 2,123.
 
 - Start from cut 1,004 with the navigation light running in place 1 and the record's palette.
-  Feed the scene's requests on their cuts: at 1,014 a stop, then a start of the engine accent;
-  a start at 1,110 and at 1,334.
+  The content holds the light, so that State is valid. Feed the scene's requests on their cuts:
+  at 1,014 a stop, then a start of the engine accent; a start at 1,110 and at 1,334.
+- Advance once per finished frame: the cut's change in the finished-frame count `05B6`. Cut 283
+  holds two; no cut from 1,005 on holds more than one.
 - On every cut from 1,005 to 2,123 compare the eight places (ID, samples shown, frames held, as
   mapped above) and all 256 palette colours. No mask is needed: no other writer changes the
   palette buffer during the flight.
@@ -74,12 +83,13 @@ The recorded vectors use invented colours and first colours, with the recorded e
 counts, durations and endings: Port for the navigation light, Beacon for the engine accent, Glow
 and Dim for the caption. The recorded colours are compared by the indexed replay above.
 
-The observer's reference model, in `$TEMP/collab/palette-effects-1019-evidence`, agrees with all
-24 vectors, 10 recorded and 14 constructed, and its adjusted vector fails at the reference
-`places`. Its places match the record at both edges of the 10 recorded vectors. Run per cut from
-1,004, it agrees on 1,119 of 1,119 cuts from 1,005 to 2,123 (places and all 256 colours); a
-do-nothing model agrees on 9, the lag cuts. With each sample held one frame longer it agrees on
-270.
+The observer's reference model, in `$TEMP/collab/palette-effects-1019-evidence`, agrees with all 31
+vectors, 10 recorded and 21 constructed (5 of them refused as Unsupported), and its adjusted vector
+fails at the reference `places`. Its places match the record at both edges of the 10 recorded
+vectors. Run per cut from 1,004, it agrees on 1,119 of 1,119 cuts from 1,005 to 2,123 (places and
+all 256 colours); a do-nothing model agrees on 9, the lag cuts. With each sample held one frame
+longer it agrees on 270. Started at cut 282 with the light's start at 283, through the explosion
+scene, it agrees on 1,841 of 1,841 cuts from 283 to 2,123 (do-nothing: 36, the lag cuts).
 
 ## The engine's current player
 
