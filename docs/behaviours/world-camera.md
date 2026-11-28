@@ -56,12 +56,12 @@ her, all `P.S`, and `sx`, `ex`, `sy`, `ey` the pixel parts of hers and the seen 
 
 ### 1.2 What it remembers
 
-The five quantities above persist; the lead setting is `Ahead` at the start of play, and how
-it last read her is neither going backwards nor rising. The retained fraction starts at zero when Samus is freshly
-initialised. A caller can set and read every allowed fraction, including when restoring a saved
-state. Placing the view or replacing its remembered centre does not itself initialise the
-fraction. Each ordinary following frame replaces it; a frame without ordinary following keeps
-it. How callers select such a frame belongs to their domains (§5).
+The five quantities above persist; the lead setting is `Ahead` at the start of play, and how it last
+read her is neither going backwards nor rising. The retained fraction starts at zero when Samus is
+freshly initialised. A caller can set and read every allowed fraction, including when restoring a
+saved state. Placing the view or replacing its remembered centre does not itself initialise the
+fraction. Each ordinary following frame replaces it; a frame without ordinary following keeps it.
+How callers select such a frame belongs to their domains (§5).
 
 The lead setting and how it last read her are State too: a caller can set each to any value
 §1 allows and read it back, the camera's position and where it last saw her included, so the
@@ -615,7 +615,8 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
   her on its first screen.
 - **The room's loading and the doors:** the frame a room is built (`TheLeadSetting`); the
   screens it supplies, each scroll area's kind among the three (§1.3, Screen kinds).
-- **The pad and samus-movement:** the frames samus-movement's step doesn't run, the pad holding her (`HeldFrames`); a frame she rides the elevator is one it runs (`RidingTheElevator`).
+- **The pad and samus-movement:** the frames samus-movement's step doesn't run, the pad holding
+  her (`HeldFrames`); a frame she rides the elevator is one it runs (`RidingTheElevator`).
 - **The room rules that move the view after it follows** (the room's own code): one room holds the
   view above a floor, one scrolls it right, one shakes it, and one waits for it.
 
