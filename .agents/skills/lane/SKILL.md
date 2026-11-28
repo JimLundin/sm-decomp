@@ -41,13 +41,16 @@ role skill your brief names. For engineering work, follow the task route in AGEN
 ## Prove it
 
 - For every commit, run `uv run --locked --project tools gate` until it prints
-  `GATE OK <hash> <branch>`. It runs verify's lib tests (the report, the README and the played
-  runs), the planted faults' manifest validation, the rule owners and the clean-room and lane tools'
-  self-tests only when your branch changes their subject since `SM_GATE_BASE` (origin/main unless
-  set; a stacked branch sets its base), and `cargo deny` where cargo-deny is installed. A failing
-  check names its finding. When a gate on this machine already passed the same tree over the same
-  base with the same tools, it prints `GATE REUSED` naming that pass and runs only the review
-  findings; `SM_GATE_FRESH=1` runs it anyway.
+  `GATE OK <hash> <branch>`. It runs the commands of CI's rules job, and of its rust job
+  (clippy, `cargo nextest run --workspace`) and python job (the standards' Python commit tier,
+  `run-tests`) when the changes tool finds their group changed since `SM_GATE_BASE` (origin/main
+  unless set; a stacked branch sets its base). It adds prereview, and the planted faults' manifest
+  validation, the rule owners and the changed domains' adjusted vectors when the branch changes
+  their subject. It runs `cargo deny` where cargo-deny is installed, and the Python tier from
+  `STANDARDS`, by default a checkout at the commit `tools/pyproject.toml` pins, fetched once under
+  `$TEMP/sm-standards`. A failing check names its finding. When a gate on this machine already
+  passed the same tree over the same base with the same tools, it prints `GATE REUSED` naming
+  that pass and runs only the review findings; `SM_GATE_FRESH=1` runs it anyway.
 - Tests: `cargo test -p <crate>... [-- <libtest args>]` runs the named crates' tests. The replay
   tests execute recorded cases, so build them optimised with `CARGO_PROFILE_TEST_OPT_LEVEL=3`.
 - Behaviour: run the affected indexed cases, then the complete required replay baseline as
