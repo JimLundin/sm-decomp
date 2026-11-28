@@ -11,7 +11,7 @@ Zebes hands over to the Landing Site. Vectors:
 **Scope.** This is a bounded part of H1, Energy, reserves and death. It covers periodic
 loss while time runs and neither damage-reducing suit is equipped, consumption of that
 pending loss, the low-energy warning, an eligible hit in Ceres and its protection, and
-the restore to full energy another owner asks for between frames.
+the refill to full energy another owner asks for between frames.
 Health owns one current energy and one remaining protection count. The existing pickup
 inventory's whole energy is a neighboring pickup value. Production must reconcile that
 projection with this current authority before claiming integrated pickup behavior.
@@ -23,7 +23,7 @@ settable State. The frame's hitter supplies the frame's impact: whether it made 
 eligible hit this frame, judged against Health's protection as the frame starts, and
 what the hit is worth in whole energy. Two hitters give one in Ceres, both in
 [boss-ceres-ridley](boss-ceres-ridley.md): Ridley's tail, whose hit is worth 15, and
-the escape's steam vents (`PuffTouches`), whose puff's hit is worth 0. A restore
+the escape's steam vents (`PuffTouches`), whose puff's hit is worth 0. A refill
 names her energy capacity, which Run Progress owns; in the flight to Zebes the scene
 asks for one on its last cut (screens-zebes, `LandingSiteLoadBegins`).
 
@@ -35,7 +35,9 @@ is heard. Appearance owns the flash after damage and Movement owns knockback. Ri
 position, overlap and whether he is tangible or holding Samus; the vents own their
 puffs' reach and touch. Each hitter owns its hit's worth and whether its hit is
 eligible, its touch, its push and its timing; Health judges only its own protection
-and never the hit's worth. Who asks for a restore, and when, is the asking owner's.
+and never the hit's worth. Who asks for a refill, and when, is the asking owner's. The
+Landing Site's load clears the warning after the flight's refill; that is room loading's
+(#1023), not Health's.
 
 **Notation.** An energy amount is a whole count plus an integer fraction measured in
 `1/65536` energy. NeitherSuit means neither Varia nor Gravity is switched on.
@@ -46,7 +48,9 @@ kept because loss smaller than one energy can eventually change the displayed co
 
 Health plays one step per frame. It takes its State as the frame starts and the
 frame's impact, and gives back its State as the frame leaves it with the
-frame's warning sound and protection while drawn.
+frame's warning sound and protection while drawn. Between frames an owner can refill
+her energy: Health takes its State and the refill's capacity and gives back only its
+State, with no warning sound and no protection while drawn.
 
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
@@ -57,14 +61,14 @@ frame's warning sound and protection while drawn.
 | the frame's impact (input) | `Impact`: absent, or an eligible hit worth `d` whole energy, `d` a whole energy count `0..32767` given by the hitter: 15 for Ridley's tail, 0 for a steam puff | `TailHit` |
 | the frame's warning sound (output) | `WarningSound`: `None`, `Start` or `Stop` | audio |
 | protection while drawn (output) | `ProtectionFrames`: remaining protection after the frame's hit, before the frame spends one | Appearance's drawing (the flash after damage), that frame |
-| a restore (input) | `EnergyRestore`: her energy capacity, a whole energy count `0..32767`, from Run Progress | `EnergyRestored` |
+| a refill (input) | `EnergyRefill`: her energy capacity, a whole energy count `0..32767`, from Run Progress | `EnergyRefilled` |
 
 Current energy, pending loss, warning and protection comprise complete State. A caller can
 set any allowed combination, read it back, carry it, save it and restore it without
 losing either fraction, pending loss, warning state or remaining protection. A
 complete restoration resumes with the same next frame. Reading State changes nothing.
 External pending-loss production and current-energy replacement must be
-explicit owner updates (a restore, `EnergyRestored`, is one); neither oracle next-state
+explicit owner updates (a refill, `EnergyRefilled`, is one); neither oracle next-state
 feedback nor a HUD history value may silently supply them. No receipt, opportunity count
 or sound queue is additional State.
 
@@ -144,24 +148,24 @@ blocks the next hit as after any other [R-steam-hit, C-steam-hit, C-steam-protec
 - checked: oracle (R-tail-hit, R-tail-protected, R-steam-hit); constructed expiry
   (C-tail-last-frame, C-tail-after-expiry).
 
-### EnergyRestored
+### EnergyRefilled
 
 - kind: mechanic
-- summary: a restore fills her whole energy to her capacity and leaves everything else as it was.
+- summary: a refill fills her whole energy to her capacity and leaves everything else as it was.
 - params: none
 - switch: fixed
-- A restore naming capacity `c` → whole energy `c`; the energy fraction, pending loss,
+- A refill naming capacity `c` → whole energy `c`; the energy fraction, pending loss,
   warning and remaining protection stay as they are, and no warning sound is requested
-  [R-flight-restores, C-restore-keeps-fraction, C-restore-keeps-protection,
-  C-restore-above-capacity].
-- checked: oracle (R-flight-restores); constructed from the source (the fraction,
+  [R-flight-refills, C-refill-keeps-fraction, C-refill-keeps-protection,
+  C-refill-above-capacity].
+- checked: oracle (R-flight-refills); constructed from the source (the fraction,
   pending loss and protection, which the record holds at 0).
 
-A restore is an owner update between frames, not an admitted frame: it applies in any
+A refill is an owner update between frames, not an admitted frame: it applies in any
 gameplay time and with any suit, and no other rule runs with it. Whole energy above
-the capacity comes down to it. The warning stays On after a restore from low energy;
-the next admitted frame judges it against the restored energy and requests Stop
-[C-restore-then-frame].
+the capacity comes down to it. The warning stays On after a refill from low energy;
+the next admitted frame judges it against the refilled energy and requests Stop
+[C-refill-then-frame].
 
 ### LowEnergyWarning
 
@@ -173,7 +177,7 @@ the next admitted frame judges it against the restored energy and requests Stop
   warning becomes On and requests Start [C-borrow, C-threshold-low, C-adjusted-threshold, R-tail-hit,
   C-steam-hit].
 - Whole energy after the frame's hit and loss greater than the threshold, with warning On →
-  warning becomes Off and requests Stop [C-threshold-high, C-restore-then-frame].
+  warning becomes Off and requests Stop [C-threshold-high, C-refill-then-frame].
 - Warning already matches that comparison → warning stays as it is and requests None
   [R-maintenance-current, R-tail-protected, C-zero, C-warning-repeat, C-borrow-once,
   R-steam-hit].
