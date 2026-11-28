@@ -4,7 +4,7 @@ What the player sees the room's blocks do when Samus or her weapons meet them: a
 falling away under her feet, a speed block shattering as she dashes through it, shot, bomb, super
 missile and power bomb blocks breaking, hidden blocks showing what they are, the blocks that grow
 back a few seconds later, the cells that open and close the screens the camera may show, and which
-of the blocks a step draws reach the screen, and when. Written behaviour first, from the oracle's
+of the blocks a step draws reach the screen. Written behaviour first, from the oracle's
 records over time. Vectors:
 [`scenarios/vectors/world-blocks.toml`](../../scenarios/vectors/world-blocks.toml); the drawing
 entries of §6 have their own section at its end.
@@ -62,9 +62,11 @@ the screen in the room, in pixels, as the camera left it at the end of the frame
 (`LinesInView`).
 
 **What the frame's other parts must export:** each frame, how many transfers to the screen they
-queue before the run (the HUD's rows, the enemies' tiles, ...), and whether the frame's end shows
-the screen or lags (`QueueLimits`, `ShownAtTheFramesEnd`). A transfer is one piece of the screen's
-memory sent at a frame's end; every part counts its own.
+queue before the run (the enemies and their shots take their turns before it); and, for each place
+that holds another part's reaction and draws in the run, the transfers and the blocks its draw
+takes (`QueueLimits`, `DrawBuffer`). A transfer is one piece of the screen's memory sent at a
+frame's end; every part counts its own. The transfers a part queues after the run never change a
+draw; they matter only to the frame's other parts.
 
 **Not in this spec** (§8 names who supplies each): the other three parts; where a drawn line lands
 in the screen's memory, and how its transfers are laid out there (the tile encoder, E2); the
@@ -97,9 +99,6 @@ and the flips.
 | a scroll reaction | its cell `(x, y)`; its changes: a list of screens `(x, y)`, each with the `ScreenKind` it takes; whether it is touched: a `bool` | which screens open or close when she touches the cell, and when | `ScrollCells` |
 | a hold until the run | nothing: it only takes its place | which place a later start in the frame takes | `Places`, `TheScriptsRun` |
 | the room's screens | the camera's grid of `ScreenKind` (`Closed`, `Open`, `Short`) | what the view may show | the camera; `ScrollCells` writes them |
-| the transfers waiting | a count, 0 or more: the transfers to the screen queued and not yet shown; a shown frame's end empties it | whether a line is drawn, when the queue is long | `QueueLimits`, `ShownAtTheFramesEnd` |
-| the lines waiting | in order, each drawn line not yet shown: its first cell `(x, y)`, its way (`Across` or `Down`), its length in cells, and its first place in the draw buffer, from 0 | which cells change on screen at the frame's end | `ShownAtTheFramesEnd`, `LaggedLinesTakeLaterLooks` |
-| the draw buffer | 64 places, from 0, each holding four quarters, each quarter the top-left, top-right, bottom-left or bottom-right quarter of a `Look`, or nothing; and how many places this frame's draws have taken, 0 to 64 | how many blocks a frame can draw; which looks a waiting line shows | `DrawBuffer`, `LaggedLinesTakeLaterLooks` |
 
 **Cell kinds**, listed alphabetically (the order means nothing). Only these concern this domain;
 the room's other kinds (slopes, spikes, doors, ...) are samus-movement's and the other parts'.
@@ -133,8 +132,7 @@ air still carries its mark and grows back as the same block.
 ### 1.2 What it remembers: state a caller can hold
 
 Everything in §1's table, and nothing else: the cells' kinds, marks and looks; each place, free or
-with what it holds and every field of it; the screens; the transfers and the lines waiting; and the
-draw buffer. This is state another part of the game
+with what it holds and every field of it; and the screens. This is state another part of the game
 carries from one frame to the next, saves and restores, and sets when play starts part-way, so a
 caller can build each part at any value this spec allows and read each part back: a vector's
 `before` builds it and its `after` reads it. A scroll reaction's touch and a hold until the run
@@ -152,7 +150,7 @@ both last to the next run that isn't paused, so a paused frame carries them to t
 | the reactions | the imported reactions (§2), one per mark that names a reaction | every block entry, `TheScriptsRun` |
 | the view | the screen's top-left in the room, `(x, y)` in pixels, 0 or more, as the camera left it the frame before | `LinesInView` |
 | the other parts' transfers | a count: the transfers the frame's other parts queue before the run | `QueueLimits` |
-| the frame's end | `Shown` or `Lag` (listed alphabetically: `Lag`, `Shown`): whether the display at the frame's end takes what is queued | `ShownAtTheFramesEnd` |
+| the other parts' draws | each frame, for each place that holds another part's reaction and draws in the run: the place, and the transfers and the blocks its draw takes, counts, 0 or more | `QueueLimits`, `DrawBuffer` |
 
 ### 1.4 What it reports (Outputs)
 
@@ -160,7 +158,7 @@ both last to the next run that isn't paused, so a paused frame carries them to t
 | --- | --- | --- |
 | each touch's answer | in order, one per touch: `Air`, `Solid`, or `Other` for a cell marked `Other`, which its part answers (`AnswersToHerMotion`, `BlocksMarkedNothing`) | samus-movement, in the same frame |
 | the cells written | in order, each cell `(x, y)` a step wrote, whether or not its look changed (`WhatTheScreenRedraws`) | output: the harness |
-| the lines shown | at a frame's end that is shown, in the order they were drawn: each line's first cell `(x, y)`, its way, and the looks the screen gets, first cell first, each a `Look` or, after a lag, four quarters (`ShownAtTheFramesEnd`, `LaggedLinesTakeLaterLooks`) | output: the tile encoder (E2), which places each in the screen's memory |
+| the lines drawn | each frame, the lines its run draws, in order: each line's first cell `(x, y)`, its way, and its cells' looks, first cell first (`ShownAtTheFramesEnd`) | output: the tile encoder (E2), which places each in the screen's memory |
 | the sounds asked for | in order, each a sound (the script's) and its queue limit, a count (`Sounds`) | output: audio (U1) |
 | the screens | as in §1's table, after `ScrollCells` | the camera, in the same frame |
 
@@ -637,8 +635,8 @@ names; "the whole look" is that reaction's (§2).
 ### What reaches the screen
 
 A `Show` step draws its pattern's lines, in order; a `Regrow` step draws one line, `Across`, of its
-one cell with the whole look. Which of those lines reach the screen, when, and with which looks,
-is the six entries below. The cells change at once either way (`PatternCells`): a line dropped
+one cell with the whole look. Which of those lines reach the screen, and when, is the five entries
+below. The cells change at once either way (`PatternCells`): a line dropped
 leaves the screen showing the cell's old look until the camera brings the cell into view again.
 
 ### LinesInView
@@ -646,21 +644,20 @@ leaves the screen showing the cell's old look until the camera brings the cell i
 - summary: a drawn line keeps only its cells near the screen.
 - params: none.
 - switch: none.
-- For a line from cell `(x, y)` of `n` cells, with the view at `(vx, vy)`: the screen's rows are
-  `top = vy / 16` (rounded down) to `top + 15`; a row keeps the columns
-  `start = (vx + 15) / 16 - 1` (rounded down) to `start + 17`; a column keeps the columns
-  `vx / 16` (rounded down) to `vx / 16 + 16`.
+- The screen's rows are 16 rows from the row the view's top edge lies in (`top`, the first).
+- A row's window is 18 columns, from the column just left of the first column that starts at or
+  right of the view's left edge (`start`, the first, and `end`, the last).
+- A column's window is 17 columns, from the column the view's left edge lies in.
 - A line `Across` in a row outside the screen's rows, or whose cells all lie left of `start`, or
-  whose first cell lies right of `start + 17` → nothing of it is kept [C-row-below, C-row-above,
+  whose first cell lies right of `end` → nothing of it is kept [C-row-below, C-row-above,
   C-row-columns, C-row-left-rounds-up]
-- A line `Across` otherwise → it is kept from `max(x, start)` to `min(x + n - 1, start + 17)`,
-  with the looks of those cells [C-row-in-view, C-row-clipped-left, C-row-clipped-right,
-  C-row-clipped-both]
-- A line `Down` whose column lies outside the columns a column keeps, or whose first cell lies below
-  `top + 15`, or whose cells all lie above `top` → nothing of it is kept [C-column-columns,
-  C-column-under-ends-draw, C-out-of-view-mid-draw]
-- A line `Down` otherwise → it is kept from row `max(y, top)` to `min(y + n - 1, top + 15)`
-  [C-column-clipped-below, C-column-clipped-above]
+- A line `Across` otherwise → its cells within the row's window are kept, with their looks
+  [C-row-in-view, C-row-clipped-left, C-row-clipped-right, C-row-clipped-both]
+- A line `Down` whose column lies outside the column's window, or whose first cell lies under the
+  screen's last row, or whose cells all lie above its first → nothing of it is kept
+  [C-column-columns, C-column-under-ends-draw, C-out-of-view-mid-draw]
+- A line `Down` otherwise → its cells within the screen's rows are kept [C-column-clipped-below,
+  C-column-clipped-above]
 - So a row may show a column at each side that the screen shows only in part, or not at all,
   and a column one fewer: at `vx = 256` a row keeps columns 15 to 32 and a column 16 to 32
   (C-row-columns, C-column-columns).
@@ -689,12 +686,13 @@ leaves the screen showing the cell's old look until the camera brings the cell i
 - A kept line `Across` that crosses from one of the room's screens into the next (`first kept
   column mod 16 + kept length > 16`) → drawn only while the transfers waiting are at most `row`
   and at most `crossing_row`; it adds 4 [C-queue-crossing-33, C-queue-crossing-32,
-  C-queue-crossing-takes-four, C-queue-crossing-after-clip, C-queue-adjusted-crossing-column]
+  C-queue-crossing-takes-four, C-queue-crossing-after-clip, C-queue-adjusted-crossing-column,
+  C-queue-adjusted-row-before-crossing]
 - A kept line `Down` → drawn only while the transfers waiting are at most `column`; it adds 2
   [C-queue-column, C-queue-adjusted-crossing-column]
-- The transfers waiting, when a line is weighed → those carried from a lagged frame, then the
-  other parts' this frame, then this frame's drawn lines before it [C-queue-ends-draw,
-  C-lag-counts]
+- The transfers waiting, when a line is weighed → the other parts' transfers before the run, then
+  every draw of a higher place in this run, the other parts' draws included, then the lines its
+  own step drew before it [C-queue-ends-draw, C-others-draw-in-place-order]
 - checked: constructed (the records never come near a limit).
 
 ### DrawBuffer
@@ -702,46 +700,26 @@ leaves the screen showing the cell's old look until the camera brings the cell i
 - summary: a frame's draws hold at most 64 blocks; a line that would pass them is dropped.
 - params: `buffer_blocks` = 64 (blocks).
 - switch: parameter.
-- A frame's run that isn't paused → the buffer starts the frame with no places taken
-  [C-buffer-per-frame]
-- A kept line of `n` cells → drawn only if `n` is at most `buffer_blocks` less the places taken; it
-  takes the next `n` places, which hold its kept looks' quarters in this order: a row's upper
-  quarters, cell by cell from the left (each top-left, then top-right), then its lower quarters
-  the same way; a column's quarters on the left side, cell by cell from the top (each top-left,
-  then bottom-left), then those on the right side the same way [C-buffer-full,
-  C-buffer-adjusted, C-lag-takes-later-looks, C-lag-column-takes-later-looks]
+- Each frame's run starts with no blocks drawn [C-buffer-per-frame]
+- A kept line of `n` cells → drawn only if `n` is at most `buffer_blocks` less the blocks drawn
+  before it in this run; it adds `n` [C-buffer-full, C-buffer-adjusted]
+- The blocks drawn before a line → every draw of a higher place in this run, the other parts'
+  draws included, then the lines its own step drew before it [C-buffer-full,
+  C-others-draw-in-place-order]
 - checked: constructed (the records never come near the limit).
 
 ### ShownAtTheFramesEnd
 - kind: timing.
-- summary: the lines drawn reach the screen at the end of a frame that isn't a lag.
+- summary: the lines a frame draws reach the screen at the frame's end, in the order drawn.
 - params: none.
 - switch: none.
-- A frame's end `Shown` → every waiting line reaches the screen, in the order drawn, those carried
-  from a lagged frame first; the transfers and the lines waiting become none [C-row-in-view,
-  C-lag-waits]
-- A frame's end `Lag` → nothing reaches the screen; the transfers and lines waiting carry to the
-  next frame [C-lag-waits, C-lag-twice, C-lag-counts]
-- A waiting line reaches the screen with the looks the draw buffer holds at its places at that
-  frame's end (`LaggedLinesTakeLaterLooks`); without a lag those are its own [C-row-in-view]
-- checked: constructed.
-
-### LaggedLinesTakeLaterLooks
-- kind: quirk.
-- summary: a line drawn in a lagged frame shows the looks the next frame's draws put in its
-  places.
-- params: none.
-- switch: none.
-- A line waits through a lag, and the next frame's draws take some of its places in the buffer →
-  at the frame's end each of its cells shows, quarter by quarter, what the buffer then holds where
-  the line put that quarter (`DrawBuffer`'s order): a quarter the later draws overwrote shows
-  their quarter, the others its own [C-lag-takes-later-looks, C-lag-column-takes-later-looks]
-- So a row whose first place a single later block overwrites shows that block's upper quarters
-  across its first cell's upper part and the block's lower quarters across the second cell's upper
-  part, each over the row's own lower quarters (C-lag-takes-later-looks).
-- The next frame's run is paused, or draws nothing over its places → it shows its own looks
-  [C-lag-waits, C-lag-then-paused]
-- checked: constructed.
+- A frame's run draws lines → each reaches the screen at the frame's end with its own looks, in
+  the order drawn [C-row-in-view, C-queue-ends-draw, C-others-draw-in-place-order]
+- So a frame whose end lags shows its lines at the next end that shows the screen, as it shows
+  every part's picture (the borrowed lag).
+- checked: oracle (759 cuts of the cached rows with drawn lines waiting show them at the next cut
+  with their own looks, 16 of them across a lag: chain-0232-D5A7, boss-kraid-defeated,
+  boss-phantoon); constructed.
 
 ### Sounds
 - kind: output.
@@ -772,8 +750,10 @@ leaves the screen showing the cell's old look until the camera brings the cell i
   (C-crumble-twice).
 - The run comes before the camera's turn, so a scroll cell's screens change before the camera reads
   them in the same frame, and the run draws against the view the camera left the frame before.
-- The steps draw in the run's order, each its lines in the pattern's order; the queue weighs each
-  line after the other parts' transfers of the frame (`QueueLimits`).
+- The steps draw in the run's order, from the highest place down, each its lines in the pattern's
+  order; another part's reaction draws at its place in that order. The queue and the buffer weigh
+  each line after the other parts' transfers before the run and every higher place's draw
+  (`QueueLimits`, `DrawBuffer`).
 
 ## 8. Out of scope, and who supplies it
 
@@ -790,10 +770,10 @@ leaves the screen showing the cell's old look until the camera brings the cell i
 - **The grapple beam (S6):** which cells it reaches, and what holds it.
 - **The other parts:** their reactions, what she meets inside their cells, and their requests in
   the frame's order.
-- **The tile encoder (E2):** where each line shown lands in the screen's memory, and how its
+- **The tile encoder (E2):** where each line drawn lands in the screen's memory, and how its
   transfers are laid out there (the screen's memory holds 32 columns of blocks around the view).
 - **The camera (C):** the view, and drawing every cell's look as the view scrolls.
-- **The other parts:** the transfers they queue, and whether the frame's end lags.
+- **The other parts:** the transfers they queue, and what their reactions' draws take.
 - **Audio (U1):** the sound queue and its limits.
 - **Room loading (R2):** the cells, their marks and looks (the cells other parts' placements write
   when the room starts, a station's or a save station's, included), the placements and their
@@ -809,12 +789,7 @@ leaves the screen showing the cell's old look until the camera brings the cell i
    have constructed vectors only: no cached row meets them. Chain rows of the 100% route that
    dash through speed blocks, screw attack through bomb blocks and bomb hidden crumble blocks
    would check them against the game's reactions in the harness; they need caching.
-2. The drawing entries' limits (`QueueLimits`, `DrawBuffer`) and the lag entries have constructed
-   vectors only: in the cached rows at most 4 transfers are queued at a frame's end, and a frame
-   draws at most 13 blocks. A row that fills the queue (many reactions at once beside an enemy
-   that sends tiles) would check them; none is known.
-3. `DrawBuffer` states the order in which a line's quarters fill the buffer, because after a lag
-   it decides which quarters of a waiting line the screen shows (`LaggedLinesTakeLaterLooks`).
-   Without a lag the order is invisible. If the adversary reads it as layout rather than
-   behaviour, the alternative is to make `LaggedLinesTakeLaterLooks` a toggle whose corrected
-   value shows each line's own looks.
+2. The drawing entries' limits (`QueueLimits`, `DrawBuffer`) have constructed vectors only: in
+   the cached rows at most 4 transfers are queued at a frame's end, and a frame draws at most 13
+   blocks. A row that fills the queue (many reactions at once beside an enemy that sends tiles)
+   would check them; none is known.
