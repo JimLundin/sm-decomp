@@ -158,7 +158,8 @@ pub enum Work {
     Transfer {
         /// Cumulative accepted sprite bytes.
         accepted: u16,
-        /// Whether the read at that offset has already been selected.
+        /// Whether the read at that offset has already been selected. A selected read at the
+        /// readable length is past the readable source: the spec's Boundary, `Dma(Source)`.
         selected: bool,
     },
     /// Complete the write still in the DMA pipeline.
@@ -288,6 +289,12 @@ impl State {
         landing_load::encode_display(&mut live, &load.display.live).ok_or(Fault::Carried)?;
         landing_load::encode_display(&mut next, &load.display.next).ok_or(Fault::Carried)?;
         live.colour_math.fixed = landing_load::fixed(load.colours.backdrop);
+        // The queued writes apply at the next publication, over the backdrop the model left.
+        if landing_load::queued(live.colour_math.fixed, video.batch.fixed_colour)
+            != Ok(load.colours.queued)
+        {
+            return Err(Fault::Carried);
+        }
 
         game_random::advance_random(random);
         video.committed = live;
@@ -364,7 +371,8 @@ impl State {
         }
     }
 
-    /// The prepared maps' buffers while the load waits; none once it has begun.
+    /// The prepared maps' buffers while the load waits; none once it has begun, when the model's
+    /// State owns the maps and the flight's drawing into them is refused.
     pub const fn pending_shadow(&mut self) -> Option<&mut ShadowTilemaps> {
         match self {
             Self::Pending(carried) => Some(&mut carried.shadow),
@@ -469,7 +477,8 @@ fn pending(
         },
         colours: Colours {
             backdrop: landing_load::colour(fixed),
-            queued: landing_load::queued(fixed, video.batch.fixed_colour),
+            queued: landing_load::queued(fixed, video.batch.fixed_colour)
+                .map_err(|landing_load::PartialWrite| Fault::Carried)?,
         },
     })
 }

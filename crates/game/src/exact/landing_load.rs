@@ -220,19 +220,33 @@ pub fn fixed(colour: Colour) -> FixedColour {
     FixedColour { red, green, blue }
 }
 
-/// The colour the next publication's COLDATA writes leave over `live`; none when no write selects
-/// a component.
-#[must_use]
-pub fn queued(live: FixedColour, writes: [ColourWrite; 3]) -> Option<Colour> {
-    let after = writes.into_iter().fold(live, FixedColour::with);
-    writes
+/// COLDATA writes that set some components of the fixed colour and not others: the colour they
+/// leave depends on the one before, which the model's queued colour can't state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PartialWrite;
+
+/// The colour the next publication's COLDATA writes set over `base`: none when they select no
+/// component. Together they must select all three or none, so the result doesn't depend on `base`.
+///
+/// # Errors
+/// [`PartialWrite`] when they select some components but not all three.
+pub fn queued(base: FixedColour, writes: [ColourWrite; 3]) -> Result<Option<Colour>, PartialWrite> {
+    let selects = writes
         .iter()
-        .any(|write| write.0 & !INTENSITY != 0)
-        .then(|| colour(after))
+        .fold(0, |selects, write| selects | (write.0 & !INTENSITY));
+    match selects {
+        0 => Ok(None),
+        ALL_COMPONENTS => Ok(Some(colour(
+            writes.into_iter().fold(base, FixedColour::with),
+        ))),
+        _ => Err(PartialWrite),
+    }
 }
 
-/// COLDATA's intensity bits; a write with nothing above them selects no component.
+/// COLDATA's intensity bits; the bits above them select red, green and blue.
 const INTENSITY: u8 = 0x1F;
+/// COLDATA's three component selects together.
+const ALL_COMPONENTS: u8 = !INTENSITY;
 
 /// A tilemap word's tile number.
 const TILE: u16 = 0x03FF;
@@ -320,6 +334,29 @@ mod tests {
         explored.0[0] = 1;
         explored.0[3] = 1 << 63 | 1 << 5;
         assert_eq!(cells(&squares(&explored)), Some(explored));
+    }
+
+    #[test]
+    fn queued_writes_set_every_component_or_none() {
+        let writes = [ColourWrite(0x25), ColourWrite(0x4c), ColourWrite(0x91)];
+        let grey = FixedColour {
+            red: 2,
+            green: 3,
+            blue: 4,
+        };
+        let over_black = queued(FixedColour::default(), writes);
+        assert_eq!(over_black, queued(grey, writes));
+        assert_eq!(
+            over_black,
+            Ok(Some(colour(FixedColour {
+                red: 5,
+                green: 12,
+                blue: 17
+            })))
+        );
+        assert_eq!(queued(grey, [ColourWrite(0); 3]), Ok(None));
+        let red_only = [ColourWrite(0x25), ColourWrite(0), ColourWrite(0)];
+        assert_eq!(queued(grey, red_only), Err(PartialWrite));
     }
 
     #[test]
