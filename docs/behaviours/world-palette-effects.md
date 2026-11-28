@@ -152,7 +152,7 @@ domain's State: colours no effect writes this frame keep the value the frame fou
 
 ## Order that matters
 
-Within a frame the requests come first, in the order they are made, then the frame's advance. So
+Within a cut the requests come first, in the order they are made, then the frame's advance. So
 the stop and the start of the flight's setup leave the new effect alone in place 1, and an effect
 started on a finished frame shows its first sample on that frame. An effect that ends on this
 frame still holds its place while the frame's requests are made, so a start that finds every
