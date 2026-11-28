@@ -1,0 +1,21 @@
+# Reviewed ownership of vector-format rule subtrees by Parameter entry.
+# Remove the whole subtree to restore reference semantics at the vector adapter.
+# `slots`, the table's size, is declared by WrappingDrawTakesTheNextSlots; the other six
+# Parameter entries consume the declared size.
+[owners]
+# WrappingDrawTakesTheNextSlots: docs/behaviours/game-sprite-budget.md:76; crates/clean/game_sprite_budget/tests/vectors.rs:94
+# WrappingDrawWraps: docs/behaviours/game-sprite-budget.md:90; crates/clean/game_sprite_budget/tests/vectors.rs:94
+# CappedDrawStopsWhenFull: docs/behaviours/game-sprite-budget.md:106; crates/clean/game_sprite_budget/tests/vectors.rs:94
+# LoneSpriteTakesTheNextSlot: docs/behaviours/game-sprite-budget.md:122; crates/clean/game_sprite_budget/tests/vectors.rs:94
+# PastTheEndLandsBeyond: docs/behaviours/game-sprite-budget.md:134; crates/clean/game_sprite_budget/tests/vectors.rs:94
+# PastTheReachRefused: docs/behaviours/game-sprite-budget.md:152; crates/clean/game_sprite_budget/tests/vectors.rs:94
+# LeftoverSlotsShowNothing: docs/behaviours/game-sprite-budget.md:167; crates/clean/game_sprite_budget/tests/vectors.rs:94
+slots = [
+  "WrappingDrawTakesTheNextSlots",
+  "WrappingDrawWraps",
+  "CappedDrawStopsWhenFull",
+  "LoneSpriteTakesTheNextSlot",
+  "PastTheEndLandsBeyond",
+  "PastTheReachRefused",
+  "LeftoverSlotsShowNothing",
+]

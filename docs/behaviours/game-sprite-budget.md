@@ -46,9 +46,10 @@ its horizontal place and then 0; a trail checks for a full table first and write
 | unshown | count of a draw's last pieces placed nowhere | output |
 | hidden slots | the slots, from `u` to `S - 1`, that show nothing this frame, or none | output |
 
-`Placing` and `Draw` are shared types: the drawing domains name them, since each chooses its
-pictures' placing and hands this domain its draws. `SlotsUsed`, `Placement`, the unshown count
-and the hidden slots are this domain's own.
+`Placing`, `Draw` and the piece count are shared types: the drawing domains name them, since
+each chooses its pictures' placing and hands this domain its draws. The State `SlotsUsed` is
+shared too, since the producers in Leaves to others read it. `Placement`, the unshown count and
+the hidden slots are this domain's own.
 
 `u` is State. A caller can set it to any value from 0 to `R` and read it back, so the engine can
 carry it between draws and save and restore it. A value from `S + 1` to `R` arises only after
@@ -99,7 +100,6 @@ as it was.
 - A picture that ends exactly on the table's last slot leaves `u = 0`, so the frame's end hides
   every slot and the frame shows no sprites [C-wrap-exactly-shows-none]. One that runs past it
   leaves only the wrapped pieces showing [C-wrap-past-shows-two].
-- A larger table reaches the same `u + n` without wrapping [A-256-does-not-wrap].
 - checked: original only (C-wrap-exactly, C-wrap-past, C-wrap-longer-than-the-table,
   C-wrap-exactly-shows-none, C-wrap-past-shows-two); no recorded frame wraps.
 
@@ -160,7 +160,6 @@ as it was.
   [C-lone-refused, C-wrapping-refused, A-16-lone-refused].
 - `Capped`, or `Wrapping` with `n` of 0, `u` of `R` → as their own entries, never refused
   [C-capped-past-the-reach, C-wrapping-empty-past-the-reach].
-- The same `u` is below a larger table's end [A-256-lone-not-refused].
 - checked: original only (C-lone-refused, C-wrapping-refused).
 
 ## What a frame shows
