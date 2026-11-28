@@ -129,6 +129,7 @@ dependencies = [
  "world_blocks",
  "world_camera",
  "world_doors",
+ "world_intro_rooms",
  "world_quake",
 ]
 

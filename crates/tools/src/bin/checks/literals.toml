@@ -112,9 +112,7 @@
 "fn slot_id" = { "2" = 1, "3" = 1, "4" = 1 }
 
 ["crates/game/src/production/played/intro_rooms.rs"]
-"fn write_centre" = { "0xffff" = 2, "16" = 2 }
 "impl Content::fn dimensions" = { "2" = 1 }
-"impl Start::fn layout" = { "115" = 1, "147" = 1, "155" = 1, "2" = 1, "376" = 1 }
 "struct Mirror" = { "2" = 1 }
 
 ["crates/game/src/production/played/landing_site.rs"]

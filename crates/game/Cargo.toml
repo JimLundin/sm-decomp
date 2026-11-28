@@ -17,6 +17,7 @@ world_blocks = { path = "../clean/world_blocks" }
 world_camera = { path = "../clean/world_camera" }
 world_doors = { path = "../clean/world_doors" }
 world_quake = { path = "../clean/world_quake" }
+world_intro_rooms = { path = "../clean/world_intro_rooms" }
 interface_hud = { path = "../clean/interface_hud" }
 samus_health = { path = "../clean/samus_health" }
 run_progress = { path = "../clean/run_progress" }

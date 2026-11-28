@@ -12,6 +12,8 @@ use data::assets::intro::{IntroRoom, RoomCells};
 use data::level::slope::Slopes;
 use interface_hud::{Ammo, SelectableItem, Selection};
 use samus_appearance::{Figure, Instruction, Playhead, Step};
+use types::intro_rooms::{self, IntroActor, RoomStart};
+use types::save_files::SelectedWeapon;
 use types::{Buttons, Pair, Parity, Pose, Position, Px, World};
 
 /// The room installer's fixed catalogue rule.
@@ -27,10 +29,10 @@ pub enum Start {
 }
 
 impl Start {
-    const fn layout(self) -> [u16; 2] {
+    const fn room_start(self) -> RoomStart {
         match self {
-            Self::Fight => [155, 115],
-            Self::Discovery => [376, 147],
+            Self::Fight => RoomStart::Fight,
+            Self::Discovery => RoomStart::Discovery,
         }
     }
 }
@@ -274,6 +276,8 @@ pub enum Fault {
     OutsideRoom,
     /// This turn requires demo or encounter work beyond the quiet first turn.
     ActiveEncounter,
+    /// The placement selected an item the HUD can't select.
+    Selection,
     /// The ordinary movement or appearance turn refused the inputs or content.
     Samus(super::Fault),
 }
@@ -319,21 +323,31 @@ impl State {
         }
 
         let actor = &mut self.actor;
-        actor.stand_left(appearance)?;
-        let [x, y] = start.layout();
-        write_centre(&mut actor.samus.movement.0.position, x, y);
-        write_centre(&mut actor.carry.0.previous, x, y);
-        actor.carry.0.demo = DemoPad::default();
-        actor.carry.0.selection = match start {
-            Start::Fight => {
-                actor.health.0.protection = samus_health::ProtectionFrames::ZERO;
-                let movement = &mut actor.samus.movement.0;
-                movement.knockback = samus_movement::Knockback::spent(movement.knockback.side);
-                *actor.shots.0 = reset_shots(&actor.shots.0);
-                Selection::Item(SelectableItem::Ammo(Ammo::Missiles))
-            }
-            Start::Discovery => Selection::None,
+        let mut placed = IntroActor {
+            centre: actor.samus.movement.0.position,
+            previous: actor.carry.0.previous,
+            selection: super::save_snapshot::selected_weapon(actor.carry.0.selection),
+            pad: intro_rooms::DemoPad {
+                held: actor.carry.0.demo.held,
+                pressed: actor.carry.0.demo.pressed,
+            },
         };
+        world_intro_rooms::place_samus_in_intro_room(&mut placed, start.room_start());
+        let selection = selection(placed.selection).ok_or(Fault::Selection)?;
+        actor.stand_left(appearance)?;
+        actor.samus.movement.0.position = placed.centre;
+        actor.carry.0.previous = placed.previous;
+        actor.carry.0.selection = selection;
+        actor.carry.0.demo = DemoPad {
+            held: placed.pad.held,
+            pressed: placed.pad.pressed,
+        };
+        if start == Start::Fight {
+            actor.health.0.protection = samus_health::ProtectionFrames::ZERO;
+            let movement = &mut actor.samus.movement.0;
+            movement.knockback = samus_movement::Knockback::spent(movement.knockback.side);
+            *actor.shots.0 = reset_shots(&actor.shots.0);
+        }
         if let Some(mirror) = &mut self.mirror {
             mirror.install(start, content);
         }
@@ -495,9 +509,18 @@ pub struct FirstTurn {
     pub sounds: Vec<samus_appearance::SoundOffer>,
 }
 
-fn write_centre(centre: &mut Position, x: u16, y: u16) {
-    centre.x.0 = (u32::from(x) << 16) | (centre.x.0 & 0xffff);
-    centre.y.0 = (u32::from(y) << 16) | (centre.y.0 & 0xffff);
+/// The HUD's selection of the item the placement selects, if the HUD can select it.
+const fn selection(weapon: SelectedWeapon) -> Option<Selection> {
+    let item = match weapon {
+        SelectedWeapon::Nothing => return Some(Selection::None),
+        SelectedWeapon::Missiles => SelectableItem::Ammo(Ammo::Missiles),
+        SelectedWeapon::SuperMissiles => SelectableItem::Ammo(Ammo::SuperMissiles),
+        SelectedWeapon::PowerBombs => SelectableItem::Ammo(Ammo::PowerBombs),
+        SelectedWeapon::GrappleBeam => SelectableItem::GrappleBeam,
+        SelectedWeapon::XRayScope => SelectableItem::XRayScope,
+        SelectedWeapon::Unrecognized(_) => return None,
+    };
+    Some(Selection::Item(item))
 }
 
 fn reset_shots(shots: &weapons_projectiles::State) -> weapons_projectiles::State {
