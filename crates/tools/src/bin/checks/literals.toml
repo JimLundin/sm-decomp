@@ -66,7 +66,6 @@
 ["crates/game/src/production/played/departure.rs"]
 "impl Carry::fn low_map" = { "0xff00" = 1 }
 "impl Carry::fn station_page" = { "0x002f" = 1, "0x300" = 1, "0x6000" = 1, "2" = 3 }
-"impl Run::fn advance" = { "9" = 1 }
 
 ["crates/game/src/production/played/departure/display.rs"]
 "fn affine" = { "2" = 2, "4" = 1 }
@@ -81,11 +80,6 @@
 "impl Discovery::fn new" = { "2" = 1, "3" = 1, "6" = 1 }
 
 ["crates/game/src/production/played/explosion.rs"]
-"impl State::fn advance" = { "2" = 1 }
-"impl State::fn colour_lights" = { "2" = 1 }
-"impl State::fn draw" = { "16" = 2, "224" = 2, "32" = 1, "384" = 1 }
-"impl State::fn start" = { "256" = 1, "9" = 1 }
-"impl State::fn validate" = { "10" = 1, "2" = 1, "9" = 1 }
 "struct State" = { "256" = 1 }
 
 ["crates/game/src/production/played/flashback.rs"]

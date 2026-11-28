@@ -14,11 +14,16 @@ use crate::production::sprite_budget::Refusal;
 use crate::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry};
 use data::spritemap::{SpriteSize, Spritemap};
 use game_sprite_budget::{Placement, SettingIndex, SlotIndex};
+use types::Pair;
 use types::sprite_budget::Placing as Budget;
 
 /// The Y of a hidden sprite: line 240, below the picture. Only Y moves, so a hidden entry
 /// keeps the tile and attributes the buffer last held.
 pub const HIDDEN_Y: u8 = 240;
+
+/// Where a picture's hidden piece is written: X `180h`, Y `E0h`, keeping its slot (bank `$81`
+/// log, add spritemap to OAM `$81:879F`). Which pieces hide is the drawing domain's.
+pub const PARKED: ScreenPoint = Pair { x: 0x180, y: 0xe0 };
 
 impl NmiBatch {
     /// Bank `$80` log, clear high OAM `$80:8B1A`: every sprite's X ninth bit and size bit.

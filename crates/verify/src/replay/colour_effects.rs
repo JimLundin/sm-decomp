@@ -70,6 +70,22 @@ const fn definitions(content: &Zebes) -> [(&'static Definition, ColourEffectRef)
 
 /// The eight recorded places, place 1 first.
 pub(super) fn places(wram: &[u8], content: &Zebes) -> Result<ColourEffectsState, Outcome> {
+    places_of(wram, &definitions(content))
+}
+
+/// The eight recorded places while the station runs, where the navigation light is the only
+/// effect the content names.
+pub(super) fn station_places(
+    wram: &[u8],
+    light: ColourEffectRef,
+) -> Result<ColourEffectsState, Outcome> {
+    places_of(wram, &[(&NAVIGATION_LIGHT, light)])
+}
+
+fn places_of(
+    wram: &[u8],
+    definitions: &[(&'static Definition, ColourEffectRef)],
+) -> Result<ColourEffectsState, Outcome> {
     let mut places = Vec::new();
     for place in 1..=PLACES {
         let slot = usize::from(0x10u16.saturating_sub(place.saturating_mul(2)));
@@ -78,8 +94,8 @@ pub(super) fn places(wram: &[u8], content: &Zebes) -> Result<ColourEffectsState,
             places.push(Place::Free);
             continue;
         }
-        let (definition, effect) = definitions(content)
-            .into_iter()
+        let &(definition, effect) = definitions
+            .iter()
             .find(|(definition, _)| definition.id == id)
             .ok_or_else(|| data_failure(None, "recorded colour effect definition"))?;
         let pointer = word(wram, POINTERS.saturating_add(slot))?;

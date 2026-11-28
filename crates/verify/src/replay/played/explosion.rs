@@ -101,7 +101,7 @@ fn through(
         if current.video_frame != previous.video_frame.wrapping_add(1) {
             return Err(data_failure(Some(cut), "departure row join"));
         }
-        let timing = explosion::timing(&current)?;
+        let timing = explosion::timing(&previous, &current)?;
         let input = match production.departure() {
             Some(run) if run.loading() => {
                 Input::Loader(landing_work(run, &current, &assets.landing)?)
@@ -145,7 +145,7 @@ fn through(
             &output,
             cut,
             [&previous, &current],
-            &assets.landing,
+            assets,
             rows,
             &mut observer,
         )
@@ -200,7 +200,7 @@ fn check_outputs(
     output: &ProductionOutputs,
     cut: u64,
     [previous, current]: [&FrameRecord; 2],
-    graphics: &data::assets::landing_site::Graphics,
+    assets: &Content,
     rows: &mut Rows<'_>,
     observer: &mut explosion::Observed,
 ) -> Result<(), Outcome> {
@@ -210,7 +210,7 @@ fn check_outputs(
         compared(
             cut,
             &observer.read(previous, current)?.fields,
-            &explosion::actual(production, Some(output))?,
+            &explosion::actual(production, Some(output), &assets.station)?,
         )
     } else if let ProductionOutputs::Zebes(output) = output {
         compared(
@@ -220,7 +220,12 @@ fn check_outputs(
         )
     } else if matches!(output, ProductionOutputs::LandingSite) {
         crate::replay::departure::check_receiving(
-            production, previous, current, graphics, rows, cut,
+            production,
+            previous,
+            current,
+            &assets.landing,
+            rows,
+            cut,
         )
     } else {
         Err(data_failure(Some(cut), "departure output scope"))
@@ -305,24 +310,36 @@ pub(in crate::replay) fn admit_seed(
     path: &Path,
     record: &FrameRecord,
 ) -> Result<(Production, ProductionContent, ProductionRules), Outcome> {
+    let (seed, content) = seed(path, record)?;
+    let rules = ProductionRules::Departure(Rules::REFERENCE);
+    let production = Production::admit(
+        seed,
+        ProductionContent::Departure(Box::new(content.clone())),
+        rules.clone(),
+    )
+    .map_err(|why| data_failure(Some(record.index), &format!("departure intake {why:?}")))?;
+    Ok((
+        production,
+        ProductionContent::Departure(Box::new(content)),
+        rules,
+    ))
+}
+
+/// The departure's seed at the station's request cut, and its content.
+pub(in crate::replay) fn seed(
+    path: &Path,
+    record: &FrameRecord,
+) -> Result<(ProductionSeed, Content), Outcome> {
     let image = std::fs::read(path).map_err(|_| data_failure(None, "departure ROM file"))?;
     let rom = data::rom::Rom::new(image).map_err(|_| data_failure(None, "departure ROM pin"))?;
-    let rom = rom.lorom();
-    let content = ProductionContent::Departure(Box::new(load_content(rom)?));
-    let rules = ProductionRules::Departure(Rules::REFERENCE);
-    let station = explosion::seed_state(record)?;
+    let content = load_content(rom.lorom())?;
+    let station = explosion::seed_state(record, &content.station)?;
     let carry = carry::origin(&station, record)?;
     let run = Run {
         scene: Scene::Station(Box::new(station)),
         carry,
     };
-    let production = Production::admit(
-        ProductionSeed::Departure(Box::new(run)),
-        content.clone(),
-        rules.clone(),
-    )
-    .map_err(|why| data_failure(Some(record.index), &format!("departure intake {why:?}")))?;
-    Ok((production, content, rules))
+    Ok((ProductionSeed::Departure(Box::new(run)), content))
 }
 
 fn load_content(rom: data::rom::Lorom<'_>) -> Result<Content, Outcome> {

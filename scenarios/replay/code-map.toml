@@ -1239,3 +1239,31 @@ targets = [
   { role = "navigation", path = "crates/clean/world_palette_effects/src/catalogue.rs" },
   { role = "navigation", path = "crates/verify/src/replay/colour_effects.rs" },
 ]
+
+[[rule]]
+id = "screens-explosion/NavigationLightStarts"
+targets = [
+  { role = "model", path = "crates/clean/screens_explosion/src/opening.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/explosion.rs" },
+  { role = "navigation", path = "crates/clean/screens_explosion/src/catalogue.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/explosion/scoped.rs" },
+]
+
+[[rule]]
+id = "screens-explosion/SceneDrawOrder"
+targets = [
+  { role = "model", path = "crates/clean/screens_explosion/src/draws.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/explosion.rs" },
+  { role = "navigation", path = "crates/clean/screens_explosion/src/catalogue.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/explosion/scoped.rs" },
+]
+
+[[rule]]
+id = "screens-explosion/SceneStartsDark"
+targets = [
+  { role = "model", path = "crates/clean/screens_explosion/src/opening.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/explosion.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/departure.rs" },
+  { role = "navigation", path = "crates/clean/screens_explosion/src/catalogue.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/explosion/scoped.rs" },
+]

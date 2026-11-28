@@ -1,17 +1,10 @@
-//! The station, sprite drawings and navigation lights installed after the elevator blacks out.
+//! The station, sprite drawings and navigation light installed after the elevator blacks out.
 
+use types::colour_effects::EffectContent;
+use types::zebes::ColourEffectRef;
 pub use types::{Pair, explosion::*};
 
 use crate::spritemap::Spritemap;
-
-/// One timed pair of navigation light colours.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct NavigationSample {
-    /// Finished frames in this sample.
-    pub frames: u16,
-    /// The two adjacent colours the light replaces.
-    pub colours: [u16; 2],
-}
 
 /// Player-ROM content addressed by the cinematic's typed drawing and effect requests.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,16 +23,14 @@ pub struct Station {
     pub plane_tiles: Vec<u8>,
     /// The space sprite tiles after the common tiles have been installed over them.
     pub sprite_tiles: Vec<u8>,
-    /// Sprite pictures named by the scene.
-    pub drawings: Vec<(SpriteDrawing, Spritemap)>,
-    /// Colour group selected for the sky.
-    pub sky_palette: u8,
-    /// Colour group selected for the bursts.
-    pub burst_palette: u8,
-    /// Initial colours and the cyclic light samples.
+    /// Sprite pictures named by the scene's drawing references.
+    pub drawings: Vec<(DrawingReference, Spritemap)>,
+    /// The colour group each of the scene's picture colours names.
+    pub colours: Vec<(PictureColours, u8)>,
+    /// Initial colours.
     pub palette: [u16; 256],
-    /// First colour replaced by the navigation lights.
-    pub light_first: usize,
-    /// The navigation light sequence.
-    pub lights: Vec<NavigationSample>,
+    /// The colour effects the scene starts: the navigation light.
+    pub effects: EffectContent,
+    /// The colour effect reference the scene's navigation light names.
+    pub navigation_light: ColourEffectRef,
 }

@@ -11,9 +11,12 @@ use oracle_record::FrameRecord;
 pub(in crate::replay) struct Observed {
     slots: [Option<(usize, u16)>; 13],
     launched: [u16; 4],
+    /// The finished-frame count when the scene's request set its stage, the start of its
+    /// dark wait.
+    requested: Option<u16>,
 }
 
-fn phase(record: &FrameRecord) -> Result<u8, Outcome> {
+pub(super) fn phase(record: &FrameRecord) -> Result<u8, Outcome> {
     Ok(match word(record, STAGE)? {
         PENDING => 0,
         0xc2e4 => 1,
@@ -27,7 +30,7 @@ fn phase(record: &FrameRecord) -> Result<u8, Outcome> {
     })
 }
 
-fn sample(group: usize, picture: u16) -> Option<u16> {
+pub(super) fn sample(group: usize, picture: u16) -> Option<u16> {
     if picture == 0 {
         return Some(0);
     }
@@ -43,7 +46,7 @@ fn sample(group: usize, picture: u16) -> Option<u16> {
         .and_then(|index| u16::try_from(index.saturating_add(1)).ok())
 }
 
-fn track(pointer: u16, timer: u16, loops: u16) -> Option<(usize, i32)> {
+pub(super) fn track(pointer: u16, timer: u16, loops: u16) -> Option<(usize, i32)> {
     // The native cursor already names the next sample. Its timer counts down the
     // remaining part of the sample currently displayed, including blank samples.
     let (group, first, frames, pictures, pass_frames, passes, blank) = match pointer {
@@ -131,6 +134,13 @@ impl Observed {
                 "station retained landing destination",
             ));
         }
+        if stage == 0 && (began != 0 || self.requested.is_none()) {
+            self.requested = Some(if began == 0 {
+                word(prior, FINISHED)?
+            } else {
+                word(now, FINISHED)?
+            });
+        }
         let mut fields = vec![
             quantity("stage", stage),
             quantity("light", byte(now, 0x51)?),
@@ -151,7 +161,13 @@ impl Observed {
                 )),
             ),
         ];
-        if stage != 0 {
+        if stage == 0 {
+            let requested = match self.requested {
+                Some(at) => at,
+                None => word(now, FINISHED)?,
+            };
+            fields.push(quantity("dark", super::dark_left(now, requested)?));
+        } else {
             fields.push(words(
                 "pose",
                 [
@@ -222,6 +238,7 @@ fn outputs(
     let mut events = Vec::new();
     if setup {
         events.extend([1, 2]);
+        events.extend(super::colour_requests(prior, now)?);
     }
     let mut from = word(prior, 0x0639)?;
     let end = word(now, 0x0639)?;

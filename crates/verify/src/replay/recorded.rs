@@ -118,6 +118,8 @@ enum Context {
     },
     ConnectedObservations(Arc<super::connected::Content>),
     ColourEffects(Arc<data::assets::zebes::Zebes>),
+    /// The request cut the station's dark wait counts from.
+    Explosion(u64),
 }
 
 pub(super) struct Inputs {
@@ -141,6 +143,7 @@ pub(super) enum Actual {
         content: Arc<super::connected::Content>,
     },
     ColourEffects,
+    Explosion(Arc<data::assets::explosion::Station>),
 }
 
 impl PartialEq for Actual {
@@ -151,6 +154,9 @@ impl PartialEq for Actual {
             }
             Self::Connected { content } => {
                 matches!(other, Self::Connected { content: next } if Arc::ptr_eq(content, next))
+            }
+            Self::Explosion(content) => {
+                matches!(other, Self::Explosion(next) if Arc::ptr_eq(content, next))
             }
             Self::Weapons
             | Self::ShotDrawing
@@ -330,6 +336,24 @@ fn recipe(case: &Case, wram: &[u8], sources: &Sources, cache: &Cache) -> Result<
                 ProductionRules::Zebes(game::production::played::zebes::Rules::REFERENCE),
             )
         }
+        [Responsibility::Explosion] => {
+            if case.inputs != InputProvider::StationFinishedFrames {
+                return Err(data_failure(None, "station provider contract"));
+            }
+            let Start::CacheCut { frame } = case.start else {
+                return Err(data_failure(None, "station start"));
+            };
+            let (seed, departure) =
+                super::played::explosion::seed(&sources.rom, &record(cache, frame)?)?;
+            let station = Arc::new(departure.station.clone());
+            (
+                Context::Explosion(frame),
+                Actual::Explosion(station),
+                seed,
+                ProductionContent::Departure(Box::new(departure)),
+                ProductionRules::Departure(game::production::played::departure::Rules::REFERENCE),
+            )
+        }
         [Responsibility::Progress] => (
             Context::Progress,
             Actual::Progress,
@@ -415,6 +439,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
                 | Context::Appearance(_)
                 | Context::Progress
                 | Context::ColourEffects(_)
+                | Context::Explosion(_)
                 | Context::ConnectedObservations(_)) => recipe,
             },
         })),
@@ -498,6 +523,12 @@ impl Inputs {
             Context::ColourEffects(_) => production.advance(AdvanceInput::Zebes(
                 super::zebes::cadence(&record(&self.cache, cut)?),
             )),
+            Context::Explosion(_) => production.advance(AdvanceInput::Departure(
+                game::production::played::departure::Input::Scene(super::explosion::timing(
+                    &prior,
+                    &record(&self.cache, cut)?,
+                )?),
+            )),
         };
         outputs.map_err(|fault| production_failure(cut, fault))
     }
@@ -526,6 +557,11 @@ impl Expected {
             Context::ColourEffects(content) => {
                 super::colour_effects::expected(&current.wram, content)?
             }
+            Context::Explosion(request) => super::explosion::scoped::expected(
+                &record(&self.cache, *request)?,
+                &preceding(&self.cache, cut)?,
+                &current,
+            )?,
         };
         let semantic_count = case.expectations.fields.len();
         Ok(ExpectedCut {
@@ -579,6 +615,11 @@ impl Actual {
             (Self::ColourEffects, OwnedState::Zebes(state), ProductionOutputs::Zebes(_)) => {
                 Ok(super::colour_effects::actual(state))
             }
+            (
+                Self::Explosion(content),
+                OwnedState::Departure(_),
+                ProductionOutputs::Explosion(output),
+            ) => super::explosion::scoped::actual(production, Some(output), content),
             _ => Err(data_failure(Some(cut), "recorded actual scope")),
         }
     }
@@ -599,6 +640,9 @@ impl Actual {
             (Self::Progress, OwnedState::Progress(state)) => Ok(progress::actual(state)),
             (Self::ColourEffects, OwnedState::Zebes(state)) => {
                 Ok(super::colour_effects::actual(state))
+            }
+            (Self::Explosion(content), OwnedState::Departure(_)) => {
+                super::explosion::scoped::actual(production, None, content)
             }
             _ => Err(data_failure(None, "recorded initial scope")),
         }

@@ -5,15 +5,16 @@ use canonical::{
     model::{Model, Pinned},
 };
 use data::assets::explosion::Station;
-use screens_explosion::{BurstFrame, MapRegion, SceneEvent, SpritePicture};
-use types::Pair;
-use types::explosion::{
-    AsteroidField, BackdropFrame, ExplosionStage, ExplosionState, SampleLook, ScreenPoint,
-    SpriteDrawing,
+use screens_explosion::{
+    FrameCompletion, MapRegion, OriginOutsideRows, PiecePlace, SceneDraw, SceneEvent,
 };
-use types::sprite_budget::Placing;
+use types::Pair;
+use types::explosion::{ExplosionStage, ExplosionState};
+use types::sprite_budget::{Draw, Placing};
+use world_palette_effects::Request;
 
-use crate::intent::SpriteDraw;
+use crate::intent::{self, SpriteDraw, SpritePiece};
+use crate::state::owned::ColourEffectsPin;
 use crate::state::video::{Colour, NmiBatch, Oam};
 
 /// The complete clean scene's checkpoint representation.
@@ -22,7 +23,7 @@ pub struct ScenePin;
 impl Pinned for ScenePin {
     type State = ExplosionState;
     const NAME: &'static str = "production-station-explosion";
-    const SHAPE: u64 = 0x915F_7A13_FB92_F53B;
+    const SHAPE: u64 = 0x0378_5035_0A22_E6BB;
 }
 
 /// Independently scheduled completion and the post-service music reply.
@@ -34,38 +35,40 @@ pub enum Cut {
     Finished {
         /// A song request still waits in the queue.
         music_busy: bool,
+        /// T1's count of the frames the cut finished, 1 or more. How many a cut takes is T1's
+        /// (#1049); until T1 models it, the caller observes it.
+        frames: u8,
     },
 }
 
-struct Timing {
-    cut: Cut,
-    ready: bool,
-}
-impl screens_explosion::Scheduler for Timing {
-    fn frame_finished(&self) -> bool {
-        matches!(self.cut, Cut::Finished { .. })
-    }
-    fn setup_complete(&self) -> bool {
-        self.ready
-    }
-}
-impl screens_explosion::MusicService for Timing {
+struct Music(Cut);
+impl screens_explosion::MusicService for Music {
     fn music_busy(&self) -> bool {
-        matches!(self.cut, Cut::Finished { music_busy: true })
+        matches!(
+            self.0,
+            Cut::Finished {
+                music_busy: true,
+                ..
+            }
+        )
     }
 }
 
-/// The owner the cinematic scheduler dispatches.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Flow {
-    /// Waiting through the elevator's blank vertical intervals.
-    Blank(u8),
-    /// The setup transfers can now publish at their next completion.
-    Installing,
-    /// Running the station picture.
-    Station,
-    /// The blackout published the flight to Zebes.
-    ZebesFlight,
+/// The rules of the station's scene and of the colour effects it requests.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rules {
+    /// The station's scene.
+    pub scene: screens_explosion::Rules,
+    /// The colour effects.
+    pub effects: world_palette_effects::Rules,
+}
+
+impl Rules {
+    /// The original game's settings.
+    pub const REFERENCE: Self = Self {
+        scene: screens_explosion::Rules::REFERENCE,
+        effects: world_palette_effects::Rules::REFERENCE,
+    };
 }
 
 /// Destination carried from the elevator through both cinematics.
@@ -82,8 +85,6 @@ pub enum Destination {
 pub struct State {
     /// The clean model's whole state.
     pub scene: Model<ScenePin>,
-    /// The next scheduler work.
-    pub flow: Flow,
     /// Destination selected by the incoming scheduler.
     pub destination: Destination,
     /// Number of completed frames.
@@ -98,6 +99,8 @@ pub struct State {
     pub palette: [Colour; 256],
     /// The published sprite buffer.
     pub oam: Oam,
+    /// The colour effects' complete State: the places of the running effects.
+    pub effects: Model<ColourEffectsPin>,
 }
 
 /// Exact drawing regions published on a settled transfer.
@@ -121,8 +124,8 @@ pub enum Pages {
 pub struct Output {
     /// Ordered requests from the scene to its consumers.
     pub events: Vec<SceneEvent>,
-    /// The clean model's on-screen sprite placements.
-    pub picture: SpritePicture,
+    /// The clean model's sprite draws, first in front.
+    pub draws: Vec<SceneDraw>,
     /// The published affine matrix, scroll and pivot.
     pub plane: Option<(screens_flight::PlaneTransform, Pair<i16>, Pair<i16>)>,
     /// Ordered settled writes to drawing memory.
@@ -138,12 +141,19 @@ pub enum Fault {
     Artwork,
     /// A restored scene is inconsistent with its scheduler or content.
     State,
+    /// The scene refused the step: a draw's origin would leave rows 0 to 255.
+    Origin(OriginOutsideRows),
+    /// The colour effects refused the cut's requests or their State.
+    ColourEffect(world_palette_effects::Unsupported),
+    /// The palette holds a word that is not a colour.
+    Palette,
     /// The sprite budget can't place a drawing.
     Sprites(crate::production::sprite_budget::Refusal),
 }
 
 impl State {
-    /// Accept the elevator's completed save and blackout for a Landing Site destination.
+    /// Accept the elevator's completed save and blackout for a Landing Site destination, with
+    /// the colour effects running at the hand-off.
     #[must_use]
     pub fn start(
         finished: u16,
@@ -151,12 +161,12 @@ impl State {
         maximum: u16,
         destination: Destination,
         japanese_subtitles: bool,
-        palette: [Colour; 256],
+        colours: super::zebes::Colours,
         oam: Oam,
     ) -> Self {
+        let super::zebes::Colours { palette, effects } = colours;
         Self {
-            scene: Model(ExplosionState::pending()),
-            flow: Flow::Blank(9),
+            scene: Model(ExplosionState::begun()),
             finished,
             health: Model(health),
             maximum,
@@ -164,85 +174,69 @@ impl State {
             japanese_subtitles,
             palette,
             oam,
+            effects: Model(effects),
         }
     }
 
     pub(crate) fn validate(&self, content: &Station) -> Result<(), Fault> {
-        let phase = self.scene.0.stage;
-        if self.destination != Destination::LandingSite
-            || self.health.0.energy.whole.get() > self.maximum
-            || self.maximum > i16::MAX.cast_unsigned()
-            || (phase == ExplosionStage::Complete) != (self.flow == Flow::ZebesFlight)
-            || (phase == ExplosionStage::Pending)
-                != matches!(self.flow, Flow::Blank(1..=9) | Flow::Installing)
-            || matches!(self.flow, Flow::Blank(0 | 10..))
-            || content.lights.is_empty()
-            || content
-                .light_first
-                .checked_add(2)
-                .is_none_or(|end| end > self.palette.len())
-        {
+        if self.destination != Destination::LandingSite || self.maximum > i16::MAX.cast_unsigned() {
             return Err(Fault::State);
         }
-        Ok(())
+        // A cut with no requests and no finished frame changes nothing; the model checks the
+        // carried State whole before it would.
+        let mut effects = self.effects.0.clone();
+        let mut palette = self.clean_palette()?;
+        world_palette_effects::play_cut(
+            &mut effects,
+            &content.effects,
+            world_palette_effects::Rules::REFERENCE,
+            &[],
+            0,
+            &mut palette,
+        )
+        .map_err(Fault::ColourEffect)
     }
 
     pub(crate) fn advance(
         &mut self,
         content: &Station,
-        rules: screens_explosion::Rules,
+        rules: Rules,
         cut: Cut,
     ) -> Result<Output, Fault> {
-        if self.flow == Flow::ZebesFlight {
+        if self.scene.0.stage == ExplosionStage::Complete {
             return Err(Fault::ZebesFlight);
         }
-        let timing = Timing {
-            cut,
-            ready: self.flow == Flow::Installing,
+        let (completion, frames) = match cut {
+            Cut::Unfinished => (FrameCompletion::Stalled, 0),
+            Cut::Finished { frames: 0, .. } => return Err(Fault::State),
+            Cut::Finished { frames, .. } => (FrameCompletion::Finished, frames),
         };
-        let events =
-            screens_explosion::step(&mut self.scene.0, &timing, &timing, &content.scene, rules);
-        let picture = screens_explosion::sprites(&self.scene.0, &content.scene);
+        let mut next = self.clone();
+        let report = screens_explosion::step(
+            &mut next.scene.0,
+            completion,
+            &Music(cut),
+            &content.scene,
+            rules.scene,
+        )
+        .map_err(Fault::Origin)?;
+        next.finished = next.finished.wrapping_add(u16::from(frames));
         let mut pages = Vec::new();
-        if matches!(cut, Cut::Finished { .. }) {
-            // Re-enabling NMI inside setup services the waiting interval before the
-            // first settled return. Both completed frames are visible at publication.
-            self.finished = self.finished.wrapping_add(if timing.ready { 2 } else { 1 });
-            if let Flow::Blank(left) = self.flow {
-                self.flow = if left == 1 {
-                    Flow::Installing
-                } else {
-                    Flow::Blank(left.saturating_sub(1))
-                };
-            }
-            for event in &events {
-                self.receive(content, event, &mut pages)?;
-            }
-            if self.scene.0.stage != ExplosionStage::Pending {
-                if timing.ready {
-                    // Setup publishes two draws. The longer first backdrop leaves its
-                    // unused slots in OAM when the second backdrop hides them by Y.
-                    let mut placement = picture.clone();
-                    placement.backdrop = BackdropFrame::Second;
-                    placement.large_asteroids.x = placement
-                        .large_asteroids
-                        .x
-                        .minus(content.scene.sky.asteroids[AsteroidField::Large].speed);
-                    placement.small_asteroids.x = placement
-                        .small_asteroids
-                        .x
-                        .minus(content.scene.sky.asteroids[AsteroidField::Small].speed);
-                    self.draw(content, &placement)?;
-                }
-                self.colour_lights(content)?;
-                self.draw(content, &picture)?;
-            }
+        let mut requests = Vec::new();
+        for event in &report.events {
+            next.receive(content, event, &mut pages, &mut requests)?;
         }
-        let plane = if self.scene.0.stage == ExplosionStage::Pending {
+        next.play_colours(content, rules.effects, &requests, frames)?;
+        if completion == FrameCompletion::Finished
+            && !matches!(next.scene.0.stage, ExplosionStage::Pending(_))
+        {
+            next.draw(content, &report.draws)?;
+        }
+        let plane = if matches!(next.scene.0.stage, ExplosionStage::Pending(_)) {
             None
         } else {
             use types::flight::{Angle, Plane, Zoom, whole_pixels};
-            let pose = self.scene.0.pose;
+            let pose = next.scene.0.pose;
             let plane = Plane {
                 angle: Angle(pose.angle.0),
                 zoom: Zoom::new(pose.zoom.0).ok_or(Fault::State)?,
@@ -257,9 +251,10 @@ impl State {
                 content.scene.pivot,
             ))
         };
+        *self = next;
         Ok(Output {
-            events,
-            picture,
+            events: report.events,
+            draws: report.draws,
             plane,
             pages,
         })
@@ -270,10 +265,10 @@ impl State {
         content: &Station,
         event: &SceneEvent,
         pages: &mut Vec<Pages>,
+        requests: &mut Vec<Request>,
     ) -> Result<(), Fault> {
         match event {
             SceneEvent::InstallArt(id) if id == &content.scene.art => {
-                self.flow = Flow::Station;
                 pages.push(Pages::Station {
                     map: content.station_map.clone(),
                     graphics: content.plane_tiles.clone(),
@@ -282,6 +277,10 @@ impl State {
             }
             SceneEvent::ReplaceSpacePalette(id) if id == &content.scene.space_palette => {
                 self.palette = content.palette.map(Colour);
+            }
+            SceneEvent::StopColourEffects => requests.push(Request::StopAll),
+            SceneEvent::StartColourEffect(effect) if effect == &content.scene.navigation_light => {
+                requests.push(Request::Start(content.navigation_light));
             }
             SceneEvent::InstallMapDrawing {
                 drawing,
@@ -296,110 +295,101 @@ impl State {
                 pages.push(Pages::Ship(MapRegion::Lower, content.empty_map.clone()));
             }
             SceneEvent::StartStationFlash { style, .. } if style == &content.scene.flash_style => {}
-            SceneEvent::RequestMusic { .. } => {}
-            SceneEvent::BeginZebesFlight => self.flow = Flow::ZebesFlight,
+            SceneEvent::RequestMusic { .. } | SceneEvent::BeginZebesFlight => {}
             SceneEvent::InstallArt(_)
             | SceneEvent::ReplaceSpacePalette(_)
+            | SceneEvent::StartColourEffect(_)
             | SceneEvent::InstallMapDrawing { .. }
             | SceneEvent::StartStationFlash { .. } => return Err(Fault::Artwork),
         }
         Ok(())
     }
 
-    fn colour_lights(&mut self, content: &Station) -> Result<(), Fault> {
-        let duration: u32 = content
-            .lights
-            .iter()
-            .map(|sample| u32::from(sample.frames))
-            .sum();
-        let mut age = self
-            .scene
-            .0
-            .age
-            .0
-            .saturating_sub(1)
-            .checked_rem(duration)
-            .ok_or(Fault::Artwork)?;
-        let sample = content
-            .lights
-            .iter()
-            .find(|sample| {
-                if age < u32::from(sample.frames) {
-                    true
-                } else {
-                    age = age.saturating_sub(u32::from(sample.frames));
-                    false
-                }
-            })
-            .ok_or(Fault::Artwork)?;
-        let lights = self
-            .palette
-            .get_mut(content.light_first..content.light_first.saturating_add(2))
-            .ok_or(Fault::Artwork)?;
-        lights.copy_from_slice(&sample.colours.map(Colour));
+    /// Hands the cut's colour effect requests and finished frames to the colour effects, which
+    /// write the carried palette.
+    fn play_colours(
+        &mut self,
+        content: &Station,
+        rules: world_palette_effects::Rules,
+        requests: &[Request],
+        frames: u8,
+    ) -> Result<(), Fault> {
+        let mut palette = self.clean_palette()?;
+        world_palette_effects::play_cut(
+            &mut self.effects.0,
+            &content.effects,
+            rules,
+            requests,
+            frames,
+            &mut palette,
+        )
+        .map_err(Fault::ColourEffect)?;
+        for (slot, colour) in self.palette.iter_mut().zip(palette.0) {
+            *slot = Colour(colour.bits());
+        }
         Ok(())
     }
 
-    fn draw(&mut self, content: &Station, picture: &SpritePicture) -> Result<(), Fault> {
+    fn clean_palette(&self) -> Result<types::Palette, Fault> {
+        let mut palette = types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]);
+        for (slot, colour) in palette.0.iter_mut().zip(&self.palette) {
+            *slot = types::Colour::new(colour.0).ok_or(Fault::Palette)?;
+        }
+        Ok(palette)
+    }
+
+    /// Encodes the scene's draws, in its order, each placed as the sprite budget answers.
+    fn draw(&mut self, content: &Station, draws: &[SceneDraw]) -> Result<(), Fault> {
         let mut batch = NmiBatch {
             oam: self.oam,
             ..NmiBatch::default()
         };
         batch.clear_high_oam();
-        let sky = &content.scene.sky;
-        let mut draw = |id: &SpriteDrawing, position: ScreenPoint, palette| {
-            let (_, map) = content
-                .drawings
-                .iter()
-                .find(|(reference, _)| reference == id)
-                .ok_or(Fault::Artwork)?;
-            let mut sprite = SpriteDraw::default();
-            sprite.place(
-                map,
-                Pair {
-                    x: position.x.0 >> 16,
-                    y: position.y.0 >> 16,
-                },
-            );
-            for piece in &mut sprite.pieces {
-                piece.look.palette = palette;
-                if !(-32..224).contains(&piece.at.y) {
-                    piece.at = Pair { x: 384, y: 224 };
-                }
-            }
+        for draw in draws {
+            let Draw::Capped(_) = draw.budget() else {
+                return Err(Fault::Artwork);
+            };
             batch
-                .draw_sprites(Placing::Wrapping, &sprite)
-                .map_err(Fault::Sprites)
-        };
-        draw(
-            &sky.asteroids[AsteroidField::Large].drawing,
-            picture.large_asteroids,
-            content.sky_palette,
-        )?;
-        for burst in &picture.bursts {
-            if let BurstFrame::Showing(index) = burst.frame {
-                let Some(SampleLook::Drawing(id)) = content.scene.tracks[burst.id.group]
-                    .samples
-                    .get(index)
-                    .map(|s| &s.look)
-                else {
-                    return Err(Fault::Artwork);
-                };
-                draw(id, burst.position, content.burst_palette)?;
-            }
+                .draw_sprites(Placing::Capped, &encoded(content, draw)?)
+                .map_err(Fault::Sprites)?;
         }
-        draw(
-            &sky.asteroids[AsteroidField::Small].drawing,
-            picture.small_asteroids,
-            content.sky_palette,
-        )?;
-        draw(
-            &sky.backdrop.drawings[picture.backdrop],
-            ScreenPoint::at_pixels(sky.backdrop.place),
-            content.sky_palette,
-        )?;
         batch.finalise_oam();
         self.oam = batch.oam;
         Ok(())
     }
+}
+
+/// One draw's pieces as the encoder writes them: each piece's tile, size and flips from the
+/// drawing, its colour group from the draw's colours, at the place the scene gives it.
+fn encoded(content: &Station, draw: &SceneDraw) -> Result<SpriteDraw, Fault> {
+    let (_, map) = content
+        .drawings
+        .iter()
+        .find(|(reference, _)| reference == &draw.drawing)
+        .ok_or(Fault::Artwork)?;
+    let (_, group) = content
+        .colours
+        .iter()
+        .find(|(colours, _)| colours == &draw.colours)
+        .ok_or(Fault::Artwork)?;
+    if map.entries.len() != draw.pieces.len() {
+        return Err(Fault::Artwork);
+    }
+    let mut sprite = SpriteDraw::default();
+    for (entry, place) in map.entries.iter().zip(&draw.pieces) {
+        let mut look = entry.attributes;
+        look.palette = *group;
+        sprite.pieces.push(SpritePiece {
+            at: match *place {
+                PiecePlace::Shown { column, row } => Pair {
+                    x: column.get(),
+                    y: i32::from(row.get()),
+                },
+                PiecePlace::Hidden => crate::exact::oam::PARKED,
+            },
+            look,
+            placing: intent::Placing::Mapped(entry.size),
+        });
+    }
+    Ok(sprite)
 }

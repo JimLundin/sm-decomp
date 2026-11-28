@@ -256,7 +256,7 @@ pub(in crate::replay) fn actual(
     let carry = &run.carry;
     let (phase, finished, destination, maximum, japanese, health) = match &run.scene {
         Scene::Station(s) => (
-            u16::from(s.flow == explosion::Flow::ZebesFlight),
+            u16::from(s.scene.0.stage == types::explosion::ExplosionStage::Complete),
             s.finished,
             match s.destination {
                 explosion::Destination::LandingSite => 0x22,

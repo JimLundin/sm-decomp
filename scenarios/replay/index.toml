@@ -1783,6 +1783,33 @@ operation = "station-light-at-the-seed"
 claim = "The seed's places are read from the record. The station's explosion scene, which starts the light, is outside this scope."
 
 [[case]]
+id = "explosion/dark-light-and-draws"
+kind = "scoped"
+row = "chain-any-0011-DF45"
+start = { source = "cache-cut", frame = 241 }
+end = { cut_inclusive = 1004 }
+rules = ["screens-explosion/SceneStartsDark", "screens-explosion/NavigationLightStarts", "screens-explosion/SceneDrawOrder"]
+profile = "reference"
+responsibilities = ["explosion"]
+content = "player-rom-import"
+inputs = "station-finished-frames"
+expectations = { provider = "pinned-record-cache", fields = ["explosion.stage", "explosion.dark"], outputs = ["explosion.colour-requests", "explosion.draws"] }
+checkpoints = true
+limits = ["The seed is the request cut, where the dark wait starts. Each cut compares the stage and the dark wait, counted from the request in finished frames, the colour effect requests against the light's place, and the ordered draws (what each shows and its whole-pixel origin).", "Only the light's start is evidenced. The stop is inferred from no other place running after the setup, which every place being free before it makes true with or without a stop (screens-explosion gaps G2). The adapter's forwarding of both requests is the played run's.", "The light's colours are world-palette-effects', and the encoded sprite bytes are the played run's. Showing the picture is outside this scope.", "The cut that completes the setup finishes two frames; that count is T1's (#1049), read from the record's finished-frame counter as an observed input with its timing unproved."]
+
+[[case.borrowed]]
+operation = "station-finished-frames"
+claim = "The cut's requested NMI gives finished or stalled, and the finished-frame counter's advance gives how many frames it finished. The movie alone does not determine them."
+
+[[case.borrowed]]
+operation = "station-music-reply"
+claim = "The music queue's timers after audio service give the busy reply the scene waits on."
+
+[[case.borrowed]]
+operation = "station-elevator-carry"
+claim = "The seed's carried owners are read from the request cut's record. The blackout that hands them over is outside this scope."
+
+[[case]]
 id = "landing-site/receiving-prefix"
 kind = "scoped"
 row = "chain-any-0011-DF45"

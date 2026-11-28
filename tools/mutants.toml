@@ -1745,11 +1745,41 @@ case = "played chain-any-0011-DF45 239 2124"
 
 
 [[fault]]
-name = "departure-drops-placement-draw"
+name = "station-light-takes-one-setup-frame"
+rule = "screens-explosion/NavigationLightStarts"
 responsibility = "played"
 file = "crates/game/src/production/played/explosion.rs"
-before = "self.draw(content, &placement)?;"
-after = "let _ = placement;"
+before = "next.play_colours(content, rules.effects, &requests, frames)?;"
+after = "next.play_colours(content, rules.effects, &requests, frames.min(1))?;"
+case = "played chain-any-0011-DF45 239 2124"
+
+[[fault]]
+name = "station-light-never-starts"
+rule = "screens-explosion/NavigationLightStarts"
+responsibility = "played"
+file = "crates/game/src/production/played/explosion.rs"
+before = "requests.push(Request::Start(content.navigation_light));"
+after = "let _ = content.navigation_light;"
+case = "played chain-any-0011-DF45 239 2124"
+
+[[fault]]
+name = "station-stalled-cut-finishes"
+rule = "screens-explosion/SceneStartsDark"
+responsibility = "explosion"
+file = "crates/game/src/production/played/explosion.rs"
+before = "Cut::Unfinished => (FrameCompletion::Stalled, 0),"
+after = "Cut::Unfinished => (FrameCompletion::Finished, 1),"
+case = "explosion/dark-light-and-draws"
+
+# Guards departure's random-draw game rule (screens-explosion gaps G3) until screens-departure
+# (#1018, CinematicRandomDraws) lands; its rule moves to the departure's then.
+[[fault]]
+name = "station-dark-wait-skips-a-draw"
+rule = "screens-explosion/SceneStartsDark"
+responsibility = "played"
+file = "crates/game/src/production/played/departure.rs"
+before = "ExplosionStage::Pending(DarkFrames::OPENING) => work_ready,"
+after = "ExplosionStage::Pending(DarkFrames::OPENING) => false,"
 case = "played chain-any-0011-DF45 239 2124"
 
 [[fault]]

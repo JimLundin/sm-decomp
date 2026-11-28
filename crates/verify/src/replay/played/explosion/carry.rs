@@ -8,10 +8,11 @@ use game::production::played::landing_site::{
 };
 use game::production::played::{
     departure::{Carry, Room, Run, Scene},
-    explosion::{Cut, Flow},
+    explosion::Cut,
 };
 use game::state::video::{Video, VideoMemory};
 use oracle_record::FrameRecord;
+use types::explosion::ExplosionStage;
 
 pub(in crate::replay) fn room(
     record: &FrameRecord,
@@ -129,10 +130,7 @@ pub(in crate::replay) fn origin(
         progress: (&crate::replay::progress::decode(&record.wram)?).into(),
         publication: crate::ppu::registers(&record.ppu),
         random: word(record, 0x05e5)?,
-        work_ready: matches!(
-            crate::replay::explosion::timing(record)?,
-            Cut::Finished { .. }
-        ),
+        work_ready: crate::replay::explosion::finished(record),
         video: Video {
             memory: VideoMemory {
                 vram: record.vram.to_vec(),
@@ -181,7 +179,7 @@ pub(super) fn check(run: &Run, record: &FrameRecord, timing: Cut, cut: u64) -> R
     let (health, settled) = match &run.scene {
         Scene::Station(state) => (
             &state.health.0,
-            matches!(state.flow, Flow::Station | Flow::ZebesFlight),
+            !matches!(state.scene.0.stage, ExplosionStage::Pending(_)),
         ),
         Scene::Flight(state) => (
             &state.health.0,
@@ -215,7 +213,26 @@ pub(super) fn check(run: &Run, record: &FrameRecord, timing: Cut, cut: u64) -> R
             return Err(differs("display"));
         }
         let oam = &carry.video.memory.oam;
-        if let Some(i) = oam
+        if matches!(&run.scene, Scene::Station(_)) {
+            // Under forced blank at its setup the original encodes two sprite passes, and the
+            // first pass's leftover entries stay hidden by Y. A hidden entry keeps the tile and
+            // attributes it last held (`exact::oam::HIDDEN_Y`), so those leftovers stay in the
+            // table on later cuts until a longer drawing overwrites them. That is encoding: the
+            // station compares the entries that show, on every cut.
+            let (low, high) = record
+                .oam
+                .split_at_checked(512)
+                .ok_or_else(|| data_failure(Some(cut), "departure OAM"))?;
+            let shown = crate::replay::explosion::visible(
+                oam.low.iter().map(|e| [e.x, e.y, e.tile, e.attributes]),
+                &oam.high,
+            );
+            if shown
+                != crate::replay::explosion::visible(low.as_chunks::<4>().0.iter().copied(), high)
+            {
+                return Err(differs("oam"));
+            }
+        } else if let Some(i) = oam
             .low
             .iter()
             .flat_map(|e| [e.x, e.y, e.tile, e.attributes])
