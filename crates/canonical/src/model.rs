@@ -45,6 +45,12 @@ pub trait Pinned {
     /// structs under this pin and must exercise a representation whose shape is independent of
     /// the value.
     const TRACE_U16_SAMPLES: &'static [(&'static str, u16)] = &[];
+    /// Lengths for sequences, keyed by the Serde name of the struct holding them, for types
+    /// whose constructor fixes how many elements they hold. The tracer reads that many
+    /// elements, so the type's own check passes, and takes the shape of the first: the length
+    /// is not part of the shape. Each length applies to every sequence field of the matching
+    /// structs under this pin; other sequences are read with one element.
+    const TRACE_SEQ_LENGTHS: &'static [(&'static str, usize)] = &[];
 }
 
 /// Trace a pin's State with its configured representative values.
@@ -52,7 +58,11 @@ pub trait Pinned {
 /// # Errors
 /// [`Unencodable`] when the State's Serde implementation cannot be traced.
 pub fn trace_shape<P: Pinned>() -> Result<u64, Unencodable> {
-    shape::with_samples::<P::State>(P::TRACE_U8_SAMPLES, P::TRACE_U16_SAMPLES)
+    shape::with_samples::<P::State>(shape::Samples {
+        u8s: P::TRACE_U8_SAMPLES,
+        u16s: P::TRACE_U16_SAMPLES,
+        seq_lengths: P::TRACE_SEQ_LENGTHS,
+    })
 }
 
 /// Whether the pinned shape is still the State's: `Err` with the shape traced now when it

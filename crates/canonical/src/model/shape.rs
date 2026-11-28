@@ -6,7 +6,9 @@
 //! of each enum, so the tracer reads the type pass after pass, each time taking at each enum a
 //! variant not yet read to its end, until every variant of every enum it can reach has been
 //! read. A type whose own code refuses the values the tracer gives (a zero where it wants
-//! another number, say) can't be traced, and [`shape`] says so.
+//! another number, say) can't be traced, and [`shape`] says so. A pin gives such a type the
+//! values it takes ([`Samples`]): a number it accepts, or how many elements a sequence must
+//! hold.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -27,18 +29,24 @@ const DEPTH: usize = 64;
 /// [`Unencodable`] when `T`'s serde code refuses the tracer, reads a form the codec doesn't
 /// take, nests too deeply or has too many variants to trace.
 pub fn shape<T: DeserializeOwned>() -> Result<u64, Unencodable> {
-    with_samples::<T>(&[], &[])
+    with_samples::<T>(Samples::default())
 }
 
-/// The shape of `T`, giving a `u8` read directly within a newtype its `u8_samples` value by
-/// the newtype's name, and a `u16` field of a struct its `u16_samples` value by the struct's.
-pub(super) fn with_samples<T: DeserializeOwned>(
-    u8_samples: &'static [(&'static str, u8)],
-    u16_samples: &'static [(&'static str, u16)],
-) -> Result<u64, Unencodable> {
+/// The values a trace gives a type whose own code refuses the defaults, keyed by Serde name.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Samples {
+    /// The value of a `u8` read directly within the newtype of that name.
+    pub u8s: &'static [(&'static str, u8)],
+    /// The value of a `u16` field of the struct of that name.
+    pub u16s: &'static [(&'static str, u16)],
+    /// How many elements a sequence field of the struct of that name holds.
+    pub seq_lengths: &'static [(&'static str, usize)],
+}
+
+/// The shape of `T`, read with the values `samples` gives.
+pub(super) fn with_samples<T: DeserializeOwned>(samples: Samples) -> Result<u64, Unencodable> {
     let mut registry = Registry {
-        u8_samples,
-        u16_samples,
+        samples,
         ..Registry::default()
     };
     for _ in 0..PASSES {
@@ -73,8 +81,7 @@ struct Registry {
     done: BTreeMap<String, Vec<bool>>,
     /// Whether the value being read reached an enum with a variant not yet read to its end.
     incomplete: bool,
-    u8_samples: &'static [(&'static str, u8)],
-    u16_samples: &'static [(&'static str, u16)],
+    samples: Samples,
 }
 
 struct Tracer<'a> {
@@ -118,6 +125,8 @@ struct Parts<'t, 'a> {
     left: usize,
     labels: &'static [&'static str],
     index: usize,
+    /// How many parts write their words into the shape; the rest are read and not written.
+    shown: usize,
 }
 
 impl<'t, 'a> Parts<'t, 'a> {
@@ -127,6 +136,15 @@ impl<'t, 'a> Parts<'t, 'a> {
             left,
             labels,
             index: 0,
+            shown: usize::MAX,
+        }
+    }
+
+    /// The `length` elements of a sequence, of which the first is the shape's.
+    const fn elements(tracer: &'t mut Tracer<'a>, length: usize) -> Self {
+        Self {
+            shown: 1,
+            ..Self::new(tracer, length, &[])
         }
     }
 
@@ -141,8 +159,21 @@ impl<'t, 'a> Parts<'t, 'a> {
         if let Some(label) = self.labels.get(self.index) {
             self.tracer.word(label);
         }
+        let shown = self.index < self.shown;
         self.index = self.index.saturating_add(1);
-        seed.deserialize(&mut *self.tracer).map(Some)
+        if shown {
+            return seed.deserialize(&mut *self.tracer).map(Some);
+        }
+        // A sequence's elements share one type, so another element's words repeat the first's.
+        let mut unshown = String::new();
+        seed.deserialize(&mut Tracer {
+            registry: &mut *self.tracer.registry,
+            out: &mut unshown,
+            depth: self.tracer.depth,
+            newtype_name: None,
+            struct_name: self.tracer.struct_name,
+        })
+        .map(Some)
     }
 }
 
@@ -262,7 +293,8 @@ impl<'de> de::Deserializer<'de> for &mut Tracer<'_> {
     fn deserialize_u8<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Unencodable> {
         let sample = self
             .registry
-            .u8_samples
+            .samples
+            .u8s
             .iter()
             .find_map(|&(name, sample)| (Some(name) == self.newtype_name).then_some(sample))
             .unwrap_or(1);
@@ -273,7 +305,8 @@ impl<'de> de::Deserializer<'de> for &mut Tracer<'_> {
     fn deserialize_u16<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Unencodable> {
         let sample = self
             .registry
-            .u16_samples
+            .samples
+            .u16s
             .iter()
             .find_map(|&(name, sample)| (Some(name) == self.struct_name).then_some(sample))
             .unwrap_or(1);
@@ -323,8 +356,20 @@ impl<'de> de::Deserializer<'de> for &mut Tracer<'_> {
     }
 
     fn deserialize_seq<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Unencodable> {
+        let length = self
+            .registry
+            .samples
+            .seq_lengths
+            .iter()
+            .find_map(|&(name, length)| (Some(name) == self.struct_name).then_some(length))
+            .unwrap_or(1);
+        if length == 0 {
+            return Err(Unencodable::Custom(String::from(
+                "a sequence traced with no elements has no element shape",
+            )));
+        }
         self.word("seq<");
-        let value = visitor.visit_seq(Parts::new(self, 1, &[]))?;
+        let value = visitor.visit_seq(Parts::elements(self, length))?;
         self.word(">");
         Ok(value)
     }
