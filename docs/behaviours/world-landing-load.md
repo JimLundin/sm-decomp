@@ -1,6 +1,6 @@
 # Receiving the Landing Site load
 
-Vectors: [landing-site-prefix.toml](../../scenarios/vectors/landing-site-prefix.toml).
+Vectors: [world-landing-load.toml](../../scenarios/vectors/world-landing-load.toml).
 
 ## Header
 
