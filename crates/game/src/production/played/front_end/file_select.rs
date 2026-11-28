@@ -1,19 +1,42 @@
-//! File select (screens-file-select), until the options menu begins.
+//! File select (screens-file-select), from the frame end after the title hands on to it until
+//! the options menu begins.
 
 use super::{Button, Fault, FileSelect, Pressed, Screen, Sound, Stepped, Work};
-use screens_file_select::{FrameEnd, FrameOfWork, MenuAction, Rules, SaveMemory, Unsupported};
+use screens_file_select::{
+    Beginning, ControllerButton, FrameEnd, FrameOfWork, FrameReport, Rules, SaveMemory, Unsupported,
+};
 use types::Set;
 use types::file_select::{FileSelectStage, FileSelectState, MenuPhase, MenuState};
-use types::power_on::ScreenLight;
+use types::title::TitleState;
 
-impl FileSelect {
-    /// File select as it begins, on the title's last screen.
-    pub(super) const fn begin(screen: ScreenLight) -> Self {
-        Self {
-            menu: FileSelectState::begin(screen),
-            chosen: None,
-            frame: FrameOfWork::Ends,
-        }
+/// A frame end as the title runs: file select's first where the title has handed on to it,
+/// none where the title plays it. File select takes one frame of work at a time: a frame end
+/// that finished two is asked of the model as a busy one only to learn whether file select
+/// begins at it, and is refused if it does.
+pub(super) fn begin_after_title(
+    title: TitleState,
+    work: Work,
+    rules: Rules,
+    save: &impl SaveMemory,
+) -> Result<Option<Stepped>, Fault> {
+    let end = frame_end(work);
+    let asked = end.unwrap_or(FrameEnd::Busy);
+    match (
+        screens_file_select::begin_after_title(&title, asked, save, &rules),
+        end,
+    ) {
+        (Beginning::TitleStillOn, _) => Ok(None),
+        (Beginning::Begun { .. }, Err(fault)) => Err(fault),
+        (Beginning::Begun { state, report }, Ok(_)) => Ok(Some(stepped(
+            state,
+            &report,
+            work,
+            FileSelect {
+                menu: state,
+                chosen: None,
+                frame: FrameOfWork::Ends,
+            },
+        ))),
     }
 }
 
@@ -24,30 +47,43 @@ pub(super) fn step(
     rules: Rules,
     save: &impl SaveMemory,
 ) -> Result<Stepped, Fault> {
-    let end = match work {
-        Work::Unfinished => FrameEnd::Busy,
-        Work::Finished(pressed) => FrameEnd::Finished(actions(&pressed)),
-        Work::FinishedTwice(_) => return Err(Fault::TwoFinished),
-    };
+    let end = frame_end(work)?;
     let mut menu = file_select.menu;
     let report = screens_file_select::frame_end(&mut menu, end, save, &rules)
         .map_err(|Unsupported(way)| Fault::FileSelectLeft(way))?;
+    Ok(stepped(menu, &report, work, file_select))
+}
+
+/// The frame end as file select reads it.
+fn frame_end(work: Work) -> Result<FrameEnd, Fault> {
+    match work {
+        Work::Unfinished => Ok(FrameEnd::Busy),
+        Work::Finished(pressed) => Ok(FrameEnd::Finished(buttons(&pressed))),
+        Work::FinishedTwice(_) => Err(Fault::TwoFinished),
+    }
+}
+
+/// The screen after a frame end of file select, which reported `report` and left `menu`, from
+/// `before` as it was ahead of it.
+fn stepped(menu: FileSelectState, report: &FrameReport, work: Work, before: FileSelect) -> Stepped {
     let finished = work.finished();
     // A frame of work that went on through the last finished frame end began none at this one,
     // and a frame end with none finished leaves that as it was.
-    let (drawn, frame) = match (finished, file_select.frame) {
+    let (drawn, frame) = match (finished, before.frame) {
         (0, frame) => (0, frame),
         (_, FrameOfWork::GoesOn) => (0, report.frame),
         (_, FrameOfWork::Ends) => (finished, report.frame),
     };
+    // The file chosen, which save memory's owner holds once it is chosen; until save-files
+    // takes it (`ChoiceRecorded`), the screen carries it on to the options menu.
     let chosen = match menu.stage {
         FileSelectStage::Menu(MenuState {
             phase: MenuPhase::Confirming { chosen, .. },
             ..
         }) => Some(chosen),
-        FileSelectStage::Menu(_) | FileSelectStage::Loading(_) => file_select.chosen,
+        FileSelectStage::Menu(_) | FileSelectStage::Loading(_) => before.chosen,
     };
-    Ok(Stepped {
+    Stepped {
         screen: Screen::FileSelect(FileSelect {
             menu,
             chosen,
@@ -55,33 +91,37 @@ pub(super) fn step(
         }),
         finished,
         drawn,
-        sounds: report.sounds.into_iter().map(Sound::FileSelect).collect(),
-    })
+        sounds: report
+            .sounds
+            .iter()
+            .copied()
+            .map(Sound::FileSelect)
+            .collect(),
+    }
 }
 
-/// What the buttons just pressed ask of the menu.
-fn actions(pressed: &Pressed) -> Set<MenuAction> {
+/// The pad's buttons just pressed, as file select names them.
+fn buttons(pressed: &Pressed) -> Set<ControllerButton> {
     pressed
         .iter()
-        .filter(|&(_, &down)| down)
-        .filter_map(|(button, _)| action(button))
-        .map(|action| (action, true))
+        .map(|(button, &down)| (controller_button(button), down))
         .collect()
 }
 
-/// The menu's binding: A and Start choose, B goes back.
-const fn action(button: Button) -> Option<MenuAction> {
+/// The same pad button by file select's name for it.
+const fn controller_button(button: Button) -> ControllerButton {
     match button {
-        Button::A | Button::Start => Some(MenuAction::Choose),
-        Button::Up => Some(MenuAction::Up),
-        Button::Down => Some(MenuAction::Down),
-        Button::B => Some(MenuAction::Back),
-        Button::X
-        | Button::Y
-        | Button::L
-        | Button::R
-        | Button::Select
-        | Button::Left
-        | Button::Right => None,
+        Button::A => ControllerButton::A,
+        Button::B => ControllerButton::B,
+        Button::X => ControllerButton::X,
+        Button::Y => ControllerButton::Y,
+        Button::L => ControllerButton::L,
+        Button::R => ControllerButton::R,
+        Button::Start => ControllerButton::Start,
+        Button::Select => ControllerButton::Select,
+        Button::Up => ControllerButton::Up,
+        Button::Down => ControllerButton::Down,
+        Button::Left => ControllerButton::Left,
+        Button::Right => ControllerButton::Right,
     }
 }

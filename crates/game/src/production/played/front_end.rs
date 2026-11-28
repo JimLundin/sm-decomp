@@ -32,7 +32,7 @@ use screens_intro::{IntroContent, MusicRequest, TrackReply};
 use types::RandomSequence;
 use types::file_select::{FileSelectState, Slot, WayOut as FileSelectWayOut};
 use types::options::{FileBegins, OptionsState, Settings, WayOut};
-use types::title::{TitleStage, TitleState};
+use types::title::TitleState;
 
 pub use screens_title::{Button, Pressed};
 
@@ -326,8 +326,13 @@ impl Screens {
         content: &Content,
         answers: &impl Answers,
     ) -> Result<(Self, Vec<Sound>), Fault> {
-        let stepped = match self.screen.handed_on() {
-            Screen::Title(state) => title::step(state, work, rules.title)?,
+        let stepped = match self.screen {
+            Screen::Title(state) => {
+                match file_select::begin_after_title(state, work, rules.file_select, answers)? {
+                    Some(begun) => begun,
+                    None => title::step(state, work, rules.title)?,
+                }
+            }
             Screen::FileSelect(state) => match options::begin(&state, work, answers)? {
                 Some(begun) => begun,
                 None => file_select::step(state, work, rules.file_select, answers)?,
@@ -349,22 +354,6 @@ impl Screens {
             enemy_staging: self.enemy_staging,
         };
         Ok((screens, stepped.sounds))
-    }
-}
-
-impl Screen {
-    /// The screen that plays the next frame end: the next one where this one handed on to it.
-    fn handed_on(self) -> Self {
-        match self {
-            Self::Title(TitleState {
-                stage: TitleStage::FileSelectBegins,
-                screen,
-            }) => Self::FileSelect(FileSelect::begin(screen)),
-            unchanged @ (Self::Title(_)
-            | Self::FileSelect(_)
-            | Self::Options(_)
-            | Self::Intro(_)) => unchanged,
-        }
     }
 }
 

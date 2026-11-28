@@ -418,3 +418,38 @@ fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
     let fault = (0..32).find_map(|_| step_with(&mut state, finished(), &save).err());
     assert_eq!(fault, Some(Fault::HandedOn(WayOut::CeresBegins)));
 }
+
+#[test]
+fn two_frames_finished_as_file_select_begins_are_refused_as_two() {
+    let title = types::title::TitleState {
+        stage: TitleStage::FileSelectBegins,
+        screen: ScreenLight::Blank(Level::DARK),
+    };
+    let mut state = State::Screens(Screens {
+        screen: Screen::Title(title),
+        counts: Counts {
+            finished_frames: 5,
+            random: NewGame.settled_random(),
+        },
+        oam_dma: crate::state::video::DmaChannel::default(),
+        enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
+    });
+    let before = state.clone();
+    let two = step(
+        &mut state,
+        end(Work::FinishedTwice([Pressed::default(); 2])),
+    );
+    assert_eq!(two, Err(Fault::TwoFinished));
+    assert_eq!(state, before, "a refused frame changes nothing");
+    step(&mut state, finished()).unwrap();
+    assert!(
+        matches!(
+            &state,
+            State::Screens(Screens {
+                screen: Screen::FileSelect(_),
+                ..
+            })
+        ),
+        "one finished frame begins file select"
+    );
+}
