@@ -520,7 +520,7 @@ Running); a step reads all three.
 | Input | Type | Read by |
 | --- | --- | --- |
 | the count of finished frames | frames, 16-bit, wrapping: the frames the game has finished (a lag frame isn't one) as the last frame left it; it never starts again, at a door or anywhere, unlike the HUD's frame count (T1, §5) | `BeaconCycles`, `PlatformTurns` |
-| the fade's steps taken | steps, 0 to 14: how many steps of a door's fade (world-doors' `Fading`, `t` 0 to `d + 2`) the passage has taken when the overlay runs. 0 outside a door's fade, including the screen's brightness coming up at the arrival (§5), and on a passage's frames before its fade; in `Darkening(t)` the passage takes its step before the enemies run, so `t + 1`; in `Brightening(t)` after them, so `t`, 0 on the fade in's first frame of work | `BeaconCycles` |
+| the passage's fade | `PassageFade` (a `types` item), listed alphabetically: `Brightening(t)`, `t` 0 to 14, or `Darkening(t)`, `t` 0 to 13 (the actors don't run in its last step), as world-doors' phase stands when the overlay runs; or `None`, outside a door's fade, including the screen's brightness coming up at the arrival (§5) and a passage's frames before its fade | `FadeStepsTaken` |
 | the station's stage | `Stage` (§1.3) | `BeaconCycles`, `PlatformTurns` |
 
 ### 7.4 What it reports (Outputs)
@@ -609,6 +609,21 @@ the last two.
 - checked: oracle (every run of the cover in the cached rows); constructed.
 
 ## 9. The beacon and the platform
+
+### FadeStepsTaken
+- kind: mechanic.
+- summary: how many steps of a door's fade the screen has taken when the shaft's actors run.
+- params: none.
+- switch: Fixed.
+- `Darkening(t)` → `t + 1` steps: the passage darkens the colours before the actors run
+  [L-dark-first, L-dark-last, L-recorded-dark]
+- `Brightening(t)` → `t` steps: the passage brightens them after the actors run, so the fade
+  in's first frame of work has taken none [L-bright-first, L-bright, L-recorded-bright]
+- `None` → 0 steps [L-none]
+- The steps taken are what `BeaconCycles`, the overlay's turns (§18) and the warning's glow
+  (`WarningGlow`) read as the fade's steps.
+- checked: oracle (as `BeaconCycles`, the 14 runs of `chain-any-0001-DF45` with steps 1 to 14,
+  and the fade in's first frame of work in `chain-any-0010-DF8D`); constructed.
 
 ### BeaconCycles
 - kind: mechanic and parameter.

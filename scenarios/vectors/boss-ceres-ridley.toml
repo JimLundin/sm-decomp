@@ -675,7 +675,8 @@ after = { phase = "Open", wait = 4, figure = { look = "Open", facing = "Right" }
 #   cover = [x, y], each absent for none.
 # - lights: one step of the beacon and the platform, on a frame the shaft's overlay runs (spec
 #   §7.3): count, the count of finished frames; fade_steps (optional, default 0), the steps a
-#   door's fade has taken when the overlay runs, 0 to 14; stage (optional, default "Calm"),
+#   door's fade has taken when the overlay runs, 0 to 14, as FadeStepsTaken gives them from the
+#   passage's fade ([[fade_steps]] vectors, at the file's end); stage (optional, default "Calm"),
 #   "Calm", "Getaway" or "Escape" (spec §1.3, §7.3).
 # - lights_after: step, 0 to 7, the beacon's step, absent for none; platform, "First" or
 #   "Second", absent for none (spec §7, `PlatformLook`).
@@ -7369,3 +7370,64 @@ doors = []
 order = { opportunity = "After", baby = false, door = false }
 after = { early = [], late = [] }
 
+
+# ================================================================ part 2: the fade's steps taken
+#
+# [[fade_steps]] (spec §9, FadeStepsTaken), ids L-: passage, the passage's fade as the overlay
+# runs: { phase = "Darkening" (t 0 to 13) or "Brightening" (t 0 to 14), t } or "None"; after,
+# steps, 0 to 14.
+
+[[fade_steps]]
+id = "L-dark-first"
+source = "constructed"
+entries = ["FadeStepsTaken"]
+passage = { phase = "Darkening", t = 0 }
+after = { steps = 1 }
+
+[[fade_steps]]
+id = "L-dark-last"
+source = "constructed"
+entries = ["FadeStepsTaken"]
+passage = { phase = "Darkening", t = 13 }
+after = { steps = 14 }
+
+[[fade_steps]]
+id = "L-bright-first"
+source = "constructed"
+entries = ["FadeStepsTaken"]
+passage = { phase = "Brightening", t = 0 }
+after = { steps = 0 }
+
+[[fade_steps]]
+id = "L-bright"
+source = "constructed"
+entries = ["FadeStepsTaken"]
+passage = { phase = "Brightening", t = 5 }
+after = { steps = 5 }
+
+[[fade_steps]]
+id = "L-none"
+source = "constructed"
+entries = ["FadeStepsTaken"]
+passage = "None"
+after = { steps = 0 }
+
+[[fade_steps]]
+# recorded: the fade out's first step, before the shaft's actors run
+id = "L-recorded-dark"
+source = "oracle"
+row = "chain-any-0001-DF45"
+frame = 254
+entries = ["FadeStepsTaken"]
+passage = { phase = "Darkening", t = 0 }
+after = { steps = 1 }
+
+[[fade_steps]]
+# recorded: the fade in's first frame of work, nothing brightened yet
+id = "L-recorded-bright"
+source = "oracle"
+row = "chain-any-0010-DF8D"
+frame = 239
+entries = ["FadeStepsTaken"]
+passage = { phase = "Brightening", t = 0 }
+after = { steps = 0 }

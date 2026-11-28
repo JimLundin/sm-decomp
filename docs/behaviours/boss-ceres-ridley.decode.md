@@ -2127,3 +2127,20 @@ piece's bytes at the slot the sprite budget gives.
 [Bank 81](https://patrickjohnston.org/bank/81) ·
 [Bank A0](https://patrickjohnston.org/bank/A0) ·
 [Bank A6](https://patrickjohnston.org/bank/A6)
+
+## The fade's steps from the passage's phase
+
+`FadeStepsTaken` replaces game's `fade_steps_taken` (`production/shaft.rs`). The steps are the
+palette change numerator `7EC400`. The fade out `$82:E2DB` increments it at `$82:DA02` before
+the enemies run, and the fade in `$82:E737` steps it after them (part 2's RAM mapping above).
+The model reads `PassageFade`, a new `types` item that game fills from world-doors' `Phase`:
+`Darkening(t)` and `Brightening(t)` as they are, every other phase and `Doors::Play` as
+`None`. That conversion is wiring. The arithmetic (`t + 1`, `t`) is the model's.
+
+| Vector | Row | Cut | What |
+| --- | --- | ---: | --- |
+| L-recorded-dark | `chain-any-0001-DF45` | 254 | `099C` `$E2DB` at 253, `7EC400` 1 at 254 |
+| L-recorded-bright | `chain-any-0010-DF8D` | 239 | `099C` `$E737`, `7EC400` 0: the fade in's first frame of work |
+
+The per-frame check is `BeaconCycles`' (252 of 266 runs step the beacon, and the 14 with steps
+1 to 14 write no row), which reads the same numerator.
