@@ -6468,7 +6468,8 @@ after = ["Wide", 1]
 #   beaten (as it set them), hit (true: its touch became the frame's hit), placed (how many
 #   actors it placed), colours (the sets it showed) }, each key absent for none;
 #   doors: each door's { phase, step, wait, read (the shake's frames left it read), shake
-#   (absent for none) }, in the list's order, the walls placed this frame last;
+#   (absent for none) }, in the list's order, the walls placed this frame last. A door's phase,
+#   step and wait are compared here, in the list's state after the turns, not in turns;
 #   shake (absent when no turn started one): the shake under way after the turns, with by, the
 #   position of the actor that started it; started: the positions whose turns started a shake;
 #   random: the number after the turns; stage and beaten: as the turns leave them;
@@ -6478,8 +6479,9 @@ after = ["Wide", 1]
 #   for the fade; colours: the sets the turns show; flyby: a flyby turn's effects, after her moves.
 # [[station_rooms]]: one step of a door's passage, the actors leaving and arriving.
 # - actors, stage and beaten: before. clearing: Leave(n) as n, or "Whole".
-#   next: the actors room loading places at this step, in the next room's order; placing_stage:
-#   the stage Ridley's placing sets.
+#   next: the actors room loading places at this step, in the next room's order, given only once
+#   the clearing is "Whole"; placing_stage (with Ridley in next): the stage Ridley's placing sets;
+#   absent where the record can't show it, and then after holds no stage and any stage serves.
 # - after: actors, stage, beaten.
 # The positions are invented. Recorded vectors (source "oracle") keep the record's phases, waits,
 # random numbers, stages and turn counts; their row and frame name the record's cut.
@@ -6698,7 +6700,7 @@ actors = [
 after = { doors = [{ phase = "Locked", wait = 1, read = 0 }], actors = ["Warning", "Door"], stage = "Getaway" }
 
 [[station]]
-# recorded: his coast ends; the walls take the two places after the door and take no turn
+# recorded: his coast ends; the walls join the end of the list, after the door, and take no turn
 id = "S-walls-placed"
 source = "oracle"
 row = "chain-any-0006-E0B5"
@@ -6969,7 +6971,8 @@ next = ["Door", "Door", "Vent", "Vent", "Vent", "Vent", "Vent"]
 after = { actors = ["Door", "Door", "Vent", "Vent", "Vent", "Vent", "Vent"], stage = "Escape", beaten = true }
 
 [[station_rooms]]
-# recorded: his room's placing is part-way: Ridley is placed, his door not yet
+# recorded: his room's placing is part-way: Ridley is listed, his door not yet; his own placing
+# hasn't run, so the stage it sets isn't observed here
 id = "S-arrive-ridley-first"
 source = "oracle"
 row = "chain-any-0005-E06B"
@@ -6978,8 +6981,7 @@ entries = ["ActorsArrive"]
 stage = "Calm"
 actors = []
 next = ["Ridley"]
-placing_stage = "Calm"
-after = { actors = ["Ridley"], stage = "Calm", beaten = false }
+after = { actors = ["Ridley"], beaten = false }
 
 [[station_rooms]]
 # recorded: at the next step his door joins, behind him
