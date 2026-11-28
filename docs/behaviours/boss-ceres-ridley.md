@@ -2442,9 +2442,9 @@ back.
 | the clearing | `Clearing`, during a door's passage: how far room loading (R2) has got clearing the old room when the frame's work is cut off. `Leave(n)`, the next `n` of the room's actors from the front of the list leave at this step, `n` from 0 to the list's length; or `Whole`, every actor left leaves. Until R2 is a clean domain, game passes it through from the platform | `ActorsLeave` |
 | the next room's actors | a `StationActors` list, during a door's passage: how far room loading (R2) has got placing the next room's actors when the frame's work is cut off. The actors it places at this step, in the next room's order, after any it placed before; with the stage Ridley's placing sets when it places him (`RidleyPlaced`). Until R2 is a clean domain, game passes it through from the platform | `ActorsArrive` |
 
-A step is one call of `ActorsLeave` and `ActorsArrive` during a door's passage: the progress room
-loading reports at one cut. The next room's actors arrive only once the clearing is `Whole`, so
-the first of them to arrive takes the head (`ActorsArrive`).
+A step is one cut of a door's passage: the progress room loading reports there, applied by
+`ActorsLeave` and then `ActorsArrive`. The next room's actors arrive only once the clearing is
+`Whole`, so the first of them to arrive takes the head (`ActorsArrive`).
 
 ### 22.3 What it reports (Outputs)
 
@@ -2454,7 +2454,7 @@ the first of them to arrive takes the head (`ActorsArrive`).
 | the shake under way | none, or the last shake an actor started this frame, with its strength, length, layers and motion, and the position of the actor that started it | the room's quake (R3), which then takes its own update |
 | the frame's hit | none, or the shared hit (§14.4) with its worth and the position of the actor it came from | samus-health and samus-movement, the same frame |
 | the boxes that block her | the positions of the actors whose boxes her motion meets this frame, in the room's order | samus-movement |
-| the colours shown | the colour sets the turns show, each with the colours it covers; and the walls' colour set for the fade's goal | drawing; the fade (world-doors) |
+| the colours shown | the colour sets the turns show, by name, each set's colours staying in the result of the actor that shows it; and the walls' colour set for the fade's goal | drawing; the fade (world-doors) |
 | the flyby's effects | the push for her movement, the shake and the picture's body colours of a flyby turn (`GetawayPass`, `GetawayPicture`), taking effect after her moves (`FlybyEffects`) | samus-movement, the room's quake, drawing |
 | the stage and Ridley beaten | as the turns leave them | progress (P1), the next frame |
 
