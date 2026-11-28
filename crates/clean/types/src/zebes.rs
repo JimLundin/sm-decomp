@@ -35,7 +35,7 @@ pub struct SpritePictureRef(pub u16);
 pub struct PaletteRef(pub u16);
 
 /// A colour effect R4 plays: the palette entries it changes and its timed colour samples.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct ColourEffectRef(pub u16);
 
 /// A whole-pixel place on the screen, signed: a content anchor or the ship picture's origin.
