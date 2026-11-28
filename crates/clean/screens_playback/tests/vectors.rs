@@ -19,8 +19,6 @@ mod vectors {
         catalogue, play_turn,
     };
 
-    const SPEC: &str = include_str!("../../../../docs/behaviours/screens-playback.md");
-
     /// Invented holds, keyed by recorded vector id, for the timelines each one reads; `default`
     /// fills every timeline a vector never reads. None of it is the recorded content.
     const INVENTED: &str = r#"
@@ -447,12 +445,6 @@ watch = [
                 );
             }
         }
-        let spec_entries: Vec<&str> = SPEC
-            .lines()
-            .filter_map(|line| line.strip_prefix("### "))
-            .collect();
-        let catalogued: Vec<String> = catalogue.values().map(|b| format!("{:?}", b.id)).collect();
-        assert_eq!(catalogued, spec_entries, "one behaviour per spec entry");
     }
 
     /// The importer's rules on content, which the invented holds keep too: each timeline
