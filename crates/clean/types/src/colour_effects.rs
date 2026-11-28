@@ -1,4 +1,4 @@
-//! Colour effects: runs of a palette's colours changed through timed samples, as imported, and
+//! Colour effects: runs of colours changed through timed samples, as imported, and
 //! the places that hold the running ones from one finished frame to the next, saved and restored
 //! whole.
 
