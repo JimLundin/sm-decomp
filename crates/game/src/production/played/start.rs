@@ -66,11 +66,10 @@ impl State {
                 goal: started.goal,
             },
             station: super::station::State {
-                doors: started.actors.doors,
-                slots: started.actors.slots,
+                actors: super::station::listed(&started.actors),
+                cleared: 0,
                 vents: started.actors.vents,
                 pad_and_cover: crate::production::shaft::GONE,
-                shaft_overlay: started.actors.shaft_overlay.is_some(),
                 escape_shaft: None,
                 ridley: None,
                 warning: None,

@@ -480,8 +480,6 @@ impl<'a> Run<'a> {
         let flyby = import::ridley_flyby::import(image.lorom())
             .map_err(|_| data_failure(None, "Ridley flyby assets"))?;
         let ridley = ridley::content(&rooms.actors.ceres_ridley, &flyby)?;
-        let tail_worth = samus_health::WholeEnergy::new(rooms.actors.ceres_tail_worth)
-            .ok_or_else(|| data_failure(None, "Ceres Ridley's tail's worth"))?;
         // A seed in a new game's preparation holds the intro's RAM: State comes from the start.
         let (room, mut state) = match origin {
             Start::Preparing(arrival, frame, carried) => {
@@ -558,7 +556,6 @@ impl<'a> Run<'a> {
                 ridley,
                 ridley_ribs_art: import::ridley_ribs::import(image.lorom()).ok(),
                 warning,
-                tail_worth,
             },
             rules: reference_rules(),
             room,

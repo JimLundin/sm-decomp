@@ -167,17 +167,25 @@ pub fn show_body(colours: BodyColours, palette: &mut Palette) {
     }
 }
 
-/// Publish the three current getaway palettes at the stopped cut.
-pub(super) fn show_getaway(colours: GetawayColours, palette: &mut Palette) {
+/// Publish one of the three current getaway palettes at the stopped cut.
+pub(super) fn show_getaway(
+    which: boss_ceres_ridley::RidleyColours,
+    colours: GetawayColours,
+    palette: &mut Palette,
+) {
+    use boss_ceres_ridley::RidleyColours;
     let first = GetawayColours::FIRST_INDEX;
-    show_row(palette, 5, first, &colours.background_body);
-    show_row(palette, 2, first, &colours.background_walls);
-    show(
-        palette,
-        SpriteRow::CERES_DOORS,
-        first,
-        &colours.sprite_walls,
-    );
+    match which {
+        RidleyColours::GetawayBody => show_row(palette, 5, first, &colours.background_body),
+        RidleyColours::GetawayWalls => show_row(palette, 2, first, &colours.background_walls),
+        RidleyColours::GetawaySpriteWalls => show(
+            palette,
+            SpriteRow::CERES_DOORS,
+            first,
+            &colours.sprite_walls,
+        ),
+        RidleyColours::Baby | RidleyColours::Eye | RidleyColours::Body => {}
+    }
 }
 
 /// What Ridley's drawing draws: him and the baby, and the door of his room while it is drawn

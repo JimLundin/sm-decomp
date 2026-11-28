@@ -78,6 +78,8 @@ pub struct Output {
     pub stroke: Option<WarningStroke>,
     /// The one-shot request to the station, progress and HUD.
     pub activation: Option<EscapeActivation>,
+    /// The glow's colours, each with its place on the screen's palette (`WarningGlow`).
+    pub glow: Vec<(usize, Colour)>,
 }
 
 impl Output {
@@ -131,7 +133,7 @@ pub(super) fn run(
     content: &Content,
     frame: frame::State,
     ordinary: bool,
-    palette: &mut Palette,
+    palette: &Palette,
 ) -> Result<Output, Fault> {
     let bad = || Fault::RidleyWarning;
     let colours = |origin: usize| {
@@ -181,12 +183,17 @@ pub(super) fn run(
         },
         &model,
     );
-    for write in &effects.picture.colours {
-        let position = usize::from(write.palette.number())
-            .saturating_mul(16)
-            .saturating_add(usize::from(write.slot));
-        *palette.screen.get_mut(position).ok_or_else(bad)? = write.colour;
-    }
+    let glow = effects
+        .picture
+        .colours
+        .iter()
+        .map(|write| {
+            let position = usize::from(write.palette.number())
+                .saturating_mul(16)
+                .saturating_add(usize::from(write.slot));
+            (position, write.colour)
+        })
+        .collect();
     let art = effects
         .picture
         .art
@@ -223,7 +230,19 @@ pub(super) fn run(
         music: effects.music,
         stroke: effects.stroke,
         activation: effects.activation,
+        glow,
     })
+}
+
+/// The glow's colours to the screen, on the warning's turn.
+pub(super) fn show_glow(output: &Output, palette: &mut Palette) -> Result<(), Fault> {
+    for &(position, colour) in &output.glow {
+        *palette
+            .screen
+            .get_mut(position)
+            .ok_or(Fault::RidleyWarning)? = colour;
+    }
+    Ok(())
 }
 
 fn update(sheet: WarningSheet, patch: &SheetPatch) -> WarningArtUpdate<'_, Tile> {

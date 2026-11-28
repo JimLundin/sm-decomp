@@ -99,19 +99,19 @@ fn phase(wram: &[u8], slot: Slot) -> Result<Phase, Outcome> {
         .ok_or_else(|| data_failure(None, "Ceres nonzero wait"))?;
     let slam = |quarter| Phase::Slamming { quarter, wait };
     Ok(match word(wram, slot, source::ENEMY_INSTRUCTION)? {
-        0xF56C | 0xF5BE | 0xF61A | 0xF53A | 0xF62A | 0xF634 => Phase::Placed,
+        0xF56C | 0xF5BE | 0xF61A | 0xF53A | 0xF62A | 0xF634 => Phase::Placed { wait },
         0xF542 => Phase::Lingering { wait },
         0xF54A => slam(Quarter::First),
         0xF54E => slam(Quarter::Second),
         0xF552 => slam(Quarter::Third),
         0xF556 => slam(Quarter::Fourth),
-        0xF55C => Phase::Slammed,
+        0xF55C => Phase::Slammed { wait },
         0xF562 => Phase::Locked { wait },
         // A getaway wall shows by its properties alone, whichever of its two steps it is at.
         0xF630 | 0xF63A if word(wram, slot, source::ENEMY_PROPERTIES)? & HIDDEN == 0 => {
-            Phase::Standing
+            Phase::Standing { wait }
         }
-        0xF630 | 0xF63A => Phase::Unseen,
+        0xF630 | 0xF63A => Phase::Unseen { wait },
         0xF574 | 0xF5C6 => Phase::Starting { wait },
         0xF57C | 0xF5CE => Phase::Open { wait },
         0xF58C | 0xF5DE => Phase::Closing {
@@ -147,7 +147,7 @@ fn phase(wram: &[u8], slot: Slot) -> Result<Phase, Outcome> {
             quarter: Quarter::Fourth,
             wait,
         },
-        0xF626 => Phase::Wall,
+        0xF626 => Phase::Wall { wait },
         _ => return Err(unsupported("Ceres phase observation")),
     })
 }
@@ -176,26 +176,30 @@ const fn quarter(value: Quarter) -> i64 {
 
 const fn phase_value(value: Phase) -> i64 {
     match value {
-        Phase::Placed => 0,
+        Phase::Placed { .. } => 0,
         Phase::Starting { .. } => 1,
         Phase::Open { .. } => 2,
         Phase::Closing { quarter: part, .. } => 10_i64.saturating_add(quarter(part)),
         Phase::Closed { .. } => 3,
         Phase::Opening { quarter: part, .. } => 20_i64.saturating_add(quarter(part)),
-        Phase::Wall => 4,
+        Phase::Wall { .. } => 4,
         Phase::Lingering { .. } => 5,
         Phase::Locked { .. } => 6,
-        Phase::Slammed => 7,
+        Phase::Slammed { .. } => 7,
         Phase::Slamming { quarter: part, .. } => 30_i64.saturating_add(quarter(part)),
-        Phase::Standing => 8,
-        Phase::Unseen => 9,
+        Phase::Standing { .. } => 8,
+        Phase::Unseen { .. } => 9,
     }
 }
 
 const fn wait_value(value: Phase) -> u16 {
     match value {
-        Phase::Placed | Phase::Wall | Phase::Slammed | Phase::Standing | Phase::Unseen => 1,
-        Phase::Starting { wait }
+        Phase::Placed { wait }
+        | Phase::Wall { wait }
+        | Phase::Slammed { wait }
+        | Phase::Standing { wait }
+        | Phase::Unseen { wait }
+        | Phase::Starting { wait }
         | Phase::Open { wait }
         | Phase::Closing { wait, .. }
         | Phase::Closed { wait }

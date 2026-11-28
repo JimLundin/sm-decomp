@@ -100,11 +100,16 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             mini_map: hud::MiniMapPower::On,
         }),
         station: station::State {
-            slots: crate::production::room_loading::ActorSlots::default(),
-            doors,
+            actors: boss_ceres_ridley::StationActors {
+                head: None,
+                rest: doors
+                    .into_iter()
+                    .map(boss_ceres_ridley::RoomActor::Door)
+                    .collect(),
+            },
+            cleared: 0,
             vents: Vec::new(),
             pad_and_cover: crate::production::shaft::GONE,
-            shaft_overlay: false,
             escape_shaft: None,
             ridley: None,
             warning: None,
@@ -255,7 +260,6 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         }),
         warning: None,
         // The worth the player's ROM gives his tail's hit.
-        tail_worth: samus_health::WholeEnergy::new(15).unwrap(),
     }
 }
 

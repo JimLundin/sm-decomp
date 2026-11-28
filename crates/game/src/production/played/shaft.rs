@@ -7,18 +7,17 @@
 pub(super) mod actor_picture;
 pub mod vent;
 
-use super::{Content, Fault, Rules, station};
+use super::{Fault, Rules, station};
 use crate::production::shaft;
 use boss_ceres_ridley::{
-    EarlierShaftPose, ElevatorLock, Lights, MountedVent, OverlayPlacement, OverlayTurn,
-    PadAndCover, ShaftOverlay, ShaftPlacement, ShaftRotation, ShaftView, StartShaftRotation,
-    TiltSample, TiltTrack, place_shaft_overlay, turn_shaft, turn_shaft_overlay,
+    EarlierShaftPose, ElevatorLock, MountedVent, OverlayPlacement, OverlayTurn, PadAndCover,
+    ShaftOverlay, ShaftPlacement, ShaftRotation, ShaftView, StartShaftRotation, TiltSample,
+    TiltTrack, place_shaft_overlay, turn_shaft, turn_shaft_overlay,
 };
 use core::num::Wrapping;
 use enemy_interactions::actor::Participation;
 use types::ceres_shaft::TiltDirection;
-use types::{Pair, Parts as _, RandomSequence, Side, VerticalSpeed};
-use world_doors::Palette;
+use types::{Pair, Parts as _, Side, VerticalSpeed};
 
 mod burst;
 mod composition;
@@ -106,13 +105,12 @@ impl EscapeShaft {
         ))
     }
 
+    /// The overlay's turn. A burst reads `drawn`, the number the station's draw returns.
     pub(super) fn overlay_turn(
         &mut self,
         state: &super::State,
-        random: &mut RandomSequence,
-        content: &Content,
+        drawn: u16,
         rules: &Rules,
-        palette: &mut Palette,
     ) -> Result<OverlayTurn, Fault> {
         let inputs = shaft::light_inputs(
             state.frame.finished_frames,
@@ -120,40 +118,28 @@ impl EscapeShaft {
             state.station.stage,
         )
         .map_err(Fault::Lights)?;
-        let turn = turn_shaft_overlay(
-            &mut self.overlay,
-            inputs,
-            || {
-                game_random::advance_random(random);
-                random.number.0
-            },
-            &rules.ceres,
-        );
-        if let Some(lights) = turn.lights {
-            shaft::show(lights, &content.rooms.actors.beacon, palette).map_err(Fault::Lights)?;
-        }
+        let turn = turn_shaft_overlay(&mut self.overlay, inputs, || drawn, &rules.ceres);
         self.actor_clocks.overlay.0.advance(Participation::Ran);
         Ok(turn)
     }
 
-    pub(super) fn run_vents(
+    /// The turn of the mounted vent at `index`, with its drawing's participation; none for a
+    /// vent the shaft doesn't hold.
+    pub(super) fn run_vent(
         &mut self,
+        index: usize,
         camera: Pair<types::Px>,
         her: Option<&boss_ceres_ridley::Her>,
         rules: &Rules,
-    ) -> (Option<types::Hit>, Vec<Participation>) {
+    ) -> Option<(Option<types::Hit>, Participation)> {
         let view = self.rotation.view;
-        let mut hit = None;
-        let mut turns = Vec::with_capacity(self.vents.len());
-        for (vent, clock) in self.vents.iter_mut().zip(&mut self.actor_clocks.vents) {
-            let before = vent.vent.phase;
-            let touch = vent.run(camera, view, her.filter(|_| hit.is_none()), &rules.ceres);
-            let turn = actor_picture::participation(before, vent.vent.phase);
-            clock.clock.0.advance(turn);
-            turns.push(turn);
-            hit = hit.or(touch);
-        }
-        (hit, turns)
+        let vent = self.vents.get_mut(index)?;
+        let clock = self.actor_clocks.vents.get_mut(index)?;
+        let before = vent.vent.phase;
+        let touch = vent.run(camera, view, her, &rules.ceres);
+        let turn = actor_picture::participation(before, vent.vent.phase);
+        clock.clock.0.advance(turn);
+        Some((touch, turn))
     }
 
     pub(super) fn late_turn(
@@ -210,16 +196,10 @@ impl station::State {
 }
 
 impl super::State {
-    /// The shaft's lights, on a frame the room's enemies run: with the overlay in the room, the
-    /// beacon's step sets the colours it names.
-    pub(super) fn lights(
-        &self,
-        content: &Content,
-        rules: &Rules,
-        palette: &mut Palette,
-    ) -> Result<Option<Lights>, Fault> {
-        if !self.station.shaft_overlay {
-            return Ok(None);
+    /// The calm shaft's overlay's turn: its lights' step.
+    pub(super) fn calm_overlay(&self, rules: &Rules) -> Result<OverlayTurn, Fault> {
+        if self.station.stage == boss_ceres_ridley::Stage::Escape {
+            return Err(Fault::Escape);
         }
         let lights = shaft::lights(
             self.frame.finished_frames,
@@ -228,8 +208,12 @@ impl super::State {
             &rules.ceres,
         )
         .map_err(Fault::Lights)?;
-        shaft::show(lights, &content.rooms.actors.beacon, palette).map_err(Fault::Lights)?;
-        Ok(Some(lights))
+        Ok(OverlayTurn {
+            figure: None,
+            lights: Some(lights),
+            burst: None,
+            start_rotation: None,
+        })
     }
 }
 
@@ -302,7 +286,7 @@ mod tests {
         }
         content.rooms.actors.beacon = beacon;
         let mut shaft = state(Vec::new());
-        shaft.station.shaft_overlay = true;
+        shaft.station.actors.head = Some(boss_ceres_ridley::HeadActor::Overlay);
         // Step (24 / 8) mod 8 = 3 of the cycle.
         shaft.frame.finished_frames = 24;
         let outputs =
@@ -345,7 +329,7 @@ mod tests {
         };
         let fading = |phase| {
             let mut shaft = state(Vec::new());
-            shaft.station.shaft_overlay = true;
+            shaft.station.actors.head = Some(boss_ceres_ridley::HeadActor::Overlay);
             shaft.passage.doors = Doors::Passing(Passage {
                 phase,
                 arrival: None,

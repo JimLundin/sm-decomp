@@ -107,7 +107,9 @@ pub(in crate::replay::played) fn actual(
         |run| run.backdrop.is_some(),
     );
     let mut fields = state(stage, u16::from(!backdrop));
-    fields.extend(wall_fields(&own.station.doors));
+    fields.extend(wall_fields(
+        &own.station.doors().copied().collect::<Vec<_>>(),
+    ));
     fields.push(Observation::quantity(
         "ridley.retreat.bound",
         match run.and_then(|run| run.bound) {
@@ -161,7 +163,7 @@ fn wall_fields(doors: &[CeresDoor]) -> [Observation; 2] {
             .find(|door| {
                 door.kind == DoorKind::GetawayWall
                     && door.facing == side
-                    && door.phase == Phase::Placed
+                    && matches!(door.phase, Phase::Placed { .. })
             })
             .map_or(-1, |door| {
                 (i64::from(door.position.x.0) << 16) | i64::from(door.position.y.0)

@@ -312,8 +312,8 @@ impl super::State {
         self.passage.awaiting_actors = loaded.awaiting_actors;
         if loaded.awaiting_actors {
             match passing.actor_fetch {
-                ActorFetch::Clearing(first_live) => self.station.retire_before(first_live),
-                ActorFetch::Graphics => self.station.retire_before(usize::MAX),
+                ActorFetch::Clearing(first_live) => self.station.cleared_before(first_live),
+                ActorFetch::Graphics => self.station.leave(boss_ceres_ridley::Clearing::Whole),
                 ActorFetch::Place => {}
             }
         }
