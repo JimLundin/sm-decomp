@@ -44,7 +44,7 @@ jobs:
       adjusted: ${{ steps.groups.outputs.adjusted }}
       engine: ${{ steps.groups.outputs.engine }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: ./.github/actions/tools
@@ -57,7 +57,7 @@ jobs:
     if: inputs.target == ''
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: ./.github/actions/cargo-restore
@@ -86,7 +86,7 @@ jobs:
     if: inputs.target == '' && (github.event_name == 'push' || needs.changes.outputs.rust == 'true')
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: ./.github/actions/cargo-restore
@@ -114,7 +114,7 @@ jobs:
     if: inputs.target == '' && (github.event_name == 'push' || needs.changes.outputs.python == 'true')
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: ./.github/actions/cargo-restore
@@ -135,7 +135,7 @@ jobs:
     if: inputs.target == '' && github.event_name != 'push' && needs.changes.outputs.adjusted == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: ./.github/actions/cargo-restore
@@ -151,7 +151,7 @@ jobs:
     if: inputs.target == '' && github.event_name != 'push' && needs.changes.outputs.engine == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: ./.github/actions/cargo-restore
@@ -173,13 +173,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/cargo-restore
         with:
           cache: replay
       - &rom
         name: Fetch the encrypted ROM
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: JimLundin/ci-data
           ssh-key: ${{ secrets.SM_ROM_DEPLOY_KEY }}
@@ -252,7 +252,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # check-mutants rewrites only the copied sources that differ, so Cargo rebuilds what changed.
       - uses: ./.github/actions/cargo-restore
         with:

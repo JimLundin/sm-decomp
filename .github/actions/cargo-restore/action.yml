@@ -22,7 +22,7 @@ runs:
     - name: Restore the cargo registry and the build
       if: github.ref != 'refs/heads/main' || github.event_name == 'push' || github.event.inputs.target
       id: cache
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@v6
       with:
         path: |
           ~/.cargo/registry
