@@ -10,7 +10,7 @@
 use canonical::Canonical;
 use types::{Family, Flip, Look, MetAs, Pair, Picture, Script};
 
-use crate::level::{BlockKind, Bts};
+use crate::level::BlockKind;
 use crate::rom::{AddressError, Lorom, RomAddress};
 use crate::room::Area;
 
@@ -273,10 +273,6 @@ mod table {
     pub const INSIDE_AREAS: u16 = 0x9b06;
 }
 
-/// The cell a scroll cell's placement writes: special air whose mark is a scroll cell, its look
-/// kept, as the scroll PLM's setup writes it.
-pub const SCROLL_CELL: BlockKind = BlockKind::SpecialAir(Bts(0x46));
-
 /// A reaction, by its place in [`Reactions::all`].
 #[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ReactionId(pub u16);
@@ -437,6 +433,13 @@ pub enum Refused {
     /// A bomb block's `broken` script that doesn't begin with a sound, which a bomb's start
     /// skips three bytes of (LEGACY).
     BombWithoutSound(&'static str),
+    /// A block whose look or mark the room's cell can't hold.
+    Cell {
+        /// The block type.
+        kind: u8,
+        /// The BTS.
+        bts: u8,
+    },
 }
 
 impl From<AddressError> for Refused {
@@ -980,6 +983,51 @@ impl Reactions {
                 .copied()
                 .flatten()
                 .is_some_and(|plm| INSIDE_NOTHING.contains(&plm))
+    }
+
+    /// The room cell `block` is in `area`: its kind, look and mark, a reacting kind's mark by
+    /// [`Self::mark`] and [`Self::holds_place_inside`], the BTS kept as its number.
+    ///
+    /// # Errors
+    ///
+    /// What [`Self::mark`] refuses, and [`Refused::Cell`] for a block whose look or mark the
+    /// room cell can't hold.
+    pub fn room_cell(
+        &self,
+        block: crate::level::Block,
+        area: Area,
+    ) -> Result<types::room_cell::RoomCell, Refused> {
+        use types::room_cell::{Inside, MarkMeaning, ReactingMark, ReactionName};
+        let refused = Refused::Cell {
+            kind: block.kind.nybble(),
+            bts: block.kind.bts(),
+        };
+        let reacting = match self.mark(block.kind, area)? {
+            None => None,
+            Some(mark) => Some(ReactingMark {
+                number: block.kind.bts(),
+                means: match mark {
+                    Mark::Reaction(id) => MarkMeaning::Reaction(ReactionName(
+                        self.get(id).ok_or(refused)?.name.to_owned(),
+                    )),
+                    Mark::Scroll => MarkMeaning::Scroll,
+                    Mark::Nothing(met_as) => MarkMeaning::Nothing(met_as),
+                    Mark::Inert => MarkMeaning::Inert,
+                    Mark::Other(OtherMetAs::NoFamily) => {
+                        MarkMeaning::Other(types::room_cell::OtherMetAs::NoFamily)
+                    }
+                    Mark::Other(OtherMetAs::Crumble) => {
+                        MarkMeaning::Other(types::room_cell::OtherMetAs::Crumble)
+                    }
+                },
+                inside: if self.holds_place_inside(block.kind, area) {
+                    Inside::HoldsPlace
+                } else {
+                    Inside::HoldsNoPlace
+                },
+            }),
+        };
+        crate::level::cell::room_cell(block, reacting).ok_or(refused)
     }
 
     /// The block type a cell of `family`'s reactions has as a block, and as air to her.

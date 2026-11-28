@@ -466,6 +466,9 @@ impl Run {
         let [_, _, _, cancel, select, _, _] =
             game::exact::save_files::control_words(&intro.actors.buttons);
         let carry = super::start::Carried {
+            // Residual: no production owner holds the blocks' screens before the first room, so
+            // the record supplies them, their producer and timing unproved (world-blocks' gaps).
+            screens: super::start::screens_before(&record.wram)?,
             play_time: self
                 .cartridge
                 .started()

@@ -607,11 +607,7 @@ impl<'a> Run<'a> {
         let (ceres_doors, owns_roster) = if awaiting_actors {
             (Vec::new(), false)
         } else {
-            ceres_doors::seed_with_roster(
-                &seed.wram,
-                types::World::solid_enemies(&seeded.geometry),
-                pending.is_some(),
-            )?
+            ceres_doors::seed_with_roster(&seed.wram, seeded.geometry.enemies(), pending.is_some())?
         };
         if owns_roster {
             let geometry = movement::level_world(&seed.wram, &content.movement, Vec::new())?;

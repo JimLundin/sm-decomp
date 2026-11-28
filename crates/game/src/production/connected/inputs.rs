@@ -95,5 +95,5 @@ pub struct InputsPin;
 impl Pinned for InputsPin {
     type State = Inputs;
     const NAME: &'static str = "production-connected-inputs";
-    const SHAPE: u64 = 0xe099_4ca3_5e5b_96aa;
+    const SHAPE: u64 = 0x82b2_8f1b_e597_9235;
 }

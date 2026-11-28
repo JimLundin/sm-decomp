@@ -21,19 +21,19 @@ pending_restorations = 0
 
 [[case]]
 id = "movement/W15"
-claim = "behaviour"
-expected = { status = "pass" }
-observation_sha256 = "c29aaca29f4d8b5c668437299ddadd98e312b8557f96f01f801bd05bf7c4344b"
+claim = "boundary"
+expected = { status = "unsupported", cut = 817, dependency = "blocks: Touch(Pair { x: 69, y: 41 })" }
+observation_sha256 = "30364fdb43acbfd66c22d273205b14664a819756015617050c1dbb9c9e31a91e"
 
 [case.counts]
-cuts = 3
-fields = 9
-outputs = 2
+cuts = 2
+fields = 6
+outputs = 0
 publications = 0
 replies = 0
 null_cuts = 0
 null_fields = 0
-restorations = 3
+restorations = 2
 pending_boundaries = 0
 pending_restorations = 0
 

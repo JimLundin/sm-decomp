@@ -4,12 +4,11 @@ use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source::{self, WramWord};
 use core::num::Wrapping;
 use data::assets::samus::map;
-use data::level::BlockKind;
 use data::level::slope::Slopes;
 use data::pose::animation::{AnimationDelays, AnimationFrame, RunPaces};
 use data::pose::{PoseId, Poses, Shot, ShotDirection};
 use data::rom::Rom;
-use game::production::world::{Boundary, MovementWorld};
+use game::production::world::MovementWorld;
 use game::production::{MovementContent, PoseContent};
 use samus_movement::{
     Bounces, Carry, Choices, Dashing, FrameBefore, JumpHeld, Knockback, Phase, Push, PushFrames,
@@ -38,6 +37,8 @@ pub struct Content {
     /// Her clips as production plays them, for her clip's look ahead.
     appearance: game::production::AppearanceContent,
     slopes: Slopes,
+    /// The blocks' importer, which gives each reacting cell its mark.
+    reactions: data::blocks::Reactions,
     pub(super) rom: Rom,
 }
 
@@ -72,11 +73,14 @@ impl Content {
             .map_err(|_| data_failure(None, "movement content relation"))?;
         let slopes = Slopes::load(rom.lorom()).map_err(|_| data_failure(None, "slope content"))?;
         let appearance = super::appearance::production_content(&rom, &clips)?;
+        let reactions = data::blocks::Reactions::load(rom.lorom())
+            .map_err(|_| data_failure(None, "blocks content"))?;
         Ok(Self {
             movement,
             clips,
             appearance,
             slopes,
+            reactions,
             rom,
         })
     }
@@ -496,21 +500,36 @@ pub(super) fn enemy_roster(wram: &[u8]) -> Result<Vec<types::Hitbox>, Outcome> {
     Ok(boxes)
 }
 
+/// The first question her motion asked of `world` since the last check that no producer answers,
+/// as the case's typed Unsupported boundary at `cut`.
+pub(super) fn answered(
+    cut: u64,
+    world: &game::production::world::Asking<'_>,
+) -> Result<(), Outcome> {
+    world.unanswered().map_or(Ok(()), |unanswered| {
+        Err(Outcome::Unsupported {
+            cut: Some(cut),
+            dependency: format!("blocks: {unanswered:?}"),
+        })
+    })
+}
+
 pub(super) fn level_world(
     wram: &[u8],
     content: &Content,
     enemies: Vec<types::Hitbox>,
 ) -> Result<MovementWorld, Outcome> {
-    let (width, cells, permissions) = level_blocks(wram, content)?;
-    MovementWorld::new(width, cells, permissions, enemies, Boundary::Air)
+    let (cells, room) = level_cells(wram, content)?;
+    MovementWorld::new(cells, room, enemies)
         .map_err(|_| data_failure(None, "admitted movement world relation"))
 }
 
-/// Decode current immutable room blocks without inventing an actor provider.
-pub(super) fn level_blocks(
+/// The current room's cells and its blocks content, decoded from the record's level and the
+/// importer, without inventing an actor provider.
+pub(super) fn level_cells(
     wram: &[u8],
     content: &Content,
-) -> Result<(u16, Vec<types::Block>, Vec<bool>), Outcome> {
+) -> Result<(world_blocks::RoomCells, world_blocks::RoomContent), Outcome> {
     let width = word(wram, source::ROOM_WIDTH_IN_BLOCKS)?;
     let height = word(wram, source::ROOM_HEIGHT_IN_BLOCKS)?;
     if width > 255 {
@@ -537,23 +556,24 @@ pub(super) fn level_blocks(
         data::room::RoomKey::from_room_pointer(word(wram, source::ROOM_PTR)?),
     )
     .map_err(|_| data_failure(None, "room door content"))?;
-    let kinds: Vec<BlockKind> = words
+    let level: Vec<data::level::Block> = words
         .as_chunks::<2>()
         .0
         .iter()
         .zip(bts)
-        .map(|(bytes, bts)| data::level::Block::new(u16::from_le_bytes(*bytes), *bts).kind)
+        .map(|(bytes, bts)| data::level::Block::new(u16::from_le_bytes(*bytes), *bts))
         .collect();
-    let leads = |place| {
-        matches!(
-            room.doors.doors.get(place),
-            Some(data::room::Door::ToRoom(_))
-        )
-    };
-    let (cells, permissions) =
-        game::production::room_loading::blocks(&kinds, width, &content.slopes, leads)
-            .map_err(|_| data_failure(None, "slope shape"))?;
-    Ok((width, cells, permissions))
+    let cells = game::production::room_loading::cells(&level, width, room.area, &content.reactions)
+        .map_err(|_| data_failure(None, "level cells"))?;
+    let leads = room.doors.doors.iter().map(|door| match door {
+        data::room::Door::ToRoom(_) => world_blocks::DoorLeads::ToAnotherRoom,
+        data::room::Door::Nowhere | data::room::Door::HeaderInRam(_) => {
+            world_blocks::DoorLeads::Nowhere
+        }
+    });
+    let room = game::production::room_loading::content(leads, &content.slopes)
+        .map_err(|_| data_failure(None, "slope shape"))?;
+    Ok((cells, room))
 }
 
 pub(super) fn expected_cut(

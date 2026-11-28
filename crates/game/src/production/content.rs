@@ -111,8 +111,8 @@ pub enum ProductionContent {
     Audio(Box<super::audio::Content>),
     /// Checked imported ordinary power assets.
     WeaponsContact(Box<crate::weapons_projectiles_bridge::PowerContent>),
-    /// Blocks carry their imported reactions in the complete clean State.
-    Blocks,
+    /// The room's blocks content: its reactions, its doors and its slopes' shapes.
+    Blocks(Box<world_blocks::RoomContent>),
     /// Camera room/scroll constraints are explicit inputs.
     Camera,
     /// Exact imported semantic animation clips and paces.

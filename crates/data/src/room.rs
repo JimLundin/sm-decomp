@@ -683,27 +683,15 @@ fn door_list<'a>(
     Ok(DoorList { at, doors })
 }
 
-/// The level data at `at` of a room of `size`, decompressed and decoded, refused where a chain of
-/// stand-ins loops once the room's start has placed those of `plms`.
-fn level(
-    rom: Lorom<'_>,
-    at: RomAddress,
-    size: Screens,
-    plms: &PlmPopulation,
-) -> Result<(LevelData, Level), RoomError> {
+/// The level data at `at`, decompressed and decoded.
+fn level(rom: Lorom<'_>, at: RomAddress) -> Result<(LevelData, Level), RoomError> {
     let level = decompress(rom.from(at)?)
         .map(|decoded| LevelData {
             at,
             bytes: decoded.bytes,
         })
         .map_err(|error| RoomError::LevelData { at, error })?;
-    let width = size.blocks_across();
-    let layers = Level::decode(&level.bytes)
-        .and_then(|layers| {
-            layers.refuse_stand_in_loops(width, plms.placed_blocks(width))?;
-            Ok(layers)
-        })
-        .map_err(|error| RoomError::Level { at, error })?;
+    let layers = Level::decode(&level.bytes).map_err(|error| RoomError::Level { at, error })?;
     Ok((level, layers))
 }
 
@@ -752,7 +740,7 @@ fn state(rom: Lorom<'_>, at: RomAddress, size: Screens) -> Result<RoomState, Roo
     let level_at = RomAddress::from_long([level_low, level_high, level_bank]);
     let (plms, scroll_lists) =
         population(rom, plm_population).map_err(|error| RoomError::Plm { state: at, error })?;
-    let (level, layers) = level(rom, level_at, size, &plms)?;
+    let (level, layers) = level(rom, level_at)?;
     let scroll_areas =
         scroll_areas(rom, scroll, size).map_err(|error| RoomError::Scroll { state: at, error })?;
     Ok(RoomState {

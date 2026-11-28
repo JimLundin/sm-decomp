@@ -10,12 +10,11 @@
 use super::connected::inputs::{CameraInputs, Screen};
 use super::played::passage::{ActorFetch, Room};
 use super::shaft_entry;
-use super::world::{Boundary, MovementWorld};
+use super::world::MovementWorld;
 use boss_ceres_ridley::{
     CeresDoor, CeresRidley, ColourSet, DoorColours, DoorKind, DoorPalette, GoalColours,
     RidleyPlacing, Stage, Vent, VentFacing,
 };
-use core::num::Wrapping;
 use data::assets::actors::{self, Actors, SpriteRow};
 use data::assets::art::{Colour, ROW_COLOURS};
 use data::assets::samus::palettes::SamusPalettes;
@@ -23,7 +22,7 @@ use data::assets::tilesets::Tilesets;
 use data::assets::world::{self, CeresDoorKind, CeresVentFacing, Door, ItemLighting, World};
 use data::id::DoorwayId;
 use data::level::slope::{Shape, Slopes};
-use data::level::{BlockKind, PlmChoice, ScrollArea};
+use data::level::{BlockKind, ScrollArea};
 use data::plm::PlmKind;
 use data::room::Area;
 use run_progress::{EnteredRoom, Progress, RoomStates, Version};
@@ -43,6 +42,8 @@ pub struct Rooms {
     pub samus: SamusPalettes,
     /// The slopes' shapes, which a slope block names.
     pub slopes: Slopes,
+    /// The blocks' importer, which gives each reacting cell its mark.
+    pub reactions: data::blocks::Reactions,
 }
 
 /// What a room's loading reads of the run.
@@ -86,8 +87,13 @@ pub enum LoadFault {
     OtherActors,
     /// A steam vent attached to the turning shaft.
     TurningShaftVent,
-    /// The version places a PLM whose blocks no owner here places.
-    Plm,
+    /// The version places a part no clean model runs yet (an item until W3, or a PLM slice 0
+    /// doesn't run): a missing producer, typed Unsupported.
+    UnplacedPart,
+    /// The importer refuses a cell of the level.
+    Cell(data::blocks::Refused),
+    /// The blocks refuse a placement past the room's edge.
+    Placement(world_blocks::Refused),
 
     /// A slope block names a shape the slopes don't hold.
     Slope,
@@ -331,38 +337,36 @@ fn actors_of(
     })
 }
 
-/// The room `through` leads to, as building it leaves it for play, with the scroll areas past
-/// its screens kept from `before`.
+/// The room `through` leads to, as building it leaves it for play, with the screens past its own
+/// kept from `before`, the blocks' screens as the last room left them.
 ///
-/// What her moves meet is the version's level, with the blocks its scroll PLMs and extensions
-/// place as the room starts, and no actor's box: fetching its contents places no actor but the
-/// Ceres doors ([`ceres_actors`]), which play carries itself. The original places those blocks as
-/// the contents are fetched; nothing reads her room between. A door block of that level lets
-/// her through when its door leads to a room. The
-/// camera's room is the version's scroll areas, the room's size and its scrollers. The following contents fetch applies the doorway rule and room setup to this built room.
+/// What her moves meet is the blocks model's: the version's level as the room's cells, its
+/// placements started (`RoomStart`), and no actor's box: fetching its contents places no actor
+/// but the Ceres doors ([`ceres_actors`]), which play carries itself. The camera's room is the blocks' screens, the room's size
+/// and its scrollers. The following contents
+/// fetch applies the doorway rule and room setup to this built room.
 ///
 /// # Errors
-/// A doorway or room the content lacks, a version placing PLMs no owner here places, or a level
-/// that doesn't make geometry builds none.
+/// A doorway or room the content lacks, a version placing a part no clean model runs, or a
+/// level the blocks' cells can't hold builds none.
 pub fn room(
     through: DoorwayId,
     run: Run<'_>,
     rooms: &Rooms,
-    before: &CameraInputs,
+    before: &[types::ScreenKind; world_blocks::SCREEN_COUNT],
 ) -> Result<Room, LoadFault> {
     let version = version(rooms, through, run.progress)?;
     let room = entered(rooms, through)?;
     built(room, Some(through), version, rooms, before)
 }
 
-/// What play reads of `room` built in `version`, with the scroll areas past its screens kept
-/// from `before`.
+/// What play reads of `room` built in `version`, the screens past its own kept from `before`.
 fn built(
     room: &world::Room,
     entered_through: Option<DoorwayId>,
     version: &world::Version,
     rooms: &Rooms,
-    before: &CameraInputs,
+    before: &[types::ScreenKind; world_blocks::SCREEN_COUNT],
 ) -> Result<Room, LoadFault> {
     let unplaced = |kind| matches!(kind, PlmKind::Item(..) | PlmKind::Unmodelled { .. });
     if version
@@ -371,20 +375,41 @@ fn built(
         .iter()
         .any(|entry| unplaced(entry.kind))
     {
-        return Err(LoadFault::Plm);
+        return Err(LoadFault::UnplacedPart);
     }
     let width = room.size.blocks_across();
-    let mut level = version.level.clone();
-    for (index, kind) in version.plms.placed_blocks(width) {
-        if let Some(slot) = level.get_mut(usize::from(index)) {
-            slot.kind = kind;
-        }
-    }
-    let mut screens: Vec<Screen> = version.scrolls.iter().copied().map(screen).collect();
-    screens.extend(before.screens.iter().skip(screens.len()));
-    let kinds: Vec<_> = level.iter().map(|block| block.kind).collect();
-    let leads = |place| matches!(room.doors.get(place), Some(Door::To(_)));
-    let (cells, lets_through) = blocks(&kinds, width, &rooms.slopes, leads)?;
+    let cells = cells(&version.level, width, room.place.area, &rooms.reactions)?;
+    let size = world_blocks::ScreensSize::new(room.size.width, room.size.height)
+        .ok_or(LoadFault::Geometry)?;
+    let at_start = screens_at_start(&version.scrolls, size)?;
+    let mut blocks = world_blocks::State {
+        cells,
+        places: world_blocks::Places::default(),
+        screens: world_blocks::Screens {
+            size,
+            kinds: *before,
+        },
+    };
+    let placements = placements(&version.plms, size)?;
+    blocks
+        .start_room(&at_start, &placements)
+        .map_err(LoadFault::Placement)?;
+    let leads = room.doors.iter().map(|door| match door {
+        Door::To(_) => world_blocks::DoorLeads::ToAnotherRoom,
+        Door::Nowhere => world_blocks::DoorLeads::Nowhere,
+    });
+    let content = content(leads, &rooms.slopes)?;
+    let level = blocks
+        .cells
+        .cells()
+        .iter()
+        .map(data::level::cell::block)
+        .collect();
+    let camera = CameraInputs {
+        screens: blocks.screens.kinds.iter().copied().map(screen).collect(),
+        size: [room.size.width, room.size.height].map(u16::from),
+        heights: [room.scrollers.up, room.scrollers.down].map(u16::from),
+    };
     Ok(Room {
         id: room.id,
         area: room.place.area,
@@ -395,23 +420,151 @@ fn built(
             cells: level,
             ..shaft_entry::State::default()
         },
-        geometry: MovementWorld::new(width, cells, lets_through, Vec::new(), Boundary::Air)
+        geometry: MovementWorld::new(blocks.cells, content, Vec::new())
             .map_err(|_| LoadFault::Geometry)?,
-        camera: CameraInputs {
-            screens,
-            size: [room.size.width, room.size.height].map(u16::from),
-            heights: [room.scrollers.up, room.scrollers.down].map(u16::from),
-        },
+        places: blocks.places,
+        screens: blocks.screens,
+        camera,
     })
 }
 
-/// The canonical screen for a scroll area, as the import reads its kind.
-const fn screen(area: ScrollArea) -> Screen {
-    match area.screen() {
+/// The camera's screen for a screen of the blocks' kind.
+const fn screen(kind: types::ScreenKind) -> Screen {
+    match kind {
         types::ScreenKind::Closed => Screen::Closed,
         types::ScreenKind::Short => Screen::Short,
         types::ScreenKind::Open => Screen::Open,
     }
+}
+
+/// The room's screens at its start from a version's scroll areas: a table's 50, or a preset
+/// room's own.
+fn screens_at_start(
+    scrolls: &[ScrollArea],
+    size: world_blocks::ScreensSize,
+) -> Result<world_blocks::ScreensAtStart, LoadFault> {
+    let kinds = scrolls.iter().map(|area| area.screen());
+    Ok(if scrolls.len() == data::level::SCROLL_TABLE_BYTES {
+        world_blocks::ScreensAtStart::Table {
+            size,
+            kinds: kinds
+                .collect::<Vec<_>>()
+                .try_into()
+                .map_err(|_| LoadFault::Geometry)?,
+        }
+    } else {
+        world_blocks::ScreensAtStart::Preset {
+            size,
+            own: kinds.collect(),
+        }
+    })
+}
+
+/// The blocks' placements of a population, in its order, in a room `size` screens across.
+fn placements(
+    plms: &data::plm::PlmPopulation,
+    size: world_blocks::ScreensSize,
+) -> Result<Vec<world_blocks::Placement>, LoadFault> {
+    let across = size.across();
+    plms.entries
+        .iter()
+        .map(|entry| {
+            let cell = types::Cell {
+                x: u16::from(entry.x),
+                y: u16::from(entry.y),
+            };
+            Ok(match entry.kind {
+                PlmKind::Scroll(id) => world_blocks::Placement::Scroll {
+                    cell,
+                    changes: plms
+                        .changes(id)
+                        .ok_or(LoadFault::Geometry)?
+                        .iter()
+                        .map(|change| world_blocks::ScreenChange {
+                            screen: types::Pair {
+                                x: u16::from(change.screen.checked_rem(across).unwrap_or(0)),
+                                y: u16::from(change.screen.checked_div(across).unwrap_or(0)),
+                            },
+                            becomes: change.area.screen(),
+                        })
+                        .collect(),
+                },
+                PlmKind::Extension(extension) => {
+                    let kind = BlockKind::from(extension);
+                    let (
+                        types::room_cell::CellKind::StandIn(way),
+                        Some(types::room_cell::Mark::Reach(reach)),
+                    ) = (
+                        data::level::cell::cell_kind(kind),
+                        data::level::cell::layout_mark(kind),
+                    )
+                    else {
+                        return Err(LoadFault::Geometry);
+                    };
+                    world_blocks::Placement::StandIn { cell, way, reach }
+                }
+                PlmKind::Item(..) | PlmKind::Unmodelled { .. } => {
+                    return Err(LoadFault::UnplacedPart);
+                }
+            })
+        })
+        .collect()
+}
+
+/// The blocks' cells of a level `width` cells across in `area`, each by the importer's decode.
+///
+/// # Errors
+/// A level the cells can't hold, or a cell the importer refuses.
+pub fn cells(
+    level: &[data::level::Block],
+    width: u16,
+    area: Area,
+    reactions: &data::blocks::Reactions,
+) -> Result<world_blocks::RoomCells, LoadFault> {
+    let cells = level
+        .iter()
+        .map(|block| reactions.room_cell(*block, area))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(LoadFault::Cell)?;
+    world_blocks::RoomCells::new(u8::try_from(width).map_err(|_| LoadFault::Geometry)?, cells)
+        .ok_or(LoadFault::Geometry)
+}
+
+/// The blocks' content of a room: where each of its doors leads, by its place, and the slopes'
+/// shapes. Its reactions wait for the importer's lines (gaps): nothing in play steps the blocks.
+///
+/// # Errors
+/// A slope shape `slopes` lacks.
+pub fn content(
+    doors: impl IntoIterator<Item = world_blocks::DoorLeads>,
+    slopes: &Slopes,
+) -> Result<world_blocks::RoomContent, LoadFault> {
+    let mut shapes = Vec::with_capacity(types::room_cell::SHAPE_COUNT);
+    for number in 0..types::room_cell::SHAPE_COUNT {
+        let number = u8::try_from(number).map_err(|_| LoadFault::Slope)?;
+        shapes.push(match slopes.shape(number).ok_or(LoadFault::Slope)? {
+            Shape::Square(square) => world_blocks::SlopeShape::Square(
+                [false, true]
+                    .map(|bottom| [false, true].map(|right| square.solid_at(right, bottom))),
+            ),
+            Shape::Surface(surface) => world_blocks::SlopeShape::Surface {
+                depths: surface
+                    .tops
+                    .map(world_blocks::SurfaceDepth::new)
+                    .map(|depth| depth.ok_or(LoadFault::Slope))
+                    .into_iter()
+                    .collect::<Result<Vec<_>, _>>()?
+                    .try_into()
+                    .map_err(|_| LoadFault::Slope)?,
+                factor: types::SlopeFactor(surface.factor),
+            },
+        });
+    }
+    Ok(world_blocks::RoomContent {
+        reactions: std::collections::BTreeMap::new(),
+        doors: doors.into_iter().collect(),
+        slopes: world_blocks::SlopeShapes(shapes.try_into().map_err(|_| LoadFault::Slope)?),
+    })
 }
 
 /// The cell at `index` of a room `width` blocks across, row-major.
@@ -420,87 +573,6 @@ fn cell(index: u16, width: u16) -> types::Cell {
         x: index.checked_rem(width).unwrap_or(index),
         y: index.checked_div(width).unwrap_or(0),
     }
-}
-
-/// What her moves meet of each block of a level of `kinds`, `width` blocks across, row-major.
-///
-/// Each also says whether it lets her through whichever way she goes: the speed blocks' special
-/// block alone does. A door block lets her through when `leads` says its door, by its place in
-/// the room's doors, leads to a room.
-///
-/// # Errors
-/// A slope block naming a shape `slopes` lacks.
-pub fn blocks(
-    kinds: &[BlockKind],
-    width: u16,
-    slopes: &Slopes,
-    leads: impl Fn(usize) -> bool,
-) -> Result<(Vec<types::Block>, Vec<bool>), LoadFault> {
-    let cells = kinds
-        .iter()
-        .zip(0_u16..)
-        .map(|(&kind, index)| block(kind, slopes, index, width, &leads))
-        .collect::<Result<_, _>>()?;
-    let lets_through = kinds
-        .iter()
-        .map(|kind| matches!(kind, BlockKind::Special(PlmChoice::Common(0x45))))
-        .collect();
-    Ok((cells, lets_through))
-}
-
-/// What her moves meet of a block of `kind` at `index`.
-fn block(
-    kind: BlockKind,
-    slopes: &Slopes,
-    index: u16,
-    width: u16,
-    leads: impl Fn(usize) -> bool,
-) -> Result<types::Block, LoadFault> {
-    Ok(match kind {
-        BlockKind::Air(_)
-        | BlockKind::UnusedAir(_)
-        | BlockKind::SpikeAir(_)
-        | BlockKind::ShootableAir(_)
-        | BlockKind::BombableAir(_)
-        | BlockKind::SpecialAir(_) => types::Block::Air,
-        BlockKind::Solid(_)
-        | BlockKind::Spike(_)
-        | BlockKind::Shootable(_)
-        | BlockKind::Grapple(_) => types::Block::Solid,
-        BlockKind::Bombable(_) | BlockKind::Special(_) => types::Block::Answered,
-        BlockKind::Door(door) => {
-            if leads(door.place()) {
-                types::Block::Air
-            } else {
-                types::Block::Solid
-            }
-        }
-        BlockKind::HorizontalExtension(_) | BlockKind::VerticalExtension(_) => {
-            types::Block::StandsFor(kind.stands_for(index, width).map(|at| cell(at, width)))
-        }
-        BlockKind::Slope(slope) => match slopes.shape(slope.shape).ok_or(LoadFault::Slope)? {
-            Shape::Square(square) => types::Block::Stepped(core::array::from_fn(|row| {
-                core::array::from_fn(|column| {
-                    square.solid_at((column != 0) ^ slope.x_flip, (row != 0) ^ slope.y_flip)
-                })
-            })),
-            Shape::Surface(surface) => {
-                let mut tops = surface.tops;
-                if slope.x_flip {
-                    tops.reverse();
-                }
-                types::Block::Slope(types::Slope {
-                    faces: if slope.y_flip {
-                        types::SlopeFaces::Ceiling
-                    } else {
-                        types::SlopeFaces::Floor
-                    },
-                    depth: tops.map(|depth| Wrapping(u16::from(depth.min(17)))),
-                    factor: types::SlopeFactor(surface.factor),
-                })
-            }
-        },
-    })
 }
 
 /// The door cells of the room `here` as its level `entry` stands, each with where it leads.
@@ -615,7 +687,7 @@ pub struct Started {
 }
 
 /// A new game's start in `room`, entered by no door, over the goal colours the new game began
-/// with, `goal`.
+/// with, `goal`, and the blocks' screens as memory holds them before it, `before`.
 ///
 /// The colours a fade heads for are `goal`, then the tileset's from the first colour, then
 /// what fetching the room's contents sets. Her suit's row is the arrival's to set
@@ -628,6 +700,7 @@ pub fn start(
     run: Run<'_>,
     rooms: &Rooms,
     goal: &[types::Colour; COLOURS],
+    before: &[types::ScreenKind; world_blocks::SCREEN_COUNT],
     random: &mut RandomSequence,
 ) -> Result<Started, LoadFault> {
     let room = rooms.world.room(room).ok_or(LoadFault::Start)?;
@@ -646,17 +719,7 @@ pub fn start(
     }
     contents(version, run, rooms, &mut palette, ActorFetch::Place)?;
     Ok(Started {
-        room: built(
-            room,
-            None,
-            version,
-            rooms,
-            &CameraInputs {
-                screens: Vec::new(),
-                size: [0, 0],
-                heights: [0, 0],
-            },
-        )?,
+        room: built(room, None, version, rooms, before)?,
         actors: actors_of(version, run, false, random)?,
         goal: palette.goal,
         enemy_tiles: version.starting_enemy_tiles.clone(),
@@ -1085,7 +1148,8 @@ mod tests {
                 },
                 ..Actors::default()
             },
-            slopes: data::level::slope::Slopes::default(),
+            slopes: data::level::slope::Slopes::decode(&[0; 20], &[0; 512], &[0; 128]),
+            reactions: data::blocks::Reactions::default(),
             samus: SamusPalettes {
                 suits: Suits {
                     power: Row([Colour(0x0088); 16]),
@@ -1205,6 +1269,7 @@ mod tests {
             },
             &rooms(),
             &began,
+            &[types::ScreenKind::Closed; world_blocks::SCREEN_COUNT],
             &mut test_random(),
         )
         .unwrap();
@@ -1233,6 +1298,7 @@ mod tests {
                 },
                 &rooms(),
                 &began,
+                &[types::ScreenKind::Closed; world_blocks::SCREEN_COUNT],
                 &mut test_random(),
             )
             .map(|_| ()),
@@ -1255,11 +1321,7 @@ mod tests {
     }
 
     fn built(rooms: &Rooms) -> Result<super::Room, LoadFault> {
-        let before = CameraInputs {
-            screens: vec![Screen::Closed; 3],
-            size: [4, 4],
-            heights: [1, 2],
-        };
+        let before = [types::ScreenKind::Closed; world_blocks::SCREEN_COUNT];
         let progress = run_progress::Progress::default();
         let run = Run {
             progress: &progress,
@@ -1271,7 +1333,8 @@ mod tests {
     #[test]
     fn building_the_room_gives_its_blocks_its_doors_by_cell_and_its_screens() {
         let built = built(&rooms()).unwrap();
-        let at = |x, y| types::World::block(&built.geometry, types::Cell { x, y });
+        let asking = built.geometry.asking();
+        let at = |x, y| types::World::block(&asking, types::Cell { x, y });
         assert_eq!(at(1, 0), types::Block::Solid);
         assert_eq!(at(0, 0), types::Block::Air);
         assert_eq!(
@@ -1306,7 +1369,9 @@ mod tests {
         assert_eq!(
             built.camera,
             CameraInputs {
-                screens: vec![Screen::Short, Screen::Closed, Screen::Closed],
+                screens: core::iter::once(Screen::Short)
+                    .chain([Screen::Closed; world_blocks::SCREEN_COUNT - 1])
+                    .collect(),
                 size: [1, 1],
                 heights: [0x70, 0xa0],
             }
@@ -1463,6 +1528,75 @@ mod tests {
     }
 
     #[test]
+    fn a_rooms_scroll_cell_and_stand_in_start_through_the_blocks_and_a_placed_loop_is_refused() {
+        use data::plm::{Extension, PlmEntry, PlmKind, ScrollChange, ScrollChangesId};
+        use types::room_cell::{CellKind, Mark, MarkMeaning, ReactingMark, StandInWay};
+        let at = |x, y| types::Cell { x, y };
+        let entry = |kind, x, y| PlmEntry { kind, x, y };
+        let mut placing = version(1);
+        placing.plms.scroll_changes = vec![vec![ScrollChange {
+            screen: 0,
+            area: ScrollArea::Red,
+        }]];
+        placing.plms.entries = vec![
+            entry(PlmKind::Scroll(ScrollChangesId(0)), 3, 2),
+            entry(PlmKind::Extension(Extension::Left), 5, 2),
+        ];
+        let room = built(&rooms_of(placing.clone(), version(0))).unwrap();
+        let cells = room.geometry.cells();
+        let scroll = cells.get(at(3, 2)).unwrap();
+        assert_eq!(
+            scroll.kind,
+            data::level::cell::cell_kind(data::level::BlockKind::SpecialAir(data::level::Bts(0)))
+        );
+        assert!(matches!(
+            &scroll.mark,
+            Mark::Reacting(ReactingMark {
+                means: MarkMeaning::Scroll,
+                ..
+            })
+        ));
+        let changes: Vec<_> = room
+            .places
+            .0
+            .iter()
+            .filter_map(|place| {
+                if let world_blocks::Place::Scroll(scroll) = place {
+                    Some((scroll.cell, scroll.changes.clone()))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        assert_eq!(
+            changes,
+            [(
+                at(3, 2),
+                vec![world_blocks::ScreenChange {
+                    screen: at(0, 0),
+                    becomes: types::ScreenKind::Closed,
+                }]
+            )]
+        );
+        let stand_in = cells.get(at(5, 2)).unwrap();
+        assert_eq!(stand_in.kind, CellKind::StandIn(StandInWay::Across));
+        assert_eq!(stand_in.mark, Mark::Reach(1));
+        assert_eq!(
+            types::World::block(&room.geometry.asking(), at(5, 2)),
+            types::Block::StandsFor(Some(at(6, 2)))
+        );
+        placing
+            .plms
+            .entries
+            .push(entry(PlmKind::Extension(Extension::Right), 6, 2));
+        assert_eq!(
+            built(&rooms_of(placing, version(0))),
+            Err(LoadFault::Geometry),
+            "two placed stand-ins naming each other loop"
+        );
+    }
+
+    #[test]
     fn a_version_placing_unplaced_plms_or_a_short_level_builds_no_room() {
         let mut item = version(1);
         item.plms.entries.push(data::plm::PlmEntry {
@@ -1470,7 +1604,10 @@ mod tests {
             x: 0,
             y: 0,
         });
-        assert_eq!(built(&rooms_of(item, version(0))), Err(LoadFault::Plm));
+        assert_eq!(
+            built(&rooms_of(item, version(0))),
+            Err(LoadFault::UnplacedPart)
+        );
         let mut short = version(1);
         short.level.pop();
         assert_eq!(

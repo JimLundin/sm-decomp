@@ -203,10 +203,11 @@ impl InputReader {
                     initial_pose,
                     content,
                 )?;
-                production
+                let asking = inputs.world.asking();
+                let outputs = production
                     .advance(AdvanceInput::Movement {
                         inputs: inputs.stimuli(),
-                        world: &inputs.world,
+                        world: &asking,
                     })
                     .map_err(|fault| {
                         movement::advance_failure(
@@ -215,7 +216,9 @@ impl InputReader {
                             "admitted movement body content",
                             fault,
                         )
-                    })
+                    });
+                movement::answered(cut, &asking)?;
+                outputs
             }
         }
     }

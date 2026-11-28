@@ -1,172 +1,306 @@
-//! Read-only geometry admitted from imported terrain or an independent source.
+//! What her motion meets of the room: the clean blocks model's cells and the room's content,
+//! asked one cell at a time.
+//!
+//! samus-movement asks about one cell at a time (`types::World::block`), so each question is a
+//! span of one cell (`world_blocks::BodySpan`); spans reach production once samus-movement asks
+//! about them (#1062). A question the model answers as outside the room, or a touch of a cell
+//! the blocks answer per touch, has no producer here: the world's questions (`Asking`) record
+//! the first one, and the caller raises it as typed Unsupported once the movement step returns.
 
-use types::{Block, Cell, Hitbox, Way, World};
+use core::cell::Cell as Recorded;
+use core::num::NonZeroU16;
+use types::{Block, Cell, Hitbox, Pair, Way, World};
+use world_blocks::{BodySpan, CellMet, RoomContent, SpanStart, SpanWay};
 
-/// Explicit geometry beyond the admitted rectangular grid.
+/// A question of her motion that no producer here answers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum Boundary {
-    /// The admitted outside region is empty.
-    Air,
-    /// The admitted outside region is impassable.
-    Solid,
+pub enum Unanswered {
+    /// A cell the model counts past the room's cells (`PastTheEdges`): the original reads earlier
+    /// memory there, which nothing supplies.
+    Outside(Cell),
+    /// A touch of a cell the blocks answer per touch (`AnswersToHerMotion`): its answer is the
+    /// blocks' step's, and no request sender feeds it her touches (#1023). An item's cell is one
+    /// until W3.
+    Touch(Cell),
 }
 
-/// Why collision geometry cannot be admitted.
+/// Why the room's cells can't be her motion's world.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WorldFault {
-    /// Width must be nonzero and divide the complete grid.
-    Shape,
-    /// Every cell needs an explicit reaction permission.
-    Permissions,
-    /// A stand-in chain loops.
+    /// A stand-in chain loops, which `types::World` rules out.
     StandInLoop(Cell),
-    /// A stand-in names a cell outside this admitted grid.
-    StandInOutside(Cell),
 }
 
-/// A checked rectangular grid and the supplied eligible actor boxes in their order.
-/// No query mutates gameplay, terrain or reaction state.
+/// The blocks' cells and the room's content, with the solid actors' boxes in their order. It
+/// loads only through [`MovementWorld::new`].
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "SavedWorld", into = "SavedWorld")]
 pub struct MovementWorld {
-    width: u16,
-    cells: Vec<Block>,
-    lets_through: Vec<bool>,
+    cells: world_blocks::RoomCells,
+    content: RoomContent,
     enemies: Vec<Hitbox>,
-    boundary: Boundary,
+}
+
+/// A [`MovementWorld`] as it saves, loaded back through its check.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+struct SavedWorld {
+    cells: world_blocks::RoomCells,
+    content: RoomContent,
+    enemies: Vec<Hitbox>,
+}
+
+impl TryFrom<SavedWorld> for MovementWorld {
+    type Error = &'static str;
+
+    fn try_from(saved: SavedWorld) -> Result<Self, Self::Error> {
+        Self::new(saved.cells, saved.content, saved.enemies)
+            .map_err(|_| "a stand-in chain of the saved world loops")
+    }
+}
+
+impl From<MovementWorld> for SavedWorld {
+    fn from(world: MovementWorld) -> Self {
+        Self {
+            cells: world.cells,
+            content: world.content,
+            enemies: world.enemies,
+        }
+    }
 }
 
 impl MovementWorld {
-    /// Validate complete saved geometry before an actual query.
-    /// # Errors
-    /// Malformed grids, permissions and stand-in chains are refused.
-    pub fn validate(&self) -> Result<(), WorldFault> {
-        Self::new(
-            self.width,
-            self.cells.clone(),
-            self.lets_through.clone(),
-            self.enemies.clone(),
-            self.boundary,
-        )
-        .map(|_| ())
-    }
-    /// Admit complete typed geometry and explicit outside-region behaviour.
+    /// Her motion's world over `cells` and `content`, with the solid actors `enemies`.
     ///
     /// # Errors
-    /// Grid shape, missing permissions and invalid stand-in chains are refused.
-    /// `lets_through` admits one direction-independent permission per cell;
-    /// directional or opportunity-dependent reactions require another world provider.
+    /// A stand-in chain that loops.
     pub fn new(
-        width: u16,
-        cells: Vec<Block>,
-        lets_through: Vec<bool>,
+        cells: world_blocks::RoomCells,
+        content: RoomContent,
         enemies: Vec<Hitbox>,
-        boundary: Boundary,
     ) -> Result<Self, WorldFault> {
-        if width == 0
-            || cells.is_empty()
-            || !cells.len().is_multiple_of(usize::from(width))
-            || cells
-                .len()
-                .checked_div(usize::from(width))
-                .is_none_or(|height| height > usize::from(u16::MAX))
-        {
-            return Err(WorldFault::Shape);
-        }
-        if cells.len() != lets_through.len() {
-            return Err(WorldFault::Permissions);
-        }
         let world = Self {
-            width,
             cells,
-            lets_through,
+            content,
             enemies,
-            boundary,
         };
-        for (index, _) in world.cells.iter().enumerate() {
-            let start = Cell {
-                x: u16::try_from(
-                    index
-                        .checked_rem(usize::from(width))
-                        .ok_or(WorldFault::Shape)?,
-                )
-                .map_err(|_| WorldFault::Shape)?,
-                y: u16::try_from(
-                    index
-                        .checked_div(usize::from(width))
-                        .ok_or(WorldFault::Shape)?,
-                )
-                .map_err(|_| WorldFault::Shape)?,
-            };
-            let mut at = start;
-            for visited in 0..=world.cells.len() {
-                if visited == world.cells.len() {
-                    return Err(WorldFault::StandInLoop(start));
-                }
-                let index = world.index(at).ok_or(WorldFault::StandInOutside(at))?;
-                match world
-                    .cells
-                    .get(index)
-                    .copied()
-                    .ok_or(WorldFault::StandInOutside(at))?
-                {
-                    Block::StandsFor(Some(next)) => at = next,
-                    Block::Air
-                    | Block::Solid
-                    | Block::Answered
-                    | Block::Slope(_)
-                    | Block::Stepped(_)
-                    | Block::StandsFor(None) => break,
-                }
-            }
-        }
+        world.validate()?;
         Ok(world)
     }
 
-    pub(crate) fn contains(&self, at: Cell) -> bool {
-        self.index(at).is_some()
-    }
-
-    /// A room setup replaces a cell's terrain with ordinary solid collision.
-    pub(crate) fn close(&mut self, at: Cell) -> Result<(), WorldFault> {
-        let index = self.index(at).ok_or(WorldFault::Shape)?;
-        *self.cells.get_mut(index).ok_or(WorldFault::Shape)? = Block::Solid;
-        *self
-            .lets_through
-            .get_mut(index)
-            .ok_or(WorldFault::Permissions)? = false;
+    /// `types::World`'s contract: no stand-in chain loops.
+    fn validate(&self) -> Result<(), WorldFault> {
+        let cells = &self.cells;
+        let width = u16::from(cells.width());
+        let count = cells.cells().len();
+        let height = u16::try_from(cells.height()).unwrap_or(u16::MAX);
+        for y in 0..height {
+            'cells: for x in 0..width {
+                let start = Pair { x, y };
+                let mut at = start;
+                for _ in 0..=count {
+                    match self.meets(at) {
+                        Some(CellMet::Room(Block::StandsFor(Some(next)))) => at = next,
+                        Some(_) | None => continue 'cells,
+                    }
+                }
+                return Err(WorldFault::StandInLoop(start));
+            }
+        }
         Ok(())
     }
 
-    fn index(&self, at: Cell) -> Option<usize> {
-        if at.x >= self.width {
-            return None;
+    /// The blocks' cells.
+    #[must_use]
+    pub const fn cells(&self) -> &world_blocks::RoomCells {
+        &self.cells
+    }
+
+    /// The room's content.
+    #[must_use]
+    pub const fn content(&self) -> &RoomContent {
+        &self.content
+    }
+
+    /// Replace the solid actors' boxes.
+    pub fn set_enemies(&mut self, enemies: Vec<Hitbox>) {
+        self.enemies = enemies;
+    }
+
+    /// Her motion's questions of this world, the first that no producer answers recorded.
+    #[must_use]
+    pub const fn asking(&self) -> Asking<'_> {
+        Asking {
+            world: self,
+            unanswered: Recorded::new(None),
         }
-        let index = usize::from(at.y)
-            .checked_mul(usize::from(self.width))?
-            .checked_add(usize::from(at.x))?;
-        (index < self.cells.len()).then_some(index)
+    }
+
+    /// The solid actors' boxes, in their order.
+    #[must_use]
+    pub fn enemies(&self) -> &[Hitbox] {
+        &self.enemies
+    }
+
+    /// Whether `at` is one of the room's cells.
+    #[must_use]
+    pub fn contains(&self, at: Cell) -> bool {
+        self.cells.get(at).is_some()
+    }
+
+    /// A room setup replaces a cell's kind with a plain solid block, its mark and look kept: the
+    /// shaft entry's (#1038).
+    pub(crate) fn close(&mut self, at: Cell) -> Option<()> {
+        self.cells.get_mut(at)?.kind = types::room_cell::CellKind::Solid;
+        Some(())
+    }
+
+    /// What the model says her motion meets of the one-cell span at `at`.
+    fn meets(&self, at: Cell) -> Option<CellMet> {
+        let span = BodySpan {
+            first: SpanStart::new(at)?,
+            way: SpanWay::Right,
+            length: NonZeroU16::MIN,
+        };
+        self.cells.meets(&self.content, span).first().copied()
     }
 }
 
-impl World for MovementWorld {
+/// Her motion's questions of a [`MovementWorld`], with the first that no producer answers.
+#[derive(Debug)]
+pub struct Asking<'a> {
+    world: &'a MovementWorld,
+    unanswered: Recorded<Option<Unanswered>>,
+}
+
+impl Asking<'_> {
+    /// The first question asked that no producer answers.
+    #[must_use]
+    pub const fn unanswered(&self) -> Option<Unanswered> {
+        self.unanswered.get()
+    }
+
+    /// Whether `at` is one of the room's cells.
+    #[must_use]
+    pub fn contains(&self, at: Cell) -> bool {
+        self.world.contains(at)
+    }
+
+    fn record(&self, unanswered: Unanswered) {
+        if self.unanswered.get().is_none() {
+            self.unanswered.set(Some(unanswered));
+        }
+    }
+}
+
+impl World for Asking<'_> {
     fn block(&self, at: Cell) -> Block {
-        self.index(at)
-            .and_then(|index| self.cells.get(index))
-            .copied()
-            .unwrap_or(match self.boundary {
-                Boundary::Air => Block::Air,
-                Boundary::Solid => Block::Solid,
-            })
+        match self.world.meets(at) {
+            Some(CellMet::Room(block)) => block,
+            Some(CellMet::Outside) | None => {
+                self.record(Unanswered::Outside(at));
+                Block::Air
+            }
+        }
     }
 
     fn lets_through(&self, at: Cell, _: Way) -> bool {
-        self.index(at)
-            .and_then(|index| self.lets_through.get(index))
-            .copied()
-            .unwrap_or(false)
+        self.record(Unanswered::Touch(at));
+        false
     }
 
     fn solid_enemies(&self) -> &[Hitbox] {
-        &self.enemies
+        &self.world.enemies
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::production::tests::{cell, content};
+    use types::room_cell::{CellKind, Mark, ReactingBody, ReactingKind, ReactsTo, StandInWay};
+    use world_blocks::{RoomCells, SlopeShape};
+
+    fn world(
+        width: u8,
+        cells: Vec<types::room_cell::RoomCell>,
+    ) -> Result<MovementWorld, WorldFault> {
+        MovementWorld::new(
+            RoomCells::new(width, cells).unwrap(),
+            content(SlopeShape::Square([[true; 2]; 2])),
+            Vec::new(),
+        )
+    }
+
+    fn reaching(way: StandInWay, reach: i8) -> types::room_cell::RoomCell {
+        let mut stand_in = cell(CellKind::StandIn(way));
+        stand_in.mark = Mark::Reach(reach);
+        stand_in
+    }
+
+    #[test]
+    fn a_stand_in_chain_that_loops_is_refused() {
+        let across = StandInWay::Across;
+        let looped = world(2, vec![reaching(across, 1), reaching(across, -1)]);
+        assert_eq!(looped, Err(WorldFault::StandInLoop(Pair { x: 0, y: 0 })));
+        let ended = world(2, vec![reaching(across, 1), cell(CellKind::Solid)]).unwrap();
+        assert_eq!(
+            ended.asking().block(Pair { x: 0, y: 0 }),
+            Block::StandsFor(Some(Pair { x: 1, y: 0 }))
+        );
+    }
+
+    #[test]
+    fn a_saved_world_loads_only_through_its_stand_in_check() {
+        let across = StandInWay::Across;
+        let saved = |cells| SavedWorld {
+            cells: RoomCells::new(2, cells).unwrap(),
+            content: content(SlopeShape::Square([[true; 2]; 2])),
+            enemies: Vec::new(),
+        };
+        let looped = saved(vec![reaching(across, 1), reaching(across, -1)]);
+        assert!(MovementWorld::try_from(looped).is_err());
+        let ended = saved(vec![reaching(across, 1), cell(CellKind::Solid)]);
+        let world = MovementWorld::try_from(ended).unwrap();
+        assert_eq!(
+            MovementWorld::try_from(SavedWorld::from(world.clone())),
+            Ok(world)
+        );
+    }
+
+    #[test]
+    fn a_cell_past_a_rows_end_is_the_next_rows_and_one_past_the_cells_is_unanswered() {
+        let world = world(
+            2,
+            vec![
+                cell(CellKind::Air),
+                cell(CellKind::Air),
+                cell(CellKind::Solid),
+                cell(CellKind::Air),
+            ],
+        )
+        .unwrap();
+        let asking = world.asking();
+        assert_eq!(asking.block(Pair { x: 2, y: 0 }), Block::Solid);
+        assert_eq!(asking.unanswered(), None);
+        asking.block(Pair { x: 0, y: 2 });
+        asking.block(Pair { x: 1, y: 2 });
+        assert_eq!(
+            asking.unanswered(),
+            Some(Unanswered::Outside(Pair { x: 0, y: 2 }))
+        );
+    }
+
+    #[test]
+    fn a_touch_of_an_answered_cell_is_unanswered() {
+        let bomb_block = CellKind::Reacting(ReactingKind {
+            reacts_to: ReactsTo::Bombs,
+            body: ReactingBody::Block,
+        });
+        let world = world(1, vec![cell(bomb_block)]).unwrap();
+        let asking = world.asking();
+        let at = Pair { x: 0, y: 0 };
+        assert_eq!(asking.block(at), Block::Answered);
+        assert!(!asking.lets_through(at, Way::Look));
+        assert_eq!(asking.unanswered(), Some(Unanswered::Touch(at)));
     }
 }

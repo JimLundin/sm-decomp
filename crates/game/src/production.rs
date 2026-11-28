@@ -391,8 +391,9 @@ pub enum ProductionFault {
 
     /// A required animation figure has no imported clip.
     Appearance(ClipFault),
-    /// A block request or placement lies outside the admitted room.
-    Blocks(world_blocks::OutsideTheRoom),
+    /// The blocks refuse a frame or a room's start: a request or placement past the room's edge,
+    /// or other parts' draws at a place none of them holds, or two at one place (`DrawsByPlace`).
+    Blocks(world_blocks::Refused),
 }
 
 #[derive(Canonical, Clone, Debug, PartialEq, Eq)]

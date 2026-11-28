@@ -204,7 +204,7 @@ impl super::State {
         between: impl FnOnce(types::Position) -> Result<Between<T>, Fault>,
     ) -> Result<(Her, T), Fault> {
         let world = super::ceres_doors::WithDoors::new(&self.passage.room.geometry, blocking);
-        self.samus.turn(
+        let turned = self.samus.turn(
             TurnInputs {
                 energy: self.health.0.energy.whole.get(),
                 view_left: self.camera.0.position().x.pixel(),
@@ -218,7 +218,11 @@ impl super::State {
                 appearance_rules: &rules.appearance,
             },
             between,
-        )
+        );
+        if let Some(unanswered) = world.unanswered() {
+            return Err(Fault::Unanswered(unanswered));
+        }
+        turned
     }
 }
 
@@ -235,10 +239,9 @@ impl State {
         doors: &[boss_ceres_ridley::CeresDoor],
         content: TurnContent<'_>,
     ) -> Result<samus_movement::Outcome, Fault> {
-        inputs.geometry.validate().map_err(|_| Fault::Geometry)?;
         let blocking = super::ceres_doors::blocking(doors, &boss_ceres_ridley::Rules::default());
         let world = super::ceres_doors::WithDoors::new(&inputs.geometry, &blocking);
-        let (her, ()) = self.turn(
+        let turned = self.turn(
             TurnInputs {
                 view_left: getaway.view_left,
                 getaway_slowdown: getaway.slowdown,
@@ -254,7 +257,11 @@ impl State {
                     energy: inputs.energy,
                 })
             },
-        )?;
+        );
+        if let Some(unanswered) = world.unanswered() {
+            return Err(Fault::Unanswered(unanswered));
+        }
+        let (her, ()) = turned?;
         let mut moved = her.samus;
         if let Some(pass) = getaway.pass {
             pass.arm(&mut moved);

@@ -1,9 +1,10 @@
 use super::{GetawayInputs, GetawayPass, TurnContent};
 use crate::production::played::{Content, Fault, Rules, tests};
-use crate::production::world::{Boundary, MovementWorld};
+use crate::production::world::MovementWorld;
 use core::num::Wrapping;
 use samus_movement::{Getaway, Outcome};
-use types::{Action, Block, Direction, Parts, Side, ZERO, button, fixed};
+use types::room_cell::CellKind;
+use types::{Action, Direction, Parts, Side, ZERO, button, fixed};
 
 const NO_PASS: GetawayInputs = GetawayInputs {
     view_left: Wrapping(0),
@@ -69,17 +70,17 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
 }
 
 fn floor_and_wall() -> MovementWorld {
-    let width = 16;
-    let cells = (0..128)
-        .map(|cell| {
+    let width: u8 = 16;
+    crate::production::tests::terrain(
+        width,
+        (0..128).map(|cell| {
             if cell / width >= 6 || cell % width == 4 {
-                Block::Solid
+                CellKind::Solid
             } else {
-                Block::Air
+                CellKind::Air
             }
-        })
-        .collect();
-    MovementWorld::new(width, cells, vec![false; 128], Vec::new(), Boundary::Air).unwrap()
+        }),
+    )
 }
 
 #[test]
@@ -258,19 +259,16 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
     assert_eq!(outcome.travelled[Direction::Right].0, right);
     assert_eq!(outcome.travelled[Direction::Left].0, ZERO);
 
-    let width = 16;
-    let cells = (0..128)
-        .map(|cell| {
-            if cell % width == 7 {
-                Block::Solid
-            } else {
-                Block::Air
-            }
-        })
-        .collect();
+    let width: u8 = 16;
+    let cells = (0..128).map(|cell| {
+        if cell % width == 7 {
+            CellKind::Solid
+        } else {
+            CellKind::Air
+        }
+    });
     let blocked = crate::production::connected::inputs::Inputs {
-        geometry: MovementWorld::new(width, cells, vec![false; 128], Vec::new(), Boundary::Air)
-            .unwrap(),
+        geometry: crate::production::tests::terrain(width, cells),
         ..inputs
     };
     let output = at_block

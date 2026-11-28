@@ -17,19 +17,16 @@ fn camera_and_appearance_complete_state_pins_hold() {
 
 fn blocks() -> Production {
     let state = world_blocks::State {
-        tiles: world_blocks::Grid::new(vec![vec![world_blocks::Tile {
-            kind: world_blocks::CellKind::Air,
-            mark: world_blocks::Mark::Unmarked,
-            look: types::Look::default(),
-            inside: world_blocks::Inside::HoldsNoPlace,
-        }]])
-        .unwrap(),
+        cells: world_blocks::RoomCells::new(1, vec![super::cell(types::room_cell::CellKind::Air)])
+            .unwrap(),
         places: world_blocks::Places::default(),
-        screens: world_blocks::Grid::new(vec![vec![types::ScreenKind::Open]]).unwrap(),
+        screens: super::screens(),
     };
     Production::admit(
         ProductionSeed::Blocks(Box::new(state)),
-        ProductionContent::Blocks,
+        ProductionContent::Blocks(Box::new(super::content(world_blocks::SlopeShape::Square(
+            [[true; 2]; 2],
+        )))),
         ProductionRules::Blocks(Box::default()),
     )
     .unwrap()
@@ -47,11 +44,18 @@ fn block_start_rolls_back_prior_placement_and_reports_missing_complete_codec() {
             changes: Vec::new(),
         },
     ];
+    let screens = world_blocks::ScreensAtStart::Preset {
+        size: world_blocks::ScreensSize::new(1, 1).unwrap(),
+        own: vec![types::ScreenKind::Open],
+    };
     assert_eq!(
-        production.advance(AdvanceInput::Blocks(BlocksInput::StartRoom(&placements))),
-        Err(ProductionFault::Blocks(world_blocks::OutsideTheRoom(
-            outside
-        )))
+        production.advance(AdvanceInput::Blocks(BlocksInput::StartRoom {
+            screens: &screens,
+            placements: &placements
+        })),
+        Err(ProductionFault::Blocks(
+            world_blocks::Refused::OutsideTheRoom(outside)
+        ))
     );
     assert_eq!(production.state(), &before);
     assert_eq!(
@@ -59,9 +63,10 @@ fn block_start_rolls_back_prior_placement_and_reports_missing_complete_codec() {
         Err(SaveFault::Unsupported(Scope::Blocks))
     );
     assert_eq!(
-        production.advance(AdvanceInput::Blocks(BlocksInput::StartRoom(&[
-            world_blocks::Placement::OtherPart
-        ]))),
+        production.advance(AdvanceInput::Blocks(BlocksInput::StartRoom {
+            screens: &screens,
+            placements: &[world_blocks::Placement::OtherPart]
+        })),
         Ok(ProductionOutputs::Blocks(BlocksOutputs::RoomStarted))
     );
     let OwnedState::Blocks(state) = production.state() else {
@@ -106,10 +111,15 @@ fn block_frame(
 #[test]
 fn block_frame_draws_against_the_cameras_view_and_refuses_one_left_of_the_room() {
     let mut production = blocks();
+    let screens = world_blocks::ScreensAtStart::Preset {
+        size: world_blocks::ScreensSize::new(1, 1).unwrap(),
+        own: vec![types::ScreenKind::Open],
+    };
     production
-        .advance(AdvanceInput::Blocks(BlocksInput::StartRoom(&[
-            world_blocks::Placement::OtherPart,
-        ])))
+        .advance(AdvanceInput::Blocks(BlocksInput::StartRoom {
+            screens: &screens,
+            placements: &[world_blocks::Placement::OtherPart],
+        }))
         .unwrap();
     let OwnedState::Blocks(state) = production.state() else {
         panic!("blocks scope")
@@ -150,6 +160,29 @@ fn block_frame_draws_against_the_cameras_view_and_refuses_one_left_of_the_room()
     assert_eq!(
         block_frame(&mut production, &camera_at(0xFFF0), &others),
         Err(ProductionFault::Unsupported(Unsupported::BlocksView))
+    );
+    assert_eq!(production.state(), &before);
+}
+
+#[test]
+fn block_frame_refuses_draws_at_a_place_no_other_part_holds_and_changes_nothing() {
+    let mut production = blocks();
+    let place = world_blocks::PlaceNumber::new(0).unwrap();
+    let draw = world_blocks::OtherDraw {
+        place,
+        transfers: 0,
+        lines: Vec::new(),
+    };
+    let others = world_blocks::OtherParts {
+        transfers_before: 0,
+        draws: vec![draw],
+    };
+    let before = production.state().clone();
+    assert_eq!(
+        block_frame(&mut production, &camera_at(0), &others),
+        Err(ProductionFault::Blocks(
+            world_blocks::Refused::DrawAtPlaceNotHeld(place)
+        ))
     );
     assert_eq!(production.state(), &before);
 }

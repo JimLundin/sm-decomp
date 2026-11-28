@@ -29,8 +29,13 @@ pub struct Room {
     pub tileset: Option<data::id::TilesetId>,
     /// The built level and the room setup carried through the passage.
     pub entry: shaft_entry::State,
-    /// The room's blocks and the boxes of its solid actors other than the Ceres doors.
+    /// The blocks' cells, the room's blocks content and the boxes of its solid actors other than
+    /// the Ceres doors: with `places` and `screens`, the blocks' State.
     pub geometry: crate::production::world::MovementWorld,
+    /// The blocks' places.
+    pub places: world_blocks::Places,
+    /// The blocks' 50 screens, which the camera reads and the next room keeps past its own.
+    pub screens: world_blocks::Screens,
     /// Its screens, size and scrollers.
     pub camera: CameraInputs,
 }
@@ -376,9 +381,13 @@ impl super::State {
             }
             // Building the next room replaces what play reads of hers.
             Some(RoomCall::BuildRoom(_)) => {
-                let mut room =
-                    room_loading::room(through, run, &content.rooms, &self.passage.room.camera)
-                        .map_err(Fault::Load)?;
+                let mut room = room_loading::room(
+                    through,
+                    run,
+                    &content.rooms,
+                    &self.passage.room.screens.kinds,
+                )
+                .map_err(Fault::Load)?;
                 room.entry.view = self.passage.room.entry.view;
                 room.entry.view.step(ViewStep::RoomBuilt);
                 room.entry.displayed = self.passage.room.entry.displayed;
@@ -394,7 +403,7 @@ impl super::State {
                 for at in closed {
                     room.geometry
                         .close(at)
-                        .map_err(|_| Fault::Load(room_loading::LoadFault::Geometry))?;
+                        .ok_or(Fault::Load(room_loading::LoadFault::Geometry))?;
                 }
                 if through == data::assets::world::doorways::RIDLEY_TO_ESCAPE_58
                     || (setup.door == data::assets::world::DoorRule::ToCeresElevatorShaft
