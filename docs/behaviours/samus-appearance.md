@@ -108,7 +108,7 @@ the two (§9.2). On a frame she doesn't move, her pose after is her pose.
 | items switched on | `SpeedBooster`, `SpaceJump`, `ScrewAttack`: progress's own output | `RunPace`, `BoostStages`, `WallJumpBranch`, `SpinStarts`, `OrdinaryDryColours` |
 | submerged | `bool`: she is under a liquid's surface, the liquid slows her, and she lacks the gravity suit (the liquids) | `WallJumpBranch`, `SpinStarts` |
 | the step slowdown | frames, 0 to 3: added to the hold of each step her clip moves on to: 3 in water, whatever her suit; 2 in acid, whatever her suit; 2 in lava without the gravity suit, 0 with it; 0 out of a liquid (the liquids) | `ClipPlays`, `ClipControls`, `Breathing`, `WallJumpBranch`, `HandOverSlowdown`, `RunPace`, `BoostStages` |
-| the start slowdown | frames, 0 to 3: added to the hold of the step the clip of the pose she takes starts on: 3 with the feet of that pose under water, 2 under lava or acid; 0 with the gravity suit, out of a liquid, or where the liquid doesn't slow her (the liquids) | `StartingClip`, `HandOverSlowdown` |
+| the start slowdown | frames, 0 to 3: added to the hold of the step the clip of the pose she takes starts on: 3 with the feet of that pose under water, 2 under lava or acid; 0 with the gravity suit, out of a liquid, or where the liquid doesn't slow her (the liquids) | `StartingClip`, `HandOverSlowdown`, `RecoilRestart`, `ElevatorReachStance` |
 | run held | `bool`: the pad holds run this frame | `RunPace`, `BoostStages` |
 | handed over | `bool`: samus-movement took the pose her clip's end handed over this frame (samus-movement's `handed over`, its §1.4) | `HandOverSlowdown` |
 | the dash | one of the six below: her dash this frame, as samus-movement's `dashing after her moves`, `dash began` and `dash lost` (its §1.4) together give it | `RunPace`, `BoostStages` |
@@ -1247,9 +1247,9 @@ new push before her drawing, and the frame spends a push frame only after it.
   (`OrdinaryBodyPicture`); the drawing has them twice: as her ordinary body, when
   `ProtectionFlicker` draws it with protection as Health holds it and push time as movement holds
   it (a passage frame has no hit), and again as her held body, whatever the flicker decides
-  [C-passage-shown, C-passage-hidden]
-- checked: constructed (C-passage-shown, C-passage-hidden); original only for where each set
-  falls among the shaft's sprites, which is the shaft's picture order.
+  [R-passage-shown, C-passage-shown, C-passage-hidden]
+- checked: oracle (R-passage-shown); constructed (C-passage-shown, C-passage-hidden); where each
+  set falls among the shaft's sprites is the shaft's picture order.
 
 **Order that matters.** Push time at the draw is read after the frame's hit and before the frame
 spends a push frame. In a passage both sets come from the same held look.
@@ -1265,6 +1265,7 @@ Two events outside her own pose choice set her clip: the flyby forcing her recoi
 | --- | --- | --- |
 | Forced recoil | `bool`: samus-movement reports that the flyby's shove starts this frame and selects her recoil pose | `RecoilRestart` |
 | The reach | none, or the side she is to face and whether the reach starts her standing clip or keeps it | `ElevatorReachStance` |
+| The start slowdown | §1.3's, worked out for the pose she takes: the recoil pose, or the standing pose at the reach | `RecoilRestart`, `ElevatorReachStance` |
 
 ### RecoilRestart
 - kind: mechanic.
@@ -1273,9 +1274,11 @@ Two events outside her own pose choice set her clip: the flyby forcing her recoi
 - switch: Fixed.
 - A frame with a forced recoil → the frame plays from her pose after: the clip of that pose is
   on step 0 with its step-0 hold plus the start slowdown as the time left, then the frame's time
-  runs down as §2 states; her kept action is the action of the pose she started the frame in;
-  the frame has no preparation of her work, so no spin ends this frame [R-recoil-start,
-  C-recoil-slowed, C-recoil-kept]
+  runs down as §2 states [R-recoil-start, C-recoil-slowed, C-recoil-kept]
+- The frame's preparation of her work comes before the forced recoil, on the pose she started
+  the frame in, so her kept action becomes that pose's action (§9.2); normal drawing then reads
+  it against the recoil pose, so a kept spin or wall jump ends its sound (`SpinEnds`)
+  [R-recoil-start, C-recoil-kept]
 - checked: oracle (R-recoil-start); constructed (C-recoil-slowed, C-recoil-kept).
 
 ### ElevatorReachStance
@@ -1286,11 +1289,13 @@ Two events outside her own pose choice set her clip: the flyby forcing her recoi
 - switch: Fixed.
 - A reach → her figure is the upright still pose facing the reach's side, aim `Forward`, gun
   stowed, legs together, in the plain sprite [R-reach-stand, C-reach-right, C-reach-kept]
-- A reach that starts her standing clip → her clip is on step 0 with its step-0 hold as the time
-  left, with no slowdown and not run down this frame [R-reach-stand, C-reach-right]
+- A reach that starts her standing clip → her clip is on step 0 with its step-0 hold plus the
+  start slowdown (§1.3, for the standing pose) as the time left, not run down this frame
+  [R-reach-stand, C-reach-right, C-reach-slowed]
 - A reach that keeps her standing clip → her step and time left stay as they are [C-reach-kept]
 - No reach → nothing changes [C-reach-none]
-- checked: oracle (R-reach-stand); constructed (C-reach-right, C-reach-kept, C-reach-none).
+- checked: oracle (R-reach-stand); constructed (C-reach-right, C-reach-slowed, C-reach-kept,
+  C-reach-none).
 
 **Order that matters.** The reach comes after her own frame (§6) and before her drawing, so the
 drawing that frame shows the standing figure (§13, §16). Samus-movement takes that same upright
