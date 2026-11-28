@@ -156,6 +156,8 @@ pub enum Fault {
     Timer,
     /// Missing HUD inputs, output cells or event consumers.
     Hud,
+    /// The locked HUD's frame could carry an input the blackout has no producer for.
+    HudInput(crate::production::played::UnproducedInput),
     /// Unavailable room graphics.
     Picture,
     /// The draw opportunity and its pending resources disagree.

@@ -126,6 +126,13 @@ impl LockedHud {
         if !out.events.is_empty() {
             return Err(Fault::Hud);
         }
+        if let Some(input) = crate::production::played::hud::unproduced(
+            content.stock,
+            &content.status.ammunition,
+            &out,
+        ) {
+            return Err(Fault::HudInput(input));
+        }
         let bytes = tilemap(&self.model.0).map_err(|_| Fault::Hud)?;
         let cells = bytes
             .as_chunks::<2>()
