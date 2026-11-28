@@ -1176,7 +1176,7 @@ case = "played any-power-on 0 569"
 
 [[fault]]
 name = "played-intro-creation-energy-lost"
-# Names samus-intro-entry/SamusEntersTheIntro once domains.toml lists the model.
+rule = "samus-intro-entry/SamusEntersTheIntro"
 responsibility = "played"
 file = "crates/game/src/production/played/intro_rooms.rs"
 before = "new_file_health(creation.energy)"
@@ -1185,7 +1185,7 @@ case = "played any-power-on 0 569"
 
 [[fault]]
 name = "played-intro-debit-not-written-to-the-count"
-# Names samus-intro-entry/IntroLendsHerEquipment once domains.toml lists the model.
+rule = "samus-intro-entry/IntroLendsHerEquipment"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_cannon.rs"
 before = "*missiles = supplies.ammo;"

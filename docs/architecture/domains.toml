@@ -122,6 +122,9 @@ name = "game-sprite-budget"
 [[model]]
 name = "world-palette-effects"
 
+[[model]]
+name = "samus-intro-entry"
+
 # Wave 0
 
 [[domain]]

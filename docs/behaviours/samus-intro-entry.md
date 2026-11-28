@@ -70,7 +70,7 @@ The domain has one output, **her creation**, on the frame the lend creates her a
 | Field | Type and units | Read by |
 | --- | --- | --- |
 | where she is made | her centre: a position in pixels | samus-movement, samus-intro-turns (previous centre), world-intro-rooms |
-| how she stands | a Pose: standing still, facing the screen, in her power suit | samus-movement, samus-appearance, samus-intro-turns (prior and older pose) |
+| how she stands | a Pose: standing still, facing the screen | samus-movement, samus-appearance, samus-intro-turns (prior and older pose) |
 | her energy | whole energy, the file's | samus-health, samus-appearance (her energy before this frame) |
 | her selected item | the item owner's selection | weapons, samus-appearance |
 | her cached body radii | two whole-pixel radii | samus-intro-turns |
@@ -104,7 +104,7 @@ Gaps.
 - The file arrives → set her supplies, control map and settings to the file's, and hold the
   file's whole energy. Samus is waiting [R-new-file, R-hand-on].
 - The lend arrives and Samus is waiting → report her creation. She is made at (0, 0) px with
-  zero fractions, standing still facing the screen in her power suit, with the held energy, no
+  zero fractions, standing still facing the screen, with the held energy, no
   item selected and cached radii zero. This is the only way she is created, and the lend comes
   on the intro's first frame. Samus is created. IntroLendsHerEquipment then applies the lend
   [R-opening-setup, C-opening-loan, C-lend-amounts].
