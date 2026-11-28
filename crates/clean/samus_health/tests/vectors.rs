@@ -1,4 +1,5 @@
-//! Every vector played through the whole-frame step, and save-and-restore checks.
+//! Every vector played through the whole-frame step or the owner's refill between frames,
+//! and save-and-restore checks.
 
 use samus_health::{
     BehaviourId, EnergyAmount, EnergyLoss, Impact, PlayedFrame, ProtectionFrames, Rules, State,
@@ -24,7 +25,8 @@ struct Vector {
     before: Snapshot,
     after: Option<Snapshot>,
     sound: Option<WarningSound>,
-    inputs: Context,
+    inputs: Option<Context>,
+    refill: Option<Refill>,
     protection_drawn: Option<ProtectionFrames>,
     rules: Option<RuleOverrides>,
     continues: Option<String>,
@@ -36,6 +38,13 @@ struct Vector {
 #[serde(deny_unknown_fields)]
 struct RuleOverrides {
     warning_threshold: WholeEnergy,
+}
+
+/// Spec: `EnergyRefilled`. An owner's refill between frames, naming her energy capacity.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Refill {
+    capacity: WholeEnergy,
 }
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
@@ -125,7 +134,8 @@ impl Vector {
     /// The frame's impact: an eligible hit worth `impact_worth`, or Absent where it is omitted.
     fn impact(&self) -> Impact {
         self.inputs
-            .impact_worth
+            .as_ref()
+            .and_then(|inputs| inputs.impact_worth)
             .map_or(Impact::Absent, |worth| Impact::EligibleHit { worth })
     }
 
@@ -167,14 +177,49 @@ fn verify_frame(vector: &Vector, start: State) -> Result<State, Box<dyn std::err
     Ok(played.state)
 }
 
+/// Applies the vector's refill to `start` (which must be its before) and to a saved and
+/// restored copy of it, checks both against the vector, and gives the State it leaves.
+fn verify_refill(
+    vector: &Vector,
+    start: State,
+    refill: Refill,
+) -> Result<State, Box<dyn std::error::Error>> {
+    let id = &vector.id;
+    assert_eq!(start, State::from(vector.before), "{id} before");
+    // A refill is an owner update between frames: no frame inputs, sound, drawing or rules.
+    assert!(vector.inputs.is_none(), "{id} inputs");
+    assert!(vector.sound.is_none(), "{id} sound");
+    assert!(vector.protection_drawn.is_none(), "{id} protection drawn");
+    assert!(vector.rules.is_none(), "{id} rules");
+    let refilled = start.refilled(refill.capacity);
+    assert_eq!(
+        restored(start)?.refilled(refill.capacity),
+        refilled,
+        "{id} restored refill"
+    );
+    let expected = State::from(vector.after.ok_or("refill vector lacks after")?);
+    assert_eq!(refilled, expected, "{id} after");
+    assert_eq!(restored(refilled)?, refilled, "{id} restored after");
+    Ok(refilled)
+}
+
+/// Plays the vector's step, a frame or a refill, from `start` and gives the State it leaves.
+fn verify(vector: &Vector, start: State) -> Result<State, Box<dyn std::error::Error>> {
+    vector.refill.map_or_else(
+        || verify_frame(vector, start),
+        |refill| verify_refill(vector, start, refill),
+    )
+}
+
 #[test]
-fn samus_health_admitted_vectors() -> TestResult {
+fn samus_health_vectors() -> TestResult {
     let data = vectors()?;
-    let admitted: Vec<_> = data.iter().filter(|v| v.evidence_kind.is_none()).collect();
+    let modelled: Vec<_> = data.iter().filter(|v| v.evidence_kind.is_none()).collect();
     // Every vector of the file is either played here or is integration admission evidence.
-    assert_eq!(admitted.len() + 3, data.len());
-    assert_eq!(admitted.len(), 29);
-    let recorded: Vec<_> = admitted
+    assert_eq!(modelled.len() + 3, data.len());
+    assert_eq!(modelled.len(), 34);
+    assert_eq!(modelled.iter().filter(|v| v.refill.is_some()).count(), 4);
+    let recorded: Vec<_> = modelled
         .iter()
         .filter(|v| v.source == Source::Recorded)
         .map(|v| v.id.as_str())
@@ -185,40 +230,42 @@ fn samus_health_admitted_vectors() -> TestResult {
             "R-maintenance-current",
             "R-tail-hit",
             "R-tail-protected",
-            "R-steam-hit"
+            "R-steam-hit",
+            "R-flight-refills"
         ]
     );
     assert_eq!(
-        admitted
+        modelled
             .iter()
             .filter(|v| v.source == Source::Constructed)
             .count(),
-        25
+        29
     );
-    for vector in &admitted {
-        assert_eq!(vector.inputs.time, Time::Running);
-        assert_eq!(vector.inputs.suit, Suit::Neither);
+    for vector in &modelled {
+        if let Some(inputs) = &vector.inputs {
+            assert_eq!(inputs.time, Time::Running);
+            assert_eq!(inputs.suit, Suit::Neither);
+        }
         assert_eq!(vector.unsupported, None);
-        verify_frame(vector, State::from(vector.before))?;
+        verify(vector, State::from(vector.before))?;
         if let Some(previous_id) = &vector.continues {
-            // The chain: the previous frame's State carries into this one, as it is and
-            // through a save and restore.
-            let previous = admitted
+            // The chain: the previous step's State (a frame's, or an owner's refill) carries
+            // into this one, as it is and through a save and restore.
+            let previous = modelled
                 .iter()
                 .find(|v| &v.id == previous_id)
                 .ok_or("unknown continuation")?;
-            assert_eq!(previous.source, vector.source);
-            let carried = verify_frame(previous, State::from(previous.before))?;
+            let carried = verify(previous, State::from(previous.before))?;
             let fresh = restored(carried)?;
             assert_eq!(fresh, carried);
-            assert_eq!(verify_frame(vector, carried)?, verify_frame(vector, fresh)?);
+            assert_eq!(verify(vector, carried)?, verify(vector, fresh)?);
         }
     }
     for id in BehaviourId::ALL {
-        assert!(admitted.iter().any(|v| v.entries.contains(&id)));
+        assert!(modelled.iter().any(|v| v.entries.contains(&id)));
         assert_eq!(behaviour(id).id, id);
     }
-    let witness = admitted
+    let witness = modelled
         .iter()
         .find(|v| v.source == Source::Recorded)
         .ok_or("missing witness")?;
@@ -246,7 +293,12 @@ fn integration_admission_metadata_is_not_model_coverage() -> TestResult {
         assert!(vector.sound.is_none());
         assert!(vector.rules.is_none());
         assert!(vector.continues.is_none());
-        assert!(vector.inputs.impact_worth.is_none());
+        assert!(vector.refill.is_none());
+        let inputs = vector
+            .inputs
+            .as_ref()
+            .ok_or("admission evidence lacks inputs")?;
+        assert!(inputs.impact_worth.is_none());
         assert!(vector.protection_drawn.is_none());
         assert_eq!(vector.source, Source::Constructed);
         // Only validate evidence shape. No qualification implementation, operation
@@ -367,6 +419,11 @@ fn catalogue_metadata_and_checked_ranges() -> TestResult {
     assert_eq!(
         (timing.kind, timing.switch, timing.checked),
         (Kind::Timing, Switch::Fixed, Checked::ByVectors)
+    );
+    let refill = behaviour(BehaviourId::EnergyRefilled);
+    assert_eq!(
+        (refill.kind, refill.switch, refill.checked),
+        (Kind::Mechanic, Switch::Fixed, Checked::ByVectors)
     );
     assert_eq!(Rules::REFERENCE.warning_threshold.get(), 30);
     assert!(WholeEnergy::new(32768).is_none());

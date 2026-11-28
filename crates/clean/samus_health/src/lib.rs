@@ -1,9 +1,10 @@
 #![cfg(not(doctest))]
 //! Samus's current energy, her protection after an eligible hit in Ceres (Ridley's tail, or
 //! a steam puff in the escape), and the low-energy warning, played one whole frame at a
-//! time by [`State::play_frame`]. Which frames are admitted, each hitter's touch,
-//! eligibility and worth, loss production, pickups, drawing history and playback belong to
-//! neighbouring owners, not to this model.
+//! time by [`State::play_frame`]. Between frames an owner may refill her energy to her
+//! capacity with [`State::refilled`]. Which frames are admitted, each hitter's touch,
+//! eligibility and worth, loss production, capacities, who asks for a refill and when,
+//! pickups, drawing history and playback belong to neighbouring owners, not to this model.
 
 use serde::{Deserialize, Serialize};
 
@@ -214,10 +215,11 @@ impl Warning {
     }
 }
 
-/// Spec: `PeriodicLoss`, `TailHit`, `ProtectionTime`, `LowEnergyWarning`.
+/// Spec: `PeriodicLoss`, `TailHit`, `ProtectionTime`, `LowEnergyWarning`, `EnergyRefilled`.
 ///
 /// Health's complete State, which a caller may set to any allowed value, read, save and
-/// restore. Reading it changes nothing; only [`State::play_frame`] moves it on.
+/// restore. Reading it changes nothing; only a frame ([`State::play_frame`]) or an owner's
+/// refill between frames ([`State::refilled`]) moves it on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
     /// Current energy, the one live energy. The HUD gauge shows its whole count.
@@ -280,6 +282,23 @@ impl State {
             },
             warning_sound,
             protection_drawn,
+        }
+    }
+
+    /// Spec: `EnergyRefilled`. An owner's refill between frames, naming her energy capacity
+    /// (Run Progress's, a whole count): whole energy becomes the capacity, coming down to it
+    /// if she had more. The energy fraction, pending loss, warning and remaining protection
+    /// stay as they are. It is not a frame: no other rule runs, no warning sound is
+    /// requested and nothing is drawn, so a warning left On from low energy stays On until
+    /// the next frame's `LowEnergyWarning` judges the refilled energy.
+    #[must_use]
+    pub const fn refilled(self, capacity: WholeEnergy) -> Self {
+        Self {
+            energy: EnergyAmount {
+                whole: capacity,
+                fraction: self.energy.fraction,
+            },
+            ..self
         }
     }
 

@@ -15,15 +15,18 @@ pub enum BehaviourId {
     ProtectionTime,
     /// Whole energy after the frame's hit and loss decides the warning.
     LowEnergyWarning,
+    /// An owner's refill between frames sets whole energy to her capacity and keeps the rest.
+    EnergyRefilled,
 }
 
 impl BehaviourId {
     /// Every entry in the specification, for catalogue and coverage enumeration.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::PeriodicLoss,
         Self::TailHit,
         Self::ProtectionTime,
         Self::LowEnergyWarning,
+        Self::EnergyRefilled,
     ];
 }
 
@@ -47,8 +50,9 @@ pub struct Behaviour {
 ///
 /// `R-maintenance-current` witnesses a frame without a loss or warning change.
 /// `R-tail-hit` and `R-tail-protected` witness a hit and protection spending, and
-/// `R-steam-hit` a hit worth nothing that still grants protection. Constructed vectors
-/// contrast arithmetic, warning thresholds, hit worths, a hit during protection and expiry.
+/// `R-steam-hit` a hit worth nothing that still grants protection, and `R-flight-refills`
+/// the flight's refill to capacity. Constructed vectors contrast arithmetic, warning
+/// thresholds, hit worths, a hit during protection and expiry, and what a refill keeps.
 #[must_use]
 pub const fn behaviour(id: BehaviourId) -> Behaviour {
     match id {
@@ -78,6 +82,13 @@ pub const fn behaviour(id: BehaviourId) -> Behaviour {
             summary: "entering low energy requests a warning, leaving it requests silence.",
             kind: Kind::Output,
             switch: Switch::Parameter,
+            checked: Checked::ByVectors,
+        },
+        BehaviourId::EnergyRefilled => Behaviour {
+            id: BehaviourId::EnergyRefilled,
+            summary: "a refill fills her whole energy to her capacity and leaves everything else as it was.",
+            kind: Kind::Mechanic,
+            switch: Switch::Fixed,
             checked: Checked::ByVectors,
         },
     }
