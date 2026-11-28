@@ -123,6 +123,10 @@ mod tests {
     fn passing(phase: Phase) -> Doors {
         Doors::Passing(Passage {
             phase,
+            door: world_doors::Door {
+                doorway: types::DoorwayId(0),
+                items_dark: false,
+            },
             arrival: None,
             slide_frames: 0,
         })

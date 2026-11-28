@@ -332,6 +332,10 @@ mod tests {
             shaft.station.actors.head = Some(boss_ceres_ridley::HeadActor::Overlay);
             shaft.passage.doors = Doors::Passing(Passage {
                 phase,
+                door: world_doors::Door {
+                    doorway: types::DoorwayId(0),
+                    items_dark: false,
+                },
                 arrival: None,
                 slide_frames: 0,
             });

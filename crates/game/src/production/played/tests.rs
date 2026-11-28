@@ -53,7 +53,6 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
         progress: run_progress::Progress::default(),
         passage: passage::State {
             doors: Doors::Play,
-            doorway: None,
             awaiting_actors: false,
             station: types::StationId(0),
             room: passage::Room {
@@ -63,7 +62,6 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
                 tileset: None,
                 entry: crate::production::shaft_entry::State::default(),
                 geometry: empty_world(),
-                doorways: Vec::new(),
                 camera: inputs(types::Buttons::default()).camera,
             },
             // A room no block across, so the mini-map never reads her map.
@@ -175,6 +173,64 @@ pub(super) fn content() -> Content {
     content_with(&data::assets::samus::palettes::SamusPalettes::default())
 }
 
+/// The fixture's world: her room, lit and with no doors, and the one doorway the fixture's
+/// passages hold, back into it.
+pub(super) fn world() -> data::assets::world::World {
+    use data::assets::world::{
+        Arrival, Back, DoorRule, Doorway, Heading, ItemLighting, MapPlace, Pair as Place, Room,
+        RoomSetup, ScreenCoordinate, Version, World,
+    };
+    let here = data::assets::world::rooms::CERES_ELEVATOR_ROOM;
+    let version = Version {
+        level: Vec::new(),
+        scrolls: Vec::new(),
+        tileset: data::id::TilesetId(0),
+        back: Back::Level,
+        plms: data::plm::PlmPopulation {
+            entries: Vec::new(),
+            scroll_changes: Vec::new(),
+        },
+        enemies: Vec::new(),
+        starting_enemy_tiles: Vec::new(),
+        door_enemy_tiles: Vec::new(),
+        ceres_doors: Vec::new(),
+        ceres_ridley: false,
+        ceres_vents: Vec::new(),
+        setup: RoomSetup::Nothing,
+    };
+    let room = Room {
+        id: here,
+        place: MapPlace {
+            area: data::room::Area::Ceres,
+            x: 0,
+            y: 0,
+        },
+        size: data::room::Screens {
+            width: 1,
+            height: 1,
+        },
+        scrollers: data::room::Scrollers { up: 0, down: 0 },
+        item_lighting: ItemLighting::Lit,
+        doors: Vec::new(),
+        conditional: Vec::new(),
+        default: version,
+    };
+    let back = Doorway {
+        id: data::id::DoorwayId(0),
+        room: here,
+        arrival: Arrival {
+            way: Heading::Right,
+            view: Place {
+                x: ScreenCoordinate(0),
+                y: ScreenCoordinate(0),
+            },
+            speed: None,
+        },
+        rule: DoorRule::Nothing,
+    };
+    World::new(vec![room], vec![back]).unwrap()
+}
+
 /// The fixture's content, with her pulse colours taken from `palettes`.
 pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalettes) -> Content {
     let poses = data::assets::samus::map::MAP.iter().map(|entry| entry.key);
@@ -242,7 +298,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         .unwrap(),
         colour_groups: [ColourGroup::Other; COLOURS],
         rooms: Rooms {
-            world: data::assets::world::World::default(),
+            world: world(),
             tilesets: data::assets::tilesets::Tilesets::default(),
             actors: data::assets::actors::Actors::default(),
             samus: data::assets::samus::palettes::SamusPalettes::default(),
@@ -396,6 +452,10 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     let mut state = state(Vec::new());
     state.passage.doors = Doors::Passing(world_doors::Passage {
         phase: world_doors::Phase::Brightening(world_doors::FadeTime(14)),
+        door: world_doors::Door {
+            doorway: types::DoorwayId(0),
+            items_dark: false,
+        },
         arrival: None,
         slide_frames: 0,
     });

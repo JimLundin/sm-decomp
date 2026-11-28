@@ -12,28 +12,10 @@ use crate::production::connected::inputs::CameraInputs;
 use crate::production::room_loading::{self, CeresActors};
 use crate::production::shaft_entry;
 use types::{Pair, Parts};
-use world_doors::{Arrival, Doors, Exports, Palette, Passage, Phase, RoomCall, Scene};
+use world_doors::{Arrival, Doors, Exports, FrameOfPlay, Palette, Passage, Phase, RoomCall, Scene};
 use world_shaft_entry::view::ViewStep;
 
-/// A door to another room, from the room's content: the cell she touches, the doorway it
-/// leads through, where she arrives, and whether the room she leaves or the next one keeps the
-/// items dark.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Doorway {
-    /// The door's cell.
-    pub cell: types::Cell,
-    /// The doorway she goes through, which names the next room.
-    pub through: data::id::DoorwayId,
-    /// Where the view and she arrive.
-    pub arrival: Arrival,
-    /// Either room keeps the items dark through the passage.
-    pub items_dark: bool,
-    /// Where the next room sits on her map, or `None` when it is in another area, whose map
-    /// this loop doesn't hold.
-    pub map_room: Option<interface_hud::Room>,
-}
-
-/// What play reads of the room she is in: what her moves meet, its doors to other rooms, and
+/// What play reads of the room she is in: what her moves meet, its cells as they stand, and
 /// the camera's room. A passage's building of the next room replaces it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Room {
@@ -49,8 +31,6 @@ pub struct Room {
     pub entry: shaft_entry::State,
     /// The room's blocks and the boxes of its solid actors other than the Ceres doors.
     pub geometry: crate::production::world::MovementWorld,
-    /// Its doors to other rooms, by cell.
-    pub doorways: Vec<Doorway>,
     /// Its screens, size, scrollers and the camera's lead.
     pub camera: CameraInputs,
 }
@@ -136,13 +116,11 @@ pub struct PassageAudio {
     pub music_ready: bool,
 }
 
-/// Her room, play or a passage under way, and the door she touched, carried frame to frame.
+/// Her room, and play or a passage under way, carried frame to frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    /// Play, or a passage under way.
+    /// Play, or a passage under way with the door she goes through.
     pub doors: Doors,
-    /// The door she touched, from the touch until play goes on.
-    pub doorway: Option<Doorway>,
     /// Static setup has run while the loader is retiring the previous population.
     pub awaiting_actors: bool,
     /// What play reads of her room.
@@ -154,67 +132,86 @@ pub struct State {
 }
 
 impl State {
-    /// The door to another room `her` moves reached, if any; none while the pad holds her.
-    ///
-    /// # Errors
-    /// [`Fault::NewArea`] when it leads into another area.
-    pub(super) fn touched(&self, her: &Her) -> Result<Option<Doorway>, Fault> {
-        let touched = her.outcome.as_ref().and_then(|outcome| {
-            self.room
-                .doorways
-                .iter()
-                .find(|doorway| {
-                    outcome
-                        .reached
-                        .iter()
-                        .any(|touch| touch.cell == doorway.cell)
-                })
-                .copied()
-        });
-        if touched.is_some_and(|doorway| doorway.map_room.is_none()) {
-            return Err(Fault::NewArea);
-        }
-        Ok(touched)
+    /// The doorway of the door the passage under way holds, if one is.
+    #[must_use]
+    pub const fn held(&self) -> Option<data::id::DoorwayId> {
+        held(self.doors)
     }
 
-    /// The doors' step at the end of a frame of play, `touched` the door her moves reached and
-    /// `countdown_begun` whether the escape countdown has begun as the HUD's frame leaves it.
+    /// The doors' step at the end of a frame of play: the cells `her` moves reached, the room's
+    /// door cells as its cells stand and `countdown_begun` whether the escape countdown has
+    /// begun as the HUD's frame leaves it.
+    ///
+    /// # Errors
+    /// [`Fault::NewArea`] when the door she goes through leads into another area, and a room or
+    /// doorway the world lacks.
     pub(super) fn in_play(
         &self,
-        touched: Option<Doorway>,
+        her: &Her,
         countdown_begun: bool,
         scene: &Scene,
         passing: &Passing,
         content: &Content,
         rules: &Rules,
-    ) -> Exports {
-        self.doors.step(
+    ) -> Result<Exports, Fault> {
+        let world = &content.rooms.world;
+        let door_cells =
+            room_loading::door_cells(world, self.room.id, &self.room.entry).map_err(Fault::Load)?;
+        let play = FrameOfPlay {
+            reached: her
+                .outcome
+                .as_ref()
+                .map_or(&[], |outcome| outcome.reached.as_slice()),
+            door_cells: &door_cells,
+            here_dark: room_loading::items_dark(world, self.room.id).map_err(Fault::Load)?,
+        };
+        let exports = self.doors.step(
             *scene,
-            &doors_inputs(
-                touched.is_some(),
-                countdown_begun,
-                touched,
-                passing,
-                content,
-            ),
+            &doors_inputs(play, countdown_begun, None, passing, content),
             &rules.doors,
-        )
+        );
+        if let Some(through) = held(exports.doors)
+            && room_loading::area_entered(world, through).map_err(Fault::Load)? != self.room.area
+        {
+            return Err(Fault::NewArea);
+        }
+        Ok(exports)
     }
 
     /// After a passage's frame leaves the doors at `doors`, with the room its building gave, if
-    /// any: once play goes on, her room is the one the door she touched leads to.
-    pub(super) fn passed(&mut self, doors: Doors, room: Option<Room>) {
+    /// any: once play goes on, her room is the one the door she went through leads to.
+    pub(super) fn passed(&mut self, doors: Doors, room: Option<Room>, content: &Content) {
         if let Some(room) = room {
             self.room = room;
         }
+        let through = self.held();
         self.doors = doors;
-        if self.doors == Doors::Play {
-            if let Some(room) = self.doorway.and_then(|doorway| doorway.map_room) {
-                self.map_room = room;
-            }
-            self.doorway = None;
+        if self.doors == Doors::Play
+            && let Some(room) = through.and_then(|through| map_room(content, through))
+        {
+            self.map_room = room;
         }
     }
+}
+
+/// The doorway of the door `doors` holds while a passage is under way.
+const fn held(doors: Doors) -> Option<data::id::DoorwayId> {
+    match doors {
+        Doors::Play => None,
+        Doors::Passing(passage) => Some(data::id::DoorwayId(passage.door.doorway.0)),
+    }
+}
+
+/// Where the room `through` leads to sits on her map, as the HUD reads it.
+pub(super) fn map_room(
+    content: &Content,
+    through: data::id::DoorwayId,
+) -> Option<interface_hud::Room> {
+    let world = &content.rooms.world;
+    world
+        .doorway(through)
+        .and_then(|doorway| world.room(doorway.room))
+        .map(room_loading::map_room)
 }
 
 impl super::State {
@@ -224,11 +221,10 @@ impl super::State {
         content: &Content,
     ) -> Result<(), Fault> {
         if call == Some(RoomCall::FetchTiles)
-            && let Some(doorway) = self.passage.doorway
+            && let Some(through) = self.passage.held()
         {
-            let sheet =
-                room_loading::tileset_sheet(&content.rooms, doorway.through, &self.progress)
-                    .map_err(Fault::Load)?;
+            let sheet = room_loading::tileset_sheet(&content.rooms, through, &self.progress)
+                .map_err(Fault::Load)?;
             self.room_video
                 .tileset(sheet)
                 .ok_or(Fault::Load(room_loading::LoadFault::Tileset))?;
@@ -272,11 +268,10 @@ impl super::State {
             )?;
         }
         if passing.enemy_tiles == EnemyTileTransfer::Published
-            && let Some(doorway) = self.passage.doorway
+            && let Some(through) = self.passage.held()
         {
-            let tiles =
-                room_loading::door_enemy_tiles(&content.rooms, doorway.through, &self.progress)
-                    .map_err(Fault::Load)?;
+            let tiles = room_loading::door_enemy_tiles(&content.rooms, through, &self.progress)
+                .map_err(Fault::Load)?;
             self.room_video
                 .install_door_enemy_tiles(tiles)
                 .ok_or(Fault::DoorEnemyGraphics)?;
@@ -307,8 +302,14 @@ impl super::State {
     }
 
     /// Commit the built room, partial population and block-script turn together.
-    pub(super) fn finish_passage(&mut self, exports: &Exports, loaded: Loaded, passing: &Passing) {
-        self.passage.passed(exports.doors, loaded.room);
+    pub(super) fn finish_passage(
+        &mut self,
+        exports: &Exports,
+        loaded: Loaded,
+        passing: &Passing,
+        content: &Content,
+    ) {
+        self.passage.passed(exports.doors, loaded.room, content);
         self.passage.awaiting_actors = loaded.awaiting_actors;
         if loaded.awaiting_actors {
             match passing.actor_fetch {
@@ -356,7 +357,7 @@ impl super::State {
             shaft_placement: None,
             awaiting_actors: self.passage.awaiting_actors,
         };
-        let Some(doorway) = self.passage.doorway else {
+        let Some(through) = self.passage.held() else {
             return Ok(loaded);
         };
         let run = room_loading::Run {
@@ -364,8 +365,7 @@ impl super::State {
             ceres: self.station.stage,
         };
         if call != Some(RoomCall::FetchContents) {
-            room_loading::load(call, doorway.through, run, &content.rooms, palette)
-                .map_err(Fault::Load)?;
+            room_loading::load(call, through, run, &content.rooms, palette).map_err(Fault::Load)?;
         }
         match call {
             // The passage lets the room's line effects go as it takes the arrival.
@@ -375,14 +375,10 @@ impl super::State {
                 loaded.room = Some(room);
             }
             // Building the next room replaces what play reads of hers.
-            Some(RoomCall::BuildRoom) => {
-                let mut room = room_loading::room(
-                    doorway.through,
-                    run,
-                    &content.rooms,
-                    &self.passage.room.camera,
-                )
-                .map_err(Fault::Load)?;
+            Some(RoomCall::BuildRoom(_)) => {
+                let mut room =
+                    room_loading::room(through, run, &content.rooms, &self.passage.room.camera)
+                        .map_err(Fault::Load)?;
                 room.entry.view = self.passage.room.entry.view;
                 room.entry.view.step(ViewStep::RoomBuilt);
                 room.entry.displayed = self.passage.room.entry.displayed;
@@ -390,7 +386,7 @@ impl super::State {
             }
             // The next room's contents let the last room's Ceres actors go and place its own.
             Some(RoomCall::FetchContents) => {
-                let setup = room_loading::setup(&content.rooms, doorway.through, run.progress)
+                let setup = room_loading::setup(&content.rooms, through, run.progress)
                     .map_err(Fault::Load)?;
                 let mut room = self.passage.room.clone();
                 let closed = room.entry.fetch(setup).map_err(Fault::Load)?;
@@ -399,18 +395,17 @@ impl super::State {
                     room.geometry
                         .close(at)
                         .map_err(|_| Fault::Load(room_loading::LoadFault::Geometry))?;
-                    room.doorways.retain(|door| door.cell != at);
                 }
-                if doorway.through == data::assets::world::doorways::RIDLEY_TO_ESCAPE_58
+                if through == data::assets::world::doorways::RIDLEY_TO_ESCAPE_58
                     || (setup.door == data::assets::world::DoorRule::ToCeresElevatorShaft
                         && setup.room.closing_anchor().is_some())
                 {
                     loaded.awaiting_actors = true;
                 } else {
-                    room_loading::load(call, doorway.through, run, &content.rooms, palette)
+                    room_loading::load(call, through, run, &content.rooms, palette)
                         .map_err(Fault::Load)?;
                     loaded.actors = Some(
-                        room_loading::ceres_actors(doorway.through, run, &content.rooms, random)
+                        room_loading::ceres_actors(through, run, &content.rooms, random)
                             .map_err(Fault::Load)?,
                     );
                 }
@@ -426,24 +421,11 @@ impl super::State {
             ) => {}
         }
         if loaded.awaiting_actors {
-            room_loading::fetch_palette(
-                doorway.through,
-                run,
-                &content.rooms,
-                palette,
-                passing.actor_fetch,
-            )
-            .map_err(Fault::Load)?;
+            room_loading::fetch_palette(through, run, &content.rooms, palette, passing.actor_fetch)
+                .map_err(Fault::Load)?;
         }
         if loaded.awaiting_actors && passing.actor_fetch == ActorFetch::Place {
-            loaded.place_actors(
-                doorway.through,
-                run,
-                &self.passage.room,
-                content,
-                palette,
-                random,
-            )?;
+            loaded.place_actors(through, run, &self.passage.room, content, palette, random)?;
         }
         Ok(loaded)
     }
@@ -550,24 +532,30 @@ pub(super) fn scene(
     }
 }
 
-/// What the doors read this frame: whether and which door she touched, whether the HUD's escape
-/// countdown has begun, and their neighbours' answers.
-pub(super) fn doors_inputs(
-    touched: bool,
+/// What the doors read this frame: what her frame of play reached, whether the HUD's escape
+/// countdown has begun, the held door's doorway's arrival and their neighbours' answers.
+pub(super) const fn doors_inputs<'a>(
+    play: FrameOfPlay<'a>,
     countdown_begun: bool,
-    doorway: Option<Doorway>,
+    doorway: Option<Arrival>,
     passing: &Passing,
     content: &Content,
-) -> world_doors::Inputs {
+) -> world_doors::Inputs<'a> {
     world_doors::Inputs {
-        touched,
+        play,
         turn_ready: passing.work_done,
         publishes: passing.publishes,
         sounds_sent: passing.audio.sounds_sent,
         music_ready: passing.audio.music_ready,
         timer_running: countdown_begun,
-        items_dark: doorway.is_some_and(|doorway| doorway.items_dark),
-        doorway: doorway.map(|doorway| doorway.arrival),
+        doorway,
         groups: content.colour_groups,
     }
 }
+
+/// What a passage's frame brings the touch: the doors read none of it while passing.
+pub(super) const OUT_OF_PLAY: FrameOfPlay<'static> = FrameOfPlay {
+    reached: &[],
+    door_cells: &[],
+    here_dark: false,
+};

@@ -26,9 +26,10 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
     let mut rows = super::open_rows(sources, &lock, &window.row)?;
     let mut previous = rows.record(window.first.saturating_sub(1))?;
     let (door, mut scene) = origin(&previous, sources)?;
-    let mut production = admit(Doors::Passing(Passage::START), &scene)?;
+    let start = Doors::Passing(Passage::through(door.held));
+    let mut production = admit(start, &scene)?;
     let mut physical: Vec<_> = previous.cgram.to_vec();
-    let mut doors = Doors::Passing(Passage::START);
+    let mut doors = start;
     let mut clock = frame::seed(&previous.wram)?;
     let mut hud = crate::replay::hud::decode_state(&previous.wram)?;
     let mut timing = super::return_timing::ReturnTiming::default();
@@ -39,19 +40,18 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
         let current = rows.record(cut)?;
         let publishes = super::finished(&current);
         let ready = timing.ready(
-            Some(door.through),
+            Some(door.doorway),
             doors,
             publishes,
             current.nmi().map(|nmi| nmi.interrupted_pc),
         );
         let inputs = Inputs {
-            touched: false,
+            play: PASSING,
             turn_ready: ready,
             publishes,
             sounds_sent: super::sounds_sent(&previous.wram)?,
             music_ready: super::music_ready(&previous.wram)?,
             timer_running: matches!(hud.countdown, interface_hud::Countdown::Begun(_)),
-            items_dark: door.items_dark,
             doorway: Some(door.arrival),
             groups: colours::groups(),
         };
@@ -75,7 +75,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
         }
         if let Some((saved_doors, saved_scene, mut saved_timing)) = restored.take() {
             let ready_after_restore = saved_timing.ready(
-                Some(door.through),
+                Some(door.doorway),
                 saved_doors,
                 publishes,
                 current.nmi().map(|nmi| nmi.interrupted_pc),
@@ -196,10 +196,18 @@ fn compare(
     )
 }
 
+/// The door the pending touch goes through: its doorway, the door as the model takes it from
+/// the touch, and the doorway's arrival.
+struct Through {
+    doorway: data::id::DoorwayId,
+    held: world_doors::Door,
+    arrival: world_doors::Arrival,
+}
+
 fn origin(
     previous: &oracle_record::FrameRecord,
     sources: &Sources,
-) -> Result<(game::production::played::passage::Doorway, Scene), Outcome> {
+) -> Result<(Through, Scene), Outcome> {
     let image = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
     let rooms = seed::rooms(&image)?;
     let content = super::connected::Content {
@@ -209,11 +217,12 @@ fn origin(
     let room = seed::room(previous, &content, &rooms.world)?.1;
     let pointer = read(&previous.wram, 0x078d)?;
     let identity = import::world::doorway(RomAddress::new(0x83, pointer)).unwrap();
-    let door = *room
-        .doorways
-        .iter()
-        .find(|door| door.through == identity)
-        .unwrap();
+    let door = Through {
+        doorway: identity,
+        held: seed::door_reached(&rooms.world, &room, identity)?,
+        arrival: game::production::room_loading::arrival(&rooms.world, identity)
+            .map_err(|_| super::data_failure(None, "return door arrival"))?,
+    };
     let camera = camera::seed(&previous.wram, &camera::Content)?;
     let scene = Scene {
         her: movement::seed(&previous.wram)?.position,
@@ -226,6 +235,13 @@ fn origin(
     };
     Ok((door, scene))
 }
+
+/// A passage's frame brings the touch nothing: the doors read none of it while passing.
+const PASSING: world_doors::FrameOfPlay<'static> = world_doors::FrameOfPlay {
+    reached: &[],
+    door_cells: &[],
+    here_dark: false,
+};
 
 fn admit(doors: Doors, scene: &Scene) -> Result<Production, Outcome> {
     Production::admit(

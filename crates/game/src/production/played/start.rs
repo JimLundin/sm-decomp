@@ -55,7 +55,6 @@ impl State {
             progress: run_progress::Progress::default(),
             passage: super::passage::State {
                 doors: Doors::Play,
-                doorway: None,
                 awaiting_actors: false,
                 room: started.room,
                 station: types::StationId(0),

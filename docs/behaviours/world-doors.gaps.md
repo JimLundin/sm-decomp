@@ -61,3 +61,16 @@ At the end, spin jumping: the screw attack's sound in the screw attack poses, th
 the space jump poses, else the spin's; wall jumping, by how far her animation has run, the screw
 attack's, the space jump's or the spin's; otherwise none. samus-appearance's observer is to take
 these into its spec.
+
+### G7. A door into another area (integrator, 2026-11-28)
+
+A held door whose doorway's room is in another area is refused as `Fault::NewArea` on the touch's
+frame, before the frame is committed: the HUD's map of the other area and the area's loading
+have no producer in the played loop. No cached row's touch leads into another area.
+
+### G8. The doors' State has no durable codec (integrator, 2026-11-28)
+
+`Doors` (with `Passage` and `Door`) derives no serde, and the crate's manifest lists serde only
+as a dev-dependency, so the engine can't hold it as `canonical::model::Model` (MODEL decision
+29). Until it does, saving a doors entry answers `SaveFault::Unsupported(Scope::Doors)`. The
+model asks for serde as a normal dependency; the manifest change is the root's.

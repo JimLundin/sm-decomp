@@ -128,7 +128,7 @@ pub(super) fn room(
     };
     let inputs = connected::seed_inputs(seed, items, geometry)?;
     let room = imported_room(seed, world)?;
-    let (doorways, map) = doorways(seed, world, room)?;
+    let map = (room_loading::map_room(room), room.place.area);
     let progress = progress::decode(seed)?;
     let entrance = word(
         seed,
@@ -147,7 +147,6 @@ pub(super) fn room(
         tileset,
         entry: crate::replay::shaft_entry::observed(record)?,
         geometry: inputs.geometry.clone(),
-        doorways,
         camera: inputs.camera.clone(),
     };
     let held = Room {
@@ -171,25 +170,11 @@ pub(super) fn room(
     Ok((held, played, progress))
 }
 
-type Doorways = (
-    Vec<played::passage::Doorway>,
-    (interface_hud::Room, data::room::Area),
-);
-
 fn imported_room<'a>(seed: &[u8], world: &'a world::World) -> Result<&'a world::Room, Outcome> {
     let bad = || data_failure(None, "played room doors");
     let id = import::world::id(RoomKey::from_room_pointer(word(seed, source::ROOM_PTR)?))
         .ok_or_else(bad)?;
     world.room(id).ok_or_else(bad)
-}
-
-/// The seed room's doors to other rooms, by the seed's door cells, and where the room sits on
-/// her map, from the imported world.
-fn doorways(seed: &[u8], world: &world::World, room: &world::Room) -> Result<Doorways, Outcome> {
-    let bad = || data_failure(None, "played room doors");
-    let doorways =
-        room_loading::doorways(world, room, movement::door_cells(seed)?).map_err(|_| bad())?;
-    Ok((doorways, (room_loading::map_room(room), room.place.area)))
 }
 
 /// The rooms the engine loads, their tilesets, the sprites' colours and the slopes, imported
@@ -211,7 +196,6 @@ pub(in crate::replay) fn rooms(image: &Rom) -> Result<room_loading::Rooms, Outco
 #[derive(Clone, Copy)]
 pub(super) struct ReturnFetch {
     pub(super) passage: world_doors::Passage,
-    pub(super) doorway: played::passage::Doorway,
     pub(super) awaiting_actors: bool,
 }
 
@@ -270,26 +254,54 @@ pub(super) fn return_fetch(
     if here != Some(through.room) || read(0x093f)? != 2 {
         return Err(bad());
     }
-    // The collision cell is used only to detect a touch in play. The pending passage
-    // instead reads the same imported arrival and lighting as a real touch.
-    let door = from
-        .doors
-        .iter()
-        .position(|door| *door == world::Door::To(RIDLEY_TO_ESCAPE_58))
-        .ok_or_else(bad)?;
-    let neutral = types::Cell { x: 0, y: 0 };
-    let [doorway] = room_loading::doorways(world, from, [(neutral, door)])
-        .map_err(|_| bad())?
-        .try_into()
-        .map_err(|_| bad())?;
+    if !from.doors.contains(&world::Door::To(RIDLEY_TO_ESCAPE_58)) {
+        return Err(bad());
+    }
+    // The held door as the record holds it: its doorway `078D`, and its items kept dark as
+    // `$82:DDF1` combined the two rooms' flags on the passage's first frame of work.
+    let door = world_doors::Door {
+        doorway: types::DoorwayId(RIDLEY_TO_ESCAPE_58.0),
+        items_dark: (read(0x07b3)? | read(0x07b1)?) & 1 != 0,
+    };
+    let arrival = room_loading::arrival(world, RIDLEY_TO_ESCAPE_58).map_err(|_| bad())?;
     let passage = Passage {
         phase,
-        arrival: Some(doorway.arrival),
+        door,
+        arrival: Some(arrival),
         slide_frames,
     };
     Ok(Some(ReturnFetch {
         passage,
-        doorway,
         awaiting_actors,
     }))
+}
+
+/// The door the model takes from a touch of the seed room's door cell to the doorway `through`,
+/// as the room's cells stand.
+#[cfg(test)]
+pub(super) fn door_reached(
+    world: &world::World,
+    room: &played::passage::Room,
+    through: data::id::DoorwayId,
+) -> Result<world_doors::Door, Outcome> {
+    let bad = || data_failure(None, "played room doors");
+    let door_cells = room_loading::door_cells(world, room.id, &room.entry).map_err(|_| bad())?;
+    let doorway = types::DoorwayId(through.0);
+    let cell = door_cells
+        .iter()
+        .find(|door| {
+            matches!(door.leads, world_doors::Leads::Doorway { doorway: d, .. } if d == doorway)
+        })
+        .ok_or_else(bad)?
+        .cell;
+    world_doors::FrameOfPlay {
+        reached: &[types::Touch {
+            cell,
+            way: types::Way::Look,
+        }],
+        door_cells: &door_cells,
+        here_dark: room_loading::items_dark(world, room.id).map_err(|_| bad())?,
+    }
+    .door_gone_through()
+    .ok_or_else(bad)
 }
