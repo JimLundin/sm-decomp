@@ -498,14 +498,18 @@ pub(super) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
         return Err(data_failure(None, "landing selected scope"));
     };
     let loader = &run.loader;
+    let maps = loader
+        .maps()
+        .ok_or_else(|| data_failure(None, "landing active map"))?;
+    let shadow = loader.shadow();
     let video = &run.video;
-    let entrance = match loader.entrance {
+    let entrance = match loader.entrance() {
         Entrance::Carried => run.previous_entrance,
         Entrance::LandingSite => 0x12,
     };
     let flow = super::zebes::flow_word(run.flow);
     let target = super::zebes::destination_word(run.flow.destination());
-    let phase = match loader.phase {
+    let phase = match loader.phase() {
         Phase::Pending => Vec::new(),
         Phase::Sprites(t) => canonical::to_bytes(&t),
         Phase::Ready => vec![1],
@@ -529,17 +533,14 @@ pub(super) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
                 run.finished,
                 energy,
                 maximum,
-                u16::from(u8::from(loader.area)),
+                u16::from(u8::from(loader.area())),
                 entrance,
             ]
             .into_iter()
             .chain(placement_words(place)?)
             .chain(run.affine),
         ),
-        values(
-            "landing.map",
-            map_bytes(&loader.maps.active, &loader.maps.crateria),
-        ),
+        values("landing.map", map_bytes(&maps.active, &maps.crateria)),
         values("landing.pipeline", phase),
         packed("landing.vram", video.memory.vram.iter().copied()),
         packed(
@@ -557,7 +558,7 @@ pub(super) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
         ),
         values(
             "landing.display.mirrors",
-            display_mirrors(&video.batch, loader.control),
+            display_mirrors(&video.batch, loader.control()),
         ),
         values(
             "landing.dma",
@@ -565,12 +566,7 @@ pub(super) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
         ),
         packed(
             "landing.tilemaps",
-            loader
-                .shadow
-                .bg2
-                .iter()
-                .copied()
-                .chain(loader.shadow.bg1.iter().copied()),
+            shadow.bg2.iter().copied().chain(shadow.bg1.iter().copied()),
         ),
     ])
 }

@@ -900,6 +900,7 @@ fn validate_pins(scope: Scope) -> Result<(), AdmissionFault> {
             pin_holds::<explosion::ScenePin>()
                 .and_then(|()| pin_holds::<zebes::ScenePin>())
                 .and_then(|()| pin_holds::<health_tail::HealthPin>())
+                .and_then(|()| landing_site::validate_pin())
         }
         Scope::Flashback => canonical::model::pin_holds::<crate::state::owned::FlashbackPin>(),
         Scope::Playback => canonical::model::pin_holds::<crate::state::owned::PlaybackPin>(),
@@ -930,10 +931,10 @@ fn validate_pins(scope: Scope) -> Result<(), AdmissionFault> {
         Scope::Camera => canonical::model::pin_holds::<crate::state::owned::CameraPin>(),
         Scope::Appearance => canonical::model::pin_holds::<crate::state::owned::AppearancePin>(),
         Scope::IntroRooms => intro_rooms::validate_pins(),
+        Scope::LandingSite => landing_site::validate_pin(),
         Scope::Intro
         | Scope::Blackout
         | Scope::SaveFiles
-        | Scope::LandingSite
         | Scope::Blocks
         | Scope::Progress
         | Scope::Doors => Ok(()),

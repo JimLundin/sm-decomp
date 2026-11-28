@@ -130,6 +130,7 @@ dependencies = [
  "world_camera",
  "world_doors",
  "world_intro_rooms",
+ "world_landing_load",
  "world_quake",
 ]
 

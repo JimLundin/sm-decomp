@@ -1,6 +1,6 @@
 //! Import the standard graphics reached by the Landing Site loader.
 
-use data::assets::landing_site::Graphics;
+use data::assets::landing_site::{Fills, Graphics};
 use data::dma::BusAddress;
 use data::rom::{AddressError, Lorom, RomAddress};
 
@@ -28,5 +28,12 @@ pub fn import(rom: Lorom<'_>) -> Result<Graphics, AddressError> {
             offset: SPRITES.offset,
         },
         sprite_length: 0x4000,
+        // Bank $82's gameplay setup fills $7E:4000 with $006F and its first 127 words with
+        // $2C0F, and $7E:3000 with $0000: the words' tile numbers.
+        fills: Fills {
+            top_band: 0x00f,
+            first_blank: 0x06f,
+            second_blank: 0x000,
+        },
     })
 }

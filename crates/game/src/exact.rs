@@ -5,6 +5,7 @@ pub mod art;
 pub mod countdown;
 pub mod direct_dma;
 pub mod extended_sprite;
+pub mod landing_load;
 pub mod oam;
 pub mod ridley_door;
 pub mod ridley_flyby;
