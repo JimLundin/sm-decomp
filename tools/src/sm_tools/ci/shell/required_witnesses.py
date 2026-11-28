@@ -1,6 +1,8 @@
 import argparse
+import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from ordered import FrozenList
@@ -66,11 +68,16 @@ def run(target: str) -> int:
         print("\n".join(absent), file=sys.stderr)
         return 4
     results: list[bool] = []
-    for name in names:
-        result = libtest(binary, *single_test(name, included))
-        done = verdict_without_output(name, result.returncode, result.stdout)
-        print("\n".join(done.lines), flush=True)
-        results.append(done.passed)
+
+    def witness(name: str) -> subprocess.CompletedProcess[str]:
+        return libtest(binary, *single_test(name, included))
+
+    with ThreadPoolExecutor(os.process_cpu_count()) as pool:
+        finished = pool.map(witness, names)
+        for name, result in zip(names, finished, strict=True):
+            done = verdict_without_output(name, result.returncode, result.stdout)
+            print("\n".join(done.lines), flush=True)
+            results.append(done.passed)
     print(passed(FrozenList(results), selected=selected))
     return 0 if all(results) else 5
 
