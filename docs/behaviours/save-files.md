@@ -201,9 +201,14 @@ pending save. The platform owns finer staging progress within each milestone.
   zero because the scan already cleared it. Start at the intro with no
   events, boss results or acquired item count. Move with directions, jump
   with A, run with B, shoot with X, cancel items with Y, select items with
-  Select, aim up with R and aim down with L. Japanese text, moonwalk and
-  weapon reset start off. The choice words are the only persistent write for
-  an already-cleared slot [R-choice, C-select-fresh, C-fresh-keeps-profile,
+  Select, aim up with R and aim down with L. The four directions are bound
+  to the pad's Up, Down, Left and Right. The reserve tanks' mode is unset and
+  the spare supply word is zero. The equipment owned and in use is cleared
+  whole, including any part that names no item or beam, and each of the four
+  play-time components is zero. Japanese text, moonwalk and weapon reset start
+  off. These values replace the working profile's, whatever it held. The choice
+  words are the only persistent write for an already-cleared slot [R-choice,
+  R-choice-timing, C-select-fresh, C-fresh-profile, C-fresh-keeps-profile,
   C-select-resumes].
 - checked: oracle (R-choice). Resuming a populated slot is constructed.
 
