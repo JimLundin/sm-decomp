@@ -8,7 +8,7 @@ Companion to [Samus at the start of the intro](samus-intro-entry.md).
 | --- | --- | --- |
 | SamusEntersTheIntro, new file | File select's new-file path at $81:B2CB. See [file select](screens-file-select.decode.md) and [run progress](run-progress.md). | Energy/capacity $09C2/$09C4, missiles/capacity $09C6/$09C8, other supply words $09CA..09D0, $09D4/$09D6, items and beams $09A2..09A8. |
 | SamusEntersTheIntro, setup | $8B:A395 calls $91:E00D before its first long load. $91:E01F clears actor fields, $E111..E11C installs the normal vertical acceleration and $E164..E167 remembers the file's current health. $8B:A3B0..A3B6 lends the missiles. $8B:BC08 keeps the player's bindings and selects the default map. | Selection $09D2 and auto-cancel $0A04. Live setup marker $0A44 and previous energy $0A12. Current/prior/older pose and their facing and movement mirrors $0A1C..0A26. Centre, previous centre and radius $0AF6..0B00 and $0B10..0B16. Vertical acceleration $0B32/$0B34, velocity $0B2C/$0B2E. Protection and knockback $18A8/$18AA. Clip hold/step $0A94/$0A96. Shot cooldown/count $0CCC/$0CCE. |
-| SamusEntersTheIntro, fresh actor | $91:E01F clears $0A02..0E0B, so every movement memory, the energy fraction, the pending loss, the warning, the shot slots with their retained fractions, the count and cooldown start at zero. The cleared knockback direction reads as left in movement's type, the cleared run direction as following the pad, and a zero horizontal speed as pointing right; the spec states both sides (C-fresh-motion), worked from this clear. $91:E12F..E13E sets the current, prior and older pose to 0, standing facing the screen. $91:E147..E150 clears the selection, auto-cancel, protection and knockback timers. | Movement fields per [samus-movement's State](samus-movement.decode.md#state): horizontal speed $0B46.0B48 with $0B4A, dash $0B42.0B44, vertical speed $0B2C..0B36, bounces $0B20, dashing $0B3C, jump held $0AF4. Health per [samus-health](samus-health.decode.md). Shot slots per [weapons-projectiles](weapons-projectiles.decode.md). |
+| SamusEntersTheIntro, fresh actor | $91:E01F clears $0A02..0E0B, so every movement memory, the energy fraction, the pending loss, the warning, the shot slots with their retained fractions, the count and cooldown start at zero. The cleared knockback direction reads as left in movement's type, the cleared run direction as following the pad, and a zero horizontal speed as pointing right; the spec's Gaps state both sides for samus-movement, worked from this clear. $91:E12F..E13E sets the current, prior and older pose to 0, standing facing the screen. $91:E147..E150 clears the selection, auto-cancel, protection and knockback timers. | Movement fields per [samus-movement's State](samus-movement.decode.md#state): horizontal speed $0B46.0B48 with $0B4A, dash $0B42.0B44, vertical speed $0B2C..0B36, bounces $0B20, dashing $0B3C, jump held $0AF4. Health per [samus-health](samus-health.decode.md). Shot slots per [weapons-projectiles](weapons-projectiles.decode.md). |
 | IntroLendsHerEquipment, lend | $8B:A3B0..A3B6 sets the missile capacity and count to 900. $8B:A3C2 calls $8B:BC08, which keeps the seven customisable bindings ($BC20..BC47) and writes the default map ($BC4A..BC71). | Count/capacity $09C6/$09C8, bindings $09B2..09BE, kept bindings $0D82..0D8E. |
 | IntroLendsHerEquipment, return | $8B:B769 calls $8B:BC75, which copies the kept bindings back. $8B:B76C..B76F set the capacity and count to 0, whatever the file held before the lend. The same routine hands on to the flight. | Same words. |
 | SamusEntersTheIntro and IntroLendsHerEquipment, controls | $8B:BC08..BC74 sets the directions and keeps the seven customisable buttons before replacing them. | $09AA..09BE and $0D82..0D8E. Up/Down/Left/Right are the respective directions, Shoot X ($0040), Jump A ($0080), Run B ($8000), Cancel Y ($4000), Select Select ($2000), Aim down L ($0020), Aim up R ($0010). Menu settings such as moonwalk ($09E4) keep their own values. |
@@ -25,14 +25,25 @@ Vectors and the record. R-new-file and R-hand-on take the file as their input: f
 new file at `any-power-on:433` (run-progress's new-file defaults: energy 99 of 99, no other
 supplies, the default map, moonwalk off) and the same file at the hand-on, `any-intro-0568:0`,
 with moonwalk on from the options at movie 519. The reference no longer holds them as constants.
-R-opening-setup projects the fresh motion from `any-intro-0568:1`: horizontal speed
-$0B46.0B48 with its side from $0A1E and $0B4A, dash $0B42.0B44, vertical speed $0B2E.0B2C,
-phase from $0B36 = 0 with movement type 0, bounces $0B20 low byte, dashing $0B3C, following
-the pad $0B4A = 0, seat $0DBA, jump held $0AF4. The getaway, the pose choices, the travels, the
-last drawn jump button, the energy fraction, the pending loss, the warning and the slots'
-fractions have no direct word in the lean record, so C-fresh-motion pins them from the
-original's clear of her State. Her gear ($09A2..09A8) is run-progress's and the file carries it
-past this domain.
+Her gear ($09A2..09A8) is run-progress's and the file carries it past this domain.
+
+**The integrated witness of her creation.** The domain's vectors hold only its State and its
+creation output. Her owners' fresh States are compared at `any-intro-0568:1` (movie 569) and
+held through cut 1,650 (movie 2,218), with the creation as each owner's input:
+
+| Owner | Compared at the witness | Its fresh-state source |
+| --- | --- | --- |
+| this domain's creation | centre $0AF6..0AFC, pose $0A1C/$0A1E, selection $09D2, energy $09C2 and previous energy $0A12 | SamusEntersTheIntro |
+| samus-intro-turns | previous centre $0B10..0B16, prior and older pose $0A20..0A26, radii $0AFE/$0B00 | the creation |
+| samus-appearance | clip hold and step $0A94/$0A96, cannon readiness $0AAA | §1.6 initialization |
+| weapons-projectiles | shot count $0CCE, cooldown $0CCC, live slots $0C2C..0C34 | the reset with zero fractions |
+| samus-movement | horizontal speed $0B46.0B48 with its side from $0A1E and $0B4A, dash $0B42.0B44, vertical speed $0B2E.0B2C, phase ($0B36 = 0 with movement type 0), bounces $0B20 low byte, dashing $0B3C, following the pad ($0B4A = 0), seat $0DBA, jump held $0AF4, push time $18AA | gap (spec's Gaps) |
+| samus-health | protection $18A8 | gap (spec's Gaps) |
+
+The getaway, the pose choices, the travels, the last drawn jump button, the energy fraction,
+the pending loss, the warning, the spent push's side and the slots' fractions have no direct
+word in the lean record. The original's clear of $0A02..0E0B gives them, and the gaps state
+them for their owners to pin with their own vectors.
 
 A lend with Samus already created (C-lend-again) can't happen in the original, whose intro
 lends once. The rule keeps the player's map kept by the first lend, as game's `Actors::equip`
@@ -48,11 +59,14 @@ already uses the default bindings, and moonwalk is on from movie 519.
 
 The code this round replaces is in `crates/game/src/production/played/`:
 
-- `intro_rooms.rs` `Actor::enter`: the fresh hidden actor. It calls `start::fresh_at((0, 0))`
-  and `start::new_file_health`, which the new-game round (#995 item 7) also reads, so the
-  integrator keeps those two for Ceres until that round and stops calling them here.
-  It also builds `weapons_projectiles::State::reset` with zero fractions and the carry
-  (missiles, selection none, previous centre, prior and older pose, radii zero, demo pad).
+- `intro_rooms.rs` `Actor::enter`: the fresh hidden actor. The model now reports only her
+  creation. The integrator builds the actor from it with the owners' initializers that exist:
+  `start::fresh_at` at the creation's centre and pose (movement and figure),
+  `samus_appearance::AppearanceState::INITIAL`, `start::new_file_health` with the creation's
+  energy, and `weapons_projectiles::State::reset` with zero fractions; the carry takes the
+  creation's centre, pose, selection and radii. `fresh_at` and `new_file_health` are the
+  movement and health gaps' current stand-ins, also read by the new-game round (#995 item 7);
+  they move to their owners when those gaps are filed and closed.
 - `front_end/intro_actor.rs` `intro_buttons`: the default map, now the
   IntroLendsHerEquipment parameter.
 - `front_end/intro_actor.rs` `Actors::equip`: the lend creates the actor when there is none
@@ -110,20 +124,20 @@ next completed fight cut at 2,221 needs the ongoing demo and encounter turn.
 ## Reference results
 
 The local reference (`$TEMP/collab/samus-intro-entry-1002/entry_reference.py`, run with
-`reference.log` beside it) takes the new-file result as its starting point and plays the actor
-setup, the lend, the hidden carry and the return. Its inputs are the menu's moonwalk change,
-the work frame's start at cut 1, the lend and the return. It decodes the observed actor
-independently at each cut. The room check uses the imported room and existing room-turn rules
-with this same actor; the two later cuts supply the expected output. The comparison adds
-capacity and cannon readiness to the existing 15-field room comparison.
+`reference-1002b.log` beside it) has two parts. The domain part plays this spec alone: the
+file, the lend with its creation output, frames with neither input, and the return; it is
+what the vectors check. The integrated part builds her owners' fresh States from the creation
+(the citations and the gaps) and compares them with the record at each opening cut, as the
+integrated witness above describes. The room check uses the imported room and existing
+room-turn rules with that actor; the two later cuts supply the expected output.
 
 | Check | Agreement | Held State |
 | --- | --- | --- |
 | Power-on new-file supplies and settings, movie 433 to 568 | 136 of 136 | |
 | Opening setup and hidden carry, movie 569 to 2,218 | 1,650 of 1,650, including 146 unfinished cuts | 0 of 1,650 |
 | Fight setup and first turn, movie 2,219 and 2,220 | 2 of 2, 17 fields each | 0 of 2 |
-| Return and the flight after it, movie 7,512 to 8,314 | 803 of 803, 10 fields each | 0 of 803 |
-| Recorded, constructed and adjusted vectors | 16 of 16 | |
+| Return and the flight after it, movie 7,512 to 8,314 | 803 of 803, 8 fields each | 0 of 803 |
+| Recorded, constructed and adjusted vectors | 15 of 15 | |
 
 Delaying setup until the opening frame finishes, omitting capacity, and initializing
 her standing all fail at cut 569. Advancing the clip or cannon while hidden fails at
