@@ -113,7 +113,6 @@
 
 ["crates/game/src/production/played/intro_rooms.rs"]
 "impl Content::fn dimensions" = { "2" = 1 }
-"struct Mirror" = { "2" = 1 }
 
 ["crates/game/src/production/played/landing_site.rs"]
 "fn setup_display" = { "9" = 1 }

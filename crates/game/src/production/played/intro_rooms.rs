@@ -12,9 +12,10 @@ use data::assets::intro::{IntroRoom, RoomCells};
 use data::level::slope::Slopes;
 use interface_hud::{Ammo, SelectableItem, Selection};
 use samus_appearance::{Figure, Instruction, Playhead, Step};
-use types::intro_rooms::{self, IntroActor, RoomStart};
+use types::intro_rooms::{self, CollisionGrid, IntroActor, IntroRoomContent, RoomStart};
 use types::save_files::SelectedWeapon;
 use types::{Buttons, Pair, Parity, Pose, Position, Px, World};
+use world_intro_rooms::RoomCue;
 
 /// The room installer's fixed catalogue rule.
 pub const RULE: &str = "world-intro-rooms/ShowIntroRoom";
@@ -40,18 +41,24 @@ impl Start {
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Room {
     content: IntroRoom,
+    opened: IntroRoomContent,
     world: MovementWorld,
 }
 
 impl Room {
     fn new(content: IntroRoom, slopes: &Slopes) -> Result<Self, Fault> {
+        let opened = content.content().ok_or(Fault::Layout)?;
         let width = content.size.columns;
         let kinds: Vec<_> = content.cells.iter().map(|block| block.kind).collect();
         let (blocks, lets_through) = room_loading::blocks(&kinds, width, slopes, |_| false)
             .map_err(|fault| Fault::Samus(super::Fault::Load(fault)))?;
         let world = MovementWorld::new(width, blocks, lets_through, Vec::new(), Boundary::Solid)
             .map_err(|_| Fault::Layout)?;
-        Ok(Self { content, world })
+        Ok(Self {
+            content,
+            opened,
+            world,
+        })
     }
 }
 
@@ -95,29 +102,13 @@ impl Content {
     }
 }
 
-pub use data::assets::intro::BACKED_CELLS;
+/// The saved representation of the room's collision grid.
+pub struct GridPin;
 
-/// The platform's full backed room image at the intro join.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
-pub struct Mirror {
-    /// Logical grid dimensions.
-    pub dimensions: [u16; 2],
-    /// Cell words, including the retained tail.
-    pub cells: Box<[u16; BACKED_CELLS]>,
-    /// Per-cell marks independent of the loaded words.
-    pub marks: Box<[u8; BACKED_CELLS]>,
-}
-
-impl Mirror {
-    fn install(&mut self, start: Start, content: &Content) {
-        self.dimensions = content.dimensions(start);
-        for (word, cell) in self.cells.iter_mut().zip(content.populated(start)) {
-            *word = cell.word();
-        }
-        if start == Start::Fight {
-            self.marks.fill(0);
-        }
-    }
+impl Pinned for GridPin {
+    type State = CollisionGrid;
+    const NAME: &'static str = "intro-room-grid";
+    const SHAPE: u64 = 0x33cb_5c44_fee6_49b6;
 }
 
 const STANDING_LEFT: Pose = Pose {
@@ -255,7 +246,7 @@ pub struct State {
     /// State from the opening or from the previous room.
     pub actor: Actor,
     /// If provided by the platform, the complete backed grid.
-    pub mirror: Option<Mirror>,
+    pub grid: Option<Model<GridPin>>,
     phase: Option<Phase>,
 }
 
@@ -285,10 +276,10 @@ pub enum Fault {
 impl State {
     /// Carry the actor owners into the intro's room scheduler.
     #[must_use]
-    pub const fn new(actor: Actor, mirror: Option<Mirror>) -> Self {
+    pub const fn new(actor: Actor, grid: Option<Model<GridPin>>) -> Self {
         Self {
             actor,
-            mirror,
+            grid,
             phase: None,
         }
     }
@@ -322,6 +313,7 @@ impl State {
             return Err(Fault::Order);
         }
 
+        let room_start = start.room_start();
         let actor = &mut self.actor;
         let mut placed = IntroActor {
             centre: actor.samus.movement.0.position,
@@ -332,7 +324,7 @@ impl State {
                 pressed: actor.carry.0.demo.pressed,
             },
         };
-        world_intro_rooms::place_samus_in_intro_room(&mut placed, start.room_start());
+        world_intro_rooms::place_samus_in_intro_room(&mut placed, room_start);
         let selection = selection(placed.selection).ok_or(Fault::Selection)?;
         actor.stand_left(appearance)?;
         actor.samus.movement.0.position = placed.centre;
@@ -342,11 +334,24 @@ impl State {
             held: placed.pad.held,
             pressed: placed.pad.pressed,
         };
-        if let Some(mirror) = &mut self.mirror {
-            mirror.install(start, content);
+        if let Some(grid) = &mut self.grid {
+            world_intro_rooms::show_intro_room(
+                &mut grid.0,
+                RoomCue::Opens {
+                    start: room_start,
+                    content: &content.room(start).opened,
+                },
+            );
         }
         self.phase = Some(Phase::Pending(start));
         Ok(())
+    }
+
+    /// Keep the room as it is on a room turn or a cut without a start.
+    fn continues(&mut self) {
+        if let Some(grid) = &mut self.grid {
+            world_intro_rooms::show_intro_room(&mut grid.0, RoomCue::Continues);
+        }
     }
 
     /// Play the single admitted quiet turn after setup. The caller supplies the live frame
@@ -597,6 +602,7 @@ pub(crate) fn validate_pins() -> Result<(), canonical::model::Unpinned> {
     use crate::state::owned::{AppearancePin, MovementPin};
     use canonical::model::pin_holds;
     pin_holds::<CarryPin>()
+        .and_then(|()| pin_holds::<GridPin>())
         .and_then(|()| pin_holds::<HealthPin>())
         .and_then(|()| pin_holds::<PowerPin>())
         .and_then(|()| pin_holds::<MovementPin>())
@@ -616,6 +622,8 @@ impl Scoped {
         if let Some(start) = input.start {
             self.rooms
                 .start(start, &content.rooms, &content.appearance)?;
+        } else {
+            self.rooms.continues();
         }
         if !input.finished {
             return Ok(None);
@@ -647,51 +655,6 @@ impl Scoped {
 
 #[cfg(test)]
 mod tests {
-    use super::{BACKED_CELLS, Content, IntroRoom, Mirror, RoomCells, Slopes, Start};
-    use data::assets::intro::GridSize;
-    use data::level::Block;
-
-    #[test]
-    fn each_room_keeps_the_tail_and_only_the_fight_clears_marks() {
-        let content = Content::new(
-            RoomCells {
-                fight: IntroRoom {
-                    size: GridSize {
-                        columns: 16,
-                        rows: 16,
-                    },
-                    cells: vec![Block::new(1, 0); 16 * 14],
-                },
-                discovery: IntroRoom {
-                    size: GridSize {
-                        columns: 32,
-                        rows: 16,
-                    },
-                    cells: vec![Block::new(2, 0); 32 * 12],
-                },
-            },
-            &Slopes::default(),
-        )
-        .unwrap();
-
-        for (start, height, word, mark) in [(Start::Fight, 14, 1, 0), (Start::Discovery, 12, 2, 7)]
-        {
-            let mut mirror = Mirror {
-                dimensions: [0; 2],
-                cells: Box::new([9; BACKED_CELLS]),
-                marks: Box::new([7; BACKED_CELLS]),
-            };
-            mirror.install(start, &content);
-            let [width, logical_rows] = mirror.dimensions;
-            assert_eq!(logical_rows, 16);
-            let (populated, tail) = mirror.cells.split_at(usize::from(width) * height);
-            assert_eq!(populated.len(), content.populated(start).len());
-            assert!(populated.iter().all(|&cell| cell == word));
-            assert!(tail.iter().all(|&cell| cell == 9));
-            assert!(mirror.marks.iter().all(|&actual| actual == mark));
-        }
-    }
-
     #[test]
     fn intro_room_state_pins_hold() {
         assert_eq!(super::validate_pins(), Ok(()));
