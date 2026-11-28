@@ -62,6 +62,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
             mini_map_turned_on: exports.report.minimap_on,
             new_area: NewArea::SameArea,
             dropped: Dropped::Nothing,
+            doors_draw: doors_draw(&exports.report),
         });
         if exports.report.finishing == Finishing::Finished {
             clock.count.0 = clock.count.0.wrapping_add(1);
@@ -287,5 +288,13 @@ fn check(cut: u64, field: &str, same: bool) -> Result<(), Outcome> {
             cut,
             field: field.to_owned(),
         })
+    }
+}
+
+/// What the doors draw on a step of a passage, as the HUD reads it.
+fn doors_draw(report: &world_doors::Report) -> interface_hud::PassageDraws {
+    interface_hud::PassageDraws {
+        sprites: report.runs[world_doors::Activity::Drawn],
+        countdown: report.runs[world_doors::Activity::Timer],
     }
 }

@@ -1,12 +1,11 @@
 //! Assemble the HUD owner's timer output and keep its queued room picture until NMI.
 use super::Fault;
-use crate::exact::countdown;
+use crate::production::hud::CountdownFigures;
 use crate::state::video::{BgMode, Brightness, Layer, NmiBatch, Registers, Video, VramWord};
 use canonical::Canonical;
 use data::assets::countdown::Figures;
 use interface_hud::CountdownPicture;
 use types::ceres_blackout::{BlackoutLight, PreparedPicture, TimerSprite};
-use types::sprite_budget::Placing;
 
 /// The rotating overlay's queued low-byte writes. E2 preserves the tile graphics in the high lane.
 #[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,19 +36,17 @@ pub(super) fn draw(
     figures: &Figures,
     picture: CountdownPicture,
 ) -> Result<PreparedPicture, Fault> {
-    let CountdownPicture::Shown { place, time } = picture else {
-        return Err(Fault::Timer);
-    };
-    let draw = countdown::sprites(figures, place, time).ok_or(Fault::Picture)?;
+    let (count, draw) = CountdownFigures::new(figures)
+        .map_err(|_| Fault::Picture)?
+        .sprites(picture)
+        .ok_or(Fault::Timer)?;
     for (i, _) in draw.pieces.iter().enumerate() {
         if let Some(high) = batch.oam.high.get_mut(i / 4) {
             *high &= !(3 << ((i % 4).wrapping_mul(2)));
         }
     }
     batch.restart_sprites();
-    batch
-        .draw_sprites(Placing::Wrapping, &draw)
-        .map_err(Fault::Sprites)?;
+    batch.draw_counted(count, &draw).map_err(Fault::Sprites)?;
     Ok(PreparedPicture {
         timer_sprites: draw
             .pieces

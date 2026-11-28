@@ -290,25 +290,15 @@ fn assert_clock_sprite(
     clock: interface_hud::BegunCountdown,
     expected_draw: bool,
 ) {
-    let draw =
-        game::exact::countdown::sprites(figures, clock.place.whole_pixels(), clock.time_left)
-            .unwrap();
-    let mut batch = game::state::video::NmiBatch::default();
-    batch
-        .draw_sprites(types::sprite_budget::Placing::Wrapping, &draw)
-        .unwrap();
+    let (batch, pieces_drawn) = crate::replay::hud::countdown_drawn(figures, clock).unwrap();
     assert_eq!(
-        contains_sprite_draw(
-            record.wram.get(SHADOW_OAM).unwrap(),
-            &batch,
-            draw.pieces.len(),
-        ),
+        contains_sprite_draw(record.wram.get(SHADOW_OAM).unwrap(), &batch, pieces_drawn,),
         expected_draw,
         "native clock shadow OAM at cut {}",
         record.index
     );
     assert_eq!(
-        contains_sprite_draw(&record.oam, &batch, draw.pieces.len()),
+        contains_sprite_draw(&record.oam, &batch, pieces_drawn),
         expected_draw,
         "native physical clock OAM at cut {}",
         record.index

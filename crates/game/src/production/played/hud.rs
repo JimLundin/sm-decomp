@@ -7,10 +7,11 @@ use crate::production::ridley;
 use boss_ceres_ridley::RidleyPlacing;
 use interface_hud::{
     Ammunition, CancelButton, Controls, Countdown, CountdownInputs, CountdownRuns, Dropped, Energy,
-    FinishedFrames, FrameInputs, FrameOutputs, MiniMapInputs, Mute, NewArea, OutOfPlayInputs,
-    Reserve, SelectButton, StartTime, Status, StockAtStart,
+    FinishedFrames, FrameInputs, FrameOutputs, MiniMapInputs, MovedBy, Mute, NewArea,
+    OutOfPlayInputs, PassageDraws, Reserve, SelectButton, StartTime, Status, StockAtStart,
 };
 use types::{Action, Facing, Pair, Parts};
+use world_doors::Activity;
 
 /// What a frame of play brings the HUD from owners outside this loop.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,14 +32,6 @@ pub struct HudFrame {
     pub countdown: CountdownRuns,
     /// The escape's scene starts the countdown this frame at this time, or not.
     pub countdown_starts: Option<StartTime>,
-}
-
-impl HudFrame {
-    pub(super) const fn during_elevator(mut self) -> Self {
-        self.countdown = CountdownRuns::PresentationOnly;
-        self.buttons = (SelectButton::NotPressed, CancelButton::NotPressed);
-        self
-    }
 }
 
 /// Whether an escape countdown has begun in `hud`: the doors read it to draw the countdown
@@ -75,6 +68,7 @@ impl super::State {
     pub fn locked_hud(
         &self,
         content: &Content,
+        rules: &Rules,
         frame: &HudFrame,
     ) -> (
         crate::production::blackout::LockedHud,
@@ -85,6 +79,7 @@ impl super::State {
             &self.hud,
             self.frame.count.0,
             (content.hud, content.map.clone(), self.passage.map_room),
+            (rules.hud.clone(), facing(self.samus.movement.0.pose.facing)),
             Pair {
                 x: centre.x.pixel().0,
                 y: centre.y.pixel().0,
@@ -116,11 +111,15 @@ impl super::State {
 }
 
 /// What a passage's frame brings the HUD's step outside play.
-pub(super) const fn out_of_play(report: &world_doors::Report) -> OutOfPlayInputs<'_> {
+pub(super) fn out_of_play(report: &world_doors::Report) -> OutOfPlayInputs<'_> {
     OutOfPlayInputs {
         mini_map_turned_on: report.minimap_on,
         new_area: NewArea::SameArea,
         dropped: Dropped::Nothing,
+        doors_draw: PassageDraws {
+            sprites: report.runs[Activity::Drawn],
+            countdown: report.runs[Activity::Timer],
+        },
     }
 }
 
@@ -138,11 +137,15 @@ fn hud_inputs<'a>(
     FrameInputs {
         frame: state.frame.count,
         stock_at_start: hud.stock_at_start,
+        moved_by: if state.elevator_locked() {
+            MovedBy::Elevator
+        } else {
+            MovedBy::Player
+        },
         controls: Controls {
             select,
             cancel,
-            // The player controls her in this loop, so only facing the screen stops a switch.
-            can_switch: pose.facing != Facing::Screen,
+            facing: facing(state.samus.movement.0.pose.facing),
         },
         mini_map: MiniMapInputs {
             runs: true,
@@ -194,6 +197,14 @@ fn hud_inputs<'a>(
             // The count as the last frame left it: this frame's isn't counted yet.
             finished: FinishedFrames(state.frame.finished_frames),
         },
+    }
+}
+
+/// Her pose's facing, as the HUD's switch reads it.
+pub(super) const fn facing(facing: Facing) -> interface_hud::Facing {
+    match facing {
+        Facing::Screen => interface_hud::Facing::Screen,
+        Facing::Left | Facing::Right => interface_hud::Facing::Away,
     }
 }
 

@@ -332,6 +332,10 @@ mod owned_standing {
             &Model(crate::replay::hud::decode_state(wram)?),
             crate::replay::hud::frame_count(wram)?.0,
             (assets.pictures, map, map_room),
+            (
+                interface_hud::Rules::reference(),
+                crate::replay::hud::facing(wram)?,
+            ),
             types::Pair {
                 x: position.x.pixel().0,
                 y: position.y.pixel().0,

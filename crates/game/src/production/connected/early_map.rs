@@ -4,8 +4,9 @@ use super::Fault;
 use crate::production::hud::HudPin;
 use canonical::{Canonical, model::Model};
 use interface_hud::{
-    CancelButton, Controls, CountdownInputs, Dropped, FrameCount, FrameInputs, HerMap, HudPictures,
-    MiniMapInputs, MiniMapPower, Mute, Room, Rules, SelectButton, Selection, Status, StockAtStart,
+    CancelButton, Controls, CountdownInputs, Dropped, Facing, FrameCount, FrameInputs, HerMap,
+    HudPictures, MiniMapInputs, MiniMapPower, MovedBy, Mute, Room, Rules, SelectButton, Selection,
+    Status, StockAtStart,
 };
 use types::Parts;
 
@@ -20,8 +21,10 @@ pub struct Inputs<'a> {
     pub frame: FrameCount,
     /// Item select and item cancel this frame.
     pub controls: (SelectButton, CancelButton),
-    /// Whether the controls may switch the item.
-    pub can_switch: bool,
+    /// Who moves her as the frame begins.
+    pub moved_by: MovedBy,
+    /// Which way she faces as the frame begins.
+    pub facing: Facing,
     /// Her stock as the frame begins.
     pub stock_at_start: StockAtStart,
     /// What the status bar draws, as the frame ends.
@@ -71,10 +74,11 @@ impl State {
                 &FrameInputs {
                     frame: input.frame,
                     stock_at_start: input.stock_at_start,
+                    moved_by: input.moved_by,
                     controls: Controls {
                         select: input.controls.0,
                         cancel: input.controls.1,
-                        can_switch: input.can_switch,
+                        facing: input.facing,
                     },
                     mini_map: MiniMapInputs {
                         runs: true,

@@ -52,9 +52,32 @@ impl NmiBatch {
     /// [`Refusal`] when the model refuses a draw or the encoder can't write a placement; the
     /// frame's sprites and the slots used stay as they were.
     pub fn draw_sprites(&mut self, placing: Placing, draw: &SpriteDraw) -> Result<(), Refusal> {
+        self.place_draws(&runs(placing, &draw.pieces)?)
+    }
+
+    /// Place `sprites`' pieces as the one draw `draw` a producer's model gives, in order, and
+    /// write each where the budget places it.
+    ///
+    /// # Errors
+    /// [`Refusal::Pieces`] when the draw doesn't count the pieces given, and [`Refusal`] when
+    /// the model refuses it or the encoder can't write a placement; the frame's sprites and the
+    /// slots used stay as they were.
+    pub fn draw_counted(&mut self, draw: Draw, sprites: &SpriteDraw) -> Result<(), Refusal> {
+        let count = match draw {
+            Draw::Wrapping(count) | Draw::Capped(count) => usize::from(count.0),
+            Draw::Lone => 1,
+        };
+        if count != sprites.pieces.len() {
+            return Err(Refusal::Pieces);
+        }
+        self.place_draws(&[(draw, sprites.pieces.as_slice())])
+    }
+
+    /// Place each of `requests`, in order, and write each piece where the model places it.
+    fn place_draws(&mut self, requests: &[(Draw, &[SpritePiece])]) -> Result<(), Refusal> {
         let mut used = self.sprites.0;
-        let mut placed = Vec::with_capacity(draw.pieces.len());
-        for (run, pieces) in runs(placing, &draw.pieces)? {
+        let mut placed = Vec::new();
+        for &(run, pieces) in requests {
             let drawn = game_sprite_budget::draw(Rules::REFERENCE, &mut used, run)
                 .map_err(|PastTheReach| Refusal::PastTheReach)?;
             placed.extend(pieces.iter().zip(drawn.placements));

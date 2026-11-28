@@ -435,11 +435,6 @@ impl State {
             .then(|| samus_picture::draw_facts(inputs));
         let body = self.ordinary_fight_body(&her, health, camera.position(), draw_at, content)?;
         let hud = warning::countdown_input(hud, enemies.warning.as_ref())?;
-        let hud = if self.elevator_locked() {
-            hud.during_elevator()
-        } else {
-            hud
-        };
         let (hud_state, hud_outputs) = self.hud_frame(
             &hud,
             &samus,
@@ -701,14 +696,11 @@ impl State {
         moved.position = her;
         let last_draw_jump = self.passage_jump(&mut moved, inputs, passing, &exports.report);
         let pad_and_cover = self.passage_pad(&mut moved, &exports.report, rules);
+        let out_of_play = hud::out_of_play(&exports.report);
+        let countdown = self.hud.0.countdown.passage_picture(out_of_play.doors_draw);
         let clock_picture = self
             .clock_picture
-            .passage(
-                content.clock_figures.as_ref(),
-                self.hud.0.countdown,
-                exports.report.runs[Activity::Timer],
-                passing,
-            )
+            .passage(content.clock_figures.as_ref(), countdown, passing)
             .ok_or(Fault::Hud)?;
         let mut loaded = self.load_passage_contents(
             &exports.report,
@@ -740,7 +732,8 @@ impl State {
         self.prepare_room_palette(passing.publishes);
         self.frame = self.frame.after(exports.report.finishing, random);
         self.clock_picture = clock_picture;
-        self.hud.0.out_of_play(&hud::out_of_play(&exports.report));
+        // The step leaves the countdown as it stands, so its picture is the one drawn above.
+        self.hud.0.out_of_play(&out_of_play);
         self.finish_passage(&exports, loaded, passing, content);
         Ok(Outputs {
             serviced_vram: Vec::new(),

@@ -3,11 +3,11 @@
 use super::{Content, Fault};
 use crate::commit::VRAM_CHANNEL;
 use crate::exact::art::planar_4bpp;
-use crate::exact::countdown;
 use crate::exact::direct_dma::Transfer;
 use crate::exact::tilemap::TileQueue;
 use crate::intent::{OverlayRows, SpriteDraw, TileWrite};
 use crate::production::blackout::Platform;
+use crate::production::hud::CountdownFigures;
 use crate::production::{blackout, hud};
 use crate::state::video::{
     BBusRegister, DmaChannel, DmaControl, NmiBatch, TilemapEntry, VRAM_WORDS, Video, VramSource,
@@ -249,12 +249,13 @@ impl RoomVideo {
         let mut batch = self.video.batch.clone();
         batch.restart_sprites();
         batch.clear_high_oam();
-        if let CountdownPicture::Shown { place, time } = sprites.timer {
+        if let CountdownPicture::Shown { .. } = sprites.timer {
             let figures = content.clock_figures.as_ref().ok_or(Fault::Hud)?;
-            let timer = countdown::sprites(figures, place, time).ok_or(Fault::Hud)?;
-            batch
-                .draw_sprites(Placing::Wrapping, &timer)
-                .map_err(Fault::Sprites)?;
+            let (count, timer) = CountdownFigures::new(figures)
+                .map_err(|_| Fault::Hud)?
+                .sprites(sprites.timer)
+                .ok_or(Fault::Hud)?;
+            batch.draw_counted(count, &timer).map_err(Fault::Sprites)?;
         }
         for figure in sprites.effects {
             effects.draw(&mut batch, figure)?;

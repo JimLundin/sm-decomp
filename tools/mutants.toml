@@ -236,8 +236,8 @@ name = "health-tail-impact-not-delivered"
 rule = "samus-health/TailHit"
 responsibility = "health"
 file = "crates/game/src/production/health_tail.rs"
-before = '''let health = self.health.0.play_frame(frame.tail, &rules);'''
-after = '''let health = self.health.0.play_frame(Impact::Absent, &rules);'''
+before = '''let health = self.health.0.play_frame(frame.tail, &rules.health);'''
+after = '''let health = self.health.0.play_frame(Impact::Absent, &rules.health);'''
 case = "health/ceres-tail-drawing-gauge"
 
 [[fault]]
@@ -253,8 +253,8 @@ name = "health-tail-gauge-reads-energy-before-the-frame"
 rule = "interface-hud/EnergyGauge"
 responsibility = "health"
 file = "crates/game/src/production/health_tail.rs"
-before = '''let hud = self.hud_frame(content, &frame.hud, energy)?;'''
-after = '''let hud = self.hud_frame(content, &frame.hud, self.health.0.energy.whole.get())?;'''
+before = '''let hud = self.hud_frame(content, &rules.hud, &frame.hud, energy)?;'''
+after = '''let hud = self.hud_frame(content, &rules.hud, &frame.hud, self.health.0.energy.whole.get())?;'''
 case = "health/ceres-tail-drawing-gauge"
 
 [[fault]]
@@ -1525,8 +1525,8 @@ name = "blackout-counts-during-wait"
 rule = "screens-blackout/PlatformWait"
 responsibility = "blackout"
 file = "crates/game/src/production/blackout.rs"
-before = '''CountdownRuns::PresentationOnly'''
-after = '''CountdownRuns::MaintainCountdown'''
+before = '''        | BlackoutPhase::Dispatched(_) => MovedBy::Elevator,'''
+after = '''        | BlackoutPhase::Dispatched(_) => MovedBy::Player,'''
 case = "blackout/elevator-through-dispatch"
 
 [[fault]]
@@ -1846,7 +1846,7 @@ rule = "boss-ceres-ridley/WarningEnds"
 responsibility = "played"
 file = "crates/game/src/production/played/clock_picture.rs"
 before = "        if timing.publishes {"
-after = "        if timing.publishes && draws {"
+after = "        if timing.publishes && matches!(picture, CountdownPicture::Shown { .. }) {"
 case = "played chain-any-0006-E0B5 0 3149"
 
 [[fault]]

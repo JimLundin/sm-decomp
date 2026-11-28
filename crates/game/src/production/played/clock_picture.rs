@@ -2,10 +2,10 @@
 
 use canonical::Canonical;
 use data::assets::countdown::Figures;
-use interface_hud::{Countdown, CountdownPicture};
+use interface_hud::CountdownPicture;
 
+use crate::production::hud::CountdownFigures;
 use crate::state::video::NmiBatch;
-use types::sprite_budget::Placing;
 
 /// Timer sprites in OAM order. Each piece carries four low bytes and its two high bits.
 #[derive(Canonical, Clone, Debug, Default, PartialEq, Eq)]
@@ -31,21 +31,30 @@ impl ClockPicture {
         Some(drawn)
     }
 
+    /// Spec: `CountdownShown`, `CountdownLayout`. Prepare `picture`: a shown countdown is drawn
+    /// anew, an absent one leaves no timer sprites, and one kept leaves the prepared sprites as
+    /// they are.
     pub(super) fn prepare(
         &mut self,
         figures: Option<&Figures>,
         picture: CountdownPicture,
     ) -> Option<()> {
-        self.prepared = match (figures, picture) {
-            (Some(figures), CountdownPicture::Shown { place, time }) => {
-                let draw = crate::exact::countdown::sprites(figures, place, time)?;
+        if picture == CountdownPicture::Kept {
+            return Some(());
+        }
+        let drawn = match figures {
+            Some(figures) => CountdownFigures::new(figures).ok()?.sprites(picture),
+            None => None,
+        };
+        self.prepared = match drawn {
+            Some((draw, sprites)) => {
                 let mut batch = NmiBatch::default();
-                batch.draw_sprites(Placing::Wrapping, &draw).ok()?;
+                batch.draw_counted(draw, &sprites).ok()?;
                 batch
                     .oam
                     .low
                     .iter()
-                    .take(draw.pieces.len())
+                    .take(sprites.pieces.len())
                     .enumerate()
                     .map(|(i, entry)| {
                         let high = (batch.oam.high.get(i / 4).copied().unwrap_or_default()
@@ -55,40 +64,28 @@ impl ClockPicture {
                     })
                     .collect()
             }
-            _ => Vec::new(),
+            None => Vec::new(),
         };
         Some(())
     }
 
+    /// A step outside play: `picture` is the HUD's for the step, by what the doors draw.
     pub(super) fn passage(
         &self,
         figures: Option<&Figures>,
-        countdown: Countdown,
-        draws: bool,
+        picture: CountdownPicture,
         timing: &super::Passing,
     ) -> Option<Self> {
-        let mut picture = self.clone();
-        if timing.work_done || draws {
-            picture.prepare(figures, held_picture(countdown, draws))?;
-        }
+        let mut drawn = self.clone();
+        drawn.prepare(figures, picture)?;
         if timing.publishes {
-            picture.publish();
+            drawn.publish();
         }
-        Some(picture)
+        Some(drawn)
     }
 
     pub(super) fn publish(&mut self) {
         self.published.clone_from(&self.prepared);
-    }
-}
-
-pub(super) const fn held_picture(countdown: Countdown, draws: bool) -> CountdownPicture {
-    match countdown {
-        Countdown::Begun(clock) if draws => CountdownPicture::Shown {
-            place: clock.place.whole_pixels(),
-            time: clock.time_left,
-        },
-        Countdown::Dormant | Countdown::Begun(_) => CountdownPicture::Absent,
     }
 }
 
@@ -116,7 +113,7 @@ mod tests {
             digits: core::array::from_fn(|i| digit(u16::try_from(i).unwrap())),
         };
         let picture = |seconds| CountdownPicture::Shown {
-            place: Pair { x: 128, y: 32 },
+            place: interface_hud::PicturePlace::new(Pair { x: 128, y: 48 }).unwrap(),
             time: TimeLeft::new(0, seconds, 0).unwrap(),
         };
         let mut direct = ClockPicture::default();

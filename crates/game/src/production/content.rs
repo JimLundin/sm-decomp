@@ -151,7 +151,7 @@ pub enum ProductionRules {
     /// Complete parameters for every connected selected owner.
     Connected(Box<super::connected::Rules>),
     /// Scoped current Health rules.
-    HealthTail(samus_health::Rules),
+    HealthTail(Box<super::health_tail::Rules>),
     /// The existing movement model's complete rules.
     Movement(samus_movement::Rules),
     /// Existing Movement rules; the Contact owner uses fixed transport rules.
