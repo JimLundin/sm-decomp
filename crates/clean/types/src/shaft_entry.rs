@@ -90,7 +90,8 @@ pub struct RoomView {
     pub rotation: RotationSeed,
 }
 
-/// Spec: `ShaftDoorSeals`. A cell's kind as the room grid holds it.
+/// Spec: `ShaftDoorSeals`. A cell's kind as the room grid holds it. The grid has more kinds
+/// than the three this domain names; every other one passes through as the caller gave it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CellKind {
     /// Open to her motion.
@@ -99,7 +100,14 @@ pub enum CellKind {
     Door,
     /// Solid to her motion.
     Solid,
+    /// Any other kind the room grid holds, carried unread.
+    Other(OtherCellKind),
 }
+
+/// Spec: `ShaftDoorSeals`. A kind of cell this domain doesn't name, as an opaque value the
+/// caller supplies and gets back unchanged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OtherCellKind(pub u16);
 
 /// Spec: `ShaftDoorSeals`. The number a cell carries alongside its kind, which the kind's own
 /// rules read.
