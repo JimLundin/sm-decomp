@@ -5,7 +5,7 @@ use super::{compare::Observation, data_failure, result::Outcome};
 use data::pose::animation::{AnimationDelays, AnimationFrame, RunPaces};
 use data::pose::{MovementType, PoseId, Poses};
 use data::rom::Rom;
-use game::production::{AppearanceContent, FigureClip};
+use game::production::AppearanceContent;
 use game::samus_appearance_bridge::{Clips, Imported};
 use samus_appearance::{
     Activity, Animation, AppearanceState, CannonDelay, Charge, ChargeGlowPosition, ColourSequences,
@@ -49,18 +49,8 @@ impl Content {
 pub(super) fn production_content(rom: &Rom, clips: &Clips) -> Result<AppearanceContent, Outcome> {
     let palettes = import::samus::palettes::import(rom.lorom())
         .map_err(|_| data_failure(None, "her palettes content"))?;
-    let pulse = game::production::pulse_colours(&palettes)
-        .ok_or_else(|| data_failure(None, "her hurt pulse colours"))?;
-    let figures = clips
-        .poses()
-        .iter()
-        .map(|entry| FigureClip {
-            figure: entry.figure,
-            clip: entry.clip.clone(),
-        })
-        .collect();
-    AppearanceContent::new(figures, clips.paces().clone(), pulse)
-        .map_err(|_| data_failure(None, "animation content relation"))
+    AppearanceContent::import(clips, &palettes)
+        .ok_or_else(|| data_failure(None, "animation content relation"))
 }
 
 fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {

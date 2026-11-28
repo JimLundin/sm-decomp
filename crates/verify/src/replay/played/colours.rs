@@ -3,7 +3,7 @@
 use crate::replay::compare::Observation;
 use crate::replay::data_failure;
 use crate::replay::result::Outcome;
-use world_doors::{ColourGroup, Palette};
+use world_doors::Palette;
 
 /// The screen's colours as they stand, and the colours a fade heads for.
 const SCREEN_COLOURS: usize = 0xc000;
@@ -14,18 +14,6 @@ pub(super) fn palette(wram: &[u8]) -> Result<Palette, Outcome> {
     Ok(Palette {
         screen: colours(wram, SCREEN_COLOURS)?,
         goal: colours(wram, GOAL_COLOURS)?,
-    })
-}
-
-/// The doors' colour groups, by colour index: which colours the passage lights, which belong
-/// to the HUD's icons, the escape timer and the visor, and the rest.
-pub(super) fn groups() -> [ColourGroup; world_doors::COLOURS] {
-    std::array::from_fn(|index| match index {
-        9 | 10 | 13 | 14 | 17..=19 | 29 => ColourGroup::Lit,
-        20..=23 | 28 => ColourGroup::Icon,
-        209 | 210 | 212 | 221 => ColourGroup::Timer,
-        196 => ColourGroup::Visor,
-        _ => ColourGroup::Other,
     })
 }
 

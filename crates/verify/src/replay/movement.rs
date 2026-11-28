@@ -7,10 +7,10 @@ use data::assets::samus::map;
 use data::level::BlockKind;
 use data::level::slope::Slopes;
 use data::pose::animation::{AnimationDelays, AnimationFrame, RunPaces};
-use data::pose::{PoseId, Poses, Shot, ShotDirection};
+use data::pose::{PoseId, Poses};
 use data::rom::Rom;
+use game::production::MovementContent;
 use game::production::world::{Boundary, MovementWorld};
-use game::production::{MovementContent, PoseContent};
 use samus_movement::{
     Bounces, Carry, Choices, Dashing, FrameBefore, JumpHeld, Knockback, Phase, Push, PushFrames,
     Run, Samus, Seat, Vertical,
@@ -52,23 +52,7 @@ impl Content {
             .map_err(|_| data_failure(None, "animation pace content"))?;
         let clips = game::samus_appearance_bridge::Clips::import(&delays, &paces)
             .map_err(|_| data_failure(None, "semantic animation content"))?;
-        let entries = map::MAP
-            .iter()
-            .map(|entry| {
-                let definition = poses
-                    .get(entry.id)
-                    .ok_or_else(|| data_failure(None, "selectable pose content"))?;
-                Ok(PoseContent {
-                    pose: entry.key,
-                    radius: Radius {
-                        x: Wrapping(5),
-                        y: Wrapping(u16::from(definition.y_radius)),
-                    },
-                    cannon_heading: heading(definition.shot),
-                })
-            })
-            .collect::<Result<Vec<_>, Outcome>>()?;
-        let movement = MovementContent::new(entries)
+        let movement = MovementContent::import(&poses)
             .map_err(|_| data_failure(None, "movement content relation"))?;
         let slopes = Slopes::load(rom.lorom()).map_err(|_| data_failure(None, "slope content"))?;
         let appearance = super::appearance::production_content(&rom, &clips)?;
@@ -79,25 +63,6 @@ impl Content {
             slopes,
             rom,
         })
-    }
-}
-
-const fn heading(shot: Shot) -> Option<types::FiringDirection> {
-    use types::FiringDirection as F;
-    match shot {
-        Shot::Withheld(_) => None,
-        Shot::Fires(direction) => Some(match direction {
-            ShotDirection::Left => F::Left,
-            ShotDirection::Right => F::Right,
-            ShotDirection::DownLeft => F::DownLeft,
-            ShotDirection::DownRight => F::DownRight,
-            ShotDirection::UpLeft => F::UpLeft,
-            ShotDirection::UpRight => F::UpRight,
-            ShotDirection::DownFacingLeft => F::DownFacingLeft,
-            ShotDirection::DownFacingRight => F::DownFacingRight,
-            ShotDirection::UpFacingLeft => F::UpFacingLeft,
-            ShotDirection::UpFacingRight => F::UpFacingRight,
-        }),
     }
 }
 

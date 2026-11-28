@@ -56,44 +56,6 @@ pub(super) fn fresh(
     })
 }
 
-/// Checked adaptation of imported cell art into the opening HUD.
-pub(super) fn opening(
-    asset: &data::assets::start::Hud,
-) -> Result<(interface_hud::OpeningFrame, interface_hud::OpeningPreview), Outcome> {
-    use interface_hud::{ColourSet, HudGrid, OpeningFrame, Place, PreviewCell, Tile};
-    let bad = || crate::replay::data_failure(None, "played opening HUD art");
-    let tile = |cell: data::assets::start::HudCell| -> Result<Tile, Outcome> {
-        Ok(Tile::new(
-            cell.look,
-            ColourSet::new(cell.colours).ok_or_else(bad)?,
-        ))
-    };
-    let [upper, lower @ ..] = &asset.frame;
-    let upper_row = upper
-        .iter()
-        .copied()
-        .map(tile)
-        .collect::<Result<Vec<_>, _>>()?
-        .try_into()
-        .map_err(|_| bad())?;
-    let [[first, ..], ..] = lower;
-    let mut lower_rows = HudGrid::filled(tile(*first)?);
-    for (y, row) in (0..).zip(lower) {
-        for (x, &cell) in (0..).zip(row) {
-            lower_rows.set(Place { x, y }, tile(cell)?);
-        }
-    }
-    Ok((
-        OpeningFrame {
-            upper_row,
-            lower_rows,
-        },
-        asset
-            .preview
-            .map(|row| row.map(|look| look.map_or(PreviewCell::Empty, PreviewCell::Shows))),
-    ))
-}
-
 /// The full video publication in hardware order, one observation per owner.
 pub(super) fn video_observations(vram: &[u16]) -> Result<[Observation; 2], Outcome> {
     const TOP: usize = 0x5800;

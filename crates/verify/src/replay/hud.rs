@@ -4,9 +4,9 @@ use enum_map::enum_map;
 use interface_hud::{
     Ammo, Ammunition, BegunCountdown, CancelButton, ColourSet, Countdown, CountdownAge,
     CountdownInputs, CountdownPlace, CountdownRuns, Energy, Equipped, Flip, FrameCount, HerMap,
-    HudGrid, HudPictures, HudState, Icons, Look, MapCellSet, MapPictures, MiniMapPower, Mute, Pair,
-    Picture, Place, Reserve, ReserveMode, Room, SelectButton, SelectableItem, Selection, Shown,
-    Status, Stock, StockAtStart, Tile,
+    HudGrid, HudPictures, HudState, Look, MapCellSet, MiniMapPower, Mute, Pair, Picture, Place,
+    Reserve, ReserveMode, Room, SelectButton, SelectableItem, Selection, Shown, Status, Stock,
+    StockAtStart, Tile,
 };
 use std::path::Path;
 
@@ -24,55 +24,26 @@ impl Content {
     }
 
     pub(super) fn from_rom(rom: data::rom::Lorom<'_>) -> Result<Self, Outcome> {
-        let p =
+        let pictures =
             data::hud::HudPictures::load(rom).map_err(|_| data_failure(None, "HUD pictures"))?;
         let maps =
             data::map::AreaMaps::load(rom).map_err(|_| data_failure(None, "HUD area maps"))?;
-        let pictures = HudPictures {
-            blank: p.blank,
-            digits: p.digits,
-            full_tank: p.full_tank,
-            empty_tank: p.empty_tank,
-            reserve_sign: p.reserve_sign,
-            icons: Icons {
-                missiles: p.icons.missiles,
-                super_missiles: p.icons.super_missiles,
-                power_bombs: p.icons.power_bombs,
-                grapple_beam: p.icons.grapple_beam,
-                x_ray_scope: p.icons.x_ray_scope,
-            },
-            map_blank: p.map_blank,
-            diagonal: p.diagonal,
-        };
-        let mut converted = Vec::new();
-        for map in maps.0 {
-            let mut pictures = MapPictures::default();
-            for y in 0_usize..32 {
-                for x in 0_usize..66 {
-                    let index = (x / 32)
-                        .saturating_mul(0x400)
-                        .saturating_add(y.saturating_mul(32))
-                        .saturating_add(x % 32);
-                    let value = if index < 0x800 {
-                        map.tiles.get(index)
-                    } else {
-                        map.beyond.get(index.saturating_sub(0x800))
-                    }
-                    .ok_or_else(|| data_failure(None, "HUD imported map cell"))?;
-                    pictures.set(place(x, y), look(*value)?);
-                }
-            }
-            let mut charted = MapCellSet::default();
-            for (y, row) in map.station.0.iter().enumerate() {
-                for x in 0..64 {
-                    charted.set(place(x, y), (row & (1_u64 << x)) != 0);
-                }
-            }
-            converted.push((map.area, HerMap { pictures, charted }));
-        }
+        Self::convert(&pictures, &maps)
+    }
+
+    pub(super) fn admit(assets: &data::assets::played::Assets) -> Result<Self, Outcome> {
+        Self::convert(&assets.hud, &assets.maps)
+    }
+
+    fn convert(
+        pictures: &data::hud::HudPictures,
+        maps: &data::map::AreaMaps,
+    ) -> Result<Self, Outcome> {
+        let content = game::production::played::HudContent::admit(pictures, maps)
+            .ok_or_else(|| data_failure(None, "HUD imported map cell"))?;
         Ok(Self {
-            pictures,
-            maps: converted,
+            pictures: content.pictures,
+            maps: content.maps,
         })
     }
     pub(super) fn map(&self, wram: &[u8]) -> Result<&HerMap, Outcome> {

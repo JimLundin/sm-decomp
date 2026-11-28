@@ -24,29 +24,6 @@ type Fields<'a> = (
     &'a mut Vec<super::Observation>,
 );
 
-pub(super) struct ArrivalArt {
-    pub(super) graphics: data::assets::landing_site::Graphics,
-    pub(super) beam: (data::dma::BusAddress, Vec<u16>),
-    pub(super) overlay: Box<[u8; data::assets::shaft::OVERLAY_BYTES]>,
-}
-
-impl ArrivalArt {
-    pub(super) fn load(rom: data::rom::Lorom<'_>) -> Result<Self, Outcome> {
-        let graphics = import::landing_site::import(rom)
-            .map_err(|_| super::data_failure(None, "standard room graphics"))?;
-        let beam = import::start::beam_tiles(rom)
-            .map_err(|_| super::data_failure(None, "startup beam tiles"))?;
-        let overlay = import::shaft::import(rom)
-            .map_err(|_| super::data_failure(None, "startup Ceres door overlay"))?
-            .overlay;
-        Ok(Self {
-            graphics,
-            beam,
-            overlay: Box::new(overlay),
-        })
-    }
-}
-
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn shaft_overlay_placement_publishes_its_complete_strip() {

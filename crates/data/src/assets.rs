@@ -13,6 +13,7 @@ pub mod flight;
 pub mod intro;
 pub mod landing_site;
 pub mod playback;
+pub mod played;
 pub mod projectile;
 pub mod ridley_flyby;
 pub mod ridley_picture;

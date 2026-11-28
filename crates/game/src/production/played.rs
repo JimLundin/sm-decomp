@@ -46,6 +46,8 @@
 //! after it.
 
 pub mod arrival;
+mod assets;
+pub use assets::{Inadmissible, colour_groups, rooms};
 mod camera;
 mod ceres_doors;
 pub mod clock_picture;
@@ -84,7 +86,7 @@ pub mod warning;
 pub mod warning_drawing;
 pub mod zebes;
 
-pub use hud::HudFrame;
+pub use hud::{HudContent, HudFrame};
 pub(super) use samus::animation_inputs;
 
 use crate::production::CameraRules;

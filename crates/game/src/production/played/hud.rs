@@ -273,3 +273,118 @@ mod tests {
         }
     }
 }
+
+/// The HUD's pictures and each area's map, admitted from their imported content.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HudContent {
+    /// The status bar's pictures.
+    pub pictures: interface_hud::HudPictures,
+    /// Each mapped area's map.
+    pub maps: Vec<(data::room::Area, interface_hud::HerMap)>,
+}
+
+impl HudContent {
+    /// The HUD's own pictures and maps from `pictures` and `maps`; `None` for a map cell that
+    /// names no picture.
+    #[must_use]
+    pub fn admit(pictures: &data::hud::HudPictures, maps: &data::map::AreaMaps) -> Option<Self> {
+        use interface_hud::{Icons, MapCellSet, MapPictures};
+        let p = pictures;
+        let pictures = interface_hud::HudPictures {
+            blank: p.blank,
+            digits: p.digits,
+            full_tank: p.full_tank,
+            empty_tank: p.empty_tank,
+            reserve_sign: p.reserve_sign,
+            icons: Icons {
+                missiles: p.icons.missiles,
+                super_missiles: p.icons.super_missiles,
+                power_bombs: p.icons.power_bombs,
+                grapple_beam: p.icons.grapple_beam,
+                x_ray_scope: p.icons.x_ray_scope,
+            },
+            map_blank: p.map_blank,
+            diagonal: p.diagonal,
+        };
+        let mut converted = Vec::new();
+        for map in &maps.0 {
+            let mut pictures = MapPictures::default();
+            for y in 0_usize..32 {
+                for x in 0_usize..66 {
+                    let index = (x / 32)
+                        .saturating_mul(0x400)
+                        .saturating_add(y.saturating_mul(32))
+                        .saturating_add(x % 32);
+                    let value = if index < 0x800 {
+                        map.tiles.get(index)
+                    } else {
+                        map.beyond.get(index.saturating_sub(0x800))
+                    }?;
+                    pictures.set(map_place(x, y), data::hud::look(*value)?);
+                }
+            }
+            let mut charted = MapCellSet::default();
+            for (y, row) in map.station.0.iter().enumerate() {
+                for x in 0..64 {
+                    charted.set(map_place(x, y), (row & (1_u64 << x)) != 0);
+                }
+            }
+            converted.push((map.area, interface_hud::HerMap { pictures, charted }));
+        }
+        Some(Self {
+            pictures,
+            maps: converted,
+        })
+    }
+
+    /// Her map of `area`.
+    #[must_use]
+    pub fn map_of(&self, area: data::room::Area) -> Option<&interface_hud::HerMap> {
+        self.maps
+            .iter()
+            .find(|(each, _)| *each == area)
+            .map(|(_, map)| map)
+    }
+}
+
+fn map_place(x: usize, y: usize) -> interface_hud::Place {
+    Pair {
+        x: i32::try_from(x).unwrap_or(i32::MAX),
+        y: i32::try_from(y).unwrap_or(i32::MAX),
+    }
+}
+
+/// The opening HUD of a new file, from its imported cells; `None` for a colour set out of range.
+#[must_use]
+pub(super) fn opening(
+    asset: &data::assets::start::Hud,
+) -> Option<(interface_hud::OpeningFrame, interface_hud::OpeningPreview)> {
+    use interface_hud::{ColourSet, HudGrid, OpeningFrame, Place, PreviewCell, Tile};
+    let tile = |cell: data::assets::start::HudCell| -> Option<Tile> {
+        Some(Tile::new(cell.look, ColourSet::new(cell.colours)?))
+    };
+    let [upper, lower @ ..] = &asset.frame;
+    let upper_row = upper
+        .iter()
+        .copied()
+        .map(tile)
+        .collect::<Option<Vec<_>>>()?
+        .try_into()
+        .ok()?;
+    let [[first, ..], ..] = lower;
+    let mut lower_rows = HudGrid::filled(tile(*first)?);
+    for (y, row) in (0..).zip(lower) {
+        for (x, &cell) in (0..).zip(row) {
+            lower_rows.set(Place { x, y }, tile(cell)?);
+        }
+    }
+    Some((
+        OpeningFrame {
+            upper_row,
+            lower_rows,
+        },
+        asset
+            .preview
+            .map(|row| row.map(|look| look.map_or(PreviewCell::Empty, PreviewCell::Shows))),
+    ))
+}

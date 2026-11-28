@@ -53,7 +53,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
             timer_running: matches!(hud.countdown, interface_hud::Countdown::Begun(_)),
             items_dark: door.items_dark,
             doorway: Some(door.arrival),
-            groups: colours::groups(),
+            groups: game::production::played::colour_groups(),
         };
         let exports = advance(&mut production, &inputs, cut)?;
         scene = exports.scene;

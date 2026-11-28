@@ -5,7 +5,7 @@ use crate::replay::{connected, data_failure, movement, progress, result::Outcome
 use crate::source;
 use data::{
     assets::world,
-    rom::{Lorom, Rom, RomAddress},
+    rom::{Lorom, RomAddress},
     room::RoomKey,
 };
 use game::production::connected::inputs::Inputs;
@@ -194,17 +194,11 @@ fn doorways(seed: &[u8], world: &world::World, room: &world::Room) -> Result<Doo
 
 /// The rooms the engine loads, their tilesets, the sprites' colours and the slopes, imported
 /// from the player's ROM.
-pub(in crate::replay) fn rooms(image: &Rom) -> Result<room_loading::Rooms, Outcome> {
-    let bad = || data_failure(None, "played rooms import");
-    let world = import::world::import(image.lorom(), &import::world::LOADED).map_err(|_| bad())?;
-    let tilesets = import::tileset::import(image.lorom(), &world).map_err(|_| bad())?;
-    Ok(room_loading::Rooms {
-        world,
-        tilesets,
-        actors: import::actors::import(image.lorom()).map_err(|_| bad())?,
-        samus: import::samus::palettes::import(image.lorom()).map_err(|_| bad())?,
-        slopes: data::level::slope::Slopes::load(image.lorom()).map_err(|_| bad())?,
-    })
+#[cfg(test)]
+pub(in crate::replay) fn rooms(image: &data::rom::Rom) -> Result<room_loading::Rooms, Outcome> {
+    import::played::assets(image)
+        .map(|assets| played::rooms(&assets))
+        .map_err(|import::played::Missing(part)| data_failure(None, part))
 }
 
 /// The pending return and whether its destination population still needs placing.

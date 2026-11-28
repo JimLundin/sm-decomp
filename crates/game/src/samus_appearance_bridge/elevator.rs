@@ -46,6 +46,21 @@ impl Art {
         let maps = SamusSpritemaps::load(rom).map_err(|_| Fault::Tables)?;
         let tiles = SamusTiles::load(rom, &delays, &poses).map_err(|_| Fault::Tables)?;
         let graphics = Graphics::load(rom, GRAPHICS_BANKS).map_err(|_| Fault::Tables)?;
+        Self::from_tables(&poses, &delays, &maps, &tiles, graphics)
+    }
+
+    /// The picture and tile assets of the standing rule, from her imported tables.
+    ///
+    /// # Errors
+    ///
+    /// The tables must have the two forward standing clips and all their visible art.
+    pub fn from_tables(
+        poses: &Poses,
+        delays: &AnimationDelays,
+        maps: &SamusSpritemaps,
+        tiles: &SamusTiles,
+        graphics: Graphics,
+    ) -> Result<Self, Fault> {
         let standing = |side| {
             let id = map::MAP
                 .iter()
@@ -63,8 +78,7 @@ impl Art {
                 .filter(|(_, (_, item))| matches!(item, DelayItem::Delay(_)))
                 .map(|(index, (frame, _))| {
                     let step = Step(u8::try_from(index).map_err(|_| Fault::Picture)?);
-                    let art =
-                        step_art(id, frame, &maps, &tiles, &graphics).ok_or(Fault::Picture)?;
+                    let art = step_art(id, frame, maps, tiles, &graphics).ok_or(Fault::Picture)?;
                     Ok((step, art))
                 })
                 .collect::<Result<BTreeMap<_, _>, Fault>>()?;

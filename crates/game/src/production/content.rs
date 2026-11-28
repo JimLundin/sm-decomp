@@ -32,6 +32,30 @@ impl MovementContent {
         Ok(content)
     }
 
+    /// Every selectable pose's body half-sizes and cannon heading, from her imported poses.
+    ///
+    /// # Errors
+    /// A selectable pose with no definition, or conflicting keys, is an admission fault.
+    pub fn import(poses: &data::pose::Poses) -> Result<Self, AdmissionFault> {
+        let entries = MAP
+            .iter()
+            .map(|entry| {
+                let definition = poses
+                    .get(entry.id)
+                    .ok_or(AdmissionFault::MissingPose(entry.key))?;
+                Ok(PoseContent {
+                    pose: entry.key,
+                    radius: Radius {
+                        x: core::num::Wrapping(5),
+                        y: core::num::Wrapping(u16::from(definition.y_radius)),
+                    },
+                    cannon_heading: heading(definition.shot),
+                })
+            })
+            .collect::<Result<Vec<_>, AdmissionFault>>()?;
+        Self::new(entries)
+    }
+
     pub(super) fn validate(&self) -> Result<(), AdmissionFault> {
         for (index, entry) in self.poses.iter().enumerate() {
             if self
@@ -182,3 +206,23 @@ pub(super) struct Context {
 #[cfg(test)]
 #[path = "tests/missing_selected_pose.rs"]
 mod tests;
+
+const fn heading(shot: data::pose::Shot) -> Option<FiringDirection> {
+    use FiringDirection as F;
+    use data::pose::{Shot, ShotDirection};
+    match shot {
+        Shot::Withheld(_) => None,
+        Shot::Fires(direction) => Some(match direction {
+            ShotDirection::Left => F::Left,
+            ShotDirection::Right => F::Right,
+            ShotDirection::DownLeft => F::DownLeft,
+            ShotDirection::DownRight => F::DownRight,
+            ShotDirection::UpLeft => F::UpLeft,
+            ShotDirection::UpRight => F::UpRight,
+            ShotDirection::DownFacingLeft => F::DownFacingLeft,
+            ShotDirection::DownFacingRight => F::DownFacingRight,
+            ShotDirection::UpFacingLeft => F::UpFacingLeft,
+            ShotDirection::UpFacingRight => F::UpFacingRight,
+        }),
+    }
+}

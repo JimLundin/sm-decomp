@@ -36,6 +36,24 @@ pub enum ClipFault {
 }
 
 impl AppearanceContent {
+    /// The clips production plays: `clips`, the run's paces and her hurt pulse's colours from
+    /// `palettes`; `None` for a pulse colour outside her palettes or conflicting clips.
+    #[must_use]
+    pub fn import(
+        clips: &crate::samus_appearance_bridge::Clips,
+        palettes: &SamusPalettes,
+    ) -> Option<Self> {
+        let figures = clips
+            .poses()
+            .iter()
+            .map(|entry| FigureClip {
+                figure: entry.figure,
+                clip: entry.clip.clone(),
+            })
+            .collect();
+        Self::new(figures, clips.paces().clone(), pulse_colours(palettes)?).ok()
+    }
+
     /// Admit an exact imported table; missing figures remain checked at the selected step.
     ///
     /// # Errors
