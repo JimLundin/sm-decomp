@@ -112,7 +112,7 @@ fn matches(rule: &Rule, line: &str) -> bool {
     })
 }
 
-fn rust_files(directory: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+pub fn rust_files(directory: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
     let entries = fs::read_dir(directory).map_err(|e| format!("{}: {e}", directory.display()))?;
     let mut paths = entries
         .map(|entry| entry.map(|entry| entry.path()))
