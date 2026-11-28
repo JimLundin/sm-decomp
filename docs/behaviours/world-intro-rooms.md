@@ -1,20 +1,36 @@
 # The intro's playable rooms
 
-Room loading supplies the collision geometry for the Zebes fight and the baby's discovery.
-The intro selects the room. The [block owner](world-blocks.md) supplies cell reactions, and
-[Samus's movement](samus-movement.md) decides what happens when she reaches a cell.
-[The intro](screens-intro.md) owns the background picture and gives the order to open the room.
-This covers the collision grid handoff within [room loading](../architecture/domains.md#rooms).
+Room loading supplies the collision geometry for the Zebes fight and the baby's discovery, and
+places Samus in the room it opens. The intro selects the room. The [block owner](world-blocks.md)
+supplies cell reactions, and [Samus's movement](samus-movement.md) decides what happens when she
+reaches a cell. [The intro](screens-intro.md) owns the background picture and gives the order to
+open the room. [Samus at the start of the intro](samus-intro-entry.md) supplies the actor this
+room places. [RememberIntroPose](samus-intro-turns.md#rememberintropose) records her standing-left
+placement and decides whether her standing clip restarts. This covers the collision grid handoff
+and her placement within [room loading](../architecture/domains.md#rooms).
+
+Positions are signed 16.16 pixels. The two halves of a position are its whole pixel and its
+fraction.
 
 | Quantity | Type and units | Read by |
 | --- | --- | --- |
+| Room start | Which flashback opens: the Zebes fight or the discovery | ShowIntroRoom, PlaceSamusInIntroRoom |
 | Room size | Grid width and height in 16 px cells | ShowIntroRoom, movement |
-| Collision cells | Row-major sequence of room blocks, with their kinds and tile looks | ShowIntroRoom, movement |
-| Cell marks | One mark per cell, which says how a cell meets Samus or a shot | ShowIntroRoom, movement |
+| Collision cells | Row-major sequence of room blocks, with their kinds and tile looks, over every backed cell | ShowIntroRoom, movement |
+| Cell marks | One mark per backed cell, which says how a cell meets Samus or a shot | ShowIntroRoom, movement |
 | Intro room content | Grid size and a sequence of collision cells from the room's top left | ShowIntroRoom |
+| Her centre and previous centre | Two positions in pixels | movement, output |
+| Her selected item | Selection in the item owner's type | samus-appearance, weapons, output |
+| Demo pad | Held and new presses of the recorded controls | demo controls, output |
 
-Cells: width and height count columns and rows. Each block represents one cell. A neutral
-mark has the room's default collision detail and no response to a touch or shot.
+Cells: width and height count columns and rows. Each block represents one cell. The room keeps a
+fixed number of backed cells, at least as many as any grid it opens. A neutral mark has the room's
+default collision detail and no response to a touch or shot.
+
+The room start names the flashback, and each flashback has its own rule for the marks and its
+own placement. The intro room content holds what the flashback's geometry is. Its loaded cells
+are whole rows of the grid's width, no more rows than the grid's height, and no more cells than
+the backed cells. Content outside that shape is refused where it is imported, not by these rules.
 
 ### ShowIntroRoom
 
@@ -22,20 +38,44 @@ mark has the room's default collision detail and no response to a touch or shot.
 - summary: each flashback opens its own room for the demo to play in.
 - params: the room size and its collision cells are content.
 - switch: Fixed.
-- The Zebes fight starts → place its collision cells in a grid of its dimensions from the top left,
-  and clear the cell marks. Preserve the collision cells beyond the loaded area [C-fight-room].
-- The discovery starts → place its collision cells in a grid of its dimensions from the top left.
-  Preserve the marks and the collision cells beyond the loaded area [C-discovery-room].
+- The Zebes fight starts → set the grid to the content's size and place its collision cells
+  row by row from the top left, row `r` starting at cell `r × width` of the new width. Clear
+  every backed cell's mark. Preserve the collision cells beyond the loaded area
+  [C-fight-room, C-fight-resizes].
+- The discovery starts → set the grid to the content's size and place its collision cells
+  row by row from the top left, row `r` starting at cell `r × width` of the new width.
+  Preserve the marks and the collision cells beyond the loaded area
+  [C-discovery-room, C-discovery-rows].
 - A room turn or a cut between turns without a start keeps the room loading state
   [C-room-kept].
 - checked: oracle (the room starts at `any-intro-2219:0` and `any-intro-2219:1298`), constructed.
+  C-room-kept only shows that a call without a start changes nothing. The replay's interrupted
+  cuts witness the keep across a pending cut (movie frames 2,219 and 3,517).
 
 The fight's loaded area is 16 columns by 14 rows within a grid of 16 by 16 cells. The
-discovery's loaded area is 32 columns by 12 rows within a grid of 32 by 16 cells.
-Both first room turns meet the square floor supplied by those rooms.
+discovery's loaded area is 32 columns by 12 rows within a grid of 32 by 16 cells. The room
+backs 512 cells. Both first room turns meet the square floor supplied by those rooms.
+
+### PlaceSamusInIntroRoom
+
+- kind: mechanic.
+- summary: Samus appears at her own spot in each flashback, with the item that scene shows.
+- params: fight centre (155, 115) px with missiles selected; discovery centre (376, 147) px with
+  nothing selected.
+- switch: Fixed.
+- The Zebes fight starts → set the whole pixels of her centre and of her previous centre to
+  (155, 115) px. Each of the four fractions keeps its value. Select missiles. Leave the demo
+  pad with no held or new press. Place her standing left, as RememberIntroPose records
+  [C-fight-place, C-fight-place-fractions].
+- The discovery starts → set the whole pixels of her centre and of her previous centre to
+  (376, 147) px. Each of the four fractions keeps its value. Select nothing. Leave the demo
+  pad with no held or new press. Place her standing left, as RememberIntroPose records
+  [C-discovery-place].
+- checked: oracle (the actor at the room starts `any-intro-2219:0` and `any-intro-2219:1298`),
+  constructed.
 
 ## Order that matters
 
 The selected room is available for the demo's first turn. If the cut interrupts the start
-before that turn, the room is already visible to the collision reader and the first turn
-has yet to run. Keep the same room across that cut.
+before that turn, the room is already visible to the collision reader, Samus is already at her
+placement and the first turn has yet to run. Keep the same room across that cut.
