@@ -1,0 +1,250 @@
+# The numeric literals in game's production code that predate `cargo checks literals`,
+# by file, then item, then spelling with its count. Each one is behaviour to move into a
+# clean model's Rules or data through an observer round; the list only shrinks.
+# `cargo checks literals --write` rewrites it from the working tree.
+
+["crates/game/src/production/animation.rs"]
+"const PLAYED" = { "3" = 1 }
+
+["crates/game/src/production/audio/admission.rs"]
+"fn part_count" = { "2" = 1 }
+"fn valid_event" = { "127" = 3 }
+"fn valid_pitch" = { "19" = 1, "51" = 1 }
+"fn validate_bank" = { "15" = 1, "16" = 2, "2" = 1 }
+"fn validate_bank::const CUES" = { "8" = 1 }
+"fn validate_effect_content" = { "71" = 2 }
+"fn validate_playback" = { "71" = 2 }
+"fn validate_song" = { "127" = 3, "256" = 2 }
+
+["crates/game/src/production/audio_checkpoint.rs"]
+"impl PortableAudio::const TAG" = { "2" = 1 }
+
+["crates/game/src/production/blackout.rs"]
+"struct Dispatch" = { "256" = 1 }
+
+["crates/game/src/production/blackout/body.rs"]
+"fn prepare" = { "2" = 1, "3" = 1, "4" = 2 }
+
+["crates/game/src/production/blackout/hud.rs"]
+"impl LockedHud::fn prepare" = { "2" = 1 }
+
+["crates/game/src/production/blackout/live_room.rs"]
+"fn sprites" = { "5" = 1 }
+
+["crates/game/src/production/blackout/picture.rs"]
+"fn draw" = { "2" = 1, "3" = 1, "4" = 2 }
+"fn sprites_only" = { "9" = 1 }
+"impl Platform::fn publish" = { "0xff00" = 1, "4" = 1 }
+"struct Platform" = { "4" = 1 }
+
+["crates/game/src/production/connected.rs"]
+"impl State::fn early_map" = { "2" = 1 }
+
+["crates/game/src/production/connected/early_map.rs"]
+"struct State" = { "2" = 1 }
+
+["crates/game/src/production/connected/inputs.rs"]
+"struct CameraInputs" = { "2" = 2 }
+
+["crates/game/src/production/health_tail.rs"]
+"impl State::fn new" = { "32" = 1 }
+"struct Content" = { "32" = 1 }
+"struct State" = { "32" = 1 }
+
+["crates/game/src/production/hud.rs"]
+"fn cell" = { "0x2000" = 1, "0x4000" = 1, "0x8000" = 1, "0xc000" = 1, "10" = 1, "2" = 1 }
+"fn tilemap" = { "192" = 1, "3" = 1, "32" = 1 }
+"impl Pinned for HudPin::const TRACE_U16_SAMPLES" = { "128" = 1, "256" = 1 }
+
+["crates/game/src/production/played.rs"]
+"struct Content" = { "3" = 1 }
+
+["crates/game/src/production/played/arrival.rs"]
+"impl Setup::const MUSIC_WAITS" = { "20" = 1 }
+
+["crates/game/src/production/played/clock_picture.rs"]
+"impl ClockPicture::fn prepare" = { "2" = 1, "3" = 1, "4" = 2 }
+"struct ClockPicture" = { "5" = 2 }
+
+["crates/game/src/production/played/departure.rs"]
+"impl Carry::fn low_map" = { "0xff00" = 1 }
+"impl Carry::fn station_page" = { "0x002f" = 1, "0x300" = 1, "0x6000" = 1, "2" = 3 }
+"impl Run::fn advance" = { "9" = 1 }
+"impl Run::fn validate" = { "1024" = 2 }
+
+["crates/game/src/production/played/departure/display.rs"]
+"fn affine" = { "2" = 2, "4" = 1 }
+"fn flight" = { "0x20" = 1, "0x40" = 1, "0x80" = 1, "4" = 1 }
+"fn publish" = { "256" = 1 }
+"fn select" = { "0x5c" = 1, "0x80" = 1, "6" = 1, "7" = 1 }
+
+["crates/game/src/production/played/departure/progress.rs"]
+"struct Remembered" = { "11" = 2, "18" = 1, "3" = 1, "5" = 4, "7" = 3 }
+
+["crates/game/src/production/played/discovery.rs"]
+"impl Discovery::fn new" = { "2" = 1, "3" = 1, "6" = 1 }
+
+["crates/game/src/production/played/explosion.rs"]
+"impl State::fn advance" = { "2" = 1 }
+"impl State::fn colour_lights" = { "2" = 1 }
+"impl State::fn draw" = { "16" = 2, "224" = 2, "32" = 1, "384" = 1 }
+"impl State::fn start" = { "256" = 1, "9" = 1 }
+"impl State::fn validate" = { "10" = 1, "2" = 1, "9" = 1 }
+"struct State" = { "256" = 1 }
+
+["crates/game/src/production/played/flashback.rs"]
+"fn flash_colours" = { "3" = 1, "31" = 1 }
+
+["crates/game/src/production/played/flight/picture.rs"]
+"fn draw_order" = { "2" = 1, "3" = 1, "4" = 1 }
+"impl Picture::fn publish" = { "128" = 1, "224" = 2, "32" = 1, "383" = 1, "384" = 1 }
+
+["crates/game/src/production/played/front_end.rs"]
+"enum Work" = { "2" = 1 }
+"impl Work::fn finished" = { "2" = 1 }
+
+["crates/game/src/production/played/front_end/intro_actor.rs"]
+"struct Battle" = { "2" = 1 }
+
+["crates/game/src/production/played/intro_missiles.rs"]
+"fn draw_twice" = { "2" = 1 }
+"fn slot_from_id" = { "2" = 1, "3" = 1, "4" = 1 }
+"fn slot_id" = { "2" = 1, "3" = 1, "4" = 1 }
+
+["crates/game/src/production/played/intro_rooms.rs"]
+"const BACKED_CELLS" = { "512" = 1 }
+"fn write_centre" = { "0xffff" = 2, "16" = 2 }
+"impl Content::fn dimensions" = { "16" = 1, "2" = 1 }
+"impl Start::fn layout" = { "115" = 1, "12" = 1, "14" = 1, "147" = 1, "155" = 1, "16" = 1, "2" = 1, "32" = 1, "376" = 1 }
+"struct Mirror" = { "2" = 1 }
+
+["crates/game/src/production/played/landing_site.rs"]
+"fn setup_display" = { "9" = 1 }
+"impl State::fn advance" = { "0x6000" = 1 }
+"impl State::fn open" = { "0x006f" = 1, "0x2c0f" = 1, "0x4000" = 1, "1023" = 2, "1024" = 2, "127" = 1, "4096" = 1 }
+"struct Placement" = { "2" = 2 }
+"struct Run" = { "2" = 1, "8" = 1 }
+
+["crates/game/src/production/played/passage.rs"]
+"impl super::State::fn load" = { "4" = 1 }
+
+["crates/game/src/production/played/ridley_picture.rs"]
+"fn door_shake" = { "2" = 1, "3" = 1, "4" = 2 }
+"impl Picture<'_>::fn palette" = { "7" = 1 }
+
+["crates/game/src/production/played/room_bg1.rs"]
+"const BLOCK_PIXEL_SHIFT" = { "4" = 1 }
+"impl super::State::fn prepare_bg1" = { "15" = 1, "16" = 1 }
+"impl super::State::fn start_horizontal_bg1" = { "16" = 1 }
+
+["crates/game/src/production/played/room_tiles.rs"]
+"impl ShaftBackground::fn install_background" = { "0x0338" = 1, "0x184e" = 1, "0x420" = 1, "0x4800" = 1, "0x5000" = 1, "0x5880" = 1, "0x5be0" = 1, "0x6000" = 2 }
+"impl ShaftBackground::fn shadow_word" = { "0x0338" = 1, "0x184e" = 1 }
+
+["crates/game/src/production/played/room_video.rs"]
+"const ENEMY_SHEET_BYTES" = { "0x2800" = 1 }
+"const ENEMY_SHEET_DESTINATION" = { "0x6c00" = 1 }
+"const ENEMY_SHEET_SOURCE" = { "0x7000" = 1 }
+"const ENEMY_UPLOAD_BYTES" = { "0x0800" = 1 }
+"const OPENING_HUD" = { "0x5800" = 1, "0x5880" = 1 }
+"const OVERLAY_END" = { "0x7200" = 1 }
+"const OVERLAY_PALETTE" = { "7" = 1 }
+"const OVERLAY_START" = { "0x7000" = 1 }
+"const PLATFORM_START" = { "0x060e" = 1 }
+"const SHADOW_WORDS" = { "1024" = 1 }
+"const SHAFT_BG2_STAGING" = { "0x0800" = 1, "0x0c00" = 1 }
+"const SHAFT_SHEET" = { "0x4000" = 1 }
+"const STANDARD_BG3" = { "0x4000" = 1, "0x4800" = 1 }
+"impl Default for RoomVideo::fn default" = { "4" = 1, "6" = 1 }
+"impl EnemyStaging::const WRAM" = { "0x7000" = 1, "0x9800" = 1 }
+"impl RoomVideo::fn finish_ridley_main_screen" = { "4" = 1 }
+"impl RoomVideo::fn finish_shaft_hdma" = { "3" = 1 }
+"impl RoomVideo::fn idle_hdma" = { "2" = 1, "5" = 1, "6" = 1 }
+"impl RoomVideo::fn opening_hud" = { "2" = 1 }
+"impl RoomVideo::fn prepare_play_hud" = { "2" = 1 }
+"impl RoomVideo::fn queue_beam_tiles" = { "0x6300" = 1 }
+"impl RoomVideo::fn queue_enemy_tiles" = { "0x7e" = 1, "2" = 2 }
+"impl RoomVideo::fn queue_overlay_tiles" = { "0x7000" = 1, "0xb0" = 1, "0xc400" = 1, "2" = 1 }
+"impl RoomVideo::fn reset_ridley_main_screen" = { "4" = 1 }
+"impl RoomVideo::fn shaft_sheet" = { "2" = 1 }
+"impl RoomVideo::fn standard_graphics" = { "0x6000" = 1 }
+"impl RoomVideo::fn uploaded_enemy_tiles" = { "2" = 1 }
+"impl ShaftOverlay::fn publish" = { "2" = 1 }
+
+["crates/game/src/production/played/samus/getaway_tests.rs"]
+"fn floor_and_wall" = { "128" = 2, "16" = 1, "4" = 1, "6" = 1 }
+
+["crates/game/src/production/played/save_snapshot.rs"]
+"fn explored" = { "64" = 1 }
+
+["crates/game/src/production/played/shaft.rs"]
+"impl EscapeShaft::const CENTRE_SAMPLE" = { "2" = 1 }
+
+["crates/game/src/production/played/shaft/actor_picture.rs"]
+"impl Clocks::fn placed" = { "2" = 1 }
+
+["crates/game/src/production/played/shaft/burst.rs"]
+"struct BurstArt" = { "4" = 1, "6" = 1 }
+
+["crates/game/src/production/played/shaft/vent.rs"]
+"fn append" = { "256" = 1 }
+
+["crates/game/src/production/played/shaft_sound.rs"]
+"impl State::fn offer" = { "6" = 1 }
+
+["crates/game/src/production/played/start.rs"]
+"impl State::fn new_game" = { "9" = 1 }
+
+["crates/game/src/production/played/station.rs"]
+"impl State::fn place_backdrop" = { "2" = 1, "3" = 1 }
+
+["crates/game/src/production/played/warning.rs"]
+"fn run" = { "16" = 2, "4" = 1 }
+"impl Content::fn new" = { "16" = 1, "3" = 1 }
+"struct Content" = { "16" = 1, "3" = 1 }
+
+["crates/game/src/production/played/warning_drawing.rs"]
+"const ENGLISH" = { "81" = 1, "84" = 1 }
+"const HEADING" = { "100" = 1, "97" = 1 }
+"fn row" = { "3" = 1 }
+"impl Default for TextColours::fn default" = { "2" = 2, "3" = 2 }
+"impl TextColours::fn values" = { "2" = 2, "3" = 2 }
+"struct TextColours" = { "2" = 2, "3" = 2 }
+
+["crates/game/src/production/played/zebes.rs"]
+"impl ColourTurn::fn advance" = { "256" = 1 }
+"impl Pages::fn install" = { "0x5c00" = 1, "0x6000" = 1 }
+"impl State::fn draw" = { "224" = 2, "32" = 1, "384" = 1, "8" = 1 }
+"impl State::fn start" = { "256" = 1 }
+"struct State" = { "2" = 1, "256" = 1 }
+
+["crates/game/src/production/ridley.rs"]
+"const EYE_FIRST" = { "12" = 1 }
+"const SPRITE_ROW" = { "8" = 1 }
+"fn flyby_content" = { "15" = 1, "2" = 1, "9" = 1 }
+"fn show_flyby" = { "15" = 1, "5" = 1 }
+"fn show_getaway" = { "2" = 1, "5" = 1 }
+
+["crates/game/src/production/room_loading.rs"]
+"const SPRITE_ROW" = { "8" = 1 }
+"fn block" = { "17" = 1 }
+"fn blocks" = { "0x45" = 1 }
+"fn map_room" = { "16" = 1 }
+
+["crates/game/src/production/sender.rs"]
+"fn offer_touchdown" = { "6" = 1 }
+
+["crates/game/src/production/shaft_entry.rs"]
+"const CATALOGUE" = { "2" = 1 }
+"impl State::fn advance" = { "1008" = 1, "128" = 1, "256" = 2, "3" = 1, "31" = 1, "60" = 1, "7" = 1 }
+"struct State" = { "2" = 1 }
+
+["crates/game/src/production/weapons.rs"]
+"const BLOCKS_PER_SCREEN" = { "16" = 1 }
+"const BLOCK_PIXELS" = { "16" = 1 }
+"const MAX_CONTACT_CELLS" = { "16" = 1 }
+"const MAX_GRID_DIMENSION" = { "255" = 1 }
+"const MAX_SAFE_RADIUS" = { "120" = 1 }
+"const MAX_SPEED_MAGNITUDE" = { "32768" = 1 }
+"const SPEED_UNITS_PER_PIXEL" = { "256" = 1 }
+"impl beam::World for CandidateWorld<'_>::fn contact_cell" = { "4" = 2 }
