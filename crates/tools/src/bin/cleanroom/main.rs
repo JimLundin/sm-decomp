@@ -19,6 +19,8 @@
 
 mod export;
 mod import;
+mod json;
+mod launch;
 mod lexicon;
 mod mirror;
 mod process;
@@ -42,6 +44,7 @@ use lexicon::{Lexicon, Plain};
 use scan::{Allow, Class, Finding};
 
 const USAGE: &str = "usage: cleanroom export [--commit COMMIT] [--review] DOMAIN BRIEF\n       \
+                     cleanroom launch [--commit COMMIT] [--review] DOMAIN BRIEF\n       \
                      cleanroom run NAME [BRIEF]\n       \
                      cleanroom run --probe NAME\n       \
                      cleanroom import NAME\n       \
@@ -323,7 +326,8 @@ fn scan_text(repo: &Path, name: &str, text: &str) -> Result<String, String> {
     Ok(out)
 }
 
-fn run_export(args: &[String]) -> Result<(String, bool), String> {
+/// `[--commit COMMIT] [--review] DOMAIN BRIEF`, as `export` and `launch` take them.
+fn export_args(args: &[String]) -> Result<(export::Export<'_>, &Path), String> {
     let mut commit = "HEAD";
     let mut role = export::Role::Implementer;
     let mut rest = args;
@@ -343,13 +347,24 @@ fn run_export(args: &[String]) -> Result<(String, bool), String> {
     let [domain, brief] = rest else {
         return Err(USAGE.to_owned());
     };
-    let out = export::Export {
-        domain,
-        commit,
-        role,
-    }
-    .write(Path::new(brief))?;
-    Ok((out, false))
+    Ok((
+        export::Export {
+            domain,
+            commit,
+            role,
+        },
+        Path::new(brief),
+    ))
+}
+
+fn run_export(args: &[String]) -> Result<(String, bool), String> {
+    let (export, brief) = export_args(args)?;
+    Ok((export.write(brief)?, false))
+}
+
+fn run_launch(args: &[String]) -> Result<(String, bool), String> {
+    let (export, brief) = export_args(args)?;
+    launch::launch(&export, brief)
 }
 
 fn run_check(args: &[String]) -> Result<(String, bool), String> {
@@ -371,6 +386,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.as_slice() {
         [command, rest @ ..] if command == "export" => run_export(rest),
+        [command, rest @ ..] if command == "launch" => run_launch(rest),
         [command, flag, name] if command == "run" && flag == "--probe" => run::probe(name),
         [command, name] if command == "run" => run::run(name, None),
         [command, name, brief] if command == "run" => run::run(name, Some(Path::new(brief))),

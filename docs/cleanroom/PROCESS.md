@@ -119,15 +119,16 @@ Each step names its owner, what it waits for, and its done-condition.
    round's branch, a new domain's first spec as much as an amendment, and the round exports from
    that branch's commit. An amendment couldn't land alone anyway: it changes what the landed
    model must do, so the model's own vector test fails on it until the round implements it.
-5. **Export and launch** (root): `cargo cleanroom export --commit COMMIT DOMAIN BRIEF` with the
-   spec's commit on the round's branch, then the pre-round check `cargo cleanroom run --probe
-   DOMAIN`, then `cargo cleanroom run DOMAIN`. The probe runs the box on the export with a
-   command that writes there and tries to read the checkout, the lane folder and the home, then
-   prints the mounted CLI's version. It refuses a CLI other than the one the last passing probe
-   recorded beside the lane folders, and `run` refuses to start without such a probe. On a new
-   CLI, read what it changes in the flags `run` passes, delete the record and probe again.
-   Done on `RUN OK`. A new
-   domain is named `<area>-<name>`, its area from `domains.toml`, and its first export creates its
+5. **Export and launch** (root): `cargo cleanroom launch --commit COMMIT DOMAIN BRIEF` with the
+   spec's commit on the round's branch. It runs the export, the pre-round check
+   (`cargo cleanroom run --probe DOMAIN`) and the session (`cargo cleanroom run DOMAIN`), stopping
+   at the first that fails, then reports the session's result and its name scan calls. The probe
+   runs the box on the export with a command that writes there and tries to read the checkout,
+   the lane folder and the home, then prints the mounted CLI's version. It refuses a CLI other
+   than the one the last passing probe recorded beside the lane folders, and `run` refuses to
+   start without such a probe. On a new CLI, read what it changes in the flags `run` passes,
+   delete the record and probe again. Done on `LAUNCH OK`. A new domain is named
+   `<area>-<name>`, its area from `domains.toml`, and its first export creates its
    crate at `crates/clean/<area>_<name>`.
 6. **Implement** (implementer, confined). Done when every vector passes or is listed as a gap,
    and `cleanroom test` passes: the code rules, the name scan on the changed files, fmt, clippy
@@ -177,8 +178,8 @@ Each step names its owner, what it waits for, and its done-condition.
 8. **Blind review** (blind reviewer, confined), after 7, on a domain's first round and when the
    last round gate asked for one (MODEL §1 decision 20). The root makes a code-only export (the
    model, its tests and the vector file) of the lane branch with
-   `cargo cleanroom export --review --commit BRANCH DOMAIN BRIEF` and runs the review on it with
-   `cargo cleanroom run DOMAIN-review`. Done on its report. The root compares the review's "what the code
+   `cargo cleanroom launch --review --commit BRANCH DOMAIN BRIEF`, which runs the review on it as
+   `DOMAIN-review`. Done on its report. The root compares the review's "what the code
    does" with the spec: where the reviewer misread the code, the code doesn't explain itself.
 9. **Integrate** (integrator), after 7. Done when:
    - the engine runs the model through an adapter, which holds the model's State as the
