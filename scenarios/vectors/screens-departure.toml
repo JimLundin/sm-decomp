@@ -1,0 +1,142 @@
+# Each take is one cut. finished says whether the cut finished. station is the
+# station's stage as the cut begins: Dark (its dark opening), Setup, Running or
+# HandedOff. load_asked says the flight asked for the Landing Site load on the
+# cut. loader is loader work offered on the cut: Open or Continue; a take with
+# loader is the loader's cut. Unstated before values: scene Station, first
+# false, new_work true, door Entered, load_opened false. turns lists who took
+# each cut: Station, Flight, LoaderOpens, LoaderContinues or Refused. draws
+# counts the random draws across the takes. flight is what the flight starts
+# with: finished frames, energy, capacity, subtitles, destination and the
+# colours and sprites it inherits, named by the scene they come from. before
+# station_finished is the station's finished frame count; energy, capacity,
+# subtitles and destination are the carried run's. All other values are
+# invented. Recorded vectors name their row and cuts; their values are the
+# record's.
+
+[[vector]]
+id = "R-dispatch-242"
+source = "recorded: chain-any-0011-DF45 cut 242"
+entries = ["SceneTakesTheCut", "CinematicRandomDraws"]
+before = { scene = "Station", first = true, new_work = true, door = "Entered" }
+takes = [{ finished = true, station = "Dark" }]
+after = { scene = "Station", first = false, new_work = true, door = "Entered", draws = 1, turns = ["Station"] }
+
+[[vector]]
+id = "R-dark-243"
+source = "recorded: chain-any-0011-DF45 cut 243"
+entries = ["SceneTakesTheCut", "CinematicRandomDraws", "EntryDoorForgotten"]
+before = { scene = "Station", new_work = true, door = "Entered" }
+takes = [{ finished = true, station = "Dark" }]
+after = { scene = "Station", new_work = true, door = "Entered", draws = 0, turns = ["Station"] }
+
+[[vector]]
+id = "R-setup-251"
+source = "recorded: chain-any-0011-DF45 cut 251"
+entries = ["SceneTakesTheCut", "CinematicRandomDraws", "EntryDoorForgotten"]
+before = { scene = "Station", new_work = true, door = "Entered" }
+takes = [{ finished = false, station = "Setup" }]
+after = { scene = "Station", new_work = false, door = "None", draws = 0, turns = ["Station"] }
+
+[[vector]]
+id = "R-setup-283"
+source = "recorded: chain-any-0011-DF45 cut 283"
+entries = ["SceneTakesTheCut", "CinematicRandomDraws"]
+before = { scene = "Station", new_work = false, door = "None" }
+takes = [{ finished = true, station = "Setup" }]
+after = { scene = "Station", new_work = true, door = "None", draws = 1, turns = ["Station"] }
+
+[[vector]]
+id = "R-stall-306"
+source = "recorded: chain-any-0011-DF45 cut 306"
+entries = ["CinematicRandomDraws"]
+before = { scene = "Station", new_work = true, door = "None" }
+takes = [{ finished = false, station = "Running" }]
+after = { new_work = false, draws = 0, turns = ["Station"] }
+
+[[vector]]
+id = "R-stall-333"
+source = "recorded: chain-any-0011-DF45 cut 333"
+entries = ["CinematicRandomDraws"]
+before = { scene = "Station", new_work = false, door = "None" }
+takes = [{ finished = true, station = "Running" }]
+after = { new_work = true, draws = 1, turns = ["Station"] }
+
+[[vector]]
+id = "R-flight-1005"
+source = "recorded: chain-any-0011-DF45 cut 1005"
+entries = ["SceneTakesTheCut", "CinematicRandomDraws"]
+before = { scene = "Station", new_work = true, door = "None", station_finished = 12738, energy = 24, capacity = 99, subtitles = "EnglishOnly", destination = "LandingSite" }
+takes = [{ finished = false, station = "HandedOff" }]
+after = { scene = "Flight", new_work = false, door = "None", draws = 1, turns = ["Flight"], flight = { finished = 12738, energy = 24, capacity = 99, subtitles = "EnglishOnly", destination = "LandingSite", colours = "Station", sprites = "Station" } }
+
+[[vector]]
+id = "R-flight-1014"
+source = "recorded: chain-any-0011-DF45 cut 1014"
+entries = ["SceneTakesTheCut", "CinematicRandomDraws"]
+before = { scene = "Flight", new_work = false, door = "None" }
+takes = [{ finished = true }]
+after = { scene = "Flight", new_work = true, draws = 0, turns = ["Flight"] }
+
+[[vector]]
+id = "R-flight-1015"
+source = "recorded: chain-any-0011-DF45 cut 1015"
+entries = ["CinematicRandomDraws"]
+before = { scene = "Flight", new_work = true, door = "None" }
+takes = [{ finished = true }]
+after = { scene = "Flight", new_work = true, draws = 1, turns = ["Flight"] }
+
+[[vector]]
+id = "R-handoff-2123"
+source = "recorded: chain-any-0011-DF45 cut 2123"
+entries = ["SceneTakesTheCut"]
+before = { scene = "Flight", new_work = true, door = "None" }
+takes = [{ finished = true, load_asked = true }]
+after = { scene = "Loading", new_work = true, load_opened = false, draws = 1, turns = ["Flight"] }
+
+[[vector]]
+id = "D-flight-starts"
+source = "constructed"
+entries = ["SceneTakesTheCut", "EntryDoorForgotten"]
+before = { scene = "Station", new_work = true, door = "None", station_finished = 700, energy = 61, capacity = 299, subtitles = "WithJapanese", destination = "LandingSite" }
+takes = [{ finished = true, station = "HandedOff" }, { finished = true }]
+after = { scene = "Flight", new_work = true, door = "None", draws = 2, turns = ["Flight", "Flight"], flight = { finished = 700, energy = 61, capacity = 299, subtitles = "WithJapanese", destination = "LandingSite", colours = "Station", sprites = "Station" } }
+
+[[vector]]
+id = "D-station-stall"
+source = "constructed"
+entries = ["CinematicRandomDraws"]
+before = { scene = "Station", new_work = true, door = "None" }
+takes = [{ finished = false, station = "Running" }, { finished = false, station = "Running" }, { finished = true, station = "Running" }, { finished = true, station = "Running" }]
+after = { new_work = true, draws = 2, turns = ["Station", "Station", "Station", "Station"] }
+
+[[vector]]
+id = "D-flight-stall"
+source = "constructed"
+entries = ["CinematicRandomDraws"]
+before = { scene = "Flight", new_work = true, door = "None" }
+takes = [{ finished = true }, { finished = false }, { finished = false }, { finished = true }, { finished = true }]
+after = { scene = "Flight", new_work = true, draws = 3, turns = ["Flight", "Flight", "Flight", "Flight", "Flight"] }
+
+[[vector]]
+id = "D-loader-opens"
+source = "constructed"
+entries = ["SceneTakesTheCut", "CinematicRandomDraws"]
+before = { scene = "Loading", new_work = true, door = "None", destination = "LandingSite" }
+takes = [{ loader = "Open" }, { loader = "Continue" }, { loader = "Open" }]
+after = { scene = "Loading", load_opened = true, draws = 0, turns = ["LoaderOpens", "LoaderContinues", "Refused"], opened_for = "LandingSite" }
+
+[[vector]]
+id = "D-loader-waits"
+source = "constructed"
+entries = ["SceneTakesTheCut"]
+before = { scene = "Loading", new_work = false, door = "None" }
+takes = [{ loader = "Open" }]
+after = { scene = "Loading", load_opened = false, new_work = false, draws = 0, turns = ["Refused"] }
+
+[[vector]]
+id = "D-loader-early"
+source = "constructed"
+entries = ["SceneTakesTheCut"]
+before = { scene = "Flight", new_work = true, door = "None" }
+takes = [{ loader = "Open" }]
+after = { scene = "Flight", load_opened = false, new_work = true, draws = 0, turns = ["Refused"] }
