@@ -3,6 +3,7 @@
 //! writes a cell.
 
 use types::room_cell::{CellKind, ReactingBody, ReactingKind, RoomCell};
+use types::serde::{Deserialize, Serialize};
 use types::{Cell, Look, Pair, Picture};
 
 use crate::reactions::{Becomes, PatternCell};
@@ -10,9 +11,20 @@ use crate::reactions::{Becomes, PatternCell};
 /// The most cells a room holds: 12,800.
 const MOST_CELLS: usize = 12_800;
 
+/// The room's cells as they are saved, which load only through `RoomCells::new`.
+#[derive(Deserialize)]
+#[serde(crate = "types::serde", rename = "RoomCells")]
+struct SavedRoomCells {
+    /// How many cells across.
+    width: u8,
+    /// The cells, in the room's reading order.
+    cells: Vec<RoomCell>,
+}
+
 /// The room's cells, in its reading order: 1 to 255 across, one or more rows down, at most 12,800
 /// cells.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde", try_from = "SavedRoomCells")]
 pub struct RoomCells {
     /// How many cells across, 1 to 255.
     width: u8,
@@ -83,6 +95,15 @@ impl RoomCells {
             x: u16::try_from(count.checked_rem(width)?).ok()?,
             y: u16::try_from(count.checked_div(width)?).ok()?,
         })
+    }
+}
+
+impl TryFrom<SavedRoomCells> for RoomCells {
+    type Error = &'static str;
+
+    fn try_from(saved: SavedRoomCells) -> Result<Self, Self::Error> {
+        Self::new(saved.width, saved.cells)
+            .ok_or("a room's cells are 1 or more to a row, one or more whole rows, at most 12,800")
     }
 }
 

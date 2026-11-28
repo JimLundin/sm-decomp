@@ -3,6 +3,7 @@
 
 use enum_map::EnumMap;
 use types::room_cell::{ReactsTo, StandInWay};
+use types::serde::{Deserialize, Serialize};
 use types::{Family, Look, Pair, Picture, Script};
 
 use crate::drawing::Direction;
@@ -10,9 +11,15 @@ use crate::drawing::Direction;
 /// The most frames a wait or a show may last: 32,767 (spec §1, §2).
 pub const MOST_FRAMES: u16 = 0x7FFF;
 
+/// A count of frames as it is saved, which loads only through `Frames::new`.
+#[derive(Deserialize)]
+#[serde(crate = "types::serde", rename = "Frames")]
+struct SavedFrames(u16);
+
 /// A count of frames, 1 to 32,767: a reaction's wait, a show's length, a first wait. No frame ends
 /// with a wait of 0, so none is held.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde", try_from = "SavedFrames")]
 pub struct Frames(u16);
 
 impl Frames {
@@ -43,8 +50,17 @@ impl Frames {
     }
 }
 
+impl TryFrom<SavedFrames> for Frames {
+    type Error = &'static str;
+
+    fn try_from(saved: SavedFrames) -> Result<Self, Self::Error> {
+        Self::new(saved.0).ok_or("a count of frames is 1 to 32,767")
+    }
+}
+
 /// A reaction: what a reacting cell does, as the game's content gives it (spec §2).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub struct Reaction {
     /// Which rules start it: the only part of a reaction the code decides on.
     pub family: Family,
@@ -77,7 +93,8 @@ impl Reaction {
 }
 
 /// A script's step (spec §2).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub enum Step {
     /// Asks for a sound and goes straight on to the next step.
     Sound(SoundRequest),
@@ -96,7 +113,8 @@ pub enum Step {
 }
 
 /// A sound a script asks for (`Sounds`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub struct SoundRequest {
     /// The sound, by the importer's name for it.
     pub sound: String,
@@ -108,7 +126,8 @@ pub struct SoundRequest {
 ///
 /// How a pattern splits into lines matters only to what reaches the screen (`LinesInView`,
 /// `OutOfViewEndsTheDraw`), never to the cells' kinds (`PatternCells`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub struct PatternLine {
     /// Where its first cell is from the reaction's cell; `(0, 0)` is the cell itself.
     pub offset: Pair<i16>,
@@ -119,7 +138,8 @@ pub struct PatternLine {
 }
 
 /// One cell of a pattern's line: what it becomes and the look it takes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub struct PatternCell {
     /// What the cell becomes.
     pub becomes: Becomes,
@@ -128,7 +148,8 @@ pub struct PatternCell {
 }
 
 /// What a pattern cell becomes (spec §2, `PatternCells`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub enum Becomes {
     /// Air.
     Air,

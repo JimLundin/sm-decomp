@@ -5,6 +5,7 @@
 //! are returned, in order, for the frame's end (`ShownAtTheFramesEnd`); where each lands in the
 //! screen's memory is the tile encoder's (E2).
 
+use types::serde::{Deserialize, Serialize};
 use types::{Cell, Look, Pair};
 
 /// A cell's size, in pixels: 16 (Notation).
@@ -33,7 +34,8 @@ const CROSSING_ROW_TRANSFERS: u32 = 4;
 const COLUMN_TRANSFERS: u32 = 2;
 
 /// The way a line runs from its first cell: a row or a column.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub enum Direction {
     /// A row of cells, rightward.
     Across,

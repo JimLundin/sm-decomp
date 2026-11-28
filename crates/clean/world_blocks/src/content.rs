@@ -6,11 +6,13 @@ use std::collections::BTreeMap;
 
 use types::SlopeFactor;
 use types::room_cell::{DoorPlace, ReactionName, SHAPE_COUNT, ShapeNumber};
+use types::serde::{Deserialize, Serialize};
 
 use crate::reactions::Reaction;
 
 /// The room's imported content.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub struct RoomContent {
     /// The room's reactions, by the name the marks that name them give.
     pub reactions: BTreeMap<ReactionName, Reaction>,
@@ -21,7 +23,8 @@ pub struct RoomContent {
 }
 
 /// Where a door leads (R1).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub enum DoorLeads {
     /// To another room.
     ToAnotherRoom,
@@ -30,11 +33,13 @@ pub enum DoorLeads {
 }
 
 /// The room's slope shapes, by their number: `shapes.0[n]` is shape `n`, 0 to 31.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub struct SlopeShapes(pub [SlopeShape; SHAPE_COUNT]);
 
 /// A slope shape (`SlopeCells`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub enum SlopeShape {
     /// Four 8 px quarters, upper row then lower, each left then right, `true` where solid.
     Square([[bool; 2]; 2]),
@@ -51,8 +56,14 @@ pub enum SlopeShape {
 /// The deepest a surface's column may be: 31 pixels.
 const DEEPEST: u8 = 31;
 
+/// A surface column's depth as it is saved, which loads only through `SurfaceDepth::new`.
+#[derive(Deserialize)]
+#[serde(crate = "types::serde", rename = "SurfaceDepth")]
+struct SavedSurfaceDepth(u8);
+
 /// A surface column's depth from its open side, 0 to 31 pixels.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde", try_from = "SavedSurfaceDepth")]
 pub struct SurfaceDepth(u8);
 
 impl SurfaceDepth {
@@ -70,6 +81,14 @@ impl SurfaceDepth {
     #[must_use]
     pub const fn get(self) -> u8 {
         self.0
+    }
+}
+
+impl TryFrom<SavedSurfaceDepth> for SurfaceDepth {
+    type Error = &'static str;
+
+    fn try_from(saved: SavedSurfaceDepth) -> Result<Self, Self::Error> {
+        Self::new(saved.0).ok_or("a surface column's depth is 0 to 31 pixels")
     }
 }
 

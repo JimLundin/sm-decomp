@@ -20,6 +20,10 @@
 //! and draw (`OtherParts`), and reads the `Report`, the lines drawn included, and the state's
 //! screens back. Her motion asks `RoomCells::meets` what she meets of each cell of a span of her
 //! body (`WhatHerMotionMeets`).
+//!
+//! The room's cells and content save and load with serde, which they reach through
+//! `types::serde`; a saved form loads only through its constructor's check, so a load never
+//! admits a value the constructor would refuse.
 
 mod catalogue;
 mod cells;
