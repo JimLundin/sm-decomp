@@ -549,17 +549,22 @@ flight dispatch under forced blank.
 
 The standalone `any-ceres-arrival` run holds all 222 arrival cuts, then plays on through
 movie frame 11,423 without a second seed. The start loads the shaft, its Ceres doors,
-its overlay and the colours the fade heads for, with the start's own palette row for Samus.
+its overlay and the colours the fade heads for, over the goal the flight hands on.
 Fresh-file Progress supplies the room version and Samus's energy and items. The preparation
-carries the frame clock and random number. It borrows the loading path's entry into the
-final music service and the platform's wait completions. After twenty waits, room setup
-publishes the HUD at arrival cut 184, movie frame 8,499, with the imported opening frame,
-the preview from the load station and room graphics recipe, and the clock from cut 183.
+carries the frame clock and random number. It borrows from the room's loading the moment the
+music pause begins and the moment the start is ready. The status bar goes up
+(`TheStatusBarGoesUp`) on the finished frame after the pause's twentieth, at arrival cut 184,
+movie frame 8,499. It publishes the HUD with the imported opening frame, the preview from the
+load station and room graphics recipe, and the clock from cut 183, and her block's goal takes
+the start's own colours on that cut. The mini-map is on from the bar. The flight's hand-on
+colours, the screen's and their goal, are read from the record: at the seed in this run, and
+partway through in the continuous runs `any-power-on` and `any-fly-to-ceres`, with their
+timing unproved until screens-flight hands them on (#1014).
 
 The comparison checks the publication cut, every HUD State field and all 128 HUD tilemap
-cells through cut 222. Arrival at cut 192 turns the mini-map on and compares the carried
-HUD, the room's actor roster and palette, and fresh-file Progress. The arrival still borrows
-readiness from the room's loading. The first ordinary update at 193 explores the first cell
+cells through cut 222, and `arrival.status-bar-up` at every preparing and arrival cut.
+Arrival at cut 192 compares the carried HUD, the room's actor roster and palette, and
+fresh-file Progress. The first ordinary update at 193 explores the first cell
 and replaces the preview. The fade advances after each frame of play until cut 222.
 
 ### The return doorway at Ceres
