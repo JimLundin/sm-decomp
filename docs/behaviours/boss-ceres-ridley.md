@@ -57,8 +57,9 @@ has left when the door runs (§1.3).
 
 **What the enemy framework (C1) must supply.** A door is one of the room's enemies, and four
 things it needs belong to every enemy, so they are the framework's, not this spec's:
-1. **Running.** Each frame the enemies run, the framework runs every door once, in the room's
-   order of its enemies, and counts the run on the enemy's own frame count. A door runs whether it
+1. **Running.** Each frame the enemies run, every door takes one turn, and the framework counts
+   the run on the enemy's own frame count. The order of the Ceres actors' turns, the doors'
+   among them, is this domain's (§22, `ActorsTakeTurns`). A door runs whether it
    is in view or not. On a frame the enemies don't run (the room loading, part of a door's
    passage), nothing of a door changes (`Waiting`).
 2. **Drawing.** While a door is shown, the framework draws its figure (§1.4) at its position,
@@ -379,8 +380,8 @@ back: a vector's `before` builds it and its `after` reads it.
   membership. Shots instead meet each processing door with its current contact state before
   that door runs; earlier actors' changes remain visible. Drawing reads the resulting door state
   (`Solid`, `Shown`, [enemy-interactions](enemy-interactions.md)).
-- The doors run in the room's order of its enemies, and a shake one starts is in the frames left
-  the next one reads (`EscapeShakes`).
+- The doors take their turns in the room's order (§22), and a shake one starts is in the frames
+  left the next one reads (`EscapeShakes`).
 - The opening sound is asked for in the run that takes `Opening(1)`'s figure.
 - Part 2: the pad and the cover run after her own frame (§7.3). So on the pad's last run she is
   let go after her frame, and her own motion first runs the next frame; the view and the HUD
@@ -396,9 +397,12 @@ back: a vector's `before` builds it and its `after` reads it.
 
 ## 5. Out of scope, and who supplies it
 
-- **The enemy framework (C1):** running each door once a frame the enemies run, in order, and
-  counting its frames; drawing its figure; solid contact, her touch and her shots; placing it at
-  the room's start (Header).
+- **The enemy framework (C1):** counting each door's runs; drawing its figure; her shots; the
+  door's content at the room's start (Header). The order of the Ceres actors' turns, the frame's
+  one hit, the boxes that block her and the actors leaving and arriving are §22's.
+  - When C1 specifies actor scheduling, the five §22 entries that follow the framework's
+    schedule of the enemies move to C1: `ActorsTakeTurns` (an actor placed this frame takes no
+    turn), `FirstTouchWins`, `SolidAsTheFrameBegan`, `ActorsLeave` and `ActorsArrive`.
 - **The screen's shaking (R3):** moving the view and the enemies with each shake, and counting its
   frames down.
 - **Audio (U1):** the sound queue and its limit.
@@ -467,17 +471,18 @@ the floor at 72 px is below her start at 0.
 **Running.** Part 2 is two pieces, and the caller steps each on its own schedule (§7.3).
 - **The pad and the cover** (§8) hold state. They run once on each frame of play, and on each
   frame of the room's fade-in, the pad first; running them is the enemy framework's projectile
-  runner (C1, AF3), as running the doors is its enemy runner (Header). The caller steps them on
+  runner (C1, AF3). The doors' and the overlay's turns are §22's. The caller steps them on
   the frame the arrival places them and on each frame they run. On a frame they don't run it
   doesn't step them, and nothing of them changes. The fade-in starts on the frame after the
   arrival and runs them on each of its frames, so their first run is always the next frame's.
 - **The beacon and the platform** (§9) remember nothing. They are the shaft's overlay's: one of
   the shaft's enemies, neither a door nor a wall, which the shaft's content alone places. The
-  framework runs it on each frame the enemies run (Header, Running); during a door's passage
-  those are only the passage's frames of work that run the enemies (world-doors, `WhatRuns`),
-  every third frame in the recorded passages. The caller steps them on each frame the overlay
-  runs. On a frame it doesn't run, and in every other room, the caller doesn't step them: no
-  beacon step and no platform look, and the screen keeps what it shows.
+  overlay takes its turn on each frame the enemies run, at the head of the shaft's actors
+  (§22); during a door's passage those are only the passage's frames of work that run the
+  enemies (world-doors, `WhatRuns`), every third frame in the recorded passages. The caller
+  steps them on each frame the overlay runs. On a frame it doesn't run, and in every other
+  room, the caller doesn't step them: no beacon step and no platform look, and the screen keeps
+  what it shows.
 
 | Quantity | Units | Why the player can tell | Read by |
 | --- | --- | --- | --- |
@@ -1465,9 +1470,9 @@ whole energy); her hurt colours (samus-appearance); drawing the puffs, whose spr
 (C1); her shots meeting a puff (C1); the shaft's vents in the escape, drawn where the turning room
 puts them (part 7).
 
-**Running.** The caller runs the room's vents together, in the room's order of its enemies,
-once on each frame the enemies run (the enemy framework, C1); on a frame they don't (the room
-loading, a door's passage) nothing of a vent changes. Runs below are those frames. On a run, a
+**Running.** The vents take their turns once on each frame the enemies run, in the room's
+order among its actors (§22, `ActorsTakeTurns`); on a frame they don't (the room loading, a
+door's passage) nothing of a vent changes. Runs below are those frames. On a run, a
 vent in view first meets her with the phase it started the run in (`PuffTouches`), then steps
 (`VentWaits`, `VentPuffs`, `VentRests`); a vent out of view does neither (`VentInView`). Like
 every hitter, the vents read her position, body and protection as the frame starts, before she
