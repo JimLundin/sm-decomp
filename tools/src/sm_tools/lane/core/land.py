@@ -8,6 +8,8 @@ from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 PR_TRIES = 6
 POLL_SECONDS = 15
+GATE_LINES = 20
+GATE_ERRORS = 10
 POLLS = 3 * 3600 // POLL_SECONDS
 CACHES = FrozenOrderedSet((
     "__pycache__",
@@ -116,10 +118,17 @@ def conflict(
     )
 
 
-def gate_line(status: int, stdout: str) -> str:
+def gate_line(status: int, stdout: str, stderr: str) -> str:
     lines = stdout.strip().splitlines()
     if status != 0 or not lines or not lines[-1].startswith("GATE OK"):
-        raise LandingError("the gate failed:\n" + "\n".join(lines[-20:]))
+        errors = stderr.strip().splitlines()[-GATE_ERRORS:]
+        raise LandingError(
+            "\n".join((
+                f"the gate failed with status {status}:",
+                *lines[-GATE_LINES:],
+                *(("stderr:", *errors) if errors else ()),
+            ))
+        )
     return lines[-1]
 
 

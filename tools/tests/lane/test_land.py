@@ -20,6 +20,11 @@ from sm_tools.shell.process import git_out
 
 GATE_OK = FrozenList((sys.executable, "-c", "print('GATE OK x y')"))
 FAILING_GATE = FrozenList((sys.executable, "-c", "raise SystemExit(1)"))
+CRASHING_GATE = FrozenList((
+    sys.executable,
+    "-c",
+    "import sys; sys.stderr.write('invented traceback\\n'); sys.exit(3)",
+))
 ENVIRONMENT = FrozenOrderedDict({
     "GIT_AUTHOR_NAME": "fixture",
     "GIT_AUTHOR_EMAIL": "fixture@invalid",
@@ -239,6 +244,22 @@ def test_a_conflict_stops_and_a_rerun_continues_after_its_resolution(
         "base.txt",
     ]
     assert "kept lane/two" in out
+
+
+def test_a_failed_gate_shows_its_status_and_its_stderr(
+    fixture: Fixture,
+) -> None:
+    _ = fixture.lane("lane/a", "main", "a.txt")
+    code, out = fixture.run_land(
+        "crash",
+        ("lane/a",),
+        FakeGitHub(fixture.repo),
+        Options(gate=CRASHING_GATE),
+    )
+    assert code == 1, out
+    lines = out.splitlines()
+    start = lines.index("the gate failed with status 3:")
+    assert lines[start + 1 : start + 3] == ["stderr:", "invented traceback"]
 
 
 def test_retries_the_pr_and_refuses_when_none_opens(fixture: Fixture) -> None:
