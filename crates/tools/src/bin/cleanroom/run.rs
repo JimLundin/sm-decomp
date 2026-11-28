@@ -864,6 +864,33 @@ mod tests {
         );
     }
 
+    /// The whole request on `stream`: its headers, then as many body bytes as its
+    /// Content-Length names. Answering before the body is all read would close the socket
+    /// under a client still writing it.
+    fn read_request(stream: &mut std::os::unix::net::UnixStream) -> String {
+        let mut request = Vec::new();
+        let mut chunk = [0; 4096];
+        loop {
+            let n = stream.read(&mut chunk).unwrap();
+            assert_ne!(n, 0, "the client closed before its request was whole");
+            request.extend_from_slice(&chunk[..n]);
+            let text = String::from_utf8_lossy(&request);
+            if let Some(end) = text.find("\r\n\r\n") {
+                let length = text[..end]
+                    .lines()
+                    .find_map(|line| {
+                        line.to_ascii_lowercase()
+                            .strip_prefix("content-length:")
+                            .map(|value| value.trim().parse::<usize>().unwrap())
+                    })
+                    .unwrap_or(0);
+                if request.len().saturating_sub(end.saturating_add(4)) >= length {
+                    return text.into_owned();
+                }
+            }
+        }
+    }
+
     #[test]
     fn the_box_asks_the_relay_for_the_name_scan() {
         let dir = std::env::temp_dir().join(format!("cleanroom-scan-{}", std::process::id()));
@@ -872,12 +899,11 @@ mod tests {
         let listener = UnixListener::bind(&socket).unwrap();
         let relay = std::thread::spawn(move || {
             let (mut stream, _) = listener.accept().unwrap();
-            let mut request = vec![0; 4096];
-            let n = stream.read(&mut request).unwrap();
+            let request = read_request(&mut stream);
             stream
                 .write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\na.rs\t2\t3,7\n")
                 .unwrap();
-            String::from_utf8_lossy(&request[..n]).into_owned()
+            request
         });
         let answer = scan_remote(
             &socket,
