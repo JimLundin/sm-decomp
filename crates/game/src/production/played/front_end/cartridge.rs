@@ -95,10 +95,11 @@ impl Cartridge {
     /// The model carries out the whole frame of work. Residual (#1049): where that frame of
     /// work runs on through an unfinished frame end (`finished` false), the platform shows
     /// there only the first milestone of a choice or a save, and the next finished frame end,
-    /// which ends the same frame of work, finishes it. Other work waits for that finished end.
+    /// which ends the same frame of work, finishes it.
     ///
     /// # Errors
-    /// The model's refusal; the State is unchanged.
+    /// The model's refusal, or `CartridgeReceipt` for an inspection or a settings change
+    /// reported at an unfinished end; the State is unchanged.
     pub fn frame_end(
         &mut self,
         format: &Format,
@@ -120,9 +121,10 @@ impl Cartridge {
         }
         let work = owner.frame_of_work(frame).map_err(Fault::Cartridge)?;
         self.state = match (work, finished) {
-            (SaveWork::Nothing, _)
-            | (SaveWork::Inspected(_) | SaveWork::SettingsFollowed, false) => {
-                return Ok(());
+            (SaveWork::Nothing, _) => return Ok(()),
+            // Only a choice or a save splits across an unfinished end.
+            (SaveWork::Inspected(_) | SaveWork::SettingsFollowed, false) => {
+                return Err(Fault::CartridgeReceipt);
             }
             (SaveWork::Inspected(report), true) => {
                 self.files = Set::default();
@@ -327,10 +329,8 @@ impl State {
                 work: Work::Finished(frame.in_flight),
                 ..frame.end
             };
-            ahead
-                .step(ending, frame.rules, frame.content, &answers)
-                .ok()
-                .and_then(|_| after_screen(self, &ahead))
+            ahead.step(ending, frame.rules, frame.content, &answers)?;
+            after_screen(self, &ahead)
         } else {
             None
         };
