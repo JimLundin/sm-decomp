@@ -154,7 +154,8 @@ impl Driver {
             ChangeWindowAttributesRequest {
                 window,
                 value_list: Cow::Owned(
-                    ChangeWindowAttributesAux::new().event_mask(EventMask::PROPERTY_CHANGE),
+                    ChangeWindowAttributesAux::new()
+                        .event_mask(EventMask::PROPERTY_CHANGE | EventMask::STRUCTURE_NOTIFY),
                 ),
             }
             .serialize(),
@@ -186,7 +187,8 @@ impl Driver {
         self.x.sync()
     }
 
-    /// Let the window run to `frame` and wait until it has presented it.
+    /// Let the window run to `frame` and wait until it has presented it. The window's
+    /// structure events wake the wait if it goes away, and asking for its frame then fails.
     fn run_to(&mut self, frame: u32) -> io::Result<()> {
         self.set_run_to(frame)?;
         while self.presented()? < frame {
