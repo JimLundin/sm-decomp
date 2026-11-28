@@ -24,7 +24,8 @@ changes inside a sample:
 | caption dimming | `$8D:E1B4`, list `$C964` | the same colours as the brightening in reverse order, ends |
 
 The navigation light runs in these places from the station's explosion scene on: screens-explosion
-asks for it to start (cut 283 of the record), and the flight's setup stops it (root ruling on the
+sends a stop and then its start on its setup cut (cut 283 of the record, which holds two
+finished frames: `R-two-frames`), and the flight's setup stops it (root ruling on the
 #1019 spec gate, finding 1). The importer (`crates/import/src/zebes.rs`) decodes the three flight
 effects into `data`'s `Effect` and checks each list's layout, rejecting any other instruction;
 the integration adds the light to it, with its goto into the shared section. Its sprite twin
@@ -74,6 +75,7 @@ Recorded vector edges, the cut that ends each vector (its before is the cut befo
 
 | Cut | Vector |
 | --- | --- |
+| 283 (two finished frames, from cut 282) | R-two-frames |
 | 1,006 | R-lag-holds |
 | 1,014 / 1,015 / 1,016 | R-stop-and-start / R-alternates / R-starts-over |
 | 1,110 / 1,111 / 1,113 / 1,134 | R-second-place / R-holds / R-next-sample / R-ends |
@@ -83,13 +85,15 @@ The recorded vectors use invented colours and first colours, with the recorded e
 counts, durations and endings: Port for the navigation light, Beacon for the engine accent, Glow
 and Dim for the caption. The recorded colours are compared by the indexed replay above.
 
-The observer's reference model, in `$TEMP/collab/palette-effects-1019-evidence`, agrees with all 31
-vectors, 10 recorded and 21 constructed (5 of them refused as Unsupported), and its adjusted vector
-fails at the reference `places`. Its places match the record at both edges of the 10 recorded
-vectors. Run per cut from 1,004, it agrees on 1,119 of 1,119 cuts from 1,005 to 2,123 (places and
-all 256 colours); a do-nothing model agrees on 9, the lag cuts. With each sample held one frame
-longer it agrees on 270. Started at cut 282 with the light's start at 283, through the explosion
-scene, it agrees on 1,841 of 1,841 cuts from 283 to 2,123 (do-nothing: 36, the lag cuts).
+The observer's reference model, in `$TEMP/collab/palette-effects-1019-evidence`, agrees with all 33
+vectors, 11 recorded and 22 constructed (5 of them refused as Unsupported), and its adjusted vector
+fails at the reference `places`. Its places match the record at both edges of the 11 recorded
+vectors, and each recorded vector's frames match the cut's change in the finished-frame count. Run
+per cut from 1,004, it agrees on 1,119 of 1,119 cuts from 1,005 to 2,123 (places and all 256
+colours); a do-nothing model agrees on 9, the lag cuts. With each sample held one frame longer it
+agrees on 270. Started at cut 282 with the explosion's stop and the light's start at 283, through
+the explosion scene, it agrees on 1,841 of 1,841 cuts from 283 to 2,123 (do-nothing: 36, the lag
+cuts). A model that advances once per cut, whatever its frames, fails R-two-frames and C-two-frames.
 
 ## The engine's current player
 

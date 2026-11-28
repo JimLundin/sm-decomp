@@ -18,11 +18,12 @@ engine accent and its caption fades. The station's navigation light becomes one 
 
 **Reads.**
 - **Requests** (borrowed): another part of the game asks to start an effect, naming it by its
-  `ColourEffectRef`, or to stop every running effect. The station's explosion scene
-  (screens-explosion) asks for the navigation light to start. In the flight to Zebes the scene
-  (screens-zebes, `GunshipAppears`) stops the running effects, the navigation light among them,
-  and starts its engine accent on its setup frame, and starts the caption's brightening and
-  dimming (`PlanetIsNamed`). Who asks, when, and for which effect are theirs.
+  `ColourEffectRef`, or to stop every running effect. On its setup cut the station's explosion
+  scene (screens-explosion) sends a stop and then a start of the navigation light. In the
+  flight to Zebes the scene (screens-zebes, `GunshipAppears`) sends a stop, which ends the
+  navigation light, and then a start of its engine accent on its setup frame, and starts the
+  caption's brightening and dimming (`PlanetIsNamed`). Who asks, when, and for which effect are
+  theirs.
 - **The frame** (borrowed): the scheduler (T1) gives each cut its finished frames: usually one,
   none on a lag cut, and now and then two. Each finished frame advances the effects once; a
   cut's requests come before its first.
@@ -115,6 +116,8 @@ domain's State: colours no effect writes this frame keep the value the frame fou
   C-long-starts, C-last-colours].
 - No finished frame (a lag cut) → every place, and the palette, unchanged
   [R-lag-holds, C-start-without-frame].
+- A cut with `k` finished frames → the cut's requests, then `k` advances one after another, each
+  as one finished frame above [R-two-frames, C-two-frames].
 - checked: oracle (every cut of the flight to Zebes); constructed.
 
 ### AfterTheLastSample
