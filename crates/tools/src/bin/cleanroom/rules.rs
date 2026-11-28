@@ -207,6 +207,33 @@ pub fn reads_docs(text: &str) -> bool {
     })
 }
 
+/// Whether `text` calls `vector_file::read`, as a vector test does to run its vectors.
+pub fn reads_vectors(text: &str) -> bool {
+    let toks = lex::tokens(text, 0);
+    let toks = lex::Toks(&toks);
+    (0..toks.len()).any(|i| {
+        toks.is(i, lex::Kind::Word)
+            && toks.text(i) == "vector_file"
+            && toks.punct(i.saturating_add(1), "::")
+            && toks.text(i.saturating_add(2)) == "read"
+    })
+}
+
+/// The modules `text` declares from files of their own: each `mod name;`.
+pub fn file_modules(text: &str) -> Vec<String> {
+    let toks = lex::tokens(text, 0);
+    let toks = lex::Toks(&toks);
+    (0..toks.len())
+        .filter(|&i| {
+            toks.is(i, lex::Kind::Word)
+                && toks.text(i) == "mod"
+                && toks.is(i.saturating_add(1), lex::Kind::Word)
+                && toks.punct(i.saturating_add(2), ";")
+        })
+        .map(|i| toks.text(i.saturating_add(1)).to_owned())
+        .collect()
+}
+
 pub fn check(root: &Path, policy: &Policy) -> Result<Vec<Finding>, String> {
     let clean = root.join("crates/clean");
     let mut out = Vec::new();
