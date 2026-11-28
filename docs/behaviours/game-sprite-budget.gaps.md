@@ -44,10 +44,11 @@ receipt and the played runs don't see either.
 
 ### G3. Count checks that stay in their producers' adapters
 
-Two adapters still refuse a draw by their own count of the table before handing it over:
+Three producers still refuse a draw by their own count of the table before handing it over:
 `production::weapons::draw_flying` (`Unsupported::BeamDrawing` when the shots would reach slot
-128) and `production::blackout::body::prepare` (`Fault::StandingPicture` past 128). Both are their
-domains' scope limits; their rounds replace them with the model's answer.
+128), `production::blackout::body::prepare` (`Fault::StandingPicture` past 128) and
+`exact/countdown.rs`'s `sprites` (`None` past 128 pieces). Each is its domain's scope limit; its
+round replaces it with the model's answer.
 
 ### G4. Two entries no indexed case witnesses
 
@@ -60,3 +61,14 @@ domains' scope limits; their rounds replace them with the model's answer.
   full table, so it compares only the arm below it and doesn't claim the rule. The stop is
   witnessed by the played run `any-fly-to-ceres` 0-802 (fault `sprite-budget-flight-wraps`, first
   difference at cut 116, `flight.physical-oam`).
+
+### G5. Draws that witness no budget rule
+
+Discovery, the flashback, the intro's missiles and the warning clock encode a draw on a fresh
+table through the model, so their cases claim no budget rule. The clock's `produced` fields
+run game's encoder for the record and for the model alike.
+
+### G6. The timer's placing
+
+The escape's timer is drawn `Wrapping` for now, where this domain's sources list it among
+`Capped`'s callers. interface-hud's round (#1010) names its placing.

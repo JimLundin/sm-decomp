@@ -121,6 +121,7 @@ positions, its hits, its effects (shakes, palette, the camera's lead setting).
 | H2 | **The HUD and the mini-map** | what the HUD shows (values from H1, item selection and its cycling, auto reserve sign), the mini-map and exploration from S1's current position and action | cached | E2 | 2 |
 | G1 | **Play time** | `game-time` advances the carried hours, minutes, seconds and frames during eligible play, reading current whole energy from H1 at the ordinary frame opportunity | retained native frame | H1 | 1 |
 | G2 | **Shared random sequence** | `game-random` advances the current shared number once per completed draw | consecutive Ceres gameplay draws | — | 1 |
+| G3 | **The sprite budget** | `game-sprite-budget` places each sprite a frame draws in the 128-entry table, in draw order (the next slot, the table's start again, past its end, or nowhere), and says which slots show nothing once the drawing ends | cached; played `any-fly-to-ceres` | none | 1 |
 | H3 | **Message boxes** | item texts, the save prompt's yes and no, their lag waits (C5's waits) | cached (item-morph-ball, samus-square-slope-reserve) | E2 | 2 |
 | P1 | **Progress** | events, boss flags, collected items, map stations, the percentage; which room state a room loads | chains | none | 1 |
 | P2 | **Saving and loading; stations** | save stations, the SRAM file and checksums (its encoder, `exact::sram`, is a lane of P2's: [assets.md §3.8](assets.md#38-saves)), the load flow, energy and missile refill stations, map stations | cache `save-memory`, `samus-gunship-save`, `file-copy-clear` | P1, H3 | 3 |
@@ -176,9 +177,10 @@ the screen at full precision (`ScreenPoint`, `i32`), its look (picture, palette,
 flips: `data::spritemap::SpriteAttributes`) and its placing (`Mapped(size)`, a spritemap's
 piece, or `Lone`, a small sprite placed by itself). `exact::oam` is the one encoder: X to nine
 bits and Y to eight, the high table's bits, the lone sprite's low table only, and the frame's
-clear and hide. The order of the entries and the 128-entry budget, its wrap for mapped pieces
-and the lone sprite's drop included, are behaviour. A domain's spec gives them, and game writes
-the draws in that order. What is left, in this order:
+clear and hide. The order of the draws is behaviour: each drawing domain's spec gives it, and
+game writes the draws in that order. Which slot each piece takes, the 128-entry budget's wrap
+and end included, is G3's ([game-sprite-budget](../behaviours/game-sprite-budget.md)), and the
+encoder writes the bytes at the slot it gives. What is left, in this order:
 
 1. **The intent view (D16).** A frame's draws go out with it, and a check holds that the kept
    draws, encoded again from an empty buffer, give the frame's OAM. Draws are made per main-loop
@@ -195,8 +197,8 @@ the draws in that order. What is left, in this order:
 4. **The encoder's open rules**, each a named rule in `exact::oam` or a LEGACY entry: the
    enemies' extended spritemaps and graphical offsets (with AF3), and margin draws for the wide
    renderer (a producer that culls to the screen draws past it on request; the encoder never
-   sees those pieces). A lone sprite past the table's end, which the original writes into the
-   high table, goes to the sprite budget's domain as behaviour.
+   sees those pieces). A lone sprite past the table's end lands in the high table where G3
+   places it.
 
 ### E2: tile writing
 
@@ -363,8 +365,8 @@ depends on has its model shape (decision 2).
 lowest rung. Follow-up work is selected from actual indexed boundaries and clean-room spec gaps.
 
 **Wave 1 (on the cached rows, 4-5 lanes):** S2 (4), S5 (3) with E1, H2 (2) with E2, W2 (5)
-with A1, P1 (1); AF0, then AF1 and AF2, AF1 first converting slice 0's rooms with no change in
-behaviour. About 15 rounds plus 15 platform lanes.
+with A1, P1 (1), G3 (1) with E1; AF0, then AF1 and AF2, AF1 first converting slice 0's rooms
+with no change in behaviour. About 16 rounds plus 15 platform lanes.
 
 **Wave 2, the engine past slice 0, toward Ceres:** R1 (6) with R2, W1 (5), C1 (6) with AF3,
 AF4a with H2's cutover, then H1 (2) and S4 (2) (camera C4 closes); V2, the whole-movie run.

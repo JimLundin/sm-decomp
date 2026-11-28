@@ -201,6 +201,15 @@ rounds = 1
 model = "run-progress"
 status = "in-progress"
 
+[[domain]]
+id = "G3"
+name = "The sprite budget"
+area = "game"
+wave = 1
+rounds = 1
+model = "game-sprite-budget"
+status = "in-progress"
+
 [[platform]]
 id = "E1"
 name = "Sprite drawing"
