@@ -926,6 +926,11 @@ impl<'a> Run<'a> {
         inputs.pressed = movement::pad(controller.pressed);
         inputs.parity = parity(self.state.frame.finished_frames);
         inputs.camera_frame = connected::camera_frame(&previous.wram, &current.wram)?;
+        // On a cut the doors run, no boss runs, and a change in `0941` there is the camera's
+        // own lead setting as the room is built: production gives it, so no boss sets a lead.
+        if matches!(doors, Doors::Passing(_)) {
+            inputs.camera_frame.lead_set = None;
+        }
         // The fetch can span lag cuts. Its vent draws are ours until that frame finishes.
         let owns_vent_draws = fetch_under_way(doors)
             && !fetching_contents(doors)
