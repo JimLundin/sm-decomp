@@ -53,6 +53,7 @@ mod ceres_doors;
 pub mod clock_picture;
 pub mod departure;
 pub mod discovery;
+mod display;
 pub mod explosion;
 pub mod flashback;
 pub mod flight;

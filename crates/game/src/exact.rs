@@ -4,6 +4,7 @@
 pub mod art;
 pub mod countdown;
 pub mod direct_dma;
+pub mod display;
 pub mod extended_sprite;
 pub mod oam;
 pub mod ppu;

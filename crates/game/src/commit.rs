@@ -29,6 +29,23 @@ const HUD_BG3_TILEMAP: TilemapBase = TilemapBase(0x5A);
 /// The bytes a DMA with a zero count transfers.
 const FULL_COUNT: usize = 0x1_0000;
 
+impl crate::state::video::Registers {
+    /// These registers as the HUD interrupt leaves them above the playfield: the HUD's own BG3
+    /// tilemap, no colour math, and BG3 alone on the main screen.
+    #[must_use]
+    pub fn above_the_playfield(mut self) -> Self {
+        if let Some(bg3) = self.tilemaps.get_mut(BG3) {
+            *bg3 = HUD_BG3_TILEMAP;
+        }
+        self.colour_math.select = ColourMathSelect::default();
+        self.colour_math.layers = ColourMathLayers::default();
+        let mut hud = Layers::default();
+        hud.insert(Layer::Bg3);
+        self.main_screen = hud;
+        self
+    }
+}
+
 impl Video {
     /// Bank `$80` log, update OAM and CGRAM `$80:933A`: DMA 0 copies the OAM buffer to OAM
     /// and DMA 1 the whole palette buffer to CGRAM, both one register a byte.
@@ -89,15 +106,7 @@ impl Video {
     /// Bank `$80` log, interrupt command 4, begin HUD drawing `$80:968B`: the HUD's own BG3
     /// tilemap, no colour math, and BG3 alone on the main screen.
     pub fn begin_hud(&mut self) {
-        let registers = &mut self.committed;
-        if let Some(bg3) = registers.tilemaps.get_mut(BG3) {
-            *bg3 = HUD_BG3_TILEMAP;
-        }
-        registers.colour_math.select = ColourMathSelect::default();
-        registers.colour_math.layers = ColourMathLayers::default();
-        let mut hud = Layers::default();
-        hud.insert(Layer::Bg3);
-        registers.main_screen = hud;
+        self.committed = self.committed.above_the_playfield();
     }
 
     /// Bank `$80` log, interrupt command 6, end HUD drawing `$80:96A9`: the playfield's colour
