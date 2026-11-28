@@ -350,6 +350,8 @@ pub enum Fault {
     RidleyRibs,
     /// The ordinary figure or animation step has no imported strip definition.
     SamusTiles(Figure),
+    /// The sprite budget can't place a draw.
+    Sprites(crate::production::sprite_budget::Refusal),
 }
 
 impl State {

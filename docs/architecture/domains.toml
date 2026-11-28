@@ -116,6 +116,9 @@ name = "world-intro-rooms"
 [[model]]
 name = "world-shaft-entry"
 
+[[model]]
+name = "game-sprite-budget"
+
 # Wave 0
 
 [[domain]]

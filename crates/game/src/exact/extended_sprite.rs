@@ -4,19 +4,24 @@ use data::spritemap::{ExtendedMap, SpriteAttributes};
 use types::Pair;
 
 use crate::intent::{Placing, ScreenPoint, SpriteDraw, SpritePiece};
+use crate::production::sprite_budget::Refusal;
 use crate::state::video::NmiBatch;
+use types::sprite_budget::Placing as Budget;
 
 use super::oam::HIDDEN_Y;
 
 /// Append actor maps to the current cursor. Cull each complete submap by its
 /// origin, then park outlying Y coordinates without dropping their slots.
+///
+/// # Errors
+/// [`Refusal`] when the sprite budget can't place the maps.
 pub fn append(
     batch: &mut NmiBatch,
     maps: &[ExtendedMap],
     origin: ScreenPoint,
     palette: u8,
     base_tile: u16,
-) {
+) -> Result<(), Refusal> {
     let mut draw = SpriteDraw::default();
     for map in maps {
         let x = origin.x.wrapping_add(i32::from(map.offset.x));
@@ -47,5 +52,5 @@ pub fn append(
             });
         }
     }
-    batch.draw_sprites(&draw);
+    batch.draw_sprites(Budget::Wrapping, &draw)
 }

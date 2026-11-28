@@ -138,6 +138,16 @@ fn data_failure(cut: Option<u64>, source: &str) -> Outcome {
     }
 }
 
+/// A draw the sprite budget refuses at `cut`, a held boundary.
+fn sprite_refusal(
+    cut: Option<u64>,
+) -> impl FnOnce(game::production::sprite_budget::Refusal) -> Outcome {
+    move |refusal| Outcome::Unsupported {
+        cut,
+        dependency: format!("sprite budget {refusal:?}"),
+    }
+}
+
 /// A row's cache that can't be read at `cut`, as its [`CacheError`] says.
 fn cache_failure(cut: Option<u64>) -> impl FnOnce(CacheError) -> Outcome {
     move |error| data_failure(cut, &error.to_string())

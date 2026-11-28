@@ -164,6 +164,8 @@ pub enum Fault {
     StandingArt,
     /// Cartridge refused the request.
     Save(::save_files::Refusal),
+    /// The sprite budget can't place a draw.
+    Sprites(crate::production::sprite_budget::Refusal),
 }
 
 impl State {
@@ -338,7 +340,7 @@ impl State {
                 if let Some(hud) = &mut self.hud {
                     hud.finished = hud.finished.wrapping_add(1);
                 }
-                if self.video.batch.sprites.0 != 0 {
+                if self.video.batch.sprites.0.0 != 0 {
                     self.video.batch.finalise_oam();
                 }
                 self.video.commit_registers();

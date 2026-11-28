@@ -10,6 +10,7 @@ use crate::{
     weapons_projectiles_bridge::Fault,
 };
 use canonical::{Canonical, model::Model};
+use types::sprite_budget::Placing;
 use weapons_projectiles as w1;
 
 /// Complete cinematic weapon State and any sprite batch waiting for a completed cut.
@@ -168,7 +169,9 @@ fn prepare(
         .map_err(ProductionFault::Weapons)?;
     let mut batch = NmiBatch::default();
     for visit in &visits {
-        batch.draw_sprites(visit);
+        batch
+            .draw_sprites(Placing::Wrapping, visit)
+            .map_err(|refusal| ProductionFault::Unsupported(Unsupported::Sprites(refusal)))?;
     }
     batch.finalise_oam();
     Ok(batch.oam)

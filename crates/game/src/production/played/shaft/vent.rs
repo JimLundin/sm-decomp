@@ -2,18 +2,23 @@
 
 use crate::exact::oam::HIDDEN_Y;
 use crate::intent::{ScreenPoint, SpriteDraw};
+use crate::production::sprite_budget::Refusal;
 use crate::state::video::NmiBatch;
 use boss_ceres_ridley::{PuffFigure, VentFacing};
 use data::assets::{actors::SpriteRow, shaft::VentPictures};
+use types::sprite_budget::Placing;
 
 /// Append a puff figure at its projected, shaken screen origin.
+///
+/// # Errors
+/// [`Refusal`] when the sprite budget can't place the figure.
 pub fn append(
     batch: &mut NmiBatch,
     pictures: &VentPictures,
     facing: VentFacing,
     figure: PuffFigure,
     position: ScreenPoint,
-) {
+) -> Result<(), Refusal> {
     let figures = match facing {
         VentFacing::Up => &pictures.up,
         VentFacing::Left => &pictures.left,
@@ -21,7 +26,7 @@ pub fn append(
         VentFacing::Right => &pictures.right,
     };
     let Some(map) = figures.get(usize::from(figure.get().saturating_sub(1))) else {
-        return;
+        return Ok(());
     };
     let mut draw = SpriteDraw::default();
     draw.place(map, position);
@@ -31,5 +36,5 @@ pub fn append(
             piece.at.y = i32::from(HIDDEN_Y);
         }
     }
-    batch.draw_sprites(&draw);
+    batch.draw_sprites(Placing::Wrapping, &draw)
 }

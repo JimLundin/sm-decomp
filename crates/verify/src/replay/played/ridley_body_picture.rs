@@ -1,10 +1,12 @@
 //! Native qualification of the ordinary extended body operator.
 
 use boss_ceres_ridley::RidleyLook;
+use canonical::model::Model;
 use core::num::Wrapping;
 use data::rom::Rom;
 use game::exact::ridley_picture;
-use game::state::video::{Oam, SpriteCount, Video};
+use game::state::video::{Oam, Video};
+use types::sprite_budget::SlotsUsed;
 use types::{Pair, Side};
 
 use super::{open_rows, read_lock};
@@ -72,9 +74,13 @@ fn ordinary_ridley_body_appends_native_prepared_and_physical_entries() {
             strict_parts_match_native(&art, &record, word, cut);
         }
         let mut video = Video::default();
-        video.batch.sprites = SpriteCount(first);
-        ridley_picture::body(&mut video.batch, &art.left, look, origin, palette);
-        assert_eq!(video.batch.sprites, SpriteCount(first + count), "cut {cut}");
+        video.batch.sprites = Model(SlotsUsed(first));
+        ridley_picture::body(&mut video.batch, &art.left, look, origin, palette).unwrap();
+        assert_eq!(
+            video.batch.sprites,
+            Model(SlotsUsed(first + count)),
+            "cut {cut}"
+        );
 
         let span = usize::from(first)..usize::from(first + count);
         let prepared = &record.wram[0x0370..0x0590];
@@ -135,7 +141,7 @@ fn strict_parts_match_native(
     .unwrap();
     assert_eq!(
         video.batch.sprites,
-        SpriteCount(13),
+        Model(SlotsUsed(13)),
         "strict parts at cut {cut}"
     );
 

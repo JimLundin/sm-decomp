@@ -28,6 +28,7 @@ samus_appearance = { path = "../clean/samus_appearance" }
 samus_movement = { path = "../clean/samus_movement" }
 enemy_interactions = { path = "../clean/enemy_interactions" }
 game_random = { path = "../clean/game_random" }
+game_sprite_budget = { path = "../clean/game_sprite_budget" }
 screens_arrival = { path = "../clean/screens_arrival" }
 screens_flight = { path = "../clean/screens_flight" }
 screens_intro = { path = "../clean/screens_intro" }

@@ -11,6 +11,7 @@ use types::explosion::{
     AsteroidField, BackdropFrame, ExplosionStage, ExplosionState, SampleLook, ScreenPoint,
     SpriteDrawing,
 };
+use types::sprite_budget::Placing;
 
 use crate::intent::SpriteDraw;
 use crate::state::video::{Colour, NmiBatch, Oam};
@@ -137,6 +138,8 @@ pub enum Fault {
     Artwork,
     /// A restored scene is inconsistent with its scheduler or content.
     State,
+    /// The sprite budget can't place a drawing.
+    Sprites(crate::production::sprite_budget::Refusal),
 }
 
 impl State {
@@ -364,8 +367,9 @@ impl State {
                     piece.at = Pair { x: 384, y: 224 };
                 }
             }
-            batch.draw_sprites(&sprite);
-            Ok(())
+            batch
+                .draw_sprites(Placing::Wrapping, &sprite)
+                .map_err(Fault::Sprites)
         };
         draw(
             &sky.asteroids[AsteroidField::Large].drawing,

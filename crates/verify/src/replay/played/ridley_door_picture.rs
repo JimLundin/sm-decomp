@@ -2,9 +2,11 @@
 
 use super::{open_rows, read_lock};
 use crate::replay::{ceres, landing_site};
+use canonical::model::Model;
 use data::rom::Rom;
 use game::exact::ridley_door;
-use game::state::video::{Oam, SpriteCount, Video};
+use game::state::video::{Oam, Video};
+use types::sprite_budget::SlotsUsed;
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -35,11 +37,15 @@ fn attached_ridley_door_appends_and_uploads_the_native_entries() {
         assert!(door.phase.drawn_with_ridley());
 
         let mut video = Video::default();
-        video.batch.sprites = SpriteCount(cursor);
-        ridley_door::append(&mut video.batch, &art, door.position, shake_x);
+        video.batch.sprites = Model(SlotsUsed(cursor));
+        ridley_door::append(&mut video.batch, &art, door.position, shake_x).unwrap();
         let first = usize::from(cursor);
         let end = first + 8;
-        assert_eq!(video.batch.sprites, SpriteCount(cursor + 8), "cut {cut}");
+        assert_eq!(
+            video.batch.sprites,
+            Model(SlotsUsed(cursor + 8)),
+            "cut {cut}"
+        );
         assert!(
             (first..end).all(|slot| {
                 let low = video.batch.oam.low[slot];

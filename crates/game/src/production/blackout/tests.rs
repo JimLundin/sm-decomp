@@ -272,7 +272,9 @@ fn standing_frame() -> StandingFrame {
 
 #[test]
 fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
-    use crate::state::video::{OamEntry, SpriteCount};
+    use crate::state::video::OamEntry;
+    use canonical::model::Model;
+    use types::sprite_budget::SlotsUsed;
 
     let (mut state, mut content) = pending();
     lit_room(
@@ -307,7 +309,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     let strips = state.video.batch.standing_strips;
     assert_eq!(strips.upper_second, None);
     let pending_oam = state.video.batch.oam;
-    assert_eq!(state.video.batch.sprites, SpriteCount(2));
+    assert_eq!(state.video.batch.sprites, Model(SlotsUsed(2)));
     assert_ne!(pending_oam, live.oam);
 
     let suspended = Cut {
@@ -318,7 +320,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     let held = state.advance(suspended, &content).unwrap();
     assert_eq!(state.video.memory, live);
     assert_eq!(state.video.batch.oam, pending_oam);
-    assert_eq!(state.video.batch.sprites, SpriteCount(2));
+    assert_eq!(state.video.batch.sprites, Model(SlotsUsed(2)));
     assert_eq!(state.video.batch.standing_strips, strips);
     assert_eq!(held.standing_publication, StandingStrips::default());
 
@@ -336,7 +338,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
         unused.y = 240;
     }
     assert_eq!(state.video.memory.oam, expected_oam);
-    assert_eq!(state.video.batch.sprites, SpriteCount(0));
+    assert_eq!(state.video.batch.sprites, Model(SlotsUsed(0)));
     assert_eq!(published.standing_publication, strips);
     for (word, expected) in [(0x6000, 1), (0x6100, 0x55), (0x6080, 2), (0x6180, 3)] {
         assert_eq!(state.video.memory.vram[word], expected);

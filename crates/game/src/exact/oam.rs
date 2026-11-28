@@ -1,19 +1,62 @@
-//! The sprite buffer: each frame's sprite draws as the original's OAM entries.
+//! The sprite buffer: each piece the sprite budget places, as the original's OAM bytes.
 //!
-//! The entries follow the order of the draws. Drawing starts from an empty buffer, and once it
-//! ends every entry nothing drew is moved off screen.
+//! Where each piece goes, and which entries show nothing once a frame's drawing ends, is the
+//! sprite budget's (`crate::production::sprite_budget`); this module writes the bytes there.
 //!
 //! A piece's place is reduced to what an entry holds: X to nine bits (the low table's byte and
 //! the high table's ninth bit), Y to eight. So a piece far off screen wraps back into view
 //! where the original's would.
 
+use core::ops::{Range, RangeInclusive};
+
 use crate::intent::{Placing, ScreenPoint, SpriteDraw, SpritePiece};
-use crate::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry, SpriteCount};
+use crate::production::sprite_budget::Refusal;
+use crate::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry};
 use data::spritemap::{SpriteSize, Spritemap};
+use game_sprite_budget::{Placement, SettingIndex, SlotIndex};
+use types::sprite_budget::Placing as Budget;
 
 /// The Y of a hidden sprite: line 240, below the picture. Only Y moves, so a hidden entry
 /// keeps the tile and attributes the buffer last held.
 pub const HIDDEN_Y: u8 = 240;
+
+impl NmiBatch {
+    /// Bank `$80` log, clear high OAM `$80:8B1A`: every sprite's X ninth bit and size bit.
+    pub const fn clear_high_oam(&mut self) {
+        self.oam.high = [0; OAM_HIGH_BYTES];
+    }
+
+    /// Append a room-effect picture whose origin can be up to 128 pixels beyond the display.
+    /// A piece above or below the 256-line span keeps its slot, X and attributes, with Y hidden.
+    ///
+    /// # Errors
+    /// [`Refusal`] when the sprite budget can't place the picture.
+    pub fn draw_room_effect(
+        &mut self,
+        picture: &Spritemap,
+        origin: ScreenPoint,
+    ) -> Result<(), Refusal> {
+        let mut draw = SpriteDraw::default();
+        draw.place(picture, origin);
+        for piece in &mut draw.pieces {
+            if u8::try_from(piece.at.y).is_err() {
+                piece.at.y = i32::from(HIDDEN_Y);
+            }
+        }
+        self.draw_sprites(Budget::Wrapping, &draw)
+    }
+}
+
+/// A placement the encoder can't write.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unencodable {
+    /// A picture's piece placed past the table's end with its X ninth bit or size bit set. The
+    /// original's writer reads its high-table index from past its bit tables there, and makes a
+    /// stray write elsewhere in memory.
+    StrayWrite,
+    /// A slot or setting past the console's sprite table.
+    OutsideTheTable,
+}
 
 impl Oam {
     /// Clear the first entry's coordinates as a direct OAM word write.
@@ -23,113 +66,90 @@ impl Oam {
             first.y = 0;
         }
     }
-}
 
-impl NmiBatch {
-    /// Bank `$80` log, clear high OAM `$80:8B1A`: every sprite's X ninth bit and size bit.
-    pub const fn clear_high_oam(&mut self) {
-        self.oam.high = [0; OAM_HIGH_BYTES];
+    /// Whether `piece` can be written at `placement`.
+    pub(crate) fn encodable(piece: &SpritePiece, placement: Placement) -> Result<(), Unencodable> {
+        match placement {
+            Placement::Slot(slot) if usize::from(slot.get()) < OAM_SPRITES => Ok(()),
+            Placement::Beyond(setting) if setting_bytes(setting).end <= OAM_HIGH_BYTES => {
+                if high_bits(piece) == 0 {
+                    Ok(())
+                } else {
+                    Err(Unencodable::StrayWrite)
+                }
+            }
+            Placement::Slot(_) | Placement::Beyond(_) => Err(Unencodable::OutsideTheTable),
+        }
     }
 
-    /// Bank `$82` log, main game loop `$82:8957`: drawing starts again from the first entry.
-    pub const fn restart_sprites(&mut self) {
-        self.sprites = SpriteCount(0);
-    }
-
-    /// Hide every entry past those drawn this frame and restart the count.
+    /// Write `piece` at `placement`, which [`Self::encodable`] accepts.
     ///
-    /// Bank `$80` log, finalise OAM `$80:896E`. A count at or past the table's end hides
-    /// nothing.
-    pub fn finalise_oam(&mut self) {
-        let drawn = usize::from(self.sprites.0);
-        if let Some(unused) = self.oam.low.get_mut(drawn..) {
-            for entry in unused {
+    /// In a slot: its low-table entry, and for a picture's piece its X ninth bit and size bit,
+    /// set and never cleared (clear high OAM cleared them for the frame; bank `$81` log, add
+    /// spritemap to OAM `$81:89AE` and `$81:8AB8`). A lone piece writes the low table only, so
+    /// its X ninth bit is dropped and its size is the high table's (bank `$90` log, `$90:868D`
+    /// and `$90:8AC5`). Past the table's end: the entry's four bytes at the setting's four
+    /// high-table bytes.
+    pub(crate) fn write(&mut self, piece: &SpritePiece, placement: Placement) {
+        let entry = low_entry(piece);
+        match placement {
+            Placement::Slot(slot) => {
+                let index = usize::from(slot.get());
+                if let Some(low) = self.low.get_mut(index) {
+                    *low = entry;
+                }
+                if let Some(byte) = self.high.get_mut(index / 4) {
+                    *byte |= high_bits(piece) << ((index % 4).wrapping_mul(2));
+                }
+            }
+            Placement::Beyond(setting) => {
+                if let Some(bytes) = self.high.get_mut(setting_bytes(setting)) {
+                    bytes.copy_from_slice(&[entry.x, entry.y, entry.tile, entry.attributes]);
+                }
+            }
+        }
+    }
+
+    /// Write an X word into the slot's entry: its low byte as X and its high byte, 0, as Y.
+    pub(crate) fn write_x(&mut self, slot: SlotIndex, x: u8) -> Result<(), Unencodable> {
+        let entry = self
+            .low
+            .get_mut(usize::from(slot.get()))
+            .ok_or(Unencodable::OutsideTheTable)?;
+        entry.x = x;
+        entry.y = 0;
+        Ok(())
+    }
+
+    /// Hide each of `slots`: only Y moves, so a hidden entry keeps the tile and attributes the
+    /// buffer last held. Bank `$80` log, finalise OAM `$80:896E`.
+    pub(crate) fn hide(&mut self, slots: RangeInclusive<u16>) {
+        let (first, last) = (usize::from(*slots.start()), usize::from(*slots.end()));
+        if let Some(hidden) = self.low.get_mut(first..=last) {
+            for entry in hidden {
                 entry.y = HIDDEN_Y;
             }
         }
-        self.restart_sprites();
     }
+}
 
-    /// Write `draw`'s pieces at the next entries, in order.
-    pub fn draw_sprites(&mut self, draw: &SpriteDraw) {
-        for piece in &draw.pieces {
-            self.draw_piece(piece);
-        }
-    }
+/// A setting's bytes in the high table: one 4-byte entry's worth.
+const SETTING_BYTES: usize = 4;
 
-    /// Add cinematic pieces until the OAM table fills, leaving the cursor at the end.
-    pub(crate) fn draw_capped_sprites(&mut self, draw: &SpriteDraw) {
-        let start = self.sprites.0;
-        let count = OAM_SPRITES
-            .saturating_sub(usize::from(start))
-            .min(draw.pieces.len());
-        for piece in draw.pieces.iter().take(count) {
-            self.draw_piece(piece);
-        }
-        self.sprites = SpriteCount(start.saturating_add(u16::try_from(count).unwrap_or_default()));
-    }
+/// A setting's bytes in the high table.
+fn setting_bytes(setting: SettingIndex) -> Range<usize> {
+    let start = usize::from(setting.get()).saturating_mul(SETTING_BYTES);
+    start..start.saturating_add(SETTING_BYTES)
+}
 
-    /// Write the position of a vertically clipped puff. The same slot remains available
-    /// to the following sprite or to the finaliser.
-    pub fn write_clipped_puff_x(&mut self, x: u8) {
-        if let Some(entry) = self.oam.low.get_mut(usize::from(self.sprites.0)) {
-            entry.x = x;
-            entry.y = 0;
+/// A piece's two high-table bits: its X ninth bit, then its size. A lone piece has none.
+fn high_bits(piece: &SpritePiece) -> u8 {
+    match piece.placing {
+        Placing::Mapped(size) => {
+            let [_, x_high, ..] = piece.at.x.to_le_bytes();
+            (x_high & 1) | (u8::from(size == SpriteSize::Large) << 1)
         }
-    }
-
-    fn draw_piece(&mut self, piece: &SpritePiece) {
-        match piece.placing {
-            Placing::Mapped(size) => self.write_mapped(piece, size),
-            Placing::Lone => self.write_lone(piece),
-        }
-    }
-
-    /// Append a room-effect picture whose origin can be up to 128 pixels beyond the display.
-    /// A piece above or below the 256-line span keeps its slot, X and attributes, with Y hidden.
-    pub fn draw_room_effect(&mut self, picture: &Spritemap, origin: ScreenPoint) {
-        let mut draw = SpriteDraw::default();
-        draw.place(picture, origin);
-        for piece in &mut draw.pieces {
-            if u8::try_from(piece.at.y).is_err() {
-                piece.at.y = i32::from(HIDDEN_Y);
-            }
-        }
-        self.draw_sprites(&draw);
-    }
-
-    /// A mapped piece: its X ninth bit and size bit go into the high table, and the count
-    /// wraps from the last entry to the first.
-    ///
-    /// Bank `$81` log, add spritemap to OAM `$81:89AE` and `$81:8AB8`: the high table's bits
-    /// are set, never cleared (clear high OAM cleared them for the frame), and the OAM index
-    /// wraps at `$200` bytes.
-    fn write_mapped(&mut self, piece: &SpritePiece, size: SpriteSize) {
-        let index = usize::from(self.sprites.0) % OAM_SPRITES;
-        let [_, x_high, ..] = piece.at.x.to_le_bytes();
-        if let Some(entry) = self.oam.low.get_mut(index) {
-            *entry = low_entry(piece);
-        }
-        let bits = (x_high & 1) | (u8::from(size == SpriteSize::Large) << 1);
-        if let Some(byte) = self.oam.high.get_mut(index / 4) {
-            *byte |= bits << ((index % 4).wrapping_mul(2));
-        }
-        let next = index.wrapping_add(1) % OAM_SPRITES;
-        self.sprites = SpriteCount(u16::try_from(next).unwrap_or_default());
-    }
-
-    /// A lone sprite: the low table's four bytes only, so its X ninth bit is dropped and its
-    /// size is the high table's (small, as the frame cleared it), and the count moves on
-    /// without wrapping: once the table is full a lone sprite is lost.
-    ///
-    /// Bank `$90` log, `$90:868D`'s chest sprite and `$90:8AC5`'s atmospheric sprite.
-    // open: past the table's end the original writes into the high table (`$0570`); here
-    // the sprite is dropped.
-    fn write_lone(&mut self, piece: &SpritePiece) {
-        if let Some(entry) = self.oam.low.get_mut(usize::from(self.sprites.0)) {
-            *entry = low_entry(piece);
-        }
-        self.sprites = SpriteCount(self.sprites.0.saturating_add(1));
+        Placing::Lone => 0,
     }
 }
 

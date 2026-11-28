@@ -6,6 +6,7 @@ use canonical::Canonical;
 use data::assets::countdown::Figures;
 use interface_hud::CountdownPicture;
 use types::ceres_blackout::{BlackoutLight, PreparedPicture, TimerSprite};
+use types::sprite_budget::Placing;
 
 /// The rotating overlay's queued low-byte writes. E2 preserves the tile graphics in the high lane.
 #[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,7 +47,9 @@ pub(super) fn draw(
         }
     }
     batch.restart_sprites();
-    batch.draw_sprites(&draw);
+    batch
+        .draw_sprites(Placing::Wrapping, &draw)
+        .map_err(Fault::Sprites)?;
     Ok(PreparedPicture {
         timer_sprites: draw
             .pieces

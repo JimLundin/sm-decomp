@@ -114,6 +114,15 @@ The following limits belong to retained clean models or content readers:
 - **A door block whose place is past its room's door list.** The movement observation adapter
   treats a door without an admitted destination as solid. It does not follow whatever
   pointer the original reads after the list.
+- **A picture that starts on a full sprite table.** When a wrapping picture's first piece lands
+  past the table's end (`PastTheEndLandsBeyond`) with its X ninth bit or size bit set, the
+  original's writer reads its high-table index from past its bit tables and writes elsewhere in
+  memory. The encoder refuses that draw whole, as `Unencodable::StrayWrite`, a typed
+  Unsupported. With both bits clear the piece lands in the size settings as the original's does.
+  A draw past the table's reach (`PastTheReachRefused`, where the original writes over the
+  table's own count) and a producer's leftover X write once the table is full are refused the
+  same way. No cached row fills the table before such a draw. See the
+  [sprite budget's gaps](behaviours/game-sprite-budget.gaps.md).
 - **The grapple on a bomb, super missile or power bomb block.** The clean blocks contract
   treats the grapple by its declared kind. The original can reuse the last projectile's
   weapon value and start one of these reactions. That stale-value behaviour is not modeled.

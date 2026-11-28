@@ -22,7 +22,7 @@ use super::zebes::{Flow, LoadDestination};
 use crate::commit::{VRAM_CHANNEL, write_words};
 use crate::exact::direct_dma::{self, Transfer};
 use crate::exact::landing_load;
-use crate::state::video::{Registers, SpriteCount, Video};
+use crate::state::video::{Registers, Video};
 
 /// The world-landing-load model's State in the engine's.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -290,7 +290,7 @@ impl State {
         game_random::advance_random(random);
         video.committed = live;
         video.batch.registers = next;
-        video.batch.sprites = SpriteCount(0);
+        video.batch.restart_sprites();
         video.memory.oam.clear_first_position();
         write_words(
             &mut video.memory.vram,

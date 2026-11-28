@@ -34,9 +34,9 @@ case = "weapons-contact/M0-four-searches"
 name = "weapons-flying-picture-next-slot"
 responsibility = "weapons"
 file = "crates/game/src/production/weapons.rs"
-before = '''let first_sprite = batch.sprites.0;'''
-after = '''if !flying.is_empty() { batch.sprites.0 = batch.sprites.0.wrapping_add(1); }
-    let first_sprite = batch.sprites.0;'''
+before = '''let first_sprite = batch.sprites.0.0;'''
+after = '''if !flying.is_empty() { batch.sprites.0.0 = batch.sprites.0.0.wrapping_add(1); }
+    let first_sprite = batch.sprites.0.0;'''
 case = "weapons-contact/M0-power-shot-drawing"
 
 [[fault]]
@@ -1996,3 +1996,21 @@ file = "crates/game/src/production/played/shaft/dust.rs"
 before = "            DustArrival::DryTouchdown"
 after = "            DustArrival::None"
 case = "played chain-any-0010-DF8D 0 518"
+
+[[fault]]
+name = "sprite-budget-flight-wraps"
+rule = "game-sprite-budget/CappedDrawStopsWhenFull"
+responsibility = "played"
+file = "crates/game/src/production/played/flight/picture.rs"
+before = "            batch.draw_sprites(Placing::Capped, &draw)?;"
+after = "            batch.draw_sprites(Placing::Wrapping, &draw)?;"
+case = "played any-fly-to-ceres 0 802"
+
+[[fault]]
+name = "sprite-budget-finish-hides-nothing"
+rule = "game-sprite-budget/LeftoverSlotsShowNothing"
+responsibility = "shaft-picture"
+file = "crates/game/src/production/sprite_budget.rs"
+before = "            self.oam.hide(hidden.first.get()..=hidden.last.get());"
+after = "            let _ = hidden;"
+case = "enemy-interactions/shaft-actor-picture"

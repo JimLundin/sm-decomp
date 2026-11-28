@@ -3,7 +3,9 @@ use types::Pair;
 
 use super::HIDDEN_Y;
 use crate::intent::{Placing, SpriteDraw, SpritePiece};
-use crate::state::video::{NmiBatch, OAM_SPRITES, OamEntry, SpriteCount};
+use crate::state::video::{NmiBatch, OamEntry};
+use canonical::model::Model;
+use types::sprite_budget::{Placing as Budget, SlotsUsed};
 
 fn batch(sprites: u16) -> NmiBatch {
     let mut batch = NmiBatch::default();
@@ -17,7 +19,7 @@ fn batch(sprites: u16) -> NmiBatch {
         };
     }
     batch.oam.high = [0xFF; _];
-    batch.sprites = SpriteCount(sprites);
+    batch.sprites = Model(SlotsUsed(sprites));
     batch
 }
 
@@ -41,24 +43,13 @@ fn piece(x: i32, y: i32, placing: Placing) -> SpritePiece {
 
 fn drawn(pieces: Vec<SpritePiece>, from: u16) -> NmiBatch {
     let mut batch = NmiBatch {
-        sprites: SpriteCount(from),
+        sprites: Model(SlotsUsed(from)),
         ..NmiBatch::default()
     };
-    batch.draw_sprites(&SpriteDraw { pieces });
     batch
-}
-
-#[test]
-fn finalising_hides_only_the_undrawn_entries() {
-    let mut drawn = batch(3);
-    drawn.finalise_oam();
-    let ys: Vec<u8> = drawn.oam.low.iter().map(|entry| entry.y).collect();
-    assert_eq!(ys[..3], [2, 2, 2]);
-    assert!(ys[3..].iter().all(|&y| y == HIDDEN_Y));
-    assert_eq!(drawn.oam.low[100].tile, 100);
-    assert_eq!(drawn.oam.low[100].x, 1);
-    assert_eq!(drawn.oam.high, [0xFF; _]);
-    assert_eq!(drawn.sprites, SpriteCount(0));
+        .draw_sprites(Budget::Wrapping, &SpriteDraw { pieces })
+        .unwrap();
+    batch
 }
 
 #[test]
@@ -105,11 +96,15 @@ fn room_effects_hide_vertical_overruns_without_reordering_pieces() {
         ],
     };
     let mut batch = NmiBatch {
-        sprites: SpriteCount(1),
+        sprites: Model(SlotsUsed(1)),
         ..NmiBatch::default()
     };
-    batch.draw_room_effect(&picture, Pair { x: 0, y: -2 });
-    batch.draw_room_effect(&picture, Pair { x: 0, y: 254 });
+    batch
+        .draw_room_effect(&picture, Pair { x: 0, y: -2 })
+        .unwrap();
+    batch
+        .draw_room_effect(&picture, Pair { x: 0, y: 254 })
+        .unwrap();
     let compact = |entry: &OamEntry| (entry.x, entry.y, entry.tile);
     assert_eq!(
         batch.oam.low[1..5].iter().map(compact).collect::<Vec<_>>(),
@@ -120,7 +115,7 @@ fn room_effects_hide_vertical_overruns_without_reordering_pieces() {
             (4, HIDDEN_Y, 0x45)
         ]
     );
-    assert_eq!(batch.sprites, SpriteCount(5));
+    assert_eq!(batch.sprites, Model(SlotsUsed(5)));
     assert_eq!(batch.oam.high[0], 0b1100_1100);
 }
 
@@ -150,7 +145,7 @@ fn mapped_pieces_write_from_the_count_with_their_high_bits() {
     // Entry 3: X high and large (0b11) at bits 6-7; entry 4: nothing.
     assert_eq!(drawn.oam.high[0], 0b1100_0000);
     assert_eq!(drawn.oam.high[1], 0);
-    assert_eq!(drawn.sprites, SpriteCount(5));
+    assert_eq!(drawn.sprites, Model(SlotsUsed(5)));
 }
 
 #[test]
@@ -162,31 +157,16 @@ fn a_far_piece_wraps_its_x_at_512() {
 }
 
 #[test]
-fn the_mapped_count_wraps_past_the_last_entry() {
-    let small = Placing::Mapped(SpriteSize::Small);
-    let drawn = drawn(vec![piece(0x100, 0, small), piece(0x100, 0, small)], 127);
-    assert_eq!(drawn.sprites, SpriteCount(1));
-    assert_eq!(drawn.oam.high[31], 0b0100_0000);
-    assert_eq!(drawn.oam.high[0], 0b0000_0001);
-}
-
-#[test]
-fn a_lone_sprite_keeps_the_low_table_only_and_is_lost_once_the_table_is_full() {
+fn a_lone_sprite_keeps_the_low_table_only() {
     let lone = drawn(vec![piece(0x105, 9, Placing::Lone)], 0);
     assert_eq!((lone.oam.low[0].x, lone.oam.low[0].y), (5, 9));
     assert_eq!(lone.oam.high[0], 0);
-    assert_eq!(lone.sprites, SpriteCount(1));
-
-    let full = u16::try_from(OAM_SPRITES).unwrap();
-    let past = drawn(vec![piece(5, 9, Placing::Lone)], full);
-    assert_eq!(past.oam.low[0], OamEntry::default());
-    assert_eq!(past.sprites, SpriteCount(full + 1));
 }
 
 #[test]
 fn clipping_a_puff_leaves_the_sprite_slot_available() {
     let mut written = batch(3);
-    written.write_clipped_puff_x(29);
+    written.write_clipped_puff_x(29).unwrap();
     assert_eq!(
         written.oam.low[3],
         OamEntry {
@@ -197,21 +177,10 @@ fn clipping_a_puff_leaves_the_sprite_slot_available() {
         }
     );
     assert_eq!(written.oam.high, [0xff; _]);
-    assert_eq!(written.sprites, SpriteCount(3));
+    assert_eq!(written.sprites, Model(SlotsUsed(3)));
 
     written.finalise_oam();
     assert_eq!((written.oam.low[3].x, written.oam.low[3].y), (29, HIDDEN_Y));
-}
-
-#[test]
-fn a_full_table_hides_nothing() {
-    let full = u16::try_from(OAM_SPRITES).unwrap();
-    for count in [full, full + 1] {
-        let mut drawn = batch(count);
-        drawn.finalise_oam();
-        assert!(drawn.oam.low.iter().all(|entry| entry.y == 2));
-        assert_eq!(drawn.sprites, SpriteCount(0));
-    }
 }
 
 #[test]

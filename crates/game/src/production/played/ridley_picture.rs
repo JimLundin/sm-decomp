@@ -60,7 +60,9 @@ impl State {
     ) -> Result<Spans, Fault> {
         let Some(picture) = picture else {
             return Ok(Spans {
-                samus: samus.map(|body| self.write_ordinary_fight_body(body)),
+                samus: samus
+                    .map(|body| self.write_ordinary_fight_body(body))
+                    .transpose()?,
                 door: None,
             });
         };
@@ -69,12 +71,14 @@ impl State {
         let batch = &mut self.room_video.video.batch;
         picture.parts(batch)?;
         let early_door = if picture.attachment == RoomLayerOrder::Before {
-            picture.append_attachment(batch)
+            picture.append_attachment(batch)?
         } else {
             None
         };
 
-        let samus = samus.map(|body| self.room_video.append_ordinary_body(body));
+        let samus = samus
+            .map(|body| self.room_video.append_ordinary_body(body))
+            .transpose()?;
         let batch = &mut self.room_video.video.batch;
         if let Some(body) = picture.body {
             let origin = ridley_picture::relative(body.position, picture.camera);
@@ -84,10 +88,11 @@ impl State {
                 body.look,
                 origin,
                 picture.palette(),
-            );
+            )
+            .map_err(Fault::Sprites)?;
         }
         let door = if picture.attachment == RoomLayerOrder::After {
-            picture.append_attachment(batch)
+            picture.append_attachment(batch)?
         } else {
             early_door
         };
@@ -117,7 +122,7 @@ impl Picture<'_> {
                 self.camera,
                 palette,
             )
-            .ok_or(Fault::RidleyPicture)?;
+            .map_err(part_fault)?;
         }
         if let Some(wing) = parts.wing {
             let origin = ridley_picture::relative(wing.anchor, self.camera);
@@ -129,19 +134,30 @@ impl Picture<'_> {
                 origin,
                 palette,
             )
-            .ok_or(Fault::RidleyPicture)?;
+            .map_err(part_fault)?;
         }
         Ok(())
     }
 
-    fn append_attachment(&self, batch: &mut NmiBatch) -> Option<Range<usize>> {
+    fn append_attachment(&self, batch: &mut NmiBatch) -> Result<Option<Range<usize>>, Fault> {
         if let Some(baby) = self.baby {
-            ridley_picture::baby(batch, self.art, baby, self.camera);
+            ridley_picture::baby(batch, self.art, baby, self.camera).map_err(Fault::Sprites)?;
         }
-        let (position, shake) = self.door?;
-        let start = usize::from(batch.sprites.0);
-        ridley_door::append(batch, &self.art.attached_door, position, shake);
-        Some(start..usize::from(batch.sprites.0))
+        let Some((position, shake)) = self.door else {
+            return Ok(None);
+        };
+        let start = usize::from(batch.sprites.0.0);
+        ridley_door::append(batch, &self.art.attached_door, position, shake)
+            .map_err(Fault::Sprites)?;
+        Ok(Some(start..usize::from(batch.sprites.0.0)))
+    }
+}
+
+/// A part's fault as the played frame's: missing art, or the sprite budget's refusal.
+const fn part_fault(fault: ridley_picture::PartFault) -> Fault {
+    match fault {
+        ridley_picture::PartFault::MissingArt => Fault::RidleyPicture,
+        ridley_picture::PartFault::Sprites(refusal) => Fault::Sprites(refusal),
     }
 }
 
