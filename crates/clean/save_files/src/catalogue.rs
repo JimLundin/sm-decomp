@@ -15,6 +15,17 @@ pub enum BehaviourId {
     ChooseFile,
     /// Save the active run at the two cutscene transitions.
     WriteFile,
+    /// File select's load inspects the three slots in its fourth frame of work.
+    MenuInspectsFiles,
+    /// The frame of work in which file select reports a file chosen records the choice, then
+    /// loads the file.
+    ChoiceRecorded,
+    /// The run keeps the settings the options menu shows, so the next save holds them.
+    SettingsFollowMenu,
+    /// The flight's last frame of work, which hands on to the arrival at Ceres, saves the run.
+    ArrivalSaves,
+    /// The saved restart point decides how the chosen file begins after the options menu.
+    StartRoute,
 }
 
 /// A catalogue entry.
@@ -65,6 +76,41 @@ pub const CATALOGUE: &[Behaviour] = &[
     Behaviour {
         id: BehaviourId::WriteFile,
         summary: "save the active run at the two cutscene transitions",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::MenuInspectsFiles,
+        summary: "file select's load inspects the three slots in its fourth frame of work",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::ChoiceRecorded,
+        summary: "the frame of work in which file select reports a file chosen records the choice, then loads the file",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::SettingsFollowMenu,
+        summary: "the run keeps the settings the options menu shows, so the next save holds them",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::ArrivalSaves,
+        summary: "the flight's last frame of work, which hands on to the arrival at Ceres, saves the run",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::StartRoute,
+        summary: "the saved restart point decides how the chosen file begins after the options menu",
         kind: Kind::Mechanic,
         switch: Switch::Fixed,
         checked: Checked::ByVectors,
