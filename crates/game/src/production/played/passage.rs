@@ -13,6 +13,7 @@ use crate::production::room_loading::{self, CeresActors};
 use crate::production::shaft_entry;
 use types::{Pair, Parts};
 use world_doors::{Arrival, Doors, Exports, Palette, Passage, Phase, RoomCall, Scene};
+use world_shaft_entry::view::ViewStep;
 
 /// A door to another room, from the room's content: the cell she touches, the doorway it
 /// leads through, where she arrives, and whether the room she leaves or the next one keeps the
@@ -258,9 +259,9 @@ impl super::State {
         }
         let raster = (passing.shaft_raster == ShaftRaster::Finished
             && destination.entry.haze == shaft_entry::Haze::Red
-            && destination.entry.view.hud_lines.is_some())
-        .then(|| content.shaft_raster.as_ref().ok_or(Fault::ShaftRaster))
-        .transpose()?;
+            && destination.entry.view.room.0.split != types::shaft_entry::ViewSplit::Unsplit)
+            .then(|| content.shaft_raster.as_ref().ok_or(Fault::ShaftRaster))
+            .transpose()?;
         if report.call == Some(RoomCall::FetchTiles) {
             self.publish_shaft_sheet(report.call, content)?;
         } else {
@@ -292,7 +293,7 @@ impl super::State {
         work: super::room_tiles::ShaftBackground,
         effects: &[u16],
     ) -> Result<(), Fault> {
-        if room.unwrap_or(&self.passage.room).entry.view.affine {
+        if room.unwrap_or(&self.passage.room).entry.view.affine() {
             let mut background = self.room_tiles;
             background.advance(work);
             if background != self.room_tiles {
@@ -367,6 +368,12 @@ impl super::State {
                 .map_err(Fault::Load)?;
         }
         match call {
+            // The passage lets the room's line effects go as it takes the arrival.
+            Some(RoomCall::LeaveRoom) => {
+                let mut room = self.passage.room.clone();
+                room.entry.view.step(ViewStep::LineEffectsReleased);
+                loaded.room = Some(room);
+            }
             // Building the next room replaces what play reads of hers.
             Some(RoomCall::BuildRoom) => {
                 let mut room = room_loading::room(
@@ -377,6 +384,7 @@ impl super::State {
                 )
                 .map_err(Fault::Load)?;
                 room.entry.view = self.passage.room.entry.view;
+                room.entry.view.step(ViewStep::RoomBuilt);
                 room.entry.displayed = self.passage.room.entry.displayed;
                 loaded.room = Some(room);
             }
@@ -385,17 +393,13 @@ impl super::State {
                 let setup = room_loading::setup(&content.rooms, doorway.through, run.progress)
                     .map_err(Fault::Load)?;
                 let mut room = self.passage.room.clone();
-                room.entry
-                    .advance(setup, shaft_entry::Opportunity::Fetch)
-                    .map_err(Fault::Load)?;
-                if let Some([x, y]) = room.entry.placement {
-                    for row in y..y.saturating_add(4) {
-                        let at = types::Cell { x, y: row };
-                        room.geometry
-                            .close(at)
-                            .map_err(|_| Fault::Load(room_loading::LoadFault::Geometry))?;
-                        room.doorways.retain(|door| door.cell != at);
-                    }
+                let closed = room.entry.fetch(setup).map_err(Fault::Load)?;
+                super::room_video::show_affine(&mut room.entry);
+                for at in closed {
+                    room.geometry
+                        .close(at)
+                        .map_err(|_| Fault::Load(room_loading::LoadFault::Geometry))?;
+                    room.doorways.retain(|door| door.cell != at);
                 }
                 if doorway.through == data::assets::world::doorways::RIDLEY_TO_ESCAPE_58
                     || (setup.door == data::assets::world::DoorRule::ToCeresElevatorShaft
@@ -414,8 +418,7 @@ impl super::State {
             }
             None
             | Some(
-                RoomCall::LeaveRoom
-                | RoomCall::DrawTopRow
+                RoomCall::DrawTopRow
                 | RoomCall::FetchTiles
                 | RoomCall::AnimateTiles
                 | RoomCall::PlayMusic
@@ -487,7 +490,7 @@ impl Loaded {
         let setup =
             room_loading::setup(&content.rooms, through, run.progress).map_err(Fault::Load)?;
         let shaft_arrival = setup.door == data::assets::world::DoorRule::ToCeresElevatorShaft
-            && view.affine
+            && view.affine()
             && content.shaft_track.is_some()
             && run.ceres == boss_ceres_ridley::Stage::Escape;
         let mut actors = if shaft_arrival {

@@ -71,7 +71,8 @@ impl EscapeShaft {
         if actors.mounted_vents != actors.slots.vents {
             return Err(Fault::Escape);
         }
-        let [x, y] = entry.transform.centre;
+        let transform = entry.transform();
+        let [x, y] = transform.centre;
         let next = Self::CENTRE_SAMPLE
             .checked_add_signed(isize::from(entry.rotation.sample))
             .filter(|&index| index < data::assets::shaft::ROTATION_SAMPLES)
@@ -90,7 +91,7 @@ impl EscapeShaft {
                     },
                     hold: entry.rotation.hold,
                     view: ShaftView {
-                        matrix: entry.transform.matrix,
+                        matrix: transform.matrix,
                         pivot: Pair {
                             x: Wrapping(x.cast_unsigned()),
                             y: Wrapping(y.cast_unsigned()),
@@ -189,14 +190,14 @@ impl EscapeShaft {
         entry: &mut crate::production::shaft_entry::State,
         publishes: bool,
     ) {
-        entry.view.transform.matrix = self.rotation.view.matrix;
+        entry.view.room.0.transform.matrix = self.rotation.view.matrix;
         entry.view.rotation.sample = i16::try_from(self.rotation.next)
             .unwrap_or_default()
             .saturating_sub(i16::try_from(Self::CENTRE_SAMPLE).unwrap_or_default());
         entry.view.rotation.reverse = self.rotation.direction == TiltDirection::Backward;
         entry.view.rotation.hold = self.rotation.hold;
         if publishes {
-            entry.displayed = entry.view.transform;
+            entry.displayed = entry.view.transform();
         }
     }
 }

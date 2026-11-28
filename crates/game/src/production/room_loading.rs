@@ -90,6 +90,8 @@ pub enum LoadFault {
     Start,
     /// The level doesn't make geometry: its size or a chain of stand-ins.
     Geometry,
+    /// The shaft's entry setup seeds its rotation off the centred sample.
+    ShaftSeed,
 }
 
 /// The screen's first sprite row: the sprite rows follow the eight background rows.
@@ -246,7 +248,7 @@ pub fn ceres_shaft_actors(
     random: &mut RandomSequence,
 ) -> Result<CeresActors, LoadFault> {
     let version = version(rooms, through, run.progress)?;
-    let mounts = run.ceres == Stage::Escape && view.affine;
+    let mounts = run.ceres == Stage::Escape && view.affine();
     actors_of(version, run, mounts, random)
 }
 

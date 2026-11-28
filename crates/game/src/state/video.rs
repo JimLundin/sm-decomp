@@ -300,6 +300,11 @@ pub struct ObjectSelect(pub u8);
 pub struct BgMode(pub u8);
 
 impl BgMode {
+    /// Mode 1 with BG3 in front: the tiled mode of the HUD and the rooms.
+    pub const TILED: Self = Self(9);
+    /// Mode 7: one background drawn through the affine transform.
+    pub const AFFINE: Self = Self(7);
+
     /// Whether the mode is mode 7.
     #[must_use]
     pub const fn is_mode7(self) -> bool {

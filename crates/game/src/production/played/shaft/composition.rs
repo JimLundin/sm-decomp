@@ -127,7 +127,7 @@ impl State {
             StandingFrame::from_locked(
                 &self.samus,
                 frame.view,
-                self.passage.room.entry.view.transform,
+                self.passage.room.entry.view.transform(),
             )
         });
         self.room_video.prepare_shaft_picture(

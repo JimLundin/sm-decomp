@@ -120,7 +120,7 @@ impl super::State {
         background: BlockPoint,
     ) {
         let room = &self.passage.room;
-        if room.entry.view.affine && !self.tiled_shaft_exit(content) {
+        if room.entry.view.affine() && !self.tiled_shaft_exit(content) {
             return;
         }
         let Some(looks) = line_looks(room, &content.rooms.tilesets, line, level) else {

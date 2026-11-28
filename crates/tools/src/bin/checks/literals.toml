@@ -118,9 +118,6 @@
 "struct Placement" = { "2" = 2 }
 "struct Run" = { "2" = 1, "8" = 1 }
 
-["crates/game/src/production/played/passage.rs"]
-"impl super::State::fn load" = { "4" = 1 }
-
 ["crates/game/src/production/played/ridley_picture.rs"]
 "fn door_shake" = { "2" = 1, "3" = 1, "4" = 2 }
 "impl Picture<'_>::fn palette" = { "7" = 1 }
@@ -185,9 +182,6 @@
 ["crates/game/src/production/played/shaft_sound.rs"]
 "impl State::fn offer" = { "6" = 1 }
 
-["crates/game/src/production/played/start.rs"]
-"impl State::fn new_game" = { "9" = 1 }
-
 ["crates/game/src/production/played/station.rs"]
 "impl State::fn place_backdrop" = { "2" = 1, "3" = 1 }
 
@@ -226,11 +220,6 @@
 
 ["crates/game/src/production/sender.rs"]
 "fn offer_touchdown" = { "6" = 1 }
-
-["crates/game/src/production/shaft_entry.rs"]
-"const CATALOGUE" = { "2" = 1 }
-"impl State::fn advance" = { "1008" = 1, "128" = 1, "256" = 2, "3" = 1, "31" = 1, "60" = 1, "7" = 1 }
-"struct State" = { "2" = 1 }
 
 ["crates/game/src/production/weapons.rs"]
 "const BLOCKS_PER_SCREEN" = { "16" = 1 }

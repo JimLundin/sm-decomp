@@ -376,10 +376,11 @@ impl State {
             output.warning.as_ref(),
         )?;
         let entry = &self.passage.room.entry;
-        if entry.view.affine {
+        if entry.view.affine() {
+            let transform = entry.view.transform();
             let video = &mut self.room_video.video;
-            video.batch.registers.mode7.matrix = entry.view.transform.matrix;
-            video.batch.registers.mode7.centre = entry.view.transform.centre;
+            video.batch.registers.mode7.matrix = transform.matrix;
+            video.batch.registers.mode7.centre = transform.centre;
             video.committed.mode7.matrix = entry.displayed.matrix;
             video.committed.mode7.centre = entry.displayed.centre;
             if let Some(quake) = output.quake {

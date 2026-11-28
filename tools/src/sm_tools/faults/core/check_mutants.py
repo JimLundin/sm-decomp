@@ -27,7 +27,7 @@ INDEX = "scenarios/replay/index.toml"
 BASELINE = "scenarios/replay/baseline.toml"
 DOMAINS = "docs/architecture/domains.toml"
 BEHAVIOURS = "docs/behaviours"
-PRODUCTION_ROOM_CATALOGUES = FrozenList(("world-shaft-entry",))
+PRODUCTION_ROOM_CATALOGUES = FrozenList[str](())
 FAULT_FIELDS = FrozenList((
     "name",
     "responsibility",

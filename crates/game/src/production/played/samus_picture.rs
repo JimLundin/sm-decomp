@@ -43,7 +43,7 @@ impl State {
             return Ok(Some(SpriteDraw::default()));
         }
         let view = self.passage.room.entry.view;
-        her.body_picture(art, camera, view.affine.then_some(view.transform))
+        her.body_picture(art, camera, view.affine().then(|| view.transform()))
             .map(Some)
     }
 
@@ -66,7 +66,7 @@ impl State {
         let mut her = self.samus.held();
         her.samus = samus;
         let view = self.passage.room.entry.view;
-        let held = her.body_picture(art, camera, view.affine.then_some(view.transform))?;
+        let held = her.body_picture(art, camera, view.affine().then(|| view.transform()))?;
         // The fade-in also visits the held pose after the ordinary actor layers.
         let ordinary = chance.body_drawn().then(|| held.clone());
         Ok((ordinary, Some(held)))
