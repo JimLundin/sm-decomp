@@ -2080,11 +2080,56 @@ Part 7 holds no state of its own. It reads:
 | --- | --- |
 | the view | `$0911`, `$0915` (camera X, Y); 0, 0 throughout Ridley's room in the cached rows |
 | the shake's frames left | `$1840` as the picture is drawn. That is after the actors' turns and before the room decrements it, so it equals the record's value at cut N−1 when no turn starts a shake at N |
-| the doors drawn with him | `$0FEA`, with door 1's position at `$0FBA`, `$0FBE` |
+| the actor after him | enemy 1, his room's door: `$0FEA` (drawn by Ridley), position `$0FBA`, `$0FBE`. The original draws enemy 1 only; the room's content puts his door in slot 1 (`chain-any-0005-E06B` 184) |
+| the view before the scroll | `$0911`, `$0915` as the enemy routine `$82:8B65` runs, before the main scrolling `$82:8B8A` |
+| his own shake | the enemy shake timer `$0FA2` and the enemy frame counter `$0FA4` |
 | his look and the baby's | `$0F7A`, `$0F7E`; `$7E:8804`, `$7E:8808`, with the baby's map from the list at `$A6:BF31` |
 | the tail | link places from `$7E:202C`/`$202E`, 20 bytes apart; tip angles `$7E:208E`, `$7E:20A2` |
 | the wings | beat `$7E:780E`, facing `$7E:7820` |
 | the opportunity | `$7E:7804`, `$093F`, `$7E:178C` (as `FightPictureOrder`) |
+
+### When the early draws are made
+
+The tail and wings are drawn from his main AI (`$A6:A2B4`, `$A6:A2B7`). With `$7E:7804` 0 the
+baby and the door are drawn there too: `$A6:A2BA` goes to `$A6:A2DC`, which falls through into
+`$A6:A2F2`. His AI runs in the main enemy routine (`$82:8B65`), which runs each enemy's AI and
+then its instructions before the next enemy's (`$A0:908F`, `$A0:90C3`). The main scrolling
+(`$82:8B8A`) comes after it, and the draw pass later (`$82:8B98`). With `$7E:7804` set, the
+baby and door wait for the late hook at `$7E:178C`, after the layers.
+
+So the early draws read the camera before this frame's scroll and `$0FEA` before the door's
+instructions run. The door sets `$0FEA` at `$A6:F69F` in its own instruction list (`$A6:F53A`),
+during its turn. The records:
+- **The view.** On every frame his room's actors run in `chain-any-0005-E06B` (15) and
+  `chain-any-0006-E0B5` (1,626), the camera is (0, 0) and unchanged since the last frame. The
+  camera moves only during the passages' scrolls, when the actors don't run. RP-early-view is
+  constructed.
+- **The slam frame.** `chain-any-0005-E06B` cut 310 is the first with `$0FEA` 1 (the door's
+  instruction pointer goes from `F556` to `F55C`). The prepared image holds one door at slot 5,
+  after the baby's five pieces. That is the door's own closed figure in its palette 2 (`FA13`);
+  Ridley adds no second copy. He first draws it at the next enemy run, cut 313, when the door
+  is invisible (`$0FC6` bit 8). Prepared OAM is rebuilt only on the passage's frames of work
+  (310, 313, ...).
+- **Receipt note for the integrator.** Game reads the door's state after the turns, so on the
+  slam frame it draws Ridley's copy as well as the door's own: two copies at cut 310 of
+  `chain-any-0005-E06B`, against the record's one. Wiring §23 fixes that cut. Declare the
+  receipt change there if the cut is compared.
+
+### His shake and the body's palette
+
+`$A0:947B..9494`: while the enemy shake timer `$0FA2` is over 0, the body's X origin is
+decremented when the enemy frame counter `$0FA4` has bit 1 set, otherwise incremented, and the
+timer is decremented. The strict writer (`$A6:DC13`) and the door's draw don't apply it. The
+timer is set to 2 on each frame of a quake of type 12h or more (`$A0:8705` → `$8712`). In
+`chain-any-0006-E0B5` it runs on 91 cuts, 1262 to 1611, while he is at (198, −192) above the
+room. Game doesn't apply it, and the picture witness agrees there, so no cached cut shows it on
+screen.
+
+The body's palette: the framework chooses it as it draws (`$A0:9497..94C0`: palette 0 when the
+flash timer `$0F9C` is set and `$0E44 & 2`; palette 6 for a frozen timer `$0F9E` of 5Ah or
+more, or with bit 1 set; otherwise `$0F96`). `PartPalettes` takes the body's from the part
+colours `$7E:7818` (`$A6:D4DA`). Computed from each cut's RAM, the two agree on 1,113 of 1,113
+cuts of `chain-any-0006-E0B5` with Ridley present and `$7E:7804` set.
 
 ### The harness (for the integrator)
 
@@ -2110,7 +2155,8 @@ Part 7 holds no state of its own. It reads:
 | RP-recorded-getaway | `chain-any-0006-E0B5` | 1158 | `$093F` 1: no ordinary baby; door late |
 | RP-recorded-door-shift-1 | `chain-any-0006-E0B5` | 1263 | `$1840` 63 at 1262: door X 15 |
 | RP-recorded-door-shift-4 | `chain-any-0006-E0B5` | 1264 | `$1840` 62 at 1263: door X 12 |
-| RP-recorded-released | `chain-any-0006-E0B5` | 1586 | `$093F` 2, `$0FEA` 0: no attached door |
+| RP-recorded-released | `chain-any-0006-E0B5` | 1586 | `$093F` 2, `$0FEA` 0 after the door's turn (`F6B0`): no attached door |
+| RP-recorded-slam | `chain-any-0005-E06B` | 310 | `$0FEA` set during the door's turn; one door, the room's own, at slot 5 |
 
 His body look, the baby's look and every figure in these vectors are invented.
 
