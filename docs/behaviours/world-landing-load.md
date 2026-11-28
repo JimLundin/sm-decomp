@@ -4,62 +4,124 @@ Vectors: [world-landing-load.toml](../../scenarios/vectors/world-landing-load.to
 
 ## Header
 
-This prefix begins with the pending destination from the [flight to Zebes](screens-zebes.md).
-It ends during the first sprite graphics upload. The scheduler opens the next work interval
-and supplies the part of the graphics transfer that can run before the cut. The admitted work
-opportunity reaches the end of the standard BG3 graphics upload. The platform
-installs display settings and writes its own live video storage. R2 selects the destination's
-area and entrance, and restores that area's explored cells and map availability. The current
-room and player placement continue to describe Ceres until the load reaches the station
-table. Room contents, palettes for play, the visible landing and subsequent loading remain
-outside this prefix.
+**Scope.** The start of the load that follows the [flight to Zebes](screens-zebes.md): from the
+pending Landing Site destination to a cut inside the upload of the common sprite graphics, and
+on to the point where the load is ready for its tilemaps. The model decides when the load
+begins, which area, entrance and explored map it selects, what the view shows meanwhile, the
+display settings and background layers it prepares for the landed view, and which upload comes
+next, from which content to which destination, and when the load is ready.
 
-The scheduler carries the finished-work count, pending destination, shared random sequence
-and whether the pending work has opened. Health and the flight supply the carried energy,
-display blanking and cleared affine plane. The owner of explored maps supplies the explored cells
-and map availability by area. The renderer consumes the normal committed display view.
+**Reads.** The scheduler (T1) supplies the pending destination, the finished-frame count, the
+shared random sequence and each work opening. The platform reports each upload's progress as
+bytes accepted and the upload drained. Health and the flight supply the carried energy, the
+blank view and the cleared affine plane. The owner of explored maps supplies each area's
+explored cells and map availability. Content supplies the HUD graphics, the common sprite
+graphics, the three fill tiles and the readable length of the sprite graphics source.
+
+**Leaves to others.** The platform carries out each upload byte by byte, and a cut can fall
+inside one; game's encoder owns the byte order and what is pending at a cut. The platform's
+gameplay layout owns where the graphics pages and tilemaps sit in video memory and their
+dimensions. Room contents, the palette for play, Samus's placement in the new room, the
+tilemap uploads and the visible landing are later work. The current room and her placement go
+on describing Ceres until that work places her.
+
+**Boundary.** The prefix ends before the sprite graphics source runs out of readable content
+(a length that content supplies). Progress past it is `Unsupported`.
+
+**Old code replaced.** The loader's first work interval in `game`'s played landing site.
 
 ### Carried quantities
 
+The model's memory is the load phase, the selection, the prepared layers and the upload in
+progress. A caller can set each to any value this table allows and read it back, so the engine
+can save and restore it.
+
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
-| load destination | typed area and entrance | LandingWorkOpens |
-| load phase | Pending, TransferringSprites, or ready for the next load phase | LandingWorkOpens, StandardGraphics |
-| selected area, entrance and current room | identities | map projection, later room load, output |
-| explored cells and map availability | set of map cells and area status | map display, output |
-| graphics pages and prepared tilemaps | byte spans and tile words with named destinations | GameplayDisplaySetup, StandardGraphics |
-| transfer state | source and destination content identities, byte length, accepted and committed byte counts, optional pending write and selected read | StandardGraphics, output, restoration |
-| work state and video | existing scheduler counts, palette, object table, settings, live graphics memory and published display | GameplayDisplaySetup, StandardGraphics, output |
+| load destination | `LandingSite` or another destination | LoadSelectsCrateria |
+| load phase | `Pending`, `Sprites` (the sprite graphics upload in progress) or `Ready` | LoadSelectsCrateria, LoadProgresses |
+| selected area and entrance | identities: `Crateria`, its Landing Site entrance | later room load, map display, output |
+| explored cells and map availability | set of map cells; available or not | map display, output |
+| upload in progress | content identity, named destination, length in bytes, bytes accepted | LoadProgresses, output |
+| uploads finished | content identities, in order | LoadProgresses, output |
+| front and back layer cells | 1,024 cells each: tile (content identity), colour row 0 to 7, priority `Front` or `Behind` | later tilemap upload, output |
+| display settings, live and waiting for the next publication | blank, brightness 0 to 15, mode, BG3 priority, tile size, object sizes in px, primary and secondary layers, windows, colour blending, interlace | output |
+| live colour backdrop and queued colour writes | 5-bit red, green and blue; the queued writes as requested | output |
+| refused receipts | count | none |
 
-Serialize the carried phase and transfer state along with the already-written live memory.
-The pending write retains its byte and its location, or an immutable asset identity and
-an offset that reproduces that exact byte. A selected read retains its source location.
-The scheduler owns finer timing if the selected read is partway through a bus operation.
+## Entries
 
-### LandingWorkOpens
+### LoadSelectsCrateria
 - kind: Mechanic
-- summary: The blank flight hands off to the selected entrance as the next work begins.
+- summary: The blank flight hands over to Crateria's Landing Site once a work opening comes.
 - switch: Fixed
-- pending Landing Site destination and an opening work interval → start loading once, draw from the shared random sequence for the new work, select Crateria and its Landing Site cutscene entrance, and replace the active map with Crateria's stored explored cells and availability [L-open, L-map].
-- an open load enters a cut before the work finishes → carry the same finished count, energy, room header, placement and affine pose. Keep forced blank [L-open, L-no-finish].
-- A pending load waits for a work opening. Another destination goes to its own loader [L-no-work, L-other-target].
-- checked: oracle (L-open, L-map, L-no-finish, L-no-work, L-other-target)
+- the Landing Site load is pending and a work opening comes → the load begins, once. Draw once
+  from the shared random sequence. Select Crateria and its Landing Site entrance, and make the
+  active map Crateria's stored explored cells and map availability [L-open, L-map, L-recorded].
+- the load has begun → the finished-frame count, energy, current room, camera and Samus's
+  position and the cleared affine plane stay as the flight left them [L-open, L-no-finish,
+  L-recorded].
+- no work opening comes → nothing is selected and no random number is taken [L-no-work].
+- the pending destination is not the Landing Site → this load does nothing; that destination's
+  own load takes it [L-other-target].
+- a further work opening while the load is in progress → it draws nothing and repeats
+  nothing; the receipt is refused [L-reopen].
+- checked: oracle (L-open, L-map, L-no-finish, L-no-work, L-other-target, L-reopen, L-recorded)
 
-### GameplayDisplaySetup
+### LoadingStaysBlank
 - kind: Mechanic
-- summary: Gameplay display settings and tilemap buffers are prepared under forced blank.
+- summary: The view stays black while the load runs, showing the flight's last publication.
 - switch: Fixed
-- the Landing Site work starts → keep forced blank at zero brightness. Select Mode 1 with BG3 priority and small background tiles. Set the gameplay object page, tile bases and map dimensions. Enable BG1, BG2, BG3 and objects on the primary image. Disable mosaic, the secondary image, windowing and colour blending. Use standard noninterlaced display settings. Reset the first object's x and y and the object write cursor, retaining every other object byte and the current palette. Prepare gameplay tilemap buffers for their later upload [L-open, L-display].
-- Until the requested display commit completes, retain the last display publication. The loader's direct video writes still take effect at their scheduled opportunities [L-no-finish, L-split].
-- checked: oracle (L-open, L-display, L-no-finish, L-split)
+- the load has begun → the view stays blank at brightness 0. The last publication stays in
+  force: the load requests none [L-display, L-no-finish].
+- no work opening comes → the flight's display settings and publication are untouched [L-held].
+- the load has begun → the live colour backdrop is black (0, 0, 0). Colour writes already
+  requested for the next publication still apply then [L-colour, L-display].
+- the load has begun → the first object's position becomes (0, 0); every other object and the
+  palette are kept. No sprites are waiting for the next publication [L-display, L-no-work].
+- checked: oracle (L-display, L-no-finish, L-held, L-colour, L-no-work)
 
-### StandardGraphics
+### LandedViewPrepared
 - kind: Mechanic
-- summary: The standard BG3 graphics load before the sprite graphics, which can stop partway.
+- summary: The landed view's display settings and its two background layers are made ready.
 - switch: Fixed
-- display setup completed → transfer the standard BG3 graphics to their gameplay page and drain the transfer before beginning the sprite graphics upload [L-open, L-split].
-- the sprite transfer accepts a byte → commit the earlier pending byte, if any, and retain the newly accepted byte for the next write. Alternate the two bytes of a graphics word in low-first order. Advance the word position after its high byte is written [L-split, L-resume].
-- transfer has accepted its last byte → write the final pending byte at the drain opportunity and make the next load phase ready [L-drain].
-- resuming an interrupted upload → keep the prepared area, map and settings, use the retained transfer position and commit each remaining write once [L-resume, L-reopen].
-- A cut in the upload preserves the bytes beyond the written prefix and all bytes outside the two graphics destinations. The tilemap uploads wait for the next load phase [L-split, L-no-finish, L-drain].
-- checked: oracle (L-open, L-split, L-resume, L-reopen, L-drain, L-no-finish)
+- the load has begun → the live settings and those waiting for the next publication both become
+  the landed view's: blank at brightness 0, mode 1 with BG3 in front, small background tiles,
+  objects 8×8 and 16×16 px, BG1, BG2, BG3 and objects on the primary image, nothing on the
+  secondary image, no windows, no colour blending, noninterlaced [L-display, L-no-finish,
+  L-recorded].
+- the load has begun → the front layer (BG1): its first 127 cells hold the top band tile in
+  colour row 3, in front; the next 896 cells hold the front blank tile in colour row 0, behind.
+  The back layer (BG2): its first 1,023 cells hold the back blank tile in colour row 0, behind.
+  Each layer's last cell, its 1,024th, keeps what it held [L-layers, L-recorded].
+- no work opening comes → both layers keep every cell [L-layers-wait].
+- checked: oracle (L-display, L-no-finish, L-layers, L-layers-wait, L-recorded)
+
+### LoadProgresses
+- kind: Mechanic
+- summary: The HUD graphics load in full, then the common sprite graphics, which a cut can split.
+- switch: Fixed
+- the load begins → the HUD graphics upload to the HUD page in full and drain, then the common
+  sprite graphics begin uploading to the sprite page. The phase is `Sprites` [L-open,
+  L-recorded].
+- the platform reports bytes accepted, no more than the upload's length → the upload's accepted
+  count rises by them and the phase stays `Sprites`, also when every byte is accepted but the
+  upload has not drained [L-no-finish, L-full-undrained, L-within-source].
+- the platform reports the sprite upload drained after its last byte → it joins the finished
+  uploads and the phase is `Ready`. The tilemaps upload only after `Ready`, in later work
+  [L-drain].
+- the load is saved and restored mid-upload → the selection, layers, settings and the upload's
+  progress carry over, and the upload goes on from where it stood [L-resume].
+- a receipt out of phase: a drain before the last byte, progress before the load begins, or
+  progress beyond the upload's length → the receipt is refused and nothing changes [L-early-drain,
+  L-before-open, L-past-length].
+- progress past the readable sprite graphics source → `Unsupported` (Header, Boundary)
+  [L-past-source].
+- checked: oracle (L-open, L-no-finish, L-full-undrained, L-within-source, L-drain, L-resume,
+  L-early-drain, L-before-open, L-past-length, L-past-source, L-recorded)
+
+## Order that matters
+
+At any cut where the sprite graphics have accepted a byte, the selection, the display settings,
+the prepared layers and the whole HUD graphics upload have already happened [L-no-finish,
+L-recorded]. No tilemap has uploaded before the phase is `Ready` [L-drain].
