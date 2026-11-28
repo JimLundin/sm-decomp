@@ -159,20 +159,34 @@ $09C2/$09C4, the Japanese text flag $09E2. Cut kinds come from the row's `lean.t
 
 The recorded vectors take their values from chain-any-0011-DF45: R-reach-164 (163 to 164),
 R-wait-200 (199 to 200, the OAM slots 0..16 timer and 17..23 body), R-blank-239, R-save-240,
-R-finish-241 and R-dispatch-242. R-dispatch-242 leaves `random_draws` out: the record's one
-draw on 242 is the explosion's first frame.
+R-finish-241 and R-dispatch-242. R-dispatch-242 leaves `random_draws` and `finished` out: the
+record's one draw on 242 and its count of 12,034 are the explosion's first frame, which publishes
+on the same cut. `carried.finished` is 12,033, the blackout's count at the dispatch.
+
+The status bar frame count is `$05B5`, apart from the finished passes at `$05B6`: 216 and
+11,993 on cut 199, 255 and 12,032 on 238, 0 and 12,033 on 241, where it wraps. Both go up by
+one on each published pass. R-wait-200 and R-finish-241 pin it.
+
+`LockedStatusBar` against game's `blackout/hud.rs`: game passes `SelectButton::NotPressed`,
+`CancelButton::NotPressed` and `can_switch: false` (in #1010's terms, the elevator holds her:
+`who moves her`), the mini-map running at her locked centre and not turned on, the stock,
+reserve, ammunition, capacity and map from the last ordinary `HudFrame`, and nothing
+collected, muted or dropped. Its frame count is `LockedHud::finished`, which game carries from
+the ordinary HUD. The interface-hud spec is #1010's head `019b5d6aa`; the spec's "the room she
+is in" and "the map she carries" are its inputs `her room` and `her map`.
 
 Harness note. The vector test adds the fields `random_draws`, `play_frames`,
-`save_completions`, `clock`, `sprite_order`, `hud_drawn`, `hud_energy`, `hud_frame` and
-`carried`, the `before` fields `energy`, `capacity` and `language`, and the take `Begin`. The
-landed model's vector test refuses them until the implementer round adds them. Replay
+`save_completions`, `clock`, `sprite_order`, `hud_drawn`, `hud_held`, `hud_energy`,
+`hud_frame`, `hud_finished`, `hud_count` and `carried`, the `before` fields `energy`,
+`capacity`, `language` and `hud_count`, and the take `Begin`, which replaces `Room` and
+`NewWork`. The landed model's vector test refuses them until the implementer round adds them. Replay
 compares, per cut from 164 to 241, $05B6, $05E5, the play time, $0AA0 during the wait, the
 mirror's forced blank and low nibble, and the timer digits; it masks the mirror's unused
 high bits as above. OAM order is compared on the wait and dimming cuts by slot. The HUD's
 tilemap is interface-hud's comparison.
 
 The observer's reference model (`$TEMP/collab/screens-blackout-1018-ref/`) agrees with all
-27 vectors. Over cuts 164 to 241 of the row it agrees on 450 of 450 comparisons (finished
+31 vectors. Over cuts 164 to 241 of the row it agrees on 450 of 450 comparisons (finished
 count, random number, play time, wait, light, timer digits), against 146 for a model that
 changes nothing. The draw order holds on 74 of 74 wait and dimming cuts; drawing her first
 holds on 0.
@@ -185,3 +199,8 @@ the same words; if they ever do, the order decides the picture and becomes an ar
 HDMA restart at the end of the vertical interval ($80:82C5..82D5, cut 240) is encoding while
 the lines' picture is the same either way: the shaft disables those channels before they
 transfer a scanline. A restart that ever shows, as a line off for a frame, becomes an arm.
+
+For the integrator. A reach reported again during the wait makes game skip the locked status
+bar and her standing picture for that pass (`fresh_locked` needs `reached: false`, and `room`
+needs `!reached` for the HUD). The original never reports a reach outside ordinary shaft work,
+and the spec draws both (B-duplicate). The integration deletes game's variant.

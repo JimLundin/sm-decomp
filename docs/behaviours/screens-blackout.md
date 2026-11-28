@@ -14,10 +14,11 @@ The scheduler supplies cuts: whether a cut begins new work or continues unfinish
 end of the vertical interval, the completion of the save and whether the display published at
 the end of the cut. The scene decides what each cut does. It supplies its sound requests to
 audio and the handoff to the explosion. Per room pass it asks the game clock to count one frame
-of play time and the random sequence to advance once. The locked status bar is the
-[HUD](https://github.com/JimLundin/sm-decomp/blob/d54f5895f/docs/behaviours/interface-hud.md)'s:
-the scene says on which passes it is drawn and supplies Samus's energy and the count of
-finished frames. Samus's appearance owner supplies her standing picture.
+of play time and the random sequence to advance once. The locked status bar and the escape
+countdown are the
+[HUD](https://github.com/JimLundin/sm-decomp/blob/019b5d6aa/docs/behaviours/interface-hud.md)'s:
+the scene says on which passes the bar is drawn and supplies the inputs `LockedStatusBar` lists.
+Samus's appearance owner supplies her standing picture.
 
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
@@ -28,7 +29,8 @@ finished frames. Samus's appearance owner supplies her standing picture.
 | carried route | typed destination separate from current area and station | DepartureHandoff, save, explosion |
 | frozen countdown | existing timer with position, digits and activity | PlatformWait, DepartureHandoff, drawing |
 | pending save | active file, live capture and writing/check progress | save, DepartureHandoff |
-| finished passes | published room passes, 0 through 65,535, wrapping | LockedRoomPass, DepartureHandoff, HUD |
+| finished passes | published room passes, 0 through 65,535, wrapping | LockedRoomPass, DepartureHandoff, the HUD's count of finished frames |
+| status bar frame count | 0 through 255, wrapping: carried from ordinary play, one more per published pass | LockedStatusBar, the HUD's frame count |
 | carried run | finished passes, Health and its capacity, subtitle choice, the last published colours and sprites | DepartureHandoff, explosion |
 
 Restore the scene phase with the corresponding pending room picture, scheduler counts, save
@@ -45,17 +47,21 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
   pass has been published → run one room pass [B-begin-room, R-reach-164, R-wait-200].
 - a cut begins new work while a room pass is still unpublished, while awaiting the blank or while
   saving → no room work and no request; the clocks and the random sequence stay as they are
-  [B-begin-unpublished, B-begin-saving, R-save-240].
+  [B-begin-unpublished, B-begin-awaiting, B-begin-saving].
 - a cut begins new work once the explosion is pending → offer the explosion a new work opportunity
   [B-dispatch-once, R-dispatch-242].
 - a cut continues unfinished work → nothing changes [B-no-repeat].
 - the save completes on a cut while saving → the cartridge finishes the write and the scene takes
   the completion. A completion at any other time does nothing [B-late-save].
 - the display publishes at the end of a cut that holds an unpublished pass, outside the wait for the
-  blank and the save → publish that pass. Otherwise the publication changes nothing
-  [B-publish-twice].
-- checked: oracle (B-begin-room, B-begin-unpublished, B-begin-saving, B-late-save, B-publish-twice,
-  R-reach-164, R-wait-200, R-save-240, R-dispatch-242)
+  blank and the save → publish that pass, and the status bar frame count goes up by one. Otherwise
+  the publication changes nothing [B-publish-twice, B-publish-awaiting, B-publish-saving,
+  R-finish-241].
+- the end of the vertical interval at any time other than awaiting the blank → nothing changes
+  [B-vblank-hold].
+- checked: oracle (R-reach-164, R-wait-200, R-finish-241, R-dispatch-242); constructed
+  (B-begin-room, B-begin-unpublished, B-begin-awaiting, B-begin-saving, B-late-save,
+  B-publish-twice, B-publish-awaiting, B-publish-saving, B-vblank-hold, B-dispatch-once)
 
 ### LockedRoomPass
 - kind: Timing
@@ -64,17 +70,37 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
 - switch: Fixed
 - a room pass during ordinary shaft work → the escape clock runs for one more frame and is shown at
   its new value [R-reach-164].
-- a room pass during the wait or the dimming → draw the frozen clock without counting it [B-wait,
+- a room pass during the wait or the dimming → the countdown is shown without counting. The HUD's
+  `CountdownShown` governs this, from the elevator holding her (`LockedStatusBar`) [B-wait,
   R-wait-200].
 - any room pass → count one frame of elapsed play time and advance the random sequence once. The
   scene's other cuts change neither; on the dispatch cut the explosion's first frame makes its own
   draw [B-begin-room, R-wait-200, R-blank-239, R-save-240].
-- a room pass during the wait or the dimming → draw Samus's standing picture, and the locked status
-  bar with her current energy and the finished pass count [B-locked-picture].
+- a room pass during the wait or the dimming → draw Samus's standing picture and the locked status
+  bar (`LockedStatusBar`). A reach reported on such a pass is not read and changes neither
+  [B-locked-picture, B-duplicate, R-wait-200].
 - a room pass during ordinary shaft work → neither the standing picture nor the locked status bar.
   Ordinary play draws both [B-begin-room].
-- checked: oracle (B-begin-room, B-wait, B-locked-picture, R-reach-164, R-wait-200, R-blank-239,
-  R-save-240)
+- checked: oracle (R-reach-164, R-wait-200, R-blank-239, R-save-240); constructed (B-begin-room,
+  B-wait, B-locked-picture, B-duplicate)
+
+### LockedStatusBar
+- kind: Mechanic
+- summary: On the platform the status bar is drawn as the elevator holds her, from what the last
+  ordinary frame left.
+- switch: Fixed
+- a wait or dimming pass draws the bar → the scene supplies these HUD inputs: who moves her, the
+  station's elevator holds her; her energy now, as Health leaves it; the frame count, the status bar
+  frame count as the pass begins; the count of finished frames, the finished passes; the countdown
+  runs, only shows [B-locked-picture, R-wait-200].
+- the same pass → these HUD inputs are as the last ordinary frame left them: her energy capacity;
+  the reserve and whether it is automatic; missiles, super missiles and power bombs, each count
+  and capacity; her stock as the frame begins; she faces the screen; her position; the room she is
+  in; the map she carries; the mini-map runs; and whether the mini-map is off [B-locked-picture].
+- the same pass → the HUD's events are none: item select and item cancel not pressed, nothing
+  collected, no selection dropped, no reason for no click, the mini-map not turned on, no new
+  area, no boss encountered, Mother Brain not falling, no countdown start [B-locked-picture].
+- checked: oracle (R-wait-200); constructed (B-locked-picture)
 
 ### ElevatorStopsSamus
 - kind: Mechanic
@@ -105,8 +131,10 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
 - a new work opportunity after the final room publication → dispatch the pending explosion once. The
   explosion takes that same cut as its first [B-dispatch-once, R-dispatch-242].
 - the dispatch → carry the finished pass count, her Health with its capacity, the subtitle choice
-  (Japanese subtitles when the language is Japanese) and the colours and sprites last published. The
-  Zebes flight route sends the explosion to the Landing Site [B-carry, R-dispatch-242].
+  (Japanese subtitles when the language is Japanese) and the colours and sprites last published:
+  the published picture's sprites, and the display's colours as that publication left them. The
+  Zebes flight route sends the explosion to the Landing Site [B-carry, B-carry-english,
+  R-dispatch-242].
 - checked: oracle (B-save-start, B-save-finish, B-publish, B-save-restore, B-dispatch-once, B-carry,
   R-dispatch-242)
 
