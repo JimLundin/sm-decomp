@@ -14,21 +14,26 @@ flight restores. The game clock and the random sequence own their arithmetic.
 
 It reads, on each cut: whether the cut finished, the station's stage as the cut begins (in
 its dark opening, in setup, running, or handed off to the flight), whether the flight asked
-for the Landing Site load on the cut, and the loader work offered. It reads once, from the
-blackout's dispatch: the finished frame count, her Health with its capacity, the subtitle
-choice, the colours and sprites last published, the destination and the room she left.
+for the Landing Site load on the cut, and the loader work offered. On the cut that begins with
+the station handed off it reads what the station hands on: its finished frame count, her
+Health with its capacity, the subtitle choice, the colours and sprites the station last
+published, and the destination. The flight starts with those values; this domain keeps only
+the destination, for the load. It reads the room she left once, from the blackout's dispatch,
+and keeps only its entry door.
 
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
 | scene | Station, Flight or Loading | SceneTakesTheCut, CinematicRandomDraws |
 | first cut | whether the station has yet to take a cut | CinematicRandomDraws |
-| new work | whether the next cut begins new work: true after a finished cut | SceneTakesTheCut, CinematicRandomDraws |
+| new work | whether the next cut begins new work | SceneTakesTheCut, CinematicRandomDraws |
 | entry door | the door she entered the room she left through, or none | EntryDoorForgotten, the Landing Site load |
-| carried run | Health and capacity, subtitle choice, destination; the station's finished frames, colours and sprites | SceneTakesTheCut, the flight |
+| destination | where the load takes her: LandingSite, from the flight's start until the load opens | SceneTakesTheCut, the Landing Site load |
 | load opened | whether the Landing Site load has opened, once Loading | SceneTakesTheCut |
 
-All of it is State: a caller can set any value above and read it back. The random number is
-the random sequence's; this domain says on which cuts it advances.
+All of it is State: a caller can set any value above and read it back. The station's hand-on
+values are an input on one cut, not State here. The subtitle choice is EnglishOnly or
+WithJapanese. A destination is LandingSite or BackToCeres; only LandingSite can be carried. The
+random number is the random sequence's; this domain says on which cuts it advances.
 
 ### SceneTakesTheCut
 - kind: Timing
@@ -39,19 +44,30 @@ the random sequence's; this domain says on which cuts it advances.
   new work [R-dispatch-242].
 - a cut while the station has not handed off → the station takes it [R-dark-243, R-setup-251,
   R-setup-283].
-- the first cut that begins with the station handed off → the flight starts with the station's
-  finished frame count, colours and sprites and the carried Health, capacity, subtitle choice and
-  destination, and takes that cut as its first [R-flight-1005, D-flight-starts].
+- the first cut that begins with the station handed off, its destination LandingSite → the
+  flight starts with the values the station hands on that cut: its finished frame count, her
+  Health and capacity, the subtitle choice, its last colours and sprites, and the destination,
+  which this domain keeps. The flight takes that cut as its first [R-flight-1005,
+  D-flight-starts].
+- the station hands off with the destination BackToCeres → refused: no flight starts, the cut
+  draws nothing and nothing changes [D-back-to-ceres-refused].
 - a cut while the flight runs → the flight takes it. The flight asking for the Landing Site load on
   a cut → the scene becomes Loading [R-flight-1014, R-handoff-2123].
 - loader work that opens the load, on a cut that begins new work while Loading → the load opens with
-  the flight's destination. Later loader work continues it on any cut. Opening on a cut that doesn't
-  begin new work, opening a load already open, or loader work before Loading → refused, nothing
-  changes [D-loader-opens, D-loader-waits, D-loader-early].
-- a cut finishes → the next cut begins new work. A cut doesn't finish → the next cut doesn't
+  the kept destination and the entry door [D-loader-opens].
+- loader work that continues the load, once it has opened → accepted on any cut, whether or not it
+  begins new work [D-loader-opens].
+- an accepted loader cut → the next cut doesn't begin new work: the load runs as one frame of work
+  across its cuts [D-loader-opens].
+- refused, with nothing changed: opening on a cut that doesn't begin new work [D-loader-waits];
+  opening a load already open [D-loader-opens]; continuing a load not yet opened
+  [D-loader-continue-early]; loader work before Loading [D-loader-early]; a scene cut, finished or
+  not, while Loading [D-loading-scene-cut].
+- a scene cut finishes → the next cut begins new work. It doesn't finish → the next cut doesn't
   [R-setup-251, R-flight-1014].
 - checked: oracle (R-dispatch-242, R-dark-243, R-setup-251, R-setup-283, R-flight-1005,
-  R-flight-1014, R-handoff-2123, D-flight-starts, D-loader-opens, D-loader-waits, D-loader-early)
+  R-flight-1014, R-handoff-2123); constructed (D-flight-starts, D-back-to-ceres-refused,
+  D-loader-opens, D-loader-waits, D-loader-continue-early, D-loader-early, D-loading-scene-cut)
 
 ### CinematicRandomDraws
 - kind: Timing
@@ -66,7 +82,8 @@ the random sequence's; this domain says on which cuts it advances.
   [R-flight-1005, R-flight-1014, R-flight-1015, D-flight-stall].
 - loader cuts → no draw from this domain [D-loader-opens].
 - checked: oracle (R-dispatch-242, R-dark-243, R-setup-251, R-setup-283, R-stall-306, R-stall-333,
-  R-flight-1005, R-flight-1014, R-flight-1015, D-station-stall, D-flight-stall, D-loader-opens)
+  R-flight-1005, R-flight-1014, R-flight-1015); constructed (D-station-stall, D-flight-stall,
+  D-loader-opens)
 
 ### EntryDoorForgotten
 - kind: Mechanic
@@ -74,6 +91,7 @@ the random sequence's; this domain says on which cuts it advances.
   Site load starts her without one.
 - switch: Fixed
 - a cut that begins with the station in setup → the entry door becomes none. It stays none through
-  the flight and is what the Landing Site load reads [R-setup-251, D-flight-starts].
+  the flight and is what the Landing Site load opens with [R-setup-251, D-flight-starts,
+  D-loader-opens].
 - the station in its dark opening → the entry door stays as the blackout left it [R-dark-243].
-- checked: oracle (R-setup-251, R-dark-243, D-flight-starts)
+- checked: oracle (R-setup-251, R-dark-243); constructed (D-flight-starts, D-loader-opens)

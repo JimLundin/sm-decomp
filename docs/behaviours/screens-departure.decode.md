@@ -35,12 +35,36 @@ Compare per cut from 242 to 2123: `$05E5` (the random number) and `$078D`. Input
 cut kind from `lean.txt`, the station's stage (dark 242 to 250, setup 251 to 283, running to 1004,
 handed off from 1005) from [screens-explosion](screens-explosion.md)'s state, and the
 flight's load request on 2123 from [screens-zebes](screens-zebes.md). The observer's
-reference model (`$TEMP/collab/screens-departure-1018-ref/`) agrees with all 16 vectors and
+reference model (`$TEMP/collab/screens-departure-1018-ref/`) agrees with all 19 vectors and
 with 3,764 of 3,764 comparisons (1,882 cuts each for the random number and the door), against
 1,957 for a model that changes nothing. No loader cut is in the record; the loader arms are
 constructed.
 
+The four stages map onto the explosion's spec at round/screens-explosion-1015 `139eaa0ab`
+(`SceneStartsDark`): Dark is `Pending` with dark frames left above 0, Setup is `Pending` with
+no dark frames left, Running is `WaitingForMusic` through `Dimming`, and HandedOff is
+`Complete`, after `BeginZebesFlight`. The stage is read as the cut begins. The hand-on values
+on the HandedOff cut are the explosion's State at that cut: `$05B6` (12,738 on 1004, not the
+dispatch's 12,034, because setup counts two frames on 283), Health, capacity, the subtitle
+choice, the palette and OAM it last published, and its destination (`BackToCeres` in the spec is
+game's `CeresStart`).
+
+Loader cuts. Game's `Input::Loader` clears `work_ready` after every accepted loader cut, and
+accepts `Work::Hold` before the open, after which it refuses the Open. The spec refuses any
+continuing work before the open. The two differ only for a Hold before the open, which is
+unreachable: the loader's first cut after the flight's last finished cut is its Open. The
+integrator refuses it. A scene cut while Loading is refused in game by the flight
+(`zebes` returns `LandingSiteLoader`); the spec refuses it here.
+
 ## Left in game
+
+- **The rest of the room and run, as wiring.** Game's `Carry` and `Room` carry these to their
+  readers without a rule from this domain. The room id, the doorway, the camera and Samus's
+  position and the station index go to the Landing Site load. The active and saved area maps
+  and the shadow tilemaps go to the Landing Site load and the HUD's map. The run's progress
+  goes to run progress and save files, and the cartridge to save files. The random value goes
+  to the random sequence and the loader; this domain says only when it advances. Video memory
+  and the last committed registers go to the display. The entry door alone is State here.
 
 - **Display selection.** `display::opening` sets the tile configuration for the flight view on
   the setup cut and at the flight's start, under forced blank. It is encoding of a view the
