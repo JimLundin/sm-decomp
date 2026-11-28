@@ -628,7 +628,7 @@ Draw PLM's bounds and exits.
 
 | Quantity | RAM | Decode |
 | --- | --- | --- |
-| the lines drawn | `$D0 + 7k` entries (size, source, destination) at the PLM handler's end (a watched hit at `$84:85D7`) | the entries whose source lies in `$7E:C6C8`..`$C8C7`; a line is its top halves' entry (a column's left halves'), and for a crossing row its continuation; its looks are the buffer's words read back through the tile table. Encoding beyond that (the bottom halves' entries, the 32-byte increment bit 15 of a column's destination) is the encoder's |
+| the lines drawn | `$D0 + 7k` entries (size, source, destination) at the PLM handler's end (a watched hit at `$84:85D7`) | the entries whose source lies in `$7E:C6C8`..`$C8C7`; a line is its top halves' entry (a column's left halves'), and for a crossing row its continuation; its looks are the buffer's words read back through the tile table. Each entry belongs to the slot whose Process PLM wrote it: the slot's `$0330` range (its value before and after that Process PLM, from watched hits at the slot loop, `$84:85C5`..`$85D5`) holds its index `k`. Every line is compared, at its place: a slot of this domain's reaction gives the output, a slot of another part's reaction gives that place's input lines (the row below). Encoding beyond that (the bottom halves' entries, the 32-byte increment bit 15 of a column's destination) is the encoder's |
 | the blocks drawn | `$1C25` (PLM draw tilemap bytes used) | ÷ 8, 0 when the PLM handler starts (`$84:85BF`) |
 | the view | `$0911`, `$0915` (layer 1 X, Y position) at the commit before | as is |
 | the other parts' transfers | `$0330` when the PLM handler starts (`$84:85B4`) | ÷ 7; from a watched hit, or the harness rebuilds it from the other parts' queued transfers. The parts that queue before it are the main enemy routine (`$82:8B65`) and the enemy projectiles (`$82:8B6D`); the HUD (`$80:9CAA`..`$9CC8`, from `$82:8BA0`) and the enemy BG2 tilemap (`$82:8B9C`) queue after it, so they never change a draw |
@@ -672,7 +672,11 @@ more is another part's.
   the crumble bridges r04 and r06 account for most) or a draw of an unchanged word. The
   integrator's harness, with the patterns' lines from the importer, compares the drawn lines
   exactly: the top halves' entries in the write table at the PLM handler's end (a watched hit at
-  `$84:85D7`), or the buffer's words against the looks.
+  `$84:85D7`), or the buffer's words against the looks, each attributed to its slot by the slot's
+  `$0330` range (§RAM mapping). An item's or a door's entries feed that place's input and are
+  compared at its place, so a room with a drawing item or door gives no false mismatch. The
+  proxy above counts every slot's blocks; an item's redraw is among its draws of an unchanged
+  word.
 - **Importer.** A pattern's lines are its draw instruction's entries (§The importer's mapping,
   patterns): each header word gives the way (bit 15 a column) and the count, and the X and Y byte
   offsets before the next header give the next line's first cell. The existing patterns keep
