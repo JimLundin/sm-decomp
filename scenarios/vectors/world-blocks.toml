@@ -3220,8 +3220,10 @@ sounds = []
 #     - a step's draw: a list of lines in the pattern's order, each line { at = [x, y] in
 #       cells, way ("Across": rightward along a row; "Down": down a column), looks (its cells'
 #       looks, first cell first) };
-#     - another part's reaction's draw at that place: { transfers, blocks }, what its draw
-#       takes.
+#     - another part's reaction at that place: { transfers, lines }: transfers (default 0), the
+#       transfers it queues there other than its lines, taken first; lines (default []), the
+#       lines its reaction draws, in order, in a step's line form and weighed as a step's lines
+#       are. Its kept lines are drawn at its place.
 # - after: { frames }, one { drawn } per frame, in order: the lines that frame's run draws, which
 #   reach the screen at its end, in the order drawn, each { at, way, looks } (the part the view
 #   kept, with its looks).
@@ -3581,32 +3583,52 @@ after = { frames = [{ drawn = [{ at = [15, 0], way = "Across", looks = ["A03", "
 
 # --- Other parts' draws in the run ----------------------------------------------------------
 
-# Another part's reaction draws at its place among the steps. Frame 1: the first step's row
-# takes 2 blocks; the other part's draw below it takes 60 (62); the next step's row of 3 is
-# dropped (2 left); the last step's row of 2 is drawn (64). Frame 2: 62 transfers before the
-# run; the first row is weighed at 62 and makes 64; the other part's draw adds 6 (70); the
-# next row, at 70, is dropped.
+# Another part's reaction takes its place among the steps: its other transfers first, then its
+# lines, weighed as a step's lines are; the buffer here holds 8 blocks. Frame 1: the first step's
+# row takes 2 blocks and 2 transfers; the other part's place queues 1 transfer (3), then its row
+# of 4 is drawn (6 blocks, 5 transfers); the next step's row of 3 is dropped (2 left); the last
+# step's row of 2 is drawn (8). Frame 2: 62 transfers before the run; the first row brings them to
+# 64; the other part's 5 transfers bring them to 69, so its row is dropped at 69 > 68, and so is
+# the next step's.
+# Frame 3: 66 before the run; the other part's first row is drawn at 66 (68), its row 20 lies
+# under the screen, which ends its draw and drops its row 5; the next step's row is drawn at 68
+# (70), and the last is dropped at 70.
 [[vector]]
 id = "C-others-draw-in-place-order"
 source = "constructed"
-entries = ["DrawBuffer", "QueueLimits", "ShownAtTheFramesEnd"]
+entries = ["DrawBuffer", "LinesInView", "OutOfViewEndsTheDraw", "QueueLimits", "ShownAtTheFramesEnd"]
+rules = { buffer_blocks = 8 }
 frames = [
   { view = [256, 0], draws = [
     [{ at = [18, 0], way = "Across", looks = ["A01", "A02"] }],
-    { transfers = 2, blocks = 60 },
+    { transfers = 1, lines = [{ at = [18, 4], way = "Across", looks = ["D01", "D02", "D03", "D04"] }] },
     [{ at = [18, 1], way = "Across", looks = ["B01", "B02", "B03"] }],
     [{ at = [18, 2], way = "Across", looks = ["C01", "C02"] }],
   ] },
   { view = [256, 0], others = 62, draws = [
     [{ at = [18, 0], way = "Across", looks = ["A03"] }],
-    { transfers = 6, blocks = 1 },
+    { transfers = 5, lines = [{ at = [18, 4], way = "Across", looks = ["D05"] }] },
     [{ at = [18, 1], way = "Across", looks = ["A04"] }],
+  ] },
+  { view = [256, 0], others = 66, draws = [
+    { lines = [
+      { at = [18, 4], way = "Across", looks = ["D06"] },
+      { at = [18, 20], way = "Across", looks = ["E01"] },
+      { at = [18, 5], way = "Across", looks = ["E02"] },
+    ] },
+    [{ at = [18, 0], way = "Across", looks = ["A06"] }],
+    [{ at = [18, 1], way = "Across", looks = ["A07"] }],
   ] },
 ]
 after = { frames = [
   { drawn = [
     { at = [18, 0], way = "Across", looks = ["A01", "A02"] },
+    { at = [18, 4], way = "Across", looks = ["D01", "D02", "D03", "D04"] },
     { at = [18, 2], way = "Across", looks = ["C01", "C02"] },
   ] },
   { drawn = [{ at = [18, 0], way = "Across", looks = ["A03"] }] },
+  { drawn = [
+    { at = [18, 4], way = "Across", looks = ["D06"] },
+    { at = [18, 0], way = "Across", looks = ["A06"] },
+  ] },
 ] }
