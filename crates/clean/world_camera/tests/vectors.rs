@@ -4,20 +4,19 @@
 //!
 //! The file is read with `toml` into the shape its header defines, declared once below. Every
 //! table of it refuses a key the shape doesn't give, and every name in it (a source, a spec entry,
-//! a screen's character, a facing, a reason for going backwards, a lead setting) is one the shape
-//! knows, so anything else fails the read. The shape is then turned into the model's own types.
+//! a screen's character, a facing, a lead setting) is one the shape knows, so anything else fails the read. The shape is then turned into the model's own types.
 
 #[cfg(test)]
 mod tests {
-    use core::num::Wrapping;
+    use core::num;
 
     use serde::Deserialize;
     use types::{
         Checked, Facing, Fixed, Pair, Parts, PlacementY, ScreenKind, VerticalFraction, fixed,
     };
     use world_camera::{
-        CATALOGUE, Camera, Frame, Heights, LeadSetting, Leads, RememberedPosition, Room, RoomError,
-        Rules, Samus, ViewPosition,
+        CATALOGUE, Camera, Frame, Heights, LeadChanges, LeadSetting, Leads, Motion, MotionOutputs,
+        Reading, RememberedPosition, Room, RoomError, Rules, Samus, TurnsRound, ViewPosition,
     };
 
     /// The file: its `[[vector]]` tables.
@@ -27,6 +26,8 @@ mod tests {
         vector: Vec<Vector>,
         #[serde(default)]
         distance_vector: Vec<DistanceVector>,
+        #[serde(default)]
+        lead_vector: Vec<LeadVector>,
     }
 
     /// One frame of the camera, from its state at the frame's start to its state at the end.
@@ -39,6 +40,8 @@ mod tests {
         room: RoomShape,
         #[serde(default)]
         lead: Lead,
+        #[serde(default)]
+        lead_set: Option<Lead>,
         #[serde(default)]
         time_stopped: bool,
         before: State,
@@ -65,15 +68,15 @@ mod tests {
             }
             if let Some([right, left]) = self.ahead {
                 rules.ahead = Leads {
-                    right: Wrapping(right),
-                    left: Wrapping(left),
+                    right: num::Wrapping(right),
+                    left: num::Wrapping(left),
                 };
             }
             if let Some(push) = self.push {
-                rules.push = Wrapping(push);
+                rules.push = num::Wrapping(push);
             }
             if let Some(margin) = self.margin {
-                rules.margin = Wrapping(margin);
+                rules.margin = num::Wrapping(margin);
             }
             rules
         }
@@ -93,6 +96,21 @@ mod tests {
         samus_y: Option<Ps>,
         seen_y: Option<Ps>,
         placed: Option<u16>,
+    }
+
+    /// One frame's changes to the lead setting, compared on the lead setting alone.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct LeadVector {
+        id: String,
+        source: Source,
+        entries: Vec<Entry>,
+        before: Lead,
+        #[serde(default)]
+        room_built: bool,
+        #[serde(default)]
+        lead_set: Option<Lead>,
+        after: Lead,
     }
 
     #[derive(Deserialize)]
@@ -160,7 +178,7 @@ mod tests {
     }
 
     /// The lead setting; `Ahead` where a vector gives none.
-    #[derive(Deserialize, Default)]
+    #[derive(Deserialize, Default, Clone, Copy)]
     enum Lead {
         #[default]
         Ahead,
@@ -189,14 +207,37 @@ mod tests {
         seen: [Ps; 2],
         #[serde(default)]
         vertical_fraction: u16,
+        #[serde(default)]
+        last: Option<Last>,
+    }
+
+    /// How the camera last read her: going backwards and rising.
+    #[derive(Deserialize, Clone, Copy)]
+    #[serde(deny_unknown_fields)]
+    struct Last {
+        backwards: bool,
+        rising: bool,
+    }
+
+    impl Last {
+        const fn reading(self) -> Reading {
+            Reading {
+                backwards: self.backwards,
+                rising: self.rising,
+            }
+        }
     }
 
     impl State {
-        fn camera(&self) -> Camera {
+        /// The camera in this state, with the lead setting `lead`; how it last read her is
+        /// neither where the state gives none.
+        fn camera(&self, lead: LeadSetting) -> Camera {
             Camera::restore(
                 ViewPosition(pair(self.camera)),
                 RememberedPosition(pair(self.seen)),
                 VerticalFraction(self.vertical_fraction),
+                lead,
+                self.last.map_or_else(Reading::default, Last::reading),
             )
         }
     }
@@ -204,11 +245,24 @@ mod tests {
     /// What the camera reads of her this frame.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
+    #[expect(
+        clippy::struct_excessive_bools,
+        reason = "the vector file's shape: skid, moonwalk, push, leap, held and rising are each \
+                  an optional bool key of `samus`"
+    )]
     struct SamusShape {
         position: [Ps; 2],
         facing: FacingName,
         #[serde(default)]
-        backwards: Option<Backwards>,
+        skid: bool,
+        #[serde(default)]
+        moonwalk: bool,
+        #[serde(default)]
+        push: bool,
+        #[serde(default)]
+        leap: bool,
+        #[serde(default)]
+        held: bool,
         #[serde(default)]
         rising: bool,
         #[serde(default)]
@@ -217,11 +271,38 @@ mod tests {
 
     impl SamusShape {
         fn samus(&self) -> Samus {
+            let outputs = MotionOutputs {
+                placed: self.placed.map(PlacementY),
+                turns: TurnsRound {
+                    skid: self.skid,
+                    moonwalk: self.moonwalk,
+                    push: self.push,
+                },
+                leap: self.leap,
+                rising: self.rising,
+            };
             Samus {
                 position: pair(self.position),
-                placed: self.placed.map(PlacementY),
                 facing: self.facing.facing(),
-                backwards: self.backwards.is_some(),
+                motion: if self.held {
+                    Motion::Held
+                } else {
+                    Motion::Runs(outputs)
+                },
+            }
+        }
+
+        /// How the camera reads her on this frame when the vector gives no `after.last`, as
+        /// the file's header states it: `before` on a held frame, the frame's own reads
+        /// otherwise (spec `GoingBackwards`: out of the leap, any of the skid, the moonwalk
+        /// and the push; in it, none of them).
+        fn reading(&self, before: Reading) -> Reading {
+            if self.held {
+                return before;
+            }
+            let turned = self.skid || self.moonwalk || self.push;
+            Reading {
+                backwards: if self.leap { !turned } else { turned },
                 rising: self.rising,
             }
         }
@@ -245,14 +326,6 @@ mod tests {
         }
     }
 
-    /// Why she is going backwards; each reads the same, as the spec's input is the bool.
-    #[derive(Deserialize, Clone, Copy)]
-    enum Backwards {
-        Knockback,
-        Moonwalk,
-        Skid,
-    }
-
     /// A `PPPP.SSSS` quantity: four hex digits of pixel part, four of subpixel part.
     #[derive(Deserialize, Clone, Copy)]
     #[serde(try_from = "String")]
@@ -268,7 +341,7 @@ mod tests {
                     .flatten()
             };
             s.split_once('.')
-                .and_then(|(p, sub)| Some(fixed(Wrapping(part(p)?), part(sub)?)))
+                .and_then(|(p, sub)| Some(fixed(num::Wrapping(part(p)?), part(sub)?)))
                 .map(Self)
                 .ok_or_else(|| format!("not a P.S quantity: {s}"))
         }
@@ -296,8 +369,8 @@ mod tests {
             let run = self.screens.into_iter().flat_map(|row| row.0).chain(below);
             let [while_not_rising, while_rising] = self.heights;
             let heights = Heights {
-                while_not_rising: Wrapping(while_not_rising),
-                while_rising: Wrapping(while_rising),
+                while_not_rising: num::Wrapping(while_not_rising),
+                while_rising: num::Wrapping(while_rising),
             };
             Room::new(run.collect(), size, heights).expect("a valid room")
         }
@@ -322,6 +395,7 @@ mod tests {
             entries: _,
             room,
             lead,
+            lead_set,
             time_stopped,
             before,
             samus,
@@ -336,12 +410,33 @@ mod tests {
         let frame = Frame {
             samus: samus.samus(),
             room: &room,
-            lead: lead.setting(),
+            lead: LeadChanges {
+                room_built: false,
+                boss_sets: lead_set.map(Lead::setting),
+            },
             time_stopped,
         };
-        let got = before.camera().step(&rules.rules(), &frame);
-        let after = after.camera();
+        let before = before.camera(lead.setting());
+        let got = before.step(&rules.rules(), &frame);
+        // Following doesn't change the lead; a boss's lead holds from this frame.
+        let lead_after = lead_set.unwrap_or(lead).setting();
+        let last_after = after
+            .last
+            .map_or_else(|| samus.reading(before.last_read()), Last::reading);
         let mut wrong = Vec::new();
+        if got.lead() != lead_after {
+            wrong.push(format!(
+                "lead: expected {lead_after:?}, got {:?}",
+                got.lead()
+            ));
+        }
+        if got.last_read() != last_after {
+            wrong.push(format!(
+                "last: expected {last_after:?}, got {:?}",
+                got.last_read()
+            ));
+        }
+        let after = after.camera(lead_after);
         if got.position() != after.position() {
             wrong.push(format!(
                 "camera: expected {}, got {}",
@@ -385,21 +480,27 @@ mod tests {
                 assert!(v.row.is_none() && v.frame.is_none(), "constructed receipt");
             }
         }
-        let zero = fixed(Wrapping(0), 0);
+        let zero = fixed(num::Wrapping(0), 0);
         let view = ViewPosition(Pair { x: zero, y: zero });
         let remembered = RememberedPosition(Pair {
             x: zero,
             y: v.seen_y.map_or(zero, |p| p.0),
         });
-        let camera = Camera::restore(view, remembered, VerticalFraction(v.before));
+        let camera = Camera::restore(
+            view,
+            remembered,
+            VerticalFraction(v.before),
+            LeadSetting::Ahead,
+            Reading::default(),
+        );
         let got = match v.operation {
             Operation::Follow => {
                 let room = Room::new(
                     vec![ScreenKind::Open],
                     Pair { x: 1, y: 1 },
                     Heights {
-                        while_not_rising: Wrapping(0),
-                        while_rising: Wrapping(0),
+                        while_not_rising: num::Wrapping(0),
+                        while_rising: num::Wrapping(0),
                     },
                 )
                 .unwrap();
@@ -412,13 +513,20 @@ mod tests {
                                 x: zero,
                                 y: v.samus_y.unwrap().0,
                             },
-                            placed: v.placed.map(PlacementY),
                             facing: Facing::Right,
-                            backwards: false,
-                            rising: false,
+                            motion: Motion::Runs(MotionOutputs {
+                                placed: v.placed.map(PlacementY),
+                                turns: TurnsRound {
+                                    skid: false,
+                                    moonwalk: false,
+                                    push: false,
+                                },
+                                leap: false,
+                                rising: false,
+                            }),
                         },
                         room: &room,
-                        lead: LeadSetting::Ahead,
+                        lead: LeadChanges::NONE,
                         time_stopped: false,
                     },
                 )
@@ -438,6 +546,36 @@ mod tests {
         (v.id, result)
     }
 
+    /// Lead cases: the lead setting after one frame's changes, from a camera holding `before`.
+    fn run_lead(v: LeadVector) -> (String, Result<(), String>) {
+        assert!(
+            matches!(v.source, Source::Constructed),
+            "lead cases are constructed"
+        );
+        let zero = fixed(num::Wrapping(0), 0);
+        let origin = Pair { x: zero, y: zero };
+        let camera = Camera::restore(
+            ViewPosition(origin),
+            RememberedPosition(origin),
+            VerticalFraction::ZERO,
+            v.before.setting(),
+            Reading::default(),
+        );
+        let got = camera
+            .change_lead(LeadChanges {
+                room_built: v.room_built,
+                boss_sets: v.lead_set.map(Lead::setting),
+            })
+            .lead();
+        let expected = v.after.setting();
+        let result = if got == expected {
+            Ok(())
+        } else {
+            Err(format!("lead: expected {expected:?}, got {got:?}"))
+        };
+        (v.id, result)
+    }
+
     #[test]
     fn every_vector_passes() {
         let file = vectors();
@@ -446,6 +584,7 @@ mod tests {
             .into_iter()
             .map(run)
             .chain(file.distance_vector.into_iter().map(run_distance))
+            .chain(file.lead_vector.into_iter().map(run_lead))
             .collect();
         assert!(!results.is_empty(), "the file holds vectors");
         let failures: Vec<String> = results
@@ -470,6 +609,7 @@ mod tests {
             .into_iter()
             .flat_map(|v| v.entries)
             .chain(file.distance_vector.into_iter().flat_map(|v| v.entries))
+            .chain(file.lead_vector.into_iter().flat_map(|v| v.entries))
             .map(|entry| entry.0)
             .collect();
         for b in &CATALOGUE {
@@ -511,10 +651,13 @@ after = { camera = ["0000.0000", "0000.0000"], seen = ["0000.0000", "0000.0000"]
             ("[\"Settling\"]", "[\"Unknown\"]"),
             ("[\"O\"]", "[\"X\"]"),
             ("\"Right\"", "\"Up\""),
+            ("facing = \"Right\"", "facing = \"Right\", backwards = true"),
+            ("facing = \"Right\"", "facing = \"Right\", skid = \"yes\""),
             (
-                "facing = \"Right\"",
-                "facing = \"Right\", backwards = \"Slide\"",
+                "after = { camera",
+                "after = { last = { backwards = true }, camera",
             ),
+            ("source", "lead_set = \"Far\"\nsource"),
             ("source", "lead = \"Far\"\nsource"),
             ("\"0000.0000\"", "\"0.0\""),
             (
@@ -537,8 +680,8 @@ after = { camera = ["0000.0000", "0000.0000"], seen = ["0000.0000", "0000.0000"]
     fn a_room_is_built_only_from_a_run_that_holds_it() {
         use types::ScreenKind::Open;
         let heights = Heights {
-            while_not_rising: Wrapping(112),
-            while_rising: Wrapping(160),
+            while_not_rising: num::Wrapping(112),
+            while_rising: num::Wrapping(160),
         };
         let build =
             |run: Vec<ScreenKind>, x: usize, y: usize| Room::new(run, Pair { x, y }, heights).err();
