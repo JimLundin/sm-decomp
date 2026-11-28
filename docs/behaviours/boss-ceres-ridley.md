@@ -652,8 +652,8 @@ he is beaten, as the escape starts, the door is an ordinary door again and lets 
 his getaway two walls stand at the room's sides.
 
 **Running.** The door and the walls are Ceres doors (Header, Running), and in his room they
-run after Ridley, the room's first enemy (§4). The framework runs Ridley on each frame the
-enemies run, the passage's frames of work included; the caller steps him (§12) on the frame the
+run after Ridley, at the head of his room's actors (§22). The framework runs Ridley on each frame
+the enemies run, the passage's frames of work included; the caller steps him (§12) on the frame the
 room places him and on each frame he runs. On a frame he doesn't run, nothing of him or the baby
 changes.
 
