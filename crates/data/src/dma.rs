@@ -84,26 +84,6 @@ pub const PLM_DRAW_TILEMAP: BusAddress = BusAddress {
     offset: 0xC6C8,
 };
 
-/// The message box's backup of the BG3 tilemap it covers, which is copied from VRAM when the box opens and
-/// back when it closes.
-pub const MESSAGE_BOX_BACKUP: BusAddress = BusAddress {
-    bank: 0x7E,
-    offset: 0x4100,
-};
-
-/// The message box's rows, the borders and the message, which are uploaded to BG3's
-/// tilemap.
-pub const MESSAGE_BOX_ROWS: BusAddress = BusAddress {
-    bank: 0x7E,
-    offset: 0x3200,
-};
-
-/// The message box's blank tilemap, which is filled and copied to VRAM.
-pub const MESSAGE_BOX_BLANK: BusAddress = BusAddress {
-    bank: 0x7E,
-    offset: 0x3800,
-};
-
 /// The message box's BG3 Y scroll HDMA table, which HDMA channel 6 is pointed at.
 pub const MESSAGE_BOX_SCROLL_TABLE: BusAddress = BusAddress {
     bank: 0x7E,
@@ -150,8 +130,4 @@ mod tests {
 // BG1's block row buffer, the top 8x8 row then the bottom, which `$80:8DAC` DMAs from (the
 // row builder `$80:AB78`).
 // the bottom row, which the draw (`$84:8DAA`) queues for the VRAM write table.
-// The message box's backup of the BG3 tilemap it covers, which `$85:81B5` DMAs from VRAM and
-// `$85:861F` back.
-// The message box's rows, the borders and the message, which `$85:8324` uploads to BG3's
-// The message box's blank tilemap, which `$85:81F3` fills and DMAs to VRAM.
 // The message box's BG3 Y scroll HDMA table, which `$85:8363` points HDMA channel 6 at.

@@ -14,8 +14,7 @@
 //!   PLM draw's buffer, is dropped whole.
 //!
 //! The lines of blocks the camera brings into view stream in apart from the queue, through the
-//! layers' column and row buffers ([`expose`], [`commit_exposures`]). The message box writes
-//! its overlay rows at once, around the queue ([`write_now`]).
+//! layers' column and row buffers ([`expose`], [`commit_exposures`]).
 
 use data::dma::{BusAddress, HUD_TILEMAP_BUFFER, PLM_DRAW_TILEMAP};
 
@@ -23,10 +22,8 @@ use crate::intent::{BlockLook, OverlayRows, TileWrite};
 use crate::state::render::BlockPoint;
 use crate::state::video::{NmiBatch, TilemapEntry, VramSource, VramStep, VramTransfer, VramWord};
 
-mod direct;
 mod exposure;
 
-pub use direct::{DirectBuffer, read_now, write_now};
 pub use exposure::{commit_exposures, expose};
 
 /// Immutable view inputs for tilemap placement and exact screen selection.

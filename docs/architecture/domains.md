@@ -227,13 +227,6 @@ the layer's column or row buffer, counting a request; `exact::tilemap::commit_ex
 NMI's scrolling DMAs. The buffers are State, so a lag frame carries them and their request
 counts to the next NMI.
 
-The message box writes the PPU itself while the NMI lags. Its rows are `OverlayRows` writes
-through the encoder's direct entry: `exact::tilemap::write_now` places the rows on the overlay
-at once and leaves DMA 1's registers as the box's own DMA does, since the next NMI's uploads
-start from them. The backup is a read-back (D5), `exact::tilemap::read_now`, and a cell gives
-its word back exactly, so cells VRAM held stale come back stale. `exact::ppu` holds the box's
-PPU set-up and the way back.
-
 What is left:
 
 1. **The producers**: the HUD's overlay rows (H2), the block rows of W2 and A1 (including the
