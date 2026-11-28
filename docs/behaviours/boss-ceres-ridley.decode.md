@@ -2164,3 +2164,11 @@ five `Lettering`, three `Doors`). The record shows one batch per cut from 1271 t
 seventh sprite transfer and the first background transfer both at 1277, and one background
 transfer per cut from 1278 to 1284 (WX1 to WX14 above). The importer keeps the batches. The
 model builds the runs.
+
+## The pad and her fraction of a pixel
+
+`$86:A33E..A34D` writes only her Y position `0AFA`, by `INC` or by storing `48h`. Her Y
+subpixel `0AFC` is not written, so it stays as her own frame left it. Game already keeps it
+(`production/shaft.rs`, `run_pad`). In `chain-any-0001-DF45` cuts 1 to 101 and
+`any-ceres-arrival` 193 to 222, `0AFC` is 0 on every frame, so the records can't tell keeping
+from clearing. E-carry-fraction and E-floor-fraction are constructed from the routine.

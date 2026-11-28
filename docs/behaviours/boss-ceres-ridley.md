@@ -512,7 +512,7 @@ frame they run (§7, Running); a step reads one of these two.
 | Input | Type | Read by |
 | --- | --- | --- |
 | the arrival places the pad | an event, with her position then: x, y, px, 16-bit (the arrival, §5) | `PadPlaced` |
-| her height | y: px, 16-bit: on a frame they run, her position's y after her own frame (samus-movement) | `PadCarries`, `CoverHides` |
+| her height | y: px, 16-bit, and its fraction of a pixel (1/65,536 px): on a frame they run, her position's y after her own frame (samus-movement) | `PadCarries`, `CoverHides` |
 
 **The beacon and the platform.** The caller steps them on each frame the shaft's overlay runs (§7,
 Running); a step reads all three.
@@ -531,7 +531,7 @@ the last two.
 | Output | Type | Read by |
 | --- | --- | --- |
 | she is held | `bool`: the pad is present | samus-movement and samus-appearance (§5); output |
-| her height | y: px, 16-bit, as the pad leaves it | samus-movement, as her position; the view and the HUD that frame |
+| her height | y: px, 16-bit, as the pad leaves it; the fraction of a pixel below it (1/65,536 px) stays as her own frame left it | samus-movement, as her position; the view and the HUD that frame |
 | the pad's and the cover's figures and positions | the pad's look, or the cover, at its position; none while gone, and the cover none on the frame it is placed, until its first run (`PadPlaced`) | output: drawing (C1) |
 | the beacon's step | 0 to 7, or none (`BeaconCycles`) | output: the screen's colours take the step's colour set (the renderer); none leaves them as they are |
 | the platform's look | `PlatformLook`, or none (`PlatformTurns`) | output: the planes (E4); none leaves the picture as it is |
@@ -582,6 +582,8 @@ the last two.
   once, and one past it by 32,768 or more counts as above it and is lowered as any other
   (E-below-floor, E-wrap-below, E-wrap-above).
 - The pad's x never changes.
+- Every run, whatever it does to her height in whole pixels → her fraction of a pixel stays as
+  it was [E-carry-fraction, E-floor-fraction]
 - checked: oracle (recorded cases A5 to A8, every run of the pad in the cached rows);
   constructed (the wrap, the heights past the floor, the adjusted floor).
 

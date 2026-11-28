@@ -668,7 +668,8 @@ after = { phase = "Open", wait = 4, figure = { look = "Open", facing = "Right" }
 # - arrival (placing vectors): [x, y], her position in pixels when the arrival places the pad.
 # - pad (optional, absent when gone): wait, frames; position = [x, y], pixels; look, "First"
 #   or "Second", absent for none (spec §7, `PadLook`). cover (optional, absent when gone):
-#   [x, y], pixels. her_y: her y, px, when they run (spec §7.3).
+#   [x, y], pixels. her_y: her y, px, when they run (spec §7.3). her_fraction (optional,
+#   default 0): the fraction of a pixel below her y, in 1/65,536 px, before and in shaft_after.
 # - shaft_after: her_y, held (bool), pad and cover as above, after one step of the pad and the
 #   cover: one run of the pad and then the cover, or the placing. drawn (optional, compared when
 #   present): the figures that step reports (spec §7.4): pad = { look, position } as above, and
@@ -809,6 +810,27 @@ entries = ["PadCarries"]
 pad = { wait = 0, position = [320, 99], look = "First" }
 her_y = 72
 shaft_after = { her_y = 72, held = false }
+
+[[vector]]
+# lowered a pixel: her fraction of a pixel stays
+id = "E-carry-fraction"
+source = "constructed"
+entries = ["PadCarries", "PadFlickers"]
+pad = { wait = 0, position = [320, 40], look = "First" }
+cover = [320, 97]
+her_y = 12
+her_fraction = 40960
+shaft_after = { her_y = 13, her_fraction = 40960, held = true, pad = { wait = 0, position = [320, 40], look = "Second" }, cover = [320, 97] }
+
+[[vector]]
+# set on the floor: her fraction of a pixel stays
+id = "E-floor-fraction"
+source = "constructed"
+entries = ["PadCarries"]
+pad = { wait = 0, position = [320, 99], look = "First" }
+her_y = 75
+her_fraction = 1
+shaft_after = { her_y = 72, her_fraction = 1, held = false }
 
 [[vector]]
 # past the floor (lower on the screen): she is put on it at once, and the cover goes
