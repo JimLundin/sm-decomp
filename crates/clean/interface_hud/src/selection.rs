@@ -2,6 +2,7 @@
 //! CyclingItems, CancellingTheItem, OneShotItem, Switching).
 
 use crate::events::HudEvent;
+use crate::her_control::{MovedBy, she_can_switch};
 use crate::inputs::{CancelButton, Controls, Dropped, SelectButton, StockAtStart};
 use crate::item::SelectableItem;
 use crate::state::Selection;
@@ -36,18 +37,20 @@ impl Selection {
     }
 
     /// The buttons change the selection, by her stock as the frame begins, and report
-    /// `Switched` when they act. The result reads only the selection, the buttons, `can switch`
-    /// and her stock as the frame begins: it is the selection after the controls.
+    /// `Switched` when they act. The result reads only the selection, the buttons, whether she
+    /// can switch and her stock as the frame begins: it is the selection after the controls.
     ///
-    /// Spec: CyclingItems. While she can't switch, nothing changes. Spec: CancellingTheItem.
-    /// Item cancel pressed drops the selection, whatever Select does. Otherwise Select pressed
-    /// cycles. Spec: Switching. Either acting reports the item it lands on.
+    /// Spec: CyclingItems, CancellingTheItem. While she can't switch (`she_can_switch`), the
+    /// selection and the one-shot item stay as they are, whatever the buttons do. Otherwise item
+    /// cancel pressed drops the selection, whatever Select does, and Select pressed cycles.
+    /// Spec: Switching. Either acting reports the item it lands on.
     pub(crate) fn respond_to_controls(
         &mut self,
         controls: Controls,
+        moved_by: MovedBy,
         stock: StockAtStart,
     ) -> Option<HudEvent> {
-        if !controls.can_switch {
+        if !she_can_switch(moved_by, controls.facing) {
             return None;
         }
         match (controls.cancel, controls.select) {

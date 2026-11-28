@@ -84,8 +84,8 @@ const REFERENCE_HER_BLINK_FRAMES: u8 = 8;
 /// The values the HUD's rules read: every Parameter the spec lists.
 ///
 /// They are the frames each way of the one-shot item's flash and of her cell's blink, and the
-/// screens each boss explores. Its default is the reference profile, the spec's values; a caller
-/// holds it and may adjust each.
+/// screens each boss explores. It has no default: the caller holds it and gives it to every
+/// entry, the reference profile (`Rules::reference`, the spec's values) or one it adjusts.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rules {
     /// Spec: OneShotFlash. The one-shot item's flash.
@@ -111,11 +111,5 @@ impl Rules {
             },
             boss_screens: EnumMap::from_fn(|boss| reference_screens(boss).to_vec()),
         }
-    }
-}
-
-impl Default for Rules {
-    fn default() -> Self {
-        Self::reference()
     }
 }

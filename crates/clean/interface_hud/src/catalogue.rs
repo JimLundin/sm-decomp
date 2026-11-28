@@ -65,6 +65,8 @@ pub enum BehaviourId {
     CountdownSlides,
     /// Spec: CountdownShown.
     CountdownShown,
+    /// Spec: CountdownLayout.
+    CountdownLayout,
 }
 
 /// A behaviour of the HUD, as the catalogue lists it.
@@ -83,7 +85,7 @@ pub struct Behaviour {
 
 /// Every behaviour of the HUD's spec, one row per entry, each naming its entry; listed in the
 /// spec's order, though the order means nothing.
-pub const CATALOGUE: [Behaviour; 29] = [
+pub const CATALOGUE: [Behaviour; 30] = [
     Behaviour {
         id: BehaviourId::NewFileStatusBar,
         summary: "A new file at Ceres puts up the status bar with her starting energy.",
@@ -314,6 +316,14 @@ pub const CATALOGUE: [Behaviour; 29] = [
         id: BehaviourId::CountdownShown,
         summary: "A begun countdown is shown each frame at its place with its time left; a frame \
                   that only shows it leaves it standing.",
+        kind: Kind::Output,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::CountdownLayout,
+        summary: "A shown countdown is the word TIME at its place and its six digits in a row \
+                  beside it, at fixed distances, all in one colour set.",
         kind: Kind::Output,
         switch: Switch::Fixed,
         checked: Checked::ByVectors,

@@ -11,11 +11,11 @@
 use enum_map::enum_map;
 use interface_hud::{
     Ammo, Ammunition, BegunCountdown, CancelButton, ColourSet, Controls, Countdown, CountdownAge,
-    CountdownInputs, CountdownPlace, CountdownRuns, Dropped, Energy, Equipped, FinishedFrames,
-    Flip, FrameCount, FrameInputs, Grid, HerMap, HudEvent, HudGrid, HudPictures, HudState, Icons,
-    Look, MapCellSet, MiniMapInputs, MiniMapPower, Pair, Picture, Reserve, ReserveMode, Room,
-    Rules, SelectButton, SelectableItem, Selection, Shown, StartTime, Status, Stock, StockAtStart,
-    Tile, TimeLeft, UnsupportedFrame,
+    CountdownInputs, CountdownPlace, CountdownRuns, Dropped, Energy, Equipped, Facing,
+    FinishedFrames, Flip, FrameCount, FrameInputs, Grid, HerMap, HudEvent, HudGrid, HudPictures,
+    HudState, Icons, Look, MapCellSet, MiniMapInputs, MiniMapPower, MovedBy, Pair, Picture,
+    Reserve, ReserveMode, Room, Rules, SelectButton, SelectableItem, Selection, Shown, StartTime,
+    Status, Stock, StockAtStart, Tile, TimeLeft, UnsupportedFrame,
 };
 
 /// A countdown begun, mid-slide: its time left, age and place each set apart from a start's.
@@ -152,10 +152,11 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
                 x_ray_scope: true,
             },
         },
+        moved_by: MovedBy::Player,
         controls: Controls {
             select: SelectButton::Pressed,
             cancel: CancelButton::Held,
-            can_switch: true,
+            facing: Facing::Away,
         },
         mini_map: MiniMapInputs {
             runs: true,
@@ -241,10 +242,11 @@ fn a_start_on_a_frame_that_only_shows_the_countdown_is_refused_before_any_effect
             counts: enum_map! { Ammo::Missiles => 5, Ammo::SuperMissiles => 5, Ammo::PowerBombs => 5 },
             equipped: Equipped::default(),
         },
+        moved_by: MovedBy::Player,
         controls: Controls {
             select: SelectButton::Pressed,
             cancel: CancelButton::NotPressed,
-            can_switch: true,
+            facing: Facing::Away,
         },
         mini_map: MiniMapInputs {
             runs: true,
