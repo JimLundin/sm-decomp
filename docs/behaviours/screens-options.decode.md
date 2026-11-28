@@ -73,11 +73,11 @@ fading out with delay 0; at forced blank NMI enabled, delay and counter 0, index
 (the intro) with the cinematic function `$8B:A395` (`IntroBegins`); 22h, a file saved after the
 station's escape, starts game state 22h with the explosion's function `$8B:C11B`
 (`EscapeBegins`); 5, main gameplay, was sent to index 4 at once by `$82:EDB1` without the fade
-(`PlayContinues`). P2 also gives 1Fh, the arrival at Ceres (`CeresBegins`, below). The frame that ends 568 only sets the game state,
-the intro's function, the cursor 0 and the fade's delay and counter 0, so nothing on screen
-changes there; it is the intro's first frame end, and the intro reads the language `$09E2` and
-keeps the bindings (it saves and restores them). Index Bh `$82:EE6A`, the same fade, ends in
-game state 4.
+(`PlayContinues`). P2 also gives 1Fh, the arrival at Ceres (`CeresBegins`, below). The frame
+that ends 568 only sets the game state, the intro's function, the cursor 0 and the fade's
+delay and counter 0, so nothing on screen changes there; it is the intro's first frame end,
+and the intro reads the language `$09E2` and keeps the bindings (it saves and restores them).
+Index Bh `$82:EE6A`, the same fade, ends in game state 4.
 
 ### OptionsBegins
 
