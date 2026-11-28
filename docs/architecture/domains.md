@@ -204,18 +204,11 @@ A write to a background layer is a `game::intent::TileWrite`: where it lands, in
 own terms, and the looks it writes there. Each cell's look is a `TilemapEntry` (picture,
 palette, priority, flips), the background's counterpart of a sprite's `SpriteAttributes`.
 `Overlay { row, cells }` is whole rows of the overlay, the screen-fixed layer the HUD and the
-message box show on. `Blocks { at, looks }` is a row of the room's blocks on layer 1, placed in
-room blocks, each with its `BlockLook` (its four cells). A level write is in room terms because
-the tilemap is a ring of 32 block columns around the camera: the encoder, not the producer,
-says whether the ring holds a block now and where. The wide renderer reads the same write
-without the ring.
+message box show on.
 
 `exact::tilemap::TileQueue` is the encoder for the VRAM write queue. The overlay's rows are one
-upload read from the HUD's buffer. A block row is clipped to the blocks the ring holds and
-placed in BG1's two screens, with the screen swap BG1's scroll offset makes. Its top cells are
-queued before its bottom cells, and a row that runs off its screen is split onto the other. The
-order of the queue and the rows its capacity drops are behaviour that world_blocks' spec gives;
-the encoder lays out each entry.
+upload read from the HUD's buffer. Each caller writes where the original queued, so the queue
+keeps the original's order.
 
 A line of blocks the camera brings into view is a `game::intent::LayerExposure`: the layer, a
 column (16 blocks down) or a row (17 across), its first block in the layer's level and the

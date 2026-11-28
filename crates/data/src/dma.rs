@@ -77,13 +77,6 @@ pub const BG1_ROW_BUFFER: BusAddress = BusAddress {
     offset: 0xC948,
 };
 
-/// The PLM draw's tilemap buffer: the top 8x8 row of the blocks a draw instruction draws, then
-/// the bottom row, which the PLM draw queues for the VRAM write table.
-pub const PLM_DRAW_TILEMAP: BusAddress = BusAddress {
-    bank: 0x7E,
-    offset: 0xC6C8,
-};
-
 /// The message box's BG3 Y scroll HDMA table, which HDMA channel 6 is pointed at.
 pub const MESSAGE_BOX_SCROLL_TABLE: BusAddress = BusAddress {
     bank: 0x7E,
