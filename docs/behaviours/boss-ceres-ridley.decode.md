@@ -1911,3 +1911,127 @@ witness. The reference's qualified inputs do not establish these
 production claims.
 
 [Bank A6](https://patrickjohnston.org/bank/A6)
+
+## Part 6, the station's actors together
+
+### How it was made
+
+Behaviour first. The eleven Ceres chain rows of the record cache (`chain-any-0001-DF45` to
+`chain-any-0011-DF45`, installed by `tools replay-data fetch` under the worktree's
+`target/replay-data/cache`) were read per cut for the enemy population (species `0F78`,
+parameter `0FB4`, turn count `0FA4`, AI function `0FA8`, the overlay's rumble words
+`0FAE`/`0FB0`), the random number `05E5`, the Ceres status `093F` and the quake words
+`183E`/`1840`. Scripts (local only, outside the repo): `$TEMP/collab/ceres-actor-order-1007-obs/`
+`slots.py` (populations per row), `frames.py` (one row's cuts), `overlay_first.py`,
+`walls.py`, `retire.py` and `records.py` (the per-frame check below). Then
+[bank A0](https://patrickjohnston.org/bank/A0)'s main-gameplay schedule was read to name the
+order: `$A0:8EB6` picks the enemies to process; `$A0:8FD4` runs each in index order, its
+collision handling `$A0:9758` (Samus, projectiles) before its AI; `$A0:A8F0` detects
+Samus against solid enemies afterwards, from the solid set the frame began with; `$A0:8687`
+updates the quake last. Production's old copy is `crates/game/src/production/played/station.rs`
+(`enemies`, `overlay_turn` before `ceres_doors::run`, `Enemies::contact`, `place_backdrop`,
+`retire_before`, `passed`, `step_flyby`), `played/ceres_doors.rs` (`run`, `WithDoors`) and
+`played/ridley.rs` (`run`'s colour writes, `finish_getaway`, `apply_getaway`). The overlay
+before its door is the confirmed leak of `9f596a5a9`.
+
+The reference model, `$TEMP/collab/ceres-actor-order-1007-obs/reference.py`, holds part 1's
+and part 3's door rules (checked against all 78 door-run vectors of parts 1 and 3: 78 agree)
+and composes the turns by §22. It agrees with all 34 part-6 vectors (27 `[[station]]`, 7
+`[[station_rooms]]`). Per frame over the eleven rows (`records.py`, log
+`records.log` beside it):
+
+| Check | Frames | Model agrees | Do-nothing agrees |
+| --- | ---: | ---: | ---: |
+| A, turns. On a frame the actors run, every door and the head steps its turn count once; actors placed that frame have count 0; a part-way cut has a prefix of turns, the next cut the rest | 3,389 | 3,389 | 0 |
+| B, the escape's shakes from the doors in slot order, each reading the frames left the earlier start leaves, with the number after the overlay's burst draw | 695 | 695 | 154 |
+| C, leaving. The actors gone on a cut where some leave and none arrive are the earliest places | 11 | 11 | 0 |
+
+Check B cannot tell the overlay's draw before the door from the door before the draw. On the
+shaft's 3 burst frames on which the door started a shake (`chain-any-0011-DF45` cuts 5, 15, 25)
+the frame's number and the drawn one fall on the same side of the chance, so both orders agree
+on all 114 shaft-door frames. The order is the original's (the overlay at index 0, the door at
+index 1, `$A0:8FD4` in index order); `S-burst-strong-to-small` and `S-burst-small-to-strong`
+are constructed. The record shows the draw is in the frame. `05E5` at cut 6 is the drawn number
+`CDA7`, not the frame's `5C1E`.
+
+### State (the RAM mapping)
+
+| Spec | RAM | Notes |
+| --- | --- | --- |
+| the room's actors, in order | the enemy slots, `0F78 + 40h × i`, nonzero species, in index order | `E13F` Ridley (the warning runs in his slot, `0FA8` changed), `E23F` parameter 2 the overlay, 0, 1, 3, 4 the doors, 5, 6 the walls, `E1FF` the vents |
+| each actor's place | the slot index `i` | |
+| a turn taken | `0FA4` +1 | the doors' and the head's step every frame the enemies run; a vent's only in view (the framework's window, `$A0:8EB6`), which part 5 already states as `VentInView` |
+| the shake under way | `183E` type, `1840` frames left | types: `14h`/`1Ah` whole small/strong, `1Dh`/`23h` back small/strong (the flyby's is `23h` for 64), `21h` his sideways shake |
+| the random number | `05E5` | the main loop steps it once before the enemies (part 1's notes); the overlay's burst steps it again |
+| the stage, Ridley beaten | `093F` 0 calm, 1 getaway, 2 or more escape; beaten as part 3's notes | |
+| the clearing | the clear loop at `$A0:8A7F` (`$A0:8A6D`) zeroes the enemy RAM upward from slot 0; a cut inside it shows a prefix cleared | `Cleared(k)` is the first slot not yet cleared; `Whole` the loop finished |
+| the next room's actors | the population load `$A0:8A9E` at `$82:E4A9` | R2's |
+
+### Sources per entry
+
+| Entry | Source |
+| --- | --- |
+| ActorsTakeTurns | `$A0:8FD4` (index order); records A |
+| ShakesInOrder | `$A0:8FD4`; the doors' read of `1840` (part 1); his shake `$A6:D914`; records B |
+| BurstDrawsFirst | `$A6:F7DC..F83F` (the overlay's draw, §18's notes) at index 0 before the shaft door at index 1 |
+| StageAsLeft | his getaway's `093F` write and the warning's escape start (parts 4c-3, 4c-4) at index 0 before the door's read; `chain-any-0006-E0B5` cuts 1158 and 1586 |
+| FirstTouchWins | `$A0:9758` per enemy in index order; a hit sets her protection, so a later enemy's touch that frame finds her protected (samus-health) |
+| SolidAsTheFrameBegan | `$A0:A8F0`, run after every enemy's AI, reads the solid flag each enemy had as the frame began; the walls' content leaves them out (Header) |
+| WallsJoin | `$A6` the backdrop's spawn of the two walls (part 4c-2's notes) into the next free slots; `chain-any-0006-E0B5` cuts 1157, 1158 |
+| WarningTakesHisPlace | the warning's AI in slot 0 (part 4c-4's notes) |
+| ActorsLeave | `$A0:8A6D` clear loop; `chain-any-0010-DF8D` cut 222, `chain-any-0006-E0B5` cut 1690 |
+| ActorsArrive | `$A0:8A9E`; `chain-any-0008-E021` cut 180, `chain-any-0005-E06B` cut 184 |
+| ColoursTogether | the baby's, eye's and body's writes (parts 3, 4a) and the backdrop's (part 4c-2's notes): disjoint ranges of CGRAM |
+| FlybyEffects | part 4c-3's notes (`90:E119` the push, the quake request, the body colours), after Samus's movement |
+
+### Findings behind the spec's choices
+
+- **The order is the room's, not by kind.** Room 2 of the escape (`chain-any-0009-DFD7` from
+  cut 247) places its eleven vents before its two doors; the other rooms place doors first.
+  No rule reads kind order, so the spec states the room's order and lets R2 give it.
+- **Colour write order is not visible.** Production writes the baby's, eye's, body's, the walls'
+  goal and the getaway's colours in that order. No two of them cover one colour in one turn, so
+  the spec frees the order (`ColoursTogether`). The integrator deletes game's order.
+- **Walls and her motion.** `WithDoors::new` puts every door solid by phase among her blocking
+  boxes, so a wall in `Placed` (the frame after his coast ends, `chain-any-0006-E0B5` cut 1158)
+  blocks her in production. The original's walls never block her (Header). She stands far from
+  the room's sides on that cut, so no record shows the difference. `SolidAsTheFrameBegan` follows
+  the original (`S-solid-walls`).
+- **His hits taken.** `played/ridley.rs` holds his hits taken at 0. That is a stand-in for her
+  shots' count on him (§15's input), not this part's; the integrator supplies it or returns
+  Unsupported. It is outside #1007's list.
+- **Not behaviour:** `ceres_doors::order` (a shake's strength as the quake's size; the quake
+  owns the range), the `Fault::Escape` refusal (admission), `step_flyby`'s `Running::Play(None)`
+  (a harness scope), and the slot vectors' byte layout.
+
+### The harness (for the integrator)
+
+- Compare per cut: each door's and the head's state (parts 1 to 4c), `1840`/`183E` after the
+  turns and the quake's update, `05E5`, the hit's effects on her (samus-health,
+  samus-movement), and the population at interrupted cuts of a door's passage.
+- Masks: a vent's `0FA4` (the framework's, stepping only in view); the overlay's and vents'
+  pictures (§18, §20, drawing).
+- The game copy to delete: `station.rs` `enemies`, `vent_turn`, `Enemies::contact`,
+  `place_backdrop`, `retire_before`, `ran`, `passed`; `ceres_doors.rs` `run`, `WithDoors`;
+  `ridley.rs` `finish_getaway`, `apply_getaway` and the colour sequence in `run`. A clean
+  station run in `boss_ceres_ridley` returns the turns' results, the shake under way, the hit,
+  the blocking boxes, the colours and the flyby's effects; game carries them out.
+
+### Recorded cases
+
+| Vector | Row | Cut | What |
+| --- | --- | ---: | --- |
+| S-doors-in-turn | `chain-any-0007-E06B` | 6 | door 0 starts the strong shake (`05E5` stepped: `C023`), door 1 reads 4 |
+| S-burst-recorded | `chain-any-0011-DF45` | 6 | the overlay's burst draw `CDA7`, the shaft's wall's small shake |
+| S-walls-placed | `chain-any-0006-E0B5` | 1157 | walls in slots 2 and 3, turn count 0 |
+| S-getaway-walls-first, S-walls-first-turn | `chain-any-0006-E0B5` | 1158 | `093F` 1; walls' first turn, `Standing` |
+| S-escape-start | `chain-any-0006-E0B5` | 1586 | `093F` 2; his door let go, back small shake `1Dh`; walls hide |
+| S-leave-part | `chain-any-0010-DF8D` | 222 | slots 0 to 9 cleared, 10 to 12 left |
+| S-leave-all | `chain-any-0006-E0B5` | 1690 | all cleared |
+| S-arrive-escape | `chain-any-0008-E021` | 180 | two doors and five vents placed |
+| S-arrive-ridley | `chain-any-0005-E06B` | 184 | Ridley in slot 0, his door in slot 1 |
+
+The vectors' positions and her places are invented; phases, waits, random numbers, stages and
+turn counts are the record's.
+
+[Bank A0](https://patrickjohnston.org/bank/A0) · [Bank A6](https://patrickjohnston.org/bank/A6)
