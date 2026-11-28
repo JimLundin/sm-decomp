@@ -15,6 +15,11 @@ record.
 | MenuFiles | [Bank 81](https://patrickjohnston.org/bank/81/) `$81:9ED6..A057` | The slot word must be 0 through 2. The stored second word only has to pass the AND test. The menu presents the result of each read in its own slot. |
 | ChooseFile | [Bank 81](https://patrickjohnston.org/bank/81/) `$81:A219..A259`, `$81:B2CB..B3C4`. [Bank 82](https://patrickjohnston.org/bank/82/) `$82:EEC3..EEF5` | The slot and complement are stored on confirmation. A successful read also selects the current area's explored map through `$80:858C`. The new-file defaults set the fresh profile, clear ordinary explored maps and reset the named progress fields. A fresh file only becomes a cartridge record on a later save. The start route follows the loaded destination. |
 | WriteFile | [Bank 81](https://patrickjohnston.org/bank/81/) `$81:8000..8084`, map packing `$81:834B..839E` and expansion `$81:82E4..834A`. [Bank 8B](https://patrickjohnston.org/bank/8B/) `$8B:C100..C11A`. [Bank 82](https://patrickjohnston.org/bank/82/) `$82:83A7..8410` and `$82:8032..803F` | Arrival captures the selected file after setting the Ceres destination, area and station. Escape changes the destination before capture and keeps the runtime Ceres area and station. The later landing branch selects Crateria's station for the landing sequence and loads its live explored map. It does not reread or rewrite the battery. |
+| MenuInspectsFiles | [Bank 81](https://patrickjohnston.org/bank/81/) `$81:9ED6..A057`, run from file select's menu index 2 | The three reads run in the frame of work that begins after the load's third finished frame end (cut 396) and overruns 397..399; it finishes at 400, the load's fourth. In the movie every slot is already zero, so no battery byte changes. |
+| ChoiceRecorded | [Bank 81](https://patrickjohnston.org/bank/81/) `$81:A219..A259`, `$81:B2CB..B3C4` | Menu index 4 reads the new press `$8F` (A 0080h or Start 1000h) with the cursor `$0952` on a slot, stores the slot and complement, then loads the slot or makes the new file, and sets index 1Fh. One frame of work does both. |
+| SettingsFollowMenu | [Bank 82](https://patrickjohnston.org/bank/82/) `$82:EDDA`, `$82:F088..F0B2` | The options menu writes `$09E2`, `$09EA` and `$09E4` in the live profile itself, so the run's settings are the menu's at every cut. The engine keeps them in two places (the started run and the working profile), so the model states the copy. |
+| ArrivalSaves | [Bank 82](https://patrickjohnston.org/bank/82/) `$82:83A7..8410`, [Bank 81](https://patrickjohnston.org/bank/81/) `$81:8000..8084` | Game state 1Eh hands on to 1Fh at the end of the flight. Game state 1Fh's first frame of work sets the destination, area and station and saves the active slot. |
+| StartRoute | [Bank 82](https://patrickjohnston.org/bank/82/) `$82:EDB1`, `$82:EEB4..EEF5` | Start game skips the fade only when the loading game state `$7E:D914` is 5. After the fade, 0 starts the intro (1Eh), and any other value becomes the game state: 22h is the escape, and 1Fh is the arrival at Ceres. P2 recognizes 0, 1Fh and 22h, and reports any other value as unrecognized. |
 
 ## RAM and cartridge mapping
 
@@ -50,6 +55,16 @@ handoff. A failed read leaves the already-copied raw staging bytes in the
 original. It is observable on boot before the menu reloads the cleared files.
 Keep pending and copied payload only where a future comparison or consumer
 reads it. The completed cartridge contains the **cleared** payload on failure.
+
+### Screen reports read by the timing entries
+
+| Quantity | Original location | Notes |
+| --- | --- | --- |
+| which screen runs | `$7E:0998` game state | 4 file select, 2 options, 1Eh intro and flight, 1Fh the arrival's setup |
+| file select's stage | `$7E:0727` menu index, and the finished cuts since game state 4 began | as in the [file select notes](screens-file-select.decode.md); load step 3 is the three finished cuts 393, 395 and 396 |
+| pressed as the frame began | `$7E:008F` new presses | read at the first cut of the frame of work |
+| the menu's settings | `$7E:09E2`, `$7E:09EA`, `$7E:09E4` | |
+| how the file begins | `$7E:D914` after the load | 0 in the movie |
 
 ## Exact-adapter contract
 
@@ -153,6 +168,35 @@ the packed map, and losing pending checks at restore. The movie's first
 different bytes for a missing write are 432 for the selection, arrival cut
 0 for the first save and escape cut 240 for the second. Use the constructed
 non-A slots and weak cursor test to cover paths that the movie misses.
+
+## Harness note for the timing entries
+
+The arms state, for each event, which frame of work it happens in and its order within that
+frame: the selection before the load, the payload before the checks. They do not say which frame
+end shows the first half of a pair when the frame of work overruns. That is platform timing (the
+root's ruling for #1020). In the movie:
+
+- The choice's frame of work begins after cut 431 (R). At 432 (O) only the two selection bytes
+  `$70:1FEC..1FED` have changed and the profile is still the old one. At 433 (R) the fresh profile
+  is in WRAM.
+- The arrival's frame of work begins after `any-fly-to-ceres:802` (R). At `any-ceres-arrival:0`
+  (O) the payload is visible with the old checks. At 1 (R) exactly the eight check bytes change.
+- The inspection's frame of work spans 397..399 (O) and finishes at 400 (R). The movie's slots
+  are already zero, so the battery shows no change.
+
+The integrator places each first half at the unfinished frame end where the platform's frame
+timing puts it, and names that placement as a residual tied to #1049 (the lag model) until the
+platform supplies it. Compare the whole 8,192-byte battery at every cut, as the indexed witness
+plan states. No mask is needed.
+
+The local `~/scratch/collab/save-files-1020-obs/ref/timing.py` runs the five entries from the
+screen reports above over `any-power-on:272..567`, the four intro rows, `any-fly-to-ceres` and
+`any-ceres-arrival`. It applies the platform split described here and rebuilds the battery with
+the existing reference's arithmetic. It matches 8,266 of 8,266 complete images, against 160 for a
+do-nothing model that keeps the post-boot image. Its events are inspect at 397, select at 432,
+load at 433, payload at arrival 0 and checks at arrival 1. It also checks that the arrival's payload
+holds the settings the options left (moonwalk on), and that the route is the intro.
+`run_vectors.py` agrees with all 30 constructed vectors, the new ones and the old ones.
 
 ## Reference
 
