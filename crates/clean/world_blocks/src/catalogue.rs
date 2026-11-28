@@ -51,6 +51,18 @@ pub enum BehaviourId {
     ShownAtTheFramesEnd,
     /// §6 `Sounds`.
     Sounds,
+    /// The spec entry `WhatHerMotionMeets`.
+    WhatHerMotionMeets,
+    /// The spec entry `DoorCells`.
+    DoorCells,
+    /// The spec entry `SlopeCells`.
+    SlopeCells,
+    /// The spec entry `StandIns`.
+    StandIns,
+    /// The spec entry `PastTheEdges`.
+    PastTheEdges,
+    /// The spec entry `DrawsByPlace`.
+    DrawsByPlace,
 }
 
 /// A catalogue entry.
@@ -105,7 +117,8 @@ pub const CATALOGUE: &[Behaviour] = &[
     Behaviour {
         id: BehaviourId::RoomStart,
         summary: "when a room starts, its placements take places in the room's order: the scroll \
-                  cells keep theirs, the stand-ins leave theirs at once.",
+                  cells keep theirs, the stand-ins leave theirs at once; and its screens take \
+                  their kinds.",
         kind: Kind::Mechanic,
         switch: Switch::Fixed,
         checked: Checked::ByVectors,
@@ -242,6 +255,54 @@ pub const CATALOGUE: &[Behaviour] = &[
         id: BehaviourId::Sounds,
         summary: "the sounds a script asks for, in order, each with its queue limit.",
         kind: Kind::Output,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::WhatHerMotionMeets,
+        summary: "each cell meets her motion as its kind says.",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::DoorCells,
+        summary: "a door's cell is open to her when its door leads to another room, and stops her \
+                  otherwise.",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::SlopeCells,
+        summary: "a slope cell meets her motion as its shape, mirrored by its flips.",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::StandIns,
+        summary: "a stand-in stands for the cell its reach names, counted in the room's reading \
+                  order.",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::PastTheEdges,
+        summary: "her motion asks about a span of her body; its cells are found by counting along \
+                  the room's rows from its first cell, so past the room's edges she can meet \
+                  cells of another row, and one the count takes past the room's cells is outside \
+                  it.",
+        kind: Kind::Quirk,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::DrawsByPlace,
+        summary: "another part's draw comes with its place, and is drawn at that place in the \
+                  run's order.",
+        kind: Kind::Mechanic,
         switch: Switch::Fixed,
         checked: Checked::ByVectors,
     },

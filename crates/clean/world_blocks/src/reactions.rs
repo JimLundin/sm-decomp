@@ -2,6 +2,7 @@
 //! and with which sound is game content; the model only runs it.
 
 use enum_map::EnumMap;
+use types::room_cell::{ReactsTo, StandInWay};
 use types::{Family, Look, Pair, Picture, Script};
 
 use crate::drawing::Direction;
@@ -42,15 +43,9 @@ impl Frames {
     }
 }
 
-/// The name of an imported reaction, which a reacting cell's mark gives.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct ReactionName(pub String);
-
 /// A reaction: what a reacting cell does, as the game's content gives it (spec §2).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reaction {
-    /// Its name, which the marks that name it give.
-    pub name: ReactionName,
     /// Which rules start it: the only part of a reaction the code decides on.
     pub family: Family,
     /// The picture it shows when whole, never flipped, which its start gives the cell and growing
@@ -137,10 +132,9 @@ pub struct PatternCell {
 pub enum Becomes {
     /// Air.
     Air,
-    /// A reacting block, `Block`, whatever it was (reacting air included), its mark unchanged.
-    Block,
-    /// A stand-in along its row, reaching as its mark says.
-    StandInAcross,
-    /// A stand-in along its column, reaching as its mark says.
-    StandInDown,
+    /// The reacting block of this kind, `BombBlock`, `ShotBlock` or `TouchBlock`, whatever it
+    /// was (reacting air included), its mark unchanged.
+    Block(ReactsTo),
+    /// A stand-in, `StandInAcross` or `StandInDown`, reaching as its mark says.
+    StandIn(StandInWay),
 }

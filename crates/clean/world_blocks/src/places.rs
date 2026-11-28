@@ -2,23 +2,27 @@
 //! most 40 run at once, each one started takes the highest free place, and every frame that isn't
 //! paused each place from the highest down has its turn, drawing its lines in that order.
 
-use std::sync::Arc;
+use types::room_cell::{ReactingKind, ReactionName, RoomCell};
+use types::{Cell, Look, Script};
 
-use types::{Cell, Look, ScreenKind, Script};
-
-use crate::cells::{Grid, ReactingBody, Tile, Tilemap, offset};
+use crate::cells::{self, RoomCells, offset};
+use crate::content::RoomContent;
 use crate::drawing::{Direction, Drawing, Line};
 use crate::inputs::ScreenChange;
 use crate::reactions::{Frames, PatternLine, Reaction, Step};
 use crate::report::Report;
 use crate::rules::Start;
+use crate::screens::Screens;
 
-/// The room's cells as the run writes them, travelling with the frame's report, which records
-/// each cell written (`WhatTheScreenRedraws`), each line drawn (`ShownAtTheFramesEnd`) and each
-/// sound asked for (`Sounds`), and with the run's drawing, which weighs each line.
+/// The room's cells as the run writes them, travelling with the room's reactions, the frame's
+/// report, which records each cell written (`WhatTheScreenRedraws`), each line drawn
+/// (`ShownAtTheFramesEnd`) and each sound asked for (`Sounds`), and the run's drawing, which
+/// weighs each line.
 struct Room<'a> {
     /// The room's cells.
-    tiles: &'a mut Tilemap,
+    cells: &'a mut RoomCells,
+    /// The room's content, its reactions among it.
+    content: &'a RoomContent,
     /// The frame's report.
     report: &'a mut Report,
     /// The run's drawing.
@@ -58,8 +62,9 @@ impl PlaceNumber {
 pub struct OtherParts {
     /// The transfers the frame's other parts queue before the run.
     pub transfers_before: u32,
-    /// What their places take in the run: each is taken when the run reaches its place, from the
-    /// highest place down, and two for one place in the order listed.
+    /// What their places take in the run, in any order: each is taken when the run reaches its
+    /// place, from the highest place down (`DrawsByPlace`). At most one names a place, and only a
+    /// place that holds another part's reaction.
     pub draws: Vec<OtherDraw>,
 }
 
@@ -75,11 +80,9 @@ pub struct OtherDraw {
 }
 
 impl OtherParts {
-    /// What the other parts take at place `number` in the run.
-    fn at(&self, number: usize) -> impl Iterator<Item = &OtherDraw> {
-        self.draws
-            .iter()
-            .filter(move |draw| draw.place.get() == number)
+    /// What the other parts take at place `number` in the run, if they take anything there.
+    fn at(&self, number: usize) -> Option<&OtherDraw> {
+        self.draws.iter().find(|draw| draw.place.get() == number)
     }
 }
 
@@ -105,13 +108,14 @@ pub enum Place {
 /// A running reaction (spec §1).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Running {
-    /// The imported reaction it runs.
-    pub reaction: Arc<Reaction>,
+    /// The name of the imported reaction it runs.
+    pub reaction: ReactionName,
     /// The script it runs.
     pub script: Script,
-    /// What it grows back as (`Regrowing`): what its cell was when it started, kept for as long
-    /// as it runs, for a reaction whose script has a `Regrow` step; none for a script without one.
-    pub grows_back_as: Option<ReactingBody>,
+    /// What it grows back as (`Regrowing`): the reacting kind its cell had when it started, kept
+    /// for as long as it runs, for a reaction whose script has a `Regrow` step; none for a script
+    /// without one.
+    pub grows_back_as: Option<ReactingKind>,
     /// Its cell.
     pub cell: Cell,
     /// The index of its next step in its script, from 0.
@@ -193,18 +197,20 @@ impl Places {
     /// `TheScriptsRun`: each place from the highest down: a running reaction counts down and runs
     /// its steps, writing the room's cells, drawing its lines with `drawing` and writing the
     /// frame's report; another part's reaction takes what `others` says it takes at its place
-    /// (`QueueLimits`, `DrawBuffer`); a touched scroll reaction sets its screens; a hold until the
-    /// run is freed.
+    /// (`DrawsByPlace`, `QueueLimits`, `DrawBuffer`); a touched scroll reaction sets its screens;
+    /// a hold until the run is freed.
     pub(crate) fn run(
         &mut self,
-        tiles: &mut Tilemap,
-        screens: &mut Grid<ScreenKind>,
+        cells: &mut RoomCells,
+        content: &RoomContent,
+        screens: &mut Screens,
         report: &mut Report,
         drawing: Drawing,
         others: &OtherParts,
     ) {
         let mut room = Room {
-            tiles,
+            cells,
+            content,
             report,
             drawing,
         };
@@ -225,34 +231,40 @@ impl Places {
 }
 
 impl Running {
-    /// `Places`, `Regrowing`: a reaction started on `cell`, of this body: it waits its script's
-    /// first wait before the step it starts from, and keeps the body to grow back as if its script
-    /// has a `Regrow` step.
+    /// `Places`, `Regrowing`: the reaction named `name` started on `cell`, of this reacting
+    /// kind: it waits its script's first wait before the step it starts from, and keeps the kind
+    /// to grow back as if its script has a `Regrow` step.
     pub(crate) fn started(
-        reaction: Arc<Reaction>,
+        name: &ReactionName,
+        reaction: &Reaction,
         start: Start,
         cell: Cell,
-        body: ReactingBody,
+        kind: ReactingKind,
     ) -> Self {
         Self {
-            grows_back_as: reaction.regrows(start.script).then_some(body),
+            reaction: name.clone(),
+            script: start.script,
+            grows_back_as: reaction.regrows(start.script).then_some(kind),
+            cell,
             next: start.from.index(&reaction.scripts[start.script]),
             wait: reaction.first_wait_of(start.script),
-            script: start.script,
-            reaction,
-            cell,
         }
     }
 
     /// `TheScriptsRun`: its wait drops by one frame; when it runs out its steps run from its next
-    /// step, until a step that waits or ends it. A script that runs out of steps ends.
+    /// step, until a step that waits or ends it. A script that runs out of steps ends, as does a
+    /// reaction the room doesn't have (the room's loading refuses a mark that names none, R2).
     fn advance(&mut self, room: &mut Room) -> Progress {
         if let Some(left) = self.wait.less_one() {
             self.wait = left;
             return Progress::Waits;
         }
+        let content = room.content;
+        let Some(reaction) = content.reaction(&self.reaction) else {
+            return Progress::Ends;
+        };
         loop {
-            let step = self.reaction.scripts[self.script].get(self.next);
+            let step = reaction.scripts[self.script].get(self.next);
             self.next = self.next.saturating_add(1);
             match step {
                 Some(Step::Sound(sound)) => room.report.sounds.push(sound.clone()),
@@ -262,7 +274,7 @@ impl Running {
                     return Progress::Waits;
                 }
                 Some(Step::Regrow) => {
-                    self.regrow(room);
+                    self.regrow(room, reaction);
                     self.wait = Frames::ONE;
                     return Progress::Waits;
                 }
@@ -274,12 +286,12 @@ impl Running {
     /// `Regrowing`: its cell grows back as the reacting kind it remembers, with its reaction's
     /// whole look, and draws one line, `Across`, of its one cell with that look. A reaction that
     /// remembers none has nothing to grow back, and writes and draws nothing.
-    fn regrow(&self, room: &mut Room) {
-        let Some(body) = self.grows_back_as else {
+    fn regrow(&self, room: &mut Room, reaction: &Reaction) {
+        let Some(kind) = self.grows_back_as else {
             return;
         };
-        let written = room.write(self.cell, |tile| {
-            tile.regrow(body, self.reaction.whole_look);
+        let written = room.write(self.cell, |cell| {
+            cells::regrow(cell, kind, reaction.whole_look);
         });
         if let Some(look) = written {
             room.draw(&[Line {
@@ -296,11 +308,11 @@ impl Room<'_> {
     /// written, whether or not its look changed; returns the look it then has. A cell past the
     /// room's edge, which no reaction's pattern reaches (the room's loading refuses such a room,
     /// R2), is neither.
-    fn write(&mut self, at: Cell, write: impl FnOnce(&mut Tile)) -> Option<Look> {
-        let tile = self.tiles.get_mut(at)?;
-        write(tile);
+    fn write(&mut self, at: Cell, write: impl FnOnce(&mut RoomCell)) -> Option<Look> {
+        let cell = self.cells.get_mut(at)?;
+        write(cell);
         self.report.written.push(at);
-        Some(tile.look)
+        Some(cell.look)
     }
 
     /// `PatternCells`: a show writes each of its pattern's cells, line by line, at `origin` plus
@@ -321,7 +333,7 @@ impl Room<'_> {
         let first = offset(origin, line.offset)?;
         for (along, cell) in line.cells.iter().enumerate() {
             if let Some(at) = line.direction.advance(first, along) {
-                self.write(at, |tile| tile.show(cell));
+                self.write(at, |written| cells::show(written, *cell));
             }
         }
         Some(Line {
@@ -336,11 +348,11 @@ impl Room<'_> {
         self.drawing.draw(lines, &mut self.report.drawn);
     }
 
-    /// `QueueLimits`, `DrawBuffer`: another part's reaction at its place in the run: first the
-    /// transfers it queues there other than its lines, then its lines, weighed as a step's lines
-    /// are and drawn at this place when kept.
-    fn others_draw<'a>(&mut self, draws: impl Iterator<Item = &'a OtherDraw>) {
-        for draw in draws {
+    /// `DrawsByPlace`, `QueueLimits`, `DrawBuffer`: another part's reaction at its place in the
+    /// run: first the transfers it queues there other than its lines, then its lines, weighed as
+    /// a step's lines are and drawn at this place when kept.
+    fn others_draw(&mut self, draw: Option<&OtherDraw>) {
+        if let Some(draw) = draw {
             self.drawing.queue(draw.transfers);
             self.draw(&draw.lines);
         }
@@ -350,14 +362,12 @@ impl Room<'_> {
 impl ScrollReaction {
     /// `ScrollCells`: in a run, a touched scroll reaction sets each of its screens' kinds in the
     /// order listed, and is no longer touched.
-    fn run(&mut self, screens: &mut Grid<ScreenKind>) {
+    fn run(&mut self, screens: &mut Screens) {
         if self.touched == Touched::No {
             return;
         }
         for change in &self.changes {
-            if let Some(screen) = screens.get_mut(change.screen) {
-                *screen = change.becomes;
-            }
+            screens.set(change.screen, change.becomes);
         }
         self.touched = Touched::No;
     }

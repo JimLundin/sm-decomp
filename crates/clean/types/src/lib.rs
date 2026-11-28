@@ -32,6 +32,7 @@ pub mod power_on;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GameFrames(pub u16);
 pub mod quake;
+pub mod room_cell;
 pub mod save_files;
 pub mod shaft_entry;
 pub mod sprite_budget;
@@ -1453,7 +1454,7 @@ impl Look {
 
 /// The kind of one screen of the room, which decides what the camera's view may show of it; what
 /// each kind lets the view show is the camera's.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ScreenKind {
     /// A closed screen.
     Closed,
@@ -1525,7 +1526,7 @@ pub enum Family {
 }
 
 /// The family whose blocks a cell marked `Nothing` is met as. Listed alphabetically.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize, serde::Deserialize)]
 pub enum MetAs {
     /// Met as bomb blocks.
     Bomb,
