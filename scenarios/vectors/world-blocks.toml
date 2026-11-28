@@ -64,11 +64,11 @@
 # - A cell: at = [x, y] in cells; kind ("Air", "Block", "ReactingAir", "Solid", "StandInAcross",
 #   "StandInDown"); look ("310", the picture's index in hex, ":x", ":y" or ":xy" when flipped);
 #   reaction (a reaction's name, one of the [reaction.*] tables above), mark ("Nothing", "Scroll",
-#   "Inert" or "Other", for a mark that isn't a reaction; with met_as = "Bomb", "Crumble" or
-#   "Shot" for "Nothing", and met_as = "Crumble" for an "Other" that the hits of marked_nothing.crumble govern) or
-#   reach (a stand-in's, in cells); inside = "HoldsPlace" for a cell whose mark holds a place
-#   when she is inside it: it holds one only while the cell is reacting air, and a cell that is
-#   a block keeps the key; a scroll cell never has it (RoomStart). A cell's mark is given
+#   "Inert" or "Other", for a mark that isn't a reaction; with met_as = "Bomb", "Crumble" or "Shot"
+#   for "Nothing", and met_as = "Crumble" for an "Other" that the hits of marked_nothing.crumble
+#   govern) or reach (a stand-in's, in cells); inside = "HoldsPlace" for a cell whose mark holds a
+#   place when she is inside it: it holds one only while the cell is reacting air, and a cell that
+#   is a block keeps the key; a scroll cell never has it (RoomStart). A cell's mark is given
 #   wherever it is known, the kinds that don't read it included; the model must keep it.
 # - places: the running reactions, each { place, reaction, script, cell, next (the index of its
 #   next step in the script, from 0), wait (the frames it still waits, 1 to 32,767), remembers
@@ -2890,7 +2890,8 @@ answers = ["Solid"]
 written = []
 sounds = []
 
-# Adjusted vectors: one per Parameter entry, each run with a row of the rules changed (`rules`),
+# Adjusted vectors: at least one per Parameter entry, and one for FullPlacesLetHerThrough at an
+# adjusted row, each run with a row of the rules changed (`rules`),
 # so a model that holds the reference rows fixed gets its outcome wrong. Each is worked from the
 # spec's arms at the adjusted row; the reference rows' outcome is given for contrast.
 # - C-adj-crumble-side (CrumbleBlocks, a crumble block broken by a move right): the move right
