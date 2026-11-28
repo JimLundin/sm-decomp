@@ -12,7 +12,7 @@ Companion to [Samus at the start of the intro](samus-intro-entry.md).
 | IntroLendsHerEquipment, lend | $8B:A3B0..A3B6 sets the missile capacity and count to 900. $8B:A3C2 calls $8B:BC08, which keeps the seven customisable bindings ($BC20..BC47) and writes the default map ($BC4A..BC71). | Count/capacity $09C6/$09C8, bindings $09B2..09BE, kept bindings $0D82..0D8E. |
 | IntroLendsHerEquipment, return | $8B:B769 calls $8B:BC75, which copies the kept bindings back. $8B:B76C..B76F set the capacity and count to 0, whatever the file held before the lend. The same routine hands on to the flight. | Same words. |
 | SamusEntersTheIntro and IntroLendsHerEquipment, controls | $8B:BC08..BC74 sets the directions and keeps the seven customisable buttons before replacing them. | $09AA..09BE and $0D82..0D8E. Up/Down/Left/Right are the respective directions, Shoot X ($0040), Jump A ($0080), Run B ($8000), Cancel Y ($4000), Select Select ($2000), Aim down L ($0020), Aim up R ($0010). Menu settings such as moonwalk ($09E4) keep their own values. |
-| SamusEntersTheIntro, hidden | $8B:A373 calls $8B:8E0D. Its guard at $8E10 skips the actor turn while $1A57 is zero. $8B:8E2D skips her draw under the same condition. The animation and item controls therefore stay frozen as the text runs. | Hidden/shown $1A57. Cannon readiness is $0AAA, decoded as two minus the source word. See [CannonReadinessReset](samus-appearance.decode.md#sources-by-entry-and-ram-mapping). |
+| SamusEntersTheIntro, frames with neither input | $8B:A373 calls $8B:8E0D. Its guard at $8E10 skips the actor turn while $1A57 is zero. $8B:8E2D skips her draw under the same condition. The animation and item controls therefore stay frozen as the text runs. $1A57 is screens-intro's fight-visible quantity, not this domain's State. | Hidden/shown $1A57, read only to confirm the hold. Cannon readiness is $0AAA, decoded as two minus the source word. See [CannonReadinessReset](samus-appearance.decode.md#sources-by-entry-and-ram-mapping). |
 | Fight entry and first turn | $8B:AEC2 reads the latched press. $AECF..AF04 applies the pose and whole centres. $AF41..AF65 selects missiles, loads the demo and shows her. $8B:A373 then takes the room turn. The same turn runs item controls through $90:E6C9 and $DCDD, changing $0AAA through $C520..C52C. | Same actor fields, and the held/new demo words $0A84/$0A86. The first turn establishes radii (5, 21) px, advances the centre's y fraction to FFFFh, leaves previous centre and its fraction at setup, advances the older pose to standing left, lowers clip hold from 10 to 9 and lowers the cannon delay from 2 to 1. |
 
 [Bank 81](https://patrickjohnston.org/bank/81) · [Bank 8B](https://patrickjohnston.org/bank/8B) · [Bank 90](https://patrickjohnston.org/bank/90) · [Bank 91](https://patrickjohnston.org/bank/91)
@@ -20,6 +20,24 @@ Companion to [Samus at the start of the intro](samus-intro-entry.md).
 The vectors list a control map in the order the controller settings screen shows its rows
 (shot, jump, dash, item cancel, item select, angle down, angle up), which the spec names
 Shoot, Jump, Run, Cancel, Select, Aim down and Aim up. The binding words keep the same order.
+
+Vectors and the record. R-new-file and R-hand-on take the file as their input: file select's
+new file at `any-power-on:433` (run-progress's new-file defaults: energy 99 of 99, no other
+supplies, the default map, moonwalk off) and the same file at the hand-on, `any-intro-0568:0`,
+with moonwalk on from the options at movie 519. The reference no longer holds them as constants.
+R-opening-setup projects the fresh motion from `any-intro-0568:1`: horizontal speed
+$0B46.0B48 with its side from $0A1E and $0B4A, dash $0B42.0B44, vertical speed $0B2E.0B2C,
+phase from $0B36 = 0 with movement type 0, bounces $0B20 low byte, dashing $0B3C, following
+the pad $0B4A = 0, seat $0DBA, jump held $0AF4. The getaway, the pose choices, the travels, the
+last drawn jump button, the energy fraction, the pending loss, the warning and the slots'
+fractions have no direct word in the lean record, so C-fresh-motion pins them from the
+original's clear of her State. Her gear ($09A2..09A8) is run-progress's and the file carries it
+past this domain.
+
+A lend with Samus already created (C-lend-again) can't happen in the original, whose intro
+lends once. The rule keeps the player's map kept by the first lend, as game's `Actors::equip`
+does (it never overwrites the file's map); the original would re-run its setup and keep the
+default map as the player's.
 
 ## Production join
 
@@ -105,7 +123,7 @@ capacity and cannon readiness to the existing 15-field room comparison.
 | Opening setup and hidden carry, movie 569 to 2,218 | 1,650 of 1,650, including 146 unfinished cuts | 0 of 1,650 |
 | Fight setup and first turn, movie 2,219 and 2,220 | 2 of 2, 17 fields each | 0 of 2 |
 | Return and the flight after it, movie 7,512 to 8,314 | 803 of 803, 10 fields each | 0 of 803 |
-| Recorded, constructed and adjusted vectors | 13 of 13 | |
+| Recorded, constructed and adjusted vectors | 16 of 16 | |
 
 Delaying setup until the opening frame finishes, omitting capacity, and initializing
 her standing all fail at cut 569. Advancing the clip or cannon while hidden fails at
