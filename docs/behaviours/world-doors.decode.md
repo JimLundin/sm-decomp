@@ -142,6 +142,8 @@ six hard-code a Parameter value on one way or one fade only:
 | the arrival: view | `0927`, `0929` (door destination, `[door + 6]`, `[door + 7]` × 100h, `$82:DE12`) | `0929` += 20h for `Up` at `$80:ADEB` |
 | the arrival: speed | `092D`.`092B` (`[door + 8]` / 100h; negative: C8h or 180h by the direction) | the doorway's "distance to spawn" |
 | the slide's frames | door transition frame counter `0925` | finished flag `0931` bit 15 |
+| the door: its doorway | door pointer `078D` (the door list's entry, a pointer into bank `$83`), with the door BTS `078F`; the importer's `DoorwayId` for that entry | set in the frame of the touch, held to the end of the passage; the room's loading reads it at `BuildRoom` |
+| the door: items kept dark | `(07B3 \| 07B1) & 1` (the CRE bitsets: the destination's and the room she leaves, `$82:DDF1`) | the spec takes it at the touch; the original combines the two at the passage's start, which no cut between can tell apart |
 
 **Phases from `099C`** (the record at a frame of work holds the function the next frame of work
 runs, which is the phase the spec names): `Quieting { asked: false }` game state 9 or Ah (`$E169`,
@@ -169,10 +171,12 @@ frames: `05B6` steps, `05B5` the HUD's count; the slide's screen: `$212C` = 11h 
 
 | Spec | RAM | Notes |
 | --- | --- | --- |
-| the door touched | `078D` (door pointer), set by the block collision's door BTS (`$94`), game state 9 | samus-movement's `TouchedCells` (the doorway id from the importer) |
+| the cells she reached | samus-movement's `TouchedCells` (its decode notes): the blocks her moves and looks check, in order | each check of a door block runs `$94:938B` (across) or `$94:93CE` (down and up) |
+| the room's door cells | level data `7F:0002` (block type 9, a door) and its BTS `7F:6402`; the door list at `[07B5]` in bank `$8F`, entry `BTS & 7Fh`; an entry whose destination room header is `$8000` or more is a door to that doorway, one below is `Nowhere` (an elevator's) | the importer's `data::assets::world::Door::{To, Nowhere}` by `data::level::DoorBlock::place` |
+| the room she is in keeps the items dark | the room's CRE bitset bit 0 (`07B3` before the passage) | the importer's `ItemLighting::Dark` |
 | the sounds sent | `0643`..`0648`: each of the three queues' next index − start index, `& Fh`, is 0 | `$82:E2B0` |
 | the music ready | the music queue at the record before the frame of work, after one step of `$80:8F0C` (run by the HDMA object handler `$88:84B9` at the main loop's start, `$82:894B`): if the music timer `063F` is 1, the entry at the start index `063B` leaves; ready when every timer `0629`..`0637` is then 0 (`$80:8EF4`) | 41 of 41 waiting frames of work |
-| either room keeps the items dark | `(07B3 | 07B1) & 1` after `$82:DDF1` (the destination's CRE bitset and the previous) | read by `$82:E221`, `$80:9773`, `$80:97DC` |
+| the doorway's room keeps the items dark | the destination room's CRE bitset bit 0, which `$82:DDF1` loads to `07B3` | read with the room she leaves by `$82:E221`, `$80:9773`, `$80:97DC` (the door's items kept dark, above) |
 | the timer | `0943` ≠ 0 | |
 | the passage turn ready | the completed darkening turn can precede the requested cut | T1 timing; see Ceres return below |
 | frame publication | the record's cut is `Requested` outside the forced slide interval | the borrowed lag cut |
@@ -244,7 +248,8 @@ palette 4 colour 4).
 
 | Entry | Sources |
 | --- | --- |
-| TheTouch | `$82:E169` (game state 9), `$82:E17D` (returns carry set for a door, so `$82:E1B7`, game state Ah, runs the same frame); the records |
+| TheTouch | `$94:938B`, `$94:93CE` (a door block's reactions, across and down or up: the door list's entry by `BTS & 7Fh`; a destination of `$8000` or more sets `078D` and game state 9 and answers no collision; one below answers the solid block's `$94:8F49`/`$94:8F82`, the elevator's `$94:9400` when she stands still); the same reactions run for the near-wall test (`$94:967F`) and the pose change's looks (`$94:96AB`, `$94:96E3`), whose collision direction Fh disables only the special blocks' starts; `$82:E169` (game state 9), `$82:E17D` (returns carry set for a door, so `$82:E1B7`, game state Ah, runs the same frame); `$82:DDF1` (the CRE bitsets); the records |
+| LastDoorWins | `$94:938B`, `$94:93CE`: each door reached writes `078D` again, and nothing reads it before the frame ends; the checks' order is `$94:9543` (top row first), `$94:959E` and `$94:95F5` (left to right or right to left by the frame counter's parity), which samus-movement's `TouchedCells` reports |
 | PassageTime | `$82:E169`, `$82:E1B7`, `$82:E288` and each function's `STA $099C`; `$82:E526` (the busy-wait), `$82:E540` (its NMI wait); the records' cuts |
 | FinishedFrames | the IRQ's door commands: horizontal 16h/18h/1Ah (`$80:97C1`, `$80:97DA`, `$80:980A`, which sets `05B4` = 1 and `05B5` = 0 at `$80:9823`), vertical 10h/12h/14h (`$80:9758`, `$80:9771`, `$80:97A9`, `$80:97BA`); set at `$82:E3EB`..`$82:E400` (placing, after `$82:DF69` waits for vblank's end, so the first is the frame after the placing's) and `$82:E492`, restored to gameplay at `$82:E706` (`$E6A2`); the NMI's finished branch `$80:95E5`..`$80:95F4` |
 | Quieting | `$82:E1B7` (`05F7`, `$84:8250`, sound 71h, `05F5`), `$82:E29E` |
@@ -299,6 +304,27 @@ palette 4 colour 4).
   naming which function's work a frame of work is would serve only a T1 that times it; no reader
   of the passage reads one, so the spec states none.
 
+- **The door she reaches last wins** (`LastDoorWins`). A door block's reaction writes the door
+  pointer `078D` on every door to a doorway it meets and answers no collision, so the frame's
+  checks go on, and a later door overwrites an earlier one. Game today takes the first door in
+  the room's list, by cell, whose cell she reached (`passage.rs`, `touched`); the two agree on
+  every recorded touch, since each reaches one door's column, and differ when one frame reaches
+  doors to two doorways.
+- **Items dark, taken at the touch** (root, 2026-11-28). The original combines the two rooms'
+  CRE bits (`$82:DDF1`, `07B3 | 07B1`) on the passage's first frame of work, the frame after the
+  touch; the spec takes the door's items kept dark at the touch. No cut between the two can tell
+  them apart: the room she is in and the doorway's room are the same on both frames, nothing
+  reads the flag before the first frame of work (its first reader, `TheFades`' dark colours, is
+  that frame's), and the touch's own frame is play, whose outputs don't read it.
+- **Looks reach doors.** The near-wall test and pose fit's looks run the same door reactions; the
+  collision direction Fh they set reaches only the special blocks' starts. So a look into a door
+  to a doorway starts a passage, as a move's touch does.
+- **The 18 recorded touches.** `tools/touches.py` (in `$TEMP/collab/world-doors-1022-notes`) finds
+  every frame where game state goes from 8 to 9 over the cached rows and lists the door blocks
+  her box touches or borders: 18 touches, each beside one door's column of four cells, all with
+  one BTS, the BTS `078F` took. The model's door is the record's on 18 of 18; a do-nothing model,
+  which starts no passage, on 0.
+
 ## The harness (for the integrator)
 
 - **Rows:** every cached row with game state 9: the eleven Ceres chain rows but the last, and
@@ -306,6 +332,11 @@ palette 4 colour 4).
   `samus-input-poses`, `chain-0014-96BA`, `chain-0097-ACF0` (ends in `Brightening`),
   `chain-0106-AD5E`, `chain-0224-D0B9`.
 - **Decoded at the touch:** her position, the camera, `0B10`/`0B14`, the colours and targets.
+  The door she goes through is compared from the frame after the touch to the passage's end: its
+  doorway against `078D` (the importer's doorway for that door entry), its items kept dark
+  against `(07B3 | 07B1) & 1` once `$82:DDF1` has run. The touch's frame itself takes, as inputs,
+  the cells samus-movement's model reports she reached, the importer's door cells for the room
+  and the room's own item lighting.
   The phase is decoded from `0998`/`099C` (State).
 - **Inputs per frame:** as `ref/model3.py` reads them (above): the music's readiness from the
   queue, never from the phase compared; the doorway's arrival from the importer's `Doorway`
@@ -362,3 +393,7 @@ Real content no vector may carry, loaded by the importer in the integrator's har
 | R16 | `chain-0097-ACF0`: 663 | Right | square-up (14 frames of squaring) |
 | R17 | `chain-0106-AD5E`: 482 | Left | square-down |
 | R18 | `chain-0224-D0B9`: 201 | Right | touch-passing |
+| R19 | `chain-any-0006-E0B5`: 1610 | Left | touch-recorded-left (her body over rows 7 to 9 of the door's 6 to 9) |
+| R20 | `chain-any-0002-DF8D`: 120 | Right | touch-recorded-right (rows 7 to 9 of 6 to 9) |
+| R21 | `area-maridia`: 23 | Left | touch-recorded-left-low (rows 23 to 25 of 22 to 25) |
+| R22 | `chain-0097-ACF0`: 663 | Right | touch-recorded-morphed (her body 12 px half-high, rows 23 and 24 of 22 to 25) |

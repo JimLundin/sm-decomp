@@ -20,24 +20,31 @@
 #   "Music"; placed and fetching ("Contents", "Done" or "Tiles"), for "Arriving"; arrival
 #   (absent before it is taken): { way, "Down", "Left", "Right" or "Up"; view = [x, y], the
 #   view's place in the next room, px; speed (optional), her speed in the slide, P.S }; slide
-#   (absent before it starts): the slide's frames so far.
+#   (absent before it starts): the slide's frames so far; door, the door she goes through (spec
+#   §1): { doorway, our id, a number; items_dark, a bool }. "Play" holds no door; a passage
+#   that doesn't give one holds { doorway = 1, items_dark = false }.
 # - her: [x, y], P.S, her position (samus-movement's) at the frame's start. seen: [x, y], px,
 #   where the camera last saw her. camera: [x, y], P.S, the camera's position.
 # - colours (optional): some of the screen's colours, each { now, the colour as it stands; goal,
 #   the colour the fade heads for; group, "Icon", "Lit", "Other", "Timer" or "Visor" (spec
 #   TheFades: the HUD's icon, always-lit and escape timer colours, her visor's, any other) },
 #   each a 15-bit colour in hex.
-# - inputs (optional; spec §1.3): touched (default false, she touched a door to a room this
-#   frame); done (default true, sets both turn readiness and frame publication);
+# - inputs (optional; spec §1.3): reached (default none), the cells her moves and looks reach
+#   this frame, in order, each { cell = [x, y]; way, "Down", "Left", "Look", "Right" or "Up" };
+#   doors (default none), the room's door cells, each { cell = [x, y] } with either doorway, a
+#   number, and items_dark (default false), the doorway's room keeps the items dark, or
+#   nowhere = true; here_dark (default false), the room she is in keeps the items dark;
+#   done (default true, sets both turn readiness and frame publication);
 #   turn_ready and publishes (an explicit pair in place of done, see PassageTime
 #   and FinishedFrames); sounds_sent (default true); music_ready
-#   (default true); timer, items_dark (default false); doorway (for "Squaring" before the
-#   arrival is taken: the arrival the doorway gives, as arrival above).
+#   (default true); timer (default false); doorway (for "Squaring" before the arrival is
+#   taken: the arrival the held door's doorway gives, as arrival above).
 # - after, compared at the frame's end: the phase and its data, arrival and slide, as in before;
 #   her, seen, camera; colours, each { now, goal }, in before's order; runs, what runs or is
 #   drawn this frame, sorted ("blocks"; "drawn", she, her shots, the enemies and their shots
 #   drawn, still, where they are; "enemies"; "projectiles", the enemies' shots run; "tiles", the animated
-#   tiles; "timer", the escape's timer drawn); calls, the room's calls this frame (spec §1.5);
+#   tiles; "timer", the escape's timer drawn); calls, the room's calls this frame (spec §1.5;
+#   "BuildRoom" names the doorway of the door before holds);
 #   sounds, the room's sound requests ("held", sounds held off; "let through"; "silence");
 #   her_sounds, the requests to her sounds ("at the door"; "spin again"); finished (the frame is
 #   a finished frame); restart (the HUD's frame count restarts this frame); screen (only on the
@@ -45,11 +52,11 @@
 #   minimap_on (true when it turns the mini-map on).
 # - The vectors hold positions, colours and arrivals, all invented: no room's, doorway's or
 #   colour's value is the game's. The cases the records show are each such a frame moved to
-#   invented values (recorded cases R1 to R18). The rest (doors up and down, a
+#   invented values (recorded cases R1 to R22). The rest (doors up and down, a
 #   doorway's own speed, every adjusted rule) are worked from the spec's rules.
 
 [[vector]]
-# a frame she touches a door to a room: the passage starts quieting on the next
+# she runs right into a door to a doorway: the passage starts quieting on the next frame, holding its door
 id = "touch"
 source = "constructed"
 entries = ["TheTouch"]
@@ -57,8 +64,8 @@ before = { phase = "Play" }
 her = ["0080.4000", "0094.FFFF"]
 seen = ["0080", "0094"]
 camera = ["0000.8000", "0000.2400"]
-inputs = { touched = true }
-after = { phase = "Quieting", asked = false, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
+inputs = { reached = [{ cell = [8, 8], way = "Right" }, { cell = [8, 9], way = "Right" }], doors = [{ cell = [8, 7], doorway = 3 }, { cell = [8, 8], doorway = 3 }, { cell = [8, 9], doorway = 3 }, { cell = [8, 10], doorway = 3 }] }
+after = { phase = "Quieting", asked = false, door = { doorway = 3, items_dark = false }, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
 
 [[vector]]
 # a touch while passing is not read
@@ -69,7 +76,7 @@ before = { phase = "Squaring", arrival = { way = "Right", view = ["0100", "0000"
 her = ["0080.4000", "0094.FFFF"]
 seen = ["0080", "0094"]
 camera = ["0000.8000", "0100.2400"]
-inputs = { touched = true }
+inputs = { reached = [{ cell = [8, 9], way = "Right" }], doors = [{ cell = [8, 9], doorway = 3 }] }
 after = { phase = "BeforeTheSlide", n = 0, arrival = { way = "Right", view = ["0100", "0000"] }, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0100.2400"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
 
 [[vector]]
@@ -128,26 +135,25 @@ after = { phase = "Quieting", asked = true, her = ["0080.4000", "0094.FFFF"], se
 id = "dark-items"
 source = "constructed"
 entries = ["TheFades"]
-before = { phase = "Quieting", asked = false }
+before = { phase = "Quieting", asked = false, door = { doorway = 1, items_dark = true } }
 her = ["0080.4000", "0094.FFFF"]
 seen = ["0080", "0094"]
 camera = ["0000.8000", "0000.2400"]
 colours = [{ now = "7FFF", goal = "7FFF", group = "Other" }, { now = "5EF7", goal = "5EF7", group = "Lit" }, { now = "3DEF", goal = "3DEF", group = "Icon" }, { now = "0210", goal = "0210", group = "Timer" }]
-inputs = { items_dark = true }
-after = { phase = "Quieting", asked = true, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], colours = [{ now = "7FFF", goal = "0000" }, { now = "5EF7", goal = "5EF7" }, { now = "3DEF", goal = "0000" }, { now = "0210", goal = "0000" }], runs = ["drawn", "enemies"], calls = [], sounds = ["silence", "held"], her_sounds = ["at the door"], finished = true, restart = false, minimap_on = true }
+after = { phase = "Quieting", asked = true, door = { doorway = 1, items_dark = true }, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], colours = [{ now = "7FFF", goal = "0000" }, { now = "5EF7", goal = "5EF7" }, { now = "3DEF", goal = "0000" }, { now = "0210", goal = "0000" }], runs = ["drawn", "enemies"], calls = [], sounds = ["silence", "held"], her_sounds = ["at the door"], finished = true, restart = false, minimap_on = true }
 
 [[vector]]
 # a room keeps the icons dark, the timer running: the timer goes dark too, and is left off
 id = "dark-timer-dark"
 source = "constructed"
 entries = ["TheFades", "WhatRuns"]
-before = { phase = "Quieting", asked = false }
+before = { phase = "Quieting", asked = false, door = { doorway = 1, items_dark = true } }
 her = ["0080.4000", "0094.FFFF"]
 seen = ["0080", "0094"]
 camera = ["0000.8000", "0000.2400"]
 colours = [{ now = "5EF7", goal = "5EF7", group = "Lit" }, { now = "3DEF", goal = "3DEF", group = "Icon" }, { now = "0210", goal = "0210", group = "Timer" }]
-inputs = { timer = true, items_dark = true }
-after = { phase = "Quieting", asked = true, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], colours = [{ now = "5EF7", goal = "5EF7" }, { now = "3DEF", goal = "0000" }, { now = "0210", goal = "0000" }], runs = ["drawn", "enemies"], calls = [], sounds = ["silence", "held"], her_sounds = ["at the door"], finished = true, restart = false, minimap_on = true }
+inputs = { timer = true }
+after = { phase = "Quieting", asked = true, door = { doorway = 1, items_dark = true }, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], colours = [{ now = "5EF7", goal = "5EF7" }, { now = "3DEF", goal = "0000" }, { now = "0210", goal = "0000" }], runs = ["drawn", "enemies"], calls = [], sounds = ["silence", "held"], her_sounds = ["at the door"], finished = true, restart = false, minimap_on = true }
 
 [[vector]]
 # the sounds are sent: the screen starts to darken
@@ -424,15 +430,15 @@ camera = ["0000.8000", "0200.2400"]
 after = { phase = "BeforeTheSlide", n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0200.2400"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
 
 [[vector]]
-# the next room is built
+# the next room is built, through the held door's doorway
 id = "building"
 source = "constructed"
 entries = ["Building", "PassageTime"]
-before = { phase = "BeforeTheSlide", n = 1, arrival = { way = "Right", view = ["0100", "0000"] } }
+before = { phase = "BeforeTheSlide", n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, door = { doorway = 5, items_dark = false } }
 her = ["0080.4000", "0094.FFFF"]
 seen = ["0080", "0094"]
 camera = ["0000.8000", "0000.2400"]
-after = { phase = "BeforeTheSlide", n = 2, arrival = { way = "Right", view = ["0100", "0000"] }, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], calls = ["BuildRoom"], sounds = [], her_sounds = [], finished = true, restart = false }
+after = { phase = "BeforeTheSlide", n = 2, arrival = { way = "Right", view = ["0100", "0000"] }, door = { doorway = 5, items_dark = false }, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], calls = ["BuildRoom"], sounds = [], her_sounds = [], finished = true, restart = false }
 
 [[vector]]
 # right: one screen back, the first step made
@@ -702,12 +708,11 @@ after = { phase = "Arriving", placed = true, fetching = "Done", arrival = { way 
 id = "slide-dark-items"
 source = "constructed"
 entries = ["FinishedFrames"]
-before = { phase = "Arriving", placed = true, fetching = "Done", arrival = { way = "Left", view = ["0000", "0200"] }, slide = 30 }
+before = { phase = "Arriving", placed = true, fetching = "Done", arrival = { way = "Left", view = ["0000", "0200"] }, slide = 30, door = { doorway = 1, items_dark = true } }
 her = ["0100.9800", "0275.A7FF"]
 seen = ["0100", "0275"]
 camera = ["0084.4000", "0200.6800"]
-inputs = { items_dark = true }
-after = { phase = "Arriving", placed = true, fetching = "Done", arrival = { way = "Left", view = ["0000", "0200"] }, slide = 31, her = ["00FF.D000", "0275.A7FF"], seen = ["00FF", "0275"], camera = ["0080.4000", "0200.6800"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = true, screen = "Sprites" }
+after = { phase = "Arriving", placed = true, fetching = "Done", arrival = { way = "Left", view = ["0000", "0200"] }, slide = 31, door = { doorway = 1, items_dark = true }, her = ["00FF.D000", "0275.A7FF"], seen = ["00FF", "0275"], camera = ["0080.4000", "0200.6800"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = true, screen = "Sprites" }
 
 [[vector]]
 # the contents fetched, the slide still running: she waits for it
@@ -909,3 +914,171 @@ camera = ["0000.8000", "0000.2400"]
 colours = [{ now = "739C", goal = "0000", group = "Other" }, { now = "0380", goal = "0000", group = "Other" }, { now = "0C63", goal = "0000", group = "Other" }, { now = "5EF7", goal = "5EF7", group = "Lit" }]
 inputs = { turn_ready = false, publishes = true, timer = true }
 after = { phase = "Darkening", t = 2, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], colours = [{ now = "739C", goal = "0000" }, { now = "0380", goal = "0000" }, { now = "0C63", goal = "0000" }, { now = "5EF7", goal = "5EF7" }], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
+
+[[vector]]
+# a door reached only by a look (a near-wall test) starts the passage as a move's would
+id = "touch-look"
+source = "constructed"
+entries = ["TheTouch"]
+before = { phase = "Play" }
+her = ["0080.4000", "0094.FFFF"]
+seen = ["0080", "0094"]
+camera = ["0000.8000", "0000.2400"]
+inputs = { reached = [{ cell = [9, 8], way = "Look" }, { cell = [9, 9], way = "Look" }], doors = [{ cell = [9, 7], doorway = 4 }, { cell = [9, 8], doorway = 4 }, { cell = [9, 9], doorway = 4 }, { cell = [9, 10], doorway = 4 }] }
+after = { phase = "Quieting", asked = false, door = { doorway = 4, items_dark = false }, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
+
+[[vector]]
+# the door's column reached in two rows, both to one doorway: one door
+id = "touch-same-doorway"
+source = "constructed"
+entries = ["TheTouch"]
+before = { phase = "Play" }
+her = ["0080.4000", "0094.FFFF"]
+seen = ["0080", "0094"]
+camera = ["0000.8000", "0000.2400"]
+inputs = { reached = [{ cell = [8, 7], way = "Right" }, { cell = [8, 8], way = "Right" }, { cell = [8, 9], way = "Right" }], doors = [{ cell = [8, 7], doorway = 6 }, { cell = [8, 8], doorway = 6 }, { cell = [8, 9], doorway = 6 }, { cell = [8, 10], doorway = 6 }] }
+after = { phase = "Quieting", asked = false, door = { doorway = 6, items_dark = false }, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
+
+[[vector]]
+# the room she is in keeps the items dark: the door holds them dark
+id = "touch-dark-here"
+source = "constructed"
+entries = ["TheTouch"]
+before = { phase = "Play" }
+her = ["0080.4000", "0094.FFFF"]
+seen = ["0080", "0094"]
+camera = ["0000.8000", "0000.2400"]
+inputs = { reached = [{ cell = [8, 9], way = "Right" }], doors = [{ cell = [8, 7], doorway = 3 }, { cell = [8, 8], doorway = 3 }, { cell = [8, 9], doorway = 3 }, { cell = [8, 10], doorway = 3 }], here_dark = true }
+after = { phase = "Quieting", asked = false, door = { doorway = 3, items_dark = true }, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
+
+[[vector]]
+# the doorway's room keeps the items dark: the door holds them dark
+id = "touch-dark-there"
+source = "constructed"
+entries = ["TheTouch"]
+before = { phase = "Play" }
+her = ["0080.4000", "0094.FFFF"]
+seen = ["0080", "0094"]
+camera = ["0000.8000", "0000.2400"]
+inputs = { reached = [{ cell = [8, 9], way = "Right" }], doors = [{ cell = [8, 7], doorway = 3, items_dark = true }, { cell = [8, 8], doorway = 3, items_dark = true }, { cell = [8, 9], doorway = 3, items_dark = true }, { cell = [8, 10], doorway = 3, items_dark = true }] }
+after = { phase = "Quieting", asked = false, door = { doorway = 3, items_dark = true }, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
+
+[[vector]]
+# a door cell to nowhere, as an elevator has: no passage, play goes on
+id = "touch-nowhere"
+source = "constructed"
+entries = ["TheTouch"]
+before = { phase = "Play" }
+her = ["0080.4000", "0094.FFFF"]
+seen = ["0080", "0094"]
+camera = ["0000.8000", "0000.2400"]
+inputs = { reached = [{ cell = [8, 9], way = "Down" }], doors = [{ cell = [8, 9], nowhere = true }] }
+after = { phase = "Play", her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
+
+[[vector]]
+# she reaches cells, none of them a door: play goes on
+id = "touch-no-door"
+source = "constructed"
+entries = ["TheTouch"]
+before = { phase = "Play" }
+her = ["0080.4000", "0094.FFFF"]
+seen = ["0080", "0094"]
+camera = ["0000.8000", "0000.2400"]
+inputs = { reached = [{ cell = [7, 8], way = "Right" }, { cell = [7, 9], way = "Right" }], doors = [{ cell = [8, 7], doorway = 3 }, { cell = [8, 8], doorway = 3 }, { cell = [8, 9], doorway = 3 }, { cell = [8, 10], doorway = 3 }] }
+after = { phase = "Play", her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
+
+[[vector]]
+# she reaches no cell at all: play goes on
+id = "touch-none"
+source = "constructed"
+entries = ["TheTouch"]
+before = { phase = "Play" }
+her = ["0080.4000", "0094.FFFF"]
+seen = ["0080", "0094"]
+camera = ["0000.8000", "0000.2400"]
+inputs = { doors = [{ cell = [8, 7], doorway = 3 }, { cell = [8, 8], doorway = 3 }, { cell = [8, 9], doorway = 3 }, { cell = [8, 10], doorway = 3 }] }
+after = { phase = "Play", her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
+
+[[vector]]
+# two doors to two doorways in one frame: the one she reaches last names the doorway
+id = "touch-two-doors"
+source = "constructed"
+entries = ["TheTouch", "LastDoorWins"]
+before = { phase = "Play" }
+her = ["0080.4000", "0094.FFFF"]
+seen = ["0080", "0094"]
+camera = ["0000.8000", "0000.2400"]
+inputs = { reached = [{ cell = [8, 8], way = "Right" }, { cell = [8, 9], way = "Right" }], doors = [{ cell = [8, 8], doorway = 3 }, { cell = [8, 9], doorway = 7 }] }
+after = { phase = "Quieting", asked = false, door = { doorway = 7, items_dark = false }, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
+
+[[vector]]
+# the same two doors reached the other way round: the other doorway
+id = "touch-two-doors-reversed"
+source = "constructed"
+entries = ["TheTouch", "LastDoorWins"]
+before = { phase = "Play" }
+her = ["0080.4000", "0094.FFFF"]
+seen = ["0080", "0094"]
+camera = ["0000.8000", "0000.2400"]
+inputs = { reached = [{ cell = [8, 9], way = "Up" }, { cell = [8, 8], way = "Up" }], doors = [{ cell = [8, 8], doorway = 3 }, { cell = [8, 9], doorway = 7 }] }
+after = { phase = "Quieting", asked = false, door = { doorway = 3, items_dark = false }, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
+
+[[vector]]
+# a door to a doorway, then a door cell to nowhere: the doorway's door stands
+id = "touch-nowhere-after"
+source = "constructed"
+entries = ["TheTouch", "LastDoorWins"]
+before = { phase = "Play" }
+her = ["0080.4000", "0094.FFFF"]
+seen = ["0080", "0094"]
+camera = ["0000.8000", "0000.2400"]
+inputs = { reached = [{ cell = [8, 9], way = "Right" }, { cell = [8, 10], way = "Down" }], doors = [{ cell = [8, 9], doorway = 3 }, { cell = [8, 10], nowhere = true }] }
+after = { phase = "Quieting", asked = false, door = { doorway = 3, items_dark = false }, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
+
+[[vector]]
+# R19: she walks left into the left door of a room, her body over three of its four cells (the record's own room and doorway replaced by invented ones)
+id = "touch-recorded-left"
+source = "constructed"
+entries = ["TheTouch"]
+before = { phase = "Play" }
+her = ["0014.2000", "008A.0000"]
+seen = ["0014", "008A"]
+camera = ["0000.0000", "0000.0000"]
+inputs = { reached = [{ cell = [0, 7], way = "Left" }, { cell = [0, 8], way = "Left" }, { cell = [0, 9], way = "Left" }], doors = [{ cell = [0, 6], doorway = 2 }, { cell = [0, 7], doorway = 2 }, { cell = [0, 8], doorway = 2 }, { cell = [0, 9], doorway = 2 }] }
+after = { phase = "Quieting", asked = false, door = { doorway = 2, items_dark = false }, her = ["0014.2000", "008A.0000"], seen = ["0014", "008A"], camera = ["0000.0000", "0000.0000"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
+
+[[vector]]
+# R20: she runs right into the right door of a room two screens wide (the record's own room and doorway replaced by invented ones)
+id = "touch-recorded-right"
+source = "constructed"
+entries = ["TheTouch"]
+before = { phase = "Play" }
+her = ["01EC.8000", "008A.0000"]
+seen = ["01EC", "008A"]
+camera = ["0100.0000", "0000.0000"]
+inputs = { reached = [{ cell = [31, 7], way = "Right" }, { cell = [31, 8], way = "Right" }, { cell = [31, 9], way = "Right" }], doors = [{ cell = [31, 6], doorway = 9 }, { cell = [31, 7], doorway = 9 }, { cell = [31, 8], doorway = 9 }, { cell = [31, 9], doorway = 9 }] }
+after = { phase = "Quieting", asked = false, door = { doorway = 9, items_dark = false }, her = ["01EC.8000", "008A.0000"], seen = ["01EC", "008A"], camera = ["0100.0000", "0000.0000"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
+
+[[vector]]
+# R21: she walks left into a room's left door, low in a room two screens high (the record's own room and doorway replaced by invented ones)
+id = "touch-recorded-left-low"
+source = "constructed"
+entries = ["TheTouch"]
+before = { phase = "Play" }
+her = ["0014.4000", "018B.0000"]
+seen = ["0014", "018B"]
+camera = ["0000.0000", "0100.0000"]
+inputs = { reached = [{ cell = [0, 23], way = "Left" }, { cell = [0, 24], way = "Left" }, { cell = [0, 25], way = "Left" }], doors = [{ cell = [0, 22], doorway = 5 }, { cell = [0, 23], doorway = 5 }, { cell = [0, 24], doorway = 5 }, { cell = [0, 25], doorway = 5 }] }
+after = { phase = "Quieting", asked = false, door = { doorway = 5, items_dark = false }, her = ["0014.4000", "018B.0000"], seen = ["0014", "018B"], camera = ["0000.0000", "0100.0000"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
+
+[[vector]]
+# R22: she reaches a room's far right door morphed, over two of its cells (the record's own room and doorway replaced by invented ones)
+id = "touch-recorded-morphed"
+source = "constructed"
+entries = ["TheTouch"]
+before = { phase = "Play" }
+her = ["0BEC.6000", "0180.0000"]
+seen = ["0BEC", "0180"]
+camera = ["0B00.0000", "0100.0000"]
+inputs = { reached = [{ cell = [191, 23], way = "Right" }, { cell = [191, 24], way = "Right" }], doors = [{ cell = [191, 22], doorway = 8 }, { cell = [191, 23], doorway = 8 }, { cell = [191, 24], doorway = 8 }, { cell = [191, 25], doorway = 8 }] }
+after = { phase = "Quieting", asked = false, door = { doorway = 8, items_dark = false }, her = ["0BEC.6000", "0180.0000"], seen = ["0BEC", "0180"], camera = ["0B00.0000", "0100.0000"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
