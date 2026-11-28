@@ -1885,7 +1885,8 @@ The warning owns its words and colours and the single start of the escape. The
 played room currently stops before it can run the warning.
 
 **Reads.** The room scheduler supplies ordinary runs, the count of finished frames
-at the start of each run and whether a palette fade or a door passage is active.
+at the start of each run and whether a door passage is active. The fade's steps taken come
+from the passage's fade by `FadeStepsTaken` (§9), as the shaft's lights read them.
 The file supplies the text language when the heading hold ends. The room supplies
 the current foreground colours and checked warning art.
 
@@ -1909,7 +1910,7 @@ layers. Samus continues her ordinary play.
 | warning picture | loaded art, current warning colours and the text cells written so far, carried by drawing | output |
 | current foreground colours | two pairs of existing room colours, one for each warning text palette | WarningArt |
 | current language | English or Japanese subtitle enabled | WarningHeading |
-| qualified run and glow conditions | ordinary room run and fade and passage activity are booleans. The count is in finished frames, wrapping at 65,536 | all entries, WarningGlow |
+| qualified run and glow conditions | ordinary room run and passage activity are booleans. The fade's steps taken are 0 to 14 (`FadeStepsTaken`): a palette fade is active while they are over 0. The count is in finished frames, wrapping at 65,536 | all entries, WarningGlow |
 | warning art | immutable checked art schedule, heading and subtitle cells, English text cells, sixteen ordered glow palettes | WarningArt, WarningHeading, WarningTyping, WarningGlow |
 | escape start | stage `Escape`, Ceres boss defeat, countdown start at 1:00.00 | doors, walls, quake, run progress, countdown |
 
@@ -2014,11 +2015,11 @@ and art remain present. The room load owns disposal of the previous room's pictu
 - params: none
 - switch: Fixed
 - An ordinary run starting in `Heading`, `SubtitleWait`, `Typing`, `EscapeReady` or `Escape`,
-  finished-frame count divisible by four, with neither a fade nor a passage
+  finished-frame count divisible by four, the fade's steps taken 0 and no passage
   active → advance the look by one mod 16 and replace slots 1 through 3 in
   heading palette 6 with that look's colours [WX-glow, WX-wrap, WX-start, WX-subtitle-wait, WX-subtitle].
 - Any other run → keep the glow and issue no glow palette update
-  [WX-heading, WX-hold, WX-fade, WX-passage, WX-stopped].
+  [WX-heading, WX-hold, WX-fade, WX-fade-last, WX-passage, WX-stopped].
 - checked: oracle (WX15 through WX22); original only for the palette fade and
   Japanese wait cadence, with constructed vectors.
 

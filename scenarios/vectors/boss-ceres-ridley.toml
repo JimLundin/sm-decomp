@@ -5600,8 +5600,8 @@ hit = { side = "Left", push = 5 }
 # that phase. SettingArt has loaded, Heading and SubtitleWait have left,
 # Typing and SubtitleWait have consumed, wait and silent. Other fields depend
 # on the phase as above.
-# ordinary defaults to true, finished to 1, fade and passage to false, and
-# language to English. "JapaneseSubtitle" enables the second hold.
+# ordinary defaults to true, finished to 1, fade_steps to 0 (the fade's steps
+# taken, FadeStepsTaken), passage to false, and language to English. "JapaneseSubtitle" enables the second hold.
 # art lists the named updates for each run. text lists [column, row, glyph]
 # or [column, row] for a blank. Named art and glyphs are invented.
 # warning_effects is a complete sparse record. Omission means no effect.
@@ -5810,8 +5810,19 @@ source = "constructed"
 entries = ["WarningGlow", "WarningEnds"]
 warning = { phase = "Escape", glow = 5 }
 finished = 8
-fade = true
+fade_steps = 1
 warning_after = { phase = "Escape", glow = 5 }
+warning_effects = {  }
+
+[[vector]]
+# the fade's last step before the actors stop: still no glow
+id = "WX-fade-last"
+source = "constructed"
+entries = ["WarningGlow", "WarningEnds"]
+warning = { phase = "Escape", glow = 3 }
+finished = 12
+fade_steps = 14
+warning_after = { phase = "Escape", glow = 3 }
 warning_effects = {  }
 
 [[vector]]
