@@ -11,12 +11,12 @@ use crate::rules::Rules;
 /// rest of her State is kept. A return before she exists is outside the spec's rules (the intro
 /// always lends first) and changes nothing.
 pub fn apply(state: &mut IntroEntryState, rules: &Rules, change: EquipmentChange) {
-    let Presence::Created(samus) = &state.samus else {
+    let Presence::Created { players_map } = state.samus else {
         return;
     };
     state.controls = match change.map {
         ControlMapChoice::Default => rules.default_map,
-        ControlMapChoice::PlayersOwn => samus.players_controls,
+        ControlMapChoice::PlayersOwn => players_map,
     };
     state.supplies.ammunition[Ammunition::Missiles] = change.missiles;
 }
