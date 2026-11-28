@@ -12,7 +12,7 @@ Vectors name it `rS1`.
 
 | Entry | Original source | What it publishes |
 | --- | --- | --- |
-| ShaftViewStarts | Incoming door from `$8F:DF8D` selects `$8F:E4E0..E512` | A room mode request, identity matrix, centre and enabled affine bit. It sets the first rotation-table index to 34 without the reverse bit and sets the hold to 60. |
+| ShaftViewStarts | Incoming door from `$8F:DF8D` selects `$8F:E4E0..E512`. The game's start loads the shaft through `$82:E7D3`, whose `$82:E8D5` runs the same door rule and then the room setup; `rS1:0` already shows the setup's view and split. | A room mode request, identity matrix, centre and enabled affine bit. It sets the first rotation-table index to 34 without the reverse bit and sets the hold to 60. |
 | ShaftViewStarts | Room FX through `$89:AB82` selects `$88:D928..D94F` | A line program for the HUD and room modes. Its table uses 31 lines of the HUD mode, then 112 of the room mode. The second mode remains set after the program's last line. |
 | ShaftDoorSeals | Version `$8F:DF71` selects setup `$8F:C96E`, which places `$84:BA48` at (15, 38). There is no population placement in `$8F:C8BB`. | The placement's setup `$84:B9F1..BA47` preserves the low 12 bits of each of the four cell words and replaces the collision kind. It does not write any mark. Its one script instruction at `$84:AAE3` deletes the placement without a tile redraw. |
 | ShaftDoorSeals | The shaft setup falls through to `$8F:C976` and calls `$88:DDC7`. | The room places a haze program. `$88:DDC7` chooses its colour by whether Ceres Ridley is dead (`$88:DEEB`, red, at `rS2:222`). That choice belongs to [Ceres haze](world-haze.md), so the spec and vectors say only that a haze is placed. The ordinary shaft version uses `C976` without the four-cell placement. |
@@ -36,8 +36,10 @@ fetch starts, both run in one turn, setup first. The new placement's first instr
 The passage's tile fetch `$82:E3C0` decompresses the destination version's tileset tiles to
 `$7E:2000` and copies `$7E:2000..6FFF` to VRAM `$0000..27FF` for every room. It has no test of
 the door rule or the room setup. The CRE branch at `E464` depends only on the CRE bitset.
-Both shaft versions name the same tileset. The new game's ordinary version (`rS1:0`) and the
-escape version at the end of its tile fetch (`rS2:221`) have the same tileset pointer
+The two shaft versions name tilesets 11h (`$8F:DF57`) and 12h (`$8F:DF71`), at `$8F:E73B` and
+`$8F:E744`. They share the tile table (`C2A75E`) and the tiles (`C0E22A`) and differ only in
+their palettes (`C2C104` and `C2C1E3`). The new game's ordinary version (`rS1:0`) and the
+escape version at the end of its tile fetch (`rS2:221`) have the same tiles pointer
 `$7E:07C3..07C5` and the same 2800h uploaded words. The exit fetch `rS1:303..324` uploads the
 hall's tileset in the same way. So the sheet is a plain tileset upload with no choice of
 version in it, and it belongs to room loading's platform side (R2's VRAM uploads, AF2's
@@ -54,11 +56,11 @@ fetch work overwrites from `rS2:225`.
 | --- | --- |
 | HUD and room mode requests | Low bytes at `$7E:0055` and `$7E:0056`. The room split uses the published mode bytes at `$7E:07EB` and `$7E:07EC`. |
 | Affine state | Enabled at `$7E:0783`. The requested matrix (signed 8.8) at `$7E:0078..007F` and pivot at `$7E:0080..0083` are the vectors' `requested_matrix` and `requested_pivot`. The PPU's matrix and centre at `$211B..2120`, from the record's picture block, are `published_matrix` and `published_pivot`. They are separate from `$2105`, the vectors' `ppu_mode`. Observe outside and flip settings through PPU `$211A`. |
-| Publication | NMI's `$80:92E3..92FC` uploads the affine registers when either `$7E:0055` or `$7E:0056` selects mode 7, and otherwise leaves them. The HUD mode is always `09h` here, so the published transform follows the room mode request. It takes the setup's identity and pivot on the setup's cut, 222. The display (E4) owns this upload. |
+| Publication | NMI's `$80:92E3..92FC` uploads the affine registers when either `$7E:0055` or `$7E:0056` selects mode 7, and otherwise leaves them. The display (E4) owns this upload, and the spec states it under Out of scope. The constructed vectors carry no `published_*` field. The recorded observations keep `published_*` and `ppu_mode` as the display's consequence, compared through the display route. The HUD mode is always `09h` here, so on these rows the published transform follows the room mode request. It takes the setup's identity and pivot on the setup's cut, 222. |
 | Rotation seed | `$7E:07E1` gives sample and direction, `$7E:07E3` the hold. The incoming hall uses the former word for debris delay. At cut 221 its value is 2. It is replaced at 222. The hold already reads 60 at 221, so a constructed case checks the overwrite from a different hold. |
 | Room cells | `$7E:07A5` × `$7E:07A7` gives 16 × 48. Cell words at `$7F:0002` and marks at `$7F:6402`. Compare all 768 words and marks. The vectors' `sealed_cells` lists the four door cells whose kind nibble reads 8 (solid) at the cut. |
 | Door placement | `$7E:1C85` holds `BA48` on cuts 222–233 and clears at 234. Its location word at `$7E:1CD5` names the first sealed cell. |
-| Haze and mode line program | Active slots at `$7E:18B4` and instruction positions at `$7E:18CC`. The programs are already present on cut 222. `hud_lines` is 31 while the mode line program (`$88:D939` or `D945`) is active and `"None"` otherwise. The 31 comes from the program's table at `$88:D928`. `haze` is `"Placed"` while a haze program (`$88:DEEB`, `DEFA` or `DEFE`) is active. |
+| Haze and mode line program | Active slots at `$7E:18B4` and instruction positions at `$7E:18CC`. The programs are already present on cut 222. `hud_lines` is 31 while the mode line program (`$88:D939` or `D945`) is active and `"None"` otherwise. The 31 comes from the program's table at `$88:D928`. `haze` is `"Placed"` while either haze program is active, at any of its positions: `$88:DED3`, `DEE2` or `DEE6` (Ceres Ridley not dead, as on `rS1` up to 292), or `DEEB`, `DEFA` or `DEFE` (dead, as on `rS2` from 222). |
 | Passage steps | The door transition function `$7E:099C`. A step takes effect on the cut after the first cut that shows it pending. `E2F7` (leave) is 293 on `rS1` and 157 on `rS2`. `E36E` (build) is 296 and 160. `E4A9` (fetch) is 325 and 222. |
 
 At cut 221 the destination grid already has the four open door cells. At interrupted
@@ -113,8 +115,9 @@ Game differs from ShaftViewEnds in two places. `passage.rs` `load` copies the pr
 room's view, affine bit included, into the room `BuildRoom` makes, where the original clears
 the bit at the build (`rS1:296`). `shaft_entry.rs` sets the exit's request to the stored HUD
 mode, where the original writes the tiled mode `09h`. The two agree while the HUD mode is
-`09h`. The copy of the transform into `displayed` is the display's per-cut upload. It stays in
-platform display code that reads the model's view, not in the shaft's decision.
+`09h`. The copy of the transform into `displayed` is the display's per-cut upload (E4). It stays
+in platform display code that reads the model's view, and this domain's model doesn't produce it:
+the spec's vectors give the requested transform only.
 
 ## Separate actor boundary and elevator handoff
 
@@ -158,12 +161,16 @@ The lane's head and tail at `$7E:0644` and `$7E:0647` hold at cut 241.
 The reference model is `~/scratch/collab/shaft-entry-1004-obs/reference.py`, with its output in
 `reference.log`. It takes the passage's leave, build and fetch steps from `$7E:099C` and the
 block-script turn as inputs. Per cut, it compares the room mode request, HUD mode, affine bit,
-split, requested and published matrix and pivot, and rotation seed:
+split, requested matrix and pivot, and rotation seed. It applies the display's upload rule
+(`display_publish`, E4's) after each cut to compare the published matrix and pivot; the
+constructed vectors don't use it:
 - `rS1` 251 to 419 (leaving the shaft at the new game): 161/161, against 42/161 for a model that
   does nothing.
 - `rS2` 151 to 278 (the passage into the shaft and its fetch): 128/128, against 71/128.
 
 The door cells and the placement hold on `rS2` 222 to 278 and the shaft row 0 to 164 (222/222).
+The haze mapping reads `"Placed"` on every `rS1` cut from 0 to 292 (293/293), with the
+not-dead program.
 The model agrees with all eight constructed vectors and all five recorded vectors. These faults
 each fail a vector: a 30-line split, a sealed fifth cell, a reset matrix on the exit, a build
 that keeps the affine view, a split that outlives the passage, a placement that survives a
