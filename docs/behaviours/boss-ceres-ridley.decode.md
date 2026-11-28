@@ -2154,3 +2154,13 @@ lights. In `chain-any-0006-E0B5` the numerator first leaves 0 at 1614, inside th
 that starts at 1611 (`0797` 1), so the glow is already held there and the replay is unchanged.
 The `passage: !ordinary` input next to it is a second fixed input, which the glow reads from
 `0797`. It is the frame order's (#1013, #1025), not this domain's.
+
+## The warning's art schedule
+
+`WarningSchedule` replaces the schedule game assembles in `production/played/warning.rs`
+(`run`: six single sprite batches, the seventh with the first foreground batch, then the other
+seven). Content is `data::assets::ridley_warning::Art`'s `sprites` (7) and `foreground` (8:
+five `Lettering`, three `Doors`). The record shows one batch per cut from 1271 to 1276, the
+seventh sprite transfer and the first background transfer both at 1277, and one background
+transfer per cut from 1278 to 1284 (WX1 to WX14 above). The importer keeps the batches. The
+model builds the runs.

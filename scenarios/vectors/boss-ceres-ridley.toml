@@ -7442,3 +7442,51 @@ frame = 239
 entries = ["FadeStepsTaken"]
 passage = { phase = "Brightening", t = 0 }
 after = { steps = 0 }
+
+# ================================================================ part 4c-4: the warning's schedule
+#
+# [[warning_schedule]] (spec WarningSchedule), ids WS-: sprites and foreground, the content's
+# batches by invented names, in order; after, schedule, the batches of each art run in order.
+
+[[warning_schedule]]
+id = "WS-station"
+source = "constructed"
+entries = ["WarningSchedule"]
+sprites = ["S1", "S2", "S3", "S4", "S5", "S6", "S7"]
+foreground = ["L1", "L2", "L3", "L4", "L5", "D1", "D2", "D3"]
+after = { schedule = [["S1"], ["S2"], ["S3"], ["S4"], ["S5"], ["S6"], ["S7", "L1"], ["L2"], ["L3"], ["L4"], ["L5"], ["D1"], ["D2"], ["D3"]] }
+
+[[warning_schedule]]
+id = "WS-one-each"
+source = "constructed"
+entries = ["WarningSchedule"]
+sprites = ["S1"]
+foreground = ["L1"]
+after = { schedule = [["S1", "L1"]] }
+
+[[warning_schedule]]
+id = "WS-two-sprites"
+source = "constructed"
+entries = ["WarningSchedule"]
+sprites = ["S1", "S2"]
+foreground = ["L1"]
+after = { schedule = [["S1"], ["S2", "L1"]] }
+
+[[warning_schedule]]
+id = "WS-one-sprite"
+source = "constructed"
+entries = ["WarningSchedule"]
+sprites = ["S1"]
+foreground = ["L1", "D1", "D2"]
+after = { schedule = [["S1", "L1"], ["D1"], ["D2"]] }
+
+[[warning_schedule]]
+# recorded: the station's art runs, cuts 1271 to 1284; the overlap is cut 1277
+id = "WS-recorded"
+source = "oracle"
+row = "chain-any-0006-E0B5"
+frame = 1277
+entries = ["WarningSchedule"]
+sprites = ["S1", "S2", "S3", "S4", "S5", "S6", "S7"]
+foreground = ["L1", "L2", "L3", "L4", "L5", "D1", "D2", "D3"]
+after = { schedule = [["S1"], ["S2"], ["S3"], ["S4"], ["S5"], ["S6"], ["S7", "L1"], ["L2"], ["L3"], ["L4"], ["L5"], ["D1"], ["D2"], ["D3"]] }

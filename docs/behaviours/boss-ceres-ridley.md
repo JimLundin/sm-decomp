@@ -1918,7 +1918,8 @@ The caller can set, read and restore the phase and its progress, the glow, and t
 current picture. A fresh room starts at glow look zero. The art schedule loads
 countdown sprite art, foreground text art and the returning door art over
 successive runs. Each run can carry several updates. Content names the destination within the appropriate sprite or background
-sheet and the exact cells it replaces. The room's schedule has fourteen runs. Runs one through six update the
+sheet and the exact cells it replaces. The schedule is built from the content's batches
+(`WarningSchedule`); the room's has fourteen runs. Runs one through six update the
 countdown sprite sheet. Run seven finishes that sheet and begins foreground
 text art. Runs eight through eleven continue and finish the foreground text art.
 Runs twelve through fourteen load the door art. The final run places the
@@ -1948,6 +1949,25 @@ change. It uses the ordinary foreground scroll and layer priority. A door passag
 can fade the room and carry the countdown display while the warning itself rests.
 Restore the drawing state alongside the phase and glow so already written cells
 and art remain present. The room load owns disposal of the previous room's picture.
+
+### WarningSchedule
+
+- kind: mechanic
+- summary: the warning's art arrives over successive runs: the clock's sprites first, then the
+  lettering and the doors, the two sheets meeting on one run.
+- params: none. The batches are content: the clock's sprite batches in order, at least one,
+  and the foreground batches in order, the lettering's then the doors', at least one.
+- switch: Fixed
+- Each sprite batch but the last → one run of its own, in order [WS-station, WS-two-sprites,
+  WS-recorded]
+- The last sprite batch → the next run, followed on that same run by the first foreground
+  batch [WS-station, WS-one-each, WS-two-sprites, WS-one-sprite, WS-recorded]
+- Each foreground batch after the first → one run of its own, in order [WS-station,
+  WS-one-sprite, WS-recorded]
+- So `n` sprite batches and `m` foreground batches take `n + m − 1` runs: the station's seven
+  and eight take fourteen. `WarningArt` applies run `k`'s batches on the warning's `k`-th art
+  run.
+- checked: oracle (`chain-any-0006-E0B5` cuts 1271 to 1284, WX1 to WX14); constructed.
 
 ### WarningArt
 
