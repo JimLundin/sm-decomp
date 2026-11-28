@@ -15,8 +15,8 @@ the pointer itself.
 | --- | --- |
 | FrameBeginsEmpty | `STZ $0590` at the main game loop [$82:8957](https://patrickjohnston.org/bank/82#f8957), and at $80:84FF and $82:8299. Game's `NmiBatch::restart_sprites`. |
 | WrappingDrawTakesTheNextSlots, WrappingDrawWraps | Every spritemap writer of bank 81 except $879F and $8853: [$81:891F](https://patrickjohnston.org/bank/81#f891F) (menus), [$81:89AE](https://patrickjohnston.org/bank/81#f89AE) (Samus, bubbles, diving splash), $81:8A37 (flare), $81:8A4B (projectiles), [$81:8A5F](https://patrickjohnston.org/bank/81#f8A5F), $81:8AB8, $81:8B22, $81:8B96, $81:8C0A, $81:8C7F (enemies and sprite objects). Each loads `X = [$0590]` with no check, writes the entry at `$0370,x`, then `X = (X + 4) & $01FF` and stores `X` at the end. Each returns before writing when the map's count is 0, except $81:8A37's entry into $81:8A5F, whose flare maps are never empty. |
-| CappedDrawStopsWhenFull | [$81:879F](https://patrickjohnston.org/bank/81#f879F) and [$81:8853](https://patrickjohnston.org/bank/81#f8853): return when the count is 0, then return when `[$0590] & $FE00` is set, and after each entry store `X + 4` and return when it reaches $0200. Callers: the timer ($80:9FB3), the options menu, the boot logo, the cinematic sprite objects ($8B:9746, $8B:9799) and Ceres Ridley's baby and door hook ($A6:A2F2). Game's `NmiBatch::draw_capped_sprites` (`exact/oam.rs:61`). |
-| LoneSpriteTakesTheNextSlot, PastTheEndLandsBeyond (lone) | [$90:868D](https://patrickjohnston.org/bank/90#f868D) (Samus's chest sprite, facing forward in the power suit) and [$90:8AC5](https://patrickjohnston.org/bank/90#f8AC5) (atmospheric graphics): `LDX $0590`, three 16-bit stores at `$0370,x`, `$0371,x` and `$0372,x`, then `[$0590] = X + 4` with no wrap. Game's `write_lone`, which drops the piece past the end (its `open:` note). |
+| CappedDrawStopsWhenFull | [$81:879F](https://patrickjohnston.org/bank/81#f879F) and [$81:8853](https://patrickjohnston.org/bank/81#f8853): return when the count is 0, then return when `[$0590] & $FE00` is set, and after each entry store `X + 4` and return when it reaches $0200. Callers: the timer ($80:9FB3), the options menu, the boot logo, the cinematic sprite objects ($8B:9746, $8B:9799) and Ceres Ridley's baby and door hook ($A6:A2F2). Game's `Placing::Capped`, which `production::sprite_budget` hands the model as a `Capped` draw. |
+| LoneSpriteTakesTheNextSlot, PastTheEndLandsBeyond (lone) | [$90:868D](https://patrickjohnston.org/bank/90#f868D) (Samus's chest sprite, facing forward in the power suit) and [$90:8AC5](https://patrickjohnston.org/bank/90#f8AC5) (atmospheric graphics): `LDX $0590`, three 16-bit stores at `$0370,x`, `$0371,x` and `$0372,x`, then `[$0590] = X + 4` with no wrap. Game's `intent::Placing::Lone` piece, which `production::sprite_budget` hands the model as a `Lone` draw of its own. |
 | PastTheEndLandsBeyond (wrapping) | The same writers as WrappingDrawWraps: the first entry is written at the unmasked `X`, so at `X` from $0200 it lands in the high table; the mask applies from the second entry on. |
 | PastTheReachRefused | At `X` of $0220 the lone writer's first store lands on $7E:0590 itself, and the wrapping writers' on $0590 and the bytes after it. |
 | LeftoverSlotsShowNothing | [$80:896E](https://patrickjohnston.org/bank/80#f896E): when `[$0590]` is below $0200 (signed compare), jumps into an unrolled run of `STA $0371 + 4i` with $F0 from entry `[$0590] / 4` to 127; in both cases `STZ $0590`. Game's `NmiBatch::finalise_oam`. |
@@ -40,12 +40,13 @@ More writers, by placing:
 Leftover writes, the producer's (spec, Leaves to others): $90:8AE4 writes an atmospheric's X
 word at `$0370,x` before the Y checks at $90:8AF1 and $90:8AF6 reject it, and the trails do the
 same ($90:B700 before the check at $90:B70D, below $0200 only). Game carries this as
-`NmiBatch::write_clipped_puff_x`, which moves to its producer when this round empties
-`exact/oam.rs`. At `u >= S` the atmospheric's write lands at high-table byte `4(u - S)`, where
-game drops it: the integrator names that as a typed Unsupported or a LEGACY entry.
+`NmiBatch::write_clipped_puff_x` (`production::sprite_budget`), which asks the model where a
+lone sprite would go without committing it. At `u >= S` the atmospheric's write lands at
+high-table byte `4(u - S)`, which game refuses as a typed Unsupported (`LeftoverPastTheEnd`).
 
-Placings in the engine today: `Placing::Mapped` through `NmiBatch::draw_sprites` is `Wrapping`,
-`Placing::Lone` is `Lone`, and `NmiBatch::draw_capped_sprites` is `Capped`.
+Placings in the engine today: each call site passes `NmiBatch::draw_sprites` its placing,
+`Capped` for the flight's objects and Ridley's door and `Wrapping` for every other picture, and
+a `Placing::Lone` piece is a `Lone` draw of its own.
 
 ## RAM mapping
 
@@ -122,8 +123,8 @@ Two refusals, from the root's rulings:
 - **The reach.** A `PastTheReachRefused` refusal becomes a typed Unsupported in the engine: the
   original's write there lands on $0590..$0593, the pointer itself.
 
-The integrator routes every `NmiBatch` placement through the model: `restart_sprites` becomes
-the begin step, `draw_sprites` the `Wrapping` draws and the lone pieces, `draw_capped_sprites`
-the `Capped` draw, and `finalise_oam` the finish. The encoder keeps the byte layout: a piece's
+Game routes every `NmiBatch` placement through the model (`production::sprite_budget`):
+`restart_sprites` is the begin step, `draw_sprites` hands it each draw with its placing, and
+`finalise_oam` is the finish. The encoder keeps the byte layout: a piece's
 four low-table bytes, its high-table bits and, for `Beyond(k)`, its four bytes at high-table
 byte `4k`.
