@@ -3795,15 +3795,23 @@ mod vectors {
         }
 
         /// The frame, if the actors run: the random sequence's step is not this spec's (G2),
-        /// so a burst's draw returns the number the vector states after the turns.
+        /// so a burst's draw returns the number the vector states after the turns. The step
+        /// must be given the vector's starting number, so a model that draws from any other
+        /// number fails.
         fn run(&self, actors: &mut StationActors, start: &FrameStart) -> Option<ActorsFrame> {
             if self.runs == Some(false) {
                 return None;
             }
             let after_draw = self.after.random.as_deref().map(hex);
             let id = &self.id;
-            let next_random =
-                |_| after_draw.unwrap_or_else(|| panic!("{id}: a burst states the number after"));
+            let starting = start.random;
+            let next_random = |given: u16| {
+                assert_eq!(
+                    given, starting,
+                    "{id}: the step is given the frame's starting random number"
+                );
+                after_draw.unwrap_or_else(|| panic!("{id}: a burst states the number after"))
+            };
             Some(actors.take_turns(
                 start,
                 &mut VectorTurns {
