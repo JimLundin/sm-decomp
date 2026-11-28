@@ -657,6 +657,15 @@ after = "(_, FrameOfWork::GoesOn) => (finished, report.frame),"
 case = "played any-power-on 0 567"
 
 [[fault]]
+name = "played-file-select-start-as-select"
+rule = "screens-file-select/MenuButtons"
+responsibility = "played"
+file = "crates/game/src/production/played/front_end/file_select.rs"
+before = "Button::Start => ControllerButton::Start,"
+after = "Button::Start => ControllerButton::Select,"
+case = "played any-power-on 0 567"
+
+[[fault]]
 name = "played-file-select-choice-sound-2b"
 responsibility = "played"
 file = "crates/verify/src/replay/played/screens.rs"
