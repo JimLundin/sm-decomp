@@ -2144,3 +2144,13 @@ The model reads `PassageFade`, a new `types` item that game fills from world-doo
 
 The per-frame check is `BeaconCycles`' (252 of 266 runs step the beacon, and the 14 with steps
 1 to 14 write no row), which reads the same numerator.
+
+## The warning's fade from the passage's phase
+
+The glow's fade test reads `7EC400` (`$A6:C19C`, with `0797`), the numerator `FadeStepsTaken`
+gives. Game passed `fade: false` (`production/played/warning.rs`), a fixed input. Its producer
+is now world-doors' phase through `PassageFade` and `FadeStepsTaken`, as for the shaft's
+lights. In `chain-any-0006-E0B5` the numerator first leaves 0 at 1614, inside the passage
+that starts at 1611 (`0797` 1), so the glow is already held there and the replay is unchanged.
+The `passage: !ordinary` input next to it is a second fixed input, which the glow reads from
+`0797`. It is the frame order's (#1013, #1025), not this domain's.
