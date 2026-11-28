@@ -448,9 +448,7 @@ def always(tools: Tools, changed: Changed, base: str) -> FrozenList[Check]:
             commands((cargo, "checks", "crate-rules")),
         ),
         Check(
-            "copies",
-            "COPIES FAIL",
-            commands((cargo, "checks", "copies", base)),
+            "copies", "COPIES FAIL", commands((cargo, "checks", "copies", base))
         ),
         Check(
             "literals",
