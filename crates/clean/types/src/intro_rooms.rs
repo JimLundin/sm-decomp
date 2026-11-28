@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::save_files::SelectedWeapon;
-use crate::{Block, Buttons, Look, Position};
+use crate::{Buttons, Look, Position};
 
 /// Spec: room start. Which flashback opens its room.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,11 +27,19 @@ pub struct GridSize {
     pub rows: u16,
 }
 
-/// A room block: what one cell of the grid is, its kind and its tile look.
+/// The kind of block the room content gives a cell, carried as the content gives it.
+///
+/// The caller's room has more kinds of cell than the ways her motion meets them, so the kind is
+/// the caller's own value, not how her motion answers it. What it means is the caller's; this
+/// domain only places it, and a block's kind comes back exactly as it went in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlockKind(pub u16);
+
+/// A room block: what one cell holds, its kind and its tile look.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomBlock {
-    /// How the cell meets her motion.
-    pub kind: Block,
+    /// The cell's kind, as the room content gives it.
+    pub kind: BlockKind,
     /// The tile the cell shows.
     pub look: Look,
 }
@@ -51,6 +59,11 @@ pub enum CellMark {
 }
 
 /// One backed cell of the room: its block and its mark.
+///
+/// A backed cell is one of the fixed number of cells the room keeps, whatever grid is open. A
+/// grid cell is a cell of the open grid, at a column and row within its size. The grid's cells
+/// are the first `columns × rows` backed cells; the backed cells past them are kept, but no grid
+/// cell reads them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackedCell {
     /// Spec: collision cells. The block the cell holds.
@@ -59,10 +72,11 @@ pub struct BackedCell {
     pub mark: CellMark,
 }
 
-/// The room's collision grid: its size and every backed cell, row-major from the top left.
+/// The room's collision grid: its size and every backed cell ([`BackedCell`]), row-major from
+/// the top left.
 ///
 /// The room keeps a fixed number of backed cells, at least as many as any grid it opens; the
-/// grid's rows are read from the front of them, row `r` starting at cell `r × columns`.
+/// grid's rows are read from the front of them, row `r` starting at backed cell `r × columns`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CollisionGrid {
     /// Spec: room size.
@@ -71,12 +85,15 @@ pub struct CollisionGrid {
     pub cells: Vec<BackedCell>,
 }
 
-/// Spec: intro room content. A flashback's geometry: the grid's size and its loaded cells,
-/// whole rows of that width from the room's top left.
+/// Spec: intro room content. A flashback's geometry: the size of the grid it opens and its
+/// loaded cells, whole rows of that width from the room's top left.
+///
+/// The loaded cells may cover fewer rows than the grid has: the fight loads 16 by 14 cells
+/// into a 16 by 16 grid.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IntroRoomContent {
-    /// The size the grid takes.
-    pub size: GridSize,
+    /// The size of the grid the content opens, not of its loaded cells.
+    pub grid_size: GridSize,
     /// The loaded cells, row-major.
     pub cells: Vec<RoomBlock>,
 }

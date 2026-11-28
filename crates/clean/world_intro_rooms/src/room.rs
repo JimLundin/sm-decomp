@@ -9,7 +9,7 @@ pub enum RoomCue<'a> {
     Opens {
         /// Which flashback starts.
         start: RoomStart,
-        /// The room's size and loaded cells.
+        /// The size of the grid it opens and its loaded cells.
         content: &'a IntroRoomContent,
     },
     /// A room turn, or a cut between turns, with no start.
@@ -32,9 +32,10 @@ const fn marks_on_opening(start: RoomStart) -> MarksOnOpening {
     }
 }
 
-/// Spec: `ShowIntroRoom`. A start sets the grid to the content's size and lays the content's
-/// cells over the backed cells from the room's top left. Without a start the room is kept as
-/// it is.
+/// Spec: `ShowIntroRoom`. A start opens the flashback's room; without one the room is kept.
+///
+/// The start sets the grid to the size the content opens and lays the content's blocks, kind
+/// and look as given, over the backed cells from the room's top left.
 pub fn show_intro_room(grid: &mut CollisionGrid, cue: RoomCue<'_>) {
     match cue {
         RoomCue::Opens { start, content } => open(grid, start, content),
@@ -45,10 +46,11 @@ pub fn show_intro_room(grid: &mut CollisionGrid, cue: RoomCue<'_>) {
 /// Opens the started flashback's room.
 ///
 /// The loaded cells are whole rows of the new width, so laying them one after another from the
-/// first backed cell puts row `r` at cell `r × width` of the new width. The backed cells past
-/// the loaded ones keep their blocks.
+/// first backed cell puts row `r` at cell `r × width` of the new width. Each block is placed
+/// whole, its kind and look exactly as the content gives them. The backed cells past the loaded
+/// ones keep their blocks.
 fn open(grid: &mut CollisionGrid, start: RoomStart, content: &IntroRoomContent) {
-    grid.size = content.size;
+    grid.size = content.grid_size;
     for (cell, block) in grid.cells.iter_mut().zip(&content.cells) {
         cell.block = *block;
     }
