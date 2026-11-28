@@ -12,6 +12,7 @@ use super::{Sources, appearance, data_failure, health_tail, movement, production
 use crate::source::{self, WramWord};
 use canonical::model::Model;
 use core::num::Wrapping;
+use data::assets::intro::{self, BACKED_CELLS};
 use data::assets::samus::{
     key::{Dress, SpinSprite, Suit},
     map,
@@ -24,6 +25,7 @@ use game::production::{
 };
 use game::state::owned::OwnedState;
 use interface_hud::{Ammo, SelectableItem, Selection};
+use types::intro_rooms::{BackedCell, CollisionGrid, GridSize};
 use types::{Pair, Pose, Position};
 use weapons_projectiles as beam;
 
@@ -54,7 +56,7 @@ impl Inputs {
 
 fn expected(record: &oracle_record::FrameRecord) -> Result<ExpectedCut, Outcome> {
     let wram = &record.wram;
-    let mut fields = grid(&mirror(wram)?);
+    let mut fields = grid(&backed_grid(wram)?)?;
     fields.extend(ActorView::read(wram)?.observations());
     fields.push(clock(word(wram, source::NMI_FRAME_COUNTER_WORD)?));
     Ok(ExpectedCut {
@@ -120,7 +122,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         appearance: samus_appearance::Rules::VANILLA,
     }));
     let state = rooms::Scoped {
-        rooms: rooms::State::new(actor, Some(mirror(previous)?)),
+        rooms: rooms::State::new(actor, Some(Model(backed_grid(previous)?))),
         finished_frames: clock,
     };
     let seeded = ProductionSeed::IntroRooms(Box::new(state));
@@ -267,47 +269,58 @@ fn pose_id(pose: Pose) -> Result<u16, Outcome> {
     .ok_or_else(|| data_failure(None, "intro room played pose"))
 }
 
-fn mirror(wram: &[u8]) -> Result<rooms::Mirror, Outcome> {
-    let dimensions = [
-        word(wram, source::ROOM_WIDTH_IN_BLOCKS)?,
-        word(wram, source::ROOM_HEIGHT_IN_BLOCKS)?,
-    ];
+/// The room's first `BACKED_CELLS` cell words and marks, with its size, as the room model's grid.
+fn backed_grid(wram: &[u8]) -> Result<CollisionGrid, Outcome> {
+    let size = GridSize {
+        columns: word(wram, source::ROOM_WIDTH_IN_BLOCKS)?,
+        rows: word(wram, source::ROOM_HEIGHT_IN_BLOCKS)?,
+    };
     let raw = source::LEVEL_DATA
         .read(wram)
-        .map_err(|_| data_failure(None, "level data mirror"))?;
-    let mut cells = Box::new([0; rooms::BACKED_CELLS]);
-    for (cell, [lo, hi]) in cells.iter_mut().zip(raw.as_chunks::<2>().0) {
-        *cell = u16::from_le_bytes([*lo, *hi]);
-    }
+        .ok()
+        .and_then(|level| level.get(..BACKED_CELLS.saturating_mul(2)))
+        .ok_or_else(|| data_failure(None, "level data mirror"))?;
     let marks = source::BTS
         .read(wram)
         .ok()
-        .and_then(<[u8]>::first_chunk::<{ rooms::BACKED_CELLS }>)
+        .and_then(|marks| marks.get(..BACKED_CELLS))
         .ok_or_else(|| data_failure(None, "cell mark mirror"))?;
-    Ok(rooms::Mirror {
-        dimensions,
-        cells,
-        marks: Box::new(*marks),
-    })
+    let cells = raw
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .zip(marks)
+        .map(|(&[lo, hi], &bts)| {
+            Some(BackedCell {
+                block: intro::room_block(u16::from_le_bytes([lo, hi]))?,
+                mark: intro::cell_mark(bts),
+            })
+        })
+        .collect::<Option<_>>()
+        .ok_or_else(|| data_failure(None, "level data mirror"))?;
+    Ok(CollisionGrid { size, cells })
 }
 
-fn grid(mirror: &rooms::Mirror) -> Vec<Observation> {
-    let [width, height] = mirror.dimensions;
+fn grid(grid: &CollisionGrid) -> Result<Vec<Observation>, Outcome> {
     let mut fields = vec![
-        Observation::quantity("intro-room.width", i64::from(width)),
-        Observation::quantity("intro-room.height", i64::from(height)),
+        Observation::quantity("intro-room.width", i64::from(grid.size.columns)),
+        Observation::quantity("intro-room.height", i64::from(grid.size.rows)),
     ];
-    for (index, (&cell, &mark)) in mirror.cells.iter().zip(mirror.marks.iter()).enumerate() {
+    for (index, cell) in grid.cells.iter().enumerate() {
+        let word = intro::room_word(cell.block)
+            .ok_or_else(|| data_failure(None, "intro room cell word"))?;
+        let mark =
+            intro::mark_bts(cell.mark).ok_or_else(|| data_failure(None, "intro room cell mark"))?;
         fields.push(Observation::quantity(
             format!("intro-room.cell.{index}"),
-            i64::from(cell),
+            i64::from(word),
         ));
         fields.push(Observation::quantity(
             format!("intro-room.mark.{index}"),
             i64::from(mark),
         ));
     }
-    fields
+    Ok(fields)
 }
 
 fn clock(count: u16) -> Observation {
@@ -393,12 +406,12 @@ pub(super) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
     let OwnedState::IntroRooms(state) = production.state() else {
         return Err(data_failure(None, "intro room owned scope"));
     };
-    let mirror = state
+    let backed = state
         .rooms
-        .mirror
+        .grid
         .as_ref()
         .ok_or_else(|| data_failure(None, "intro room mirror scope"))?;
-    let mut fields = grid(mirror);
+    let mut fields = grid(&backed.0)?;
     fields.extend(actor_fields(&state.rooms.actor)?);
     fields.push(clock(state.finished_frames));
     Ok(fields)

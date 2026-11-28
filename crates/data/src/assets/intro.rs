@@ -8,7 +8,9 @@
 
 pub use types::intro::{StepAt, TextPlace};
 pub use types::intro_rooms::GridSize;
+use types::intro_rooms::{self, CellMark, IntroRoomContent, MarkDetail, RoomBlock};
 pub use types::{Colour, Palette};
+use types::{Flip, Look};
 
 /// A picture a script shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -170,6 +172,85 @@ pub struct IntroRoom {
     pub cells: Vec<crate::level::Block>,
 }
 
+impl IntroRoom {
+    /// The room's content as the room model opens it, if every loaded cell has a look.
+    #[must_use]
+    pub fn content(&self) -> Option<IntroRoomContent> {
+        Some(IntroRoomContent {
+            grid_size: self.size,
+            cells: self
+                .cells
+                .iter()
+                .map(|block| room_block(block.word()))
+                .collect::<Option<_>>()?,
+        })
+    }
+}
+
+/// The room block a level data word holds: the word's block type, carried as it is, and its
+/// look.
+#[must_use]
+pub fn room_block(word: u16) -> Option<RoomBlock> {
+    let block = crate::level::Block::new(word, 0);
+    let flip = match (block.tile.x_flip, block.tile.y_flip) {
+        (false, false) => Flip::None,
+        (true, false) => Flip::Across,
+        (false, true) => Flip::Down,
+        (true, true) => Flip::Both,
+    };
+    Some(RoomBlock {
+        kind: intro_rooms::BlockKind(u16::from(block.kind.nybble())),
+        look: Look {
+            picture: types::Picture::new(block.tile.number.0)?,
+            flip,
+        },
+    })
+}
+
+/// The level data word of a room block, if its kind is a block type.
+#[must_use]
+pub fn room_word(block: RoomBlock) -> Option<u16> {
+    let nybble = u8::try_from(block.kind.0)
+        .ok()
+        .filter(|&kind| kind <= 0x0f)?;
+    let (x_flip, y_flip) = match block.look.flip {
+        Flip::None => (false, false),
+        Flip::Across => (true, false),
+        Flip::Down => (false, true),
+        Flip::Both => (true, true),
+    };
+    let tile = crate::level::Tile {
+        number: crate::level::TileNumber(block.look.picture.index()),
+        x_flip,
+        y_flip,
+    };
+    Some(
+        crate::level::Block {
+            kind: crate::level::BlockKind::new(nybble, 0),
+            tile,
+        }
+        .word(),
+    )
+}
+
+/// The cell mark a BTS byte holds: a zero byte is the neutral mark.
+#[must_use]
+pub fn cell_mark(bts: u8) -> CellMark {
+    match bts {
+        0 => CellMark::Neutral,
+        detail => CellMark::Detailed(MarkDetail(u16::from(detail))),
+    }
+}
+
+/// The BTS byte of a cell mark, if it fits one.
+#[must_use]
+pub fn mark_bts(mark: CellMark) -> Option<u8> {
+    match mark {
+        CellMark::Neutral => Some(0),
+        CellMark::Detailed(MarkDetail(detail)) => u8::try_from(detail).ok().filter(|&bts| bts != 0),
+    }
+}
+
 /// Collision content imported for the intro's two playable rooms.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RoomCells {
@@ -177,4 +258,19 @@ pub struct RoomCells {
     pub fight: IntroRoom,
     /// The discovery.
     pub discovery: IntroRoom,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{cell_mark, mark_bts, room_block, room_word};
+
+    #[test]
+    fn every_cell_word_and_mark_byte_comes_back_unchanged() {
+        for word in 0..=u16::MAX {
+            assert_eq!(room_block(word).and_then(room_word), Some(word));
+        }
+        for bts in 0..=u8::MAX {
+            assert_eq!(mark_bts(cell_mark(bts)), Some(bts));
+        }
+    }
 }
