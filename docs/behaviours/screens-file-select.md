@@ -33,7 +33,8 @@ file select took: the options menu, back to the title, copy or clear.
 
 **Leaves to others.** The count of finished frames and the shared random number's draws, which
 the game's frame owner carries (one count per finished frame end, one draw per frame of work
-begun), and what a report of the frame of work going on means at the next frame ends. The pictures: the menu's text and borders, each file's energy and time,
+begun), and what a report of the frame of work going on means at the next frame ends. The
+pictures: the menu's text and borders, each file's energy and time,
 the helmets and their turning, the cursor's sprite and its animation, the background of the
 planet and the stars, and the colours (imported content and their owners' rules). Save memory
 and its files: checking each slot, recording the choice, loading a file and making a new one
@@ -75,7 +76,7 @@ title's screen (`Blank(0)`) and `Loading` at step 0.
 - The title at `FileSelectBegins` with screen `s` as the frame end comes → file select begins:
   `Loading` at step 0 on screen `s`, no file chosen. The same frame end is file select's first
   and plays as `MenuLoads` states. A busy first frame end reports the frame of work not going
-  on [R-begins-after-title, C-begins-busy].
+  on [R-begins-after-title, C-begins-busy, C-begins-lit-title].
 - The title in any other stage → file select does not begin, and the title plays the frame end
   [C-title-still-on].
 - checked: oracle (R-begins-after-title). A busy first frame end is constructed.

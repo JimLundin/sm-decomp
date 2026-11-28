@@ -100,7 +100,7 @@ after = { stage = "choosing", screen = ["lit", 15], fade_wait = 1 }
 [[vector]]
 id = "R-start-new-file"
 source = "recorded"
-entries = ["ItemPressed"]
+entries = ["ItemPressed", "MenuButtons"]
 before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = false }
 finished = 1
 pressed = [["Start"]]
@@ -195,7 +195,7 @@ after = { stage = "choosing", cursor = "slot-a", requests = ["cursor-moved"] }
 [[vector]]
 id = "C-down-files"
 source = "constructed"
-entries = ["CursorMoves"]
+entries = ["CursorMoves", "MenuButtons"]
 before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-c", offered = true }
 finished = 1
 pressed = [["Down"]]
@@ -213,7 +213,7 @@ after = { stage = "choosing", cursor = "slot-a", requests = ["cursor-moved"] }
 [[vector]]
 id = "C-up-files"
 source = "constructed"
-entries = ["CursorMoves"]
+entries = ["CursorMoves", "MenuButtons"]
 before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "exit", offered = true }
 finished = 1
 pressed = [["Up"]]
@@ -231,7 +231,7 @@ after = { stage = "choosing", cursor = "exit", requests = ["cursor-moved"] }
 [[vector]]
 id = "C-press-beats-up"
 source = "constructed"
-entries = ["ItemPressed", "CursorMoves"]
+entries = ["ItemPressed", "CursorMoves", "MenuButtons"]
 before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-b", offered = false }
 finished = 1
 pressed = [["A", "Up"]]
@@ -249,7 +249,7 @@ after = { stage = "choosing", cursor = "slot-a", requests = ["cursor-moved"] }
 [[vector]]
 id = "C-b-returns"
 source = "constructed"
-entries = ["CursorMoves"]
+entries = ["CursorMoves", "MenuButtons"]
 before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-b", offered = false }
 finished = 1
 pressed = [["B"]]
@@ -285,7 +285,7 @@ after = { stage = "clear-begins", requests = ["cursor-moved"] }
 [[vector]]
 id = "C-other-buttons"
 source = "constructed"
-entries = ["CursorMoves"]
+entries = ["CursorMoves", "MenuButtons"]
 before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-b", offered = false }
 finished = 1
 pressed = [["X", "Y", "Left", "Right", "Select"]]
@@ -490,3 +490,12 @@ before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "sl
 finished = 1
 pressed = [["L", "R"]]
 after = { stage = "choosing", cursor = "slot-c" }
+
+[[vector]]
+id = "C-begins-lit-title"
+source = "constructed"
+entries = ["MenuBegins"]
+title = "file-select-begins"
+title_screen = ["blank", 7]
+finished = 0
+after = { stage = "loading", load_step = 0, screen = ["blank", 7] }
