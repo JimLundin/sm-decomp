@@ -19,11 +19,11 @@
 # "controls-begin".
 # `unsupported = true` means the frame end belongs to the piece after a way out.
 # A vector with `file_select` instead of `before` begins the menu from file select: `file_select`
-# is file select's stage as the frame end comes ("options-begin"), and `input` is save memory's
-# start for the chosen file: `begins` and the settings `japanese`, `moonwalk` and `weapon_reset`
-# (false when absent), or `start = false` when save memory's owner has no way to start it.
-# `after.begun = false` means the menu did not begin. In the other vectors `input.begins` is
-# save memory's report at a start-game press.
+# is file select's stage as the frame end comes ("options-begin", "leaving" or "title-returns"),
+# and `input` is save memory's start for the chosen file: the settings `japanese`, `moonwalk` and
+# `weapon_reset` (false when absent), or `start = false` when save memory's owner has no way to
+# start it. `after.begun = false` means the menu did not begin. In the other vectors
+# `input.begins` is save memory's report at a start-game press.
 
 [[vector]]
 id = "R-load-first"

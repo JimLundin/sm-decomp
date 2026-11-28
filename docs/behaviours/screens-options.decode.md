@@ -94,10 +94,12 @@ R-begins-after-file-select is `any-power-on:465`, with file select's 464 before 
 
 ### OptionsButtons
 
-Source: the indexes above read the new presses `$8F`: A (0080h), Start (1000h), B (8000h), Up
-(0800h), Down (0400h), and in the special settings Left (0200h) and Right (0100h) through the mask
-1380h. No index tests X, Y, L, R or Select. Game's `options::action` made this mapping. The spec
-now states it, and the model takes the pad's buttons.
+Source: the menu steps that act on the new presses `$8F`: start game `$82:EDB1`, which index 3
+`$82:ED42` runs on A (0080h) or Start (1000h) after its Up (0800h), Down (0400h) and B (8000h)
+tests; and the special settings' index 8 `$82:F024`, which tests Up, Down and B, then A, Left
+(0200h), Right (0100h) and Start through the mask 1380h. No index tests X, Y, L, R or Select.
+Game's `options::action` made this mapping. The spec now states it, and the model takes the
+pad's buttons.
 
 ### The arrival at Ceres (`CeresBegins`)
 
