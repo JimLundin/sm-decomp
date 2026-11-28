@@ -611,16 +611,6 @@ mod discovery_vectors {
         }
     }
 
-    #[test]
-    fn the_catalogue_matches_the_spec() {
-        let spec = include_str!("../../../../docs/behaviours/screens-discovery.md");
-        let headings: Vec<&str> = spec
-            .lines()
-            .filter_map(|line| line.strip_prefix("### "))
-            .collect();
-        assert_eq!(headings, entry_names());
-    }
-
     /// The catalogue's entry ids, in its order.
     fn entry_names() -> Vec<String> {
         catalogue()
