@@ -126,7 +126,7 @@ the scratch `$12`..`$34`.
 | her stock as the frame begins | `09C6`, `09CA`, `09CE` and `09A2` of record N | the counts and the equipment the switch `$90:C4B5` tests (`$90:C539`'s handlers). It runs in `$90:DCED`, the first call of `$90:DCDD`, from the current state handler `$90:E6C0`, which main gameplay calls at `$82:8B58`; before it only enemy selection, the debug handler, palette effects, the pose input handler and the block-inside handling run, and none writes these. The projectiles (`$90:DD00`, in the same `$90:DCDD`) and the pickups (the PLM handler `$82:8B71`) change them after it, so record N's values are the ones it reads |
 | equipment | `09A2` (equipped items), record N (her stock as the frame begins) | bit 4000h grapple, 8000h x-ray |
 | item select, item cancel | `8F` (newly pressed) and `8B` (held) of record N, against the bindings `09BA` (item select) and `09B8` (item cancel) | `Pressed` when `8F` has the binding; cancel `Held` when only `8B` has it |
-| can switch | `0A42` (Samus current state handler) and `0A1C` (pose) at N+1 | `0A42` ∈ {`$E695` (normal), `$E6C9` (demo: the title's demos, `$91:8813`)} and `0A1C` ∉ {0, 9Bh} (facing forward, `$90:DCE0`). Both handlers call `$90:DCDD` (`$90:E6C0`, `$90:E70A`), which switches through `$90:DCED`. The opening's scenes set `$E6C9` too (`$8B:AF4A`, `$8B:AFF7`) and run it in game state 1Eh (`$8B:8E12` calls `$90:E692`): hits at `$90:C4BD` on any-intro-2219 (1,197 pairs) and any-intro-4323 (128). 1Eh is a step outside play (spec §1.3) all the same: the opening drives her with its own input, which never presses item select or item cancel (on both rows `09D2` moves only at `$8B:AF44` and `$8B:AFF1`), so its switch never acts, and the spec's can switch leaves the opening out |
+| who moves her, she faces the screen | `0A42` (Samus current state handler) and `0A1C` (pose) at record N, as the frame begins (#1010; this row read N+1 before) | who moves her: `$E695` (normal) the player, `$E6C9` (demo: the title's demos, `$91:8813`) a demo, any other someone else, and the elevator at game states 20h and 21h (§#1010 below). She faces the screen when `0A1C` ∈ {0, 9Bh} (facing forward, `$90:DCE0`); she can switch when the player or a demo moves her and she doesn't. `$90:DCE0` runs in the current state handler, before the pose change `$91:EB88` in the new state handler, so the pose it reads is record N's. Both handlers call `$90:DCDD` (`$90:E6C0`, `$90:E70A`), which switches through `$90:DCED`. The opening's scenes set `$E6C9` too (`$8B:AF4A`, `$8B:AFF7`) and run it in game state 1Eh (`$8B:8E12` calls `$90:E692`): hits at `$90:C4BD` on any-intro-2219 (1,197 pairs) and any-intro-4323 (128). 1Eh is a step outside play (spec §1.3) all the same: the opening drives her with its own input, which never presses item select or item cancel (on both rows `09D2` moves only at `$8B:AF44` and `$8B:AFF1`), so its switch never acts, and the spec's can switch leaves the opening out |
 | the selection dropped | the stores of §The selection's writers owned by other domains, the weapons' among them | a hit in frame N+1 (an instruction hit, as `collected` is named). In a frame of play, before the status bar: the weapons' drop, `Selection`: their stores `$90:BF25`, `$90:BF41`, `$90:C091`, `$90:C0A6`, the special beam attack's `$90:CCE9`, the one-shot grapple beam put away, `$9B:C8BE`, `$9B:C9B3`, `$9B:CA5E`, `$9B:CBF4` (each reached only when `0A04` ≠ 0), and the one-shot x-ray scope put away, `$88:8A9C` (likewise); cache-v2 watches the first four on every row, not the other six (§The harness, what the integrator needs). Also before it: `$A9:C4E5`, `$A9:C512`, `$A9:C537` (the rainbow beam: `Selection`), `$A9:C4EB`, `$A9:C518`, `$A9:C53D` without one of those (`OneShot`), `$90:AD70` from `$A3:9548` (an elevator starting: `Selection`); a frame with drops of both kinds decodes as `Selection`; after it: `$82:DCCF` (game state 13h, after `$82:DC83`'s main gameplay: `Selection`). On a step outside play: `$90:AD70` from `$82:E4A9` (a door's passage), `$8B:C655` (game state 25h): `Selection`. `$90:AD70` is reached only with `09EA` (the icon cancel option) ≠ 0. None but the weapons' first four is watched: until they are, decode `$82:DCCF` from the pair's game states (N 13h: `09D2` and `0A04` read 0 at N+1 by that store) and treat any other unexplained clear of `09D2` as a harness defect |
 | a new area | `$82:DF99` and `$82:DFB6` in the door transition (`$82:E373`, `$82:E37C`, game state Bh) | when the door's properties (`$83:0002 + 078D`) have bit 40h (the area changes): `$80:85C6` saves `07F7`..`08F6` to the old area's `$7E:CD52 + area × 100h`, `$80:858C` loads the new area's (and `0789`). The new area's explored cells are `07F7`..`08F6` at the end of that step; Progress owns the per-area copies |
 | why no click | `0A1F` low byte, `0D32`, `0A78` at N+1 | 3 spin jumping, 14h wall jumping; `0D32` ≠ `$C4F0` the grapple beam is out; `0A78` ≠ 0 time stopped |
@@ -1163,3 +1163,124 @@ throughout the compared interval.
 A blank preview, stale energy history and using the later arrival clock each fail at cut 184. Forcing a gauge redraw at
 zero or ignoring the changed blink rule fails C-new-file-zero. C-new-file-energy also fails
 with a blank preview or stale energy history.
+
+## #1010: the HUD's inputs and the countdown's layout
+
+Part of #995: the countdown picture's layout, the controls' inputs, the passage clock and the
+locked HUD's inputs leave `crates/game` for this domain. The spec's amendment adds
+`CountdownLayout`, the inputs `who moves her` and `she faces the screen` in place of `can switch`,
+and `CountdownShown`'s arms for the elevator and for a door's passage. No entry gains a
+Parameter; the three Parameter entries (`OneShotFlash`, `HerBlink`, `BossBlanksTheMap`) keep
+their adjusted vectors.
+
+### The old code it replaces
+
+| Game code (main `d54f5895f`) | Spec | Kind |
+| --- | --- | --- |
+| `exact/countdown.rs` `sprites`: TIME at the place, digit pairs at −28, −4, +20 and +8 within a pair, palette 5 | `CountdownLayout` | behaviour |
+| `exact/countdown.rs`: `None` past `OAM_SPRITES` | the sprite budget's (#1012) | behaviour, not this domain's |
+| `played/hud.rs` `hud_inputs`: `can_switch: pose.facing != Facing::Screen`, "the player controls her in this loop" | `who moves her`, `she faces the screen` | behaviour |
+| `played/hud.rs` `during_elevator`: `PresentationOnly` and the item buttons released while `elevator_locked` | `who moves her` = the elevator; `CountdownShown` | behaviour |
+| `played/clock_picture.rs` `held_picture`: Begun and the doors' `Activity::Timer` → shown | `CountdownShown`, a step outside play | behaviour |
+| `blackout/hud.rs` `LockedHud::prepare`: `can_switch: false`, buttons released | `who moves her` = the elevator | behaviour |
+| `health_tail.rs` `Rules::default()`, `blackout/hud.rs` `Rules::reference()` | no spec change: one admitted `Rules`, held by game and passed to each call | wiring |
+
+The two rule sets are the same value today (`Rules::default()` returns `reference()`). The change
+is that game passes its one admitted profile's HUD rules to every HUD call, as `played/hud.rs`
+already does. The model's `impl Default for Rules` lets a caller build a profile silently; whether
+to drop it is a shape finding for the brief.
+
+### Sources per entry
+
+| Entry or input | Source |
+| --- | --- |
+| CountdownLayout | `$80:9F6C`: TIME (`$80:A060`) at offset 0, then the minutes, seconds and hundredths through `$80:9F95` at X = −28 (`#$FFE4`), −4 (`#$FFFC`), +20 (`#$0014`); `$80:9F95` draws the tens digit at X and the units at X + 8 (`$80:9FB0`); `$80:9FB3` adds the place's whole pixels (`0948`, `094A` high bytes) and sets `$16` = A00h (palette 5) for `$81:879F`, which replaces each piece's palette with it (`AND #$F1FF`, `ORA $16`, `$81:8828`..`$81:882E`). The digits' spritemaps (`$80:9FD4`) and TIME's are content; their pieces carry palette 5 already. `$81:879F` also parks a piece whose Y falls off screen (`$81:8800`..`$81:881E`); at every place the countdown takes (x 128 to 220, y 48 to 128) the vanilla figures' pieces lie on screen, so no countdown piece is parked. The spec refuses a picture whose place lies outside that range (C-layout-outside, the root's ruling, as #1015 refuses an origin row), so the parking never runs. The order: TIME's pieces, then each digit's, left to right, each spritemap's entries in their order. Each of the seven spritemaps is its own `$81:879F` call, which stops when the OAM index is full. By game-sprite-budget's `CappedDrawStopsWhenFull` (round/sprite-budget-1012), `Capped` draws in a row place exactly the pieces one `Capped` draw of their pieces places, so the split is a routine boundary and the spec states one draw (the gate's finding 2). The vanilla piece counts are content: TIME 5, each digit 2, 17 in all; the vectors use invented counts |
+| who moves her (the elevator) | game states 20h and 21h: `$82:836A`, `$82:838B` draw the countdown and don't run main gameplay's timer step; her handler is `$E713` from the frame after she reaches the elevator. On `chain-any-0011-DF45` from cut 163, 75 R pairs at 20h/21h with the countdown begun: 74 begin under `$E713` and leave the countdown unchanged; the one under `$E695` (163 → 164, the frame she reaches it) runs it (`elevator.py`) |
+| CountdownShown, a step outside play | the doors' timer draw `$82:E24A`, `$82:E292`, on the frames world-doors' `WhatRuns` names; the passage never runs the countdown's step. Both inputs are world-doors' `WhatRuns` outputs per step of the passage (`drawn` and `timer`); its frames of work follow the platform's readiness that world-doors reads (`the passage turn ready`, borrowed timing until T1, #1049), and in the records they are the requested cuts (R), as world-doors' `PassageTime` takes them. On a step whose `WhatRuns` runs nothing (the contents' first frame of work, `$E4A9`, which its second ends; a frame whose turn isn't ready) the game writes no sprite and the buffer keeps the last countdown (`Kept`); on the first frame of work the doors draw her and the enemies, so a countdown not drawn there is absent. The undrawn first frames: world-doors' `WhatRuns` arm "the first frame of work → the timer is drawn while it runs and the door doesn't keep the items dark" (vector `dark-timer-dark`, round/world-doors-1022 at `c1afdfd07`; its decode: `$82:E267` at game state Ah, skipped with the CRE bit). At `chain-any-0010-DF8D` 113 and `chain-any-0006-E0B5` 1,611 the CRE bit (`07B1 \| 07B3` bit 0) is set and no countdown piece is in the buffer; at the first frames of work of `chain-any-0008-E021` (101) and `chain-any-0007-E06B` (97) it is clear and all 17 are |
+| she faces the screen | `$90:DCE0` (above, §Inputs) |
+
+### Recorded cases
+
+| Case | Row, cuts |
+| --- | --- |
+| R-layout-start | `chain-any-0006-E0B5` 1,586 (1'00"00 at (128, 128), game state 8) |
+| R-layout-corner | `chain-any-0008-E021` 82 (0'56"89 at (220, 48)) |
+| R-layout-elevator | `chain-any-0011-DF45` 165 (0'49"14 at (220, 48), game state 20h) |
+| R-countdown-passage-drawn | `chain-any-0008-E021` 101 → 103 (game state Bh, R cuts 101, 102, 103) |
+| R-countdown-elevator | as before (164 → 166); `moved_by = "Elevator"` added: `0A42` = `$E713` at 164 and 165 |
+| R-countdown-passage-hidden | `chain-any-0010-DF8D` 112 → 113 (the passage's first frame of work, the items kept dark: no countdown piece) |
+| R-countdown-passage-contents | `chain-any-0008-E021` R cuts 176 → 219 → 220: the contents' fetch (`$E4A9`), its first frame of work runs nothing (`Kept`: the buffer at 219 is byte for byte the one at 176, through 42 O records), its second ends it and draws the countdown |
+
+A layout case's figures are the OAM buffer's pieces less the vanilla figures' own offsets: TIME's
+first piece (tile 1F8h) sits at (x − 16, y − 16) of TIME's place, a digit's lower piece (1EAh + d)
+at (x − 4, y) of the digit's. The twins C-R5 and C-R16 (`area-brinstar` 1, 170) begin under
+`$E713` with pose 0, so they take `moved_by = "Held"` and `faces_screen = true`; C-R17 (r01 55, not
+in the local cache) and C-blink-adjusted (C-R16's frame) take the same. C-death-drops'
+frame begins under `$E695` (`chain-0059-A293` 584), so it takes the default, the player; it
+presses no button, so its after is unchanged.
+
+### Reference model
+
+`$TEMP/collab/interface-hud-1010-ref/`: `model.py` holds the layout, the countdown's frame with
+the elevator and the step outside play, and the switch rule; `vecrun.py` runs it on the vector
+file against main's (`vectors-main.toml`).
+
+- Vectors: 159 of 159 agree. 40 `[[countdown]]` cases (13 recorded, 27 constructed; the admission
+  case refused), 14 `[[countdown_layout]]` (3 recorded, 11 constructed, five refused), and the 105
+  `[[vector]]`s' controls: each vector main holds gives the same `can switch` from its new keys, or
+  presses no button, with the rest unchanged; the four new ones (C-select-held, C-select-elevator,
+  C-cancel-held, C-select-demo) keep their source vector's before and after. The rest of a
+  `[[vector]]` step is unchanged by the amendment and not rerun here.
+- Per record (`oamcheck.py`): on the R cuts of `chain-any-0006-E0B5` to `chain-any-0011-DF45` where
+  the countdown is begun and its pieces are in the OAM buffer, the layout from the State, expanded
+  with the vanilla figures, matches the buffer's 17 pieces on 961 of 961 (game states 8: 670, 9: 5,
+  Bh: 211, 20h: 60, 21h: 15). The do-nothing model (the buffer as the R cut before left it) matches
+  227.
+- Passages (`passcheck.py`, the same rows, each frame of work of a passage as world-doors steps it,
+  R cut to R cut, with the countdown begun, and world-doors' `WhatRuns` for the sprites and the
+  countdown): Shown 211 of 211 (the first frame of work with the items lit 3, the others 208), 17
+  pieces each; the first frame with the items kept dark, Absent, 2 of 2; the contents' first frame
+  of work, Kept, 5 of 5 (the buffer as the frame of work before left it). A model giving `Absent`
+  there fails all 5. The earlier check of this note took a frame of work as a `05B6` advance; that
+  isn't world-doors' frame of work, and it never read whether the doors draw.
+- Planted faults (`faults.py`), each caught: no refusal off the places (5 vectors), refusal only
+  past the right (3), refusal on x only (2), the draw leaving out TIME (7), seven pieces a figure
+  (7), nothing drawn clearing the picture (2), the sprites alone keeping the picture (3), the
+  seconds' units at x + 12 (7), colour set 4 (7), the elevator not overriding the scene (2), a
+  passage step running the countdown (5), a passage ignoring `drawn` (3), a demo unable to switch
+  (1), the elevator letting her switch (1), the facing ignored (1).
+
+### Harness note
+
+- **Who moves her.** Decode from `0A42` at record N (above). The played loop's frames before the
+  elevator are the player's; from the frame after she reaches the elevator the blackout's locked
+  HUD passes the elevator. A frame whose handler isn't one of these stays Unsupported.
+- **She faces the screen.** From her pose as the frame begins: samus-movement's pose as the last
+  frame left it, not the pose the frame's moves leave.
+- **The countdown drawn.** World-doors' `Activity::Timer` for each step of a passage. The HUD's
+  picture is compared against the OAM pieces the sprite encoder draws, once E1 compares OAM.
+- **Masks.** None added.
+
+### Findings for the integrator
+
+1. **Facing read too late.** `played/hud.rs` passes `pose.facing` of the pose the frame leaves
+   her in; the original tests the pose as the frame begins. On a frame she turns to face the
+   screen, or away from it, with item select or item cancel pressed, game decides the switch
+   the other way. No recorded case is known to hit it.
+2. **Passage picture kept** (withdrawn after the spec gate). `ClockPicture::passage` keeps the
+   prepared picture on a step on which the doors draw nothing, as the original's buffer does
+   (`Kept`). Wire both of world-doors' `WhatRuns` outputs, `drawn` and `timer`, into the step.
+3. **Stand-ins with no producer** (decision 4): in the played loop `runs: true`, `turned_on:
+   false`, `mother_brain_falls: false`, `collected: None`, both drops `Nothing`, and no grapple
+   beam or stopped time in `muted_by`; in the locked HUD her position, stock, ammunition and map
+   as the lock found them. Each stands for a scope with no producer. They are not HUD rules:
+   each becomes typed `Unsupported` where the scope can reach it, or comes from its owner's State.
+4. **The boss's room.** `meet_the_boss` falls back to the current room's cell when the doorway has
+   no map room. The spec's boss blanks from the room she enters; the fallback is a stand-in.
+5. **Colour set by OR.** `exact/countdown.rs` sets `piece.look.palette |= 5`; the original
+   replaces each piece's palette with 5. Vanilla pieces carry 5 already, so the output matches;
+   an imported figure with another palette would differ. The model's layout gives colour set 5,
+   and the integrator draws the pieces in it.
+6. **The mute's mapping** (`Action::Spinning` to `SpinJump`, `Action::WallJumping` to
+   `WallJump`) is a one-to-one type conversion: wiring, and stays.
+

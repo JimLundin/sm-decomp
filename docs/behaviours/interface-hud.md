@@ -9,10 +9,11 @@ time. Vectors: [`scenarios/vectors/interface-hud.toml`](../../scenarios/vectors/
 ## Header
 
 **Scope.** The status bar, its mini-map, and the escape countdown displayed over the room (§5.1):
-its start, its wait, its running down, its slide into the corner, its picture and its running
-out. It also puts up the HUD when a new file starts at Ceres (§2). It covers what each of
-the HUD's cells shows from one frame to the next, the selected item and the one-shot item, how
-Select and item cancel change them, and the cells of her map she has explored. It reads the
+its start, its wait, its running down, its slide into the corner, its picture, where its word
+and digits sit, and its running out, in frames of play and in a door's passage. It also puts up
+the HUD when a new file starts at Ceres (§2). It covers what each of the HUD's cells shows from
+one frame to the next, the selected item and the one-shot item, how Select and item cancel
+change them, and the cells of her map she has explored. It reads the
 values it shows from the domains that own them (§1.3), and draws pictures the importer supplies
 (§1.4): her energy and ammunition, her reserve
 tanks, the items she has on, her room's place on her map and where she is, and the frame count;
@@ -26,8 +27,9 @@ importer); when a sound request is heard (the sound
 domain's queue); rebuilding the HUD when loading a saved file or in the pause screen (the load flow, the pause
 screen); moving the HUD's cells to the screen (the video
 encoder); the pause screen's own map, which reads the explored cells this domain keeps; when the
-escape's countdown starts and what the escape does when it runs out (the escape's scene), and
-drawing the countdown's picture (the sprite encoder).
+escape's countdown starts and what the escape does when it runs out (the escape's scene), which
+frames of a passage draw the countdown (the doors), and drawing the pieces of the countdown's
+figures (the sprite encoder).
 
 **Notation.** The HUD is three rows of 32 cells, counted from 0 at the top left. A cell shows a
 picture in a colour set, perhaps flipped left to right or top to bottom; vectors write it `PPP:c`
@@ -87,7 +89,8 @@ when Select cycles.
 | missiles, super missiles, power bombs | each a count and a capacity, as the frame ends: after this frame's shots and pickups | `AmmoCounts` |
 | her stock as the frame begins | the counts of missiles, super missiles and power bombs, and whether she has the grapple beam on, and the x-ray scope, as they were before this frame's shots and pickups: as the last frame ended | `CyclingItems` |
 | item select, item cancel | each: pressed this frame (it went down), or (cancel) held from before | `CyclingItems`, `CancellingTheItem`, `OneShotItem` |
-| can switch | `bool`: the player controls her, or a demo that plays by itself moves her, and she doesn't face the screen. The opening's scenes aren't frames of play (below) | `CyclingItems`, `CancellingTheItem` |
+| who moves her | the player; a demo that plays by itself; someone else holds her (a scene, a station, a hit's push); or the station's elevator holds her, from the frame after she reaches it (she is locked, the screen blacks out). As the frame begins. The opening's scenes aren't frames of play (below) | `CyclingItems`, `CancellingTheItem`, `CountdownShown` |
+| she faces the screen | `bool`: her pose as the frame begins (as the last frame left it) faces the screen | `CyclingItems`, `CancellingTheItem` |
 | the selection dropped | none, or what another domain drops this step, and when: the selection (and with it the one-shot item) or the one-shot item alone; in a frame of play, before the status bar is drawn or after it. §6 names who: the weapons drop the selection before the status bar after a shot. When two drops arrive in one frame, the selection's wins | `CancellingTheItem`, `OutOfPlay` |
 | why no click | none, or she spin jumps, she wall jumps, the grapple beam is out, time is stopped | `SwitchClick` |
 | collected | an item whose pickup this frame draws its icon, or none | `IconsAppear` |
@@ -105,6 +108,10 @@ when Select cycles.
 | the opening map preview | 3 rows of 5 cells, each empty or a map picture with flips, from the prepared room's content | `NewFileMiniMap` |
 | fresh energy | now and capacity, in energy units, from the new file's progress | `NewFileStatusBar` |
 | frame count at setup | 0 to 255, the game clock as setup puts up the HUD | `NewFileMiniMap` through `HerBlink` |
+
+**She can switch** when the player or a demo moves her and she doesn't face the screen, both
+as the frame begins. While someone else or the elevator holds her, or she faces the screen,
+item select and item cancel do nothing (`CyclingItems`, `CancellingTheItem`).
 
 **Frames of play.** The HUD takes one frame of play for each frame the game plays her and the
 enemies: in a room, and also while the picture fades in after a load, while it fades out on
@@ -329,14 +336,20 @@ this spec chooses instead (stated simplifications, docs/LEGACY.md):
   she doesn't have on, or the x-ray scope she doesn't have on, in her stock as the frame begins
   → it moves past it to the one after [C-select-skip, C-select-lacks, C-select-nothing-to-have,
   C-select-stock-at-start, C-select-last-missile]
-- She can't switch → the selection and the one-shot item stay as they are [C-cannot-switch]
+- She can't switch → the selection and the one-shot item stay as they are [C-cannot-switch,
+  C-select-held, C-select-elevator]
+- A demo that plays by itself moves her, she doesn't face the screen → she can switch, as the
+  player can [C-select-demo]
+- So the pose that counts is hers as the frame begins: on the frame she turns to face the
+  screen she can still switch, and on the frame she turns away from it she can't yet.
 - So none is always there to land on (C-R15, C-select-nothing-to-have).
 - So a shot or a pickup in the same frame doesn't change where Select lands, though the status
   bar draws the counts the frame ends with: with 2 missiles as the frame begins and none as it
   ends, Select lands on missiles (C-select-stock-at-start).
 - checked: oracle (the harness cases R9 to R12, R15); constructed (C-R9, C-R10, C-R11, C-R12, C-R15,
   C-select-skip, C-select-lacks, C-cannot-switch, C-select-stock-at-start,
-  C-select-last-missile).
+  C-select-last-missile, C-select-held, C-select-elevator, C-select-demo). The pose as the
+  frame begins is the caller's to give; no vector can tell it from the pose the frame leaves.
 
 ### CancellingTheItem
 - kind: mechanic.
@@ -346,6 +359,8 @@ this spec chooses instead (stated simplifications, docs/LEGACY.md):
 - switch: none.
 - Item cancel pressed this frame, she can switch → the selection becomes none, and with it
   the one-shot item, whatever Select does [C-R13, C-R14, C-cancel-wins]
+- Item cancel pressed this frame, she can't switch → the selection and the one-shot item stay
+  [C-cancel-held]
 - The selection dropped before the status bar, after the cycling → the selection becomes
   none, and with it the one-shot item [C-shot-cancels, C-shot-cancels-cannot-switch,
   C-dropped-before]
@@ -360,7 +375,7 @@ this spec chooses instead (stated simplifications, docs/LEGACY.md):
 - checked: oracle (the harness cases R13, R14; chain-0059-A293:585 and chain-0220-D017:145,
   her death's first frame, the selection dropped after the bar); constructed (C-R13, C-R14,
   C-cancel-wins, C-shot-cancels, C-shot-cancels-cannot-switch, C-dropped-before,
-  C-one-shot-dropped, C-death-drops, the death's twin).
+  C-one-shot-dropped, C-death-drops, the death's twin, C-cancel-held).
 
 ### OneShotItem
 - kind: mechanic.
@@ -387,9 +402,9 @@ this spec chooses instead (stated simplifications, docs/LEGACY.md):
   one-shot item as `CyclingItems`, `CancellingTheItem`'s first rule and `OneShotItem` leave them,
   before any drop [C-R9, C-one-shot-set, C-shot-cancels, C-select-last-missile,
   C-select-dropped-after, C-death-drops]
-- So it depends only on the State as the frame begins, the buttons, `can switch` and her stock
-  as the frame begins, and a drop this frame leaves it as it was: Select landing on her last
-  missile, which she fires, reports missiles though the frame ends with none selected
+- So it depends only on the State as the frame begins, the buttons, whether she can switch and
+  her stock as the frame begins, and a drop this frame leaves it as it was: Select landing on
+  her last missile, which she fires, reports missiles though the frame ends with none selected
   (C-select-last-missile).
 - checked: constructed (neither the event nor this output is in a record; their effects are other
   domains').
@@ -623,7 +638,13 @@ protection from hits.
 | the countdown starts | an input, an event, each frame of play: none, or a start at a time, whole minutes 0 to 99 and seconds 0 to 59 (§6 names who raises it) | `CountdownBegins` |
 | the count of finished frames | an input: frames, 16-bit, wrapping: the frames the game has finished (a lag frame isn't one) as the last frame left it; it never starts again, at a door or anywhere, unlike the HUD's frame count (§1.3). Only its remainder mod 128 is read | `CountdownTicks` |
 | expiry answer | `NoExpiry`: the escape's time hasn't run out this frame; `Expired`: it has | output (the escape's scene) |
-| countdown picture | `Absent`, or `Shown`: its place in whole screen pixels (each 1/256ths count `div 256`) and the time left it shows | output (the room's presentation) |
+| the countdown runs, while the elevator holds her | `who moves her` (§1.3): the elevator holding her overrides the scene's choice | `CountdownShown` |
+| the passage's sprites drawn | an input, each step outside play: `bool`, the doors draw the passage's sprites on this step: her, her shots, the enemies (world-doors' `WhatRuns`, what is drawn) | `CountdownShown` |
+| the countdown drawn | an input, each step outside play: `bool`, the doors draw the countdown on this step (world-doors' `WhatRuns`, the escape's timer drawn) | `CountdownShown` |
+| countdown picture | `Absent`, or `Shown`: its place in whole screen pixels (each 1/256ths count `div 256`) and the time left it shows; a frame of play's and a step outside play's. A step outside play on which the doors draw nothing gives `Kept`: nothing is drawn anew | `CountdownLayout`; output (the room's presentation) |
+| the figures' piece counts | an input, content from the importer: how many pieces the word TIME has, and each digit 0 to 9 | `CountdownLayout` |
+| the countdown's figures | for a `Shown` picture, seven figures in order, each a figure (the word TIME, or a digit 0 to 9) at a place in whole screen pixels, all in the sprites' colour set 5 | output (the sprite encoder) |
+| the countdown's draw | for a `Shown` picture, one draw, for the budget of sprites: `Capped` (it stops when the sprite table fills) and its count of pieces | output (the sprite budget) |
 
 The current countdown is part of the HUD's State, beside the cells, the values last shown, the
 selection, the one-shot item, the explored cells and the mini-map's off; it can be set and read
@@ -632,9 +653,10 @@ inputs nor a zero energy or protection from hits replaces it. A step outside pla
 stands (§1.3: a door's passage, among them, shows its picture as it stands, §6). The expiry answer
 and the picture are outputs of the frame, not State.
 
-The countdown's picture is content: the word TIME and the digits' figures, and where each sits
-around the place, are the importer's; the sprite encoder draws them (§6). The vectors give the
-place and the time shown.
+The word TIME and the digits' figures are content: the importer supplies each figure's pieces
+and where they sit around the figure's own place. Where each figure sits around the countdown's
+place, and their colours, are this domain's (`CountdownLayout`); the sprite encoder draws the
+figures' pieces (§6). The vectors give the place and the time shown, and the figures laid out.
 
 **The rhythm.** The hundredths a running frame takes, by the count of finished frames mod 128,
 in four rows of 32, the first row's first cell for 0. Each row takes 53 hundredths but the last,
@@ -650,9 +672,11 @@ Cells: hundredths
 | 96 to 127 | 1 2 2 1 2 2 1 2 2 1 2 2 2 1 2 2 1 2 2 1 2 2 1 2 2 1 2 2 2 1 2 2 |
 
 The scene decides, each frame, whether it runs the countdown; the ordinary HUD frame doesn't
-imply it. A scene whose choice isn't known, and a start on a frame that only shows the countdown,
-are outside this spec: the HUD refuses them before any effect. The `scope = Model` countdown
-vectors run the model, the start on a frame that only shows the countdown among them
+imply it. While the station's elevator holds her (`who moves her`, §1.3), a frame of play only
+shows the countdown, whatever the scene chooses. A scene whose choice isn't known, a start on a
+frame that only shows the countdown and a start while the elevator holds her are outside this
+spec: the HUD refuses them before any effect. The `scope = Model` countdown vectors run the
+model, the start on a frame that only shows the countdown among them
 (C-countdown-start-shown-only); the `IntegrationAdmission` one checks the unknown scene's refusal
 only (C-countdown-unknown-scene), and is not model coverage.
 
@@ -767,9 +791,67 @@ countdown as the frame leaves it.
   C-countdown-shown-dormant, C-countdown-shown-in-wait, C-countdown-shown-in-hold].
 - So a frame that only shows it doesn't count toward its wait or its hold: the running frame
   after it goes on from the same age (C-countdown-shown-in-wait, C-countdown-shown-in-hold).
+- A frame of play while the station's elevator holds her, whatever the scene chooses, no start
+  → as a frame that only shows it [R-countdown-elevator, C-countdown-elevator-holds,
+  C-countdown-elevator-in-wait, C-countdown-elevator-dormant]
+- A frame of play while the elevator holds her, with a start → refused before any effect
+  [C-countdown-elevator-start]
+- A step outside play, the countdown Begun, the doors drawing it → picture `Shown` at its place
+  with its time left, as it stands; it doesn't change [R-countdown-passage-drawn,
+  R-countdown-passage-contents, C-countdown-passage-drawn]
+- A step outside play, the doors drawing the passage's sprites but not the countdown, or
+  drawing it while it is Dormant → picture `Absent`; the countdown doesn't change
+  [R-countdown-passage-hidden, C-countdown-passage-hidden, C-countdown-passage-dormant]
+- A step outside play on which the doors draw neither the passage's sprites nor the countdown
+  → picture `Kept`: nothing is drawn anew, and the picture shown last stays up; the countdown
+  doesn't change [R-countdown-passage-contents, C-countdown-passage-nothing-drawn]
+- So on a passage's first frame of work, when the doors keep the items dark, they draw her and
+  the enemies but not the countdown, and it isn't shown; it is shown again on the next
+  (R-countdown-passage-hidden).
+- So while the next room's contents load the doors draw nothing, and the countdown stays up as
+  it was (R-countdown-passage-contents).
 - checked: oracle (R-countdown-start, R-countdown-wait, R-countdown-first-ticks,
-  R-countdown-x-corner, R-countdown-elevator); constructed (C-countdown-shown-only,
-  C-countdown-shown-dormant, C-countdown-shown-in-wait, C-countdown-shown-in-hold).
+  R-countdown-x-corner, R-countdown-elevator, R-countdown-passage-drawn,
+  R-countdown-passage-hidden, R-countdown-passage-contents); constructed
+  (C-countdown-shown-only, C-countdown-shown-dormant, C-countdown-shown-in-wait,
+  C-countdown-shown-in-hold, C-countdown-elevator-holds, C-countdown-elevator-in-wait,
+  C-countdown-elevator-dormant, C-countdown-elevator-start, C-countdown-passage-drawn,
+  C-countdown-passage-hidden, C-countdown-passage-dormant, C-countdown-passage-nothing-drawn).
+
+### CountdownLayout
+- kind: output.
+- summary: a shown countdown is the word TIME at its place and its six digits in a row beside
+  it, at fixed distances, all in one colour set.
+- params: none.
+- switch: none.
+- A picture `Shown` at place `(x, y)` with time left `m'ss"cc` → seven figures, in this order:
+  the word TIME at `(x, y)`; the digits of the minutes, tens then units, at `(x − 28, y)` and
+  `(x − 20, y)`; of the seconds at `(x − 4, y)` and `(x + 4, y)`; of the hundredths at
+  `(x + 20, y)` and `(x + 28, y)`. Every piece of every figure is in the sprites' colour
+  set 5, whatever colour set the importer gives the piece [R-layout-start, R-layout-corner,
+  R-layout-elevator, C-layout-nines, C-layout-zeros, C-layout-mixed]
+- A picture `Shown` → one draw, for the budget of sprites: `Capped`, of every piece of the seven
+  figures, the figures in the order above and each figure's pieces in the importer's order; its
+  count is the sum of the seven figures' piece counts [R-layout-start, R-layout-corner,
+  R-layout-elevator, C-layout-nines, C-layout-zeros, C-layout-mixed, C-layout-counts]
+- A picture `Absent` → no figures and no draw [C-layout-absent]
+- A picture `Kept` → no figures and no draw: the figures shown last stay up [C-layout-kept]
+- A picture `Shown` at a place outside the countdown's places (x 128 to 220, y 48 to 128),
+  where its pieces could leave the screen → refused before any effect [C-layout-outside,
+  C-layout-x127, C-layout-x221, C-layout-y47, C-layout-y129]
+- So every piece the countdown shows is on the screen: the countdown's place never leaves that
+  range (`CountdownBegins`, `CountdownSlides`).
+- So a tens digit of 0 is drawn too: 0'05"07 shows six digits (C-layout-zeros).
+- So the minutes' and hundredths' pairs sit 24 pixels either side of the seconds' pair, each
+  digit 8 pixels after the one before it within its pair (C-layout-mixed).
+- So the order is the one the sprite encoder draws them in: where two figures overlap, the
+  earlier is in front of the later.
+- So the sprite table fills, if it does, in the figures' order: the pieces it has no slot for
+  are the last ones, from the hundredths' units back. The budget only counts; where each piece
+  lands on screen is this entry's and the importer's.
+- checked: oracle (R-layout-start, R-layout-corner, R-layout-elevator); constructed
+  (C-layout-nines, C-layout-zeros, C-layout-mixed, C-layout-counts, C-layout-absent,
+  C-layout-kept, C-layout-outside, C-layout-x127, C-layout-x221, C-layout-y47, C-layout-y129).
 
 ## 6. Out of scope, and who supplies it
 
@@ -798,7 +880,7 @@ countdown as the frame leaves it.
   the acid, during a frame of play.
 - **Her control (samus-movement, the stations, cinematics and the intro):** `the mini-map runs`,
   false while she is held at a station, drained, entering or leaving the gunship, or shown by the
-  game's opening.
+  game's opening; `who moves her` and `she faces the screen`, as the frame begins.
 - **Her motion (samus-movement):** `her position` each frame of play, her position after her
   moves (`MovesAsShePosed`).
 - **The bosses' domain (the fight with Mother Brain):** `Mother Brain falls`, when her first
@@ -816,8 +898,9 @@ countdown as the frame leaves it.
   the game's drop-the-selection option on, before the status bar; her death, on its first frame, after
   the status bar; and, on steps outside play, a door's passage with that option on,
   and the station exploding with her aboard when the escape's time runs out.
-- **The importer:** the HUD's pictures (§1.4) and her map's; the countdown's picture (§5.1): the
-  word TIME and the digits' figures, and where each sits around its place.
+- **The importer:** the HUD's pictures (§1.4) and her map's; the countdown's figures (§5.1): the
+  word TIME and the digits, each figure's pieces, their count and where they sit around the
+  figure's place.
 - **The escape's scene (the station's boss, Ceres Ridley):** `the countdown starts`, at one
   minute, as his self-destruct sequence ends and the escape begins, on a frame of play that runs
   the countdown; Mother Brain's escape will start one at three minutes. The scene also reads the
@@ -826,13 +909,18 @@ countdown as the frame leaves it.
   domain's.
 - **The scene and her control (`the countdown runs`):** every frame of play in the station runs
   the countdown, from her arrival through the escape to the frame she reaches the elevator (the
-  frames Ridley pushes her aside among them); from the next frame on (she is locked, the screen
-  blacks out) frames of play only show it.
-- **The doors:** a door's passage shows the countdown's picture as it stands on its frames of
-  work while it has begun (world-doors' `WhatRuns`); the passage is a step outside play, so the
+  frames Ridley pushes her aside among them). From the next frame on she is locked in the
+  elevator and the screen blacks out; her control reports that the elevator holds her (`who
+  moves her`), and from it this domain only shows the countdown (`CountdownShown`).
+- **The doors:** `the passage's sprites drawn` and `the countdown drawn` on each step of a door's
+  passage, from world-doors' `WhatRuns`; this domain gives the picture as it stands on those steps
+  while the countdown has begun (`CountdownShown`). The passage is a step outside play, so the
   countdown stands still through it.
 - **The coordinator of time (T1):** the count of finished frames.
-- **The sprite encoder:** drawing the countdown's picture, in front of the room.
+- **The sprite encoder:** drawing the countdown's figures (`CountdownLayout`), each figure's
+  pieces at its place, in the figures' order and in front of the room.
+- **The sprite budget (game-sprite-budget):** which of the countdown's pieces get a slot, from
+  its one `Capped` draw (`CountdownLayout`).
 - **The video encoder:** moving the HUD's cells to the screen every frame.
 - **The sound domain:** when the `Click` request is heard, or dropped.
 
