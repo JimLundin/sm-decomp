@@ -23,9 +23,12 @@ This introduces the options menu's owner. There is no old production owner to re
 - From file select's owner, at each frame end while file select runs: its stage. On the frame
   end after file select's `OptionsBegin`, the menu begins.
 - From save memory's owner (P2), as the menu begins: the chosen file's settings (the language,
-  weapon-reset and moonwalk; a new file has all three off), and how the chosen file begins: with
-  the intro (a new file), with the escape from the space station (a file saved after it), at the
-  arrival at Ceres (a file saved there), or in play. Or that it can't start the file.
+  weapon-reset and moonwalk; a new file has all three off), or that it has no way to start the
+  file (its `StartRoute` reports none).
+- From save memory's owner, when start game is pressed: how the chosen file begins, its
+  `StartRoute` report, the shared type `FileBegins` ([save-files](save-files.md)):
+  `Intro` (a new file), `Escape` (a file saved after the station's escape), `CeresArrival` (a file
+  saved at the arrival at Ceres) or `InPlay` (a file saved in normal play).
 
 **Reports.** The screen at each frame end, the cursor, the dissolve's block size, the settings,
 the sounds asked for in each frame (`CursorMoved`, `Selected`), and the way out. The ways out
@@ -62,7 +65,7 @@ means blocks of `n + 1` pixels each side. Where a dissolve goes is the cursor's 
 | screen | `Screen` (the power-on spec's type); `Blank(0)` while `Loading`, `Lit(15)` while `Choosing` and `Special` | every entry, output |
 | cursor | `OptionsItem` while `Brightening`, `Choosing`, `Leaving`, `Returning`; `SpecialItem` while `Special`; while dissolving, start game, the special settings or the controller settings, the dissolve's destination | `OptionsCursor`, `OptionsChoice`, `SpecialSettings`, `Dissolve`, output |
 | block size | `BlockSize`, 0 to 15, only while dissolving | `Dissolve`, output |
-| how the file begins | `FileBegins`: `Intro`, `Escape`, `CeresArrival`; only while `Leaving` | `OptionsLeave` |
+| how the file begins | `FileBegins`, the type of save memory's `StartRoute` report: `Intro`, `Escape` or `CeresArrival`, taken when start game is pressed; only while `Leaving` | `OptionsLeave` |
 | settings | `Settings`: `japanese`, `weapon_reset`, `moonwalk`, each on or off | `OptionsChoice`, `SpecialSettings`, output |
 | sounds asked for | `MenuSound` list, oldest first, for the frame end: `CursorMoved`, `Selected` | output |
 
@@ -81,11 +84,13 @@ file's settings.
 - params: none
 - switch: fixed
 - File select at `OptionsBegin` as the frame end comes, save memory's owner starting the chosen
-  file → the menu begins: `Loading` at step 0, `Blank(0)`, the file's settings and how it begins.
-  The same frame end is the menu's first and plays as `OptionsLoad` states
-  [R-begins-after-file-select, C-begins-busy, C-begins-escape-file].
-- Save memory's owner can't start the chosen file → the menu doesn't begin, and the run refuses
-  the frame end as Unsupported [C-begins-no-file].
+  file → the menu begins: `Loading` at step 0, `Blank(0)`, the file's settings. The same frame end
+  is the menu's first and plays as `OptionsLoad` states
+  [R-begins-after-file-select, C-begins-busy, C-begins-settings].
+- Save memory's owner has no way to start the chosen file → the menu doesn't begin, and the run
+  refuses the frame end as Unsupported [C-begins-no-file].
+- File select in any other stage → the menu doesn't begin, and file select plays the frame end
+  [C-begins-not-yet, C-begins-title-returns].
 - checked: oracle (R-begins-after-file-select). The other files are constructed.
 
 ### OptionsButtons
@@ -95,7 +100,7 @@ file's settings.
   go sideways.
 - params: none
 - switch: fixed
-- A or Start just pressed → the menu's choose [R-start-game, C-special-end].
+- A or Start just pressed → the menu's choose [R-start-game, C-start-chooses].
 - B just pressed → the menu's back [C-b-returns, R-special-back].
 - Up or Down just pressed → the cursor's move up or down [R-up-then-a, C-down-wraps].
 - Left or Right just pressed → sideways, which switches a special setting [R-moonwalk-on,

@@ -85,8 +85,11 @@ Source: [Bank 82](https://patrickjohnston.org/bank/82/) main loop, the game stat
 select's last frame of work sets game state 2 (`OptionsBegin`, seen at 464). The next frame of
 work runs the options' index 0, so the frame end after the way out is the menu's first (465,
 finished, step 1). The settings are the live profile's `$09E2`, `$09EA`, `$09E4`, as P2 left
-them. How the file begins is `$7E:D914`. Game's `Screen::handed_on` made this match and asked P2
-for the file, refusing a file P2 could not start (`Fault::FileUnstarted`). The spec now owns both.
+them. Game's `Screen::handed_on` made this match and asked P2 for the file, refusing a file P2
+could not start (`Fault::FileUnstarted`), and carried how the file begins in its `Options`
+wrapper. The spec now owns the begin and the refusal. The menu takes how the file begins from
+P2 when start game is pressed, as `$82:EDB1` reads `$7E:D914` then. In the original the menu
+begins for any file; the refusal of a file P2 reports none for stands until such files are owned.
 R-begins-after-file-select is `any-power-on:465`, with file select's 464 before it.
 
 ### OptionsButtons
@@ -113,7 +116,7 @@ movie reaches it.
 | block size | `$7E:0057` high nibble, mosaic on when its low bits are 03h | 03h at 488 and 520, F3h at 503 and 535, 00h when off |
 | settings | `$7E:09E2` Japanese text, `$7E:09EA` weapon-reset (labelled ICON CANCEL on screen), `$7E:09E4` moonwalk | all 0 from the new file; moonwalk 1 from 519 |
 | stage, load step, target | `$7E:0DE2`, `$7E:0998` | compared through their effects |
-| how the file begins (P2's input) | `$7E:D914` (loading game state) | 0 intro (a new file), 22h escape, 5 play |
+| how the file begins (P2's `StartRoute` report, `FileBegins`) | `$7E:D914` (loading game state), read at the start-game press | 0 intro (a new file), 22h escape, 1Fh the arrival at Ceres, 5 play |
 | sounds asked for | the library 1 sound queue `$7E:0656..0665`, its end index `$7E:0646` | the entries added since the last finished cut: `CursorMoved` 37h, `Selected` 38h (37h, 38h at 488 and 519; 38h at 520 and 552) |
 | finished frames, random number (the frame owner's) | `$7E:05B6`, `$7E:05E5` | as in the title notes; no frame of work here holds across a frame end |
 | whether the game had its work done (borrowed) | the record's cut kind | |
@@ -162,7 +165,7 @@ finished frames 0 of 103, random number 0 of 97, block size 37 of 97, settings 4
 
 For #1020 the local `~/scratch/collab/screens-options-1020-obs/ref/opmodel.py` replaces the lost
 model above. It runs the spec with OptionsBegins, OptionsButtons and the arrival at Ceres on every
-vector, and 45 of 45 agree. `percut.py` there predicts which screen runs per cut over
+vector, and 48 of 48 agree. `percut.py` there predicts which screen runs per cut over
 `any-power-on` 272 to 567. It agrees at 296 of 296 cuts (the options menu first at 465), against
 121 for a do-nothing model. The harness compares no new field: the begin is checked through the
 screen, the load's steps and the settings, as before.
