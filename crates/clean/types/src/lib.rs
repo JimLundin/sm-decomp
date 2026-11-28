@@ -33,6 +33,7 @@ pub struct GameFrames(pub u16);
 pub mod quake;
 pub mod save_files;
 pub mod shaft_entry;
+pub mod sprite_budget;
 pub mod zebes;
 
 /// The title sequence's State: its stage and the screen, from the power-on's hand-over until
