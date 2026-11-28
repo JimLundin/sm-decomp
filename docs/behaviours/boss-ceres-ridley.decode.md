@@ -2066,7 +2066,7 @@ turn counts are the record's.
 | PictureOrder | `$A6:A2DC..A2F1` installs the late hook at `$7E:178C` while `$7E:7804` is set. `$A0:884D..88CB` draws the actor layers and then calls the hook. Before the hook is installed, `$A6:A2F2` runs from Ridley's own draw, ahead of the layers. `$A6:DB2A..DBC8` draws the tail and `$A6:DAD8..DB29` the wings at the part opportunity, ahead of the layers. The body is Ridley's extended draw on layer 5. |
 | TailFigures | `$A6:DB2A..DBC8`: the tip's map comes from the tip look, and the links from the three link maps, outer to base, two places each. The art is at `$A6:DC90..DE79`. |
 | TopEdgeClip | `$A6:DC13` and the strict map writer that the tail, the wings and the baby share. A piece is omitted when its projected top Y is outside `[0,224)`. The cursor wraps. |
-| BodyParts | The extended map writer culls each submap by its screen origin in `[-128,384)`. Bank 81's per-piece writer adds the piece's X word to the submap's X with `ADC`, then adds the Y offset with the carry still set, so a 16-bit X overflow moves the piece down one line. A Y outside `[0,256)` is written as `F0h`. |
+| BodyParts | The extended map writer (`$A0:944A`) culls each submap by its screen origin in `[-128,384)`. Bank 81's per-piece writer (`$81:8B22` for an origin on the screen, `$81:8B96` off it) adds the piece's X word to the submap's X with `ADC`, then adds the Y offset with the carry still set, so a 16-bit X overflow moves the piece down one line. A Y outside `[0,256)` is written as `F0h`. |
 | PartPalettes | The part colours word at `$7E:7818`: `0E00h` (palette 7) normally, `0000h` (palette 0) on the hurt half of the flash cycle (`$A6:D4DA..D4F8`). The baby passes palette 0 at `$A6:BF2C`, so its maps' own palette bits stand. The door passes `0400h` (palette 2) at `$A6:A314`. The game's writer ORs the palette into each piece's attribute word. Every imported piece of the tail, wing, body and door maps has palette bits 0, so the OR is the selected palette. The importer must check this (finding for the integrator). |
 | DoorWithHim | `$A6:A2FA..A320`. `$0FEA` (enemy 1 drawn by Ridley) gates the draw. X origin is `$0FBA` plus the word at `$A6:A321 + ($1840 & 3)`. Y origin is `$0FBE`'s low byte. Neither subtracts the camera. The map is `$A6:A329`. `$81:879F` writes the pieces. With an 8-bit Y and its carry, a piece outside `[-32,224)` is parked at X `180h`, Y `E0h`. The writer stops at the table's end. |
 | DoorWithHim, the shifts | The table `dw 0000, FFFC, FFFF, 0003` is read with a byte index, so the words read are `0000`, `FC00`, `FFFC` and `FFFF` for `$1840 & 3` = 0 to 3. `FC00h` is −1,024. The OAM X is nine bits, so it matches 0 on the screen, and the spec states 0. If the sprite rule ever reads X beyond nine bits, this is the place to look. |
@@ -2203,10 +2203,12 @@ The `passage: !ordinary` input next to it is a second fixed input, which the glo
 
 ## The warning's art schedule
 
-`WarningSchedule` replaces the schedule game assembles in `production/played/warning.rs`
-(`run`: six single sprite batches, the seventh with the first foreground batch, then the other
-seven). Content is `data::assets::ridley_warning::Art`'s `sprites` (7) and `foreground` (8:
-five `Lettering`, three `Doors`). The record shows one batch per cut from 1271 to 1276, the
+`WarningSchedule` is `$A6:C08E`, the sprite transfer, falling through into `$A6:C09F`, the
+first background transfer, on the run its sprite list ends, so the two share that run. It
+replaces the schedule game assembles in `production/played/warning.rs` (`run`: six single
+sprite batches, the seventh with the first foreground batch, then the other seven). Content is
+`data::assets::ridley_warning::Art`'s `sprites` (7) and `foreground` (8: five `Lettering`, three
+`Doors`). The record shows one batch per cut from 1271 to 1276, the
 seventh sprite transfer and the first background transfer both at 1277, and one background
 transfer per cut from 1278 to 1284 (WX1 to WX14 above). The importer keeps the batches. The
 model builds the runs.
