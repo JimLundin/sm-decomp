@@ -118,7 +118,8 @@ struct Game {
 }
 
 impl Game {
-    /// Hold or let go of the pad's buttons as the keys say; whether the window closes.
+    /// Hold or let go of the pad's buttons as the keys say, letting go of all when the window
+    /// loses focus; whether the window closes.
     fn press(&mut self, events: &[Event]) -> bool {
         for event in events {
             match *event {
@@ -132,6 +133,7 @@ impl Game {
                         });
                     }
                 }
+                Event::FocusOut => self.held = Joypad::default(),
                 Event::Close => return true,
                 Event::RunTo => {}
             }

@@ -9,10 +9,10 @@ use std::io;
 
 use x11rb_protocol::protocol::xproto::{
     AtomEnum, CLIENT_MESSAGE_EVENT, ChangePropertyRequest, ClientMessageEvent, CreateGCRequest,
-    CreateWindowAux, CreateWindowRequest, EventMask, GetPropertyReply, GetPropertyRequest,
-    ImageFormat, ImageOrder, InputFocus, KEY_PRESS_EVENT, KEY_RELEASE_EVENT, KeyPressEvent,
-    MapWindowRequest, PROPERTY_NOTIFY_EVENT, PropMode, PropertyNotifyEvent, PutImageRequest,
-    SetInputFocusRequest, WindowClass,
+    CreateWindowAux, CreateWindowRequest, EventMask, FOCUS_OUT_EVENT, FocusOutEvent,
+    GetPropertyReply, GetPropertyRequest, ImageFormat, ImageOrder, InputFocus, KEY_PRESS_EVENT,
+    KEY_RELEASE_EVENT, KeyPressEvent, MapWindowRequest, NotifyDetail, PROPERTY_NOTIFY_EVENT,
+    PropMode, PropertyNotifyEvent, PutImageRequest, SetInputFocusRequest, WindowClass,
 };
 use x11rb_protocol::x11_utils::TryParse;
 
@@ -41,6 +41,8 @@ pub enum Event {
         /// Whether it went down.
         down: bool,
     },
+    /// The window lost the keyboard's focus.
+    FocusOut,
     /// The window was asked to close.
     Close,
     /// The smoke driver changed the frame the window may run to.
@@ -99,7 +101,8 @@ impl Window {
                 EventMask::KEY_PRESS
                     | EventMask::KEY_RELEASE
                     | EventMask::EXPOSURE
-                    | EventMask::PROPERTY_CHANGE,
+                    | EventMask::PROPERTY_CHANGE
+                    | EventMask::FOCUS_CHANGE,
             );
         x.post(
             CreateWindowRequest {
@@ -322,6 +325,13 @@ impl Decoder {
                 if change.atom == self.run_to {
                     events.push(Event::RunTo);
                 }
+            } else if kind == FOCUS_OUT_EVENT {
+                let (focus, _) = FocusOutEvent::try_parse(&event).map_err(io::Error::other)?;
+                // A pointer-detail FocusOut tells the window under the pointer that focus moved
+                // off the root; the window never had the keyboard then.
+                if focus.detail != NotifyDetail::POINTER {
+                    events.push(Event::FocusOut);
+                }
             } else if kind == CLIENT_MESSAGE_EVENT {
                 let (message, _) =
                     ClientMessageEvent::try_parse(&event).map_err(io::Error::other)?;
@@ -337,7 +347,8 @@ impl Decoder {
 #[cfg(test)]
 mod tests {
     use x11rb_protocol::protocol::xproto::{
-        ClientMessageData, ClientMessageEvent, KEY_PRESS_EVENT, KEY_RELEASE_EVENT, KeyPressEvent,
+        ClientMessageData, ClientMessageEvent, FOCUS_OUT_EVENT, FocusOutEvent, KEY_PRESS_EVENT,
+        KEY_RELEASE_EVENT, KeyPressEvent, NotifyDetail, NotifyMode,
     };
 
     use super::{Decoder, Event};
@@ -420,6 +431,26 @@ mod tests {
     #[test]
     fn a_key_with_no_keysym_is_dropped() {
         assert_eq!(decode(vec![key(30, 1, true)]), []);
+    }
+
+    fn focus_out(detail: NotifyDetail) -> Vec<u8> {
+        let event = FocusOutEvent {
+            response_type: FOCUS_OUT_EVENT,
+            detail,
+            sequence: 0,
+            event: 0,
+            mode: NotifyMode::NORMAL,
+        };
+        <[u8; 32]>::from(event).to_vec()
+    }
+
+    #[test]
+    fn losing_focus_is_told_unless_only_the_pointer_moved() {
+        assert_eq!(
+            decode(vec![focus_out(NotifyDetail::NONLINEAR)]),
+            [Event::FocusOut]
+        );
+        assert_eq!(decode(vec![focus_out(NotifyDetail::POINTER)]), []);
     }
 
     fn message(type_: u32, first: u32) -> Vec<u8> {
