@@ -2065,6 +2065,14 @@ after = "            touchdown: false,"
 case = "played chain-any-0010-DF8D 0 518"
 
 [[fault]]
+name = "played-flight-hidden-piece-moves"
+responsibility = "played"
+file = "crates/game/src/production/played/flight/picture.rs"
+before = "                    Landing::Hidden => HIDDEN_PIECE,"
+after = "                    Landing::Hidden => Pair { x: HIDDEN_PIECE.x, y: HIDDEN_PIECE.y.wrapping_add(1) },"
+case = "played any-fly-to-ceres 0 802"
+
+[[fault]]
 name = "sprite-budget-flight-wraps"
 rule = "game-sprite-budget/CappedDrawStopsWhenFull"
 responsibility = "played"
