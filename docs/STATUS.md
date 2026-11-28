@@ -825,9 +825,10 @@ boundary. A boundary's rule references do not make it a passing behaviour proof.
 Mapping queries never select or skip landing checks; the complete index remains required.
 
 Cache cuts are local to the named record row: W15 starts at cut 814 and compares cuts 815
-through 817 of `item-morph-ball`. Native seeds and records use native fixture coordinates:
-`audio/native-control` compares fixture cuts 0 through 183, and the Ceres tail record's case
-compares cuts 993 and 994 after its cut-992 origin. The report exposes
+and 816 of `item-morph-ball` and holds a boundary at 817, the Morph Ball's item cell (W3).
+Native seeds and records use native fixture coordinates: `audio/native-control` compares fixture
+cuts 0 through 183, and the Ceres tail record's case compares cuts 993 and 994 after its cut-992
+origin. The report exposes
 the index's lock path and source declarations; it supplies no movie-global offset conversion.
 
 ## Carried ordinary movement, appearance and camera
