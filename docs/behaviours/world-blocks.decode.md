@@ -144,7 +144,7 @@ Items (`$EED3`, `$EED7`..`$EFxx`) are W3's.
 
 | Quantity | RAM | Decode |
 | --- | --- | --- |
-| a cell's kind | level data `$7F:0002 + 2i`, bits 12-15 (block type) | 0 `Air`; 3, 4, 7 `ReactingAir` (special air, shootable air, bombable air); 5 `StandInAcross`; 8 `Solid`; Bh, Ch, Fh `Block` (special, shootable, bombable block); Dh `StandInDown`; others are other domains' kinds |
+| a cell's kind | level data `$7F:0002 + 2i`, bits 12-15 (block type) | every type is a kind of §9.1 (§The room's cells to her motion, RAM mapping); 3, 4, 7 (`TouchAir`, `ShotAir`, `BombAir`) are `ReactingAir`, Bh, Ch, Fh (`TouchBlock`, `ShotBlock`, `BombBlock`) `Block` |
 | a cell's mark | BTS `$7F:6402 + i` | through the class's table with the area `$079F` (§The importer's mapping, cells), and for special air with BTS 80h and up the inside table; a stand-in's reach is the BTS signed. An `Air` or `Solid` cell doesn't read its BTS; the decoder types it as the mark of the reaction running on it (its first cell by the family's class, the others as reaches) |
 | a cell's look | level data bits 0-9 (tile), 10 (x flip), 11 (y flip) | as is |
 | a place | PLM slot `x = 2 × place`, `$1C37,x` ≠ 0 | slot index ÷ 2 |
@@ -232,8 +232,8 @@ body), so a script never loops:
 **Patterns, by draw instruction.** A header word (bit 15 a column, else a row; low byte the count),
 that many level words, then either 0000h (the end) or a signed X and Y byte offset from the PLM's
 block for the next header. Each level word gives a cell: its offset, its look (bits 0-11), and what
-it becomes by its type: 0 `Air`; Bh, Ch, Fh `Block`; 5 `StandInAcross`; Dh `StandInDown`. No list
-of this spec draws another type.
+it becomes by its type: 0 `Air`; Bh `TouchBlock`, Ch `ShotBlock`, Fh `BombBlock`; 5
+`StandInAcross`; Dh `StandInDown`. No list of this spec draws another type.
 
 **Cells.** The importer types each cell's mark at the room's load, by its block type, after
 refusing a cell some asker of which reads past its table's end (§The importer's scan):
@@ -743,3 +743,14 @@ The tools are in `$TEMP/collab/world-blocks-1021-notes/tools` (`lean.py` reads a
   the baseline with a probe on any question past an edge, and declares any receipt change that
   `PastTheEdges` brings; the intro's rooms' memory past their rows is the platform's
   (`docs/LEGACY.md`, "Collision cells below the intro rooms' populated rows").
+
+**The vectors' migration to the room's kinds.** Round #1021 gave every reacting cell of the main
+vectors its specific kind (Jim's ruling on #1038 through the root): a cell named by a reaction
+takes its family's (crumble and speed `Touch`, bomb `Bomb`, shot, super missile and power bomb
+`Shot`), a cell marked `Nothing` its family's by what it is met as, a scroll cell `TouchAir`, an
+`Inert` cell `BombBlock` or `BombAir` (type Fh or 7, BTS 80h and up), another part's `ShotBlock`
+(a door's cap, type Ch), `TouchBlock` (met as crumble blocks: a station's access, Bh) or `TouchAir`
+(a plant, 3). A remembered kind and an invented pattern's block take their reaction's family. The
+migration renamed 251 cell kinds, 55 remembered kinds and 6 pattern cells; mapping each kind back
+to `Block` or `ReactingAir` gives the file as it was, vector for vector (`migrate_check.py`).
+

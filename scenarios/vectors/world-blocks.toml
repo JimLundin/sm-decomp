@@ -12,10 +12,12 @@
 #   queue_limit }, { show = [[dx, dy, becomes, look], ...], frames (1 to 32,767) },
 #   { regrow = true },
 #   { end = true }; regrow and end are always true, and a reader refuses false. A pattern cell's
-#   becomes is "Air", "Block" (a reacting block, whatever the cell was), "StandInAcross" or
-#   "StandInDown". A pattern's split into lines (spec §2) decides only what reaches the screen,
-#   which the drawing vectors at the end give as lines directly, so a show here lists its
-#   cells in order. The names are the vectors'
+#   becomes is "Air", "BombBlock", "ShotBlock" or "TouchBlock" (that reacting block, whatever
+#   the cell was), "StandInAcross" or "StandInDown"; these vectors' reactions write their own
+#   family's block (a crumble or speed block's TouchBlock, a bomb block's BombBlock, a shot,
+#   super missile or power bomb block's ShotBlock). A pattern's split into lines (spec §2)
+#   decides only what reaches the screen, which the drawing vectors at the end give as lines
+#   directly, so a show here lists its cells in order. The names are the vectors'
 #   own; the model reads them only as the marks that name them, and every reaction a cell or a
 #   place names is one of these tables (a reader refuses any other name, as the room's loading
 #   refuses a mark that names no reaction). The set covers every family, step, pattern cell,
@@ -63,8 +65,12 @@
 #   marked_nothing.crumble = { touch = { when = "Any" }, hits = [{ by = ["Bomb", "PowerBomb"],
 #     on = "Block" }] };
 #   marked_nothing.shot = { touch = "ByBody", hits = [{ by = EVERY, on = "Both" }] }.
-# - A cell: at = [x, y] in cells; kind ("Air", "Block", "ReactingAir", "Solid", "StandInAcross",
-#   "StandInDown"); look ("310", the picture's index in hex, ":x", ":y" or ":xy" when flipped);
+# - A cell: at = [x, y] in cells; kind (one of spec §9.1's kinds: a reacting block is
+#   "BombBlock", "ShotBlock" or "TouchBlock", reacting air "BombAir", "ShotAir" or "TouchAir"; a
+#   cell's kind is its mark's family's, a scroll cell's TouchAir, an Inert cell's BombBlock or
+#   BombAir, another part's a ShotBlock (a door's cap), a TouchBlock (met as crumble blocks: a
+#   station's access) or TouchAir); look ("310", the picture's index in hex, ":x", ":y" or ":xy"
+#   when flipped);
 #   reaction (a reaction's name, one of the [reaction.*] tables above), mark ("Nothing", "Scroll",
 #   "Inert" or "Other", for a mark that isn't a reaction; with met_as = "Bomb", "Crumble" or "Shot"
 #   for "Nothing", and met_as = "Crumble" for an "Other" that the hits of marked_nothing.crumble
@@ -74,10 +80,11 @@
 #   wherever it is known, the kinds that don't read it included; the model must keep it.
 # - places: the running reactions, each { place, reaction, script, cell, next (the index of its
 #   next step in the script, from 0), wait (the frames it still waits, 1 to 32,767), remembers
-#   (what it grows back as: "Block" or "ReactingAir"; given for every running reaction whose
-#   script has a Regrow step, before and after that step, and for no other) }, or a scroll
-#   reaction { place, scroll = [{ screen = [x, y], becomes }], cell, touched (true while a touch
-#   waits for the run) }. Places not listed are free.
+#   (what it grows back as, the reacting kind its cell had when it started: "BombBlock",
+#   "ShotBlock", "TouchBlock", "BombAir", "ShotAir" or "TouchAir"; given for every running
+#   reaction whose script has a Regrow step, before and after that step, and for no other) }, or
+#   a scroll reaction { place, scroll = [{ screen = [x, y], becomes }], cell, touched (true while
+#   a touch waits for the run) }. Places not listed are free.
 # - other_parts: places held by reactions of the domain's other parts (the doors' caps, ...) and
 #   by W3's items: they take places and do nothing else here.
 # - held_until_run: places held until the next run that isn't paused (a scroll cell's or a cell
@@ -159,7 +166,7 @@ broken = [
   { end = true },
 ]
 revealed = [
-  { show = [[0, 0, "Block", "310"]], frames = 1 },
+  { show = [[0, 0, "TouchBlock", "310"]], frames = 1 },
   { end = true },
 ]
 
@@ -170,11 +177,11 @@ first_wait = 2
 broken = [
   { sound = "Crack", queue_limit = 2 },
   { show = [[0, 0, "Air", "321"], [1, 0, "Air", "321:x"]], frames = 4 },
-  { show = [[0, 0, "Block", "320"], [1, 0, "StandInAcross", "320:x"]], frames = 6 },
+  { show = [[0, 0, "TouchBlock", "320"], [1, 0, "StandInAcross", "320:x"]], frames = 6 },
   { end = true },
 ]
 revealed = [
-  { show = [[0, 0, "Block", "320"], [1, 0, "StandInAcross", "320:x"]], frames = 1 },
+  { show = [[0, 0, "TouchBlock", "320"], [1, 0, "StandInAcross", "320:x"]], frames = 1 },
   { end = true },
 ]
 
@@ -188,7 +195,7 @@ broken = [
   { end = true },
 ]
 revealed = [
-  { show = [[0, 0, "Block", "370"], [0, 1, "StandInDown", "370:y"]], frames = 1 },
+  { show = [[0, 0, "ShotBlock", "370"], [0, 1, "StandInDown", "370:y"]], frames = 1 },
   { end = true },
 ]
 
@@ -225,7 +232,7 @@ broken = [
   { end = true },
 ]
 revealed = [
-  { show = [[0, 0, "Block", "330"]], frames = 1 },
+  { show = [[0, 0, "TouchBlock", "330"]], frames = 1 },
   { end = true },
 ]
 
@@ -240,7 +247,7 @@ broken = [
   { end = true },
 ]
 revealed = [
-  { show = [[0, 0, "Block", "360"]], frames = 1 },
+  { show = [[0, 0, "ShotBlock", "360"]], frames = 1 },
   { end = true },
 ]
 
@@ -253,7 +260,7 @@ source = "constructed"
 entries = ["Places", "CrumbleBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3A0", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "3A0", reaction = "crumble" },
 ]
 places = [
 ]
@@ -265,7 +272,7 @@ cells = [
   { at = [4, 7], kind = "Solid", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 37, reaction = "crumble", script = "broken", cell = [4, 7], next = 0, wait = 2, remembers = "Block" },
+  { place = 37, reaction = "crumble", script = "broken", cell = [4, 7], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 other_parts = [39, 38]
 answers = ["Solid"]
@@ -279,8 +286,8 @@ source = "constructed"
 entries = ["Places", "CrumbleBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
-  { at = [5, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
+  { at = [5, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -296,8 +303,8 @@ cells = [
   { at = [5, 7], kind = "Solid", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 38, reaction = "crumble", script = "broken", cell = [5, 7], next = 0, wait = 2, remembers = "Block" },
-  { place = 37, reaction = "crumble", script = "broken", cell = [4, 7], next = 0, wait = 2, remembers = "Block" },
+  { place = 38, reaction = "crumble", script = "broken", cell = [5, 7], next = 0, wait = 2, remembers = "TouchBlock" },
+  { place = 37, reaction = "crumble", script = "broken", cell = [4, 7], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 other_parts = [39]
 answers = ["Solid", "Solid"]
@@ -311,7 +318,7 @@ source = "constructed"
 entries = ["Places", "FullPlacesLetHerThrough", "AnswersToHerMotion"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -320,7 +327,7 @@ other_parts = [39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 2
 requests = [{ touch = [4, 7], way = "Down" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -336,7 +343,7 @@ source = "constructed"
 entries = ["FullPlacesLetHerThrough"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -345,7 +352,7 @@ other_parts = [39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 2
 requests = [{ touch = [4, 7], way = "Right" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -361,7 +368,7 @@ source = "constructed"
 entries = ["FullPlacesLetHerThrough"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "330", reaction = "speed" },
+  { at = [4, 7], kind = "TouchBlock", look = "330", reaction = "speed" },
 ]
 places = [
 ]
@@ -370,7 +377,7 @@ other_parts = [39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 2
 requests = [{ touch = [4, 7], way = "Right" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "330", reaction = "speed" },
+  { at = [4, 7], kind = "TouchBlock", look = "330", reaction = "speed" },
 ]
 places = [
 ]
@@ -386,7 +393,7 @@ source = "constructed"
 entries = ["Places", "ShotBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "350", reaction = "shot" },
+  { at = [4, 7], kind = "ShotBlock", look = "350", reaction = "shot" },
 ]
 places = [
 ]
@@ -395,7 +402,7 @@ other_parts = [39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 2
 requests = [{ hit = [4, 7], by = "Beam" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "350", reaction = "shot" },
+  { at = [4, 7], kind = "ShotBlock", look = "350", reaction = "shot" },
 ]
 places = [
 ]
@@ -410,8 +417,8 @@ source = "constructed"
 entries = ["Places", "FullPlacesLetHerThrough"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
-  { at = [5, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
+  { at = [5, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -424,10 +431,10 @@ requests = [
 [vector.after]
 cells = [
   { at = [4, 7], kind = "Solid", look = "310", reaction = "crumble" },
-  { at = [5, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [5, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 3, reaction = "crumble", script = "broken", cell = [4, 7], next = 0, wait = 2, remembers = "Block" },
+  { place = 3, reaction = "crumble", script = "broken", cell = [4, 7], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 other_parts = [39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 2, 1, 0]
 answers = ["Solid", "Air"]
@@ -441,8 +448,8 @@ source = "constructed"
 entries = ["Places", "CrumbleBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
-  { at = [5, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
+  { at = [5, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -453,11 +460,11 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
   { at = [5, 7], kind = "Solid", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 39, reaction = "crumble", script = "broken", cell = [5, 7], next = 0, wait = 2, remembers = "Block" },
+  { place = 39, reaction = "crumble", script = "broken", cell = [5, 7], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 answers = ["Solid", "Solid"]
 written = []
@@ -474,8 +481,8 @@ cells = [
   { at = [5, 7], kind = "Air", look = "311", reaction = "crumble" },
 ]
 places = [
-  { place = 30, reaction = "crumble", script = "broken", cell = [5, 7], next = 2, wait = 1, remembers = "Block" },
-  { place = 20, reaction = "crumble", script = "broken", cell = [4, 7], next = 2, wait = 1, remembers = "Block" },
+  { place = 30, reaction = "crumble", script = "broken", cell = [5, 7], next = 2, wait = 1, remembers = "TouchBlock" },
+  { place = 20, reaction = "crumble", script = "broken", cell = [4, 7], next = 2, wait = 1, remembers = "TouchBlock" },
 ]
 [vector.after]
 cells = [
@@ -483,8 +490,8 @@ cells = [
   { at = [5, 7], kind = "Air", look = "312:x", reaction = "crumble" },
 ]
 places = [
-  { place = 30, reaction = "crumble", script = "broken", cell = [5, 7], next = 3, wait = 2, remembers = "Block" },
-  { place = 20, reaction = "crumble", script = "broken", cell = [4, 7], next = 3, wait = 2, remembers = "Block" },
+  { place = 30, reaction = "crumble", script = "broken", cell = [5, 7], next = 3, wait = 2, remembers = "TouchBlock" },
+  { place = 20, reaction = "crumble", script = "broken", cell = [4, 7], next = 3, wait = 2, remembers = "TouchBlock" },
 ]
 written = [[5, 7], [4, 7]]
 sounds = []
@@ -499,14 +506,14 @@ cells = [
   { at = [4, 7], kind = "Air", look = "311", reaction = "crumble" },
 ]
 places = [
-  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 2, wait = 5, remembers = "Block" },
+  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 2, wait = 5, remembers = "TouchBlock" },
 ]
 [vector.after]
 cells = [
   { at = [4, 7], kind = "Air", look = "311", reaction = "crumble" },
 ]
 places = [
-  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 2, wait = 4, remembers = "Block" },
+  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 2, wait = 4, remembers = "TouchBlock" },
 ]
 written = []
 sounds = []
@@ -521,14 +528,14 @@ cells = [
   { at = [4, 7], kind = "Solid", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 0, wait = 1, remembers = "Block" },
+  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 0, wait = 1, remembers = "TouchBlock" },
 ]
 [vector.after]
 cells = [
   { at = [4, 7], kind = "Air", look = "311", reaction = "crumble" },
 ]
 places = [
-  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 2, wait = 5, remembers = "Block" },
+  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 2, wait = 5, remembers = "TouchBlock" },
 ]
 written = [[4, 7]]
 sounds = [{ sound = "Crack", queue_limit = 2 }]
@@ -540,7 +547,7 @@ source = "constructed"
 entries = ["TheScriptsRun", "Places"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "320", reaction = "crumble-wide" },
+  { at = [4, 7], kind = "TouchBlock", look = "320", reaction = "crumble-wide" },
   { at = [5, 7], kind = "StandInAcross", look = "320:x", reach = -1 },
 ]
 places = [
@@ -548,7 +555,7 @@ places = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "320", reaction = "crumble-wide" },
+  { at = [4, 7], kind = "TouchBlock", look = "320", reaction = "crumble-wide" },
   { at = [5, 7], kind = "StandInAcross", look = "320:x", reach = -1 },
 ]
 places = [
@@ -571,7 +578,7 @@ places = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "320", reaction = "crumble-wide" },
+  { at = [4, 7], kind = "TouchBlock", look = "320", reaction = "crumble-wide" },
   { at = [5, 7], kind = "StandInAcross", look = "320:x", reach = -1 },
 ]
 places = [
@@ -614,14 +621,14 @@ cells = [
   { at = [4, 7], kind = "Air", look = "312:x", reaction = "crumble" },
 ]
 places = [
-  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 3, wait = 1, remembers = "ReactingAir" },
+  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 3, wait = 1, remembers = "TouchAir" },
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchAir", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 4, wait = 1, remembers = "ReactingAir" },
+  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 4, wait = 1, remembers = "TouchAir" },
 ]
 written = [[4, 7]]
 sounds = []
@@ -633,14 +640,14 @@ source = "constructed"
 entries = ["Regrowing", "Places"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 4, wait = 1, remembers = "Block" },
+  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 4, wait = 1, remembers = "TouchBlock" },
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -654,10 +661,10 @@ source = "constructed"
 entries = ["Regrowing", "CrumbleBlocks", "Places"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 4, wait = 1, remembers = "Block" },
+  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 4, wait = 1, remembers = "TouchBlock" },
 ]
 [vector.frame]
 requests = [{ touch = [4, 7], way = "Down" }]
@@ -666,7 +673,7 @@ cells = [
   { at = [4, 7], kind = "Solid", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 38, reaction = "crumble", script = "broken", cell = [4, 7], next = 0, wait = 2, remembers = "Block" },
+  { place = 38, reaction = "crumble", script = "broken", cell = [4, 7], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 answers = ["Solid"]
 written = []
@@ -688,7 +695,7 @@ screens = ["OCC", "OOO"]
 placements = [{ scroll = [{ screen = [1, 0], becomes = "Open" }], cell = [4, 7] }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }], cell = [4, 7] },
@@ -712,7 +719,7 @@ screens = ["OCC", "OOO"]
 placements = [{ stand_in = "Across", reach = -1, cell = [5, 7] }, { scroll = [{ screen = [1, 0], becomes = "Open" }], cell = [4, 7] }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
   { at = [5, 7], kind = "StandInAcross", look = "3B0", reach = -1 },
 ]
 places = [
@@ -736,7 +743,7 @@ screens = ["OCC", "OOO"]
 placements = [{ other = true }, { scroll = [{ screen = [1, 0], becomes = "Open" }], cell = [4, 7] }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 38, scroll = [{ screen = [1, 0], becomes = "Open" }], cell = [4, 7] },
@@ -751,7 +758,7 @@ source = "constructed"
 entries = ["RoomStart", "ScrollCells"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3C0", mark = "Nothing", met_as = "Crumble", inside = "HoldsPlace" },
+  { at = [4, 7], kind = "TouchAir", look = "3C0", mark = "Nothing", met_as = "Crumble", inside = "HoldsPlace" },
 ]
 places = [
 ]
@@ -760,7 +767,7 @@ screens = ["OCC", "OOO"]
 placements = [{ scroll = [{ screen = [1, 0], becomes = "Open" }], cell = [4, 7] }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3C0", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3C0", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }], cell = [4, 7] },
@@ -794,8 +801,8 @@ source = "constructed"
 entries = ["ScrollCells", "AnswersToHerMotion"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
-  { at = [5, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
+  { at = [5, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7] },
@@ -806,8 +813,8 @@ screens = ["OCC", "OOO"]
 requests = [{ touch = [4, 7], way = "Right" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
-  { at = [5, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
+  { at = [5, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7] },
@@ -825,8 +832,8 @@ source = "constructed"
 entries = ["ScrollCells"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
-  { at = [5, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
+  { at = [5, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7] },
@@ -837,8 +844,8 @@ screens = ["OCC", "OOO"]
 requests = [{ touch = [4, 7], way = "Look" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
-  { at = [5, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
+  { at = [5, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7] },
@@ -856,8 +863,8 @@ source = "constructed"
 entries = ["ScrollCells"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
-  { at = [5, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
+  { at = [5, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7] },
@@ -868,8 +875,8 @@ screens = ["OCC", "OOO"]
 requests = [{ inside = [4, 7], point = "Centre" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
-  { at = [5, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
+  { at = [5, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7] },
@@ -886,8 +893,8 @@ source = "constructed"
 entries = ["ScrollCells"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
-  { at = [5, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
+  { at = [5, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7] },
@@ -901,8 +908,8 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
-  { at = [5, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
+  { at = [5, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7] },
@@ -919,8 +926,8 @@ source = "constructed"
 entries = ["ScrollCells"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
-  { at = [5, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
+  { at = [5, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7] },
@@ -934,8 +941,8 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
-  { at = [5, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
+  { at = [5, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7] },
@@ -953,8 +960,8 @@ source = "constructed"
 entries = ["ScrollCells"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
-  { at = [5, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
+  { at = [5, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7] },
@@ -968,8 +975,8 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
-  { at = [5, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
+  { at = [5, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7] },
@@ -987,7 +994,7 @@ source = "constructed"
 entries = ["ScrollCells"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Short" }, { screen = [2, 0], becomes = "Open" }, { screen = [1, 0], becomes = "Open" }], cell = [4, 7] },
@@ -997,7 +1004,7 @@ screens = ["OCC", "OOO"]
 requests = [{ touch = [4, 7], way = "Right" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Short" }, { screen = [2, 0], becomes = "Open" }, { screen = [1, 0], becomes = "Open" }], cell = [4, 7] },
@@ -1014,8 +1021,8 @@ source = "constructed"
 entries = ["ScrollCells", "Places"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
-  { at = [4, 8], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 8], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7] },
@@ -1028,12 +1035,12 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
   { at = [4, 8], kind = "Solid", look = "310", reaction = "crumble" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7] },
-  { place = 37, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "Block" },
+  { place = 37, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 screens = ["OOS", "OOO"]
 answers = ["Solid"]
@@ -1047,7 +1054,7 @@ source = "constructed"
 entries = ["ScrollCells", "Places"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7] },
@@ -1058,7 +1065,7 @@ screens = ["OCC", "OOO"]
 requests = [{ touch = [4, 7], way = "Right" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7] },
@@ -1076,7 +1083,7 @@ source = "constructed"
 entries = ["CrumbleBlocks", "AnswersToHerMotion"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -1084,7 +1091,7 @@ places = [
 requests = [{ touch = [4, 7], way = "Right" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -1099,7 +1106,7 @@ source = "constructed"
 entries = ["CrumbleBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -1107,7 +1114,7 @@ places = [
 requests = [{ touch = [4, 7], way = "Up" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -1122,7 +1129,7 @@ source = "constructed"
 entries = ["CrumbleBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -1130,7 +1137,7 @@ places = [
 requests = [{ touch = [4, 7], way = "Look" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -1145,7 +1152,7 @@ source = "constructed"
 entries = ["CrumbleBlocks", "AnswersToHerMotion"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3A0", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchAir", look = "3A0", reaction = "crumble" },
 ]
 places = [
 ]
@@ -1156,7 +1163,7 @@ cells = [
   { at = [4, 7], kind = "Air", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 0, wait = 2, remembers = "ReactingAir" },
+  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 0, wait = 2, remembers = "TouchAir" },
 ]
 answers = ["Air"]
 written = []
@@ -1169,7 +1176,7 @@ source = "constructed"
 entries = ["CrumbleBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3A0", reaction = "crumble-wide" },
+  { at = [4, 7], kind = "TouchBlock", look = "3A0", reaction = "crumble-wide" },
   { at = [5, 7], kind = "StandInAcross", look = "3A1", reach = -1 },
 ]
 places = [
@@ -1195,7 +1202,7 @@ source = "constructed"
 entries = ["CrumbleBlocks", "Places"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -1209,7 +1216,7 @@ cells = [
   { at = [4, 7], kind = "Solid", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 0, wait = 2, remembers = "Block" },
+  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 answers = ["Solid", "Solid"]
 written = []
@@ -1222,7 +1229,7 @@ source = "constructed"
 entries = ["SpeedBlocks", "AnswersToHerMotion", "Sounds"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3A1:x", reaction = "speed" },
+  { at = [4, 7], kind = "TouchBlock", look = "3A1:x", reaction = "speed" },
 ]
 places = [
 ]
@@ -1234,7 +1241,7 @@ cells = [
   { at = [4, 7], kind = "Air", look = "331", reaction = "speed" },
 ]
 places = [
-  { place = 39, reaction = "speed", script = "broken", cell = [4, 7], next = 2, wait = 2, remembers = "Block" },
+  { place = 39, reaction = "speed", script = "broken", cell = [4, 7], next = 2, wait = 2, remembers = "TouchBlock" },
 ]
 answers = ["Air"]
 written = [[4, 7]]
@@ -1247,7 +1254,7 @@ source = "constructed"
 entries = ["SpeedBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "330", reaction = "speed" },
+  { at = [4, 7], kind = "TouchBlock", look = "330", reaction = "speed" },
 ]
 places = [
 ]
@@ -1259,7 +1266,7 @@ cells = [
   { at = [4, 7], kind = "Air", look = "331", reaction = "speed" },
 ]
 places = [
-  { place = 39, reaction = "speed", script = "broken", cell = [4, 7], next = 2, wait = 2, remembers = "Block" },
+  { place = 39, reaction = "speed", script = "broken", cell = [4, 7], next = 2, wait = 2, remembers = "TouchBlock" },
 ]
 answers = ["Air"]
 written = [[4, 7]]
@@ -1272,7 +1279,7 @@ source = "constructed"
 entries = ["SpeedBlocks", "AnswersToHerMotion"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "330", reaction = "speed" },
+  { at = [4, 7], kind = "TouchBlock", look = "330", reaction = "speed" },
 ]
 places = [
 ]
@@ -1280,7 +1287,7 @@ places = [
 requests = [{ touch = [4, 7], way = "Right" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "330", reaction = "speed" },
+  { at = [4, 7], kind = "TouchBlock", look = "330", reaction = "speed" },
 ]
 places = [
 ]
@@ -1295,7 +1302,7 @@ source = "constructed"
 entries = ["SpeedBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "330", reaction = "speed" },
+  { at = [4, 7], kind = "TouchBlock", look = "330", reaction = "speed" },
 ]
 places = [
 ]
@@ -1307,7 +1314,7 @@ cells = [
   { at = [4, 7], kind = "Air", look = "331", reaction = "speed" },
 ]
 places = [
-  { place = 39, reaction = "speed", script = "broken", cell = [4, 7], next = 2, wait = 2, remembers = "Block" },
+  { place = 39, reaction = "speed", script = "broken", cell = [4, 7], next = 2, wait = 2, remembers = "TouchBlock" },
 ]
 answers = ["Air"]
 written = [[4, 7]]
@@ -1320,7 +1327,7 @@ source = "constructed"
 entries = ["SpeedBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "330", reaction = "speed" },
+  { at = [4, 7], kind = "TouchBlock", look = "330", reaction = "speed" },
 ]
 places = [
 ]
@@ -1329,7 +1336,7 @@ she = { screw_attacking = true }
 requests = [{ touch = [4, 7], way = "Right" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "330", reaction = "speed" },
+  { at = [4, 7], kind = "TouchBlock", look = "330", reaction = "speed" },
 ]
 places = [
 ]
@@ -1344,7 +1351,7 @@ source = "constructed"
 entries = ["BombBlocks", "AnswersToHerMotion", "Sounds"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "340", reaction = "bomb" },
+  { at = [4, 7], kind = "BombBlock", look = "340", reaction = "bomb" },
 ]
 places = [
 ]
@@ -1356,7 +1363,7 @@ cells = [
   { at = [4, 7], kind = "Air", look = "341", reaction = "bomb" },
 ]
 places = [
-  { place = 39, reaction = "bomb", script = "touched", cell = [4, 7], next = 2, wait = 3, remembers = "Block" },
+  { place = 39, reaction = "bomb", script = "touched", cell = [4, 7], next = 2, wait = 3, remembers = "BombBlock" },
 ]
 answers = ["Air"]
 written = [[4, 7]]
@@ -1369,7 +1376,7 @@ source = "constructed"
 entries = ["BombBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "340", reaction = "bomb" },
+  { at = [4, 7], kind = "BombBlock", look = "340", reaction = "bomb" },
 ]
 places = [
 ]
@@ -1381,7 +1388,7 @@ cells = [
   { at = [4, 7], kind = "Air", look = "341", reaction = "bomb" },
 ]
 places = [
-  { place = 39, reaction = "bomb", script = "touched", cell = [4, 7], next = 2, wait = 3, remembers = "Block" },
+  { place = 39, reaction = "bomb", script = "touched", cell = [4, 7], next = 2, wait = 3, remembers = "BombBlock" },
 ]
 answers = ["Air"]
 written = [[4, 7]]
@@ -1394,7 +1401,7 @@ source = "constructed"
 entries = ["BombBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "340", reaction = "bomb" },
+  { at = [4, 7], kind = "BombBlock", look = "340", reaction = "bomb" },
 ]
 places = [
 ]
@@ -1406,7 +1413,7 @@ cells = [
   { at = [4, 7], kind = "Air", look = "341", reaction = "bomb" },
 ]
 places = [
-  { place = 39, reaction = "bomb", script = "touched", cell = [4, 7], next = 2, wait = 3, remembers = "Block" },
+  { place = 39, reaction = "bomb", script = "touched", cell = [4, 7], next = 2, wait = 3, remembers = "BombBlock" },
 ]
 answers = ["Air"]
 written = [[4, 7]]
@@ -1419,7 +1426,7 @@ source = "constructed"
 entries = ["BombBlocks", "AnswersToHerMotion"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "340", reaction = "bomb" },
+  { at = [4, 7], kind = "BombBlock", look = "340", reaction = "bomb" },
 ]
 places = [
 ]
@@ -1427,7 +1434,7 @@ places = [
 requests = [{ touch = [4, 7], way = "Right" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "340", reaction = "bomb" },
+  { at = [4, 7], kind = "BombBlock", look = "340", reaction = "bomb" },
 ]
 places = [
 ]
@@ -1442,7 +1449,7 @@ source = "constructed"
 entries = ["BombBlocks", "AnswersToHerMotion"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "340", reaction = "bomb" },
+  { at = [4, 7], kind = "BombAir", look = "340", reaction = "bomb" },
 ]
 places = [
 ]
@@ -1450,7 +1457,7 @@ places = [
 requests = [{ touch = [4, 7], way = "Right" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "340", reaction = "bomb" },
+  { at = [4, 7], kind = "BombAir", look = "340", reaction = "bomb" },
 ]
 places = [
 ]
@@ -1465,7 +1472,7 @@ source = "constructed"
 entries = ["BombBlocks", "Sounds"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3A0", reaction = "bomb" },
+  { at = [4, 7], kind = "BombBlock", look = "3A0", reaction = "bomb" },
 ]
 places = [
 ]
@@ -1476,7 +1483,7 @@ cells = [
   { at = [4, 7], kind = "Air", look = "342", reaction = "bomb" },
 ]
 places = [
-  { place = 39, reaction = "bomb", script = "broken", cell = [4, 7], next = 2, wait = 4, remembers = "Block" },
+  { place = 39, reaction = "bomb", script = "broken", cell = [4, 7], next = 2, wait = 4, remembers = "BombBlock" },
 ]
 written = [[4, 7]]
 sounds = []
@@ -1488,7 +1495,7 @@ source = "constructed"
 entries = ["BombBlocks", "Sounds"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "340", reaction = "bomb" },
+  { at = [4, 7], kind = "BombBlock", look = "340", reaction = "bomb" },
 ]
 places = [
 ]
@@ -1499,7 +1506,7 @@ cells = [
   { at = [4, 7], kind = "Air", look = "342", reaction = "bomb" },
 ]
 places = [
-  { place = 39, reaction = "bomb", script = "broken", cell = [4, 7], next = 2, wait = 4, remembers = "Block" },
+  { place = 39, reaction = "bomb", script = "broken", cell = [4, 7], next = 2, wait = 4, remembers = "BombBlock" },
 ]
 written = [[4, 7]]
 sounds = [{ sound = "Crack", queue_limit = 2 }]
@@ -1511,7 +1518,7 @@ source = "constructed"
 entries = ["BombBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "340", reaction = "bomb" },
+  { at = [4, 7], kind = "BombBlock", look = "340", reaction = "bomb" },
 ]
 places = [
 ]
@@ -1523,7 +1530,7 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "340", reaction = "bomb" },
+  { at = [4, 7], kind = "BombBlock", look = "340", reaction = "bomb" },
 ]
 places = [
 ]
@@ -1537,7 +1544,7 @@ source = "constructed"
 entries = ["ShotBlocks", "Sounds"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3A1:y", reaction = "shot-back" },
+  { at = [4, 7], kind = "ShotBlock", look = "3A1:y", reaction = "shot-back" },
 ]
 places = [
 ]
@@ -1548,7 +1555,7 @@ cells = [
   { at = [4, 7], kind = "Air", look = "35D", reaction = "shot-back" },
 ]
 places = [
-  { place = 39, reaction = "shot-back", script = "broken", cell = [4, 7], next = 2, wait = 6, remembers = "Block" },
+  { place = 39, reaction = "shot-back", script = "broken", cell = [4, 7], next = 2, wait = 6, remembers = "ShotBlock" },
 ]
 written = [[4, 7]]
 sounds = [{ sound = "Pop", queue_limit = 4 }]
@@ -1560,7 +1567,7 @@ source = "constructed"
 entries = ["ShotBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3A1:y", reaction = "shot" },
+  { at = [4, 7], kind = "ShotBlock", look = "3A1:y", reaction = "shot" },
 ]
 places = [
 ]
@@ -1583,7 +1590,7 @@ source = "constructed"
 entries = ["ShotBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", reaction = "shot" },
+  { at = [4, 7], kind = "ShotAir", look = "3FF", reaction = "shot" },
 ]
 places = [
 ]
@@ -1606,7 +1613,7 @@ source = "constructed"
 entries = ["ShotBlocks", "AnswersToHerMotion"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "350", reaction = "shot" },
+  { at = [4, 7], kind = "ShotBlock", look = "350", reaction = "shot" },
 ]
 places = [
 ]
@@ -1614,7 +1621,7 @@ places = [
 requests = [{ touch = [4, 7], way = "Right" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "350", reaction = "shot" },
+  { at = [4, 7], kind = "ShotBlock", look = "350", reaction = "shot" },
 ]
 places = [
 ]
@@ -1629,9 +1636,9 @@ source = "constructed"
 entries = ["AnswersToHerMotion", "ShotBlocks", "SuperMissileBlocks", "PowerBombBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "350", reaction = "shot" },
-  { at = [5, 7], kind = "Block", look = "360", reaction = "super" },
-  { at = [4, 8], kind = "Block", look = "370", reaction = "power-bomb" },
+  { at = [4, 7], kind = "ShotBlock", look = "350", reaction = "shot" },
+  { at = [5, 7], kind = "ShotBlock", look = "360", reaction = "super" },
+  { at = [4, 8], kind = "ShotBlock", look = "370", reaction = "power-bomb" },
   { at = [4, 9], kind = "StandInDown", look = "370:y", reach = -1 },
 ]
 places = [
@@ -1645,9 +1652,9 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "350", reaction = "shot" },
-  { at = [5, 7], kind = "Block", look = "360", reaction = "super" },
-  { at = [4, 8], kind = "Block", look = "370", reaction = "power-bomb" },
+  { at = [4, 7], kind = "ShotBlock", look = "350", reaction = "shot" },
+  { at = [5, 7], kind = "ShotBlock", look = "360", reaction = "super" },
+  { at = [4, 8], kind = "ShotBlock", look = "370", reaction = "power-bomb" },
   { at = [4, 9], kind = "StandInDown", look = "370:y", reach = -1 },
 ]
 places = [
@@ -1663,9 +1670,9 @@ source = "constructed"
 entries = ["AnswersToHerMotion", "FullPlacesLetHerThrough"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "350", reaction = "shot" },
-  { at = [5, 7], kind = "Block", look = "360", reaction = "super" },
-  { at = [4, 8], kind = "Block", look = "370", reaction = "power-bomb" },
+  { at = [4, 7], kind = "ShotBlock", look = "350", reaction = "shot" },
+  { at = [5, 7], kind = "ShotBlock", look = "360", reaction = "super" },
+  { at = [4, 8], kind = "ShotBlock", look = "370", reaction = "power-bomb" },
   { at = [4, 9], kind = "StandInDown", look = "370:y", reach = -1 },
 ]
 places = [
@@ -1679,9 +1686,9 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "350", reaction = "shot" },
-  { at = [5, 7], kind = "Block", look = "360", reaction = "super" },
-  { at = [4, 8], kind = "Block", look = "370", reaction = "power-bomb" },
+  { at = [4, 7], kind = "ShotBlock", look = "350", reaction = "shot" },
+  { at = [5, 7], kind = "ShotBlock", look = "360", reaction = "super" },
+  { at = [4, 8], kind = "ShotBlock", look = "370", reaction = "power-bomb" },
   { at = [4, 9], kind = "StandInDown", look = "370:y", reach = -1 },
 ]
 places = [
@@ -1698,7 +1705,7 @@ source = "constructed"
 entries = ["SuperMissileBlocks", "Sounds"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "360", reaction = "super" },
+  { at = [4, 7], kind = "ShotBlock", look = "360", reaction = "super" },
 ]
 places = [
 ]
@@ -1709,7 +1716,7 @@ cells = [
   { at = [4, 7], kind = "Air", look = "361", reaction = "super" },
 ]
 places = [
-  { place = 39, reaction = "super", script = "broken", cell = [4, 7], next = 2, wait = 3, remembers = "Block" },
+  { place = 39, reaction = "super", script = "broken", cell = [4, 7], next = 2, wait = 3, remembers = "ShotBlock" },
 ]
 written = [[4, 7]]
 sounds = [{ sound = "Pop", queue_limit = 4 }]
@@ -1721,7 +1728,7 @@ source = "constructed"
 entries = ["SuperMissileBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3A0", reaction = "super" },
+  { at = [4, 7], kind = "ShotAir", look = "3A0", reaction = "super" },
 ]
 places = [
 ]
@@ -1732,7 +1739,7 @@ cells = [
   { at = [4, 7], kind = "Air", look = "361", reaction = "super" },
 ]
 places = [
-  { place = 39, reaction = "super", script = "broken", cell = [4, 7], next = 2, wait = 3, remembers = "ReactingAir" },
+  { place = 39, reaction = "super", script = "broken", cell = [4, 7], next = 2, wait = 3, remembers = "ShotAir" },
 ]
 written = [[4, 7]]
 sounds = [{ sound = "Pop", queue_limit = 4 }]
@@ -1744,7 +1751,7 @@ source = "constructed"
 entries = ["SuperMissileBlocks", "BombsReveal"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3A0", reaction = "super" },
+  { at = [4, 7], kind = "ShotBlock", look = "3A0", reaction = "super" },
 ]
 places = [
 ]
@@ -1752,7 +1759,7 @@ places = [
 requests = [{ hit = [4, 7], by = "Bomb" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "360", reaction = "super" },
+  { at = [4, 7], kind = "ShotBlock", look = "360", reaction = "super" },
 ]
 places = [
   { place = 39, reaction = "super", script = "revealed", cell = [4, 7], next = 1, wait = 1 },
@@ -1767,7 +1774,7 @@ source = "constructed"
 entries = ["SuperMissileBlocks", "BombsReveal", "PatternCells"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3A0", reaction = "super" },
+  { at = [4, 7], kind = "ShotAir", look = "3A0", reaction = "super" },
 ]
 places = [
 ]
@@ -1775,7 +1782,7 @@ places = [
 requests = [{ hit = [4, 7], by = "Bomb" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "360", reaction = "super" },
+  { at = [4, 7], kind = "ShotBlock", look = "360", reaction = "super" },
 ]
 places = [
   { place = 39, reaction = "super", script = "revealed", cell = [4, 7], next = 1, wait = 1 },
@@ -1790,7 +1797,7 @@ source = "constructed"
 entries = ["SuperMissileBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "360", reaction = "super" },
+  { at = [4, 7], kind = "ShotBlock", look = "360", reaction = "super" },
 ]
 places = [
 ]
@@ -1802,7 +1809,7 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "360", reaction = "super" },
+  { at = [4, 7], kind = "ShotBlock", look = "360", reaction = "super" },
 ]
 places = [
 ]
@@ -1816,7 +1823,7 @@ source = "constructed"
 entries = ["PowerBombBlocks", "TheScriptsRun"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3A0", reaction = "power-bomb" },
+  { at = [4, 7], kind = "ShotBlock", look = "3A0", reaction = "power-bomb" },
   { at = [4, 8], kind = "StandInDown", look = "3A1", reach = -1 },
 ]
 places = [
@@ -1841,7 +1848,7 @@ source = "constructed"
 entries = ["PowerBombBlocks", "BombsReveal", "PatternCells"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3A0", reaction = "power-bomb" },
+  { at = [4, 7], kind = "ShotBlock", look = "3A0", reaction = "power-bomb" },
   { at = [4, 8], kind = "StandInDown", look = "3A1", reach = -1 },
 ]
 places = [
@@ -1850,7 +1857,7 @@ places = [
 requests = [{ hit = [4, 7], by = "Bomb" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "370", reaction = "power-bomb" },
+  { at = [4, 7], kind = "ShotBlock", look = "370", reaction = "power-bomb" },
   { at = [4, 8], kind = "StandInDown", look = "370:y", reach = -1 },
 ]
 places = [
@@ -1866,7 +1873,7 @@ source = "constructed"
 entries = ["PowerBombBlocks", "BombsReveal"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3A0", reaction = "power-bomb" },
+  { at = [4, 7], kind = "ShotAir", look = "3A0", reaction = "power-bomb" },
   { at = [4, 8], kind = "StandInDown", look = "3A1", reach = -1 },
 ]
 places = [
@@ -1875,7 +1882,7 @@ places = [
 requests = [{ hit = [4, 7], by = "Bomb" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "370", reaction = "power-bomb" },
+  { at = [4, 7], kind = "ShotBlock", look = "370", reaction = "power-bomb" },
   { at = [4, 8], kind = "StandInDown", look = "370:y", reach = -1 },
 ]
 places = [
@@ -1891,7 +1898,7 @@ source = "constructed"
 entries = ["PowerBombBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "370", reaction = "power-bomb" },
+  { at = [4, 7], kind = "ShotBlock", look = "370", reaction = "power-bomb" },
   { at = [4, 8], kind = "StandInDown", look = "370:y", reach = -1 },
 ]
 places = [
@@ -1900,7 +1907,7 @@ places = [
 requests = [{ hit = [4, 7], by = "SuperMissile" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "370", reaction = "power-bomb" },
+  { at = [4, 7], kind = "ShotBlock", look = "370", reaction = "power-bomb" },
   { at = [4, 8], kind = "StandInDown", look = "370:y", reach = -1 },
 ]
 places = [
@@ -1915,7 +1922,7 @@ source = "constructed"
 entries = ["BombsReveal", "TheScriptsRun"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3A0", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "3A0", reaction = "crumble" },
 ]
 places = [
 ]
@@ -1923,7 +1930,7 @@ places = [
 requests = [{ hit = [4, 7], by = "Bomb" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
   { place = 39, reaction = "crumble", script = "revealed", cell = [4, 7], next = 1, wait = 1 },
@@ -1938,7 +1945,7 @@ source = "constructed"
 entries = ["BombsReveal", "PatternCells"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3A0", reaction = "crumble-wide" },
+  { at = [4, 7], kind = "TouchBlock", look = "3A0", reaction = "crumble-wide" },
   { at = [5, 7], kind = "StandInAcross", look = "3A1", reach = -1 },
 ]
 places = [
@@ -1947,7 +1954,7 @@ places = [
 requests = [{ hit = [4, 7], by = "Bomb" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "320", reaction = "crumble-wide" },
+  { at = [4, 7], kind = "TouchBlock", look = "320", reaction = "crumble-wide" },
   { at = [5, 7], kind = "StandInAcross", look = "320:x", reach = -1 },
 ]
 places = [
@@ -1963,7 +1970,7 @@ source = "constructed"
 entries = ["BombsReveal"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3A0", reaction = "speed" },
+  { at = [4, 7], kind = "TouchBlock", look = "3A0", reaction = "speed" },
 ]
 places = [
 ]
@@ -1971,7 +1978,7 @@ places = [
 requests = [{ hit = [4, 7], by = "Bomb" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "330", reaction = "speed" },
+  { at = [4, 7], kind = "TouchBlock", look = "330", reaction = "speed" },
 ]
 places = [
   { place = 39, reaction = "speed", script = "revealed", cell = [4, 7], next = 1, wait = 1 },
@@ -1986,14 +1993,14 @@ source = "constructed"
 entries = ["BombsReveal", "Places"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
   { place = 39, reaction = "crumble", script = "revealed", cell = [4, 7], next = 1, wait = 1 },
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -2007,8 +2014,8 @@ source = "constructed"
 entries = ["BombsReveal", "SpeedBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3A0", reaction = "crumble" },
-  { at = [5, 7], kind = "Block", look = "3A0", reaction = "speed" },
+  { at = [4, 7], kind = "TouchBlock", look = "3A0", reaction = "crumble" },
+  { at = [5, 7], kind = "TouchBlock", look = "3A0", reaction = "speed" },
 ]
 places = [
 ]
@@ -2020,8 +2027,8 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3A0", reaction = "crumble" },
-  { at = [5, 7], kind = "Block", look = "3A0", reaction = "speed" },
+  { at = [4, 7], kind = "TouchBlock", look = "3A0", reaction = "crumble" },
+  { at = [5, 7], kind = "TouchBlock", look = "3A0", reaction = "speed" },
 ]
 places = [
 ]
@@ -2035,7 +2042,7 @@ source = "constructed"
 entries = ["SpeedBlocks", "BombsReveal"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3A0", reaction = "speed" },
+  { at = [4, 7], kind = "TouchBlock", look = "3A0", reaction = "speed" },
 ]
 places = [
 ]
@@ -2047,7 +2054,7 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3A0", reaction = "speed" },
+  { at = [4, 7], kind = "TouchBlock", look = "3A0", reaction = "speed" },
 ]
 places = [
 ]
@@ -2061,7 +2068,7 @@ source = "constructed"
 entries = ["BombsReveal"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3A0", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchAir", look = "3A0", reaction = "crumble" },
 ]
 places = [
 ]
@@ -2069,7 +2076,7 @@ places = [
 requests = [{ hit = [4, 7], by = "Bomb" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3A0", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchAir", look = "3A0", reaction = "crumble" },
 ]
 places = [
 ]
@@ -2083,7 +2090,7 @@ source = "constructed"
 entries = ["BombsReveal"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3A0", reaction = "speed" },
+  { at = [4, 7], kind = "TouchAir", look = "3A0", reaction = "speed" },
 ]
 places = [
 ]
@@ -2091,7 +2098,7 @@ places = [
 requests = [{ hit = [4, 7], by = "Bomb" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3A0", reaction = "speed" },
+  { at = [4, 7], kind = "TouchAir", look = "3A0", reaction = "speed" },
 ]
 places = [
 ]
@@ -2105,8 +2112,8 @@ source = "constructed"
 entries = ["BlocksMarkedNothing", "AnswersToHerMotion", "Places"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Crumble" },
-  { at = [4, 8], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "3C0", mark = "Nothing", met_as = "Crumble" },
+  { at = [4, 8], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -2117,11 +2124,11 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "3C0", mark = "Nothing", met_as = "Crumble" },
   { at = [4, 8], kind = "Solid", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 38, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "Block" },
+  { place = 38, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 answers = ["Air", "Solid"]
 written = []
@@ -2134,8 +2141,8 @@ source = "constructed"
 entries = ["BlocksMarkedNothing", "AnswersToHerMotion"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Bomb" },
-  { at = [4, 8], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "BombBlock", look = "3C0", mark = "Nothing", met_as = "Bomb" },
+  { at = [4, 8], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -2146,11 +2153,11 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Bomb" },
+  { at = [4, 7], kind = "BombBlock", look = "3C0", mark = "Nothing", met_as = "Bomb" },
   { at = [4, 8], kind = "Solid", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 38, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "Block" },
+  { place = 38, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 answers = ["Air", "Solid"]
 written = []
@@ -2163,8 +2170,8 @@ source = "constructed"
 entries = ["BlocksMarkedNothing", "AnswersToHerMotion"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Shot" },
-  { at = [4, 8], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "ShotBlock", look = "3C0", mark = "Nothing", met_as = "Shot" },
+  { at = [4, 8], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -2175,11 +2182,11 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Shot" },
+  { at = [4, 7], kind = "ShotBlock", look = "3C0", mark = "Nothing", met_as = "Shot" },
   { at = [4, 8], kind = "Solid", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 39, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "Block" },
+  { place = 39, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 answers = ["Solid", "Solid"]
 written = []
@@ -2192,8 +2199,8 @@ source = "constructed"
 entries = ["BlocksMarkedNothing", "Places"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Shot" },
-  { at = [5, 7], kind = "Block", look = "350", reaction = "shot" },
+  { at = [4, 7], kind = "ShotBlock", look = "3C0", mark = "Nothing", met_as = "Shot" },
+  { at = [5, 7], kind = "ShotBlock", look = "350", reaction = "shot" },
 ]
 places = [
 ]
@@ -2204,7 +2211,7 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Shot" },
+  { at = [4, 7], kind = "ShotBlock", look = "3C0", mark = "Nothing", met_as = "Shot" },
   { at = [5, 7], kind = "Solid", look = "350", reaction = "shot" },
 ]
 places = [
@@ -2220,8 +2227,8 @@ source = "constructed"
 entries = ["BlocksMarkedNothing", "Places"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Nothing", met_as = "Bomb" },
-  { at = [5, 7], kind = "Block", look = "350", reaction = "shot" },
+  { at = [4, 7], kind = "BombAir", look = "3FF", mark = "Nothing", met_as = "Bomb" },
+  { at = [5, 7], kind = "ShotBlock", look = "350", reaction = "shot" },
 ]
 places = [
 ]
@@ -2232,7 +2239,7 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Nothing", met_as = "Bomb" },
+  { at = [4, 7], kind = "BombAir", look = "3FF", mark = "Nothing", met_as = "Bomb" },
   { at = [5, 7], kind = "Solid", look = "350", reaction = "shot" },
 ]
 places = [
@@ -2248,8 +2255,8 @@ source = "constructed"
 entries = ["BlocksMarkedNothing", "Places"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Crumble" },
-  { at = [5, 7], kind = "Block", look = "350", reaction = "shot" },
+  { at = [4, 7], kind = "TouchBlock", look = "3C0", mark = "Nothing", met_as = "Crumble" },
+  { at = [5, 7], kind = "ShotBlock", look = "350", reaction = "shot" },
 ]
 places = [
 ]
@@ -2260,7 +2267,7 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "3C0", mark = "Nothing", met_as = "Crumble" },
   { at = [5, 7], kind = "Solid", look = "350", reaction = "shot" },
 ]
 places = [
@@ -2276,8 +2283,8 @@ source = "constructed"
 entries = ["BlocksMarkedNothing", "Places"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Crumble" },
-  { at = [5, 7], kind = "Block", look = "350", reaction = "shot" },
+  { at = [4, 7], kind = "TouchBlock", look = "3C0", mark = "Nothing", met_as = "Crumble" },
+  { at = [5, 7], kind = "ShotBlock", look = "350", reaction = "shot" },
 ]
 places = [
 ]
@@ -2288,7 +2295,7 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "3C0", mark = "Nothing", met_as = "Crumble" },
   { at = [5, 7], kind = "Solid", look = "350", reaction = "shot" },
 ]
 places = [
@@ -2304,8 +2311,8 @@ source = "constructed"
 entries = ["BlocksMarkedNothing", "Places"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Nothing", met_as = "Crumble" },
-  { at = [5, 7], kind = "Block", look = "350", reaction = "shot" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Nothing", met_as = "Crumble" },
+  { at = [5, 7], kind = "ShotBlock", look = "350", reaction = "shot" },
 ]
 places = [
 ]
@@ -2316,7 +2323,7 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Nothing", met_as = "Crumble" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Nothing", met_as = "Crumble" },
   { at = [5, 7], kind = "Solid", look = "350", reaction = "shot" },
 ]
 places = [
@@ -2332,7 +2339,7 @@ source = "constructed"
 entries = ["BlocksMarkedNothing", "Places"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Shot" },
+  { at = [4, 7], kind = "ShotBlock", look = "3C0", mark = "Nothing", met_as = "Shot" },
 ]
 places = [
 ]
@@ -2341,7 +2348,7 @@ other_parts = [39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 2
 requests = [{ hit = [4, 7], by = "Beam" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Shot" },
+  { at = [4, 7], kind = "ShotBlock", look = "3C0", mark = "Nothing", met_as = "Shot" },
 ]
 places = [
 ]
@@ -2356,12 +2363,12 @@ source = "constructed"
 entries = ["TheScriptsRun", "Places", "CrumbleBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
   { at = [5, 7], kind = "Air", look = "311", reaction = "crumble" },
-  { at = [4, 8], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Crumble" },
+  { at = [4, 8], kind = "TouchBlock", look = "3C0", mark = "Nothing", met_as = "Crumble" },
 ]
 places = [
-  { place = 30, reaction = "crumble", script = "broken", cell = [5, 7], next = 2, wait = 1, remembers = "Block" },
+  { place = 30, reaction = "crumble", script = "broken", cell = [5, 7], next = 2, wait = 1, remembers = "TouchBlock" },
 ]
 [vector.frame]
 requests = [
@@ -2373,11 +2380,11 @@ paused = true
 cells = [
   { at = [4, 7], kind = "Solid", look = "310", reaction = "crumble" },
   { at = [5, 7], kind = "Air", look = "311", reaction = "crumble" },
-  { at = [4, 8], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Crumble" },
+  { at = [4, 8], kind = "TouchBlock", look = "3C0", mark = "Nothing", met_as = "Crumble" },
 ]
 places = [
-  { place = 38, reaction = "crumble", script = "broken", cell = [4, 7], next = 0, wait = 3, remembers = "Block" },
-  { place = 30, reaction = "crumble", script = "broken", cell = [5, 7], next = 2, wait = 1, remembers = "Block" },
+  { place = 38, reaction = "crumble", script = "broken", cell = [4, 7], next = 0, wait = 3, remembers = "TouchBlock" },
+  { place = 30, reaction = "crumble", script = "broken", cell = [5, 7], next = 2, wait = 1, remembers = "TouchBlock" },
 ]
 held_until_run = [39]
 answers = ["Air", "Solid"]
@@ -2391,8 +2398,8 @@ source = "constructed"
 entries = ["Places", "CrumbleBlocks", "ShotBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "350", reaction = "shot" },
-  { at = [4, 8], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "ShotBlock", look = "350", reaction = "shot" },
+  { at = [4, 8], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -2408,7 +2415,7 @@ cells = [
 ]
 places = [
   { place = 39, reaction = "shot", script = "broken", cell = [4, 7], next = 0, wait = 1 },
-  { place = 38, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "Block" },
+  { place = 38, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 answers = ["Solid"]
 written = []
@@ -2421,10 +2428,10 @@ source = "constructed"
 entries = ["BlocksMarkedNothing", "Places"]
 [vector.before]
 cells = [
-  { at = [4, 6], kind = "ReactingAir", look = "3C0", mark = "Nothing", met_as = "Crumble", inside = "HoldsPlace" },
-  { at = [4, 7], kind = "ReactingAir", look = "3C0", mark = "Nothing", met_as = "Crumble" },
-  { at = [4, 8], kind = "ReactingAir", look = "3C0", mark = "Nothing", met_as = "Crumble", inside = "HoldsPlace" },
-  { at = [4, 9], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 6], kind = "TouchAir", look = "3C0", mark = "Nothing", met_as = "Crumble", inside = "HoldsPlace" },
+  { at = [4, 7], kind = "TouchAir", look = "3C0", mark = "Nothing", met_as = "Crumble" },
+  { at = [4, 8], kind = "TouchAir", look = "3C0", mark = "Nothing", met_as = "Crumble", inside = "HoldsPlace" },
+  { at = [4, 9], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -2437,13 +2444,13 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 6], kind = "ReactingAir", look = "3C0", mark = "Nothing", met_as = "Crumble", inside = "HoldsPlace" },
-  { at = [4, 7], kind = "ReactingAir", look = "3C0", mark = "Nothing", met_as = "Crumble" },
-  { at = [4, 8], kind = "ReactingAir", look = "3C0", mark = "Nothing", met_as = "Crumble", inside = "HoldsPlace" },
+  { at = [4, 6], kind = "TouchAir", look = "3C0", mark = "Nothing", met_as = "Crumble", inside = "HoldsPlace" },
+  { at = [4, 7], kind = "TouchAir", look = "3C0", mark = "Nothing", met_as = "Crumble" },
+  { at = [4, 8], kind = "TouchAir", look = "3C0", mark = "Nothing", met_as = "Crumble", inside = "HoldsPlace" },
   { at = [4, 9], kind = "Solid", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 37, reaction = "crumble", script = "broken", cell = [4, 9], next = 0, wait = 2, remembers = "Block" },
+  { place = 37, reaction = "crumble", script = "broken", cell = [4, 9], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 answers = ["Solid"]
 written = []
@@ -2456,8 +2463,8 @@ source = "constructed"
 entries = ["BlocksMarkedNothing", "Places"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Crumble", inside = "HoldsPlace" },
-  { at = [4, 8], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "3C0", mark = "Nothing", met_as = "Crumble", inside = "HoldsPlace" },
+  { at = [4, 8], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -2469,11 +2476,11 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Crumble", inside = "HoldsPlace" },
+  { at = [4, 7], kind = "TouchBlock", look = "3C0", mark = "Nothing", met_as = "Crumble", inside = "HoldsPlace" },
   { at = [4, 8], kind = "Solid", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 39, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "Block" },
+  { place = 39, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 answers = ["Solid"]
 written = []
@@ -2486,7 +2493,7 @@ source = "constructed"
 entries = ["BlocksMarkedNothing"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3C0", mark = "Nothing", met_as = "Crumble", inside = "HoldsPlace" },
+  { at = [4, 7], kind = "TouchAir", look = "3C0", mark = "Nothing", met_as = "Crumble", inside = "HoldsPlace" },
 ]
 places = [
 ]
@@ -2495,7 +2502,7 @@ other_parts = [39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 2
 requests = [{ inside = [4, 7], point = "Centre" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3C0", mark = "Nothing", met_as = "Crumble", inside = "HoldsPlace" },
+  { at = [4, 7], kind = "TouchAir", look = "3C0", mark = "Nothing", met_as = "Crumble", inside = "HoldsPlace" },
 ]
 places = [
 ]
@@ -2510,9 +2517,9 @@ source = "constructed"
 entries = ["BlocksMarkedNothing", "SpeedBlocks", "Places"]
 [vector.before]
 cells = [
-  { at = [4, 6], kind = "ReactingAir", look = "3C0", mark = "Inert", inside = "HoldsPlace" },
-  { at = [4, 8], kind = "ReactingAir", look = "3A0", reaction = "speed", inside = "HoldsPlace" },
-  { at = [4, 9], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 6], kind = "BombAir", look = "3C0", mark = "Inert", inside = "HoldsPlace" },
+  { at = [4, 8], kind = "TouchAir", look = "3A0", reaction = "speed", inside = "HoldsPlace" },
+  { at = [4, 9], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -2524,12 +2531,12 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 6], kind = "ReactingAir", look = "3C0", mark = "Inert", inside = "HoldsPlace" },
-  { at = [4, 8], kind = "ReactingAir", look = "3A0", reaction = "speed", inside = "HoldsPlace" },
+  { at = [4, 6], kind = "BombAir", look = "3C0", mark = "Inert", inside = "HoldsPlace" },
+  { at = [4, 8], kind = "TouchAir", look = "3A0", reaction = "speed", inside = "HoldsPlace" },
   { at = [4, 9], kind = "Solid", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 37, reaction = "crumble", script = "broken", cell = [4, 9], next = 0, wait = 2, remembers = "Block" },
+  { place = 37, reaction = "crumble", script = "broken", cell = [4, 9], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 answers = ["Solid"]
 written = []
@@ -2542,9 +2549,9 @@ source = "constructed"
 entries = ["BlocksMarkedNothing", "AnswersToHerMotion"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Inert" },
-  { at = [5, 7], kind = "ReactingAir", look = "3C0", mark = "Inert" },
-  { at = [4, 8], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "BombBlock", look = "3C0", mark = "Inert" },
+  { at = [5, 7], kind = "BombAir", look = "3C0", mark = "Inert" },
+  { at = [4, 8], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -2558,12 +2565,12 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Inert" },
-  { at = [5, 7], kind = "ReactingAir", look = "3C0", mark = "Inert" },
+  { at = [4, 7], kind = "BombBlock", look = "3C0", mark = "Inert" },
+  { at = [5, 7], kind = "BombAir", look = "3C0", mark = "Inert" },
   { at = [4, 8], kind = "Solid", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 39, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "Block" },
+  { place = 39, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 answers = ["Solid", "Air", "Solid"]
 written = []
@@ -2576,7 +2583,7 @@ source = "constructed"
 entries = ["ShotBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3A1:y", reaction = "shot-back" },
+  { at = [4, 7], kind = "ShotBlock", look = "3A1:y", reaction = "shot-back" },
 ]
 places = [
 ]
@@ -2587,7 +2594,7 @@ cells = [
   { at = [4, 7], kind = "Air", look = "35D", reaction = "shot-back" },
 ]
 places = [
-  { place = 39, reaction = "shot-back", script = "broken", cell = [4, 7], next = 2, wait = 6, remembers = "Block" },
+  { place = 39, reaction = "shot-back", script = "broken", cell = [4, 7], next = 2, wait = 6, remembers = "ShotBlock" },
 ]
 written = [[4, 7]]
 sounds = [{ sound = "Pop", queue_limit = 4 }]
@@ -2599,11 +2606,11 @@ source = "constructed"
 entries = ["BombBlocks", "SuperMissileBlocks", "PowerBombBlocks", "BombsReveal", "SpeedBlocks"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "340", reaction = "bomb" },
-  { at = [5, 7], kind = "Block", look = "360", reaction = "super" },
-  { at = [6, 7], kind = "Block", look = "3A0", reaction = "crumble" },
-  { at = [7, 7], kind = "Block", look = "3A0", reaction = "speed" },
-  { at = [4, 8], kind = "Block", look = "370", reaction = "power-bomb" },
+  { at = [4, 7], kind = "BombBlock", look = "340", reaction = "bomb" },
+  { at = [5, 7], kind = "ShotBlock", look = "360", reaction = "super" },
+  { at = [6, 7], kind = "TouchBlock", look = "3A0", reaction = "crumble" },
+  { at = [7, 7], kind = "TouchBlock", look = "3A0", reaction = "speed" },
+  { at = [4, 8], kind = "ShotBlock", look = "370", reaction = "power-bomb" },
   { at = [4, 9], kind = "StandInDown", look = "370:y", reach = -1 },
 ]
 places = [
@@ -2618,11 +2625,11 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "340", reaction = "bomb" },
-  { at = [5, 7], kind = "Block", look = "360", reaction = "super" },
-  { at = [6, 7], kind = "Block", look = "3A0", reaction = "crumble" },
-  { at = [7, 7], kind = "Block", look = "3A0", reaction = "speed" },
-  { at = [4, 8], kind = "Block", look = "370", reaction = "power-bomb" },
+  { at = [4, 7], kind = "BombBlock", look = "340", reaction = "bomb" },
+  { at = [5, 7], kind = "ShotBlock", look = "360", reaction = "super" },
+  { at = [6, 7], kind = "TouchBlock", look = "3A0", reaction = "crumble" },
+  { at = [7, 7], kind = "TouchBlock", look = "3A0", reaction = "speed" },
+  { at = [4, 8], kind = "ShotBlock", look = "370", reaction = "power-bomb" },
   { at = [4, 9], kind = "StandInDown", look = "370:y", reach = -1 },
 ]
 places = [
@@ -2637,9 +2644,9 @@ source = "constructed"
 entries = ["BlocksMarkedNothing", "Places"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Shot" },
-  { at = [5, 7], kind = "Block", look = "350", reaction = "shot" },
-  { at = [4, 8], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Crumble" },
+  { at = [4, 7], kind = "ShotBlock", look = "3C0", mark = "Nothing", met_as = "Shot" },
+  { at = [5, 7], kind = "ShotBlock", look = "350", reaction = "shot" },
+  { at = [4, 8], kind = "TouchBlock", look = "3C0", mark = "Nothing", met_as = "Crumble" },
 ]
 places = [
 ]
@@ -2651,9 +2658,9 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Shot" },
+  { at = [4, 7], kind = "ShotBlock", look = "3C0", mark = "Nothing", met_as = "Shot" },
   { at = [5, 7], kind = "Solid", look = "350", reaction = "shot" },
-  { at = [4, 8], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Crumble" },
+  { at = [4, 8], kind = "TouchBlock", look = "3C0", mark = "Nothing", met_as = "Crumble" },
 ]
 places = [
   { place = 38, reaction = "shot", script = "broken", cell = [5, 7], next = 0, wait = 1 },
@@ -2668,7 +2675,7 @@ source = "constructed"
 entries = ["ScrollCells", "TheScriptsRun"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7] },
@@ -2682,7 +2689,7 @@ requests = [
 paused = true
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7], touched = true },
@@ -2700,7 +2707,7 @@ source = "constructed"
 entries = ["ScrollCells", "TheScriptsRun"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7], touched = true },
@@ -2709,7 +2716,7 @@ held_until_run = [38, 37]
 screens = ["OCC", "OOO"]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "ReactingAir", look = "3FF", mark = "Scroll" },
+  { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
   { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7] },
@@ -2725,7 +2732,7 @@ source = "constructed"
 entries = ["BombBlocks", "TheScriptsRun"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3A0", reaction = "bomb-quiet" },
+  { at = [4, 7], kind = "BombBlock", look = "3A0", reaction = "bomb-quiet" },
 ]
 places = [
 ]
@@ -2736,7 +2743,7 @@ cells = [
   { at = [4, 7], kind = "Air", look = "34A", reaction = "bomb-quiet" },
 ]
 places = [
-  { place = 39, reaction = "bomb-quiet", script = "broken", cell = [4, 7], next = 1, wait = 2, remembers = "Block" },
+  { place = 39, reaction = "bomb-quiet", script = "broken", cell = [4, 7], next = 1, wait = 2, remembers = "BombBlock" },
 ]
 written = [[4, 7]]
 sounds = []
@@ -2748,8 +2755,8 @@ source = "constructed"
 entries = ["Places"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "350", reaction = "shot" },
-  { at = [4, 8], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "ShotBlock", look = "350", reaction = "shot" },
+  { at = [4, 8], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -2766,7 +2773,7 @@ cells = [
 ]
 places = [
   { place = 39, reaction = "shot", script = "broken", cell = [4, 7], next = 0, wait = 1 },
-  { place = 37, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "Block" },
+  { place = 37, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 other_parts = [38]
 answers = ["Solid"]
@@ -2780,10 +2787,10 @@ source = "constructed"
 entries = ["BlocksMarkedNothing", "AnswersToHerMotion", "Places"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3B0", mark = "Other" },
-  { at = [5, 7], kind = "ReactingAir", look = "3B1", mark = "Other", inside = "HoldsPlace" },
-  { at = [6, 7], kind = "ReactingAir", look = "3B1", mark = "Other" },
-  { at = [4, 8], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "ShotBlock", look = "3B0", mark = "Other" },
+  { at = [5, 7], kind = "TouchAir", look = "3B1", mark = "Other", inside = "HoldsPlace" },
+  { at = [6, 7], kind = "TouchAir", look = "3B1", mark = "Other" },
+  { at = [4, 8], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -2799,13 +2806,13 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3B0", mark = "Other" },
-  { at = [5, 7], kind = "ReactingAir", look = "3B1", mark = "Other", inside = "HoldsPlace" },
-  { at = [6, 7], kind = "ReactingAir", look = "3B1", mark = "Other" },
+  { at = [4, 7], kind = "ShotBlock", look = "3B0", mark = "Other" },
+  { at = [5, 7], kind = "TouchAir", look = "3B1", mark = "Other", inside = "HoldsPlace" },
+  { at = [6, 7], kind = "TouchAir", look = "3B1", mark = "Other" },
   { at = [4, 8], kind = "Solid", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 38, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "Block" },
+  { place = 38, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 answers = ["Other", "Other", "Solid"]
 written = []
@@ -2818,9 +2825,9 @@ source = "constructed"
 entries = ["BlocksMarkedNothing", "Places", "AnswersToHerMotion"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3B2", mark = "Other", met_as = "Crumble" },
-  { at = [5, 7], kind = "Block", look = "3B2:x", mark = "Other", met_as = "Crumble" },
-  { at = [4, 8], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "3B2", mark = "Other", met_as = "Crumble" },
+  { at = [5, 7], kind = "TouchBlock", look = "3B2:x", mark = "Other", met_as = "Crumble" },
+  { at = [4, 8], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -2834,12 +2841,12 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3B2", mark = "Other", met_as = "Crumble" },
-  { at = [5, 7], kind = "Block", look = "3B2:x", mark = "Other", met_as = "Crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "3B2", mark = "Other", met_as = "Crumble" },
+  { at = [5, 7], kind = "TouchBlock", look = "3B2:x", mark = "Other", met_as = "Crumble" },
   { at = [4, 8], kind = "Solid", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 37, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "Block" },
+  { place = 37, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 answers = ["Other", "Solid"]
 written = []
@@ -2852,7 +2859,7 @@ source = "constructed"
 entries = ["BlocksMarkedNothing"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3B2", mark = "Other", met_as = "Crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "3B2", mark = "Other", met_as = "Crumble" },
 ]
 places = [
 ]
@@ -2861,7 +2868,7 @@ other_parts = [39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 2
 requests = [{ hit = [4, 7], by = "PowerBomb" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3B2", mark = "Other", met_as = "Crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "3B2", mark = "Other", met_as = "Crumble" },
 ]
 places = [
 ]
@@ -2876,8 +2883,8 @@ source = "constructed"
 entries = ["Places"]
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "350", reaction = "shot" },
-  { at = [4, 8], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "ShotBlock", look = "350", reaction = "shot" },
+  { at = [4, 8], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -2892,7 +2899,7 @@ cells = [
   { at = [4, 8], kind = "Solid", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 39, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "Block" },
+  { place = 39, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "TouchBlock" },
   { place = 38, reaction = "shot", script = "broken", cell = [4, 7], next = 0, wait = 1 },
 ]
 answers = ["Solid"]
@@ -2937,8 +2944,8 @@ entries = ["CrumbleBlocks"]
 rules = { crumble = { touch = { when = "Right", start = { script = "broken", from = "First", change = "Plain" } } } }
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
-  { at = [5, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
+  { at = [5, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -2950,10 +2957,10 @@ requests = [
 [vector.after]
 cells = [
   { at = [4, 7], kind = "Solid", look = "310", reaction = "crumble" },
-  { at = [5, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [5, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 0, wait = 2, remembers = "Block" },
+  { place = 39, reaction = "crumble", script = "broken", cell = [4, 7], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 answers = ["Solid", "Solid"]
 written = []
@@ -2967,7 +2974,7 @@ entries = ["SpeedBlocks"]
 rules = { speed = { touch = { when = ["ScrewAttacking"], start = { script = "broken", from = "First", change = "Air" } } } }
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "330", reaction = "speed" },
+  { at = [4, 7], kind = "TouchBlock", look = "330", reaction = "speed" },
 ]
 places = [
 ]
@@ -2979,7 +2986,7 @@ cells = [
   { at = [4, 7], kind = "Air", look = "331", reaction = "speed" },
 ]
 places = [
-  { place = 39, reaction = "speed", script = "broken", cell = [4, 7], next = 2, wait = 2, remembers = "Block" },
+  { place = 39, reaction = "speed", script = "broken", cell = [4, 7], next = 2, wait = 2, remembers = "TouchBlock" },
 ]
 answers = ["Air"]
 written = [[4, 7]]
@@ -2993,8 +3000,8 @@ entries = ["BombBlocks"]
 rules = { bomb = { hits = [{ by = ["Missile"], on = "Both", start = { script = "broken", from = "First", change = "Plain" } }] } }
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "340", reaction = "bomb" },
-  { at = [5, 7], kind = "Block", look = "340", reaction = "bomb" },
+  { at = [4, 7], kind = "BombBlock", look = "340", reaction = "bomb" },
+  { at = [5, 7], kind = "BombBlock", look = "340", reaction = "bomb" },
 ]
 places = [
 ]
@@ -3006,10 +3013,10 @@ requests = [
 [vector.after]
 cells = [
   { at = [4, 7], kind = "Air", look = "342", reaction = "bomb" },
-  { at = [5, 7], kind = "Block", look = "340", reaction = "bomb" },
+  { at = [5, 7], kind = "BombBlock", look = "340", reaction = "bomb" },
 ]
 places = [
-  { place = 39, reaction = "bomb", script = "broken", cell = [4, 7], next = 2, wait = 4, remembers = "Block" },
+  { place = 39, reaction = "bomb", script = "broken", cell = [4, 7], next = 2, wait = 4, remembers = "BombBlock" },
 ]
 written = [[4, 7]]
 sounds = [{ sound = "Crack", queue_limit = 2 }]
@@ -3022,7 +3029,7 @@ entries = ["ShotBlocks"]
 rules = { shot = { touch = { when = "Any", start = { script = "broken", from = "First", change = "Plain" } } } }
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "350", reaction = "shot" },
+  { at = [4, 7], kind = "ShotBlock", look = "350", reaction = "shot" },
 ]
 places = [
 ]
@@ -3047,7 +3054,7 @@ entries = ["ShotBlocks", "FullPlacesLetHerThrough"]
 rules = { shot = { touch = { when = "Any", start = { script = "broken", from = "First", change = "Plain" } } } }
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "350", reaction = "shot" },
+  { at = [4, 7], kind = "ShotBlock", look = "350", reaction = "shot" },
 ]
 places = [
 ]
@@ -3056,7 +3063,7 @@ other_parts = [39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 2
 requests = [{ touch = [4, 7], way = "Right" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "350", reaction = "shot" },
+  { at = [4, 7], kind = "ShotBlock", look = "350", reaction = "shot" },
 ]
 places = [
 ]
@@ -3073,7 +3080,7 @@ entries = ["SuperMissileBlocks"]
 rules = { super_missile = { hits = [{ by = ["Missile", "SuperMissile"], on = "Both", start = { script = "broken", from = "First", change = "Plain" } }, { by = ["Bomb"], on = "Both", start = { script = "revealed", from = "First", change = "AsItIs" } }] } }
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "360", reaction = "super" },
+  { at = [4, 7], kind = "ShotBlock", look = "360", reaction = "super" },
 ]
 places = [
 ]
@@ -3084,7 +3091,7 @@ cells = [
   { at = [4, 7], kind = "Air", look = "361", reaction = "super" },
 ]
 places = [
-  { place = 39, reaction = "super", script = "broken", cell = [4, 7], next = 2, wait = 3, remembers = "Block" },
+  { place = 39, reaction = "super", script = "broken", cell = [4, 7], next = 2, wait = 3, remembers = "ShotBlock" },
 ]
 written = [[4, 7]]
 sounds = [{ sound = "Pop", queue_limit = 4 }]
@@ -3097,7 +3104,7 @@ entries = ["PowerBombBlocks"]
 rules = { power_bomb = { hits = [{ by = ["Bomb", "PowerBomb"], on = "Both", start = { script = "broken", from = "First", change = "Plain" } }] } }
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3A0", reaction = "power-bomb" },
+  { at = [4, 7], kind = "ShotBlock", look = "3A0", reaction = "power-bomb" },
   { at = [4, 8], kind = "StandInDown", look = "3A1", reach = -1 },
 ]
 places = [
@@ -3123,7 +3130,7 @@ entries = ["BombsReveal"]
 rules = { crumble = { hits = [{ by = ["Bomb", "PowerBomb"], on = "Block", start = { script = "revealed", from = "First", change = "AsItIs" } }] } }
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3A0", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "3A0", reaction = "crumble" },
 ]
 places = [
 ]
@@ -3131,7 +3138,7 @@ places = [
 requests = [{ hit = [4, 7], by = "PowerBomb" }]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
   { place = 39, reaction = "crumble", script = "revealed", cell = [4, 7], next = 1, wait = 1 },
@@ -3147,8 +3154,8 @@ entries = ["BlocksMarkedNothing"]
 rules = { marked_nothing = { shot = { touch = { when = "Any" } } } }
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Shot" },
-  { at = [4, 8], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "ShotBlock", look = "3C0", mark = "Nothing", met_as = "Shot" },
+  { at = [4, 8], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -3159,11 +3166,11 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3C0", mark = "Nothing", met_as = "Shot" },
+  { at = [4, 7], kind = "ShotBlock", look = "3C0", mark = "Nothing", met_as = "Shot" },
   { at = [4, 8], kind = "Solid", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 38, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "Block" },
+  { place = 38, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 answers = ["Air", "Solid"]
 written = []
@@ -3177,9 +3184,9 @@ entries = ["BlocksMarkedNothing"]
 rules = { marked_nothing = { crumble = { hits = [{ by = ["Beam"], on = "Block" }] } } }
 [vector.before]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3B2", mark = "Other", met_as = "Crumble" },
-  { at = [5, 7], kind = "Block", look = "3B2:x", mark = "Other", met_as = "Crumble" },
-  { at = [4, 8], kind = "Block", look = "310", reaction = "crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "3B2", mark = "Other", met_as = "Crumble" },
+  { at = [5, 7], kind = "TouchBlock", look = "3B2:x", mark = "Other", met_as = "Crumble" },
+  { at = [4, 8], kind = "TouchBlock", look = "310", reaction = "crumble" },
 ]
 places = [
 ]
@@ -3192,12 +3199,12 @@ requests = [
 ]
 [vector.after]
 cells = [
-  { at = [4, 7], kind = "Block", look = "3B2", mark = "Other", met_as = "Crumble" },
-  { at = [5, 7], kind = "Block", look = "3B2:x", mark = "Other", met_as = "Crumble" },
+  { at = [4, 7], kind = "TouchBlock", look = "3B2", mark = "Other", met_as = "Crumble" },
+  { at = [5, 7], kind = "TouchBlock", look = "3B2:x", mark = "Other", met_as = "Crumble" },
   { at = [4, 8], kind = "Solid", look = "310", reaction = "crumble" },
 ]
 places = [
-  { place = 37, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "Block" },
+  { place = 37, reaction = "crumble", script = "broken", cell = [4, 8], next = 0, wait = 2, remembers = "TouchBlock" },
 ]
 answers = ["Solid"]
 written = []
