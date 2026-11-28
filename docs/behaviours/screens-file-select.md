@@ -207,3 +207,7 @@ alone [C-press-beats-up, C-up-beats-down]. The frame that brings the menu to ful
 `TitleReturns`, `CopyBegins`, `ClearBegins`) belongs to the piece that follows: a further frame
 end there is Unsupported here [C-after-options, C-after-title-returns, C-after-copy-begins,
 C-after-clear-begins].
+
+## Open gaps
+
+The [gap list](screens-file-select.gaps.md) names what this spec does not yet state.
