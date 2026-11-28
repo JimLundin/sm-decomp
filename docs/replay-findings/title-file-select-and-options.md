@@ -83,12 +83,12 @@ completed turn inside interval 308, where the total interrupt count advances twi
 The finished-frame counter supplies the expected observation. The run also borrows the
 settled random number and the save-memory answers.
 
-Planted faults: a title fast step of 3 differs at cut 308 in `front-end.screen`; a file
-select menu pace of 3 at cut 403 in `front-end.screen`; file select drawing a random number on a
-frame of work that goes on at cut 395 in `front-end.random`; ChoiceMade's sound coded 2Bh at cut
-433 in `front-end.sounds`; Up moving the options' cursor down at cut 488 in `options.cursor`; the
-options keeping the settings they were handed at cut 519 in `options.moonwalk`. The boot's two
-faults fail where they did on the longer run. Limits:
+Planted faults: a title fast step of 3 differs at cut 308 in `front-end.screen`; a file select menu
+pace of 3 at cut 403 in `front-end.screen`; file select drawing a random number on a frame of work
+that goes on at cut 395 in `front-end.random`; ChoiceMade's sound coded 2Bh at cut 433 in
+`front-end.sounds`; Start read as Select at cut 433 in `front-end.sounds`; Up moving the options'
+cursor down at cut 488 in `options.cursor`; the options keeping the settings they were handed at cut
+519 in `options.moonwalk`. The boot's two faults fail where they did on the longer run. Limits:
 - from the title on, the count of finished frames is the sum of the borrowed steps, which are
   read from the game's own count, so comparing it is not an independent check; the screen and
   the random number check those cuts. A step of 2 is taken at any `Requested` cut; this run
@@ -99,6 +99,8 @@ faults fail where they did on the longer run. Limits:
   entry;
 - the order of the sounds asked for within one interval is not compared, within a queue or
   across queues: expected and played are each sorted before they are compared;
+- from `Confirming` until the options menu begins, game carries the chosen file on file
+  select's screen; save-files' `ChoiceRecorded` takes it over when that round lands;
 - save memory (SRAM) is not compared;
 - the pictures are not compared: OAM, CGRAM and VRAM;
 - the queues' heads and timers are not compared, only the sounds in them;
