@@ -1,23 +1,61 @@
-//! The options menu (screens-options), until it hands on.
+//! The options menu (screens-options), from file select's hand-on until it hands on.
 
-use super::{Button, Fault, Options, Pressed, Screen, Sound, Stepped, Work};
+use super::{Answers, Button, Fault, FileSelect, Options, Pressed, Screen, Sound, Stepped, Work};
 use crate::production::played::intro;
-use screens_options::{FrameEnd, MenuAction, NextPiece};
+use screens_options::{FileStart, FrameEnd, MenuBegins, NextPiece};
 use types::options::{Language, WayOut};
+
+/// A frame end while file select runs: the menu's first, where the model begins it there.
+///
+/// `None` where the menu doesn't begin, and file select plays the frame end.
+pub(super) fn begin(
+    file_select: &FileSelect,
+    work: Work,
+    answers: &impl Answers,
+) -> Result<Option<Stepped>, Fault> {
+    let file = file_select
+        .chosen
+        .and_then(|slot| answers.file(slot).map(|file| (slot, file)));
+    let start = file.map_or(FileStart::NoWay, |(_, file)| {
+        FileStart::Starts(file.settings)
+    });
+    let end = frame_end(work);
+    match screens_options::begin(file_select.menu.stage, start, end.unwrap_or(FrameEnd::Busy)) {
+        MenuBegins::NotYet => Ok(None),
+        MenuBegins::NoWayToStart => Err(Fault::FileUnstarted),
+        MenuBegins::Begun(menu) => {
+            end?;
+            let (chosen, file) = file.ok_or(Fault::FileUnstarted)?;
+            let finished = work.finished();
+            Ok(Some(Stepped {
+                screen: Screen::Options(Options {
+                    menu,
+                    chosen,
+                    actor: file.actor,
+                }),
+                finished,
+                drawn: finished,
+                sounds: Vec::new(),
+            }))
+        }
+    }
+}
 
 /// One frame end of the options menu. Each finished frame of work drew as it began.
 ///
+/// How the chosen file begins is asked of save memory's owner at each frame end.
+///
 /// Once the menu has handed on to the intro, the next frame end is the hand-on's: the game
 /// turns to the intro, whose first frame is the one after (screens-intro `IntroBegins`).
-pub(super) fn step(options: Options, work: Work) -> Result<Stepped, Fault> {
-    let end = match work {
-        Work::Unfinished => FrameEnd::Busy,
-        Work::Finished(pressed) => FrameEnd::Finished(actions(&pressed)),
-        Work::FinishedTwice(_) => return Err(Fault::TwoFinished),
-    };
+pub(super) fn step(options: Options, work: Work, answers: &impl Answers) -> Result<Stepped, Fault> {
+    let end = frame_end(work)?;
+    let begins = answers
+        .file(options.chosen)
+        .ok_or(Fault::FileUnstarted)?
+        .begins;
     let mut menu = options.menu;
     let finished = work.finished();
-    let sounds = match screens_options::step(&mut menu, end, options.begins) {
+    let sounds = match screens_options::step(&mut menu, end, begins) {
         Ok(sounds) => sounds,
         Err(NextPiece(WayOut::IntroBegins)) => {
             let language = match menu.settings.language {
@@ -46,24 +84,37 @@ pub(super) fn step(options: Options, work: Work) -> Result<Stepped, Fault> {
     })
 }
 
-/// What the buttons just pressed ask of the menu.
-fn actions(pressed: &Pressed) -> screens_options::Pressed {
+/// The model's frame end: the buttons just pressed as the one finished frame began.
+fn frame_end(work: Work) -> Result<FrameEnd, Fault> {
+    match work {
+        Work::Unfinished => Ok(FrameEnd::Busy),
+        Work::Finished(pressed) => Ok(FrameEnd::Finished(buttons(&pressed))),
+        Work::FinishedTwice(_) => Err(Fault::TwoFinished),
+    }
+}
+
+/// The pad's buttons, each as the model names it.
+fn buttons(pressed: &Pressed) -> screens_options::Pressed {
     pressed
         .iter()
-        .filter(|&(_, &down)| down)
-        .filter_map(|(button, _)| action(button))
-        .map(|action| (action, true))
+        .map(|(pad, &down)| (button(pad), down))
         .collect()
 }
 
-/// The menu's binding: A and Start choose, B goes back, Left and Right go sideways.
-const fn action(button: Button) -> Option<MenuAction> {
-    match button {
-        Button::Up => Some(MenuAction::Up),
-        Button::Down => Some(MenuAction::Down),
-        Button::B => Some(MenuAction::Back),
-        Button::A | Button::Start => Some(MenuAction::Choose),
-        Button::Left | Button::Right => Some(MenuAction::Sideways),
-        Button::X | Button::Y | Button::L | Button::R | Button::Select => None,
+/// A pad button in the model's type.
+const fn button(pad: Button) -> screens_options::Button {
+    match pad {
+        Button::A => screens_options::Button::A,
+        Button::B => screens_options::Button::B,
+        Button::X => screens_options::Button::X,
+        Button::Y => screens_options::Button::Y,
+        Button::L => screens_options::Button::L,
+        Button::R => screens_options::Button::R,
+        Button::Start => screens_options::Button::Start,
+        Button::Select => screens_options::Button::Select,
+        Button::Up => screens_options::Button::Up,
+        Button::Down => screens_options::Button::Down,
+        Button::Left => screens_options::Button::Left,
+        Button::Right => screens_options::Button::Right,
     }
 }

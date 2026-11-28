@@ -4,7 +4,6 @@ use super::{
 };
 use screens_boot::{DriverUpload, FinishedFrames, Level, PowerOnStage, ScreenLight};
 use screens_intro::{IntroContent, TrackReply};
-use screens_options::ChosenFile;
 use types::file_select::Slot;
 use types::options::{FileBegins, Settings};
 use types::title::TitleStage;
@@ -12,6 +11,46 @@ use types::{RandomNumber, RandomSequence, Set};
 
 /// No slot holds a file, so a chosen one is a new file beginning with the intro.
 struct NewGame;
+
+/// Save memory starting a chosen file that begins this way, or none.
+struct Begins(Option<FileBegins>);
+
+impl screens_file_select::SaveMemory for Begins {
+    fn files(&self) -> Set<Slot> {
+        Set::default()
+    }
+
+    fn last_chosen(&self) -> Option<Slot> {
+        None
+    }
+}
+
+impl Answers for Begins {
+    fn intro_timing(&self) -> super::IntroTiming {
+        NewGame.intro_timing()
+    }
+    fn pending_buttons(&self) -> Pressed {
+        Pressed::default()
+    }
+    fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting {
+        NewGame.sounds_waiting()
+    }
+    fn settled_random(&self) -> RandomSequence {
+        NewGame.settled_random()
+    }
+
+    fn track(&self) -> TrackReply {
+        TrackReply::NoneWaits
+    }
+
+    fn file(&self, _: Slot) -> Option<FileStart> {
+        self.0.map(|begins| FileStart {
+            settings: Settings::default(),
+            begins,
+            actor: actor_file(),
+        })
+    }
+}
 
 impl screens_file_select::SaveMemory for NewGame {
     fn files(&self) -> Set<Slot> {
@@ -71,7 +110,7 @@ impl Answers for NewGame {
     fn file(&self, _: Slot) -> Option<FileStart> {
         Some(FileStart {
             settings: Settings::default(),
-            begins: ChosenFile::Begins(FileBegins::Intro),
+            begins: FileBegins::Intro,
             actor: actor_file(),
         })
     }
@@ -186,7 +225,7 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     let mut state = State::Screens(Screens {
         screen: Screen::Options(Options {
             menu,
-            begins: ChosenFile::Begins(FileBegins::Intro),
+            chosen: Slot::First,
             actor: actor_file(),
         }),
         counts: Counts {
@@ -278,4 +317,104 @@ fn intro_loan_preserves_energy_other_supplies_and_the_players_controls() {
     assert_eq!(actors.buttons, file.buttons);
     assert_eq!(actors.missile_capacity, 0);
     assert_eq!(actors.rooms.unwrap().actor.carry.0.missiles, 0);
+}
+
+/// The screens with file select handed on to the options menu, the first slot chosen.
+fn options_begin() -> State {
+    use types::file_select::{
+        CopyAndClear, FadeWait, FileSelectStage, FileSelectState, MenuItem, MenuPhase, MenuState,
+        WayOut,
+    };
+    let menu = FileSelectState {
+        stage: FileSelectStage::Menu(MenuState {
+            phase: MenuPhase::Out(WayOut::OptionsBegin),
+            cursor: MenuItem::File(Slot::First),
+            copy_and_clear: CopyAndClear::NotOffered,
+            fade_wait: FadeWait(0),
+        }),
+        screen: ScreenLight::Blank(Level::new(0).unwrap()),
+    };
+    State::Screens(Screens {
+        screen: Screen::FileSelect(super::FileSelect {
+            menu,
+            chosen: Some(Slot::First),
+            frame: screens_file_select::FrameOfWork::Ends,
+        }),
+        counts: Counts {
+            finished_frames: 5,
+            random: NewGame.settled_random(),
+        },
+        oam_dma: crate::state::video::DmaChannel::default(),
+        enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
+    })
+}
+
+fn options_stage(state: &State) -> Option<types::options::OptionsStage> {
+    match state {
+        State::Screens(Screens {
+            screen: Screen::Options(options),
+            ..
+        }) => Some(options.menu.stage),
+        State::PowerOn(_) | State::Screens(_) => None,
+    }
+}
+
+fn step_with(state: &mut State, frame: FrameEnd, save: &Begins) -> Result<Vec<Sound>, Fault> {
+    state.step(frame, &Rules::REFERENCE, &content(), save)
+}
+
+#[test]
+fn the_options_begin_on_the_frame_end_file_select_hands_on_at() {
+    use types::options::{LoadStep, OptionsStage};
+    let save = Begins(Some(FileBegins::Intro));
+    let mut state = options_begin();
+    step_with(&mut state, finished(), &save).unwrap();
+    assert_eq!(
+        options_stage(&state),
+        Some(OptionsStage::Loading(LoadStep::Second)),
+        "the frame end is the menu's first load step"
+    );
+    let State::Screens(screens) = &state else {
+        panic!("the screens have stopped");
+    };
+    assert_eq!(screens.counts.finished_frames, 6);
+}
+
+#[test]
+fn a_file_save_memory_cannot_start_refuses_the_options_begin() {
+    let mut state = options_begin();
+    let before = state.clone();
+    assert_eq!(
+        step_with(&mut state, finished(), &Begins(None)),
+        Err(Fault::FileUnstarted)
+    );
+    assert_eq!(state, before, "a refused frame changes nothing");
+}
+
+#[test]
+fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
+    use types::options::{OptionsItem, OptionsStage, OptionsState, WayOut};
+    let save = Begins(Some(FileBegins::CeresArrival));
+    let mut state = State::Screens(Screens {
+        screen: Screen::Options(Options {
+            menu: OptionsState {
+                stage: OptionsStage::Choosing(OptionsItem::StartGame),
+                screen: ScreenLight::Lit(Level::new(15).unwrap()),
+                settings: Settings::default(),
+            },
+            chosen: Slot::First,
+            actor: actor_file(),
+        }),
+        counts: Counts {
+            finished_frames: 5,
+            random: NewGame.settled_random(),
+        },
+        oam_dma: crate::state::video::DmaChannel::default(),
+        enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
+    });
+    let mut a = Pressed::default();
+    a[super::Button::A] = true;
+    step_with(&mut state, end(Work::Finished(a)), &save).unwrap();
+    let fault = (0..32).find_map(|_| step_with(&mut state, finished(), &save).err());
+    assert_eq!(fault, Some(Fault::HandedOn(WayOut::CeresBegins)));
 }

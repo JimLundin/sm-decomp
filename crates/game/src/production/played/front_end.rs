@@ -29,12 +29,9 @@ use crate::state::video::DmaChannel;
 use screens_boot::{DriverUpload, PowerOnState};
 use screens_file_select::{FrameOfWork, SaveMemory};
 use screens_intro::{IntroContent, MusicRequest, TrackReply};
-use screens_options::ChosenFile;
 use types::RandomSequence;
-use types::file_select::{
-    FileSelectStage, FileSelectState, MenuPhase, MenuState, Slot, WayOut as FileSelectWayOut,
-};
-use types::options::{OptionsState, Settings, WayOut};
+use types::file_select::{FileSelectState, Slot, WayOut as FileSelectWayOut};
+use types::options::{FileBegins, OptionsState, Settings, WayOut};
 use types::title::{TitleStage, TitleState};
 
 pub use screens_title::{Button, Pressed};
@@ -93,13 +90,13 @@ pub struct FileSelect {
     pub frame: FrameOfWork,
 }
 
-/// The options menu, with how the chosen file begins.
+/// The options menu, with the file chosen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Options {
     /// The menu.
     pub menu: OptionsState,
-    /// How the chosen file begins, which start game reads.
-    pub begins: ChosenFile,
+    /// The file chosen, which save memory's owner starts.
+    pub chosen: Slot,
     /// The chosen file's supplies, gear and controls for intro entry.
     pub actor: ActorFile,
 }
@@ -211,8 +208,8 @@ pub trait Answers: SaveMemory {
 pub struct FileStart {
     /// The language, weapon-reset and moonwalk.
     pub settings: Settings,
-    /// With the intro, the escape, or straight on in play.
-    pub begins: ChosenFile,
+    /// How it begins after the options menu, save memory's report.
+    pub begins: FileBegins,
     /// The chosen file's supplies, gear and controls for intro entry.
     pub actor: ActorFile,
 }
@@ -329,12 +326,13 @@ impl Screens {
         content: &Content,
         answers: &impl Answers,
     ) -> Result<(Self, Vec<Sound>), Fault> {
-        let stepped = match self.screen.handed_on(answers)? {
+        let stepped = match self.screen.handed_on() {
             Screen::Title(state) => title::step(state, work, rules.title)?,
-            Screen::FileSelect(state) => {
-                file_select::step(state, work, rules.file_select, answers)?
-            }
-            Screen::Options(state) => options::step(state, work)?,
+            Screen::FileSelect(state) => match options::begin(&state, work, answers)? {
+                Some(begun) => begun,
+                None => file_select::step(state, work, rules.file_select, answers)?,
+            },
+            Screen::Options(state) => options::step(state, work, answers)?,
             Screen::Intro(state) => intro::step(
                 *state,
                 work,
@@ -356,39 +354,17 @@ impl Screens {
 
 impl Screen {
     /// The screen that plays the next frame end: the next one where this one handed on to it.
-    fn handed_on(self, answers: &impl Answers) -> Result<Self, Fault> {
-        Ok(match self {
+    fn handed_on(self) -> Self {
+        match self {
             Self::Title(TitleState {
                 stage: TitleStage::FileSelectBegins,
                 screen,
             }) => Self::FileSelect(FileSelect::begin(screen)),
-            Self::FileSelect(FileSelect {
-                menu:
-                    FileSelectState {
-                        stage:
-                            FileSelectStage::Menu(MenuState {
-                                phase: MenuPhase::Out(FileSelectWayOut::OptionsBegin),
-                                ..
-                            }),
-                        ..
-                    },
-                chosen,
-                ..
-            }) => {
-                let file = chosen
-                    .and_then(|slot| answers.file(slot))
-                    .ok_or(Fault::FileUnstarted)?;
-                Self::Options(Options {
-                    menu: OptionsState::begin(file.settings),
-                    begins: file.begins,
-                    actor: file.actor,
-                })
-            }
             unchanged @ (Self::Title(_)
             | Self::FileSelect(_)
             | Self::Options(_)
             | Self::Intro(_)) => unchanged,
-        })
+        }
     }
 }
 
