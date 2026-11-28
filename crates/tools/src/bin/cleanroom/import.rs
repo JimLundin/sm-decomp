@@ -1034,6 +1034,11 @@ mod tests {
             for dir in [&lane.dir, &repo] {
                 run(dir, &["init", "-q", "--template=", "-b", "main"]);
             }
+            // The import commits with the host repository's identity; give this one its own, so
+            // the test needs no global git configuration.
+            for (key, value) in [("user.name", "lane"), ("user.email", "lane@invalid")] {
+                run(&repo, &["config", key, value]);
+            }
             crate::export::init(&lane.export).unwrap();
             lane.record_git().unwrap();
             for krate in ["types", "world_haze"] {
