@@ -34,9 +34,6 @@ pub fn run_pad(
     samus: &mut Samus,
     rules: &boss_ceres_ridley::Rules,
 ) -> PadAndCover {
-    if pad_and_cover == GONE {
-        return GONE;
-    }
     let step = pad_and_cover.run(samus.position.y.pixel(), rules);
     samus.position.y = types::fixed(step.her_y, samus.position.y.sub());
     step.pad_and_cover
