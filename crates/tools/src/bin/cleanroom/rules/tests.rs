@@ -162,6 +162,25 @@ fn a_test_that_includes_the_spec_reads_docs() {
     ));
 }
 
+#[test]
+fn a_test_that_calls_the_vector_reader_reads_vectors() {
+    assert!(super::reads_vectors(
+        "let file = vector_file::read(\"demo\").unwrap();"
+    ));
+    assert!(super::reads_vectors("use vector_file::read;"));
+    assert!(!super::reads_vectors(
+        "// vector_file::read(\"demo\")\nconst V: &str = \"vector_file::read\";"
+    ));
+}
+
+#[test]
+fn a_file_module_is_a_mod_without_a_body() {
+    assert_eq!(
+        super::file_modules("mod support;\nmod inline { mod cannon; }\n// mod note;"),
+        ["support", "cannon"]
+    );
+}
+
 /// What clippy reports on SOURCE, a crate of its own built under the clean crates'
 /// `.clippy.toml`, with the capability lints the workspace forbids.
 fn capability(name: &str, source: &str) -> String {

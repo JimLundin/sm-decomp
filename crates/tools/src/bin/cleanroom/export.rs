@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use serde::Deserialize;
@@ -301,11 +301,14 @@ fn scaffold(dest: &Path, name: &str, description: &str, deps: &str) -> Result<()
     )
 }
 
+/// Leaves every file that reads docs/ out of the review copy, and refuses when that would leave
+/// the reviewer no test target running the crate's vectors.
 fn leave_out_spec_readers(dest: &Path) -> Result<(), String> {
     let clean = dest.join("crates/clean");
     for krate in fs::read_dir(&clean).map_err(|e| e.to_string())? {
         let krate = krate.map_err(|e| e.to_string())?.path();
         let manifest = fs::read_to_string(krate.join("Cargo.toml")).unwrap_or_default();
+        let mut left_out = Vec::new();
         for dir in ["src", "tests"] {
             let mut files = Vec::new();
             rules::rust_files(&krate.join(dir), &mut files)?;
@@ -324,11 +327,63 @@ fn leave_out_spec_readers(dest: &Path) -> Result<(), String> {
                         file.display()
                     ));
                 }
-                fs::remove_file(&file).map_err(|e| e.to_string())?;
+                left_out.push(file);
             }
+        }
+        let (runs_vectors, kept_runs_vectors) = vector_targets(&krate.join("tests"), &left_out)?;
+        if runs_vectors && !kept_runs_vectors {
+            return Err(format!(
+                "{}: every test target that runs vectors reads docs/, so leaving them out would \
+                 hide the vector test from the blind review: move the spec check into \
+                 tests/catalogue.rs",
+                krate.display()
+            ));
+        }
+        for file in left_out {
+            fs::remove_file(&file).map_err(|e| e.to_string())?;
         }
     }
     Ok(())
+}
+
+/// Whether any test target in `tests` calls `vector_file::read`, and whether any target outside
+/// `left_out` does. A target is `tests/<name>.rs`, with the folders `tests/<name>/` and those of
+/// the modules it declares, or `tests/<name>/main.rs` with its folder.
+fn vector_targets(tests: &Path, left_out: &[PathBuf]) -> Result<(bool, bool), String> {
+    let mut paths = Vec::new();
+    rules::rust_files(tests, &mut paths)?;
+    let mut files = Vec::new();
+    for path in paths {
+        let text = fs::read_to_string(&path).map_err(|e| e.to_string())?;
+        files.push((path, text));
+    }
+    let (mut runs, mut kept_runs) = (false, false);
+    for (root, text) in &files {
+        let relative = root.strip_prefix(tests).map_err(|e| e.to_string())?;
+        let parts: Vec<_> = relative.iter().map(|p| p.to_string_lossy()).collect();
+        let folders = match parts.as_slice() {
+            [file] => {
+                let mut folders = rules::file_modules(text);
+                folders.push(file.trim_end_matches(".rs").to_owned());
+                folders
+            }
+            [folder, main] if main == "main.rs" => vec![folder.to_string()],
+            _ => continue,
+        };
+        let reaches = |path: &Path| {
+            path == root
+                || folders.iter().any(|folder| {
+                    path.starts_with(tests.join(folder))
+                        || path == tests.join(format!("{folder}.rs"))
+                })
+        };
+        let target_runs = files
+            .iter()
+            .any(|(path, text)| reaches(path) && rules::reads_vectors(text));
+        runs |= target_runs;
+        kept_runs |= target_runs && !left_out.contains(root);
+    }
+    Ok((runs, kept_runs))
 }
 
 fn cleanroom_md(domain: &str) -> String {
@@ -377,6 +432,50 @@ mod tests {
         assert_eq!(gc.unwrap(), "0\n");
         assert_eq!(maintenance.unwrap(), "false\n");
         assert_eq!(folders, [true, true]);
+    }
+
+    /// What the review export makes of a crate whose test files are FILES: its error, or the
+    /// files it keeps.
+    fn review_copy(files: &[(&str, &str)]) -> Result<Vec<String>, String> {
+        let dir = std::env::temp_dir().join(format!("cleanroom-review-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let tests = dir.join("crates/clean/demo/tests");
+        fs::create_dir_all(&tests).unwrap();
+        fs::write(dir.join("crates/clean/demo/Cargo.toml"), "[package]\n").unwrap();
+        for (name, text) in files {
+            let file = tests.join(name);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, text).unwrap();
+        }
+        let left = super::leave_out_spec_readers(&dir).map(|()| {
+            let mut kept: Vec<String> = fs::read_dir(&tests)
+                .unwrap()
+                .map(|f| f.unwrap().file_name().to_string_lossy().into_owned())
+                .collect();
+            kept.sort();
+            kept
+        });
+        fs::remove_dir_all(&dir).unwrap();
+        left
+    }
+
+    #[test]
+    fn the_review_copy_keeps_a_test_that_runs_the_vectors() {
+        let spec = "const SPEC: &str = include_str!(\"../../../../docs/behaviours/demo.md\");\n";
+        let run = "fn vectors() -> String { vector_file::read(\"demo\").unwrap() }\n";
+        let both = format!("{spec}{run}");
+        let combined = review_copy(&[("vectors.rs", &both)]).unwrap_err();
+        assert!(
+            combined.contains("every test target that runs vectors reads docs/"),
+            "{combined}"
+        );
+        let split = review_copy(&[("catalogue.rs", spec), ("vectors.rs", run)]);
+        assert_eq!(split.unwrap(), ["vectors.rs"]);
+        let cross_checked = review_copy(&[("catalogue.rs", &both), ("vectors.rs", run)]);
+        assert_eq!(cross_checked.unwrap(), ["vectors.rs"]);
+        let harness = format!("{spec}mod support;\n");
+        let in_a_module = review_copy(&[("vectors.rs", &harness), ("support/mod.rs", run)]);
+        assert!(in_a_module.is_err(), "{in_a_module:?}");
     }
 
     #[test]
