@@ -1,0 +1,56 @@
+# From the elevator to the Landing Site, decode and replay evidence
+
+Companion to the [departure contract](screens-departure.md). Observer and integrator only.
+
+## Coordinates
+
+Row `chain-any-0011-DF45`, movie coordinate equal to cut plus 13,072, as in the
+[blackout notes](screens-blackout.decode.md#coordinates). The record ends at cut 2123.
+
+| Row cut | What the cut proves |
+| --- | --- |
+| 242 | The blackout dispatches and the station takes the cut: one random draw. |
+| 243 to 250 | The station's dark opening, eight finished cuts with no draw. |
+| 251 | Setup begins, unfinished: `$078D` (entry door) cleared, no draw. |
+| 252 to 282 | Setup continues unfinished, no draw. |
+| 283 | Setup finishes with two counted frames: one draw. |
+| 306 to 332, 333 | A stall in the running station: no draws, then one on the finishing cut. |
+| 1004 | The station blanks and hands off. |
+| 1005 | The flight's first cut, unfinished: one draw. |
+| 1006 to 1013, 1014 | Setup lag cuts, then the finishing cut with no draw. |
+| 1015 onward | Each finished flight cut after a finished cut draws once. |
+| 2123 | The flight asks for the load and restores energy (`$09C2` 24 to 99). |
+
+## Sources
+
+| Entry | Original sources |
+| --- | --- |
+| SceneTakesTheCut | [Bank 82](https://patrickjohnston.org/bank/82/) main loop dispatches game state $22, whose handler [Bank 8B](https://patrickjohnston.org/bank/8B/) $8B:A35B runs the cinematic function at `$1F51`: `$8B:C11B` from cut 241 (the station's initial function, installed by the blackout), `$C2E4` from 283, and later the flight's functions (`$C699` on 1004, `$C79C` on 1014) through `$CADF` (the flight's load of game data) on 2123, which sets game state 6. The flight inherits `$05B6`, Health, the palette and OAM the station leaves; game's `zebes::State::start` takes them from the station. |
+| CinematicRandomDraws | $82:894F draws one random number per main-loop frame before the game-state dispatch. The record fixes on which cuts those frames land: the station's dark opening draws only on its first cut, the station's later frames land their draw on the finishing cut, and the flight's on the cut that begins the frame. The counts above are from `$05E5` with the sequence of [game-random](game-random.md). |
+| EntryDoorForgotten | `$078D` goes from `$AB58` to 0 on cut 251, the first cut of the station's setup under `$8B:C11B`. The Landing Site load reads it with the destination. |
+
+## Harness note
+
+Compare per cut from 242 to 2123: `$05E5` (the random number) and `$078D`. Inputs are the
+cut kind from `lean.txt`, the station's stage (dark 242 to 250, setup 251 to 283, running to 1004,
+handed off from 1005) from [screens-explosion](screens-explosion.md)'s state, and the
+flight's load request on 2123 from [screens-zebes](screens-zebes.md). The observer's
+reference model (`$TEMP/collab/screens-departure-1018-ref/`) agrees with all 16 vectors and
+with 3,764 of 3,764 comparisons (1,882 cuts each for the random number and the door), against
+1,957 for a model that changes nothing. No loader cut is in the record; the loader arms are
+constructed.
+
+## Left in game
+
+- **Display selection.** `display::opening` sets the tile configuration for the flight view on
+  the setup cut and at the flight's start, under forced blank. It is encoding of a view the
+  scenes choose, while the screen stays blank until the scene lights it.
+- **Each scene's publication.** `display::station` and `display::flight` turn the scenes'
+  picture values into registers, palette and OAM on finished cuts. They are encoding.
+- **The BG2 shadow fill** (`0x002f`, on the station's page install) fills the pending Landing
+  Site shadow with a blank word. It is content for the Landing Site load, not a rule here,
+  unless the load shows it before replacing it.
+- **Energy into progress.** Game keeps the run's held energy apart from Health and copies one
+  into the other at the dispatch and at the flight's hand-off. The original has one word
+  (`$09C2`), so the copy is wiring between game's two holders, and the flight's
+  `RestoreFullEnergy` is the behaviour.
