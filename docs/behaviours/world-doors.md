@@ -11,9 +11,9 @@ moving as she was. Written behaviour first, from the oracle's records over time.
 **Scope: the first of the domain's pieces.** The plan's R1, doors and elevators between rooms,
 is specced in pieces. This piece is the passage from one room to the next by a door: from the
 frame after she touches the door until the frame play goes on in the new room. Its doors lead
-left, right, up or down. Later pieces add the elevators (the ride, and the door that leads
-nowhere), the door that takes her into another area, and the passage's music and sound beyond
-the requests it makes here.
+left, right, up or down. It also states that a door that leads nowhere starts no passage. Later
+pieces add the elevators' ride from such a door, the door that takes her into another area, and
+the passage's music and sound beyond the requests it makes here.
 
 **What it reads from samus-movement (S1).** The cells her moves and looks reach in a frame of
 play, in the order they reach them, each with its way (samus-movement's `TouchedCells`): the
@@ -31,11 +31,6 @@ items dark (a room's own flag).
 answer to her motion is world-blocks' (#1021): `Air` where it leads to a doorway, `Solid` where
 it leads nowhere. That answer decides whether her move goes on into the door; this domain
 decides whether the touch starts a passage.
-
-**The old code it replaces.** Game's list of the room's doors to rooms, built with the room
-(`crates/game/src/production/room_loading.rs`, `doorways`), and its choice of the touched door
-(`crates/game/src/production/played/passage.rs`, `touched`), which takes the first in the room's
-order of cells, and the door it holds from the touch until play goes on (`passage.rs`, `State::doorway`).
 
 **What it reads from the camera (CAM).** The camera's position, `P.S`, as the frame of the touch
 left it. The passage then sets it (§1.4); the camera doesn't run during the passage.
@@ -80,7 +75,7 @@ channels of 5 bits: red in bits 0 to 4, green 5 to 9, blue 10 to 14.
 | Quantity | Units | Why the player can tell | Read by |
 | --- | --- | --- | --- |
 | the phase | `Phase` (below), with its data | what the screen shows and how long until play goes on | every entry |
-| the door she goes through | `Door`: its doorway (`DoorwayId`, our id) and whether the items are kept dark (`bool`: the room she leaves or the doorway's room keeps them dark); held from the frame of the touch until play goes on | which room is built, and whether the HUD's icons and the front layer go dark | `Squaring`, `Building`, `TheFades`, `FinishedFrames`, `WhatRuns` |
+| the door she goes through | `Door`: its doorway (`DoorwayId`, our id) and whether the items are kept dark (`bool`: the room she leaves or the doorway's room keeps them dark); held from the frame of the touch until play goes on | which room is built, and whether the HUD's icons and the front layer go dark | `Squaring` (through the arrival the caller supplies for the held door's doorway, §1.3), `Building`, `TheFades`, `FinishedFrames`, `WhatRuns` |
 | the doorway's arrival | `Arrival` (§1.3), held from the frame it is taken | where the view and she land | `Squaring`, `SettingOff`, `Sliding`, `Carrying`, `WhereSheLands` |
 | the slide's frames | count, 0 to the slide's length | where the view is in the slide | `Sliding`, `Carrying`, `Arriving` |
 
@@ -112,8 +107,8 @@ allows and read it back: a vector's `before` builds it and its `after` reads it.
 
 | Input | Type | Read by |
 | --- | --- | --- |
-| the cells she reached | in a frame of play, the cells her moves and looks reach, in the order they reach them, each a cell `(x, y)` of the room with its way, `Down`, `Left`, `Look`, `Right` or `Up` (samus-movement's `TouchedCells`) | `TheTouch`, `LastDoorWins` |
-| the room's door cells | each cell `(x, y)` of the room that is a door, with where it leads: `Doorway`, with the doorway (`DoorwayId`) and whether the doorway's room keeps the items dark (`bool`); or `Nowhere` (as an elevator's does). A cell is at most one door; a cell not listed is no door (each room's content) | `TheTouch`, `LastDoorWins` |
+| the cells she reached | in a frame of play, the cells her moves and looks reach, in the order they reach them, each a cell `(x, y)` of the room with its way, `Down`, `Left`, `Look`, `Right` or `Up` (samus-movement's `TouchedCells`). A cell that stands for another comes as the cell it stands for | `TheTouch`, `LastDoorWins` |
+| the room's door cells | each cell `(x, y)` of the room that is a door as the room's cells stand this frame, with where it leads: `Doorway`, with the doorway (`DoorwayId`) and whether the doorway's room keeps the items dark (`bool`); or `Nowhere` (as an elevator's does). A cell is at most one door; a cell not listed is no door. The room's content gives them; a cell made something else since, such as one a room's setup seals solid (world-shaft-entry's `ShaftDoorSeals`), is no door | `TheTouch`, `LastDoorWins` |
 | the room she is in keeps the items dark | `bool` (the room's content) | `TheTouch` |
 | the arrival | the held door's doorway's `Arrival`: the way she leaves, `Way` (`Down`, `Left`, `Right`, `Up`, listed alphabetically), the way the view and she move; the view's place in the next room, x and y in px, each a whole number of screens; her speed in the slide, `P.S` per frame, or none (the doorway's, from our `World` records) | `Squaring` |
 | her position | x, y: `P.S` (samus-movement), as the frame before left it | `WhereSheLands`, `Carrying` |
@@ -142,7 +137,7 @@ allows and read it back: a vector's `before` builds it and its `after` reads it.
 | layer 2 | moved by the slide's steps with the view (`Sliding`) | the backgrounds; output |
 | the prepared colours | 256 colours from a ready fade turn, or her visor's (`Arriving`), carried until frame publication | the palettes and display |
 | the colours it heads for | 256: the dark colours, set on the first frame of work | the palettes; output |
-| the room's calls | `RoomCall` (§1.5), each on its frame of work; `BuildRoom` names the held door's doorway | R2, and each family it loads |
+| the room's calls | `RoomCall` (§1.5), each on its frame of work; `BuildRoom` names the held door's doorway (`Building`) | R2, and each family it loads |
 | the room's sound requests | the silence on the first frame of work; sounds held off from then until play goes on, and let through when it does | U1 |
 | her sound requests | `AtTheDoor` on the first frame of work, `SpinAgain` on the last (`Quieting`, `TheFades`) | samus-appearance |
 | the mini-map on | `true` on the first frame of work (H2's input `the mini-map turned on`) | H2 |
@@ -180,16 +175,18 @@ R2 owns what each does and in what order; the passage owns when.
 - A cell a look reaches counts as one a move reaches [touch-look]
 - The door holds the items dark when the room she is in keeps them dark, or the doorway's room
   does; otherwise not [touch-dark-here, touch-dark-there, touch]
-- A frame of play in which every door cell she reaches leads nowhere → nothing: play goes on
+- A frame of play in which every door cell she reaches leads nowhere → it starts no passage
   [touch-nowhere]
+- A cell that stands for a door cell, reached → it is a reach of that door: her motion follows a
+  stand-in to the cell it stands for, and reports that cell [touch-stand-in]
 - A frame of play in which she reaches no door cell → nothing [touch-no-door, touch-none]
 - A touch while passing → nothing: nothing she touches is read while play doesn't run
   [touch-passing]
 - The door is held until play goes on, and let go as it does [bright-end]
 - So whether her move goes on into a door cell is world-blocks' answer, not this entry's: a door
   to a doorway lets her into it, a door that leads nowhere stops her.
-- checked: oracle (18 touches over 18 cached rows, each reaching one door's column of cells, all
-  to one doorway: the doorway the passage builds is the one the record's next room shows; R19 to
+- checked: oracle (18 touches over 18 cached rows: in each, the door cells beside her are one
+  door's column, all with one door entry, and the door the record takes is that entry; R19 to
   R22 are four of them); constructed (the look, two doors in a frame, the doors that lead
   nowhere, the items kept dark). The touch shows only in the record after it, so the harness
   can't compare it as matched.
@@ -203,6 +200,8 @@ R2 owns what each does and in what order; the passage owns when.
 - A frame of play in which she reaches door cells to more than one doorway → the door she goes
   through is the doorway of the last such cell in the order she reaches them
   [touch-two-doors, touch-two-doors-reversed]
+- The door holds the items dark by the winning doorway's room, not the others'
+  [touch-two-doors-dark-loser, touch-two-doors-dark-winner]
 - A door cell that leads nowhere, reached after one to a doorway → the earlier doorway's door
   stands [touch-nowhere-after]
 - So the order is the order of her reach, not the cells' order in the room: the same two cells
@@ -558,7 +557,9 @@ Cells: phase, frames of work, next phase
   out of view.
 - **samus-movement (S1):** which cells her moves and looks reach, and in what order.
 - **world-blocks (W2):** how a door cell answers her motion: `Air` for a door to a doorway,
-  `Solid` for one that leads nowhere.
+  `Solid` for one that leads nowhere; the caps on doors, which change what a door cell is.
+- **world-shaft-entry and the room's loading (R2):** a room setup that seals door cells solid
+  (`ShaftDoorSeals`), after which they are no door cells.
 - **Later pieces of R1:** the elevators, and the door that takes her into another area.
 
 ## 5. Open questions
