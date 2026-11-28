@@ -419,29 +419,6 @@ impl FixedColour {
     }
 }
 
-/// The registers the HUD interrupt writes for the playfield below the HUD.
-///
-/// Bank `$80` log, end HUD drawing `$80:96A9`: the game's own copies, which the NMI's register
-/// commit refreshes and the message box overrides while it is up.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Playfield {
-    /// TM below the HUD; the commit copies the TM mirror here (`$80:9257`).
-    pub main_screen: Layers,
-    /// BG3SC below the HUD, which the HUD's own tilemap replaces above it.
-    pub bg3_tilemap: TilemapBase,
-    /// CGWSEL and CGADSUB below the HUD.
-    pub colour_math: PlayfieldColourMath,
-}
-
-/// The playfield's colour math registers, CGWSEL and CGADSUB.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct PlayfieldColourMath {
-    /// CGWSEL.
-    pub select: ColourMathSelect,
-    /// CGADSUB.
-    pub layers: ColourMathLayers,
-}
-
 /// A scroll register's ten bits; the PPU keeps no more of what the game writes.
 pub const SCROLL_BITS: u16 = 0x03FF;
 
@@ -513,11 +490,6 @@ impl DmaControl {
     pub const TO_ONE_REGISTER: Self = Self::to_register(DmaPattern::OneRegister);
     /// Memory to a register pair, a word at a time.
     pub const TO_TWO_REGISTERS: Self = Self::to_register(DmaPattern::TwoRegisters);
-    /// A register pair to memory, a word at a time.
-    pub const FROM_TWO_REGISTERS: Self = Self {
-        direction: DmaDirection::FromRegister,
-        ..Self::TO_TWO_REGISTERS
-    };
     /// Indirect HDMA writing one register twice a line.
     pub const HDMA_INDIRECT_WRITE_TWICE: Self = Self {
         indirect: true,
@@ -992,8 +964,6 @@ pub struct NmiBatch {
     pub standing_strips: StandingStrips,
     /// The level tilemap uploads scrolling builds.
     pub level: LevelUploads,
-    /// The playfield's colour math the commit hands the HUD interrupt (`$80:9277`).
-    pub playfield_colour_math: PlayfieldColourMath,
 }
 
 impl Default for NmiBatch {
@@ -1008,7 +978,6 @@ impl Default for NmiBatch {
             samus_tiles: SamusTileUploads::default(),
             standing_strips: StandingStrips::default(),
             level: LevelUploads::default(),
-            playfield_colour_math: PlayfieldColourMath::default(),
         }
     }
 }
@@ -1020,8 +989,6 @@ pub struct Video {
     pub memory: VideoMemory,
     /// The registers the PPU holds now.
     pub committed: Registers,
-    /// What the HUD interrupt writes for the playfield.
-    pub playfield: Playfield,
     /// The DMA channels' registers as the last transfer left them.
     // open: the animated tiles (`$80:9416`, channel 0) and the HDMA queue join with their
     // transfers.
@@ -1030,28 +997,4 @@ pub struct Video {
     pub batch: NmiBatch,
     /// Whether a requested NMI commit is pending.
     pub nmi_requested: bool,
-    /// What the message box set aside to put back when it closes.
-    pub message_box: MessageBoxSaved,
-}
-
-/// Words of BG3 tilemap the message box covers and backs up.
-pub const MESSAGE_BOX_BACKUP_WORDS: usize = 0x380;
-
-/// What the message box saves of the playfield: the BG3 tilemap rows it covers and BG3SC,
-/// which it points at its own tilemap while it is up.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
-pub struct MessageBoxSaved {
-    /// The tilemap rows' words, as VRAM held them when the box opened.
-    pub tilemap: Vec<u16>,
-    /// The playfield's BG3SC when the box opened.
-    pub bg3_tilemap: TilemapBase,
-}
-
-impl Default for MessageBoxSaved {
-    fn default() -> Self {
-        Self {
-            tilemap: vec![0; MESSAGE_BOX_BACKUP_WORDS],
-            bg3_tilemap: TilemapBase::default(),
-        }
-    }
 }
