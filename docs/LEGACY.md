@@ -111,6 +111,11 @@ The following limits belong to retained clean models or content readers:
 - **Patterns past the room's edge.** The blocks contract requires patterns to stay inside
   the admitted room. The original's linear addressing can wrap them into another row or
   write beyond the room. Room-loading support for arbitrary custom patterns is unavailable.
+- **A span that steps past the level's last word.** The blocks contract counts each next
+  cell of a span down a column from the one before, mod 32,768. The original adds the room's
+  width twice to a byte offset, the second add taking the first's carry, so a step whose first
+  add passes FFFFh reads a word that straddles two cells. Only a span that starts far above or
+  left of a wide room can reach it.
 - **A door block whose place is past its room's door list.** The movement observation adapter
   treats a door without an admitted destination as solid. It does not follow whatever
   pointer the original reads after the list.
