@@ -5,7 +5,7 @@ use crate::commit::VRAM_CHANNEL;
 use crate::exact::art::planar_4bpp;
 use crate::exact::countdown;
 use crate::exact::direct_dma::Transfer;
-use crate::exact::tilemap::{TileQueue, View};
+use crate::exact::tilemap::TileQueue;
 use crate::intent::{OverlayRows, SpriteDraw, TileWrite};
 use crate::production::blackout::Platform;
 use crate::production::{blackout, hud};
@@ -533,10 +533,8 @@ impl RoomVideo {
             .iter()
             .map(|&cell| TilemapEntry::from_word(u16::from_le_bytes(cell)))
             .collect();
-        TileQueue::new(&mut self.video.batch).write(
-            View::default(),
-            &TileWrite::Overlay(OverlayRows { row: 1, cells }),
-        );
+        TileQueue::new(&mut self.video.batch)
+            .write(&TileWrite::Overlay(OverlayRows { row: 1, cells }));
         Ok(())
     }
 

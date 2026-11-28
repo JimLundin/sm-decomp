@@ -101,13 +101,6 @@ pub struct OverlayRows {
 pub enum TileWrite {
     /// Rows of the overlay.
     Overlay(OverlayRows),
-    /// A row of the room's blocks on layer 1, rightward from the block at `at`.
-    Blocks {
-        /// The row's first block.
-        at: BlockPoint,
-        /// Each block's look, left to right.
-        looks: Vec<BlockLook>,
-    },
 }
 
 /// One of the room's two level layers, each shown on its own background.
