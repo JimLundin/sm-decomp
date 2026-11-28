@@ -27,6 +27,9 @@ use that video convention for this interval.
 | ElevatorStopsSamus | [Bank 89](https://patrickjohnston.org/bank/89/) $89:ACC3..AD17 is late room work under $82:8BA8. A rotating shaft and normal play are prerequisites. With signed whole px in the room, x is strictly above 112 and at most 144, y is at least 75 and strictly below 128, and both y velocity words are zero. Cut 163 has x147 and cut 164 has x144. B8 alone emits the reach from the after-motion position. $90:F125..F14F chooses a standing pose respecting facing, initializes its animation and starts the wait. $90:F109..F116 sets the locked pre and post handlers and cancels pending pose changes. Ordinary timer work already ran on the reach cut. |
 | PlatformWait | [Bank 82](https://patrickjohnston.org/bank/82/) $82:8367..8387 runs the wait and $8388..83A6 the fade. Both draw the timer first using $80:9F6C..9FD3, without its normal countdown update, then run $82:8B44..8BB8. The room pass includes locked Samus/shot handling, actors, effects, HUD, shaft work, room shake and elapsed play time. $80:8924..894C supplies the shared fade, zero delay and one brightness step here. $89:AD1A..AD5E rotates the plane and $A6:F850..F91F continues beacon and platform during the wait and fade. |
 | DepartureHandoff | $82:83A7..8410, $88:829E..82BF and $80:82C5..82D5 wait for an active vertical interval to end, clear DMA/HDMA work and end the shaft's counter interrupts. Set gameplay mode with only objects on the main display and select the Zebes route both for flow and for capture. P2's $81:8000..8084 writes the payload and its checks. After that call returns, install the pending explosion, clear timer status and shaft-stage flags and issue the four requests. The final requested NMI runs $80:959E..95F4. |
+| CutsMakeWork | [Bank 82](https://patrickjohnston.org/bank/82/) main loop: a cut begins work when the previous frame's work finished and its NMI published (record kind R before it). The wait, fade and handoff handlers above run inside that loop. $82:83A7..8410 spins on the vertical interval, so cuts 239 to 240 continue one frame without new work, and P2's write returns inside cut 241's frame. The game-side `Work::Fresh` with an unpublished pass is a scheduler state the original never reaches; it maps to no work. |
+| LockedRoomPass | $82:894F draws one random number per main-loop frame before the game-state dispatch, so each room pass draws once and the spinning cuts 240 and 241 draw none. $82:8BAC (`$82:DB69`) counts game time inside the room pass. $80:9F6C..9FD3 draws the timer before the room pass; $A0:884D at $82:8B98 then draws Samus, so the timer's 17 sprites take the first OAM slots. $80:9B44 at $82:8BA0 draws the HUD on every room pass; in the blackout scope the locked passes are the ones that draw it, as ordinary shaft passes belong to ordinary play. The timer counts only through $80:9F6C's normal countdown on the shaft pass. |
+| DepartureHandoff, carried run | The dispatch carries $05B6, $09C2/$09C4, the Japanese text flag $09E2, and the CGRAM and OAM last published. The Zebes flight route's destination is the Landing Site. The draw on cut 242 is the main loop's draw for the explosion's first frame; screens-departure owns it. |
 
 The B8 producer owns the geometric edges, including the asymmetric horizontal bounds.
 Constructed F4 cases consume its typed event and do not infer a reach from position or
@@ -145,3 +148,40 @@ The preceding room pass on cut 239 prepares the regular upload queue and the
 platform patch. A run starting before that pass still needs the locked-room
 drawing producer. The after-motion elevator reach on cut 164 remains B8's
 input to the separate blackout scope.
+
+## Cuts, room passes and order (#1018)
+
+RAM mapping for the cut-level vectors: wait passes left at $0AA0 (byte; 60 on 164, 24 on 200,
+1 on 223), finished passes $05B6, random number $05E5, play time $09DA..09E1 (frames, seconds,
+minutes, hours), the escape timer's centiseconds and seconds in BCD at $0945/$0946, the
+brightness mirror $51 (bit 7 forced blank, low nibble level), current and maximum energy
+$09C2/$09C4, the Japanese text flag $09E2. Cut kinds come from the row's `lean.txt`.
+
+The recorded vectors take their values from chain-any-0011-DF45: R-reach-164 (163 to 164),
+R-wait-200 (199 to 200, the OAM slots 0..16 timer and 17..23 body), R-blank-239, R-save-240,
+R-finish-241 and R-dispatch-242. R-dispatch-242 leaves `random_draws` out: the record's one
+draw on 242 is the explosion's first frame.
+
+Harness note. The vector test adds the fields `random_draws`, `play_frames`,
+`save_completions`, `clock`, `sprite_order`, `hud_drawn`, `hud_energy`, `hud_frame` and
+`carried`, the `before` fields `energy`, `capacity` and `language`, and the take `Begin`. The
+landed model's vector test refuses them until the implementer round adds them. Replay
+compares, per cut from 164 to 241, $05B6, $05E5, the play time, $0AA0 during the wait, the
+mirror's forced blank and low nibble, and the timer digits; it masks the mirror's unused
+high bits as above. OAM order is compared on the wait and dimming cuts by slot. The HUD's
+tilemap is interface-hud's comparison.
+
+The observer's reference model (`$TEMP/collab/screens-blackout-1018-ref/`) agrees with all
+27 vectors. Over cuts 164 to 241 of the row it agrees on 450 of 450 comparisons (finished
+count, random number, play time, wait, light, timer digits), against 146 for a model that
+changes nothing. The draw order holds on 74 of 74 wait and dimming cuts; drawing her first
+holds on 0.
+
+Encoding left in game (root, 2026-11-28). The order of the uploads inside one publication
+(sprites and colours, registers, her standing tiles, the regular room transfers, then the
+platform patch) is encoding while every upload lands before the picture it feeds is shown.
+The platform patch writes low bytes after the regular transfers, so the two must not write
+the same words; if they ever do, the order decides the picture and becomes an arm. The indirect
+HDMA restart at the end of the vertical interval ($80:82C5..82D5, cut 240) is encoding while
+the lines' picture is the same either way: the shaft disables those channels before they
+transfer a scanline. A restart that ever shows, as a line off for a frame, becomes an arm.
