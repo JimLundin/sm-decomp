@@ -9,11 +9,11 @@ mod tests {
     use enum_map::EnumMap;
     use serde::Deserialize;
     use types::intro_rooms::{
-        BackedCell, CellMark, CollisionGrid, DemoPad, GridSize, IntroActor, IntroRoomContent,
-        MarkDetail, RoomBlock, RoomStart,
+        BackedCell, BlockKind, CellMark, CollisionGrid, DemoPad, GridSize, IntroActor,
+        IntroRoomContent, MarkDetail, RoomBlock, RoomStart,
     };
     use types::save_files::SelectedWeapon;
-    use types::{Block, Buttons, Checked, Look, Pair, Picture, Position, Px, button, fixed};
+    use types::{Buttons, Checked, Look, Pair, Picture, Position, Px, button, fixed};
     use world_intro_rooms::catalogue::{BehaviourId, behaviour};
     use world_intro_rooms::{RoomCue, place_samus_in_intro_room, show_intro_room};
 
@@ -74,14 +74,16 @@ mod tests {
         GridSize { columns, rows }
     }
 
-    /// A letter names a distinct block: its look shows the picture of the letter's code.
+    /// A letter names a distinct block. Its look shows the picture of the letter's code, and
+    /// its kind is the letter's code over a high byte of one, so different letters differ in
+    /// both and a block's kind never equals its look's number.
     fn block(name: &str) -> RoomBlock {
         let [letter] = name.as_bytes() else {
             panic!("unknown cell {name}")
         };
         assert!(letter.is_ascii_lowercase(), "unknown cell {name}");
         RoomBlock {
-            kind: Block::Air,
+            kind: BlockKind(u16::from_be_bytes([1, *letter])),
             look: Look::unflipped(Picture::new(u16::from(*letter)).unwrap()),
         }
     }
@@ -168,21 +170,60 @@ mod tests {
             .unwrap_or_else(|| panic!("unknown entry {name}"))
     }
 
-    fn run_room(vector: &Vector) {
+    fn content(vector: &Vector) -> Option<(RoomStart, IntroRoomContent)> {
+        vector.input.as_ref().map(|input| {
+            let content = IntroRoomContent {
+                grid_size: size(input.size.expect("input size")),
+                cells: input.cells.iter().flatten().map(|c| block(c)).collect(),
+            };
+            (start(&input.start), content)
+        })
+    }
+
+    /// Runs a room vector's cue through `show` and gives the room it leaves.
+    fn room_after(vector: &Vector, show: fn(&mut CollisionGrid, RoomCue<'_>)) -> CollisionGrid {
         let mut room = grid(&vector.before);
-        let content = vector.input.as_ref().map(|input| IntroRoomContent {
-            size: size(input.size.expect("input size")),
-            cells: input.cells.iter().flatten().map(|c| block(c)).collect(),
-        });
-        let cue = match (&vector.input, &content) {
-            (Some(input), Some(content)) => RoomCue::Opens {
-                start: start(&input.start),
+        let opening = content(vector);
+        let cue = match &opening {
+            Some((start, content)) => RoomCue::Opens {
+                start: *start,
                 content,
             },
-            _ => RoomCue::Continues,
+            None => RoomCue::Continues,
         };
-        show_intro_room(&mut room, cue);
-        assert_eq!(room, grid(&vector.after), "{}", vector.id);
+        show(&mut room, cue);
+        room
+    }
+
+    /// Checks every backed cell's kind, look and mark, and the grid's size.
+    fn run_room(vector: &Vector) {
+        let room = room_after(vector, show_intro_room);
+        let expected = grid(&vector.after);
+        assert_eq!(room.size, expected.size, "{}: size", vector.id);
+        assert_eq!(room.cells.len(), expected.cells.len(), "{}", vector.id);
+        for (i, (cell, want)) in room.cells.iter().zip(&expected.cells).enumerate() {
+            assert_eq!(cell.block.kind, want.block.kind, "{}: kind {i}", vector.id);
+            assert_eq!(cell.block.look, want.block.look, "{}: look {i}", vector.id);
+            assert_eq!(cell.mark, want.mark, "{}: mark {i}", vector.id);
+        }
+    }
+
+    /// A wrong model: it opens the room as `show_intro_room` does, then puts back the kinds the
+    /// cells held before, so only the looks were copied.
+    fn show_looks_only(room: &mut CollisionGrid, cue: RoomCue<'_>) {
+        let kinds: Vec<BlockKind> = room.cells.iter().map(|cell| cell.block.kind).collect();
+        show_intro_room(room, cue);
+        for (cell, kind) in room.cells.iter_mut().zip(kinds) {
+            cell.block.kind = kind;
+        }
+    }
+
+    fn room_vectors(vectors: &[Vector]) -> impl Iterator<Item = &Vector> {
+        vectors.iter().filter(|v| {
+            v.entries
+                .iter()
+                .any(|e| entry(e) == BehaviourId::ShowIntroRoom)
+        })
     }
 
     fn run_placement(vector: &Vector) {
@@ -221,6 +262,29 @@ mod tests {
                 BehaviourId::PlaceSamusInIntroRoom => run_placement(vector),
             }
         }
+    }
+
+    #[test]
+    fn some_vector_holds_cells_of_different_kinds() {
+        let vectors = vectors();
+        let mixed = room_vectors(&vectors).any(|vector| {
+            let cells = grid(&vector.before).cells;
+            cells
+                .iter()
+                .any(|cell| cell.block.kind != cells[0].block.kind)
+        });
+        assert!(mixed, "no vector's cells differ in kind");
+    }
+
+    #[test]
+    fn a_model_copying_only_looks_fails_the_vectors() {
+        let vectors = vectors();
+        let caught = room_vectors(&vectors)
+            .any(|vector| room_after(vector, show_looks_only) != grid(&vector.after));
+        assert!(
+            caught,
+            "the vectors pass a model that copies only the looks"
+        );
     }
 
     #[test]

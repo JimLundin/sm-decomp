@@ -1,7 +1,8 @@
 //! Spec: `PlaceSamusInIntroRoom`. Samus appears at her own spot in each flashback, with the
 //! item that scene shows.
 //!
-//! How she stands there is `RememberIntroPose`'s to decide; this placement holds no pose.
+//! Her pose there is the same standing-left placement as the handoff. `RememberIntroPose`,
+//! which the samus-intro-turns domain owns, decides it; this placement holds no pose.
 
 use core::num::Wrapping;
 
