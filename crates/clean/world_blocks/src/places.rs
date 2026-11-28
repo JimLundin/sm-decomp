@@ -1,28 +1,87 @@
 //! The places reactions run in (`Places`), and the run of what they hold (`TheScriptsRun`): at
 //! most 40 run at once, each one started takes the highest free place, and every frame that isn't
-//! paused each place from the highest down has its turn.
+//! paused each place from the highest down has its turn, drawing its lines in that order.
 
 use std::sync::Arc;
 
-use types::{Cell, ScreenKind, Script};
+use types::{Cell, Look, ScreenKind, Script};
 
 use crate::cells::{Grid, ReactingBody, Tile, Tilemap, offset};
+use crate::drawing::{Direction, Drawing, Line};
 use crate::inputs::ScreenChange;
-use crate::reactions::{Frames, PatternCell, Reaction, Step};
+use crate::reactions::{Frames, PatternLine, Reaction, Step};
 use crate::report::Report;
 use crate::rules::Start;
 
 /// The room's cells as the run writes them, travelling with the frame's report, which records
-/// each cell written (`WhatTheScreenRedraws`) and each sound asked for (`Sounds`).
+/// each cell written (`WhatTheScreenRedraws`), each line drawn (`ShownAtTheFramesEnd`) and each
+/// sound asked for (`Sounds`), and with the run's drawing, which weighs each line.
 struct Room<'a> {
     /// The room's cells.
     tiles: &'a mut Tilemap,
     /// The frame's report.
     report: &'a mut Report,
+    /// The run's drawing.
+    drawing: Drawing,
 }
 
 /// How many places there are: 40, numbered 0 to 39 (`Places`).
 pub const PLACE_COUNT: usize = 40;
+
+/// A place's number, 0 to 39.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct PlaceNumber(usize);
+
+impl PlaceNumber {
+    /// Place `number`, if there is one (0 to 39).
+    #[must_use]
+    pub const fn new(number: usize) -> Option<Self> {
+        if number < PLACE_COUNT {
+            Some(Self(number))
+        } else {
+            None
+        }
+    }
+
+    /// Its number.
+    #[must_use]
+    pub const fn get(self) -> usize {
+        self.0
+    }
+}
+
+/// What the frame's other parts queue and draw, as the run weighs it (`QueueLimits`, `DrawBuffer`).
+///
+/// The transfers to the screen they queue before the run, and what each place holding another
+/// part's reaction takes in the run. The transfers they queue after the run never change a draw.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OtherParts {
+    /// The transfers the frame's other parts queue before the run.
+    pub transfers_before: u32,
+    /// What their places take in the run: each is taken when the run reaches its place, from the
+    /// highest place down, and two for one place in the order listed.
+    pub draws: Vec<OtherDraw>,
+}
+
+/// What a place holding another part's reaction takes at its place in the run.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OtherDraw {
+    /// The place.
+    pub place: PlaceNumber,
+    /// The transfers it queues there other than its lines, taken before them.
+    pub transfers: u32,
+    /// The lines its reaction draws, in order, weighed as a step's lines are.
+    pub lines: Vec<Line>,
+}
+
+impl OtherParts {
+    /// What the other parts take at place `number` in the run.
+    fn at(&self, number: usize) -> impl Iterator<Item = &OtherDraw> {
+        self.draws
+            .iter()
+            .filter(move |draw| draw.place.get() == number)
+    }
+}
 
 /// The places, by number: `places.0[n]` is place `n`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -132,18 +191,27 @@ impl Places {
     }
 
     /// `TheScriptsRun`: each place from the highest down: a running reaction counts down and runs
-    /// its steps, writing the room's cells and the frame's report; a touched scroll reaction sets
-    /// its screens; a hold until the run is freed.
+    /// its steps, writing the room's cells, drawing its lines with `drawing` and writing the
+    /// frame's report; another part's reaction takes what `others` says it takes at its place
+    /// (`QueueLimits`, `DrawBuffer`); a touched scroll reaction sets its screens; a hold until the
+    /// run is freed.
     pub(crate) fn run(
         &mut self,
         tiles: &mut Tilemap,
         screens: &mut Grid<ScreenKind>,
         report: &mut Report,
+        drawing: Drawing,
+        others: &OtherParts,
     ) {
-        let mut room = Room { tiles, report };
-        for place in self.0.iter_mut().rev() {
+        let mut room = Room {
+            tiles,
+            report,
+            drawing,
+        };
+        for (number, place) in self.0.iter_mut().enumerate().rev() {
             match place {
-                Place::Free | Place::OtherPart => {}
+                Place::Free => {}
+                Place::OtherPart => room.others_draw(others.at(number)),
                 Place::HeldUntilRun => *place = Place::Free,
                 Place::Scroll(scroll) => scroll.run(screens),
                 Place::Running(running) => {
@@ -204,34 +272,77 @@ impl Running {
     }
 
     /// `Regrowing`: its cell grows back as the reacting kind it remembers, with its reaction's
-    /// whole look. A reaction that remembers none has nothing to grow back, and writes nothing.
+    /// whole look, and draws one line, `Across`, of its one cell with that look. A reaction that
+    /// remembers none has nothing to grow back, and writes and draws nothing.
     fn regrow(&self, room: &mut Room) {
-        if let Some(body) = self.grows_back_as {
-            room.write(self.cell, |tile| {
-                tile.regrow(body, self.reaction.whole_look);
-            });
+        let Some(body) = self.grows_back_as else {
+            return;
+        };
+        let written = room.write(self.cell, |tile| {
+            tile.regrow(body, self.reaction.whole_look);
+        });
+        if let Some(look) = written {
+            room.draw(&[Line {
+                first: self.cell,
+                direction: Direction::Across,
+                looks: vec![look],
+            }]);
         }
     }
 }
 
 impl Room<'_> {
     /// `WhatTheScreenRedraws`: a step writes the cell at `at` with `write`, and it is reported
-    /// written, whether or not its look changed. A cell past the room's edge, which no reaction's
-    /// pattern reaches (the room's loading refuses such a room, R2), is neither.
-    fn write(&mut self, at: Cell, write: impl FnOnce(&mut Tile)) {
-        if let Some(tile) = self.tiles.get_mut(at) {
-            write(tile);
-            self.report.written.push(at);
-        }
+    /// written, whether or not its look changed; returns the look it then has. A cell past the
+    /// room's edge, which no reaction's pattern reaches (the room's loading refuses such a room,
+    /// R2), is neither.
+    fn write(&mut self, at: Cell, write: impl FnOnce(&mut Tile)) -> Option<Look> {
+        let tile = self.tiles.get_mut(at)?;
+        write(tile);
+        self.report.written.push(at);
+        Some(tile.look)
     }
 
-    /// `PatternCells`: a show writes each of its pattern's cells, at `origin` plus its offset, as
-    /// the pattern says, in the pattern's order.
-    fn show(&mut self, pattern: &[PatternCell], origin: Cell) {
-        for cell in pattern {
-            if let Some(at) = offset(origin, cell.offset) {
+    /// `PatternCells`: a show writes each of its pattern's cells, line by line, at `origin` plus
+    /// its line's offset and its place along the line, as the pattern says, in the pattern's
+    /// order; then it draws the pattern's lines, in order, as one draw.
+    fn show(&mut self, pattern: &[PatternLine], origin: Cell) {
+        let lines: Vec<Line> = pattern
+            .iter()
+            .filter_map(|line| self.show_line(line, origin))
+            .collect();
+        self.draw(&lines);
+    }
+
+    /// `PatternCells`: one of a show's lines writes its cells, and becomes the line it draws, from
+    /// its first cell with its cells' looks; none for a line whose first cell lies past the room's
+    /// range of cells, which no reaction's pattern reaches (R2).
+    fn show_line(&mut self, line: &PatternLine, origin: Cell) -> Option<Line> {
+        let first = offset(origin, line.offset)?;
+        for (along, cell) in line.cells.iter().enumerate() {
+            if let Some(at) = line.direction.advance(first, along) {
                 self.write(at, |tile| tile.show(cell));
             }
+        }
+        Some(Line {
+            first,
+            direction: line.direction,
+            looks: line.cells.iter().map(|cell| cell.look).collect(),
+        })
+    }
+
+    /// `OutOfViewEndsTheDraw`: one step's draw, its lines weighed in order, the kept ones drawn.
+    fn draw(&mut self, lines: &[Line]) {
+        self.drawing.draw(lines, &mut self.report.drawn);
+    }
+
+    /// `QueueLimits`, `DrawBuffer`: another part's reaction at its place in the run: first the
+    /// transfers it queues there other than its lines, then its lines, weighed as a step's lines
+    /// are and drawn at this place when kept.
+    fn others_draw<'a>(&mut self, draws: impl Iterator<Item = &'a OtherDraw>) {
+        for draw in draws {
+            self.drawing.queue(draw.transfers);
+            self.draw(&draw.lines);
         }
     }
 }

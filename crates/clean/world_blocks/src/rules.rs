@@ -3,7 +3,8 @@
 //! `Nothing` mark's is a place held until the run; both kinds of row answer a request the same way
 //! (`Row::answer`), each with its own act. A caller may adjust any part of any row, which makes an
 //! adjusted game; `Rules::default` holds the reference rows, the ones the spec's entries state,
-//! each a constant naming its member.
+//! each a constant naming its member. Beside the rows, the rules hold the drawing limits
+//! (`QueueLimits`, `DrawBuffer`).
 
 use std::borrow::Cow;
 
@@ -11,11 +12,14 @@ use enum_map::{Enum, EnumMap};
 use types::{Family, Heading, HitBy, Look, MetAs, Motion, Picture, Script, Set, Way, by_member};
 
 use crate::cells::{Answer, CellKind, ReactingBody};
+use crate::drawing::DrawLimits;
 use crate::inputs::Meeting;
 use crate::reactions::Step;
 
-/// The rules the model reads: six rows for the families and three for the cells marked
-/// `Nothing`. Every row is data; the model has no path of its own for any one of them.
+/// The rules the model reads: six rows for the families, three for the cells marked `Nothing`,
+/// and the limits on what a run draws.
+///
+/// Every row is data; the model has no path of its own for any one of them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
     /// What a reaction of each family does, by its family.
@@ -24,6 +28,8 @@ pub struct Rules {
     /// the crumble row also govern a cell marked `Other` met as crumble blocks; its touches never
     /// do, for a touch of a cell marked `Other` is its part's (`BlocksMarkedNothing`).
     pub marked_nothing: EnumMap<MetAs, Row<MetAs, HoldUntilRun>>,
+    /// The limits on what a run draws (`QueueLimits`, `DrawBuffer`).
+    pub limits: DrawLimits,
 }
 
 /// A list in a row of the rules: a constant's in the reference rows, or a caller's own in an
@@ -183,6 +189,7 @@ impl Default for Rules {
         Self {
             families: by_member(FAMILY_ROWS, |row| row.member),
             marked_nothing: by_member(MARKED_NOTHING_ROWS, |row| row.member),
+            limits: DrawLimits::REFERENCE,
         }
     }
 }
