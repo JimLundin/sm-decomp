@@ -144,6 +144,8 @@ pub(super) fn inputs(held: types::Buttons) -> Inputs {
         liquid: samus_appearance::Liquid::NONE,
         sounds_waiting: samus_appearance::SoundsWaiting::new(0).unwrap(),
         activities: Set::default(),
+        suit: samus_appearance::Suit::Power,
+        grapple: samus_appearance::GrappleActivity::Dormant,
         charge: samus_appearance::Charge::try_from(0).unwrap(),
         geometry: empty_world(),
         camera: CameraInputs {

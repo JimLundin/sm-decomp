@@ -13,7 +13,6 @@ use canonical::{Canonical, Schema};
 use std::sync::Arc;
 
 mod animation;
-pub mod appearance;
 pub mod audio;
 mod audio_checkpoint;
 pub mod blackout;
@@ -359,6 +358,8 @@ pub enum Unsupported {
     ReactiveBeamWorld,
     /// The supplied touchdown opportunity is stale or disagrees with the carried figure.
     MovementTouchdownCurrent,
+    /// The touchdown's graphics opportunity is in air other than dry.
+    MovementTouchdownAir,
     /// The reached Movement sound has no admitted Contact mapping.
     MovementTouchdownSound(types::SoundRequest),
     /// A live, produced or muzzle envelope reaches an unsupported continuation.

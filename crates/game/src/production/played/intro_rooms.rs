@@ -433,6 +433,7 @@ impl State {
                     liquid: samus_appearance::Liquid::NONE,
                     sounds_waiting: motion.sounds_waiting,
                     charge: motion.charge,
+                    hurt: motion.hurt,
                     item_controls: if controlled {
                         samus_appearance::ItemControls::Ran(samus_appearance::ItemControlAnswer {
                             before: selected,
@@ -505,6 +506,8 @@ pub struct Motion<'a> {
     pub sounds_waiting: samus_appearance::SoundsWaiting,
     /// Current charge read by appearance.
     pub charge: samus_appearance::Charge,
+    /// The suit selection and grapple activity her hurt colours read, as observed.
+    pub hurt: samus_appearance::HurtOpportunity,
 }
 
 /// Outputs from the ordinary movement and appearance owners.
@@ -606,6 +609,8 @@ pub struct Opportunity {
     pub sounds_waiting: samus_appearance::SoundsWaiting,
     /// Current weapon charge.
     pub charge: samus_appearance::Charge,
+    /// The suit selection and grapple activity her hurt colours read, as observed.
+    pub hurt: samus_appearance::HurtOpportunity,
 }
 
 pub(crate) fn validate_pins() -> Result<(), canonical::model::Unpinned> {
@@ -655,6 +660,7 @@ impl Scoped {
                 items: input.items,
                 sounds_waiting: input.sounds_waiting,
                 charge: input.charge,
+                hurt: input.hurt,
             },
         )?;
         self.finished_frames =

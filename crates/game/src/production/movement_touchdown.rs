@@ -1,6 +1,5 @@
 //! An ordinary Movement opportunity with its reached Contact and graphics consumers.
 
-use super::appearance::{TouchdownArea, TouchdownGraphics};
 use super::audio::Content as AudioContent;
 use super::movement::FigurePin;
 use super::sender::OfferCurrent;
@@ -9,7 +8,8 @@ use crate::state::owned::{AudioPin, MovementPin};
 use audio_transport::frame::FrameCadence;
 use audio_transport::{CueId, QueueAllowance};
 use canonical::{Canonical, model::Model};
-use samus_appearance::Figure;
+use samus_appearance::{Air, Figure, HerMoves, LandingAtmosphereCleared, UnsupportedAir};
+use types::{Pair, Parts};
 
 /// Complete movement, the preceding selected figure and the audio transport its offer reaches.
 #[derive(Canonical, Clone, Debug, PartialEq, Eq)]
@@ -49,8 +49,8 @@ pub struct Input<'a> {
     pub suppression: OfferCurrent,
     /// The frame's audio cadence after Movement's offers, borrowed from the platform.
     pub audio: FrameCadence,
-    /// Independently admitted area arm of the later graphics opportunity.
-    pub graphics_area: TouchdownArea,
+    /// The room's air, independently admitted, which the touchdown's graphics opportunity reads.
+    pub graphics_area: Air,
 }
 
 /// Actual ordered consumption of Movement's touchdown publications.
@@ -63,8 +63,8 @@ pub enum Publication {
         /// Actual producer allowance used by the sender.
         allowance: QueueAllowance,
     },
-    /// A graphics request reached Appearance with the selected figure.
-    Graphics(TouchdownGraphics),
+    /// Appearance reported the landing atmosphere cleared, with the selected figure.
+    Graphics(LandingAtmosphereCleared),
 }
 
 /// Complete Movement output and the ordered consumer calls.
@@ -112,11 +112,23 @@ pub(super) fn advance(
             allowance: offer.allowance,
         })
         .collect();
-    if movement.touchdown_graphics {
-        publications.push(Publication::Graphics(
-            super::appearance::touchdown_graphics(figure, input.graphics_area),
-        ));
-    }
+    let moves = HerMoves::Moved {
+        pose_change: movement.pose_change.map(|pose| Figure {
+            pose,
+            sprite: movement.sprite,
+        }),
+        centre: Pair {
+            x: state.movement.0.position.x.pixel(),
+            y: state.movement.0.position.y.pixel(),
+        },
+        touchdown: movement.touchdown_graphics,
+    };
+    let cleared = moves
+        .landing_atmosphere(input.graphics_area, figure)
+        .map_err(|UnsupportedAir| {
+            ProductionFault::Unsupported(Unsupported::MovementTouchdownAir)
+        })?;
+    publications.extend(cleared.map(Publication::Graphics));
     state.figure = Model(figure);
     Ok(Outputs {
         movement,

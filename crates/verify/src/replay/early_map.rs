@@ -181,6 +181,7 @@ impl Opportunity {
         if activities[samus_appearance::Activity::Cinematic] != self.cinematic {
             return Err(data_failure(Some(cut), "early Map cinematic lifetime"));
         }
+        let (suit, grapple) = super::appearance::suit_and_grapple(seed)?;
         let movement = Inputs {
             held: Buttons(self.held),
             pressed: Buttons(self.pressed),
@@ -194,6 +195,8 @@ impl Opportunity {
             // Held from the origin: only a passage's first entry reads it, and neither
             // opportunity has one.
             charge: super::appearance::charge(seed)?,
+            suit,
+            grapple,
             geometry: movement::level_world(seed, &content.movement, actors)?,
             camera: self.camera,
             // Held from the origin, as the fixture holds the room's camera.

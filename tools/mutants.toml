@@ -1988,12 +1988,14 @@ name = "appearance-ordinary-body-loses-flicker-phase"
 responsibility = "played"
 rule = "samus-appearance/ProtectionFlicker"
 file = "crates/game/src/production/played/samus_picture.rs"
-before = """push_time_left: push != PushFrames::NONE,
-            timed_special_colour: false,
-            finished_frame_parity: parity,"""
-after = """push_time_left: push != PushFrames::NONE,
-            timed_special_colour: false,
-            finished_frame_parity: match parity { Parity::Even => Parity::Odd, Parity::Odd => Parity::Even },"""
+before = """            timed_special_colour,
+            finished_frame_parity: parity,
+        };
+        if !chance.body_drawn() {"""
+after = """            timed_special_colour,
+            finished_frame_parity: match parity { Parity::Even => Parity::Odd, Parity::Odd => Parity::Even },
+        };
+        if !chance.body_drawn() {"""
 case = "played chain-any-0006-E0B5 0 3149"
 
 [[fault]]
@@ -2056,8 +2058,8 @@ name = "shaft-wall-jump-dust-ignores-dry-touchdown"
 responsibility = "played"
 rule = "samus-appearance/WallJumpDust"
 file = "crates/game/src/production/played/shaft/dust.rs"
-before = "            DustArrival::DryTouchdown"
-after = "            DustArrival::None"
+before = "            touchdown: outcome.touchdown_graphics,"
+after = "            touchdown: false,"
 case = "played chain-any-0010-DF8D 0 518"
 
 [[fault]]

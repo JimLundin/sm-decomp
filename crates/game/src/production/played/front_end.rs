@@ -194,6 +194,9 @@ pub trait Answers: SaveMemory {
     fn pending_buttons(&self) -> Pressed;
     /// Audio's queue count read by a playable room actor.
     fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting;
+    /// The suit selection and grapple activity a playable room actor's hurt colours read, as
+    /// observed.
+    fn hurt(&self) -> Option<samus_appearance::HurtOpportunity>;
     /// The random number as the game settles.
     fn settled_random(&self) -> RandomSequence;
     /// Audio's reply as the frame of work begins: whether a tune asked for still waits.

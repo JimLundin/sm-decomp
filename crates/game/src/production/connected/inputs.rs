@@ -80,6 +80,10 @@ pub struct Inputs {
     pub activities: Set<samus_appearance::Activity>,
     /// How long her shot has charged: the weapons' fact a first passage entry reads.
     pub charge: samus_appearance::Charge,
+    /// Her suit selection as observed, which her hurt colours read; its timing is unproved.
+    pub suit: samus_appearance::Suit,
+    /// The grapple's activity as observed, which her hurt colours read; its timing is unproved.
+    pub grapple: samus_appearance::GrappleActivity,
     /// Current room/query geometry.
     pub geometry: crate::production::world::MovementWorld,
     /// Current camera room/settings.
@@ -95,5 +99,5 @@ pub struct InputsPin;
 impl Pinned for InputsPin {
     type State = Inputs;
     const NAME: &'static str = "production-connected-inputs";
-    const SHAPE: u64 = 0x82b2_8f1b_e597_9235;
+    const SHAPE: u64 = 0x79be_7daf_80d2_9f8d;
 }

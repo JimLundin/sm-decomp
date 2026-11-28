@@ -140,7 +140,7 @@ pub struct Content {
     /// Clips by figure, and the run's paces.
     pub appearance: AppearanceContent,
     /// Imported body maps of the ordinary drawing.
-    pub samus_body_art: Option<data::assets::samus::SamusAssets>,
+    pub samus_body_art: Option<crate::samus_appearance_bridge::body::BodyArt>,
     /// The pose tiles and graphics read by the room NMI.
     pub samus_tiles: Option<(data::pose::tiles::SamusTiles, data::pose::tiles::Graphics)>,
     /// Which group each of the screen's colours is in, for the passage's fades.
@@ -430,7 +430,9 @@ impl State {
         let mut samus = her.samus;
         let pad_and_cover = self.station.pad(&mut samus, rules);
         let camera = self.followed(&room, &her, &samus, inputs.camera_frame, rules);
-        let draw_at = passing.work_begun.then_some(inputs.parity);
+        let draw_at = passing
+            .work_begun
+            .then(|| samus_picture::draw_facts(inputs));
         let body = self.ordinary_fight_body(&her, health, camera.position(), draw_at, content)?;
         let hud = warning::countdown_input(hud, enemies.warning.as_ref())?;
         let hud = if self.elevator_locked() {
@@ -455,7 +457,8 @@ impl State {
             )
             .ok_or(Fault::Hud)?;
         let mut quake = ridley::flyby_effects(&enemies, &mut samus, &mut palette);
-        let elevator_reach = self.late_shaft_turn(&mut enemies, &mut her, &mut samus, content)?;
+        let elevator_reach =
+            self.late_shaft_turn(&mut enemies, &mut her, &mut samus, inputs, content)?;
         let draw_shake = world_quake::drawn_offset(quake, world_quake::Time::Running);
         let shaken = quake::update(&mut quake)?;
         let doors = self.passage.in_play(
@@ -616,6 +619,7 @@ impl State {
         enemies: &mut station::Enemies,
         her: &mut samus::Her,
         samus: &mut samus_movement::Samus,
+        inputs: &Inputs,
         content: &Content,
     ) -> Result<Option<boss_ceres_ridley::ElevatorLock>, Fault> {
         let Some(shaft) = &mut enemies.shaft else {
@@ -625,7 +629,21 @@ impl State {
         let start = enemies.shaft_actors.and_then(|turn| turn.start_rotation);
         let reach = shaft.late_turn(start, track, samus, self.samus.movement.0.choices.latest)?;
         if let Some(reach) = reach {
-            her.stand_at_elevator(samus, reach, &content.appearance)?;
+            let clip = match reach.animation {
+                boss_ceres_ridley::ElevatorAnimation::StartStanding => {
+                    samus_appearance::StandingClip::Starts {
+                        start_slowdown: inputs.liquid.start_slowdown,
+                    }
+                }
+                boss_ceres_ridley::ElevatorAnimation::Preserve => {
+                    samus_appearance::StandingClip::Keeps
+                }
+            };
+            let reach = samus_appearance::ElevatorReach {
+                side: reach.standing,
+                clip,
+            };
+            her.reach_elevator(samus, reach, &content.appearance)?;
         }
         Ok(reach)
     }
@@ -700,7 +718,7 @@ impl State {
             &mut random,
         )?;
         self.queue_ridley_ribs(&enemies, content)?;
-        self.prepare_passage_shaft_picture(&mut enemies, view, moved, inputs.parity, content)?;
+        self.prepare_passage_shaft_picture(&mut enemies, view, moved, inputs, content)?;
         let shaft_sound_offer =
             self.shaft_outputs(enemies.shaft_actors, &exports.report, passing)?;
         let ridley_placed = loaded.actors.as_ref().and_then(|placed| placed.ridley);

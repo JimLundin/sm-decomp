@@ -12,6 +12,5 @@ pub mod ridley_flyby;
 pub mod ridley_picture;
 pub mod ridley_ribs;
 pub mod ridley_warning;
-pub mod samus;
 pub mod save_files;
 pub mod tilemap;

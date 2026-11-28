@@ -1,5 +1,6 @@
 //! The intro's work frame and the playable room it schedules between its stage and scripts.
 
+use super::intro_actor::ActorReplies;
 use super::{
     ActorFile, Actors, ActorsContent, Answers, Content, Fault, Pressed, Screen, Sound, Stepped,
     Work,
@@ -155,7 +156,7 @@ impl PlayingIntro {
         count: u16,
         content: &Content,
         rules: Rules,
-        waiting: samus_appearance::SoundsWaiting,
+        replies: ActorReplies,
     ) -> Result<(Report, Vec<Sound>), intro::Fault> {
         let parity = if count & 1 == 0 {
             Parity::Even
@@ -174,7 +175,7 @@ impl PlayingIntro {
                     pending.state().intro.dissolve,
                     false,
                     parity,
-                    waiting,
+                    replies,
                     actors_content(content)?,
                 )?;
                 let (scene, report) = pending.resume(
@@ -224,7 +225,7 @@ impl PlayingIntro {
                         frame.state().dissolve,
                         closes,
                         parity,
-                        waiting,
+                        replies,
                         actors_content(content)?,
                     )?;
                     sounds = discovery.sounds;
@@ -237,7 +238,7 @@ impl PlayingIntro {
                     return Ok(EncounterReplies::QUIET);
                 }
                 let battle =
-                    actors.turn(frame, parity, pressed, waiting, actors_content(content)?)?;
+                    actors.turn(frame, parity, pressed, replies, actors_content(content)?)?;
                 flash = battle.flash;
                 sounds = battle.sounds;
                 Ok(EncounterReplies {
@@ -284,7 +285,7 @@ pub(super) fn step(
                             count,
                             content,
                             rules,
-                            answers.sounds_waiting(),
+                            (answers.sounds_waiting(), answers.hurt()),
                         )
                         .map_err(Fault::Intro)?;
                     state.pending = Some(Pending::SpriteCommit);
@@ -343,7 +344,7 @@ pub(super) fn step(
                         count,
                         content,
                         rules,
-                        answers.sounds_waiting(),
+                        (answers.sounds_waiting(), answers.hurt()),
                     )
                     .map_err(Fault::Intro)?,
             )

@@ -168,10 +168,16 @@ impl SamusAssets {
     /// own; `None` for a pose no sprite shows.
     #[must_use]
     pub fn clip(&self, key: Pose, dress: Dress) -> Option<&Clip> {
+        self.clips.get(self.clip_index(key, dress)?)
+    }
+
+    /// The place in [`Self::clips`] of the clip [`Self::clip`] gives.
+    #[must_use]
+    pub fn clip_index(&self, key: Pose, dress: Dress) -> Option<usize> {
         let shown = shown_as(key);
         self.clips
             .iter()
-            .find(|clip| clip.key == shown && clip.worn.holds(dress))
+            .position(|clip| clip.key == shown && clip.worn.holds(dress))
     }
 
     /// The frames of `id`, a pose outside her domain.

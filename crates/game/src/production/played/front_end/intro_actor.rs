@@ -4,6 +4,14 @@ use super::super::intro::Fault;
 use super::super::{flashback, intro_missiles as missiles, intro_rooms as rooms};
 use super::intro_cannon::{Cannon, VIEW};
 use super::{ActorsContent, Pressed};
+
+/// What a playable room actor reads of the platform each turn: audio's queue count, and the
+/// suit selection and grapple activity its hurt colours read, as observed, or none where the
+/// platform has no observation.
+pub(super) type ActorReplies = (
+    samus_appearance::SoundsWaiting,
+    Option<samus_appearance::HurtOpportunity>,
+);
 use crate::intent::SpriteDraw;
 use crate::production::playback::{self, Playback};
 use enum_map::EnumMap;
@@ -311,7 +319,7 @@ impl Actors {
         dissolve: u16,
         closes: bool,
         parity: Parity,
-        waiting: samus_appearance::SoundsWaiting,
+        (waiting, hurt): ActorReplies,
         content: &ActorsContent,
     ) -> Result<super::intro_discovery::DiscoveryTurn, Fault> {
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
@@ -323,6 +331,7 @@ impl Actors {
             items: self.file.gear.items,
             sounds_waiting: waiting,
             charge: samus_appearance::Charge::new(0).ok_or(Fault::IntroControls)?,
+            hurt: hurt.ok_or(Fault::HurtNeighbours)?,
         };
         self.discovery
             .as_mut()
@@ -335,7 +344,7 @@ impl Actors {
         frame: &FrameAwaitingReply<'_>,
         parity: Parity,
         movie: Pressed,
-        waiting: samus_appearance::SoundsWaiting,
+        (waiting, hurt): ActorReplies,
         content: &ActorsContent,
     ) -> Result<FightTurn, Fault> {
         let Some(battle) = &mut self.battle else {
@@ -356,6 +365,7 @@ impl Actors {
                 items: self.file.gear.items,
                 sounds_waiting: waiting,
                 charge: samus_appearance::Charge::new(0).ok_or(Fault::IntroControls)?,
+                hurt: hurt.ok_or(Fault::HurtNeighbours)?,
             };
             battle.actor_turn(
                 room,

@@ -148,6 +148,7 @@ pub(super) struct Borrowed {
     settled_random: RandomSequence,
     track: TrackReply,
     waiting: samus_appearance::SoundsWaiting,
+    hurt: Option<samus_appearance::HurtOpportunity>,
     timing: game::production::played::front_end::IntroTiming,
 }
 
@@ -160,6 +161,8 @@ impl Borrowed {
         Ok(Self {
             timing: super::power_on::intro_timing(current)?,
             waiting: crate::replay::appearance::sounds_waiting(&began.wram)?,
+            // Before the game sets her suit and grapple up, the record holds no observation.
+            hurt: crate::replay::appearance::hurt(&began.wram).ok(),
             settled_random: super::frame::random(&previous.wram)?,
             track: if music_ready(&began.wram)? {
                 TrackReply::NoneWaits
@@ -176,6 +179,9 @@ impl Platform for Borrowed {
     }
     fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting {
         self.waiting
+    }
+    fn hurt(&self) -> Option<samus_appearance::HurtOpportunity> {
+        self.hurt
     }
     fn settled_random(&self) -> RandomSequence {
         self.settled_random

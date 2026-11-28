@@ -4,7 +4,6 @@
 use audio_transport::{CueId, QueueAllowance, SenderProgress, SoundGroup};
 use game::production::{
     Production,
-    appearance::TouchdownGraphics,
     movement_touchdown::{Outputs, Publication, State},
 };
 use game::state::owned::OwnedState;
@@ -222,7 +221,7 @@ pub(in crate::replay) fn actual(
                 i64::from(sender_offer::cue_tag(cue)),
                 allowance(issued),
             ]),
-            Publication::Graphics(TouchdownGraphics::ClearLandingSlots { figure }) => {
+            Publication::Graphics(samus_appearance::LandingAtmosphereCleared(figure)) => {
                 graphics_calls.extend([index, i64::from(figure == state.figure.0), 1]);
             }
         }

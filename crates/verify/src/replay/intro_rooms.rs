@@ -137,6 +137,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         sounds_waiting: samus_appearance::SoundsWaiting::new(waiting)
             .ok_or_else(|| data_failure(Some(origin), "appearance sound queue count"))?,
         charge: appearance::charge(previous)?,
+        hurt: appearance::hurt(previous)?,
     };
     let completion = rooms::Opportunity {
         start: None,

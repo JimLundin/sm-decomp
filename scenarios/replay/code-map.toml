@@ -458,7 +458,7 @@ targets = [
   { role = "adapter", path = "crates/game/src/production/movement_touchdown.rs" },
   { role = "adapter", path = "crates/game/src/production/audio.rs" },
   { role = "adapter", path = "crates/game/src/production/sender.rs" },
-  { role = "adapter", path = "crates/game/src/production/appearance.rs" },
+  { role = "model", path = "crates/clean/samus_appearance/src/touchdown.rs" },
   { role = "navigation", path = "crates/verify/src/replay/movement_touchdown.rs" },
   { role = "navigation", path = "docs/behaviours/samus-movement.md" },
 ]

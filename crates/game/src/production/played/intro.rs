@@ -63,6 +63,8 @@ pub enum Fault {
     ActorUnstarted,
     /// Recorded controls could not supply the reached room turn.
     IntroControls,
+    /// No observed suit selection and grapple activity for the reached room turn's hurt colours.
+    HurtNeighbours,
     /// An interrupted room frame lacks a certified phase.
     IntroTiming,
     /// An unsupported weapon or content relation.

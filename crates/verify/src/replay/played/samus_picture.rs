@@ -14,6 +14,29 @@ pub(super) fn compare(
     span: Option<Range<usize>>,
     expected: &mut Vec<Observation>,
 ) -> Result<(), Outcome> {
+    let differs = |field: &str| Outcome::Difference {
+        cut: frame.cut,
+        field: format!("samus-oam.{field}"),
+    };
+    // The original writes her art origin (`0B04`, `0B06`) only when it draws her body, so in
+    // Ridley's room a rewritten origin on a cut that has her body's drawing is a body drawn.
+    let origin = |record: &FrameRecord| {
+        [0x0b04, 0x0b06].map(|offset| {
+            crate::source::WramWord {
+                name: "SAMUS_ART_ORIGIN",
+                offset,
+            }
+            .read(&record.wram)
+            .ok()
+        })
+    };
+    let ridley_room = crate::source::ROOM_PTR.read(&frame.current.wram).ok() == Some(0xe0b5);
+    if ridley_room
+        && origin(frame.previous) != origin(frame.current)
+        && span.as_ref().is_some_and(Range::is_empty)
+    {
+        return Err(differs("drawn"));
+    }
     let (row, local) = frame.place;
     let Some(native) = frame
         .witnesses
@@ -21,10 +44,6 @@ pub(super) fn compare(
         .and_then(|trace| trace.slots(local))
     else {
         return Ok(());
-    };
-    let differs = |field: &str| Outcome::Difference {
-        cut: frame.cut,
-        field: format!("samus-oam.{field}"),
     };
     let Some(span) = span.filter(|span| {
         span.start <= span.end && span.end <= OAM_SPRITES && span.len() == native.len()
