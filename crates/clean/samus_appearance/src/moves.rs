@@ -7,6 +7,18 @@ use crate::inputs::{Inputs, MoveEvent};
 use crate::rules::Rules;
 use crate::state::Playhead;
 
+/// Spec: `RecoilRestart`. When the flyby forces her recoil pose, the frame plays from that
+/// pose: `clip_after`, its clip, on step 0 with its step-0 hold plus the start slowdown (the
+/// recoil pose's) as the time left, before the frame's time runs down.
+#[must_use]
+pub fn recoil_restart(inputs: &Inputs, clip_after: &Clip) -> Playhead {
+    Playhead::on(
+        Step::FIRST,
+        clip_after.hold(Step::FIRST),
+        &[inputs.liquid.start_slowdown],
+    )
+}
+
 /// Spec: `StandingRestart`. Holding shoot while she stands unaimed starts her standing clip
 /// over: step 0 shows for the restart's frames, this frame the first, whatever time was left;
 /// no liquid slows it.

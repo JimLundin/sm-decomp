@@ -18,10 +18,19 @@
 //!
 //! On an ordinary room drawing, [`OrdinaryBodyDraw::body_drawn`] decides whether to submit
 //! body placements, independently of the art and tile requests.
-//! After scrolling, [`AppearanceState::draw_wall_jump_dust`] advances the puff and returns the
-//! work to submit ahead of Samus in the prepared picture. Video owns publication.
+//! [`PushTime::at_the_draw`] gives the push time that decision reads. Her body's pieces come
+//! from [`BodyDrawing::picture`], and in a passage's shaft drawing from
+//! [`PassageDrawing::bodies`], twice. After scrolling, [`HerMoves::dust_drawing`] turns her
+//! frame's report into the dust drawing, and [`AppearanceState::draw_wall_jump_dust`] advances
+//! the puff and returns the work to submit ahead of Samus in the prepared picture. Video owns
+//! publication. [`HerMoves::landing_atmosphere`] reports a dry touchdown's cleared atmosphere.
+//!
+//! After her frame and before her drawing, [`AppearanceState::reach_elevator`] stands her at the
+//! elevator's reach. [`DashReport::dash`] turns samus-movement's three dash facts into one
+//! dash, and a forced recoil ([`MoveEvent::ForcedRecoil`]) restarts her clip within [`update`].
 
 mod ahead;
+mod body;
 mod cannon;
 mod catalogue;
 mod clip;
@@ -32,15 +41,22 @@ mod flicker;
 mod hurt;
 mod inputs;
 mod moves;
+mod passage;
 mod play;
+mod reach;
 mod rules;
 mod run;
 mod sounds;
 mod starting;
 mod state;
+mod touchdown;
 mod update;
 
 pub use ahead::Ahead;
+pub use body::{
+    BodyContent, BodyDraw, BodyDrawing, BodyLook, ChestPiece, MissingLook, RotatingView,
+    ScreenPiece, StepPicture,
+};
 pub use cannon::{CannonDelay, ControlEligibility, ItemControlAnswer, ItemControls, SelectedItem};
 pub use catalogue::{Behaviour, BehaviourId, catalogue};
 pub use clip::{
@@ -58,13 +74,16 @@ pub use elevator::{
     ObjectStyle, ScreenPoint, ShaftView, StandingLook, StandingPoseArt, StandingStepArt,
     elevator_standing_picture,
 };
-pub use flicker::OrdinaryBodyDraw;
+pub use flicker::{OrdinaryBodyDraw, ProtectionTime, PushTime};
 pub use hurt::HurtOpportunity;
 pub use inputs::{
-    Activity, AppearanceContent, Charge, Dash, Figure, GrappleActivity, Inputs, Liquid,
+    Activity, AppearanceContent, Charge, Dash, DashReport, Figure, GrappleActivity, Inputs, Liquid,
     MissingClip, MoveEvent, PulseColours, SoundsWaiting, Suit,
 };
+pub use passage::{PassageBodies, PassageDrawing};
+pub use reach::{ElevatorReach, StandingClip};
 pub use rules::Rules;
 pub use sounds::{GraphicalContact, Sound, SoundOffer, SoundQueue};
 pub use state::{Animation, AppearanceState, Laps, LapsLeft, Playhead};
+pub use touchdown::{Air, HerMoves, LandingAtmosphereCleared, MissingHalfHeight, UnsupportedAir};
 pub use update::{Frame, FrameOutputs, FramePart, update};

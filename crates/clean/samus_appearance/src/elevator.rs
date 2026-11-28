@@ -81,28 +81,50 @@ pub struct ScreenPoint(pub Pair<i64>);
 
 const VIEW_UNIT: i64 = 256;
 
+impl ShaftView {
+    /// Spec: `ElevatorStandingPicture`, `OrdinaryBodyPicture`. The room point the rotating floor
+    /// shows `centre` at, turning about `pivot`: with `u` the centre right of the pivot and `v`
+    /// above it, `(p + floor(d*u/256) + floor(s*v/256), q - floor(-s*u/256) - floor(d*v/256))`,
+    /// each product floored on its own. The projection changes the drawing alone.
+    #[must_use]
+    pub fn project(self, centre: Pair<i64>, pivot: Pair<i64>) -> Pair<i64> {
+        // The pixel differences times the 16-bit view terms, and all sums below, fit in 64
+        // bits without wrapping for every room point a caller can give.
+        let right = centre.x.wrapping_sub(pivot.x);
+        let up = pivot.y.wrapping_sub(centre.y);
+        let diagonal = i64::from(self.diagonal);
+        let cross = i64::from(self.cross);
+        let project = |term: i64, pixels| term.wrapping_mul(pixels).div_euclid(VIEW_UNIT);
+        Pair {
+            x: pivot
+                .x
+                .wrapping_add(project(diagonal, right))
+                .wrapping_add(project(cross, up)),
+            y: pivot
+                .y
+                .wrapping_sub(project(cross.wrapping_neg(), right))
+                .wrapping_sub(project(diagonal, up)),
+        }
+    }
+}
+
 impl ElevatorProjection {
-    /// Spec: `ElevatorStandingPicture`. Floor each product separately, then subtract the
-    /// camera and apply the pose's art displacement. This does not move her room centre.
+    /// Spec: `ElevatorStandingPicture`. Project her centre ([`ShaftView::project`]), then
+    /// subtract the camera and apply the pose's art displacement. This does not move her room
+    /// centre.
     #[must_use]
     pub fn origin(self, displacement: ArtDisplacement) -> ScreenPoint {
-        // Widen before computing: the 32-bit pixel differences times the 16-bit view
-        // terms, and all sums below, fit in 64 bits without wrapping.
-        let pivot_x = i64::from(self.pivot.x);
-        let pivot_y = i64::from(self.pivot.y);
-        let right = i64::from(self.centre.x).wrapping_sub(pivot_x);
-        let up = pivot_y.wrapping_sub(i64::from(self.centre.y));
-        let diagonal = i64::from(self.carried_view.diagonal);
-        let cross = i64::from(self.carried_view.cross);
-        let project = |term: i64, pixels| term.wrapping_mul(pixels).div_euclid(VIEW_UNIT);
+        let widen = |pair: Pair<i32>| Pair {
+            x: i64::from(pair.x),
+            y: i64::from(pair.y),
+        };
+        let projected = self
+            .carried_view
+            .project(widen(self.centre), widen(self.pivot));
         ScreenPoint(Pair {
-            x: pivot_x
-                .wrapping_add(project(diagonal, right))
-                .wrapping_add(project(cross, up))
-                .wrapping_sub(i64::from(self.camera_origin.x)),
-            y: pivot_y
-                .wrapping_sub(project(cross.wrapping_neg(), right))
-                .wrapping_sub(project(diagonal, up))
+            x: projected.x.wrapping_sub(i64::from(self.camera_origin.x)),
+            y: projected
+                .y
                 .wrapping_sub(i64::from(self.camera_origin.y))
                 .wrapping_add(i64::from(displacement.0)),
         })
