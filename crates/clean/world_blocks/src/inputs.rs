@@ -1,8 +1,7 @@
 //! What the frame and the room's start give the model (spec §1.3).
 
+use types::room_cell::StandInWay;
 use types::{Cell, HitBy, Point, Screen, ScreenKind, Way};
-
-use crate::cells::StandIn;
 
 /// One of the frame's requests (spec §1.3), answered in the frame's order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,12 +53,23 @@ pub enum Placement {
         /// Its cell.
         cell: Cell,
         /// Along its row or its column.
-        way: StandIn,
+        way: StandInWay,
         /// How far the cell it stands for is, in cells.
-        reach: i16,
+        reach: i8,
     },
     /// Another part's placement, which holds its place.
     OtherPart,
+}
+
+impl Placement {
+    /// The cell it places, if it places one.
+    #[must_use]
+    pub const fn cell(&self) -> Option<Cell> {
+        match self {
+            Self::Scroll { cell, .. } | Self::StandIn { cell, .. } => Some(*cell),
+            Self::OtherPart => None,
+        }
+    }
 }
 
 /// A screen a scroll reaction changes, and the kind it takes (`ScrollCells`).
@@ -70,10 +80,3 @@ pub struct ScreenChange {
     /// The kind it takes.
     pub becomes: ScreenKind,
 }
-
-/// A request or a placement that names a cell past the room's edge, which the spec rules out.
-///
-/// What her motion and her weapons meet there is theirs (§1.3, §8), and the room's loading places
-/// nothing there (R2). The model refuses it as it enters, and goes no further.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OutsideTheRoom(pub Cell);

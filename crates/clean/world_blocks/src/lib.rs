@@ -1,47 +1,57 @@
 #![cfg(not(doctest))]
 //! The blocks model, built from its behaviour spec alone: blocks that break and come back, the
-//! scroll cells that change which screens the view may show, and the stand-ins a room places.
+//! scroll cells that change which screens the view may show, the stand-ins a room places, and what
+//! her motion meets of each of the room's cells.
 //!
-//! A reacting cell's mark names one of the room's imported reactions (`Reaction`, game content);
-//! the rules (`Rules`) say, by the reaction's family, what her touches and the hits ask of its
-//! cell, and by the family a cell marked `Nothing` is met as, what they ask of that. A started
-//! reaction takes one of 40 places (`Places`), and the run steps its script each frame
-//! (`TheScriptsRun`). A step's show draws its pattern's lines, and which of them reach the screen
-//! is the view's, the queue's and the buffer's (`LinesInView`, `QueueLimits`, `DrawBuffer`).
+//! The room's cells (`RoomCells`) hold the shared room cell (`types::room_cell::RoomCell`): its
+//! kind, its mark and its look. A reacting cell's mark names one of the room's imported reactions
+//! (`Reaction`, game content, in the room's `RoomContent`); the rules (`Rules`) say, by the
+//! reaction's family, what her touches and the hits ask of its cell, and by the family a cell
+//! marked `Nothing` is met as, what they ask of that. A started reaction takes one of 40 places
+//! (`Places`), and the run steps its script each frame (`TheScriptsRun`). A step's show draws its
+//! pattern's lines, and which of them reach the screen is the view's, the queue's and the
+//! buffer's (`LinesInView`, `QueueLimits`, `DrawBuffer`).
 //!
 //! A caller holds the `State`. When a room starts it calls `State::start_room` with the room's
-//! placements; each frame it calls `State::step` with `Rules::default()` (or adjusted rules),
-//! the requests in the frame's order (each cell met as `Request::Meets`, with its `Meeting`: she
-//! inside it, her touch, or a hit), how she moves, whether the run runs or is paused, the `View`
-//! the camera left and what the other parts queue and draw (`OtherParts`), and reads the
-//! `Report`, the lines drawn included, and the state's screens back.
+//! screens and placements; each frame it calls `State::step` with `Rules::default()` (or adjusted
+//! rules), the room's content and the `Frame`: the requests in the frame's order (each cell met
+//! as `Request::Meets`, with its `Meeting`: she inside it, her touch, or a hit), how she moves,
+//! whether the run runs or is paused, the `View` the camera left and what the other parts queue
+//! and draw (`OtherParts`), and reads the `Report`, the lines drawn included, and the state's
+//! screens back. Her motion asks `RoomCells::meets` what she meets of each cell of a span of her
+//! body (`WhatHerMotionMeets`).
 
 mod catalogue;
 mod cells;
+mod content;
 mod drawing;
+mod frame;
 mod inputs;
+mod motion;
 mod places;
 mod reactions;
 mod report;
 mod rules;
+mod screens;
 mod state;
 
 pub use catalogue::{Behaviour, BehaviourId, CATALOGUE};
-pub use cells::{
-    Answer, CellKind, Grid, Inside, Mark, OtherMetAs, ReactingBody, StandIn, Tile, Tilemap,
-};
+pub use cells::RoomCells;
+pub use content::{DoorLeads, RoomContent, SlopeShape, SlopeShapes, SurfaceDepth};
 pub use drawing::{Direction, DrawLimits, Line, View};
-pub use inputs::{Meeting, OutsideTheRoom, Placement, Request, Run, ScreenChange};
+pub use frame::{Frame, Refused};
+pub use inputs::{Meeting, Placement, Request, Run, ScreenChange};
+pub use motion::{BodySpan, CellMet, SpanStart, SpanWay};
 pub use places::{
     OtherDraw, OtherParts, PLACE_COUNT, Place, PlaceNumber, Places, Running, ScrollReaction,
     Touched,
 };
 pub use reactions::{
-    Becomes, Frames, MOST_FRAMES, PatternCell, PatternLine, Reaction, ReactionName, SoundRequest,
-    Step,
+    Becomes, Frames, MOST_FRAMES, PatternCell, PatternLine, Reaction, SoundRequest, Step,
 };
-pub use report::Report;
+pub use report::{Answer, Report};
 pub use rules::{
     Bodies, Change, FirstStep, HitRule, HoldUntilRun, List, Row, Rules, Start, Starter, TouchRule,
 };
+pub use screens::{SCREEN_COUNT, Screens, ScreensAtStart, ScreensSize};
 pub use state::State;

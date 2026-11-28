@@ -11,10 +11,13 @@ use std::borrow::Cow;
 use enum_map::{Enum, EnumMap};
 use types::{Family, Heading, HitBy, Look, MetAs, Motion, Picture, Script, Set, Way, by_member};
 
-use crate::cells::{Answer, CellKind, ReactingBody};
+use types::room_cell::{CellKind, ReactingBody};
+
+use crate::cells::plain;
 use crate::drawing::DrawLimits;
 use crate::inputs::Meeting;
 use crate::reactions::Step;
+use crate::report::Answer;
 
 /// The rules the model reads: six rows for the families, three for the cells marked `Nothing`,
 /// and the limits on what a run draws.
@@ -401,7 +404,7 @@ impl<K, A: Copy> Row<K, A> {
         match response {
             Response::Act(done) => act(done),
             Response::LetsHerThrough => Answer::Air,
-            Response::Ignored => CellKind::Reacting(body).answer(),
+            Response::Ignored => Answer::by_body(body),
         }
     }
 
@@ -470,7 +473,7 @@ impl Change {
         whole_look: Option<Picture>,
     ) {
         *kind = match self {
-            Self::StopsReacting => body.plain(),
+            Self::StopsReacting => plain(body),
             Self::BecomesAir => CellKind::Air,
             Self::LeftAsItIs => return,
         };
