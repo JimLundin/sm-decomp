@@ -171,7 +171,7 @@ before the next ordinary follow can overwrite it.
 | the aim heights | `07AD` (up scroller), `07AF` (down scroller), from the room header (`$82:DEC1`, `$82:DECA`) | `hn` = `07AD`, `hr` = `07AF`; 70h/A0h or 90h/A0h in the records |
 | a room built | `$88:82C1` runs (the room's building, and a room loaded from a save) | the doors' `BuildRoom` call, or the load |
 | a lead set | `0941` written by Crocomire (`$A4:8ABD` = 2, `$A4:97F6` = 6) and Kraid's room (`$A7:A9E7` = 2), and back to 0 at `$A4:90D8`, `$A4:9B8D`, `$A7:C594`; the tables `$90:963F` (facing right) and `$90:9647` (facing left): 60h/A0h, 40h/50h, 20h/20h, E0h/E0h | always 0 in the records |
-| her motion runs | the current state handler `0A42` is `$90:E695` | false for `$90:E713` and `$90:E8CD` (findings) |
+| her motion runs | false when the current state handler `0A42` is `$90:E8CD` (an `RTL`: samus-movement's step doesn't run); true for `$90:E695`, and for `$90:E713` with the pose input handler `0A44` = `$90:E8EC`, the elevator's ride, which runs her movement handler (`$90:E94B`, `$90:A337`), samus-movement's `RidingTheElevator` | the only pairs in the records (findings) |
 | time stopped | `0A78` | ≠ 0 (time frozen: x-ray, the reserve tanks' refill); set in 704 record frames of six rows; in the 95 that scroll, none where an ease would have moved |
 
 **A scroll byte other than 0, 1 and 2** (spec §1.3, Screen kinds). The camera's 14 reads of the
@@ -235,7 +235,7 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
 | BelowTheRoom | the scroll table `$7E:CD20` (32h bytes), one table for the room and below it: every read indexes it by row × `07A9` + column (`$4202`/`$4203`, then `ADC $4216`), so a row past `07AB` continues the run, read past the room at `$80:A8FC`, `$80:A8C8` and `$80:A823`. `$82:EA73` loads it: a room with a scroll pointer copies all 32h bytes from it whatever the room's size (`$82:EB28`..`$82:EB39`), so past `w × h` the run is the ROM bytes that follow the room's screens; a room with preset scrolls fills `w × h` only (`$82:EB3D`..`$82:EB67`), leaving the rest as the last room left it. Either way it is one run from `w × h` on, so a short row can only be its last |
 | GoingBackwards | `$90:95B7`..`$90:95E5`: knockback direction `0A52` ≠ 0, movement type 10h (moonwalking) or X acceleration mode `0B4A` = 1 (turning around) turn the lead against the facing byte `0A1E`; in the damage boost's poses 4Fh and 50h (samus-movement's `Leaping`) `0A1E` is the pose table's travel, against the facing samus-movement keeps, so the leap turns it once more |
 | TheLeadSetting | `$88:8347` in `$88:82C1` (the special effects' set-up for a new room, called by the room's building, `$82:E36E`, and the load of a room from a save): `0941` = 0; set by Crocomire (`$A4:8ABD` = 2, `$A4:97F6` = 6) and Kraid's room (`$A7:A9E7` = 2), cleared by them at `$A4:90D8`, `$A4:9B8D`, `$A7:C594` |
-| HeldFrames | the current state handler `0A42`: `$90:E695` normal; `$90:E713` (Samus is locked) and `$90:E8CD` (an `RTL`) run none of her motion, so `0AF6`..`0AFC` change only by what carries her (an elevator) and `0B36`, `0A52`, `0B4A`, `0A1F` stand; the scroll (`$90:95A0`, `$90:964F`) still runs and reads them |
+| HeldFrames | the current state handler `0A42` = `$90:E8CD` (an `RTL`) runs none of her motion, so `0AF6`..`0AFC` change only by what moves her (the pad) and `0B36`, `0A52`, `0B4A`, `0A1F` and the pose stand; the scroll (`$90:95A0`, `$90:964F`, from `$90:94EC`) still runs and reads them. `$90:E713` with `0A44` = `$90:E8EC` is the elevator's ride, a frame her motion runs (`$90:E94B`), not held |
 | PushCarries | the second `ADC #2` after `ADC 0DA2`/`0DA6` and the second `SBC #2` after `SBC 0DA2`/`0DA6` (carry and borrow kept): `$80:A58F`, `$80:A5F0`, `$80:A6A7`, `$80:A71D`, `$80:A7D3`, `$80:A842`, `$80:A922` and the up routine's |
 
 ## Findings behind the spec's choices
@@ -248,24 +248,43 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
   "she skids or moonwalks, or exactly one of the push and the leap", which differs only when she
   skids or moonwalks in her leap: no record does (C-leap-skid states the original's). Game
   works the bool out today in `crates/game/src/production/camera_semantic.rs` `backwards`.
-- **Held frames** (`HeldFrames`). `tools/held.py` and `tools/heldrows.py` (in
-  `$TEMP/collab/world-camera-1022-notes`) count, over every cached row, frames of play whose
-  state handler `0A42` is not `$90:E695`: 1,720 over 7 rows (`any-ceres-arrival` 1,
-  `any-zebes-arrival` 1, `area-brinstar` 453, `chain-0012-91F8` 610, `chain-any-0001-DF45` 101,
-  `item-morph-ball` 453, `samus-input-poses` 101). Her position changes on 1,366 of them (the
-  elevators carry her) and the camera on 989. On every one `0B36` = 0, `0A52` = 0, `0B4A` = 0
-  and the movement type is 0 (standing). `tools/heldstand.py` checks the rule itself: on 1,715
-  held frames with a frame before them, the rise, the push, the skid, the movement type and the
-  pose stand as that frame left them, 0 changed. The scroll reads those words as they stand, so
-  the spec states that rule (root, 2026-11-28): the camera reads going backwards and rising as
-  her motion last left them, which it remembers. A hold in mid-air would keep the rise; the
-  standing values are what the recorded holds hold, the evidence and C-held-recorded, not the
-  rule. C-held-recorded is
-  `area-brinstar`:100, whose camera y follows her from 26h to 28h on the 112 px height.
+- **Held frames** (`HeldFrames`). A held frame is one samus-movement's step doesn't run (root,
+  2026-11-28): state handler `0A42` = `$90:E8CD`. The elevator's ride (`0A42` = `$90:E713` with
+  `0A44` = `$90:E8EC`) runs her movement handler and is samus-movement's `RidingTheElevator`,
+  so it is not held. `tools/held.py` and `tools/heldrows.py` (in
+  `$TEMP/collab/world-camera-1022-notes`) count, over every cached row:
+  - held: 814 frames over 5 rows (`any-ceres-arrival` 1, `any-zebes-arrival` 1,
+    `chain-0012-91F8` 610, `chain-any-0001-DF45` 101, `samus-input-poses` 101); her position
+    changes on 462 (the pad lowers her) and the camera on 305;
+  - the ride: 906 frames over 2 rows (`area-brinstar` 453, `item-morph-ball` 453); her position
+    changes on 904 and the camera on 684.
+
+  On every one of both `0B36` = 0, `0A52` = 0, `0B4A` = 0 and the movement type is 0
+  (standing). `tools/heldstand.py` checks the rule on the held frames: on 811 with a frame of
+  play before them, the rise, the push, the skid, the movement type and the pose stand as that
+  frame left them, 0 changed. The scroll reads those words as they stand, so the spec states
+  that rule (root, 2026-11-28): the camera reads going backwards and rising as her motion last
+  left them, which it remembers. A hold in mid-air would keep the rise; the standing values are
+  the evidence, not the rule. C-held-recorded is `chain-0012-91F8`:2, whose camera y follows
+  her from A0.8000h to A4h on the 112 px height, its fraction 8000h as `0DA8` reads.
+- **A ride frame reads the same either way.** `RidingTheElevator` changes nothing of hers but
+  her height, so the skid, the moonwalk, the push, the leap and the rise it reports are the
+  ones the camera last read, and it reports no placement: read as a frame her motion runs or as
+  a held one, the camera follows the same. C-ride-recorded (`area-brinstar`:100, her motion
+  running) and C-held-recorded (held) both stop on the 112 px aim.
+- **The old code this round replaces.** Game's working out of going backwards
+  (`crates/game/src/production/camera_semantic.rs`, `backwards`), its reads of her while the pad
+  or the elevator holds her (`crates/game/src/production/played/camera.rs`, `seen`, which also
+  treats the ride as held), and the lead it sets back to `Ahead` as it builds a room
+  (`crates/game/src/production/room_loading.rs`, `built`).
+- **A boss's lead aims the same frame** (`TheLeadSetting`). The main gameplay loop runs the
+  enemies (`$82:8B65`) before the scroll (`$90:94EC` from `$82:8B8A`), so a lead a boss writes
+  to `0941` on frame N aims frame N's follow (C-lead-set-aims). A room is built in a door's
+  passage (`$82:E36E`), whose frame runs no enemy, so the two never share a frame.
 - **Per frame over the records, amended.** `rows/rows.py 1022` (in
   `$TEMP/collab/world-camera-1022-notes`, the camera-edge runner with `GoingBackwards` and
-  `HeldFrames` added) agrees on the camera at 22,493 of 22,502 eligible frames, 1,713 of them
-  held, as the landed rule does (the same 9 frames miss under both); the
+  `HeldFrames` added, held at `$90:E8CD` only) agrees on the camera at 22,493 of 22,502
+  eligible frames, 809 of them held, as the landed rule does (the same 9 frames miss under both); the
   do-nothing model agrees at 8,523.
 - **The lead goes back to `Ahead` with each room** (`TheLeadSetting`). `$88:82C1` clears `0941`
   among the new room's effects; game did the same in `room_loading.rs` `built` (`lead:
