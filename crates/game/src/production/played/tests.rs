@@ -255,7 +255,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         samus_body_art: None,
         samus_tiles: None,
         ridley_picture: None,
-        clock_figures: None,
+        clock_figures: Some(clock_figures()),
         standing: None,
         shaft_track: None,
         shaft_overlay_art: None,
@@ -376,6 +376,17 @@ fn ridley_content() -> boss_ceres_ridley::RidleyContent {
             [types::Colour::BLACK; 11],
         )])
         .unwrap(),
+    }
+}
+
+/// Countdown figures of one piece each, for a test that draws no particular one.
+fn clock_figures() -> data::assets::countdown::Figures {
+    let figure = || data::spritemap::Spritemap {
+        entries: vec![data::spritemap::SpritemapEntry::default()],
+    };
+    data::assets::countdown::Figures {
+        frame: figure(),
+        digits: core::array::from_fn(|_| figure()),
     }
 }
 

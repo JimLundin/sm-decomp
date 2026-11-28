@@ -44,27 +44,18 @@ pub enum UnproducedInput {
     /// She has the grapple beam on, which could be out and mute a switch: the grapple beam has
     /// no producer.
     GrappleBeam,
-    /// Her count of an ammunition rises over the frame, a pickup that could draw its icon: the
-    /// pickups have no producer.
-    Collected,
 }
 
-/// The input a frame with her stock as it begins, her `ammunition` as it ends and `outputs` could
-/// carry that game can't supply, if any.
+/// The input a frame with her stock as it begins and `outputs` could carry that game can't
+/// supply, if any.
 pub(in crate::production) fn unproduced(
     stock_at_start: StockAtStart,
-    ammunition: &Ammunition,
     outputs: &FrameOutputs,
 ) -> Option<UnproducedInput> {
     if outputs.selection_after_controls != interface_hud::Selection::None {
         Some(UnproducedInput::Drop)
     } else if stock_at_start.equipped.grapple_beam {
         Some(UnproducedInput::GrappleBeam)
-    } else if ammunition
-        .stocks()
-        .any(|(ammo, stock)| stock.count > stock_at_start.counts[ammo])
-    {
-        Some(UnproducedInput::Collected)
     } else {
         None
     }
@@ -96,7 +87,7 @@ impl super::State {
                 &hud_inputs(hud, self, samus, after_moves, health, content),
             )
             .map_err(|_| Fault::Hud)?;
-        if let Some(input) = unproduced(hud.stock_at_start, &hud.ammunition, &outputs) {
+        if let Some(input) = unproduced(hud.stock_at_start, &outputs) {
             return Err(Fault::HudInput(input));
         }
         Ok((hud_state, outputs))
@@ -251,7 +242,7 @@ pub(super) const fn facing(facing: Facing) -> interface_hud::Facing {
 mod tests {
     use super::super::tests::{content, hud_frame, inputs, rules, state};
     use super::super::{State, arrival, passage};
-    use super::{HudFrame, countdown_begun};
+    use super::{HudFrame, UnproducedInput, countdown_begun};
     use interface_hud::{
         BegunCountdown, Countdown, CountdownAge, CountdownPlace, FrameOutputs, StartTime, TimeLeft,
     };
@@ -324,5 +315,152 @@ mod tests {
             };
             assert_eq!(after.time_left.hundredths(), left);
         }
+    }
+
+    /// The HUD's inputs for a frame of `played` whose moves leave her as `after`.
+    fn inputs_after<'a>(
+        played: &State,
+        after: &samus_movement::Samus,
+        content: &'a super::super::Content,
+    ) -> interface_hud::FrameInputs<'a> {
+        super::hud_inputs(
+            &hud_frame(),
+            played,
+            after,
+            after.position,
+            played.health.0,
+            content,
+        )
+    }
+
+    #[test]
+    fn the_switch_reads_her_facing_as_the_frame_begins() {
+        let mut played = state(Vec::new());
+        played.samus.movement.0.pose.facing = types::Facing::Screen;
+        let mut after = played.samus.movement.0;
+        after.pose.facing = types::Facing::Left;
+        let content = content();
+        let inputs = inputs_after(&played, &after, &content);
+        assert_eq!(inputs.controls.facing, interface_hud::Facing::Screen);
+    }
+
+    #[test]
+    fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
+        use boss_ceres_ridley::{BurstPoint, BurstWait, RumbleTurns, ShaftOverlayPhase};
+        use types::ceres_shaft::{ShaftOverlay, ShaftRotation, ShaftView, TiltDirection};
+
+        let mut played = state(Vec::new());
+        let after = played.samus.movement.0;
+        let anchor = Pair {
+            x: std::num::Wrapping(0),
+            y: std::num::Wrapping(0),
+        };
+        let shaft = |locked| crate::production::played::shaft::EscapeShaft {
+            overlay: ShaftOverlay {
+                anchor,
+                phase: ShaftOverlayPhase::Rumbling {
+                    remaining: RumbleTurns::MAX,
+                    wait: BurstWait::ZERO,
+                    point: BurstPoint::First,
+                },
+            },
+            rotation: ShaftRotation {
+                active: false,
+                next: 0,
+                direction: TiltDirection::Forward,
+                hold: 0,
+                view: ShaftView {
+                    pivot: anchor,
+                    matrix: [0; 4],
+                },
+            },
+            vents: Vec::new(),
+            actor_clocks: crate::production::played::shaft::actor_picture::Clocks::placed(&[])
+                .unwrap(),
+            effects: crate::production::played::shaft::ShaftEffects::default(),
+            locked,
+        };
+        let content = content();
+        for (locked, moved_by) in [
+            (false, interface_hud::MovedBy::Player),
+            (true, interface_hud::MovedBy::Elevator),
+        ] {
+            played.station.escape_shaft = Some(shaft(locked));
+            assert_eq!(inputs_after(&played, &after, &content).moved_by, moved_by);
+        }
+    }
+
+    /// The played loop's HUD frame of `played` under `hud`, as its moves leave her where she is.
+    fn hud_frame_of(played: &State, hud: &HudFrame) -> Result<(), super::super::Fault> {
+        let samus = played.samus.movement.0;
+        played
+            .hud_frame(
+                hud,
+                &samus,
+                samus.position,
+                played.health.0,
+                &content(),
+                &rules(),
+            )
+            .map(|_| ())
+    }
+
+    fn selected() -> interface_hud::Selection {
+        interface_hud::Selection::Item(interface_hud::SelectableItem::Ammo(
+            interface_hud::Ammo::Missiles,
+        ))
+    }
+
+    #[test]
+    fn a_frame_with_a_selection_a_drop_could_clear_is_refused() {
+        let mut played = state(Vec::new());
+        assert_eq!(hud_frame_of(&played, &hud_frame()), Ok(()));
+        played.hud.0.selection = selected();
+        assert_eq!(
+            hud_frame_of(&played, &hud_frame()),
+            Err(super::super::Fault::HudInput(UnproducedInput::Drop))
+        );
+    }
+
+    #[test]
+    fn a_frame_with_the_grapple_beam_on_is_refused() {
+        let played = state(Vec::new());
+        let mut hud = hud_frame();
+        hud.stock_at_start.equipped.grapple_beam = true;
+        assert_eq!(
+            hud_frame_of(&played, &hud),
+            Err(super::super::Fault::HudInput(UnproducedInput::GrappleBeam))
+        );
+    }
+
+    #[test]
+    fn the_locked_hud_refuses_a_frame_with_a_selection() {
+        use crate::production::blackout::Fault;
+        let content = content();
+        let prepare = |played: &State| {
+            let (mut locked, assets) = played.locked_hud(&content, &rules(), &hud_frame());
+            locked
+                .prepare(
+                    &assets,
+                    99,
+                    (
+                        interface_hud::MovedBy::Elevator,
+                        interface_hud::CountdownInputs {
+                            runs: interface_hud::CountdownRuns::MaintainCountdown,
+                            start: None,
+                            finished: interface_hud::FinishedFrames(0),
+                        },
+                    ),
+                    &mut crate::state::video::NmiBatch::default(),
+                )
+                .map(|_| ())
+        };
+        let mut played = state(Vec::new());
+        assert_eq!(prepare(&played), Ok(()));
+        played.hud.0.selection = selected();
+        assert_eq!(
+            prepare(&played),
+            Err(Fault::HudInput(UnproducedInput::Drop))
+        );
     }
 }
