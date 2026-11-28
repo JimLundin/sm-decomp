@@ -430,10 +430,11 @@ of them in any value this spec allows, read them back, carry them and restore th
 
 ## 10. Order that matters
 
-- **Within a frame:** first the stage's step (§2 to §6), then the stars' rush (`StarsRushPast`)
-  if the stage is then `RushingIn`, then every placed sprite's drift (`SpritesDrift`) and the
-  vortex's look (`VortexAlternates`), then the transformation and the scroll (`PlaneTransforms`)
-  and the sprites drawn (§8) from what the frame left.
+- **Within a frame:** first the vortex's look (`VortexAlternates`): a vortex placed as the frame
+  begins takes its other look, and one the turn places this frame shows its first. Then the
+  stage's step (§2 to §6), then the stars' rush (`StarsRushPast`) if the stage is then
+  `RushingIn`, then every placed sprite's drift (`SpritesDrift`), then the transformation and the
+  scroll (`PlaneTransforms`) and the sprites drawn (§8) from what the frame left.
 - **The sprites drawn** are listed front first (`SpritesDrawFrontToBack`), and the budget takes
   their draws in that order, so the order decides which shows in front and which loses pieces
   when the screen runs out.
