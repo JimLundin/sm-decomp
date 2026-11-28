@@ -29,7 +29,8 @@ the second scene needs it.
   while one does.
 - **The scene** (content, the flight's scene in our format): how it is made ready (the plane's
   angle, zoom and place, the rushing stars' place and speed), how it turns (the plane's angle
-  and place, and the sprites placed, each with its kind, place, drift and whether it wraps),
+  and place, and the sprites placed, at most one of each kind, each with its place, drift and
+  whether it wraps),
   and the label (its steps in order, each a letter or none with its place on the label's layer
   and its hold in frames). Which label a language shows is the content's, chosen by the caller
   from the game's options.
@@ -90,7 +91,7 @@ the platform's and carries nothing of this domain over).
 | the plane's angle | 256ths of a turn, 0 to 255 | how the gunship is turned | `PlaneTransforms`; set by `FlightIsMadeReady`, `ViewTurnsAway`, `StationComesIntoView`, `FlightEnds` |
 | the plane's zoom | 256ths, 0 to 32,767 | how large the gunship looks | `GunshipRushesIn`, `GunshipFliesAway`, `PlaneTransforms` |
 | the plane's position | `(x, y)`, px with a fraction in 65,536ths, each signed 16-bit whole px | where the gunship stands on the screen | `StarsRushPast`, `GunshipFliesAway`, `PlaneTransforms` |
-| the sprites | a set of sprites, each of a `FlightSprite` kind (`RushingStars`, `Station`, `SmallAsteroids`, `LargeAsteroids`, `Vortex`, `DistantStars`) with its place `(x, y)`, px with a fraction in 65,536ths on each; the rushing stars with their speed, 256ths of a px per frame, signed 16-bit; every other with its drift, 65,536ths of a px per frame, signed, and whether its x wraps across 0 to 511 | where the stars, the asteroids, the vortex and the station are | `StarsRushPast`, `SpritesDrift`, `OutOfRangeSpritesAreLeftOut`, `SpritesDrawFrontToBack`; output (the sprite drawing) |
+| the sprites | a set of sprites, at most one of each `FlightSprite` kind (`RushingStars`, `Station`, `SmallAsteroids`, `LargeAsteroids`, `Vortex`, `DistantStars`) with its place `(x, y)`, px with a fraction in 65,536ths on each; the rushing stars with their speed, 256ths of a px per frame, signed 16-bit; every other with its drift, 65,536ths of a px per frame, signed, and whether its x wraps across 0 to 511 | where the stars, the asteroids, the vortex and the station are | `StarsRushPast`, `SpritesDrift`, `OutOfRangeSpritesAreLeftOut`, `SpritesDrawFrontToBack`; output (the sprite drawing) |
 | the vortex's look | `VortexLook`: `First` or `Second`, while the vortex is placed | which of its two pictures the vortex shows | `VortexAlternates`; output (the sprite drawing) |
 | the flash | `(r, g, b)`, 0 to 31 each; black as the flight begins | how white the screen's backdrop glows | `FlashFades`; output (the renderer) |
 | the label's step | the index of the label's current step, and its hold left in frames, 0 to 65,535 | when the next letter appears | `LabelIsTyped` |
@@ -112,7 +113,7 @@ of them in any value this spec allows, read them back, carry them and restore th
 | --- | --- | --- |
 | a track waits | `bool`: a track waits to play in audio's queue of tracks as the frame's step runs (U1; borrowed) | `PictureAppears` |
 | the sprites' looks | content: for each kind its look, the vortex its first and its second, each a list of pieces in order; each piece its offset from the sprite's place, x −256 to 255 and y −128 to 127 whole px, and its picture (carried, not read) | `PiecesArePlaced`, `SpritesDrawFrontToBack` |
-| the scene | content: made ready, the angle, the zoom (0 to 32,767), the plane's place (whole px) and the rushing stars' place and speed; the turn, the angle, the plane's place and the sprites placed (each a kind, a place, a drift and a wrap); the label, its steps in order, each a letter or none, its place (column, row) on the label's layer, and its hold, frames, 1 to 65,535 (the importer refuses a hold of 0) | `FlightIsMadeReady`, `ViewTurnsAway`, `StationComesIntoView`, `LabelIsTyped` |
+| the scene | content: made ready, the angle, the zoom (0 to 32,767), the plane's place (whole px) and the rushing stars' place and speed; the turn, the angle, the plane's place and the sprites placed, at most one of each kind (each a kind, a place, a drift and a wrap); the label, its steps in order, each a letter or none, its place (column, row) on the label's layer, and its hold, frames, 1 to 65,535 (the importer refuses a hold of 0) | `FlightIsMadeReady`, `ViewTurnsAway`, `StationComesIntoView`, `LabelIsTyped` |
 
 ### 1.4 What it reports (Outputs)
 
@@ -380,15 +381,18 @@ of them in any value this spec allows, read them back, carry them and restore th
 - The sprites drawn this frame (`OutOfRangeSpritesAreLeftOut`) → the list of sprites drawn, in that
   order, each with its kind and its whole-pixel place (`floor` of x and of y), the vortex with
   its look [R-appear, R-turn, R-draw-order, C-draw-order-all, C-far-edges]
-- Each sprite in the list → one draw to the budget, placed `Capped`, its count the number of
-  pieces in its look, hidden ones included, in the list's order [R-draw-order, C-pieces-hidden]
+- Each sprite in the list whose look has pieces → one draw to the budget, placed `Capped`, its
+  count the number of pieces in its look, hidden ones included, in the list's order
+  [R-draw-order, C-pieces-hidden]
+- A sprite in the list whose look has no pieces → no draw to the budget; it stays in the list
+  with no pieces [C-pieces-hidden, C-draw-order-all]
 - No sprite drawn → an empty list and no draw [R-fade-last, C-far-vortex]
 - checked: oracle (recorded cases S3, R3, V1, and every cut from 32 to 802 by the sprites the
   row holds, harness case H2); constructed.
 
 ### PiecesArePlaced
 - kind: mechanic.
-- summary: - summary: each piece of a drawn sprite's look lands at the sprite's place moved by
+- summary: each piece of a drawn sprite's look lands at the sprite's place moved by
   the piece's offset; a piece that would land outside the screen's rows is hidden, but still
   counts as one of the sprite's pieces.
 - params: the rows shown, −32 to 223; the width across, 512.
@@ -412,9 +416,11 @@ of them in any value this spec allows, read them back, carry them and restore th
   to its last; the flight reads none of it.
 - params: one draw a frame.
 - switch: Fixed.
-- Any stage but `Done` → one draw (game-random's `AdvanceRandom`) this frame [R-setup, R-wait,
+- Any stage as the frame begins but `Done` → one draw (game-random's `AdvanceRandom`) this
+  frame [R-setup, R-wait, R-rush-mid, R-drift, R-label-hold,
   R-fade-last]
-- `Done` → none. The flight's next frame is the new game's, and its draw is the new game's (C-done).
+- The stage as the frame begins `Done` → none. The flight's next frame is the new game's, and
+  its draw is the new game's (C-done).
 - The draw falls as the frame's work begins; a frame whose work runs long shows it before it
   finishes (the platform's lag, T1), and the report carries it with the frame.
 - checked: oracle (recorded cases S1, S2, O3, and every finished cut from 32 to 802, harness
@@ -474,7 +480,7 @@ of them in any value this spec allows, read them back, carry them and restore th
    coherence round.
 3. The label's letters for another language are other content: the steps a language skips are
    the content's choice, not a rule here.
-4. 4. Every screen's frames draw the random number once each (`EachFrameDrawsOnce`), and every
+4. Every screen's frames draw the random number once each (`EachFrameDrawsOnce`), and every
    cinematic scene shows its sprites with the same range of rows
    (`OutOfRangeSpritesAreLeftOut`). They are specified here for the flight; a frame schedule and
    the platform's sprite drawing may lift them when a second scene needs them, as
