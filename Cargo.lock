@@ -683,6 +683,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "world_landing_load"
+version = "0.1.0"
+dependencies = [
+ "enum-map",
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
+]
+
+[[package]]
 name = "world_quake"
 version = "0.1.0"
 dependencies = [
