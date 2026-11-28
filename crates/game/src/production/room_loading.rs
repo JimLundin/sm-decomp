@@ -4,10 +4,11 @@
 //! The passage says when each call's work is done; this says what it loads. The room that
 //! loads is the one the doorway leads to, in the version progress chooses as she comes in
 //! through it. Building it ([`room`]) gives what play reads of her room: what her moves meet,
-//! its doors to other rooms by cell, and the camera's room.
+//! its cells, and the camera's room. Its door cells ([`door_cells`]) are read from its cells as
+//! they stand.
 
 use super::connected::inputs::{CameraInputs, Lead, Screen};
-use super::played::passage::{ActorFetch, Doorway, Room};
+use super::played::passage::{ActorFetch, Room};
 use super::shaft_entry;
 use super::world::{Boundary, MovementWorld};
 use boss_ceres_ridley::{
@@ -27,7 +28,7 @@ use data::plm::PlmKind;
 use data::room::Area;
 use run_progress::{EnteredRoom, Progress, RoomStates, Version};
 use types::{BossKind, Item, Pair, Px, RandomSequence, Side};
-use world_doors::{COLOURS, Palette, RoomCall};
+use world_doors::{COLOURS, DoorCell, Leads, Palette, RoomCall};
 
 /// The rooms, tilesets and sprite colours a passage loads from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -67,6 +68,8 @@ impl Run<'_> {
 pub enum LoadFault {
     /// The doorway or the room it leads to is not in the world.
     Room(DoorwayId),
+    /// Her room is not in the world.
+    NotInWorld(data::id::RoomId),
     /// The room is in an area progress has no place for.
     Area(Area),
     /// The room's version draws with a tileset that is not loaded.
@@ -136,7 +139,7 @@ pub fn load(
         | Some(
             RoomCall::LeaveRoom
             | RoomCall::DrawTopRow
-            | RoomCall::BuildRoom
+            | RoomCall::BuildRoom(_)
             | RoomCall::AnimateTiles
             | RoomCall::PlayMusic
             | RoomCall::ReadLiquid,
@@ -332,8 +335,8 @@ fn actors_of(
 /// What her moves meet is the version's level, with the blocks its scroll PLMs and extensions
 /// place as the room starts, and no actor's box: fetching its contents places no actor but the
 /// Ceres doors ([`ceres_actors`]), which play carries itself. The original places those blocks as
-/// the contents are fetched; nothing reads her room between. Its doors to other rooms are the
-/// door blocks of that level; a door block lets her through when its door leads to a room. The
+/// the contents are fetched; nothing reads her room between. A door block of that level lets
+/// her through when its door leads to a room. The
 /// camera's room is the version's scroll areas, the room's size and its scrollers, and building
 /// it turns the camera's lead back to ahead. The following contents fetch applies the doorway rule and room setup to this built room.
 ///
@@ -379,12 +382,6 @@ fn built(
     let mut screens: Vec<Screen> = version.scrolls.iter().copied().map(screen).collect();
     screens.extend(before.screens.iter().skip(screens.len()));
     let kinds: Vec<_> = level.iter().map(|block| block.kind).collect();
-    let door_cells = kinds.iter().zip(0_u16..).filter_map(|(kind, at)| {
-        let BlockKind::Door(door) = kind else {
-            return None;
-        };
-        Some((cell(at, width), door.place()))
-    });
     let leads = |place| matches!(room.doors.get(place), Some(Door::To(_)));
     let (cells, lets_through) = blocks(&kinds, width, &rooms.slopes, leads)?;
     Ok(Room {
@@ -399,7 +396,6 @@ fn built(
         },
         geometry: MovementWorld::new(width, cells, lets_through, Vec::new(), Boundary::Air)
             .map_err(|_| LoadFault::Geometry)?,
-        doorways: doorways(&rooms.world, room, door_cells)?,
         camera: CameraInputs {
             screens,
             size: [room.size.width, room.size.height].map(u16::from),
@@ -507,45 +503,83 @@ fn block(
     })
 }
 
-/// The doors to other rooms of `room`, by the cell of each of its door blocks `door_cells`.
+/// The door cells of the room `here` as its level `entry` stands, each with where it leads.
 ///
-/// Each door cell comes with the block's place in the room's doors. A door gives the doorway it
-/// leads through, where she arrives, whether either room keeps the items dark, and where the
-/// next room sits on her map when it is in the same area. A door that leads nowhere is no door
-/// to another room.
+/// A door block's place in the room's doors names a doorway, with whether the doorway's room
+/// keeps the items dark, or nowhere. A door block whose place the room's doors lack is no door.
+///
+/// # Errors
+/// A room or doorway the world lacks.
+pub fn door_cells(
+    world: &World,
+    here: data::id::RoomId,
+    entry: &shaft_entry::State,
+) -> Result<Vec<DoorCell>, LoadFault> {
+    let room = world.room(here).ok_or(LoadFault::NotInWorld(here))?;
+    let mut cells = Vec::new();
+    for (block, at) in entry.cells.iter().zip(0_u16..) {
+        let BlockKind::Door(door) = block.kind else {
+            continue;
+        };
+        let leads = match room.doors.get(door.place()) {
+            Some(&Door::To(through)) => Leads::Doorway {
+                doorway: types::DoorwayId(through.0),
+                items_dark: lit(world, entered_room(world, through)?)?,
+            },
+            Some(Door::Nowhere) => Leads::Nowhere,
+            None => continue,
+        };
+        cells.push(DoorCell {
+            cell: cell(at, entry.width),
+            leads,
+        });
+    }
+    Ok(cells)
+}
+
+/// Whether the room `here` keeps the items dark, as its content gives it.
+///
+/// # Errors
+/// A room the world lacks.
+pub fn items_dark(world: &World, here: data::id::RoomId) -> Result<bool, LoadFault> {
+    lit(world, here)
+}
+
+fn lit(world: &World, room: data::id::RoomId) -> Result<bool, LoadFault> {
+    let room = world.room(room).ok_or(LoadFault::NotInWorld(room))?;
+    Ok(room.item_lighting == ItemLighting::Dark)
+}
+
+fn entered_room(world: &World, through: DoorwayId) -> Result<data::id::RoomId, LoadFault> {
+    world
+        .doorway(through)
+        .map(|doorway| doorway.room)
+        .ok_or(LoadFault::Room(through))
+}
+
+/// The area of the room the doorway `through` leads into.
 ///
 /// # Errors
 /// A doorway or room the world lacks.
-pub fn doorways(
-    world: &World,
-    room: &world::Room,
-    door_cells: impl IntoIterator<Item = (types::Cell, usize)>,
-) -> Result<Vec<Doorway>, LoadFault> {
-    let mut doorways = Vec::new();
-    for (cell, place) in door_cells {
-        let Some(&Door::To(through)) = room.doors.get(place) else {
-            continue;
-        };
-        let doorway = world.doorway(through).ok_or(LoadFault::Room(through))?;
-        let next = world.room(doorway.room).ok_or(LoadFault::Room(through))?;
-        doorways.push(Doorway {
-            cell,
-            through,
-            arrival: world_doors::Arrival {
-                way: doorway.arrival.way,
-                view: types::Pair {
-                    x: doorway.arrival.view.x.pixels(),
-                    y: doorway.arrival.view.y.pixels(),
-                },
-                speed: doorway.arrival.speed,
-            },
-            items_dark: [room, next]
-                .iter()
-                .any(|room| room.item_lighting == ItemLighting::Dark),
-            map_room: (next.place.area == room.place.area).then(|| map_room(next)),
-        });
-    }
-    Ok(doorways)
+pub fn area_entered(world: &World, through: DoorwayId) -> Result<Area, LoadFault> {
+    let room = entered_room(world, through)?;
+    Ok(world.room(room).ok_or(LoadFault::Room(through))?.place.area)
+}
+
+/// Where she and the view arrive through the doorway `through`, from the world's records.
+///
+/// # Errors
+/// A doorway the world lacks.
+pub fn arrival(world: &World, through: DoorwayId) -> Result<world_doors::Arrival, LoadFault> {
+    let doorway = world.doorway(through).ok_or(LoadFault::Room(through))?;
+    Ok(world_doors::Arrival {
+        way: doorway.arrival.way,
+        view: types::Pair {
+            x: doorway.arrival.view.x.pixels(),
+            y: doorway.arrival.view.y.pixels(),
+        },
+        speed: doorway.arrival.speed,
+    })
 }
 
 /// Where `room` sits on her map, as the HUD reads it: its row counts from the row above its
@@ -905,7 +939,7 @@ pub(super) const fn area(area: Area) -> Result<types::Area, LoadFault> {
 
 #[cfg(test)]
 mod tests {
-    use super::{LoadFault, Rooms, Run, load, room};
+    use super::{LoadFault, Rooms, Run, door_cells, load, room};
     use crate::production::connected::inputs::{CameraInputs, Lead, Screen};
     use core::num::Wrapping;
     use data::assets::actors::{
@@ -923,7 +957,7 @@ mod tests {
     use data::level::{Block, ScrollArea};
     use data::room::{Area, Screens, Scrollers};
     use types::Side;
-    use world_doors::{COLOURS, Palette, RoomCall};
+    use world_doors::{COLOURS, Leads, Palette, RoomCall};
 
     const fn test_random() -> types::RandomSequence {
         types::RandomSequence {
@@ -1194,7 +1228,12 @@ mod tests {
         );
         assert_eq!(row(goal, 5), colours(0x0055));
         assert_eq!(started.actors.doors.len(), 1);
-        assert_eq!(started.room.doorways.len(), 1);
+        assert_eq!(
+            door_cells(&rooms().world, started.room.id, &started.room.entry)
+                .unwrap()
+                .len(),
+            1
+        );
         assert_eq!(started.map.1, Area::Ceres);
         assert_eq!(
             super::start(
@@ -1214,7 +1253,7 @@ mod tests {
 
     #[test]
     fn the_other_calls_leave_the_colours() {
-        let palette = loaded(RoomCall::BuildRoom, CHOSEN).unwrap();
+        let palette = loaded(RoomCall::BuildRoom(types::DoorwayId(CHOSEN.0)), CHOSEN).unwrap();
         assert_eq!(palette.goal, lit(0x0033));
     }
 
@@ -1257,12 +1296,18 @@ mod tests {
             types::Block::Solid,
             "a door the room lacks doesn't"
         );
-        let cells: Vec<_> = built
-            .doorways
+        let cells: Vec<_> = door_cells(&rooms().world, built.id, &built.entry)
+            .unwrap()
             .iter()
-            .map(|door| (door.cell, door.through))
+            .map(|door| match door.leads {
+                Leads::Doorway { doorway, .. } => (door.cell, Some(doorway)),
+                Leads::Nowhere => (door.cell, None),
+            })
             .collect();
-        assert_eq!(cells, [(types::Cell { x: 1, y: 1 }, CHOSEN)]);
+        assert_eq!(
+            cells,
+            [(types::Cell { x: 1, y: 1 }, Some(types::DoorwayId(CHOSEN.0)))]
+        );
         assert_eq!(
             built.camera,
             CameraInputs {

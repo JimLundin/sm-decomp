@@ -56,9 +56,7 @@ impl super::State {
         };
         if step.x.negative()
             && self.station.stage == boss_ceres_ridley::Stage::Escape
-            && self.passage.doorway.is_some_and(|doorway| {
-                doorway.through == data::assets::world::doorways::FALLING_TILE_TO_ELEVATOR
-            })
+            && self.passage.held() == Some(data::assets::world::doorways::FALLING_TILE_TO_ELEVATOR)
         {
             self.room_video.start_shaft_bg2_scroll(starting);
         }
@@ -149,8 +147,8 @@ impl super::State {
             })
         ) && self
             .passage
-            .doorway
-            .and_then(|doorway| content.rooms.world.doorway(doorway.through))
+            .held()
+            .and_then(|through| content.rooms.world.doorway(through))
             .is_some_and(|doorway| doorway.rule == DoorRule::FromCeresElevatorShaft)
     }
 }

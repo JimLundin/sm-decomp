@@ -93,7 +93,7 @@ use crate::production::connected::inputs::Inputs;
 use crate::production::content::MovementContent;
 use crate::production::health_tail::HealthPin;
 use crate::production::hud::HudPin;
-use crate::production::room_loading::{LoadFault, Rooms};
+use crate::production::room_loading::{self, LoadFault, Rooms};
 use crate::production::shaft::LightsFault;
 use crate::state::owned::CameraPin;
 use boss_ceres_ridley::{Lights, RidleyContent, RidleyPlacing, RidleyRun};
@@ -419,7 +419,6 @@ impl State {
         let mut samus = her.samus;
         let pad_and_cover = self.station.pad(&mut samus, rules);
         let camera = self.followed(&room, &her, &samus, rules);
-        let touched = self.passage.touched(&her)?;
         let draw_at = passing.work_begun.then_some(inputs.parity);
         let body = self.ordinary_fight_body(&her, health, camera.position(), draw_at, content)?;
         let hud = warning::countdown_input(hud, enemies.warning.as_ref())?;
@@ -449,13 +448,13 @@ impl State {
         let draw_shake = world_quake::drawn_offset(quake, world_quake::Time::Running);
         let shaken = quake::update(&mut quake)?;
         let doors = self.passage.in_play(
-            touched,
+            &her,
             hud::countdown_begun(&hud_state),
             &passage::scene(&samus, &camera, &palette),
             passing,
             content,
             rules,
-        );
+        )?;
 
         self.queue_ridley_ribs(&enemies, content)?;
         let sprites = self.assemble_play_picture(
@@ -477,7 +476,6 @@ impl State {
         self.camera = Model(camera);
         warning::record_progress(&mut self.progress, enemies.warning.as_ref());
         self.passage.doors = doors.doors;
-        self.passage.doorway = touched;
         self.palette = doors.scene.palette;
         self.prepare_room_palette(passing.publishes);
         self.health = Model(health.state);
@@ -656,7 +654,7 @@ impl State {
             &mut random,
             &mut before,
         )?;
-        let exports = self.passage_export(&before, passing, content, rules);
+        let exports = self.passage_export(&before, passing, content, rules)?;
         let Scene {
             her,
             seen,
@@ -717,7 +715,7 @@ impl State {
         self.frame = self.frame.after(exports.report.finishing, random);
         self.clock_picture = clock_picture;
         self.hud.0.out_of_play(&hud::out_of_play(&exports.report));
-        self.finish_passage(&exports, loaded, passing);
+        self.finish_passage(&exports, loaded, passing, content);
         Ok(Outputs {
             serviced_vram: Vec::new(),
             movement: None,
@@ -760,18 +758,24 @@ impl State {
         passing: &Passing,
         content: &Content,
         rules: &Rules,
-    ) -> world_doors::Exports {
-        self.passage.doors.step(
+    ) -> Result<world_doors::Exports, Fault> {
+        let arrival = self
+            .passage
+            .held()
+            .map(|through| room_loading::arrival(&content.rooms.world, through))
+            .transpose()
+            .map_err(Fault::Load)?;
+        Ok(self.passage.doors.step(
             passage::scene(&self.samus.movement.0, &self.camera.0, before),
             &passage::doors_inputs(
-                false,
+                passage::OUT_OF_PLAY,
                 hud::countdown_begun(&self.hud.0),
-                self.passage.doorway,
+                arrival,
                 passing,
                 content,
             ),
             &rules.doors,
-        )
+        ))
     }
 
     fn passage_quake(
@@ -782,7 +786,7 @@ impl State {
         content: &Content,
         rules: &Rules,
     ) -> world_quake::State {
-        if call == Some(RoomCall::BuildRoom) {
+        if matches!(call, Some(RoomCall::BuildRoom(_))) {
             quake::stop(&mut quake);
         }
         if let Some(placing) = ridley {

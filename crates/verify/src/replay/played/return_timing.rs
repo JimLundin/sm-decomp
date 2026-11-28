@@ -68,17 +68,22 @@ mod tests {
     use data::assets::world::doorways::ESCAPE_58_TO_RIDLEY;
     use world_doors::FadeTime;
 
+    const START: Passage = Passage::through(world_doors::Door {
+        doorway: types::DoorwayId(RIDLEY_TO_ESCAPE_58.0),
+        items_dark: false,
+    });
+
     #[test]
     fn return_work_precedes_publication_once() {
         let mut timing = ReturnTiming::default();
         let darkening = Doors::Passing(Passage {
             phase: Phase::Darkening(FadeTime::START),
-            ..Passage::START
+            ..START
         });
         let site = Some(0x0090_c5df);
         assert!(!timing.ready(
             Some(RIDLEY_TO_ESCAPE_58),
-            Doors::Passing(Passage::START),
+            Doors::Passing(START),
             false,
             site
         ));

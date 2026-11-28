@@ -212,13 +212,25 @@ fn passage_carries_the_complete_scene_without_inventing_work_completion() {
     )
     .unwrap();
     let mut inputs = world_doors::Inputs {
-        touched: true,
+        play: world_doors::FrameOfPlay {
+            reached: &[types::Touch {
+                cell: types::Cell { x: 1, y: 2 },
+                way: types::Way::Look,
+            }],
+            door_cells: &[world_doors::DoorCell {
+                cell: types::Cell { x: 1, y: 2 },
+                leads: world_doors::Leads::Doorway {
+                    doorway: types::DoorwayId(7),
+                    items_dark: false,
+                },
+            }],
+            here_dark: false,
+        },
         turn_ready: false,
         publishes: false,
         sounds_sent: false,
         music_ready: false,
         timer_running: false,
-        items_dark: false,
         doorway: None,
         groups: [world_doors::ColourGroup::Other; world_doors::COLOURS],
     };
@@ -228,7 +240,7 @@ fn passage_carries_the_complete_scene_without_inventing_work_completion() {
     };
     assert!(!first.report.passing);
     assert_eq!(first.scene, scene);
-    inputs.touched = false;
+    inputs.play.reached = &[];
     let ProductionOutputs::Doors(next) = production.advance(AdvanceInput::Doors(&inputs)).unwrap()
     else {
         panic!("passage output")

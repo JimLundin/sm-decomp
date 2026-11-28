@@ -102,7 +102,10 @@ impl super::State {
         content: &Content,
         rules: &Rules,
     ) {
-        let room = self.passage.doorway.and_then(|doorway| doorway.map_room);
+        let room = self
+            .passage
+            .held()
+            .and_then(|through| super::passage::map_room(content, through));
         self.hud.0.boss_blanks_the_map(
             &rules.hud,
             &content.hud,

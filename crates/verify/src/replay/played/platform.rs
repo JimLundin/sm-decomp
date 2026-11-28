@@ -372,6 +372,8 @@ mod shaft_background_tests {
     use super::*;
     use crate::lock::Lock;
     use std::path::Path;
+    use types::DoorwayId;
+    use world_doors::Door;
 
     #[test]
     fn shaft_background_carries_across_native_fetch_cuts() {
@@ -389,6 +391,10 @@ mod shaft_background_tests {
             phase: Phase::Arriving {
                 placed: true,
                 fetching: Fetching::Done,
+            },
+            door: Door {
+                doorway: DoorwayId(0),
+                items_dark: false,
             },
             arrival: None,
             slide_frames: 0,

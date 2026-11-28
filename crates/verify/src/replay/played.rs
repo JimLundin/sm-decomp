@@ -628,7 +628,6 @@ impl<'a> Run<'a> {
             progress,
             passage: played::passage::State {
                 doors: pending.map_or(Doors::Play, |seed| Doors::Passing(seed.passage)),
-                doorway: pending.map(|seed| seed.doorway),
                 awaiting_actors,
                 room: seeded,
                 station: seed::station_selector(&seed.wram)?,
@@ -828,11 +827,8 @@ impl<'a> Run<'a> {
     }
 
     fn passage_timing(&mut self, current: &FrameRecord) -> return_timing::CutTiming {
-        self.return_timing.cut(
-            self.state.passage.doorway.map(|door| door.through),
-            self.state.passage.doors,
-            current,
-        )
+        self.return_timing
+            .cut(self.state.passage.held(), self.state.passage.doors, current)
     }
 
     fn room_work(
@@ -1124,10 +1120,9 @@ impl<'a> Run<'a> {
         let Frame {
             previous, current, ..
         } = *frame;
-        let retiring_return =
-            self.state.passage.doorway.is_some_and(|door| {
-                door.through == data::assets::world::doorways::RIDLEY_TO_ESCAPE_58
-            }) && matches!(
+        let retiring_return = self.state.passage.held()
+            == Some(data::assets::world::doorways::RIDLEY_TO_ESCAPE_58)
+            && matches!(
                 self.state.passage.doors,
                 Doors::Passing(world_doors::Passage {
                     phase: world_doors::Phase::Arriving { .. },

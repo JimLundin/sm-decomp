@@ -230,7 +230,7 @@ pub enum AdvanceInput<'a> {
     /// Actual ordered world/inventory reports.
     Progress(&'a [run_progress::Report]),
     /// Actual passage work, sound, music and doorway inputs.
-    Doors(&'a world_doors::Inputs),
+    Doors(&'a world_doors::Inputs<'a>),
     /// A required producer has no admitted value at this boundary.
     Missing(Scope),
 }
