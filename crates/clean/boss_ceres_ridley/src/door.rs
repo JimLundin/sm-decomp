@@ -4,6 +4,7 @@
 
 use core::num::Wrapping;
 
+use serde::{Deserialize, Serialize};
 use types::{Hitbox, Pair, Px, Radius, Side};
 
 use crate::figure::{Figure, figures};
@@ -30,7 +31,7 @@ const LOCK_LOOK_FRAMES: u16 = 2;
 const LOCK_LOOK: Wait = Wait::new(LOCK_LOOK_FRAMES).expect("the lock's look is 2 frames, not 0");
 
 /// A door's kind. Listed alphabetically; the order means nothing.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DoorKind {
     /// A door between two rooms.
     Door,
@@ -53,7 +54,7 @@ impl DoorKind {
     /// is. `GetawayWalls`: a getaway wall stands or is unseen by the stage.
     const fn first_phase(self, stage: Stage, rules: &Rules) -> Phase {
         match self {
-            Self::ShaftDoor if stage.ridley_has_fled() => Phase::Wall,
+            Self::ShaftDoor if stage.ridley_has_fled() => Phase::Wall { wait: Wait::ONE },
             Self::Door | Self::ShaftDoor => Phase::Starting { wait: rules.poll },
             Self::RidleyDoor => Phase::Lingering { wait: PAUSE },
             Self::GetawayWall => getaway_wall(stage),
@@ -86,8 +87,8 @@ impl DoorKind {
 /// looks for nobody, and steps at every run.
 const fn getaway_wall(stage: Stage) -> Phase {
     match stage {
-        Stage::Getaway => Phase::Standing,
-        Stage::Calm | Stage::Escape => Phase::Unseen,
+        Stage::Getaway => Phase::Standing { wait: Wait::ONE },
+        Stage::Calm | Stage::Escape => Phase::Unseen { wait: Wait::ONE },
     }
 }
 
@@ -103,7 +104,7 @@ const fn lock(ridley_beaten: bool, rules: &Rules) -> Phase {
 
 /// A door of the Ceres station: the state a caller holds from one frame to the next. Its kind,
 /// facing and position never change; its phase carries the rest.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CeresDoor {
     /// Whether it becomes a wall, slams shut or stands in for the room's sides.
     pub kind: DoorKind,
@@ -156,17 +157,25 @@ impl CeresDoor {
         position: Pair<Px>,
         stage: Stage,
     ) -> Placement {
+        let door = Self {
+            kind,
+            facing,
+            position,
+            phase: Phase::Placed { wait: Wait::ONE },
+        };
         Placement {
-            door: Self {
-                kind,
-                facing,
-                position,
-                phase: Phase::Placed,
-            },
-            colours: DoorColours {
-                set: stage.door_colours(),
-                palette: kind.palette(stage),
-            },
+            door,
+            colours: door.colours(stage),
+        }
+    }
+
+    /// `TheDoorsColours`: the colours placing this door at this stage hands the passage's
+    /// fade: the stage's colour set, in the palette the door's kind takes it in.
+    #[must_use]
+    pub const fn colours(self, stage: Stage) -> DoorColours {
+        DoorColours {
+            set: stage.door_colours(),
+            palette: self.kind.palette(stage),
         }
     }
 
@@ -207,7 +216,7 @@ impl CeresDoor {
         match (self.phase, near) {
             // `RoomStart`, `ShaftWall`, `RidleyRoomStart`, `GetawayWalls`: a placed door's first
             // run starts it by its kind.
-            (Phase::Placed, _) => self.kind.first_phase(inputs.stage, rules),
+            (Phase::Placed { .. }, _) => self.kind.first_phase(inputs.stage, rules),
             // `RoomStart`, `Polling`: a starting or open door that sees her stands open, silently.
             (Phase::Starting { .. } | Phase::Open { .. }, true) => Phase::Open { wait: rules.poll },
             // `RoomStart`, `Polling`: a starting or closed door that doesn't see her is closed.
@@ -245,7 +254,7 @@ impl CeresDoor {
                     })
             }
             // `ShaftWall`: the wall stays a wall.
-            (Phase::Wall, _) => Phase::Wall,
+            (Phase::Wall { .. }, _) => Phase::Wall { wait: Wait::ONE },
             // `SlamShut`: the lingering door slams shut, silently, near her or not.
             (Phase::Lingering { .. }, _) => Phase::Slamming {
                 quarter: Quarter::First,
@@ -255,17 +264,19 @@ impl CeresDoor {
             (Phase::Slamming { quarter, .. }, _) => {
                 quarter
                     .next()
-                    .map_or(Phase::Slammed, |quarter| Phase::Slamming {
-                        quarter,
-                        wait: rules.slam,
+                    .map_or(Phase::Slammed { wait: Wait::ONE }, |quarter| {
+                        Phase::Slamming {
+                            quarter,
+                            wait: rules.slam,
+                        }
                     })
             }
             // `LockedIn`: the shut door locks, whether Ridley is beaten or not.
-            (Phase::Slammed, _) => Phase::Locked { wait: LOCK_LOOK },
+            (Phase::Slammed { .. }, _) => Phase::Locked { wait: LOCK_LOOK },
             // `LockedIn`: the locked door looks whether Ridley is beaten.
             (Phase::Locked { .. }, _) => lock(inputs.ridley_beaten, rules),
             // `GetawayWalls`: a getaway wall stands or is unseen by the stage, at every run.
-            (Phase::Standing | Phase::Unseen, _) => getaway_wall(inputs.stage),
+            (Phase::Standing { .. } | Phase::Unseen { .. }, _) => getaway_wall(inputs.stage),
         }
     }
 
