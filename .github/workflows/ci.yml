@@ -180,6 +180,11 @@ jobs:
     if: github.event_name != 'push' && needs.changes.outputs.rom == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    # Cargo turns incremental compilation off when CI is set, which also changes each workspace
+    # crate's build hash. Every cargo command in the job sets it on, so the witnesses' test build
+    # reuses the crates the shared replay command built and the cached incremental state.
+    env:
+      CARGO_INCREMENTAL: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/cargo-restore
@@ -218,7 +223,7 @@ jobs:
         run: uv run --project tools --locked required-witnesses "$VERIFY_TEST"
       - name: Build the shared replay command
         if: inputs.target == ''
-        run: CARGO_INCREMENTAL=1 cargo build --locked --profile verify -p tools
+        run: cargo build --locked --profile verify -p tools
       - name: Play the M0 room alone from its seed
         # Diagnostic: prints the cuts held and where the run stopped, by cut and field name only.
         if: inputs.target == 'played'
@@ -235,7 +240,6 @@ jobs:
       - name: Check one indexed replay case against the reviewed baseline
         if: inputs.target != '' && inputs.target != 'played' && !contains(inputs.target, '::')
         env:
-          CARGO_INCREMENTAL: "1"
           REPLAY_CASE: ${{ inputs.target }}
         run: |
           SM_CACHE="$RUNNER_TEMP/replay-data/cache" SM_ROM=rom/sm.smc \
