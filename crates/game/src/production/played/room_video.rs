@@ -667,3 +667,14 @@ impl super::State {
         })
     }
 }
+
+/// The display shows the room's matrix and pivot on a cut where the HUD's or the room's mode
+/// request is the affine mode, and otherwise keeps the last ones it showed.
+pub(super) fn show_affine(entry: &mut crate::production::shaft_entry::State) {
+    let view = entry.view;
+    if view.hud.is_mode7() || view.mode().is_mode7() {
+        let transform = view.transform();
+        entry.displayed.matrix = transform.matrix;
+        entry.displayed.centre = transform.centre;
+    }
+}
