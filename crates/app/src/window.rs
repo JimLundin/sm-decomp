@@ -53,6 +53,7 @@ pub enum Event {
 struct Decoder {
     keymap: Keymap,
     run_to: u32,
+    protocols: u32,
     delete: u32,
 }
 
@@ -127,6 +128,7 @@ impl Window {
             decoder: Decoder {
                 run_to: x.atom(RUN_TO)?,
                 keymap: Keymap::read(&mut x)?,
+                protocols,
                 delete,
             },
             x,
@@ -335,7 +337,9 @@ impl Decoder {
             } else if kind == CLIENT_MESSAGE_EVENT {
                 let (message, _) =
                     ClientMessageEvent::try_parse(&event).map_err(io::Error::other)?;
-                if message.data.as_data32().first() == Some(&self.delete) {
+                if message.type_ == self.protocols
+                    && message.data.as_data32().first() == Some(&self.delete)
+                {
                     events.push(Event::Close);
                 }
             }
@@ -361,6 +365,7 @@ mod tests {
         Decoder {
             keymap: Keymap::new(8, 1, &[0x7a, 0x78]),
             run_to: 42,
+            protocols: PROTOCOLS,
             delete: DELETE,
         }
     }
@@ -460,8 +465,9 @@ mod tests {
     }
 
     #[test]
-    fn a_delete_message_closes() {
+    fn only_a_wm_protocols_delete_closes() {
         assert_eq!(decode(vec![message(PROTOCOLS, DELETE)]), [Event::Close]);
+        assert_eq!(decode(vec![message(99, DELETE)]), []);
         assert_eq!(decode(vec![message(PROTOCOLS, 7)]), []);
     }
 }
