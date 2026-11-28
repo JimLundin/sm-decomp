@@ -20,6 +20,7 @@ pub mod flashback;
 pub mod flight;
 pub mod haze;
 pub mod intro;
+pub mod intro_rooms;
 pub mod options;
 pub mod playback;
 pub mod power_on;
