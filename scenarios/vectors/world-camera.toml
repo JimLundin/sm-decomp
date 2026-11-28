@@ -22,6 +22,8 @@
 # - lead (optional, default "Ahead"): the lead setting the frame starts with, "Ahead", "KeepLeft",
 #   "KeepRight" or "Near" (spec §1 and `LeadingHer`; listed alphabetically, the order means
 #   nothing). Following doesn't change it.
+# - lead_set (optional, default none): a lead a boss sets this frame; the frame's follow aims with
+#   it (spec `TheLeadSetting`).
 # - lead_vector cases compare only the lead setting (spec `TheLeadSetting`): before and after, a
 #   lead setting; room_built (optional, default false), a room is built this frame; lead_set
 #   (optional, default none), the lead a boss sets this frame. They need no room.
@@ -32,8 +34,9 @@
 #   that moved her this frame; facing, "Left", "Right" or "Screen"; skid, moonwalk, push, leap
 #   (each optional, default false): she skids, she moonwalks, a push moves her, she is in her
 #   backward leap (spec §1.3, `GoingBackwards`); held (optional, default false): her motion
-#   doesn't run this frame, and the skid, moonwalk, push, leap, rising and placed given aren't
-#   read (spec `HeldFrames`); rising (optional, default
+#   doesn't run this frame (samus-movement's step doesn't run; a frame she rides the elevator
+#   isn't one), and the skid, moonwalk, push, leap, rising and placed given aren't read (spec
+#   `HeldFrames`); rising (optional, default
 #   false); placed (optional, default none): the y a placement put her at this frame, a pixel
 #   coordinate from 0 to 65535 (spec §1.3 and `Remembering`); with none, the camera follows from where it last saw
 #   her.
@@ -60,8 +63,9 @@
 #   come first, each worked from the spec's rules. The cases the game's frames show follow
 #   (from C-aim-above-top on): each is such a frame's positions, moved by whole screens into an
 #   invented room whose screens the frame reads are of the kinds it read, with her y moved by the
-#   change in the height she aims with; each gives its case in a comment. C-held-recorded is
-#   one more such frame, kept beside the constructed held frames it is the twin of.
+#   change in the height she aims with; each gives its case in a comment. C-held-recorded and
+#   C-ride-recorded are two more such frames, kept beside the constructed held frames they are
+#   the twins of.
 
 [[vector]]
 # Near, she faces right: aimed 64 px right of the view's left edge; the camera reaches the aim
@@ -985,23 +989,32 @@ before = { camera = ["0200.6000", "0000.E000"], seen = ["026F.5FFF", "00A1.FFFF"
 samus = { position = ["0273.9FFF", "00A1.FFFF"], facing = "Right", push = true, placed = 160, held = true }
 after = { vertical_fraction = 0, camera = ["0200.A000", "0000.E000"], seen = ["0273.9FFF", "00A1.FFFF"] , last = { backwards = false, rising = false } }
 [[vector]]
-# held and still, the rise read: she didn't move, so the view settles as on any still frame; C-down-within-margin's room
+# held and still, a rise and a placement given: neither is read, so she didn't move and the view settles as on any still frame (read, the placement would move the view down 1 px); C-down-within-margin's room
 id = "C-held-still"
 source = "constructed"
 entries = ["HeldFrames", "Settling", "Remembering"]
 room = { screens = ["OOCS", "OCCO", "OCCC"], heights = [104, 150] }
 before = { camera = ["0100.C000", "0000.0000"], seen = ["0180.1000", "0069.0000"] }
-samus = { position = ["0180.1000", "0069.0000"], facing = "Screen", rising = true, held = true }
+samus = { position = ["0180.1000", "0069.0000"], facing = "Screen", rising = true, placed = 64, held = true }
 after = { vertical_fraction = 0, camera = ["0100.C000", "0000.0000"], seen = ["0180.1000", "0069.0000"] , last = { backwards = false, rising = false } }
 [[vector]]
-# a frame the elevator carries her down 2 px while her motion doesn't run, facing the screen: the view aims 112 px above her and stops on its aim; across she is still and it holds on its screen's edge, the next screen closed (area-brinstar:100, moved four screens left into an invented room)
-id = "C-held-recorded"
+# a frame the elevator carries her down 2 px, her motion running (the ride), facing the screen: standing, the view aims 112 px above her and stops on its aim; across she is still and it holds on its screen's edge, the next screen closed (area-brinstar:100, moved four screens left into an invented room)
+id = "C-ride-recorded"
 source = "constructed"
 entries = ["HeldFrames", "AimingHeight", "FollowingHer", "Settling", "Remembering"]
 room = { screens = ["COC", "COC", "SSS"], heights = [112, 160] }
 before = { camera = ["0100.C000", "0026.0000"], seen = ["0180.1000", "0096.0000"] }
-samus = { position = ["0180.1000", "0098.0000"], facing = "Screen", held = true }
-after = { vertical_fraction = 0, camera = ["0100.C000", "0028.0000"], seen = ["0180.1000", "0098.0000"] , last = { backwards = false, rising = false } }
+samus = { position = ["0180.1000", "0098.0000"], facing = "Screen" }
+after = { vertical_fraction = 0, camera = ["0100.C000", "0028.0000"], seen = ["0180.1000", "0098.0000"], last = { backwards = false, rising = false } }
+[[vector]]
+# a frame the pad holds her, her motion not running, while she is lowered 4.8 px, facing the screen: as her last frame of motion left her, standing, the view aims 112 px above her and stops on its aim; across she is still between open screens and stays (chain-0012-91F8:2, moved four screens left into an invented room)
+id = "C-held-recorded"
+source = "constructed"
+entries = ["HeldFrames", "AimingHeight", "FollowingHer", "Settling", "Remembering"]
+room = { screens = ["OO", "OO", "OO", "OO", "SS"], heights = [112, 160] }
+before = { camera = ["0000.C000", "00A0.8000"], seen = ["0080.0000", "0110.0000"] }
+samus = { position = ["0080.0000", "0114.8000"], facing = "Screen", held = true }
+after = { vertical_fraction = 32768, camera = ["0000.C000", "00A4.0000"], seen = ["0080.0000", "0114.8000"], last = { backwards = false, rising = false } }
 [[vector]]
 # held mid-rise and mid-skid: her last frame of motion read her going backwards and rising, so the view aims as C-skid-rising-down-to-bottom does, though the frame gives neither
 id = "C-held-carried-down-rising"
@@ -1020,6 +1033,34 @@ room = { screens = ["OC", "CS", "CC"], heights = [104, 150] }
 before = { camera = ["0100.B000", "0100.2400"], seen = ["01AB.9FFF", "0183.FFFF"], last = { backwards = true, rising = true } }
 samus = { position = ["01A3.BFFF", "0183.FFFF"], facing = "Left" }
 after = { vertical_fraction = 0, camera = ["0100.0000", "0100.2400"], seen = ["01A3.BFFF", "0183.FFFF"], last = { backwards = false, rising = false } }
+[[vector]]
+# held, her last frame of motion going backwards but not rising: the view leads the way she travels and aims 104 px above her; C-skid-rising-down-to-bottom's frame
+id = "C-held-carried-down-backwards"
+source = "constructed"
+entries = ["HeldFrames", "LeadingHer", "FollowingHer", "AimingHeight", "RoomEdges", "ShortScreens", "Remembering"]
+room = { screens = ["SOO", "SSC"], heights = [104, 150] }
+before = { camera = ["00F3.0000", "0100.1800"], seen = ["0193.2400", "019F.27FF"], last = { backwards = true, rising = false } }
+samus = { position = ["0192.E400", "019A.B7FF"], facing = "Right", held = true }
+after = { vertical_fraction = 28672, camera = ["00F2.0000", "0100.8800"], seen = ["0192.E400", "019A.B7FF"], last = { backwards = true, rising = false } }
+[[vector]]
+# in her backward leap she moonwalks too: the moonwalk turns the leap's way round again, so she goes forwards; C-knockback-left's frame
+id = "C-leap-moonwalk"
+source = "constructed"
+entries = ["GoingBackwards", "LeadingHer", "FollowingHer", "Settling", "Remembering"]
+room = { screens = ["OSS"], heights = [104, 150] }
+before = { camera = ["0200.6000", "0000.E000"], seen = ["026F.5FFF", "00A1.FFFF"] }
+samus = { position = ["0273.9FFF", "00A1.FFFF"], facing = "Right", leap = true, moonwalk = true, rising = true }
+after = { vertical_fraction = 0, camera = ["0200.A000", "0000.E000"], seen = ["0273.9FFF", "00A1.FFFF"] }
+[[vector]]
+# the frame starts with Ahead and a boss sets Near: this frame's follow already aims 64 px right of the view's left edge, as C-lead-near-right does (with Ahead it would aim 96 px and move left)
+id = "C-lead-set-aims"
+source = "constructed"
+entries = ["TheLeadSetting", "LeadingHer", "FollowingHer"]
+room = { screens = ["OOOO"], heights = [104, 150] }
+lead_set = "Near"
+before = { camera = ["0140.0000", "0010.0000"], seen = ["0180.0000", "0108.0000"] }
+samus = { position = ["0182.0000", "0108.0000"], facing = "Right" }
+after = { vertical_fraction = 0, camera = ["0142.0000", "0010.0000"], seen = ["0182.0000", "0108.0000"] }
 [[distance_vector]]
 id = "D-up-borrow"
 source = "constructed"
@@ -1226,3 +1267,13 @@ source = "constructed"
 entries = ["TheLeadSetting"]
 before = "KeepLeft"
 after = "KeepLeft"
+
+[[lead_vector]]
+# a room built and a boss's lead on one frame, which the game never gives: the building first, so the boss's lead holds
+id = "L-built-and-set"
+source = "constructed"
+entries = ["TheLeadSetting"]
+before = "KeepLeft"
+room_built = true
+lead_set = "Near"
+after = "Near"

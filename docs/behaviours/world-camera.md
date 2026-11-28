@@ -28,11 +28,6 @@ its §12) and her backward leap (`Leaping`), which keeps her facing while she tr
 `BuildRoom`): the lead setting goes back to `Ahead` (`TheLeadSetting`). On a frame her motion
 doesn't run, that it doesn't (`HeldFrames`).
 
-**The old code it replaces.** Game's working out of going backwards
-(`crates/game/src/production/camera_semantic.rs`, `backwards`), its reads of her while the pad or
-the elevator holds her (`crates/game/src/production/played/camera.rs`, `seen`), and the lead it
-sets back to `Ahead` as it builds a room (`crates/game/src/production/room_loading.rs`, `built`).
-
 **Not in this spec** (each an input where it feeds us, §1.3; §5 names who supplies each): a door's
 passage, which places the view in the next room; the cells that open and close screens as she
 touches them; layer 2 and the backgrounds' scroll; the grapple beam's own camera and any other
@@ -68,6 +63,13 @@ state. Placing the view or replacing its remembered centre does not itself initi
 fraction. Each ordinary following frame replaces it; a frame without ordinary following keeps
 it. How callers select such a frame belongs to their domains (§5).
 
+The lead setting and how it last read her are State too: a caller can set each to any value
+§1 allows and read it back, the camera's position and where it last saw her included, so the
+engine carries, saves and restores all five. A frame the camera doesn't follow (a door's passage,
+§5) changes none of them but by what its domain sets (the passage sets the camera and where it
+last saw her; the room's building sets the lead, `TheLeadSetting`): how it last read her stands
+until the next frame her motion runs.
+
 ### 1.3 What it reads (Inputs)
 
 | Input | Type | Read by |
@@ -84,7 +86,7 @@ it. How callers select such a frame belongs to their domains (§5).
 | the aim heights | the room's two distances in px: while she isn't rising, and while she rises | `AimingHeight` |
 | a room built | on a frame the room's loading builds a room (the doors' `BuildRoom`) | `TheLeadSetting` |
 | a lead set | a `LeadSetting`, on a frame a boss sets one (the enemies'), or none | `TheLeadSetting` |
-| her motion runs | `bool`: false on a frame nothing of her motion runs, the pad or the elevator holding her; on such a frame the skid, the moonwalk, the push, the leap and the rise above aren't read | `HeldFrames` |
+| her motion runs | `bool`: false on a frame samus-movement's step doesn't run (the pad holds her); on such a frame the skid, the moonwalk, the push, the leap, the rise and the placement above aren't read. A frame she rides the elevator is one her motion runs (samus-movement's `RidingTheElevator`) | `HeldFrames` |
 | time stopped | `bool` | `TimeStopped` |
 
 **Screen kinds**, listed alphabetically (the order means nothing):
@@ -209,7 +211,7 @@ of the room is in a column past the row's last (`ScreensRunOn`).
 - In her backward leap, none of the three → she goes backwards: the leap travels against her
   facing [C-leap-on-aim, C-leap-left-edge-keeps-subpixel, C-right-edge-keeps-subpixel]
 - In her backward leap, a push moves her, she skids or she moonwalks → she goes forwards
-  [C-leap-in-push, C-leap-skid, C-leap-push-skid]
+  [C-leap-in-push, C-leap-skid, C-leap-push-skid, C-leap-moonwalk]
 - So two or three of the skid, the moonwalk and the push together count as one
   (C-push-skid, C-leap-push-skid): only the leap turns the way she travels round a second time.
 - checked: oracle (the skid, the moonwalk, the push, and the leap in and after its push, every
@@ -225,7 +227,11 @@ of the room is in a column past the row's last (`ScreensRunOn`).
 - switch: none.
 - A frame a room is built → the lead setting is `Ahead`, whatever it was [L-room-built,
   L-room-built-ahead]
-- A frame a boss sets a lead → the lead setting is that one [L-boss-sets]
+- A frame a boss sets a lead → the lead setting is that one, and that frame's follow already
+  aims with it [L-boss-sets, C-lead-set-aims]
+- A room built and a boss's lead on one frame → the boss's: the building comes first. The game
+  gives no such frame: a room is built on a frame of a door's passage, when the enemies don't run
+  (world-doors' `WhatRuns`) [L-built-and-set]
 - Any other frame → it stays [L-stays]
 - So a boss's lead lasts until the next room is built: the passage out of its room puts the
   lead back to `Ahead`.
@@ -239,21 +245,26 @@ of the room is in a column past the row's last (`ScreensRunOn`).
 - params: none.
 - switch: none.
 - A frame her motion runs → the camera reads going backwards (`GoingBackwards`) and rising from
-  the frame's inputs, and remembers them as how it last read her [C-knockback-left, C-held-resumes]
-- A frame her motion doesn't run (the pad or the elevator holds her) → it reads her position and
-  facing as they stand, no placement, and going backwards and rising as it last read her; what
-  it last read stays [C-held-carried-down, C-held-carried-down-rising, C-held-carried-left,
-  C-held-still, C-held-recorded]
+  the frame's inputs, and remembers them as how it last read her [C-knockback-left,
+  C-held-resumes, C-ride-recorded]
+- A frame her motion doesn't run (samus-movement's step doesn't run: the pad holds her) → it
+  reads her position and facing as they stand, no placement, and going backwards and rising as
+  it last read her; what it last read stays [C-held-carried-down, C-held-carried-down-rising,
+  C-held-carried-down-backwards, C-held-carried-left, C-held-still, C-held-recorded]
 - So a hold that catches her mid-rise or mid-push keeps the view aiming as it did on her last
-  frame of motion (C-held-carried-down-rising against C-skid-rising-down-to-bottom), and a hold
-  that starts with her standing aims as at a standing Samus (C-held-carried-down,
-  C-held-recorded).
-- So with nothing placed she is followed from where it last saw her, and that becomes her
-  position, as on any frame (`Remembering`).
-- checked: oracle (1,720 frames of play over 7 cached rows in which her motion doesn't run: on
-  each her rise, push and skid, how she moves and the pose she holds stand as the frame before
-  left them, standing values in every hold the records hold; C-held-recorded is one of them moved into an invented
-  room); constructed (a hold mid-rise and mid-skid, and the first frame after a hold).
+  frame of motion (C-held-carried-down-rising against C-skid-rising-down-to-bottom), each of the
+  two as it was (C-held-carried-down-backwards), and a hold that starts with her standing aims
+  as at a standing Samus (C-held-carried-down, C-held-recorded).
+- So a placement given on a held frame changes nothing (C-held-still).
+- So a frame she rides the elevator is not held: her motion runs, changes nothing of her but her
+  height, and so reports what the camera last read; the view follows the same either way
+  (C-ride-recorded and C-held-recorded).
+- checked: oracle (814 frames of play over 5 cached rows in which samus-movement's step doesn't
+  run: on each her rise, push and skid, how she moves and the pose she holds stand as the frame
+  before left them, standing values in every hold the records hold; C-held-recorded is one of
+  them moved into an invented room; 906 elevator ride frames over 2 rows read standing values,
+  C-ride-recorded one of them); constructed (a hold mid-rise and mid-skid, each read apart, and
+  the first frame after a hold).
 
 ### AimingHeight
 - kind: mechanic and parameter.
@@ -579,6 +590,8 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
 - A placement (the y it put her at) replaces where it last saw her down before the camera follows.
 - Building a room sets the lead back before the next frame the camera follows, so the first
   frame in a room aims with `Ahead`.
+- A boss sets its lead before the camera follows in the same frame: the frame's aim uses the new
+  lead (C-lead-set-aims).
 - On an axis, the aim's stop comes first; the room's edges and closed screens then measure from
   where it stopped (except the reads of `DownwardLooksAhead`).
 
@@ -602,7 +615,7 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
   her on its first screen.
 - **The room's loading and the doors:** the frame a room is built (`TheLeadSetting`); the
   screens it supplies, each scroll area's kind among the three (§1.3, Screen kinds).
-- **The pad and the elevator:** the frames her motion doesn't run (`HeldFrames`).
+- **The pad and samus-movement:** the frames samus-movement's step doesn't run, the pad holding her (`HeldFrames`); a frame she rides the elevator is one it runs (`RidingTheElevator`).
 - **The room rules that move the view after it follows** (the room's own code): one room holds the
   view above a floor, one scrolls it right, one shakes it, and one waits for it.
 
