@@ -1,15 +1,20 @@
-//! The Ceres station's actors and their frame order.
+//! The Ceres station's actors: the room's list, held frame to frame, and what their turns give.
 //!
-//! Ridley runs first. The shaft's overlay precedes its door, and the doors precede the steam vents.
-//!
-//! The room's enemies run before her moves. The Ceres doors read where she was at the end of the
-//! last frame. The tail and the vents read her from before she moves. Loading the next room
-//! replaces the station's actors.
+//! The station's model ([`StationActors`]) runs the doors and asks this loop for every other
+//! actor's turn. This loop runs those turns from the actors' own state, then carries out what
+//! the frame answers, in its order: the shake, the frame's one hit, the colours, the walls'
+//! goal and, after her moves, a flyby's requests. Room loading's progress at a passage's cut
+//! gives the actors that leave and arrive.
 
 use super::passage::Passing;
 use super::{Content, Fault, Rules, ceres_doors, ridley, shaft, warning};
 use crate::production::room_loading::{self, CeresActors};
-use boss_ceres_ridley::{CeresDoor, CeresRidley, Her, Lights, PadAndCover, RidleyRun, Stage, Vent};
+use boss_ceres_ridley::{
+    ActorPosition, ActorsFrame, CeresDoor, CeresRidley, Clearing, FlybyRequests, FrameStart,
+    HeadActor, Her, HerPresence, Lights, OverlayTurn, OwnTurns, PadAndCover, PlacedWalls,
+    RidleyColours, RidleyRun, RidleyTurn, RoomActor, ShownColours, Stage, StationActors,
+    StationProgress, Vent, VentTurn, WarningTurn,
+};
 use types::ceres_warning::WarningState;
 use types::{Hit, Pair, Parts as _};
 use world_doors::Palette;
@@ -17,16 +22,15 @@ use world_doors::Palette;
 /// The station's actors in her room, carried frame to frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    /// The room's Ceres doors, in its order of its enemies.
-    pub doors: Vec<CeresDoor>,
-    /// Population indices of each active door and vent.
-    pub slots: room_loading::ActorSlots,
-    /// The room's steam vents, in enemy slot order.
+    /// The room's actors in the room's order, its Ceres doors among them as their turns leave
+    /// them.
+    pub actors: StationActors,
+    /// How many of the last room's actors room loading has cleared in the passage so far.
+    pub cleared: usize,
+    /// The room's steam vents, in the list's order of its vents; the escape shaft holds its own.
     pub vents: Vec<Vent>,
     /// The Ceres shaft's elevator pad and the cover below it.
     pub pad_and_cover: PadAndCover,
-    /// The room places the Ceres shaft's overlay, which shows the lights.
-    pub shaft_overlay: bool,
     /// The escape overlay, mounted vents and turning view placed by the passage.
     pub escape_shaft: Option<shaft::EscapeShaft>,
     /// Ceres Ridley and the baby, in his room.
@@ -47,167 +51,260 @@ pub(super) enum Running<'a> {
     Passage,
 }
 
-/// Which actor's contact won the frame.
+/// The frame's one hit, for her reaction and her health.
 #[derive(Clone, Copy)]
-pub(super) enum Contact {
-    /// Ridley's tail.
-    Tail(Hit),
-    /// A steam puff.
-    Steam(Hit),
+pub(super) struct Contact {
+    /// The side and push duration read by movement.
+    pub(super) hit: Hit,
+    /// What it takes from her energy.
+    pub(super) worth: samus_health::WholeEnergy,
 }
 
 impl Contact {
     /// The side and push duration read by movement.
     pub(super) const fn push(self) -> Hit {
-        match self {
-            Self::Tail(hit) | Self::Steam(hit) => hit,
-        }
+        self.hit
     }
 }
 
-/// One run of the room's enemies: Ridley's, each Ceres door's and the shaft's lights, and the
-/// room's quake as Ridley's shake and the doors' leave it.
+/// One run of the room's actors: the turns the station's model answered, with what each actor
+/// this loop runs gave, and the room's quake as the turns leave it.
 pub(super) struct Enemies {
+    /// The room's actors as the turns leave them; none if the actors didn't run.
+    pub(super) actors: Option<StationActors>,
+    /// What the station's model answered.
+    pub(super) frame: Option<ActorsFrame>,
     /// Ridley's run; none outside his room.
     pub(super) ridley: Option<RidleyRun>,
     pub(super) warning: Option<warning::Output>,
     /// The vents after their run, if the room ran its enemies.
     pub(super) vents: Option<Vec<Vent>>,
-    /// The first puff hit in slot order.
+    /// The frame's one hit.
+    pub(super) contact: Option<Contact>,
+    /// The hit a steam puff gave, offered to her movement and health.
     pub(super) steam_hit: Option<Hit>,
-    /// Each Ceres door's run, in the room's order of its enemies.
+    /// Each Ceres door's run, in turn order.
     pub(super) doors: Vec<boss_ceres_ridley::Run>,
     /// What the shaft's lights show; none without its overlay.
     pub(super) lights: Option<Lights>,
     pub(super) shaft: Option<shaft::EscapeShaft>,
-    pub(super) shaft_actors: Option<boss_ceres_ridley::OverlayTurn>,
+    pub(super) shaft_actors: Option<OverlayTurn>,
     pub(super) shaft_vent_turns: Vec<enemy_interactions::actor::Participation>,
-    /// The room's quake after the doors' starts.
+    /// The boxes of the doors her motion meets this frame, in the room's order.
+    pub(super) blocking: Vec<types::Hitbox>,
+    /// The room's quake after the turns' shake.
     pub(super) quake: world_quake::State,
 }
 
-type VentTurn = (
-    Vec<Vent>,
-    Option<Hit>,
-    Vec<enemy_interactions::actor::Participation>,
-);
-
 impl Enemies {
-    /// The contact shared by her reaction and health. Ridley precedes vents in enemy order.
-    pub(super) fn contact(&self) -> Option<Contact> {
-        self.ridley
-            .and_then(|run| run.hit)
-            .map(Contact::Tail)
-            .or_else(|| self.steam_hit.map(Contact::Steam))
+    /// The contact shared by her reaction and health.
+    pub(super) const fn contact(&self) -> Option<Contact> {
+        self.contact
+    }
+
+    /// A flyby turn's requests, which take effect after her moves.
+    pub(super) fn flyby(&self) -> Option<FlybyRequests> {
+        self.frame.as_ref().and_then(|frame| frame.flyby)
     }
 
     /// No run of the room's enemies: the quake as it was.
     pub(super) const fn none(quake: world_quake::State) -> Self {
         Self {
+            actors: None,
+            frame: None,
             ridley: None,
             warning: None,
             vents: None,
+            contact: None,
             steam_hit: None,
             doors: Vec::new(),
             lights: None,
             shaft: None,
             shaft_actors: None,
             shaft_vent_turns: Vec::new(),
+            blocking: Vec::new(),
             quake,
         }
     }
 }
 
+/// The room's actors in the room's order: its first enemy at the head (Ridley, or the shaft's
+/// overlay), then its doors and vents by their places among its enemies.
+pub(super) fn listed(placed: &CeresActors) -> StationActors {
+    let head = if placed.ridley.is_some() {
+        Some(HeadActor::Ridley)
+    } else {
+        placed.shaft_overlay.map(|_| HeadActor::Overlay)
+    };
+    in_room_order(
+        head,
+        placed
+            .slots
+            .doors
+            .iter()
+            .copied()
+            .zip(placed.doors.iter().copied()),
+        placed.slots.vents.iter().copied(),
+    )
+}
+
+/// The room's actors in the room's order: `head`, then the doors and vents by their places among
+/// the room's enemies.
+pub fn in_room_order(
+    head: Option<HeadActor>,
+    doors: impl Iterator<Item = (usize, CeresDoor)>,
+    vents: impl Iterator<Item = usize>,
+) -> StationActors {
+    let mut rest: Vec<(usize, RoomActor)> = doors
+        .map(|(slot, door)| (slot, RoomActor::Door(door)))
+        .chain(vents.map(|slot| (slot, RoomActor::Vent)))
+        .collect();
+    rest.sort_by_key(|&(slot, _)| slot);
+    StationActors {
+        head,
+        rest: rest.into_iter().map(|(_, actor)| actor).collect(),
+    }
+}
+
+/// How many of `actors` are vents.
+fn vents_in(actors: &StationActors) -> usize {
+    actors
+        .rest
+        .iter()
+        .filter(|actor| matches!(actor, RoomActor::Vent))
+        .count()
+}
+
 impl State {
-    /// Newly placed walls first run on the following frame.
-    fn place_backdrop(&mut self, enemies: &Enemies) {
-        if let Some(backdrop) = enemies.ridley.and_then(|run| run.backdrop) {
-            self.doors
-                .extend([backdrop.left_wall.door, backdrop.right_wall.door]);
-            self.slots.doors.extend([2, 3]);
-        }
+    /// The room's Ceres doors, in the room's order.
+    pub fn doors(&self) -> impl Iterator<Item = &CeresDoor> {
+        self.actors.rest.iter().filter_map(|actor| match actor {
+            RoomActor::Door(door) => Some(door),
+            RoomActor::Vent => None,
+        })
     }
 
-    /// Retire the old hall population in slot order as the clearing work progresses.
-    pub(super) fn retire_before(&mut self, first_live: usize) {
-        fn retire<T>(actors: &mut Vec<T>, slots: &mut Vec<usize>, first_live: usize) {
-            let count = slots.partition_point(|slot| *slot < first_live);
-            slots.drain(..count);
-            actors.drain(..count);
-        }
+    /// Whether the room's head is the Ceres shaft's overlay, which shows the lights.
+    #[must_use]
+    pub fn shaft_overlay(&self) -> bool {
+        self.actors.head == Some(HeadActor::Overlay)
+    }
+
+    /// `ActorsLeave`: the actors room loading has cleared leave, and the state this loop holds
+    /// for them goes with them.
+    pub(super) fn leave(&mut self, clearing: Clearing) {
+        let vents_before = vents_in(&self.actors);
+        let had_head = self.actors.head.is_some();
+        let before = self.actors.rest.len().saturating_add(usize::from(had_head));
+        self.actors.leave(clearing);
+        let after = self
+            .actors
+            .rest
+            .len()
+            .saturating_add(usize::from(self.actors.head.is_some()));
+        self.cleared = self.cleared.saturating_add(before.saturating_sub(after));
+        let gone = vents_before.saturating_sub(vents_in(&self.actors));
         if let Some(shaft) = &mut self.escape_shaft {
-            retire(&mut shaft.vents, &mut self.slots.vents, first_live);
+            shaft.vents.drain(..gone.min(shaft.vents.len()));
+            let clocks = &mut shaft.actor_clocks.vents;
+            clocks.drain(..gone.min(clocks.len()));
         } else {
-            retire(&mut self.vents, &mut self.slots.vents, first_live);
+            self.vents.drain(..gone.min(self.vents.len()));
         }
-        retire(&mut self.doors, &mut self.slots.doors, first_live);
-        // The Ceres room places Ridley first. The walls, door and other
-        // actors have their own slot indices.
-        if first_live > 0 {
+        if had_head && self.actors.head.is_none() {
             self.ridley = None;
             self.warning = None;
             self.escape_shaft = None;
         }
     }
 
-    /// The station after a frame of play's run of its enemies.
-    pub(super) fn ran(&mut self, enemies: &Enemies) {
-        self.doors = enemies.doors.iter().map(|run| run.door).collect();
-        if let Some(output) = &enemies.warning {
-            self.warning = Some(output.state);
-            if let Some(activation) = output.activation {
-                self.stage = activation.stage;
-            }
-        } else {
-            self.ridley = enemies.ridley.map(|run| run.ridley);
-        }
-        if let Some(stage) = enemies
-            .ridley
-            .and_then(|run| run.getaway)
-            .and_then(|getaway| getaway.stage)
-        {
-            self.stage = stage;
-        }
-        self.place_backdrop(enemies);
+    /// The clearing room loading reports at a passage's cut: the actors before `first_live`
+    /// of the last room's have left.
+    pub(super) fn cleared_before(&mut self, first_live: usize) {
+        self.leave(Clearing::Leave(first_live.saturating_sub(self.cleared)));
     }
 
-    /// The station after a passage's frame: what its enemies' run left, then the actors the
-    /// next room's contents place, if fetched, and the pad as the passage left it.
-    pub(super) fn passed(
-        &mut self,
-        enemies: &mut Enemies,
-        placed: Option<CeresActors>,
-        pad_and_cover: PadAndCover,
-    ) {
-        if !enemies.doors.is_empty() {
-            self.doors = enemies.doors.iter().map(|run| run.door).collect();
+    /// The station after a run of its enemies: the list and the actors' own state as their turns
+    /// leave them, and the stage.
+    pub(super) fn ran(&mut self, enemies: &mut Enemies) {
+        if let Some(actors) = enemies.actors.take() {
+            self.actors = actors;
         }
-        if let Some(run) = enemies.ridley {
+        if let Some(frame) = &enemies.frame {
+            self.stage = frame.progress.stage;
+        }
+        if let Some(output) = &enemies.warning {
+            self.warning = Some(output.state);
+        } else if let Some(run) = enemies.ridley {
             self.ridley = Some(run.ridley);
         }
-        self.place_backdrop(enemies);
         if let Some(shaft) = enemies.shaft.take() {
             self.escape_shaft = Some(shaft);
         }
         if let Some(vents) = enemies.vents.take() {
             self.vents = vents;
         }
+    }
+
+    /// The station after a passage's frame: what its enemies' run left, then, once room loading
+    /// places the next room's actors, the old room's leave and they arrive, with the pad as the
+    /// passage left it.
+    pub(super) fn passed(
+        &mut self,
+        enemies: &mut Enemies,
+        placed: Option<CeresActors>,
+        ridley_beaten: bool,
+        pad_and_cover: PadAndCover,
+    ) {
+        self.ran(enemies);
         if let Some(placed) = placed {
-            self.slots = placed.slots;
+            self.leave(Clearing::Whole);
+            let progress = self.actors.arrive(
+                listed(&placed),
+                placed.ridley.map(|placing| placing.stage),
+                StationProgress {
+                    stage: self.stage,
+                    ridley_beaten,
+                },
+            );
+            self.stage = progress.stage;
+            self.cleared = 0;
             self.vents = placed.vents;
-            self.doors = placed.doors;
-            self.shaft_overlay = placed.shaft_overlay.is_some();
             self.ridley = placed.ridley.map(|placing| placing.ridley);
             self.warning = None;
-            if let Some(placing) = placed.ridley {
-                self.stage = placing.stage;
-            }
         }
         self.pad_and_cover = pad_and_cover;
     }
 }
 
 impl super::State {
+    /// Whether the station's boss counts as beaten, as progress and the stage hold it.
+    fn ridley_beaten(&self) -> bool {
+        room_loading::Run {
+            progress: &self.progress,
+            ceres: self.station.stage,
+        }
+        .ridley_beaten()
+    }
+
+    /// The station after a passage's frame, with the actors and the escape shaft `loaded`
+    /// places.
+    pub(super) fn pass_station(
+        &mut self,
+        enemies: &mut Enemies,
+        loaded: &mut super::passage::Loaded,
+        pad_and_cover: PadAndCover,
+    ) {
+        let ridley_beaten = self.ridley_beaten();
+        let placed = loaded.actors.take();
+        let placing = placed.is_some();
+        self.station
+            .passed(enemies, placed, ridley_beaten, pad_and_cover);
+        if placing {
+            self.station.escape_shaft = loaded.shaft.take();
+        }
+    }
+
     /// The shared contact input before movement or the health countdown changes it.
     pub(super) fn enemy_contact(&self, content: &Content) -> Result<Option<Her>, Fault> {
         if self.station.ridley.is_none()
@@ -239,9 +336,9 @@ impl super::State {
         }
     }
 
-    /// Run the room's enemies in slot order. Ridley's shake reaches the quake before the
-    /// doors, and the shaft's burst takes its draw before its door reads the random number.
-    /// The baby's colours and the beacon's go to `palette`.
+    /// One frame of the room's actors' turns (`ActorsTakeTurns`): the station's model runs the
+    /// doors and asks for the others' turns, which [`Turns`] runs; then the frame's shake
+    /// reaches the room's quake and its colour sets reach `palette` in turn order.
     pub(super) fn enemies(
         &self,
         running: Running<'_>,
@@ -252,125 +349,362 @@ impl super::State {
         palette: &mut Palette,
     ) -> Result<Enemies, Fault> {
         let station = &self.station;
-        let her_energy = self.health.0.energy.whole.get();
-        let warning = station
-            .warning
-            .or_else(|| {
-                matches!(
-                    station.ridley?.phase,
-                    boss_ceres_ridley::RidleyPhase::Getaway(
-                        types::ceres_getaway::GetawayState::WarningReady
-                    )
+        let mut actors = station.actors.clone();
+        let warning_ready = station.ridley.is_some_and(|ridley| {
+            matches!(
+                ridley.phase,
+                boss_ceres_ridley::RidleyPhase::Getaway(
+                    types::ceres_getaway::GetawayState::WarningReady
                 )
-                .then_some(WarningState::ready())
-            })
-            .map(|state| {
-                warning::run(
-                    state,
-                    content.warning.as_ref().ok_or(Fault::RidleyWarning)?,
-                    self.frame,
-                    matches!(running, Running::Play(_)) && passing.work_begun,
-                    palette,
-                )
-            })
-            .transpose()?;
-        let ridley = station
-            .ridley
-            .filter(|_| warning.is_none())
-            .map(|ridley| {
-                ridley::run(
-                    ridley,
-                    running,
-                    (*random, types::GameFrames(self.frame.finished_frames)),
-                    her_energy,
-                    content,
-                    rules,
-                    palette,
-                )
-            })
-            .transpose()?;
-        let activation = warning.as_ref().and_then(|output| output.activation);
-        let stage = activation
-            .map(|activation| activation.stage)
-            .or_else(|| {
-                ridley
-                    .and_then(|run| run.getaway)
-                    .and_then(|getaway| getaway.stage)
-            })
-            .unwrap_or(station.stage);
-        let ridley_beaten = room_loading::Run {
-            progress: &self.progress,
-            ceres: station.stage,
+            )
+        });
+        let start = FrameStart {
+            her: Pair {
+                x: self.samus.movement.0.position.x.pixel(),
+                y: self.samus.movement.0.position.y.pixel(),
+            },
+            presence: match running {
+                Running::Play(_) => HerPresence::InTheRoom,
+                Running::Passage => HerPresence::InPassage,
+            },
+            progress: StationProgress {
+                stage: station.stage,
+                ridley_beaten: self.ridley_beaten(),
+            },
+            shake_frames_left: self.quake.0.remaining().0,
+            random: random.number.0,
+            warning_ready,
+        };
+        // `BurstDrawsFirst`: the frame's one draw, made once; the overlay's burst reads it and the
+        // station's model advances the sequence by it.
+        let drawn = next_random(random.number.0);
+        let mut turns = Turns {
+            state: self,
+            running,
+            passing,
+            random: *random,
+            drawn,
+            content,
+            rules,
+            vent_index: vent_indices(&actors),
+            ridley: None,
+            warning: None,
+            shaft: station.escape_shaft.clone(),
+            overlay: None,
+            lights: None,
+            vents: station.vents.clone(),
+            mounted: Vec::new(),
+            fault: None,
+        };
+        let before = actors.clone();
+        let frame = actors.take_turns(&start, &mut turns, |_| drawn, &rules.ceres);
+        if let Some(fault) = turns.fault {
+            return Err(fault);
         }
-        .ridley_beaten()
-            || activation.is_some();
+        random.number = types::RandomNumber(frame.random);
         let mut quake = self.quake.0;
-        // Ridley runs first, so the shake he starts is under way as the doors run: each door
-        // reads its frames left and starts a shake only on a steady room.
-        if let Some(shake) = ridley.and_then(|run| run.shake) {
-            world_quake::start_or_stop(&mut quake, ceres_doors::order(shake)?);
+        if let Some(under_way) = frame.shake {
+            world_quake::start_or_stop(&mut quake, ceres_doors::order(under_way.start)?);
         }
-        // The overlay occupies the first slot, so the shaft door reads its burst draw.
-        let mut shaft = station.escape_shaft.clone();
-        let shaft_actors = shaft
-            .as_mut()
-            .map(|shaft| shaft.overlay_turn(self, random, content, rules, palette))
-            .transpose()?;
-        let doors = ceres_doors::run(
-            station,
-            stage,
-            &self.samus.movement.0,
-            ridley_beaten,
-            *random,
-            &rules.ceres,
-            &mut quake,
-        )?;
-        let lights = if let Some(turn) = shaft_actors {
-            turn.lights
-        } else {
-            self.lights(content, rules, palette)?
-        };
-        let (vents, steam_hit, shaft_vent_turns) =
-            self.vent_turn(running, shaft.as_mut(), shaft_actors, content, rules)?;
-        Ok(Enemies {
-            ridley,
-            warning,
-            vents: Some(vents),
-            steam_hit,
-            doors,
-            lights,
-            shaft,
-            shaft_actors,
-            shaft_vent_turns,
-            quake,
-        })
-    }
-    fn vent_turn(
-        &self,
-        running: Running<'_>,
-        shaft: Option<&mut shaft::EscapeShaft>,
-        overlay: Option<boss_ceres_ridley::OverlayTurn>,
-        content: &Content,
-        rules: &Rules,
-    ) -> Result<VentTurn, Fault> {
-        let mut ordinary = self.station.vents.clone();
-        let camera = self.vent_camera();
-        let her = match running {
-            Running::Play(her) => her,
-            Running::Passage => None,
-        };
-        if let Some(shaft) = shaft {
-            let (hit, turns) = shaft.run_vents(camera, her, rules);
+        if let Some(shaft) = &mut turns.shaft {
             shaft.advance_effects(
-                overlay.and_then(|turn| turn.burst),
-                camera,
+                turns.overlay.and_then(|turn| turn.burst),
+                self.vent_camera(),
                 content.shaft_burst_art.as_ref(),
             )?;
-            Ok((ordinary, hit, turns))
-        } else {
-            let hit = boss_ceres_ridley::run_vents(&mut ordinary, camera, her, &rules.ceres);
-            Ok((ordinary, hit, Vec::new()))
         }
+        show_colours(&frame, &turns, content, palette)?;
+        if let Some(colours) = frame.goal {
+            room_loading::door_goal(colours, &content.rooms.actors, &mut palette.goal)
+                .map_err(Fault::Load)?;
+        }
+        Ok(Enemies {
+            ridley: turns.ridley,
+            warning: turns.warning,
+            vents: Some(turns.vents),
+            lights: turns.lights,
+            shaft: turns.shaft,
+            shaft_actors: turns.overlay.filter(|_| station.escape_shaft.is_some()),
+            shaft_vent_turns: turns.mounted,
+            ..answered(&before, actors, frame, quake)?
+        })
+    }
+}
+
+/// What the frame's answer gives this loop, with the room's quake as its shake leaves it: the
+/// doors' runs, the boxes her motion meets and the frame's one hit, each actor named by its place in `before`, the list as the frame started.
+fn answered(
+    before: &StationActors,
+    actors: StationActors,
+    frame: ActorsFrame,
+    quake: world_quake::State,
+) -> Result<Enemies, Fault> {
+    let at_start = |at: ActorPosition| {
+        at.0.checked_sub(usize::from(before.head.is_some()))
+            .and_then(|index| before.rest.get(index))
+    };
+    let blocking = frame
+        .blocking
+        .iter()
+        .filter_map(|&at| match at_start(at) {
+            Some(RoomActor::Door(door)) => Some(door.hitbox()),
+            Some(RoomActor::Vent) | None => None,
+        })
+        .collect();
+    let doors = frame
+        .turns
+        .iter()
+        .filter_map(|turn| {
+            let door = turn.door?;
+            let index = turn.at.0.checked_sub(usize::from(actors.head.is_some()))?;
+            match actors.rest.get(index)? {
+                RoomActor::Door(after) => Some(boss_ceres_ridley::Run {
+                    door: *after,
+                    sound: door.sound,
+                    shake: turn.shake,
+                }),
+                RoomActor::Vent => None,
+            }
+        })
+        .collect();
+    let contact = frame
+        .hit
+        .map(|hit| {
+            samus_health::WholeEnergy::new(hit.worth)
+                .map(|worth| Contact {
+                    hit: hit.hit,
+                    worth,
+                })
+                .ok_or(Fault::StationActor)
+        })
+        .transpose()?;
+    let steam_hit = frame
+        .hit
+        .filter(|hit| matches!(at_start(hit.by), Some(RoomActor::Vent)))
+        .map(|hit| hit.hit);
+    Ok(Enemies {
+        actors: Some(actors),
+        contact,
+        steam_hit,
+        doors,
+        blocking,
+        frame: Some(frame),
+        ..Enemies::none(quake)
+    })
+}
+
+/// The random sequence's step: the number after `number`.
+fn next_random(number: u16) -> u16 {
+    let mut sequence = types::RandomSequence {
+        number: types::RandomNumber(number),
+    };
+    game_random::advance_random(&mut sequence);
+    sequence.number.0
+}
+
+/// For each place in the list behind the head, the index of its vent among the list's vents.
+fn vent_indices(actors: &StationActors) -> Vec<Option<usize>> {
+    let mut next = 0_usize;
+    actors
+        .rest
+        .iter()
+        .map(|actor| match actor {
+            RoomActor::Vent => {
+                let index = next;
+                next = next.saturating_add(1);
+                Some(index)
+            }
+            RoomActor::Door(_) => None,
+        })
+        .collect()
+}
+
+/// The colour sets the frame's turns show, each to the screen, in turn order
+/// (`ColoursTogether`).
+fn show_colours(
+    frame: &ActorsFrame,
+    turns: &Turns<'_>,
+    content: &Content,
+    palette: &mut Palette,
+) -> Result<(), Fault> {
+    for shown in frame.colours() {
+        match shown {
+            ShownColours::Ridley(colours) => {
+                let run = turns.ridley.as_ref().ok_or(Fault::StationActor)?;
+                ridley::show(colours, run, content, palette)?;
+            }
+            ShownColours::Beacon => {
+                let lights = turns.lights.ok_or(Fault::StationActor)?;
+                crate::production::shaft::show(lights, &content.rooms.actors.beacon, palette)
+                    .map_err(Fault::Lights)?;
+            }
+            ShownColours::Glow => {
+                let output = turns.warning.as_ref().ok_or(Fault::StationActor)?;
+                warning::show_glow(output, palette)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The turns of the actors the station's model doesn't run, from their own state, and what
+/// each gave.
+struct Turns<'a> {
+    state: &'a super::State,
+    running: Running<'a>,
+    passing: &'a Passing,
+    /// The frame's random number as the actors start their turns.
+    random: types::RandomSequence,
+    /// The number the frame's one draw returns.
+    drawn: u16,
+    content: &'a Content,
+    rules: &'a Rules,
+    /// For each place behind the head, its vent's index among the list's vents.
+    vent_index: Vec<Option<usize>>,
+    ridley: Option<RidleyRun>,
+    warning: Option<warning::Output>,
+    shaft: Option<shaft::EscapeShaft>,
+    overlay: Option<OverlayTurn>,
+    lights: Option<Lights>,
+    vents: Vec<Vent>,
+    /// The mounted vents' drawing participation, in turn order.
+    mounted: Vec<enemy_interactions::actor::Participation>,
+    /// The first fault a turn met; the frame is refused.
+    fault: Option<Fault>,
+}
+
+impl Turns<'_> {
+    fn refuse(&mut self, fault: Fault) {
+        self.fault = self.fault.or(Some(fault));
+    }
+
+    const fn her(&self) -> Option<&Her> {
+        match self.running {
+            Running::Play(her) => her,
+            Running::Passage => None,
+        }
+    }
+}
+
+impl OwnTurns for Turns<'_> {
+    fn ridley(&mut self) -> RidleyTurn {
+        let quiet = RidleyTurn {
+            shake: None,
+            touch: None,
+            stage: None,
+            walls: None,
+            colours: Vec::new(),
+            flyby: None,
+        };
+        let Some(ridley) = self.state.station.ridley else {
+            self.refuse(Fault::StationActor);
+            return quiet;
+        };
+        let run = match ridley::run(
+            ridley,
+            self.running,
+            (
+                self.random,
+                types::GameFrames(self.state.frame.finished_frames),
+            ),
+            self.state.health.0.energy.whole.get(),
+            self.content,
+            self.rules,
+        ) {
+            Ok(run) => run,
+            Err(fault) => {
+                self.refuse(fault);
+                return quiet;
+            }
+        };
+        self.ridley = Some(run);
+        ridley::turn(&run)
+    }
+
+    fn warning(&mut self) -> WarningTurn {
+        let quiet = WarningTurn {
+            starts_escape: false,
+            glow: false,
+        };
+        let station = &self.state.station;
+        let state = station.warning.unwrap_or_else(WarningState::ready);
+        let Some(content) = self.content.warning.as_ref() else {
+            self.refuse(Fault::RidleyWarning);
+            return quiet;
+        };
+        match warning::run(
+            state,
+            content,
+            self.state.frame,
+            matches!(self.running, Running::Play(_)) && self.passing.work_begun,
+            &self.state.palette,
+        ) {
+            Ok(output) => {
+                let turn = WarningTurn {
+                    starts_escape: output.activation.is_some(),
+                    glow: !output.glow.is_empty(),
+                };
+                self.warning = Some(output);
+                turn
+            }
+            Err(fault) => {
+                self.refuse(fault);
+                quiet
+            }
+        }
+    }
+
+    fn overlay(&mut self) -> OverlayTurn {
+        let quiet = OverlayTurn {
+            figure: None,
+            lights: None,
+            burst: None,
+            start_rotation: None,
+        };
+        let turn = match &mut self.shaft {
+            Some(shaft) => shaft.overlay_turn(self.state, self.drawn, self.rules),
+            None => self.state.calm_overlay(self.rules),
+        };
+        match turn {
+            Ok(turn) => {
+                self.overlay = Some(turn);
+                self.lights = turn.lights;
+                turn
+            }
+            Err(fault) => {
+                self.refuse(fault);
+                quiet
+            }
+        }
+    }
+
+    fn vent(&mut self, at: ActorPosition) -> VentTurn {
+        let behind =
+            at.0.checked_sub(usize::from(self.state.station.actors.head.is_some()));
+        let Some(index) = behind
+            .and_then(|behind| self.vent_index.get(behind).copied())
+            .flatten()
+        else {
+            self.refuse(Fault::StationActor);
+            return VentTurn { touch: None };
+        };
+        let camera = self.state.vent_camera();
+        let her = self.her().copied();
+        let touch = if let Some(shaft) = &mut self.shaft {
+            if let Some((touch, turn)) = shaft.run_vent(index, camera, her.as_ref(), self.rules) {
+                self.mounted.push(turn);
+                touch
+            } else {
+                self.refuse(Fault::StationActor);
+                None
+            }
+        } else if let Some(vent) = self.vents.get_mut(index..=index) {
+            boss_ceres_ridley::run_vents(vent, camera, her.as_ref(), &self.rules.ceres)
+        } else {
+            self.refuse(Fault::StationActor);
+            None
+        };
+        VentTurn { touch }
     }
 }
 
@@ -404,7 +738,7 @@ impl super::State {
         }
         let mut random = self.frame.drawn(passing);
         let mut palette = self.palette;
-        let enemies = self.enemies(
+        let mut enemies = self.enemies(
             Running::Play(None),
             &mut random,
             passing,
@@ -417,9 +751,11 @@ impl super::State {
             .and_then(|run| run.getaway)
             .ok_or(Fault::RidleyGetawayPush)?;
         let mut quake = enemies.quake;
-        ridley::apply_getaway(picture, &mut quake, &mut palette);
+        if let Some(requests) = enemies.flyby() {
+            ridley::flyby_after_moves(requests, &picture, &mut quake, &mut palette);
+        }
         let offsets = super::quake::update(&mut quake)?;
-        self.station.ran(&enemies);
+        self.station.ran(&mut enemies);
         self.palette = palette;
         self.quake = canonical::model::Model(quake);
         self.frame = self.frame.after(world_doors::Finishing::Finished, random);
@@ -428,6 +764,36 @@ impl super::State {
             quake: offsets,
         })
     }
+}
+
+/// The walls his getaway places, as the station's model takes them.
+pub(super) const fn placed_walls(backdrop: &boss_ceres_ridley::GetawayBackdrop) -> PlacedWalls {
+    PlacedWalls {
+        left: backdrop.left_wall.door,
+        right: backdrop.right_wall.door,
+    }
+}
+
+/// Ridley's colour sets, as his run gives them.
+pub(super) fn ridley_colours(run: &RidleyRun) -> Vec<RidleyColours> {
+    let mut colours = Vec::new();
+    if run.colours.is_some() {
+        colours.push(RidleyColours::Baby);
+    }
+    if run.eye_colours.is_some() {
+        colours.push(RidleyColours::Eye);
+    }
+    if run.body_colours.is_some() {
+        colours.push(RidleyColours::Body);
+    }
+    if run.backdrop.is_some() {
+        colours.extend([
+            RidleyColours::GetawayBody,
+            RidleyColours::GetawayWalls,
+            RidleyColours::GetawaySpriteWalls,
+        ]);
+    }
+    colours
 }
 
 #[cfg(test)]
@@ -464,33 +830,9 @@ mod tests {
     fn his_room(ridley: CeresRidley, energy: u16, doors: Vec<CeresDoor>) -> State {
         let mut room = state(doors);
         room.station.ridley = Some(ridley);
+        room.station.actors.head = Some(boss_ceres_ridley::HeadActor::Ridley);
         room.health.0.energy.whole = samus_health::WholeEnergy::new(energy).unwrap();
         room
-    }
-
-    #[test]
-    fn population_clear_retires_ridley_at_slot_zero_before_later_doors() {
-        let ridley = CeresRidley::place(false).unwrap().ridley;
-        let door = CeresDoor {
-            kind: DoorKind::Door,
-            facing: Side::Left,
-            position: Pair {
-                x: Wrapping(32),
-                y: Wrapping(127),
-            },
-            phase: Phase::Placed,
-        };
-        let mut room = his_room(ridley, 24, vec![door]);
-        room.station.slots.doors = vec![1];
-        room.station.stage = Stage::Escape;
-        room.station.retire_before(0);
-        assert_eq!(room.station.ridley, Some(ridley));
-        room.station.retire_before(1);
-        assert_eq!(room.station.ridley, None);
-        assert_eq!(room.station.doors, vec![door]);
-        assert_eq!(room.station.stage, Stage::Escape);
-        room.station.retire_before(2);
-        assert_eq!(room.station.doors, Vec::new());
     }
 
     /// Slowing at x 41 with 1,000/256 px a run leftward: his move meets the room's left side
@@ -542,69 +884,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_restored_stop_places_the_walls_and_the_tip_still_hits() {
-        use boss_ceres_ridley::{CoastRuns, FlightTail};
-        use types::{Hit, PushFrames};
-
-        let her = fixtures::samus().position;
-        let position = Pair {
-            x: her.x.pixel() - Wrapping(31),
-            y: her.y.pixel() - Wrapping(16),
-        };
-        let mut tail = FlightTail::comes_loose(position);
-        for segment in &mut tail.segments {
-            segment.offset = Pair { x: 0, y: 0 };
-        }
-        let ridley = CeresRidley {
-            phase: RidleyPhase::CoastingAbove(CoastRuns::new(0).unwrap()),
-            position,
-            flight_tail: Some(tail),
-            ..CeresRidley::place(false).unwrap().ridley
-        };
-        let mut room = his_room(ridley, 24, Vec::new());
-        let outputs = play(&mut room, types::Buttons::default(), Stage::Calm).unwrap();
-        let run = outputs.ridley.unwrap();
-        assert_eq!(run.ridley.phase, RidleyPhase::GETAWAY_START);
-        assert_eq!(
-            run.hit,
-            Some(Hit {
-                side: Side::Left,
-                push: PushFrames::new(5).unwrap(),
-            })
-        );
-        assert_eq!(room.health.0.energy.whole.get(), 9);
-        assert_eq!(room.health.0.protection.get(), 95);
-        assert_eq!(room.samus.movement.0.knockback.side, Side::Left);
-        let backdrop = run.backdrop.unwrap();
-        assert_eq!(
-            room.station.doors,
-            [backdrop.left_wall.door, backdrop.right_wall.door]
-        );
-        assert!(
-            room.station
-                .doors
-                .iter()
-                .all(|wall| wall.phase == Phase::Placed)
-        );
-        assert_eq!(room.station.stage, Stage::Calm);
-        let mut getaway = room.clone();
-        let first = play(&mut getaway, types::Buttons::default(), Stage::Calm).unwrap();
-        assert_eq!(getaway.station.stage, Stage::Getaway);
-        assert!(first.ridley.unwrap().getaway.unwrap().sound.is_some());
-
-        room.station.retire_before(1);
-        assert!(room.station.ridley.is_none());
-        assert_eq!(
-            room.station.doors,
-            [backdrop.left_wall.door, backdrop.right_wall.door]
-        );
-        room.station.retire_before(3);
-        assert_eq!(room.station.doors, [backdrop.right_wall.door]);
-        room.station.retire_before(4);
-        assert_eq!(room.station.doors, []);
-    }
-
     /// Meeting the room's left side fast, his shake reaches the room's quake: the back layers,
     /// sideways, 3 px, for 12 frames, of which the frame's update spends the first.
     #[test]
@@ -628,12 +907,14 @@ mod tests {
 
         let door = CeresDoor {
             kind: DoorKind::ShaftDoor,
-            phase: Phase::Wall,
+            phase: Phase::Wall {
+                wait: Wait::new(1).unwrap(),
+            },
             ..far_door()
         };
         let mut room = state(vec![door]);
         room.station.stage = Stage::Escape;
-        room.station.slots.doors = vec![1];
+        room.station.actors.head = Some(boss_ceres_ridley::HeadActor::Overlay);
         room.station.escape_shaft = Some(super::shaft::EscapeShaft {
             overlay: ShaftOverlay {
                 anchor: door.position,

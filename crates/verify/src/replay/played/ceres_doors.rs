@@ -109,8 +109,7 @@ pub(super) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
 pub(super) fn actual(station: &played::station::State) -> Vec<Observation> {
     observations(
         station
-            .doors
-            .iter()
+            .doors()
             .map(|door| {
                 let mut parts = ceres::initial(door);
                 parts.push(ceres::drawn_with_ridley_observation(

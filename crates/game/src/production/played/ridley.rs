@@ -8,8 +8,11 @@
 //! tangible, the moved tip can hit her. Her energy and motion read the same hit.
 
 use super::{Content, Fault, Rules, samus, station};
-use crate::production::{ridley, room_loading};
-use boss_ceres_ridley::{CeresRidley, Fight, RidleyPhase, RidleyRun};
+use crate::production::ridley;
+use boss_ceres_ridley::{
+    CeresRidley, Fight, FlybyRequests, GetawayEffects, GetawayView, RidleyColours, RidleyPhase,
+    RidleyRun, RidleyTurn,
+};
 use world_doors::Palette;
 
 impl station::State {
@@ -17,18 +20,18 @@ impl station::State {
     /// room. It is produced for drawing, which this loop doesn't compare.
     #[must_use]
     pub fn ridley_drawing(&self) -> Option<ridley::Drawing> {
+        let doors: Vec<_> = self.doors().copied().collect();
         self.ridley
             .as_ref()
-            .map(|ridley| ridley::drawing(ridley, &self.doors))
+            .map(|ridley| ridley::drawing(ridley, &doors))
     }
 }
 
-/// One run of Ridley, the baby in his hold, his tail reading her in a frame of play:
-/// the colour sets the run names go to the screen at once. His fight's music and his roar are
-/// produced for audio along with his tail swish, the frame's hit for her energy and her motion,
-/// and the shake he starts for the room's quake. In flight he reads her energy as the frame
-/// starts it (samus-health) and his hits taken held at 0. A run that starts
-/// in an attack is a later part's. Giving up starts his retreat on the same run.
+/// One run of Ridley, the baby in his hold, his tail reading her in a frame of play. His
+/// fight's music and his roar are produced for audio along with his tail swish, the frame's hit
+/// for her energy and her motion, and the shake he starts for the room's quake. In flight he
+/// reads her energy as the frame starts it (samus-health) and his hits taken held at 0. A run
+/// that starts in an attack is a later part's. Giving up starts his retreat on the same run.
 pub(super) fn run(
     ridley: CeresRidley,
     running: station::Running<'_>,
@@ -36,7 +39,6 @@ pub(super) fn run(
     her_energy: u16,
     content: &Content,
     rules: &Rules,
-    palette: &mut Palette,
 ) -> Result<RidleyRun, Fault> {
     match ridley.phase {
         RidleyPhase::Attacking(_) => return Err(Fault::RidleyAttacks),
@@ -70,6 +72,9 @@ pub(super) fn run(
         her,
         Fight {
             her_energy,
+            // #995 residual: no producer exists for her shots on him, so his hits taken stay 0.
+            // A typed refusal where his hover reads them would turn ridley/alternate-hover-hit
+            // Unsupported.
             hits_taken: 0,
         },
         &content.ridley,
@@ -78,48 +83,79 @@ pub(super) fn run(
     if matches!(run.ridley.phase, RidleyPhase::FakeRetreat) {
         return Err(Fault::RidleyGivesUp);
     }
-    if let Some(colours) = run.colours {
-        ridley::show_baby(colours, &content.rooms.actors.ceres_ridley, palette)
-            .map_err(|ridley::ColourFault| Fault::BabyColours)?;
-    }
-    if let Some(colours) = run.eye_colours {
-        ridley::show_eye(colours, palette);
-    }
-    if let Some(colours) = run.body_colours {
-        ridley::show_body(colours, palette);
-    }
-    if let Some(backdrop) = run.backdrop {
-        for wall in [backdrop.left_wall, backdrop.right_wall] {
-            room_loading::door_goal(wall.colours, &content.rooms.actors, &mut palette.goal)
-                .map_err(Fault::Load)?;
-        }
-        ridley::show_getaway(backdrop.colours, palette);
-    }
     Ok(run)
 }
 
-pub(super) fn finish_getaway(
+/// His turn as the station's model reads it.
+pub(super) fn turn(run: &RidleyRun) -> RidleyTurn {
+    RidleyTurn {
+        shake: run.shake,
+        touch: run.hit,
+        stage: run.getaway.and_then(|getaway| getaway.stage),
+        walls: run.backdrop.as_ref().map(station::placed_walls),
+        colours: station::ridley_colours(run),
+        flyby: run.getaway.map(|getaway| FlybyRequests {
+            push: getaway.push,
+            shake: getaway.quake,
+            body_colours: matches!(getaway.view, GetawayView::Flyby { .. }),
+        }),
+    }
+}
+
+/// One of his colour sets to the screen, from his run.
+pub(super) fn show(
+    colours: RidleyColours,
+    run: &RidleyRun,
+    content: &Content,
+    palette: &mut Palette,
+) -> Result<(), Fault> {
+    let missing = || Fault::StationActor;
+    match colours {
+        RidleyColours::Baby => ridley::show_baby(
+            run.colours.ok_or_else(missing)?,
+            &content.rooms.actors.ceres_ridley,
+            palette,
+        )
+        .map_err(|ridley::ColourFault| Fault::BabyColours)?,
+        RidleyColours::Eye => ridley::show_eye(run.eye_colours.ok_or_else(missing)?, palette),
+        RidleyColours::Body => ridley::show_body(run.body_colours.ok_or_else(missing)?, palette),
+        RidleyColours::GetawayBody
+        | RidleyColours::GetawayWalls
+        | RidleyColours::GetawaySpriteWalls => {
+            let backdrop = run.backdrop.ok_or_else(missing)?;
+            ridley::show_getaway(colours, backdrop.colours, palette);
+        }
+    }
+    Ok(())
+}
+
+/// A flyby turn's requests, carried out after her moves (`FlybyEffects`): the push aside for
+/// her movement, the shake for the room's quake and the picture's body colours.
+pub(super) fn flyby_effects(
     enemies: &station::Enemies,
     samus: &mut samus_movement::Samus,
     palette: &mut Palette,
 ) -> world_quake::State {
     let mut quake = enemies.quake;
-    if let Some(effects) = enemies.ridley.and_then(|run| run.getaway) {
-        if effects.push.is_some() {
+    if let (Some(requests), Some(effects)) =
+        (enemies.flyby(), enemies.ridley.and_then(|run| run.getaway))
+    {
+        if requests.push.is_some() {
             samus::GetawayPass.arm(samus);
         }
-        apply_getaway(effects, &mut quake, palette);
+        flyby_after_moves(requests, &effects, &mut quake, palette);
     }
     quake
 }
 
-/// The room work after Samus moves publishes the selected flyby picture and starts its shake.
-pub(super) fn apply_getaway(
-    effects: boss_ceres_ridley::GetawayEffects,
+/// The flyby's shake and body colours, after her moves.
+pub(super) fn flyby_after_moves(
+    requests: FlybyRequests,
+    effects: &GetawayEffects,
     quake: &mut world_quake::State,
     palette: &mut Palette,
 ) {
-    if let Some(request) = effects.quake {
+    if let Some(request) = requests.shake {
         world_quake::start_or_stop(
             quake,
             world_quake::ShakeOrder::Start {
@@ -128,7 +164,9 @@ pub(super) fn apply_getaway(
             },
         );
     }
-    if let boss_ceres_ridley::GetawayView::Flyby { body_colours, .. } = effects.view {
+    if let GetawayView::Flyby { body_colours, .. } = effects.view
+        && requests.body_colours
+    {
         ridley::show_flyby(&body_colours, palette);
     }
 }
@@ -220,9 +258,13 @@ mod tests {
             99,
             &content,
             &rules(),
-            palette,
         )
-        .map(|run| (run.ridley.phase, run.hit))
+        .and_then(|run| {
+            for colours in super::station::ridley_colours(&run) {
+                super::show(colours, &run, &content, palette)?;
+            }
+            Ok((run.ridley.phase, run.hit))
+        })
     }
 
     fn ran(phase: RidleyPhase, palette: &mut Palette) -> Result<RidleyPhase, Fault> {

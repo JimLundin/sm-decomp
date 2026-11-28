@@ -200,9 +200,10 @@ impl super::State {
         inputs: &Inputs,
         content: &Content,
         rules: &Rules,
+        blocking: &[types::Hitbox],
         between: impl FnOnce(types::Position) -> Result<Between<T>, Fault>,
     ) -> Result<(Her, T), Fault> {
-        let world = self.station.world(&self.passage.room.geometry);
+        let world = super::ceres_doors::WithDoors::new(&self.passage.room.geometry, blocking);
         self.samus.turn(
             TurnInputs {
                 energy: self.health.0.energy.whole.get(),
@@ -235,7 +236,8 @@ impl State {
         content: TurnContent<'_>,
     ) -> Result<samus_movement::Outcome, Fault> {
         inputs.geometry.validate().map_err(|_| Fault::Geometry)?;
-        let world = super::ceres_doors::WithDoors::new(&inputs.geometry, doors);
+        let blocking = super::ceres_doors::blocking(doors, &boss_ceres_ridley::Rules::default());
+        let world = super::ceres_doors::WithDoors::new(&inputs.geometry, &blocking);
         let (her, ()) = self.turn(
             TurnInputs {
                 view_left: getaway.view_left,
@@ -597,10 +599,13 @@ mod tests {
             push: PushFrames::new(5).unwrap(),
         };
         let (her, ()) = state
-            .her_frame(&frame_inputs, &content, &rules(), |_| {
+            .her_frame(&frame_inputs, &content, &rules(), &[], |_| {
                 Ok(Between {
                     played: (),
-                    hit: Some(Contact::Tail(hit)),
+                    hit: Some(Contact {
+                        hit,
+                        worth: samus_health::WholeEnergy::new(15).unwrap(),
+                    }),
                     energy: 84,
                 })
             })
@@ -618,7 +623,7 @@ mod tests {
             .samus
             .played(her.samus, &her, samus_movement::JumpButton::Up);
         let (next, ()) = state
-            .her_frame(&frame_inputs, &content, &rules(), |_| {
+            .her_frame(&frame_inputs, &content, &rules(), &[], |_| {
                 Ok(Between {
                     played: (),
                     hit: None,

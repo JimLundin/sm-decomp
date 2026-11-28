@@ -162,8 +162,6 @@ pub struct Content {
     pub warning: Option<warning::Content>,
     /// Ordinary sprite maps for Ridley, the baby, and the attached door.
     pub ridley_picture: Option<data::assets::ridley_picture::Art>,
-    /// The whole energy his tail's hit is worth, imported as his tail's own.
-    pub tail_worth: samus_health::WholeEnergy,
 }
 
 /// The tuning each model reads.
@@ -327,6 +325,9 @@ pub enum Fault {
     RidleyGivesUp,
     /// The getaway pass needs Samus’s shove.
     RidleyGetawayPush,
+    /// An actor of the station's list has no state here for its turn, or its hit no worth
+    /// health takes.
+    StationActor,
     /// The next run belongs to the evacuation warning.
     RidleyWarning,
     /// A colour of the baby's content has more than 15 bits.
@@ -443,7 +444,7 @@ impl State {
                 passing.publishes,
             )
             .ok_or(Fault::Hud)?;
-        let mut quake = ridley::finish_getaway(&enemies, &mut samus, &mut palette);
+        let mut quake = ridley::flyby_effects(&enemies, &mut samus, &mut palette);
         let elevator_reach = self.late_shaft_turn(&mut enemies, &mut her, &mut samus, content)?;
         let draw_shake = world_quake::drawn_offset(quake, world_quake::Time::Running);
         let shaken = quake::update(&mut quake)?;
@@ -536,14 +537,10 @@ impl State {
     }
 
     fn finish_room_actors(&mut self, enemies: &mut station::Enemies, publishes: bool) {
-        self.station.ran(enemies);
-        if let Some(shaft) = enemies.shaft.take() {
+        if let Some(shaft) = &enemies.shaft {
             shaft.update_entry(&mut self.passage.room.entry, publishes);
-            self.station.escape_shaft = Some(shaft);
         }
-        if let Some(vents) = enemies.vents.take() {
-            self.station.vents = vents;
-        }
+        self.station.ran(enemies);
     }
 
     const fn finish_room_frame(
@@ -592,15 +589,16 @@ impl State {
             palette,
         )?;
         let hit = enemies.contact();
+        let blocking = enemies.blocking.clone();
         let between = samus::Between {
-            played: (enemies, self.health_frame(hit, content, rules)),
+            played: (enemies, self.health_frame(hit, rules)),
             hit,
-            energy: self.energy_the_hit_leaves(hit, content, rules),
+            energy: self.energy_the_hit_leaves(hit, rules),
         };
         if locked || self.station.pad_and_cover.holds_her() {
             Ok((self.samus.held(), between.played))
         } else {
-            self.her_frame(inputs, content, rules, |_| Ok(between))
+            self.her_frame(inputs, content, rules, &blocking, |_| Ok(between))
         }
     }
 
@@ -703,9 +701,6 @@ impl State {
             self.shaft_outputs(enemies.shaft_actors, &exports.report, passing)?;
         let ridley_placed = loaded.actors.as_ref().and_then(|placed| placed.ridley);
         let shaft_overlay_placement = loaded.shaft_placement.map(|placement| placement.upload);
-        if loaded.actors.is_some() {
-            self.station.escape_shaft = loaded.shaft.take();
-        }
         self.quake = Model(self.passage_quake(
             enemies.quake,
             exports.report.call,
@@ -713,8 +708,7 @@ impl State {
             content,
             rules,
         ));
-        self.station
-            .passed(&mut enemies, loaded.actors.take(), pad_and_cover);
+        self.pass_station(&mut enemies, &mut loaded, pad_and_cover);
         self.samus.movement.0 = moved;
         self.samus.last_draw_jump.0 = last_draw_jump;
         self.apply_passage_view(content, view, seen, exports.report.layer_2);

@@ -214,6 +214,23 @@ pub(super) fn expected(frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
     Ok(observations)
 }
 
+/// Each vent's slot: its place in the room's list, the cleared actors before it counted, as
+/// the room fills its slots from the first.
+fn vent_slots(
+    station: &game::production::played::station::State,
+) -> impl Iterator<Item = usize> + '_ {
+    let first = station
+        .cleared
+        .saturating_add(usize::from(station.actors.head.is_some()));
+    station
+        .actors
+        .rest
+        .iter()
+        .enumerate()
+        .filter(|(_, actor)| matches!(actor, boss_ceres_ridley::RoomActor::Vent))
+        .map(move |(index, _)| first.saturating_add(index))
+}
+
 pub(super) fn actual(state: &State, outputs: Option<&Outputs>) -> Vec<Observation> {
     let Some(shaft) = &state.station.escape_shaft else {
         return Vec::new();
@@ -246,13 +263,9 @@ pub(super) fn actual(state: &State, outputs: Option<&Outputs>) -> Vec<Observatio
             hold: rotation.hold,
             matrix: rotation.view.matrix,
         },
-        state
-            .station
-            .slots
-            .vents
-            .iter()
+        vent_slots(&state.station)
             .zip(&shaft.vents)
-            .map(|(&slot, vent)| {
+            .map(|(slot, vent)| {
                 (
                     u16::try_from(slot).unwrap_or(u16::MAX),
                     vent.offset.0.x,

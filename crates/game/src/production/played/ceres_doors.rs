@@ -1,59 +1,85 @@
-//! The Ceres doors: their run with the room's enemies, and the boxes her moves meet.
+//! The Ceres doors: the shake a door or Ridley starts, and the boxes her moves meet.
 //!
-//! The doors run before she moves, reading where she was at the end of the last frame; her
-//! motion meets the boxes of those that were solid as the frame began.
+//! The station's model gives the doors whose boxes her motion meets this frame
+//! (`SolidAsTheFrameBegan`); her moves meet them after the room's other solid actors.
 
-use super::{Fault, station};
+use super::Fault;
 use crate::production::world::MovementWorld;
-use boss_ceres_ridley::{CeresDoor, ShakeLayers, ShakeMotion, ShakeStart, Stage};
-use types::{Hitbox, Pair, Parts};
+use boss_ceres_ridley::{
+    ActorPosition, CeresDoor, FrameStart, HerPresence, OverlayTurn, OwnTurns, RidleyTurn,
+    RoomActor, ShakeLayers, ShakeMotion, ShakeStart, Stage, StationActors, StationProgress,
+    VentTurn, WarningTurn,
+};
+use core::num::Wrapping;
+use types::{Hitbox, Pair};
 use world_quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize, ShakeOrder};
 
-impl station::State {
-    /// The room's `geometry`, with the Ceres doors that block her.
-    pub(super) fn world<'a>(&self, geometry: &'a MovementWorld) -> WithDoors<'a> {
-        WithDoors::new(geometry, &self.doors)
-    }
+/// The boxes of `doors` her motion meets, as the station's model gives them for a room of those
+/// doors alone (`SolidAsTheFrameBegan`). The model answers which boxes stop her only with a
+/// frame of turns, so this runs one on a copy and keeps its answer alone; the doors' runs read
+/// none of the frame's values in it. The gap: the model has no public `blocking` of its own;
+/// the domain's next brief asks for one, which replaces this.
+pub(super) fn blocking(doors: &[CeresDoor], rules: &boss_ceres_ridley::Rules) -> Vec<Hitbox> {
+    let mut actors = StationActors {
+        head: None,
+        rest: doors.iter().copied().map(RoomActor::Door).collect(),
+    };
+    let start = FrameStart {
+        her: Pair {
+            x: Wrapping(0),
+            y: Wrapping(0),
+        },
+        presence: HerPresence::InPassage,
+        progress: StationProgress {
+            stage: Stage::Calm,
+            ridley_beaten: false,
+        },
+        shake_frames_left: 0,
+        random: 0,
+        warning_ready: false,
+    };
+    actors
+        .take_turns(&start, &mut NoOtherTurns, |number| number, rules)
+        .blocking
+        .iter()
+        .filter_map(|at| doors.get(at.0).map(|door| door.hitbox()))
+        .collect()
 }
 
-/// One run of each of the room's Ceres doors in `station`, in its order of its enemies,
-/// reading where `her` was at the end of the last frame, with the room's quake as `quake` holds
-/// it. Door by door: each reads the shake's frames left as the doors before it left them, and
-/// the shake it starts, if any, starts in `quake` before the next door runs. The shaft actor
-/// turn advances the overlay before it calls these doors.
-pub(super) fn run(
-    station: &station::State,
-    stage: Stage,
-    her: &samus_movement::Samus,
-    ridley_beaten: bool,
-    random: types::RandomSequence,
-    rules: &boss_ceres_ridley::Rules,
-    quake: &mut world_quake::State,
-) -> Result<Vec<boss_ceres_ridley::Run>, Fault> {
-    if stage == Stage::Escape && station.shaft_overlay && station.escape_shaft.is_none() {
-        return Err(Fault::Escape);
-    }
-    let her = Pair {
-        x: her.position.x.pixel(),
-        y: her.position.y.pixel(),
-    };
-    let mut runs = Vec::with_capacity(station.doors.len());
-    for door in &station.doors {
-        let inputs = boss_ceres_ridley::Inputs {
-            her,
-            stage,
-            random: random.number.0,
-            shake_frames_left: quake.remaining().0,
-            // In his room Ridley runs first, and his run in this piece leaves him unbeaten.
-            ridley_beaten,
-        };
-        let run = door.run(&inputs, rules);
-        if let Some(shake) = run.shake {
-            world_quake::start_or_stop(quake, order(shake)?);
+/// A room of doors alone: the station's model asks for no other turn.
+struct NoOtherTurns;
+
+impl OwnTurns for NoOtherTurns {
+    fn ridley(&mut self) -> RidleyTurn {
+        RidleyTurn {
+            shake: None,
+            touch: None,
+            stage: None,
+            walls: None,
+            colours: Vec::new(),
+            flyby: None,
         }
-        runs.push(run);
     }
-    Ok(runs)
+
+    fn warning(&mut self) -> WarningTurn {
+        WarningTurn {
+            starts_escape: false,
+            glow: false,
+        }
+    }
+
+    fn overlay(&mut self) -> OverlayTurn {
+        OverlayTurn {
+            figure: None,
+            lights: None,
+            burst: None,
+            start_rotation: None,
+        }
+    }
+
+    fn vent(&mut self, _: ActorPosition) -> VentTurn {
+        VentTurn { touch: None }
+    }
 }
 
 /// A shake, a door's or Ridley's, as the room's quake starts it: what it moves, its strength as
@@ -83,7 +109,8 @@ pub(super) fn order(start: ShakeStart) -> Result<ShakeOrder, Fault> {
     })
 }
 
-/// The room's geometry, with the Ceres doors that block her after its other solid actors.
+/// The room's geometry, with the boxes of the Ceres doors that block her after its other solid
+/// actors.
 ///
 /// The original meets the boxes in slot order, and the first that blocks her decides the move.
 /// The geometry's boxes keep no slots, so the doors go last: the admission accepts only rooms
@@ -94,14 +121,13 @@ pub(super) struct WithDoors<'a> {
 }
 
 impl<'a> WithDoors<'a> {
-    pub(super) fn new(geometry: &'a MovementWorld, doors: &[CeresDoor]) -> Self {
-        let blocking = doors.iter().filter(|door| door.phase.solid());
+    pub(super) fn new(geometry: &'a MovementWorld, blocking: &[Hitbox]) -> Self {
         Self {
             geometry,
             solid: types::World::solid_enemies(geometry)
                 .iter()
+                .chain(blocking)
                 .cloned()
-                .chain(blocking.map(|door| door.hitbox()))
                 .collect(),
         }
     }
@@ -157,7 +183,7 @@ mod tests {
     fn a_door_that_opens_this_frame_still_blocks_her_moves() {
         let mut blocked = state(vec![door(opening_ends())]);
         play(&mut blocked, types::button::RIGHT, Stage::Calm).unwrap();
-        assert!(!blocked.station.doors[0].phase.solid());
+        assert!(!blocked.station.doors().next().unwrap().phase.solid());
         let mut open = state(vec![door(Phase::Open {
             wait: Wait::new(2).unwrap(),
         })]);
@@ -216,7 +242,7 @@ mod tests {
     fn the_escape_refuses_the_shafts_overlay_and_leaves_state_as_it_was() {
         let mut escaping = state(vec![door(opening_ends())]);
         escaping.station.stage = Stage::Escape;
-        escaping.station.shaft_overlay = true;
+        escaping.station.actors.head = Some(boss_ceres_ridley::HeadActor::Overlay);
         let before = escaping.clone();
         assert_eq!(
             play(&mut escaping, types::Buttons::default(), Stage::Escape),

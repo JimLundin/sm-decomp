@@ -316,7 +316,7 @@ impl super::State {
                 self.room_video.publish(None)?;
             }
             Readiness::EnemyActors if work_done => {
-                if self.station.shaft_overlay {
+                if self.station.shaft_overlay() {
                     let bytes = content
                         .arrival_overlay
                         .as_deref()
