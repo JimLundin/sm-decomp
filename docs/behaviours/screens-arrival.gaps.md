@@ -15,7 +15,9 @@ the same value at the new game.
 
 The flight hands on the screen's colours and their goal (screens-flight's hand-on, #1014). Game's
 flight holds no colours, so the replay reads both from the admitting record, an observed input of
-the scoped run with its timing unproved. Every record holds them black.
+the scoped run with its timing unproved. The continuous runs `any-power-on` and `any-fly-to-ceres`
+also read them from the record, at the flight's hand-on cut partway through the run, with the same
+timing unproved. Every record holds them black.
 
 ### G3. The HUD before the status bar goes up
 
@@ -48,6 +50,12 @@ inside the pause.
 
 ### G8. Other domains' State at the new game
 
-Game's own start still sets the doors in play with no doorway and no actors awaited
+Game's own start still sets the doors in play with no actors awaited
 (world-doors), the station with nothing cleared and the stage calm (boss-ceres-ridley), and the
 HUD's video mode (game's encoder). Each domain needs a new-game entry of its own.
+
+### G9. The station she starts from
+
+Which station a new file starts at is the fresh file's (save-files, #1020), not something the
+ROM's table states. The import fixes it itself (`STATION = 0`, the first of the Ceres station's)
+until save-files hands on the new file's station.

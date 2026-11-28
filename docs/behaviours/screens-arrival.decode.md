@@ -79,15 +79,16 @@ stack page `1E00..1FFF` and Samus's previous position `0B10`/`0B14`. The model r
   place, her prior centre (`0B10`/`0B14`, equal to her place at cut 3), the view, her remembered
   place and the station come from the report, and the goal is the one the flight hands on, carried
   unchanged (all 0 in every record: the evidence for N1, with C-begins-goal pinning that a non-black
-  goal is carried). The report carries her place only: the integrator composes the rest of her
-  movement, figure and appearance from samus-intro-entry's fresh actor (#1002's crate), placed at
-  the report's place, and the arrival crate takes no dependency on it. Health and supplies are
-  carried from the intro. Under the forced blank the original writes her place and the view at cut
+  goal is carried). The report carries her place and prior centre only: the integrator composes the
+  rest of her movement, figure and appearance from samus-intro-entry's fresh actor (#1002's crate),
+  placed at the report's place, and the arrival crate takes no dependency on it. Her energy,
+  ammunition and items belong to the new file (P2); carrying them from the intro is a stand-in
+  until P2 lands. Under the forced blank the original writes her place and the view at cut
   3, not at cut 0; no field of that span is compared (item 2 below), so the report's frame doesn't
   show.
 - **Other domains' State at the new game.** Game's own start also sets the doors in play with no
   doorway and no actors awaited (world-doors), and the station with nothing cleared, no pad or
-  cover, the shaft not yet closing her escape, no Ridley, no warning and the stage calm
+  cover, the shaft not yet closing her escape, no Ridley and no warning
   (boss-ceres-ridley). Each is that domain's; neither spec has a new-game entry yet (findings for
   their next rounds).
 - **The preparation's random draw** stays with game-random (#1025).

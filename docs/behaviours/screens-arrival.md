@@ -131,8 +131,8 @@ reads them back.
 
 ### ANewGameBegins
 - kind: mechanic.
-- summary: as the flight hands on, the new game begins in the dark: she is made afresh where the
-  start puts her, the view is where the start puts it, and the screen stays as the flight left
+- summary: as the flight hands on, the new game begins in the dark: her place is where the start
+  puts her, the view is where the start puts it, and the screen stays as the flight left
   it.
 - params: none.
 - switch: Fixed.
@@ -258,9 +258,9 @@ reads them back.
   her block's goal takes the start's own colours on the same frame. On a frame where both happen,
   `TheStatusBarGoesUp` takes its step first and `ArrivesAtTheTop` reads the wait it leaves, so a
   wait of `Pausing(20)` with the start ready puts the bar up and she arrives (C-bar-up-and-ready).
-  The start is made ready later (eight frames later in the record), so the arrival's colours read
-  her block as the start's own, and the frame count interface-hud reads as the status bar goes up is
-  that frame's.
+  The start is made ready later (eight frames later in the record), so on that frame the goal
+  handed to world-doors already holds the start's own colours in her block, and the frame count
+  interface-hud reads as the status bar goes up is that frame's.
 - **The arrival's frame.** On the frame the preparation is done the game plays no frame of play: she
   arrives, the pad is placed and the colours go up, and none of the room's enemies or
   projectiles runs. The fade's first frame is the next one, so the pad's first run is the
