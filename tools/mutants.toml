@@ -864,11 +864,21 @@ after = "sounds_sent: sounds_sent(&previous.wram).map(|_| true)?,"
 case = "played chain-any-0008-E021 0 263"
 
 [[fault]]
-name = "played-opening-hud-publishes-after-nineteen-music-waits"
+name = "played-opening-hud-pause-begins-at-the-enemy-actors"
+rule = "screens-arrival/TheStatusBarGoesUp"
 responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
-before = "Self::MusicWaits(Self::MUSIC_WAITS) => Self::Published,"
-after = "Self::MusicWaits(19) => Self::Published,"
+before = "news[LoadingNews::MusicPauseBegins] = readiness == Readiness::FinalMusicWait;"
+after = "news[LoadingNews::MusicPauseBegins] = readiness == Readiness::EnemyActors;"
+case = "played any-ceres-arrival 0 222"
+
+[[fault]]
+name = "played-status-bar-leaves-her-block-goal"
+rule = "screens-arrival/TheStatusBarGoesUp"
+responsibility = "played"
+file = "crates/game/src/production/played/arrival.rs"
+before = "            self.palette.goal = up.goal.0;"
+after = "            let _ = up;"
 case = "played any-ceres-arrival 0 222"
 
 [[fault]]
@@ -876,8 +886,8 @@ name = "played-opening-hud-uses-a-later-clock"
 rule = "interface-hud/HerBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
-before = "                self.frame.count,"
-after = "                interface_hud::FrameCount(self.frame.count.0.wrapping_add(8)),"
+before = "            self.frame.count,"
+after = "            interface_hud::FrameCount(self.frame.count.0.wrapping_add(8)),"
 case = "played any-fly-to-ceres 0 1437"
 
 [[fault]]
@@ -885,8 +895,8 @@ name = "played-opening-hud-has-no-preview"
 rule = "interface-hud/NewFileMiniMap"
 responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
-before = "                preview,"
-after = "                &[[interface_hud::PreviewCell::Empty; 5]; 3],"
+before = "            preview,"
+after = "            &[[interface_hud::PreviewCell::Empty; 5]; 3],"
 case = "played any-ceres-arrival 0 222"
 
 [[fault]]

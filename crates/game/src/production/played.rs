@@ -86,6 +86,7 @@ pub mod zebes;
 
 pub use hud::HudFrame;
 pub(super) use samus::animation_inputs;
+pub use start::NewGameBegins;
 
 use crate::production::CameraRules;
 use crate::production::animation::AppearanceContent;
@@ -152,8 +153,8 @@ pub struct Content {
     pub opening_hud: Option<(interface_hud::OpeningFrame, interface_hud::OpeningPreview)>,
     /// Her map of the area she is in.
     pub map: HerMap,
-    /// Her place across the new game's start room, x in pixels.
-    pub start_x: types::Px,
+    /// The new game's start, as the arrival reads it.
+    pub start: screens_arrival::Start,
     /// Ceres Ridley's eye's steps and his body's colour sets.
     pub ridley: RidleyContent,
     /// Imported object-strip pairs for Ridley's ordinary ribs looks.
@@ -294,8 +295,12 @@ pub enum Fault {
     /// The HUD refused the frame: the escape countdown starts on a frame whose scene only shows
     /// it.
     Hud,
-    /// The new file's room setup has no opening HUD provider.
+    /// The new file's room setup has no opening HUD provider, or she arrives before the
+    /// status bar is up (outside `ArrivesAtTheTop`'s rules).
     HudStartup,
+    /// The start's loading reports news on a frame the game doesn't finish: the arrival reads
+    /// finished frames only.
+    ArrivalNews,
     /// The return shaft has no imported raster programs.
     ShaftRaster,
     /// Ridley's room has no imported main-screen raster.
@@ -304,7 +309,8 @@ pub enum Fault {
     ArrivalGraphics,
     /// The doorway’s selected enemy tile uploads could not be represented.
     DoorEnemyGraphics,
-    /// The fresh file's Samus could not be constructed.
+    /// The fresh file's Samus, the new game's start or the flight's hand-on brightness could
+    /// not be constructed.
     NewGame,
     /// The escape shaft lacks its installed actors or rotation track.
     Escape,
@@ -485,7 +491,7 @@ impl State {
         self.quake = Model(quake);
         self.finish_room_frame(doors.report.finishing, passing.publishes, random);
         self.play_time = play_time::after_work(self.play_time, health.state, passing.work_begun);
-        self.arrival = self.arrival.after_play(rules);
+        self.after_play(content, rules)?;
         Ok(Outputs {
             serviced_vram: Vec::new(),
             movement: her.outcome,

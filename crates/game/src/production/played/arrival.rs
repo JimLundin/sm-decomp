@@ -11,8 +11,8 @@
 use super::passage::Passing;
 use super::{Content, Fault, Outputs, Rules, frame};
 use boss_ceres_ridley::PadAndCover;
-use screens_arrival::{Preparation, Start, SuitColours};
-use types::arrival::{ArrivalStage, ArrivalState, FadeFrames};
+use screens_arrival::{LoadingNews, Start, SuitColours};
+use types::arrival::{ArrivalStage, ArrivalState, StatusBarWait};
 use types::brightness::{Blanking, Brightness, Level};
 use types::flight::Visibility;
 use world_doors::Finishing;
@@ -20,12 +20,11 @@ use world_doors::Finishing;
 /// The arrival, carried frame to frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct State {
-    /// The arrival's own State: its stage, the screen's brightness and the fade's count.
+    /// The arrival's own State: its stage, the screen's brightness, the fade's count and the
+    /// status bar's wait.
     pub arrival: ArrivalState,
     /// Whether the preparation's frame of work has begun.
     pub preparation: Begun,
-    /// The final music waits before the start room publishes its HUD.
-    pub setup: Setup,
 }
 
 /// Whether a new game's start is made ready this frame (the start's loading's, with the
@@ -64,32 +63,6 @@ pub enum Begun {
     UnderWay,
 }
 
-/// The room's opening publication relative to its final music wait.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum Setup {
-    /// Waiting for the loading path to reach the final music service.
-    BeforeMusic,
-    /// The final music service has completed this many waits.
-    MusicWaits(u8),
-    /// The HUD is published and carried into the fade.
-    Published,
-}
-
-impl Setup {
-    const MUSIC_WAITS: u8 = 20;
-
-    fn advance(self, ready: Readiness, waited: bool) -> Self {
-        match self {
-            Self::BeforeMusic if ready == Readiness::FinalMusicWait && waited => {
-                Self::MusicWaits(1)
-            }
-            Self::MusicWaits(Self::MUSIC_WAITS) => Self::Published,
-            Self::MusicWaits(waits) if waited => Self::MusicWaits(waits.saturating_add(1)),
-            Self::BeforeMusic | Self::MusicWaits(_) | Self::Published => self,
-        }
-    }
-}
-
 impl State {
     /// Play: the arrival is over, the picture fully up.
     pub const PLAYING: Self = Self {
@@ -97,28 +70,21 @@ impl State {
             stage: ArrivalStage::Playing,
             brightness: types::brightness::Brightness::FULLY_UP,
             count: types::arrival::FadeFrames::NONE,
+            status_bar: StatusBarWait::Up,
         },
         preparation: Begun::UnderWay,
-        setup: Setup::Published,
     };
 
-    /// Enter the new game's preparation with the brightness the flight left behind.
-    pub(super) fn after_flight(brightness: types::flight::Brightness) -> Self {
-        Self {
-            arrival: ArrivalState {
-                stage: ArrivalStage::Preparing,
-                brightness: Brightness {
-                    level: Level::new(brightness.level.get()).unwrap_or(Level::BLACK),
-                    blanking: match brightness.visibility {
-                        Visibility::Blanked => Blanking::Blanked,
-                        Visibility::Shown => Blanking::Shown,
-                    },
-                },
-                count: FadeFrames::NONE,
-            },
+    /// The arrival as the flight hands on (`ANewGameBegins`), with the brightness the flight
+    /// leaves.
+    ///
+    /// # Errors
+    /// [`Fault::NewGame`] for a flight level the arrival's brightness can't hold.
+    pub(super) fn after_flight(brightness: types::flight::Brightness) -> Result<Self, Fault> {
+        Ok(Self {
+            arrival: ArrivalState::new_game(handed_on(brightness)?),
             preparation: Begun::Not,
-            setup: Setup::BeforeMusic,
-        }
+        })
     }
 
     /// Whether the start is still being made ready, so that no frame of play runs.
@@ -144,59 +110,47 @@ impl State {
         };
         frame.after(finishing, random)
     }
-
-    /// The arrival model's own State and outputs for one frame.
-    pub(super) fn advance(
-        &mut self,
-        preparation: Preparation<'_>,
-        rules: screens_arrival::Rules,
-    ) -> screens_arrival::Report {
-        screens_arrival::step(&mut self.arrival, preparation, rules)
-    }
-
-    /// The fade's step after a frame of play (`PictureBrightens`, then `PlayBegins`); once she
-    /// plays it changes nothing.
-    pub(super) fn after_play(mut self, rules: &Rules) -> Self {
-        self.advance(Preparation::Underway, rules.arrival);
-        self
-    }
 }
 
 impl super::State {
     /// A frame while the start is made ready: the random number is drawn as the preparation's
-    /// frame of work begins, and the counts of finished frames follow the platform's lag. On
-    /// the frame the start is ready she arrives (`ArrivesAtTheTop`).
+    /// frame of work begins, and the counts of finished frames follow the platform's lag. The
+    /// arrival steps on each finished frame (the spec's Notation): the status bar goes up
+    /// (`TheStatusBarGoesUp`) and, on the frame the start is ready, she arrives
+    /// (`ArrivesAtTheTop`).
     pub(super) fn prepare(
         &mut self,
         passing: &Passing,
         content: &Content,
         rules: &Rules,
     ) -> Result<Outputs, Fault> {
-        let start = Start {
-            x: content.start_x,
-            suit: suit(content, &self.progress.inventory)?,
-            goal: types::Palette(self.palette.goal),
-        };
-        let setup = self.arrival.setup.advance(passing.start, passing.work_done);
-        let opening = if self.arrival.setup != Setup::Published && setup == Setup::Published {
-            let (opening, preview) = content.opening_hud.as_ref().ok_or(Fault::HudStartup)?;
-            let inventory = &self.progress.inventory;
-            let energy = run_progress::Supply::Energy;
-            Some(interface_hud::HudState::new_file(
-                &rules.hud,
-                &content.hud,
-                opening,
-                preview,
-                self.frame.count,
-                interface_hud::Energy {
-                    now: inventory.held.0[energy].0,
-                    capacity: inventory.capacity.0[energy].0,
-                },
+        let news = news(passing.start);
+        if !passing.work_done && news != types::Set::default() {
+            return Err(Fault::ArrivalNews);
+        }
+        let mut arrival = self.arrival.arrival;
+        let report = passing.work_done.then(|| {
+            Ok::<_, Fault>(screens_arrival::step(
+                &mut arrival,
+                news,
+                &content.start,
+                &suit(content, &self.progress.inventory)?,
+                &types::Palette(self.palette.goal),
+                rules.arrival,
             ))
-        } else {
-            None
-        };
-        if passing.start == Readiness::Ready && self.arrival.setup != Setup::Published {
+        });
+        let report = report.transpose()?;
+        let status_bar_up = report
+            .as_ref()
+            .and_then(|report| report.status_bar_up.as_ref());
+        let opening = status_bar_up
+            .map(|_| self.new_file_status_bar(content, rules))
+            .transpose()?;
+        if report
+            .as_ref()
+            .is_some_and(|report| report.arrival.is_some())
+            && arrival.status_bar != StatusBarWait::Up
+        {
             return Err(Fault::HudStartup);
         }
         self.prepare_graphics(passing.start, passing.work_done, content)?;
@@ -208,20 +162,15 @@ impl super::State {
         if passing.publishes {
             self.room_video.video.upload_oam();
         }
-        self.arrival.setup = setup;
+        self.arrival.arrival = arrival;
+        if let Some(up) = status_bar_up {
+            self.palette.goal = up.goal.0;
+        }
         let upper_row = opening.map(|opening| {
             self.hud.0 = opening.state;
             opening.upper_row
         });
-        let report = self.arrival.advance(
-            if passing.start == Readiness::Ready {
-                Preparation::Ready(&start)
-            } else {
-                Preparation::Underway
-            },
-            rules.arrival,
-        );
-        if let Some(arrived) = report.arrival {
+        if let Some(arrived) = report.and_then(|report| report.arrival) {
             let samus = &mut self.samus.movement.0;
             samus.position.x = types::fixed(arrived.place.x, 0);
             samus.position.y = types::fixed(arrived.place.y, 0);
@@ -230,7 +179,6 @@ impl super::State {
                 PadAndCover::arrival(arrived.place, &rules.ceres).pad_and_cover;
             self.palette.screen = arrived.colours.0;
             self.prepare_room_palette(passing.publishes);
-            self.hud.0.mini_map = interface_hud::MiniMapPower::On;
         }
         // The preparation's own waits for the frame's end are the frames it finishes.
         let doors = world_doors::Report {
@@ -265,6 +213,51 @@ impl super::State {
             ridley_placed: None,
             quake: None,
         })
+    }
+
+    /// The status bar as it goes up (interface-hud `NewFileStatusBar`, `NewFileMiniMap`), with
+    /// the frame count as it stands and her fresh energy.
+    ///
+    /// # Errors
+    /// [`Fault::HudStartup`] when the run has no opening HUD.
+    fn new_file_status_bar(
+        &self,
+        content: &Content,
+        rules: &Rules,
+    ) -> Result<interface_hud::NewFileHud, Fault> {
+        let (opening, preview) = content.opening_hud.as_ref().ok_or(Fault::HudStartup)?;
+        let inventory = &self.progress.inventory;
+        let energy = run_progress::Supply::Energy;
+        Ok(interface_hud::HudState::new_file(
+            &rules.hud,
+            &content.hud,
+            opening,
+            preview,
+            self.frame.count,
+            interface_hud::Energy {
+                now: inventory.held.0[energy].0,
+                capacity: inventory.capacity.0[energy].0,
+            },
+        ))
+    }
+
+    /// The fade's step after a frame of play (`PictureBrightens`, then `PlayBegins`); once she
+    /// plays it changes nothing.
+    ///
+    /// # Errors
+    /// [`Fault::SuitColours`] for a suit the arrival can't read.
+    pub(super) fn after_play(&mut self, content: &Content, rules: &Rules) -> Result<(), Fault> {
+        if self.arrival.arrival.stage == ArrivalStage::FadingIn {
+            screens_arrival::step(
+                &mut self.arrival.arrival,
+                types::Set::default(),
+                &content.start,
+                &suit(content, &self.progress.inventory)?,
+                &types::Palette(self.palette.goal),
+                rules.arrival,
+            );
+        }
+        Ok(())
     }
 
     fn prepare_graphics(
@@ -334,6 +327,50 @@ impl super::State {
     }
 }
 
+/// What the start's loading reports this frame, as the arrival reads it.
+fn news(readiness: Readiness) -> types::Set<LoadingNews> {
+    let mut news = types::Set::default();
+    news[LoadingNews::MusicPauseBegins] = readiness == Readiness::FinalMusicWait;
+    news[LoadingNews::StartReady] = readiness == Readiness::Ready;
+    news
+}
+
+/// The screen's brightness as the flight hands it on.
+fn handed_on(brightness: types::flight::Brightness) -> Result<Brightness, Fault> {
+    Ok(Brightness {
+        level: Level::new(brightness.level.get()).ok_or(Fault::NewGame)?,
+        blanking: match brightness.visibility {
+            Visibility::Blanked => Blanking::Blanked,
+            Visibility::Shown => Blanking::Shown,
+        },
+    })
+}
+
+/// The new game's start as the arrival reads it, from the imported start.
+///
+/// # Errors
+/// [`Fault::NewGame`] for her block's colours of more than 15 bits.
+pub fn start(start: &data::assets::start::NewGame) -> Result<Start, Fault> {
+    let pair = |(x, y): (u16, u16)| types::Pair {
+        x: core::num::Wrapping(x),
+        y: core::num::Wrapping(y),
+    };
+    let own: Option<Vec<_>> = start
+        .her_row
+        .iter()
+        .map(|colour| types::Colour::new(colour.0))
+        .collect();
+    Ok(Start {
+        place: pair(start.her),
+        view: pair(start.view),
+        station: types::StationId(start.station),
+        own: types::RowColours(
+            own.and_then(|own| own.try_into().ok())
+                .ok_or(Fault::NewGame)?,
+        ),
+    })
+}
+
 /// Her suit's colours as the room's loading chooses them.
 ///
 /// # Errors
@@ -346,18 +383,18 @@ fn suit(content: &Content, inventory: &run_progress::Inventory) -> Result<SuitCo
         .collect();
     colours
         .and_then(|colours| colours.try_into().ok())
-        .map(SuitColours)
+        .map(|colours| SuitColours(types::RowColours(colours)))
         .ok_or(Fault::SuitColours)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Begun, Readiness, Setup, State};
+    use super::{Begun, Readiness, State};
     use crate::production::played::passage::{PassageAudio, Passing};
     use crate::production::played::tests::{content, hud_frame, inputs, rules, state};
     use core::num::Wrapping;
     use types::Parts;
-    use types::arrival::{ArrivalStage, ArrivalState, FadeFrames};
+    use types::arrival::{ArrivalStage, ArrivalState, StatusBarWait};
     use types::brightness::{Blanking, Brightness, Level};
 
     const DARK: Brightness = Brightness {
@@ -369,13 +406,8 @@ mod tests {
     fn preparing() -> crate::production::played::State {
         let mut start = state(Vec::new());
         start.arrival = State {
-            arrival: ArrivalState {
-                stage: ArrivalStage::Preparing,
-                brightness: DARK,
-                count: FadeFrames::NONE,
-            },
+            arrival: ArrivalState::new_game(DARK),
             preparation: Begun::Not,
-            setup: Setup::BeforeMusic,
         };
         start.frame.random.number = types::RandomNumber(0x1234);
         start
@@ -495,6 +527,14 @@ mod tests {
         let output = state.prepare(&passing, &content, &rules).unwrap();
         assert_eq!(output.opening_hud, Some(opening.upper_row));
         assert_eq!(state.hud.0.shown.energy, 81);
+        assert_eq!(state.arrival.arrival.status_bar, StatusBarWait::Up);
+        assert!(
+            state.palette.goal[192..208]
+                .iter()
+                .zip(content.start.own.0)
+                .all(|(goal, own)| *goal == own),
+            "her block's goal takes the start's own as the status bar goes up"
+        );
         let published = state.hud.0.clone();
         assert!(
             state
@@ -522,8 +562,7 @@ mod tests {
         );
         let mut arriving = preparing();
         arriving.palette.goal = [types::Colour::new(0x7fff).unwrap(); world_doors::COLOURS];
-        arriving.hud.0.mini_map = interface_hud::MiniMapPower::Off;
-        arriving.arrival.setup = super::Setup::Published;
+        arriving.arrival.arrival.status_bar = StatusBarWait::Up;
         let passing = Passing {
             actor_fetch: crate::production::played::passage::ActorFetch::Place,
             enemy_tiles: crate::production::played::passage::EnemyTileTransfer::Waiting,
@@ -557,7 +596,6 @@ mod tests {
         );
         assert_eq!(arriving.samus.movement.0.pose.facing, types::Facing::Screen);
         assert!(arriving.station.pad_and_cover.holds_her());
-        assert_eq!(arriving.hud.0.mini_map, interface_hud::MiniMapPower::On);
         let screen = arriving.palette.screen;
         assert_eq!(screen[191].bits(), 0x7fff);
         assert!(

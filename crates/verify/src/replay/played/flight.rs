@@ -363,7 +363,8 @@ impl Continuation {
                     cut,
                     "Ceres entry checkpoint",
                 )?;
-                let start = super::Start::Preparing(entry.arrival, entry.frame, entry.carry);
+                let start =
+                    super::Start::Preparing(entry.arrival, entry.frame, entry.carry, &current);
                 let witnesses = rows.witnesses()?;
                 let mut play = super::Run::load(start, &content, rom, &witnesses)?;
                 play.state.room_video.video = restored_video(&run.video, cut)?;

@@ -307,7 +307,18 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         hud: HudPictures::default(),
         opening_hud: None,
         map: HerMap::default(),
-        start_x: Wrapping(0x80),
+        start: screens_arrival::Start {
+            place: types::Pair {
+                x: Wrapping(0x80),
+                y: Wrapping(0x48),
+            },
+            view: types::Pair {
+                x: Wrapping(0),
+                y: Wrapping(0),
+            },
+            station: types::StationId(0),
+            own: types::RowColours([types::Colour::new(0x0123).unwrap(); 16]),
+        },
         ridley: ridley_content(),
         ridley_ribs_art: Some(RibsArt {
             closed: strips(1, 2),

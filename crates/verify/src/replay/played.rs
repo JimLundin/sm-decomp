@@ -426,7 +426,12 @@ enum PictureScope {
 #[derive(Clone, Copy)]
 enum Start<'a> {
     Room(&'a FrameRecord),
-    Preparing(played::arrival::State, played::frame::State, start::Carried),
+    Preparing(
+        played::arrival::State,
+        played::frame::State,
+        start::Carried,
+        &'a FrameRecord,
+    ),
 }
 
 impl<'a> Run<'a> {
@@ -460,6 +465,7 @@ impl<'a> Run<'a> {
                 arrival,
                 frame::seed(&seed.wram)?,
                 start::Carried::seed(&seed.wram)?,
+                seed,
             )
         } else {
             Start::Room(seed)
@@ -482,14 +488,14 @@ impl<'a> Run<'a> {
         let ridley = ridley::content(&rooms.actors.ceres_ridley, &flyby)?;
         // A seed in a new game's preparation holds the intro's RAM: State comes from the start.
         let (room, mut state) = match origin {
-            Start::Preparing(arrival, frame, carried) => {
-                start::admit(carried, &start, &rooms, arrival, frame)?
+            Start::Preparing(arrival, frame, carried, admitting) => {
+                start::admit(carried, admitting, &start, &rooms, arrival, frame)?
             }
             Start::Room(seed) => Self::seeded(seed, content, &rooms)?,
         };
         let hud = super::hud::Content::from_rom(image.lorom())?;
         let language = match origin {
-            Start::Preparing(_, _, carried) => carried.language,
+            Start::Preparing(_, _, carried, _) => carried.language,
             Start::Room(seed) => seed::language(&seed.wram)?,
         };
         let warning_art = import::ridley_warning::import(image.lorom()).ok();
@@ -552,7 +558,8 @@ impl<'a> Run<'a> {
                 hud: hud.pictures,
                 opening_hud: Self::opening_hud(origin, image.lorom(), &start)?,
                 map: hud.map_of(room.map.1)?.clone(),
-                start_x: core::num::Wrapping(start.her.0),
+                start: played::arrival::start(&start)
+                    .map_err(|_| data_failure(None, "played new game's start"))?,
                 ridley,
                 ridley_ribs_art: import::ridley_ribs::import(image.lorom()).ok(),
                 warning,
