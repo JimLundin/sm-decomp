@@ -170,7 +170,7 @@ before the next ordinary follow can overwrite it.
 | the room's screens | `$7E:CD20`, 32h bytes, row-major, `07A9` across (`w`), `07AB` down (`h`); the shared `types::ScreenKind` | 0 `Closed` (red), 1 `Short` (blue), 2 `Open` (green), any other byte `Open` (below); the bytes from `w × h` on are the `below` run (index row × `w` + column, the room's rows continued), any value but 0 and 1 read as `Open` (only 0 and 1 are ever tested); past the 32h bytes, the RAM after it (docs/LEGACY.md) |
 | the aim heights | `07AD` (up scroller), `07AF` (down scroller), from the room header (`$82:DEC1`, `$82:DECA`) | `hn` = `07AD`, `hr` = `07AF`; 70h/A0h or 90h/A0h in the records |
 | a room built | `$88:82C1` runs (the room's building, and a room loaded from a save) | the doors' `BuildRoom` call, or the load |
-| a lead set | `0941` written by Crocomire (`$A4:8ABD` = 2, `$A4:97F6` = 6) and Kraid's room (`$A7:A9E7` = 2), and back to 0 at `$A4:90D8`, `$A4:9B8D`, `$A7:C594`; the tables `$90:963F` (facing right) and `$90:9647` (facing left): 60h/A0h, 40h/50h, 20h/20h, E0h/E0h | always 0 in the records |
+| a lead set | `0941` written by Crocomire (`$A4:8ABD` = 2, `$A4:97F6` = 6) and Kraid's room (`$A7:A9E7` = 2), and back to 0 at `$A4:90D8`, `$A4:9B8D`, `$A7:C594`; the tables `$90:963F` (facing right) and `$90:9647` (facing left): 60h/A0h, 40h/50h, 20h/20h, E0h/E0h | 0 in the records but for `boss-kraid-defeated`: 2 (`Near`) at frames 0 to 1036 in `A59F`, then 0 at 1037 with no door; no played run or case reads that row |
 | her motion runs | false when the current state handler `0A42` is `$90:E8CD` (an `RTL`: samus-movement's step doesn't run); true for `$90:E695`, and for `$90:E713` with the pose input handler `0A44` = `$90:E8EC`, the elevator's ride, which runs her movement handler (`$90:E94B`, `$90:A337`), samus-movement's `RidingTheElevator` | the only pairs in the records (findings) |
 | time stopped | `0A78` | ≠ 0 (time frozen: x-ray, the reserve tanks' refill); set in 704 record frames of six rows; in the 95 that scroll, none where an ease would have moved |
 
@@ -290,7 +290,8 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
   both); the do-nothing model agrees at 8,523.
 - **The lead goes back to `Ahead` with each room** (`TheLeadSetting`). `$88:82C1` clears `0941`
   among the new room's effects; game did the same in `room_loading.rs` `built` (`lead:
-  Lead::Ahead`). No cached row sets a lead other than `Ahead`.
+  Lead::Ahead`). One cached row sets a lead: `boss-kraid-defeated` holds `Near` at frames 0 to
+  1036, and a boss sets `Ahead` at 1037 with no door. No played run or case reads that row.
 - **Each scroll area's kind** (spec §1.3). Ruled a content decode by the root (2026-11-28): the
   camera spec states each kind's behaviour, and the decode itself belongs to the import. It
   lives in `data::level::ScrollArea::screen` since #1022's integration; game converts the kind to
