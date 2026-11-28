@@ -22,12 +22,11 @@ use game::production::played::flight::{self, FrameEnd};
 use game::production::played::room_video::RoomVideo;
 use game::state::video::Video;
 use oracle_record::FrameRecord;
-use screens_flight::{FrameReport, MusicQueue, Rules};
+use screens_flight::{Appearance, FrameReport, MusicQueue, Rules};
 use std::path::Path;
 use types::Fixed;
-use types::flight::{
-    Drifter, FlightSprite, FlightStage, MusicRequest, Scene, State, TypedLetter, Visibility,
-};
+use types::brightness::Blanking;
+use types::flight::{Drifter, FlightStage, MusicRequest, Scene, State, TypedLetter, VortexLook};
 
 /// The streams outside the comparison and their owners.
 pub const MASKED: &[&str] = &[
@@ -123,13 +122,22 @@ const SPRITE_SPEED: usize = 0x1b7d;
 /// The slot the rushing stars take, and each drifting sprite's: the game takes the highest free
 /// slot, in the order the turn places them.
 const STARS_SLOT: usize = 15;
-const DRIFTING_SLOTS: [(Drifter, usize); 5] = [
+const DRIFTING_SLOTS: [(Drifter, usize); 4] = [
     (Drifter::LargeAsteroids, 15),
     (Drifter::Station, 14),
     (Drifter::SmallAsteroids, 13),
-    (Drifter::Vortex, 12),
     (Drifter::DistantStars, 11),
 ];
+const VORTEX_SLOT: usize = 12;
+/// Each object's spritemap pointer, the one it draws this frame (0: none).
+const SPRITE_MAP: usize = 0x1a5d;
+/// The vortex's instruction pointer in each of its looks.
+const VORTEX_LOOKS: [(u16, VortexLook); 2] =
+    [(0xcc5b, VortexLook::First), (0xcc5f, VortexLook::Second)];
+/// The drawing routine's row test on an object's Y origin (`$8B:9746`): a zero high byte, or
+/// within 80h of it either way, unsigned below 1FFh.
+const ROW_TEST_SHIFT: u16 = 0x80;
+const ROW_TEST_LIMIT: u16 = 0x1ff;
 
 /// The label's layer: its tilemap in VRAM, 32 by 32 words.
 const LABEL_LAYER: core::ops::Range<usize> = 0x5c00..0x6000;
@@ -300,7 +308,6 @@ impl Continuation {
             scene,
             label_steps: 0,
             video: video.unwrap_or_else(|| RoomVideo::default().video),
-            picture: flight::Picture::default(),
             pictures,
         };
         let mut held: u64 = 0;
@@ -390,7 +397,6 @@ struct Run {
     scene: Scene,
     label_steps: u64,
     video: Box<Video>,
-    picture: flight::Picture,
     pictures: data::assets::flight::SpritePictures,
 }
 
@@ -422,9 +428,16 @@ impl Run {
                 dependency: format!("played frame {fault:?}"),
             })?;
         if let Some(report) = &report {
-            self.picture
-                .publish(&mut self.video, report, &self.pictures)
-                .map_err(crate::replay::sprite_refusal(Some(cut)))?;
+            flight::publish(&mut self.video, report, &self.pictures).map_err(
+                |fault| match fault {
+                    flight::PictureFault::Sprites(refusal) => {
+                        crate::replay::sprite_refusal(Some(cut))(refusal)
+                    }
+                    flight::PictureFault::Unmatched => {
+                        data_failure(Some(cut), "flight sprites against their drawings")
+                    }
+                },
+            )?;
         }
         let oam_settled = match self.journey.stage {
             flight::Stage::Flight(state) => {
@@ -516,7 +529,7 @@ impl Run {
         expected.push(display(current.ppu.inidisp & (BLANK | LEVEL)));
         actual.push(display(
             state.brightness.level.get()
-                | if state.brightness.visibility == Visibility::Blanked {
+                | if state.brightness.blanking == Blanking::Blanked {
                     BLANK
                 } else {
                     0
@@ -594,16 +607,6 @@ struct Sprite {
     speed: Option<i64>,
 }
 
-impl Sprite {
-    /// Its whole-pixel place, as the sprite drawing is told it.
-    fn whole(self) -> [i64; 2] {
-        [self.x, self.y].map(|place| {
-            let [high, low, _, _] = u32::try_from(place).unwrap_or(0).to_be_bytes();
-            i64::from(i16::from_be_bytes([high, low]))
-        })
-    }
-}
-
 /// The flight's compared fields, from either side.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Fields {
@@ -621,11 +624,13 @@ struct Fields {
     label: Option<(i64, i64)>,
     stars: Option<Sprite>,
     drifting: EnumMap<Drifter, Option<Sprite>>,
+    /// The vortex, with its look's number.
+    vortex: Option<(Sprite, i64)>,
     /// Sprites in slots no kind of the flight holds.
     others: i64,
     /// Each letter typed this frame: its row, column and letter.
     typed: Vec<(u32, u32, char)>,
-    /// The sprites the sprite drawing is told: each kind's number and whole-pixel place.
+    /// The sprites drawn, front first: each one's number with its look, and whole-pixel place.
     views: Vec<[i64; 3]>,
     /// Whether the flight is done.
     done: bool,
@@ -636,7 +641,7 @@ impl Fields {
     fn brightness_of(state: &State) -> Self {
         Self {
             level: i64::from(state.brightness.level.get()),
-            blanked: state.brightness.visibility == Visibility::Blanked,
+            blanked: state.brightness.blanking == Blanking::Blanked,
             ..Self::default()
         }
     }
@@ -672,11 +677,16 @@ impl Fields {
         let (step, hold) = self.label.unwrap_or((-1, 0));
         fields.push(quantity("flight.label.step", step));
         fields.push(quantity("flight.label.hold", hold));
-        let sprites = std::iter::once(("RushingStars".to_owned(), self.stars)).chain(
-            self.drifting
-                .iter()
-                .map(|(kind, sprite)| (format!("{kind:?}"), *sprite)),
-        );
+        let sprites = std::iter::once(("RushingStars".to_owned(), self.stars))
+            .chain(
+                self.drifting
+                    .iter()
+                    .map(|(kind, sprite)| (format!("{kind:?}"), *sprite)),
+            )
+            .chain(std::iter::once((
+                "Vortex".to_owned(),
+                self.vortex.map(|(sprite, _)| sprite),
+            )));
         for (kind, sprite) in sprites {
             fields.push(quantity(
                 format!("flight.sprite.{kind}.placed"),
@@ -689,6 +699,9 @@ impl Fields {
                     fields.push(quantity(format!("flight.sprite.{kind}.speed"), speed));
                 }
             }
+        }
+        if let Some((_, look)) = self.vortex {
+            fields.push(quantity("flight.sprite.Vortex.look", look));
         }
         fields.push(quantity("flight.sprite.others", self.others));
         fields.push(Observation {
@@ -736,6 +749,16 @@ fn played(state: &State, report: &FrameReport, typed: Option<TypedLetter>) -> Fi
             speed: None,
         })
     });
+    let vortex = state.sprites.vortex.map(|vortex| {
+        (
+            Sprite {
+                x: fixed(vortex.motion.place.x),
+                y: fixed(vortex.motion.place.y),
+                speed: None,
+            },
+            look_code(vortex.look),
+        )
+    });
     let label = if let FlightStage::Label(progress) = state.stage {
         Some((
             i64::try_from(progress.step).unwrap_or(i64::MAX),
@@ -762,13 +785,14 @@ fn played(state: &State, report: &FrameReport, typed: Option<TypedLetter>) -> Fi
         label,
         stars,
         drifting,
+        vortex,
         others: 0,
         views: report
             .sprites
             .iter()
             .map(|view| {
                 [
-                    kind(view.kind),
+                    kind(view.appearance),
                     i64::from(view.place.x),
                     i64::from(view.place.y),
                 ]
@@ -818,7 +842,9 @@ fn recorded(
     let Sprites {
         stars,
         drifting,
+        vortex,
         others,
+        drawn,
     } = sprites(wram, stage.is_some_and(Stage::turned))?;
     let label = if stage == Some(Stage::Label) {
         Some((
@@ -852,18 +878,9 @@ fn recorded(
         label,
         stars,
         drifting,
+        vortex,
         others,
-        views: stars
-            .map(|stars| (FlightSprite::RushingStars, stars))
-            .into_iter()
-            .chain(drifting.iter().filter_map(|(of, sprite)| {
-                sprite.map(|sprite| (FlightSprite::Drifting(of), sprite))
-            }))
-            .map(|(of, sprite)| {
-                let [x, y] = sprite.whole();
-                [kind(of), x, y]
-            })
-            .collect(),
+        views: drawn,
         done: stage == Some(Stage::Done),
         typed: typed(previous, current)?,
     })
@@ -880,23 +897,34 @@ fn step_begun(previous: &FrameRecord, current: &FrameRecord) -> Result<bool, Out
             || word(&previous.wram, LABEL_LIST)? != word(&current.wram, LABEL_LIST)?))
 }
 
-/// A sprite's kind, by its number as compared.
-const fn kind(sprite: FlightSprite) -> i64 {
+/// A drawn sprite's kind with its look, by its number as compared.
+const fn kind(sprite: Appearance) -> i64 {
     match sprite {
-        FlightSprite::RushingStars => 0,
-        FlightSprite::Drifting(Drifter::Station) => 1,
-        FlightSprite::Drifting(Drifter::SmallAsteroids) => 2,
-        FlightSprite::Drifting(Drifter::LargeAsteroids) => 3,
-        FlightSprite::Drifting(Drifter::Vortex) => 4,
-        FlightSprite::Drifting(Drifter::DistantStars) => 5,
+        Appearance::RushingStars => 0,
+        Appearance::Drifting(Drifter::Station) => 1,
+        Appearance::Drifting(Drifter::SmallAsteroids) => 2,
+        Appearance::Drifting(Drifter::LargeAsteroids) => 3,
+        Appearance::Vortex(VortexLook::First) => 4,
+        Appearance::Drifting(Drifter::DistantStars) => 5,
+        Appearance::Vortex(VortexLook::Second) => 6,
     }
 }
 
-/// The sprites by kind, and the count of slots placed that no kind holds.
+/// The vortex's look, by its number as compared.
+const fn look_code(look: VortexLook) -> i64 {
+    match look {
+        VortexLook::First => 0,
+        VortexLook::Second => 1,
+    }
+}
+
+/// The sprites by kind, the count of slots placed that no kind holds, and the sprites drawn.
 struct Sprites {
     stars: Option<Sprite>,
     drifting: EnumMap<Drifter, Option<Sprite>>,
+    vortex: Option<(Sprite, i64)>,
     others: i64,
+    drawn: Vec<[i64; 3]>,
 }
 
 /// The sprites as the record's work RAM holds them, the drifting ones' slots once the view has
@@ -936,6 +964,7 @@ fn sprites(wram: &[u8], turned: bool) -> Result<Sprites, Outcome> {
         sprite(STARS_SLOT, true)?
     };
     let mut drifting: EnumMap<Drifter, Option<Sprite>> = EnumMap::default();
+    let mut vortex = None;
     if turned {
         for (kind, held) in &mut drifting {
             if let Some(&(_, at)) = DRIFTING_SLOTS.iter().find(|(of, _)| *of == kind) {
@@ -943,6 +972,42 @@ fn sprites(wram: &[u8], turned: bool) -> Result<Sprites, Outcome> {
                 *held = sprite(at, false)?;
             }
         }
+        used.push(VORTEX_SLOT);
+        if let Some(placed) = sprite(VORTEX_SLOT, false)? {
+            let list = slot(SPRITE_LIST, VORTEX_SLOT)?;
+            let look = VORTEX_LOOKS
+                .iter()
+                .find(|(at, _)| *at == list)
+                .map_or(-1, |&(_, look)| look_code(look));
+            vortex = Some((placed, look));
+        }
+    }
+    // The drawing routine draws the slots from the highest down, each with a spritemap whose Y
+    // origin passes its row test.
+    let mut drawn = Vec::new();
+    for at in (0..SLOTS).rev() {
+        if slot(SPRITE_MAP, at)? == 0 {
+            continue;
+        }
+        let y = slot(SPRITE_Y, at)?;
+        if y >> 8 != 0 && y.wrapping_add(ROW_TEST_SHIFT) >= ROW_TEST_LIMIT {
+            continue;
+        }
+        let code = match (turned, at) {
+            (false, STARS_SLOT) => kind(Appearance::RushingStars),
+            (true, VORTEX_SLOT) => match vortex {
+                Some((_, 0)) => kind(Appearance::Vortex(VortexLook::First)),
+                Some((_, 1)) => kind(Appearance::Vortex(VortexLook::Second)),
+                _ => -1,
+            },
+            (true, _) => DRIFTING_SLOTS
+                .iter()
+                .find(|(_, of)| *of == at)
+                .map_or(-1, |&(drifter, _)| kind(Appearance::Drifting(drifter))),
+            (false, _) => -1,
+        };
+        let [x, y] = [slot(SPRITE_X, at)?, y].map(|whole| i64::from(whole.cast_signed()));
+        drawn.push([code, x, y]);
     }
     let mut others: i64 = 0;
     for at in (0..SLOTS).filter(|at| !used.contains(at)) {
@@ -953,7 +1018,9 @@ fn sprites(wram: &[u8], turned: bool) -> Result<Sprites, Outcome> {
     Ok(Sprites {
         stars,
         drifting,
+        vortex,
         others,
+        drawn,
     })
 }
 

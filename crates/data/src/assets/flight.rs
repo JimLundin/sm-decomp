@@ -3,8 +3,9 @@
 //! format.
 
 pub use types::flight::{
-    Angle, Drift, Drifter, Keystroke, LabelPlace, LabelStep, RushSpeed, Scene, SceneSetup,
-    SceneTurn, SpritePlacement, SpriteWrap, TypedLetter, WholePlace, Zoom,
+    Angle, Drift, Drifter, Keystroke, LabelPlace, LabelStep, Look, PieceOffset, RushSpeed, Scene,
+    SceneSetup, SceneTurn, SpriteLooks, SpritePlacement, SpriteWrap, TypedLetter, VortexLook,
+    WholePlace, Zoom,
 };
 
 /// One flight object's sprite art and palette selection.
@@ -33,4 +34,26 @@ pub struct SpritePictures {
     pub distant_stars: SpriteArt,
     /// The vortex's second drawing, shown on alternating frames.
     pub alternate_vortex: crate::spritemap::Spritemap,
+}
+
+impl SpritePictures {
+    /// The art of a drifting sprite with one look.
+    #[must_use]
+    pub const fn drifting(&self, kind: Drifter) -> &SpriteArt {
+        match kind {
+            Drifter::Station => &self.station,
+            Drifter::SmallAsteroids => &self.small_asteroids,
+            Drifter::LargeAsteroids => &self.large_asteroids,
+            Drifter::DistantStars => &self.distant_stars,
+        }
+    }
+
+    /// The vortex's drawing in one of its two looks.
+    #[must_use]
+    pub const fn vortex_look(&self, look: VortexLook) -> &crate::spritemap::Spritemap {
+        match look {
+            VortexLook::First => &self.vortex.map,
+            VortexLook::Second => &self.alternate_vortex,
+        }
+    }
 }

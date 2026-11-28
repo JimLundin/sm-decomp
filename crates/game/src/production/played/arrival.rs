@@ -13,8 +13,6 @@ use super::{Content, Fault, Outputs, Rules, frame};
 use boss_ceres_ridley::PadAndCover;
 use screens_arrival::{LoadingNews, Start, SuitColours};
 use types::arrival::{ArrivalStage, ArrivalState, StatusBarWait};
-use types::brightness::{Blanking, Brightness, Level};
-use types::flight::Visibility;
 use world_doors::Finishing;
 
 /// The arrival, carried frame to frame.
@@ -75,16 +73,12 @@ impl State {
         preparation: Begun::UnderWay,
     };
 
-    /// The arrival as the flight hands on (`ANewGameBegins`), with the brightness the flight
-    /// leaves.
-    ///
-    /// # Errors
-    /// [`Fault::NewGame`] for a flight level the arrival's brightness can't hold.
-    pub(super) fn after_flight(brightness: types::flight::Brightness) -> Result<Self, Fault> {
-        Ok(Self {
-            arrival: ArrivalState::new_game(handed_on(brightness)?),
+    /// The arrival as the flight hands it on (`ANewGameBegins`), its preparation not begun.
+    pub(super) const fn after_flight(arrival: ArrivalState) -> Self {
+        Self {
+            arrival,
             preparation: Begun::Not,
-        })
+        }
     }
 
     /// Whether the start is still being made ready, so that no frame of play runs.
@@ -333,17 +327,6 @@ fn news(readiness: Readiness) -> types::Set<LoadingNews> {
     news[LoadingNews::MusicPauseBegins] = readiness == Readiness::FinalMusicWait;
     news[LoadingNews::StartReady] = readiness == Readiness::Ready;
     news
-}
-
-/// The screen's brightness as the flight hands it on.
-fn handed_on(brightness: types::flight::Brightness) -> Result<Brightness, Fault> {
-    Ok(Brightness {
-        level: Level::new(brightness.level.get()).ok_or(Fault::NewGame)?,
-        blanking: match brightness.visibility {
-            Visibility::Blanked => Blanking::Blanked,
-            Visibility::Shown => Blanking::Shown,
-        },
-    })
 }
 
 /// The new game's start as the arrival reads it, from the imported start.

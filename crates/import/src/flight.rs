@@ -8,9 +8,9 @@
 use std::num::NonZeroU16;
 
 use data::assets::flight::{
-    Angle, Drift, Drifter, Keystroke, LabelPlace, LabelStep, RushSpeed, Scene, SceneSetup,
-    SceneTurn, SpriteArt, SpritePictures, SpritePlacement, SpriteWrap, TypedLetter, WholePlace,
-    Zoom,
+    Angle, Drift, Drifter, Keystroke, LabelPlace, LabelStep, Look, PieceOffset, RushSpeed, Scene,
+    SceneSetup, SceneTurn, SpriteArt, SpriteLooks, SpritePictures, SpritePlacement, SpriteWrap,
+    TypedLetter, WholePlace, Zoom,
 };
 use data::rom::{AddressError, Lorom, RomAddress};
 use data::spritemap::Spritemap;
@@ -69,7 +69,7 @@ const STARS_PLACE: [u16; 2] = [0xbe89, 0xbe8f];
 const TURN_PLANE: [u16; 2] = [0xbe29, 0xbe2f];
 const TURN_ANGLE: u16 = 0xbe35;
 
-/// Where each sprite the turn places is: the loads of its x and y, and the routine that drifts
+/// Where a sprite the turn places is: the loads of its x and y, and the routine that drifts
 /// it, whose add or subtract comes first and whose wrap, if any, comes `WRAP_AT` bytes in.
 struct Placed {
     kind: Drifter,
@@ -77,7 +77,7 @@ struct Placed {
     drift: u16,
 }
 
-const PLACED: [Placed; 5] = [
+const PLACED: [Placed; 4] = [
     Placed {
         kind: Drifter::LargeAsteroids,
         place: [0xbf22, 0xbf28],
@@ -94,16 +94,14 @@ const PLACED: [Placed; 5] = [
         drift: 0xbf8c,
     },
     Placed {
-        kind: Drifter::Vortex,
-        place: [0xbfb3, 0xbfb9],
-        drift: 0xbfc9,
-    },
-    Placed {
         kind: Drifter::DistantStars,
         place: [0xbea2, 0xbea8],
         drift: 0xbfc9,
     },
 ];
+/// The vortex's loads of its x and y, and its drift's routine.
+const VORTEX_PLACE: [u16; 2] = [0xbfb3, 0xbfb9];
+const VORTEX_DRIFT: u16 = 0xbfc9;
 const WRAP_AT: usize = 13;
 
 /// The label's object, whose list pointer is `LIST_AT` bytes in.
@@ -142,11 +140,12 @@ pub fn letter(word: u16) -> Option<char> {
         .map(|&(_, letter)| letter)
 }
 
-/// The flight's scene, with the label in English.
+/// The flight's scene, with the label in English and the sprites' looks.
 ///
 /// # Errors
 /// A placement, drift or label outside the image, other code where one is read, a zoom out of
-/// range, and a label step that holds for no frames or draws other than one letter.
+/// range, a label step that holds for no frames or draws other than one letter, and the
+/// sprites' drawings as [`sprite_pictures`] refuses them.
 pub fn import(rom: Lorom<'_>) -> Result<Scene, ImportError> {
     let zoom = Zoom::new(load(rom, SETUP_ZOOM)?).ok_or(ImportError::Zoom)?;
     let setup = SceneSetup {
@@ -160,20 +159,53 @@ pub fn import(rom: Lorom<'_>) -> Result<Scene, ImportError> {
         angle: angle(rom, TURN_ANGLE)?,
         plane: place(rom, TURN_PLANE)?,
         sprites: EnumMap::default(),
+        vortex: Some(placement(rom, VORTEX_PLACE, VORTEX_DRIFT)?),
     };
     for (kind, sprite) in &mut turn.sprites {
         if let Some(placed) = PLACED.iter().find(|placed| placed.kind == kind) {
-            *sprite = Some(SpritePlacement {
-                place: place(rom, placed.place)?,
-                drift: drift(rom, placed.drift)?,
-                wrap: wrap(rom, placed.drift)?,
-            });
+            *sprite = Some(placement(rom, placed.place, placed.drift)?);
         }
     }
     Ok(Scene {
         setup,
         turn,
         label: label(rom)?,
+        looks: looks(&sprite_pictures(rom)?)?,
+    })
+}
+
+/// A sprite the turn places, from the loads of its place and its drift's routine.
+fn placement(rom: Lorom<'_>, at: [u16; 2], routine: u16) -> Result<SpritePlacement, ImportError> {
+    Ok(SpritePlacement {
+        place: place(rom, at)?,
+        drift: drift(rom, routine)?,
+        wrap: wrap(rom, routine)?,
+    })
+}
+
+/// Each sprite's look: its drawing's pieces, each by its offset, in the drawing's order.
+fn looks(pictures: &SpritePictures) -> Result<SpriteLooks, ImportError> {
+    let look = |map: &Spritemap| -> Result<Look, ImportError> {
+        map.entries
+            .iter()
+            .map(|entry| {
+                PieceOffset::new(entry.x, entry.y.cast_signed()).ok_or(ImportError::Drawing)
+            })
+            .collect::<Result<_, _>>()
+            .map(Look)
+    };
+    let mut drifting = EnumMap::default();
+    for (kind, to) in &mut drifting {
+        *to = look(&pictures.drifting(kind).map)?;
+    }
+    let mut vortex = EnumMap::default();
+    for (shown, to) in &mut vortex {
+        *to = look(pictures.vortex_look(shown))?;
+    }
+    Ok(SpriteLooks {
+        rushing_stars: look(&pictures.rushing.map)?,
+        drifting,
+        vortex,
     })
 }
 
@@ -341,7 +373,7 @@ fn word(rom: Lorom<'_>, place: RomAddress, offset: usize) -> Result<u16, ImportE
 #[cfg(test)]
 mod tests {
     use super::{ImportError, import};
-    use data::assets::flight::{Drifter, Keystroke, SpriteWrap};
+    use data::assets::flight::{Drifter, Keystroke, SpriteWrap, VortexLook};
     use data::rom::Lorom;
 
     /// An image holding an invented scene where the importer reads one.
@@ -408,6 +440,15 @@ mod tests {
         );
         image.put(0x8c, 0x9100, &[0xb7, 0x88, 0x01, 0x01, 0xef, 0x21]);
         image.put(0x8c, 0x9110, &[0x49, 0x88]);
+        // The sprites' drawings: one piece each, at (-2, -3), and their colour rows.
+        for list in [0xcda3_u16, 0xce4b, 0xcc47, 0xcc4f, 0xcc57] {
+            image.put(0x8b, list.wrapping_add(2), &[0x00, 0xa0]);
+        }
+        image.put(0x8b, 0xcc5d, &[0x00, 0xa0]);
+        image.put(0x8c, 0xa000, &[0x01, 0x00, 0xfe, 0x01, 0xfd, 0x10, 0x00]);
+        for palette in [0xbe95, 0xbf2e, 0xbf58, 0xbf82, 0xbfbf, 0xbeae] {
+            image.load(palette, 0x0200);
+        }
         image
     }
 
@@ -422,7 +463,7 @@ mod tests {
         let station = scene.turn.sprites[Drifter::Station].unwrap();
         assert_eq!((station.place.x, station.drift.0), (0x11, 0x100));
         assert_eq!(station.wrap, SpriteWrap::Wraps);
-        let vortex = scene.turn.sprites[Drifter::Vortex].unwrap();
+        let vortex = scene.turn.vortex.unwrap();
         assert_eq!((vortex.drift.0, vortex.wrap), (-0x200, SpriteWrap::RunsOn));
         assert_eq!(scene.label.len(), 2, "the Japanese step is skipped");
         let Keystroke::Letter(letter) = scene.label[0].keystroke else {
@@ -434,6 +475,8 @@ mod tests {
         );
         assert_eq!(scene.label[0].hold.get(), 5);
         assert_eq!(scene.label[1].keystroke, Keystroke::Pause);
+        let piece = scene.looks.vortex[VortexLook::Second].0[0];
+        assert_eq!((piece.x(), piece.y()), (-2, -3));
     }
 
     #[test]

@@ -1495,10 +1495,11 @@ case = "played any-intro-6012 1 1532"
 
 [[fault]]
 name = "played-intro-flight-loses-blanking"
+rule = "screens-flight/FlightBegins"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "types::intro::Blanking::Blanked => types::flight::Visibility::Blanked,"
-after = "types::intro::Blanking::Blanked => types::flight::Visibility::Shown,"
+before = "            stage: Stage::Flight(State::begins()),"
+after = "            stage: Stage::Flight(State { brightness: types::brightness::Brightness::shown(types::brightness::Level::BLACK), ..State::begins() }),"
 case = "played any-intro-6012 1 1532"
 
 [[fault]]
@@ -1512,10 +1513,11 @@ case = "played any-power-on 0 7513"
 
 [[fault]]
 name = "played-boot-intro-flight-loses-blanking"
+rule = "screens-flight/FlightBegins"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "types::intro::Blanking::Blanked => types::flight::Visibility::Blanked,"
-after = "types::intro::Blanking::Blanked => types::flight::Visibility::Shown,"
+before = "            stage: Stage::Flight(State::begins()),"
+after = "            stage: Stage::Flight(State { brightness: types::brightness::Brightness::shown(types::brightness::Level::BLACK), ..State::begins() }),"
 case = "played any-power-on 0 7513"
 
 [[fault]]
@@ -2067,8 +2069,8 @@ name = "sprite-budget-flight-wraps"
 rule = "game-sprite-budget/CappedDrawStopsWhenFull"
 responsibility = "played"
 file = "crates/game/src/production/played/flight/picture.rs"
-before = "            batch.draw_sprites(Placing::Capped, &draw)?;"
-after = "            batch.draw_sprites(Placing::Wrapping, &draw)?;"
+before = "            .draw_sprites(draw.placing(), &pieces)"
+after = "            .draw_sprites(types::sprite_budget::Placing::Wrapping, &pieces)"
 case = "played any-fly-to-ceres 0 802"
 
 [[fault]]

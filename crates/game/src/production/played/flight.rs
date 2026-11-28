@@ -8,14 +8,11 @@
 
 mod picture;
 
-pub use picture::Picture;
+pub use picture::{Fault as PictureFault, publish};
 
 use super::{arrival, frame};
-use screens_flight::{FrameReport, MusicQueue, Rules, step};
-use types::flight::{
-    Angle, Brightness, FadeFrames, FlightSprites, FlightStage, Plane, Scene, State, Zoom,
-};
-use types::{Colour, Pair, ZERO};
+use screens_flight::{FrameReport, MusicQueue, RandomDraws, Rules, new_game, step};
+use types::flight::{FlightStage, Scene, State};
 
 /// How a frame ended: its work finished, with audio's reply as it began, or the frame lagged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,38 +47,25 @@ pub enum Stage {
 pub enum Fault {
     /// The flight handed on. The room owner steps all later frames.
     RoomBegun,
-    /// The flight handed on a brightness the arrival can't hold.
+    /// The flight handed on before it was done.
     HandedOn,
 }
 
 impl Journey {
-    /// Hand the intro's last picture and clock to the flight that owns the next frame.
+    /// Begin the flight (`FlightBegins`) with the intro's clock, once the intro is done.
     #[must_use]
     pub fn after_intro(intro: &super::intro::State, frame: frame::State) -> Option<Self> {
         if intro.intro.stage != types::intro::IntroStage::Done {
             return None;
         }
-        let brightness = intro.intro.brightness;
-        let mut state = start();
-        state.brightness = Brightness {
-            level: types::flight::BrightnessLevel::new(brightness.level.number())?,
-            visibility: match brightness.blanking {
-                types::intro::Blanking::Blanked => types::flight::Visibility::Blanked,
-                types::intro::Blanking::Shown => types::flight::Visibility::Shown,
-            },
-        };
-        Some(Self {
-            stage: Stage::Flight(state),
-            frame,
-            setup_already_drew: false,
-        })
+        Some(Self::start(frame))
     }
 
     /// Begin the flight with the frame owner's State as the scene starts.
     #[must_use]
     pub fn start(frame: frame::State) -> Self {
         Self {
-            stage: Stage::Flight(start()),
+            stage: Stage::Flight(State::begins()),
             frame,
             setup_already_drew: false,
         }
@@ -112,16 +96,18 @@ impl Journey {
         let finishing = frame::finishing(matches!(end, FrameEnd::Finished(_)));
         let (report, drew) = match &mut self.stage {
             Stage::Flight(flight) if flight.stage == FlightStage::Done => {
-                self.stage = Stage::Arrival(
-                    arrival::State::after_flight(flight.brightness).map_err(|_| Fault::HandedOn)?,
-                );
+                self.stage = Stage::Arrival(arrival::State::after_flight(
+                    new_game(flight).ok_or(Fault::HandedOn)?,
+                ));
                 (None, begun)
             }
             Stage::Flight(flight) => {
                 let report = played(flight, end, scene, rules);
-                // A flight frame draws once. Its audio service can overrun before that draw,
-                // so the frame owner accounts for it where the platform finishes the work.
-                let drew = report.is_some() && !std::mem::take(&mut self.setup_already_drew);
+                let draws = report
+                    .as_ref()
+                    .is_some_and(|report| report.random_draws == RandomDraws::One);
+                // The resumed setup's draw is already in the frame State.
+                let drew = draws && !std::mem::take(&mut self.setup_already_drew);
                 (report, drew)
             }
             Stage::Arrival(_) => return Err(Fault::RoomBegun),
@@ -136,24 +122,6 @@ impl Journey {
     }
 }
 
-/// The flight as it starts: yet to be made ready, with everything else empty and the screen
-/// dark.
-#[must_use]
-fn start() -> State {
-    State {
-        stage: FlightStage::Starting,
-        plane: Plane {
-            angle: Angle::SQUARE,
-            zoom: Zoom::NONE,
-            position: Pair { x: ZERO, y: ZERO },
-        },
-        sprites: FlightSprites::default(),
-        flash: Colour::BLACK,
-        brightness: Brightness::DARK,
-        fade_count: FadeFrames::ZERO,
-    }
-}
-
 /// Play one frame of the flight. A lagged frame changes nothing and reports nothing.
 fn played(state: &mut State, frame: FrameEnd, scene: &Scene, rules: Rules) -> Option<FrameReport> {
     let FrameEnd::Finished(music) = frame else {
@@ -164,12 +132,13 @@ fn played(state: &mut State, frame: FrameEnd, scene: &Scene, rules: Rules) -> Op
 
 #[cfg(test)]
 mod tests {
-    use super::{Fault, FrameEnd, Journey, Stage, arrival, played, start};
+    use super::{Fault, FrameEnd, Journey, Stage, State, arrival, played};
     use screens_flight::{MusicQueue, Rules};
     use std::num::NonZeroU16;
+    use types::brightness::Brightness;
     use types::flight::{
-        Angle, Brightness, FlightStage, Keystroke, LabelStep, MusicRequest, RushSpeed, Scene,
-        SceneSetup, SceneTurn, TuneDelay, Zoom,
+        Angle, FlightStage, Keystroke, LabelStep, MusicRequest, RushSpeed, Scene, SceneSetup,
+        SceneTurn, SpriteLooks, TuneDelay, Zoom,
     };
     use types::{Pair, flight::WholePlace};
 
@@ -188,11 +157,17 @@ mod tests {
                 angle: Angle(0),
                 plane: AT,
                 sprites: enum_map::EnumMap::default(),
+                vortex: None,
             },
             label: vec![LabelStep {
                 keystroke: Keystroke::Pause,
                 hold: NonZeroU16::MIN,
             }],
+            looks: SpriteLooks {
+                rushing_stars: types::flight::Look::default(),
+                drifting: enum_map::EnumMap::default(),
+                vortex: enum_map::EnumMap::default(),
+            },
         }
     }
 
@@ -220,12 +195,12 @@ mod tests {
 
     #[test]
     fn a_lagged_frame_changes_nothing() {
-        let mut state = start();
+        let mut state = State::begins();
         assert_eq!(
             played(&mut state, FrameEnd::Lagged, &scene(), Rules::REFERENCE),
             None
         );
-        assert_eq!(state, start());
+        assert_eq!(state, State::begins());
     }
 
     #[test]
