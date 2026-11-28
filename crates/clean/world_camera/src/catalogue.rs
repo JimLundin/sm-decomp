@@ -4,8 +4,8 @@
 //! spec names no toggle. An entry whose values are an input, as `AimingHeight`'s heights are the
 //! room's, or another entry's, as `Settling`'s ease is `ClosedScreens`' push, is `Fixed`: `Rules`
 //! holds nothing of its own to adjust, so a caller changes it through that input or that entry.
-//! `LeadingHer`'s setting is an input too, but the leads each setting gives are in `Rules`, so it
-//! is a `Parameter`.
+//! `LeadingHer`'s setting is `TheLeadSetting`'s, camera state, but the leads each setting gives
+//! are in `Rules`, so it is a `Parameter`.
 
 use types::{Checked, Kind, Switch};
 
@@ -19,6 +19,14 @@ pub enum BehaviourId {
     FollowingHer,
     /// Across, the view aims to keep her a set distance from its left edge.
     LeadingHer,
+    /// She goes backwards while she skids, moonwalks or a push moves her; in her backward leap
+    /// each of those turns it round again.
+    GoingBackwards,
+    /// The lead setting is `Ahead` in every room until a boss sets another; building a room sets
+    /// it back.
+    TheLeadSetting,
+    /// On a frame her motion doesn't run, the camera reads her as it last read her.
+    HeldFrames,
     /// Down, the view aims to keep her a set height below its top edge.
     AimingHeight,
     /// The camera remembers where it last saw her.
@@ -68,7 +76,7 @@ pub struct Behaviour {
 }
 
 /// Every spec entry, in the spec's order.
-pub const CATALOGUE: [Behaviour; 15] = [
+pub const CATALOGUE: [Behaviour; 18] = [
     Behaviour {
         id: BehaviourId::FollowingHer,
         summary: "when she moves, the view moves towards its aim as fast as she moved plus an \
@@ -84,6 +92,30 @@ pub const CATALOGUE: [Behaviour; 15] = [
                   the screen as facing right, or the other way while she goes backwards.",
         kind: Kind::Mechanic,
         switch: Switch::Parameter,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::GoingBackwards,
+        summary: "she goes backwards, travelling against her facing, while she skids, moonwalks \
+                  or a push moves her; in her backward leap each of those turns it round again.",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::TheLeadSetting,
+        summary: "the lead setting is `Ahead` in every room until a boss sets another; building \
+                  a room sets it back.",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::HeldFrames,
+        summary: "on a frame her motion doesn't run, the camera reads her going backwards and \
+                  rising as her motion last left them, and nothing placed her.",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
         checked: Checked::ByVectors,
     },
     Behaviour {

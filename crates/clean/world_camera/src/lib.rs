@@ -20,7 +20,8 @@
 //! and its size across and down, places a
 //! `Camera` with `Camera::initialise` for fresh Samus or `Camera::restore` for retained state,
 //! and steps it once an ordinary following frame with `Camera::step`, reading
-//! `Camera::position`. `Rules::REFERENCE` is the original's tuning; `CATALOGUE` names every
+//! `Camera::position`. A frame it doesn't follow on which a room is built changes the lead
+//! setting with `Camera::change_lead`. `Rules::REFERENCE` is the original's tuning; `CATALOGUE` names every
 //! behaviour.
 #![expect(
     clippy::doc_markdown,
@@ -41,12 +42,14 @@ mod room;
 mod rules;
 
 pub use catalogue::{Behaviour, BehaviourId, CATALOGUE};
-pub use input::{Frame, LeadSetting, Samus};
+pub use input::{
+    Frame, LeadChanges, LeadSetting, Motion, MotionOutputs, Reading, Samus, TurnsRound,
+};
 pub use room::{Heights, Room, RoomError};
 pub use rules::{Leads, Rules};
 
 use axis::{Axis, Line};
-use core::num::Wrapping;
+use core::num;
 use follow::{aim, distance};
 use types::{Fixed, Pair, Parts, Position, VerticalFraction, fixed};
 
@@ -58,14 +61,19 @@ pub struct ViewPosition(pub Pair<Fixed>);
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct RememberedPosition(pub Position);
 
-/// Persistent camera state: the view, the remembered centre, and the next shot's retained
-/// height fraction (Spec: Remembering, RememberedHeightFraction).
+/// Persistent camera state: the five quantities the spec says it remembers.
 ///
-/// It can be checkpointed with serde; all three quantities are saved, and restored without fresh initialization.
+/// They are the view, the remembered centre, the next shot's retained height fraction, the lead
+/// setting and how it last read her (Spec: Remembering, RememberedHeightFraction,
+/// TheLeadSetting, HeldFrames).
 ///
-/// A frame supplies the rest (Spec: §1.3, `Frame`): her motion's outputs (her position, the y a
-/// placement put her at, if any, her facing, whether she goes backwards and whether she rises),
-/// the room, the lead setting and whether time is stopped.
+/// It can be checkpointed with serde; all five are saved, and restored without fresh
+/// initialisation.
+///
+/// A frame supplies the rest (Spec: §1.3, `Frame`): her position and facing, whether her motion
+/// runs and its outputs when it does (the y a placement put her at, if any, the skid, the
+/// moonwalk, the push, the leap and whether she rises), the room, what changes the lead setting
+/// and whether time is stopped.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Camera {
     /// The view's top-left corner in the room.
@@ -74,44 +82,71 @@ pub struct Camera {
     seen: Position,
     /// The receipt weapons read, independent of view motion (Spec: RememberedHeightFraction).
     vertical_fraction: VerticalFraction,
+    /// The lead setting, which the follow across aims with (Spec: TheLeadSetting, LeadingHer).
+    lead: LeadSetting,
+    /// How it read her on the last frame her motion ran (Spec: HeldFrames).
+    last_read: Reading,
 }
 
 impl Camera {
-    /// Restore all persistent state at any allowed values (Spec: RememberedHeightFraction,
-    /// Remembering). Restoring or placing positions does not initialize the receipt.
+    /// Restore all persistent state at any allowed values (Spec: RememberedHeightFraction, Remembering,
+    /// TheLeadSetting, HeldFrames). Restoring or placing positions does not
+    /// initialise the receipt.
     #[must_use]
     pub const fn restore(
         view: ViewPosition,
         remembered: RememberedPosition,
         vertical_fraction: VerticalFraction,
+        lead: LeadSetting,
+        last_read: Reading,
     ) -> Self {
         Self {
             position: view.0,
             seen: remembered.0,
             vertical_fraction,
+            lead,
+            last_read,
         }
     }
 
-    /// Fresh Samus initialization explicitly starts the receipt at zero
-    /// (Spec: RememberedHeightFraction). This is not ordinary view placement.
+    /// Fresh Samus initialisation: the receipt starts at zero, the lead setting at `Ahead`, and
+    /// how it last read her at neither going backwards nor rising (Spec:
+    /// RememberedHeightFraction, TheLeadSetting, HeldFrames). This is not ordinary view placement.
     #[must_use]
-    pub const fn initialise(view: ViewPosition, remembered: RememberedPosition) -> Self {
-        Self::restore(view, remembered, VerticalFraction::ZERO)
+    pub fn initialise(view: ViewPosition, remembered: RememberedPosition) -> Self {
+        Self::restore(
+            view,
+            remembered,
+            VerticalFraction::ZERO,
+            LeadSetting::default(),
+            Reading::default(),
+        )
     }
 
-    /// Place the view without ordinary following, retaining the remembered centre and receipt
-    /// (Spec: RememberedHeightFraction). Other domains decide their own view movement.
+    /// Place the view without ordinary following, retaining the remembered centre, the receipt,
+    /// the lead setting and how it last read her (Spec: RememberedHeightFraction, HeldFrames). Other
+    /// domains decide their own view movement.
     #[must_use]
     pub const fn with_view(mut self, view: ViewPosition) -> Self {
         self.position = view.0;
         self
     }
 
-    /// Replace the remembered centre without initializing the receipt (Spec: Remembering,
+    /// Replace the remembered centre without initialising the receipt (Spec: Remembering,
     /// RememberedHeightFraction).
     #[must_use]
     pub const fn with_remembered(mut self, remembered: RememberedPosition) -> Self {
         self.seen = remembered.0;
+        self
+    }
+
+    /// The camera after a frame's changes to the lead setting (Spec: TheLeadSetting): `Ahead`
+    /// when a room is built, a boss's lead when one sets it, the building first. A frame the
+    /// camera doesn't follow, as the door's passage that builds a room, calls this alone; `step`
+    /// calls it before it follows.
+    #[must_use]
+    pub fn change_lead(mut self, changes: LeadChanges) -> Self {
+        self.lead = changes.applied(self.lead);
         self
     }
 
@@ -134,24 +169,46 @@ impl Camera {
         self.seen
     }
 
+    /// The lead setting (Spec: TheLeadSetting).
+    #[must_use]
+    pub const fn lead(&self) -> LeadSetting {
+        self.lead
+    }
+
+    /// How it read her on the last frame her motion ran (Spec: HeldFrames).
+    #[must_use]
+    pub const fn last_read(&self) -> Reading {
+        self.last_read
+    }
+
     /// The camera after one frame of following her.
     #[must_use]
     pub fn step(self, rules: &Rules, frame: &Frame) -> Self {
+        // Spec: TheLeadSetting. The frame's changes to the lead come before it follows, so
+        // the frame's aim already uses a lead a boss sets.
+        let camera = self.change_lead(frame.lead);
         let her = frame.samus.position;
+        let motion = frame.samus.motion;
+        // Spec: HeldFrames. On a frame her motion runs it reads her from its outputs; on a held
+        // frame, as it last read her, with nothing placing her.
+        let reading = motion.reading(camera.last_read);
         // Spec: Remembering. Before it follows, a placement replaces the pixel part of where it
         // last saw her down with the placed y's, its subpixel part kept.
         let seen = Pair {
-            y: frame.samus.placed.map_or(self.seen.y, |placed| {
-                fixed(Wrapping(placed.0), self.seen.y.sub())
+            y: motion.placed().map_or(camera.seen.y, |placed| {
+                fixed(num::Wrapping(placed.0), camera.seen.y.sub())
             }),
-            ..self.seen
+            ..camera.seen
         };
-        let aim = aim(rules, frame);
+        let aim = aim(rules, frame, camera.lead, reading);
         // Spec: §4. Across first, in the row holding the point 128 px below its top edge before it
         // moves down; then down, in the column holding the point 128 px right of its left edge
         // after it moved across.
-        let x = Line::new(frame, rules, Axis::Across, seen, self.position).follow(aim.x);
-        let across = Pair { x, ..self.position };
+        let x = Line::new(frame, rules, Axis::Across, seen, camera.position).follow(aim.x);
+        let across = Pair {
+            x,
+            ..camera.position
+        };
         let y = Line::new(frame, rules, Axis::Down, seen, across).follow(aim.y);
         // Spec: Remembering. After both axes, where it last saw her becomes her position.
         Self {
@@ -161,6 +218,10 @@ impl Camera {
             // remembering her current centre, without the extra following speed; wrapping borrow
             // leaves the fractional receipt unchanged by room limits or stopped time.
             vertical_fraction: VerticalFraction(distance(her.y, seen.y).sub()),
+            lead: camera.lead,
+            // Spec: HeldFrames. What it read is remembered; on a held frame that is what it last
+            // read, which so stays.
+            last_read: reading,
         }
     }
 }

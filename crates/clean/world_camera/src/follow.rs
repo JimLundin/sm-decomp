@@ -3,7 +3,7 @@
 
 use types::{Fixed, Pair, Parts, Px, below, px};
 
-use crate::input::Frame;
+use crate::input::{Frame, LeadSetting, Reading};
 use crate::rules::Rules;
 
 /// Whether position `a` is before position `b`: bit 15 of a − b, mod 2^16, is set (Spec:
@@ -83,19 +83,20 @@ pub(crate) struct Move {
 }
 
 /// The point the view aims its top-left corner at (Spec: LeadingHer, AimingHeight): across, her
-/// x less the lead the way she travels; down, her y less the room's height for whether she
-/// rises.
-pub(crate) fn aim(rules: &Rules, frame: &Frame) -> Pair<Px> {
+/// x less the lead the `lead` setting gives the way she travels; down, her y less the room's
+/// height for whether she rises. `reading` is how the camera reads her this frame (Spec:
+/// HeldFrames).
+pub(crate) fn aim(rules: &Rules, frame: &Frame, lead: LeadSetting, reading: Reading) -> Pair<Px> {
     let samus = &frame.samus;
     // Going backwards turns the lead round, to the way she travels.
-    let travel = if samus.backwards {
+    let travel = if reading.backwards {
         samus.facing.back()
     } else {
         samus.facing
     };
     Pair {
-        x: samus.position.x.pixel() - rules.lead(frame.lead, travel),
-        y: samus.position.y.pixel() - frame.room.heights.height(samus.rising),
+        x: samus.position.x.pixel() - rules.lead(lead, travel),
+        y: samus.position.y.pixel() - frame.room.heights.height(reading.rising),
     }
 }
 
