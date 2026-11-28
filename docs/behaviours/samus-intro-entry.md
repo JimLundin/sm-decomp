@@ -78,13 +78,18 @@ The domain has one output, **her creation**, on the frame the lend creates her a
 ## Her fresh State
 
 Each owner makes its own State for a newly created Samus from her creation. This domain states
-none of those values.
+none of those values. Where an owner's spec has no entry for it yet, the gap is listed under
+Gaps.
 
 - Appearance: samus-appearance's
   [initialization](samus-appearance.md#16-her-appearance-at-initialization).
-- Shot slots: weapons-projectiles' reset
-  ([Memory a caller holds](weapons-projectiles.md#memory-a-caller-holds)), with zero retained
-  fractions in every slot.
+- Shot slots: a gap for weapons-projectiles. Its reset
+  ([Memory a caller holds](weapons-projectiles.md#memory-a-caller-holds)) keeps the fractions
+  its caller supplies, and its spec states no entry for a newly created Samus (Gaps).
+- History: a gap for samus-intro-turns, whose spec states no entry that takes her previous
+  centre, prior and older pose and cached radii from her creation (Gaps).
+- Her energy before this frame: a gap for samus-appearance, whose initialization doesn't take
+  the creation's energy (Gaps).
 - Motion: a gap for samus-movement, whose spec states her State for a newly created Samus
   nowhere yet: at rest at the place and pose of her creation (Gaps).
 - Health: a gap for samus-health, whose spec states a new file's health nowhere yet: the
@@ -152,3 +157,9 @@ the intro's first frame checks those the record shows.
   zero and her last drawn jump button up.
 - **samus-health, a new file's health:** the file's whole energy with fraction 0, no pending
   loss, no warning and no protection.
+- **weapons-projectiles, a newly created Samus:** every shot slot empty with zero retained
+  fractions, no shot counted and zero cooldown.
+- **samus-intro-turns, a newly created Samus:** her previous centre is where she is made, her
+  prior and older pose are how she stands, and her cached radii are the creation's (zero).
+- **samus-appearance, a newly created Samus:** her energy before this frame is the creation's
+  energy.

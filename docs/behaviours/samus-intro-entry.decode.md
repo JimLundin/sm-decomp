@@ -33,10 +33,10 @@ held through cut 1,650 (movie 2,218), with the creation as each owner's input:
 
 | Owner | Compared at the witness | Its fresh-state source |
 | --- | --- | --- |
-| this domain's creation | centre $0AF6..0AFC, pose $0A1C/$0A1E, selection $09D2, energy $09C2 and previous energy $0A12 | SamusEntersTheIntro |
-| samus-intro-turns | previous centre $0B10..0B16, prior and older pose $0A20..0A26, radii $0AFE/$0B00 | the creation |
-| samus-appearance | clip hold and step $0A94/$0A96, cannon readiness $0AAA | §1.6 initialization |
-| weapons-projectiles | shot count $0CCE, cooldown $0CCC, live slots $0C2C..0C34 | the reset with zero fractions |
+| this domain's creation | centre $0AF6..0AFC, pose $0A1C/$0A1E, selection $09D2 and energy $09C2 | SamusEntersTheIntro |
+| samus-intro-turns | previous centre $0B10..0B16, prior and older pose $0A20..0A26, radii $0AFE/$0B00 | gap (spec's Gaps) |
+| samus-appearance | clip hold and step $0A94/$0A96, cannon readiness $0AAA; previous energy $0A12 | §1.6 initialization; previous energy a gap (spec's Gaps) |
+| weapons-projectiles | shot count $0CCE, cooldown $0CCC, live slots $0C2C..0C34 | gap (spec's Gaps): the reset with zero fractions |
 | samus-movement | horizontal speed $0B46.0B48 with its side from $0A1E and $0B4A, dash $0B42.0B44, vertical speed $0B2E.0B2C, phase ($0B36 = 0 with movement type 0), bounces $0B20 low byte, dashing $0B3C, following the pad ($0B4A = 0), seat $0DBA, jump held $0AF4, push time $18AA | gap (spec's Gaps) |
 | samus-health | protection $18A8 | gap (spec's Gaps) |
 
