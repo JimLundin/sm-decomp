@@ -11,7 +11,10 @@ shot bodies after their movement and appearance update, and B8's current door co
 It reports a stable `ShotSlot` to W1's `EndingShot`; it never moves a shot or changes a door.
 It replaces the missing Ceres-door shot-contact decision in the enemy framework. The framework
 still owns actor selection, invincibility countdown, actor scheduling and other contact kinds.
-[B8](boss-ceres-ridley.md) owns door animation, solidity, sounds and shakes.
+[B8](boss-ceres-ridley.md) owns door animation, solidity, sounds and shakes. For the Ceres
+station's actors, B8 also orders their turns
+([§22](boss-ceres-ridley.md#22-part-6-the-stations-actors-together)) until C1 specifies actor
+scheduling.
 
 The caller supplies a door when that actor is due for contact, with its properties as they stand
 then, including effects of earlier actors. A retained beginning-of-frame processing membership
