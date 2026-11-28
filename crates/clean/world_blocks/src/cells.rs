@@ -195,7 +195,7 @@ pub enum Inside {
 }
 
 impl Tile {
-    /// `PatternCells`: a show's pattern cell writes this cell: it takes the pattern's kind and
+    /// `PatternCells`: a pattern's cell writes this cell: it takes the pattern's kind and
     /// look, and keeps its mark; one that becomes `Block` is a reacting block, whatever it was.
     pub const fn show(&mut self, cell: &PatternCell) {
         self.kind = match cell.becomes {

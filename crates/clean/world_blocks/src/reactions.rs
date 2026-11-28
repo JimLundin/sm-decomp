@@ -4,6 +4,8 @@
 use enum_map::EnumMap;
 use types::{Family, Look, Pair, Picture, Script};
 
+use crate::drawing::Direction;
+
 /// The most frames a wait or a show may last: 32,767 (spec §1, §2).
 pub const MOST_FRAMES: u16 = 0x7FFF;
 
@@ -84,10 +86,11 @@ impl Reaction {
 pub enum Step {
     /// Asks for a sound and goes straight on to the next step.
     Sound(SoundRequest),
-    /// The pattern's cells take their kinds and looks; the reaction waits `frames`.
+    /// The pattern's cells take their kinds and looks, and its lines are drawn; the reaction
+    /// waits `frames`.
     Show {
-        /// The cells it changes, in order.
-        pattern: Vec<PatternCell>,
+        /// Its lines, in order; its cells are theirs, in order.
+        pattern: Vec<PatternLine>,
         /// How long the reaction then waits, 1 to 32,767.
         frames: Frames,
     },
@@ -106,11 +109,23 @@ pub struct SoundRequest {
     pub queue_limit: u16,
 }
 
-/// One cell of a show's pattern (spec §2).
+/// One line of a show's pattern: a row of cells rightward or a column downward from its first cell.
+///
+/// How a pattern splits into lines matters only to what reaches the screen (`LinesInView`,
+/// `OutOfViewEndsTheDraw`), never to the cells' kinds (`PatternCells`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PatternLine {
+    /// Where its first cell is from the reaction's cell; `(0, 0)` is the cell itself.
+    pub offset: Pair<i16>,
+    /// Its way from there.
+    pub direction: Direction,
+    /// Its cells, first cell first.
+    pub cells: Vec<PatternCell>,
+}
+
+/// One cell of a pattern's line: what it becomes and the look it takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PatternCell {
-    /// Where it is from the reaction's cell; `(0, 0)` is the cell itself.
-    pub offset: Pair<i16>,
     /// What the cell becomes.
     pub becomes: Becomes,
     /// The look it takes.

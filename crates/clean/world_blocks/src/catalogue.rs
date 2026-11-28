@@ -39,6 +39,16 @@ pub enum BehaviourId {
     FullPlacesLetHerThrough,
     /// §6 `WhatTheScreenRedraws`.
     WhatTheScreenRedraws,
+    /// The spec entry `LinesInView`.
+    LinesInView,
+    /// The spec entry `OutOfViewEndsTheDraw`.
+    OutOfViewEndsTheDraw,
+    /// The spec entry `QueueLimits`.
+    QueueLimits,
+    /// The spec entry `DrawBuffer`.
+    DrawBuffer,
+    /// The spec entry `ShownAtTheFramesEnd`.
+    ShownAtTheFramesEnd,
     /// §6 `Sounds`.
     Sounds,
 }
@@ -52,7 +62,7 @@ pub struct Behaviour {
     /// What kind of behaviour it is.
     pub kind: Kind,
     /// How it can be adjusted: `Parameter` for an entry whose rule is a row of the `Rules` (§2,
-    /// "The rules' rows"), `Fixed` for every other.
+    /// "The rules' rows") or a drawing limit of them, `Fixed` for every other.
     pub switch: Switch,
     /// Whether vectors check it, or the original only.
     pub checked: Checked,
@@ -189,6 +199,42 @@ pub const CATALOGUE: &[Behaviour] = &[
         id: BehaviourId::WhatTheScreenRedraws,
         summary: "the cells a step writes, in order, for the screen.",
         kind: Kind::Output,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::LinesInView,
+        summary: "a drawn line keeps only its cells near the screen.",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::OutOfViewEndsTheDraw,
+        summary: "a line that isn't drawn ends its step's draw; the step's later lines are \
+                  dropped.",
+        kind: Kind::Quirk,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::QueueLimits,
+        summary: "when many transfers are already queued for the frame's end, a line is dropped.",
+        kind: Kind::Quirk,
+        switch: Switch::Parameter,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::DrawBuffer,
+        summary: "a frame's draws hold at most 64 blocks; a line that would pass them is dropped.",
+        kind: Kind::Quirk,
+        switch: Switch::Parameter,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::ShownAtTheFramesEnd,
+        summary: "the lines a frame draws reach the screen at the frame's end, in the order drawn.",
+        kind: Kind::Timing,
         switch: Switch::Fixed,
         checked: Checked::ByVectors,
     },

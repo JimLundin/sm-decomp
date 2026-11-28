@@ -6,8 +6,9 @@ use std::sync::Arc;
 use types::{Cell, Motion, Point, ScreenKind, Set};
 
 use crate::cells::{Answer, CellKind, Grid, Inside, Mark, ReactingBody, Tile, Tilemap};
+use crate::drawing::{Drawing, View};
 use crate::inputs::{Meeting, OutsideTheRoom, Placement, Request, Run};
-use crate::places::{Place, Places, Running, ScrollReaction, Touched};
+use crate::places::{OtherParts, Place, Places, Running, ScrollReaction, Touched};
 use crate::report::Report;
 use crate::rules::{HoldUntilRun, Rules};
 
@@ -75,8 +76,10 @@ impl State {
 
     /// One frame (spec §7): the requests answered one at a time in the frame's order, each meeting
     /// the cells as the earlier ones left them; then the run, unless `run` says it is paused.
-    /// `moving` is how she moves this frame. Leaves the state as the frame leaves it, its screens
-    /// the camera's to read, and returns what the frame reports.
+    /// `moving` is how she moves this frame. The run draws against `view`, the view the camera
+    /// left the frame before, after the transfers the frame's other parts queue before it, and
+    /// takes their draws at their places, as `others` gives them. Leaves the state as the frame
+    /// leaves it, its screens the camera's to read, and returns what the frame reports.
     ///
     /// # Errors
     /// `OutsideTheRoom`, at the first request whose cell is past the room's edge, which the spec
@@ -88,6 +91,8 @@ impl State {
         requests: &[Request],
         moving: Set<Motion>,
         run: Run,
+        view: View,
+        others: &OtherParts,
     ) -> Result<Report, OutsideTheRoom> {
         let mut report = Report::default();
         for &request in requests {
@@ -104,8 +109,14 @@ impl State {
             }
         }
         if run == Run::Runs {
-            self.places
-                .run(&mut self.tiles, &mut self.screens, &mut report);
+            let drawing = Drawing::new(rules.limits, view, others.transfers_before);
+            self.places.run(
+                &mut self.tiles,
+                &mut self.screens,
+                &mut report,
+                drawing,
+                others,
+            );
         }
         Ok(report)
     }

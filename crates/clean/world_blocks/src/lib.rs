@@ -6,16 +6,19 @@
 //! the rules (`Rules`) say, by the reaction's family, what her touches and the hits ask of its
 //! cell, and by the family a cell marked `Nothing` is met as, what they ask of that. A started
 //! reaction takes one of 40 places (`Places`), and the run steps its script each frame
-//! (`TheScriptsRun`).
+//! (`TheScriptsRun`). A step's show draws its pattern's lines, and which of them reach the screen
+//! is the view's, the queue's and the buffer's (`LinesInView`, `QueueLimits`, `DrawBuffer`).
 //!
 //! A caller holds the `State`. When a room starts it calls `State::start_room` with the room's
 //! placements; each frame it calls `State::step` with `Rules::default()` (or adjusted rules),
 //! the requests in the frame's order (each cell met as `Request::Meets`, with its `Meeting`: she
-//! inside it, her touch, or a hit), how she moves and whether the run runs or is paused, and
-//! reads the `Report` and the state's screens back.
+//! inside it, her touch, or a hit), how she moves, whether the run runs or is paused, the `View`
+//! the camera left and what the other parts queue and draw (`OtherParts`), and reads the
+//! `Report`, the lines drawn included, and the state's screens back.
 
 mod catalogue;
 mod cells;
+mod drawing;
 mod inputs;
 mod places;
 mod reactions;
@@ -27,10 +30,15 @@ pub use catalogue::{Behaviour, BehaviourId, CATALOGUE};
 pub use cells::{
     Answer, CellKind, Grid, Inside, Mark, OtherMetAs, ReactingBody, StandIn, Tile, Tilemap,
 };
+pub use drawing::{Direction, DrawLimits, Line, View};
 pub use inputs::{Meeting, OutsideTheRoom, Placement, Request, Run, ScreenChange};
-pub use places::{PLACE_COUNT, Place, Places, Running, ScrollReaction, Touched};
+pub use places::{
+    OtherDraw, OtherParts, PLACE_COUNT, Place, PlaceNumber, Places, Running, ScrollReaction,
+    Touched,
+};
 pub use reactions::{
-    Becomes, Frames, MOST_FRAMES, PatternCell, Reaction, ReactionName, SoundRequest, Step,
+    Becomes, Frames, MOST_FRAMES, PatternCell, PatternLine, Reaction, ReactionName, SoundRequest,
+    Step,
 };
 pub use report::Report;
 pub use rules::{

@@ -15,10 +15,12 @@ use types::{
     ScreenKind, Script, Set, Way,
 };
 use world_blocks::{
-    Answer, Becomes, Bodies, CATALOGUE, CellKind, Change, FirstStep, Frames, Grid, HitRule,
-    HoldUntilRun, Inside, Mark, Meeting, OtherMetAs, PatternCell, Place, Placement, Places,
-    ReactingBody, Reaction, ReactionName, Report, Request, Row, Rules, Run, Running, ScreenChange,
+    Answer, Becomes, Bodies, CATALOGUE, CellKind, Change, Direction, FirstStep, Frames, Grid,
+    HitRule, HoldUntilRun, Inside, Line, Mark, Meeting, OtherDraw, OtherMetAs, OtherParts,
+    PLACE_COUNT, PatternCell, PatternLine, Place, PlaceNumber, Placement, Places, ReactingBody,
+    Reaction, ReactionName, Report, Request, Row, Rules, Run, Running, ScreenChange,
     ScrollReaction, SoundRequest, StandIn, Start, Starter, State, Step, Tile, TouchRule, Touched,
+    View,
 };
 
 /// A look's picture is written in hex.
@@ -30,7 +32,15 @@ const HEX: u32 = 16;
 #[serde(deny_unknown_fields)]
 struct VectorFile {
     reaction: BTreeMap<String, ReactionRow>,
-    vector: Vec<Vector>,
+    vector: Vec<VectorRow>,
+}
+
+/// A vector of the blocks' frames, or a drawing vector, told apart by its `frames`.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum VectorRow {
+    Blocks(Box<Vector>),
+    Drawing(Box<DrawingVector>),
 }
 
 #[derive(Deserialize)]
@@ -105,6 +115,10 @@ struct RulesRow {
     speed: Option<RuleRow>,
     super_missile: Option<RuleRow>,
     marked_nothing: Option<MarkedNothingRows>,
+    row: Option<u16>,
+    crossing_row: Option<u16>,
+    column: Option<u16>,
+    buffer_blocks: Option<u16>,
 }
 
 /// The rows for the cells marked `Nothing` a vector overrides, by the family they are met as.
@@ -312,6 +326,61 @@ struct StandInRow {
     cell: (u16, u16),
 }
 
+/// A drawing vector: frames of draws, each against its view, and the lines each frame draws.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DrawingVector {
+    id: String,
+    source: String,
+    entries: Vec<String>,
+    rules: Option<RulesRow>,
+    frames: Vec<DrawFrameRow>,
+    after: DrawnFrames,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DrawFrameRow {
+    view: (u16, u16),
+    others: Option<u32>,
+    draws: Vec<DrawRow>,
+}
+
+/// One place's draw in the run: a step's lines, or another part's reaction at its place.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum DrawRow {
+    Step(Vec<LineRow>),
+    Other(OtherDrawRow),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OtherDrawRow {
+    transfers: Option<u32>,
+    lines: Option<Vec<LineRow>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LineRow {
+    at: (u16, u16),
+    way: String,
+    looks: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DrawnFrames {
+    frames: Vec<DrawnRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DrawnRow {
+    drawn: Vec<LineRow>,
+}
+
 /// A key the format says is always `true`: a reader refuses `false`.
 struct True;
 
@@ -344,9 +413,40 @@ fn parse() -> VectorFile {
         .expect("the vector file reads as the format its header gives");
     let mut ids = BTreeSet::new();
     for vector in &file.vector {
-        assert!(ids.insert(&vector.id), "duplicate vector id {}", vector.id);
+        let id = vector.id();
+        assert!(ids.insert(id), "duplicate vector id {id}");
     }
     file
+}
+
+impl VectorRow {
+    fn id(&self) -> &str {
+        match self {
+            Self::Blocks(vector) => &vector.id,
+            Self::Drawing(vector) => &vector.id,
+        }
+    }
+
+    fn source(&self) -> &str {
+        match self {
+            Self::Blocks(vector) => &vector.source,
+            Self::Drawing(vector) => &vector.source,
+        }
+    }
+
+    fn entries(&self) -> &[String] {
+        match self {
+            Self::Blocks(vector) => &vector.entries,
+            Self::Drawing(vector) => &vector.entries,
+        }
+    }
+
+    fn rules(&self) -> Option<&RulesRow> {
+        match self {
+            Self::Blocks(vector) => vector.rules.as_ref(),
+            Self::Drawing(vector) => vector.rules.as_ref(),
+        }
+    }
 }
 
 // The names the format allows.
@@ -512,6 +612,14 @@ fn answer(name: &str) -> Answer {
     }
 }
 
+fn direction(name: &str) -> Direction {
+    match name {
+        "Across" => Direction::Across,
+        "Down" => Direction::Down,
+        other => panic!("unknown line way {other}"),
+    }
+}
+
 fn stand_in(name: &str) -> StandIn {
     match name {
         "Across" => StandIn::Across,
@@ -565,14 +673,19 @@ fn sound(row: &SoundRow) -> SoundRequest {
 fn step(row: &StepRow) -> Step {
     match row {
         StepRow::Sound(row) => Step::Sound(sound(row)),
+        // A show here lists its cells in order; its split into lines is the drawing vectors'
+        // (the file's header), so each cell is a line of its own.
         StepRow::Show(row) => Step::Show {
             pattern: row
                 .show
                 .iter()
-                .map(|(x, y, to, seen)| PatternCell {
+                .map(|(x, y, to, seen)| PatternLine {
                     offset: Pair { x: *x, y: *y },
-                    becomes: becomes(to),
-                    look: look(seen),
+                    direction: Direction::Across,
+                    cells: vec![PatternCell {
+                        becomes: becomes(to),
+                        look: look(seen),
+                    }],
                 })
                 .collect(),
             frames: frames(row.frames),
@@ -699,6 +812,18 @@ fn rules(given: Option<&RulesRow>) -> Rules {
                 row.as_ref(),
                 marked_nothing_act,
             );
+        }
+    }
+    let limits = &mut rules.limits;
+    let given_limits = [
+        (&mut limits.row, given.row),
+        (&mut limits.crossing_row, given.crossing_row),
+        (&mut limits.column, given.column),
+        (&mut limits.buffer_blocks, given.buffer_blocks),
+    ];
+    for (limit, given) in given_limits {
+        if let Some(given) = given {
+            *limit = given;
         }
     }
     rules
@@ -889,6 +1014,7 @@ fn after(reactions: &Reactions, vector: &Vector) -> (State, Report) {
     let report = Report {
         answers: side.answers.iter().flatten().map(|a| answer(a)).collect(),
         written: side.written.iter().flatten().map(|&at| cell(at)).collect(),
+        drawn: Vec::new(),
         sounds: side.sounds.iter().flatten().map(sound).collect(),
     };
     (state, report)
@@ -934,13 +1060,31 @@ fn moving(she: Option<&SheRow>) -> Set<Motion> {
     moving
 }
 
+/// The view the blocks' vectors draw against, which none of them checks: the room's top-left.
+const BLOCKS_VIEW: View = View(Pair { x: 0, y: 0 });
+
+/// What the other parts queue and draw in the blocks' vectors: nothing.
+fn no_others() -> OtherParts {
+    OtherParts {
+        transfers_before: 0,
+        draws: Vec::new(),
+    }
+}
+
 /// Runs one vector's frame through the model: the room's start first if it has placements, then
 /// the frame's step. A vector without a frame is a frame with no requests, whose run isn't
 /// paused.
 fn run_frame(rules: &Rules, state: &mut State, frame: Option<&FrameRow>) -> Report {
     let Some(frame) = frame else {
         return state
-            .step(rules, &[], Set::default(), Run::Runs)
+            .step(
+                rules,
+                &[],
+                Set::default(),
+                Run::Runs,
+                BLOCKS_VIEW,
+                &no_others(),
+            )
             .expect("no request");
     };
     state
@@ -953,8 +1097,182 @@ fn run_frame(rules: &Rules, state: &mut State, frame: Option<&FrameRow>) -> Repo
         Run::Runs
     };
     state
-        .step(rules, &requests, moving(frame.she.as_ref()), run)
+        .step(
+            rules,
+            &requests,
+            moving(frame.she.as_ref()),
+            run,
+            BLOCKS_VIEW,
+            &no_others(),
+        )
         .expect("requests in the room")
+}
+
+// The drawing frames.
+
+/// A drawing vector's looks, by their labels. The labels are invented ("A01", "E22") and lie past
+/// a picture's range, 000 to 3FF (a look, in the spec's Notation), so each label stands for a picture of its own, given
+/// in the order the vector first names it: the drawing entries only carry a line's looks, and
+/// tell two looks apart only by being equal or not, which this keeps.
+type Labels = BTreeMap<String, Look>;
+
+fn labels(vector: &DrawingVector) -> Labels {
+    let drawn = vector.frames.iter().flat_map(|frame| &frame.draws);
+    let given = drawn.flat_map(|draw| match draw {
+        DrawRow::Step(rows) => rows.as_slice(),
+        DrawRow::Other(row) => row.lines.as_deref().unwrap_or_default(),
+    });
+    let expected = vector.after.frames.iter().flat_map(|frame| &frame.drawn);
+    let mut labels = Labels::new();
+    for label in given.chain(expected).flat_map(|row| &row.looks) {
+        let next = u16::try_from(labels.len()).expect("few labels");
+        labels
+            .entry(label.clone())
+            .or_insert_with(|| Look::unflipped(Picture::new(next).expect("a picture")));
+    }
+    labels
+}
+
+fn labelled(labels: &Labels, label: &str) -> Look {
+    labels[label]
+}
+
+fn line(labels: &Labels, row: &LineRow) -> Line {
+    Line {
+        first: cell(row.at),
+        direction: direction(&row.way),
+        looks: row
+            .looks
+            .iter()
+            .map(|seen| labelled(labels, seen))
+            .collect(),
+    }
+}
+
+fn lines(labels: &Labels, rows: &[LineRow]) -> Vec<Line> {
+    rows.iter().map(|row| line(labels, row)).collect()
+}
+
+/// A step's draw as a reaction runs it: a reaction on the room's top-left cell whose only step
+/// is a show of these lines, each from its cell as an offset from there, its cells becoming air;
+/// the reaction's wait runs out in this frame's run.
+fn drawing_reaction(labels: &Labels, rows: &[LineRow]) -> Place {
+    let pattern = rows
+        .iter()
+        .map(|row| PatternLine {
+            offset: Pair {
+                x: i16::try_from(row.at.0).expect("a line's first column within an offset"),
+                y: i16::try_from(row.at.1).expect("a line's first row within an offset"),
+            },
+            direction: direction(&row.way),
+            cells: row
+                .looks
+                .iter()
+                .map(|seen| PatternCell {
+                    becomes: Becomes::Air,
+                    look: labelled(labels, seen),
+                })
+                .collect(),
+        })
+        .collect();
+    let mut reaction = Reaction {
+        name: ReactionName("a drawing vector's step".to_owned()),
+        family: Family::Crumble,
+        whole_look: None,
+        first_wait: Frames::ONE,
+        scripts: enum_map::EnumMap::default(),
+    };
+    reaction.scripts[Script::Broken] = vec![Step::Show {
+        pattern,
+        frames: Frames::ONE,
+    }];
+    Place::Running(Running {
+        reaction: Arc::new(reaction),
+        script: Script::Broken,
+        grows_back_as: None,
+        cell: Pair { x: 0, y: 0 },
+        next: 0,
+        wait: Frames::ONE,
+    })
+}
+
+/// The room's size in cells, reaching every cell of every line a frame draws.
+fn drawing_room_size(frame: &DrawFrameRow) -> Pair<usize> {
+    let step_lines = frame.draws.iter().flat_map(|draw| match draw {
+        DrawRow::Step(rows) => rows.as_slice(),
+        DrawRow::Other(_) => &[],
+    });
+    step_lines.fold(Pair { x: 1, y: 1 }, |size, row| {
+        let length = row.looks.len();
+        let (x, y) = (usize::from(row.at.0), usize::from(row.at.1));
+        let (last_x, last_y) = match direction(&row.way) {
+            Direction::Across => (x.saturating_add(length), y.saturating_add(1)),
+            Direction::Down => (x.saturating_add(1), y.saturating_add(length)),
+        };
+        Pair {
+            x: size.x.max(last_x),
+            y: size.y.max(last_y),
+        }
+    })
+}
+
+/// Runs one drawing frame through the model: each draw at its place in the run's order, from
+/// place 39 down, a step's draw as a running reaction and another part's as its reaction's place
+/// with its draws; then the frame's step, with no requests, against its view.
+fn run_drawing_frame(rules: &Rules, labels: &Labels, frame: &DrawFrameRow) -> Vec<Line> {
+    let mut places = Places::default();
+    let mut others = OtherParts {
+        transfers_before: frame.others.unwrap_or(0),
+        draws: Vec::new(),
+    };
+    for (order, draw) in frame.draws.iter().enumerate() {
+        let number = PLACE_COUNT
+            .checked_sub(order.saturating_add(1))
+            .expect("a draw for each place");
+        places.0[number] = match draw {
+            DrawRow::Step(rows) => drawing_reaction(labels, rows),
+            DrawRow::Other(row) => {
+                others.draws.push(OtherDraw {
+                    place: PlaceNumber::new(number).expect("a place"),
+                    transfers: row.transfers.unwrap_or(0),
+                    lines: lines(labels, row.lines.as_deref().unwrap_or_default()),
+                });
+                Place::OtherPart
+            }
+        };
+    }
+    let size = drawing_room_size(frame);
+    let mut state = State {
+        tiles: Grid::new(vec![vec![plain(); size.x]; size.y]).expect("rows of one length"),
+        places,
+        screens: Grid::new(Vec::new()).expect("no screens"),
+    };
+    let view = View(cell(frame.view));
+    state
+        .step(rules, &[], Set::default(), Run::Runs, view, &others)
+        .expect("no request")
+        .drawn
+}
+
+fn check_drawing(rules: &Rules, vector: &DrawingVector) -> Vec<String> {
+    assert_eq!(
+        vector.frames.len(),
+        vector.after.frames.len(),
+        "{}: one drawn per frame",
+        vector.id
+    );
+    let labels = labels(vector);
+    let mut out = Vec::new();
+    for (number, (frame, expected)) in vector.frames.iter().zip(&vector.after.frames).enumerate() {
+        let drawn = run_drawing_frame(rules, &labels, frame);
+        differ(
+            &format!("frame {number} drawn"),
+            &drawn,
+            &lines(&labels, &expected.drawn),
+            &mut out,
+        );
+    }
+    out
 }
 
 // The comparison.
@@ -1022,17 +1340,18 @@ fn every_vector_passes() {
     let reactions = reactions(&file);
     let mut failures = Vec::new();
     for vector in &file.vector {
-        assert_eq!(
-            vector.source, "constructed",
-            "{}: unknown source",
-            vector.id
-        );
-        for entry in &vector.entries {
-            assert!(known_entry(entry), "{}: unknown entry {entry}", vector.id);
+        let id = vector.id();
+        assert_eq!(vector.source(), "constructed", "{id}: unknown source");
+        for entry in vector.entries() {
+            assert!(known_entry(entry), "{id}: unknown entry {entry}");
         }
-        let differences = check(&rules(vector.rules.as_ref()), &reactions, vector);
+        let rules = rules(vector.rules());
+        let differences = match vector {
+            VectorRow::Blocks(vector) => check(&rules, &reactions, vector),
+            VectorRow::Drawing(vector) => check_drawing(&rules, vector),
+        };
         if !differences.is_empty() {
-            failures.push(format!("{}\n{}", vector.id, differences.join("\n")));
+            failures.push(format!("{id}\n{}", differences.join("\n")));
         }
     }
     assert!(
@@ -1055,7 +1374,7 @@ fn every_entry_checked_by_vectors_has_one() {
             let checked = file
                 .vector
                 .iter()
-                .any(|vector| vector.entries.contains(&name));
+                .any(|vector| vector.entries().contains(&name));
             assert!(checked, "{name} is checked by vectors but none names it");
         }
     }
