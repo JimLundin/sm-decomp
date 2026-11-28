@@ -3,7 +3,7 @@ import os
 import re
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Callable, Iterator, Mapping, Sequence
 
 import pytest
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -170,6 +170,47 @@ def test_full_manifest_uses_the_selectable_runner(
         calls.clear()
         assert check_mutants.run(arguments, ROOT) == 1
         assert calls == [(ROOT, frozen, loaded)], arguments
+
+
+def test_build_shares_the_selectable_build_and_replays_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    raw = (ROOT / MANIFEST).read_bytes()
+    frozen = FrozenInputs(FrozenOrderedDict({ROOT / MANIFEST: raw}))
+    made = Build(ROOT, ROOT / "tools", {})
+    builds: list[Path] = []
+    replays: list[int] = []
+
+    def captured(_root: Path) -> FrozenInputs:
+        return frozen
+
+    def building[V](
+        root: Path,
+        _inputs: FrozenInputs,
+        _loaded: Manifest,
+        use: Callable[[Build, FrozenInputs], V],
+    ) -> V:
+        builds.append(root)
+        return use(made, frozen)
+
+    def replaying(
+        build: Build,
+        _faults: Sequence[Fault],
+        _frozen: FrozenInputs,
+        workers: int,
+    ) -> bool:
+        assert build == made
+        replays.append(workers)
+        return True
+
+    monkeypatch.setattr(check_mutants, "capture", captured)
+    monkeypatch.setattr(check_mutants, "selectable_build", building)
+    monkeypatch.setattr(check_mutants, "replay_selectable", replaying)
+    assert check_mutants.run(("build",), ROOT) == 0
+    assert (builds, replays) == ([ROOT], [])
+    assert check_mutants.run(("selectable",), ROOT) == 0
+    assert builds == [ROOT, ROOT]
+    assert len(replays) == 1
 
 
 def artifact(executable: Path) -> Mapping[str, object]:

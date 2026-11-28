@@ -87,8 +87,9 @@ uv run --locked --project tools check-mutants
 
 CI runs the same full manifest. The checker builds one executable in a private directory.
 Run `uv run --locked --project tools check-mutants validate` to check manifest coverage and source
-anchors without building or running replay. Tree-sitter finds the
-Rust function containing each edit. Every alternative starts with the original
+anchors without building or running replay, and `check-mutants build` to build the selectable
+binary without running replay, which CI does on main pushes to save the faults' build cache.
+Tree-sitter finds the Rust function containing each edit. Every alternative starts with the original
 function body and applies one manifest replacement. Cargo Gamma selects one
 alternative at process startup. The checker counts the fault as killed when the case reports a
 difference, a data failure or a failed checkpoint continuation, or when the replay crashes. It

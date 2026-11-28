@@ -353,8 +353,12 @@ def replay_environment(root: Path) -> FrozenOrderedDict[str, str]:
     return inherited | resolved
 
 
-def run_selectable(root: Path, inputs: FrozenInputs, loaded: Manifest) -> int:
-    started = time.perf_counter()
+def selectable_build[V](
+    root: Path,
+    inputs: FrozenInputs,
+    loaded: Manifest,
+    use: Callable[[Build, FrozenInputs], V],
+) -> V:
     environment = replay_environment(root)
     scratch = root / SELECTABLE
     scratch.mkdir(parents=True, exist_ok=True)
@@ -367,18 +371,37 @@ def run_selectable(root: Path, inputs: FrozenInputs, loaded: Manifest) -> int:
         frozen = capture(tree, scratch_files)
         executable = build_executable(tree, target=scratch / "build")
         print(frozen.check(tree), flush=True)
-        success = replay_selectable(
-            Build(tree, executable, environment),
-            loaded.faults,
-            frozen,
-            len(os.sched_getaffinity(0)),
-        )
+        used = use(Build(tree, executable, environment), frozen)
         print(inputs.check(root), flush=True)
+    return used
+
+
+def run_selectable(root: Path, inputs: FrozenInputs, loaded: Manifest) -> int:
+    started = time.perf_counter()
+
+    def replay(build: Build, frozen: FrozenInputs) -> bool:
+        return replay_selectable(
+            build, loaded.faults, frozen, len(os.sched_getaffinity(0))
+        )
+
+    success = selectable_build(root, inputs, loaded, replay)
     elapsed = time.perf_counter() - started
     print(
         timing(f"selectable faults={len(loaded.faults)}", elapsed), flush=True
     )
     return 0 if success else 1
+
+
+def built(_build: Build, _frozen: FrozenInputs) -> int:
+    return 0
+
+
+def build_selectable(root: Path, inputs: FrozenInputs, loaded: Manifest) -> int:
+    started = time.perf_counter()
+    status = selectable_build(root, inputs, loaded, built)
+    elapsed = time.perf_counter() - started
+    print(timing("selectable build", elapsed), flush=True)
+    return status
 
 
 def parser() -> argparse.ArgumentParser:
@@ -389,6 +412,10 @@ def parser() -> argparse.ArgumentParser:
     commands = made.add_subparsers(dest="command")
     _ = commands.add_parser(
         "selectable", help="run the complete manifest in one selectable build"
+    )
+    _ = commands.add_parser(
+        "build",
+        help="build the selectable replay binary without running replay",
     )
     _ = commands.add_parser(
         "validate",
@@ -421,6 +448,8 @@ def run(arguments: Sequence[str], root: Path) -> int:
     if inputs.files.get(root / MANIFEST) != raw:
         message = "fault manifest changed during validation"
         raise ValueError(message)
+    if parsed.command == "build":
+        return build_selectable(root, inputs, loaded)
     return run_selectable(root, inputs, loaded)
 
 
