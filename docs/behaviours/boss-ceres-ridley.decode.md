@@ -2056,3 +2056,74 @@ The vectors' positions and her places are invented; phases, waits, random number
 turn counts are the record's.
 
 [Bank A0](https://patrickjohnston.org/bank/A0) · [Bank A6](https://patrickjohnston.org/bank/A6)
+
+## Part 7, Ridley's picture, piece by piece
+
+### Sources per entry
+
+| Entry | Native source |
+| --- | --- |
+| PictureOrder | `$A6:A2DC..A2F1` installs the late hook at `$7E:178C` while `$7E:7804` is set. `$A0:884D..88CB` draws the actor layers and then calls the hook. Before the hook is installed, `$A6:A2F2` runs from Ridley's own draw, ahead of the layers. `$A6:DB2A..DBC8` draws the tail and `$A6:DAD8..DB29` the wings at the part opportunity, ahead of the layers. The body is Ridley's extended draw on layer 5. |
+| TailFigures | `$A6:DB2A..DBC8`: the tip's map comes from the tip look, and the links from the three link maps, outer to base, two places each. The art is at `$A6:DC90..DE79`. |
+| TopEdgeClip | `$A6:DC13` and the strict map writer that the tail, the wings and the baby share. A piece is omitted when its projected top Y is outside `[0,224)`. The cursor wraps. |
+| BodyParts | The extended map writer culls each submap by its screen origin in `[-128,384)`. Bank 81's per-piece writer adds the piece's X word to the submap's X with `ADC`, then adds the Y offset with the carry still set, so a 16-bit X overflow moves the piece down one line. A Y outside `[0,256)` is written as `F0h`. |
+| PartPalettes | The part colours word at `$7E:7818`: `0E00h` (palette 7) normally, `0000h` (palette 0) on the hurt half of the flash cycle (`$A6:D4DA..D4F8`). The baby passes palette 0 at `$A6:BF2C`, so its maps' own palette bits stand. The door passes `0400h` (palette 2) at `$A6:A314`. The game's writer ORs the palette into each piece's attribute word. Every imported piece of the tail, wing, body and door maps has palette bits 0, so the OR is the selected palette. The importer must check this (finding for the integrator). |
+| DoorWithHim | `$A6:A2FA..A320`. `$0FEA` (enemy 1 drawn by Ridley) gates the draw. X origin is `$0FBA` plus the word at `$A6:A321 + ($1840 & 3)`. Y origin is `$0FBE`'s low byte. Neither subtracts the camera. The map is `$A6:A329`. `$81:879F` writes the pieces. With an 8-bit Y and its carry, a piece outside `[-32,224)` is parked at X `180h`, Y `E0h`. The writer stops at the table's end. |
+| DoorWithHim, the shifts | The table `dw 0000, FFFC, FFFF, 0003` is read with a byte index, so the words read are `0000`, `FC00`, `FFFC` and `FFFF` for `$1840 & 3` = 0 to 3. `FC00h` is −1,024. The OAM X is nine bits, so it matches 0 on the screen, and the spec states 0. If the sprite rule ever reads X beyond nine bits, this is the place to look. |
+| ColoursWhere | `production/ridley.rs` today: the baby's sets to sprite row 3, colours 1 to 15; the eye's to row 7, colours 12 to 14; the body's to rows 7 and 1, colours 1 to 11; the getaway's to BG row 5, BG row 2 and sprite row 7 from colour 1; the flyby's body to BG row 5 from colour 1. Rows are `data::assets::actors::SpriteRow` (`CERES_DOORS` 7, `RIDLEY_SECOND` 1, `RIDLEY_DOOR` 2, `BABY` 3). The original's baby instruction `$A6:BFE1` writes sprite palette 3, colours 1 to 15 (CGRAM index `$0162`), which matches the row game uses. The other rows are game's current choice, matched by the cached replay's CGRAM comparison. |
+
+### State (the RAM mapping)
+
+Part 7 holds no state of its own. It reads:
+
+| Spec input | RAM |
+| --- | --- |
+| the view | `$0911`, `$0915` (camera X, Y); 0, 0 throughout Ridley's room in the cached rows |
+| the shake's frames left | `$1840` as the picture is drawn. That is after the actors' turns and before the room decrements it, so it equals the record's value at cut N−1 when no turn starts a shake at N |
+| the doors drawn with him | `$0FEA`, with door 1's position at `$0FBA`, `$0FBE` |
+| his look and the baby's | `$0F7A`, `$0F7E`; `$7E:8804`, `$7E:8808`, with the baby's map from the list at `$A6:BF31` |
+| the tail | link places from `$7E:202C`/`$202E`, 20 bytes apart; tip angles `$7E:208E`, `$7E:20A2` |
+| the wings | beat `$7E:780E`, facing `$7E:7820` |
+| the opportunity | `$7E:7804`, `$093F`, `$7E:178C` (as `FightPictureOrder`) |
+
+### The harness (for the integrator)
+
+- Compare: the prepared OAM image (`$7E:0370..058F`) and physical OAM, as the ordinary fight
+  picture's comparison already does. The door's eight entries are compared at their slots.
+- The reference here checked the door's eight entries on every cut of `chain-any-0006-E0B5`
+  where `$0FEA` is set and Ridley is present. It used the spec's rule with frames left from
+  cut N−1 and the imported door map: 1,585 of 1,585 cuts agree. The same with the door held
+  unshaken agrees on 1,553 (it misses the 32 cuts with `$1840 & 3` of 2 or 3).
+- Skipped: the view, which is 0 throughout the room, so `RP-door-view` is constructed. The
+  carry in `BodyParts` is original only: no cached cut has a body part at negative X with a
+  word that overflows.
+- No new masks. The writer of each compared byte is the existing room renderer plus this part's
+  draws.
+
+### Recorded cases
+
+| Vector | Row | Cut | What |
+| --- | --- | ---: | --- |
+| RP-recorded-waiting | `chain-any-0006-E0B5` | 7 | `$7E:7804` 0: baby and door ahead of the layers; baby at 170, 191; door at 16, 127 |
+| RP-recorded-fight | `chain-any-0006-E0B5` | 682 | `$7E:7804` 1: tail at rest at 218, 185, tip 11; wings beat 5, left; door slot 59 |
+| RP-recorded-door-still | `chain-any-0006-E0B5` | 702 | `$1840` 0; door slot 58, after Samus's count changed |
+| RP-recorded-getaway | `chain-any-0006-E0B5` | 1158 | `$093F` 1: no ordinary baby; door late |
+| RP-recorded-door-shift-1 | `chain-any-0006-E0B5` | 1263 | `$1840` 63 at 1262: door X 15 |
+| RP-recorded-door-shift-4 | `chain-any-0006-E0B5` | 1264 | `$1840` 62 at 1263: door X 12 |
+| RP-recorded-released | `chain-any-0006-E0B5` | 1586 | `$093F` 2, `$0FEA` 0: no attached door |
+
+His body look, the baby's look and every figure in these vectors are invented.
+
+### What the integration deletes
+
+`write_ordinary_sprites`, `Picture` and `door_shake` in `production/played/ridley_picture.rs`;
+the tail order, the link figures, the top-edge clip and the palette numbers in
+`exact/ridley_picture.rs`; the shift, park and palette in `exact/ridley_door.rs` (the call to
+the capped writer becomes the `Capped` placing); the culling and parking in
+`exact/extended_sprite.rs`; the palette rows in `production/ridley.rs` (`show_*`,
+`HIS_ROW`, `EYE_FIRST`, `FIRST_SHOWN`) and its `drawing`. What stays in game is writing each
+piece's bytes at the slot the sprite budget gives.
+
+[Bank 81](https://patrickjohnston.org/bank/81) ·
+[Bank A0](https://patrickjohnston.org/bank/A0) ·
+[Bank A6](https://patrickjohnston.org/bank/A6)
