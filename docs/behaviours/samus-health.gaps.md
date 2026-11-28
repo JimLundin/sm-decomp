@@ -21,7 +21,8 @@ This bounded [spec](samus-health.md) does not complete H1.
    skips contact geometry on that check. Other attacks, alternate protection
    sources, stop-time protection behavior, knockback, and what she shows when hit
    remain outside the admitted scope. Escape countdown has its own clock.
-5. Reserves, refill, capacity changes, death and game-over effects remain missing.
+5. Reserves, refills other than the restore of `EnergyRestored`, capacity changes, death
+   and game-over effects remain missing.
    Reaching zero here is only energy arithmetic, not proof of what follows her death.
 6. Warning sound acceptance and resulting audible playback belong to audio. This
    model proves requests and warning state; it does not prove that a request is heard.

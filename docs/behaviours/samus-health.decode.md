@@ -140,6 +140,22 @@ The warning word changes independently of whether the audio queue accepts the re
 Audio library 3 requests 2 (start) and 1 (silence), with a maximum queued count of 6,
 are exact-encoding/audio details, not model codes. No queue acceptance is asserted here.
 
+### EnergyRestored
+
+Source: [Bank 8B](https://patrickjohnston.org/bank/8B), `$8B:CADF..CB04`, the flight to
+Zebes's last cinematic function: it sets forced blank, clears the cinematic RAM, sets game
+state 6 and copies Samus's max health `$09C4` into her health `$09C2`. Nothing else of Health is
+written: the subunit `$0A4C`, the pending loss `$0A4E`/`$0A50`, the warning `$0A6A` and the
+invincibility timer `$18A8` keep their values, and no sound is queued. The copy is a plain store,
+so health above the maximum comes down to it. Its caller is the scene's hand-off, screens-zebes's
+`LandingSiteLoadBegins`, which publishes `RestoreFullEnergy`; the capacity is Run Progress's
+`$09C4`. Health runs no frame during the flight, so the restore is the only Health write between
+cuts 1,005 and 2,123 of `chain-any-0011-DF45`.
+
+After the restore the warning is still 1 (On). The receiving load clears it: `any-zebes-arrival`
+has `$0A6A` 1 at cut 0 and 0 at cut 1, while game state is still 6 (loading). That write is the
+load's, not Health's and not the restore's; this amendment doesn't cover it.
+
 ## RAM mapping
 
 All locations below are WRAM words. Fractions count `1/65536` energy. Warning is
@@ -160,6 +176,15 @@ time-frozen context. These are production admission inputs, not a new owner for
 equipment or time. Other equipment remains Run Progress's responsibility.
 
 ## Witnesses and reference
+
+**EnergyRestored (#1019).** `R-flight-restores` is the pair of cuts 2,122 (before) and 2,123
+(after) of `chain-any-0011-DF45`, with the capacity from `$09C4` (99). The reference model in
+`$TEMP/collab/health-refill-1019-evidence` agrees with all 37 vectors (5 recorded, 32
+constructed, 3 of them Unsupported admissions) and, carried per cut from 1,004 with the restore
+at 2,123, on 1,119 of 1,119 cuts from 1,005 to 2,123 over the six State quantities; a do-nothing
+model agrees on 1,118, all but the restore's cut. The fraction, pending loss and protection a
+restore keeps are 0 in the record, so `C-restore-keeps-fraction`, `C-restore-keeps-protection`
+and `C-restore-above-capacity` are constructed from the source's plain store.
 
 Private evidence is retained under
 `$TEMP/collab/retained-time-479/health-spec-565/`: `observe.py`, `create.py`,
