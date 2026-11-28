@@ -12,8 +12,10 @@ to boosting. Written behaviour first, from the oracle's records over time. Vecto
 **Scope.** Her animation's timing, its sound opportunities (§9), when her cannon may follow
 the selected item (§10), the ordinary dry palette opportunity (§11), her hurt colours and the
 push's poses (§12), her standing picture during the elevator hold and fade (§13), and her
-body's protection flicker during ordinary play in Ceres (§14), and her wall-jump dust in
-the return shaft (§15).
+body's protection flicker during ordinary play in Ceres (§14), her wall-jump dust in
+the return shaft (§15), her ordinary body picture (§16), the push time her drawing reads and her
+body drawn twice in a passage (§17), her clip at a forced recoil and at the elevator's reach
+(§18), the dash her clip reads (§19), and what a touchdown and a new pose bring the dust (§20).
 Her sprite and colours belong to the same domain because the player sees one figure.
 The animation contract covers the step her clip shows, the time left on it, the end of
 a clip (which [samus-movement](samus-movement.md) reads as `AnimationEnds`), whether her spin has
@@ -35,8 +37,10 @@ room effects, Environment, Grapple and the charge and effect owners supply curre
 supply their own palette changes, and video owns delivery of the current palette.
 
 **What it leaves to others**: which pose follows a clip's end (samus-movement, `AnimationEnds`);
-delivery of her picture and tiles (video); body placement and art selection outside §13,
-splashes and other dust (remaining part 2, §7); the poses other domains drive (§7); whether a
+delivery of her picture and tiles (video); which slots her pieces take in the frame's sprite
+table and which are lost when it is full (the sprite budget); where her body falls among the
+room's other sprites (each scene's picture order); her gun's own picture, her echoes, splashes and
+other dust (remaining part 2, §7); the poses other domains drive (§7); whether a
 sound it asks for is heard (the sound domain).
 
 **Notation.** A clip's steps are numbered from 0. "The clip moves on" means it goes to the step
@@ -1140,5 +1144,224 @@ and draw using the raised centre. Subtract the scrolled view and 4 pixels on
 each axis for the sprite's top-left. Room pixel additions and subtractions wrap at
 65,536. The shaft's tilt does not transform dust.
 The dust follows the timer, room effects and overlay, and precedes Samus and the
-mounted vents. The dust drawing opportunity still runs on a turn where protection
+mounted vents. The sprite budget (§16) takes its small sprite as one `Lone` draw; a left edge alone
+hands on no draw. The dust drawing opportunity still runs on a turn where protection
 hides Samus's body. An intervening publication has no fresh placement or aging.
+
+
+## 16. Her ordinary body picture
+
+Outside the elevator's locked drawing (§13), each ordinary room drawing that has her body
+shows her figure (§1.2) at her clip's displayed step. Movement supplies her room centre, the
+camera supplies the layer origin at drawing, and in the rotating elevator room the shaft
+supplies the view carried into the turn (§13). Imported content gives each figure and step its
+picture. Whether a drawing has her body at all is the scene's (§17 and the scene's picture
+order); whether it is drawn on this frame is `ProtectionFlicker` (§14).
+
+| Quantity | Domain type and units | Read by |
+| --- | --- | --- |
+| Her look | her figure (§1.2) and the displayed step of its clip, counted from 0 | `OrdinaryBodyPicture` |
+| Room centre and layer origin | pairs of whole pixels in the room, 0 to 65,535 | `OrdinaryBodyPicture` |
+| Rotating view | absent, or §13's pivot and carried view | `OrdinaryBodyPicture` |
+| Step picture | content: a signed vertical art displacement in whole pixels (positive below her centre), an optional upper map, an optional chest piece and an optional lower map. A map is an ordered list of pieces, each an offset in whole pixels with tile, palette, size, priority and flips. The chest piece is an offset left of and above her centre in whole pixels, with tile, palette, priority and flips, and is always small | `OrdinaryBodyPicture` |
+| Her body pieces | up to three draws in order, each with its placing for the sprite budget: the upper map's pieces (`Wrapping`), the chest piece (`Lone`) and the lower map's pieces (`Wrapping`). Each piece has a screen position in signed whole pixels and its style; a map's piece also has its size, and the chest piece is small | output (the sprite budget, then video) |
+
+The body pieces are no State.
+
+### OrdinaryBodyPicture
+- kind: output.
+- summary: her body shows the picture of her figure's displayed step, its upper half, her chest
+  and its lower half in that order.
+- params: none.
+- switch: Fixed.
+- A drawing of her body, no rotating view → her centre is the room centre less the layer
+  origin on each axis, and the art origin is that centre with the art displacement added to
+  its vertical position [C-body-flat, C-body-halves, C-body-wrap, R-body-fight, R-body-chest]
+- A drawing of her body with a rotating view → her centre is §13's projected room point less
+  the layer origin, and the art origin is that centre with the art displacement added to its
+  vertical position [C-body-rotating, R-body-rotating]
+- Then → the upper map's pieces, each at the art origin plus its offset, as a `Wrapping` draw;
+  then, when the step has a chest piece, that piece at the room centre less the layer origin less
+  the chest offset (left and up), as a `Lone` draw; then the lower map's pieces, each at the art
+  origin plus its offset, as a `Wrapping` draw. A map the step doesn't have adds nothing
+  [C-body-flat, C-body-halves,
+  C-body-chest, R-body-fight, R-body-chest]
+- With a rotating view the chest piece still sits at the unprojected room centre less the layer
+  origin less its offset, while the halves follow the projected centre [C-body-chest-rotating]
+- A look with no picture for its figure or its step → report the missing look at the drawing,
+  with no pieces [C-body-missing-figure, C-body-missing-step]
+- checked: oracle (R-body-fight, R-body-chest, R-body-rotating); constructed (C-body-flat,
+  C-body-halves, C-body-chest, C-body-chest-rotating, C-body-rotating, C-body-wrap,
+  C-body-missing-figure, C-body-missing-step).
+
+Positions are worked in room pixels with subtraction wrapping at 65,536, and a screen position
+is the signed result, -32,768 to 32,767. Each piece keeps its tile, palette, size, priority and
+flips. Drawing reads her step without advancing its hold. The step picture is the same for
+every drawing of that figure and step, so a figure's picture changes only with her step.
+
+**Handing the pieces on.** Her body is up to three draws, handed on in the order above as the
+scene's picture order places her: the upper map as one `Wrapping` draw of its piece count, the
+chest as one `Lone` draw, and the lower map as one `Wrapping` draw of its piece count. A map the
+step doesn't have hands on no draw. The sprite budget gives each piece its slot, or none; this
+domain neither clips nor parks a body piece, so a piece past the screen's edge keeps its
+position and takes its slot like any other. Video writes each piece at its slot: a map's piece
+with the ninth bit of its horizontal position and its size, the chest with only the low 8 bits
+of each axis and the small size.
+
+**Order that matters.** Her look is her figure and step as her frame leaves them (§6), after any
+elevator reach (§18). The rotating view is the one carried into the turn, before the shaft's
+late tilt step (§13).
+
+
+## 17. The push time her drawing reads, and her body in a passage
+
+`ProtectionFlicker` (§14) reads the push time left at the drawing. A frame's hit can give her a
+new push before her drawing, and the frame spends a push frame only after it.
+
+| Quantity | Domain type and units | Read by |
+| --- | --- | --- |
+| The hit's push | frames, 1 to 255, or none: the push this frame's hit gives her (samus-movement §12's push, samus-health's hit) | `PushAtTheDraw` |
+| Push time before her moves | frames, 0 to 255 (samus-movement §12) | `PushAtTheDraw` |
+| Push time at the draw | frames, 0 to 255 | `ProtectionFlicker` |
+| Her held look | her figure and displayed step as a passage holds them | `PassageBody` |
+
+### PushAtTheDraw
+- kind: timing.
+- summary: her drawing reads the push a hit gave her this frame, else the push time she had before
+  her moves.
+- params: none.
+- switch: Fixed.
+- A frame with a hit that pushes her → push time at the draw is the hit's push [R-push-hit,
+  C-push-hit-over-carried]
+- A frame with no hit → push time at the draw is her push time before her moves
+  [R-push-carried, R-push-none]
+- checked: oracle (R-push-hit, R-push-carried, R-push-none); constructed (C-push-hit-over-carried).
+
+### PassageBody
+- kind: output.
+- summary: a passage's drawing of the return shaft shows her held body twice, once through the
+  flicker and once always.
+- params: none.
+- switch: Fixed.
+- A passage frame's shaft drawing → her held look gives one set of body pieces
+  (`OrdinaryBodyPicture`); the drawing has them twice: as her ordinary body, when
+  `ProtectionFlicker` draws it with protection as Health holds it and push time as movement holds
+  it (a passage frame has no hit), and again as her held body, whatever the flicker decides
+  [C-passage-shown, C-passage-hidden]
+- checked: constructed (C-passage-shown, C-passage-hidden); original only for where each set
+  falls among the shaft's sprites, which is the shaft's picture order.
+
+**Order that matters.** Push time at the draw is read after the frame's hit and before the frame
+spends a push frame. In a passage both sets come from the same held look.
+
+
+## 18. Her clip at a forced recoil and at the elevator's reach
+
+Two events outside her own pose choice set her clip: the flyby forcing her recoil pose
+(samus-movement §13, `GetawayStarts`), and the elevator's reach standing her still
+(boss-ceres-ridley's reach, §13 here).
+
+| Quantity | Domain type and units | Read by |
+| --- | --- | --- |
+| Forced recoil | `bool`: samus-movement reports that the flyby's shove starts this frame and selects her recoil pose | `RecoilRestart` |
+| The reach | none, or the side she is to face and whether the reach starts her standing clip or keeps it | `ElevatorReachStance` |
+
+### RecoilRestart
+- kind: mechanic.
+- summary: when the flyby forces her recoil pose, its clip starts at once from its first step.
+- params: none.
+- switch: Fixed.
+- A frame with a forced recoil → the frame plays from her pose after: the clip of that pose is
+  on step 0 with its step-0 hold plus the start slowdown as the time left, then the frame's time
+  runs down as §2 states; her kept action is the action of the pose she started the frame in;
+  the frame has no preparation of her work, so no spin ends this frame [R-recoil-start,
+  C-recoil-slowed, C-recoil-kept]
+- checked: oracle (R-recoil-start); constructed (C-recoil-slowed, C-recoil-kept).
+
+### ElevatorReachStance
+- kind: mechanic.
+- summary: the elevator's reach stands her still facing its side, with her standing clip from its
+  start or as it was.
+- params: none.
+- switch: Fixed.
+- A reach → her figure is the upright still pose facing the reach's side, aim `Forward`, gun
+  stowed, legs together, in the plain sprite [R-reach-stand, C-reach-right, C-reach-kept]
+- A reach that starts her standing clip → her clip is on step 0 with its step-0 hold as the time
+  left, with no slowdown and not run down this frame [R-reach-stand, C-reach-right]
+- A reach that keeps her standing clip → her step and time left stay as they are [C-reach-kept]
+- No reach → nothing changes [C-reach-none]
+- checked: oracle (R-reach-stand); constructed (C-reach-right, C-reach-kept, C-reach-none).
+
+**Order that matters.** The reach comes after her own frame (§6) and before her drawing, so the
+drawing that frame shows the standing figure (§13, §16). Samus-movement takes that same upright
+still pose for her.
+
+
+## 19. The dash her clip reads
+
+§1.3's dash is one value a frame. Samus-movement reports three facts of her moves: whether she
+is dashing after them, whether a dash began and whether one was lost.
+
+### DashFromMoves
+- kind: mechanic.
+- summary: the dash her clip reads follows first from whether she is dashing after her moves.
+- params: none.
+- switch: Fixed.
+- Not dashing after her moves, a dash lost → stopped, whether or not one began [C-dash-stopped,
+  C-dash-began-stopped]
+- Not dashing after her moves, no dash lost → off [C-dash-off, C-dash-began-off]
+- Dashing after her moves → began and lost, began, lost or on, as a dash began and a dash was
+  lost [C-dash-began-and-lost, C-dash-began, C-dash-lost, C-dash-on]
+- checked: constructed (C-dash-stopped, C-dash-began-stopped, C-dash-off, C-dash-began-off,
+  C-dash-began-and-lost, C-dash-began, C-dash-lost, C-dash-on).
+
+A run into a wall that begins her dash leaves her not dashing after her moves, so it is stopped
+and the clip holds its own pace.
+
+
+## 20. What a touchdown and a new pose bring the dust
+
+The dust of §15 reads one arrival a frame. Samus-movement reports the pose change her frame
+accepts, her centre as the frame leaves her and its touchdown graphics opportunity (its §6); the
+room says whether its air is dry.
+
+| Quantity | Domain type and units | Read by |
+| --- | --- | --- |
+| Her moves | none while the pad or a passage holds her; else the frame's accepted pose change (optional), her centre in whole room pixels, and whether the frame has a touchdown graphics opportunity | `DustArrives`, `TouchdownAtmosphere` |
+| The room's air | dry, or another atmosphere | `TouchdownAtmosphere` |
+| Landing atmosphere cleared | the figure she takes, reported when a dry touchdown clears her landing atmosphere | output (the room's atmosphere) |
+
+### DustArrives
+- kind: mechanic.
+- summary: a new wall-jumping pose raises the dust ahead of a touchdown that frame.
+- params: none.
+- switch: Fixed.
+- Her moves with a pose change to a wall-jumping pose → the arrival is a wall jump with that
+  pose's facing, her centre as the frame leaves her and that pose's vertical half-size from her
+  body content, whatever the touchdown [R-dust-arrival-wall, C-dust-arrival-both]
+- Else her moves with a touchdown graphics opportunity → the arrival is a dry touchdown
+  [R-dust-arrival-touchdown]
+- Else her moves → no arrival [C-dust-arrival-none]
+- No moves (the pad holds her) → the dust is kept as it was, with no placement, as on a cut with
+  no new ordinary drawing (§15) [C-dust-arrival-held]
+- checked: oracle (R-dust-arrival-wall, R-dust-arrival-touchdown); constructed
+  (C-dust-arrival-both, C-dust-arrival-none, C-dust-arrival-held).
+
+### TouchdownAtmosphere
+- kind: output.
+- summary: a touchdown in a dry room clears her landing atmosphere.
+- params: none.
+- switch: Fixed.
+- A touchdown graphics opportunity in a dry room → report the landing atmosphere cleared, with
+  the figure she takes [R-touchdown-dry, C-touchdown-dry]
+- A touchdown graphics opportunity in any other air → report it unsupported at the touchdown
+  [C-touchdown-other-air]
+- No touchdown graphics opportunity → report nothing [C-touchdown-none]
+- checked: oracle (R-touchdown-dry); constructed (C-touchdown-dry, C-touchdown-other-air,
+  C-touchdown-none).
+
+Clearing the landing atmosphere discards the wall-jump dust (§15) with the rest of it.
+
+**Order that matters.** The arrival is worked out from her frame's report before the dust
+advances (§15). The touchdown's report goes out on the frame of the touchdown, with the figure
+she takes that frame.

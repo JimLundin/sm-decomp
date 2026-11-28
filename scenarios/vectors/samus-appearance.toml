@@ -2766,3 +2766,461 @@ before = {}
 inputs = { arrival = "WallJump", centre = [2, 65533], facing = "Right", half_height = 7, view = [65528, 65534] }
 after = { centre = [65532, 2], look = "First", visits_left = 2 }
 placement = { left = 0, top = 0, look = "First" }
+
+# Ordinary body picture (spec §16). A look is [figure, displayed step]; a figure is
+# "BODY ACTION FACING AIM", then "Drawn", "Striding" and a sprite as in [[vector]]'s pose.
+# art lists the invented step pictures the vector's content has, each with its look,
+# displacement (signed whole pixels, positive below her centre), and optional upper, chest and
+# lower. A map piece is [x, y, tile, palette, size, priority, flip_x, flip_y], its offset from
+# the art origin. The chest is { left, up, tile, palette, priority, flip_x, flip_y }, its
+# offset left of and above her centre. centre and camera are room pixels; rotating (optional)
+# is { pivot, view = [diagonal, cross] }, the view carried into the turn. draws is the
+# picture: each draw's placing ("Wrapping" or "Lone") and its pieces in screen pixels, a chest
+# piece with size "Small". missing = true reports the missing look with no draws. The
+# recorded cases carry the record's centre, camera, pivot and view; their single invented
+# piece per map sits at offset 0, so its position is the record's art origin, and the
+# displacement and the chest offset are the ones the record's own positions imply.
+
+[[body_picture]]
+id = "C-body-flat"
+source = "constructed"
+entries = ["OrdinaryBodyPicture"]
+look = ["Upright Running Right Forward", 1]
+centre = [120, 300]
+camera = [16, 200]
+art = [{ look = ["Upright Running Right Forward", 1], displacement = -3, upper = [[-8, -16, 1, 4, "Large", 2, false, false], [0, -16, 2, 4, "Small", 2, true, false]], lower = [[-8, 0, 3, 4, "Large", 2, false, false]] }]
+draws = [
+    { placing = "Wrapping", pieces = [[96, 81, 1, 4, "Large", 2, false, false], [104, 81, 2, 4, "Small", 2, true, false]] },
+    { placing = "Wrapping", pieces = [[96, 97, 3, 4, "Large", 2, false, false]] },
+]
+
+[[body_picture]]
+id = "C-body-halves"
+source = "constructed"
+entries = ["OrdinaryBodyPicture"]
+look = ["Upright Spinning Left Forward", 4]
+centre = [40, 60]
+camera = [0, 0]
+art = [{ look = ["Upright Spinning Left Forward", 4], displacement = 5, lower = [[-4, -4, 9, 2, "Small", 1, false, true]] }]
+draws = [{ placing = "Wrapping", pieces = [[36, 61, 9, 2, "Small", 1, false, true]] }]
+
+[[body_picture]]
+id = "C-body-chest"
+source = "constructed"
+entries = ["OrdinaryBodyPicture"]
+look = ["Upright Still Screen Forward", 0]
+centre = [128, 40]
+camera = [0, 20]
+art = [{ look = ["Upright Still Screen Forward", 0], displacement = -8, upper = [[-8, -24, 5, 4, "Large", 3, false, false]], chest = { left = 7, up = 17, tile = 33, palette = 4, priority = 3, flip_x = false, flip_y = false }, lower = [[-8, -8, 6, 4, "Large", 3, false, false]] }]
+draws = [
+    { placing = "Wrapping", pieces = [[120, -12, 5, 4, "Large", 3, false, false]] },
+    { placing = "Lone", pieces = [[121, 3, 33, 4, "Small", 3, false, false]] },
+    { placing = "Wrapping", pieces = [[120, 4, 6, 4, "Large", 3, false, false]] },
+]
+
+[[body_picture]]
+id = "C-body-chest-rotating"
+source = "constructed"
+entries = ["OrdinaryBodyPicture"]
+look = ["Upright Still Screen Forward", 0]
+centre = [140, 80]
+camera = [0, 0]
+rotating = { pivot = [128, 100], view = [240, 32] }
+art = [{ look = ["Upright Still Screen Forward", 0], displacement = -8, upper = [[-8, -24, 5, 4, "Large", 3, false, false]], chest = { left = 7, up = 17, tile = 33, palette = 4, priority = 3, flip_x = true, flip_y = false }, lower = [[-8, -8, 6, 4, "Large", 3, false, false]] }]
+draws = [
+    { placing = "Wrapping", pieces = [[133, 52, 5, 4, "Large", 3, false, false]] },
+    { placing = "Lone", pieces = [[133, 63, 33, 4, "Small", 3, true, false]] },
+    { placing = "Wrapping", pieces = [[133, 68, 6, 4, "Large", 3, false, false]] },
+]
+
+[[body_picture]]
+id = "C-body-rotating"
+source = "constructed"
+entries = ["OrdinaryBodyPicture"]
+look = ["Upright Running Left DownForward", 2]
+centre = [60, 900]
+camera = [0, 860]
+rotating = { pivot = [128, 1008], view = [250, -13] }
+art = [{ look = ["Upright Running Left DownForward", 2], displacement = 2, upper = [[-8, -16, 1, 0, "Large", 0, false, false]], lower = [[-8, 0, 2, 0, "Small", 1, true, true]] }]
+draws = [
+    { placing = "Wrapping", pieces = [[47, 33, 1, 0, "Large", 0, false, false]] },
+    { placing = "Wrapping", pieces = [[47, 49, 2, 0, "Small", 1, true, true]] },
+]
+
+[[body_picture]]
+id = "C-body-wrap"
+source = "constructed"
+entries = ["OrdinaryBodyPicture"]
+look = ["Upright Jumping Right Forward Striding", 0]
+centre = [5, 10]
+camera = [65530, 65500]
+art = [{ look = ["Upright Jumping Right Forward Striding", 0], displacement = 0, upper = [[-16, -8, 7, 1, "Large", 2, false, false]] }]
+draws = [{ placing = "Wrapping", pieces = [[-5, 38, 7, 1, "Large", 2, false, false]] }]
+
+[[body_picture]]
+id = "C-body-missing-figure"
+source = "constructed"
+entries = ["OrdinaryBodyPicture"]
+look = ["Upright Running Left Forward", 0]
+centre = [100, 100]
+camera = [0, 0]
+art = [{ look = ["Upright Running Right Forward", 0], displacement = 0, upper = [[0, 0, 1, 0, "Small", 0, false, false]] }]
+missing = true
+
+[[body_picture]]
+id = "C-body-missing-step"
+source = "constructed"
+entries = ["OrdinaryBodyPicture"]
+look = ["Upright Running Right Forward", 2]
+centre = [100, 100]
+camera = [0, 0]
+art = [
+    { look = ["Upright Running Right Forward", 0], displacement = 0, upper = [[0, 0, 1, 0, "Small", 0, false, false]] },
+    { look = ["Upright Running Right Forward", 1], displacement = 0, upper = [[0, 0, 2, 0, "Small", 0, false, false]] },
+]
+missing = true
+
+[[body_picture]]
+id = "R-body-fight"
+source = "chain-any-0006-E0B5:609"
+entries = ["OrdinaryBodyPicture"]
+look = ["Upright Recoiling Right Forward", 0]
+centre = [216, 187]
+camera = [0, 0]
+art = [{ look = ["Upright Recoiling Right Forward", 0], displacement = -6, upper = [[0, 0, 1, 0, "Large", 2, false, false]], lower = [[0, 0, 2, 0, "Large", 2, false, false]] }]
+draws = [
+    { placing = "Wrapping", pieces = [[216, 181, 1, 0, "Large", 2, false, false]] },
+    { placing = "Wrapping", pieces = [[216, 181, 2, 0, "Large", 2, false, false]] },
+]
+
+[[body_picture]]
+id = "R-body-chest"
+source = "chain-any-0001-DF45:0"
+entries = ["OrdinaryBodyPicture"]
+look = ["Upright Still Screen Forward", 0]
+centre = [128, 0]
+camera = [0, 0]
+art = [{ look = ["Upright Still Screen Forward", 0], displacement = -8, upper = [[0, 0, 1, 0, "Large", 2, false, false]], chest = { left = 7, up = 17, tile = 2, palette = 0, priority = 2, flip_x = false, flip_y = false }, lower = [[0, 0, 3, 0, "Large", 2, false, false]] }]
+draws = [
+    { placing = "Wrapping", pieces = [[128, -8, 1, 0, "Large", 2, false, false]] },
+    { placing = "Lone", pieces = [[121, -17, 2, 0, "Small", 2, false, false]] },
+    { placing = "Wrapping", pieces = [[128, -8, 3, 0, "Large", 2, false, false]] },
+]
+
+[[body_picture]]
+id = "R-body-rotating"
+source = "chain-any-0011-DF45:160"
+entries = ["OrdinaryBodyPicture"]
+look = ["Upright Running Left DownForward", 2]
+centre = [155, 75]
+camera = [0, 0]
+rotating = { pivot = [128, 1008], view = [255, 18] }
+art = [{ look = ["Upright Running Left DownForward", 2], displacement = -6, upper = [[0, 0, 1, 0, "Large", 2, false, false]], lower = [[0, 0, 2, 0, "Large", 2, false, false]] }]
+draws = [
+    { placing = "Wrapping", pieces = [[219, 75, 1, 0, "Large", 2, false, false]] },
+    { placing = "Wrapping", pieces = [[219, 75, 2, 0, "Large", 2, false, false]] },
+]
+
+# The push time her drawing reads (spec §17, PushAtTheDraw). start is her push time as the
+# frame starts, in frames; hit (optional) the push this frame's hit gives; at_draw the push
+# time the drawing reads.
+
+[[push_at_draw]]
+id = "R-push-hit"
+source = "chain-any-0006-E0B5:609"
+entries = ["PushAtTheDraw"]
+start = 0
+hit = 5
+at_draw = 5
+
+[[push_at_draw]]
+id = "R-push-carried"
+source = "chain-any-0006-E0B5:613"
+entries = ["PushAtTheDraw"]
+start = 1
+at_draw = 1
+
+[[push_at_draw]]
+id = "R-push-none"
+source = "chain-any-0006-E0B5:614"
+entries = ["PushAtTheDraw"]
+start = 0
+at_draw = 0
+
+[[push_at_draw]]
+id = "C-push-hit-over-carried"
+source = "constructed"
+entries = ["PushAtTheDraw"]
+start = 3
+hit = 5
+at_draw = 5
+
+# Her body in a passage's shaft drawing (spec §17, PassageBody). protection and push are as
+# the passage holds them (frames), parity the finished frames' parity; ordinary and held say
+# whether each set of body pieces is in the drawing.
+
+[[passage_body]]
+id = "C-passage-shown"
+source = "constructed"
+entries = ["PassageBody"]
+protection = 12
+push = 0
+parity = "Even"
+ordinary = true
+held = true
+
+[[passage_body]]
+id = "C-passage-hidden"
+source = "constructed"
+entries = ["PassageBody"]
+protection = 12
+push = 0
+parity = "Odd"
+ordinary = false
+held = true
+
+# Her clip at a forced recoil (spec §18, RecoilRestart). figure and figure_after as in
+# [[body_picture]]; before is her step, time left and kept action; hold is the step-0 hold of
+# the clip of figure_after (invented; with the slowdown it is 2 or more, so the step shows
+# past this frame); start_slowdown frames; after is her step, time left and kept action, and
+# spin_ends whether a spin end is asked for this frame.
+
+[[recoil_restart]]
+id = "R-recoil-start"
+source = "chain-any-0006-E0B5:1263"
+entries = ["RecoilRestart"]
+figure = "Upright Jumping Right Forward Striding"
+figure_after = "Upright Recoiling Right Forward"
+before = { step = 1, left = 1, kept = "Jumping" }
+hold = 2
+start_slowdown = 0
+after = { step = 0, left = 1, kept = "Jumping" }
+spin_ends = false
+
+[[recoil_restart]]
+id = "C-recoil-slowed"
+source = "constructed"
+entries = ["RecoilRestart"]
+figure = "Upright Running Left Forward"
+figure_after = "Upright Recoiling Left Forward"
+before = { step = 3, left = 5, kept = "Running" }
+hold = 2
+start_slowdown = 3
+after = { step = 0, left = 4, kept = "Running" }
+spin_ends = false
+
+[[recoil_restart]]
+id = "C-recoil-kept"
+source = "constructed"
+entries = ["RecoilRestart"]
+figure = "Upright Spinning Left Forward"
+figure_after = "Upright Recoiling Left Forward"
+before = { step = 6, left = 2, kept = "Still" }
+hold = 7
+start_slowdown = 0
+after = { step = 0, left = 6, kept = "Spinning" }
+spin_ends = false
+
+# The elevator's reach (spec §18, ElevatorReachStance). reach is absent, or { side, clip }
+# with clip "Starts" or "Keeps"; hold is the step-0 hold of the standing clip (invented).
+
+[[elevator_reach]]
+id = "R-reach-stand"
+source = "chain-any-0011-DF45:164"
+entries = ["ElevatorReachStance"]
+figure = "Upright Running Left Forward"
+before = { step = 3, left = 1 }
+reach = { side = "Left", clip = "Starts" }
+hold = 10
+figure_after = "Upright Still Left Forward"
+after = { step = 0, left = 10 }
+
+[[elevator_reach]]
+id = "C-reach-right"
+source = "constructed"
+entries = ["ElevatorReachStance"]
+figure = "Upright Jumping Right Forward Striding"
+before = { step = 2, left = 7 }
+reach = { side = "Right", clip = "Starts" }
+hold = 4
+figure_after = "Upright Still Right Forward"
+after = { step = 0, left = 4 }
+
+[[elevator_reach]]
+id = "C-reach-kept"
+source = "constructed"
+entries = ["ElevatorReachStance"]
+figure = "Upright Still Left Forward"
+before = { step = 2, left = 3 }
+reach = { side = "Left", clip = "Keeps" }
+hold = 9
+figure_after = "Upright Still Left Forward"
+after = { step = 2, left = 3 }
+
+[[elevator_reach]]
+id = "C-reach-none"
+source = "constructed"
+entries = ["ElevatorReachStance"]
+figure = "Upright Running Right Forward"
+before = { step = 1, left = 3 }
+hold = 9
+figure_after = "Upright Running Right Forward"
+after = { step = 1, left = 3 }
+
+# The dash her clip reads (spec §19, DashFromMoves): movement's three reports and the dash.
+
+[[dash_from_moves]]
+id = "C-dash-stopped"
+source = "constructed"
+entries = ["DashFromMoves"]
+dashing_after_moves = false
+began = false
+lost = true
+dash = "Stopped"
+
+[[dash_from_moves]]
+id = "C-dash-began-stopped"
+source = "constructed"
+entries = ["DashFromMoves"]
+dashing_after_moves = false
+began = true
+lost = true
+dash = "Stopped"
+
+[[dash_from_moves]]
+id = "C-dash-off"
+source = "constructed"
+entries = ["DashFromMoves"]
+dashing_after_moves = false
+began = false
+lost = false
+dash = "Off"
+
+[[dash_from_moves]]
+id = "C-dash-began-off"
+source = "constructed"
+entries = ["DashFromMoves"]
+dashing_after_moves = false
+began = true
+lost = false
+dash = "Off"
+
+[[dash_from_moves]]
+id = "C-dash-began-and-lost"
+source = "constructed"
+entries = ["DashFromMoves"]
+dashing_after_moves = true
+began = true
+lost = true
+dash = "BeganAndLost"
+
+[[dash_from_moves]]
+id = "C-dash-began"
+source = "constructed"
+entries = ["DashFromMoves"]
+dashing_after_moves = true
+began = true
+lost = false
+dash = "Began"
+
+[[dash_from_moves]]
+id = "C-dash-lost"
+source = "constructed"
+entries = ["DashFromMoves"]
+dashing_after_moves = true
+began = false
+lost = true
+dash = "Lost"
+
+[[dash_from_moves]]
+id = "C-dash-on"
+source = "constructed"
+entries = ["DashFromMoves"]
+dashing_after_moves = true
+began = false
+lost = false
+dash = "On"
+
+# What her moves bring the dust (spec §20, DustArrives). moves is absent while the pad holds
+# her, else { pose_change (optional figure), centre, touchdown }; half_heights gives the
+# invented vertical half-size of each figure's body. arrival is "None", "DryTouchdown",
+# "Skipped" (no fresh dust drawing) or { WallJump = { facing, centre, half_height } }.
+
+[[dust_arrival]]
+id = "R-dust-arrival-wall"
+source = "chain-any-0011-DF45:10"
+entries = ["DustArrives"]
+moves = { pose_change = "Upright WallJumping Left Forward", centre = [204, 598], touchdown = false }
+half_heights = [["Upright WallJumping Left Forward", 19]]
+arrival = { WallJump = { facing = "Left", centre = [204, 598], half_height = 19 } }
+
+[[dust_arrival]]
+id = "R-dust-arrival-touchdown"
+source = "chain-any-0011-DF45:45"
+entries = ["DustArrives"]
+moves = { pose_change = "Upright Landing(Jump) Left Forward", centre = [163, 475], touchdown = true }
+half_heights = [["Upright Landing(Jump) Left Forward", 20]]
+arrival = "DryTouchdown"
+
+[[dust_arrival]]
+id = "C-dust-arrival-both"
+source = "constructed"
+entries = ["DustArrives"]
+moves = { pose_change = "Upright WallJumping Right Forward", centre = [70, 300], touchdown = true }
+half_heights = [["Upright WallJumping Right Forward", 13]]
+arrival = { WallJump = { facing = "Right", centre = [70, 300], half_height = 13 } }
+
+[[dust_arrival]]
+id = "C-dust-arrival-none"
+source = "constructed"
+entries = ["DustArrives"]
+moves = { pose_change = "Upright Spinning Left Forward", centre = [70, 300], touchdown = false }
+half_heights = [["Upright Spinning Left Forward", 13]]
+arrival = "None"
+
+[[dust_arrival]]
+id = "C-dust-arrival-held"
+source = "constructed"
+entries = ["DustArrives"]
+half_heights = []
+arrival = "Skipped"
+
+# A touchdown's report (spec §20, TouchdownAtmosphere). touchdown whether the frame has the
+# touchdown graphics opportunity; air "Dry" or "Other"; figure the figure she takes; report
+# "None", "Unsupported" or { Cleared = figure }.
+
+[[touchdown_atmosphere]]
+id = "R-touchdown-dry"
+source = "chain-any-0011-DF45:45"
+entries = ["TouchdownAtmosphere"]
+touchdown = true
+air = "Dry"
+figure = "Upright Landing(Jump) Left Forward"
+report = { Cleared = "Upright Landing(Jump) Left Forward" }
+
+[[touchdown_atmosphere]]
+id = "C-touchdown-dry"
+source = "constructed"
+entries = ["TouchdownAtmosphere"]
+touchdown = true
+air = "Dry"
+figure = "Crouched Still Right Forward"
+report = { Cleared = "Crouched Still Right Forward" }
+
+[[touchdown_atmosphere]]
+id = "C-touchdown-other-air"
+source = "constructed"
+entries = ["TouchdownAtmosphere"]
+touchdown = true
+air = "Other"
+figure = "Crouched Still Right Forward"
+report = "Unsupported"
+
+[[touchdown_atmosphere]]
+id = "C-touchdown-none"
+source = "constructed"
+entries = ["TouchdownAtmosphere"]
+touchdown = false
+air = "Dry"
+figure = "Upright Running Right Forward"
+report = "None"
