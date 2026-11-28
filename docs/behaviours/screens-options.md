@@ -152,10 +152,10 @@ file's settings.
 - `Choosing`, a finished frame, B just pressed → `Returning` [C-b-returns].
 - The same, no B, A or Start just pressed, asking for `Selected`: on start game, a file that
   begins with the intro, the escape or the arrival at Ceres → `Leaving`, keeping how it begins
-  [R-start-game, C-escape-file, C-ceres-file]; a file that goes straight on in play → `PlayContinues` at once
-  [C-resumes-play]; on English or Japanese text → the language switched, the cursor on start
-  game [C-language, C-language-back]; on the controller or special settings → `DissolvingOut`
-  with block size 0 [R-up-then-a, C-controls].
+  [R-start-game, C-escape-file, C-ceres-file]; a file that goes straight on in play →
+  `PlayContinues` at once [C-resumes-play]; on English or Japanese text → the language
+  switched, the cursor on start game [C-language, C-language-back]; on the controller or
+  special settings → `DissolvingOut` with block size 0 [R-up-then-a, C-controls].
 - `Choosing`, none of these → no change [C-other-buttons].
 - checked: oracle (R-up-then-a, R-start-game); original only for the others.
 
