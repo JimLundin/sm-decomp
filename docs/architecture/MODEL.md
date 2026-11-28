@@ -255,20 +255,24 @@ code is organised.
 
 ## 2. Layers
 
-The layers separate decisions, their receipts, exact encoding and ordering. They are the clean
-domain crates plus concrete `game::production` recipes:
+The layers separate decisions, their receipts, exact encoding and the wiring that carries them out.
+They are the clean domain crates plus concrete `game::production` recipes:
 
 | Responsibility | Holds | May name | Never names |
 | --- | --- | --- | --- |
-| `data` / `import` | typed content and reference values; ROM layout at import edge | content formats | live gameplay State |
+| `data` / `import` | typed content and reference values; ROM layout at import edge | content formats | live gameplay State, rules |
 | clean models | named domain rules and complete State | domain types, rules, intents | addresses, OAM bytes, video register layouts |
-| production | complete model owners, checked content, concrete execution recipes | clean States, typed inputs and outputs | oracle records, expected outcomes, verifier case IDs |
-| exact encoding | bytes from actual output intents | intents and encoding formats | gameplay decisions |
+| production | complete model owners, checked content, recipes that carry out the order a clean model's schedule gives | clean States, typed inputs and outputs | oracle records, expected outcomes, verifier case IDs, orders, waits, counts or values no spec defines |
+| exact encoding | bytes from actual output intents | intents and encoding formats | gameplay decisions, draw order, queue or slot overflow |
 | runtime | downstream composition and presentation | immutable display/audio outputs | writable production State |
 
-`model` decides, `exact` encodes, and production orders selected actual calls. There is no
-gameplay dispatcher outside the recipes: a missing ordering, clock or consumer rule is an
-explicit unsupported dependency, not a service reconstructed outside the clean room.
+Models decide, including frame, actor and draw order. `exact` encodes byte layout, and game
+carries out orders and values that a spec defines. Whatever changes what the player sees or
+hears, or when, is behaviour and comes through a clean round; whatever only lays out bytes in the
+console's memory is encoding. Integrator and engineer lanes write only wiring in game: they step
+clean models, convert types and plumb I/O. A missing order, clock or consumer rule is an explicit
+unsupported dependency and a spec gap. Code moved from `verify` or `import` into `game`,
+`runtime` or `data` takes the same behaviour or encoding call; `data` holds content and formats.
 
 ## 3. Behaviours are named, catalogued and switchable
 
@@ -295,7 +299,8 @@ the observer's `docs/behaviours/<domain>.decode.md`, which implementers never se
 - **Timing** covers slowdown and loading time.
 - **Output** covers what a step reports beyond its quantities, for its caller to act on (the
   cells she touched, where the camera follows her from). **Encoding** covers the encoder's
-  quirks.
+  byte layout. An overflow or a drop, such as a sprite past the table's end, is a Quirk in the
+  catalogue of the model that owns it.
 
 **Switches are Fixed unless there is a named use.** Every Toggle is a second code path that
 needs its own tests. Other entries stay Fixed until a consumer asks for them: a Map Rando

@@ -63,8 +63,9 @@ A scoped entry does not imply boot, general actor dispatch, room loading or CPU 
 `game` owns production admission, carried clean State and advancement; `verify` owns input
 admission, observations and comparison; `tools` owns CLI selection. Independent capture stays
 in `oracle`/`oracle_record`. [The crate table](../../crates/README.md) lists dependencies.
-Concrete production recipes use existing clean entries. Domain traits answer environment
-queries; they cannot supply a second gameplay dispatcher. `Canonical` supplies codecs.
+Concrete production recipes call existing clean entries in the order a clean schedule gives.
+Domain traits answer environment queries; they cannot supply a second gameplay dispatcher.
+`Canonical` supplies codecs.
 
 ### 4.1 Crates
 
@@ -107,8 +108,9 @@ ROM-imported bank and the authenticated room origin. Both identities are checked
 ## 6. The Tick
 
 Production carries admitted State over the whole case. Frame cases compare declared cuts;
-native audio cases compare transport milestones. Concrete recipes order actual clean calls
-and pass outputs to selected consumers. A selected producer cannot be overridden by a tape.
+native audio cases compare transport milestones. Concrete recipes make actual clean calls in the
+order a clean schedule gives and pass outputs to selected consumers. A selected producer cannot
+be overridden by a tape.
 Every changing dependency comes from production or an independently admitted source with a
 limited claim. Expected next-state changes cannot manufacture requests, contacts or timing.
 

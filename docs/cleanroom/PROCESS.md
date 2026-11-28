@@ -251,7 +251,8 @@ and belongs to the lane that integrates that owner. The two loop files, the orde
 (`crates/verify/src/replay/played.rs`), take a few lines from each owner's lane: its State field,
 its faults, and its call in the order. So does the played tests' shared fixture
 (`production/played/tests.rs`), with the field's starting value; each owner's tests are in its
-own module. The root settles the order of those lines at landing.
+own module. Each owner's call goes where a clean schedule's spec puts it, and the root resolves
+only line conflicts at landing.
 Independent lanes run side by side even when they touch a few of the same lines, such as a
 workflow step or a manifest entry (Jim, 2026-11-28). Each lane's brief names what the others
 touch, and the root resolves those conflicts at landing. A lane stacks on another's branch only
