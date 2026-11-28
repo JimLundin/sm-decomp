@@ -697,9 +697,9 @@ the camera brings the cell into view again.
 - A kept line `Down` → drawn only while the transfers waiting are at most `column`; it adds 2
   [C-queue-column, C-queue-adjusted-crossing-column]
 - The transfers waiting, when a line is weighed → the other parts' transfers before the run, then
-  every higher place's transfers and blocks in this run, the other parts' included, then the lines
-  its own step or its own part's reaction drew before it [C-queue-ends-draw,
-  C-others-draw-in-place-order]
+  every higher place's transfers in this run, the other parts' included; then, at another part's
+  place, the transfers it queues there other than its lines; then the lines drawn before it at its
+  own place [C-queue-ends-draw, C-others-draw-in-place-order]
 - checked: constructed (the records never come near a limit).
 
 ### DrawBuffer
@@ -710,9 +710,9 @@ the camera brings the cell into view again.
 - Each frame's run starts with no blocks drawn [C-buffer-per-frame]
 - A kept line of `n` cells → drawn only if `n` is at most `buffer_blocks` less the blocks drawn
   before it in this run; it adds `n` [C-buffer-full, C-buffer-adjusted]
-- The blocks drawn before a line → every higher place's transfers and blocks in this run, the
-  other parts' included, then the lines its own step or its own part's reaction drew before it
-  [C-buffer-full, C-others-draw-in-place-order]
+- The blocks drawn before a line → the blocks of every higher place's lines in this run, the other
+  parts' included, then of the lines drawn before it at its own place [C-buffer-full,
+  C-others-draw-in-place-order]
 - checked: constructed (the records never come near the limit).
 
 ### ShownAtTheFramesEnd
@@ -761,8 +761,9 @@ the camera brings the cell into view again.
   order; another part's reaction takes its place in that order: first the transfers it queues
   there other than its lines, then its lines, each weighed as a step's line is (`LinesInView`,
   `OutOfViewEndsTheDraw`, `QueueLimits`, `DrawBuffer`), its kept lines drawn at that place. The
-  queue and the buffer weigh each line after the other parts' transfers before the run and every
-  higher place's transfers and blocks (`QueueLimits`, `DrawBuffer`).
+  queue weighs each line after the other parts' transfers before the run and every higher place's
+  transfers (`QueueLimits`); the buffer weighs it after every higher place's blocks
+  (`DrawBuffer`).
 
 ## 8. Out of scope, and who supplies it
 
