@@ -12,13 +12,14 @@
 # first in front, as [drawing, x, y, colours] with x and y in whole pixels. The fixture's
 # colours are Sky for the sky and Bursts for every track unless scene.colours names them.
 # A drawing is large, small, backdrop-1, backdrop-2 or a burst identity.
-# Output light names the colour effect the step asks to start.
+# Output effects lists the colour effect requests in order: ["stop"] stops every running
+# effect, ["start", effect] starts that effect.
 # scene.pieces gives invented pieces, in piece order, as [column offset, row offset] for
 # the named drawings. The other drawings have no pieces in the fixture. After field pieces
 # lists, in draw order, each draw with pieces as [drawing, places]. Each place is
 # [column, row] in whole pixels for a shown piece, or "hidden".
 # begin = true starts from the State BeginStationExplosion gives; its before table is empty.
-# The setup cut's events go out in the order setup, palette, light, music.
+# The setup cut's events go out in the order setup, palette, effects, music.
 # output.refused is true when the step is refused. A refused step's after table is the
 # State before the step.
 # WaitingForMusic reads music_busy after audio service. Set it explicitly in those cases.
@@ -240,7 +241,7 @@ source = "constructed"
 entries = ["StationPictureArrives", "SceneStartsDark", "NavigationLightStarts", "SceneDrawOrder"]
 before = { "stage" = "Pending", "dark" = 0 }
 after = { "stage" = "WaitingForMusic", "level" = 0, "fade" = 1, "pose" = [0, 256, -44, -112], "age" = 2, "view" = "Station", "sky" = [80.5, 128.0625, 0], "draws" = [["large", 80, 159, "Sky"], ["small", 128, 96, "Sky"], ["backdrop-1", 112, 87, "Sky"]] }
-output = { "setup" = "TestStation", "palette" = "VioletPulse", "music" = [["Stop", 8], ["Ceres", 8], ["ZebesFlight", 14]], "light" = "AmberBlink" }
+output = { "setup" = "TestStation", "palette" = "VioletPulse", "music" = [["Stop", 8], ["Ceres", 8], ["ZebesFlight", 14]], "effects" = [["stop"], ["start", "AmberBlink"]] }
 scene = { "art" = "TestStation", "palette" = "VioletPulse", "light" = "AmberBlink" }
 
 [[vector]]
@@ -333,7 +334,7 @@ source = "recorded"
 entries = ["StationPictureArrives", "SceneStartsDark", "NavigationLightStarts", "SceneDrawOrder"]
 before = { "stage" = "Pending", "dark" = 0 }
 after = { "stage" = "WaitingForMusic", "level" = 0, "fade" = 1, "pose" = [0, 256, -44, -112], "age" = 2, "view" = "Station", "sky" = [80.5, 128.0625, 0], "draws" = [["large", 80, 159, "Sky"], ["small", 128, 96, "Sky"], ["backdrop-1", 112, 87, "Sky"]] }
-output = { "setup" = "StationArt", "palette" = "SpacePalette", "music" = [["Stop", 8], ["Ceres", 8], ["ZebesFlight", 14]], "light" = "NavigationLight" }
+output = { "setup" = "StationArt", "palette" = "SpacePalette", "music" = [["Stop", 8], ["Ceres", 8], ["ZebesFlight", 14]], "effects" = [["stop"], ["start", "NavigationLight"]] }
 
 [[vector]]
 id = "R-backdrop-turn"
@@ -366,8 +367,9 @@ id = "C-draws"
 source = "constructed"
 entries = ["SceneDrawOrder", "StationBursts"]
 before = { "stage" = "Departing", "level" = 15, "view" = "Gunship", "pose" = [100, 200, 0, 0], "age" = 500, "sky" = [300.75, 10.5, 0], "bursts" = [["final-1", 3, 100.5, 120.25, 1], ["middle-1", 0, -3.75, 30.0, 1], ["last-2", -5, 90.0, 100.0, 0]] }
-after = { "age" = 501, "sky" = [301.0, 10.53125, 1], "bursts" = [["final-1", 4, 100.75, 120.1875, 1], ["middle-1", 1, -3.5, 29.9375, 1], ["last-2", -4, 90.25, 99.9375, 0]], "draws" = [["large", 301, 159, "Sky"], ["final-1", 100, 120, "Bursts"], ["middle-1", -4, 29, "Bursts"], ["small", 10, 96, "Sky"], ["backdrop-2", 112, 87, "Sky"]] }
+after = { "age" = 501, "sky" = [301.0, 10.53125, 1], "bursts" = [["final-1", 4, 100.75, 120.1875, 1], ["middle-1", 1, -3.5, 29.9375, 1], ["last-2", -4, 90.25, 99.9375, 0]], "draws" = [["large", 301, 159, "Sky"], ["final-1", 100, 120, "Bursts"], ["middle-1", -4, 29, "Bursts"], ["small", 10, 96, "Sky"], ["backdrop-2", 112, 87, "Sky"]], "pieces" = [["large", [[39, 159]]]] }
 output = {  }
+scene = { "pieces" = { "large" = [[250, 0]] } }
 
 [[vector]]
 id = "C-complete-holds"
@@ -382,9 +384,9 @@ id = "C-hidden-pieces"
 source = "constructed"
 entries = ["SceneDrawOrder"]
 before = { "stage" = "Station", "level" = 15, "view" = "Station", "pose" = [0, 300, 0, 0], "age" = 9, "sky" = [10, 20, 1] }
-after = { "age" = 10, "draws" = [["large", 10, 159, "Sky"], ["small", 20, 96, "Sky"], ["backdrop-1", 112, 87, "Sky"]], "pieces" = [["large", [[502, 223], "hidden"]], ["backdrop-1", ["hidden", [102, -32], [0, 87]]]] }
+after = { "age" = 10, "draws" = [["large", 10, 159, "Sky"], ["small", 20, 96, "Sky"], ["backdrop-1", 112, 87, "Sky"]], "pieces" = [["large", [[502, 223], "hidden"]], ["backdrop-1", ["hidden", [102, -32], [312, 87]]]] }
 output = {  }
-scene = { "pieces" = { "large" = [[-20, 64], [0, 65]], "backdrop-1" = [[400, -120], [-10, -119], [400, 0]] } }
+scene = { "pieces" = { "large" = [[-20, 64], [0, 65]], "backdrop-1" = [[200, -120], [-10, -119], [200, 0]] } }
 
 [[vector]]
 id = "C-origin-refused"
