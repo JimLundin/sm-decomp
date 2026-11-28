@@ -15,18 +15,6 @@ use boss_ceres_ridley::{
 };
 use world_doors::Palette;
 
-impl station::State {
-    /// Ridley's drawing as the frame leaves him, with the doors he draws; none outside his
-    /// room. It is produced for drawing, which this loop doesn't compare.
-    #[must_use]
-    pub fn ridley_drawing(&self) -> Option<ridley::Drawing> {
-        let doors: Vec<_> = self.doors().copied().collect();
-        self.ridley
-            .as_ref()
-            .map(|ridley| ridley::drawing(ridley, &doors))
-    }
-}
-
 /// One run of Ridley, the baby in his hold, his tail reading her in a frame of play. His
 /// fight's music and his roar are produced for audio along with his tail swish, the frame's hit
 /// for her energy and her motion, and the shake he starts for the room's quake. In flight he
@@ -125,6 +113,12 @@ pub(super) fn show(
             let backdrop = run.backdrop.ok_or_else(missing)?;
             ridley::show_getaway(colours, backdrop.colours, palette);
         }
+        RidleyColours::FlybyBody => match run.getaway.map(|getaway| getaway.view) {
+            Some(GetawayView::Flyby { body_colours, .. }) => {
+                ridley::show_flyby(&body_colours, palette);
+            }
+            _ => return Err(missing()),
+        },
     }
     Ok(())
 }

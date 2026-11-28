@@ -3,12 +3,9 @@
 
 pub mod art;
 pub mod direct_dma;
-pub mod extended_sprite;
 pub mod landing_load;
 pub mod oam;
-pub mod ridley_door;
 pub mod ridley_flyby;
-pub mod ridley_picture;
 pub mod ridley_ribs;
 pub mod ridley_warning;
 pub mod save_files;

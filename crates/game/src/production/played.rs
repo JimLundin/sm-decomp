@@ -476,6 +476,7 @@ impl State {
             (draw_shake, shaken.actors_asked),
             content,
         )?;
+        enemies.shake_ridley(shaken.actors_asked);
         let shaft_sound_offer = self.shaft_outputs(enemies.shaft_actors, &doors.report, passing)?;
 
         self.prepare_play_tiles(uploads, content, camera.position());

@@ -15,6 +15,7 @@ use boss_ceres_ridley::{
     RidleyColours, RidleyRun, RidleyTurn, RoomActor, ShownColours, Stage, StationActors,
     StationProgress, Vent, VentTurn, WarningTurn,
 };
+use enemy_interactions::actor::{ActorClock, Participation};
 use types::ceres_warning::WarningState;
 use types::{Hit, Pair, Parts as _};
 use world_doors::Palette;
@@ -35,6 +36,8 @@ pub struct State {
     pub escape_shaft: Option<shaft::EscapeShaft>,
     /// Ceres Ridley and the baby, in his room.
     pub ridley: Option<CeresRidley>,
+    /// Ridley's turns and his own shake, as the enemy framework counts them (C1).
+    pub ridley_clock: ActorClock,
     /// The warning phase and glow while Ridley's room carries them.
     pub warning: Option<WarningState>,
     /// The Ceres station's stage, which his placing sets.
@@ -76,6 +79,8 @@ pub(super) struct Enemies {
     pub(super) frame: Option<ActorsFrame>,
     /// Ridley's run; none outside his room.
     pub(super) ridley: Option<RidleyRun>,
+    /// His enemy framework clock after his turn has counted; none if he didn't run.
+    pub(super) ridley_clock: Option<ActorClock>,
     pub(super) warning: Option<warning::Output>,
     /// The vents after their run, if the room ran its enemies.
     pub(super) vents: Option<Vec<Vent>>,
@@ -102,6 +107,14 @@ impl Enemies {
         self.contact
     }
 
+    /// The quake's request for the actors' shake refreshes Ridley's clock, after his body's
+    /// draw has spent it.
+    pub(super) fn shake_ridley(&mut self, actors_asked: bool) {
+        if let Some(clock) = self.ridley_clock.as_mut().filter(|_| actors_asked) {
+            clock.refresh(Participation::Ran);
+        }
+    }
+
     /// A flyby turn's requests, which take effect after her moves.
     pub(super) fn flyby(&self) -> Option<FlybyRequests> {
         self.frame.as_ref().and_then(|frame| frame.flyby)
@@ -113,6 +126,7 @@ impl Enemies {
             actors: None,
             frame: None,
             ridley: None,
+            ridley_clock: None,
             warning: None,
             vents: None,
             contact: None,
@@ -238,6 +252,9 @@ impl State {
         } else if let Some(run) = enemies.ridley {
             self.ridley = Some(run.ridley);
         }
+        if let Some(clock) = enemies.ridley_clock {
+            self.ridley_clock = clock;
+        }
         if let Some(shaft) = enemies.shaft.take() {
             self.escape_shaft = Some(shaft);
         }
@@ -271,6 +288,7 @@ impl State {
             self.cleared = 0;
             self.vents = placed.vents;
             self.ridley = placed.ridley.map(|placing| placing.ridley);
+            self.ridley_clock = ActorClock::default();
             self.warning = None;
         }
         self.pad_and_cover = pad_and_cover;
@@ -418,8 +436,14 @@ impl super::State {
             room_loading::door_goal(colours, &content.rooms.actors, &mut palette.goal)
                 .map_err(Fault::Load)?;
         }
+        let ridley_clock = turns.ridley.map(|_| {
+            let mut clock = station.ridley_clock;
+            clock.advance(Participation::Ran);
+            clock
+        });
         Ok(Enemies {
             ridley: turns.ridley,
+            ridley_clock,
             warning: turns.warning,
             vents: Some(turns.vents),
             lights: turns.lights,
@@ -637,7 +661,7 @@ impl OwnTurns for Turns<'_> {
             content,
             self.state.frame,
             matches!(self.running, Running::Play(_)) && self.passing.work_begun,
-            &self.state.palette,
+            (self.state.passage.doors, &self.state.palette),
         ) {
             Ok(output) => {
                 let turn = WarningTurn {
@@ -755,6 +779,7 @@ impl super::State {
             ridley::flyby_after_moves(requests, &picture, &mut quake, &mut palette);
         }
         let offsets = super::quake::update(&mut quake)?;
+        enemies.shake_ridley(offsets.actors_asked);
         self.station.ran(&mut enemies);
         self.palette = palette;
         self.quake = canonical::model::Model(quake);
