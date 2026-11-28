@@ -14,11 +14,10 @@ needs a live owner. The existing battery image codec already represents the thre
 records, both checksum copies and the remaining bytes.
 
 **Reads.** Boot requests the cartridge check and startup read. For each frame
-of work of file select: its stage and load step as the frame begins, the cursor,
-whether A or Start was just pressed as it began, and the file chosen after it.
-For each frame of work of the options menu: the settings after it. From the
-flight to Ceres: the frame of work it hands on to the arrival with, the
-arrival's first. Options supplies changes to
+of work of file select: its stage and load step as the frame begins, and the
+file it reports chosen in that frame, if any. For each frame of work of the
+options menu: the settings after it. From the flight to Ceres: its last frame
+of work, the one that hands on to the arrival. Options supplies changes to
 settings and controls. At an automatic save, the scene gives the restart point
 and the live owners supply equipment and persistent progress, current energy and
 ammunition, the selected weapon, settings and controls, explored maps, and play time.
@@ -55,11 +54,11 @@ Cells: quantities and readers at the save boundary.
 | working profile | `PlayerProfile` with retained profile values, carried from the last successful read or current run | BootFiles, MenuFiles, ChooseFile |
 | file read result | `ReadResult`, copied `EncodedRun` plus either a decoded run or empty with the default location | BootFiles, MenuFiles, ChooseFile, output at the exact boundary |
 | inspected menu | a completed `MenuFiles` result for this cartridge session | ChooseFile |
-| restart point | `RestartPoint` with a destination, an area and an unsigned 16-bit station number | ChooseFile, WriteFile, options and the next scene |
+| restart point | `RestartPoint` with a destination (`Intro`, `CeresArrival`, `ZebesFlight`, `InPlay`, or an unrecognized value), an area and an unsigned 16-bit station number | ChooseFile, WriteFile, options and the next scene |
 | demo count | `DemoCount`, three or four sets | the title screen |
 | pending choice | optional selected slot and prior working profile, with the selection words published | ChooseFile |
 | pending write | optional selected slot and the new pair, with the captured payload published | WriteFile, output |
-| how the file begins | `FileBegins` of the started run: with the intro, with the escape, or at the arrival at Ceres; none when the destination is unrecognized | output (the options menu) |
+| how the file begins | optional `FileBegins`, the same shared type the options menu reads in `OptionsBegins` and `OptionsLeave`: `Intro`, `Escape`, `CeresArrival` or `InPlay`; none when the destination is unrecognized | output (the options menu) |
 
 State can be carried, inspected and restored, including the pending actions.
 No write updates a different slot, the spare check words or the retained
@@ -236,47 +235,47 @@ pending save. The platform owns finer staging progress within each milestone.
   inspects the three slots as `MenuFiles` states, before file select reads which
   slots hold a file at its end [R-inspect-load, C-inspect-on-fourth].
 - A frame of work at any other step → no inspection [C-inspect-on-fourth].
-- checked: oracle (R-inspect-load). Damaged and valid slots are constructed.
+- checked: oracle (R-inspect-load), though the movie's slots are already empty, so
+  only the constructed vector tells an inspection from none.
 
 ### ChoiceRecorded
 
 - kind: mechanic
-- summary: the frame of work that chooses a file records the choice, then loads the file.
+- summary: the frame of work in which file select reports a file chosen records the choice, then
+  loads the file.
 - params: none
 - switch: fixed
-- File select `Choosing` with the cursor on a slot, A or Start just pressed as the
-  frame of work began, no file action pending → that frame of work records the
-  choice (`SelectionWritten`), then loads the file (`ChoiceLoaded`). Its end has
-  the active slot, the selection words and the ready run
-  [R-choice-timing, C-choice-made].
-- The cursor on copy, clear or exit, or neither A nor Start pressed → no choice
-  [C-choice-not-a-slot, C-choice-without-press].
-- checked: oracle (R-choice-timing). The other slots and items are constructed.
+- File select reports a slot chosen in a frame of work, no file action pending → that frame of
+  work records the choice (`SelectionWritten`), then loads the file (`ChoiceLoaded`). Its end has
+  the active slot, the selection words and the ready run [R-choice-timing, C-choice-made].
+- A frame of work of file select with no file chosen in it → no choice [C-choice-none].
+- checked: oracle (R-choice-timing). The other slots are constructed.
 
 ### SettingsFollowMenu
 
 - kind: mechanic
-- summary: the run keeps the settings the options menu shows.
+- summary: the run keeps the settings the options menu shows, so the next save holds them.
 - params: none
 - switch: fixed
-- A frame of work of the options menu, a run started → the run's settings and the
-  working profile's settings become the menu's settings after it: Japanese text,
-  weapon reset and moonwalk [R-settings-carried, C-settings-follow].
+- A frame of work of the options menu, a run started → the run's settings become the menu's
+  settings after it: Japanese text, weapon reset and moonwalk. The next save captures them
+  [R-settings-carried, C-settings-follow, C-settings-saved].
 - No run started → no change [C-settings-no-run].
 - checked: oracle (R-settings-carried). Other settings are constructed.
 
 ### ArrivalSaves
 
 - kind: mechanic
-- summary: the arrival at Ceres saves the run in its first frame of work.
+- summary: the flight's last frame of work, which hands on to the arrival at Ceres, saves the run.
 - params: none
 - switch: fixed
-- The frame of work the flight hands on to the arrival with → it captures the
-  run as `WriteFile` states for the trip to Ceres, publishes the payload
-  (`PayloadWritten`), then the checks (`ChecksWritten`)
-  [R-arrival-timing, C-arrival-saves].
-- A later frame of work of the arrival → no save [C-arrival-saves].
-- checked: oracle (R-arrival-timing). Other slots are constructed.
+- The flight's frame of work that hands on to the arrival → it captures the run as `WriteFile`
+  states for the trip to Ceres, publishes the payload (`PayloadWritten`), then the checks
+  (`ChecksWritten`) [R-arrival-timing, C-arrival-saves].
+- A frame of work of the arrival → no save [C-arrival-saves].
+- The arrival begun other than by the flight's hand-on (a file that begins at the arrival at
+  Ceres) → no save [C-arrival-from-file].
+- checked: oracle (R-arrival-timing). Other slots and the arrival from a file are constructed.
 
 ### StartRoute
 
@@ -284,14 +283,14 @@ pending save. The platform owns finer staging progress within each milestone.
 - summary: the saved restart point decides how the chosen file begins after the options menu.
 - params: none
 - switch: fixed
-- The run started, its destination `Intro` → the file begins with the intro
-  [R-route-intro, C-route-intro].
-- Destination `ZebesFlight` → it begins with the escape from the space station
-  [C-route-escape].
-- Destination `CeresArrival` → it begins with the arrival at Ceres
-  [C-route-ceres].
-- An unrecognized destination → the file cannot be started, and the options menu
-  does not begin [C-route-unknown].
+- The run started, its destination `Intro` → `FileBegins::Intro`, with the intro
+  [R-route-intro, C-route-intro, C-select-fresh].
+- Destination `ZebesFlight` → `Escape`, with the escape from the space station [C-route-escape].
+- Destination `CeresArrival` → `CeresArrival`, at the arrival at Ceres [C-route-ceres].
+- Destination `InPlay`, a file saved in normal play → `InPlay`, which starts play at once,
+  without the options menu's fade [C-route-play].
+- An unrecognized destination → none. What the options menu does then is its own
+  (screens-options `OptionsBegins`) [C-route-unknown].
 - checked: oracle (R-route-intro). The other routes are constructed.
 
 ## Order that matters
@@ -319,6 +318,5 @@ the Landing Site and reads the live map for that area. The cartridge still
 holds the restart point for the flight.
 
 Within one frame of work, the inspection comes before file select reads which
-slots hold a file. The choice reads the press as the frame begins, and the
-selection is on the cartridge before the load. The settings follow the options'
+slots hold a file. The selection is on the cartridge before the load. The settings follow the options'
 step. The arrival's payload is on the cartridge before its checks.

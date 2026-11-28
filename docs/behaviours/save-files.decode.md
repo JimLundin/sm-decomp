@@ -16,10 +16,10 @@ record.
 | ChooseFile | [Bank 81](https://patrickjohnston.org/bank/81/) `$81:A219..A259`, `$81:B2CB..B3C4`. [Bank 82](https://patrickjohnston.org/bank/82/) `$82:EEC3..EEF5` | The slot and complement are stored on confirmation. A successful read also selects the current area's explored map through `$80:858C`. The new-file defaults set the fresh profile, clear ordinary explored maps and reset the named progress fields. A fresh file only becomes a cartridge record on a later save. The start route follows the loaded destination. |
 | WriteFile | [Bank 81](https://patrickjohnston.org/bank/81/) `$81:8000..8084`, map packing `$81:834B..839E` and expansion `$81:82E4..834A`. [Bank 8B](https://patrickjohnston.org/bank/8B/) `$8B:C100..C11A`. [Bank 82](https://patrickjohnston.org/bank/82/) `$82:83A7..8410` and `$82:8032..803F` | Arrival captures the selected file after setting the Ceres destination, area and station. Escape changes the destination before capture and keeps the runtime Ceres area and station. The later landing branch selects Crateria's station for the landing sequence and loads its live explored map. It does not reread or rewrite the battery. |
 | MenuInspectsFiles | [Bank 81](https://patrickjohnston.org/bank/81/) `$81:9ED6..A057`, run from file select's menu index 2 | The three reads run in the frame of work that begins after the load's third finished frame end (cut 396) and overruns 397..399; it finishes at 400, the load's fourth. In the movie every slot is already zero, so no battery byte changes. |
-| ChoiceRecorded | [Bank 81](https://patrickjohnston.org/bank/81/) `$81:A219..A259`, `$81:B2CB..B3C4` | Menu index 4 reads the new press `$8F` (A 0080h or Start 1000h) with the cursor `$0952` on a slot, stores the slot and complement, then loads the slot or makes the new file, and sets index 1Fh. One frame of work does both. |
-| SettingsFollowMenu | [Bank 82](https://patrickjohnston.org/bank/82/) `$82:EDDA`, `$82:F088..F0B2` | The options menu writes `$09E2`, `$09EA` and `$09E4` in the live profile itself, so the run's settings are the menu's at every cut. The engine keeps them in two places (the started run and the working profile), so the model states the copy. |
-| ArrivalSaves | [Bank 82](https://patrickjohnston.org/bank/82/) `$82:83A7..8410`, [Bank 81](https://patrickjohnston.org/bank/81/) `$81:8000..8084` | Game state 1Eh hands on to 1Fh at the end of the flight. Game state 1Fh's first frame of work sets the destination, area and station and saves the active slot. |
-| StartRoute | [Bank 82](https://patrickjohnston.org/bank/82/) `$82:EDB1`, `$82:EEB4..EEF5` | Start game skips the fade only when the loading game state `$7E:D914` is 5. After the fade, 0 starts the intro (1Eh), and any other value becomes the game state: 22h is the escape, and 1Fh is the arrival at Ceres. P2 recognizes 0, 1Fh and 22h, and reports any other value as unrecognized. |
+| ChoiceRecorded | [Bank 81](https://patrickjohnston.org/bank/81/) `$81:A20E..A25C`, `$81:B2CB..B3C4` | Menu index 4 takes A or Start on a slot (file select's ItemPressed), stores the slot and complement, then loads the slot or makes the new file, and sets index 1Fh. One frame of work does both. The model reads file select's report of the chosen slot, not the press, so the two rules stay with their owners. In the records the report is the menu index turning from 4 to 1Fh. |
+| SettingsFollowMenu | [Bank 82](https://patrickjohnston.org/bank/82/) `$82:EDDA`, `$82:F08E` | The options menu writes `$09E2`, `$09EA` and `$09E4` in the live profile itself, so the run's settings are the menu's at every cut, and the arrival's payload holds them. The working profile keeps no copy: a later read decodes the settings and a fresh file sets them off. |
+| ArrivalSaves | [Bank 8B](https://patrickjohnston.org/bank/8B/) `$8B:C100..C11A`, [Bank 81](https://patrickjohnston.org/bank/81/) `$81:8000..8084` | The flight's last cinematic step sets the loading game state 1Fh, game state 1Fh, area Ceres and station 0, then saves the active slot. That frame of work hands on to the arrival. Game state 1Fh's setup (`$82:8000`, the Ceres branch `$82:8041`) sets the area and station and saves nothing, so an arrival begun from a Ceres-arrival file (options' CeresBegins) does not save. |
+| StartRoute | [Bank 82](https://patrickjohnston.org/bank/82/) `$82:EDBD`, `$82:EEC3..EEF5` | Start game skips the fade only when the loading game state `$7E:D914` is 5, main gameplay (`InPlay`: a file saved at a save station). After the fade, 0 starts the intro (1Eh), and any other value becomes the game state: 22h is the escape, and 1Fh is the arrival at Ceres. P2 recognizes 0, 5, 1Fh and 22h. It reports none for any other value; screens-options refuses such a file at its begin. The report and the options' input are one shared type, `FileBegins`. |
 
 ## RAM and cartridge mapping
 
@@ -62,7 +62,7 @@ reads it. The completed cartridge contains the **cleared** payload on failure.
 | --- | --- | --- |
 | which screen runs | `$7E:0998` game state | 4 file select, 2 options, 1Eh intro and flight, 1Fh the arrival's setup |
 | file select's stage | `$7E:0727` menu index, and the finished cuts since game state 4 began | as in the [file select notes](screens-file-select.decode.md); load step 3 is the three finished cuts 393, 395 and 396 |
-| pressed as the frame began | `$7E:008F` new presses | read at the first cut of the frame of work |
+| file chosen | `$7E:0727` turning from 4 to 1Fh in a frame of work, the slot `$7E:0952` | file select's report |
 | the menu's settings | `$7E:09E2`, `$7E:09EA`, `$7E:09E4` | |
 | how the file begins | `$7E:D914` after the load | 0 in the movie |
 
@@ -179,7 +179,7 @@ root's ruling for #1020). In the movie:
 - The choice's frame of work begins after cut 431 (R). At 432 (O) only the two selection bytes
   `$70:1FEC..1FED` have changed and the profile is still the old one. At 433 (R) the fresh profile
   is in WRAM.
-- The arrival's frame of work begins after `any-fly-to-ceres:802` (R). At `any-ceres-arrival:0`
+- The flight's last frame of work begins after `any-fly-to-ceres:802` (R). At `any-ceres-arrival:0`
   (O) the payload is visible with the old checks. At 1 (R) exactly the eight check bytes change.
 - The inspection's frame of work spans 397..399 (O) and finishes at 400 (R). The movie's slots
   are already zero, so the battery shows no change.
@@ -204,7 +204,9 @@ the existing reference's arithmetic. It matches 8,266 of 8,266 complete images, 
 do-nothing model that keeps the post-boot image. Its events are inspect at 397, select at 432,
 load at 433, payload at arrival 0 and checks at arrival 1. It also checks that the arrival's payload
 holds the settings the options left (moonwalk on), and that the route is the intro.
-`run_vectors.py` agrees with all 30 constructed vectors, the new ones and the old ones.
+`run_vectors.py` agrees with all 33 constructed vectors, the new ones and the old ones. It
+computes each started run's route and fresh values from the run, and encodes the settings word
+of the invented format, so C-settings-saved's pair holds moonwalk.
 
 ## Reference
 

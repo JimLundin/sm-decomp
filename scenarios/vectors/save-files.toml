@@ -11,8 +11,10 @@
 #
 # This fixture puts these typed fields into consecutive words:
 # energy, capacity, destination, area, station, kept_profile,
-# placement_disabled, startup_word, event, boss, item_count, map, tail.
-# Route codes are Intro = 0, CeresArrival = 7, ZebesFlight = 8. Unknown
+# placement_disabled, startup_word, event, boss, item_count, map, tail,
+# settings. The settings word adds 1 for Japanese text, 2 for weapon reset and
+# 4 for moonwalk.
+# Route codes are Intro = 0, InPlay = 6, CeresArrival = 7, ZebesFlight = 8. Unknown
 # routes carry their raw code. Area codes are Crateria = 4 and Ceres = 9.
 # In the fixture, an omitted area defaults to Crateria, and an omitted
 # destination defaults to Intro. For an encoded zero payload area 0 remains
@@ -26,25 +28,24 @@
 # Frames of work (action "frames") start at file select, with the cartridge as
 # the vector's slots and selection state it and no startup read. `frames` lists
 # the frames of work in order. Each names its `screen`: "file-select",
-# "options" or "arrival". For file select: `stage` as the frame begins
-# ("loading" with `load_step`, or "choosing"), `cursor` ("A", "B", "C",
-# "copy", "clear", "exit"), `pressed` (the buttons just pressed as it began)
-# and `chosen` (the file chosen after it, absent for none). For the options
-# menu: `settings`, the ones on after it ("japanese", "weapon_reset",
-# "moonwalk"). For the arrival: `first = true` on the frame of work the flight
-# hands on with. `after` lists the facts checked after each frame of work, in
-# order: `inspected` (the menu's inspection has run), `present`, `cursor` and
-# `cleared` as for "menu", `selection`, `active` (a slot or "none"), `run`
-# ("ready" or "none"), `pending` ("none", "choice" or "write"), `settings` (the
-# run's), `working_settings` (the working profile's), `primary` and `mirror`
-# (the active slot's pairs), `unchanged` (the image is as before this frame)
-# and `begins`.
+# "options", "flight" or "arrival". For file select: `stage` as the frame
+# begins ("loading" with `load_step`, or "choosing") and `chosen` (the slot it
+# reports chosen in this frame, absent for none). For the options menu:
+# `settings`, the ones on after it ("japanese", "weapon_reset", "moonwalk").
+# For the flight: `hands_on = true` on its last frame of work, the one that
+# hands on to the arrival. `after` lists the facts checked after each frame of
+# work, in order: `inspected` (the menu's inspection has run), `present`,
+# `cursor` and `cleared` as for "menu", `selection`, `active` (a slot or
+# "none"), `run` ("ready" or "none"), `pending` ("none", "choice" or "write"),
+# `settings` (the run's), `primary` and `mirror` (the active slot's pairs),
+# `destination`, `area` and `station` (the active slot's saved ones),
+# `unchanged` (the image is as before this frame) and `begins`.
 # A choose vector's `working` may also give `directions` (the buttons the four
 # directions are bound to, up, down, left and right), `reserve_mode` ("unset",
 # "auto" or "manual"), `spare_supply_word` and `unnamed_gear` (some equipment
 # part with no named item or beam). Its `want` checks those of the started run.
-# `begins` is how the started file begins: "intro", "escape",
-# "ceres-arrival", or "none" when it cannot be started.
+# `begins` is how the started file begins (`FileBegins`): "intro", "escape",
+# "ceres-arrival", "in-play", or "none" when the destination is unrecognized.
 [[vector]]
 id = "R-boot"
 entries = ["BootFiles", "ReadSlot"]
@@ -317,7 +318,7 @@ entries = ["ChoiceRecorded", "ChooseFile"]
 action = "frames"
 frames = [
     { screen = "file-select", stage = "loading", load_step = 3 },
-    { screen = "file-select", stage = "choosing", cursor = "B", pressed = ["Start"], chosen = "B" },
+    { screen = "file-select", stage = "choosing", chosen = "B" },
 ]
 after = [
     { inspected = true, active = "none", run = "none", pending = "none" },
@@ -325,25 +326,12 @@ after = [
 ]
 
 [[vector]]
-id = "C-choice-not-a-slot"
+id = "C-choice-none"
 entries = ["ChoiceRecorded"]
 action = "frames"
 frames = [
     { screen = "file-select", stage = "loading", load_step = 3 },
-    { screen = "file-select", stage = "choosing", cursor = "copy", pressed = ["A"] },
-]
-after = [
-    { inspected = true },
-    { selection = [65535, 65535], active = "none", run = "none", pending = "none", unchanged = true },
-]
-
-[[vector]]
-id = "C-choice-without-press"
-entries = ["ChoiceRecorded"]
-action = "frames"
-frames = [
-    { screen = "file-select", stage = "loading", load_step = 3 },
-    { screen = "file-select", stage = "choosing", cursor = "A", pressed = ["Up"] },
+    { screen = "file-select", stage = "choosing" },
 ]
 after = [
     { inspected = true },
@@ -356,15 +344,15 @@ entries = ["SettingsFollowMenu"]
 action = "frames"
 frames = [
     { screen = "file-select", stage = "loading", load_step = 3 },
-    { screen = "file-select", stage = "choosing", cursor = "A", pressed = ["A"], chosen = "A" },
+    { screen = "file-select", stage = "choosing", chosen = "A" },
     { screen = "options", settings = ["moonwalk"] },
     { screen = "options", settings = ["japanese", "moonwalk"] },
 ]
 after = [
     { inspected = true },
     { active = "A", run = "ready", settings = [] },
-    { settings = ["moonwalk"], working_settings = ["moonwalk"], unchanged = true },
-    { settings = ["japanese", "moonwalk"], working_settings = ["japanese", "moonwalk"], unchanged = true },
+    { settings = ["moonwalk"], unchanged = true },
+    { settings = ["japanese", "moonwalk"], unchanged = true },
 ]
 
 [[vector]]
@@ -375,7 +363,24 @@ frames = [
     { screen = "options", settings = ["weapon_reset"] },
 ]
 after = [
-    { run = "none", working_settings = [], unchanged = true },
+    { run = "none", unchanged = true },
+]
+
+[[vector]]
+id = "C-settings-saved"
+entries = ["SettingsFollowMenu", "ArrivalSaves"]
+action = "frames"
+frames = [
+    { screen = "file-select", stage = "loading", load_step = 3 },
+    { screen = "file-select", stage = "choosing", chosen = "A" },
+    { screen = "options", settings = ["moonwalk"] },
+    { screen = "flight", hands_on = true },
+]
+after = [
+    { inspected = true },
+    { active = "A", run = "ready" },
+    { settings = ["moonwalk"], unchanged = true },
+    { pending = "none", destination = "CeresArrival", primary = [220, 65315], mirror = [220, 65315] },
 ]
 
 [[vector]]
@@ -384,15 +389,33 @@ entries = ["ArrivalSaves", "WriteFile"]
 action = "frames"
 frames = [
     { screen = "file-select", stage = "loading", load_step = 3 },
-    { screen = "file-select", stage = "choosing", cursor = "C", pressed = ["A"], chosen = "C" },
-    { screen = "arrival", first = true },
+    { screen = "file-select", stage = "choosing", chosen = "C" },
+    { screen = "flight" },
+    { screen = "flight", hands_on = true },
     { screen = "arrival" },
 ]
 after = [
     { inspected = true },
     { selection = [2, 65533], active = "C", run = "ready", primary = [0, 0], mirror = [0, 0] },
+    { primary = [0, 0], mirror = [0, 0], unchanged = true },
     { pending = "none", destination = "CeresArrival", area = "Ceres", station = 0, primary = [216, 65319], mirror = [216, 65319] },
     { pending = "none", primary = [216, 65319], mirror = [216, 65319], unchanged = true },
+]
+
+[[vector]]
+id = "C-arrival-from-file"
+entries = ["ArrivalSaves"]
+action = "frames"
+B = { run = { destination = "CeresArrival", area = "Ceres" }, primary = [16, 65519] }
+frames = [
+    { screen = "file-select", stage = "loading", load_step = 3 },
+    { screen = "file-select", stage = "choosing", chosen = "B" },
+    { screen = "arrival" },
+]
+after = [
+    { inspected = true, present = [false, true, false] },
+    { active = "B", run = "ready", begins = "ceres-arrival" },
+    { pending = "none", primary = [16, 65519], unchanged = true },
 ]
 
 [[vector]]
@@ -418,6 +441,14 @@ action = "choose"
 slot = "B"
 B = { run = { destination = "CeresArrival", area = "Ceres" }, primary = [16, 65519] }
 want = { slot = "B", valid = true, destination = "CeresArrival", begins = "ceres-arrival" }
+
+[[vector]]
+id = "C-route-play"
+entries = ["StartRoute"]
+action = "choose"
+slot = "A"
+A = { run = { destination = "InPlay", area = "Crateria", station = 2 }, primary = [12, 65523] }
+want = { slot = "A", valid = true, destination = "InPlay", station = 2, begins = "in-play" }
 
 [[vector]]
 id = "C-route-unknown"
