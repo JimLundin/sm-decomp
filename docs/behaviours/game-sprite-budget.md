@@ -1,0 +1,176 @@
+# The sprite budget
+
+A frame shows at most a table's worth of sprites. Each picture drawn in the frame takes the
+table's next slots, and what happens at the table's end decides which sprites a crowded frame
+loses. [Vectors](../../scenarios/vectors/game-sprite-budget.toml).
+
+## Header
+
+**Scope.** Where each sprite a frame draws goes in the frame's sprite table, in the order the
+frame draws them: the next free slot, the table's start again, past the table's end, or nowhere.
+It also says which slots show nothing once the frame's drawing ends. It replaces the engine's
+own rule for the table's slot count: the wrap at the table's end, the lone sprite lost on a
+full table and the picture that stops when the table fills.
+
+**Reads.** The caller supplies the frame's draws in the order the frame makes them. Each draw is
+one picture, named by its placing and its count of pieces. The drawing domains (Samus's look,
+her shots, the enemies, the bosses, the HUD, the scenes) own what each picture shows, where its
+pieces are, the order of their pieces, the order of the frame's draws and which placing each
+picture uses.
+
+**Leaves to others.** Each piece's place on the screen, its picture, palette, priority, flips
+and size, and their clipping to the screen, belong to the picture's domain. Turning a placed
+piece into the console's sprite memory, the hidden slots included, is encoding and stays with
+the engine. The domain shows nothing itself; it gives each piece's slot.
+
+**Notation.** `n` is a draw's count of pieces, `u` the slots used so far, `S` the table's slots
+(the `slots` rule), `R = S + S div 16` the table's reach. `div` is whole-number division and
+`mod` the nonnegative remainder.
+
+## Memory and boundary
+
+| Quantity | Units and domain type | Read by |
+| --- | --- | --- |
+| slots used `u` | slots taken this frame, whole count 0 to `R`, `SlotsUsed` | every entry |
+| placing | `Placing`: `Wrapping` (a picture that runs on from the table's start), `Capped` (a picture that stops at the table's end), `Lone` (one sprite by itself) | the draw's entry |
+| pieces `n` | whole count 0 to 65,535 for a picture, 1 for a lone sprite | the draw's entry |
+| a piece's placement | `Placement`: `Slot(s)`, `s` from 0 to `S - 1`; `Beyond(k)`, `k` from 0 to `S div 16 - 1` | output |
+| unshown | count of a draw's last pieces placed nowhere | output |
+| hidden slots | the slots, from `u` to `S - 1`, that show nothing this frame, or none | output |
+
+`u` is State. A caller can set it to any value from 0 to `R` and read it back, so the engine can
+carry it between draws and save and restore it. A value from `S + 1` to `R` arises only after
+pieces past the table's end.
+
+A draw gives its pieces' placements in their order, then its unshown count. `Beyond(k)`: the
+piece is not shown as a sprite. It lands in the table's size settings instead, at position `k`,
+which holds the size and far-right placement of the sprites in slots `16k` to `16k + 15`, so
+those sixteen sprites can change size or move. A refused step gives no placement and leaves `u`
+as it was.
+
+## Where a frame's sprites go
+
+### FrameBeginsEmpty
+
+- kind: mechanic
+- summary: each frame begins with every slot free.
+- params: none
+- switch: fixed
+- A frame begins, any `u` → `u = 0` [C-begin, C-begin-past-the-end, R-flight-stars,
+  R-flight-full, R-flight-full-second].
+- checked: oracle (R-flight-stars, R-flight-full, R-flight-full-second).
+
+### WrappingDrawTakesTheNextSlots
+
+- kind: mechanic
+- summary: a picture's pieces take the next free slots, one each, in their order.
+- params: the table's slots `S` (`slots`, a multiple of 16 from 16 to 1,024, reference 128)
+- switch: parameter
+- `Wrapping`, `n` of 0, any `u` → no placement, `u` unchanged [C-wrapping-empty,
+  C-wrapping-empty-past-the-reach].
+- `Wrapping`, `n` at least 1, `u + n` at most `S - 1` → piece `i` (from 0) at `Slot(u + i)`;
+  `u = u + n` [C-wrapping, C-wrapping-in-turn, C-wrapping-to-the-last, A-16-wrapping,
+  A-256-does-not-wrap].
+- checked: original only (C-wrapping, C-wrapping-in-turn, C-wrapping-to-the-last), with the
+  adjusted tables (A-16-wrapping, A-256-does-not-wrap).
+
+### WrappingDrawWraps
+
+- kind: quirk
+- summary: a picture that runs past the table's last slot goes on from the first, over the
+  frame's first sprites, and the frame then shows only what came after the wrap.
+- params: the table's slots `S` of `WrappingDrawTakesTheNextSlots`
+- switch: parameter
+- `Wrapping`, `n` at least 1, `u` at most `S - 1`, `u + n` at least `S` → piece `i` at
+  `Slot((u + i) mod S)`; `u = (u + n) mod S` [C-wrap-exactly, C-wrap-past,
+  C-wrap-longer-than-the-table, A-16-wraps].
+- A picture that ends exactly on the table's last slot leaves `u = 0`, so the frame's end hides
+  every slot and the frame shows no sprites [C-wrap-exactly-shows-none]. One that runs past it
+  leaves only the wrapped pieces showing [C-wrap-past-shows-two].
+- A larger table reaches the same `u + n` without wrapping [A-256-does-not-wrap].
+- checked: original only (C-wrap-exactly, C-wrap-past, C-wrap-longer-than-the-table,
+  C-wrap-exactly-shows-none, C-wrap-past-shows-two); no recorded frame wraps.
+
+### CappedDrawStopsWhenFull
+
+- kind: mechanic
+- summary: a capped picture fills the table and loses its pieces that don't fit.
+- params: the table's slots `S` of `WrappingDrawTakesTheNextSlots`
+- switch: parameter
+- `Capped`, `n` of 0, any `u` → no placement, `u` unchanged [C-capped-empty].
+- `Capped`, `n` at least 1, `u` at most `S - 1` → let `k = min(n, S - u)`; piece `i` below `k`
+  at `Slot(u + i)`; unshown `n - k`; `u = u + k` [R-flight-stars, R-flight-full,
+  R-flight-full-second, R-door-early, R-door-busy, R-door-shaking, C-capped-fills-exactly,
+  C-capped-stops, C-capped-then-wrapping, A-16-capped, A-256-capped].
+- `Capped`, `n` at least 1, `u` at least `S` → no placement; unshown `n`; `u` unchanged
+  [C-capped-on-a-full-table, C-capped-past-the-end, C-capped-past-the-reach].
+- checked: oracle (R-flight-stars, R-flight-full, R-flight-full-second, R-door-early,
+  R-door-busy, R-door-shaking); original only for the other cases.
+
+### LoneSpriteTakesTheNextSlot
+
+- kind: mechanic
+- summary: a sprite placed by itself takes the next free slot.
+- params: the table's slots `S` of `WrappingDrawTakesTheNextSlots`
+- switch: parameter
+- `Lone`, `u` at most `S - 1` → `Slot(u)`; `u = u + 1` [C-lone, C-lone-in-the-last-slot,
+  C-wrapping-in-turn, C-lone-sprites-past-the-end, A-16-lone, A-256-lone-not-refused].
+- checked: original only (C-lone, C-lone-in-the-last-slot), with the adjusted tables.
+
+## Past the table's end
+
+### PastTheEndLandsBeyond
+
+- kind: quirk
+- summary: a sprite placed once the table is full is not shown, and changes the size or
+  placement of sixteen of the frame's sprites instead.
+- params: the table's slots `S` of `WrappingDrawTakesTheNextSlots`
+- switch: parameter
+- `Lone`, `u` from `S` to `R - 1` → `Beyond(u - S)`; `u = u + 1` [C-lone-past-the-end,
+  C-lone-at-the-reach, C-lone-sprites-past-the-end, A-16-lone-past-the-end,
+  A-256-lone-at-the-reach].
+- `Wrapping`, `n` at least 1, `u` from `S` to `R - 1` → piece 0 at `Beyond(u - S)`; piece `i`
+  from 1 at `Slot((u + i) mod S)`; `u = (u + n) mod S` [C-wrapping-on-a-full-table,
+  C-wrapping-past-the-end, C-wrapping-at-the-reach, C-capped-then-wrapping].
+- checked: original only (C-lone-past-the-end, C-lone-at-the-reach,
+  C-wrapping-on-a-full-table, C-wrapping-past-the-end); no recorded frame fills the table
+  before a lone sprite or a wrapping picture.
+
+### PastTheReachRefused
+
+- kind: output
+- summary: a sprite past the table's reach is refused, since the original's would land outside
+  the sprite table.
+- params: the table's slots `S` of `WrappingDrawTakesTheNextSlots`
+- switch: parameter
+- `Lone`, or `Wrapping` with `n` at least 1, `u` of `R` → refused; `u` unchanged
+  [C-lone-refused, C-wrapping-refused, A-16-lone-refused].
+- `Capped`, or `Wrapping` with `n` of 0, `u` of `R` → as their own entries, never refused
+  [C-capped-past-the-reach, C-wrapping-empty-past-the-reach].
+- The same `u` is below a larger table's end [A-256-lone-not-refused].
+- checked: original only (C-lone-refused, C-wrapping-refused).
+
+## What a frame shows
+
+### LeftoverSlotsShowNothing
+
+- kind: mechanic
+- summary: when a frame's drawing ends, the slots it didn't reach show nothing, and the next
+  frame starts from the first slot.
+- params: the table's slots `S` of `WrappingDrawTakesTheNextSlots`
+- switch: parameter
+- The frame's drawing ends, `u` at most `S - 1` → slots `u` to `S - 1` show nothing; `u = 0`
+  [R-flight-stars, C-finish-empty, C-finish, C-finish-one-left, C-wrap-exactly-shows-none,
+  C-wrap-past-shows-two, A-16-finish, A-256-finish].
+- The frame's drawing ends, `u` at least `S` → no slot hidden; `u = 0` [R-flight-full,
+  R-flight-full-second, C-finish-full, C-finish-past-the-end, C-lone-sprites-past-the-end,
+  A-16-finish-full].
+- checked: oracle (R-flight-stars, R-flight-full, R-flight-full-second); original only for the
+  other counts.
+
+## Order that matters
+
+A draw's placements depend on every draw before it in the same frame, so the caller makes the
+frame's draws in the order the frame draws them, and the frame's end comes after its last draw.
+A picture drawn later in a crowded frame loses its pieces first under `Capped`, and overwrites
+the frame's first sprites under `Wrapping`.
