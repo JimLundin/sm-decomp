@@ -10,10 +10,11 @@ from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 USAGE = """usage: gate
 
 The local source gate: Quality's formatting, lint, dependency, crate-rule and doc-link checks, the
-mechanical review findings of prereview, and each of these only when the branch, committed since
-its base or in the working tree, changes its subject: the lane and clean-room tools' self-tests,
-verify's and the tools' tests, the planted faults' manifest, the adjusted vectors' rule owners and
-each changed domain's adjusted vectors.
+copy and literal checks on what the branch adds since its base, the mechanical review findings of
+prereview, and each of these only when the branch, committed since its base or in the working
+tree, changes its subject: the lane and clean-room tools' self-tests, verify's and the tools'
+tests, the planted faults' manifest, the adjusted vectors' rule owners and each changed domain's
+adjusted vectors.
 
 A pass with nothing uncommitted records its key: the tree, the base's tree, and what the checks
 ran with. A later gate of the same key says whose pass it reuses and runs only the review findings,
@@ -400,7 +401,7 @@ def commands(*command: Sequence[str]) -> FrozenList[FrozenList[str]]:
     return FrozenList(FrozenList(line) for line in command)
 
 
-def always(tools: Tools, changed: Changed) -> FrozenList[Check]:
+def always(tools: Tools, changed: Changed, base: str) -> FrozenList[Check]:
     cargo = str(tools.rust / "cargo")
     on_path = FrozenOrderedDict({"PATH": tools.path})
     deny = tools.deny
@@ -445,6 +446,16 @@ def always(tools: Tools, changed: Changed) -> FrozenList[Check]:
             "crate-rules",
             "CRATE RULES FAIL",
             commands((cargo, "checks", "crate-rules")),
+        ),
+        Check(
+            "copies",
+            "COPIES FAIL",
+            commands((cargo, "checks", "copies", base)),
+        ),
+        Check(
+            "literals",
+            "LITERALS FAIL",
+            commands((cargo, "checks", "literals", base)),
         ),
         Check(
             "clean-room",
@@ -519,8 +530,11 @@ def selected(tools: Tools, changed: Changed) -> FrozenList[Check]:
     )
 
 
-def checks(tools: Tools, changed: Changed) -> FrozenList[Check]:
-    return FrozenList((*always(tools, changed), *selected(tools, changed)))
+def checks(tools: Tools, changed: Changed, base: str) -> FrozenList[Check]:
+    return FrozenList((
+        *always(tools, changed, base),
+        *selected(tools, changed),
+    ))
 
 
 def skipped(changed: Changed) -> FrozenList[str]:

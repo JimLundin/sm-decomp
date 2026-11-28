@@ -6,7 +6,8 @@ name: CI
 # build cache. The land tool fast-forwards main to a pull request head whose run passed; jobs
 # skipped by their condition leave the run's conclusion a success. The nightly run does every
 # job cold. A dispatched run with a target runs only that replay case or verify library test.
-#   rules     formatting, the dependency, crate and clean-room rules, doc links and the README.
+#   rules     formatting, the dependency, crate and clean-room rules, the copy and literal checks,
+#             doc links and the README.
 #   rust      clippy and the workspace tests.
 #   python    the standards' Python commit tier on the tools, and their tests.
 #   adjusted  each Parameter entry's adjusted vector at the reference rules.
@@ -74,6 +75,11 @@ jobs:
         run: cargo deny --locked check bans
       - name: Hold the crate plan's source rules
         run: cargo checks crate-rules
+      - name: Hold that the engine gains no lines copied from verify or import
+        # Against main: a main push or a scheduled run adds nothing and passes.
+        run: cargo checks copies origin/main
+      - name: Hold that game's production gains no literal outside its baseline
+        run: cargo checks literals origin/main
       - name: Hold the clean room's crate rules
         run: cargo cleanroom check
       - name: Keep every relative Markdown link and anchor valid

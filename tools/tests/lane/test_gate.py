@@ -30,7 +30,8 @@ FAKE_TOOL = f"""#!{sys.executable}
 import os, pathlib, sys
 arguments = " ".join(sys.argv[1:])
 name = next((check for word, check in (("crate-rules", "crate_rules"), ("cleanroom", "clean_room"),
-                                       ("doc-links", "doc_links"), ("test", "verify_lib")) if word in sys.argv[1:]),
+                                       ("doc-links", "doc_links"), ("test", "verify_lib"),
+                                       ("copies", "copies"), ("literals", "literals")) if word in sys.argv[1:]),
             "{{name}}")
 pathlib.Path({{ran!r}}, name).write_text(arguments)
 if "SM_VECTOR_FILE" in os.environ:
@@ -194,6 +195,14 @@ def test_a_clean_branch_passes_and_its_tree_reuses_the_pass(
     assert fixture.ran_checks() == ("prereview",)
     _ = fixture.passes({"SM_GATE_FRESH": "1"})
     assert "cargo" in fixture.ran_checks()
+
+
+def test_the_copy_and_literal_checks_read_the_gate_base(fixture: Gate) -> None:
+    fixture.commit("Second")
+    _ = fixture.passes({"SM_GATE_BASE": "HEAD~1"})
+    for check in ("copies", "literals"):
+        recorded = (fixture.ran / check).read_text(encoding="utf-8")
+        assert recorded == f"checks {check} HEAD~1"
 
 
 def test_a_reused_pass_still_runs_the_review_findings(fixture: Gate) -> None:
