@@ -1,9 +1,11 @@
 //! One frame end of file select: what acts, by where file select stands.
 
-use types::file_select::{FileSelectStage, FileSelectState, MenuPhase, MenuState};
+use types::file_select::{
+    FileSelectStage, FileSelectState, LoadStep, MenuPace, MenuPhase, MenuState,
+};
 use types::power_on::ScreenLight;
 
-use crate::input::{FrameEnd, SaveMemory};
+use crate::input::{self, FrameEnd, SaveMemory};
 use crate::report::{FrameReport, Unsupported};
 use crate::rules::Rules;
 use crate::{choosing, confirming, fade, load};
@@ -20,13 +22,26 @@ pub fn frame_end(
     save: &impl SaveMemory,
     rules: &Rules,
 ) -> Result<FrameReport, Unsupported> {
-    match (&mut state.stage, end) {
-        (FileSelectStage::Menu(menu), end) => menu_frame(menu, &mut state.screen, end, *rules),
-        (FileSelectStage::Loading(_), FrameEnd::Busy) => Ok(FrameReport::NOTHING),
-        (FileSelectStage::Loading(step), FrameEnd::Finished(_)) => {
-            let step = *step;
-            Ok(load::load_frame(state, step, save, rules.menu_pace))
+    match state.stage {
+        FileSelectStage::Loading(step) => {
+            Ok(loading_frame(state, step, end, save, rules.menu_pace))
         }
+        FileSelectStage::Menu(ref mut menu) => menu_frame(menu, &mut state.screen, end, *rules),
+    }
+}
+
+/// Spec: `MenuLoads`. A frame end of the load at `step`: a finished one takes the load a step on,
+/// a busy one changes nothing.
+pub fn loading_frame(
+    state: &mut FileSelectState,
+    step: LoadStep,
+    end: FrameEnd,
+    save: &impl SaveMemory,
+    pace: MenuPace,
+) -> FrameReport {
+    match end {
+        FrameEnd::Busy => FrameReport::NOTHING,
+        FrameEnd::Finished(_) => load::load_frame(state, step, save, pace),
     }
 }
 
@@ -45,10 +60,10 @@ fn menu_frame(
             fade::brighten(menu, screen, rules.menu_pace)
         }
         (MenuPhase::Choosing, FrameEnd::Finished(pressed)) => {
-            choosing::choose(menu, pressed, rules.helmet_turn)
+            choosing::choose(menu, input::actions(pressed), rules.helmet_turn)
         }
         (MenuPhase::Confirming { chosen, turn_left }, FrameEnd::Finished(pressed)) => {
-            confirming::turn(menu, chosen, turn_left, pressed)
+            confirming::turn(menu, chosen, turn_left, input::actions(pressed))
         }
         (MenuPhase::Leaving, FrameEnd::Finished(_)) => fade::dim(menu, screen, rules.menu_pace),
     })

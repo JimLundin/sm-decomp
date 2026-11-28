@@ -6,6 +6,10 @@ use types::{Checked, Kind, Switch};
 /// A spec entry, by its id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum BehaviourId {
+    /// File select begins on the frame end after the title hands on to it, and plays it.
+    MenuBegins,
+    /// The menu's buttons: A and Start choose, B goes back, Up and Down move.
+    MenuButtons,
     /// Black while file select loads; the fourth finished frame end unblanks at level 0.
     MenuLoads,
     /// The cursor starts on the slot chosen last, or slot A; copy and clear offered with a file.
@@ -41,6 +45,21 @@ pub struct Behaviour {
 #[must_use]
 pub const fn behaviour(id: BehaviourId) -> Behaviour {
     match id {
+        BehaviourId::MenuBegins => Behaviour {
+            id: BehaviourId::MenuBegins,
+            summary: "file select begins on the frame end after the title hands on to it, and \
+                      plays that frame end",
+            kind: Kind::Mechanic,
+            switch: Switch::Fixed,
+            checked: Checked::ByVectors,
+        },
+        BehaviourId::MenuButtons => Behaviour {
+            id: BehaviourId::MenuButtons,
+            summary: "the menu's buttons: A and Start choose, B goes back, Up and Down move",
+            kind: Kind::Mechanic,
+            switch: Switch::Fixed,
+            checked: Checked::ByVectors,
+        },
         BehaviourId::MenuLoads => Behaviour {
             id: BehaviourId::MenuLoads,
             summary: "black while file select loads over five finished frame ends; the fourth \

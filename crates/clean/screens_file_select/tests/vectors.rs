@@ -4,8 +4,8 @@
 #[cfg(test)]
 mod tests {
     use screens_file_select::{
-        BehaviourId, FrameEnd, FrameOfWork, FrameReport, MenuAction, MenuSound, Rules, SaveMemory,
-        Unsupported, behaviour, catalogue, frame_end,
+        Beginning, BehaviourId, ControllerButton, FrameEnd, FrameOfWork, FrameReport, MenuSound,
+        Rules, SaveMemory, Unsupported, begin_after_title, behaviour, catalogue, frame_end,
     };
     use serde::Deserialize;
     use types::file_select::{
@@ -13,6 +13,7 @@ mod tests {
         MenuPace, MenuPhase, MenuState, Slot, TurnLeft, WayOut,
     };
     use types::power_on::{Level, ScreenLight};
+    use types::title::{DemoCountdown, DimDelay, TitleStage, TitleState};
     use types::{Set, set_of};
 
     /// The load step the menu's `LoadEnding` phase stands for.
@@ -21,6 +22,9 @@ mod tests {
     const UNSTATED_OFFER: CopyAndClear = CopyAndClear::NotOffered;
     /// Where a vector leaves out the fade wait, the frame end doesn't read it.
     const UNSTATED_WAIT: FadeWait = FadeWait(0);
+    /// Where a vector names the title's stage alone, its countdown, which file select doesn't
+    /// read.
+    const UNSTATED_COUNTDOWN: DemoCountdown = DemoCountdown::RAN_OUT;
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -35,7 +39,9 @@ mod tests {
         source: String,
         entries: Vec<String>,
         rules: Option<RulesOverride>,
-        before: Before,
+        before: Option<Before>,
+        title: Option<String>,
+        title_screen: Option<(String, u8)>,
         finished: u8,
         pressed: Option<Vec<Vec<String>>>,
         input: Option<SaveAnswer>,
@@ -76,6 +82,7 @@ mod tests {
         requests: Option<Vec<String>>,
         frame_goes_on: Option<bool>,
         unsupported: Option<bool>,
+        begun: Option<bool>,
     }
 
     /// The files saved and the slot last chosen, as a vector's `input` states them.
@@ -245,6 +252,27 @@ mod tests {
         }
     }
 
+    fn title_stage(name: &str) -> TitleStage {
+        match name {
+            "begun" => TitleStage::Begun,
+            "loading" => TitleStage::Loading,
+            "skip-dimming" => TitleStage::SkipDimming,
+            "preparing" => TitleStage::Preparing,
+            "brightening" => TitleStage::Brightening,
+            "title-screen" => TitleStage::TitleScreen {
+                countdown: UNSTATED_COUNTDOWN,
+            },
+            "leaving" => TitleStage::Leaving {
+                countdown: UNSTATED_COUNTDOWN,
+                next_dim: DimDelay::new(1).unwrap(),
+            },
+            "opening-plays" => TitleStage::OpeningPlays,
+            "demo-begins" => TitleStage::DemoBegins,
+            "file-select-begins" => TitleStage::FileSelectBegins,
+            other => panic!("unknown title stage {other}"),
+        }
+    }
+
     fn flat(model: FileSelectState) -> Flat {
         let screen = screen_flat(model.screen);
         let menu = match model.stage {
@@ -287,13 +315,20 @@ mod tests {
         }
     }
 
-    fn action(button: &str) -> Option<MenuAction> {
-        match button {
-            "A" | "Start" => Some(MenuAction::Choose),
-            "Up" => Some(MenuAction::Up),
-            "Down" => Some(MenuAction::Down),
-            "B" => Some(MenuAction::Back),
-            "X" | "Y" | "Left" | "Right" | "Select" | "L" | "R" => None,
+    fn button(name: &str) -> ControllerButton {
+        match name {
+            "A" => ControllerButton::A,
+            "B" => ControllerButton::B,
+            "X" => ControllerButton::X,
+            "Y" => ControllerButton::Y,
+            "L" => ControllerButton::L,
+            "R" => ControllerButton::R,
+            "Start" => ControllerButton::Start,
+            "Select" => ControllerButton::Select,
+            "Up" => ControllerButton::Up,
+            "Down" => ControllerButton::Down,
+            "Left" => ControllerButton::Left,
+            "Right" => ControllerButton::Right,
             other => panic!("unknown button {other}"),
         }
     }
@@ -315,13 +350,12 @@ mod tests {
                     "{}: one list per finished frame",
                     vector.id
                 );
-                let actions = pressed
+                let buttons = pressed
                     .iter()
                     .flatten()
-                    .filter_map(|button| action(button))
-                    .map(|action| (action, true))
+                    .map(|name| (button(name), true))
                     .collect();
-                FrameEnd::Finished(actions)
+                FrameEnd::Finished(buttons)
             }
             other => panic!("{}: finished must be 0 or 1, not {other}", vector.id),
         }
@@ -425,28 +459,61 @@ mod tests {
         );
     }
 
-    /// The failures of one vector, none when it passes.
-    fn run(vector: &Vector) -> Vec<String> {
-        let mut state = state(&vector.before);
-        let save = vector.input.as_ref();
-        let empty = SaveAnswer::default();
-        let result = frame_end(
-            &mut state,
-            frame_end_of(vector),
-            save.unwrap_or(&empty),
-            &rules(vector),
-        );
+    /// The failures of a frame end's report and the State after it.
+    fn check_played(
+        failures: &mut Vec<String>,
+        after: &After,
+        report: &FrameReport,
+        state: FileSelectState,
+    ) {
+        check_report(failures, after, report);
+        check_state(failures, after, &flat(state));
+    }
+
+    /// The failures of a vector that steps file select from a State it gives.
+    fn run_from(vector: &Vector, before: &Before, save: &SaveAnswer) -> Vec<String> {
+        let mut state = state(before);
+        let result = frame_end(&mut state, frame_end_of(vector), save, &rules(vector));
         let mut failures = Vec::new();
         match (result, vector.after.unsupported.unwrap_or(false)) {
             (Err(Unsupported(_)), true) => {}
             (Err(Unsupported(way)), false) => failures.push(format!("unsupported after {way:?}")),
             (Ok(_), true) => failures.push("expected unsupported".to_owned()),
-            (Ok(report), false) => {
-                check_report(&mut failures, &vector.after, &report);
-                check_state(&mut failures, &vector.after, &flat(state));
+            (Ok(report), false) => check_played(&mut failures, &vector.after, &report, state),
+        }
+        failures
+    }
+
+    /// The failures of a vector that plays a frame end of the title, where file select may begin.
+    fn run_from_title(vector: &Vector, title: &str, save: &SaveAnswer) -> Vec<String> {
+        let title = TitleState {
+            stage: title_stage(title),
+            screen: screen(vector.title_screen.as_ref().expect("the title's screen")),
+        };
+        let beginning = begin_after_title(&title, frame_end_of(vector), save, &rules(vector));
+        let mut failures = Vec::new();
+        match (beginning, vector.after.begun.unwrap_or(true)) {
+            (Beginning::TitleStillOn, false) => {}
+            (Beginning::TitleStillOn, true) => {
+                failures.push("file select did not begin".to_owned());
+            }
+            (Beginning::Begun { .. }, false) => failures.push("file select began".to_owned()),
+            (Beginning::Begun { state, report }, true) => {
+                check_played(&mut failures, &vector.after, &report, state);
             }
         }
         failures
+    }
+
+    /// The failures of one vector, none when it passes.
+    fn run(vector: &Vector) -> Vec<String> {
+        let empty = SaveAnswer::default();
+        let save = vector.input.as_ref().unwrap_or(&empty);
+        match (&vector.before, &vector.title) {
+            (Some(before), None) => run_from(vector, before, save),
+            (None, Some(title)) => run_from_title(vector, title, save),
+            _ => panic!("{}: one of before and title", vector.id),
+        }
     }
 
     fn vectors() -> Vec<Vector> {
