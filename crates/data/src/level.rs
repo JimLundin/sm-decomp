@@ -542,6 +542,18 @@ pub enum ScrollArea {
     Unknown(u8),
 }
 
+impl ScrollArea {
+    /// The kind of screen the camera reads this area as: it tests only for red and blue.
+    #[must_use]
+    pub const fn screen(self) -> types::ScreenKind {
+        match self {
+            Self::Red => types::ScreenKind::Closed,
+            Self::Blue => types::ScreenKind::Short,
+            Self::Green | Self::Unknown(_) => types::ScreenKind::Open,
+        }
+    }
+}
+
 impl From<u8> for ScrollArea {
     fn from(value: u8) -> Self {
         match value {

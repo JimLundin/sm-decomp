@@ -292,10 +292,8 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
   Lead::Ahead`). No cached row sets a lead other than `Ahead`.
 - **Each scroll area's kind** (spec §1.3). Ruled a content decode by the root (2026-11-28): the
   camera spec states each kind's behaviour, and the decode itself belongs to the import. It
-  lives today in game, `crates/game/src/production/room_loading.rs` `screen` (`ScrollArea` to
-  the connected loop's `Screen`), with a second copy in `crates/game/src/production/played/camera.rs`
-  `room` and `crates/game/src/production/camera_semantic.rs` `follow` (`Screen` to
-  `types::ScreenKind`); `data::level::ScrollArea` is the importer's.
+  lives in `data::level::ScrollArea::screen` since #1022's integration; game converts the kind to
+  its canonical `Screen` and back.
 
 - **Two compares: `before` and `exceeds`** (round 2; adversary 40, S1). Every compare that
   decides a branch is `CMP` then `BMI`/`BPL` (the sign of the difference, the spec's `before`),
