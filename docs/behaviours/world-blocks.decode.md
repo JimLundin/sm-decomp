@@ -599,3 +599,65 @@ each would fail loudly, as a false mismatch, never hide one. For a row that reac
 - **Free run:** from a seed commit, carry the cells and places forward, take only the inputs from
   the records (or the other domains' models); report the first differing frame per place and per
   cell. Re-seed at a room change.
+
+## Drawing: what reaches the screen (§6, round #1011)
+
+The spec's drawing entries (`LinesInView`, `OutOfViewEndsTheDraw`, `QueueLimits`, `DrawBuffer`,
+`ShownAtTheFramesEnd`, `LaggedLinesTakeLaterLooks`) come from Draw PLM (`$84:8DAA`), which every
+`Show` (`$84:861A`) and `Regrow` (`$84:8B50`, a custom draw instruction of one block) calls, and
+from the NMI's VRAM write table (`$80:8C83`). They replace `game::exact::tilemap`'s block path
+(`Clip::of`, `QUEUE_FULL`, `QUEUE_FULL_FOR_SPLIT`, `BUFFER_BYTES`), which nothing in production
+has called since 90739294b removed `plm::draw::Drawing`. That path modelled one horizontal entry of
+one block; the original draws every entry of a draw instruction, rows and columns.
+
+### Sources per entry
+
+| Entry | Source |
+| --- | --- |
+| LinesInView | Draw PLM: `$84:8DC5`..`$8DD6` (below the screen, both ways: `[$0915] / 10h + Fh < Y` returns); rows `$84:8DE6`..`$8E44` (above: `Y < [$0915] / 10h` returns; `$16 = ([$0911] + Fh) / 10h - 1`; skipped and truncated against `$16 + 11h`); columns `$84:901F`..`$9081` (`[$0911] / 10h <= X <= [$0911] / 10h + 10h`; skipped above, truncated at `[$0915] / 10h + 10h`). The comparisons are signed 16-bit (`BMI`/`BPL`); views and cells are below 8000h, so the spec states them as integers |
+| OutOfViewEndsTheDraw | every refusal in Draw PLM is an `RTS` out of the routine (`$84:8DD6`, `$8E2F`, `$8E4F`/`$8E50`, `$8F2C`..`$8F2E`, `$903B`, `$908C`/`$908D`), so the entries after it (`$84:918E` next draw entry) are never reached. The level words were already written by Process PLM draw instruction (`$84:861E`) before the draw |
+| QueueLimits | rows: `$0330 >= 1E0h` returns (`$84:8E47`); a row whose destination `& 1Fh` plus `2 × length - 1` passes 1Fh (`$84:8EA7`..`$8EB5`) needs `$0330 < E4h` (`$84:8EBA`) and takes four entries (`$0330 += 1Ch`, `$84:8F22`), otherwise two (`+= Eh`, `$84:8F3B`); columns: `$0330 >= F0h` returns (`$84:9084`), two entries (`$84:90A9`). A table entry is 7 bytes, so `$0330 = 7 × transfers`: 1E0h is reached at 69 (483), E4h at 33 (231), F0h at 35 (245); the spec's limits are the most transfers that still draw, 68, 32 and 34. The destination's low five bits are `2 × (X mod 16)` (both screens' bases, `$5000` and `$53E0`, and the 400h swap have zero low bits), so "crosses" is `X mod 16 + length > 16` in room columns, after the clip |
+| DrawBuffer | `(200h - [$1C25]) / 8 < length` returns (`$84:8E51`, `$84:908E`); each block `$1C25 += 8` (`$84:8FB2`, `$84:9176`); PLM handler `STZ $1C25` (`$84:85BF`) after the PLMs-enabled test (`$84:85BA`), so a paused frame keeps it |
+| ShownAtTheFramesEnd | NMI `$80:9583`: `$05B4` clear (a lag) skips to BRANCH_LAG (`$80:959C`), so the write table is not sent and `$0330` keeps its value; otherwise `$80:95D0` → `$80:8C83` sends every entry in order and clears `$0330` (`$80:8CC9`) |
+| LaggedLinesTakeLaterLooks | a table entry holds the source address `$7E:C6C8 + [$1C25]` (`$84:8EF4`), not the words; the NMI reads the buffer when it sends the entry (`$80:8C9E`). After a lag the next PLM handler restarts `$1C25` at 0 and overwrites the buffer from its start. The quarters' order (spec `DrawBuffer`): a row writes the top-left and top-right words through `[$00],y` and the bottom ones through `[$06],y`, `$06 = $00 + 4n` (`$84:8F65`..`$8F7D`, the flipped copies `$8F86`..`$901B`); a column writes top-left and bottom-left through `[$00],y` and top-right and bottom-right through `[$06],y` (`$84:90D3`..`$90EB`, flipped `$90F5`..`$916E`) |
+
+`cleanroom mirror`: the six entries share Draw PLM, but each also cites the NMI, the PLM handler or
+Process PLM draw instruction, except `LinesInView` and `OutOfViewEndsTheDraw`, whose content is
+Draw PLM's bounds and exits.
+
+### RAM mapping
+
+| Quantity | RAM | Decode |
+| --- | --- | --- |
+| the transfers waiting | `$0330` (VRAM write table stack pointer, bytes) | ÷ 7. At a shown cut it is 0 |
+| the lines waiting | `$D0 + 7k` entries (size, source, destination) | the entries whose source lies in `$7E:C6C8`..`$C8C7`; a line is its top halves' entry (and for a crossing row its continuation); its buffer place is `(source - C6C8h) / 8` for a column, and for a row the top halves' start / 4 within its own row pair. Encoding beyond that (the bottom halves' entries, the 32-byte increment bit 15 of a column's destination) is the encoder's |
+| the draw buffer | `$7E:C6C8`..`$C8C7` (PLM draw tilemap) and `$1C25` (bytes used) | places used `[$1C25] / 8`; a row of `n` blocks keeps its `2n` top-half words then its `2n` bottom-half words, a column its `n` left-half pairs then right-half pairs; the look of place `p` is read back through the tile table only when comparing looks |
+| the view | `$0911`, `$0915` (layer 1 X, Y position) at the commit before | as is |
+| the frame's end | the record's NMI kind (`Requested` or `Lag`) | `Lag` → `Lag` |
+| the other parts' transfers | `$0330` when the PLM handler starts (`$84:85B4`) | ÷ 7; from a watched hit, or the harness rebuilds it from the other parts' queued transfers |
+
+The BG1 screen swap (`$091D & 100h`, `$84:8E7C`, `$84:8E94`) and the destinations (`$5000`,
+`$53E0`, row `× 40h`) decide only where a line lands in VRAM: encoding, kept in game's tile
+encoder (Jim's ruling on #995: where an entry lands in memory is encoding; overflow is behaviour).
+
+### The harness cases
+
+- **The records never reach a limit.** Over the 63 cached rows (40,889 records), `$0330` at a cut is
+  at most 1Ch (4 transfers) and `$1C25` at most 68h (13 of 64 blocks). So `QueueLimits`,
+  `DrawBuffer` and the lag entries are constructed only, and moving them out of game changes no
+  replay case.
+- **The clip per frame.** `$TEMP/collab/tile-queue-1011-obs/recorded.py` predicts the blocks a
+  frame draws from the level words that changed in it, kept by `LinesInView` against the view at
+  the commit before, and compares them with `[$1C25] / 8`. Over 1,779 frames that change at most
+  64 level words or draw (room loads skipped by name, and draws of words that didn't change, which
+  this proxy can't see): the model agrees on 1,668, a do-nothing model (no blocks drawn) on 1,161,
+  and drawing every changed cell on 534. Every one of the 111 misses is a frame where a start
+  changed a cell without drawing it (`WhatTheScreenRedraws`: a start's own change is dropped;
+  the crumble bridges r04 and r06 account for most) or a draw of an unchanged word. The
+  integrator's harness, with the patterns' lines from the importer, compares the drawn lines
+  exactly: the top halves' entries in the write table at the PLM handler's end (a watched hit at
+  `$84:85D7`), or the buffer's words against the looks.
+- **Importer.** A pattern's lines are its draw instruction's entries (§The importer's mapping,
+  patterns): each header word gives the way (bit 15 a column) and the count, and the X and Y byte
+  offsets before the next header give the next line's first cell. The existing patterns keep
+  their cells in that order, so splitting them into lines changes no cell.
