@@ -51,6 +51,9 @@ name = "screens-blackout"
 name = "world-doors"
 
 [[model]]
+name = "world-landing-load"
+
+[[model]]
 name = "weapons-projectiles"
 
 [[model]]
@@ -252,7 +255,7 @@ name = "Doors and elevators"
 area = "world"
 wave = 2
 rounds = 6
-model = "world-doors"
+model = ["world-doors", "world-landing-load"]
 status = "in-progress"
 
 [[domain]]
