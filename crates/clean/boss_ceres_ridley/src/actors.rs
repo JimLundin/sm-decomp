@@ -123,6 +123,8 @@ pub enum RidleyColours {
     GetawayWalls,
     /// The getaway's walls, among the sprites (`GetawayBackdrop`).
     GetawaySpriteWalls,
+    /// The flyby's body colours (`GetawayPicture`), which a flyby turn selects.
+    FlybyBody,
 }
 
 /// A colour set a turn shows: it reaches the screen that turn (`ColoursTogether`). The colours

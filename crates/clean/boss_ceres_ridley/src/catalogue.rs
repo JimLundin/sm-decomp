@@ -43,6 +43,8 @@ pub enum BehaviourId {
     BeaconCycles,
     /// Before the escape, the platform shows its two looks in turn.
     PlatformTurns,
+    /// How many steps of a door's fade the screen has taken when the shaft's actors run.
+    FadeStepsTaken,
     /// The door of Ridley's room stands open behind her a moment.
     RidleyRoomStart,
     /// Then it slams shut over four figures.
@@ -129,6 +131,8 @@ pub enum BehaviourId {
     TailSwishes,
     /// Load the art for the warning and countdown and copy the text colours.
     WarningArt,
+    /// The warning's art arrives over successive runs, the two sheets meeting on one run.
+    WarningSchedule,
     /// Hold the heading before typing, and the subtitle while typing begins.
     WarningHeading,
     /// Print the English text, alternating silent and audible letters.
@@ -179,6 +183,20 @@ pub enum BehaviourId {
     ColoursTogether,
     /// A flyby turn's push, shake and colours take effect after her moves.
     FlybyEffects,
+    /// His tail and wings are drawn first, his body among the room's actors, the baby and the door before or after them.
+    PictureOrder,
+    /// The tail's tip shows its turn, the links grow thicker toward his body, the wings show their beat.
+    TailFigures,
+    /// A piece of his tail, wings or the baby past the picture's top or bottom is left out whole.
+    TopEdgeClip,
+    /// His body is drawn part by part; far parts are left out, pieces off the top or bottom parked.
+    BodyParts,
+    /// His tail, wings and body share one palette, the hurt one while hurt; the baby and door keep theirs.
+    PartPalettes,
+    /// The door he draws stays put in the room, shakes sideways with the station and parks what it can't show.
+    DoorWithHim,
+    /// Each colour set his turns show goes to the palette of the pieces that wear it.
+    ColoursWhere,
 }
 
 /// A catalogue entry.
@@ -197,7 +215,7 @@ pub struct Behaviour {
 }
 
 /// The number of named behaviours.
-const ENTRIES: usize = 86;
+const ENTRIES: usize = 95;
 
 /// Every entry's behaviour, as the spec gives it, one row for each entry.
 const BEHAVIOURS: [Behaviour; ENTRIES] = [
@@ -339,6 +357,13 @@ const BEHAVIOURS: [Behaviour; ENTRIES] = [
     Behaviour {
         id: BehaviourId::PlatformTurns,
         summary: "on a lights turn, the platform selects one of two looks, alternating every two frames",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::FadeStepsTaken,
+        summary: "how many steps of a door's fade the screen has taken when the shaft's actors run",
         kind: Kind::Mechanic,
         switch: Switch::Fixed,
         checked: Checked::ByVectors,
@@ -665,6 +690,13 @@ const BEHAVIOURS: [Behaviour; ENTRIES] = [
         checked: Checked::ByVectors,
     },
     Behaviour {
+        id: BehaviourId::WarningSchedule,
+        summary: "the warning's art arrives over successive runs: the clock's sprites first, then the lettering and the doors, the two sheets meeting on one run",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
         id: BehaviourId::WarningHeading,
         summary: "the heading holds before the warning text begins",
         kind: Kind::Mechanic,
@@ -836,6 +868,55 @@ const BEHAVIOURS: [Behaviour; ENTRIES] = [
         id: BehaviourId::FlybyEffects,
         summary: "a flyby turn's push, shake and colours take effect after her moves",
         kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::PictureOrder,
+        summary: "his tail and wings are drawn first, his body among the room's actors, and the baby and the door either before them or after them",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::TailFigures,
+        summary: "the tail's tip shows its turn, the links grow thicker toward his body, and the wings show their beat",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::TopEdgeClip,
+        summary: "a piece of his tail, his wings or the baby that reaches past the top or the bottom of the picture is left out whole",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::BodyParts,
+        summary: "his body is drawn part by part; a part well beyond the screen's edges is left out whole, and a piece that falls off the top or the bottom keeps its slot but doesn't show",
+        kind: Kind::Quirk,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::PartPalettes,
+        summary: "his tail, wings and body share one palette, the hurt palette while he is hurt; the baby keeps its own and the door its own",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::DoorWithHim,
+        summary: "the door he draws stays where it is in the room, shakes sideways with the station, and parks the pieces it can't show",
+        kind: Kind::Quirk,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::ColoursWhere,
+        summary: "each colour set his turns show goes to the palette of the pieces that wear it",
+        kind: Kind::Output,
         switch: Switch::Fixed,
         checked: Checked::ByVectors,
     },

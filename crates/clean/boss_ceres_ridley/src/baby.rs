@@ -19,7 +19,7 @@ const ODD_BIT: u16 = 1;
 
 /// Which of the baby's three figures is drawn. Which sprites each is belongs to the baby's
 /// content.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum BabyLook {
     /// The first figure.
     First,

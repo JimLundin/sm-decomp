@@ -1,5 +1,7 @@
 //! Ridley's looks, and his roar: he opens his jaws, holds them wide, shuts them and sits.
 
+use enum_map::Enum;
+
 use crate::shown::{FigureLength, FigureSequence, NextFigure};
 
 /// The figure he is drawn with, facing left.
@@ -7,7 +9,7 @@ use crate::shown::{FigureLength, FigureSequence, NextFigure};
 /// These are labels, not an order: `RoarFigure` orders the looks of his roar, and
 /// `TakeOffFigure` orders the looks of his take-off.
 /// Which sprites make up a look belongs to his content.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum RidleyLook {
     /// At rest.
     Rest,

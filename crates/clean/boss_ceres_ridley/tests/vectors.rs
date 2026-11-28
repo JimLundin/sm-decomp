@@ -8,10 +8,13 @@ mod support;
 
 #[cfg(test)]
 mod vectors {
+    use super::support::fade::FadeStepsVector;
+    use super::support::picture::PictureVector;
     use super::support::shaft::{OverlayVector, ProjectionVector, ReachVector, RotationVector};
     use super::support::source::Source;
     use super::support::warning::{
-        self as warning_vectors, EnglishCellRow, WarningEffectsRow, WarningLanguage, WarningRow,
+        self as warning_vectors, EnglishCellRow, ScheduleVector, WarningEffectsRow,
+        WarningLanguage, WarningRow,
     };
     use core::num;
     use core::num::Wrapping;
@@ -52,7 +55,7 @@ mod vectors {
     use types::quake::{
         QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeRequest, QuakeSize,
     };
-    use types::{Checked, Colour, GameFrames, Hit, Pair, Picture, PushFrames, Px, Side};
+    use types::{Checked, Colour, GameFrames, Hit, Pair, Parts, Picture, PushFrames, Px, Side};
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -66,6 +69,9 @@ mod vectors {
         fight_ribs: Vec<FightRibsVector>,
         station: Vec<StationVector>,
         station_rooms: Vec<RoomsVector>,
+        ridley_picture: Vec<PictureVector>,
+        fade_steps: Vec<FadeStepsVector>,
+        warning_schedule: Vec<ScheduleVector>,
     }
 
     impl VectorFile {
@@ -132,6 +138,42 @@ mod vectors {
                         .iter()
                         .map(|v| (v.id.as_str(), v.entries.as_slice())),
                 )
+                .chain(
+                    self.ridley_picture
+                        .iter()
+                        .map(|v| (v.id.as_str(), v.entries.as_slice())),
+                )
+                .chain(
+                    self.fade_steps
+                        .iter()
+                        .map(|v| (v.id.as_str(), v.entries.as_slice())),
+                )
+                .chain(
+                    self.warning_schedule
+                        .iter()
+                        .map(|v| (v.id.as_str(), v.entries.as_slice())),
+                )
+        }
+
+        /// The failures of the part-7 pictures, the fade's steps and the warning's schedule.
+        fn later_failures(&self) -> Vec<String> {
+            assert_eq!(self.ridley_picture.len(), 38);
+            assert_eq!(self.fade_steps.len(), 7);
+            assert_eq!(self.warning_schedule.len(), 5);
+            self.ridley_picture
+                .iter()
+                .filter_map(|vector| vector.source.check(|| vector.check()))
+                .chain(
+                    self.fade_steps
+                        .iter()
+                        .filter_map(|vector| vector.source.check(|| vector.check())),
+                )
+                .chain(
+                    self.warning_schedule
+                        .iter()
+                        .filter_map(|vector| vector.source.check(|| vector.check())),
+                )
+                .collect()
         }
     }
 
@@ -184,7 +226,7 @@ mod vectors {
         warning_effects: Option<WarningEffectsRow>,
         ordinary: Option<bool>,
         language: Option<WarningLanguage>,
-        fade: Option<bool>,
+        fade_steps: Option<u8>,
         passage: Option<bool>,
         art: Option<Vec<Vec<String>>>,
         text: Option<Vec<EnglishCellRow>>,
@@ -193,6 +235,7 @@ mod vectors {
         pad: Option<PadRow>,
         cover: Option<[u16; 2]>,
         her_y: Option<u16>,
+        her_fraction: Option<u16>,
         shaft_after: Option<ShaftAfter>,
         // The lights.
         lights: Option<LightsRow>,
@@ -329,6 +372,7 @@ mod vectors {
                 || self.pad.is_some()
                 || self.cover.is_some()
                 || self.her_y.is_some()
+                || self.her_fraction.is_some()
                 || self.shaft_after.is_some()
         }
 
@@ -350,6 +394,8 @@ mod vectors {
     #[serde(deny_unknown_fields)]
     struct ShaftAfter {
         her_y: u16,
+        #[serde(default)]
+        her_fraction: u16,
         held: bool,
         pad: Option<PadRow>,
         cover: Option<[u16; 2]>,
@@ -925,12 +971,14 @@ mod vectors {
         let rules = rules(&vector.rules);
         if vector.placing {
             assert!(vector.pad.is_none() && vector.cover.is_none() && vector.her_y.is_none());
+            assert!(vector.her_fraction.is_none());
             let arrival = vector.arrival.expect("a placing names the arrival");
             PadAndCover::arrival(point(arrival), &rules)
         } else {
             assert!(vector.arrival.is_none());
             let her_y = vector.her_y.expect("a run reads her height");
-            pad_and_cover(vector).run(Wrapping(her_y), &rules)
+            let her_height = types::fixed(Wrapping(her_y), vector.her_fraction.unwrap_or(0));
+            pad_and_cover(vector).run(her_height, &rules)
         }
     }
 
@@ -947,7 +995,8 @@ mod vectors {
         let step = pad_step(vector);
         let state = step.pad_and_cover;
         let actual = ShaftAfter {
-            her_y: step.her_y.0,
+            her_y: step.her_y.pixel().0,
+            her_fraction: step.her_y.sub(),
             held: state.holds_her(),
             pad: state.pad.map(pad_row),
             cover: state.cover.map(|cover| point_row(cover.position)),
@@ -2476,7 +2525,8 @@ mod vectors {
         let inputs = boss_ceres_ridley::WarningInputs {
             ordinary: vector.ordinary.unwrap_or(true),
             finished: GameFrames(vector.finished.unwrap_or(1)),
-            fade: vector.fade.unwrap_or(false),
+            fade_steps: FadeSteps::new(vector.fade_steps.unwrap_or(0))
+                .expect("a fade takes 0 to 14 steps"),
             passage: vector.passage.unwrap_or(false),
             language: vector.language.unwrap_or(WarningLanguage::English).into(),
             foreground: warning_vectors::foreground(),
@@ -3211,14 +3261,16 @@ mod vectors {
             "{}",
             station_failures.join("\n")
         );
+        let later_failures = file.later_failures();
+        assert!(later_failures.is_empty(), "{}", later_failures.join("\n"));
         let vectors = file.vector;
-        assert_eq!(vectors.len(), 384);
+        assert_eq!(vectors.len(), 387);
         assert_eq!(
             vectors
                 .iter()
                 .filter(|vector| vector.warning_after.is_some())
                 .count(),
-            30
+            31
         );
         assert_eq!(
             vectors

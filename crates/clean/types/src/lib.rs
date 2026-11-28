@@ -27,6 +27,7 @@ pub mod intro;
 pub mod intro_rooms;
 pub mod landing_load;
 pub mod options;
+pub mod passage_fade;
 pub mod playback;
 pub mod power_on;
 
