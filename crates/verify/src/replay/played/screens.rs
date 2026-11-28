@@ -496,6 +496,7 @@ const fn game_state(screen: &Screen) -> Option<u16> {
         Screen::Options(options) => match options.menu.stage {
             OptionsStage::HandedOn(
                 WayOut::EscapeBegins
+                | WayOut::CeresBegins
                 | WayOut::PlayContinues
                 | WayOut::FileSelectAgain
                 | WayOut::ControlsBegin,

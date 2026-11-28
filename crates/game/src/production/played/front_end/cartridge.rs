@@ -4,7 +4,6 @@ use super::{
 use crate::exact::save_files::Format;
 use crate::production::save_files::{Input, Receipt, advance, image, power_on};
 use save_files::{BootReport, ChoiceProgress, ChoiceStage, StartData};
-use screens_options::ChosenFile;
 use types::file_select::{FileSelectStage, LoadStep, MenuItem, MenuPhase, Slot};
 use types::options::FileBegins;
 use types::save_files::{BatteryImage, Destination, PendingAction, RunSnapshot, SaveFilesState};
@@ -251,9 +250,9 @@ impl<P: Platform> Answers for LiveAnswers<'_, P> {
             .started()
             .filter(|_| cartridge.state.active == Some(slot))?;
         let begins = match run.restart.destination {
-            Destination::Intro => ChosenFile::Begins(FileBegins::Intro),
-            Destination::ZebesFlight => ChosenFile::Begins(FileBegins::Escape),
-            Destination::CeresArrival => ChosenFile::InPlay,
+            Destination::Intro => FileBegins::Intro,
+            Destination::ZebesFlight => FileBegins::Escape,
+            Destination::CeresArrival => FileBegins::CeresArrival,
             Destination::Unrecognized(_) => return None,
         };
         Some(FileStart {
