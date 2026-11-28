@@ -831,7 +831,7 @@ the camera brings the cell into view again.
   its caller hands in (the integration's wiring).
 - **The grapple (weapons-projectiles' grapple), §9:** what her motion meets of the cells just after
   the grapple lets her go, which reads the room's kinds another way (every air kind and
-  `StandInAcross` air, every other kind solid).
+  `StandInAcross` air, a slope by its shape, every other kind solid).
 - **The elevators (R1):** the signal an elevator takes from a door cell that leads nowhere as she
   meets it.
 - **Items (W3):** an item's cell, and what she meets of it
