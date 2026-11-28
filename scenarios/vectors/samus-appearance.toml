@@ -2960,6 +2960,16 @@ at_draw = 5
 # whether each set of body pieces is in the drawing.
 
 [[passage_body]]
+id = "R-passage-shown"
+source = "chain-any-0006-E0B5:1740"
+entries = ["PassageBody"]
+protection = 0
+push = 0
+parity = "Odd"
+ordinary = true
+held = true
+
+[[passage_body]]
 id = "C-passage-shown"
 source = "constructed"
 entries = ["PassageBody"]
@@ -2983,7 +2993,8 @@ held = true
 # [[body_picture]]; before is her step, time left and kept action; hold is the step-0 hold of
 # the clip of figure_after (invented; with the slowdown it is 2 or more, so the step shows
 # past this frame); start_slowdown frames; after is her step, time left and kept action, and
-# spin_ends whether a spin end is asked for this frame.
+# spin_ends whether normal drawing asks for a spin end this frame. The frame is prepared on
+# figure, before the forced recoil.
 
 [[recoil_restart]]
 id = "R-recoil-start"
@@ -3019,10 +3030,11 @@ before = { step = 6, left = 2, kept = "Still" }
 hold = 7
 start_slowdown = 0
 after = { step = 0, left = 6, kept = "Spinning" }
-spin_ends = false
+spin_ends = true
 
 # The elevator's reach (spec §18, ElevatorReachStance). reach is absent, or { side, clip }
-# with clip "Starts" or "Keeps"; hold is the step-0 hold of the standing clip (invented).
+# with clip "Starts" or "Keeps"; hold is the step-0 hold of the standing clip (invented);
+# start_slowdown (default 0) is the start slowdown for the standing pose, in frames.
 
 [[elevator_reach]]
 id = "R-reach-stand"
@@ -3045,6 +3057,18 @@ reach = { side = "Right", clip = "Starts" }
 hold = 4
 figure_after = "Upright Still Right Forward"
 after = { step = 0, left = 4 }
+
+[[elevator_reach]]
+id = "C-reach-slowed"
+source = "constructed"
+entries = ["ElevatorReachStance"]
+figure = "Upright Running Right Forward"
+before = { step = 4, left = 2 }
+reach = { side = "Right", clip = "Starts" }
+hold = 6
+start_slowdown = 3
+figure_after = "Upright Still Right Forward"
+after = { step = 0, left = 9 }
 
 [[elevator_reach]]
 id = "C-reach-kept"

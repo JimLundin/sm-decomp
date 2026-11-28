@@ -1246,9 +1246,9 @@ recoil's playhead, `dash`, `stand_at_elevator`), `production/appearance.rs`
 | OrdinaryBodyPicture | [Bank 90](https://patrickjohnston.org/bank/90/) `$90:85E2..864D`: the top map at `$92:9263 + 2 × pose`, plus the displayed frame `$0A96`, drawn at `$0B04/$0B06` (`$90:861C`); the bottom-half test by movement type at `$90:864E` (`$90:862B`); the bottom map at `$92:945D + 2 × pose` (`$90:8643`). The position is `$90:8C1F`: rotating (`$093F` negative) through [bank 8B](https://patrickjohnston.org/bank/8B/) `$8B:8A52`, which writes the projected point into `$0AF6/$0AFA` for `$90:8C94` and restores them at `$90:8C42..8C4B`; flat `$90:8C94`: `X = $0AF6 − $0911`, `Y = $0AFA − ±[$91:B62D + 8 × pose] − $0915`; standing and landing poses use `$90:8CC3`'s own per-frame offsets (`$90:8D28`), and `$90:8D3C`/`$90:8D98` for the transitions and the special handlers. The importer's `Frame::origin_y` holds the result per pose and step. |
 | OrdinaryBodyPicture, the chest | `$90:868D` (standing): pose 0, facing forward in the Power suit, branches to `$90:8697..86C4`, which writes one OAM low entry at the OAM stack pointer `$0590`: `X = $0AF6 − 7 − $0911`, `Y = $0AFA − 11h − $0915`, word `3821h` (tile 21h, palette 4, priority 3), and steps the pointer by 4 without touching the high table. It reads `$0AF6/$0AFA` after `$90:8C1F` has restored them, so the chest is never projected. Game's `exact::samus::draw` places it from the projected centre: a game bug, latent because no record has pose 0 while the floor rotates. |
 | PushAtTheDraw | `$90:85EC` reads `$18AA` at drawing. [Bank A6](https://patrickjohnston.org/bank/A6/) `$A6:E006` grants the push on contact before the draw; `$A0:9169` spends it after (decode §ProtectionFlicker). Game's `push_at_draw` is the hit's `push().push`, else `knockback.time_left` from the frame's start, and `None` while her flyby motion isn't idle. |
-| PassageBody | Game's `passage_shaft_body`: the ordinary body through `OrdinaryBodyDraw` with Health's protection and movement's `knockback.time_left`, plus the held body always. Not traced in the bank logs in this lane; the indexed shaft passage cases are its witness (see the harness note). |
-| RecoilRestart | Movement's `DeferredMotion::Clear` is samus-movement's `GetawayStarts`. [Bank 91](https://patrickjohnston.org/bank/91/) `$91:FB08` starts the new pose's animation (frame 0, the delay of the new pose's first entry plus the start slowdown `$12`), as the forced pose change goes through the pose transition. |
-| ElevatorReachStance | `$89:ACCD..AD17` calls `$90:F125..F14F` (decode §ElevatorStandingPicture); `$91:FB08` keeps the clip when the pose is the previous one and starts it when they differ. |
+| PassageBody | Game's `passage_shaft_body`: the ordinary body through `OrdinaryBodyDraw` with Health's protection and movement's `knockback.time_left`, plus the held body always. Recorded in `chain-any-0006-E0B5`'s passage (game state Bh, cuts 1610-1770): from cut 1738 prepared OAM entries 0-9 and 10-19 are the same ten pieces, with `$0B04` 216 = 472 − 256. None of the row's 165 passage records has protection left, so the hidden arm stays constructed. |
+| RecoilRestart | Movement's `DeferredMotion::Clear` is samus-movement's `GetawayStarts`. [Bank 91](https://patrickjohnston.org/bank/91/) `$91:FB08` starts the new pose's animation (frame 0, the delay of the new pose's first entry plus the start slowdown `$12`, `$91:FB86`), as the forced pose change goes through the pose transition. The frame's preparation (decode §SpinEnds, the previous movement type kept at the frame's start) runs before the flyby's push, on the pose she started in; normal drawing's spin end (`$90:EB35` → `$F576`) compares it with the recoil pose. Game skips the preparation and writes `kept_action = start.pose.action` itself, which leaves the same kept action. No record has a forced recoil from a spinning pose; C-recoil-kept's spin end rests on SpinEnds' sources. |
+| ElevatorReachStance | `$89:ACCD..AD17` calls `$90:F125..F14F` (decode §ElevatorStandingPicture); `$90:F145` reaches `$91:FB08`, which keeps the clip when the pose is the previous one and starts it when they differ, adding the start slowdown `$12` to the step-0 hold at `$91:FB86`. It is 0 in the dry elevator room, so no record differs; game's `stand_at_elevator` leaves it out, which C-reach-slowed shows. |
 | DashFromMoves | Movement's `dashing_after_moves`, `dash_began`, `dash_lost` (samus-movement §1.4). The original cancels a dash begun into a wall before the animation moves on (§1.3's stopped). |
 | DustArrives | `$91:FA76..FAC9` (decode §WallJumpDust) at the pose change; `$91:F0BE..F0C4` at the dry touchdown. |
 | TouchdownAtmosphere | `$91:F0BE..F0C4`: the dry touchdown clears atmospheric graphics types in slots 2 and 3 (`$0AF0/$0AF2`). The wall-jump dust is slot 3. Other airs' splashes are outside Ceres. |
@@ -1272,14 +1272,15 @@ Rows `chain-any-0001-DF45` (the Ceres arrival, 102 gameplay frames facing the sc
 Reference model and scripts: `$TEMP/collab/samus-appearance-1009/ref` (`reference.py`,
 `perframe.py`, `misses.py`, `lean.py`).
 
-- Vectors: the reference agrees with 41 of 41 (11 recorded, 30 constructed). Six one-line
+- Vectors: the reference agrees with 43 of 43 (12 recorded, 31 constructed). Six one-line
   mutants of the reference (chest projected, no displacement, push from the start only, recoil
   not run down, no stopped dash, touchdown ignored) each fail one or more vectors.
 - Per frame, the horizontal art origin: 0001 250 of 250 (do-nothing, the last origin, 144);
-  0006 1,475 of 1,610 (do-nothing 840); 0011 142 of 163 (do-nothing 78). All 135 misses in 0006,
-  and 20 of the 21 in 0011, are frames with protection left at the cut, where the flicker hid her
-  and the origin is the last drawn one. The 21st is 0011 cut 48: centre 161, origin 162 with a
-  flat view; her centre moves by 1 px after the drawing on that frame. Not resolved.
+  0006 1,475 of 1,610 (do-nothing 840); 0011 142 of 163 (do-nothing 78). Every miss, 135 in 0006
+  and 21 in 0011, is a frame the flicker hid, so the origin is the last drawn one. Class them by
+  protection at the drawing, the previous record's value, since the frame spends one only after
+  the drawing: all 156 have protection left there. 0011 cut 48 has protection 1 at the drawing
+  (cut 47's), and both origin words keep cut 47's values.
 - The rotating view: 124 of 130 rotating gameplay frames in 0011 match with the previous
   record's view and the §13 projection. The others are among the stale frames above.
 - Chest: 101 of 101 facing-screen frames in 0001 have the lone piece at `centre − (7, 17) −
@@ -1300,8 +1301,15 @@ Reference model and scripts: `$TEMP/collab/samus-appearance-1009/ref` (`referenc
   (#1012): placing, piece count and order per draw, positions and styles. The body's slots and
   everything else in the table belong to the budget and the scene's picture order.
 - Skip frames whose drawing the flicker hides: the art origin RAM is then stale.
-- `PassageBody` is checked by the indexed shaft passage cases that exercise
-  `prepare_passage_shaft_picture`; their position among the shaft's sprites is #1013's.
+- `PassageBody`: compare both sets on 0006's passage cuts (1738 on) and the indexed shaft
+  passage cases that exercise `prepare_passage_shaft_picture`; their position among the shaft's
+  sprites is #1013's.
+- The getaway: game's `push_at_draw` is `None` while her flyby motion isn't idle, so
+  `ordinary_fight_body` draws no body. The original draws her: in 0006 at cuts 1263-1264 the
+  origin follows her (`$0B04` 30, then 29 as X goes 30 to 29). This is a game difference, not a
+  rule; the spec has no getaway exception. The integrator removes it, or lists it in LEGACY if a
+  case depends on it, and the body-opportunity owners (#1008, #1013) give her a body on those
+  cuts.
 - `TouchdownAtmosphere`'s report replaces `TouchdownGraphics::ClearLandingSlots` in
   `verify::replay::movement_touchdown`'s observations.
 - No masks are added.
@@ -1316,6 +1324,17 @@ Reference model and scripts: `$TEMP/collab/samus-appearance-1009/ref` (`referenc
   frame (§11). Its observations (§11.2) are RAM facts of the records, so it needs the same: an
   observed input of the scoped case, timing unproved, until the owners of §11.2's observations
   exist.
+- The timed special suit colour effect: `ordinary_fight_body` and `passage_shaft_body` fix §14's
+  input to `false`. The original reads `$0A68` at `$90:85F6`. It needs an observed input of the
+  scoped case, `$0A68` from the records, timing unproved. Its producer is this domain's part 2
+  colour effects (§7), which has no issue yet; #1000's fixed-input item carries it until then.
+- `HurtOpportunity::Observed { suit: Power, grapple: Dormant }` in `played/samus.rs` `turn`. The
+  suit is the suit selection §11.2 reads, from the equipment run-progress reports; game holds it
+  at Power because `ordinary_room` refuses the other suits. It needs an observed input of the
+  scoped case (the equipped suits, `$09A2` from the records, timing unproved), under #1000.
+  The grapple's producer is weapons-projectiles' grapple, which has no issue and no Ceres
+  case; it needs the same, the grapple state from the records with timing unproved, under
+  #1000.
 - The `PLAYED` parts go to play_frame (#1025). The fight and shaft condition for a body drawing
   (`ordinary_fight_body`'s `Calm` with Ridley present, or the unlocked escape shaft) is scene
   composition, for #1008 and #1013.
