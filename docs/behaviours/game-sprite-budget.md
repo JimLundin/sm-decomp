@@ -13,10 +13,10 @@ own rule for the table's slot count: the wrap at the table's end, the lone sprit
 full table and the picture that stops when the table fills.
 
 **Reads.** The caller supplies the frame's draws in the order the frame makes them. Each draw is
-one picture, named by its placing and its count of pieces. The drawing domains (Samus's look,
-her shots, the enemies, the bosses, the HUD, the scenes) own what each picture shows, where its
-pieces are, the order of their pieces, the order of the frame's draws and which placing each
-picture uses.
+a `Draw`: a picture with its placing and its count of pieces, or one lone sprite. The drawing
+domains (Samus's look, her shots, the enemies, the bosses, the HUD, the scenes) own what each
+picture shows, where its pieces are, the order of their pieces, the order of the frame's draws
+and which placing each picture uses.
 
 **Leaves to others.** Each piece's place on the screen, its picture, palette, priority, flips
 and size, and their clipping to the screen, belong to the picture's domain. Turning a placed
@@ -39,11 +39,16 @@ its horizontal place and then 0; a trail checks for a full table first and write
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
 | slots used `u` | slots taken this frame, whole count 0 to `R`, `SlotsUsed` | every entry |
+| a draw | `Draw`: `Wrapping(n)` or `Capped(n)`, a picture of `n` pieces, or `Lone`, one sprite by itself with no count | the draw's entry |
 | placing | `Placing`: `Wrapping` (a picture that runs on from the table's start), `Capped` (a picture that stops at the table's end), `Lone` (one sprite by itself) | the draw's entry |
-| pieces `n` | whole count 0 to 65,535 for a picture, 1 for a lone sprite | the draw's entry |
+| pieces `n` | a picture's whole count of pieces, 0 to 65,535; a `Lone` draw is one sprite | the draw's entry |
 | a piece's placement | `Placement`: `Slot(s)`, `s` from 0 to `S - 1`; `Beyond(k)`, `k` from 0 to `S div 16 - 1` | output |
 | unshown | count of a draw's last pieces placed nowhere | output |
 | hidden slots | the slots, from `u` to `S - 1`, that show nothing this frame, or none | output |
+
+`Placing` and `Draw` are shared types: the drawing domains name them, since each chooses its
+pictures' placing and hands this domain its draws. `SlotsUsed`, `Placement`, the unshown count
+and the hidden slots are this domain's own.
 
 `u` is State. A caller can set it to any value from 0 to `R` and read it back, so the engine can
 carry it between draws and save and restore it. A value from `S + 1` to `R` arises only after
