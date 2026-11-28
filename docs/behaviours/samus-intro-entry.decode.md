@@ -46,9 +46,9 @@ word in the lean record. The original's clear of $0A02..0E0B gives them, and the
 them for their owners to pin with their own vectors.
 
 A lend with Samus already created (C-lend-again) can't happen in the original, whose intro
-lends once. The rule keeps the player's map kept by the first lend, as game's `Actors::equip`
-does (it never overwrites the file's map); the original would re-run its setup and keep the
-default map as the player's.
+lends once. The rule keeps the player's map kept by the first lend, as the game code this round
+replaced did (it never overwrote the file's map); the original would re-run its setup and keep
+the default map as the player's.
 
 ## Production join
 
@@ -57,30 +57,31 @@ capacity 99, zero other supplies and empty items/beams. The options hand-on at m
 carries that file into the intro (game's `ActorFile` from the player profile). The movie
 already uses the default bindings, and moonwalk is on from movie 519.
 
-The code this round replaces is in `crates/game/src/production/played/`:
+This round replaced code in `crates/game/src/production/played/`:
 
-- `intro_rooms.rs` `Actor::enter`: the fresh hidden actor. The model now reports only her
-  creation. The integrator builds the actor from it with the owners' initializers that exist:
-  `start::fresh_at` at the creation's centre and pose (movement and figure),
-  `samus_appearance::AppearanceState::INITIAL`, `start::new_file_health` with the creation's
-  energy, and `weapons_projectiles::State::reset` with zero fractions; the carry takes the
-  creation's centre, pose, selection and radii. `fresh_at` and `new_file_health` are the
-  movement and health gaps' current stand-ins, also read by the new-game round (#995 item 7);
-  they move to their owners when those gaps are filed and closed.
-- `front_end/intro_actor.rs` `intro_buttons`: the default map, now the
+- `intro_rooms.rs` `Actor::enter` built the fresh hidden actor. The model now reports only her
+  creation, and `Actor::created` builds the actor from it with the owners' initializers that
+  exist: `start::fresh` at the creation's centre and pose (movement, appearance and figure),
+  `start::new_file_health` with the creation's energy, and `weapons_projectiles::State::reset`
+  with zero fractions; the carry takes the creation's centre, pose, selection and radii.
+  `fresh` and `new_file_health` are the movement and health gaps' current stand-ins, also read
+  by the new-game round (#995 item 7); they move to their owners when those gaps are filed and
+  closed.
+- `front_end/intro_actor.rs` `intro_buttons` held the default map, which is now the
   IntroLendsHerEquipment parameter.
-- `front_end/intro_actor.rs` `Actors::equip`: the lend creates the actor when there is none
-  and the return, with an actor, writes the missiles; both write the map and the capacity.
-  The model's lend and return arms replace it. The model takes its own equipment change
-  (count, capacity, which map) and has no dependency on `screens_intro`. The integrator
-  converts `screens_intro::Equipment` into it field for field: `missiles`,
-  `missile_capacity`, and `ButtonSetting::Default` or `PlayersOwn` to the default or the
-  player's own map.
+- `front_end/intro_actor.rs` `Actors::equip` created the actor on the lend when there was none
+  and wrote the missiles on the return; both wrote the map and the capacity. The model's lend
+  and return arms took that over. `Actors::equip` now converts `screens_intro::Equipment` into
+  the model's own equipment change field for field (`missiles`, `missile_capacity`, and
+  `ButtonSetting::Default` or `PlayersOwn` to the default or the player's own map), passes it
+  to the model, and calls `Actor::created` when the model reports her creation. The model has
+  no dependency on `screens_intro`.
 
 The carry's `demo` pad leaves this domain. screens-playback's DemoReceivesScene already makes
 the pad neutral at each scene start, and world-intro-rooms' queued delta removes the pad from
 PlaceSamusInIntroRoom for the same reason (#1001 round gate, finding 3). The replay's pad
-projection should come from screens-playback's State.
+projection should come from screens-playback's State. That move is pending with #1001; until
+it lands, `Actor::created` gives the carry a neutral pad.
 
 The lend must be applied inside the first opening work frame, before its interrupt at movie
 569, and a saved opening phase must say the setup is done, so the frame's completion at movie
