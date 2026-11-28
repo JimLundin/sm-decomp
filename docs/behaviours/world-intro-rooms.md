@@ -53,8 +53,9 @@ the backed cells. Content outside that shape is refused where it is imported, no
   cuts witness the keep across a pending cut (movie frames 2,219 and 3,517).
 
 The fight's loaded area is 16 columns by 14 rows within a grid of 16 by 16 cells. The
-discovery's loaded area is 32 columns by 12 rows within a grid of 32 by 16 cells. The room
-backs 512 cells. Both first room turns meet the square floor supplied by those rooms.
+discovery's loaded area is 32 columns by 12 rows within a grid of 32 by 16 cells. This domain
+holds the first 512 cells and their marks. Both first room turns meet the square floor
+supplied by those rooms.
 
 ### PlaceSamusInIntroRoom
 
@@ -65,11 +66,13 @@ backs 512 cells. Both first room turns meet the square floor supplied by those r
 - switch: Fixed.
 - The Zebes fight starts → set the whole pixels of her centre and of her previous centre to
   (155, 115) px. Each of the four fractions keeps its value. Select missiles. Leave the demo
-  pad with no held or new press. Place her standing left, as RememberIntroPose records
+  pad with no held or new press. Her pose is the same standing-left placement as the handoff,
+  which RememberIntroPose owns; this entry holds no pose
   [C-fight-place, C-fight-place-fractions].
 - The discovery starts → set the whole pixels of her centre and of her previous centre to
   (376, 147) px. Each of the four fractions keeps its value. Select nothing. Leave the demo
-  pad with no held or new press. Place her standing left, as RememberIntroPose records
+  pad with no held or new press. Her pose is the same standing-left placement as the handoff,
+  which RememberIntroPose owns; this entry holds no pose
   [C-discovery-place].
 - checked: oracle (the actor at the room starts `any-intro-2219:0` and `any-intro-2219:1298`),
   constructed.
