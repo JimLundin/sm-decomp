@@ -366,6 +366,8 @@ pub enum Unsupported {
     BeamSpan,
     /// The flying-picture insertion cannot consume the supplied drawing state.
     BeamDrawing,
+    /// The camera's view is left of or above the room, where the blocks' views don't reach.
+    BlocksView,
 }
 
 /// A failed advance leaves state and publications unchanged.

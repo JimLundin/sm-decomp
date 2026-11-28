@@ -6,6 +6,8 @@ use super::{
 };
 use crate::state::owned::OwnedState;
 use canonical::model::Model;
+use core::num::Wrapping;
+use types::Parts;
 
 /// Complete passage state, including the scene the passage retains and moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,6 +31,11 @@ pub enum BlocksInput<'a> {
         moving: types::Set<types::Motion>,
         /// Whether this frame runs the scripts.
         run: world_blocks::Run,
+        /// The camera as it left the frame before; its view is the one the run draws against.
+        camera: &'a world_camera::Camera,
+        /// What the frame's other parts queue before the run and take at their places in it,
+        /// from their producers.
+        others: &'a world_blocks::OtherParts,
     },
 }
 
@@ -37,7 +44,7 @@ pub enum BlocksInput<'a> {
 pub enum BlocksOutputs {
     /// Every admitted placement was applied successfully.
     RoomStarted,
-    /// Every ordered answer, tile/screen write and sound request from the clean step.
+    /// Every ordered answer, tile/screen write, drawn line and sound request from the clean step.
     Frame(world_blocks::Report),
 }
 
@@ -320,10 +327,28 @@ fn advance_blocks(
             requests,
             moving,
             run,
+            camera,
+            others,
         } => BlocksOutputs::Frame(
             state
-                .step(rules, requests, moving, run)
+                .step(rules, requests, moving, run, view(camera)?, others)
                 .map_err(ProductionFault::Blocks)?,
         ),
     })
+}
+
+/// The blocks' view: the camera's top-left in whole pixels. The spec's views are 0 or more, so a
+/// camera left of or above the room has none.
+fn view(camera: &world_camera::Camera) -> Result<world_blocks::View, ProductionFault> {
+    let pixel = |at: types::Fixed| {
+        let Wrapping(pixel) = at.pixel();
+        (pixel.cast_signed() >= 0)
+            .then_some(pixel)
+            .ok_or(ProductionFault::Unsupported(Unsupported::BlocksView))
+    };
+    let at = camera.position();
+    Ok(world_blocks::View(types::Pair {
+        x: pixel(at.x)?,
+        y: pixel(at.y)?,
+    }))
 }

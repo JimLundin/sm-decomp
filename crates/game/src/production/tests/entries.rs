@@ -78,6 +78,83 @@ fn block_start_rolls_back_prior_placement_and_reports_missing_complete_codec() {
     );
 }
 
+fn camera_at(x: u16) -> world_camera::Camera {
+    let at = Pair {
+        x: types::px(Wrapping(x)),
+        y: types::px(Wrapping(0)),
+    };
+    world_camera::Camera::restore(
+        world_camera::ViewPosition(at),
+        world_camera::RememberedPosition(at),
+        types::VerticalFraction(0),
+    )
+}
+
+fn block_frame(
+    production: &mut Production,
+    camera: &world_camera::Camera,
+    others: &world_blocks::OtherParts,
+) -> Result<ProductionOutputs, ProductionFault> {
+    production.advance(AdvanceInput::Blocks(BlocksInput::Frame {
+        requests: &[],
+        moving: types::Set::default(),
+        run: world_blocks::Run::Runs,
+        camera,
+        others,
+    }))
+}
+
+#[test]
+fn block_frame_draws_against_the_cameras_view_and_refuses_one_left_of_the_room() {
+    let mut production = blocks();
+    production
+        .advance(AdvanceInput::Blocks(BlocksInput::StartRoom(&[
+            world_blocks::Placement::OtherPart,
+        ])))
+        .unwrap();
+    let OwnedState::Blocks(state) = production.state() else {
+        panic!("blocks scope")
+    };
+    let place = state
+        .places
+        .0
+        .iter()
+        .position(|place| *place == world_blocks::Place::OtherPart)
+        .and_then(world_blocks::PlaceNumber::new)
+        .unwrap();
+    let line = world_blocks::Line {
+        first: Pair { x: 0, y: 0 },
+        direction: world_blocks::Direction::Across,
+        looks: vec![types::Look::default()],
+    };
+    let others = world_blocks::OtherParts {
+        transfers_before: 0,
+        draws: vec![world_blocks::OtherDraw {
+            place,
+            transfers: 0,
+            lines: vec![line.clone()],
+        }],
+    };
+    let drawn = |outputs| match outputs {
+        Ok(ProductionOutputs::Blocks(BlocksOutputs::Frame(report))) => report.drawn,
+        other => panic!("blocks frame: {other:?}"),
+    };
+    assert_eq!(
+        drawn(block_frame(&mut production, &camera_at(0), &others)),
+        vec![line]
+    );
+    assert_eq!(
+        drawn(block_frame(&mut production, &camera_at(256), &others)),
+        Vec::new()
+    );
+    let before = production.state().clone();
+    assert_eq!(
+        block_frame(&mut production, &camera_at(0xFFF0), &others),
+        Err(ProductionFault::Unsupported(Unsupported::BlocksView))
+    );
+    assert_eq!(production.state(), &before);
+}
+
 #[test]
 fn progress_carries_ordered_world_reports_without_a_partial_save() {
     let mut production = Production::admit(
