@@ -169,6 +169,15 @@ whole OAM at shaft cut 239 differs in 191 bytes in each buffer, first at
 the X byte of slot 64. Physical mode changes during scanout
 and the haze fade have their own owners.
 
+## Ceres station: a room's actors placed whole
+
+When a cut interrupts a door's passage while the next room's actors are being placed, the original
+can leave the list part-way: at `chain-any-0005-E06B` cut 183 Ridley is listed and his door is not
+yet. Game places the whole room at once, because the platform passes no placing progress beside
+the clearing. boss-ceres-ridley §22 states the part-way placing, and its vector checks the model.
+No played comparison starts at that cut, so the replay doesn't see the difference. It goes when
+room loading (R2) becomes a clean domain (#1023) and reports its progress.
+
 ## The engine: planned differences from the original
 
 The engine executes no game code, including the uploaded sound driver. Driver upload bytes are
