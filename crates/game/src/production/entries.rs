@@ -252,7 +252,7 @@ fn advance(
             ProductionContent::HealthTail(content),
             ProductionRules::HealthTail(rules),
             AdvanceInput::HealthTail(input),
-        ) => ProductionOutputs::HealthTail(state.advance(content, *rules, input)?),
+        ) => ProductionOutputs::HealthTail(state.advance(content, rules, input)?),
         (
             OwnedState::WeaponsContact(state),
             ProductionContent::WeaponsContact(content),

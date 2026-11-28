@@ -7,8 +7,9 @@ use crate::production::hud::{HudPin, tilemap};
 use crate::state::video::{NmiBatch, TilemapEntry};
 use canonical::{Canonical, model::Model};
 use interface_hud::{
-    CancelButton, Controls, CountdownInputs, CountdownPicture, Dropped, FrameCount, FrameInputs,
-    HerMap, HudPictures, MiniMapInputs, Room, SelectButton, Status, StockAtStart,
+    CancelButton, Controls, CountdownInputs, CountdownPicture, Dropped, Facing, FrameCount,
+    FrameInputs, HerMap, HudPictures, MiniMapInputs, MovedBy, Room, Rules, SelectButton, Status,
+    StockAtStart,
 };
 use types::Pair;
 
@@ -24,6 +25,10 @@ pub struct LockedHud {
 /// HUD art and inputs held by the shaft's control and movement lock.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HudContent {
+    /// The HUD's rules, the ones the ordinary room played it by.
+    pub rules: Rules,
+    /// Which way she faced as the lock found her.
+    pub facing: Facing,
     /// Status and map art.
     pub pictures: HudPictures,
     /// The map for the shaft's area.
@@ -47,6 +52,7 @@ impl LockedHud {
         model: &Model<HudPin>,
         finished: u8,
         layout: (HudPictures, HerMap, Room),
+        (rules, facing): (Rules, Facing),
         centre: Pair<u16>,
         energy: u16,
         frame: &crate::production::played::HudFrame,
@@ -58,6 +64,8 @@ impl LockedHud {
                 finished,
             },
             HudContent {
+                rules,
+                facing,
                 pictures,
                 map,
                 room,
@@ -80,7 +88,7 @@ impl LockedHud {
         &mut self,
         content: &HudContent,
         energy: u16,
-        countdown: CountdownInputs,
+        (moved_by, countdown): (MovedBy, CountdownInputs),
         batch: &mut NmiBatch,
     ) -> Result<CountdownPicture, Fault> {
         let mut status = content.status;
@@ -88,10 +96,11 @@ impl LockedHud {
         let frame = FrameInputs {
             frame: FrameCount(self.finished),
             stock_at_start: content.stock,
+            moved_by,
             controls: Controls {
                 select: SelectButton::NotPressed,
                 cancel: CancelButton::NotPressed,
-                can_switch: false,
+                facing: content.facing,
             },
             mini_map: MiniMapInputs {
                 runs: true,
@@ -112,11 +121,7 @@ impl LockedHud {
         let out = self
             .model
             .0
-            .frame_of_play(
-                &interface_hud::Rules::reference(),
-                &content.pictures,
-                &frame,
-            )
+            .frame_of_play(&content.rules, &content.pictures, &frame)
             .map_err(|_| Fault::Timer)?;
         if !out.events.is_empty() {
             return Err(Fault::Hud);

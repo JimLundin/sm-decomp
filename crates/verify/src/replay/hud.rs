@@ -3,10 +3,10 @@ use super::{compare::Observation, data_failure, result::Outcome};
 use enum_map::enum_map;
 use interface_hud::{
     Ammo, Ammunition, BegunCountdown, CancelButton, ColourSet, Countdown, CountdownAge,
-    CountdownInputs, CountdownPlace, CountdownRuns, Energy, Equipped, Flip, FrameCount, HerMap,
-    HudGrid, HudPictures, HudState, Icons, Look, MapCellSet, MapPictures, MiniMapPower, Mute, Pair,
-    Picture, Place, Reserve, ReserveMode, Room, SelectButton, SelectableItem, Selection, Shown,
-    Status, Stock, StockAtStart, Tile,
+    CountdownInputs, CountdownPlace, CountdownRuns, Energy, Equipped, Facing, Flip, FrameCount,
+    HerMap, HudGrid, HudPictures, HudState, Icons, Look, MapCellSet, MapPictures, MiniMapPower,
+    MovedBy, Mute, Pair, Picture, Place, Reserve, ReserveMode, Room, SelectButton, SelectableItem,
+    Selection, Shown, Status, Stock, StockAtStart, Tile,
 };
 use std::path::Path;
 
@@ -386,10 +386,26 @@ pub(super) fn muted_by(end: &[u8]) -> Result<Option<Mute>, Outcome> {
     })
 }
 
-/// Whether the controls may switch, from record N+1: the normal or demo handler, not facing
+/// Who moves her as the frame begins, from record N: her state handler (`0A42`), the normal
+/// handler the player's and the demo handler a demo's; the elevator's handler (`$E713`) in game
+/// states 20h and 21h, the elevator; any other handler someone else.
+pub(super) fn moved_by(start: &[u8]) -> Result<MovedBy, Outcome> {
+    Ok(match (word(start, 0x0998)?, word(start, 0x0a42)?) {
+        (_, 0xe695) => MovedBy::Player,
+        (_, 0xe6c9) => MovedBy::Demo,
+        (0x20 | 0x21, 0xe713) => MovedBy::Elevator,
+        _ => MovedBy::SomeoneElse,
+    })
+}
+
+/// Which way she faces as the frame begins, from record N: her pose (`0A1C`) 0 or 9Bh faces
 /// the screen.
-pub(super) fn can_switch(end: &[u8]) -> Result<bool, Outcome> {
-    Ok(matches!(word(end, 0x0a42)?, 0xe695 | 0xe6c9) && !matches!(word(end, 0x0a1c)?, 0 | 0x9b))
+pub(super) fn facing(start: &[u8]) -> Result<Facing, Outcome> {
+    Ok(if matches!(word(start, 0x0a1c)?, 0 | 0x9b) {
+        Facing::Screen
+    } else {
+        Facing::Away
+    })
 }
 
 /// The scene's countdown choice: main gameplay, the game state at both records of the pair,
@@ -568,6 +584,23 @@ pub(super) fn state_fields(state: &HudState) -> Result<Vec<Observation>, Outcome
         i64::from(state.mini_map == MiniMapPower::Off),
     ));
     Ok(fields)
+}
+
+/// The countdown `clock` laid out by the HUD's production layout from the imported `figures`,
+/// drawn into a fresh sprite table: the table and its count of pieces.
+pub(super) fn countdown_drawn(
+    figures: &data::assets::countdown::Figures,
+    clock: interface_hud::BegunCountdown,
+) -> Option<(game::state::video::NmiBatch, usize)> {
+    let (draw, sprites) = game::production::hud::CountdownFigures::new(figures)
+        .ok()?
+        .sprites(interface_hud::CountdownPicture::Shown {
+            place: clock.place.whole_pixels(),
+            time: clock.time_left,
+        })?;
+    let mut batch = game::state::video::NmiBatch::default();
+    batch.draw_counted(draw, &sprites).ok()?;
+    Some((batch, sprites.pieces.len()))
 }
 
 #[cfg(test)]

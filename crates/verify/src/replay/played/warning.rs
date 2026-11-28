@@ -150,16 +150,8 @@ impl Picture {
             interface_hud::CountdownExpiry::NoExpiry,
         ));
         if let interface_hud::Countdown::Begun(clock) = room.hud.0.countdown {
-            let sprites = game::exact::countdown::sprites(
-                &self.timer,
-                clock.place.whole_pixels(),
-                clock.time_left,
-            )
-            .ok_or_else(|| data_failure(None, "held countdown drawing"))?;
-            let mut batch = game::state::video::NmiBatch::default();
-            batch
-                .draw_sprites(types::sprite_budget::Placing::Wrapping, &sprites)
-                .map_err(crate::replay::sprite_refusal(None))?;
+            let (batch, pieces_drawn) = crate::replay::hud::countdown_drawn(&self.timer, clock)
+                .ok_or_else(|| data_failure(None, "held countdown drawing"))?;
             let expected = crate::replay::blackout::observe::oam_bytes(&batch.oam);
             for (field, pieces) in [
                 ("clock.shadow", &room.clock_picture.prepared),
@@ -169,7 +161,7 @@ impl Picture {
                     field,
                     i64::from(
                         !pieces.is_empty()
-                            && pieces.len() == sprites.pieces.len()
+                            && pieces.len() == pieces_drawn
                             && contains_clock(&expected, pieces),
                     ),
                 ));
@@ -189,23 +181,14 @@ impl Picture {
         if let interface_hud::Countdown::Begun(clock) =
             crate::replay::hud::countdown_origin(&current.wram)?
         {
-            let sprites = game::exact::countdown::sprites(
-                &self.timer,
-                clock.place.whole_pixels(),
-                clock.time_left,
-            )
-            .ok_or_else(bad)?;
-            let mut batch = game::state::video::NmiBatch::default();
-            batch
-                .draw_sprites(types::sprite_budget::Placing::Wrapping, &sprites)
-                .map_err(crate::replay::sprite_refusal(Some(cut)))?;
+            let (batch, pieces_drawn) =
+                crate::replay::hud::countdown_drawn(&self.timer, clock).ok_or_else(bad)?;
             let shadow = native::contains_sprite_draw(
                 current.wram.get(native::SHADOW_OAM).ok_or_else(bad)?,
                 &batch,
-                sprites.pieces.len(),
+                pieces_drawn,
             );
-            let published =
-                native::contains_sprite_draw(&current.oam, &batch, sprites.pieces.len());
+            let published = native::contains_sprite_draw(&current.oam, &batch, pieces_drawn);
             for (field, present, image, actual_pieces) in [
                 (
                     "clock.shadow",
@@ -223,7 +206,7 @@ impl Picture {
                 fields.push(named(field, i64::from(present)));
                 let value = if actual_pieces.is_empty() {
                     0
-                } else if actual_pieces.len() == sprites.pieces.len()
+                } else if actual_pieces.len() == pieces_drawn
                     && contains_clock(image, actual_pieces)
                 {
                     1

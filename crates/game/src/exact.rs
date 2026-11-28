@@ -2,7 +2,6 @@
 //! rule. It runs where the original wrote them, so the order of the batch is the original's.
 
 pub mod art;
-pub mod countdown;
 pub mod direct_dma;
 pub mod extended_sprite;
 pub mod landing_load;

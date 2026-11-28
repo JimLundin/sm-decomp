@@ -294,7 +294,10 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         pictures: hud.pictures,
         map: hud.map(&record.wram)?.clone(),
     }));
-    let rules = ProductionRules::HealthTail(Rules::REFERENCE);
+    let rules = ProductionRules::HealthTail(Box::new(game::production::health_tail::Rules {
+        health: Rules::REFERENCE,
+        hud: interface_hud::Rules::reference(),
+    }));
     let production = Production::admit(
         ProductionSeed::HealthTail(Box::new(state)),
         content.clone(),

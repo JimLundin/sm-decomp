@@ -223,7 +223,8 @@ struct HudNeighbours {
     stock_at_start: interface_hud::StockAtStart,
     status: interface_hud::Status,
     muted_by: Option<interface_hud::Mute>,
-    can_switch: bool,
+    moved_by: interface_hud::MovedBy,
+    facing: interface_hud::Facing,
     countdown: interface_hud::CountdownInputs,
 }
 
@@ -235,7 +236,8 @@ impl HudNeighbours {
             stock_at_start: hud::stock_at_start(&start.wram)?,
             status: hud::status(&end.wram)?,
             muted_by: hud::muted_by(&end.wram)?,
-            can_switch: hud::can_switch(&end.wram)?,
+            moved_by: hud::moved_by(&start.wram)?,
+            facing: hud::facing(&start.wram)?,
             countdown: hud::countdown_inputs(&start.wram, &end.wram)?,
         })
     }
@@ -369,7 +371,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             current,
             neighbours,
             hud,
-            rules: interface_hud::Rules::default(),
+            rules: interface_hud::Rules::reference(),
         })),
         expected: ExpectedReader::EarlyMap(Box::new(expected)),
         actual: ActualReader::EarlyMap { carry_cut: first },
@@ -396,7 +398,8 @@ impl InputTape {
                     interface_hud::SelectButton::NotPressed,
                     interface_hud::CancelButton::NotPressed,
                 ),
-                can_switch: neighbours.can_switch,
+                moved_by: neighbours.moved_by,
+                facing: neighbours.facing,
                 stock_at_start: neighbours.stock_at_start,
                 status: neighbours.status,
                 muted_by: neighbours.muted_by,

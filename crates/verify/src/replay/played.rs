@@ -98,7 +98,7 @@ fn reference_rules() -> played::Rules {
         camera: game::production::CameraRules::new(world_camera::Rules::REFERENCE),
         doors: world_doors::Rules::default(),
         health: samus_health::Rules::REFERENCE,
-        hud: interface_hud::Rules::default(),
+        hud: interface_hud::Rules::reference(),
         ceres: boss_ceres_ridley::Rules::default(),
         arrival: screens_arrival::Rules::REFERENCE,
     }
@@ -794,9 +794,11 @@ impl<'a> Run<'a> {
         })?;
         let landing = played::landing_site::State::new(area, maps, shadows);
         let location = (types::Area::Ceres, self.state.passage.station);
-        let (locked_hud, hud_content) = self
-            .state
-            .locked_hud(&self.played, &hud::frame(&self.room.hud, controller, None));
+        let (locked_hud, hud_content) = self.state.locked_hud(
+            &self.played,
+            &self.rules,
+            &hud::frame(&self.room.hud, controller, None),
+        );
         let assets =
             explosion::live_content(self.rom, &self.played, live.format.clone(), hud_content)?;
         let scene = self.blackout.take().ok_or_else(|| {

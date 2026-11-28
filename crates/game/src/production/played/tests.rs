@@ -316,7 +316,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
             slopes: data::level::slope::Slopes::default(),
             reactions: data::blocks::Reactions::default(),
         },
-        hud: HudPictures::default(),
+        hud: hud_pictures(),
         opening_hud: None,
         map: HerMap::default(),
         start: screens_arrival::Start {
@@ -379,6 +379,28 @@ fn ridley_content() -> boss_ceres_ridley::RidleyContent {
     }
 }
 
+/// Pictures for a test that draws no particular one: every picture the first, unflipped.
+fn hud_pictures() -> HudPictures {
+    let look = interface_hud::Look::unflipped(interface_hud::Picture::new(0).unwrap());
+    let icon = [[look; 2]; 2];
+    HudPictures {
+        blank: look.picture,
+        digits: [look; 10],
+        full_tank: look,
+        empty_tank: look,
+        reserve_sign: [[look; 2]; 3],
+        icons: interface_hud::Icons {
+            missiles: [[look; 3]; 2],
+            super_missiles: icon,
+            power_bombs: icon,
+            grapple_beam: icon,
+            x_ray_scope: icon,
+        },
+        map_blank: look,
+        diagonal: look.picture,
+    }
+}
+
 pub(super) fn rules() -> Rules {
     Rules {
         movement: samus_movement::Rules::default(),
@@ -386,7 +408,7 @@ pub(super) fn rules() -> Rules {
         camera: CameraRules::new(world_camera::Rules::REFERENCE),
         doors: world_doors::Rules::default(),
         health: samus_health::Rules::REFERENCE,
-        hud: interface_hud::Rules::default(),
+        hud: interface_hud::Rules::reference(),
         ceres: boss_ceres_ridley::Rules::default(),
         arrival: screens_arrival::Rules::REFERENCE,
     }

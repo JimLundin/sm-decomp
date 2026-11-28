@@ -14,7 +14,9 @@ use canonical::{
 };
 use data::assets::countdown::Figures;
 pub use hud::{HudContent, LockedHud};
-use interface_hud::{Countdown, CountdownInputs, CountdownPicture, CountdownRuns, FinishedFrames};
+use interface_hud::{
+    Countdown, CountdownInputs, CountdownPicture, CountdownRuns, FinishedFrames, MovedBy,
+};
 pub use live_room::{LiveRoom, TransferFault};
 pub use picture::Platform;
 use screens_blackout::{Opportunity, Reach, RoomPass};
@@ -370,13 +372,9 @@ fn room(
     hud: Option<&mut LockedHud>,
     content: &Content,
 ) -> Result<Opportunity, Fault> {
-    let runs = if o.scene.phase == BlackoutPhase::Shaft {
-        CountdownRuns::MaintainCountdown
-    } else {
-        CountdownRuns::PresentationOnly
-    };
+    // The scene runs the countdown; the elevator holding her makes a frame only show it.
     let countdown = CountdownInputs {
-        runs,
+        runs: CountdownRuns::MaintainCountdown,
         start: None,
         finished: FinishedFrames(o.scene.finished.0),
     };
@@ -385,12 +383,12 @@ fn room(
             .prepare(
                 assets,
                 o.health.energy.whole.get(),
-                countdown,
+                (moved_by(o.scene.phase), countdown),
                 &mut video.batch,
             )?,
         (None, None) => {
             o.countdown
-                .play(countdown)
+                .play(countdown, moved_by(o.scene.phase))
                 .map_err(|_| Fault::Timer)?
                 .picture
         }
@@ -409,6 +407,20 @@ fn room(
         super::played::play_time::after_work(o.run.profile.play_time, o.health, true);
     game_random::advance_random(&mut o.random);
     Ok(Opportunity::RoomWork(RoomPass { reach, picture }))
+}
+
+/// Who moves her, as the blackout's phase reports it: she plays in the shaft until she reaches
+/// the elevator, and from then on the elevator holds her.
+const fn moved_by(phase: BlackoutPhase) -> MovedBy {
+    match phase {
+        BlackoutPhase::Shaft => MovedBy::Player,
+        BlackoutPhase::Hold(_)
+        | BlackoutPhase::Fade
+        | BlackoutPhase::AwaitBlank
+        | BlackoutPhase::Saving(_)
+        | BlackoutPhase::Explosion(_)
+        | BlackoutPhase::Dispatched(_) => MovedBy::Elevator,
+    }
 }
 
 #[cfg(test)]

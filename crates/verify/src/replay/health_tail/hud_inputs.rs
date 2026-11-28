@@ -6,8 +6,8 @@ use std::path::Path;
 use enum_map::EnumMap;
 use game::production::health_tail::{HudFrame, MapInput};
 use interface_hud::{
-    Ammo, Ammunition, CancelButton, Controls, CountdownInputs, Equipped, FrameCount, Reserve,
-    ReserveMode, Room, SelectButton, Stock, StockAtStart,
+    Ammo, Ammunition, CancelButton, Controls, CountdownInputs, Dropped, Equipped, Facing,
+    FrameCount, MovedBy, Reserve, ReserveMode, Room, SelectButton, Stock, StockAtStart,
 };
 use serde::Deserialize;
 use types::Pair;
@@ -84,7 +84,7 @@ enum Refill {
     Manual,
 }
 
-/// The tape names every drop; this scope admits only `Nothing`.
+/// The tape names every drop.
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
 enum Drop {
     Nothing,
@@ -146,17 +146,17 @@ fn inputs(
         dropped_before,
         dropped_after,
     } = status;
-    if !map.runs
-        || map.events.turned_on
-        || map.events.mother_brain_falls
-        || data::room::Area::try_from(map.area) != Ok(data::room::Area::Ceres)
-        || dropped_before != Drop::Nothing
-        || dropped_after != Drop::Nothing
-    {
+    if data::room::Area::try_from(map.area) != Ok(data::room::Area::Ceres) {
         return Err(data_failure(
             Some(end_cut),
             "Health tail HUD frame premises",
         ));
+    }
+    // The tape's `can_switch`, read at N+1, can't tell the player from a demo, nor which way
+    // she faces as the frame begins: this scope's controls are released, so a frame that can
+    // switch is taken as the player's, facing away, which switch alike; any other is refused.
+    if !controls.can_switch {
+        return Err(data_failure(Some(end_cut), "Health tail HUD who moves her"));
     }
     let stock = |[count, capacity]: [u16; 2]| Stock { count, capacity };
     let ammunition = Ammunition::new(enum_map::enum_map! {
@@ -176,6 +176,7 @@ fn inputs(
                 x_ray_scope: controls.x_ray_scope,
             },
         },
+        moved_by: MovedBy::Player,
         controls: Controls {
             select: match controls.select {
                 Select::NotPressed => SelectButton::NotPressed,
@@ -186,9 +187,11 @@ fn inputs(
                 Cancel::Pressed => CancelButton::Pressed,
                 Cancel::Held => CancelButton::Held,
             },
-            can_switch: controls.can_switch,
+            facing: Facing::Away,
         },
         map: MapInput {
+            runs: map.runs,
+            turned_on: map.events.turned_on,
             position: pair(map.position),
             room: Room {
                 cell: Pair { x, y },
@@ -205,6 +208,19 @@ fn inputs(
             },
         },
         ammunition,
+        mother_brain_falls: map.events.mother_brain_falls,
+        collected: None,
+        muted_by: None,
+        dropped_before_status_bar: dropped(dropped_before),
+        dropped_after_status_bar: dropped(dropped_after),
         countdown,
     })
+}
+
+const fn dropped(drop: Drop) -> Dropped {
+    match drop {
+        Drop::Nothing => Dropped::Nothing,
+        Drop::Selection => Dropped::Selection,
+        Drop::OneShotItemAlone => Dropped::OneShotItemAlone,
+    }
 }

@@ -8,10 +8,10 @@ use canonical::{
 };
 use interface_hud::{
     Ammunition, CancelButton, Controls, CountdownInputs, Dropped, Energy, FrameCount, FrameInputs,
-    HudPictures, HudState, MiniMapInputs, MiniMapPower, Reserve, Room, SelectButton, Selection,
-    Status, StockAtStart,
+    HudPictures, HudState, MiniMapInputs, MiniMapPower, MovedBy, Mute, Reserve, Room, SelectButton,
+    SelectableItem, Selection, Status, StockAtStart,
 };
-use samus_health::{Impact, ProtectionFrames, Rules, WarningSound};
+use samus_health::{Impact, ProtectionFrames, WarningSound};
 
 /// Complete health quantities; neighbouring qualification stays outside this pin.
 pub struct HealthPin;
@@ -43,9 +43,22 @@ pub struct Context {
     pub gravity: bool,
 }
 
+/// The scope's one admitted rule set for each owner it plays.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Rules {
+    /// Health's.
+    pub health: samus_health::Rules,
+    /// The HUD's.
+    pub hud: interface_hud::Rules,
+}
+
 /// The current room facts the powered-off mini-map reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MapInput {
+    /// Whether the mini-map runs this frame.
+    pub runs: bool,
+    /// Whether something turned the mini-map on this frame.
+    pub turned_on: bool,
     /// Her position after her moves.
     pub position: types::Pair<u16>,
     /// Current room on the map, with its bounds.
@@ -61,6 +74,8 @@ pub struct HudFrame {
     pub frame: FrameCount,
     /// Her stock as the frame begins.
     pub stock_at_start: StockAtStart,
+    /// Who moves her as the frame begins.
+    pub moved_by: MovedBy,
     /// The item controls; this scope admits them only released.
     pub controls: Controls,
     /// What the powered-off mini-map reads.
@@ -71,6 +86,16 @@ pub struct HudFrame {
     pub reserve: Reserve,
     /// Her ammunition as the frame ends.
     pub ammunition: Ammunition,
+    /// Mother Brain's first form falls this frame.
+    pub mother_brain_falls: bool,
+    /// The item whose pickup this frame draws its icon, or `None`.
+    pub collected: Option<SelectableItem>,
+    /// Why a switch makes no click, or `None`.
+    pub muted_by: Option<Mute>,
+    /// The selection dropped before the status bar is drawn.
+    pub dropped_before_status_bar: Dropped,
+    /// The selection dropped after the status bar is drawn.
+    pub dropped_after_status_bar: Dropped,
     /// What the escape countdown reads this frame: whether the scene runs it, its start and the
     /// count of finished frames.
     pub countdown: CountdownInputs,
@@ -159,7 +184,7 @@ impl State {
     pub(super) fn advance(
         &mut self,
         content: &Content,
-        rules: Rules,
+        rules: &Rules,
         frame: &Frame,
     ) -> Result<Output, ProductionFault> {
         let Context {
@@ -170,9 +195,9 @@ impl State {
         if frame.played != self.played || time_stopped || varia || gravity {
             return Err(missing());
         }
-        let health = self.health.0.play_frame(frame.tail, &rules);
+        let health = self.health.0.play_frame(frame.tail, &rules.health);
         let energy = health.state.energy.whole.get();
-        let hud = self.hud_frame(content, &frame.hud, energy)?;
+        let hud = self.hud_frame(content, &rules.hud, &frame.hud, energy)?;
         let played = self.played.checked_add(1).ok_or_else(missing)?;
         let gauge_redrawn = hud.shown.energy != self.hud.0.shown.energy;
         self.health = Model(health.state);
@@ -191,6 +216,7 @@ impl State {
     fn hud_frame(
         &self,
         content: &Content,
+        rules: &interface_hud::Rules,
         input: &HudFrame,
         energy: u16,
     ) -> Result<HudState, ProductionFault> {
@@ -206,21 +232,22 @@ impl State {
         let mut hud = prior.clone();
         let outputs = hud
             .frame_of_play(
-                &interface_hud::Rules::default(),
+                rules,
                 &content.pictures,
                 &FrameInputs {
                     frame: input.frame,
                     stock_at_start: input.stock_at_start,
+                    moved_by: input.moved_by,
                     controls: input.controls,
                     mini_map: MiniMapInputs {
-                        runs: true,
-                        turned_on: false,
+                        runs: input.map.runs,
+                        turned_on: input.map.turned_on,
                         position: input.map.position,
                         room: input.map.room,
                         map: &content.map,
                         map_collected: input.map.map_collected,
                     },
-                    mother_brain_falls: false,
+                    mother_brain_falls: input.mother_brain_falls,
                     status: Status {
                         energy: Energy {
                             now: energy,
@@ -229,10 +256,10 @@ impl State {
                         reserve: input.reserve,
                         ammunition: input.ammunition,
                     },
-                    collected: None,
-                    muted_by: None,
-                    dropped_before_status_bar: Dropped::Nothing,
-                    dropped_after_status_bar: Dropped::Nothing,
+                    collected: input.collected,
+                    muted_by: input.muted_by,
+                    dropped_before_status_bar: input.dropped_before_status_bar,
+                    dropped_after_status_bar: input.dropped_after_status_bar,
                     countdown: input.countdown,
                 },
             )

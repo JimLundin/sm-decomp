@@ -29,6 +29,8 @@ pub(in crate::replay) fn admit(
     });
     state.owners.0.countdown = Countdown::Dormant;
     Ok(HudContent {
+        rules: interface_hud::Rules::reference(),
+        facing: hud::facing(ram)?,
         pictures: content.pictures,
         map,
         room: hud::room_from_words(
