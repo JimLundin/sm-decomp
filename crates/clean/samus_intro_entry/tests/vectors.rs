@@ -8,17 +8,13 @@ mod vectors {
     use samus_intro_entry::{IntroEntryState, IntroInput, Rules, receive};
     use toml::{Table, Value};
     use types::intro_entry::{
-        ControlMapChoice, DashMode, EquipmentChange, Footing, GetawayShove, IntroFile, IntroSamus,
-        JumpButton, LowEnergyWarning, PadFollowing, Presence, Seating, Supplies,
+        ControlMapChoice, Creation, EquipmentChange, IntroFile, Presence, Supplies,
     };
     use types::options::Settings;
     use types::save_files::{
         Ammunition, Control, ControlBindings, PadButton, SelectedWeapon, Supply,
     };
-    use types::{
-        Action, Aim, Body, Bounces, Direction, Facing, Fixed, Gun, Legs, Pair, Parts, Pose,
-        Position, Side, fixed,
-    };
+    use types::{Action, Aim, Body, Facing, Fixed, Gun, Legs, Parts, Pose, Position};
 
     /// The top-level keys a vector may hold.
     const VECTOR_KEYS: [&str; 11] = [
@@ -46,15 +42,7 @@ mod vectors {
         Control::AimUp,
     ];
 
-    /// The order the vectors list travels in.
-    const TRAVEL_ORDER: [Direction; 4] = [
-        Direction::Down,
-        Direction::Left,
-        Direction::Right,
-        Direction::Up,
-    ];
-
-    /// The poses the vectors name.
+    /// The pose the vectors name.
     const FRONT: Pose = Pose {
         body: Body::Upright,
         action: Action::Still,
@@ -62,11 +50,6 @@ mod vectors {
         aim: Aim::Forward,
         gun: Gun::Stowed,
         legs: Legs::Together,
-    };
-    const LEFT: Pose = Pose {
-        facing: Facing::Left,
-        gun: Gun::Drawn,
-        ..FRONT
     };
 
     fn vectors() -> Vec<Table> {
@@ -160,59 +143,18 @@ mod vectors {
         )
     }
 
-    fn pose(name: &str) -> Pose {
-        match name {
-            "Front" => FRONT,
-            "Left" => LEFT,
-            other => panic!("unknown pose {other}"),
-        }
-    }
-
     fn pose_name(p: Pose) -> &'static str {
-        if p == FRONT {
-            "Front"
-        } else if p == LEFT {
-            "Left"
-        } else {
-            "unnamed"
-        }
+        if p == FRONT { "Front" } else { "unnamed" }
     }
 
     fn split(f: Fixed) -> [u16; 2] {
         f.words().into()
     }
 
-    fn joined(parts: &[u16]) -> Fixed {
-        fixed(std::num::Wrapping(parts[0]), parts[1])
-    }
-
-    fn position(v: &Value) -> Position {
-        let p = ints(v);
-        Pair {
-            x: joined(&p[..2]),
-            y: joined(&p[2..]),
-        }
-    }
-
     fn position_value(p: Position) -> Value {
         let [x, xf] = split(p.x);
         let [y, yf] = split(p.y);
         nums([x, xf, y, yf])
-    }
-
-    const fn side_name(s: Side) -> &'static str {
-        match s {
-            Side::Left => "Left",
-            Side::Right => "Right",
-        }
-    }
-
-    fn selection(name: &str) -> SelectedWeapon {
-        match name {
-            "None" => SelectedWeapon::Nothing,
-            "Missiles" => SelectedWeapon::Missiles,
-            other => panic!("unknown selection {other}"),
-        }
     }
 
     fn selection_name(s: SelectedWeapon) -> &'static str {
@@ -256,6 +198,7 @@ mod vectors {
     fn file(v: &Value) -> IntroFile {
         let f = v.as_table().unwrap();
         let mut supplies = Supplies {
+            energy_capacity: int(&f["energy_capacity"]),
             ammunition: enum_map::EnumMap::default().map(|_, ()| Supply {
                 current: 0,
                 maximum: 0,
@@ -281,10 +224,7 @@ mod vectors {
         ];
         assert!(f.keys().all(|k| known.contains(&k.as_str())), "{f:?}");
         IntroFile {
-            energy: Supply {
-                current: int(&f["energy"]),
-                maximum: int(&f["energy_capacity"]),
-            },
+            energy: int(&f["energy"]),
             supplies,
             controls: map(&f["bindings"]),
             settings: Settings {
@@ -333,219 +273,104 @@ mod vectors {
         ));
         let mut state = IntroEntryState {
             supplies: blank.supplies,
-            controls: blank.controls,
             settings: blank.settings,
-            samus: Presence::Awaited(blank.energy),
+            controls: blank.controls,
+            samus: Presence::Waiting {
+                energy: blank.energy,
+            },
         };
-        receive(&mut state, &Rules::reference(), IntroInput::File(blank));
+        let creation = receive(&mut state, &Rules::reference(), IntroInput::File(blank));
+        assert_eq!(creation, None, "a file creates nothing");
         state
     }
 
     // Each key of a vector's before and after.
 
-    fn energy(state: &mut IntroEntryState) -> &mut Supply {
+    fn waiting_energy(state: &mut IntroEntryState) -> &mut u16 {
         match &mut state.samus {
-            Presence::Awaited(energy) => energy,
-            Presence::Created(samus) => &mut samus.health.energy,
+            Presence::Waiting { energy } => energy,
+            Presence::Created { .. } => panic!("her energy isn't this domain's once she exists"),
         }
     }
 
-    fn read_shared(state: &mut IntroEntryState, key: &str) -> Option<Value> {
+    fn players_map(state: &mut IntroEntryState) -> &mut ControlBindings {
+        match &mut state.samus {
+            Presence::Created { players_map } => players_map,
+            Presence::Waiting { .. } => panic!("no player's map is kept while she waits"),
+        }
+    }
+
+    fn read(state: &mut IntroEntryState, key: &str) -> Value {
         let missiles = state.supplies.ammunition[Ammunition::Missiles];
-        Some(match key {
-            "actor_started" => Value::Boolean(matches!(state.samus, Presence::Created(_))),
-            "energy" => num(energy(state).current),
-            "energy_capacity" => num(energy(state).maximum),
+        match key {
+            "actor_started" => Value::Boolean(matches!(state.samus, Presence::Created { .. })),
+            "energy" => num(*waiting_energy(state)),
+            "energy_capacity" => num(state.supplies.energy_capacity),
             "missiles" => num(missiles.current),
             "missile_capacity" => num(missiles.maximum),
             "other_supplies" => others(&state.supplies),
             "bindings" => map_value(&state.controls),
+            "saved_bindings" => map_value(players_map(state)),
             "moonwalk" => Value::Boolean(state.settings.moonwalk),
-            _ => return None,
-        })
+            other => panic!("unknown key {other}"),
+        }
     }
 
-    fn write_shared(state: &mut IntroEntryState, key: &str, v: &Value) -> bool {
+    fn write(state: &mut IntroEntryState, key: &str, v: &Value) {
         let missiles = &mut state.supplies.ammunition[Ammunition::Missiles];
         match key {
             "actor_started" => {}
-            "energy" => energy(state).current = int(v),
-            "energy_capacity" => energy(state).maximum = int(v),
+            "energy" => *waiting_energy(state) = int(v),
+            "energy_capacity" => state.supplies.energy_capacity = int(v),
             "missiles" => missiles.current = int(v),
             "missile_capacity" => missiles.maximum = int(v),
             "other_supplies" => set_others(&mut state.supplies, v),
             "bindings" => state.controls = map(v),
+            "saved_bindings" => *players_map(state) = map(v),
             "moonwalk" => state.settings.moonwalk = v.as_bool().unwrap(),
-            _ => return false,
+            other => panic!("unknown or unsettable key {other}"),
         }
-        true
     }
 
-    fn read_body(s: &IntroSamus, key: &str) -> Option<Value> {
-        let m = &s.movement;
-        let h = &s.history;
-        Some(match key {
-            "centre" => position_value(m.centre),
-            "previous" => position_value(h.previous_centre),
-            "poses" => Value::Array(
-                [m.pose, h.prior_pose, h.older_pose]
-                    .map(|p| word(pose_name(p)))
-                    .to_vec(),
-            ),
-            "radius" => nums([h.radius.x.0, h.radius.y.0]),
-            "clip" => nums([s.appearance.clip.step, s.appearance.clip.hold_frames]),
-            "cannon_delay" => num(s.appearance.cannon_wait),
-            "horizontal_speed" => {
-                let [px, sub] = split(m.horizontal_speed.size);
-                Value::Array(vec![
-                    num(px),
-                    num(sub),
-                    word(side_name(m.horizontal_speed.side)),
-                ])
-            }
-            "dash" => nums(split(m.dash)),
-            "vertical_speed" => nums(split(m.vertical_speed.0)),
-            "phase" => word(match m.footing {
-                Footing::Ground => "ground",
-                Footing::Air => "air",
-            }),
-            "bounces" => num(match m.bounces {
-                Bounces::None => 0,
-                Bounces::Once => 1,
-                Bounces::Twice => 2,
-            }),
-            "dashing" => Value::Boolean(m.dash_mode == DashMode::Dashing),
-            _ => return read_memory(s, key),
-        })
-    }
-
-    fn read_memory(s: &IntroSamus, key: &str) -> Option<Value> {
-        let memory = &s.movement.memory;
-        Some(match key {
-            "follows_pad" => Value::Boolean(memory.pad == PadFollowing::Follows),
-            "seated" => Value::Boolean(memory.seating == Seating::Seated),
-            "jump_held" => num(memory.jump_held_frames),
-            "push" => Value::Array(vec![
-                num(memory.push.left.frames().into()),
-                word(side_name(memory.push.side)),
-            ]),
-            "getaway" => word(match memory.getaway {
-                GetawayShove::None => "none",
-                GetawayShove::Shoving => "shoving",
-            }),
-            "pose_choices" => Value::Array(
-                std::iter::once(memory.pose_choices.latest)
-                    .chain(memory.pose_choices.before)
-                    .map(|p| word(pose_name(p)))
-                    .collect(),
-            ),
-            "travels" => Value::Array(
-                TRAVEL_ORDER
-                    .iter()
-                    .map(|d| Value::Integer(i64::from(memory.travels[*d].0.0)))
-                    .collect(),
-            ),
-            "last_jump_button" => word(match memory.last_jump_button {
-                JumpButton::Up => "up",
-                JumpButton::Down => "down",
-            }),
-            _ => return read_health(s, key),
-        })
-    }
-
-    fn read_health(s: &IntroSamus, key: &str) -> Option<Value> {
-        let h = &s.health;
-        let w = &s.weapons;
-        Some(match key {
-            "previous_energy" => num(h.previous_energy),
-            "energy_fraction" => num(h.energy_fraction),
-            "pending_loss" => nums([h.pending_loss.whole, h.pending_loss.fraction]),
-            "warning" => Value::Boolean(h.warning == LowEnergyWarning::Sounding),
-            "protection" => num(h.protection_frames),
-            "knockback" => num(h.knockback_frames),
-            "selection" => word(selection_name(w.selection)),
-            "cooldown" => num(w.cooldown_frames),
-            "shots" => num(w.shots_counted),
-            "slot_fractions" => Value::Array(
-                w.slots
-                    .iter()
-                    .map(|slot| nums([slot.retained.x, slot.retained.y]))
-                    .collect(),
-            ),
-            "saved_bindings" => map_value(&s.players_controls),
-            _ => return None,
-        })
-    }
-
-    fn write_samus(s: &mut IntroSamus, key: &str, v: &Value) -> bool {
-        match key {
-            "centre" => s.movement.centre = position(v),
-            "previous" => s.history.previous_centre = position(v),
-            "poses" => {
-                let names: Vec<&str> = list(v).iter().map(text).collect();
-                s.movement.pose = pose(names[0]);
-                s.history.prior_pose = pose(names[1]);
-                s.history.older_pose = pose(names[2]);
-            }
-            "clip" => {
-                let c = ints(v);
-                s.appearance.clip.step = c[0];
-                s.appearance.clip.hold_frames = c[1];
-            }
-            "cannon_delay" => s.appearance.cannon_wait = int(v),
-            "cooldown" => s.weapons.cooldown_frames = int(v),
-            "shots" => s.weapons.shots_counted = int(v),
-            "selection" => s.weapons.selection = selection(text(v)),
-            "saved_bindings" => s.players_controls = map(v),
-            _ => return false,
-        }
-        true
-    }
-
-    fn read(state: &mut IntroEntryState, key: &str) -> Value {
-        if let Some(value) = read_shared(state, key) {
-            return value;
-        }
-        let Presence::Created(samus) = &state.samus else {
-            panic!("{key} read before she exists");
+    /// Her creation as the vectors write it, or "none".
+    fn creation_value(creation: Option<Creation>) -> Value {
+        let Some(c) = creation else {
+            return word("none");
         };
-        read_body(samus, key).unwrap_or_else(|| panic!("unknown key {key}"))
+        let mut table = Table::new();
+        table.insert("centre".into(), position_value(c.centre));
+        table.insert("pose".into(), word(pose_name(c.pose)));
+        table.insert("energy".into(), num(c.energy));
+        table.insert("selection".into(), word(selection_name(c.selection)));
+        table.insert("radius".into(), nums([c.radius.x.0, c.radius.y.0]));
+        Value::Table(table)
     }
 
-    fn write(state: &mut IntroEntryState, key: &str, v: &Value) {
-        if write_shared(state, key, v) {
-            return;
-        }
-        let Presence::Created(samus) = &mut state.samus else {
-            panic!("{key} set before she exists");
-        };
-        assert!(
-            write_samus(samus, key, v),
-            "unknown or unsettable key {key}"
-        );
-    }
-
+    /// Sets whether she exists first, then each part the vector gives. A created Samus keeps
+    /// the map in use as the player's until the vector names another.
     fn restore(state: &mut IntroEntryState, before: &Table) {
-        if before.get("actor_started").and_then(Value::as_bool) == Some(true) {
-            let created_by = EquipmentChange {
-                missiles: state.supplies.ammunition[Ammunition::Missiles],
-                map: ControlMapChoice::Default,
-            };
-            receive(state, &Rules::reference(), IntroInput::Change(created_by));
+        match before.get("actor_started").and_then(Value::as_bool) {
+            Some(true) => {
+                state.samus = Presence::Created {
+                    players_map: state.controls,
+                };
+            }
+            Some(false) => state.samus = Presence::Waiting { energy: 0 },
+            None => {}
         }
         for (key, value) in before {
             write(state, key, value);
         }
     }
 
-    fn run(vector: &Table, start: IntroEntryState) -> IntroEntryState {
+    fn run(vector: &Table, start: IntroEntryState) -> (IntroEntryState, Option<Creation>) {
         let mut state = start;
         if let Some(Value::Table(before)) = vector.get("before") {
             restore(&mut state, before);
         }
         let rules = rules(vector);
         let input = vector.get("input");
-        match text(&vector["event"]) {
+        let creation = match text(&vector["event"]) {
             "file" => receive(
                 &mut state,
                 &rules,
@@ -556,17 +381,28 @@ mod vectors {
                 &rules,
                 IntroInput::Change(change(input.unwrap())),
             ),
-            "hold" => assert!(input.is_none(), "a hold has no input"),
+            "hold" => {
+                assert!(input.is_none(), "a hold has no input");
+                None
+            }
             other => panic!("unknown event {other}"),
-        }
-        state
+        };
+        (state, creation)
     }
 
-    fn mismatches(state: &mut IntroEntryState, after: &Table) -> Vec<String> {
+    fn mismatches(
+        state: &mut IntroEntryState,
+        creation: Option<Creation>,
+        after: &Table,
+    ) -> Vec<String> {
         after
             .iter()
             .filter_map(|(key, expected)| {
-                let actual = read(state, key);
+                let actual = if key == "created" {
+                    creation_value(creation)
+                } else {
+                    read(state, key)
+                };
                 (actual != *expected).then(|| format!("{key}: expected {expected}, got {actual}"))
             })
             .collect()
@@ -584,11 +420,11 @@ mod vectors {
             let id = text(&vector["id"]).to_owned();
             let start = vector
                 .get("continues")
-                .map_or_else(blank_state, |c| results[text(c)].clone());
-            let mut state = run(&vector, start);
+                .map_or_else(blank_state, |c| results[text(c)]);
+            let (mut state, creation) = run(&vector, start);
             let after = vector["after"].as_table().unwrap();
             failures.extend(
-                mismatches(&mut state, after)
+                mismatches(&mut state, creation, after)
                     .into_iter()
                     .map(|m| format!("{id}: {m}")),
             );
@@ -635,7 +471,8 @@ mod vectors {
             },
             map: ControlMapChoice::Default,
         };
-        receive(&mut state, &Rules::reference(), IntroInput::Change(lend));
+        let creation = receive(&mut state, &Rules::reference(), IntroInput::Change(lend));
+        assert!(creation.is_some(), "the lend creates her");
         let text = toml::to_string(&state).unwrap();
         let back: IntroEntryState = toml::from_str(&text).unwrap();
         assert_eq!(back, state);
