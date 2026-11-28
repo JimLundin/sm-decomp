@@ -44,7 +44,7 @@ pub use animation::{AppearanceContent, ClipFault, FigureClip, pulse_colours};
 use content::Context;
 pub use content::{MovementContent, PoseContent, ProductionContent, ProductionRules};
 pub use entries::{BlocksInput, BlocksOutputs, PassageState};
-pub use immutable::{BlockRules, CameraRules};
+pub use immutable::CameraRules;
 pub use movement::MovementInputs;
 use played::{departure, landing_site};
 
