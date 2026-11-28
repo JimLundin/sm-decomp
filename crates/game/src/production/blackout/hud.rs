@@ -1,7 +1,7 @@
 //! Prepare the locked shaft's HUD in the same room batch as its timer.
 
 use super::Fault;
-use crate::exact::tilemap::{TileQueue, View};
+use crate::exact::tilemap::TileQueue;
 use crate::intent::{OverlayRows, TileWrite};
 use crate::production::hud::{HudPin, tilemap};
 use crate::state::video::{NmiBatch, TilemapEntry};
@@ -128,10 +128,7 @@ impl LockedHud {
             .iter()
             .map(|&cell| TilemapEntry::from_word(u16::from_le_bytes(cell)))
             .collect();
-        TileQueue::new(batch).write(
-            View::default(),
-            &TileWrite::Overlay(OverlayRows { row: 1, cells }),
-        );
+        TileQueue::new(batch).write(&TileWrite::Overlay(OverlayRows { row: 1, cells }));
         Ok(out.countdown.picture)
     }
 }
