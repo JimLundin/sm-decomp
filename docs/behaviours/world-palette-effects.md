@@ -6,6 +6,7 @@ last sample or starts over. In the flight to Zebes the gunship's engine flickers
 planet's caption brightens and dims this way, and before it the station's navigation light
 pulses.
 [Vectors](../../scenarios/vectors/world-palette-effects.toml).
+[Integration gaps](world-palette-effects.gaps.md).
 
 ## Header
 
@@ -137,7 +138,7 @@ domain's State: colours no effect writes this frame keep the value the frame fou
 
 ### RefusedInput
 
-- kind: boundary
+- kind: mechanic
 - summary: a cut whose requests or State the domain can't play is refused whole, before anything
   changes.
 - params: none

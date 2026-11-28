@@ -26,14 +26,14 @@ changes inside a sample:
 The navigation light runs in these places from the station's explosion scene on: screens-explosion
 sends a stop and then its start on its setup cut (cut 283 of the record, which holds two
 finished frames: `R-two-frames`), and the flight's setup stops it (root ruling on the
-#1019 spec gate, finding 1). The importer (`crates/import/src/zebes.rs`) decodes the three flight
-effects into `data`'s `Effect` and checks each list's layout, rejecting any other instruction;
-the integration adds the light to it, with its goto into the shared section. Its sprite twin
+#1019 spec gate, finding 1). The importer (`crates/import/src/zebes.rs`) decodes the four
+effects into `types::colour_effects` and checks each list's layout, rejecting any other
+instruction; the light's list goes to the shared section `$C892`. Its sprite twin
 `$8D:E1AC` (list `$C88E`, index `01DAh`) never runs in the record and stays out.
 
 `RefusedInput` has no source in the original: its content is fixed and its State is never
-restored. It states the engine's admission (`Fault::ColourEffect` in the flight's
-`apply_colours` and `validate`), widened to the whole cut and to every State invariant.
+restored. The model refuses such a cut as `Unsupported`, which the flight carries as
+`Fault::ColourEffect`.
 
 Out of scope here: pre-instructions other than RTS, the colour-index instructions
 (`$C5A2..C5CE`), the external call and the enabled flag (`$C4C2`, `$C4CD`). The flight never
@@ -95,12 +95,8 @@ agrees on 270. Started at cut 282 with the explosion's stop and the light's star
 the explosion scene, it agrees on 1,841 of 1,841 cuts from 283 to 2,123 (do-nothing: 36, the lag
 cuts). A model that advances once per cut, whatever its frames, fails R-two-frames and C-two-frames.
 
-## The engine's current player
+## The engine's wiring
 
-The engine's flight (`crates/game/src/production/played/zebes.rs`, `ColourTurn::advance` and
-`apply_colours`) holds two places, one for the accent and one for the caption. A setup
-replacement fills the first and frees the second; a caption request replaces whatever runs in the
-second. The original instead starts a caption effect in the first free place, beside one still
-running. The two agree on the shipped flight, where the brightening ends 200 frames before the
-dimming starts; they differ in adjusted content whose caption holds start the dimming within the
-brightening's 24 frames. The integration follows the spec.
+The flight (`crates/game/src/production/played/zebes.rs`) carries the model's State and hands
+each cut's request and finished frame to the model. It follows the spec and starts a caption
+effect beside a running one; the engine's old player replaced the running caption instead.

@@ -231,7 +231,7 @@ phase = "before opening the receiving load"
 [flight-finished-frames]
 readers = ["flight-finished-frames"]
 dependency = "platform.work-completion"
-provider = "pinned finished-frame count"
+provider = "the cut's requested NMI: one finished frame or none"
 fields = ["finished frame"]
 phase = "before the flight's scene and colour effects"
 
