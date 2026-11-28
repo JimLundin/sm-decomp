@@ -317,8 +317,8 @@ mod owned_standing {
         position: types::Position,
     ) -> Result<blackout::HudContent, Outcome> {
         let wram = &prior.wram;
-        let assets = crate::replay::hud::Content::from_rom(rom)?;
-        let map = assets.map(wram)?.clone();
+        let assets = crate::replay::hud::from_rom(rom)?;
+        let map = crate::replay::hud::map(&assets, wram)?.clone();
         let map_room = crate::replay::hud::room_from_words(
             [word(wram, 0x07a1)?, word(wram, 0x07a3)?],
             [word(wram, 0x07a5)?, word(wram, 0x07a7)?],

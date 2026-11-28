@@ -21,8 +21,8 @@ pub(in crate::replay) fn admit(
     state: &mut State,
 ) -> Result<HudContent, Outcome> {
     let ram = &record.wram;
-    let content = hud::Content::from_rom(rom)?;
-    let map = content.map(ram)?.clone();
+    let content = hud::from_rom(rom)?;
+    let map = hud::map(&content, ram)?.clone();
     state.hud = Some(LockedHud {
         model: Model(hud::decode_state(ram)?),
         finished: hud::frame_count(ram)?.0,

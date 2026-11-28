@@ -8,51 +8,46 @@ use crate::source;
 use game::production::played;
 use interface_hud::{Countdown, CountdownExpiry, StartTime};
 
-/// The HUD's inputs that no owner in the loop produces.
+/// The HUD's inputs that no owner in the loop produces: her bindings, and the frame they bring
+/// before its buttons and countdown.
 #[derive(Clone)]
 pub(in crate::replay) struct Held {
     bindings: hud::Bindings,
-    stock_at_start: interface_hud::StockAtStart,
-    status: interface_hud::Status,
-    map_collected: bool,
+    frame: played::HudFrame,
 }
 
 /// The HUD's inputs as the seed holds them.
 pub(in crate::replay) fn held(seed: &[u8]) -> Result<Held, Outcome> {
+    let bindings = hud::bindings(seed)?;
+    let stock_at_start = hud::stock_at_start(seed)?;
+    let status = hud::status(seed)?;
     Ok(Held {
-        bindings: hud::bindings(seed)?,
-        stock_at_start: hud::stock_at_start(seed)?,
-        status: hud::status(seed)?,
-        map_collected: hud::map_collected(seed)?,
+        bindings,
+        frame: played::HudFrame {
+            buttons: (
+                interface_hud::SelectButton::NotPressed,
+                interface_hud::CancelButton::NotPressed,
+            ),
+            stock_at_start,
+            capacity: status.energy.capacity,
+            reserve: status.reserve,
+            ammunition: status.ammunition,
+            map_collected: hud::map_collected(seed)?,
+            countdown: hud::MAIN_GAMEPLAY_COUNTDOWN,
+            countdown_starts: None,
+        },
     })
 }
 
-/// A new file inherits its bindings and starts with no reserve, ammunition or map.
+/// A new file inherits its bindings and starts as [`played::HudFrame::new_file`] does.
 pub(super) fn fresh(
     bindings: hud::Bindings,
     progress: &run_progress::Progress,
 ) -> Result<Held, Outcome> {
-    let inventory = &progress.inventory;
-    let energy = run_progress::Supply::Energy;
     Ok(Held {
         bindings,
-        stock_at_start: interface_hud::StockAtStart {
-            counts: enum_map::EnumMap::default(),
-            equipped: interface_hud::Equipped::default(),
-        },
-        status: interface_hud::Status {
-            energy: interface_hud::Energy {
-                now: inventory.held.0[energy].0,
-                capacity: inventory.capacity.0[energy].0,
-            },
-            reserve: interface_hud::Reserve {
-                energy: 0,
-                mode: interface_hud::ReserveMode::Manual,
-            },
-            ammunition: interface_hud::Ammunition::new(enum_map::EnumMap::default())
-                .ok_or_else(|| crate::replay::data_failure(None, "fresh ammunition"))?,
-        },
-        map_collected: false,
+        frame: played::HudFrame::new_file(progress)
+            .ok_or_else(|| crate::replay::data_failure(None, "fresh ammunition"))?,
     })
 }
 
@@ -85,17 +80,12 @@ pub(in crate::replay) const fn frame(
     controller: Controller,
     countdown_starts: Option<StartTime>,
 ) -> played::HudFrame {
-    let status = held.status;
     played::HudFrame {
         buttons: held.bindings.buttons(controller.pressed, controller.held),
-        stock_at_start: held.stock_at_start,
-        capacity: status.energy.capacity,
-        reserve: status.reserve,
-        ammunition: status.ammunition,
-        map_collected: held.map_collected,
         // The HUD's frame of play is a frame of main gameplay.
         countdown: hud::MAIN_GAMEPLAY_COUNTDOWN,
         countdown_starts,
+        ..held.frame
     }
 }
 

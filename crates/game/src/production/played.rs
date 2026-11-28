@@ -88,7 +88,7 @@ pub mod warning;
 pub mod warning_drawing;
 pub mod zebes;
 
-pub use hud::{HudContent, HudFrame};
+pub use hud::{HudContent, HudFrame, map_place};
 pub(super) use samus::animation_inputs;
 
 use crate::production::CameraRules;

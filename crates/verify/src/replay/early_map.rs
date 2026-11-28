@@ -239,7 +239,7 @@ impl HudNeighbours {
 pub(super) struct InputTape {
     current: [Current; 2],
     neighbours: [HudNeighbours; 2],
-    hud: hud::Content,
+    hud: game::production::played::HudContent,
     rules: interface_hud::Rules,
 }
 
@@ -329,7 +329,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         HudNeighbours::read(&cache, first)?,
         HudNeighbours::read(&cache, second)?,
     ];
-    let hud = hud::Content::load(&sources.rom)?;
+    let hud = hud::load(&sources.rom)?;
     let seed_hud = hud::decode_state(&origin.wram)?;
     let expected = Expectations::load(&window, &sources.native, &files.expected, &cache, &content)?;
     let (appearance, playing) = appearance::running_owner(&origin.wram, &content.appearance)?;
@@ -397,7 +397,7 @@ impl InputTape {
                 muted_by: neighbours.muted_by,
                 countdown: neighbours.countdown,
                 map_collected: map.map_collected,
-                map: self.hud.map_area(map.area)?,
+                map: hud::map_area(&self.hud, map.area)?,
                 pictures: &self.hud.pictures,
                 rules: &self.rules,
             },

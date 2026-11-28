@@ -1,68 +1,42 @@
 //! A stationary HUD witness with inert drop and turn-on alternatives while unselected and On.
 use super::{compare::Observation, data_failure, result::Outcome};
 use enum_map::enum_map;
+use game::production::played::{HudContent, map_place};
 use interface_hud::{
     Ammo, Ammunition, BegunCountdown, CancelButton, ColourSet, Countdown, CountdownAge,
     CountdownInputs, CountdownPlace, CountdownRuns, Energy, Equipped, Flip, FrameCount, HerMap,
-    HudGrid, HudPictures, HudState, Look, MapCellSet, MiniMapPower, Mute, Pair, Picture, Place,
-    Reserve, ReserveMode, Room, SelectButton, SelectableItem, Selection, Shown, Status, Stock,
-    StockAtStart, Tile,
+    HudGrid, HudState, Look, MapCellSet, MiniMapPower, Mute, Pair, Picture, Reserve, ReserveMode,
+    Room, SelectButton, SelectableItem, Selection, Shown, Status, Stock, StockAtStart, Tile,
 };
 use std::path::Path;
 
-#[derive(Clone)]
-pub struct Content {
-    pub pictures: HudPictures,
-    maps: Vec<(data::room::Area, HerMap)>,
+/// The HUD's pictures and maps from the player's ROM at `path`.
+pub fn load(path: &Path) -> Result<HudContent, Outcome> {
+    let bytes = std::fs::read(path).map_err(|_| data_failure(None, "HUD ROM"))?;
+    let pinned =
+        data::rom::Rom::new(bytes).map_err(|_| data_failure(None, "HUD player ROM pin"))?;
+    from_rom(pinned.lorom())
 }
-impl Content {
-    pub fn load(path: &Path) -> Result<Self, Outcome> {
-        let bytes = std::fs::read(path).map_err(|_| data_failure(None, "HUD ROM"))?;
-        let pinned =
-            data::rom::Rom::new(bytes).map_err(|_| data_failure(None, "HUD player ROM pin"))?;
-        Self::from_rom(pinned.lorom())
-    }
 
-    pub(super) fn from_rom(rom: data::rom::Lorom<'_>) -> Result<Self, Outcome> {
-        let pictures =
-            data::hud::HudPictures::load(rom).map_err(|_| data_failure(None, "HUD pictures"))?;
-        let maps =
-            data::map::AreaMaps::load(rom).map_err(|_| data_failure(None, "HUD area maps"))?;
-        Self::convert(&pictures, &maps)
-    }
+pub(super) fn from_rom(rom: data::rom::Lorom<'_>) -> Result<HudContent, Outcome> {
+    let pictures =
+        data::hud::HudPictures::load(rom).map_err(|_| data_failure(None, "HUD pictures"))?;
+    let maps = data::map::AreaMaps::load(rom).map_err(|_| data_failure(None, "HUD area maps"))?;
+    HudContent::admit(&pictures, &maps).ok_or_else(|| data_failure(None, "HUD imported map cell"))
+}
 
-    pub(super) fn admit(assets: &data::assets::played::Assets) -> Result<Self, Outcome> {
-        Self::convert(&assets.hud, &assets.maps)
-    }
+/// Her map of the area the record's WRAM names.
+pub(super) fn map<'a>(content: &'a HudContent, wram: &[u8]) -> Result<&'a HerMap, Outcome> {
+    let area =
+        u8::try_from(word(wram, 0x079f)?).map_err(|_| data_failure(None, "HUD area width"))?;
+    map_area(content, area)
+}
 
-    fn convert(
-        pictures: &data::hud::HudPictures,
-        maps: &data::map::AreaMaps,
-    ) -> Result<Self, Outcome> {
-        let content = game::production::played::HudContent::admit(pictures, maps)
-            .ok_or_else(|| data_failure(None, "HUD imported map cell"))?;
-        Ok(Self {
-            pictures: content.pictures,
-            maps: content.maps,
-        })
-    }
-    pub(super) fn map(&self, wram: &[u8]) -> Result<&HerMap, Outcome> {
-        let area =
-            u8::try_from(word(wram, 0x079f)?).map_err(|_| data_failure(None, "HUD area width"))?;
-        self.map_area(area)
-    }
-
-    pub(super) fn map_area(&self, area: u8) -> Result<&HerMap, Outcome> {
-        self.map_of(data::room::Area::try_from(area).map_err(|_| data_failure(None, "HUD area"))?)
-    }
-
-    pub(super) fn map_of(&self, area: data::room::Area) -> Result<&HerMap, Outcome> {
-        self.maps
-            .iter()
-            .find(|(each, _)| *each == area)
-            .map(|(_, map)| map)
-            .ok_or_else(|| data_failure(None, "HUD mapped area"))
-    }
+pub(super) fn map_area(content: &HudContent, area: u8) -> Result<&HerMap, Outcome> {
+    let area = data::room::Area::try_from(area).map_err(|_| data_failure(None, "HUD area"))?;
+    content
+        .map_of(area)
+        .ok_or_else(|| data_failure(None, "HUD mapped area"))
 }
 fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
     let bytes = wram
@@ -73,12 +47,6 @@ fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
             .try_into()
             .map_err(|_| data_failure(None, "HUD record word"))?,
     ))
-}
-fn place(x: usize, y: usize) -> Place {
-    Pair {
-        x: i32::try_from(x).unwrap_or(i32::MAX),
-        y: i32::try_from(y).unwrap_or(i32::MAX),
-    }
 }
 fn look(value: u16) -> Result<Look, Outcome> {
     Ok(Look {
@@ -110,7 +78,7 @@ fn bitmap(wram: &[u8]) -> Result<MapCellSet, Outcome> {
     for (index, byte) in bytes.iter().enumerate() {
         for bit in 0..8 {
             set.set(
-                place(
+                map_place(
                     (index / 128)
                         .saturating_mul(32)
                         .saturating_add((index % 4).saturating_mul(8))
@@ -252,7 +220,7 @@ pub fn decode_state(wram: &[u8]) -> Result<HudState, Outcome> {
         )
         .ok_or_else(|| data_failure(None, "HUD colours"))?;
         grid.set(
-            place(cell % 32, cell / 32),
+            map_place(cell % 32, cell / 32),
             Tile::new(look(value)?, colours),
         );
     }
@@ -432,7 +400,7 @@ pub(super) fn room_from_words([x, y]: [u16; 2], [width, height]: [u16; 2]) -> Ro
     }
 }
 
-pub fn expected(wram: &[u8], _content: &Content) -> Result<Vec<Observation>, Outcome> {
+pub fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
     native_fields(wram)
 }
 
@@ -489,7 +457,7 @@ pub(super) fn explored_bitmap(state: &HudState) -> Vec<u8> {
         let byte = (0..8).fold(0_u8, |byte, bit| {
             (byte << 1)
                 | u8::from(
-                    state.explored.contains(place(
+                    state.explored.contains(map_place(
                         (index / 128)
                             .saturating_mul(32)
                             .saturating_add((index % 4).saturating_mul(8))
@@ -503,7 +471,7 @@ pub(super) fn explored_bitmap(state: &HudState) -> Vec<u8> {
     explored
 }
 
-pub fn initial(state: &HudState, _content: &Content) -> Result<Vec<Observation>, Outcome> {
+pub fn initial(state: &HudState) -> Result<Vec<Observation>, Outcome> {
     state_fields(state)
 }
 

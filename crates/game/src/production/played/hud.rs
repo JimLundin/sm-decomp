@@ -395,7 +395,9 @@ impl HudContent {
     }
 }
 
-fn map_place(x: usize, y: usize) -> interface_hud::Place {
+/// The HUD's place of map cell (`x`, `y`).
+#[must_use]
+pub fn map_place(x: usize, y: usize) -> interface_hud::Place {
     Pair {
         x: i32::try_from(x).unwrap_or(i32::MAX),
         y: i32::try_from(y).unwrap_or(i32::MAX),

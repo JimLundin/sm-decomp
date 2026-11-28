@@ -288,11 +288,11 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         .map_err(|_| data_failure(Some(*frame), "Health tail origin record format"))?;
     let inputs = Inputs::load(packet, &sources.native, &window, &record.wram)?;
     let state = admit_origin(origin_identity, &record.wram, *frame)?;
-    let hud = hud::Content::load(&sources.rom)?;
+    let hud = hud::load(&sources.rom)?;
     let content = ProductionContent::HealthTail(Box::new(Content {
         origin_identity: origin_identity.0,
         pictures: hud.pictures,
-        map: hud.map(&record.wram)?.clone(),
+        map: hud::map(&hud, &record.wram)?.clone(),
     }));
     let rules = ProductionRules::HealthTail(Rules::REFERENCE);
     let production = Production::admit(

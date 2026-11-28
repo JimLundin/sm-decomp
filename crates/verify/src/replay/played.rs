@@ -168,7 +168,6 @@ fn word(wram: &[u8], at: source::WramWord) -> Result<u16, Outcome> {
 fn expected(
     frame: &Frame<'_>,
     content: &appearance::Content,
-    hud: &super::hud::Content,
     hud_settled: bool,
     counted: bool,
     retiring_return: bool,
@@ -195,7 +194,7 @@ fn expected(
     fields.extend(shaft::expected(wram, shaft_elevator)?);
     fields.extend(health::parts(&health_tail::decode(wram, None)?));
     if hud_settled {
-        fields.extend(hud::parts(super::hud::expected(wram, hud)?));
+        fields.extend(hud::parts(super::hud::expected(wram)?));
         fields.extend(hud::countdown(super::hud::countdown_origin(wram)?));
     }
     fields.extend(frame::expected(wram)?);
@@ -209,7 +208,6 @@ fn expected(
 fn actual(
     state: &played::State,
     content: &appearance::Content,
-    hud: &super::hud::Content,
     finished: bool,
     hud_settled: bool,
     retiring_return: bool,
@@ -232,7 +230,7 @@ fn actual(
     fields.extend(shaft::actual(&state.station));
     fields.extend(health::parts(&state.health.0));
     if hud_settled {
-        fields.extend(hud::parts(super::hud::initial(&state.hud.0, hud)?));
+        fields.extend(hud::parts(super::hud::initial(&state.hud.0)?));
         fields.extend(hud::countdown(state.hud.0.countdown));
     }
     fields.extend(frame::actual(state.frame));
@@ -393,7 +391,6 @@ struct Run<'a> {
     room: seed::Room,
     content: &'a connected::Content,
     rom: &'a Path,
-    hud: super::hud::Content,
     drawing: ridley::flyby::Drawing,
     warning_picture: warning::Picture,
     picture_scope: PictureScope,
@@ -471,7 +468,6 @@ impl<'a> Run<'a> {
             }
             Start::Room(seed) => Self::seeded(seed, content, &rooms)?,
         };
-        let hud = super::hud::Content::admit(&assets)?;
         let language = match origin {
             Start::Preparing(_, _, carried) => carried.language,
             Start::Room(seed) => seed::language(&seed.wram)?,
@@ -507,7 +503,6 @@ impl<'a> Run<'a> {
             room,
             content,
             rom: path,
-            hud,
             drawing,
             warning_picture,
             picture_scope: PictureScope::Room,
@@ -1032,12 +1027,9 @@ impl<'a> Run<'a> {
         expected.extend(frame::expected(&current.wram)?);
         actual.extend(frame::actual(self.state.frame));
         if self.witnesses.front_end()?.hud_visible(place) {
-            expected.extend(hud::parts(super::hud::expected(&current.wram, &self.hud)?));
+            expected.extend(hud::parts(super::hud::expected(&current.wram)?));
             expected.extend(hud::countdown(super::hud::countdown_origin(&current.wram)?));
-            actual.extend(hud::parts(super::hud::initial(
-                &self.state.hud.0,
-                &self.hud,
-            )?));
+            actual.extend(hud::parts(super::hud::initial(&self.state.hud.0)?));
             actual.extend(hud::countdown(self.state.hud.0.countdown));
         }
         Ok((expected, actual))
@@ -1068,7 +1060,6 @@ impl<'a> Run<'a> {
         let mut expected = expected(
             frame,
             &self.content.appearance,
-            &self.hud,
             hud_settled,
             arrival::counted(self.state.arrival),
             retiring_return,
@@ -1076,7 +1067,6 @@ impl<'a> Run<'a> {
         let mut actual = actual(
             &self.state,
             &self.content.appearance,
-            &self.hud,
             finished(current),
             hud_settled,
             retiring_return,
