@@ -109,6 +109,7 @@ dependencies = [
  "run_progress",
  "samus_appearance",
  "samus_health",
+ "samus_intro_entry",
  "samus_movement",
  "save_files",
  "screens_arrival",

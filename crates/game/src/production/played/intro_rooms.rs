@@ -136,7 +136,7 @@ pub struct Actor {
     pub health: Model<HealthPin>,
     /// The existing shot slots.
     pub shots: Model<PowerPin>,
-    /// Carried ammunition, selection, previous pose and centre, and the demo pad.
+    /// Selection, previous pose and centre, and the demo pad.
     pub carry: Model<CarryPin>,
 }
 
@@ -178,32 +178,29 @@ impl Actor {
         Ok(())
     }
 
-    /// Her opening setup while hidden, with the chosen file's energy and the intro's loan.
+    /// Her owners' fresh States, made from the creation samus-intro-entry reports.
+    ///
+    /// Residual (#1064): weapons-projectiles, samus-intro-turns and samus-appearance state no
+    /// entry for a newly created Samus yet, so the shot slots reset with zero fractions and the
+    /// carry takes the creation's centre, pose, selection and radii.
     ///
     /// # Errors
-    /// The fresh pose or the file's health cannot enter play.
-    pub fn enter(energy: u16, equipment: screens_intro::Equipment) -> Result<Self, Fault> {
-        let samus = super::start::fresh_at((0, 0)).map_err(Fault::Samus)?;
-        let pose = samus.movement.0.pose;
-        let centre = samus.movement.0.position;
+    /// The creation's energy or selection cannot enter play.
+    pub fn created(creation: &samus_intro_entry::Creation) -> Result<Self, Fault> {
         let fractions = enum_map::EnumMap::from_fn(|_| weapons_projectiles::Axes {
             x: weapons_projectiles::PixelFraction(0),
             y: weapons_projectiles::PixelFraction(0),
         });
         Ok(Self {
-            samus,
-            health: Model(super::start::new_file_health(energy).map_err(Fault::Samus)?),
+            samus: super::start::fresh(creation.centre, creation.pose),
+            health: Model(super::start::new_file_health(creation.energy).map_err(Fault::Samus)?),
             shots: Model(Box::new(weapons_projectiles::State::reset(fractions))),
             carry: Model(ActorCarry {
-                missiles: equipment.missiles,
-                selection: Selection::None,
-                previous: centre,
-                prior_pose: pose,
-                older_pose: pose,
-                radius: Pair {
-                    x: core::num::Wrapping(0),
-                    y: core::num::Wrapping(0),
-                },
+                selection: selection(creation.selection).ok_or(Fault::Selection)?,
+                previous: creation.centre,
+                prior_pose: creation.pose,
+                older_pose: creation.pose,
+                radius: creation.radius,
                 demo: DemoPad::default(),
             }),
         })
@@ -216,14 +213,12 @@ pub struct CarryPin;
 impl Pinned for CarryPin {
     type State = ActorCarry;
     const NAME: &'static str = "intro-room-actor-carry";
-    const SHAPE: u64 = 0xc1a8_39d8_bdaa_0d37;
+    const SHAPE: u64 = 0x661c_3be4_0622_c189;
 }
 
 /// Actor facts carried across the room join.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ActorCarry {
-    /// Current missile supply.
-    pub missiles: u16,
     /// Selected item.
     pub selection: Selection,
     /// The platform's previous centre.

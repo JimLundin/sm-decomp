@@ -18,7 +18,7 @@ mod intro_cannon;
 mod intro_discovery;
 
 pub use intro::{IntroTiming, PlayingIntro};
-pub use intro_actor::{ActorFile, Actors, Battle, intro_buttons};
+pub use intro_actor::{ActorFile, Actors, Battle};
 pub use intro_discovery::DiscoveryRoom;
 mod options;
 mod power_on;

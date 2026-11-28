@@ -116,6 +116,8 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let rom = Rom::new(bytes).map_err(|_| data_failure(None, "player ROM pin"))?;
     let (content, appearance) = room_content(&sources.rom, &rom)?;
     let actor = actor(previous, &appearance)?;
+    // The scoped turn has no samus-intro-entry State: the harness holds the observed count.
+    let missiles = ActorView::read(previous)?.missiles;
     let production_content = ProductionContent::IntroRooms(Box::new(content));
     let rules = ProductionRules::IntroRooms(Box::new(rooms::ScopedRules {
         movement: samus_movement::Rules::default(),
@@ -148,7 +150,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         production,
         content: production_content,
         rules,
-        actual: ActualReader::IntroRooms,
+        actual: ActualReader::IntroRooms { missiles },
         schedule: vec![first, last],
         inputs: InputReader::IntroRooms(Inputs {
             first,
@@ -221,7 +223,6 @@ pub(super) fn actor(wram: &[u8], content: &appearance::Content) -> Result<rooms:
         health: Model(health_tail::decode(wram, None)?),
         shots: Model(Box::new(shots)),
         carry: Model(rooms::ActorCarry {
-            missiles: observed.missiles,
             selection: match observed.selected {
                 0 => Selection::None,
                 1 => Selection::Item(SelectableItem::Ammo(Ammo::Missiles)),
@@ -403,7 +404,8 @@ impl ActorView {
     }
 }
 
-pub(super) fn actual(production: &Production) -> Result<Vec<Observation>, Outcome> {
+/// The scoped production's fields, with her missile count as the harness carries it.
+pub(super) fn actual(production: &Production, missiles: u16) -> Result<Vec<Observation>, Outcome> {
     let OwnedState::IntroRooms(state) = production.state() else {
         return Err(data_failure(None, "intro room owned scope"));
     };
@@ -413,7 +415,7 @@ pub(super) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
         .as_ref()
         .ok_or_else(|| data_failure(None, "intro room mirror scope"))?;
     let mut fields = grid(&backed.0)?;
-    fields.extend(actor_fields(&state.rooms.actor)?);
+    fields.extend(actor_fields(&state.rooms.actor, missiles)?);
     fields.push(clock(state.finished_frames));
     Ok(fields)
 }
@@ -424,7 +426,10 @@ pub(super) fn discovery_actor(wram: &[u8]) -> Result<(Position, rooms::DemoPad),
     Ok((recorded.centre, recorded.demo))
 }
 
-fn actor_fields(actor: &rooms::Actor) -> Result<[Observation; ACTOR_FIELDS], Outcome> {
+fn actor_fields(
+    actor: &rooms::Actor,
+    missiles: u16,
+) -> Result<[Observation; ACTOR_FIELDS], Outcome> {
     let carry = &actor.carry.0;
     let playhead = actor.samus.appearance.0.animation.playhead;
     let selected = match carry.selection {
@@ -444,7 +449,7 @@ fn actor_fields(actor: &rooms::Actor) -> Result<[Observation; ACTOR_FIELDS], Out
         step: u16::from(playhead.step.0),
         hold: u16::from(playhead.time_left.0),
         selected,
-        missiles: carry.missiles,
+        missiles,
         energy: actor.health.0.energy.whole.get(),
         demo: carry.demo,
         cooldown: actor.shots.0.cooldown.0,
@@ -491,23 +496,28 @@ pub(super) fn opening_fields(
             "intro-actor.push-hold",
             i64::from(room.actor.samus.movement.0.knockback.time_left.frames()),
         ));
-        actual.extend(actor_fields(&room.actor)?);
+        actual.extend(actor_fields(
+            &room.actor,
+            actors.ammunition(Ammunition::Missiles).current,
+        )?);
         actual.push(quantity(
             "intro-actor.cannon-delay",
             i64::from(room.actor.samus.appearance.0.cannon.remaining()),
         ));
-        actual.push(played_controls(
-            "intro-actor.saved-buttons",
-            &actors.file.buttons,
-        ));
+        let kept = actors
+            .players_map()
+            .ok_or_else(|| data_failure(None, "intro actor without the player's kept map"))?;
+        actual.push(played_controls("intro-actor.saved-buttons", kept));
     }
-    let health = actors.energy();
+    let health = actors
+        .energy()
+        .ok_or_else(|| data_failure(None, "intro actor energy"))?;
     let missiles = actors.ammunition(Ammunition::Missiles);
     let super_missiles = actors.ammunition(Ammunition::SuperMissiles);
     let power_bombs = actors.ammunition(Ammunition::PowerBombs);
-    let reserves = actors.file.reserves;
-    let [owned_items, owned_beams] = game::exact::save_files::gear_words(&actors.file.owned);
-    let [equipped_items, equipped_beams] = game::exact::save_files::gear_words(&actors.file.gear);
+    let reserves = actors.reserves();
+    let [owned_items, owned_beams] = game::exact::save_files::gear_words(&actors.owned);
+    let [equipped_items, equipped_beams] = game::exact::save_files::gear_words(&actors.gear);
     for (field, address, value) in [
         ("intro-actor.current-energy", 0x09c2, health.current),
         ("intro-actor.energy-capacity", 0x09c4, health.maximum),
@@ -541,10 +551,10 @@ pub(super) fn opening_fields(
     ));
     actual.push(quantity(
         "intro-actor.moonwalk",
-        i64::from(actors.settings.moonwalk),
+        i64::from(actors.entry.settings.moonwalk),
     ));
     expected.push(recorded_controls(wram, "intro-actor.buttons", 0x09b2)?);
-    actual.push(played_controls("intro-actor.buttons", &actors.buttons));
+    actual.push(played_controls("intro-actor.buttons", actors.buttons()));
     Ok((expected, actual))
 }
 

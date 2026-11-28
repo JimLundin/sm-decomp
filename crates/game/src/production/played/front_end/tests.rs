@@ -82,7 +82,7 @@ fn actor_file() -> super::ActorFile {
         },
         owned: no_gear,
         gear: no_gear,
-        buttons: super::intro_buttons(),
+        buttons: samus_intro_entry::Rules::reference().default_map,
         ammunition: enum_map::EnumMap::from_fn(|_| Supply {
             current: 0,
             maximum: 0,
@@ -272,22 +272,10 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
 }
 
 #[test]
-fn intro_loan_preserves_energy_other_supplies_and_the_players_controls() {
+fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
+    use screens_intro::Equipment;
     use types::save_files::{Ammunition, Control, PadButton, Supply};
-    use types::{Beam, Item};
     let mut file = actor_file();
-    file.energy = Supply {
-        current: 86,
-        maximum: 199,
-    };
-    file.ammunition = enum_map::enum_map! {
-        Ammunition::Missiles => Supply { current: 7, maximum: 15 },
-        Ammunition::SuperMissiles => Supply { current: 3, maximum: 5 },
-        Ammunition::PowerBombs => Supply { current: 1, maximum: 5 },
-    };
-    file.owned.items[Item::Bombs] = true;
-    file.owned.beams[Beam::Charge] = true;
-    file.gear.beams[Beam::Charge] = true;
     file.buttons = enum_map::enum_map! {
         Control::Shoot => PadButton::Y,
         Control::Jump => PadButton::B,
@@ -298,34 +286,28 @@ fn intro_loan_preserves_energy_other_supplies_and_the_players_controls() {
         Control::AimUp => PadButton::L,
     };
     let mut actors = super::Actors::waiting(file, Settings::default());
-    assert_eq!(actors.energy(), file.energy);
-    assert_eq!(
-        actors.ammunition(Ammunition::Missiles),
-        file.ammunition[Ammunition::Missiles]
-    );
-    actors.equip(screens_intro::Equipment::LENT).unwrap();
-    assert_eq!(actors.buttons, super::intro_buttons());
-    assert_eq!(actors.energy(), file.energy);
+    assert_eq!(actors.energy(), Some(file.energy));
+    assert!(actors.rooms.is_none());
+    actors.equip(Equipment::LENT).unwrap();
+    let room = actors.rooms.as_ref().unwrap();
+    assert_eq!(room.actor.health.0.energy.whole.get(), file.energy.current);
+    assert_eq!(actors.players_map(), Some(&file.buttons));
     assert_eq!(
         actors.ammunition(Ammunition::Missiles),
         Supply {
-            current: 900,
-            maximum: 900
+            current: Equipment::LENT.missiles,
+            maximum: Equipment::LENT.missile_capacity,
         }
     );
+    actors.equip(Equipment::RETURNED).unwrap();
+    assert_eq!(actors.buttons(), &file.buttons);
     assert_eq!(
-        actors.ammunition(Ammunition::SuperMissiles),
-        file.ammunition[Ammunition::SuperMissiles]
+        actors.ammunition(Ammunition::Missiles),
+        Supply {
+            current: Equipment::RETURNED.missiles,
+            maximum: Equipment::RETURNED.missile_capacity,
+        }
     );
-    assert_eq!(
-        actors.ammunition(Ammunition::PowerBombs),
-        file.ammunition[Ammunition::PowerBombs]
-    );
-    assert_eq!(actors.file, file);
-    actors.equip(screens_intro::Equipment::RETURNED).unwrap();
-    assert_eq!(actors.buttons, file.buttons);
-    assert_eq!(actors.missile_capacity, 0);
-    assert_eq!(actors.rooms.unwrap().actor.carry.0.missiles, 0);
 }
 
 /// The screens with file select handed on to the options menu, the first slot chosen.

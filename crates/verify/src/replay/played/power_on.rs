@@ -464,7 +464,7 @@ impl Run {
             .as_ref()
             .ok_or_else(|| data_failure(None, "intro actor at flight entry"))?;
         let [_, _, _, cancel, select, _, _] =
-            game::exact::save_files::control_words(&intro.actors.buttons);
+            game::exact::save_files::control_words(intro.actors.buttons());
         let (suit, grapple) = crate::replay::appearance::suit_and_grapple(&record.wram)?;
         let carry = super::start::Carried {
             // Residual: no production owner holds the blocks' screens before the first room, so
@@ -476,7 +476,7 @@ impl Run {
                 .ok_or_else(|| data_failure(None, "selected play time"))?
                 .profile
                 .play_time,
-            language: intro.actors.settings.language,
+            language: intro.actors.entry.settings.language,
             health: room.actor.health.0,
             bindings: crate::replay::hud::Bindings::new(select, cancel),
             appearance: crate::replay::connected::AppearanceInputs {
@@ -680,7 +680,7 @@ impl Run {
             let (expected, actual) = self.missile_observations.played(
                 record,
                 &room.actor.shots.0,
-                battle.supplies(&room.actor),
+                battle.supplies(&room.actor, &intro.actors.entry),
                 finished.then_some(&battle.weapon_draws),
             )?;
             pairs.expected.extend(expected);
@@ -1028,6 +1028,8 @@ mod tests {
             intro_rooms::actor(&seed.wram, &appearance).unwrap(),
             None,
         ));
+        intro.actors.entry.supplies.ammunition[types::save_files::Ammunition::Missiles].current =
+            super::word(&seed.wram, super::source::SAMUS_MISSILES).unwrap();
         intro.actors.battle = None;
         screens.counts = Counts {
             finished_frames: super::word(&seed.wram, super::source::NMI_FRAME_COUNTER_WORD)

@@ -15,11 +15,11 @@ pub(super) type ActorReplies = (
 use crate::intent::SpriteDraw;
 use crate::production::playback::{self, Playback};
 use enum_map::EnumMap;
+use samus_intro_entry::{IntroEntryState, IntroInput};
 use screens_intro::{ButtonSetting, Equipment, FightReply, FrameAwaitingReply};
+use types::intro_entry::{ControlMapChoice, EquipmentChange, IntroFile, Presence, Supplies};
 use types::options::Settings;
-use types::save_files::{
-    Ammunition, Control, ControlBindings, Gear, PadButton, PlayerProfile, Supply,
-};
+use types::save_files::{Ammunition, Control, ControlBindings, Gear, PlayerProfile, Supply};
 use types::{Parity, Parts, RowColours};
 
 /// The starting quantities handed to the intro by the file selection and options.
@@ -52,33 +52,18 @@ impl From<&PlayerProfile> for ActorFile {
     }
 }
 
-/// The physical controls used for the intro's recorded scenes.
-#[must_use]
-pub fn intro_buttons() -> ControlBindings {
-    enum_map::enum_map! {
-        Control::Shoot => PadButton::X,
-        Control::Jump => PadButton::A,
-        Control::Run => PadButton::B,
-        Control::ItemCancel => PadButton::Y,
-        Control::ItemSelect => PadButton::Select,
-        Control::AimUp => PadButton::R,
-        Control::AimDown => PadButton::L,
-    }
-}
-
 /// The actor, her loan and the encounter currently selected by the scene.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Actors {
-    /// File and player preferences retained while the demo owns the controls.
-    pub file: ActorFile,
-    /// The options as the player left them on the way into the intro.
-    pub settings: Settings,
+    /// samus-intro-entry's State: her supplies, settings and control map in use, and whether
+    /// she exists, with the player's kept map once she does.
+    pub entry: IntroEntryState,
+    /// All gear the file owns, which the file carries past the intro.
+    pub owned: Gear,
+    /// Gear in use when the file began.
+    pub gear: Gear,
     /// Her motion, health, ammunition and appearance once the intro creates her.
     pub rooms: Option<rooms::State>,
-    /// The current missile capacity.
-    pub missile_capacity: u16,
-    /// The active control bindings.
-    pub buttons: ControlBindings,
     /// The fight when it has begun.
     pub battle: Option<Battle>,
     /// The discovery encounter when page 2 selects it.
@@ -109,9 +94,9 @@ impl Battle {
     fn actor_turn(
         &mut self,
         room: &mut rooms::State,
+        entry: &mut IntroEntryState,
         dissolve: u16,
         parity: Parity,
-        shoot: PadButton,
         motion: &rooms::Motion<'_>,
         content: &ActorsContent,
     ) -> Result<
@@ -153,15 +138,23 @@ impl Battle {
             ),
             _ => return Err(Fault::IntroControls),
         };
-        let (input, eligible) =
-            self.cannon
-                .inputs(&room.actor, pad, shoot, mode, &content.missiles)?;
+        let (input, eligible) = self.cannon.inputs(
+            &room.actor,
+            pad,
+            entry.controls[Control::Shoot],
+            mode,
+            &content.missiles,
+        )?;
         let motion = room
             .actor_turn(pad, parity, &content.room.rooms, motion, controlled)
             .map_err(Fault::IntroRoom)?;
-        let candidates =
-            self.cannon
-                .update(&mut room.actor, &input, eligible, &content.missiles)?;
+        let candidates = self.cannon.update(
+            &mut room.actor,
+            &mut entry.supplies.ammunition[Ammunition::Missiles].current,
+            &input,
+            eligible,
+            &content.missiles,
+        )?;
         if let Some(outcome) = &motion.movement {
             self.cannon.moved(outcome);
         }
@@ -212,72 +205,121 @@ impl Battle {
         )
     }
 
-    /// The live ammunition, selected item and incoming-shot protection after room work.
+    /// The live ammunition, selected item and incoming-shot protection after room work, with
+    /// her missile count from samus-intro-entry's State.
     #[must_use]
-    pub fn supplies(&self, actor: &rooms::Actor) -> missiles::Supplies {
-        self.cannon.supplies(actor)
+    pub fn supplies(&self, actor: &rooms::Actor, entry: &IntroEntryState) -> missiles::Supplies {
+        self.cannon.supplies(
+            actor,
+            entry.supplies.ammunition[Ammunition::Missiles].current,
+        )
     }
 }
 
 impl Actors {
     pub(super) fn waiting(file: ActorFile, settings: Settings) -> Self {
-        Self {
-            file,
+        let intro_file = IntroFile {
+            energy: file.energy.current,
+            supplies: Supplies {
+                energy_capacity: file.energy.maximum,
+                ammunition: file.ammunition,
+                reserves: file.reserves,
+            },
+            controls: file.buttons,
             settings,
+        };
+        // The file replaces the whole State, so the State it arrives on is never read.
+        let mut entry = IntroEntryState {
+            supplies: intro_file.supplies,
+            settings,
+            controls: file.buttons,
+            samus: Presence::Waiting { energy: 0 },
+        };
+        let _: Option<_> = samus_intro_entry::receive(
+            &mut entry,
+            &samus_intro_entry::Rules::reference(),
+            IntroInput::File(intro_file),
+        );
+        Self {
+            entry,
+            owned: file.owned,
+            gear: file.gear,
             rooms: None,
-            missile_capacity: file.ammunition[Ammunition::Missiles].maximum,
-            buttons: file.buttons,
             battle: None,
             discovery: None,
         }
     }
 
-    /// Energy and capacity. The room's health owner supplies the current value after setup.
+    /// Energy and capacity: the file's energy while she waits, her health owner's once she
+    /// exists.
     #[must_use]
-    pub fn energy(&self) -> Supply {
-        Supply {
-            current: self
-                .rooms
-                .as_ref()
-                .map_or(self.file.energy.current, |room| {
-                    room.actor.health.0.energy.whole.into()
-                }),
-            maximum: self.file.energy.maximum,
-        }
+    pub const fn energy(&self) -> Option<Supply> {
+        let current = match (&self.rooms, self.entry.samus) {
+            (Some(room), _) => room.actor.health.0.energy.whole.get(),
+            (None, Presence::Waiting { energy }) => energy,
+            (None, Presence::Created { .. }) => return None,
+        };
+        Some(Supply {
+            current,
+            maximum: self.entry.supplies.energy_capacity,
+        })
     }
 
-    /// Ammunition and capacities with the intro's live missile supply while the loan is active.
+    /// Ammunition and capacities, which the weapons debit in the played scenes.
     #[must_use]
     pub fn ammunition(&self, kind: Ammunition) -> Supply {
-        let supply = self.file.ammunition[kind];
-        if kind == Ammunition::Missiles {
-            Supply {
-                current: self
-                    .rooms
-                    .as_ref()
-                    .map_or(supply.current, |room| room.actor.carry.0.missiles),
-                maximum: self.missile_capacity,
-            }
-        } else {
-            supply
+        self.entry.supplies.ammunition[kind]
+    }
+
+    /// Reserve energy and its capacity.
+    #[must_use]
+    pub const fn reserves(&self) -> Supply {
+        self.entry.supplies.reserves
+    }
+
+    /// The control map in use.
+    #[must_use]
+    pub const fn buttons(&self) -> &ControlBindings {
+        &self.entry.controls
+    }
+
+    /// The player's own control map, kept for the return once the lend created her.
+    #[must_use]
+    pub const fn players_map(&self) -> Option<&ControlBindings> {
+        match &self.entry.samus {
+            Presence::Created { players_map } => Some(players_map),
+            Presence::Waiting { .. } => None,
         }
     }
 
+    /// The intro's lend or return reaches samus-intro-entry. A lend that creates her makes her
+    /// owners' fresh States from the creation.
     pub(super) fn equip(&mut self, equipment: Equipment) -> Result<(), Fault> {
-        if let Some(room) = &mut self.rooms {
-            room.actor.carry.0.missiles = equipment.missiles;
-        } else {
-            self.rooms = Some(rooms::State::new(
-                rooms::Actor::enter(self.file.energy.current, equipment)
-                    .map_err(Fault::IntroRoom)?,
-                None,
-            ));
-        }
-        self.buttons = match equipment.buttons {
-            ButtonSetting::Default => intro_buttons(),
-            ButtonSetting::PlayersOwn => self.file.buttons,
+        let change = EquipmentChange {
+            missiles: Supply {
+                current: equipment.missiles,
+                maximum: equipment.missile_capacity,
+            },
+            map: match equipment.buttons {
+                ButtonSetting::Default => ControlMapChoice::Default,
+                ButtonSetting::PlayersOwn => ControlMapChoice::PlayersOwn,
+            },
         };
-        self.missile_capacity = equipment.missile_capacity;
+        let mut entry = self.entry;
+        let creation = samus_intro_entry::receive(
+            &mut entry,
+            &samus_intro_entry::Rules::reference(),
+            IntroInput::Change(change),
+        );
+        match (creation, &self.rooms) {
+            (Some(creation), None) => {
+                let actor = rooms::Actor::created(&creation).map_err(Fault::IntroRoom)?;
+                self.rooms = Some(rooms::State::new(actor, None));
+            }
+            (None, Some(_)) => {}
+            (Some(_), Some(_)) | (None, None) => return Err(Fault::ActorUnstarted),
+        }
+        self.entry = entry;
         Ok(())
     }
 
@@ -328,7 +370,7 @@ impl Actors {
             appearance: &content.room.appearance,
             movement_rules: &content.rules.movement,
             appearance_rules: &content.rules.appearance,
-            items: self.file.gear.items,
+            items: self.gear.items,
             sounds_waiting: waiting,
             charge: samus_appearance::Charge::new(0).ok_or(Fault::IntroControls)?,
             hurt: hurt.ok_or(Fault::HurtNeighbours)?,
@@ -362,16 +404,16 @@ impl Actors {
                 appearance: &content.room.appearance,
                 movement_rules: &content.rules.movement,
                 appearance_rules: &content.rules.appearance,
-                items: self.file.gear.items,
+                items: self.gear.items,
                 sounds_waiting: waiting,
                 charge: samus_appearance::Charge::new(0).ok_or(Fault::IntroControls)?,
                 hurt: hurt.ok_or(Fault::HurtNeighbours)?,
             };
             battle.actor_turn(
                 room,
+                &mut self.entry,
                 frame.state().dissolve,
                 parity,
-                self.buttons[Control::Shoot],
                 &motion,
                 content,
             )?

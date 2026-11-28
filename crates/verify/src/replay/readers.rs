@@ -71,7 +71,7 @@ pub(super) enum ActualReader {
     Blackout(bool),
     StandingBody,
     Intro,
-    IntroRooms,
+    IntroRooms { missiles: u16 },
     Flashback,
     Playback,
     SaveFiles,
@@ -281,9 +281,11 @@ impl ActualReader {
             (Self::Intro, InputReader::Intro(_), ProductionOutputs::Intro(report)) => {
                 super::played::intro::indexed::actual(production, report.as_deref())
             }
-            (Self::IntroRooms, InputReader::IntroRooms(_), ProductionOutputs::IntroRooms(_)) => {
-                super::intro_rooms::actual(production)
-            }
+            (
+                Self::IntroRooms { missiles },
+                InputReader::IntroRooms(_),
+                ProductionOutputs::IntroRooms(_),
+            ) => super::intro_rooms::actual(production, *missiles),
             (Self::Flashback, InputReader::Flashback(_), ProductionOutputs::Flashback(outputs)) => {
                 super::flashback::actual(production, &outputs, Some(cut))
             }
@@ -386,7 +388,7 @@ impl ActualReader {
             Self::EarlyMap { carry_cut } => {
                 super::early_map::actual(production, None, cut == *carry_cut)
             }
-            Self::IntroRooms => super::intro_rooms::actual(production),
+            Self::IntroRooms { missiles } => super::intro_rooms::actual(production, *missiles),
             Self::HealthTail => super::health_tail::initial(production),
             Self::SenderOffer(group) => super::sender_offer::actual(production, *group),
             Self::MovementTouchdown(_) => super::movement_touchdown::initial(production),

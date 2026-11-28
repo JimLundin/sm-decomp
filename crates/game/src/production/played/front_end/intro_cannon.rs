@@ -80,10 +80,11 @@ impl Cannon {
         ))
     }
 
-    pub(super) fn supplies(&self, actor: &rooms::Actor) -> missiles::Supplies {
+    /// The weapons' supplies, with her missile count from samus-intro-entry's State.
+    pub(super) fn supplies(&self, actor: &rooms::Actor, missiles: u16) -> missiles::Supplies {
         let selection = actor.carry.0.selection;
         missiles::Supplies {
-            ammo: actor.carry.0.missiles,
+            ammo: missiles,
             selected: selection.item() == Some(SelectableItem::Ammo(Ammo::Missiles)),
             cancel_after_shot: matches!(selection, Selection::OneShot(_)),
             protection: self.protection,
@@ -93,12 +94,13 @@ impl Cannon {
     pub(super) fn update(
         &mut self,
         actor: &mut rooms::Actor,
+        missiles: &mut u16,
         input: &w1::UpdateInput,
         eligible: bool,
         content: &missiles::Content,
     ) -> Result<Vec<w1::MissileCandidate>, Fault> {
         let selection = actor.carry.0.selection;
-        let mut supplies = self.supplies(actor);
+        let mut supplies = self.supplies(actor, *missiles);
         let mut world = Contacts::default();
         let result = missiles::update(
             &mut actor.shots.0,
@@ -116,7 +118,7 @@ impl Cannon {
         if result.events.contains(&w1::Event::PendingAimConsumed) {
             self.pending = None;
         }
-        actor.carry.0.missiles = supplies.ammo;
+        *missiles = supplies.ammo;
         if !supplies.selected && selection.item() == Some(SelectableItem::Ammo(Ammo::Missiles)) {
             actor.carry.0.selection = Selection::None;
         }
