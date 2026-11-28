@@ -33,7 +33,7 @@ file select took: the options menu, back to the title, copy or clear.
 
 **Leaves to others.** The count of finished frames and the shared random number's draws, which
 the game's frame owner carries (one count per finished frame end, one draw per frame of work
-begun). The pictures: the menu's text and borders, each file's energy and time,
+begun), and what a report of the frame of work going on means at the next frame ends. The pictures: the menu's text and borders, each file's energy and time,
 the helmets and their turning, the cursor's sprite and its animation, the background of the
 planet and the stars, and the colours (imported content and their owners' rules). Save memory
 and its files: checking each slot, recording the choice, loading a file and making a new one
@@ -54,7 +54,7 @@ bottom, are slot A, slot B, slot C, copy, clear and exit. A slot holds a file or
 | cursor | `MenuItem`: `SlotA`, `SlotB`, `SlotC`, `Copy`, `Clear`, `Exit`; from the load's fourth finished frame end | `CursorMoves`, `ItemPressed`, output |
 | copy and clear offered | `bool`: some slot holds a file; from the load's fourth finished frame end | `CursorMoves` |
 | fade wait | `FadeWait`, finished frames before the next level, 0 to the menu pace less one; from the load's fourth finished frame end | `MenuBrightens`, `MenuDims` |
-| file chosen | `Slot`: `First`, `Second` or `Third`, the top three items, from `Confirming` on | output |
+| file chosen | `Slot`: `First`, `Second` or `Third`, the top three items, only while `Confirming`; `ItemPressed` reports it to save memory's owner, which holds it from then on | output |
 | turn left | `TurnLeft`, frames of work left of the chosen helmet's turn, 1 to the helmet turn, only while `Confirming` | `HelmetTurns` |
 | sounds asked for | `MenuSound` list, oldest first, for the frame end: `MenuOpens`, `CursorMoved`, `ChoiceMade` | output |
 | frame goes on | `bool`, for the frame end: the frame of work goes on through it | output |
@@ -73,9 +73,9 @@ title's screen (`Blank(0)`) and `Loading` at step 0.
 - params: none
 - switch: fixed
 - The title at `FileSelectBegins` with screen `s` as the frame end comes → file select begins:
-  `Loading` at step 0 on screen `s`, no file chosen, the frame of work not going on. The same
-  frame end is file select's first and plays as `MenuLoads` states
-  [R-begins-after-title, C-begins-busy].
+  `Loading` at step 0 on screen `s`, no file chosen. The same frame end is file select's first
+  and plays as `MenuLoads` states. A busy first frame end reports the frame of work not going
+  on [R-begins-after-title, C-begins-busy].
 - The title in any other stage → file select does not begin, and the title plays the frame end
   [C-title-still-on].
 - checked: oracle (R-begins-after-title). A busy first frame end is constructed.
