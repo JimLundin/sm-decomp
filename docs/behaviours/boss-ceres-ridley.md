@@ -24,7 +24,9 @@ slams shut behind her and stays locked until Ridley is beaten; the two walls his
 up; and Ceres Ridley placed and waiting, with the baby he holds, until the moment he wakes.
 Later pieces add the rest: Ceres Ridley's fight from his waking on, and his getaway; the
 shaft's rumble before the station blows up and its beacon during the escape; the escape's
-steam; the falling debris and the dust.
+steam; the falling debris and the dust. Part 6 (§22) puts the station's actors together: the order
+of their turns in a frame, the one hit a frame gives her, the walls joining the room's actors,
+and the actors leaving and arriving with the rooms.
 
 **What the third piece reads and leaves.** Its door and walls read what a door reads (§1.3) and
 whether Ridley is beaten (progress, P1). Ridley reads whether a door's passage is under way
@@ -388,6 +390,9 @@ back: a vector's `before` builds it and its `after` reads it.
 - Part 3: in his room Ridley is the first of the enemies, so the door and the walls run after
   him: the stage and whether he is beaten are as his run that frame leaves them. On the frame the
   escape starts the door is let go and the walls hide (R-released, W-hides).
+- Part 6 (§22) states the order of all the station's actors together: whose shake is under
+  way, which number the doors read, which touch hurts her, when the walls join and when the
+  actors leave.
 
 ## 5. Out of scope, and who supplies it
 
@@ -2370,3 +2375,255 @@ animation run. The renderer selects the two strips for each reveal and
 queues them in top-then-bottom order during Ridley's room work. A paused
 display keeps the previously published strips and its queued work. The
 next requested display upload publishes that work in queue order.
+
+## 22. Part 6, the station's actors together
+
+Each frame the station plays, its actors take their turns one after another. In Ridley's room
+Ridley goes first, then the door she came through, then the two walls once his getaway puts
+them up. In the shaft the overlay goes first, then the shaft's door, then the steam on its
+walls. The other rooms run their doors and vents in the order the room places them. What one
+actor does can change what a later one sees in the same frame: the station already shaking, a
+fresh random number, the stage the escape has reached. Only one actor's touch throws her back
+in a frame. As she passes into the next room the old room's actors leave, first to last, and
+the next room's actors take their place.
+
+**What this part reads and leaves.** It reads the room's actors in the order the room places
+them (room loading, R2), what each actor's own turn gives (§§2 to 20), the frame's random number
+(G2), the shake's frames left as the frame starts (R3), the stage and whether Ridley is beaten
+(P1), and, during a door's passage, how far the next room's preparation has cleared the old
+room (world-doors). It gives the room's quake the shakes in the order they start, her health
+and her motion the frame's one hit, the fade the walls' colours and drawing the colour sets each
+turn shows. Left to others: which frames the actors run and where those frames fall among
+her own work (the frame's order and the door passage); what each actor's own turn does
+(§§2 to 20); how the quake counts its frames down (R3); what the next room places (R2).
+
+**Turns that read nothing from another actor.** Ridley's turn, the warning's, the overlay's
+choice to burst and a vent's touch read only their own state and what the frame gives every
+actor alike (her as the frame starts, the camera, the frame's random number). Their own entries
+decide them, and this part's vectors state them by what the turn gives. A door's turn reads the
+shake's frames left, the random number, the stage and whether Ridley is beaten as earlier
+actors leave them, so a vector states each door in full, in part 1's form.
+
+### 22.1 What it remembers: state a caller can hold
+
+| Quantity | Type and units | Read by |
+| --- | --- | --- |
+| the room's actors | `StationActors`, a list in the room's order. Each is one of `Ridley` (§§12 to 17), `Warning` (part 4c-4), `Overlay` (§18), `Door` (§1, the walls included) or `Vent` (§16, §20). At most one `Ridley`, `Warning` or `Overlay`, and only at the head | `ActorsTakeTurns`, `ActorsLeave`, `ActorsArrive` |
+| each actor's place | `ActorPlace`, 0 to 31: where the room placed it in its order, the head at 0. An actor keeps its place while earlier ones leave | `WallsJoin`, `ActorsLeave` |
+
+A caller can build the list with any actors in any state their own entries allow, at any
+increasing places, and read it back.
+
+### 22.2 What it reads (Inputs)
+
+| Input | Type | Read by |
+| --- | --- | --- |
+| the shake's frames left | frames, 0 to 65,535, as the frame starts, before any actor's turn (R3) | `ShakesInOrder` |
+| the random number | 16-bit: the frame's number as the actors start their turns (G2) | `BurstDrawsFirst` |
+| the stage and Ridley beaten | `Stage` and `bool`, as the frame starts (P1) | `StageAsLeft` |
+| her as the frame starts | her position, body and protection (§14.3), or none during a door's passage | `FirstTouchWins` |
+| the clearing | `Clearing`: `Cleared(k)`, the places before `k` cleared so far, `k` from 0 to 32, or `Whole` | `ActorsLeave` |
+| the next room's actors | a `StationActors` list the next room places, with the stage Ridley's placing sets when it places him (`RidleyPlaced`) | `ActorsArrive` |
+
+### 22.3 What it reports (Outputs)
+
+| Output | Type | Read by |
+| --- | --- | --- |
+| the shake under way | none, or the last shake an actor started this frame, with its strength, length, layers and motion, and the place of the actor that started it | the room's quake (R3), which then takes its own update |
+| the frame's hit | none, or the shared hit (§14.4) with its worth and the place of the actor it came from | samus-health and samus-movement, the same frame |
+| the boxes that block her | the places of the actors whose boxes her motion meets this frame, in the room's order | samus-movement |
+| the colours shown | the colour sets the turns show, each with the colours it covers; and the walls' colour set for the fade's goal | drawing; the fade (world-doors) |
+| the flyby's effects | the push for her movement, the shake and the picture's body colours of a flyby turn (`GetawayPass`, `GetawayPicture`), taking effect after her moves (`FlybyEffects`) | samus-movement, the room's quake, drawing |
+| the stage and Ridley beaten | as the turns leave them | progress (P1), the next frame |
+
+### ActorsTakeTurns
+- kind: mechanic.
+- summary: on each frame the actors run, each takes one turn, in the room's order.
+- params: none.
+- switch: Fixed.
+- A frame the actors run → each actor in the list takes one turn, from the head to the last
+  [S-his-shake-first, S-two-doors, S-doors-in-turn, S-burst-recorded, S-no-burst]
+- A frame the actors don't run → no actor takes a turn. Nothing of any actor changes, and none
+  starts a shake, draws a number, touches her or shows a colour [S-no-turn]
+- An actor placed by an earlier turn this frame → it takes no turn this frame. Its first turn
+  is on the next frame the actors run (`WallsJoin`) [S-walls-placed]
+- So a cut part-way through the turns finds the earlier actors' turns taken and the later
+  ones' not yet; the later ones take theirs before the frame ends.
+- checked: oracle (every frame of the cached Ceres rows on which the actors ran, the part-way
+  cuts included); constructed.
+
+### ShakesInOrder
+- kind: mechanic.
+- summary: a shake one actor starts is already under way when a later actor takes its turn.
+- params: none.
+- switch: Fixed.
+- A door's turn, no earlier actor has started a shake this frame → it reads the frames left as
+  the frame started [S-two-doors, S-busy-start, S-doors-in-turn]
+- A door's turn after an earlier actor started a shake this frame → it reads the length of the
+  last shake started, so it starts none of its own (`EscapeShakes`) [S-his-shake-first,
+  S-two-doors]
+- An actor starts a shake while one is under way → the new shake replaces it [S-replace]
+- After the last turn → the shake under way is the last one started, or, with none started,
+  the one the frame began with; the quake's update follows [S-his-shake-first, S-two-doors,
+  S-busy-start, S-replace]
+- So in his room, were he to meet his room's side fast during the escape, his sideways shake
+  would be the one that runs, and the door, whose turn follows his, would start none. No row
+  has both.
+- checked: oracle (the escape's shakes, two doors to a room, as `EscapeShakes`); constructed
+  (his shake and a door's).
+
+### BurstDrawsFirst
+- kind: mechanic.
+- summary: in the shaft, the overlay's burst takes its random number before the shaft's door
+  reads one.
+- params: none.
+- switch: Fixed.
+- The overlay's turn draws for a burst (`OverlayRumbles`) → every later door reads the number
+  that draw returns [S-burst-strong-to-small, S-burst-small-to-strong, S-burst-recorded]
+- The overlay's turn draws nothing → the doors read the frame's number [S-no-burst]
+- The overlay's draw advances the frame's number, as any draw does (G2) [S-burst-strong-to-small,
+  S-burst-small-to-strong]
+- So a burst can turn the door's strong shake into a small one, or a small one into a strong
+  one, as the door's chance reads the drawn number.
+- checked: oracle (the shaft's three recorded bursts on frames its door started a shake, where
+  the drawn number and the frame's fall on the same side of the chance); constructed (each
+  side).
+
+### StageAsLeft
+- kind: mechanic.
+- summary: the doors and walls read the stage and whether Ridley is beaten as the head's turn
+  leaves them.
+- params: none.
+- switch: Fixed.
+- His getaway's first picture this turn sets `Getaway` (`GetawayPass`) → the door and walls read
+  `Getaway` [S-getaway-walls-first]
+- The warning's turn starts the escape this frame (part 4c-4) → the door and walls read `Escape`
+  and Ridley beaten: the door of his room is let go and the walls hide on that turn
+  [S-escape-start, R-released, W-hides]
+- No such change this frame → they read the stage and Ridley beaten as the frame started
+  [S-two-doors, S-locked-stays]
+- checked: oracle (his room's getaway and the escape's start, `chain-any-0006-E0B5`); constructed.
+
+### FirstTouchWins
+- kind: mechanic.
+- summary: only one actor's touch hurts her in a frame: the first in the room's order.
+- params: none.
+- switch: Fixed.
+- Each actor that can touch her (his tail, a puff) reads her as the frame starts. The first
+  touch in the room's order → the frame's hit, with that actor's worth: his tail's 15 whole
+  energy (`TailHits`), a puff's 0 (`PuffTouches`) [S-tail-before-puff, S-first-puff]
+- A touch after the first this frame → no hit of its own [S-tail-before-puff, S-second-puff]
+- No actor touches her, or she is unavailable as during a door's passage → no hit [S-no-touch,
+  S-no-touch-passage]
+- So were his tail and a puff on her in one frame, she would take the tail's hit and lose 15
+  energy. No room holds both.
+- checked: oracle (the movie's two puff hits and Ridley's tail hits); constructed (both in one
+  frame, two puffs).
+
+### SolidAsTheFrameBegan
+- kind: mechanic.
+- summary: her motion meets the boxes of the doors that were solid as the frame began, in the
+  room's order.
+- params: none.
+- switch: Fixed.
+- A door, its kind not `GetawayWall`, solid in the phase it began the frame in (`Solid`) → its
+  box is among those her motion meets this frame, at its place in the room's order
+  [S-solid-before, S-solid-order]
+- A door passable as the frame began → its box is not among them, even if its turn makes it
+  solid [S-solid-before]
+- A `GetawayWall` → never among them, solid or not [S-solid-walls]
+- So a door that opens this frame still stops her this frame, and a door that starts closing
+  stops her from the next.
+- checked: oracle (as `Solid`); constructed.
+
+### WallsJoin
+- kind: mechanic.
+- summary: the walls his getaway puts up join the room's actors after the others and take their
+  first turn the next frame.
+- params: none.
+- switch: Fixed.
+- His turn places the walls (`GetawayBackdrop`) → the left wall takes the place after the
+  room's last actor, the right wall the place after that, both `Placed` with a wait of 1. They
+  take no turn this frame [S-walls-placed]
+- The next frame the actors run → the walls take their turns after his and the door's
+  [S-walls-first-turn, S-getaway-walls-first]
+- checked: oracle (`chain-any-0006-E0B5`, the frame the walls are placed and the one after);
+  constructed.
+
+### WarningTakesHisPlace
+- kind: mechanic.
+- summary: once his flyby has returned the room, the warning takes his place at the head.
+- params: none.
+- switch: Fixed.
+- At the head, Ridley in `WarningReady` (`GetawayPass`) → the warning takes the turn in his place,
+  from `WarningReady` (part 4c-4). He takes no turn of his own, then or later
+  [S-warning-head, S-escape-start]
+- At the head, the warning → it takes the turn [S-escape-start]
+- checked: oracle (his room from the flyby's end to the escape's start,
+  `chain-any-0006-E0B5`); constructed.
+
+### ActorsLeave
+- kind: mechanic.
+- summary: as the next room is prepared, the old room's actors leave, first to last.
+- params: none.
+- switch: Fixed.
+- The clearing reaches `Cleared(k)` → every actor at a place before `k` has left; the rest stay
+  as they were [S-leave-part, S-leave-head, S-leave-none]
+- The clearing is `Whole` → every actor has left [S-leave-all]
+- The head leaves → Ridley, the warning or the overlay leaves with it [S-leave-head]
+- The stage and Ridley beaten stay as they were [S-leave-head]
+- So a cut part-way through the clearing finds the earlier actors gone and the later ones
+  still there.
+- checked: oracle (the clearing of the second room in `chain-any-0010-DF8D` and of his room in
+  `chain-any-0006-E0B5`); constructed.
+
+### ActorsArrive
+- kind: mechanic.
+- summary: the next room's actors take the place of whatever the old room left.
+- params: none.
+- switch: Fixed.
+- The next room places its actors → the list is the next room's, in its order, whatever was
+  left of the old one [S-arrive-escape, S-arrive-ridley, S-arrive-ridley-stage]
+- The next room places Ridley → the stage becomes the one his placing sets (`RidleyPlaced`)
+  [S-arrive-ridley, S-arrive-ridley-stage]
+- The next room places no Ridley → the stage stays as it was [S-arrive-escape]
+- checked: oracle (each room start of the cached Ceres rows); constructed.
+
+### ColoursTogether
+- kind: output.
+- summary: the colour sets a turn of his shows reach the screen that turn, together; the walls'
+  colours go to the fade's goal.
+- params: none.
+- switch: Fixed.
+- A turn of his that shows colour sets (`BabyCries`, `EyeFadesIn`, `BodyFadesIn`,
+  `GetawayBackdrop`) → each reaches the screen that turn, on the colours its entry names
+  [S-colours-waking, S-walls-placed]
+- The sets one turn shows cover different colours. The baby's covers its whole palette. In the
+  palette he is drawn in, the one the doors share, his eye's covers 12 to 14 and his body's 1 to
+  11, as his body's does in his second palette. The getaway's three cover what
+  `GetawayBackdrop` names. His body's set and the getaway's never come in one turn: the body
+  fades in before he takes off, and the getaway's come as his coast ends. So no set covers
+  another's colours, and the player can't see their order [S-colours-waking]
+- His turn places the walls → their colour set (`TheDoorsColours`, as a door placed while
+  `Calm`) goes to the fade's goal, and the getaway's three reach the screen [S-walls-placed]
+- checked: oracle (the waking's and the getaway's colours, `chain-any-0006-E0B5`); constructed.
+
+### FlybyEffects
+- kind: mechanic.
+- summary: a flyby turn's push, shake and colours take effect after her moves.
+- params: none.
+- switch: Fixed.
+- A flyby turn asks to push her aside (`GetawayPass`) → the push goes to her movement after her
+  moves this frame, so it first moves her the next frame [S-flyby-pass, G-pass]
+- A flyby turn starts its shake → it starts after her moves and replaces any shake under way;
+  the quake's update follows and spends its first frame [S-flyby-pass, G-pass]
+- A flyby turn selects the picture's body colours (`GetawayPicture`) → they reach the screen
+  that frame [S-flyby-pass, S-flyby-picture]
+- checked: oracle (the flyby in `chain-any-0006-E0B5`, as `GetawayPass`); constructed.
+
+### 22.4 Order that matters
+
+The actors' turns come before her moves and read her as the frame starts (§4). Within the
+turns, each reads what earlier ones left: the shake under way, the number the overlay drew, the
+stage and Ridley beaten. A flyby turn's effects take effect after her moves. The walls placed
+in a turn first run on the next frame. Every order here is in the vectors' `after` tables.
