@@ -21,6 +21,7 @@ pub mod flight;
 pub mod haze;
 pub mod intro;
 pub mod intro_rooms;
+pub mod landing_load;
 pub mod options;
 pub mod playback;
 pub mod power_on;
