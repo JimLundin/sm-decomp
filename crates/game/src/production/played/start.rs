@@ -28,10 +28,9 @@ impl State {
         staging: Option<super::room_video::EnemyStaging>,
     ) -> Result<Self, Fault> {
         let samus = fresh_at(start.her)?;
-        // The gameplay display uses small tiles and keeps the HUD above the room.
-        let tiled = crate::state::video::BgMode(9);
-        started.room.entry.view.hud = tiled;
-        started.room.entry.view.room = tiled;
+        // Residual (#995): game chooses the new game's HUD mode. The gameplay display uses
+        // small tiles and keeps the HUD above the room.
+        started.room.entry.view.hud = crate::state::video::BgMode::TILED;
         let her = samus.movement.0.position;
         let (view_x, view_y) = start.view;
         let mut room_video = super::room_video::RoomVideo::default();

@@ -132,6 +132,7 @@ dependencies = [
  "world_intro_rooms",
  "world_landing_load",
  "world_quake",
+ "world_shaft_entry",
 ]
 
 [[package]]

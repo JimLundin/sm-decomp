@@ -937,7 +937,7 @@ impl<'a> Run<'a> {
             super::hud::countdown_start(&previous.wram, &current.wram)?
         };
         let hud_frame = hud::frame(&self.room.hud, controller, start);
-        let standing_view = self.state.passage.room.entry.view.transform;
+        let standing_view = self.state.passage.room.entry.view.transform();
         let before = types::ceres_blackout::FinishedPasses(self.state.frame.finished_frames);
         let outputs = self
             .state
