@@ -4,12 +4,13 @@
 
 use core::num::Wrapping;
 
+use types::brightness::{Blanking, Brightness, Level};
 use types::flight::{
-    Angle, Brightness, BrightnessLevel, DriftingSprite, FadeFrames, FlightSprites, FlightStage,
-    Keystroke, LabelProgress, LabelStep, MusicRequest, Plane, Scene, SceneSetup, SceneTurn,
-    StarRush, State, TuneDelay, TypedLetter, Visibility, Zoom, place_at,
+    Angle, DriftingSprite, FadeFrames, FlightSprites, FlightStage, Keystroke, LabelProgress,
+    LabelStep, MusicRequest, ORIGIN, Plane, Scene, SceneSetup, SceneTurn, SpritePlacement,
+    StarRush, State, TuneDelay, TypedLetter, VortexLook, VortexSprite, Zoom, place_at,
 };
-use types::{Colour, Fixed, Pair, Parts, ZERO};
+use types::{Colour, Fixed, Pair, Parts};
 
 use crate::rules::Rules;
 
@@ -93,14 +94,6 @@ const PLANE_AT_REST: Plane = Plane {
     zoom: Zoom::AT_SIZE,
     position: ORIGIN,
 };
-/// The plane cleared (`FlightEnds`).
-const PLANE_CLEARED: Plane = Plane {
-    angle: Angle::SQUARE,
-    zoom: Zoom::NONE,
-    position: ORIGIN,
-};
-/// The screen's top-left corner, `(0.0, 0.0)`.
-const ORIGIN: Pair<Fixed> = Pair { x: ZERO, y: ZERO };
 
 /// The stage's step for this frame, and what it hands the others. Only the flight away (which may
 /// bring the station's view) and the label type letters; only the first frame asks for music.
@@ -160,7 +153,7 @@ const fn appear(state: &mut State, music: MusicQueue) {
         MusicQueue::TrackWaits => {}
         MusicQueue::Clear => {
             state.stage = FlightStage::RushingIn;
-            state.brightness = Brightness::FULL;
+            state.brightness = Brightness::FULLY_UP;
         }
     }
 }
@@ -177,7 +170,7 @@ fn rush_in(state: &mut State, turn: &SceneTurn) {
 
 /// Spec: `ViewTurnsAway`. The plane takes the turn's angle and whole pixels, keeping its
 /// fractions and its zoom; the flash is white; the rushing stars go and the turn's sprites are
-/// placed, fractions 0.
+/// placed, fractions 0, the vortex in its first look (`VortexAlternates`).
 fn turn_away(state: &mut State, turn: &SceneTurn) {
     let position = state.plane.position;
     let whole = place_at(turn.plane);
@@ -190,14 +183,21 @@ fn turn_away(state: &mut State, turn: &SceneTurn) {
     state.flash = FLASH_WHITE;
     state.sprites = FlightSprites {
         rushing_stars: None,
-        drifting: turn.sprites.map(|_, placement| {
-            placement.map(|placement| DriftingSprite {
-                place: place_at(placement.place),
-                drift: placement.drift,
-                wrap: placement.wrap,
-            })
+        drifting: turn.sprites.map(|_, placement| placement.map(placed)),
+        vortex: turn.vortex.map(|placement| VortexSprite {
+            motion: placed(placement),
+            look: VortexLook::First,
         }),
     };
+}
+
+/// A sprite of the turn as it is placed: at its place with fractions 0, with its drift and wrap.
+fn placed(placement: SpritePlacement) -> DriftingSprite {
+    DriftingSprite {
+        place: place_at(placement.place),
+        drift: placement.drift,
+        wrap: placement.wrap,
+    }
 }
 
 /// Spec: `FlashFades`, `GunshipFliesAway`. The flash fades a level; the gunship shrinks by its
@@ -286,16 +286,15 @@ fn darken(state: &mut State, rules: Rules) {
         return;
     }
     state.fade_count = rules.rhythm;
-    if state.brightness.level == BrightnessLevel::BLACK {
+    let Some(level) = state.brightness.level.darker() else {
         return;
-    }
-    let level = state.brightness.level.darker();
+    };
     state.brightness = Brightness {
         level,
-        visibility: if level == BrightnessLevel::BLACK {
-            Visibility::Blanked
+        blanking: if level == Level::BLACK {
+            Blanking::Blanked
         } else {
-            Visibility::Shown
+            Blanking::Shown
         },
     };
 }
@@ -304,7 +303,7 @@ fn darken(state: &mut State, rules: Rules) {
 /// the flight is done.
 fn end(state: &mut State) {
     state.stage = FlightStage::Done;
-    state.plane = PLANE_CLEARED;
+    state.plane = Plane::CLEARED;
     state.sprites = FlightSprites::default();
     state.fade_count = FadeFrames::ZERO;
 }

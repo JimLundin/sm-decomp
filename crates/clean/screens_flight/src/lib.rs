@@ -6,11 +6,14 @@
 //! behind, flying away among drifting sprites; the station comes into view and its label is typed
 //! letter by letter; the picture fades to black and the flight is done.
 //!
-//! [`step`] runs one frame: it reads the flight's [`State`], the scene's content and whether a
-//! track waits in audio's queue, and reports what the renderer, the sprite drawing and the tile
-//! writing show that frame, with the music requests it hands to audio.
+//! The flight begins from [`State::begins`]. [`step`] runs one frame: it reads the flight's
+//! [`State`], the scene's content and whether a track waits in audio's queue, and reports what
+//! the renderer, the sprite drawing and the tile writing show that frame, with the draws it
+//! hands the budget of pieces, its random draw and the music requests it hands to audio. Once it
+//! is done, [`new_game`] gives the State the new game begins with.
 
 mod catalogue;
+mod drawing;
 mod frame;
 mod plane;
 mod rules;
@@ -18,9 +21,9 @@ mod sprites;
 mod stages;
 
 pub use catalogue::{Behaviour, BehaviourId, catalogue};
-pub use frame::{FrameReport, step};
+pub use drawing::{Appearance, DRAW_ORDER, DrawnSprite, Landing};
+pub use frame::{FrameReport, RandomDraws, new_game, step};
 pub use plane::{PlaneTransform, transform};
 pub use rules::Rules;
-pub use sprites::SpriteView;
 pub use stages::MusicQueue;
 pub use types::flight::State;

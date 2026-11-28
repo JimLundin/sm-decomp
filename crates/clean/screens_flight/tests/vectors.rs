@@ -5,15 +5,21 @@
 use core::num::Wrapping;
 use std::num::NonZeroU16;
 
-use enum_map::EnumMap;
-use screens_flight::{BehaviourId, MusicQueue, Rules, State, catalogue, step};
-use serde::Deserialize;
-use types::flight::{
-    Angle, Brightness, BrightnessLevel, Drift, Drifter, DriftingSprite, FadeFrames, FlightSprites,
-    FlightStage, Keystroke, LabelPlace, LabelProgress, LabelStep, MusicRequest, Plane, RushSpeed,
-    Scene, SceneSetup, SceneTurn, SpritePlacement, SpriteWrap, StarRush, TuneDelay, TypedLetter,
-    Visibility, Zoom,
+use enum_map::{EnumMap, enum_map};
+use screens_flight::{
+    Appearance, BehaviourId, DrawnSprite, FrameReport, Landing, MusicQueue, RandomDraws, Rules,
+    State, catalogue, new_game, step,
 };
+use serde::Deserialize;
+use types::arrival::ArrivalState;
+use types::brightness::{Blanking, Brightness, Level};
+use types::flight::{
+    Angle, Drift, Drifter, DriftingSprite, FadeFrames, FlightSprites, FlightStage, Keystroke,
+    LabelPlace, LabelProgress, LabelStep, Look, MusicRequest, PieceOffset, Plane, RushSpeed, Scene,
+    SceneSetup, SceneTurn, SpriteLooks, SpritePlacement, SpriteWrap, StarRush, TuneDelay,
+    TypedLetter, VortexLook, VortexSprite, Zoom,
+};
+use types::sprite_budget::{Draw, Pieces, Placing};
 use types::{Checked, Colour, Fixed, Pair, fixed};
 
 #[derive(Deserialize)]
@@ -39,8 +45,9 @@ struct Vector {
     )]
     source: Source,
     entries: Vec<String>,
+    begins: Option<bool>,
     rules: Option<RulesRow>,
-    before: StateRow,
+    before: Option<StateRow>,
     inputs: Option<InputsRow>,
     after: StateRow,
     output: Option<OutputRow>,
@@ -65,9 +72,10 @@ struct StateRow {
     sprites: SpritesRow,
     flash: [u16; 3],
     label: Option<LabelRow>,
-    level: BrightnessLevel,
-    screen: Visibility,
+    level: Level,
+    screen: Blanking,
     count: FadeFrames,
+    vortex_look: Option<VortexLook>,
 }
 
 /// A drifting sprite as the file writes it: `[x, "xf", y, "yf", drift, wraps]`.
@@ -110,6 +118,27 @@ struct SceneRow {
     ready: Option<ReadyRow>,
     turn: Option<TurnRow>,
     label: Option<Vec<StepRow>>,
+    looks: Option<LooksRow>,
+}
+
+/// Each kind's look as the file writes it: its pieces' offsets `[dx, dy]` in order.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LooksRow {
+    #[serde(rename = "RushingStars")]
+    rushing_stars: Option<Vec<PieceOffset>>,
+    #[serde(rename = "Station")]
+    station: Option<Vec<PieceOffset>>,
+    #[serde(rename = "SmallAsteroids")]
+    small_asteroids: Option<Vec<PieceOffset>>,
+    #[serde(rename = "LargeAsteroids")]
+    large_asteroids: Option<Vec<PieceOffset>>,
+    #[serde(rename = "Vortex")]
+    vortex: Option<Vec<PieceOffset>>,
+    #[serde(rename = "VortexSecond")]
+    vortex_second: Option<Vec<PieceOffset>>,
+    #[serde(rename = "DistantStars")]
+    distant_stars: Option<Vec<PieceOffset>>,
 }
 
 #[derive(Deserialize)]
@@ -165,6 +194,34 @@ struct OutputRow {
     typed: Option<Vec<TypedRow>>,
     done: Option<bool>,
     music: Option<Vec<MusicRow>>,
+    drawn: Option<Vec<DrawnRow>>,
+    budget: Option<Vec<BudgetRow>>,
+    random_draws: Option<u8>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DrawnRow {
+    kind: String,
+    x: i16,
+    y: i16,
+    look: Option<VortexLook>,
+    pieces: Option<Vec<PieceRow>>,
+}
+
+/// A piece as the file writes it: `[x, y]` where it shows, or `"hidden"`.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum PieceRow {
+    Shown([i16; 2]),
+    Hidden(String),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BudgetRow {
+    placing: Placing,
+    count: u16,
 }
 
 #[derive(Deserialize)]
@@ -244,7 +301,7 @@ fn drifting((x, xf, y, yf, drift, wraps): &DrifterRow) -> DriftingSprite {
 }
 
 fn by_kind<R, T>(
-    rows: [(Drifter, Option<&R>); 5],
+    rows: [(Drifter, Option<&R>); 4],
     each: fn(&R) -> T,
 ) -> EnumMap<Drifter, Option<T>> {
     let mut map = EnumMap::default();
@@ -254,7 +311,7 @@ fn by_kind<R, T>(
     map
 }
 
-fn sprites(row: &SpritesRow) -> FlightSprites {
+fn sprites(row: &SpritesRow, vortex_look: Option<VortexLook>) -> FlightSprites {
     FlightSprites {
         rushing_stars: row
             .rushing_stars
@@ -271,11 +328,18 @@ fn sprites(row: &SpritesRow) -> FlightSprites {
                 (Drifter::Station, row.station.as_ref()),
                 (Drifter::SmallAsteroids, row.small_asteroids.as_ref()),
                 (Drifter::LargeAsteroids, row.large_asteroids.as_ref()),
-                (Drifter::Vortex, row.vortex.as_ref()),
                 (Drifter::DistantStars, row.distant_stars.as_ref()),
             ],
             drifting,
         ),
+        vortex: match (row.vortex.as_ref(), vortex_look) {
+            (Some(vortex), Some(look)) => Some(VortexSprite {
+                motion: drifting(vortex),
+                look,
+            }),
+            (None, None) => None,
+            _ => panic!("a vortex_look is given exactly when the vortex is placed"),
+        },
     }
 }
 
@@ -304,11 +368,11 @@ fn state(row: &StateRow) -> State {
             zoom: row.zoom,
             position: place(&row.plane),
         },
-        sprites: sprites(&row.sprites),
+        sprites: sprites(&row.sprites, row.vortex_look),
         flash: Colour::from_channels(row.flash),
         brightness: Brightness {
             level: row.level,
-            visibility: row.screen,
+            blanking: row.screen,
         },
         fade_count: row.count,
     }
@@ -332,11 +396,33 @@ fn turn(row: &TurnRow) -> SceneTurn {
                 (Drifter::Station, sprites.station.as_ref()),
                 (Drifter::SmallAsteroids, sprites.small_asteroids.as_ref()),
                 (Drifter::LargeAsteroids, sprites.large_asteroids.as_ref()),
-                (Drifter::Vortex, sprites.vortex.as_ref()),
                 (Drifter::DistantStars, sprites.distant_stars.as_ref()),
             ],
             placement,
         ),
+        vortex: sprites.vortex.as_ref().map(placement),
+    }
+}
+
+fn look(row: Option<&Vec<PieceOffset>>) -> Look {
+    Look(row.cloned().unwrap_or_default())
+}
+
+/// The looks a vector gives, each kind it gives none a look of no pieces.
+fn looks(row: Option<&LooksRow>) -> SpriteLooks {
+    let given = |each: fn(&LooksRow) -> Option<&Vec<PieceOffset>>| look(row.and_then(each));
+    SpriteLooks {
+        rushing_stars: given(|row| row.rushing_stars.as_ref()),
+        drifting: enum_map! {
+            Drifter::Station => given(|row| row.station.as_ref()),
+            Drifter::SmallAsteroids => given(|row| row.small_asteroids.as_ref()),
+            Drifter::LargeAsteroids => given(|row| row.large_asteroids.as_ref()),
+            Drifter::DistantStars => given(|row| row.distant_stars.as_ref()),
+        },
+        vortex: enum_map! {
+            VortexLook::First => given(|row| row.vortex.as_ref()),
+            VortexLook::Second => given(|row| row.vortex_second.as_ref()),
+        },
     }
 }
 
@@ -382,17 +468,29 @@ fn scene(row: Option<&SceneRow>) -> Scene {
             angle: Angle(0),
             plane: Pair { x: 0, y: 0 },
             sprites: EnumMap::default(),
+            vortex: None,
         },
         turn,
     );
     let label = row
         .and_then(|row| row.label.as_ref())
         .map_or_else(Vec::new, |steps| steps.iter().map(label_step).collect());
-    Scene { setup, turn, label }
+    Scene {
+        setup,
+        turn,
+        label,
+        looks: looks(row.and_then(|row| row.looks.as_ref())),
+    }
 }
 
 fn entry(name: &str) -> BehaviourId {
     match name {
+        "FlightBegins" => BehaviourId::FlightBegins,
+        "VortexAlternates" => BehaviourId::VortexAlternates,
+        "OutOfRangeSpritesAreLeftOut" => BehaviourId::OutOfRangeSpritesAreLeftOut,
+        "SpritesDrawFrontToBack" => BehaviourId::SpritesDrawFrontToBack,
+        "PiecesArePlaced" => BehaviourId::PiecesArePlaced,
+        "EachFrameDrawsOnce" => BehaviourId::EachFrameDrawsOnce,
         "FlightIsMadeReady" => BehaviourId::FlightIsMadeReady,
         "PictureAppears" => BehaviourId::PictureAppears,
         "GunshipRushesIn" => BehaviourId::GunshipRushesIn,
@@ -418,6 +516,18 @@ fn vectors() -> Vec<Vector> {
 
 /// The differences between what a vector expects and what the model gave, each named.
 fn run(vector: &Vector) -> Vec<String> {
+    let expected = state(&vector.after);
+    if vector.begins == Some(true) {
+        assert!(
+            vector.before.is_none() && vector.inputs.is_none() && vector.output.is_none(),
+            "a vector of the State the flight begins with runs no frame"
+        );
+        let begun = State::begins();
+        return (begun != expected)
+            .then(|| format!("begins: expected {expected:?}, got {begun:?}"))
+            .into_iter()
+            .collect();
+    }
     let rules = vector
         .rules
         .as_ref()
@@ -431,20 +541,39 @@ fn run(vector: &Vector) -> Vec<String> {
         MusicQueue::Clear
     };
     let scene = scene(inputs.and_then(|inputs| inputs.scene.as_ref()));
-    let mut actual = state(&vector.before);
+    let mut actual = state(
+        vector
+            .before
+            .as_ref()
+            .expect("a frame's vector has a before"),
+    );
     let report = step(&mut actual, &scene, music, rules);
     assert_eq!(screens_flight::transform(&actual.plane), report.transform);
-    let expected = state(&vector.after);
+    assert_eq!(
+        new_game(&actual),
+        report
+            .done
+            .then(|| ArrivalState::new_game(actual.brightness)),
+        "the new game begins from the brightness the flight left, once it is done"
+    );
     let mut differences = Vec::new();
     if actual != expected {
         differences.push(format!("state: expected {expected:?}, got {actual:?}"));
     }
     differences.extend(music_difference(vector.output.as_ref(), &report.music));
-    let Some(output) = vector.output.as_ref() else {
-        return differences;
-    };
+    if let Some(output) = vector.output.as_ref() {
+        differences.extend(plane_differences(output, &report));
+        differences.extend(event_differences(output, &report));
+        differences.extend(drawn_difference(output, &report.sprites));
+    }
+    differences
+}
+
+/// What the vector expects of the plane's transformation and scroll, against the report.
+fn plane_differences(output: &OutputRow, report: &FrameReport) -> Vec<String> {
     let transform = report.transform;
     let got_transform = [transform.a, transform.b, transform.c, transform.d];
+    let mut differences = Vec::new();
     if output
         .transform
         .is_some_and(|wanted| wanted != got_transform)
@@ -463,6 +592,29 @@ fn run(vector: &Vector) -> Vec<String> {
             output.scroll, report.scroll
         ));
     }
+    differences
+}
+
+fn budget_draw(row: &BudgetRow) -> Draw {
+    match row.placing {
+        Placing::Capped => Draw::Capped(Pieces(row.count)),
+        Placing::Wrapping => Draw::Wrapping(Pieces(row.count)),
+        Placing::Lone => Draw::Lone,
+    }
+}
+
+fn random_draws(count: u8) -> RandomDraws {
+    match count {
+        0 => RandomDraws::Zero,
+        1 => RandomDraws::One,
+        other => panic!("random_draws is 0 or 1, not {other}"),
+    }
+}
+
+/// What the vector expects of the flight done, the letters typed, the budget's draws and the
+/// random draws, against the report.
+fn event_differences(output: &OutputRow, report: &FrameReport) -> Vec<String> {
+    let mut differences = Vec::new();
     if output.done.is_some_and(|wanted| wanted != report.done) {
         differences.push(format!(
             "done: expected {:?}, got {}",
@@ -485,7 +637,66 @@ fn run(vector: &Vector) -> Vec<String> {
             differences.push(format!("typed: expected {wanted:?}, got {got:?}"));
         }
     }
+    if let Some(budget) = output.budget.as_ref() {
+        let wanted: Vec<Draw> = budget.iter().map(budget_draw).collect();
+        if wanted != report.budget {
+            differences.push(format!(
+                "budget: expected {wanted:?}, got {:?}",
+                report.budget
+            ));
+        }
+    }
+    if let Some(wanted) = output.random_draws.map(random_draws)
+        && wanted != report.random_draws
+    {
+        differences.push(format!(
+            "random_draws: expected {wanted:?}, got {:?}",
+            report.random_draws
+        ));
+    }
     differences
+}
+
+fn appearance(row: &DrawnRow) -> Appearance {
+    match (row.kind.as_str(), row.look) {
+        ("RushingStars", None) => Appearance::RushingStars,
+        ("Station", None) => Appearance::Drifting(Drifter::Station),
+        ("SmallAsteroids", None) => Appearance::Drifting(Drifter::SmallAsteroids),
+        ("LargeAsteroids", None) => Appearance::Drifting(Drifter::LargeAsteroids),
+        ("DistantStars", None) => Appearance::Drifting(Drifter::DistantStars),
+        ("Vortex", Some(look)) => Appearance::Vortex(look),
+        (other, _) => panic!("unknown kind {other}, or a look on a sprite other than the vortex"),
+    }
+}
+
+fn landing(row: &PieceRow) -> Landing {
+    match row {
+        PieceRow::Shown(place) => Landing::Shown(whole(*place)),
+        PieceRow::Hidden(word) if word == "hidden" => Landing::Hidden,
+        PieceRow::Hidden(other) => panic!("a piece is [x, y] or \"hidden\", not {other:?}"),
+    }
+}
+
+/// Whether a drawn sprite is as the row expects: its look and place, and its pieces where the
+/// row gives them.
+fn drawn_as(row: &DrawnRow, got: &DrawnSprite) -> bool {
+    appearance(row) == got.appearance
+        && Pair { x: row.x, y: row.y } == got.place
+        && row
+            .pieces
+            .as_ref()
+            .is_none_or(|pieces| pieces.iter().map(landing).collect::<Vec<_>>() == got.pieces)
+}
+
+/// What the vector expects of the sprites drawn, against the report.
+fn drawn_difference(output: &OutputRow, got: &[DrawnSprite]) -> Option<String> {
+    let wanted = output.drawn.as_ref()?;
+    let same = wanted.len() == got.len()
+        && wanted
+            .iter()
+            .zip(got)
+            .all(|(row, sprite)| drawn_as(row, sprite));
+    (!same).then(|| format!("drawn: got {got:?}"))
 }
 
 #[test]

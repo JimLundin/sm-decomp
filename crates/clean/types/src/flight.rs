@@ -9,7 +9,8 @@ use core::num::Wrapping;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
-use crate::{Colour, Fixed, Pair, Parts, px};
+use crate::brightness::Brightness;
+use crate::{Colour, Fixed, Pair, Parts, ZERO, px};
 
 /// A whole-pixel place on the screen, signed: where content puts the plane or a sprite.
 pub type WholePlace = Pair<i16>;
@@ -37,8 +38,6 @@ pub fn whole_pixels(place: Place) -> WholePlace {
 
 /// The largest zoom.
 const MAX_ZOOM: u16 = 32_767;
-/// The brightest level.
-const MAX_LEVEL: u8 = 15;
 /// The longest the fade's count or rhythm runs, in frames.
 const MAX_FADE_FRAMES: u16 = 32_768;
 
@@ -113,6 +112,18 @@ pub struct Plane {
     pub position: Place,
 }
 
+impl Plane {
+    /// The plane cleared: square, no zoom, at the screen's top-left corner `(0.0, 0.0)`.
+    pub const CLEARED: Self = Self {
+        angle: Angle::SQUARE,
+        zoom: Zoom::NONE,
+        position: ORIGIN,
+    };
+}
+
+/// The screen's top-left corner, `(0.0, 0.0)`.
+pub const ORIGIN: Place = Pair { x: ZERO, y: ZERO };
+
 /// The rushing stars' speed, in 256ths of a px per frame, signed 16-bit: it wraps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RushSpeed(pub i16);
@@ -130,7 +141,8 @@ pub enum SpriteWrap {
     RunsOn,
 }
 
-/// A sprite that drifts sideways once the view has turned. Its order means nothing.
+/// A sprite with one look that drifts sideways once the view has turned. The vortex drifts too,
+/// but is held apart for its two looks (`VortexSprite`). Its order means nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
 pub enum Drifter {
     /// The station.
@@ -139,19 +151,39 @@ pub enum Drifter {
     SmallAsteroids,
     /// The large asteroids.
     LargeAsteroids,
-    /// The vortex.
-    Vortex,
     /// The distant stars.
     DistantStars,
 }
 
-/// A sprite of the flight, as the sprite drawing is told it (`FlightSprite`).
+/// A kind of sprite of the flight (`FlightSprite`): at most one of each is placed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FlightSprite {
     /// The stars that streak past as the gunship rushes in.
     RushingStars,
-    /// A sprite that drifts sideways.
+    /// A drifting sprite with one look.
     Drifting(Drifter),
+    /// The vortex, which drifts and flickers between its two looks.
+    Vortex,
+}
+
+/// Which of its two pictures the vortex shows (`VortexLook`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
+pub enum VortexLook {
+    /// Its first: the look it shows on the frame it appears.
+    First,
+    /// Its second.
+    Second,
+}
+
+impl VortexLook {
+    /// The other look: the vortex's look on the next frame.
+    #[must_use]
+    pub const fn other(self) -> Self {
+        match self {
+            Self::First => Self::Second,
+            Self::Second => Self::First,
+        }
+    }
 }
 
 /// The rushing stars as they stand: their place and their speed.
@@ -174,13 +206,95 @@ pub struct DriftingSprite {
     pub wrap: SpriteWrap,
 }
 
-/// The flight's sprites: the rushing stars, if placed, and each drifting sprite placed.
+/// The vortex as it stands: drifting like the others, with the look it shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VortexSprite {
+    /// Its place and its motion.
+    pub motion: DriftingSprite,
+    /// Which of its two pictures it shows.
+    pub look: VortexLook,
+}
+
+/// The flight's sprites: the rushing stars, each drifting sprite and the vortex, each where it is
+/// placed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct FlightSprites {
     /// The rushing stars, while they are placed.
     pub rushing_stars: Option<StarRush>,
-    /// Each drifting sprite, where it is placed.
+    /// Each drifting sprite with one look, where it is placed.
     pub drifting: EnumMap<Drifter, Option<DriftingSprite>>,
+    /// The vortex, while it is placed.
+    pub vortex: Option<VortexSprite>,
+}
+
+/// The least x offset of a piece from its sprite's place, in whole px.
+const LEAST_PIECE_X: i16 = -256;
+/// The greatest x offset of a piece from its sprite's place, in whole px.
+const GREATEST_PIECE_X: i16 = 255;
+
+/// How far a piece of a look lies from its sprite's place, in whole px: x −256 to 255, y −128
+/// to 127.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "(i16, i8)", into = "(i16, i8)")]
+pub struct PieceOffset {
+    x: i16,
+    y: i8,
+}
+
+impl PieceOffset {
+    /// The offset `(x, y)`, if x is −256 to 255 (every `i8` is a y).
+    #[must_use]
+    pub const fn new(x: i16, y: i8) -> Option<Self> {
+        if LEAST_PIECE_X <= x && x <= GREATEST_PIECE_X {
+            Some(Self { x, y })
+        } else {
+            None
+        }
+    }
+
+    /// Its x, −256 to 255.
+    #[must_use]
+    pub const fn x(self) -> i16 {
+        self.x
+    }
+
+    /// Its y, −128 to 127.
+    #[must_use]
+    pub const fn y(self) -> i8 {
+        self.y
+    }
+}
+
+impl TryFrom<(i16, i8)> for PieceOffset {
+    type Error = &'static str;
+
+    fn try_from((x, y): (i16, i8)) -> Result<Self, Self::Error> {
+        Self::new(x, y).ok_or("a piece's x offset must be -256 to 255")
+    }
+}
+
+impl From<PieceOffset> for (i16, i8) {
+    fn from(offset: PieceOffset) -> Self {
+        (offset.x, offset.y)
+    }
+}
+
+/// A sprite's look: its pieces in order, each by its offset from the sprite's place.
+///
+/// Each piece's picture, flips, size and colour row are the sprite drawing's, which pairs them
+/// with the pieces the flight places by their order.
+#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Look(pub Vec<PieceOffset>);
+
+/// Each kind's look, as the scene gives them; the vortex has two.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpriteLooks {
+    /// The rushing stars' look.
+    pub rushing_stars: Look,
+    /// Each drifting sprite's look.
+    pub drifting: EnumMap<Drifter, Look>,
+    /// The vortex's two looks.
+    pub vortex: EnumMap<VortexLook, Look>,
 }
 
 /// A place on the label's layer: its column and row.
@@ -252,12 +366,14 @@ pub struct SceneTurn {
     pub angle: Angle,
     /// The plane's whole pixels.
     pub plane: WholePlace,
-    /// Each sprite placed, by its kind.
+    /// Each drifting sprite with one look placed, by its kind.
     pub sprites: EnumMap<Drifter, Option<SpritePlacement>>,
+    /// The vortex, if the turn places it.
+    pub vortex: Option<SpritePlacement>,
 }
 
-/// The flight's scene, in our format: how it is made ready, how it turns, and the label in the
-/// language the caller chose.
+/// The flight's scene, in our format: how it is made ready, how it turns, the label in the
+/// language the caller chose, and the sprites' looks.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Scene {
     /// How it is made ready.
@@ -266,6 +382,8 @@ pub struct Scene {
     pub turn: SceneTurn,
     /// The label's steps, in order.
     pub label: Vec<LabelStep>,
+    /// The sprites' looks.
+    pub looks: SpriteLooks,
 }
 
 /// Where the label's typing has got to: its current step and the frames its hold has left,
@@ -295,85 +413,6 @@ pub enum FlightStage {
     FadingOut,
     /// The flight is over: the next frame starts the new game.
     Done,
-}
-
-/// How bright the screen is, 0 (black) to 15 (full).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u8", into = "u8")]
-pub struct BrightnessLevel(u8);
-
-impl BrightnessLevel {
-    /// Black.
-    pub const BLACK: Self = Self(0);
-    /// Full brightness.
-    pub const FULL: Self = Self(MAX_LEVEL);
-
-    /// The level, if it is 0 to 15.
-    #[must_use]
-    pub const fn new(level: u8) -> Option<Self> {
-        if level <= MAX_LEVEL {
-            Some(Self(level))
-        } else {
-            None
-        }
-    }
-
-    /// Its level.
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
-
-    /// One level darker, stopping at black.
-    #[must_use]
-    pub const fn darker(self) -> Self {
-        Self(self.0.saturating_sub(1))
-    }
-}
-
-impl TryFrom<u8> for BrightnessLevel {
-    type Error = &'static str;
-
-    fn try_from(level: u8) -> Result<Self, Self::Error> {
-        Self::new(level).ok_or("brightness level must be 0 to 15")
-    }
-}
-
-impl From<BrightnessLevel> for u8 {
-    fn from(level: BrightnessLevel) -> Self {
-        level.get()
-    }
-}
-
-/// Whether the screen shows its picture at all.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Visibility {
-    /// It shows nothing, at any level.
-    Blanked,
-    /// It shows the picture at its level.
-    Shown,
-}
-
-/// The screen's brightness: its level, and whether it is blanked.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Brightness {
-    /// How bright.
-    pub level: BrightnessLevel,
-    /// Whether it shows anything.
-    pub visibility: Visibility,
-}
-
-impl Brightness {
-    /// Dark: blanked at level 0.
-    pub const DARK: Self = Self {
-        level: BrightnessLevel::BLACK,
-        visibility: Visibility::Blanked,
-    };
-    /// The picture shown at full brightness.
-    pub const FULL: Self = Self {
-        level: BrightnessLevel::FULL,
-        visibility: Visibility::Shown,
-    };
 }
 
 /// A number of frames of the fade, 0 to 32,768: its count, or its rhythm.
@@ -456,4 +495,21 @@ pub struct State {
     pub brightness: Brightness,
     /// The frames before the picture next darkens.
     pub fade_count: FadeFrames,
+}
+
+impl State {
+    /// Spec: `FlightBegins`. The State the flight begins with as the intro's last page is done:
+    /// yet to be made ready, the plane cleared, nothing placed, the flash black, the screen
+    /// blanked at black and the fade's count 0. The flight's first frame makes it ready.
+    #[must_use]
+    pub fn begins() -> Self {
+        Self {
+            stage: FlightStage::Starting,
+            plane: Plane::CLEARED,
+            sprites: FlightSprites::default(),
+            flash: Colour::BLACK,
+            brightness: Brightness::DARK,
+            fade_count: FadeFrames::ZERO,
+        }
+    }
 }
