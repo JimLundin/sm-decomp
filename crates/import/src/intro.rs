@@ -7,7 +7,8 @@
 //! once the step has begun, which only the verifier reads.
 
 use data::assets::intro::{
-    Colour, Cue, DissolveSets, Palette, Picture, Scene, Shows, Step, StepAt, TextPlace,
+    BACKED_CELLS, Colour, Cue, DissolveSets, GridSize, Palette, Picture, Scene, Shows, Step,
+    StepAt, TextPlace,
 };
 use data::rom::{AddressError, Lorom, RomAddress};
 
@@ -26,6 +27,9 @@ pub enum ImportError {
     Unended,
     /// A colour has its sixteenth bit set.
     Colour,
+    /// A room's loaded cells aren't whole rows of its grid, have more rows than its height, or
+    /// more cells than the backed cells.
+    RoomShape,
 }
 
 impl From<AddressError> for ImportError {
@@ -288,23 +292,46 @@ pub fn import(rom: Lorom<'_>) -> Result<Scene, ImportError> {
     Ok(scene)
 }
 
-/// Read the populated collision cells of the two playable rooms.
+/// Read the collision content of the two playable rooms: each grid's size and its loaded cells.
+///
+/// The fight's grid keeps the 16 by 16 shape the opening set, and loads 14 rows; the discovery
+/// sets 32 by 16 and loads 12 rows.
 ///
 /// # Errors
-/// The room words must be present in the cartridge.
+/// The room words must be present in the cartridge, and each load must have the shape
+/// `room` checks.
 pub fn room_cells(rom: Lorom<'_>) -> Result<data::assets::intro::RoomCells, ImportError> {
-    let cells = |offset, count: usize| {
-        (0..count)
+    let load = |offset, columns: u16, rows: u16, loaded_rows: u16| {
+        let count = usize::from(columns).saturating_mul(usize::from(loaded_rows));
+        let cells = (0..count)
             .map(|index| {
                 word(rom, at(TEXT, offset), index.saturating_mul(2))
                     .map(|word| data::level::Block::new(word, 0))
             })
-            .collect::<Result<Vec<_>, _>>()
+            .collect::<Result<Vec<_>, _>>()?;
+        room(GridSize { columns, rows }, cells)
     };
     Ok(data::assets::intro::RoomCells {
-        fight: cells(0xbec3, 16 * 14)?,
-        discovery: cells(0xc083, 32 * 12)?,
+        fight: load(0xbec3, 16, 16, 14)?,
+        discovery: load(0xc083, 32, 16, 12)?,
     })
+}
+
+/// A room's content, if its loaded cells fit its grid.
+///
+/// They must be whole rows of the grid's width, no more rows than its height and no more cells
+/// than the backed cells.
+fn room(
+    size: GridSize,
+    cells: Vec<data::level::Block>,
+) -> Result<data::assets::intro::IntroRoom, ImportError> {
+    let columns = usize::from(size.columns);
+    let whole_rows = columns != 0 && cells.len().is_multiple_of(columns);
+    let within_grid = cells.len() <= columns.saturating_mul(usize::from(size.rows));
+    if !whole_rows || !within_grid || cells.len() > BACKED_CELLS {
+        return Err(ImportError::RoomShape);
+    }
+    Ok(data::assets::intro::IntroRoom { size, cells })
 }
 
 /// The two kinds of list: a text object's, whose steps carry a place and a drawing, and a sprite
@@ -493,8 +520,9 @@ fn word(rom: Lorom<'_>, place: RomAddress, offset: usize) -> Result<u16, ImportE
 
 #[cfg(test)]
 mod tests {
-    use super::{ImportError, import};
-    use data::assets::intro::{Cue, Picture, Shows, Step, StepAt, TextPlace};
+    use super::{ImportError, import, room};
+    use data::assets::intro::{Cue, GridSize, Picture, Shows, Step, StepAt, TextPlace};
+    use data::level::Block;
     use data::rom::{Lorom, RomAddress};
 
     /// An image holding an invented scene where the importer reads one.
@@ -628,6 +656,22 @@ mod tests {
             import(Lorom::new(&image.0)),
             Err(ImportError::Instruction(_))
         ));
+    }
+
+    #[test]
+    fn a_room_load_outside_its_grid_is_refused() {
+        let size = |columns, rows| GridSize { columns, rows };
+        let cells = |count| vec![Block::default(); count];
+        assert!(room(size(16, 16), cells(16 * 14)).is_ok());
+        assert!(room(size(32, 16), cells(32 * 16)).is_ok());
+        for (size, count) in [
+            (size(16, 16), 16 * 14 + 1),
+            (size(16, 2), 16 * 3),
+            (size(32, 17), 32 * 17),
+            (size(0, 16), 0),
+        ] {
+            assert_eq!(room(size, cells(count)), Err(ImportError::RoomShape));
+        }
     }
 
     #[test]

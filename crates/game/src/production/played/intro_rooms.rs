@@ -8,7 +8,7 @@ use crate::state::owned::PowerPin;
 use canonical::Canonical;
 use canonical::model::{Model, Pinned};
 use core::cell::Cell as Flag;
-use data::assets::intro::RoomCells;
+use data::assets::intro::{IntroRoom, RoomCells};
 use data::level::slope::Slopes;
 use interface_hud::{Ammo, SelectableItem, Selection};
 use samus_appearance::{Figure, Instruction, Playhead, Step};
@@ -27,37 +27,29 @@ pub enum Start {
 }
 
 impl Start {
-    const fn layout(self) -> (u16, usize, [u16; 2]) {
+    const fn layout(self) -> [u16; 2] {
         match self {
-            Self::Fight => (16, 14, [155, 115]),
-            Self::Discovery => (32, 12, [376, 147]),
+            Self::Fight => [155, 115],
+            Self::Discovery => [376, 147],
         }
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Room {
-    width: u16,
-    cells: Vec<data::level::Block>,
+    content: IntroRoom,
     world: MovementWorld,
 }
 
 impl Room {
-    fn new(start: Start, cells: Vec<data::level::Block>, slopes: &Slopes) -> Result<Self, Fault> {
-        let (width, rows, _) = start.layout();
-        if usize::from(width).saturating_mul(rows) != cells.len() {
-            return Err(Fault::Layout);
-        }
-        let kinds: Vec<_> = cells.iter().map(|block| block.kind).collect();
+    fn new(content: IntroRoom, slopes: &Slopes) -> Result<Self, Fault> {
+        let width = content.size.columns;
+        let kinds: Vec<_> = content.cells.iter().map(|block| block.kind).collect();
         let (blocks, lets_through) = room_loading::blocks(&kinds, width, slopes, |_| false)
             .map_err(|fault| Fault::Samus(super::Fault::Load(fault)))?;
         let world = MovementWorld::new(width, blocks, lets_through, Vec::new(), Boundary::Solid)
             .map_err(|_| Fault::Layout)?;
-        Ok(Self {
-            width,
-            cells,
-            world,
-        })
+        Ok(Self { content, world })
     }
 }
 
@@ -75,8 +67,8 @@ impl Content {
     /// Missing cells or invalid collision content.
     pub fn new(cells: RoomCells, slopes: &Slopes) -> Result<Self, Fault> {
         Ok(Self {
-            fight: Room::new(Start::Fight, cells.fight, slopes)?,
-            discovery: Room::new(Start::Discovery, cells.discovery, slopes)?,
+            fight: Room::new(cells.fight, slopes)?,
+            discovery: Room::new(cells.discovery, slopes)?,
         })
     }
 
@@ -87,21 +79,21 @@ impl Content {
         }
     }
 
-    /// Logical grid dimensions, including the inherited area.
+    /// The room's grid size, including the area beyond its loaded cells.
     #[must_use]
     pub const fn dimensions(&self, start: Start) -> [u16; 2] {
-        [self.room(start).width, 16]
+        let size = self.room(start).content.size;
+        [size.columns, size.rows]
     }
 
     /// Source cells installed from the top left of the room.
     #[must_use]
     pub fn populated(&self, start: Start) -> &[data::level::Block] {
-        &self.room(start).cells
+        &self.room(start).content.cells
     }
 }
 
-/// Number of backed cells in the intro's platform mirror.
-pub const BACKED_CELLS: usize = 512;
+pub use data::assets::intro::BACKED_CELLS;
 
 /// The platform's full backed room image at the intro join.
 #[derive(Canonical, Clone, Debug, PartialEq, Eq)]
@@ -328,7 +320,7 @@ impl State {
 
         let actor = &mut self.actor;
         actor.stand_left(appearance)?;
-        let (_, _, [x, y]) = start.layout();
+        let [x, y] = start.layout();
         write_centre(&mut actor.samus.movement.0.position, x, y);
         write_centre(&mut actor.carry.0.previous, x, y);
         actor.carry.0.demo = DemoPad::default();
@@ -659,15 +651,28 @@ impl Scoped {
 
 #[cfg(test)]
 mod tests {
-    use super::{BACKED_CELLS, Content, Mirror, RoomCells, Slopes, Start};
+    use super::{BACKED_CELLS, Content, IntroRoom, Mirror, RoomCells, Slopes, Start};
+    use data::assets::intro::GridSize;
     use data::level::Block;
 
     #[test]
     fn each_room_keeps_the_tail_and_only_the_fight_clears_marks() {
         let content = Content::new(
             RoomCells {
-                fight: vec![Block::new(1, 0); 16 * 14],
-                discovery: vec![Block::new(2, 0); 32 * 12],
+                fight: IntroRoom {
+                    size: GridSize {
+                        columns: 16,
+                        rows: 16,
+                    },
+                    cells: vec![Block::new(1, 0); 16 * 14],
+                },
+                discovery: IntroRoom {
+                    size: GridSize {
+                        columns: 32,
+                        rows: 16,
+                    },
+                    cells: vec![Block::new(2, 0); 32 * 12],
+                },
             },
             &Slopes::default(),
         )

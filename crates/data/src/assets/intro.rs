@@ -7,6 +7,7 @@
 //! what they show; how they look is the platform's.
 
 pub use types::intro::{StepAt, TextPlace};
+pub use types::intro_rooms::GridSize;
 pub use types::{Colour, Palette};
 
 /// A picture a script shows.
@@ -154,12 +155,26 @@ pub struct Scene {
     pub caret_home: [u16; 2],
 }
 
-/// Collision cells imported from the intro's two playable rooms.
+/// The backed cells an intro room keeps: no room loads more cells than these.
+pub const BACKED_CELLS: usize = 512;
+
+/// One playable room's content: its grid size and its loaded cells.
+///
+/// The cells are whole rows of the grid's width from the top left, no more rows than its height.
 /// Both loads have neutral cell marks in their source content.
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IntroRoom {
+    /// The grid's width and height in cells.
+    pub size: GridSize,
+    /// The loaded cells, row-major.
+    pub cells: Vec<crate::level::Block>,
+}
+
+/// Collision content imported for the intro's two playable rooms.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RoomCells {
-    /// Zebes fight, 16 columns by 14 populated rows.
-    pub fight: Vec<crate::level::Block>,
-    /// Discovery, 32 columns by 12 populated rows.
-    pub discovery: Vec<crate::level::Block>,
+    /// The Zebes fight.
+    pub fight: IntroRoom,
+    /// The discovery.
+    pub discovery: IntroRoom,
 }
