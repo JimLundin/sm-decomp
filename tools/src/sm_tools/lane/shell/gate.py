@@ -1,12 +1,15 @@
+import contextlib
 import datetime as dt
 import hashlib
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 from pathlib import Path
+from typing import NoReturn
 lazy from collections.abc import Sequence
 
 from ordered import FrozenList, FrozenOrderedDict
@@ -44,12 +47,16 @@ from sm_tools.lane.core.gate import (
     results,
     reused,
     standards_rev,
+    stopped,
     unresolved,
     untracked_state,
 )
 from sm_tools.lane.shell.changes import changed_files, changed_since
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.process import git
+
+STOPPING = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
+PIDFILE = "gate.pid"
 
 
 def out(*arguments: str) -> str:
@@ -166,6 +173,35 @@ def key_of(base: str, rust: Path, deny: Path | None) -> str | None:
     )
 
 
+class StoppedError(Exception):
+    pass
+
+
+def stop(number: int, _frame: object) -> NoReturn:
+    for each in STOPPING:
+        _ = signal.signal(each, signal.SIG_IGN)
+    for child in children():
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(child, signal.SIGTERM)
+    raise StoppedError(signal.Signals(number).name)
+
+
+def children() -> FrozenList[int]:
+    found: list[int] = []
+    for task in Path(f"/proc/{os.getpid()}/task").iterdir():
+        with contextlib.suppress(OSError):
+            found.extend(
+                int(pid) for pid in (task / "children").read_text().split()
+            )
+    return FrozenList(found)
+
+
+def ended(status: int) -> str:
+    if status < 0:
+        return f"killed by {signal.Signals(-status).name}"
+    return f"exit {status}"
+
+
 def run_check(check: Check) -> Ran:
     environment = check_environment(check, os.environ)
     log: list[str] = []
@@ -174,18 +210,32 @@ def run_check(check: Check) -> Ran:
             done = subprocess.run(
                 command,
                 env=environment,
+                stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
                 errors="replace",
                 check=False,
+                process_group=0,
             )
         except OSError as error:
-            return Ran(check, NOT_RUN, FrozenList((*log, str(error))))
+            return Ran(
+                check, NOT_RUN, "not run", FrozenList((*log, str(error)))
+            )
         log.extend(done.stdout.splitlines())
         if done.returncode != 0:
-            return Ran(check, done.returncode, FrozenList(log))
-    return Ran(check, 0, FrozenList(log))
+            return Ran(
+                check, done.returncode, ended(done.returncode), FrozenList(log)
+            )
+    return Ran(check, 0, ended(0), FrozenList(log))
+
+
+def waited(futures: Sequence[Future[Ran]]) -> str:
+    try:
+        _ = wait(futures)
+    except StoppedError as stopping:
+        return str(stopping)
+    return ""
 
 
 def branch() -> str:
@@ -290,6 +340,26 @@ def record(key: str | None) -> None:
 
 
 def gate(base: str) -> int:
+    handlers = FrozenList(
+        (number, signal.signal(number, stop)) for number in STOPPING
+    )
+    pidfile = Path(
+        out("rev-parse", "--path-format=absolute", "--git-path", PIDFILE)
+    )
+    _ = pidfile.write_text(f"{os.getpid()}\n", encoding="utf-8")
+    try:
+        return checked(base)
+    except StoppedError as stopping:
+        print(stopped(str(stopping)))
+        print(f"GATE FAILED {branch()}")
+        return 1
+    finally:
+        for number, handler in handlers:
+            _ = signal.signal(number, handler)
+        pidfile.unlink(missing_ok=True)
+
+
+def checked(base: str) -> int:
     rust, deny = toolchain()
     prereview = run_check(prereview_check(base, sys.executable))
     key = key_of(base, rust, deny)
@@ -307,11 +377,15 @@ def gate(base: str) -> int:
     )
     planned = checks(tools, found, base, standard)
     with ThreadPoolExecutor(max_workers=len(planned)) as pool:
-        ran = in_order(FrozenList(pool.map(run_check, planned)), prereview)
+        futures = FrozenList(pool.submit(run_check, check) for check in planned)
+        stopping = waited(futures)
+    ran = in_order(FrozenList(future.result() for future in futures), prereview)
     lines = results(ran, found, base, deny=deny is not None)
     if lines:
         print("\n".join(lines))
-    if failed(ran):
+    if stopping:
+        print(stopped(stopping))
+    if failed(ran) or stopping:
         print(f"GATE FAILED {branch()}")
         return 1
     record(key)
