@@ -13,24 +13,19 @@ pub(super) fn begin(
     work: Work,
     answers: &impl Answers,
 ) -> Result<Option<Stepped>, Fault> {
-    let file = file_select
-        .chosen
-        .and_then(|slot| answers.file(slot).map(|file| (slot, file)));
-    let start = file.map_or(FileStart::NoWay, |(_, file)| {
-        FileStart::Starts(file.settings)
-    });
+    let file = answers.file();
+    let start = file.map_or(FileStart::NoWay, |file| FileStart::Starts(file.settings));
     let end = frame_end(work);
     match screens_options::begin(file_select.menu.stage, start, end.unwrap_or(FrameEnd::Busy)) {
         MenuBegins::NotYet => Ok(None),
         MenuBegins::NoWayToStart => Err(Fault::FileUnstarted),
         MenuBegins::Begun(menu) => {
             end?;
-            let (chosen, file) = file.ok_or(Fault::FileUnstarted)?;
+            let file = file.ok_or(Fault::FileUnstarted)?;
             let finished = work.finished();
             Ok(Some(Stepped {
                 screen: Screen::Options(Options {
                     menu,
-                    chosen,
                     actor: file.actor,
                 }),
                 finished,
@@ -49,10 +44,7 @@ pub(super) fn begin(
 /// turns to the intro, whose first frame is the one after (screens-intro `IntroBegins`).
 pub(super) fn step(options: Options, work: Work, answers: &impl Answers) -> Result<Stepped, Fault> {
     let end = frame_end(work)?;
-    let begins = answers
-        .file(options.chosen)
-        .ok_or(Fault::FileUnstarted)?
-        .begins;
+    let begins = answers.file().ok_or(Fault::FileUnstarted)?.begins;
     let mut menu = options.menu;
     let finished = work.finished();
     let sounds = match screens_options::step(&mut menu, end, begins) {

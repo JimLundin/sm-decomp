@@ -46,6 +46,10 @@ impl Cannon {
             PadButton::L => Button::L,
             PadButton::R => Button::R,
             PadButton::Select => Button::Select,
+            PadButton::Up => Button::Up,
+            PadButton::Down => Button::Down,
+            PadButton::Left => Button::Left,
+            PadButton::Right => Button::Right,
             PadButton::Unrecognized(_) => return Err(Fault::IntroControls),
         };
         Ok((

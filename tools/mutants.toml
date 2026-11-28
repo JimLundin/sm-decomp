@@ -1504,11 +1504,21 @@ case = "played any-power-on 0 3517"
 
 [[fault]]
 name = "played-ceres-arrival-save-waits-for-finished-cut"
+rule = "save-files/ArrivalSaves"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/cartridge.rs"
-before = "        if entered {"
-after = "        if entered && finished {"
+before = "(SaveWork::Saved, false) => self.payload_only(owner.state)?,"
+after = "(SaveWork::Saved, false) => return Ok(()),"
 case = "played any-power-on 0 8315"
+
+[[fault]]
+name = "played-file-choice-waits-for-finished-cut"
+rule = "save-files/ChoiceRecorded"
+responsibility = "played"
+file = "crates/game/src/production/played/front_end/cartridge.rs"
+before = "        } else if reports_at_its_end(self) {"
+after = "        } else if false {"
+case = "played any-power-on 0 432"
 
 [[fault]]
 name = "played-intro-flight-waits-until-shown"

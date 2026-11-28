@@ -93,14 +93,12 @@ cursor down at cut 488 in `options.cursor`; the options keeping the settings the
   read from the game's own count, so comparing it is not an independent check; the screen and
   the random number check those cuts. A step of 2 is taken at any `Requested` cut; this run
   sees one at cut 308 alone;
-- how the file begins is the harness's P2 answer for a new file (the intro), not observed; the
-  intro's language is the options' setting;
+- how the file begins is save-files' `StartRoute` report for the new file (the intro), not
+  observed; the intro's language is the options' setting;
 - from the intro on, the music's stops are not compared: the queue holds a stop as an empty
   entry;
 - the order of the sounds asked for within one interval is not compared, within a queue or
   across queues: expected and played are each sorted before they are compared;
-- from `Confirming` until the options menu begins, game carries the chosen file on file
-  select's screen; save-files' `ChoiceRecorded` takes it over when that round lands;
 - save memory (SRAM) is not compared;
 - the pictures are not compared: OAM, CGRAM and VRAM;
 - the queues' heads and timers are not compared, only the sounds in them;

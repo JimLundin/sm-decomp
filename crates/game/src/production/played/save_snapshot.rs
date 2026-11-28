@@ -48,10 +48,12 @@ pub fn capture(
     run.profile.owned = Gear {
         items: inventory.items,
         beams: inventory.beams,
+        unnamed: selected.profile.owned.unnamed,
     };
     run.profile.in_use = Gear {
         items: inventory.items_switched_on,
         beams: inventory.beams_switched_on,
+        unnamed: selected.profile.in_use.unnamed,
     };
     run.profile.energy = Supply {
         current: room.health.0.energy.whole.get(),

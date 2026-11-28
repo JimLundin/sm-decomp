@@ -1,9 +1,9 @@
 use enum_map::{Enum, EnumMap};
 use types::options::{Language, Settings};
 use types::save_files::{
-    Ammunition, ContentFlags, Control, Destination, EncodedRun, Gear, OpaqueValue, PadButton,
-    PlayerProfile, Progress, RestartPoint, RetainedWords, RunSnapshot, SelectedWeapon, StoredArea,
-    Supply, blank_maps,
+    Ammunition, ContentFlags, Control, Destination, EncodedRun, Gear, MoveDirection, OpaqueValue,
+    PadButton, PlayerProfile, Progress, ReserveMode, RestartPoint, RetainedWords, RunSnapshot,
+    SelectedWeapon, StoredArea, Supply, UnnamedParts, blank_maps,
 };
 use types::{
     Area, Beam, BossKind, Item, PlayFrames, PlayHours, PlayMinutes, PlaySeconds, PlayTime, Set,
@@ -51,7 +51,11 @@ const BOSSES: [(u16, BossKind); 3] = [
     (2, BossKind::MiniBoss),
     (4, BossKind::Torizo),
 ];
-const BUTTONS: [(u16, PadButton); 7] = [
+const BUTTONS: [(u16, PadButton); 11] = [
+    (0x800, PadButton::Up),
+    (0x400, PadButton::Down),
+    (0x200, PadButton::Left),
+    (0x100, PadButton::Right),
     (0x80, PadButton::A),
     (0x8000, PadButton::B),
     (0x40, PadButton::X),
@@ -68,6 +72,30 @@ const WEAPONS: [SelectedWeapon; 6] = [
     SelectedWeapon::GrappleBeam,
     SelectedWeapon::XRayScope,
 ];
+
+const RESERVE_MODES: [(u16, ReserveMode); 3] = [
+    (0, ReserveMode::Unset),
+    (1, ReserveMode::Automatic),
+    (2, ReserveMode::Manual),
+];
+const RESERVE_MODE: usize = 15;
+const SPARE_SUPPLY: usize = 27;
+const DESTINATIONS: [(u16, Destination); 4] = [
+    (0, Destination::Intro),
+    (5, Destination::InPlay),
+    (0x1f, Destination::CeresArrival),
+    (0x22, Destination::ZebesFlight),
+];
+
+/// The four directions' words follow the equipment's.
+const fn direction(direction: MoveDirection) -> usize {
+    match direction {
+        MoveDirection::Up => 4,
+        MoveDirection::Down => 5,
+        MoveDirection::Left => 6,
+        MoveDirection::Right => 7,
+    }
+}
 
 // The seven configurable controls are interleaved with four directional masks.
 const fn binding(control: Control) -> usize {
@@ -111,6 +139,81 @@ fn overlay<K: Enum + Copy>(raw: u16, table: &[(u16, K)], set: &Set<K>) -> u16 {
     })
 }
 
+/// The bits of a word that `table` names none of.
+fn unnamed_mask<K>(table: &[(u16, K)]) -> u16 {
+    !table.iter().fold(0, |named, &(mask, _)| named | mask)
+}
+
+/// The bits of `raw` under `mask`, packed from the lowest.
+fn gather(raw: u16, mask: u16) -> u16 {
+    let mut packed = 0;
+    let mut next = 0u32;
+    for bit in 0..u16::BITS {
+        if mask.wrapping_shr(bit) & 1 != 0 {
+            packed |= (raw.wrapping_shr(bit) & 1).wrapping_shl(next);
+            next = next.wrapping_add(1);
+        }
+    }
+    packed
+}
+
+/// `packed`'s lowest bits spread back over the bits under `mask`.
+fn scatter(packed: u16, mask: u16) -> u16 {
+    let mut raw = 0;
+    let mut next = 0u32;
+    for bit in 0..u16::BITS {
+        if mask.wrapping_shr(bit) & 1 != 0 {
+            raw |= (packed.wrapping_shr(next) & 1).wrapping_shl(bit);
+            next = next.wrapping_add(1);
+        }
+    }
+    raw
+}
+
+/// The item word's unnamed bits low, then the beam word's: sixteen in all.
+fn unnamed_parts(items: u16, beams: u16) -> UnnamedParts {
+    let item_mask = unnamed_mask(&ITEMS);
+    UnnamedParts(
+        gather(items, item_mask)
+            | gather(beams, unnamed_mask(&BEAMS)).wrapping_shl(item_mask.count_ones()),
+    )
+}
+
+/// The item and beam words of `gear`, every bit from its typed parts.
+fn gear_pair(gear: &Gear) -> [u16; 2] {
+    let item_mask = unnamed_mask(&ITEMS);
+    let UnnamedParts(parts) = gear.unnamed;
+    [
+        overlay(scatter(parts, item_mask), &ITEMS, &gear.items),
+        overlay(
+            scatter(
+                parts.wrapping_shr(item_mask.count_ones()),
+                unnamed_mask(&BEAMS),
+            ),
+            &BEAMS,
+            &gear.beams,
+        ),
+    ]
+}
+
+fn button(value: u16) -> PadButton {
+    BUTTONS
+        .iter()
+        .find_map(|&(mask, button)| (value == mask).then_some(button))
+        .unwrap_or(PadButton::Unrecognized(OpaqueValue::Word(value)))
+}
+
+fn button_word(button: PadButton) -> u16 {
+    if let PadButton::Unrecognized(value) = button {
+        word(value)
+    } else {
+        BUTTONS
+            .iter()
+            .find_map(|&(mask, key)| (key == button).then_some(mask))
+            .unwrap_or_default()
+    }
+}
+
 fn read<T: Copy + Default>(raw: &[T], index: usize) -> T {
     raw.get(index).copied().unwrap_or_default()
 }
@@ -122,9 +225,13 @@ fn write<T>(raw: &mut [T], index: usize, value: T) {
 }
 
 fn decode_profile(raw: &[u16]) -> PlayerProfile {
-    let gear = |offset: usize| Gear {
-        items: bits(read(raw, offset), &ITEMS),
-        beams: bits(read(raw, offset.wrapping_add(2)), &BEAMS),
+    let gear = |offset: usize| {
+        let (items, beams) = (read(raw, offset), read(raw, offset.wrapping_add(2)));
+        Gear {
+            items: bits(items, &ITEMS),
+            beams: bits(beams, &BEAMS),
+            unnamed: unnamed_parts(items, beams),
+        }
     };
     let supply = |current, maximum| Supply {
         current: read(raw, current),
@@ -133,13 +240,8 @@ fn decode_profile(raw: &[u16]) -> PlayerProfile {
     PlayerProfile {
         owned: gear(1),
         in_use: gear(0),
-        controls: EnumMap::from_fn(|control| {
-            let value = read(raw, binding(control));
-            BUTTONS
-                .iter()
-                .find_map(|&(mask, button)| (value == mask).then_some(button))
-                .unwrap_or(PadButton::Unrecognized(OpaqueValue::Word(value)))
-        }),
+        controls: EnumMap::from_fn(|control| button(read(raw, binding(control)))),
+        directions: EnumMap::from_fn(|way| button(read(raw, direction(way)))),
         settings: Settings {
             language: if read(raw, 32) == 0 {
                 Language::English
@@ -151,6 +253,14 @@ fn decode_profile(raw: &[u16]) -> PlayerProfile {
         },
         energy: supply(16, 17),
         reserves: supply(26, 25),
+        reserve_mode: {
+            let value = read(raw, RESERVE_MODE);
+            RESERVE_MODES
+                .iter()
+                .find_map(|&(mode_word, mode)| (value == mode_word).then_some(mode))
+                .unwrap_or(ReserveMode::Unrecognized(OpaqueValue::Word(value)))
+        },
+        spare_supply_word: read(raw, SPARE_SUPPLY),
         ammunition: EnumMap::from_fn(|kind| supply(ammo(kind), ammo(kind).wrapping_add(1))),
         weapon: WEAPONS
             .get(usize::from(read(raw, 24)))
@@ -177,26 +287,19 @@ fn decode_profile(raw: &[u16]) -> PlayerProfile {
 pub fn control_words(controls: &types::save_files::ControlBindings) -> [u16; 7] {
     let mut values = [0; 7];
     for (control, &button) in controls {
-        let value = if let PadButton::Unrecognized(value) = button {
-            word(value)
-        } else {
-            BUTTONS
-                .iter()
-                .find_map(|&(mask, key)| (key == button).then_some(mask))
-                .unwrap_or_default()
-        };
-        write(&mut values, binding(control).wrapping_sub(8), value);
+        write(
+            &mut values,
+            binding(control).wrapping_sub(8),
+            button_word(button),
+        );
     }
     values
 }
 
-/// Item and beam bits represented by the typed equipment.
+/// The item and beam words of the typed equipment.
 #[must_use]
 pub fn gear_words(gear: &Gear) -> [u16; 2] {
-    [
-        overlay(0, &ITEMS, &gear.items),
-        overlay(0, &BEAMS, &gear.beams),
-    ]
+    gear_pair(gear)
 }
 
 fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) {
@@ -204,13 +307,23 @@ fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) {
         *out = value;
     }
     for (offset, gear) in [(0, profile.in_use), (1, profile.owned)] {
-        write(raw, offset, overlay(read(raw, offset), &ITEMS, &gear.items));
-        write(
-            raw,
-            offset.wrapping_add(2),
-            overlay(read(raw, offset.wrapping_add(2)), &BEAMS, &gear.beams),
-        );
+        let [items, beams] = gear_pair(&gear);
+        write(raw, offset, items);
+        write(raw, offset.wrapping_add(2), beams);
     }
+    for (way, &button) in &profile.directions {
+        write(raw, direction(way), button_word(button));
+    }
+    let reserve_mode = if let ReserveMode::Unrecognized(value) = profile.reserve_mode {
+        word(value)
+    } else {
+        RESERVE_MODES
+            .iter()
+            .find_map(|&(mode_word, key)| (key == profile.reserve_mode).then_some(mode_word))
+            .unwrap_or_default()
+    };
+    write(raw, RESERVE_MODE, reserve_mode);
+    write(raw, SPARE_SUPPLY, profile.spare_supply_word);
     for (slot, value) in raw.iter_mut().skip(8).zip(control_words(&profile.controls)) {
         *slot = value;
     }
@@ -383,11 +496,12 @@ impl Format {
             ),
             maps,
             restart: RestartPoint {
-                destination: match read(words, 170) {
-                    0 => Destination::Intro,
-                    0x1f => Destination::CeresArrival,
-                    0x22 => Destination::ZebesFlight,
-                    value => Destination::Unrecognized(OpaqueValue::Word(value)),
+                destination: {
+                    let value = read(words, 170);
+                    DESTINATIONS
+                        .iter()
+                        .find_map(|&(stored, key)| (stored == value).then_some(key))
+                        .unwrap_or(Destination::Unrecognized(OpaqueValue::Word(value)))
                 },
                 area: AREAS
                     .get(usize::from(read(words, 172)))
@@ -413,11 +527,14 @@ impl Format {
         let mut payload = EncodedRun::zeroed();
         let words = payload.as_mut_slice();
         encode_profile(&run.profile, words.get_mut(..PROFILE).unwrap_or_default());
-        let destination = match run.restart.destination {
-            Destination::Intro => 0,
-            Destination::CeresArrival => 0x1f,
-            Destination::ZebesFlight => 0x22,
-            Destination::Unrecognized(value) => word(value),
+        let known = run.restart.destination;
+        let destination = if let Destination::Unrecognized(value) = known {
+            word(value)
+        } else {
+            DESTINATIONS
+                .iter()
+                .find_map(|&(stored, key)| (key == known).then_some(stored))
+                .unwrap_or_default()
         };
         write(words, 170, destination);
         write(words, 171, run.restart.station.0);
@@ -473,31 +590,6 @@ impl Format {
             *out = u16::from_le_bytes(pair);
         }
         payload
-    }
-}
-
-/// Clear assigned format values that have no typed gameplay owner during fresh initialization.
-pub fn fresh_words(profile: &mut PlayerProfile) {
-    let assigned = [
-        (0, 0),
-        (1, 0),
-        (2, 0),
-        (3, 0),
-        (4, 0x0800),
-        (5, 0x0400),
-        (6, 0x0200),
-        (7, 0x0100),
-        (15, 0),
-        (27, 0),
-        (28, 0),
-        (29, 0),
-        (30, 0),
-        (31, 0),
-    ];
-    for (index, value) in assigned {
-        if let Some(word) = profile.retained.0.get_mut(index) {
-            *word = value;
-        }
     }
 }
 

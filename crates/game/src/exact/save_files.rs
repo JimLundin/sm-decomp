@@ -208,7 +208,6 @@ impl SaveFormat for Format {
     }
 }
 
-pub(crate) use run::fresh_words;
 pub use run::{control_words, gear_words, profile_bytes, profile_from_bytes, progress_from_bytes};
 
 /// The platform's progress through the SRAM diagnostic before startup finishes.

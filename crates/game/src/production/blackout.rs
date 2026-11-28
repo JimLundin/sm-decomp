@@ -72,7 +72,7 @@ impl Pinned for OwnersPin {
     type State = Owners;
     const NAME: &'static str = "ceres-elevator-blackout-v1";
     // The wire test combines the traced scene with actual fixed-length cartridge owners.
-    const SHAPE: u64 = 0x9BB6_E1C1_0FE4_AE6A;
+    const SHAPE: u64 = 0x3058_7919_883D_7834;
 }
 
 /// The production continuation, including the prepared and published pictures.

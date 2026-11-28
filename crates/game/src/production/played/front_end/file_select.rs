@@ -6,7 +6,7 @@ use screens_file_select::{
     Beginning, ControllerButton, FrameEnd, FrameOfWork, FrameReport, Rules, SaveMemory, Unsupported,
 };
 use types::Set;
-use types::file_select::{FileSelectStage, FileSelectState, MenuPhase, MenuState};
+use types::file_select::FileSelectState;
 use types::title::TitleState;
 
 /// A frame end as the title runs: file select's first where the title has handed on to it,
@@ -33,7 +33,6 @@ pub(super) fn begin_after_title(
             work,
             FileSelect {
                 menu: state,
-                chosen: None,
                 frame: FrameOfWork::Ends,
             },
         ))),
@@ -74,21 +73,8 @@ fn stepped(menu: FileSelectState, report: &FrameReport, work: Work, before: File
         (_, FrameOfWork::GoesOn) => (0, report.frame),
         (_, FrameOfWork::Ends) => (finished, report.frame),
     };
-    // The file chosen, which save memory's owner holds once it is chosen; until save-files
-    // takes it (`ChoiceRecorded`), the screen carries it on to the options menu.
-    let chosen = match menu.stage {
-        FileSelectStage::Menu(MenuState {
-            phase: MenuPhase::Confirming { chosen, .. },
-            ..
-        }) => Some(chosen),
-        FileSelectStage::Menu(_) | FileSelectStage::Loading(_) => before.chosen,
-    };
     Stepped {
-        screen: Screen::FileSelect(FileSelect {
-            menu,
-            chosen,
-            frame,
-        }),
+        screen: Screen::FileSelect(FileSelect { menu, frame }),
         finished,
         drawn,
         sounds: report

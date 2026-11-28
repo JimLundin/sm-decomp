@@ -30,7 +30,7 @@ use screens_boot::{DriverUpload, PowerOnState};
 use screens_file_select::{FrameOfWork, SaveMemory};
 use screens_intro::{IntroContent, MusicRequest, TrackReply};
 use types::RandomSequence;
-use types::file_select::{FileSelectState, Slot, WayOut as FileSelectWayOut};
+use types::file_select::{FileSelectState, WayOut as FileSelectWayOut};
 use types::options::{FileBegins, OptionsState, Settings, WayOut};
 use types::title::TitleState;
 
@@ -83,20 +83,16 @@ pub enum Screen {
 pub struct FileSelect {
     /// The menu.
     pub menu: FileSelectState,
-    /// The file chosen, which save memory's owner starts; none until one is.
-    pub chosen: Option<Slot>,
     /// Whether the frame of work went on through the last finished frame end, which the frame
     /// owner reads: then no frame of work begins, and none draws, at the next one.
     pub frame: FrameOfWork,
 }
 
-/// The options menu, with the file chosen.
+/// The options menu, with the chosen file's actor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Options {
     /// The menu.
     pub menu: OptionsState,
-    /// The file chosen, which save memory's owner starts.
-    pub chosen: Slot,
     /// The chosen file's supplies, gear and controls for intro entry.
     pub actor: ActorFile,
 }
@@ -201,9 +197,9 @@ pub trait Answers: SaveMemory {
     fn settled_random(&self) -> RandomSequence;
     /// Audio's reply as the frame of work begins: whether a tune asked for still waits.
     fn track(&self) -> TrackReply;
-    /// How the file in `slot` starts once chosen: its settings and how it begins. None where
-    /// save memory's owner can't start it.
-    fn file(&self, slot: Slot) -> Option<FileStart>;
+    /// How the chosen file starts: its settings and how it begins. None before a file is
+    /// chosen, or where save memory's owner can't start it.
+    fn file(&self) -> Option<FileStart>;
 }
 
 /// How a chosen file starts: its settings, and how it begins after the options menu.

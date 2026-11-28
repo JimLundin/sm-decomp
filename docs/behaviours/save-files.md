@@ -318,5 +318,6 @@ the Landing Site and reads the live map for that area. The cartridge still
 holds the restart point for the flight.
 
 Within one frame of work, the inspection comes before file select reads which
-slots hold a file. The selection is on the cartridge before the load. The settings follow the options'
-step. The arrival's payload is on the cartridge before its checks.
+slots hold a file. The selection is on the cartridge before the load. The
+settings follow the options' step. The arrival's payload is on the cartridge
+before its checks.
