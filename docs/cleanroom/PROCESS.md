@@ -50,10 +50,16 @@ session. The root starts each session with a brief.
 | implementer | builds the model from the spec alone, confined to an export | [implementer](../../.agents/skills/implementer/SKILL.md) |
 | blind reviewer | reads the model's code cold, confined, and reviews it as code | [blind-reviewer](../../.agents/skills/blind-reviewer/SKILL.md) |
 | integrator | wires the model into the engine, wires its indexed replay witnesses, deletes the old code | [integrator](../../.agents/skills/integrator/SKILL.md) |
-| engineer | changes tools, CI or docs outside a round, or reviews an assigned architecture question | [engineering task routes](../../AGENTS.md#start-by-task) |
+| engineer | changes tools, CI or docs outside a round, maintains the implementer's development environment, or reviews an assigned architecture question | [engineering task routes](../../AGENTS.md#start-by-task) |
 
 Every role except the confined two (implementer, blind reviewer) also follows the
 [lane](../../.agents/skills/lane/SKILL.md) skill for its worktree, commits, proof and report.
+
+The implementer can't configure its own environment, so the engineer maintains it. That
+includes making logic-free, mechanical edits to clean crates: manifests, lint configuration,
+test harness plumbing and crate attributes. Such edits land as an ordinary engineer lane. A
+change to a model's logic, State, Rules or behaviour, or to what a vector test asserts, goes
+through an implementer round.
 
 Use `gpt-6.2-sol` for lane sub-agents unless Jim selects another model for the task.
 
