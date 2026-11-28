@@ -6,6 +6,8 @@ use types::{Checked, Kind, Switch, by_member};
 /// The flight's behaviours, one for each spec entry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum BehaviourId {
+    /// The flight begins in the dark with nothing placed.
+    FlightBegins,
     /// The flight's first frame makes it ready as the scene says.
     FlightIsMadeReady,
     /// The picture appears once no track waits.
@@ -22,6 +24,8 @@ pub enum BehaviourId {
     FlashFades,
     /// Each placed sprite drifts sideways.
     SpritesDrift,
+    /// The vortex flickers between its two looks, one each frame.
+    VortexAlternates,
     /// The picture changes to the station's view.
     StationComesIntoView,
     /// The label is typed one step at a time.
@@ -32,6 +36,14 @@ pub enum BehaviourId {
     FlightEnds,
     /// The plane is drawn turned by its angle and scaled by its zoom.
     PlaneTransforms,
+    /// A sprite far above or under the screen is left out.
+    OutOfRangeSpritesAreLeftOut,
+    /// The sprites are drawn nearest first.
+    SpritesDrawFrontToBack,
+    /// Each piece of a drawn sprite lands by its offset, or is hidden.
+    PiecesArePlaced,
+    /// Every frame of the flight draws the random number once.
+    EachFrameDrawsOnce,
 }
 
 /// A behaviour of the flight, as its spec entry gives it.
@@ -50,7 +62,15 @@ pub struct Behaviour {
 }
 
 /// The catalogue's rows, one per spec entry, in the spec's order.
-const ROWS: [Behaviour; 13] = [
+const ROWS: [Behaviour; 19] = [
+    Behaviour {
+        id: BehaviourId::FlightBegins,
+        summary: "the flight begins in the dark with nothing placed, yet to be made ready; \
+                  the model gives this State",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
     Behaviour {
         id: BehaviourId::FlightIsMadeReady,
         summary: "the flight's first frame makes it ready: the plane shows the gunship from the \
@@ -116,6 +136,14 @@ const ROWS: [Behaviour; 13] = [
         checked: Checked::ByVectors,
     },
     Behaviour {
+        id: BehaviourId::VortexAlternates,
+        summary: "the vortex flickers between its two pictures, one each frame: its first \
+                  on the frame it appears, its second on the next, whatever the stage",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
         id: BehaviourId::StationComesIntoView,
         summary: "the picture changes to the station's view, on which the label is typed; the \
                   plane is put back square and at its size",
@@ -151,6 +179,39 @@ const ROWS: [Behaviour; 13] = [
         id: BehaviourId::PlaneTransforms,
         summary: "every frame the plane is drawn turned by its angle and scaled by its zoom, \
                   scrolled to its position",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::OutOfRangeSpritesAreLeftOut,
+        summary: "a sprite placed far above or under the screen is left out that frame; it \
+                  keeps its place, goes on moving and takes none of the screen's pieces",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::SpritesDrawFrontToBack,
+        summary: "the sprites are drawn nearest first: the rushing stars, the large \
+                  asteroids, the station, the small asteroids, the vortex and the distant stars; \
+                  the later lose their pieces first",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::PiecesArePlaced,
+        summary: "each piece of a drawn sprite's look lands at the sprite's place moved by \
+                  its offset; one outside the screen's rows is hidden but still counts",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::EachFrameDrawsOnce,
+        summary: "every frame of the flight draws the game's random number once, from its \
+                  first frame to its last",
         kind: Kind::Mechanic,
         switch: Switch::Fixed,
         checked: Checked::ByVectors,

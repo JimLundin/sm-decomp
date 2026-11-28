@@ -32,6 +32,12 @@ impl Level {
         self.0
     }
 
+    /// The next level down, or none from black.
+    #[must_use]
+    pub fn darker(self) -> Option<Self> {
+        self.0.checked_sub(1).map(Self)
+    }
+
     /// The next level up, or none from the brightest.
     #[must_use]
     pub fn brighter(self) -> Option<Self> {
@@ -74,6 +80,11 @@ pub struct Brightness {
 impl Brightness {
     /// The picture shown fully up.
     pub const FULLY_UP: Self = Self::shown(Level::FULL);
+    /// Dark: blanked at black.
+    pub const DARK: Self = Self {
+        level: Level::BLACK,
+        blanking: Blanking::Blanked,
+    };
 
     /// The picture shown at `level`.
     #[must_use]
