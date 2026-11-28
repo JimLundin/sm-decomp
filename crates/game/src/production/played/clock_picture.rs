@@ -42,9 +42,10 @@ impl ClockPicture {
         if picture == CountdownPicture::Kept {
             return Some(());
         }
-        let drawn = match figures {
-            Some(figures) => CountdownFigures::new(figures).ok()?.sprites(picture),
-            None => None,
+        let drawn = match (figures, picture) {
+            (Some(figures), _) => CountdownFigures::new(figures).ok()?.sprites(picture),
+            (None, CountdownPicture::Shown { .. }) => return None,
+            (None, CountdownPicture::Absent | CountdownPicture::Kept) => None,
         };
         self.prepared = match drawn {
             Some((draw, sprites)) => {

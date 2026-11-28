@@ -13,7 +13,7 @@ is a named stand-in, whose producers #1000 item 11 assigns.
 | she faces the screen | Played loop: samus-movement's pose as the last frame left it. Locked HUD: her pose as the lock found her, carried. Early map: record N's pose. Health tail: taken as away, as above. No indexed case presses item select on a frame she turns (the decode notes' finding 1) |
 | both drops | Played loop and locked HUD: fed as nothing while nothing is selected after the controls, where a drop changes nothing; a frame with a selection is refused (`UnproducedInput::Drop`). Health tail: its tape |
 | the grapple beam in `muted_by` | Played loop and locked HUD: fed as absent while she doesn't have the grapple beam on; a frame where she has it is refused (`UnproducedInput::GrappleBeam`). Health tail: its tape |
-| collected | Played loop: fed as none while no ammunition count rises over the frame; a frame where one rises is refused (`UnproducedInput::Collected`). A pickup of an item without a count isn't detected: a stand-in. Locked HUD: carried counts, none can rise. Health tail: its tape |
+| collected | Played loop: no producer, fed as none. Its ammunition and stock are held from the seed, so game can't see a pickup: a stand-in. Locked HUD: carried counts, likewise. Health tail: its tape |
 | stopped time in `muted_by` | Played loop and locked HUD: no producer, fed as running: a stand-in. Health tail: its tape |
 | the mini-map runs, turned on in play; Mother Brain falls | Played loop and locked HUD: no producer, fed as running, not turned on, not falling: stand-ins. Health tail: its tape |
 | the locked HUD's position, stock, ammunition, map and buttons | Carried from the lock, the buttons released: no producer through the blackout, stand-ins |

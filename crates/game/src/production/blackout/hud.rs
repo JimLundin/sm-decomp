@@ -84,7 +84,7 @@ impl LockedHud {
         )
     }
 
-    pub(super) fn prepare(
+    pub(in crate::production) fn prepare(
         &mut self,
         content: &HudContent,
         energy: u16,
@@ -123,15 +123,11 @@ impl LockedHud {
             .0
             .frame_of_play(&content.rules, &content.pictures, &frame)
             .map_err(|_| Fault::Timer)?;
+        if let Some(input) = crate::production::played::hud::unproduced(content.stock, &out) {
+            return Err(Fault::HudInput(input));
+        }
         if !out.events.is_empty() {
             return Err(Fault::Hud);
-        }
-        if let Some(input) = crate::production::played::hud::unproduced(
-            content.stock,
-            &content.status.ammunition,
-            &out,
-        ) {
-            return Err(Fault::HudInput(input));
         }
         let bytes = tilemap(&self.model.0).map_err(|_| Fault::Hud)?;
         let cells = bytes

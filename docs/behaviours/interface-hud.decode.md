@@ -1187,8 +1187,8 @@ their adjusted vectors.
 
 The two rule sets are the same value today (`Rules::default()` returns `reference()`). The change
 is that game passes its one admitted profile's HUD rules to every HUD call, as `played/hud.rs`
-already does. The model's `impl Default for Rules` lets a caller build a profile silently; whether
-to drop it is a shape finding for the brief.
+already does. The model has no `impl Default for Rules`: a caller names `Rules::reference()` or
+a profile.
 
 ### Sources per entry
 
@@ -1254,7 +1254,8 @@ file against main's (`vectors-main.toml`).
 
 - **Who moves her.** Decode from `0A42` at record N (above). The played loop's frames before the
   elevator are the player's; from the frame after she reaches the elevator the blackout's locked
-  HUD passes the elevator. A frame whose handler isn't one of these stays Unsupported.
+  HUD passes the elevator. Game has no producer for any other handler: the
+  [gaps](interface-hud.gaps.md)' "who moves her" row names that stand-in.
 - **She faces the screen.** From her pose as the frame begins: samus-movement's pose as the last
   frame left it, not the pose the frame's moves leave.
 - **The countdown drawn.** World-doors' `Activity::Timer` for each step of a passage. The HUD's
