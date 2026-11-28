@@ -47,7 +47,7 @@
 
 pub mod arrival;
 mod assets;
-pub use assets::{Inadmissible, colour_groups, rooms};
+pub use assets::{Inadmissible, colour_groups, rooms, start_area};
 mod camera;
 mod ceres_doors;
 pub mod clock_picture;

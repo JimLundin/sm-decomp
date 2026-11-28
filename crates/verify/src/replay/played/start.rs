@@ -3,9 +3,7 @@
 
 use super::seed;
 use crate::replay::{connected, data_failure, result::Outcome};
-use data::assets::start::NewGame;
 use game::production::played::{self, room_video::EnemyStaging};
-use game::production::room_loading::{self, Rooms};
 
 /// The actor, controls, room effects and held appearance inputs that precede room loading.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -47,53 +45,37 @@ impl Carried {
     }
 }
 
+/// The new game's first room from `content`'s start, with the carried scene and clock.
 pub(super) fn admit(
     carried: Carried,
-    start: &NewGame,
-    rooms: &Rooms,
+    content: &played::Content,
     arrival: played::arrival::State,
-    mut frame: played::frame::State,
+    frame: played::frame::State,
 ) -> Result<(seed::Room, played::State), Outcome> {
-    let bad = || data_failure(None, "played new game's start");
-    let progress = run_progress::Progress::default();
-    let ceres = boss_ceres_ridley::Stage::Calm;
-    let id = import::world::id(start.room).ok_or_else(bad)?;
-    let started = room_loading::start(
-        id,
-        room_loading::Run {
-            progress: &progress,
-            ceres,
-        },
-        rooms,
-        &start.her_row,
-        &mut frame.random,
-    )
-    .map_err(|_| bad())?;
-    let inputs = carried.appearance.inputs(
-        carried.health.energy.whole.get(),
-        progress.inventory.items_switched_on,
-        types::Set::default(),
-        started.room.geometry.clone(),
-        started.room.camera.clone(),
-    );
-    let map = started.map;
     let mut state = played::State::new_game(
-        start,
-        started,
+        content,
         carried.health,
         arrival,
         frame,
         carried.quake,
         carried.enemy_staging,
     )
-    .map_err(|_| bad())?;
+    .map_err(|_| data_failure(None, "played new game's start"))?;
     state.play_time = carried.play_time;
+    let room = &state.passage.room;
+    let inputs = carried.appearance.inputs(
+        carried.health.energy.whole.get(),
+        state.progress.inventory.items_switched_on,
+        types::Set::default(),
+        room.geometry.clone(),
+        room.camera.clone(),
+    );
     Ok((
         seed::Room {
             inputs,
-            hud: super::hud::fresh(carried.bindings, &progress)?,
-            ceres,
-            map,
+            hud: super::hud::fresh(carried.bindings, &state.progress)?,
+            ceres: boss_ceres_ridley::Stage::Calm,
+            map: (state.passage.map_room, room.area),
         },
         state,
     ))

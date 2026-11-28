@@ -12,7 +12,6 @@ use super::passage::{ActorFetch, EnemyTileTransfer, PassageAudio, Passing, RoomH
 use super::room_tiles::ShaftBackground;
 use super::{Content, Fault, HudFrame, Outputs, Rules, State, frame};
 use crate::production::connected::inputs::Inputs;
-use crate::production::room_loading;
 use types::arrival::{ArrivalStage, ArrivalState, FadeFrames};
 use types::brightness::{Blanking, Brightness, Level};
 
@@ -112,25 +111,13 @@ impl Live {
     /// [`Fault::NewGame`] when the start's room does not load from `content`.
     pub fn ceres(content: &Content, timing: Timing) -> Result<Self, Fault> {
         let progress = run_progress::Progress::default();
-        let mut frame = frame::State {
+        let frame = frame::State {
             count: interface_hud::FrameCount(0),
             finished_frames: 0,
             random: types::RandomSequence {
                 number: types::RandomNumber(0),
             },
         };
-        let start = &content.new_game;
-        let started = room_loading::start(
-            content.start_room,
-            room_loading::Run {
-                progress: &progress,
-                ceres: boss_ceres_ridley::Stage::Calm,
-            },
-            &content.rooms,
-            &start.her_row,
-            &mut frame.random,
-        )
-        .map_err(|_| Fault::NewGame)?;
         let energy = progress.inventory.held.0[run_progress::Supply::Energy].0;
         let health = samus_health::State {
             energy: samus_health::EnergyAmount {
@@ -141,21 +128,6 @@ impl Live {
             warning: samus_health::Warning::Off,
             protection: samus_health::ProtectionFrames::ZERO,
         };
-        let inputs = Inputs {
-            held: types::Buttons::default(),
-            pressed: types::Buttons::default(),
-            items: progress.inventory.items_switched_on,
-            parity: types::Parity::Even,
-            energy,
-            liquid: samus_appearance::Liquid::NONE,
-            sounds_waiting: samus_appearance::SoundsWaiting::new(0).ok_or(Fault::NewGame)?,
-            activities: types::Set::default(),
-            charge: samus_appearance::Charge::new(0).ok_or(Fault::NewGame)?,
-            geometry: started.room.geometry.clone(),
-            camera: started.room.camera.clone(),
-            activity: crate::production::connected::inputs::Activity::Inactive,
-        };
-        let hud = HudFrame::new_file(&progress).ok_or(Fault::NewGame)?;
         let preparing = arrival::State {
             arrival: ArrivalState {
                 stage: ArrivalStage::Preparing,
@@ -169,8 +141,7 @@ impl Live {
             setup: Setup::BeforeMusic,
         };
         let state = State::new_game(
-            start,
-            started,
+            content,
             health,
             preparing,
             frame,
@@ -180,6 +151,22 @@ impl Live {
             },
             Some(super::room_video::EnemyStaging::Cleared),
         )?;
+        let room = &state.passage.room;
+        let inputs = Inputs {
+            held: types::Buttons::default(),
+            pressed: types::Buttons::default(),
+            items: progress.inventory.items_switched_on,
+            parity: types::Parity::Even,
+            energy,
+            liquid: samus_appearance::Liquid::NONE,
+            sounds_waiting: samus_appearance::SoundsWaiting::new(0).ok_or(Fault::NewGame)?,
+            activities: types::Set::default(),
+            charge: samus_appearance::Charge::new(0).ok_or(Fault::NewGame)?,
+            geometry: room.geometry.clone(),
+            camera: room.camera.clone(),
+            activity: crate::production::connected::inputs::Activity::Inactive,
+        };
+        let hud = HudFrame::new_file(&progress).ok_or(Fault::NewGame)?;
         Ok(Self {
             state,
             inputs,

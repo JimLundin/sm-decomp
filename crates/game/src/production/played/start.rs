@@ -1,10 +1,10 @@
 //! The first room of a fresh Ceres file, assembled by the same room owner used in play.
 
-use super::{Fault, State, arrival, frame, samus};
+use super::{Content, Fault, State, arrival, frame, samus};
+use crate::production::room_loading;
 use canonical::model::Model;
 use core::num::Wrapping;
 use data::assets::samus::map;
-use data::assets::start::NewGame;
 use data::pose::PoseId;
 use types::{Pair, fixed};
 use world_camera::{Camera, RememberedPosition, ViewPosition};
@@ -14,19 +14,32 @@ use world_doors::{COLOURS, Doors, Palette};
 const FACING_THE_SCREEN: PoseId = PoseId(0);
 
 impl State {
-    /// The first room of a new file, from loaded content and the carried scene and clock.
+    /// The first room of a new file: `content`'s start room loaded before the station's boss
+    /// stirs, with the carried scene and clock.
     ///
     /// # Errors
-    /// The new game's pose or fresh energy cannot enter play.
+    /// [`Fault::NewGame`] when the start's room does not load, or the new game's pose or fresh
+    /// energy cannot enter play.
     pub fn new_game(
-        start: &NewGame,
-        mut started: crate::production::room_loading::Started,
+        content: &Content,
         health: samus_health::State,
         arrival: arrival::State,
-        frame: frame::State,
+        mut frame: frame::State,
         quake: world_quake::State,
         staging: Option<super::room_video::EnemyStaging>,
     ) -> Result<Self, Fault> {
+        let start = &content.new_game;
+        let mut started = room_loading::start(
+            content.start_room,
+            room_loading::Run {
+                progress: &run_progress::Progress::default(),
+                ceres: boss_ceres_ridley::Stage::Calm,
+            },
+            &content.rooms,
+            &start.her_row,
+            &mut frame.random,
+        )
+        .map_err(|_| Fault::NewGame)?;
         let samus = fresh_at(start.her)?;
         // The gameplay display uses small tiles and keeps the HUD above the room.
         let tiled = crate::state::video::BgMode(9);

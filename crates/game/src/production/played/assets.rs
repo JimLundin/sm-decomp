@@ -17,11 +17,11 @@ impl Content {
     /// # Errors
     /// [`Inadmissible`] names the first part whose content is malformed.
     pub fn new_game(assets: &Assets) -> Result<Self, Inadmissible> {
-        let start = assets
-            .world
-            .room(assets.start_room)
-            .ok_or(Inadmissible("new game's room"))?;
-        Self::admit(assets, start.place.area, types::options::Language::English)
+        Self::admit(
+            assets,
+            start_area(assets)?,
+            types::options::Language::English,
+        )
     }
 
     /// Admit the bundle for a run in `area` whose file reads in `language`.
@@ -84,6 +84,18 @@ impl Content {
             rooms,
         })
     }
+}
+
+/// The area of the bundle's new-game start room.
+///
+/// # Errors
+/// [`Inadmissible`] when the world lacks the start room.
+pub fn start_area(assets: &Assets) -> Result<data::room::Area, Inadmissible> {
+    assets
+        .world
+        .room(assets.start_room)
+        .map(|start| start.place.area)
+        .ok_or(Inadmissible("new game's room"))
 }
 
 /// The rooms, tilesets and colours a played run's passages load.

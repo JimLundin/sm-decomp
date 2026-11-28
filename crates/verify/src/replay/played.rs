@@ -460,23 +460,25 @@ impl<'a> Run<'a> {
         let image = &content.movement.rom;
         let assets = import::played::assets(image)
             .map_err(|import::played::Missing(part)| data_failure(None, part))?;
-        let rooms = played::rooms(&assets);
+        let inadmissible = |played::Inadmissible(part)| data_failure(None, part);
         // A seed in a new game's preparation holds the intro's RAM: State comes from the start.
-        let (room, mut state) = match origin {
+        let (played, room, mut state) = match origin {
             Start::Preparing(arrival, frame, carried) => {
-                start::admit(carried, &assets.start, &rooms, arrival, frame)?
+                let area = played::start_area(&assets).map_err(inadmissible)?;
+                let played = played::Content::admit(&assets, area, carried.language)
+                    .map_err(inadmissible)?;
+                let (room, state) = start::admit(carried, &played, arrival, frame)?;
+                (played, room, state)
             }
-            Start::Room(seed) => Self::seeded(seed, content, &rooms)?,
+            Start::Room(seed) => {
+                let (room, state) = Self::seeded(seed, content, &assets.world)?;
+                let mut played =
+                    played::Content::admit(&assets, room.map.1, seed::language(&seed.wram)?)
+                        .map_err(inadmissible)?;
+                played.opening_hud = None;
+                (played, room, state)
+            }
         };
-        let language = match origin {
-            Start::Preparing(_, _, carried) => carried.language,
-            Start::Room(seed) => seed::language(&seed.wram)?,
-        };
-        let mut played = played::Content::admit(&assets, room.map.1, language)
-            .map_err(|played::Inadmissible(part)| data_failure(None, part))?;
-        if !matches!(origin, Start::Preparing(..)) {
-            played.opening_hud = None;
-        }
         let drawing = match origin {
             Start::Preparing(..) => ridley::flyby::Drawing::unpublished(assets.flyby.clone()),
             Start::Room(seed) => ridley::flyby::Drawing::new(assets.flyby.clone(), seed),
@@ -517,11 +519,11 @@ impl<'a> Run<'a> {
     fn seeded(
         seed: &FrameRecord,
         content: &connected::Content,
-        rooms: &game::production::room_loading::Rooms,
+        world: &data::assets::world::World,
     ) -> Result<(seed::Room, played::State), Outcome> {
-        let (mut room, mut seeded, progress) = seed::room(seed, content, &rooms.world)?;
+        let (mut room, mut seeded, progress) = seed::room(seed, content, world)?;
         let (map_room, _) = room.map;
-        let pending = seed::return_fetch(seed, &rooms.world)?;
+        let pending = seed::return_fetch(seed, world)?;
         let awaiting_actors = pending.is_some_and(|seed| seed.awaiting_actors);
         let (ceres_doors, owns_roster) = if awaiting_actors {
             (Vec::new(), false)
