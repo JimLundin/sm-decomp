@@ -1,38 +1,39 @@
 # hud_lines is the split's count of HUD lines, or "None" with no split.
 # sealed_cells lists the four door cells that are solid at the cut.
-# requested_* is the room's transform; published_* is the transform the screen shows.
+# requested_* is the room's transform. The recorded observations also carry what the display
+# (E4) shows, which no entry here decides: ppu_mode, and published_* for the transform on screen.
 
 [[vector]]
 id = "C-shaft-view"
 source = "constructed"
 entries = ["ShaftViewStarts"]
-before = { hud_lines = "None", enabled = false, room_mode = "Tiled", hud_mode = "Tiled", matrix = [32, -3, 4, 128], pivot = [9, 17], published_matrix = [64, 7, -7, 64], published_pivot = [40, 300], outside = "Repeat", mirrors = [true, false], scroll = [8, 47], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 12 }
+before = { hud_lines = "None", enabled = false, room_mode = "Tiled", hud_mode = "Tiled", matrix = [32, -3, 4, 128], pivot = [9, 17], outside = "Repeat", mirrors = [true, false], scroll = [8, 47], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 12 }
 input = { setup = "ShaftView" }
-after = { hud_lines = 31, enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [256, 0, 0, 256], pivot = [128, 1008], published_matrix = [256, 0, 0, 256], published_pivot = [128, 1008], outside = "Repeat", mirrors = [true, false], scroll = [8, 47], rotation_sample = "Centre", next_direction = "Clockwise", hold = 60 }
+after = { hud_lines = 31, enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [256, 0, 0, 256], pivot = [128, 1008], outside = "Repeat", mirrors = [true, false], scroll = [8, 47], rotation_sample = "Centre", next_direction = "Clockwise", hold = 60 }
 
 [[vector]]
 id = "C-split-ends"
 source = "constructed"
 entries = ["ShaftViewEnds"]
-before = { hud_lines = 31, enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], published_matrix = [181, -181, 181, 181], published_pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
+before = { hud_lines = 31, enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 input = { setup = "LeaveRoom" }
-after = { hud_lines = "None", enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], published_matrix = [181, -181, 181, 181], published_pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
+after = { hud_lines = "None", enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 
 [[vector]]
 id = "C-view-across-build"
 source = "constructed"
 entries = ["ShaftViewEnds"]
-before = { hud_lines = "None", enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], published_matrix = [181, -181, 181, 181], published_pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
+before = { hud_lines = "None", enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 input = { setup = "BuildRoom" }
-after = { hud_lines = "None", enabled = false, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], published_matrix = [181, -181, 181, 181], published_pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
+after = { hud_lines = "None", enabled = false, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 
 [[vector]]
 id = "C-shaft-exit"
 source = "constructed"
 entries = ["ShaftViewEnds"]
-before = { hud_lines = "None", enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], published_matrix = [181, -181, 181, 181], published_pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
+before = { hud_lines = "None", enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 input = { setup = "ShaftExit" }
-after = { hud_lines = "None", enabled = false, room_mode = "Tiled", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], published_matrix = [181, -181, 181, 181], published_pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
+after = { hud_lines = "None", enabled = false, room_mode = "Tiled", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 
 [[vector]]
 id = "C-seal-door"
