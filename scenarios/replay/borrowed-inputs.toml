@@ -12,7 +12,7 @@ phase = "per frame"
 readers = ["preceding-cut-camera-inputs"]
 dependency = "camera.movement-and-room"
 provider = "preceding-cut-unchanged-producer-facts"
-fields = ["movement.physical-centre", "movement.facing", "movement.backwards", "movement.rising", "movement.no-placement", "room.screens", "room.heights", "room.lead", "clock.time-stopped"]
+fields = ["movement.physical-centre", "movement.facing", "movement.skid", "movement.moonwalk", "movement.push", "movement.rising", "movement.no-placement", "room.screens", "room.heights", "camera.lead-setting", "clock.time-stopped"]
 phase = "preceding-record-cut"
 
 [watched-progress-reports]
@@ -26,7 +26,7 @@ phase = "observed-interval-execution"
 readers = ["connected-ordinary-inputs"]
 provider = { packet = "connected-directory", prefix = "authenticated-" }
 dependency = "unselected current ordinary stimuli"
-fields = ["controls", "items", "parity", "energy", "queue occupancy", "the owners active at her stride and her shot's charge", "geometry and current actors", "camera room settings"]
+fields = ["controls", "items", "parity", "energy", "queue occupancy", "the owners active at her stride and her shot's charge", "geometry and current actors", "camera room settings", "time stopped and a boss's lead at the camera's opportunity, their owners and timing unproved"]
 phase = "actual current source opportunity"
 
 [native-sender-ingress]

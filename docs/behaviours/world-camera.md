@@ -235,8 +235,8 @@ of the room is in a column past the row's last (`ScreensRunOn`).
 - Any other frame → it stays [L-stays]
 - So a boss's lead lasts until the next room is built: the passage out of its room puts the
   lead back to `Ahead`.
-- checked: constructed. No cached row meets a boss that sets a lead, so the setting is `Ahead`
-  at every recorded frame.
+- checked: constructed. One cached row meets a boss's lead: `boss-kraid-defeated` holds `Near`
+  at frames 0 to 1036, and a boss sets `Ahead` at frame 1037. No played run or case reads it.
 
 ### HeldFrames
 - kind: mechanic.
