@@ -6,7 +6,7 @@ language switched, the screen breaking into growing blocks as it darkens and shr
 it brightens on the way into the special settings and back, the special settings switched with
 A, Left, Right or Start, and on start game the menu fading out. Vectors:
 [screens-options.toml](../../scenarios/vectors/screens-options.toml). The
-[gap list](screens-options.gaps.md) names what game still maps and what the movie can't check.
+[gap list](screens-options.gaps.md) names what the movie can't check.
 
 ## Header
 

@@ -46,7 +46,7 @@ impl Answers for Begins {
         TrackReply::NoneWaits
     }
 
-    fn file(&self, _: Slot) -> Option<FileStart> {
+    fn file(&self) -> Option<FileStart> {
         self.0.map(|begins| FileStart {
             settings: Settings::default(),
             begins,
@@ -70,6 +70,7 @@ fn actor_file() -> super::ActorFile {
     let no_gear = Gear {
         items: Set::default(),
         beams: Set::default(),
+        unnamed: types::save_files::UnnamedParts::NONE,
     };
     super::ActorFile {
         energy: Supply {
@@ -116,7 +117,7 @@ impl Answers for NewGame {
         TrackReply::NoneWaits
     }
 
-    fn file(&self, _: Slot) -> Option<FileStart> {
+    fn file(&self) -> Option<FileStart> {
         Some(FileStart {
             settings: Settings::default(),
             begins: FileBegins::Intro,
@@ -234,7 +235,6 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     let mut state = State::Screens(Screens {
         screen: Screen::Options(Options {
             menu,
-            chosen: Slot::First,
             actor: actor_file(),
         }),
         counts: Counts {
@@ -328,7 +328,6 @@ fn options_begin() -> State {
     State::Screens(Screens {
         screen: Screen::FileSelect(super::FileSelect {
             menu,
-            chosen: Some(Slot::First),
             frame: screens_file_select::FrameOfWork::Ends,
         }),
         counts: Counts {
@@ -393,7 +392,6 @@ fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
                 screen: ScreenLight::Lit(Level::new(15).unwrap()),
                 settings: Settings::default(),
             },
-            chosen: Slot::First,
             actor: actor_file(),
         }),
         counts: Counts {
@@ -443,4 +441,71 @@ fn two_frames_finished_as_file_select_begins_are_refused_as_two() {
         ),
         "one finished frame begins file select"
     );
+}
+
+impl super::Platform for NewGame {
+    fn intro_timing(&self) -> super::IntroTiming {
+        Answers::intro_timing(self)
+    }
+    fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting {
+        Answers::sounds_waiting(self)
+    }
+    fn settled_random(&self) -> RandomSequence {
+        Answers::settled_random(self)
+    }
+    fn track(&self) -> TrackReply {
+        Answers::track(self)
+    }
+}
+
+#[test]
+fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
+    use crate::exact::save_files::Format;
+    use save_files::SaveFormat;
+    use types::options::{OptionsItem, OptionsStage, OptionsState, WayOut};
+    use types::save_files::{BatteryImage, Destination, EncodedRun};
+    let format = Format::test_format();
+    let mut cartridge = super::Cartridge::power_on(&format, &BatteryImage::zeroed());
+    let mut run = format.decode(&EncodedRun::zeroed());
+    run.restart.destination = Destination::CeresArrival;
+    cartridge.state.run = Some(run);
+    assert_eq!(
+        cartridge.file_start().map(|file| file.begins),
+        Some(FileBegins::CeresArrival)
+    );
+    let mut state = State::Screens(Screens {
+        screen: Screen::Options(Options {
+            menu: OptionsState {
+                stage: OptionsStage::Choosing(OptionsItem::StartGame),
+                screen: ScreenLight::Lit(Level::new(15).unwrap()),
+                settings: Settings::default(),
+            },
+            actor: actor_file(),
+        }),
+        counts: Counts {
+            finished_frames: 5,
+            random: NewGame.settled_random(),
+        },
+        oam_dma: crate::state::video::DmaChannel::default(),
+        enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
+    });
+    let content = content();
+    let mut play = |pressed: Pressed| {
+        state.step_with_cartridge(
+            &mut cartridge,
+            &format,
+            &super::CartridgeFrame {
+                end: end(Work::Finished(pressed)),
+                in_flight: pressed,
+                rules: &Rules::REFERENCE,
+                content: &content,
+                platform: &NewGame,
+            },
+        )
+    };
+    let mut a = Pressed::default();
+    a[super::Button::A] = true;
+    play(a).unwrap();
+    let fault = (0..32).find_map(|_| play(Pressed::default()).err());
+    assert_eq!(fault, Some(Fault::HandedOn(WayOut::CeresBegins)));
 }

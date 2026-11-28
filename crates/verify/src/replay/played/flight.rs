@@ -275,6 +275,17 @@ fn restored_video(video: &Video, cut: u64) -> Result<Box<Video>, Outcome> {
     Ok(restored)
 }
 
+/// The frame of work save memory's owner reads: the flight's, its last the one that entered the
+/// arrival, or the arrival's.
+const fn save_frame(in_flight: bool, entered: bool) -> save_files::FrameOfWork {
+    use save_files::{FlightFrame, FrameOfWork};
+    match (in_flight, entered) {
+        (_, true) => FrameOfWork::Flight(FlightFrame::HandsOn),
+        (true, false) => FrameOfWork::Flight(FlightFrame::Continues),
+        (false, false) => FrameOfWork::Arrival,
+    }
+}
+
 /// A live flight and the owners that continue with it through arrival and room play.
 pub(super) struct Continuation {
     pub(super) journey: flight::Journey,
@@ -348,7 +359,7 @@ impl Continuation {
                         rows.clock_cuts.push(cut);
                     }
                     cartridge.as_mut().map_or(Ok(()), |cartridge| {
-                        cartridge.observe(&current, cut, entered)?;
+                        cartridge.observe(&current, cut, save_frame(in_flight, entered))?;
                         super::power_on::compare_oam_dma(run.video.dma[0], &current, cut)
                     })
                 });

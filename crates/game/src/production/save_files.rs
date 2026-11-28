@@ -2,8 +2,8 @@
 
 use canonical::model::Pinned;
 use save_files::{
-    BootReport, ChoiceProgress, ChoiceStage, MenuReport, ReadOutcome, ReadReceipt, Refusal,
-    SaveCut, SaveFiles, SaveFormat, StartData, WriteStage,
+    BootReport, ChoiceProgress, ChoiceStage, MenuReport, ReadReceipt, Refusal, SaveCut, SaveFiles,
+    SaveFormat, StartData, WriteStage,
 };
 use serde::{Deserialize, Serialize};
 use types::file_select::Slot;
@@ -105,18 +105,8 @@ pub fn advance(
         Input::Read(slot) => Receipt::Read(Box::new(owner.read_slot(slot)?)),
         Input::Boot => Receipt::Boot(owner.boot_files()?),
         Input::Menu => Receipt::Menu(owner.menu_files()?),
-        Input::Choose(slot, milestone) => {
-            let mut progress = owner.choose_file(slot, milestone)?;
-            if let ChoiceProgress::Loaded(start) = &mut progress {
-                prepare_start(&mut owner.state, start);
-            }
-            Receipt::Choice(progress)
-        }
-        Input::FinishChoice => {
-            let mut start = owner.continue_choice()?;
-            prepare_start(&mut owner.state, &mut start);
-            Receipt::Start(Box::new(start))
-        }
+        Input::Choose(slot, milestone) => Receipt::Choice(owner.choose_file(slot, milestone)?),
+        Input::FinishChoice => Receipt::Start(Box::new(owner.continue_choice()?)),
         Input::Write {
             cut,
             run,
@@ -142,20 +132,11 @@ pub fn image(format: &Format, state: &SaveFilesState) -> BatteryImage {
     format.image(&state.cartridge)
 }
 
-fn prepare_start(state: &mut SaveFilesState, start: &mut StartData) {
-    if matches!(start.receipt.outcome, ReadOutcome::Empty { .. }) {
-        crate::exact::save_files::fresh_words(&mut start.run.profile);
-        state.working.profile = start.run.profile.clone();
-    }
-}
-
-/// Retained production state for a cartridge and the selected run's handoff.
+/// Retained production state for a cartridge, with the started run the clean State holds.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
     /// The clean cartridge state.
     pub cartridge: SaveFilesState,
-    /// Run handed to the live owners by the most recent completed choice.
-    pub started: Option<Box<RunSnapshot>>,
     /// File-select's initial cursor after the last completed inspection.
     pub menu_cursor: Option<Slot>,
 }
@@ -166,7 +147,6 @@ impl State {
     pub const fn new(cartridge: SaveFilesState) -> Self {
         Self {
             cartridge,
-            started: None,
             menu_cursor: None,
         }
     }
@@ -174,13 +154,9 @@ impl State {
     pub(super) fn advance(&mut self, format: &Format, input: Input<'_>) -> Result<Output, Refusal> {
         let output = advance(&mut self.cartridge, format, input)?;
         match &output.receipt {
-            Receipt::Start(start) | Receipt::Choice(ChoiceProgress::Loaded(start)) => {
-                self.started = Some(Box::new(start.run.clone()));
-            }
-            Receipt::Choice(ChoiceProgress::SelectionWritten) => self.started = None,
             Receipt::Menu(report) => self.menu_cursor = Some(report.cursor),
             Receipt::Boot(_) => self.menu_cursor = None,
-            Receipt::None | Receipt::Read(_) => {}
+            Receipt::Start(_) | Receipt::Choice(_) | Receipt::None | Receipt::Read(_) => {}
         }
         Ok(output)
     }
@@ -193,7 +169,7 @@ impl Pinned for SaveFilesPin {
     const NAME: &'static str = "save-files-checkpoint-v1";
     // The declared-length vectors reject the shape tracer's one-element probe. The checkpoint
     // wire test pins the hash of representative encoded states, including both pending actions.
-    const SHAPE: u64 = 0xBF1D_8D8D_D2EC_7B39;
+    const SHAPE: u64 = 0x1E98_86AB_EA40_12BF;
 }
 
 #[cfg(test)]
@@ -224,7 +200,7 @@ mod tests {
         let mut run = format.decode(&EncodedRun::zeroed());
         run.restart.destination = Destination::Unrecognized(OpaqueValue::Word(0x9234));
         run.restart.area = StoredArea::Unrecognized(OpaqueValue::Byte(0xcd));
-        state.started = Some(Box::new(run));
+        state.cartridge.run = Some(run);
         let mut fixture = Vec::new();
         for pending in [
             PendingAction::Idle,

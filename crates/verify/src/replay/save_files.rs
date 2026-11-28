@@ -147,10 +147,11 @@ impl Inputs {
             return Err(data_failure(Some(cut), "cartridge save scope"));
         };
         let start = state
-            .started
+            .cartridge
+            .run
             .as_ref()
             .ok_or_else(|| data_failure(Some(cut), "chosen file handoff"))?;
-        let mut run = (**start).clone();
+        let mut run = start.clone();
         run.progress = capture.progress.clone();
         run.maps = capture.maps.clone();
         let save = if arrival {

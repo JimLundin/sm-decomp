@@ -707,7 +707,11 @@ impl<'a> Run<'a> {
                         .compare_departure_room(&current, cut)
                         .and_then(|()| {
                             self.cartridge.as_mut().map_or(Ok(()), |cartridge| {
-                                cartridge.observe(&current, cut, false)?;
+                                cartridge.observe(
+                                    &current,
+                                    cut,
+                                    save_files::FrameOfWork::Arrival,
+                                )?;
                                 power_on::compare_oam_dma(
                                     self.state.room_video.video.dma[0],
                                     &current,

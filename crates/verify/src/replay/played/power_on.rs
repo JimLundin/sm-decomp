@@ -192,18 +192,20 @@ impl LiveCartridge {
         })
     }
 
+    /// The save files at `cut`, in the frame of work `frame` the screen running reports.
     pub(super) fn observe(
         &mut self,
         record: &FrameRecord,
         cut: u64,
-        entered: bool,
+        frame: save_files::FrameOfWork,
     ) -> Result<(), Outcome> {
         self.cartridge
-            .arrival(&self.format, entered, super::finished(record))
+            .frame_end(&self.format, frame, super::finished(record))
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
                 dependency: format!("played cartridge {fault:?}"),
             })?;
+        let entered = frame == save_files::FrameOfWork::Flight(save_files::FlightFrame::HandsOn);
         if entered {
             self.cartridge.state = super::flight::restored(
                 &self.cartridge.state,
