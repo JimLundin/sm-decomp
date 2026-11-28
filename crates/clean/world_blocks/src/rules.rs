@@ -1,9 +1,11 @@
-//! The rules (spec §5, `BlocksMarkedNothing`): for each family, and for each family a cell marked
-//! `Nothing` is met as, what her touches and the hits ask of its cells. A family's act is a start
-//! of its reaction; a `Nothing` mark's is a place held until the run; both kinds of row answer a
-//! request the same way (`Row::answer`), each with its own act. Each row is a row of the
-//! rules a caller may adjust (§2, "The rules' rows"); every row names its member, and
-//! `Rules::reference` is the game's, keyed from the tables of those rows.
+//! The rules' rows: for each family, and for each family a cell marked `Nothing` is met as, what
+//! her touches and the hits ask of its cells. A family's act is a start of its reaction; a
+//! `Nothing` mark's is a place held until the run; both kinds of row answer a request the same way
+//! (`Row::answer`), each with its own act. A caller may adjust any part of any row, which makes an
+//! adjusted game; `Rules::default` holds the reference rows, the ones the spec's entries state,
+//! each a constant naming its member.
+
+use std::borrow::Cow;
 
 use enum_map::{Enum, EnumMap};
 use types::{Family, Heading, HitBy, Look, MetAs, Motion, Picture, Script, Set, Way, by_member};
@@ -12,27 +14,37 @@ use crate::cells::{Answer, CellKind, ReactingBody};
 use crate::inputs::Meeting;
 use crate::reactions::Step;
 
-/// The rules the model reads.
+/// The rules the model reads: six rows for the families and three for the cells marked
+/// `Nothing`. Every row is data; the model has no path of its own for any one of them.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
     /// What a reaction of each family does, by its family.
     pub families: EnumMap<Family, Row<Family, Start>>,
-    /// What a cell marked `Nothing` does (or one marked `Other` that a blast meets as crumble
-    /// blocks), by the family whose blocks it is met as.
+    /// What a cell marked `Nothing` does, by the family whose blocks it is met as. The hits of
+    /// the crumble row also govern a cell marked `Other` met as crumble blocks; its touches never
+    /// do, for a touch of a cell marked `Other` is its part's (`BlocksMarkedNothing`).
     pub marked_nothing: EnumMap<MetAs, Row<MetAs, HoldUntilRun>>,
 }
 
+/// A list in a row of the rules: a constant's in the reference rows, or a caller's own in an
+/// adjusted row.
+pub type List<T> = Cow<'static, [T]>;
+
 /// One row of the rules: what her touches and the hits ask of the cells it is for, each answered
 /// by the row's act, `A`.
-pub struct Row<K, A: 'static> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Row<K, A: Clone + 'static> {
     /// The member of the table it is for.
     pub member: K,
     /// What her touches do.
     pub touch: TouchRule<A>,
-    /// The hits that act, each with the bodies it acts on; any other hit does nothing.
-    pub hits: &'static [HitRule<A>],
+    /// The hits that act, in order: a hit acts by the first that names both what reaches the
+    /// cell and the cell's body; a hit that none names in both does nothing.
+    pub hits: List<HitRule<A>>,
 }
 
 /// What her touches do to a row's cells.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TouchRule<A> {
     /// Her touches don't ask it to react: she meets it by its body.
     ByBody,
@@ -47,19 +59,21 @@ pub enum TouchRule<A> {
 }
 
 /// Which touches act on a cell whose touches ask it to react.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Starter {
     /// A touch that reaches it this way, however she moves.
     Way(Way),
     /// A touch by any way while she moves in one of these ways.
-    Moving(&'static [Motion]),
+    Moving(List<Motion>),
     /// Every touch.
     Any,
 }
 
 /// The hits that act on a row's cells.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HitRule<A> {
     /// What reaches the cell.
-    pub by: &'static [HitBy],
+    pub by: List<HitBy>,
     /// The bodies it acts on.
     pub on: Bodies,
     /// What it does.
@@ -81,8 +95,9 @@ enum Response<A> {
     /// The row's act: a start of the cell's reaction, or a place held until the run.
     Act(A),
     /// `FullPlacesLetHerThrough` (a quirk): with every place taken, a touch of a cell whose
-    /// touches ask it to react (a crumble, speed or bomb block, or a cell marked `Nothing` met as
-    /// crumble or bomb blocks, by any way, however she moves) lets her through without acting.
+    /// row's touches ask it to react lets her through without acting, by any way, however she
+    /// moves. At the reference rows these are the crumble, speed and bomb blocks and the cells
+    /// marked `Nothing` met as crumble or bomb blocks.
     LetsHerThrough,
     /// Nothing reacts: she meets the cell by its body.
     Ignored,
@@ -162,10 +177,9 @@ const REVEALS: Start = Start {
     change: Change::LeftAsItIs,
 };
 
-impl Rules {
-    /// The game's rules: the rows the entries of §5 state.
-    #[must_use]
-    pub fn reference() -> Self {
+impl Default for Rules {
+    /// The reference rules, the game's: the rows the spec's entries state.
+    fn default() -> Self {
         Self {
             families: by_member(FAMILY_ROWS, |row| row.member),
             marked_nothing: by_member(MARKED_NOTHING_ROWS, |row| row.member),
@@ -188,27 +202,36 @@ const MARKED_NOTHING_ROWS: <MetAs as Enum>::Array<Row<MetAs, HoldUntilRun>> =
     [NOTHING_AS_BOMB, NOTHING_AS_CRUMBLE, NOTHING_AS_SHOT];
 
 /// Every hit: any of her weapons or the grapple.
-const EVERY_HIT: &[HitBy] = &[
+const EVERY_HIT: List<HitBy> = Cow::Borrowed(&[
     HitBy::Beam,
     HitBy::Bomb,
     HitBy::Grapple,
     HitBy::Missile,
     HitBy::PowerBomb,
     HitBy::SuperMissile,
-];
+]);
 
 /// A blast: a bomb's or a power bomb's.
-const BLASTS: &[HitBy] = &[HitBy::Bomb, HitBy::PowerBomb];
+const BLASTS: List<HitBy> = Cow::Borrowed(&[HitBy::Bomb, HitBy::PowerBomb]);
+
+/// A bomb's blast.
+const BOMB: List<HitBy> = Cow::Borrowed(&[HitBy::Bomb]);
+
+/// A power bomb's blast.
+const POWER_BOMB: List<HitBy> = Cow::Borrowed(&[HitBy::PowerBomb]);
+
+/// A super missile.
+const SUPER_MISSILE: List<HitBy> = Cow::Borrowed(&[HitBy::SuperMissile]);
 
 /// `SpeedBlocks`: dashing or shinesparking.
-const AT_SPEED: &[Motion] = &[Motion::Dashing, Motion::Shinesparking];
+const AT_SPEED: List<Motion> = Cow::Borrowed(&[Motion::Dashing, Motion::Shinesparking]);
 
 /// `BombBlocks`: dashing, shinesparking or screw attacking.
-const AT_SPEED_OR_SCREWING: &[Motion] = &[
+const AT_SPEED_OR_SCREWING: List<Motion> = Cow::Borrowed(&[
     Motion::Dashing,
     Motion::Shinesparking,
     Motion::ScrewAttacking,
-];
+]);
 
 /// `BombBlocks`: her touch while dashing, shinesparking or screw attacking bursts it; a bomb's
 /// blast breaks it past its sound, a power bomb's from its first step.
@@ -218,18 +241,18 @@ const BOMB_BLOCKS: Row<Family, Start> = Row {
         when: Starter::Moving(AT_SPEED_OR_SCREWING),
         act: BURSTS,
     },
-    hits: &[
+    hits: Cow::Borrowed(&[
         HitRule {
-            by: &[HitBy::Bomb],
+            by: BOMB,
             on: Bodies::Either,
             act: BREAKS_QUIETLY,
         },
         HitRule {
-            by: &[HitBy::PowerBomb],
+            by: POWER_BOMB,
             on: Bodies::Either,
             act: BREAKS,
         },
-    ],
+    ]),
 };
 
 /// `CrumbleBlocks`: a move down breaks it; `BombsReveal`: a bomb's blast on one that is a block
@@ -240,40 +263,40 @@ const CRUMBLE_BLOCKS: Row<Family, Start> = Row {
         when: Starter::Way(Way::Move(Heading::Down)),
         act: BREAKS,
     },
-    hits: &[HitRule {
-        by: &[HitBy::Bomb],
+    hits: Cow::Borrowed(&[HitRule {
+        by: BOMB,
         on: Bodies::BlockOnly,
         act: REVEALS,
-    }],
+    }]),
 };
 
 /// `PowerBombBlocks`: a power bomb's blast breaks it, a bomb's reveals it.
 const POWER_BOMB_BLOCKS: Row<Family, Start> = Row {
     member: Family::PowerBomb,
     touch: TouchRule::ByBody,
-    hits: &[
+    hits: Cow::Borrowed(&[
         HitRule {
-            by: &[HitBy::PowerBomb],
+            by: POWER_BOMB,
             on: Bodies::Either,
             act: BREAKS,
         },
         HitRule {
-            by: &[HitBy::Bomb],
+            by: BOMB,
             on: Bodies::Either,
             act: REVEALS,
         },
-    ],
+    ]),
 };
 
 /// `ShotBlocks`: any weapon or the grapple breaks it.
 const SHOT_BLOCKS: Row<Family, Start> = Row {
     member: Family::Shot,
     touch: TouchRule::ByBody,
-    hits: &[HitRule {
+    hits: Cow::Borrowed(&[HitRule {
         by: EVERY_HIT,
         on: Bodies::Either,
         act: BREAKS,
-    }],
+    }]),
 };
 
 /// `SpeedBlocks`: her touch while dashing or shinesparking shatters it; `BombsReveal`: a bomb's
@@ -284,29 +307,29 @@ const SPEED_BLOCKS: Row<Family, Start> = Row {
         when: Starter::Moving(AT_SPEED),
         act: SHATTERS,
     },
-    hits: &[HitRule {
-        by: &[HitBy::Bomb],
+    hits: Cow::Borrowed(&[HitRule {
+        by: BOMB,
         on: Bodies::BlockOnly,
         act: REVEALS,
-    }],
+    }]),
 };
 
 /// `SuperMissileBlocks`: a super missile breaks it, a bomb's blast reveals it.
 const SUPER_MISSILE_BLOCKS: Row<Family, Start> = Row {
     member: Family::SuperMissile,
     touch: TouchRule::ByBody,
-    hits: &[
+    hits: Cow::Borrowed(&[
         HitRule {
-            by: &[HitBy::SuperMissile],
+            by: SUPER_MISSILE,
             on: Bodies::Either,
             act: BREAKS,
         },
         HitRule {
-            by: &[HitBy::Bomb],
+            by: BOMB,
             on: Bodies::Either,
             act: REVEALS,
         },
-    ],
+    ]),
 };
 
 /// `BlocksMarkedNothing`, met as bomb blocks: every touch and every hit holds a place.
@@ -316,11 +339,11 @@ const NOTHING_AS_BOMB: Row<MetAs, HoldUntilRun> = Row {
         when: Starter::Any,
         act: HoldUntilRun,
     },
-    hits: &[HitRule {
+    hits: Cow::Borrowed(&[HitRule {
         by: EVERY_HIT,
         on: Bodies::Either,
         act: HoldUntilRun,
-    }],
+    }]),
 };
 
 /// `BlocksMarkedNothing`, met as crumble blocks: every touch holds a place; a blast holds one on
@@ -331,22 +354,22 @@ const NOTHING_AS_CRUMBLE: Row<MetAs, HoldUntilRun> = Row {
         when: Starter::Any,
         act: HoldUntilRun,
     },
-    hits: &[HitRule {
+    hits: Cow::Borrowed(&[HitRule {
         by: BLASTS,
         on: Bodies::BlockOnly,
         act: HoldUntilRun,
-    }],
+    }]),
 };
 
 /// `BlocksMarkedNothing`, met as shot blocks: she meets it by its body; every hit holds a place.
 const NOTHING_AS_SHOT: Row<MetAs, HoldUntilRun> = Row {
     member: MetAs::Shot,
     touch: TouchRule::ByBody,
-    hits: &[HitRule {
+    hits: Cow::Borrowed(&[HitRule {
         by: EVERY_HIT,
         on: Bodies::Either,
         act: HoldUntilRun,
-    }],
+    }]),
 };
 
 impl<K, A: Copy> Row<K, A> {
@@ -457,7 +480,10 @@ mod tests {
     use super::*;
 
     /// Each member of `K` is named by exactly one of `rows`; a failure names the member.
-    fn names_every_member_once<K: Enum + Debug + PartialEq, A>(table: &str, rows: &[Row<K, A>]) {
+    fn names_every_member_once<K: Enum + Debug + PartialEq, A: Clone>(
+        table: &str,
+        rows: &[Row<K, A>],
+    ) {
         for (member, ()) in EnumMap::<K, ()>::from_fn(|_| ()) {
             let count = rows.iter().filter(|row| row.member == member).count();
             assert_eq!(count, 1, "{table}: {member:?} is named by {count} rows");

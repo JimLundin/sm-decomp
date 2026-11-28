@@ -15,10 +15,10 @@ use types::{
     ScreenKind, Script, Set, Way,
 };
 use world_blocks::{
-    Answer, Becomes, CATALOGUE, CellKind, Frames, Grid, Inside, Mark, Meeting, OtherMetAs,
-    PatternCell, Place, Placement, Places, ReactingBody, Reaction, ReactionName, Report, Request,
-    Rules, Run, Running, ScreenChange, ScrollReaction, SoundRequest, StandIn, State, Step, Tile,
-    Touched,
+    Answer, Becomes, Bodies, CATALOGUE, CellKind, Change, FirstStep, Frames, Grid, HitRule,
+    HoldUntilRun, Inside, Mark, Meeting, OtherMetAs, PatternCell, Place, Placement, Places,
+    ReactingBody, Reaction, ReactionName, Report, Request, Row, Rules, Run, Running, ScreenChange,
+    ScrollReaction, SoundRequest, StandIn, Start, Starter, State, Step, Tile, TouchRule, Touched,
 };
 
 /// A look's picture is written in hex.
@@ -87,9 +87,81 @@ struct Vector {
     id: String,
     source: String,
     entries: Vec<String>,
+    rules: Option<RulesRow>,
     before: Before,
     frame: Option<FrameRow>,
     after: After,
+}
+
+/// The rows of the reference rules a vector overrides: a row it doesn't name is the reference
+/// one.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RulesRow {
+    bomb: Option<RuleRow>,
+    crumble: Option<RuleRow>,
+    power_bomb: Option<RuleRow>,
+    shot: Option<RuleRow>,
+    speed: Option<RuleRow>,
+    super_missile: Option<RuleRow>,
+    marked_nothing: Option<MarkedNothingRows>,
+}
+
+/// The rows for the cells marked `Nothing` a vector overrides, by the family they are met as.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MarkedNothingRows {
+    bomb: Option<RuleRow>,
+    crumble: Option<RuleRow>,
+    shot: Option<RuleRow>,
+}
+
+/// One row's override: a field it doesn't give is the reference one, and one it gives replaces
+/// that field whole.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RuleRow {
+    touch: Option<RuleTouch>,
+    hits: Option<Vec<RuleHit>>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum RuleTouch {
+    ByBody(ByBody),
+    Reacts(RuleReacts),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RuleReacts {
+    when: RuleWhen,
+    start: Option<RuleStart>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum RuleWhen {
+    /// `"Any"`, or a way.
+    Named(String),
+    /// A list of motions.
+    Motions(Vec<String>),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RuleHit {
+    by: Vec<String>,
+    on: String,
+    start: Option<RuleStart>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RuleStart {
+    script: String,
+    from: String,
+    change: String,
 }
 
 #[derive(Deserialize)]
@@ -253,6 +325,19 @@ impl<'de> Deserialize<'de> for True {
     }
 }
 
+/// A touch that is always `"ByBody"`: a reader refuses any other word.
+struct ByBody;
+
+impl<'de> Deserialize<'de> for ByBody {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        if String::deserialize(deserializer)? == "ByBody" {
+            Ok(Self)
+        } else {
+            Err(D::Error::custom("a touch given as a word is \"ByBody\""))
+        }
+    }
+}
+
 /// The vector file, refusing a duplicate vector id.
 fn parse() -> VectorFile {
     let file: VectorFile = toml::from_str(&vector_file::read("world-blocks").unwrap())
@@ -384,6 +469,40 @@ fn hit_by(name: &str) -> HitBy {
     }
 }
 
+fn motion(name: &str) -> Motion {
+    match name {
+        "Dashing" => Motion::Dashing,
+        "Shinesparking" => Motion::Shinesparking,
+        "ScrewAttacking" => Motion::ScrewAttacking,
+        other => panic!("unknown motion {other}"),
+    }
+}
+
+fn first_step(name: &str) -> FirstStep {
+    match name {
+        "First" => FirstStep::First,
+        "PastSound" => FirstStep::PastLeadingSound,
+        other => panic!("unknown from {other}"),
+    }
+}
+
+fn change(name: &str) -> Change {
+    match name {
+        "Plain" => Change::StopsReacting,
+        "Air" => Change::BecomesAir,
+        "AsItIs" => Change::LeftAsItIs,
+        other => panic!("unknown change {other}"),
+    }
+}
+
+fn bodies(name: &str) -> Bodies {
+    match name {
+        "Both" => Bodies::Either,
+        "Block" => Bodies::BlockOnly,
+        other => panic!("unknown on {other}"),
+    }
+}
+
 fn answer(name: &str) -> Answer {
     match name {
         "Air" => Answer::Air,
@@ -485,6 +604,104 @@ fn reactions(file: &VectorFile) -> Reactions {
             (name.clone(), Arc::new(reaction))
         })
         .collect()
+}
+
+// The rules.
+
+/// A family's act: the start its row gives, which every touch that reacts and every hit of the
+/// row names.
+fn family_act(start: Option<&RuleStart>) -> Start {
+    let start = start.expect("a family's touch and hits each give a start");
+    Start {
+        script: script(&start.script),
+        from: first_step(&start.from),
+        change: change(&start.change),
+    }
+}
+
+/// The act of a row for the cells marked `Nothing`, which is always a place held until the run:
+/// a start given there is refused.
+fn marked_nothing_act(start: Option<&RuleStart>) -> HoldUntilRun {
+    assert!(start.is_none(), "a row of marked_nothing has no start");
+    HoldUntilRun
+}
+
+fn starter(when: &RuleWhen) -> Starter {
+    match when {
+        RuleWhen::Named(name) if name == "Any" => Starter::Any,
+        RuleWhen::Named(name) => Starter::Way(way(name)),
+        RuleWhen::Motions(names) => {
+            Starter::Moving(names.iter().map(|name| motion(name)).collect())
+        }
+    }
+}
+
+fn touch_rule<A>(touch: &RuleTouch, act: impl Fn(Option<&RuleStart>) -> A) -> TouchRule<A> {
+    match touch {
+        RuleTouch::ByBody(ByBody) => TouchRule::ByBody,
+        RuleTouch::Reacts(reacts) => TouchRule::Reacts {
+            when: starter(&reacts.when),
+            act: act(reacts.start.as_ref()),
+        },
+    }
+}
+
+/// `row` with the fields `given` gives replaced whole, each act read by `act`.
+fn adjust<K, A: Clone>(
+    row: &mut Row<K, A>,
+    given: Option<&RuleRow>,
+    act: impl Fn(Option<&RuleStart>) -> A,
+) {
+    let Some(given) = given else {
+        return;
+    };
+    if let Some(touch) = &given.touch {
+        row.touch = touch_rule(touch, &act);
+    }
+    if let Some(hits) = &given.hits {
+        row.hits = hits
+            .iter()
+            .map(|hit| HitRule {
+                by: hit.by.iter().map(|by| hit_by(by)).collect(),
+                on: bodies(&hit.on),
+                act: act(hit.start.as_ref()),
+            })
+            .collect();
+    }
+}
+
+/// The rules a vector runs: the reference rows, with the rows its `rules` table gives changed.
+fn rules(given: Option<&RulesRow>) -> Rules {
+    let mut rules = Rules::default();
+    let Some(given) = given else {
+        return rules;
+    };
+    let families = [
+        (Family::Bomb, &given.bomb),
+        (Family::Crumble, &given.crumble),
+        (Family::PowerBomb, &given.power_bomb),
+        (Family::Shot, &given.shot),
+        (Family::Speed, &given.speed),
+        (Family::SuperMissile, &given.super_missile),
+    ];
+    for (family, row) in families {
+        adjust(&mut rules.families[family], row.as_ref(), family_act);
+    }
+    if let Some(nothing) = &given.marked_nothing {
+        let met_as = [
+            (MetAs::Bomb, &nothing.bomb),
+            (MetAs::Crumble, &nothing.crumble),
+            (MetAs::Shot, &nothing.shot),
+        ];
+        for (met_as, row) in met_as {
+            adjust(
+                &mut rules.marked_nothing[met_as],
+                row.as_ref(),
+                marked_nothing_act,
+            );
+        }
+    }
+    rules
 }
 
 // The state.
@@ -802,7 +1019,6 @@ fn known_entry(name: &str) -> bool {
 #[test]
 fn every_vector_passes() {
     let file = parse();
-    let rules = Rules::reference();
     let reactions = reactions(&file);
     let mut failures = Vec::new();
     for vector in &file.vector {
@@ -814,7 +1030,7 @@ fn every_vector_passes() {
         for entry in &vector.entries {
             assert!(known_entry(entry), "{}: unknown entry {entry}", vector.id);
         }
-        let differences = check(&rules, &reactions, vector);
+        let differences = check(&rules(vector.rules.as_ref()), &reactions, vector);
         if !differences.is_empty() {
             failures.push(format!("{}\n{}", vector.id, differences.join("\n")));
         }

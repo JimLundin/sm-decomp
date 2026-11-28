@@ -9,7 +9,7 @@
 //! (`TheScriptsRun`).
 //!
 //! A caller holds the `State`. When a room starts it calls `State::start_room` with the room's
-//! placements; each frame it calls `State::step` with `Rules::reference()` (or adjusted rules),
+//! placements; each frame it calls `State::step` with `Rules::default()` (or adjusted rules),
 //! the requests in the frame's order (each cell met as `Request::Meets`, with its `Meeting`: she
 //! inside it, her touch, or a hit), how she moves and whether the run runs or is paused, and
 //! reads the `Report` and the state's screens back.
@@ -34,6 +34,6 @@ pub use reactions::{
 };
 pub use report::Report;
 pub use rules::{
-    Bodies, Change, FirstStep, HitRule, HoldUntilRun, Row, Rules, Start, Starter, TouchRule,
+    Bodies, Change, FirstStep, HitRule, HoldUntilRun, List, Row, Rules, Start, Starter, TouchRule,
 };
 pub use state::State;

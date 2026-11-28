@@ -170,15 +170,17 @@ pub const CATALOGUE: &[Behaviour] = &[
         summary: "a cell marked `Nothing` reacts to nothing, but what would ask a block of its \
                   family to react still takes a place until the run, and a touch of one passes \
                   through; a cell marked `Inert` takes none; a cell marked `Other` is its part's, \
-                  but for the place its mark may hold when she is inside it, and for a blast on \
-                  one met as crumble blocks.",
+                  but for the place its mark may hold when she is inside it, and for the hits of \
+                  the row for cells marked `Nothing` met as crumble blocks, which govern one met \
+                  as them (at the reference rows, a blast on a block).",
         kind: Kind::Quirk,
         switch: Switch::Parameter,
         checked: Checked::ByVectors,
     },
     Behaviour {
         id: BehaviourId::FullPlacesLetHerThrough,
-        summary: "with every place taken, a reacting block lets her through when she touches it.",
+        summary: "with every place taken, a cell whose row's touches ask it to react lets her \
+                  through when she touches it.",
         kind: Kind::Quirk,
         switch: Switch::Fixed,
         checked: Checked::ByVectors,
