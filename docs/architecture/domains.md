@@ -207,8 +207,8 @@ palette, priority, flips), the background's counterpart of a sprite's `SpriteAtt
 message box show on.
 
 `exact::tilemap::TileQueue` is the encoder for the VRAM write queue. The overlay's rows are one
-upload read from the HUD's buffer. Each caller writes where the original queued, so the queue
-keeps the original's order.
+upload read from the HUD's buffer. The order of the queue and what its capacity drops are
+behaviour that world_blocks' spec gives; the encoder lays out each entry.
 
 A line of blocks the camera brings into view is a `game::intent::LayerExposure`: the layer, a
 column (16 blocks down) or a row (17 across), its first block in the layer's level and the
