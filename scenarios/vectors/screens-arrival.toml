@@ -3,27 +3,255 @@
 # Format
 # - Each [[vector]] is one frame of the arrival, from its state as the frame begins to its state
 #   as the frame ends: id; source ("recorded" or "constructed"); entries (the spec's behaviours it
-#   exercises); rules (optional); before; inputs (optional); after; output (optional);
+#   exercises); rules (optional); before, or begins; inputs (optional); after; output (optional);
 #   continues (optional), the id of the vector whose after is this one's before, the next frame.
 # - rules (optional): the reference rules this vector overrides: rhythm, frames (PictureBrightens's
 #   d). A vector without rules runs the reference one: rhythm 1.
 # - before and after: stage, "Preparing", "FadingIn" or "Playing"; level, 0 to 15; screen,
-#   "Blanked" or "Shown"; count, the fade's count in frames (spec §1.1).
+#   "Blanked" or "Shown"; count, the fade's count in frames (spec §1.1); bar (optional), the
+#   status bar's wait, "NotBegun", "Pausing" or "Up", absent meaning "Up"; paused, with bar =
+#   "Pausing" only, the frames of the pause so far, 1 to 20.
+# - begins (in place of before, ANewGameBegins only): the flight hands on this frame, with the
+#   brightness it leaves: level, 0 to 15; screen, "Blanked" or "Shown"; and the goal colours it
+#   leaves, inputs' colours (all 0000 where inputs has none). There is no arrival State before
+#   it.
 # - inputs (optional; absent means the preparation is not done): start_ready, bool; arrival_x, her x
 #   across the start room, 16-bit px in hex; suit, her suit's sixteen colours, in order;
 #   colours, the screen's goal colours, given as default = { goal } for every colour not listed
-#   and at = [{ index, goal }] for the listed ones. Colours are 15-bit, in hex. The colours as
-#   they stand are not an input: the arrival sets every one of them.
+#   and at = [{ index, goal }] for the listed ones; pause_begins (optional, absent false), bool,
+#   the first frame of the start's last music pause; own (optional), the start's own sixteen
+#   goal colours for her block, in order; start (begins only), the start: place = [x, y] and
+#   view = [x, y], 16-bit px in hex, and station, a number. Colours are 15-bit, in hex. The
+#   colours as they stand are not an input: the arrival sets every one of them.
 # - output (optional; absent means none but the brightness, which is after's level and screen):
 #   arrives = [x, y], her place as she arrives, 16-bit px in hex, standing still and facing the
 #   screen; pad = [x, y], the place the arrival hands the pad (boss-ceres-ridley PadPlaced);
-#   map_shown, bool; play_begins, bool;
+#   map_shown, bool; play_begins, bool; status_bar_up (absent false), bool, the status bar goes
+#   up this frame;
 #   colours (only where inputs has colours): now = [{ index, now }] for the listed colours and
 #   others = "goal" or "kept", what every colour not listed shows now; goal = "kept", the goal
-#   colours as they were.
-# - Positions and colours are invented: no start's x and no colour is the game's. The recorded
-#   cases (named by row and frame elsewhere) keep the stage, the brightness and
-#   the count as recorded and move her x to an invented place.
+#   colours as they were; goal_at = [{ index, goal }], the listed goal colours now, every goal
+#   colour not listed kept;
+#   start (begins only), the new game's start: place = [x, y], her place; view = [x, y], the
+#   view's place; remembers = [x, y], her place as the camera remembers it, with no fraction;
+#   station; goal = "kept", every goal colour as the flight handed it on (inputs' colours, or all
+#   0000 where inputs has none); status_bar = "not up".
+# - Positions, stations and colours are invented: no start's place, view or station and no
+#   colour is the game's. The recorded cases (named by row and frame elsewhere) keep the stage,
+#   the brightness, the count and the status bar's wait as recorded and move her place, the view
+#   and the station to invented ones.
+
+# The new game begins as the flight hands on.
+
+[[vector]]
+id = "R-begins"
+source = "recorded"
+entries = ["ANewGameBegins"]
+begins = { level = 0, screen = "Blanked" }
+inputs = { start_ready = false, arrival_x = "0140", start = { place = ["0140", "0058"], view = ["0020", "0000"], station = 3 } }
+after = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "NotBegun" }
+output = { start = { place = ["0140", "0058"], view = ["0020", "0000"], remembers = ["0140", "0058"], station = 3, goal = "kept", status_bar = "not up" } }
+
+[[vector]]
+id = "C-begins-lit"
+source = "constructed"
+entries = ["ANewGameBegins"]
+begins = { level = 9, screen = "Shown" }
+inputs = { start_ready = false, arrival_x = "FFF0", start = { place = ["FFF0", "0100"], view = ["0F00", "0200"], station = 7 } }
+after = { stage = "Preparing", level = 9, screen = "Shown", count = 0, bar = "NotBegun" }
+output = { start = { place = ["FFF0", "0100"], view = ["0F00", "0200"], remembers = ["FFF0", "0100"], station = 7, goal = "kept", status_bar = "not up" } }
+
+[[vector]]
+id = "C-begins-edge"
+source = "constructed"
+entries = ["ANewGameBegins"]
+begins = { level = 15, screen = "Blanked" }
+inputs = { start_ready = false, arrival_x = "0000", start = { place = ["0000", "FFFF"], view = ["FFFF", "0000"], station = 0 } }
+after = { stage = "Preparing", level = 15, screen = "Blanked", count = 0, bar = "NotBegun" }
+output = { start = { place = ["0000", "FFFF"], view = ["FFFF", "0000"], remembers = ["0000", "FFFF"], station = 0, goal = "kept", status_bar = "not up" } }
+
+[[vector]]
+id = "C-begins-goal"
+source = "constructed"
+entries = ["ANewGameBegins"]
+begins = { level = 0, screen = "Blanked" }
+after = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "NotBegun" }
+
+[vector.inputs]
+start_ready = false
+arrival_x = "0140"
+start = { place = ["0140", "0058"], view = ["0020", "0000"], station = 3 }
+
+[vector.inputs.colours]
+default = { goal = "1CE7" }
+at = [
+    { index = 0, goal = "7C00" },
+    { index = 192, goal = "03E0" },
+    { index = 255, goal = "7FFF" },
+]
+
+[vector.output]
+start = { place = ["0140", "0058"], view = ["0020", "0000"], remembers = ["0140", "0058"], station = 3, goal = "kept", status_bar = "not up" }
+goal_at = [
+    { index = 0, goal = "7C00" },
+    { index = 1, goal = "1CE7" },
+    { index = 192, goal = "03E0" },
+    { index = 255, goal = "7FFF" },
+]
+
+# The status bar goes up in the dark, after the music's pause.
+
+[[vector]]
+id = "R-before-pause"
+source = "recorded"
+entries = ["TheStatusBarGoesUp", "StartsInTheDark"]
+before = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "NotBegun" }
+inputs = { start_ready = false, arrival_x = "0140", pause_begins = false }
+after = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "NotBegun" }
+
+[[vector]]
+id = "R-pause-begins"
+source = "recorded"
+entries = ["TheStatusBarGoesUp", "StartsInTheDark"]
+before = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "NotBegun" }
+inputs = { start_ready = false, arrival_x = "0140", pause_begins = true }
+after = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "Pausing", paused = 1 }
+
+[[vector]]
+id = "C-pause-begins-lit"
+source = "constructed"
+entries = ["TheStatusBarGoesUp", "StartsInTheDark"]
+before = { stage = "Preparing", level = 6, screen = "Shown", count = 4, bar = "NotBegun" }
+inputs = { start_ready = false, arrival_x = "0038", pause_begins = true }
+after = { stage = "Preparing", level = 6, screen = "Shown", count = 4, bar = "Pausing", paused = 1 }
+
+[[vector]]
+id = "R-pausing"
+source = "recorded"
+entries = ["TheStatusBarGoesUp", "StartsInTheDark"]
+before = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "Pausing", paused = 7 }
+inputs = { start_ready = false, arrival_x = "0140" }
+after = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "Pausing", paused = 8 }
+
+[[vector]]
+id = "R-pause-last"
+source = "recorded"
+entries = ["TheStatusBarGoesUp", "StartsInTheDark"]
+before = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "Pausing", paused = 19 }
+inputs = { start_ready = false, arrival_x = "0140" }
+after = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "Pausing", paused = 20 }
+
+[[vector]]
+id = "C-pause-again"
+source = "constructed"
+entries = ["TheStatusBarGoesUp"]
+before = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "Pausing", paused = 5 }
+inputs = { start_ready = false, arrival_x = "0140", pause_begins = true }
+after = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "Pausing", paused = 6 }
+
+[[vector]]
+id = "C-up-pause"
+source = "constructed"
+entries = ["TheStatusBarGoesUp"]
+before = { stage = "Preparing", level = 0, screen = "Blanked", count = 1 }
+inputs = { start_ready = false, arrival_x = "0140", pause_begins = true }
+after = { stage = "Preparing", level = 0, screen = "Blanked", count = 1 }
+
+[[vector]]
+id = "R-bar-up"
+source = "recorded"
+entries = ["TheStatusBarGoesUp", "StartsInTheDark"]
+before = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "Pausing", paused = 20 }
+after = { stage = "Preparing", level = 0, screen = "Blanked", count = 1, bar = "Up" }
+continues = "R-pause-last"
+
+[vector.inputs]
+start_ready = false
+arrival_x = "0140"
+own = ["0000", "0421", "0842", "0C63", "1084", "14A5", "18C6", "1CE7", "2108", "2529", "294A", "2D6B", "318C", "35AD", "39CE", "3DEF"]
+
+[vector.inputs.colours]
+default = { goal = "0000" }
+at = [
+    { index = 0, goal = "7C00" },
+    { index = 191, goal = "0C1D" },
+    { index = 192, goal = "5555" },
+    { index = 207, goal = "5555" },
+    { index = 208, goal = "5294" },
+]
+
+[vector.output]
+status_bar_up = true
+goal_at = [
+    { index = 0, goal = "7C00" },
+    { index = 191, goal = "0C1D" },
+    { index = 192, goal = "0000" },
+    { index = 193, goal = "0421" },
+    { index = 194, goal = "0842" },
+    { index = 195, goal = "0C63" },
+    { index = 196, goal = "1084" },
+    { index = 197, goal = "14A5" },
+    { index = 198, goal = "18C6" },
+    { index = 199, goal = "1CE7" },
+    { index = 200, goal = "2108" },
+    { index = 201, goal = "2529" },
+    { index = 202, goal = "294A" },
+    { index = 203, goal = "2D6B" },
+    { index = 204, goal = "318C" },
+    { index = 205, goal = "35AD" },
+    { index = 206, goal = "39CE" },
+    { index = 207, goal = "3DEF" },
+    { index = 208, goal = "5294" },
+]
+
+[[vector]]
+id = "C-bar-up-colours"
+source = "constructed"
+entries = ["TheStatusBarGoesUp", "StartsInTheDark", "PictureBrightens"]
+rules = { rhythm = 3 }
+before = { stage = "Preparing", level = 3, screen = "Shown", count = 7, bar = "Pausing", paused = 20 }
+after = { stage = "Preparing", level = 3, screen = "Shown", count = 3, bar = "Up" }
+
+[vector.inputs]
+start_ready = false
+arrival_x = "0140"
+pause_begins = true
+own = ["7FFF", "7FFE", "7FFD", "7FFC", "7FFB", "7FFA", "7FF9", "7FF8", "0007", "0006", "0005", "0004", "0003", "0002", "0001", "0000"]
+
+[vector.inputs.colours]
+default = { goal = "2108" }
+at = [
+    { index = 176, goal = "1234" },
+    { index = 192, goal = "4321" },
+    { index = 200, goal = "0000" },
+    { index = 223, goal = "3DEF" },
+]
+
+[vector.output]
+status_bar_up = true
+goal_at = [
+    { index = 0, goal = "2108" },
+    { index = 176, goal = "1234" },
+    { index = 191, goal = "2108" },
+    { index = 192, goal = "7FFF" },
+    { index = 193, goal = "7FFE" },
+    { index = 194, goal = "7FFD" },
+    { index = 195, goal = "7FFC" },
+    { index = 196, goal = "7FFB" },
+    { index = 197, goal = "7FFA" },
+    { index = 198, goal = "7FF9" },
+    { index = 199, goal = "7FF8" },
+    { index = 200, goal = "0007" },
+    { index = 201, goal = "0006" },
+    { index = 202, goal = "0005" },
+    { index = 203, goal = "0004" },
+    { index = 204, goal = "0003" },
+    { index = 205, goal = "0002" },
+    { index = 206, goal = "0001" },
+    { index = 207, goal = "0000" },
+    { index = 208, goal = "2108" },
+    { index = 223, goal = "3DEF" },
+]
 
 # The preparation: the screen dark while the start is made ready.
 
