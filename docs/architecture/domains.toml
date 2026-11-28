@@ -119,6 +119,9 @@ name = "world-shaft-entry"
 [[model]]
 name = "game-sprite-budget"
 
+[[model]]
+name = "world-palette-effects"
+
 # Wave 0
 
 [[domain]]
@@ -403,6 +406,7 @@ name = "Room ambience"
 area = "world"
 wave = 3
 rounds = 3
+model = "world-palette-effects"
 
 [[domain]]
 id = "P2"

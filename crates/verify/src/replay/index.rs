@@ -74,6 +74,8 @@ pub enum Responsibility {
     AudioSender,
     /// Complete live health, including fractional energy and pending periodic loss.
     Health,
+    /// The colour effects' places and the colours they write.
+    ColourEffects,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -218,6 +220,8 @@ pub enum InputProvider {
     DiscoveryInputs,
     /// Receiving T1 work opening and byte progress.
     LandingSiteTiming,
+    /// The flight's recorded finished frames, with its scene's own colour effect requests.
+    FlightFinishedFrames,
     /// Locked current Movement stimuli and early mini-map premises.
     EarlyMapInputs,
     /// Independent scoped actor query/delivery, current equipment and active close.

@@ -9,6 +9,7 @@ mod blackout;
 mod borrowed;
 mod camera;
 mod ceres;
+mod colour_effects;
 mod compare;
 mod connected;
 mod departure;

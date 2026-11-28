@@ -4,13 +4,14 @@ use canonical::{
     Canonical,
     model::{Model, Pinned},
 };
-use data::assets::zebes::{Effect, Zebes};
-use screens_zebes::{
-    ColourEffectRequest, FrameAdvance, FrameReport, Handoff, RestoreFullEnergy, Rules,
-};
-use types::zebes::{ColourEffectRef, SubtitleChoice, ZebesStage, ZebesState};
+use data::assets::zebes::Zebes;
+use screens_zebes::{ColourEffectRequest, FrameAdvance, FrameReport, Handoff, RestoreFullEnergy};
+use types::colour_effects::ColourEffectsState;
+use types::zebes::{SubtitleChoice, ZebesStage, ZebesState};
+use world_palette_effects::Request;
 
 use crate::intent::SpriteDraw;
+use crate::state::owned::ColourEffectsPin;
 use crate::state::video::{Colour, NmiBatch, Oam};
 use types::Pair;
 use types::sprite_budget::Placing;
@@ -53,47 +54,30 @@ impl Flow {
     }
 }
 
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
-struct ColourTurn {
-    effect: u16,
-    sample: u16,
-    remaining: u16,
+/// The rules of the flight's scene and of the colour effects it requests.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rules {
+    /// The flight's scene.
+    pub scene: screens_zebes::Rules,
+    /// The colour effects.
+    pub effects: world_palette_effects::Rules,
 }
 
-impl ColourTurn {
-    const fn starts(effect: ColourEffectRef) -> Self {
-        Self {
-            effect: effect.0,
-            sample: 0,
-            remaining: 0,
-        }
-    }
+impl Rules {
+    /// The original game's settings.
+    pub const REFERENCE: Self = Self {
+        scene: screens_zebes::Rules::REFERENCE,
+        effects: world_palette_effects::Rules::REFERENCE,
+    };
+}
 
-    fn advance(&mut self, effect: &Effect, palette: &mut [Colour; 256]) -> Result<bool, Fault> {
-        if self.remaining == 0 {
-            if usize::from(self.sample) == effect.samples.len() {
-                if !effect.repeats {
-                    return Ok(false);
-                }
-                self.sample = 0;
-            }
-            let sample = effect
-                .samples
-                .get(usize::from(self.sample))
-                .ok_or(Fault::ColourEffect)?;
-            let end = effect.first.saturating_add(sample.colours.len());
-            let row = palette
-                .get_mut(effect.first..end)
-                .ok_or(Fault::ColourEffect)?;
-            for (slot, &colour) in row.iter_mut().zip(&sample.colours) {
-                *slot = Colour(colour);
-            }
-            self.remaining = sample.frames.get();
-            self.sample = self.sample.saturating_add(1);
-        }
-        self.remaining = self.remaining.saturating_sub(1);
-        Ok(true)
-    }
+/// The colours the flight receives: the screen's palette and the colour effects running on it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Colours {
+    /// The published palette.
+    pub palette: [Colour; types::PALETTE_SLOTS],
+    /// The colour effects' places.
+    pub effects: ColourEffectsState,
 }
 
 /// Complete carried scene, colour effects, drawing and receiving owners through the hand-off.
@@ -114,7 +98,8 @@ pub struct State {
     /// The current sprite buffer.
     pub oam: Oam,
     japanese_subtitles: bool,
-    active: [Option<ColourTurn>; 2],
+    /// The colour effects' complete State: the places of the running effects.
+    pub effects: Model<ColourEffectsPin>,
 }
 
 /// Fresh scene and consumer outputs for one cut.
@@ -148,8 +133,10 @@ pub enum Fault {
     Sprite,
     /// The sprite budget can't place a picture.
     Sprites(crate::production::sprite_budget::Refusal),
-    /// A requested palette effect is missing or has no usable next sample.
-    ColourEffect,
+    /// The colour effects refused the cut's requests or their State.
+    ColourEffect(world_palette_effects::Unsupported),
+    /// The palette holds a word that is not a colour.
+    Palette,
     /// The flight cannot start with this loading context.
     Destination(LoadDestination),
     /// The scene's references or inherited state do not match the admitted recipe.
@@ -159,17 +146,19 @@ pub enum Fault {
 }
 
 impl State {
-    /// Accept the station's blank hand-off, carrying energy and colours unchanged.
+    /// Accept the station's blank hand-off, carrying energy, colours and the running colour
+    /// effects unchanged.
     #[must_use]
     pub fn start(
         finished: u16,
         health: samus_health::State,
         maximum: u16,
-        palette: [Colour; 256],
+        colours: Colours,
         oam: Oam,
         subtitles: SubtitleChoice,
         destination: LoadDestination,
     ) -> Self {
+        let Colours { palette, effects } = colours;
         Self {
             scene: Model(ZebesState::pending()),
             flow: Flow::Flight(destination),
@@ -179,7 +168,7 @@ impl State {
             palette,
             oam,
             japanese_subtitles: subtitles == SubtitleChoice::WithJapanese,
-            active: [None, None],
+            effects: Model(effects),
         }
     }
 
@@ -198,13 +187,19 @@ impl State {
         {
             return Err(Fault::State);
         }
-        for turn in self.active.iter().flatten() {
-            let effect = effect(content, ColourEffectRef(turn.effect))?;
-            if usize::from(turn.sample) > effect.samples.len() {
-                return Err(Fault::ColourEffect);
-            }
-        }
-        Ok(())
+        // A cut with no requests and no finished frame changes nothing; the model checks the
+        // carried State whole before it would. No request reads the rules.
+        let mut effects = self.effects.0.clone();
+        let mut palette = self.clean_palette()?;
+        world_palette_effects::play_cut(
+            &mut effects,
+            &content.effects,
+            world_palette_effects::Rules::REFERENCE,
+            &[],
+            0,
+            &mut palette,
+        )
+        .map_err(Fault::ColourEffect)
     }
 
     /// Advance the scheduled flight and publish the model, palette, sprite and hand-off outputs.
@@ -228,10 +223,16 @@ impl State {
         } else {
             SubtitleChoice::EnglishOnly
         };
-        let scene = screens_zebes::step(&mut self.scene.0, &content.scene, rules, subtitles, cut);
+        let scene = screens_zebes::step(
+            &mut self.scene.0,
+            &content.scene,
+            rules.scene,
+            subtitles,
+            cut,
+        );
+        self.play_colours(content, rules.effects, scene.requests.colour_effect, cut)?;
         if cut == FrameAdvance::Finished {
             self.finished = self.finished.wrapping_add(1);
-            self.apply_colours(content, scene.requests.colour_effect)?;
             self.draw(content, &scene)?;
         }
         if let Some(Handoff {
@@ -261,35 +262,48 @@ impl State {
         Ok(Output { scene, pages })
     }
 
-    fn apply_colours(
+    /// Hands the cut's colour effect request and finished frame to the colour effects, which
+    /// write the carried palette.
+    fn play_colours(
         &mut self,
         content: &Zebes,
+        rules: world_palette_effects::Rules,
         request: Option<ColourEffectRequest>,
+        cut: FrameAdvance,
     ) -> Result<(), Fault> {
-        let [accent, caption] = &mut self.active;
-        // Only the active effects are replaced. Their first samples apply to the carried palette.
-        if let Some(ColourEffectRequest::ReplaceActive { accent: id, .. }) = request {
-            effect(content, id)?;
-            *accent = Some(ColourTurn::starts(id));
-            *caption = None;
-        }
-        if let Some(
-            ColourEffectRequest::CaptionBrightens(id) | ColourEffectRequest::CaptionDims(id),
-        ) = request
-        {
-            *caption = Some(ColourTurn::starts(id));
-        }
-        for slot in &mut self.active {
-            if let Some(turn) = slot
-                && !turn.advance(
-                    effect(content, ColourEffectRef(turn.effect))?,
-                    &mut self.palette,
-                )?
-            {
-                *slot = None;
+        let requests = match request {
+            Some(ColourEffectRequest::ReplaceActive { accent, .. }) => {
+                vec![Request::StopAll, Request::Start(accent)]
             }
+            Some(
+                ColourEffectRequest::CaptionBrightens(effect)
+                | ColourEffectRequest::CaptionDims(effect),
+            ) => vec![Request::Start(effect)],
+            None => Vec::new(),
+        };
+        let frames = u8::from(cut == FrameAdvance::Finished);
+        let mut palette = self.clean_palette()?;
+        world_palette_effects::play_cut(
+            &mut self.effects.0,
+            &content.effects,
+            rules,
+            &requests,
+            frames,
+            &mut palette,
+        )
+        .map_err(Fault::ColourEffect)?;
+        for (slot, colour) in self.palette.iter_mut().zip(palette.0) {
+            *slot = Colour(colour.bits());
         }
         Ok(())
+    }
+
+    fn clean_palette(&self) -> Result<types::Palette, Fault> {
+        let mut palette = types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]);
+        for (slot, colour) in palette.0.iter_mut().zip(&self.palette) {
+            *slot = types::Colour::new(colour.0).ok_or(Fault::Palette)?;
+        }
+        Ok(palette)
     }
 
     fn draw(&mut self, content: &Zebes, report: &FrameReport) -> Result<(), Fault> {
@@ -333,14 +347,6 @@ impl State {
     }
 }
 
-fn effect(content: &Zebes, id: ColourEffectRef) -> Result<&Effect, Fault> {
-    content
-        .effects
-        .iter()
-        .find(|effect| effect.id == id)
-        .ok_or(Fault::ColourEffect)
-}
-
 impl Pages {
     /// Install the flight's three drawing writes in live VRAM. Shared ship graphics are inherited.
     pub fn install(&self, vram: &mut [u16]) {
@@ -358,12 +364,14 @@ impl Pages {
 
 #[cfg(test)]
 mod tests {
-    use super::{Flow, LoadDestination, State};
+    use super::Rules;
+    use super::{Colours, Flow, LoadDestination, State};
     use crate::state::video::{Colour, Oam};
-    use data::assets::zebes::Zebes;
+    use data::assets::zebes::{EffectContent, Zebes};
     use enum_map::EnumMap;
     use samus_health::{EnergyAmount, EnergyLoss, ProtectionFrames, Warning, WholeEnergy};
-    use screens_zebes::{FrameAdvance, Rules};
+    use screens_zebes::FrameAdvance;
+    use types::colour_effects::ColourEffectsState;
     use types::zebes::{
         CaptionContent, CaptionHolds, ColourEffectRef, DrawingPages, PageRefs, PaletteRef,
         PixelPoint, PlacedPicture, PlanetPictures, SpriteGraphicsRef, SpritePictureRef, StarField,
@@ -417,7 +425,8 @@ mod tests {
             flat_map: Vec::new(),
             zebes_tiles: Vec::new(),
             pictures: Vec::new(),
-            effects: Vec::new(),
+            effects: EffectContent::new(),
+            navigation_light: ColourEffectRef(0),
         }
     }
 
@@ -439,7 +448,10 @@ mod tests {
             0,
             health,
             99,
-            [Colour(0); 256],
+            Colours {
+                palette: [Colour(0); 256],
+                effects: ColourEffectsState::all_free(),
+            },
             Oam::default(),
             SubtitleChoice::EnglishOnly,
             LoadDestination::LandingSite,
@@ -479,7 +491,10 @@ mod tests {
                 0,
                 health,
                 99,
-                [Colour(0); 256],
+                Colours {
+                    palette: [Colour(0); 256],
+                    effects: ColourEffectsState::all_free(),
+                },
                 Oam::default(),
                 SubtitleChoice::EnglishOnly,
                 destination,

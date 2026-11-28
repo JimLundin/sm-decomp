@@ -1,35 +1,15 @@
 //! Imported pages, sprite maps and colour samples for the flight to Zebes.
 
-use std::num::NonZeroU16;
-
 use crate::spritemap::Spritemap;
+pub use types::Colour;
+pub use types::colour_effects::{
+    ColourEffect, ColourSample, EffectContent, EffectEnd, SampleDuration,
+};
 pub use types::zebes::{
     CaptionContent, CaptionHolds, ColourEffectRef, DrawingPages, PageRefs, PaletteRef, PixelPoint,
     PlacedPicture, PlanetPictures, SpriteGraphicsRef, SpritePictureRef, StarField, TileGraphicsRef,
     TileMapRef, ZebesScene,
 };
-
-/// The colours an effect writes for one timed sample.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Sample {
-    /// Finished frames before the next sample.
-    pub frames: NonZeroU16,
-    /// Consecutive BGR555 colours in the effect's palette range.
-    pub colours: Vec<u16>,
-}
-
-/// A resolved palette effect.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Effect {
-    /// Identity used by the scene's requests.
-    pub id: ColourEffectRef,
-    /// First CGRAM colour affected.
-    pub first: usize,
-    /// Consecutive timed palette writes.
-    pub samples: Vec<Sample>,
-    /// Whether the effect loops after its last sample.
-    pub repeats: bool,
-}
 
 /// The flight's scene and the content its consumers resolve.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,6 +26,9 @@ pub struct Zebes {
     pub zebes_tiles: Vec<u16>,
     /// Sprite pictures in compositing order.
     pub pictures: Vec<(SpritePictureRef, Spritemap)>,
-    /// Gunship accent and caption fades.
-    pub effects: Vec<Effect>,
+    /// The colour effects: the gunship's accent, the caption's fades and the station's
+    /// navigation light, by the reference a request names each with.
+    pub effects: EffectContent,
+    /// The station's navigation light, which the explosion scene's light requests will name.
+    pub navigation_light: ColourEffectRef,
 }

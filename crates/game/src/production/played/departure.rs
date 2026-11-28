@@ -105,14 +105,14 @@ pub struct Rules {
     /// Station reveal, breakup and departure rules.
     pub station: screens_explosion::Rules,
     /// Flight, caption and departure rules.
-    pub flight: screens_zebes::Rules,
+    pub flight: zebes::Rules,
 }
 
 impl Rules {
     /// The original game's settings.
     pub const REFERENCE: Self = Self {
         station: screens_explosion::Rules::REFERENCE,
-        flight: screens_zebes::Rules::REFERENCE,
+        flight: zebes::Rules::REFERENCE,
     };
 }
 
@@ -296,7 +296,12 @@ fn from_station(station: &explosion::State) -> zebes::State {
         station.finished,
         station.health.0,
         station.maximum,
-        station.palette,
+        zebes::Colours {
+            palette: station.palette,
+            // Residual for #1015: the station's light still runs in game. The setup's stop comes
+            // before the flight's first advance, so these places are never read.
+            effects: types::colour_effects::ColourEffectsState::all_free(),
+        },
         station.oam,
         if station.japanese_subtitles {
             SubtitleChoice::WithJapanese

@@ -1,5 +1,5 @@
 format = 1
-index_sha256 = "4a89b053cecae7195a1ba115b8e2fff48d675156c1a0957aa75b0146d943f981"
+index_sha256 = "70eda10d3f9259fc6354f00df98e2e80888d791bef58e657e9d18f500aec71c6"
 
 [[case]]
 id = "movement/D-inherited-cut"
@@ -1182,6 +1182,24 @@ replies = 0
 null_cuts = 0
 null_fields = 295
 restorations = 0
+pending_boundaries = 0
+pending_restorations = 0
+
+[[case]]
+id = "colour-effects/flight-to-zebes"
+claim = "behaviour"
+expected = { status = "pass" }
+observation_sha256 = "843d3ca48cbf0032cd05df5778a22aebf92315c1ba7dc1dc85f0558bdb0bb878"
+
+[case.counts]
+cuts = 1119
+fields = 1119
+outputs = 1119
+publications = 0
+replies = 0
+null_cuts = 9
+null_fields = 9
+restorations = 1119
 pending_boundaries = 0
 pending_restorations = 0
 

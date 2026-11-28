@@ -20,6 +20,7 @@ world_quake = { path = "../clean/world_quake" }
 world_intro_rooms = { path = "../clean/world_intro_rooms" }
 world_landing_load = { path = "../clean/world_landing_load" }
 world_shaft_entry = { path = "../clean/world_shaft_entry" }
+world_palette_effects = { path = "../clean/world_palette_effects" }
 interface_hud = { path = "../clean/interface_hud" }
 samus_health = { path = "../clean/samus_health" }
 run_progress = { path = "../clean/run_progress" }

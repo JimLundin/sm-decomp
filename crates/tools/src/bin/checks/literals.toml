@@ -192,11 +192,9 @@
 "struct TextColours" = { "2" = 2, "3" = 2 }
 
 ["crates/game/src/production/played/zebes.rs"]
-"impl ColourTurn::fn advance" = { "256" = 1 }
 "impl Pages::fn install" = { "0x5c00" = 1, "0x6000" = 1 }
 "impl State::fn draw" = { "224" = 2, "32" = 1, "384" = 1, "8" = 1 }
-"impl State::fn start" = { "256" = 1 }
-"struct State" = { "2" = 1, "256" = 1 }
+"struct State" = { "256" = 1 }
 
 ["crates/game/src/production/ridley.rs"]
 "const EYE_FIRST" = { "12" = 1 }
