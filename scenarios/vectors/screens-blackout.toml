@@ -15,7 +15,11 @@
 # whether it drew the locked status bar, hud_energy, hud_frame and
 # hud_finished what the bar read as its energy, frame count and count of
 # finished frames, and hud_held whether it read the elevator holding her.
-# hud_count is the status bar frame count. energy, capacity and language in a
+# ordinary in a before snapshot is what the last ordinary frame left the
+# HUD's carried inputs; hud_carried is what the bar read of them, and
+# hud_events the HUD events it read, none listed meaning none at all.
+# colours in a before snapshot names the colours the last publication left;
+# carried.colours is that name. hud_count is the status bar frame count. energy, capacity and language in a
 # before snapshot are her current energy, her capacity and the chosen
 # language. carried is what the dispatch hands the explosion, its listed fields
 # asserted; its sprites are the published picture's timer pieces.
@@ -172,17 +176,17 @@ after = { phase = "Hold", hold = 9, finished = 6, room_work = 1, random_draws = 
 id = "B-locked-picture"
 source = "constructed"
 entries = ["LockedRoomPass", "PlatformWait"]
-before = { phase = "Fade", light = 9, published_light = 9, finished = 300, hud_count = 43, energy = 31 }
+before = { phase = "Fade", light = 9, published_light = 9, finished = 300, hud_count = 43, energy = 31, ordinary = { capacity = 299, reserve = 57, reserve_automatic = true, missiles = [7, 15], position = [131, 75], room = "Shaft" } }
 takes = ["Begin", "Publish"]
-after = { phase = "Fade", light = 8, published_light = 8, finished = 301, hud_count = 44, room_work = 1, random_draws = 1, play_frames = 1, clock = "Frozen", sprite_order = ["Timer", "Body"], hud_drawn = true, hud_held = true, hud_energy = 31, hud_frame = 43, hud_finished = 300, events = ["ContinueRoom"] }
+after = { phase = "Fade", light = 8, published_light = 8, finished = 301, hud_count = 44, room_work = 1, random_draws = 1, play_frames = 1, clock = "Frozen", sprite_order = ["Timer", "Body"], hud_drawn = true, hud_held = true, hud_energy = 31, hud_frame = 43, hud_finished = 300, hud_carried = { capacity = 299, reserve = 57, reserve_automatic = true, missiles = [7, 15], position = [131, 75], room = "Shaft" }, hud_events = [], events = ["ContinueRoom"] }
 
 [[vector]]
 id = "B-carry"
 source = "constructed"
 entries = ["DepartureHandoff"]
-before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 0, timer_visible = false, shaft_rotates = false, finished = 517, final_room_published = true, displayed_timer_pieces = [51, 52, 53], energy = 61, capacity = 299, language = "Japanese" }
+before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 0, timer_visible = false, shaft_rotates = false, finished = 517, final_room_published = true, displayed_timer_pieces = [51, 52, 53], colours = "Colours-77", energy = 61, capacity = 299, language = "Japanese" }
 takes = ["Begin"]
-after = { phase = "Dispatched", random_draws = 0, play_frames = 0, events = ["DispatchExplosion"], carried = { finished = 517, energy = 61, capacity = 299, subtitles = "WithJapanese", destination = "LandingSite", sprites = [51, 52, 53] } }
+after = { phase = "Dispatched", random_draws = 0, play_frames = 0, events = ["DispatchExplosion"], carried = { finished = 517, energy = 61, capacity = 299, subtitles = "WithJapanese", destination = "LandingSite", sprites = [51, 52, 53], colours = "Colours-77" } }
 
 [[vector]]
 id = "B-carry-english"

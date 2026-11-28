@@ -177,8 +177,9 @@ is in" and "the map she carries" are its inputs `her room` and `her map`.
 
 Harness note. The vector test adds the fields `random_draws`, `play_frames`,
 `save_completions`, `clock`, `sprite_order`, `hud_drawn`, `hud_held`, `hud_energy`,
-`hud_frame`, `hud_finished`, `hud_count` and `carried`, the `before` fields `energy`,
-`capacity`, `language` and `hud_count`, and the take `Begin`, which replaces `Room` and
+`hud_frame`, `hud_finished`, `hud_count`, `hud_carried`, `hud_events` and `carried`, the
+`before` fields `energy`, `capacity`, `language`, `hud_count`, `ordinary` and `colours`, and
+the take `Begin`, which replaces `Room` and
 `NewWork`. The landed model's vector test refuses them until the implementer round adds them. Replay
 compares, per cut from 164 to 241, $05B6, $05E5, the play time, $0AA0 during the wait, the
 mirror's forced blank and low nibble, and the timer digits; it masks the mirror's unused
