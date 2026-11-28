@@ -7,7 +7,7 @@ use crate::replay::{data_failure, result::Outcome};
 use crate::source;
 use game::production::played;
 use oracle_record::{Cut, FrameRecord};
-use types::arrival::{ArrivalStage, ArrivalState, FadeFrames};
+use types::arrival::{ArrivalStage, ArrivalState, FadeFrames, StatusBarWait};
 use types::brightness::{Blanking, Brightness, Level};
 
 /// The screen fade's counter, the frames left before its next step.
@@ -52,13 +52,30 @@ fn brightness(wram: &[u8]) -> Result<Brightness, Outcome> {
     })
 }
 
-/// The arrival as the record holds it.
+/// The HUD buffer's first cell: zero until the status bar goes up.
+const HUD_FIRST_CELL: source::WramWord = source::WramWord {
+    name: "HUD_TILEMAP",
+    offset: 0xc608,
+};
+
+/// Whether the status bar is up as the record holds it: the HUD buffer is written.
+fn status_bar_up(wram: &[u8]) -> Result<bool, Outcome> {
+    Ok(word(wram, HUD_FIRST_CELL)? != 0)
+}
+
+/// The arrival as the record holds it. The music pause has no RAM of its own, so a record
+/// shows the status bar's wait only as up or not; a wait not up reads as not begun.
 fn arrival(wram: &[u8]) -> Result<ArrivalState, Outcome> {
     Ok(ArrivalState {
         stage: stage(wram)?,
         brightness: brightness(wram)?,
         count: FadeFrames::new(word(wram, FADE_COUNTER)?)
             .ok_or_else(|| data_failure(None, "played fade count"))?,
+        status_bar: if status_bar_up(wram)? {
+            StatusBarWait::Up
+        } else {
+            StatusBarWait::NotBegun
+        },
     })
 }
 
@@ -71,11 +88,6 @@ pub(super) fn seed(wram: &[u8]) -> Result<played::arrival::State, Outcome> {
             played::arrival::Begun::Not
         } else {
             played::arrival::Begun::UnderWay
-        },
-        setup: if arrival.stage == ArrivalStage::Preparing {
-            played::arrival::Setup::BeforeMusic
-        } else {
-            played::arrival::Setup::Published
         },
         arrival,
     })
@@ -247,6 +259,10 @@ fn observations(arrival: ArrivalState, counted: bool) -> Vec<Observation> {
     let mut fields = vec![
         part("arrival.stage", format!("{:?}", arrival.stage)),
         part("arrival.brightness", format!("{:?}", arrival.brightness)),
+        Observation::quantity(
+            "arrival.status-bar-up",
+            i64::from(arrival.status_bar == StatusBarWait::Up),
+        ),
     ];
     if counted {
         fields.push(Observation::quantity(

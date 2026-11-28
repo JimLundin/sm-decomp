@@ -616,12 +616,12 @@ pub struct Started {
     pub map: (interface_hud::Room, Area),
 }
 
-/// A new game's start in `room`, entered by no door, with the start's own colours for her row
-/// `her_row`.
+/// A new game's start in `room`, entered by no door, over the goal colours the new game began
+/// with, `goal`.
 ///
-/// The colours the fade heads for are black, then the tileset's from the first colour, then
-/// what fetching the room's contents sets, but for her suit's row: as the game starts, that
-/// takes the start's own (`her_row`), not her suit's.
+/// The colours a fade heads for are `goal`, then the tileset's from the first colour, then
+/// what fetching the room's contents sets. Her suit's row is the arrival's to set
+/// (screens-arrival `TheStatusBarGoesUp`).
 ///
 /// # Errors
 /// A room the world lacks, or what a passage's loading of it refuses.
@@ -629,14 +629,14 @@ pub fn start(
     room: data::id::RoomId,
     run: Run<'_>,
     rooms: &Rooms,
-    her_row: &[Colour; ROW_COLOURS],
+    goal: &[types::Colour; COLOURS],
     random: &mut RandomSequence,
 ) -> Result<Started, LoadFault> {
     let room = rooms.world.room(room).ok_or(LoadFault::Start)?;
     let version = version_of(room, None, run.progress)?.ok_or(LoadFault::Start)?;
     let mut palette = Palette {
-        screen: [types::Colour::BLACK; COLOURS],
-        goal: [types::Colour::BLACK; COLOURS],
+        screen: *goal,
+        goal: *goal,
     };
     let tileset = rooms
         .tilesets
@@ -647,11 +647,6 @@ pub fn start(
         *goal = types::Colour::new(colour.0).ok_or(LoadFault::Colour)?;
     }
     contents(version, run, rooms, &mut palette, ActorFetch::Place)?;
-    if let Some(row) = suit_row(&mut palette.goal) {
-        for (goal, colour) in row.iter_mut().zip(her_row) {
-            *goal = types::Colour::new(colour.0).ok_or(LoadFault::Colour)?;
-        }
-    }
     Ok(Started {
         room: built(
             room,
@@ -1203,8 +1198,8 @@ mod tests {
     }
 
     #[test]
-    fn a_new_games_start_loads_its_default_version_with_her_row_its_own() {
-        let her_row = [Colour(0x0123); 16];
+    fn a_new_games_start_loads_its_default_version_over_the_goal_it_began_with() {
+        let began = lit(0x0066);
         let started = super::start(
             ROOM,
             Run {
@@ -1212,22 +1207,18 @@ mod tests {
                 ceres: boss_ceres_ridley::Stage::Calm,
             },
             &rooms(),
-            &her_row,
+            &began,
             &mut test_random(),
         )
         .unwrap();
         let colours = |bits| [types::Colour::new(bits).unwrap(); 16];
         let goal = &started.goal;
-        // Entered by no door, the default version's tileset: colours 0 to 15, then black.
+        // Entered by no door, the default version's tileset: colours 0 to 15, then the goal the
+        // new game began with.
         assert_eq!(goal[..16], lit(0x0011)[..16]);
-        assert_eq!(goal[16..128], lit(0)[16..128]);
+        assert_eq!(goal[16..128], began[16..128]);
         assert_eq!(row(goal, 0), colours(0x0044));
         assert_eq!(row(goal, 2), colours(0x0100 | CERES_DOOR.0));
-        assert_eq!(
-            row(goal, 4),
-            colours(0x0123),
-            "her row is the start's own, not her suit's"
-        );
         assert_eq!(row(goal, 5), colours(0x0055));
         assert_eq!(started.actors.doors.len(), 1);
         assert_eq!(
@@ -1244,7 +1235,7 @@ mod tests {
                     ceres: boss_ceres_ridley::Stage::Calm,
                 },
                 &rooms(),
-                &her_row,
+                &began,
                 &mut test_random(),
             )
             .map(|_| ()),

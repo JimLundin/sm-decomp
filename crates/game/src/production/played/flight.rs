@@ -50,6 +50,8 @@ pub enum Stage {
 pub enum Fault {
     /// The flight handed on. The room owner steps all later frames.
     RoomBegun,
+    /// The flight handed on a brightness the arrival can't hold.
+    HandedOn,
 }
 
 impl Journey {
@@ -110,7 +112,9 @@ impl Journey {
         let finishing = frame::finishing(matches!(end, FrameEnd::Finished(_)));
         let (report, drew) = match &mut self.stage {
             Stage::Flight(flight) if flight.stage == FlightStage::Done => {
-                self.stage = Stage::Arrival(arrival::State::after_flight(flight.brightness));
+                self.stage = Stage::Arrival(
+                    arrival::State::after_flight(flight.brightness).map_err(|_| Fault::HandedOn)?,
+                );
                 (None, begun)
             }
             Stage::Flight(flight) => {

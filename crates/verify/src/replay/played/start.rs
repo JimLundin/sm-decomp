@@ -47,39 +47,33 @@ impl Carried {
     }
 }
 
+/// A new game's start admitted from `carried` and the record it is admitted at, `admitting`.
+/// The screen's colours and their goal as the flight leaves them are an observed input read
+/// from that record, their timing unproved (screens-flight's hand-on).
 pub(super) fn admit(
     carried: Carried,
+    admitting: &oracle_record::FrameRecord,
     start: &NewGame,
     rooms: &Rooms,
     arrival: played::arrival::State,
-    mut frame: played::frame::State,
+    frame: played::frame::State,
 ) -> Result<(seed::Room, played::State), Outcome> {
     let bad = || data_failure(None, "played new game's start");
     let progress = run_progress::Progress::default();
     let ceres = boss_ceres_ridley::Stage::Calm;
-    let id = import::world::id(start.room).ok_or_else(bad)?;
-    let started = room_loading::start(
-        id,
-        room_loading::Run {
-            progress: &progress,
-            ceres,
+    let room = import::world::id(start.room).ok_or_else(bad)?;
+    let (mut state, map) = played::State::new_game(
+        played::NewGameBegins {
+            start,
+            room,
+            rooms,
+            run: room_loading::Run {
+                progress: &progress,
+                ceres,
+            },
+            colours: super::colours::palette(&admitting.wram)?,
+            hud: unseen_hud().ok_or_else(bad)?,
         },
-        rooms,
-        &start.her_row,
-        &mut frame.random,
-    )
-    .map_err(|_| bad())?;
-    let inputs = carried.appearance.inputs(
-        carried.health.energy.whole.get(),
-        progress.inventory.items_switched_on,
-        types::Set::default(),
-        started.room.geometry.clone(),
-        started.room.camera.clone(),
-    );
-    let map = started.map;
-    let mut state = played::State::new_game(
-        start,
-        started,
         carried.health,
         arrival,
         frame,
@@ -87,6 +81,13 @@ pub(super) fn admit(
         carried.enemy_staging,
     )
     .map_err(|_| bad())?;
+    let inputs = carried.appearance.inputs(
+        carried.health.energy.whole.get(),
+        progress.inventory.items_switched_on,
+        types::Set::default(),
+        state.passage.room.geometry.clone(),
+        state.passage.room.camera.clone(),
+    );
     state.play_time = carried.play_time;
     Ok((
         seed::Room {
@@ -97,4 +98,20 @@ pub(super) fn admit(
         },
         state,
     ))
+}
+
+/// The encoder's blank picture for the HUD until the status bar goes up: under the forced
+/// blank it is never seen (encoding, root ruling 2026-11-28), and the status bar replaces it.
+fn unseen_hud() -> Option<interface_hud::HudState> {
+    Some(interface_hud::HudState {
+        countdown: interface_hud::Countdown::Dormant,
+        grid: interface_hud::HudGrid::filled(interface_hud::Tile::new(
+            types::Look::default(),
+            interface_hud::ColourSet::new(0)?,
+        )),
+        shown: interface_hud::Shown::default(),
+        selection: interface_hud::Selection::None,
+        explored: interface_hud::MapCellSet::default(),
+        mini_map: interface_hud::MiniMapPower::On,
+    })
 }

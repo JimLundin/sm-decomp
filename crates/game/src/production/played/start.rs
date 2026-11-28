@@ -2,93 +2,147 @@
 
 use super::{Fault, State, arrival, frame, samus};
 use canonical::model::Model;
-use core::num::Wrapping;
 use data::assets::samus::map;
 use data::assets::start::NewGame;
 use data::pose::PoseId;
 use types::{Pair, fixed};
 use world_camera::{Camera, RememberedPosition, ViewPosition};
-use world_doors::{COLOURS, Doors, Palette};
+use world_doors::{Doors, Palette};
 
 /// The pose she starts in: facing the screen, in her power suit.
 const FACING_THE_SCREEN: PoseId = PoseId(0);
 
 impl State {
-    /// The first room of a new file, from loaded content and the carried scene and clock.
+    /// A new game begins as the flight hands on (screens-arrival `ANewGameBegins`): the arrival
+    /// makes its State and hands on the start, and the start's room loads over the goal colours
+    /// the flight handed on.
+    ///
+    /// `arrival` is the arrival as the flight handed on, with its brightness; `colours` the
+    /// screen's colours and their goal as the flight leaves them; `hud` the HUD as it stands
+    /// until the status bar goes up.
     ///
     /// # Errors
-    /// The new game's pose or fresh energy cannot enter play.
+    /// The new game's start, pose or fresh energy cannot enter play, or its room can't load.
     pub fn new_game(
-        start: &NewGame,
-        mut started: crate::production::room_loading::Started,
+        begins: NewGameBegins<'_>,
         health: samus_health::State,
         arrival: arrival::State,
-        frame: frame::State,
+        mut frame: frame::State,
         quake: world_quake::State,
         staging: Option<super::room_video::EnemyStaging>,
-    ) -> Result<Self, Fault> {
-        let samus = fresh_at(start.her)?;
+    ) -> Result<(Self, (interface_hud::Room, data::room::Area)), Fault> {
+        let NewGameBegins {
+            start,
+            room,
+            rooms,
+            run,
+            colours,
+            hud,
+        } = begins;
+        let (arrival_state, handed_on) = screens_arrival::a_new_game_begins(
+            arrival.arrival.brightness,
+            types::Palette(colours.goal),
+            &arrival::start(start)?,
+        );
+        let mut started = crate::production::room_loading::start(
+            room,
+            run,
+            rooms,
+            &handed_on.goal.0,
+            &mut frame.random,
+        )
+        .map_err(|_| Fault::NewGame)?;
+        // Residual (#995, #1002): her fresh State beyond her place is game's own until
+        // samus-intro-entry's fresh actor is composed here.
+        let samus = fresh_at((handed_on.place.x.0, handed_on.place.y.0))?;
         // Residual (#995): game chooses the new game's HUD mode. The gameplay display uses
         // small tiles and keeps the HUD above the room.
         started.room.entry.view.hud = crate::state::video::BgMode::TILED;
-        let her = samus.movement.0.position;
-        let (view_x, view_y) = start.view;
         let mut room_video = super::room_video::RoomVideo::default();
         room_video.offer_enemy_tiles(staging, started.enemy_tiles);
-        Ok(Self {
-            room_video,
-            play_time: crate::production::played::play_time::ZERO,
-            clock_picture: super::clock_picture::ClockPicture::default(),
-            shaft_sound: super::shaft_sound::State::default(),
-            room_tiles: super::room_tiles::ShaftBackground::Pending,
-            samus,
-            camera: Model(Camera::restore(
-                ViewPosition(Pair {
-                    x: fixed(Wrapping(view_x), 0),
-                    y: fixed(Wrapping(view_y), 0),
-                }),
-                RememberedPosition(her),
-                types::VerticalFraction(0),
-            )),
-            health: Model(health),
-            hud: Model(blank_hud()?),
-            progress: run_progress::Progress::default(),
-            passage: super::passage::State {
-                doors: Doors::Play,
-                awaiting_actors: false,
-                room: started.room,
-                station: types::StationId(0),
-                map_room: started.map.0,
+        let map = started.map;
+        Ok((
+            Self {
+                room_video,
+                play_time: crate::production::played::play_time::ZERO,
+                clock_picture: super::clock_picture::ClockPicture::default(),
+                shaft_sound: super::shaft_sound::State::default(),
+                room_tiles: super::room_tiles::ShaftBackground::Pending,
+                samus,
+                camera: Model(Camera::restore(
+                    ViewPosition(whole(handed_on.view)),
+                    RememberedPosition(whole(handed_on.remembered)),
+                    types::VerticalFraction(0),
+                )),
+                health: Model(health),
+                hud: Model(hud),
+                progress: run_progress::Progress::default(),
+                passage: super::passage::State {
+                    doors: Doors::Play,
+                    awaiting_actors: false,
+                    room: started.room,
+                    station: handed_on.station,
+                    map_room: map.0,
+                },
+                palette: Palette {
+                    screen: colours.screen,
+                    goal: started.goal,
+                },
+                station: super::station::State {
+                    actors: super::station::listed(&started.actors),
+                    cleared: 0,
+                    vents: started.actors.vents,
+                    pad_and_cover: crate::production::shaft::GONE,
+                    escape_shaft: None,
+                    ridley: None,
+                    warning: None,
+                    stage: boss_ceres_ridley::Stage::Calm,
+                },
+                quake: Model(quake),
+                frame,
+                arrival: arrival::State {
+                    arrival: arrival_state,
+                    ..arrival
+                },
             },
-            palette: Palette {
-                screen: [types::Colour::BLACK; COLOURS],
-                goal: started.goal,
-            },
-            station: super::station::State {
-                actors: super::station::listed(&started.actors),
-                cleared: 0,
-                vents: started.actors.vents,
-                pad_and_cover: crate::production::shaft::GONE,
-                escape_shaft: None,
-                ridley: None,
-                warning: None,
-                stage: boss_ceres_ridley::Stage::Calm,
-            },
-            quake: Model(quake),
-            frame,
-            arrival,
-        })
+            map,
+        ))
     }
 }
 
-/// Her State as a new game starts: standing at rest facing the screen, where the start puts her,
-/// with no speed and nothing chosen before.
+/// What a new game begins from, besides the State the scenes before it carry.
+pub struct NewGameBegins<'a> {
+    /// The imported start.
+    pub start: &'a NewGame,
+    /// The start's room.
+    pub room: data::id::RoomId,
+    /// The rooms the start loads from.
+    pub rooms: &'a crate::production::room_loading::Rooms,
+    /// What the start's loading reads of the run.
+    pub run: crate::production::room_loading::Run<'a>,
+    /// The screen's colours and their goal as the flight leaves them.
+    pub colours: Palette,
+    /// The HUD as it stands until the status bar goes up.
+    pub hud: interface_hud::HudState,
+}
+
+/// A place in whole pixels, with no fraction.
+fn whole(place: Pair<types::Px>) -> Pair<types::Fixed> {
+    Pair {
+        x: fixed(place.x, 0),
+        y: fixed(place.y, 0),
+    }
+}
+
+/// Her State as a new game starts: standing at rest facing the screen, at `place`, with no
+/// speed and nothing chosen before. Residual (#1002): game's own fresh actor, which
+/// samus-intro-entry's replaces once it lands.
 pub(super) fn fresh_at((x, y): (u16, u16)) -> Result<samus::State, Fault> {
     let pose = map::key_of(FACING_THE_SCREEN).ok_or(Fault::NewGame)?;
-    let her = Pair {
-        x: fixed(Wrapping(x), 0),
-        y: fixed(Wrapping(y), 0),
-    };
+    let her = whole(Pair {
+        x: core::num::Wrapping(x),
+        y: core::num::Wrapping(y),
+    });
     let samus = samus_movement::Samus {
         position: her,
         pose,
@@ -138,22 +192,5 @@ pub(super) fn new_file_health(energy: u16) -> Result<samus_health::State, Fault>
         },
         warning: samus_health::Warning::Off,
         protection: samus_health::ProtectionFrames::ZERO,
-    })
-}
-
-/// The HUD before the load flow puts it up: blank cells, nothing shown or explored, and the
-/// mini-map off until her arrival shows it.
-fn blank_hud() -> Result<interface_hud::HudState, Fault> {
-    let colours = interface_hud::ColourSet::new(0).ok_or(Fault::HudStartup)?;
-    Ok(interface_hud::HudState {
-        countdown: interface_hud::Countdown::Dormant,
-        grid: interface_hud::HudGrid::filled(interface_hud::Tile::new(
-            types::Look::default(),
-            colours,
-        )),
-        shown: interface_hud::Shown::default(),
-        selection: interface_hud::Selection::None,
-        explored: interface_hud::MapCellSet::default(),
-        mini_map: interface_hud::MiniMapPower::Off,
     })
 }
