@@ -7,16 +7,21 @@
 # "japanese", "controls", "special"; on the special settings: "weapon-reset", "moonwalk", "end";
 # while dissolving, "start-game" towards the options, "special" or "controls" towards those),
 # `mosaic` (the dissolve's block size, 0 to 15; absent when off), `begins` (how the chosen file
-# begins, only while "leaving": "intro" or "ceres-escape"), and the settings `japanese`,
+# begins, only while "leaving": "intro", "ceres-escape" or "ceres-arrival"), and the settings `japanese`,
 # `moonwalk` and `weapon_reset` (true or false).
 # Input: `finished`, 1 when the game had its work done by the frame end, 0 when still busy;
 # `pressed`, one list per finished frame of the buttons just pressed as it began (none when
-# absent); `input.begins`, how the chosen file begins: "intro" (a new file), "ceres-escape" or
-# "play" ("intro" when absent).
+# absent); `input.begins`, how the chosen file begins: "intro" (a new file), "ceres-escape",
+# "ceres-arrival" or "play" ("intro" when absent).
 # `after` lists the fields the vector checks, and `requests`, the sounds asked for, oldest first
 # (none when absent): "cursor-moved", "selected". `stage` in `after` may be a way out:
-# "intro-begins", "escape-begins", "play-continues", "file-select-again" or "controls-begin".
+# "intro-begins", "escape-begins", "ceres-begins", "play-continues", "file-select-again" or
+# "controls-begin".
 # `unsupported = true` means the frame end belongs to the piece after a way out.
+# A vector with `file_select` instead of `before` begins the menu from file select: `file_select`
+# is file select's stage as the frame end comes ("options-begin"), and `input` is save memory's
+# start for the chosen file: `begins` and the settings `japanese`, `moonwalk` and `weapon_reset`
+# (false when absent), or `start = false` when save memory's owner can't start it.
 
 [[vector]]
 id = "R-load-first"
@@ -333,3 +338,74 @@ entries = ["OptionsLeave"]
 before = { stage = "escape-begins", cursor = "start-game", screen = ["blank", 0], japanese = false, moonwalk = false, weapon_reset = false }
 finished = 1
 after = { unsupported = true }
+
+[[vector]]
+id = "R-begins-after-file-select"
+source = "recorded"
+entries = ["OptionsBegins", "OptionsLoad"]
+file_select = "options-begin"
+finished = 1
+input = { begins = "intro", japanese = false, moonwalk = false, weapon_reset = false }
+after = { stage = "loading", load_step = 1, screen = ["blank", 0], japanese = false, moonwalk = false, weapon_reset = false }
+
+[[vector]]
+id = "C-begins-busy"
+source = "constructed"
+entries = ["OptionsBegins"]
+file_select = "options-begin"
+finished = 0
+input = { begins = "intro" }
+after = { stage = "loading", screen = ["blank", 0], japanese = false, moonwalk = false, weapon_reset = false }
+
+[[vector]]
+id = "C-begins-escape-file"
+source = "constructed"
+entries = ["OptionsBegins"]
+file_select = "options-begin"
+finished = 1
+input = { begins = "ceres-escape", japanese = true, weapon_reset = true }
+after = { stage = "loading", load_step = 1, screen = ["blank", 0], japanese = true, moonwalk = false, weapon_reset = true }
+
+[[vector]]
+id = "C-begins-no-file"
+source = "constructed"
+entries = ["OptionsBegins"]
+file_select = "options-begin"
+finished = 1
+input = { start = false }
+after = { unsupported = true }
+
+[[vector]]
+id = "C-ceres-file"
+source = "constructed"
+entries = ["OptionsChoice"]
+before = { stage = "choosing", cursor = "start-game", screen = ["lit", 15], japanese = false, moonwalk = false, weapon_reset = false }
+finished = 1
+pressed = [["Start"]]
+input = { begins = "ceres-arrival" }
+after = { stage = "leaving", begins = "ceres-arrival", screen = ["lit", 15], requests = ["selected"] }
+
+[[vector]]
+id = "C-ceres-begins"
+source = "constructed"
+entries = ["OptionsLeave"]
+before = { stage = "leaving", begins = "ceres-arrival", cursor = "start-game", screen = ["lit", 1], japanese = false, moonwalk = true, weapon_reset = false }
+finished = 1
+after = { stage = "ceres-begins", screen = ["blank", 0], moonwalk = true }
+
+[[vector]]
+id = "C-after-ceres-begins"
+source = "constructed"
+entries = ["OptionsLeave"]
+before = { stage = "ceres-begins", cursor = "start-game", screen = ["blank", 0], japanese = false, moonwalk = false, weapon_reset = false }
+finished = 1
+after = { unsupported = true }
+
+[[vector]]
+id = "C-shoulder-buttons"
+source = "constructed"
+entries = ["OptionsButtons"]
+before = { stage = "special", cursor = "moonwalk", screen = ["lit", 15], japanese = false, moonwalk = false, weapon_reset = false }
+finished = 1
+pressed = [["L", "R"]]
+after = { stage = "special", cursor = "moonwalk", moonwalk = false }
