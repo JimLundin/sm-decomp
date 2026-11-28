@@ -49,7 +49,6 @@ GROUPS = FrozenOrderedDict({
     "python": FrozenList((*RUST, "tools")),
     "rom": FrozenList((
         "crates",
-        "!crates/app",
         "!crates/vector_file",
         *BUILD,
         ".cargo",

@@ -47,7 +47,7 @@ KINDS = FrozenOrderedDict({
     ),
     "the app": (
         FrozenList(("crates/app/src/main.rs",)),
-        FrozenOrderedSet(("rust", "python", "engine")),
+        FrozenOrderedSet(("rust", "python", "rom", "engine")),
     ),
     "the vector reader": (
         FrozenList(("crates/vector_file/src/lib.rs",)),
