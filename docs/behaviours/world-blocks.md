@@ -4,7 +4,8 @@ What the player sees the room's blocks do when Samus or her weapons meet them: a
 falling away under her feet, a speed block shattering as she dashes through it, shot, bomb, super
 missile and power bomb blocks breaking, hidden blocks showing what they are, the blocks that grow
 back a few seconds later, the cells that open and close the screens the camera may show, and which
-of the blocks a step draws reach the screen. Written behaviour first, from the oracle's
+of the blocks a step draws reach the screen, and what her motion meets of each of the room's
+cells. Written behaviour first, from the oracle's
 records over time. Vectors:
 [`scenarios/vectors/world-blocks.toml`](../../scenarios/vectors/world-blocks.toml); the drawing
 entries of §6 have their own section at its end.
@@ -17,7 +18,8 @@ entries of §6 have their own section at its end.
 1. **Blocks that break and come back, and the scroll cells (this spec).** The places reactions
    run in, the scripts they run and the steps a script is made of; crumble, speed, bomb, shot,
    super missile and power bomb blocks: what starts them, how they answer her motion, how they
-   break, show themselves and grow back; the scroll cells; the stand-in cells a room places.
+   break, show themselves and grow back; the scroll cells; the stand-in cells a room places;
+   every kind of cell the room holds and what her motion meets of each (§9, round #1021).
 2. **Doors' caps and gates:** the coloured caps on doors and what opens each, the doors that
    close behind her, the caps that wait for a condition, the gates and what opens them. With the
    doors' passage (R1).
@@ -89,7 +91,7 @@ and the flips.
 
 | Quantity | Units | Why the player can tell | Read by |
 | --- | --- | --- | --- |
-| each cell's kind | `CellKind` (below) | whether she and her shots pass it, and what reacts | every entry; samus-movement (her moves) |
+| each cell's kind | one of the room's kinds (§9.1), which the kinds below group | whether she and her shots pass it, and what reacts | every entry; samus-movement (her moves) |
 | each cell's mark | `Mark` (below) | which reaction a reacting cell has, and whether it holds a place when she is inside it; how far a stand-in reaches | `PatternCells`, every block entry, `BlocksMarkedNothing`, `ScrollCells`; samus-movement (stand-ins) |
 | each cell's look | `Look`: the picture's index, `000` to `3FF`, and whether it is flipped across, down, both or neither (Notation) | the picture it shows | output (`WhatTheScreenRedraws`; the backgrounds draw every cell's look as it scrolls into view) |
 | the places | 40 `Place`s, numbered 0 to 39, each free or holding one of: a running reaction, a scroll reaction, another part's reaction, or a hold until the run | how many reactions can run at once; which runs first | `Places`, `TheScriptsRun`, `ScrollCells`, `RoomStart` |
@@ -101,14 +103,17 @@ and the flips.
 | what it grows back as | `Block` or `ReactingAir`, for a reaction whose script has a `Regrow` step: what its cell was when it started, kept for as long as it runs; none for a script without one | whether the regrown block stops her | `Regrowing` |
 | a scroll reaction | its cell `(x, y)`; its changes: a list of screens `(x, y)`, each with the `ScreenKind` it takes; whether it is touched: a `bool` | which screens open or close when she touches the cell, and when | `ScrollCells` |
 | a hold until the run | nothing: it only takes its place | which place a later start in the frame takes | `Places`, `TheScriptsRun` |
-| the room's screens | the camera's grid of `ScreenKind` (`Closed`, `Open`, `Short`) | what the view may show | the camera; `ScrollCells` writes them |
+| the room's screens | 50 screens of `ScreenKind` (`Closed`, `Open`, `Short`): the camera's grid, `w` across and `h` down, then the run after the room's last screen to the 50th (world-camera's `BelowTheRoom`) | what the view may show | the camera; `ScrollCells` writes them; `RoomStart` sets them |
 
-**Cell kinds**, listed alphabetically (the order means nothing). Only these concern this domain;
-the room's other kinds (slopes, spikes, doors, ...) are samus-movement's and the other parts'.
+**Cell kinds**, listed alphabetically (the order means nothing). The entries of §§2 to 7 read a
+cell's kind as one of these; §9.1 lists every kind the room holds, and which of these each is. A
+kind none of these names (slopes, spikes, doors, ...) is samus-movement's or another part's, and
+this domain keeps it as the room gives it.
 - `Air`: nothing stops her or her shots.
-- `Block`: a reacting block, solid by its body; its mark says how it reacts.
-- `ReactingAir`: a reacting cell with an air body: she and her shots pass it, and its mark says how
-  it reacts.
+- `Block`: a reacting block (`BombBlock`, `ShotBlock` or `TouchBlock`), solid by its body; its
+  mark says how it reacts.
+- `ReactingAir` (`BombAir`, `ShotAir` or `TouchAir`): a reacting cell with an air body: she and her
+  shots pass it, and its mark says how it reacts.
 - `Solid`: a plain solid block.
 - `StandInAcross`, `StandInDown`: a cell that stands for another along its row or its column
   (samus-movement's `OtherBlockKinds`); its mark is how far, in cells.
@@ -150,10 +155,14 @@ both last to the next run that isn't paused, so a paused frame carries them to t
 | how she moves | three `bool`s: dashing (at the speed booster's full speed), shinesparking, and screw attacking, which is spinning in a screw attack, not every pose in which the screw attack hurts (her other domains) | `SpeedBlocks`, `BombBlocks` |
 | the run paused | `bool`, from the room's loading and the doors (R1, R2) | `TheScriptsRun` |
 | the room's placements | when the room starts, in the room's order: scroll cells with their changes, stand-ins with their way and reach, and the other parts' placements | `RoomStart` |
+| the room's screens at its start | when the room starts, its size in screens, `w` across and `h` down, and either a **table** of 50 screens, the room's own and the run after them, or the room's own `w × h` screens alone (a **preset** room) | `RoomStart` |
 | the reactions | the imported reactions (§2), one per mark that names a reaction | every block entry, `TheScriptsRun` |
 | the view | the screen's top-left in the room, `(x, y)` in pixels, 0 or more, as the camera left it the frame before | `LinesInView` |
 | the other parts' transfers | a count: the transfers the frame's other parts queue before the run | `QueueLimits` |
-| the other parts' draws | each frame, for each place that holds another part's reaction and takes transfers or blocks in the run, the transfers and the blocks it takes at its place in the run: the place; a count, 0 or more, of the transfers it queues there other than its lines; and the lines its reaction draws, in order, each as a step's line (first cell, way, looks), none or more. A frame gives at most one draw for a place, and only for a place that holds another part's reaction | `LinesInView`, `OutOfViewEndsTheDraw`, `QueueLimits`, `DrawBuffer` |
+| the other parts' draws | each frame, for each place that holds another part's reaction and takes transfers or blocks in the run, the transfers and the blocks it takes at its place in the run: the place; a count, 0 or more, of the transfers it queues there other than its lines; and the lines its reaction draws, in order, each as a step's line (first cell, way, looks), none or more. A frame gives at most one draw for a place, and only for a place that holds another part's reaction; a frame that gives any other is refused (`DrawsByPlace`) | `LinesInView`, `OutOfViewEndsTheDraw`, `QueueLimits`, `DrawBuffer`, `DrawsByPlace` |
+| the room's doors | for each place among the room's doors, whether its door leads to another room (R1) | `DoorCells` |
+| the room's slope shapes | the imported shapes (`SlopeCells`), one per shape a slope cell's mark can name | `SlopeCells` |
+| her motion's questions | cells `(x, y)`, each 0 to 4,095, past the room's edges included (`PastTheEdges`) | `WhatHerMotionMeets`, `PastTheEdges` |
 
 ### 1.4 What it reports (Outputs)
 
@@ -164,6 +173,7 @@ both last to the next run that isn't paused, so a paused frame carries them to t
 | the lines drawn | each frame, the lines its run draws, in order, the other parts' kept lines included at their places: each line's first cell `(x, y)`, its way, and its cells' looks, first cell first (`ShownAtTheFramesEnd`) | output: the tile encoder (E2), which places each in the screen's memory |
 | the sounds asked for | in order, each a sound (the script's) and its queue limit, a count (`Sounds`) | output: audio (U1) |
 | the screens | as in §1's table, after `ScrollCells` | the camera, in the same frame |
+| what her motion meets of a cell | one of: air; solid; answered per touch; a stepped cell, its four quarters each solid or open; a sloped floor or ceiling, its 16 depths and its walk factor; a stand-in, with the cell `(x, y)` it stands for or none; outside the room (§9) | samus-movement, whenever it asks |
 
 ---
 
@@ -359,18 +369,23 @@ form the vector file's header states.
 ### RoomStart
 - kind: mechanic.
 - summary: when a room starts, its placements take places in the room's order: the scroll cells
-  keep theirs, the stand-ins leave theirs at once.
+  keep theirs, the stand-ins leave theirs at once; and its screens take their kinds.
 - params: none.
 - switch: none.
 - Each placement takes a place as any start does (`Places`).
-- A scroll cell placed → its cell becomes `ReactingAir` marked `Scroll`, keeping its look, and its
-  mark holds no place when she is inside it, whatever it held before; its reaction holds its place
-  with its changes [C-room-scroll, C-room-stand-in, C-room-scroll-over-hold]
-- A stand-in placed → its cell becomes that stand-in, marked with its reach, and its place is free
+- A scroll cell placed → its cell becomes `TouchAir` (`ReactingAir`) marked `Scroll`, keeping its
+  look, and its mark holds no place when she is inside it, whatever it held before; its reaction
+  holds its place with its changes [C-room-scroll, C-room-stand-in, C-room-scroll-over-hold]
+- A stand-in placed → its cell becomes that stand-in, `StandInAcross` or `StandInDown`, marked with
+  its reach, and its place is free
   again at once [C-room-stand-in, C-room-down]
 - Another part's placement → it holds its place, as its part says [C-room-others]
+- A room whose screens come as a table → its 50 screens take the table's kinds, the run after the
+  room's own included [C-room-screens-table]
+- A preset room → its own `w × h` screens take their kinds, and the screens after them, to the
+  50th, keep the kinds the last room left [C-room-screens-preset]
 - checked: constructed (no recorded row starts a room inside the frames the harness runs; the
-  room's loading is R2's).
+  room's loading is R2's; the screens' two arms: world-camera's `BelowTheRoom`).
 
 ---
 
@@ -791,9 +806,165 @@ the camera brings the cell into view again.
   order; a room with a scroll cell no scroll placement covers, a reacting cell whose patterns reach
   past its edge, a reacting cell that isn't one mark to every asker, or a mark that names no
   reaction of the room, is refused there.
-- **Room loading and the doors (R1, R2):** when the run is paused.
+- **Room loading and the doors (R1, R2):** when the run is paused; whether each door leads to
+  another room.
+- **Room loading (R2), §9:** the slope shapes, imported; a room whose slope cell names no shape,
+  whose stand-in names a cell outside it or whose stand-ins loop, is refused there. A room that
+  places another part's placement no part yet takes is the caller's typed Unsupported
+  ([gaps](world-blocks.gaps.md)).
+- **Her motion, §9:** what she meets outside the room, above it and below it.
+- **Items (W3):** an item's cell, and what she meets of it
+  ([domains](../architecture/domains.md), W3).
 
-## 9. Open questions
+## 9. The room's cells to her motion
+
+The room's grid gives each cell one kind, its mark and its look (§1). This section states every
+kind the grid holds, in player terms, and what her motion meets of each: the answer to her
+motion's question "what is at this cell" (samus-movement's world), as the room starts and after
+every change this domain makes. It also states which cell she meets past the room's edges. Its
+vectors are the motion vectors of the vector file.
+
+### 9.1 The room's kinds
+
+Listed alphabetically; the order means nothing. "This domain" says how the entries of §§2 to 7
+read the kind: `Block` and `ReactingAir` (§1) each group three of the room's kinds, and a kind
+this domain doesn't name is another part's, which this domain keeps as the room gives it.
+
+| Kind | What it is | This domain | Her motion meets it |
+| --- | --- | --- | --- |
+| `Air` | open air | `Air` | air |
+| `AirWithSpikes` | air with spikes in it | another part's (part 3) | air |
+| `BombAir` | air her bombs act on | `ReactingAir` | air |
+| `BombBlock` | a block her bombs break | `Block` | answered per touch |
+| `Door` | a door's cell; its mark names its door, by its place in the room's doors | another part's (part 2) | `DoorCells` |
+| `GrappleBlock` | a block her grapple holds | another part's (part 3) | solid |
+| `PlainAir` | a second kind of open air, which nothing in the game tells from `Air` (below) | another part's | air |
+| `ShotAir` | air her shots act on | `ReactingAir` | air |
+| `ShotBlock` | a block her shots break, a door's cap among them | `Block` | solid |
+| `Slope` | a sloped or stepped cell; its mark names its shape and its flips | another part's (samus-movement) | `SlopeCells` |
+| `Solid` | a plain solid block | `Solid` | solid |
+| `Spikes` | a solid block with spikes | another part's (part 3) | solid |
+| `StandInAcross` | a cell that stands for another along the room's rows; its mark is its reach | `StandInAcross` | `StandIns` |
+| `StandInDown` | a cell that stands for another along its column; its mark is its reach | `StandInDown` | `StandIns` |
+| `TouchAir` | air her touches act on: the scroll cells, the plants, quicksand | `ReactingAir` | air |
+| `TouchBlock` | a block her touches act on: the crumble and speed blocks, the stations' cells, the items' cells | `Block` | answered per touch |
+
+A cell's kind is kept exactly: a caller that builds the room's cells and reads them back gets every
+kind as it gave it, `PlainAir` included. **`PlainAir`**: no room of the 63 cached rows holds one
+(the 48 rooms they enter hold 131,328 cells), so no record shows her meet it; it is air to her by
+the rule below, and the gaps record that no observation tells it from `Air`.
+
+### WhatHerMotionMeets
+- kind: mechanic.
+- summary: each cell meets her motion as its kind says.
+- params: none.
+- switch: none.
+- `Air`, `AirWithSpikes`, `BombAir`, `PlainAir`, `ShotAir` or `TouchAir` → air
+  [C-meets-air-kinds]
+- `GrappleBlock`, `ShotBlock`, `Solid` or `Spikes` → solid, by any way, whatever its mark
+  [C-meets-solid-kinds]
+- `BombBlock` or `TouchBlock` → answered per touch: her motion asks this domain at each touch
+  (`AnswersToHerMotion`, `BlocksMarkedNothing`, `FullPlacesLetHerThrough`) [C-meets-answered]
+- A `TouchBlock` marked `Other` → its part answers it, as `BlocksMarkedNothing` says; an item's
+  cell is W3's ([domains](../architecture/domains.md), W3), which this domain hands the touch and
+  the cell [C-meets-answered]
+- `Door` → `DoorCells`; `Slope` → `SlopeCells`; `StandInAcross` or `StandInDown` → `StandIns`
+  [C-door-leads, C-slope-stepped, C-stand-in-across]
+- So she meets a cell as its kind is now: a block a start or a step changed is met as it was
+  left, from her motion's next question on.
+- checked: oracle (her motion over these kinds on every frame of the replay baseline, where game's
+  table answers her motion today; the harness's cases); constructed (every kind).
+
+### DoorCells
+- kind: mechanic.
+- summary: a door's cell is open to her when its door leads to another room, and stops her
+  otherwise.
+- params: none.
+- switch: none.
+- A `Door` cell whose door leads to another room → air [C-door-leads]
+- A `Door` cell whose door leads nowhere → solid [C-door-nowhere]
+- A `Door` cell whose mark names a place past the room's doors → it stops her, a difference
+  [LEGACY](../LEGACY.md) names [C-door-past-the-list]
+- Which door leads where is the room's doors' (R1); this domain reads, for each place in the room's
+  doors, whether its door leads to another room.
+- checked: oracle (the harness's cases); constructed.
+
+### SlopeCells
+- kind: mechanic.
+- summary: a slope cell meets her motion as its shape, mirrored by its flips.
+- params: the room's slope shapes, imported content like the reactions (§2): each is either a
+  **square**, four 8 px quarters (upper left, upper right, lower left, lower right), each solid or
+  open; or a **surface**: for each of its 16 pixel columns, the first at its left edge, its depth
+  from the open side in pixels, 0 to 31, and a walk factor in 1/256ths.
+- switch: none.
+- A slope cell's mark names its shape, and whether it is flipped across, down, both or neither.
+- A square shape → a stepped cell: each quarter solid as the shape's quarter at the mirrored
+  place, flipped across swapping left and right and flipped down swapping upper and lower
+  [C-slope-stepped, C-slope-stepped-flipped]
+- A surface not flipped down → a sloped floor; flipped down → a sloped ceiling with the same
+  depths [C-slope-floor, C-slope-ceiling]
+- A surface flipped across → its depths in reverse column order [C-slope-across]
+- A depth of 17 or more → 17, a column far past the cell (samus-movement's `Slope`); 16 is an
+  empty column [C-slope-deep]
+- The walk factor → the shape's [C-slope-floor, C-slope-ceiling]
+- A mark that names no shape of the room's: the room's loading refuses the room (R2), so this
+  domain never meets one.
+- checked: oracle (the harness's cases); constructed (the flips).
+
+### StandIns
+- kind: mechanic.
+- summary: a stand-in stands for the cell its reach names, counted in the room's reading order.
+- params: none.
+- switch: none.
+- The room's reading order: row by row from the top, each row left to right; a cell's index in it
+  is `y × width + x`.
+- A `StandInAcross` cell of reach `r`, not 0 → it stands for the cell `r` places on in the reading
+  order (onward for `r > 0`, back for `r < 0`), so one at a row's end can stand for a cell of the
+  next or the previous row [C-stand-in-across, C-stand-in-across-next-row]
+- A `StandInDown` cell of reach `r`, not 0 → it stands for the cell `r` rows down its column (up
+  for `r < 0`) [C-stand-in-down]
+- A stand-in of reach 0 → it stands for none, and is air to her [C-stand-in-zero]
+- Her motion follows a stand-in to the cell it stands for, and on if that is a stand-in too, to a
+  cell of another kind or one that stands for none.
+- A stand-in that names a cell outside the room, or a chain that comes back to its start: the
+  room's loading refuses the room (R2; [LEGACY](../LEGACY.md), "A stand-in chain that loops"), so
+  this domain never meets one.
+- checked: oracle (the harness's cases); constructed.
+
+### PastTheEdges
+- kind: quirk.
+- summary: a cell past the room's edges is found by counting along the room's rows, so past a
+  side she can meet a cell of another row; one the count takes past the room's cells is outside it.
+- params: none.
+- switch: none.
+- Her motion names each cell it asks about as `(x, y)`, each 0 to 4,095: a pixel position, 0 to
+  65,535, divided by 16, so a position left of the room or above it counts down from 4,095.
+- The cell's count is `((y mod 256) × width + x) mod 32,768`; a cell of the room has the count
+  `y × width + x`, row by row from the top, each row left to right.
+- A count below `width × height` → she meets the room's cell at that count, `(count mod width,
+  count div width)`: one cell past the right edge is the next row's first [C-past-right], and one
+  left of the room can be a cell far below [C-past-left-far]
+- A count of `width × height` or more → the cell is outside the room: this domain reports it
+  outside, and what she meets there is the caller's (§8) [C-past-left, C-past-top, C-past-bottom]
+- So a cell above a wide room can count into the room: at width 144, `(0, 4095)` counts
+  `255 × 144 = 36,720`, which wraps to 3,952, the cell `(64, 27)` [C-past-top-wraps].
+- checked: constructed (whether a cached frame asks about one is the harness's check).
+
+### DrawsByPlace
+- kind: mechanic.
+- summary: another part's draw comes with its place, and is drawn at that place in the run's
+  order.
+- params: none.
+- switch: none.
+- Another part's draw names a place that holds another part's reaction → it is drawn at that
+  place, from the highest place down among this domain's steps (§7), whatever order the frame
+  gives them in [C-draws-by-place]
+- A draw that names a place holding no other part's reaction, or two draws naming one place →
+  the frame is refused: the caller is told, and nothing of the frame changes [C-draws-place-free,
+  C-draws-place-own, C-draws-place-twice]
+- checked: constructed.
+
+## 10. Open questions
 
 1. The speed blocks, the bomb blocks broken as she dashes or screw attacks into them, the reveals
    that start, the cells marked `Nothing`, the full places, the paused run and the room's start
@@ -804,3 +975,7 @@ the camera brings the cell into view again.
    the cached rows at most 4 transfers are queued at a frame's end, and a frame draws at most 13
    blocks. A row that fills the queue (many reactions at once beside an enemy that sends tiles)
    would check them; none is known.
+3. `PastTheEdges` and a door's mark past the room's doors have constructed vectors only. Game
+   answers every cell past a room's edge as air today (solid in the intro's rooms), where this
+   spec has her meet the cell the count reaches; the integration's replay says whether a cached
+   frame asks about one.

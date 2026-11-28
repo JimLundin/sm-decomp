@@ -681,3 +681,65 @@ more is another part's.
   patterns): each header word gives the way (bit 15 a column) and the count, and the X and Y byte
   offsets before the next header give the next line's first cell. The existing patterns keep
   their cells in that order, so splitting them into lines changes no cell.
+
+## The room's cells to her motion (§9, round #1021)
+
+Round #1021 moves game's copy of these rules into the spec: `room_loading::blocks` and `block`
+(what her motion meets of each level word), the PLM blocks `built` writes over the level (the
+scroll and extension placements, already `RoomStart`'s), and `world.rs`'s `Boundary` past the
+grid. Game's refusal of a room that places PLMs no part takes (`LoadFault::Plm`, items and the
+PLMs no model runs) stays as the caller's typed Unsupported ([gaps](world-blocks.gaps.md)): it
+decides nothing a player sees, it marks a scope with no producer. Game's `lets_through` for special
+block BTS 45h is the item's: the touch spawns the item collision PLM (`$84:EEAB`), whose setup
+answers carry clear, so she passes; that is W3's, which this domain hands the touch and the cell
+(an `Other` answer). The camera lead `built` resets is world-camera's, and its screens and
+doorways are #1022's.
+
+### Sources per entry
+
+| Entry | Source |
+| --- | --- |
+| WhatHerMotionMeets | Samus block collision reaction pointers `$94:94D5` (horizontal) and `$94:94F5` (vertical), by the level word's type: 0, 4, 6 `$8F47` (carry clear: she passes); 2 `$9018`/`$901A` (passes; its BTS routine is part 3's); 3 `$906F`/`$909D` and 7 `$92F9`/`$9313` (spawn their PLM, pass); 8, Ch, Eh `$8F49`/`$8F82` (carry set: solid, no spawn); Ah `$904B`/`$905D` (solid; its hurt is part 3's); Bh `$90CB`/`$9102` and Fh `$932D`/`$934C` (spawn the PLM of `$9139`/`$936B` or the area's, and pass on its carry clear: this domain's answer); 1 `$8FBB`/`$8FDA`; 9 `$938B`/`$93CE`; 5 `$9411`, Dh `$9447`. The grapple's tables after a collision (`$94:82E1`, `$94:8301`) split 0-7 from 8-Fh the same way |
+| DoorCells | `$94:938B`/`$93CE`: the door's entry at `$8F:[$07B5] + (BTS & 7Fh) × 2`; a destination room header pointer (`$83:0000 + X`) of 8000h or more → carry clear and the passage starts (R1); below 8000h (an elevator's) → solid. A place past the list reads the word after it: `docs/LEGACY.md`, "A door block whose place is past its room's door list" |
+| SlopeCells | `$94:8FBB`/`$8FDA` and the post-grapple `$94:82A9`/`$82C5`: BTS & 1Fh below 5 → the square table `$94:8E54` (four bytes a shape, bit 7 solid, read at the shape's base plus the column bit plus twice the row bit, the bits flipped by BTS bits 6 and 7); 5 and up → the heights `$94:8B2B` (16 bytes a shape, & 1Fh) and the factor, the second word of `$94:8586`'s entry. BTS bit 5 is unread. The cap at 17 is samus-movement's representation of its `Slope` (heights of 17 and up act alike there) |
+| StandIns | `$94:9411`: BTS 0 → carry clear (air); otherwise the block index plus the sign-extended BTS, a 16-bit add, so it runs on across a row's end; `$94:9447`: the index plus or minus the room width, BTS times. The cell at the new index then reacts as its own type (a chain) |
+| PastTheEdges | `$94:9543` (and `$959E`, `$95F5`): the row, the boundary `>> 4`, low byte, times the room width's low byte (`$4202`/`$4203`, 8 by 8 bits), plus the column (the boundary `>> 4`, 0 to FFFh), then `ASL` into a 16-bit byte offset into `$7F:0002`: so the count wraps at 8000h cells. The level holds 3200h cells; past the room's `w × h` it holds what earlier rooms left, and past 3200h the BTS table and other memory, none of it the room's content: hence outside. The 48 rooms of the cached rows are at most 192 cells across and 192 down, so the low bytes are the room's whole size |
+| DrawsByPlace | the PLM handler's one pass from slot 4Eh down (`$84:85C5`..`$85D5`): a slot is a place, and another part's draw is made by its own slot's Process PLM, so the original never gives two draws for one place or one for a place it doesn't hold. Refusing such a frame is the caller's contract (#1011's round gate, 3b) |
+| RoomStart (screens) | world-camera's decode notes, `BelowTheRoom`: `$82:EA73`; a room with a scroll pointer copies 32h bytes (`$82:EB28`..`$EB39`), a preset room fills `w × h` (`$82:EB3D`..`$EB67`) and leaves the rest as the last room left it |
+
+### RAM mapping
+
+| Quantity | RAM | Decode |
+| --- | --- | --- |
+| a cell's kind | the level word's type, `$7F:0002 + 2 × index`, bits 12 to 15 | 0 `Air`, 1 `Slope`, 2 `AirWithSpikes`, 3 `TouchAir`, 4 `ShotAir`, 5 `StandInAcross`, 6 `PlainAir`, 7 `BombAir`, 8 `Solid`, 9 `Door`, Ah `Spikes`, Bh `TouchBlock`, Ch `ShotBlock`, Dh `StandInDown`, Eh `GrappleBlock`, Fh `BombBlock` |
+| a cell's look | the level word's bits 0 to 11 | as §1 |
+| a cell's mark | the BTS, `$7F:6402 + index` | a door: its place, BTS & 7Fh (bit 7 unread here); a slope: shape BTS & 1Fh, across bit 6, down bit 7; a stand-in: its reach, BTS signed; a reacting kind: §The importer's mapping, cells |
+| the room's doors | the door list, `$8F:[$07B5]` | per place, whether its entry's destination room header pointer is 8000h or more |
+| the room's size | `$07A5` (width), `$07A7` (height), in cells | as is |
+| the screens | `$7E:CD20`, 32h bytes | as world-camera's |
+
+The kinds' names follow what acts on each, never the type's number. `PlainAir` is type 6, which
+nothing in bank `$94` tells from type 0 (both go to `$8F47`, `$97D0` and the grapple's `$82A7`).
+
+### The harness cases
+
+The tools are in `$TEMP/collab/world-blocks-1021-notes/tools` (`lean.py` reads a cached row):
+
+- **The kinds** (`kinds.py`). The 63 cached rows enter 48 rooms (by room and state header), of
+  131,328 cells: type 0 48,599, 1 2,659, 2 22, 3 479, 5 144, 8 77,601, 9 550, Ah 283, Bh 147,
+  Ch 173, Dh 342, Eh 237, Fh 92; none of type 4, 6 or 7. So no record shows her meet `PlainAir`,
+  `ShotAir` or `BombAir`.
+- **Standing** (`standing.py`). On the 11,993 frames she stands still on a cell's last pixel row
+  with no vertical motion, a cell under her, across her width, stops her by §9 on 11,613 (stand-ins
+  followed, a door counted as stopping her); a do-nothing model (every cell air) on none. The 380
+  others (`miss.py`): 312 with air in her row and under it (airborne frames the filter takes: the
+  grapple, a shinespark's wind-up, a jump's top), 56 with no columns (a record with her width 0),
+  12 in quicksand (`TouchAir`, part 4's: she sinks).
+- **Game's table** is the recorded check of `WhatHerMotionMeets`, `DoorCells`, `SlopeCells` and
+  `StandIns`: `block` answers her motion on every frame of the replay baseline today, so the
+  integration keeps the receipt unchanged, every change declared.
+- **Past the edges.** Game answers a cell past a room's edge as air (`Boundary::Air`), and in the
+  intro's rooms as solid (`Boundary::Solid`): its default, not the original's. The integrator runs
+  the baseline with a probe on any question past an edge, and declares any receipt change that
+  `PastTheEdges` brings; the intro's rooms' memory past their rows is the platform's
+  (`docs/LEGACY.md`, "Collision cells below the intro rooms' populated rows").

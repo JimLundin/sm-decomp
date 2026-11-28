@@ -84,6 +84,9 @@
 #   marked Nothing's request, BlocksMarkedNothing, TheScriptsRun).
 # - screens (optional): the room's screens, one string a row, "C" Closed, "O" Open, "S" Short, as
 #   in scenarios/vectors/world-camera.toml; given where a scroll cell is involved.
+# - screens_after (optional): the run of screens after the room's last screen to the 50th, one
+#   letter a screen as in screens (world-camera's BelowTheRoom); given where a room's start sets
+#   the screens.
 # - frame (optional): she = { dashing, shinesparking, screw_attacking } (absent is false);
 #   requests, in the order the frame makes them, each one of { inside = [x, y], point } (point
 #   "Top", "Centre" or "Bottom"), { touch = [x, y], way } (way "Down", "Left", "Look", "Right" or
@@ -92,6 +95,10 @@
 #   paused = true (the run is paused this frame, TheScriptsRun); placements (a room's start,
 #   RoomStart): in order, { scroll = [...], cell }, { stand_in = "Across" | "Down", reach, cell }
 #   or { other = true } (another part's). other is always true, and a reader refuses false.
+#   room_screens (optional; a room's start, RoomStart): { across, down, table } with table the
+#   50 screens' letters, the room's own row by row then the run after them, or { across, down,
+#   preset } with preset the room's own across x down letters, row by row. Absent, the screens
+#   stay as they were.
 #   Each form is told by the key only it has (inside, touch, hit, other; scroll, stand_in, other;
 #   sound, show, regrow, end), so a reader refuses an unknown key.
 # - A reader refuses:
@@ -3632,3 +3639,398 @@ after = { frames = [
     { at = [18, 0], way = "Across", looks = ["A06"] },
   ] },
 ] }
+
+# ----------------------------------------------------------------------------------------------
+# The room's cells to her motion: spec §9 (round #1021). Every one is constructed; the shapes are
+# invented. The cached frames her motion meets these kinds on are the harness's.
+#
+# Their format
+# - Each: id; source ("constructed"); entries; room; asks; after. A comment gives its case.
+# - room = { width, height, doors, slopes, cells }:
+#   - doors (default []): for each place among the room's doors, from 0, whether its door
+#     leads to another room.
+#   - slopes (default {}): the room's slope shapes, invented, by name: { square = [upper left,
+#     upper right, lower left, lower right] } (each true where solid), or { depths = [16 depths,
+#     0 to 31, from the left], factor (1/256ths) }.
+#   - cells: the cells that aren't Air, each { at = [x, y], kind } with kind one of §9.1's, and
+#     its mark where the kind reads one: reaction or mark as in the main vectors (reacting kinds);
+#     door = a place in the room's doors (Door); shape = a slopes name and flip = "", "x", "y"
+#     or "xy" (Slope); reach (StandInAcross, StandInDown).
+# - asks: her motion's questions, in order, each [x, y], 0 to 4,095.
+# - after = { meets }, one per ask, in order: "Air", "Solid", "Answered" (her motion asks this
+#   domain at each touch), "Outside" (outside the room), { stepped = [four quarters as square] },
+#   { floor = [16 depths], factor }, { ceiling = [16 depths], factor }, or { stands_for = [x, y] }
+#   or { stands_for = "None" }.
+
+# --- What each kind is to her ------------------------------------------------------------------
+
+# every air kind is air to her, reacting or not, marked or not
+[[vector]]
+id = "C-meets-air-kinds"
+source = "constructed"
+entries = ["WhatHerMotionMeets"]
+room = { width = 6, height = 1, cells = [
+  { at = [1, 0], kind = "BombAir", reaction = "bomb" },
+  { at = [2, 0], kind = "PlainAir" },
+  { at = [3, 0], kind = "ShotAir", reaction = "shot" },
+  { at = [4, 0], kind = "AirWithSpikes" },
+  { at = [5, 0], kind = "TouchAir", mark = "Scroll" },
+] }
+asks = [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]]
+after = { meets = ["Air", "Air", "Air", "Air", "Air", "Air"] }
+
+# the solid kinds stop her whatever their mark: a shot block, a door's cap marked Other, a grapple block, spikes
+[[vector]]
+id = "C-meets-solid-kinds"
+source = "constructed"
+entries = ["WhatHerMotionMeets"]
+room = { width = 5, height = 1, cells = [
+  { at = [0, 0], kind = "GrappleBlock" },
+  { at = [1, 0], kind = "ShotBlock", reaction = "shot" },
+  { at = [2, 0], kind = "ShotBlock", mark = "Other" },
+  { at = [3, 0], kind = "Solid" },
+  { at = [4, 0], kind = "Spikes" },
+] }
+asks = [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]]
+after = { meets = ["Solid", "Solid", "Solid", "Solid", "Solid"] }
+
+# a bomb block, a crumble block and another part's touch block (a station's cell) are answered per touch
+[[vector]]
+id = "C-meets-answered"
+source = "constructed"
+entries = ["WhatHerMotionMeets"]
+room = { width = 3, height = 1, cells = [
+  { at = [0, 0], kind = "BombBlock", reaction = "bomb" },
+  { at = [1, 0], kind = "TouchBlock", reaction = "crumble" },
+  { at = [2, 0], kind = "TouchBlock", mark = "Other" },
+] }
+asks = [[0, 0], [1, 0], [2, 0]]
+after = { meets = ["Answered", "Answered", "Answered"] }
+
+# --- Doors -------------------------------------------------------------------------------------
+
+# a door whose place leads to another room lets her through
+[[vector]]
+id = "C-door-leads"
+source = "constructed"
+entries = ["DoorCells", "WhatHerMotionMeets"]
+room = { width = 1, height = 2, doors = [false, true], cells = [
+  { at = [0, 0], kind = "Door", door = 1 },
+  { at = [0, 1], kind = "Door", door = 1 },
+] }
+asks = [[0, 0], [0, 1]]
+after = { meets = ["Air", "Air"] }
+
+# a door whose place leads nowhere stops her
+[[vector]]
+id = "C-door-nowhere"
+source = "constructed"
+entries = ["DoorCells"]
+room = { width = 1, height = 1, doors = [false, true], cells = [{ at = [0, 0], kind = "Door", door = 0 }] }
+asks = [[0, 0]]
+after = { meets = ["Solid"] }
+
+# a door's mark names a place past the room's two doors: it stops her
+[[vector]]
+id = "C-door-past-the-list"
+source = "constructed"
+entries = ["DoorCells"]
+room = { width = 1, height = 1, doors = [true, true], cells = [{ at = [0, 0], kind = "Door", door = 2 }] }
+asks = [[0, 0]]
+after = { meets = ["Solid"] }
+
+# --- Slopes ------------------------------------------------------------------------------------
+
+# a square shape solid in its lower right quarter, unflipped
+[[vector]]
+id = "C-slope-stepped"
+source = "constructed"
+entries = ["SlopeCells", "WhatHerMotionMeets"]
+room = { width = 1, height = 1, slopes = { step = { square = [false, false, false, true] } }, cells = [
+  { at = [0, 0], kind = "Slope", shape = "step", flip = "" },
+] }
+asks = [[0, 0]]
+after = { meets = [{ stepped = [false, false, false, true] }] }
+
+# the same shape flipped across, down and both: the solid quarter moves to the mirrored place
+[[vector]]
+id = "C-slope-stepped-flipped"
+source = "constructed"
+entries = ["SlopeCells"]
+room = { width = 3, height = 1, slopes = { step = { square = [false, false, false, true] } }, cells = [
+  { at = [0, 0], kind = "Slope", shape = "step", flip = "x" },
+  { at = [1, 0], kind = "Slope", shape = "step", flip = "y" },
+  { at = [2, 0], kind = "Slope", shape = "step", flip = "xy" },
+] }
+asks = [[0, 0], [1, 0], [2, 0]]
+after = { meets = [
+  { stepped = [false, false, true, false] },
+  { stepped = [false, true, false, false] },
+  { stepped = [true, false, false, false] },
+] }
+
+# a surface unflipped is a floor with its depths and factor
+[[vector]]
+id = "C-slope-floor"
+source = "constructed"
+entries = ["SlopeCells"]
+room = { width = 1, height = 1, slopes = { ramp = { depths = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 192 } }, cells = [
+  { at = [0, 0], kind = "Slope", shape = "ramp", flip = "" },
+] }
+asks = [[0, 0]]
+after = { meets = [{ floor = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 192 }] }
+
+# flipped down, the same surface is a ceiling with the same depths
+[[vector]]
+id = "C-slope-ceiling"
+source = "constructed"
+entries = ["SlopeCells"]
+room = { width = 1, height = 1, slopes = { ramp = { depths = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 192 } }, cells = [
+  { at = [0, 0], kind = "Slope", shape = "ramp", flip = "y" },
+] }
+asks = [[0, 0]]
+after = { meets = [{ ceiling = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 192 }] }
+
+# flipped across, the depths run the other way, a floor or, flipped both ways, a ceiling
+[[vector]]
+id = "C-slope-across"
+source = "constructed"
+entries = ["SlopeCells"]
+room = { width = 2, height = 1, slopes = { ramp = { depths = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 288 } }, cells = [
+  { at = [0, 0], kind = "Slope", shape = "ramp", flip = "x" },
+  { at = [1, 0], kind = "Slope", shape = "ramp", flip = "xy" },
+] }
+asks = [[0, 0], [1, 0]]
+after = { meets = [
+  { floor = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 288 },
+  { ceiling = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 288 },
+] }
+
+# a depth of 16 stays an empty column; 17 and more are 17, a column far past
+[[vector]]
+id = "C-slope-deep"
+source = "constructed"
+entries = ["SlopeCells"]
+room = { width = 1, height = 1, slopes = { lip = { depths = [8, 8, 8, 8, 16, 16, 17, 18, 20, 31, 31, 24, 17, 16, 9, 8], factor = 256 } }, cells = [
+  { at = [0, 0], kind = "Slope", shape = "lip", flip = "" },
+] }
+asks = [[0, 0]]
+after = { meets = [{ floor = [8, 8, 8, 8, 16, 16, 17, 17, 17, 17, 17, 17, 17, 16, 9, 8], factor = 256 }] }
+
+# --- Stand-ins ---------------------------------------------------------------------------------
+
+# along the row: two back from (2, 0) is (0, 0), one on from (1, 1) is (2, 1)
+[[vector]]
+id = "C-stand-in-across"
+source = "constructed"
+entries = ["StandIns", "WhatHerMotionMeets"]
+room = { width = 4, height = 2, cells = [
+  { at = [0, 0], kind = "TouchBlock", reaction = "crumble-wide" },
+  { at = [2, 0], kind = "StandInAcross", reach = -2 },
+  { at = [1, 1], kind = "StandInAcross", reach = 1 },
+  { at = [2, 1], kind = "Solid" },
+] }
+asks = [[2, 0], [1, 1]]
+after = { meets = [{ stands_for = [0, 0] }, { stands_for = [2, 1] }] }
+
+# at a row's end the count goes on into the next row, and back from a row's start into the row above
+[[vector]]
+id = "C-stand-in-across-next-row"
+source = "constructed"
+entries = ["StandIns"]
+room = { width = 4, height = 2, cells = [
+  { at = [3, 0], kind = "StandInAcross", reach = 1 },
+  { at = [0, 1], kind = "StandInAcross", reach = -1 },
+] }
+asks = [[3, 0], [0, 1]]
+after = { meets = [{ stands_for = [0, 1] }, { stands_for = [3, 0] }] }
+
+# down the column: one up from (1, 1) is (1, 0), one down from (2, 0) is (2, 1)
+[[vector]]
+id = "C-stand-in-down"
+source = "constructed"
+entries = ["StandIns"]
+room = { width = 3, height = 2, cells = [
+  { at = [1, 1], kind = "StandInDown", reach = -1 },
+  { at = [2, 0], kind = "StandInDown", reach = 1 },
+] }
+asks = [[1, 1], [2, 0]]
+after = { meets = [{ stands_for = [1, 0] }, { stands_for = [2, 1] }] }
+
+# a stand-in of reach 0 stands for none, either way
+[[vector]]
+id = "C-stand-in-zero"
+source = "constructed"
+entries = ["StandIns"]
+room = { width = 2, height = 1, cells = [
+  { at = [0, 0], kind = "StandInAcross", reach = 0 },
+  { at = [1, 0], kind = "StandInDown", reach = 0 },
+] }
+asks = [[0, 0], [1, 0]]
+after = { meets = [{ stands_for = "None" }, { stands_for = "None" }] }
+
+# --- Past the room's edges ---------------------------------------------------------------------
+
+# a room 4 by 3: one past the right edge of row 0 is (1, 1); one past row 1's is (0, 2)
+[[vector]]
+id = "C-past-right"
+source = "constructed"
+entries = ["PastTheEdges"]
+room = { width = 4, height = 3, cells = [
+  { at = [1, 1], kind = "Solid" },
+  { at = [0, 2], kind = "BombBlock", reaction = "bomb" },
+] }
+asks = [[5, 0], [4, 1]]
+after = { meets = ["Solid", "Answered"] }
+
+# a room 64 by 128: one cell left of it (4,095) on row 0 counts 4,095, the cell (63, 63); on row 70 it counts past the room
+[[vector]]
+id = "C-past-left-far"
+source = "constructed"
+entries = ["PastTheEdges"]
+room = { width = 64, height = 128, cells = [{ at = [63, 63], kind = "Solid" }] }
+asks = [[4095, 0], [4095, 70]]
+after = { meets = ["Solid", "Outside"] }
+
+# a room 4 by 3: one cell left of row 0 counts 4,095, past its 12 cells
+[[vector]]
+id = "C-past-left"
+source = "constructed"
+entries = ["PastTheEdges"]
+room = { width = 4, height = 3, cells = [{ at = [3, 2], kind = "Solid" }] }
+asks = [[4095, 0], [4095, 2], [3, 2]]
+after = { meets = ["Outside", "Outside", "Solid"] }
+
+# a room 4 by 3: the row above (4,095) counts 255 x 4 = 1,020 on, outside
+[[vector]]
+id = "C-past-top"
+source = "constructed"
+entries = ["PastTheEdges"]
+room = { width = 4, height = 3, cells = [{ at = [0, 0], kind = "Solid" }] }
+asks = [[0, 4095], [3, 4095]]
+after = { meets = ["Outside", "Outside"] }
+
+# a room 4 by 3: the row below counts 12 on, and one past the last row's right edge 13
+[[vector]]
+id = "C-past-bottom"
+source = "constructed"
+entries = ["PastTheEdges"]
+room = { width = 4, height = 3, cells = [{ at = [0, 0], kind = "Solid" }] }
+asks = [[0, 3], [5, 2], [3, 2]]
+after = { meets = ["Outside", "Outside", "Air"] }
+
+# a room 144 by 32: the row above (0, 4,095) counts 36,720, which wraps to 3,952: the cell (64, 27)
+[[vector]]
+id = "C-past-top-wraps"
+source = "constructed"
+entries = ["PastTheEdges"]
+room = { width = 144, height = 32, cells = [{ at = [64, 27], kind = "Solid" }, { at = [65, 27], kind = "ShotAir", reaction = "shot" }] }
+asks = [[0, 4095], [1, 4095], [2, 4095]]
+after = { meets = ["Solid", "Air", "Air"] }
+
+# ----------------------------------------------------------------------------------------------
+# Another part's draws by place: spec §6, DrawsByPlace (round #1021). A drawing vector's frames,
+# as above, with one more form: draws_by_place replaces draws.
+# - holding (default []): the places that hold another part's reaction this frame.
+# - draws_by_place: the run's draws in any order, each { place, lines } (a step of this domain's
+#   reaction at that place) or { place, other = true, transfers, lines } (another part's draw at
+#   that place); the run draws them from the highest place down.
+# - after's frame is { drawn } as above, or { refused = true } for a frame the model refuses, of
+#   which nothing changes.
+
+# another part's draw at place 38, listed first, is drawn after place 39's step and before 37's
+[[vector]]
+id = "C-draws-by-place"
+source = "constructed"
+entries = ["DrawsByPlace", "DrawBuffer"]
+rules = { buffer_blocks = 4 }
+frames = [
+  { view = [0, 0], holding = [38], draws_by_place = [
+    { place = 38, other = true, lines = [{ at = [2, 2], way = "Across", looks = ["D01", "D02"] }] },
+    { place = 37, lines = [{ at = [2, 3], way = "Across", looks = ["C01", "C02"] }] },
+    { place = 39, lines = [{ at = [2, 1], way = "Across", looks = ["B01", "B02"] }] },
+  ] },
+]
+after = { frames = [
+  { drawn = [
+    { at = [2, 1], way = "Across", looks = ["B01", "B02"] },
+    { at = [2, 2], way = "Across", looks = ["D01", "D02"] },
+  ] },
+] }
+
+# another part's draw names place 37, which holds no other part's reaction: the frame is refused
+[[vector]]
+id = "C-draws-place-free"
+source = "constructed"
+entries = ["DrawsByPlace"]
+frames = [
+  { view = [0, 0], holding = [38], draws_by_place = [
+    { place = 37, other = true, lines = [{ at = [2, 2], way = "Across", looks = ["D01"] }] },
+  ] },
+]
+after = { frames = [{ refused = true }] }
+
+# another part's draw names place 39, where this domain's step draws: the frame is refused
+[[vector]]
+id = "C-draws-place-own"
+source = "constructed"
+entries = ["DrawsByPlace"]
+frames = [
+  { view = [0, 0], holding = [38], draws_by_place = [
+    { place = 39, lines = [{ at = [2, 1], way = "Across", looks = ["B01"] }] },
+    { place = 39, other = true, lines = [{ at = [2, 2], way = "Across", looks = ["D01"] }] },
+  ] },
+]
+after = { frames = [{ refused = true }] }
+
+# two draws name place 38: the frame is refused
+[[vector]]
+id = "C-draws-place-twice"
+source = "constructed"
+entries = ["DrawsByPlace"]
+frames = [
+  { view = [0, 0], holding = [38], draws_by_place = [
+    { place = 38, other = true, transfers = 1 },
+    { place = 38, other = true, lines = [{ at = [2, 2], way = "Across", looks = ["D01"] }] },
+  ] },
+]
+after = { frames = [{ refused = true }] }
+
+# ----------------------------------------------------------------------------------------------
+# A room's start sets its screens: spec RoomStart (round #1021). In the main vectors' format.
+
+# a room 3 by 2 screens whose screens come as a table: all 50 take the table's kinds, the run after its own included
+[[vector]]
+id = "C-room-screens-table"
+source = "constructed"
+entries = ["RoomStart"]
+[vector.before]
+cells = []
+places = []
+screens = ["OOOO", "OOOO"]
+screens_after = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+[vector.frame]
+room_screens = { across = 3, down = 2, table = "CSOOSCSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS" }
+[vector.after]
+cells = []
+places = []
+screens = ["CSO", "OSC"]
+screens_after = "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+
+# a preset room 3 by 2 screens: its own six take their kinds; from the seventh on, the last room's 50 screens keep theirs
+[[vector]]
+id = "C-room-screens-preset"
+source = "constructed"
+entries = ["RoomStart"]
+[vector.before]
+cells = []
+places = []
+screens = ["OOOO", "OOOO"]
+screens_after = "SCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSC"
+[vector.frame]
+room_screens = { across = 3, down = 2, preset = "CCCOOO" }
+[vector.after]
+cells = []
+places = []
+screens = ["CCC", "OOO"]
+screens_after = "OOSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSC"
