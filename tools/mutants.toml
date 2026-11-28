@@ -1719,9 +1719,9 @@ case = "played chain-any-0011-DF45 239 2124"
 [[fault]]
 name = "departure-loader-disables-pad-reads"
 responsibility = "played"
-file = "crates/game/src/production/played/departure.rs"
-before = "self.carry.work_ready = false;"
-after = "self.carry.landing.control.auto_read = false; self.carry.work_ready = false;"
+file = "crates/game/src/production/played/landing_site.rs"
+before = "                auto_read: true,"
+after = "                auto_read: false,"
 case = "played chain-any-0011-DF45 239 2124"
 
 [[fault]]
