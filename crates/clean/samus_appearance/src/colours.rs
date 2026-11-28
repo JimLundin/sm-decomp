@@ -54,7 +54,8 @@ impl HurtCount {
         self.0
     }
 
-    /// Whether her colours pulse: the count is above 0 (§11.2's hit colour pulse).
+    /// Whether her colours pulse: the count is above 0 (the hit colour pulse
+    /// `OrdinaryDryColours` reads).
     #[must_use]
     pub const fn pulsing(self) -> bool {
         self.0 > Self::NONE.0

@@ -7,8 +7,8 @@ use types::{RowColours, Set};
 use crate::cannon::ItemControls;
 use crate::colours::{DryColourOutcome, PaletteOpportunity, ordinary_dry_colours};
 use crate::hurt::{HurtOpportunity, hurt_colours};
-use crate::inputs::{AppearanceContent, Inputs, MissingClip, clip_of};
-use crate::moves::{fast_fall, rising_hold, standing_restart, wall_jump_ready};
+use crate::inputs::{AppearanceContent, Inputs, MissingClip, MoveEvent, clip_of};
+use crate::moves::{fast_fall, recoil_restart, rising_hold, standing_restart, wall_jump_ready};
 use crate::play::ClipPlay;
 use crate::rules::Rules;
 use crate::run::{dash_began, dash_lost};
@@ -160,7 +160,8 @@ pub fn update(
 }
 
 /// Her movement's part of the frame, in its order, from `at_start`, her animation as the frame
-/// starts: her stride (`FootContact`); her clip plays; the spin start of the pose she takes
+/// starts: her stride (`FootContact`); a forced recoil starts the recoil pose's clip, which the
+/// frame then plays from (`RecoilRestart`); her clip plays; the spin start of the pose she takes
 /// (`SpinStarts`); that pose's clip starts, then a dash's loss. The sounds asked for join
 /// `sounds` in that order. Gives her animation as it leaves it and her stride's graphical
 /// contact, or the figure whose clip `content` lacks.
@@ -171,10 +172,16 @@ fn move_her(
     rules: &Rules,
     sounds: &mut Vec<Sound>,
 ) -> Result<(Animation, Option<GraphicalContact>), MissingClip> {
-    let clip = clip_of(content, inputs.figure)?;
+    let clip_at_start = clip_of(content, inputs.figure)?;
     let clip_after = clip_of(content, inputs.figure_after)?;
-    let (contact, footstep) = foot_contact(at_start, inputs, clip);
+    let (contact, footstep) = foot_contact(at_start, inputs, clip_at_start);
     sounds.extend(footstep);
+    let (from, clip, at_start) = if inputs.moves[MoveEvent::ForcedRecoil] {
+        let restarted = at_start.with_playhead(recoil_restart(inputs, clip_after));
+        (inputs.figure_after, clip_after, restarted)
+    } else {
+        (inputs.figure, clip_at_start, at_start)
+    };
     let playing = ClipPlay {
         inputs,
         clip,
@@ -184,7 +191,7 @@ fn move_her(
     let (played, sound) = play_her_clip(at_start, &playing);
     sounds.extend(sound);
     sounds.extend(spin_start(inputs));
-    let started = played.with_playhead(start(played.playhead, inputs, clip_after));
+    let started = played.with_playhead(start(played.playhead, from, inputs, clip_after));
     Ok((dash_lost(started, inputs), contact))
 }
 

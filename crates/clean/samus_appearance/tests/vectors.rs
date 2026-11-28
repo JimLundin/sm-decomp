@@ -4,12 +4,15 @@
 
 #[cfg(test)]
 mod vectors {
+    mod body_vectors;
     mod cannon_vectors;
     mod colour_vectors;
     mod dust_vectors;
     mod elevator_vectors;
     mod flicker_vectors;
     mod hurt_vectors;
+    mod reach_vectors;
+    mod touchdown_vectors;
 
     use core::num::Wrapping;
     use std::collections::BTreeMap;
@@ -32,7 +35,9 @@ mod vectors {
 
     /// The vector file: her State at initialization, the paces, the clips by name, the animation
     /// vectors, the sound opportunities, the combined frames, the cannon histories, the palette
-    /// histories, the hurt colours frames and the body drawing opportunities.
+    /// histories, the hurt colours frames, the body drawing opportunities, the ordinary body
+    /// pictures, the push and passage draws, the recoil and reach frames, the dash reports, and
+    /// what her moves bring the dust and the atmosphere.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct VectorFile {
@@ -48,6 +53,14 @@ mod vectors {
         elevator_body: Vec<elevator_vectors::ElevatorVector>,
         protection_flicker: Vec<flicker_vectors::FlickerVector>,
         wall_jump_dust: Vec<dust_vectors::DustVector>,
+        body_picture: Vec<body_vectors::BodyPictureVector>,
+        push_at_draw: Vec<body_vectors::PushVector>,
+        passage_body: Vec<body_vectors::PassageVector>,
+        recoil_restart: Vec<reach_vectors::RecoilVector>,
+        elevator_reach: Vec<reach_vectors::ReachVector>,
+        dash_from_moves: Vec<reach_vectors::DashVector>,
+        dust_arrival: Vec<touchdown_vectors::ArrivalVector>,
+        touchdown_atmosphere: Vec<touchdown_vectors::AtmosphereVector>,
     }
 
     /// Her appearance State as initialization leaves it, quantity by quantity.
@@ -1141,6 +1154,18 @@ mod vectors {
                     .flat_map(|draw| &draw.entries),
             )
             .chain(file.wall_jump_dust.iter().flat_map(|draw| &draw.entries))
+            .chain(file.body_picture.iter().flat_map(|draw| &draw.entries))
+            .chain(file.push_at_draw.iter().flat_map(|draw| &draw.entries))
+            .chain(file.passage_body.iter().flat_map(|draw| &draw.entries))
+            .chain(file.recoil_restart.iter().flat_map(|frame| &frame.entries))
+            .chain(file.elevator_reach.iter().flat_map(|frame| &frame.entries))
+            .chain(file.dash_from_moves.iter().flat_map(|dash| &dash.entries))
+            .chain(file.dust_arrival.iter().flat_map(|draw| &draw.entries))
+            .chain(
+                file.touchdown_atmosphere
+                    .iter()
+                    .flat_map(|touchdown| &touchdown.entries),
+            )
             .map(|entry| behaviour(entry))
             .chain(file.ordinary_dry_colours.entries().map(behaviour))
             .collect();

@@ -3,7 +3,7 @@
 use types::{Action, Aim, Body, LandedFrom, Pose};
 
 use crate::clip::{Clip, Slowdown, Step};
-use crate::inputs::{Inputs, MoveEvent};
+use crate::inputs::{Figure, Inputs, MoveEvent};
 use crate::state::Playhead;
 
 /// The actions a side of a row names.
@@ -155,14 +155,15 @@ const TABLE: [Row; 7] = [
     },
 ];
 
-/// Spec: `StartingClip`. When she takes another pose and the table doesn't keep her clip going,
+/// Spec: `StartingClip`. When she takes another pose than `from`, the figure whose clip
+/// played this frame, and the table doesn't keep her clip going,
 /// `clip_after`, the clip of that pose, starts from the step the table says, with its hold plus
 /// the start slowdown (and `HandOverSlowdown`'s step slowdown). Otherwise `played`, the playhead
 /// her clip at the frame's start left as it played, stays as it is.
 #[must_use]
-pub fn start(played: Playhead, inputs: &Inputs, clip_after: &Clip) -> Playhead {
-    let (from, takes) = (&inputs.figure, &inputs.figure_after);
-    if from == takes {
+pub fn start(played: Playhead, from: Figure, inputs: &Inputs, clip_after: &Clip) -> Playhead {
+    let takes = &inputs.figure_after;
+    if from == *takes {
         return played;
     }
     let row = TABLE

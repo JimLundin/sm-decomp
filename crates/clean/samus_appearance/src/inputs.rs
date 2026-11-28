@@ -79,6 +79,8 @@ pub enum MoveEvent {
     WallJumpReadied,
     /// It took the pose her clip's end handed over (`HandOverSlowdown`).
     HandedOver,
+    /// The flyby's shove starts this frame and selects her recoil pose (`RecoilRestart`).
+    ForcedRecoil,
     /// A hit's push started this frame: samus-movement's "push started" (`HurtColours`).
     PushStarted,
 }
@@ -135,6 +137,35 @@ impl Dash {
     }
 }
 
+/// Spec: `DashFromMoves`. Samus-movement's three reports of her dash this frame.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct DashReport {
+    /// She is dashing after her moves.
+    pub dashing_after_moves: bool,
+    /// A dash began this frame.
+    pub began: bool,
+    /// A dash was lost this frame.
+    pub lost: bool,
+}
+
+impl DashReport {
+    /// Spec: `DashFromMoves`. The dash her clip reads follows first from whether she is dashing
+    /// after her moves. Not dashing, a dash lost is stopped and none lost is off, whether or not
+    /// one began: a run into a wall that begins her dash is stopped. Dashing, the dash is began
+    /// and lost, began, lost or on, as a dash began and a dash was lost.
+    #[must_use]
+    pub const fn dash(self) -> Dash {
+        match (self.dashing_after_moves, self.began, self.lost) {
+            (false, _, true) => Dash::Stopped,
+            (false, _, false) => Dash::Off,
+            (true, true, true) => Dash::BeganAndLost,
+            (true, true, false) => Dash::Began,
+            (true, false, true) => Dash::Lost,
+            (true, false, false) => Dash::On,
+        }
+    }
+}
+
 /// The liquids' three facts for the frame, each its own, none following from another. The
 /// gravity suit zeroes the start slowdown in every liquid and the step slowdown only in lava.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -144,7 +175,8 @@ pub struct Liquid {
     /// and to the first step of a pose a clip's end handed over (`HandOverSlowdown`).
     pub step_slowdown: Slowdown,
     /// The start slowdown: frames added to the hold of the step the clip of the pose she takes
-    /// starts on, by the liquid at the feet of that pose (`StartingClip`).
+    /// starts on, by the liquid at the feet of that pose (`StartingClip`), the recoil pose's
+    /// too (`RecoilRestart`).
     pub start_slowdown: Slowdown,
     /// She is under a liquid's surface, the liquid slows her and she lacks the gravity suit
     /// (`WallJumpBranch`, `SpinStarts`).

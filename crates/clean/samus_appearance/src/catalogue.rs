@@ -62,6 +62,22 @@ pub enum BehaviourId {
     WallJumpDust,
     /// The puff's placement ahead of Samus in the ordinary room picture.
     WallJumpDustPicture,
+    /// Her body shows her figure's displayed step: upper map, chest, lower map.
+    OrdinaryBodyPicture,
+    /// Her drawing reads the push a hit gave her this frame, else the push she had.
+    PushAtTheDraw,
+    /// A passage's shaft drawing shows her held body twice.
+    PassageBody,
+    /// A forced recoil starts its clip at once from its first step.
+    RecoilRestart,
+    /// The elevator's reach stands her still facing its side.
+    ElevatorReachStance,
+    /// The dash her clip reads, from samus-movement's three reports.
+    DashFromMoves,
+    /// A new wall-jumping pose raises the dust ahead of a touchdown that frame.
+    DustArrives,
+    /// A dry touchdown clears her landing atmosphere.
+    TouchdownAtmosphere,
 }
 
 /// A behaviour of the spec: what the player sees, its kind, its switch and how it is checked.
@@ -86,7 +102,7 @@ pub fn catalogue() -> EnumMap<BehaviourId, Behaviour> {
 }
 
 /// The catalogue's rows, each naming its behaviour, in any order.
-const ROWS: [Behaviour; 28] = [
+const ROWS: [Behaviour; 36] = [
     Behaviour {
         id: BehaviourId::ClipPlays,
         summary: "each frame the step's time runs down by 1; when it runs out the clip moves on, \
@@ -301,6 +317,68 @@ const ROWS: [Behaviour; 28] = [
     Behaviour {
         id: BehaviourId::WallJumpDustPicture,
         summary: "The puff draws ahead of Samus in screen space",
+        kind: Kind::Output,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::OrdinaryBodyPicture,
+        summary: "her body shows the picture of her figure's displayed step, its upper half, her \
+                  chest and its lower half in that order",
+        kind: Kind::Output,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::PushAtTheDraw,
+        summary: "her drawing reads the push a hit gave her this frame, else the push time she \
+                  had before her moves",
+        kind: Kind::Timing,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::PassageBody,
+        summary: "a passage's drawing of the return shaft shows her held body twice, once \
+                  through the flicker and once always",
+        kind: Kind::Output,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::RecoilRestart,
+        summary: "when the flyby forces her recoil pose, its clip starts at once from its first \
+                  step",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::ElevatorReachStance,
+        summary: "the elevator's reach stands her still facing its side, with her standing clip \
+                  from its start or as it was",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::DashFromMoves,
+        summary: "the dash her clip reads follows first from whether she is dashing after her \
+                  moves",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::DustArrives,
+        summary: "a new wall-jumping pose raises the dust ahead of a touchdown that frame",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::TouchdownAtmosphere,
+        summary: "a touchdown in a dry room clears her landing atmosphere",
         kind: Kind::Output,
         switch: Switch::Fixed,
         checked: Checked::ByVectors,
