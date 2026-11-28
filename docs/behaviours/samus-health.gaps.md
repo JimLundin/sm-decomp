@@ -24,6 +24,9 @@ This bounded [spec](samus-health.md) does not complete H1.
 5. Reserves, refills other than `EnergyRefilled`, capacity changes, death and game-over
    effects remain missing. The Landing Site's load clears the warning after the flight's
    refill; that write is room loading's (#1023), and Health does not cover it.
+   The station before the flight still refuses energy above capacity (a typed Unsupported in
+   game's explosion adapter), so in the integrated departure only a case seeded at the flight
+   admits that state; the explosion's round (#1015) takes that refusal out.
    Reaching zero here is only energy arithmetic, not proof of what follows her death.
 6. Warning sound acceptance and resulting audible playback belong to audio. This
    model proves requests and warning state; it does not prove that a request is heard.

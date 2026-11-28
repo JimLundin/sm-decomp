@@ -1,6 +1,6 @@
-# Vectors for samus-health.md. Each vector is one whole admitted frame: Health's State as
-# the frame starts (before) and as the frame leaves it (after), complete with remaining
-# protection, and the frame's outputs.
+# Vectors for samus-health.md. Each vector is one whole admitted frame or one refill between
+# frames: Health's State before and after it, complete with remaining protection, and the
+# frame's outputs (a refill has none).
 # impact_worth is the frame's impact: an eligible hit worth that many whole energy, as its
 # hitter gives it (15 for Ridley's tail, 0 for a steam puff); omitted, the impact is absent.
 # The protected recorded frames have no impact because each hitter skips contact while

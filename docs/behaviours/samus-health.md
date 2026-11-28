@@ -61,7 +61,7 @@ State, with no warning sound and no protection while drawn.
 | the frame's impact (input) | `Impact`: absent, or an eligible hit worth `d` whole energy, `d` a whole energy count `0..32767` given by the hitter: 15 for Ridley's tail, 0 for a steam puff | `TailHit` |
 | the frame's warning sound (output) | `WarningSound`: `None`, `Start` or `Stop` | audio |
 | protection while drawn (output) | `ProtectionFrames`: remaining protection after the frame's hit, before the frame spends one | Appearance's drawing (the flash after damage), that frame |
-| a refill (input) | `EnergyRefill`: her energy capacity, a whole energy count `0..32767`, from Run Progress | `EnergyRefilled` |
+| a refill (input) | her energy capacity, a `WholeEnergy` count `0..32767`, from Run Progress | `EnergyRefilled` |
 
 Current energy, pending loss, warning and protection comprise complete State. A caller can
 set any allowed combination, read it back, carry it, save it and restore it without
