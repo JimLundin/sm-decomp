@@ -248,7 +248,7 @@ def gate(landing: Landing, command: Sequence[str]) -> str:
         text=True,
         check=False,
     )
-    print(gate_line(done.returncode, done.stdout), flush=True)
+    print(gate_line(done.returncode, done.stdout, done.stderr), flush=True)
     return git(landing.worktree, "rev-parse", "HEAD")
 
 
