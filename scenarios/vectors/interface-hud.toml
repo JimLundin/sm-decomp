@@ -55,7 +55,10 @@
 #     are the counts as the frame ends.
 #   - select (optional): "Pressed" when item select goes down this frame; cancel (optional):
 #     "Pressed" when item cancel goes down this frame, "Held" when it is held from before.
-#   - can_switch (optional, default true): spec `CyclingItems`.
+#   - moved_by (optional, default "Player"): who moves her as the frame begins, "Player",
+#     "Demo" (a demo that plays by itself), "Held" (someone else holds her) or "Elevator" (the
+#     station's elevator holds her); faces_screen (optional, default false): her pose as the
+#     frame begins faces the screen (spec §1.3, she can switch).
 #   - muted_by (optional, default none): "SpinJump", "WallJump", "Grapple" or "TimeStopped", why a
 #     switch makes no click (spec `SwitchClick`; listed alphabetically, the order means nothing).
 #   - dropped (optional, default none): { what, when }, another domain drops the selection
@@ -142,7 +145,6 @@ auto_reserve = true
 missiles = [17, 35]
 super_missiles = [7, 15]
 power_bombs = [2, 10]
-can_switch = true
 [vector.inputs.mini_map]
 runs = true
 position = [1807, 105]
@@ -183,7 +185,6 @@ missiles = [19, 65]
 super_missiles = [15, 15]
 power_bombs = [0, 10]
 equipped = ["XRayScope"]
-can_switch = true
 muted_by = "SpinJump"
 [vector.inputs.mini_map]
 runs = true
@@ -225,7 +226,6 @@ missiles = [29, 165]
 super_missiles = [5, 35]
 power_bombs = [7, 35]
 equipped = ["GrappleBeam", "XRayScope"]
-can_switch = true
 [vector.inputs.mini_map]
 runs = true
 position = [182, 141]
@@ -266,7 +266,6 @@ missiles = [32, 180]
 super_missiles = [10, 40]
 power_bombs = [10, 40]
 equipped = ["GrappleBeam", "XRayScope"]
-can_switch = true
 [vector.inputs.mini_map]
 runs = true
 position = [84, 109]
@@ -306,7 +305,8 @@ auto_reserve = false
 missiles = [0, 0]
 super_missiles = [0, 0]
 power_bombs = [0, 0]
-can_switch = false
+moved_by = "Held"
+faces_screen = true
 [vector.inputs.mini_map]
 runs = true
 position = [1408, 3]
@@ -346,7 +346,6 @@ missiles = [12, 115]
 super_missiles = [4, 20]
 power_bombs = [4, 25]
 equipped = ["GrappleBeam", "XRayScope"]
-can_switch = true
 [vector.inputs.mini_map]
 runs = true
 position = [194, 395]
@@ -386,7 +385,6 @@ missiles = [34, 180]
 super_missiles = [10, 40]
 power_bombs = [10, 40]
 equipped = ["GrappleBeam", "XRayScope"]
-can_switch = true
 muted_by = "Grapple"
 [vector.inputs.mini_map]
 runs = true
@@ -427,7 +425,6 @@ auto_reserve = true
 missiles = [17, 35]
 super_missiles = [7, 15]
 power_bombs = [2, 10]
-can_switch = true
 [vector.inputs.mini_map]
 runs = true
 position = [1832, 116]
@@ -469,7 +466,6 @@ super_missiles = [4, 20]
 power_bombs = [4, 25]
 equipped = ["GrappleBeam", "XRayScope"]
 select = "Pressed"
-can_switch = true
 [vector.inputs.mini_map]
 runs = true
 position = [69, 144]
@@ -512,7 +508,6 @@ super_missiles = [13, 15]
 power_bombs = [1, 10]
 equipped = ["XRayScope"]
 select = "Pressed"
-can_switch = true
 muted_by = "SpinJump"
 [vector.inputs.mini_map]
 runs = true
@@ -556,7 +551,6 @@ super_missiles = [4, 20]
 power_bombs = [4, 25]
 equipped = ["GrappleBeam", "XRayScope"]
 select = "Pressed"
-can_switch = true
 [vector.inputs.mini_map]
 runs = true
 position = [69, 144]
@@ -599,7 +593,6 @@ super_missiles = [1, 30]
 power_bombs = [7, 35]
 equipped = ["GrappleBeam", "XRayScope"]
 select = "Pressed"
-can_switch = true
 [vector.inputs.mini_map]
 runs = true
 position = [356, 235]
@@ -641,7 +634,6 @@ missiles = [18, 35]
 super_missiles = [6, 15]
 power_bombs = [2, 10]
 cancel = "Pressed"
-can_switch = true
 [vector.inputs.mini_map]
 runs = true
 position = [1278, 146]
@@ -683,7 +675,6 @@ missiles = [17, 35]
 super_missiles = [7, 15]
 power_bombs = [1, 10]
 cancel = "Pressed"
-can_switch = true
 [vector.inputs.mini_map]
 runs = true
 position = [2002, 139]
@@ -726,7 +717,6 @@ super_missiles = [8, 40]
 power_bombs = [6, 35]
 equipped = ["GrappleBeam", "XRayScope"]
 select = "Pressed"
-can_switch = true
 muted_by = "TimeStopped"
 [vector.inputs.mini_map]
 runs = true
@@ -768,7 +758,8 @@ auto_reserve = false
 missiles = [0, 0]
 super_missiles = [0, 0]
 power_bombs = [0, 0]
-can_switch = false
+moved_by = "Held"
+faces_screen = true
 [vector.inputs.mini_map]
 runs = true
 position = [1408, 257]
@@ -808,7 +799,8 @@ auto_reserve = false
 missiles = [0, 0]
 super_missiles = [0, 0]
 power_bombs = [0, 0]
-can_switch = false
+moved_by = "Held"
+faces_screen = true
 [vector.inputs.mini_map]
 runs = true
 position = [1152, 515]
@@ -849,7 +841,6 @@ auto_reserve = false
 missiles = [0, 0]
 super_missiles = [0, 0]
 power_bombs = [0, 0]
-can_switch = true
 [vector.inputs.mini_map]
 runs = true
 position = [48, 130]
@@ -1061,7 +1052,7 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 select = "Pressed"
-can_switch = false
+faces_screen = true
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
 selection = "Missiles"
@@ -1117,7 +1108,7 @@ energy = [299, 299]
 missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
-can_switch = false
+faces_screen = true
 dropped = { what = "Selection" }
 [vector.after]
 controls = { selection = "Missiles", one_shot = true }
@@ -3057,7 +3048,8 @@ auto_reserve = false
 missiles = [0, 0]
 super_missiles = [0, 0]
 power_bombs = [0, 0]
-can_switch = false
+moved_by = "Held"
+faces_screen = true
 [vector.inputs.mini_map]
 runs = true
 position = [1408, 257]
@@ -3206,7 +3198,6 @@ energy = [0, 299]
 missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
-can_switch = false
 dropped = { what = "Selection", when = "AfterStatusBar" }
 [vector.inputs.mini_map]
 runs = false
@@ -3408,6 +3399,133 @@ map = { pictures = { "11,9" = "133v", "11,10" = "2E4" } }
 explored = [[11, 9], [11, 10]]
 changed = { "26,0" = "088:3h", "27,0" = "088:3h", "28,0" = "088:3h", "29,0" = "088:3h", "30,0" = "088:3h", "26,1" = "088:3h", "27,1" = "088:3h", "28,1" = "2E4:2", "29,1" = "088:3h", "30,1" = "088:3h", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "088:3h", "29,2" = "088:3h", "30,2" = "088:3h" }
 
+# The controls by who moves her and her facing (spec §1.3, she can switch).
+
+[[vector]]
+# Select while someone else holds her (she doesn't face the screen): she can't switch, so
+# nothing changes, as C-cannot-switch
+id = "C-select-held"
+source = "constructed"
+entries = ["CyclingItems"]
+frame = 8
+[vector.before]
+hud = [
+  "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 082:4 1F0:4 082:4h 0B4:3 106:5 106:5h 0B4:3 098:5 09E:5 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
+  "0B4:3 0A1:2 0A1:2 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0AC:4 0E5:4 0AC:4h 0B4:3 0A8:5 0A8:5h 0B4:3 074:5v 18C:5 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
+  "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
+]
+shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
+selection = "Missiles"
+one_shot = false
+[vector.inputs]
+energy = [299, 299]
+missiles = [5, 5]
+super_missiles = [5, 5]
+power_bombs = [5, 5]
+select = "Pressed"
+moved_by = "Held"
+[vector.after]
+shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
+selection = "Missiles"
+one_shot = false
+
+[[vector]]
+# Select while the station's elevator holds her: she can't switch, so nothing changes
+id = "C-select-elevator"
+source = "constructed"
+entries = ["CyclingItems"]
+frame = 8
+[vector.before]
+hud = [
+  "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 082:4 1F0:4 082:4h 0B4:3 106:5 106:5h 0B4:3 098:5 09E:5 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
+  "0B4:3 0A1:2 0A1:2 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0AC:4 0E5:4 0AC:4h 0B4:3 0A8:5 0A8:5h 0B4:3 074:5v 18C:5 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
+  "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
+]
+shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
+selection = "Missiles"
+one_shot = false
+[vector.inputs]
+energy = [299, 299]
+missiles = [5, 5]
+super_missiles = [5, 5]
+power_bombs = [5, 5]
+select = "Pressed"
+moved_by = "Elevator"
+[vector.after]
+shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
+selection = "Missiles"
+one_shot = false
+
+[[vector]]
+# Item cancel while someone else holds her: she can't switch, so the selection stays
+id = "C-cancel-held"
+source = "constructed"
+entries = ["CancellingTheItem"]
+frame = 8
+[vector.before]
+hud = [
+  "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 082:4 1F0:4 082:4h 0B4:3 106:5 106:5h 0B4:3 098:5 09E:5 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
+  "0B4:3 0A1:2 0A1:2 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0AC:4 0E5:4 0AC:4h 0B4:3 0A8:5 0A8:5h 0B4:3 074:5v 18C:5 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
+  "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
+]
+shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
+selection = "Missiles"
+one_shot = false
+[vector.inputs]
+energy = [299, 299]
+missiles = [5, 5]
+super_missiles = [5, 5]
+power_bombs = [5, 5]
+cancel = "Pressed"
+moved_by = "Held"
+[vector.after]
+shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
+selection = "Missiles"
+one_shot = false
+
+[[vector]]
+# C-R9's frame with a demo that plays by itself moving her: she can switch as the player
+# can, so Select moves to missiles as in C-R9
+id = "C-select-demo"
+source = "constructed"
+entries = ["CyclingItems", "SelectionHighlight", "SwitchClick"]
+frame = 218
+[vector.before]
+hud = [
+  "0B4:3 0A1:2 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 182:7 1A5:7 082:5 1F0:5 082:5h 0B4:3 106:5 106:5h 0B4:3 098:5 09E:5 0B4:3 040:5 040:5h 0B4:3 0F5:5 1C9:5 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
+  "0B4:3 0A1:2 0A1:2 0A1:2 0A1:2 0A1:2 0A1:2 0A1:2 18F:7 0FF:7 0AC:5 0E5:5 0AC:5h 0B4:3 0A8:5 0A8:5h 0B4:3 074:5v 18C:5 0B4:3 063:5 063:5h 0B4:3 13A:5 013:5 0B4:3 088:3h 088:3h 0AF:2h 075:2 0FE:2hv 0B4:3",
+  "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 097:3 1A1:3 0A3:7h 0CA:7 097:3 061:3 0DB:3 0B4:3 097:3 1A1:3 0B4:3 097:3 1A1:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
+]
+shown = { energy = 804, missiles = 12, super_missiles = 4, power_bombs = 4, selection = "None" }
+selection = "None"
+one_shot = false
+explored = [[10, 23], [11, 23], [12, 23]]
+[vector.inputs]
+energy = [804, 899]
+reserve = 1
+auto_reserve = true
+missiles = [12, 115]
+super_missiles = [4, 20]
+power_bombs = [4, 25]
+equipped = ["GrappleBeam", "XRayScope"]
+select = "Pressed"
+moved_by = "Demo"
+[vector.inputs.mini_map]
+runs = true
+position = [69, 144]
+room = { cell = [10, 23], blocks = [16, 16] }
+[vector.inputs.mini_map.map]
+collected = false
+pictures = { "9,23" = "07Av", "10,23" = "0AFh", "11,22" = "0B0hv", "11,23" = "075", "11,24" = "1DCh", "12,22" = "0D3v", "12,23" = "0FEhv", "12,24" = "0DF" }
+charted = [[9, 23], [10, 23], [11, 22], [11, 24], [12, 23], [12, 24]]
+[vector.after]
+changed = { "10,0" = "082:4", "11,0" = "1F0:4", "12,0" = "082:4h", "10,1" = "0AC:4", "11,1" = "0E5:4", "12,1" = "0AC:4h" }
+shown = { energy = 804, missiles = 12, super_missiles = 4, power_bombs = 4, selection = "Missiles" }
+selection = "Missiles"
+one_shot = false
+explored = [[10, 23], [11, 23], [12, 23]]
+events = ["Switched:Missiles", "Click"]
+
 # [[countdown]] cases (spec §5.1): frames of play run through the escape countdown.
 # scope = "Model" cases run the model; the "IntegrationAdmission" case checks only that the HUD
 # refuses a scene whose choice isn't known (not model coverage). Each case:
@@ -3423,7 +3541,14 @@ changed = { "26,0" = "088:3h", "27,0" = "088:3h", "28,0" = "088:3h", "29,0" = "0
 #   (optional, default 0), the count of finished frames as the last frame left it (spec §5.1);
 #   start (optional), [minutes, seconds], the countdown starts this frame at that time; and the
 #   frame's outputs, absent on a refused frame: answer, "NoExpiry" or "Expired"; picture,
-#   "Absent" or { place = [x, y] whole screen pixels, time = [minutes, seconds, hundredths] }.
+#   "Absent" or { place = [x, y] whole screen pixels, time = [minutes, seconds, hundredths] };
+#   moved_by (optional, default "Player"): who moves her, as in [[vector]]'s inputs ("Elevator":
+#   the station's elevator holds her, spec CountdownShown).
+# - A frame with step = "OutOfPlay" is a step outside play instead (spec CountdownShown): it has
+#   no scene, finished, start, moved_by or answer; sprites (optional, default true): the doors
+#   draw the passage's sprites on this step; drawn (optional, default false): the doors draw the
+#   countdown on this step; and its picture, which may also be "Kept" (the doors draw nothing:
+#   nothing is drawn anew).
 # - The recorded cases (R) hold the records' values; the constructed ones (C) are worked from the spec's rules, each with its case in a comment.
 
 [[countdown]]
@@ -3627,11 +3752,13 @@ expected = "Pass"
 after = { time = [0, 49, 14], age = 96, place = [[220, 0], [48, 0]] }
 [[countdown.frames]]
 scene = "PresentationOnly"
+moved_by = "Elevator"
 finished = 11958
 answer = "NoExpiry"
 picture = { place = [220, 48], time = [0, 49, 14] }
 [[countdown.frames]]
 scene = "PresentationOnly"
+moved_by = "Elevator"
 finished = 11959
 answer = "NoExpiry"
 picture = { place = [220, 48], time = [0, 49, 14] }
@@ -4604,6 +4731,393 @@ scene = "MaintainCountdown"
 finished = 127
 answer = "NoExpiry"
 picture = { place = [220, 48], time = [1, 57, 87] }
+
+[[countdown]]
+id = "R-countdown-passage-drawn"
+scope = "Model"
+source = "recorded"
+entries = ["CountdownShown"]
+before = { time = [0, 56, 59], age = 96, place = [[220, 0], [48, 0]] }
+expected = "Pass"
+after = { time = [0, 56, 59], age = 96, place = [[220, 0], [48, 0]] }
+[[countdown.frames]]
+step = "OutOfPlay"
+drawn = true
+picture = { place = [220, 48], time = [0, 56, 59] }
+[[countdown.frames]]
+step = "OutOfPlay"
+drawn = true
+picture = { place = [220, 48], time = [0, 56, 59] }
+
+[[countdown]]
+# a running countdown in the corner while the elevator holds her: the scene would run it, but
+# the frame only shows it
+id = "C-countdown-elevator-holds"
+scope = "Model"
+source = "constructed"
+entries = ["CountdownShown"]
+before = { time = [0, 30, 0], age = 96, place = [[220, 0], [48, 0]] }
+expected = "Pass"
+after = { time = [0, 30, 0], age = 96, place = [[220, 0], [48, 0]] }
+[[countdown.frames]]
+scene = "MaintainCountdown"
+moved_by = "Elevator"
+finished = 5
+answer = "NoExpiry"
+picture = { place = [220, 48], time = [0, 30, 0] }
+
+[[countdown]]
+# a countdown in its wait: the frame the elevator holds her doesn't count toward the wait, the
+# next frame, the player moving her, does
+id = "C-countdown-elevator-in-wait"
+scope = "Model"
+source = "constructed"
+entries = ["CountdownShown", "CountdownWaits"]
+before = { time = [1, 0, 0], age = 5, place = [[128, 0], [128, 0]] }
+expected = "Pass"
+after = { time = [1, 0, 0], age = 6, place = [[128, 0], [128, 0]] }
+[[countdown.frames]]
+scene = "MaintainCountdown"
+moved_by = "Elevator"
+finished = 40
+answer = "NoExpiry"
+picture = { place = [128, 128], time = [1, 0, 0] }
+[[countdown.frames]]
+scene = "MaintainCountdown"
+finished = 41
+answer = "NoExpiry"
+picture = { place = [128, 128], time = [1, 0, 0] }
+
+[[countdown]]
+# the elevator holds her before any countdown has begun: nothing is shown
+id = "C-countdown-elevator-dormant"
+scope = "Model"
+source = "constructed"
+entries = ["CountdownShown", "EscapeCountdown"]
+before = "Dormant"
+expected = "Pass"
+after = "Dormant"
+[[countdown.frames]]
+scene = "MaintainCountdown"
+moved_by = "Elevator"
+answer = "NoExpiry"
+picture = "Absent"
+
+[[countdown]]
+# a start while the elevator holds her is outside the spec: refused before any effect
+id = "C-countdown-elevator-start"
+scope = "Model"
+source = "constructed"
+entries = ["CountdownShown"]
+before = "Dormant"
+expected = "Unsupported"
+after = "Dormant"
+[[countdown.frames]]
+scene = "MaintainCountdown"
+moved_by = "Elevator"
+finished = 3
+start = [1, 0]
+
+[[countdown]]
+# a passage's step the doors draw the countdown on, mid-slide: shown at its place's whole
+# pixels, standing still; then a step they don't draw it on: absent, still standing
+id = "C-countdown-passage-drawn"
+scope = "Model"
+source = "constructed"
+entries = ["CountdownShown"]
+before = { time = [0, 41, 7], age = 96, place = [[150, 200], [95, 17]] }
+expected = "Pass"
+after = { time = [0, 41, 7], age = 96, place = [[150, 200], [95, 17]] }
+[[countdown.frames]]
+step = "OutOfPlay"
+drawn = true
+picture = { place = [150, 95], time = [0, 41, 7] }
+[[countdown.frames]]
+step = "OutOfPlay"
+picture = "Absent"
+
+[[countdown]]
+# a passage's step the doors don't draw it on, in the countdown's wait: absent, and the wait
+# doesn't advance
+id = "C-countdown-passage-hidden"
+scope = "Model"
+source = "constructed"
+entries = ["CountdownShown"]
+before = { time = [1, 0, 0], age = 9, place = [[128, 0], [128, 0]] }
+expected = "Pass"
+after = { time = [1, 0, 0], age = 9, place = [[128, 0], [128, 0]] }
+[[countdown.frames]]
+step = "OutOfPlay"
+drawn = false
+picture = "Absent"
+
+[[countdown]]
+# the doors draw the countdown before one has begun: nothing to show
+id = "C-countdown-passage-dormant"
+scope = "Model"
+source = "constructed"
+entries = ["CountdownShown"]
+before = "Dormant"
+expected = "Pass"
+after = "Dormant"
+[[countdown.frames]]
+step = "OutOfPlay"
+drawn = true
+picture = "Absent"
+
+[[countdown]]
+id = "R-countdown-passage-hidden"
+scope = "Model"
+source = "recorded"
+entries = ["CountdownShown"]
+before = { time = [0, 51, 89], age = 96, place = [[220, 0], [48, 0]] }
+expected = "Pass"
+after = { time = [0, 51, 89], age = 96, place = [[220, 0], [48, 0]] }
+[[countdown.frames]]
+step = "OutOfPlay"
+drawn = false
+picture = "Absent"
+
+[[countdown]]
+id = "R-countdown-passage-contents"
+scope = "Model"
+source = "recorded"
+entries = ["CountdownShown"]
+before = { time = [0, 56, 59], age = 96, place = [[220, 0], [48, 0]] }
+expected = "Pass"
+after = { time = [0, 56, 59], age = 96, place = [[220, 0], [48, 0]] }
+[[countdown.frames]]
+step = "OutOfPlay"
+sprites = false
+picture = "Kept"
+[[countdown.frames]]
+step = "OutOfPlay"
+sprites = false
+drawn = true
+picture = { place = [220, 48], time = [0, 56, 59] }
+
+[[countdown]]
+# two passage steps on which the doors draw nothing, in the countdown's wait: nothing is drawn
+# anew, and the countdown stands
+id = "C-countdown-passage-nothing-drawn"
+scope = "Model"
+source = "constructed"
+entries = ["CountdownShown"]
+before = { time = [1, 0, 0], age = 9, place = [[128, 0], [128, 0]] }
+expected = "Pass"
+after = { time = [1, 0, 0], age = 9, place = [[128, 0], [128, 0]] }
+[[countdown.frames]]
+step = "OutOfPlay"
+sprites = false
+picture = "Kept"
+[[countdown.frames]]
+step = "OutOfPlay"
+sprites = false
+picture = "Kept"
+
+# [[countdown_layout]] cases (spec CountdownLayout): a countdown picture and the figures it is
+# laid out as. picture is "Absent" or { place = [x, y], time = [minutes, seconds, hundredths] }
+# as in [[countdown]]; figures, in order, each { figure, at = [x, y] }: figure "Time" (the word
+# TIME) or "Digit0" to "Digit9", at its place in whole screen pixels; colours, the sprites'
+# colour set every figure is in (absent with no figures); draw (absent with no figures):
+# { placing = "Capped", count }, the one draw, for the budget of sprites, and its count of pieces;
+# figure_pieces (optional, default the [countdown_figures] table): how many pieces each figure
+# has, invented content as the importer gives it, time for TIME and digits for 0 to 9;
+# expected (optional, default "Pass"): "Unsupported" when the layout refuses the picture, with
+# no figures. A picture may also be "Kept" (spec CountdownShown), with no figures. The recorded cases (R) hold a
+# record's picture, and the figures its sprite table shows; the constructed ones (C) are worked
+# from the spec's rule; every draw count is worked from the invented piece counts.
+
+[countdown_figures]
+time = 4
+digits = [2, 1, 2, 2, 3, 2, 2, 1, 2, 3]
+
+[[countdown_layout]]
+id = "R-layout-start"
+source = "recorded"
+entries = ["CountdownLayout"]
+picture = { place = [128, 128], time = [1, 0, 0] }
+colours = 5
+draw = { placing = "Capped", count = 15 }
+figures = [
+  { figure = "Time", at = [128, 128] },
+  { figure = "Digit0", at = [100, 128] },
+  { figure = "Digit1", at = [108, 128] },
+  { figure = "Digit0", at = [124, 128] },
+  { figure = "Digit0", at = [132, 128] },
+  { figure = "Digit0", at = [148, 128] },
+  { figure = "Digit0", at = [156, 128] },
+]
+
+[[countdown_layout]]
+id = "R-layout-corner"
+source = "recorded"
+entries = ["CountdownLayout"]
+picture = { place = [220, 48], time = [0, 56, 89] }
+colours = 5
+draw = { placing = "Capped", count = 17 }
+figures = [
+  { figure = "Time", at = [220, 48] },
+  { figure = "Digit0", at = [192, 48] },
+  { figure = "Digit0", at = [200, 48] },
+  { figure = "Digit5", at = [216, 48] },
+  { figure = "Digit6", at = [224, 48] },
+  { figure = "Digit8", at = [240, 48] },
+  { figure = "Digit9", at = [248, 48] },
+]
+
+[[countdown_layout]]
+id = "R-layout-elevator"
+source = "recorded"
+entries = ["CountdownLayout"]
+picture = { place = [220, 48], time = [0, 49, 14] }
+colours = 5
+draw = { placing = "Capped", count = 18 }
+figures = [
+  { figure = "Time", at = [220, 48] },
+  { figure = "Digit0", at = [192, 48] },
+  { figure = "Digit0", at = [200, 48] },
+  { figure = "Digit4", at = [216, 48] },
+  { figure = "Digit9", at = [224, 48] },
+  { figure = "Digit1", at = [240, 48] },
+  { figure = "Digit4", at = [248, 48] },
+]
+
+[[countdown_layout]]
+# the largest time, mid-slide: every digit a 9 but the seconds' tens, a 5
+id = "C-layout-nines"
+source = "constructed"
+entries = ["CountdownLayout"]
+picture = { place = [173, 77], time = [99, 59, 99] }
+colours = 5
+draw = { placing = "Capped", count = 21 }
+figures = [
+  { figure = "Time", at = [173, 77] },
+  { figure = "Digit9", at = [145, 77] },
+  { figure = "Digit9", at = [153, 77] },
+  { figure = "Digit5", at = [169, 77] },
+  { figure = "Digit9", at = [177, 77] },
+  { figure = "Digit9", at = [193, 77] },
+  { figure = "Digit9", at = [201, 77] },
+]
+
+[[countdown_layout]]
+# 0'05"07: a tens digit of 0 is drawn, every pair has two digits
+id = "C-layout-zeros"
+source = "constructed"
+entries = ["CountdownLayout"]
+picture = { place = [128, 128], time = [0, 5, 7] }
+colours = 5
+draw = { placing = "Capped", count = 15 }
+figures = [
+  { figure = "Time", at = [128, 128] },
+  { figure = "Digit0", at = [100, 128] },
+  { figure = "Digit0", at = [108, 128] },
+  { figure = "Digit0", at = [124, 128] },
+  { figure = "Digit5", at = [132, 128] },
+  { figure = "Digit0", at = [148, 128] },
+  { figure = "Digit7", at = [156, 128] },
+]
+
+[[countdown_layout]]
+# every digit different, so each one's place is pinned: 12'34"56 at (200, 60)
+id = "C-layout-mixed"
+source = "constructed"
+entries = ["CountdownLayout"]
+picture = { place = [200, 60], time = [12, 34, 56] }
+colours = 5
+draw = { placing = "Capped", count = 16 }
+figures = [
+  { figure = "Time", at = [200, 60] },
+  { figure = "Digit1", at = [172, 60] },
+  { figure = "Digit2", at = [180, 60] },
+  { figure = "Digit3", at = [196, 60] },
+  { figure = "Digit4", at = [204, 60] },
+  { figure = "Digit5", at = [220, 60] },
+  { figure = "Digit6", at = [228, 60] },
+]
+
+[[countdown_layout]]
+# no countdown shown: no figures
+id = "C-layout-absent"
+source = "constructed"
+entries = ["CountdownLayout"]
+picture = "Absent"
+figures = []
+
+[[countdown_layout]]
+# a place past the countdown's places: x 250, whose hundredths would sit at 270 and 278, off
+# the screen. Refused
+id = "C-layout-outside"
+source = "constructed"
+entries = ["CountdownLayout"]
+picture = { place = [250, 48], time = [0, 30, 0] }
+expected = "Unsupported"
+figures = []
+
+[[countdown_layout]]
+# the piece counts change the draw's count only: 12'34"56 at (200, 60) as C-layout-mixed, TIME
+# of 6 pieces and every digit of 1, so 6 + 6 = 12
+id = "C-layout-counts"
+source = "constructed"
+entries = ["CountdownLayout"]
+picture = { place = [200, 60], time = [12, 34, 56] }
+figure_pieces = { time = 6, digits = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] }
+colours = 5
+draw = { placing = "Capped", count = 12 }
+figures = [
+  { figure = "Time", at = [200, 60] },
+  { figure = "Digit1", at = [172, 60] },
+  { figure = "Digit2", at = [180, 60] },
+  { figure = "Digit3", at = [196, 60] },
+  { figure = "Digit4", at = [204, 60] },
+  { figure = "Digit5", at = [220, 60] },
+  { figure = "Digit6", at = [228, 60] },
+]
+
+[[countdown_layout]]
+# a passage's step on which the doors draw nothing: nothing is laid out anew
+id = "C-layout-kept"
+source = "constructed"
+entries = ["CountdownLayout"]
+picture = "Kept"
+figures = []
+
+[[countdown_layout]]
+# x a pixel left of the places, the other coordinate at an edge it may take: refused
+id = "C-layout-x127"
+source = "constructed"
+entries = ["CountdownLayout"]
+picture = { place = [127, 128], time = [0, 30, 0] }
+expected = "Unsupported"
+figures = []
+
+[[countdown_layout]]
+# x a pixel right of the places, the other coordinate at an edge it may take: refused
+id = "C-layout-x221"
+source = "constructed"
+entries = ["CountdownLayout"]
+picture = { place = [221, 48], time = [0, 30, 0] }
+expected = "Unsupported"
+figures = []
+
+[[countdown_layout]]
+# y a pixel above the places, the other coordinate at an edge it may take: refused
+id = "C-layout-y47"
+source = "constructed"
+entries = ["CountdownLayout"]
+picture = { place = [128, 47], time = [0, 30, 0] }
+expected = "Unsupported"
+figures = []
+
+[[countdown_layout]]
+# y a pixel below the places, the other coordinate at an edge it may take: refused
+id = "C-layout-y129"
+source = "constructed"
+entries = ["CountdownLayout"]
+picture = { place = [220, 129], time = [0, 30, 0] }
+expected = "Unsupported"
+figures = []
 
 # New-file setup.
 # [[startup]] supplies invented opening art as a fill cell, sparse overrides on the four
