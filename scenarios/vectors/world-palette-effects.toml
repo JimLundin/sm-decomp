@@ -11,6 +11,8 @@
 #   default none.
 # frame: "Finished" (default) or "None", a cut without a finished frame.
 # rules.places defaults to 8 and belongs to EffectStarts.
+# unsupported = true: the cut is refused (RefusedInput); the vector has no after, and the
+#   places and palette stay as before. "Missing" names an effect the content doesn't hold.
 # All effect content here is invented. Recorded vectors compare the places with RAM
 # observations at the recorded cuts; their colours come from the invented content,
 # and the recorded colours are checked by the indexed replay of the same cuts.
@@ -299,3 +301,55 @@ source = "constructed"
 entries = ["AfterTheLastSample"]
 before = { places = [{ effect = "OneShot", shown = 1, held = 0 }], palette = { 61 = 0x0200 } }
 after = { places = [], palette = { 61 = 0x0200 } }
+
+[[vector]]
+id = "C-start-then-stop"
+source = "constructed"
+entries = ["EffectStarts"]
+requests = [{ start = "Long" }, { stop = true }]
+before = { places = [{ effect = "Solo", shown = 1, held = 2 }], palette = { 10 = 5, 60 = 0x0010 } }
+after = { places = [], palette = { 10 = 5, 60 = 0x0010 } }
+
+[[vector]]
+id = "C-two-starts"
+source = "constructed"
+entries = ["EffectStarts", "SampleShows"]
+requests = [{ start = "Long" }, { start = "Wide" }]
+before = { places = [{}, { effect = "Solo", shown = 1, held = 2 }], palette = { 60 = 0x0010 } }
+after = { places = [{ effect = "Long", shown = 1, held = 4 }, { effect = "Solo", shown = 1, held = 1 }, { effect = "Wide", shown = 1, held = 0 }], palette = { 10 = 0x1111, 60 = 0x0010, 250 = 1, 251 = 2, 252 = 3, 253 = 4, 254 = 5, 255 = 6 } }
+
+[[vector]]
+id = "C-unknown-refuses-cut"
+source = "constructed"
+entries = ["RefusedInput"]
+requests = [{ stop = true }, { start = "Missing" }]
+unsupported = true
+before = { places = [{ effect = "Beacon", shown = 1, held = 0 }], palette = { 40 = 0x7C00 } }
+
+[[vector]]
+id = "C-restore-unknown-effect"
+source = "constructed"
+entries = ["RefusedInput"]
+unsupported = true
+before = { places = [{ effect = "Missing", shown = 1, held = 0 }], palette = { 40 = 0x7C00 } }
+
+[[vector]]
+id = "C-restore-shown-above-count"
+source = "constructed"
+entries = ["RefusedInput"]
+unsupported = true
+before = { places = [{ effect = "Beacon", shown = 3, held = 0 }], palette = { 40 = 0x7C00 } }
+
+[[vector]]
+id = "C-restore-held-before-first"
+source = "constructed"
+entries = ["RefusedInput"]
+unsupported = true
+before = { places = [{ effect = "Long", shown = 0, held = 2 }], palette = { 10 = 5 } }
+
+[[vector]]
+id = "C-restore-held-past-duration"
+source = "constructed"
+entries = ["RefusedInput"]
+unsupported = true
+before = { places = [{ effect = "Long", shown = 1, held = 5 }], palette = { 10 = 0x1111 } }

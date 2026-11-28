@@ -3,7 +3,8 @@
 A colour effect changes a run of the screen's colours through timed samples: each sample holds
 its colours for a number of frames, then the next one shows. An effect either ends after its
 last sample or starts over. In the flight to Zebes the gunship's engine flickers and the
-planet's caption brightens and dims this way.
+planet's caption brightens and dims this way, and before it the station's navigation light
+pulses.
 [Vectors](../../scenarios/vectors/world-palette-effects.toml).
 
 ## Header
@@ -11,20 +12,24 @@ planet's caption brightens and dims this way.
 **Scope.** Playing colour effects on request: starting an effect, stopping every running effect,
 advancing each running effect one finished frame, which colours each frame writes, how an effect
 ends or starts over, how many run at once, and which write shows where two effects change the same
-colour. It replaces the colour-effect player in the engine's flight to Zebes, which plays the
-flight's engine accent and its caption fades.
+colour. One domain plays every colour effect, because the game plays them all in the same places.
+It replaces the colour-effect player in the engine's flight to Zebes, which plays the flight's
+engine accent and its caption fades. The station's navigation light becomes one of its effects.
 
 **Reads.**
 - **Requests** (borrowed): another part of the game asks to start an effect, naming it by its
-  `ColourEffectRef`, or to stop every running effect. In the flight to Zebes the scene
-  (screens-zebes, `GunshipAppears`) stops the preceding scene's effects and
-  starts its engine accent on its setup frame, and starts the caption's brightening and dimming
-  (`PlanetIsNamed`). Who asks, when, and for which effect are theirs.
-- **The frame** (borrowed): the scheduler (T1) gives each cut either a finished frame or none
-  (a lag cut). Only a finished frame advances the effects.
+  `ColourEffectRef`, or to stop every running effect. The station's explosion scene
+  (screens-explosion) asks for the navigation light to start. In the flight to Zebes the scene
+  (screens-zebes, `GunshipAppears`) stops the running effects, the navigation light among them,
+  and starts its engine accent on its setup frame, and starts the caption's brightening and
+  dimming (`PlanetIsNamed`). Who asks, when, and for which effect are theirs.
+- **The frame** (borrowed): the scheduler (T1) gives each cut its finished frames: usually one,
+  none on a lag cut, and now and then two. Each finished frame advances the effects once; a
+  cut's requests come before its first.
 - **The palette** (borrowed): the screen's 256 colours as the frame finds them. The caller
   carries it; this domain writes into it.
-- **Effect content** (imported): each effect's colours and timing, below.
+- **Effect content** (imported): each effect's colours and timing, below. The importer supplies
+  four: the navigation light, the engine accent, and the caption's brightening and dimming.
 
 **Leaves to others.**
 - Which effect starts when: the requesting owner's.
@@ -32,6 +37,9 @@ flight's engine accent and its caption fades.
   screen's brightness. The screen's brightness is not one of the 256 colours, so a fade and an
   effect don't interact here.
 - Showing the palette: the display transfer (T1, E2) shows the colours each frame leaves.
+- Which frames advance the effects: the caller hands each cut to this domain, and the effects
+  advance only on the finished frames it is handed. At the flight's hand-off the engine accent
+  is still running; room loading (R2, #1023) stops the effects as it loads the Landing Site.
 
 **Notation.** A colour is a `Colour`: three channels of 0..31, written as one 15-bit number with
 red in bits 0 to 4, green in 5 to 9 and blue in 10 to 14. Colours in the palette are numbered
@@ -62,13 +70,13 @@ different numbers of colours.
 | a running effect's frames held | 0..65534 finished frames the sample it last showed still holds before the next is due | SampleShows |
 
 The places are complete State. Set and read all of them, carry them and restore them into fresh
-State. A running effect with 0 samples shown has 0 frames held: it was started and has not had a
-finished frame yet. The effect a place names is one the content holds.
+State. A valid State holds, in every running place: an effect the content holds; samples shown
+at most that effect's number of samples; frames held 0 when samples shown is 0 (it was started
+and has not had a finished frame yet), and otherwise below the duration of the sample it last
+showed. `RefusedInput` says what happens to any other State.
 
 What a frame publishes is the 256 colours with its writes applied. It is output, not this
 domain's State: colours no effect writes this frame keep the value the frame found.
-
-A request naming an effect the content doesn't hold is refused before anything changes.
 
 ## Rules
 
@@ -85,7 +93,10 @@ A request naming an effect the content doesn't hold is refused before anything c
 - A start, every one of the `places` places running → the request is dropped; the places are
   unchanged [C-full-drops, C-adjusted-places, C-ending-still-full].
 - A stop → every place is free. Colours the stopped effects wrote stay as they are
-  [R-stop-and-start, C-stop-all].
+  [R-stop-and-start, C-stop-all, C-start-then-stop].
+- Several requests on one cut → each applies in turn to the places the one before it left: a
+  start then a stop leaves every place free, and of two starts the first takes the free place
+  that advances first [R-stop-and-start, C-start-then-stop, C-two-starts].
 - checked: oracle (R-stop-and-start, R-second-place, R-free-place-reused); constructed.
 
 ### SampleShows
@@ -120,6 +131,21 @@ A request naming an effect the content doesn't hold is refused before anything c
   place is free; it writes nothing, so its last sample's colours stay [R-ends, R-dim-ends,
   C-single-ends, C-ending-still-full].
 - checked: oracle (R-starts-over, R-ends, R-dim-ends); constructed.
+
+### RefusedInput
+
+- kind: boundary
+- summary: a cut whose requests or State the domain can't play is refused whole, before anything
+  changes.
+- params: none
+- switch: fixed
+- A cut with a start naming an effect the content doesn't hold, wherever it comes among the
+  cut's requests → Unsupported; no request of that cut applies, not even a valid one before it,
+  and the places and the palette stay as the cut found them [C-unknown-refuses-cut].
+- A cut given State that is not valid (Memory and boundary) → Unsupported before any request
+  or advance; the places and the palette stay as given [C-restore-unknown-effect,
+  C-restore-shown-above-count, C-restore-held-before-first, C-restore-held-past-duration].
+- checked: constructed. The game's content and requests never reach these cases.
 
 ## Order that matters
 
