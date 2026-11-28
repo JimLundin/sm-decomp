@@ -23,6 +23,13 @@ and size, and their clipping to the screen, belong to the picture's domain. Turn
 piece into the console's sprite memory, the hidden slots included, is encoding and stays with
 the engine. The domain shows nothing itself; it gives each piece's slot.
 
+A producer that rejects a sprite after starting to place it (a splash, or a shot's
+trail, found outside the picture) still writes its horizontal place into the next slot
+without taking it. That write is the producer's. It finds the slot from the slots used so far,
+`u`, which it reads as State: below `S` it is `Slot(u)`, which a later draw or the frame's end
+covers; from `S` on it lands in the table's size settings at `Beyond(u - S)`, its horizontal
+place and then 0.
+
 **Notation.** `n` is a draw's count of pieces, `u` the slots used so far, `S` the table's slots
 (the `slots` rule), `R = S + S div 16` the table's reach. `div` is whole-number division and
 `mod` the nonnegative remainder.
@@ -131,7 +138,8 @@ as it was.
   A-256-lone-at-the-reach].
 - `Wrapping`, `n` at least 1, `u` from `S` to `R - 1` → piece 0 at `Beyond(u - S)`; piece `i`
   from 1 at `Slot((u + i) mod S)`; `u = (u + n) mod S` [C-wrapping-on-a-full-table,
-  C-wrapping-past-the-end, C-wrapping-at-the-reach, C-capped-then-wrapping].
+  C-wrapping-past-the-end, C-wrapping-at-the-reach, C-capped-then-wrapping,
+  A-16-wrapping-past-the-end].
 - checked: original only (C-lone-past-the-end, C-lone-at-the-reach,
   C-wrapping-on-a-full-table, C-wrapping-past-the-end); no recorded frame fills the table
   before a lone sprite or a wrapping picture.

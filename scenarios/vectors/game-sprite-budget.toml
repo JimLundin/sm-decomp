@@ -455,6 +455,15 @@ steps = [{ draw = "lone", placed = [{ beyond = 0 }] }]
 after = { used = 17 }
 
 [[vector]]
+id = "A-16-wrapping-past-the-end"
+source = "constructed"
+entries = ["PastTheEndLandsBeyond"]
+rules = { slots = 16 }
+before = { used = 16 }
+steps = [{ draw = "wrapping", pieces = 3, placed = [{ beyond = 0 }, { at = 1, count = 2 }] }]
+after = { used = 3 }
+
+[[vector]]
 id = "A-256-lone-at-the-reach"
 source = "constructed"
 entries = ["PastTheEndLandsBeyond"]

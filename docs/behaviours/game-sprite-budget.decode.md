@@ -21,6 +21,29 @@ the pointer itself.
 | PastTheReachRefused | At `X` of $0220 the lone writer's first store lands on $7E:0590 itself, and the wrapping writers' on $0590 and the bytes after it. |
 | LeftoverSlotsShowNothing | [$80:896E](https://patrickjohnston.org/bank/80#f896E): when `[$0590]` is below $0200 (signed compare), jumps into an unrolled run of `STA $0371 + 4i` with $F0 from entry `[$0590] / 4` to 127; in both cases `STZ $0590`. Game's `NmiBatch::finalise_oam`. |
 
+More writers, by placing:
+
+- **Capped with one piece:** the projectile trails, $90:B6EC, $90:B752, $90:B792 and $90:B7CB.
+  Each skips its sprite when `[$0590] >= $0200` and otherwise writes one entry with no wrap.
+  A projectile domain gives them `Capped`, `n = 1`, never `Lone`: `Lone` would land them Beyond
+  at `u >= S`, where the original drops them.
+- **Lone:** the debug game-over menu's tile at
+  $81:9047, one unchecked 4-byte entry and `[$0590] += 4`.
+- **Begin, bank 8B:** the cinematic frames clear the pointer at $8B:8078, $8B:816A, $8B:830E,
+  $8B:8442, $8B:9155, $8B:92EF, $8B:9316 and $8B:9340, as FrameBeginsEmpty.
+- **Out of this milestone** (the ending; owner: the ending's screens domain, when its round is
+  planned): the shooting stars at $8B:E8F7, a run of unchecked lone sprites; and the large-sprite
+  finish at $8B:8ED9, which hides the same slots by X $180 instead of Y $F0 (its pointer
+  overwrite is unreached, since its counts are $40 and $80). The debug version display at
+  $8B:8697 is debug only.
+
+Leftover writes, the producer's (spec, Leaves to others): $90:8AE4 writes an atmospheric's X
+word at `$0370,x` before the Y checks at $90:8AF1 and $90:8AF6 reject it, and the trails do the
+same ($90:B700 before the check at $90:B70D, below $0200 only). Game carries this as
+`NmiBatch::write_clipped_puff_x`, which moves to its producer when this round empties
+`exact/oam.rs`. At `u >= S` the atmospheric's write lands at high-table byte `4(u - S)`, where
+game drops it: the integrator names that as a typed Unsupported or a LEGACY entry.
+
 Placings in the engine today: `Placing::Mapped` through `NmiBatch::draw_sprites` is `Wrapping`,
 `Placing::Lone` is `Lone`, and `NmiBatch::draw_capped_sprites` is `Capped`.
 
@@ -28,7 +51,7 @@ Placings in the engine today: `Placing::Mapped` through `NmiBatch::draw_sprites`
 
 | Quantity | Source | Comparison |
 | --- | --- | --- |
-| `u` | $7E:0590 / 4 | Not observable at a frame's cut: the finish clears it before the wait for NMI. Compare it only through the table it leaves. |
+| `u` | $7E:0590 / 4 | 0 at a cut that follows the frame's finish, which clears it before the wait for NMI. Nonzero at 593 cuts in 28 of the 63 cached rows: 588 overrun (lag) cuts and 4 cuts without NMI (`any-power-on` frames 0 to 3, $5555 before the game sets RAM), where the frame's drawing is still under way, and one requested cut (`chain-0220-D017` frame 477, $14) taken at a wait inside the frame before its finish. See the harness note. |
 | a piece's `Slot(s)` | shadow OAM entry `s` at $7E:0370 + 4s, and its high-table bits | The encoder's bytes at that entry. |
 | `Beyond(k)` | $7E:0570 + 4k .. + 3 | The encoder's bytes there. |
 | hidden slots | the Y byte $7E:0371 + 4s = $F0 for `s` from `u` to 127 | Y only; the other three bytes keep what the entry last held. |
@@ -57,8 +80,8 @@ vectors are constructed from the bank logs above.
 
 ## Reference model
 
-`$TEMP/collab/sprite-budget-1012/model.py` agrees with all 53 vectors (6 recorded, 47
-constructed, 13 of them adjusted). Planted faults fail their vectors: the first piece past the
+`$TEMP/collab/sprite-budget-1012/model.py` agrees with all 54 vectors (6 recorded, 48
+constructed, 14 of them adjusted). Planted faults fail their vectors: the first piece past the
 end placed at `Slot(u mod S)` fails 4, hiding slots at `u` of `S` fails 4, the refusal moved one
 past the reach fails 3, and a capped draw on a full table giving no unshown pieces fails 3.
 
@@ -74,11 +97,29 @@ frame.
 
 The domain's outputs are placements, so the replay compares them through the encoded table:
 
-- **Compared:** the shadow OAM at $7E:0370..$7E:058F after the frame's finish, and the physical
-  OAM after its upload, as the indexed cases that cover sprites already do.
-- **Skipped:** $7E:0590 at a cut, which the finish has cleared.
+- **Compared:** the shadow OAM at $7E:0370..$7E:058F at a cut that follows the frame's finish,
+  and the physical OAM after its upload, as the indexed cases that cover sprites already do.
+- **Cuts mid-frame:** at an overrun cut, a cut without NMI, or a requested cut at a wait before
+  the finish (the 593 cuts of the RAM mapping), the shadow table holds a frame partway drawn.
+  There the harness compares the physical OAM only, which that frame's NMI did not upload, and
+  masks the shadow table and $0590 by the named reason "the frame's drawing is under way at the
+  cut". The engine's own frame state names the reason (a begin with no finish yet), never the
+  values compared.
+- **Skipped:** $7E:0590 at a cut that follows the finish, which has cleared it.
 - **Masks:** none of this domain's own. Entries past `u` keep their X, tile and attributes from
   whatever last wrote them; the encoder (`exact::oam`) writes only Y there.
+
+Two refusals, from the root's rulings:
+
+- **The stray write.** When a wrapping picture's first piece lands Beyond (`u` from $0200 on
+  in bytes), the original indexes its X-ninth-bit and size tables at `$81:859F,x`, `$81:839F,x`
+  and `$81:83A1,x` past their $200 bytes ($81:89DC, $81:89ED and $81:8A03 in $81:89AE, and the
+  same in each wrapping writer). That reads a pointer from code bytes and makes a stray
+  read-modify-write elsewhere in RAM, only when the piece's X ninth bit or size bit is set. The
+  encoder refuses that case as a typed Unsupported, and the integrator adds a LEGACY entry
+  naming it. With both bits clear the piece's four bytes land at high-table byte `4k` as usual.
+- **The reach.** A `PastTheReachRefused` refusal becomes a typed Unsupported in the engine: the
+  original's write there lands on $0590..$0593, the pointer itself.
 
 The integrator routes every `NmiBatch` placement through the model: `restart_sprites` becomes
 the begin step, `draw_sprites` the `Wrapping` draws and the lone pieces, `draw_capped_sprites`
