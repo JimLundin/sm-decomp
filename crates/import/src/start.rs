@@ -15,11 +15,15 @@ const VIEW_X: usize = 6;
 const VIEW_Y: usize = 8;
 const OFFSET_Y: usize = 10;
 const OFFSET_X: usize = 12;
+/// A start's entry, in bytes.
+const ENTRY: usize = 14;
 /// The colours a new game starts with in her row.
 const HER_ROW: RomAddress = RomAddress::new(0x9a, 0x8180);
 /// She starts across the middle of the view, offset by her start's own; down the view by her
 /// start's offset alone.
 const MIDDLE: u16 = 0x80;
+/// The start is the first of the Ceres station's.
+const STATION: u16 = 0;
 
 /// The new game's start: the first of the Ceres station's.
 ///
@@ -27,7 +31,10 @@ const MIDDLE: u16 = 0x80;
 /// A table or start past the end of the image.
 pub fn import(rom: Lorom<'_>) -> Result<NewGame, AddressError> {
     let list = word(rom, AREAS, CERES * 2)?;
-    let start = RomAddress::new(0x80, list);
+    let first = RomAddress::new(0x80, list);
+    let start = first
+        .advance(usize::from(STATION) * ENTRY)
+        .ok_or(AddressError::PastEnd(first))?;
     let view = (word(rom, start, VIEW_X)?, word(rom, start, VIEW_Y)?);
     Ok(NewGame {
         room: RoomKey::from_room_pointer(word(rom, start, ROOM)?),
@@ -38,6 +45,7 @@ pub fn import(rom: Lorom<'_>) -> Result<NewGame, AddressError> {
                 .wrapping_add(word(rom, start, OFFSET_X)?),
             view.1.wrapping_add(word(rom, start, OFFSET_Y)?),
         ),
+        station: STATION,
         her_row: her_row(rom)?,
     })
 }
