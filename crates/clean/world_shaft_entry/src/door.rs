@@ -63,10 +63,10 @@ pub enum RoomSetup {
 /// with the door's top cell from room content.
 ///
 /// The ordinary version changes nothing. The escape version makes the four cells from
-/// `door_top` down solid, whatever kind each had, keeping their looks and marks; places a
-/// haze; and keeps a temporary placement for the four cells. When the first block-script turn
-/// falls on this turn, the setup comes first and the placement retires on the same turn, the
-/// cells still solid.
+/// `door_top` down solid, whatever kind each had, keeping their looks, flips and marks; places
+/// a haze; and keeps a temporary placement for the four cells. Every other cell of the grid,
+/// of whatever kind, is left as it was. When the first block-script turn falls on this turn,
+/// the setup comes first and the placement retires on the same turn, the cells still solid.
 #[must_use]
 pub fn start_room_setup(
     version: ShaftVersion,
@@ -99,7 +99,7 @@ pub const fn block_script_turn(placement: DoorPlacement) -> DoorPlacement {
     }
 }
 
-/// The four door cells from the anchor down, each made solid with its look and mark kept.
+/// The four door cells from the anchor down, each made solid with its look, flips and mark kept.
 fn closed_cells(door_top: Cell, grid: &impl RoomGrid) -> [CellChange; 4] {
     DOOR_ROWS.map(|down| {
         let at = Pair {
