@@ -218,19 +218,19 @@ impl State {
 }
 
 impl super::State {
-    pub(super) fn publish_shaft_sheet(
+    pub(super) fn publish_tileset(
         &mut self,
         call: Option<RoomCall>,
         content: &Content,
     ) -> Result<(), Fault> {
         if call == Some(RoomCall::FetchTiles)
             && let Some(doorway) = self.passage.doorway
-            && let Some(sheet) =
-                room_loading::shaft_sheet(&content.rooms, doorway.through, &self.progress)
-                    .map_err(Fault::Load)?
         {
+            let sheet =
+                room_loading::tileset_sheet(&content.rooms, doorway.through, &self.progress)
+                    .map_err(Fault::Load)?;
             self.room_video
-                .shaft_sheet(sheet)
+                .tileset(sheet)
                 .ok_or(Fault::Load(room_loading::LoadFault::Tileset))?;
         }
         Ok(())
@@ -263,7 +263,7 @@ impl super::State {
             .then(|| content.shaft_raster.as_ref().ok_or(Fault::ShaftRaster))
             .transpose()?;
         if report.call == Some(RoomCall::FetchTiles) {
-            self.publish_shaft_sheet(report.call, content)?;
+            self.publish_tileset(report.call, content)?;
         } else {
             self.finish_shaft_background(
                 loaded.room.as_ref(),

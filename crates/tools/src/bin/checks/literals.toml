@@ -143,7 +143,6 @@
 "const PLATFORM_START" = { "0x060e" = 1 }
 "const SHADOW_WORDS" = { "1024" = 1 }
 "const SHAFT_BG2_STAGING" = { "0x0800" = 1, "0x0c00" = 1 }
-"const SHAFT_SHEET" = { "0x4000" = 1 }
 "const STANDARD_BG3" = { "0x4000" = 1, "0x4800" = 1 }
 "impl Default for RoomVideo::fn default" = { "4" = 1, "6" = 1 }
 "impl EnemyStaging::const WRAM" = { "0x7000" = 1, "0x9800" = 1 }
@@ -156,8 +155,8 @@
 "impl RoomVideo::fn queue_enemy_tiles" = { "0x7e" = 1, "2" = 2 }
 "impl RoomVideo::fn queue_overlay_tiles" = { "0x7000" = 1, "0xb0" = 1, "0xc400" = 1, "2" = 1 }
 "impl RoomVideo::fn reset_ridley_main_screen" = { "4" = 1 }
-"impl RoomVideo::fn shaft_sheet" = { "2" = 1 }
 "impl RoomVideo::fn standard_graphics" = { "0x6000" = 1 }
+"impl RoomVideo::fn tileset" = { "2" = 1 }
 "impl RoomVideo::fn uploaded_enemy_tiles" = { "2" = 1 }
 "impl ShaftOverlay::fn publish" = { "2" = 1 }
 
