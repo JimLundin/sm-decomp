@@ -157,7 +157,9 @@ impl Picture {
             )
             .ok_or_else(|| data_failure(None, "held countdown drawing"))?;
             let mut batch = game::state::video::NmiBatch::default();
-            batch.draw_sprites(&sprites);
+            batch
+                .draw_sprites(types::sprite_budget::Placing::Wrapping, &sprites)
+                .map_err(crate::replay::sprite_refusal(None))?;
             let expected = crate::replay::blackout::observe::oam_bytes(&batch.oam);
             for (field, pieces) in [
                 ("clock.shadow", &room.clock_picture.prepared),
@@ -194,7 +196,9 @@ impl Picture {
             )
             .ok_or_else(bad)?;
             let mut batch = game::state::video::NmiBatch::default();
-            batch.draw_sprites(&sprites);
+            batch
+                .draw_sprites(types::sprite_budget::Placing::Wrapping, &sprites)
+                .map_err(crate::replay::sprite_refusal(Some(cut)))?;
             let shadow = native::contains_sprite_draw(
                 current.wram.get(native::SHADOW_OAM).ok_or_else(bad)?,
                 &batch,

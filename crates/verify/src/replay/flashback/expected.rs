@@ -4,6 +4,7 @@ use super::{data_failure, word};
 use crate::replay::{compare::Observation, readers::ExpectedCut, result::Outcome};
 use core::num::Wrapping;
 use data::rom::{Lorom, RomAddress};
+use game::production::sprite_budget::Refusal;
 use game::{
     exact::oam::HIDDEN_Y,
     intent::SpriteDraw,
@@ -12,6 +13,7 @@ use game::{
 };
 use oracle_record::FrameRecord;
 use std::collections::BTreeSet;
+use types::sprite_budget::Placing;
 use types::{
     Pair, Parts, Side, fixed,
     flashback::{
@@ -519,16 +521,16 @@ pub(super) fn background(y: Option<i16>) -> Observation {
     )
 }
 
-pub(super) fn draw(draw: &SpriteDraw) -> Vec<u8> {
+pub(super) fn draw(draw: &SpriteDraw) -> Result<Vec<u8>, Refusal> {
     let mut batch = NmiBatch::default();
-    batch.draw_sprites(draw);
+    batch.draw_sprites(Placing::Wrapping, draw)?;
     batch.finalise_oam();
     let entries = batch
         .oam
         .low
         .into_iter()
         .map(|entry| [entry.x, entry.y, entry.tile, entry.attributes]);
-    oam_pieces(entries, &batch.oam.high, |_| true)
+    Ok(oam_pieces(entries, &batch.oam.high, |_| true))
 }
 
 fn oam_pieces(

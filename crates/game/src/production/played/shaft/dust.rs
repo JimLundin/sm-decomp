@@ -3,6 +3,7 @@
 use data::assets::samus::WallJumpDustArt;
 use enum_map::{Enum, enum_map};
 use samus_appearance::{DustArrival, DustClip, DustDrawing, DustLook};
+use types::sprite_budget::Placing;
 use types::{Action, Pair, Parts, Px, Side};
 
 pub(in crate::production::played) use samus_appearance::DustPlacement as Placement;
@@ -67,7 +68,9 @@ pub(in crate::production::played) fn append(
 ) -> Result<(), Fault> {
     match placement {
         Placement::None => (),
-        Placement::HorizontalOnly { left } => batch.write_clipped_puff_x(left),
+        Placement::HorizontalOnly { left } => {
+            batch.write_clipped_puff_x(left).map_err(Fault::Sprites)?;
+        }
         Placement::SmallSprite { left, top, look } => {
             let attributes = art
                 .and_then(|art| art.looks.get(look.into_usize()))
@@ -81,7 +84,9 @@ pub(in crate::production::played) fn append(
                 },
                 attributes,
             );
-            batch.draw_sprites(&draw);
+            batch
+                .draw_sprites(Placing::Wrapping, &draw)
+                .map_err(Fault::Sprites)?;
         }
     }
     Ok(())
@@ -137,6 +142,6 @@ mod tests {
             [sprite.x, sprite.y, sprite.tile, sprite.attributes],
             [19, 23, 0xad, 0x24]
         );
-        assert_eq!(batch.sprites.0, 1);
+        assert_eq!(batch.sprites.0.0, 1);
     }
 }

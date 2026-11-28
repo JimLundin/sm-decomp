@@ -3,6 +3,7 @@
 use super::index::{Case, FixtureFile, InputProvider};
 use super::readers::Tape;
 use super::{compare::Observation, data_failure, result::Outcome, weapons};
+use canonical::model::Model;
 use enemy_interactions::{
     Centre, ContactBox, ContactConditions, DoorContact, ProtectionFrames, Radii,
 };
@@ -11,10 +12,11 @@ use game::{
         AdvanceInput,
         weapons::{FlyingDraw, Opportunity, ShotDrawingOutputs},
     },
-    state::video::{NmiBatch, SpriteCount},
+    state::video::NmiBatch,
 };
 use serde::Deserialize;
 use std::path::Path;
+use types::sprite_budget::SlotsUsed;
 use weapons_projectiles as beam;
 
 #[derive(Deserialize)]
@@ -182,7 +184,7 @@ impl InputCut {
         }
         let [x, y] = observed.draw_camera;
         let batch = NmiBatch {
-            sprites: SpriteCount(observed.scoped_insertion_cursor_bytes / 4),
+            sprites: Model(SlotsUsed(observed.scoped_insertion_cursor_bytes / 4)),
             ..NmiBatch::default()
         };
         production
@@ -342,7 +344,7 @@ pub(super) fn actual(
     let mut fields = weapons::actual(state, &output.weapons);
     let mut sprites = Vec::new();
     let first = usize::from(output.first_sprite);
-    let end = usize::from(output.batch.sprites.0);
+    let end = usize::from(output.batch.sprites.0.0);
     if end < first {
         return Err(data_failure(Some(cut), "scoped sprite insertion wraps"));
     }

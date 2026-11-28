@@ -1561,7 +1561,7 @@ kind = "scoped"
 row = "chain-any-0006-E0B5"
 start = { source = "cache-cut", frame = 608 }
 end = { cut_inclusive = 702 }
-rules = ["boss-ceres-ridley/FightParts", "boss-ceres-ridley/FightPictureOrder"]
+rules = ["boss-ceres-ridley/FightParts", "boss-ceres-ridley/FightPictureOrder", "game-sprite-budget/WrappingDrawTakesTheNextSlots", "game-sprite-budget/LeftoverSlotsShowNothing"]
 profile = "reference"
 responsibilities = ["ceres"]
 content = "player-rom-import"
@@ -1925,7 +1925,7 @@ kind = "integrated"
 row = "chain-any-0010-DF8D"
 start = { source = "played-continuation", seed = 0, frame = 224 }
 end = { cut_inclusive = 518 }
-rules = ["enemy-interactions/ShaftActorDraw", "enemy-interactions/ActorShake", "enemy-interactions/EffectSlots", "enemy-interactions/EffectClip", "enemy-interactions/PictureWindow", "enemy-interactions/ShaftPictureOrder"]
+rules = ["enemy-interactions/ShaftActorDraw", "enemy-interactions/ActorShake", "enemy-interactions/EffectSlots", "enemy-interactions/EffectClip", "enemy-interactions/PictureWindow", "enemy-interactions/ShaftPictureOrder", "game-sprite-budget/WrappingDrawTakesTheNextSlots", "game-sprite-budget/LeftoverSlotsShowNothing"]
 profile = "reference"
 responsibilities = ["shaft-picture"]
 content = "player-rom-import"

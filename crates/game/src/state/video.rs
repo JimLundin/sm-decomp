@@ -4,11 +4,13 @@
 //! image itself; meaning for widescreen and HD art travels in the intent output instead.
 
 use canonical::Canonical;
+use canonical::model::Model;
 use data::assets::art::{Cell, PaletteRow, TileRef};
 pub use data::dma::BusAddress;
 pub use data::pose::tiles::{GraphicsRef, TileDefinitionId};
 
 use super::video_flags::{Flag, FlagSet};
+use crate::production::sprite_budget::{NO_SLOTS, SlotsPin};
 
 /// VRAM's size in 16-bit words: 64 KiB.
 pub const VRAM_WORDS: usize = 0x8000;
@@ -18,10 +20,6 @@ pub const CGRAM_COLOURS: usize = 256;
 pub const OAM_SPRITES: usize = 128;
 /// OAM's high table, two bits per sprite.
 pub const OAM_HIGH_BYTES: usize = OAM_SPRITES / 4;
-
-/// A count of sprites.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct SpriteCount(pub u16);
 
 /// A BGR555 colour as CGRAM holds it.
 #[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -957,8 +955,8 @@ pub struct NmiBatch {
     pub fixed_colour: [ColourWrite; 3],
     /// The OAM buffer.
     pub oam: Oam,
-    /// The entries drawn into the OAM buffer so far this frame, from the first.
-    pub sprites: SpriteCount,
+    /// The sprite budget's State: the slots its draws took so far this frame.
+    pub sprites: Model<SlotsPin>,
     /// The palette buffer, which every requested NMI uploads to CGRAM whole.
     pub cgram: [Colour; CGRAM_COLOURS],
     /// The VRAM uploads, in queue order.
@@ -977,7 +975,7 @@ impl Default for NmiBatch {
             registers: Registers::default(),
             fixed_colour: [ColourWrite::default(); 3],
             oam: Oam::default(),
-            sprites: SpriteCount::default(),
+            sprites: NO_SLOTS,
             cgram: [Colour::default(); CGRAM_COLOURS],
             vram: Vec::new(),
             samus_tiles: SamusTileUploads::default(),

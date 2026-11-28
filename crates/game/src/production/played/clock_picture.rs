@@ -5,6 +5,7 @@ use data::assets::countdown::Figures;
 use interface_hud::{Countdown, CountdownPicture};
 
 use crate::state::video::NmiBatch;
+use types::sprite_budget::Placing;
 
 /// Timer sprites in OAM order. Each piece carries four low bytes and its two high bits.
 #[derive(Canonical, Clone, Debug, Default, PartialEq, Eq)]
@@ -39,7 +40,7 @@ impl ClockPicture {
             (Some(figures), CountdownPicture::Shown { place, time }) => {
                 let draw = crate::exact::countdown::sprites(figures, place, time)?;
                 let mut batch = NmiBatch::default();
-                batch.draw_sprites(&draw);
+                batch.draw_sprites(Placing::Wrapping, &draw).ok()?;
                 batch
                     .oam
                     .low

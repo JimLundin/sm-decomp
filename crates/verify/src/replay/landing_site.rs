@@ -8,6 +8,7 @@ use super::readers::{
 };
 use super::result::Outcome;
 use super::{Sources, data_failure, production_failure};
+use canonical::model::Model;
 use data::assets::landing_site::Graphics;
 use data::map::MapCells;
 use data::rom::Rom;
@@ -21,10 +22,11 @@ use game::production::{
 };
 use game::state::owned::OwnedState;
 use game::state::video::{
-    BBusRegister, ColourWrite, DmaChannel, DmaControl, NmiBatch, Oam, OamEntry, Registers,
-    SpriteCount, Video, VideoMemory, VramWord,
+    BBusRegister, ColourWrite, DmaChannel, DmaControl, NmiBatch, Oam, OamEntry, Registers, Video,
+    VideoMemory, VramWord,
 };
 use oracle_record::{Cut, FrameRecord};
+use types::sprite_budget::SlotsUsed;
 use types::{RandomNumber, RandomSequence};
 
 pub(super) fn placement(record: &FrameRecord) -> Result<Placement, Outcome> {
@@ -250,7 +252,7 @@ fn carry_flight(
             batch: NmiBatch {
                 registers: publication,
                 fixed_colour: queued_colour(&last)?.map(ColourWrite),
-                sprites: SpriteCount(word(&last, 0x0590)?),
+                sprites: Model(SlotsUsed(word(&last, 0x0590)?)),
                 ..NmiBatch::default()
             },
             ..Video::default()
@@ -433,7 +435,7 @@ pub(super) fn display_mirrors(batch: &NmiBatch, control: VideoControl) -> Vec<u8
             u8::from(!control.interrupts_off),
             u8::from(control.fast_rom),
         ])
-        .chain(batch.sprites.0.to_le_bytes())
+        .chain(batch.sprites.0.0.to_le_bytes())
         .chain(batch.fixed_colour.map(|write| write.0))
         .collect()
 }

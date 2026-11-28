@@ -13,6 +13,7 @@ use types::zebes::{ColourEffectRef, SubtitleChoice, ZebesStage, ZebesState};
 use crate::intent::SpriteDraw;
 use crate::state::video::{Colour, NmiBatch, Oam};
 use types::Pair;
+use types::sprite_budget::Placing;
 
 /// Canonical representation of the complete clean flight owner.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -145,6 +146,8 @@ pub enum Fault {
     Pages,
     /// The requested picture or its palette is absent.
     Sprite,
+    /// The sprite budget can't place a picture.
+    Sprites(crate::production::sprite_budget::Refusal),
     /// A requested palette effect is missing or has no usable next sample.
     ColourEffect,
     /// The flight cannot start with this loading context.
@@ -320,7 +323,9 @@ impl State {
                     piece.at = Pair { x: 384, y: 224 };
                 }
             }
-            batch.draw_sprites(&drawn);
+            batch
+                .draw_sprites(Placing::Wrapping, &drawn)
+                .map_err(Fault::Sprites)?;
         }
         batch.finalise_oam();
         self.oam = batch.oam;

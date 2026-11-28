@@ -1,0 +1,62 @@
+# The sprite budget: integration gaps
+
+Where wiring [the spec](game-sprite-budget.md)'s model into the engine finds something that
+doesn't fit (MODEL §5). The integrator files them; the observer answers them in the spec, or in
+the spec of the domain the gap belongs to.
+
+## The sprite budget in the engine
+
+`game::production::sprite_budget` runs the model. The engine holds its State, the slots used so
+far, as `NmiBatch::sprites`, a pinned `Model<SlotsPin>`. `restart_sprites` is the frame's begin,
+`draw_sprites` hands the model each draw, and `finalise_oam` is the finish. A draw is checked
+whole before it commits: the model steps a copy of the State, the encoder checks every placement,
+and only then are the bytes written and the State moved on. `exact::oam` writes each piece's bytes
+at the slot or setting the model gives.
+
+Each call site passes the placing the engine used before this round: `Wrapping` for what
+`draw_sprites` drew, `Capped` for the flight's objects and Ridley's door, and `Lone` for each lone
+piece inside a draw. Each drawing domain's own round names its pictures' placing.
+
+The engine uses the model's reference rules, 128 slots, which is the console's table. A rules
+profile with another table size has no producer in the engine yet.
+
+### G1. Three refusals are typed Unsupported
+
+None is reached on a cached row; each is `production::sprite_budget::Refusal`, mapped into the
+caller's typed fault:
+
+- `PastTheReach`: the model refuses a lone sprite or a wrapping picture at the reach.
+- `Unencodable(StrayWrite)`: a wrapping picture's first piece lands Beyond with its X ninth bit
+  or size bit set (the root's ruling; [LEGACY](../LEGACY.md)).
+- `LeftoverPastTheEnd`: a producer's leftover X write (`write_clipped_puff_x`, the wall-jump
+  dust) once the table is full, where the original's lands in the size settings. The write stays
+  with its producer (samus-appearance), which finds the slot by asking the model where a lone
+  sprite would go, without committing it.
+
+### G2. Two changes from the engine's old rule, both unreached
+
+- A wrapping picture's first piece at `u` of `S` or more now lands Beyond, as the original's does;
+  the engine wrapped it to slot `u mod S`.
+- A lone sprite past the table's end now lands Beyond; the engine dropped it.
+
+No cached row fills the table before a lone sprite or a wrapping picture (decode notes), so the
+receipt and the played runs don't see either.
+
+### G3. Count checks that stay in their producers' adapters
+
+Two adapters still refuse a draw by their own count of the table before handing it over:
+`production::weapons::draw_flying` (`Unsupported::BeamDrawing` when the shots would reach slot
+128) and `production::blackout::body::prepare` (`Fault::StandingPicture` past 128). Both are their
+domains' scope limits; their rounds replace them with the model's answer.
+
+### G4. Two entries no indexed case witnesses
+
+- `FrameBeginsEmpty`: the finish already leaves no slots used, so the begin decides the slots
+  only on a frame drawn before the last one finished, an overrun cut (the decode notes count 588
+  in 28 rows). No indexed case compares such a cut, and with the begin removed every case and
+  played run still holds. A case through an overrun cut where the begin decides the slots would
+  witness it.
+- `CappedDrawStopsWhenFull`'s stop: `ridley/ordinary-picture` draws Ridley's door well below a
+  full table, so it compares only the arm below it and doesn't claim the rule. The stop is
+  witnessed by the played run `any-fly-to-ceres` 0-802 (fault `sprite-budget-flight-wraps`, first
+  difference at cut 116, `flight.physical-oam`).

@@ -423,7 +423,8 @@ impl Run {
             })?;
         if let Some(report) = &report {
             self.picture
-                .publish(&mut self.video, report, &self.pictures);
+                .publish(&mut self.video, report, &self.pictures)
+                .map_err(crate::replay::sprite_refusal(Some(cut)))?;
         }
         let oam_settled = match self.journey.stage {
             flight::Stage::Flight(state) => {

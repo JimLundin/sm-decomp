@@ -10,15 +10,19 @@ use crate::replay::{Outcome, data_failure};
 use crate::source::{ENEMY_DATA, ENEMY_FRAME_COUNTER, ENEMY_SHAKE_TIMER, SlotField};
 use boss_ceres_ridley::{PuffFigure, VentFacing};
 #[cfg(test)]
+use canonical::model::Model;
+#[cfg(test)]
 use data::rom::Rom;
 #[cfg(test)]
 use game::production::played::shaft::vent;
 #[cfg(test)]
-use game::state::video::{SpriteCount, Video};
+use game::state::video::Video;
 use oracle_record::FrameRecord;
 #[cfg(test)]
 use oracle_record::{Cut, NmiKind};
 use types::Pair;
+#[cfg(test)]
+use types::sprite_budget::SlotsUsed;
 
 #[cfg(test)]
 const ROW: &str = "chain-any-0011-DF45";
@@ -43,10 +47,10 @@ fn mounted_vents_preserve_the_hidden_sprite_suffix() -> Result<(), Outcome> {
     for cut in 165..=241 {
         let current = rows.record(cut)?;
         if cut <= 239 {
-            video.batch.sprites = SpriteCount(PREFIX_SLOTS);
+            video.batch.sprites = Model(SlotsUsed(PREFIX_SLOTS));
             video.batch.clear_high_oam();
             for (facing, figure, origin) in observed_draws(&previous, &current)? {
-                vent::append(&mut video.batch, &art, facing, figure, origin);
+                vent::append(&mut video.batch, &art, facing, figure, origin).unwrap();
             }
         }
         if matches!(current.cut, Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested) {

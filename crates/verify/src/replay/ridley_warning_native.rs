@@ -294,7 +294,9 @@ fn assert_clock_sprite(
         game::exact::countdown::sprites(figures, clock.place.whole_pixels(), clock.time_left)
             .unwrap();
     let mut batch = game::state::video::NmiBatch::default();
-    batch.draw_sprites(&draw);
+    batch
+        .draw_sprites(types::sprite_budget::Placing::Wrapping, &draw)
+        .unwrap();
     assert_eq!(
         contains_sprite_draw(
             record.wram.get(SHADOW_OAM).unwrap(),

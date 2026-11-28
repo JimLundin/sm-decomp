@@ -1,11 +1,13 @@
 //! Sprite drawing for the flight to Ceres.
 
 use crate::intent::SpriteDraw;
+use crate::production::sprite_budget::Refusal;
 use crate::state::video::Video;
 use data::assets::flight::SpritePictures;
 use screens_flight::FrameReport;
 use types::Pair;
 use types::flight::{Drifter, FlightSprite};
+use types::sprite_budget::Placing;
 
 /// The vortex alternates pictures while placed, independently of the flight's brightness.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -26,7 +28,16 @@ const fn draw_order(kind: FlightSprite) -> u8 {
 impl Picture {
     /// Prepare the sprites the flight placed this frame and publish them through NMI.
     /// An empty final picture clears the high table and hides the unused low entries by Y.
-    pub fn publish(&mut self, video: &mut Video, report: &FrameReport, pictures: &SpritePictures) {
+    ///
+    /// # Errors
+    /// [`Refusal`] when the sprite budget can't place a sprite; the picture is then partway
+    /// drawn and nothing is uploaded.
+    pub fn publish(
+        &mut self,
+        video: &mut Video,
+        report: &FrameReport,
+        pictures: &SpritePictures,
+    ) -> Result<(), Refusal> {
         let mut sprites = report.sprites.clone();
         sprites.sort_by_key(|sprite| draw_order(sprite.kind));
         let batch = &mut video.batch;
@@ -68,9 +79,10 @@ impl Picture {
                     piece.at = Pair { x: 384, y: 224 };
                 }
             }
-            batch.draw_capped_sprites(&draw);
+            batch.draw_sprites(Placing::Capped, &draw)?;
         }
         batch.finalise_oam();
         video.upload_oam();
+        Ok(())
     }
 }

@@ -36,6 +36,7 @@ pub mod save_files;
 pub mod sender;
 pub mod shaft;
 pub mod shaft_entry;
+pub mod sprite_budget;
 #[cfg(test)]
 mod tests;
 pub mod weapons;
@@ -368,6 +369,8 @@ pub enum Unsupported {
     BeamDrawing,
     /// The camera's view is left of or above the room, where the blocks' views don't reach.
     BlocksView,
+    /// The sprite budget can't place a draw.
+    Sprites(crate::production::sprite_budget::Refusal),
 }
 
 /// A failed advance leaves state and publications unchanged.

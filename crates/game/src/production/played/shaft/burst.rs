@@ -80,26 +80,31 @@ impl BurstArt {
             .is_some_and(|frame| remaining <= frame.duration)
     }
 
-    /// Append one requested figure to the shared batch, or return none for a foreign figure.
-    #[must_use]
-    pub fn draw(&self, batch: &mut NmiBatch, figure: FigureRequest) -> Option<()> {
+    /// Append one requested figure to the shared batch.
+    ///
+    /// # Errors
+    /// [`Fault::Escape`] for a foreign figure, and [`Fault::Sprites`] when the sprite budget
+    /// can't place it.
+    pub fn draw(&self, batch: &mut NmiBatch, figure: FigureRequest) -> Result<(), Fault> {
         if !matches!(figure.order, ShaftPictureOrder::Effect(_)) {
-            return None;
+            return Err(Fault::Escape);
         }
         let picture = self
             .art
             .smoke
             .iter()
             .chain(&self.art.small_explosion)
-            .nth(usize::from(figure.figure.0))?;
-        batch.draw_room_effect(
-            &picture.sprites,
-            Pair {
-                x: i32::from(figure.origin.x),
-                y: i32::from(figure.origin.y),
-            },
-        );
-        Some(())
+            .nth(usize::from(figure.figure.0))
+            .ok_or(Fault::Escape)?;
+        batch
+            .draw_room_effect(
+                &picture.sprites,
+                Pair {
+                    x: i32::from(figure.origin.x),
+                    y: i32::from(figure.origin.y),
+                },
+            )
+            .map_err(Fault::Sprites)
     }
 }
 

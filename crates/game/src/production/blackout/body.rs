@@ -5,6 +5,7 @@ use samus_appearance::{
     BodyRow, ElevatorDrawing, ElevatorPictureError, ElevatorProjection, ObjectSize, ShaftView,
     Step, elevator_standing_picture,
 };
+use types::sprite_budget as budget;
 use types::{Pair, Parts as _, Pose, Position};
 
 use crate::intent::{Placing, SpriteDraw, SpritePiece};
@@ -73,7 +74,7 @@ pub(in crate::production) fn prepare(
         ElevatorPictureError::MissingArt(_) => Fault::StandingArt,
     })?
     .ok_or(Fault::StandingPicture)?;
-    let start = usize::from(batch.sprites.0);
+    let start = usize::from(batch.sprites.0.0);
     let end = start.saturating_add(body.placements.len());
     if end > OAM_SPRITES {
         return Err(Fault::StandingPicture);
@@ -116,7 +117,9 @@ pub(in crate::production) fn prepare(
             *high &= !(3 << ((index % 4).wrapping_mul(2)));
         }
     }
-    batch.draw_sprites(&draw);
+    batch
+        .draw_sprites(budget::Placing::Wrapping, &draw)
+        .map_err(Fault::Sprites)?;
     batch.standing_strips = StandingStrips {
         upper_first: body.strips[BodyRow::UpperFirst].copied(),
         upper_second: body.strips[BodyRow::UpperSecond].copied(),

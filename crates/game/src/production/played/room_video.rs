@@ -21,6 +21,7 @@ use data::assets::shaft::{OVERLAY_BYTES, Shaft};
 use data::dma::BusAddress;
 use data::pose::tiles::Graphics;
 use interface_hud::{CountdownPicture, HudState};
+use types::sprite_budget::Placing;
 use types::{Pair, Parts, Position};
 
 const SHADOW_WORDS: usize = 1024;
@@ -55,13 +56,19 @@ impl ShaftOverlay {
         Some(())
     }
 
-    fn draw(batch: &mut NmiBatch, content: &Shaft, at: crate::intent::ScreenPoint) {
+    fn draw(
+        batch: &mut NmiBatch,
+        content: &Shaft,
+        at: crate::intent::ScreenPoint,
+    ) -> Result<(), Fault> {
         let mut draw = SpriteDraw::default();
         draw.place(&content.figure, at);
         for piece in &mut draw.pieces {
             piece.look.palette = OVERLAY_PALETTE;
         }
-        batch.draw_sprites(&draw);
+        batch
+            .draw_sprites(Placing::Wrapping, &draw)
+            .map_err(Fault::Sprites)
     }
 }
 
@@ -245,17 +252,19 @@ impl RoomVideo {
         if let CountdownPicture::Shown { place, time } = sprites.timer {
             let figures = content.clock_figures.as_ref().ok_or(Fault::Hud)?;
             let timer = countdown::sprites(figures, place, time).ok_or(Fault::Hud)?;
-            batch.draw_sprites(&timer);
+            batch
+                .draw_sprites(Placing::Wrapping, &timer)
+                .map_err(Fault::Sprites)?;
         }
         for figure in sprites.effects {
-            effects.draw(&mut batch, figure).ok_or(Fault::Escape)?;
+            effects.draw(&mut batch, figure)?;
         }
         let point = |origin: enemy_interactions::picture::ScreenPoint| Pair {
             x: i32::from(origin.x),
             y: i32::from(origin.y),
         };
         if let Some(overlay) = sprites.actors.overlay {
-            ShaftOverlay::draw(&mut batch, art, point(overlay.origin));
+            ShaftOverlay::draw(&mut batch, art, point(overlay.origin))?;
         }
         super::shaft::dust::append(
             &mut batch,
@@ -269,13 +278,18 @@ impl RoomVideo {
                 .ok_or(Fault::StandingPicture(blackout::Fault::StandingArt))?;
             blackout::body::prepare(&mut batch, standing, body).map_err(Fault::StandingPicture)?;
         } else if let Some(body) = sprites.body {
-            batch.draw_sprites(&body);
+            batch
+                .draw_sprites(Placing::Wrapping, &body)
+                .map_err(Fault::Sprites)?;
         }
         for (facing, figure, request) in sprites.actors.vents {
-            super::shaft::vent::append(&mut batch, vent_art, facing, figure, point(request.origin));
+            super::shaft::vent::append(&mut batch, vent_art, facing, figure, point(request.origin))
+                .map_err(Fault::Sprites)?;
         }
         if let Some(held) = sprites.held_body {
-            batch.draw_sprites(&held);
+            batch
+                .draw_sprites(Placing::Wrapping, &held)
+                .map_err(Fault::Sprites)?;
         }
         self.pending_platform = turn.lights.and_then(|lights| lights.platform).map(|look| {
             let [first, second] = art.platform;
@@ -544,10 +558,13 @@ impl RoomVideo {
     pub(super) fn append_ordinary_body(
         &mut self,
         body: &crate::intent::SpriteDraw,
-    ) -> core::ops::Range<usize> {
-        let start = usize::from(self.video.batch.sprites.0);
-        self.video.batch.draw_sprites(body);
-        start..usize::from(self.video.batch.sprites.0)
+    ) -> Result<core::ops::Range<usize>, Fault> {
+        let start = usize::from(self.video.batch.sprites.0.0);
+        self.video
+            .batch
+            .draw_sprites(Placing::Wrapping, body)
+            .map_err(Fault::Sprites)?;
+        Ok(start..usize::from(self.video.batch.sprites.0.0))
     }
 
     pub(super) fn publish_sprites(&mut self) {

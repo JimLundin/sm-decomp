@@ -173,6 +173,25 @@ targets = [
 ]
 
 [[rule]]
+id = "game-sprite-budget/LeftoverSlotsShowNothing"
+targets = [
+  { role = "model", path = "crates/clean/game_sprite_budget/src/frame.rs" },
+  { role = "adapter", path = "crates/game/src/production/sprite_budget.rs" },
+  { role = "adapter", path = "crates/game/src/exact/oam.rs" },
+  { role = "navigation", path = "crates/clean/game_sprite_budget/src/catalogue.rs" },
+]
+
+[[rule]]
+id = "game-sprite-budget/WrappingDrawTakesTheNextSlots"
+targets = [
+  { role = "model", path = "crates/clean/game_sprite_budget/src/frame.rs" },
+  { role = "model", path = "crates/clean/game_sprite_budget/src/table.rs" },
+  { role = "adapter", path = "crates/game/src/production/sprite_budget.rs" },
+  { role = "adapter", path = "crates/game/src/exact/oam.rs" },
+  { role = "navigation", path = "crates/clean/game_sprite_budget/src/catalogue.rs" },
+]
+
+[[rule]]
 id = "interface-hud/Exploring"
 targets = [
   { role = "model", path = "crates/clean/interface_hud/src/mini_map.rs" },

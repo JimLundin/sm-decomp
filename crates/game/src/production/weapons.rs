@@ -7,6 +7,7 @@ use crate::{
 };
 use canonical::Canonical;
 use serde::{Deserialize, Serialize};
+use types::sprite_budget::Placing;
 use weapons_projectiles as beam;
 
 const BLOCK_PIXELS: u16 = 16;
@@ -407,14 +408,16 @@ pub(super) fn draw_flying(
     }
     let draw = content.draw(&flying).map_err(ProductionFault::Weapons)?;
     let mut batch = drawing.batch.clone();
-    let first_sprite = batch.sprites.0;
+    let first_sprite = batch.sprites.0.0;
     if usize::from(first_sprite)
         .checked_add(draw.pieces.len())
         .is_none_or(|end| end >= OAM_SPRITES)
     {
         return Err(unsupported(Unsupported::BeamDrawing));
     }
-    batch.draw_sprites(&draw);
+    batch
+        .draw_sprites(Placing::Wrapping, &draw)
+        .map_err(|refusal| unsupported(Unsupported::Sprites(refusal)))?;
     Ok(ShotDrawingOutputs {
         weapons,
         pictures: flying,

@@ -102,7 +102,8 @@ pub(super) fn actual(
         None
     };
     observations.extend(expected::palette(colours));
-    observations.push(expected::oam(output.draw.as_ref().map(expected::draw)));
+    let drawn = output.draw.as_ref().map(expected::draw).transpose();
+    observations.push(expected::oam(drawn.map_err(super::sprite_refusal(cut))?));
     observations.push(expected::background(output.background_y.map(|y| y.0)));
     Ok(observations)
 }

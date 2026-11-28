@@ -75,7 +75,7 @@ impl State {
     pub(super) fn write_ordinary_fight_body(
         &mut self,
         body: &SpriteDraw,
-    ) -> core::ops::Range<usize> {
+    ) -> Result<core::ops::Range<usize>, Fault> {
         self.room_video.begin_ordinary_sprites();
         self.room_video.append_ordinary_body(body)
     }
