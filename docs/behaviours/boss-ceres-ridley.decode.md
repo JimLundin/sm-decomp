@@ -2049,7 +2049,7 @@ draw is in the frame. `05E5` at cut 6 is the drawn number `CDA7`, not the frame'
 | S-leave-rest | `chain-any-0010-DF8D` | 223 | the rest cleared |
 | S-leave-all | `chain-any-0006-E0B5` | 1690 | all cleared |
 | S-arrive-escape | `chain-any-0008-E021` | 180 | two doors and five vents placed |
-| S-arrive-ridley-first | `chain-any-0005-E06B` | 183 | Ridley in slot 0 alone, from none at 182 |
+| S-arrive-ridley-first | `chain-any-0005-E06B` | 183 | Ridley in slot 0 alone, from none at 182. He is listed, but his own placing has not run: `0FA8` 0, properties `0F86` 2800, until 184 (`$A35B`, 3C00). No per-run comparison of his state starts at 183 |
 | S-arrive-ridley | `chain-any-0005-E06B` | 184 | his door joins in slot 1 |
 
 The vectors' positions and her places are invented; phases, waits, random numbers, stages and
