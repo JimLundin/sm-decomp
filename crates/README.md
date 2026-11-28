@@ -8,7 +8,7 @@ The rebuild's crates, as planned in
 | `data` | IDs and stable keys, the ROM decoder and its tables, typed content, profiles, the portable records, the address map, the shared digest. No mutable state or rules. | `canonical`, `types` (the asset key is the clean room's pose) |
 | `game` | production admission, complete owned clean State, concrete selected recipes and their adapters. No pixels, samples, files, devices or addresses. | `data`, `canonical`, `types`, `samus_movement`, `samus_appearance`, `world_blocks`, `world_camera`, `interface_hud`, `run_progress`, `boss_ceres_ridley`, `weapons_projectiles`, `enemy_interactions`, `world_doors`, `audio_transport`, `game_time`, `samus_health`, `world_quake`, `world_haze`, `game_random`, `screens_boot`, `screens_arrival`, `screens_title`, `screens_file_select`, `screens_options`, `screens_playback` |
 | `runtime` | the line compositor. Presentation, sound backends and storage are planned; compositor output feeds nothing back into production State. | `data` |
-| `app` | `super-metroid` currently returns `UnsupportedPowerOn`. Application admission and effect delivery are the target. | `data`, `import`, `game`, `runtime` |
+| `app` | `super-metroid ceres` plays a new game live from the Ceres arrival in an X11 window with the keyboard as its pad, and its `smoke` driver checks the picture under Xvfb. Effect delivery beyond the picture is the target. | `data`, `import`, `game`, `runtime` |
 | `import` | the importers ([assets.md §5](../docs/architecture/assets.md#5-the-importers)): the only code that knows the ROM's layout of the content it writes, into `data`'s formats, and the content cache ([assets.md §6](../docs/architecture/assets.md#6-loading-at-runtime)). `game` and `runtime` never reach it. | `data`, `canonical` (the cache is written with the codec) |
 | `oracle` | the lsnes adapter, seeds, the record cache writer; re-exports `oracle_record` as `oracle::record`. | `data`, `oracle_record` |
 | `oracle_record` | `FrameRecord` and the types in it, the lsnes raw record decoder, the wait sites, the pad file reader and the movies' room-seed tables, with no emulator, so `verify` reads records without `oracle`. | none |
@@ -46,15 +46,17 @@ The clean crates are the folders of `crates/clean/`, one level deep, each a work
 name starts with the domain's area (`docs/architecture/domains.toml`): samus, weapons, world,
 enemy, boss, interface, run, screens or audio. The shared types are `types`.
 
-The dependency column lists permitted workspace packages. The `app` manifest currently lists `data`,
-`game` and `runtime`; [startup import](../docs/architecture/assets.md#6-loading-at-runtime) is planned through `import`. The `tools` binary requires
+The dependency column lists permitted workspace packages. The `app` manifest lists all four. It
+imports the played run's assets from the player's ROM through `import::played::assets` and admits
+them through `game`. The `tools` binary requires
 `engine-cli`, which enables `verify` and `runtime` among workspace packages. The `oracle`
-binary dispatches independently through `oracle::cli`. See D17 and the [post-M0 window work](https://github.com/JimLundin/sm-decomp/issues/495) for presentation.
+binary dispatches independently through `oracle::cli`. D17 describes the window.
 
 The table lists workspace packages only. A clean crate may also take the registry crates of
 `tools/cleanroom/allowed_deps.txt` (MODEL §1 decision 12), and an engine or verification crate
 inherits the same exact version from the root `[workspace.dependencies]` where its types cross the bridge: `game` and `verify` depend
-on `enum-map` because the progress model's tables are `EnumMap`s.
+on `enum-map` because the progress model's tables are `EnumMap`s. `app` takes `x11rb-protocol`
+from there for the X11 protocol, which has no dependencies and no build script.
 
 `data`, `game`, `runtime` and `app` are the engine. Every new crate takes the workspace lint
 set in the root `Cargo.toml` (PRINCIPLES K5, K7, K8); `game` also denies float arithmetic.

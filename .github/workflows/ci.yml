@@ -233,6 +233,13 @@ jobs:
           SM_CACHE="$RUNNER_TEMP/replay-data/cache" SM_ROM=rom/sm.smc \
             SM_AUDIO_NATIVE="$RUNNER_TEMP/replay-data/native" \
             uv run --project tools --locked replay case "$REPLAY_CASE" --write "$RUNNER_TEMP/replay-receipt.toml"
+      - name: Play a new game in a window under Xvfb and check its picture
+        if: ${{ !cancelled() && inputs.target == '' }}
+        env:
+          SM_ROM: ${{ github.workspace }}/rom/sm.smc
+        run: |
+          cargo build --locked --profile verify -p app
+          xvfb-run -a -s "-screen 0 1024x768x24" target/verify/smoke target/verify/super-metroid
       # data::room's Morph Ball Room test returns early without the ROM, so the content tests run
       # in this job, after the replay steps so that a replay failure doesn't hide their results
       # and theirs doesn't hide the replay's.

@@ -27,9 +27,9 @@ CI's python job holds them to the standards' Python rules with `python/check.sh 
 run from the repository root with the standards' checkout at the commit `tools/pyproject.toml`
 takes `ordered` from; only shell modules take entries in `tools/exceptions.toml`.
 
-The application currently refuses power-on with an explicit missing-production-owner result.
-Building it does not imply playable boot or whole-movie support. Use indexed scoped cases to
-exercise available production entries; [STATUS](STATUS.md) gives selection and baseline commands.
+The application plays a new game from the Ceres arrival ([Play](#play)). Use indexed scoped cases
+to exercise the other production entries; [STATUS](STATUS.md) gives selection and baseline
+commands.
 
 Two profiles. `release` is the shipped game: one code generation unit and whole-program
 link-time optimisation, slow to build. `verify` is the verifiers', their tests' and the
@@ -52,6 +52,31 @@ CI (`.github/workflows/ci.yml`) runs the rules, rust and python jobs (format, th
 links, the README, lints, tests and the Python tooling) and the replay and faults jobs for the ROM
 content tests, the complete indexed replay baseline and the planted faults, each when a path it
 reads changes. [STATUS](STATUS.md) shows how to run them locally.
+
+## Play
+
+`cargo run --release -p app -- ceres` opens a window on the X server `DISPLAY` names and plays a
+new game from the Ceres arrival, reading the ROM at `SM_ROM`, else `rom/sm.smc`. It needs an X
+server such as Xorg, XWayland, WSLg or Xvfb and no other system package. The arrows are the
+d-pad, `x` is A, `z` B, `s` X, `a` Y, `q` L and `w` R, Return is Start and right Shift is Select.
+Escape closes the window. It is silent, and there is no other start yet. Power-on needs a
+game-owned sequencer of the front end's scopes. Live play takes the platform's timing from
+`Timing::Ideal` ([LEGACY](LEGACY.md#the-engine-planned-differences-from-the-original)), and the
+picture shows only what the played owners write to video memory. The HUD shows, and the rooms'
+own backgrounds don't yet.
+
+The smoke run plays the same new game twice under Xvfb, once still and once with keys pressed
+at fixed frames, and checks that each window shows the picture the game composed and that the
+keys changed it. The driver lets the window run frame by frame to each key, so every run plays
+the same frames and prints the same digests. CI's replay job runs these two commands.
+
+```sh
+cargo build --profile verify -p app
+xvfb-run -a -s "-screen 0 1024x768x24" target/verify/smoke target/verify/super-metroid
+```
+
+It prints the revision, the start, the key script and each picture's digest. The pictures come
+from the ROM, so they stay in the folder it names.
 
 ## Run one verification check
 

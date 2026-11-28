@@ -17,6 +17,7 @@ rustc-demangle = "=0.1.28"
 serde = "=1.0.229"
 serde-big-array = "=0.5.1"
 toml = "=1.2.1"
+x11rb-protocol = { version = "=0.13.2", default-features = false }
 
 # The new crates' lint set (PRINCIPLES K5, K7, K8), taken by each with `[lints] workspace = true`.
 # Sites are never silenced with `allow` or `expect`. A forbidden lint is one no attribute may lift:

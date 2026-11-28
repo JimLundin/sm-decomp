@@ -4,16 +4,22 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "The application entry for production admission"
+description = "The application: a new game played live in an X11 window"
 
 [[bin]]
 name = "super-metroid"
 path = "src/main.rs"
 
+[[bin]]
+name = "smoke"
+path = "src/smoke.rs"
+
 [dependencies]
 data = { path = "../data" }
 game = { path = "../game" }
+import = { path = "../import" }
 runtime = { path = "../runtime" }
+x11rb-protocol = { workspace = true, features = ["std", "xtest"] }
 
 [lints]
 workspace = true

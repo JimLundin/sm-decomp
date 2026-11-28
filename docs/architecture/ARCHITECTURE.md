@@ -6,9 +6,10 @@ below cites the [PRINCIPLES](PRINCIPLES.md) it follows; the oracle is [ORACLE](.
 ## 1. Summary
 
 The engine admits complete clean model state through `game::production::Production` and
-advances selected responsibilities with typed inputs. `verify::replay` calls this entry; the
-`super-metroid` entry returns `UnsupportedPowerOn`. There is no other executable gameplay and
-no writable shadow State. Required missing behaviour returns explicit `Unsupported`.
+advances selected responsibilities with typed inputs. `verify::replay` calls this entry, and
+`super-metroid ceres` plays a new game through it from the Ceres arrival. There is no other
+executable gameplay and no writable shadow State. Required missing behaviour returns explicit
+`Unsupported`.
 
 ```mermaid
 flowchart LR
@@ -47,7 +48,7 @@ A scoped entry does not imply boot, general actor dispatch, room loading or CPU 
 | D14 | AI concrete per species until two share a shape; bosses as data-driven phase tables | P16, P15 | 7 |
 | D15 | Content decoded at load; dense IDs inside, stable keys outside; overlays | P1, P7, K1 | 8 |
 | D16 | Intents are the model's primary output; one encoder makes the exact output | P18, K4 | 9 |
-| D17 | A CPU line compositor writing PPU-domain pixels; `wgpu` presents | P12, P14 | 9 |
+| D17 | A CPU line compositor writing PPU-domain pixels; an X11 socket presents | P12, P14 | 9 |
 | D18 | Sound: protocol and driver model in the Session; synthesis in `runtime` | P18, P4 | 9 |
 | D19 | Profiles: Reference, Gameplay (resolved `Rules`), Timing source, Presentation, Input | P17, P4 | 10 |
 | D20 | The oracle contract: one record per video frame, cut at each NMI return | P5, P12 | 11 |
@@ -169,7 +170,19 @@ semantic events; delivery of item switches and click requests has no production 
 
 `runtime` composes immutable display records into pictures, and presentation feeds no gameplay
 State back. Compositing independently admitted records proves the compositor, not production
-generation. D17 describes the window presentation target.
+generation.
+
+**The window (D17).** `game` encodes the played State's video as `data`'s display records. They
+hold the PPU's memories and the registers as the HUD interrupt leaves them, with its hand-over
+to the playfield below the HUD. `runtime::compose` makes the picture, and `app` shows it in an
+X11 window. It speaks the protocol over the server's Unix socket with `x11rb-protocol` and std
+alone, so it needs no system library, no build script and no `unsafe`. It runs under Xvfb,
+XWayland and WSLg. Native Wayland would need file descriptors passed, which std can't do. The
+keyboard is the pad, and frames keep to the console's 60.0988 a second with no catch-up after a
+late one.
+Live play takes the platform's and audio's answers from `Timing::Ideal` (D19). The encoding's
+exactness against the oracle's pictures, HDMA and the room's own register writes are not yet
+claimed.
 
 **Sound.** `Scope::Audio` holds the complete `audio_transport::State`: the three senders and
 their queues, the request lines, each group's audio side and the song. `ProductionContent::Audio`
