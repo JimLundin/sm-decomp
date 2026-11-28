@@ -47,15 +47,20 @@ pub enum Event {
     RunTo,
 }
 
+/// What the window decodes its events by.
+struct Decoder {
+    keymap: Keymap,
+    run_to: u32,
+    delete: u32,
+}
+
 /// An open window.
 pub struct Window {
     x: X,
     id: u32,
     gc: u32,
-    keymap: Keymap,
     frame: u32,
-    run_to: u32,
-    delete: u32,
+    decoder: Decoder,
     rows_per_strip: usize,
 }
 
@@ -116,12 +121,14 @@ impl Window {
         let delete = x.atom(b"WM_DELETE_WINDOW")?;
         let mut opened = Self {
             frame: x.atom(FRAME)?,
-            run_to: x.atom(RUN_TO)?,
-            keymap: Keymap::read(&mut x)?,
+            decoder: Decoder {
+                run_to: x.atom(RUN_TO)?,
+                keymap: Keymap::read(&mut x)?,
+                delete,
+            },
             x,
             id: window,
             gc,
-            delete,
             rows_per_strip: 1,
         };
         opened.set_property(protocols, AtomEnum::ATOM.into(), &[delete])?;
@@ -216,7 +223,7 @@ impl Window {
             GetPropertyRequest {
                 delete: false,
                 window: self.id,
-                property: self.run_to,
+                property: self.decoder.run_to,
                 type_: AtomEnum::CARDINAL.into(),
                 long_offset: 0,
                 long_length: 1,
@@ -271,7 +278,7 @@ impl Window {
         while let Some(event) = self.x.event()? {
             raw.push(event);
         }
-        self.decode(raw)
+        self.decoder.decode(raw)
     }
 
     /// Wait for the next events.
@@ -283,9 +290,11 @@ impl Window {
         while let Some(event) = self.x.event()? {
             raw.push(event);
         }
-        self.decode(raw)
+        self.decoder.decode(raw)
     }
+}
 
+impl Decoder {
     fn decode(&self, raw: Vec<Vec<u8>>) -> io::Result<Vec<Event>> {
         let mut keys = Vec::new();
         let mut events = Vec::new();
@@ -322,5 +331,106 @@ impl Window {
             }
         }
         Ok(events)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use x11rb_protocol::protocol::xproto::{
+        ClientMessageData, ClientMessageEvent, KEY_PRESS_EVENT, KEY_RELEASE_EVENT, KeyPressEvent,
+    };
+
+    use super::{Decoder, Event};
+    use crate::x11::Keymap;
+
+    const PROTOCOLS: u32 = 40;
+    const DELETE: u32 = 41;
+
+    fn decoder() -> Decoder {
+        Decoder {
+            keymap: Keymap::new(8, 1, &[0x7a, 0x78]),
+            run_to: 42,
+            delete: DELETE,
+        }
+    }
+
+    fn key(code: u8, time: u32, down: bool) -> Vec<u8> {
+        let event = KeyPressEvent {
+            response_type: if down {
+                KEY_PRESS_EVENT
+            } else {
+                KEY_RELEASE_EVENT
+            },
+            detail: code,
+            sequence: 0,
+            time,
+            root: 0,
+            event: 0,
+            child: 0,
+            root_x: 0,
+            root_y: 0,
+            event_x: 0,
+            event_y: 0,
+            state: 0u16.into(),
+            same_screen: true,
+        };
+        <[u8; 32]>::from(event).to_vec()
+    }
+
+    fn decode(raw: Vec<Vec<u8>>) -> Vec<Event> {
+        decoder().decode(raw).expect("the events decode")
+    }
+
+    const Z_DOWN: Event = Event::Key {
+        keysym: 0x7a,
+        down: true,
+    };
+    const Z_UP: Event = Event::Key {
+        keysym: 0x7a,
+        down: false,
+    };
+
+    #[test]
+    fn a_repeat_of_a_held_key_is_dropped() {
+        let raw = vec![
+            key(8, 1, true),
+            key(8, 5, false),
+            key(8, 5, true),
+            key(8, 9, false),
+        ];
+        assert_eq!(decode(raw), [Z_DOWN, Z_UP]);
+    }
+
+    #[test]
+    fn a_release_and_press_at_different_times_both_count() {
+        let raw = vec![key(8, 1, true), key(8, 5, false), key(8, 6, true)];
+        assert_eq!(decode(raw), [Z_DOWN, Z_UP, Z_DOWN]);
+    }
+
+    #[test]
+    fn another_keys_press_at_the_release_time_is_not_a_repeat() {
+        let raw = vec![key(8, 5, false), key(9, 5, true)];
+        let x_down = Event::Key {
+            keysym: 0x78,
+            down: true,
+        };
+        assert_eq!(decode(raw), [Z_UP, x_down]);
+    }
+
+    #[test]
+    fn a_key_with_no_keysym_is_dropped() {
+        assert_eq!(decode(vec![key(30, 1, true)]), []);
+    }
+
+    fn message(type_: u32, first: u32) -> Vec<u8> {
+        let event =
+            ClientMessageEvent::new(32, 0, type_, ClientMessageData::from([first, 0, 0, 0, 0]));
+        <[u8; 32]>::from(event).to_vec()
+    }
+
+    #[test]
+    fn a_delete_message_closes() {
+        assert_eq!(decode(vec![message(PROTOCOLS, DELETE)]), [Event::Close]);
+        assert_eq!(decode(vec![message(PROTOCOLS, 7)]), []);
     }
 }

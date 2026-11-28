@@ -40,3 +40,46 @@ pub fn button(keysym: u32) -> Option<Joypad> {
         .find(|(each, _)| *each == keysym)
         .map(|&(_, button)| button)
 }
+
+#[cfg(test)]
+mod tests {
+    use game::production::played::live::button as pad;
+
+    use super::{DOWN, ESCAPE, KEYS, LEFT, RIGHT, UP, X, Z, button};
+
+    #[test]
+    fn each_key_holds_its_button() {
+        let bound = [
+            (UP, pad::UP),
+            (DOWN, pad::DOWN),
+            (LEFT, pad::LEFT),
+            (RIGHT, pad::RIGHT),
+            (Z, pad::B),
+            (X, pad::A),
+            (0x61, pad::Y),
+            (0x73, pad::X),
+            (0x71, pad::L),
+            (0x77, pad::R),
+            (0xff0d, pad::START),
+            (0xffe2, pad::SELECT),
+        ];
+        for (keysym, held) in bound {
+            assert_eq!(button(keysym), Some(held), "{keysym:#x}");
+        }
+    }
+
+    #[test]
+    fn escape_and_unbound_keys_hold_nothing() {
+        assert_eq!(button(ESCAPE), None);
+        assert_eq!(button(0x20), None);
+    }
+
+    #[test]
+    fn each_button_has_one_key() {
+        let mut bits: Vec<u16> = KEYS.iter().map(|(_, held)| held.0).collect();
+        assert!(bits.iter().all(|bit| bit.is_power_of_two()));
+        bits.sort_unstable();
+        bits.dedup();
+        assert_eq!(bits.len(), KEYS.len());
+    }
+}

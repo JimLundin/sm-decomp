@@ -237,11 +237,17 @@ impl Keymap {
             }
             .serialize(),
         )?;
-        let per = usize::from(reply.keysyms_per_keycode).max(1);
-        Ok(Self {
+        Ok(Self::new(first, reply.keysyms_per_keycode, &reply.keysyms))
+    }
+
+    /// The map of `keysyms`, `per` to each keycode from `first`.
+    #[must_use]
+    pub fn new(first: u8, per: u8, keysyms: &[u32]) -> Self {
+        let per = usize::from(per).max(1);
+        Self {
             first,
-            keysyms: reply.keysyms.iter().step_by(per).copied().collect(),
-        })
+            keysyms: keysyms.iter().step_by(per).copied().collect(),
+        }
     }
 
     /// The keysym of keycode `code`, if it has one.
@@ -257,5 +263,21 @@ impl Keymap {
     pub fn keycode(&self, keysym: u32) -> Option<u8> {
         let index = self.keysyms.iter().position(|&each| each == keysym)?;
         self.first.checked_add(u8::try_from(index).ok()?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Keymap;
+
+    #[test]
+    fn the_keymap_reads_each_keycodes_first_keysym() {
+        let map = Keymap::new(8, 2, &[0x61, 0x41, 0x62, 0x42, 0xff1b, 0]);
+        assert_eq!(map.keysym(8), Some(0x61));
+        assert_eq!(map.keysym(10), Some(0xff1b));
+        assert_eq!(map.keysym(7), None);
+        assert_eq!(map.keysym(11), None);
+        assert_eq!(map.keycode(0x62), Some(9));
+        assert_eq!(map.keycode(0x42), None);
     }
 }
