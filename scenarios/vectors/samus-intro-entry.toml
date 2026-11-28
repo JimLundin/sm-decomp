@@ -7,7 +7,8 @@
 # first frame, with its lend), "hold" (a cut or frame with Samus hidden) or "return".
 # `input` holds the lend or the return: `missiles` and `missile_capacity` in whole units,
 # and `map`, "default" for the intro's default control map or "players" for the player's
-# own. `rules` overrides the reference rules for the vector: `default_map`, a control map
+# own. `horizontal_speed` is [pixels, fraction, the side it points to]; `push` is [frames
+# left, its side]. `rules` overrides the reference rules for the vector: `default_map`, a control map
 # (reference ["X", "A", "B", "Y", "Select", "L", "R"]).
 
 [[vector]]
@@ -68,6 +69,15 @@ event = "opening_setup"
 input = { missiles = 900, missile_capacity = 900, map = "default" }
 before = { actor_started = false, energy = 86, energy_capacity = 199, missiles = 7, missile_capacity = 15, other_supplies = [3, 5, 1, 5, 0, 0], bindings = ["Y", "B", "A", "X", "Select", "R", "L"], moonwalk = false }
 after = { actor_started = true, shown = false, energy = 86, energy_capacity = 199, previous_energy = 86, missiles = 900, missile_capacity = 900, other_supplies = [3, 5, 1, 5, 0, 0], bindings = ["X", "A", "B", "Y", "Select", "L", "R"], saved_bindings = ["Y", "B", "A", "X", "Select", "R", "L"], moonwalk = false }
+
+[[vector]]
+id = "C-fresh-motion"
+entries = ["SamusEntersTheIntro", "IntroLendsHerEquipment"]
+source = "constructed"
+event = "opening_setup"
+input = { missiles = 900, missile_capacity = 900, map = "default" }
+before = { actor_started = false, energy = 99, energy_capacity = 99, missiles = 0, missile_capacity = 0, other_supplies = [0, 0, 0, 0, 0, 0], bindings = ["X", "A", "B", "Y", "Select", "L", "R"], moonwalk = true }
+after = { actor_started = true, shown = false, centre = [0, 0, 0, 0], poses = ["Front", "Front", "Front"], horizontal_speed = [0, 0, "Right"], push = [0, "Left"], missiles = 900, missile_capacity = 900 }
 
 [[vector]]
 id = "C-hidden-actor"

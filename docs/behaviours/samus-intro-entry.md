@@ -7,18 +7,18 @@ appearance, health and weapons keep their own State and their own rules once she
 This domain supplies the actor they take.
 
 **Reads:** the chosen file's supplies, energy and control map, carried through file select and
-options; the lend and the return from [IntroBegins](screens-intro.md#introbegins) and
-[IntroEnds](screens-intro.md#introends), each naming her missile count, their capacity and
-whether the controls are the intro's default map or the player's own; the start of the intro's
-first frame.
+options; the equipment change of the lend and the return (Memory and boundary); the start of
+the intro's first frame.
 
-**Leaves to others:** the amounts lent and returned are the intro's. Placing her in a
-flashback room and selecting its item are
-[PlaceSamusInIntroRoom](world-intro-rooms.md#placesamusinintroroom)'s. Her pose history from
-the handoff on is [RememberIntroPose](samus-intro-turns.md#rememberintropose)'s. The demo pad,
-neutral at each scene's start, is
-[DemoReceivesScene](screens-playback.md#demoreceivesscene)'s, so this domain holds no pad. Her
-appearance at creation is samus-appearance's
+**Leaves to others:** the amounts lent and returned are the intro's: 900 and 900 lent with the
+default buttons, 0 and 0 returned with the player's own, in screens-intro's
+[outputs](screens-intro.md#14-what-it-reports-outputs), sent by
+[IntroBegins](screens-intro.md#introbegins) and [IntroEnds](screens-intro.md#introends). Placing
+her in a flashback room and selecting its item are
+[PlaceSamusInIntroRoom](world-intro-rooms.md#placesamusinintroroom)'s. Her pose history from the
+handoff on is [RememberIntroPose](samus-intro-turns.md#rememberintropose)'s. The demo pad, neutral
+at each scene's start, is [DemoReceivesScene](screens-playback.md#demoreceivesscene)'s, so this
+domain holds no pad. Her appearance at creation is samus-appearance's
 [initialization](samus-appearance.md#16-her-appearance-at-initialization). Her turns, shots,
 missile debits and drawing in the played scenes are their owners'.
 
@@ -44,6 +44,24 @@ opening's first frame or while text is on screen.
 
 Cells: quantities, domain types and readers.
 
+## Memory and boundary
+
+Her State is every quantity of the table above. A caller can set each to any value the spec
+allows and read it back, and so carry, save and restore her at any cut.
+
+The domain's one input besides the frame is the **equipment change**, which arrives at most
+once a frame:
+
+| Field | Type and units |
+| --- | --- |
+| missile count | whole missiles, 0 to 65535 |
+| missile capacity | whole missiles, 0 to 65535 |
+| which map | the default control map or the player's own |
+
+A change naming the default map is the lend, and one naming the player's own is the return.
+The caller makes the change from screens-intro's lend and return events, field for field.
+This domain reads nothing else of the intro.
+
 ### SamusEntersTheIntro
 
 - kind: mechanic.
@@ -52,20 +70,20 @@ Cells: quantities, domain types and readers.
 - switch: Fixed.
 - New-file options hand on to the intro → carry the chosen file's supplies, energy, controls and
   settings into the opening. Samus doesn't exist yet [R-new-file, R-hand-on].
-- The intro begins its first frame and Samus doesn't exist yet → create her hidden. Her centre
-  and previous centre are (0, 0) px with zero fractions. She stands still on the ground facing
-  the screen in her power suit, with no horizontal speed, dash or vertical speed, no bounce, not
-  dashing. Of what she remembers, she follows the pad, isn't seated, hasn't held jump, has no
-  push under way and no getaway shove, and her only pose choice is the pose she starts in, with
-  none before it. Her latest travels are zero and her last drawn jump button is up. Her prior
-  and older poses are the same pose facing the screen, and her cached radii are zero. Her
-  appearance is samus-appearance's initialization: step 0 with no hold, and two eligible
-  control frames left before the cannon follows selection. Her health takes the file's whole
-  energy with fraction 0, and her energy before this frame is the same. No pending loss, no
-  warning, no protection and no knockback. No item is selected. Every shot slot is empty with
-  zero retained fractions, no shot counted and zero cooldown. Her supplies other than the
-  lent missiles keep the file's values
-  [R-opening-setup, C-opening-loan].
+- The intro begins its first frame and Samus doesn't exist yet → create her hidden. Her centre and
+  previous centre are (0, 0) px with zero fractions. She stands still on the ground facing the
+  screen in her power suit. Her horizontal speed is 0, pointing right, and she has no dash, no
+  vertical speed, no bounce and isn't dashing. Of what she remembers, she follows the pad, isn't
+  seated, hasn't held jump, has no push under way and no getaway shove. The spent push's side is
+  left. Her only pose choice is the pose she starts in, with none before it. Her latest travels
+  are zero and her last drawn jump button is up. Her prior and older poses are the same pose
+  facing the screen, and her cached radii are zero. Her appearance is samus-appearance's
+  initialization: step 0 with no hold, and two eligible control frames left before the cannon
+  follows selection. Her health takes the file's whole energy with fraction 0, and her energy
+  before this frame is the same. No pending loss, no warning, no protection and no knockback. No
+  item is selected. Every shot slot is empty with zero retained fractions, no shot counted and
+  zero cooldown. Her supplies other than the lent missiles keep the file's values
+  [R-opening-setup, C-opening-loan, C-fresh-motion].
 - A cut inside the first frame after setup, or a later finished frame with Samus hidden
   through the page-one wait → carry her State, supplies and controls as they stand. Her
   movement, clips, item controls and weapons take no turn [R-opening-finished, R-page-one-wait,
@@ -80,15 +98,15 @@ Cells: quantities, domain types and readers.
 - params: the default control map: Shoot X, Jump A, Run B, Cancel Y, Select Select, Aim down L,
   Aim up R. The amounts are the lend's and the return's.
 - switch: Parameter, the default control map (params).
-- The lend arrives → create Samus first if she doesn't exist yet (SamusEntersTheIntro). Set her
-  missile count and capacity to the lent amounts, 900 and 900 for the intro. Keep the control
-  map in use as the player's map, and put the default control map in its place
-  [R-opening-setup, C-opening-loan, A-default-map, A-default-map-player-default].
-- The return arrives with Samus created → set her missile count and capacity to the returned
-  amounts, 0 and 0 for the intro, whatever the file held before the lend. Put the player's map
-  back. Her other State, supplies and the selected item stay as they are
-  [R-return, C-return, C-loan-and-return].
-- A return before any lend is outside these rules: the intro always lends first.
+- The equipment change names the default map (the lend) → create Samus first if she doesn't exist
+  yet (SamusEntersTheIntro). Set her missile count and capacity to the lent amounts, 900 and 900
+  for the intro. Keep the control map in use as the player's map, and put the default control map
+  in its place [R-opening-setup, C-opening-loan, A-default-map, A-default-map-player-default].
+- The equipment change names the player's own map (the return), with Samus created → set her
+  missile count and capacity to the returned amounts, 0 and 0 for the intro, whatever the file
+  held before the lend. Put the player's map back. Her other State, supplies and the selected item
+  stay as they are [R-return, C-return, C-loan-and-return].
+- A return before Samus is created is outside these rules: the intro always lends first.
 - checked: oracle (R cases); constructed (C and A cases).
 
 ## Order that matters
