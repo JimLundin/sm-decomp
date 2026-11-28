@@ -7,11 +7,20 @@ mod vectors {
     use std::collections::BTreeSet;
 
     use serde::Deserialize;
-    use types::{Checked, Colour, Fixed, Heading, Pair, Parts, Position, Px, Set, fixed};
+    use types::{
+        Cell, Checked, Colour, DoorwayId, Fixed, Heading, Pair, Parts, Position, Px, Set, Touch,
+        Way, fixed,
+    };
     use world_doors::{
-        Activity, Arrival, Axis, CATALOGUE, COLOURS, ColourGroup, Doors, Exports, FadeTime,
-        Fetching, Finishing, HerSound, Inputs, Palette, Passage, Phase, RoomCall, RoomSound, Rules,
-        Scene, SlideScreen, WorkFrames, catalogue,
+        Activity, Arrival, Axis, CATALOGUE, COLOURS, ColourGroup, Door, DoorCell, Doors, Exports,
+        FadeTime, Fetching, Finishing, FrameOfPlay, HerSound, Inputs, Leads, Palette, Passage,
+        Phase, RoomCall, RoomSound, Rules, Scene, SlideScreen, WorkFrames, catalogue,
+    };
+
+    /// The door a passage holds when its record gives none (the file's header).
+    const UNNAMED_DOOR: Door = Door {
+        doorway: DoorwayId(1),
+        items_dark: false,
     };
 
     #[derive(Deserialize)]
@@ -61,6 +70,15 @@ mod vectors {
         fetching: Option<FetchingName>,
         arrival: Option<ArrivalRecord>,
         slide: Option<u16>,
+        door: Option<DoorRecord>,
+    }
+
+    /// The door she goes through, as `before` and `after` give it.
+    #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
+    #[serde(deny_unknown_fields)]
+    struct DoorRecord {
+        doorway: u16,
+        items_dark: bool,
     }
 
     impl PhaseRecord {
@@ -75,6 +93,20 @@ mod vectors {
                 fetching: None,
                 arrival: None,
                 slide: None,
+                door: None,
+            }
+        }
+
+        /// The record with the door a passage holds when it names none.
+        fn with_door(&self) -> Self {
+            let door = if self.phase == PhaseName::Play {
+                self.door
+            } else {
+                Some(self.door.unwrap_or_else(|| door_record(UNNAMED_DOOR)))
+            };
+            Self {
+                door,
+                ..self.clone()
             }
         }
     }
@@ -158,15 +190,48 @@ mod vectors {
     #[derive(Deserialize, Default)]
     #[serde(deny_unknown_fields)]
     struct InputsRecord {
-        touched: Option<bool>,
+        #[serde(default)]
+        reached: Vec<ReachRecord>,
+        #[serde(default)]
+        doors: Vec<DoorCellRecord>,
+        here_dark: Option<bool>,
         done: Option<bool>,
         turn_ready: Option<bool>,
         publishes: Option<bool>,
         sounds_sent: Option<bool>,
         music_ready: Option<bool>,
         timer: Option<bool>,
-        items_dark: Option<bool>,
         doorway: Option<ArrivalRecord>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct ReachRecord {
+        cell: [u16; 2],
+        way: ReachWay,
+        #[expect(
+            dead_code,
+            reason = "it only says how she reached the cell: the cell is the one it stands for"
+        )]
+        through: Option<[u16; 2]>,
+    }
+
+    #[derive(Deserialize, Clone, Copy)]
+    enum ReachWay {
+        Down,
+        Left,
+        Look,
+        Right,
+        Up,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct DoorCellRecord {
+        cell: [u16; 2],
+        doorway: Option<u16>,
+        items_dark: Option<bool>,
+        nowhere: Option<bool>,
     }
 
     #[derive(Deserialize)]
@@ -181,6 +246,7 @@ mod vectors {
         fetching: Option<FetchingName>,
         arrival: Option<ArrivalRecord>,
         slide: Option<u16>,
+        door: Option<DoorRecord>,
         her: [String; 2],
         seen: [String; 2],
         camera: [String; 2],
@@ -208,6 +274,7 @@ mod vectors {
                 fetching: self.fetching,
                 arrival: self.arrival.clone(),
                 slide: self.slide,
+                door: self.door,
             }
         }
     }
@@ -234,7 +301,7 @@ mod vectors {
     enum CallName {
         LeaveRoom,
         DrawTopRow,
-        BuildRoom,
+        BuildRoom(u16),
         FetchTiles,
         FetchContents,
         AnimateTiles,
@@ -385,12 +452,31 @@ mod vectors {
         let doors = phase(record).map_or(Doors::Play, |phase| {
             Doors::Passing(Passage {
                 phase,
+                door: record.door.map_or(UNNAMED_DOOR, door),
                 arrival: record.arrival.as_ref().map(arrival),
                 slide_frames: record.slide.unwrap_or(0),
             })
         });
-        assert_eq!(&record_of(doors), record, "a key its phase doesn't carry");
+        assert_eq!(
+            record_of(doors),
+            record.with_door(),
+            "a key its phase doesn't carry"
+        );
         doors
+    }
+
+    const fn door(record: DoorRecord) -> Door {
+        Door {
+            doorway: DoorwayId(record.doorway),
+            items_dark: record.items_dark,
+        }
+    }
+
+    const fn door_record(door: Door) -> DoorRecord {
+        DoorRecord {
+            doorway: door.doorway.0,
+            items_dark: door.items_dark,
+        }
     }
 
     fn phase_record(phase: Phase) -> PhaseRecord {
@@ -432,6 +518,7 @@ mod vectors {
         match doors {
             Doors::Play => PhaseRecord::named(PhaseName::Play),
             Doors::Passing(passage) => PhaseRecord {
+                door: Some(door_record(passage.door)),
                 arrival: passage.arrival.map(arrival_record),
                 slide: (passage.slide_frames > 0).then_some(passage.slide_frames),
                 ..phase_record(passage.phase)
@@ -491,20 +578,73 @@ mod vectors {
         palette
     }
 
-    fn inputs(record: &InputsRecord, groups: [ColourGroup; COLOURS]) -> Inputs {
+    /// The cells she reached and the room's door cells, as the vector gives them.
+    struct PlayRecords {
+        reached: Vec<Touch>,
+        door_cells: Vec<DoorCell>,
+    }
+
+    const fn cell([x, y]: [u16; 2]) -> Cell {
+        Pair { x, y }
+    }
+
+    impl PlayRecords {
+        fn of(record: &InputsRecord) -> Self {
+            Self {
+                reached: record
+                    .reached
+                    .iter()
+                    .map(|reach| Touch {
+                        cell: cell(reach.cell),
+                        way: match reach.way {
+                            ReachWay::Down => Way::Move(Heading::Down),
+                            ReachWay::Left => Way::Move(Heading::Left),
+                            ReachWay::Look => Way::Look,
+                            ReachWay::Right => Way::Move(Heading::Right),
+                            ReachWay::Up => Way::Move(Heading::Up),
+                        },
+                    })
+                    .collect(),
+                door_cells: record
+                    .doors
+                    .iter()
+                    .map(|door| DoorCell {
+                        cell: cell(door.cell),
+                        leads: match (door.doorway, door.nowhere) {
+                            (Some(doorway), None) => Leads::Doorway {
+                                doorway: DoorwayId(doorway),
+                                items_dark: door.items_dark.unwrap_or(false),
+                            },
+                            (None, Some(true)) if door.items_dark.is_none() => Leads::Nowhere,
+                            _ => panic!("a door cell leads to a doorway or nowhere"),
+                        },
+                    })
+                    .collect(),
+            }
+        }
+    }
+
+    fn inputs<'a>(
+        record: &InputsRecord,
+        play: &'a PlayRecords,
+        groups: [ColourGroup; COLOURS],
+    ) -> Inputs<'a> {
         let (turn_ready, publishes) = match (record.done, record.turn_ready, record.publishes) {
             (done, None, None) => (done.unwrap_or(true), done.unwrap_or(true)),
             (None, Some(ready), Some(publishes)) => (ready, publishes),
             _ => panic!("give either done or both turn_ready and publishes"),
         };
         Inputs {
-            touched: record.touched.unwrap_or(false),
+            play: FrameOfPlay {
+                reached: &play.reached,
+                door_cells: &play.door_cells,
+                here_dark: record.here_dark.unwrap_or(false),
+            },
             turn_ready,
             publishes,
             sounds_sent: record.sounds_sent.unwrap_or(true),
             music_ready: record.music_ready.unwrap_or(true),
             timer_running: record.timer.unwrap_or(false),
-            items_dark: record.items_dark.unwrap_or(false),
             doorway: record.doorway.as_ref().map(arrival),
             groups,
         }
@@ -530,7 +670,7 @@ mod vectors {
         names.first().map(|&name| match name {
             CallName::LeaveRoom => RoomCall::LeaveRoom,
             CallName::DrawTopRow => RoomCall::DrawTopRow,
-            CallName::BuildRoom => RoomCall::BuildRoom,
+            CallName::BuildRoom(doorway) => RoomCall::BuildRoom(DoorwayId(doorway)),
             CallName::FetchTiles => RoomCall::FetchTiles,
             CallName::FetchContents => RoomCall::FetchContents,
             CallName::AnimateTiles => RoomCall::AnimateTiles,
@@ -588,16 +728,25 @@ mod vectors {
             )
         }
 
-        fn frame_inputs(&self) -> Inputs {
+        fn play(&self) -> PlayRecords {
+            PlayRecords::of(&self.inputs)
+        }
+
+        fn frame_inputs<'a>(&self, play: &'a PlayRecords) -> Inputs<'a> {
             let mut groups = [ColourGroup::Other; COLOURS];
             for (entry, record) in groups.iter_mut().zip(&self.colours) {
                 *entry = group(record.group);
             }
-            inputs(&self.inputs, groups)
+            inputs(&self.inputs, play, groups)
         }
 
         fn step(&self, (doors, scene): (Doors, Scene)) -> Exports {
-            doors.step(scene, &self.frame_inputs(), &rules(self.rules.as_ref()))
+            let play = self.play();
+            doors.step(
+                scene,
+                &self.frame_inputs(&play),
+                &rules(self.rules.as_ref()),
+            )
         }
     }
 
@@ -774,7 +923,8 @@ mod vectors {
             let vector = named_vector(&vectors, id);
             let (doors, scene) = vector.start();
             let expected = vector.step((doors, scene));
-            let mut input = vector.frame_inputs();
+            let play = vector.play();
+            let mut input = vector.frame_inputs(&play);
             for (ready, publishes) in signals {
                 input.turn_ready = ready;
                 input.publishes = publishes;

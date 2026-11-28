@@ -8,7 +8,7 @@ use crate::io::{
     Activity, Exports, Finishing, HerSound, Inputs, Report, RoomCall, RoomSound, Scene, SlideScreen,
 };
 use crate::passage::{
-    Arrival, Doors, Fetching, LAST_BEFORE_THE_SLIDE, LAST_LANDING, Passage, Phase, WorkFrames,
+    Arrival, Door, Doors, Fetching, LAST_BEFORE_THE_SLIDE, LAST_LANDING, Passage, Phase, WorkFrames,
 };
 use crate::rules::{Axis, Rules};
 use crate::view;
@@ -18,17 +18,17 @@ impl Doors {
     /// left it and what this frame brings, to the state at its end, the scene as it leaves it and
     /// what it reports.
     ///
-    /// In play, a touch of a door to a room lets the frame play out as usual and starts the
-    /// passage on the next (`TheTouch`). While passing, nothing she touches is read.
+    /// In play, reaching a door to a doorway lets the frame play out as usual and starts the
+    /// passage on the next, holding the door she goes through (`TheTouch`). While passing,
+    /// nothing she touches is read.
     #[must_use]
     pub fn step(self, scene: Scene, inputs: &Inputs, rules: &Rules) -> Exports {
         match self {
             Self::Play => Exports {
-                doors: if inputs.touched {
-                    Self::Passing(Passage::START)
-                } else {
-                    Self::Play
-                },
+                doors: inputs
+                    .play
+                    .door_gone_through()
+                    .map_or(Self::Play, |door| Self::Passing(Passage::through(door))),
                 scene,
                 report: Report::play(),
             },
@@ -44,7 +44,7 @@ impl Passage {
     /// depend on the phase at the frame's start, before placing or advancing the turn.
     fn step(mut self, mut scene: Scene, inputs: &Inputs, rules: &Rules) -> Exports {
         let mut report = Report::of_passage();
-        report.finishing = self.phase.finishing(inputs);
+        report.finishing = self.finishing(inputs.publishes);
 
         // Every frame, whatever the work: the placing, then the slide.
         if let Phase::Arriving { placed, fetching } = self.phase {
@@ -88,9 +88,11 @@ impl Passage {
         rules: &Rules,
     ) -> Option<Phase> {
         let steps = rules.fade_steps;
-        report.runs = self.phase.what_runs(inputs, steps);
+        report.runs = self.phase.what_runs(self.door, inputs.timer_running, steps);
         match self.phase {
-            Phase::Quieting { asked: false } => Some(leave(&mut scene.palette, report, inputs)),
+            Phase::Quieting { asked: false } => {
+                Some(leave(&mut scene.palette, report, self.door, inputs))
+            }
             Phase::Quieting { asked: true } => Some(if inputs.sounds_sent {
                 Phase::Darkening(FadeTime::START)
             } else {
@@ -160,7 +162,7 @@ impl Passage {
                 Phase::BeforeTheSlide(next)
             }
             Some(next) => {
-                report.call = Some(RoomCall::BuildRoom);
+                report.call = Some(RoomCall::BuildRoom(self.door.doorway));
                 Phase::BeforeTheSlide(next)
             }
             None => {
@@ -235,8 +237,12 @@ const fn first_frame_moves(axis: Axis) -> bool {
 /// `Quieting`, `TheFades`: the first frame of work. The silence is asked for and sounds are held
 /// off until play goes on, her sound at the door is asked for, the mini-map is turned on, and the
 /// colours head for the dark ones.
-fn leave(palette: &mut Palette, report: &mut Report, inputs: &Inputs) -> Phase {
-    head_for_dark(palette, &inputs.groups, kept_lit(inputs));
+fn leave(palette: &mut Palette, report: &mut Report, door: Door, inputs: &Inputs) -> Phase {
+    head_for_dark(
+        palette,
+        &inputs.groups,
+        kept_lit(door, inputs.timer_running),
+    );
     report.room_sounds = set_of([RoomSound::Silence, RoomSound::Held]);
     report.her_sound = Some(HerSound::AtTheDoor);
     report.minimap_on = true;
@@ -244,12 +250,12 @@ fn leave(palette: &mut Palette, report: &mut Report, inputs: &Inputs) -> Phase {
 }
 
 /// `TheFades`: the HUD's groups that keep their colours as the room goes dark: the always-lit
-/// ones; the icons too unless either room keeps the items dark; and the escape timer's while it
-/// runs, unless either room keeps the items dark.
-fn kept_lit(inputs: &Inputs) -> Set<ColourGroup> {
+/// ones; the icons too unless the door keeps the items dark; and the escape timer's while it
+/// runs, unless the door keeps the items dark.
+fn kept_lit(door: Door, timer_running: bool) -> Set<ColourGroup> {
     let mut kept = set_of([ColourGroup::Lit]);
-    kept[ColourGroup::Icon] = !inputs.items_dark;
-    kept[ColourGroup::Timer] = !inputs.items_dark && inputs.timer_running;
+    kept[ColourGroup::Icon] = !door.items_dark;
+    kept[ColourGroup::Timer] = !door.items_dark && timer_running;
     kept
 }
 
@@ -312,22 +318,25 @@ fn brighten(t: FadeTime, palette: &mut Palette, report: &mut Report, steps: u8) 
     next.map(Phase::Brightening)
 }
 
-impl Phase {
-    /// `FinishedFrames`: after placing through stepping clear, count and restart every frame.
-    /// Outside those phases, count only on publication, even if no turn ran this frame.
-    const fn finishing(self, inputs: &Inputs) -> Finishing {
+impl Passage {
+    /// `FinishedFrames`: after placing through stepping clear, count and restart every frame,
+    /// showing below the HUD what the door's items dark allow. Outside those phases, count only
+    /// on publication, even if no turn ran this frame.
+    const fn finishing(&self, publishes: bool) -> Finishing {
         if matches!(
-            self,
-            Self::Arriving { placed: true, .. } | Self::Landing(_) | Self::Music { .. }
+            self.phase,
+            Phase::Arriving { placed: true, .. } | Phase::Landing(_) | Phase::Music { .. }
         ) {
-            Finishing::Restarts(SlideScreen::below_the_hud(inputs.items_dark))
-        } else if inputs.publishes {
+            Finishing::Restarts(SlideScreen::below_the_hud(self.door.items_dark))
+        } else if publishes {
             Finishing::Finished
         } else {
             Finishing::Overrun
         }
     }
+}
 
+impl Phase {
     /// `PassageTime`: `Arriving` with fetching `Done` waits for the slide's end rather than
     /// taking its readiness from the platform.
     const fn waits_for_slide(self) -> bool {
@@ -344,7 +353,7 @@ impl Phase {
     /// as it goes dark, the enemies run and all is drawn, still; as the new room's colours come
     /// up the animated tiles, the enemies and their projectiles run; the tiles run once as she
     /// lands and the blocks once as she arrives; nothing else of play runs.
-    fn what_runs(self, inputs: &Inputs, steps: u8) -> Set<Activity> {
+    fn what_runs(self, door: Door, timer_running: bool, steps: u8) -> Set<Activity> {
         let mut runs = match self {
             Self::Quieting { .. } => set_of([Activity::Drawn, Activity::Enemies]),
             Self::Darkening(t) if !t.is_last(steps) => set_of([Activity::Drawn, Activity::Enemies]),
@@ -366,12 +375,13 @@ impl Phase {
             | Self::Music { .. }
             | Self::Squaring => Set::default(),
         };
-        runs[Activity::Timer] = inputs.timer_running && self.draws_timer(inputs.items_dark);
+        runs[Activity::Timer] = timer_running && self.draws_timer(door.items_dark);
         runs
     }
 
     /// `WhatRuns`: whether this phase's frame of work draws the escape's timer while it runs:
-    /// every one but the contents', and the first only while neither room keeps the items dark.
+    /// every one but the contents', and the first only while the door doesn't keep the items
+    /// dark.
     const fn draws_timer(self, items_dark: bool) -> bool {
         match self {
             Self::Quieting { asked: false } => !items_dark,
@@ -396,7 +406,7 @@ impl Phase {
 
 impl SlideScreen {
     /// `FinishedFrames`: what is shown below the HUD on a frame that restarts the count: the
-    /// front layer and the sprites, or only the sprites when either room keeps the items dark.
+    /// front layer and the sprites, or only the sprites when the door keeps the items dark.
     const fn below_the_hud(items_dark: bool) -> Self {
         if items_dark {
             Self::Sprites
