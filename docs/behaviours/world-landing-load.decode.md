@@ -21,8 +21,8 @@ loses the distinction between opening the load, continuing it and publishing NMI
 | --- | --- |
 | LoadSelectsCrateria | $82:8948..896B runs common work setup and $894F draws RNG before dispatch. The receiving cut advances the existing `game_random::advance_random` rule once. The completed count at $05B6 holds. The previous flight cut has already set loading flow $0998 and full health. The current flight recipe returns `LandingSiteLoader` before inspecting cadence when the request is pending. T1 needs a distinct work opening and progress receipt. A lack of completion is insufficient to advance or hold work. |
 | LoadSelectsCrateria (destination and explored map) | $82:801D..804E selects the Landing Site branch from $7E:D914. $079F becomes Crateria and $078B becomes its cutscene entrance. $80:858C..85B5 copies stored Crateria bytes $7E:CD52..CE51 to $07F7..08F6 and the saved map-availability byte $7E:D908 to $0789. $80:C437 runs later. Use the typed destination already supplied by the flight. The reusable load-station table importer currently selects Ceres's first index. Importing the distinct Landing Site entrance for later room placement is separate work. HUD `NewArea::Entered` can receive the current explored bitmap. `data::map::MapCells` provides its bitmap projection. `run_progress::Progress::maps` tracks status; per-area visited cells need their own carried data. |
-| LoadingStaysBlank and LandedViewPrepared (settings) | $82:819B..81DC sets controller auto-read, disables NMI/IRQ and HDMA, zeroes IRQ timers and sets fast ROM. Verify mirrors $84..86 because lsnes's PPU snapshot omits those CPU fields. $82:81DD..8299 writes gameplay settings to the PPU and its mirrors, writes zero to the first two OAM bytes at the object table's start, and resets the WRAM object index $0590 (the spec's "no sprites are queued for the next publication"; game's `batch.sprites`). `Video` separates live memory, current registers and the next NMI batch. Use direct writes to live state and carry the last publication. A shadow-only write or a whole OAM clear misstates the cut. |
-| LandedViewPrepared (layers) | $82:829C..82C4 uses $80:83F6..8408 to fill 1,023 words in the BG2 shadow at $3000 with zero and 1,023 words in the BG1 shadow at $4000 with $006F. It then overwrites BG1's first 127 words with $2C0F. The two boundary words at $37FE and $47FE remain inherited. Spec tile names: top band tile = tile $00F (word $2C0F: row 3, priority set), front blank tile = tile $06F (word $006F), back blank tile = tile $000 (word $0000). The tile numbers are content that game supplies; the colour row, priority and extent are the spec's. The first BG1 tilemap VRAM upload starts only after this cut. Prepared buffers, or their equivalent typed authoring data and inherited tails, are later transfer inputs. |
+| LoadingStaysBlank and LandedViewPrepared (settings) | $82:819B..81DC sets controller auto-read, disables NMI/IRQ and HDMA, zeroes IRQ timers and sets fast ROM. Verify mirrors $84..86 because lsnes's PPU snapshot omits those CPU fields. $82:81DD..8299 writes gameplay settings to the PPU and its mirrors, including `$82:8207 STZ $2106 / STZ $57`, which turns off the flight's mosaic ($01 at 2,123, $00 at 15,196; the spec's "no mosaic"). It resets the WRAM object index $0590 (the spec's "no sprites are waiting for the next publication"; game's `batch.sprites`). `$82:81EE..81FD` also sets the OAM address to 0 and writes two zero bytes: the first object's low x byte and its y. The ninth x bit in the high table is kept, so an object at x ≥ 256 would stay past the first screen width. This happens under forced blank and the next OAM upload overwrites it, so the player never sees it: it is encoding, owned by game's encoder with the OAM byte layout (`clear_first_position`, which must keep the ninth x bit), and not in the spec. In the records the first entry goes `80 f0` → `00 00`. `Video` separates live memory, current registers and the next NMI batch. Use direct writes to live state and carry the last publication. A shadow-only write or a whole OAM clear misstates the cut. |
+| LandedViewPrepared (maps) | $82:829C..82C4 uses $80:83F6..8408 to fill 1,023 words of the buffer at $7E:3000 (the spec's second prepared map) with zero and 1,023 words of the buffer at $7E:4000 (the first prepared map) with $006F. It then overwrites the first map's first 127 words with $2C0F. The two boundary words at $37FE and $47FE remain inherited. Spec tile names: top band tile = tile $00F (word $2C0F: row 3, priority set), first blank tile = tile $06F (word $006F), second blank tile = tile $000 (word $0000). No word has a flip bit (the spec's "unflipped"). The maps are named by role, not by layer. `$82E2`'s later uploads read $7E:4000 twice: $1000 bytes (2,048 words) to the BG1 tilemap and $800 bytes to the BG3 tilemap at VRAM $5800, where the 127 top-band cells form the HUD band of a 32-wide BG3 map. $7E:3000 goes to no layer in this load: it is a shared work area that the options screens ($82:ECC2 and others), the map ($82:BEAB) and a door transition queue ($82:9617) also fill. The spec keeps its fill as carried state for later work. Game's `ShadowTilemaps { bg1, bg2 }` labels are a guess and should follow the spec's roles. The tile numbers are content that game supplies; the colour row, priority and extent are the spec's. The first BG1 tilemap VRAM upload starts only after this cut. Prepared buffers, or their equivalent typed authoring data and inherited tails, are later transfer inputs. |
 | LoadProgresses | $82:82E2..8322 and $80:91A9 configure and use channel 1, increasing source addresses within the bank and alternating the two VRAM byte ports, incrementing the word after the high byte. The standard BG3 asset is $9A:B200 length $2000, VRAM word base $4000. The standard sprite asset starts at $9A:D200, transfer length $4000, VRAM word base $6000. Neither standard asset has an import surface on this base. Spec names: HUD graphics = the standard BG3 asset to the HUD page; common sprite graphics = the standard sprite asset to the sprite page. Existing `exact::tilemap::direct` writes complete words and retires the channel at once. Reuse the byte/word storage and typed register data, with a resumable direct transfer path for this prefix. |
 | Deferred work | $82:8325 onward uploads the two tilemap spans. $82:8054 onward initializes the palette, Samus and the room. $82:808C re-enables NMI later. The existing `room_loading::load` and station/room geometry formats are useful at that later phase. `screens-arrival` begins the Ceres arrival and owns its cutscene, not this transfer. `game_time` is the gameplay clock, not T1's load pacing. |
 
@@ -37,7 +37,7 @@ beyond forced blank.
 
 ## Bytes, progress and restoration
 
-The [pinned emulator's DMA pipeline source](https://raw.githubusercontent.com/higan-emu/higan/v085/bsnes/snes/cpu/dma/dma.cpp)
+The [pinned emulator's DMA pipeline source][dma-source]
 orders address selection, acceptance and bus write. Selecting increments the source
 register before the read. Accepting a byte pushes it into the pipeline, commits the
 previous pending write, and decrements count after the transfer step. Draining a
@@ -107,10 +107,13 @@ obligations. A mask of the partial sprite range reduces the claim and must be na
   CGRAM, initial low OAM pair, prepared tilemaps, DMA cursor and full VRAM.
 - `L-recorded` is that pair as a vector: area, entrance, map, count, energy, random, phase,
   uploads, accepted count (3,246, from channel 1's remaining count), display settings
-  (INIDISP, OBSEL size bits, BGMODE, TM, TS, windows, colour math, SETINI) and both shadow
-  tilemaps' runs. Source fields: area $079F, entrance $078B, finished $05B6, energy $09C2,
-  random $05E5, map flag $0789, active map $07F7..08F6, BG1 shadow $7E:4000, BG2 shadow
-  $7E:3000. Its readable sprite source is $2E00 bytes of a $4000 transfer.
+  (INIDISP, OBSEL size bits, BGMODE, TM, TS, windows, colour math, SETINI) mosaic and both prepared
+  maps' runs. Source fields: area $079F, entrance $078B, room $079B ($DF45, held; the vector's
+  "Shaft"), finished $05B6, energy $09C2, random $05E5, map flag $0789, active map $07F7..08F6,
+  first prepared map $7E:4000, second prepared map $7E:3000. Its `before` states the flight's
+  display at 2,123 (INIDISP $80, OBSEL $03, BGMODE $07, MOSAIC $01, TM $10, the rest 0), the
+  stored Crateria map (empty, flag 0) and the content lengths: HUD graphics $2000 = 8,192 bytes,
+  sprite graphics $4000 = 16,384, readable sprite source $2E00 = 11,776.
 - `L-open`, `L-no-finish` and `L-no-work` separate the load beginning from a held frame and
   a finished frame; `L-other-target` rejects the wrong destination; `L-map` uses a non-empty
   stored map and a cleared flag. `L-display` and `L-held` check the settings, live and
@@ -120,6 +123,12 @@ obligations. A mask of the partial sprite range reduces the claim and must be na
 - `L-resume`, `L-reopen`, `L-drain`, `L-full-undrained`, `L-early-drain`, `L-before-open`,
   `L-past-length`, `L-within-source` and `L-past-source` are phase vectors; game's
   `Fault::Work`, `Fault::Dma` (position and source) map to "refused" and "Unsupported".
+  `L-length-and-source` is past both the length and the readable source and is refused, as
+  game's `validate` checks `Position` before `Source`. `L-ready-open`, `L-ready-progress` and
+  `L-ready-drain` follow game's refusal of anything in `Ready` (`_ => Err(Fault::Work)`); the
+  original has no counterpart, since its next work after `Ready` is the tilemap uploads. An
+  opening for another destination is not this load's receipt (`L-other-target`, refused 0),
+  though game returns `Fault::Work` for it; the adapter maps that.
 
 ### The byte rule stays in game
 
@@ -140,3 +149,5 @@ missing pending byte fails the split-word restoration example. Premature dispatc
 restarting an open upload fail their own negative examples. The scoped continuation
 uses two additional accepted reads from the same asset on both the running and the
 restored State. It compares the resulting prefix, untouched suffix and complete State.
+
+[dma-source]: https://raw.githubusercontent.com/higan-emu/higan/v085/bsnes/snes/cpu/dma/dma.cpp

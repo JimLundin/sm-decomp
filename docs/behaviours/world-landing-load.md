@@ -8,7 +8,7 @@ Vectors: [world-landing-load.toml](../../scenarios/vectors/world-landing-load.to
 pending Landing Site destination to a cut inside the upload of the common sprite graphics, and
 on to the point where the load is ready for its tilemaps. The model decides when the load
 begins, which area, entrance and explored map it selects, what the view shows meanwhile, the
-display settings and background layers it prepares for the landed view, and which upload comes
+display settings and the two maps it prepares for the landed view, and which upload comes
 next, from which content to which destination, and when the load is ready.
 
 **Reads.** The scheduler (T1) supplies the pending destination, the finished-frame count, the
@@ -26,13 +26,14 @@ tilemap uploads and the visible landing are later work. The current room and her
 on describing Ceres until that work places her.
 
 **Boundary.** The prefix ends before the sprite graphics source runs out of readable content
-(a length that content supplies). Progress past it is `Unsupported`.
+(a length that content supplies). Progress past it is `Unsupported`, unless the progress is also
+past the upload's length: LoadProgresses refuses that first.
 
 **Old code replaced.** The loader's first work interval in `game`'s played landing site.
 
 ### Carried quantities
 
-The model's memory is the load phase, the selection, the prepared layers and the upload in
+The model's memory is the load phase, the selection, the prepared maps and the upload in
 progress. A caller can set each to any value this table allows and read it back, so the engine
 can save and restore it.
 
@@ -44,8 +45,8 @@ can save and restore it.
 | explored cells and map availability | set of map cells; available or not | map display, output |
 | upload in progress | content identity, named destination, length in bytes, bytes accepted | LoadProgresses, output |
 | uploads finished | content identities, in order | LoadProgresses, output |
-| front and back layer cells | 1,024 cells each: tile (content identity), colour row 0 to 7, priority `Front` or `Behind` | later tilemap upload, output |
-| display settings, live and waiting for the next publication | blank, brightness 0 to 15, mode, BG3 priority, tile size, object sizes in px, primary and secondary layers, windows, colour blending, interlace | output |
+| first and second prepared map cells | the first 1,024 cells of each: tile (content identity), colour row 0 to 7, priority `Front` or `Behind`, unflipped | later work (the first map: the tilemap upload), output |
+| display settings, live and waiting for the next publication | blank, brightness 0 to 15, mode, BG3 priority, tile size, object sizes in px, primary and secondary layers, windows, colour blending, interlace, mosaic block size 0 to 15 and its layers | output |
 | live colour backdrop and queued colour writes | 5-bit red, green and blue; the queued writes as requested | output |
 | refused receipts | count | none |
 
@@ -63,7 +64,8 @@ can save and restore it.
   L-recorded].
 - no work opening comes → nothing is selected and no random number is taken [L-no-work].
 - the pending destination is not the Landing Site → this load does nothing; that destination's
-  own load takes it [L-other-target].
+  own load takes it. The opening is not this load's receipt, so it is not refused
+  [L-other-target].
 - a further work opening while the load is in progress → it draws nothing and repeats
   nothing; the receipt is refused [L-reopen].
 - checked: oracle (L-open, L-map, L-no-finish, L-no-work, L-other-target, L-reopen, L-recorded)
@@ -77,24 +79,25 @@ can save and restore it.
 - no work opening comes → the flight's display settings and publication are untouched [L-held].
 - the load has begun → the live colour backdrop is black (0, 0, 0). Colour writes already
   requested for the next publication still apply then [L-colour, L-display].
-- the load has begun → the first object's position becomes (0, 0); every other object and the
-  palette are kept. No sprites are waiting for the next publication [L-display, L-no-work].
+- the load has begun → every object and the palette are kept. No sprites are waiting for the
+  next publication [L-display, L-no-work].
 - checked: oracle (L-display, L-no-finish, L-held, L-colour, L-no-work)
 
 ### LandedViewPrepared
 - kind: Mechanic
-- summary: The landed view's display settings and its two background layers are made ready.
+- summary: The landed view's display settings and its two prepared maps are made ready.
 - switch: Fixed
 - the load has begun → the live settings and those waiting for the next publication both become
   the landed view's: blank at brightness 0, mode 1 with BG3 in front, small background tiles,
   objects 8×8 and 16×16 px, BG1, BG2, BG3 and objects on the primary image, nothing on the
-  secondary image, no windows, no colour blending, noninterlaced [L-display, L-no-finish,
-  L-recorded].
-- the load has begun → the front layer (BG1): its first 127 cells hold the top band tile in
-  colour row 3, in front; the next 896 cells hold the front blank tile in colour row 0, behind.
-  The back layer (BG2): its first 1,023 cells hold the back blank tile in colour row 0, behind.
-  Each layer's last cell, its 1,024th, keeps what it held [L-layers, L-recorded].
-- no work opening comes → both layers keep every cell [L-layers-wait].
+  secondary image, no windows, no colour blending, no mosaic, noninterlaced [L-display,
+  L-no-finish, L-recorded].
+- the load has begun → the first prepared map: its first 127 cells hold the top band tile in
+  colour row 3, in front; the next 896 cells hold the first blank tile in colour row 0, behind.
+  The second prepared map: its first 1,023 cells hold the second blank tile in colour row 0,
+  behind. Every prepared cell is unflipped. Each map's 1,024th cell keeps what it held. Which
+  layers show the maps, and their later cells, are later work's [L-layers, L-recorded].
+- no work opening comes → both maps keep every cell [L-layers-wait].
 - checked: oracle (L-display, L-no-finish, L-layers, L-layers-wait, L-recorded)
 
 ### LoadProgresses
@@ -110,18 +113,22 @@ can save and restore it.
 - the platform reports the sprite upload drained after its last byte → it joins the finished
   uploads and the phase is `Ready`. The tilemaps upload only after `Ready`, in later work
   [L-drain].
-- the load is saved and restored mid-upload → the selection, layers, settings and the upload's
+- the load is saved and restored mid-upload → the selection, maps, settings and the upload's
   progress carry over, and the upload goes on from where it stood [L-resume].
 - a receipt out of phase: a drain before the last byte, progress before the load begins, or
-  progress beyond the upload's length → the receipt is refused and nothing changes [L-early-drain,
-  L-before-open, L-past-length].
-- progress past the readable sprite graphics source → `Unsupported` (Header, Boundary)
-  [L-past-source].
+  progress beyond the upload's length, whether or not it is also past the readable source → the
+  receipt is refused and nothing changes [L-early-drain, L-before-open, L-past-length,
+  L-length-and-source].
+- the load is `Ready` → a work opening, progress or a drain is refused and nothing changes
+  [L-ready-open, L-ready-progress, L-ready-drain].
+- progress within the upload's length but past the readable sprite graphics source →
+  `Unsupported` (Header, Boundary) [L-past-source].
 - checked: oracle (L-open, L-no-finish, L-full-undrained, L-within-source, L-drain, L-resume,
-  L-early-drain, L-before-open, L-past-length, L-past-source, L-recorded)
+  L-early-drain, L-before-open, L-past-length, L-length-and-source, L-ready-open,
+  L-ready-progress, L-ready-drain, L-past-source, L-recorded)
 
 ## Order that matters
 
 At any cut where the sprite graphics have accepted a byte, the selection, the display settings,
-the prepared layers and the whole HUD graphics upload have already happened [L-no-finish,
+the prepared maps and the whole HUD graphics upload have already happened [L-no-finish,
 L-recorded]. No tilemap has uploaded before the phase is `Ready` [L-drain].
