@@ -412,7 +412,7 @@ after = { used = 2 }
 [[vector]]
 id = "A-256-does-not-wrap"
 source = "constructed"
-entries = ["WrappingDrawTakesTheNextSlots", "WrappingDrawWraps"]
+entries = ["WrappingDrawTakesTheNextSlots"]
 rules = { slots = 256 }
 before = { used = 120 }
 steps = [{ draw = "wrapping", pieces = 10, placed = [{ at = 120, count = 10 }] }]
@@ -484,7 +484,7 @@ after = { used = 17 }
 [[vector]]
 id = "A-256-lone-not-refused"
 source = "constructed"
-entries = ["PastTheReachRefused", "LoneSpriteTakesTheNextSlot"]
+entries = ["LoneSpriteTakesTheNextSlot"]
 rules = { slots = 256 }
 before = { used = 136 }
 steps = [{ draw = "lone", placed = [{ at = 136, count = 1 }] }]
