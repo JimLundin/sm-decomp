@@ -1,6 +1,6 @@
 # Landing Site receiving cut, decode and replay evidence
 
-Companion to the [receiving contract](landing-site-prefix.md). Observer and integrator material.
+Companion to the [receiving contract](world-landing-load.md). Observer and integrator material.
 
 ## Coordinates and authority
 
