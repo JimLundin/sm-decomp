@@ -6,6 +6,8 @@ use types::{Checked, Kind, Switch};
 /// A spec entry, by its id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum BehaviourId {
+    /// The screen stays black for nine frames before the scene is prepared.
+    SceneStartsDark,
     /// The black screen changes to a prepared picture of the station in space.
     StationPictureArrives,
     /// The station stays dark until the audio service is ready.
@@ -14,6 +16,8 @@ pub enum BehaviourId {
     StationBrightens,
     /// Asteroid fields drift in front of the purple background.
     SpaceDrifts,
+    /// The station's navigation lights start pulsing when the pictures are placed.
+    NavigationLightStarts,
     /// Three bands of bursts cross the station before the final explosion.
     StationBursts,
     /// After the station has receded, a flash covers it and the ship appears.
@@ -24,6 +28,8 @@ pub enum BehaviourId {
     SpaceHolds,
     /// Space dims to black and gives way to the flight to Zebes.
     SceneBlacksOut,
+    /// The sky and the bursts draw in one fixed order; pieces off the top or bottom hide.
+    SceneDrawOrder,
 }
 
 /// A catalogue entry: what the player sees, what kind of behaviour it is, how it may be
@@ -46,6 +52,13 @@ pub struct Behaviour {
 #[must_use]
 pub const fn behaviour(id: BehaviourId) -> Behaviour {
     match id {
+        BehaviourId::SceneStartsDark => Behaviour {
+            id: BehaviourId::SceneStartsDark,
+            summary: "the screen stays black for nine frames before the scene is prepared",
+            kind: Kind::Mechanic,
+            switch: Switch::Fixed,
+            checked: Checked::ByVectors,
+        },
         BehaviourId::StationPictureArrives => Behaviour {
             id: BehaviourId::StationPictureArrives,
             summary: "the black screen changes to a prepared picture of the station in space",
@@ -70,6 +83,13 @@ pub const fn behaviour(id: BehaviourId) -> Behaviour {
         BehaviourId::SpaceDrifts => Behaviour {
             id: BehaviourId::SpaceDrifts,
             summary: "asteroid fields drift in front of the purple background",
+            kind: Kind::Mechanic,
+            switch: Switch::Fixed,
+            checked: Checked::ByVectors,
+        },
+        BehaviourId::NavigationLightStarts => Behaviour {
+            id: BehaviourId::NavigationLightStarts,
+            summary: "the station's navigation lights start pulsing when the pictures are placed",
             kind: Kind::Mechanic,
             switch: Switch::Fixed,
             checked: Checked::ByVectors,
@@ -105,6 +125,13 @@ pub const fn behaviour(id: BehaviourId) -> Behaviour {
         BehaviourId::SceneBlacksOut => Behaviour {
             id: BehaviourId::SceneBlacksOut,
             summary: "space dims to black and gives way to the flight to Zebes",
+            kind: Kind::Mechanic,
+            switch: Switch::Fixed,
+            checked: Checked::ByVectors,
+        },
+        BehaviourId::SceneDrawOrder => Behaviour {
+            id: BehaviourId::SceneDrawOrder,
+            summary: "the sky and the bursts draw in one fixed order; pieces off the top or bottom hide",
             kind: Kind::Mechanic,
             switch: Switch::Fixed,
             checked: Checked::ByVectors,

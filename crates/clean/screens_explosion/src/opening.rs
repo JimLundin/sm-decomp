@@ -1,10 +1,10 @@
-//! The opening: the station's picture arrives in the dark, waits for the music, then drifts
-//! into view and brightens.
+//! The opening: the screen stays black, the station's picture arrives in the dark, waits for
+//! the music, then drifts into view and brightens.
 
 use types::Pair;
 use types::explosion::{
-    ExplosionScene, ExplosionStage, ExplosionState, FadeWait, Light, PlaneAngle, PlanePose,
-    PlaneView, PlaneZoom, Subpixels,
+    DarkFrames, ExplosionScene, ExplosionStage, ExplosionState, FadeWait, Light, PlaneAngle,
+    PlanePose, PlaneView, PlaneZoom, Subpixels,
 };
 
 use crate::events::{MusicDelay, MusicRequest, SceneEvent};
@@ -39,11 +39,28 @@ const SETUP_MUSIC: [SceneEvent; 3] = [
     },
 ];
 
-/// Spec: `StationPictureArrives`. Prepares the scene once the scheduler's setup completes: the
-/// art is installed, the plane shows the station at its first pose, the sky starts, the space
-/// palette and its navigation light are replaced and the music is requested. The view stays
-/// blank, the fade holds for one beat, and the scene waits, prepared and dark, for the music.
-pub fn prepare(state: &mut ExplosionState, scene: &ExplosionScene) -> Vec<SceneEvent> {
+/// Spec: `SceneStartsDark`. A finished frame in the dark counts one dark frame off, keeping the
+/// black picture; once none is left, the frame completes the setup.
+pub fn wait_in_dark(
+    state: &mut ExplosionState,
+    dark: DarkFrames,
+    scene: &ExplosionScene,
+) -> Vec<SceneEvent> {
+    match dark.one_fewer() {
+        Some(left) => {
+            state.stage = ExplosionStage::Pending(left);
+            Vec::new()
+        }
+        None => prepare(state, scene),
+    }
+}
+
+/// Spec: `StationPictureArrives`. Prepares the scene on the first finished frame after the
+/// dark: the art is installed, the plane shows the station at its first pose, the sky starts,
+/// the space palette is replaced, the navigation light starts (`NavigationLightStarts`) and the
+/// music is requested. The view stays blank, the fade holds for one beat, and the scene waits,
+/// prepared and dark, for the music.
+fn prepare(state: &mut ExplosionState, scene: &ExplosionScene) -> Vec<SceneEvent> {
     state.view = PlaneView::Station;
     state.pose = INITIAL_POSE;
     sky::place(state, &scene.sky);
@@ -54,8 +71,19 @@ pub fn prepare(state: &mut ExplosionState, scene: &ExplosionScene) -> Vec<SceneE
         SceneEvent::InstallArt(scene.art.clone()),
         SceneEvent::ReplaceSpacePalette(scene.space_palette.clone()),
     ];
+    events.extend(start_navigation_light(scene));
     events.extend(SETUP_MUSIC);
     events
+}
+
+/// Spec: `NavigationLightStarts`. The scene asks world-palette-effects to stop every running
+/// colour effect, then to start the imported navigation light. It runs no light of its own and
+/// never asks the light to stop.
+fn start_navigation_light(scene: &ExplosionScene) -> [SceneEvent; 2] {
+    [
+        SceneEvent::StopColourEffects,
+        SceneEvent::StartColourEffect(scene.navigation_light.clone()),
+    ]
 }
 
 /// Spec: `StationAwaitsMusic`. The station stays dark while the music is busy; once it is
