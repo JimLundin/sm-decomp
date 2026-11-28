@@ -1,81 +1,183 @@
-# Constructed transfer data. All graphics and colours here are invented.
-# Base state has Ceres, shaft station and shaft room, visited [1, 2], map available.
-# Finished count is 12, energy 37 and random seed 19. The active mode is Flight.
-# Base graphics memory is twelve bytes: 31 through 42. BG3 destination starts at byte 2 and
-# imports [71, 72]. The sprite destination starts at byte 6 and imports
-# [81, 82, 83, 84]. Palette is [51, 52, 53, 54], and objects are [61, 62, 63, 64].
-# The destination's explored cells are [3, 7] and its map is unavailable.
-# An operation opens work, accepts the indicated additional bytes, optionally
-# selects the following read or drains the transfer. None performs a display publication.
-# A restored state is given the same input receipts as its uninterrupted twin.
-# Unlisted fields are outside the case's assertion.
+# Test vectors for docs/behaviours/world-landing-load.md.
+#
+# Format
+# - Each [[vector]] runs the load from `before` through its receipts and states some fields
+#   afterwards: id; source ("constructed" or "recorded"); entries (the spec's entries it
+#   exercises); before; after. Unlisted fields are outside the case's assertion.
+# - Base state, which every constructed vector starts from. All content here is invented.
+#   - target "LandingSite"; phase "Pending"; area "Ceres", entrance "Shaft", room "Shaft";
+#     visited [1, 2] with map available (mapped = true); Crateria's stored map: visited [3, 7],
+#     map unavailable.
+#   - count 12 finished frames, energy 37, random 19; camera [0, 256], samus [100, 200], px; the
+#     affine plane cleared (affine = "Cleared").
+#   - published "Prior": the last publication, from the flight.
+#   - display: blank true, brightness 0, mode 7, bg3_priority false, tiles "Large",
+#     object_sizes [16, 32], primary ["BG1", "Objects"], secondary ["BG1"], windows true,
+#     blending true, interlace true. next_display, the settings waiting for the next
+#     publication: the same. live_colour [2, 3, 4]; no queued colour writes (next_colour "None").
+#   - objects [[61, 62], [63, 64]], each [x, y] in px; queued_sprites 5; palette
+#     [51, 52, 53, 54].
+#   - front: all 1,024 cells [9, 1, "Behind"]; back: all 1,024 cells [8, 2, "Front"]. A cell is
+#     [tile, colour row, priority]; a tile is an invented id or a content name. A layer is
+#     listed as runs [count, tile, row, priority] in cell order; [count, "Kept"] means the cells
+#     hold what they held before.
+#   - content: HUD graphics 6 bytes, sprite graphics 4 bytes; readable sprite source 4 bytes.
+# - Receipts in `before`, applied in this order:
+#   - opens: the scheduler offers a work opening (true) or offers none (false).
+#   - target: overrides the pending destination ("Other": a destination that is not the Landing
+#     Site). queued_colour: [r, g, b], colour writes already requested for the next
+#     publication. readable: overrides the readable sprite source, in bytes.
+#   - accepts: the platform reports that many more bytes of the current upload accepted.
+#   - drains: the platform reports the current upload drained.
+#   - restores: the state is saved and restored before the receipts that follow.
+#   - reopens: the scheduler offers a further work opening while the load is in progress.
+#   - continues: the platform reports that many more bytes accepted, after any restore or
+#     reopen; with no opening it is progress on a load that has not begun.
+# - after: the fields above, and phase ("Pending", "Sprites", "Ready"); uploaded, the uploads
+#   finished, in order; upload, the upload in progress: content, destination, length and
+#   accepted bytes; refused, how many receipts the load refused; result ("Unsupported" when the
+#   case leaves the domain's boundary).
 
 [[vector]]
 id = "L-open"
 source = "constructed"
-entries = ["LandingWorkOpens", "GameplayDisplaySetup", "StandardGraphics"]
-before = { target = "LandingSite", opens = true }
-after = { area = "Crateria", station = "LandingSite", room = "Shaft", phase = "Sprites", accepted = 0, committed = 0, graphics = [31, 32, 71, 72, 35, 36, 37, 38, 39, 40, 41, 42], count = 12 }
+entries = ["LoadSelectsCrateria", "LoadProgresses"]
+before = { opens = true }
+after = { area = "Crateria", entrance = "LandingSite", room = "Shaft", phase = "Sprites", uploaded = ["HudGraphics"], upload = { content = "SpriteGraphics", destination = "SpritePage", length = 4, accepted = 0 }, count = 12, random = 368, refused = 0 }
 
 [[vector]]
 id = "L-no-work"
 source = "constructed"
-entries = ["LandingWorkOpens"]
-before = { target = "LandingSite", opens = false }
-after = { area = "Ceres", station = "Shaft", room = "Shaft", phase = "Pending", visited = [1, 2], mapped = true, count = 12, random = 19, graphics = [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42] }
+entries = ["LoadSelectsCrateria", "LoadingStaysBlank"]
+before = { opens = false }
+after = { area = "Ceres", entrance = "Shaft", room = "Shaft", phase = "Pending", visited = [1, 2], mapped = true, count = 12, random = 19, uploaded = [], live_colour = [2, 3, 4], objects = [[61, 62], [63, 64]], queued_sprites = 5 }
 
 [[vector]]
 id = "L-other-target"
 source = "constructed"
-entries = ["LandingWorkOpens"]
+entries = ["LoadSelectsCrateria"]
 before = { target = "Other", opens = true }
-after = { area = "Ceres", station = "Shaft", room = "Shaft", phase = "Pending", visited = [1, 2], mapped = true, count = 12, random = 19 }
+after = { area = "Ceres", entrance = "Shaft", room = "Shaft", phase = "Pending", visited = [1, 2], mapped = true, count = 12, random = 19, uploaded = [] }
 
 [[vector]]
 id = "L-map"
 source = "constructed"
-entries = ["LandingWorkOpens"]
-before = { target = "LandingSite", opens = true }
+entries = ["LoadSelectsCrateria"]
+before = { opens = true }
 after = { visited = [3, 7], mapped = false, room = "Shaft" }
 
 [[vector]]
 id = "L-display"
 source = "constructed"
-entries = ["GameplayDisplaySetup"]
-before = { target = "LandingSite", opens = true }
-after = { mode = "Gameplay", objects = [0, 0, 63, 64], palette = [51, 52, 53, 54] }
+entries = ["LandedViewPrepared", "LoadingStaysBlank"]
+before = { opens = true }
+after = { display = { blank = true, brightness = 0, mode = 1, bg3_priority = true, tiles = "Small", object_sizes = [8, 16], primary = ["BG1", "BG2", "BG3", "Objects"], secondary = [], windows = false, blending = false, interlace = false }, next_display = { blank = true, brightness = 0, mode = 1, bg3_priority = true, tiles = "Small", object_sizes = [8, 16], primary = ["BG1", "BG2", "BG3", "Objects"], secondary = [], windows = false, blending = false, interlace = false }, objects = [[0, 0], [63, 64]], queued_sprites = 0, palette = [51, 52, 53, 54], live_colour = [0, 0, 0], next_colour = "None" }
+
+[[vector]]
+id = "L-colour"
+source = "constructed"
+entries = ["LoadingStaysBlank"]
+before = { queued_colour = [5, 12, 17], opens = true }
+after = { live_colour = [0, 0, 0], next_colour = [5, 12, 17] }
+
+[[vector]]
+id = "L-layers"
+source = "constructed"
+entries = ["LandedViewPrepared"]
+before = { opens = true }
+after = { front = [[127, "TopBand", 3, "Front"], [896, "FrontBlank", 0, "Behind"], [1, "Kept"]], back = [[1023, "BackBlank", 0, "Behind"], [1, "Kept"]] }
+
+[[vector]]
+id = "L-layers-wait"
+source = "constructed"
+entries = ["LandedViewPrepared"]
+before = { opens = false }
+after = { front = [[1024, "Kept"]], back = [[1024, "Kept"]] }
 
 [[vector]]
 id = "L-no-finish"
 source = "constructed"
-entries = ["LandingWorkOpens", "GameplayDisplaySetup", "StandardGraphics"]
-before = { target = "LandingSite", opens = true, accepts = 2 }
-after = { count = 12, energy = 37, random = 368, phase = "Sprites", accepted = 2, committed = 1, room = "Shaft", graphics = [31, 32, 71, 72, 35, 36, 81, 38, 39, 40, 41, 42] }
+entries = ["LoadSelectsCrateria", "LoadingStaysBlank", "LoadProgresses"]
+before = { opens = true, accepts = 2 }
+after = { count = 12, energy = 37, random = 368, room = "Shaft", camera = [0, 256], samus = [100, 200], affine = "Cleared", published = "Prior", phase = "Sprites", upload = { content = "SpriteGraphics", destination = "SpritePage", length = 4, accepted = 2 }, display = { blank = true, brightness = 0, mode = 1, bg3_priority = true, tiles = "Small", object_sizes = [8, 16], primary = ["BG1", "BG2", "BG3", "Objects"], secondary = [], windows = false, blending = false, interlace = false } }
 
 [[vector]]
-id = "L-split"
+id = "L-held"
 source = "constructed"
-entries = ["GameplayDisplaySetup", "StandardGraphics"]
-before = { target = "LandingSite", opens = true, accepts = 2, selects = true }
-after = { phase = "Sprites", accepted = 2, committed = 1, selected = true, graphics = [31, 32, 71, 72, 35, 36, 81, 38, 39, 40, 41, 42] }
+entries = ["LoadingStaysBlank"]
+before = { opens = false }
+after = { published = "Prior", display = { blank = true, brightness = 0, mode = 7, bg3_priority = false, tiles = "Large", object_sizes = [16, 32], primary = ["BG1", "Objects"], secondary = ["BG1"], windows = true, blending = true, interlace = true } }
 
 [[vector]]
 id = "L-resume"
 source = "constructed"
-entries = ["StandardGraphics"]
-before = { target = "LandingSite", opens = true, accepts = 2, selects = true, restores = true, continues = 1 }
-after = { phase = "Sprites", accepted = 3, committed = 2, selected = false, graphics = [31, 32, 71, 72, 35, 36, 81, 82, 39, 40, 41, 42] }
+entries = ["LoadProgresses"]
+before = { opens = true, accepts = 2, restores = true, continues = 1 }
+after = { area = "Crateria", visited = [3, 7], phase = "Sprites", upload = { content = "SpriteGraphics", destination = "SpritePage", length = 4, accepted = 3 }, random = 368, refused = 0 }
 
 [[vector]]
 id = "L-reopen"
 source = "constructed"
-entries = ["StandardGraphics"]
-before = { target = "LandingSite", opens = true, accepts = 2, selects = true, reopens = true, continues = 1 }
-after = { phase = "Sprites", accepted = 3, committed = 2, selected = false, random = 368, graphics = [31, 32, 71, 72, 35, 36, 81, 82, 39, 40, 41, 42] }
+entries = ["LoadSelectsCrateria", "LoadProgresses"]
+before = { opens = true, accepts = 2, reopens = true, continues = 1 }
+after = { phase = "Sprites", uploaded = ["HudGraphics"], upload = { content = "SpriteGraphics", destination = "SpritePage", length = 4, accepted = 3 }, random = 368, refused = 1 }
 
 [[vector]]
 id = "L-drain"
 source = "constructed"
-entries = ["StandardGraphics"]
-before = { target = "LandingSite", opens = true, accepts = 4, drains = true }
-after = { phase = "Ready", accepted = 4, committed = 4, selected = false, count = 12, graphics = [31, 32, 71, 72, 35, 36, 81, 82, 83, 84, 41, 42] }
+entries = ["LoadProgresses"]
+before = { opens = true, accepts = 4, drains = true }
+after = { phase = "Ready", uploaded = ["HudGraphics", "SpriteGraphics"], upload = "None", count = 12, refused = 0 }
+
+[[vector]]
+id = "L-full-undrained"
+source = "constructed"
+entries = ["LoadProgresses"]
+before = { opens = true, accepts = 4 }
+after = { phase = "Sprites", uploaded = ["HudGraphics"], upload = { content = "SpriteGraphics", destination = "SpritePage", length = 4, accepted = 4 } }
+
+[[vector]]
+id = "L-early-drain"
+source = "constructed"
+entries = ["LoadProgresses"]
+before = { opens = true, accepts = 2, drains = true }
+after = { phase = "Sprites", uploaded = ["HudGraphics"], upload = { content = "SpriteGraphics", destination = "SpritePage", length = 4, accepted = 2 }, refused = 1 }
+
+[[vector]]
+id = "L-before-open"
+source = "constructed"
+entries = ["LoadProgresses"]
+before = { opens = false, continues = 1 }
+after = { phase = "Pending", area = "Ceres", random = 19, uploaded = [], refused = 1 }
+
+[[vector]]
+id = "L-past-length"
+source = "constructed"
+entries = ["LoadProgresses"]
+before = { opens = true, accepts = 2, continues = 3 }
+after = { phase = "Sprites", upload = { content = "SpriteGraphics", destination = "SpritePage", length = 4, accepted = 2 }, refused = 1 }
+
+[[vector]]
+id = "L-past-source"
+source = "constructed"
+entries = ["LoadProgresses"]
+before = { readable = 3, opens = true, accepts = 4 }
+after = { result = "Unsupported" }
+
+[[vector]]
+id = "L-within-source"
+source = "constructed"
+entries = ["LoadProgresses"]
+before = { readable = 3, opens = true, accepts = 3 }
+after = { phase = "Sprites", upload = { content = "SpriteGraphics", destination = "SpritePage", length = 4, accepted = 3 }, refused = 0 }
+
+# Recorded: the receiving cut, movie frame 15,196 (row any-zebes-arrival, cut 0), from the
+# flight's last cut, movie frame 15,195 (row chain-any-0011-DF45, cut 2,123). The scheduler's
+# opening and the platform's accepted count are the recorded ones.
+# Fields are RAM and register observations; the before's visited cells are Ceres's.
+[[vector]]
+id = "L-recorded"
+source = "recorded"
+entries = ["LoadSelectsCrateria", "LoadingStaysBlank", "LandedViewPrepared", "LoadProgresses"]
+before = { area = "Ceres", mapped = false, count = 13848, energy = 99, random = 26188, opens = true, accepts = 3246 }
+after = { area = "Crateria", entrance = "LandingSite", visited = [], mapped = false, count = 13848, energy = 99, random = 142, phase = "Sprites", uploaded = ["HudGraphics"], upload = { content = "SpriteGraphics", destination = "SpritePage", accepted = 3246 }, display = { blank = true, brightness = 0, mode = 1, bg3_priority = true, tiles = "Small", object_sizes = [8, 16], primary = ["BG1", "BG2", "BG3", "Objects"], secondary = [], windows = false, blending = false, interlace = false }, front = [[127, "TopBand", 3, "Front"], [896, "FrontBlank", 0, "Behind"], [1, "Kept"]], back = [[1023, "BackBlank", 0, "Behind"], [1, "Kept"]] }
