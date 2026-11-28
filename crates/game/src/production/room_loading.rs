@@ -405,12 +405,12 @@ fn built(
     })
 }
 
-/// The camera's screen for a scroll area: the camera tests only for red and blue.
+/// The canonical screen for a scroll area, as the import reads its kind.
 const fn screen(area: ScrollArea) -> Screen {
-    match area {
-        ScrollArea::Red => Screen::Closed,
-        ScrollArea::Blue => Screen::Short,
-        ScrollArea::Green | ScrollArea::Unknown(_) => Screen::Open,
+    match area.screen() {
+        types::ScreenKind::Closed => Screen::Closed,
+        types::ScreenKind::Short => Screen::Short,
+        types::ScreenKind::Open => Screen::Open,
     }
 }
 
