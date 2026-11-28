@@ -76,6 +76,20 @@ fully determined, so this owner counts it (the root's ruling): 57 frames of work
 choice, the Parameter `helmet_turn`. No frame of work in `Confirming` holds across a frame end,
 so its frames of work are its finished frames. In the movie, A latched at 433 ends it at 434.
 
+### MenuBegins
+
+Source: [Bank 82](https://patrickjohnston.org/bank/82/) main loop, the game state's routine. The
+title's last frame of work sets game state 4 (`FileSelectBegins`, seen at 392). The next frame of
+work runs game state 4's menu index 0, so the frame end after the way out is file select's first
+(393, finished, step 1). Game's `Screen::handed_on` made this match; the spec now owns it.
+R-begins-after-title is `any-power-on:393`, with `before` the title's 392.
+
+### MenuButtons
+
+Source: Bank 81 index 4 `$81:A1C2..A311` reads the new presses `$8F`: A (0080h) or Start (1000h),
+Up (0800h), Down (0400h), B (8000h). No other bit is tested. Game's `file_select::action` made
+this mapping. The spec now states it, and the model takes the pad's buttons.
+
 ## RAM mapping
 
 | Quantity | Source | Notes |
@@ -150,3 +164,11 @@ A do-nothing model (the hand-over State frozen) agrees at 0 of 72 cuts: screen 8
 frames 0 of 72, random number 0 of 67, cursor 0 of 64.
 
 Recorded vectors take `before` from the last finished cut ahead of the one they model.
+
+For #1020 the local `~/scratch/collab/screens-file-select-1020-obs/ref/fsmodel.py` replaces the
+lost model above. It runs the spec with MenuBegins and MenuButtons on every vector, and 54 of 54
+agree. `percut.py` there predicts per cut over `any-power-on` 272 to 567 which screen runs. The
+screen runs on from the cut before, or the next one begins at the frame end after a way out. It
+agrees at 296 of 296 cuts (file select first at 393, the options menu at 465), against 121 for a
+do-nothing model where the title runs on. The harness compares no new field: the begin is checked
+through the screen and the load's steps, as before.

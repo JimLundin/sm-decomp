@@ -17,9 +17,10 @@ introduces file select's owner. There is no old production owner to replace.
 - From the platform, at each frame end: whether the game was waiting for it, its work or a part
   of it done (borrowed until timing is modelled; MODEL decision 35). Such a frame end is a
   finished one.
-- From the controller, for each finished frame: the buttons just pressed as it began. A, B,
-  Start, Up and Down are acted on.
-- From the title's owner, as file select begins: the screen.
+- From the controller, for each finished frame: the pad's buttons just pressed as it began. A,
+  B, Start, Up and Down are acted on (`MenuButtons`).
+- From the title's owner, at each frame end while the title runs: its stage and screen. On the
+  frame end after the title's `FileSelectBegins`, file select begins on that screen.
 - From save memory's owner (P2), on the load's fourth finished frame end: which of the three
   slots holds a file, and the slot chosen last, if save memory holds a valid one.
 
@@ -63,6 +64,33 @@ allows, read it back, carry it forward and restore it. As file select begins, th
 title's screen (`Blank(0)`) and `Loading` at step 0.
 
 ## Rules
+
+### MenuBegins
+
+- kind: mechanic
+- summary: file select begins on the frame end after the title hands on to it, and plays that
+  frame end.
+- params: none
+- switch: fixed
+- The title at `FileSelectBegins` with screen `s` as the frame end comes → file select begins:
+  `Loading` at step 0 on screen `s`, no file chosen, the frame of work not going on. The same
+  frame end is file select's first and plays as `MenuLoads` states
+  [R-begins-after-title, C-begins-busy].
+- The title in any other stage → file select does not begin, and the title plays the frame end
+  [C-title-still-on].
+- checked: oracle (R-begins-after-title). A busy first frame end is constructed.
+
+### MenuButtons
+
+- kind: mechanic
+- summary: the menu's buttons: A and Start choose, B goes back, Up and Down move.
+- params: none
+- switch: fixed
+- A or Start just pressed → the menu's choose [R-start-new-file, C-press-beats-up].
+- B just pressed → the menu's back [C-b-returns].
+- Up or Down just pressed → the cursor's move up or down [C-up-files, C-down-files].
+- X, Y, L, R, Select, Left or Right → nothing in the menu [C-other-buttons, C-shoulder-buttons].
+- checked: oracle (R-start-new-file); original only for the others.
 
 ### MenuLoads
 

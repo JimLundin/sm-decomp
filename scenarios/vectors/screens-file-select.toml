@@ -17,6 +17,9 @@
 # (none when absent): "menu-opens", "cursor-moved", "choice-made"; and `frame_goes_on = true`
 # where the frame of work goes on through the frame end (false when absent). `stage` in `after`
 # may be a way out: "options-begin", "title-returns", "copy-begins" or "clear-begins".
+# A vector with `title` instead of `before` begins file select from the title: `title` is the
+# title's stage as the frame end comes ("file-select-begins" or another stage) and
+# `title_screen` its screen. `after.begun = false` means file select did not begin.
 # `unsupported = true` means the frame end belongs to the piece after a way out. `rules`
 # overrides `menu_pace` (finished frames per level, reference 2) and `helmet_turn` (frames of
 # work, reference 57).
@@ -451,3 +454,39 @@ rules = { helmet_turn = 2 }
 before = { stage = "confirming", chosen = "slot-c", screen = ["lit", 15], fade_wait = 1, cursor = "slot-c", offered = false, turn_left = 1 }
 finished = 1
 after = { stage = "leaving" }
+
+[[vector]]
+id = "R-begins-after-title"
+source = "recorded"
+entries = ["MenuBegins", "MenuLoads"]
+title = "file-select-begins"
+title_screen = ["blank", 0]
+finished = 1
+after = { stage = "loading", load_step = 1, screen = ["blank", 0], frame_goes_on = true }
+
+[[vector]]
+id = "C-begins-busy"
+source = "constructed"
+entries = ["MenuBegins"]
+title = "file-select-begins"
+title_screen = ["blank", 0]
+finished = 0
+after = { stage = "loading", load_step = 0, screen = ["blank", 0] }
+
+[[vector]]
+id = "C-title-still-on"
+source = "constructed"
+entries = ["MenuBegins"]
+title = "leaving"
+title_screen = ["lit", 3]
+finished = 1
+after = { begun = false }
+
+[[vector]]
+id = "C-shoulder-buttons"
+source = "constructed"
+entries = ["MenuButtons"]
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-c", offered = true }
+finished = 1
+pressed = [["L", "R"]]
+after = { stage = "choosing", cursor = "slot-c" }
