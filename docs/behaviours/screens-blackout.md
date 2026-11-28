@@ -10,9 +10,14 @@ It owns the wait on the platform, dimming and the ordered handoff. The shaft dec
 whether she reaches the elevator and continues to own its rotation, actors, platform and
 beacon. Samus's movement and appearance owners apply the standing pose and lock.
 Timer owns the remaining escape time. Save files owns the battery and its pending checks.
-The scheduler supplies room work opportunities, the end of the vertical interval, the
-completion of the save and the requested display publication. The scene supplies its sound
-requests to audio and the handoff to the explosion.
+The scheduler supplies cuts: whether a cut begins new work or continues unfinished work, the
+end of the vertical interval, the completion of the save and whether the display published at
+the end of the cut. The scene decides what each cut does. It supplies its sound requests to
+audio and the handoff to the explosion. Per room pass it asks the game clock to count one frame
+of play time and the random sequence to advance once. The locked status bar is the
+[HUD](https://github.com/JimLundin/sm-decomp/blob/d54f5895f/docs/behaviours/interface-hud.md)'s:
+the scene says on which passes it is drawn and supplies Samus's energy and the count of
+finished frames. Samus's appearance owner supplies her standing picture.
 
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
@@ -23,11 +28,53 @@ requests to audio and the handoff to the explosion.
 | carried route | typed destination separate from current area and station | DepartureHandoff, save, explosion |
 | frozen countdown | existing timer with position, digits and activity | PlatformWait, DepartureHandoff, drawing |
 | pending save | active file, live capture and writing/check progress | save, DepartureHandoff |
+| finished passes | published room passes, 0 through 65,535, wrapping | LockedRoomPass, DepartureHandoff, HUD |
+| carried run | finished passes, Health and its capacity, subtitle choice, the last published colours and sprites | DepartureHandoff, explosion |
 
 Restore the scene phase with the corresponding pending room picture, scheduler counts, save
 state and destination. A suspended cut may have completed room work without publishing its
 picture. The active room, current placement, full Health State and the palette continue across
 the handoff. Explosion setup owns subsequent changes to those that it uses.
+
+### CutsMakeWork
+- kind: Timing
+- summary: Each cut runs room work, continues the interrupted work, or offers the explosion its
+  turn.
+- switch: Fixed
+- a cut begins new work while the shaft runs, during the wait or while dimming, and the previous
+  pass has been published → run one room pass [B-begin-room, R-reach-164, R-wait-200].
+- a cut begins new work while a room pass is still unpublished, while awaiting the blank or while
+  saving → no room work and no request; the clocks and the random sequence stay as they are
+  [B-begin-unpublished, B-begin-saving, R-save-240].
+- a cut begins new work once the explosion is pending → offer the explosion a new work opportunity
+  [B-dispatch-once, R-dispatch-242].
+- a cut continues unfinished work → nothing changes [B-no-repeat].
+- the save completes on a cut while saving → the cartridge finishes the write and the scene takes
+  the completion. A completion at any other time does nothing [B-late-save].
+- the display publishes at the end of a cut that holds an unpublished pass, outside the wait for the
+  blank and the save → publish that pass. Otherwise the publication changes nothing
+  [B-publish-twice].
+- checked: oracle (B-begin-room, B-begin-unpublished, B-begin-saving, B-late-save, B-publish-twice,
+  R-reach-164, R-wait-200, R-save-240, R-dispatch-242)
+
+### LockedRoomPass
+- kind: Timing
+- summary: Each room pass counts one frame of play, draws one random number and shows the escape
+  clock; the locked passes also draw her and the status bar.
+- switch: Fixed
+- a room pass during ordinary shaft work → the escape clock runs for one more frame and is shown at
+  its new value [R-reach-164].
+- a room pass during the wait or the dimming → draw the frozen clock without counting it [B-wait,
+  R-wait-200].
+- any room pass → count one frame of elapsed play time and advance the random sequence once. The
+  scene's other cuts change neither; on the dispatch cut the explosion's first frame makes its own
+  draw [B-begin-room, R-wait-200, R-blank-239, R-save-240].
+- a room pass during the wait or the dimming → draw Samus's standing picture, and the locked status
+  bar with her current energy and the finished pass count [B-locked-picture].
+- a room pass during ordinary shaft work → neither the standing picture nor the locked status bar.
+  Ordinary play draws both [B-begin-room].
+- checked: oracle (B-begin-room, B-wait, B-locked-picture, R-reach-164, R-wait-200, R-blank-239,
+  R-save-240)
 
 ### ElevatorStopsSamus
 - kind: Mechanic
@@ -55,5 +102,15 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
 - save suspended after payload → hold the in-progress save, destination and room, along with the still-active timer and shaft stage. The earlier display publication and the pending final shaft picture both survive the interruption [B-save-start, B-save-restore].
 - save completed → clear the shaft stage and timer activity. Retain the timer digits and affine pose. Mark the station explosion pending with its carried destination. A pending explosion cannot dispatch before the final room publication [B-save-finish]. Request a music stop with delay 8 work intervals, then one silence on each of the three sound channels in order. The explosion owns its next setup and music requests [B-save-finish, B-save-restore].
 - the requested display publication finishes the work → commit forced blank and the final prepared room picture with the updated display settings, count one finished work pass and retain the resulting state for the explosion. Keep the prepared timer sprites through the commit even after retiring the timer. This publication enables dispatch on a later work opportunity [B-publish, B-save-restore].
-- a new work opportunity after the final room publication → dispatch the pending explosion once [B-dispatch-once].
-- checked: oracle (B-save-start, B-save-finish, B-publish, B-save-restore, B-dispatch-once)
+- a new work opportunity after the final room publication → dispatch the pending explosion once. The
+  explosion takes that same cut as its first [B-dispatch-once, R-dispatch-242].
+- the dispatch → carry the finished pass count, her Health with its capacity, the subtitle choice
+  (Japanese subtitles when the language is Japanese) and the colours and sprites last published. The
+  Zebes flight route sends the explosion to the Landing Site [B-carry, R-dispatch-242].
+- checked: oracle (B-save-start, B-save-finish, B-publish, B-save-restore, B-dispatch-once, B-carry,
+  R-dispatch-242)
+
+## Order that matters
+
+- On a wait or dimming pass the timer's sprites come first, then Samus's standing picture. The timer
+  covers her where they overlap [B-locked-picture, R-wait-200].

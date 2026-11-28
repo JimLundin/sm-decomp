@@ -5,6 +5,17 @@
 # a fresh dispatch. The timer picture uses invented sprite identities.
 # Only listed fields are asserted. After snapshots use phase names from the
 # receiving contract. Timer content here is represented by centiseconds.
+# Begin is a cut that begins new work; the scene decides whether it runs a room
+# pass, offers the explosion its turn or does nothing. A Publish right after a
+# Begin is the display publishing at the end of that cut. random_draws and
+# play_frames count the random draws and the frames of play time the scene asks for
+# across the takes, and save_completions the cartridge writes it finishes.
+# clock is Counting or Frozen for the last room pass; sprite_order lists that
+# pass's sprites in drawing order; hud_drawn says whether it drew the locked
+# status bar, and hud_energy and hud_frame what the bar read. energy, capacity
+# and language in a before snapshot are her current energy, her capacity and
+# the chosen language. carried is what the dispatch hands the explosion.
+# Recorded vectors name their row and cut; their values are the record's.
 
 [[vector]]
 id = "B-reach"
@@ -111,3 +122,117 @@ entries = ["DepartureHandoff"]
 before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 0, timer_visible = false, shaft_rotates = false, finished = 41, final_room_published = true }
 takes = ["NewWork", "NewWork"]
 after = { phase = "Dispatched", finished = 41, room_work = 0, events = ["DispatchExplosion"] }
+
+[[vector]]
+id = "B-begin-room"
+source = "constructed"
+entries = ["CutsMakeWork", "LockedRoomPass"]
+before = { timer = 888, light = 15, finished = 7 }
+takes = ["Begin", "Publish"]
+input = { reached = false, drawn_timer = 886 }
+after = { phase = "Shaft", finished = 8, room_work = 0, random_draws = 1, play_frames = 1, clock = "Counting", sprite_order = ["Timer"], hud_drawn = false, events = [] }
+
+[[vector]]
+id = "B-begin-unpublished"
+source = "constructed"
+entries = ["CutsMakeWork"]
+before = { phase = "Hold", hold = 5, finished = 3, pending_timer_pieces = [7, 8] }
+takes = ["Begin"]
+after = { phase = "Hold", hold = 5, finished = 3, room_work = 0, random_draws = 0, play_frames = 0, pending_timer_pieces = [7, 8], events = [] }
+
+[[vector]]
+id = "B-begin-saving"
+source = "constructed"
+entries = ["CutsMakeWork"]
+before = { phase = "Saving", target = "ZebesFlight", light = 0, published_light = 1, finished = 40 }
+takes = ["Begin", "Begin"]
+after = { phase = "Saving", finished = 40, published_light = 1, room_work = 0, random_draws = 0, play_frames = 0, events = [] }
+
+[[vector]]
+id = "B-late-save"
+source = "constructed"
+entries = ["CutsMakeWork", "DepartureHandoff"]
+before = { phase = "AwaitBlank", light = 0, published_light = 1, finished = 40 }
+takes = ["SaveFinished", "VblankEnded", "SaveFinished"]
+after = { phase = "Explosion", save_completions = 1, finished = 40, events = ["DisableShaftInterrupts", "PrepareSpriteOnly", "CaptureEscapeSave", "StopMusic", "SilenceOne", "SilenceTwo", "SilenceThree", "PrepareStationExplosion"] }
+
+[[vector]]
+id = "B-publish-twice"
+source = "constructed"
+entries = ["CutsMakeWork", "PlatformWait"]
+before = { phase = "Hold", hold = 10, finished = 5 }
+takes = ["Begin", "Publish", "Publish"]
+after = { phase = "Hold", hold = 9, finished = 6, room_work = 1, random_draws = 1, play_frames = 1, events = ["ContinueRoom"] }
+
+[[vector]]
+id = "B-locked-picture"
+source = "constructed"
+entries = ["LockedRoomPass", "PlatformWait"]
+before = { phase = "Fade", light = 9, published_light = 9, finished = 44, energy = 31 }
+takes = ["Begin"]
+after = { phase = "Fade", light = 8, published_light = 9, finished = 44, room_work = 1, random_draws = 1, play_frames = 1, clock = "Frozen", sprite_order = ["Timer", "Body"], hud_drawn = true, hud_energy = 31, hud_frame = 44, events = ["ContinueRoom"] }
+
+[[vector]]
+id = "B-carry"
+source = "constructed"
+entries = ["DepartureHandoff"]
+before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 0, timer_visible = false, shaft_rotates = false, finished = 517, final_room_published = true, energy = 61, capacity = 299, language = "Japanese" }
+takes = ["Begin"]
+after = { phase = "Dispatched", random_draws = 0, play_frames = 0, events = ["DispatchExplosion"], carried = { finished = 517, energy = 61, capacity = 299, subtitles = "WithJapanese", destination = "LandingSite" } }
+
+[[vector]]
+id = "B-carry-english"
+source = "constructed"
+entries = ["DepartureHandoff"]
+before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 0, timer_visible = false, shaft_rotates = false, finished = 9, final_room_published = true, energy = 5, capacity = 99, language = "English" }
+takes = ["Begin"]
+after = { phase = "Dispatched", events = ["DispatchExplosion"], carried = { finished = 9, energy = 5, capacity = 99, subtitles = "EnglishOnly", destination = "LandingSite" } }
+
+[[vector]]
+id = "R-reach-164"
+source = "recorded: chain-any-0011-DF45 cut 163 to 164"
+entries = ["CutsMakeWork", "LockedRoomPass", "ElevatorStopsSamus"]
+before = { timer = 4916, light = 15, finished = 11957 }
+takes = ["Begin", "Publish"]
+input = { reached = true, drawn_timer = 4914 }
+after = { phase = "Hold", hold = 60, timer = 4914, light = 15, published_light = 15, finished = 11958, random_draws = 1, play_frames = 1, clock = "Counting", events = ["StandAndLock"] }
+
+[[vector]]
+id = "R-wait-200"
+source = "recorded: chain-any-0011-DF45 cut 199 to 200"
+entries = ["CutsMakeWork", "LockedRoomPass", "PlatformWait"]
+before = { phase = "Hold", hold = 25, timer = 4914, light = 15, finished = 11993, energy = 24 }
+takes = ["Begin", "Publish"]
+after = { phase = "Hold", hold = 24, timer = 4914, light = 15, published_light = 15, finished = 11994, room_work = 1, random_draws = 1, play_frames = 1, clock = "Frozen", sprite_order = ["Timer", "Body"], hud_drawn = true, hud_energy = 24, events = ["ContinueRoom"] }
+
+[[vector]]
+id = "R-blank-239"
+source = "recorded: chain-any-0011-DF45 cut 238 to 239"
+entries = ["LockedRoomPass", "PlatformWait"]
+before = { phase = "Fade", light = 1, published_light = 1, timer = 4914, finished = 12032 }
+takes = ["Begin"]
+after = { phase = "AwaitBlank", light = 0, published_light = 1, finished = 12032, room_work = 1, random_draws = 1, play_frames = 1, events = ["ContinueRoom"] }
+
+[[vector]]
+id = "R-save-240"
+source = "recorded: chain-any-0011-DF45 cut 239 to 240"
+entries = ["CutsMakeWork", "LockedRoomPass", "DepartureHandoff"]
+before = { phase = "AwaitBlank", light = 0, published_light = 1, timer = 4914, finished = 12032 }
+takes = ["VblankEnded"]
+after = { phase = "Saving", target = "ZebesFlight", published_light = 1, finished = 12032, room_work = 0, random_draws = 0, play_frames = 0, events = ["DisableShaftInterrupts", "PrepareSpriteOnly", "CaptureEscapeSave"] }
+
+[[vector]]
+id = "R-finish-241"
+source = "recorded: chain-any-0011-DF45 cut 240 to 241"
+entries = ["DepartureHandoff"]
+before = { phase = "Saving", target = "ZebesFlight", light = 0, published_light = 1, timer = 4914, finished = 12032 }
+takes = ["SaveFinished", "Publish"]
+after = { phase = "Explosion", final_room_published = true, timer = 4914, timer_visible = false, shaft_rotates = false, published_light = 0, finished = 12033, random_draws = 0, play_frames = 0, save_completions = 1, events = ["StopMusic", "SilenceOne", "SilenceTwo", "SilenceThree", "PrepareStationExplosion"] }
+
+[[vector]]
+id = "R-dispatch-242"
+source = "recorded: chain-any-0011-DF45 cut 241 to 242"
+entries = ["CutsMakeWork", "DepartureHandoff"]
+before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 0, timer = 4914, timer_visible = false, shaft_rotates = false, finished = 12033, final_room_published = true, energy = 24, capacity = 99, language = "English" }
+takes = ["Begin"]
+after = { phase = "Dispatched", finished = 12033, room_work = 0, play_frames = 0, events = ["DispatchExplosion"], carried = { finished = 12033, energy = 24, capacity = 99, subtitles = "EnglishOnly", destination = "LandingSite" } }
