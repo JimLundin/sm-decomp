@@ -13,6 +13,8 @@ pub struct NewGame {
     pub view: (u16, u16),
     /// Her place in the room as it loads, in pixels.
     pub her: (u16, u16),
+    /// The station she starts from, by its place among the start area's.
+    pub station: u16,
     /// The colours the fade in heads for in her row as it starts, which are not her suit's.
     pub her_row: [Colour; ROW_COLOURS],
 }
