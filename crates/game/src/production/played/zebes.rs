@@ -5,7 +5,9 @@ use canonical::{
     model::{Model, Pinned},
 };
 use data::assets::zebes::{Effect, Zebes};
-use screens_zebes::{ColourEffectRequest, FrameAdvance, FrameReport, Rules};
+use screens_zebes::{
+    ColourEffectRequest, FrameAdvance, FrameReport, Handoff, RestoreFullEnergy, Rules,
+};
 use types::zebes::{ColourEffectRef, SubtitleChoice, ZebesStage, ZebesState};
 
 use crate::intent::SpriteDraw;
@@ -189,8 +191,7 @@ impl State {
             return Err(Fault::Destination(self.flow.destination()));
         }
         if matches!(self.flow, Flow::Loading(_)) != (self.scene.0.stage == ZebesStage::Complete)
-            || self.health.0.energy.whole.get() > self.maximum
-            || self.maximum > i16::MAX.cast_unsigned()
+            || samus_health::WholeEnergy::new(self.maximum).is_none()
         {
             return Err(Fault::State);
         }
@@ -230,9 +231,13 @@ impl State {
             self.apply_colours(content, scene.requests.colour_effect)?;
             self.draw(content, &scene)?;
         }
-        if scene.requests.handoff.is_some() {
-            self.health.0.energy.whole =
-                samus_health::WholeEnergy::new(self.maximum).ok_or(Fault::State)?;
+        if let Some(Handoff {
+            health: RestoreFullEnergy,
+            ..
+        }) = scene.requests.handoff
+        {
+            let capacity = samus_health::WholeEnergy::new(self.maximum).ok_or(Fault::State)?;
+            self.health.0 = self.health.0.refilled(capacity);
             self.flow = Flow::Loading(self.flow.destination());
         }
         let pages = scene

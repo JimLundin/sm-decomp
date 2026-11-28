@@ -1604,6 +1604,15 @@ after = "self.flow = Flow::Loading(LoadDestination::CeresStart);"
 case = "played chain-any-0011-DF45 239 2124"
 
 [[fault]]
+name = "zebes-refill-dropped"
+rule = "samus-health/EnergyRefilled"
+responsibility = "landing-site"
+file = "crates/game/src/production/played/zebes.rs"
+before = "self.health.0 = self.health.0.refilled(capacity);"
+after = "let _ = capacity;"
+case = "landing-site/receiving-prefix"
+
+[[fault]]
 name = "landing-keeps-outgoing-map"
 rule = "world-landing-load/LoadSelectsCrateria"
 responsibility = "landing-site"
