@@ -28,10 +28,28 @@ count (`0725`, not compared in Preparing, below):
   192-207 and 223 take their goal (239 of 239); colour 223 is 0; a do-nothing model (screen kept)
   agrees on 77 of 256.
 
+The #1006 amendment (`ANewGameBegins`, `TheStatusBarGoesUp`) was made the same way, from
+`any-fly-to-ceres` cut 802 and `any-ceres-arrival` cuts 0-222. The scratch reader and the
+reference model are `$TEMP/collab/screens-arrival-1006/lean.py` and `model.py` (local only).
+The reader adds the HUD buffer `7EC608` (0C0h bytes), the working Samus palette `7EC180`, the
+stack page `1E00..1FFF` and Samus's previous position `0B10`/`0B14`. The model results:
+- `model.py vectors`: 29 of 29 agree.
+- The handoff, `any-fly-to-ceres`:802 → `any-ceres-arrival`:0: the stage, the brightness (80h)
+  and the count (0) agree, the goal is carried (all 0 at 802 and at 0) and the HUD buffer is blank.
+- `any-ceres-arrival` cuts 1-222, comparing the stage, the brightness, the status bar up or not
+  (the HUD buffer non-zero), and the count from the status bar's frame on (184): 222 of 222
+  agree; a do-nothing model agrees on 190.
+- The status bar's frame, cut 183 → 184: the goal outside 192-207 kept (240 of 240), and 192-207
+  equal to the working Samus palette (the start's own, harness case H3).
+- Mutant: a pause of 19 frames puts the status bar up at cut 183, and the model then agrees on
+  221 of 222 cuts and 28 of 29 vectors.
+
 ## Sources
 
 | Entry | Sources |
 | --- | --- |
+| ANewGameBegins | game state `1Eh` → `1Fh` between `any-fly-to-ceres`:802 and `any-ceres-arrival`:0; `$82:8000` BRANCH_CERES `$82:8041`..`$82:804A` (area 6, load station `078B` = 0); `$82:8057` `$91:E00D` (initialise Samus, the same routine the intro's creation calls); `$82:805B` `$80:C437` (load from load station: her place `0AF6`/`0AFA` = 80h/48h and previous place `0B10`/`0B14` the same, the layer 1 position `0911`/`0915`, written at cut 3 under forced blank); the goal buffer `7EC200` is all 0 from the flight's end to cut 85 |
+| TheStatusBarGoesUp | `$80:A07B` (start gameplay): `$80:A117` `JSR $A12B`, the last "handle music queue for 20 frames", its return `A119` on the stack at cuts 164-183; returning to `$82:8063` `$80:9A79` (initialise HUD, cut 184), then `$82:806B`..`$82:8082` (target Samus palette `7EC380` = working Samus palette `7EC180`, 20h bytes) and `$82:8083`..`$82:8089` (fade delay `0723` = 1, counter `0725` = 1), all at cut 184 |
 | StartsInTheDark | game state `1Fh`, `$82:8000` (set up new game): one call from the main loop that spans cuts 1-192, with its own waits for NMI (`$80:8338`) and NMI off 2-85 and 154-163; forced blank throughout (`0051` = 80h) |
 | ArrivesAtTheTop | `$82:8106`..`$82:813B`: game state = 7; palettes = target palettes (`7EC200` → `7EC000`, 200h bytes); `7EC1BE` (sprite palette 5 colour Fh, index 223) = 0; Samus command 8 (`$90:F084` → `$90:F1E9`): handlers `$E8CD`/`$E8DC` (locked), pose 0 (facing forward, power suit), `$91:DEBA` (load suit palette by equipped suit, 20h bytes to `7EC180`), `0AFA` = 0, spawn `$86:A387` and `$86:A395`, `05F7` = 0 (mini-map on), `$82:E118` with A = 20h (the room's music: §5's, U1) |
 | the count `d` at the arrival | `$82:8083`..`$82:8089`: screen fade delay `0723` = 1 and counter `0725` = 1, written inside the setup (cut 184), before the arrival |
@@ -44,13 +62,44 @@ count (`0725`, not compared in Preparing, below):
 | --- | --- | --- |
 | the stage | `0998`: `1Fh` Preparing, 7 FadingIn, 8 and the door passage's 9 to `0Bh` Playing | the arrival's own; play's states are other domains' |
 | the brightness | `0051` (INIDISP mirror): bit 7 Blanked, bits 0-3 the level | 80h through the setup and 192-193, then 01h at 194 rising by one every 2 cuts to 0Fh at 222 |
-| the fade's count | `0725` | 1 at 192, alternating 0 and 1 from 193, 0 from 222 |
+| the fade's count | `0725` | 0 from the flight's end, 1 from 184 (the status bar's frame), alternating 0 and 1 from 193, 0 from 222 |
+| the status bar's wait | no RAM of its own: `NotBegun` while the stack holds no `A119`, `Pausing(n)` on the `n`th cut that holds it, `Up` once the HUD buffer `7EC608` is written | `NotBegun` cuts 0-163, `Pausing` 164-183, `Up` from 184; the loop counter of `$80:A12B` is a register, not RAM |
+| the start's place, view and station | `0AF6`/`0AFA`, `0B10`/`0B14`, `0911`/`0915`, `078B` | (80h, 48h), (80h, 48h), (0, 0) and 0, written at cut 3 |
+| the start's own goal colours for her block | the working Samus palette `7EC180..7EC19F` at cut 184 | 5 of the 16 differ from her suit's (H3) |
 | the rhythm `d` | `0723` | 1 from cut 184 to 221, 0 from 222; a rule in the spec, not State |
 | her place at the arrival | `0AF6`, `0AFA` | x 80h from the load station (written at cut 3 with y 48h); y 0 at 192 |
 | the screen's colours | `7EC000..7EC1FF`; goal `7EC200..7EC3FF` | world-doors' palette, as the played runner compares them |
 | the room's music (spec §5, U1's) | music queue `0619`/`0629`: at 192, entries 1 and 2 hold a music stop (track 0) with timer 20h, then the room's track 6 with timer 8; the music timer is 32 at 193 | `$82:E118` queues the stop with A's delay (`$80:8FF7`), then the track (`$80:8FC1`, the queue's own wait). A = 20h is a leftover register value (the index of the second projectile spawned), not a chosen wait. The played runner compares no music request (it borrows the queue only as `music_ready`), so the request stays U1's and outside this spec |
 
 ## Harness (for the integrator)
+
+**The #1006 amendment.**
+- **The new game begins** where game's flight hands on (the flight's `Done` to the arrival, a
+  screens-flight rule). The arrival's `ANewGameBegins` report replaces game's own start State. Her
+  place, the view, her remembered place and the station come from the report, and the goal is the
+  one the flight hands on, carried unchanged (all 0 in every record: the evidence for N1, with
+  C-begins-goal pinning that a non-black goal is carried). Her movement, figure and appearance come
+  from samus-intro-entry's fresh actor (#1002's crate), placed at the report's place. Health and
+  supplies are carried from the intro. Under the forced blank the original writes her place and the
+  view at cut 3, not at cut 0; no field of that span is compared (item 2 below), so the report's
+  frame doesn't show.
+- **Encoding under the forced blank** (root ruling, 2026-11-28). The screen's colours before
+  the arrival, the HUD's cells before the status bar goes up, and the per-stage uploads of the
+  preparation (the standard BG3 and sprite tiles, the beam tiles, the enemy tiles, the shaft's
+  overlay) are never seen. The screen is blanked (`0051` = 80h) from the flight's end to cut
+  193, so they are game's encoding. When the blank ends is `PictureBrightens`'s first step.
+- **The HUD's video mode.** Every gameplay frame uses one mode, the HUD in small tiles above the
+  room (BG mode 1 with BG3's priority bit). The spec has no entry for it, and game's encoder
+  holds the register value.
+- **The pause begins** is a borrowed input like the start ready. Game's harness reads it as the
+  first finished cut whose stack holds the caller `A119` of the last music pause. Step the
+  status bar's wait on finished frames only (the spec's Notation).
+- **The status bar goes up**: feed interface-hud's `NewFileStatusBar` and `NewFileMiniMap` on
+  that frame, with the frame count as it stands (`05B8` = 1FD5h at 184). Put the start's own
+  sixteen colours into the goal's 192-207 on the same frame, not as the room's loading builds
+  the goal.
+- **The mini-map.** `05F7` is 0 (on) in every cut of the row. The status bar goes up with it on,
+  so the arrival's mini-map write changes nothing.
 
 The row is `any-ceres-arrival` (seed `any-opening:6`, movie frame 8,315, 223 cuts). The played
 runner refuses it at cut 0 today. What it needs, as one admission of this row:
@@ -109,6 +158,12 @@ them from the start's content.
 
 | Case | Row:cut | Vectors |
 | --- | --- | --- |
+| N1 | `any-fly-to-ceres`:802 → `any-ceres-arrival`:0, with the start's values at cut 3 | R-begins |
+| P1 | `any-ceres-arrival`:100 → 101 | R-before-pause |
+| P2 | `any-ceres-arrival`:163 → 164 | R-pause-begins |
+| P3 | `any-ceres-arrival`:170 → 171 | R-pausing |
+| P4 | `any-ceres-arrival`:182 → 183 | R-pause-last |
+| P5 | `any-ceres-arrival`:183 → 184, the goal buffer | R-bar-up (invented colours in the recorded pattern), harness case H3 |
 | S1 | `any-ceres-arrival`:185 → 186 | R-setup |
 | S2 | `any-ceres-arrival`:191 → 192 | R-arrival |
 | S3 | `any-ceres-arrival`:191 → 192, the palette buffers | C-arrival-colours (invented colours in the recorded pattern), harness case H1 |
