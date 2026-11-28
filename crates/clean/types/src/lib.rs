@@ -5,6 +5,9 @@ use core::num::Wrapping;
 
 use enum_map::{Enum, EnumMap};
 
+/// The serde the shared types save and load with, for the models whose saved content holds them.
+pub use serde;
+
 pub mod arrival;
 pub mod brightness;
 pub mod ceres_blackout;
@@ -1509,7 +1512,7 @@ pub enum Motion {
 }
 
 /// A reaction's family: which rules start it. Listed alphabetically; the order means nothing.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize, serde::Deserialize)]
 pub enum Family {
     /// A bomb block.
     Bomb,
@@ -1537,7 +1540,7 @@ pub enum MetAs {
 }
 
 /// One of a reaction's scripts. Listed alphabetically; the order means nothing.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize, serde::Deserialize)]
 pub enum Script {
     /// What it does when it breaks.
     Broken,
