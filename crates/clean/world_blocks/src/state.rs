@@ -5,6 +5,7 @@ use types::room_cell::{
     CellKind, Inside, Mark, MarkMeaning, OtherMetAs, ReactingBody, ReactingKind, ReactingMark,
     ReactsTo, RoomCell,
 };
+use types::serde::{Deserialize, Serialize};
 use types::{Cell, MetAs, Motion, Point, Set};
 
 use crate::cells::RoomCells;
@@ -20,7 +21,8 @@ use crate::screens::{Screens, ScreensAtStart};
 
 /// The blocks' state: everything a later frame needs, and nothing else. A caller builds each part
 /// at any value the spec allows and reads each part back.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub struct State {
     /// The room's cells: their kinds, marks and looks.
     pub cells: RoomCells,

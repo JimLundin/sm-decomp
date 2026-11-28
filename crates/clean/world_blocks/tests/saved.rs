@@ -1,6 +1,8 @@
-//! The room's cells and content saved and loaded: what loads is what was saved, and a saved form
-//! the constructors would refuse (cells that are no whole rows, a depth past 31, a count of
-//! frames outside 1 to 32,767) fails to load.
+//! The room's cells, its content and the state's parts saved and loaded: what loads is what was
+//! saved, and a saved form the constructors would refuse (cells that are no whole rows, a depth
+//! past 31, a count of frames outside 1 to 32,767, a room of no screens or more than 50, a place
+//! past 39, places other than 40, screens' kinds other than 50) fails to load. A state reached by
+//! each of the spec's vectors round-trips in `tests/vectors.rs`.
 
 #![cfg(test)]
 
@@ -14,10 +16,13 @@ use types::room_cell::{
     CellKind, DoorMark, DoorPlace, Inside, Mark, MarkMeaning, ReactingBody, ReactingKind,
     ReactingMark, ReactionName, ReactsTo, RoomCell, SHAPE_COUNT, StandInWay,
 };
+use types::{Cell, ScreenKind, Script};
 use types::{Family, Look, Pair, Picture, SlopeFactor};
 use world_blocks::{
-    Becomes, Direction, DoorLeads, Frames, MOST_FRAMES, PatternCell, PatternLine, Reaction,
-    RoomCells, RoomContent, SlopeShape, SlopeShapes, SoundRequest, Step, SurfaceDepth,
+    Becomes, Direction, DoorLeads, Frames, MOST_FRAMES, PLACE_COUNT, PatternCell, PatternLine,
+    Place, PlaceNumber, Places, Reaction, RoomCells, RoomContent, Running, SCREEN_COUNT,
+    ScreenChange, Screens, ScreensSize, ScrollReaction, SlopeShape, SlopeShapes, SoundRequest,
+    State, Step, SurfaceDepth, Touched,
 };
 
 /// A saved value, held in a table as a saved file holds it.
@@ -182,4 +187,98 @@ fn a_count_of_frames_loads_only_through_its_check() {
     assert_eq!(round_trip(Frames::ONE), Frames::ONE);
     assert!(!loads::<Frames>("value = 0"));
     assert!(!loads::<Frames>("value = 32768"));
+}
+
+/// Places of every kind: a running reaction, a touched scroll reaction, another part's reaction
+/// and a hold until the run, the rest free.
+fn places() -> Places {
+    let mut places = Places::default();
+    places.0[39] = Place::Running(Running {
+        reaction: ReactionName("bomb".into()),
+        script: Script::Broken,
+        grows_back_as: Some(ReactingKind {
+            reacts_to: ReactsTo::Bombs,
+            body: ReactingBody::Block,
+        }),
+        cell: Cell { x: 0, y: 0 },
+        next: 2,
+        wait: Frames::new(4).expect("frames the spec allows"),
+    });
+    places.0[38] = Place::Scroll(ScrollReaction {
+        cell: Cell { x: 1, y: 1 },
+        changes: vec![ScreenChange {
+            screen: Pair { x: 1, y: 0 },
+            becomes: ScreenKind::Open,
+        }],
+        touched: Touched::Yes,
+    });
+    places.0[37] = Place::OtherPart;
+    places.0[36] = Place::HeldUntilRun;
+    places
+}
+
+/// A room two screens across and one down, among 50 screens of three kinds.
+fn screens() -> Screens {
+    let mut kinds = [ScreenKind::Closed; SCREEN_COUNT];
+    kinds[1] = ScreenKind::Open;
+    kinds[2] = ScreenKind::Short;
+    Screens {
+        size: ScreensSize::new(2, 1).expect("a room of two screens"),
+        kinds,
+    }
+}
+
+#[test]
+fn a_state_round_trips() {
+    let state = State {
+        cells: room_cells(),
+        places: places(),
+        screens: screens(),
+    };
+    assert_eq!(round_trip(state.clone()), state);
+}
+
+#[test]
+fn a_room_size_in_screens_loads_only_through_its_check() {
+    let largest = ScreensSize::new(5, 10).expect("50 screens");
+    assert_eq!(round_trip(largest), largest);
+    assert!(loads::<ScreensSize>("value = { across = 50, down = 1 }"));
+    assert!(!loads::<ScreensSize>("value = { across = 0, down = 1 }"));
+    assert!(!loads::<ScreensSize>("value = { across = 1, down = 0 }"));
+    assert!(!loads::<ScreensSize>("value = { across = 17, down = 3 }"));
+}
+
+#[test]
+fn a_place_number_loads_only_through_its_check() {
+    let last = PlaceNumber::new(PLACE_COUNT - 1).expect("the highest place");
+    assert_eq!(round_trip(last), last);
+    assert!(loads::<PlaceNumber>("value = 0"));
+    assert!(!loads::<PlaceNumber>("value = 40"));
+}
+
+/// The saved form of `count` free places.
+fn saved_places(count: usize) -> String {
+    format!("value = [{}]", vec![r#""Free""#; count].join(", "))
+}
+
+#[test]
+fn the_places_load_only_as_40() {
+    assert!(loads::<Places>(&saved_places(PLACE_COUNT)));
+    assert!(!loads::<Places>(&saved_places(PLACE_COUNT - 1)));
+    assert!(!loads::<Places>(&saved_places(PLACE_COUNT + 1)));
+}
+
+/// The saved form of a room one screen across and down, among `count` closed screens.
+fn saved_screens(count: usize) -> String {
+    let kinds = vec![r#""Closed""#; count].join(", ");
+    format!("value = {{ size = {{ across = 1, down = 1 }}, kinds = [{kinds}] }}")
+}
+
+#[test]
+fn the_screens_load_only_as_50() {
+    assert!(loads::<Screens>(&saved_screens(SCREEN_COUNT)));
+    assert!(!loads::<Screens>(&saved_screens(SCREEN_COUNT - 1)));
+    assert!(!loads::<Screens>(&saved_screens(SCREEN_COUNT + 1)));
+    let no_room = saved_screens(SCREEN_COUNT).replace("across = 1", "across = 0");
+    assert!(!loads::<Screens>(&no_room), "a room of no screens");
 }

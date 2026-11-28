@@ -1857,7 +1857,29 @@ fn check(rules: &Rules, reactions: &Reactions, vector: &Vector) -> Vec<String> {
         &mut out,
     );
     differ("sounds", &report.sounds, &expected_report.sounds, &mut out);
+    differ(
+        "saved and loaded",
+        &saved_and_loaded(&state),
+        &state,
+        &mut out,
+    );
     out
+}
+
+/// The state saved, as the game holds it, and loaded back.
+fn saved_and_loaded(state: &State) -> State {
+    #[derive(serde::Serialize, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Saved {
+        state: State,
+    }
+    let text = toml::to_string(&Saved {
+        state: state.clone(),
+    })
+    .expect("the state saves");
+    toml::from_str::<Saved>(&text)
+        .expect("a saved state loads")
+        .state
 }
 
 fn known_entry(name: &str) -> bool {
