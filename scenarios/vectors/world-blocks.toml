@@ -3197,8 +3197,8 @@ written = []
 sounds = []
 
 # =============================================================================================
-# The drawing vectors: spec §6, "What reaches the screen", which of the lines a step draws reach
-# the screen, and when. They are [[vector]] rows of their own shape: id, source, entries, rules
+# The drawing vectors: spec §6, "What reaches the screen": which of the lines a step draws reach
+# the screen. They are [[vector]] rows of their own shape: id, source, entries, rules
 # (optional), frames and after, and no before or frame; a reader tells them apart by `frames`.
 #
 # The looks are invented ("A01", "B02", ...); none is the game's. The cached records never fill
@@ -3213,22 +3213,18 @@ sounds = []
 #   column (34): the most transfers that may be queued for a line of that kind still to be
 #   drawn (`QueueLimits`); buffer_blocks (64): the blocks a frame's draws may take
 #   (`DrawBuffer`).
-# - frames: one or more frames in order, each { view, others, draws, display, paused }:
+# - frames: one or more frames in order, each { view, others, draws }:
 #   - view = [x, y]: the view's top-left in the room, in pixels, as the run reads it.
-#   - others: the transfers the frame's other parts queue before the run (default 0).
-#   - draws: the steps' draws, in order; each draw is a list of lines in the pattern's order,
-#     each line { at = [x, y] in cells, way ("Across": rightward along a row; "Down": down a
-#     column), looks (its cells' looks, first cell first) }.
-#   - display: "Shown" (the frame's end shows the screen; the default) or "Lag".
-#   - paused (optional, default false): the run is paused this frame (`TheScriptsRun`): it draws
-#     nothing and leaves the buffer as it was.
-# - after: { frames, queued }. frames holds one { shown } per frame, in order: the lines that
-#   reach the screen at that frame's end, in the order they were drawn, each { at, way, looks }
-#   (the part the view kept, with the looks the screen gets); a lagged frame shows none. A cell
-#   whose four quarters are not its own look's (`LaggedLinesTakeLaterLooks`) is given as its
-#   quarters, top-left, top-right, bottom-left, bottom-right, each "<look>.<quarter>" with the
-#   quarter TL, TR, BL or BR of that look as it is shown.
-#   queued: the transfers waiting at the last frame's end (0 after a frame that is shown).
+#   - others (default 0): the transfers the frame's other parts queue before the run.
+#   - draws: the run's draws, in its order (from the highest place down). Each is one of:
+#     - a step's draw: a list of lines in the pattern's order, each line { at = [x, y] in
+#       cells, way ("Across": rightward along a row; "Down": down a column), looks (its cells'
+#       looks, first cell first) };
+#     - another part's reaction's draw at that place: { transfers, blocks }, what its draw
+#       takes.
+# - after: { frames }, one { drawn } per frame, in order: the lines that frame's run draws, which
+#   reach the screen at its end, in the order drawn, each { at, way, looks } (the part the view
+#   kept, with its looks).
 
 # --- What a line shows ----------------------------------------------------------------------
 
@@ -3238,7 +3234,7 @@ id = "C-row-in-view"
 source = "constructed"
 entries = ["LinesInView"]
 frames = [{ view = [256, 0], draws = [[{ at = [18, 1], way = "Across", looks = ["A01"] }]] }]
-after = { queued = 0, frames = [{ shown = [{ at = [18, 1], way = "Across", looks = ["A01"] }] }] }
+after = { frames = [{ drawn = [{ at = [18, 1], way = "Across", looks = ["A01"] }] }] }
 
 # Row 16 is past the screen's sixteen rows (0..15); row 15 is the last kept.
 [[vector]]
@@ -3249,7 +3245,7 @@ frames = [{ view = [256, 0], draws = [
   [{ at = [18, 16], way = "Across", looks = ["A01"] }],
   [{ at = [18, 15], way = "Across", looks = ["A02"] }],
 ] }]
-after = { queued = 0, frames = [{ shown = [{ at = [18, 15], way = "Across", looks = ["A02"] }] }] }
+after = { frames = [{ drawn = [{ at = [18, 15], way = "Across", looks = ["A02"] }] }] }
 
 # The view at y = 64: the top row is 64 / 16 = 4; row 3 is above it.
 [[vector]]
@@ -3260,7 +3256,7 @@ frames = [{ view = [256, 64], draws = [
   [{ at = [18, 3], way = "Across", looks = ["A01"] }],
   [{ at = [18, 4], way = "Across", looks = ["A02"] }],
 ] }]
-after = { queued = 0, frames = [{ shown = [{ at = [18, 4], way = "Across", looks = ["A02"] }] }] }
+after = { frames = [{ drawn = [{ at = [18, 4], way = "Across", looks = ["A02"] }] }] }
 
 # x = 256: a row keeps from column (256 + 15) / 16 - 1 = 15 to 15 + 17 = 32.
 [[vector]]
@@ -3273,7 +3269,7 @@ frames = [{ view = [256, 0], draws = [
   [{ at = [32, 0], way = "Across", looks = ["A03"] }],
   [{ at = [33, 0], way = "Across", looks = ["A04"] }],
 ] }]
-after = { queued = 0, frames = [{ shown = [
+after = { frames = [{ drawn = [
   { at = [15, 0], way = "Across", looks = ["A02"] },
   { at = [32, 0], way = "Across", looks = ["A03"] },
 ] }] }
@@ -3292,9 +3288,9 @@ frames = [{ view = [240, 0], draws = [
   [{ at = [14, 0], way = "Across", looks = ["A03"] }],
   [{ at = [15, 0], way = "Across", looks = ["A04"] }],
 ] }]
-after = { queued = 0, frames = [
-  { shown = [{ at = [14, 0], way = "Across", looks = ["A01"] }, { at = [31, 0], way = "Across", looks = ["A02"] }] },
-  { shown = [{ at = [15, 0], way = "Across", looks = ["A04"] }] },
+after = { frames = [
+  { drawn = [{ at = [14, 0], way = "Across", looks = ["A01"] }, { at = [31, 0], way = "Across", looks = ["A02"] }] },
+  { drawn = [{ at = [15, 0], way = "Across", looks = ["A04"] }] },
 ] }
 
 # Cells 13 and 14 lie left of column 15: the row is kept from 15, its third look.
@@ -3303,7 +3299,7 @@ id = "C-row-clipped-left"
 source = "constructed"
 entries = ["LinesInView"]
 frames = [{ view = [256, 0], draws = [[{ at = [13, 0], way = "Across", looks = ["A01", "A02", "A03"] }]] }]
-after = { queued = 0, frames = [{ shown = [{ at = [15, 0], way = "Across", looks = ["A03"] }] }] }
+after = { frames = [{ drawn = [{ at = [15, 0], way = "Across", looks = ["A03"] }] }] }
 
 # Cells 31, 32 and 33: 33 lies past column 32, so the row is kept to 32.
 [[vector]]
@@ -3311,7 +3307,7 @@ id = "C-row-clipped-right"
 source = "constructed"
 entries = ["LinesInView"]
 frames = [{ view = [256, 0], draws = [[{ at = [31, 0], way = "Across", looks = ["A01", "A02", "A03"] }]] }]
-after = { queued = 0, frames = [{ shown = [{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }] }] }
+after = { frames = [{ drawn = [{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }] }] }
 
 # A row over both edges, cells 13 to 34: kept from 15 to 32, eighteen blocks.
 [[vector]]
@@ -3322,7 +3318,7 @@ frames = [{ view = [256, 0], draws = [[{ at = [13, 0], way = "Across", looks = [
   "A01", "A02", "A03", "A04", "A05", "A06", "A07", "A08", "A09", "A10", "A11",
   "A12", "A13", "A14", "A15", "A16", "A17", "A18", "A19", "A20", "A21", "A22",
 ] }]] }]
-after = { queued = 0, frames = [{ shown = [{ at = [15, 0], way = "Across", looks = [
+after = { frames = [{ drawn = [{ at = [15, 0], way = "Across", looks = [
   "A03", "A04", "A05", "A06", "A07", "A08", "A09", "A10", "A11", "A12",
   "A13", "A14", "A15", "A16", "A17", "A18", "A19", "A20",
 ] }] }] }
@@ -3339,7 +3335,7 @@ frames = [{ view = [256, 0], draws = [
   [{ at = [32, 0], way = "Down", looks = ["B03"] }],
   [{ at = [33, 0], way = "Down", looks = ["B04"] }],
 ] }]
-after = { queued = 0, frames = [{ shown = [
+after = { frames = [{ drawn = [
   { at = [16, 0], way = "Down", looks = ["B02"] },
   { at = [32, 0], way = "Down", looks = ["B03"] },
 ] }] }
@@ -3350,7 +3346,7 @@ id = "C-column-clipped-below"
 source = "constructed"
 entries = ["LinesInView"]
 frames = [{ view = [256, 0], draws = [[{ at = [20, 14], way = "Down", looks = ["B01", "B02", "B03"] }]] }]
-after = { queued = 0, frames = [{ shown = [{ at = [20, 14], way = "Down", looks = ["B01", "B02"] }] }] }
+after = { frames = [{ drawn = [{ at = [20, 14], way = "Down", looks = ["B01", "B02"] }] }] }
 
 # The top row is 4: a column from row 2 is kept from row 4, its third look.
 [[vector]]
@@ -3358,7 +3354,7 @@ id = "C-column-clipped-above"
 source = "constructed"
 entries = ["LinesInView"]
 frames = [{ view = [256, 64], draws = [[{ at = [20, 2], way = "Down", looks = ["B01", "B02", "B03", "B04"] }]] }]
-after = { queued = 0, frames = [{ shown = [{ at = [20, 4], way = "Down", looks = ["B03", "B04"] }] }] }
+after = { frames = [{ drawn = [{ at = [20, 4], way = "Down", looks = ["B03", "B04"] }] }] }
 
 # --- A line out of view ends its draw --------------------------------------------------------
 
@@ -3372,7 +3368,7 @@ frames = [{ view = [256, 0], draws = [
   [{ at = [18, 16], way = "Across", looks = ["A01"] }, { at = [18, 5], way = "Across", looks = ["A02"] }],
   [{ at = [19, 5], way = "Across", looks = ["A03"] }],
 ] }]
-after = { queued = 0, frames = [{ shown = [{ at = [19, 5], way = "Across", looks = ["A03"] }] }] }
+after = { frames = [{ drawn = [{ at = [19, 5], way = "Across", looks = ["A03"] }] }] }
 
 # The first line is drawn, the second is wholly above the screen, the third is dropped.
 [[vector]]
@@ -3384,7 +3380,7 @@ frames = [{ view = [256, 64], draws = [[
   { at = [18, 1], way = "Down", looks = ["B01", "B02", "B03"] },
   { at = [19, 4], way = "Across", looks = ["A02"] },
 ]] }]
-after = { queued = 0, frames = [{ shown = [{ at = [18, 4], way = "Across", looks = ["A01"] }] }] }
+after = { frames = [{ drawn = [{ at = [18, 4], way = "Across", looks = ["A01"] }] }] }
 
 # A column that starts under the screen ends the draw, though a column may start above it.
 [[vector]]
@@ -3395,7 +3391,7 @@ frames = [{ view = [256, 0], draws = [[
   { at = [20, 16], way = "Down", looks = ["B01"] },
   { at = [21, 0], way = "Down", looks = ["B02"] },
 ]] }]
-after = { queued = 0, frames = [{ shown = [] }] }
+after = { frames = [{ drawn = [] }] }
 
 # --- The queue's limits ----------------------------------------------------------------------
 
@@ -3405,7 +3401,7 @@ id = "C-queue-row-68"
 source = "constructed"
 entries = ["QueueLimits"]
 frames = [{ view = [256, 0], others = 68, draws = [[{ at = [18, 0], way = "Across", looks = ["A01"] }]] }]
-after = { queued = 0, frames = [{ shown = [{ at = [18, 0], way = "Across", looks = ["A01"] }] }] }
+after = { frames = [{ drawn = [{ at = [18, 0], way = "Across", looks = ["A01"] }] }] }
 
 # 69 waiting: the row is dropped.
 [[vector]]
@@ -3413,7 +3409,7 @@ id = "C-queue-row-69"
 source = "constructed"
 entries = ["QueueLimits"]
 frames = [{ view = [256, 0], others = 69, draws = [[{ at = [18, 0], way = "Across", looks = ["A01"] }]] }]
-after = { queued = 0, frames = [{ shown = [] }] }
+after = { frames = [{ drawn = [] }] }
 
 # 66 waiting: the first row brings the count to 68, the second to 70, and the third is
 # dropped: the draw ends.
@@ -3426,7 +3422,7 @@ frames = [{ view = [256, 0], others = 66, draws = [[
   { at = [18, 1], way = "Across", looks = ["A02"] },
   { at = [18, 2], way = "Across", looks = ["A03"] },
 ]] }]
-after = { queued = 0, frames = [{ shown = [
+after = { frames = [{ drawn = [
   { at = [18, 0], way = "Across", looks = ["A01"] },
   { at = [18, 1], way = "Across", looks = ["A02"] },
 ] }] }
@@ -3441,7 +3437,7 @@ frames = [{ view = [256, 0], others = 33, draws = [
   [{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }],
   [{ at = [20, 0], way = "Across", looks = ["A03", "A04"] }],
 ] }]
-after = { queued = 0, frames = [{ shown = [{ at = [20, 0], way = "Across", looks = ["A03", "A04"] }] }] }
+after = { frames = [{ drawn = [{ at = [20, 0], way = "Across", looks = ["A03", "A04"] }] }] }
 
 # With 32 waiting the crossing row is drawn and takes four transfers: 36, then a row at 36 is
 # drawn too.
@@ -3454,7 +3450,7 @@ frames = [{ view = [256, 0], others = 32, draws = [
   [{ at = [31, 1], way = "Across", looks = ["A03", "A04"] }],
   [{ at = [20, 1], way = "Across", looks = ["A05"] }],
 ] }]
-after = { queued = 0, frames = [{ shown = [
+after = { frames = [{ drawn = [
   { at = [31, 0], way = "Across", looks = ["A01", "A02"] },
   { at = [20, 1], way = "Across", looks = ["A05"] },
 ] }] }
@@ -3469,7 +3465,7 @@ frames = [{ view = [256, 0], others = 30, draws = [
   [{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }],
   [{ at = [31, 1], way = "Across", looks = ["A03", "A04"] }],
 ] }]
-after = { queued = 0, frames = [{ shown = [{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }] }] }
+after = { frames = [{ drawn = [{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }] }] }
 
 # A row clipped at the left to start at column 15 and run to 16 crosses too: it is kept from
 # 15, and 15 and 16 lie in two of the room's screens.
@@ -3480,7 +3476,7 @@ entries = ["QueueLimits", "LinesInView"]
 frames = [{ view = [256, 0], others = 33, draws = [
   [{ at = [14, 0], way = "Across", looks = ["A01", "A02", "A03"] }],
 ] }]
-after = { queued = 0, frames = [{ shown = [] }] }
+after = { frames = [{ drawn = [] }] }
 
 # A column: drawn with 34 waiting, not with 35.
 [[vector]]
@@ -3491,9 +3487,9 @@ frames = [
   { view = [256, 0], others = 34, draws = [[{ at = [20, 0], way = "Down", looks = ["B01", "B02"] }]] },
   { view = [256, 0], others = 35, draws = [[{ at = [20, 0], way = "Down", looks = ["B03", "B04"] }]] },
 ]
-after = { queued = 0, frames = [
-  { shown = [{ at = [20, 0], way = "Down", looks = ["B01", "B02"] }] },
-  { shown = [] },
+after = { frames = [
+  { drawn = [{ at = [20, 0], way = "Down", looks = ["B01", "B02"] }] },
+  { drawn = [] },
 ] }
 
 # Adjusted: a row's limit of 10. 11 waiting: dropped.
@@ -3506,7 +3502,7 @@ frames = [
   { view = [256, 0], others = 10, draws = [[{ at = [18, 0], way = "Across", looks = ["A01"] }]] },
   { view = [256, 0], others = 11, draws = [[{ at = [18, 0], way = "Across", looks = ["A02"] }]] },
 ]
-after = { queued = 0, frames = [{ shown = [{ at = [18, 0], way = "Across", looks = ["A01"] }] }, { shown = [] }] }
+after = { frames = [{ drawn = [{ at = [18, 0], way = "Across", looks = ["A01"] }] }, { drawn = [] }] }
 
 # Adjusted: a crossing row's limit of 40 and a column's of 50.
 [[vector]]
@@ -3518,10 +3514,20 @@ frames = [{ view = [256, 0], others = 40, draws = [
   [{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }],
   [{ at = [20, 0], way = "Down", looks = ["B01"] }],
 ] }]
-after = { queued = 0, frames = [{ shown = [
+after = { frames = [{ drawn = [
   { at = [31, 0], way = "Across", looks = ["A01", "A02"] },
   { at = [20, 0], way = "Down", looks = ["B01"] },
 ] }] }
+
+# Adjusted: a row's limit of 10 holds for a crossing row too, though its own limit, 32, is
+# higher: with 20 waiting it is dropped.
+[[vector]]
+id = "C-queue-adjusted-row-before-crossing"
+source = "constructed"
+entries = ["QueueLimits"]
+rules = { row = 10 }
+frames = [{ view = [256, 0], others = 20, draws = [[{ at = [31, 0], way = "Across", looks = ["A01", "A02"] }]] }]
+after = { frames = [{ drawn = [] }] }
 
 # --- The draw buffer -------------------------------------------------------------------------
 
@@ -3538,7 +3544,7 @@ frames = [{ view = [256, 0], draws = [
   [{ at = [16, 3], way = "Across", looks = ["D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "D11"] }, { at = [16, 5], way = "Across", looks = ["D12"] }],
   [{ at = [16, 4], way = "Across", looks = ["E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10"] }],
 ] }]
-after = { queued = 0, frames = [{ shown = [
+after = { frames = [{ drawn = [
   { at = [15, 0], way = "Across", looks = ["A01", "A02", "A03", "A04", "A05", "A06", "A07", "A08", "A09", "A10", "A11", "A12", "A13", "A14", "A15", "A16", "A17", "A18"] },
   { at = [15, 1], way = "Across", looks = ["B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08", "B09", "B10", "B11", "B12", "B13", "B14", "B15", "B16", "B17", "B18"] },
   { at = [15, 2], way = "Across", looks = ["C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08", "C09", "C10", "C11", "C12", "C13", "C14", "C15", "C16", "C17", "C18"] },
@@ -3555,9 +3561,9 @@ frames = [
   { view = [256, 0], draws = [[{ at = [18, 0], way = "Across", looks = ["A01", "A02"] }], [{ at = [18, 1], way = "Across", looks = ["A03"] }]] },
   { view = [256, 0], draws = [[{ at = [18, 1], way = "Across", looks = ["A04"] }]] },
 ]
-after = { queued = 0, frames = [
-  { shown = [{ at = [18, 0], way = "Across", looks = ["A01", "A02"] }] },
-  { shown = [{ at = [18, 1], way = "Across", looks = ["A04"] }] },
+after = { frames = [
+  { drawn = [{ at = [18, 0], way = "Across", looks = ["A01", "A02"] }] },
+  { drawn = [{ at = [18, 1], way = "Across", looks = ["A04"] }] },
 ] }
 
 # Adjusted: a buffer of 2 blocks; the kept part counts, not the line's length (a row of 4
@@ -3571,110 +3577,36 @@ frames = [{ view = [256, 0], draws = [
   [{ at = [13, 0], way = "Across", looks = ["A01", "A02", "A03", "A04"] }],
   [{ at = [18, 1], way = "Across", looks = ["A05"] }],
 ] }]
-after = { queued = 0, frames = [{ shown = [{ at = [15, 0], way = "Across", looks = ["A03", "A04"] }] }] }
+after = { frames = [{ drawn = [{ at = [15, 0], way = "Across", looks = ["A03", "A04"] }] }] }
 
-# --- When a drawn line reaches the screen ----------------------------------------------------
+# --- Other parts' draws in the run ----------------------------------------------------------
 
-# A lagged frame shows nothing; its lines wait, counted, and reach the screen at the next
-# frame's end, before that frame's own. The next frame draws nothing, so they keep their looks.
+# Another part's reaction draws at its place among the steps. Frame 1: the first step's row
+# takes 2 blocks; the other part's draw below it takes 60 (62); the next step's row of 3 is
+# dropped (2 left); the last step's row of 2 is drawn (64). Frame 2: 62 transfers before the
+# run; the first row is weighed at 62 and makes 64; the other part's draw adds 6 (70); the
+# next row, at 70, is dropped.
 [[vector]]
-id = "C-lag-waits"
+id = "C-others-draw-in-place-order"
 source = "constructed"
-entries = ["ShownAtTheFramesEnd"]
+entries = ["DrawBuffer", "QueueLimits", "ShownAtTheFramesEnd"]
 frames = [
-  { view = [256, 0], draws = [[{ at = [18, 0], way = "Across", looks = ["A01", "A02"] }]], display = "Lag" },
-  { view = [256, 0] },
-]
-after = { queued = 0, frames = [
-  { shown = [] },
-  { shown = [{ at = [18, 0], way = "Across", looks = ["A01", "A02"] }] },
-] }
-
-# The waiting transfers count against the next frame: 60 and 2 wait; 7 more makes 69, so the
-# next frame's row is dropped.
-[[vector]]
-id = "C-lag-counts"
-source = "constructed"
-entries = ["ShownAtTheFramesEnd", "QueueLimits"]
-frames = [
-  { view = [256, 0], others = 60, draws = [[{ at = [18, 0], way = "Across", looks = ["A01"] }]], display = "Lag" },
-  { view = [256, 0], others = 7, draws = [[{ at = [19, 0], way = "Across", looks = ["A02"] }]] },
-]
-after = { queued = 0, frames = [
-  { shown = [] },
-  { shown = [{ at = [18, 0], way = "Across", looks = ["A01"] }] },
-] }
-
-# Two lagged frames in a row: the queue holds 2, then 4, at the end.
-[[vector]]
-id = "C-lag-twice"
-source = "constructed"
-entries = ["ShownAtTheFramesEnd"]
-frames = [
-  { view = [256, 0], draws = [[{ at = [18, 0], way = "Across", looks = ["A01"] }]], display = "Lag" },
-  { view = [256, 0], draws = [], display = "Lag" },
-  { view = [256, 0], draws = [[{ at = [20, 0], way = "Down", looks = ["B01"] }]], display = "Lag" },
-]
-after = { queued = 4, frames = [{ shown = [] }, { shown = [] }, { shown = [] }] }
-
-# The lagged frame's row reaches the screen through the buffer as the next frame's first draw
-# left it. The buffer held its upper quarters (A01's, A02's), then its lower quarters; the next
-# frame's single block (A03) takes the first place: A03's upper quarters, then its lower ones. So
-# cell 18 shows A03's upper quarters over A01's lower ones, and cell 19 A03's lower quarters over
-# A02's lower ones.
-[[vector]]
-id = "C-lag-takes-later-looks"
-source = "constructed"
-entries = ["LaggedLinesTakeLaterLooks", "ShownAtTheFramesEnd"]
-frames = [
-  { view = [256, 0], draws = [[{ at = [18, 0], way = "Across", looks = ["A01", "A02"] }]], display = "Lag" },
-  { view = [256, 0], draws = [[{ at = [18, 3], way = "Across", looks = ["A03"] }]] },
-]
-after = { queued = 0, frames = [
-  { shown = [] },
-  { shown = [
-    { at = [18, 0], way = "Across", looks = [
-      ["A03.TL", "A03.TR", "A01.BL", "A01.BR"],
-      ["A03.BL", "A03.BR", "A02.BL", "A02.BR"],
-    ] },
-    { at = [18, 3], way = "Across", looks = ["A03"] },
+  { view = [256, 0], draws = [
+    [{ at = [18, 0], way = "Across", looks = ["A01", "A02"] }],
+    { transfers = 2, blocks = 60 },
+    [{ at = [18, 1], way = "Across", looks = ["B01", "B02", "B03"] }],
+    [{ at = [18, 2], way = "Across", looks = ["C01", "C02"] }],
   ] },
-] }
-
-# A paused run leaves the buffer as the lagged frame left it: its row keeps its own looks.
-[[vector]]
-id = "C-lag-then-paused"
-source = "constructed"
-entries = ["LaggedLinesTakeLaterLooks", "ShownAtTheFramesEnd"]
-frames = [
-  { view = [256, 0], draws = [[{ at = [18, 0], way = "Across", looks = ["A01", "A02"] }]], display = "Lag" },
-  { view = [256, 0], paused = true },
-]
-after = { queued = 0, frames = [
-  { shown = [] },
-  { shown = [{ at = [18, 0], way = "Across", looks = ["A01", "A02"] }] },
-] }
-
-# A lagged column holds its quarters on the left side top to bottom, then those on the right; the
-# next frame's single block (A03) covers the first place with its upper quarters, then its lower
-# ones. So cell (20, 0)
-# shows A03's top-left quarter at its top-left and A03's top-right quarter at its bottom-left,
-# and (20, 1) A03's bottom-left and bottom-right quarters there; their right sides stay their own.
-[[vector]]
-id = "C-lag-column-takes-later-looks"
-source = "constructed"
-entries = ["LaggedLinesTakeLaterLooks"]
-frames = [
-  { view = [256, 0], draws = [[{ at = [20, 0], way = "Down", looks = ["B01", "B02"] }]], display = "Lag" },
-  { view = [256, 0], draws = [[{ at = [18, 3], way = "Across", looks = ["A03"] }]] },
-]
-after = { queued = 0, frames = [
-  { shown = [] },
-  { shown = [
-    { at = [20, 0], way = "Down", looks = [
-      ["A03.TL", "B01.TR", "A03.TR", "B01.BR"],
-      ["A03.BL", "B02.TR", "A03.BR", "B02.BR"],
-    ] },
-    { at = [18, 3], way = "Across", looks = ["A03"] },
+  { view = [256, 0], others = 62, draws = [
+    [{ at = [18, 0], way = "Across", looks = ["A03"] }],
+    { transfers = 6, blocks = 1 },
+    [{ at = [18, 1], way = "Across", looks = ["A04"] }],
   ] },
+]
+after = { frames = [
+  { drawn = [
+    { at = [18, 0], way = "Across", looks = ["A01", "A02"] },
+    { at = [18, 2], way = "Across", looks = ["C01", "C02"] },
+  ] },
+  { drawn = [{ at = [18, 0], way = "Across", looks = ["A03"] }] },
 ] }

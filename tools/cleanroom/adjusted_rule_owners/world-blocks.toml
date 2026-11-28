@@ -1,23 +1,23 @@
 # Reviewed ownership of vector-format rule subtrees by Parameter entry.
 # Remove the whole subtree to restore reference semantics at the vector adapter.
 [owners]
-# BombBlocks: docs/behaviours/world-blocks.md:446
+# BombBlocks: docs/behaviours/world-blocks.md:444
 bomb = ["BombBlocks"]
-# CrumbleBlocks: docs/behaviours/world-blocks.md:416; BombsReveal: docs/behaviours/world-blocks.md:524
+# CrumbleBlocks: docs/behaviours/world-blocks.md:414; BombsReveal: docs/behaviours/world-blocks.md:522
 crumble = ["CrumbleBlocks", "BombsReveal"]
-# PowerBombBlocks: docs/behaviours/world-blocks.md:506
+# PowerBombBlocks: docs/behaviours/world-blocks.md:504
 power_bomb = ["PowerBombBlocks"]
-# ShotBlocks: docs/behaviours/world-blocks.md:474
+# ShotBlocks: docs/behaviours/world-blocks.md:472
 shot = ["ShotBlocks"]
-# SpeedBlocks: docs/behaviours/world-blocks.md:433; BombsReveal: docs/behaviours/world-blocks.md:524
+# SpeedBlocks: docs/behaviours/world-blocks.md:431; BombsReveal: docs/behaviours/world-blocks.md:522
 speed = ["SpeedBlocks", "BombsReveal"]
-# SuperMissileBlocks: docs/behaviours/world-blocks.md:489
+# SuperMissileBlocks: docs/behaviours/world-blocks.md:487
 super_missile = ["SuperMissileBlocks"]
-# BlocksMarkedNothing: docs/behaviours/world-blocks.md:560
+# BlocksMarkedNothing: docs/behaviours/world-blocks.md:558
 marked_nothing = ["BlocksMarkedNothing"]
-# QueueLimits: docs/behaviours/world-blocks.md:681
+# QueueLimits: docs/behaviours/world-blocks.md:678
 row = ["QueueLimits"]
 crossing_row = ["QueueLimits"]
 column = ["QueueLimits"]
-# DrawBuffer: docs/behaviours/world-blocks.md:700
+# DrawBuffer: docs/behaviours/world-blocks.md:698
 buffer_blocks = ["DrawBuffer"]
