@@ -68,6 +68,13 @@ observer in the engine, no SNES address literal in `game`, `runtime` or `app`, n
 the engine, and no routine-label names). CI runs the lints in its rust job and the crate rules
 in its rules job.
 
+Two more checks read only what a change adds since its base, in the gate and the rules job.
+[`cargo checks copies BASE`](tools/src/bin/checks/copies.rs) refuses a block of lines added to
+`game`, `runtime`, `data` or `app` that `verify` or `import` holds.
+[`cargo checks literals BASE`](tools/src/bin/checks/literals.rs) refuses a numeric literal added
+to `game`'s production code unless [its baseline](tools/src/bin/checks/literals.toml) lists it.
+The baseline only shrinks. Production behaviour comes from a clean round through the observer.
+
 Cargo checks registry downloads against the checksums in `Cargo.lock`.
 [`deny.toml`](../deny.toml) lists the versions permitted to run a build script.
 [`cargo checks crate-rules`](tools/src/bin/checks/crate_rules.rs) checks that those scripts come
