@@ -1772,11 +1772,11 @@ content = "player-rom-import"
 inputs = "flight-finished-frames"
 expectations = { provider = "pinned-record-cache", fields = ["colour-effects.places"], outputs = ["colour-effects.palette"] }
 checkpoints = true
-limits = ["The seed admits the running navigation light and the palette from the station blackout's record. The flight's scene makes the stop and starts on its own cuts.", "Each cut compares the eight places (effect, samples shown, frames held) and the 256 colours of the palette buffer. Showing the palette is outside this scope."]
+limits = ["The seed admits the running navigation light and the palette from the station blackout's record. The flight's scene makes the stop and starts on its own cuts.", "Each cut compares the eight places (effect, samples shown, frames held) and the 256 colours of the palette buffer. Showing the palette is outside this scope.", "No cut in the scope holds two finished frames; the two-frame rule is checked by vectors only."]
 
 [[case.borrowed]]
 operation = "flight-finished-frames"
-claim = "The record's finished-frame count gives each cut its finished frame or none. The movie alone does not determine the lag cuts."
+claim = "The cut's requested NMI in the record gives the cut one finished frame or none. The movie alone does not determine the lag cuts."
 
 [[case.borrowed]]
 operation = "station-light-at-the-seed"
