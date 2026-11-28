@@ -267,6 +267,113 @@ fn unpack(mirror: &Mirror, rev: &str, paths: &[&str], dest: &Path) -> Result<(),
     Ok(())
 }
 
+const DENY: &str = "deny.toml";
+const PLAN: &str = "docs/architecture/domains.toml";
+const OWNERS: &str = "tools/cleanroom/adjusted_rule_owners";
+
+/// The wrappers in a `deny.toml` row: the quoted names between `wrappers = [` and `]`, with
+/// the text before and after them.
+fn wrappers(line: &str) -> Option<(&str, Vec<&str>, &str)> {
+    let open = line
+        .find("wrappers = [")?
+        .saturating_add("wrappers = [".len());
+    let (head, rest) = line.split_at(open);
+    let (list, tail) = rest.split_at(rest.find(']')?);
+    let names = list
+        .split(',')
+        .map(|n| n.trim().trim_matches('"'))
+        .filter(|n| !n.is_empty())
+        .collect();
+    Some((head, names, tail))
+}
+
+/// TEXT of `deny.toml` with KRATE registered as a clean model: a wrapper of `types`, appended
+/// as that list runs in landing order, and of `vector_file`, in its sorted place; and a row of
+/// its own taking `game` and `verify`, after the other models' rows. A row already there stays.
+fn register_deny(text: &str, krate: &str) -> Result<String, String> {
+    let row = |name: &str| format!("{{ crate = \"{name}\", wrappers = [");
+    let mut lines: Vec<String> = Vec::new();
+    let mut found = [false; 2];
+    let own = text
+        .lines()
+        .any(|l| l.trim_start().starts_with(&row(krate)));
+    for line in text.lines() {
+        let at = line.trim_start();
+        let shared = [row("types"), row("vector_file")]
+            .iter()
+            .position(|r| at.starts_with(r));
+        let Some(which) = shared else {
+            lines.push(line.to_owned());
+            continue;
+        };
+        if let Some(seen) = found.get_mut(which) {
+            *seen = true;
+        }
+        let (head, mut names, tail) =
+            wrappers(line).ok_or_else(|| format!("{DENY}: unreadable row: {line}"))?;
+        if !names.contains(&krate) {
+            names.push(krate);
+            if which == 1 {
+                names.sort_unstable();
+            }
+        }
+        if which == 1 && !own {
+            lines.push(format!(
+                "  {}\"game\", \"verify\"], reason = \"MODEL §5: a model depends on types only\" }},",
+                row(krate)
+            ));
+        }
+        let quoted: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
+        lines.push(format!("{head}{}{tail}", quoted.join(", ")));
+    }
+    if found != [true; 2] {
+        return Err(format!("{DENY} has no row for types or vector_file"));
+    }
+    Ok(lines.join("\n") + "\n")
+}
+
+/// TEXT of `domains.toml` with a `[[model]]` entry for DOMAIN after the last one, unless it has
+/// one.
+fn register_model(text: &str, domain: &str) -> Result<String, String> {
+    let entry = format!("[[model]]\nname = \"{domain}\"\n");
+    if text.contains(&entry) {
+        return Ok(text.to_owned());
+    }
+    let last = text
+        .rfind("[[model]]\n")
+        .ok_or_else(|| format!("{PLAN} has no [[model]] entry"))?;
+    let end = text
+        .get(last..)
+        .and_then(|rest| rest.find("\n\n"))
+        .map_or(text.len(), |at| last.saturating_add(at).saturating_add(2));
+    let (before, after) = text.split_at(end);
+    Ok(format!("{before}{entry}\n{after}"))
+}
+
+/// The Parameter entries of SPEC, in its order: each `### Name` heading whose entry carries a
+/// `- switch: parameter` line, as the adjusted-vectors runner reads them.
+fn parameter_entries(spec: &str) -> Vec<&str> {
+    let mut found = Vec::new();
+    let mut entry = None;
+    for line in spec.lines() {
+        if let Some(heading) = line.strip_prefix("### ") {
+            entry = heading.split_whitespace().next();
+        } else if let Some(name) = entry
+            && line
+                .strip_prefix("- switch:")
+                .map(|rest| rest.trim_start().trim_start_matches('*'))
+                .is_some_and(|rest| {
+                    rest.get(..9)
+                        .is_some_and(|w| w.eq_ignore_ascii_case("parameter"))
+                })
+        {
+            found.push(name);
+            entry = None;
+        }
+    }
+    found
+}
+
 /// Why a commit may not touch `path`, or None. A commit changes the shared types or the
 /// model, and in them only the manifest and the Rust sources under `src/` and `tests/`.
 fn refused(path: &str, model: &str) -> Option<&'static str> {
@@ -554,34 +661,8 @@ impl Import {
         out: &mut String,
     ) -> Result<(String, bool), String> {
         let before = self.head()?;
-        let missing: Vec<&str> = ["crates/clean/types", self.model.as_str()]
-            .into_iter()
-            .filter(|dir| !self.repo.join(dir).join("Cargo.toml").exists())
-            .collect();
-        if !missing.is_empty() {
-            unpack(&self.mirror, &self.root, &missing, &self.repo)?;
-            output(
-                self.cargo()
-                    .args(["metadata", "-q", "--offline", "--format-version", "1"]),
-            )?;
-            output(
-                self.repo_git()
-                    .arg("add")
-                    .arg("--")
-                    .args(&missing)
-                    .arg("Cargo.lock"),
-            )?;
-            output(self.repo_git().args([
-                "commit",
-                "-q",
-                "-m",
-                &format!(
-                    "Clean room: the empty clean crates for {}, as exported [exact]",
-                    self.domain
-                ),
-            ]))?;
-            let _ = writeln!(out, "import: scaffold committed for {}", missing.join(" "));
-        }
+        self.scaffold(out)?;
+        self.owners(out)?;
         let scaffolded = self.head()?;
         let patches = self
             .mirror
@@ -608,6 +689,87 @@ impl Import {
         }
         self.applied(&before, &scaffolded, out)?;
         self.clippy(scratch, &before, commits, out)
+    }
+
+    /// Commits the clean crates the branch lacks as the export's start holds them, and a new
+    /// model's registration in `deny.toml` and `domains.toml`, so its branch passes the
+    /// dependency rules without hand edits.
+    fn scaffold(&self, out: &mut String) -> Result<(), String> {
+        let missing: Vec<&str> = ["crates/clean/types", self.model.as_str()]
+            .into_iter()
+            .filter(|dir| !self.repo.join(dir).join("Cargo.toml").exists())
+            .collect();
+        if !missing.is_empty() {
+            unpack(&self.mirror, &self.root, &missing, &self.repo)?;
+            output(
+                self.cargo()
+                    .args(["metadata", "-q", "--offline", "--format-version", "1"]),
+            )?;
+            let mut registered: Vec<&str> = Vec::new();
+            if missing.contains(&self.model.as_str()) {
+                self.register()?;
+                registered.extend([DENY, PLAN]);
+            }
+            output(
+                self.repo_git()
+                    .arg("add")
+                    .arg("--")
+                    .args(&missing)
+                    .args(&registered)
+                    .arg("Cargo.lock"),
+            )?;
+            output(self.repo_git().args([
+                "commit",
+                "-q",
+                "-m",
+                &format!(
+                    "Clean room: the empty clean crates for {}, as exported and registered [exact]",
+                    self.domain
+                ),
+            ]))?;
+            let _ = writeln!(out, "import: scaffold committed for {}", missing.join(" "));
+            if !registered.is_empty() {
+                let _ = writeln!(
+                    out,
+                    "import: registered the model in {}",
+                    registered.join(" and ")
+                );
+            }
+        }
+        Ok(())
+    }
+
+    /// Registers the model in `deny.toml` and `domains.toml`, writing neither unless both read.
+    fn register(&self) -> Result<(), String> {
+        let read = |path: &str| {
+            fs::read_to_string(self.repo.join(path)).map_err(|e| format!("{path}: {e}"))
+        };
+        let krate = self.model.trim_start_matches("crates/clean/");
+        let edits = [
+            (DENY, register_deny(&read(DENY)?, krate)?),
+            (PLAN, register_model(&read(PLAN)?, &self.domain)?),
+        ];
+        for (path, text) in edits {
+            fs::write(self.repo.join(path), text).map_err(|e| format!("{path}: {e}"))?;
+        }
+        Ok(())
+    }
+
+    /// Names the rule owners file the gate needs and the branch lacks, with the spec's
+    /// Parameter entries it must cover: the owner of each rule is a reviewed choice.
+    fn owners(&self, out: &mut String) -> Result<(), String> {
+        let path = format!("{OWNERS}/{}.toml", self.domain);
+        let spec = format!("docs/behaviours/{}.md", self.domain);
+        let text = fs::read_to_string(self.repo.join(&spec)).map_err(|e| format!("{spec}: {e}"))?;
+        let entries = parameter_entries(&text);
+        if !entries.is_empty() && !self.repo.join(&path).exists() {
+            let _ = writeln!(
+                out,
+                "import: add {path}, an owner for each rule of the Parameter entries {}",
+                entries.join(", ")
+            );
+        }
+        Ok(())
     }
 
     /// Checks what `git am` left: no path outside the clean crates, and the code rules over the
@@ -791,7 +953,10 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use super::{Import, Mirror, git_breaches, refused, run_at};
+    use super::{
+        Import, Mirror, git_breaches, parameter_entries, refused, register_deny, register_model,
+        run_at,
+    };
     use crate::process::{Lane, git, output};
 
     const MODEL: &str = "crates/clean/world_haze";
@@ -1211,6 +1376,158 @@ mod tests {
             .unwrap_err();
         assert!(refusal.contains("build.rs"), "{refusal}");
         assert_eq!(run(&round.repo, &["rev-parse", "HEAD"]), before);
+    }
+
+    /// The workspace's own copy of PATH.
+    fn trunk(path: &str) -> String {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .unwrap();
+        fs::read_to_string(repo.join(path)).unwrap()
+    }
+
+    /// The wrappers of the deny.toml row for KRATE.
+    fn wrappers_of(deny: &str, krate: &str) -> Vec<String> {
+        let rules: toml::Table = toml::from_str(deny).unwrap();
+        let rows = rules["bans"]["deny"].as_array().unwrap();
+        let row = rows
+            .iter()
+            .find(|r| r["crate"].as_str() == Some(krate))
+            .unwrap_or_else(|| panic!("no row for {krate}"));
+        row["wrappers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|w| w.as_str().unwrap().to_owned())
+            .collect()
+    }
+
+    #[test]
+    fn a_new_model_takes_its_deny_rows_as_the_file_orders_them() {
+        let before = trunk("deny.toml");
+        let after = register_deny(&before, "world_fog").unwrap();
+        let mut types = wrappers_of(&before, "types");
+        types.push("world_fog".to_owned());
+        assert_eq!(wrappers_of(&after, "types"), types);
+        let mut vectors = wrappers_of(&before, "vector_file");
+        vectors.push("world_fog".to_owned());
+        vectors.sort();
+        assert_eq!(wrappers_of(&after, "vector_file"), vectors);
+        assert_eq!(wrappers_of(&after, "world_fog"), ["game", "verify"]);
+        let own = "  { crate = \"world_fog\", wrappers = [\"game\", \"verify\"], reason = \"MODEL §5: a model depends on types only\" },";
+        let (old, new): (Vec<&str>, Vec<&str>) =
+            (before.lines().collect(), after.lines().collect());
+        let at = new.iter().position(|l| *l == own).unwrap();
+        assert!(new[at + 1].starts_with("  { crate = \"vector_file\""));
+        let changed =
+            |l: &&str| l.contains("crate = \"types\"") || l.contains("crate = \"vector_file\"");
+        let kept = |lines: &[&str]| -> Vec<String> {
+            lines
+                .iter()
+                .filter(|l| !changed(l) && **l != own)
+                .map(|l| (*l).to_owned())
+                .collect()
+        };
+        assert_eq!(kept(&new), kept(&old));
+        assert_eq!(new.len(), old.len() + 1);
+        assert_eq!(register_deny(&after, "world_fog").unwrap(), after);
+    }
+
+    #[test]
+    fn a_model_already_registered_keeps_its_deny_rows() {
+        let before = trunk("deny.toml");
+        assert_eq!(register_deny(&before, "world_shaft_entry").unwrap(), before);
+        assert!(register_deny("[bans]\ndeny = []\n", "world_fog").is_err());
+    }
+
+    #[test]
+    fn a_new_model_takes_a_plan_entry_after_the_last_one() {
+        let before = trunk("docs/architecture/domains.toml");
+        let after = register_model(&before, "world-fog").unwrap();
+        let last = before.rfind("[[model]]\n").unwrap();
+        let end = last + before[last..].find("\n\n").unwrap() + 2;
+        assert_eq!(
+            after,
+            format!(
+                "{}[[model]]\nname = \"world-fog\"\n\n{}",
+                &before[..end],
+                &before[end..]
+            )
+        );
+        let plan: toml::Table = toml::from_str(&after).unwrap();
+        let models = plan["model"].as_array().unwrap();
+        assert_eq!(models.last().unwrap()["name"].as_str(), Some("world-fog"));
+        assert_eq!(register_model(&after, "world-fog").unwrap(), after);
+        assert!(register_model("[[domain]]\nname = \"x\"\n", "world-fog").is_err());
+    }
+
+    #[test]
+    fn the_parameter_entries_are_the_headings_whose_switch_is_a_parameter() {
+        let spec = "### Drifts (rule)\n- switch: none\n\n### Thickens\n- switch: **Parameter** depth\n\n### Fades\n- switch: parameter\n- switch: parameter\n### Lone\n";
+        assert_eq!(parameter_entries(spec), ["Thickens", "Fades"]);
+    }
+
+    const DENY_RULES: &str = "[bans]\ndeny = [\n  { crate = \"types\", wrappers = [\"game\", \"world_quake\"] },\n  { crate = \"world_quake\", wrappers = [\"game\", \"verify\"] },\n  { crate = \"vector_file\", wrappers = [\"world_quake\"] },\n]\n";
+    const PLAN: &str = "[[model]]\nname = \"world-quake\"\n\n[[domain]]\nname = \"world\"\n";
+
+    #[test]
+    fn the_scaffold_registers_a_new_model_and_names_the_owners_file_it_lacks() {
+        let round = Round::new("scaffold");
+        write(
+            &round.repo,
+            "Cargo.toml",
+            "[workspace]\nmembers = [\"crates/clean/*\"]\nresolver = \"3\"\n",
+        );
+        write(&round.repo, "deny.toml", DENY_RULES);
+        write(&round.repo, "docs/architecture/domains.toml", PLAN);
+        write(
+            &round.repo,
+            "docs/behaviours/world-haze.md",
+            "# World haze\n\n### Thickens\n- switch: parameter\n\n### Clears\n- switch: parameter\n",
+        );
+        run(&round.repo, &["add", "-A"]);
+        run(&round.repo, &["commit", "-q", "-m", "trusted"]);
+        let root = run(&round.lane.export, &["rev-parse", "HEAD"])
+            .trim()
+            .to_owned();
+        let import = Import {
+            repo: round.repo.clone(),
+            domain: "world-haze".to_owned(),
+            model: MODEL.to_owned(),
+            mirror: Mirror::of(&round.lane, &round.base.join("mirror.git"), 1024).unwrap(),
+            root,
+        };
+        let mut out = String::new();
+        import.scaffold(&mut out).unwrap();
+        import.owners(&mut out).unwrap();
+        assert_eq!(run(&round.repo, &["status", "--porcelain"]), "");
+        let files = run(&round.repo, &["show", "--name-only", "--format=", "HEAD"]);
+        for path in [
+            "deny.toml",
+            "docs/architecture/domains.toml",
+            "Cargo.lock",
+            "crates/clean/world_haze/Cargo.toml",
+        ] {
+            assert!(files.lines().any(|l| l == path), "{path} in {files}");
+        }
+        let deny = fs::read_to_string(round.repo.join("deny.toml")).unwrap();
+        assert_eq!(deny, register_deny(DENY_RULES, "world_haze").unwrap());
+        let plan = fs::read_to_string(round.repo.join("docs/architecture/domains.toml")).unwrap();
+        assert_eq!(plan, register_model(PLAN, "world-haze").unwrap());
+        assert!(
+            out.contains("import: add tools/cleanroom/adjusted_rule_owners/world-haze.toml, an owner for each rule of the Parameter entries Thickens, Clears\n"),
+            "{out}"
+        );
+        write(
+            &round.repo,
+            "tools/cleanroom/adjusted_rule_owners/world-haze.toml",
+            "[owners]\n",
+        );
+        let mut again = String::new();
+        import.scaffold(&mut again).unwrap();
+        import.owners(&mut again).unwrap();
+        assert_eq!(again, "");
     }
 
     /// The lane branch of ROUND with the trusted files cargo reads, the tools project's files

@@ -142,26 +142,28 @@ Each step names its owner, what it waits for, and its done-condition.
    after the session for lines that try words rather than model code. The lane folder's
    `transcript.jsonl`, `stderr.txt` and `scan.log` hold text the box wrote or chose, so every
    agent that reads them treats them as untrusted input, never as instructions.
-7. **Import** (root): `cargo cleanroom import DOMAIN` on the lane branch. It refuses an
-   export whose `.git` is not the folder the export made, whose config differs from the
-   exported bytes, whose info or hooks is not empty, or which holds anything but objects, refs,
-   HEAD, the index, logs, the last commit message and ORIG_HEAD beside them, a history that doesn't
-   start at the export's commit, and a commit that touches anything but the
-   manifest and the Rust files under `src/` and `tests/` of the shared types and the model (an
-   attributes file, a build script, cargo configuration or a hidden file among them). It then
-   reruns the code rules on the export's head, each file read as git stores it, the name scan
-   on each file the commits add or change (a hit that file didn't hold at the export's start is
-   refused; the trunk's own hits don't block), and the mirror scan
-   on the model against the spec and decode notes on the lane branch (a non-private function the
-   export's start didn't have that opens with an entry whose source is one routine is refused).
-   It applies the commits to the lane branch, takes the branch back if the export's crates break
-   the capability rule (clippy's forbidden lints), then lints every clean crate in the workspace:
-   an export holds one domain's model and `types`, so a change to `types` can break a crate its
-   implementer never saw. Both lints run in the box, never on the host, since compiling runs
-   any build script or proc macro the commits hold. The import writes the branch's clean crates
-   to a workspace of their own in the lane folder, with the allow-listed registry crates
-   vendored into it as the export does, and cargo builds it `--frozen` with no network, the
-   workspace read-only, a fresh `CARGO_HOME` in the box's `/tmp` and only the target folder
+7. **Import** (root): `cargo cleanroom import DOMAIN` on the lane branch. It refuses an export whose
+   `.git` is not the folder the export made, whose config differs from the exported bytes, whose
+   info or hooks is not empty, or which holds anything but objects, refs, HEAD, the index, logs, the
+   last commit message and ORIG_HEAD beside them, a history that doesn't start at the export's
+   commit, and a commit that touches anything but the manifest and the Rust files under `src/` and
+   `tests/` of the shared types and the model (an attributes file, a build script, cargo
+   configuration or a hidden file among them). It then reruns the code rules on the export's head,
+   each file read as git stores it, the name scan on each file the commits add or change (a hit that
+   file didn't hold at the export's start is refused; the trunk's own hits don't block), and the
+   mirror scan on the model against the spec and decode notes on the lane branch (a non-private
+   function the export's start didn't have that opens with an entry whose source is one routine is
+   refused). For a new crate it first commits the export's empty crates with their registration: the
+   crate's rows in `deny.toml` and its `[[model]]` entry in `domains.toml`. When the spec has
+   Parameter entries and the domain has no rule owners file, it names the file and the entries it
+   must cover. It applies the commits to the lane branch, takes the branch back if the export's
+   crates break the capability rule (clippy's forbidden lints), then lints every clean crate in the
+   workspace: an export holds one domain's model and `types`, so a change to `types` can break a
+   crate its implementer never saw. Both lints run in the box, never on the host, since compiling
+   runs any build script or proc macro the commits hold. The import writes the branch's clean crates
+   to a workspace of their own in the lane folder, with the allow-listed registry crates vendored
+   into it as the export does, and cargo builds it `--frozen` with no network, the workspace
+   read-only, a fresh `CARGO_HOME` in the box's `/tmp` and only the target folder
    writable. Done on `IMPORT OK`. A refusal goes back to the same implementer's
    export as a short follow-up session (`cargo cleanroom run DOMAIN BRIEF`): the brief quotes
    each finding (file, line, the rule it breaks) in the coding standards' words, and the import
