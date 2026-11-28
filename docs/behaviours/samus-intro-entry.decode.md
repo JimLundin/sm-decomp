@@ -8,7 +8,7 @@ Companion to [Samus at the start of the intro](samus-intro-entry.md).
 | --- | --- | --- |
 | SamusEntersTheIntro, new file | File select's new-file path at $81:B2CB. See [file select](screens-file-select.decode.md) and [run progress](run-progress.md). | Energy/capacity $09C2/$09C4, missiles/capacity $09C6/$09C8, other supply words $09CA..09D0, $09D4/$09D6, items and beams $09A2..09A8. |
 | SamusEntersTheIntro, setup | $8B:A395 calls $91:E00D before its first long load. $91:E01F clears actor fields, $E111..E11C installs the normal vertical acceleration and $E164..E167 remembers the file's current health. $8B:A3B0..A3B6 lends the missiles. $8B:BC08 keeps the player's bindings and selects the default map. | Selection $09D2 and auto-cancel $0A04. Live setup marker $0A44 and previous energy $0A12. Current/prior/older pose and their facing and movement mirrors $0A1C..0A26. Centre, previous centre and radius $0AF6..0B00 and $0B10..0B16. Vertical acceleration $0B32/$0B34, velocity $0B2C/$0B2E. Protection and knockback $18A8/$18AA. Clip hold/step $0A94/$0A96. Shot cooldown/count $0CCC/$0CCE. |
-| SamusEntersTheIntro, fresh actor | $91:E01F clears $0A02..0E0B, so every movement memory, the energy fraction, the pending loss, the warning, the shot slots with their retained fractions, the count and cooldown start at zero. The cleared knockback direction reads as left in movement's type, the cleared run direction as following the pad, and a zero horizontal speed as pointing right. $91:E12F..E13E sets the current, prior and older pose to 0, standing facing the screen. $91:E147..E150 clears the selection, auto-cancel, protection and knockback timers. | Movement fields per [samus-movement's State](samus-movement.decode.md#state): horizontal speed $0B46.0B48 with $0B4A, dash $0B42.0B44, vertical speed $0B2C..0B36, bounces $0B20, dashing $0B3C, jump held $0AF4. Health per [samus-health](samus-health.decode.md). Shot slots per [weapons-projectiles](weapons-projectiles.decode.md). |
+| SamusEntersTheIntro, fresh actor | $91:E01F clears $0A02..0E0B, so every movement memory, the energy fraction, the pending loss, the warning, the shot slots with their retained fractions, the count and cooldown start at zero. The cleared knockback direction reads as left in movement's type, the cleared run direction as following the pad, and a zero horizontal speed as pointing right; the spec states both sides (C-fresh-motion), worked from this clear. $91:E12F..E13E sets the current, prior and older pose to 0, standing facing the screen. $91:E147..E150 clears the selection, auto-cancel, protection and knockback timers. | Movement fields per [samus-movement's State](samus-movement.decode.md#state): horizontal speed $0B46.0B48 with $0B4A, dash $0B42.0B44, vertical speed $0B2C..0B36, bounces $0B20, dashing $0B3C, jump held $0AF4. Health per [samus-health](samus-health.decode.md). Shot slots per [weapons-projectiles](weapons-projectiles.decode.md). |
 | IntroLendsHerEquipment, lend | $8B:A3B0..A3B6 sets the missile capacity and count to 900. $8B:A3C2 calls $8B:BC08, which keeps the seven customisable bindings ($BC20..BC47) and writes the default map ($BC4A..BC71). | Count/capacity $09C6/$09C8, bindings $09B2..09BE, kept bindings $0D82..0D8E. |
 | IntroLendsHerEquipment, return | $8B:B769 calls $8B:BC75, which copies the kept bindings back. $8B:B76C..B76F set the capacity and count to 0, whatever the file held before the lend. The same routine hands on to the flight. | Same words. |
 | SamusEntersTheIntro and IntroLendsHerEquipment, controls | $8B:BC08..BC74 sets the directions and keeps the seven customisable buttons before replacing them. | $09AA..09BE and $0D82..0D8E. Up/Down/Left/Right are the respective directions, Shoot X ($0040), Jump A ($0080), Run B ($8000), Cancel Y ($4000), Select Select ($2000), Aim down L ($0020), Aim up R ($0010). Menu settings such as moonwalk ($09E4) keep their own values. |
@@ -39,8 +39,11 @@ The code this round replaces is in `crates/game/src/production/played/`:
   IntroLendsHerEquipment parameter.
 - `front_end/intro_actor.rs` `Actors::equip`: the lend creates the actor when there is none
   and the return, with an actor, writes the missiles; both write the map and the capacity.
-  The model's lend and return arms replace it. `screens_intro::Equipment` stays the event
-  type: its amounts are screens-intro's, and its `ButtonSetting` says which map.
+  The model's lend and return arms replace it. The model takes its own equipment change
+  (count, capacity, which map) and has no dependency on `screens_intro`. The integrator
+  converts `screens_intro::Equipment` into it field for field: `missiles`,
+  `missile_capacity`, and `ButtonSetting::Default` or `PlayersOwn` to the default or the
+  player's own map.
 
 The carry's `demo` pad leaves this domain. screens-playback's DemoReceivesScene already makes
 the pad neutral at each scene start, and world-intro-rooms' queued delta removes the pad from
@@ -102,7 +105,7 @@ capacity and cannon readiness to the existing 15-field room comparison.
 | Opening setup and hidden carry, movie 569 to 2,218 | 1,650 of 1,650, including 146 unfinished cuts | 0 of 1,650 |
 | Fight setup and first turn, movie 2,219 and 2,220 | 2 of 2, 17 fields each | 0 of 2 |
 | Return and the flight after it, movie 7,512 to 8,314 | 803 of 803, 10 fields each | 0 of 803 |
-| Recorded, constructed and adjusted vectors | 12 of 12 | |
+| Recorded, constructed and adjusted vectors | 13 of 13 | |
 
 Delaying setup until the opening frame finishes, omitting capacity, and initializing
 her standing all fail at cut 569. Advancing the clip or cannon while hidden fails at
