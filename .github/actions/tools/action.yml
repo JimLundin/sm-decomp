@@ -15,7 +15,7 @@ runs:
         git -C "$RUNNER_TEMP/standards" checkout -q FETCH_HEAD
         grep -v '^#' "$RUNNER_TEMP/standards/tools.env" >>"$GITHUB_ENV"
         echo "STANDARDS=$RUNNER_TEMP/standards" >>"$GITHUB_ENV"
-    - uses: astral-sh/setup-uv@v6
+    - uses: astral-sh/setup-uv@v7
       with:
         version: ${{ env.UV }}
         python-version: ${{ env.PYTHON }}

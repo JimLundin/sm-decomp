@@ -18,7 +18,7 @@ runs:
       run: uv run --project tools --locked mtimes record
     - name: Save the cargo registry and the build
       if: github.ref == 'refs/heads/main' && !github.event.inputs.target
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@v6
       with:
         path: |
           ~/.cargo/registry
