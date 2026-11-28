@@ -7,6 +7,7 @@ import pytest
 from ordered import FrozenList
 
 from sm_tools.faults.core.check_mutants import (
+    BuildError,
     Fault,
     Replay,
     receipt,
@@ -14,7 +15,11 @@ from sm_tools.faults.core.check_mutants import (
     require_unique_anchor,
     rule_coverage,
 )
-from sm_tools.faults.core.selectable_faults import Replacement, instrument_file
+from sm_tools.faults.core.selectable_faults import (
+    Replacement,
+    instrument_file,
+    named_error,
+)
 from sm_tools.faults.shell import check_mutants
 from sm_tools.faults.shell.check_mutants import (
     Build,
@@ -105,7 +110,10 @@ def test_refuses_edits_outside_a_body_and_overlapping_nested_functions() -> (
         with pytest.raises(ValueError, match=refusal):
             _ = instrument(source, variants, callers)
     nested = instrument(source, (change(source, 1, "{ 2 }", "{ 4 }"),), ())
-    guarded = b"fn inner() -> u8 { match ::gamma_rt::active() { 1 => { 4 }, _ => { 2 } } }"
+    guarded = (
+        b"fn inner() -> u8 { match ::gamma_rt::active() {"
+        b" /* fault 1 */ 1 => { 4 }, /* original */ _ => { 2 } } }"
+    )
     assert nested == source.replace(
         b"const fn inner() -> u8 { 2 }", b" " + guarded
     )
@@ -274,3 +282,31 @@ def test_parallel_faults_report_each_verdict_whole_in_manifest_order(
         *restored,
         f"RECEIPTS crash {digest} {crash} {digest}",
     )
+
+
+def test_a_build_error_names_the_fault_whose_arm_it_is_in() -> None:
+    source = b"fn kept() -> u8 { 1 }\nfn played() -> u8 { 2 + 3 }\nfn after() -> u8 { 4 }\n"
+    variants = (
+        change(source, 1, "2 + 3", "2 - 3"),
+        change(source, 2, "2 + 3", "2 * 3"),
+    )
+    built = instrument(source, variants, ())
+    faults = (
+        Fault("first", "test", "test.rs", "2 + 3", "2 - 3", "case"),
+        Fault("second", "test", "test.rs", "2 + 3", "2 * 3", "case"),
+    )
+    sources = {"test.rs": built}
+
+    def named(at: bytes) -> str:
+        error = BuildError("invented", "test.rs", built.index(at), 2)
+        return named_error(error, sources, faults)
+
+    assert (
+        named(b"2 - 3") == "fault first does not compile: invented (test.rs:2)"
+    )
+    assert (
+        named(b"2 * 3") == "fault second does not compile: invented (test.rs:2)"
+    )
+    for outside in (b"2 + 3", b"{ 4 }", b"{ 1 }"):
+        assert named(outside) == "error: invented (test.rs:2)", outside
+    assert named_error(BuildError("bare"), sources, faults) == "error: bare"

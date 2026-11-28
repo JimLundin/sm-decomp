@@ -355,10 +355,44 @@ def json_rows(output: str) -> FrozenList[Mapping[str, object]]:
     return FrozenList(row for row in decoded if is_table(row))
 
 
-def build_errors(output: str) -> FrozenList[str]:
+@dataclass(frozen=True, slots=True)
+class BuildError:
+    message: str
+    file: str | None = None
+    start: int | None = None
+    line: int | None = None
+
+
+def primary_span(message: Mapping[str, object]) -> Mapping[str, object]:
+    spans = message.get("spans")
+    listed = cast("list[object]", spans) if isinstance(spans, list) else []
+    found = (
+        span
+        for span in listed
+        if is_table(span) and span.get("is_primary") is True
+    )
+    return next(found, FrozenOrderedDict[str, object]())
+
+
+def build_error(message: Mapping[str, object]) -> BuildError:
+    span = primary_span(message)
+    file, start, line = (
+        span.get("file_name"),
+        span.get("byte_start"),
+        span.get("line_start"),
+    )
+    return BuildError(
+        str(message.get("message")),
+        file if isinstance(file, str) else None,
+        start if isinstance(start, int) else None,
+        line if isinstance(line, int) else None,
+    )
+
+
+def build_errors(output: str) -> FrozenList[BuildError]:
     messages = FrozenList(row.get("message") for row in json_rows(output))
     return FrozenList(
-        str(message.get("message"))
+        build_error(message)
         for message in messages
         if is_table(message) and message.get("level") == "error"
     )

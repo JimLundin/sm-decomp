@@ -21,6 +21,7 @@ from sm_tools.lane.core.gate import (
     NO_DENY,
     NOT_RUN,
     OWNERS,
+    SELECTABLE,
     STANDARDS_URL,
     USAGE,
     Changed,
@@ -252,6 +253,7 @@ def changed(base: str) -> Changed:
         rust=group["rust"],
         python=group["python"],
         faults=changed_since(base, FAULTS),
+        selectable=changed_since(base, SELECTABLE),
         owners=changed_since(base, OWNERS),
         domains=changed_domains(base),
     )

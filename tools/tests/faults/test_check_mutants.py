@@ -264,6 +264,39 @@ def test_cargo_reported_artifact_is_required_and_respects_its_location(
     assert found == executable.resolve()
 
 
+def test_a_failed_build_names_the_fault_each_error_is_in(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source = b"fn f() { match ::gamma_rt::active() { /* fault 1 */ 1 => { x }, /* original */ _ => { y } } }"
+    write(tmp_path / "src/lib.rs", source.decode())
+    error = {
+        "reason": "compiler-message",
+        "message": {
+            "level": "error",
+            "message": "cannot find value `x` in this scope",
+            "spans": [
+                {
+                    "file_name": "src/lib.rs",
+                    "byte_start": source.index(b"x"),
+                    "line_start": 1,
+                    "is_primary": True,
+                }
+            ],
+        },
+    }
+    warning = {"reason": "compiler-message", "message": {"level": "warning"}}
+    finishing(monkeypatch, 101, (warning, error))
+    fault = Fault("sample", "audio", "src/lib.rs", "y", "x", "audio/case")
+    with pytest.raises(process.CommandError):
+        _ = build_executable(
+            tmp_path, target=tmp_path / "build", faults=(fault,)
+        )
+    named = "fault sample does not compile: cannot find value `x` in this scope"
+    assert capsys.readouterr().err.splitlines() == [f"{named} (src/lib.rs:1)"]
+
+
 def test_frozen_inputs_preserve_dirty_missing_and_untracked_file_states(
     tmp_path: Path,
 ) -> None:

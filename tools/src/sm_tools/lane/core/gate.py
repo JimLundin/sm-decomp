@@ -15,7 +15,9 @@ rules are formatting, the dependency, crate and clean-room rules, the copy and l
 links and the README; rust is clippy and the workspace tests; python is the standards' Python
 commit tier on the tools and their tests. Beside CI it runs the mechanical review findings of
 prereview, and when the branch changes their subject, the planted faults' manifest, the adjusted
-vectors' rule owners and each changed domain's adjusted vectors.
+vectors' rule owners and each changed domain's adjusted vectors. When the branch changes the crates
+the faults patch, the build files or the manifest, it builds the whole selectable fault set
+(`check-mutants build`) in place of the manifest validation, naming each fault that doesn't compile.
 
 A pass with nothing uncommitted records its key: the tree, the base's tree, and what the checks
 ran with. A later gate of the same key says whose pass it reuses and runs only the review findings,
@@ -32,7 +34,8 @@ SM_RUST_BIN (the toolchain's bin), SM_GATE_PASSED (where passes are recorded), S
 standards checkout; by default one at the rev tools/pyproject.toml pins, fetched as CI does)."""
 
 CLEAN = "tools/cleanroom"
-CHECK_MUTANTS = FrozenList(("check-mutants", "validate"))
+CHECK_MUTANTS = "check-mutants"
+FAULT_FINDING = r"^(fault \S+ does not compile: |error: |[\w.]+Error: )"
 CLEAN_SOURCE = "tools/src/sm_tools/cleanroom"
 ADJUSTED_VECTORS_RUN = "adjusted-vectors-run"
 ADJUSTED_SOURCES = FrozenList(
@@ -57,6 +60,17 @@ FAULTS = FrozenList((
     "crates/verify/src/replay/played.rs",
     "scenarios/replay/index.toml",
     "scenarios/replay/baseline.toml",
+))
+SELECTABLE = FrozenList((
+    "tools/mutants.toml",
+    "tools/src/sm_tools/faults",
+    "crates",
+    ":(exclude)crates/app",
+    ":(exclude)crates/vector_file",
+    "Cargo.toml",
+    "Cargo.lock",
+    "rust-toolchain.toml",
+    ".cargo",
 ))
 OWNERS = FrozenList((
     f"{CLEAN}/adjusted_rule_owners",
@@ -134,6 +148,7 @@ class Changed:
     rust: bool
     python: bool
     faults: bool
+    selectable: bool
     owners: bool
     domains: FrozenList[str]
 
@@ -448,11 +463,12 @@ def python(tools: Tools, standards: PurePath) -> FrozenList[Check]:
 
 
 def extra(tools: Tools, changed: Changed) -> FrozenList[Check]:
+    checked = "build" if changed.selectable else "validate"
     faults = Check(
         "faults",
-        f"FAULTS FAIL: {' '.join(CHECK_MUTANTS)}",
-        commands(tool_command(tools.python, *CHECK_MUTANTS)),
-        "last",
+        f"FAULTS FAIL: {CHECK_MUTANTS} {checked}",
+        commands(tool_command(tools.python, CHECK_MUTANTS, checked)),
+        Matching(FAULT_FINDING),
     )
     owners = Check(
         "owners",
@@ -476,7 +492,7 @@ def extra(tools: Tools, changed: Changed) -> FrozenList[Check]:
     return FrozenList(
         check
         for check, wanted in (
-            (faults, changed.faults),
+            (faults, changed.faults or changed.selectable),
             (owners, changed.owners),
             (adjusted, bool(changed.domains)),
         )
@@ -501,7 +517,8 @@ def skipped(changed: Changed) -> FrozenList[str]:
         for name, ran in (
             ("RUST", changed.rust),
             ("PYTHON", changed.python),
-            ("FAULTS", changed.faults),
+            ("FAULTS", changed.faults or changed.selectable),
+            ("FAULT BUILD", changed.selectable),
             ("OWNERS", changed.owners),
             ("ADJUSTED", bool(changed.domains)),
         )
