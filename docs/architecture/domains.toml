@@ -107,6 +107,9 @@ name = "screens-options"
 [[model]]
 name = "save-files"
 
+[[model]]
+name = "world-intro-rooms"
+
 # Wave 0
 
 [[domain]]

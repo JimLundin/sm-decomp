@@ -1235,7 +1235,7 @@ kind = "scoped"
 row = "any-intro-0568"
 start = { source = "cache-cut", frame = 1650 }
 end = { cut_inclusive = 1652 }
-rules = ["world-intro-rooms/ShowIntroRoom"]
+rules = ["world-intro-rooms/ShowIntroRoom", "world-intro-rooms/PlaceSamusInIntroRoom"]
 profile = "reference"
 responsibilities = ["intro-rooms"]
 content = "player-rom-import"
@@ -1267,7 +1267,7 @@ kind = "scoped"
 row = "any-intro-2219"
 start = { source = "cache-cut", frame = 1297 }
 end = { cut_inclusive = 1299 }
-rules = ["world-intro-rooms/ShowIntroRoom"]
+rules = ["world-intro-rooms/ShowIntroRoom", "world-intro-rooms/PlaceSamusInIntroRoom"]
 profile = "reference"
 responsibilities = ["intro-rooms"]
 content = "player-rom-import"

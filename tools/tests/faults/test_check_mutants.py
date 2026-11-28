@@ -11,6 +11,7 @@ from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from sm_tools.faults.core.check_mutants import (
     MANIFEST,
     PLAYED_RUNNER,
+    PRODUCTION_ROOM_CATALOGUES,
     Fault,
     Manifest,
     Replay,
@@ -59,7 +60,7 @@ def test_rule_inventory_includes_entries_without_a_fault_or_case(
         tmp_path / "docs/architecture/domains.toml",
         '[[model]]\nname = "world-blocks"\n',
     )
-    for domain in ("world-intro-rooms", "world-shaft-entry"):
+    for domain in PRODUCTION_ROOM_CATALOGUES:
         write(specs / f"{domain}.md", "")
     write(specs / "uncatalogued.md", "### FutureRule\n")
     write(
@@ -489,7 +490,7 @@ def fabricated_repository(root: Path) -> None:
         '[[case]]\nid = "audio/example"\nexpected = { status = "pass" }\n',
     )
     write(root / "docs/architecture/domains.toml", "model = []\n")
-    for domain in ("world-intro-rooms", "world-shaft-entry"):
+    for domain in PRODUCTION_ROOM_CATALOGUES:
         write(root / "docs/behaviours" / f"{domain}.md", "")
 
 
