@@ -29,6 +29,8 @@ on:
 
 permissions:
   contents: read
+  # cargo-save deletes a cache family's older caches on main.
+  actions: write
 
 # A new commit replaces its pull request's run; every other run finishes, so main keeps its cache saves.
 concurrency:
