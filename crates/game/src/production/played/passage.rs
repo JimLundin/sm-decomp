@@ -31,7 +31,7 @@ pub struct Room {
     pub entry: shaft_entry::State,
     /// The room's blocks and the boxes of its solid actors other than the Ceres doors.
     pub geometry: crate::production::world::MovementWorld,
-    /// Its screens, size, scrollers and the camera's lead.
+    /// Its screens, size and scrollers.
     pub camera: CameraInputs,
 }
 

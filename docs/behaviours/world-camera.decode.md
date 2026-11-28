@@ -252,8 +252,8 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
 - **Held frames** (`HeldFrames`). A held frame is one samus-movement's step doesn't run (root,
   2026-11-28): state handler `0A42` = `$90:E8CD`. The elevator's ride (`0A42` = `$90:E713` with
   `0A44` = `$90:E8EC`) runs her movement handler and is samus-movement's `RidingTheElevator`,
-  so it is not held. `tools/held.py` and `tools/heldrows.py` (in
-  `$TEMP/collab/world-camera-1022-notes`) count, over every cached row:
+  so it is not held. `$TEMP/collab/world-camera-1022-notes/tools/held.py` and its
+  `$TEMP/collab/world-camera-1022-notes/tools/heldrows.py` count, over every cached row:
   - held: 814 frames over 5 rows (`any-ceres-arrival` 1, `any-zebes-arrival` 1,
     `chain-0012-91F8` 610, `chain-any-0001-DF45` 101, `samus-input-poses` 101); her position
     changes on 462 (the pad lowers her) and the camera on 305;
@@ -261,9 +261,10 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
     changes on 904 and the camera on 684.
 
   On every one of both `0B36` = 0, `0A52` = 0, `0B4A` = 0 and the movement type is 0
-  (standing). `tools/heldstand.py` checks the rule on the held frames: on 811 with a frame of
-  play before them, the rise, the push, the skid, the movement type and the pose stand as that
-  frame left them, 0 changed. The scroll reads those words as they stand, so the spec states
+  (standing). `$TEMP/collab/world-camera-1022-notes/tools/heldstand.py` checks the rule on
+  the held frames: on 811 with a frame of play before them, the rise, the push, the skid,
+  the movement type and the pose stand as that frame left them, 0 changed. The scroll reads
+  those words as they stand, so the spec states
   that rule (root, 2026-11-28): the camera reads going backwards and rising as her motion last
   left them, which it remembers. A hold in mid-air would keep the rise; the standing values are
   the evidence, not the rule. C-held-recorded is `chain-0012-91F8`:2, whose camera y follows
@@ -285,8 +286,8 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
 - **Per frame over the records, amended.** `rows/rows.py 1022` (in
   `$TEMP/collab/world-camera-1022-notes`, the camera-edge runner with `GoingBackwards` and
   `HeldFrames` added, held at `$90:E8CD` only) agrees on the camera at 22,493 of 22,502
-  eligible frames, 809 of them held, as the landed rule does (the same 9 frames miss under both); the
-  do-nothing model agrees at 8,523.
+  eligible frames, 809 of them held, as the landed rule does (the same 9 frames miss under
+  both); the do-nothing model agrees at 8,523.
 - **The lead goes back to `Ahead` with each room** (`TheLeadSetting`). `$88:82C1` clears `0941`
   among the new room's effects; game did the same in `room_loading.rs` `built` (`lead:
   Lead::Ahead`). No cached row sets a lead other than `Ahead`.
