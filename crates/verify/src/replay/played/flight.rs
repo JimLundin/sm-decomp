@@ -31,7 +31,7 @@ use types::flight::{Drifter, FlightStage, MusicRequest, Scene, State, TypedLette
 /// The streams outside the comparison and their owners.
 pub const MASKED: &[&str] = &[
     "CGRAM: the flight's colours as the setup loads them at cut 32 (T1), and the colours that cycle from the turn on (R4)",
-    "initial undrawn low OAM lanes, before the drifting objects fill the table (E1)",
+    "before the turn, the low OAM lanes past those the frame drew, which keep what earlier frames left (E1)",
     "VRAM's mode 7 tilemap and tiles, with the picture's swap at the turn (E4)",
     "the BG1 tilemap but for the letters the label types: its emptying at the station, and each letter's palette, priority and flips (E2)",
     "the PPU mirrors the stages write: the layers and colour math at the turn, the layers, mode and bases at the station (E4)",
@@ -138,6 +138,10 @@ const VORTEX_LOOKS: [(u16, VortexLook); 2] =
 /// within 80h of it either way, unsigned below 1FFh.
 const ROW_TEST_SHIFT: u16 = 0x80;
 const ROW_TEST_LIMIT: u16 = 0x1ff;
+
+/// The bank of the flight's spritemaps, and the most entries the sprite table holds.
+const SPRITEMAP_BANK: u8 = 0x8c;
+const OAM_LANES: usize = 128;
 
 /// The label's layer: its tilemap in VRAM, 32 by 32 words.
 const LABEL_LAYER: core::ops::Range<usize> = 0x5c00..0x6000;
@@ -309,6 +313,7 @@ impl Continuation {
             label_steps: 0,
             video: video.unwrap_or_else(|| RoomVideo::default().video),
             pictures,
+            image,
         };
         let mut held: u64 = 0;
         let mut began = previous.clone();
@@ -398,6 +403,7 @@ struct Run {
     label_steps: u64,
     video: Box<Video>,
     pictures: data::assets::flight::SpritePictures,
+    image: Rom,
 }
 
 impl Run {
@@ -445,6 +451,9 @@ impl Run {
             }
             flight::Stage::Arrival(_) => true,
         };
+        if !oam_settled && report.is_some() && super::finished(current) {
+            self.drawn_lanes_compared(current, cut)?;
+        }
         if oam_settled {
             let physical = crate::replay::landing_site::oam(current).map_err(at)?;
             if self.video.memory.oam != physical {
@@ -488,6 +497,34 @@ impl Run {
             | CompareFault::DuplicateField(_)
             | CompareFault::MissingActual(_) => data_failure(Some(cut), "played flight comparison"),
         })
+    }
+
+    /// Before the turn, the lanes the frame drew: the pieces of the spritemaps the record's
+    /// drawn slots name, read from the ROM, up to the table's size. Each one's low entry and
+    /// high-table bits are compared. The lanes past them keep what
+    /// earlier frames left (`MASKED`).
+    fn drawn_lanes_compared(&self, current: &FrameRecord, cut: u64) -> Result<(), Outcome> {
+        let at = |outcome| super::at(cut, outcome);
+        let lanes = drawn_lanes(&current.wram, &self.image).map_err(at)?;
+        let physical = crate::replay::landing_site::oam(current).map_err(at)?;
+        let played = &self.video.memory.oam;
+        let differs = (0..lanes).any(|lane| {
+            let high = |oam: &game::state::video::Oam| {
+                oam.high.get(lane / 4).map(|byte| {
+                    byte.checked_shr(u32::try_from((lane % 4).wrapping_mul(2)).unwrap_or(0))
+                        .unwrap_or(0)
+                        & 0b11
+                })
+            };
+            physical.low.get(lane) != played.low.get(lane) || high(&physical) != high(played)
+        });
+        if differs || lanes > played.low.len() {
+            return Err(Outcome::Difference {
+                cut,
+                field: "flight.physical-oam.drawn".into(),
+            });
+        }
+        Ok(())
     }
 
     fn compared(
@@ -985,14 +1022,8 @@ fn sprites(wram: &[u8], turned: bool) -> Result<Sprites, Outcome> {
     // The drawing routine draws the slots from the highest down, each with a spritemap whose Y
     // origin passes its row test.
     let mut drawn = Vec::new();
-    for at in (0..SLOTS).rev() {
-        if slot(SPRITE_MAP, at)? == 0 {
-            continue;
-        }
+    for at in drawn_slots(wram)? {
         let y = slot(SPRITE_Y, at)?;
-        if y >> 8 != 0 && y.wrapping_add(ROW_TEST_SHIFT) >= ROW_TEST_LIMIT {
-            continue;
-        }
         let code = match (turned, at) {
             (false, STARS_SLOT) => kind(Appearance::RushingStars),
             (true, VORTEX_SLOT) => match vortex {
@@ -1022,6 +1053,46 @@ fn sprites(wram: &[u8], turned: bool) -> Result<Sprites, Outcome> {
         others,
         drawn,
     })
+}
+
+/// The record's drawn slots: those with a spritemap, highest first, whose Y origin passes the
+/// drawing routine's row test.
+fn drawn_slots(wram: &[u8]) -> Result<Vec<usize>, Outcome> {
+    let mut drawn = Vec::new();
+    for at in (0..SLOTS).rev() {
+        if slot_word(wram, SPRITE_MAP, at)? == 0 {
+            continue;
+        }
+        let y = slot_word(wram, SPRITE_Y, at)?;
+        if y >> 8 != 0 && y.wrapping_add(ROW_TEST_SHIFT) >= ROW_TEST_LIMIT {
+            continue;
+        }
+        drawn.push(at);
+    }
+    Ok(drawn)
+}
+
+/// The lanes the record's frame drew: its drawn slots' spritemaps' pieces, up to the table's size.
+fn drawn_lanes(wram: &[u8], image: &Rom) -> Result<usize, Outcome> {
+    let mut lanes: usize = 0;
+    for at in drawn_slots(wram)? {
+        let pointer = slot_word(wram, SPRITE_MAP, at)?;
+        let map = data::spritemap::Spritemap::load(
+            image.lorom(),
+            data::rom::RomAddress::new(SPRITEMAP_BANK, pointer),
+        )
+        .map_err(|_| data_failure(None, "played flight spritemap"))?;
+        lanes = lanes.saturating_add(map.entries.len());
+    }
+    Ok(lanes.min(OAM_LANES))
+}
+
+/// A slot's word in one of the cinematic sprite objects' tables.
+fn slot_word(wram: &[u8], table: usize, slot: usize) -> Result<u16, Outcome> {
+    wram.get(table..)
+        .and_then(|words| words.as_chunks::<2>().0.get(slot))
+        .map(|bytes| u16::from_le_bytes(*bytes))
+        .ok_or_else(|| data_failure(None, "played flight sprites"))
 }
 
 /// The letters the record's label layer shows anew: each word that changed to a letter of the
