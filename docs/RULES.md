@@ -65,7 +65,8 @@ ROM-derived bytes never go in commits or logs ([ORACLE §7](ORACLE.md#7-data-the
 
 ## The shape of the code
 
-7. `model` decides, `exact` encodes, production orders; intents between them
+7. Models decide what the player sees or hears and when, including frame, actor and draw order;
+   `exact` encodes byte layout; game carries out what a spec defines; intents between them
    ([MODEL §2](architecture/MODEL.md#2-layers)).
 8. Every behaviour is a catalogue entry; switches stay Fixed until a use asks
    ([MODEL §3](architecture/MODEL.md#3-behaviours-are-named-catalogued-and-switchable)).

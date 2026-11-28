@@ -18,7 +18,10 @@ model needs a change, report it as a finding for the next round.
    or an independently observed scoped input, and every output to its consumer or declared limit.
 2. **Wire production.** Add the actual clean entry to `game::production`. The engine holds the
    complete clean State; adapters supply traits and publish complete outputs. Validate before
-   committing State and outputs together. Missing required behaviour returns typed Unsupported.
+   committing State and outputs together. Write only wiring, which steps the model, converts types
+   and plumbs I/O. Write it from the spec and the model's interface, and leave the code in
+   `verify` and `import` where it is. An order, wait, count, colour row or draw order the model
+   doesn't give is a spec gap. Return typed Unsupported and report the gap to the root.
 3. **Index witnesses.** Add short cases in `scenarios/replay/index.toml` and independent observation
    providers under `crates/verify/src/replay`. The common runner advances production from one seed;
    expected observations never become inputs or later seeds. State the rules, comparison fields,
@@ -34,6 +37,8 @@ model needs a change, report it as a finding for the next round.
    the reviewed baseline; approval of changed requirements is separate from generating them.
 5. **Remove replaced execution.** Delete redundant owners, State copies, fallbacks and tests in
    the same change. Retain independently useful content, codecs and exact encoding by responsibility.
+   Exact encoding is byte layout in the console's memory; an order, overflow or drop is behaviour,
+   so report it as a finding for a round.
 6. **Register and validate.** Update the report's model/provider mapping, run the source gate and
    complete indexed replay baseline as [lane](../lane/SKILL.md#prove-it) specifies. Run crate
    tests with `cargo test -p <crate>`. When `played.toml` moves, regenerate the README in the same

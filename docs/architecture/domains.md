@@ -83,7 +83,7 @@ Rounds are pipeline rounds (observer spec + adversary + implementer + integrator
 | # | Domain | Scope | Reads / exports | Rows | Depends | Rounds |
 | --- | --- | --- | --- | --- | --- | ---: |
 | R1 | **Doors and elevators between rooms** | the door's passage (the screen scrolling over, the fade, the new room's placement of Samus and the view, the camera's `ScreensRunOn`), elevators between areas, the room state chosen by events (P1), loading time as a Timing behaviour | reads the door it entered; exports the new room, her and the view's placement, the spawn calls to each family | cached chains (each crosses a door), `door-transition`, `door-loading-lag-nmi`, `elevator-traversal` | E2, P1 | 6 |
-| R2 | **Room loading** (platform, not clean-room) | the load sequence over AF1's rooms and AF2's tilesets: the VRAM and CGRAM uploads, the work RAM image of the level, each record's load cost | reads our room and tileset formats; outputs video writes | as R1 | E2, AF1, AF2 | 2 lanes |
+| R2 | **Room loading** | the load sequence over AF1's rooms and AF2's tilesets. Its rule tables (door and PLM rules, the collision table, the palette fetch order) are a clean domain; the VRAM and CGRAM uploads, the work RAM image of the level and each record's load cost stay platform | reads our room and tileset formats; outputs video writes | as R1 | E2, AF1, AF2 | 2 lanes |
 | R3 | **Liquids and room weather** | the liquid's level, its rise and fall (Tourian acid, lava quakes), rain, fog, heat, the room's quakes and the room code that moves the view (camera's "room rules") | exports the liquid level (S2), the view's shake | cache `area-maridia`, `volcano-room-lavaquake`, `terrain-*-hand`, chains | R1 | 4 |
 | R4 | **Room ambience** | animated tiles, palette cycles (palette FX objects), the sky's scroll, layer 2's own motion, HDMA visuals | output only (tile, palette, line intents) | chains | E2, E3 | 3 |
 
@@ -175,11 +175,10 @@ Every sprite the engine draws is a `game::intent::SpriteDraw`: pieces, each with
 the screen at full precision (`ScreenPoint`, `i32`), its look (picture, palette, priority,
 flips: `data::spritemap::SpriteAttributes`) and its placing (`Mapped(size)`, a spritemap's
 piece, or `Lone`, a small sprite placed by itself). `exact::oam` is the one encoder: X to nine
-bits and Y to eight, the high table's bits, the 128-entry wrap for mapped pieces, the lone
-sprite's low table only and no wrap, and the frame's clear and hide. Each producer's caller
-writes its draw where the original wrote its sprites, so the order of the entries is the
-original's; the weapons owner's flying shots are one ([STATUS](../STATUS.md)). What is left, in
-this order:
+bits and Y to eight, the high table's bits, the lone sprite's low table only, and the frame's
+clear and hide. The order of the entries and the 128-entry budget, its wrap for mapped pieces
+and the lone sprite's drop included, are behaviour. A domain's spec gives them, and game writes
+the draws in that order. What is left, in this order:
 
 1. **The intent view (D16).** A frame's draws go out with it, and a check holds that the kept
    draws, encoded again from an empty buffer, give the frame's OAM. Draws are made per main-loop
@@ -193,11 +192,11 @@ this order:
 3. **The other writers**, each with its domain: the arm cannon, the charge flare and the echoes,
    the atmospheric graphics, the enemies, enemy projectiles and sprite objects. Each is a
    producer of `SpriteDraw`; none adds an encoder rule unless the original writes OAM another way.
-4. **The encoder's open rules**, each a named rule in `exact::oam` or a LEGACY entry: a lone
-   sprite past the table's end (the original writes it into the high table; here it is
-   dropped), the enemies' extended spritemaps and graphical offsets (with AF3), and margin draws
-   for the wide renderer (a producer that culls to the screen draws past it on request; the
-   encoder never sees those pieces).
+4. **The encoder's open rules**, each a named rule in `exact::oam` or a LEGACY entry: the
+   enemies' extended spritemaps and graphical offsets (with AF3), and margin draws for the wide
+   renderer (a producer that culls to the screen draws past it on request; the encoder never
+   sees those pieces). A lone sprite past the table's end, which the original writes into the
+   high table, goes to the sprite budget's domain as behaviour.
 
 ### E2: tile writing
 
@@ -215,8 +214,8 @@ without the ring.
 upload read from the HUD's buffer. A block row is clipped to the blocks the ring holds and
 placed in BG1's two screens, with the screen swap BG1's scroll offset makes. Its top cells are
 queued before its bottom cells, and a row that runs off its screen is split onto the other. The
-queue's capacity drops a row whole. Each caller writes where the original queued, so the queue
-keeps the original's order.
+order of the queue and the rows its capacity drops are behaviour that world_blocks' spec gives;
+the encoder lays out each entry.
 
 A line of blocks the camera brings into view is a `game::intent::LayerExposure`: the layer, a
 column (16 blocks down) or a row (17 across), its first block in the layer's level and the
