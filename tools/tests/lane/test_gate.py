@@ -8,8 +8,7 @@ lazy from collections.abc import Mapping
 import pytest
 from ordered import FrozenList, FrozenOrderedDict
 
-from sm_tools.lane.core.gate import LANE, SUITES, TOOLS_PROJECT
-from sm_tools.lane.shell.gate import run, self_tests
+from sm_tools.lane.shell.gate import run
 from sm_tools.shell.process import git_out
 
 FAKE_PYTHON = """import os, pathlib, sys
@@ -30,8 +29,10 @@ FAKE_TOOL = f"""#!{sys.executable}
 import os, pathlib, sys
 arguments = " ".join(sys.argv[1:])
 name = next((check for word, check in (("crate-rules", "crate_rules"), ("cleanroom", "clean_room"),
-                                       ("doc-links", "doc_links"), ("test", "verify_lib"),
-                                       ("copies", "copies"), ("literals", "literals")) if word in sys.argv[1:]),
+                                       ("doc-links", "doc_links"), ("nextest", "nextest"),
+                                       ("copies", "copies"), ("literals", "literals"),
+                                       ("fmt", "fmt"), ("clippy", "clippy"), ("report", "readme"),
+                                       ("build", "tools_build")) if word in sys.argv[1:]),
             "{{name}}")
 pathlib.Path({{ran!r}}, name).write_text(arguments)
 if "SM_VECTOR_FILE" in os.environ:
@@ -56,6 +57,21 @@ GATE_OK = re.compile(r"(?m)^GATE OK ")
 DENY_SKIPPED = re.compile(r"(?m)^DENY SKIPPED: ")
 HARD_TABS = "hard_tabs = true\n"
 BUILD = "[build]\n"
+RULES = FrozenList(
+    sorted((
+        "fmt",
+        "deny",
+        "crate_rules",
+        "copies",
+        "literals",
+        "clean_room",
+        "doc_links",
+        "readme",
+        "prereview",
+    ))
+)
+RUST = FrozenList(("clippy", "nextest"))
+PYTHON = FrozenList(("python_standard", "tools_build", "run_tests"))
 UNTRACKED_HIDDEN = FrozenOrderedDict({
     "GIT_CONFIG_COUNT": "1",
     "GIT_CONFIG_KEY_0": "status.showUntrackedFiles",
@@ -106,6 +122,7 @@ class Gate:
             "CARGO_HOME": str(self.scratch / "no-cargo-home"),
             "SM_GATE_BASE": "HEAD",
             "SM_GATE_FRESH": "",
+            "STANDARDS": str(self.scratch / "standards"),
         }
         with self.monkeypatch.context() as patched:
             patched.setenv("PATH", str(self.bin), prepend=os.pathsep)
@@ -147,6 +164,7 @@ def fixture(
         made.repo / "scenarios",
         made.bin,
         made.ran,
+        made.scratch / "standards/python",
     ):
         path.mkdir(parents=True)
     _ = (made.repo / ".gitignore").write_text("__pycache__/\n")
@@ -154,12 +172,16 @@ def fixture(
     _ = (made.repo / "scenarios/demo.toml").write_text("Invented vectors.\n")
     made.fake("cargo", made.bin / "cargo")
     made.fake("deny", made.bin / "cargo-deny")
-    prereview = made.bin / "prereview"
-    _ = prereview.write_text(
-        f"#!{sys.executable}\n"
-        + FAKE_PYTHON.format(ran=str(made.ran), name="prereview")
-    )
-    prereview.chmod(0o755)
+    for name, path in (
+        ("prereview", made.bin / "prereview"),
+        ("run_tests", made.bin / "run-tests"),
+        ("python_standard", made.scratch / "standards/python/check.sh"),
+    ):
+        _ = path.write_text(
+            f"#!{sys.executable}\n"
+            + FAKE_PYTHON.format(ran=str(made.ran), name=name)
+        )
+        path.chmod(0o755)
     faults = made.bin / "check-mutants"
     _ = faults.write_text(
         f"#!{sys.executable}\n"
@@ -186,7 +208,7 @@ def test_a_clean_branch_passes_and_its_tree_reuses_the_pass(
     fixture: Gate,
 ) -> None:
     _ = fixture.passes()
-    assert "verify_lib" not in fixture.ran_checks()
+    assert fixture.ran_checks() == RULES
     fixture.commit("Same tree")
     out = fixture.passes()
     assert "GATE REUSED: " in out
@@ -194,7 +216,7 @@ def test_a_clean_branch_passes_and_its_tree_reuses_the_pass(
     assert re.search(rf"(?m)^GATE OK {head} ", out)
     assert fixture.ran_checks() == ("prereview",)
     _ = fixture.passes({"SM_GATE_FRESH": "1"})
-    assert "cargo" in fixture.ran_checks()
+    assert fixture.ran_checks() == RULES
 
 
 def test_the_copy_and_literal_checks_read_the_gate_base(fixture: Gate) -> None:
@@ -223,7 +245,7 @@ def test_no_check_inherits_a_vector_file(fixture: Gate) -> None:
     (fixture.repo / "crates").mkdir()
     _ = (fixture.repo / "crates/lib.rs").write_text("Invented source.\n")
     _ = fixture.passes({"SM_VECTOR_FILE": str(fixture.scratch / "stale.toml")})
-    assert "verify_lib" in fixture.ran_checks()
+    assert "nextest" in fixture.ran_checks()
     assert "inherited" not in fixture.ran_checks()
 
 
@@ -358,7 +380,7 @@ def test_an_untracked_subject_file_runs_its_check(fixture: Gate) -> None:
         "Invented untracked vectors.\n"
     )
     _ = fixture.passes(UNTRACKED_HIDDEN)
-    assert "verify_lib" in fixture.ran_checks()
+    assert "nextest" in fixture.ran_checks()
 
 
 def test_the_tools_run_from_the_gates_environment_and_a_missing_one_fails(
@@ -395,17 +417,18 @@ def test_a_failing_check_shows_its_log(fixture: Gate) -> None:
     owners.mkdir()
     _ = (owners / "demo.toml").write_text("Invented owners.\n")
     status, out = fixture.gate({
-        "GATE_TEST_STATUS_verify_lib": "1",
-        "GATE_TEST_OUT_verify_lib": "invented link failure",
+        "GATE_TEST_STATUS_nextest": "1",
+        "GATE_TEST_OUT_nextest": "        FAIL [   0.005s] invented::test",
         "GATE_TEST_STATUS_owners": "1",
         "GATE_TEST_OUT_owners": "invented decode error",
     })
     assert status != 0, out
-    assert "invented link failure" in out.splitlines()
+    assert "WORKSPACE TESTS FAIL" in out.splitlines()
+    assert "        FAIL [   0.005s] invented::test" in out.splitlines()
     assert "invented decode error" in out.splitlines()
 
 
-def test_a_failing_check_shows_its_finding_and_the_tools_tests_run_with_verify(
+def test_a_failing_check_shows_its_finding_and_the_workspace_tests_run(
     fixture: Gate,
 ) -> None:
     (fixture.repo / "crates").mkdir()
@@ -416,7 +439,9 @@ def test_a_failing_check_shows_its_finding_and_the_tools_tests_run_with_verify(
     })
     assert status == 1, out
     assert out.splitlines()[:2] == ["CRATE RULES FAIL", "rule 5: invented hit"]
-    assert (fixture.ran / "verify_lib").read_text() == "test -p tools"
+    assert (fixture.ran / "nextest").read_text() == (
+        "nextest run --locked --workspace --no-fail-fast"
+    )
 
 
 def test_the_clean_room_and_crate_rules_both_report_their_findings(
@@ -453,110 +478,41 @@ def test_a_changed_domain_gates_its_adjusted_vectors(fixture: Gate) -> None:
     assert "adjusted: demo: Entry has no adjusted vector" in out.splitlines()
 
 
-SELECTION_FILES = FrozenList((
-    *SUITES,
-    *(subject for suite in SUITES.values() for subject in suite.subjects),
-    f"{LANE}/shell/land.py",
-    "tools/src/sm_tools/cleanroom/shell/box_relay.py",
-    f"{LANE}/__init__.py",
-    *TOOLS_PROJECT,
-))
-
-
-@dataclass(frozen=True, slots=True)
-class Selection:
-    repo: Path
-    base: str
-
-    def git(self, *arguments: str) -> str:
-        return git_out(*arguments, cwd=self.repo).strip()
-
-    def append(self, path: str) -> None:
-        edited = self.repo / path
-        _ = edited.write_text(edited.read_text() + "edited\n")
-
-
-def selected(base: str = "HEAD") -> FrozenList[str]:
-    return FrozenList(sorted(Path(suite).stem for suite in self_tests(base)))
-
-
-@pytest.fixture
-def selection(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Selection:
-    for path in SELECTION_FILES:
-        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
-        _ = (tmp_path / path).write_text("invented\n")
-    _ = git_out("init", "-q", cwd=tmp_path)
-    for setting in (
-        "user.name=Fixture",
-        "user.email=fixture@example.invalid",
-        "commit.gpgsign=false",
-        "status.showUntrackedFiles=no",
+def test_each_group_runs_ci_jobs_commands(fixture: Gate) -> None:
+    for path, wanted in (
+        ("docs/notes.md", RULES),
+        ("tools/src/tool.py", (*RULES, *PYTHON)),
+        ("crates/lib.rs", (*RULES, *RUST, *PYTHON)),
     ):
-        _ = git_out("config", *setting.split("="), cwd=tmp_path)
-    _ = git_out("add", "-A", cwd=tmp_path)
-    _ = git_out("commit", "-qm", "base", cwd=tmp_path)
-    monkeypatch.chdir(tmp_path)
-    return Selection(
-        tmp_path, git_out("rev-parse", "HEAD", cwd=tmp_path).strip()
+        (fixture.repo / path).parent.mkdir(parents=True, exist_ok=True)
+        _ = (fixture.repo / path).write_text("Invented change.\n")
+        _ = fixture.passes()
+        assert fixture.ran_checks() == tuple(sorted(wanted)), path
+        (fixture.repo / path).unlink()
+
+
+def test_the_python_tier_runs_on_the_tools_and_names_its_finding(
+    fixture: Gate,
+) -> None:
+    (fixture.repo / "tools").mkdir(exist_ok=True)
+    _ = (fixture.repo / "tools/tool.py").write_text("Invented tool.\n")
+    status, out = fixture.gate({
+        "GATE_TEST_STATUS_python_standard": "1",
+        "GATE_TEST_OUT_python_standard": "format FAIL 1 file would be reformatted",
+    })
+    assert status == 1, out
+    lines = out.splitlines()
+    assert lines[lines.index("PYTHON STANDARD FAIL") + 1] == (
+        "format FAIL 1 file would be reformatted"
     )
 
 
-@pytest.mark.usefixtures("selection")
-def test_an_unchanged_branch_runs_nothing() -> None:
-    assert selected() == ()
-
-
-def test_a_subject_edit_runs_its_suite_staged_unstaged_or_committed(
-    selection: Selection,
+def test_a_missing_standards_checkout_fails_the_python_group(
+    fixture: Gate,
 ) -> None:
-    gate = f"{LANE}/core/gate.py"
-    selection.append(gate)
-    assert selected() == ("test_gate",)
-    _ = selection.git("add", gate)
-    assert selected() == ("test_gate",)
-    _ = selection.git("commit", "-qm", "Edit the gate")
-    assert selected() == ()
-    assert selected(selection.base) == ("test_gate",)
-
-
-def test_a_tool_with_its_own_tests_or_a_package_marker_runs_no_suite(
-    selection: Selection,
-) -> None:
-    for path in (
-        f"{LANE}/shell/land.py",
-        "tools/src/sm_tools/cleanroom/shell/box_relay.py",
-        f"{LANE}/__init__.py",
-    ):
-        selection.append(path)
-        assert selected() == (), path
-        _ = selection.git("restore", "--", path)
-
-
-def test_an_adjusted_vector_input_runs_its_suite(selection: Selection) -> None:
-    selection.append(
-        "tools/src/sm_tools/cleanroom/core/adjusted_vectors_run.py"
-    )
-    assert selected() == ("test_adjusted_vectors_run",)
-    selection.append(f"{LANE}/core/changes.py")
-    assert selected() == ("test_adjusted_vectors_run", "test_gate")
-
-
-def test_an_unknown_tool_file_runs_every_suite(selection: Selection) -> None:
-    _ = selection.git("mv", f"{LANE}/core/gate.py", f"{LANE}/core/renamed.py")
-    assert selected() == tuple(sorted(Path(suite).stem for suite in SUITES))
-
-
-def test_the_tools_project_runs_every_suite(selection: Selection) -> None:
-    for path in TOOLS_PROJECT:
-        selection.append(path)
-        assert selected() == tuple(
-            sorted(Path(suite).stem for suite in SUITES)
-        ), path
-        _ = selection.git("restore", "--", path)
-
-
-def test_a_subject_moved_out_of_its_folder_still_runs_its_suite(
-    selection: Selection,
-) -> None:
-    _ = selection.git("mv", f"{LANE}/shell/worktree.py", "removed-worktree.py")
-    assert selected() == ("test_worktree",)
+    (fixture.repo / "tools").mkdir(exist_ok=True)
+    _ = (fixture.repo / "tools/tool.py").write_text("Invented tool.\n")
+    status, out = fixture.gate({"STANDARDS": str(fixture.scratch / "none")})
+    assert status == 1, out
+    assert out.splitlines()[0].startswith("GATE: no standards checkout at ")
+    assert fixture.ran_checks() == ("prereview",)

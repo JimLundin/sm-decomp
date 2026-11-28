@@ -8,7 +8,7 @@ Credits and licences for the tools and data the project uses are [below](#credit
 ```sh
 cargo build --release -p app             # the production application: target/release/super-metroid
 cargo build --profile verify -p tools     # the verifiers: target/verify/tools
-uv run --locked --project tools gate     # fmt, clippy, crate rules, doc links; tests and fault manifest validation for what changed
+uv run --locked --project tools gate     # CI's rules job, and its rust and python jobs when their group changed
 ```
 
 The tests are CI's rust job's `cargo nextest run --locked --workspace --no-fail-fast`
@@ -120,7 +120,8 @@ components of `rust-toolchain.toml` (`rustup show` does it at once). Install a C
 Python 3.12 or later as `/usr/bin/python3`, which runs the confined box's first process, the
 [Claude Code CLI](https://docs.claude.com/en/docs/claude-code) as
 `claude` on `PATH`, `gh` logged in (`gh auth login`), `openssl` and `xz-utils`, and optionally
-`cargo-deny` 0.22.0, which the gate runs where it is installed.
+`cargo-deny` 0.22.0, which the gate runs where it is installed, and `cargo-nextest` at the
+standards' `NEXTEST` pin, which runs the gate's workspace tests.
 
 **Folders.** The tools keep their scratch, the lanes' worktrees and the seed under `$TEMP`
 (else `$TMPDIR`, else `/tmp`). `/tmp` is often a RAM file system and is cleared on reboot, and the
@@ -211,8 +212,8 @@ The tests hold each listed run to the lock and the stretches to the milestone's 
 moves a played run, its own commits change the run there and regenerate the README, and the root
 reviews the figures at landing (Jim, 2026-11-25); full CI's replay witnesses hold every run to
 the file.
-CI's rules job runs `cargo run --locked -q -p tools --bin tools -- report --check`. The local
-source gate also checks the generated README through verify's library tests when its inputs change.
+CI's rules job and the local source gate run
+`cargo run --locked -q -p tools --bin tools -- report --check`.
 
 ## Credits and licence
 

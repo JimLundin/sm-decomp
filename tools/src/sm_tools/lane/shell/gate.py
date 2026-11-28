@@ -4,21 +4,22 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 lazy from collections.abc import Sequence
 
 from ordered import FrozenList, FrozenOrderedDict
 
+from sm_tools.lane.core.changes import groups
 from sm_tools.lane.core.gate import (
     DOMAIN_ROOTS,
     FAULTS,
     NO_DENY,
     NOT_RUN,
     OWNERS,
-    SUITES,
+    STANDARDS_URL,
     USAGE,
-    VERIFY_LIB,
     Changed,
     Check,
     Homes,
@@ -35,32 +36,24 @@ from sm_tools.lane.core.gate import (
     is_cargo_configuration,
     key_tree,
     named_domains,
+    no_standards,
     pass_key,
     prereview_check,
     ran_with_digest,
     report,
     results,
     reused,
-    suite_paths,
-    unknown_tool_files,
+    standards_rev,
     unresolved,
     untracked_state,
 )
-from sm_tools.lane.shell.changes import changed_since
+from sm_tools.lane.shell.changes import changed_files, changed_since
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.process import git
 
 
 def out(*arguments: str) -> str:
     return git(*arguments).stdout.strip()
-
-
-def self_tests(base: str) -> FrozenList[str]:
-    if changed_since(base, unknown_tool_files()):
-        return FrozenList(SUITES)
-    return FrozenList(
-        suite for suite in SUITES if changed_since(base, suite_paths(suite))
-    )
 
 
 def changed_domains(base: str) -> FrozenList[str]:
@@ -204,9 +197,10 @@ def stamp() -> str:
 
 
 def changed(base: str) -> Changed:
+    group = groups(changed_files(base))
     return Changed(
-        suites=self_tests(base),
-        verify_lib=changed_since(base, VERIFY_LIB),
+        rust=group["rust"],
+        python=group["python"],
         faults=changed_since(base, FAULTS),
         owners=changed_since(base, OWNERS),
         domains=changed_domains(base),
@@ -224,6 +218,38 @@ def toolchain() -> tuple[Path, Path | None]:
     )
     deny = shutil.which("cargo-deny") or str(home / "bin/cargo-deny")
     return rust, Path(deny) if os.access(deny, os.X_OK) else None
+
+
+def fetch(rev: str, place: Path) -> None:
+    place.parent.mkdir(parents=True, exist_ok=True)
+    building = Path(tempfile.mkdtemp(prefix=f"{rev}.", dir=place.parent))
+    for arguments in (
+        ("init", "-q"),
+        ("fetch", "-q", "--depth", "1", STANDARDS_URL, rev),
+        ("checkout", "-q", "FETCH_HEAD"),
+    ):
+        if git(*arguments, cwd=building).returncode != 0:
+            shutil.rmtree(building)
+            return
+    try:
+        _ = building.rename(place)
+    except OSError:
+        shutil.rmtree(building)
+
+
+def standards(top: Path) -> Path | None:
+    if chosen := os.environ.get("STANDARDS"):
+        place = Path(chosen)
+        rev = None
+    else:
+        rev = standards_rev((top / "tools/pyproject.toml").read_text())
+        place = scratch() / "sm-standards" / str(rev)
+        if rev and not (place / "python/check.sh").is_file():
+            fetch(rev, place)
+    if (place / "python/check.sh").is_file():
+        return place
+    print(no_standards(rev, place))
+    return None
 
 
 def passes() -> Path:
@@ -270,11 +296,16 @@ def gate(base: str) -> int:
     reused_status = reuse(key, prereview, deny=deny is not None)
     if reused_status is not None:
         return reused_status
-    tools = Tools(
-        rust, deny, sys.executable, f"{rust}:{os.environ.get('PATH', '')}"
-    )
+    top = Path(out("rev-parse", "--show-toplevel"))
     found = changed(base)
-    planned = checks(tools, found, base)
+    standard = standards(top) if found.python else None
+    if found.python and standard is None:
+        print(f"GATE FAILED {branch()}")
+        return 1
+    tools = Tools(
+        rust, deny, sys.executable, f"{rust}:{os.environ.get('PATH', '')}", top
+    )
+    planned = checks(tools, found, base, standard)
     with ThreadPoolExecutor(max_workers=len(planned)) as pool:
         ran = in_order(FrozenList(pool.map(run_check, planned)), prereview)
     lines = results(ran, found, base, deny=deny is not None)

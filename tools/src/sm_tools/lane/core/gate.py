@@ -9,12 +9,13 @@ from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 USAGE = """usage: gate
 
-The local source gate: Quality's formatting, lint, dependency, crate-rule and doc-link checks, the
-copy and literal checks on what the branch adds since its base, the mechanical review findings of
-prereview, and each of these only when the branch, committed since its base or in the working
-tree, changes its subject: the lane and clean-room tools' self-tests, verify's and the tools'
-tests, the planted faults' manifest, the adjusted vectors' rule owners and each changed domain's
-adjusted vectors.
+The local source gate. It runs the commands of CI's rules job, and of its rust and python jobs when
+the changes tool finds their group changed since the base, committed or in the working tree: the
+rules are formatting, the dependency, crate and clean-room rules, the copy and literal checks, doc
+links and the README; rust is clippy and the workspace tests; python is the standards' Python
+commit tier on the tools and their tests. Beside CI it runs the mechanical review findings of
+prereview, and when the branch changes their subject, the planted faults' manifest, the adjusted
+vectors' rule owners and each changed domain's adjusted vectors.
 
 A pass with nothing uncommitted records its key: the tree, the base's tree, and what the checks
 ran with. A later gate of the same key says whose pass it reuses and runs only the review findings,
@@ -22,99 +23,22 @@ which read the commit messages the key leaves out.
 SM_GATE_FRESH=1 runs the checks anyway.
 
 Environment: SM_GATE_BASE (default origin/main; a stacked branch names the branch it builds on),
-SM_RUST_BIN (the toolchain's bin), SM_GATE_PASSED (where passes are recorded)."""
+SM_RUST_BIN (the toolchain's bin), SM_GATE_PASSED (where passes are recorded), STANDARDS (the
+standards checkout; by default one at the rev tools/pyproject.toml pins, fetched as CI does)."""
 
-LANE = "tools/src/sm_tools/lane"
-LANE_TESTS = "tools/tests/lane"
 CLEAN = "tools/cleanroom"
 CHECK_MUTANTS = FrozenList(("check-mutants", "validate"))
 CLEAN_SOURCE = "tools/src/sm_tools/cleanroom"
-CLEAN_TESTS = "tools/tests/cleanroom"
 ADJUSTED_VECTORS_RUN = "adjusted-vectors-run"
 ADJUSTED_SOURCES = FrozenList(
     f"{CLEAN_SOURCE}/{layer}/adjusted_vectors_run.py"
     for layer in ("core", "shell")
 )
 PREREVIEW = "prereview"
-PYTEST = FrozenList(("-m", "pytest", "-p", "no:cacheprovider", "-q"))
 PROCESS = "tools/src/sm_tools/shell/process.py"
-TOOLS_PROJECT = FrozenList((
-    "tools/pyproject.toml",
-    "tools/uv.lock",
-    "tools/tests/conftest.py",
-))
-SCRATCH = f"{LANE}/shell/scratch.py"
-
-
-@dataclass(frozen=True, slots=True)
-class Suite:
-    subjects: FrozenList[str]
-
-
-SUITES = FrozenOrderedDict({
-    f"{LANE_TESTS}/test_worktree.py": Suite(
-        FrozenList((
-            f"{LANE}/core/worktree.py",
-            f"{LANE}/shell/worktree.py",
-            "tools/src/sm_tools/ci/core/mtimes.py",
-            "tools/src/sm_tools/ci/shell/mtimes.py",
-            PROCESS,
-            SCRATCH,
-        ))
-    ),
-    f"{LANE_TESTS}/test_gate.py": Suite(
-        FrozenList((
-            f"{LANE}/core/gate.py",
-            f"{LANE}/shell/gate.py",
-            f"{LANE}/core/changes.py",
-            f"{LANE}/shell/changes.py",
-            PROCESS,
-            SCRATCH,
-        ))
-    ),
-    f"{CLEAN_TESTS}/test_adjusted_vectors_run.py": Suite(
-        FrozenList((*ADJUSTED_SOURCES, f"{CLEAN}/adjusted_vectors_fixtures"))
-    ),
-})
-OWN_TESTS = FrozenList((
-    *(
-        f"{LANE}/{layer}/{tool}.py"
-        for layer in ("core", "shell")
-        for tool in ("played", "land", "prereview")
-    ),
-    f"{LANE_TESTS}/test_land.py",
-    f"{LANE_TESTS}/test_prereview.py",
-    f"{LANE}/__init__.py",
-    f"{LANE}/core/__init__.py",
-    f"{LANE}/shell/__init__.py",
-    f"{LANE_TESTS}/__init__.py",
-    f"{CLEAN_SOURCE}/__init__.py",
-    f"{CLEAN_SOURCE}/core/__init__.py",
-    f"{CLEAN_SOURCE}/shell/__init__.py",
-    f"{CLEAN_SOURCE}/core/box_relay.py",
-    f"{CLEAN_SOURCE}/shell/box_relay.py",
-    f"{CLEAN_SOURCE}/shell/box.py",
-    f"{CLEAN_TESTS}/__init__.py",
-    f"{CLEAN_TESTS}/test_box_relay.py",
-    f"{CLEAN_TESTS}/test_box.py",
-    f"{CLEAN}/adjusted_probe_tests.toml",
-    f"{CLEAN}/adjusted_rule_owners",
-    f"{CLEAN}/scan_lexicon",
-    f"{CLEAN}/scan_allow.txt",
-    f"{CLEAN}/allowed_deps.txt",
-    f"{CLEAN}/scan_fixtures",
-    f"{CLEAN}/rule_fixtures",
-))
-VERIFY_LIB = FrozenList((
-    "crates",
-    "scenarios",
-    "docs/behaviours",
-    "docs/architecture/domains.toml",
-    "README.md",
-    "Cargo.toml",
-    "Cargo.lock",
-    "rust-toolchain.toml",
-))
+TOOLS = "tools"
+TOOLS_BINARY = "target/debug/tools"
+STANDARDS_URL = "https://github.com/JimLundin/standards"
 FAULTS = FrozenList((
     "tools/mutants.toml",
     "tools/src/sm_tools/faults",
@@ -146,14 +70,12 @@ DOMAIN = re.compile(
     r"^docs/behaviours/([^/.]+)\.md$|^scenarios/vectors/([^/]+)\.toml$"
 )
 ENVIRONMENT = re.compile(
-    r"^(RUST|CARGO|CLEANROOM_|CLIPPY_CONF_DIR$|SM_RUST_BIN$)"
+    r"^(RUST|CARGO|CLEANROOM_|CLIPPY_CONF_DIR$|SM_RUST_BIN$|STANDARDS$)"
 )
 UNTRUSTED_INDEX = re.compile(r"(?m)^[a-zS]")
-TEST_FAILED = re.compile(r"^test .* FAILED$")
-README_FAILED = re.compile(r"committed_readme_is_current .* FAILED")
-README_STALE = (
-    "README STALE: run cargo run -p tools --bin tools -- report --write"
-)
+TEST_FAILED = re.compile(r"^\s+(FAIL|SIGSEGV|SIGABRT|TIMEOUT) \[")
+ORDERED_REV = re.compile(r'^ordered = \{.*\brev = "([0-9a-f]+)"', re.MULTILINE)
+MODULE_OK = r"^(?!\S+: \d+ tests ok in |\s+(Compiling|Finished|Blocking) )"
 NO_DENY = (
     "DENY SKIPPED: no cargo-deny here; CI's Quality runs cargo deny check bans"
 )
@@ -163,7 +85,8 @@ NOT_RUN = 127
 TAIL = 5
 FOLLOWING_ERROR = 7
 FOLLOWING_PANIC = 2
-type Kept = Literal["log", "head", "last", "after-errors", "verify-failures"]
+MODULES_SHOWN = 60
+type Kept = Literal["log", "head", "last", "after-errors", "test-failures"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -197,12 +120,13 @@ class Tools:
     deny: PurePath | None
     python: str
     path: str
+    top: PurePath
 
 
 @dataclass(frozen=True, slots=True)
 class Changed:
-    suites: FrozenList[str]
-    verify_lib: bool
+    rust: bool
+    python: bool
     faults: bool
     owners: bool
     domains: FrozenList[str]
@@ -228,34 +152,6 @@ class Homes:
 
 def tool_command(python: str, *command: str) -> FrozenList[str]:
     return FrozenList((str(PurePath(python).parent / command[0]), *command[1:]))
-
-
-def suite_command(suite: str, python: str) -> FrozenList[str]:
-    return FrozenList((python, *PYTEST, suite))
-
-
-def unknown_tool_files() -> FrozenList[str]:
-    known = (
-        *(
-            path
-            for suite, run in SUITES.items()
-            for path in (suite, *run.subjects)
-        ),
-        *OWN_TESTS,
-    )
-    return FrozenList((
-        LANE,
-        LANE_TESTS,
-        CLEAN,
-        CLEAN_SOURCE,
-        CLEAN_TESTS,
-        *TOOLS_PROJECT,
-        *(f":(exclude){path}" for path in known),
-    ))
-
-
-def suite_paths(suite: str) -> FrozenList[str]:
-    return FrozenList((suite, *SUITES[suite].subjects))
 
 
 def named_domains(paths: Sequence[str]) -> FrozenList[str]:
@@ -353,7 +249,7 @@ def after_errors(log: Sequence[str]) -> FrozenList[str]:
     )[:LIMIT]
 
 
-def verify_failures(log: Sequence[str]) -> FrozenList[str]:
+def test_failures(log: Sequence[str]) -> FrozenList[str]:
     failed = (line for line in log if TEST_FAILED.match(line))
     panics = (
         line
@@ -361,7 +257,7 @@ def verify_failures(log: Sequence[str]) -> FrozenList[str]:
         if "panicked at" in start
         for line in log[index : index + FOLLOWING_PANIC]
     )
-    return FrozenList((*failed, *panics))[:LIMIT]
+    return FrozenList((*failed, *panics, *after_errors(log)))[:LIMIT]
 
 
 def kept(reason: Kept | Matching, log: Sequence[str]) -> FrozenList[str]:
@@ -376,8 +272,8 @@ def kept(reason: Kept | Matching, log: Sequence[str]) -> FrozenList[str]:
             return FrozenList(log[-1:])
         case "after-errors":
             return after_errors(log)
-        case "verify-failures":
-            return verify_failures(log)
+        case "test-failures":
+            return test_failures(log)
         case "log":
             return FrozenList(log)
 
@@ -401,9 +297,8 @@ def commands(*command: Sequence[str]) -> FrozenList[FrozenList[str]]:
     return FrozenList(FrozenList(line) for line in command)
 
 
-def always(tools: Tools, changed: Changed, base: str) -> FrozenList[Check]:
+def rules(tools: Tools, base: str) -> FrozenList[Check]:
     cargo = str(tools.rust / "cargo")
-    on_path = FrozenOrderedDict({"PATH": tools.path})
     deny = tools.deny
     return FrozenList((
         Check(
@@ -412,23 +307,6 @@ def always(tools: Tools, changed: Changed, base: str) -> FrozenList[Check]:
             commands((cargo, "fmt", "--all", "--check")),
             Matching(r"^Diff in"),
         ),
-        Check(
-            "clippy",
-            "CLIPPY FAIL",
-            commands((
-                cargo,
-                "clippy",
-                "--locked",
-                "--workspace",
-                "--all-targets",
-                "--no-deps",
-                "--",
-                "-D",
-                "warnings",
-            )),
-            Matching(r"^(error|warning)|-->", 10),
-            without=FrozenList(("CLIPPY_CONF_DIR",)),
-        ),
         *(
             (
                 Check(
@@ -436,7 +314,7 @@ def always(tools: Tools, changed: Changed, base: str) -> FrozenList[Check]:
                     "DENY FAIL",
                     commands((str(deny), "--locked", "check", "bans")),
                     "after-errors",
-                    environment=on_path,
+                    environment=FrozenOrderedDict({"PATH": tools.path}),
                 ),
             )
             if deny
@@ -460,37 +338,101 @@ def always(tools: Tools, changed: Changed, base: str) -> FrozenList[Check]:
             "CLEAN ROOM FAIL",
             commands((cargo, "cleanroom", "check")),
         ),
-        *(
-            Check(
-                suite,
-                f"SELF TEST FAIL {suite}",
-                commands(suite_command(suite, tools.python)),
-                environment=FrozenOrderedDict({"CARGO": cargo}),
-            )
-            for suite in changed.suites
-        ),
         Check(
             "doc-links",
             "DOC LINKS FAIL",
             commands((cargo, "checks", "doc-links")),
             "head",
         ),
+        Check(
+            "readme",
+            "README FAIL",
+            commands((
+                cargo,
+                "run",
+                "--locked",
+                "-q",
+                "-p",
+                "tools",
+                "--bin",
+                "tools",
+                "--",
+                "report",
+                "--check",
+            )),
+            "last",
+        ),
     ))
 
 
-def selected(tools: Tools, changed: Changed) -> FrozenList[Check]:
+def rust(tools: Tools) -> FrozenList[Check]:
     cargo = str(tools.rust / "cargo")
-    on_path = FrozenOrderedDict({"PATH": tools.path})
-    verify = Check(
-        "verify-lib",
-        "VERIFY LIB FAIL",
-        commands(
-            (cargo, "test", "-p", "verify", "--lib"),
-            (cargo, "test", "-p", "tools"),
+    return FrozenList((
+        Check(
+            "clippy",
+            "CLIPPY FAIL",
+            commands((
+                cargo,
+                "clippy",
+                "--locked",
+                "--workspace",
+                "--all-targets",
+                "--no-deps",
+                "--",
+                "-D",
+                "warnings",
+            )),
+            Matching(r"^(error|warning)|-->", 10),
+            without=FrozenList(("CLIPPY_CONF_DIR",)),
         ),
-        "verify-failures",
-        environment=on_path,
-    )
+        Check(
+            "nextest",
+            "WORKSPACE TESTS FAIL",
+            commands((
+                cargo,
+                "nextest",
+                "run",
+                "--locked",
+                "--workspace",
+                "--no-fail-fast",
+            )),
+            "test-failures",
+            environment=FrozenOrderedDict({"PATH": tools.path}),
+        ),
+    ))
+
+
+def python(tools: Tools, standards: PurePath) -> FrozenList[Check]:
+    cargo = str(tools.rust / "cargo")
+    return FrozenList((
+        Check(
+            "python-standard",
+            "PYTHON STANDARD FAIL",
+            commands((
+                str(standards / "python/check.sh"),
+                "commit",
+                str(tools.top / TOOLS),
+            )),
+            environment=FrozenOrderedDict({"PATH": tools.path}),
+        ),
+        Check(
+            "tools-tests",
+            "TOOLS TESTS FAIL",
+            commands(
+                (cargo, "build", "--locked", "-p", "tools", "--bin", "tools"),
+                tool_command(tools.python, "run-tests"),
+            ),
+            Matching(MODULE_OK, MODULES_SHOWN),
+            environment=FrozenOrderedDict({
+                "PATH": tools.path,
+                "CARGO": cargo,
+                "SM_TOOLS": str(tools.top / TOOLS_BINARY),
+            }),
+        ),
+    ))
+
+
+def extra(tools: Tools, changed: Changed) -> FrozenList[Check]:
     faults = Check(
         "faults",
         f"FAULTS FAIL: {' '.join(CHECK_MUTANTS)}",
@@ -519,7 +461,6 @@ def selected(tools: Tools, changed: Changed) -> FrozenList[Check]:
     return FrozenList(
         check
         for check, wanted in (
-            (verify, changed.verify_lib),
             (faults, changed.faults),
             (owners, changed.owners),
             (adjusted, bool(changed.domains)),
@@ -528,10 +469,14 @@ def selected(tools: Tools, changed: Changed) -> FrozenList[Check]:
     )
 
 
-def checks(tools: Tools, changed: Changed, base: str) -> FrozenList[Check]:
+def checks(
+    tools: Tools, changed: Changed, base: str, standards: PurePath | None
+) -> FrozenList[Check]:
     return FrozenList((
-        *always(tools, changed, base),
-        *selected(tools, changed),
+        *rules(tools, base),
+        *(rust(tools) if changed.rust else ()),
+        *(python(tools, standards) if standards else ()),
+        *extra(tools, changed),
     ))
 
 
@@ -539,8 +484,8 @@ def skipped(changed: Changed) -> FrozenList[str]:
     return FrozenList(
         name
         for name, ran in (
-            ("SELF-TESTS", bool(changed.suites)),
-            ("VERIFY-LIB", changed.verify_lib),
+            ("RUST", changed.rust),
+            ("PYTHON", changed.python),
             ("FAULTS", changed.faults),
             ("OWNERS", changed.owners),
             ("ADJUSTED", bool(changed.domains)),
@@ -565,12 +510,6 @@ def ran_lines(ran: Ran, *, deny: bool) -> FrozenList[str]:
     return FrozenList((
         *((NO_DENY,) if ran.check.name == "crate-rules" and not deny else ()),
         *(report(ran) if ran.status else ()),
-        *(
-            (README_STALE,)
-            if ran.check.name == "verify-lib"
-            and any(README_FAILED.search(line) for line in ran.log)
-            else ()
-        ),
     ))
 
 
@@ -580,10 +519,22 @@ def results(
     return FrozenList((
         *(line for each in ran for line in ran_lines(each, deny=deny)),
         *(
-            f"{name} SKIPPED: no change to its subject since {base}"
+            f"{name} SKIPPED: no change to its paths since {base}"
             for name in skipped(changed)
         ),
     ))
+
+
+def standards_rev(pyproject: str) -> str | None:
+    found = ORDERED_REV.search(pyproject)
+    return found.group(1) if found else None
+
+
+def no_standards(rev: str | None, place: PurePath) -> str:
+    return (
+        f"GATE: no standards checkout at {place} for the rev {rev} that"
+        " tools/pyproject.toml pins `ordered` to; set STANDARDS to one"
+    )
 
 
 def failed(ran: Sequence[Ran]) -> bool:
