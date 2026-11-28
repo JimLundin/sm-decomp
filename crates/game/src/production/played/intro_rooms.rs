@@ -342,12 +342,6 @@ impl State {
             held: placed.pad.held,
             pressed: placed.pad.pressed,
         };
-        if start == Start::Fight {
-            actor.health.0.protection = samus_health::ProtectionFrames::ZERO;
-            let movement = &mut actor.samus.movement.0;
-            movement.knockback = samus_movement::Knockback::spent(movement.knockback.side);
-            *actor.shots.0 = reset_shots(&actor.shots.0);
-        }
         if let Some(mirror) = &mut self.mirror {
             mirror.install(start, content);
         }
@@ -521,27 +515,6 @@ const fn selection(weapon: SelectedWeapon) -> Option<Selection> {
         SelectedWeapon::Unrecognized(_) => return None,
     };
     Some(Selection::Item(item))
-}
-
-fn reset_shots(shots: &weapons_projectiles::State) -> weapons_projectiles::State {
-    use weapons_projectiles::{Axes, PixelFraction, ShotState};
-    weapons_projectiles::State::reset(enum_map::EnumMap::from_fn(|slot| {
-        match &shots.slots[slot] {
-            ShotState::Free {
-                retained_fraction, ..
-            } => *retained_fraction,
-            ShotState::Flying { body, .. } | ShotState::Impact { body } => {
-                let fraction = |position: weapons_projectiles::FixedPosition| {
-                    let [lo, hi, ..] = position.0.to_le_bytes();
-                    PixelFraction(u16::from_le_bytes([lo, hi]))
-                };
-                Axes {
-                    x: fraction(body.position.x),
-                    y: fraction(body.position.y),
-                }
-            }
-        }
-    }))
 }
 
 /// Record any query that would need the unpopulated part of the room.
