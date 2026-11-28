@@ -13,7 +13,7 @@ from sm_tools.lane.shell.gate import run
 from sm_tools.shell.process import git_out
 
 FAKE_PYTHON = """import os, pathlib, signal, sys, time
-pathlib.Path({ran!r}, "{name}").write_text("")
+pathlib.Path({ran!r}, "{name}").write_text(" ".join(sys.argv[1:]))
 if os.environ.get("GATE_TEST_STOP_{name}"):
     os.kill(os.getppid(), signal.SIGTERM)
     time.sleep(20)
@@ -404,7 +404,7 @@ def test_the_tools_run_from_the_gates_environment_and_a_missing_one_fails(
     (fixture.bin / "check-mutants").unlink()
     status, out = fixture.gate({"SM_GATE_BASE": "HEAD~1"})
     assert status == 1, out
-    assert "FAULTS FAIL: check-mutants validate (not run)" in out.splitlines()
+    assert "FAULTS FAIL: check-mutants build (not run)" in out.splitlines()
     assert out.splitlines()[-1] == "GATE FAILED lane/test"
 
 
@@ -417,6 +417,55 @@ def test_the_catalogue_the_fault_validation_reads_runs_it(
         fixture.commit(f"Changed {path}", path)
         _ = fixture.passes({"SM_GATE_BASE": "HEAD~1"})
         assert "faults" in fixture.ran_checks(), path
+
+
+def test_a_change_the_faults_patch_builds_them_and_a_catalogue_validates(
+    fixture: Gate,
+) -> None:
+    for path, command in (
+        ("docs/behaviours/demo.md", "validate"),
+        ("crates/game/src/lib.rs", "build"),
+        ("crates/clean/demo/src/lib.rs", "build"),
+        ("Cargo.lock", "build"),
+        ("tools/mutants.toml", "build"),
+    ):
+        (fixture.repo / path).parent.mkdir(parents=True, exist_ok=True)
+        _ = (fixture.repo / path).write_text("Invented change.\n")
+        fixture.commit(f"Changed {path}", path)
+        out = fixture.passes({"SM_GATE_BASE": "HEAD~1"})
+        faults = (fixture.ran / "faults").read_text(encoding="utf-8")
+        assert faults == command, path
+        skipped = "FAULT BUILD SKIPPED: no change to its paths since HEAD~1"
+        assert (skipped in out.splitlines()) == (command == "validate"), path
+
+
+def test_the_app_alone_leaves_the_faults_out(fixture: Gate) -> None:
+    (fixture.repo / "crates/app").mkdir(parents=True)
+    _ = (fixture.repo / "crates/app/lib.rs").write_text("Invented app.\n")
+    fixture.commit("Changed the app", "-A")
+    out = fixture.passes({"SM_GATE_BASE": "HEAD~1"})
+    assert "faults" not in fixture.ran_checks()
+    assert "FAULTS SKIPPED: no change to its paths since HEAD~1" in out
+
+
+def test_a_fault_that_does_not_compile_is_named(fixture: Gate) -> None:
+    (fixture.repo / "crates/game").mkdir(parents=True)
+    _ = (fixture.repo / "crates/game/lib.rs").write_text("Invented game.\n")
+    fixture.commit("Changed the game", "-A")
+    named = (
+        "fault invented-fault does not compile: no field `auto_read`"
+        " (crates/game/src/production/landing.rs:12)"
+    )
+    status, out = fixture.gate({
+        "SM_GATE_BASE": "HEAD~1",
+        "GATE_TEST_STATUS_faults": "1",
+        "GATE_TEST_OUT_faults": f"TIMING compilation seconds=1.0\n{named}",
+    })
+    assert status == 1, out
+    lines = out.splitlines()
+    assert "FAULTS FAIL: check-mutants build (exit 1)" in lines
+    assert named in lines
+    assert "TIMING compilation seconds=1.0" not in lines
 
 
 def test_a_failing_check_shows_its_log(fixture: Gate) -> None:
@@ -496,7 +545,7 @@ def test_each_group_runs_ci_jobs_commands(fixture: Gate) -> None:
     for path, wanted in (
         ("docs/notes.md", RULES),
         ("tools/src/tool.py", (*RULES, *PYTHON)),
-        ("crates/lib.rs", (*RULES, *RUST, *PYTHON)),
+        ("crates/lib.rs", (*RULES, *RUST, *PYTHON, "faults")),
     ):
         (fixture.repo / path).parent.mkdir(parents=True, exist_ok=True)
         _ = (fixture.repo / path).write_text("Invented change.\n")

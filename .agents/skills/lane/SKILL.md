@@ -46,7 +46,9 @@ role skill your brief names. For engineering work, follow the task route in AGEN
   `run-tests`) when the changes tool finds their group changed since `SM_GATE_BASE` (origin/main
   unless set; a stacked branch sets its base). It adds prereview, and the planted faults' manifest
   validation, the rule owners and the changed domains' adjusted vectors when the branch changes
-  their subject. It runs `cargo deny` where cargo-deny is installed, and the Python tier from
+  their subject. When the branch changes the crates the faults patch or their manifest, it builds
+  the whole selectable fault set (`check-mutants build`) and names each fault that doesn't
+  compile. It runs `cargo deny` where cargo-deny is installed, and the Python tier from
   `STANDARDS`, by default a checkout at the commit `tools/pyproject.toml` pins, fetched once under
   `$TEMP/sm-standards`. A failing check names its finding. When a gate on this machine already
   passed the same tree over the same base with the same tools, it prints `GATE REUSED` naming
@@ -78,7 +80,9 @@ under the commit rules above.
 - The root alone updates `main` and publishes `land/*` branches. Its landing removes a lane's
   worktree and branches once all its commits are on `main`. Never run `git stash` or change the
   shared git config.
-- Kill only processes you started, by PID. Delete your own build outputs.
+- Kill only processes you started, by PID. Your gate's PID is in the file
+  `git rev-parse --git-path gate.pid` names; stopping it that way stops its checks too. Delete
+  your own build outputs.
 - The root alone uploads to ci-data and posts to issues.
 - `gh` can hang: wrap a short `gh` query in `timeout 120`.
 - Don't block on long work. Run builds, the gate, replays and `gh run watch` in the background

@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 lazy from collections.abc import Mapping, Sequence
@@ -5,6 +6,8 @@ lazy from collections.abc import Mapping, Sequence
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.faults.core.check_mutants import (
+    BuildError,
+    Fault,
     Manifest,
     require_unique_anchor,
     source_path,
@@ -15,6 +18,8 @@ SELECTOR = f"cargo-gamma-rt v{SELECTOR_VERSION} []"
 SELECTOR_DEPENDENCY = (
     f'\n[dependencies.cargo-gamma-rt]\nversion = "={SELECTOR_VERSION}"\n'
 )
+ORIGINAL_ARM = b"/* original */ _ => "
+ARM = re.compile(rb"/\* (?:fault (\d+)|original) \*/ ")
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,7 +110,8 @@ def guarded(original: bytes, alternatives: Sequence[bytes]) -> bytes:
     return (
         b"{ match ::gamma_rt::active() { "
         + b"\n".join(alternatives)
-        + b" _ => "
+        + b" "
+        + ORIGINAL_ARM
         + original
         + b" } }"
     )
@@ -150,7 +156,7 @@ def instrument_file(
                 guarded(
                     source[body.start : body.end],
                     FrozenList(
-                        f"{edit.ordinal} => ".encode() + modified + b","
+                        arm(edit.ordinal) + modified + b","
                         for edit, (owner, _, modified) in zip(
                             replacements, variants, strict=True
                         )
@@ -172,6 +178,38 @@ def instrument_file(
         boundary = edit.start
         output = output[: edit.start] + edit.text + output[edit.end :]
     return output
+
+
+def arm(ordinal: int) -> bytes:
+    return f"/* fault {ordinal} */ {ordinal} => ".encode()
+
+
+def fault_at(source: bytes, offset: int) -> int | None:
+    arms = FrozenList(ARM.finditer(source, 0, offset))
+    ordinal = arms[-1].group(1) if arms else None
+    return int(ordinal) if ordinal else None
+
+
+def located(error: BuildError) -> str:
+    if error.file is None:
+        return error.message
+    return f"{error.message} ({error.file}:{error.line})"
+
+
+def named_error(
+    error: BuildError, sources: Mapping[str, bytes], faults: Sequence[Fault]
+) -> str:
+    source = sources.get(error.file) if error.file else None
+    ordinal = (
+        fault_at(source, error.start)
+        if source is not None and error.start is not None
+        else None
+    )
+    if ordinal is None or not 0 < ordinal <= len(faults):
+        return f"error: {located(error)}"
+    return (
+        f"fault {faults[ordinal - 1].name} does not compile: {located(error)}"
+    )
 
 
 def instrumented_files(loaded: Manifest) -> FrozenList[str]:

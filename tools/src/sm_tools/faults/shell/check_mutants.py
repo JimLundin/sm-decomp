@@ -50,6 +50,7 @@ from sm_tools.faults.core.selectable_faults import (
     check_selector_dependencies,
     dependencies,
     instrumented_files,
+    named_error,
     selectable_sources,
 )
 from sm_tools.faults.shell import rust_syntax
@@ -125,7 +126,9 @@ def cargo() -> str:
     return os.environ.get("CARGO", "cargo")
 
 
-def build_executable(root: Path, *, target: Path) -> Path:
+def build_executable(
+    root: Path, *, target: Path, faults: Sequence[Fault] = ()
+) -> Path:
     started = time.perf_counter()
     command = (
         cargo(),
@@ -146,8 +149,14 @@ def build_executable(root: Path, *, target: Path) -> Path:
     print(timing("compilation", elapsed), flush=True)
     output = built.stdout.decode("utf-8", errors="replace")
     if built.status:
-        for message in build_errors(output):
-            print(message, file=sys.stderr)
+        errors = build_errors(output)
+        sources = FrozenOrderedDict(
+            (error.file, (root / error.file).read_bytes())
+            for error in errors
+            if error.file and (root / error.file).is_file()
+        )
+        for error in errors:
+            print(named_error(error, sources, faults), file=sys.stderr)
         raise process.CommandError(command, built.status)
     executable = (root / reported_executable(output)).resolve()
     if not executable.is_file():
@@ -369,7 +378,9 @@ def selectable_build[V](
         print(inputs.check(root), flush=True)
         check_dependencies(root, tree)
         frozen = capture(tree, scratch_files)
-        executable = build_executable(tree, target=scratch / "build")
+        executable = build_executable(
+            tree, target=scratch / "build", faults=loaded.faults
+        )
         print(frozen.check(tree), flush=True)
         used = use(Build(tree, executable, environment), frozen)
         print(inputs.check(root), flush=True)
