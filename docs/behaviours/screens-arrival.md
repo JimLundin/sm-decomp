@@ -22,9 +22,12 @@ ending and the credits.
 - **The flight hands on** (screens-flight): the frame the flight to Ceres has finished and the
   new game begins, with the screen's brightness and the screen's goal colours as the flight
   leaves them. Which frame that is belongs to screens-flight.
-- **The start's last music pause begins** (the start's loading, R2, with the platform's lag, T1;
-  borrowed): the first frame of the pause the start's loading gives the room's music once the
-  room is on its way in. Which frame that is is theirs, so it is an input, true on one frame.
+- **The music pause begins** (the start's loading, R2, with the platform's lag, T1; borrowed):
+  the loader reports the frame on which it begins the pause it gives the room's music before the
+  status bar goes up. Which frame that is is the loader's, so it is an input, true on one frame.
+  The twenty frames counted from there are this domain's State, not one of the loader's fixed
+  waits: the status bar going up is what the player sees of the arrival's own picture, so the
+  arrival counts the pause (`TheStatusBarGoesUp`).
 - **Whether the start is ready** (the start's loading, R2 and C1, with the platform's lag, T1;
   borrowed): the frame on which the game has made the start ready (the start's room in place
   with its enemies, the HUD up, the room's music loaded). How long that takes, its fixed waits
@@ -41,12 +44,12 @@ ending and the credits.
   loading writes them (R2), and her block, 192 to 207, the start's own from the frame the status bar
   goes up (`TheStatusBarGoesUp`).
 
-**What it hands the others as the new game begins** (§1.4): the new game's start, to the
-owners that hold it from then on: her place, to samus-movement, with the rest of her made afresh
-as samus-intro-entry's `SamusEntersTheIntro` makes her; the view's place and her place as the
-camera remembers it, to world-camera; the station she starts from, to the door passage
-(world-doors); the goal colours as the flight handed them on, to world-doors' palette; the
-status bar not yet up, to interface-hud.
+**What it hands the others as the new game begins** (§1.4): the new game's start, to the owners that
+hold it from then on: her place and her prior centre, both the start's place, to samus-movement; the
+view's place and her place as the camera remembers it, to world-camera; the station she starts from,
+to the door passage (world-doors); the goal colours as the flight handed them on, to world-doors'
+palette. The report carries her place and prior centre only; the rest of her State, and every other
+domain's State at the new game, is the owning domain's (§5).
 
 **What it hands the others as the status bar goes up** (§1.4): the moment, to interface-hud
 (`NewFileStatusBar`, `NewFileMiniMap`); her block's goal colours, to world-doors' palette.
@@ -61,8 +64,8 @@ brightness, to the renderer.
 (boss-ceres-ridley part 2). What her frame does while the pad holds her is samus-movement's and
 samus-appearance's. Bringing in the room and placing its enemies are R2's and C1's; what the
 status bar shows as it goes up is the HUD's (interface-hud), and when it goes up is this
-domain's. Her State beyond her place as the new game begins is samus-intro-entry's fresh actor,
-taken as it stands. Starting the file (her energy, items, play time and the station's stage)
+domain's. Her State beyond her place and prior centre as the new game begins is not this
+domain's (§5). Starting the file (her energy, items, play time and the station's stage)
 is the new file's (P2, run-progress). What plays in the fade in (her frame, the enemies, the
 projectiles, the HUD, the random number, play time) runs as in play (§4); this domain only adds
 the fade's step and says when play begins.
@@ -103,7 +106,7 @@ reads them back.
 | Input | Type | Read by |
 | --- | --- | --- |
 | the flight hands on | an event, with the screen's `Brightness` and its 256 15-bit goal colours as the flight leaves them (screens-flight) | `ANewGameBegins` |
-| the pause begins | `bool`: this is the first frame of the start's last music pause (the start's loading, R2, with T1's lag; borrowed) | `TheStatusBarGoesUp` |
+| the pause begins | `bool`: the loader begins the room's music pause this frame, the pause before the status bar goes up (the start's loading, R2, with T1's lag; borrowed) | `TheStatusBarGoesUp` |
 | the start ready | `bool`: the game has made the start ready this frame (the start's loading, R2 and C1, with T1's lag; borrowed) | `StartsInTheDark`, `ArrivesAtTheTop` |
 | the start | content: her place as the start loads her `(x, y)`, px, 16-bit; the view's place `(x, y)`, px, 16-bit; the station she starts from, a station of the start's area; the start's own goal colours for her block, sixteen 15-bit colours (the room is R2's) | `ANewGameBegins`, `TheStatusBarGoesUp`, `ArrivesAtTheTop` |
 | her suit's colours | sixteen 15-bit colours (samus-appearance's content, her suit as it stands) | `ArrivesAtTheTop` |
@@ -113,7 +116,7 @@ reads them back.
 
 | Output | Type | Read by |
 | --- | --- | --- |
-| the new game's start | an event, as the new game begins only: her place, the start's `(x, y)`, px; the view's place, the start's, px; her place as the camera remembers it, the start's, px, with no fraction; the station, the start's; the goal colours as the flight handed them on, all 256 kept; the status bar not up | samus-movement (her place; the rest of her as samus-intro-entry `SamusEntersTheIntro` makes her); world-camera (the view and her remembered place); world-doors (the station; the goal colours); interface-hud (no status bar yet) |
+| the new game's start | an event, as the new game begins only: her place, the start's `(x, y)`, px; the view's place, the start's, px; her place as the camera remembers it, the start's, px, with no fraction; the station, the start's; the goal colours as the flight handed them on, all 256 kept | samus-movement (her place, and her prior centre, the same place); world-camera (the view and her remembered place); world-doors (the station; the goal colours) |
 | the status bar goes up | an event, on that frame only | interface-hud (`NewFileStatusBar`, `NewFileMiniMap`, with the frame count as it stands) |
 | her block's goal colours | colours 192 to 207 of the goal, on the frame the status bar goes up: the start's own sixteen, in order; the other goal colours left as they are | world-doors (the goal the arrival's colours and later fades read) |
 | she arrives | an event, on the arrival's frame only, with her place `(x, y)`, px, 16-bit, and her pose | samus-movement (her place; she stands still, facing the screen, with no speed); samus-appearance (her pose's look); boss-ceres-ridley (`PadPlaced`, with her place) |
@@ -133,15 +136,12 @@ reads them back.
   it.
 - params: none.
 - switch: Fixed.
-- The flight hands on with the brightness `b` and the goal colours `g`; the start's place `(x, y)`,
-  view `(vx, vy)` and station `s` → the stage `Preparing`, the brightness `b`, the fade's count 0,
-  the status bar's wait `NotBegun`; the new game's start: her place `(x, y)`, the view's place `(vx,
-  vy)`, her place as the camera remembers it `(x, y)` with no fraction, the station `s`, the goal
-  colours `g`, every one kept, the status bar not up [R-begins, C-begins-lit, C-begins-edge,
-  C-begins-goal]
-- The same new game → the rest of her State is samus-intro-entry's fresh actor as
-  `SamusEntersTheIntro` makes her (her movement, her figure and her appearance), taken at her
-  place `(x, y)`; her health and supplies are the file's, as the intro left them.
+- The flight hands on with the brightness `b` and the goal colours `g`; the start's place
+  `(x, y)`, view `(vx, vy)` and station `s` → the stage `Preparing`, the brightness `b`, the
+  fade's count 0, the status bar's wait `NotBegun`; the new game's start: her place `(x, y)`,
+  her prior centre `(x, y)`, the view's place `(vx, vy)`, her place as the camera remembers it
+  `(x, y)` with no fraction, the station `s`, the goal colours `g`, every one kept [R-begins,
+  C-begins-lit, C-begins-edge, C-begins-goal]
 - So the screen shows nothing new until the fade's first step: a blanked screen stays blanked
   through the preparation and the arrival, and the blank ends on that step
   (`PictureBrightens`, R-first-step).
@@ -173,10 +173,13 @@ reads them back.
   reported [R-pausing, R-pause-last, C-pause-again]
 - `Preparing`, the wait `Pausing(20)` → the wait `Up`, the fade's count `d` (`PictureBrightens`'s
   rhythm); the status bar goes up; colours 192 to 207 of the goal take the start's own sixteen,
-  in order, and the other goal colours are left as they are [R-bar-up, C-bar-up-colours]
+  in order, and the other goal colours are left as they are [R-bar-up, C-bar-up-colours,
+  C-bar-up-and-ready]
 - `Up`, at any stage → the wait `Up`; nothing reported [R-setup, R-first-frame, C-playing]
 - The pause begins while the wait is `Pausing` or `Up` → it is not read: the wait moves as the
-  arms above say [C-pause-again, C-bar-up-colours]
+  arms above say [C-pause-again, C-bar-up-colours, C-up-pause]
+- `FadingIn` or `Playing` with the wait `NotBegun` or `Pausing` → outside these rules: the
+  status bar is always up before she arrives (`ArrivesAtTheTop`).
 - The stage and the brightness are left as they are by every arm here, and the fade's count by
   every arm but the status bar's going up.
 - So with the pause beginning on a frame `p`, the status bar goes up on frame `p + 20`: twenty
@@ -194,7 +197,7 @@ reads them back.
 - `Preparing`, the start ready, the start's x `x` → the stage `FadingIn`, the fade's count `d`,
   the brightness left as it is; she arrives at `(x, 0000)`, standing still, facing the screen;
   the arrival places the pad with her at `(x, 0000)`; the mini-map is shown [R-arrival,
-  C-arrival-adjusted, C-arrival-lit]
+  C-arrival-adjusted, C-arrival-lit, C-bar-up-and-ready]
 - The start ready while the status bar's wait isn't `Up` → outside these rules: the start's
   loading always puts the status bar up first, eight frames before in the record.
 - So the player sees the mini-map on from the moment the picture first shows: the status bar
@@ -251,11 +254,13 @@ reads them back.
 - **The new game's first frame.** The flight hands on on the frame after its last
   (screens-flight); the new game begins on that frame, before any of the preparation's work,
   so the preparation's first frame already reads the start's place, view and station.
-- **The status bar's frame.** The status bar goes up on the frame after the pause's twentieth,
-  and her block's goal takes the start's own colours on the same frame. The start is made ready
-  later (eight frames later in the record), so the arrival's colours read her block as the
-  start's own, and the frame count interface-hud reads as the status bar goes up is that
-  frame's.
+- **The status bar's frame.** The status bar goes up on the frame after the pause's twentieth, and
+  her block's goal takes the start's own colours on the same frame. On a frame where both happen,
+  `TheStatusBarGoesUp` takes its step first and `ArrivesAtTheTop` reads the wait it leaves, so a
+  wait of `Pausing(20)` with the start ready puts the bar up and she arrives (C-bar-up-and-ready).
+  The start is made ready later (eight frames later in the record), so the arrival's colours read
+  her block as the start's own, and the frame count interface-hud reads as the status bar goes up is
+  that frame's.
 - **The arrival's frame.** On the frame the preparation is done the game plays no frame of play: she
   arrives, the pad is placed and the colours go up, and none of the room's enemies or
   projectiles runs. The fade's first frame is the next one, so the pad's first run is the
@@ -272,16 +277,23 @@ reads them back.
 ## 5. Out of scope, and who supplies it
 
 - **The preparation's length (the start's loading, R2 and C1, with T1's lag):** which frame the
-  start is ready on and which frame the last music pause begins on, its other fixed waits and
-  its lag frames included.
+  start is ready on and which frame the music pause begins on, its fixed waits and its lag frames
+  included. The twenty frames of the music pause are the one wait this domain counts, since the
+  status bar going up is part of the arrival's own picture.
+- **The random number as the preparation begins (game-random, #1025):** the draw as the
+  preparation's frame of work begins.
 - **Loading the start room and placing its enemies (R2, C1):** the station's shaft, its two doors
   and the shaft's overlay; the room's colours written over the goal the flight handed on. The
   start's own goal colours for her block (192 to 207) are content of the new game's start, put in
   the goal by `TheStatusBarGoesUp`.
 - **The flight's end (screens-flight):** which frame the flight hands on, and the brightness it
   leaves.
-- **Her fresh State (samus-intro-entry):** what `SamusEntersTheIntro` makes of her, which the new
-  game takes at the start's place.
+- **Her fresh State (samus-intro-entry):** the rest of her State as the new game begins: what
+  `SamusEntersTheIntro` makes of her, which the caller places at the reported place.
+- **The doors' State at the new game (world-doors):** the doors in play, no doorway, no actors
+  awaited.
+- **The station's State at the new game (boss-ceres-ridley):** nothing cleared, no pad or cover
+  before the arrival, the shaft not yet closing her escape, no Ridley, no warning, the stage calm.
 - **The new file (P2, run-progress):** her energy, ammunition and items, play time from zero, the
   station's stage.
 - **Her frame (samus-movement, samus-appearance):** standing still facing the screen from the
@@ -303,8 +315,8 @@ reads them back.
 3. The mini-map shown at the arrival has no recorded witness: the map is on in every cut of
    the row, so the HUD's round does not count it as evidence. What the player sees is the
    mini-map on from the first shown frame (`ArrivesAtTheTop`).
+4. A new game that starts on Zebes (a file saved after Ceres) arrives by the gunship instead,
+   a later F4 piece.
 5. The pause is recorded once, twenty frames with no lag frame among them. A lag frame inside
    it would be the platform's and carry nothing (Notation), so it would lengthen the pause on
    screen; no row shows one.
-4. A new game that starts on Zebes (a file saved after Ceres) arrives by the gunship instead,
-   a later F4 piece.

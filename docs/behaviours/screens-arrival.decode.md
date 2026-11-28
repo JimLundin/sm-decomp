@@ -33,7 +33,7 @@ The #1006 amendment (`ANewGameBegins`, `TheStatusBarGoesUp`) was made the same w
 reference model are `$TEMP/collab/screens-arrival-1006/lean.py` and `model.py` (local only).
 The reader adds the HUD buffer `7EC608` (0C0h bytes), the working Samus palette `7EC180`, the
 stack page `1E00..1FFF` and Samus's previous position `0B10`/`0B14`. The model results:
-- `model.py vectors`: 29 of 29 agree.
+- `model.py vectors`: 30 of 30 agree.
 - The handoff, `any-fly-to-ceres`:802 → `any-ceres-arrival`:0: the stage, the brightness (80h)
   and the count (0) agree, the goal is carried (all 0 at 802 and at 0) and the HUD buffer is blank.
 - `any-ceres-arrival` cuts 1-222, comparing the stage, the brightness, the status bar up or not
@@ -42,7 +42,7 @@ stack page `1E00..1FFF` and Samus's previous position `0B10`/`0B14`. The model r
 - The status bar's frame, cut 183 → 184: the goal outside 192-207 kept (240 of 240), and 192-207
   equal to the working Samus palette (the start's own, harness case H3).
 - Mutant: a pause of 19 frames puts the status bar up at cut 183, and the model then agrees on
-  221 of 222 cuts and 28 of 29 vectors.
+  221 of 222 cuts and 29 of 30 vectors.
 
 ## Sources
 
@@ -76,13 +76,21 @@ stack page `1E00..1FFF` and Samus's previous position `0B10`/`0B14`. The model r
 **The #1006 amendment.**
 - **The new game begins** where game's flight hands on (the flight's `Done` to the arrival, a
   screens-flight rule). The arrival's `ANewGameBegins` report replaces game's own start State. Her
-  place, the view, her remembered place and the station come from the report, and the goal is the
-  one the flight hands on, carried unchanged (all 0 in every record: the evidence for N1, with
-  C-begins-goal pinning that a non-black goal is carried). Her movement, figure and appearance come
-  from samus-intro-entry's fresh actor (#1002's crate), placed at the report's place. Health and
-  supplies are carried from the intro. Under the forced blank the original writes her place and the
-  view at cut 3, not at cut 0; no field of that span is compared (item 2 below), so the report's
-  frame doesn't show.
+  place, her prior centre (`0B10`/`0B14`, equal to her place at cut 3), the view, her remembered
+  place and the station come from the report, and the goal is the one the flight hands on, carried
+  unchanged (all 0 in every record: the evidence for N1, with C-begins-goal pinning that a non-black
+  goal is carried). The report carries her place only: the integrator composes the rest of her
+  movement, figure and appearance from samus-intro-entry's fresh actor (#1002's crate), placed at
+  the report's place, and the arrival crate takes no dependency on it. Health and supplies are
+  carried from the intro. Under the forced blank the original writes her place and the view at cut
+  3, not at cut 0; no field of that span is compared (item 2 below), so the report's frame doesn't
+  show.
+- **Other domains' State at the new game.** Game's own start also sets the doors in play with no
+  doorway and no actors awaited (world-doors), and the station with nothing cleared, no pad or
+  cover, the shaft not yet closing her escape, no Ridley, no warning and the stage calm
+  (boss-ceres-ridley). Each is that domain's; neither spec has a new-game entry yet (findings for
+  their next rounds).
+- **The preparation's random draw** stays with game-random (#1025).
 - **Encoding under the forced blank** (root ruling, 2026-11-28). The screen's colours before
   the arrival, the HUD's cells before the status bar goes up, and the per-stage uploads of the
   preparation (the standard BG3 and sprite tiles, the beam tiles, the enemy tiles, the shaft's
@@ -92,8 +100,8 @@ stack page `1E00..1FFF` and Samus's previous position `0B10`/`0B14`. The model r
   room (BG mode 1 with BG3's priority bit). The spec has no entry for it, and game's encoder
   holds the register value.
 - **The pause begins** is a borrowed input like the start ready. Game's harness reads it as the
-  first finished cut whose stack holds the caller `A119` of the last music pause. Step the
-  status bar's wait on finished frames only (the spec's Notation).
+  first finished cut whose stack holds the caller `A119` of the music pause before the HUD goes up.
+  Step the status bar's wait on finished frames only (the spec's Notation).
 - **The status bar goes up**: feed interface-hud's `NewFileStatusBar` and `NewFileMiniMap` on
   that frame, with the frame count as it stands (`05B8` = 1FD5h at 184). Put the start's own
   sixteen colours into the goal's 192-207 on the same frame, not as the room's loading builds
