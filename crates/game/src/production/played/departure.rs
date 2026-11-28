@@ -169,10 +169,7 @@ pub enum Fault {
 
 impl Run {
     pub(in crate::production) fn validate(&self, content: &Content) -> Result<(), Fault> {
-        if self.carry.video.memory.vram.len() != VRAM_WORDS
-            || self.carry.landing.shadow.bg1.len() != 1024
-            || self.carry.landing.shadow.bg2.len() != 1024
-        {
+        if self.carry.video.memory.vram.len() != VRAM_WORDS || !self.carry.landing.holds_maps() {
             return Err(Fault::Intake);
         }
         match &self.scene {
@@ -352,7 +349,11 @@ impl Carry {
                 for (word, &pair) in words.iter_mut().zip(sprites.as_chunks::<2>().0) {
                     *word = u16::from_le_bytes(pair);
                 }
-                self.landing.shadow.bg2.fill(0x002f);
+                self.landing
+                    .pending_shadow()
+                    .ok_or(Fault::Drawing)?
+                    .bg2
+                    .fill(0x002f);
             }
             explosion::Pages::Ship(region, map) => self.low_map(
                 match region {

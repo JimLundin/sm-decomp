@@ -1620,10 +1620,31 @@ case = "played chain-any-0011-DF45 239 2124"
 
 [[fault]]
 name = "landing-keeps-outgoing-map"
+rule = "world-landing-load/LoadSelectsCrateria"
 responsibility = "landing-site"
 file = "crates/game/src/production/played/landing_site.rs"
-before = "self.maps.active = self.maps.crateria;"
-after = "let _ = self.maps.crateria;"
+before = "        let stored = stored(&crateria);"
+after = '''        let outgoing = load.explored.clone();
+        let stored = EnumMap::from_fn(|_| outgoing.clone());'''
+case = "landing-site/receiving-prefix"
+
+[[fault]]
+name = "landing-random-not-drawn"
+rule = "world-landing-load/LoadSelectsCrateria"
+responsibility = "landing-site"
+file = "crates/game/src/production/played/landing_site.rs"
+before = "        game_random::advance_random(random);"
+after = "        let _ = random;"
+case = "landing-site/receiving-prefix"
+
+[[fault]]
+name = "landing-random-drawn-twice"
+rule = "world-landing-load/LoadSelectsCrateria"
+responsibility = "landing-site"
+file = "crates/game/src/production/played/landing_site.rs"
+before = "        game_random::advance_random(random);"
+after = '''        game_random::advance_random(random);
+        game_random::advance_random(random);'''
 case = "landing-site/receiving-prefix"
 
 [[fault]]
@@ -1632,8 +1653,8 @@ responsibility = "landing-site"
 file = "crates/game/src/production.rs"
 before = "ProductionSeed::LandingSite(checkpoint.state)"
 after = '''let mut state = checkpoint.state;
-            if let landing_site::Phase::Sprites(ref mut transfer) = state.loader.phase
-                && let Some(ref mut write) = transfer.pending
+            if let landing_site::State::Begun(ref mut begun) = state.loader
+                && let Some(ref mut write) = begun.transfer.pending
             { write.value ^= 1; }
             ProductionSeed::LandingSite(state)'''
 case = "landing-site/receiving-prefix"

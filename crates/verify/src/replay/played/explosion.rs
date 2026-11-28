@@ -271,7 +271,7 @@ fn landing_work(
     record: &FrameRecord,
     graphics: &data::assets::landing_site::Graphics,
 ) -> Result<Work, Outcome> {
-    match run.carry.landing.phase {
+    match run.carry.landing.phase() {
         landing_site::Phase::Pending => receiving_work(record, graphics),
         landing_site::Phase::Sprites(transfer) => {
             let channel = crate::replay::landing_site::channel(record.ppu.dma[1]);

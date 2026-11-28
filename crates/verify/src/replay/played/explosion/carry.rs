@@ -165,13 +165,13 @@ pub(super) fn check(run: &Run, record: &FrameRecord, timing: Cut, cut: u64) -> R
     }
     let (observed_room, area, maps, shadow) = room(record)?;
     let mut actual_room = carry.room.clone();
-    if carry.landing.entrance == Entrance::LandingSite {
+    if carry.landing.entrance() == Entrance::LandingSite {
         actual_room.station = 0x12;
     }
     if actual_room != observed_room
-        || area != carry.landing.area
-        || maps != carry.landing.maps
-        || shadow != carry.landing.shadow
+        || area != carry.landing.area()
+        || Some(maps) != carry.landing.maps()
+        || shadow != carry.landing.shadow()
     {
         return Err(differs("room-map"));
     }
@@ -192,7 +192,7 @@ pub(super) fn check(run: &Run, record: &FrameRecord, timing: Cut, cut: u64) -> R
         return Err(differs("health"));
     }
     if (settled && matches!(timing, Cut::Finished { .. }))
-        || carry.landing.entrance == Entrance::LandingSite
+        || carry.landing.entrance() == Entrance::LandingSite
     {
         if let Some(i) = carry
             .video

@@ -70,7 +70,6 @@
 "impl Carry::fn low_map" = { "0xff00" = 1 }
 "impl Carry::fn station_page" = { "0x002f" = 1, "0x300" = 1, "0x6000" = 1, "2" = 3 }
 "impl Run::fn advance" = { "9" = 1 }
-"impl Run::fn validate" = { "1024" = 2 }
 
 ["crates/game/src/production/played/departure/display.rs"]
 "fn affine" = { "2" = 2, "4" = 1 }
@@ -115,9 +114,7 @@
 "impl Content::fn dimensions" = { "2" = 1 }
 
 ["crates/game/src/production/played/landing_site.rs"]
-"fn setup_display" = { "9" = 1 }
-"impl State::fn advance" = { "0x6000" = 1 }
-"impl State::fn open" = { "0x006f" = 1, "0x2c0f" = 1, "0x4000" = 1, "1023" = 2, "1024" = 2, "127" = 1, "4096" = 1 }
+"impl State::fn open" = { "4096" = 1 }
 "struct Placement" = { "2" = 2 }
 "struct Run" = { "2" = 1, "8" = 1 }
 

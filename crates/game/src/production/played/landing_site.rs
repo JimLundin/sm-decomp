@@ -1,18 +1,57 @@
-//! The first work interval of the Landing Site loader.
+//! The Landing Site load's adapter to the world-landing-load model.
+//!
+//! The model decides the load. This file supplies its receipts and content, and carries out its
+//! uploads and display settings in the console's layout.
+
+use std::collections::BTreeSet;
 
 use canonical::Canonical;
+use canonical::model::{Model, Pinned, Unencodable, Unpinned};
 use data::assets::landing_site::Graphics;
 use data::map::MapCells;
 pub use data::room::Area;
+use enum_map::EnumMap;
 use types::RandomSequence;
+use types::landing_load::{
+    Bytes, Colours, Destination, Display, ExploredMap as ModelMap, LandingLoadState, LoadPhase,
+    MAP_CELLS, MapAvailability, PreparedMap, RoomEntrance, Selection, UploadContent,
+};
+use world_landing_load::{LandingContent, Opening, Progress, Rules};
 
 use super::zebes::{Flow, LoadDestination};
 use crate::commit::{VRAM_CHANNEL, write_words};
 use crate::exact::direct_dma::{self, Transfer};
-use crate::state::video::{
-    BgMode, Brightness, ColourMath, DisplaySettings, FixedColour, Layer, Layers, Mosaic, Registers,
-    SpriteCount, Video, VramWord, Windows,
-};
+use crate::exact::landing_load;
+use crate::state::video::{Registers, SpriteCount, Video};
+
+/// The world-landing-load model's State in the engine's.
+///
+/// Its shape can't be traced yet: the tracer reads a sequence as one element, and a prepared map
+/// holds exactly 1,024 cells. [`validate_pin`] accepts that one declared gap and nothing else.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LoadPin;
+
+impl Pinned for LoadPin {
+    type State = LandingLoadState;
+    const NAME: &'static str = "production-world-landing-load";
+    /// No shape: [`UNTRACED`] is declared instead, until the State can be traced.
+    const SHAPE: u64 = 0;
+}
+
+/// Why [`LoadPin`]'s shape can't be traced: the prepared map's own refusal of a one-cell map.
+pub const UNTRACED: &str = "a prepared map holds 1,024 cells";
+
+/// Hold [`LoadPin`] to its shape, or to the declared [`UNTRACED`] gap. Once the State traces,
+/// the zero shape no longer holds and admission refuses until the pin moves.
+///
+/// # Errors
+/// [`Unpinned`] when the State traces to another shape, or fails to trace another way.
+pub fn validate_pin() -> Result<(), Unpinned> {
+    match canonical::model::trace_shape::<LoadPin>() {
+        Err(Unencodable::Custom(why)) if why == UNTRACED => Ok(()),
+        _ => canonical::model::pin_holds::<LoadPin>(),
+    }
+}
 
 /// Cells and map-station availability remembered for one area.
 #[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -32,12 +71,12 @@ pub struct AreaMaps {
     pub crateria: ExploredMap,
 }
 
-/// Prepared gameplay tilemaps in work RAM.
+/// Prepared gameplay tilemaps in work RAM, as tilemap words.
 #[derive(Canonical, Clone, Debug, PartialEq, Eq)]
 pub struct ShadowTilemaps {
-    /// BG1's 1,024 words, including the last carried word.
+    /// The first prepared map's 1,024 words, including the last carried word.
     pub bg1: Vec<u16>,
-    /// BG2's 1,024 words, including the last carried word.
+    /// The second prepared map's 1,024 words, including the last carried word.
     pub bg2: Vec<u16>,
 }
 
@@ -50,14 +89,14 @@ pub enum Entrance {
     LandingSite,
 }
 
-/// Work that belongs to the unfinished loader.
+/// Where the load stands, with the sprite upload's byte pipeline.
 #[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
     /// Flight may still be running, or its destination waiting for a work opening.
     Pending,
-    /// BG3 has drained and the sprite upload is in progress.
+    /// The HUD graphics have drained and the sprite upload is in progress.
     Sprites(Transfer),
-    /// Sprite DMA drained and the next phase can begin.
+    /// The sprite upload drained and the next phase can begin.
     Ready,
 }
 
@@ -72,21 +111,35 @@ pub struct VideoControl {
     pub fast_rom: bool,
 }
 
+/// The owners the load reads at its opening, as the departure carries them.
+#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+pub struct Carried {
+    /// The area of the current room.
+    pub area: Area,
+    /// The active map and Crateria's stored one.
+    pub maps: AreaMaps,
+    /// The prepared maps' buffers as the flight left them.
+    pub shadow: ShadowTilemaps,
+}
+
+/// A load that has begun.
+#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+pub struct Begun {
+    /// The model's complete State.
+    pub load: Model<LoadPin>,
+    /// Crateria's stored explored map, as its owner supplied it.
+    pub crateria: ExploredMap,
+    /// The sprite upload's byte pipeline.
+    pub transfer: Transfer,
+}
+
 /// Complete receiving state, carried across the unfinished work.
 #[derive(Canonical, Clone, Debug, PartialEq, Eq)]
-pub struct State {
-    /// Progress of the loader's own unfinished work.
-    pub phase: Phase,
-    /// The selected area used by the live map.
-    pub area: Area,
-    /// Selection made for the pending room placement.
-    pub entrance: Entrance,
-    /// Stored and active maps.
-    pub maps: AreaMaps,
-    /// The tilemaps waiting for upload.
-    pub shadow: ShadowTilemaps,
-    /// The display controls written directly at setup.
-    pub control: VideoControl,
+pub enum State {
+    /// The load waits for its work opening.
+    Pending(Box<Carried>),
+    /// The load has begun.
+    Begun(Box<Begun>),
 }
 
 /// T1 work and transfer progress available before the cut.
@@ -115,36 +168,28 @@ pub enum Work {
 /// Unavailable loader dependency or inconsistent work receipt.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
-    /// The dispatch target or scheduler phase cannot start the requested work.
+    /// The model refused the receipt, or it is another destination's.
     Work,
     /// Required video storage or graphics are invalid.
     Content,
     /// The transfer cannot advance within the available source.
     Dma(direct_dma::Fault),
+    /// A carried value the model's State can't hold, or a result the console's layout can't.
+    Carried,
 }
 
 impl State {
     /// Carry the outgoing area, explored map storage and shadow tilemaps.
     #[must_use]
-    pub const fn new(area: Area, maps: AreaMaps, shadow: ShadowTilemaps) -> Self {
-        Self {
-            phase: Phase::Pending,
-            area,
-            entrance: Entrance::Carried,
-            maps,
-            shadow,
-            control: VideoControl {
-                auto_read: false,
-                interrupts_off: false,
-                fast_rom: false,
-            },
-        }
+    pub fn new(area: Area, maps: AreaMaps, shadow: ShadowTilemaps) -> Self {
+        Self::Pending(Box::new(Carried { area, maps, shadow }))
     }
 
     /// Dispatch pending work once, or advance an in-flight byte sequence. No NMI commit occurs.
     ///
     /// # Errors
-    /// Wrong work order, destinations and unsupported graphics source reads reject the receipt.
+    /// The model's refusals, other destinations and unsupported graphics source reads reject
+    /// the receipt; nothing changes.
     pub fn advance(
         &mut self,
         destination: Flow,
@@ -153,113 +198,334 @@ impl State {
         content: &Graphics,
         work: Work,
     ) -> Result<(), Fault> {
-        match (self.phase, work) {
-            (_, Work::Hold) => Ok(()),
-            (Phase::Pending, Work::Open { accepted, selected })
-                if destination == Flow::Loading(LoadDestination::LandingSite) =>
-            {
-                let mut transfer = Transfer::new(
-                    content.sprite_source,
-                    VramWord(0x6000),
-                    content.sprite_length,
-                );
-                transfer
-                    .validate(&video.memory.vram, &content.sprites, accepted, selected)
-                    .map_err(Fault::Dma)?;
-                self.open(random, video, content)?;
+        match work {
+            Work::Hold => Ok(()),
+            Work::Open { accepted, selected } => {
+                self.open(destination, random, video, content, (accepted, selected))
+            }
+            Work::Transfer { accepted, selected } => {
+                let Self::Begun(begun) = self else {
+                    return Err(Fault::Work);
+                };
+                let mut load = begun.load.0.clone();
+                let mut transfer = begun.transfer;
+                let bytes = accepted
+                    .checked_sub(transfer.accepted)
+                    .ok_or(Fault::Dma(direct_dma::Fault::Position))?;
+                progress(&mut load, content, bytes)?;
                 transfer
                     .advance(&mut video.memory.vram, &content.sprites, accepted, selected)
                     .map_err(Fault::Dma)?;
                 project(video, &transfer);
-                self.phase = Phase::Sprites(transfer);
+                begun.load = Model(load);
+                begun.transfer = transfer;
                 Ok(())
             }
-            (Phase::Sprites(mut transfer), Work::Transfer { accepted, selected }) => {
-                transfer
-                    .advance(&mut video.memory.vram, &content.sprites, accepted, selected)
-                    .map_err(Fault::Dma)?;
-                project(video, &transfer);
-                self.phase = Phase::Sprites(transfer);
-                Ok(())
-            }
-            (Phase::Sprites(mut transfer), Work::Drain) => {
+            Work::Drain => {
+                let Self::Begun(begun) = self else {
+                    return Err(Fault::Work);
+                };
+                let mut load = begun.load.0.clone();
+                if world_landing_load::drain(&mut load) != Progress::Ready {
+                    return Err(Fault::Work);
+                }
+                let mut transfer = begun.transfer;
                 transfer.drain(&mut video.memory.vram).map_err(Fault::Dma)?;
                 project(video, &transfer);
-                self.phase = Phase::Ready;
+                begun.load = Model(load);
+                begun.transfer = transfer;
                 Ok(())
             }
-            _ => Err(Fault::Work),
         }
     }
 
     fn open(
         &mut self,
+        destination: Flow,
         random: &mut RandomSequence,
         video: &mut Video,
         content: &Graphics,
+        (accepted, selected): (u16, bool),
     ) -> Result<(), Fault> {
-        if self.shadow.bg1.len() != 1024
-            || self.shadow.bg2.len() != 1024
-            || content.background.len() != 4096
-        {
+        let Flow::Loading(target) = destination else {
+            return Err(Fault::Work);
+        };
+        if content.background.len() != 4096 {
             return Err(Fault::Content);
         }
-        game_random::advance_random(random);
-        self.area = Area::Crateria;
-        self.entrance = Entrance::LandingSite;
-        self.maps.active = self.maps.crateria;
-        self.control = VideoControl {
-            auto_read: true,
-            interrupts_off: true,
-            fast_rom: true,
+        let supplied = model_content(content)?;
+        let (mut load, crateria) = match self {
+            Self::Pending(carried) => (pending(carried, target, video)?, carried.maps.crateria),
+            Self::Begun(begun) => (begun.load.0.clone(), begun.crateria),
         };
-        setup_display(&mut video.committed);
-        setup_display(&mut video.batch.registers);
-        // The direct COLDATA writes clear the live colour. The next NMI uses its queued writes.
-        video.committed.colour_math.fixed = FixedColour::default();
+        let stored = stored(&crateria);
+        let Opening::Began { hud } =
+            world_landing_load::open(&mut load, &Rules::reference(), &supplied, &stored)
+        else {
+            return Err(Fault::Work);
+        };
+        // Only Crateria's stored map is supplied here.
+        let LoadPhase::Sprites(upload) = load.phase else {
+            return Err(Fault::Carried);
+        };
+        if load.selection.area != types::Area::Crateria
+            || hud.content != UploadContent::HudGraphics
+            || upload.content != UploadContent::SpriteGraphics
+        {
+            return Err(Fault::Carried);
+        }
+        progress(&mut load, content, accepted)?;
+        let mut transfer = Transfer::new(
+            content.sprite_source,
+            landing_load::page(upload.destination),
+            u16::try_from(upload.length.0).map_err(|_| Fault::Carried)?,
+        );
+        transfer
+            .validate(&video.memory.vram, &content.sprites, accepted, selected)
+            .map_err(Fault::Dma)?;
+        let mut live = video.committed;
+        let mut next = video.batch.registers;
+        landing_load::encode_display(&mut live, &load.display.live).ok_or(Fault::Carried)?;
+        landing_load::encode_display(&mut next, &load.display.next).ok_or(Fault::Carried)?;
+        live.colour_math.fixed = landing_load::fixed(load.colours.backdrop);
+
+        game_random::advance_random(random);
+        video.committed = live;
+        video.batch.registers = next;
         video.batch.sprites = SpriteCount(0);
         video.memory.oam.clear_first_position();
-        for (index, tile) in self.shadow.bg1.iter_mut().take(1023).enumerate() {
-            *tile = if index < 127 { 0x2c0f } else { 0x006f };
-        }
-        self.shadow
-            .bg2
-            .iter_mut()
-            .take(1023)
-            .for_each(|tile| *tile = 0);
         write_words(
             &mut video.memory.vram,
-            VramWord(0x4000),
+            landing_load::page(hud.destination),
             1,
             content.background.iter().copied(),
         );
+        transfer
+            .advance(&mut video.memory.vram, &content.sprites, accepted, selected)
+            .map_err(Fault::Dma)?;
+        project(video, &transfer);
+        *self = Self::Begun(Box::new(Begun {
+            load: Model(load),
+            crateria,
+            transfer,
+        }));
         Ok(())
+    }
+
+    /// The selected area used by the live map.
+    #[must_use]
+    pub fn area(&self) -> Area {
+        match self {
+            Self::Pending(carried) => carried.area,
+            Self::Begun(begun) => area(begun.load.0.selection.area),
+        }
+    }
+
+    /// The selection made for the pending room placement.
+    #[must_use]
+    pub const fn entrance(&self) -> Entrance {
+        match self {
+            Self::Begun(begun)
+                if matches!(begun.load.0.selection.entrance, RoomEntrance::LandingSite) =>
+            {
+                Entrance::LandingSite
+            }
+            Self::Pending(_) | Self::Begun(_) => Entrance::Carried,
+        }
+    }
+
+    /// The active map and Crateria's stored one; none if the active map has a cell past the map.
+    #[must_use]
+    pub fn maps(&self) -> Option<AreaMaps> {
+        match self {
+            Self::Pending(carried) => Some(carried.maps),
+            Self::Begun(begun) => {
+                let explored = &begun.load.0.explored;
+                Some(AreaMaps {
+                    active: ExploredMap {
+                        cells: landing_load::cells(&explored.explored)?,
+                        available: explored.availability == MapAvailability::Available,
+                    },
+                    crateria: begun.crateria,
+                })
+            }
+        }
+    }
+
+    /// The prepared maps as tilemap words.
+    #[must_use]
+    pub fn shadow(&self) -> ShadowTilemaps {
+        match self {
+            Self::Pending(carried) => carried.shadow.clone(),
+            Self::Begun(begun) => ShadowTilemaps {
+                bg1: words(&begun.load.0.first_map),
+                bg2: words(&begun.load.0.second_map),
+            },
+        }
+    }
+
+    /// The prepared maps' buffers while the load waits; none once it has begun.
+    pub const fn pending_shadow(&mut self) -> Option<&mut ShadowTilemaps> {
+        match self {
+            Self::Pending(carried) => Some(&mut carried.shadow),
+            Self::Begun(_) => None,
+        }
+    }
+
+    /// Whether the waiting buffers have a prepared map's length; a begun load's always do.
+    #[must_use]
+    pub const fn holds_maps(&self) -> bool {
+        match self {
+            Self::Pending(carried) => {
+                carried.shadow.bg1.len() == MAP_CELLS && carried.shadow.bg2.len() == MAP_CELLS
+            }
+            Self::Begun(_) => true,
+        }
+    }
+
+    /// Where the load stands, with the sprite upload's pipeline.
+    #[must_use]
+    pub const fn phase(&self) -> Phase {
+        match self {
+            Self::Pending(_) => Phase::Pending,
+            Self::Begun(begun) => match begun.load.0.phase {
+                LoadPhase::Pending => Phase::Pending,
+                LoadPhase::Sprites(_) => Phase::Sprites(begun.transfer),
+                LoadPhase::Ready => Phase::Ready,
+            },
+        }
+    }
+
+    /// The CPU's video I/O: set when the load begins.
+    #[must_use]
+    pub const fn control(&self) -> VideoControl {
+        match self {
+            Self::Pending(_) => VideoControl {
+                auto_read: false,
+                interrupts_off: false,
+                fast_rom: false,
+            },
+            Self::Begun(_) => VideoControl {
+                auto_read: true,
+                interrupts_off: true,
+                fast_rom: true,
+            },
+        }
     }
 }
 
-fn setup_display(registers: &mut Registers) {
-    let mut layers = Layers::default();
-    for layer in [Layer::Bg1, Layer::Bg2, Layer::Bg3, Layer::Objects] {
-        layers.insert(layer);
+/// The platform accepted `bytes` more of the sprite upload.
+fn progress(load: &mut LandingLoadState, content: &Graphics, bytes: u16) -> Result<(), Fault> {
+    match world_landing_load::accept(load, &model_content(content)?, Bytes(u32::from(bytes))) {
+        Ok(Progress::Accepted) => Ok(()),
+        Ok(Progress::Ready | Progress::Refused) => Err(Fault::Work),
+        Err(world_landing_load::Unsupported) => Err(Fault::Dma(direct_dma::Fault::Source)),
     }
-    *registers = Registers {
-        forced_blank: true,
-        brightness: Brightness(0),
-        mode: BgMode(9),
-        mosaic: Mosaic(0),
-        windows: Windows::default(),
-        main_screen: layers,
-        sub_screen: Layers::default(),
-        main_window_mask: Layers::default(),
-        sub_window_mask: Layers::default(),
-        colour_math: ColourMath {
-            fixed: registers.colour_math.fixed,
-            ..ColourMath::default()
+}
+
+/// The content the model reads: the uploads' lengths, the readable sprite source and the fills.
+fn model_content(content: &Graphics) -> Result<LandingContent, Fault> {
+    let tile = |number| types::Picture::new(number).ok_or(Fault::Content);
+    let fills = content.fills;
+    Ok(LandingContent {
+        lengths: EnumMap::from_array([
+            landing_load::word_bytes(content.background.len()).ok_or(Fault::Content)?,
+            Bytes(u32::from(content.sprite_length)),
+        ]),
+        readable_sprites: Bytes(u32::try_from(content.sprites.len()).map_err(|_| Fault::Content)?),
+        fills: EnumMap::from_array([
+            tile(fills.top_band)?,
+            tile(fills.first_blank)?,
+            tile(fills.second_blank)?,
+        ]),
+    })
+}
+
+/// The model's State before its opening, from the owners the departure carries.
+fn pending(
+    carried: &Carried,
+    target: LoadDestination,
+    video: &Video,
+) -> Result<LandingLoadState, Fault> {
+    let fixed = video.committed.colour_math.fixed;
+    Ok(LandingLoadState {
+        destination: match target {
+            LoadDestination::LandingSite => Destination::LandingSite,
+            LoadDestination::CeresStart => Destination::Elsewhere,
         },
-        settings: DisplaySettings(0),
-        ..*registers
-    };
-    registers.set_gameplay_tile_layout();
+        phase: LoadPhase::Pending,
+        selection: Selection {
+            area: crate::production::room_loading::area(carried.area)
+                .map_err(|_| Fault::Carried)?,
+            entrance: RoomEntrance::CeresShaft,
+        },
+        explored: explored(&carried.maps.active),
+        finished: Vec::new(),
+        first_map: prepared(&carried.shadow.bg1).ok_or(Fault::Carried)?,
+        second_map: prepared(&carried.shadow.bg2).ok_or(Fault::Carried)?,
+        display: Display {
+            live: landing_load::decode_display(&video.committed).ok_or(Fault::Carried)?,
+            next: landing_load::decode_display(&video.batch.registers).ok_or(Fault::Carried)?,
+        },
+        colours: Colours {
+            backdrop: landing_load::colour(fixed),
+            queued: landing_load::queued(fixed, video.batch.fixed_colour),
+        },
+    })
+}
+
+/// The stored explored maps the model reads: Crateria's as its owner supplied it. No other
+/// area's is carried here, so each other area's reads as nothing explored and no map.
+fn stored(crateria: &ExploredMap) -> EnumMap<types::Area, ModelMap> {
+    EnumMap::from_fn(|area| {
+        if area == types::Area::Crateria {
+            explored(crateria)
+        } else {
+            ModelMap {
+                explored: BTreeSet::new(),
+                availability: MapAvailability::Unavailable,
+            }
+        }
+    })
+}
+
+fn explored(map: &ExploredMap) -> ModelMap {
+    ModelMap {
+        explored: landing_load::squares(&map.cells),
+        availability: if map.available {
+            MapAvailability::Available
+        } else {
+            MapAvailability::Unavailable
+        },
+    }
+}
+
+fn prepared(words: &[u16]) -> Option<PreparedMap> {
+    PreparedMap::new(
+        words
+            .iter()
+            .map(|&word| landing_load::word_cell(word))
+            .collect::<Option<_>>()?,
+    )
+}
+
+fn words(map: &PreparedMap) -> Vec<u16> {
+    map.cells()
+        .iter()
+        .map(|&cell| landing_load::cell_word(cell))
+        .collect()
+}
+
+const fn area(area: types::Area) -> Area {
+    match area {
+        types::Area::Crateria => Area::Crateria,
+        types::Area::Brinstar => Area::Brinstar,
+        types::Area::Norfair => Area::Norfair,
+        types::Area::WreckedShip => Area::WreckedShip,
+        types::Area::Maridia => Area::Maridia,
+        types::Area::Tourian => Area::Tourian,
+        types::Area::Ceres => Area::Ceres,
+    }
 }
 
 fn project(video: &mut Video, transfer: &Transfer) {
@@ -325,7 +591,16 @@ impl Run {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::video::ColourWrite;
+    use crate::state::video::{ColourWrite, FixedColour};
+
+    #[test]
+    fn the_load_shape_is_the_declared_untraced_gap() {
+        assert_eq!(
+            canonical::model::trace_shape::<LoadPin>(),
+            Err(Unencodable::Custom(UNTRACED.to_owned()))
+        );
+        assert_eq!(validate_pin(), Ok(()));
+    }
 
     #[test]
     fn direct_black_preserves_the_next_nmi_colour_writes() {
@@ -350,6 +625,11 @@ mod tests {
             sprites: vec![0],
             sprite_source: data::dma::BusAddress::default(),
             sprite_length: 1,
+            fills: data::assets::landing_site::Fills {
+                top_band: 0x00f,
+                first_blank: 0x06f,
+                second_blank: 0,
+            },
         };
         let mut random = RandomSequence {
             number: types::RandomNumber(0),

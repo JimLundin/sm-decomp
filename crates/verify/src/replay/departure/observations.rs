@@ -267,7 +267,7 @@ pub(in crate::replay) fn actual(
             &s.health,
         ),
         Scene::Flight(s) => {
-            let phase = if !matches!(carry.landing.phase, Phase::Pending) {
+            let phase = if !matches!(carry.landing.phase(), Phase::Pending) {
                 4
             } else if matches!(s.flow, zebes::Flow::Loading(_)) {
                 3
@@ -297,14 +297,17 @@ pub(in crate::replay) fn actual(
         bytes("progress", canonical::to_bytes(&carry.progress)),
         room(
             carry.room.clone(),
-            carry.landing.area,
-            &carry.landing.maps,
-            &carry.landing.shadow,
-            carry.landing.entrance,
+            carry.landing.area(),
+            &carry
+                .landing
+                .maps()
+                .ok_or_else(|| data_failure(None, "landing active map"))?,
+            &carry.landing.shadow(),
+            carry.landing.entrance(),
         )?,
         bytes(
             "pipeline",
-            canonical::to_bytes(&match carry.landing.phase {
+            canonical::to_bytes(&match carry.landing.phase() {
                 Phase::Sprites(t) => Some(t),
                 Phase::Pending | Phase::Ready => None,
             }),
@@ -327,7 +330,7 @@ pub(in crate::replay) fn actual(
         bytes("published", canonical::to_bytes(&carry.publication)),
         bytes(
             "mirrors",
-            landing_site::display_mirrors(&video.batch, carry.landing.control),
+            landing_site::display_mirrors(&video.batch, carry.landing.control()),
         ),
         channels(video.dma),
     ];
