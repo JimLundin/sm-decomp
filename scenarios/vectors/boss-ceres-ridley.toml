@@ -6439,40 +6439,48 @@ after = ["Wide", 1]
 
 # ================================================================ part 6: the station's actors together
 #
-# Format of the part-6 vectors (spec §22), ids S-.
+# Format of the part-6 vectors (spec §22), ids S-. An actor is named by its position in the list
+# as the frame starts, the head at 0.
 # [[station]]: one frame of the room's actors.
 # - stage (default "Calm") and beaten (default false): as the frame starts. shaking (default 0):
 #   the shake's frames left as the frame starts. random (default "0000"): the frame's number as
 #   the actors start their turns, 16-bit hex. her (optional): where she was at the end of the
 #   last frame, [x, y] in hex, as the doors read her; absent, she is unavailable for touches, as
 #   during a door's passage. runs (default true): false for a frame the actors don't run.
-# - actors: the room's actors in its order; places (optional) their places, default 0, 1, 2 ...
-#   An actor whose turn reads nothing another actor leaves is stated by what its own turn gives:
-#   { actor = "Ridley", turn = { ... } }, where turn may hold shake = { pixels, frames, layers,
-#     motion } (a shake his turn starts), hit = { side, push } (his tail's touch), stage (the
-#     stage his getaway sets), walls = true (his coast ends: the walls are placed), colours (the
-#     sets his turn shows: "Baby", "Eye", "Body", "GetawayBody", "GetawayWalls",
-#     "GetawaySpriteWalls"), flyby = { push, shake, colours } (a flyby turn's effects), and
-#     warning_ready = true (he is in WarningReady, so the warning takes the turn);
-#   { actor = "Warning", turn = { escape = true } } (its turn starts the escape);
-#   { actor = "Overlay", turn = { burst = true } } (its turn draws for a burst);
-#   { actor = "Vent", turn = { hit = { side, push } } } (its puff touches her), turn = {} for none.
+# - actors: the room's actors in its order. An actor other than a door is stated by the result
+#   its own turn gives (§22.2):
+#   { actor = "Ridley", warning_ready (default false: his getaway is WarningReady as the frame
+#     starts), turn = { ... } } (RidleyTurn), where turn may hold shake = { pixels, frames,
+#     layers, motion } (Flies), hit = { side, push } (TailHits), stage (GetawayPass), walls = true
+#     (GetawayBackdrop), colours (the sets shown: "Baby", "Eye", "Body", "GetawayBody",
+#     "GetawayWalls", "GetawaySpriteWalls") and flyby = { push, shake, colours } (GetawayPass,
+#     GetawayPicture);
+#   { actor = "Warning", turn = { escape = true, colours = ["Glow"] } } (WarningTurn: WarningEnds,
+#     WarningGlow);
+#   { actor = "Overlay", turn = { burst = true, colours = ["Beacon"] } } (OverlayTurn:
+#     OverlayRumbles, BeaconCycles);
+#   { actor = "Vent", turn = { hit = { side, push } } } (VentTurn: PuffTouches), turn = {} for none.
 #   A door, the walls included, is stated in full in part 1's form:
 #   { actor = "Door", door = { kind, facing, position }, before = { phase, step, wait } }.
 # - after, compared once every turn is taken:
+#   turns: the turns' results in order, one per actor that took a turn: { at (its position),
+#   shake (the shake it started: pixels, frames), drew (the number its draw returned), stage and
+#   beaten (as it set them), hit (true: its touch became the frame's hit), placed (how many
+#   actors it placed), colours (the sets it showed) }, each key absent for none;
 #   doors: each door's { phase, step, wait, read (the shake's frames left it read), shake
 #   (absent for none) }, in the list's order, the walls placed this frame last;
 #   shake (absent when no turn started one): the shake under way after the turns, with by, the
-#   place of the actor that started it; started: the places whose turns started a shake;
+#   position of the actor that started it; started: the positions whose turns started a shake;
 #   random: the number after the turns; stage and beaten: as the turns leave them;
-#   hit (absent for none): { side, push, worth (whole energy), by (place) };
-#   blocking: the places whose boxes her motion meets this frame;
-#   actors and places: the list after the frame; goal: the walls' colour set for the fade;
-#   colours: the sets the turns show; flyby: a flyby turn's effects, after her moves.
-# [[station_rooms]]: the actors leaving and arriving during a door's passage.
-# - actors and places, stage and beaten: before. clearing: Cleared(k) as k, or "Whole".
-#   next: the next room's actors, in its order; placing_stage: the stage Ridley's placing sets.
-# - after: actors, places, stage, beaten.
+#   hit (absent for none): { side, push, worth (whole energy), by (position) };
+#   blocking: the positions whose boxes her motion meets this frame;
+#   actors: the list after the frame; goal: the stage whose set TheDoorsColours gives the walls,
+#   for the fade; colours: the sets the turns show; flyby: a flyby turn's effects, after her moves.
+# [[station_rooms]]: one step of a door's passage, the actors leaving and arriving.
+# - actors, stage and beaten: before. clearing: Leave(n) as n, or "Whole".
+#   next: the actors room loading places at this step, in the next room's order; placing_stage:
+#   the stage Ridley's placing sets.
+# - after: actors, stage, beaten.
 # The positions are invented. Recorded vectors (source "oracle") keep the record's phases, waits,
 # random numbers, stages and turn counts; their row and frame name the record's cut.
 
@@ -6487,7 +6495,7 @@ actors = [
   { actor = "Ridley", turn = { shake = { pixels = 3, frames = 12, layers = "Back", motion = "Sideways" } } },
   { actor = "Door", door = { kind = "Door", facing = "Right", position = ["0300", "0100"] }, before = { phase = "Closed", wait = 2 } },
 ]
-after = { doors = [{ phase = "Closed", wait = 1, read = 12 }], shake = { pixels = 3, frames = 12, layers = "Back", motion = "Sideways", by = 0 }, started = [0], random = "0000", stage = "Escape" }
+after = { turns = [{ at = 0, shake = { pixels = 3, frames = 12 } }, { at = 1 }], doors = [{ phase = "Closed", wait = 1, read = 12 }], shake = { pixels = 3, frames = 12, layers = "Back", motion = "Sideways", by = 0 }, started = [0], random = "0000", stage = "Escape" }
 
 [[station]]
 id = "S-two-doors"
@@ -6518,7 +6526,7 @@ actors = [
   { actor = "Door", door = { kind = "Door", facing = "Right", position = ["0010", "0080"] }, before = { phase = "Closed", wait = 2 } },
   { actor = "Door", door = { kind = "Door", facing = "Left", position = ["0200", "0080"] }, before = { phase = "Closed", wait = 2 } },
 ]
-after = { doors = [{ phase = "Closed", wait = 1, read = 0, shake = { pixels = 3, frames = 4 } }, { phase = "Closed", wait = 1, read = 4 }], shake = { pixels = 3, frames = 4, layers = "Whole", motion = "Diagonal", by = 0 }, started = [0], random = "C023" }
+after = { turns = [{ at = 0, shake = { pixels = 3, frames = 4 } }, { at = 1 }], doors = [{ phase = "Closed", wait = 1, read = 0, shake = { pixels = 3, frames = 4 } }, { phase = "Closed", wait = 1, read = 4 }], shake = { pixels = 3, frames = 4, layers = "Whole", motion = "Diagonal", by = 0 }, started = [0], random = "C023" }
 
 [[station]]
 id = "S-busy-start"
@@ -6575,7 +6583,7 @@ actors = [
   { actor = "Overlay", turn = { burst = true } },
   { actor = "Door", door = { kind = "ShaftDoor", facing = "Left", position = ["0300", "0100"] }, before = { phase = "Wall", wait = 1 } },
 ]
-after = { doors = [{ phase = "Wall", wait = 1, read = 0, shake = { pixels = 1, frames = 2 } }], shake = { pixels = 1, frames = 2, layers = "Whole", motion = "Diagonal", by = 1 }, started = [1], random = "02A1" }
+after = { turns = [{ at = 0, drew = "02A1" }, { at = 1, shake = { pixels = 1, frames = 2 } }], doors = [{ phase = "Wall", wait = 1, read = 0, shake = { pixels = 1, frames = 2 } }], shake = { pixels = 1, frames = 2, layers = "Whole", motion = "Diagonal", by = 1 }, started = [1], random = "02A1" }
 
 [[station]]
 # the frame's number, 02FD, is not under the chance; the burst's draw, 1002, is
@@ -6609,7 +6617,7 @@ actors = [
   { actor = "Overlay", turn = { burst = true } },
   { actor = "Door", door = { kind = "ShaftDoor", facing = "Left", position = ["0080", "0200"] }, before = { phase = "Wall", wait = 1 } },
 ]
-after = { doors = [{ phase = "Wall", wait = 1, read = 0, shake = { pixels = 1, frames = 2 } }], shake = { pixels = 1, frames = 2, layers = "Whole", motion = "Diagonal", by = 1 }, started = [1], random = "CDA7" }
+after = { turns = [{ at = 0, drew = "CDA7" }, { at = 1, shake = { pixels = 1, frames = 2 } }], doors = [{ phase = "Wall", wait = 1, read = 0, shake = { pixels = 1, frames = 2 } }], shake = { pixels = 1, frames = 2, layers = "Whole", motion = "Diagonal", by = 1 }, started = [1], random = "CDA7" }
 
 [[station]]
 id = "S-no-turn"
@@ -6661,7 +6669,7 @@ actors = [
   { actor = "Door", door = { kind = "GetawayWall", facing = "Left", position = ["0008", "0080"] }, before = { phase = "Standing", wait = 1 } },
   { actor = "Door", door = { kind = "GetawayWall", facing = "Right", position = ["00F8", "0080"] }, before = { phase = "Standing", wait = 1 } },
 ]
-after = { doors = [{ phase = "Closed", wait = 2, read = 0, shake = { pixels = 1, frames = 2 } }, { phase = "Unseen", wait = 1, read = 2 }, { phase = "Unseen", wait = 1, read = 2 }], shake = { pixels = 1, frames = 2, layers = "Back", motion = "Diagonal", by = 1 }, started = [1], stage = "Escape", beaten = true, actors = ["Warning", "Door", "Door", "Door"] }
+after = { turns = [{ at = 0, stage = "Escape", beaten = true }, { at = 1, shake = { pixels = 1, frames = 2 } }, { at = 2 }, { at = 3 }], doors = [{ phase = "Closed", wait = 2, read = 0, shake = { pixels = 1, frames = 2 } }, { phase = "Unseen", wait = 1, read = 2 }, { phase = "Unseen", wait = 1, read = 2 }], shake = { pixels = 1, frames = 2, layers = "Back", motion = "Diagonal", by = 1 }, started = [1], stage = "Escape", beaten = true, actors = ["Warning", "Door", "Door", "Door"] }
 
 [[station]]
 id = "S-locked-stays"
@@ -6684,10 +6692,10 @@ stage = "Getaway"
 random = "0000"
 her = ["0100", "0100"]
 actors = [
-  { actor = "Ridley", turn = { warning_ready = true } },
+  { actor = "Ridley", warning_ready = true, turn = {} },
   { actor = "Door", door = { kind = "RidleyDoor", facing = "Right", position = ["0020", "0090"] }, before = { phase = "Locked", wait = 2 } },
 ]
-after = { doors = [{ phase = "Locked", wait = 1, read = 0 }], actors = ["Warning", "Door"], places = [0, 1], stage = "Getaway" }
+after = { doors = [{ phase = "Locked", wait = 1, read = 0 }], actors = ["Warning", "Door"], stage = "Getaway" }
 
 [[station]]
 # recorded: his coast ends; the walls take the two places after the door and take no turn
@@ -6703,7 +6711,7 @@ actors = [
   { actor = "Ridley", turn = { walls = true, colours = ["GetawayBody", "GetawayWalls", "GetawaySpriteWalls"] } },
   { actor = "Door", door = { kind = "RidleyDoor", facing = "Right", position = ["0020", "0090"] }, before = { phase = "Locked", wait = 2 } },
 ]
-after = { doors = [{ phase = "Locked", wait = 1, read = 0 }, { phase = "Placed", wait = 1 }, { phase = "Placed", wait = 1 }], actors = ["Ridley", "Door", "Door", "Door"], places = [0, 1, 2, 3], goal = "Calm", colours = ["GetawayBody", "GetawayWalls", "GetawaySpriteWalls"], stage = "Calm" }
+after = { turns = [{ at = 0, placed = 2, colours = ["GetawayBody", "GetawayWalls", "GetawaySpriteWalls"] }, { at = 1 }], doors = [{ phase = "Locked", wait = 1, read = 0 }, { phase = "Placed", wait = 1 }, { phase = "Placed", wait = 1 }], actors = ["Ridley", "Door", "Door", "Door"], goal = "Calm", colours = ["GetawayBody", "GetawayWalls", "GetawaySpriteWalls"], stage = "Calm" }
 
 [[station]]
 # recorded: the frame after, the walls' first turn comes after his and the door's
@@ -6721,7 +6729,7 @@ actors = [
   { actor = "Door", door = { kind = "GetawayWall", facing = "Left", position = ["0008", "0080"] }, before = { phase = "Placed", wait = 1 } },
   { actor = "Door", door = { kind = "GetawayWall", facing = "Right", position = ["00F8", "0080"] }, before = { phase = "Placed", wait = 1 } },
 ]
-after = { doors = [{ phase = "Locked", wait = 2 }, { phase = "Standing", wait = 1 }, { phase = "Standing", wait = 1 }], actors = ["Ridley", "Door", "Door", "Door"], places = [0, 1, 2, 3] }
+after = { doors = [{ phase = "Locked", wait = 2 }, { phase = "Standing", wait = 1 }, { phase = "Standing", wait = 1 }], actors = ["Ridley", "Door", "Door", "Door"] }
 
 [[station]]
 id = "S-tail-before-puff"
@@ -6732,7 +6740,7 @@ actors = [
   { actor = "Ridley", turn = { hit = { side = "Left", push = 5 } } },
   { actor = "Vent", turn = { hit = { side = "Right", push = 5 } } },
 ]
-after = { hit = { side = "Left", push = 5, worth = 15, by = 0 } }
+after = { turns = [{ at = 0, hit = true }, { at = 1 }], hit = { side = "Left", push = 5, worth = 15, by = 0 } }
 
 [[station]]
 id = "S-first-puff"
@@ -6754,12 +6762,11 @@ source = "constructed"
 entries = ["FirstTouchWins"]
 stage = "Escape"
 her = ["0100", "0100"]
-places = [3, 8]
 actors = [
   { actor = "Vent", turn = { hit = { side = "Left", push = 5 } } },
   { actor = "Vent", turn = { hit = { side = "Right", push = 5 } } },
 ]
-after = { hit = { side = "Left", push = 5, worth = 0, by = 3 } }
+after = { hit = { side = "Left", push = 5, worth = 0, by = 0 } }
 
 [[station]]
 id = "S-no-touch"
@@ -6800,13 +6807,12 @@ id = "S-solid-order"
 source = "constructed"
 entries = ["SolidAsTheFrameBegan"]
 her = ["0100", "0100"]
-places = [1, 4, 7]
 actors = [
   { actor = "Door", door = { kind = "RidleyDoor", facing = "Right", position = ["0020", "0090"] }, before = { phase = "Locked", wait = 2 } },
   { actor = "Door", door = { kind = "Door", facing = "Left", position = ["0400", "0100"] }, before = { phase = "Closed", wait = 2 } },
   { actor = "Door", door = { kind = "ShaftDoor", facing = "Left", position = ["0600", "0100"] }, before = { phase = "Wall", wait = 1 } },
 ]
-after = { blocking = [1, 4, 7] }
+after = { blocking = [0, 1, 2] }
 
 [[station]]
 id = "S-solid-walls"
@@ -6831,6 +6837,37 @@ actors = [
   { actor = "Door", door = { kind = "RidleyDoor", facing = "Right", position = ["0020", "0090"] }, before = { phase = "Locked", wait = 2 } },
 ]
 after = { colours = ["Baby", "Eye", "Body"], doors = [{ phase = "Locked", wait = 1 }] }
+
+[[station]]
+# the beacon's set is the only one shown in the shaft's frame
+id = "S-colours-beacon"
+source = "constructed"
+entries = ["ColoursTogether"]
+stage = "Escape"
+beaten = true
+random = "0800"
+her = ["0100", "0100"]
+actors = [
+  { actor = "Overlay", turn = { colours = ["Beacon"] } },
+  { actor = "Door", door = { kind = "ShaftDoor", facing = "Left", position = ["0300", "0100"] }, before = { phase = "Wall", wait = 2 } },
+  { actor = "Vent", turn = {} },
+]
+after = { turns = [{ at = 0, colours = ["Beacon"] }, { at = 1, shake = { pixels = 1, frames = 2 } }, { at = 2 }], colours = ["Beacon"], doors = [{ phase = "Wall", wait = 1, read = 0, shake = { pixels = 1, frames = 2 } }], shake = { pixels = 1, frames = 2, layers = "Whole", motion = "Diagonal", by = 1 }, started = [1] }
+
+[[station]]
+# the warning's glow, in his place at the head
+id = "S-colours-glow"
+source = "constructed"
+entries = ["ColoursTogether"]
+stage = "Getaway"
+her = ["0100", "0100"]
+actors = [
+  { actor = "Warning", turn = { colours = ["Glow"] } },
+  { actor = "Door", door = { kind = "RidleyDoor", facing = "Right", position = ["0020", "0090"] }, before = { phase = "Locked", wait = 2 } },
+  { actor = "Door", door = { kind = "GetawayWall", facing = "Left", position = ["0008", "0080"] }, before = { phase = "Standing", wait = 1 } },
+  { actor = "Door", door = { kind = "GetawayWall", facing = "Right", position = ["00F8", "0080"] }, before = { phase = "Standing", wait = 1 } },
+]
+after = { colours = ["Glow"], doors = [{ phase = "Locked", wait = 1 }, { phase = "Standing", wait = 1 }, { phase = "Standing", wait = 1 }], stage = "Getaway" }
 
 [[station]]
 # the flyby's push, shake and colours come after her moves: the doors read the shake as the frame
@@ -6861,7 +6898,7 @@ actors = [
 after = { started = [], flyby = { colours = true } }
 
 [[station_rooms]]
-# recorded: part-way through clearing the second room, the first ten places have left
+# recorded: part-way through clearing the second room, the first ten actors have left
 id = "S-leave-part"
 source = "oracle"
 row = "chain-any-0010-DF8D"
@@ -6871,7 +6908,20 @@ stage = "Escape"
 beaten = true
 actors = ["Vent", "Vent", "Vent", "Vent", "Vent", "Vent", "Vent", "Vent", "Vent", "Vent", "Vent", "Door", "Door"]
 clearing = 10
-after = { actors = ["Vent", "Door", "Door"], places = [10, 11, 12], stage = "Escape", beaten = true }
+after = { actors = ["Vent", "Door", "Door"], stage = "Escape", beaten = true }
+
+[[station_rooms]]
+# recorded: the next step clears the rest
+id = "S-leave-rest"
+source = "oracle"
+row = "chain-any-0010-DF8D"
+frame = 223
+entries = ["ActorsLeave"]
+stage = "Escape"
+beaten = true
+actors = ["Vent", "Door", "Door"]
+clearing = "Whole"
+after = { actors = [], stage = "Escape", beaten = true }
 
 [[station_rooms]]
 id = "S-leave-head"
@@ -6881,7 +6931,7 @@ stage = "Escape"
 beaten = true
 actors = ["Warning", "Door", "Door", "Door"]
 clearing = 1
-after = { actors = ["Door", "Door", "Door"], places = [1, 2, 3], stage = "Escape", beaten = true }
+after = { actors = ["Door", "Door", "Door"], stage = "Escape", beaten = true }
 
 [[station_rooms]]
 id = "S-leave-none"
@@ -6890,7 +6940,7 @@ entries = ["ActorsLeave"]
 stage = "Calm"
 actors = ["Overlay", "Door"]
 clearing = 0
-after = { actors = ["Overlay", "Door"], places = [0, 1], stage = "Calm", beaten = false }
+after = { actors = ["Overlay", "Door"], stage = "Calm", beaten = false }
 
 [[station_rooms]]
 # recorded: his room cleared whole
@@ -6903,10 +6953,10 @@ stage = "Escape"
 beaten = true
 actors = ["Warning", "Door", "Door", "Door"]
 clearing = "Whole"
-after = { actors = [], places = [], stage = "Escape", beaten = true }
+after = { actors = [], stage = "Escape", beaten = true }
 
 [[station_rooms]]
-# recorded: the third room's doors and vents arrive in the escape
+# recorded: the third room's doors and vents arrive in the escape, all at one step
 id = "S-arrive-escape"
 source = "oracle"
 row = "chain-any-0008-E021"
@@ -6915,32 +6965,41 @@ entries = ["ActorsArrive"]
 stage = "Escape"
 beaten = true
 actors = []
-clearing = "Whole"
 next = ["Door", "Door", "Vent", "Vent", "Vent", "Vent", "Vent"]
-after = { actors = ["Door", "Door", "Vent", "Vent", "Vent", "Vent", "Vent"], places = [0, 1, 2, 3, 4, 5, 6], stage = "Escape", beaten = true }
+after = { actors = ["Door", "Door", "Vent", "Vent", "Vent", "Vent", "Vent"], stage = "Escape", beaten = true }
 
 [[station_rooms]]
-# recorded: his room places him at the head and its door second
+# recorded: his room's placing is part-way: Ridley is placed, his door not yet
+id = "S-arrive-ridley-first"
+source = "oracle"
+row = "chain-any-0005-E06B"
+frame = 183
+entries = ["ActorsArrive"]
+stage = "Calm"
+actors = []
+next = ["Ridley"]
+placing_stage = "Calm"
+after = { actors = ["Ridley"], stage = "Calm", beaten = false }
+
+[[station_rooms]]
+# recorded: at the next step his door joins, behind him
 id = "S-arrive-ridley"
 source = "oracle"
 row = "chain-any-0005-E06B"
 frame = 184
 entries = ["ActorsArrive"]
 stage = "Calm"
-actors = ["Door", "Door"]
-places = [0, 1]
-next = ["Ridley", "Door"]
-placing_stage = "Calm"
-after = { actors = ["Ridley", "Door"], places = [0, 1], stage = "Calm", beaten = false }
+actors = ["Ridley"]
+next = ["Door"]
+after = { actors = ["Ridley", "Door"], stage = "Calm", beaten = false }
 
 [[station_rooms]]
-# whatever the old room left, the next room's list replaces it, and his placing sets the stage
+# his placing sets the stage, whatever it was
 id = "S-arrive-ridley-stage"
 source = "constructed"
 entries = ["ActorsArrive"]
 stage = "Getaway"
-actors = ["Overlay", "Door", "Vent"]
-places = [0, 4, 9]
+actors = []
 next = ["Ridley", "Door"]
 placing_stage = "Calm"
-after = { actors = ["Ridley", "Door"], places = [0, 1], stage = "Calm", beaten = false }
+after = { actors = ["Ridley", "Door"], stage = "Calm", beaten = false }

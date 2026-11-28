@@ -1936,7 +1936,7 @@ before its door is the confirmed leak of `9f596a5a9`.
 
 The reference model, `$TEMP/collab/ceres-actor-order-1007-obs/reference.py`, holds part 1's
 and part 3's door rules (checked against all 78 door-run vectors of parts 1 and 3: 78 agree)
-and composes the turns by §22. It agrees with all 34 part-6 vectors (27 `[[station]]`, 7
+and composes the turns by §22. It agrees with all 38 part-6 vectors (29 `[[station]]`, 9
 `[[station_rooms]]`). Per frame over the eleven rows (`records.py`, log
 `records.log` beside it):
 
@@ -1944,28 +1944,30 @@ and composes the turns by §22. It agrees with all 34 part-6 vectors (27 `[[stat
 | --- | ---: | ---: | ---: |
 | A, turns. On a frame the actors run, every door and the head steps its turn count once; actors placed that frame have count 0; a part-way cut has a prefix of turns, the next cut the rest | 3,389 | 3,389 | 0 |
 | B, the escape's shakes from the doors in slot order, each reading the frames left the earlier start leaves, with the number after the overlay's burst draw | 695 | 695 | 154 |
-| C, leaving. The actors gone on a cut where some leave and none arrive are the earliest places | 11 | 11 | 0 |
+| C, leaving. The actors gone on a cut where some leave and none arrive are the front of the list | 11 | 11 | 0 |
+| D, arriving. On a cut where some arrive and none leave, the list before stays at the front and the arrivals join its end (the walls, and each room's placing, part-way at `chain-any-0005-E06B` cut 183) | 12 | 12 | 0 |
 
 Check B cannot tell the overlay's draw before the door from the door before the draw. On the
 shaft's 3 burst frames on which the door started a shake (`chain-any-0011-DF45` cuts 5, 15, 25)
 the frame's number and the drawn one fall on the same side of the chance, so both orders agree
-on all 114 shaft-door frames. The order is the original's (the overlay at index 0, the door at
-index 1, `$A0:8FD4` in index order); `S-burst-strong-to-small` and `S-burst-small-to-strong`
-are constructed. The record shows the draw is in the frame. `05E5` at cut 6 is the drawn number
-`CDA7`, not the frame's `5C1E`.
+on all 114 shaft-door frames, and the spec marks the order `original only`. The order is the
+original's (the overlay at index 0, the door at index 1, `$A0:8FD4` in index order);
+`S-burst-strong-to-small` and `S-burst-small-to-strong` are constructed. The record shows the
+draw is in the frame. `05E5` at cut 6 is the drawn number `CDA7`, not the frame's `5C1E`.
 
 ### State (the RAM mapping)
 
 | Spec | RAM | Notes |
 | --- | --- | --- |
 | the room's actors, in order | the enemy slots, `0F78 + 40h × i`, nonzero species, in index order | `E13F` Ridley (the warning runs in his slot, `0FA8` changed), `E23F` parameter 2 the overlay, 0, 1, 3, 4 the doors, 5, 6 the walls, `E1FF` the vents |
-| each actor's place | the slot index `i` | |
+| an actor's position in the list | the slot index `i` | every population of the eleven rows is contiguous from slot 0 (`slots.py`), so the slot index is the list position. The walls take the next free slots, which is the end of the list |
 | a turn taken | `0FA4` +1 | the doors' and the head's step every frame the enemies run; a vent's only in view (the framework's window, `$A0:8EB6`), which part 5 already states as `VentInView` |
 | the shake under way | `183E` type, `1840` frames left | types: `14h`/`1Ah` whole small/strong, `1Dh`/`23h` back small/strong (the flyby's is `23h` for 64), `21h` his sideways shake |
 | the random number | `05E5` | the main loop steps it once before the enemies (part 1's notes); the overlay's burst steps it again |
 | the stage, Ridley beaten | `093F` 0 calm, 1 getaway, 2 or more escape; beaten as part 3's notes | |
-| the clearing | the clear loop at `$A0:8A7F` (`$A0:8A6D`) zeroes the enemy RAM upward from slot 0; a cut inside it shows a prefix cleared | `Cleared(k)` is the first slot not yet cleared; `Whole` the loop finished |
-| the next room's actors | the population load `$A0:8A9E` at `$82:E4A9` | R2's |
+| the clearing | the clear loop at `$A0:8A7F` (`$A0:8A6D`) zeroes the enemy RAM upward from slot 0; a cut inside it shows a prefix cleared | `Leave(n)`: the slots cleared since the previous step; `Whole`: the loop finished. Room loading's (R2). No spec states its progress yet (world-doors' `FetchContents` names only what it fetches and clears), so game supplies it from the records: `verify`'s `played/platform.rs` derives `ActorFetch::Clearing` from the cut's register |
+| the next room's actors | the population load `$A0:8A9E` at `$82:E4A9`, one slot at a time upward | the slots filled since the previous step; a cut inside the load shows a prefix of the next room's list (`chain-any-0005-E06B` cut 183: Ridley, his door at 184). R2's; game supplies it from the records until then |
+| Ridley's getaway `WarningReady` | his slot's AI function (`0FA8`) after the flyby returns the room | his state (part 4c-3), read by the station as the frame starts |
 
 ### Sources per entry
 
@@ -1979,9 +1981,9 @@ are constructed. The record shows the draw is in the frame. `05E5` at cut 6 is t
 | SolidAsTheFrameBegan | `$A0:A8F0`, run after every enemy's AI, reads the solid flag each enemy had as the frame began; the walls' content leaves them out (Header) |
 | WallsJoin | `$A6` the backdrop's spawn of the two walls (part 4c-2's notes) into the next free slots; `chain-any-0006-E0B5` cuts 1157, 1158 |
 | WarningTakesHisPlace | the warning's AI in slot 0 (part 4c-4's notes) |
-| ActorsLeave | `$A0:8A6D` clear loop; `chain-any-0010-DF8D` cut 222, `chain-any-0006-E0B5` cut 1690 |
-| ActorsArrive | `$A0:8A9E`; `chain-any-0008-E021` cut 180, `chain-any-0005-E06B` cut 184 |
-| ColoursTogether | the baby's, eye's and body's writes (parts 3, 4a) and the backdrop's (part 4c-2's notes): disjoint ranges of CGRAM |
+| ActorsLeave | `$A0:8A6D` clear loop; `chain-any-0010-DF8D` cuts 222 and 223, `chain-any-0006-E0B5` cut 1690; records C |
+| ActorsArrive | `$A0:8A9E`; `chain-any-0008-E021` cut 180, `chain-any-0005-E06B` cuts 183 and 184; records D |
+| ColoursTogether | the baby's, eye's and body's writes (parts 3, 4a) and the backdrop's (part 4c-2's notes): disjoint ranges of CGRAM. The overlay's beacon (§9, production's `lights`) and the warning's glow (`WarningGlow`) are written on their own turns; no other actor in the shaft or in his room after the flyby writes colours |
 | FlybyEffects | part 4c-3's notes (`90:E119` the push, the quake request, the body colours), after Samus's movement |
 
 ### Findings behind the spec's choices
@@ -1992,6 +1994,22 @@ are constructed. The record shows the draw is in the frame. `05E5` at cut 6 is t
 - **Colour write order is not visible.** Production writes the baby's, eye's, body's, the walls'
   goal and the getaway's colours in that order. No two of them cover one colour in one turn, so
   the spec frees the order (`ColoursTogether`). The integrator deletes game's order.
+- **Who orders the turns.** Turn order is this domain's for #1007: decision 7 of #995 keeps a
+  clean crate from calling another's model, and every rule that mixes turns is between B8's own
+  actors. `ActorsTakeTurns` (an actor placed this frame takes no turn), `FirstTouchWins`,
+  `SolidAsTheFrameBegan`, `ActorsLeave` and `ActorsArrive` follow the main enemy schedule entry
+  for entry (the processing list, the per-enemy loop, the collision handling, the solid check,
+  the clear loop, the population load). §5 records that they move to C1 when C1 specifies actor
+  scheduling; enemy-interactions points here.
+- **Positions, not slots.** An actor is named by its position in the list. The slot array, its
+  size and the clear loop's index stay here. On a list with a gap "after the room's last actor"
+  and "the next free slot" would differ, but no record has a gap, and the spec has no gaps to
+  state.
+- **The turns handed in.** The station runs the doors' turns itself and is handed every other
+  actor's result (`RidleyTurn`, `WarningTurn`, `OverlayTurn`, `VentTurn`), because those turns read
+  nothing another actor leaves. Over rows 0005 to 0011 the overlay's bursts and the vents'
+  placing are the only frames where the number takes more than one step, and Ridley and the
+  warning never draw.
 - **Walls and her motion.** `WithDoors::new` puts every door solid by phase among her blocking
   boxes, so a wall in `Placed` (the frame after his coast ends, `chain-any-0006-E0B5` cut 1158)
   blocks her in production. The original's walls never block her (Header). She stands far from
@@ -2014,8 +2032,9 @@ are constructed. The record shows the draw is in the frame. `05E5` at cut 6 is t
 - The game copy to delete: `station.rs` `enemies`, `vent_turn`, `Enemies::contact`,
   `place_backdrop`, `retire_before`, `ran`, `passed`; `ceres_doors.rs` `run`, `WithDoors`;
   `ridley.rs` `finish_getaway`, `apply_getaway` and the colour sequence in `run`. A clean
-  station run in `boss_ceres_ridley` returns the turns' results, the shake under way, the hit,
-  the blocking boxes, the colours and the flyby's effects; game carries them out.
+  station run in `boss_ceres_ridley` returns the turns' results in order (§22.3), the shake
+  under way, the hit, the blocking boxes, the colours and the flyby's effects; game carries
+  them out.
 
 ### Recorded cases
 
@@ -2027,9 +2046,11 @@ are constructed. The record shows the draw is in the frame. `05E5` at cut 6 is t
 | S-getaway-walls-first, S-walls-first-turn | `chain-any-0006-E0B5` | 1158 | `093F` 1; walls' first turn, `Standing` |
 | S-escape-start | `chain-any-0006-E0B5` | 1586 | `093F` 2; his door let go, back small shake `1Dh`; walls hide |
 | S-leave-part | `chain-any-0010-DF8D` | 222 | slots 0 to 9 cleared, 10 to 12 left |
+| S-leave-rest | `chain-any-0010-DF8D` | 223 | the rest cleared |
 | S-leave-all | `chain-any-0006-E0B5` | 1690 | all cleared |
 | S-arrive-escape | `chain-any-0008-E021` | 180 | two doors and five vents placed |
-| S-arrive-ridley | `chain-any-0005-E06B` | 184 | Ridley in slot 0, his door in slot 1 |
+| S-arrive-ridley-first | `chain-any-0005-E06B` | 183 | Ridley in slot 0 alone, from none at 182 |
+| S-arrive-ridley | `chain-any-0005-E06B` | 184 | his door joins in slot 1 |
 
 The vectors' positions and her places are invented; phases, waits, random numbers, stages and
 turn counts are the record's.
