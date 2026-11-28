@@ -1,25 +1,27 @@
 //! The passage's state: what a caller holds from one frame to the next, saves and restores, and
 //! builds at any value the spec allows to start play part-way.
 
-use types::{Fixed, Heading, Pair, Px};
+use types::{DoorwayId, Fixed, Heading, Pair, Px};
 
 use crate::colours::FadeTime;
 
 /// The doors' state: play, or a passage under way.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Doors {
-    /// No passage: play runs, and a touch of a door to a room starts one (`TheTouch`).
+    /// No passage: play runs, and reaching a door to a doorway starts one (`TheTouch`).
     Play,
     /// A passage under way: play doesn't run.
     Passing(Passage),
 }
 
-/// A passage from one room to the next: its phase, the arrival once taken and the slide's frames,
-/// and nothing else.
+/// A passage from one room to the next: its phase, the door she goes through, the arrival once
+/// taken and the slide's frames, and nothing else.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Passage {
     /// The phase, with what it carries.
     pub phase: Phase,
+    /// The door she goes through, held from the touch until play goes on (`TheTouch`).
+    pub door: Door,
     /// The doorway's arrival, held from the frame `Squaring` takes it; none before.
     ///
     /// A passage built past `Squaring` without one has nowhere to send the view: what the arrival
@@ -30,12 +32,30 @@ pub struct Passage {
 }
 
 impl Passage {
-    /// `TheTouch`: the passage on the frame after the touch, quieting the room.
-    pub const START: Self = Self {
-        phase: Phase::Quieting { asked: false },
-        arrival: None,
-        slide_frames: 0,
-    };
+    /// `TheTouch`: the passage on the frame after the touch, quieting the room, holding the door
+    /// she goes through.
+    #[must_use]
+    pub const fn through(door: Door) -> Self {
+        Self {
+            phase: Phase::Quieting { asked: false },
+            door,
+            arrival: None,
+            slide_frames: 0,
+        }
+    }
+}
+
+/// The door she goes through: its doorway, and whether it keeps the items dark.
+///
+/// The doorway names the next room (`BuildRoom`, and the arrival `Squaring` takes); the items
+/// kept dark darken the HUD's icons and the front layer (`TheFades`, `FinishedFrames`,
+/// `WhatRuns`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Door {
+    /// The doorway she goes through.
+    pub doorway: DoorwayId,
+    /// The room she leaves or the doorway's room keeps the items dark.
+    pub items_dark: bool,
 }
 
 /// The phase of a passage, with what each carries. Listed alphabetically; `PassageTime` gives

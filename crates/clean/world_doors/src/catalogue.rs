@@ -7,8 +7,10 @@ use types::{Checked, Kind, Switch, by_member};
 /// A spec entry, by its id. Listed in the spec's order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum BehaviourId {
-    /// Touching a door to a room starts the passage on the next frame.
+    /// Reaching a door to a doorway starts the passage on the next frame, through that doorway.
     TheTouch,
+    /// Of the doors to doorways reached in one frame, the last names the doorway.
+    LastDoorWins,
     /// The counted frames of work of each phase, and the slide's frame every frame.
     PassageTime,
     /// Which frames are finished frames, and the HUD's frame count restarting.
@@ -60,8 +62,17 @@ pub struct Behaviour {
 pub const CATALOGUE: <BehaviourId as Enum>::Array<Behaviour> = [
     Behaviour {
         id: BehaviourId::TheTouch,
-        summary: "touching a door to a room starts the passage on the next frame",
+        summary: "reaching a door to a doorway starts the passage on the next frame, through \
+                  that doorway; a door that leads nowhere starts none",
         kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::LastDoorWins,
+        summary: "of the doors to doorways she reaches in one frame, the last she reaches names \
+                  the doorway",
+        kind: Kind::Quirk,
         switch: Switch::Fixed,
         checked: Checked::ByVectors,
     },

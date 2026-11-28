@@ -1,10 +1,11 @@
 //! What a frame brings the doors and what the doors answer it.
 
 use enum_map::Enum;
-use types::{Fixed, Pair, Position, Px, Set};
+use types::{DoorwayId, Fixed, Pair, Position, Px, Set};
 
 use crate::colours::{COLOURS, ColourGroup, Palette};
 use crate::passage::{Arrival, Doors};
+use crate::touch::FrameOfPlay;
 
 /// What the passage moves that belongs to other domains.
 ///
@@ -32,9 +33,9 @@ pub struct Scene {
     clippy::struct_excessive_bools,
     reason = "each is one answer of its own domain, as the spec lists the inputs"
 )]
-pub struct Inputs {
-    /// She touched a door to a room this frame (samus-movement), read in play only (`TheTouch`).
-    pub touched: bool,
+pub struct Inputs<'a> {
+    /// The cells she reached and the room's doors, read in play only (`TheTouch`).
+    pub play: FrameOfPlay<'a>,
     /// The platform's once-only event that the current passage turn is ready (`PassageTime`).
     /// The slide wait uses the slide's end instead.
     pub turn_ready: bool,
@@ -48,9 +49,8 @@ pub struct Inputs {
     pub music_ready: bool,
     /// The escape's timer is running (`TheFades`, `WhatRuns`).
     pub timer_running: bool,
-    /// The room she leaves or the next one keeps the items dark (each room's content).
-    pub items_dark: bool,
-    /// The doorway's arrival (the world's records), which `Squaring` takes when it holds none.
+    /// The held door's doorway's arrival (the world's records), which `Squaring` takes when it
+    /// holds none.
     pub doorway: Option<Arrival>,
     /// Which group each of the screen's colours is in (the HUD's content and hers).
     pub groups: [ColourGroup; COLOURS],
@@ -81,8 +81,8 @@ pub enum RoomCall {
     LeaveRoom,
     /// `BeforeTheSlide(0)`, for a way `Up`: the next room's top row is drawn ahead of the slide.
     DrawTopRow,
-    /// `BeforeTheSlide(1)`: the next room is built, from the doorway touched.
-    BuildRoom,
+    /// `BeforeTheSlide(1)`: the next room is built, through the held door's doorway.
+    BuildRoom(DoorwayId),
     /// `Arriving`, fetching `Tiles`: the tileset's tiles and colours.
     FetchTiles,
     /// `Arriving`, fetching `Contents`: the room's contents.

@@ -1349,6 +1349,13 @@ pub struct LocationId(pub u16);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DoorId(pub u16);
 
+/// The id our `World` records give a doorway: where a door to another room leads, with its
+/// arrival and the next room. A doorway is never a `DoorId`.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
+pub struct DoorwayId(pub u16);
+
 /// A save station's id within its area.
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,

@@ -18,6 +18,7 @@ mod io;
 mod passage;
 mod rules;
 mod step;
+mod touch;
 mod view;
 
 pub use catalogue::{Behaviour, BehaviourId, CATALOGUE, catalogue};
@@ -26,6 +27,7 @@ pub use io::{
     Activity, Exports, Finishing, HerSound, Inputs, Report, RoomCall, RoomSound, Scene, SlideScreen,
 };
 pub use passage::{
-    Arrival, Doors, Fetching, LAST_BEFORE_THE_SLIDE, LAST_LANDING, Passage, Phase, WorkFrames,
+    Arrival, Door, Doors, Fetching, LAST_BEFORE_THE_SLIDE, LAST_LANDING, Passage, Phase, WorkFrames,
 };
 pub use rules::{Axis, Rules};
+pub use touch::{DoorCell, FrameOfPlay, Leads};
