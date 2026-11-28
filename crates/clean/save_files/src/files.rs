@@ -21,6 +21,8 @@ pub enum Refusal {
     MenuUninspected,
     /// No file is chosen, so there is no file to save to.
     NoActiveSlot,
+    /// No chosen file's run has started, so there is no run to save.
+    NoRunStarted,
     /// There is no choice or write of that kind to complete.
     NothingToComplete,
 }

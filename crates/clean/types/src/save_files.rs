@@ -178,8 +178,8 @@ pub enum OpaqueValue {
     Word(u16),
 }
 
-/// Spec: `ChooseFile`, `WriteFile`. Where a run starts when it is resumed: the start route the
-/// options receive.
+/// Spec: `ChooseFile`, `WriteFile`, `StartRoute`. Where a run starts when it is resumed: the
+/// start route the options receive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Destination {
     /// The intro: a new file.
@@ -188,6 +188,8 @@ pub enum Destination {
     CeresArrival,
     /// The flight to Zebes, saved as the Ceres escape fades out.
     ZebesFlight,
+    /// Straight on in play: a file saved in normal play.
+    InPlay,
     /// A route the format doesn't recognize; the caller decides which scenes it can start.
     Unrecognized(OpaqueValue),
 }
@@ -237,13 +239,25 @@ pub enum Ammunition {
     PowerBombs,
 }
 
-/// Equipment: items and beams.
+/// Spec: `ChooseFile`. The parts of the equipment that name no item or beam, kept as the format
+/// gives them, one bit each. Zero holds none of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnnamedParts(pub u16);
+
+impl UnnamedParts {
+    /// No unnamed part: a fresh file's.
+    pub const NONE: Self = Self(0);
+}
+
+/// Equipment: items and beams, and any part that names neither.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Gear {
     /// The items.
     pub items: Set<Item>,
     /// The beams.
     pub beams: Set<Beam>,
+    /// The parts that name no item or beam.
+    pub unnamed: UnnamedParts,
 }
 
 /// The weapon selected on the HUD.
@@ -284,9 +298,30 @@ pub enum Control {
     AimDown,
 }
 
-/// A pad button an action is bound to.
+/// Spec: `ChooseFile`. A direction she moves in, bound to a button of the pad.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
+pub enum MoveDirection {
+    /// Up.
+    Up,
+    /// Down.
+    Down,
+    /// Left.
+    Left,
+    /// Right.
+    Right,
+}
+
+/// A pad button an action or a direction is bound to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PadButton {
+    /// Up on the pad.
+    Up,
+    /// Down on the pad.
+    Down,
+    /// Left on the pad.
+    Left,
+    /// Right on the pad.
+    Right,
     /// The A button.
     A,
     /// The B button.
@@ -308,6 +343,22 @@ pub enum PadButton {
 /// The control bindings: a button for each bindable action.
 pub type ControlBindings = EnumMap<Control, PadButton>;
 
+/// The direction bindings: a button for each of the four directions.
+pub type DirectionBindings = EnumMap<MoveDirection, PadButton>;
+
+/// Spec: `ChooseFile`. How the reserve tanks give out their energy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ReserveMode {
+    /// No mode set: a fresh file's.
+    Unset,
+    /// The reserves refill her energy by themselves.
+    Automatic,
+    /// The player draws on the reserves.
+    Manual,
+    /// A mode the format doesn't recognize.
+    Unrecognized(OpaqueValue),
+}
+
 /// Spec: `ChooseFile`. Her profile: her inventory and preferences.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlayerProfile {
@@ -317,12 +368,18 @@ pub struct PlayerProfile {
     pub in_use: Gear,
     /// The control bindings.
     pub controls: ControlBindings,
+    /// The direction bindings.
+    pub directions: DirectionBindings,
     /// The settings: language, moonwalk and weapon reset.
     pub settings: Settings,
     /// Her energy and its capacity.
     pub energy: Supply,
     /// Her reserve energy and its capacity.
     pub reserves: Supply,
+    /// How the reserve tanks give out their energy.
+    pub reserve_mode: ReserveMode,
+    /// The spare supply word.
+    pub spare_supply_word: u16,
     /// Each kind of ammunition and its capacity.
     pub ammunition: EnumMap<Ammunition, Supply>,
     /// The selected weapon.
@@ -456,6 +513,9 @@ pub struct SaveFilesState {
     pub cartridge: Cartridge,
     /// The active slot: the file chosen, if one is.
     pub active: Option<Slot>,
+    /// Spec: `ChoiceRecorded`, `SettingsFollowMenu`, `ArrivalSaves`. The started run, once its
+    /// choice has loaded: the options menu sets its settings and the arrival save captures it.
+    pub run: Option<RunSnapshot>,
     /// The working profile and maps.
     pub working: WorkingRun,
     /// Whether the menu scan has finished this session.
@@ -465,13 +525,14 @@ pub struct SaveFilesState {
 }
 
 impl SaveFilesState {
-    /// The State at power-on: the cartridge supplied, no file chosen, nothing inspected or
-    /// pending, and the working profile and maps the caller supplies.
+    /// The State at power-on: the cartridge supplied, no file chosen or run started, nothing
+    /// inspected or pending, and the working profile and maps the caller supplies.
     #[must_use]
     pub const fn power_on(cartridge: Cartridge, working: WorkingRun) -> Self {
         Self {
             cartridge,
             active: None,
+            run: None,
             working,
             menu: MenuInspection::Uninspected,
             pending: PendingAction::Idle,

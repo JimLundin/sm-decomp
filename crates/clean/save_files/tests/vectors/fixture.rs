@@ -1,14 +1,15 @@
-//! The vectors' invented format: its marks, its thirteen typed words and its image layout.
+//! The vectors' invented format: its marks, its fourteen typed words and its image layout.
 
 use enum_map::{Enum, EnumMap};
 use save_files::SaveFormat;
 use types::file_select::Slot;
-use types::options::Settings;
+use types::options::{Language, Settings};
 use types::save_files::{
     BatteryImage, Cartridge, CheckPair, CompletionMark, ContentFlags, Destination, EncodedRun,
     ExploredCells, Gear, MARK_BYTES, NO_PLAY_TIME, OpaqueValue, PadButton, PlayerProfile, Progress,
-    RememberedSelection, RestartPoint, RetainedBytes, RetainedCartridgeData, RetainedWords,
-    RunSnapshot, SPARE_WORDS, SelectedWeapon, SlotRecord, StoredArea, Supply, blank_maps,
+    RememberedSelection, ReserveMode, RestartPoint, RetainedBytes, RetainedCartridgeData,
+    RetainedWords, RunSnapshot, SPARE_WORDS, SelectedWeapon, SlotRecord, StoredArea, Supply,
+    UnnamedParts, blank_maps,
 };
 use types::{Area, BossKind, Event, Set, StationId};
 
@@ -32,11 +33,18 @@ pub const BOSS: usize = 9;
 pub const ITEM_COUNT: usize = 10;
 pub const MAP: usize = 11;
 pub const TAIL: usize = 12;
+pub const SETTINGS: usize = 13;
+
+/// The settings word's parts.
+const JAPANESE: u16 = 1;
+const WEAPON_RESET: u16 = 2;
+const MOONWALK: u16 = 4;
 
 /// The one byte of Crateria's map the fixture keeps.
 pub const MAP_BYTE: usize = 43;
 
 pub const INTRO: u16 = 0;
+pub const IN_PLAY: u16 = 6;
 pub const CERES_ARRIVAL: u16 = 7;
 pub const ZEBES_FLIGHT: u16 = 8;
 pub const CRATERIA: u16 = 4;
@@ -71,6 +79,7 @@ fn opaque_word(value: OpaqueValue) -> u16 {
 fn destination_code(destination: Destination) -> u16 {
     match destination {
         Destination::Intro => INTRO,
+        Destination::InPlay => IN_PLAY,
         Destination::CeresArrival => CERES_ARRIVAL,
         Destination::ZebesFlight => ZEBES_FLIGHT,
         Destination::Unrecognized(value) => opaque_word(value),
@@ -80,6 +89,7 @@ fn destination_code(destination: Destination) -> u16 {
 fn destination_of(code: u16) -> Destination {
     match code {
         INTRO => Destination::Intro,
+        IN_PLAY => Destination::InPlay,
         CERES_ARRIVAL => Destination::CeresArrival,
         ZEBES_FLIGHT => Destination::ZebesFlight,
         _ => Destination::Unrecognized(OpaqueValue::Word(code)),
@@ -148,6 +158,30 @@ fn no_gear() -> Gear {
     Gear {
         items: EnumMap::default(),
         beams: EnumMap::default(),
+        unnamed: UnnamedParts::NONE,
+    }
+}
+
+fn settings_word(settings: Settings) -> u16 {
+    [
+        (settings.language == Language::Japanese, JAPANESE),
+        (settings.weapon_reset, WEAPON_RESET),
+        (settings.moonwalk, MOONWALK),
+    ]
+    .into_iter()
+    .filter(|&(on, _)| on)
+    .fold(0, |word, (_, part)| word | part)
+}
+
+fn settings_of(word: u16) -> Settings {
+    Settings {
+        language: if word & JAPANESE == 0 {
+            Language::English
+        } else {
+            Language::Japanese
+        },
+        weapon_reset: word & WEAPON_RESET != 0,
+        moonwalk: word & MOONWALK != 0,
     }
 }
 
@@ -161,12 +195,15 @@ fn profile_of(words: &[u16]) -> PlayerProfile {
         owned: no_gear(),
         in_use: no_gear(),
         controls: EnumMap::from_fn(|_| PadButton::Unrecognized(OpaqueValue::Word(0))),
-        settings: Settings::default(),
+        directions: EnumMap::from_fn(|_| PadButton::Unrecognized(OpaqueValue::Word(0))),
+        settings: settings_of(words[SETTINGS]),
         energy: Supply {
             current: words[ENERGY],
             maximum: words[CAPACITY],
         },
         reserves: NO_SUPPLY,
+        reserve_mode: ReserveMode::Unrecognized(OpaqueValue::Word(0)),
+        spare_supply_word: 0,
         ammunition: EnumMap::from_fn(|_| NO_SUPPLY),
         weapon: SelectedWeapon::Nothing,
         play_time: NO_PLAY_TIME,
@@ -228,6 +265,7 @@ impl SaveFormat for Fixture {
         words[ITEM_COUNT] = run.progress.item_count;
         words[MAP] = u16::from(kept_map_byte(&run.maps));
         words[TAIL] = first_word(&run.tail);
+        words[SETTINGS] = settings_word(run.profile.settings);
         payload
     }
 

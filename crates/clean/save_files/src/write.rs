@@ -28,7 +28,7 @@ pub enum SaveCut {
 
 impl SaveCut {
     /// The area she is in as the cut saves, whose live map replaces the remembered one.
-    const fn current_area(self) -> Area {
+    pub(crate) const fn current_area(self) -> Area {
         match self {
             Self::CeresArrival => Area::Ceres,
             Self::CeresEscape { area, .. } => area,

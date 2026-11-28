@@ -6,16 +6,18 @@ mod sha256;
 
 use enum_map::EnumMap;
 use save_files::{
-    BehaviourId, CATALOGUE, ChoiceProgress, ChoiceStage, ReadOutcome, ReadReceipt, Refusal,
-    SaveCut, SaveFiles, SaveFormat, StartData, WriteStage, selection_of,
+    BehaviourId, CATALOGUE, ChoiceProgress, ChoiceStage, FileSelectFrame, FlightFrame, FrameOfWork,
+    ReadOutcome, ReadReceipt, Refusal, SaveCut, SaveFiles, SaveFormat, SaveWork, StartData,
+    WriteStage, selection_of,
 };
 use serde::Deserialize;
-use types::file_select::Slot;
+use types::file_select::{LoadStep, Slot};
+use types::options::{FileBegins, Language, Settings};
 use types::save_files::{
     BatteryImage, Cartridge, CheckPair, Destination, EncodedRun, ExploredCells, IMAGE_BYTES,
-    OpaqueValue, PAYLOAD_WORDS, RETAINED_BYTES, RememberedSelection, RetainedBytes,
-    RetainedCartridgeData, RunSnapshot, SPARE_WORDS, SaveFilesState, SlotRecord, StoredArea,
-    WorkingRun,
+    MoveDirection, OpaqueValue, PAYLOAD_WORDS, PadButton, PendingAction, PlayerProfile,
+    RETAINED_BYTES, RememberedSelection, ReserveMode, RetainedBytes, RetainedCartridgeData,
+    RunSnapshot, SPARE_WORDS, SaveFilesState, SlotRecord, StoredArea, UnnamedParts, WorkingRun,
 };
 use types::{Area, Checked, StationId};
 
@@ -48,6 +50,38 @@ struct RunFields {
     item_count: Option<u16>,
     map: Option<u16>,
     tail: Option<u16>,
+    // Only a working profile gives these; the fixture's payload holds none of them.
+    directions: Option<Vec<String>>,
+    reserve_mode: Option<String>,
+    spare_supply_word: Option<u16>,
+    unnamed_gear: Option<bool>,
+}
+
+impl RunFields {
+    const fn gives_unencoded_words(&self) -> bool {
+        self.directions.is_some()
+            || self.reserve_mode.is_some()
+            || self.spare_supply_word.is_some()
+            || self.unnamed_gear.is_some()
+    }
+
+    /// The working profile's words the fixture doesn't encode, set as given.
+    fn apply_unencoded(&self, profile: &mut PlayerProfile) {
+        if let Some(names) = &self.directions {
+            let buttons: Vec<PadButton> = names.iter().map(|name| button_named(name)).collect();
+            profile.directions = EnumMap::from_array(buttons.try_into().unwrap());
+        }
+        if let Some(name) = &self.reserve_mode {
+            profile.reserve_mode = reserve_mode_named(name);
+        }
+        if let Some(word) = self.spare_supply_word {
+            profile.spare_supply_word = word;
+        }
+        if self.unnamed_gear == Some(true) {
+            profile.owned.unnamed = UnnamedParts(1);
+            profile.in_use.unnamed = UnnamedParts(1);
+        }
+    }
 }
 
 #[derive(Clone, Default, Deserialize)]
@@ -69,14 +103,14 @@ enum Code {
 
 /// Declares the facts a vector may want, and their check against what was observed.
 macro_rules! facts {
-    ($($field:ident: $kind:ty),* $(,)?) => {
+    ($name:ident { $($field:ident: $kind:ty),* $(,)? }) => {
         #[derive(Debug, Default, Deserialize)]
         #[serde(deny_unknown_fields)]
-        struct Facts {
+        struct $name {
             $($field: Option<$kind>,)*
         }
 
-        impl Facts {
+        impl $name {
             fn check(&self, id: &str, observed: &Self) {
                 $(if let Some(want) = &self.$field {
                     assert_eq!(
@@ -91,7 +125,7 @@ macro_rules! facts {
     };
 }
 
-facts! {
+facts! { Facts {
     present: Vec<bool>,
     cursor: String,
     slot: String,
@@ -130,6 +164,51 @@ facts! {
     run_ready_at_selection: bool,
     same_as_continuous: bool,
     round_trip: bool,
+    settings: Vec<String>,
+    begins: String,
+    directions: Vec<String>,
+    reserve_mode: String,
+    spare_supply_word: u16,
+    unnamed_gear: bool,
+}}
+
+facts! { FrameFacts {
+    inspected: bool,
+    present: Vec<bool>,
+    cursor: String,
+    cleared: Vec<String>,
+    selection: [u16; 2],
+    active: String,
+    run: String,
+    pending: String,
+    settings: Vec<String>,
+    primary: [u16; 2],
+    mirror: [u16; 2],
+    destination: Code,
+    area: Code,
+    station: u16,
+    unchanged: bool,
+    begins: String,
+}}
+
+/// A frame of work as a vector gives it: its screen and what that screen reports.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FrameSpec {
+    screen: String,
+    stage: Option<String>,
+    load_step: Option<u8>,
+    chosen: Option<String>,
+    settings: Option<Vec<String>>,
+    hands_on: Option<bool>,
+}
+
+/// An oracle record's observed frames, or the frames of work a constructed vector runs.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Frames {
+    Observed(Vec<u32>),
+    Work(Vec<FrameSpec>),
 }
 
 #[derive(Deserialize)]
@@ -138,7 +217,8 @@ struct Vector {
     id: String,
     entries: Vec<String>,
     row: Option<String>,
-    frames: Option<Vec<u32>>,
+    frames: Option<Frames>,
+    after: Option<Vec<FrameFacts>>,
     action: Option<String>,
     slot: Option<String>,
     #[serde(rename = "A")]
@@ -179,6 +259,7 @@ fn slot_name(slot: Slot) -> String {
 fn destination_code(name: &str) -> u16 {
     match name {
         "Intro" => fixture::INTRO,
+        "InPlay" => fixture::IN_PLAY,
         "CeresArrival" => fixture::CERES_ARRIVAL,
         "ZebesFlight" => fixture::ZEBES_FLIGHT,
         other => panic!("unknown destination {other}"),
@@ -191,6 +272,87 @@ fn area_code(name: &str) -> u16 {
         "Ceres" => fixture::CERES,
         other => panic!("unknown area {other}"),
     }
+}
+
+fn button_named(name: &str) -> PadButton {
+    match name {
+        "A" => PadButton::A,
+        "B" => PadButton::B,
+        "X" => PadButton::X,
+        "Y" => PadButton::Y,
+        "Select" => PadButton::Select,
+        "L" => PadButton::L,
+        "R" => PadButton::R,
+        "Up" => PadButton::Up,
+        "Down" => PadButton::Down,
+        "Left" => PadButton::Left,
+        "Right" => PadButton::Right,
+        other => panic!("unknown button {other}"),
+    }
+}
+
+fn button_name(button: PadButton) -> String {
+    format!("{button:?}")
+}
+
+fn reserve_mode_named(name: &str) -> ReserveMode {
+    match name {
+        "unset" => ReserveMode::Unset,
+        "auto" => ReserveMode::Automatic,
+        "manual" => ReserveMode::Manual,
+        other => panic!("unknown reserve mode {other}"),
+    }
+}
+
+fn reserve_mode_name(mode: ReserveMode) -> String {
+    match mode {
+        ReserveMode::Unset => "unset".to_owned(),
+        ReserveMode::Automatic => "auto".to_owned(),
+        ReserveMode::Manual => "manual".to_owned(),
+        ReserveMode::Unrecognized(value) => format!("{value:?}"),
+    }
+}
+
+fn settings_named(names: &[String]) -> Settings {
+    let on = |wanted: &str| names.iter().any(|name| name == wanted);
+    for name in names {
+        assert!(
+            ["japanese", "weapon_reset", "moonwalk"].contains(&name.as_str()),
+            "unknown setting {name}"
+        );
+    }
+    Settings {
+        language: if on("japanese") {
+            Language::Japanese
+        } else {
+            Language::English
+        },
+        weapon_reset: on("weapon_reset"),
+        moonwalk: on("moonwalk"),
+    }
+}
+
+fn settings_names(settings: Settings) -> Vec<String> {
+    [
+        (settings.language == Language::Japanese, "japanese"),
+        (settings.weapon_reset, "weapon_reset"),
+        (settings.moonwalk, "moonwalk"),
+    ]
+    .into_iter()
+    .filter(|&(on, _)| on)
+    .map(|(_, name)| name.to_owned())
+    .collect()
+}
+
+fn begins_name(begins: Option<FileBegins>) -> String {
+    match begins {
+        Some(FileBegins::Intro) => "intro",
+        Some(FileBegins::Escape) => "escape",
+        Some(FileBegins::CeresArrival) => "ceres-arrival",
+        Some(FileBegins::InPlay) => "in-play",
+        None => "none",
+    }
+    .to_owned()
 }
 
 fn mark_named(name: &str) -> u8 {
@@ -209,6 +371,10 @@ fn payload_of(mut words: Vec<u16>) -> EncodedRun {
 
 /// A typed run's words, in the fixture's order, zero where omitted.
 fn run_words(run: &RunFields) -> EncodedRun {
+    assert!(
+        !run.gives_unencoded_words(),
+        "only a working profile gives unencoded words"
+    );
     let mut words = vec![0; PAYLOAD_WORDS];
     let fields = [
         (fixture::ENERGY, run.energy),
@@ -295,7 +461,16 @@ impl Vector {
     }
 
     fn owner(&self) -> SaveFiles<Fixture> {
-        let working = Fixture.decode(&run_words(&self.working.clone().unwrap_or_default()));
+        let fields = self.working.clone().unwrap_or_default();
+        let unencoded = RunFields {
+            directions: None,
+            reserve_mode: None,
+            spare_supply_word: None,
+            unnamed_gear: None,
+            ..fields.clone()
+        };
+        let mut working = Fixture.decode(&run_words(&unencoded));
+        fields.apply_unencoded(&mut working.profile);
         SaveFiles::new(
             Fixture,
             SaveFilesState::power_on(
@@ -344,9 +519,10 @@ fn raw_code(value: OpaqueValue) -> Code {
 fn code_of_destination(destination: Destination) -> Code {
     match destination {
         Destination::Unrecognized(value) => raw_code(value),
-        named @ (Destination::Intro | Destination::CeresArrival | Destination::ZebesFlight) => {
-            Code::Name(format!("{named:?}"))
-        }
+        named @ (Destination::Intro
+        | Destination::InPlay
+        | Destination::CeresArrival
+        | Destination::ZebesFlight) => Code::Name(format!("{named:?}")),
     }
 }
 
@@ -377,6 +553,22 @@ fn observe_run(facts: &mut Facts, run: &RunSnapshot) {
     facts.placement_disabled = Some(profile.placement_disabled);
     facts.startup_word = Some(profile.startup_word);
     facts.map_collected = Some(run.progress.maps_collected.values().any(|&taken| taken));
+    facts.settings = Some(settings_names(profile.settings));
+    facts.directions = Some(
+        [
+            MoveDirection::Up,
+            MoveDirection::Down,
+            MoveDirection::Left,
+            MoveDirection::Right,
+        ]
+        .map(|direction| button_name(profile.directions[direction]))
+        .to_vec(),
+    );
+    facts.reserve_mode = Some(reserve_mode_name(profile.reserve_mode));
+    facts.spare_supply_word = Some(profile.spare_supply_word);
+    facts.unnamed_gear = Some(
+        profile.owned.unnamed != UnnamedParts::NONE || profile.in_use.unnamed != UnnamedParts::NONE,
+    );
 }
 
 /// The words of a payload up to its last nonzero one.
@@ -426,6 +618,7 @@ fn observe_start(facts: &mut Facts, owner: &SaveFiles<Fixture>, start: &StartDat
     let record = &owner.state.cartridge.slots[slot];
     facts.slot = Some(slot_name(slot));
     facts.valid = Some(start.receipt.is_valid());
+    facts.begins = Some(begins_name(start.begins()));
     facts.copied_words = Some(trimmed(&start.receipt.copied));
     facts.primary = Some(pair_words(record.primary));
     facts.mirror = Some(pair_words(record.mirror));
@@ -605,13 +798,32 @@ fn resume_choice(vector: &Vector) -> Facts {
     facts
 }
 
-/// An oracle record: its rows are observed on the original. Here its requests run in order on a
-/// blank cartridge, and any expected values it gives are checked.
-fn oracle(vector: &Vector) -> Facts {
+/// How far along the way from boot an oracle record's entry is observed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum OracleStop {
+    Boot,
+    Menu,
+    Choice,
+    Options,
+    Save,
+}
+
+fn oracle_stop(entry: &str) -> OracleStop {
+    match entry {
+        "BootFiles" | "ReadSlot" => OracleStop::Boot,
+        "MenuFiles" | "MenuInspectsFiles" => OracleStop::Menu,
+        "ChooseFile" | "ChoiceRecorded" | "StartRoute" => OracleStop::Choice,
+        "SettingsFollowMenu" => OracleStop::Options,
+        "WriteFile" | "ArrivalSaves" => OracleStop::Save,
+        other => panic!("no oracle path for {other}"),
+    }
+}
+
+fn blank_owner() -> SaveFiles<Fixture> {
     let blank = BatteryImage::new(vec![0; IMAGE_BYTES]).unwrap();
     let cartridge = Fixture.cartridge(&blank);
     let working = Fixture.decode(&EncodedRun::zeroed());
-    let mut owner = SaveFiles::new(
+    SaveFiles::new(
         Fixture,
         SaveFilesState::power_on(
             cartridge,
@@ -620,44 +832,179 @@ fn oracle(vector: &Vector) -> Facts {
                 maps: working.maps,
             },
         ),
-    );
+    )
+}
+
+fn work(owner: &mut SaveFiles<Fixture>, frame: FrameOfWork) -> SaveWork {
+    owner.frame_of_work(frame).unwrap()
+}
+
+/// An oracle record: its rows are observed on the original. Here boot runs on a blank
+/// cartridge, then the frames of work the record passes through, as far as its entry: file
+/// select's fourth frame of work, the frame slot A is chosen in, the options menu's frame and
+/// the save. Any expected values it gives are checked.
+fn oracle(vector: &Vector) -> Facts {
+    let mut owner = blank_owner();
     let mut facts = Facts::default();
-    let last = vector.entries[0].as_str();
+    let stop = oracle_stop(&vector.entries[0]);
     owner.boot_files().unwrap();
-    if last == "BootFiles" {
+    if stop == OracleStop::Boot {
         return facts;
     }
-    menu_facts(&mut owner, &mut facts);
-    if last == "MenuFiles" {
+    let inspecting = FrameOfWork::FileSelect(FileSelectFrame::Loading(LoadStep::Step3));
+    let SaveWork::Inspected(report) = work(&mut owner, inspecting) else {
+        panic!("{}: the fourth frame of work inspects", vector.id);
+    };
+    facts.cursor = Some(slot_name(report.cursor));
+    facts.present = Some(report.receipts.iter().map(ReadReceipt::is_valid).collect());
+    if stop == OracleStop::Menu {
         return facts;
     }
-    let start = loaded(
-        owner
-            .choose_file(Slot::First, ChoiceStage::ChoiceLoaded)
-            .unwrap(),
-    );
-    facts.selection = Some([
-        owner.state.cartridge.selection.slot_word,
-        owner.state.cartridge.selection.check_word,
-    ]);
+    let choosing = FrameOfWork::FileSelect(FileSelectFrame::Menu(Some(Slot::First)));
+    let SaveWork::Started(start) = work(&mut owner, choosing) else {
+        panic!("{}: the frame a file is chosen in starts it", vector.id);
+    };
+    let selection = owner.state.cartridge.selection;
+    facts.selection = Some([selection.slot_word, selection.check_word]);
     observe_start(&mut facts, &owner, &start);
-    if last == "ChooseFile" {
-        return facts;
-    }
-    let row = vector.row.as_deref().unwrap_or_default();
-    let cut = if row.contains("arrival") {
-        SaveCut::CeresArrival
-    } else {
-        SaveCut::CeresEscape {
-            area: Area::Crateria,
-            station: StationId(0),
+    match stop {
+        OracleStop::Boot | OracleStop::Menu | OracleStop::Choice => facts,
+        OracleStop::Options => {
+            // The record observes the settings the options menu showed; the menu reports them.
+            let shown = vector.want.as_ref().and_then(|want| want.settings.clone());
+            work(
+                &mut owner,
+                FrameOfWork::Options(settings_named(&shown.unwrap_or_default())),
+            );
+            let run = owner.state.run.as_ref().expect("a started run");
+            facts.settings = Some(settings_names(run.profile.settings));
+            facts
         }
+        OracleStop::Save => {
+            oracle_save(vector, &mut owner, &start.run);
+            facts
+        }
+    }
+}
+
+/// The record's save: the flight's hand-on for an arrival row, the escape fade's end otherwise.
+fn oracle_save(vector: &Vector, owner: &mut SaveFiles<Fixture>, run: &RunSnapshot) {
+    let row = vector.row.as_deref().unwrap_or_default();
+    if row.contains("arrival") {
+        let handing_on = FrameOfWork::Flight(FlightFrame::HandsOn);
+        assert_eq!(work(owner, handing_on), SaveWork::Saved, "{}", vector.id);
+        return;
+    }
+    let cut = SaveCut::CeresEscape {
+        area: Area::Crateria,
+        station: StationId(0),
     };
     let blank_map = ExploredCells::zeroed();
     owner
-        .write_file(cut, &start.run, &blank_map, WriteStage::ChecksWritten)
+        .write_file(cut, run, &blank_map, WriteStage::ChecksWritten)
         .unwrap();
+}
+
+fn load_step(step: u8) -> LoadStep {
+    match step {
+        0 => LoadStep::Step0,
+        1 => LoadStep::Step1,
+        2 => LoadStep::Step2,
+        3 => LoadStep::Step3,
+        other => panic!("no load step {other} before the menu is ready"),
+    }
+}
+
+fn file_select_frame(spec: &FrameSpec) -> FileSelectFrame {
+    match (spec.stage.as_deref(), spec.load_step) {
+        (Some("loading"), Some(step)) => {
+            assert!(spec.chosen.is_none(), "no file is chosen while loading");
+            FileSelectFrame::Loading(load_step(step))
+        }
+        (Some("choosing"), None) => FileSelectFrame::Menu(spec.chosen.as_deref().map(slot_named)),
+        (stage, step) => panic!("no file select stage {stage:?} at step {step:?}"),
+    }
+}
+
+fn frame_of(spec: &FrameSpec) -> FrameOfWork {
+    match spec.screen.as_str() {
+        "file-select" => FrameOfWork::FileSelect(file_select_frame(spec)),
+        "options" => FrameOfWork::Options(settings_named(
+            spec.settings.as_deref().expect("the options' settings"),
+        )),
+        "flight" if spec.hands_on == Some(true) => FrameOfWork::Flight(FlightFrame::HandsOn),
+        "flight" => FrameOfWork::Flight(FlightFrame::Continues),
+        "arrival" => FrameOfWork::Arrival,
+        other => panic!("unknown screen {other}"),
+    }
+}
+
+fn pending_name(pending: PendingAction) -> String {
+    match pending {
+        PendingAction::Idle => "none",
+        PendingAction::Choice(_) => "choice",
+        PendingAction::Write { .. } => "write",
+    }
+    .to_owned()
+}
+
+fn observe_frame(owner: &SaveFiles<Fixture>, before: &Cartridge, done: &SaveWork) -> FrameFacts {
+    let state = &owner.state;
+    let after = &state.cartridge;
+    let mut facts = FrameFacts {
+        inspected: Some(state.menu == types::save_files::MenuInspection::Inspected),
+        cleared: Some(cleared_slots(before, after)),
+        selection: Some([after.selection.slot_word, after.selection.check_word]),
+        active: Some(state.active.map_or_else(|| "none".to_owned(), slot_name)),
+        run: Some(if state.run.is_some() { "ready" } else { "none" }.to_owned()),
+        pending: Some(pending_name(state.pending)),
+        settings: state
+            .run
+            .as_ref()
+            .map(|run| settings_names(run.profile.settings)),
+        unchanged: Some(before == after),
+        ..FrameFacts::default()
+    };
+    match done {
+        SaveWork::Inspected(report) => {
+            facts.cursor = Some(slot_name(report.cursor));
+            facts.present = Some(report.receipts.iter().map(ReadReceipt::is_valid).collect());
+        }
+        SaveWork::Started(start) => facts.begins = Some(begins_name(start.begins())),
+        SaveWork::Nothing | SaveWork::SettingsFollowed | SaveWork::Saved => {}
+    }
+    if let Some(slot) = state.active {
+        let record = &after.slots[slot];
+        let saved = Fixture.decode(&record.payload).restart;
+        facts.primary = Some(pair_words(record.primary));
+        facts.mirror = Some(pair_words(record.mirror));
+        facts.destination = Some(code_of_destination(saved.destination));
+        facts.area = Some(code_of_area(saved.area));
+        facts.station = Some(saved.station.0);
+    }
     facts
+}
+
+/// Runs a vector's frames of work in order, checking the facts after each.
+fn frames(vector: &Vector) -> Facts {
+    let Some(Frames::Work(frames)) = &vector.frames else {
+        panic!("{}: frames of work to run", vector.id);
+    };
+    let after = vector.after.as_deref().expect("the facts after each frame");
+    assert_eq!(
+        frames.len(),
+        after.len(),
+        "{}: one `after` per frame",
+        vector.id
+    );
+    let mut owner = vector.owner();
+    for (at, (spec, want)) in frames.iter().zip(after).enumerate() {
+        let before = owner.state.cartridge.clone();
+        let done = owner.frame_of_work(frame_of(spec)).unwrap();
+        let observed = observe_frame(&owner, &before, &done);
+        want.check(&format!("{} frame {at}", vector.id), &observed);
+    }
+    Facts::default()
 }
 
 fn run_vector(vector: &Vector) -> Facts {
@@ -672,6 +1019,7 @@ fn run_vector(vector: &Vector) -> Facts {
         Some("save") => save(vector, false),
         Some("resume_save") => save(vector, true),
         Some("resume_choice") => resume_choice(vector),
+        Some("frames") => frames(vector),
         Some(other) => panic!("{}: unknown action {other}", vector.id),
     }
 }
@@ -685,8 +1033,10 @@ fn vectors() -> Vec<Vector> {
 #[test]
 fn every_vector_passes() {
     for vector in vectors() {
+        let observed_rows =
+            matches!(&vector.frames, Some(Frames::Observed(rows)) if !rows.is_empty());
         assert!(
-            vector.action.is_some() || vector.frames.is_some(),
+            vector.action.is_some() || observed_rows,
             "{}: neither an action nor an oracle record",
             vector.id
         );
@@ -711,7 +1061,12 @@ fn the_catalogue_names_each_spec_entry_once() {
             "BootFiles",
             "MenuFiles",
             "ChooseFile",
-            "WriteFile"
+            "WriteFile",
+            "MenuInspectsFiles",
+            "ChoiceRecorded",
+            "SettingsFollowMenu",
+            "ArrivalSaves",
+            "StartRoute",
         ]
     );
 }
