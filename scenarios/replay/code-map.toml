@@ -445,6 +445,15 @@ targets = [
 ]
 
 [[rule]]
+id = "samus-health/EnergyRefilled"
+targets = [
+  { role = "model", path = "crates/clean/samus_health/src/lib.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/zebes.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/landing_site.rs" },
+  { role = "navigation", path = "docs/behaviours/samus-health.md" },
+]
+
+[[rule]]
 id = "samus-health/TailHit"
 targets = [
   { role = "model", path = "crates/clean/samus_health/src/lib.rs" },

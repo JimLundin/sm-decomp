@@ -1765,7 +1765,7 @@ kind = "scoped"
 row = "chain-any-0011-DF45"
 start = { source = "cache-cut", frame = 2123 }
 end = { cut_inclusive = 2125 }
-rules = ["game-random/AdvanceRandom", "world-landing-load/LoadSelectsCrateria", "world-landing-load/LoadingStaysBlank", "world-landing-load/LandedViewPrepared", "world-landing-load/LoadProgresses"]
+rules = ["samus-health/EnergyRefilled", "game-random/AdvanceRandom", "world-landing-load/LoadSelectsCrateria", "world-landing-load/LoadingStaysBlank", "world-landing-load/LandedViewPrepared", "world-landing-load/LoadProgresses"]
 profile = "reference"
 responsibilities = ["landing-site"]
 content = "player-rom-import"
@@ -1778,6 +1778,7 @@ limits = [
     "T1 supplies work openings and transfer progress through the vblank without NMI",
     "Full VRAM, CGRAM and physical OAM at the receiving cut, with departure OAM admitted as a scoped input",
     "The receipt ends before mapped RAM, tilemap DMA and room initialization",
+    "The carried energy compares the refill's whole energy; the warning the receiving load clears is room loading's (#1023) and is not compared",
 ]
 
 [[case.borrowed]]
@@ -1786,7 +1787,7 @@ claim = "The record qualifies the work and bus progress. The movie alone does no
 
 [[case.borrowed]]
 operation = "prior-flight-and-shaft-owners"
-claim = "VRAM, random state, palette, energy, destination and finished work are carried by the preceding flight. The scope admits the other owners from their prior records."
+claim = "VRAM, random state, palette, energy, destination and finished work are carried by the preceding flight, whose hand-off refills her energy to the recorded capacity through Health. The scope admits the other owners from their prior records."
 
 [[case]]
 id = "movement/getaway-shove-door"
