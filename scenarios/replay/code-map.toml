@@ -516,6 +516,15 @@ targets = [
 ]
 
 [[rule]]
+id = "world-intro-rooms/PlaceSamusInIntroRoom"
+targets = [
+  { role = "model", path = "crates/clean/world_intro_rooms/src/placement.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/intro_rooms.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/intro_rooms.rs" },
+  { role = "navigation", path = "docs/behaviours/world-intro-rooms.md" },
+]
+
+[[rule]]
 id = "screens-flashback/EncounterBeats"
 targets = [
   { role = "model", path = "crates/clean/screens_flashback/src/encounter.rs" },
