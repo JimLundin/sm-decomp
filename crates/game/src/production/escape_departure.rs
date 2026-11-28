@@ -141,7 +141,13 @@ impl Shaft {
             receipt.maximum,
             destination,
             receipt.japanese_subtitles,
-            receipt.palette,
+            super::played::zebes::Colours {
+                palette: receipt.palette,
+                // Residual for #1015: no owner before the station runs colour effects. The
+                // setup's stop comes before the station's first advance, so these places are
+                // never read.
+                effects: types::colour_effects::ColourEffectsState::all_free(),
+            },
             receipt.oam,
         );
         let video = std::mem::take(&mut self.blackout.video);

@@ -57,12 +57,12 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Fault> {
     let engine = ColourEffectRef(1);
     let bright = ColourEffectRef(2);
     let dim = ColourEffectRef(3);
-    let light = ColourEffectRef(4);
+    let (light, navigation) = navigation_light(rom)?;
     let effects = EffectContent::from([
         (engine, effect(rom, 0xe1a8, 2, 1, EffectEnd::StartsOver)?),
         (bright, effect(rom, 0xe1b0, 8, 3, EffectEnd::Ends)?),
         (dim, effect(rom, 0xe1b4, 8, 3, EffectEnd::Ends)?),
-        (light, effect(rom, 0xe1b8, 14, 2, EffectEnd::StartsOver)?),
+        (light, navigation),
     ]);
     let scene = ZebesScene {
         pages: DrawingPages {
@@ -124,6 +124,18 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Fault> {
         effects,
         navigation_light: light,
     })
+}
+
+/// The station's navigation light and the reference both cinematics name it by: the station
+/// starts it, and the flight carries it running until its own setup replaces it.
+///
+/// # Errors
+/// Fails if the original's effect cannot supply the light's samples.
+pub fn navigation_light(rom: Lorom<'_>) -> Result<(ColourEffectRef, ColourEffect), Fault> {
+    Ok((
+        ColourEffectRef(4),
+        effect(rom, 0xe1b8, 14, 2, EffectEnd::StartsOver)?,
+    ))
 }
 
 fn picture(

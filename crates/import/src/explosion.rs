@@ -3,9 +3,11 @@
 use core::num::NonZeroU8;
 use data::assets::explosion::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, BurstGroup, BurstTrack,
-    ExplosionScene, MapDrawing, NavigationSample, Pair, PictureColours, SampleLook, SkyContent,
-    SpacePalette, SpriteDrawing, Station, StationFlashStyle, Subpixels, TrackSample,
+    ColourEffect, ColumnOffset, DrawingReference, ExplosionScene, MapDrawing, Pair, PictureColours,
+    PieceOffset, SampleLook, SkyContent, SpacePalette, SpriteDrawing, Station, StationFlashStyle,
+    Subpixels, TrackSample,
 };
+use data::assets::zebes::EffectContent;
 use data::compression::{DecompressError, decompress};
 use data::rom::{AddressError, Lorom, RomAddress};
 use data::spritemap::Spritemap;
@@ -56,18 +58,28 @@ fn colour_group(value: u16) -> Result<u8, Fault> {
 
 struct Drawings<'a> {
     rom: Lorom<'a>,
-    pictures: Vec<(SpriteDrawing, Spritemap)>,
+    pictures: Vec<(DrawingReference, Spritemap)>,
 }
 
 impl Drawings<'_> {
     fn drawing(&mut self, name: String, pointer: u16) -> Result<SpriteDrawing, Fault> {
-        let id = SpriteDrawing(name);
+        let reference = DrawingReference(name);
         let drawing = Spritemap::load(self.rom, RomAddress::new(0x8c, pointer))?;
         if drawing.entries.is_empty() || drawing.entries.len() > 128 {
             return Err(Fault::Layout);
         }
-        self.pictures.push((id.clone(), drawing));
-        Ok(id)
+        let pieces = drawing
+            .entries
+            .iter()
+            .map(|entry| {
+                Ok(PieceOffset {
+                    column: ColumnOffset::new(entry.x).ok_or(Fault::Layout)?,
+                    row: entry.y.cast_signed(),
+                })
+            })
+            .collect::<Result<_, Fault>>()?;
+        self.pictures.push((reference.clone(), drawing));
+        Ok(SpriteDrawing { reference, pieces })
     }
 
     fn asteroid(
@@ -151,44 +163,6 @@ fn graphics(rom: Lorom<'_>, bank: u8, at: u16) -> Result<Vec<u8>, Fault> {
         .bytes)
 }
 
-fn lights(rom: Lorom<'_>) -> Result<(usize, Vec<NavigationSample>), Fault> {
-    let start = word(rom, 0x8d, 0xe1ba)?;
-    if word(rom, 0x8d, start)? != 0xc655 {
-        return Err(Fault::Layout);
-    }
-    let byte = word(rom, 0x8d, next(start, 2)?)?;
-    if !byte.is_multiple_of(2) || byte > 508 || word(rom, 0x8d, next(start, 4)?)? != 0xc61e {
-        return Err(Fault::Layout);
-    }
-    let cycle = word(rom, 0x8d, next(start, 6)?)?;
-    let mut at = cycle;
-    let mut samples = Vec::new();
-    loop {
-        let time = word(rom, 0x8d, at)?;
-        if time == 0xc61e {
-            if samples.is_empty() || word(rom, 0x8d, next(at, 2)?)? != cycle {
-                return Err(Fault::Layout);
-            }
-            return Ok((usize::from(byte / 2), samples));
-        }
-        if time == 0
-            || time >= 0x8000
-            || samples.len() >= 128
-            || word(rom, 0x8d, next(at, 6)?)? != 0xc595
-        {
-            return Err(Fault::Layout);
-        }
-        samples.push(NavigationSample {
-            frames: time,
-            colours: [
-                word(rom, 0x8d, next(at, 2)?)?,
-                word(rom, 0x8d, next(at, 4)?)?,
-            ],
-        });
-        at = at.checked_add(8).ok_or(Fault::Layout)?;
-    }
-}
-
 /// Import the settled station drawing and its animation tracks.
 ///
 /// # Errors
@@ -222,6 +196,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Fault> {
     let scene = ExplosionScene {
         art: ArtSet("station".into()),
         space_palette: SpacePalette("navigation".into()),
+        navigation_light: ColourEffect("navigation-light".into()),
         flash_style: StationFlashStyle("station".into()),
         ship_front: MapDrawing("ship-front".into()),
         empty_drawing: MapDrawing("empty".into()),
@@ -263,7 +238,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Fault> {
     ) {
         *out = u16::from_le_bytes(*raw);
     }
-    let (light_first, lights) = lights(rom)?;
+    let (light, navigation) = crate::zebes::navigation_light(rom).map_err(|_| Fault::Layout)?;
     Ok(Station {
         scene,
         station_map,
@@ -273,10 +248,18 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Fault> {
         plane_tiles,
         sprite_tiles,
         drawings: art.pictures,
-        sky_palette: colour_group(operand(rom, 0xbfbf, 0xa9)?)?,
-        burst_palette: colour_group(operand(rom, 0xc464, 0xa9)?)?,
+        colours: vec![
+            (
+                PictureColours("sky".into()),
+                colour_group(operand(rom, 0xbfbf, 0xa9)?)?,
+            ),
+            (
+                PictureColours("bursts".into()),
+                colour_group(operand(rom, 0xc464, 0xa9)?)?,
+            ),
+        ],
         palette,
-        light_first,
-        lights,
+        effects: EffectContent::from([(light, navigation)]),
+        navigation_light: light,
     })
 }

@@ -1,0 +1,47 @@
+# Station explosion: integration gaps
+
+What wiring [the spec](screens-explosion.md)'s model into the engine leaves to other rounds. The
+integrator adds the gaps wiring finds; the observer answers them in the spec, or in the spec of
+the domain a gap belongs to.
+
+## The scene in the engine
+
+`game::production::played::explosion` runs the model. The departure holds its State as
+`Model<ScenePin>`, beside the colour effects' places as `Model<ColourEffectsPin>`, and steps a
+copy of both each cut, committing them with the cut's outputs only once every consumer accepts.
+The scene's `StopColourEffects` and `StartColourEffect` go to `world_palette_effects::play_cut`
+in the order the scene asks, then one advance for each frame the cut finished. Its draws go to
+the sprite budget as the `Capped` draws `SceneDraw::budget` gives, in the scene's order, and
+`exact::oam` writes each piece at the column and row the scene gives, or parked when it hides.
+The departure reads the scene's stage and dark wait for its own first dark frame and the setup.
+At the hand-off the flight receives the running light's places.
+
+### G1. The setup cut's two frames are T1's (#1049)
+
+The cut that completes the setup finishes two frames. How many frames a cut finishes is T1's,
+which no model owns yet. `explosion::Cut::Finished` carries the count as an input; the cases
+read it from the record's finished-frame counter, as an observed input with its timing unproved.
+It moves the finished-frame count and the light's advances; the scene itself takes one step.
+
+### G2. The shaft's dispatch starts the colour effects with every place free
+
+No owner before the station runs colour effects, so the shaft's dispatch starts the station with
+every place free (world-palette-effects G1). The setup's stop clears them before the first
+advance.
+
+### G3. The departure's random draws and entry door stay game rules (#1018)
+
+`departure::draws_random` (on which station cuts the random number advances) and `preparing`
+(the entry door forgotten as the scene is prepared) read the scene's stage and dark wait, and stay
+game rules until screens-departure (#1018: `CinematicRandomDraws`, `EntryDoorForgotten`) lands.
+The fault `station-dark-wait-skips-a-draw` guards the random draw until then.
+
+### G4. No shipped cut hides a piece or fills the table
+
+No settled cut of the shipped scene hides a piece or reaches the sprite budget's cap, so the
+parked encoding and the `Capped` stop are exercised by vectors and the budget's own cases only.
+
+### G5. A refused step is typed Unsupported
+
+A step whose picture puts a draw's origin outside rows 0 to 255 is the model's refusal,
+`explosion::Fault::Origin`. The shipped scene never reaches one.

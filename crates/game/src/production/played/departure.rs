@@ -9,6 +9,7 @@ use crate::production::ProductionOutputs;
 use crate::state::video::{VRAM_WORDS, Video};
 use canonical::Canonical;
 use types::Parts;
+use types::explosion::{DarkFrames, ExplosionStage};
 use types::save_files::RunSnapshot;
 use types::zebes::SubtitleChoice;
 
@@ -102,8 +103,8 @@ pub struct Content {
 /// Selected rule settings for both cinematic owners.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
-    /// Station reveal, breakup and departure rules.
-    pub station: screens_explosion::Rules,
+    /// Station reveal, breakup and departure rules, and its colour effects'.
+    pub station: explosion::Rules,
     /// Flight, caption and departure rules.
     pub flight: zebes::Rules,
 }
@@ -111,7 +112,7 @@ pub struct Rules {
 impl Rules {
     /// The original game's settings.
     pub const REFERENCE: Self = Self {
-        station: screens_explosion::Rules::REFERENCE,
+        station: explosion::Rules::REFERENCE,
         flight: zebes::Rules::REFERENCE,
     };
 }
@@ -221,7 +222,7 @@ impl Run {
         };
         let finished = matches!(cut, explosion::Cut::Finished { .. });
         if let Scene::Station(station) = &self.scene
-            && station.flow == explosion::Flow::ZebesFlight
+            && station.scene.0.stage == ExplosionStage::Complete
         {
             display::opening(&mut self.carry.video, types::zebes::FlightView::MosaicPage);
             let flight = from_station(station);
@@ -231,15 +232,14 @@ impl Run {
 
         let output = match &mut self.scene {
             Scene::Station(station) => {
-                let draw = match station.flow {
-                    explosion::Flow::Blank(9) => self.carry.work_ready,
-                    explosion::Flow::Blank(_) | explosion::Flow::ZebesFlight => false,
-                    explosion::Flow::Installing | explosion::Flow::Station => finished,
-                };
-                if draw {
+                let preparing = matches!(
+                    station.scene.0.stage,
+                    ExplosionStage::Pending(dark) if dark.one_fewer().is_none()
+                );
+                if draws_random(station.scene.0.stage, self.carry.work_ready, finished) {
                     self.carry.draw();
                 }
-                if station.flow == explosion::Flow::Installing {
+                if preparing {
                     self.carry.room.placement.door = None;
                     display::opening(
                         &mut self.carry.video,
@@ -291,6 +291,22 @@ impl Run {
     }
 }
 
+/// Whether the station's cut draws a random number: on its first dark frame when work was
+/// ready, and on each finished cut from the setup through the scene's last.
+const fn draws_random(stage: ExplosionStage, work_ready: bool, finished: bool) -> bool {
+    match stage {
+        ExplosionStage::Pending(DarkFrames::OPENING) => work_ready,
+        ExplosionStage::Pending(dark) => dark.one_fewer().is_none() && finished,
+        ExplosionStage::Complete => false,
+        ExplosionStage::Dimming
+        | ExplosionStage::Holding(_)
+        | ExplosionStage::Departing
+        | ExplosionStage::Station
+        | ExplosionStage::Revealing
+        | ExplosionStage::WaitingForMusic => finished,
+    }
+}
+
 fn from_station(station: &explosion::State) -> zebes::State {
     zebes::State::start(
         station.finished,
@@ -298,9 +314,7 @@ fn from_station(station: &explosion::State) -> zebes::State {
         station.maximum,
         zebes::Colours {
             palette: station.palette,
-            // Residual for #1015: the station's light still runs in game. The setup's stop comes
-            // before the flight's first advance, so these places are never read.
-            effects: types::colour_effects::ColourEffectsState::all_free(),
+            effects: station.effects.0.clone(),
         },
         station.oam,
         if station.japanese_subtitles {

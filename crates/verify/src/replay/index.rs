@@ -76,6 +76,8 @@ pub enum Responsibility {
     Health,
     /// The colour effects' places and the colours they write.
     ColourEffects,
+    /// The station explosion's scene: its dark wait, light request and ordered draws.
+    Explosion,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -222,6 +224,8 @@ pub enum InputProvider {
     LandingSiteTiming,
     /// The flight's recorded finished frames, with its scene's own colour effect requests.
     FlightFinishedFrames,
+    /// The station's recorded completion, finished-frame count and music reply.
+    StationFinishedFrames,
     /// Locked current Movement stimuli and early mini-map premises.
     EarlyMapInputs,
     /// Independent scoped actor query/delivery, current equipment and active close.

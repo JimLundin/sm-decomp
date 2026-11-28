@@ -15,6 +15,14 @@ fn colour_effects_state_shape_remains_pinned() {
 }
 
 #[test]
+fn station_explosion_state_shape_remains_pinned() {
+    assert_eq!(
+        canonical::model::pin_holds::<crate::production::played::explosion::ScenePin>(),
+        Ok(())
+    );
+}
+
+#[test]
 fn audio_state_shape_remains_pinned() {
     assert_eq!(
         canonical::model::pin_holds::<crate::state::owned::AudioPin>(),
