@@ -131,6 +131,16 @@ const RESTING_TIP: u8 = 11;
 pub struct TailTipLook(u8);
 
 impl TailTipLook {
+    /// The tip's look numbered `look`, or none past fifteen.
+    #[must_use]
+    pub const fn new(look: u8) -> Option<Self> {
+        if look < ANGLES_PER_LOOK {
+            Some(Self(look))
+        } else {
+            None
+        }
+    }
+
     /// Numbered from zero through fifteen.
     #[must_use]
     pub const fn get(self) -> u8 {

@@ -8,7 +8,7 @@
 
 use core::num::Wrapping;
 
-use types::{Pair, Px};
+use types::{Fixed, Pair, Parts, Px};
 
 use crate::look::AlternatingLook;
 use crate::pad_wait::PadWait;
@@ -54,7 +54,7 @@ pub struct PadFigure {
 struct PadRun {
     /// The pad as the run leaves it; none once it has let her go.
     pad: Option<Pad>,
-    /// Her height as the run leaves it.
+    /// Her height in whole pixels as the run leaves it.
     her_y: Px,
 }
 
@@ -179,8 +179,9 @@ pub struct PadAndCoverStep {
     /// The pad and the cover as the step leaves them.
     pub pad_and_cover: PadAndCover,
     /// Her height as the pad leaves it, which samus-movement takes as her position's y, and
-    /// the view and the HUD see that frame.
-    pub her_y: Px,
+    /// the view and the HUD see that frame. Its fraction of a pixel is the one her own frame
+    /// left (`PadCarries`).
+    pub her_y: Fixed,
     /// What the framework draws of them this frame.
     pub figures: PadAndCoverFigures,
 }
@@ -188,7 +189,8 @@ pub struct PadAndCoverStep {
 impl PadAndCover {
     /// `PadPlaced`: the arrival, with her at `her`, puts the pad under her and the cover below
     /// it, and she is held. Neither runs on this frame, so it draws neither: their first run
-    /// is the next frame's.
+    /// is the next frame's. The arrival gives her position in whole pixels, so the step
+    /// reports her height there with no fraction of a pixel.
     #[must_use]
     pub fn arrival(her: Pair<Px>, rules: &Rules) -> PadAndCoverStep {
         PadAndCoverStep {
@@ -196,15 +198,20 @@ impl PadAndCover {
                 pad: Some(Pad::place(her, rules.pad_wait)),
                 cover: Some(Cover::place(her)),
             },
-            her_y: her.y,
+            her_y: types::px(her.y),
             figures: PadAndCoverFigures::NONE,
         }
     }
 
-    /// One run of the pad and then the cover, after her own frame, with her height then. The
-    /// pad runs first, so the cover sees her where the pad leaves her (`CoverHides`).
+    /// One run of the pad and then the cover, after her own frame, with her height then, its
+    /// fraction of a pixel included. The pad runs first, so the cover sees her where the pad
+    /// leaves her (`CoverHides`).
+    ///
+    /// `PadCarries`: whatever the pad does to her height in whole pixels, her fraction of a
+    /// pixel stays as her own frame left it.
     #[must_use]
-    pub fn run(self, her_y: Px, rules: &Rules) -> PadAndCoverStep {
+    pub fn run(self, her_height: Fixed, rules: &Rules) -> PadAndCoverStep {
+        let her_y = her_height.pixel();
         let carried = self.pad.map(|pad| pad.run(her_y, rules.floor));
         let her_y = carried.as_ref().map_or(her_y, |run| run.her_y);
         let pad_and_cover = Self {
@@ -213,7 +220,7 @@ impl PadAndCover {
         };
         PadAndCoverStep {
             pad_and_cover,
-            her_y,
+            her_y: types::fixed(her_y, her_height.sub()),
             figures: PadAndCoverFigures {
                 pad: pad_and_cover.pad.and_then(Pad::figure),
                 cover: pad_and_cover.cover.map(|cover| cover.position),

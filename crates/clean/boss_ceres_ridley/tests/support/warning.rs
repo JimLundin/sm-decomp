@@ -442,7 +442,7 @@ pub fn escape_activation_survives_restore() {
     let mut inputs = WarningInputs {
         ordinary: true,
         finished: types::GameFrames(0),
-        fade: false,
+        fade_steps: boss_ceres_ridley::FadeSteps::NONE,
         passage: false,
         language: Language::English,
         foreground: foreground(),
@@ -462,4 +462,43 @@ pub fn escape_activation_survives_restore() {
     assert_eq!(warning.phase, WarningPhase::Escape);
     assert_eq!(activations.len(), 1);
     assert_eq!(activations.first().unwrap().defeat, CeresDefeat::MainBoss);
+}
+
+#[derive(Deserialize, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ScheduleAfter {
+    schedule: Vec<Vec<String>>,
+}
+
+/// `[[warning_schedule]]`: the content's batches, by invented names, and the batches of each
+/// art run in order (`WarningSchedule`).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScheduleVector {
+    pub id: String,
+    pub source: super::source::Source,
+    pub entries: Vec<String>,
+    #[expect(dead_code, reason = "the record's row names the cut, for the observer")]
+    row: Option<String>,
+    #[expect(
+        dead_code,
+        reason = "the record's frame names the cut, for the observer"
+    )]
+    frame: Option<u32>,
+    sprites: Vec<String>,
+    foreground: Vec<String>,
+    after: ScheduleAfter,
+}
+
+impl ScheduleVector {
+    pub fn check(&self) -> Option<String> {
+        let actual = ScheduleAfter {
+            schedule: boss_ceres_ridley::warning_schedule(&self.sprites, &self.foreground)
+                .into_iter()
+                .map(|run| run.into_iter().cloned().collect())
+                .collect(),
+        };
+        (actual != self.after)
+            .then(|| format!("{}: expected {:?}, got {actual:?}", self.id, self.after))
+    }
 }

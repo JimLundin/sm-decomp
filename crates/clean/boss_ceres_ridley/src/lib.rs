@@ -2,7 +2,7 @@
 //! The boss-ceres-ridley model, built from its behaviour spec alone. The parts of the Ceres
 //! station so far: the doors, the shaft as she arrives, Ridley's room as she enters, Ridley's
 //! waking, his tail at rest and its hit, his take-off, flight and real retreat, the escape's steam,
-//! and the station's actors together. Each
+//! the station's actors together, and his picture piece by piece. Each
 //! piece has its own state, inputs and outputs, and its caller steps it on its own schedule.
 //!
 //! **The doors.** A Ceres door stands between two of the station's rooms. It slides open as
@@ -28,7 +28,9 @@
 //! and what is drawn of them ([`PadAndCoverStep`]).
 //!
 //! The lights remember nothing: on each light turn, [`Lights::step`] answers with the beacon's
-//! step and the platform's look. Outside the escape, every overlay turn is a light turn.
+//! step and the platform's look. Outside the escape, every overlay turn is a light turn. They
+//! read how far a door's fade has got as [`FadeSteps::taken`] gives it from the passage's fade
+//! ([`types::passage_fade::PassageFade`]), as the warning's glow does.
 //!
 //! **The shaft during the escape.** Place the actor with [`place_shaft_overlay`] and give it
 //! turns with [`turn_shaft_overlay`]. The caller applies its art, light and burst requests,
@@ -81,8 +83,16 @@
 //! the pre-hop parts and any accepted-shot timer refresh; the actor framework spends the timer.
 //! Save [`FightRibs`] alongside the wings. Each ribs reveal hands the renderer a [`RibLook`];
 //! the renderer owns the art, queued uploads and published picture.
-//! Use [`CeresRidley::picture_order`] with the door owner's attachment state to schedule the
-//! existing baby and door pictures around the room layers. The flyby keeps a separate clock.
+//! [`CeresRidley::picture_order`] gives the place of the baby and the door around the room
+//! layers. The flyby keeps a separate clock.
+//!
+//! **His picture, piece by piece.** [`HisPicture`] puts his picture together from the figures
+//! of his content ([`RidleyArt`]): it places, clips, orders and colours every piece, and names
+//! each draw's figure and placing for the sprite budget ([`PictureDraw`]). The frame asks for
+//! its three groups when it reaches them: [`HisPicture::early_draws`] during his turn,
+//! [`HisPicture::body_draw`] after Samus's picture, and [`HisPicture::late_draws`] after every
+//! other picture of the room. [`RidleyColours::colours_where`] says which palette each colour
+//! set his turns show fills.
 //!
 //! **His real retreat.** `Hovers` starts the pull away on the same run that selects it.
 //! The caller can restore [`RidleyPhase::Retreating`], [`RidleyPhase::CoastingAbove`]
@@ -94,7 +104,8 @@
 //! retreat is a separate handoff.
 //!
 //! **The self-destruct warning.** On the next ordinary run after `WarningReady`,
-//! [`step_warning`] starts loading the caller's [`WarningContent`]. The caller saves
+//! [`step_warning`] starts loading the caller's [`WarningContent`], whose art runs
+//! [`warning_schedule`] builds from the content's batches. The caller saves
 //! [`WarningState`] alongside the drawing owner's room picture and applies each run's
 //! [`WarningEffects`]. The last art batch places the heading, which holds before English typing.
 //! With Japanese enabled, a subtitle can appear during typing. When the warning is finished,
@@ -122,7 +133,9 @@
 mod actors;
 mod baby;
 mod catalogue;
+mod colours_where;
 mod door;
+mod fade_steps;
 mod fight_picture;
 mod fight_ribs;
 mod fight_wings;
@@ -141,7 +154,9 @@ mod phase;
 mod puff;
 mod reach;
 mod ridley;
+mod ridley_art;
 mod ridley_phase;
+mod ridley_picture;
 mod ridley_wait;
 mod roar;
 mod rules;
@@ -157,6 +172,7 @@ mod turn;
 mod waking;
 mod warning;
 mod warning_picture;
+mod warning_schedule;
 
 pub use actors::{
     ActorPosition, ActorsFrame, Clearing, DoorTurn, FlybyRequests, FrameHit, FrameStart, HeadActor,
@@ -168,7 +184,9 @@ pub use baby::{
     GlowFigure,
 };
 pub use catalogue::{Behaviour, BehaviourId, catalogue};
+pub use colours_where::{ColourSpan, PaletteBank};
 pub use door::{BOX_RADIUS, CeresDoor, DoorKind, OpeningSound, Placement, Run};
+pub use fade_steps::FadeSteps;
 pub use fight_picture::{
     FightColours, FightFacing, FightFlash, FightParts, FightPictureInputs, FightPictureOrder,
     FightPictureStage, FlashHalf, RoomLayerOrder, TailIntent, TailTipLook, WingIntent,
@@ -188,7 +206,7 @@ pub use flyby::{
 pub use getaway::{GetawayBackdrop, GetawayColours, GetawayContent};
 pub use her::Her;
 pub use inputs::Inputs;
-pub use lights::{BeaconStep, FadeSteps, Lights, LightsInputs};
+pub use lights::{BeaconStep, Lights, LightsInputs};
 pub use look::AlternatingLook;
 pub use pad::{Cover, Pad, PadAndCover, PadAndCoverFigures, PadAndCoverStep, PadFigure};
 pub use pad_wait::PadWait;
@@ -198,7 +216,15 @@ pub use ridley::{
     Boss, CeresRidley, Drawn, GoalColours, MusicStop, RidleyDrawing, RidleyFrame, RidleyPlacing,
     RidleyRun, RoomColours, ShakeStop,
 };
+pub use ridley_art::{
+    ArtFigure, ArtPiece, BodyPart, LinkFigure, PictureFigure, PiecePalette, PieceSize, PieceX,
+    RidleyArt, TIP_LOOKS, WING_BEATS, WingFigures,
+};
 pub use ridley_phase::{Attack, CoastRuns, FightMusic, FlightPhase, RidleyPhase, RoarSound};
+pub use ridley_picture::{
+    BodyDraw, BodyShake, BodyShakeFrames, DoorBeside, DrawnPiece, HisPicture, PictureDraw,
+    RoomAsDrawn,
+};
 pub use ridley_wait::{RidleyWait, WakeWait};
 pub use roar::{RidleyLook, RoarFigure, TimedRoarFigure};
 pub use rules::Rules;
@@ -242,3 +268,4 @@ pub use warning_picture::{
     WarningEnglishCell, WarningForeground, WarningPalette, WarningPictureUpdates, WarningSheet,
     WarningTextWrite,
 };
+pub use warning_schedule::warning_schedule;

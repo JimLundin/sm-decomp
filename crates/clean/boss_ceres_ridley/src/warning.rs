@@ -8,6 +8,7 @@ use types::ceres_warning::{
 };
 use types::options::Language;
 
+use crate::fade_steps::FadeSteps;
 use crate::station::Stage;
 use crate::warning_picture::{
     PositionedGlyph, WarningContent, WarningForeground, WarningPalette, WarningPictureUpdates,
@@ -75,8 +76,8 @@ pub struct WarningInputs {
     pub ordinary: bool,
     /// Wrapping game clock as the cut starts.
     pub finished: GameFrames,
-    /// Whether a palette fade is active, suppressing the glow.
-    pub fade: bool,
+    /// The fade's steps taken (`FadeStepsTaken`): a palette fade under way suppresses the glow.
+    pub fade_steps: FadeSteps,
     /// Whether a door passage is active, suppressing the glow.
     pub passage: bool,
     /// The file's language, sampled when the heading hold ends.
@@ -86,8 +87,10 @@ pub struct WarningInputs {
 }
 
 impl WarningInputs {
+    /// Spec: `WarningGlow`. A run on every fourth finished frame, with no palette fade and no
+    /// passage under way.
     const fn allows_glow(self) -> bool {
-        !self.fade && !self.passage && self.finished.0.is_multiple_of(GLOW_PERIOD)
+        !self.fade_steps.under_way() && !self.passage && self.finished.0.is_multiple_of(GLOW_PERIOD)
     }
 }
 

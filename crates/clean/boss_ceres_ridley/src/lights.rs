@@ -6,6 +6,7 @@
 //! escape, the overlay grants light turns on its first turn and once hidden. Without a light
 //! turn the screen keeps what it shows.
 
+use crate::fade_steps::FadeSteps;
 use crate::look::AlternatingLook;
 use crate::rules::Rules;
 use crate::station::Stage;
@@ -16,35 +17,6 @@ const BEACON_STEPS: u16 = 8;
 const PLATFORM_FRAMES: u16 = 2;
 /// `PlatformTurns`: the platform has two looks.
 const PLATFORM_LOOKS: u16 = 2;
-
-/// The fade's steps taken: how many steps of a door's fade the passage has taken when the
-/// overlay runs, 0 to 14. It is 0 outside a door's fade, the screen's brightness coming up at
-/// the arrival included.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FadeSteps(u8);
-
-impl FadeSteps {
-    /// The most steps a door's fade takes.
-    pub const MOST: u8 = 14;
-    /// No step of a door's fade taken.
-    pub const NONE: Self = Self(0);
-
-    /// This many steps, or none past the most a fade takes.
-    #[must_use]
-    pub const fn new(steps: u8) -> Option<Self> {
-        if steps <= Self::MOST {
-            Some(Self(steps))
-        } else {
-            None
-        }
-    }
-
-    /// How many steps it is.
-    #[must_use]
-    pub const fn steps(self) -> u8 {
-        self.0
-    }
-}
 
 /// The beacon's step: its place in its cycle of eight colour sets, 0 to 7. The colours of each
 /// set are the shaft's content; showing them is the renderer's.
@@ -75,7 +47,7 @@ pub struct LightsInputs {
     /// The count of finished frames: the frames the game has finished, as the last frame left
     /// it, wrapping at 16 bits. It never starts again, unlike the HUD's frame count.
     pub finished_frames: u16,
-    /// The fade's steps taken.
+    /// The fade's steps taken (`FadeStepsTaken`).
     pub fade_steps_taken: FadeSteps,
     /// The station's stage.
     pub stage: Stage,
@@ -106,7 +78,7 @@ impl Lights {
 /// frames; none once a door's fade has taken a step, which leaves the colours as the fade
 /// makes them.
 fn beacon(inputs: LightsInputs, rules: &Rules) -> Option<BeaconStep> {
-    (inputs.fade_steps_taken == FadeSteps::NONE)
+    (!inputs.fade_steps_taken.under_way())
         .then(|| BeaconStep(inputs.finished_frames / rules.rhythm % BEACON_STEPS))
 }
 
