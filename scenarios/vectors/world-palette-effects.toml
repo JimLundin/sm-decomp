@@ -9,7 +9,7 @@
 #   equal the value given and a colour not listed must equal its value before.
 # requests: in the order they are made, each `{ start = <effect name> }` or `{ stop = true }`;
 #   default none.
-# frame: "Finished" (default) or "None", a cut without a finished frame.
+# frames: the cut's number of finished frames, 0 for a lag cut; default 1.
 # rules.places defaults to 8 and belongs to EffectStarts.
 # unsupported = true: the cut is refused (RefusedInput); the vector has no after, and the
 #   places and palette stay as before. "Missing" names an effect the content doesn't hold.
@@ -105,9 +105,18 @@ samples = [{ frames = 2, colours = [0x7FFF] }]
 id = "R-lag-holds"
 source = "recorded"
 entries = ["SampleShows"]
-frame = "None"
+frames = 0
 before = { places = [{ effect = "Port", shown = 6, held = 0 }], palette = { 70 = 10, 71 = 21 } }
 after = { places = [{ effect = "Port", shown = 6, held = 0 }], palette = { 70 = 10, 71 = 21 } }
+
+[[vector]]
+id = "R-two-frames"
+source = "recorded"
+entries = ["SampleShows", "EffectStarts"]
+requests = [{ stop = true }, { start = "Port" }]
+frames = 2
+before = { places = [], palette = { 70 = 5, 71 = 5 } }
+after = { places = [{ effect = "Port", shown = 1, held = 2 }], palette = { 70 = 0, 71 = 31 } }
 
 [[vector]]
 id = "R-stop-and-start"
@@ -195,7 +204,7 @@ after = { places = [{ effect = "Beacon", shown = 2, held = 0 }, { effect = "Beac
 id = "C-start-without-frame"
 source = "constructed"
 entries = ["EffectStarts", "SampleShows"]
-frame = "None"
+frames = 0
 requests = [{ start = "Long" }]
 before = { places = [], palette = { 10 = 5 } }
 after = { places = [{ effect = "Long", shown = 0, held = 0 }], palette = { 10 = 5 } }
@@ -353,3 +362,12 @@ source = "constructed"
 entries = ["RefusedInput"]
 unsupported = true
 before = { places = [{ effect = "Long", shown = 1, held = 5 }], palette = { 10 = 0x1111 } }
+
+[[vector]]
+id = "C-two-frames"
+source = "constructed"
+entries = ["SampleShows", "EffectStarts"]
+requests = [{ start = "Beacon" }]
+frames = 2
+before = { places = [], palette = { 40 = 0 } }
+after = { places = [{ effect = "Beacon", shown = 2, held = 0 }], palette = { 40 = 0x03E0 } }
