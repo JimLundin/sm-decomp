@@ -3,13 +3,25 @@
 # 65536ths of a pixel. Control maps list Shoot, Jump, Run, Cancel, Select, Aim down
 # and Aim up. The four directions keep their ordinary map.
 #
-# `event` is what reaches the domain: "new_file", "hand_on", "opening_setup" (the intro's
-# first frame, with its lend), "hold" (a cut or frame with Samus hidden) or "return".
-# `input` holds the lend or the return: `missiles` and `missile_capacity` in whole units,
-# and `map`, "default" for the intro's default control map or "players" for the player's
-# own. `horizontal_speed` is [pixels, fraction, the side it points to]; `push` is [frames
-# left, its side]. `rules` overrides the reference rules for the vector: `default_map`, a control map
+# `event` is what reaches the domain: "file" (the file the intro begins with), "lend" or
+# "return" (an equipment change), or "hold" (a frame or cut with neither input).
+# A file `input` holds `file`: `energy`, `energy_capacity`, `missiles`, `missile_capacity`,
+# `other_supplies` (super missiles, their capacity, power bombs, their capacity, reserve
+# energy, its capacity), `bindings` and `moonwalk`. An equipment change `input` holds
+# `missiles` and `missile_capacity` in whole units, and `map`, "default" for the intro's
+# default control map or "players" for the player's own.
+#
+# Fresh-actor fields: `horizontal_speed` is [pixels, fraction, the side it points to];
+# `dash` and `vertical_speed` are [pixels, fraction]; `phase` "ground" is on the ground;
+# `jump_held` counts frames; `push` is [frames left, its side]; `getaway` "none" is no
+# shove; `pose_choices` lists the latest choice, then the one before if any; `travels` are
+# Down, Left, Right and Up in 65536ths of a pixel; `pending_loss` is [whole, fraction];
+# `slot_fractions` are each shot slot's retained [x, y] fractions. `centre` and `previous`
+# are [x, x fraction, y, y fraction]; `clip` is [step, frames left].
+#
+# `rules` overrides the reference rules for the vector: `default_map`, a control map
 # (reference ["X", "A", "B", "Y", "Select", "L", "R"]).
+
 
 [[vector]]
 id = "R-new-file"
@@ -17,8 +29,10 @@ entries = ["SamusEntersTheIntro"]
 source = "recorded"
 row = "any-power-on"
 cut = 433
-event = "new_file"
-after = { energy = 99, energy_capacity = 99, missiles = 0, missile_capacity = 0, actor_started = false, bindings = ["X", "A", "B", "Y", "Select", "L", "R"] }
+event = "file"
+input = { file = { energy = 99, energy_capacity = 99, missiles = 0, missile_capacity = 0, other_supplies = [0, 0, 0, 0, 0, 0], bindings = ["X", "A", "B", "Y", "Select", "L", "R"], moonwalk = false } }
+before = { actor_started = false }
+after = { energy = 99, energy_capacity = 99, missiles = 0, missile_capacity = 0, other_supplies = [0, 0, 0, 0, 0, 0], actor_started = false, bindings = ["X", "A", "B", "Y", "Select", "L", "R"], moonwalk = false }
 
 [[vector]]
 id = "R-hand-on"
@@ -27,8 +41,9 @@ source = "recorded"
 row = "any-intro-0568"
 cut = 0
 continues = "R-new-file"
-event = "hand_on"
-after = { energy = 99, missiles = 0, missile_capacity = 0, actor_started = false, moonwalk = true }
+event = "file"
+input = { file = { energy = 99, energy_capacity = 99, missiles = 0, missile_capacity = 0, other_supplies = [0, 0, 0, 0, 0, 0], bindings = ["X", "A", "B", "Y", "Select", "L", "R"], moonwalk = true } }
+after = { energy = 99, energy_capacity = 99, missiles = 0, missile_capacity = 0, other_supplies = [0, 0, 0, 0, 0, 0], actor_started = false, bindings = ["X", "A", "B", "Y", "Select", "L", "R"], moonwalk = true }
 
 [[vector]]
 id = "R-opening-setup"
@@ -37,9 +52,9 @@ source = "recorded"
 row = "any-intro-0568"
 cut = 1
 continues = "R-hand-on"
-event = "opening_setup"
+event = "lend"
 input = { missiles = 900, missile_capacity = 900, map = "default" }
-after = { actor_started = true, shown = false, energy = 99, previous_energy = 99, missiles = 900, missile_capacity = 900, selection = "None", centre = [0, 0, 0, 0], previous = [0, 0, 0, 0], poses = ["Front", "Front", "Front"], radius = [0, 0], clip = [0, 0], cannon_delay = 2, protection = 0, knockback = 0, cooldown = 0, shots = 0, saved_bindings = ["X", "A", "B", "Y", "Select", "L", "R"] }
+after = { actor_started = true, energy = 99, previous_energy = 99, missiles = 900, missile_capacity = 900, selection = "None", centre = [0, 0, 0, 0], previous = [0, 0, 0, 0], poses = ["Front", "Front", "Front"], radius = [0, 0], clip = [0, 0], cannon_delay = 2, protection = 0, knockback = 0, cooldown = 0, shots = 0, saved_bindings = ["X", "A", "B", "Y", "Select", "L", "R"], horizontal_speed = [0, 0, "Right"], dash = [0, 0], vertical_speed = [0, 0], phase = "ground", bounces = 0, dashing = false, follows_pad = true, seated = false, jump_held = 0 }
 
 [[vector]]
 id = "R-opening-finished"
@@ -49,7 +64,7 @@ row = "any-intro-0568"
 cut = 54
 continues = "R-opening-setup"
 event = "hold"
-after = { actor_started = true, shown = false, missiles = 900, missile_capacity = 900, clip = [0, 0], cannon_delay = 2 }
+after = { actor_started = true, missiles = 900, missile_capacity = 900, clip = [0, 0], cannon_delay = 2 }
 
 [[vector]]
 id = "R-page-one-wait"
@@ -59,33 +74,33 @@ row = "any-intro-0568"
 cut = 1650
 continues = "R-opening-finished"
 event = "hold"
-after = { actor_started = true, shown = false, centre = [0, 0, 0, 0], previous = [0, 0, 0, 0], poses = ["Front", "Front", "Front"], missiles = 900, missile_capacity = 900, clip = [0, 0], cannon_delay = 2, moonwalk = true }
+after = { actor_started = true, centre = [0, 0, 0, 0], previous = [0, 0, 0, 0], poses = ["Front", "Front", "Front"], missiles = 900, missile_capacity = 900, clip = [0, 0], cannon_delay = 2, moonwalk = true }
 
 [[vector]]
 id = "C-opening-loan"
 entries = ["SamusEntersTheIntro", "IntroLendsHerEquipment"]
 source = "constructed"
-event = "opening_setup"
+event = "lend"
 input = { missiles = 900, missile_capacity = 900, map = "default" }
 before = { actor_started = false, energy = 86, energy_capacity = 199, missiles = 7, missile_capacity = 15, other_supplies = [3, 5, 1, 5, 0, 0], bindings = ["Y", "B", "A", "X", "Select", "R", "L"], moonwalk = false }
-after = { actor_started = true, shown = false, energy = 86, energy_capacity = 199, previous_energy = 86, missiles = 900, missile_capacity = 900, other_supplies = [3, 5, 1, 5, 0, 0], bindings = ["X", "A", "B", "Y", "Select", "L", "R"], saved_bindings = ["Y", "B", "A", "X", "Select", "R", "L"], moonwalk = false }
+after = { actor_started = true, energy = 86, energy_capacity = 199, previous_energy = 86, missiles = 900, missile_capacity = 900, other_supplies = [3, 5, 1, 5, 0, 0], bindings = ["X", "A", "B", "Y", "Select", "L", "R"], saved_bindings = ["Y", "B", "A", "X", "Select", "R", "L"], moonwalk = false }
 
 [[vector]]
 id = "C-fresh-motion"
 entries = ["SamusEntersTheIntro", "IntroLendsHerEquipment"]
 source = "constructed"
-event = "opening_setup"
+event = "lend"
 input = { missiles = 900, missile_capacity = 900, map = "default" }
 before = { actor_started = false, energy = 99, energy_capacity = 99, missiles = 0, missile_capacity = 0, other_supplies = [0, 0, 0, 0, 0, 0], bindings = ["X", "A", "B", "Y", "Select", "L", "R"], moonwalk = true }
-after = { actor_started = true, shown = false, centre = [0, 0, 0, 0], poses = ["Front", "Front", "Front"], horizontal_speed = [0, 0, "Right"], push = [0, "Left"], missiles = 900, missile_capacity = 900 }
+after = { actor_started = true, centre = [0, 0, 0, 0], poses = ["Front", "Front", "Front"], horizontal_speed = [0, 0, "Right"], push = [0, "Left"], dash = [0, 0], vertical_speed = [0, 0], phase = "ground", bounces = 0, dashing = false, follows_pad = true, seated = false, jump_held = 0, getaway = "none", pose_choices = ["Front"], travels = [0, 0, 0, 0], last_jump_button = "up", energy_fraction = 0, pending_loss = [0, 0], warning = false, slot_fractions = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0]], missiles = 900, missile_capacity = 900 }
 
 [[vector]]
 id = "C-hidden-actor"
 entries = ["SamusEntersTheIntro"]
 source = "constructed"
 event = "hold"
-before = { actor_started = true, shown = false, missiles = 899, missile_capacity = 900, centre = [3, 7, 11, 19], previous = [2, 13, 5, 17], poses = ["Left", "Left", "Front"], clip = [2, 5], cannon_delay = 1, cooldown = 1, shots = 1 }
-after = { actor_started = true, shown = false, missiles = 899, missile_capacity = 900, centre = [3, 7, 11, 19], previous = [2, 13, 5, 17], poses = ["Left", "Left", "Front"], clip = [2, 5], cannon_delay = 1, cooldown = 1, shots = 1 }
+before = { actor_started = true, missiles = 899, missile_capacity = 900, centre = [3, 7, 11, 19], previous = [2, 13, 5, 17], poses = ["Left", "Left", "Front"], clip = [2, 5], cannon_delay = 1, cooldown = 1, shots = 1 }
+after = { actor_started = true, missiles = 899, missile_capacity = 900, centre = [3, 7, 11, 19], previous = [2, 13, 5, 17], poses = ["Left", "Left", "Front"], clip = [2, 5], cannon_delay = 1, cooldown = 1, shots = 1 }
 
 [[vector]]
 id = "R-return"
@@ -95,8 +110,8 @@ row = "any-fly-to-ceres"
 cut = 0
 event = "return"
 input = { missiles = 0, missile_capacity = 0, map = "players" }
-before = { actor_started = true, shown = false, energy = 99, energy_capacity = 99, missiles = 896, missile_capacity = 900, other_supplies = [0, 0, 0, 0, 0, 0], selection = "None", bindings = ["X", "A", "B", "Y", "Select", "L", "R"], saved_bindings = ["X", "A", "B", "Y", "Select", "L", "R"], moonwalk = true }
-after = { actor_started = true, shown = false, energy = 99, energy_capacity = 99, missiles = 0, missile_capacity = 0, other_supplies = [0, 0, 0, 0, 0, 0], selection = "None", bindings = ["X", "A", "B", "Y", "Select", "L", "R"], moonwalk = true }
+before = { actor_started = true, energy = 99, energy_capacity = 99, missiles = 896, missile_capacity = 900, other_supplies = [0, 0, 0, 0, 0, 0], selection = "None", bindings = ["X", "A", "B", "Y", "Select", "L", "R"], saved_bindings = ["X", "A", "B", "Y", "Select", "L", "R"], moonwalk = true }
+after = { actor_started = true, energy = 99, energy_capacity = 99, missiles = 0, missile_capacity = 0, other_supplies = [0, 0, 0, 0, 0, 0], selection = "None", bindings = ["X", "A", "B", "Y", "Select", "L", "R"], moonwalk = true }
 
 [[vector]]
 id = "C-return"
@@ -104,8 +119,8 @@ entries = ["IntroLendsHerEquipment"]
 source = "constructed"
 event = "return"
 input = { missiles = 0, missile_capacity = 0, map = "players" }
-before = { actor_started = true, shown = true, energy = 57, energy_capacity = 299, missiles = 893, missile_capacity = 900, other_supplies = [4, 10, 2, 5, 0, 0], selection = "Missiles", bindings = ["X", "A", "B", "Y", "Select", "L", "R"], saved_bindings = ["B", "Y", "A", "X", "Select", "R", "L"], centre = [160, 4096, 115, 0], poses = ["Left", "Left", "Front"], moonwalk = false }
-after = { actor_started = true, shown = true, energy = 57, energy_capacity = 299, missiles = 0, missile_capacity = 0, other_supplies = [4, 10, 2, 5, 0, 0], selection = "Missiles", bindings = ["B", "Y", "A", "X", "Select", "R", "L"], centre = [160, 4096, 115, 0], poses = ["Left", "Left", "Front"], moonwalk = false }
+before = { actor_started = true, energy = 57, energy_capacity = 299, missiles = 893, missile_capacity = 900, other_supplies = [4, 10, 2, 5, 0, 0], selection = "Missiles", bindings = ["X", "A", "B", "Y", "Select", "L", "R"], saved_bindings = ["B", "Y", "A", "X", "Select", "R", "L"], centre = [160, 4096, 115, 0], poses = ["Left", "Left", "Front"], moonwalk = false }
+after = { actor_started = true, energy = 57, energy_capacity = 299, missiles = 0, missile_capacity = 0, other_supplies = [4, 10, 2, 5, 0, 0], selection = "Missiles", bindings = ["B", "Y", "A", "X", "Select", "R", "L"], centre = [160, 4096, 115, 0], poses = ["Left", "Left", "Front"], moonwalk = false }
 
 [[vector]]
 id = "C-loan-and-return"
@@ -117,21 +132,48 @@ input = { missiles = 0, missile_capacity = 0, map = "players" }
 after = { actor_started = true, energy = 86, energy_capacity = 199, missiles = 0, missile_capacity = 0, other_supplies = [3, 5, 1, 5, 0, 0], bindings = ["Y", "B", "A", "X", "Select", "R", "L"], moonwalk = false }
 
 [[vector]]
+id = "C-lend-amounts"
+entries = ["SamusEntersTheIntro", "IntroLendsHerEquipment"]
+source = "constructed"
+event = "lend"
+input = { missiles = 12, missile_capacity = 34, map = "default" }
+before = { actor_started = false, energy = 99, energy_capacity = 99, missiles = 3, missile_capacity = 5, other_supplies = [0, 0, 0, 0, 0, 0], bindings = ["Y", "B", "A", "X", "Select", "R", "L"], moonwalk = false }
+after = { actor_started = true, missiles = 12, missile_capacity = 34, bindings = ["X", "A", "B", "Y", "Select", "L", "R"], saved_bindings = ["Y", "B", "A", "X", "Select", "R", "L"] }
+
+[[vector]]
+id = "C-lend-again"
+entries = ["IntroLendsHerEquipment"]
+source = "constructed"
+event = "lend"
+input = { missiles = 900, missile_capacity = 900, map = "default" }
+before = { actor_started = true, energy = 70, energy_capacity = 99, missiles = 4, missile_capacity = 20, other_supplies = [1, 2, 3, 4, 0, 0], selection = "Missiles", bindings = ["Y", "B", "A", "X", "Select", "R", "L"], saved_bindings = ["A", "X", "B", "Y", "Select", "L", "R"], centre = [155, 0, 115, 0], previous = [154, 0, 115, 0], poses = ["Left", "Left", "Front"], clip = [1, 7], cannon_delay = 1, moonwalk = true }
+after = { actor_started = true, energy = 70, energy_capacity = 99, missiles = 900, missile_capacity = 900, other_supplies = [1, 2, 3, 4, 0, 0], selection = "Missiles", bindings = ["X", "A", "B", "Y", "Select", "L", "R"], saved_bindings = ["A", "X", "B", "Y", "Select", "L", "R"], centre = [155, 0, 115, 0], previous = [154, 0, 115, 0], poses = ["Left", "Left", "Front"], clip = [1, 7], cannon_delay = 1, moonwalk = true }
+
+[[vector]]
+id = "C-return-amounts"
+entries = ["IntroLendsHerEquipment"]
+source = "constructed"
+event = "return"
+input = { missiles = 5, missile_capacity = 40, map = "players" }
+before = { actor_started = true, energy = 99, energy_capacity = 99, missiles = 900, missile_capacity = 900, other_supplies = [0, 0, 0, 0, 0, 0], selection = "None", bindings = ["X", "A", "B", "Y", "Select", "L", "R"], saved_bindings = ["Y", "B", "A", "X", "Select", "R", "L"], moonwalk = true }
+after = { actor_started = true, missiles = 5, missile_capacity = 40, bindings = ["Y", "B", "A", "X", "Select", "R", "L"], other_supplies = [0, 0, 0, 0, 0, 0], selection = "None" }
+
+[[vector]]
 id = "A-default-map"
 entries = ["SamusEntersTheIntro", "IntroLendsHerEquipment"]
 source = "constructed"
 rules = { default_map = ["A", "X", "Y", "B", "R", "Select", "L"] }
-event = "opening_setup"
+event = "lend"
 input = { missiles = 900, missile_capacity = 900, map = "default" }
 before = { actor_started = false, energy = 99, energy_capacity = 99, missiles = 0, missile_capacity = 0, other_supplies = [0, 0, 0, 0, 0, 0], bindings = ["Y", "B", "A", "X", "Select", "R", "L"], moonwalk = true }
-after = { actor_started = true, shown = false, missiles = 900, missile_capacity = 900, bindings = ["A", "X", "Y", "B", "R", "Select", "L"], saved_bindings = ["Y", "B", "A", "X", "Select", "R", "L"], moonwalk = true }
+after = { actor_started = true, missiles = 900, missile_capacity = 900, bindings = ["A", "X", "Y", "B", "R", "Select", "L"], saved_bindings = ["Y", "B", "A", "X", "Select", "R", "L"], moonwalk = true }
 
 [[vector]]
 id = "A-default-map-player-default"
 entries = ["SamusEntersTheIntro", "IntroLendsHerEquipment"]
 source = "constructed"
 rules = { default_map = ["L", "R", "Select", "A", "B", "X", "Y"] }
-event = "opening_setup"
+event = "lend"
 input = { missiles = 900, missile_capacity = 900, map = "default" }
 before = { actor_started = false, energy = 99, energy_capacity = 99, missiles = 0, missile_capacity = 0, other_supplies = [0, 0, 0, 0, 0, 0], bindings = ["X", "A", "B", "Y", "Select", "L", "R"], moonwalk = false }
-after = { actor_started = true, shown = false, missiles = 900, missile_capacity = 900, bindings = ["L", "R", "Select", "A", "B", "X", "Y"], saved_bindings = ["X", "A", "B", "Y", "Select", "L", "R"], moonwalk = false }
+after = { actor_started = true, missiles = 900, missile_capacity = 900, bindings = ["L", "R", "Select", "A", "B", "X", "Y"], saved_bindings = ["X", "A", "B", "Y", "Select", "L", "R"], moonwalk = false }
