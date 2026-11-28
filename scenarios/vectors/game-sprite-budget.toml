@@ -1,0 +1,509 @@
+# A vector is a run of steps through one frame's sprite table: its State before, each step with
+# what it gives, and its State after.
+#
+# State: `used`, the slots taken this frame, 0 to the table's reach (spec, Memory and boundary).
+# Steps, in order, each one of:
+#   `{ begin = true }`: a frame begins;
+#   `{ draw = "wrapping" | "capped", pieces = n, placed = [...], unshown = m }`: a picture of n
+#     pieces; `placed` lists where its pieces go, in their order, as runs `{ at = s, count = c }`
+#     (c pieces at slots s, s + 1, ...) and `{ beyond = k }` (one piece past the table's end, at
+#     position k); `unshown` is the count of its last pieces placed nowhere, 0 when absent;
+#   `{ draw = "lone", placed = [...] }`: one sprite by itself;
+#   `refused = true` in a draw step: the step is refused and leaves the State as it was;
+#   `{ finish = true, hidden = { from = a, to = b } }`: the frame's drawing ends and slots a to b
+#     show nothing; `hidden = {}` when it hides none.
+# `rules` overrides the reference rules for the vector: `slots` (the table's slots, a multiple of
+# 16 from 16 to 1024, reference 128).
+
+# Recorded: the flight to Ceres.
+
+[[vector]]
+id = "R-flight-stars"
+source = "recorded"
+entries = ["FrameBeginsEmpty", "CappedDrawStopsWhenFull", "LeftoverSlotsShowNothing"]
+before = { used = 0 }
+steps = [
+  { begin = true },
+  { draw = "capped", pieces = 25, placed = [{ at = 0, count = 25 }] },
+  { finish = true, hidden = { from = 25, to = 127 } },
+]
+after = { used = 0 }
+
+[[vector]]
+id = "R-flight-full"
+source = "recorded"
+entries = ["FrameBeginsEmpty", "CappedDrawStopsWhenFull", "LeftoverSlotsShowNothing"]
+before = { used = 0 }
+steps = [
+  { begin = true },
+  { draw = "capped", pieces = 19, placed = [{ at = 0, count = 19 }] },
+  { draw = "capped", pieces = 41, placed = [{ at = 19, count = 41 }] },
+  { draw = "capped", pieces = 16, placed = [{ at = 60, count = 16 }] },
+  { draw = "capped", pieces = 36, placed = [{ at = 76, count = 36 }] },
+  { draw = "capped", pieces = 25, placed = [{ at = 112, count = 16 }], unshown = 9 },
+  { finish = true, hidden = {} },
+]
+after = { used = 0 }
+
+[[vector]]
+id = "R-flight-full-second"
+source = "recorded"
+entries = ["FrameBeginsEmpty", "CappedDrawStopsWhenFull", "LeftoverSlotsShowNothing"]
+before = { used = 0 }
+steps = [
+  { begin = true },
+  { draw = "capped", pieces = 19, placed = [{ at = 0, count = 19 }] },
+  { draw = "capped", pieces = 41, placed = [{ at = 19, count = 41 }] },
+  { draw = "capped", pieces = 16, placed = [{ at = 60, count = 16 }] },
+  { draw = "capped", pieces = 33, placed = [{ at = 76, count = 33 }] },
+  { draw = "capped", pieces = 25, placed = [{ at = 109, count = 19 }], unshown = 6 },
+  { finish = true, hidden = {} },
+]
+after = { used = 0 }
+
+# Recorded: the door drawn with Ridley.
+
+[[vector]]
+id = "R-door-early"
+source = "recorded"
+entries = ["CappedDrawStopsWhenFull"]
+before = { used = 5 }
+steps = [{ draw = "capped", pieces = 8, placed = [{ at = 5, count = 8 }] }]
+after = { used = 13 }
+
+[[vector]]
+id = "R-door-busy"
+source = "recorded"
+entries = ["CappedDrawStopsWhenFull"]
+before = { used = 59 }
+steps = [{ draw = "capped", pieces = 8, placed = [{ at = 59, count = 8 }] }]
+after = { used = 67 }
+
+[[vector]]
+id = "R-door-shaking"
+source = "recorded"
+entries = ["CappedDrawStopsWhenFull"]
+before = { used = 41 }
+steps = [{ draw = "capped", pieces = 8, placed = [{ at = 41, count = 8 }] }]
+after = { used = 49 }
+
+# Constructed: starting a frame.
+
+[[vector]]
+id = "C-begin"
+source = "constructed"
+entries = ["FrameBeginsEmpty"]
+before = { used = 77 }
+steps = [{ begin = true }]
+after = { used = 0 }
+
+[[vector]]
+id = "C-begin-past-the-end"
+source = "constructed"
+entries = ["FrameBeginsEmpty"]
+before = { used = 133 }
+steps = [{ begin = true }]
+after = { used = 0 }
+
+# Constructed: wrapping pictures.
+
+[[vector]]
+id = "C-wrapping"
+source = "constructed"
+entries = ["WrappingDrawTakesTheNextSlots"]
+before = { used = 5 }
+steps = [{ draw = "wrapping", pieces = 3, placed = [{ at = 5, count = 3 }] }]
+after = { used = 8 }
+
+[[vector]]
+id = "C-wrapping-in-turn"
+source = "constructed"
+entries = ["WrappingDrawTakesTheNextSlots", "LoneSpriteTakesTheNextSlot"]
+before = { used = 0 }
+steps = [
+  { draw = "wrapping", pieces = 4, placed = [{ at = 0, count = 4 }] },
+  { draw = "lone", placed = [{ at = 4, count = 1 }] },
+  { draw = "wrapping", pieces = 6, placed = [{ at = 5, count = 6 }] },
+]
+after = { used = 11 }
+
+[[vector]]
+id = "C-wrapping-empty"
+source = "constructed"
+entries = ["WrappingDrawTakesTheNextSlots"]
+before = { used = 5 }
+steps = [{ draw = "wrapping", pieces = 0, placed = [] }]
+after = { used = 5 }
+
+[[vector]]
+id = "C-wrapping-to-the-last"
+source = "constructed"
+entries = ["WrappingDrawTakesTheNextSlots"]
+before = { used = 100 }
+steps = [{ draw = "wrapping", pieces = 27, placed = [{ at = 100, count = 27 }] }]
+after = { used = 127 }
+
+[[vector]]
+id = "C-wrap-exactly"
+source = "constructed"
+entries = ["WrappingDrawWraps"]
+before = { used = 120 }
+steps = [{ draw = "wrapping", pieces = 8, placed = [{ at = 120, count = 8 }] }]
+after = { used = 0 }
+
+[[vector]]
+id = "C-wrap-past"
+source = "constructed"
+entries = ["WrappingDrawWraps"]
+before = { used = 120 }
+steps = [{ draw = "wrapping", pieces = 10, placed = [{ at = 120, count = 8 }, { at = 0, count = 2 }] }]
+after = { used = 2 }
+
+[[vector]]
+id = "C-wrap-longer-than-the-table"
+source = "constructed"
+entries = ["WrappingDrawWraps"]
+before = { used = 0 }
+steps = [{ draw = "wrapping", pieces = 130, placed = [{ at = 0, count = 128 }, { at = 0, count = 2 }] }]
+after = { used = 2 }
+
+[[vector]]
+id = "C-wrap-exactly-shows-none"
+source = "constructed"
+entries = ["WrappingDrawWraps", "LeftoverSlotsShowNothing"]
+before = { used = 0 }
+steps = [
+  { draw = "wrapping", pieces = 100, placed = [{ at = 0, count = 100 }] },
+  { draw = "wrapping", pieces = 28, placed = [{ at = 100, count = 28 }] },
+  { finish = true, hidden = { from = 0, to = 127 } },
+]
+after = { used = 0 }
+
+[[vector]]
+id = "C-wrap-past-shows-two"
+source = "constructed"
+entries = ["WrappingDrawWraps", "LeftoverSlotsShowNothing"]
+before = { used = 120 }
+steps = [
+  { draw = "wrapping", pieces = 10, placed = [{ at = 120, count = 8 }, { at = 0, count = 2 }] },
+  { finish = true, hidden = { from = 2, to = 127 } },
+]
+after = { used = 0 }
+
+[[vector]]
+id = "C-wrapping-on-a-full-table"
+source = "constructed"
+entries = ["PastTheEndLandsBeyond"]
+before = { used = 128 }
+steps = [{ draw = "wrapping", pieces = 3, placed = [{ beyond = 0 }, { at = 1, count = 2 }] }]
+after = { used = 3 }
+
+[[vector]]
+id = "C-wrapping-past-the-end"
+source = "constructed"
+entries = ["PastTheEndLandsBeyond"]
+before = { used = 130 }
+steps = [{ draw = "wrapping", pieces = 1, placed = [{ beyond = 2 }] }]
+after = { used = 3 }
+
+[[vector]]
+id = "C-wrapping-at-the-reach"
+source = "constructed"
+entries = ["PastTheEndLandsBeyond"]
+before = { used = 135 }
+steps = [{ draw = "wrapping", pieces = 2, placed = [{ beyond = 7 }, { at = 8, count = 1 }] }]
+after = { used = 9 }
+
+[[vector]]
+id = "C-wrapping-refused"
+source = "constructed"
+entries = ["PastTheReachRefused"]
+before = { used = 136 }
+steps = [{ draw = "wrapping", pieces = 2, refused = true }]
+after = { used = 136 }
+
+[[vector]]
+id = "C-wrapping-empty-past-the-reach"
+source = "constructed"
+entries = ["WrappingDrawTakesTheNextSlots", "PastTheReachRefused"]
+before = { used = 136 }
+steps = [{ draw = "wrapping", pieces = 0, placed = [] }]
+after = { used = 136 }
+
+# Constructed: capped pictures.
+
+[[vector]]
+id = "C-capped-fills-exactly"
+source = "constructed"
+entries = ["CappedDrawStopsWhenFull"]
+before = { used = 100 }
+steps = [{ draw = "capped", pieces = 28, placed = [{ at = 100, count = 28 }] }]
+after = { used = 128 }
+
+[[vector]]
+id = "C-capped-stops"
+source = "constructed"
+entries = ["CappedDrawStopsWhenFull"]
+before = { used = 126 }
+steps = [{ draw = "capped", pieces = 3, placed = [{ at = 126, count = 2 }], unshown = 1 }]
+after = { used = 128 }
+
+[[vector]]
+id = "C-capped-on-a-full-table"
+source = "constructed"
+entries = ["CappedDrawStopsWhenFull"]
+before = { used = 128 }
+steps = [{ draw = "capped", pieces = 4, placed = [], unshown = 4 }]
+after = { used = 128 }
+
+[[vector]]
+id = "C-capped-past-the-end"
+source = "constructed"
+entries = ["CappedDrawStopsWhenFull"]
+before = { used = 129 }
+steps = [{ draw = "capped", pieces = 2, placed = [], unshown = 2 }]
+after = { used = 129 }
+
+[[vector]]
+id = "C-capped-past-the-reach"
+source = "constructed"
+entries = ["CappedDrawStopsWhenFull", "PastTheReachRefused"]
+before = { used = 136 }
+steps = [{ draw = "capped", pieces = 2, placed = [], unshown = 2 }]
+after = { used = 136 }
+
+[[vector]]
+id = "C-capped-empty"
+source = "constructed"
+entries = ["CappedDrawStopsWhenFull"]
+before = { used = 10 }
+steps = [{ draw = "capped", pieces = 0, placed = [] }]
+after = { used = 10 }
+
+[[vector]]
+id = "C-capped-then-wrapping"
+source = "constructed"
+entries = ["CappedDrawStopsWhenFull", "PastTheEndLandsBeyond"]
+before = { used = 120 }
+steps = [
+  { draw = "capped", pieces = 12, placed = [{ at = 120, count = 8 }], unshown = 4 },
+  { draw = "wrapping", pieces = 2, placed = [{ beyond = 0 }, { at = 1, count = 1 }] },
+]
+after = { used = 2 }
+
+# Constructed: lone sprites.
+
+[[vector]]
+id = "C-lone"
+source = "constructed"
+entries = ["LoneSpriteTakesTheNextSlot"]
+before = { used = 7 }
+steps = [{ draw = "lone", placed = [{ at = 7, count = 1 }] }]
+after = { used = 8 }
+
+[[vector]]
+id = "C-lone-in-the-last-slot"
+source = "constructed"
+entries = ["LoneSpriteTakesTheNextSlot"]
+before = { used = 127 }
+steps = [{ draw = "lone", placed = [{ at = 127, count = 1 }] }]
+after = { used = 128 }
+
+[[vector]]
+id = "C-lone-past-the-end"
+source = "constructed"
+entries = ["PastTheEndLandsBeyond"]
+before = { used = 128 }
+steps = [{ draw = "lone", placed = [{ beyond = 0 }] }]
+after = { used = 129 }
+
+[[vector]]
+id = "C-lone-at-the-reach"
+source = "constructed"
+entries = ["PastTheEndLandsBeyond"]
+before = { used = 135 }
+steps = [{ draw = "lone", placed = [{ beyond = 7 }] }]
+after = { used = 136 }
+
+[[vector]]
+id = "C-lone-refused"
+source = "constructed"
+entries = ["PastTheReachRefused"]
+before = { used = 136 }
+steps = [{ draw = "lone", refused = true }]
+after = { used = 136 }
+
+[[vector]]
+id = "C-lone-sprites-past-the-end"
+source = "constructed"
+entries = ["LoneSpriteTakesTheNextSlot", "PastTheEndLandsBeyond", "LeftoverSlotsShowNothing"]
+before = { used = 126 }
+steps = [
+  { draw = "lone", placed = [{ at = 126, count = 1 }] },
+  { draw = "lone", placed = [{ at = 127, count = 1 }] },
+  { draw = "lone", placed = [{ beyond = 0 }] },
+  { draw = "lone", placed = [{ beyond = 1 }] },
+  { finish = true, hidden = {} },
+]
+after = { used = 0 }
+
+# Constructed: the frame's end.
+
+[[vector]]
+id = "C-finish-empty"
+source = "constructed"
+entries = ["LeftoverSlotsShowNothing"]
+before = { used = 0 }
+steps = [{ finish = true, hidden = { from = 0, to = 127 } }]
+after = { used = 0 }
+
+[[vector]]
+id = "C-finish"
+source = "constructed"
+entries = ["LeftoverSlotsShowNothing"]
+before = { used = 21 }
+steps = [{ finish = true, hidden = { from = 21, to = 127 } }]
+after = { used = 0 }
+
+[[vector]]
+id = "C-finish-one-left"
+source = "constructed"
+entries = ["LeftoverSlotsShowNothing"]
+before = { used = 127 }
+steps = [{ finish = true, hidden = { from = 127, to = 127 } }]
+after = { used = 0 }
+
+[[vector]]
+id = "C-finish-full"
+source = "constructed"
+entries = ["LeftoverSlotsShowNothing"]
+before = { used = 128 }
+steps = [{ finish = true, hidden = {} }]
+after = { used = 0 }
+
+[[vector]]
+id = "C-finish-past-the-end"
+source = "constructed"
+entries = ["LeftoverSlotsShowNothing"]
+before = { used = 133 }
+steps = [{ finish = true, hidden = {} }]
+after = { used = 0 }
+
+# Adjusted: a table of 16 slots (reach 17) and one of 256 (reach 272).
+
+[[vector]]
+id = "A-16-wrapping"
+source = "constructed"
+entries = ["WrappingDrawTakesTheNextSlots"]
+rules = { slots = 16 }
+before = { used = 3 }
+steps = [{ draw = "wrapping", pieces = 12, placed = [{ at = 3, count = 12 }] }]
+after = { used = 15 }
+
+[[vector]]
+id = "A-16-wraps"
+source = "constructed"
+entries = ["WrappingDrawWraps"]
+rules = { slots = 16 }
+before = { used = 14 }
+steps = [{ draw = "wrapping", pieces = 4, placed = [{ at = 14, count = 2 }, { at = 0, count = 2 }] }]
+after = { used = 2 }
+
+[[vector]]
+id = "A-256-does-not-wrap"
+source = "constructed"
+entries = ["WrappingDrawTakesTheNextSlots", "WrappingDrawWraps"]
+rules = { slots = 256 }
+before = { used = 120 }
+steps = [{ draw = "wrapping", pieces = 10, placed = [{ at = 120, count = 10 }] }]
+after = { used = 130 }
+
+[[vector]]
+id = "A-16-capped"
+source = "constructed"
+entries = ["CappedDrawStopsWhenFull"]
+rules = { slots = 16 }
+before = { used = 12 }
+steps = [{ draw = "capped", pieces = 6, placed = [{ at = 12, count = 4 }], unshown = 2 }]
+after = { used = 16 }
+
+[[vector]]
+id = "A-256-capped"
+source = "constructed"
+entries = ["CappedDrawStopsWhenFull"]
+rules = { slots = 256 }
+before = { used = 126 }
+steps = [{ draw = "capped", pieces = 3, placed = [{ at = 126, count = 3 }] }]
+after = { used = 129 }
+
+[[vector]]
+id = "A-16-lone"
+source = "constructed"
+entries = ["LoneSpriteTakesTheNextSlot"]
+rules = { slots = 16 }
+before = { used = 15 }
+steps = [{ draw = "lone", placed = [{ at = 15, count = 1 }] }]
+after = { used = 16 }
+
+[[vector]]
+id = "A-16-lone-past-the-end"
+source = "constructed"
+entries = ["PastTheEndLandsBeyond"]
+rules = { slots = 16 }
+before = { used = 16 }
+steps = [{ draw = "lone", placed = [{ beyond = 0 }] }]
+after = { used = 17 }
+
+[[vector]]
+id = "A-256-lone-at-the-reach"
+source = "constructed"
+entries = ["PastTheEndLandsBeyond"]
+rules = { slots = 256 }
+before = { used = 271 }
+steps = [{ draw = "lone", placed = [{ beyond = 15 }] }]
+after = { used = 272 }
+
+[[vector]]
+id = "A-16-lone-refused"
+source = "constructed"
+entries = ["PastTheReachRefused"]
+rules = { slots = 16 }
+before = { used = 17 }
+steps = [{ draw = "lone", refused = true }]
+after = { used = 17 }
+
+[[vector]]
+id = "A-256-lone-not-refused"
+source = "constructed"
+entries = ["PastTheReachRefused", "LoneSpriteTakesTheNextSlot"]
+rules = { slots = 256 }
+before = { used = 136 }
+steps = [{ draw = "lone", placed = [{ at = 136, count = 1 }] }]
+after = { used = 137 }
+
+[[vector]]
+id = "A-16-finish"
+source = "constructed"
+entries = ["LeftoverSlotsShowNothing"]
+rules = { slots = 16 }
+before = { used = 9 }
+steps = [{ finish = true, hidden = { from = 9, to = 15 } }]
+after = { used = 0 }
+
+[[vector]]
+id = "A-16-finish-full"
+source = "constructed"
+entries = ["LeftoverSlotsShowNothing"]
+rules = { slots = 16 }
+before = { used = 16 }
+steps = [{ finish = true, hidden = {} }]
+after = { used = 0 }
+
+[[vector]]
+id = "A-256-finish"
+source = "constructed"
+entries = ["LeftoverSlotsShowNothing"]
+rules = { slots = 256 }
+before = { used = 130 }
+steps = [{ finish = true, hidden = { from = 130, to = 255 } }]
+after = { used = 0 }
