@@ -70,7 +70,7 @@ a `Placing::Lone` piece is a `Lone` draw of its own.
   `import::flight::sprite_pictures`.
 - **R-door-early**, **R-door-busy**, **R-door-shaking**: row `chain-any-0006-E0B5`, cuts 7, 682
   and 1264, with the incoming counts 5, 59 and 41 from the native writer trace in
-  `verify::replay::played::ridley_door_picture`, which asserts the door's 8 entries at those
+  `verify::replay::played::ridley_picture_slots`, which asserts the door's 8 entries at those
   slots and the count after them.
 
 No cached row wraps the table, fills it before a lone sprite or a wrapping picture, or reaches
