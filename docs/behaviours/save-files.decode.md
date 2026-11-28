@@ -184,6 +184,14 @@ root's ruling for #1020). In the movie:
 - The inspection's frame of work spans 397..399 (O) and finishes at 400 (R). The movie's slots
   are already zero, so the battery shows no change.
 
+The fresh profile's values that ChooseFile now names (#1000 item 10) are words of the profile
+the typed fields did not cover. They are `$7E:09A2..09A8`, the equipment in use and owned, cleared
+whole. `$7E:09AA..09B0` are the directions, 0800h, 0400h, 0200h and 0100h. `$7E:09C0` is the reserve
+tanks' mode, 0. `$7E:09D8` is the spare supply word, 0. `$7E:09DA..09E1` is the clock, each word 0.
+The new-file defaults of `$81:B2CB..B3C4` set them. Game's `fresh_words` wrote them into the
+retained words by position. That position is the format's, and the values are ChooseFile's. At
+`any-power-on:433` the directions read 0800h, 0400h, 0200h and 0100h, and the other words are 0.
+
 The integrator places each first half at the unfinished frame end where the platform's frame
 timing puts it, and names that placement as a residual tied to #1049 (the lag model) until the
 platform supplies it. Compare the whole 8,192-byte battery at every cut, as the indexed witness

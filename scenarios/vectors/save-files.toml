@@ -39,6 +39,10 @@
 # run's), `working_settings` (the working profile's), `primary` and `mirror`
 # (the active slot's pairs), `unchanged` (the image is as before this frame)
 # and `begins`.
+# A choose vector's `working` may also give `directions` (the buttons the four
+# directions are bound to, up, down, left and right), `reserve_mode` ("unset",
+# "auto" or "manual"), `spare_supply_word` and `unnamed_gear` (some equipment
+# part with no named item or beam). Its `want` checks those of the started run.
 # `begins` is how the started file begins: "intro", "escape",
 # "ceres-arrival", or "none" when it cannot be started.
 [[vector]]
@@ -422,3 +426,11 @@ action = "choose"
 slot = "A"
 A = { words = [0, 0, 600, 4], primary = [604, 64931] }
 want = { slot = "A", valid = true, destination = 600, begins = "none" }
+
+[[vector]]
+id = "C-fresh-profile"
+entries = ["ChooseFile"]
+action = "choose"
+slot = "C"
+working = { kept_profile = 9, directions = ["A", "B", "X", "Y"], reserve_mode = "auto", spare_supply_word = 5, unnamed_gear = true }
+want = { slot = "C", valid = false, destination = "Intro", kept_profile = 9, directions = ["Up", "Down", "Left", "Right"], reserve_mode = "unset", spare_supply_word = 0, unnamed_gear = false, play_time = [0, 0, 0, 0] }
