@@ -3,6 +3,8 @@
 use types::brightness::Brightness;
 use types::{Facing, Pair, Palette, Px};
 
+use crate::status_bar::StatusBarUp;
+
 /// Spec: `ArrivesAtTheTop`. She arrives: reported on the arrival's frame only.
 ///
 /// She stands still at `place`, with no speed, facing the way `facing` says (samus-movement,
@@ -21,6 +23,8 @@ pub struct Arrival {
 /// A frame's outputs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Report {
+    /// The status bar going up, on that frame; none on every other frame.
+    pub status_bar_up: Option<StatusBarUp>,
     /// Her arrival, on the frame she arrives; none on every other frame.
     pub arrival: Option<Arrival>,
     /// The screen's brightness, for the renderer.
