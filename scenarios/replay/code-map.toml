@@ -507,7 +507,8 @@ targets = [
 [[rule]]
 id = "world-intro-rooms/ShowIntroRoom"
 targets = [
-  { role = "model", path = "crates/game/src/production/played/intro_rooms.rs" },
+  { role = "model", path = "crates/clean/world_intro_rooms/src/room.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/intro_rooms.rs" },
   { role = "adapter", path = "crates/game/src/production.rs" },
   { role = "adapter", path = "crates/game/src/production/played/samus.rs" },
   { role = "navigation", path = "crates/import/src/intro.rs" },
