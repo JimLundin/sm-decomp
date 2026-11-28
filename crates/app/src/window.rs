@@ -74,12 +74,7 @@ impl Window {
     /// The connection's I/O error, or an error the X server reports.
     pub fn open(title: &str) -> io::Result<Self> {
         let mut x = X::connect()?;
-        let screen = x
-            .setup
-            .roots
-            .first()
-            .cloned()
-            .ok_or_else(|| io::Error::other("the X server has no screen"))?;
+        let screen = x.screen.clone();
         let drawable = x
             .setup
             .pixmap_formats

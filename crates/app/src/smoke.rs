@@ -140,12 +140,7 @@ struct Driver {
 impl Driver {
     fn connect(window: u32) -> io::Result<Self> {
         let mut x = X::connect()?;
-        let root = x
-            .setup
-            .roots
-            .first()
-            .map(|screen| screen.root)
-            .ok_or_else(|| io::Error::other("no screen"))?;
+        let root = x.screen.root;
         let xtest: QueryExtensionReply = x.ask(
             QueryExtensionRequest {
                 name: Cow::Borrowed(b"XTEST"),

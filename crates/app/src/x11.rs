@@ -10,8 +10,9 @@ use x11rb_protocol::connect::Connect;
 use x11rb_protocol::connection::{Connection, ReplyFdKind};
 use x11rb_protocol::id_allocator::IdAllocator;
 use x11rb_protocol::packet_reader::PacketReader;
+use x11rb_protocol::parse_display::ParsedDisplay;
 use x11rb_protocol::protocol::xproto::{
-    Atom, GetInputFocusRequest, InternAtomReply, InternAtomRequest, Setup,
+    Atom, GetInputFocusRequest, InternAtomReply, InternAtomRequest, Screen, Setup,
 };
 use x11rb_protocol::x11_utils::TryParse;
 use x11rb_protocol::xauth::Family;
@@ -29,8 +30,21 @@ pub struct X {
     connection: Connection,
     reader: PacketReader,
     ids: IdAllocator,
+    /// The screen `DISPLAY` names.
+    pub screen: Screen,
     /// What the server told us as we connected.
     pub setup: Setup,
+}
+
+/// The display and screen numbers of `parsed`, the display `DISPLAY` names, if it is local.
+fn local(parsed: &ParsedDisplay) -> io::Result<(u16, u16)> {
+    if parsed.host.is_empty() && parsed.protocol.is_none() {
+        Ok((parsed.display, parsed.screen))
+    } else {
+        Err(fault(
+            &"DISPLAY names a host or protocol; only local displays (:N or :N.S) are supported",
+        ))
+    }
 }
 
 /// An X error packet as an error.
@@ -51,13 +65,15 @@ impl X {
     /// # Errors
     /// The connection's I/O error, or an error the X server reports.
     pub fn connect() -> io::Result<Self> {
-        let display =
-            x11rb_protocol::parse_display::parse_display(None).map_err(|error| fault(&error))?;
-        let mut stream = UnixStream::connect(format!("/tmp/.X11-unix/X{}", display.display))?;
+        let parsed = x11rb_protocol::parse_display::parse_display(None)
+            .map_err(|error| fault(&format!("DISPLAY: {error}")))?;
+        let (display, screen) = local(&parsed)?;
+        let path = format!("/tmp/.X11-unix/X{display}");
+        let mut stream = UnixStream::connect(&path)
+            .map_err(|error| fault(&format!("display :{display} at {path}: {error}")))?;
         let host = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
-        let (mut connect, request) =
-            Connect::new(Family::LOCAL, host.trim().as_bytes(), display.display)
-                .map_err(|error| fault(&error))?;
+        let (mut connect, request) = Connect::new(Family::LOCAL, host.trim().as_bytes(), display)
+            .map_err(|error| fault(&error))?;
         stream.write_all(&request)?;
         loop {
             let read = stream.read(connect.buffer())?;
@@ -69,6 +85,11 @@ impl X {
             }
         }
         let setup = connect.into_setup().map_err(|error| fault(&error))?;
+        let screen = setup
+            .roots
+            .get(usize::from(screen))
+            .cloned()
+            .ok_or_else(|| fault(&format!("display :{display} has no screen {screen}")))?;
         let ids = IdAllocator::new(setup.resource_id_base, setup.resource_id_mask)
             .map_err(|error| fault(&error))?;
         Ok(Self {
@@ -76,6 +97,7 @@ impl X {
             connection: Connection::new(),
             reader: PacketReader::new(),
             ids,
+            screen,
             setup,
         })
     }
@@ -287,7 +309,27 @@ impl Keymap {
 
 #[cfg(test)]
 mod tests {
-    use super::Keymap;
+    use x11rb_protocol::parse_display::parse_display;
+
+    use super::{Keymap, local};
+
+    #[test]
+    fn a_local_display_gives_its_display_and_screen() {
+        let parsed = parse_display(Some(":3.1")).expect(":3.1 parses");
+        assert_eq!(local(&parsed).ok(), Some((3, 1)));
+    }
+
+    #[test]
+    fn a_display_with_a_host_or_protocol_is_refused_naming_display() {
+        for name in ["localhost:10.0", "tcp/host:0"] {
+            let parsed = parse_display(Some(name)).expect("the name parses");
+            let error = local(&parsed).expect_err(name).to_string();
+            assert!(
+                error.contains("DISPLAY") && error.contains("local"),
+                "{error}"
+            );
+        }
+    }
 
     #[test]
     fn the_keymap_reads_each_keycodes_first_keysym() {
