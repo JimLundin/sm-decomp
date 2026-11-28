@@ -63,10 +63,13 @@ the screen in the room, in pixels, as the camera left it at the end of the frame
 
 **What the frame's other parts must export:** each frame, how many transfers to the screen they
 queue before the run (the enemies and their shots take their turns before it); and, for each place
-that holds another part's reaction and draws in the run, the transfers and the blocks its draw
-takes (`QueueLimits`, `DrawBuffer`). A transfer is one piece of the screen's memory sent at a
-frame's end; every part counts its own. The transfers a part queues after the run never change a
-draw; they matter only to the frame's other parts.
+that holds another part's reaction and takes transfers or blocks in the run, the transfers and the
+blocks it takes at its place in the run: the lines its reaction draws, in the same form as a
+step's, and a count of any other transfers it queues there (`QueueLimits`, `DrawBuffer`). This
+domain weighs those lines as it weighs its own, so a part supplies them without knowing this
+domain's counts. A transfer is one piece of the screen's memory sent at a frame's end; every part
+counts its own. The transfers a part queues after the run never change a draw; they matter only to
+the frame's other parts.
 
 **Not in this spec** (§8 names who supplies each): the other three parts; where a drawn line lands
 in the screen's memory, and how its transfers are laid out there (the tile encoder, E2); the
@@ -150,7 +153,7 @@ both last to the next run that isn't paused, so a paused frame carries them to t
 | the reactions | the imported reactions (§2), one per mark that names a reaction | every block entry, `TheScriptsRun` |
 | the view | the screen's top-left in the room, `(x, y)` in pixels, 0 or more, as the camera left it the frame before | `LinesInView` |
 | the other parts' transfers | a count: the transfers the frame's other parts queue before the run | `QueueLimits` |
-| the other parts' draws | each frame, for each place that holds another part's reaction and draws in the run: the place, and the transfers and the blocks its draw takes, counts, 0 or more | `QueueLimits`, `DrawBuffer` |
+| the other parts' draws | each frame, for each place that holds another part's reaction and takes transfers or blocks in the run, the transfers and the blocks it takes at its place in the run: the place; a count, 0 or more, of the transfers it queues there other than its lines; and the lines its reaction draws, in order, each as a step's line (first cell, way, looks), none or more | `LinesInView`, `OutOfViewEndsTheDraw`, `QueueLimits`, `DrawBuffer` |
 
 ### 1.4 What it reports (Outputs)
 
@@ -158,7 +161,7 @@ both last to the next run that isn't paused, so a paused frame carries them to t
 | --- | --- | --- |
 | each touch's answer | in order, one per touch: `Air`, `Solid`, or `Other` for a cell marked `Other`, which its part answers (`AnswersToHerMotion`, `BlocksMarkedNothing`) | samus-movement, in the same frame |
 | the cells written | in order, each cell `(x, y)` a step wrote, whether or not its look changed (`WhatTheScreenRedraws`) | output: the harness |
-| the lines drawn | each frame, the lines its run draws, in order: each line's first cell `(x, y)`, its way, and its cells' looks, first cell first (`ShownAtTheFramesEnd`) | output: the tile encoder (E2), which places each in the screen's memory |
+| the lines drawn | each frame, the lines its run draws, in order, the other parts' kept lines included at their places: each line's first cell `(x, y)`, its way, and its cells' looks, first cell first (`ShownAtTheFramesEnd`) | output: the tile encoder (E2), which places each in the screen's memory |
 | the sounds asked for | in order, each a sound (the script's) and its queue limit, a count (`Sounds`) | output: audio (U1) |
 | the screens | as in §1's table, after `ScrollCells` | the camera, in the same frame |
 
@@ -635,9 +638,10 @@ names; "the whole look" is that reaction's (§2).
 ### What reaches the screen
 
 A `Show` step draws its pattern's lines, in order; a `Regrow` step draws one line, `Across`, of its
-one cell with the whole look. Which of those lines reach the screen, and when, is the five entries
-below. The cells change at once either way (`PatternCells`): a line dropped
-leaves the screen showing the cell's old look until the camera brings the cell into view again.
+one cell with the whole look. Another part's reaction draws its own lines at its place (§1.3).
+Which of those lines reach the screen, and when, is the five entries below. The cells change at
+once either way (`PatternCells`): a line dropped leaves the screen showing the cell's old look until
+the camera brings the cell into view again.
 
 ### LinesInView
 - kind: mechanic.
@@ -673,6 +677,8 @@ leaves the screen showing the cell's old look until the camera brings the cell i
   they may be in view [C-out-of-view-ends-draw, C-out-of-view-mid-draw, C-column-under-ends-draw,
   C-queue-ends-draw, C-buffer-full]
 - The next step's draw is drawn as its own lines decide [C-out-of-view-ends-draw, C-buffer-full]
+- Another part's lines at its place → the same: a dropped line ends the rest of that place's lines,
+  and the next place's draw is drawn as its own lines decide [C-others-draw-in-place-order]
 - checked: constructed.
 
 ### QueueLimits
@@ -691,8 +697,9 @@ leaves the screen showing the cell's old look until the camera brings the cell i
 - A kept line `Down` → drawn only while the transfers waiting are at most `column`; it adds 2
   [C-queue-column, C-queue-adjusted-crossing-column]
 - The transfers waiting, when a line is weighed → the other parts' transfers before the run, then
-  every draw of a higher place in this run, the other parts' draws included, then the lines its
-  own step drew before it [C-queue-ends-draw, C-others-draw-in-place-order]
+  every higher place's transfers and blocks in this run, the other parts' included, then the lines
+  its own step or its own part's reaction drew before it [C-queue-ends-draw,
+  C-others-draw-in-place-order]
 - checked: constructed (the records never come near a limit).
 
 ### DrawBuffer
@@ -703,9 +710,9 @@ leaves the screen showing the cell's old look until the camera brings the cell i
 - Each frame's run starts with no blocks drawn [C-buffer-per-frame]
 - A kept line of `n` cells → drawn only if `n` is at most `buffer_blocks` less the blocks drawn
   before it in this run; it adds `n` [C-buffer-full, C-buffer-adjusted]
-- The blocks drawn before a line → every draw of a higher place in this run, the other parts'
-  draws included, then the lines its own step drew before it [C-buffer-full,
-  C-others-draw-in-place-order]
+- The blocks drawn before a line → every higher place's transfers and blocks in this run, the
+  other parts' included, then the lines its own step or its own part's reaction drew before it
+  [C-buffer-full, C-others-draw-in-place-order]
 - checked: constructed (the records never come near the limit).
 
 ### ShownAtTheFramesEnd
@@ -751,9 +758,11 @@ leaves the screen showing the cell's old look until the camera brings the cell i
 - The run comes before the camera's turn, so a scroll cell's screens change before the camera reads
   them in the same frame, and the run draws against the view the camera left the frame before.
 - The steps draw in the run's order, from the highest place down, each its lines in the pattern's
-  order; another part's reaction draws at its place in that order. The queue and the buffer weigh
-  each line after the other parts' transfers before the run and every higher place's draw
-  (`QueueLimits`, `DrawBuffer`).
+  order; another part's reaction takes its place in that order: first the transfers it queues
+  there other than its lines, then its lines, each weighed as a step's line is (`LinesInView`,
+  `OutOfViewEndsTheDraw`, `QueueLimits`, `DrawBuffer`), its kept lines drawn at that place. The
+  queue and the buffer weigh each line after the other parts' transfers before the run and every
+  higher place's transfers and blocks (`QueueLimits`, `DrawBuffer`).
 
 ## 8. Out of scope, and who supplies it
 
@@ -773,7 +782,8 @@ leaves the screen showing the cell's old look until the camera brings the cell i
 - **The tile encoder (E2):** where each line drawn lands in the screen's memory, and how its
   transfers are laid out there (the screen's memory holds 32 columns of blocks around the view).
 - **The camera (C):** the view, and drawing every cell's look as the view scrolls.
-- **The other parts:** the transfers they queue, and what their reactions' draws take.
+- **The other parts:** the transfers they queue before the run, and at each of their places in
+  the run, the lines their reactions draw and the count of any other transfers they queue there.
 - **Audio (U1):** the sound queue and its limits.
 - **Room loading (R2):** the cells, their marks and looks (the cells other parts' placements write
   when the room starts, a station's or a save station's, included), the placements and their
