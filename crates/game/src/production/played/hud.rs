@@ -34,6 +34,42 @@ pub struct HudFrame {
     pub countdown_starts: Option<StartTime>,
 }
 
+/// A HUD input the played loop has no producer for, which the frame could carry: the loop
+/// feeds its absent value only while game can see that it is absent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnproducedInput {
+    /// Something is selected after the controls, which a drop could clear: the drops have no
+    /// producer.
+    Drop,
+    /// She has the grapple beam on, which could be out and mute a switch: the grapple beam has
+    /// no producer.
+    GrappleBeam,
+    /// Her count of an ammunition rises over the frame, a pickup that could draw its icon: the
+    /// pickups have no producer.
+    Collected,
+}
+
+/// The input a frame with her stock as it begins, her `ammunition` as it ends and `outputs` could
+/// carry that game can't supply, if any.
+pub(in crate::production) fn unproduced(
+    stock_at_start: StockAtStart,
+    ammunition: &Ammunition,
+    outputs: &FrameOutputs,
+) -> Option<UnproducedInput> {
+    if outputs.selection_after_controls != interface_hud::Selection::None {
+        Some(UnproducedInput::Drop)
+    } else if stock_at_start.equipped.grapple_beam {
+        Some(UnproducedInput::GrappleBeam)
+    } else if ammunition
+        .stocks()
+        .any(|(ammo, stock)| stock.count > stock_at_start.counts[ammo])
+    {
+        Some(UnproducedInput::Collected)
+    } else {
+        None
+    }
+}
+
 /// Whether an escape countdown has begun in `hud`: the doors read it to draw the countdown
 /// through a passage and keep its colours lit.
 pub(super) const fn countdown_begun(hud: &interface_hud::HudState) -> bool {
@@ -60,6 +96,9 @@ impl super::State {
                 &hud_inputs(hud, self, samus, after_moves, health, content),
             )
             .map_err(|_| Fault::Hud)?;
+        if let Some(input) = unproduced(hud.stock_at_start, &hud.ammunition, &outputs) {
+            return Err(Fault::HudInput(input));
+        }
         Ok((hud_state, outputs))
     }
 

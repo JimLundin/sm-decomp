@@ -57,7 +57,7 @@ pub mod flight;
 pub mod frame;
 pub mod front_end;
 mod health;
-mod hud;
+pub(in crate::production) mod hud;
 pub mod intro;
 pub mod intro_missiles;
 pub mod intro_rooms;
@@ -84,7 +84,7 @@ pub mod warning;
 pub mod warning_drawing;
 pub mod zebes;
 
-pub use hud::HudFrame;
+pub use hud::{HudFrame, UnproducedInput};
 pub(super) use samus::animation_inputs;
 pub use start::NewGameBegins;
 
@@ -298,6 +298,8 @@ pub enum Fault {
     /// The HUD refused the frame: the escape countdown starts on a frame whose scene only shows
     /// it.
     Hud,
+    /// The frame could carry a HUD input the loop has no producer for.
+    HudInput(UnproducedInput),
     /// The new file's room setup has no opening HUD provider, or she arrives before the
     /// status bar is up (outside `ArrivesAtTheTop`'s rules).
     HudStartup,
