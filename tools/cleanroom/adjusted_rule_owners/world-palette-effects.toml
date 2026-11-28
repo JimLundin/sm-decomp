@@ -1,0 +1,4 @@
+# Ownership follows the Parameter declarations in docs/behaviours/world-palette-effects.md.
+# Keys are the vector adapter's top-level rule subtrees.
+[owners]
+places = ["EffectStarts"]

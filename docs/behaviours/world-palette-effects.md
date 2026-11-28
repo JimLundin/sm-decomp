@@ -1,0 +1,135 @@
+# Colour effects
+
+A colour effect changes a run of the screen's colours through timed samples: each sample holds
+its colours for a number of frames, then the next one shows. An effect either ends after its
+last sample or starts over. In the flight to Zebes the gunship's engine flickers and the
+planet's caption brightens and dims this way.
+[Vectors](../../scenarios/vectors/world-palette-effects.toml).
+
+## Header
+
+**Scope.** Playing colour effects on request: starting an effect, stopping every running effect,
+advancing each running effect one finished frame, which colours each frame writes, how an effect
+ends or starts over, how many run at once, and which write shows where two effects change the same
+colour. It replaces the colour-effect player in the engine's flight to Zebes, which plays the
+flight's engine accent and its caption fades.
+
+**Reads.**
+- **Requests** (borrowed): another part of the game asks to start an effect, naming it by its
+  `ColourEffectRef`, or to stop every running effect. In the flight to Zebes the scene
+  (screens-zebes, `GunshipAppears`) stops the preceding scene's effects and
+  starts its engine accent on its setup frame, and starts the caption's brightening and dimming
+  (`PlanetIsNamed`). Who asks, when, and for which effect are theirs.
+- **The frame** (borrowed): the scheduler (T1) gives each cut either a finished frame or none
+  (a lag cut). Only a finished frame advances the effects.
+- **The palette** (borrowed): the screen's 256 colours as the frame finds them. The caller
+  carries it; this domain writes into it.
+- **Effect content** (imported): each effect's colours and timing, below.
+
+**Leaves to others.**
+- Which effect starts when: the requesting owner's.
+- Every other write to the palette: a room's colours, Samus's colours, fades of the whole
+  screen's brightness. The screen's brightness is not one of the 256 colours, so a fade and an
+  effect don't interact here.
+- Showing the palette: the display transfer (T1, E2) shows the colours each frame leaves.
+
+**Notation.** A colour is a `Colour`: three channels of 0..31, written as one 15-bit number with
+red in bits 0 to 4, green in 5 to 9 and blue in 10 to 14. Colours in the palette are numbered
+0..255.
+
+## What an effect imports
+
+A `ColourEffect` is checked by the importer before play:
+
+| Field | Units and domain type |
+| --- | --- |
+| first colour | the palette number its samples start at, 0..255 |
+| samples | a nonempty list of `ColourSample`, in the order they show |
+| end | `EffectEnd`: `Ends` (the effect stops after its last sample) or `StartsOver` (the first sample follows the last) |
+
+A `ColourSample` has a duration, 1..65535 finished frames, and a nonempty list of colours. They
+are written to consecutive colours from the effect's first colour, so the importer checks
+that the first colour plus the number of colours is at most 256. Samples of one effect may hold
+different numbers of colours.
+
+## Memory and boundary
+
+| Quantity | Units and domain type | Read by |
+| --- | --- | --- |
+| places | `places` running effects at most (reference 8), each place free or holding one running effect; place 1 advances first | EffectStarts, SampleShows, AfterTheLastSample |
+| a running effect's effect | `ColourEffectRef` | SampleShows, AfterTheLastSample |
+| a running effect's samples shown | 0 up to its number of samples: how many samples it has shown since it started or last started over | SampleShows, AfterTheLastSample |
+| a running effect's frames held | 0..65534 finished frames the sample it last showed still holds before the next is due | SampleShows |
+
+The places are complete State. Set and read all of them, carry them and restore them into fresh
+State. A running effect with 0 samples shown has 0 frames held: it was started and has not had a
+finished frame yet. The effect a place names is one the content holds.
+
+What a frame publishes is the 256 colours with its writes applied. It is output, not this
+domain's State: colours no effect writes this frame keep the value the frame found.
+
+A request naming an effect the content doesn't hold is refused before anything changes.
+
+## Rules
+
+### EffectStarts
+
+- kind: mechanic and parameter
+- summary: a requested effect starts in the first free place, and waits for no frame to show.
+- params: `places`, from 1 through 255, reference 8.
+- switch: **Parameter**, `places`.
+- A start of effect `e`, some place free → `e` runs in the free place that advances first, with
+  0 samples shown and 0 frames held. The frame's advance, if it has one, then shows its first
+  sample [R-stop-and-start, R-second-place, R-free-place-reused, C-first-free,
+  C-same-effect-twice, C-start-without-frame].
+- A start, every one of the `places` places running → the request is dropped; the places are
+  unchanged [C-full-drops, C-adjusted-places, C-ending-still-full].
+- A stop → every place is free. Colours the stopped effects wrote stay as they are
+  [R-stop-and-start, C-stop-all].
+- checked: oracle (R-stop-and-start, R-second-place, R-free-place-reused); constructed.
+
+### SampleShows
+
+- kind: mechanic
+- summary: each finished frame, an effect whose sample is due shows its next one; otherwise its
+  colours hold.
+- params: none
+- switch: fixed
+- Finished frame, a running effect with frames held `h` above 0 → frames held `h − 1`; it
+  writes nothing [R-holds, C-long-counts, C-earlier-shows-over-holding].
+- Finished frame, a running effect with 0 frames held and `n` samples shown, `n` below its
+  number of samples → write sample `n + 1`'s colours to the palette from the effect's first
+  colour on, samples shown `n + 1`, frames held the sample's duration minus 1
+  [R-stop-and-start, R-alternates, R-second-place, R-next-sample, R-free-place-reused,
+  C-long-starts, C-last-colours].
+- No finished frame (a lag cut) → every place, and the palette, unchanged
+  [R-lag-holds, C-start-without-frame].
+- checked: oracle (every cut of the flight to Zebes); constructed.
+
+### AfterTheLastSample
+
+- kind: mechanic
+- summary: when its last sample's duration has passed, an effect either starts over or ends,
+  leaving its last colours on screen and freeing its place.
+- params: none
+- switch: fixed
+- Finished frame, a running `StartsOver` effect with 0 frames held and all its samples shown →
+  write its first sample's colours, samples shown 1, frames held the first sample's duration
+  minus 1 [R-starts-over, C-single-starts-over].
+- Finished frame, a running `Ends` effect with 0 frames held and all its samples shown → its
+  place is free; it writes nothing, so its last sample's colours stay [R-ends, R-dim-ends,
+  C-single-ends, C-ending-still-full].
+- checked: oracle (R-starts-over, R-ends, R-dim-ends); constructed.
+
+## Order that matters
+
+Within a frame the requests come first, in the order they are made, then the frame's advance. So
+the stop and the start of the flight's setup leave the new effect alone in place 1, and an effect
+started on a finished frame shows its first sample on that frame. An effect that ends on this
+frame still holds its place while the frame's requests are made, so a start that finds every
+place running is dropped even if one of them ends on the same frame [C-ending-still-full].
+
+The advance goes through the places in order, from place 1. Where two effects write the same
+colour on one frame, the later place's colour shows [C-later-place-shows]. An effect that only
+holds this frame writes nothing, so an earlier place's write shows over it
+[C-earlier-shows-over-holding].
