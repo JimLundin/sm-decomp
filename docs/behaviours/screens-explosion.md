@@ -14,8 +14,9 @@ its start of the navigation light and its choice of sprite order and hidden piec
 T1 supplies completed scene frames. How many frames a cut takes, the setup's two
 included, is T1's. U1 receives song requests and supplies `MusicBusy`. E2 installs the
 art, E4 transforms the affine plane, E1 encodes the scene's ordered draws, the sprite
-budget places them, and R4 replaces the palette. World-palette-effects runs the
-navigation light once the scene asks it to start.
+budget places them, and the integrator loads the space palette on the scene's
+`ReplaceSpacePalette` edge. world-palette-effects stops the running colour effects and
+runs the navigation light when the scene asks.
 E3 owns the line-window presentation and draws the station flash on request. State
 and outputs use imported `ExplosionScene` content.
 
@@ -95,8 +96,9 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   sprite art, choose the station plane,
   use the initial pose, start the sky, and set fade wait to 1. The first complete published setup
   picture includes two sky updates. The cut's events go
-  out in this order: install the art; replace the space palette and its active colour
-  effects with the imported palette; start the navigation light (`NavigationLightStarts`);
+  out in this order: install the art; replace the space palette with the imported
+  palette; stop the running colour effects, then start the navigation light
+  (`NavigationLightStarts`);
   request music stop, Ceres music data, then the flight to Zebes song, with delays 8, 8
   and 14 respectively. Keep the view blank and enter `WaitingForMusic` [R-setup, C-setup].
 - checked: oracle; constructed; replay setup witness.
@@ -142,13 +144,14 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
 - summary: the station's navigation lights start pulsing when the pictures are placed.
 - params: the imported colour effect reference.
 - switch: Fixed.
-- `Pending`, setup completes → request `StartColourEffect` with the imported navigation
-  light, after the space palette replacement and before the music requests on the same cut
-  [R-setup, C-setup].
+- `Pending`, setup completes → ask world-palette-effects to stop every running colour
+  effect (`StopColourEffects`), then to start the imported navigation light
+  (`StartColourEffect`). Both go after the space palette replacement and before the music
+  requests on the same cut [R-setup, C-setup].
 - The light's frames keep step with the picture age: its first frame is the placement frame.
-  The setup cut is two of its frames, as T1 counts that cut. World-palette-effects runs it
+  The setup cut is two of its frames, as T1 counts that cut. world-palette-effects runs it
   on finished frames only, so it holds on stalled frames [R-setup, R-audio-stall].
-- Any later frame → no light request. The scene never asks the light to stop. It runs
+- Any later frame → no colour effect request. The scene never asks the light to stop. It runs
   on the handoff cut. From the next cut the flight to Zebes owns the colour effects: it
   keeps the light's last colours and replaces the effect at its own setup
   [R-music-waits, R-handoff, C-complete].
