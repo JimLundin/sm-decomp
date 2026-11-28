@@ -153,7 +153,7 @@ both last to the next run that isn't paused, so a paused frame carries them to t
 | the reactions | the imported reactions (§2), one per mark that names a reaction | every block entry, `TheScriptsRun` |
 | the view | the screen's top-left in the room, `(x, y)` in pixels, 0 or more, as the camera left it the frame before | `LinesInView` |
 | the other parts' transfers | a count: the transfers the frame's other parts queue before the run | `QueueLimits` |
-| the other parts' draws | each frame, for each place that holds another part's reaction and takes transfers or blocks in the run, the transfers and the blocks it takes at its place in the run: the place; a count, 0 or more, of the transfers it queues there other than its lines; and the lines its reaction draws, in order, each as a step's line (first cell, way, looks), none or more | `LinesInView`, `OutOfViewEndsTheDraw`, `QueueLimits`, `DrawBuffer` |
+| the other parts' draws | each frame, for each place that holds another part's reaction and takes transfers or blocks in the run, the transfers and the blocks it takes at its place in the run: the place; a count, 0 or more, of the transfers it queues there other than its lines; and the lines its reaction draws, in order, each as a step's line (first cell, way, looks), none or more. A frame gives at most one draw for a place, and only for a place that holds another part's reaction | `LinesInView`, `OutOfViewEndsTheDraw`, `QueueLimits`, `DrawBuffer` |
 
 ### 1.4 What it reports (Outputs)
 
@@ -176,7 +176,7 @@ never written into the model. A reaction holds:
 | Field | Holds |
 | --- | --- |
 | family | `Bomb`, `Crumble`, `PowerBomb`, `Shot`, `Speed` or `SuperMissile` (alphabetical; the order means nothing): which rules of §5 start it |
-| whole look | the picture the block has when whole, by its index (Notation), never flipped: its start gives the cell that picture and growing back restores it; none for the shot blocks that keep their own look |
+| whole look | the picture the block has when whole, by its index (Notation), never flipped: its start gives the cell that picture and growing back restores it; none for the shot blocks that keep their own look. A reaction whose scripts have a `Regrow` step always has one: in the game's content every reaction that grows back gives its whole look at its start, and the shot blocks that keep their own look never grow back. The importer refuses a reaction with a `Regrow` step and no whole look, so this domain never meets one |
 | first wait | the frames from its start to its first step, 1 to 32,767, for a start of its `broken` or `touched` script; a `revealed` script's start always waits 1 |
 | scripts | `broken`, what it does when it breaks; `touched`, for a bomb block broken by her touch; `revealed`, what a bomb that doesn't break it does |
 
