@@ -1175,6 +1175,24 @@ after = '''self.pending = Some(Pending::Opening'''
 case = "played any-power-on 0 569"
 
 [[fault]]
+name = "played-intro-creation-energy-lost"
+# Names samus-intro-entry/SamusEntersTheIntro once domains.toml lists the model.
+responsibility = "played"
+file = "crates/game/src/production/played/intro_rooms.rs"
+before = "new_file_health(creation.energy)"
+after = "new_file_health(creation.energy.saturating_sub(1))"
+case = "played any-power-on 0 569"
+
+[[fault]]
+name = "played-intro-debit-not-written-to-the-count"
+# Names samus-intro-entry/IntroLendsHerEquipment once domains.toml lists the model.
+responsibility = "played"
+file = "crates/game/src/production/played/front_end/intro_cannon.rs"
+before = "*missiles = supplies.ammo;"
+after = "let _ = supplies.ammo;"
+case = "played any-power-on 0 2310"
+
+[[fault]]
 name = "played-intro-cannon-controls-ineligible"
 rule = "samus-appearance/CannonItemDelay"
 responsibility = "played"
@@ -1337,9 +1355,13 @@ before = '''        if controlled {
             ),
             _ => return Err(Fault::IntroControls),
         };
-        let (input, eligible) =
-            self.cannon
-                .inputs(&room.actor, pad, shoot, mode, &content.missiles)?;
+        let (input, eligible) = self.cannon.inputs(
+            &room.actor,
+            pad,
+            entry.controls[Control::Shoot],
+            mode,
+            &content.missiles,
+        )?;
         let motion = room
             .actor_turn(pad, parity, &content.room.rooms, motion, controlled)
             .map_err(Fault::IntroRoom)?;
@@ -1366,9 +1388,13 @@ after = '''        if let Some(handoff) = turn.handoff {
             ),
             _ => return Err(Fault::IntroControls),
         };
-        let (input, eligible) =
-            self.cannon
-                .inputs(&room.actor, pad, shoot, mode, &content.missiles)?;
+        let (input, eligible) = self.cannon.inputs(
+            &room.actor,
+            pad,
+            entry.controls[Control::Shoot],
+            mode,
+            &content.missiles,
+        )?;
         let movement_content = motion.movement;
         let motion = room
             .actor_turn(pad, parity, &content.room.rooms, motion, controlled)

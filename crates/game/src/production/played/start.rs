@@ -140,14 +140,22 @@ fn whole(place: Pair<types::Px>) -> Pair<types::Fixed> {
 }
 
 /// Her State as a new game starts: standing at rest facing the screen, at `place`, with no
-/// speed and nothing chosen before. Residual (#1002): game's own fresh actor, which
-/// samus-intro-entry's replaces once it lands.
-pub(super) fn fresh_at((x, y): (u16, u16)) -> Result<samus::State, Fault> {
+/// speed and nothing chosen before.
+fn fresh_at((x, y): (u16, u16)) -> Result<samus::State, Fault> {
     let pose = map::key_of(FACING_THE_SCREEN).ok_or(Fault::NewGame)?;
     let her = whole(Pair {
         x: core::num::Wrapping(x),
         y: core::num::Wrapping(y),
     });
+    Ok(fresh(her, pose))
+}
+
+/// Her State as she is created, at rest where and as she is made, with no speed and nothing
+/// chosen before.
+///
+/// Residual (#1060): samus-movement states no entry for a newly created Samus yet, so game
+/// writes her motion here; the figure takes her pose in the plain sprite.
+pub(super) fn fresh(her: types::Position, pose: types::Pose) -> samus::State {
     let samus = samus_movement::Samus {
         position: her,
         pose,
@@ -171,7 +179,7 @@ pub(super) fn fresh_at((x, y): (u16, u16)) -> Result<samus::State, Fault> {
         getaway: samus_movement::Getaway::Idle,
         getaway_release_speed: None,
     };
-    Ok(samus::State {
+    samus::State {
         last_draw_jump: Model(samus_movement::JumpButton::Up),
         travelled: Model(samus_movement::TravelledDistances::default()),
         movement: Model(samus),
@@ -180,11 +188,13 @@ pub(super) fn fresh_at((x, y): (u16, u16)) -> Result<samus::State, Fault> {
             pose,
             sprite: types::Sprite::Plain,
         }),
-    })
+    }
 }
 
 /// Her health as a new file starts it: the file's energy, and no loss pending, no warning and no
 /// protection.
+///
+/// Residual (#1061): samus-health states a new file's health nowhere yet.
 pub(super) fn new_file_health(energy: u16) -> Result<samus_health::State, Fault> {
     Ok(samus_health::State {
         energy: samus_health::EnergyAmount {
