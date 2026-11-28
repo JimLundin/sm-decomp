@@ -10,7 +10,7 @@ use enum_map::EnumMap;
 use types::Pair;
 use types::explosion::{
     Burst, BurstGroup, BurstId, BurstTrack, ExplosionState, PictureAge, SampleAge, SampleLook,
-    ScreenPoint, Subpixels,
+    ScreenPoint, SpriteDrawing, Subpixels,
 };
 
 /// Where a burst is launched from the screen anchor, and after how many updates its first
@@ -236,7 +236,7 @@ pub enum BurstFrame {
 /// Spec: `StationBursts`. What a burst of this age shows: hidden through its delay, then each
 /// sample of its track's pass for its frames, pass after pass.
 #[must_use]
-pub fn frame(track: &BurstTrack, age: SampleAge) -> BurstFrame {
+pub fn burst_frame(track: &BurstTrack, age: SampleAge) -> BurstFrame {
     let Some(in_pass) = u32::try_from(age.0)
         .ok()
         .and_then(|played| played.checked_rem(pass_frames(track)))
@@ -253,5 +253,17 @@ pub fn frame(track: &BurstTrack, age: SampleAge) -> BurstFrame {
     match track.samples.get(index).map(|sample| &sample.look) {
         Some(SampleLook::Drawing(_)) => BurstFrame::Showing(index),
         Some(SampleLook::Blank) | None => BurstFrame::Hidden,
+    }
+}
+
+/// Spec: `SceneDrawOrder`. The drawing a burst of this age shows: none while its first picture
+/// is delayed or its sample is blank.
+pub fn shown_drawing(track: &BurstTrack, age: SampleAge) -> Option<&SpriteDrawing> {
+    let BurstFrame::Showing(index) = burst_frame(track, age) else {
+        return None;
+    };
+    match &track.samples.get(index)?.look {
+        SampleLook::Drawing(drawing) => Some(drawing),
+        SampleLook::Blank => None,
     }
 }

@@ -17,6 +17,12 @@ const SUBPIXELS_PER_PIXEL: i32 = 65_536;
 const WHOLE_PIXEL_BITS: i32 = -65_536;
 /// Spec: `StationBrightens`. The brightest level of the light.
 const BRIGHTEST: u8 = 15;
+/// Spec: `SceneStartsDark`. The finished frames the scene stays black before it is prepared.
+const OPENING_DARK_FRAMES: u8 = 9;
+/// Spec: `SceneDrawOrder`. The leftmost column offset of a piece, in pixels.
+const LEFTMOST_COLUMN_OFFSET: i16 = -256;
+/// Spec: `SceneDrawOrder`. The rightmost column offset of a piece, in pixels.
+const RIGHTMOST_COLUMN_OFFSET: i16 = 255;
 
 /// A signed length or place along one axis, in 65,536ths of a pixel. Its sums wrap at 32 bits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,6 +62,12 @@ impl Subpixels {
     #[must_use]
     pub const fn floor(self) -> Self {
         Self(self.0 & WHOLE_PIXEL_BITS)
+    }
+
+    /// Its whole pixels as a count, rounded down toward the left or the top.
+    #[must_use]
+    pub const fn whole_pixels(self) -> i32 {
+        self.0.div_euclid(SUBPIXELS_PER_PIXEL)
     }
 
     /// Brought within 0 up to `width` by wrapping around; a width of none leaves it as it is.
@@ -112,8 +124,8 @@ impl Pair<Subpixels> {
 /// Where the scene has got to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ExplosionStage {
-    /// Black while the scheduler sets the scene up.
-    Pending,
+    /// Black, with the finished frames left in the dark before the scene is prepared.
+    Pending(DarkFrames),
     /// Prepared and dark until the audio service is ready.
     WaitingForMusic,
     /// The station drifts into view and brightens.
@@ -128,6 +140,55 @@ pub enum ExplosionStage {
     Dimming,
     /// Blacked out and handed to the flight to Zebes.
     Complete,
+}
+
+/// Spec: `SceneStartsDark`. Finished frames left in the dark while the scene is pending: 0 to 9.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "u8", into = "u8")]
+pub struct DarkFrames(u8);
+
+impl DarkFrames {
+    /// The dark wait the scene begins with, nine finished frames.
+    pub const OPENING: Self = Self(OPENING_DARK_FRAMES);
+
+    /// The dark wait of this many frames, if it is 0 to 9.
+    #[must_use]
+    pub const fn new(frames: u8) -> Option<Self> {
+        if frames <= OPENING_DARK_FRAMES {
+            Some(Self(frames))
+        } else {
+            None
+        }
+    }
+
+    /// Its number of frames, 0 to 9.
+    #[must_use]
+    pub const fn get(self) -> u8 {
+        self.0
+    }
+
+    /// One frame fewer, or none when no dark frame is left.
+    #[must_use]
+    pub const fn one_fewer(self) -> Option<Self> {
+        match self.0.checked_sub(1) {
+            Some(left) => Some(Self(left)),
+            None => None,
+        }
+    }
+}
+
+impl TryFrom<u8> for DarkFrames {
+    type Error = &'static str;
+
+    fn try_from(frames: u8) -> Result<Self, Self::Error> {
+        Self::new(frames).ok_or("a dark wait must be 0 to 9 frames")
+    }
+}
+
+impl From<DarkFrames> for u8 {
+    fn from(frames: DarkFrames) -> Self {
+        frames.get()
+    }
 }
 
 /// Spec: `SpaceHolds`. Whole frames of the hold: 1 to 65,535. Every value is one.
@@ -346,13 +407,13 @@ pub struct ExplosionState {
 }
 
 impl ExplosionState {
-    /// The State as `BeginStationExplosion` arrives: pending, the display blank, nothing placed,
-    /// the plane at rest at zero.
+    /// Spec: `SceneStartsDark`. The State as `BeginStationExplosion` arrives: pending with
+    /// nine dark frames left, the display blank, nothing placed, the plane at rest at zero.
     #[must_use]
-    pub fn pending() -> Self {
+    pub fn begun() -> Self {
         let zero = Subpixels(0);
         Self {
-            stage: ExplosionStage::Pending,
+            stage: ExplosionStage::Pending(DarkFrames::OPENING),
             light: Light::Blanked,
             fade: FadeWait::NoFrame,
             pose: PlanePose {
@@ -372,9 +433,14 @@ impl ExplosionState {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ArtSet(pub String);
 
-/// The initial space palette and its navigation light effect.
+/// The initial space palette.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpacePalette(pub String);
+
+/// A colour effect that world-palette-effects runs, such as the navigation light. Its colours
+/// and samples are the effect's own content.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ColourEffect(pub String);
 
 /// The presentation owner's style for the station flash.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -384,9 +450,65 @@ pub struct StationFlashStyle(pub String);
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MapDrawing(pub String);
 
-/// A sprite drawing.
+/// A sprite drawing's reference, which the sprite renderer (E1) knows it by.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SpriteDrawing(pub String);
+pub struct DrawingReference(pub String);
+
+/// Spec: `SceneDrawOrder`. A piece's column offset from its drawing's origin: −256 to 255
+/// whole pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "i16", into = "i16")]
+pub struct ColumnOffset(i16);
+
+impl ColumnOffset {
+    /// The offset, if it is −256 to 255 pixels.
+    #[must_use]
+    pub const fn new(pixels: i16) -> Option<Self> {
+        if pixels >= LEFTMOST_COLUMN_OFFSET && pixels <= RIGHTMOST_COLUMN_OFFSET {
+            Some(Self(pixels))
+        } else {
+            None
+        }
+    }
+
+    /// Its pixels, −256 to 255.
+    #[must_use]
+    pub const fn get(self) -> i16 {
+        self.0
+    }
+}
+
+impl TryFrom<i16> for ColumnOffset {
+    type Error = &'static str;
+
+    fn try_from(pixels: i16) -> Result<Self, Self::Error> {
+        Self::new(pixels).ok_or("a piece's column offset must be -256 to 255 pixels")
+    }
+}
+
+impl From<ColumnOffset> for i16 {
+    fn from(offset: ColumnOffset) -> Self {
+        offset.get()
+    }
+}
+
+/// Where one piece of a sprite drawing sits from the drawing's origin, in signed whole pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PieceOffset {
+    /// Rightward, −256 to 255.
+    pub column: ColumnOffset,
+    /// Downward, −128 to 127.
+    pub row: i8,
+}
+
+/// A sprite drawing: its reference and its pieces, in order.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpriteDrawing {
+    /// What the sprite renderer knows it by.
+    pub reference: DrawingReference,
+    /// Its pieces in order, each placed from the drawing's origin.
+    pub pieces: Vec<PieceOffset>,
+}
 
 /// The colour group a picture's sprites draw with: the sky's, or a burst track's.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -457,8 +579,10 @@ pub struct BurstTrack {
 pub struct ExplosionScene {
     /// The stage and sprite art installed during preparation.
     pub art: ArtSet,
-    /// The space palette and navigation light installed during preparation.
+    /// The space palette installed during preparation.
     pub space_palette: SpacePalette,
+    /// The navigation light's colour effect, started during preparation.
+    pub navigation_light: ColourEffect,
     /// The station flash's style.
     pub flash_style: StationFlashStyle,
     /// The gunship front, installed in the map's upper region at the breakup.

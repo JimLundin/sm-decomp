@@ -1,12 +1,12 @@
-//! The owners whose readiness the scene reads each frame.
+//! What the other owners tell the scene each frame.
 
-/// T1, the scheduler: it finishes scene frames and completes the scene's setup.
-pub trait Scheduler {
-    /// Whether this scene frame finished. A stalled frame holds the last picture and publishes
-    /// nothing.
-    fn frame_finished(&self) -> bool;
-    /// Whether the setup, scheduled while the display is blank, has completed.
-    fn setup_complete(&self) -> bool;
+/// T1, the scheduler: whether this scene frame finished.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameCompletion {
+    /// The frame finished: the scene's rules run.
+    Finished,
+    /// The frame stalled: the scene holds its last picture and publishes nothing.
+    Stalled,
 }
 
 /// U1, the audio service.

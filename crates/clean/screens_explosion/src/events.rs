@@ -1,6 +1,8 @@
 //! What the scene asks of the other owners, each on the frame it happens.
 
-use types::explosion::{ArtSet, MapDrawing, ScreenPoint, SpacePalette, StationFlashStyle};
+use types::explosion::{
+    ArtSet, ColourEffect, MapDrawing, ScreenPoint, SpacePalette, StationFlashStyle,
+};
 
 /// A song request to the audio service.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,9 +33,12 @@ pub enum MapRegion {
 pub enum SceneEvent {
     /// E2: install the stage and sprite art.
     InstallArt(ArtSet),
-    /// R4: replace the space palette and its active effects with this palette and its
-    /// navigation light.
+    /// The integrator: load this space palette.
     ReplaceSpacePalette(SpacePalette),
+    /// world-palette-effects: stop every running colour effect.
+    StopColourEffects,
+    /// world-palette-effects: start this colour effect.
+    StartColourEffect(ColourEffect),
     /// U1: take this song request after this delay.
     RequestMusic {
         /// The request.

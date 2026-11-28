@@ -6,21 +6,24 @@
 mod runner {
     use core::fmt::Debug;
     use core::num;
+    use std::collections::BTreeMap;
 
     use enum_map::{EnumMap, enum_map};
     use screens_explosion::catalogue::{BehaviourId, behaviour};
     use screens_explosion::{
-        BurstFrame, MapRegion, MusicDelay, MusicRequest, MusicService, Rules, SceneEvent,
-        Scheduler, sprites, step,
+        BurstFrame, DrawSubject, FrameCompletion, MapRegion, MusicDelay, MusicRequest,
+        MusicService, PiecePlace, Rules, SceneDraw, SceneEvent, backdrop_frame, burst_frame, step,
     };
     use serde::Deserialize;
     use types::explosion::{
         ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstGroup,
-        BurstId, BurstTrack, ExplosionScene, ExplosionStage, ExplosionState, FadeWait, HoldFrames,
-        Light, LightLevel, MapDrawing, PictureAge, PictureColours, PlaneAngle, PlanePose,
-        PlaneView, PlaneZoom, SampleAge, SampleLook, ScreenPoint, SkyContent, SpacePalette,
-        SpriteDrawing, StationFlashStyle, Subpixels, TrackSample,
+        BurstId, BurstTrack, ColourEffect, ColumnOffset, DarkFrames, DrawingReference,
+        ExplosionScene, ExplosionStage, ExplosionState, FadeWait, HoldFrames, Light, LightLevel,
+        MapDrawing, PictureAge, PictureColours, PieceOffset, PlaneAngle, PlanePose, PlaneView,
+        PlaneZoom, SampleAge, SampleLook, ScreenPoint, SkyContent, SpacePalette, SpriteDrawing,
+        StationFlashStyle, Subpixels, TrackSample,
     };
+    use types::sprite_budget::{Draw, Pieces};
     use types::{Checked, Pair};
 
     /// Subpixels in a pixel, for reading the file's fractional pixels.
@@ -39,8 +42,8 @@ mod runner {
         source: String,
         entries: Vec<String>,
         music_busy: Option<bool>,
-        ready: Option<bool>,
         advance: Option<bool>,
+        begin: Option<bool>,
         rules: Option<RulesRow>,
         scene: Option<SceneRow>,
         before: Snapshot,
@@ -62,6 +65,20 @@ mod runner {
         flash_style: Option<String>,
         ship_front: Option<String>,
         empty_map: Option<String>,
+        light: Option<String>,
+        pieces: Option<BTreeMap<String, Vec<(i16, i8)>>>,
+        colours: Option<BTreeMap<String, String>>,
+    }
+
+    /// A draw row: drawing, origin column, origin row, colours.
+    type DrawRow = (String, i32, i32, String);
+
+    /// A piece's place as a pieces row gives it: its column and row, or the word `hidden`.
+    #[derive(Deserialize, Debug, PartialEq, Eq)]
+    #[serde(untagged)]
+    enum PlaceRow {
+        At(i32, i16),
+        Word(String),
     }
 
     /// A burst row: identity, animation update number, x, y, displayed sample number.
@@ -79,6 +96,9 @@ mod runner {
         bursts: Option<Vec<BurstRow>>,
         view: Option<String>,
         hold: Option<u16>,
+        dark: Option<u8>,
+        draws: Option<Vec<DrawRow>>,
+        pieces: Option<Vec<(String, Vec<PlaceRow>)>>,
     }
 
     #[derive(Deserialize)]
@@ -90,6 +110,8 @@ mod runner {
         flash: Option<FlashRow>,
         map_writes: Option<Vec<(String, String)>>,
         begin_zebes: Option<bool>,
+        effects: Option<Vec<Vec<String>>>,
+        refused: Option<bool>,
     }
 
     #[derive(Deserialize)]
@@ -99,13 +121,13 @@ mod runner {
         center: (f64, f64),
     }
 
-    impl Scheduler for Vector {
-        fn frame_finished(&self) -> bool {
-            self.advance.unwrap_or(true)
-        }
-
-        fn setup_complete(&self) -> bool {
-            self.ready.unwrap_or(false)
+    impl Vector {
+        fn completion(&self) -> FrameCompletion {
+            if self.advance.unwrap_or(true) {
+                FrameCompletion::Finished
+            } else {
+                FrameCompletion::Stalled
+            }
         }
     }
 
@@ -143,7 +165,17 @@ mod runner {
     }
 
     fn sprite(name: &str) -> SpriteDrawing {
-        SpriteDrawing(name.to_owned())
+        SpriteDrawing {
+            reference: DrawingReference(name.to_owned()),
+            pieces: Vec::new(),
+        }
+    }
+
+    fn piece((column, row): (i16, i8)) -> PieceOffset {
+        PieceOffset {
+            column: ColumnOffset::new(column).expect("a column offset of -256 to 255"),
+            row,
+        }
     }
 
     /// A track of `pictures` drawings of `frames` frames each, then `blank` frames of nothing if
@@ -164,8 +196,47 @@ mod runner {
         }
     }
 
-    /// The shipped scene, as the spec describes it, with the vector's overrides.
+    /// The shipped scene, as the spec describes it, with the vector's overrides, pieces and
+    /// colours.
     fn scene_for(row: Option<&SceneRow>) -> ExplosionScene {
+        let mut scene = shipped_scene(row);
+        for (name, pieces) in row.and_then(|r| r.pieces.as_ref()).into_iter().flatten() {
+            sky_drawing(&mut scene, name).pieces = pieces.iter().copied().map(piece).collect();
+        }
+        for (name, colours) in row.and_then(|r| r.colours.as_ref()).into_iter().flatten() {
+            *named_colours(&mut scene, name) = PictureColours(colours.clone());
+        }
+        scene
+    }
+
+    /// The sky drawing a vector names.
+    fn sky_drawing<'scene>(
+        scene: &'scene mut ExplosionScene,
+        name: &str,
+    ) -> &'scene mut SpriteDrawing {
+        let sky = &mut scene.sky;
+        match name {
+            "large" => &mut sky.asteroids[AsteroidField::Large].drawing,
+            "small" => &mut sky.asteroids[AsteroidField::Small].drawing,
+            "backdrop-1" => &mut sky.backdrop.drawings[BackdropFrame::First],
+            "backdrop-2" => &mut sky.backdrop.drawings[BackdropFrame::Second],
+            other => panic!("no pieces for drawing {other}"),
+        }
+    }
+
+    /// The colours a vector names: the sky's or a burst group's.
+    fn named_colours<'scene>(
+        scene: &'scene mut ExplosionScene,
+        name: &str,
+    ) -> &'scene mut PictureColours {
+        if name == "sky" {
+            return &mut scene.sky.palette;
+        }
+        &mut scene.tracks[group_of(name)].palette
+    }
+
+    /// The shipped scene, as the spec describes it, with the vector's named overrides.
+    fn shipped_scene(row: Option<&SceneRow>) -> ExplosionScene {
         let pick = |chosen: Option<&String>, shipped: &str| {
             chosen.map_or_else(|| shipped.to_owned(), Clone::clone)
         };
@@ -175,6 +246,10 @@ mod runner {
             flash_style: StationFlashStyle(pick(
                 row.and_then(|r| r.flash_style.as_ref()),
                 "StationFlash",
+            )),
+            navigation_light: ColourEffect(pick(
+                row.and_then(|r| r.light.as_ref()),
+                "NavigationLight",
             )),
             ship_front: MapDrawing(pick(row.and_then(|r| r.ship_front.as_ref()), "ShipFront")),
             empty_drawing: MapDrawing(pick(row.and_then(|r| r.empty_map.as_ref()), "Empty")),
@@ -216,9 +291,11 @@ mod runner {
         })
     }
 
-    fn stage_of(name: &str, hold: Option<u16>) -> ExplosionStage {
+    fn stage_of(name: &str, hold: Option<u16>, dark: Option<u8>) -> ExplosionStage {
         match name {
-            "Pending" => ExplosionStage::Pending,
+            "Pending" => ExplosionStage::Pending(
+                DarkFrames::new(dark.unwrap_or(0)).expect("a dark wait of 0 to 9"),
+            ),
             "WaitingForMusic" => ExplosionStage::WaitingForMusic,
             "Revealing" => ExplosionStage::Revealing,
             "Station" => ExplosionStage::Station,
@@ -234,7 +311,7 @@ mod runner {
 
     fn stage_name(stage: ExplosionStage) -> &'static str {
         match stage {
-            ExplosionStage::Pending => "Pending",
+            ExplosionStage::Pending(_) => "Pending",
             ExplosionStage::WaitingForMusic => "WaitingForMusic",
             ExplosionStage::Revealing => "Revealing",
             ExplosionStage::Station => "Station",
@@ -248,13 +325,26 @@ mod runner {
     fn hold_of(stage: ExplosionStage) -> u16 {
         match stage {
             ExplosionStage::Holding(left) => left.0.get(),
-            ExplosionStage::Pending
+            ExplosionStage::Pending(_)
             | ExplosionStage::WaitingForMusic
             | ExplosionStage::Revealing
             | ExplosionStage::Station
             | ExplosionStage::Departing
             | ExplosionStage::Dimming
             | ExplosionStage::Complete => 0,
+        }
+    }
+
+    fn dark_of(stage: ExplosionStage) -> Option<u8> {
+        match stage {
+            ExplosionStage::Pending(dark) => Some(dark.get()),
+            ExplosionStage::WaitingForMusic
+            | ExplosionStage::Revealing
+            | ExplosionStage::Station
+            | ExplosionStage::Departing
+            | ExplosionStage::Holding(_)
+            | ExplosionStage::Dimming
+            | ExplosionStage::Complete => None,
         }
     }
 
@@ -293,19 +383,31 @@ mod runner {
         }
     }
 
-    fn burst_id_of(name: &str) -> BurstId {
-        let (group, occurrence) = name
-            .split_once('-')
-            .expect("a burst named group-occurrence");
-        let group = match group {
+    fn group_of(name: &str) -> BurstGroup {
+        match name {
             "final" => BurstGroup::Final,
             "first" => BurstGroup::First,
             "middle" => BurstGroup::Middle,
             "last" => BurstGroup::Last,
             other => panic!("unknown burst group {other}"),
-        };
+        }
+    }
+
+    fn group_name(group: BurstGroup) -> &'static str {
+        match group {
+            BurstGroup::Final => "final",
+            BurstGroup::First => "first",
+            BurstGroup::Middle => "middle",
+            BurstGroup::Last => "last",
+        }
+    }
+
+    fn burst_id_of(name: &str) -> BurstId {
+        let (group, occurrence) = name
+            .split_once('-')
+            .expect("a burst named group-occurrence");
         BurstId {
-            group,
+            group: group_of(group),
             occurrence: occurrence.parse().unwrap(),
         }
     }
@@ -318,11 +420,21 @@ mod runner {
         }
     }
 
+    /// The State a vector starts from: the one `BeginStationExplosion` gives, or its before
+    /// table's.
+    fn start_of(vector: &Vector) -> ExplosionState {
+        if vector.begin == Some(true) {
+            return ExplosionState::begun();
+        }
+        state_of(&vector.before)
+    }
+
     fn state_of(snapshot: &Snapshot) -> ExplosionState {
-        let mut state = ExplosionState::pending();
+        let mut state = ExplosionState::begun();
         state.stage = stage_of(
             snapshot.stage.as_deref().unwrap_or("Pending"),
             snapshot.hold,
+            snapshot.dark,
         );
         state.light = light_of(snapshot.level.unwrap_or(0));
         state.fade = fade_of(snapshot.fade.unwrap_or(0));
@@ -365,20 +477,111 @@ mod runner {
         state: &ExplosionState,
         scene: &ExplosionScene,
     ) -> ((Subpixels, Subpixels, u8), Vec<BurstReading>) {
-        let picture = sprites(state, scene);
-        let ages: Vec<i16> = state.bursts.iter().map(|burst| burst.age.0).collect();
-        let bursts = picture
+        let bursts = state
             .bursts
             .iter()
-            .zip(ages)
-            .map(|(burst, age)| (burst.id, age, burst.position, sample_number(burst.frame)))
+            .map(|burst| {
+                let frame = burst_frame(&scene.tracks[burst.id.group], burst.age);
+                (burst.id, burst.age.0, burst.position, sample_number(frame))
+            })
             .collect();
         let sky = (
-            picture.large_asteroids.x,
-            picture.small_asteroids.x,
-            backdrop_number(picture.backdrop),
+            state.asteroids[AsteroidField::Large],
+            state.asteroids[AsteroidField::Small],
+            backdrop_number(backdrop_frame(state.age)),
         );
         (sky, bursts)
+    }
+
+    fn subject_name(subject: DrawSubject) -> String {
+        match subject {
+            DrawSubject::LargeAsteroids => "large".to_owned(),
+            DrawSubject::SmallAsteroids => "small".to_owned(),
+            DrawSubject::Backdrop(BackdropFrame::First) => "backdrop-1".to_owned(),
+            DrawSubject::Backdrop(BackdropFrame::Second) => "backdrop-2".to_owned(),
+            DrawSubject::Burst(id) => format!("{}-{}", group_name(id.group), id.occurrence),
+        }
+    }
+
+    /// The drawing a draw of this subject shows: the sky's own, or the burst's shown sample,
+    /// which the fixture names by its animation position.
+    fn subject_drawing(
+        subject: DrawSubject,
+        state: &ExplosionState,
+        scene: &ExplosionScene,
+    ) -> DrawingReference {
+        let sky = &scene.sky;
+        match subject {
+            DrawSubject::LargeAsteroids => sky.asteroids[AsteroidField::Large]
+                .drawing
+                .reference
+                .clone(),
+            DrawSubject::SmallAsteroids => sky.asteroids[AsteroidField::Small]
+                .drawing
+                .reference
+                .clone(),
+            DrawSubject::Backdrop(frame) => sky.backdrop.drawings[frame].reference.clone(),
+            DrawSubject::Burst(id) => {
+                let burst = state.bursts.iter().find(|burst| burst.id == id).unwrap();
+                let frame = burst_frame(&scene.tracks[id.group], burst.age);
+                DrawingReference(sample_number(frame).to_string())
+            }
+        }
+    }
+
+    fn draw_row(draw: &SceneDraw) -> DrawRow {
+        (
+            subject_name(draw.subject),
+            draw.origin.column,
+            i32::from(draw.origin.row),
+            draw.colours.0.clone(),
+        )
+    }
+
+    fn place_row(place: PiecePlace) -> PlaceRow {
+        match place {
+            PiecePlace::Shown { column, row } => PlaceRow::At(column.get(), row.get()),
+            PiecePlace::Hidden => PlaceRow::Word("hidden".to_owned()),
+        }
+    }
+
+    /// Checks the draws and their pieces against the after table, and that each draw shows its
+    /// subject's drawing and hands the sprite budget its whole count of pieces, capped.
+    fn check_draws(
+        gaps: &mut Vec<String>,
+        vector: &Vector,
+        state: &ExplosionState,
+        scene: &ExplosionScene,
+        draws: &[SceneDraw],
+    ) {
+        let id = vector.id.as_str();
+        if let Some(rows) = &vector.after.draws {
+            let actual: Vec<DrawRow> = draws.iter().map(draw_row).collect();
+            check(gaps, id, "draws", rows, &actual);
+        }
+        if let Some(rows) = &vector.after.pieces {
+            let actual: Vec<(String, Vec<PlaceRow>)> = draws
+                .iter()
+                .filter(|draw| !draw.pieces.is_empty())
+                .map(|draw| {
+                    let places = draw.pieces.iter().copied().map(place_row).collect();
+                    (subject_name(draw.subject), places)
+                })
+                .collect();
+            check(gaps, id, "pieces", rows, &actual);
+        }
+        for draw in draws {
+            let expected = subject_drawing(draw.subject, state, scene);
+            check(gaps, id, "draw drawing", &expected, &draw.drawing);
+            let count = Pieces(u16::try_from(draw.pieces.len()).unwrap());
+            check(
+                gaps,
+                id,
+                "draw budget",
+                &Draw::Capped(count),
+                &draw.budget(),
+            );
+        }
     }
 
     fn expected_sky((large, small, frame): (f64, f64, u8)) -> (Subpixels, Subpixels, u8) {
@@ -443,12 +646,27 @@ mod runner {
                 region: map_region(region),
             }
         });
+        let effects = output.effects.iter().flatten().map(|request| {
+            match request
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .as_slice()
+            {
+                ["stop"] => SceneEvent::StopColourEffects,
+                ["start", effect] => {
+                    SceneEvent::StartColourEffect(ColourEffect((*effect).to_owned()))
+                }
+                other => panic!("unknown colour effect request {other:?}"),
+            }
+        });
         let handoff = output
             .begin_zebes
             .filter(|begins| *begins)
             .map(|_| SceneEvent::BeginZebesFlight);
         setup
             .chain(palette)
+            .chain(effects)
             .chain(music)
             .chain(flash)
             .chain(map_writes)
@@ -505,6 +723,9 @@ mod runner {
         if let Some(stage) = &after.stage {
             check(gaps, id, "stage", &stage.as_str(), &stage_name(state.stage));
         }
+        if let Some(dark) = after.dark {
+            check(gaps, id, "dark", &Some(dark), &dark_of(state.stage));
+        }
         if let Some(pose) = after.pose {
             check(gaps, id, "pose", &pose_of(pose), &state.pose);
         }
@@ -545,10 +766,20 @@ mod runner {
             );
             let scene = scene_for(vector.scene.as_ref());
             let rules = rules_for(vector.rules.as_ref());
-            let mut state = state_of(&vector.before);
+            let mut state = start_of(vector);
+            let before = state.clone();
             check_before(&mut gaps, vector, &state, &scene);
-            let events = step(&mut state, vector, vector, &scene, rules);
+            let result = step(&mut state, vector.completion(), vector, &scene, rules);
             check_after(&mut gaps, vector, &state, &scene);
+            let refused = vector.output.refused.unwrap_or(false);
+            check(&mut gaps, &vector.id, "refused", &refused, &result.is_err());
+            let events = if let Ok(report) = result {
+                check_draws(&mut gaps, vector, &state, &scene, &report.draws);
+                report.events
+            } else {
+                check(&mut gaps, &vector.id, "refused state", &before, &state);
+                Vec::new()
+            };
             check(
                 &mut gaps,
                 &vector.id,
@@ -567,8 +798,8 @@ mod runner {
     }
 
     #[test]
-    fn the_vector_file_holds_34_vectors() {
-        assert_eq!(vectors().len(), 34);
+    fn the_vector_file_holds_52_vectors() {
+        assert_eq!(vectors().len(), 52);
     }
 
     fn every_behaviour() -> impl Iterator<Item = BehaviourId> {
@@ -608,7 +839,7 @@ mod runner {
     #[test]
     fn the_catalogue_has_one_entry_per_spec_entry() {
         let catalogue: EnumMap<BehaviourId, BehaviourId> = enum_map! { id => behaviour(id).id };
-        assert_eq!(catalogue.len(), 9, "the spec has nine entries");
+        assert_eq!(catalogue.len(), 12, "the spec has twelve entries");
         for (id, entry) in catalogue {
             assert_eq!(id, entry);
         }
