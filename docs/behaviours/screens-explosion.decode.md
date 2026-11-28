@@ -23,7 +23,7 @@ handoff to the flight to Zebes and leaves the timer-expiry route
 | SpaceHolds | Bank 8B `$8B:C610..C626` arms the fade after 192 finished frames. |
 | SceneBlacksOut | Bank 8B `$8B:C627..C64D` calls bank 80 `$80:8924` and publishes the Zebes setup at blank. The common runner `$8B:A35B..A38E` still updates and draws the sky and advances palette effects on that cut. Flight setup starts on the next scheduled frame. |
 
-| SceneDrawOrder | Bank 8B `$8B:9746..9798` draws the cinematic sprite slots from 15 down to 0, skipping empty pictures: slot 15 large asteroids, bursts in slots 14 through 2, slot 1 small asteroids, slot 0 the purple background. Bank 81 `$81:879F` adds a drawing whose origin row is 0 through 255. It parks a piece whose row falls outside −32 through 223 at X `180h`, Y `E0h`. The parked piece keeps its OAM entry. The routine stops at entry if the OAM stack is full, and stops after the entry that fills it: `Capped`. `$81:8853` handles an origin row outside 0 through 255 by its low byte, and `$8B:9771..978C` skips a drawing whose origin row is outside −128 through 382. No admitted scene State reaches either. The parking coordinates are encoding; hidden and still counted is the behaviour. |
+| SceneDrawOrder | Bank 8B `$8B:9746..9798` draws the cinematic sprite slots from 15 down to 0, skipping empty pictures: slot 15 large asteroids, bursts in slots 14 through 2, slot 1 small asteroids, slot 0 the purple background. Bank 81 `$81:879F` adds a drawing whose origin row is 0 through 255. It parks a piece whose row falls outside −32 through 223 at X `180h`, Y `E0h`. The parked piece keeps its OAM entry. The routine stops at entry if the OAM stack is full, and stops after the entry that fills it: `Capped`. `$81:8853` handles an origin row outside 0 through 255 by its low byte, and `$8B:9771..978C` skips a drawing whose origin row is outside −128 through 382. The shipped scene reaches neither. The spec refuses a step whose picture draws an origin row outside 0 through 255 (C-origin-refused), so neither path runs. The parking coordinates are encoding; hidden and still counted is the behaviour. |
 
 ## Content and effects
 
@@ -116,7 +116,7 @@ at 733. The setup changes the affine map, affine graphics and sprite graphics. T
 requests and their delays match at 283.
 
 The #1015 reference in `$TEMP/collab/screens-explosion-1015` (`check_vectors.py`,
-`check_records.py`) matches 29 recorded and 17 constructed vectors. Over cuts 242 to 1,004
+`check_records.py`) matches 29 recorded and 18 constructed vectors. Over cuts 242 to 1,004
 (704 finished, 59 stalled) it matches 763 of 763 on the stage and dark wait, and on
 the light colours and the ordered draws on every settled cut. Holding the first settled
 light and draws matches 1 of 722. No settled cut parks a piece. The most entries any

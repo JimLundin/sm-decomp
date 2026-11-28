@@ -273,6 +273,8 @@ apiece. Across a pass, one light dims while the other brightens, then they swap 
 - The draws use `Capped` placing. The sprite budget receives each draw's piece count in
   this order. Once the table is full, the rest of the frame's pieces don't show
   [replay sprite witness].
-- Every origin the scene reaches lies in rows 0 through 255. A State whose burst would draw
-  outside those rows is outside this spec.
+- A draw whose origin row is 0 through 255 → it draws as above [C-draws].
+- A step whose resulting picture has a draw with its origin row outside 0 through 255 →
+  refuse the step. The State stays as it was before the step, nothing is published, and
+  the refusal is reported. The shipped scene never reaches such a row [C-origin-refused].
 - checked: oracle; constructed; replay sprite witness.
