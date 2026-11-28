@@ -4,18 +4,22 @@
 
 use enum_map::EnumMap;
 use screens_options::{
-    BehaviourId, ChosenFile, FrameEnd, MenuAction, MenuSound, Pressed, behaviour, step,
+    BehaviourId, Button, FileStart, FrameEnd, MenuBegins, MenuSound, Pressed, begin, behaviour,
+    step,
 };
 use serde::Deserialize;
 use toml::{Table, Value};
 use types::Checked;
+use types::file_select::{
+    self, CopyAndClear, FadeWait, FileSelectStage, MenuItem, MenuPhase, MenuState, Slot,
+};
 use types::options::{
     BlockSize, DissolveCursor, Dissolving, FileBegins, Language, LoadStep, OptionsItem,
     OptionsStage, OptionsState, Settings, SpecialItem, WayOut,
 };
 use types::power_on::{Level, ScreenLight};
 
-/// The keys `after` may check, besides `requests` and `unsupported`.
+/// The keys `after` may check, besides `requests`, `unsupported` and `begun`.
 const STATE_KEYS: [&str; 9] = [
     "stage",
     "load_step",
@@ -40,7 +44,8 @@ struct Vector {
     id: String,
     source: String,
     entries: Vec<String>,
-    before: Before,
+    before: Option<Before>,
+    file_select: Option<String>,
     finished: u8,
     #[serde(default)]
     pressed: Vec<Vec<String>>,
@@ -53,6 +58,13 @@ struct Vector {
 #[serde(deny_unknown_fields)]
 struct Input {
     begins: Option<String>,
+    start: Option<bool>,
+    #[serde(default)]
+    japanese: bool,
+    #[serde(default)]
+    moonwalk: bool,
+    #[serde(default)]
+    weapon_reset: bool,
 }
 
 #[derive(Deserialize)]
@@ -146,6 +158,8 @@ fn file_begins(name: &str) -> FileBegins {
     match name {
         "intro" => FileBegins::Intro,
         "ceres-escape" => FileBegins::Escape,
+        "ceres-arrival" => FileBegins::CeresArrival,
+        "play" => FileBegins::InPlay,
         other => panic!("unknown file beginning {other}"),
     }
 }
@@ -154,6 +168,8 @@ const fn file_begins_name(begins: FileBegins) -> &'static str {
     match begins {
         FileBegins::Intro => "intro",
         FileBegins::Escape => "ceres-escape",
+        FileBegins::CeresArrival => "ceres-arrival",
+        FileBegins::InPlay => "play",
     }
 }
 
@@ -161,6 +177,7 @@ fn way_out(name: &str) -> WayOut {
     match name {
         "intro-begins" => WayOut::IntroBegins,
         "escape-begins" => WayOut::EscapeBegins,
+        "ceres-begins" => WayOut::CeresBegins,
         "play-continues" => WayOut::PlayContinues,
         "file-select-again" => WayOut::FileSelectAgain,
         "controls-begin" => WayOut::ControlsBegin,
@@ -172,30 +189,71 @@ const fn way_out_name(way_out: WayOut) -> &'static str {
     match way_out {
         WayOut::IntroBegins => "intro-begins",
         WayOut::EscapeBegins => "escape-begins",
+        WayOut::CeresBegins => "ceres-begins",
         WayOut::PlayContinues => "play-continues",
         WayOut::FileSelectAgain => "file-select-again",
         WayOut::ControlsBegin => "controls-begin",
     }
 }
 
-fn chosen_file(input: &Input) -> ChosenFile {
-    match input.begins.as_deref() {
-        None | Some("intro") => ChosenFile::Begins(FileBegins::Intro),
-        Some("play") => ChosenFile::InPlay,
-        Some(other) => ChosenFile::Begins(file_begins(other)),
+/// Save memory's report of how the chosen file begins: a new file when absent.
+fn reported_begins(input: &Input) -> FileBegins {
+    input
+        .begins
+        .as_deref()
+        .map_or(FileBegins::Intro, file_begins)
+}
+
+/// Save memory's start for the chosen file as the menu begins.
+fn file_start(input: &Input) -> FileStart {
+    if input.start == Some(false) {
+        return FileStart::NoWay;
+    }
+    FileStart::Starts(Settings {
+        language: language(input.japanese),
+        weapon_reset: input.weapon_reset,
+        moonwalk: input.moonwalk,
+    })
+}
+
+const fn language(japanese: bool) -> Language {
+    if japanese {
+        Language::Japanese
+    } else {
+        Language::English
     }
 }
 
-/// The action a pad button stands for on the menu; the buttons the menu doesn't act on stand for
-/// none.
-fn action(button: &str) -> Option<MenuAction> {
-    match button {
-        "Up" => Some(MenuAction::Up),
-        "Down" => Some(MenuAction::Down),
-        "B" => Some(MenuAction::Back),
-        "A" | "Start" => Some(MenuAction::Choose),
-        "Left" | "Right" => Some(MenuAction::Sideways),
-        "X" | "Y" | "Select" | "L" | "R" => None,
+/// File select's stage by its name; the menu's other fields are any it may hold.
+fn file_select_stage(name: &str) -> FileSelectStage {
+    let phase = match name {
+        "options-begin" => MenuPhase::Out(file_select::WayOut::OptionsBegin),
+        "title-returns" => MenuPhase::Out(file_select::WayOut::TitleReturns),
+        "leaving" => MenuPhase::Leaving,
+        other => panic!("unknown file select stage {other}"),
+    };
+    FileSelectStage::Menu(MenuState {
+        phase,
+        cursor: MenuItem::File(Slot::First),
+        copy_and_clear: CopyAndClear::Offered,
+        fade_wait: FadeWait(0),
+    })
+}
+
+fn button(name: &str) -> Button {
+    match name {
+        "A" => Button::A,
+        "B" => Button::B,
+        "X" => Button::X,
+        "Y" => Button::Y,
+        "L" => Button::L,
+        "R" => Button::R,
+        "Start" => Button::Start,
+        "Select" => Button::Select,
+        "Up" => Button::Up,
+        "Down" => Button::Down,
+        "Left" => Button::Left,
+        "Right" => Button::Right,
         other => panic!("unknown button {other}"),
     }
 }
@@ -212,10 +270,8 @@ fn frame_end(vector: &Vector) -> FrameEnd {
         return FrameEnd::Busy;
     }
     let mut pressed = Pressed::default();
-    for button in vector.pressed.iter().flatten() {
-        if let Some(action) = action(button) {
-            pressed[action] = true;
-        }
+    for name in vector.pressed.iter().flatten() {
+        pressed[button(name)] = true;
     }
     FrameEnd::Finished(pressed)
 }
@@ -225,11 +281,7 @@ fn before_state(before: &Before) -> OptionsState {
         stage: before_stage(before),
         screen: screen(&before.screen),
         settings: Settings {
-            language: if before.japanese {
-                Language::Japanese
-            } else {
-                Language::English
-            },
+            language: language(before.japanese),
             weapon_reset: before.weapon_reset,
             moonwalk: before.moonwalk,
         },
@@ -343,15 +395,62 @@ fn sound_names(sounds: &[MenuSound]) -> Value {
     )
 }
 
+/// What the frame end did, as the vector's `after` reads it.
+enum Outcome {
+    /// The menu played it: the State after it and the sounds asked for.
+    Played(OptionsState, Vec<MenuSound>),
+    /// The run refuses it as Unsupported.
+    Unsupported,
+    /// The menu did not begin.
+    NotBegun,
+}
+
+fn outcome(vector: &Vector) -> Outcome {
+    let frame_end = frame_end(vector);
+    match (&vector.before, &vector.file_select) {
+        (Some(before), None) => {
+            let mut state = before_state(before);
+            step(&mut state, frame_end, reported_begins(&vector.input))
+                .map_or(Outcome::Unsupported, |sounds| {
+                    Outcome::Played(state, sounds)
+                })
+        }
+        (None, Some(stage)) => {
+            match begin(
+                file_select_stage(stage),
+                file_start(&vector.input),
+                frame_end,
+            ) {
+                MenuBegins::Begun(begun) => Outcome::Played(begun, Vec::new()),
+                MenuBegins::NotYet => Outcome::NotBegun,
+                MenuBegins::NoWayToStart => Outcome::Unsupported,
+            }
+        }
+        _ => panic!("{}: either `before` or `file_select`", vector.id),
+    }
+}
+
 /// What differs between the vector's `after` and the model's, one line each.
 fn differences(vector: &Vector) -> Vec<String> {
-    let mut state = before_state(&vector.before);
-    let outcome = step(&mut state, frame_end(vector), chosen_file(&vector.input));
     let unsupported = vector.after.get("unsupported") == Some(&Value::Boolean(true));
-    let sounds = match (outcome, unsupported) {
-        (Err(_), true) => return Vec::new(),
-        (Ok(sounds), false) => sounds,
-        (outcome, _) => return vec![format!("unsupported {unsupported}, got {outcome:?}")],
+    let not_begun = vector.after.get("begun") == Some(&Value::Boolean(false));
+    let (state, sounds) = match (outcome(vector), unsupported, not_begun) {
+        (Outcome::Unsupported, true, false) | (Outcome::NotBegun, false, true) => {
+            return Vec::new();
+        }
+        (Outcome::Played(state, sounds), false, false) => (state, sounds),
+        (Outcome::Played(state, _), ..) => {
+            return vec![format!(
+                "unsupported {unsupported}, begun {}, got the State {state:?}",
+                !not_begun
+            )];
+        }
+        (Outcome::Unsupported | Outcome::NotBegun, ..) => {
+            return vec![format!(
+                "unsupported {unsupported}, begun {}, got neither",
+                !not_begun
+            )];
+        }
     };
     let observed = observed(state);
     let mut differences = Vec::new();

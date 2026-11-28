@@ -6,6 +6,10 @@ use types::{Checked, Kind, Switch};
 /// A spec entry, by its id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum BehaviourId {
+    /// The menu beginning as file select hands on.
+    OptionsBegins,
+    /// The menu's buttons.
+    OptionsButtons,
     /// Black while the menu loads.
     OptionsLoad,
     /// The menu fading in.
@@ -41,6 +45,22 @@ pub struct Behaviour {
 #[must_use]
 pub const fn behaviour(id: BehaviourId) -> Behaviour {
     match id {
+        BehaviourId::OptionsBegins => Behaviour {
+            id: BehaviourId::OptionsBegins,
+            summary: "the menu begins on the frame end after file select hands on to it, with \
+                      the chosen file, and plays that frame end",
+            kind: Kind::Mechanic,
+            switch: Switch::Fixed,
+            checked: Checked::ByVectors,
+        },
+        BehaviourId::OptionsButtons => Behaviour {
+            id: BehaviourId::OptionsButtons,
+            summary: "the menu's buttons: A and Start choose, B goes back, Up and Down move, Left \
+                      and Right go sideways",
+            kind: Kind::Mechanic,
+            switch: Switch::Fixed,
+            checked: Checked::ByVectors,
+        },
         BehaviourId::OptionsLoad => Behaviour {
             id: BehaviourId::OptionsLoad,
             summary: "black while the menu loads over two finished frame ends; the cursor starts \

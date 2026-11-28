@@ -2,10 +2,13 @@
 //! The screens-options model, built from its behaviour spec alone: the options menu from the
 //! dark frame that ends file select until the menu hands on, one frame end at a time.
 //!
-//! The State is `types::options::OptionsState`. Each frame end, `step` advances it and returns
-//! what the frame asks to play; once the menu has handed on, a frame end belongs to the piece
-//! that follows, and `step` says so.
+//! The State is `types::options::OptionsState`. `begin` starts it on the frame end after file
+//! select hands on; each later frame end, `step` advances it and returns what the frame asks to
+//! play; once the menu has handed on, a frame end belongs to the piece that follows, and `step`
+//! says so.
 
+mod begin;
+mod buttons;
 mod catalogue;
 mod choosing;
 mod cursor;
@@ -16,14 +19,16 @@ mod leave;
 mod load;
 mod special;
 
+pub use begin::{MenuBegins, begin};
+use buttons::Actions;
 pub use catalogue::{Behaviour, BehaviourId, behaviour};
-pub use frame::{ChosenFile, FrameEnd, MenuAction, MenuSound, NextPiece, Pressed};
-use types::options::{OptionsStage, OptionsState, WayOut};
+pub use frame::{Button, FileStart, FrameEnd, MenuSound, NextPiece, Pressed};
+use types::options::{FileBegins, OptionsStage, OptionsState, WayOut};
 
 /// One frame end of the options menu: the State advanced, and the sounds asked for, oldest first.
 ///
-/// A frame end with no frame finished changes nothing. `file` is how the chosen file begins,
-/// which start game reads.
+/// A frame end with no frame finished changes nothing. `begins` is how the chosen file begins,
+/// save memory's report, which start game reads.
 ///
 /// # Errors
 ///
@@ -32,14 +37,15 @@ use types::options::{OptionsStage, OptionsState, WayOut};
 pub fn step(
     state: &mut OptionsState,
     frame_end: FrameEnd,
-    file: ChosenFile,
+    begins: FileBegins,
 ) -> Result<Vec<MenuSound>, NextPiece> {
     if let OptionsStage::HandedOn(way_out) = state.stage {
         return Err(NextPiece(way_out));
     }
     let mut sounds = Vec::new();
     if let FrameEnd::Finished(pressed) = frame_end {
-        state.stage = finished_frame(state, pressed, file, &mut sounds);
+        let actions = buttons::actions(pressed);
+        state.stage = finished_frame(state, actions, begins, &mut sounds);
     }
     Ok(sounds)
 }
@@ -47,8 +53,8 @@ pub fn step(
 /// The stage after a finished frame, each stage by its own entry.
 fn finished_frame(
     state: &mut OptionsState,
-    pressed: Pressed,
-    file: ChosenFile,
+    actions: Actions,
+    begins: FileBegins,
     sounds: &mut Vec<MenuSound>,
 ) -> OptionsStage {
     let OptionsState {
@@ -59,9 +65,11 @@ fn finished_frame(
     match *stage {
         OptionsStage::Loading(load_step) => load::load(load_step),
         OptionsStage::Brightening(cursor) => load::brighten(screen, cursor),
-        OptionsStage::Choosing(cursor) => choosing::choose(cursor, pressed, file, settings, sounds),
+        OptionsStage::Choosing(cursor) => {
+            choosing::choose(cursor, actions, begins, settings, sounds)
+        }
         OptionsStage::Special(cursor) => {
-            special::special_settings(cursor, pressed, settings, sounds)
+            special::special_settings(cursor, actions, settings, sounds)
         }
         OptionsStage::DissolvingOut(dissolving) => dissolve::darken(screen, dissolving),
         OptionsStage::DissolvingIn(dissolving) => dissolve::brighten(screen, dissolving),

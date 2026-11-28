@@ -144,13 +144,18 @@ pub enum LoadStep {
     Second,
 }
 
-/// Spec: `OptionsLeave`. How a chosen file that leaves through the dark begins.
+/// Spec: `OptionsChoice`, `OptionsLeave`. How the chosen file begins, as save memory's owner
+/// reports it (its `StartRoute`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FileBegins {
     /// With the intro: a new file.
     Intro,
     /// With the escape from the space station: a file saved after it.
     Escape,
+    /// With the arrival at Ceres: a file saved there.
+    CeresArrival,
+    /// Straight on in play: a file saved in normal play.
+    InPlay,
 }
 
 /// The ways the menu hands on to the piece that follows.
@@ -160,6 +165,8 @@ pub enum WayOut {
     IntroBegins,
     /// The escape from the space station begins.
     EscapeBegins,
+    /// The arrival at Ceres begins.
+    CeresBegins,
     /// The chosen file goes straight on in play.
     PlayContinues,
     /// Back to file select.
@@ -187,7 +194,7 @@ pub enum OptionsStage {
     Leaving {
         /// The cursor's item.
         cursor: OptionsItem,
-        /// How the chosen file begins.
+        /// How the chosen file begins: with the intro, the escape or the arrival at Ceres.
         begins: FileBegins,
     },
     /// Darkening on the way back to file select, the cursor on its item.
