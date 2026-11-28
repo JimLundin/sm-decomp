@@ -144,6 +144,8 @@ row's name carries a room header's address:
 | camera position | x `0911`.`090F`, y `0915`.`0913` (layer 1's position) | as is |
 | retained vertical distance fraction | `0DA8` | fraction in 1/65536 px, preserved until ordinary follow or fresh initialisation writes it |
 | where it last saw her | x `0B10`.`0B12`, y `0B14`.`0B16` (Samus's previous position) | as is |
+| how it last read her | not a word of its own: `0B36`, `0A52`, `0B4A`, `0A1F` and the pose stand while her motion doesn't run, and the scroll reads them | the model's State stands in for words the original never rewrites on a held frame; decode it at N from those words, as GoingBackwards and AimingHeight read them |
+| the lead setting | `0941` (camera distance index) | 0 `Ahead`, 2 `Near`, 4 `KeepLeft`, 6 `KeepRight` (§Inputs' row, now State: the camera holds it from frame to frame) |
 
 **RAM shape** (fields decoded as one word copied as-is): the two positions, four words each.
 The retained fraction is one word because all of its fraction is observable in leftward projectile drift. They are
@@ -162,12 +164,14 @@ before the next ordinary follow can overwrite it.
 | --- | --- | --- |
 | her position | `0B10`-`0B16` of record N+1, which the scroll sets to `0AF6`-`0AFC` as it ends | as is; equal to N+1's `0AF6`-`0AFC` unless the room's main code or the next frame's start moved her |
 | her facing | `0A1E` low byte | 4 `Left`; 8 `Right`; 0 `Screen` (the scroll tests only 4). In the damage boost's poses (4Fh, 50h; movement type 19h, samus-movement's `Leaping`) the pose table gives the way she travels, 8 for 4Fh and 4 for 50h, against her facing, which samus-movement keeps from the recoil pose (53h faces right, 54h left): the spec's facing there is the opposite of this byte |
-| going backwards | `0A52` (knockback direction), `0A1F` low byte (movement type), `0B4A` (X acceleration mode) | `0A52` ≠ 0, or movement type 10h (moonwalking), or `0B4A` = 1 (turning around: the skid, samus-movement §1.2), each read against `0A1E` (`$90:95B7`..`$90:95E5`). In the spec's terms, with her facing kept in the leap: the skid, the moonwalk, or exactly one of `0A52` ≠ 0 (the push) and the leap (the poses 4Fh, 50h) |
+| she skids, she moonwalks, a push moves her, she is in her leap | `0B4A` = 1; movement type `0A1F` low byte 10h; `0A52` ≠ 0; poses 4Fh, 50h (movement type 19h) | samus-movement's outputs and State (`GoingBackwards` works out going backwards from the four: Sources per entry) |
 | rising | `0B36` | = 1 (up), samus-movement's rise state: from the rise's start until `$90:8FDC`/`$90:9046` end it at the start of a frame, so a rise at 0 and the frame whose pull spends the rise (`0B36` = 1 with `0B2E` negative when `$90:9666` reads it) are rising; 0 (none, the moonfall's) and 2 (down) are not. Records: 3 usable spent frames (samus-bomb-jump-vertical 1035, samus-ceres-push 989, samus-grapple-release 325), none decisive; C-rise-spent is |
 | the y a placement put her at, if any | samus-movement's output | its pixel part is what the placements write to `0B14` (the pixel word only; `0B16` is kept); with none, `0B14` is not written. Samus-movement reports it as an option (`placed`), a placement of 0 px included, which the harness's `placement` passes through and the bridge's `settle` writes to `0B14`'s pixel |
 | the room's screens | `$7E:CD20`, 32h bytes, row-major, `07A9` across (`w`), `07AB` down (`h`); the shared `types::ScreenKind` | 0 `Closed` (red), 1 `Short` (blue), 2 `Open` (green), any other byte `Open` (below); the bytes from `w × h` on are the `below` run (index row × `w` + column, the room's rows continued), any value but 0 and 1 read as `Open` (only 0 and 1 are ever tested); past the 32h bytes, the RAM after it (docs/LEGACY.md) |
 | the aim heights | `07AD` (up scroller), `07AF` (down scroller), from the room header (`$82:DEC1`, `$82:DECA`) | `hn` = `07AD`, `hr` = `07AF`; 70h/A0h or 90h/A0h in the records |
-| lead setting | `0941` (camera distance index) | 0 `Ahead`, 2 `Near`, 4 `KeepLeft`, 6 `KeepRight`; the tables `$90:963F` (facing right) and `$90:9647` (facing left): 60h/A0h, 40h/50h, 20h/20h, E0h/E0h. Set by Crocomire (`$A4:8ABD` = 2, `$A4:97F6` = 6) and Kraid's room (`$A7:A9E7` = 2), cleared at `$88:8347`, `$A4:90D8`, `$A4:9B8D`, `$A7:C594`; always 0 in the records |
+| a room built | `$88:82C1` runs (the room's building, and a room loaded from a save) | the doors' `BuildRoom` call, or the load |
+| a lead set | `0941` written by Crocomire (`$A4:8ABD` = 2, `$A4:97F6` = 6) and Kraid's room (`$A7:A9E7` = 2), and back to 0 at `$A4:90D8`, `$A4:9B8D`, `$A7:C594`; the tables `$90:963F` (facing right) and `$90:9647` (facing left): 60h/A0h, 40h/50h, 20h/20h, E0h/E0h | always 0 in the records |
+| her motion runs | the current state handler `0A42` is `$90:E695` | false for `$90:E713` and `$90:E8CD` (findings) |
 | time stopped | `0A78` | ≠ 0 (time frozen: x-ray, the reserve tanks' refill); set in 704 record frames of six rows; in the 95 that scroll, none where an ease would have moved |
 
 **A scroll byte other than 0, 1 and 2** (spec §1.3, Screen kinds). The camera's 14 reads of the
@@ -229,9 +233,49 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
 | DownwardLooksAhead* | `$80:A89D`..`$80:A8D7` (the upper scroll's index `$14` from `0916` after the speed's add, before `$80:A8DA` caps it at the ideal), read again at `$80:A8FC` |
 | ScreensRunOn | `$80:A5D9` (`INX`: the right scroll is index + 1), `$80:A686`..`$80:A68D` (`SEC; ADC`: screen + 1 + row × width), `$80:A5B2`..`$80:A5BA` (`INC`), `$80:A613`..`$80:A61E` (the eased position's column, any value to FFh, plus row × width), all on the row-major table; the bank log's note at `$80:A528` |
 | BelowTheRoom | the scroll table `$7E:CD20` (32h bytes), one table for the room and below it: every read indexes it by row × `07A9` + column (`$4202`/`$4203`, then `ADC $4216`), so a row past `07AB` continues the run, read past the room at `$80:A8FC`, `$80:A8C8` and `$80:A823`. `$82:EA73` loads it: a room with a scroll pointer copies all 32h bytes from it whatever the room's size (`$82:EB28`..`$82:EB39`), so past `w × h` the run is the ROM bytes that follow the room's screens; a room with preset scrolls fills `w × h` only (`$82:EB3D`..`$82:EB67`), leaving the rest as the last room left it. Either way it is one run from `w × h` on, so a short row can only be its last |
+| GoingBackwards | `$90:95B7`..`$90:95E5`: knockback direction `0A52` ≠ 0, movement type 10h (moonwalking) or X acceleration mode `0B4A` = 1 (turning around) turn the lead against the facing byte `0A1E`; in the damage boost's poses 4Fh and 50h (samus-movement's `Leaping`) `0A1E` is the pose table's travel, against the facing samus-movement keeps, so the leap turns it once more |
+| TheLeadSetting | `$88:8347` in `$88:82C1` (the special effects' set-up for a new room, called by the room's building, `$82:E36E`, and the load of a room from a save): `0941` = 0; set by Crocomire (`$A4:8ABD` = 2, `$A4:97F6` = 6) and Kraid's room (`$A7:A9E7` = 2), cleared by them at `$A4:90D8`, `$A4:9B8D`, `$A7:C594` |
+| HeldFrames | the current state handler `0A42`: `$90:E695` normal; `$90:E713` (Samus is locked) and `$90:E8CD` (an `RTL`) run none of her motion, so `0AF6`..`0AFC` change only by what carries her (an elevator) and `0B36`, `0A52`, `0B4A`, `0A1F` stand; the scroll (`$90:95A0`, `$90:964F`) still runs and reads them |
 | PushCarries | the second `ADC #2` after `ADC 0DA2`/`0DA6` and the second `SBC #2` after `SBC 0DA2`/`0DA6` (carry and borrow kept): `$80:A58F`, `$80:A5F0`, `$80:A6A7`, `$80:A71D`, `$80:A7D3`, `$80:A842`, `$80:A922` and the up routine's |
 
 ## Findings behind the spec's choices
+
+- **Going backwards, worked out** (`GoingBackwards`, #1000's item 3). The scroll tests the push,
+  the moonwalk and the skid together and turns the lead against `0A1E` once for any of them;
+  the leap's poses give `0A1E` as the way she travels, which is the facing samus-movement keeps
+  turned round. So in spec terms she goes backwards when one of the three holds, turned round
+  again in the leap: `(skid ∨ moonwalk ∨ push) ⊕ leap`. The spec before this amendment said
+  "she skids or moonwalks, or exactly one of the push and the leap", which differs only when she
+  skids or moonwalks in her leap: no record does (C-leap-skid states the original's). Game
+  works the bool out today in `crates/game/src/production/camera_semantic.rs` `backwards`.
+- **Held frames** (`HeldFrames`). `tools/held.py` and `tools/heldrows.py` (in
+  `$TEMP/collab/world-camera-1022-notes`) count, over every cached row, frames of play whose
+  state handler `0A42` is not `$90:E695`: 1,720 over 7 rows (`any-ceres-arrival` 1,
+  `any-zebes-arrival` 1, `area-brinstar` 453, `chain-0012-91F8` 610, `chain-any-0001-DF45` 101,
+  `item-morph-ball` 453, `samus-input-poses` 101). Her position changes on 1,366 of them (the
+  elevators carry her) and the camera on 989. On every one `0B36` = 0, `0A52` = 0, `0B4A` = 0
+  and the movement type is 0 (standing). `tools/heldstand.py` checks the rule itself: on 1,715
+  held frames with a frame before them, the rise, the push, the skid, the movement type and the
+  pose stand as that frame left them, 0 changed. The scroll reads those words as they stand, so
+  the spec states that rule (root, 2026-11-28): the camera reads going backwards and rising as
+  her motion last left them, which it remembers. A hold in mid-air would keep the rise; the
+  standing values are what the recorded holds hold, the evidence and C-held-recorded, not the
+  rule. C-held-recorded is
+  `area-brinstar`:100, whose camera y follows her from 26h to 28h on the 112 px height.
+- **Per frame over the records, amended.** `rows/rows.py 1022` (in
+  `$TEMP/collab/world-camera-1022-notes`, the camera-edge runner with `GoingBackwards` and
+  `HeldFrames` added) agrees on the camera at 22,493 of 22,502 eligible frames, 1,713 of them
+  held, as the landed rule does (the same 9 frames miss under both); the
+  do-nothing model agrees at 8,523.
+- **The lead goes back to `Ahead` with each room** (`TheLeadSetting`). `$88:82C1` clears `0941`
+  among the new room's effects; game did the same in `room_loading.rs` `built` (`lead:
+  Lead::Ahead`). No cached row sets a lead other than `Ahead`.
+- **Each scroll area's kind** (spec §1.3). Ruled a content decode by the root (2026-11-28): the
+  camera spec states each kind's behaviour, and the decode itself belongs to the import. It
+  lives today in game, `crates/game/src/production/room_loading.rs` `screen` (`ScrollArea` to
+  the connected loop's `Screen`), with a second copy in `crates/game/src/production/played/camera.rs`
+  `room` and `crates/game/src/production/camera_semantic.rs` `follow` (`Screen` to
+  `types::ScreenKind`); `data::level::ScrollArea` is the importer's.
 
 - **Two compares: `before` and `exceeds`** (round 2; adversary 40, S1). Every compare that
   decides a branch is `CMP` then `BMI`/`BPL` (the sign of the difference, the spec's `before`),
@@ -353,6 +397,12 @@ be verified on its own from the records, with her motion's outputs decoded as in
 - **Decoded from record N:** the State (camera position, where it last saw her).
 - **Decoded from record N+1:** the inputs of §Inputs, at the scroll. Her position is N+1's
   `0B10`-`0B16`: the scroll writes it as it ends, so it is exactly what the camera read.
+- **The amendment's inputs (#1022):** whether her motion ran, from `0A42` at N+1 (above); the
+  skid, the moonwalk, the push and the leap from samus-movement's outputs and State, never a
+  ready-made bool; the lead setting is State, decoded from `0941` at N and compared at N+1, and
+  a room built is the doors' `BuildRoom` (the pair across a room change stays skipped, so the
+  lead's reset is checked by the lead vectors and at the first pair of the next room, where
+  `0941` must read 0).
 - **Compared at N+1:** camera x and y, pixel and subpixel parts. Where it last saw her is decoded
   from the same words as her position, so comparing it proves nothing: report it, don't count it.
 - **Masks (fields, not frames):** where another domain moved the point the camera measures from

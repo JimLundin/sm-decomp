@@ -19,19 +19,28 @@
 #     run: the first of the row below, or from the room's last row the run's first (spec
 #     `ScreensRunOn`).
 #   - heights: [while she isn't rising, while she rises], in px (spec `AimingHeight`).
-# - lead (optional, default "Ahead"): the lead setting, "Ahead", "KeepLeft", "KeepRight" or "Near"
-#   (spec `LeadingHer`; listed alphabetically, the order means nothing).
+# - lead (optional, default "Ahead"): the lead setting the frame starts with, "Ahead", "KeepLeft",
+#   "KeepRight" or "Near" (spec §1 and `LeadingHer`; listed alphabetically, the order means
+#   nothing). Following doesn't change it.
+# - lead_vector cases compare only the lead setting (spec `TheLeadSetting`): before and after, a
+#   lead setting; room_built (optional, default false), a room is built this frame; lead_set
+#   (optional, default none), the lead a boss sets this frame. They need no room.
 # - time_stopped (optional, default false): spec `TimeStopped`.
 # - before: the camera at the frame's start (spec §1): camera = [x, y], the view's top-left corner
 #   in the room; seen = [x, y], where it last saw her.
 # - samus: what the camera reads of her this frame (spec §1.3): position = [x, y], after everything
-#   that moved her this frame; facing, "Left", "Right" or "Screen"; backwards (optional, default
-#   none): "Knockback", "Moonwalk" or "Skid", why she is going backwards (the spec's input is
-#   the bool; each reason reads the same; listed alphabetically; "Knockback" also names her
-#   backward leap once the push is over, spec §1.3); rising (optional, default
+#   that moved her this frame; facing, "Left", "Right" or "Screen"; skid, moonwalk, push, leap
+#   (each optional, default false): she skids, she moonwalks, a push moves her, she is in her
+#   backward leap (spec §1.3, `GoingBackwards`); held (optional, default false): her motion
+#   doesn't run this frame, and the skid, moonwalk, push, leap, rising and placed given aren't
+#   read (spec `HeldFrames`); rising (optional, default
 #   false); placed (optional, default none): the y a placement put her at this frame, a pixel
 #   coordinate from 0 to 65535 (spec §1.3 and `Remembering`); with none, the camera follows from where it last saw
 #   her.
+# - before.last (optional, default { backwards = false, rising = false }): how the camera last
+#   read her, going backwards and rising, on the last frame her motion ran (spec §1, `HeldFrames`).
+#   after.last, when given, is compared; absent, it is before.last on a held frame and the
+#   frame's own reads otherwise.
 # - after: compared at the end of the frame: camera = [x, y] and seen = [x, y], as in before.
 # - before.vertical_fraction defaults to zero; after.vertical_fraction is the retained
 #   fractional height difference as a subpixel count (65536 per pixel) (RememberedHeightFraction).
@@ -51,13 +60,14 @@
 #   come first, each worked from the spec's rules. The cases the game's frames show follow
 #   (from C-aim-above-top on): each is such a frame's positions, moved by whole screens into an
 #   invented room whose screens the frame reads are of the kinds it read, with her y moved by the
-#   change in the height she aims with; each gives its case in a comment.
+#   change in the height she aims with; each gives its case in a comment. C-held-recorded is
+#   one more such frame, kept beside the constructed held frames it is the twin of.
 
 [[vector]]
 # Near, she faces right: aimed 64 px right of the view's left edge; the camera reaches the aim
 id = "C-lead-near-right"
 source = "constructed"
-entries = ["LeadingHer", "FollowingHer"]
+entries = ["LeadingHer", "FollowingHer", "GoingBackwards"]
 room = { screens = ["OOOO"], heights = [104, 150] }
 lead = "Near"
 before = { camera = ["0140.0000", "0010.0000"], seen = ["0180.0000", "0108.0000"] }
@@ -522,10 +532,10 @@ after = { vertical_fraction = 0, camera = ["000E.0000", "007F.0000"], seen = ["0
 # her backward leap while the push still moves her: the two turn the lead round twice, so she is not going backwards and the view aims 96 px left of her, the way she faces; it moves right through open screens
 id = "C-leap-in-push"
 source = "constructed"
-entries = ["LeadingHer", "FollowingHer", "Settling", "Remembering"]
+entries = ["LeadingHer", "FollowingHer", "Settling", "Remembering", "GoingBackwards"]
 room = { screens = ["OOOO"], heights = [104, 150] }
 before = { camera = ["0150.0000", "0000.0000"], seen = ["01D3.A000", "00B0.0000"] }
-samus = { position = ["01CF.E000", "00B0.0000"], facing = "Right" }
+samus = { position = ["01CF.E000", "00B0.0000"], facing = "Right", push = true, leap = true }
 after = { vertical_fraction = 0, camera = ["0154.C000", "0000.0000"], seen = ["01CF.E000", "00B0.0000"] }
 [[vector]]
 # she moves down 2 px but her aim is above the room's top: the view moves up onto the aim and stops on the top, its subpixel 0; across she is still and the next screen is closed, so it holds on its screen's edge
@@ -576,7 +586,7 @@ after = { vertical_fraction = 43008, camera = ["0160.0000", "01FF.0000"], seen =
 # on the room's right edge she faces left and moves left, but her aim is 3 px right of the view: it moves right, the aim stops it, and the room's right edge brings it back to the edge, its subpixel 0
 id = "C-right-onto-edge"
 source = "constructed"
-entries = ["LeadingHer", "FollowingHer", "RoomEdges", "Settling", "ShortScreens", "Remembering"]
+entries = ["LeadingHer", "FollowingHer", "RoomEdges", "Settling", "ShortScreens", "Remembering", "GoingBackwards"]
 room = { screens = ["OC", "CS", "CC"], heights = [104, 150] }
 before = { camera = ["0100.B000", "0100.2400"], seen = ["01AB.9FFF", "0183.FFFF"] }
 samus = { position = ["01A3.BFFF", "0183.FFFF"], facing = "Left" }
@@ -713,10 +723,10 @@ after = { vertical_fraction = 0, camera = ["01F9.8000", "01D3.C000"], seen = ["0
 # skidding, she faces right and goes left: the view moves left onto its aim; rising, the move down passes the room's bottom, its last row short, and the view backs up onto the last row's top edge
 id = "C-skid-rising-down-to-bottom"
 source = "constructed"
-entries = ["LeadingHer", "FollowingHer", "RoomEdges", "ShortScreens", "AimingHeight", "Remembering"]
+entries = ["LeadingHer", "FollowingHer", "RoomEdges", "ShortScreens", "AimingHeight", "Remembering", "GoingBackwards"]
 room = { screens = ["SOO", "SSC"], heights = [104, 150] }
 before = { camera = ["00F3.0000", "0100.1800"], seen = ["0193.2400", "019F.27FF"] }
-samus = { position = ["0192.E400", "019A.B7FF"], facing = "Right", backwards = "Skid", rising = true }
+samus = { position = ["0192.E400", "019A.B7FF"], facing = "Right", skid = true, rising = true }
 after = { vertical_fraction = 28672, camera = ["00F2.0000", "0100.0000"], seen = ["0192.E400", "019A.B7FF"] }
 [[vector]]
 # rising, the view moves up onto its aim into a closed screen and is pushed back to its edge; across it moves right into a screen it may show
@@ -749,46 +759,46 @@ after = { vertical_fraction = 0, camera = ["0100.1000", "0000.1400"], seen = ["0
 # skidding, she faces right and goes left: the view moves left into a closed screen and is pushed back onto its edge
 id = "C-skid-left-to-closed-edge"
 source = "constructed"
-entries = ["LeadingHer", "ClosedScreens", "FollowingHer", "Settling", "Remembering"]
+entries = ["LeadingHer", "ClosedScreens", "FollowingHer", "Settling", "Remembering", "GoingBackwards"]
 room = { screens = ["COO", "COC", "CCO"], heights = [104, 150] }
 before = { camera = ["0100.8000", "0000.6800"], seen = ["019B.8000", "0053.FFFF"] }
-samus = { position = ["019C.0000", "0053.FFFF"], facing = "Right", backwards = "Skid" }
+samus = { position = ["019C.0000", "0053.FFFF"], facing = "Right", skid = true }
 after = { vertical_fraction = 0, camera = ["0100.0000", "0000.6800"], seen = ["019C.0000", "0053.FFFF"] }
 [[vector]]
 # moonwalking, she faces left and goes right: the view moves right towards a closed screen and is pushed back onto its edge, its subpixel kept
 id = "C-moonwalk-right-to-closed-edge"
 source = "constructed"
-entries = ["LeadingHer", "FollowingHer", "ClosedScreens", "Settling", "Remembering"]
+entries = ["LeadingHer", "FollowingHer", "ClosedScreens", "Settling", "Remembering", "GoingBackwards"]
 room = { screens = ["OSO", "SSC"], heights = [104, 150] }
 before = { camera = ["0100.FFFF", "0100.5400"], seen = ["01DB.3FFF", "0183.FFFF"] }
-samus = { position = ["01DA.BFFF", "0183.FFFF"], facing = "Left", backwards = "Moonwalk" }
+samus = { position = ["01DA.BFFF", "0183.FFFF"], facing = "Left", moonwalk = true }
 after = { vertical_fraction = 0, camera = ["0100.7FFF", "0100.5400"], seen = ["01DA.BFFF", "0183.FFFF"] }
 [[vector]]
 # moonwalking, she faces left and goes right, but her aim is left of the view: it moves left onto the aim
 id = "C-moonwalk-left-to-aim"
 source = "constructed"
-entries = ["LeadingHer", "FollowingHer", "Settling", "Remembering"]
+entries = ["LeadingHer", "FollowingHer", "Settling", "Remembering", "GoingBackwards"]
 room = { screens = ["SSCO", "OOOC"], heights = [128, 150] }
 before = { camera = ["01AC.2000", "0101.7400"], seen = ["020C.7FFF", "017B.FFFF"] }
-samus = { position = ["020B.FFFF", "017B.FFFF"], facing = "Left", backwards = "Moonwalk" }
+samus = { position = ["020B.FFFF", "017B.FFFF"], facing = "Left", moonwalk = true }
 after = { vertical_fraction = 0, camera = ["01AB.0000", "0101.7400"], seen = ["020B.FFFF", "017B.FFFF"] }
 [[vector]]
 # a knockback while she faces right: the lead turns round, aiming as when she faces left, and the view moves left
 id = "C-knockback-left"
 source = "constructed"
-entries = ["LeadingHer", "FollowingHer", "Settling", "Remembering"]
+entries = ["LeadingHer", "FollowingHer", "Settling", "Remembering", "GoingBackwards"]
 room = { screens = ["OSS"], heights = [104, 150] }
 before = { camera = ["0200.6000", "0000.E000"], seen = ["026F.5FFF", "00A1.FFFF"] }
-samus = { position = ["0273.9FFF", "00A1.FFFF"], facing = "Right", backwards = "Knockback", rising = true }
-after = { vertical_fraction = 0, camera = ["01FB.2000", "0000.E000"], seen = ["0273.9FFF", "00A1.FFFF"] }
+samus = { position = ["0273.9FFF", "00A1.FFFF"], facing = "Right", push = true, rising = true }
+after = { vertical_fraction = 0, camera = ["01FB.2000", "0000.E000"], seen = ["0273.9FFF", "00A1.FFFF"] , last = { backwards = true, rising = true } }
 [[vector]]
 # a knockback while she faces left, rising: across the lead turns round and the view moves right; down the move, from a short screen with a closed one below, is pushed back onto the short screen's top edge
 id = "C-knockback-rising-down-closed"
 source = "constructed"
-entries = ["LeadingHer", "FollowingHer", "ClosedScreens", "ShortScreens", "AimingHeight", "Remembering"]
+entries = ["LeadingHer", "FollowingHer", "ClosedScreens", "ShortScreens", "AimingHeight", "Remembering", "GoingBackwards"]
 room = { screens = ["COS", "OSC"], heights = [128, 150] }
 before = { camera = ["01B1.4000", "0000.5000"], seen = ["024E.8FFF", "00A1.FFFF"] }
-samus = { position = ["024F.4FFF", "009C.FFFF"], facing = "Left", backwards = "Knockback", rising = true }
+samus = { position = ["024F.4FFF", "009C.FFFF"], facing = "Left", push = true, rising = true }
 after = { vertical_fraction = 0, camera = ["01B3.0000", "0000.5000"], seen = ["024F.4FFF", "009C.FFFF"] }
 [[vector]]
 # the view moves right onto the edge of the screen after the row's last column, closed, and is held there; the move down passes the room's bottom, its last row short, and is brought back to that last row's top edge
@@ -848,28 +858,28 @@ after = { vertical_fraction = 0, camera = ["01DB.0D00", "01FF.0000"], seen = ["0
 # her backward leap, the push over, facing right and travelling left: she goes backwards, so the view aims 160 px left of her, which is its own x, and stays on its aim, subpixel included; down the move passes the room's bottom, a short row, and backs up onto it
 id = "C-leap-on-aim"
 source = "constructed"
-entries = ["LeadingHer", "FollowingHer", "RoomEdges", "ShortScreens", "Remembering"]
+entries = ["LeadingHer", "FollowingHer", "RoomEdges", "ShortScreens", "Remembering", "GoingBackwards"]
 room = { screens = ["OOO", "OOS"], heights = [104, 150] }
 before = { camera = ["0200.0000", "0100.0C00"], seen = ["02A6.2000", "019D.BBFF"] }
-samus = { position = ["02A0.6000", "019E.63FF"], facing = "Right", backwards = "Knockback" }
+samus = { position = ["02A0.6000", "019E.63FF"], facing = "Right", leap = true }
 after = { vertical_fraction = 43008, camera = ["0200.0000", "0100.B400"], seen = ["02A0.6000", "019E.63FF"] }
 [[vector]]
 # her backward leap, the push over: going backwards, her aim is left of the room and the view moves left past the room's left edge, which stops it on 0 with its subpixel kept
 id = "C-leap-left-edge-keeps-subpixel"
 source = "constructed"
-entries = ["LeadingHer", "FollowingHer", "RoomEdges", "ShortScreens", "Remembering"]
+entries = ["LeadingHer", "FollowingHer", "RoomEdges", "ShortScreens", "Remembering", "GoingBackwards"]
 room = { screens = ["OO", "SS"], heights = [104, 150] }
 before = { camera = ["0000.0000", "0100.7800"], seen = ["009B.6000", "019F.27FF"] }
-samus = { position = ["0095.A000", "01A0.07FF"], facing = "Right", backwards = "Knockback" }
+samus = { position = ["0095.A000", "01A0.07FF"], facing = "Right", leap = true }
 after = { vertical_fraction = 57344, camera = ["0000.4000", "0100.5800"], seen = ["0095.A000", "01A0.07FF"] }
 [[vector]]
 # her backward leap, the push over: the view moves right past the room's right edge, which stops it there with its subpixel kept; down she is still and it holds on the room's bottom
 id = "C-right-edge-keeps-subpixel"
 source = "constructed"
-entries = ["LeadingHer", "FollowingHer", "RoomEdges", "Settling", "ShortScreens", "Remembering"]
+entries = ["LeadingHer", "FollowingHer", "RoomEdges", "Settling", "ShortScreens", "Remembering", "GoingBackwards"]
 room = { screens = ["OOO", "OOS"], heights = [104, 150] }
 before = { camera = ["0200.C000", "0100.9C00"], seen = ["02C6.6000", "019C.17FF"] }
-samus = { position = ["02C0.A000", "019C.17FF"], facing = "Right", backwards = "Knockback" }
+samus = { position = ["02C0.A000", "019C.17FF"], facing = "Right", leap = true }
 after = { vertical_fraction = 0, camera = ["0200.8000", "0100.9C00"], seen = ["02C0.A000", "019C.17FF"] }
 [[vector]]
 # she rises 1 px inside the room's top screen: the view moves up past the room's top, which stops it on 0 with its subpixel kept; across she is still and it holds
@@ -929,6 +939,87 @@ samus = { position = ["0080.0000", "00FA.0000"], facing = "Right" }
 after = { vertical_fraction = 0, camera = ["0000.0000", "0117.0000"], seen = ["0080.0000", "00FA.0000"] }
 rules = { margin = 23 }
 
+[[vector]]
+# in her backward leap she skids too: the skid turns the leap's way round again, so she goes forwards and the view aims 96 px left of her, the way she faces; C-knockback-left's frame
+id = "C-leap-skid"
+source = "constructed"
+entries = ["GoingBackwards", "LeadingHer", "FollowingHer", "Settling", "Remembering"]
+room = { screens = ["OSS"], heights = [104, 150] }
+before = { camera = ["0200.6000", "0000.E000"], seen = ["026F.5FFF", "00A1.FFFF"] }
+samus = { position = ["0273.9FFF", "00A1.FFFF"], facing = "Right", leap = true, skid = true, rising = true }
+after = { vertical_fraction = 0, camera = ["0200.A000", "0000.E000"], seen = ["0273.9FFF", "00A1.FFFF"] }
+[[vector]]
+# a push moves her and she skids: the two count as one, she goes backwards as for either; C-knockback-left's frame
+id = "C-push-skid"
+source = "constructed"
+entries = ["GoingBackwards", "LeadingHer", "FollowingHer", "Settling", "Remembering"]
+room = { screens = ["OSS"], heights = [104, 150] }
+before = { camera = ["0200.6000", "0000.E000"], seen = ["026F.5FFF", "00A1.FFFF"] }
+samus = { position = ["0273.9FFF", "00A1.FFFF"], facing = "Right", push = true, skid = true, rising = true }
+after = { vertical_fraction = 0, camera = ["01FB.2000", "0000.E000"], seen = ["0273.9FFF", "00A1.FFFF"] }
+[[vector]]
+# in her backward leap a push moves her and she skids: one turn for the two, one for the leap, so she goes forwards; C-knockback-left's frame
+id = "C-leap-push-skid"
+source = "constructed"
+entries = ["GoingBackwards", "LeadingHer", "FollowingHer", "Settling", "Remembering"]
+room = { screens = ["OSS"], heights = [104, 150] }
+before = { camera = ["0200.6000", "0000.E000"], seen = ["026F.5FFF", "00A1.FFFF"] }
+samus = { position = ["0273.9FFF", "00A1.FFFF"], facing = "Right", leap = true, push = true, skid = true, rising = true }
+after = { vertical_fraction = 0, camera = ["0200.A000", "0000.E000"], seen = ["0273.9FFF", "00A1.FFFF"] }
+[[vector]]
+# the elevator carries her down while her motion doesn't run, her last frame of motion standing: the rise and the skid given aren't read, so the view aims 104 px above her, not 150, and 96 px left of her, the way she faces; C-skid-rising-down-to-bottom's frame
+id = "C-held-carried-down"
+source = "constructed"
+entries = ["HeldFrames", "LeadingHer", "FollowingHer", "AimingHeight", "RoomEdges", "ShortScreens", "Remembering"]
+room = { screens = ["SOO", "SSC"], heights = [104, 150] }
+before = { camera = ["00F3.0000", "0100.1800"], seen = ["0193.2400", "019F.27FF"] }
+samus = { position = ["0192.E400", "019A.B7FF"], facing = "Right", skid = true, rising = true, held = true }
+after = { vertical_fraction = 28672, camera = ["00F4.4000", "0100.8800"], seen = ["0192.E400", "019A.B7FF"] , last = { backwards = false, rising = false } }
+[[vector]]
+# carried left while her motion doesn't run, a placement and a push read: neither counts, so the view follows from where it last saw her and aims the way she faces; C-knockback-left's frame
+id = "C-held-carried-left"
+source = "constructed"
+entries = ["HeldFrames", "LeadingHer", "FollowingHer", "Settling", "Remembering"]
+room = { screens = ["OSS"], heights = [104, 150] }
+before = { camera = ["0200.6000", "0000.E000"], seen = ["026F.5FFF", "00A1.FFFF"] }
+samus = { position = ["0273.9FFF", "00A1.FFFF"], facing = "Right", push = true, placed = 160, held = true }
+after = { vertical_fraction = 0, camera = ["0200.A000", "0000.E000"], seen = ["0273.9FFF", "00A1.FFFF"] , last = { backwards = false, rising = false } }
+[[vector]]
+# held and still, the rise read: she didn't move, so the view settles as on any still frame; C-down-within-margin's room
+id = "C-held-still"
+source = "constructed"
+entries = ["HeldFrames", "Settling", "Remembering"]
+room = { screens = ["OOCS", "OCCO", "OCCC"], heights = [104, 150] }
+before = { camera = ["0100.C000", "0000.0000"], seen = ["0180.1000", "0069.0000"] }
+samus = { position = ["0180.1000", "0069.0000"], facing = "Screen", rising = true, held = true }
+after = { vertical_fraction = 0, camera = ["0100.C000", "0000.0000"], seen = ["0180.1000", "0069.0000"] , last = { backwards = false, rising = false } }
+[[vector]]
+# a frame the elevator carries her down 2 px while her motion doesn't run, facing the screen: the view aims 112 px above her and stops on its aim; across she is still and it holds on its screen's edge, the next screen closed (area-brinstar:100, moved four screens left into an invented room)
+id = "C-held-recorded"
+source = "constructed"
+entries = ["HeldFrames", "AimingHeight", "FollowingHer", "Settling", "Remembering"]
+room = { screens = ["COC", "COC", "SSS"], heights = [112, 160] }
+before = { camera = ["0100.C000", "0026.0000"], seen = ["0180.1000", "0096.0000"] }
+samus = { position = ["0180.1000", "0098.0000"], facing = "Screen", held = true }
+after = { vertical_fraction = 0, camera = ["0100.C000", "0028.0000"], seen = ["0180.1000", "0098.0000"] , last = { backwards = false, rising = false } }
+[[vector]]
+# held mid-rise and mid-skid: her last frame of motion read her going backwards and rising, so the view aims as C-skid-rising-down-to-bottom does, though the frame gives neither
+id = "C-held-carried-down-rising"
+source = "constructed"
+entries = ["HeldFrames", "LeadingHer", "FollowingHer", "AimingHeight", "RoomEdges", "ShortScreens", "Remembering"]
+room = { screens = ["SOO", "SSC"], heights = [104, 150] }
+before = { camera = ["00F3.0000", "0100.1800"], seen = ["0193.2400", "019F.27FF"], last = { backwards = true, rising = true } }
+samus = { position = ["0192.E400", "019A.B7FF"], facing = "Right", held = true }
+after = { vertical_fraction = 28672, camera = ["00F2.0000", "0100.0000"], seen = ["0192.E400", "019A.B7FF"], last = { backwards = true, rising = true } }
+[[vector]]
+# the first frame her motion runs after a hold that kept her going backwards and rising: the frame's own reads count, standing, and are remembered; C-right-onto-edge's frame
+id = "C-held-resumes"
+source = "constructed"
+entries = ["HeldFrames", "LeadingHer", "FollowingHer", "RoomEdges", "Settling", "ShortScreens", "Remembering"]
+room = { screens = ["OC", "CS", "CC"], heights = [104, 150] }
+before = { camera = ["0100.B000", "0100.2400"], seen = ["01AB.9FFF", "0183.FFFF"], last = { backwards = true, rising = true } }
+samus = { position = ["01A3.BFFF", "0183.FFFF"], facing = "Left" }
+after = { vertical_fraction = 0, camera = ["0100.0000", "0100.2400"], seen = ["01A3.BFFF", "0183.FFFF"], last = { backwards = false, rising = false } }
 [[distance_vector]]
 id = "D-up-borrow"
 source = "constructed"
@@ -1100,3 +1191,38 @@ frame = 183
 operation = "Retain"
 before = 0
 after = 0
+
+[[lead_vector]]
+# a room built while a boss's lead stands: the lead is Ahead again
+id = "L-room-built"
+source = "constructed"
+entries = ["TheLeadSetting"]
+before = "Near"
+room_built = true
+after = "Ahead"
+
+[[lead_vector]]
+# a room built with the lead already Ahead: it stays Ahead
+id = "L-room-built-ahead"
+source = "constructed"
+entries = ["TheLeadSetting"]
+before = "Ahead"
+room_built = true
+after = "Ahead"
+
+[[lead_vector]]
+# a boss sets a lead: it holds from this frame
+id = "L-boss-sets"
+source = "constructed"
+entries = ["TheLeadSetting"]
+before = "Ahead"
+lead_set = "KeepRight"
+after = "KeepRight"
+
+[[lead_vector]]
+# a frame with neither: the lead a boss set stays
+id = "L-stays"
+source = "constructed"
+entries = ["TheLeadSetting"]
+before = "KeepLeft"
+after = "KeepLeft"

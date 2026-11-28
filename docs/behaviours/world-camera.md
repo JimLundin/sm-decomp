@@ -20,9 +20,18 @@ at, if any (where pose fit or a change of shape placed her), the skid, her facin
 rise's start until it ends, a rise at 0 and the frame that spends the rise included. Her vertical
 speed can't stand in for it: at a rise at 0 it is 0, and on the frame that spends the rise it
 already points down, yet both aim the camera as a rise does (C-rise-at-0, C-rise-spent). While a knockback's push moves her, `rising` is the
-push's (§5). Going backwards reads two more things samus-movement holds (its §12): the push
-under way (`Push`) and her backward leap (`Leaping`), which keeps her facing while she travels
-against it; §1.3 says how.
+push's (§5). Going backwards is the camera's to work out (`GoingBackwards`) from four things
+samus-movement gives: the skid (its output), the moonwalk (her pose), the push under way (`Push`,
+its §12) and her backward leap (`Leaping`), which keeps her facing while she travels against it.
+
+**What it reads from the room's loading and the doors.** That a room is built (the doors'
+`BuildRoom`): the lead setting goes back to `Ahead` (`TheLeadSetting`). On a frame her motion
+doesn't run, that it doesn't (`HeldFrames`).
+
+**The old code it replaces.** Game's working out of going backwards
+(`crates/game/src/production/camera_semantic.rs`, `backwards`), its reads of her while the pad or
+the elevator holds her (`crates/game/src/production/played/camera.rs`, `seen`), and the lead it
+sets back to `Ahead` as it builds a room (`crates/game/src/production/room_loading.rs`, `built`).
 
 **Not in this spec** (each an input where it feeds us, §1.3; §5 names who supplies each): a door's
 passage, which places the view in the next room; the cells that open and close screens as she
@@ -43,6 +52,8 @@ screens, each 256 px square; the view is 256 px across.
 | camera position | x, y: `P.S`; the view's top-left corner in the room | where the room is drawn on the screen | every entry; output |
 | retained height fraction | `VerticalFraction`, subpixel count 0 to 65535; 65536 per pixel | the leftward drift inherited by her next shot | `RememberedHeightFraction`; output to weapons-projectiles |
 | where it last saw her | x, y: `P.S` | the view's next move: its speed and whether she moved are measured from here | `FollowingHer`, `Remembering`, `RememberedHeightFraction` |
+| how it last read her | going backwards and rising, two `bool`s: as the camera read them on the last frame her motion ran | where the view aims on a frame her motion doesn't run | `HeldFrames`; through it `LeadingHer`, `AimingHeight` |
+| the lead setting | `LeadSetting`: `Ahead`, `KeepLeft`, `KeepRight`, `Near` (listed alphabetically; the order means nothing) | how far ahead of her the view looks | `LeadingHer`, `TheLeadSetting` |
 
 In §2's formulas, on one axis: `c` is the camera's position, `s` hers and `e` where it last saw
 her, all `P.S`, and `sx`, `ex`, `sy`, `ey` the pixel parts of hers and the seen one on each axis.
@@ -50,7 +61,8 @@ her, all `P.S`, and `sx`, `ex`, `sy`, `ey` the pixel parts of hers and the seen 
 
 ### 1.2 What it remembers
 
-The three quantities above persist. The retained fraction starts at zero when Samus is freshly
+The five quantities above persist; the lead setting is `Ahead` at the start of play, and how
+it last read her is neither going backwards nor rising. The retained fraction starts at zero when Samus is freshly
 initialised. A caller can set and read every allowed fraction, including when restoring a saved
 state. Placing the view or replacing its remembered centre does not itself initialise the
 fraction. Each ordinary following frame replaces it; a frame without ordinary following keeps
@@ -63,11 +75,16 @@ it. How callers select such a frame belongs to their domains (§5).
 | her position | x, y: `P.S`, after everything that moved her this frame | `FollowingHer`, `LeadingHer`, `AimingHeight`, `Remembering`, `RememberedHeightFraction` |
 | the y a placement put her at, if any | `PlacementY`, a pixel coordinate from 0 to 65535, or none: where pose fit or a change of shape placed her this frame (her motion's output); none on a frame nothing placed her, and then the camera follows her from where it last saw her | `Remembering`, `RememberedHeightFraction` |
 | her facing | `Left`, `Right`, `Screen` (facing the player; leads as `Right`) | `LeadingHer` |
-| going backwards | `bool`: she skids (her motion's output) or moonwalks (her pose); or exactly one of two holds: a knockback's push moves her (samus-movement's push under way, its §12), or she is in her backward leap (her motion's `Leaping`, which travels against her facing). So in the leap she goes backwards once the push is over, and not while it still moves her (`LeadingHer`). The vectors name which | `LeadingHer` |
+| she skids | `bool` (her motion's output) | `GoingBackwards` |
+| she moonwalks | `bool` (her pose) | `GoingBackwards` |
+| a push moves her | `bool`: a knockback's push is under way (samus-movement's `Push`, its §12) | `GoingBackwards` |
+| she is in her backward leap | `bool` (her motion's `Leaping`, which travels against her facing) | `GoingBackwards` |
 | rising | `bool`: she is rising, from the rise's start until it ends, a rise at 0 and the frame that spends the rise included: samus-movement's output (`RisingAndFalling`), or the knockback's while one moves her (§5) | `AimingHeight` |
 | the room's screens | a grid of the shared `ScreenKind` (`types`, the kind the blocks' scroll cells write), so many screens across (`w`) and down (`h`), and the run of screens the room's loading left after its last screen (`BelowTheRoom`) | `ClosedScreens`, `ShortScreens`, `Settling`, `RoomEdges`, `ScreensRunOn` |
 | the aim heights | the room's two distances in px: while she isn't rising, and while she rises | `AimingHeight` |
-| lead setting | `Ahead`, `KeepLeft`, `KeepRight`, `Near` (listed alphabetically; the order means nothing); `Ahead` unless a boss sets another | `LeadingHer` |
+| a room built | on a frame the room's loading builds a room (the doors' `BuildRoom`) | `TheLeadSetting` |
+| a lead set | a `LeadSetting`, on a frame a boss sets one (the enemies'), or none | `TheLeadSetting` |
+| her motion runs | `bool`: false on a frame nothing of her motion runs, the pad or the elevator holding her; on such a frame the skid, the moonwalk, the push, the leap and the rise above aren't read | `HeldFrames` |
 | time stopped | `bool` | `TimeStopped` |
 
 **Screen kinds**, listed alphabetically (the order means nothing):
@@ -84,6 +101,11 @@ of the three: in the run past a room's own screens (`BelowTheRoom`), and in a ro
 screens is shorter than the room, whose last screens are then read from whatever follows the list
 (docs/LEGACY.md). The camera tells only `Closed` and `Short` from the rest, at every screen it
 reads, so such a screen is `Open` to it, and it reaches the camera as `Open`.
+
+**Each scroll area's kind.** The room's content names each screen's scroll area red, blue or
+green. A red screen is `Closed`, a blue one
+`Short`, and a green one, or one of any other value, `Open`. The room's loading supplies the
+screens as these kinds; the camera reads only the kinds.
 
 **Which screens it looks at** (`ClosedScreens`): across, the row that holds the point 128 px below
 the view's top edge; down, the column that holds the point 128 px right of its left edge. On an
@@ -151,7 +173,8 @@ of the room is in a column past the row's last (`ScreensRunOn`).
   she faces right and 160 when she faces left (she is 96 px from the edge behind her); `KeepLeft`
   32 either way; `KeepRight` 224 either way; `Near` 64 when she faces right and 80 when she faces
   left. `lr` is the setting's lead when she faces right, `ll` when she faces left.
-- switch: **Parameter**, the leads of each setting (params); the setting itself is an input.
+- switch: **Parameter**, the leads of each setting (params); the setting itself is
+  `TheLeadSetting`'s.
 - She faces right or the screen, going forwards, or she faces left, going backwards → the aim across
   is `sx − lr` [C-left-edge-keeps-subpixel, C-rise-up-to-closed-edge,
   C-moonwalk-right-to-closed-edge, C-knockback-rising-down-closed, C-moonwalk-left-to-aim,
@@ -171,6 +194,66 @@ of the room is in a column past the row's last (`ScreensRunOn`).
   after the push, C-leap-on-aim and C-leap-left-edge-keeps-subpixel the twins of recorded frames);
   constructed (`Near`, `KeepLeft`, `KeepRight`, facing the screen, C-leap-in-push, and `Ahead` in
   the vectors that move across).
+
+### GoingBackwards
+- kind: mechanic.
+- summary: she goes backwards, travelling against her facing, while she skids, moonwalks or a
+  push moves her; in her backward leap each of those turns it round again.
+- params: none.
+- switch: none.
+- Out of her backward leap, she skids, moonwalks, or a push moves her → she goes backwards
+  [C-skid-rising-down-to-bottom, C-skid-left-to-closed-edge, C-moonwalk-right-to-closed-edge,
+  C-moonwalk-left-to-aim, C-knockback-left, C-knockback-rising-down-closed]
+- Out of her backward leap, none of the three → she goes forwards [C-right-onto-edge,
+  C-lead-near-right]
+- In her backward leap, none of the three → she goes backwards: the leap travels against her
+  facing [C-leap-on-aim, C-leap-left-edge-keeps-subpixel, C-right-edge-keeps-subpixel]
+- In her backward leap, a push moves her, she skids or she moonwalks → she goes forwards
+  [C-leap-in-push, C-leap-skid, C-leap-push-skid]
+- So two or three of the skid, the moonwalk and the push together count as one
+  (C-push-skid, C-leap-push-skid): only the leap turns the way she travels round a second time.
+- checked: oracle (the skid, the moonwalk, the push, and the leap in and after its push, every
+  harness case that moves across: C-leap-on-aim and C-leap-left-edge-keeps-subpixel are the twins
+  of recorded frames); constructed (C-leap-skid, C-push-skid, C-leap-push-skid: no record skids
+  or moonwalks while a push moves her or in her leap).
+
+### TheLeadSetting
+- kind: mechanic.
+- summary: the lead setting is `Ahead` in every room until a boss sets another; building a room
+  sets it back.
+- params: none.
+- switch: none.
+- A frame a room is built → the lead setting is `Ahead`, whatever it was [L-room-built,
+  L-room-built-ahead]
+- A frame a boss sets a lead → the lead setting is that one [L-boss-sets]
+- Any other frame → it stays [L-stays]
+- So a boss's lead lasts until the next room is built: the passage out of its room puts the
+  lead back to `Ahead`.
+- checked: constructed. No cached row meets a boss that sets a lead, so the setting is `Ahead`
+  at every recorded frame.
+
+### HeldFrames
+- kind: mechanic.
+- summary: on a frame her motion doesn't run, the camera reads her going backwards and rising as
+  her motion last left them, and nothing placed her.
+- params: none.
+- switch: none.
+- A frame her motion runs → the camera reads going backwards (`GoingBackwards`) and rising from
+  the frame's inputs, and remembers them as how it last read her [C-knockback-left, C-held-resumes]
+- A frame her motion doesn't run (the pad or the elevator holds her) → it reads her position and
+  facing as they stand, no placement, and going backwards and rising as it last read her; what
+  it last read stays [C-held-carried-down, C-held-carried-down-rising, C-held-carried-left,
+  C-held-still, C-held-recorded]
+- So a hold that catches her mid-rise or mid-push keeps the view aiming as it did on her last
+  frame of motion (C-held-carried-down-rising against C-skid-rising-down-to-bottom), and a hold
+  that starts with her standing aims as at a standing Samus (C-held-carried-down,
+  C-held-recorded).
+- So with nothing placed she is followed from where it last saw her, and that becomes her
+  position, as on any frame (`Remembering`).
+- checked: oracle (1,720 frames of play over 7 cached rows in which her motion doesn't run: on
+  each her rise, push and skid, how she moves and the pose she holds stand as the frame before
+  left them, standing values in every hold the records hold; C-held-recorded is one of them moved into an invented
+  room); constructed (a hold mid-rise and mid-skid, and the first frame after a hold).
 
 ### AimingHeight
 - kind: mechanic and parameter.
@@ -494,6 +577,8 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
 - Where it last saw her becomes her position after both axes, so a frame's two speeds are both
   measured from the last frame's.
 - A placement (the y it put her at) replaces where it last saw her down before the camera follows.
+- Building a room sets the lead back before the next frame the camera follows, so the first
+  frame in a room aims with `Ahead`.
 - On an axis, the aim's stop comes first; the room's edges and closed screens then measure from
   where it stopped (except the reads of `DownwardLooksAhead`).
 
@@ -513,7 +598,11 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
 - **The knockback (samus-movement's, its §12):** while its push moves her, it supplies `rising`;
   its push under way (`Push`) and her backward leap (`Leaping`, her facing kept) supply going
   backwards as §1.3 says.
-- **The enemies:** a boss changes the lead setting; Kraid's room keeps her on its first screen.
+- **The enemies:** a boss sets the lead setting (`TheLeadSetting` reads it); Kraid's room keeps
+  her on its first screen.
+- **The room's loading and the doors:** the frame a room is built (`TheLeadSetting`); the
+  screens it supplies, each scroll area's kind among the three (§1.3, Screen kinds).
+- **The pad and the elevator:** the frames her motion doesn't run (`HeldFrames`).
 - **The room rules that move the view after it follows** (the room's own code): one room holds the
   view above a floor, one scrolls it right, one shakes it, and one waits for it.
 
