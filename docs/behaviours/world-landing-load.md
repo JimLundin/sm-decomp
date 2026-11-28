@@ -48,7 +48,6 @@ can save and restore it.
 | first and second prepared map cells | the first 1,024 cells of each: tile (content identity), colour row 0 to 7, priority `Front` or `Behind`, unflipped | later work (the first map: the tilemap upload), output |
 | display settings, live and waiting for the next publication | blank, brightness 0 to 15, mode, BG3 priority, tile size, object sizes in px, primary and secondary layers, windows, colour blending, interlace, mosaic block size 0 to 15 and its layers | output |
 | live colour backdrop and queued colour writes | 5-bit red, green and blue; the queued writes as requested | output |
-| refused receipts | count | none |
 
 ## Entries
 
