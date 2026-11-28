@@ -274,7 +274,7 @@ def gate(base: str) -> int:
         rust, deny, sys.executable, f"{rust}:{os.environ.get('PATH', '')}"
     )
     found = changed(base)
-    planned = checks(tools, found)
+    planned = checks(tools, found, base)
     with ThreadPoolExecutor(max_workers=len(planned)) as pool:
         ran = in_order(FrozenList(pool.map(run_check, planned)), prereview)
     lines = results(ran, found, base, deny=deny is not None)
