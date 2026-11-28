@@ -1212,3 +1212,30 @@ targets = [
   { role = "navigation", path = "crates/verify/src/replay/landing_site.rs" },
   { role = "navigation", path = "crates/clean/world_landing_load/src/catalogue.rs" },
 ]
+
+[[rule]]
+id = "world-palette-effects/AfterTheLastSample"
+targets = [
+  { role = "model", path = "crates/clean/world_palette_effects/src/advance.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/zebes.rs" },
+  { role = "navigation", path = "crates/clean/world_palette_effects/src/catalogue.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/colour_effects.rs" },
+]
+
+[[rule]]
+id = "world-palette-effects/EffectStarts"
+targets = [
+  { role = "model", path = "crates/clean/world_palette_effects/src/requests.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/zebes.rs" },
+  { role = "navigation", path = "crates/clean/world_palette_effects/src/catalogue.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/colour_effects.rs" },
+]
+
+[[rule]]
+id = "world-palette-effects/SampleShows"
+targets = [
+  { role = "model", path = "crates/clean/world_palette_effects/src/advance.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/zebes.rs" },
+  { role = "navigation", path = "crates/clean/world_palette_effects/src/catalogue.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/colour_effects.rs" },
+]

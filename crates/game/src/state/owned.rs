@@ -83,6 +83,14 @@ impl Pinned for DiscoveryPin {
     const SHAPE: u64 = 0x8358_6614_AD5D_8D3A;
 }
 
+/// The colour effects' places.
+pub struct ColourEffectsPin;
+impl Pinned for ColourEffectsPin {
+    type State = types::colour_effects::ColourEffectsState;
+    const NAME: &'static str = "world-palette-effects";
+    const SHAPE: u64 = 0xBA34_D364_5DE6_12CA;
+}
+
 /// One writable owner for every selected model quantity.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OwnedState {

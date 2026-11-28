@@ -1578,11 +1578,35 @@ name = "zebes-skips-finished-setup"
 rule = "screens-zebes/GunshipAppears"
 responsibility = "played"
 file = "crates/game/src/production/played/zebes.rs"
-before = "let scene = screens_zebes::step(&mut self.scene.0, &content.scene, rules, subtitles, cut);"
-after = "let scene = screens_zebes::step(&mut self.scene.0, &content.scene, rules, subtitles, FrameAdvance::BorrowedLag);"
+before = '''
+            subtitles,
+            cut,
+        );'''
+after = '''
+            subtitles,
+            FrameAdvance::BorrowedLag,
+        );'''
 case = "played chain-any-0011-DF45 239 2124"
 
 
+
+[[fault]]
+name = "colour-effects-setup-keeps-running-effects"
+rule = "world-palette-effects/EffectStarts"
+responsibility = "colour-effects"
+file = "crates/game/src/production/played/zebes.rs"
+before = "vec![Request::StopAll, Request::Start(accent)]"
+after = "vec![Request::Start(accent)]"
+case = "colour-effects/flight-to-zebes"
+
+[[fault]]
+name = "colour-effects-lag-cut-advances"
+rule = "world-palette-effects/SampleShows"
+responsibility = "colour-effects"
+file = "crates/game/src/production/played/zebes.rs"
+before = "let frames = u8::from(cut == FrameAdvance::Finished);"
+after = "let frames = 1;"
+case = "colour-effects/flight-to-zebes"
 
 [[fault]]
 name = "zebes-rear-map-omitted"

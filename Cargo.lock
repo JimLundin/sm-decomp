@@ -132,6 +132,7 @@ dependencies = [
  "world_doors",
  "world_intro_rooms",
  "world_landing_load",
+ "world_palette_effects",
  "world_quake",
  "world_shaft_entry",
 ]

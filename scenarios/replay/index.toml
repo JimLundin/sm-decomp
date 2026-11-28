@@ -1760,6 +1760,29 @@ operation = "flyby-boundaries"
 claim = "Only the seed supplies initial display memory. Production supplies the picture, tile and sound effects thereafter."
 
 [[case]]
+id = "colour-effects/flight-to-zebes"
+kind = "scoped"
+row = "chain-any-0011-DF45"
+start = { source = "cache-cut", frame = 1004 }
+end = { cut_inclusive = 2123 }
+rules = ["world-palette-effects/EffectStarts", "world-palette-effects/SampleShows", "world-palette-effects/AfterTheLastSample"]
+profile = "reference"
+responsibilities = ["colour-effects"]
+content = "player-rom-import"
+inputs = "flight-finished-frames"
+expectations = { provider = "pinned-record-cache", fields = ["colour-effects.places"], outputs = ["colour-effects.palette"] }
+checkpoints = true
+limits = ["The seed admits the running navigation light and the palette from the station blackout's record. The flight's scene makes the stop and starts on its own cuts.", "Each cut compares the eight places (effect, samples shown, frames held) and the 256 colours of the palette buffer. Showing the palette is outside this scope."]
+
+[[case.borrowed]]
+operation = "flight-finished-frames"
+claim = "The record's finished-frame count gives each cut its finished frame or none. The movie alone does not determine the lag cuts."
+
+[[case.borrowed]]
+operation = "station-light-at-the-seed"
+claim = "The seed's places are read from the record. The station's explosion scene, which starts the light, is outside this scope."
+
+[[case]]
 id = "landing-site/receiving-prefix"
 kind = "scoped"
 row = "chain-any-0011-DF45"

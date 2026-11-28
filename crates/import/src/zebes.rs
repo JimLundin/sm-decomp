@@ -3,9 +3,10 @@
 use std::num::NonZeroU16;
 
 use data::assets::zebes::{
-    CaptionContent, CaptionHolds, ColourEffectRef, DrawingPages, Effect, PageRefs, PaletteRef,
-    PixelPoint, PlacedPicture, PlanetPictures, Sample, SpriteGraphicsRef, SpritePictureRef,
-    StarField, TileGraphicsRef, TileMapRef, Zebes, ZebesScene,
+    CaptionContent, CaptionHolds, Colour, ColourEffect, ColourEffectRef, ColourSample,
+    DrawingPages, EffectContent, EffectEnd, PageRefs, PaletteRef, PixelPoint, PlacedPicture,
+    PlanetPictures, SampleDuration, SpriteGraphicsRef, SpritePictureRef, StarField,
+    TileGraphicsRef, TileMapRef, Zebes, ZebesScene,
 };
 use data::compression::{DecompressError, decompress};
 use data::rom::{AddressError, Lorom, RomAddress};
@@ -53,9 +54,16 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Fault> {
     let [planet, first, second, third, fourth, english, japanese] = placements.as_slice() else {
         return Err(Fault::Layout);
     };
-    let engine = effect(rom, 1, 0xe1a8, 2, 1, true)?;
-    let bright = effect(rom, 2, 0xe1b0, 8, 3, false)?;
-    let dim = effect(rom, 3, 0xe1b4, 8, 3, false)?;
+    let engine = ColourEffectRef(1);
+    let bright = ColourEffectRef(2);
+    let dim = ColourEffectRef(3);
+    let light = ColourEffectRef(4);
+    let effects = EffectContent::from([
+        (engine, effect(rom, 0xe1a8, 2, 1, EffectEnd::StartsOver)?),
+        (bright, effect(rom, 0xe1b0, 8, 3, EffectEnd::Ends)?),
+        (dim, effect(rom, 0xe1b4, 8, 3, EffectEnd::Ends)?),
+        (light, effect(rom, 0xe1b8, 14, 2, EffectEnd::StartsOver)?),
+    ]);
     let scene = ZebesScene {
         pages: DrawingPages {
             flat: PageRefs {
@@ -91,10 +99,10 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Fault> {
                 full_caption: hold(rom, RomAddress::new(SCENE, 0xccc7))?,
                 fading_caption: hold(rom, RomAddress::new(SCENE, 0xcccd))?,
             },
-            brightening: bright.id,
-            dimming: dim.id,
+            brightening: bright,
+            dimming: dim,
         },
-        engine_accent: engine.id,
+        engine_accent: engine,
     };
     let ship_map = graphics(rom, 0x96, 0xfe69, 0x600)?
         .into_iter()
@@ -113,7 +121,8 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Fault> {
             .into_iter()
             .map(|(placement, map)| (placement.picture, map))
             .collect(),
-        effects: vec![engine, bright, dim],
+        effects,
+        navigation_light: light,
     })
 }
 
@@ -146,46 +155,60 @@ fn picture(
     ))
 }
 
+/// Read one palette effect's list: the colour-index instruction, an optional go-to into a
+/// shared run of samples, `count` samples of `width` colours, then a go-to back to the first
+/// sample (`StartsOver`) or the delete instruction (`Ends`).
 fn effect(
     rom: Lorom<'_>,
-    id: u16,
     definition: u16,
     count: usize,
     width: usize,
-    repeats: bool,
-) -> Result<Effect, Fault> {
+    end: EffectEnd,
+) -> Result<ColourEffect, Fault> {
     let list = word(rom, RomAddress::new(PALETTES, definition.wrapping_add(2)))?;
     let at = RomAddress::new(PALETTES, list);
     let first_word = word(rom, next(at, 2)?)?;
-    let first = usize::from(first_word / 2);
-    if word(rom, at)? != 0xc655 || first_word % 2 != 0 || first.saturating_add(width) > 256 {
+    let first_colour = u8::try_from(first_word / 2).map_err(|_| Fault::Layout)?;
+    if word(rom, at)? != 0xc655
+        || first_word % 2 != 0
+        || usize::from(first_colour).saturating_add(width) > 256
+    {
         return Err(Fault::Layout);
     }
+    let mut start = list.wrapping_add(4);
     let mut cursor = next(at, 4)?;
+    if word(rom, cursor)? == 0xc61e {
+        start = word(rom, next(cursor, 2)?)?;
+        cursor = RomAddress::new(PALETTES, start);
+    }
     let mut samples = Vec::with_capacity(count);
     for _ in 0..count {
-        let frames = hold(rom, cursor)?;
+        let duration = SampleDuration::new(hold(rom, cursor)?.get()).ok_or(Fault::Layout)?;
         let bytes = rom.read(next(cursor, 2)?, width.saturating_mul(2))?;
-        let colours = words(bytes);
+        let colours = words(bytes)
+            .into_iter()
+            .map(|bits| Colour::new(bits).ok_or(Fault::Layout))
+            .collect::<Result<Vec<_>, _>>()?;
         cursor = next(cursor, bytes.len().saturating_add(2))?;
-        if word(rom, cursor)? != 0xc595 || colours.iter().any(|&colour| colour >= 0x8000) {
+        if word(rom, cursor)? != 0xc595 {
             return Err(Fault::Layout);
         }
-        samples.push(Sample { frames, colours });
+        samples.push(ColourSample { duration, colours });
         cursor = next(cursor, 2)?;
     }
-    if repeats {
-        if word(rom, cursor)? != 0xc61e || word(rom, next(cursor, 2)?)? != list.wrapping_add(4) {
-            return Err(Fault::Layout);
+    let ending = match end {
+        EffectEnd::StartsOver => {
+            word(rom, cursor)? == 0xc61e && word(rom, next(cursor, 2)?)? == start
         }
-    } else if word(rom, cursor)? != 0xc5cf {
+        EffectEnd::Ends => word(rom, cursor)? == 0xc5cf,
+    };
+    if !ending {
         return Err(Fault::Layout);
     }
-    Ok(Effect {
-        id: ColourEffectRef(id),
-        first,
+    Ok(ColourEffect {
+        first_colour,
         samples,
-        repeats,
+        end,
     })
 }
 

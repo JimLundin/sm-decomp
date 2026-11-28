@@ -1,7 +1,7 @@
 //! Independent recorded inputs and observations for the played flight to Zebes.
 
 use data::rom::Rom;
-use game::production::played::zebes::{Flow, LoadDestination, Output, State};
+use game::production::played::zebes::{Colours, Flow, LoadDestination, Output, Rules, State};
 use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionFault, ProductionOutputs,
     ProductionRules, ProductionSeed, Unsupported,
@@ -54,10 +54,11 @@ pub(super) fn content(rom: &std::path::Path) -> Result<data::assets::zebes::Zebe
         .map_err(|fault| data_failure(None, &format!("flight content {fault:?}")))
 }
 
-pub(super) fn admit_seed(
+/// The flight's State at a station blackout seed, with its imported content.
+pub(super) fn seed_state(
     rom: &std::path::Path,
     seed: &FrameRecord,
-) -> Result<(Production, ProductionContent, ProductionRules), Outcome> {
+) -> Result<(State, data::assets::zebes::Zebes), Outcome> {
     if !starts(seed)? {
         return Err(data_failure(
             Some(seed.index),
@@ -69,8 +70,7 @@ pub(super) fn admit_seed(
         CERES_START => LoadDestination::CeresStart,
         _ => return Err(data_failure(Some(seed.index), "flight loading context")),
     };
-    let content = ProductionContent::Zebes(Box::new(content(rom)?));
-    let rules = ProductionRules::Zebes(screens_zebes::Rules::REFERENCE);
+    let content = content(rom)?;
     let mut palette = [Colour(0); 256];
     if palette.len() != seed.cgram.len() {
         return Err(data_failure(Some(seed.index), "flight initial palette"));
@@ -100,7 +100,10 @@ pub(super) fn admit_seed(
         word(seed, FINISHED)?,
         super::health_tail::decode(&seed.wram, Some(seed.index))?,
         word(seed, ENERGY_CAPACITY)?,
-        palette,
+        Colours {
+            palette,
+            effects: super::colour_effects::places(&seed.wram, &content)?,
+        },
         oam,
         if word(seed, SUBTITLES)? == 0 {
             SubtitleChoice::EnglishOnly
@@ -109,6 +112,16 @@ pub(super) fn admit_seed(
         },
         destination,
     );
+    Ok((state, content))
+}
+
+pub(super) fn admit_seed(
+    rom: &std::path::Path,
+    seed: &FrameRecord,
+) -> Result<(Production, ProductionContent, ProductionRules), Outcome> {
+    let (state, content) = seed_state(rom, seed)?;
+    let content = ProductionContent::Zebes(Box::new(content));
+    let rules = ProductionRules::Zebes(Rules::REFERENCE);
     let production = Production::admit(
         ProductionSeed::Zebes(Box::new(state)),
         content.clone(),

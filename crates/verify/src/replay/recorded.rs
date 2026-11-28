@@ -117,6 +117,7 @@ enum Context {
         inputs: Arc<super::connected::Inputs>,
     },
     ConnectedObservations(Arc<super::connected::Content>),
+    ColourEffects(Arc<data::assets::zebes::Zebes>),
 }
 
 pub(super) struct Inputs {
@@ -139,6 +140,7 @@ pub(super) enum Actual {
     Connected {
         content: Arc<super::connected::Content>,
     },
+    ColourEffects,
 }
 
 impl PartialEq for Actual {
@@ -150,9 +152,11 @@ impl PartialEq for Actual {
             Self::Connected { content } => {
                 matches!(other, Self::Connected { content: next } if Arc::ptr_eq(content, next))
             }
-            Self::Weapons | Self::ShotDrawing | Self::Camera | Self::Progress => {
-                std::mem::discriminant(self) == std::mem::discriminant(other)
-            }
+            Self::Weapons
+            | Self::ShotDrawing
+            | Self::Camera
+            | Self::Progress
+            | Self::ColourEffects => std::mem::discriminant(self) == std::mem::discriminant(other),
         }
     }
 }
@@ -309,6 +313,23 @@ fn recipe(case: &Case, wram: &[u8], sources: &Sources, cache: &Cache) -> Result<
                 ProductionRules::Appearance(samus_appearance::Rules::VANILLA),
             )
         }
+        [Responsibility::ColourEffects] => {
+            if case.inputs != InputProvider::FlightFinishedFrames {
+                return Err(data_failure(None, "colour effects provider contract"));
+            }
+            let Start::CacheCut { frame } = case.start else {
+                return Err(data_failure(None, "colour effects start"));
+            };
+            let (state, flight) = super::zebes::seed_state(&sources.rom, &record(cache, frame)?)?;
+            let flight = Arc::new(flight);
+            (
+                Context::ColourEffects(flight.clone()),
+                Actual::ColourEffects,
+                ProductionSeed::Zebes(Box::new(state)),
+                ProductionContent::Zebes(Box::new((*flight).clone())),
+                ProductionRules::Zebes(game::production::played::zebes::Rules::REFERENCE),
+            )
+        }
         [Responsibility::Progress] => (
             Context::Progress,
             Actual::Progress,
@@ -393,6 +414,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
                 | Context::Camera
                 | Context::Appearance(_)
                 | Context::Progress
+                | Context::ColourEffects(_)
                 | Context::ConnectedObservations(_)) => recipe,
             },
         })),
@@ -473,6 +495,9 @@ impl Inputs {
                 let input = progress::input(&record(&self.cache, cut)?);
                 production.advance(AdvanceInput::Progress(&input))
             }
+            Context::ColourEffects(_) => production.advance(AdvanceInput::Zebes(
+                super::zebes::cadence(&record(&self.cache, cut)?),
+            )),
         };
         outputs.map_err(|fault| production_failure(cut, fault))
     }
@@ -498,6 +523,9 @@ impl Expected {
             Context::Camera => camera::expected(&current.wram)?,
             Context::Appearance(content) => appearance::expected(&current.wram, content)?,
             Context::Progress => progress::expected(&current.wram)?,
+            Context::ColourEffects(content) => {
+                super::colour_effects::expected(&current.wram, content)?
+            }
         };
         let semantic_count = case.expectations.fields.len();
         Ok(ExpectedCut {
@@ -548,6 +576,9 @@ impl Actual {
             (Self::Progress, OwnedState::Progress(state), ProductionOutputs::Progress) => {
                 Ok(progress::actual(state))
             }
+            (Self::ColourEffects, OwnedState::Zebes(state), ProductionOutputs::Zebes(_)) => {
+                Ok(super::colour_effects::actual(state))
+            }
             _ => Err(data_failure(Some(cut), "recorded actual scope")),
         }
     }
@@ -566,6 +597,9 @@ impl Actual {
                 Ok(appearance::actual(&state.0, content))
             }
             (Self::Progress, OwnedState::Progress(state)) => Ok(progress::actual(state)),
+            (Self::ColourEffects, OwnedState::Zebes(state)) => {
+                Ok(super::colour_effects::actual(state))
+            }
             _ => Err(data_failure(None, "recorded initial scope")),
         }
     }

@@ -147,7 +147,7 @@ pub enum ProductionRules {
     /// The platform receiving loader.
     LandingSite,
     /// The flight scene’s tuning parameters.
-    Zebes(screens_zebes::Rules),
+    Zebes(crate::production::played::zebes::Rules),
     /// Complete parameters for every connected selected owner.
     Connected(Box<super::connected::Rules>),
     /// Scoped current Health rules.
