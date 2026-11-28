@@ -5,7 +5,7 @@ use crate::production::blackout::StandingFrame;
 use crate::production::connected::inputs::Inputs;
 use crate::production::played::{
     Content, Fault, State,
-    ridley_picture::{self, Spans},
+    ridley_picture::Spans,
     room_video::ShaftSprites,
     samus::Her,
     samus_picture::{self, BodyDraws},
@@ -58,8 +58,7 @@ impl State {
                 door: None,
             }
         } else {
-            let picture = ridley_picture::picture(content, enemies, view);
-            self.write_ordinary_sprites(body.as_ref(), picture)?
+            self.write_ordinary_sprites(body.as_ref(), enemies, view, content)?
         };
         self.room_video.prepare_play_hud(hud.0)?;
         Ok(ordinary)

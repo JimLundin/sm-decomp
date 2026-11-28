@@ -1561,7 +1561,7 @@ kind = "scoped"
 row = "chain-any-0006-E0B5"
 start = { source = "cache-cut", frame = 608 }
 end = { cut_inclusive = 702 }
-rules = ["boss-ceres-ridley/FightParts", "boss-ceres-ridley/FightPictureOrder", "game-sprite-budget/WrappingDrawTakesTheNextSlots", "game-sprite-budget/LeftoverSlotsShowNothing"]
+rules = ["boss-ceres-ridley/FightParts", "boss-ceres-ridley/FightPictureOrder", "boss-ceres-ridley/PictureOrder", "boss-ceres-ridley/TailFigures", "boss-ceres-ridley/TopEdgeClip", "boss-ceres-ridley/BodyParts", "boss-ceres-ridley/PartPalettes", "boss-ceres-ridley/DoorWithHim", "game-sprite-budget/WrappingDrawTakesTheNextSlots", "game-sprite-budget/LeftoverSlotsShowNothing"]
 profile = "reference"
 responsibilities = ["ceres"]
 content = "player-rom-import"
@@ -1746,7 +1746,7 @@ kind = "scoped"
 row = "samus-ceres-push"
 start = { source = "cache-cut", frame = 1156 }
 end = { cut_inclusive = 1270 }
-rules = ["boss-ceres-ridley/GetawayPass", "boss-ceres-ridley/GetawayPicture"]
+rules = ["boss-ceres-ridley/GetawayPass", "boss-ceres-ridley/GetawayPicture", "boss-ceres-ridley/ColoursWhere"]
 profile = "reference"
 responsibilities = ["ceres"]
 content = "player-rom-import"
@@ -1891,7 +1891,7 @@ kind = "scoped"
 row = "samus-ceres-push"
 start = { source = "cache-cut", frame = 1270 }
 end = { cut_inclusive = 1611 }
-rules = ["boss-ceres-ridley/WarningArt", "boss-ceres-ridley/WarningHeading", "boss-ceres-ridley/WarningTyping", "boss-ceres-ridley/WarningGlow", "boss-ceres-ridley/WarningEnds"]
+rules = ["boss-ceres-ridley/WarningArt", "boss-ceres-ridley/WarningSchedule", "boss-ceres-ridley/WarningHeading", "boss-ceres-ridley/WarningTyping", "boss-ceres-ridley/WarningGlow", "boss-ceres-ridley/FadeStepsTaken", "boss-ceres-ridley/WarningEnds"]
 profile = "reference"
 responsibilities = ["ceres"]
 content = "player-rom-import"

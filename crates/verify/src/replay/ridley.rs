@@ -170,6 +170,18 @@ pub(super) fn seed(wram: &[u8]) -> Result<Option<CeresRidley>, Outcome> {
     Ok(observed(wram)?.map(|(ridley, _)| ridley))
 }
 
+/// Ridley's enemy framework clock as the record holds it: his frame counter and his shake
+/// timer. Outside his room, a fresh clock.
+pub(super) fn clock(wram: &[u8]) -> Result<enemy_interactions::actor::ActorClock, Outcome> {
+    let Some(slot) = slot(wram)? else {
+        return Ok(enemy_interactions::actor::ActorClock::default());
+    };
+    Ok(enemy_interactions::actor::ActorClock {
+        count: slot_word(wram, slot, source::ENEMY_FRAME_COUNTER)?,
+        shake: slot_word(wram, slot, source::ENEMY_SHAKE_TIMER)?,
+    })
+}
+
 /// Ceres Ridley as the record holds him with what his phase shows, or none outside his room.
 pub(super) fn observed(wram: &[u8]) -> Result<Option<(CeresRidley, Shows)>, Outcome> {
     let Some(slot) = slot(wram)? else {

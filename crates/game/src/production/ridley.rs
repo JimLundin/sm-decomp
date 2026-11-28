@@ -5,21 +5,15 @@
 //! after him. Fetching his room's contents places him.
 
 use boss_ceres_ridley::{
-    BabyColours, BodyColours, Boss, CeresDoor, CeresRidley, EyeColours, FadeSets, FlightTail,
-    GetawayColours, GetawayContent, RidleyContent, RidleyDrawing, TAIL_SEGMENTS,
+    BabyColours, BodyColours, Boss, EyeColours, FadeSets, GetawayColours, GetawayContent,
+    PaletteBank, RidleyColours, RidleyContent,
 };
-use data::assets::actors::{BabyShades, CeresRidleyColours, SpriteRow};
+use data::assets::actors::{BabyShades, CeresRidleyColours};
 use data::assets::art::{Colour, ROW_COLOURS};
 use world_doors::Palette;
 
-/// The screen's first sprite row: the sprite rows follow the eight background rows.
+/// The screen's first palette of pieces: the eight background palettes come first.
 const SPRITE_ROW: usize = 8;
-/// The palette he is drawn in, the doors' in his room.
-const HIS_ROW: SpriteRow = SpriteRow::CERES_DOORS;
-/// The first of his palette's colours his eye's sets cover.
-const EYE_FIRST: usize = 12;
-/// The first colour of a sprite row that shows: colour 0 is transparent.
-const FIRST_SHOWN: usize = 1;
 
 /// A colour of his content or the baby's has more than 15 bits, or one of his fades has no
 /// colour set.
@@ -90,9 +84,9 @@ fn flyby_content(
     })
 }
 
-/// Publish the body colours selected by an active flyby picture.
+/// `GetawayPicture`: the body colours an active flyby picture selects.
 pub(super) fn show_flyby(body: &[types::Colour; 15], palette: &mut Palette) {
-    show_row(palette, 5, FIRST_SHOWN, body);
+    show(RidleyColours::FlybyBody, body, palette);
 }
 
 /// A fade's sets, each colour checked, in the model's terms.
@@ -116,26 +110,26 @@ fn checked<const N: usize>(shades: &[Colour; N]) -> Result<[types::Colour; N], C
     Ok(colours)
 }
 
-/// The screen shows `colours` at once in sprite row `row`, from its colour `from` on.
-fn show(palette: &mut Palette, row: SpriteRow, from: usize, colours: &[types::Colour]) {
-    show_row(
-        palette,
-        SPRITE_ROW.saturating_add(usize::from(row.get())),
-        from,
-        colours,
-    );
-}
-
-fn show_row(palette: &mut Palette, row: usize, from: usize, colours: &[types::Colour]) {
-    if let Some(row) = palette.screen.as_chunks_mut::<ROW_COLOURS>().0.get_mut(row) {
-        for (colour, &shown) in row.iter_mut().skip(from).zip(colours) {
-            *colour = shown;
+/// `ColoursWhere`: the screen shows `colours` at once in each palette the set goes to, from
+/// the span's first colour to its last.
+fn show(which: RidleyColours, colours: &[types::Colour], palette: &mut Palette) {
+    let (rows, _) = palette.screen.as_chunks_mut::<ROW_COLOURS>();
+    for span in which.colours_where() {
+        let bank = match span.bank {
+            PaletteBank::Backgrounds => 0,
+            PaletteBank::Pieces => SPRITE_ROW,
+        };
+        let shown = rows
+            .get_mut(bank.saturating_add(usize::from(span.palette)))
+            .and_then(|row| row.get_mut(usize::from(span.first)..=usize::from(span.last)));
+        for (colour, &set) in shown.into_iter().flatten().zip(colours) {
+            *colour = set;
         }
     }
 }
 
-/// `BabyCries`: the screen shows the baby's colour set in its palette at once, colours 1 to
-/// 15; the colours the fade heads for are left as they are.
+/// `BabyCries`: the screen shows the baby's colour set at once; the colours the fade heads
+/// for are left as they are.
 ///
 /// # Errors
 /// [`ColourFault`] for a content colour past 15 bits, leaving the screen as it was.
@@ -150,66 +144,32 @@ pub fn show_baby(
         BabyColours::Glow3 => &content.glow3,
         BabyColours::Rest => &content.rest,
     };
-    show(palette, SpriteRow::BABY, FIRST_SHOWN, &checked(shades)?);
+    show(RidleyColours::Baby, &checked(shades)?, palette);
     Ok(())
 }
 
-/// `EyeFadesIn`: the screen shows the eye's set at once on colours 12 to 14 of his palette.
+/// `EyeFadesIn`: the screen shows the eye's set at once.
 pub fn show_eye(colours: EyeColours, palette: &mut Palette) {
-    show(palette, HIS_ROW, EYE_FIRST, &colours.0);
+    show(RidleyColours::Eye, &colours.0, palette);
 }
 
-/// `BodyFadesIn`: the screen shows the body's set at once on colours 1 to 11 of his palette
-/// and of his second.
+/// `BodyFadesIn`: the screen shows the body's set at once.
 pub fn show_body(colours: BodyColours, palette: &mut Palette) {
-    for row in [HIS_ROW, SpriteRow::RIDLEY_SECOND] {
-        show(palette, row, FIRST_SHOWN, &colours.0);
-    }
+    show(RidleyColours::Body, &colours.0, palette);
 }
 
-/// Publish one of the three current getaway palettes at the stopped cut.
-pub(super) fn show_getaway(
-    which: boss_ceres_ridley::RidleyColours,
-    colours: GetawayColours,
-    palette: &mut Palette,
-) {
-    use boss_ceres_ridley::RidleyColours;
-    let first = GetawayColours::FIRST_INDEX;
-    match which {
-        RidleyColours::GetawayBody => show_row(palette, 5, first, &colours.background_body),
-        RidleyColours::GetawayWalls => show_row(palette, 2, first, &colours.background_walls),
-        RidleyColours::GetawaySpriteWalls => show(
-            palette,
-            SpriteRow::CERES_DOORS,
-            first,
-            &colours.sprite_walls,
-        ),
-        RidleyColours::Baby | RidleyColours::Eye | RidleyColours::Body => {}
-    }
-}
-
-/// What Ridley's drawing draws: him and the baby, and the door of his room while it is drawn
-/// with him (`DrawnWithRidley`). The model reports the two apart; drawing reads them together.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Drawing {
-    /// His look and the baby's, each at its position.
-    pub ridley: RidleyDrawing,
-    /// The seven in-flight tail places, from base to tip.
-    pub flight_tail: Option<[types::Pair<types::Px>; TAIL_SEGMENTS]>,
-    /// The doors he draws, closed.
-    pub doors: Vec<CeresDoor>,
-}
-
-/// His drawing with the room's doors as they stand.
-#[must_use]
-pub fn drawing(ridley: &CeresRidley, doors: &[CeresDoor]) -> Drawing {
-    Drawing {
-        ridley: ridley.drawing(),
-        flight_tail: ridley.flight_tail.as_ref().map(FlightTail::places),
-        doors: doors
-            .iter()
-            .filter(|door| door.phase.drawn_with_ridley())
-            .copied()
-            .collect(),
-    }
+/// One of the three getaway colour sets at the stopped cut.
+pub(super) fn show_getaway(which: RidleyColours, colours: GetawayColours, palette: &mut Palette) {
+    let set: &[types::Colour] = match which {
+        RidleyColours::GetawayBody => &colours.background_body,
+        RidleyColours::GetawayWalls => &colours.background_walls,
+        RidleyColours::GetawaySpriteWalls => &colours.sprite_walls,
+        RidleyColours::Baby
+        | RidleyColours::Eye
+        | RidleyColours::Body
+        | RidleyColours::FlybyBody => {
+            return;
+        }
+    };
+    show(which, set, palette);
 }

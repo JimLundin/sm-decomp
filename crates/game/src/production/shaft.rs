@@ -8,7 +8,7 @@
 use boss_ceres_ridley::{FadeSteps, Lights, LightsInputs, PadAndCover, Stage};
 use data::assets::actors::BeaconColours;
 use samus_movement::Samus;
-use types::Parts as _;
+use types::passage_fade::PassageFade;
 use world_doors::{Doors, Palette, Passage, Phase};
 
 /// The pad and the cover, gone: no pad holds her and no cover hides the floor.
@@ -24,7 +24,7 @@ pub enum LightsFault {
     Colour,
     /// The beacon's step names a colour set past the content's.
     Set,
-    /// The doors' fade has taken more steps than the lights read.
+    /// The doors' fade is on a frame of work past the passage's fade.
     FadeSteps,
 }
 
@@ -34,8 +34,8 @@ pub fn run_pad(
     samus: &mut Samus,
     rules: &boss_ceres_ridley::Rules,
 ) -> PadAndCover {
-    let step = pad_and_cover.run(samus.position.y.pixel(), rules);
-    samus.position.y = types::fixed(step.her_y, samus.position.y.sub());
+    let step = pad_and_cover.run(samus.position.y, rules);
+    samus.position.y = step.her_y;
     step.pad_and_cover
 }
 
@@ -43,7 +43,7 @@ pub fn run_pad(
 /// began.
 ///
 /// # Errors
-/// [`LightsFault::FadeSteps`] for a fade past the steps the lights read.
+/// [`LightsFault::FadeSteps`] for a fade past the passage's frames of work.
 pub fn lights(
     finished_frames: u16,
     doors: Doors,
@@ -63,26 +63,30 @@ pub(super) fn light_inputs(
 ) -> Result<LightsInputs, LightsFault> {
     Ok(LightsInputs {
         finished_frames,
-        fade_steps_taken: fade_steps_taken(doors).ok_or(LightsFault::FadeSteps)?,
+        fade_steps_taken: FadeSteps::taken(passage_fade(doors)?),
         stage,
     })
 }
 
-/// The fade's steps taken when the enemies run: darkening, the passage takes its step before
-/// them; brightening, after them. Outside a door's fade, none.
-fn fade_steps_taken(doors: Doors) -> Option<FadeSteps> {
-    let steps = match doors {
+/// The passage's fade as world-doors' phase stands when the enemies run; none outside a
+/// door's fade.
+///
+/// # Errors
+/// [`LightsFault::FadeSteps`] for a frame of work past the passage's fade.
+pub(super) fn passage_fade(doors: Doors) -> Result<Option<PassageFade>, LightsFault> {
+    let frame = |t: world_doors::FadeTime| u8::try_from(t.0).map_err(|_| LightsFault::FadeSteps);
+    let fade = match doors {
         Doors::Passing(Passage {
             phase: Phase::Darkening(t),
             ..
-        }) => t.0.checked_add(1)?,
+        }) => PassageFade::darkening(frame(t)?),
         Doors::Passing(Passage {
             phase: Phase::Brightening(t),
             ..
-        }) => t.0,
-        Doors::Play | Doors::Passing(_) => 0,
+        }) => PassageFade::brightening(frame(t)?),
+        Doors::Play | Doors::Passing(_) => return Ok(None),
     };
-    FadeSteps::new(u8::try_from(steps).ok()?)
+    fade.map(Some).ok_or(LightsFault::FadeSteps)
 }
 
 /// The beacon's step sets the screen colours its set names; with none, the screen keeps its
@@ -133,18 +137,24 @@ mod tests {
     }
 
     #[test]
-    fn darkening_counts_the_step_taken_before_the_enemies_and_brightening_does_not() {
-        let taken = |doors| fade_steps_taken(doors).map(FadeSteps::steps);
-        assert_eq!(taken(passing(Phase::Darkening(FadeTime(3)))), Some(4));
-        assert_eq!(taken(passing(Phase::Brightening(FadeTime(3)))), Some(3));
-        assert_eq!(taken(passing(Phase::Quieting { asked: false })), Some(0));
-        assert_eq!(taken(Doors::Play), Some(0));
-        // Past the steps a fade takes, the lights refuse it.
+    fn the_passage_fade_is_the_doors_phase_and_none_outside_a_fade() {
         assert_eq!(
-            taken(passing(Phase::Darkening(FadeTime(u16::from(
-                FadeSteps::MOST
-            ))))),
-            None
+            passage_fade(passing(Phase::Darkening(FadeTime(3)))),
+            Ok(PassageFade::darkening(3))
+        );
+        assert_eq!(
+            passage_fade(passing(Phase::Brightening(FadeTime(3)))),
+            Ok(PassageFade::brightening(3))
+        );
+        assert_eq!(
+            passage_fade(passing(Phase::Quieting { asked: false })),
+            Ok(None)
+        );
+        assert_eq!(passage_fade(Doors::Play), Ok(None));
+        // A frame of work past the passage's fade is refused.
+        assert_eq!(
+            passage_fade(passing(Phase::Darkening(FadeTime(14)))),
+            Err(LightsFault::FadeSteps)
         );
     }
 }

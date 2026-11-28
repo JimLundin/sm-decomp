@@ -451,7 +451,7 @@ name = "played-pad-carry-dropped"
 rule = "boss-ceres-ridley/PadCarries"
 responsibility = "played"
 file = "crates/game/src/production/shaft.rs"
-before = "samus.position.y = types::fixed(step.her_y, samus.position.y.sub());"
+before = "samus.position.y = step.her_y;"
 after = "drop(step.her_y);"
 case = "played chain-any-0001-DF45 0 41"
 
@@ -1811,15 +1811,11 @@ case = "played chain-any-0011-DF45 239 2124"
 
 [[fault]]
 name = "ridley-warning-overlap-foreground-withheld"
-rule = "boss-ceres-ridley/WarningArt"
+rule = "boss-ceres-ridley/WarningSchedule"
 responsibility = "played"
 file = "crates/game/src/production/played/warning.rs"
-before = '''    let both = [
-        update(WarningSheet::Sprites, last),
-        update(WarningSheet::Foreground, &overlap.patch),
-    ];'''
-after = '''    let both = [update(WarningSheet::Sprites, last)];
-    let _ = overlap;'''
+before = "warning_schedule(&sprites, &lettering_and_doors)"
+after = "warning_schedule(&sprites, lettering_and_doors.get(1..).unwrap_or_default())"
 case = "played chain-any-0006-E0B5 0 3149"
 
 [[fault]]

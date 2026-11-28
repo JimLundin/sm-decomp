@@ -50,9 +50,7 @@ mod return_fade;
 mod return_timing;
 mod ridley;
 #[cfg(test)]
-mod ridley_body_picture;
-#[cfg(test)]
-mod ridley_door_picture;
+mod ridley_picture_slots;
 pub(super) mod ridley_ribs;
 #[cfg(test)]
 mod room_picture;

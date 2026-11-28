@@ -116,6 +116,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             pad_and_cover: crate::production::shaft::GONE,
             escape_shaft: None,
             ridley: None,
+            ridley_clock: enemy_interactions::actor::ActorClock::default(),
             warning: None,
             stage: Stage::Calm,
         },

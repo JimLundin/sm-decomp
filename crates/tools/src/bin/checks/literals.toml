@@ -105,10 +105,6 @@
 "struct Placement" = { "2" = 2 }
 "struct Run" = { "2" = 1, "8" = 1 }
 
-["crates/game/src/production/played/ridley_picture.rs"]
-"fn door_shake" = { "2" = 1, "3" = 1, "4" = 2 }
-"impl Picture<'_>::fn palette" = { "7" = 1 }
-
 ["crates/game/src/production/played/room_bg1.rs"]
 "const BLOCK_PIXEL_SHIFT" = { "4" = 1 }
 "impl super::State::fn prepare_bg1" = { "15" = 1, "16" = 1 }
@@ -187,11 +183,9 @@
 "struct State" = { "256" = 1 }
 
 ["crates/game/src/production/ridley.rs"]
-"const EYE_FIRST" = { "12" = 1 }
 "const SPRITE_ROW" = { "8" = 1 }
 "fn flyby_content" = { "15" = 1, "2" = 1, "9" = 1 }
-"fn show_flyby" = { "15" = 1, "5" = 1 }
-"fn show_getaway" = { "2" = 1, "5" = 1 }
+"fn show_flyby" = { "15" = 1 }
 
 ["crates/game/src/production/room_loading.rs"]
 "const SPRITE_ROW" = { "8" = 1 }

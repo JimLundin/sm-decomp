@@ -203,6 +203,17 @@ the clearing. boss-ceres-ridley §22 states the part-way placing, and its vector
 No played comparison starts at that cut, so the replay doesn't see the difference. It goes when
 room loading (R2) becomes a clean domain (#1023) and reports its progress.
 
+## Ceres Ridley: his body's carry reads nine bits
+
+The original's writer adds each body piece's whole stored x word, size flag included, to the
+part's x, and a carry out lowers the piece a line. boss-ceres-ridley's `BodyParts` reads the
+word's nine offset bits only, and game passes those. So a large piece of a part left of the
+screen's edge is not lowered a line when its offset is less than the part's distance from the
+edge. Each of his left looks has 15 to 17 large pieces of 25 to 29. No recorded cut puts his
+body there: in `chain-any-0005-E06B` his body's screen x is 186 to 298, and in
+`chain-any-0006-E0B5` it is from −310 to −230 on every cut it is below 64, where every part is
+left out. It goes when the spec and model read the whole word, queued for the next round.
+
 ## The engine: planned differences from the original
 
 The engine executes no game code, including the uploaded sound driver. Driver upload bytes are

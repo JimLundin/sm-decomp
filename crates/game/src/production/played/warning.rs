@@ -2,9 +2,9 @@
 
 use super::{Fault, HudFrame, frame};
 use boss_ceres_ridley::{
-    EscapeActivation, EscapeTrack, PositionedGlyph, WarningArtUpdate, WarningColourPair,
+    EscapeActivation, EscapeTrack, FadeSteps, PositionedGlyph, WarningArtUpdate, WarningColourPair,
     WarningContent, WarningEnglishCell, WarningForeground, WarningInputs, WarningSheet,
-    WarningStroke, step_warning,
+    WarningStroke, step_warning, warning_schedule,
 };
 use data::assets::art::{Cell, PaletteRow, Tile, TileRef, TileSheet};
 use data::assets::ridley_warning::{Art, Letter, Line, Place, SheetPatch};
@@ -12,7 +12,9 @@ use types::ceres_progress::CeresDefeat;
 use types::ceres_warning::WarningState;
 use types::options::Language;
 use types::{Area, BossKind, Colour, Flip, GameFrames, Look, Pair, Picture};
-use world_doors::Palette;
+use world_doors::{Doors, Palette};
+
+use crate::production::shaft::passage_fade;
 
 /// Checked warning art and text for the admitted file.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -133,7 +135,7 @@ pub(super) fn run(
     content: &Content,
     frame: frame::State,
     ordinary: bool,
-    palette: &Palette,
+    (doors, palette): (Doors, &Palette),
 ) -> Result<Output, Fault> {
     let bad = || Fault::RidleyWarning;
     let colours = |origin: usize| {
@@ -147,23 +149,21 @@ pub(super) fn run(
         palette_zero: colours(0).ok_or_else(bad)?,
         palette_one: colours(16).ok_or_else(bad)?,
     };
-    let [first, second, third, fourth, fifth, sixth, last] = &content.art.sprites;
-    let [overlap, rest @ ..] = &content.art.foreground;
-    let first = [first, second, third, fourth, fifth, sixth]
-        .map(|patch| [update(WarningSheet::Sprites, patch)]);
-    let both = [
-        update(WarningSheet::Sprites, last),
-        update(WarningSheet::Foreground, &overlap.patch),
-    ];
-    let rest = rest
+    let sprites = content
+        .art
+        .sprites
         .each_ref()
-        .map(|patch| [update(WarningSheet::Foreground, &patch.patch)]);
-    let schedule: Vec<&[_]> = first
-        .iter()
-        .map(<[_; 1]>::as_slice)
-        .chain(std::iter::once(both.as_slice()))
-        .chain(rest.iter().map(<[_; 1]>::as_slice))
+        .map(|patch| update(WarningSheet::Sprites, patch));
+    let lettering_and_doors = content
+        .art
+        .foreground
+        .each_ref()
+        .map(|patch| update(WarningSheet::Foreground, &patch.patch));
+    let runs: Vec<Vec<_>> = warning_schedule(&sprites, &lettering_and_doors)
+        .into_iter()
+        .map(|run| run.into_iter().copied().collect())
         .collect();
+    let schedule: Vec<&[_]> = runs.iter().map(Vec::as_slice).collect();
     let model = WarningContent {
         schedule: &schedule,
         heading: &content.heading,
@@ -176,7 +176,7 @@ pub(super) fn run(
         WarningInputs {
             ordinary,
             finished: GameFrames(frame.finished_frames),
-            fade: false,
+            fade_steps: FadeSteps::taken(passage_fade(doors).map_err(|_| bad())?),
             passage: !ordinary,
             language: content.language,
             foreground,
