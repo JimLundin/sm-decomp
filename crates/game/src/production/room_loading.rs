@@ -797,20 +797,17 @@ fn set(
     Ok(())
 }
 
-/// The Mode 7 sheet loaded when the return passage fetches the escape shaft's tiles.
-pub(super) fn shaft_sheet<'a>(
+/// The tiles of the version the passage loads, which its tile fetch uploads.
+pub(super) fn tileset_sheet<'a>(
     rooms: &'a Rooms,
     through: DoorwayId,
     progress: &Progress,
-) -> Result<Option<&'a data::assets::art::TileSheet>, LoadFault> {
+) -> Result<&'a data::assets::art::TileSheet, LoadFault> {
     let version = version(rooms, through, progress)?;
-    if !matches!(version.setup, world::RoomSetup::CeresHazeDoorShut { .. }) {
-        return Ok(None);
-    }
     rooms
         .tilesets
         .get(version.tileset)
-        .map(|tileset| Some(&tileset.sheet))
+        .map(|tileset| &tileset.sheet)
         .ok_or(LoadFault::Tileset)
 }
 
