@@ -2799,7 +2799,7 @@ the scroll, and the door as its turn this frame leaves it.
 - His look drawn (§12.4) → the body draw, after Samus's picture and her shots' and before the
   late draws (`BodyParts`) [RP-order-early, RP-order-late, RP-recorded-fight]
 - The tail, the wings and an early baby → placed from the view before this frame's scroll; the
-  body and the late baby → from the view after it [RP-early-view]
+  body and the late baby → from the view after it [RP-early-view, RP-early-view-before]
 - No tail, no wings, no baby, no door, or no look → no draw for it; the others keep their
   order [RP-order-parts, RP-recorded-waiting, RP-recorded-getaway, RP-recorded-released]
 - So when the table fills during the late draws, the door loses its pieces first, and a change
@@ -2897,7 +2897,8 @@ numbered as the tip's look.
 - params: the shifts, −4 px and −1 px.
 - switch: Fixed.
 - The door he draws is the actor right after him, his room's door: the room's content places
-  it there (§22, `ActorsArrive`). Another actor after him, or none → no door [RP-order-parts]
+  it there (§22, `ActorsArrive`). The input holds a door only when the actor after him is one
+  (23.1); with no door in it → no door draw [RP-order-parts]
 - The door at room position `(x, y)` → its figure is placed at `x` plus the shift, and
   line `y mod 256`, on the screen: the view doesn't move it [RP-door-still, RP-door-view,
   RP-recorded-door-still]
