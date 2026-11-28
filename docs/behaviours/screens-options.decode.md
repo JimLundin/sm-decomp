@@ -73,11 +73,36 @@ fading out with delay 0; at forced blank NMI enabled, delay and counter 0, index
 (the intro) with the cinematic function `$8B:A395` (`IntroBegins`); 22h, a file saved after the
 station's escape, starts game state 22h with the explosion's function `$8B:C11B`
 (`EscapeBegins`); 5, main gameplay, was sent to index 4 at once by `$82:EDB1` without the fade
-(`PlayContinues`). P2 gives only these three. The frame that ends 568 only sets the game state,
+(`PlayContinues`). P2 also gives 1Fh, the arrival at Ceres (`CeresBegins`, below). The frame that ends 568 only sets the game state,
 the intro's function, the cursor 0 and the fade's delay and counter 0, so nothing on screen
 changes there; it is the intro's first frame end, and the intro reads the language `$09E2` and
 keeps the bindings (it saves and restores them). Index Bh `$82:EE6A`, the same fade, ends in
 game state 4.
+
+### OptionsBegins
+
+Source: [Bank 82](https://patrickjohnston.org/bank/82/) main loop, the game state's routine. File
+select's last frame of work sets game state 2 (`OptionsBegin`, seen at 464). The next frame of
+work runs the options' index 0, so the frame end after the way out is the menu's first (465,
+finished, step 1). The settings are the live profile's `$09E2`, `$09EA`, `$09E4`, as P2 left
+them. How the file begins is `$7E:D914`. Game's `Screen::handed_on` made this match and asked P2
+for the file, refusing a file P2 could not start (`Fault::FileUnstarted`). The spec now owns both.
+R-begins-after-file-select is `any-power-on:465`, with file select's 464 before it.
+
+### OptionsButtons
+
+Source: the indexes above read the new presses `$8F`: A (0080h), Start (1000h), B (8000h), Up
+(0800h), Down (0400h), and in the special settings Left (0200h) and Right (0100h) through the mask
+1380h. No index tests X, Y, L, R or Select. Game's `options::action` made this mapping. The spec
+now states it, and the model takes the pad's buttons.
+
+### The arrival at Ceres (`CeresBegins`)
+
+`$82:EDB1` skips the fade only for a loading game state of 5. A file saved at the arrival has
+1Fh, so start game fades out (index Ch), and index 4 `$82:EEB4` stores 1Fh as the game state.
+That is the arrival's setup, as after the intro. Game mapped this file to `ChosenFile::InPlay`,
+which plays it as `PlayContinues` with no fade. That was a bug in game, fixed by this entry. No
+movie reaches it.
 
 ## RAM mapping
 
@@ -134,3 +159,10 @@ agree:
 
 A do-nothing model (the hand-over State frozen) agrees at 0 of 103 cuts: screen 11 of 103,
 finished frames 0 of 103, random number 0 of 97, block size 37 of 97, settings 48 of 97, cursor 0 of 97, sounds 99 of 103.
+
+For #1020 the local `~/scratch/collab/screens-options-1020-obs/ref/opmodel.py` replaces the lost
+model above. It runs the spec with OptionsBegins, OptionsButtons and the arrival at Ceres on every
+vector, and 45 of 45 agree. `percut.py` there predicts which screen runs per cut over
+`any-power-on` 272 to 567. It agrees at 296 of 296 cuts (the options menu first at 465), against
+121 for a do-nothing model. The harness compares no new field: the begin is checked through the
+screen, the load's steps and the settings, as before.

@@ -18,12 +18,14 @@ This introduces the options menu's owner. There is no old production owner to re
 **Reads.**
 - From the platform, at each frame end: whether the game had its work done by it (borrowed until
   timing is modelled; MODEL decision 35). Such a frame end is a finished one.
-- From the controller, for each finished frame: the buttons just pressed as it began. A, B,
-  Start, Up, Down, Left and Right are acted on.
+- From the controller, for each finished frame: the pad's buttons just pressed as it began. A,
+  B, Start, Up, Down, Left and Right are acted on (`OptionsButtons`).
+- From file select's owner, at each frame end while file select runs: its stage. On the frame
+  end after file select's `OptionsBegin`, the menu begins.
 - From save memory's owner (P2), as the menu begins: the chosen file's settings (the language,
   weapon-reset and moonwalk; a new file has all three off), and how the chosen file begins: with
-  the intro (a new file), with the escape from the space station (a file saved after it), or in
-  play.
+  the intro (a new file), with the escape from the space station (a file saved after it), at the
+  arrival at Ceres (a file saved there), or in play. Or that it can't start the file.
 
 **Reports.** The screen at each frame end, the cursor, the dissolve's block size, the settings,
 the sounds asked for in each frame (`CursorMoved`, `Selected`), and the way out. The ways out
@@ -32,9 +34,9 @@ are three hand-offs of start game, back to file select, and the controller setti
   and moonwalk, the chosen file, and the controls unchanged. The frame that ends
   after the hand-off (568 in the movie) belongs to the intro and changes nothing on screen, so
   the intro's first piece starts with it;
-- `EscapeBegins` (a file saved after the station's escape) and `PlayContinues` (a file that goes
-  straight on in play), each with the same settings and file; the run refuses both as
-  Unsupported until their pieces are owned;
+- `EscapeBegins` (a file saved after the station's escape), `CeresBegins` (a file saved at the
+  arrival at Ceres) and `PlayContinues` (a file that goes straight on in play), each with the
+  same settings and file; the run refuses each as Unsupported until its piece is owned;
 - `FileSelectAgain` and `ControlsBegin`, later pieces.
 
 **Leaves to others.** The count of finished frames and the shared random number's draws (the
@@ -55,12 +57,12 @@ means blocks of `n + 1` pixels each side. Where a dissolve goes is the cursor's 
 
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
-| stage | `OptionsStage`: `Loading`, `Brightening`, `Choosing`, `Special`, `DissolvingOut`, `DissolvingIn`, `Leaving`, `Returning`, and the ways out `IntroBegins`, `EscapeBegins`, `PlayContinues`, `FileSelectAgain`, `ControlsBegin` | every entry |
+| stage | `OptionsStage`: `Loading`, `Brightening`, `Choosing`, `Special`, `DissolvingOut`, `DissolvingIn`, `Leaving`, `Returning`, and the ways out `IntroBegins`, `EscapeBegins`, `CeresBegins`, `PlayContinues`, `FileSelectAgain`, `ControlsBegin` | every entry |
 | load step | `LoadStep`, 0 or 1, only while `Loading` | `OptionsLoad` |
 | screen | `Screen` (the power-on spec's type); `Blank(0)` while `Loading`, `Lit(15)` while `Choosing` and `Special` | every entry, output |
 | cursor | `OptionsItem` while `Brightening`, `Choosing`, `Leaving`, `Returning`; `SpecialItem` while `Special`; while dissolving, start game, the special settings or the controller settings, the dissolve's destination | `OptionsCursor`, `OptionsChoice`, `SpecialSettings`, `Dissolve`, output |
 | block size | `BlockSize`, 0 to 15, only while dissolving | `Dissolve`, output |
-| how the file begins | `FileBegins`: `Intro`, `Escape`; only while `Leaving` | `OptionsLeave` |
+| how the file begins | `FileBegins`: `Intro`, `Escape`, `CeresArrival`; only while `Leaving` | `OptionsLeave` |
 | settings | `Settings`: `japanese`, `weapon_reset`, `moonwalk`, each on or off | `OptionsChoice`, `SpecialSettings`, output |
 | sounds asked for | `MenuSound` list, oldest first, for the frame end: `CursorMoved`, `Selected` | output |
 
@@ -70,6 +72,36 @@ allows, read it back, carry it forward and restore it. As the menu begins, the S
 file's settings.
 
 ## Rules
+
+### OptionsBegins
+
+- kind: mechanic
+- summary: the menu begins on the frame end after file select hands on to it, with the chosen
+  file, and plays that frame end.
+- params: none
+- switch: fixed
+- File select at `OptionsBegin` as the frame end comes, save memory's owner starting the chosen
+  file → the menu begins: `Loading` at step 0, `Blank(0)`, the file's settings and how it begins.
+  The same frame end is the menu's first and plays as `OptionsLoad` states
+  [R-begins-after-file-select, C-begins-busy, C-begins-escape-file].
+- Save memory's owner can't start the chosen file → the menu doesn't begin, and the run refuses
+  the frame end as Unsupported [C-begins-no-file].
+- checked: oracle (R-begins-after-file-select). The other files are constructed.
+
+### OptionsButtons
+
+- kind: mechanic
+- summary: the menu's buttons: A and Start choose, B goes back, Up and Down move, Left and Right
+  go sideways.
+- params: none
+- switch: fixed
+- A or Start just pressed → the menu's choose [R-start-game, C-special-end].
+- B just pressed → the menu's back [C-b-returns, R-special-back].
+- Up or Down just pressed → the cursor's move up or down [R-up-then-a, C-down-wraps].
+- Left or Right just pressed → sideways, which switches a special setting [R-moonwalk-on,
+  C-weapon-reset].
+- X, Y, L, R or Select → nothing in the menu [C-other-buttons, C-shoulder-buttons].
+- checked: oracle (R-start-game, R-moonwalk-on); original only for the others.
 
 ### OptionsLoad
 
@@ -114,8 +146,8 @@ file's settings.
 - switch: fixed
 - `Choosing`, a finished frame, B just pressed → `Returning` [C-b-returns].
 - The same, no B, A or Start just pressed, asking for `Selected`: on start game, a file that
-  begins with the intro or the escape → `Leaving`, keeping how it begins [R-start-game,
-  C-escape-file]; a file that goes straight on in play → `PlayContinues` at once
+  begins with the intro, the escape or the arrival at Ceres → `Leaving`, keeping how it begins
+  [R-start-game, C-escape-file, C-ceres-file]; a file that goes straight on in play → `PlayContinues` at once
   [C-resumes-play]; on English or Japanese text → the language switched, the cursor on start
   game [C-language, C-language-back]; on the controller or special settings → `DissolvingOut`
   with block size 0 [R-up-then-a, C-controls].
@@ -165,8 +197,9 @@ file's settings.
 - params: none
 - switch: fixed
 - `Leaving` or `Returning` at level `l`, a finished frame → `Lit(l - 1)`; at 0 `Blank(0)` and
-  `IntroBegins` or `EscapeBegins` by how the file begins, from `Leaving`, or `FileSelectAgain`
-  from `Returning` [R-leaving, R-intro-begins, C-escape-begins, C-return-dark].
+  `IntroBegins`, `EscapeBegins` or `CeresBegins` by how the file begins, from `Leaving`, or
+  `FileSelectAgain` from `Returning` [R-leaving, R-intro-begins, C-escape-begins,
+  C-ceres-begins, C-return-dark].
 - checked: oracle (R-leaving, R-intro-begins); original only for the escape and the return.
 
 ## Order that matters
@@ -176,4 +209,5 @@ cursor is on after its move, so Up and A in one frame choose the item above [R-u
 Down and Left switch the setting below [R-moonwalk-on]. B wins over A in the same frame
 [C-b-returns, C-special-b-over-toggle]. The frame that chooses a dissolve or start game leaves
 the screen as it was; the darkening starts on the next finished frame. A frame end in a way out
-belongs to the piece that follows [C-after-intro-begins, C-after-escape-begins].
+belongs to the piece that follows [C-after-intro-begins, C-after-escape-begins,
+C-after-ceres-begins].
