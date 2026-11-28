@@ -26,8 +26,25 @@ is a decode error. Each frame:
   animation's restart, the readied wall jump; `samus_appearance_bridge::Moved`, which the harness reads
   too), her energy at the frame's start and her items;
 
-Her sprite (`game::samus_drawing`, part 2, not yet a model) is drawn by the original's frame
-number, which the bridge gives from her step through the same step map until part 2 lands.
+Her ordinary body is the model's (§16, §17): `samus_appearance_bridge::body` gives it each
+figure's step pictures from the imported clips, and each of its draws reaches the sprite budget
+with its own placing.
+
+Inputs the engine reads as observed, each with its timing unproved (#1000):
+
+- **The timed special suit colour** (`ProtectionFlicker`): the frame's special colour time
+  activity, `$0A68` of the record as the frame begins, read on every played cut.
+- **The suit and the grapple** at her hurt colours: `$0A74` and `$0D32` of the record, read on
+  every played cut, at each connected step, intro room and front-end actor turn, and at the
+  early Map's seed. The decoder admits the Power suit and the dormant grapple alone. A front-end
+  turn whose record has neither refuses as `HurtNeighbours`.
+- **The start slowdown at the reach** (`ElevatorReachStance`): the frame's liquid input, not
+  one worked out for the standing pose. It is 0 in the dry elevator room.
+- **The room's air at a touchdown** (`TouchdownAtmosphere`): dry when the record has neither a
+  water nor a lava surface (`$195E` and `$1962` negative), else other air, which the model
+  refuses. That these surfaces are what the touchdown's clear reads is unproved.
+
+The getaway's body is the scene's to give (LEGACY, "Ceres station: her body in the getaway").
 
 ## What is left
 

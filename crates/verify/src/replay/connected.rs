@@ -180,6 +180,7 @@ fn step(
     // Her stride reads the activities at the contact opportunity and her pose selection reads
     // the cinematic later in the frame: the frame's one input holds both readings when they agree.
     let activities = appearance::activities(contact)?;
+    let (suit, grapple) = appearance::suit_and_grapple(animation)?;
     if activities[samus_appearance::Activity::Cinematic] != (word(late, 0x1f51)? != 0) {
         return Err(data_failure(None, "connected cinematic lifetime"));
     }
@@ -193,6 +194,8 @@ fn step(
         sounds_waiting: appearance::sounds_waiting(animation)?,
         activities,
         charge: appearance::charge(animation)?,
+        suit,
+        grapple,
         geometry: borrowed.world,
         camera: camera_input(cam)?,
         // Her motion's opportunity comes before the enemies run, and the camera's after.
@@ -242,13 +245,18 @@ pub(super) fn held_inputs(
 pub(super) struct AppearanceInputs {
     pub(super) waiting: samus_appearance::SoundsWaiting,
     pub(super) charge: samus_appearance::Charge,
+    pub(super) suit: samus_appearance::Suit,
+    pub(super) grapple: samus_appearance::GrappleActivity,
 }
 
 impl AppearanceInputs {
     pub(super) fn seed(wram: &[u8]) -> Result<Self, Outcome> {
+        let (suit, grapple) = appearance::suit_and_grapple(wram)?;
         Ok(Self {
             waiting: appearance::sounds_waiting(wram)?,
             charge: appearance::charge(wram)?,
+            suit,
+            grapple,
         })
     }
 
@@ -273,6 +281,8 @@ impl AppearanceInputs {
             // Held from the seed like the room's facts: only a passage's first entry reads it, and
             // no frame these inputs play has one.
             charge: self.charge,
+            suit: self.suit,
+            grapple: self.grapple,
             geometry,
             camera,
             camera_frame,

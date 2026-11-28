@@ -9,8 +9,9 @@ use game::production::{AppearanceContent, FigureClip};
 use game::samus_appearance_bridge::{Clips, Imported};
 use samus_appearance::{
     Activity, Animation, AppearanceState, CannonDelay, Charge, ChargeGlowPosition, ColourSequences,
-    Dash, Frame, FramePart, Frames, HurtCount, HurtOpportunity, Inputs, ItemControls, Laps,
-    LapsLeft, Liquid, MoveEvent, PaletteOpportunity, Playhead, VisorDelay, VisorStep,
+    Dash, Frame, FramePart, Frames, GrappleActivity, HurtCount, HurtOpportunity, Inputs,
+    ItemControls, Laps, LapsLeft, Liquid, MoveEvent, PaletteOpportunity, Playhead, Suit,
+    VisorDelay, VisorStep,
 };
 use types::{Action, BoostStage, Item, Set};
 
@@ -383,6 +384,35 @@ pub(super) fn activities(wram: &[u8]) -> Result<Set<Activity>, Outcome> {
         activities[activity] = word(wram, at)? != 0;
     }
     Ok(activities)
+}
+
+/// Her suit selection (`0A74`) and the grapple's activity (`0D32`), as `wram` holds them. The
+/// bounded decoders admit the Power suit (zero) and the dormant grapple (`C4F0`) alone.
+pub(super) fn suit_and_grapple(wram: &[u8]) -> Result<(Suit, GrappleActivity), Outcome> {
+    if word(wram, 0x0a74)? != 0 {
+        return Err(data_failure(None, "observed suit selection"));
+    }
+    if word(wram, 0x0d32)? != 0xc4f0 {
+        return Err(data_failure(None, "observed grapple activity"));
+    }
+    Ok((Suit::Power, GrappleActivity::Dormant))
+}
+
+/// Her hurt colours' opportunity with the suit and grapple `wram` holds ([`suit_and_grapple`]).
+pub(super) fn hurt(wram: &[u8]) -> Result<HurtOpportunity, Outcome> {
+    let (suit, grapple) = suit_and_grapple(wram)?;
+    Ok(HurtOpportunity::Observed { suit, grapple })
+}
+
+/// The room's air as `wram` holds it: dry with neither a water nor a lava surface (`195E` and
+/// `1962` negative), else another atmosphere.
+pub(super) fn air(wram: &[u8]) -> Result<samus_appearance::Air, Outcome> {
+    let absent = |at| word(wram, at).map(|surface| surface & 0x8000 != 0);
+    Ok(if absent(0x195e)? && absent(0x1962)? {
+        samus_appearance::Air::Dry
+    } else {
+        samus_appearance::Air::Other
+    })
 }
 
 /// How long her shot has charged (`0CD0`).

@@ -465,6 +465,7 @@ impl Run {
             .ok_or_else(|| data_failure(None, "intro actor at flight entry"))?;
         let [_, _, _, cancel, select, _, _] =
             game::exact::save_files::control_words(&intro.actors.buttons);
+        let (suit, grapple) = crate::replay::appearance::suit_and_grapple(&record.wram)?;
         let carry = super::start::Carried {
             // Residual: no production owner holds the blocks' screens before the first room, so
             // the record supplies them, their producer and timing unproved (world-blocks' gaps).
@@ -482,6 +483,8 @@ impl Run {
                 waiting: crate::replay::appearance::sounds_waiting(&record.wram)?,
                 charge: samus_appearance::Charge::new(0)
                     .ok_or_else(|| data_failure(None, "intro actor charge"))?,
+                suit,
+                grapple,
             },
             enemy_staging: Some(screens.enemy_staging),
             camera_frame: crate::replay::connected::camera_frame(&record.wram, &record.wram)?,

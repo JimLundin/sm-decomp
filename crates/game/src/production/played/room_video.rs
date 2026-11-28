@@ -78,8 +78,8 @@ pub(super) struct ShaftSprites {
     pub(super) effects: Vec<enemy_interactions::picture::FigureRequest>,
     pub(super) standing: Option<blackout::StandingFrame>,
     pub(super) dust: super::shaft::dust::Placement,
-    pub(super) body: Option<SpriteDraw>,
-    pub(super) held_body: Option<SpriteDraw>,
+    pub(super) body: Option<super::samus_picture::BodyDraws>,
+    pub(super) held_body: Option<super::samus_picture::BodyDraws>,
     pub(super) timer: CountdownPicture,
 }
 
@@ -278,18 +278,14 @@ impl RoomVideo {
                 .ok_or(Fault::StandingPicture(blackout::Fault::StandingArt))?;
             blackout::body::prepare(&mut batch, standing, body).map_err(Fault::StandingPicture)?;
         } else if let Some(body) = sprites.body {
-            batch
-                .draw_sprites(Placing::Wrapping, &body)
-                .map_err(Fault::Sprites)?;
+            body.write(&mut batch)?;
         }
         for (facing, figure, request) in sprites.actors.vents {
             super::shaft::vent::append(&mut batch, vent_art, facing, figure, point(request.origin))
                 .map_err(Fault::Sprites)?;
         }
         if let Some(held) = sprites.held_body {
-            batch
-                .draw_sprites(Placing::Wrapping, &held)
-                .map_err(Fault::Sprites)?;
+            held.write(&mut batch)?;
         }
         self.pending_platform = turn.lights.and_then(|lights| lights.platform).map(|look| {
             let [first, second] = art.platform;
@@ -557,13 +553,10 @@ impl RoomVideo {
 
     pub(super) fn append_ordinary_body(
         &mut self,
-        body: &crate::intent::SpriteDraw,
+        body: &super::samus_picture::BodyDraws,
     ) -> Result<core::ops::Range<usize>, Fault> {
         let start = usize::from(self.video.batch.sprites.0.0);
-        self.video
-            .batch
-            .draw_sprites(Placing::Wrapping, body)
-            .map_err(Fault::Sprites)?;
+        body.write(&mut self.video.batch)?;
         Ok(start..usize::from(self.video.batch.sprites.0.0))
     }
 

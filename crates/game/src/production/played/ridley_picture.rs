@@ -8,7 +8,6 @@ use types::{Pair, Position, Px};
 
 use super::{Content, Fault, State, station::Enemies};
 use crate::exact::{ridley_door, ridley_picture};
-use crate::intent::SpriteDraw;
 use crate::state::video::NmiBatch;
 
 pub(super) struct Picture<'a> {
@@ -55,7 +54,7 @@ pub(super) struct Spans {
 impl State {
     pub(super) fn write_ordinary_sprites(
         &mut self,
-        samus: Option<&SpriteDraw>,
+        samus: Option<&super::samus_picture::BodyDraws>,
         picture: Option<Picture<'_>>,
     ) -> Result<Spans, Fault> {
         let Some(picture) = picture else {
@@ -234,8 +233,12 @@ mod tests {
     #[test]
     fn the_attachment_crosses_both_room_layers_and_waits_for_publication() {
         let art = art();
-        let mut samus = SpriteDraw::default();
-        samus.lone(zero(), piece(4).attributes);
+        let mut lone = SpriteDraw::default();
+        lone.lone(zero(), piece(4).attributes);
+        let samus = crate::production::played::samus_picture::BodyDraws(vec![(
+            types::sprite_budget::Placing::Lone,
+            lone,
+        )]);
         for (attachment, samus_span, door_span, expected) in [
             (RoomLayerOrder::Before, 2..3, 1..2, [1, 3, 4, 2]),
             (RoomLayerOrder::After, 0..1, 3..4, [4, 2, 1, 3]),

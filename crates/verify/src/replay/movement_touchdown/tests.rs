@@ -2,7 +2,6 @@ use super::super::index::Index;
 use super::*;
 use game::production::{
     ProductionFault, Unsupported,
-    appearance::TouchdownGraphics,
     movement_touchdown::{Outputs, Publication},
     sender::Demo,
 };
@@ -31,7 +30,7 @@ fn opportunity<'a>(inputs: &Inputs, world: &'a dyn types::World) -> Input<'a> {
         world,
         suppression: inputs.suppression,
         audio: crate::replay::sender_offer::offers_only(),
-        graphics_area: TouchdownArea::DryClear,
+        graphics_area: inputs.air,
     }
 }
 
@@ -144,7 +143,7 @@ fn graphics_and_contact_obey_separate_permissions() {
         assert!(matches!(
             silent.publications.as_slice(),
             [Publication::Graphics(
-                TouchdownGraphics::ClearLandingSlots { .. }
+                samus_appearance::LandingAtmosphereCleared(_)
             )]
         ));
 
@@ -159,7 +158,7 @@ fn graphics_and_contact_obey_separate_permissions() {
                     cue: CueId::Land,
                     allowance: audio_transport::QueueAllowance::Six
                 },
-                Publication::Graphics(TouchdownGraphics::ClearLandingSlots { .. }),
+                Publication::Graphics(samus_appearance::LandingAtmosphereCleared(_)),
             ]
         ));
     }

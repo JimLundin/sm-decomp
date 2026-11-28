@@ -10,7 +10,6 @@ use canonical::model::Model;
 use game::production::{
     AdvanceInput, MovementInputs, Production, ProductionContent, ProductionOutputs,
     ProductionRules, ProductionSeed,
-    appearance::TouchdownArea,
     movement_touchdown::{Input, State},
     sender::OfferCurrent,
     world::MovementWorld,
@@ -149,6 +148,7 @@ pub(super) struct Inputs {
     movement: MovementInputs,
     world: MovementWorld,
     suppression: OfferCurrent,
+    air: samus_appearance::Air,
 }
 
 impl Inputs {
@@ -167,7 +167,7 @@ impl Inputs {
                 world: &asking,
                 suppression: self.suppression,
                 audio: sender_offer::offers_only(),
-                graphics_area: TouchdownArea::DryClear,
+                graphics_area: self.air,
             }))
             .map_err(|fault| production_failure(cut, fault));
         movement::answered(cut, &asking)?;
@@ -258,6 +258,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         movement: preceding.stimuli(),
         world,
         suppression: owned_contact.current,
+        air: super::appearance::air(wram)?,
     };
     let state = State {
         movement: Model(samus),

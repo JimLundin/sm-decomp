@@ -1,26 +1,27 @@
 //! Assemble one pending room sprite picture from the actual shaft actors.
 
 use super::actor_picture::{ActorPictures, room_point};
-use crate::intent::SpriteDraw;
 use crate::production::blackout::StandingFrame;
+use crate::production::connected::inputs::Inputs;
 use crate::production::played::{
     Content, Fault, State,
     ridley_picture::{self, Spans},
     room_video::ShaftSprites,
     samus::Her,
+    samus_picture::{self, BodyDraws},
     station::Enemies,
 };
 use enemy_interactions::picture::{DrawView, PreScrollView};
 use interface_hud::CountdownPicture;
-use types::{Pair, Parity, Parts, Position};
+use types::{Pair, Parts, Position};
 
 pub(in crate::production::played) struct PictureFrame<'a> {
     pub(in crate::production::played) view: Position,
     pub(in crate::production::played) shake: world_quake::Offset,
     pub(in crate::production::played) refresh: bool,
     pub(in crate::production::played) timer: CountdownPicture,
-    pub(in crate::production::played) body: Option<SpriteDraw>,
-    pub(in crate::production::played) held_body: Option<SpriteDraw>,
+    pub(in crate::production::played) body: Option<BodyDraws>,
+    pub(in crate::production::played) held_body: Option<BodyDraws>,
     pub(in crate::production::played) samus_turn: Option<&'a mut Her>,
 }
 
@@ -29,7 +30,7 @@ impl State {
         &mut self,
         enemies: &mut Enemies,
         hud: (&interface_hud::HudState, &interface_hud::FrameOutputs),
-        body: (Position, Option<SpriteDraw>),
+        body: (Position, Option<BodyDraws>),
         samus_turn: Option<&mut Her>,
         quake: (world_quake::Offset, bool),
         content: &Content,
@@ -69,11 +70,11 @@ impl State {
         enemies: &mut Enemies,
         view: Position,
         samus: samus_movement::Samus,
-        parity: Parity,
+        inputs: &Inputs,
         content: &Content,
     ) -> Result<(), Fault> {
         let (body, held_body) = if enemies.shaft_actors.is_some() {
-            self.passage_shaft_body(samus, view, parity, content)?
+            self.passage_shaft_body(samus, view, samus_picture::draw_facts(inputs), content)?
         } else {
             (None, None)
         };

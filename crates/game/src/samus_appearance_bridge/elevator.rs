@@ -8,13 +8,12 @@ use data::pose::spritemap::{Half, SamusSpritemaps};
 use data::pose::tiles::{GRAPHICS_BANKS, Graphics, SamusTiles, TileDefinition};
 use data::pose::{PoseId, Poses};
 use data::rom::Lorom;
-use data::spritemap::{SpriteSize, Spritemap};
+use data::spritemap::Spritemap;
 use samus_appearance::Step;
 use samus_appearance::{
-    ArtDisplacement, BodyHalf, BodyPiece, ElevatorArt, ObjectSize, ObjectStyle, StandingLook,
-    StandingPoseArt, StandingStepArt,
+    ArtDisplacement, BodyHalf, ElevatorArt, StandingLook, StandingPoseArt, StandingStepArt,
 };
-use types::{Pair, Side};
+use types::Side;
 
 use crate::state::video::{RomWords, StandingStrips};
 
@@ -140,32 +139,7 @@ fn half_art(
             words: bytes / 2,
         })
     };
-    let pieces = map
-        .entries
-        .iter()
-        .map(|entry| {
-            let attributes = entry.attributes;
-            BodyPiece {
-                position: Pair {
-                    x: i32::from(entry.x),
-                    y: i32::from(entry.y.cast_signed()),
-                },
-                style: ObjectStyle {
-                    tile: attributes.tile,
-                    palette: attributes.palette,
-                    size: match entry.size {
-                        SpriteSize::Small => ObjectSize::Small,
-                        SpriteSize::Large => ObjectSize::Large,
-                    },
-                    priority: attributes.priority,
-                    flips: Pair {
-                        x: attributes.flip_x,
-                        y: attributes.flip_y,
-                    },
-                },
-            }
-        })
-        .collect();
+    let pieces = map.entries.iter().map(super::body::body_piece).collect();
     Some(BodyHalf {
         pieces,
         first_strip: strip(definition.source, definition.first)?,

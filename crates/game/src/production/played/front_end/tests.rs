@@ -35,6 +35,9 @@ impl Answers for Begins {
     fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting {
         NewGame.sounds_waiting()
     }
+    fn hurt(&self) -> Option<samus_appearance::HurtOpportunity> {
+        NewGame.hurt()
+    }
     fn settled_random(&self) -> RandomSequence {
         NewGame.settled_random()
     }
@@ -96,6 +99,12 @@ impl Answers for NewGame {
     }
     fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting {
         samus_appearance::SoundsWaiting::new(0).unwrap()
+    }
+    fn hurt(&self) -> Option<samus_appearance::HurtOpportunity> {
+        Some(samus_appearance::HurtOpportunity::Observed {
+            suit: samus_appearance::Suit::Power,
+            grapple: samus_appearance::GrappleActivity::Dormant,
+        })
     }
     fn settled_random(&self) -> RandomSequence {
         RandomSequence {

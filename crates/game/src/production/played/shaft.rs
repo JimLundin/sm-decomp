@@ -150,9 +150,17 @@ impl EscapeShaft {
         earlier: types::Pose,
     ) -> Result<Option<ElevatorLock>, Fault> {
         let track = TiltTrack::new(track).ok_or(Fault::Escape)?;
-        let earlier_pose = if earlier == super::samus::standing_pose(Side::Left) {
+        let standing = |side| {
+            samus_appearance::ElevatorReach {
+                side,
+                clip: samus_appearance::StandingClip::Keeps,
+            }
+            .figure()
+            .pose
+        };
+        let earlier_pose = if earlier == standing(Side::Left) {
             EarlierShaftPose::Standing(Side::Left)
-        } else if earlier == super::samus::standing_pose(Side::Right) {
+        } else if earlier == standing(Side::Right) {
             EarlierShaftPose::Standing(Side::Right)
         } else {
             EarlierShaftPose::Other

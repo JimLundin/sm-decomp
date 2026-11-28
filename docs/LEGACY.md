@@ -183,6 +183,17 @@ whole OAM at shaft cut 239 differs in 191 bytes in each buffer, first at
 the X byte of slot 64. Physical mode changes during scanout
 and the haze fade have their own owners.
 
+## Ceres station: her body in the getaway
+
+From Ridley's getaway on (`chain-any-0006-E0B5` from cut 1158), game draws no ordinary body in
+Ridley's room: the scene gives her body a drawing only while the station is calm and Ridley is
+present. The original goes on drawing her: from cut 1159 it rewrites her art origin (`$0B04`,
+`$0B06`) on 390 cuts of the row, cuts 1263-1264 among them, where her flyby shove moves it from
+30 to 29. Samus-appearance draws whatever drawing has her body (§16, §17). Which drawings have it
+is the scene's picture order, so the body goes back when Ridley's picture order (#1008) gives her
+body a drawing in the getaway. No played comparison covers the body's slots there, so the
+replay doesn't see the difference.
+
 ## Ceres station: a room's actors placed whole
 
 When a cut interrupts a door's passage while the next room's actors are being placed, the original

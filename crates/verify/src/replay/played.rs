@@ -544,7 +544,9 @@ impl<'a> Run<'a> {
                 ridley_main_screen: import::countdown::ridley_main_screen(image.lorom()).ok(),
                 movement: content.movement.movement.clone(),
                 appearance: content.appearance.appearance.clone(),
-                samus_body_art: Some(samus::body_art(image.lorom())?),
+                samus_body_art: Some(game::samus_appearance_bridge::body::BodyArt::new(
+                    samus::body_art(image.lorom())?,
+                )),
                 samus_tiles: Some(
                     import::samus::tile_uploads(image.lorom())
                         .map_err(|_| data_failure(None, "ordinary Samus tile uploads"))?,
@@ -927,6 +929,12 @@ impl<'a> Run<'a> {
         if matches!(doors, Doors::Passing(_)) {
             inputs.camera_frame.lead_set = None;
         }
+        // Her drawing's special colour time and her hurt colours' suit and grapple are read from
+        // the record as the frame begins, their timing unproved.
+        inputs.activities[samus_appearance::Activity::SpecialColourTime] =
+            super::appearance::activities(&previous.wram)?
+                [samus_appearance::Activity::SpecialColourTime];
+        (inputs.suit, inputs.grapple) = super::appearance::suit_and_grapple(&previous.wram)?;
         // The fetch can span lag cuts. Its vent draws are ours until that frame finishes.
         let owns_vent_draws = fetch_under_way(doors)
             && !fetching_contents(doors)

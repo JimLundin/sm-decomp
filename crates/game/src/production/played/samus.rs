@@ -14,10 +14,7 @@ use canonical::Canonical;
 use canonical::model::{Model, Pinned};
 use core::cell::Cell;
 use core::num::Wrapping;
-use samus_appearance::{
-    Ahead, Dash, Figure, FramePart, GrappleActivity, HurtOpportunity, MissingClip, MoveEvent,
-    Playhead, Step, Suit,
-};
+use samus_appearance::{Ahead, DashReport, Figure, HurtOpportunity, MissingClip, MoveEvent};
 use samus_movement::{
     Dashing, DrawnJumpHistory, JumpButton, JumpHeld, StandingAnimation, WallTest,
 };
@@ -64,7 +61,7 @@ impl State {
         Her {
             samus: self.movement.0,
             outcome: None,
-            push_at_draw: None,
+            push_at_draw: samus_appearance::PushTime(self.movement.0.knockback.time_left.frames()),
             appearance: self.appearance.0,
             figure: self.figure.0,
             colours: None,
@@ -111,6 +108,7 @@ pub(super) struct TurnInputs {
     pub sounds_waiting: samus_appearance::SoundsWaiting,
     pub activities: Set<samus_appearance::Activity>,
     pub charge: samus_appearance::Charge,
+    pub hurt: HurtOpportunity,
     pub item_controls: samus_appearance::ItemControls,
     pub view_left: Px,
     pub getaway_slowdown: samus_movement::Slowdown,
@@ -129,6 +127,10 @@ impl From<&Inputs> for TurnInputs {
             sounds_waiting: inputs.sounds_waiting,
             activities: inputs.activities,
             charge: inputs.charge,
+            hurt: HurtOpportunity::Observed {
+                suit: inputs.suit,
+                grapple: inputs.grapple,
+            },
             item_controls: samus_appearance::ItemControls::Skipped,
             view_left: Wrapping(0),
             // The played Ceres rooms have no external horizontal slowdown or carry.
@@ -280,11 +282,12 @@ impl State {
     ) -> Result<(Her, T), Fault> {
         let start = self.figure.0;
         let (samus, outcome, between) = self.movement(inputs, world, &content, between)?;
-        let push_at_draw = (self.movement.0.getaway == samus_movement::Getaway::Idle).then(|| {
-            between
-                .hit
-                .map_or(self.movement.0.knockback.time_left, |hit| hit.push().push)
-        });
+        let push_at_draw = samus_appearance::PushTime(self.movement.0.knockback.time_left.frames())
+            .at_the_draw(
+                between
+                    .hit
+                    .and_then(|hit| core::num::NonZeroU8::new(hit.push().push.frames())),
+            );
         let after = Figure {
             pose: samus.pose,
             sprite: outcome.sprite,
@@ -294,29 +297,8 @@ impl State {
         // Hurt colours read the hit's energy change before the frame's periodic loss.
         seen.energy = between.energy;
 
-        // The loop refuses her other suits, and no grapple is in it.
-        let hurt = HurtOpportunity::Observed {
-            suit: Suit::Power,
-            grapple: GrappleActivity::Dormant,
-        };
-        let mut frame = animation::frame_of_play(seen, hurt);
+        let mut frame = animation::frame_of_play(seen, inputs.hurt);
         frame.item_controls = inputs.item_controls;
-        if outcome.deferred_motion == samus_movement::DeferredMotion::Clear {
-            // The forced recoil pose is selected before this cut's clip visit. Preparation
-            // has already seen the old figure, which drawing still uses for the spin end.
-            let hold = content
-                .appearance
-                .get(after)
-                .and_then(|clip| clip.hold(Step::FIRST))
-                .ok_or(Fault::Clip(after))?;
-            appearance.kept_action = start.pose.action;
-            appearance.animation.playhead = Playhead {
-                step: Step::FIRST,
-                time_left: hold.frames().slowed(inputs.liquid.start_slowdown),
-            };
-            frame.parts[FramePart::Preparation] = false;
-            frame.inputs.figure = after;
-        }
         let shown = animation::play(
             &mut appearance,
             content.appearance,
@@ -419,27 +401,13 @@ pub(super) struct Her {
     pub(super) samus: samus_movement::Samus,
     /// None while the pad holds her.
     pub(super) outcome: Option<samus_movement::Outcome>,
-    // Movement spends this time before returning the settled state.
-    pub(super) push_at_draw: Option<types::PushFrames>,
+    /// The push time her drawing reads.
+    pub(super) push_at_draw: samus_appearance::PushTime,
     appearance: samus_appearance::AppearanceState,
     figure: Figure,
     /// The colours her row of the screen's colours takes; none leaves it as it is.
     pub(super) colours: Option<types::RowColours>,
     pub(super) sounds: Vec<samus_appearance::SoundOffer>,
-}
-
-pub(super) const fn standing_pose(side: types::Side) -> Pose {
-    Pose {
-        body: types::Body::Upright,
-        action: types::Action::Still,
-        facing: match side {
-            types::Side::Left => types::Facing::Left,
-            types::Side::Right => types::Facing::Right,
-        },
-        aim: types::Aim::Forward,
-        gun: types::Gun::Stowed,
-        legs: types::Legs::Together,
-    }
 }
 
 impl Her {
@@ -450,45 +418,41 @@ impl Her {
         self.appearance.draw_wall_jump_dust(drawing)
     }
 
-    pub(super) fn stand_at_elevator(
+    /// Stand her at the elevator's reach, after her own frame and before her drawing.
+    pub(super) fn reach_elevator(
         &mut self,
         samus: &mut samus_movement::Samus,
-        reach: boss_ceres_ridley::ElevatorLock,
+        reach: samus_appearance::ElevatorReach,
         appearance: &super::AppearanceContent,
     ) -> Result<(), Fault> {
-        let pose = standing_pose(reach.standing);
-        let figure = Figure {
-            pose,
-            sprite: types::Sprite::Plain,
-        };
-        if reach.animation == boss_ceres_ridley::ElevatorAnimation::StartStanding {
-            let hold = appearance
-                .get(figure)
-                .and_then(|clip| clip.hold(Step::FIRST))
-                .ok_or(Fault::Clip(figure))?;
-            self.appearance.animation.playhead = Playhead {
-                step: Step::FIRST,
-                time_left: hold.frames(),
-            };
-        }
-        samus.pose = pose;
-        self.figure = figure;
+        self.figure = self
+            .appearance
+            .reach_elevator(Some(reach), self.figure, appearance)
+            .map_err(|MissingClip(figure)| Fault::Clip(figure))?;
+        samus.pose = self.figure.pose;
         Ok(())
     }
 
-    pub(super) fn body_picture(
+    /// Her drawing: her look as her frame leaves it, her centre, the layer origin and any
+    /// rotating view.
+    pub(super) fn body_drawing(
         &self,
-        art: &data::assets::samus::SamusAssets,
         camera: types::Position,
-        rotation: Option<crate::state::video::Mode7>,
-    ) -> Result<crate::intent::SpriteDraw, Fault> {
-        crate::exact::samus::draw(
-            art,
-            self.figure,
-            self.appearance.animation.playhead.step,
-            crate::exact::samus::project(self.samus.position, camera, rotation),
-        )
-        .ok_or(Fault::SamusBody(self.figure))
+        rotating: Option<samus_appearance::RotatingView>,
+    ) -> samus_appearance::BodyDrawing {
+        let pixels = |at: types::Position| types::Pair {
+            x: at.x.pixel(),
+            y: at.y.pixel(),
+        };
+        samus_appearance::BodyDrawing {
+            look: samus_appearance::BodyLook {
+                figure: self.figure,
+                step: self.appearance.animation.playhead.step,
+            },
+            centre: pixels(self.samus.position),
+            layer_origin: pixels(camera),
+            rotating,
+        }
     }
 
     pub(super) fn tiles(
@@ -538,15 +502,18 @@ fn turn_animation_inputs(
     moves[MoveEvent::WallJumpReadied] = outcome.wall_test == WallTest::Readied;
     moves[MoveEvent::HandedOver] = outcome.handed_over;
     moves[MoveEvent::PushStarted] = outcome.push_started;
+    moves[MoveEvent::ForcedRecoil] =
+        outcome.deferred_motion == samus_movement::DeferredMotion::Clear;
     samus_appearance::Inputs {
         figure: start,
         figure_after: after,
         moves,
-        dash: dash(
-            outcome.dashing_after_moves,
-            outcome.dash_began,
-            outcome.dash_lost,
-        ),
+        dash: DashReport {
+            dashing_after_moves: outcome.dashing_after_moves == Dashing::On,
+            began: outcome.dash_began,
+            lost: outcome.dash_lost,
+        }
+        .dash(),
         run_held: inputs.held.any(types::button::RUN),
         heading_down: outcome.heading_down,
         vertical_speed: outcome.vertical_speed_after_moves,
@@ -561,30 +528,13 @@ fn turn_animation_inputs(
     }
 }
 
-/// The dash as the clip moves on, from movement's report of her moves.
-///
-/// Whether she is dashing after her moves decides first: movement reports a dash begun into a
-/// wall as begun and lost with her not dashing after her moves, and the original cancels it before
-/// the clip moves on, so it is stopped.
-const fn dash(dashing_after_moves: Dashing, began: bool, lost: bool) -> Dash {
-    match (dashing_after_moves, began, lost) {
-        (Dashing::Off, _, true) => Dash::Stopped,
-        (Dashing::Off, _, false) => Dash::Off,
-        (Dashing::On, true, true) => Dash::BeganAndLost,
-        (Dashing::On, true, false) => Dash::Began,
-        (Dashing::On, false, true) => Dash::Lost,
-        (Dashing::On, false, false) => Dash::On,
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{Between, Contact, dash};
+    use super::{Between, Contact};
     use crate::production::played::tests::{content_with, inputs, rules, state};
     use data::assets::art::{Colour, Palette};
     use data::assets::samus::palettes::SamusPalettes;
-    use samus_appearance::Dash;
-    use samus_movement::{Dashing, Hit};
+    use samus_movement::Hit;
     use types::{Action, PushFrames, Side};
 
     /// A hit on her frame throws her back and pulses her hurt colours, and she plays on through
@@ -641,35 +591,6 @@ mod tests {
         assert_eq!(next.samus.knockback.time_left, PushFrames::new(3).unwrap());
         assert_eq!(next.samus.pose.action, Action::Recoiling);
         assert_eq!(next.appearance.hurt_count.frames(), 3);
-    }
-
-    /// Each report of her moves gives the dash the clip reads, decided first by whether she is
-    /// dashing after them.
-    #[test]
-    fn dash_follows_her_dashing_after_moves() {
-        let cases = [
-            (Dashing::Off, false, true, Dash::Stopped),
-            (Dashing::Off, true, false, Dash::Off),
-            (Dashing::Off, false, false, Dash::Off),
-            (Dashing::On, true, true, Dash::BeganAndLost),
-            (Dashing::On, true, false, Dash::Began),
-            (Dashing::On, false, true, Dash::Lost),
-            (Dashing::On, false, false, Dash::On),
-        ];
-        for (dashing, began, lost, expected) in cases {
-            assert_eq!(
-                dash(dashing, began, lost),
-                expected,
-                "{dashing:?}, began {began}, lost {lost}"
-            );
-        }
-    }
-
-    /// A run into a wall that starts her dash leaves her not dashing after her moves: stopped, so
-    /// the clip holds its own pace.
-    #[test]
-    fn dash_begun_into_a_wall_is_stopped() {
-        assert_eq!(dash(Dashing::Off, true, true), Dash::Stopped);
     }
 }
 
