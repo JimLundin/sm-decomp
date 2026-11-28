@@ -6,7 +6,7 @@
 use std::collections::BTreeSet;
 
 use canonical::Canonical;
-use canonical::model::{Model, Pinned, Unencodable, Unpinned};
+use canonical::model::{Model, Pinned, Unpinned};
 use data::assets::landing_site::Graphics;
 use data::map::MapCells;
 pub use data::room::Area;
@@ -25,32 +25,23 @@ use crate::exact::landing_load;
 use crate::state::video::{Registers, SpriteCount, Video};
 
 /// The world-landing-load model's State in the engine's.
-///
-/// Its shape can't be traced yet: the tracer reads a sequence as one element, and a prepared map
-/// holds exactly 1,024 cells. [`validate_pin`] accepts that one declared gap and nothing else.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LoadPin;
 
 impl Pinned for LoadPin {
     type State = LandingLoadState;
     const NAME: &'static str = "production-world-landing-load";
-    /// No shape: [`UNTRACED`] is declared instead, until the State can be traced.
-    const SHAPE: u64 = 0;
+    const SHAPE: u64 = 0xBEB2_6881_407D_C15C;
+    /// A prepared map holds exactly 1,024 cells.
+    const TRACE_SEQ_LENGTHS: &'static [(&'static str, usize)] = &[("LandingLoadState", MAP_CELLS)];
 }
 
-/// Why [`LoadPin`]'s shape can't be traced: the prepared map's own refusal of a one-cell map.
-pub const UNTRACED: &str = "a prepared map holds 1,024 cells";
-
-/// Hold [`LoadPin`] to its shape, or to the declared [`UNTRACED`] gap. Once the State traces,
-/// the zero shape no longer holds and admission refuses until the pin moves.
+/// Hold [`LoadPin`] to the shape traced from its State.
 ///
 /// # Errors
-/// [`Unpinned`] when the State traces to another shape, or fails to trace another way.
+/// [`Unpinned`] when the State traces to another shape, or can't be traced.
 pub fn validate_pin() -> Result<(), Unpinned> {
-    match canonical::model::trace_shape::<LoadPin>() {
-        Err(Unencodable::Custom(why)) if why == UNTRACED => Ok(()),
-        _ => canonical::model::pin_holds::<LoadPin>(),
-    }
+    canonical::model::pin_holds::<LoadPin>()
 }
 
 /// Cells and map-station availability remembered for one area.
@@ -603,11 +594,7 @@ mod tests {
     use crate::state::video::{ColourWrite, FixedColour};
 
     #[test]
-    fn the_load_shape_is_the_declared_untraced_gap() {
-        assert_eq!(
-            canonical::model::trace_shape::<LoadPin>(),
-            Err(Unencodable::Custom(UNTRACED.to_owned()))
-        );
+    fn the_load_pin_holds_the_traced_shape() {
         assert_eq!(validate_pin(), Ok(()));
     }
 

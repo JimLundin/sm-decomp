@@ -433,3 +433,51 @@ fn specimen_values_trace_a_checked_struct_of_u16_fields_without_changing_its_sha
     assert!(shape::<Within>().is_err());
     assert_eq!(super::trace_shape::<WithinPin>(), shape::<Span>());
 }
+
+#[test]
+fn a_declared_length_traces_a_fixed_length_sequence_without_changing_its_shape() {
+    /// Four cells, as its constructor fixes them.
+    #[derive(Deserialize, Serialize)]
+    #[serde(try_from = "Vec<Floor>")]
+    struct Four(Vec<Floor>);
+
+    impl TryFrom<Vec<Floor>> for Four {
+        type Error = &'static str;
+
+        fn try_from(cells: Vec<Floor>) -> Result<Self, Self::Error> {
+            (cells.len() == 4)
+                .then_some(Self(cells))
+                .ok_or("four cells")
+        }
+    }
+
+    #[derive(Deserialize, Serialize)]
+    #[serde(rename = "Board")]
+    struct Fixed {
+        cells: Four,
+        stops: Vec<Call>,
+    }
+
+    #[derive(Deserialize, Serialize)]
+    #[serde(rename = "Board")]
+    struct Free {
+        cells: Vec<Floor>,
+        stops: Vec<Call>,
+    }
+
+    struct BoardPin<const LENGTH: usize>;
+    impl<const LENGTH: usize> Pinned for BoardPin<LENGTH> {
+        type State = Fixed;
+        const NAME: &'static str = "board";
+        const SHAPE: u64 = 0;
+        const TRACE_SEQ_LENGTHS: &'static [(&'static str, usize)] = &[("Board", LENGTH)];
+    }
+
+    let refused = Err(super::Unencodable::Custom(String::from("four cells")));
+    assert_eq!(shape::<Fixed>(), refused);
+    assert_eq!(super::trace_shape::<BoardPin<4>>(), shape::<Free>());
+    assert!(shape::<Free>().is_ok());
+    assert_eq!(super::trace_shape::<BoardPin<3>>(), refused);
+    assert_eq!(super::trace_shape::<BoardPin<5>>(), refused);
+    assert!(super::trace_shape::<BoardPin<0>>().is_err());
+}
