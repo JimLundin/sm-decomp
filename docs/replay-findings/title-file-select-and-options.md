@@ -99,7 +99,11 @@ cursor down at cut 488 in `options.cursor`; the options keeping the settings the
   entry;
 - the order of the sounds asked for within one interval is not compared, within a queue or
   across queues: expected and played are each sorted before they are compared;
-- save memory (SRAM) is not compared;
+- save memory (SRAM) is compared whole at every cut from the title on. Residual (#1049): where a
+  choice or a save overruns its frame, the adapter places the first half at the unfinished cut
+  until the platform supplies the split. The selection shows at 432 and the load at 433, the
+  arrival save's payload at 8,315 and its checks at 8,316. The adapter writes these halves itself
+  (`payload_only`, and file select stepped ahead with the buttons its frame began with);
 - the pictures are not compared: OAM, CGRAM and VRAM;
 - the queues' heads and timers are not compared, only the sounds in them;
 - the sub-stage indexes are not compared.

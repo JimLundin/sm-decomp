@@ -287,8 +287,7 @@ pending save. The platform owns finer staging progress within each milestone.
   [R-route-intro, C-route-intro, C-select-fresh].
 - Destination `ZebesFlight` → `Escape`, with the escape from the space station [C-route-escape].
 - Destination `CeresArrival` → `CeresArrival`, at the arrival at Ceres [C-route-ceres].
-- Destination `InPlay`, a file saved in normal play → `InPlay`, which starts play at once,
-  without the options menu's fade [C-route-play].
+- Destination `InPlay`, a file saved in normal play → `InPlay` [C-route-play].
 - An unrecognized destination → none. What the options menu does then is its own
   (screens-options `OptionsBegins`) [C-route-unknown].
 - checked: oracle (R-route-intro). The other routes are constructed.
