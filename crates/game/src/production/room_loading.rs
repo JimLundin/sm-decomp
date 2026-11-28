@@ -70,6 +70,8 @@ pub enum LoadFault {
     Room(DoorwayId),
     /// Her room is not in the world.
     NotInWorld(data::id::RoomId),
+    /// A door block of the room names a place its doors don't list.
+    DoorNotListed(data::id::RoomId),
     /// The room is in an area progress has no place for.
     Area(Area),
     /// The room's version draws with a tileset that is not loaded.
@@ -506,10 +508,10 @@ fn block(
 /// The door cells of the room `here` as its level `entry` stands, each with where it leads.
 ///
 /// A door block's place in the room's doors names a doorway, with whether the doorway's room
-/// keeps the items dark, or nowhere. A door block whose place the room's doors lack is no door.
+/// keeps the items dark, or nowhere.
 ///
 /// # Errors
-/// A room or doorway the world lacks.
+/// A room or doorway the world lacks, or a door block whose place the room's doors lack.
 pub fn door_cells(
     world: &World,
     here: data::id::RoomId,
@@ -527,7 +529,7 @@ pub fn door_cells(
                 items_dark: lit(world, entered_room(world, through)?)?,
             },
             Some(Door::Nowhere) => Leads::Nowhere,
-            None => continue,
+            None => return Err(LoadFault::DoorNotListed(here)),
         };
         cells.push(DoorCell {
             cell: cell(at, entry.width),
@@ -1229,10 +1231,9 @@ mod tests {
         assert_eq!(row(goal, 5), colours(0x0055));
         assert_eq!(started.actors.doors.len(), 1);
         assert_eq!(
-            door_cells(&rooms().world, started.room.id, &started.room.entry)
-                .unwrap()
-                .len(),
-            1
+            door_cells(&rooms().world, started.room.id, &started.room.entry),
+            Err(LoadFault::DoorNotListed(ROOM)),
+            "the fixture's door at place 5 is past the room's two doors"
         );
         assert_eq!(started.map.1, Area::Ceres);
         assert_eq!(
@@ -1296,7 +1297,14 @@ mod tests {
             types::Block::Solid,
             "a door the room lacks doesn't"
         );
-        let cells: Vec<_> = door_cells(&rooms().world, built.id, &built.entry)
+        assert_eq!(
+            door_cells(&rooms().world, built.id, &built.entry),
+            Err(LoadFault::DoorNotListed(ROOM)),
+            "a door block whose place the room's doors lack is content the world rules out"
+        );
+        let mut entry = built.entry.clone();
+        entry.cells[18] = Block::default();
+        let cells: Vec<_> = door_cells(&rooms().world, built.id, &entry)
             .unwrap()
             .iter()
             .map(|door| match door.leads {
