@@ -509,3 +509,84 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
     let fault = (0..32).find_map(|_| play(Pressed::default()).err());
     assert_eq!(fault, Some(Fault::HandedOn(WayOut::CeresBegins)));
 }
+
+/// A started new file's cartridge, and the options menu at `menu` with its actor.
+fn options_with_run(
+    menu: types::options::OptionsState,
+) -> (State, super::Cartridge, crate::exact::save_files::Format) {
+    use save_files::SaveFormat;
+    use types::save_files::{BatteryImage, EncodedRun};
+    let format = crate::exact::save_files::Format::test_format();
+    let mut cartridge = super::Cartridge::power_on(&format, &BatteryImage::zeroed());
+    cartridge.state.run = Some(format.decode(&EncodedRun::zeroed()));
+    let state = State::Screens(Screens {
+        screen: Screen::Options(Options {
+            menu,
+            actor: actor_file(),
+        }),
+        counts: Counts {
+            finished_frames: 5,
+            random: NewGame.settled_random(),
+        },
+        oam_dma: crate::state::video::DmaChannel::default(),
+        enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
+    });
+    (state, cartridge, format)
+}
+
+/// Play one finished frame end with `pressed` through save memory's owner.
+fn play_with_cartridge(
+    state: &mut State,
+    cartridge: &mut super::Cartridge,
+    format: &crate::exact::save_files::Format,
+    pressed: Pressed,
+) -> Result<Vec<Sound>, Fault> {
+    state.step_with_cartridge(
+        cartridge,
+        format,
+        &super::CartridgeFrame {
+            end: end(Work::Finished(pressed)),
+            in_flight: pressed,
+            rules: &Rules::REFERENCE,
+            content: &content(),
+            platform: &NewGame,
+        },
+    )
+}
+
+#[test]
+fn the_started_run_takes_a_setting_the_options_frame_switched() {
+    use types::options::{Language, OptionsItem, OptionsStage, OptionsState};
+    let (mut state, mut cartridge, format) = options_with_run(OptionsState {
+        stage: OptionsStage::Choosing(OptionsItem::JapaneseText),
+        screen: ScreenLight::Lit(Level::new(15).unwrap()),
+        settings: Settings::default(),
+    });
+    let mut a = Pressed::default();
+    a[super::Button::A] = true;
+    play_with_cartridge(&mut state, &mut cartridge, &format, a).unwrap();
+    let settings = cartridge.started().unwrap().profile.settings;
+    assert_eq!(settings.language, Language::Japanese);
+}
+
+#[test]
+fn the_started_run_takes_the_settings_the_options_hand_on_leaves() {
+    use types::options::{OptionsStage, OptionsState, WayOut};
+    let moonwalk = Settings {
+        moonwalk: true,
+        ..Settings::default()
+    };
+    let (mut state, mut cartridge, format) = options_with_run(OptionsState {
+        stage: OptionsStage::HandedOn(WayOut::IntroBegins),
+        ..OptionsState::begin(moonwalk)
+    });
+    play_with_cartridge(&mut state, &mut cartridge, &format, Pressed::default()).unwrap();
+    assert!(matches!(
+        &state,
+        State::Screens(Screens {
+            screen: Screen::Intro(_),
+            ..
+        })
+    ));
+    assert_eq!(cartridge.started().unwrap().profile.settings, moonwalk);
+}
