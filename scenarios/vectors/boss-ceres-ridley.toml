@@ -7005,3 +7005,367 @@ actors = []
 next = ["Ridley", "Door"]
 placing_stage = "Calm"
 after = { actors = ["Ridley", "Door"], stage = "Calm", beaten = false }
+
+# ================================================================ part 7: Ridley's picture, piece by piece
+#
+# Format of the part-7 vectors (spec §23), ids RP-. [[ridley_picture]]: one picture of his room.
+# - view (default [0, 0]): the room's camera as the picture is drawn, [x, y], 16-bit px, decimal.
+#   shaking (default 0): the shake's frames left as the picture reads it (§23.1).
+# - figures: invented content, by figure name. A figure is its pieces in order, each
+#   [x word, y offset, look] or [x word, y offset, look, palette]: the x word 0 to 511 (an offset
+#   from −256 to 255), the y offset −128 to 127, the look an invented name, the palette (default 0)
+#   the figure's own. Names: "Tip0" to "Tip15" (the tip by its look), "Outer", "Middle", "Base"
+#   (the links), "WingLeft0" to "WingRight9" (facing and beat), "BabyFirst", "BabySecond",
+#   "BabyThird", "Door".
+# - bodies: invented body figures, by his look ("Rest", "Open", "Wide", "TakeOff1",
+#   "TakeOff2"): parts in order, each { offset = [x, y], pieces = [...] } with pieces as above.
+# - parts (optional): FightParts' output: tail = { tip, places } (seven [x, y], tip first);
+#   wing = { side, beat, anchor }; colours, "Normal" or "Hurt".
+# - body and baby (optional): §12.4's look and position, [x, y], signed px.
+# - doors: the positions of the doors drawn with him (DrawnWithRidley), in the room's order.
+# - order: FightPictureOrder's { opportunity, baby, door }.
+# - colours (ColoursWhere's vectors only): the colour sets shown, by name; "FlybyBody" is
+#   GetawayPicture's body colours.
+# - after: early, the early draws in order; body (absent for none), the body's draw; late, the
+#   late draws in order. A draw is { figure, placing, pieces }, each piece [x, y, look, palette]
+#   on the screen, a parked one at its parked place. For ColoursWhere, colours: in the order
+#   shown, { set, palette = [plane, number], first, last }, the colours of that palette it fills.
+# Recorded vectors (source "oracle") keep the record's positions, view, frames left, phases and
+# order; their row and frame name the record's cut. Every figure and his look are invented.
+
+[[ridley_picture]]
+# before his fight: the baby and the door ahead of the room layers, his body on layer 5
+id = "RP-order-early"
+source = "constructed"
+entries = ["PictureOrder", "PartPalettes"]
+figures = { Door = [[0, 24, "d1"], [0, -32, "d2"], [0, 0, "d3"], [504, -8, "d4"]], BabySecond = [[0, 0, "y1", 3], [508, 4, "y2", 3]], BabyFirst = [[0, 0, "y0", 3]] }
+bodies = { Rest = [{ offset = [0, 0], pieces = [[0, 0, "r1"], [8, 0, "r2"]] }, { offset = [-16, 8], pieces = [[0, 0, "r3"]] }] }
+body = { look = "Rest", position = [100, 100] }
+baby = { look = "First", position = [90, 110] }
+doors = [[16, 127]]
+order = { opportunity = "Before", baby = true, door = true }
+after = { early = [{ figure = "BabyFirst", placing = "Wrapping", pieces = [[90, 110, "y0", 3]] }, { figure = "Door", placing = "Capped", pieces = [[16, 151, "d1", 2], [16, 95, "d2", 2], [16, 127, "d3", 2], [8, 119, "d4", 2]] }], body = { figure = "BodyRest", placing = "Wrapping", pieces = [[100, 100, "r1", 7], [108, 100, "r2", 7], [84, 108, "r3", 7]] }, late = [] }
+
+[[ridley_picture]]
+# in his fight: tail tip to base, wings, then the body; the baby and the door behind every layer
+id = "RP-order-late"
+source = "constructed"
+entries = ["PictureOrder", "PartPalettes"]
+figures = { Door = [[0, 24, "d1"], [0, -32, "d2"], [0, 0, "d3"], [504, -8, "d4"]], BabySecond = [[0, 0, "y1", 3], [508, 4, "y2", 3]], BabyFirst = [[0, 0, "y0", 3]], Tip11 = [[0, 0, "t11"]], Outer = [[0, 0, "o"]], Middle = [[0, 0, "m"]], Base = [[0, 0, "b"]], WingLeft5 = [[496, -8, "wl"], [8, -8, "wr"]] }
+bodies = { Rest = [{ offset = [0, 0], pieces = [[0, 0, "r1"], [8, 0, "r2"]] }, { offset = [-16, 8], pieces = [[0, 0, "r3"]] }] }
+parts = { tail = { tip = 11, places = [[60, 60], [60, 60], [60, 60], [60, 60], [60, 60], [60, 60], [60, 60]] }, wing = { side = "Left", beat = 5, anchor = [50, 50] }, colours = "Normal" }
+body = { look = "Rest", position = [50, 50] }
+baby = { look = "First", position = [40, 70] }
+doors = [[16, 127]]
+order = { opportunity = "After", baby = true, door = true }
+after = { early = [{ figure = "Tip11", placing = "Wrapping", pieces = [[60, 60, "t11", 7]] }, { figure = "Outer", placing = "Wrapping", pieces = [[60, 60, "o", 7]] }, { figure = "Outer", placing = "Wrapping", pieces = [[60, 60, "o", 7]] }, { figure = "Middle", placing = "Wrapping", pieces = [[60, 60, "m", 7]] }, { figure = "Middle", placing = "Wrapping", pieces = [[60, 60, "m", 7]] }, { figure = "Base", placing = "Wrapping", pieces = [[60, 60, "b", 7]] }, { figure = "Base", placing = "Wrapping", pieces = [[60, 60, "b", 7]] }, { figure = "WingLeft5", placing = "Wrapping", pieces = [[34, 42, "wl", 7], [58, 42, "wr", 7]] }], body = { figure = "BodyRest", placing = "Wrapping", pieces = [[50, 50, "r1", 7], [58, 50, "r2", 7], [34, 58, "r3", 7]] }, late = [{ figure = "BabyFirst", placing = "Wrapping", pieces = [[40, 70, "y0", 3]] }, { figure = "Door", placing = "Capped", pieces = [[16, 151, "d1", 2], [16, 95, "d2", 2], [16, 127, "d3", 2], [8, 119, "d4", 2]] }] }
+
+[[ridley_picture]]
+# wings without a tail, no baby, no door and no look: the wings alone
+id = "RP-order-parts"
+source = "constructed"
+entries = ["PictureOrder"]
+figures = { WingLeft5 = [[496, -8, "wl"], [8, -8, "wr"]] }
+parts = { wing = { side = "Left", beat = 5, anchor = [50, 50] }, colours = "Normal" }
+order = { opportunity = "After", baby = false, door = false }
+after = { early = [{ figure = "WingLeft5", placing = "Wrapping", pieces = [[34, 42, "wl", 7], [58, 42, "wr", 7]] }], late = [] }
+
+[[ridley_picture]]
+# each of the seven places shows its figure, from a moved view
+id = "RP-tail-figures"
+source = "constructed"
+entries = ["TailFigures", "TopEdgeClip"]
+view = [16, 8]
+figures = { Tip3 = [[0, -4, "t3"]], Outer = [[0, 0, "o"]], Middle = [[1, 0, "m"]], Base = [[2, 0, "b"]] }
+parts = { tail = { tip = 3, places = [[100, 100], [104, 102], [108, 104], [112, 106], [116, 108], [120, 110], [124, 112]] }, colours = "Normal" }
+order = { opportunity = "After", baby = false, door = false }
+after = { early = [{ figure = "Tip3", placing = "Wrapping", pieces = [[84, 88, "t3", 7]] }, { figure = "Outer", placing = "Wrapping", pieces = [[88, 94, "o", 7]] }, { figure = "Outer", placing = "Wrapping", pieces = [[92, 96, "o", 7]] }, { figure = "Middle", placing = "Wrapping", pieces = [[97, 98, "m", 7]] }, { figure = "Middle", placing = "Wrapping", pieces = [[101, 100, "m", 7]] }, { figure = "Base", placing = "Wrapping", pieces = [[106, 102, "b", 7]] }, { figure = "Base", placing = "Wrapping", pieces = [[110, 104, "b", 7]] }], late = [] }
+
+[[ridley_picture]]
+# the tip's piece a line above the screen is left out; the one on line 0 is drawn
+id = "RP-clip-top"
+source = "constructed"
+entries = ["TopEdgeClip"]
+figures = { Tip0 = [[0, -1, "above"], [0, 0, "top"]], Outer = [[0, 0, "o"]], Middle = [[0, 0, "m"]], Base = [[0, 0, "b"]] }
+parts = { tail = { tip = 0, places = [[40, 0], [40, 50], [40, 50], [40, 50], [40, 50], [40, 50], [40, 50]] }, colours = "Normal" }
+order = { opportunity = "After", baby = false, door = false }
+after = { early = [{ figure = "Tip0", placing = "Wrapping", pieces = [[40, 0, "top", 7]] }, { figure = "Outer", placing = "Wrapping", pieces = [[40, 50, "o", 7]] }, { figure = "Outer", placing = "Wrapping", pieces = [[40, 50, "o", 7]] }, { figure = "Middle", placing = "Wrapping", pieces = [[40, 50, "m", 7]] }, { figure = "Middle", placing = "Wrapping", pieces = [[40, 50, "m", 7]] }, { figure = "Base", placing = "Wrapping", pieces = [[40, 50, "b", 7]] }, { figure = "Base", placing = "Wrapping", pieces = [[40, 50, "b", 7]] }], late = [] }
+
+[[ridley_picture]]
+# the baby's piece on line 223 is drawn, the one on 224 is left out
+id = "RP-clip-bottom"
+source = "constructed"
+entries = ["TopEdgeClip"]
+figures = { BabyFirst = [[0, 0, "low", 3], [0, 1, "gone", 3]] }
+baby = { look = "First", position = [40, 223] }
+order = { opportunity = "After", baby = true, door = false }
+after = { early = [], late = [{ figure = "BabyFirst", placing = "Wrapping", pieces = [[40, 223, "low", 3]] }] }
+
+[[ridley_picture]]
+# 16-bit wrapping places: an x beyond the edge is not clipped, y wraps onto the screen
+id = "RP-clip-wrap"
+source = "constructed"
+entries = ["TopEdgeClip"]
+view = [32768, 65520]
+figures = { WingRight2 = [[0, 0, "w"]] }
+parts = { wing = { side = "Right", beat = 2, anchor = [0, 5] }, colours = "Normal" }
+order = { opportunity = "After", baby = false, door = false }
+after = { early = [{ figure = "WingRight2", placing = "Wrapping", pieces = [[-32768, 21, "w", 7]] }], late = [] }
+
+[[ridley_picture]]
+# the body part by part, each piece at its part's origin plus its offset
+id = "RP-body"
+source = "constructed"
+entries = ["BodyParts", "PartPalettes"]
+view = [8, 4]
+bodies = { Rest = [{ offset = [0, 0], pieces = [[0, 0, "r1"], [8, 0, "r2"]] }, { offset = [-16, 8], pieces = [[0, 0, "r3"]] }] }
+body = { look = "Rest", position = [108, 104] }
+order = { opportunity = "After", baby = false, door = false }
+after = { early = [], body = { figure = "BodyRest", placing = "Wrapping", pieces = [[100, 100, "r1", 7], [108, 100, "r2", 7], [84, 108, "r3", 7]] }, late = [] }
+
+[[ridley_picture]]
+# a part at x 384 is left out whole; a part at -128 is kept
+id = "RP-body-cull"
+source = "constructed"
+entries = ["BodyParts"]
+bodies = { Open = [{ offset = [284, 0], pieces = [[0, 0, "far"]] }, { offset = [-228, 0], pieces = [[0, 0, "edge"]] }, { offset = [0, 284], pieces = [[0, 0, "low"]] }] }
+body = { look = "Open", position = [100, 100] }
+order = { opportunity = "After", baby = false, door = false }
+after = { early = [], body = { figure = "BodyOpen", placing = "Wrapping", pieces = [[-128, 100, "edge", 7]] }, late = [] }
+
+[[ridley_picture]]
+# pieces off the top and the bottom keep their slots, parked on line 240
+id = "RP-body-hidden"
+source = "constructed"
+entries = ["BodyParts"]
+bodies = { Wide = [{ offset = [0, 0], pieces = [[0, -1, "above"], [0, 0, "top"]] }, { offset = [0, 200], pieces = [[0, 55, "bottom"], [0, 56, "below"]] }] }
+body = { look = "Wide", position = [50, 0] }
+order = { opportunity = "After", baby = false, door = false }
+after = { early = [], body = { figure = "BodyWide", placing = "Wrapping", pieces = [[50, 240, "above", 7], [50, 0, "top", 7], [50, 255, "bottom", 7], [50, 240, "below", 7]] }, late = [] }
+
+[[ridley_picture]]
+# a part at x -8: stored word 504 takes the sum past 65,535, so that piece is a line lower; word 7 reaches 65,535 only
+id = "RP-body-carry"
+source = "constructed"
+entries = ["BodyParts"]
+bodies = { TakeOff1 = [{ offset = [-108, 0], pieces = [[504, 0, "carried"], [7, 0, "plain"]] }] }
+body = { look = "TakeOff1", position = [100, 100] }
+order = { opportunity = "After", baby = false, door = false }
+after = { early = [], body = { figure = "BodyTakeOff1", placing = "Wrapping", pieces = [[-16, 101, "carried", 7], [-1, 100, "plain", 7]] }, late = [] }
+
+[[ridley_picture]]
+# above the room: every part is left out, and the body's draw holds none
+id = "RP-body-gone"
+source = "constructed"
+entries = ["BodyParts", "PictureOrder"]
+bodies = { Rest = [{ offset = [0, 0], pieces = [[0, 0, "r1"], [8, 0, "r2"]] }, { offset = [-16, 8], pieces = [[0, 0, "r3"]] }] }
+body = { look = "Rest", position = [198, 65344] }
+order = { opportunity = "After", baby = false, door = false }
+after = { early = [], body = { figure = "BodyRest", placing = "Wrapping", pieces = [] }, late = [] }
+
+[[ridley_picture]]
+# hurt: tail, wings and body in the hurt palette; the baby keeps its own
+id = "RP-hurt"
+source = "constructed"
+entries = ["PartPalettes"]
+figures = { Tip11 = [[0, 0, "t11"]], Outer = [[0, 0, "o"]], Middle = [[0, 0, "m"]], Base = [[0, 0, "b"]], WingLeft5 = [[496, -8, "wl"], [8, -8, "wr"]], BabySecond = [[0, 0, "y1", 3], [508, 4, "y2", 3]], BabyFirst = [[0, 0, "y0", 3]] }
+bodies = { Rest = [{ offset = [0, 0], pieces = [[0, 0, "r1"], [8, 0, "r2"]] }, { offset = [-16, 8], pieces = [[0, 0, "r3"]] }] }
+parts = { tail = { tip = 11, places = [[60, 60], [60, 60], [60, 60], [60, 60], [60, 60], [60, 60], [60, 60]] }, wing = { side = "Left", beat = 5, anchor = [50, 50] }, colours = "Hurt" }
+body = { look = "Rest", position = [50, 50] }
+baby = { look = "First", position = [40, 70] }
+order = { opportunity = "After", baby = true, door = false }
+after = { early = [{ figure = "Tip11", placing = "Wrapping", pieces = [[60, 60, "t11", 0]] }, { figure = "Outer", placing = "Wrapping", pieces = [[60, 60, "o", 0]] }, { figure = "Outer", placing = "Wrapping", pieces = [[60, 60, "o", 0]] }, { figure = "Middle", placing = "Wrapping", pieces = [[60, 60, "m", 0]] }, { figure = "Middle", placing = "Wrapping", pieces = [[60, 60, "m", 0]] }, { figure = "Base", placing = "Wrapping", pieces = [[60, 60, "b", 0]] }, { figure = "Base", placing = "Wrapping", pieces = [[60, 60, "b", 0]] }, { figure = "WingLeft5", placing = "Wrapping", pieces = [[34, 42, "wl", 0], [58, 42, "wr", 0]] }], body = { figure = "BodyRest", placing = "Wrapping", pieces = [[50, 50, "r1", 0], [58, 50, "r2", 0], [34, 58, "r3", 0]] }, late = [{ figure = "BabyFirst", placing = "Wrapping", pieces = [[40, 70, "y0", 3]] }] }
+
+[[ridley_picture]]
+# no shake: the door at its room position, in palette 2
+id = "RP-door-still"
+source = "constructed"
+entries = ["DoorWithHim", "PartPalettes"]
+figures = { Door = [[0, 24, "d1"], [0, -32, "d2"], [0, 0, "d3"], [504, -8, "d4"]] }
+doors = [[16, 127]]
+order = { opportunity = "After", baby = false, door = true }
+after = { early = [], late = [{ figure = "Door", placing = "Capped", pieces = [[16, 151, "d1", 2], [16, 95, "d2", 2], [16, 127, "d3", 2], [8, 119, "d4", 2]] }] }
+
+[[ridley_picture]]
+# a moved view doesn't move the door
+id = "RP-door-view"
+source = "constructed"
+entries = ["DoorWithHim"]
+view = [64, 32]
+figures = { Door = [[0, 24, "d1"], [0, -32, "d2"], [0, 0, "d3"], [504, -8, "d4"]] }
+doors = [[16, 127]]
+order = { opportunity = "After", baby = false, door = true }
+after = { early = [], late = [{ figure = "Door", placing = "Capped", pieces = [[16, 151, "d1", 2], [16, 95, "d2", 2], [16, 127, "d3", 2], [8, 119, "d4", 2]] }] }
+
+[[ridley_picture]]
+# frames left 62: shifted 4 px left
+id = "RP-door-shift-4"
+source = "constructed"
+entries = ["DoorWithHim"]
+shaking = 62
+figures = { Door = [[0, 24, "d1"], [0, -32, "d2"], [0, 0, "d3"], [504, -8, "d4"]] }
+doors = [[16, 127]]
+order = { opportunity = "After", baby = false, door = true }
+after = { early = [], late = [{ figure = "Door", placing = "Capped", pieces = [[12, 151, "d1", 2], [12, 95, "d2", 2], [12, 127, "d3", 2], [4, 119, "d4", 2]] }] }
+
+[[ridley_picture]]
+# frames left 63: shifted 1 px left
+id = "RP-door-shift-1"
+source = "constructed"
+entries = ["DoorWithHim"]
+shaking = 63
+figures = { Door = [[0, 24, "d1"], [0, -32, "d2"], [0, 0, "d3"], [504, -8, "d4"]] }
+doors = [[16, 127]]
+order = { opportunity = "After", baby = false, door = true }
+after = { early = [], late = [{ figure = "Door", placing = "Capped", pieces = [[15, 151, "d1", 2], [15, 95, "d2", 2], [15, 127, "d3", 2], [7, 119, "d4", 2]] }] }
+
+[[ridley_picture]]
+# frames left 61, one past a multiple of four: no shift
+id = "RP-door-shift-0"
+source = "constructed"
+entries = ["DoorWithHim"]
+shaking = 61
+figures = { Door = [[0, 24, "d1"], [0, -32, "d2"], [0, 0, "d3"], [504, -8, "d4"]] }
+doors = [[16, 127]]
+order = { opportunity = "Before", baby = false, door = true }
+after = { early = [{ figure = "Door", placing = "Capped", pieces = [[16, 151, "d1", 2], [16, 95, "d2", 2], [16, 127, "d3", 2], [8, 119, "d4", 2]] }], late = [] }
+
+[[ridley_picture]]
+# y 272 is drawn from line 16: pieces at -33 and -112 are parked, those at -32 and 143 drawn
+id = "RP-door-park"
+source = "constructed"
+entries = ["DoorWithHim"]
+figures = { Door = [[0, -49, "p1"], [0, -48, "p2"], [0, 127, "p3"], [0, -128, "p4"]] }
+doors = [[16, 272]]
+order = { opportunity = "After", baby = false, door = true }
+after = { early = [], late = [{ figure = "Door", placing = "Capped", pieces = [[384, 224, "p1", 2], [16, -32, "p2", 2], [16, 143, "p3", 2], [384, 224, "p4", 2]] }] }
+
+[[ridley_picture]]
+# a piece past line 223 is parked
+id = "RP-door-park-low"
+source = "constructed"
+entries = ["DoorWithHim"]
+figures = { Door = [[0, 0, "on"], [0, 1, "off"]] }
+doors = [[40, 223]]
+order = { opportunity = "After", baby = false, door = true }
+after = { early = [], late = [{ figure = "Door", placing = "Capped", pieces = [[40, 223, "on", 2], [384, 224, "off", 2]] }] }
+
+[[ridley_picture]]
+# two doors drawn with him: only the first in the room's order
+id = "RP-door-first"
+source = "constructed"
+entries = ["DoorWithHim"]
+figures = { Door = [[0, 24, "d1"], [0, -32, "d2"], [0, 0, "d3"], [504, -8, "d4"]] }
+doors = [[16, 127], [200, 127]]
+order = { opportunity = "After", baby = false, door = true }
+after = { early = [], late = [{ figure = "Door", placing = "Capped", pieces = [[16, 151, "d1", 2], [16, 95, "d2", 2], [16, 127, "d3", 2], [8, 119, "d4", 2]] }] }
+
+[[ridley_picture]]
+# his waking's sets and the baby's
+id = "RP-colours"
+source = "constructed"
+entries = ["ColoursWhere"]
+colours = ["Baby", "Eye", "Body"]
+after = { colours = [{ set = "Baby", palette = ["Sprite", 3], first = 1, last = 15 }, { set = "Eye", palette = ["Sprite", 7], first = 12, last = 14 }, { set = "Body", palette = ["Sprite", 7], first = 1, last = 11 }, { set = "Body", palette = ["Sprite", 1], first = 1, last = 11 }] }
+
+[[ridley_picture]]
+# the getaway's three sets and the flyby's body
+id = "RP-colours-getaway"
+source = "constructed"
+entries = ["ColoursWhere"]
+colours = ["GetawayBody", "GetawayWalls", "GetawaySpriteWalls", "FlybyBody"]
+after = { colours = [{ set = "GetawayBody", palette = ["Background", 5], first = 1, last = 15 }, { set = "GetawayWalls", palette = ["Background", 2], first = 1, last = 8 }, { set = "GetawaySpriteWalls", palette = ["Sprite", 7], first = 1, last = 8 }, { set = "FlybyBody", palette = ["Background", 5], first = 1, last = 15 }] }
+
+[[ridley_picture]]
+# recorded: before his fight, the baby and door ahead of the layers; his look and the figures invented
+id = "RP-recorded-waiting"
+source = "oracle"
+row = "chain-any-0006-E0B5"
+frame = 7
+entries = ["PictureOrder", "PartPalettes"]
+figures = { Door = [[0, 24, "d1"], [0, -32, "d2"], [0, 0, "d3"], [504, -8, "d4"]], BabySecond = [[0, 0, "y1", 3], [508, 4, "y2", 3]], BabyFirst = [[0, 0, "y0", 3]] }
+bodies = { Rest = [{ offset = [0, 0], pieces = [[0, 0, "r1"], [8, 0, "r2"]] }, { offset = [-16, 8], pieces = [[0, 0, "r3"]] }] }
+body = { look = "Rest", position = [186, 169] }
+baby = { look = "Second", position = [170, 191] }
+doors = [[16, 127]]
+order = { opportunity = "Before", baby = true, door = true }
+after = { early = [{ figure = "BabySecond", placing = "Wrapping", pieces = [[170, 191, "y1", 3], [166, 195, "y2", 3]] }, { figure = "Door", placing = "Capped", pieces = [[16, 151, "d1", 2], [16, 95, "d2", 2], [16, 127, "d3", 2], [8, 119, "d4", 2]] }], body = { figure = "BodyRest", placing = "Wrapping", pieces = [[186, 169, "r1", 7], [194, 169, "r2", 7], [170, 177, "r3", 7]] }, late = [] }
+
+[[ridley_picture]]
+# recorded: his tail at rest, wings beat 5 facing left, baby and door behind the layers
+id = "RP-recorded-fight"
+source = "oracle"
+row = "chain-any-0006-E0B5"
+frame = 682
+entries = ["PictureOrder", "TailFigures", "PartPalettes"]
+figures = { Door = [[0, 24, "d1"], [0, -32, "d2"], [0, 0, "d3"], [504, -8, "d4"]], BabySecond = [[0, 0, "y1", 3], [508, 4, "y2", 3]], BabyFirst = [[0, 0, "y0", 3]], Tip11 = [[0, 0, "t11"]], Outer = [[0, 0, "o"]], Middle = [[0, 0, "m"]], Base = [[0, 0, "b"]], WingLeft5 = [[496, -8, "wl"], [8, -8, "wr"]] }
+bodies = { Rest = [{ offset = [0, 0], pieces = [[0, 0, "r1"], [8, 0, "r2"]] }, { offset = [-16, 8], pieces = [[0, 0, "r3"]] }] }
+parts = { tail = { tip = 11, places = [[218, 185], [218, 185], [218, 185], [218, 185], [218, 185], [218, 185], [218, 185]] }, wing = { side = "Left", beat = 5, anchor = [186, 169] }, colours = "Normal" }
+body = { look = "Rest", position = [186, 169] }
+baby = { look = "Second", position = [170, 191] }
+doors = [[16, 127]]
+order = { opportunity = "After", baby = true, door = true }
+after = { early = [{ figure = "Tip11", placing = "Wrapping", pieces = [[218, 185, "t11", 7]] }, { figure = "Outer", placing = "Wrapping", pieces = [[218, 185, "o", 7]] }, { figure = "Outer", placing = "Wrapping", pieces = [[218, 185, "o", 7]] }, { figure = "Middle", placing = "Wrapping", pieces = [[218, 185, "m", 7]] }, { figure = "Middle", placing = "Wrapping", pieces = [[218, 185, "m", 7]] }, { figure = "Base", placing = "Wrapping", pieces = [[218, 185, "b", 7]] }, { figure = "Base", placing = "Wrapping", pieces = [[218, 185, "b", 7]] }, { figure = "WingLeft5", placing = "Wrapping", pieces = [[170, 161, "wl", 7], [194, 161, "wr", 7]] }], body = { figure = "BodyRest", placing = "Wrapping", pieces = [[186, 169, "r1", 7], [194, 169, "r2", 7], [170, 177, "r3", 7]] }, late = [{ figure = "BabySecond", placing = "Wrapping", pieces = [[170, 191, "y1", 3], [166, 195, "y2", 3]] }, { figure = "Door", placing = "Capped", pieces = [[16, 151, "d1", 2], [16, 95, "d2", 2], [16, 127, "d3", 2], [8, 119, "d4", 2]] }] }
+
+[[ridley_picture]]
+# recorded: the getaway's first picture; no ordinary parts or baby, the door alone after the layers
+id = "RP-recorded-getaway"
+source = "oracle"
+row = "chain-any-0006-E0B5"
+frame = 1158
+entries = ["PictureOrder"]
+figures = { Door = [[0, 24, "d1"], [0, -32, "d2"], [0, 0, "d3"], [504, -8, "d4"]] }
+doors = [[16, 127]]
+order = { opportunity = "After", baby = false, door = true }
+after = { early = [], late = [{ figure = "Door", placing = "Capped", pieces = [[16, 151, "d1", 2], [16, 95, "d2", 2], [16, 127, "d3", 2], [8, 119, "d4", 2]] }] }
+
+[[ridley_picture]]
+# recorded: no shake under way
+id = "RP-recorded-door-still"
+source = "oracle"
+row = "chain-any-0006-E0B5"
+frame = 702
+entries = ["DoorWithHim"]
+figures = { Door = [[0, 24, "d1"], [0, -32, "d2"], [0, 0, "d3"], [504, -8, "d4"]] }
+doors = [[16, 127]]
+order = { opportunity = "After", baby = false, door = true }
+after = { early = [], late = [{ figure = "Door", placing = "Capped", pieces = [[16, 151, "d1", 2], [16, 95, "d2", 2], [16, 127, "d3", 2], [8, 119, "d4", 2]] }] }
+
+[[ridley_picture]]
+# recorded: 63 frames left, 1 px left
+id = "RP-recorded-door-shift-1"
+source = "oracle"
+row = "chain-any-0006-E0B5"
+frame = 1263
+entries = ["DoorWithHim", "PartPalettes"]
+shaking = 63
+figures = { Door = [[0, 24, "d1"], [0, -32, "d2"], [0, 0, "d3"], [504, -8, "d4"]] }
+doors = [[16, 127]]
+order = { opportunity = "After", baby = false, door = true }
+after = { early = [], late = [{ figure = "Door", placing = "Capped", pieces = [[15, 151, "d1", 2], [15, 95, "d2", 2], [15, 127, "d3", 2], [7, 119, "d4", 2]] }] }
+
+[[ridley_picture]]
+# recorded: 62 frames left, 4 px left
+id = "RP-recorded-door-shift-4"
+source = "oracle"
+row = "chain-any-0006-E0B5"
+frame = 1264
+entries = ["DoorWithHim"]
+shaking = 62
+figures = { Door = [[0, 24, "d1"], [0, -32, "d2"], [0, 0, "d3"], [504, -8, "d4"]] }
+doors = [[16, 127]]
+order = { opportunity = "After", baby = false, door = true }
+after = { early = [], late = [{ figure = "Door", placing = "Capped", pieces = [[12, 151, "d1", 2], [12, 95, "d2", 2], [12, 127, "d3", 2], [4, 119, "d4", 2]] }] }
+
+[[ridley_picture]]
+# recorded: the escape lets the door go; he no longer draws it
+id = "RP-recorded-released"
+source = "oracle"
+row = "chain-any-0006-E0B5"
+frame = 1586
+entries = ["PictureOrder"]
+figures = { Door = [[0, 24, "d1"], [0, -32, "d2"], [0, 0, "d3"], [504, -8, "d4"]] }
+doors = []
+order = { opportunity = "After", baby = false, door = false }
+after = { early = [], late = [] }
+
