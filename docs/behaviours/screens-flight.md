@@ -14,9 +14,10 @@ first, from the oracle's records over time. Vectors:
 **Scope: a piece of the cinematics (the plan's F4), the flight to Ceres.** The flight's own
 State: where the scene has got to, the turning plane that shows the gunship (its angle, its zoom
 and its position across the screen), the sprites (their places and motion), the white flash,
-the label's step, the screen's brightness and the fade's count; and what it hands the renderer
-each frame (the plane's transformation, the scroll, the flash, the sprites' places, the label's
-letters), and the music requests it hands to audio (U1).
+the label's step, the screen's brightness and the fade's count, from the State it begins with;
+and what it hands the renderer each frame (the plane's transformation, the scroll, the flash,
+the sprites it draws in their order, the label's letters), the music requests it hands to audio
+(U1) and the random draw each of its frames makes.
 
 **The plane's transformation** (`PlaneTransforms`) is the rule every cinematic plane shares
 (this flight, the flight to Zebes and the station's explosion use the same one): it is
@@ -32,25 +33,42 @@ the second scene needs it.
   and the label (its steps in order, each a letter or none with its place on the label's layer
   and its hold in frames). Which label a language shows is the content's, chosen by the caller
   from the game's options.
-- **The sprites' looks** (content): which picture each sprite shows, and how it animates, are the
-  scene's content, drawn by the sprite drawing; this spec gives only their places.
+- **The sprites' looks** (content): each kind's look, the vortex's two, as the scene gives them:
+  a list of pieces in order, each with its offset from the sprite's place, and its picture,
+  flips, size and colour row, which this spec carries to the sprite drawing and does not read.
+  This spec says which look each sprite shows, which sprites are drawn and in what order, and
+  where each piece lands or that it is hidden.
 
 **What it hands the others, each frame:** the plane's transformation (four values) and its
-scroll, to the renderer (the plane's drawing is the platform's); the flash, to the renderer's colour blend; the sprites'
-places, to the sprite drawing; each letter as its step begins, to the tile writing; the screen's
-brightness, to the renderer. On the first finished frame it asks audio to load and play the
-Ceres flight tune. The flight reports when it is done. The next frame starts the new game
+scroll, to the renderer (the plane's drawing is the platform's); the flash, to the renderer's
+colour blend; the sprites it draws, front first, each with its place, its look and each piece's
+place on the screen or that it is hidden, to the sprite drawing, and each sprite drawn as one
+capped draw of its pieces to the budget of pieces (#1012); each letter as its step begins, to
+the tile writing; the screen's brightness, to the renderer; one draw of the game's random
+number, to game-random. On the first finished frame it asks audio to load and play the Ceres
+flight tune. The flight reports when it is done. Its next frame of work is the new game's
 (screens-arrival).
 
 **What it leaves.** The colours that cycle while it plays (the gunship's engine, the station's
 lights) are the colour cycles' (the plan's R4). The pictures on the plane (the gunship from the
-front, then from behind), how the picture's layers mix as each stage sets them, and the
-sprites' pictures are content, drawn by the platform, and not compared here. Loading the
-flight's content (its colours included), its length and the lag frames are the platform's (T1).
-Loading and playing the music are audio's (U1). The flight borrows audio's reply about whether
-a track waits. Saving the file as the new game begins is P2's.
+front, then from behind), how the picture's layers mix as each stage sets them, and the sprites'
+pictures are content, drawn by the platform, and not compared here. Loading the flight's content
+(its colours included), its length and the lag frames are the platform's (T1). Loading and
+playing the music are audio's (U1). The flight borrows audio's reply about whether a track
+waits. Saving the file as the new game begins is P2's. Which pieces the screen has room for in a
+frame is the budget's (#1012). The flight hands it each sprite drawn, in order, as one capped
+draw with its count of pieces. Writing a piece's picture, flips, size and colour row into the
+screen's sprite table is the engine's encoding. What the random number is used for is its
+readers'.
 
-**What it extends.** The flight's frame report carries the music requests to audio.
+**What it extends.** The flight's frame report carries the music requests to audio, the
+sprites drawn with their pieces, the draws for the budget and the random draws.
+
+**What it replaces.** The engine's game code decides these today: the State the flight begins
+with; the order the sprites are drawn in, which lie out of range above or under the screen,
+where each piece lands and which are hidden; the vortex's alternating look; that each of the
+flight's frames draws the random number once; and that its next frame after it is done is the
+new game's.
 
 **Notation.** Positions are pixels across the screen, x rightward and y downward, signed 16-bit
 whole pixels with a fraction in 65,536ths (`-72.0`); a fraction written in hex is in
@@ -72,7 +90,8 @@ the platform's and carries nothing of this domain over).
 | the plane's angle | 256ths of a turn, 0 to 255 | how the gunship is turned | `PlaneTransforms`; set by `FlightIsMadeReady`, `ViewTurnsAway`, `StationComesIntoView`, `FlightEnds` |
 | the plane's zoom | 256ths, 0 to 32,767 | how large the gunship looks | `GunshipRushesIn`, `GunshipFliesAway`, `PlaneTransforms` |
 | the plane's position | `(x, y)`, px with a fraction in 65,536ths, each signed 16-bit whole px | where the gunship stands on the screen | `StarsRushPast`, `GunshipFliesAway`, `PlaneTransforms` |
-| the sprites | a set of sprites, each of a `FlightSprite` kind (`RushingStars`, `Station`, `SmallAsteroids`, `LargeAsteroids`, `Vortex`, `DistantStars`) with its place `(x, y)`, px with a fraction in 65,536ths on each; the rushing stars with their speed, 256ths of a px per frame, signed 16-bit; every other with its drift, 65,536ths of a px per frame, signed, and whether its x wraps across 0 to 511 | where the stars, the asteroids, the vortex and the station are | `StarsRushPast`, `SpritesDrift`; output (the sprite drawing) |
+| the sprites | a set of sprites, each of a `FlightSprite` kind (`RushingStars`, `Station`, `SmallAsteroids`, `LargeAsteroids`, `Vortex`, `DistantStars`) with its place `(x, y)`, px with a fraction in 65,536ths on each; the rushing stars with their speed, 256ths of a px per frame, signed 16-bit; every other with its drift, 65,536ths of a px per frame, signed, and whether its x wraps across 0 to 511 | where the stars, the asteroids, the vortex and the station are | `StarsRushPast`, `SpritesDrift`, `OutOfRangeSpritesAreLeftOut`, `SpritesDrawFrontToBack`; output (the sprite drawing) |
+| the vortex's look | `VortexLook`: `First` or `Second`, while the vortex is placed | which of its two pictures the vortex shows | `VortexAlternates`; output (the sprite drawing) |
 | the flash | `(r, g, b)`, 0 to 31 each; black as the flight begins | how white the screen's backdrop glows | `FlashFades`; output (the renderer) |
 | the label's step | the index of the label's current step, and its hold left in frames, 0 to 65,535 | when the next letter appears | `LabelIsTyped` |
 | the screen's brightness | `Brightness`: a level, 0 to 15 (0 black, 15 full), and whether the screen is `Blanked` (shows nothing at any level) or `Shown` | how bright the picture is | `PictureAppears`, `PictureDarkens`, `FlightEnds`; output (the renderer) |
@@ -82,15 +101,17 @@ the platform's and carries nothing of this domain over).
 ### 1.2 What it remembers: state a caller can hold
 
 The stage, the plane's angle, zoom and position, the sprites (their places, and the rushing
-stars' speed or each other sprite's drift and wrap), the flash, the label's step and hold, the brightness and the fade's count: nothing
-else. A caller can build any of them in any value this spec allows, read them back, carry them
-and restore them; a vector's `before` builds them and its `after` reads them back.
+stars' speed or each other sprite's drift and wrap, and the vortex's look), the flash, the
+label's step and hold, the brightness and the fade's count: nothing else. A caller can build any
+of them in any value this spec allows, read them back, carry them and restore them; a vector's
+`before` builds them and its `after` reads them back.
 
 ### 1.3 What it reads (Inputs)
 
 | Input | Type | Read by |
 | --- | --- | --- |
 | a track waits | `bool`: a track waits to play in audio's queue of tracks as the frame's step runs (U1; borrowed) | `PictureAppears` |
+| the sprites' looks | content: for each kind its look, the vortex its first and its second, each a list of pieces in order; each piece its offset from the sprite's place, x −256 to 255 and y −128 to 127 whole px, and its picture (carried, not read) | `PiecesArePlaced`, `SpritesDrawFrontToBack` |
 | the scene | content: made ready, the angle, the zoom (0 to 32,767), the plane's place (whole px) and the rushing stars' place and speed; the turn, the angle, the plane's place and the sprites placed (each a kind, a place, a drift and a wrap); the label, its steps in order, each a letter or none, its place (column, row) on the label's layer, and its hold, frames, 1 to 65,535 (the importer refuses a hold of 0) | `FlightIsMadeReady`, `ViewTurnsAway`, `StationComesIntoView`, `LabelIsTyped` |
 
 ### 1.4 What it reports (Outputs)
@@ -100,7 +121,9 @@ and restore them; a vector's `before` builds them and its `after` reads them bac
 | the plane's transformation | four signed 16-bit values `(a, b, c, d)`, in 256ths (`PlaneTransforms`) | output (the renderer's plane) |
 | the scroll | `(x, y)`, the whole pixels of the plane's position, 16-bit | output (the renderer) |
 | the flash | `(r, g, b)` as it stands | output (the renderer's colour blend) |
-| the sprites' places | each sprite's kind and whole-pixel place | output (the sprite drawing) |
+| the sprites drawn | an ordered list, front first (`SpritesDrawFrontToBack`): each sprite drawn this frame with its kind, its whole-pixel place, for the vortex its look, and its look's pieces in order, each `Shown` at `(x, y)` (x 0 to 511, y −32 to 223, whole px) or `Hidden` (`PiecesArePlaced`); a sprite out of range (`OutOfRangeSpritesAreLeftOut`) is left out | output (the sprite drawing) |
+| the budget's draws | one draw per sprite drawn, in the list's order: placed `Capped`, with its count of pieces, hidden ones included | output (the budget, #1012) |
+| the random draws | a count of draws of the game's random number this frame, 0 or 1 (`EachFrameDrawsOnce`) | output (game-random) |
 | a letter typed | an event: the letter and its place, as its step begins | output (the tile writing) |
 | the screen's brightness | `Brightness`, every frame | output (the renderer) |
 | the music requests | an ordered list of `MusicRequest` events, `LoadCeresFlightTune` and `PlayCeresFlightTune`, each with an unsigned 16-bit delay in frames | output (U1) |
@@ -109,6 +132,19 @@ and restore them; a vector's `before` builds them and its `after` reads them bac
 ---
 
 ## 2. In the dark, then the gunship appears
+
+### FlightBegins
+- kind: mechanic.
+- summary: the flight begins in the dark with nothing placed, yet to be made ready; the model
+  gives this State, and its caller builds no other.
+- params: none.
+- switch: Fixed.
+- The intro's last page done → the flight's State: the stage `Starting`; the angle `00`, the zoom
+  0, the plane's position `(0.0, 0.0)`; no sprites; the flash `(0, 0, 0)`; no label; the
+  brightness `Blanked` at level 0; the fade's count 0 [R-begin]
+- So the screen stays dark through the long first frame, whatever the intro left it at; that
+  frame then makes the flight ready (`FlightIsMadeReady`) and overwrites the rest.
+- checked: oracle (recorded case B1).
 
 ### FlightIsMadeReady
 - kind: mechanic.
@@ -218,6 +254,23 @@ and restore them; a vector's `before` builds them and its `after` reads them bac
 - checked: oracle (recorded case D1, and the row's cuts 116-801 with the game's scene, harness
   case H1); constructed.
 
+### VortexAlternates
+- kind: mechanic.
+- summary: the vortex flickers between its two pictures, one each frame: its first on the
+  frame it appears, its second on the next, and so on while it is placed, whatever the stage
+  and whether or not it is shown.
+- params: none (the two pictures are the scene's content).
+- switch: Fixed.
+- The turn places the vortex (`ViewTurnsAway`) → its look `First` on that frame [R-turn,
+  C-turn-vortex]
+- A vortex placed as the frame begins, its look `First` → `Second` [R-draw-order,
+  C-far-vortex]
+- A vortex placed as the frame begins, its look `Second` → `First` [C-vortex-back,
+  C-drift-negative]
+- No vortex placed → no look (C-done, R-fade-last).
+- checked: oracle (recorded cases R3, V1, and the row's cuts 116 to 801, harness case H2);
+  constructed.
+
 ## 5. The station's view and the label
 
 ### StationComesIntoView
@@ -271,8 +324,13 @@ and restore them; a vector's `before` builds them and its `after` reads them bac
   0; the flash left [R-fade-last]
 - `FadingOut`, after the fade's step, any other brightness → the stage stays `FadingOut`
   [R-fade-step, C-fade-at-zero]
-- Once `Done`, nothing of the flight changes but the sprites' drift, and it stays done (C-done).
-- checked: oracle (recorded case O3); constructed.
+- Once `Done`, nothing of the flight changes but the sprites' drift and the vortex's look, and
+  it stays done (C-done).
+- The flight `Done` → its next frame of work, whether that frame finishes or lags, is the new
+  game's (screens-arrival), which begins with the screen's brightness as the flight left it
+  (`Blanked` at 0); the flight is not played again [R-fade-last; the join of the rows, harness
+  case J1].
+- checked: oracle (recorded case O3, and the join J1); constructed.
 
 ## 7. The plane's transformation
 
@@ -293,13 +351,88 @@ and restore them; a vector's `before` builds them and its `after` reads them bac
   496 gives `(350, −351, 351, 350)` at `E0` (R-rush-first).
 - checked: oracle (recorded cases at every cut of the row); constructed.
 
+## 8. The sprites drawn
+
+### OutOfRangeSpritesAreLeftOut
+- kind: mechanic.
+- summary: a sprite placed far above or under the screen is left out that frame; it keeps its
+  place and goes on moving, and takes none of the screen's pieces.
+- params: the rows drawn, a whole-pixel y from −128 to 382.
+- switch: Fixed.
+- A placed sprite, its whole-pixel y `y` with `−128 ≤ y ≤ 382` → drawn [R-draw-order,
+  C-far-edges]
+- A placed sprite, `y < −128` or `y > 382` → left out; its place, drift and look go on as
+  ever [C-far-edges, C-far-vortex]
+- Its x does not decide it: a sprite anywhere across is drawn while its y is in range
+  (C-far-edges). Which of its pieces land on the screen is `PiecesArePlaced`'s, and which the
+  screen has room for is the budget's (#1012).
+- checked: original only (the game's scene keeps every sprite in range); constructed.
+
+### SpritesDrawFrontToBack
+- kind: mechanic.
+- summary: the sprites are drawn in one order, nearest first: the rushing stars, the large
+  asteroids, the station, the small asteroids, the vortex and the distant stars. Where two
+  overlap the earlier shows in front, and when the screen runs out of pieces the later lose
+  theirs first: in the game's scene the distant stars lose some of their pieces every frame.
+- params: the order, front first: `RushingStars`, `LargeAsteroids`, `Station`, `SmallAsteroids`,
+  `Vortex`, `DistantStars`.
+- switch: Fixed.
+- The sprites drawn this frame (`OutOfRangeSpritesAreLeftOut`) → the list of sprites drawn, in that
+  order, each with its kind and its whole-pixel place (`floor` of x and of y), the vortex with
+  its look [R-appear, R-turn, R-draw-order, C-draw-order-all, C-far-edges]
+- Each sprite in the list → one draw to the budget, placed `Capped`, its count the number of
+  pieces in its look, hidden ones included, in the list's order [R-draw-order, C-pieces-hidden]
+- No sprite drawn → an empty list and no draw [R-fade-last, C-far-vortex]
+- checked: oracle (recorded cases S3, R3, V1, and every cut from 32 to 802 by the sprites the
+  row holds, harness case H2); constructed.
+
+### PiecesArePlaced
+- kind: mechanic.
+- summary: - summary: each piece of a drawn sprite's look lands at the sprite's place moved by
+  the piece's offset; a piece that would land outside the screen's rows is hidden, but still
+  counts as one of the sprite's pieces.
+- params: the rows shown, −32 to 223; the width across, 512.
+- switch: Fixed.
+- A drawn sprite at whole px `(X, Y)`, a piece of its look at offset `(dx, dy)`, `y = Y + dy`
+  with `−32 ≤ y ≤ 223` → `Shown` at `((X + dx) mod 512, y)` [R-draw-order, C-pieces-hidden,
+  C-pieces-edges]
+- `Y` from 256 to 382 and `y` 480 or more → `Shown` at `((X + dx) mod 512, y − 512)`: a piece
+  that far down shows at the top edge [C-pieces-low]
+- Any other `y` → `Hidden` [C-pieces-hidden, C-pieces-edges, C-pieces-low]
+- The pieces keep their look's order. x never hides a piece: the screen shows x 0 to 255 and
+  takes 256 to 511 as just off its left edge (the renderer's).
+- checked: oracle (the row's cuts 32 to 801, harness case H2, by the screen's sprite table with
+  the game's looks); constructed.
+
+## 9. The random number
+
+### EachFrameDrawsOnce
+- kind: mechanic.
+- summary: every frame of the flight draws the game's random number once, from its first frame
+  to its last; the flight reads none of it.
+- params: one draw a frame.
+- switch: Fixed.
+- Any stage but `Done` → one draw (game-random's `AdvanceRandom`) this frame [R-setup, R-wait,
+  R-fade-last]
+- `Done` → none. The flight's next frame is the new game's, and its draw is the new game's (C-done).
+- The draw falls as the frame's work begins; a frame whose work runs long shows it before it
+  finishes (the platform's lag, T1), and the report carries it with the frame.
+- checked: oracle (recorded cases S1, S2, O3, and every finished cut from 32 to 802, harness
+  case H3); constructed.
+
 ---
 
-## 8. Order that matters
+## 10. Order that matters
 
 - **Within a frame:** first the stage's step (§2 to §6), then the stars' rush (`StarsRushPast`)
-  if the stage is then `RushingIn`, then every placed sprite's drift (`SpritesDrift`), then the
-  transformation and the scroll (`PlaneTransforms`) from what the frame left.
+  if the stage is then `RushingIn`, then every placed sprite's drift (`SpritesDrift`) and the
+  vortex's look (`VortexAlternates`), then the transformation and the scroll (`PlaneTransforms`)
+  and the sprites drawn (§8) from what the frame left.
+- **The sprites drawn** are listed front first (`SpritesDrawFrontToBack`), and the budget takes
+  their draws in that order, so the order decides which shows in front and which loses pieces
+  when the screen runs out.
+- So on the turn's frame the new sprites are drawn where they have drifted to, the vortex in its
+  first look.
 - So on the frame the picture appears the stars already rush (R-appear); on the turn the
   rushing stars are gone before they would rush, and the new sprites drift on the frame they
   are placed (R-turn); on the station's frame the transformation is the square one at 256.
@@ -310,7 +443,7 @@ and restore them; a vector's `before` builds them and its `after` reads them bac
 - **The label's last step** ends on the frame its hold runs out; the fade's first count is the
   next frame.
 
-## 9. Out of scope, and who supplies it
+## 11. Out of scope, and who supplies it
 
 - **The flight's loading and its lag (T1):** how long the first frame takes, and the frames that
   lag while the music loads.
@@ -325,9 +458,14 @@ and restore them; a vector's `before` builds them and its `after` reads them bac
   on the plane, the sprites' pictures and their animation, the label's letters, and the
   flight's colours as its content loads them.
 - **The new game (P2, screens-arrival):** saving the file and the arrival, from the frame after
-  the flight is done.
+  the flight is done; the arrival's own State as it begins from the brightness handed on.
+- **The budget of pieces (#1012):** which of the frame's pieces the screen has room for,
+  taken in the flight's order; the flight's are `Capped`.
+- **The engine's encoding:** a piece's picture, flips, size and colour row written into the
+  screen's sprite table, and a hidden piece written where it does not show.
+- **Game-random:** the draw's arithmetic (`AdvanceRandom`) and the readers of the number.
 
-## 10. Open questions
+## 12. Open questions
 
 1. The flight is recorded once (the any% movie's new game): every frame of it is the same in
    every run, as no input reaches it.
@@ -336,3 +474,8 @@ and restore them; a vector's `before` builds them and its `after` reads them bac
    coherence round.
 3. The label's letters for another language are other content: the steps a language skips are
    the content's choice, not a rule here.
+4. 4. Every screen's frames draw the random number once each (`EachFrameDrawsOnce`), and every
+   cinematic scene shows its sprites with the same range of rows
+   (`OutOfRangeSpritesAreLeftOut`). They are specified here for the flight; a frame schedule and
+   the platform's sprite drawing may lift them when a second scene needs them, as
+   `PlaneTransforms` waits to be.

@@ -37,6 +37,32 @@ requests on all 27 vectors and every interval of the cached row. It matches 802 
 (743 finished and 59 lag). An empty request list on every cut matches 801 of 802 and first
 differs at cut 32. Reversing the requests or swapping their delays also first differs at 32.
 
+### The #1014 amendment
+
+The amendment (`FlightBegins`, `VortexAlternates`, `OutOfRangeSpritesAreLeftOut`,
+`SpritesDrawFrontToBack`, `PiecesArePlaced`, `EachFrameDrawsOnce` and `FlightEnds`'s hand-on)
+was made from the same row, now with the OAM mirror (`0370..058F`), the cinematic sprite
+objects' spritemap pointers (`1A5D`+slot) and palette indices (`1ABD`+slot), and the random
+number (`05E5`), then pinned on the bank logs (8B, 81, 82, 80). The reference model is
+`$TEMP/collab/screens-flight-1014/` (local only): `model.py` steps the whole spec, `vectors.py`
+runs it on the vector file and `rowcheck.py` steps it over the row with the game's scene and
+looks (spritemaps read from the ROM, as the importer will give them).
+- `vectors.py`: 37 of 37 vectors agree.
+- `rowcheck.py`, cuts 32-802: 771 of 771 cuts agree on the stage, angle, zoom, plane with
+  fractions, transformation, flash, brightness, fade count, sprites by kind with fractions, the
+  vortex's look and the order of the sprites drawn. A do-nothing model (the seed held, nothing
+  drawn) agrees on 0 of 771.
+- The sprite table: the drawn list's pieces, placed and hidden by `PiecesArePlaced` and capped
+  at 128 in the list's order, equal the OAM mirror's entries and high bits on 742 of 742
+  finished cuts with sprites (32-801). Two planted faults fail it: the station drawn before the
+  large asteroids (56 of 742 agree, the cuts before the turn) and the vortex placed in its second
+  look (85 of 771 cuts agree on every field, first difference at 116).
+- The random number after the reported draws equals `05E5` on 743 of 743 finished cuts.
+- `FlightBegins` equals the seed (cut 0) on every field.
+- The turn's sprites have 137 pieces with the vortex's first look (36) and 134 with its second
+  (33), so the cap of 128 drops 9 or 6 of the distant stars' 25 pieces on every frame from 116
+  to 801.
+
 ## Sources
 
 | Entry | Sources |
@@ -54,6 +80,13 @@ differs at cut 32. Reversing the requests or swapping their delays also first di
 | LabelIsTyped | the cinematic BG object handler (`$8B:95F0`..`$9742`): the object's timer `19E3` counts down; the next instruction draws its tiles and sets the timer; `$8B:C0A2` (finish fly to Ceres): next function `$C0C5`, screen fade delay `0723` = 1 and counter `0725` = 1 |
 | PictureDarkens | `$8B:C0C5` → `$80:8924`: counter − 1 if it stays ≥ 0; else counter = delay and the brightness: level 0 → kept; level 1 → 80h (forced blank, level 0); else level − 1 |
 | FlightEnds | `$8B:C0C9`..`$8B:C0FF`: `0051` = 80h → enable NMI, delay and counter 0, BG2/3 scrolls 0, clear 198Dh..1C1Fh (angle, zoom, BG1 position, every cinematic sprite and BG object), next function `$C100`. `$8B:C100` runs on the next frame: game state 1Fh, loading game state 1Fh, area Ceres, load station 0, save slot to SRAM (P2) |
+| FlightBegins | the seed (cut 0, `$8B:BCA0` pending): `0051` = 80h; `198D`, `198F`, `1991..1997`, the cinematic sprite objects and `0723`/`0725` zero; the backdrop `0074..0076` at 20h/40h/80h (flash 0). The setup's first act (`$8B:819B`) writes the same blanked 0 as its work begins (cut 1) |
+| VortexAlternates | `$8B:CC57` (the vortex's instruction list): spritemap `$8C:8FE7` for 1 frame, then `$8C:93D1` for 1 frame, then back. A spawn (`$8B:93AC`) sets the instruction timer to 1 and the spritemap to none, so the handler (`$8B:93EF`, run every frame after the cinematic function) shows the first on the spawn frame. The other sprites' lists (`$CE4B`, `$CC47`, `$CC4F`, `$CDA3`) hold one spritemap each, so their looks never change |
+| OutOfRangeSpritesAreLeftOut | `$8B:9746`: the Y origin (object Y − layer 1 Y, `0915` = 0 here) with a zero high byte goes to `$81:879F`; else `Y + 80h < 1FFh` (unsigned) goes to `$81:8853`; else not drawn. The X origin is not tested |
+| SpritesDrawFrontToBack | `$8B:9746` draws slots 1Eh down to 0 with a spritemap; `$8B:938A` spawns into the highest free slot, so the turn's spawn order (`$8B:BE3B..BE5C`: large asteroids, station, small asteroids, vortex, far stars) gives slots 15 to 11 and that drawing order; the rushing stars are alone in slot 15 before the turn. A lower OAM index is in front. The OAM stack pointer `0590` is reset each frame (`$82:8957`) and `$81:879F`/`$81:8853` stop at 200h: the flight's draws are Capped |
+| PiecesArePlaced | `$81:879F` (origin row 0..255): `Y + dy` with the 8-bit carry; shown when it lands in −20h..DFh, else `$81:8907` (x 180h, y E0h: hidden, the slot still used). `$81:8853` (origin row −128..−1 or 256..382): the same test on the origin's low byte, which for an origin of 256 or more also shows rows 480 and up at row − 512 (worked in § Findings). X: the 9-bit offset added to the 16-bit X origin, the low byte and bit 8 kept |
+| EachFrameDrawsOnce | `$82:894F` (the main loop: the HDMA and music queue handler `$88:84B9`, then `$80:8111`, then the game state's work, then wait for NMI); one pass per frame of work in every game state. The music queue's uploads lag inside `$88:84B9` (cuts 41-68) before the draw, and the setup's long work (cuts 1-31) after it, so the record shows the draw at cut 69 and at cut 1 respectively |
+| FlightEnds (the hand-on) | `$8B:C0FF` sets the next function `$C100`; `$8B:C100` runs on the next frame of work as game state 1Fh's start (the arrival row's first frame) |
 | PlaneTransforms | `$8B:8532`: cos = `$A0:B443`[(angle + 40h) & FFh], sin = `$A0:B443`[angle & FFh]; `$8B:858F` signed 16×16 multiply / 10000h, the middle 16 bits taken (so the floor of product / 256, two's complement); A = D = cos × zoom, B = sin × zoom, C = −B; BG1 scroll `00B1`/`00B3` = BG1 X/Y integers. The table at `$A0:B443` equals `trunc(256 × sin(2πk/256))` for all 256 entries (checked by `sine.py` against the bank log). Origin `0080`/`0082` stays (38h, 18h) |
 
 ## RAM mapping
@@ -74,6 +107,10 @@ differs at cut 32. Reversing the requests or swapping their delays also first di
 | scroll (output) | `00B1`, `00B3` | |
 | music requests (output) | queue entries `0619..0628`, corresponding initial delays `0629..0638`, next index `0639` | read the slots appended between adjacent cuts by walking the previous next index to the current one in order, advancing two bytes modulo 16. At cut 32 the slots contain `$FF2D` (load, 8 frames), then `$0005` (play, 14 frames). The next index is unchanged at every other cut. |
 | a track waits (input) | music queue timers `0629..0637` | false from cut 84 |
+| the vortex's look | slot 12's instruction pointer `1B1D`+24: `$CC5B` First, `$CC5F` Second | from cut 116 |
+| the sprites drawn (output) | the slots with a spritemap `1A5D`+slot, 15 down to 0, culled by row | kinds by slot as above |
+| the sprite table (output) | OAM mirror `0370..056F` (low) and `0570..058F` (high), equal to the PPU's OAM at every cut | written by E1's encoder at the budget's slots |
+| the random draws (output) | the random number `05E5` | one AdvanceRandom per frame of work |
 
 ## Harness (for the integrator)
 
@@ -111,8 +148,20 @@ The row is `any-fly-to-ceres` (seed at movie frame 7,512, 803 cuts). What it nee
      check here says the swap falls on the turn's frame.
    - The BG1 tilemap: its emptying at 468 (E2) and the label's letter words (E2 from the `typed`
      output).
-   - OAM and the sprites' instruction pointers: AF5's sprite programs, drawn by E1.
-6. **The join:** the flight's cut 802 is movie 8,314; the arrival's seed (`any-ceres-arrival`
+   - OAM: compared once the budget (#1012) and the encoder join the loop (harness case H2
+     below); until then masked, its writer the flight's `drawn` output through the budget.
+6. **The new comparisons.**
+   - **H2, the sprite table:** from cut 32 to 801, the flight's `drawn` list, through the
+     budget's Capped draws and the encoder, against the OAM mirror's low and high tables. The
+     looks are the importer's (spritemaps `$8C:9478`, `94F7`, `9150`, `90FE`, `8FE7`, `93D1`, the
+     colour rows from each object's palette index). At cut 802 the flight draws nothing; the
+     table's unused entries are the encoder's.
+   - **H3, the random number:** at every finished cut, `05E5` after the frame's reported draws.
+     At lag cuts the record shows a draw where the frame's work began (cut 1 for the setup);
+     compare at finished cuts only, or advance at the cut the work begins, which the frame owner
+     (T1) knows.
+   - **B1, the start:** the seed against `FlightBegins`.
+7. **The join:** the flight's cut 802 is movie 8,314; the arrival's seed (`any-ceres-arrival`
    cut 0) is movie 8,315. The flight ends `Done`, blanked at 0, which is the arrival's
    `Preparing` brightness; the frame between them (`$8B:C100`, the save) is the arrival row's
    first. The runner needs the same capture-crossing link the arrival needs into room 1.
@@ -129,6 +178,9 @@ The row is `any-fly-to-ceres` (seed at movie frame 7,512, 803 cuts). What it nee
 | A1, A2, A3 | 116 → 117, 330 → 331, 467 → 468 | R-away-first, R-away-fast, R-station |
 | L1, L2, L3 | 470 → 471, 483 → 484, 771 → 772 | R-label-hold, R-label-letter, R-label-end |
 | O1, O2, O3 | 772 → 773, 773 → 774, 801 → 802 | R-fade-count, R-fade-step, R-fade-last |
+| B1 | 0 (the seed) | R-begin |
+| V1 | 116 → 117 (all five sprites, with invented drifts and looks) | R-draw-order |
+| J1 | 802, then the arrival row's cut 0 | the join (harness item 7) |
 
 The label's recorded vectors give invented letters and places with the recorded holds (16, then
 128 with no letter); the harness case for the game's label is the row itself, cuts 468-772, with
@@ -158,3 +210,17 @@ the label imported from the scene's content.
 - The label's letters and holds are content (bank 8C); the spec takes them as an input and
   states only the stepping, as the intro's text pages will. Which label is shown for a language
   (`$8B:C096` skips the Japanese line unless `09E2` is set) is the caller's choice of content.
+- **The park edge (a game bug, unreachable in this row).** `$81:8853` tests only the low byte of
+  the origin row. For an origin row from 256 to 382 a piece offset down to row 480 or more
+  (offset 98 to 127) lands at a low byte of E0h to FDh and is shown there, which the screen
+  draws at row − 512, at the top edge. Game's flight drawing parks every piece outside
+  −32..223, so it hides those pieces. C-pieces-low states the original's way. Every other case
+  of both routines equals the plain rule −32 ≤ row ≤ 223 (worked branch by branch).
+- **The cull and the park in game are behaviour; the hidden piece's place is encoding.** The
+  original writes a hidden piece at x 180h, y E0h with its tile and colour row; nothing of it
+  shows. The spec says `Hidden`; the encoder writes where.
+- **Colour rows.** Each object's palette index (`1ABD`: 800h, the station C00h) comes with its
+  look from the object's definition, so it is the look's content, as the place is the scene's.
+- **The random draw is the main loop's, not the flight's.** `$82:894F` draws once per frame in
+  every game state. The flight states it for its frames; a frame schedule (#1025) may own it for
+  every screen.
