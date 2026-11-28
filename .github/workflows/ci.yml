@@ -3,8 +3,9 @@ name: CI
 # The only workflow. The changes job prints which path groups a pull request changed since main,
 # by the changes tool's table, and each job runs only when its group changed. Scheduled and
 # dispatched runs start every job. Main pushes run rust, rules and python to refresh the clean
-# build cache. The land tool fast-forwards main to a pull request head whose run passed; jobs
-# skipped by their condition leave the run's conclusion a success. The nightly run does every
+# build cache, and build replay and faults without the ROM, so a pull request's replay and faults
+# start from main's tip. The land tool fast-forwards main to a pull request head whose run passed;
+# jobs skipped by their condition leave the run's conclusion a success. The nightly run does every
 # job cold. A dispatched run with a target runs only that replay case or verify library test.
 #   rules     formatting, the dependency, crate and clean-room rules, the copy and literal checks,
 #             doc links and the README.
@@ -177,7 +178,7 @@ jobs:
 
   replay:
     needs: changes
-    if: github.event_name != 'push' && needs.changes.outputs.rom == 'true'
+    if: github.event_name == 'push' || needs.changes.outputs.rom == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     # Cargo turns incremental compilation off when CI is set, which also changes each workspace
@@ -192,6 +193,7 @@ jobs:
           cache: replay
       - &rom
         name: Fetch the encrypted ROM
+        if: github.event_name != 'push'
         uses: actions/checkout@v7
         with:
           repository: JimLundin/ci-data
@@ -203,6 +205,7 @@ jobs:
       # native fixtures from their one pinned asset as replay-data/cache and replay-data/native.
       - &replay_data
         name: Decrypt the ROM and install the replay data
+        if: github.event_name != 'push'
         env:
           SM_ROM_KEY: ${{ secrets.SM_ROM_KEY }}
         run: uv run --project tools --locked replay-data fetch --sealed-rom rom/payload.enc rom/sm.smc "$RUNNER_TEMP/replay-data"
@@ -233,8 +236,15 @@ jobs:
               chain-any-0003-DFD7 "$start" 344 --cache "$RUNNER_TEMP/replay-data/cache" --rom rom/sm.smc \
               --lock scenarios/locks/lsnes.toml
           done
+      # A main push builds what the replay and content steps below build, with the same commands
+      # and environment, so a pull request's run starts from main's tip.
+      - name: Build the required witnesses and the content tests
+        if: github.event_name == 'push'
+        run: |
+          cargo test --locked --profile verify -p verify --lib --no-run
+          cargo test --locked -p data -p import --no-run
       - name: Check the required witnesses and indexed replay against the reviewed baseline
-        if: inputs.target == ''
+        if: inputs.target == '' && github.event_name != 'push'
         env: *witness_env
         run: uv run --project tools --locked replay baseline "$RUNNER_TEMP/replay-receipt.toml"
       - name: Check one indexed replay case against the reviewed baseline
@@ -249,7 +259,7 @@ jobs:
       # in this job, after the replay steps so that a replay failure doesn't hide their results
       # and theirs doesn't hide the replay's.
       - name: Test the rebuild's content decoders and importers against the ROM
-        if: ${{ !cancelled() && inputs.target == '' }}
+        if: ${{ !cancelled() && inputs.target == '' && github.event_name != 'push' }}
         run: cargo test --locked -p data -p import --no-fail-fast
       - name: Reproduce a verification failure on this revision
         if: failure()
@@ -260,7 +270,7 @@ jobs:
 
   faults:
     needs: changes
-    if: inputs.target == '' && github.event_name != 'push' && needs.changes.outputs.rom == 'true'
+    if: inputs.target == '' && (github.event_name == 'push' || needs.changes.outputs.rom == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -272,7 +282,13 @@ jobs:
           path: target/selectable-faults
       - *rom
       - *replay_data
+      - name: Build the selectable replay binary
+        if: github.event_name == 'push'
+        env:
+          CARGO_INCREMENTAL: "1"
+        run: uv run --project tools --locked check-mutants build
       - name: Build one selectable replay binary and check every fault
+        if: github.event_name != 'push'
         env:
           CARGO_INCREMENTAL: "1"
         run: |
