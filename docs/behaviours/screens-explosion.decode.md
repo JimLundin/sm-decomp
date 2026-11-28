@@ -16,13 +16,12 @@ handoff to the flight to Zebes and leaves the timer-expiry route
 | StationAwaitsMusic | Bank 8B `$8B:C2E4..C2F0` uses the music queue status from bank 80 `$80:8EF4..8F0B`. Audio service `$80:8F0C..8F9F` runs before the cinematic sample. The last timer is 1 at cut 347 and zero at 348, when the scene enters reveal. The data transfer interrupts the wait between cuts 305 and 333. |
 | StationBrightens | Bank 8B `$8B:C2F1..C344` updates the plane before the fade from bank 80 `$80:894D`. Bank 8B `$8B:8532..85CF` computes the shared matrix and integer scroll after scene updates. |
 | SpaceDrifts | Bank 8B `$8B:BF22..BF4B`, `$8B:BF76..BFD9`, `$8B:CC3F`, `$8B:CC4F` and `$8B:CC57`. The vortex uses the stationary branch at `$8B:BFA5`. Its pictures alternate every frame. The large and small asteroid fields are placed at 15 and 1, the vortex at 0. |
-| NavigationLightsPulse | Bank 8B `$8B:C29E..C2A1` starts palette effect `$8D:E1B8` during setup, after the palette load at `$8B:C142..C152`. The effect's samples come from bank 8D `$E1B8` via `$C906` to `$C892` and write palette byte offset `$DA..$DD`, colours `6Dh` and `6Eh`. The shipped track is 14 samples of 4 frames, red levels 31, 27, 22, 18, 13, 9, 4, 0, 4, 9, 13, 18, 22, 27 on the first light and 31 minus that on the second. The effect runs once per finished frame alongside the scene, so its sample follows `(age − 1) mod 56`: the setup's two frames are its first two. It doesn't run on borrowed audio cuts or after the handoff. |
+| NavigationLightStarts | Bank 8B `$8B:C29E..C2A1` spawns palette effect `$8D:E1B8` during setup, after the palette load at `$8B:C142..C152` and the effect clear at `$8B:C267`. The effect runs in the shared colour effect places, so world-palette-effects owns its samples and its timing. The scene only starts it: `1E8B` is 0 through cut 282 and `E1B8` from 283 through 1,004, and nothing in this scene stops it. The flight replaces it at 1,014. Its colours at palette byte offset `$DA..$DD` follow `(age − 1) mod 56` on all 722 settled cuts, so its first frame is the placement frame (age 1): the setup cut's two frames are its first two. |
 | StationBursts | Bank 8B `$8B:CE35..CE4A` defines the opening, interval and end of the placement schedule. `$8B:C404..C588` places the groups and chooses their offsets and start delays. `$8B:CCDB..CD38` and `$8B:CE1B..CE34` give the four finite drawing sequences. `$8B:C582..C5A8` drifts all bursts, including those hidden by a delay or blank sample. `$8B:938A..93D8` assigns the first free place, clears fractional position and sets the first timer. `$8B:93EF..943F` runs in descending slot order. Spawner slot 14 is used for the final burst after the last group has been released. |
 | StationBreaks | Bank 8B `$8B:C345..C403` tests the old zoom and uses the post-drift scroll for the effect's center. It selects the gunship front and blank lower half and queues the two map transfers. Bank 88 `$88:8AA4..8B7F` creates and runs the window flash, with its imported shape and additive colours. Use a presentation request for this shared effect. Cleanup's gameplay sound path in bank 90 `$90:F4A2..F4CF` exits immediately in the cinematic. No sound request is sent when the large flash starts or ends. |
 | ShipDeparts | Bank 8B `$8B:C5CA..C60F` turns and shifts even on the cut that enters the hold. The plane has zero zoom for one cut before the hold starts. |
 | SpaceHolds | Bank 8B `$8B:C610..C626` arms the fade after 192 finished frames. |
 | SceneBlacksOut | Bank 8B `$8B:C627..C64D` calls bank 80 `$80:8924` and publishes the Zebes setup at blank. The common runner `$8B:A35B..A38E` still updates and draws the sky and advances palette effects on that cut. Flight setup starts on the next scheduled frame. |
-
 | SceneDrawOrder | Bank 8B `$8B:9746..9798` draws the cinematic sprite slots from 15 down to 0, skipping empty pictures: slot 15 large asteroids, bursts in slots 14 through 2, slot 1 small asteroids, slot 0 the purple background. Bank 81 `$81:879F` adds a drawing whose origin row is 0 through 255. It parks a piece whose row falls outside −32 through 223 at X `180h`, Y `E0h`. The parked piece keeps its OAM entry. The routine stops at entry if the OAM stack is full, and stops after the entry that fills it: `Capped`. `$81:8853` handles an origin row outside 0 through 255 by its low byte, and `$8B:9771..978C` skips a drawing whose origin row is outside −128 through 382. The shipped scene reaches neither. The spec refuses a step whose picture draws an origin row outside 0 through 255 (C-origin-refused), so neither path runs. The parking coordinates are encoding; hidden and still counted is the behaviour. |
 
 ## Content and effects
@@ -40,9 +39,11 @@ by bank 8B `$9746..9798`. Use typed picture lists with positive
 sample holds. Draws have palettes 4 for the sky and 5 for bursts.
 
 The initial palette is at `$8C:E5E9..E7E8`. Decode the repeating navigation effect from bank
-8D `$E1B8` via `$C906` to `$C892`, starting at palette byte offset `$DA`, as the scene's
-imported light track. Sprite drawings in bank 8C give each piece's signed row offset in
-the entry's third byte.
+8D `$E1B8` via `$C906` to `$C892`, starting at palette byte offset `$DA`, as world-palette-effects'
+imported effect. The scene's content holds only a reference to it. Sprite drawings in bank 8C
+give each piece's signed 9-bit column offset in the entry's first word and its signed row
+offset in the third byte. Bank 81 adds the origin column and the column offset in 16 bits
+and keeps 9 bits, so a column wraps at 512.
 Bank 88 `$8B14..8B4D` shows the flash's four presentation phases. It uses the flash's
 pre-scaled boundaries at `$9F06` and `$9246`, with the growing window and colour stages
 driven by the respective bank 88 pre-instructions. The owner starts at the recorded
@@ -63,9 +64,15 @@ Derive the window lines, palette and compositing through the shared effect imple
 | Music | `0619..0628` and `0629..0638` contain queued requests and delay timers. `0639/063B` give queue write/read positions. Busy is any live queue timer at the post-service sample. At cut 283 the three appended requests are music stop (0), Ceres music data (FF2D), and the Zebes flight track (7), with delays 8, 8 and 14. The remaining stop is the elevator's. `07F3/07F5` give the delivered data and track identities. |
 | Flash and drawing | `0CE2/0CE4` are the flash center. `18B4..` show its active effect channels. `0069` gives the main layers, and `006F/0072` give the two colour math mirrors. `1E7D..1E8B` identifies the current R4 effect. Check the station and gunship map and flash setup through E2 and the window effect service respectively. |
 
-Compare the stage and dark wait on cuts 242 to 282, the light sample through the palette's
-two light colours on every settled cut 283 to 1,004, and the draw list's order and whole-pixel
-places on the same cuts. The setup cut at 283 takes two frames, and `05B6` gains 2. That
+Compare the stage and dark wait on cuts 242 to 282, the light request at 283 against
+`1E8B`, and the draw list's order and whole-pixel places on every settled cut 283 to 1,004.
+The light's colours are world-palette-effects' to compare, and the light half of
+`check_records.py` moves to its witness. These vectors lost their `lights` field with the
+light's move: R-setup, C-setup, R-first-picture, R-backdrop-turn (once R-lights-turn),
+C-complete-holds, C-draws, R-dark-first, R-dark-last, C-dark-waits, C-dark-stall and
+C-setup-waits. R-lights-wrap, C-lights-short and C-lights-wrap went with it. R-setup and
+C-setup now expect the start request. The setup cut at 283 takes two
+frames, and `05B6` gains 2. That
 count is T1's (#1049): until T1 models it, the integrator takes it from the record as an
 observed input of the scoped case, with its timing unproved. At 283 the engine encodes two
 sprite passes under forced blank. The first pass's leftover entries are hidden by Y, so
@@ -95,7 +102,7 @@ settled transfer bytes. The flash window and composed pixels require the line-wi
 | Cut | Vector |
 | --- | --- |
 | 242 / 250 / 283 | R-dark-first / R-dark-last / R-setup |
-| 286 / 365 | R-lights-turn / R-lights-wrap |
+| 286 / 306 | R-backdrop-turn / R-audio-stall |
 | 284 / 348 | R-music-waits / R-music-ready |
 | 349 / 350 / 378 | R-reveal-wait / R-first-light / R-full-light |
 | 285 | R-sky |
@@ -116,8 +123,9 @@ at 733. The setup changes the affine map, affine graphics and sprite graphics. T
 requests and their delays match at 283.
 
 The #1015 reference in `$TEMP/collab/screens-explosion-1015` (`check_vectors.py`,
-`check_records.py`) matches 29 recorded and 18 constructed vectors. Over cuts 242 to 1,004
-(704 finished, 59 stalled) it matches 763 of 763 on the stage and dark wait, and on
-the light colours and the ordered draws on every settled cut. Holding the first settled
-light and draws matches 1 of 722. No settled cut parks a piece. The most entries any
+`check_records.py`) matches 29 recorded and 23 constructed vectors. Over cuts 242 to 1,004
+(704 finished, 59 stalled) it matches 763 of 763 on the stage and dark wait, the light
+request, and the ordered draws on every settled cut. A light started at age 1 and keyed to
+the picture age gives the recorded colours on all of them. Holding the first settled light
+and draws matches 1 of 722. No settled cut parks a piece. The most entries any
 settled cut shows is 90 of 128, so the cap is never reached.

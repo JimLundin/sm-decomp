@@ -3,18 +3,19 @@
 F4 owns the cinematic after the escape elevator blacks out and saves. It takes
 `BeginStationExplosion` from the scheduler and sends `BeginZebesFlight` on the cut
 that blanks. The scheduler carries the Landing Site destination through both scenes.
-The scene keeps its own opening wait in the dark. The scheduler reads the stage to see
-whether the scene is still dark, being prepared, playing or complete. The elevator owner's
+The scene keeps its own opening wait in the dark. The scheduler reads the stage and the
+dark wait to see whether the scene is on its first dark frame, still dark, being prepared,
+playing or complete. The elevator owner's
 stop and three silence requests are already in flight at intake.
 The elevator, save, escape countdown and gameplay state belong to their existing
 owners. Button presses leave the scene unchanged. It replaces the engine's own opening wait,
-its navigation light colouring and its choice of sprite order and hidden pieces.
+its start of the navigation light and its choice of sprite order and hidden pieces.
 
 T1 supplies completed scene frames. How many frames a cut takes, the setup's two
 included, is T1's. U1 receives song requests and supplies `MusicBusy`. E2 installs the
 art, E4 transforms the affine plane, E1 encodes the scene's ordered draws, the sprite
-budget places them, and R4 replaces the palette. The scene chooses the navigation light
-colours.
+budget places them, and R4 replaces the palette. World-palette-effects runs the
+navigation light once the scene asks it to start.
 E3 owns the line-window presentation and draws the station flash on request. State
 and outputs use imported `ExplosionScene` content.
 
@@ -23,14 +24,13 @@ and outputs use imported `ExplosionScene` content.
 | Quantity | Domain type and units | Read by |
 | --- | --- | --- |
 | Stage | `ExplosionStage`: Pending, WaitingForMusic, Revealing, Station, Departing, Holding, Dimming, Complete | All rules, the scheduler |
-| Dark wait | `DarkFrames`, finished frames left in the dark, 0 through 9, while Pending | SceneStartsDark, StationPictureArrives |
+| Dark wait | `DarkFrames`, finished frames left in the dark, 0 through 9, while Pending | SceneStartsDark, StationPictureArrives, the scheduler |
 | Light | `Brightness`, Blanked or Shown(level) with level 1 through 15 | StationBrightens, SceneBlacksOut, output |
 | Fade wait | 0 or 1 completed frame | StationBrightens, SceneBlacksOut |
 | Pose | `PlanePose`, angle in 256ths of a clockwise turn, zoom in 256ths of actual size, signed scroll in 65,536ths of a pixel | StationBrightens, StationBreaks, ShipDeparts, E4 |
 | Plane drawing | `Station` or `Gunship` and the imported pivot in whole pixels | StationBreaks, E2, E4 |
-| Picture age | Count of scene frames since pictures were placed, including the placement frame | SpaceDrifts, StationBursts, NavigationLightsPulse, SceneDrawOrder |
-| Light sample | `LightSample`, position of the showing sample in the imported light track, counting from 1; none before placement | output |
-| Draws | `SceneDraws`, ordered list of shown drawings, first in front, each with its drawing reference, its origin in whole screen pixels, its colours, its piece count and which of its pieces are hidden | output (E1 and the sprite budget) |
+| Picture age | Count of scene frames since pictures were placed, including the placement frame | SpaceDrifts, StationBursts, SceneDrawOrder |
+| Draws | `SceneDraws`, ordered list of shown drawings, first in front, each with its drawing reference, its origin in whole screen pixels, its colours reference, and its pieces in order, each at a column and row in whole pixels or hidden | output (E1 and the sprite budget) |
 | Burst state | Each live burst's group and occurrence, signed sample age in frames, position in 65,536ths of a pixel, and current sample in presentation order | StationBursts, E1 |
 | Hold | Whole frames left, 1 through 65,535 while Holding | SpaceHolds |
 | Music reply | Boolean sampled after audio service on a completed WaitingForMusic frame | StationAwaitsMusic |
@@ -48,8 +48,8 @@ and the flow handoff are edges.
 
 `ExplosionScene` describes the station's plane picture and graphics, the gunship front, the empty
 lower half, common affine graphics and the rear gunship drawing needed by the next scene. It also
-provides the sprite drawings and palettes, the initial space palette, the navigation
-light effect and a `StationFlashStyle` reference for the presentation owner. The
+provides the sprite drawings and palettes, the initial space palette, a reference to the
+navigation light's colour effect and a `StationFlashStyle` reference for the presentation owner. The
 pivot is (52, 48) px. The common affine graphics and the back of the ship map
 remain available to Zebes. Use transparent overflow around the plane.
 
@@ -62,12 +62,9 @@ The burst tracks contain positive frame lengths, optionally blank samples, a fin
 repetition count, and their palette references. The importer checks references and that
 composed timing and placement fit the admitted snapshot types.
 
-Each sprite drawing lists its pieces in order with each piece's row offset from the
-drawing's origin, a signed whole number of pixels from −128 through 127.
-
-The navigation light track is a list of samples. Each sample has a positive number of frames
-and the two colours of the station's two lights. The shipped track has 14 samples of 4 frames
-apiece. Across a pass, one light dims while the other brightens, then they swap back.
+Each sprite drawing lists its pieces in order with each piece's column offset and row
+offset from the drawing's origin, in signed whole pixels. A column offset is −256 through
+255 and a row offset −128 through 127.
 
 ## Opening
 
@@ -78,7 +75,7 @@ apiece. Across a pass, one light dims while the other brightens, then they swap 
 - params: 9 finished frames.
 - switch: Fixed.
 - `BeginStationExplosion` → begin `Pending` with 9 dark frames left, nothing placed
-  and the view blank [R-dark-first].
+  and the view blank [C-begin, C-begin-first, R-dark-first].
 - `Pending`, dark frames left above 0, finished frame → subtract one. Keep the black
   picture and publish no events [R-dark-first, R-dark-last, C-dark-waits].
 - `Pending`, any dark frames left, stalled frame → no change [C-dark-stall].
@@ -97,10 +94,11 @@ apiece. Across a pass, one light dims while the other brightens, then they swap 
 - `Pending`, no dark frames left, finished frame → setup completes. Install stage and
   sprite art, choose the station plane,
   use the initial pose, start the sky, and set fade wait to 1. The first complete published setup
-  picture includes two sky updates. Replace the space palette
-  and its active effects with the imported palette and navigation light. Request music stop,
-  Ceres music data, then the flight to Zebes song, with delays 8, 8 and 14 respectively.
-  Keep the view blank and enter `WaitingForMusic` [R-setup, C-setup].
+  picture includes two sky updates. The cut's events go
+  out in this order: install the art; replace the space palette and its active colour
+  effects with the imported palette; start the navigation light (`NavigationLightStarts`);
+  request music stop, Ceres music data, then the flight to Zebes song, with delays 8, 8
+  and 14 respectively. Keep the view blank and enter `WaitingForMusic` [R-setup, C-setup].
 - checked: oracle; constructed; replay setup witness.
 
 ### StationAwaitsMusic
@@ -134,26 +132,29 @@ apiece. Across a pass, one light dims while the other brightens, then they swap 
 - switch: Fixed.
 - Sky placement or any subsequent finished scene frame → advance both asteroids by
   their respective imported deltas, wrapping x. Keep each y fixed. Use the sky age
-  to select the purple background's alternating picture [R-sky, C-sky-wrap].
+  to select the purple background's alternating picture. The handoff cut still advances
+  them [R-sky, C-sky-wrap, R-handoff].
 - checked: oracle; constructed.
 
-### NavigationLightsPulse
+### NavigationLightStarts
 
 - kind: mechanic.
-- summary: the station's two navigation lights pulse from the moment the pictures are placed.
-- params: the imported light track.
+- summary: the station's navigation lights start pulsing when the pictures are placed.
+- params: the imported colour effect reference.
 - switch: Fixed.
-- `Pending` → no light sample. The lights keep the colours the palette had
-  [R-dark-first, C-dark-waits].
-- Pictures placed → show the sample that covers frame `(age − 1) mod total` of the track,
-  where `age` is the picture age and `total` is the sum of the samples' frames. Samples
-  cover consecutive frames in track order, from frame 0
-  [R-setup, R-lights-turn, R-lights-wrap, C-lights-short, C-lights-wrap].
-- The showing sample's two colours replace the two light colours of the space palette, after
-  the setup's palette replacement on the same cut [R-setup].
-- A stalled frame or a `Complete` scene leaves the picture age, so the sample holds. The
-  final sample carries into the flight to Zebes with the palette [C-complete-holds].
-- checked: oracle; constructed.
+- `Pending`, setup completes → request `StartColourEffect` with the imported navigation
+  light, after the space palette replacement and before the music requests on the same cut
+  [R-setup, C-setup].
+- The light's frames keep step with the picture age: its first frame is the placement frame.
+  The setup cut is two of its frames, as T1 counts that cut. World-palette-effects runs it
+  on finished frames only, so it holds on stalled frames [R-setup, R-audio-stall].
+- Any later frame → no light request. The scene never asks the light to stop. It runs
+  on the handoff cut. From the next cut the flight to Zebes owns the colour effects: it
+  keeps the light's last colours and replaces the effect at its own setup
+  [R-music-waits, R-handoff, C-complete].
+- The two colours the light changes in the palette, and its samples, are the imported effect's
+  content, which world-palette-effects reads. The scene's content holds only the reference.
+- checked: oracle; constructed; replay palette witness.
 
 ## Station and departure
 
@@ -263,18 +264,23 @@ apiece. Across a pass, one light dims while the other brightens, then they swap 
   sample has no draw [R-setup, R-first-picture, R-flash, C-draws].
 - Each draw sits at its picture's place rounded down to whole pixels. The asteroids sit at their
   imported rows and the background at its imported place. Sky draws use the sky colours.
-  Burst draws use their track's colours [R-first-picture, C-draws].
-- A `Complete` scene keeps its last draws under the blanked view [C-complete-holds].
+  Burst draws use their track's colours [R-first-picture, C-draws, C-draw-colours].
+- The handoff cut draws its advanced picture. A `Complete` scene keeps its last draws
+  under the blanked view [R-handoff, C-complete-holds].
+- A stalled frame keeps the last draws [R-audio-stall, C-lag].
 - A piece's top row is the draw's origin row plus the piece's row offset. A piece whose top
   row is above −32 px or at 224 px or below is hidden: it shows nothing and still counts.
   Rows −32 through 223 show at their row. No shipped cut hides a piece [C-hidden-pieces].
-- Each draw reports its piece count, hidden pieces included, and which pieces are hidden
-  [C-hidden-pieces].
+- A shown piece's column is `(origin column + column offset) mod 512`, 0 through 511.
+  E1 places it at that column on the 512-wide sprite plane [C-hidden-pieces].
+- Each draw reports its pieces in order, hidden ones included, each with its column and row
+  or as hidden [C-hidden-pieces].
 - The draws use `Capped` placing. The sprite budget receives each draw's piece count in
   this order. Once the table is full, the rest of the frame's pieces don't show
   [replay sprite witness].
-- A draw whose origin row is 0 through 255 → it draws as above [C-draws].
+- A draw whose origin row is 0 through 255 → it draws as above [C-origin-top, C-origin-bottom].
 - A step whose resulting picture has a draw with its origin row outside 0 through 255 →
   refuse the step. The State stays as it was before the step, nothing is published, and
-  the refusal is reported. The shipped scene never reaches such a row [C-origin-refused].
+  the refusal is reported. The shipped scene never reaches such a row
+  [C-origin-refused, C-origin-below, C-origin-above].
 - checked: oracle; constructed; replay sprite witness.
