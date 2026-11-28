@@ -118,7 +118,20 @@ this domain keeps it as the room gives it.
 - `StandInAcross`, `StandInDown`: a cell that stands for another along its row or its column
   (samus-movement's `OtherBlockKinds`); its mark is how far, in cells.
 
-**Marks.** The room gives each cell its mark. For a reacting kind it is one of:
+**Marks.** The room gives each cell its mark, and a caller that builds the room's cells and
+reads them back gets every mark as it gave it. By the kind (§9.1):
+- `Air`, `PlainAir`, `Solid`: a number, 0 to 255, that nothing in this spec reads; kept.
+- `AirWithSpikes`, `GrappleBlock`, `Spikes`: a number, 0 to 255, that their part reads (part 3);
+  kept.
+- `Door`: its door's place in the room's doors, 0 to 127 (`DoorCells`), and a flag, `bool`, that
+  this spec doesn't read; kept.
+- `Slope`: its shape, 0 to 31; whether it is flipped across and whether down, two `bool`s
+  (`SlopeCells`); and a flag, `bool`, that nothing reads; kept.
+- `StandInAcross`, `StandInDown`: its reach, −128 to 127 cells (`StandIns`).
+- The six reacting kinds: the room's number for the mark, 0 to 255, kept, and what the mark is,
+  which the room's loading gives with it (R2) and the rest of this section states.
+
+For a reacting kind the mark is one of:
 - an imported reaction of §2;
 - `Scroll`: a scroll cell (`ScrollCells`);
 - `Nothing`: a cell that reacts to nothing but holds a place, with the family whose blocks it is
@@ -129,13 +142,12 @@ this domain keeps it as the room gives it.
   `Other` may also be met as crumble blocks by the hits, as a station's access cells and a save
   station are by a blast (`BlocksMarkedNothing`).
 
-A mark that names a reaction always names one of the room's reactions: the room's loading
-refuses a room with a mark that names none (R2), so this domain never meets one. A reacting cell's
-mark may also say that she holds a place when she is inside it, whatever else it says, `Other`
-included; it holds one only while the cell is reacting air (`BlocksMarkedNothing`). A scroll cell's
-mark never says so (`RoomStart`). For a stand-in, the mark is its reach, a signed number of
-cells. A step changes a cell's kind and look, never its mark, so a block that has crumbled into
-air still carries its mark and grows back as the same block.
+A mark that names a reaction always names one of the room's reactions: the room's loading refuses a
+room with a mark that names none (R2), so this domain never meets one. A reacting cell's mark may
+also say that she holds a place when she is inside it, whatever else it says, `Other` included; it
+holds one only while the cell is reacting air (`BlocksMarkedNothing`). A scroll cell's mark never
+says so (`RoomStart`). A step changes a cell's kind and look, never its mark, so a block that has
+crumbled into air still carries its mark and grows back as the same block.
 
 ### 1.2 What it remembers: state a caller can hold
 
@@ -163,7 +175,8 @@ last to the next run that isn't paused, so a paused frame carries them to the ne
 | the other parts' draws | each frame, for each place that holds another part's reaction and takes transfers or blocks in the run, the transfers and the blocks it takes at its place in the run: the place; a count, 0 or more, of the transfers it queues there other than its lines; and the lines its reaction draws, in order, each as a step's line (first cell, way, looks), none or more. A frame gives at most one draw for a place, and only for a place that holds another part's reaction; a frame that gives any other is refused (`DrawsByPlace`) | `LinesInView`, `OutOfViewEndsTheDraw`, `QueueLimits`, `DrawBuffer`, `DrawsByPlace` |
 | the room's doors | for each place among the room's doors, whether its door leads to another room (R1) | `DoorCells` |
 | the room's slope shapes | the imported shapes (`SlopeCells`), one per shape a slope cell's mark can name | `SlopeCells` |
-| her motion's questions | cells `(x, y)`, each 0 to 4,095, past the room's edges included (`PastTheEdges`) | `WhatHerMotionMeets`, `PastTheEdges` |
+| her motion's questions | spans of her body: each its first cell `(x, y)`, each 0 to 4,095; the way it steps, `Down` (down a column), `Left` (leftward along a row) or `Right` (rightward along a row); and its length, 1 or more cells (`PastTheEdges`) | `WhatHerMotionMeets`, `PastTheEdges` |
+| the room's size | 1 to 255 cells across, 1 or more down, at most 12,800 cells | `PastTheEdges`, `StandIns` |
 
 ### 1.4 What it reports (Outputs)
 
@@ -174,7 +187,7 @@ last to the next run that isn't paused, so a paused frame carries them to the ne
 | the lines drawn | each frame, the lines its run draws, in order, the other parts' kept lines included at their places: each line's first cell `(x, y)`, its way, and its cells' looks, first cell first (`ShownAtTheFramesEnd`) | output: the tile encoder (E2), which places each in the screen's memory |
 | the sounds asked for | in order, each a sound (the script's) and its queue limit, a count (`Sounds`) | output: audio (U1) |
 | the screens | as in §1's table, after `ScrollCells` | the camera, in the same frame |
-| what her motion meets of a cell | one of: air; solid; answered per touch; a stepped cell, its four quarters each solid or open; a sloped floor or ceiling, its 16 depths and its walk factor; a stand-in, with the cell `(x, y)` it stands for or none; outside the room (§9) | samus-movement, whenever it asks |
+| what her motion meets of a span | for each of its cells, in its order, one of: air; solid; answered per touch; a stepped cell, its four quarters each solid or open; a sloped floor or ceiling, its 16 depths and its walk factor; a stand-in, with the cell `(x, y)` it stands for or none; outside the room (§9) | samus-movement, whenever it asks |
 
 ---
 
@@ -814,15 +827,21 @@ the camera brings the cell into view again.
   whose stand-in names a cell outside it or whose stand-ins loop, is refused there. A room that
   places another part's placement no part yet takes is the caller's typed Unsupported
   ([gaps](world-blocks.gaps.md)).
-- **Her motion, §9:** what she meets outside the room, above it and below it.
+- **Her motion, §9:** what she meets outside the room; the spans of her body it asks about, which
+  its caller hands in (the integration's wiring).
+- **The grapple (weapons-projectiles' grapple), §9:** what her motion meets of the cells just after
+  the grapple lets her go, which reads the room's kinds another way (every air kind and
+  `StandInAcross` air, every other kind solid).
+- **The elevators (R1):** the signal an elevator takes from a door cell that leads nowhere as she
+  meets it.
 - **Items (W3):** an item's cell, and what she meets of it
   ([domains](../architecture/domains.md), W3).
 
 ## 9. The room's cells to her motion
 
-The room's grid gives each cell one kind, its mark and its look (§1). This section states every
-kind the grid holds, in player terms, and what her motion meets of each: the answer to her
-motion's question "what is at this cell" (samus-movement's world), as the room starts and after
+The room's grid gives each cell one kind, its mark and its look (§1). This section states every kind
+the grid holds, in player terms, and what her motion meets of each: the answer to her motion's
+question "what is in this span of my body" (samus-movement's world), as the room starts and after
 every change this domain makes. It also states which cell she meets past the room's edges. Its
 vectors are the motion vectors of the vector file.
 
@@ -884,7 +903,8 @@ the rule below, and the gaps record that no observation tells it from `Air`.
 - params: none.
 - switch: none.
 - A `Door` cell whose door leads to another room → air [C-door-leads]
-- A `Door` cell whose door leads nowhere → solid [C-door-nowhere]
+- A `Door` cell whose door leads nowhere → solid [C-door-nowhere]; such a door is an elevator's,
+  and the signal it gives the elevator as she meets it is R1's (§8)
 - A `Door` cell whose mark names a place past the room's doors → it stops her, a difference
   [LEGACY](../LEGACY.md) names [C-door-past-the-list]
 - Which door leads where is the room's doors' (R1); this domain reads, for each place in the room's
@@ -935,21 +955,30 @@ the rule below, and the gaps record that no observation tells it from `Air`.
 
 ### PastTheEdges
 - kind: quirk.
-- summary: a cell past the room's edges is found by counting along the room's rows, so past a
-  side she can meet a cell of another row; one the count takes past the room's cells is outside it.
+- summary: her motion asks about a span of her body; its cells are found by counting along the
+  room's rows from its first cell, so past the room's edges she can meet cells of another row, and
+  one the count takes past the room's cells is outside it.
 - params: none.
 - switch: none.
-- Her motion names each cell it asks about as `(x, y)`, each 0 to 4,095: a pixel position, 0 to
-  65,535, divided by 16, so a position left of the room or above it counts down from 4,095.
-- The cell's count is `((y mod 256) × width + x) mod 32,768`; a cell of the room has the count
-  `y × width + x`, row by row from the top, each row left to right.
+- Her motion asks about one span at a time: its first cell `(x, y)`, each 0 to 4,095 (a pixel
+  position, 0 to 65,535, divided by 16, so a position left of the room or above it counts down
+  from 4,095); the way it steps; and its length.
+- A room is 1 to 255 cells across; a cell of the room has the count `y × width + x`, row by row
+  from the top, each row left to right.
+- The span's first cell → the count `((y mod 256) × width + x) mod 32,768` [C-past-right,
+  C-past-top-wraps]
+- Each next cell → the count before it plus 1 (`Right`), less 1 (`Left`) or plus the width
+  (`Down`), mod 32,768: the count goes on from the cell before, and never starts again where
+  `x` or `y` passes the edge of its range [C-span-left-edge-right, C-span-left-edge-left,
+  C-span-left-past-zero, C-span-top-edge-down, C-span-top-wraps-down]
 - A count below `width × height` → she meets the room's cell at that count, `(count mod width,
   count div width)`: one cell past the right edge is the next row's first [C-past-right], and one
   left of the room can be a cell far below [C-past-left-far]
 - A count of `width × height` or more → the cell is outside the room: this domain reports it
   outside, and what she meets there is the caller's (§8) [C-past-left, C-past-top, C-past-bottom]
-- So a cell above a wide room can count into the room: at width 144, `(0, 4095)` counts
-  `255 × 144 = 36,720`, which wraps to 3,952, the cell `(64, 27)` [C-past-top-wraps].
+- So a span above a wide room can count into the room: at width 144, `(0, 4095)` counts
+  `255 × 144 = 36,720`, which wraps to 3,952, the cell `(64, 27)` [C-past-top-wraps]; and a
+  span leftward from a row's first cell goes on at the row above's last [C-span-left-edge-left].
 - checked: constructed (whether a cached frame asks about one is the harness's check).
 
 ### DrawsByPlace
