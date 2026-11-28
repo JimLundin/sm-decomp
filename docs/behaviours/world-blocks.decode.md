@@ -605,10 +605,10 @@ each would fail loudly, as a false mismatch, never hide one. For a row that reac
 The spec's drawing entries (`LinesInView`, `OutOfViewEndsTheDraw`, `QueueLimits`, `DrawBuffer`,
 `ShownAtTheFramesEnd`) come from Draw PLM (`$84:8DAA`), which every
 `Show` (`$84:861A`) and `Regrow` (`$84:8B50`, a custom draw instruction of one block) calls, and
-from the NMI's VRAM write table (`$80:8C83`). They replace `game::exact::tilemap`'s block path
-(`Clip::of`, `QUEUE_FULL`, `QUEUE_FULL_FOR_SPLIT`, `BUFFER_BYTES`), which nothing in production
-has called since 90739294b removed `plm::draw::Drawing`. That path modelled one horizontal entry of
-one block; the original draws every entry of a draw instruction, rows and columns.
+from the NMI's VRAM write table (`$80:8C83`). Game's old block path (`Clip::of`, `QUEUE_FULL`,
+`QUEUE_FULL_FOR_SPLIT`), dead since 90739294b, was deleted in 51499492d; it modelled one
+horizontal entry of one block, where the original draws every entry of a draw instruction, rows
+and columns. #1021's integration brings these entries their first production caller.
 
 ### Sources per entry
 
