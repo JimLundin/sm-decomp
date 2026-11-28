@@ -100,7 +100,7 @@ and the flips.
 | its cell | `(x, y)` in cells | where it shows | `PatternCells`, `Regrowing` |
 | its next step | the index of a step in its script, from 0 | which picture comes next | `TheScriptsRun` |
 | its wait | frames, 1 to 32,767: no frame ends with a wait of 0 | when the next picture comes | `TheScriptsRun` |
-| what it grows back as | `Block` or `ReactingAir`, for a reaction whose script has a `Regrow` step: what its cell was when it started, kept for as long as it runs; none for a script without one | whether the regrown block stops her | `Regrowing` |
+| what it grows back as | one of the six reacting kinds (`BombAir`, `BombBlock`, `ShotAir`, `ShotBlock`, `TouchAir`, `TouchBlock`; §9.1), for a reaction whose script has a `Regrow` step: the kind its cell had when it started, kept for as long as it runs; none for a script without one | whether the regrown block stops her | `Regrowing` |
 | a scroll reaction | its cell `(x, y)`; its changes: a list of screens `(x, y)`, each with the `ScreenKind` it takes; whether it is touched: a `bool` | which screens open or close when she touches the cell, and when | `ScrollCells` |
 | a hold until the run | nothing: it only takes its place | which place a later start in the frame takes | `Places`, `TheScriptsRun` |
 | the room's screens | 50 screens of `ScreenKind` (`Closed`, `Open`, `Short`): the camera's grid, `w` across and `h` down, then the run after the room's last screen to the 50th (world-camera's `BelowTheRoom`) | what the view may show | the camera; `ScrollCells` writes them; `RoomStart` sets them |
@@ -139,12 +139,13 @@ air still carries its mark and grows back as the same block.
 
 ### 1.2 What it remembers: state a caller can hold
 
-Everything in §1's table, and nothing else: the cells' kinds, marks and looks; each place, free or
-with what it holds and every field of it; and the screens. This is state another part of the game
+Everything in §1's table, and nothing else: the cells' kinds, marks and looks (one cell type, kind,
+mark and look, which the other domains that read or write the room's grid share); each place, free
+or with what it holds and every field of it; and the screens. This is state another part of the game
 carries from one frame to the next, saves and restores, and sets when play starts part-way, so a
 caller can build each part at any value this spec allows and read each part back: a vector's
-`before` builds it and its `after` reads it. A scroll reaction's touch and a hold until the run
-both last to the next run that isn't paused, so a paused frame carries them to the next frame
+`before` builds it and its `after` reads it. A scroll reaction's touch and a hold until the run both
+last to the next run that isn't paused, so a paused frame carries them to the next frame
 (`TheScriptsRun`, `ScrollCells`).
 
 ### 1.3 What it reads (Inputs)
@@ -208,11 +209,11 @@ reaches the screen (§6), never to the cells' kinds:
 | Becomes | The cell becomes |
 | --- | --- |
 | `Air` | air |
-| `Block` | a reacting block, `Block`, whatever it was (reacting air included), its mark unchanged |
+| `BombBlock`, `ShotBlock`, `TouchBlock` | that reacting block (§9.1), whatever it was (reacting air included), its mark unchanged |
 | `StandInAcross` | a stand-in along its row, reaching as its mark says |
 | `StandInDown` | a stand-in along its column, reaching as its mark says |
 
-- Cells: Air, Block, StandInAcross, StandInDown.
+- Cells: Air, BombBlock, ShotBlock, TouchBlock, StandInAcross, StandInDown.
 
 So a crumble block's `broken` script may be: a sound; air showing one picture for some frames,
 then another; grow back; end. A 2x1 block's patterns name both its cells, and its last show may
@@ -343,9 +344,9 @@ form the vector file's header states.
 - switch: none.
 - A pattern cell → the cell at the reaction's cell plus its offset takes the pattern's kind and look,
   and keeps its mark [C-pattern-1x2-air, C-pattern-2x1-regrow]
-- A pattern cell that becomes `Block` → the cell becomes `Block`, a reacting block, whatever it
-  was, so a broken block's own cell comes back as the block its mark names [C-pattern-2x1-regrow,
-  C-pb-by-bomb, C-reveal-crumble-2x1]
+- A pattern cell that becomes `BombBlock`, `ShotBlock` or `TouchBlock` → the cell becomes that
+  reacting block, whatever it was, so a broken block's own cell comes back as the block its pattern
+  names [C-pattern-2x1-regrow, C-pb-by-bomb, C-reveal-crumble-2x1]
 - A pattern cell that becomes `StandInAcross` or `StandInDown` → the cell becomes that stand-in,
   reaching as its mark says [C-pattern-2x1-regrow, C-pb-by-bomb]
 - checked: oracle (a 1x2 shot block breaking: the harness cases area-norfair:25, 29 and 33);
@@ -358,7 +359,8 @@ form the vector file's header states.
 - params: none.
 - switch: none.
 - A `Regrow` step → the cell becomes the reacting kind the reaction remembers, the one it was when
-  the reaction started (`Block`, or `ReactingAir` for one that was air to her), with its
+  the reaction started (`BombBlock`, `ShotBlock` or `TouchBlock`, or `BombAir`, `ShotAir` or
+  `TouchAir` for one that was air to her), with its
   reaction's whole look [C-regrow-air]
 - So a crumble block that showed another picture, or a flipped one, before its start grows back
   showing its reaction's whole look (C-place-highest, C-regrow-air); and the reaction remembers
@@ -533,7 +535,7 @@ names; "the whole look" is that reaction's (§2).
 - Any other weapon or the grapple reaches it → it doesn't start [C-pb-by-super,
   C-grapple-others]
 - So a super missile or power bomb block that is air to her is a block once its revealed show puts
-  it back as `Block` (C-super-air-by-bomb, C-pb-air-by-bomb).
+  it back as a `ShotBlock` (C-super-air-by-bomb, C-pb-air-by-bomb).
 - checked: oracle (two power bomb blocks broken by one blast: the harness case r11:120);
   constructed.
 
@@ -550,7 +552,7 @@ names; "the whole look" is that reaction's (§2).
 - A power bomb's blast, a beam, a missile of either kind or the grapple reaches one, or a bomb
   reaches one that is air to her → its reaction doesn't start [C-reveal-power-bomb,
   C-speed-by-weapons, C-reveal-air, C-reveal-speed-air, C-grapple-others]
-- So the revealed script shows the block's whole look as `Block` for a frame and ends
+- So the revealed script shows the block's whole look as its block for a frame and ends
   (C-reveal-ends): the block is unchanged but for its look.
 - checked: constructed; on record with no vector, r11's frames 140 to 158, where the oracle saw a
   power bomb's blast meet crumble blocks ten times and start none.
