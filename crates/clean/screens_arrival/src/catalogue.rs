@@ -6,8 +6,12 @@ use types::{Checked, Kind, Switch};
 /// A behaviour of the arrival, one for each spec entry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum BehaviourId {
+    /// As the flight hands on, the new game begins in the dark where the start puts her.
+    ANewGameBegins,
     /// While the start is made ready, the screen stays as dark as it was.
     StartsInTheDark,
+    /// After the music's pause of twenty frames, the status bar goes up in the dark.
+    TheStatusBarGoesUp,
     /// She appears at the top of the shaft, facing the screen.
     ArrivesAtTheTop,
     /// The picture comes up one level every `rhythm + 1` frames.
@@ -36,6 +40,15 @@ pub struct Behaviour {
 #[must_use]
 pub const fn behaviour(id: BehaviourId) -> Behaviour {
     match id {
+        BehaviourId::ANewGameBegins => Behaviour {
+            id: BehaviourId::ANewGameBegins,
+            summary: "as the flight hands on, the new game begins in the dark: she is made \
+                      afresh where the start puts her, the view is where the start puts it, \
+                      and the screen stays as the flight left it",
+            kind: Kind::Mechanic,
+            switch: Switch::Fixed,
+            checked: Checked::ByVectors,
+        },
         BehaviourId::StartsInTheDark => Behaviour {
             id: BehaviourId::StartsInTheDark,
             summary: "while the game makes the start ready, nothing of the arrival moves and \
@@ -44,11 +57,20 @@ pub const fn behaviour(id: BehaviourId) -> Behaviour {
             switch: Switch::Fixed,
             checked: Checked::ByVectors,
         },
+        BehaviourId::TheStatusBarGoesUp => Behaviour {
+            id: BehaviourId::TheStatusBarGoesUp,
+            summary: "in the dark, the game gives the room's music a pause of twenty frames, \
+                      and on the frame after it puts up the status bar and sets her block's \
+                      goal colours to the start's own",
+            kind: Kind::Mechanic,
+            switch: Switch::Fixed,
+            checked: Checked::ByVectors,
+        },
         BehaviourId::ArrivesAtTheTop => Behaviour {
             id: BehaviourId::ArrivesAtTheTop,
             summary: "on the frame the preparation is done she appears at the top of the \
-                      shaft, facing the screen, the room's colours go up and the mini-map \
-                      shows; the fade in starts on the next frame",
+                      shaft, facing the screen, the room's colours go up on the screen and the \
+                      mini-map shows; the fade in starts on the next frame",
             kind: Kind::Mechanic,
             switch: Switch::Fixed,
             checked: Checked::ByVectors,

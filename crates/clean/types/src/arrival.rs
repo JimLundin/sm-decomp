@@ -59,6 +59,67 @@ impl From<FadeFrames> for u16 {
     }
 }
 
+/// Spec: `TheStatusBarGoesUp`. The music pause's length, 20 frames: the status bar goes up on
+/// the frame after the pause's twentieth.
+const MUSIC_PAUSE: u8 = 20;
+
+/// Spec: `TheStatusBarGoesUp`. The frames of the music pause so far, 1 to 20.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "u8", into = "u8")]
+pub struct PauseFrames(u8);
+
+impl PauseFrames {
+    /// The pause's first frame.
+    pub const FIRST: Self = Self(1);
+
+    /// These many frames of the pause, if within 1 to 20.
+    #[must_use]
+    pub const fn new(frames: u8) -> Option<Self> {
+        if frames >= 1 && frames <= MUSIC_PAUSE {
+            Some(Self(frames))
+        } else {
+            None
+        }
+    }
+
+    /// The number of frames.
+    #[must_use]
+    pub const fn get(self) -> u8 {
+        self.0
+    }
+
+    /// One frame more of the pause, or none once all twenty have passed.
+    #[must_use]
+    pub fn one_more(self) -> Option<Self> {
+        self.0.checked_add(1).and_then(Self::new)
+    }
+}
+
+impl TryFrom<u8> for PauseFrames {
+    type Error = &'static str;
+
+    fn try_from(frames: u8) -> Result<Self, Self::Error> {
+        Self::new(frames).ok_or("pause frames must be 1 to 20")
+    }
+}
+
+impl From<PauseFrames> for u8 {
+    fn from(frames: PauseFrames) -> Self {
+        frames.get()
+    }
+}
+
+/// Spec: `TheStatusBarGoesUp`. How far the status bar is from going up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StatusBarWait {
+    /// The music pause hasn't begun.
+    NotBegun,
+    /// The music pause is under way, with its frames so far.
+    Pausing(PauseFrames),
+    /// The status bar is up.
+    Up,
+}
+
 /// Where the arrival has got to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ArrivalStage {
@@ -80,4 +141,20 @@ pub struct ArrivalState {
     pub brightness: Brightness,
     /// The frames left before the fade's next step.
     pub count: FadeFrames,
+    /// How far the status bar is from going up.
+    pub status_bar: StatusBarWait,
+}
+
+impl ArrivalState {
+    /// Spec: `ANewGameBegins`. The State as the flight hands on: preparing, the screen as the
+    /// flight left it, no count, the music pause not yet begun.
+    #[must_use]
+    pub const fn new_game(brightness: Brightness) -> Self {
+        Self {
+            stage: ArrivalStage::Preparing,
+            brightness,
+            count: FadeFrames::NONE,
+            status_bar: StatusBarWait::NotBegun,
+        }
+    }
 }
