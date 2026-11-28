@@ -1,5 +1,6 @@
 import os
 import re
+import signal
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,8 +12,11 @@ from ordered import FrozenList, FrozenOrderedDict
 from sm_tools.lane.shell.gate import run
 from sm_tools.shell.process import git_out
 
-FAKE_PYTHON = """import os, pathlib, sys
+FAKE_PYTHON = """import os, pathlib, signal, sys, time
 pathlib.Path({ran!r}, "{name}").write_text("")
+if os.environ.get("GATE_TEST_STOP_{name}"):
+    os.kill(os.getppid(), signal.SIGTERM)
+    time.sleep(20)
 print(os.environ.get("GATE_TEST_OUT_{name}", ""))
 sys.exit(int(os.environ.get("GATE_TEST_STATUS_{name}", "0")))
 """
@@ -26,7 +30,7 @@ print(os.environ.get("GATE_TEST_OUT_owners", ""))
 sys.exit(int(os.environ.get("GATE_TEST_STATUS_owners", "0")))
 """
 FAKE_TOOL = f"""#!{sys.executable}
-import os, pathlib, sys
+import os, pathlib, signal, sys, time
 arguments = " ".join(sys.argv[1:])
 name = next((check for word, check in (("crate-rules", "crate_rules"), ("cleanroom", "clean_room"),
                                        ("doc-links", "doc_links"), ("nextest", "nextest"),
@@ -38,7 +42,14 @@ pathlib.Path({{ran!r}}, name).write_text(arguments)
 if "SM_VECTOR_FILE" in os.environ:
     pathlib.Path({{ran!r}}, "inherited").write_text(name)
 if os.environ.get("GATE_TEST_OUT_" + name):
-    print(os.environ["GATE_TEST_OUT_" + name])
+    print(os.environ["GATE_TEST_OUT_" + name], flush=True)
+if os.environ.get("GATE_TEST_SIGNAL_" + name):
+    os.kill(os.getpid(), int(os.environ["GATE_TEST_SIGNAL_" + name]))
+if os.environ.get("GATE_TEST_STOP_" + name):
+    pathlib.Path({{ran!r}}, "stopping").write_text(str(os.getpid()))
+    pathlib.Path({{ran!r}}, "pidfile").write_text(pathlib.Path(".git/gate.pid").read_text())
+    os.kill(os.getppid(), signal.SIGTERM)
+    time.sleep(20)
 sys.exit(int(os.environ.get("GATE_TEST_STATUS_" + name, "0")))
 """
 CARGO_INCLUDES = FrozenList((
@@ -235,7 +246,7 @@ def test_a_reused_pass_still_runs_the_review_findings(fixture: Gate) -> None:
         "GATE_TEST_OUT_prereview": "invented dash finding",
     })
     assert status == 1, out
-    assert "PREREVIEW FAIL" in out.splitlines()
+    assert "PREREVIEW FAIL (exit 1)" in out.splitlines()
     assert "invented dash finding" in out.splitlines()
     assert "GATE REUSED: " not in out
     assert fixture.ran_checks() == ("prereview",)
@@ -393,7 +404,7 @@ def test_the_tools_run_from_the_gates_environment_and_a_missing_one_fails(
     (fixture.bin / "check-mutants").unlink()
     status, out = fixture.gate({"SM_GATE_BASE": "HEAD~1"})
     assert status == 1, out
-    assert "FAULTS FAIL: check-mutants validate" in out.splitlines()
+    assert "FAULTS FAIL: check-mutants validate (not run)" in out.splitlines()
     assert out.splitlines()[-1] == "GATE FAILED lane/test"
 
 
@@ -423,7 +434,7 @@ def test_a_failing_check_shows_its_log(fixture: Gate) -> None:
         "GATE_TEST_OUT_owners": "invented decode error",
     })
     assert status != 0, out
-    assert "WORKSPACE TESTS FAIL" in out.splitlines()
+    assert "WORKSPACE TESTS FAIL (exit 1)" in out.splitlines()
     assert "        FAIL [   0.005s] invented::test" in out.splitlines()
     assert "invented decode error" in out.splitlines()
 
@@ -438,7 +449,10 @@ def test_a_failing_check_shows_its_finding_and_the_workspace_tests_run(
         "GATE_TEST_OUT_crate_rules": "rule 5: invented hit",
     })
     assert status == 1, out
-    assert out.splitlines()[:2] == ["CRATE RULES FAIL", "rule 5: invented hit"]
+    assert out.splitlines()[:2] == [
+        "CRATE RULES FAIL (exit 3)",
+        "rule 5: invented hit",
+    ]
     assert (fixture.ran / "nextest").read_text() == (
         "nextest run --locked --workspace --no-fail-fast"
     )
@@ -456,8 +470,8 @@ def test_the_clean_room_and_crate_rules_both_report_their_findings(
     assert status == 1, out
     lines = out.splitlines()
     for failure, finding in (
-        ("CLEAN ROOM FAIL", "invented clean-room hit"),
-        ("CRATE RULES FAIL", "rule 4: invented hit"),
+        ("CLEAN ROOM FAIL (exit 1)", "invented clean-room hit"),
+        ("CRATE RULES FAIL (exit 1)", "rule 4: invented hit"),
     ):
         assert lines[lines.index(failure) + 1] == finding
 
@@ -502,7 +516,7 @@ def test_the_python_tier_runs_on_the_tools_and_names_its_finding(
     })
     assert status == 1, out
     lines = out.splitlines()
-    assert lines[lines.index("PYTHON STANDARD FAIL") + 1] == (
+    assert lines[lines.index("PYTHON STANDARD FAIL (exit 1)") + 1] == (
         "format FAIL 1 file would be reformatted"
     )
 
@@ -515,4 +529,48 @@ def test_a_missing_standards_checkout_fails_the_python_group(
     status, out = fixture.gate({"STANDARDS": str(fixture.scratch / "none")})
     assert status == 1, out
     assert out.splitlines()[0].startswith("GATE: no standards checkout at ")
+    assert fixture.ran_checks() == ("prereview",)
+
+
+def test_a_check_failing_without_output_names_its_status(fixture: Gate) -> None:
+    status, out = fixture.gate({"GATE_TEST_STATUS_fmt": "1"})
+    assert status == 1, out
+    assert "FMT FAIL (exit 1, no output)" in out.splitlines()
+    assert out.splitlines()[-1] == "GATE FAILED lane/test"
+
+
+def test_a_killed_check_names_its_signal(fixture: Gate) -> None:
+    status, out = fixture.gate({
+        "GATE_TEST_OUT_literals": "invented last words",
+        "GATE_TEST_SIGNAL_literals": str(signal.SIGKILL.value),
+    })
+    assert status == 1, out
+    lines = out.splitlines()
+    assert lines[lines.index("LITERALS FAIL (killed by SIGKILL)") + 1] == (
+        "invented last words"
+    )
+
+
+def test_a_stopped_gate_kills_its_checks_and_names_them(fixture: Gate) -> None:
+    status, out = fixture.gate({"GATE_TEST_STOP_fmt": "1"})
+    assert status == 1, out
+    lines = out.splitlines()
+    assert "FMT FAIL (killed by SIGTERM, no output)" in lines
+    assert lines[-2:] == [
+        "GATE STOPPED by SIGTERM: it killed its running checks",
+        "GATE FAILED lane/test",
+    ]
+    with pytest.raises(ProcessLookupError):
+        os.kill(int((fixture.ran / "stopping").read_text()), 0)
+    assert (fixture.ran / "pidfile").read_text() == f"{os.getpid()}\n"
+    assert not (fixture.repo / ".git/gate.pid").exists()
+
+
+def test_a_stopped_prereview_stops_the_gate(fixture: Gate) -> None:
+    status, out = fixture.gate({"GATE_TEST_STOP_prereview": "1"})
+    assert status == 1, out
+    assert out.splitlines() == [
+        "GATE STOPPED by SIGTERM: it killed its running checks",
+        "GATE FAILED lane/test",
+    ]
     assert fixture.ran_checks() == ("prereview",)

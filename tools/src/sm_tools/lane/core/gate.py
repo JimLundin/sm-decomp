@@ -22,6 +22,11 @@ ran with. A later gate of the same key says whose pass it reuses and runs only t
 which read the commit messages the key leaves out.
 SM_GATE_FRESH=1 runs the checks anyway.
 
+A failing check prints its name, its exit status or the signal that killed it, and its finding or
+the tail of its output. While it runs, the gate's process id is in `git rev-parse --git-path
+gate.pid`, so a lane stops its own gate by that id. A stopped gate (SIGTERM, SIGINT or SIGHUP)
+kills its checks, names each one it killed and prints GATE STOPPED.
+
 Environment: SM_GATE_BASE (default origin/main; a stacked branch names the branch it builds on),
 SM_RUST_BIN (the toolchain's bin), SM_GATE_PASSED (where passes are recorded), STANDARDS (the
 standards checkout; by default one at the rev tools/pyproject.toml pins, fetched as CI does)."""
@@ -111,6 +116,7 @@ class Check:
 class Ran:
     check: Check
     status: int
+    ended: str
     log: FrozenList[str]
 
 
@@ -279,10 +285,19 @@ def kept(reason: Kept | Matching, log: Sequence[str]) -> FrozenList[str]:
 
 
 def report(ran: Ran) -> FrozenList[str]:
+    output = FrozenList(line for line in ran.log if line.strip())
     shown = FrozenList(
         line for line in kept(ran.check.kept, ran.log) if line.strip()
     )
-    return FrozenList((ran.check.failure, *(shown or ran.log[-TAIL:])))
+    status = ran.ended + ("" if output else ", no output")
+    return FrozenList((
+        f"{ran.check.failure} ({status})",
+        *(shown or output[-TAIL:]),
+    ))
+
+
+def stopped(signal: str) -> str:
+    return f"GATE STOPPED by {signal}: it killed its running checks"
 
 
 def prereview_check(base: str, python: str) -> Check:
