@@ -99,9 +99,9 @@ const OPEN_DOOR: Figures = Figures {
 #[must_use]
 pub const fn figures(phase: Phase) -> Figures {
     match phase {
-        Phase::Placed => Figures::NONE,
+        Phase::Placed { .. } => Figures::NONE,
         Phase::Starting { .. } => Figures::always(FigureLook::Closed, Side::Right),
-        Phase::Closed { .. } | Phase::Slammed | Phase::Locked { .. } => {
+        Phase::Closed { .. } | Phase::Slammed { .. } | Phase::Locked { .. } => {
             Figures::facing_its_way(FigureLook::Closed)
         }
         Phase::Opening {
@@ -154,7 +154,7 @@ pub const fn figures(phase: Phase) -> Figures {
         }
         | Phase::Lingering { .. } => Figures::facing_its_way(FigureLook::Open),
         Phase::Open { .. } => OPEN_DOOR,
-        Phase::Wall => Figures::always(FigureLook::Closed, Side::Left),
-        Phase::Standing | Phase::Unseen => Figures::facing_its_way(FigureLook::Side),
+        Phase::Wall { .. } => Figures::always(FigureLook::Closed, Side::Left),
+        Phase::Standing { .. } | Phase::Unseen { .. } => Figures::facing_its_way(FigureLook::Side),
     }
 }

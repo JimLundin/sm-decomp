@@ -1,7 +1,8 @@
 #![cfg(not(doctest))]
 //! The boss-ceres-ridley model, built from its behaviour spec alone. The parts of the Ceres
 //! station so far: the doors, the shaft as she arrives, Ridley's room as she enters, Ridley's
-//! waking, his tail at rest and its hit, his take-off, flight and real retreat, and the escape's steam. Each
+//! waking, his tail at rest and its hit, his take-off, flight and real retreat, the escape's steam,
+//! and the station's actors together. Each
 //! piece has its own state, inputs and outputs, and its caller steps it on its own schedule.
 //!
 //! **The doors.** A Ceres door stands between two of the station's rooms. It slides open as
@@ -107,8 +108,18 @@
 //! frame's one hit, the same shared [`types::Hit`] his tail gives. As a samus-health `Impact`,
 //! it is worth zero energy but still grants protection.
 //!
+//! **The station's actors together.** Each frame the actors run, the room's actors take their
+//! turns one after another, in the room's order, and what one does can change what a later one
+//! sees. A caller holds the room's [`StationActors`] between frames. On each frame the actors
+//! run, [`StationActors::take_turns`] runs the doors itself and asks the caller for every other
+//! actor's turn ([`OwnTurns`]), and answers with the turns' results in order, the shake under
+//! way, the frame's one hit, the boxes that stop her and what a flyby asks after her moves
+//! ([`ActorsFrame`]). At each step of a door's passage, [`StationActors::leave`] and
+//! [`StationActors::arrive`] take the old room's actors away and bring the next room's.
+//!
 //! The tuning values of all of them are in [`Rules`], whose default holds the spec's values.
 
+mod actors;
 mod baby;
 mod catalogue;
 mod door;
@@ -147,6 +158,11 @@ mod waking;
 mod warning;
 mod warning_picture;
 
+pub use actors::{
+    ActorPosition, ActorsFrame, Clearing, DoorTurn, FlybyRequests, FrameHit, FrameStart, HeadActor,
+    HerPresence, OwnTurns, PlacedWalls, RidleyColours, RidleyTurn, RoomActor, ShakeUnderWay,
+    ShownColours, StationActors, StationProgress, TurnResult, VentTurn, WarningTurn,
+};
 pub use baby::{
     Baby, BabyColours, BabyCry, BabyFigure, BabyLook, BabyRoutine, BabyRun, FidgetFigure,
     GlowFigure,

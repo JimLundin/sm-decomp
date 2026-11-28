@@ -17,6 +17,12 @@ mod vectors {
     use core::num::Wrapping;
 
     use boss_ceres_ridley::{
+        ActorPosition, ActorsFrame, Clearing, FlybyRequests, FrameHit, FrameStart, HeadActor,
+        HerPresence, OverlayTurn, OwnTurns, PlacedWalls, RidleyColours, RidleyTurn, RoomActor,
+        RumbleBurst, RumbleParticle, ShakeUnderWay, ShownColours, StationActors, StationProgress,
+        TurnResult, VentTurn, WarningTurn,
+    };
+    use boss_ceres_ridley::{
         AlternatingLook, Attack, Baby, BabyColours, BabyFigure, BabyLook, BabyRoutine, BeaconStep,
         BehaviourId, BodyColours, Boss, Bound, CeresDoor, CeresRidley, CoastRuns, ColourSet, Cover,
         DoorKind, DoorPalette, EyeColours, FadeSets, FadeSteps, FidgetFigure, Fight, Figure,
@@ -43,8 +49,10 @@ mod vectors {
     };
     use enum_map::{Enum, enum_map};
     use serde::Deserialize;
-    use types::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeRequest};
-    use types::{Checked, Colour, GameFrames, Hit, Pair, Picture, Px, Side};
+    use types::quake::{
+        QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeRequest, QuakeSize,
+    };
+    use types::{Checked, Colour, GameFrames, Hit, Pair, Picture, PushFrames, Px, Side};
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -56,6 +64,8 @@ mod vectors {
         shaft_vent_projection: Vec<ProjectionVector>,
         fight_picture: Vec<FightPictureVector>,
         fight_ribs: Vec<FightRibsVector>,
+        station: Vec<StationVector>,
+        station_rooms: Vec<RoomsVector>,
     }
 
     impl VectorFile {
@@ -109,6 +119,16 @@ mod vectors {
                 )
                 .chain(
                     self.fight_ribs
+                        .iter()
+                        .map(|v| (v.id.as_str(), v.entries.as_slice())),
+                )
+                .chain(
+                    self.station
+                        .iter()
+                        .map(|v| (v.id.as_str(), v.entries.as_slice())),
+                )
+                .chain(
+                    self.station_rooms
                         .iter()
                         .map(|v| (v.id.as_str(), v.entries.as_slice())),
                 )
@@ -437,7 +457,7 @@ mod vectors {
     }
 
     /// A rule's shake: how strong and how long.
-    #[derive(Deserialize, Clone, Copy)]
+    #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
     #[serde(deny_unknown_fields)]
     struct SizeRow {
         pixels: u16,
@@ -597,8 +617,7 @@ mod vectors {
         }
     }
 
-    /// Builds the phase a vector's `before` names. `Placed`, `Slammed`, `Standing`, `Unseen` and
-    /// `Wall` carry no wait: the spec writes theirs as 1, and the vector must too.
+    /// Builds the phase a vector's `before` names, with its wait.
     fn phase(row: &PhaseRow) -> Phase {
         let carries_step = matches!(
             row.phase,
@@ -608,18 +627,6 @@ mod vectors {
             carries_step,
             row.step.is_some(),
             "a step for Closing, Opening and Slamming only"
-        );
-        let carries_wait = !matches!(
-            row.phase,
-            PhaseName::Placed
-                | PhaseName::Slammed
-                | PhaseName::Standing
-                | PhaseName::Unseen
-                | PhaseName::Wall
-        );
-        assert!(
-            carries_wait || row.wait == 1,
-            "the phases without a wait wait 1"
         );
         let wait = wait(row.wait);
         match row.phase {
@@ -635,16 +642,16 @@ mod vectors {
                 quarter: quarter(row.step),
                 wait,
             },
-            PhaseName::Placed => Phase::Placed,
-            PhaseName::Slammed => Phase::Slammed,
+            PhaseName::Placed => Phase::Placed { wait },
+            PhaseName::Slammed => Phase::Slammed { wait },
             PhaseName::Slamming => Phase::Slamming {
                 quarter: quarter(row.step),
                 wait,
             },
-            PhaseName::Standing => Phase::Standing,
+            PhaseName::Standing => Phase::Standing { wait },
             PhaseName::Starting => Phase::Starting { wait },
-            PhaseName::Unseen => Phase::Unseen,
-            PhaseName::Wall => Phase::Wall,
+            PhaseName::Unseen => Phase::Unseen { wait },
+            PhaseName::Wall => Phase::Wall { wait },
         }
     }
 
@@ -662,15 +669,15 @@ mod vectors {
             Phase::Opening { quarter, wait } => {
                 (PhaseName::Opening, Some(step(quarter)), wait.frames())
             }
-            Phase::Placed => (PhaseName::Placed, None, 1),
-            Phase::Slammed => (PhaseName::Slammed, None, 1),
+            Phase::Placed { wait } => (PhaseName::Placed, None, wait.frames()),
+            Phase::Slammed { wait } => (PhaseName::Slammed, None, wait.frames()),
             Phase::Slamming { quarter, wait } => {
                 (PhaseName::Slamming, Some(step(quarter)), wait.frames())
             }
-            Phase::Standing => (PhaseName::Standing, None, 1),
+            Phase::Standing { wait } => (PhaseName::Standing, None, wait.frames()),
             Phase::Starting { wait } => (PhaseName::Starting, None, wait.frames()),
-            Phase::Unseen => (PhaseName::Unseen, None, 1),
-            Phase::Wall => (PhaseName::Wall, None, 1),
+            Phase::Unseen { wait } => (PhaseName::Unseen, None, wait.frames()),
+            Phase::Wall { wait } => (PhaseName::Wall, None, wait.frames()),
         }
     }
 
@@ -800,7 +807,7 @@ mod vectors {
     /// random number or of Ridley.
     fn placed(vector: &Vector) -> After {
         assert!(vector.before.is_none() && vector.her.is_none() && !vector.names_shared());
-        let model = door(door_row(vector), Phase::Placed);
+        let model = door(door_row(vector), Phase::Placed { wait: Wait::ONE });
         let placement =
             CeresDoor::place(model.kind, model.facing, model.position, door_stage(vector));
         After {
@@ -1765,7 +1772,7 @@ mod vectors {
             (backdrop.right_wall, content.right_wall),
         ] {
             assert_eq!(placement.door.kind, DoorKind::GetawayWall);
-            assert_eq!(placement.door.phase, Phase::Placed);
+            assert_eq!(placement.door.phase, Phase::Placed { wait: Wait::ONE });
             assert_eq!(placement.door.position, position);
             assert_eq!(placement.colours.palette, DoorPalette::Doors);
             assert_eq!(placement.colours.set, ColourSet::Calm);
@@ -2978,9 +2985,9 @@ mod vectors {
                 PictureStage::Getaway => RidleyPhase::Getaway(GetawayState::WarningReady),
             };
             let door = if self.attached.unwrap() {
-                Phase::Slammed
+                Phase::Slammed { wait: Wait::ONE }
             } else {
-                Phase::Standing
+                Phase::Standing { wait: Wait::ONE }
             };
             let order = ridley.picture_order(door.drawn_with_ridley());
             let actual = PictureOrderRow {
@@ -3187,6 +3194,23 @@ mod vectors {
         for vector in &file.fight_ribs {
             vector.source.check(|| vector.check());
         }
+        assert_eq!(file.station.len(), 29);
+        assert_eq!(file.station_rooms.len(), 9);
+        let station_failures: Vec<String> = file
+            .station
+            .iter()
+            .flat_map(|vector| vector.source.check(|| vector.check()))
+            .chain(
+                file.station_rooms
+                    .iter()
+                    .flat_map(|vector| vector.source.check(|| vector.check())),
+            )
+            .collect();
+        assert!(
+            station_failures.is_empty(),
+            "{}",
+            station_failures.join("\n")
+        );
         let vectors = file.vector;
         assert_eq!(vectors.len(), 384);
         assert_eq!(
@@ -3231,5 +3255,767 @@ mod vectors {
             let by_vectors = behaviour.checked == Checked::ByVectors;
             assert_eq!(exercised, by_vectors, "{id:?}");
         }
+    }
+
+    // ------------------------------------------------ part 6: the station's actors together
+
+    /// A part-6 actor's kind, as the vectors name it.
+    #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
+    enum ActorName {
+        Door,
+        Overlay,
+        Ridley,
+        Vent,
+        Warning,
+    }
+
+    /// A colour set a turn shows, as the vectors name it.
+    #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
+    enum ShownName {
+        Baby,
+        Beacon,
+        Body,
+        Eye,
+        GetawayBody,
+        GetawaySpriteWalls,
+        GetawayWalls,
+        Glow,
+    }
+
+    #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
+    enum MotionName {
+        Diagonal,
+        Sideways,
+    }
+
+    /// `[[station]]`: one frame of the room's actors.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct StationVector {
+        id: String,
+        source: Source,
+        #[expect(dead_code, reason = "the record's row names the cut, for the observer")]
+        row: Option<String>,
+        #[expect(
+            dead_code,
+            reason = "the record's frame names the cut, for the observer"
+        )]
+        frame: Option<u32>,
+        entries: Vec<String>,
+        stage: Option<StageName>,
+        beaten: Option<bool>,
+        shaking: Option<u16>,
+        random: Option<String>,
+        her: Option<[String; 2]>,
+        runs: Option<bool>,
+        actors: Vec<ActorRow>,
+        after: StationAfter,
+    }
+
+    /// An actor of a `[[station]]` vector: a door in full, or the result its own turn gives.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct ActorRow {
+        actor: ActorName,
+        warning_ready: Option<bool>,
+        turn: Option<OwnTurnRow>,
+        door: Option<DoorRow>,
+        before: Option<PhaseRow>,
+    }
+
+    /// The result an actor's own turn gives, every key absent for none.
+    #[derive(Deserialize, Default)]
+    #[serde(deny_unknown_fields)]
+    struct OwnTurnRow {
+        shake: Option<ShakeStartRow>,
+        hit: Option<HitRow>,
+        stage: Option<StageName>,
+        walls: Option<bool>,
+        colours: Option<Vec<ShownName>>,
+        flyby: Option<FlybyRow>,
+        escape: Option<bool>,
+        burst: Option<bool>,
+    }
+
+    /// A shake in full: started by a turn, under way after the turns (with `by`), or a
+    /// flyby's.
+    #[derive(Deserialize, Clone, Copy)]
+    #[serde(deny_unknown_fields)]
+    struct ShakeStartRow {
+        pixels: u16,
+        frames: u16,
+        layers: LayersName,
+        motion: MotionName,
+        by: Option<usize>,
+    }
+
+    #[derive(Deserialize, Clone, Copy)]
+    #[serde(deny_unknown_fields)]
+    struct FlybyRow {
+        push: Option<bool>,
+        shake: Option<ShakeStartRow>,
+        colours: Option<bool>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct StationAfter {
+        turns: Option<Vec<TurnRow>>,
+        doors: Option<Vec<DoorLeftRow>>,
+        shake: Option<ShakeStartRow>,
+        started: Option<Vec<usize>>,
+        random: Option<String>,
+        stage: Option<StageName>,
+        beaten: Option<bool>,
+        hit: Option<FrameHitRow>,
+        blocking: Option<Vec<usize>>,
+        actors: Option<Vec<ActorName>>,
+        goal: Option<StageName>,
+        colours: Option<Vec<ShownName>>,
+        flyby: Option<FlybyRow>,
+    }
+
+    /// A turn's result, every key absent for none.
+    #[derive(Deserialize, Debug, PartialEq, Eq)]
+    #[serde(deny_unknown_fields)]
+    struct TurnRow {
+        at: usize,
+        shake: Option<SizeRow>,
+        drew: Option<String>,
+        stage: Option<StageName>,
+        beaten: Option<bool>,
+        hit: Option<bool>,
+        placed: Option<usize>,
+        colours: Option<Vec<ShownName>>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct DoorLeftRow {
+        phase: PhaseName,
+        step: Option<u8>,
+        wait: u16,
+        read: Option<u16>,
+        shake: Option<SizeRow>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct FrameHitRow {
+        side: SideName,
+        push: u8,
+        worth: u16,
+        by: usize,
+    }
+
+    /// `[[station_rooms]]`: one step of a door's passage.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct RoomsVector {
+        id: String,
+        source: Source,
+        #[expect(dead_code, reason = "the record's row names the cut, for the observer")]
+        row: Option<String>,
+        #[expect(
+            dead_code,
+            reason = "the record's frame names the cut, for the observer"
+        )]
+        frame: Option<u32>,
+        entries: Vec<String>,
+        stage: Option<StageName>,
+        beaten: Option<bool>,
+        actors: Vec<ActorName>,
+        clearing: Option<ClearingRow>,
+        next: Option<Vec<ActorName>>,
+        placing_stage: Option<StageName>,
+        after: RoomsAfter,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum ClearingRow {
+        Leave(usize),
+        Named(WholeName),
+    }
+
+    #[derive(Deserialize)]
+    enum WholeName {
+        Whole,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct RoomsAfter {
+        actors: Vec<ActorName>,
+        stage: Option<StageName>,
+        beaten: Option<bool>,
+    }
+
+    /// Records a mismatch of one field.
+    fn compare<T: PartialEq + core::fmt::Debug>(
+        failures: &mut Vec<String>,
+        id: &str,
+        field: &str,
+        expected: &T,
+        actual: &T,
+    ) {
+        if expected != actual {
+            failures.push(format!(
+                "{id}: {field}: expected {expected:?}, got {actual:?}"
+            ));
+        }
+    }
+
+    const fn shown(name: ShownName) -> ShownColours {
+        match name {
+            ShownName::Baby => ShownColours::Ridley(RidleyColours::Baby),
+            ShownName::Eye => ShownColours::Ridley(RidleyColours::Eye),
+            ShownName::Body => ShownColours::Ridley(RidleyColours::Body),
+            ShownName::GetawayBody => ShownColours::Ridley(RidleyColours::GetawayBody),
+            ShownName::GetawayWalls => ShownColours::Ridley(RidleyColours::GetawayWalls),
+            ShownName::GetawaySpriteWalls => {
+                ShownColours::Ridley(RidleyColours::GetawaySpriteWalls)
+            }
+            ShownName::Beacon => ShownColours::Beacon,
+            ShownName::Glow => ShownColours::Glow,
+        }
+    }
+
+    fn ridley_colours(names: &[ShownName]) -> Vec<RidleyColours> {
+        names
+            .iter()
+            .map(|&name| match shown(name) {
+                ShownColours::Ridley(colours) => colours,
+                ShownColours::Beacon | ShownColours::Glow => {
+                    panic!("{name:?} is not a set Ridley's turn shows")
+                }
+            })
+            .collect()
+    }
+
+    fn touch(row: &HitRow) -> Hit {
+        assert_eq!(row.worth, None, "a turn's touch states no worth");
+        Hit {
+            side: side(row.side),
+            push: PushFrames::new(row.push).expect("a push of at most 45 frames"),
+        }
+    }
+
+    const fn shake_layers(name: LayersName) -> ShakeLayers {
+        match name {
+            LayersName::Back => ShakeLayers::Back,
+            LayersName::Whole => ShakeLayers::Whole,
+        }
+    }
+
+    const fn shake_start(row: ShakeStartRow) -> ShakeStart {
+        ShakeStart {
+            shake: Shake {
+                strength: row.pixels,
+                length: row.frames,
+            },
+            layers: shake_layers(row.layers),
+            motion: match row.motion {
+                MotionName::Diagonal => ShakeMotion::Diagonal,
+                MotionName::Sideways => ShakeMotion::Sideways,
+            },
+        }
+    }
+
+    fn flyby_requests(row: FlybyRow) -> FlybyRequests {
+        FlybyRequests {
+            push: row.push.unwrap_or(false).then_some(OutOfTheWay),
+            shake: row.shake.map(|shake| QuakeRequest {
+                kind: QuakeKind {
+                    reach: match shake.layers {
+                        LayersName::Back => QuakeReach::Back,
+                        LayersName::Whole => QuakeReach::Whole,
+                    },
+                    size: QuakeSize::new(
+                        u8::try_from(shake.pixels).expect("a shake of a few pixels"),
+                    )
+                    .expect("a shake of 1 to 3 px"),
+                    direction: match shake.motion {
+                        MotionName::Diagonal => QuakeDirection::Diagonal,
+                        MotionName::Sideways => QuakeDirection::Sideways,
+                    },
+                },
+                duration: QuakeDuration(shake.frames),
+            }),
+            body_colours: row.colours.unwrap_or(false),
+        }
+    }
+
+    /// The walls his getaway places, at invented positions: the vectors compare only their
+    /// phases and waits.
+    fn placed_walls() -> PlacedWalls {
+        let wall = |facing, x| {
+            CeresDoor::place(DoorKind::GetawayWall, facing, point([x, 0x80]), Stage::Calm).door
+        };
+        PlacedWalls {
+            left: wall(Side::Left, 0x08),
+            right: wall(Side::Right, 0xF8),
+        }
+    }
+
+    fn ridley_turn(row: &OwnTurnRow) -> RidleyTurn {
+        assert!(
+            row.escape.is_none() && row.burst.is_none(),
+            "Ridley's turn neither starts the escape nor bursts"
+        );
+        RidleyTurn {
+            shake: row.shake.map(shake_start),
+            touch: row.hit.as_ref().map(touch),
+            stage: row.stage.map(stage),
+            walls: row.walls.unwrap_or(false).then(placed_walls),
+            colours: ridley_colours(row.colours.as_deref().unwrap_or_default()),
+            flyby: row.flyby.map(flyby_requests),
+        }
+    }
+
+    fn warning_turn(row: &OwnTurnRow) -> WarningTurn {
+        let colours = row.colours.as_deref().unwrap_or_default();
+        assert!(
+            colours.iter().all(|&name| name == ShownName::Glow),
+            "the warning shows only its glow"
+        );
+        WarningTurn {
+            starts_escape: row.escape.unwrap_or(false),
+            glow: !colours.is_empty(),
+        }
+    }
+
+    fn overlay_turn(row: &OwnTurnRow) -> OverlayTurn {
+        let colours = row.colours.as_deref().unwrap_or_default();
+        assert!(
+            colours.iter().all(|&name| name == ShownName::Beacon),
+            "the overlay shows only the beacon"
+        );
+        OverlayTurn {
+            figure: None,
+            lights: (!colours.is_empty()).then(|| Lights {
+                beacon: BeaconStep::new(0),
+                platform: None,
+            }),
+            burst: row.burst.unwrap_or(false).then_some(RumbleBurst {
+                particle: RumbleParticle::Smoke,
+                centre: point([0, 0]),
+                sound_limit: 6,
+            }),
+            start_rotation: None,
+        }
+    }
+
+    /// The other actors' turns, as the vector states the result of each.
+    struct VectorTurns<'a> {
+        actors: &'a [ActorRow],
+    }
+
+    impl VectorTurns<'_> {
+        fn turn_at(&self, at: ActorPosition) -> &OwnTurnRow {
+            static NOTHING: OwnTurnRow = OwnTurnRow {
+                shake: None,
+                hit: None,
+                stage: None,
+                walls: None,
+                colours: None,
+                flyby: None,
+                escape: None,
+                burst: None,
+            };
+            self.actors
+                .get(at.0)
+                .and_then(|actor| actor.turn.as_ref())
+                .unwrap_or(&NOTHING)
+        }
+    }
+
+    impl OwnTurns for VectorTurns<'_> {
+        fn ridley(&mut self) -> RidleyTurn {
+            ridley_turn(self.turn_at(ActorPosition(0)))
+        }
+
+        fn warning(&mut self) -> WarningTurn {
+            warning_turn(self.turn_at(ActorPosition(0)))
+        }
+
+        fn overlay(&mut self) -> OverlayTurn {
+            overlay_turn(self.turn_at(ActorPosition(0)))
+        }
+
+        fn vent(&mut self, at: ActorPosition) -> VentTurn {
+            VentTurn {
+                touch: self.turn_at(at).hit.as_ref().map(touch),
+            }
+        }
+    }
+
+    const fn head_actor(name: ActorName) -> Option<HeadActor> {
+        match name {
+            ActorName::Overlay => Some(HeadActor::Overlay),
+            ActorName::Ridley => Some(HeadActor::Ridley),
+            ActorName::Warning => Some(HeadActor::Warning),
+            ActorName::Door | ActorName::Vent => None,
+        }
+    }
+
+    /// A door the rooms' vectors name only by its kind.
+    fn any_door() -> RoomActor {
+        RoomActor::Door(
+            CeresDoor::place(DoorKind::Door, Side::Right, point([0, 0]), Stage::Calm).door,
+        )
+    }
+
+    /// An actor the rooms' vectors name only by its kind.
+    fn named_actor(name: ActorName) -> (ActorName, RoomActor) {
+        let actor = match name {
+            ActorName::Vent => RoomActor::Vent,
+            ActorName::Door | ActorName::Overlay | ActorName::Ridley | ActorName::Warning => {
+                any_door()
+            }
+        };
+        (name, actor)
+    }
+
+    /// Builds the list from its actors in order: a Ridley, a warning or an overlay heads it.
+    fn station_actors<T>(
+        rows: &[T],
+        build: impl Fn(&T) -> (ActorName, RoomActor),
+    ) -> StationActors {
+        let mut actors = StationActors::empty();
+        for (index, row) in rows.iter().enumerate() {
+            let (name, actor) = build(row);
+            match head_actor(name) {
+                Some(head) => {
+                    assert_eq!(index, 0, "{name:?} heads the list");
+                    actors.head = Some(head);
+                }
+                None => actors.rest.push(actor),
+            }
+        }
+        actors
+    }
+
+    fn actor_names(actors: &StationActors) -> Vec<ActorName> {
+        let head = actors.head.map(|head| match head {
+            HeadActor::Overlay => ActorName::Overlay,
+            HeadActor::Ridley => ActorName::Ridley,
+            HeadActor::Warning => ActorName::Warning,
+        });
+        head.into_iter()
+            .chain(actors.rest.iter().map(|actor| match actor {
+                RoomActor::Door(_) => ActorName::Door,
+                RoomActor::Vent => ActorName::Vent,
+            }))
+            .collect()
+    }
+
+    const fn size_row(start: ShakeStart) -> SizeRow {
+        SizeRow {
+            pixels: start.shake.strength,
+            frames: start.shake.length,
+        }
+    }
+
+    fn turn_row(turn: &TurnResult) -> TurnRow {
+        let colours: Vec<ShownName> = turn.colours.iter().map(|&set| shown_name(set)).collect();
+        TurnRow {
+            at: turn.at.0,
+            shake: turn.shake.map(size_row),
+            drew: turn.drew.map(|number| format!("{number:04X}")),
+            stage: turn.stage.map(stage_name),
+            beaten: turn.beats_ridley.then_some(true),
+            hit: turn.hit.then_some(true),
+            placed: turn.placed.map(|_| 2),
+            colours: (!colours.is_empty()).then_some(colours),
+        }
+    }
+
+    fn shown_name(set: ShownColours) -> ShownName {
+        [
+            ShownName::Baby,
+            ShownName::Beacon,
+            ShownName::Body,
+            ShownName::Eye,
+            ShownName::GetawayBody,
+            ShownName::GetawaySpriteWalls,
+            ShownName::GetawayWalls,
+            ShownName::Glow,
+        ]
+        .into_iter()
+        .find(|&name| shown(name) == set)
+        .expect("every set has its name")
+    }
+
+    const fn stage_name(stage: Stage) -> StageName {
+        match stage {
+            Stage::Calm => StageName::Calm,
+            Stage::Escape => StageName::Escape,
+            Stage::Getaway => StageName::Getaway,
+        }
+    }
+
+    impl StationVector {
+        fn start(&self) -> FrameStart {
+            FrameStart {
+                her: self.her.as_ref().map_or(point([0, 0]), position),
+                presence: if self.her.is_some() {
+                    HerPresence::InTheRoom
+                } else {
+                    HerPresence::InPassage
+                },
+                progress: StationProgress {
+                    stage: stage(self.stage.unwrap_or_default()),
+                    ridley_beaten: self.beaten.unwrap_or(false),
+                },
+                shake_frames_left: self.shaking.unwrap_or(0),
+                random: self.random.as_deref().map_or(0, hex),
+                warning_ready: self
+                    .actors
+                    .iter()
+                    .any(|actor| actor.warning_ready == Some(true)),
+            }
+        }
+
+        fn actors(&self) -> StationActors {
+            station_actors(&self.actors, |row| {
+                let actor = match (&row.door, &row.before) {
+                    (Some(model), Some(before)) => RoomActor::Door(door(model, phase(before))),
+                    (None, None) => RoomActor::Vent,
+                    _ => panic!("{}: a door states its door and its before", self.id),
+                };
+                assert_eq!(
+                    row.actor == ActorName::Door,
+                    matches!(actor, RoomActor::Door(_)),
+                    "{}: only a door states a door",
+                    self.id
+                );
+                (row.actor, actor)
+            })
+        }
+
+        /// The frame, if the actors run: the random sequence's step is not this spec's (G2),
+        /// so a burst's draw returns the number the vector states after the turns.
+        fn run(&self, actors: &mut StationActors, start: &FrameStart) -> Option<ActorsFrame> {
+            if self.runs == Some(false) {
+                return None;
+            }
+            let after_draw = self.after.random.as_deref().map(hex);
+            let id = &self.id;
+            let next_random =
+                |_| after_draw.unwrap_or_else(|| panic!("{id}: a burst states the number after"));
+            Some(actors.take_turns(
+                start,
+                &mut VectorTurns {
+                    actors: &self.actors,
+                },
+                next_random,
+                &Rules::default(),
+            ))
+        }
+
+        fn check(&self) -> Vec<String> {
+            let start = self.start();
+            let mut actors = self.actors();
+            let frame = self.run(&mut actors, &start);
+            let turns = frame
+                .as_ref()
+                .map_or(&[][..], |frame| frame.turns.as_slice());
+            let mut failures = Vec::new();
+            let id = self.id.as_str();
+            let after = &self.after;
+            if let Some(expected) = &after.turns {
+                let actual: Vec<TurnRow> = turns.iter().map(turn_row).collect();
+                compare(&mut failures, id, "turns", expected, &actual);
+            }
+            if let Some(expected) = &after.doors {
+                self.check_doors(&mut failures, expected, &actors, turns);
+            }
+            let started: Vec<usize> = turns
+                .iter()
+                .filter(|turn| turn.shake.is_some())
+                .map(|turn| turn.at.0)
+                .collect();
+            if let Some(expected) = &after.started {
+                compare(&mut failures, id, "started", expected, &started);
+            }
+            self.check_frame(&mut failures, frame.as_ref(), &start);
+            if let Some(expected) = &after.actors {
+                compare(&mut failures, id, "actors", expected, &actor_names(&actors));
+            }
+            failures
+        }
+
+        fn check_doors(
+            &self,
+            failures: &mut Vec<String>,
+            expected: &[DoorLeftRow],
+            actors: &StationActors,
+            turns: &[TurnResult],
+        ) {
+            let first = usize::from(actors.head.is_some());
+            let doors: Vec<(usize, CeresDoor)> = actors
+                .rest
+                .iter()
+                .enumerate()
+                .filter_map(|(index, actor)| match actor {
+                    RoomActor::Door(door) => Some((first.saturating_add(index), *door)),
+                    RoomActor::Vent => None,
+                })
+                .collect();
+            let id = self.id.as_str();
+            compare(failures, id, "doors", &expected.len(), &doors.len());
+            for ((at, door), row) in doors.iter().zip(expected) {
+                let turn = turns.iter().find(|turn| turn.at.0 == *at);
+                let field = format!("door {at}");
+                let (phase, step, wait) = phase_row(door.phase);
+                compare(
+                    failures,
+                    id,
+                    &field,
+                    &(row.phase, row.step, row.wait),
+                    &(phase, step, wait),
+                );
+                if let Some(read) = row.read {
+                    let actual = turn
+                        .and_then(|turn| turn.door)
+                        .map(|door| door.shake_frames_left);
+                    compare(failures, id, &format!("{field} read"), &Some(read), &actual);
+                }
+                let shake = turn.and_then(|turn| turn.shake).map(size_row);
+                compare(failures, id, &format!("{field} shake"), &row.shake, &shake);
+            }
+        }
+
+        fn check_frame(
+            &self,
+            failures: &mut Vec<String>,
+            frame: Option<&ActorsFrame>,
+            start: &FrameStart,
+        ) {
+            let id = self.id.as_str();
+            let after = &self.after;
+            let progress = frame.map_or(start.progress, |frame| frame.progress);
+            if let Some(expected) = after.stage {
+                compare(failures, id, "stage", &stage(expected), &progress.stage);
+            }
+            if let Some(expected) = after.beaten {
+                compare(failures, id, "beaten", &expected, &progress.ridley_beaten);
+            }
+            if let Some(expected) = after.random.as_deref() {
+                let random = frame.map_or(start.random, |frame| frame.random);
+                compare(failures, id, "random", &hex(expected), &random);
+            }
+            let Some(frame) = frame else {
+                return;
+            };
+            let shake = after.shake.map(|row| ShakeUnderWay {
+                start: shake_start(row),
+                by: ActorPosition(row.by.expect("the shake under way names who started it")),
+            });
+            compare(failures, id, "shake", &shake, &frame.shake);
+            let hit = after.hit.as_ref().map(|row| FrameHit {
+                hit: Hit {
+                    side: side(row.side),
+                    push: PushFrames::new(row.push).expect("a push of at most 45 frames"),
+                },
+                worth: row.worth,
+                by: ActorPosition(row.by),
+            });
+            compare(failures, id, "hit", &hit, &frame.hit);
+            if let Some(expected) = &after.blocking {
+                let blocking: Vec<usize> = frame.blocking.iter().map(|at| at.0).collect();
+                compare(failures, id, "blocking", expected, &blocking);
+            }
+            let goal = after.goal.map(|name| stage(name).door_colours());
+            compare(
+                failures,
+                id,
+                "goal",
+                &goal,
+                &frame.goal.map(|goal| goal.set),
+            );
+            if let Some(goal) = frame.goal {
+                compare(
+                    failures,
+                    id,
+                    "goal palette",
+                    &DoorPalette::Doors,
+                    &goal.palette,
+                );
+            }
+            let colours: Vec<ShownColours> = after
+                .colours
+                .iter()
+                .flatten()
+                .map(|&name| shown(name))
+                .collect();
+            compare(
+                failures,
+                id,
+                "colours",
+                &colours,
+                &frame.colours().collect(),
+            );
+            let flyby = after.flyby.map(flyby_requests);
+            compare(failures, id, "flyby", &flyby, &frame.flyby);
+        }
+    }
+
+    impl RoomsVector {
+        fn check(&self) -> Vec<String> {
+            let mut actors = station_actors(&self.actors, |&name| named_actor(name));
+            let mut progress = StationProgress {
+                stage: stage(self.stage.unwrap_or_default()),
+                ridley_beaten: self.beaten.unwrap_or(false),
+            };
+            match &self.clearing {
+                Some(ClearingRow::Leave(n)) => actors.leave(Clearing::Leave(*n)),
+                Some(ClearingRow::Named(WholeName::Whole)) => actors.leave(Clearing::Whole),
+                None => {}
+            }
+            if let Some(next) = &self.next {
+                let placed = station_actors(next, |&name| named_actor(name));
+                progress = actors.arrive(placed, self.placing_stage.map(stage), progress);
+            }
+            let mut failures = Vec::new();
+            let id = self.id.as_str();
+            compare(
+                &mut failures,
+                id,
+                "actors",
+                &self.after.actors,
+                &actor_names(&actors),
+            );
+            if let Some(expected) = self.after.stage {
+                compare(
+                    &mut failures,
+                    id,
+                    "stage",
+                    &stage(expected),
+                    &progress.stage,
+                );
+            }
+            if let Some(expected) = self.after.beaten {
+                compare(
+                    &mut failures,
+                    id,
+                    "beaten",
+                    &expected,
+                    &progress.ridley_beaten,
+                );
+            }
+            failures
+        }
+    }
+
+    #[test]
+    fn the_actors_list_saves_and_restores() {
+        let mut actors = StationActors::empty();
+        actors.head = Some(HeadActor::Ridley);
+        actors.rest.push(any_door());
+        actors.rest.push(RoomActor::Vent);
+        let saved = toml::to_string(&actors).unwrap();
+        assert_eq!(toml::from_str::<StationActors>(&saved).unwrap(), actors);
     }
 }

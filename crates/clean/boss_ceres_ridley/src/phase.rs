@@ -1,17 +1,23 @@
 //! A door's phase: where it stands in its cycle, with what each phase carries (its wait, and how
 //! far an opening or a closing has gone), and the tables of which phases are shown and solid.
 
-use core::num::NonZeroU16;
+use core::num;
+
+use serde::{Deserialize, Serialize};
 
 /// The frames before a door's next step (`Waiting`), at least 1: no run ends with a wait of 0.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Wait(NonZeroU16);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Wait(num::NonZeroU16);
 
 impl Wait {
+    /// A wait of 1: the phase steps at its next run. `Placed`, `Slammed`, `Standing`, `Unseen`
+    /// and `Wall` take it each time a door steps into them.
+    pub const ONE: Self = Self(num::NonZeroU16::MIN);
+
     /// A wait of this many frames, or none for 0, which no door ever holds.
     #[must_use]
     pub const fn new(frames: u16) -> Option<Self> {
-        match NonZeroU16::new(frames) {
+        match num::NonZeroU16::new(frames) {
             Some(frames) => Some(Self(frames)),
             None => None,
         }
@@ -30,7 +36,7 @@ impl Wait {
 }
 
 /// How far an opening, a closing or a slam has gone: which of its four figures it shows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Quarter {
     /// The first figure.
     First,
@@ -59,9 +65,10 @@ impl Quarter {
 /// A door's phase, with what it carries. Listed alphabetically, as the spec lists them; the
 /// order means nothing.
 ///
-/// `Placed`, `Slammed`, `Standing`, `Unseen` and `Wall` carry no wait: each steps at every run
-/// it gets, which the spec writes as a wait of 1.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Every phase carries its wait (`Waiting`). A door steps into `Placed`, `Slammed`, `Standing`,
+/// `Unseen` and `Wall` with a wait of 1, so it steps again at its next run; a caller may build
+/// one with a longer wait, which counts down as any other does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Phase {
     /// Shown and solid, its closed figure; it looks for her each time its wait runs out.
     Closed {
@@ -98,9 +105,15 @@ pub enum Phase {
         wait: Wait,
     },
     /// As the room placed it: shown and solid, with no figure; its first run starts it.
-    Placed,
+    Placed {
+        /// The frames before its next step.
+        wait: Wait,
+    },
     /// The door of Ridley's room the frame it is shut: shown and solid; Ridley draws it too.
-    Slammed,
+    Slammed {
+        /// The frames before its next step.
+        wait: Wait,
+    },
     /// The door of Ridley's room slamming shut: shown and solid, without looking for her.
     Slamming {
         /// Which of the slam's figures it shows.
@@ -109,7 +122,10 @@ pub enum Phase {
         wait: Wait,
     },
     /// A getaway wall during the getaway: shown and passable.
-    Standing,
+    Standing {
+        /// The frames before its next step.
+        wait: Wait,
+    },
     /// Hidden and passable; it looks for her once, when its wait runs out, to choose its first
     /// phase.
     Starting {
@@ -117,23 +133,29 @@ pub enum Phase {
         wait: Wait,
     },
     /// A getaway wall outside the getaway: hidden and passable.
-    Unseen,
+    Unseen {
+        /// The frames before its next step.
+        wait: Wait,
+    },
     /// The shaft's door once Ridley has fled: hidden and solid, for good.
-    Wall,
+    Wall {
+        /// The frames before its next step.
+        wait: Wait,
+    },
 }
 
 impl Phase {
     /// `Waiting`: the phase a run leaves when its wait is over 1, the same phase with one frame
-    /// less to wait; none when the wait runs out, or the phase has none, and the door steps.
+    /// less to wait; none when the wait runs out, and the door steps.
     #[must_use]
     pub fn counted_down(mut self) -> Option<Self> {
-        let wait = self.wait_mut()?;
+        let wait = self.wait_mut();
         *wait = wait.counted_down()?;
         Some(self)
     }
 
-    /// The wait the phase carries, if it has one.
-    const fn wait_mut(&mut self) -> Option<&mut Wait> {
+    /// The wait the phase carries.
+    const fn wait_mut(&mut self) -> &mut Wait {
         match self {
             Self::Closed { wait }
             | Self::Closing { wait, .. }
@@ -141,9 +163,13 @@ impl Phase {
             | Self::Locked { wait }
             | Self::Open { wait }
             | Self::Opening { wait, .. }
+            | Self::Placed { wait }
+            | Self::Slammed { wait }
             | Self::Slamming { wait, .. }
-            | Self::Starting { wait } => Some(wait),
-            Self::Placed | Self::Slammed | Self::Standing | Self::Unseen | Self::Wall => None,
+            | Self::Standing { wait }
+            | Self::Starting { wait }
+            | Self::Unseen { wait }
+            | Self::Wall { wait } => wait,
         }
     }
 
@@ -155,16 +181,16 @@ impl Phase {
             Self::Closed { .. }
             | Self::Closing { .. }
             | Self::Opening { .. }
-            | Self::Placed
-            | Self::Slammed
+            | Self::Placed { .. }
+            | Self::Slammed { .. }
             | Self::Slamming { .. }
-            | Self::Standing => true,
+            | Self::Standing { .. } => true,
             Self::Lingering { .. }
             | Self::Locked { .. }
             | Self::Open { .. }
             | Self::Starting { .. }
-            | Self::Unseen
-            | Self::Wall => false,
+            | Self::Unseen { .. }
+            | Self::Wall { .. } => false,
         }
     }
 
@@ -177,15 +203,15 @@ impl Phase {
             | Self::Closing { .. }
             | Self::Locked { .. }
             | Self::Opening { .. }
-            | Self::Placed
-            | Self::Slammed
+            | Self::Placed { .. }
+            | Self::Slammed { .. }
             | Self::Slamming { .. }
-            | Self::Wall => true,
+            | Self::Wall { .. } => true,
             Self::Lingering { .. }
             | Self::Open { .. }
-            | Self::Standing
+            | Self::Standing { .. }
             | Self::Starting { .. }
-            | Self::Unseen => false,
+            | Self::Unseen { .. } => false,
         }
     }
 
@@ -193,6 +219,6 @@ impl Phase {
     /// room is shut. On the frame it is shut the framework draws it too; from the next, he alone.
     #[must_use]
     pub const fn drawn_with_ridley(self) -> bool {
-        matches!(self, Self::Slammed | Self::Locked { .. })
+        matches!(self, Self::Slammed { .. } | Self::Locked { .. })
     }
 }

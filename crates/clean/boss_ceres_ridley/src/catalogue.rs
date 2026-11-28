@@ -155,6 +155,30 @@ pub enum BehaviourId {
     FightParts,
     /// Place the ordinary baby and attached door around the room layers.
     FightPictureOrder,
+    /// Each frame the actors run, each takes one turn, in the room's order.
+    ActorsTakeTurns,
+    /// A shake one actor starts is under way when a later actor takes its turn.
+    ShakesInOrder,
+    /// In the shaft, the overlay's burst draws before the shaft's door reads the number.
+    BurstDrawsFirst,
+    /// The doors and walls read the stage as the head's turn leaves it.
+    StageAsLeft,
+    /// Only the first touch in the room's order hurts her in a frame.
+    FirstTouchWins,
+    /// Her motion meets the doors that were solid as the frame began.
+    SolidAsTheFrameBegan,
+    /// The getaway's walls join the end of the list and first run the next frame.
+    WallsJoin,
+    /// Once his flyby is over, the warning takes his place at the head.
+    WarningTakesHisPlace,
+    /// As the next room is prepared, the old room's actors leave, first to last.
+    ActorsLeave,
+    /// The next room's actors join the list as room loading places them.
+    ActorsArrive,
+    /// A turn's colour sets reach the screen that turn; the walls' go to the fade's goal.
+    ColoursTogether,
+    /// A flyby turn's push, shake and colours take effect after her moves.
+    FlybyEffects,
 }
 
 /// A catalogue entry.
@@ -173,7 +197,7 @@ pub struct Behaviour {
 }
 
 /// The number of named behaviours.
-const ENTRIES: usize = 74;
+const ENTRIES: usize = 86;
 
 /// Every entry's behaviour, as the spec gives it, one row for each entry.
 const BEHAVIOURS: [Behaviour; ENTRIES] = [
@@ -727,6 +751,90 @@ const BEHAVIOURS: [Behaviour; ENTRIES] = [
     Behaviour {
         id: BehaviourId::FightPictureOrder,
         summary: "once ordinary animation begins, the room layers draw first, then the ordinary baby and attached door",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::ActorsTakeTurns,
+        summary: "on each frame the actors run, each takes one turn, in the room's order",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::ShakesInOrder,
+        summary: "a shake one actor starts is already under way when a later actor takes its turn",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::BurstDrawsFirst,
+        summary: "in the shaft, the overlay's burst takes its random number before the shaft's door reads one",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::StageAsLeft,
+        summary: "the doors and walls read the stage and whether Ridley is beaten as the head's turn leaves them",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::FirstTouchWins,
+        summary: "only one actor's touch hurts her in a frame: the first in the room's order",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::SolidAsTheFrameBegan,
+        summary: "her motion meets the boxes of the doors that were solid as the frame began, in the room's order",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::WallsJoin,
+        summary: "the walls his getaway puts up join the end of the room's actors and take their first turn the next frame",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::WarningTakesHisPlace,
+        summary: "once his flyby has returned the room, the warning takes his place at the head",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::ActorsLeave,
+        summary: "as the next room is prepared, the old room's actors leave, first to last",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::ActorsArrive,
+        summary: "the next room's actors join the list as room loading places them",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::ColoursTogether,
+        summary: "the colour sets a turn shows reach the screen that turn; the walls' colours go to the fade's goal",
+        kind: Kind::Output,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::FlybyEffects,
+        summary: "a flyby turn's push, shake and colours take effect after her moves",
         kind: Kind::Mechanic,
         switch: Switch::Fixed,
         checked: Checked::ByVectors,
