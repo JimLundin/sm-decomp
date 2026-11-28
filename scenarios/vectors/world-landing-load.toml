@@ -43,8 +43,9 @@
 #   - redrains: the platform reports the upload drained again, after the receipts above.
 # - after: the fields above, and phase ("Pending", "Sprites", "Ready"); uploaded, the uploads
 #   finished, in order; upload, the upload in progress: content, destination, length and
-#   accepted bytes; refused, how many receipts the load refused; result ("Unsupported" when the
-#   case leaves the domain's boundary).
+#   accepted bytes; refused, how many of the step's receipts got a refused reply, which the
+#   caller counts, since the load keeps no count; result ("Unsupported" when the case leaves the
+#   domain's boundary).
 
 [[vector]]
 id = "L-open"
