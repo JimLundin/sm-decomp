@@ -75,7 +75,9 @@ def run(target: str) -> int:
     with ThreadPoolExecutor(os.process_cpu_count()) as pool:
         finished = pool.map(witness, names)
         for name, result in zip(names, finished, strict=True):
-            done = verdict_without_output(name, result.returncode, result.stdout)
+            done = verdict_without_output(
+                name, result.returncode, result.stdout
+            )
             print("\n".join(done.lines), flush=True)
             results.append(done.passed)
     print(passed(FrozenList(results), selected=selected))
