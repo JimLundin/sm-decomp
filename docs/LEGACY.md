@@ -30,6 +30,18 @@ and PLM tile writes still need production owners. A line reading beyond the load
 or tile table leaves the physical page carried. Scoped room seeds leave earlier graphics
 unadmitted unless the witness supplies them explicitly.
 
+## Room loading: the tile fetch's upload
+
+At the passage's tile fetch, game uploads the destination version's whole tileset to VRAM from
+word 0, whatever its length. The original always uploads a fixed 0x2800 words to VRAM 0. It
+also uploads words 0x2800..3FFF and the standard BG3 tiles only when the destination room's CRE
+bitset has bit 1 or 2 set. So game writes the tail of a sheet longer than 0x2800 words in a
+room whose bitset asks for none, and it leaves out the CRE half and the BG3 tiles for a room
+whose bitset asks for them. For a sheet shorter than 0x2800 words, the original fills the
+rest from stale work RAM, and game leaves those VRAM words as they were. In the rooms replayed
+today, no compared cut shows any of these differences. Room loading's rule tables (#1023) own
+the rule.
+
 ## Comparison representation limits
 
 Pending aim represented as `Option<FiringDirection>` preserves presence and direction but not

@@ -26,7 +26,6 @@ use types::{Pair, Parts, Position};
 const SHADOW_WORDS: usize = 1024;
 const SHAFT_BG2_STAGING: core::ops::Range<usize> = 0x0800..0x0c00;
 
-const SHAFT_SHEET: core::ops::Range<usize> = 0..0x4000;
 const STANDARD_BG3: core::ops::Range<usize> = 0x4000..0x4800;
 
 const OPENING_HUD: core::ops::Range<usize> = 0x5800..0x5880;
@@ -477,24 +476,22 @@ impl RoomVideo {
         Some(())
     }
 
-    /// Publish the complete Mode 7 sheet at the return passage's settled tile fetch.
-    pub(super) fn shaft_sheet(&mut self, sheet: &TileSheet) -> Option<()> {
+    /// Upload the version's tileset at the passage's settled tile fetch, keeping the staging
+    /// copy the fetch leaves in work RAM.
+    pub(super) fn tileset(&mut self, sheet: &TileSheet) -> Option<()> {
         let encoded = planar_4bpp(sheet);
         let (source, trailing) = encoded.as_chunks::<2>();
-        let vram = self.video.memory.vram.get_mut(SHAFT_SHEET)?;
-        if !trailing.is_empty() || source.len() != vram.len() {
+        if !trailing.is_empty() {
             return None;
         }
+        let vram = self.video.memory.vram.get_mut(..source.len())?;
         let shadow = source
-            .get(SHAFT_BG2_STAGING)?
-            .iter()
-            .copied()
-            .map(u16::from_le_bytes)
-            .collect();
+            .get(SHAFT_BG2_STAGING)
+            .map(|words| words.iter().copied().map(u16::from_le_bytes).collect());
         for (word, &pair) in vram.iter_mut().zip(source) {
             *word = u16::from_le_bytes(pair);
         }
-        self.shaft_bg2 = Some(shadow);
+        self.shaft_bg2 = shadow;
         Some(())
     }
 
