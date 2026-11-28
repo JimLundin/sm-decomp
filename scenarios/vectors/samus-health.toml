@@ -16,8 +16,8 @@
 # continues names a previous vector whose after equals this before; restoration
 # must preserve all State quantities. Unsupported has no after or sound and
 # requires no state mutation. Recorded source identity is resolved in decode.
-# restore = { capacity = c } makes the vector an owner's restore between frames
-# (EnergyRestored), not an admitted frame: it has before, restore and after, and no
+# refill = { capacity = c } makes the vector an owner's refill between frames
+# (EnergyRefilled), not an admitted frame: it has before, refill and after, and no
 # inputs, sound or protection_drawn.
 
 [[vector]]
@@ -329,43 +329,43 @@ inputs = { time = "Running", suit = "NeitherSuit", impact_worth = 32767 }
 protection_drawn = 96
 
 [[vector]]
-id = "R-flight-restores"
+id = "R-flight-refills"
 source = "recorded"
-entries = ["EnergyRestored"]
+entries = ["EnergyRefilled"]
 before = { energy_whole = 24, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
-restore = { capacity = 99 }
+refill = { capacity = 99 }
 after = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 
 [[vector]]
-id = "C-restore-keeps-fraction"
+id = "C-refill-keeps-fraction"
 source = "constructed"
-entries = ["EnergyRestored"]
+entries = ["EnergyRefilled"]
 before = { energy_whole = 50, energy_fraction = 40000, pending_whole = 2, pending_fraction = 100, warning = "Off", protection = 0 }
-restore = { capacity = 199 }
+refill = { capacity = 199 }
 after = { energy_whole = 199, energy_fraction = 40000, pending_whole = 2, pending_fraction = 100, warning = "Off", protection = 0 }
 
 [[vector]]
-id = "C-restore-keeps-protection"
+id = "C-refill-keeps-protection"
 source = "constructed"
-entries = ["EnergyRestored"]
+entries = ["EnergyRefilled"]
 before = { energy_whole = 10, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 40 }
-restore = { capacity = 99 }
+refill = { capacity = 99 }
 after = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 40 }
 
 [[vector]]
-id = "C-restore-above-capacity"
+id = "C-refill-above-capacity"
 source = "constructed"
-entries = ["EnergyRestored"]
+entries = ["EnergyRefilled"]
 before = { energy_whole = 120, energy_fraction = 7, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
-restore = { capacity = 99 }
+refill = { capacity = 99 }
 after = { energy_whole = 99, energy_fraction = 7, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 
 [[vector]]
-id = "C-restore-then-frame"
+id = "C-refill-then-frame"
 source = "constructed"
 entries = ["PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 after = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 sound = "Stop"
 inputs = { time = "Running", suit = "NeitherSuit" }
-continues = "R-flight-restores"
+continues = "R-flight-refills"
