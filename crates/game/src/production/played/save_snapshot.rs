@@ -1,10 +1,22 @@
 //! Capture the running Ceres file from its current gameplay owners.
 
 use data::map::MapCells;
-use interface_hud::{Ammo, HudState, SelectableItem};
+use interface_hud::{Ammo, HudState, SelectableItem, Selection};
 use run_progress::Supply as Stock;
 use types::save_files::{Ammunition, ExploredCells, Gear, RunSnapshot, SelectedWeapon, Supply};
 use types::{Area, Pair, StationId};
+
+/// The selected item, in the save format's type.
+pub(super) const fn selected_weapon(selection: Selection) -> SelectedWeapon {
+    match selection.item() {
+        None => SelectedWeapon::Nothing,
+        Some(SelectableItem::Ammo(Ammo::Missiles)) => SelectedWeapon::Missiles,
+        Some(SelectableItem::Ammo(Ammo::SuperMissiles)) => SelectedWeapon::SuperMissiles,
+        Some(SelectableItem::Ammo(Ammo::PowerBombs)) => SelectedWeapon::PowerBombs,
+        Some(SelectableItem::GrappleBeam) => SelectedWeapon::GrappleBeam,
+        Some(SelectableItem::XRayScope) => SelectedWeapon::XRayScope,
+    }
+}
 
 /// The current run and the active map that the staged save receives.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,14 +65,7 @@ pub fn capture(
     ] {
         run.profile.ammunition[ammo] = stock(kind);
     }
-    run.profile.weapon = match room.hud.0.selection.item() {
-        None => SelectedWeapon::Nothing,
-        Some(SelectableItem::Ammo(Ammo::Missiles)) => SelectedWeapon::Missiles,
-        Some(SelectableItem::Ammo(Ammo::SuperMissiles)) => SelectedWeapon::SuperMissiles,
-        Some(SelectableItem::Ammo(Ammo::PowerBombs)) => SelectedWeapon::PowerBombs,
-        Some(SelectableItem::GrappleBeam) => SelectedWeapon::GrappleBeam,
-        Some(SelectableItem::XRayScope) => SelectedWeapon::XRayScope,
-    };
+    run.profile.weapon = selected_weapon(room.hud.0.selection);
     run.profile.play_time = room.play_time;
     run.progress.events = progress.events;
     run.progress.bosses = progress.defeated;
