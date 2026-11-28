@@ -293,7 +293,7 @@ reads them back.
 - **The doors' State at the new game (world-doors):** the doors in play, no doorway, no actors
   awaited.
 - **The station's State at the new game (boss-ceres-ridley):** nothing cleared, no pad or cover
-  before the arrival, the shaft not yet closing her escape, no Ridley, no warning, the stage calm.
+  before the arrival, the shaft not yet closing her escape, no Ridley, no warning.
 - **The new file (P2, run-progress):** her energy, ammunition and items, play time from zero, the
   station's stage.
 - **Her frame (samus-movement, samus-appearance):** standing still facing the screen from the
