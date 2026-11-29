@@ -2,22 +2,24 @@
 
 use crate::replay::explosion::word;
 use crate::replay::{data_failure, result::Outcome};
+use data::id::DoorwayId;
 use data::map::{MAP_BIT_BYTES, MapCells};
 use game::production::played::landing_site::{
     self, Area, AreaMaps, Entrance, ExploredMap, ShadowTilemaps,
 };
 use game::production::played::{
-    departure::{Carry, Room, Run, Scene},
+    departure::{self, Carry, Room, Run, Scene},
     explosion::Cut,
 };
 use game::state::video::{Video, VideoMemory};
 use oracle_record::FrameRecord;
 use types::explosion::ExplosionStage;
 
+/// The room she left, the door she entered it through, its area, maps and shadow tilemaps.
 pub(in crate::replay) fn room(
     record: &FrameRecord,
-) -> Result<(Room, Area, AreaMaps, ShadowTilemaps), Outcome> {
-    let (room, area, maps) = placement_and_maps(record)?;
+) -> Result<(Room, Option<DoorwayId>, Area, AreaMaps, ShadowTilemaps), Outcome> {
+    let (room, door, area, maps) = placement_and_maps(record)?;
     let shadow = |at| {
         Ok(ram(record, at, 0x800)?
             .as_chunks::<2>()
@@ -29,6 +31,7 @@ pub(in crate::replay) fn room(
     };
     Ok((
         room,
+        door,
         area,
         maps,
         ShadowTilemaps {
@@ -40,7 +43,7 @@ pub(in crate::replay) fn room(
 
 pub(in crate::replay) fn placement_and_maps(
     record: &FrameRecord,
-) -> Result<(Room, Area, AreaMaps), Outcome> {
+) -> Result<(Room, Option<DoorwayId>, Area, AreaMaps), Outcome> {
     let w = |at| word(record, at);
     let cells = |at| {
         Ok(MapCells::from_bitmap(
@@ -53,11 +56,13 @@ pub(in crate::replay) fn placement_and_maps(
         .ok()
         .and_then(|id| Area::try_from(id).ok())
         .ok_or_else(|| data_failure(Some(record.index), "departure area"))?;
+    let (placement, door) = crate::replay::landing_site::placement(record)?;
     Ok((
         Room {
-            placement: crate::replay::landing_site::placement(record)?,
+            placement,
             station: w(0x078b)?,
         },
+        door,
         area,
         AreaMaps {
             active: ExploredMap {
@@ -88,17 +93,17 @@ pub(in crate::replay) fn check_placement_and_maps(
     record: &FrameRecord,
     cut: u64,
 ) -> Result<(), Outcome> {
-    let (room, area, maps) =
+    let (room, door, area, maps) =
         state
             .departure_room(selected)
             .ok_or_else(|| Outcome::Unsupported {
                 cut: Some(cut),
                 dependency: "live departure room and exploration".into(),
             })?;
-    let (native_room, native_area, native_maps) = placement_and_maps(record)?;
+    let (native_room, native_door, native_area, native_maps) = placement_and_maps(record)?;
     for (equal, field) in [
         (room.placement.room == native_room.placement.room, "room"),
-        (room.placement.door == native_room.placement.door, "door"),
+        (door == native_door, "door"),
         (
             room.placement.camera == native_room.placement.camera,
             "camera",
@@ -119,18 +124,19 @@ pub(in crate::replay) fn check_placement_and_maps(
     Ok(())
 }
 
+/// The departure's carried owners at the station's request cut, and its State as the blackout
+/// dispatches the station with the door she entered the room through.
 pub(in crate::replay) fn origin(
     station: &game::production::played::explosion::State,
     record: &FrameRecord,
-) -> Result<Carry, Outcome> {
-    let (room, area, maps, shadow) = room(record)?;
-    Ok(Carry {
+) -> Result<(Carry, types::departure::DepartureState), Outcome> {
+    let (room, door, area, maps, shadow) = room(record)?;
+    let carry = Carry {
         room,
         landing: landing_site::State::new(area, maps, shadow),
         progress: (&crate::replay::progress::decode(&record.wram)?).into(),
         publication: crate::ppu::registers(&record.ppu),
         random: word(record, 0x05e5)?,
-        work_ready: crate::replay::explosion::finished(record),
         video: Video {
             memory: VideoMemory {
                 vram: record.vram.to_vec(),
@@ -149,7 +155,9 @@ pub(in crate::replay) fn origin(
             },
             ..Video::default()
         },
-    })
+    };
+    let dispatched = types::departure::DepartureState::dispatched(departure::entry_door(door));
+    Ok((carry, dispatched))
 }
 
 pub(super) fn check(run: &Run, record: &FrameRecord, timing: Cut, cut: u64) -> Result<(), Outcome> {
@@ -161,7 +169,10 @@ pub(super) fn check(run: &Run, record: &FrameRecord, timing: Cut, cut: u64) -> R
     if carry.random != word(record, 0x05e5)? {
         return Err(differs("random"));
     }
-    let (observed_room, area, maps, shadow) = room(record)?;
+    let (observed_room, door, area, maps, shadow) = room(record)?;
+    if run.departure.0.entry_door != departure::entry_door(door) {
+        return Err(differs("entry-door"));
+    }
     let mut actual_room = carry.room.clone();
     if carry.landing.entrance() == Entrance::LandingSite {
         actual_room.station = 0x12;

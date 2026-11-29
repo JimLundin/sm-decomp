@@ -36,10 +36,10 @@ advance.
 
 ### G3. The departure's random draws and entry door stay game rules (#1018)
 
-`departure::draws_random` (on which station cuts the random number advances) and `preparing`
-(the entry door forgotten as the scene is prepared) read the scene's stage and dark wait, and stay
-game rules until screens-departure (#1018: `CinematicRandomDraws`, `EntryDoorForgotten`) lands.
-The fault `station-dark-wait-skips-a-draw` guards the random draw until then.
+On which station cuts the random number advances, and when the room she left forgets its entry
+door, are screens-departure's rules now (#1018: `CinematicRandomDraws`, `EntryDoorForgotten`). The
+game reads this scene's stage and dark wait as the cut begins and hands it to the departure's
+model. The fault `station-dark-wait-skips-a-draw` guards the departure's draw.
 
 ### G4. No shipped cut hides a piece or fills the table
 

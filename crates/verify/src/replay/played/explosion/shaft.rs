@@ -43,10 +43,11 @@ pub(super) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content)
         crate::replay::landing_site::queued_colour(record)?.map(game::state::video::ColourWrite);
     setup_scroll(&mut blackout.video.batch.registers.scroll, record)?;
     let raster_opening = raster_opening(record, &blackout.video.dma, rom)?;
-    let (placement, area, maps, shadow) = carry::room(record)?;
+    let (placement, entry_door, area, maps, shadow) = carry::room(record)?;
     let shaft = Shaft {
         blackout,
         room: placement,
+        entry_door,
         landing: landing_site::State::new(area, maps, shadow),
         progress: (&crate::replay::progress::decode(&record.wram)?).into(),
     };

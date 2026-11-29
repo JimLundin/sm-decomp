@@ -82,7 +82,7 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
     let mut flight = State::start(
         0,
         health,
-        99,
+        WholeEnergy::new(99).unwrap(),
         Colours {
             palette: types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]),
             effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),
@@ -125,7 +125,7 @@ fn distinct_seed_contexts_survive_checkpoint_encoding() {
         let seeded = State::start(
             0,
             health,
-            99,
+            WholeEnergy::new(99).unwrap(),
             Colours {
                 palette: types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]),
                 effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),

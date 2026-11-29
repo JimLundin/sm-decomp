@@ -23,6 +23,7 @@ use crate::commit::{VRAM_CHANNEL, write_words};
 use crate::exact::direct_dma::{self, Transfer};
 use crate::exact::landing_load;
 use crate::state::video::{Registers, Video};
+use types::departure::CarriedDestination;
 
 /// The world-landing-load model's State in the engine's.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -184,7 +185,7 @@ impl State {
     /// the receipt; nothing changes.
     pub fn advance(
         &mut self,
-        destination: Flow,
+        destination: CarriedDestination,
         random: &mut RandomSequence,
         video: &mut Video,
         content: &Graphics,
@@ -233,21 +234,20 @@ impl State {
 
     fn open(
         &mut self,
-        destination: Flow,
+        destination: CarriedDestination,
         random: &mut RandomSequence,
         video: &mut Video,
         content: &Graphics,
         (accepted, selected): (u16, bool),
     ) -> Result<(), Fault> {
-        let Flow::Loading(target) = destination else {
-            return Err(Fault::Work);
-        };
         if content.background.len() != 4096 {
             return Err(Fault::Content);
         }
         let supplied = model_content(content)?;
         let (mut load, crateria) = match self {
-            Self::Pending(carried) => (pending(carried, target, video)?, carried.maps.crateria),
+            Self::Pending(carried) => {
+                (pending(carried, destination, video)?, carried.maps.crateria)
+            }
             Self::Begun(begun) => (begun.load.0.clone(), begun.crateria),
         };
         let stored = stored(&crateria);
@@ -443,14 +443,13 @@ fn model_content(content: &Graphics) -> Result<LandingContent, Fault> {
 /// The model's State before its opening, from the owners the departure carries.
 fn pending(
     carried: &Carried,
-    target: LoadDestination,
+    destination: CarriedDestination,
     video: &Video,
 ) -> Result<LandingLoadState, Fault> {
     let fixed = video.committed.colour_math.fixed;
     Ok(LandingLoadState {
-        destination: match target {
-            LoadDestination::LandingSite => Destination::LandingSite,
-            LoadDestination::CeresStart => Destination::Elsewhere,
+        destination: match destination {
+            CarriedDestination::LandingSite => Destination::LandingSite,
         },
         phase: LoadPhase::Pending,
         selection: Selection {
@@ -551,8 +550,10 @@ pub struct Run {
     pub finished: u16,
     /// Current whole energy and stored capacity.
     pub energy: [u16; 2],
-    /// Current room, door, camera and Samus placement.
+    /// Current room, camera and Samus placement.
     pub placement: Placement,
+    /// The door she entered the room she left through, or none, as the load opens with it.
+    pub entry_door: Option<data::id::DoorwayId>,
     /// The flight's affine scroll and matrix mirrors.
     pub affine: [u16; 8],
     /// The entrance selected before the load opens.
@@ -564,8 +565,6 @@ pub struct Run {
 pub struct Placement {
     /// Room whose state still supplies this placement.
     pub room: data::id::RoomId,
-    /// Current doorway.
-    pub door: Option<data::id::DoorwayId>,
     /// Camera whole coordinates.
     pub camera: [u16; 2],
     /// Samus's whole coordinates.
@@ -578,11 +577,19 @@ impl Run {
         content: &Graphics,
         work: Work,
     ) -> Result<(), Fault> {
+        let Flow::Loading(LoadDestination::LandingSite) = self.flow else {
+            return Err(Fault::Work);
+        };
         let mut random = RandomSequence {
             number: types::RandomNumber(self.random),
         };
-        self.loader
-            .advance(self.flow, &mut random, &mut self.video, content, work)?;
+        self.loader.advance(
+            CarriedDestination::LandingSite,
+            &mut random,
+            &mut self.video,
+            content,
+            work,
+        )?;
         self.random = random.number.0;
         Ok(())
     }

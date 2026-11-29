@@ -357,9 +357,10 @@ pub(in crate::replay) fn seed(
     let rom = data::rom::Rom::new(image).map_err(|_| data_failure(None, "departure ROM pin"))?;
     let content = load_content(rom.lorom())?;
     let station = explosion::seed_state(record, &content.station)?;
-    let carry = carry::origin(&station, record)?;
+    let (carry, departure) = carry::origin(&station, record)?;
     let run = Run {
         scene: Scene::Station(Box::new(station)),
+        departure: canonical::model::Model(departure),
         carry,
     };
     Ok((ProductionSeed::Departure(Box::new(run)), content))

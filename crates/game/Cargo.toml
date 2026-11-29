@@ -8,6 +8,7 @@ description = "Production clean model ownership and exact output encoding"
 
 [dependencies]
 screens_explosion = { path = "../clean/screens_explosion" }
+screens_departure = { path = "../clean/screens_departure" }
 canonical = { path = "../canonical" }
 screens_blackout = { path = "../clean/screens_blackout" }
 game_time = { path = "../clean/game_time" }

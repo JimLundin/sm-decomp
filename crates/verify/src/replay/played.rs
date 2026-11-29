@@ -786,11 +786,11 @@ impl<'a> Run<'a> {
         let live = self.cartridge.as_ref().ok_or_else(|| {
             unsupported("live shaft departure needs the selected cartridge".into())
         })?;
-        let (room, area, maps) = live
+        let (room, entry_door, area, maps) = live
             .cartridge
             .started()
             .and_then(|selected| self.state.departure_room(selected))
-            .filter(|(_, area, _)| *area == played::landing_site::Area::Ceres)
+            .filter(|(_, _, area, _)| *area == played::landing_site::Area::Ceres)
             .ok_or_else(|| {
                 unsupported("live shaft departure needs Ceres placement and maps".into())
             })?;
@@ -835,6 +835,7 @@ impl<'a> Run<'a> {
             Shaft {
                 blackout,
                 room,
+                entry_door,
                 landing,
                 progress: self.state.departure_progress(),
             },

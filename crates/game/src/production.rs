@@ -851,6 +851,7 @@ fn validate_pins(scope: Scope) -> Result<(), AdmissionFault> {
             pin_holds::<explosion::ScenePin>()
                 .and_then(|()| pin_holds::<zebes::ScenePin>())
                 .and_then(|()| pin_holds::<crate::state::owned::ColoursPin>())
+                .and_then(|()| pin_holds::<departure::DeparturePin>())
                 .and_then(|()| pin_holds::<health_tail::HealthPin>())
                 .and_then(|()| landing_site::validate_pin())
         }

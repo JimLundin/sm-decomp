@@ -40,7 +40,7 @@ fn direct_black_preserves_the_next_nmi_colour_writes() {
     };
     loader
         .advance(
-            Flow::Loading(LoadDestination::LandingSite),
+            types::departure::CarriedDestination::LandingSite,
             &mut random,
             &mut video,
             &graphics,

@@ -6,17 +6,35 @@ pub use progress::Remembered;
 
 use super::{explosion, landing_site, zebes};
 use crate::production::ProductionOutputs;
-use crate::state::video::{VRAM_WORDS, Video};
+use crate::state::video::{Oam, VRAM_WORDS, Video};
 use canonical::Canonical;
-use types::Parts;
-use types::explosion::{DarkFrames, ExplosionStage};
+use canonical::model::{Model, Pinned};
+use data::id::DoorwayId;
+use screens_departure::{
+    CarriedDestination, CutEnd, CutTaken, DepartureScene, DepartureState, EntryDoor,
+    FlightDestination, FlightStart, InheritedRun, LoadAsk, LoaderWork, RandomDraw, SceneReport,
+    StationHandsOn, StationStage, take_cut,
+};
+use types::ceres_blackout::FinishedPasses;
+use types::explosion::ExplosionStage;
 use types::save_files::RunSnapshot;
 use types::zebes::SubtitleChoice;
+use types::{Parts, WholeEnergy};
+
+/// The departure model's State in the engine's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeparturePin;
+
+impl Pinned for DeparturePin {
+    type State = DepartureState;
+    const NAME: &'static str = "production-screens-departure";
+    const SHAPE: u64 = 0xBE55_C76A_7C71_C117;
+}
 
 /// The shaft placement and map owners retained during the cinematics.
 #[derive(Canonical, Clone, Debug, PartialEq, Eq)]
 pub struct Room {
-    /// The shaft's current room, doorway, camera and Samus placement.
+    /// The shaft's current room, camera and Samus placement.
     pub placement: landing_site::Placement,
     /// Station selected at the elevator origin, before the loader opens its destination.
     pub station: u16,
@@ -31,12 +49,18 @@ impl super::State {
         progress
     }
 
-    /// Capture the current room and exploration still needed by the next scene.
+    /// Capture the current room, the door she entered it through and the exploration still
+    /// needed by the next scene.
     #[must_use]
     pub fn departure_room(
         &self,
         selected: &RunSnapshot,
-    ) -> Option<(Room, landing_site::Area, landing_site::AreaMaps)> {
+    ) -> Option<(
+        Room,
+        Option<DoorwayId>,
+        landing_site::Area,
+        landing_site::AreaMaps,
+    )> {
         let room = &self.passage.room;
         let area = crate::production::room_loading::area(room.area).ok()?;
         let camera = self.camera.0.position();
@@ -49,12 +73,12 @@ impl super::State {
             Room {
                 placement: landing_site::Placement {
                     room: room.id,
-                    door: room.entered_through,
                     camera: [camera.x.pixel().0, camera.y.pixel().0],
                     samus: [samus.x.pixel().0, samus.y.pixel().0],
                 },
                 station: self.passage.station.0,
             },
+            room.entered_through,
             room.area,
             landing_site::AreaMaps {
                 active: landing_site::ExploredMap {
@@ -68,6 +92,14 @@ impl super::State {
             },
         ))
     }
+}
+
+/// The door she entered the room she left through, as the departure keeps it.
+#[must_use]
+pub fn entry_door(door: Option<DoorwayId>) -> EntryDoor {
+    door.map_or(EntryDoor::NoDoor, |door| {
+        EntryDoor::Entered(types::DoorwayId(door.0))
+    })
 }
 
 /// The continuing game owners outside the selected cinematic.
@@ -85,8 +117,6 @@ pub struct Carry {
     pub publication: crate::state::video::Registers,
     /// Current game-random sequence value, retained across both scenes.
     pub random: u16,
-    /// A new frame of work can open on the next cut.
-    pub work_ready: bool,
 }
 
 /// Static assets reached after the station publishes its blackout.
@@ -147,6 +177,9 @@ pub enum Scene {
 pub struct Run {
     /// The running or last completed cinematic.
     pub scene: Scene,
+    /// The departure model's State: which part takes the cuts, the entry door and the
+    /// destination.
+    pub departure: Model<DeparturePin>,
     /// The shared owners and unfinished loader.
     pub carry: Carry,
 }
@@ -164,7 +197,8 @@ pub enum Fault {
     Drawing,
     /// Work or a transfer source is unavailable to the room loader.
     Landing(landing_site::Fault),
-    /// Work belongs to another scheduler phase.
+    /// The departure refused the cut: it belongs to no part now (Spec: screens-departure
+    /// `SceneTakesTheCut`).
     Timing,
     /// Health's start of play at the Landing Site (samus-health `PlayStarts`) is due once the
     /// load has begun, at a moment within the load that no spec states: the record holds the
@@ -177,16 +211,23 @@ impl Run {
         if self.carry.video.memory.vram.len() != VRAM_WORDS || !self.carry.landing.holds_maps() {
             return Err(Fault::Intake);
         }
-        match &self.scene {
-            Scene::Station(state) => state.validate(&content.station).map_err(Fault::Station),
-            Scene::Flight(state) => state.validate(&content.flight).map_err(Fault::Flight),
+        match (&self.scene, self.departure.0.scene) {
+            (Scene::Station(state), DepartureScene::Station(_)) => {
+                state.validate(&content.station).map_err(Fault::Station)
+            }
+            (Scene::Flight(state), DepartureScene::Flight(_) | DepartureScene::Loading { .. })
+                if matches!(state.flow, zebes::Flow::Loading(_)) == self.loading() =>
+            {
+                state.validate(&content.flight).map_err(Fault::Flight)
+            }
+            (Scene::Station(_) | Scene::Flight(_), _) => Err(Fault::Intake),
         }
     }
 
-    /// The scheduler has dispatched the loader.
+    /// The flight has asked for the Landing Site load.
     #[must_use]
-    pub fn loading(&self) -> bool {
-        matches!(&self.scene, Scene::Flight(flight) if matches!(flight.flow,zebes::Flow::Loading(_)))
+    pub const fn loading(&self) -> bool {
+        matches!(self.departure.0.scene, DepartureScene::Loading { .. })
     }
 
     pub(in crate::production) fn advance(
@@ -195,103 +236,138 @@ impl Run {
         rules: Rules,
         input: Input,
     ) -> Result<ProductionOutputs, Fault> {
-        if let Input::Loader(work) = input {
-            if !self.loading()
-                || matches!(work, landing_site::Work::Open { .. }) && !self.carry.work_ready
-            {
-                return Err(Fault::Timing);
-            }
-            let Scene::Flight(flight) = &self.scene else {
-                return Err(Fault::Timing);
-            };
-            let mut sequence = types::RandomSequence {
-                number: types::RandomNumber(self.carry.random),
-            };
-            let pending = matches!(self.carry.landing.phase(), landing_site::Phase::Pending);
-            self.carry
-                .landing
-                .advance(
-                    flight.flow,
-                    &mut sequence,
-                    &mut self.carry.video,
-                    &content.landing,
-                    work,
-                )
-                .map_err(Fault::Landing)?;
-            if !pending {
-                return Err(Fault::LandingSiteStart);
-            }
-            self.carry.random = sequence.number.0;
-            self.carry.work_ready = false;
-            return Ok(ProductionOutputs::LandingSite);
+        match input {
+            Input::Loader(work) => self.load(content, work),
+            Input::Scene(cut) => self.scene_cut(content, rules, cut),
+            Input::Shaft { .. } => Err(Fault::Timing),
         }
-        let Input::Scene(cut) = input else {
+    }
+
+    /// Spec: screens-departure `SceneTakesTheCut`. A loader's cut goes to the load once the
+    /// model accepts it.
+    fn load(
+        &mut self,
+        content: &Content,
+        work: landing_site::Work,
+    ) -> Result<ProductionOutputs, Fault> {
+        let offered = match work {
+            landing_site::Work::Open { .. } => LoaderWork::Open,
+            landing_site::Work::Hold
+            | landing_site::Work::Transfer { .. }
+            | landing_site::Work::Drain => LoaderWork::Continue,
+        };
+        let mut departure = self.departure.0;
+        let taken: Taken = take_cut(&mut departure, DepartureCut::Loader(offered));
+        let (
+            CutTaken::LoaderOpens(_) | CutTaken::LoaderContinues,
+            DepartureScene::Loading { destination, .. },
+        ) = (taken, departure.scene)
+        else {
             return Err(Fault::Timing);
         };
-        let finished = matches!(cut, explosion::Cut::Finished { .. });
-        if let Scene::Station(station) = &self.scene
-            && station.scene.0.stage == ExplosionStage::Complete
-        {
-            display::opening(&mut self.carry.video, types::zebes::FlightView::MosaicPage);
-            let flight = from_station(station);
-            flight.validate(&content.flight).map_err(Fault::Flight)?;
-            self.scene = Scene::Flight(Box::new(flight));
+        let mut sequence = types::RandomSequence {
+            number: types::RandomNumber(self.carry.random),
+        };
+        let pending = matches!(self.carry.landing.phase(), landing_site::Phase::Pending);
+        self.carry
+            .landing
+            .advance(
+                destination,
+                &mut sequence,
+                &mut self.carry.video,
+                &content.landing,
+                work,
+            )
+            .map_err(Fault::Landing)?;
+        if !pending {
+            return Err(Fault::LandingSiteStart);
         }
+        self.carry.random = sequence.number.0;
+        self.departure.0 = departure;
+        Ok(ProductionOutputs::LandingSite)
+    }
 
-        let output = match &mut self.scene {
+    /// Spec: screens-departure `SceneTakesTheCut`, `CinematicRandomDraws`. The station or the
+    /// flight takes a scene cut as the model says, and the random sequence advances when it
+    /// draws.
+    fn scene_cut(
+        &mut self,
+        content: &Content,
+        rules: Rules,
+        cut: explosion::Cut,
+    ) -> Result<ProductionOutputs, Fault> {
+        let finished = matches!(cut, explosion::Cut::Finished { .. });
+        let end = if finished {
+            CutEnd::Finished
+        } else {
+            CutEnd::Unfinished
+        };
+        let mut departure = self.departure.0;
+        let (output, draw) = match &mut self.scene {
             Scene::Station(station) => {
-                let preparing = matches!(
-                    station.scene.0.stage,
-                    ExplosionStage::Pending(dark) if dark.one_fewer().is_none()
-                );
-                if draws_random(station.scene.0.stage, self.carry.work_ready, finished) {
-                    self.carry.draw();
+                let report = match station.scene.0.stage {
+                    ExplosionStage::Complete => SceneReport::HandedOff(hands_on(station)?),
+                    ExplosionStage::Pending(dark) if dark.one_fewer().is_some() => {
+                        SceneReport::Station(StationStage::Dark)
+                    }
+                    ExplosionStage::Pending(_) => SceneReport::Station(StationStage::Setup),
+                    ExplosionStage::WaitingForMusic
+                    | ExplosionStage::Revealing
+                    | ExplosionStage::Station
+                    | ExplosionStage::Departing
+                    | ExplosionStage::Holding(_)
+                    | ExplosionStage::Dimming => SceneReport::Station(StationStage::Running),
+                };
+                let setup = report == SceneReport::Station(StationStage::Setup);
+                match take_cut(&mut departure, DepartureCut::Scene(end, report)) {
+                    CutTaken::Station(draw) => {
+                        if setup {
+                            display::opening(
+                                &mut self.carry.video,
+                                types::zebes::FlightView::ShipAndSprites,
+                            );
+                        }
+                        (self.carry.station_cut(content, rules, station, cut)?, draw)
+                    }
+                    CutTaken::FlightStarts(start, draw) => {
+                        display::opening(
+                            &mut self.carry.video,
+                            types::zebes::FlightView::MosaicPage,
+                        );
+                        let mut flight = flight(start);
+                        flight.validate(&content.flight).map_err(Fault::Flight)?;
+                        let out = self
+                            .carry
+                            .flight_cut(content, rules, &mut flight, finished)?;
+                        self.scene = Scene::Flight(Box::new(flight));
+                        (ProductionOutputs::Zebes(Box::new(out)), draw)
+                    }
+                    CutTaken::Flight(_)
+                    | CutTaken::LoaderOpens(_)
+                    | CutTaken::LoaderContinues
+                    | CutTaken::Refused => return Err(Fault::Timing),
                 }
-                if preparing {
-                    self.carry.room.placement.door = None;
-                    display::opening(
-                        &mut self.carry.video,
-                        types::zebes::FlightView::ShipAndSprites,
-                    );
-                }
-                let out = station
-                    .advance(&content.station, rules.station, cut)
-                    .map_err(Fault::Station)?;
-                for page in &out.pages {
-                    self.carry.station_page(page)?;
-                }
-                if finished {
-                    display::station(&mut self.carry.video, station, &out);
-                }
-                ProductionOutputs::Explosion(Box::new(out))
             }
             Scene::Flight(flight) => {
-                if self.carry.work_ready {
-                    self.carry.draw();
-                }
-                let advance = if finished {
-                    screens_zebes::FrameAdvance::Finished
+                let out = self.carry.flight_cut(content, rules, flight, finished)?;
+                let ask = if out.scene.requests.handoff.is_some() {
+                    LoadAsk::Asked
                 } else {
-                    screens_zebes::FrameAdvance::BorrowedLag
+                    LoadAsk::NotAsked
                 };
-                let out = flight
-                    .advance(&content.flight, rules.flight, advance)
-                    .map_err(Fault::Flight)?;
-                if let Some(pages) = &out.pages {
-                    pages.install(&mut self.carry.video.memory.vram);
-                }
-                if out.scene.requests.handoff.is_some() {
-                    self.carry
-                        .progress
-                        .restore_energy(flight.health.0.energy.whole.get());
-                }
-                if finished {
-                    display::flight(&mut self.carry.video, flight, &out);
-                }
-                ProductionOutputs::Zebes(Box::new(out))
+                let report = SceneReport::Flight(ask);
+                let CutTaken::Flight(draw) =
+                    take_cut(&mut departure, DepartureCut::Scene(end, report))
+                else {
+                    return Err(Fault::Timing);
+                };
+                (ProductionOutputs::Zebes(Box::new(out)), draw)
             }
         };
-        self.carry.work_ready = finished;
+        if draw == RandomDraw::Drawn {
+            self.carry.draw();
+        }
+        self.departure.0 = departure;
         if finished {
             self.carry.publication = self.carry.video.committed;
         }
@@ -299,42 +375,102 @@ impl Run {
     }
 }
 
-/// Whether the station's cut draws a random number: on its first dark frame when work was
-/// ready, and on each finished cut from the setup through the scene's last.
-const fn draws_random(stage: ExplosionStage, work_ready: bool, finished: bool) -> bool {
-    match stage {
-        ExplosionStage::Pending(DarkFrames::OPENING) => work_ready,
-        ExplosionStage::Pending(dark) => dark.one_fewer().is_none() && finished,
-        ExplosionStage::Complete => false,
-        ExplosionStage::Dimming
-        | ExplosionStage::Holding(_)
-        | ExplosionStage::Departing
-        | ExplosionStage::Station
-        | ExplosionStage::Revealing
-        | ExplosionStage::WaitingForMusic => finished,
-    }
+/// The scene cuts' Health and sprites, as the station hands them on to the flight.
+type DepartureCut = screens_departure::Cut<samus_health::State, Oam>;
+type Taken = CutTaken<samus_health::State, Oam>;
+
+/// What the handed-off station hands on to the flight (Spec: screens-departure
+/// `SceneTakesTheCut`).
+fn hands_on(station: &explosion::State) -> Result<StationHandsOn<samus_health::State, Oam>, Fault> {
+    let refused = Fault::Station(explosion::Fault::State);
+    Ok(StationHandsOn {
+        run: InheritedRun {
+            finished: FinishedPasses(station.finished),
+            health: station.health.0,
+            capacity: WholeEnergy::new(station.maximum).ok_or(refused)?,
+            subtitles: if station.japanese_subtitles {
+                SubtitleChoice::WithJapanese
+            } else {
+                SubtitleChoice::EnglishOnly
+            },
+            palette: Box::new(station.colours.0.palette.clone()),
+            sprites: station.oam,
+            places: station.colours.0.effects.clone(),
+        },
+        destination: match station.destination {
+            explosion::Destination::LandingSite => FlightDestination::LandingSite,
+            explosion::Destination::CeresStart => FlightDestination::BackToCeres,
+        },
+    })
 }
 
-fn from_station(station: &explosion::State) -> zebes::State {
+/// The flight, started with what the station handed on.
+fn flight(start: FlightStart<samus_health::State, Oam>) -> zebes::State {
+    let FlightStart { run, destination } = start;
     zebes::State::start(
-        station.finished,
-        station.health.0,
-        station.maximum,
-        station.colours.0.clone(),
-        station.oam,
-        if station.japanese_subtitles {
-            SubtitleChoice::WithJapanese
-        } else {
-            SubtitleChoice::EnglishOnly
+        run.finished.0,
+        run.health,
+        run.capacity,
+        zebes::Colours {
+            palette: *run.palette,
+            effects: run.places,
         },
-        match station.destination {
-            explosion::Destination::LandingSite => zebes::LoadDestination::LandingSite,
-            explosion::Destination::CeresStart => zebes::LoadDestination::CeresStart,
+        run.sprites,
+        run.subtitles,
+        match destination {
+            CarriedDestination::LandingSite => zebes::LoadDestination::LandingSite,
         },
     )
 }
 
 impl Carry {
+    fn station_cut(
+        &mut self,
+        content: &Content,
+        rules: Rules,
+        station: &mut explosion::State,
+        cut: explosion::Cut,
+    ) -> Result<ProductionOutputs, Fault> {
+        let out = station
+            .advance(&content.station, rules.station, cut)
+            .map_err(Fault::Station)?;
+        for page in &out.pages {
+            self.station_page(page)?;
+        }
+        if matches!(cut, explosion::Cut::Finished { .. }) {
+            display::station(&mut self.video, station, &out);
+        }
+        Ok(ProductionOutputs::Explosion(Box::new(out)))
+    }
+
+    fn flight_cut(
+        &mut self,
+        content: &Content,
+        rules: Rules,
+        flight: &mut zebes::State,
+        finished: bool,
+    ) -> Result<zebes::Output, Fault> {
+        let advance = if finished {
+            screens_zebes::FrameAdvance::Finished
+        } else {
+            screens_zebes::FrameAdvance::BorrowedLag
+        };
+        let out = flight
+            .advance(&content.flight, rules.flight, advance)
+            .map_err(Fault::Flight)?;
+        if let Some(pages) = &out.pages {
+            pages.install(&mut self.video.memory.vram);
+        }
+        if out.scene.requests.handoff.is_some() {
+            self.progress
+                .restore_energy(flight.health.0.energy.whole.get());
+        }
+        if finished {
+            display::flight(&mut self.video, flight, &out);
+        }
+        Ok(out)
+    }
+
     fn draw(&mut self) {
         let mut sequence = types::RandomSequence {
             number: types::RandomNumber(self.random),
