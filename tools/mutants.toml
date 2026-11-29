@@ -1834,7 +1834,7 @@ case = "explosion/dark-light-and-draws"
 # Guards the departure's random draw (screens-departure CinematicRandomDraws): the game advances
 # the random sequence on each station cut the model says draws.
 [[fault]]
-name = "station-dark-wait-skips-a-draw"
+name = "departure-station-cuts-skip-their-draws"
 rule = "screens-departure/CinematicRandomDraws"
 responsibility = "departure"
 file = "crates/game/src/production/played/departure.rs"
