@@ -17,8 +17,8 @@ use types::room_cell::{
     SlopeMark, StandInWay,
 };
 use types::{
-    Block, Cell, Checked, Family, Flip, Heading, HitBy, Look, MetAs, Motion, Pair, Picture, Point,
-    ScreenKind, Script, Set, Slope, SlopeFaces, SlopeFactor, Way,
+    Block, Cell, Checked, Family, Flip, GridCell, Heading, HitBy, Look, MetAs, Motion, Pair,
+    Picture, Point, ScreenKind, Script, Set, Slope, SlopeFaces, SlopeFactor, Way,
 };
 use world_blocks::{
     Answer, Becomes, Bodies, BodySpan, CATALOGUE, CellMet, Change, Direction, DoorLeads, FirstStep,
@@ -1779,7 +1779,9 @@ fn met(row: &MetRow) -> CellMet {
             factor: SlopeFactor(row.factor),
         }),
         MetRow::StandsFor(row) => Block::StandsFor(match &row.stands_for {
-            StandsForTarget::Cell(at) => Some(cell(*at)),
+            StandsForTarget::Cell((x, y)) => {
+                Some(GridCell::new(*x, *y).expect("a cell of the grid"))
+            }
             StandsForTarget::Word(word) if word == "None" => None,
             StandsForTarget::Word(other) => panic!("unknown stands_for {other}"),
         }),
