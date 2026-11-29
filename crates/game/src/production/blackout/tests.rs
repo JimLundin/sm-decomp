@@ -159,6 +159,15 @@ fn lit_room(state: &mut State, phase: BlackoutPhase) {
 
 #[test]
 fn checkpoint_shape_covers_the_scene_and_the_carried_owners() {
+    // The scene's published colours are a palette, whose constructor fixes its length.
+    struct ScenePin;
+    impl Pinned for ScenePin {
+        type State = BlackoutState;
+        const NAME: &'static str = "ceres-elevator-blackout-scene";
+        const SHAPE: u64 = 0;
+        const TRACE_SEQ_LENGTHS: &'static [(&'static str, usize)] =
+            &[("PublishedPicture", types::PALETTE_SLOTS)];
+    }
     let (mut state, content) = pending();
     let blank = state.owners.0.scene.clone();
     let mut wire = Vec::new();
@@ -191,15 +200,6 @@ fn checkpoint_shape_covers_the_scene_and_the_carried_owners() {
             .unwrap();
         assert_eq!(state.validate(&content), Ok(()));
         wire.extend(canonical::to_bytes(&state.owners));
-    }
-    // The scene's published colours are a palette, whose constructor fixes its length.
-    struct ScenePin;
-    impl Pinned for ScenePin {
-        type State = BlackoutState;
-        const NAME: &'static str = "ceres-elevator-blackout-scene";
-        const SHAPE: u64 = 0;
-        const TRACE_SEQ_LENGTHS: &'static [(&'static str, usize)] =
-            &[("PublishedPicture", types::PALETTE_SLOTS)];
     }
     let digest = data::rom::sha256(&wire);
     let shape = canonical::SchemaHasher::new()
