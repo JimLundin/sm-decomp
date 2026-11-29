@@ -1810,6 +1810,33 @@ operation = "station-elevator-carry"
 claim = "The seed's carried owners are read from the request cut's record. The blackout that hands them over is outside this scope."
 
 [[case]]
+id = "departure/dispatch-to-load"
+kind = "scoped"
+row = "chain-any-0011-DF45"
+start = { source = "cache-cut", frame = 241 }
+end = { cut_inclusive = 2123 }
+rules = ["screens-departure/SceneTakesTheCut", "screens-departure/CinematicRandomDraws", "screens-departure/EntryDoorForgotten"]
+profile = "reference"
+responsibilities = ["departure"]
+content = "player-rom-import"
+inputs = "departure-cuts"
+expectations = { provider = "pinned-record-cache", fields = ["departure.random", "departure.entry-door"], outputs = [] }
+checkpoints = true
+limits = ["The seed is the request cut. The blackout's dispatch hands the station cut 242 as its first; the station takes the cuts to its hand-off on 1004, the flight from 1005, and its load request on 2123 makes the scene Loading. Each cut compares the random number and the room's entry door.", "Production supplies the station's stage, its hand-on and the flight's load request; only each cut's completion, finished-frame count and music reply come from the record. The loader's arms are the vectors': no loader cut is in this scope."]
+
+[[case.borrowed]]
+operation = "station-finished-frames"
+claim = "The cut's requested NMI gives finished or not, for the station's cuts and the flight's. The movie alone does not determine them."
+
+[[case.borrowed]]
+operation = "station-music-reply"
+claim = "The music queue's timers after audio service give the busy reply the station waits on."
+
+[[case.borrowed]]
+operation = "station-elevator-carry"
+claim = "The seed's carried owners, the entry door among them, are read from the request cut's record. The blackout that hands them over is outside this scope."
+
+[[case]]
 id = "landing-site/receiving-prefix"
 kind = "scoped"
 row = "chain-any-0011-DF45"

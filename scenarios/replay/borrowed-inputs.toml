@@ -243,21 +243,21 @@ fields = ["places"]
 phase = "the seed only"
 
 [station-finished-frames]
-readers = ["station-finished-frames"]
+readers = ["station-finished-frames", "departure-cuts"]
 dependency = "platform.work-completion"
 provider = "the cut's requested NMI, and the finished-frame counter's advance over it"
 fields = ["finished frames"]
 phase = "before the station's scene and colour effects"
 
 [station-music-reply]
-readers = ["station-finished-frames"]
+readers = ["station-finished-frames", "departure-cuts"]
 dependency = "audio.music-queue"
 provider = "pinned music queue timers after audio service"
 fields = ["music busy"]
 phase = "after audio service, before the scene"
 
 [station-elevator-carry]
-readers = ["station-finished-frames"]
+readers = ["station-finished-frames", "departure-cuts"]
 dependency = "screens-blackout.handoff"
 provider = "pinned elevator blackout, Health, destination, caption, palette, OAM, colour effect places, room, maps, RNG and video memory at the seed"
 fields = ["the departure's carried owners"]

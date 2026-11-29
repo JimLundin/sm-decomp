@@ -78,6 +78,8 @@ pub enum Responsibility {
     ColourEffects,
     /// The station explosion's scene: its dark wait, light request and ordered draws.
     Explosion,
+    /// The departure: which scene takes each cut, the cinematics' random draws and the entry door.
+    Departure,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -226,6 +228,8 @@ pub enum InputProvider {
     FlightFinishedFrames,
     /// The station's recorded completion, finished-frame count and music reply.
     StationFinishedFrames,
+    /// Each departure cut's recorded completion, finished-frame count and music reply.
+    DepartureCuts,
     /// Locked current Movement stimuli and early mini-map premises.
     EarlyMapInputs,
     /// Independent scoped actor query/delivery, current equipment and active close.
