@@ -305,7 +305,6 @@ dependencies = [
 name = "samus_intro_turns"
 version = "0.1.0"
 dependencies = [
- "enum-map",
  "serde",
  "toml",
  "types",
