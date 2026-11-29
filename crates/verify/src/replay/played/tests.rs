@@ -1,0 +1,320 @@
+pub(super) fn diagnostic(args: std::fmt::Arguments<'_>) {
+    use std::io::Write as _;
+    writeln!(std::io::stdout().lock(), "{args}").unwrap();
+}
+
+pub(in crate::replay) fn sources() -> super::Sources {
+    let path = |name| std::env::var_os(name).unwrap().into();
+    super::Sources {
+        cache: path("SM_CACHE"),
+        rom: path("SM_ROM"),
+        lock: path("SM_LOCK"),
+        ..Default::default()
+    }
+}
+
+/// The Ceres rows played back to back from cut 0, each on through the rooms she enters.
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn ceres_rows_played_back_to_back() {
+    let sources = sources();
+    for row in [
+        "chain-any-0002-DF8D",
+        "chain-any-0003-DFD7",
+        "chain-any-0004-E021",
+        "chain-any-0005-E06B",
+    ] {
+        let report = super::play(&sources, row, 0, 3000).unwrap();
+        diagnostic(format_args!(
+            "PLAYED_ALONE row={} start={} held={} stop={:?}",
+            report.row, report.start, report.held, report.stop
+        ));
+    }
+}
+
+/// A new game's arrival at Ceres from the intro's last frame: alone to its last cut, then on
+/// into Ceres's first room and the rooms she enters. `SM_PLAYED_END` asks for one end.
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn ceres_arrival_played_alone_and_on() {
+    let sources = sources();
+    let ends = std::env::var("SM_PLAYED_END")
+        .ok()
+        .and_then(|end| end.parse().ok())
+        .map_or_else(|| vec![222, 3223], |end| vec![end]);
+    for end in ends {
+        let report = super::play(&sources, "any-ceres-arrival", 0, end).unwrap();
+        diagnostic(format_args!(
+            "PLAYED_ALONE row={} start={} end={end} held={} stop={:?}",
+            report.row, report.start, report.held, report.stop
+        ));
+    }
+}
+
+/// Ceres's first room from her arrival: alone to its last cut, then on through the rooms
+/// she enters.
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn ceres_room_one_played_alone_and_on() {
+    let sources = sources();
+    for end in [411, 3000] {
+        let report = super::play(&sources, "chain-any-0001-DF45", 0, end).unwrap();
+        diagnostic(format_args!(
+            "PLAYED_ALONE row={} start={} end={end} held={} stop={:?}",
+            report.row, report.start, report.held, report.stop
+        ));
+    }
+}
+
+/// Ridley's room in Ceres from its seed, with Ridley and the baby waiting in the dark.
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn ceres_ridleys_room_played_alone() {
+    let sources = sources();
+    let report = super::play(&sources, "chain-any-0006-E0B5", 0, 1785).unwrap();
+    diagnostic(format_args!(
+        "PLAYED_ALONE row={} start={} held={} stop={:?}",
+        report.row, report.start, report.held, report.stop
+    ));
+}
+
+/// The alternate controls carry both airborne hits from the room seed, through the fall's
+/// Down and Up releases.
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn alternate_room_from_seed_plays_through_both_airborne_tail_hits() {
+    let report = super::play(&sources(), "samus-ceres-push", 0, 993).unwrap();
+    assert_eq!(report.stop, super::Stop::End);
+    assert_eq!(report.held, 993);
+}
+
+/// A checkpoint record admits the whole tail, including a chain partway through a whip.
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn airborne_tail_continues_from_observed_checkpoints() {
+    let sources = sources();
+    for row in ["chain-any-0006-E0B5", "samus-ceres-push"] {
+        for start in [930, 940, 992] {
+            let report = super::play(&sources, row, start, 993).unwrap();
+            assert_eq!(report.held, 993_u64.saturating_sub(start));
+            assert_eq!(report.stop, super::Stop::End);
+        }
+    }
+}
+
+/// Native retreat and flyby checkpoints carry through the room return.
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn retreat_continues_from_observed_checkpoints() {
+    use super::Stop;
+    let sources = sources();
+    for row in ["chain-any-0006-E0B5", "samus-ceres-push"] {
+        let continuous = super::play(&sources, row, 0, 1271).unwrap();
+        assert_eq!(continuous.held, 1271);
+        assert_eq!(continuous.stop, Stop::End);
+        for start in [926, 993, 1004, 1093, 1115, 1156, 1158, 1170, 1261] {
+            let report = super::play(&sources, row, start, 1271).unwrap();
+            diagnostic(format_args!(
+                "RETREAT row={row} origin={start} held={} stop={:?}",
+                report.held, report.stop
+            ));
+            assert_eq!(report.held, 1271_u64.saturating_sub(start));
+            assert_eq!(report.stop, Stop::End);
+        }
+        restore_stopped_station(&sources, row);
+    }
+}
+
+/// Carry the separate room owners to the stop, then restore the entire station from its
+/// record. Appearance's native kept movement type can name multiple actions at this cut.
+fn restore_stopped_station(sources: &super::Sources, row: &str) {
+    use super::{Run, Stop, appearance, ceres_doors, connected, movement, station};
+
+    let lock = super::read_lock(sources).unwrap();
+    let mut rows = super::open_rows(sources, &lock, row).unwrap();
+    let coast = rows.record(1156).unwrap();
+    let stopped = rows.record(1157).unwrap();
+    let content = connected::Content {
+        movement: movement::Content::load(&sources.rom).unwrap(),
+        appearance: appearance::Content::load(&sources.rom).unwrap(),
+    };
+    let mut run = Run::admit(&coast, &content, &sources.rom).unwrap();
+    let controller = super::seed_controller(&coast).unwrap();
+    assert_eq!(
+        run.through(&mut rows, coast, controller, 1157..=1157)
+            .unwrap(),
+        (1, Stop::End)
+    );
+    let carried = run.state.clone();
+    let boxes = movement::enemy_roster(&stopped.wram).unwrap();
+    let (doors, _) = ceres_doors::seed_with_roster(&stopped.wram, &boxes, false).unwrap();
+    run.state.station = station::seed(&stopped.wram, doors, carried.station.stage).unwrap();
+    assert_eq!(run.state.station, carried.station);
+    let controller = super::seed_controller(&stopped).unwrap();
+    assert_eq!(
+        run.through(&mut rows, stopped, controller, 1158..=1261)
+            .unwrap(),
+        (104, Stop::End)
+    );
+    let flying = rows.record(1261).unwrap();
+    let controller = super::seed_controller(&flying).unwrap();
+    let (held, stop) = run
+        .through(&mut rows, flying, controller, 1262..=1270)
+        .unwrap();
+    assert_eq!((held, stop), (9, Stop::End));
+    diagnostic(format_args!(
+        "RETREAT row={row} restored station at 1157 through its handoff"
+    ));
+}
+
+/// The `MainBoss` report reaches production progress once and survives restoration.
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn warning_defeat_is_carried_by_production() {
+    use super::{Run, Stop, appearance, connected, movement};
+    use types::{Area, BossKind};
+
+    let sources = sources();
+    let lock = super::read_lock(&sources).unwrap();
+    let content = connected::Content {
+        movement: movement::Content::load(&sources.rom).unwrap(),
+        appearance: appearance::Content::load(&sources.rom).unwrap(),
+    };
+    for row in ["chain-any-0006-E0B5", "samus-ceres-push"] {
+        let mut rows = super::open_rows(&sources, &lock, row).unwrap();
+        let origin = rows.record(1270).unwrap();
+        let mut run = Run::admit(&origin, &content, &sources.rom).unwrap();
+        let controller = super::seed_controller(&origin).unwrap();
+        assert_eq!(
+            run.through(&mut rows, origin, controller, 1271..=1585)
+                .unwrap(),
+            (315, Stop::End),
+        );
+        let ready = rows.record(1585).unwrap();
+        let active = rows.record(1586).unwrap();
+        let next = rows.record(1587).unwrap();
+        let before = run.state.progress.clone();
+        let native_before = crate::replay::progress::decode(&ready.wram).unwrap();
+        let native_after = crate::replay::progress::decode(&active.wram).unwrap();
+        assert!(!native_before.defeated[Area::Ceres][BossKind::MainBoss]);
+        assert!(native_after.defeated[Area::Ceres][BossKind::MainBoss]);
+        assert!(!before.defeated[Area::Ceres][BossKind::MainBoss]);
+        let mut expected = before;
+        expected.defeated[Area::Ceres][BossKind::MainBoss] = true;
+
+        let mut restored = run.clone();
+        let controller = super::seed_controller(&ready).unwrap();
+        for played in [&mut run, &mut restored] {
+            assert_eq!(
+                played
+                    .through(&mut rows, ready.clone(), controller, 1586..=1586)
+                    .unwrap(),
+                (1, Stop::End),
+            );
+            assert!(
+                played.state.progress == expected,
+                "{row} 1586 carried MainBoss"
+            );
+        }
+        assert!(run.state == restored.state, "{row} 1586 restored state");
+        let controller = super::seed_controller(&active).unwrap();
+        for played in [&mut run, &mut restored] {
+            assert_eq!(
+                played
+                    .through(&mut rows, active.clone(), controller, 1587..=1587)
+                    .unwrap(),
+                (1, Stop::End),
+            );
+            assert!(
+                played.state.progress == expected,
+                "{row} 1587 held progress"
+            );
+        }
+        assert!(run.state == restored.state, "{row} 1587 restored state");
+        assert!(
+            crate::replay::progress::decode(&next.wram)
+                .unwrap()
+                .defeated
+                == native_after.defeated,
+            "{row} 1587 native defeat held",
+        );
+    }
+}
+
+/// Every reviewed run of `scenarios/replay/played.toml`, or those `SM_PLAYED` names.
+/// A name is `<row>/<start>-<end>`, or a bare row for all its runs.
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn reviewed_runs_hold() {
+    use super::declarations::{Listed, Listing, PATH};
+    use super::{Outcome, Stop};
+
+    let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let listed = Listed::read(root).unwrap();
+    assert!(!listed.run.is_empty(), "{PATH} lists no run");
+    let asked = std::env::var("SM_PLAYED").unwrap_or_default();
+    let asked: Vec<&str> = asked.split_whitespace().collect();
+    let selects = |asked: &str, run: &Listing| asked == run.row || asked == run.name();
+    let unknown: Vec<_> = asked
+        .iter()
+        .filter(|asked| !listed.run.iter().any(|run| selects(asked, run)))
+        .collect();
+    assert!(
+        unknown.is_empty(),
+        "SM_PLAYED names no run of {PATH}: {unknown:?}"
+    );
+    let sources = sources();
+    let mut wrong = Vec::new();
+    for run in &listed.run {
+        if !asked.is_empty() && !asked.iter().any(|asked| selects(asked, run)) {
+            continue;
+        }
+        let expected = if run.outcome == Outcome::Pass {
+            Stop::End
+        } else {
+            Stop::At(run.outcome.clone())
+        };
+        let played = super::play(&sources, &run.row, run.start, run.end);
+        let holds = played.as_ref().is_ok_and(|report| {
+            report.held == run.held
+                && report.stop == expected
+                && (!run.power_on || report.seed_held.is_empty())
+        });
+        let seen = match &played {
+            Ok(report) => format!(
+                "held={} stop={:?} seed_held={}",
+                report.held,
+                report.stop,
+                report.seed_held.len()
+            ),
+            Err(outcome) => format!("refused={outcome:?}"),
+        };
+        let name = run.name();
+        diagnostic(format_args!(
+            "PLAYED {name} {seen} reviewed held={} stop={expected:?} {}",
+            run.held,
+            if holds { "HOLDS" } else { "DIFFERS" }
+        ));
+        if !holds {
+            wrong.push(name);
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "played runs that differ from {PATH}: {wrong:?}"
+    );
+}
+
+/// The M0 rung: Ceres's third room from its seed to the door, movie pads only.
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn m0_room_three_played_alone() {
+    let sources = sources();
+    for start in [0, 6] {
+        let report = super::play(&sources, "chain-any-0003-DFD7", start, 344).unwrap();
+        diagnostic(format_args!(
+            "PLAYED_ALONE row={} start={} held={} stop={:?} seed_held={:?} borrowed={:?}",
+            report.row, report.start, report.held, report.stop, report.seed_held, report.borrowed
+        ));
+    }
+}

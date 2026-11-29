@@ -205,35 +205,7 @@ pub(super) fn sounds_sent(wram: &[u8]) -> Result<bool, Outcome> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Controller;
-
-    #[test]
-    fn a_polling_read_reports_only_buttons_that_went_down() {
-        let first = Controller::default().read(0x0180, true);
-        assert_eq!((first.held, first.pressed), (0x0180, 0x0180));
-        let second = first.read(0x8180, true);
-        assert_eq!((second.held, second.pressed), (0x8180, 0x8000));
-        let released = second.read(0x0100, true);
-        assert_eq!((released.held, released.pressed), (0x0100, 0));
-    }
-
-    #[test]
-    fn a_button_held_through_the_seed_is_not_pressed_on_the_first_cut() {
-        let mut wram = vec![0; 0x100];
-        wram[0x8b..0x8d].copy_from_slice(&0x0180_u16.to_le_bytes());
-        wram[0x8f..0x91].copy_from_slice(&0x0100_u16.to_le_bytes());
-        let seeded = Controller::seeded(&wram).unwrap();
-        assert_eq!((seeded.held, seeded.pressed), (0x0180, 0x0100));
-        assert_eq!(seeded.read(0x0180, true).pressed, 0);
-    }
-
-    #[test]
-    fn a_lag_nmi_keeps_the_previous_read() {
-        let read = Controller::default().read(0x0080, true);
-        assert_eq!(read.read(0x0100, false), read);
-    }
-}
+mod tests;
 
 /// T1 identifies the frame that begins the fade on the return to the shaft. The haze,
 /// mode split and scroll have finished their first full picture by this requested NMI.
@@ -368,77 +340,4 @@ pub(super) fn compare_shaft_background(
 }
 
 #[cfg(test)]
-mod shaft_background_tests {
-    use super::*;
-    use crate::lock::Lock;
-    use std::path::Path;
-    use types::DoorwayId;
-    use world_doors::Door;
-
-    #[test]
-    fn shaft_background_carries_across_native_fetch_cuts() {
-        let Ok(cache) = std::env::var("SM_CACHE") else {
-            return;
-        };
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let lock =
-            Lock::parse(&std::fs::read_to_string(root.join("scenarios/locks/lsnes.toml")).unwrap())
-                .unwrap();
-        let mut rows =
-            super::super::rows::Rows::open(&lock, &root, Path::new(&cache), "chain-any-0010-DF8D")
-                .unwrap();
-        let fetching = Doors::Passing(Passage {
-            phase: Phase::Arriving {
-                placed: true,
-                fetching: Fetching::Done,
-            },
-            door: Door {
-                doorway: DoorwayId(0),
-                items_dark: false,
-            },
-            arrival: None,
-            slide_frames: 0,
-        });
-        let witnesses = rows.witnesses().unwrap();
-        let trace = &witnesses.shaft().unwrap().background;
-        let mut background = game::production::played::room_tiles::ShaftBackground::default();
-        let Ok(path) = std::env::var("SM_ROM") else {
-            return;
-        };
-        let rom = data::rom::Rom::new(std::fs::read(path).unwrap()).unwrap();
-        let effects = import::countdown::shaft_effects(rom.lorom()).unwrap();
-        let mut video = game::state::video::Video::default();
-        let origin = rows.record(221).unwrap();
-        video.memory.vram = origin.vram.to_vec();
-        for cut in 222..=278 {
-            let current = rows.record(cut).unwrap();
-            let before = background;
-            background.advance(shaft_background(&current, fetching));
-            if background != before {
-                background.install_background(&mut video, &effects).unwrap();
-            }
-            compare_shaft_background(trace, background, &video, &current, cut).unwrap();
-            if (225..=227).contains(&cut) {
-                assert_eq!(
-                    video.memory.vram.get(0x4800..0x5000),
-                    current.vram.get(0x4800..0x5000),
-                    "BG2 holds at {cut}"
-                );
-            }
-            if cut == 227 {
-                let prepared = source::BG_TILEMAP_BUFFER.read(&current.wram).unwrap();
-                let words: Vec<_> = prepared
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .copied()
-                    .map(u16::from_le_bytes)
-                    .collect();
-                let split = words.iter().position(|&word| word == 0x0338).unwrap();
-                assert_eq!(split, 477);
-                assert!(words.iter().take(split).all(|&word| word == 0x184e));
-                assert!(words.iter().skip(split).all(|&word| word == 0x0338));
-            }
-        }
-    }
-}
+mod shaft_background_tests;

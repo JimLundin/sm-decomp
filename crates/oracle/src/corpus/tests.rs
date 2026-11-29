@@ -1,0 +1,49 @@
+use super::*;
+use crate::lock::{FrameCount, Lock};
+
+#[test]
+fn a_row_reads_the_pinned_native_seed_and_pads_without_movies() {
+    let mut lock = Lock::parse(include_str!("../../../verify/src/lock/format2.toml"))
+        .expect("the fixture parses");
+    let row = &mut lock.rows[0];
+    let bundle = std::env::temp_dir().join(format!("oracle-corpus-sources-{}", std::process::id()));
+    let seed_dir = bundle.join("seeds/capture-a");
+    let pads_dir = bundle.join("pads");
+    std::fs::create_dir_all(&seed_dir).unwrap();
+    std::fs::create_dir_all(&pads_dir).unwrap();
+    let state = b"synthetic native state";
+    let words = b"0012=3400\n";
+    let pads = b"0000\n0001\n";
+    let pad_path = pads_dir.join("row-alpha.pads");
+    let words_path = seed_dir.join("0003.words");
+    std::fs::write(seed_dir.join("0003.lss"), state).unwrap();
+    std::fs::write(&words_path, words).unwrap();
+    std::fs::write(&pad_path, pads).unwrap();
+    row.seed_record = Some(Sha256::of(state));
+    row.seed_words = Some(Sha256::of(words));
+    row.pads = Sha256::of(pads);
+    row.frames = FrameCount(1);
+
+    let sources = Sources::read(&bundle, row).unwrap();
+    assert_eq!(sources.pads, [Pad(0), Pad(1)]);
+    assert_eq!(sources.seed.unwrap().words[0].offset, 0x12);
+
+    row.frames = FrameCount(2);
+    assert!(matches!(
+        Sources::read(&bundle, row),
+        Err(RowError::Source(_))
+    ));
+    row.frames = FrameCount(1);
+    std::fs::write(&pad_path, b"0000\n0002\n").unwrap();
+    assert!(matches!(
+        Sources::read(&bundle, row),
+        Err(RowError::Source(_))
+    ));
+    std::fs::write(&pad_path, pads).unwrap();
+    std::fs::remove_file(&words_path).unwrap();
+    assert!(matches!(
+        Sources::read(&bundle, row),
+        Err(RowError::Source(_))
+    ));
+    std::fs::remove_dir_all(bundle).unwrap();
+}

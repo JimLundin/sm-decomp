@@ -96,12 +96,4 @@ pub fn tile(x: u16, t: (u8, u8, u8), g: [u16; 3]) -> u16 {
 }
 
 #[cfg(test)]
-mod tests {
-    // Test code may import variants (L4).
-    use types::Kind::{A, B};
-    #[test]
-    #[expect(clippy::arithmetic_side_effects, reason = "test arithmetic")]
-    fn sizes() {
-        assert_eq!(super::TILE + 4, 20);
-    }
-}
+mod tests;

@@ -214,44 +214,4 @@ pub fn initial(state: &Camera) -> Vec<Observation> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    fn write(wram: &mut [u8], at: usize, value: u16) {
-        wram[at..at.saturating_add(2)].copy_from_slice(&value.to_le_bytes());
-    }
-    #[test]
-    fn seed_keeps_distinct_view_and_remembered_fractions() {
-        let mut wram = vec![0; 0x20000];
-        for (at, value) in [
-            (0x090f, 11),
-            (0x0913, 13),
-            (0x0b12, 17),
-            (0x0b16, 19),
-            (0x0da8, 23),
-        ] {
-            write(&mut wram, at, value);
-        }
-        let camera = seed(&wram, &Content).unwrap();
-        assert_eq!(initial(&camera), expected(&wram).unwrap());
-        write(&mut wram, 0x0913, 29);
-        let observed = expected(&wram).unwrap();
-        assert!(observed.contains(&Observation::quantity("camera.view.y.fraction", 29)));
-        assert!(!initial(&camera).contains(&Observation::quantity("camera.view.y.fraction", 29)));
-    }
-    #[test]
-    fn changing_borrowed_producer_rejects_but_camera_outputs_do_not_admit_inputs() {
-        let mut prior = vec![0; 0x20000];
-        write(&mut prior, 0x0998, 8);
-        let mut current = prior.clone();
-        write(&mut current, 0x05b6, 1);
-        write(&mut current, 0x0911, 37);
-        write(&mut current, 0x0b14, 41);
-        assert!(validate_step(&prior, &current).is_ok());
-        write(&mut current, 0x0af6, 43);
-        assert!(matches!(
-            validate_step(&prior, &current),
-            Err(Outcome::Unsupported { .. })
-        ));
-        assert!(matches!(expected(&[]), Err(Outcome::DataFailure { .. })));
-    }
-}
+mod tests;
