@@ -116,7 +116,9 @@ fn graphics_and_contact_obey_separate_permissions() {
     let air = data::level::cell::room_cell(data::level::Block::default(), None).unwrap();
     let slopes = data::level::slope::Slopes::decode(&[0; 20], &[0; 512], &[0; 128]);
     let open = MovementWorld::new(
-        world_blocks::RoomCells::new(1, vec![air]).unwrap(),
+        // Air across a room as large as the spec allows, so every admitted window's span is in
+        // the cells: a world that refuses would end the frame before contact.
+        world_blocks::RoomCells::new(128, vec![air; 12_800]).unwrap(),
         game::production::room_loading::content([], &slopes).unwrap(),
         vec![],
     )
