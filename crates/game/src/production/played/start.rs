@@ -13,17 +13,17 @@ impl State {
     /// colours as they stand.
     ///
     /// `energy` is the whole energy Health carries from the intro and the flight, which her
-    /// health starts at (samus-health `PlayStarts`); `arrival` the arrival as the flight handed
-    /// on, with its brightness; `colours` world-doors' palette as it stands, the screen's colours
-    /// and their goal (screens-arrival gap G2); `hud` the HUD as it stands until the status bar
-    /// goes up.
+    /// health starts at (samus-health `PlayStarts`); `brightness` the screen's brightness the
+    /// flight hands on; `colours` world-doors' palette as it stands, the screen's colours and
+    /// their goal (screens-arrival gap G2); `hud` the HUD as it stands until the status bar goes
+    /// up.
     ///
     /// # Errors
     /// The new game's start or fresh energy cannot enter play, or its room can't load.
     pub fn new_game(
         begins: NewGameBegins<'_>,
         energy: types::WholeEnergy,
-        arrival: arrival::State,
+        brightness: types::brightness::Brightness,
         mut frame: frame::State,
         quake: world_quake::State,
         staging: Option<super::room_video::EnemyStaging>,
@@ -38,7 +38,7 @@ impl State {
             screens,
         } = begins;
         let (arrival_state, handed_on) = screens_arrival::a_new_game_begins(
-            arrival.arrival.brightness,
+            brightness,
             types::Palette(colours.goal),
             &arrival::start(start)?,
         );
@@ -99,10 +99,7 @@ impl State {
                 },
                 quake: Model(quake),
                 frame,
-                arrival: arrival::State {
-                    arrival: arrival_state,
-                    ..arrival
-                },
+                arrival: arrival::State::after_flight(arrival_state),
             },
             map,
         ))

@@ -1,4 +1,4 @@
-use super::{Fault, FrameEnd, Journey, Stage, State, arrival, played};
+use super::{Fault, FrameEnd, Journey, Stage, State, played};
 use screens_flight::{MusicQueue, Rules};
 use std::num::NonZeroU16;
 use types::brightness::Brightness;
@@ -86,11 +86,11 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
     assert_eq!(flight.brightness, Brightness::DARK);
     let step = |journey: &mut Journey, end| journey.step(true, end, &scene, Rules::REFERENCE);
     assert_eq!(step(&mut journey, FrameEnd::Lagged), Ok(None));
-    let Stage::Arrival(arrival) = journey.stage else {
-        panic!("the lagged handoff starts the arrival");
-    };
-    assert!(arrival.preparing());
-    assert_eq!(arrival.preparation, arrival::Begun::Not);
+    assert_eq!(
+        journey.stage,
+        Stage::Arrival(Brightness::DARK),
+        "the lagged handoff hands on the dark screen"
+    );
 
     let waiting = journey;
     assert_eq!(step(&mut journey, CLEAR), Err(Fault::RoomBegun));
