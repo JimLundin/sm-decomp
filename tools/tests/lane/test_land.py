@@ -14,6 +14,7 @@ from sm_tools.lane.core.land import (
     LandingError,
     RunListingError,
     ci_state,
+    gate_line,
     mismatch,
 )
 from sm_tools.lane.shell import land as lane_land
@@ -569,3 +570,15 @@ def test_a_proof_of_another_tree_is_refused() -> None:
     assert mismatch(proof, tree="x" * 40, base_tree="u" * 40)
     assert mismatch(proof, tree="t" * 40, base_tree="x" * 40)
     assert mismatch(proof, tree="t" * 40, base_tree="u" * 40) is None
+
+
+def test_the_proof_line_is_found_above_other_gate_lines() -> None:
+    stdout = (
+        "GATE REUSED: invented\n"
+        "PROOF /invented/key.proof.toml\n"
+        "DENY SKIPPED: invented\n"
+        "GATE OK abc lane/invented\n"
+    )
+    gated = gate_line(0, stdout, "")
+    assert gated.proof == "/invented/key.proof.toml"
+    assert gated.line == "GATE OK abc lane/invented"

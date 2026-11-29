@@ -148,7 +148,10 @@ def gate_line(status: int, stdout: str, stderr: str) -> Gated:
                 *(("stderr:", *errors) if errors else ()),
             ))
         )
-    found = PROOF_LINE.match(lines[-2]) if len(lines) > 1 else None
+    found = next(
+        (match for line in lines[:-1] if (match := PROOF_LINE.match(line))),
+        None,
+    )
     if not found:
         message = "gate --full printed no PROOF line: commit everything and gate again"
         raise LandingError(message)

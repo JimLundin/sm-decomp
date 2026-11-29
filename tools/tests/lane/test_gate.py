@@ -270,17 +270,21 @@ def test_other_compiler_flags_run_again(fixture: Gate) -> None:
     assert not fixture.reuses({"RUSTFLAGS": "--cap-lints=allow"})
 
 
-def test_a_missing_cargo_deny_runs_again_and_says_deny_was_skipped(
-    fixture: Gate,
-) -> None:
-    fixture.settled()
+def without_deny(fixture: Gate) -> str:
     _ = (fixture.bin / "cargo-deny").rename(fixture.bin / "no-cargo-deny")
     entries = (
         entry
         for entry in os.get_exec_path()
         if entry and not Path(entry, "cargo-deny").exists()
     )
-    path = ":".join((str(fixture.bin), *entries))
+    return ":".join((str(fixture.bin), *entries))
+
+
+def test_a_missing_cargo_deny_runs_again_and_says_deny_was_skipped(
+    fixture: Gate,
+) -> None:
+    fixture.settled()
+    path = without_deny(fixture)
     assert not fixture.reuses({"PATH": path})
     out = fixture.passes({"PATH": path})
     assert "GATE REUSED: " in out
@@ -774,6 +778,21 @@ def test_an_uncommitted_change_writes_no_proof(engine_change: Gate) -> None:
     )
     assert status == 0, out
     assert "PROOF " not in out
+
+
+def test_a_full_gate_without_cargo_deny_refuses_and_proves_nothing(
+    engine_change: Gate,
+) -> None:
+    settings = {
+        "SM_GATE_BASE": "HEAD~1",
+        "PATH": without_deny(engine_change),
+    } | replay_environment(engine_change)
+    _ = engine_change.passes(settings)
+    status, out = full_gate(engine_change, settings)
+    assert status == 1, out
+    assert "GATE OK " not in out
+    assert not re.search(r"(?m)^PROOF ", out)
+    assert engine_change.ran_checks() == ()
 
 
 def test_the_gate_takes_only_full_as_an_argument(fixture: Gate) -> None:

@@ -22,6 +22,7 @@ from sm_tools.lane.core.changes import groups
 from sm_tools.lane.core.gate import (
     DOMAIN_ROOTS,
     FAULTS,
+    FULL_NEEDS_DENY,
     NO_DENY,
     NOT_RUN,
     OWNERS,
@@ -537,6 +538,9 @@ def finish(plan: Plan, ran: Sequence[Ran], stopping: str) -> int:
 
 def checked(base: str, *, full_proof: bool = False) -> int:
     rust, deny = toolchain()
+    if full_proof and deny is None:
+        print("\n".join((FULL_NEEDS_DENY, f"GATE FAILED {branch()}")))
+        return 1
     prereview = run_check(prereview_check(base, sys.executable))
     key = key_of(base, rust, deny)
     plan = plan_of(base, key, full_proof=full_proof, deny=deny is not None)
