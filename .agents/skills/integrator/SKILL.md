@@ -16,6 +16,8 @@ model needs a change, report it as a finding for the next round.
 
 1. **Read** the spec, decode notes and model interface. Map every input to a production owner
    or an independently observed scoped input, and every output to its consumer or declared limit.
+   A constant game would supply in place of a missing producer becomes an observed input of the
+   scoped case, or a typed Unsupported.
 2. **Wire production.** Add the actual clean entry to `game::production`. The engine holds the
    complete clean State; adapters supply traits and publish complete outputs. Validate before
    committing State and outputs together. Write only wiring, which steps the model, converts types

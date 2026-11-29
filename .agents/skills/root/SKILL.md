@@ -35,10 +35,12 @@ A brief is the whole of what a fresh session knows. Write it like this:
 - **The done-condition** of the step, and what to report.
 - **What is already ruled**, so the session builds on it.
 - **One step, a time limit and the push as the end** (outside the confined roles). A lane does one step
-  of about 30 minutes: make the change, prove the narrowest test locally, push, start focused
-  CI and hand back the run ids. The root watches CI in the background and briefs a fresh lane
-  on a failure. Each brief states a 45-minute check-in, after which the lane hands back what it
-  has: most of a longer lane's time goes to waiting on local replay tests (4–10 minutes a run).
+  of about 30 minutes: make the change, prove the narrowest test locally, run `gate --full` once
+  on the final tree, push the branch and hand back its head and `PROOF` line. The landing rests
+  on that proof (MODEL §1 decision 39). Each brief states a 30-minute check-in, the
+  `SM_LANE_CHECK_IN` default after which `worktree status` marks a quiet lane `SILENT`. At the
+  check-in the lane hands back what it has. Most of a longer lane's time goes to waiting on local
+  replay tests, 4 to 10 minutes a run.
 
 For the two confined roles, the brief is also part of the barrier:
 - **Spec words only.** Name spec entries and player-visible behaviour, and phrase findings as
@@ -122,7 +124,7 @@ phrase that matches the lexicon, which rewording clears.
 On every status pass run `uv run --locked --project tools worktree status` and act on each
 `SILENT` row (a lane quiet past its check-in) and each `DIRTY` one (work only its worktree holds:
 uncommitted files or commits origin lacks). Name each agent by its role and branch when you start
-it, and stop a lane's gate with `worktree stop BRANCH`, never by a pid typed by hand. Send an
+it. Stop a lane's gate with `worktree stop BRANCH`, which finds the gate's pid itself. Send an
 import's `refusal-brief.md` unedited as the follow-up brief. After each landing run
 `worktree prune`; `worktree add` refuses a lane the disk or the lane count can't hold. A group's
 coordinator (PROCESS, *Roles*) stages its stack; land it as one batch, its lanes in order.
@@ -137,7 +139,7 @@ bundles.
 
 One landing PR may carry several independently reviewed changes (Jim, 2026-11-25), each kept as
 its own commits, in an order where each applies onto the one before, sharing the PR's one CI run.
-A batch holds at most one round.
+A batch holds at most one round, or one group's stack of rounds with its lanes in order.
 
 Land in the background, from the main checkout, with
 `uv run --locked --project tools land NAME LANE... --title TITLE --body-file BODY`, the lanes in
@@ -172,13 +174,15 @@ under a new NAME), 4 when the CI run failed or was cancelled, and 5 when it time
 `--after SHA` stacks a landing on an earlier one whose head is SHA: it builds on SHA and lands
 only once SHA is on `main`.
 
-When a batch's run fails:
+When a batch's landing fails, at its gate before any push or in its CI run:
 
-- Find the failing change in its log. The changes before it are the green prefix; when it is the
-  first, the prefix is empty and nothing lands.
-- Land the prefix's lanes under a new NAME, never force-pushing the old landing branch.
-- Send the failing change back to its lane. The changes after it haven't passed CI without it:
-  re-batch them onto the landed prefix in a later landing, on their own CI run.
+- Find the failing change from the failing check's finding. The gate's output names it for a job
+  the proof covers, and the CI run's log for a job the proof lacks. When the finding points at no
+  single change, gate a shorter prefix of the lanes with `land --dry-run`. The changes before the
+  failing one are the green prefix; when it is the first, the prefix is empty and nothing lands.
+- Land the prefix's lanes under a new NAME. The old landing branch stays as it was pushed.
+- Send the failing change back to its lane. The changes after it haven't been proved without it:
+  re-batch them onto the landed prefix in a later landing, with its own proof.
 - A cancelled run names no failing change: re-run it, then the same command again.
 
 The root retires finished clean-room exports, and removes an abandoned lane's worktree and

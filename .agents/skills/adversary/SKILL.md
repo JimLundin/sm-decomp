@@ -55,14 +55,16 @@ Your brief names the import and integration branches, the blind review, and the 
    `Rules` lets a caller adjust.
 4. **The replay is honest.** Trace each case's seed, causal inputs, production entry and independent
    expectations. State carries between cuts; missing data fails; borrowed producers and exclusions
-   limit the claim explicitly. Re-run the indexed case and confirm the declared one-line fault
+   limit the claim explicitly. Each constant game supplies in place of a missing producer is an
+   observed input of the scoped case or a typed Unsupported; any other is a finding for the
+   integrator. Re-run the indexed case and confirm the declared one-line fault
    fails it. Model faults require role-authorised tooling.
 5. **The baseline holds.** Compare the complete indexed outcomes, observation digests, counts,
    null evidence and continuations with `main`. A supported case becoming Unsupported or an
    earlier divergence is a regression. Review any explicit transition atom by atom; a held
    Unsupported boundary never earns behaviour acceptance.
-6. **Shape and size** (MODEL §1 decisions 19 and 38). Judge size by readability, never by a line
-   count or another code base. In the model and in the integration diff, give concrete findings
+6. **Shape and size** (MODEL §1 decisions 19 and 38). Judge size by how the code reads, against
+   this code base alone. In the model and in the integration diff, give concrete findings
    for duplication, a function doing two jobs, near-duplicate types and the conversions between
    them, state held twice, an adapter working around an interface that can't say what the model
    needs, and code larger than an explicit form needs; code crammed to save lines is a finding
