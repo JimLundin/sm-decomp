@@ -7,7 +7,7 @@ pub(super) mod scoped;
 use super::data_failure;
 use super::result::Outcome;
 use game::production::played::explosion::{Cut, Destination, State};
-use game::state::video::{Colour, Oam, OamEntry};
+use game::state::video::{Oam, OamEntry};
 use oracle_record::{Cut as RecordCut, FrameRecord, NmiKind};
 
 pub(super) use drawing::{actual, visible};
@@ -86,11 +86,6 @@ pub(super) fn seed_state(
     seed: &FrameRecord,
     content: &data::assets::explosion::Station,
 ) -> Result<State, Outcome> {
-    let cols: &[u16; 256] = seed
-        .cgram
-        .as_ref()
-        .try_into()
-        .map_err(|_| data_failure(Some(seed.index), "station seed palette"))?;
     let mut oam = Oam::default();
     let (low, high) = seed
         .oam
@@ -118,7 +113,7 @@ pub(super) fn seed_state(
         },
         word(seed, 0x09e2)? != 0,
         game::production::played::zebes::Colours {
-            palette: cols.map(Colour),
+            palette: super::colour_effects::seed_palette(seed, "station seed palette")?,
             effects: super::colour_effects::station_places(&seed.wram, content.navigation_light)?,
         },
         oam,

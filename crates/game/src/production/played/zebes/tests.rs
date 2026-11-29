@@ -1,15 +1,15 @@
 use super::Rules;
 use super::{Colours, Flow, LoadDestination, State};
-use crate::state::video::{Colour, Oam};
+use crate::state::video::Oam;
 use data::assets::zebes::{EffectContent, Zebes};
 use enum_map::EnumMap;
 use samus_health::{EnergyAmount, EnergyLoss, ProtectionFrames, Warning};
 use screens_zebes::FrameAdvance;
 use types::WholeEnergy;
-use types::colour_effects::ColourEffectsState;
+use types::colour_effects::{ColourEffectRef, ColourEffectsState};
 use types::zebes::{
-    CaptionContent, CaptionHolds, ColourEffectRef, DrawingPages, PageRefs, PaletteRef, PixelPoint,
-    PlacedPicture, PlanetPictures, SpriteGraphicsRef, SpritePictureRef, StarField, SubtitleChoice,
+    CaptionContent, CaptionHolds, DrawingPages, PageRefs, PaletteRef, PixelPoint, PlacedPicture,
+    PlanetPictures, SpriteGraphicsRef, SpritePictureRef, StarField, SubtitleChoice,
     TileGraphicsRef, TileMapRef, ZebesScene, ZebesStage,
 };
 
@@ -84,8 +84,8 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
         health,
         99,
         Colours {
-            palette: [Colour(0); 256],
-            effects: ColourEffectsState::all_free(),
+            palette: types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]),
+            effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),
         },
         Oam::default(),
         SubtitleChoice::EnglishOnly,
@@ -127,8 +127,8 @@ fn distinct_seed_contexts_survive_checkpoint_encoding() {
             health,
             99,
             Colours {
-                palette: [Colour(0); 256],
-                effects: ColourEffectsState::all_free(),
+                palette: types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]),
+                effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),
             },
             Oam::default(),
             SubtitleChoice::EnglishOnly,

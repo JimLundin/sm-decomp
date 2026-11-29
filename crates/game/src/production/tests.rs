@@ -7,9 +7,9 @@ fn movement_state_shape_remains_pinned() {
 }
 
 #[test]
-fn colour_effects_state_shape_remains_pinned() {
+fn colours_state_shape_remains_pinned() {
     assert_eq!(
-        canonical::model::pin_holds::<crate::state::owned::ColourEffectsPin>(),
+        canonical::model::pin_holds::<crate::state::owned::ColoursPin>(),
         Ok(())
     );
 }

@@ -320,10 +320,7 @@ fn from_station(station: &explosion::State) -> zebes::State {
         station.finished,
         station.health.0,
         station.maximum,
-        zebes::Colours {
-            palette: station.palette,
-            effects: station.effects.0.clone(),
-        },
+        station.colours.0.clone(),
         station.oam,
         if station.japanese_subtitles {
             SubtitleChoice::WithJapanese
