@@ -250,8 +250,7 @@ impl RoomVideo {
         batch.restart_sprites();
         batch.clear_high_oam();
         if let CountdownPicture::Shown { .. } = sprites.timer {
-            let figures = content.clock_figures.as_ref().ok_or(Fault::Hud)?;
-            let (count, timer) = CountdownFigures::new(figures)
+            let (count, timer) = CountdownFigures::new(&content.clock_figures)
                 .map_err(|_| Fault::Hud)?
                 .sprites(sprites.timer)
                 .ok_or(Fault::Hud)?;
