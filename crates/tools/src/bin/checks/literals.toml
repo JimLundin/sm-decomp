@@ -180,7 +180,6 @@
 "struct State" = { "256" = 1 }
 
 ["crates/game/src/production/ridley.rs"]
-"const SPRITE_ROW" = { "8" = 1 }
 "fn flyby_content" = { "15" = 1, "2" = 1, "9" = 1 }
 "fn show_flyby" = { "15" = 1 }
 

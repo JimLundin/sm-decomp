@@ -56,12 +56,10 @@ pub struct Run<'a> {
     pub ceres: Stage,
 }
 
-impl Run<'_> {
-    /// Whether the station's boss counts as beaten: Ceres's main boss is defeated.
-    #[must_use]
-    pub fn ridley_beaten(&self) -> bool {
-        self.progress.defeated[types::Area::Ceres][BossKind::MainBoss]
-    }
+/// Whether the station's boss counts as beaten: Ceres's main boss is defeated.
+#[must_use]
+pub fn ridley_beaten(progress: &Progress) -> bool {
+    progress.defeated[types::Area::Ceres][BossKind::MainBoss]
 }
 
 /// Why the next room did not load.
@@ -106,7 +104,7 @@ pub enum LoadFault {
 }
 
 /// The screen's first sprite row: the sprite rows follow the eight background rows.
-const SPRITE_ROW: usize = 8;
+pub(super) const SPRITE_ROW: usize = 8;
 
 /// What the room's loading leaves of the screen, once the work `call` names is done.
 ///
@@ -197,7 +195,7 @@ struct Placed {
 fn placed(version: &world::Version, run: Run<'_>) -> Placed {
     let ridley = version
         .ceres_ridley
-        .then(|| CeresRidley::place(run.ridley_beaten()))
+        .then(|| CeresRidley::place(ridley_beaten(run.progress)))
         .flatten();
     let mut placed = Placed {
         ridley,
@@ -279,7 +277,7 @@ pub fn setup(
             .ok_or(LoadFault::Room(through))?
             .rule,
         room: version(rooms, through, progress)?.setup,
-        ridley_beaten: progress.defeated[types::Area::Ceres][BossKind::MainBoss],
+        ridley_beaten: ridley_beaten(progress),
     })
 }
 
@@ -596,7 +594,7 @@ pub fn door_cells(
         let leads = match room.doors.get(door.place()) {
             Some(&Door::To(through)) => Leads::Doorway {
                 doorway: types::DoorwayId(through.0),
-                items_dark: lit(world, entered_room(world, through)?)?,
+                items_dark: items_dark(world, entered_room(world, through)?)?,
             },
             Some(Door::Nowhere) => Leads::Nowhere,
             None => return Err(LoadFault::DoorNotListed(here)),
@@ -614,11 +612,7 @@ pub fn door_cells(
 /// # Errors
 /// A room the world lacks.
 pub fn items_dark(world: &World, here: data::id::RoomId) -> Result<bool, LoadFault> {
-    lit(world, here)
-}
-
-fn lit(world: &World, room: data::id::RoomId) -> Result<bool, LoadFault> {
-    let room = world.room(room).ok_or(LoadFault::NotInWorld(room))?;
+    let room = world.room(here).ok_or(LoadFault::NotInWorld(here))?;
     Ok(room.item_lighting == ItemLighting::Dark)
 }
 
