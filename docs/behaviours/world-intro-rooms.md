@@ -6,7 +6,8 @@ supplies cell reactions, and [Samus's movement](samus-movement.md) decides what 
 reaches a cell. [The intro](screens-intro.md) owns the background picture and gives the order to
 open the room. [Samus at the start of the intro](samus-intro-entry.md) supplies the actor this
 room places. [RememberIntroPose](samus-intro-turns.md#rememberintropose) records her standing-left
-placement and decides whether her standing clip restarts. This covers the collision grid handoff
+placement in her pose history; whether her clip starts or keeps is samus-appearance's
+[PlacedStandingLeft](samus-appearance.md#placedstandingleft). This covers the collision grid handoff
 and her placement within [room loading](../architecture/domains.md#rooms).
 
 Positions are signed 16.16 pixels. The two halves of a position are its whole pixel and its
