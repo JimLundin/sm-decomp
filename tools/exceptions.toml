@@ -61,7 +61,7 @@ reason = "runs git, the verifier and required-witnesses with argument lists the 
 [[exception]]
 path = "src/sm_tools/ci/shell/replay_data.py"
 rule = "banned-api"
-reason = "the replay data's shell passes PATH to openssl and curl, which it runs by name, and removes its staging folder"
+reason = "the replay data's shell passes PATH to openssl and curl, which it runs by name, removes its staging folder, and runs a command with the witness environment"
 
 [[exception]]
 path = "src/sm_tools/ci/shell/replay_data.py"
@@ -71,12 +71,12 @@ reason = "the replay data's shell prints the packed asset's name, digest, size a
 [[exception]]
 path = "src/sm_tools/ci/shell/replay_data.py"
 rule = "suspicious-subprocess-import"
-reason = "runs openssl and curl with argument lists the core builds, never through a shell"
+reason = "runs openssl and curl with argument lists the core builds, and the command `run` names, never through a shell"
 
 [[exception]]
 path = "src/sm_tools/ci/shell/replay_data.py"
 rule = "subprocess-without-shell-equals-true"
-reason = "runs openssl and curl with argument lists the core builds, never through a shell"
+reason = "runs openssl and curl with argument lists the core builds, and the command `run` names, never through a shell"
 
 [[exception]]
 path = "src/sm_tools/ci/shell/required_witnesses.py"
@@ -151,7 +151,7 @@ reason = "the tools' one runner of processes, which runs git by name from PATH a
 [[exception]]
 path = "src/sm_tools/lane/shell/land.py"
 rule = "banned-api"
-reason = "the landing shell reads argv and the environment, runs gh and the gate, removes landed worktrees and waits between polls of CI"
+reason = "the landing shell reads argv and the environment, fetches the pinned standards, runs gh and the checks, removes landed worktrees and waits between polls of CI"
 
 [[exception]]
 path = "src/sm_tools/lane/shell/land.py"
@@ -161,12 +161,12 @@ reason = "the landing shell prints each pick, poll and removal as it happens"
 [[exception]]
 path = "src/sm_tools/lane/shell/land.py"
 rule = "suspicious-subprocess-import"
-reason = "runs gh by name from PATH and the gate in the landing worktree, with fixed arguments"
+reason = "runs gh by name from PATH and the checks in the landing worktree, with fixed arguments"
 
 [[exception]]
 path = "src/sm_tools/lane/shell/land.py"
 rule = "subprocess-without-shell-equals-true"
-reason = "runs gh by name from PATH and the gate in the landing worktree, with fixed arguments"
+reason = "runs gh by name from PATH and the checks in the landing worktree, with fixed arguments"
 
 [[exception]]
 path = "src/sm_tools/lane/shell/land.py"

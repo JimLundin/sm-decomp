@@ -20,7 +20,7 @@ from sm_tools.ci.core.volume import (
     report,
     wrong_scc,
 )
-from sm_tools.lane.shell.gate import standards
+from sm_tools.lane.shell.worktree import standards
 from sm_tools.shell.process import git, run
 
 type Counts = FrozenOrderedDict[str, int]

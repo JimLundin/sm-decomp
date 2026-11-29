@@ -6,7 +6,6 @@ from sm_tools.ci.core.proof import (
     Proof,
     ProofError,
     from_toml,
-    status_context,
     to_toml,
 )
 
@@ -68,7 +67,3 @@ def edited(old: str, new: str) -> str:
 def test_a_malformed_proof_is_refused(source: str) -> None:
     with pytest.raises(ProofError):
         _ = from_toml(source)
-
-
-def test_a_job_posts_under_its_local_context() -> None:
-    assert status_context("replay") == "local/replay"

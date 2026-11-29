@@ -1,5 +1,4 @@
 import json
-import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import PurePath
@@ -7,12 +6,8 @@ from typing import cast
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-from sm_tools.ci.core.proof import JobProof, Proof, status_context
-
 PR_TRIES = 6
 POLL_SECONDS = 15
-GATE_LINES = 20
-GATE_ERRORS = 10
 POLLS = 3 * 3600 // POLL_SECONDS
 CACHES = FrozenOrderedSet((
     "__pycache__",
@@ -27,16 +22,16 @@ HEAD_PREFIX = "branch refs/heads/"
 WORKTREE_PREFIX = "worktree "
 IGNORED = "!! "
 RUN_FIELDS = FrozenList(("headSha", "status", "conclusion", "event"))
-FULL_GATE = FrozenList((
+RUST_CHECKS = "--checks=format,lint,test"
+PREREVIEW = FrozenList((
     "uv",
     "run",
     "--locked",
     "--project",
     "tools",
-    "gate",
-    "--full",
+    "prereview",
 ))
-PROOF_LINE = re.compile(r"^PROOF (\S.*)$")
+NOTES = "refs/notes/checks"
 
 
 class LandingError(Exception):
@@ -131,52 +126,26 @@ def conflict(
     )
 
 
-@dataclass(frozen=True, slots=True)
-class Gated:
-    line: str
-    proof: str
+def proving(standards: str, base: str) -> FrozenList[FrozenList[str]]:
+    rust = (f"{standards}/rust/check.sh", "step")
+    python = (f"{standards}/python/check.sh", "step")
+    return FrozenList((
+        FrozenList((*rust, RUST_CHECKS, ".")),
+        FrozenList((*python, "tools")),
+        FrozenList((*PREREVIEW, base)),
+        FrozenList((*rust, "--verify", RUST_CHECKS, ".")),
+        FrozenList((*python, "--verify", "tools")),
+    ))
 
 
-def gate_line(status: int, stdout: str, stderr: str) -> Gated:
-    lines = stdout.strip().splitlines()
-    if status != 0 or not lines or not lines[-1].startswith("GATE OK"):
-        errors = stderr.strip().splitlines()[-GATE_ERRORS:]
-        raise LandingError(
-            "\n".join((
-                f"the gate failed with status {status}:",
-                *lines[-GATE_LINES:],
-                *(("stderr:", *errors) if errors else ()),
-            ))
-        )
-    found = next(
-        (match for line in lines[:-1] if (match := PROOF_LINE.match(line))),
-        None,
-    )
-    if not found:
-        message = "gate --full printed no PROOF line: commit everything and gate again"
-        raise LandingError(message)
-    return Gated(lines[-1], found.group(1))
-
-
-def mismatch(proof: Proof, *, tree: str, base_tree: str) -> str | None:
-    if proof.tree == tree and proof.base_tree == base_tree:
-        return None
+def failed_check(command: Sequence[str], status: int) -> str:
     return (
-        f"the gate's proof is of tree {proof.tree[:9]} over {proof.base_tree[:9]},"
-        f" not the landing's {tree[:9]} over {base_tree[:9]}"
+        f"{' '.join(command)} failed with status {status}; nothing was pushed"
     )
 
 
-def status_description(job: JobProof) -> str:
-    return f"passed locally in {job.seconds}s"
-
-
-def landed_comment(head: str, proof: Proof) -> str:
-    jobs = ", ".join(
-        f"{name} {job.seconds}s" for name, job in proof.jobs.items()
-    )
+def landed_comment(head: str) -> str:
     return (
-        f"Landed on main as a fast-forward to `{head[:9]}`; its local proof"
-        f" posted {jobs or 'no jobs'} as `{status_context('JOB')}` statuses,"
-        " and CI ran the jobs it lacks."
+        f"Landed on main as a fast-forward to `{head[:9]}`, its checks recorded"
+        f" in `{NOTES}`."
     )

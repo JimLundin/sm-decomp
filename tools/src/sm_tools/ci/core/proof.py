@@ -16,7 +16,6 @@ JOBS = FrozenList((
     "replay",
     "faults",
 ))
-STATUS = "local/{job}"
 FIELDS = FrozenList((
     "version",
     "commit",
@@ -155,7 +154,3 @@ def from_toml(source: str) -> Proof:
         recorded=string(fields, "recorded"),
         jobs=jobs_of(fields),
     )
-
-
-def status_context(job: str) -> str:
-    return STATUS.format(job=job)
