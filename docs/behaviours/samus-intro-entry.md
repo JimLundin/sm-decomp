@@ -35,8 +35,8 @@ and its fraction.
 | --- | --- | --- |
 | Her supplies | Inventory counts and capacities, in whole units: the energy capacity, and a count and a capacity each of missiles, super missiles, power bombs and reserve energy | weapons, run-progress, output |
 | Her settings | The options' settings the file carries, moonwalk among them, in the options' own type | samus-movement (moonwalk), output |
-| Her control map | Physical pad button per action: Shoot, Jump, Run, Cancel, Select, Aim down and Aim up. The four directions keep their own buttons. | weapons (the shoot button), IntroLendsHerEquipment, output |
-| The player's control map | The map in use when the first lend arrived, kept for the return | IntroLendsHerEquipment |
+| Her control map | A pad button per action as the file binds it, the same type as the file's map: Shoot, Jump, Run, Cancel, Select, Aim down and Aim up. The four directions keep their own buttons. | weapons (the shoot button), IntroLendsHerEquipment, output |
+| The player's control map | The map in use when the first lend arrived, kept for the return, the same type as the file's map | IntroLendsHerEquipment |
 | Whether Samus exists | Waiting, holding the file's whole energy, or created | SamusEntersTheIntro, IntroLendsHerEquipment |
 
 Cells: quantities, domain types and readers.
@@ -67,13 +67,17 @@ This domain reads nothing else of the intro.
 
 The domain has one output, **her creation**, on the frame the lend creates her and on no other:
 
-| Field | Type and units | Read by |
-| --- | --- | --- |
-| where she is made | her centre: a position in pixels | samus-movement, samus-intro-turns (previous centre), world-intro-rooms |
-| how she stands | a Pose: standing still, facing the screen | samus-movement, samus-appearance, samus-intro-turns (prior and older pose) |
-| her energy | whole energy, the file's | samus-health, samus-appearance (her energy before this frame) |
-| her selected item | the item owner's selection | weapons, samus-appearance |
-| her cached body radii | two whole-pixel radii | samus-intro-turns |
+| Field | Type and units | At every creation | Read by |
+| --- | --- | --- | --- |
+| where she is made | her centre: a position in pixels | the same: (0, 0) px with zero fractions | samus-movement, samus-intro-turns (previous centre), world-intro-rooms |
+| how she stands | the way she faces, standing still: left, right or the screen | the same: the screen | samus-movement, samus-appearance, samus-intro-turns (prior and older pose: standing still, facing that way) |
+| her energy | whole energy, the file's | differs: the file's | samus-health, samus-appearance (her energy before this frame) |
+| her selected item | the item owner's selection | the same: no item selected | weapons, samus-appearance |
+| her cached body radii | two whole-pixel radii | the same: both zero | samus-intro-turns |
+
+She is only ever made standing still, so how she stands is the way she faces. Her energy is
+the one field that differs between creations. A model may hold the other four once, and each
+reader still reads them from the creation.
 
 ## Her fresh State
 
@@ -90,10 +94,10 @@ Gaps.
   centre, prior and older pose and cached radii from her creation (Gaps).
 - Her energy before this frame: a gap for samus-appearance, whose initialization doesn't take
   the creation's energy (Gaps).
-- Motion: a gap for samus-movement, whose spec states her State for a newly created Samus
-  nowhere yet: at rest at the place and pose of her creation (Gaps).
-- Health: a gap for samus-health, whose spec states a new file's health nowhere yet: the
-  file's energy and nothing else under way (Gaps).
+- Motion: samus-movement's [NewlyCreated](samus-movement.md#newlycreated), taking the
+  place and the facing of her creation.
+- Health: samus-health's [PlayStarts](samus-health.md#playstarts), a start of play naming the
+  creation's energy.
 
 ### SamusEntersTheIntro
 
@@ -104,8 +108,9 @@ Gaps.
 - The file arrives → set her supplies, control map and settings to the file's, and hold the
   file's whole energy. Samus is waiting [R-new-file, R-hand-on].
 - The lend arrives and Samus is waiting → report her creation. She is made at (0, 0) px with
-  zero fractions, standing still facing the screen, with the held energy, no
-  item selected and cached radii zero. This is the only way she is created, and the lend comes
+  zero fractions, standing still and facing the screen, with no item selected and cached
+  radii zero, the same at every creation. Her energy is the held energy, the one field that
+  differs between creations. This is the only way she is created, and the lend comes
   on the intro's first frame. Samus is created. IntroLendsHerEquipment then applies the lend
   [R-opening-setup, C-opening-loan, C-lend-amounts].
 - A frame or cut with neither input → keep her State, and report no creation
@@ -117,8 +122,9 @@ Gaps.
 - kind: mechanic.
 - summary: the played scenes use the lent missiles and the default controls, and the player's
   controls come back when the intro ends.
-- params: the default control map: Shoot X, Jump A, Run B, Cancel Y, Select Select, Aim down L,
-  Aim up R. The amounts are the change's.
+- params: the default control map, in the file's binding's buttons: Shoot X, Jump A, Run B,
+  Cancel Y, Select Select, Aim down L, Aim up R. In the reference, these are the buttons a new
+  file's control map holds ([ChooseFile](save-files.md#choosefile)). The amounts are the change's.
 - switch: Parameter, the default control map (params).
 - The lend arrives and Samus was waiting → after SamusEntersTheIntro creates her, set her
   missile count and capacity to the lent amounts, 900 and 900 for the intro. Keep the control
@@ -150,13 +156,6 @@ arrives on the intro's last frame. The count it replaces is what the fight's mis
 These are other owners' to state. The values come from the original. The integrated witness at
 the intro's first frame checks those the record shows.
 
-- **samus-movement, a newly created Samus:** at the place and pose of her creation, with
-  horizontal speed 0 pointing right, no dash, vertical speed 0 on the ground, no bounce, not
-  dashing, following the pad, not seated, jump not held, no push under way with the spent push's
-  side left, no getaway shove, her only pose choice the pose she is made in, latest travels
-  zero and her last drawn jump button up.
-- **samus-health, a new file's health:** the file's whole energy with fraction 0, no pending
-  loss, no warning and no protection.
 - **weapons-projectiles, a newly created Samus:** every shot slot empty with zero retained
   fractions, no shot counted and zero cooldown.
 - **samus-intro-turns, a newly created Samus:** her previous centre is where she is made, her
