@@ -186,26 +186,8 @@ impl super::State {
             passing.random,
         );
         Ok(Outputs {
-            serviced_vram: Vec::new(),
-            movement: None,
-            samus_body: None,
-            attached_ridley_door: None,
-            sounds: Vec::new(),
-            doors,
-            health: None,
-            hud: None,
             opening_hud: upper_row,
-            ceres_doors: Vec::new(),
-            lights: None,
-            shaft_overlay_placement: None,
-            shaft_actors: None,
-            shaft_sound_offer: None,
-            elevator_reach: None,
-            ridley: None,
-            warning: None,
-            steam_hit: None,
-            ridley_placed: None,
-            quake: None,
+            ..Outputs::quiet(doors)
         })
     }
 

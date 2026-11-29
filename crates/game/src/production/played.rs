@@ -273,6 +273,34 @@ pub struct Outputs {
     pub quake: Option<world_quake::Effects>,
 }
 
+impl Outputs {
+    /// A frame that publishes the doors' report and nothing from any other owner.
+    const fn quiet(doors: world_doors::Report) -> Self {
+        Self {
+            serviced_vram: Vec::new(),
+            movement: None,
+            samus_body: None,
+            attached_ridley_door: None,
+            sounds: Vec::new(),
+            doors,
+            health: None,
+            hud: None,
+            opening_hud: None,
+            ceres_doors: Vec::new(),
+            lights: None,
+            shaft_overlay_placement: None,
+            shaft_actors: None,
+            shaft_sound_offer: None,
+            elevator_reach: None,
+            ridley: None,
+            warning: None,
+            steam_hit: None,
+            ridley_placed: None,
+            quake: None,
+        }
+    }
+}
+
 /// Why a frame was not played. State is unchanged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
@@ -499,26 +527,22 @@ impl State {
         self.play_time = play_time::after_work(self.play_time, health.state, passing.work_begun);
         self.after_play(content, rules)?;
         Ok(Outputs {
-            serviced_vram: Vec::new(),
             movement: her.outcome,
             samus_body: sprites.samus,
             attached_ridley_door: sprites.door,
             sounds: her.sounds,
-            doors: doors.report,
             health: Some(health),
             hud: Some(hud_outputs),
-            opening_hud: None,
             ceres_doors: enemies.doors,
             lights: enemies.lights,
-            shaft_overlay_placement: None,
             shaft_actors: enemies.shaft_actors,
             shaft_sound_offer,
             elevator_reach,
             ridley: enemies.ridley,
             warning: enemies.warning,
             steam_hit: enemies.steam_hit,
-            ridley_placed: None,
             quake: Some(shaken),
+            ..Outputs::quiet(doors.report)
         })
     }
 
@@ -739,26 +763,16 @@ impl State {
         self.hud.0.out_of_play(&out_of_play);
         self.finish_passage(&exports, loaded, passing, content);
         Ok(Outputs {
-            serviced_vram: Vec::new(),
-            movement: None,
-            samus_body: None,
-            attached_ridley_door: None,
-            sounds: Vec::new(),
-            doors: exports.report,
-            health: None,
-            hud: None,
-            opening_hud: None,
             ceres_doors: enemies.doors,
             lights: enemies.lights,
             shaft_overlay_placement,
             shaft_actors: enemies.shaft_actors,
             shaft_sound_offer,
-            elevator_reach: None,
             ridley: enemies.ridley,
             warning: enemies.warning,
             steam_hit: enemies.steam_hit,
             ridley_placed,
-            quake: None,
+            ..Outputs::quiet(exports.report)
         })
     }
     fn shaft_outputs(
