@@ -6,6 +6,14 @@ use types::{Checked, Kind, Switch};
 /// A spec entry, by its id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BehaviourId {
+    /// Each cut runs room work, continues the interrupted work, or offers the explosion its turn.
+    CutsMakeWork,
+    /// Each room pass counts one frame of play, draws one random number and shows the escape
+    /// clock; the locked passes also draw her and the status bar.
+    LockedRoomPass,
+    /// On the platform the status bar is drawn as the elevator holds her, from what the last
+    /// ordinary frame left.
+    LockedStatusBar,
     /// Samus stops on the elevator and the escape clock holds.
     ElevatorStopsSamus,
     /// The shaft keeps running through the wait and the fade.
@@ -17,6 +25,9 @@ pub enum BehaviourId {
 impl BehaviourId {
     /// Every entry, in the spec's order.
     pub const ALL: &[Self] = &[
+        Self::CutsMakeWork,
+        Self::LockedRoomPass,
+        Self::LockedStatusBar,
         Self::ElevatorStopsSamus,
         Self::PlatformWait,
         Self::DepartureHandoff,
@@ -42,6 +53,30 @@ pub struct Behaviour {
 #[must_use]
 pub const fn behaviour(id: BehaviourId) -> Behaviour {
     match id {
+        BehaviourId::CutsMakeWork => Behaviour {
+            id: BehaviourId::CutsMakeWork,
+            summary: "Each cut runs room work, continues the interrupted work, or offers the \
+                      explosion its turn.",
+            kind: Kind::Timing,
+            switch: Switch::Fixed,
+            checked: Checked::ByVectors,
+        },
+        BehaviourId::LockedRoomPass => Behaviour {
+            id: BehaviourId::LockedRoomPass,
+            summary: "Each room pass counts one frame of play, draws one random number and shows \
+                      the escape clock; the locked passes also draw her and the status bar.",
+            kind: Kind::Timing,
+            switch: Switch::Fixed,
+            checked: Checked::ByVectors,
+        },
+        BehaviourId::LockedStatusBar => Behaviour {
+            id: BehaviourId::LockedStatusBar,
+            summary: "On the platform the status bar is drawn as the elevator holds her, from \
+                      what the last ordinary frame left.",
+            kind: Kind::Mechanic,
+            switch: Switch::Fixed,
+            checked: Checked::ByVectors,
+        },
         BehaviourId::ElevatorStopsSamus => Behaviour {
             id: BehaviourId::ElevatorStopsSamus,
             summary: "Samus stops on the elevator and the escape clock holds.",
