@@ -19,6 +19,7 @@
 # refill = { capacity = c } makes the vector an owner's refill between frames
 # (EnergyRefilled), not an admitted frame: it has before, refill and after, and no
 # inputs, sound or protection_drawn.
+# impact_worth and refill's capacity are WholeEnergy counts 0..32767.
 
 [[vector]]
 id = "R-maintenance-current"

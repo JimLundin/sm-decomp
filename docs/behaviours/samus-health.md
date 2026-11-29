@@ -52,13 +52,18 @@ frame's warning sound and protection while drawn. Between frames an owner can re
 her energy: Health takes its State and the refill's capacity and gives back only its
 State, with no warning sound and no protection while drawn.
 
+`WholeEnergy` is Health's interface for a whole-energy count, `0..32767` (MODEL §1 decision
+38): Health names its inputs in it, a hit's worth and a refill's capacity. The hitters' side
+is those owners' to adopt in their rounds: boss-ceres-ridley's worth and Run Progress's
+capacity.
+
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
 | current energy | `EnergyAmount`: whole `0..32767`, fraction `0..65535`, in energy | `PeriodicLoss`, `LowEnergyWarning`, `TailHit`; Appearance's `Breathing`, after the frame's hit and before its periodic loss; HUD's `EnergyGauge` and Appearance's drawing, as the frame leaves it; output |
 | pending periodic loss | `EnergyLoss`: whole `0..32767`, fraction `0..65535`, in energy | `PeriodicLoss` |
 | warning requested | `Warning`: `Off` or `On` | `LowEnergyWarning`; output |
 | remaining protection | `ProtectionFrames` in active gameplay frames, `0..96` | `TailHit`, `ProtectionTime`; Ridley's tail contact and the vents' touch, as the frame starts; output |
-| the frame's impact (input) | `Impact`: absent, or an eligible hit worth `d` whole energy, `d` a whole energy count `0..32767` given by the hitter: 15 for Ridley's tail, 0 for a steam puff | `TailHit` |
+| the frame's impact (input) | `Impact`: absent, or an eligible hit worth `d`, a `WholeEnergy` count `0..32767` given by the hitter: 15 for Ridley's tail, 0 for a steam puff | `TailHit` |
 | the frame's warning sound (output) | `WarningSound`: `None`, `Start` or `Stop` | audio |
 | protection while drawn (output) | `ProtectionFrames`: remaining protection after the frame's hit, before the frame spends one | Appearance's drawing (the flash after damage), that frame |
 | a refill (input) | her energy capacity, a `WholeEnergy` count `0..32767`, from Run Progress | `EnergyRefilled` |
