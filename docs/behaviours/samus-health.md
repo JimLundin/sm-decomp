@@ -2,16 +2,17 @@
 
 Her energy and brief protection after an eligible hit in Ceres (Ridley's tail, or a
 steam puff in the escape), her energy after periodic loss, the warning requested
-while that energy is low, and her energy filled to her capacity when the flight to
-Zebes hands over to the Landing Site. Vectors:
+while that energy is low, her energy filled to her capacity when the flight to
+Zebes hands over to the Landing Site, and her health as play starts. Vectors:
 [samus-health.toml](../../scenarios/vectors/samus-health.toml).
 
 ## Header
 
 **Scope.** This is a bounded part of H1, Energy, reserves and death. It covers periodic
 loss while time runs and neither damage-reducing suit is equipped, consumption of that
-pending loss, the low-energy warning, an eligible hit in Ceres and its protection, and
-the refill to full energy another owner asks for between frames.
+pending loss, the low-energy warning, an eligible hit in Ceres and its protection, the
+refill to full energy another owner asks for between frames, and her health at each start
+of play.
 Health owns one current energy and one remaining protection count. The existing pickup
 inventory's whole energy is a neighboring pickup value. Production must reconcile that
 projection with this current authority before claiming integrated pickup behavior.
@@ -25,7 +26,27 @@ what the hit is worth in whole energy. Two hitters give one in Ceres, both in
 [boss-ceres-ridley](boss-ceres-ridley.md): Ridley's tail, whose hit is worth 15, and
 the escape's steam vents (`PuffTouches`), whose puff's hit is worth 0. A refill
 names her energy capacity, which Run Progress owns; in the flight to Zebes the scene
-asks for one on its last cut (screens-zebes, `LandingSiteLoadBegins`).
+asks for one on its last cut (screens-zebes, `LandingSiteLoadBegins`). A start of play
+names the whole energy she starts with. Each start comes at another owner's moment:
+- On the intro's first frame, [samus-intro-entry](samus-intro-entry.md)'s creation of Samus
+  (`SamusEntersTheIntro`) hands in the file's energy (its `her energy`).
+- As the new game begins in Ceres, at [screens-arrival](screens-arrival.md)'s
+  `ANewGameBegins`, the energy is the whole energy Health carries from the intro and the
+  flight, which neither changes.
+- As the Landing Site load begins after the flight to Zebes, at
+  [world-landing-load](world-landing-load.md)'s `LoadSelectsCrateria`, the energy is the
+  whole energy Health carries from the flight's refill.
+- A load of a saved file reaches the same start, with the saved file's whole energy from the
+  save's owner. No record reaches a load, so this is unproved, and replay treats a load as
+  Unsupported until a record reaches it.
+- An attract demo reaches the same start, with the whole energy the demo plays with, from
+  the title's owner (F2). No record holds an attract demo, so this is unproved, and replay
+  treats a demo's start as Unsupported until a record reaches it.
+
+A start's energy enters Health only at these starts, and Health never reads another owner's
+copy of her energy back. This scope adds no second writable energy. One owner for her energy
+(#1088, energy held twice) is still open: `restore_energy` writes the inventory's held Energy
+from Health, and the status bar reads that copy.
 
 **Leaves to others.** Capacities, pickups and equipment belong to Run Progress. HUD
 [EnergyGauge](interface-hud.md#energygauge) shows whole current energy and owns its
@@ -35,9 +56,13 @@ is heard. Appearance owns the flash after damage and Movement owns knockback. Ri
 position, overlap and whether he is tangible or holding Samus; the vents own their
 puffs' reach and touch. Each hitter owns its hit's worth and whether its hit is
 eligible, its touch, its push and its timing; Health judges only its own protection
-and never the hit's worth. Who asks for a refill, and when, is the asking owner's. The
-Landing Site's load clears the warning after the flight's refill; that is room loading's
-(#1023), not Health's.
+and never the hit's worth. Who asks for a refill, and when, is the asking owner's,
+and so is the moment of each start of play.
+
+**Replaces.** Game's `new_file_health` in `crates/game/src/production/played/start.rs`,
+which builds a new file's State from the creation's energy (called from `created` in
+`played/intro_rooms.rs`), and the new game's start in Ceres taking Health's State from its
+caller (`State::new_game`, same file).
 
 **Notation.** An energy amount is a whole count plus an integer fraction measured in
 `1/65536` energy. NeitherSuit means neither Varia nor Gravity is switched on.
@@ -50,12 +75,14 @@ Health plays one step per frame. It takes its State as the frame starts and the
 frame's impact, and gives back its State as the frame leaves it with the
 frame's warning sound and protection while drawn. Between frames an owner can refill
 her energy: Health takes its State and the refill's capacity and gives back only its
-State, with no warning sound and no protection while drawn.
+State, with no warning sound and no protection while drawn. At a start of play, Health takes
+the whole energy she starts with and gives back a complete State made from it alone, likewise
+with no warning sound and no protection while drawn.
 
 `WholeEnergy` is Health's interface for a whole-energy count, `0..32767` (MODEL §1 decision
-38): Health names its inputs in it, a hit's worth and a refill's capacity. The hitters' side
-is those owners' to adopt in their rounds: boss-ceres-ridley's worth and Run Progress's
-capacity.
+38): Health names its inputs in it, a hit's worth, a refill's capacity and a start's energy.
+The hitters' side is those owners' to adopt in their rounds: boss-ceres-ridley's worth, the
+intro's file energy (samus-intro-entry) and Run Progress's capacity.
 
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
@@ -67,13 +94,15 @@ capacity.
 | the frame's warning sound (output) | `WarningSound`: `None`, `Start` or `Stop` | audio |
 | protection while drawn (output) | `ProtectionFrames`: remaining protection after the frame's hit, before the frame spends one | Appearance's drawing (the flash after damage), that frame |
 | a refill (input) | her energy capacity, a `WholeEnergy` count `0..32767`, from Run Progress | `EnergyRefilled` |
+| a start of play (input) | the whole energy she starts with, a `WholeEnergy` count `0..32767`, as that start hands it in (see Reads) | `PlayStarts` |
 
 Current energy, pending loss, warning and protection comprise complete State. A caller can
 set any allowed combination, read it back, carry it, save it and restore it without
 losing either fraction, pending loss, warning state or remaining protection. A
 complete restoration resumes with the same next frame. Reading State changes nothing.
 External pending-loss production and current-energy replacement must be
-explicit owner updates (a refill, `EnergyRefilled`, is one); neither oracle next-state
+explicit owner updates (a refill, `EnergyRefilled`, and a start of play, `PlayStarts`,
+are the two); neither oracle next-state
 feedback nor a HUD history value may silently supply them. No receipt, opportunity count
 or sound queue is additional State.
 
@@ -95,6 +124,8 @@ model's input and publishes the resulting energy through an explicit owner excha
 That exchange's fractional and pending-loss rules are not established here. Existing
 Inventory and adapters do not yet implement it. Until proved, integrated pickups
 requiring this exchange are Unsupported; there must not be two writable live energies.
+A start of play is not such an exchange: its energy enters Health only at the start, and
+nothing reads the file's or the inventory's copy back into Health between starts.
 
 ## Rules
 
@@ -168,8 +199,9 @@ blocks the next hit as after any other [R-steam-hit, C-steam-hit, C-steam-protec
 
 A refill is an owner update between frames, not an admitted frame: it applies in any
 gameplay time and with any suit, and no other rule runs with it. Whole energy above
-the capacity comes down to it. The warning stays On after a refill from low energy;
-the next admitted frame judges it against the refilled energy and requests Stop
+the capacity comes down to it. The warning stays On after a refill from low energy
+[R-flight-refills]. After the flight's refill the Landing Site's start of play clears it
+[R-landing-site-start], so the first admitted frame there requests None
 [C-refill-then-frame].
 
 ### LowEnergyWarning
@@ -182,15 +214,38 @@ the next admitted frame judges it against the refilled energy and requests Stop
   warning becomes On and requests Start [C-borrow, C-threshold-low, C-adjusted-threshold, R-tail-hit,
   C-steam-hit].
 - Whole energy after the frame's hit and loss greater than the threshold, with warning On →
-  warning becomes Off and requests Stop [C-threshold-high, C-refill-then-frame].
+  warning becomes Off and requests Stop [C-threshold-high].
 - Warning already matches that comparison → warning stays as it is and requests None
   [R-maintenance-current, R-tail-protected, C-zero, C-warning-repeat, C-borrow-once,
-  R-steam-hit].
+  R-steam-hit, C-refill-then-frame].
 - checked: oracle (R-maintenance-current); constructed threshold contrasts
   (C-threshold-low, C-threshold-high, C-warning-repeat, C-adjusted-threshold).
 
 The warning uses whole energy alone: a fraction just below the next whole count does
 not move its threshold. Warning state records the request even if audio rejects it.
+
+### PlayStarts
+
+- kind: mechanic
+- summary: each start of play starts her health at the whole energy she starts with, with
+  nothing under way.
+- params: none
+- switch: fixed
+- A start of play naming whole energy `e` → whole energy `e`, energy fraction 0, pending loss
+  0 whole and 0 fraction, warning Off and protection 0, whatever State held before; no warning
+  sound is requested [R-intro-creation, R-ceres-new-game, R-landing-site-start,
+  C-start-empty, C-start-most, C-start-replaces].
+- checked: oracle (R-intro-creation, R-ceres-new-game, R-landing-site-start, which records
+  the warning's clearing); constructed at other energies (C-start-empty, C-start-most) and
+  over a State with everything under way (C-start-replaces), which alone shows the clearing
+  of the fraction, pending loss and protection, from the source.
+
+Play starts on the intro's first frame, as Samus is created; as the new game begins in Ceres;
+and as the Landing Site load begins after the flight to Zebes. A load of a saved file reaches
+the same start and is Unsupported until a record reaches it. Like a refill a start is an owner
+update in place of an admitted frame: it applies in any gameplay time and with any suit, and
+no other rule runs with it. The warning Off it leaves is judged on the next admitted frame like
+any other, so a start at 30 or less requests Start then [C-start-empty-then-frame].
 
 ## Order that matters
 

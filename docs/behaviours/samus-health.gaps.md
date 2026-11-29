@@ -22,8 +22,10 @@ This bounded [spec](samus-health.md) does not complete H1.
    sources, stop-time protection behavior, knockback, and what she shows when hit
    remain outside the admitted scope. Escape countdown has its own clock.
 5. Reserves, refills other than `EnergyRefilled`, capacity changes, death and game-over
-   effects remain missing. The Landing Site's load clears the warning after the flight's
-   refill; that write is room loading's (#1023), and Health does not cover it.
+   effects remain missing. A saved file's load reaches `PlayStarts` unproved and stays
+   Unsupported until a record reaches it.
+   An attract demo's start reaches `PlayStarts` likewise unproved and stays Unsupported until
+   a record holds a demo (front end, F2).
    The station before the flight still refuses energy above capacity (a typed Unsupported in
    game's explosion adapter), so in the integrated departure only a case seeded at the flight
    admits that state; the explosion's round (#1015) takes that refusal out.
