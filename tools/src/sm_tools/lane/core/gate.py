@@ -30,7 +30,8 @@ SM_GATE_FRESH=1 runs the checks anyway.
 gate --full also runs the rest of CI's jobs that the changes tool starts for the base: adjusted
 (every adjusted vector), engine-size (the release app's size report), replay (the shared replay
 command's build, the required witnesses and indexed replay against the reviewed baseline, and the
-content tests) and faults (check-mutants selectable, in place of the fault build). Replay and
+content tests) and faults (check-mutants selectable, in place of the fault build). It needs
+cargo-deny on PATH or in CARGO_HOME's bin, and fails before any check without it. Replay and
 faults read the replay data from the witness environment ci.yml's replay job sets (SM_CACHE,
 SM_ROM, SM_AUDIO_NATIVE, SM_SEARCH_PACKET, SM_TOUCH_PACKET, SM_CONNECTED_SOURCE and SM_LOCK); when
 one is unset or names no path, or the install SM_CACHE sits in is not the pinned replay data
@@ -128,7 +129,11 @@ TEST_FAILED = re.compile(r"^\s+(FAIL|SIGSEGV|SIGABRT|TIMEOUT) \[")
 ORDERED_REV = re.compile(r'^ordered = \{.*\brev = "([0-9a-f]+)"', re.MULTILINE)
 MODULE_OK = r"^(?!\S+: \d+ tests ok in |\s+(Compiling|Finished|Blocking) )"
 NO_DENY = (
-    "DENY SKIPPED: no cargo-deny here; CI's Quality runs cargo deny check bans"
+    "DENY SKIPPED: no cargo-deny here; gate --full refuses to run without it"
+)
+FULL_NEEDS_DENY = (
+    "GATE: gate --full needs cargo-deny for the rules job it proves;"
+    " install it with cargo install --locked cargo-deny"
 )
 CONFIG_NAMES = FrozenList(("config", "config.toml"))
 LIMIT = 20
