@@ -12,6 +12,29 @@ pub(super) type ActorReplies = (
     samus_appearance::SoundsWaiting,
     Option<samus_appearance::HurtOpportunity>,
 );
+
+/// Her motion in the intro's rooms: the scoped content and rules, the `items` she has on loan,
+/// no charge, and the frame's `replies`.
+///
+/// # Errors
+/// [`Fault::HurtNeighbours`] when the frame has no observed hurt opportunity, and
+/// [`Fault::IntroControls`] if the appearance refuses a charge of 0.
+fn motion(
+    content: &ActorsContent,
+    items: types::Set<types::Item>,
+    (waiting, hurt): ActorReplies,
+) -> Result<rooms::Motion<'_>, Fault> {
+    Ok(rooms::Motion {
+        movement: &content.room.movement,
+        appearance: &content.room.appearance,
+        movement_rules: &content.rules.movement,
+        appearance_rules: &content.rules.appearance,
+        items,
+        sounds_waiting: waiting,
+        charge: samus_appearance::Charge::new(0).ok_or(Fault::IntroControls)?,
+        hurt: hurt.ok_or(Fault::HurtNeighbours)?,
+    })
+}
 use crate::intent::SpriteDraw;
 use crate::production::playback::{self, Playback};
 use enum_map::EnumMap;
@@ -361,20 +384,11 @@ impl Actors {
         dissolve: u16,
         closes: bool,
         parity: Parity,
-        (waiting, hurt): ActorReplies,
+        replies: ActorReplies,
         content: &ActorsContent,
     ) -> Result<super::intro_discovery::DiscoveryTurn, Fault> {
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
-        let motion = rooms::Motion {
-            movement: &content.room.movement,
-            appearance: &content.room.appearance,
-            movement_rules: &content.rules.movement,
-            appearance_rules: &content.rules.appearance,
-            items: self.gear.items,
-            sounds_waiting: waiting,
-            charge: samus_appearance::Charge::new(0).ok_or(Fault::IntroControls)?,
-            hurt: hurt.ok_or(Fault::HurtNeighbours)?,
-        };
+        let motion = motion(content, self.gear.items, replies)?;
         self.discovery
             .as_mut()
             .ok_or(Fault::DiscoveryRoom)?
@@ -386,7 +400,7 @@ impl Actors {
         frame: &FrameAwaitingReply<'_>,
         parity: Parity,
         movie: Pressed,
-        (waiting, hurt): ActorReplies,
+        replies: ActorReplies,
         content: &ActorsContent,
     ) -> Result<FightTurn, Fault> {
         let Some(battle) = &mut self.battle else {
@@ -399,16 +413,7 @@ impl Actors {
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
         let visible = frame.state().fight == types::intro::FightVisibility::InFront;
         let (candidates, sounds) = if visible {
-            let motion = rooms::Motion {
-                movement: &content.room.movement,
-                appearance: &content.room.appearance,
-                movement_rules: &content.rules.movement,
-                appearance_rules: &content.rules.appearance,
-                items: self.gear.items,
-                sounds_waiting: waiting,
-                charge: samus_appearance::Charge::new(0).ok_or(Fault::IntroControls)?,
-                hurt: hurt.ok_or(Fault::HurtNeighbours)?,
-            };
+            let motion = motion(content, self.gear.items, replies)?;
             battle.actor_turn(
                 room,
                 &mut self.entry,
