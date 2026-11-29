@@ -2,7 +2,7 @@
 
 use types::arrival::ArrivalState;
 use types::brightness::Brightness;
-use types::{Pair, Palette, Px, StationId};
+use types::{Facing, Pair, Palette, Px, StationId};
 
 use crate::start::Start;
 
@@ -14,6 +14,8 @@ pub struct NewGameStart {
     pub place: Pair<Px>,
     /// Her prior centre: the same place (samus-movement).
     pub prior_centre: Pair<Px>,
+    /// The way she faces as she is made: the screen (samus-movement).
+    pub facing: Facing,
     /// The view's place, the start's (world-camera).
     pub view: Pair<Px>,
     /// Her place as the camera remembers it: the start's, whole pixels with no fraction
@@ -28,8 +30,9 @@ pub struct NewGameStart {
 /// Spec: `ANewGameBegins`. As the flight hands on, the new game begins in the dark.
 ///
 /// The flight hands on the screen's brightness and goal colours. The arrival prepares, with the
-/// screen as the flight left it, no fade count and the music pause not begun; she is made
-/// afresh at the start's place, and the view is where the start puts it.
+/// screen as the flight left it, no fade count and the music pause not begun. Her place is where
+/// the start puts her and she faces the screen, and the view is where the start puts it: the
+/// arrival hands these on to the domains that make her and the view from them.
 ///
 /// So a blanked screen stays blanked until the fade's first step, and the goal colours the
 /// room's loading doesn't write keep what the flight handed on.
@@ -42,6 +45,7 @@ pub const fn a_new_game_begins(
     let handed_on = NewGameStart {
         place: start.place,
         prior_centre: start.place,
+        facing: Facing::Screen,
         view: start.view,
         remembered: start.place,
         station: start.station,
