@@ -257,12 +257,11 @@ reads them back.
   (screens-flight); the new game begins on that frame, before any of the preparation's work,
   so the preparation's first frame already reads the start's place, view and station.
 - **The status bar's frame.** The status bar goes up on the frame after the pause's twentieth, and
-  her block's goal takes the start's own colours on the same frame. On a frame where both happen,
-  `TheStatusBarGoesUp` takes its step first and `ArrivesAtTheTop` reads the wait it leaves, so a
-  wait of `Pausing(20)` with the start ready puts the bar up and she arrives (C-bar-up-and-ready).
-  On that frame the status bar's report still carries her block's goal, the start's own sixteen,
-  and the screen's colours take the goal it leaves, with her suit's sixteen in 192 to 207 and
-  colour 223 black (C-bar-up-and-ready).
+  her block's goal takes the start's own colours on the same frame. On a frame where both happen
+  (a wait of `Pausing(20)` with the start ready), the bar goes up and she arrives. Neither reads
+  what the other leaves, so their order decides nothing anyone sees: the status bar's report
+  carries her block's goal, the start's own sixteen, and the screen's colours have her suit's
+  sixteen in 192 to 207 and colour 223 black (C-bar-up-and-ready).
   The start is made ready later (eight frames later in the record), so on that frame the goal
   handed to world-doors already holds the start's own colours in her block, and the frame count
   interface-hud reads as the status bar goes up is that frame's.
