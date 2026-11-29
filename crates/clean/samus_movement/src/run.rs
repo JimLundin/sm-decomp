@@ -9,7 +9,7 @@ use crate::rules::{Gait, Limits, Rules};
 use crate::tick::Tick;
 use crate::vertical::Contact;
 use types::button::{RUN, SIDES};
-use types::{Buttons, Facing, Fixed, Parts, Side, ZERO, part_below};
+use types::{Buttons, Facing, Fixed, Parts, Side, World, ZERO, part_below};
 
 /// §1.2 carrying on: how her horizontal motion goes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
@@ -164,7 +164,7 @@ impl Run {
     /// dashing from her moves on and her dash grows to its cap; in any other activity whose
     /// speed builds, the backward leap's included (`BackwardLeap`), a dash she has while not
     /// dashing is gone. A push neither builds nor loses it (`PushMoves`).
-    pub(crate) fn dash_for_moves(&mut self, moves: Moves, t: &Tick) {
+    pub(crate) fn dash_for_moves(&mut self, moves: Moves, t: &Tick<impl World>) {
         match moves {
             Moves::Build(gait, _) if running_with_run_held(gait, t.frame.pad) => {
                 self.dashing = Dashing::On;
@@ -188,7 +188,13 @@ impl Run {
     /// to lose gone first, and follows the pad. A push moves her by its speed and her dash; the
     /// frame after it she makes no horizontal move, keeping her speed; the leap moves as its pad
     /// says (`leap`).
-    pub(crate) fn stride(&mut self, moves: Moves, facing: Facing, falls: bool, t: &Tick) -> Stride {
+    pub(crate) fn stride(
+        &mut self,
+        moves: Moves,
+        facing: Facing,
+        falls: bool,
+        t: &Tick<impl World>,
+    ) -> Stride {
         match moves {
             Moves::Build(gait, drift) => self.drift(gait, drift, facing, t),
             Moves::Rest if self.carry == Carry::CarriesOn => self.brake(Drift::Ground, facing, t),
@@ -222,7 +228,7 @@ impl Run {
     /// `BackwardLeap`: holding either side her speed's size builds by the leap's gain to its top
     /// (`WordwiseTopSpeed`), and she moves by it and her dash; holding neither her speed is 0 and
     /// she makes no horizontal move.
-    fn leap(&mut self, t: &Tick) -> Stride {
+    fn leap(&mut self, t: &Tick<impl World>) -> Stride {
         if t.frame.pad.any(SIDES) {
             self.gain(t.rules.leap, t.rules);
             Stride::SpeedAndDash
@@ -238,7 +244,7 @@ impl Run {
     /// straight jump or a fall stops drifting, and the falling ball halts but still moves by its
     /// dash. Else she builds; carrying on in the air she doesn't brake. A spin drifts as
     /// `spin_drift` says; a wall jump always carries on along her facing.
-    fn drift(&mut self, gait: Gait, drift: Drift, facing: Facing, t: &Tick) -> Stride {
+    fn drift(&mut self, gait: Gait, drift: Drift, facing: Facing, t: &Tick<impl World>) -> Stride {
         let (r, pad) = (t.rules, t.frame.pad);
         let (ahead, carries) = (Side::of(facing), self.carry == Carry::CarriesOn);
         if carries && (drift == Drift::Ground || self.way != ahead && drift != Drift::WallJump) {
@@ -267,7 +273,7 @@ impl Run {
     /// read so), or having reached her top speed this frame (`topped`), she carries on along her
     /// facing and moves; otherwise she stops drifting: horizontal speed 0, following the pad, and
     /// she moves by her dash alone.
-    const fn spin_drift(&mut self, topped: bool, facing: Facing, t: &Tick) -> Stride {
+    const fn spin_drift(&mut self, topped: bool, facing: Facing, t: &Tick<impl World>) -> Stride {
         if topped || seen(t.frame.pad, facing).any(FORWARD) {
             self.way = Side::of(facing);
             self.carry = Carry::CarriesOn;
@@ -292,7 +298,7 @@ impl Run {
     /// her below zero she stops at horizontal speed 0, with no speed-up step that frame: she
     /// follows the pad again, or, in a spin (`DriftInTheAir`), her skid ends there and she drifts
     /// as a spin not skidding does (`spin_drift`).
-    fn brake(&mut self, drift: Drift, facing: Facing, t: &Tick) -> Stride {
+    fn brake(&mut self, drift: Drift, facing: Facing, t: &Tick<impl World>) -> Stride {
         if self.speed >= t.rules.brake {
             self.speed -= t.rules.brake;
             return Stride::SpeedAndDash;

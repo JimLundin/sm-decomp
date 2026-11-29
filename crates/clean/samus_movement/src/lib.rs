@@ -8,8 +8,8 @@
 //! `fit` its pose fit, and `knockback` a hit's push. `run` is her horizontal motion and
 //! `vertical` her vertical motion, each a value with its own rules; `collide` what her moves
 //! meet, `jump_held` jump held through, and `chart` with `situation` and `rows` the pose chart;
-//! `created` a newly created Samus, `rules` the tuning parameters and `catalogue` the spec's
-//! entries.
+//! `created` a newly created Samus and the intro's stand, `refused` a frame the room refuses,
+//! `rules` the tuning parameters and `catalogue` the spec's entries.
 //!
 //! A caller holds a `Samus`, every part of her state public (her `Run` with its `Dashing`,
 //! `Vertical`, pose, `Choices`, `Seat`, `JumpHeld` and `Knockback`), and steps her a `Frame` at a
@@ -19,8 +19,20 @@
 //! (`types::Hit`, or none); then `Samus::react` with that hit, which plays the rest of the frame
 //! and returns its `Outcome` (what it gives the camera, the world and her animation, §1, §1.4,
 //! §12's push started and `TouchedCells`, her sprite as the shared `types::Sprite`). `moves`
-//! gives `UnknownPose` for a pose no situation names. The pose chart alone answers through
-//! `Moment::next_pose`.
+//! gives `Unmoved::UnknownPose` for a pose no situation names. The pose chart alone answers
+//! through `Moment::next_pose`.
+//!
+//! # The room she asks
+//!
+//! Spec: `HerMotionAsksSpans`, `TheRoomRefuses`. The room is any `types::World`: it answers
+//! the spans of her body her moves and looks ask (`types::Span`, each cell answered in order
+//! as she reads it), the touches of cells answered per touch, and gives the solid enemies. It
+//! may refuse a cell or a touch with a reason of its own, its `World::Reason`: a caller names
+//! it as its room's type, `<Room as World>::Reason` or the type it wrote there. A refusal she
+//! reads refuses the frame whole: `moves` gives `Unmoved::Refused`, or `react` gives
+//! `Err(Refused)`, holding the `Question` (the span and the cell refused, or the touch) and
+//! the room's reason exactly as the room gave it, which the caller reads back as its own type.
+//! Nothing of her State changes and nothing is reported; skip the frame's hit and its outputs.
 //!
 //! Spec: `WallJump`, her choices. `Outcome::recorded_choice` reports what the frame's choice of
 //! her pose recorded in `Samus::choices`: `Some` wherever the frame chose anew, the pose she
@@ -61,6 +73,11 @@
 //! previous draw's jump in a `DrawnJumpHistory`, and its `travelled` as the caller-held
 //! `TravelledDistances`, each replacing whatever she had before.
 //!
+//! Spec: `TheIntroStandsHerLeft`. When the intro stands her still facing left (as each of its
+//! rooms starts, and at its playback's standing-left hand-off), call
+//! `Samus::stand_still_facing_left`. It is not a frame and reports nothing: it changes her pose and
+//! her two latest choices, and keeps the rest of her State and the caller's memory as it is.
+//!
 //! # An ordinary call
 //!
 //! Restore the caller's complete serde `Samus` (position, pose, `Run`, `Vertical` with its
@@ -72,10 +89,12 @@
 //! cinematic and elevator status, input the held and just-pressed actions, and the game the
 //! frame's parity and the poses' bodies and cannon headings.
 //!
-//! Build a `Frame` with those inputs and call `samus.moves(&frame, &world, &rules)`; the hitter
+//! Build a `Frame` with those inputs and call `samus.moves(&frame, &world, &rules)`, stopping
+//! at a refusal (above); the hitter
 //! judges the frame's hit from `position_after_moves()` and the body of the pose she started
 //! in, samus-health takes its damage, and `samus.react(moves, hit)` plays the rest of the frame
-//! and leaves `samus` her State at the frame's end: save all of it for the next frame. Between
+//! and leaves `samus` her State at the frame's end, or refuses it and leaves her as she was:
+//! save all of it for the next frame. Between
 //! the two calls `samus` is still her State at the frame's start. Keep `outcome.travelled` for
 //! the next cannon opportunity, and replace the
 //! pending aim only when `outcome.pending_aim` publishes a heading. A frame the surrounding mode
@@ -146,6 +165,7 @@ mod getaway;
 mod jump_held;
 mod knockback;
 mod moves;
+mod refused;
 mod rows;
 pub mod rules;
 mod run;
@@ -171,6 +191,7 @@ pub use created::NewSamus;
 pub use getaway::{DeferredMotion, Getaway, Slowdown};
 pub use jump_held::{DrawnJumpHistory, FrameBefore, JumpButton, JumpHeld};
 pub use knockback::{Knockback, Push};
+pub use refused::{Question, Refused, Unmoved};
 pub use rows::{Effect, Met};
 pub use rules::{Bounces, Rules, SpeedCap, WithItem};
 pub use run::{Carry, Dashing, Run};

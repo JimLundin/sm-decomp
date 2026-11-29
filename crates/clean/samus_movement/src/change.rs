@@ -8,6 +8,7 @@ use crate::collide::{Probe, Stop};
 use crate::fit::{Fitted, crouched};
 use crate::getaway::Getaway;
 use crate::moves::MovesMade;
+use crate::refused::Asked;
 use crate::rows::{Effect, Met, Situation};
 use crate::rules::Lowers;
 use crate::run::Dashing;
@@ -18,7 +19,7 @@ use crate::vertical::Contact;
 use types::button::JUMP;
 use types::{
     Action, Aim, Body, Facing, FiringDirection, Fixed, FloorResponse, FloorResponseKind, Item,
-    Parts, Side, VerticalSpeed, ZERO, px,
+    Parts, Side, VerticalSpeed, World, ZERO, px,
 };
 
 /// What the pose change reports: whether her animation's end handed over the pose chosen, where
@@ -71,7 +72,7 @@ impl Samus {
         start: &Self,
         situation: &'static Situation,
         moves: &MovesMade,
-        t: &Tick,
+        t: &Tick<impl World>,
     ) -> Selection {
         let springs = start.pose.body == Body::SpringBall && t.frame.pad.any(JUMP);
         let contact = self
@@ -91,23 +92,23 @@ impl Samus {
     /// records it in her choices (`WallJump`). A change of shape lowers her
     /// (`ShrinkingLowersHer`) and a placement puts her; then her moves' contact acts (`Landing`,
     /// `WallJump`), and then the change's effects (`PadChart`, `AnimationEnds`).
-    pub(crate) fn take_pose(
+    pub(crate) fn take_pose<W: World>(
         &mut self,
         start: &Self,
         moves: &MovesMade,
         selection: Selection,
-        t: &mut Tick,
-    ) -> PoseChange {
+        t: &mut Tick<W>,
+    ) -> Asked<PoseChange, W> {
         let Selection {
             choice: chosen,
             contact,
         } = selection;
         let stepped = if chosen.aim_step {
-            self.step_forward(start, chosen, t)
+            self.step_forward(start, chosen, t)?
         } else {
             chosen
         };
-        let (accepted, fitted) = self.fit_choice(stepped, t);
+        let (accepted, fitted) = self.fit_choice(stepped, t)?;
         let contact = contact.filter(|_| fitted.takes_the_change());
         self.pose = accepted.pose;
         // `WallJump`: her choices move on here alone. Whether the frame chooses is the pose
@@ -119,13 +120,13 @@ impl Samus {
             .record(chosen.chooses_anew(start.pose).then_some(self.pose));
         let pending_aim = transition_firing_aim(start.pose, accepted.pose, t.frame);
         if let Some(lower) = accepted.lower {
-            self.lower(lower, t);
+            self.lower(lower, t)?;
         }
         let placed = (fitted.moved() || accepted.lower.is_some())
             .then(|| self.position.y.with_sub(start.position.y.sub()));
         let response = contact.and_then(|c| self.respond(c, start, t));
         self.apply_effects(start, &moves.left, accepted, t);
-        PoseChange {
+        Ok(PoseChange {
             pose: (self.pose != start.pose).then_some(self.pose),
             handed_over: chosen.handed_over,
             placed,
@@ -133,7 +134,7 @@ impl Samus {
             floor_response: response.or(moves.floor_stop),
             contact,
             recorded,
-        }
+        })
     }
 
     /// `PoseFollows`: the pose chosen from her pose at the frame's start: on the elevator's ride
@@ -146,7 +147,7 @@ impl Samus {
         situation: &'static Situation,
         met: Option<Met>,
         contact: Option<Contact>,
-        t: &Tick,
+        t: &Tick<impl World>,
     ) -> Choice {
         let frame = t.frame;
         if start.rides_the_elevator(frame) {
@@ -167,7 +168,12 @@ impl Samus {
     /// `AimingAndShooting`: the aim change's step, forward by the facing she had at the frame's
     /// start, as a horizontal move. A solid enemy within its reach stops it with no move at all;
     /// a block stops it as any move; either in the way puts her against the wall instead.
-    fn step_forward(&mut self, start: &Self, chosen: Choice, t: &mut Tick) -> Choice {
+    fn step_forward<W: World>(
+        &mut self,
+        start: &Self,
+        chosen: Choice,
+        t: &mut Tick<W>,
+    ) -> Asked<Choice, W> {
         let before = self.position;
         let heading = Side::of(start.pose.facing).heading();
         let (from, by, probe) = (
@@ -175,16 +181,16 @@ impl Samus {
             t.rules.aim_step,
             self.horizontal_probe(),
         );
-        let moved = t.sideways(from, heading, by, probe);
+        let moved = t.sideways(from, heading, by, probe)?;
         self.position = moved.to;
         if moved.stop == Some(Stop::Enemy) {
             self.position.x = before.x;
         }
-        if moved.stop.is_some() {
+        Ok(if moved.stop.is_some() {
             chosen.blocked()
         } else {
             chosen
-        }
+        })
     }
 
     /// `PoseFollows`, `PoseFitAfterMoves`, `AnimationEnds`: the choice she takes, and what pose
@@ -192,36 +198,46 @@ impl Samus {
     /// is. A change into `Morphing` without the morph ball is refused. Else pose fit decides; a
     /// change refused leaves her the pose she had, and the crouch taken instead is crouched
     /// `Still`, each with none of the chosen pose's effects.
-    fn fit_choice(&mut self, chosen: Choice, t: &mut Tick) -> (Choice, Fitted) {
+    fn fit_choice<W: World>(
+        &mut self,
+        chosen: Choice,
+        t: &mut Tick<W>,
+    ) -> Asked<(Choice, Fitted), W> {
         if chosen.handed_over || chosen.pose == self.pose || chosen.pose.facing == Facing::Screen {
-            return (chosen, Fitted::Taken);
+            return Ok((chosen, Fitted::Taken));
         }
         let fitted = if chosen.pose.action == Action::Morphing && !t.frame.items[Item::MorphBall] {
             Fitted::Refused
         } else {
-            self.fit(chosen.pose, t)
+            self.fit(chosen.pose, t)?
         };
         let accepted = match fitted {
             Fitted::Taken | Fitted::Pushed => chosen,
             Fitted::Refused => Choice::instead(self.pose),
             Fitted::Crouched { .. } => Choice::instead(crouched(self.pose.facing)),
         };
-        (accepted, fitted)
+        Ok((accepted, fitted))
     }
 
     /// `ShrinkingLowersHer`: the change of shape's look down its own distance at her new size,
     /// a block look as pose fit's are; she is lowered by the room it finds, in whole pixels.
-    fn lower(&mut self, lower: Lowers, t: &mut Tick) {
+    fn lower<W: World>(&mut self, lower: Lowers, t: &mut Tick<W>) -> Asked<(), W> {
         let (from, by) = (self.bounds(t.frame), t.rules.lowers(lower));
-        let looked = t.up_or_down(from, by, Probe::Blocks);
+        let looked = t.up_or_down(from, by, Probe::Blocks)?;
         self.take_result(&looked);
         self.position.y += px(looked.gone);
+        Ok(())
     }
 
     /// `Landing`, `WallJump`, `AcceptedFloorResponse`: her moves' contact acts on her motion,
     /// and a floor's reports its response with her vertical speed just before it: an upright
     /// touchdown, the ball settling, the spring ball's hop, or a bounce with its count.
-    fn respond(&mut self, contact: Contact, start: &Self, t: &Tick) -> Option<FloorResponse> {
+    fn respond(
+        &mut self,
+        contact: Contact,
+        start: &Self,
+        t: &Tick<impl World>,
+    ) -> Option<FloorResponse> {
         let kind = match contact {
             Contact::WallKick => None,
             Contact::Hop => Some(FloorResponseKind::SpringHop),
@@ -245,7 +261,13 @@ impl Samus {
     /// `Effect::follows_the_change_of_action`). A let-go effect among them ends her dashing
     /// first. `GetawayTravels`: a release runs the surviving command after entry, using
     /// the stopped motion rather than the speed at the start of the shove cut.
-    fn apply_effects(&mut self, start: &Self, moved: &Self, accepted: Choice, t: &Tick) {
+    fn apply_effects(
+        &mut self,
+        start: &Self,
+        moved: &Self,
+        accepted: Choice,
+        t: &Tick<impl World>,
+    ) {
         let released =
             matches!(start.getaway, Getaway::Travelling(_)) && moved.getaway == Getaway::Idle;
         if accepted.effects.iter().any(|e| e.lets_go()) {
@@ -276,7 +298,7 @@ impl Samus {
 
     /// `GetawayTravels`: accepted `EndDash` sets the downward heading at zero speed only
     /// on entry into upright Falling. Repeating upright Falling still applies `EndDash`.
-    fn apply_release_command(&mut self, effect: Effect, stopped: &Self, t: &Tick) {
+    fn apply_release_command(&mut self, effect: Effect, stopped: &Self, t: &Tick<impl World>) {
         self.apply(effect, stopped, t);
         let was_falling =
             stopped.pose.body == Body::Upright && stopped.pose.action == Action::Falling;
@@ -332,7 +354,7 @@ impl Effect {
 impl Samus {
     /// `PoseFollows`, `Jumping`, `TurningRound`, `Moonfall`, `ShrinkingLowersHer`: one of the
     /// change's effects on her speeds, dash and position, after pose fit and the lowering.
-    pub(crate) fn apply(&mut self, effect: Effect, start: &Self, t: &Tick) {
+    pub(crate) fn apply(&mut self, effect: Effect, start: &Self, t: &Tick<impl World>) {
         let pose = self.pose;
         match effect {
             Effect::Rise => self.vertical.jump(self.run.dash, t),

@@ -13,15 +13,15 @@ use core::cell::RefCell;
 use core::num::Wrapping;
 use samus_movement::{
     Bounces, CATALOGUE, Carry, Choices, Dashing, Direction, DirectionalTravels, DrawnJumpHistory,
-    Frame, FrameBefore, Getaway, Hit, JumpButton, JumpHeld, Knockback, Met, Moment, NewSamus,
-    Outcome, Phase, Push, PushFrames, Rules, Run, Samus, Seat, SpeedCap, TravelDistance,
-    TravelKind, TravelledDistances, Vertical, WallTest,
+    Frame, FrameBefore, Getaway, Hit, JumpButton, JumpHeld, Knockback, Met, Moment, Outcome, Phase,
+    Push, PushFrames, Question, Refused, Rules, Run, Samus, Seat, SpeedCap, TravelDistance,
+    TravelKind, TravelledDistances, Unmoved, Vertical, WallTest,
 };
 use serde::Deserialize;
 use types::{
-    Action, Aim, Block, Body, Buttons, Cell, Checked, ClipEnd, Facing, Fixed, Gun, Heading, Hitbox,
-    Item, LandedFrom, Legs, Pair, Parity, Parts, Pose, Position, Px, Radius, Set, Side, Slope,
-    SlopeFaces, Touch, Turn, Way, World, ZERO, button, fixed,
+    Action, Aim, Block, Body, Buttons, Cell, Checked, ClipEnd, Facing, Fixed, GridCell, Gun,
+    Heading, Hitbox, Item, LandedFrom, Legs, Pair, Parity, Parts, Pose, Position, Px, Radius, Set,
+    Side, Slope, SlopeFaces, Span, SpanWay, Touch, Turn, Way, World, ZERO, button, fixed,
 };
 
 /// One vector without a lead-in, played through the single step: her State and the frame's
@@ -57,7 +57,7 @@ fn receipt(vector: &Vector) -> (Samus, Outcome) {
     let mut samus = start(&vector.before, step.pose);
     let rules = applied_rules(vector);
     let moves = samus.moves(&frame, &world, &rules).unwrap();
-    let outcome = samus.react(moves, step.hit);
+    let outcome = samus.react(moves, step.hit).unwrap();
     (samus, outcome)
 }
 
@@ -135,7 +135,10 @@ fn the_first_enemy_in_order_decides() {
 fn push_started_is_reported_where_a_push_starts() {
     let vectors = file().vector;
     let mut started = 0_usize;
-    for vector in vectors.iter().filter(|v| v.lead_in.is_empty()) {
+    for vector in vectors
+        .iter()
+        .filter(|v| v.lead_in.is_empty() && v.after.refused.is_none())
+    {
         let before = start(&vector.before, vector.pose.pose()).knockback.push;
         let (samus, outcome) = receipt(vector);
         let expected = before.is_none() && samus.knockback.push.is_some();
@@ -164,6 +167,8 @@ struct VectorFile {
     getaway_history: Vec<GetawayHistory>,
     /// Newly created Samuses (spec `NewlyCreated`): creations, not frames.
     created: Vec<CreatedVector>,
+    /// The intro's stands (spec `TheIntroStandsHerLeft`): not frames.
+    stood: Vec<StoodVector>,
 }
 
 /// A `[[jump_history]]`: jump held through across one cut of a passage, which may or may not
@@ -591,6 +596,9 @@ struct WorldTable {
     /// The other kinds of cell.
     #[serde(default)]
     cells: Vec<CellTable>,
+    /// The top-left corners of the cells it refuses (spec `TheRoomRefuses`).
+    #[serde(default)]
+    refused: Vec<[u16; 2]>,
 }
 
 /// One table of a kind, or a list of them.
@@ -785,6 +793,118 @@ struct After {
     falling: Option<bool>,
     /// Her horizontal motion's memory (spec §1.2).
     motion: Option<MotionName>,
+    /// The question the frame was refused on, with the room's reason (spec `TheRoomRefuses`).
+    refused: Option<RefusedTable>,
+}
+
+impl After {
+    /// Her State as this `after` expects it, each part where it gives it; her x from
+    /// `position`, else from `position_x`.
+    fn expected_state(&self) -> ExpectedState {
+        let k = self.knockback.as_ref();
+        ExpectedState {
+            x: self.position.map(|[x, _]| x).or(self.position_x),
+            y: self.position.map(|[_, y]| y),
+            pose: self.pose.as_ref().map(PoseTable::pose),
+            speed_x: self.speed_x,
+            dash: self.dash,
+            speed_y: self.speed_y,
+            bounces: self.bounces,
+            dashing: self.dashing,
+            falling: self.falling,
+            motion: self.motion,
+            seated: self.seated,
+            jump_held: self.jump_held,
+            landed_or_ended: self.landed_or_ended,
+            knockback_time: k.and_then(|k| k.time),
+            knockback_side: k.and_then(|k| k.side),
+            knockback_push: k.and_then(|k| k.push),
+            ..ExpectedState::default()
+        }
+    }
+}
+
+/// `after.refused`: the question a frame was refused on, a span's cell or a touch, with the
+/// room's reason. Its cells are cells, `[x, y]` each 0 to 4,095, not top-left corners.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum RefusedTable {
+    /// A cell of a span.
+    Span(RefusedSpan),
+    /// A touch.
+    Touch(RefusedTouch),
+}
+
+/// A refused cell of a span, and the room's reason.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RefusedSpan {
+    /// The span.
+    span: SpanTable,
+    /// The cell refused.
+    cell: [u16; 2],
+    /// The room's reason.
+    reason: Refusal,
+}
+
+/// A span: its first cell, its way and its length in cells.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SpanTable {
+    /// Its first cell.
+    first: [u16; 2],
+    /// Its way.
+    way: SpanWayName,
+    /// Its length, in cells.
+    length: u16,
+}
+
+/// A refused touch, and the room's reason.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RefusedTouch {
+    /// The touch: its cell and its way.
+    touch: TouchTable,
+    /// The room's reason.
+    reason: Refusal,
+}
+
+impl RefusedTable {
+    /// As `show_refused` writes a refusal.
+    fn show(&self) -> String {
+        match self {
+            Self::Span(RefusedSpan { span, cell, reason }) => format!(
+                "span [{}, {}] {:?} {}, cell [{}, {}], {reason:?}",
+                span.first[0], span.first[1], span.way, span.length, cell[0], cell[1]
+            ),
+            Self::Touch(RefusedTouch { touch, reason }) => format!(
+                "touch [{}, {}] {:?}, {reason:?}",
+                touch.cell[0], touch.cell[1], touch.way
+            ),
+        }
+    }
+}
+
+/// A refused frame's question and reason, as `RefusedTable::show` writes one.
+fn show_refused(refused: &Refused<Refusal>) -> String {
+    let reason = refused.reason;
+    match refused.question {
+        Question::Span { span, cell } => format!(
+            "span [{}, {}] {:?} {}, cell [{}, {}], {reason:?}",
+            span.first.x(),
+            span.first.y(),
+            SpanWayName::of(span.way),
+            span.length.get(),
+            cell.x(),
+            cell.y()
+        ),
+        Question::Touch(touch) => format!(
+            "touch [{}, {}] {:?}, {reason:?}",
+            touch.cell.x,
+            touch.cell.y,
+            WayName::of(touch.way)
+        ),
+    }
 }
 
 /// Explicit None or a response; every nested field is consumed, no unknown fields allowed.
@@ -1107,7 +1227,7 @@ fn show_aim(aim: Option<samus_movement::FiringDirection>) -> String {
 }
 
 /// The y a placement put her at, or "none".
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone, Copy)]
 #[serde(try_from = "String")]
 struct Placed(Option<Fixed>);
 
@@ -1511,7 +1631,7 @@ enum CellKind {
 impl CellKind {
     /// `OtherBlockKinds`: how the kind meets her motion: as solid, as air, as it answers, or as
     /// the cell a stand-in `names`.
-    const fn model(self, names: Option<Cell>) -> Block {
+    const fn model(self, names: Option<GridCell>) -> Block {
         match self {
             Self::DoorToRoom
             | Self::AirWithSpikes
@@ -1527,12 +1647,14 @@ impl CellKind {
     }
 }
 
-/// The world's answer for a cell that answers, `Solid` by default.
+/// The world's answer for a cell that answers, `Solid` by default, or every touch of it refused
+/// (spec `TheRoomRefuses`).
 #[derive(Deserialize, Clone, Copy, Default, PartialEq, Eq)]
 enum AnswerName {
     #[default]
     Solid,
     Air,
+    Refused,
 }
 
 /// The kind of end her animation reaches (the header's `animation_ends`).
@@ -1602,6 +1724,25 @@ impl WayName {
     }
 }
 
+/// The way a span steps.
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+enum SpanWayName {
+    Down,
+    Left,
+    Right,
+}
+
+impl SpanWayName {
+    /// The name of the model's way.
+    const fn of(way: SpanWay) -> Self {
+        match way {
+            SpanWay::Down => Self::Down,
+            SpanWay::Left => Self::Left,
+            SpanWay::Right => Self::Right,
+        }
+    }
+}
+
 /// The near-wall test's outcome.
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 enum WallTestName {
@@ -1664,7 +1805,8 @@ impl PoseTable {
 
 /// The vectors' stand-in room: a floor from `floor_top` down, a wall from `wall_right`
 /// rightward, a ceiling above `ceiling_bottom`, single blocks at cells (sloped, solid,
-/// stepped or another kind), solid enemies, air elsewhere.
+/// stepped or another kind), solid enemies, air elsewhere; and the cells and touches it
+/// refuses (spec `TheRoomRefuses`).
 struct Room {
     floor_top: Option<u32>,
     wall_right: Option<u32>,
@@ -1672,14 +1814,32 @@ struct Room {
     blocks: Vec<((u16, u16), Block)>,
     /// The cells whose reaction lets her through this frame.
     through: Vec<(u16, u16)>,
+    /// The cells it refuses, for the reason `Outside`.
+    refused: Vec<(u16, u16)>,
+    /// The cells whose every touch it refuses, for the reason `Unanswered`.
+    unanswered: Vec<(u16, u16)>,
     enemies: Vec<Hitbox>,
 }
 
-impl World for Room {
-    fn block(&self, cell: Cell) -> Block {
-        let Cell { x: column, y: row } = cell;
+/// The stand-in room's reasons for a refusal, as the header names them: the room's own, which a
+/// refused frame hands back as they are.
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+enum Refusal {
+    /// A cell outside the room, as world-blocks reports one.
+    Outside,
+    /// A touch whose answer no part of the room gives.
+    Unanswered,
+}
+
+impl Room {
+    /// What her motion meets at `cell`, or its refusal.
+    fn answer(&self, cell: GridCell) -> Result<Block, Refusal> {
+        let (column, row) = (cell.x(), cell.y());
+        if self.refused.contains(&(column, row)) {
+            return Err(Refusal::Outside);
+        }
         if let Some(&(_, block)) = self.blocks.iter().find(|(at, _)| *at == (column, row)) {
-            return block;
+            return Ok(block);
         }
         let from = |cell: u16, face: Option<u32>| {
             face.is_some_and(|face| u32::from(cell).wrapping_mul(16) >= face)
@@ -1687,17 +1847,55 @@ impl World for Room {
         let above = |cell: u16, face: Option<u32>| {
             face.is_some_and(|face| u32::from(cell).wrapping_add(1).wrapping_mul(16) <= face)
         };
-        if from(row, self.floor_top)
-            || from(column, self.wall_right)
-            || above(row, self.ceiling_bottom)
-        {
-            Block::Solid
-        } else {
-            Block::Air
+        Ok(
+            if from(row, self.floor_top)
+                || from(column, self.wall_right)
+                || above(row, self.ceiling_bottom)
+            {
+                Block::Solid
+            } else {
+                Block::Air
+            },
+        )
+    }
+}
+
+impl World for Room {
+    type Reason = Refusal;
+
+    /// The header: the cells of a span at (x, y + 16k) for "Down" and (x ± 16k, y) for "Right"
+    /// and "Left", k from 0, in px mod 65,536.
+    fn span(&self, span: Span) -> impl FnMut() -> Result<Block, Refusal> {
+        let step = match span.way {
+            SpanWay::Down => Pair {
+                x: Wrapping(0),
+                y: Wrapping(16),
+            },
+            SpanWay::Left => Pair {
+                x: Wrapping(0_u16) - Wrapping(16),
+                y: Wrapping(0),
+            },
+            SpanWay::Right => Pair {
+                x: Wrapping(16),
+                y: Wrapping(0),
+            },
+        };
+        let first = span.first;
+        let mut at: Pair<Px> = px_pair([first.x() << 4, first.y() << 4]);
+        move || {
+            let cell = GridCell::holding(at);
+            at = Pair {
+                x: at.x + step.x,
+                y: at.y + step.y,
+            };
+            self.answer(cell)
         }
     }
-    fn lets_through(&self, cell: Cell, _: Way) -> bool {
-        self.through.contains(&(cell.x, cell.y))
+    fn lets_through(&self, cell: Cell, _: Way) -> Result<bool, Refusal> {
+        if self.unanswered.contains(&(cell.x, cell.y)) {
+            return Err(Refusal::Unanswered);
+        }
+        Ok(self.through.contains(&(cell.x, cell.y)))
     }
     fn solid_enemies(&self) -> &[Hitbox] {
         &self.enemies
@@ -1748,10 +1946,7 @@ fn stepped(table: &SteppedTable) -> ((u16, u16), Block) {
 /// enemy, and the faces of the floor, the wall and the ceiling.
 fn room(world: &WorldTable) -> Room {
     let cells = world.cells.iter().map(|c| {
-        let names = c.names.map(|n| {
-            let (x, y) = corner(n);
-            Cell { x, y }
-        });
+        let names = c.names.map(|n| GridCell::holding(px_pair(n)));
         (corner(c.block), c.kind.model(names))
     });
     let floors: Vec<&SlopeTable> = match &world.slope_floor {
@@ -1770,12 +1965,14 @@ fn room(world: &WorldTable) -> Room {
         .chain(world.solid_block.map(|b| (corner(b), Block::Solid)))
         .chain(world.stepped.iter().map(stepped))
         .collect();
-    let through = world
-        .cells
-        .iter()
-        .filter(|c| c.answer == AnswerName::Air)
-        .map(|c| corner(c.block))
-        .collect();
+    let answering = |answer: AnswerName| {
+        world
+            .cells
+            .iter()
+            .filter(move |c| c.answer == answer)
+            .map(|c| corner(c.block))
+            .collect()
+    };
     let enemies = world
         .enemy
         .iter()
@@ -1790,7 +1987,9 @@ fn room(world: &WorldTable) -> Room {
         wall_right: world.wall_right,
         ceiling_bottom: world.ceiling_bottom,
         blocks,
-        through,
+        through: answering(AnswerName::Air),
+        refused: world.refused.iter().map(|&cell| corner(cell)).collect(),
+        unanswered: answering(AnswerName::Refused),
         enemies,
     }
 }
@@ -2047,7 +2246,9 @@ fn run(vector: &Vector) -> Vec<String> {
     let mut parity = first_parity(vector.frame.model(), frames.len());
     let mut misses = Vec::new();
     let mut outcome = None;
+    let mut refusal = None;
     for (n, (&step, &end)) in frames.iter().zip(&ends).enumerate() {
+        let last = n.wrapping_add(1) == frames.len();
         // The poses whose body the frame reads and the vector doesn't give: the vector is
         // refused.
         let ungiven: RefCell<Vec<Pose>> = RefCell::new(Vec::new());
@@ -2057,11 +2258,7 @@ fn run(vector: &Vector) -> Vec<String> {
                 step.radius
             })
         };
-        let content = if n.wrapping_add(1) == frames.len() {
-            &checked
-        } else {
-            &vector.lead_in[n]
-        };
+        let content = if last { &checked } else { &vector.lead_in[n] };
         let cannon_heading = |p: Pose| {
             if p == step.pose {
                 content.previous_cannon_heading
@@ -2091,7 +2288,7 @@ fn run(vector: &Vector) -> Vec<String> {
         // The frame's two steps: her moves, then her reaction to the frame's hit.
         let stepped = samus
             .moves(&frame, &room, &rules)
-            .map(|moves| samus.react(moves, step.hit));
+            .and_then(|moves| samus.react(moves, step.hit).map_err(Unmoved::Refused));
         if let Some(p) = ungiven.borrow().first() {
             misses.push(format!(
                 "{name}: frame {n} reads the body of {p:?}, not given"
@@ -2100,16 +2297,23 @@ fn run(vector: &Vector) -> Vec<String> {
         }
         match stepped {
             Ok(frame_outcome) => outcome = Some(frame_outcome),
-            Err(unknown) => {
+            Err(Unmoved::Refused(refused)) if last => refusal = Some(refused),
+            Err(Unmoved::Refused(refused)) => {
+                let refused = show_refused(&refused);
+                misses.push(format!("{name}: frame {n} refused: {refused}"));
+                return misses;
+            }
+            Err(Unmoved::UnknownPose(unknown)) => {
                 misses.push(format!("{name}: frame {n} starts in {unknown:?}"));
                 return misses;
             }
         }
         // The first pose that differs; the later ones follow from it. The checked frame's
-        // after.pose, where given, is the pose it ends in instead of next_pose.
+        // after.pose, where given, is the pose it ends in instead of next_pose; a refused frame
+        // ends in the pose it started in.
         let expected = end
             .map(|e| e.0)
-            .filter(|_| !(n.wrapping_add(1) == frames.len() && after_pose.is_some()));
+            .filter(|_| !(last && (after_pose.is_some() || refusal.is_some())));
         if misses.is_empty() && expected.is_some_and(|e| e != samus.pose) {
             misses.push(format!(
                 "{name}: frame {n} ends in pose {:?}, expected {expected:?}",
@@ -2117,13 +2321,32 @@ fn run(vector: &Vector) -> Vec<String> {
             ));
         }
     }
-    let outcome = outcome.expect("a checked frame");
-    misses.extend(mismatches(&name, &vector.after, &samus, &outcome));
+    let played = refusal
+        .as_ref()
+        .map_or_else(|| Ok(outcome.as_ref().expect("a checked frame")), Err);
+    misses.extend(mismatches(&name, &vector.after, &samus, played));
     misses
 }
 
-fn mismatches(name: &str, after: &After, samus: &Samus, outcome: &Outcome) -> Vec<String> {
-    compared(after, samus, outcome)
+/// The checked frame's mismatches: her State, and the frame's outputs where it was played
+/// (`played` its outcome) or the refusal where it was refused. A refused frame reports no
+/// outputs, and its vector gives her State as the frame starts it.
+fn mismatches(
+    name: &str,
+    after: &After,
+    samus: &Samus,
+    played: Result<&Outcome, &Refused<Refusal>>,
+) -> Vec<String> {
+    let mut fields = state_fields(&after.expected_state(), samus);
+    fields.push((
+        "refused",
+        after.refused.as_ref().map(RefusedTable::show),
+        played.map_or_else(show_refused, |_| "none".to_owned()),
+    ));
+    if let Ok(outcome) = played {
+        fields.extend(frame_outputs(after, outcome));
+    }
+    fields
         .into_iter()
         .filter_map(|(field, expected, actual)| {
             let expected = expected.filter(|e| *e != actual)?;
@@ -2231,100 +2454,137 @@ const fn bounces(b: Bounces) -> u8 {
 /// the actual one, as text.
 type Compared = (&'static str, Option<String>, String);
 
-/// What she is at the frame's end: her quantities, her pose, and jump held through's two parts,
-/// as `before` gives them. The radius `after.pose` gives is that pose's body (spec §1.3), data
-/// the frames read like every pose's radius, not a quantity of hers.
-fn hers(after: &After, samus: &Samus) -> Vec<Compared> {
-    let x = after.position.map(|[x, _]| x);
-    let landed = samus.jump_held.before == FrameBefore::LandedOrEnded;
+/// Her State as a vector expects it, each part only where the vector gives it: what a frame
+/// vector's `after` compares of her, and what a creation's or a stand's State gives, every part.
+#[derive(Default)]
+struct ExpectedState {
+    x: Option<Quantity>,
+    y: Option<Quantity>,
+    pose: Option<Pose>,
+    speed_x: Option<Signed>,
+    dash: Option<Quantity>,
+    speed_y: Option<Signed>,
+    bounces: Option<u8>,
+    dashing: Option<bool>,
+    falling: Option<bool>,
+    motion: Option<MotionName>,
+    seated: Option<bool>,
+    jump_held: Option<u16>,
+    landed_or_ended: Option<bool>,
+    knockback_time: Option<PushTime>,
+    knockback_side: Option<SideName>,
+    knockback_push: Option<PushName>,
+    getaway: Option<GetawaySide>,
+    release_speed: Option<Placed>,
+    latest_choice: Option<Pose>,
+    choice_before: Option<EarlierChoice>,
+}
+
+/// One part of her State: its name, the value expected where given, and hers, as text.
+fn part<T>(
+    name: &'static str,
+    expected: Option<T>,
+    actual: T,
+    show: impl Fn(T) -> String,
+) -> Compared {
+    (name, expected.map(&show), show(actual))
+}
+
+/// Every part of her State a vector can compare, each listed once: where she is, her pose and
+/// her motion (`her_motion`), then what she remembers (`her_memory`). The radius a pose gives is
+/// that pose's body (spec §1.3), data the frames read, not a part of her State.
+fn state_fields(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
+    let mut fields = her_motion(e, samus);
+    fields.extend(her_memory(e, samus));
+    fields
+}
+
+/// Where she is, her pose, her speeds and dash, her bounces, and whether she is dashing,
+/// falling at 0 (spec §1.2) or seated, and her horizontal motion's memory.
+fn her_motion(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
+    let falling = samus.vertical.speed == ZERO
+        && matches!(samus.vertical.phase, Phase::Falling | Phase::GroundFalling);
+    let motion = MotionName::of(&samus.run, Side::of(samus.pose.facing));
+    let debug = |v: &dyn core::fmt::Debug| format!("{v:?}");
+    let text = |b: bool| b.to_string();
     vec![
-        (
-            "dashing",
-            after.dashing.map(|b| b.to_string()),
-            (samus.run.dashing == Dashing::On).to_string(),
-        ),
-        ("position.x", x.map(|q| show(q.0)), show(samus.position.x)),
-        (
-            "position_x",
-            after.position_x.map(|q| show(q.0)),
-            show(samus.position.x),
-        ),
-        (
-            "position.y",
-            after.position.map(|[_, y]| show(y.0)),
-            show(samus.position.y),
-        ),
-        (
-            "speed_x",
-            after.speed_x.map(Signed::show),
-            speed_x(samus).show(),
-        ),
-        (
+        part("position.x", e.x.map(|q| q.0), samus.position.x, show),
+        part("position.y", e.y.map(|q| q.0), samus.position.y, show),
+        part("pose", e.pose, samus.pose, |p| debug(&p)),
+        part("speed_x", e.speed_x, speed_x(samus), Signed::show),
+        part("dash", e.dash.map(|q| q.0), samus.run.dash, show),
+        part(
             "speed_y",
-            after.speed_y.map(Signed::show),
-            speed_y(samus.vertical.speed).show(),
+            e.speed_y,
+            speed_y(samus.vertical.speed),
+            Signed::show,
         ),
-        ("dash", after.dash.map(|d| show(d.0)), show(samus.run.dash)),
-        (
-            "seated",
-            after.seated.map(|s| s.to_string()),
-            (samus.seat == Seat::Seated).to_string(),
-        ),
-        (
-            "bounces",
-            after.bounces.map(|b| b.to_string()),
-            bounces(samus.vertical.bounces).to_string(),
-        ),
-        (
-            "pose",
-            after.pose.as_ref().map(|p| format!("{:?}", p.pose())),
-            format!("{:?}", samus.pose),
-        ),
-        (
-            "jump_held",
-            after.jump_held.map(|n| n.to_string()),
-            samus.jump_held.frames.to_string(),
-        ),
-        (
-            "landed_or_ended",
-            after.landed_or_ended.map(|b| b.to_string()),
-            landed.to_string(),
-        ),
+        part("bounces", e.bounces, bounces(samus.vertical.bounces), |n| {
+            n.to_string()
+        }),
+        part("dashing", e.dashing, samus.run.dashing == Dashing::On, text),
+        part("falling", e.falling, falling, text),
+        part("motion", e.motion, motion, |m| debug(&m)),
+        part("seated", e.seated, samus.seat == Seat::Seated, text),
     ]
 }
 
-/// Her §12 and §1.2 memory at the frame's end: the knockback's parts the vector gives, whether
-/// she is falling at 0, and her horizontal motion's memory.
-fn remembered(after: &After, samus: &Samus) -> Vec<Compared> {
-    let k = after.knockback.as_ref();
-    let falling = samus.vertical.speed == ZERO
-        && matches!(samus.vertical.phase, Phase::Falling | Phase::GroundFalling);
-    let facing = Side::of(samus.pose.facing);
+/// What she remembers: jump held through's two parts, the knockback, the flyby shove and its
+/// saved release speed, and her latest two pose choices.
+fn her_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
+    let debug = |v: &dyn core::fmt::Debug| format!("{v:?}");
+    let k = samus.knockback;
     vec![
-        (
+        part("jump_held", e.jump_held, samus.jump_held.frames.0, |n| {
+            n.to_string()
+        }),
+        part(
+            "landed_or_ended",
+            e.landed_or_ended,
+            samus.jump_held.before == FrameBefore::LandedOrEnded,
+            |b| b.to_string(),
+        ),
+        part(
             "knockback.time",
-            k.and_then(|k| k.time).map(|t| t.0.frames().to_string()),
-            samus.knockback.time_left.frames().to_string(),
+            e.knockback_time.map(|t| t.0),
+            k.time_left,
+            |t| t.frames().to_string(),
         ),
-        (
+        part(
             "knockback.side",
-            k.and_then(|k| k.side).map(|s| format!("{:?}", s.model())),
-            format!("{:?}", samus.knockback.side),
+            e.knockback_side.map(SideName::model),
+            k.side,
+            |s| debug(&s),
         ),
-        (
+        part(
             "knockback.push",
-            k.and_then(|k| k.push).map(|p| format!("{:?}", p.model())),
-            format!("{:?}", samus.knockback.push),
+            e.knockback_push.map(PushName::model),
+            k.push,
+            |p| debug(&p),
         ),
-        (
-            "falling",
-            after.falling.map(|b| b.to_string()),
-            falling.to_string(),
+        part(
+            "getaway",
+            e.getaway.map(GetawaySide::model),
+            samus.getaway,
+            |g| debug(&g),
         ),
-        (
-            "motion",
-            after.motion.map(|m| format!("{m:?}")),
-            format!("{:?}", MotionName::of(&samus.run, facing)),
+        part(
+            "release_speed",
+            e.release_speed.map(|p| p.0),
+            samus.getaway_release_speed,
+            show_placed,
+        ),
+        part(
+            "choices.latest",
+            e.latest_choice,
+            samus.choices.latest,
+            |p| debug(&p),
+        ),
+        part(
+            "choices.before",
+            e.choice_before.map(EarlierChoice::pose),
+            samus.choices.before,
+            |p| debug(&p),
         ),
     ]
 }
@@ -2398,15 +2658,13 @@ fn for_her_animation(after: &After, outcome: &Outcome) -> Vec<Compared> {
     ]
 }
 
-/// Every field a vector's `after` gives, hers and the frame's outputs.
-fn compared(after: &After, samus: &Samus, outcome: &Outcome) -> Vec<Compared> {
-    let mut fields = hers(after, samus);
-    fields.extend(remembered(after, samus));
-    fields.push((
+/// Every output of the frame a vector's `after` can compare.
+fn frame_outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
+    let mut fields = vec![(
         "pending_aim",
         after.pending_aim.as_ref().map(|aim| show_aim(aim.0)),
         show_aim(outcome.pending_aim),
-    ));
+    )];
     fields.extend(compared_new_outputs(after, outcome));
     fields.extend(outputs(after, outcome));
     fields.extend(for_her_animation(after, outcome));
@@ -2740,6 +2998,66 @@ fn an_unknown_key_or_name_is_refused() {
     assert!(toml::from_str::<PoseStep>(&met).is_err(), "a met read");
 }
 
+/// A refused vector with a mark in each table its refusal reads: a refused cell's answer, the
+/// world, the span refused, the refusal and `after`, as `EVERY_TABLE`'s.
+const REFUSED_SPAN_TABLES: &str = r#"
+id = "refused-tables"
+source = "constructed"
+entries = ["TheRoomRefuses"]
+world = { floor_top = 288, refused = [[256, 256]], cells = [{ block = [256, 240], kind = "ReactingBlock", answer = "Refused"%0% }]%1% }
+before = { position = ["00FA.0000", "010B.FFFF"] }
+pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
+pad = []
+jump_pressed = false
+after = { refused = { span = { first = [16, 15], way = "Down", length = 3%2% }, cell = [16, 16], reason = "Outside"%3% }%4% }
+"#;
+
+/// A refused touch's vector, marked as `REFUSED_SPAN_TABLES`, the touch's table in place of
+/// the span's.
+const REFUSED_TOUCH_TABLES: &str = r#"
+id = "refused-tables"
+source = "constructed"
+entries = ["TheRoomRefuses"]
+world = { floor_top = 288, refused = [[256, 256]], cells = [{ block = [256, 240], kind = "ReactingBlock", answer = "Refused"%0% }]%1% }
+before = { position = ["00FA.0000", "010B.FFFF"] }
+pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
+pad = []
+jump_pressed = false
+after = { refused = { touch = { cell = [16, 15], way = "Right"%2% }, reason = "Unanswered"%3% }%4% }
+"#;
+
+/// How many marks each refused vector has.
+const REFUSED_MARKS: usize = 5;
+
+/// Spec `TheRoomRefuses`: a key the refusals' tables don't know is refused in each, and so is a
+/// name: a span's way other than "Down", "Left" or "Right", a reason the header doesn't give,
+/// an answer other than "Solid", "Air" or "Refused", and a refusal giving both a span and a
+/// touch.
+#[test]
+fn a_refusal_refuses_unknown_keys_and_names() {
+    for tables in [REFUSED_SPAN_TABLES, REFUSED_TOUCH_TABLES] {
+        assert!(refuses_every_unknown_key::<Vector>(tables, REFUSED_MARKS));
+    }
+    let span = with_unknown_key_in(REFUSED_SPAN_TABLES, REFUSED_MARKS, None);
+    let touch = with_unknown_key_in(REFUSED_TOUCH_TABLES, REFUSED_MARKS, None);
+    for (text, from, to) in [
+        (&span, "way = \"Down\"", "way = \"Up\""),
+        (&span, "\"Outside\"", "\"Elsewhere\""),
+        (&touch, "\"Unanswered\"", "\"Unknown\""),
+        (&touch, "answer = \"Refused\"", "answer = \"Refusing\""),
+        (&touch, "way = \"Right\"", "way = \"Sideways\""),
+        (
+            &span,
+            "cell = [16, 16]",
+            "cell = [16, 16], touch = { cell = [16, 15], way = \"Right\" }",
+        ),
+    ] {
+        let unknown = text.replacen(from, to, 1);
+        assert_ne!(&unknown, text, "{from} is in the vector");
+        assert!(toml::from_str::<Vector>(&unknown).is_err(), "{to} read");
+    }
+}
+
 /// A history with a mark in each nested table and an after.travelled-shaped map.
 const HISTORY_TABLES: &str = r#"
 id = "history-tables"
@@ -2930,7 +3248,7 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
     };
     let rules = Rules::default();
     let moves = samus.moves(&frame, &world, &rules).unwrap();
-    let outcome = samus.react(moves, None);
+    let outcome = samus.react(moves, None).unwrap();
     let saved = toml::to_string(&samus).unwrap();
     let restored: Samus = toml::from_str(&saved).unwrap();
     assert_eq!(restored, samus);
@@ -3135,7 +3453,8 @@ struct GetawayTable {
     release_speed: Option<Quantity>,
 }
 
-#[derive(Deserialize)]
+/// The flyby shove (spec §13) in the file's words: idle, pending, or travelling left or right.
+#[derive(Deserialize, Clone, Copy)]
 enum GetawaySide {
     Idle,
     Pending,
@@ -3144,7 +3463,7 @@ enum GetawaySide {
 }
 
 impl GetawaySide {
-    const fn model(&self) -> Getaway {
+    const fn model(self) -> Getaway {
         match self {
             Self::Idle => Getaway::Idle,
             Self::Pending => Getaway::Pending,
@@ -3300,7 +3619,7 @@ fn restored_samus(samus: &Samus) -> Samus {
 fn ordinary_cut(samus: &mut Samus, frame: &Frame<'_>, room: &Room) -> Outcome {
     let rules = Rules::default();
     let moves = samus.moves(frame, room, &rules).unwrap();
-    samus.react(moves, None)
+    samus.react(moves, None).unwrap()
 }
 
 fn check_getaway_successor(vector: &GetawayVector, after: &GetawaySuccessor, mut samus: Samus) {
@@ -3544,7 +3863,7 @@ fn getaway_retains_non_leap_candidates_and_their_commands() {
         effects: &[samus_movement::Effect::AlongHerFacing],
         ..samus_movement::Choice::instead(candidate)
     }));
-    let resolved = samus.react(moves, None);
+    let resolved = samus.react(moves, None).unwrap();
     assert_eq!(resolved.recorded_choice, Some(candidate));
     assert_eq!(samus.pose, candidate);
     assert_eq!(samus.run.way, Side::Right);
@@ -3781,7 +4100,7 @@ impl HistoryTurn {
         if matches!(self.turn, GetawayTurn::Travel | GetawayTurn::Release) {
             moves.supply_getaway_candidate(self.candidate());
         }
-        let out = samus.react(moves, None);
+        let out = samus.react(moves, None).unwrap();
         if self.turn == GetawayTurn::Arm {
             let completed = *samus;
             samus.request_getaway();
@@ -3953,7 +4272,7 @@ fn getaway_release_drops_the_command_when_fit_substitutes_a_pose() {
         ],
         ..release.candidate().unwrap()
     }));
-    let out = samus.react(moves, None);
+    let out = samus.react(moves, None).unwrap();
     check_release_motion(&samus, &out, base, "substituted release");
     assert_eq!(samus.run.way, Side::Left);
     let crouch = Pose {
@@ -4007,6 +4326,7 @@ fn catalogue_matches_the_vectors() {
         .chain(file.getaway.iter().flat_map(|g| &g.entries))
         .chain(file.getaway_history.iter().flat_map(|g| &g.entries))
         .chain(file.created.iter().flat_map(|c| &c.entries))
+        .chain(file.stood.iter().flat_map(|s| &s.entries))
         .map(String::as_str)
         .collect();
     for entry in &exercised {
@@ -4029,7 +4349,8 @@ fn catalogue_matches_the_vectors() {
     );
 }
 
-// ---- Newly created Samuses (spec `NewlyCreated`): the file's `[[created]]` tables.
+// ---- Newly created Samuses and the intro's stands (spec `NewlyCreated`,
+// `TheIntroStandsHerLeft`): the file's `[[created]]` and `[[stood]]` tables.
 
 /// A `[[created]]`: a creation rather than a frame, and her whole State as she is made.
 #[derive(Deserialize)]
@@ -4044,7 +4365,24 @@ struct CreatedVector {
     /// What the creator hands in.
     creation: Creation,
     /// Her whole State as she is made, every part compared.
-    after: CreatedState,
+    after: WholeState,
+}
+
+/// A `[[stood]]`: the intro's stand rather than a frame, and her whole State before it and
+/// after it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StoodVector {
+    /// Its id.
+    id: String,
+    /// The record whose State the stand leaves, or "constructed".
+    source: String,
+    /// The spec's behaviours it exercises.
+    entries: Vec<String>,
+    /// Her whole State before the stand.
+    before: WholeState,
+    /// Her whole State after it, every part compared.
+    after: WholeState,
 }
 
 /// The place the creator hands in and the pose she is made in.
@@ -4054,58 +4392,57 @@ struct Creation {
     /// The place, `[x, y]`.
     position: [Quantity; 2],
     /// The pose she is made in: standing still facing left, right or the screen.
-    pose: CreatedPose,
+    pose: BodilessPose,
 }
 
-/// A pose as a creation gives one: body, action and facing, without a radius.
-#[derive(Deserialize, Clone, Copy)]
-#[serde(deny_unknown_fields)]
-struct CreatedPose {
-    /// The body.
-    body: BodyName,
-    /// The action.
-    action: ActionName,
-    /// The facing.
-    facing: FacingName,
-}
-
-impl CreatedPose {
-    /// The pose, aimed forward with her gun stowed and her legs together, as every standing
-    /// pose is (spec §2).
-    fn pose(self) -> Pose {
-        Pose {
-            body: self.body.model(),
-            action: self.action.model(Turn::Ground, None),
-            facing: self.facing.model(),
+impl Creation {
+    /// The way she faces, standing still, aimed forward, which is all the creation hands in; a
+    /// creation in any other pose is out of the entry's scope.
+    fn way_she_faces(&self) -> Facing {
+        let pose = self.pose.0;
+        let standing = Pose {
+            body: Body::Upright,
+            action: Action::Still,
+            facing: pose.facing,
             aim: Aim::Forward,
             gun: Gun::Stowed,
             legs: Legs::Together,
-        }
-    }
-
-    /// The way she faces, standing still, which is all the creation hands in; a creation in
-    /// any other pose is out of the entry's scope.
-    fn way_she_faces(self) -> Facing {
-        let pose = self.pose();
-        assert_eq!(
-            (pose.body, pose.action),
-            (Body::Upright, Action::Still),
-            "a creation outside `NewlyCreated`'s scope"
-        );
+        };
+        assert_eq!(pose, standing, "a creation outside `NewlyCreated`'s scope");
         pose.facing
     }
 }
 
-/// Her whole State as she is made, each part named as the header gives it.
+/// A pose as a creation and a stand give one: a frame vector's pose (`PoseTable`), without her
+/// body's size, which nothing here reads: a radius is refused.
+#[derive(Deserialize, Clone, Copy)]
+#[serde(try_from = "PoseTable")]
+struct BodilessPose(Pose);
+
+impl TryFrom<PoseTable> for BodilessPose {
+    type Error = &'static str;
+
+    fn try_from(table: PoseTable) -> Result<Self, Self::Error> {
+        if table.radius.is_some() {
+            Err("a creation's or a stand's pose gives no radius")
+        } else {
+            Ok(Self(table.pose()))
+        }
+    }
+}
+
+/// Her whole State, each part named as the header gives it, every part given: the parts a
+/// frame vector's `before` gives, read as it reads them, and her seat, the previous draw's
+/// jump, the knockback, the flyby shove, its release speed, her pose choices and her travels.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each is one yes-or-no part of her State, compared apart"
 )]
-struct CreatedState {
+struct WholeState {
     position: [Quantity; 2],
-    pose: CreatedPose,
+    pose: BodilessPose,
     speed_x: Signed,
     dash: Quantity,
     speed_y: Signed,
@@ -4118,45 +4455,102 @@ struct CreatedState {
     landed_or_ended: bool,
     last_draw_held: bool,
     knockback: KnockbackTable,
-    getaway: GetawayName,
-    release_speed: ReleaseSpeed,
+    getaway: GetawaySide,
+    release_speed: Placed,
     choices: ChoicesTable,
     travelled: DistanceMap,
 }
 
-/// The flyby shove (spec §13) by its stage alone.
-#[derive(Deserialize, Debug, PartialEq, Eq)]
-enum GetawayName {
-    Idle,
-    Pending,
-    Travelling,
-}
-
-impl GetawayName {
-    /// The stage of `getaway`.
-    const fn of(getaway: Getaway) -> Self {
-        match getaway {
-            Getaway::Idle => Self::Idle,
-            Getaway::Pending => Self::Pending,
-            Getaway::Travelling(_) => Self::Travelling,
+impl WholeState {
+    /// Every part of her State, as a frame vector's `after` would give each.
+    fn expected(&self) -> ExpectedState {
+        let [x, y] = self.position;
+        ExpectedState {
+            x: Some(x),
+            y: Some(y),
+            pose: Some(self.pose.0),
+            speed_x: Some(self.speed_x),
+            dash: Some(self.dash),
+            speed_y: Some(self.speed_y),
+            bounces: Some(self.bounces),
+            dashing: Some(self.dashing),
+            falling: Some(self.falling),
+            motion: Some(self.motion),
+            seated: Some(self.seated),
+            jump_held: Some(self.jump_held),
+            landed_or_ended: Some(self.landed_or_ended),
+            knockback_time: Some(self.knockback.time),
+            knockback_side: Some(self.knockback.side),
+            knockback_push: Some(self.knockback.push),
+            getaway: Some(self.getaway),
+            release_speed: Some(self.release_speed),
+            latest_choice: Some(self.choices.latest.0),
+            choice_before: Some(self.choices.before),
         }
     }
-}
 
-/// A saved release speed, a `P.S` quantity, or "none".
-#[derive(Deserialize)]
-#[serde(try_from = "String")]
-struct ReleaseSpeed(Option<Fixed>);
-
-impl TryFrom<String> for ReleaseSpeed {
-    type Error = String;
-
-    fn try_from(text: String) -> Result<Self, String> {
-        if text == "none" {
-            Ok(Self(None))
-        } else {
-            Quantity::try_from(text).map(|q| Self(Some(q.0)))
+    /// Samus in this State: the parts a frame vector's `before` gives, as `start` builds a
+    /// vector's start from them, then her seat, the flyby shove, its release speed and her
+    /// choices.
+    fn samus(&self) -> Samus {
+        let before = Before {
+            position: self.position,
+            speed_x: Some(self.speed_x),
+            dash: Some(self.dash),
+            speed_y: Some(self.speed_y),
+            bounces: self.bounces,
+            falling: self.falling,
+            jump_held: self.jump_held,
+            landed_or_ended: self.landed_or_ended,
+            dashing: self.dashing,
+            knockback: Some(self.knockback),
+            motion: Some(self.motion),
+            no_vertical_motion: false,
+        };
+        Samus {
+            seat: if self.seated {
+                Seat::Seated
+            } else {
+                Seat::Unseated
+            },
+            getaway: self.getaway.model(),
+            getaway_release_speed: self.release_speed.0,
+            choices: Choices {
+                latest: self.choices.latest.0,
+                before: self.choices.before.pose(),
+            },
+            ..start(&before, self.pose.0)
         }
+    }
+
+    /// The previous draw's jump, which the caller holds.
+    const fn last_draw(&self) -> JumpButton {
+        jump_button(self.last_draw_held)
+    }
+
+    /// Her latest directional travels, which the caller holds.
+    fn travels(&self) -> TravelledDistances {
+        TravelledDistances {
+            travels: self.travelled.model(),
+        }
+    }
+
+    /// Each part against Samus, the previous draw's jump and her travels, as the caller holds
+    /// them: her State's parts (`state_fields`), then the two the caller holds.
+    fn compared(
+        &self,
+        samus: &Samus,
+        last_draw: JumpButton,
+        travels: &TravelledDistances,
+    ) -> Vec<Compared> {
+        let mut fields = state_fields(&self.expected(), samus);
+        fields.push((
+            "last_draw_held",
+            Some(self.last_draw_held.to_string()),
+            (last_draw == JumpButton::Held).to_string(),
+        ));
+        fields.extend(compared_travels(Some(&self.travelled), &travels.travels));
+        fields
     }
 }
 
@@ -4164,151 +4558,45 @@ impl TryFrom<String> for ReleaseSpeed {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ChoicesTable {
-    latest: CreatedPose,
+    latest: BodilessPose,
     before: EarlierChoice,
 }
 
 /// The choice before her latest: a pose, or "none".
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone, Copy)]
 #[serde(untagged)]
 enum EarlierChoice {
     None(NoChoice),
-    Chosen(CreatedPose),
+    Chosen(BodilessPose),
 }
 
 /// The file's "none" for no earlier choice.
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone, Copy)]
 enum NoChoice {
     #[serde(rename = "none")]
     None,
 }
 
 impl EarlierChoice {
-    fn pose(&self) -> Option<Pose> {
+    const fn pose(self) -> Option<Pose> {
         match self {
             Self::None(NoChoice::None) => None,
-            Self::Chosen(pose) => Some(pose.pose()),
+            Self::Chosen(pose) => Some(pose.0),
         }
     }
 }
 
-/// A part of her State the vector gives, against what the creation made, as text.
-const fn given(name: &'static str, expected: String, actual: String) -> Compared {
-    (name, Some(expected), actual)
-}
-
-/// Every part of her State as she is made: where she is, her pose and her motion, then what
-/// she remembers, against what the vector gives.
-fn created_fields(after: &CreatedState, made: &NewSamus) -> Vec<Compared> {
-    let samus = &made.samus;
-    let falling = samus.vertical.speed == ZERO
-        && matches!(samus.vertical.phase, Phase::Falling | Phase::GroundFalling);
-    let [x, y] = after.position;
-    let mut fields = vec![
-        given("position.x", show(x.0), show(samus.position.x)),
-        given("position.y", show(y.0), show(samus.position.y)),
-        given(
-            "pose",
-            format!("{:?}", after.pose.pose()),
-            format!("{:?}", samus.pose),
-        ),
-        given("speed_x", after.speed_x.show(), speed_x(samus).show()),
-        given("dash", show(after.dash.0), show(samus.run.dash)),
-        given(
-            "speed_y",
-            after.speed_y.show(),
-            speed_y(samus.vertical.speed).show(),
-        ),
-        given(
-            "bounces",
-            after.bounces.to_string(),
-            bounces(samus.vertical.bounces).to_string(),
-        ),
-        given(
-            "dashing",
-            after.dashing.to_string(),
-            (samus.run.dashing == Dashing::On).to_string(),
-        ),
-        given("falling", after.falling.to_string(), falling.to_string()),
-        given(
-            "motion",
-            format!("{:?}", after.motion),
-            format!(
-                "{:?}",
-                MotionName::of(&samus.run, Side::of(samus.pose.facing))
-            ),
-        ),
-        given(
-            "seated",
-            after.seated.to_string(),
-            (samus.seat == Seat::Seated).to_string(),
-        ),
-    ];
-    fields.extend(created_memory(after, made));
-    fields.extend(compared_travels(
-        Some(&after.travelled),
-        &made.travelled.travels,
-    ));
-    fields
-}
-
-/// What she remembers as she is made: jump held through and the previous draw's jump, the
-/// knockback, the flyby shove and her pose choices.
-fn created_memory(after: &CreatedState, made: &NewSamus) -> Vec<Compared> {
-    let samus = &made.samus;
-    let k = after.knockback;
-    vec![
-        given(
-            "jump_held",
-            after.jump_held.to_string(),
-            samus.jump_held.frames.to_string(),
-        ),
-        given(
-            "landed_or_ended",
-            after.landed_or_ended.to_string(),
-            (samus.jump_held.before == FrameBefore::LandedOrEnded).to_string(),
-        ),
-        given(
-            "last_draw_held",
-            after.last_draw_held.to_string(),
-            (made.last_draw == JumpButton::Held).to_string(),
-        ),
-        given(
-            "knockback.time",
-            k.time.0.frames().to_string(),
-            samus.knockback.time_left.frames().to_string(),
-        ),
-        given(
-            "knockback.side",
-            format!("{:?}", k.side.model()),
-            format!("{:?}", samus.knockback.side),
-        ),
-        given(
-            "knockback.push",
-            format!("{:?}", k.push.model()),
-            format!("{:?}", samus.knockback.push),
-        ),
-        given(
-            "getaway",
-            format!("{:?}", after.getaway),
-            format!("{:?}", GetawayName::of(samus.getaway)),
-        ),
-        given(
-            "release_speed",
-            show_placed(after.release_speed.0),
-            show_placed(samus.getaway_release_speed),
-        ),
-        given(
-            "choices.latest",
-            format!("{:?}", after.choices.latest.pose()),
-            format!("{:?}", samus.choices.latest),
-        ),
-        given(
-            "choices.before",
-            format!("{:?}", after.choices.before.pose()),
-            format!("{:?}", samus.choices.before),
-        ),
-    ]
+/// The line of one creation or stand that fails, `id (source)`, naming each part that differs;
+/// none where every part is as given.
+fn failing(id: &str, source: &str, fields: Vec<Compared>) -> Option<String> {
+    let differ: Vec<String> = fields
+        .into_iter()
+        .filter_map(|(field, expected, actual)| {
+            let expected = expected.filter(|e| *e != actual)?;
+            Some(format!("{field} expected {expected}, actual {actual}"))
+        })
+        .collect();
+    (!differ.is_empty()).then(|| format!("{id} ({source}): {}", differ.join("; ")))
 }
 
 /// Spec: `NewlyCreated`. Each creation, made from its place and pose alone, leaves her whole
@@ -4317,57 +4605,138 @@ fn created_memory(after: &CreatedState, made: &NewSamus) -> Vec<Compared> {
 fn every_creation() {
     let creations = file().created;
     assert!(!creations.is_empty(), "no creations");
-    let mut misses = Vec::new();
-    for vector in &creations {
-        let [x, y] = vector.creation.position;
-        let place = Position { x: x.0, y: y.0 };
-        let made = Samus::appears(place, vector.creation.pose.way_she_faces());
-        for (field, expected, actual) in created_fields(&vector.after, &made) {
-            if expected.as_ref() != Some(&actual) {
-                misses.push(format!(
-                    "{} ({}): {field} expected {expected:?}, actual {actual}",
-                    vector.id, vector.source
-                ));
-            }
-        }
-    }
+    let failed: Vec<String> = creations
+        .iter()
+        .filter_map(|vector| {
+            let [x, y] = vector.creation.position;
+            let place = Position { x: x.0, y: y.0 };
+            let made = Samus::appears(place, vector.creation.way_she_faces());
+            let fields = vector
+                .after
+                .compared(&made.samus, made.last_draw, &made.travelled);
+            failing(&vector.id, &vector.source, fields)
+        })
+        .collect();
     assert!(
-        misses.is_empty(),
+        failed.is_empty(),
         "{} of {} creations fail:\n{}",
-        misses.len(),
+        failed.len(),
         creations.len(),
-        misses.join("\n")
+        failed.join("\n")
     );
 }
 
-/// A creation whose every table has a mark, as `EVERY_TABLE`'s.
-const CREATED_TABLES: &str = r#"
+/// Spec: `TheIntroStandsHerLeft`. Each stand leaves her whole State as the vector gives it,
+/// from the State it gives before; the previous draw's jump and her travels, which the caller
+/// holds, are kept as they were.
+#[test]
+fn every_stand() {
+    let stands = file().stood;
+    assert!(!stands.is_empty(), "no stands");
+    let failed: Vec<String> = stands
+        .iter()
+        .filter_map(|vector| {
+            let mut samus = vector.before.samus();
+            samus.stand_still_facing_left();
+            let fields =
+                vector
+                    .after
+                    .compared(&samus, vector.before.last_draw(), &vector.before.travels());
+            failing(&vector.id, &vector.source, fields)
+        })
+        .collect();
+    assert!(
+        failed.is_empty(),
+        "{} of {} stands fail:\n{}",
+        failed.len(),
+        stands.len(),
+        failed.join("\n")
+    );
+}
+
+/// Her whole State with a mark `%n%` in each of its tables, from `first`: her pose, the
+/// knockback, her two choices, the choices, her travels and the State itself.
+fn marked_state(first: usize) -> String {
+    let m = |n: usize| format!("%{}%", first.wrapping_add(n));
+    format!(
+        r#"{{ position = ["0000.0000", "0000.0000"], pose = {{ body = "Upright", action = "Still", facing = "Right"{} }}, speed_x = "+0000.0000", dash = "0000.0000", speed_y = "+0000.0000", bounces = 0, dashing = false, falling = false, motion = "Follows", seated = false, jump_held = 0, landed_or_ended = false, last_draw_held = false, knockback = {{ time = 0, side = "Left", push = "None"{} }}, getaway = "Idle", release_speed = "none", choices = {{ latest = {{ body = "Upright", action = "Still", facing = "Right"{} }}, before = {{ body = "Upright", action = "Still", facing = "Left"{} }}{} }}, travelled = {{ left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000"{} }}{} }}"#,
+        m(0),
+        m(1),
+        m(2),
+        m(3),
+        m(4),
+        m(5),
+        m(6)
+    )
+}
+
+/// How many marks `marked_state` puts in her State.
+const STATE_MARKS: usize = 7;
+
+/// A creation whose every table has a mark, as `EVERY_TABLE`'s: the creation's pose, the
+/// creation, then her State's.
+fn created_tables() -> String {
+    format!(
+        r#"
 id = "created-tables"
 source = "constructed"
 entries = ["NewlyCreated"]
-creation = { position = ["0000.0000", "0000.0000"], pose = { body = "Upright", action = "Still", facing = "Right"%0% }%1% }
-after = { position = ["0000.0000", "0000.0000"], pose = { body = "Upright", action = "Still", facing = "Right"%2% }, speed_x = "+0000.0000", dash = "0000.0000", speed_y = "+0000.0000", bounces = 0, dashing = false, falling = false, motion = "Follows", seated = false, jump_held = 0, landed_or_ended = false, last_draw_held = false, knockback = { time = 0, side = "Left", push = "None"%3% }, getaway = "Idle", release_speed = "none", choices = { latest = { body = "Upright", action = "Still", facing = "Right"%4% }, before = { body = "Upright", action = "Still", facing = "Left"%5% }%6% }, travelled = { left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000"%7% }%8% }
-"#;
+creation = {{ position = ["0000.0000", "0000.0000"], pose = {{ body = "Upright", action = "Still", facing = "Right"%0% }}%1% }}
+after = {}
+"#,
+        marked_state(2)
+    )
+}
 
-/// How many marks `CREATED_TABLES` has.
-const CREATED_MARKS: usize = 9;
+/// How many marks `created_tables` has.
+const CREATED_MARKS: usize = 2 + STATE_MARKS;
 
-/// A key or a name a `[[created]]` doesn't know is refused, in every table, and so is a missing
-/// part of her State.
+/// A stand whose every table has a mark: her State's before, then after.
+fn stood_tables() -> String {
+    format!(
+        r#"
+id = "stood-tables"
+source = "constructed"
+entries = ["TheIntroStandsHerLeft"]
+before = {}
+after = {}
+"#,
+        marked_state(0),
+        marked_state(STATE_MARKS)
+    )
+}
+
+/// How many marks `stood_tables` has.
+const STOOD_MARKS: usize = 2 * STATE_MARKS;
+
+/// A key or a name a `[[created]]` or a `[[stood]]` doesn't know is refused, in every table,
+/// and so is a missing part of her State, a pose's radius and a getaway in words other than the
+/// frame vectors'.
 #[test]
-fn a_creation_refuses_unknown_or_missing_parts() {
+fn a_creation_or_a_stand_refuses_unknown_or_missing_parts() {
+    let created = created_tables();
     assert!(refuses_every_unknown_key::<CreatedVector>(
-        CREATED_TABLES,
+        &created,
         CREATED_MARKS
     ));
-    let known = with_unknown_key_in(CREATED_TABLES, CREATED_MARKS, None);
+    let stood = stood_tables();
+    assert!(refuses_every_unknown_key::<StoodVector>(
+        &stood,
+        STOOD_MARKS
+    ));
+    let known = with_unknown_key_in(&created, CREATED_MARKS, None);
     for (from, to) in [
         ("getaway = \"Idle\"", "getaway = \"Resting\""),
+        ("getaway = \"Idle\"", "getaway = \"Travelling\""),
         ("release_speed = \"none\"", "release_speed = \"None\""),
         ("motion = \"Follows\"", "motion = \"Follow\""),
         (
             "facing = \"Right\" }, speed_x",
             "facing = \"Right\", radius = [5, 21] }, speed_x",
+        ),
+        (
+            "facing = \"Right\" } }",
+            "facing = \"Right\", radius = [5, 21] } }",
         ),
         (", last_draw_held = false", ""),
         (", seated = false", ""),
@@ -4378,6 +4747,13 @@ fn a_creation_refuses_unknown_or_missing_parts() {
             toml::from_str::<CreatedVector>(&unknown).is_err(),
             "{unknown}"
         );
+    }
+    for (from, to) in [
+        ("getaway = \"Idle\"", "getaway = \"Left\""),
+        ("release_speed = \"none\"", "release_speed = \"0001.8000\""),
+    ] {
+        let other = known.replacen(from, to, 1);
+        assert!(toml::from_str::<CreatedVector>(&other).is_ok(), "{other}");
     }
     let made: CreatedVector = toml::from_str(&known).unwrap();
     assert!(
