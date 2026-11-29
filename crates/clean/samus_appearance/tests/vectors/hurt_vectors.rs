@@ -5,7 +5,8 @@
 use enum_map::EnumMap;
 use samus_appearance::{
     AppearanceState, Figure, Frame, FrameOutputs, FramePart, GrappleActivity, HurtCount, MoveEvent,
-    PaletteObservations, PaletteOpportunity, PulseColours, RoomColours, Rules, Suit,
+    PaletteObservations, PaletteOpportunity, PulseColours, PulseObservations, PulseOutcome, Pulsed,
+    Reading, RoomColours, Rules, Suit, Unrecognized,
 };
 use serde::Deserialize;
 use types::{
@@ -49,7 +50,48 @@ pub struct HurtVector {
     #[serde(default)]
     items: Vec<String>,
     grapple: Option<GrappleActivity>,
+    #[serde(default)]
+    unavailable: Vec<Unavailable>,
+    #[serde(default)]
+    outcome: Outcome,
     after: After,
+}
+
+/// A fact of the palette opportunity the file gives as unreadable: the pulse's own two, or the
+/// reset's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Unavailable {
+    /// The suit selection, the pulse's own.
+    Suit,
+    /// The grapple's activity, the pulse's own.
+    Grapple,
+    /// The room's colour treatment, the reset's.
+    RoomColours,
+    /// The water and lava levels, the reset's.
+    Levels,
+    /// The colour effects, the reset's.
+    Effects,
+}
+
+/// What the pulse ends in, as the file names it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+enum Outcome {
+    /// The pulse decided the frame.
+    #[default]
+    Pulsed,
+    /// The frame is outside what `HurtColours` decides.
+    Unrecognized,
+}
+
+impl Outcome {
+    /// The frame's pulse outcome this names.
+    const fn expected(self) -> PulseOutcome {
+        match self {
+            Self::Pulsed => Ok(Pulsed),
+            Self::Unrecognized => Err(Unrecognized),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -187,28 +229,40 @@ const READ_POSE: &str = "Upright Running Right Forward";
 /// compares her animation, and this clip asks for no sound.
 const MOVING_CLIP: &str = "stand";
 
+/// A fact of the opportunity: `value`, or unreadable where `unavailable` names `fact`.
+fn reading<T>(value: T, fact: Unavailable, unavailable: &[Unavailable]) -> Reading<T> {
+    if unavailable.contains(&fact) {
+        Reading::Unreadable
+    } else {
+        Reading::Read(value)
+    }
+}
+
 /// The palette opportunity's observations in these frames: the Power suit, standard room
-/// colours, no liquid, no colour effect, and the grapple `grapple`.
-fn observations(grapple: GrappleActivity) -> PaletteOpportunity {
+/// colours, no liquid, no colour effect, and the grapple `grapple`, each read but those
+/// `unavailable` names.
+fn observations(grapple: GrappleActivity, unavailable: &[Unavailable]) -> PaletteOpportunity {
     PaletteOpportunity::Observed(PaletteObservations {
-        suit: Suit::Power,
-        room_colours: RoomColours::Standard,
-        levels: Set::default(),
-        grapple,
-        effects: Set::default(),
+        pulse: PulseObservations {
+            suit: reading(Suit::Power, Unavailable::Suit, unavailable),
+            grapple: reading(grapple, Unavailable::Grapple, unavailable),
+        },
+        room_colours: reading(RoomColours::Standard, Unavailable::RoomColours, unavailable),
+        levels: reading(Set::default(), Unavailable::Levels, unavailable),
+        effects: reading(Set::default(), Unavailable::Effects, unavailable),
     })
 }
 
 /// The frame of `given` with the hurt `parts` the file names, each once, in `figure` all
-/// frame, a push started where `push_started` says, and the palette opportunity, where it has
-/// one, with the grapple `grapple`.
+/// frame, a push started where `push_started` says, and the palette opportunity `palette`,
+/// where it has one.
 fn hurt_frame(
     id: &str,
     parts: &[HurtPart],
     given: &VectorInputs,
     figure: Figure,
     push_started: bool,
-    grapple: GrappleActivity,
+    palette: PaletteOpportunity,
 ) -> Frame {
     let mut frame = frame(given, Set::default());
     frame.inputs.figure = figure;
@@ -229,7 +283,7 @@ fn hurt_frame(
                     PaletteOpportunity::Absent,
                     "{id}: expected {part:?} once"
                 );
-                frame.palette = observations(grapple);
+                frame.palette = palette;
             }
         }
     }
@@ -264,8 +318,9 @@ fn hurt_count(frames: u8) -> HurtCount {
 /// One hurt frame from its count, its parts as the file names them: the count, her row and
 /// what the speaker plays as `after` lists it, the energy her drawing keeps her energy where
 /// the frame has her normal drawing, her kept action, cannon and puff as they were, and no
-/// graphical contact. Her energy is below the energy her drawing keeps by one where the file
-/// says it fell.
+/// graphical contact, and the pulse's outcome as `outcome` names it where the frame has the
+/// palette opportunity, whose facts `unavailable` names are unreadable. Her energy is below the
+/// energy her drawing keeps by one where the file says it fell.
 fn run(vector: &HurtVector, library: &Library) {
     let id = &vector.id;
     let given = VectorInputs {
@@ -293,7 +348,7 @@ fn run(vector: &HurtVector, library: &Library) {
         &given,
         figure,
         vector.push_started,
-        grapple,
+        observations(grapple, &vector.unavailable),
     );
     let content = hurt_content(figure, library);
     let (after, outputs) = play(before, &frame, &content, &Rules::VANILLA);
@@ -328,6 +383,14 @@ fn run(vector: &HurtVector, library: &Library) {
         "{id}: expected, in order, what the speaker plays as `after` lists it"
     );
     assert_eq!(outputs.contact, None, "{id}: expected no graphical contact");
+    let outcome = vector
+        .parts
+        .contains(&HurtPart::Palette)
+        .then(|| vector.outcome.expected());
+    assert_eq!(
+        outputs.hurt_colours, outcome,
+        "{id}: expected the pulse's outcome as `outcome` gives it"
+    );
 }
 
 /// One frame of the energy her drawing keeps, its parts as the file names them: the energy her
@@ -353,7 +416,7 @@ fn run_drawn(vector: &DrawnEnergyVector, library: &Library) {
         &given,
         figure,
         vector.push_started,
-        GrappleActivity::Dormant,
+        observations(GrappleActivity::Dormant, &[]),
     );
     let content = hurt_content(figure, library);
     let (after, _) = play(before, &frame, &content, &Rules::VANILLA);

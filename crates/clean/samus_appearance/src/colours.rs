@@ -239,34 +239,79 @@ fn admits_dry_movement(figure: Figure, screw_attack_on: bool) -> bool {
         })
 }
 
-/// Spec: `OrdinaryDryColours`. The palette opportunity's own observations, each its owner's.
+/// One of the palette opportunity's observations: its owner's value, or unreadable, where the
+/// owner couldn't supply it or gave it as an unknown value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Reading<T> {
+    /// The owner's value for the frame's palette opportunity.
+    Read(T),
+    /// A value the rule can't read.
+    Unreadable,
+}
+
+impl<T> Reading<T> {
+    /// The value read, or the frame outside what a rule that reads it decides.
+    ///
+    /// # Errors
+    ///
+    /// `Unrecognized` where the fact is unreadable.
+    pub fn read(self) -> Result<T, Unrecognized> {
+        match self {
+            Self::Read(value) => Ok(value),
+            Self::Unreadable => Err(Unrecognized),
+        }
+    }
+}
+
+/// Spec: `HurtColours`. The pulse's own observation of the palette opportunity: the two facts it
+/// reads there, each read or unreadable. The ordinary reset reads the same two, supplied once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PulseObservations {
+    /// The suit selection made for this frame (equipment).
+    pub suit: Reading<Suit>,
+    /// The grapple beam's activity (Grapple).
+    pub grapple: Reading<GrappleActivity>,
+}
+
+/// Spec: `OrdinaryDryColours`. The palette opportunity's observations, each fact its owner's,
+/// supplied once: the pulse's two and the reset's own.
 ///
-/// The rule reads her figure and her items from the frame's inputs beside these.
+/// The reset reads all of them, with her figure and her items from the frame's inputs; the pulse
+/// of `HurtColours` reads only its own two.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PaletteObservations {
-    /// The suit selection made for this frame (equipment).
-    pub suit: Suit,
+    /// The suit selection and the grapple's activity, which the pulse reads too.
+    pub pulse: PulseObservations,
     /// The room's colour treatment (room effects).
-    pub room_colours: RoomColours,
+    pub room_colours: Reading<RoomColours>,
     /// The liquid levels present (room effects and the current Environment).
-    pub levels: Set<LiquidLevel>,
-    /// The grapple beam's activity (Grapple).
-    pub grapple: GrappleActivity,
+    pub levels: Reading<Set<LiquidLevel>>,
     /// The colour effects active (their owners).
-    pub effects: Set<ColourEffect>,
+    pub effects: Reading<Set<ColourEffect>>,
 }
 
 impl PaletteObservations {
     /// Whether these observations, with her figure as the frame ends, whether the screw attack is
     /// switched on and her hurt count, are ordinary dry movement: among them, no hit colour pulse.
-    fn admit_ordinary_reset(&self, figure: Figure, screw_attack_on: bool, hurt: HurtCount) -> bool {
-        admits_dry_movement(figure, screw_attack_on)
+    /// Every fact is read before any premise is judged.
+    fn admit_ordinary_reset(
+        &self,
+        figure: Figure,
+        screw_attack_on: bool,
+        hurt: HurtCount,
+    ) -> Result<bool, Unrecognized> {
+        let suit = self.pulse.suit.read()?;
+        let grapple = self.pulse.grapple.read()?;
+        let room_colours = self.room_colours.read()?;
+        let levels = self.levels.read()?;
+        let effects = self.effects.read()?;
+        Ok(admits_dry_movement(figure, screw_attack_on)
             && !hurt.pulsing()
-            && self.suit == Suit::Power
-            && self.room_colours == RoomColours::Standard
-            && self.levels.values().all(|present| !present)
-            && self.grapple == GrappleActivity::Dormant
-            && self.effects.values().all(|active| !active)
+            && suit == Suit::Power
+            && room_colours == RoomColours::Standard
+            && levels.values().all(|present| !present)
+            && grapple == GrappleActivity::Dormant
+            && effects.values().all(|active| !active))
     }
 }
 
@@ -275,11 +320,8 @@ impl PaletteObservations {
 pub enum PaletteOpportunity {
     /// The frame has no palette opportunity, or only draws.
     Absent,
-    /// The opportunity, with every owner's current fact.
+    /// The opportunity, with each owner's current fact, read or unreadable.
     Observed(PaletteObservations),
-    /// The opportunity, with a current fact the rule can't read: an observation its owner
-    /// couldn't supply or gave as an unknown value, or colours it can't represent.
-    Unreadable,
 }
 
 /// Spec: `OrdinaryDryColours`. What the ordinary reset did at a palette opportunity whose facts
@@ -292,9 +334,11 @@ pub enum DryColourReset {
     Refused,
 }
 
-/// Spec: `OrdinaryDryColours`. A palette opportunity with a fact the rule can't read: the frame
-/// is outside what the rule decides, the one failure of the rule, and the sequences are as they
-/// were.
+/// A palette opportunity with a fact a rule reads and can't: the frame is outside that rule.
+///
+/// It is the rule's one failure, and what the rule would change is as it was. Spec:
+/// `OrdinaryDryColours`, where any of its facts is unreadable; `HurtColours`, where one of the
+/// pulse's own is, on a count that reads it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unrecognized;
 
@@ -320,14 +364,12 @@ pub fn ordinary_dry_colours(
     hurt: HurtCount,
 ) -> (ColourSequences, Option<DryColourOutcome>) {
     let screw_attack_on = inputs.items[Item::ScrewAttack];
-    match opportunity {
-        PaletteOpportunity::Absent => (sequences, None),
-        PaletteOpportunity::Observed(observed)
-            if observed.admit_ordinary_reset(inputs.figure_after, screw_attack_on, hurt) =>
-        {
-            (ORDINARY_READY, Some(Ok(DryColourReset::Applied)))
-        }
-        PaletteOpportunity::Observed(_) => (sequences, Some(Ok(DryColourReset::Refused))),
-        PaletteOpportunity::Unreadable => (sequences, Some(Err(Unrecognized))),
+    let PaletteOpportunity::Observed(observed) = opportunity else {
+        return (sequences, None);
+    };
+    match observed.admit_ordinary_reset(inputs.figure_after, screw_attack_on, hurt) {
+        Ok(true) => (ORDINARY_READY, Some(Ok(DryColourReset::Applied))),
+        Ok(false) => (sequences, Some(Ok(DryColourReset::Refused))),
+        Err(unrecognized) => (sequences, Some(Err(unrecognized))),
     }
 }
