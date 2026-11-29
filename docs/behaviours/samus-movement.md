@@ -19,6 +19,17 @@ speed booster's part in her motion is in: her dash's cap (`Dash`) and the faster
 (`Jumping`). A hit's knockback and the backward leap are in (§12); the damage and the hit itself
 are samus-health's and the hitter's. Ridley's flyby shove is §13.
 
+**A newly created Samus** (§1.5). Another owner creates her: the intro's lend
+([samus-intro-entry](samus-intro-entry.md)'s `SamusEntersTheIntro`) and the new game's start
+([screens-arrival](screens-arrival.md)'s `ANewGameBegins`). The creators hand this domain her
+place (her position, §1). Her pose (§2) as she is made is the intro's lend's for its creation
+(samus-intro-entry's `SamusEntersTheIntro`); the new game's, facing the screen, is still game's,
+a residual that moves to screens-arrival with its arrival step (#1091). Where and how she is made
+are the creator's; the rest of her State as she is made is this domain's (`NewlyCreated`). It
+replaces the movement part of game's `start::fresh` in
+`crates/game/src/production/played/start.rs`: her motion, the previous draw's jump button and her
+travels. Her appearance and figure stay where they are.
+
 **Notation.** A quantity written `P.S` is a pixel part and a subpixel part, each 16 bits, in hex:
 `2.C000` is 2.75 px. A signed one has a sign in front: `-4.E000` is 4.875 px a frame upward or
 leftward. Positions are her body's centre; x grows rightward, y grows downward. A frame reads the
@@ -172,6 +183,45 @@ each an output of the step; none is State.
 It also reads, as they are: the pose she starts the frame in and the one she ends it in (§2; the
 one an animation's end hands over is `AnimationEnds`' choice), the standing animation's restart
 (`AimingAndShooting`) and the near-wall test's outcome (`WallJump`).
+
+### 1.5 A newly created Samus
+
+When another owner creates her (the header), she has no past: her whole State is made from the
+creation's place and pose, and nothing of a State she had before carries over. In the new game's
+start she was running left, seated on a slope and last pushed right as the intro ended, and the
+new Samus keeps none of it (N-ceres). The creation reads nothing else, and it is not a frame: she
+makes no move, the pad and the chart choose no pose, and no output of §1 or §1.4 is reported. Her
+first frame starts from the State below. The entry covers a creation standing still facing left,
+right or the screen (§2), as both creators make her; a creation in any other pose is out of
+scope (§10).
+
+### NewlyCreated
+- kind: mechanic.
+- summary: a newly created Samus stands at rest where and as she is made, with nothing under way
+  and nothing remembered.
+- params: none.
+- switch: none.
+- A creation at a place, standing still facing left, right or the screen (§2) → her position is
+  the place, its subpixel parts included, and her pose is the one she is made in
+  [N-intro, N-ceres, C-new-left]
+- → her horizontal speed is 0 and her dash 0, and she is not dashing (`Dashing`). Her motion
+  follows the pad and she isn't skidding (§1.2) [N-intro, N-ceres, C-new-left]
+- So her zero speed points the way she faces, as any zero speed does (§1's dash).
+- → her vertical speed is 0 and she isn't falling at 0 (§1.2), so standing she has no
+  vertical motion; her bounces are 0 [N-intro, N-ceres, C-new-left]
+- → she isn't seated on a slope (`SlopesCarry`) [N-intro, N-ceres, C-new-left]
+- → jump held through is a count of 0, with nothing landed or ended the frame before (§1.2), and
+  the previous draw's jump button (`Jumping`) is up [N-intro, N-ceres, C-new-left]
+- → the pose she is made in counts as her latest pose choice, with none before it, so it is
+  neither a spin nor a wall jump (§1.2, a spin carried on) [N-intro, N-ceres, C-new-left]
+- → no push time is left and no push is under way (§12). The knockback's side is `Left`: no
+  rule reads a side before a hit gives one (`PushTime`), so the player can't tell it
+  [N-intro, N-ceres, C-new-left]
+- → no shove from Ridley's flyby is pending or under way, and no release speed is saved (§13)
+  [N-intro, N-ceres, C-new-left]
+- → her latest directional travels are all four zero (`TravelledDistances`), so firing before her
+  first ordinary move hands a shot no motion [N-intro, N-ceres, C-new-left]
+- checked: oracle (N-intro, N-ceres); constructed (C-new-left).
 
 ---
 
@@ -2140,6 +2190,9 @@ acts on her motion as below. These rules are Samus's; other actors get their own
   `Recoiling`, and her animation's end on a push's last frame. A hit in a liquid starts a slower rise; liquids
   are out of scope. A push ending in `Recoiling` while a shot is fully powered up brings back that
   shot's hum; the charge beam is out of scope here.
+- **A newly created Samus in another pose.** `NewlyCreated` (§1.5) covers a creation standing
+  still facing left, right or the screen. A creation in the air, in a spin, in `Recoiling` or in
+  any other pose is out of scope; no creator makes one.
 - **Animation timing:** how far an animation has run and the end it reaches, samus-appearance's
   (`ClipEnds`, an input here, §1.3); its frames are drawn by the sprite, and readying a wall jump
   shows only there (`WallJump`). What this domain reports for it is §1.4.

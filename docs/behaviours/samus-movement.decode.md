@@ -3153,3 +3153,93 @@ checkpoint with the shove-specific handoff absent and expects the ordinary
 one-pixel pull in open space. The original dispatches ordinary moves by pose
 family (`$90:A337..A34A`). This constructed ground-state comparison does
 not stand for a separate recorded original Falling cut.
+
+## A newly created Samus (#1060, spec §1.5)
+
+`NewlyCreated` replaces the movement part of game's `start::fresh`
+(`crates/game/src/production/played/start.rs`): her motion, the previous draw's jump button and
+the travels. The appearance and figure `fresh` builds stay there, and so does the new game's
+pose, `FACING_THE_SCREEN`, a residual for screens-arrival's arrival step (#1091). In the original
+the creation routine writes the pose itself (`$91:E12F..E13E`), not its caller.
+Records: lean cache `SM_CACHE=$TEMP/collab/ci-cache/rows`, `any-intro-0568` cuts 0-3 and
+`any-ceres-arrival` cuts 0-4 and 190-193, read by the observer's scratch dumper
+(`$TEMP/collab/samus-movement-1060-obs-ref/dump.py`, local only).
+
+### Sources
+
+| Entry | Records | Original sources |
+| --- | --- | --- |
+| NewlyCreated | `any-intro-0568`:1 (the lend's creation, samus-intro-entry `R-opening-setup`); `any-ceres-arrival`:3 (the new game's start) | `$91:E00D` (initialise Samus): `$91:E013..E028` zeroes `0A02..0E0B`; `$91:E05D`/`$91:E080` pose input handler `0A60` = `E913` (normal); `$91:E08B..E094` the three pending choices `0A28..0A2C` = FFFFh; `$91:E0AD` movement handler `0A58` = `A337`; `$91:E12F..E13E` pose and both remembered poses 0 with their direction words; `$91:E150` knockback timer `18AA` = 0 |
+
+What the records show, field by field (record N is the State the creation leaves):
+
+| Quantity | `any-intro-0568`:0 → 1 | `any-ceres-arrival`:2 → 3 |
+| --- | --- | --- |
+| position `0AF6.0AF8`, `0AFA.0AFC` | 0000.0000, 0000.0000 both | 0028.5000, 0093.FFFF → 0080.0000, 0048.0000 (the start's place, written by the caller after `$91:E00D`; the arrival moves her to y 0000 at 192, screens-arrival's) |
+| pose `0A1C`, `0A1E` | 0, 0 (facing the screen) both | 0Ah, 0104h (running left) → 0, 0 |
+| speed `0B46.0B48`, `0B4A` | 0, 0 | 0002.C000, 0 → 0, 0: a zero magnitude with `0B4A` = 0 points her facing's way (State table above), right facing the screen |
+| dash `0B42.0B44`, dashing `0B3C` | 0, 0 | 0, 0 → 0, 0 |
+| vertical `0B2E.0B2C`, `0B36`, `0B22`; bounces `0B20` | all 0 | all 0 → all 0 |
+| seat `0DBA` | 0 | 1 → 0 |
+| jump held `0AF4`; handler `0A60`; previous draw's pad `0DFE` | 0; 0 → `E913`; 0 | 0; `E913`; 0 → the same (`0DFE` is inside the zeroed span, so the creation writes it) |
+| remembered poses `0A20..0A26`; pending choices `0A28..0A2C` | 0; 0 → FFFFh | 0Ah/0104h and 02h/0004h → 0; 0Ah → FFFFh |
+| knockback `18AA`, `0A54`, `0A52` | 0, 0, 0 | 0, 1 (Right), 0 → 0, 0 (Left), 0 |
+| getaway `0A5A`, `0A62` | `E90E`, 0 | `E90E`, 0 → `E0E6` (the Ceres timer's handler, not the shove's), 0 |
+| last horizontal move's speed `0DBC.0DBE` (the saved release speed's words) | 0 | 0002.C000 → 0 |
+| travels `0DAA..0DB8` | 0 | 0 → 0 (inside the zeroed span) |
+
+**Scope.** Both creators make her standing still facing the screen, and C-new-left is standing
+still facing left, so the entry covers a standing creation only (spec §10). In another pose the
+original differs from a plain reading: in the air `0B36` = 0 is the moonfall (no falling limit,
+no jump), not §1.2's start of a fall; made spinning, the zeroed `0A20` means `$91:EBF8` shifts
+pose 0 into `0A24` at the next change, so the spin is not carried on until one change later; in
+`Recoiling` the vector reader reads the knockback's side for the pose with no push under way.
+
+**The two settled points.** (a) The zero speed's way: the original keeps a magnitude, and its
+way comes from her facing and `0B4A`; the creation leaves `0B4A` = 0, so it points her facing,
+right facing the screen. The spec states it as an uncited "So" line from §1's rule for any zero
+speed: no vector can check it (`motion = "Follows"` reads no way, and a zero speed prints `+`).
+It and the spent push's side below go to the next cut's shape item: no way or side held while
+none is read. (b) The spent
+push's side: the creation zeroes `0A54`, which decodes `Left` (§12's RAM mapping). The side is
+read by `$90:DF53`/`$90:DF64` only with a push under way (`0A52` ≠ 0, dispatched by
+`$90:DF44`), and a push starts only from push time a hit gave, with its side (spec `PushTime`;
+Ridley's tail at `$A6:E009..E017`), so no frame can show the creation's side.
+
+**Remembered poses.** The original writes the prior and older poses as pose 0 (facing the
+screen) and the pending choices as none. The spec holds "no choice before" instead: the one
+reader of the earlier choice (`WallJump`'s spin carried on, `0A27` ∈ {3, 14h}) can't tell it
+from facing the screen, which is neither a spin nor a wall jump. A standing creation facing
+left (the constructed C-new-left) would leave the original's earlier poses at 0 until its caller
+writes them; standing is neither a spin nor a wall jump either, so the spec's "none" is the same
+to every reader.
+
+**Body.** `$91:E00D` zeroes the body radii `0AFE`/`0B00` too (0 at both creations). Body size is
+content the caller gives per pose (§1.3), not State, so the entry holds none.
+
+### Harness note
+
+Compared at the creation's cut, after the creator's place is written: position, pose, the two
+speeds and the dash with their memory (`0B4A`, `0B3C`, `0B22`), bounces, the seat, jump held
+(`0AF4`, `0A60` = `E926`), the previous draw's jump button (`0DFE` against the jump binding
+`09B4`), the knockback's three parts, the shove's phase (`0A5A`: `E90E` idle, `E12E` pending,
+`E1C8` travelling), and the four travels. The remembered poses are compared as above (pose 0
+reads as "none" before). Masked by name, each read as idle: `0A5A`'s Ceres value `E0E6` (the
+Ceres timer's handler, written by `$91:E09F`, not the shove's) and its 0 before the intro's
+creation (no handler yet); any other `0A5A` fails the decode. Masked too: the radii (content).
+The pending choices FFFFh are no choice, so they are not compared. No other mask is needed. The
+creation is not a frame: nothing of §1's or §1.4's outputs is compared at its cut.
+
+### The reference model
+
+`$TEMP/collab/samus-movement-1060-obs-ref/model.py` (local only): `NewlyCreated` on every
+`[[created]]` vector (3 of 3 agree), and on the two records' decoded State at the creation cut.
+It compares 19 fields (the choices split into latest and before): 17 decoded, all 17 agreeing at
+`any-intro-0568`:1 and at `any-ceres-arrival`:3, and 2 fixed by convention, which the decode
+can't get wrong: the release speed (none while the shove is idle, read from `0DBC.0DBE` only
+under a shove; the words are 0 at both cuts, from 0002.C000 at Ceres) and the earlier choice
+(pose 0 in `0A20` reads as none). The shove's phase is decoded, with the masks above. A
+do-nothing model (the record before the creation) agrees on all 19 at the intro, whose RAM is
+all zero before the lend, and 13 of 19 at Ceres (it differs in the latest choice, knockback,
+pose, position, seat and horizontal speed). No other table cites the entry; the model checks no
+other entry.
