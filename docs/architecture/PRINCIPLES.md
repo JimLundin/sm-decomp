@@ -164,7 +164,7 @@ types have no hand-written codec impls.
   `clippy::pedantic`; `clippy::nursery`; `unwrap_used`, `expect_used`, `panic`, `indexing_slicing`,
   `arithmetic_side_effects`, `as_conversions`, `unreachable`, `todo`, `unimplemented`,
   `wildcard_enum_match_arm`, `print_stdout`, `print_stderr`, `dbg_macro`;
-  `float_arithmetic` in `game` (the original has no floats); `missing_docs`. Forbidden, so no
+  `float_arithmetic` in `game` (the original has no floats). Forbidden, so no
   attribute lifts them: `allow_attributes` and `allow_attributes_without_reason`,
   `unstable_features`, `unexpected_cfgs`, `unsafe_code` and the clean room's `disallowed_*`. A nursery lint that
   misfires is dropped from the workspace set with its reason recorded there, never silenced at a site.

@@ -21,8 +21,6 @@ const CAPABILITY: &[&str] = &[
     "clippy::nursery",
     "-A",
     "clippy::restriction",
-    "-A",
-    "missing_docs",
 ];
 
 struct Scratch(PathBuf);
@@ -1646,12 +1644,12 @@ mod tests {
             &format!("{MODEL}/src/lib.rs"),
             "//! A crate.\npub fn f() {}\n",
         );
-        run(&round.repo, &["commit", "-q", "-am", "undocumented"]);
+        run(&round.repo, &["commit", "-q", "-am", "not const"]);
         let (lint, failed) = import
             .clippy(&scratch, &before, 1, &mut String::new())
             .unwrap();
         assert!(failed, "{lint}");
-        assert!(lint.contains("missing documentation"), "{lint}");
+        assert!(lint.contains("this could be a `const fn`"), "{lint}");
     }
 
     fn manifest(krate: &str) -> String {
