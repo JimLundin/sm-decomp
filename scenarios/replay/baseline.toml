@@ -1,5 +1,5 @@
 format = 1
-index_sha256 = "8f2b99d31280f86d93bf7ccc8e596285e265b1b2f4d21f6cdd432bf371f61490"
+index_sha256 = "68a123752ffd4ad162e82fa16b6a51f613184cc7120068d67bfc9999e280cb8c"
 
 [[case]]
 id = "movement/D-inherited-cut"
@@ -1207,12 +1207,12 @@ pending_restorations = 0
 id = "explosion/dark-light-and-draws"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "53bbf270e7c96ce97df87fffc3f192926dfeb5801bb1b713645a6b5066871ed7"
+observation_sha256 = "dcd391e29d41f36f9bf78ee9de84c3fa772b14a078d57fdc14663399031c3f9c"
 
 [case.counts]
 cuts = 763
 fields = 1526
-outputs = 1526
+outputs = 2289
 publications = 0
 replies = 0
 null_cuts = 59
