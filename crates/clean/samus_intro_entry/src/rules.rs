@@ -1,7 +1,6 @@
 //! The numbers the model reads, whose reference profile holds the spec's vanilla values.
 
-use enum_map::EnumMap;
-use types::save_files::{Control, ControlBindings, PadButton};
+use types::save_files::{self, ControlBindings};
 
 /// The adjustable values of the domain.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -11,24 +10,11 @@ pub struct Rules {
 }
 
 impl Rules {
-    /// The vanilla game: the intro's default control map.
+    /// The vanilla game: the intro lends the default control map, the one a new file holds.
     #[must_use]
     pub fn reference() -> Self {
         Self {
-            default_map: EnumMap::from_fn(default_button),
+            default_map: save_files::default_controls(),
         }
-    }
-}
-
-/// Spec: `IntroLendsHerEquipment`. The intro's default button for each action.
-const fn default_button(control: Control) -> PadButton {
-    match control {
-        Control::Shoot => PadButton::X,
-        Control::Jump => PadButton::A,
-        Control::Run => PadButton::B,
-        Control::ItemCancel => PadButton::Y,
-        Control::ItemSelect => PadButton::Select,
-        Control::AimDown => PadButton::L,
-        Control::AimUp => PadButton::R,
     }
 }

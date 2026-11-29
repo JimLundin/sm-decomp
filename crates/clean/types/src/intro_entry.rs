@@ -5,12 +5,14 @@
 //! may set each part at any value the spec allows. Her motion, appearance, health and shot
 //! slots are their owners' States, which each makes from her creation.
 
+use core::num::Wrapping;
+
 use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
 
 use crate::options::Settings;
 use crate::save_files::{Ammunition, ControlBindings, SelectedWeapon, Supply};
-use crate::{Pose, Position, Radius};
+use crate::{Facing, Pair, Position, Radius, ZERO};
 
 /// Her supplies, in whole units: her energy capacity, and a count and a capacity of each
 /// ammunition and of reserve energy. Her energy itself is held only while she waits.
@@ -96,16 +98,33 @@ pub struct IntroEntryState {
 
 /// Her creation, reported on the frame the lend creates her and on no other. Movement,
 /// appearance, health and weapons each make their own State for her from it.
+///
+/// Her energy is the one field that differs from one creation to the next, so it is the one
+/// the creation carries. Where she is made, the way she faces, her selected item and her cached
+/// radii are the same at every creation: each is decided once below, and a reader reads it from
+/// the creation (`Creation::CENTRE` and the rest).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Creation {
-    /// Where she is made: her centre.
-    pub centre: Position,
-    /// How she stands.
-    pub pose: Pose,
     /// Her whole energy, the file's.
     pub energy: u16,
-    /// Her selected item.
-    pub selection: SelectedWeapon,
-    /// Her cached body radii, half-width and half-height in whole pixels.
-    pub radius: Radius,
+}
+
+impl Creation {
+    /// Spec: `SamusEntersTheIntro`. Where she is made, her centre: (0, 0) px with zero
+    /// fractions, at every creation.
+    pub const CENTRE: Position = Pair { x: ZERO, y: ZERO };
+
+    /// Spec: `SamusEntersTheIntro`. The way she faces as she is made: the screen, at every
+    /// creation. She is only ever made standing still, so how she stands is the way she faces.
+    pub const FACING: Facing = Facing::Screen;
+
+    /// Spec: `SamusEntersTheIntro`. Her selected item as she is made: none, at every creation.
+    pub const SELECTION: SelectedWeapon = SelectedWeapon::Nothing;
+
+    /// Spec: `SamusEntersTheIntro`. Her cached body radii as she is made, half-width and
+    /// half-height in whole pixels: both zero, at every creation.
+    pub const RADIUS: Radius = Pair {
+        x: Wrapping(0),
+        y: Wrapping(0),
+    };
 }
