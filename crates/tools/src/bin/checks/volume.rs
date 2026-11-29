@@ -270,73 +270,71 @@ fn against(total: usize, ceiling: usize) -> String {
     }
 }
 
-/// The report for the working tree alone.
-fn report(now: &Counted, ceiling: usize) -> String {
-    let mut out = String::from("in the binary                         lines\n");
-    for (directory, lines) in &now.binary {
-        let _ = writeln!(out, "{directory:<36}{lines:>7}");
+/// A revision's counts, shown beside the working tree's.
+struct Before<'a> {
+    counts: &'a Counted,
+    label: String,
+}
+
+/// One row: the name, the revision's count and change when there is one, and the count now.
+fn row(out: &mut String, name: &str, before: Option<usize>, now: usize) {
+    let _ = match before {
+        Some(was) => writeln!(out, "{name:<37}{was:>9}{now:>9}{:>9}", signed(now, was)),
+        None => writeln!(out, "{name:<37}{now:>9}"),
+    };
+}
+
+fn section(out: &mut String, title: &str, before: Option<&Before<'_>>) {
+    let _ = match before {
+        Some(before) => writeln!(
+            out,
+            "{title:<37}{:>9}{:>9}{:>9}",
+            before.label, "now", "change"
+        ),
+        None => writeln!(out, "{title:<37}{:>9}", "lines"),
+    };
+}
+
+fn rows(
+    out: &mut String,
+    earlier: Option<&BTreeMap<String, usize>>,
+    later: &BTreeMap<String, usize>,
+) {
+    let names: BTreeSet<&String> = later
+        .keys()
+        .chain(earlier.into_iter().flat_map(BTreeMap::keys))
+        .collect();
+    for name in names {
+        let was = earlier.map(|counts| counts.get(name).copied().unwrap_or(0));
+        row(out, name, was, later.get(name).copied().unwrap_or(0));
     }
+}
+
+/// The report of the working tree's counts, beside a revision's when one is given.
+fn report(now: &Counted, before: Option<&Before<'_>>, ceiling: usize) -> String {
+    let mut out = String::new();
+    section(&mut out, "in the binary", before);
+    rows(&mut out, before.map(|b| &b.counts.binary), &now.binary);
     let (crates, lines) = clean(&now.binary);
-    let _ = writeln!(
-        out,
-        "{:<36}{lines:>7}",
-        format!("crates/clean ({crates} crates)")
+    let was = before.map(|b| clean(&b.counts.binary).1);
+    row(
+        &mut out,
+        &format!("crates/clean ({crates} crates)"),
+        was,
+        lines,
     );
-    let _ = writeln!(out, "engine total {}", against(total(&now.binary), ceiling));
-    let _ = writeln!(out, "\noutside the binary                    lines");
-    for (directory, lines) in &now.outside {
-        let _ = writeln!(out, "{directory:<36}{lines:>7}");
-    }
+    let is = total(&now.binary);
+    let since = before.map_or_else(String::new, |b| {
+        format!(
+            ", {} since {}",
+            signed(is, total(&b.counts.binary)),
+            b.label
+        )
+    });
+    let _ = writeln!(out, "engine total {}{since}\n", against(is, ceiling));
+    section(&mut out, "outside the binary", before);
+    rows(&mut out, before.map(|b| &b.counts.outside), &now.outside);
     out
-}
-
-/// The report of a revision's counts beside the working tree's.
-fn compared(before: &Counted, now: &Counted, revision: &str, ceiling: usize) -> String {
-    let mut out = format!(
-        "in the binary                        {:>9}{:>9}{:>9}\n",
-        short(revision),
-        "now",
-        "change"
-    );
-    let rows =
-        |earlier: &BTreeMap<String, usize>, later: &BTreeMap<String, usize>, out: &mut String| {
-            let names: BTreeSet<&String> = earlier.keys().chain(later.keys()).collect();
-            for directory in names {
-                let was = earlier.get(directory).copied().unwrap_or(0);
-                let is = later.get(directory).copied().unwrap_or(0);
-                let _ = writeln!(out, "{directory:<37}{was:>9}{is:>9}{:>9}", signed(is, was));
-            }
-        };
-    rows(&before.binary, &now.binary, &mut out);
-    let (_, was) = clean(&before.binary);
-    let (crates, is) = clean(&now.binary);
-    let _ = writeln!(
-        out,
-        "{:<37}{was:>9}{is:>9}{:>9}",
-        format!("crates/clean ({crates} crates)"),
-        signed(is, was)
-    );
-    let (was, is) = (total(&before.binary), total(&now.binary));
-    let _ = writeln!(
-        out,
-        "engine total {}, {} since {}",
-        against(is, ceiling),
-        signed(is, was),
-        short(revision)
-    );
-    let _ = writeln!(
-        out,
-        "\noutside the binary                   {:>9}{:>9}{:>9}",
-        short(revision),
-        "now",
-        "change"
-    );
-    rows(&before.outside, &now.outside, &mut out);
-    out
-}
-
-fn short(revision: &str) -> String {
-    revision.chars().take(9).collect()
 }
 
 /// The report: the working tree's counts, beside `revision`'s when one is named.
@@ -344,7 +342,7 @@ pub fn run(root: &Path, revision: Option<&str>) -> Result<String, String> {
     let ceiling = ceiling()?;
     let now = count(&WorkingTree { root })?;
     let Some(revision) = revision else {
-        return Ok(report(&now, ceiling));
+        return Ok(report(&now, None, ceiling));
     };
     let commit = git(
         root,
@@ -352,8 +350,16 @@ pub fn run(root: &Path, revision: Option<&str>) -> Result<String, String> {
     )?
     .trim()
     .to_owned();
-    let before = count(&Revision { root, commit })?;
-    Ok(compared(&before, &now, revision, ceiling))
+    let counts = count(&Revision { root, commit })?;
+    let label = revision.chars().take(9).collect();
+    Ok(report(
+        &now,
+        Some(&Before {
+            counts: &counts,
+            label,
+        }),
+        ceiling,
+    ))
 }
 
 #[cfg(test)]
