@@ -8,8 +8,9 @@
 #   "branch X Y Z"; kick, fast_fall and rising (optional): the step each marks; contacts
 #   (optional, default none): its contact steps (spec §9.1).
 # - [initialization]: her appearance State as initialization leaves it (spec §1.6): the four
-#   animation quantities, her kept action, the cannon delay and the three colour-sequence
-#   quantities.
+#   animation quantities, her kept action, the cannon delay, the three colour-sequence
+#   quantities, the hurt count and her wall-jump puff ("none"). The energy her drawing keeps is her energy as she is initialized, no fixed value:
+#   the [[drawn_energy]] frames with an initialization check it.
 # - Each [[vector]] is one frame, from the State before it to the State after it: id; source
 #   ("constructed", or "ROW:FRAME", the record the frame starts from); entries (the spec's
 #   behaviours it exercises); rules (optional); before; ahead (optional); inputs; after.
@@ -67,6 +68,8 @@ cannon_delay = 2
 visor_delay = 1
 visor_step = 3
 charge_glow_position = 0
+hurt_count = 0
+dust = "none"
 
 [paces]
 plain = [11, 4, 10, 7, 13]
@@ -2154,9 +2157,14 @@ replacements = [
     { grapple = "Unavailable" },
 ]
 
-# Hurt colours (spec section 12). Each [[hurt_colours]] is one frame of HurtColours:
+# Hurt colours (spec section 12). Each [[hurt_colours]] is one frame of HurtColours: parts, the
+# frame's parts as [[appearance_work]] names them, of which "movement" (a push's start),
+# "palette" (the palette opportunity: the pulse) and "drawing" (her normal drawing: a fall and
+# the energy her drawing keeps) are read here; every one here has all three, in that order
+# ([[drawn_energy]] has frames with fewer);
 # before.count, the hurt count as the frame starts (0 to 59); energy_fell, whether her energy as
-# the frame leaves Health is below the frame before's; push_started, samus-movement's PushStarts
+# the frame leaves Health is below the energy her drawing keeps as her normal drawing finds it
+# ([[drawn_energy]] below gives that energy); push_started, samus-movement's PushStarts
 # this frame; cinematic (default false); pose_after (default upright Running) and items (default
 # none), as the histories above give them; grapple (default "Dormant"). Colours are invented: the row's colours before the
 # frame are fixture "before"; her hurt colours fixture "hurt", her Power suit's "suit", the
@@ -2170,6 +2178,7 @@ replacements = [
 id = "RH1"
 source = "chain-any-0006-E0B5:609"
 entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
 before = { count = 0 }
 energy_fell = true
 push_started = true
@@ -2179,6 +2188,7 @@ after = { count = 2, row = "hurt", sounds = [] }
 id = "RH2"
 source = "chain-any-0006-E0B5:610"
 entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
 before = { count = 2 }
 energy_fell = false
 push_started = false
@@ -2189,6 +2199,7 @@ after = { count = 3, row = "suit", sounds = ["Hurt"] }
 id = "RH3"
 source = "chain-any-0006-E0B5:611"
 entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
 before = { count = 3 }
 energy_fell = false
 push_started = false
@@ -2199,6 +2210,7 @@ after = { count = 4, row = "hurt", sounds = [] }
 id = "RH4"
 source = "chain-any-0006-E0B5:647"
 entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
 before = { count = 39 }
 energy_fell = false
 push_started = false
@@ -2208,6 +2220,7 @@ after = { count = 40, row = "before", sounds = [] }
 id = "RH5"
 source = "chain-any-0006-E0B5:667"
 entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
 before = { count = 59 }
 energy_fell = false
 push_started = false
@@ -2217,16 +2230,18 @@ after = { count = 0, row = "before", sounds = [] }
 id = "C-hurt-fall-only"
 source = "constructed"
 entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
 before = { count = 0 }
 energy_fell = true
 push_started = false
 pose_after = { body = "Upright", action = "Turning" }
-after = { count = 2, row = "hurt", sounds = [] }
+after = { count = 1, row = "before", sounds = [] }
 
 [[hurt_colours]]
 id = "C-hurt-cinematic"
 source = "constructed"
 entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
 before = { count = 2 }
 energy_fell = false
 push_started = false
@@ -2237,6 +2252,7 @@ after = { count = 3, row = "grey", sounds = [] }
 id = "C-hurt-spin-again"
 source = "constructed"
 entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
 before = { count = 39 }
 energy_fell = false
 push_started = false
@@ -2247,6 +2263,7 @@ after = { count = 40, row = "before", sounds = ["PlainSpin"] }
 id = "C-hurt-pushed-again"
 source = "constructed"
 entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
 before = { count = 20 }
 energy_fell = false
 push_started = true
@@ -2256,6 +2273,7 @@ after = { count = 2, row = "hurt", sounds = [] }
 id = "C-hurt-idle"
 source = "constructed"
 entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
 before = { count = 0 }
 energy_fell = false
 push_started = false
@@ -2265,6 +2283,7 @@ after = { count = 0, row = "before", sounds = [] }
 id = "RH6"
 source = "chain-any-0006-E0B5:613"
 entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
 before = { count = 5 }
 energy_fell = false
 push_started = false
@@ -2274,6 +2293,7 @@ after = { count = 6, row = "hurt", sounds = [] }
 id = "RH7"
 source = "chain-any-0006-E0B5:614"
 entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
 before = { count = 6 }
 energy_fell = false
 push_started = false
@@ -2283,6 +2303,7 @@ after = { count = 7, row = "suit", sounds = [] }
 id = "RH8"
 source = "chain-any-0006-E0B5:615"
 entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
 before = { count = 7 }
 energy_fell = false
 push_started = false
@@ -2292,10 +2313,140 @@ after = { count = 8, row = "before", sounds = [] }
 id = "C-hurt-fall-mid-pulse"
 source = "constructed"
 entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
 before = { count = 20 }
 energy_fell = true
 push_started = false
 after = { count = 21, row = "before", sounds = [] }
+
+# The energy her drawing keeps (spec §1.6 and §12, `HurtColours`). Each [[drawn_energy]] is one
+# frame: id; source ("<row>:<cut before>-<cut after>", or "constructed"); entries; parts, the
+# frame's parts as [[appearance_work]] and [[hurt_colours]] name them, of which
+# "initialization", "movement", "palette" and "drawing" are read here, [] for a frame with none; before = { drawn_energy, count }, the
+# energy her drawing keeps (a WholeEnergy count, 0 to 32767) and the hurt count as the frame
+# starts; energy, her energy as the frame leaves Health; push_started (default false), as in
+# [[hurt_colours]]; after = { drawn_energy, count }, both as the frame leaves them. A frame
+# without "palette" holds the count; one without "drawing" judges no fall and keeps the energy. The rest of her
+# State is §1.6's at an initialization and otherwise not read.
+# R-drawn-intro: the intro's creation (any-intro-0568, cut 0 to 1) initializes her with the file's
+# 99; the energy her drawing keeps is 0 before, as power-on leaves it.
+# R-drawn-ceres: the new game's start in Ceres (any-ceres-arrival, cut 2 to 3), at 99.
+# R-drawn-landing: the Landing Site's start (any-zebes-arrival, cut 0 to 1): the flight's refill
+# took her to 99 while she was not drawn, so the energy her drawing keeps is still the 24 Ceres left.
+# R-drawn-undrawn: that refill's frame (chain-any-0011-DF45, cut 2122 to 2123), with no normal
+# drawing: her energy goes 24 to 99 and the energy her drawing keeps stays 24.
+# R-drawn-hit: Ridley's tail's first hit (chain-any-0006-E0B5, cut 608 to 609, RH1's frame).
+
+[[drawn_energy]]
+id = "R-drawn-intro"
+source = "any-intro-0568:0-1"
+entries = ["HurtColours"]
+parts = ["initialization"]
+before = { drawn_energy = 0, count = 0 }
+energy = 99
+after = { drawn_energy = 99, count = 0 }
+
+[[drawn_energy]]
+id = "R-drawn-ceres"
+source = "any-ceres-arrival:2-3"
+entries = ["HurtColours"]
+parts = ["initialization"]
+before = { drawn_energy = 99, count = 0 }
+energy = 99
+after = { drawn_energy = 99, count = 0 }
+
+[[drawn_energy]]
+id = "R-drawn-landing"
+source = "any-zebes-arrival:0-1"
+entries = ["HurtColours"]
+parts = ["initialization"]
+before = { drawn_energy = 24, count = 0 }
+energy = 99
+after = { drawn_energy = 99, count = 0 }
+
+[[drawn_energy]]
+id = "R-drawn-undrawn"
+source = "chain-any-0011-DF45:2122-2123"
+entries = ["HurtColours"]
+parts = []
+before = { drawn_energy = 24, count = 0 }
+energy = 99
+after = { drawn_energy = 24, count = 0 }
+
+[[drawn_energy]]
+id = "R-drawn-hit"
+source = "chain-any-0006-E0B5:608-609"
+entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
+before = { drawn_energy = 99, count = 0 }
+energy = 84
+push_started = true
+after = { drawn_energy = 84, count = 2 }
+
+# the energy her drawing keeps is 24 from her last drawing; undrawn frames took her to 99 and a hit
+# to 50: 50 is no fall from 24, so no pulse, and the drawing keeps 50
+[[drawn_energy]]
+id = "C-drawn-rise"
+source = "constructed"
+entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
+before = { drawn_energy = 24, count = 0 }
+energy = 50
+after = { drawn_energy = 50, count = 0 }
+
+# a fall from the energy her drawing keeps, with no push: the palette opportunity finds the count
+# at 0, then her drawing starts it at 1 (her colours change on the next frame) and keeps 84
+[[drawn_energy]]
+id = "C-drawn-fall"
+source = "constructed"
+entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
+before = { drawn_energy = 99, count = 0 }
+energy = 84
+after = { drawn_energy = 84, count = 1 }
+
+# her initialization first sets the energy her drawing keeps to 20, so 20 is
+# no fall from 50 the State started with, and the drawing keeps 20
+[[drawn_energy]]
+id = "C-drawn-initialize-and-draw"
+source = "constructed"
+entries = ["HurtColours"]
+parts = ["initialization", "drawing"]
+before = { drawn_energy = 50, count = 0 }
+energy = 20
+after = { drawn_energy = 20, count = 0 }
+
+# a fall on a frame without her normal drawing: no pulse starts, and the energy her drawing keeps
+# stays 99, as the flight's refill frame keeps 24 (R-drawn-undrawn)
+[[drawn_energy]]
+id = "C-drawn-undrawn-fall"
+source = "constructed"
+entries = ["HurtColours"]
+parts = []
+before = { drawn_energy = 99, count = 0 }
+energy = 50
+after = { drawn_energy = 99, count = 0 }
+
+# a frame without her normal drawing mid-pulse: the count doesn't advance
+[[drawn_energy]]
+id = "C-drawn-undrawn-mid-pulse"
+source = "constructed"
+entries = ["HurtColours"]
+parts = []
+before = { drawn_energy = 84, count = 5 }
+energy = 84
+after = { drawn_energy = 84, count = 5 }
+
+# a passage's frame, normal drawing alone, mid-pulse: no palette opportunity, so the count holds
+# at 5; the drawing judges the fall to 70 (the count above 0, so nothing) and keeps 70
+[[drawn_energy]]
+id = "C-drawn-passage-mid-pulse"
+source = "constructed"
+entries = ["HurtColours"]
+parts = ["drawing"]
+before = { drawn_energy = 84, count = 5 }
+energy = 70
+after = { drawn_energy = 70, count = 5 }
 
 # Elevator body, with invented standing content in the constructed cases.
 # A look is [facing, displayed step] for an upright still pose with the aim
