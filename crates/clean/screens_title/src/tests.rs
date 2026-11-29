@@ -121,24 +121,6 @@ const fn stage_name(stage: TitleStage) -> &'static str {
     }
 }
 
-fn button(name: &str) -> Button {
-    match name {
-        "A" => Button::A,
-        "B" => Button::B,
-        "X" => Button::X,
-        "Y" => Button::Y,
-        "L" => Button::L,
-        "R" => Button::R,
-        "Start" => Button::Start,
-        "Select" => Button::Select,
-        "Up" => Button::Up,
-        "Down" => Button::Down,
-        "Left" => Button::Left,
-        "Right" => Button::Right,
-        other => panic!("unknown button {other}"),
-    }
-}
-
 fn tune(name: &str) -> TuneRequest {
     match name {
         "title-music" => TuneRequest::TitleMusic,
@@ -149,11 +131,20 @@ fn tune(name: &str) -> TuneRequest {
 }
 
 fn frame_end(vector: &Vector) -> FrameEnd {
-    let pressed = |frame: usize| -> Pressed {
+    let pressed = |frame: usize| -> types::Set<ControllerButton> {
         vector
             .pressed
             .get(frame)
-            .map(|names| names.iter().map(|name| (button(name), true)).collect())
+            .map(|names| {
+                names
+                    .iter()
+                    .map(|name| {
+                        let button = ControllerButton::from_name(name)
+                            .unwrap_or_else(|| panic!("unknown button {name}"));
+                        (button, true)
+                    })
+                    .collect()
+            })
             .unwrap_or_default()
     };
     assert!(

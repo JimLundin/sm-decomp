@@ -966,6 +966,71 @@ impl Buttons {
     }
 }
 
+/// A button of the controller itself, as the screens read it; [`Buttons`] are the game's
+/// actions. The buttons just pressed as a frame of work began are a [`Set`] of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+pub enum ControllerButton {
+    /// A.
+    A,
+    /// B.
+    B,
+    /// X.
+    X,
+    /// Y.
+    Y,
+    /// The left shoulder.
+    L,
+    /// The right shoulder.
+    R,
+    /// Start.
+    Start,
+    /// Select.
+    Select,
+    /// Up on the pad.
+    Up,
+    /// Down on the pad.
+    Down,
+    /// Left on the pad.
+    Left,
+    /// Right on the pad.
+    Right,
+}
+
+impl ControllerButton {
+    /// The button of this name, as the vector files write it (`"A"`, `"L"`, `"Start"`,
+    /// `"Up"`), if it names one.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "A" => Some(Self::A),
+            "B" => Some(Self::B),
+            "X" => Some(Self::X),
+            "Y" => Some(Self::Y),
+            "L" => Some(Self::L),
+            "R" => Some(Self::R),
+            "Start" => Some(Self::Start),
+            "Select" => Some(Self::Select),
+            "Up" => Some(Self::Up),
+            "Down" => Some(Self::Down),
+            "Left" => Some(Self::Left),
+            "Right" => Some(Self::Right),
+            _ => None,
+        }
+    }
+}
+
+/// How a frame end comes in for the screens: how many frames of work finished since the last
+/// frame end, each with the buttons just pressed as it began, oldest first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameEnd {
+    /// No frame of work finished: the work runs on through the frame end.
+    NoneFinished,
+    /// One frame of work finished.
+    OneFinished(Set<ControllerButton>),
+    /// Two frames of work finished, the first before the second.
+    TwoFinished([Set<ControllerButton>; 2]),
+}
+
 /// A 16 px cell of the room: x its column, y its row.
 pub type Cell = Pair<u16>;
 
