@@ -1,4 +1,9 @@
-# Radii are whole pixels. Clip pairs are step and frames left.
+# Radii are whole pixels. Clip pairs are step and frames left. Centres are
+# [x, x fraction, y, y fraction], fractions in 65536ths of a pixel. A `creation` input is
+# samus-intro-entry's creation output: her centre, the way she faces standing still, and her
+# radii. `StandFront` is standing still facing the screen. `before = {}` is no State before:
+# she has not existed yet. An input `turn = false` is a cut with no actor turn: only its
+# placement applies. A placement's clip is samus-appearance's, so placement vectors hold none.
 
 [[vector]]
 id = "R-recoil-to-fall"
@@ -28,9 +33,9 @@ after = { pose = "LeftwardRun", old = "LeftwardRun", older = "StandLeft" }
 id = "R-lock-handoff"
 source = "recorded"
 entries = ["RememberIntroPose", "FinishIntroControlTurn"]
-before = { pose = "StandLeft", radius = [5, 21], old = "StandLeft", older = "StandLeft", clip = [0, 15], authority = "Controlled" }
+before = { pose = "StandLeft", radius = [5, 21], old = "StandLeft", older = "StandLeft", authority = "Controlled" }
 inputs = { entry_body = [5, 21], place = "StandLeft", choice = "StandLeft" }
-after = { pose = "StandLeft", old = "StandLeft", older = "StandLeft", clip = [0, 14], authority = "Locked" }
+after = { pose = "StandLeft", old = "StandLeft", older = "StandLeft", authority = "Locked" }
 output = { item_controls = true, weapons = "CannonAndShots" }
 
 [[vector]]
@@ -54,6 +59,54 @@ after = { radius = [5, 21] }
 id = "C-lock-from-recoil"
 source = "constructed"
 entries = ["RememberIntroPose"]
-before = { pose = "RecoilLeft", radius = [5, 21], old = "RecoilLeft", older = "FallLeft", clip = [1, 7], authority = "Controlled" }
+before = { pose = "RecoilLeft", radius = [5, 21], old = "RecoilLeft", older = "FallLeft", authority = "Controlled" }
 inputs = { entry_body = [5, 21], place = "StandLeft", choice = "StandLeft" }
-after = { pose = "StandLeft", old = "StandLeft", older = "StandLeft", clip = [0, 9], authority = "Locked" }
+after = { pose = "StandLeft", old = "StandLeft", older = "StandLeft", authority = "Locked" }
+
+[[vector]]
+id = "R-intro-created"
+source = "recorded"
+entries = ["IntroSamusCreated"]
+before = {}
+inputs = { creation = { centre = [0, 0, 0, 0], pose = "Front", radius = [0, 0] } }
+after = { pose = "StandFront", previous = [0, 0, 0, 0], old = "StandFront", older = "StandFront", radius = [0, 0] }
+
+[[vector]]
+id = "C-created-afresh"
+source = "constructed"
+entries = ["IntroSamusCreated"]
+before = { pose = "LeftwardRun", radius = [5, 21], previous = [155, 0, 115, 0], old = "LeftwardRun", older = "StandLeft", authority = "Locked" }
+inputs = { creation = { centre = [0, 0, 0, 0], pose = "Front", radius = [0, 0] } }
+after = { pose = "StandFront", previous = [0, 0, 0, 0], old = "StandFront", older = "StandFront", radius = [0, 0] }
+
+[[vector]]
+id = "R-room-after-creation"
+source = "recorded"
+entries = ["IntroSamusCreated", "RememberIntroPose"]
+before = { pose = "StandFront", radius = [0, 0], old = "StandFront", older = "StandFront", authority = "Controlled" }
+inputs = { place = "StandLeft", turn = false }
+after = { pose = "StandLeft", radius = [0, 0], old = "StandLeft", older = "StandFront" }
+
+[[vector]]
+id = "R-first-fight-turn"
+source = "recorded"
+entries = ["IntroSamusCreated", "SampleIntroBody", "RememberIntroPose"]
+before = { pose = "StandLeft", radius = [0, 0], old = "StandLeft", older = "StandFront", authority = "Controlled" }
+inputs = { entry_body = [5, 21], choice = "StandLeft" }
+after = { pose = "StandLeft", radius = [5, 21], old = "StandLeft", older = "StandLeft" }
+
+[[vector]]
+id = "C-created-left"
+source = "constructed"
+entries = ["IntroSamusCreated"]
+before = { pose = "FallLeft", radius = [5, 19], previous = [155, 0, 115, 0], old = "FallLeft", older = "RecoilLeft", authority = "Controlled" }
+inputs = { creation = { centre = [100, 32768, 40, 16384], pose = "Left", radius = [0, 0] } }
+after = { pose = "StandLeft", previous = [100, 32768, 40, 16384], old = "StandLeft", older = "StandLeft", radius = [0, 0] }
+
+[[vector]]
+id = "R-discovery-room-start"
+source = "recorded"
+entries = ["RememberIntroPose"]
+before = { pose = "StandLeft", radius = [5, 21], old = "StandLeft", older = "StandLeft", authority = "Controlled" }
+inputs = { place = "StandLeft", turn = false }
+after = { pose = "StandLeft", radius = [5, 21], old = "StandLeft", older = "StandLeft" }

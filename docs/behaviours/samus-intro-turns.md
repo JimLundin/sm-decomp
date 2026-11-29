@@ -3,16 +3,38 @@
 The recorded controls decide the handoff and supply pad samples. Movement and
 appearance decide the accepted pose and clip. This contract determines what the
 room publishes and what its visible actor continues to do after the controls end.
+Her first State here comes from her creation, which
+[samus-intro-entry](samus-intro-entry.md#samusenterstheintro) reports: where she is made,
+how she stands and her cached radii.
 
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
-| Cached body radius | Pair of whole-pixel radii, supplied by the body content | Room replay, output |
-| Pose history | Last two full poses recorded by a resolved choice or explicit placement, including facing and action | Actor, appearance, output |
+| Cached body radius | Pair of whole-pixel radii, supplied by her creation, then by the body content | Room replay, output |
+| Pose history | Last two full poses recorded by her creation, a resolved choice or explicit placement, including facing and action | Actor, appearance, output |
 | Resolved choice | Optional result from the actor's chooser | RememberIntroPose |
-| Previous centre | Pair of signed 16.16 pixel coordinates | Room replay, output |
+| Previous centre | Pair of signed 16.16 pixel coordinates, from her creation, then the room's placement | Room replay, output |
 | Control authority | Whether the turn entered under recorded control or already locked | Room, weapons, appearance |
 
 Cells: quantities, units and readers.
+
+### IntroSamusCreated
+
+- kind: mechanic.
+- summary: a newly created Samus remembers only where and how she was made, and has no body
+  size yet.
+- params: none.
+- switch: Fixed.
+- Her creation arrives → her previous centre is where she is made, its fractions included.
+  Both remembered poses are the pose she is made in: standing still, facing the creation's
+  way, the pose samus-movement's [NewlyCreated](samus-movement.md#newlycreated) gives her.
+  Her cached body radius is the creation's. Nothing of a State she had before carries over.
+  In the intro every creation is at (0, 0) px with zero fractions, facing the screen, with
+  radii (0, 0) px [R-intro-created, C-created-afresh, C-created-left].
+- The intro hides her until the fight's room start, and no turn of hers runs before it, so
+  the room start finds these values. Its standing-left placement then makes facing the screen
+  her older pose, and the cached radius stays (0, 0) px until her first visible turn samples
+  it [R-room-after-creation, R-first-fight-turn].
+- checked: oracle (R cases); constructed (C case).
 
 ### SampleIntroBody
 
@@ -34,10 +56,11 @@ Cells: quantities, units and readers.
 - The pose chooser resolves a pose → remember the result and shift the history by one. This includes a choice of the pose she already
   has [R-fall-reselected].
 - Her pose carries on without a choice → keep both remembered poses [R-run-carries].
-- The handoff places her standing left → record the placement in the pose history.
-  The standing clip starts only when that pose differs from the last remembered
-  pose. A matching pose keeps its playhead into the ordinary animation turn
-  [R-lock-handoff, C-lock-from-recoil].
+- The handoff or a room start places her standing left → record the placement in the pose
+  history. Her clip at a placement is samus-appearance's
+  [PlacedStandingLeft](samus-appearance.md#placedstandingleft), which reads this pose history,
+  before the placement is recorded, as her last remembered pose [R-lock-handoff,
+  C-lock-from-recoil, R-room-after-creation, R-discovery-room-start].
 - checked: oracle (R cases); constructed (C case).
 
 ### FinishIntroControlTurn
