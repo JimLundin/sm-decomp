@@ -3,8 +3,8 @@
 use super::Fault;
 use crate::exact::tilemap::TileQueue;
 use crate::intent::{OverlayRows, TileWrite};
-use crate::production::hud::{HudPin, tilemap};
-use crate::state::video::{NmiBatch, TilemapEntry};
+use crate::production::hud::{HudPin, entries};
+use crate::state::video::NmiBatch;
 use canonical::{Canonical, model::Model};
 use interface_hud::{
     CancelButton, Controls, CountdownInputs, CountdownPicture, Dropped, Facing, FrameCount,
@@ -129,13 +129,7 @@ impl LockedHud {
         if !out.events.is_empty() {
             return Err(Fault::Hud);
         }
-        let bytes = tilemap(&self.model.0).map_err(|_| Fault::Hud)?;
-        let cells = bytes
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|&cell| TilemapEntry::from_word(u16::from_le_bytes(cell)))
-            .collect();
+        let cells = entries(&self.model.0).map_err(|_| Fault::Hud)?;
         TileQueue::new(batch).write(&TileWrite::Overlay(OverlayRows { row: 1, cells }));
         Ok(out.countdown.picture)
     }
