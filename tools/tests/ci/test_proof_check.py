@@ -1,8 +1,8 @@
 import hashlib
 lazy from pathlib import Path
 
-from ordered import FrozenList, FrozenOrderedDict
 import pytest
+from ordered import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.proof import (
     INPUTS,
@@ -32,7 +32,7 @@ def clone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     for path in INPUTS:
         (work / path).parent.mkdir(parents=True, exist_ok=True)
         _ = (work / path).write_text(f"{path}\n")
-    commit(work, "main's tip")
+    _ = commit(work, "main's tip")
     _ = git(work, "push", "-q", "origin", "HEAD:main")
     _ = git(work, "fetch", "-q", "origin")
     monkeypatch.chdir(work)
@@ -64,7 +64,7 @@ def proof_of(
     work: Path,
     sha: str,
     base: str,
-    jobs: tuple[str, ...] = JOBS,
+    jobs: FrozenList[str] = JOBS,
     tree: str = "",
 ) -> Proof:
     return Proof(
@@ -109,9 +109,9 @@ def test_a_proof_of_the_head_over_its_merge_base_covers_its_jobs(
 
 def test_a_proof_without_replay_leaves_replay_to_ci(clone: Path) -> None:
     head = commit(clone, "a change", "one")
-    jobs = tuple(job for job in JOBS if job != "replay")
+    jobs = FrozenList(job for job in JOBS if job != "replay")
     publish(clone, proof_of(clone, head, main_tip(clone), jobs))
-    assert proven(head, main=False)[0] == FrozenList(jobs)
+    assert proven(head, main=False)[0] == jobs
 
 
 def test_a_proof_of_another_tree_covers_nothing(clone: Path) -> None:
