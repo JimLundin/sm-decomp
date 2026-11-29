@@ -1,11 +1,13 @@
 //! Assemble the HUD owner's timer output and keep its queued room picture until NMI.
 use super::Fault;
 use crate::production::hud::CountdownFigures;
-use crate::state::video::{BgMode, Brightness, Layer, NmiBatch, Registers, Video, VramWord};
+use crate::state::video::{
+    BgMode, Brightness, CGRAM_COLOURS, Colour, Layer, NmiBatch, Registers, Video, VramWord,
+};
 use canonical::Canonical;
 use data::assets::countdown::Figures;
 use interface_hud::CountdownPicture;
-use types::ceres_blackout::{BlackoutLight, PreparedPicture, TimerSprite};
+use types::ceres_blackout::{BlackoutLight, TimerSprite};
 
 /// The rotating overlay's queued low-byte writes. E2 preserves the tile graphics in the high lane.
 #[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,7 +37,7 @@ pub(super) fn draw(
     batch: &mut NmiBatch,
     figures: &Figures,
     picture: CountdownPicture,
-) -> Result<PreparedPicture, Fault> {
+) -> Result<Vec<TimerSprite>, Fault> {
     let (count, draw) = CountdownFigures::new(figures)
         .map_err(|_| Fault::Picture)?
         .sprites(picture)
@@ -47,13 +49,20 @@ pub(super) fn draw(
     }
     batch.restart_sprites();
     batch.draw_counted(count, &draw).map_err(Fault::Sprites)?;
-    Ok(PreparedPicture {
-        timer_sprites: draw
-            .pieces
-            .iter()
-            .map(|piece| TimerSprite(piece.look.word()))
-            .collect(),
-    })
+    Ok(draw
+        .pieces
+        .iter()
+        .map(|piece| TimerSprite(piece.look.word()))
+        .collect())
+}
+
+/// The colours a requested NMI shows: the palette buffer it uploads whole.
+pub(super) fn colours(cgram: &[Colour; CGRAM_COLOURS]) -> Result<types::Palette, Fault> {
+    let mut palette = types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]);
+    for (slot, word) in palette.0.iter_mut().zip(cgram) {
+        *slot = types::Colour::new(word.0).ok_or(Fault::Picture)?;
+    }
+    Ok(palette)
 }
 
 pub(super) fn light(registers: &mut Registers, light: BlackoutLight) {

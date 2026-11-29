@@ -1135,7 +1135,7 @@ pending_restorations = 0
 id = "blackout/elevator-through-dispatch"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "926303315d83f1738685d60008e34211431cba280479abf6a6acffb76bb2b9b5"
+observation_sha256 = "4d99bf7f430f0f0f664f509adce4d0b21f8bff47b4e6f1bdd6093ef4e9189e43"
 
 [case.counts]
 cuts = 79
@@ -1153,7 +1153,7 @@ pending_restorations = 1
 id = "blackout/pending-room-publication"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "5e0a3f5d1cdc5553683d1c66e489c67b95cde912ba305898fc2a0658d0d02465"
+observation_sha256 = "9f918befcbf01cb4ba6de7c3f2639605a9bbfdef96fa3991b612d5b09cd38e63"
 
 [case.counts]
 cuts = 3

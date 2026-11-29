@@ -71,7 +71,7 @@ fn first_owners(
     position: types::Position,
 ) -> Result<(blackout::State, blackout::Content), Outcome> {
     let mut state = seed::read(prior, rom, &format, false)?;
-    let hud = carried_hud(prior, rom, &mut state, position)?;
+    let hud = carried_hud(prior, rom, &mut state)?;
     let standing = standing::admit_art(prior, &mut state, rom, false)?;
     Ok((
         state,
@@ -81,6 +81,13 @@ fn first_owners(
             format,
             standing: Some(standing),
             hud: Some(hud),
+            ordinary: Some(types::ceres_blackout::OrdinaryHudInputs {
+                position: types::Pair {
+                    x: position.x.pixel(),
+                    y: position.y.pixel(),
+                },
+                ..seed::ordinary(prior)?
+            }),
         },
     ))
 }
@@ -89,7 +96,6 @@ fn carried_hud(
     prior: &oracle_record::FrameRecord,
     rom: data::rom::Lorom<'_>,
     state: &mut blackout::State,
-    position: types::Position,
 ) -> Result<blackout::HudContent, Outcome> {
     let wram = &prior.wram;
     let assets = crate::replay::hud::Content::from_rom(rom)?;
@@ -105,17 +111,8 @@ fn carried_hud(
     );
     let (model, assets) = blackout::LockedHud::from_ordinary(
         &Model(crate::replay::hud::decode_state(wram)?),
-        crate::replay::hud::frame_count(wram)?.0,
         (assets.pictures, map, map_room),
-        (
-            interface_hud::Rules::reference(),
-            crate::replay::hud::facing(wram)?,
-        ),
-        types::Pair {
-            x: position.x.pixel().0,
-            y: position.y.pixel().0,
-        },
-        state.owners.0.health.energy.whole.get(),
+        interface_hud::Rules::reference(),
         &ordinary,
     );
     state.hud = Some(model);

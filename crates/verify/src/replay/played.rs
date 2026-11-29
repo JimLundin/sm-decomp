@@ -412,6 +412,8 @@ struct Run<'a> {
     return_timing: return_timing::ReturnTiming,
     cartridge: Option<power_on::LiveCartridge>,
     blackout: Option<game::production::blackout::LiveRoom>,
+    /// The file's language, held from the seed.
+    language: types::options::Language,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -576,6 +578,7 @@ impl<'a> Run<'a> {
             return_timing: return_timing::ReturnTiming::default(),
             cartridge: None,
             blackout: None,
+            language,
         })
     }
 
@@ -801,11 +804,15 @@ impl<'a> Run<'a> {
             &self.rules,
             &hud::frame(&self.room.hud, controller, None),
         );
-        let assets =
-            explosion::live_content(self.rom, &self.played, live.format.clone(), hud_content)?;
         let scene = self.blackout.take().ok_or_else(|| {
             data_failure(Some(next), "live shaft departure lost the pending blackout")
         })?;
+        let assets = explosion::live_content(
+            self.rom,
+            &self.played,
+            live.format.clone(),
+            (hud_content, scene.ordinary().clone()),
+        )?;
         let live = self.cartridge.take().ok_or_else(|| {
             data_failure(
                 Some(next),
@@ -952,7 +959,10 @@ impl<'a> Run<'a> {
         };
         let hud_frame = hud::frame(&self.room.hud, controller, start);
         let standing_view = self.state.passage.room.entry.view.transform();
-        let before = types::ceres_blackout::FinishedPasses(self.state.frame.finished_frames);
+        let before = (
+            types::ceres_blackout::FinishedPasses(self.state.frame.finished_frames),
+            types::ceres_blackout::StatusBarFrames(self.state.frame.count.0),
+        );
         let outputs = self
             .state
             .step(&inputs, &passing, &hud_frame, &self.played, &self.rules)
@@ -966,7 +976,7 @@ impl<'a> Run<'a> {
             passing.work_begun,
             standing_view,
             passing.publishes,
-            cut,
+            (previous, &hud_frame, cut),
         )?;
         let frame = Frame {
             witnesses: self.witnesses,
@@ -1065,11 +1075,14 @@ impl<'a> Run<'a> {
     fn blackout_turn(
         &mut self,
         reach: Option<boss_ceres_ridley::ElevatorLock>,
-        before: types::ceres_blackout::FinishedPasses,
+        before: (
+            types::ceres_blackout::FinishedPasses,
+            types::ceres_blackout::StatusBarFrames,
+        ),
         worked: bool,
         view: game::state::video::Mode7,
         publishes: bool,
-        cut: u64,
+        (previous, hud_frame, cut): (&FrameRecord, &played::HudFrame, u64),
     ) -> Result<(), Outcome> {
         use game::production::blackout::LiveRoom;
         let unsupported = |fault| Outcome::Unsupported {
@@ -1078,8 +1091,13 @@ impl<'a> Run<'a> {
         };
         match (&mut self.blackout, reach) {
             (None, Some(reach)) => {
+                let ordinary = self
+                    .state
+                    .ordinary_hud(hud_frame, super::blackout::seed::unproduced(previous)?)
+                    .ok_or_else(|| data_failure(Some(cut), "live shaft blackout HUD inputs"))?;
+                let held = (ordinary, self.language);
                 self.blackout = Some(
-                    LiveRoom::reached(&mut self.state, reach, before, publishes)
+                    LiveRoom::reached(&mut self.state, reach, before, publishes, held)
                         .map_err(unsupported)?,
                 );
             }

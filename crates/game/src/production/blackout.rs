@@ -6,7 +6,7 @@ mod picture;
 use super::save_files;
 use crate::exact::save_files::Format;
 use crate::samus_appearance_bridge::elevator::Art as StandingArt;
-use crate::state::video::{Colour, Oam, StandingStrips, Video, VramTransfer};
+use crate::state::video::{Oam, StandingStrips, Video, VramTransfer};
 pub use body::StandingFrame;
 use canonical::{
     Canonical,
@@ -14,17 +14,15 @@ use canonical::{
 };
 use data::assets::countdown::Figures;
 pub use hud::{HudContent, LockedHud};
-use interface_hud::{
-    Countdown, CountdownInputs, CountdownPicture, CountdownRuns, FinishedFrames, MovedBy,
-};
+use interface_hud::{Countdown, CountdownInputs, CountdownPicture, FinishedFrames};
 pub use live_room::{LiveRoom, TransferFault};
 pub use picture::Platform;
-use screens_blackout::{Opportunity, Reach, RoomPass};
-pub use screens_blackout::{Request, SoundChannel};
+use screens_blackout::{Cut as Part, PassSprite, Reach, RoomPass, Surroundings};
+pub use screens_blackout::{Request, RoomWork, SoundChannel};
 use serde::{Deserialize, Serialize};
 use types::ceres_blackout::{
-    BlackoutLight, BlackoutPhase, BlackoutState, FlightRoute, ShaftStage, TimerActivity,
-    TimerCentiseconds, WorkPass,
+    BlackoutLight, BlackoutPhase, BlackoutState, CarriedRun, FlightRoute, Health, Mover,
+    OrdinaryHudInputs, ShaftStage, TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
 };
 use types::save_files::{ExploredCells, PendingAction, RunSnapshot};
 use types::{Area, StationId};
@@ -42,6 +40,9 @@ pub struct Content {
     pub standing: Option<StandingArt>,
     /// Art and held inputs for the locked HUD.
     pub hud: Option<HudContent>,
+    /// The HUD inputs the last ordinary frame left, which each new cut hands the scene
+    /// (`LockedStatusBar`). None where the scope has no producer for one of them.
+    pub ordinary: Option<OrdinaryHudInputs>,
 }
 
 /// Owners carried from the shaft. The HUD and save files retain their own complete state.
@@ -72,7 +73,7 @@ impl Pinned for OwnersPin {
     type State = Owners;
     const NAME: &'static str = "ceres-elevator-blackout-v1";
     // The wire test combines the traced scene with actual fixed-length cartridge owners.
-    const SHAPE: u64 = 0xF3B0_D3B2_A3A2_CE16;
+    const SHAPE: u64 = 0x5033_9CA9_0162_A71D;
 }
 
 /// The production continuation, including the prepared and published pictures.
@@ -118,19 +119,12 @@ pub struct Cut {
 /// First new opportunity after publication. The caller transfers these live owners to the station.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Dispatch {
-    /// Flight selected by the completed save.
-    pub route: FlightRoute,
-    /// Finished shaft work count on entry.
-    pub finished: u16,
-    /// Live Health and its capacity.
+    /// The run the scene carries to the explosion (`DepartureHandoff`).
+    pub run: CarriedRun,
+    /// Her whole Health State, which continues across the handoff.
     pub health: samus_health::State,
-    /// Maximum energy.
-    pub maximum: u16,
-    /// Whether to display Japanese subtitles.
-    pub japanese_subtitles: bool,
-    /// Last published palette.
-    pub palette: [Colour; 256],
-    /// Last published sprites.
+    /// The published sprites in full. Residual for screens-blackout's next round: the carried
+    /// run names only the timer's sprite looks, not their places or the rest of the OAM.
     pub oam: Oam,
 }
 
@@ -156,6 +150,9 @@ pub enum Fault {
     Timer,
     /// Missing HUD inputs, output cells or event consumers.
     Hud,
+    /// The scope has no producer for an input the last ordinary frame left the HUD
+    /// (`OrdinaryHudInputs`), which every new cut hands the scene.
+    OrdinaryHud,
     /// The locked HUD's frame could carry an input the blackout has no producer for.
     HudInput(crate::production::played::UnproducedInput),
     /// Unavailable room graphics.
@@ -220,7 +217,7 @@ impl State {
         Ok(())
     }
 
-    /// Run the selected work once, then publish only if the NMI owns a finished pass.
+    /// Hand the cut to the scene part by part and carry out what it answers.
     ///
     /// # Errors
     /// An unavailable consumer leaves the prior continuation intact.
@@ -232,48 +229,15 @@ impl State {
     }
 
     pub(super) fn step(&mut self, cut: Cut, content: &Content) -> Result<Output, Fault> {
-        let o = &mut self.owners.0;
-        let fresh_locked = matches!(cut.work, Work::Fresh { reached: false })
-            && matches!(o.scene.phase, BlackoutPhase::Hold(_) | BlackoutPhase::Fade)
-            && matches!(o.scene.pass, WorkPass::Finished);
-        let draw_body = fresh_locked && content.standing.is_some();
-        if draw_body != cut.standing.is_some() {
-            return Err(Fault::StandingPicture);
-        }
-        let opportunity = match cut.work {
-            Work::Fresh { reached } => match o.scene.phase {
-                BlackoutPhase::Shaft | BlackoutPhase::Hold(_) | BlackoutPhase::Fade
-                    if matches!(o.scene.pass, WorkPass::Finished) =>
-                {
-                    let opportunity =
-                        room(o, &mut self.video, reached, self.hud.as_mut(), content)?;
-                    if let Some((standing, art)) = cut.standing.zip(content.standing.as_ref()) {
-                        body::prepare(&mut self.video.batch, standing, art)?;
-                    }
-                    opportunity
-                }
-                BlackoutPhase::Explosion(_) | BlackoutPhase::Dispatched(_) => Opportunity::NewWork,
-                BlackoutPhase::Shaft
-                | BlackoutPhase::Hold(_)
-                | BlackoutPhase::Fade
-                | BlackoutPhase::AwaitBlank
-                | BlackoutPhase::Saving(_) => Opportunity::Interrupted,
-            },
-            Work::VerticalEnded => Opportunity::VerticalBlankEnded,
-            Work::SaveCompleted if matches!(o.scene.phase, BlackoutPhase::Saving(_)) => {
-                save_files::advance(
-                    &mut o.files.cartridge,
-                    &content.format,
-                    save_files::Input::FinishWrite,
-                )
-                .map_err(Fault::Save)?;
-                Opportunity::SaveCompleted
-            }
-            Work::SaveCompleted | Work::Interrupted => Opportunity::Interrupted,
+        let requests = match cut.work {
+            Work::Fresh { reached } => self.begin(reached, cut.standing, content)?,
+            Work::Interrupted => self.part(Part::Continue, cut)?,
+            Work::VerticalEnded => self.part(Part::VerticalIntervalEnded, cut)?,
+            Work::SaveCompleted => self.part(Part::SaveCompleted, cut)?,
         };
-        let requests = screens_blackout::advance(&mut o.scene, opportunity);
+        let o = &mut self.owners.0;
         let mut dispatch = None;
-        for &request in &requests {
+        for request in &requests {
             match request {
                 Request::PrepareSpriteOnly => {
                     picture::sprites_only(&mut self.video.batch.registers);
@@ -293,6 +257,14 @@ impl State {
                     )
                     .map_err(Fault::Save)?;
                 }
+                Request::FinishSaveWrite => {
+                    save_files::advance(
+                        &mut o.files.cartridge,
+                        &content.format,
+                        save_files::Input::FinishWrite,
+                    )
+                    .map_err(Fault::Save)?;
+                }
                 Request::PrepareStationExplosion(_) => {
                     if let Some(hud) = &mut self.hud {
                         hud.model.0.countdown = Countdown::Dormant;
@@ -300,19 +272,14 @@ impl State {
                         o.countdown = Countdown::Dormant;
                     }
                 }
-                Request::DispatchExplosion(route) => {
+                Request::DispatchExplosion(run) => {
                     dispatch = Some(Box::new(Dispatch {
-                        route,
-                        finished: o.scene.finished.0,
+                        run: (**run).clone(),
                         health: o.health,
-                        maximum: o.run.profile.energy.maximum,
-                        japanese_subtitles: o.run.profile.settings.language
-                            == types::options::Language::Japanese,
-                        palette: self.video.memory.cgram,
                         oam: self.video.memory.oam,
                     }));
                 }
-                Request::ContinueRoom
+                Request::RoomPass(_)
                 | Request::StandAndLock
                 | Request::DisableShaftInterrupts
                 | Request::StopMusic(_)
@@ -329,6 +296,141 @@ impl State {
         })
     }
 
+    /// A part of a cut that begins no new work, which draws nothing.
+    fn part(&mut self, part: Part, cut: Cut) -> Result<Vec<Request>, Fault> {
+        if cut.standing.is_some() {
+            return Err(Fault::StandingPicture);
+        }
+        Ok(screens_blackout::advance(&mut self.owners.0.scene, part))
+    }
+
+    /// Spec: `CutsMakeWork`. A cut that begins new work goes to the scene, which says what it
+    /// does; a room pass it names runs here before the scene takes the pass's timer sprites.
+    ///
+    /// Residual for screens-blackout's next round, of the shape of `ceres_doors::blocking`: the
+    /// scene takes the sprites the timer's owner draws in the same `Begin` that tells the owner
+    /// how to draw them, so a copy of the scene is asked first and the answer checked to name
+    /// the same pass.
+    fn begin(
+        &mut self,
+        reached: bool,
+        standing: Option<StandingFrame>,
+        content: &Content,
+    ) -> Result<Vec<Request>, Fault> {
+        let ordinary = content.ordinary.as_ref().ok_or(Fault::OrdinaryHud)?;
+        let o = &self.owners.0;
+        let health = Health {
+            energy: o.health.energy.whole,
+            capacity: ordinary.capacity,
+        };
+        let language = o.run.profile.settings.language;
+        let surroundings = |reach, timer_sprites| Surroundings {
+            reach,
+            timer_sprites,
+            health,
+            ordinary_hud: ordinary.clone(),
+            language,
+        };
+        let mut asked = o.scene.clone();
+        let plan = screens_blackout::advance(
+            &mut asked,
+            Part::Begin(surroundings(Reach::NotReached, Vec::new())),
+        );
+        let Some(Request::RoomPass(pass)) = plan.first() else {
+            if standing.is_some() {
+                return Err(Fault::StandingPicture);
+            }
+            self.owners.0.scene = asked;
+            return Ok(plan);
+        };
+        let (reach, timer_sprites) = self.room(pass, reached, standing, content)?;
+        let requests = screens_blackout::advance(
+            &mut self.owners.0.scene,
+            Part::Begin(surroundings(reach, timer_sprites)),
+        );
+        if requests.first() != plan.first() {
+            return Err(Fault::State);
+        }
+        Ok(requests)
+    }
+
+    /// Spec: `LockedRoomPass`. Run the room pass the scene names: the countdown and the locked
+    /// status bar from its inputs, its sprites in its order, then its play time and random
+    /// draws. Gives the reach the shaft reports, at the time the pass left the timer, and the
+    /// timer's sprites.
+    fn room(
+        &mut self,
+        pass: &RoomPass,
+        reached: bool,
+        standing: Option<StandingFrame>,
+        content: &Content,
+    ) -> Result<(Reach, Vec<TimerSprite>), Fault> {
+        let Self {
+            owners, video, hud, ..
+        } = self;
+        let o = &mut owners.0;
+        let timer = match (&pass.work, hud.as_mut(), &content.hud) {
+            (RoomWork::Locked(bar), Some(hud), Some(assets)) => {
+                hud.prepare(assets, bar, &mut video.batch)?
+            }
+            (work, None, None) => {
+                let (mover, finished) = match work {
+                    // Residual R5 for screens-blackout's next round: the model's ordinary pass
+                    // doesn't say who moves her, so game supplies the player until it does.
+                    RoomWork::Ordinary => (Mover::Player, o.scene.finished),
+                    RoomWork::Locked(bar) => (bar.mover, bar.finished),
+                };
+                let inputs = CountdownInputs {
+                    runs: hud::runs(pass.countdown()),
+                    start: None,
+                    finished: FinishedFrames(finished.0),
+                };
+                o.countdown
+                    .play(inputs, hud::moved_by(mover))
+                    .map_err(|_| Fault::Timer)?
+                    .picture
+            }
+            _ => return Err(Fault::Hud),
+        };
+        let CountdownPicture::Shown { time, .. } = timer else {
+            return Err(Fault::Timer);
+        };
+        let reach = if reached {
+            Reach::Reached(TimerCentiseconds(time.hundredths()))
+        } else {
+            Reach::NotReached
+        };
+        let mut timer_sprites = Vec::new();
+        let mut body = None;
+        for sprite in &pass.sprites {
+            match sprite {
+                PassSprite::Countdown => {
+                    timer_sprites = picture::draw(&mut video.batch, &content.figures, timer)?;
+                }
+                PassSprite::StandingPicture => {
+                    if let Some(art) = &content.standing {
+                        let frame = standing.ok_or(Fault::StandingPicture)?;
+                        body::prepare(&mut video.batch, frame, art)?;
+                        body = Some(frame);
+                    }
+                }
+            }
+        }
+        if body != standing {
+            return Err(Fault::StandingPicture);
+        }
+        for _ in 0..pass.play_frames {
+            o.run.profile.play_time =
+                super::played::play_time::after_work(o.run.profile.play_time, o.health, true);
+        }
+        for _ in 0..pass.random_draws {
+            game_random::advance_random(&mut o.random);
+        }
+        Ok((reach, timer_sprites))
+    }
+
+    /// Spec: `CutsMakeWork`. The requested NMI hands the scene the colours it shows; the
+    /// picture publishes when the scene takes an unpublished pass.
     fn publish(
         &mut self,
         cut: Cut,
@@ -338,12 +440,11 @@ impl State {
         let mut regular = Vec::new();
         let queued = self.video.batch.standing_strips;
         let scene = &mut self.owners.0.scene;
-        if cut.publish && matches!(scene.pass, WorkPass::Prepared(_)) {
-            screens_blackout::advance(scene, Opportunity::Publication);
-            if matches!(scene.pass, WorkPass::Finished) {
-                if let Some(hud) = &mut self.hud {
-                    hud.finished = hud.finished.wrapping_add(1);
-                }
+        let unpublished = matches!(scene.pass, WorkPass::Prepared(_));
+        if cut.publish {
+            let colours = picture::colours(&self.video.batch.cgram)?;
+            screens_blackout::advance(scene, Part::Published(Box::new(colours)));
+            if unpublished && matches!(scene.pass, WorkPass::Finished) {
                 if self.video.batch.sprites.0.0 != 0 {
                     self.video.batch.finalise_oam();
                 }
@@ -367,63 +468,5 @@ impl State {
     }
 }
 
-fn room(
-    o: &mut Owners,
-    video: &mut Video,
-    reached: bool,
-    hud: Option<&mut LockedHud>,
-    content: &Content,
-) -> Result<Opportunity, Fault> {
-    // The scene runs the countdown; the elevator holding her makes a frame only show it.
-    let countdown = CountdownInputs {
-        runs: CountdownRuns::MaintainCountdown,
-        start: None,
-        finished: FinishedFrames(o.scene.finished.0),
-    };
-    let timer = match (hud, &content.hud) {
-        (Some(hud), Some(assets)) if !reached && o.scene.phase != BlackoutPhase::Shaft => hud
-            .prepare(
-                assets,
-                o.health.energy.whole.get(),
-                (moved_by(o.scene.phase), countdown),
-                &mut video.batch,
-            )?,
-        (None, None) => {
-            o.countdown
-                .play(countdown, moved_by(o.scene.phase))
-                .map_err(|_| Fault::Timer)?
-                .picture
-        }
-        _ => return Err(Fault::Hud),
-    };
-    let CountdownPicture::Shown { time, .. } = timer else {
-        return Err(Fault::Timer);
-    };
-    let reach = if reached {
-        Reach::Reached(TimerCentiseconds(time.hundredths()))
-    } else {
-        Reach::NotReached
-    };
-    let picture = picture::draw(&mut video.batch, &content.figures, timer)?;
-    o.run.profile.play_time =
-        super::played::play_time::after_work(o.run.profile.play_time, o.health, true);
-    game_random::advance_random(&mut o.random);
-    Ok(Opportunity::RoomWork(RoomPass { reach, picture }))
-}
-
-/// Who moves her, as the blackout's phase reports it: she plays in the shaft until she reaches
-/// the elevator, and from then on the elevator holds her.
-const fn moved_by(phase: BlackoutPhase) -> MovedBy {
-    match phase {
-        BlackoutPhase::Shaft => MovedBy::Player,
-        BlackoutPhase::Hold(_)
-        | BlackoutPhase::Fade
-        | BlackoutPhase::AwaitBlank
-        | BlackoutPhase::Saving(_)
-        | BlackoutPhase::Explosion(_)
-        | BlackoutPhase::Dispatched(_) => MovedBy::Elevator,
-    }
-}
-
 #[cfg(test)]
-mod tests;
+pub(in crate::production) mod tests;

@@ -199,15 +199,7 @@ fn the_locked_hud_refuses_a_frame_with_a_selection() {
         locked
             .prepare(
                 &assets,
-                99,
-                (
-                    interface_hud::MovedBy::Elevator,
-                    interface_hud::CountdownInputs {
-                        runs: interface_hud::CountdownRuns::MaintainCountdown,
-                        start: None,
-                        finished: interface_hud::FinishedFrames(0),
-                    },
-                ),
+                &locked_bar(),
                 &mut crate::state::video::NmiBatch::default(),
             )
             .map(|_| ())
@@ -219,4 +211,21 @@ fn the_locked_hud_refuses_a_frame_with_a_selection() {
         prepare(&played),
         Err(Fault::HudInput(UnproducedInput::Drop))
     );
+}
+
+/// The inputs the scene gives the status bar on a wait pass.
+fn locked_bar() -> types::ceres_blackout::StatusBarInputs {
+    use types::ceres_blackout::{
+        CountdownRuns, FinishedPasses, Mover, StatusBarFrames, StatusBarInputs,
+    };
+    let ordinary = crate::production::blackout::tests::ordinary();
+    StatusBarInputs {
+        mover: Mover::StationElevator,
+        energy: ordinary.capacity,
+        frame: StatusBarFrames(0),
+        finished: FinishedPasses(0),
+        countdown: CountdownRuns::OnlyShows,
+        ordinary,
+        events: Vec::new(),
+    }
 }

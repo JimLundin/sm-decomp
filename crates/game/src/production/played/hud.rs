@@ -61,6 +61,9 @@ pub(in crate::production) fn unproduced(
     }
 }
 
+/// The played rooms' frames of play all run the mini-map.
+const MINI_MAP_RUNS: bool = true;
+
 /// Whether an escape countdown has begun in `hud`: the doors read it to draw the countdown
 /// through a passage and keep its colours lit.
 pub(super) const fn countdown_begun(hud: &interface_hud::HudState) -> bool {
@@ -93,7 +96,7 @@ impl super::State {
         Ok((hud_state, outputs))
     }
 
-    /// Retain the ordinary room HUD and its completed-frame count when the elevator locks her.
+    /// Retain the ordinary room HUD when the elevator locks her.
     #[must_use]
     pub fn locked_hud(
         &self,
@@ -104,19 +107,64 @@ impl super::State {
         crate::production::blackout::LockedHud,
         crate::production::blackout::HudContent,
     ) {
-        let centre = self.samus.movement.0.position;
         crate::production::blackout::LockedHud::from_ordinary(
             &self.hud,
-            self.frame.count.0,
             (content.hud, content.map.clone(), self.passage.map_room),
-            (rules.hud.clone(), facing(self.samus.movement.0.pose.facing)),
-            Pair {
-                x: centre.x.pixel().0,
-                y: centre.y.pixel().0,
-            },
-            self.health.0.energy.whole.get(),
+            rules.hud.clone(),
             frame,
         )
+    }
+
+    /// Spec: screens-blackout `LockedStatusBar`. The HUD inputs `frame` leaves the locked
+    /// status bar, with her facing and place and the mini-map as this frame runs it. Her stock
+    /// word and the room's name have no producer here; the caller gives them as it observed
+    /// them, only because the model's interface requires them. Nothing reads them, and #1161
+    /// deletes them.
+    #[must_use]
+    pub fn ordinary_hud(
+        &self,
+        frame: &HudFrame,
+        (stock, room): (
+            types::ceres_blackout::StatusBarStock,
+            types::ceres_blackout::RoomName,
+        ),
+    ) -> Option<types::ceres_blackout::OrdinaryHudInputs> {
+        use types::save_files::{Ammunition, ReserveMode, Supply};
+        let supply = |ammo| {
+            let stock = frame.ammunition.of(ammo);
+            Supply {
+                current: stock.count,
+                maximum: stock.capacity,
+            }
+        };
+        let at = self.samus.movement.0.position;
+        Some(types::ceres_blackout::OrdinaryHudInputs {
+            capacity: types::WholeEnergy::new(frame.capacity)?,
+            reserve: types::WholeEnergy::new(frame.reserve.energy)?,
+            reserve_mode: match frame.reserve.mode {
+                interface_hud::ReserveMode::Auto => ReserveMode::Automatic,
+                interface_hud::ReserveMode::Manual => ReserveMode::Manual,
+            },
+            ammunition: enum_map::enum_map! {
+                Ammunition::Missiles => supply(interface_hud::Ammo::Missiles),
+                Ammunition::SuperMissiles => supply(interface_hud::Ammo::SuperMissiles),
+                Ammunition::PowerBombs => supply(interface_hud::Ammo::PowerBombs),
+            },
+            stock,
+            facing: self.samus.movement.0.pose.facing,
+            position: Pair {
+                x: at.x.pixel(),
+                y: at.y.pixel(),
+            },
+            room,
+            map: types::save_files::ExploredCells::new(
+                super::save_snapshot::explored(&self.hud.0)
+                    .to_bitmap()
+                    .to_vec(),
+            )?,
+            mini_map_runs: MINI_MAP_RUNS,
+            mini_map_off: self.hud.0.mini_map == interface_hud::MiniMapPower::Off,
+        })
     }
 
     /// The HUD meets the boss as his placing hands it on, outside a frame of play, in the room
@@ -178,7 +226,7 @@ fn hud_inputs<'a>(
             facing: facing(state.samus.movement.0.pose.facing),
         },
         mini_map: MiniMapInputs {
-            runs: true,
+            runs: MINI_MAP_RUNS,
             turned_on: false,
             position: Pair {
                 x: after_moves.x.pixel().0,
@@ -231,7 +279,7 @@ fn hud_inputs<'a>(
 }
 
 /// Her pose's facing, as the HUD's switch reads it.
-pub(super) const fn facing(facing: Facing) -> interface_hud::Facing {
+pub(in crate::production) const fn facing(facing: Facing) -> interface_hud::Facing {
     match facing {
         Facing::Screen => interface_hud::Facing::Screen,
         Facing::Left | Facing::Right => interface_hud::Facing::Away,

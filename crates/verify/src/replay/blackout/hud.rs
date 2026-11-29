@@ -10,7 +10,6 @@ use game::production::blackout::{HudContent, LockedHud, State};
 use game::state::video::{VramSource, VramStep, VramTransfer};
 use interface_hud::Countdown;
 use oracle_record::{Cut, FrameRecord, NmiKind};
-use types::Pair;
 
 // The native entry writes the 96 HUD words from the WRAM grid to overlay row 1.
 const DESCRIPTOR: [u8; 7] = [0xc0, 0, 0x08, 0xc6, 0x7e, 0x20, 0x58];
@@ -25,25 +24,18 @@ pub(in crate::replay) fn admit(
     let map = content.map(ram)?.clone();
     state.hud = Some(LockedHud {
         model: Model(hud::decode_state(ram)?),
-        finished: hud::frame_count(ram)?.0,
     });
     state.owners.0.countdown = Countdown::Dormant;
     Ok(HudContent {
         rules: interface_hud::Rules::reference(),
-        facing: hud::facing(ram)?,
         pictures: content.pictures,
         map,
         room: hud::room_from_words(
             [word(ram, 0x07a1)?, word(ram, 0x07a3)?],
             [word(ram, 0x07a5)?, word(ram, 0x07a7)?],
         ),
-        centre: Pair {
-            x: word(ram, 0x0af6)?,
-            y: word(ram, 0x0afa)?,
-        },
         map_collected: hud::map_collected(ram)?,
         stock: hud::stock_at_start(ram)?,
-        status: hud::status(ram)?,
     })
 }
 
@@ -150,7 +142,7 @@ pub(in crate::replay) fn actual(
     let hud = state.hud.as_ref().ok_or_else(bad)?;
     fields(
         hud::state_fields(&hud.model.0)?,
-        hud.finished,
+        state.owners.0.scene.status_bar_frames.0,
         queue_bytes(&state.video.batch.vram)?,
         queue_bytes(serviced)?,
         &state.video.memory.vram,

@@ -1574,13 +1574,15 @@ before = "            stage: Stage::Flight(State::begins()),"
 after = "            stage: Stage::Flight(State { brightness: types::brightness::Brightness::shown(types::brightness::Level::BLACK), ..State::begins() }),"
 case = "played any-power-on 0 7513"
 
+# The fault changes both inputs, whether the countdown runs and who moves her: the countdown is
+# held twice, so either change alone leaves the wait's countdown standing still.
 [[fault]]
 name = "blackout-counts-during-wait"
 rule = "screens-blackout/PlatformWait"
 responsibility = "blackout"
 file = "crates/game/src/production/blackout.rs"
-before = '''        | BlackoutPhase::Dispatched(_) => MovedBy::Elevator,'''
-after = '''        | BlackoutPhase::Dispatched(_) => MovedBy::Player,'''
+before = '''                    .play(inputs, hud::moved_by(mover))'''
+after = '''                    .play(CountdownInputs { runs: interface_hud::CountdownRuns::MaintainCountdown, ..inputs }, interface_hud::MovedBy::Player)'''
 case = "blackout/elevator-through-dispatch"
 
 [[fault]]
@@ -1588,9 +1590,9 @@ name = "blackout-early-live-blank"
 rule = "screens-blackout/PlatformWait"
 responsibility = "blackout"
 file = "crates/game/src/production/blackout.rs"
-before = '''if cut.publish && matches!(scene.pass, WorkPass::Prepared(_)) {'''
-after = '''if scene.light == BlackoutLight::ForcedBlank { self.video.commit_registers(); }
-        if cut.publish && matches!(scene.pass, WorkPass::Prepared(_)) {'''
+before = '''        if cut.publish {'''
+after = '''        if scene.light == BlackoutLight::ForcedBlank { self.video.commit_registers(); }
+        if cut.publish {'''
 case = "blackout/elevator-through-dispatch"
 
 [[fault]]
@@ -1852,8 +1854,8 @@ case = "played chain-any-0011-DF45 239 2124"
 name = "played-shaft-loses-cinematic-work-count"
 responsibility = "played"
 file = "crates/game/src/production/escape_departure.rs"
-before = "            receipt.finished,"
-after = "            receipt.finished.wrapping_add(1),"
+before = "            run.finished.0,"
+after = "            run.finished.0.wrapping_add(1),"
 case = "played chain-any-0011-DF45 239 2124"
 
 

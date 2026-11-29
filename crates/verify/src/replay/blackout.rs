@@ -103,6 +103,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         graphics: data::pose::tiles::Graphics::default(),
         standing: art,
         hud: None,
+        ordinary: Some(seed::ordinary(&previous)?),
     }));
     let rules = ProductionRules::Blackout;
     let production = Production::admit(

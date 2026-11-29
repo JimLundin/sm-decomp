@@ -383,7 +383,10 @@ pub(super) fn live_content(
     path: &Path,
     content: &game::production::played::Content,
     format: game::exact::save_files::Format,
-    hud: game::production::blackout::HudContent,
+    (hud, ordinary): (
+        game::production::blackout::HudContent,
+        types::ceres_blackout::OrdinaryHudInputs,
+    ),
 ) -> Result<game::production::escape_departure::Content, Outcome> {
     use data::assets::countdown::shaft_opening;
     use data::pose::tiles::{GRAPHICS_BANKS, Graphics};
@@ -404,6 +407,7 @@ pub(super) fn live_content(
             format,
             standing: content.standing.clone(),
             hud: Some(hud),
+            ordinary: Some(ordinary),
         },
         raster_opening: shaft_opening(programs),
         departure: load_content(image.lorom())?,
