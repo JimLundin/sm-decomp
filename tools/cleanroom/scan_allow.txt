@@ -294,3 +294,5 @@ door facing left     # a door that faces left, as a player sees it
 door facing right    # a door that faces right, as a player sees it
 wait frame           # a frame spent waiting
 draw timer           # a countdown to the next draw
+palette colour       # a palette's colours, as the screen shows them (root ruling, 2026-11-29)
+contact damage       # the damage an enemy does when she touches it (root ruling, 2026-11-29)
