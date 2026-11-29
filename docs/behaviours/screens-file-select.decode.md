@@ -90,6 +90,40 @@ Source: Bank 81 index 4 `$81:A1C2..A311` reads the new presses `$8F`: A (0080h) 
 Up (0800h), Down (0400h), B (8000h). No other bit is tested. Game's `file_select::action` made
 this mapping. The spec now states it, and the model takes the pad's buttons.
 
+### Two frames finished by one frame end
+
+Source: Bank 80 `$80:8338` (wait for NMI: the request flag `$05B4` set, then the wait until the NMI
+clears it), `$80:9583` (the NMI counts requested NMIs at `$05B6` and reads the pad into `$8F` only
+on a request), `$80:834B` and `$80:835D` (NMI enable and disable); Bank 82 main loop
+`$82:8948..897A` (one pass of the game state's routine per request, the random draw `$80:8111` once
+per pass at `$82:894F`, game state 4 at `$82:89E5`, which only calls `$81:93FB`).
+
+A cut is the NMI serviced in its vblank (ORACLE's frame record), so with NMI enabled at every vblank
+start each interval holds one NMI and at most one finished frame. Two finish by one cut only where
+NMI is off as a vblank starts and is turned on inside it, so the latched NMI fires inside the
+interval and the next vblank's NMI ends it: the title's set-up at 308 (its decode notes). File
+select never does this. Its routines (Bank 81 `$81:93FB` and menu indexes 0, 1, 2, 3, 4, 1Fh and
+20h, and the routines they call, among them `$80:836F`, `$80:8382`, `$80:8924`, `$80:894D`,
+`$80:914D`, `$81:8085`, `$81:B2CB`, `$88:8293`, `$88:829E`) call neither `$80:834B` nor `$80:835D`
+and write no `$4200`. So in the original no frame end of file select finishes two, the begin
+included (the title's last pass, cut 392, leaves NMI on). The records agree: of the 63 cached rows
+only `any-power-on` reaches game state 4 (72 cuts, 393 to 464), and `$05B6` and `$05B8` step by at
+most 1 at every one.
+
+The spec states a two-frame end from the main loop, which treats every request alike: the first
+request ends the first frame, its NMI latches the next presses into `$8F`, and the second frame
+runs whole on the state the first left, through the menu index the first set. The load's two
+inner waits (`$80:836F` at step 1, `$80:8382` at step 4) are requests inside one pass, so a
+two-frame end that holds step 1 and 2, or 4 and 5, is one pass finishing: one draw where it began,
+none between. The spec reports the frame going on per finished frame for that reason; the frame
+owner counts one draw for each finished frame whose finished frame before it did not go on.
+
+A way out on the first frame: game state 2 (`OptionsBegin`) or menu index 21h, 5 or 13h
+(`TitleReturns`, `CopyBegins`, `ClearBegins`) is set at the end of the pass, so the second pass
+runs the next piece's routine (the options menu's set-up, or file select's fade-outs to the title,
+copy and clear, which the spec leaves to later pieces). The spec makes such a frame end
+Unsupported, as the title's `end_frame` does for a frame of work after its way out.
+
 ## RAM mapping
 
 | Quantity | Source | Notes |
@@ -172,3 +206,14 @@ screen runs on from the cut before, or the next one begins at the frame end afte
 agrees at 296 of 296 cuts (file select first at 393, the options menu at 465), against 121 for a
 do-nothing model where the title runs on. The harness compares no new field: the begin is checked
 through the screen and the load's steps, as before.
+
+For #1089 `~/scratch/collab/screens-file-select-1089-obs-ref/fsmodel.py` plays each finished
+frame of a frame end in turn. It runs the spec on every vector, and 76 of 76 agree (the 55 before
+and 21 constructed two-frame vectors; no record reaches a two-frame end in file select, above).
+`percut1089.py` there runs it per cut over `any-power-on` 393 to 464 from the hand-over at 392,
+taking each cut's frames finished from the step of `$05B6`, the presses from `$8F` at the finished
+cut before, and the frame owner's count and draws from the frames going on (the draw is `$80:8111`
+exactly). It agrees at screen 72 of 72, finished frames 72 of 72, random number 67 of 67 (the
+finished cuts) and cursor 64 of 64 (finished cuts from 400). The do-nothing model (the hand-over
+State, count and number frozen) agrees at screen 8 of 72, finished frames 0 of 72, random number
+0 of 67 and cursor 0 of 64.

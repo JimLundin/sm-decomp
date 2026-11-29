@@ -2,27 +2,30 @@
 # after it.
 #
 # State: `stage` ("loading", "brightening", "choosing", "confirming", "leaving"), `load_step`
-# (the load's finished frame ends so far, 0 to 4, only while "loading"), `screen` (["blank" or
-# "lit", level 0 to 15]), `cursor` ("slot-a", "slot-b", "slot-c", "copy", "clear", "exit") and
-# `offered` (some slot holds a file, so copy and clear are offered), both from the load's fourth
-# finished frame end, `fade_wait` (finished frames before the next level, from the load's fourth
-# finished frame end), `chosen` (the slot chosen) and `turn_left` (frames of work left of the
-# helmet's turn), both only while "confirming".
-# Input: `finished`, 1 when the game had its work, or a part of it, done by the frame end, 0 when
-# still busy; `pressed`, one list per finished frame of the buttons just pressed as it began (none
-# when absent); `input`, save memory's answers at the load's fourth finished frame end:
-# `last_slot` (the slot chosen last, absent when save memory holds none valid) and `files` (the
-# slots that hold a file).
+# (the load's finished frames so far, 0 to 4, only while "loading"), `screen` (["blank" or "lit",
+# level 0 to 15]), `cursor` ("slot-a", "slot-b", "slot-c", "copy", "clear", "exit") and `offered`
+# (some slot holds a file, so copy and clear are offered), both from the load's fourth finished
+# frame, `fade_wait` (finished frames before the next level, from the load's fourth finished
+# frame), `chosen` (the slot chosen) and `turn_left` (frames of work left of the helmet's turn),
+# both only while "confirming".
+# Input, in the form of the title's vector file: `finished`, how many frames finished since the
+# last frame end, 0, 1 or 2 (a frame finishes where the game has its work, or a part of it,
+# done), and `pressed`, one list per finished frame of the buttons just pressed as it began,
+# oldest first (none when absent). `input` holds save memory's answers at the load's fourth
+# finished frame: `last_slot` (the slot chosen last, absent when save memory holds none valid)
+# and `files` (the slots that hold a file).
 # `after` lists the fields the vector checks, and `requests`, the sounds asked for, oldest first
-# (none when absent): "menu-opens", "cursor-moved", "choice-made"; and `frame_goes_on = true`
-# where the frame of work goes on through the frame end (false when absent). `stage` in `after`
-# may be a way out: "options-begin", "title-returns", "copy-begins" or "clear-begins".
+# (none when absent): "menu-opens", "cursor-moved", "choice-made". `frame_goes_on = true` where
+# the last finished frame's work goes on through the frame end, and, at a frame end that finished
+# two, `first_goes_on = true` where the first's work goes on into the second (each false when
+# absent). `stage` in `after` may be a way out: "options-begin", "title-returns", "copy-begins"
+# or "clear-begins".
 # A vector with `title` instead of `before` begins file select from the title: `title` is the
 # title's stage as the frame end comes ("file-select-begins" or another stage) and
 # `title_screen` its screen. `after.begun = false` means file select did not begin.
-# `unsupported = true` means the frame end belongs to the piece after a way out. `rules`
-# overrides `menu_pace` (finished frames per level, reference 2) and `helmet_turn` (frames of
-# work, reference 57).
+# `unsupported = true` means the frame end, or its second finished frame, belongs to the piece
+# after a way out. `rules` overrides `menu_pace` (finished frames per level, reference 2) and
+# `helmet_turn` (frames of work, reference 57).
 
 [[vector]]
 id = "R-load-first"
@@ -499,3 +502,185 @@ title = "file-select-begins"
 title_screen = ["blank", 7]
 finished = 0
 after = { stage = "loading", load_step = 0, screen = ["blank", 7] }
+
+[[vector]]
+id = "C-begins-two"
+source = "constructed"
+entries = ["MenuBegins", "MenuLoads"]
+title = "file-select-begins"
+title_screen = ["blank", 7]
+finished = 2
+after = { stage = "loading", load_step = 2, screen = ["blank", 0], requests = ["menu-opens"], first_goes_on = true }
+
+[[vector]]
+id = "C-two-load-second-third"
+source = "constructed"
+entries = ["MenuLoads"]
+before = { stage = "loading", load_step = 1, screen = ["blank", 0] }
+finished = 2
+after = { stage = "loading", load_step = 3, screen = ["blank", 0], requests = ["menu-opens"] }
+
+[[vector]]
+id = "C-two-load-third-unblanks"
+source = "constructed"
+entries = ["MenuLoads", "CursorStarts"]
+before = { stage = "loading", load_step = 2, screen = ["blank", 0] }
+finished = 2
+input = { files = ["slot-b"], last_slot = "slot-b" }
+after = { stage = "loading", load_step = 4, screen = ["lit", 0], fade_wait = 1, cursor = "slot-b", offered = true, frame_goes_on = true }
+
+[[vector]]
+id = "C-two-load-unblanks-last"
+source = "constructed"
+entries = ["MenuLoads", "CursorStarts"]
+before = { stage = "loading", load_step = 3, screen = ["blank", 0] }
+finished = 2
+input = { files = [] }
+after = { stage = "brightening", screen = ["lit", 0], fade_wait = 1, cursor = "slot-a", offered = false, first_goes_on = true }
+
+[[vector]]
+id = "C-two-load-last-brightens"
+source = "constructed"
+entries = ["MenuLoads", "MenuBrightens"]
+before = { stage = "loading", load_step = 4, screen = ["lit", 0], fade_wait = 1, cursor = "slot-a", offered = false }
+finished = 2
+after = { stage = "brightening", screen = ["lit", 0], fade_wait = 0 }
+
+[[vector]]
+id = "C-two-brighten"
+source = "constructed"
+entries = ["MenuBrightens"]
+before = { stage = "brightening", screen = ["lit", 5], fade_wait = 1, cursor = "slot-a", offered = false }
+finished = 2
+pressed = [["A"], ["Down"]]
+after = { stage = "brightening", screen = ["lit", 6], fade_wait = 1, cursor = "slot-a" }
+
+[[vector]]
+id = "C-two-full-then-press"
+source = "constructed"
+entries = ["MenuBrightens", "CursorMoves"]
+before = { stage = "brightening", screen = ["lit", 14], fade_wait = 0, cursor = "slot-a", offered = false }
+finished = 2
+pressed = [["Down"], ["Down"]]
+after = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-b", requests = ["cursor-moved"] }
+
+[[vector]]
+id = "C-two-up-up"
+source = "constructed"
+entries = ["CursorMoves", "MenuButtons"]
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = true }
+finished = 2
+pressed = [["Up"], ["Up"]]
+after = { stage = "choosing", cursor = "clear", requests = ["cursor-moved", "cursor-moved"] }
+
+[[vector]]
+id = "C-two-none-then-down"
+source = "constructed"
+entries = ["CursorMoves", "MenuButtons"]
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-c", offered = false }
+finished = 2
+pressed = [[], ["Down"]]
+after = { stage = "choosing", cursor = "exit", requests = ["cursor-moved"] }
+
+[[vector]]
+id = "C-two-up-then-choose"
+source = "constructed"
+entries = ["CursorMoves", "ItemPressed"]
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-b", offered = false }
+finished = 2
+pressed = [["Up"], ["Start"]]
+after = { stage = "confirming", chosen = "slot-a", cursor = "slot-a", turn_left = 57, requests = ["cursor-moved", "choice-made"] }
+
+[[vector]]
+id = "C-two-choose-then-confirm"
+source = "constructed"
+entries = ["ItemPressed", "HelmetTurns"]
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = false }
+finished = 2
+pressed = [["Start"], ["A"]]
+after = { stage = "leaving", screen = ["lit", 15], fade_wait = 1, requests = ["choice-made"] }
+
+[[vector]]
+id = "C-two-helmet-turning"
+source = "constructed"
+entries = ["HelmetTurns"]
+before = { stage = "confirming", chosen = "slot-a", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = false, turn_left = 20 }
+finished = 2
+after = { stage = "confirming", turn_left = 18 }
+
+[[vector]]
+id = "C-two-helmet-turned"
+source = "constructed"
+entries = ["HelmetTurns"]
+before = { stage = "confirming", chosen = "slot-a", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = false, turn_left = 2 }
+finished = 2
+after = { stage = "leaving", screen = ["lit", 15], fade_wait = 1 }
+
+[[vector]]
+id = "C-two-confirm-then-dims"
+source = "constructed"
+entries = ["HelmetTurns", "MenuDims"]
+before = { stage = "confirming", chosen = "slot-a", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = false, turn_left = 20 }
+finished = 2
+pressed = [["A"], ["A"]]
+after = { stage = "leaving", screen = ["lit", 15], fade_wait = 0 }
+
+[[vector]]
+id = "C-two-dims"
+source = "constructed"
+entries = ["MenuDims"]
+before = { stage = "leaving", screen = ["lit", 7], fade_wait = 0, cursor = "slot-a", offered = false }
+finished = 2
+after = { stage = "leaving", screen = ["lit", 6], fade_wait = 0 }
+
+[[vector]]
+id = "C-two-dark-second"
+source = "constructed"
+entries = ["MenuDims"]
+before = { stage = "leaving", screen = ["lit", 1], fade_wait = 1, cursor = "slot-a", offered = false }
+finished = 2
+after = { stage = "options-begin", screen = ["blank", 0] }
+
+[[vector]]
+id = "C-two-dark-first"
+source = "constructed"
+entries = ["MenuDims"]
+before = { stage = "leaving", screen = ["lit", 1], fade_wait = 0, cursor = "slot-a", offered = false }
+finished = 2
+after = { unsupported = true }
+
+[[vector]]
+id = "C-two-b-first"
+source = "constructed"
+entries = ["CursorMoves"]
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = false }
+finished = 2
+pressed = [["B"], ["Down"]]
+after = { unsupported = true }
+
+[[vector]]
+id = "C-two-exit-first"
+source = "constructed"
+entries = ["ItemPressed"]
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "exit", offered = false }
+finished = 2
+pressed = [["A"], []]
+after = { unsupported = true }
+
+[[vector]]
+id = "C-two-copy-first"
+source = "constructed"
+entries = ["ItemPressed"]
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "copy", offered = true }
+finished = 2
+pressed = [["Start"], []]
+after = { unsupported = true }
+
+[[vector]]
+id = "C-two-clear-first"
+source = "constructed"
+entries = ["ItemPressed"]
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "clear", offered = true }
+finished = 2
+pressed = [["A"], ["A"]]
+after = { unsupported = true }

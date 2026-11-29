@@ -10,30 +10,34 @@ fading out. Vectors: [screens-file-select.toml](../../scenarios/vectors/screens-
 **Scope.** File select's main menu, one frame end at a time, from the frame end after the
 title's `FileSelectBegins` (the [title spec](screens-title.md)) until the frame that hands over
 to the options menu: its stage, the screen, the cursor, the fade's pace, the file chosen, the
-sounds it asks for, and where its load holds one frame of work across a frame end. This
+sounds it asks for, and where its load holds one frame of work across a finished frame. This
 introduces file select's owner. There is no old production owner to replace.
 
 **Reads.**
-- From the platform, at each frame end: whether the game was waiting for it, its work or a part
-  of it done (borrowed until timing is modelled; MODEL decision 35). Such a frame end is a
-  finished one.
-- From the controller, for each finished frame: the pad's buttons just pressed as it began. A,
-  B, Start, Up and Down are acted on (`MenuButtons`).
+- From the platform, at each frame end, the shared `types::FrameEnd` as the
+  [title spec](screens-title.md)'s Reads give it: how many frames finished since the last frame
+  end, 0, 1 or 2, each with the pad's buttons just pressed as it began, oldest first (borrowed
+  until timing is modelled; MODEL decision 35). A frame finishes by a frame end the game was
+  waiting for, its work or a part of it done. A frame end with one or two finished is a finished
+  one. No frame end of file select finishes two as the game plays; the entries state what one
+  does all the same.
+- From the controller, for each finished frame: the pad's buttons just pressed as it began, each
+  the shared `types::ControllerButton`. A, B, Start, Up and Down are acted on (`MenuButtons`).
 - From the title's owner, at each frame end while the title runs: its stage and screen. On the
   frame end after the title's `FileSelectBegins`, file select begins on that screen.
-- From save memory's owner (P2), on the load's fourth finished frame end: which of the three
+- From save memory's owner (P2), on the load's fourth finished frame: which of the three
   slots holds a file, and the slot chosen last, if save memory holds a valid one.
 
 **Reports.** The screen at each frame end, the cursor, the file
 chosen (to save memory's owner, which records the choice and loads the file there or starts a
-new one), the sounds asked for in each frame (`MenuOpens`, `CursorMoved`, `ChoiceMade`), whether the
-frame of work goes on through the frame end (read by the game's frame owner, which then begins no
-new frame of work, and so takes no random number, at the next finished frame end), and which way out
-file select took: the options menu, back to the title, copy or clear.
+new one), the sounds asked for in each frame (`MenuOpens`, `CursorMoved`, `ChoiceMade`), for
+each finished frame whether its frame of work goes on past it (read by the game's frame owner,
+which then begins no new frame of work, and so takes no random number, for the next finished
+frame), and which way out file select took: the options menu, back to the title, copy or clear.
 
 **Leaves to others.** The count of finished frames and the shared random number's draws, which
-the game's frame owner carries (one count per finished frame end, one draw per frame of work
-begun), and what a report of the frame of work going on means at the next frame ends. The
+the game's frame owner carries (one count per finished frame, one draw per frame of work begun),
+and what a report of the frame of work going on means at the next finished frame. The
 pictures: the menu's text and borders, each file's energy and time,
 the helmets and their turning, the cursor's sprite and its animation, the background of the
 planet and the stars, and the colours (imported content and their owners' rules). Save memory
@@ -43,22 +47,24 @@ piece; the options menu, the next one.
 
 **Notation.** A frame end and a frame of work are as in the title spec. A brightness level runs
 from 0 (dark) to 15 (full); the screen is blank or lit at its level. The menu's items, top to
-bottom, are slot A, slot B, slot C, copy, clear and exit. A slot holds a file or is empty.
+bottom, are slot A, slot B, slot C, copy, clear and exit. A slot holds a file or is empty. Each
+entry's arm for "a finished frame" applies to each finished frame of a frame end in turn (Order
+that matters).
 
 ## Memory
 
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
 | stage | `FileSelectStage`: `Loading`, `Brightening`, `Choosing`, `Confirming`, `Leaving`, and the ways out `OptionsBegin`, `TitleReturns`, `CopyBegins`, `ClearBegins` | every entry |
-| load step | `LoadStep`, finished frame ends of the load so far, 0 to 4, only while `Loading` | `MenuLoads` |
+| load step | `LoadStep`, finished frames of the load so far, 0 to 4, only while `Loading` | `MenuLoads` |
 | screen | `Screen` (the power-on spec's type); `Lit(0)` to `Lit(14)` while `Brightening`, `Lit(1)` to `Lit(15)` while `Confirming` and `Leaving`, `Lit(15)` while `Choosing` | `MenuLoads`, `MenuBrightens`, `MenuDims`, output |
-| cursor | `MenuItem`: `SlotA`, `SlotB`, `SlotC`, `Copy`, `Clear`, `Exit`; from the load's fourth finished frame end | `CursorMoves`, `ItemPressed`, output |
-| copy and clear offered | `bool`: some slot holds a file; from the load's fourth finished frame end | `CursorMoves` |
-| fade wait | `FadeWait`, finished frames before the next level, 0 to the menu pace less one; from the load's fourth finished frame end | `MenuBrightens`, `MenuDims` |
+| cursor | `MenuItem`: `SlotA`, `SlotB`, `SlotC`, `Copy`, `Clear`, `Exit`; from the load's fourth finished frame | `CursorMoves`, `ItemPressed`, output |
+| copy and clear offered | `bool`: some slot holds a file; from the load's fourth finished frame | `CursorMoves` |
+| fade wait | `FadeWait`, finished frames before the next level, 0 to the menu pace less one; from the load's fourth finished frame | `MenuBrightens`, `MenuDims` |
 | file chosen | `Slot`: `First`, `Second` or `Third`, the top three items, only while `Confirming`; `ItemPressed` reports it to save memory's owner, which holds it from then on | output |
 | turn left | `TurnLeft`, frames of work left of the chosen helmet's turn, 1 to the helmet turn, only while `Confirming` | `HelmetTurns` |
-| sounds asked for | `MenuSound` list, oldest first, for the frame end: `MenuOpens`, `CursorMoved`, `ChoiceMade` | output |
-| frame goes on | `bool`, for the frame end: the frame of work goes on through it | output |
+| sounds asked for | `MenuSound` list, oldest first, for the frame end (the first finished frame's before the second's): `MenuOpens`, `CursorMoved`, `ChoiceMade` | output |
+| frame goes on | `bool` for each finished frame of the frame end, oldest first: its frame of work goes on past it, so the next finished frame ends that same frame of work | output |
 
 All but the last two are the owner's complete State: a caller can set any combination the table
 allows, read it back, carry it forward and restore it. As file select begins, the State is the
@@ -75,11 +81,15 @@ title's screen (`Blank(0)`) and `Loading` at step 0.
 - switch: fixed
 - The title at `FileSelectBegins` with screen `s` as the frame end comes → file select begins:
   `Loading` at step 0 on screen `s`, no file chosen. The same frame end is file select's first
-  and plays as `MenuLoads` states. A busy first frame end reports the frame of work not going
-  on [R-begins-after-title, C-begins-busy, C-begins-lit-title].
+  and plays as `MenuLoads` states. A busy first frame end finishes no frame, so it plays none
+  and reports none [R-begins-after-title, C-begins-busy, C-begins-lit-title].
+- The same, a frame end that finished two → both frames are file select's: the load's first and
+  second steps in turn, `Loading` at step 2 on `Blank(0)`, asking for `MenuOpens`; the first
+  frame's work goes on past it, and the second ends it [C-begins-two].
 - The title in any other stage → file select does not begin, and the title plays the frame end
   [C-title-still-on].
-- checked: oracle (R-begins-after-title). A busy first frame end is constructed.
+- checked: oracle (R-begins-after-title). A busy first frame end and a two-frame one are
+  constructed.
 
 ### MenuButtons
 
@@ -96,7 +106,7 @@ title's screen (`Blank(0)`) and `Loading` at step 0.
 ### MenuLoads
 
 - kind: mechanic
-- summary: black while file select loads over five finished frame ends; the fourth unblanks the
+- summary: black while file select loads over five finished frames; the fourth unblanks the
   screen at level 0.
 - params: none
 - switch: fixed
@@ -106,8 +116,14 @@ title's screen (`Blank(0)`) and `Loading` at step 0.
   at the menu pace less one, and the frame goes on [R-load-unblanks, A-pace-3-unblanks].
 - `Loading` at step 4, a finished frame → `Brightening` [R-load-last].
 - `Loading`, a frame end with no frame finished → no change [R-load-busy].
+- `Loading`, a frame end that finished two → two steps in turn, by the arms above: from step 1,
+  step 3 asking for `MenuOpens` [C-two-load-second-third]; from step 2, step 4 with the second's
+  frame going on [C-two-load-third-unblanks]; from step 3, `Brightening` at `Lit(0)` with the
+  first's frame going on into the second [C-two-load-unblanks-last]; from step 4, `Brightening`
+  and its first wait [C-two-load-last-brightens]. From step 0 it is the begin's
+  [C-begins-two].
 - checked: oracle (R-load-first, R-load-busy, R-load-second, R-load-third, R-load-unblanks,
-  R-load-last).
+  R-load-last); original only for two finished by one frame end.
 
 ### CursorStarts
 
@@ -116,9 +132,10 @@ title's screen (`Blank(0)`) and `Loading` at step 0.
   when a slot holds a file.
 - params: none
 - switch: fixed
-- The load's fourth finished frame end, save memory holding a valid slot chosen last → the
+- The load's fourth finished frame, save memory holding a valid slot chosen last → the
   cursor on that slot, copy and clear offered when some slot holds a file
-  [C-cursor-last-slot]; holding none → `SlotA` [R-load-unblanks].
+  [C-cursor-last-slot, C-two-load-third-unblanks]; holding none → `SlotA` [R-load-unblanks,
+  C-two-load-unblanks-last].
 - Copy and clear are not offered when no slot holds a file [R-load-unblanks].
 - checked: oracle (R-load-unblanks); original only for a slot chosen last.
 
@@ -132,8 +149,11 @@ title's screen (`Blank(0)`) and `Loading` at step 0.
 - `Brightening` with the fade wait at 0, a finished frame → one level up, the fade wait back to
   `p - 1`; at 15 → `Choosing` [R-brighten-step, R-brighten-full, A-pace-1-brightens].
 - `Brightening`, a frame end with no frame finished → no change [C-brighten-busy].
+- `Brightening`, a frame end that finished two → the two in turn: a wait then a level up
+  [C-two-brighten]; reaching 15 on the first, the second is a frame of `Choosing` and acts on its
+  own presses [C-two-full-then-press].
 - checked: oracle (R-brighten-waits, R-brighten-step, R-brighten-full); original only for other
-  paces.
+  paces and for two finished by one frame end.
 
 ### ItemPressed
 
@@ -148,7 +168,13 @@ title's screen (`Blank(0)`) and `Loading` at step 0.
   `CursorMoved` [C-copy-begins, C-clear-begins]; on `Exit` → `TitleReturns`, asking for none
   [C-exit-returns].
 - `Choosing`, a frame end with no frame finished → no change [C-choosing-busy].
-- checked: oracle (R-start-new-file); original only for the other items.
+- `Choosing`, a frame end that finished two, the first choosing a slot → the second is a frame of
+  `Confirming` and plays as `HelmetTurns` states [C-two-choose-then-confirm]; the first moving
+  the cursor → the second acts on the item it moved to [C-two-up-then-choose]. The first taking
+  copy, clear or exit → Order that matters [C-two-copy-first, C-two-clear-first,
+  C-two-exit-first].
+- checked: oracle (R-start-new-file); original only for the other items and for two finished by
+  one frame end.
 
 ### CursorMoves
 
@@ -170,6 +196,9 @@ title's screen (`Blank(0)`) and `Loading` at step 0.
 - `Choosing`, B alone of these just pressed → `TitleReturns`, asking for `CursorMoved` twice
   [C-b-returns].
 - `Choosing`, none of A, Start, Up, Down or B → no change [C-other-buttons].
+- `Choosing`, a frame end that finished two → each frame moves by its own presses, the second
+  from where the first left the cursor, asking for `CursorMoved` once per move
+  [C-two-up-up, C-two-none-then-down]. B on the first → Order that matters [C-two-b-first].
 - checked: original only (the movie moves no cursor).
 
 ### HelmetTurns
@@ -183,7 +212,12 @@ title's screen (`Blank(0)`) and `Loading` at step 0.
   `t - 1` at 0 → `Leaving` [R-confirm-press, C-helmet-turned, A-helmet-turn-2-ends]; otherwise
   no other change [C-helmet-turning].
 - `Confirming`, a frame end with no frame finished → no change [C-confirming-busy].
-- checked: oracle (R-confirm-press); original only for the turn's end.
+- `Confirming`, a frame end that finished two → two frames of the turn in turn, `t - 2` left
+  [C-two-helmet-turning], `Leaving` when the second ends the turn [C-two-helmet-turned]; leaving
+  on the first, the second is a frame of `Leaving` and plays as `MenuDims` states
+  [C-two-confirm-then-dims].
+- checked: oracle (R-confirm-press); original only for the turn's end and for two finished by
+  one frame end.
 
 ### MenuDims
 
@@ -197,16 +231,32 @@ title's screen (`Blank(0)`) and `Loading` at step 0.
   fade wait back to `p - 1` [R-leave-step, A-pace-3-waits].
 - The same at level 1 → `Blank(0)`, `OptionsBegin` [R-leave-dark, A-pace-3-dims].
 - `Leaving`, a frame end with no frame finished → no change [C-leaving-busy].
-- checked: oracle (R-leave-waits, R-leave-step, R-leave-dark); original only for other paces.
+- `Leaving`, a frame end that finished two → the two in turn: a level down then a wait
+  [C-two-dims]; dark on the second → `OptionsBegin` [C-two-dark-second]. Dark on the first →
+  Order that matters [C-two-dark-first].
+- checked: oracle (R-leave-waits, R-leave-step, R-leave-dark); original only for other paces
+  and for two finished by one frame end.
 
 ## Order that matters
+
+When two frames finish by one frame end, the whole of the first comes before the second, and
+each reads the buttons just pressed as it began, as in the title. The second plays by the entry
+of the stage the first left, so a stage reached on the first frame acts on the second's presses
+[C-two-full-then-press, C-two-up-then-choose, C-two-choose-then-confirm,
+C-two-confirm-then-dims]. The sounds asked for are the first frame's, then the second's
+[C-two-up-then-choose], and the frame of work's going on is reported for each finished frame
+[C-begins-two, C-two-load-unblanks-last].
 
 In `Choosing`, A or Start is looked at first, then Up, then Down, then B; the first found acts
 alone [C-press-beats-up, C-up-beats-down]. The frame that brings the menu to full makes it
 `Choosing`, so a press acts from the next finished frame. Each way out (`OptionsBegin`,
 `TitleReturns`, `CopyBegins`, `ClearBegins`) belongs to the piece that follows: a further frame
 end there is Unsupported here [C-after-options, C-after-title-returns, C-after-copy-begins,
-C-after-clear-begins].
+C-after-clear-begins]. So is a frame end whose first finished frame takes a way out: its second
+finished frame is the first of the piece that follows (the options menu, the return to the title,
+copy or clear), and that piece states it [C-two-dark-first, C-two-b-first,
+C-two-exit-first, C-two-copy-first, C-two-clear-first]. A way out on the second frame is file
+select's [C-two-dark-second].
 
 ## Open gaps
 
