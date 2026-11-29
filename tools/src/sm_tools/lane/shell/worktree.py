@@ -186,6 +186,7 @@ def lane_checkouts(repo: Path, seed: Path) -> FrozenList[Checkout]:
         for checkout in found
         if str(Path(checkout.path).resolve()) not in skipped
         and Path(checkout.path).is_dir()
+        and not (Path(checkout.path) / SEEDED).exists()
     )
 
 
