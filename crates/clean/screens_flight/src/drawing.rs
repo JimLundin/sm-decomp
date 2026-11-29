@@ -125,7 +125,7 @@ fn land(sprite: WholePlace, offset: PieceOffset) -> Landing {
 }
 
 /// Spec: `PiecesArePlaced`. A sprite from row 256 to 382 whose piece lands on row 480 or
-/// below shows that piece 512 rows higher, along the screen's upper border.
+/// below shows that piece 512 rows up, at the screen's top edge.
 fn low_piece_at_top(sprite_y: i16, y: i16) -> Option<i16> {
     (LOW_SPRITE_ROWS.contains(&sprite_y) && y >= FARTHEST_DOWN_ROW)
         .then(|| y.wrapping_sub(ROWS_WRAPPED))

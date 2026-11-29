@@ -14,7 +14,7 @@ use crate::rules::Rules;
 use crate::sprites::{alternate, drift, rush};
 use crate::stages::{MusicQueue, StageEvents, advance};
 
-/// How often a frame takes a fresh value of game-random's sequence.
+/// How many times a frame draws the game's random number, for game-random to carry out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RandomDraws {
     /// No draw.
