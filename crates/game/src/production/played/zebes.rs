@@ -158,7 +158,7 @@ impl State {
     pub fn start(
         finished: u16,
         health: samus_health::State,
-        maximum: u16,
+        capacity: types::WholeEnergy,
         colours: Colours,
         oam: Oam,
         subtitles: SubtitleChoice,
@@ -169,7 +169,7 @@ impl State {
             flow: Flow::Flight(destination),
             finished,
             health: Model(health),
-            maximum,
+            maximum: capacity.get(),
             oam,
             japanese_subtitles: subtitles == SubtitleChoice::WithJapanese,
             colours: Model(colours),

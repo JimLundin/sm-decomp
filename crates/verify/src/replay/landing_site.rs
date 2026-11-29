@@ -29,7 +29,10 @@ use oracle_record::{Cut, FrameRecord};
 use types::sprite_budget::SlotsUsed;
 use types::{RandomNumber, RandomSequence};
 
-pub(super) fn placement(record: &FrameRecord) -> Result<Placement, Outcome> {
+/// The room's placement, and the door she entered it through.
+pub(super) fn placement(
+    record: &FrameRecord,
+) -> Result<(Placement, Option<data::id::DoorwayId>), Outcome> {
     let [room, door, camera_x, camera_y, samus_x, samus_y] = words(record, ROOM)?;
     let bad = || data_failure(Some(record.index), "departure room placement");
     let room = import::world::id(data::room::RoomKey::from_room_pointer(room)).ok_or_else(bad)?;
@@ -39,20 +42,25 @@ pub(super) fn placement(record: &FrameRecord) -> Result<Placement, Outcome> {
             import::world::doorway(data::rom::RomAddress::new(0x83, pointer)).ok_or_else(bad)?,
         ),
     };
-    Ok(Placement {
-        room,
+    Ok((
+        Placement {
+            room,
+            camera: [camera_x, camera_y],
+            samus: [samus_x, samus_y],
+        },
         door,
-        camera: [camera_x, camera_y],
-        samus: [samus_x, samus_y],
-    })
+    ))
 }
 
-pub(super) fn placement_words(place: Placement) -> Result<[u16; 6], Outcome> {
+pub(super) fn placement_words(
+    place: Placement,
+    door: Option<data::id::DoorwayId>,
+) -> Result<[u16; 6], Outcome> {
     let bad = || data_failure(None, "departure room ID");
     let room = import::world::key(place.room)
         .and_then(data::room::RoomKey::room_pointer)
         .ok_or_else(bad)?;
-    let door = match place.door {
+    let door = match door {
         None => 0,
         Some(door) => import::world::doorway_pointer(door).ok_or_else(bad)?,
     };
@@ -221,6 +229,7 @@ fn carry_flight(
     let current_area = Area::try_from(byte(&last, 0x079f)?)
         .map_err(|_| data_failure(Some(departure), "landing departure area"))?;
     let publication = crate::ppu::registers(&last.ppu);
+    let (placement, entry_door) = placement(&last)?;
     let run = Run {
         flow: state.flow,
         random: random.number.0,
@@ -228,7 +237,8 @@ fn carry_flight(
         energy: [state.health.0.energy.whole.get(), state.maximum],
         affine: words(&last, AFFINE)?,
         previous_entrance: word(&last, 0x078b)?,
-        placement: placement(&last)?,
+        placement,
+        entry_door,
         loader: State::new(
             current_area,
             AreaMaps {
@@ -539,7 +549,7 @@ pub(super) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
                 entrance,
             ]
             .into_iter()
-            .chain(placement_words(place)?)
+            .chain(placement_words(place, run.entry_door)?)
             .chain(run.affine),
         ),
         values("landing.map", map_bytes(&maps.active, &maps.crateria)),

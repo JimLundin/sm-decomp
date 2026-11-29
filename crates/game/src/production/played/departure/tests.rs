@@ -15,3 +15,11 @@ fn handoff_keeps_live_energy_and_the_rest_of_progress() {
     expected.inventory.held.0[Supply::Energy] = Wrapping(61);
     assert_eq!(room.departure_progress(), Remembered::from(&expected));
 }
+
+#[test]
+fn departure_state_shape_remains_pinned() {
+    assert_eq!(
+        canonical::model::pin_holds::<crate::production::played::departure::DeparturePin>(),
+        Ok(())
+    );
+}

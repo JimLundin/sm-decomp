@@ -93,7 +93,8 @@ pub(super) fn seed_state(
     let state = State::start(
         word(seed, FINISHED)?,
         super::health_tail::decode(&seed.wram, Some(seed.index))?,
-        word(seed, ENERGY_CAPACITY)?,
+        types::WholeEnergy::new(word(seed, ENERGY_CAPACITY)?)
+            .ok_or_else(|| data_failure(Some(seed.index), "flight seed energy capacity"))?,
         Colours {
             palette,
             effects: super::colour_effects::places(&seed.wram, &content)?,

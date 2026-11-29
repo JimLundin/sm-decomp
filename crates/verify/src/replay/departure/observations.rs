@@ -9,6 +9,7 @@ use crate::replay::{
     result::Outcome,
 };
 use data::assets::landing_site::Graphics;
+use data::id::DoorwayId;
 use game::exact::direct_dma::{PendingWrite, Transfer};
 use game::production::{
     Production,
@@ -22,6 +23,7 @@ use game::production::{
 };
 use game::state::video::{DmaChannel, Registers, VramWord};
 use oracle_record::FrameRecord;
+use types::departure::EntryDoor;
 
 fn bytes(field: &str, bytes: Vec<u8>) -> Observation {
     Observation {
@@ -37,6 +39,7 @@ fn words(field: &str, values: impl IntoIterator<Item = u16>) -> Observation {
 }
 fn room(
     mut room: Room,
+    door: Option<DoorwayId>,
     area: Area,
     maps: &AreaMaps,
     shadow: &ShadowTilemaps,
@@ -45,7 +48,7 @@ fn room(
     if entrance == Entrance::LandingSite {
         room.station = 0x12;
     }
-    let mut data: Vec<_> = landing_site::placement_words(room.placement)?
+    let mut data: Vec<_> = landing_site::placement_words(room.placement, door)?
         .into_iter()
         .chain([room.station])
         .flat_map(u16::to_le_bytes)
@@ -176,7 +179,7 @@ pub(super) fn native(
     cut: u64,
 ) -> Result<ExpectedCut, Outcome> {
     let w = |at| word(record, at);
-    let (placement, area, maps, shadow) = joined::carry::room(record)?;
+    let (placement, door, area, maps, shadow) = joined::carry::room(record)?;
     let loading = w(0x0998)? == 6;
     // The receiving loader installs mode 1 in the physical PPU before its sprite DMA.
     let receiving = loading && previous.ppu.bgmode & 7 != 1 && record.ppu.bgmode & 7 == 1;
@@ -204,7 +207,7 @@ pub(super) fn native(
         bytes("health", canonical::to_bytes(&health)),
         words("random", [w(0x05e5)?]),
         bytes("progress", canonical::to_bytes(&remembered)),
-        room(placement, area, &maps, &shadow, Entrance::Carried)?,
+        room(placement, door, area, &maps, &shadow, Entrance::Carried)?,
     ];
     let mut outputs = Vec::new();
     let transfer = if receiving {
@@ -297,6 +300,10 @@ pub(in crate::replay) fn actual(
         bytes("progress", canonical::to_bytes(&carry.progress)),
         room(
             carry.room.clone(),
+            match run.departure.0.entry_door {
+                EntryDoor::Entered(door) => Some(DoorwayId(door.0)),
+                EntryDoor::NoDoor => None,
+            },
             carry.landing.area(),
             &carry
                 .landing

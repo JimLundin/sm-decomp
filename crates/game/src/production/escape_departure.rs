@@ -28,6 +28,8 @@ pub struct Shaft {
     pub blackout: blackout::State,
     /// Room placement retained until the loader opens its destination.
     pub room: departure::Room,
+    /// The door she entered the room through, which the departure keeps from the dispatch.
+    pub entry_door: Option<data::id::DoorwayId>,
     /// Active and saved maps and shadow tilemaps retained for the landing.
     pub landing: landing_site::State,
     /// Inventory and explored progress retained for the flight.
@@ -171,11 +173,13 @@ impl Shaft {
             publication: video.committed,
             video: *video,
             random: self.blackout.owners.0.random.number.0,
-            work_ready: true,
         };
         Ok(Cinematics {
             run: departure::Run {
                 scene: departure::Scene::Station(Box::new(station)),
+                departure: Model(types::departure::DepartureState::dispatched(
+                    departure::entry_door(self.entry_door),
+                )),
                 carry,
             },
             files: Model(Box::new(self.blackout.owners.0.files.clone())),
