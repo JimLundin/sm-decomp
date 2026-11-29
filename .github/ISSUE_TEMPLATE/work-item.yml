@@ -1,19 +1,11 @@
 name: Bounded work item
 description: A concrete outcome with dependencies and evidence of completion.
-labels: ["type:work", "status:backlog"]
 body:
   - type: textarea
     id: outcome
     attributes:
       label: Outcome and scope
       description: What becomes possible, what is the current boundary, and what is outside this item?
-    validations:
-      required: true
-  - type: input
-    id: parent
-    attributes:
-      label: Parent milestone or maintenance issue
-      description: Link the issue this outcome supports.
     validations:
       required: true
   - type: textarea
@@ -26,8 +18,8 @@ body:
   - type: textarea
     id: dependencies
     attributes:
-      label: Dependencies and unblock conditions
-      description: Link each prerequisite and name the input it supplies, or state that none are known.
+      label: Dependencies
+      description: Name the input each blocker supplies, or state that none are known.
     validations:
       required: true
   - type: textarea

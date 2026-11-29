@@ -54,7 +54,7 @@ the root briefs the rest.
 | integrator | wires the model into the engine, wires its indexed replay witnesses, deletes the old code | [integrator](../../.agents/skills/integrator/SKILL.md) |
 | engineer | changes tools, CI or docs outside a round, maintains the implementer's development environment, or reviews an assigned architecture question | [engineering task routes](../../AGENTS.md#start-by-task) |
 
-**Groups** (Jim, 2026-11-29). An umbrella's rounds that share files or depend on each other form
+**Groups** (Jim, 2026-11-29). A Feature's rounds that share files or depend on each other form
 a group. Rounds in different groups touch disjoint files, apart from the shared registries the
 group plan names with their single writer per landing. Inside a group the rounds are one stack
 of lane branches, each on the one below, so a shared file changes once per step. When a step
@@ -264,12 +264,12 @@ when it starts, and reports its result when it ends. Within that limit, the depe
 decide what may overlap.
 
 **A backlog item is always in flight** (Jim, 2026-11-24). Beside the rounds, at least one lane
-works a `status:backlog` work issue until none is left, and the items that shorten a round's
-cycle time go first: the time from an issue's opening to its landing, most of which is fix loops
-after reviews and waiting on a shared file, not CI. A standing backlog lane on workflow cleanup
-and landing time runs beside the rounds at all times (Jim, 2026-11-25): it works one item at a
-time, each on its own branch, and the root starts its next item as soon as one lands. Each item
-lands with independent review, like other work.
+works a backlog issue, one with no type, until none is left, and the items that shorten a
+round's cycle time go first: the time from an issue's opening to its landing, most of which is
+fix loops after reviews and waiting on a shared file, not CI. A standing backlog lane on
+workflow cleanup and landing time runs beside the rounds at all times (Jim, 2026-11-25): it works
+one item at a time, each on its own branch, and the root starts its next item as soon as one
+lands. Each item lands with independent review, like other work.
 
 **Parallel lanes don't share files.** A rebase after main has moved costs a
 rebuild and a re-proof on this machine, which can wipe out the time running in parallel saved.
@@ -321,11 +321,12 @@ until that domain has landed, so the interface it reads is fixed.
 
 ## Work items
 
-The milestone issue is the umbrella for its measured goal and remaining dependency order.
-Before starting a lane or round, the root creates or selects a linked issue for one bounded
-outcome. Its title says what becomes possible, rather than naming only a domain, round number
-or role. A research or contract issue may finish with reviewed evidence; an implementation
-issue finishes with the resulting behavior and its proof. The issue states which kind it is.
+The milestone issue is a Feature for its measured goal, and its sub-issues are its work in
+dependency order. Before starting a lane or round, the root creates or selects an issue for one
+bounded outcome and sets its parent with `gh issue edit N --parent P`. Its title says what
+becomes possible, rather than naming only a domain, round number or role. A research or contract
+issue may finish with reviewed evidence; an implementation issue finishes with the resulting
+behavior and its proof. The issue body states which kind it is.
 
 Each work issue contains:
 
@@ -333,8 +334,8 @@ Each work issue contains:
 - **Owner and stage:** the responsible role, the active branch or PR when one exists, and the
   next action. At transfer the root updates these fields from the repository
   [handoff](../../.agents/skills/handoff/SKILL.md).
-- **Dependencies:** links to prerequisite issues and the specific input or decision each must
-  supply. A missing contract becomes a linked issue before the lane broadens its scope.
+- **Dependencies:** the specific input or decision each blocker must supply. A missing contract
+  becomes a blocking issue before the lane broadens its scope.
 - **Done when:** observable acceptance conditions and the required checks. State the expected
   change in the relevant boundary or comparison; if the work supplies a prerequisite without
   increasing played frames, say so.
@@ -342,21 +343,26 @@ Each work issue contains:
   test/CI receipts, and actual versus intended results, including unchanged figures. For a
   delivered feature, link its [feature architecture review](#feature-architecture-review).
 
-Open work uses one current-state label: `status:backlog` for work awaiting scope or priority,
-`status:ready` when its prerequisites and acceptance conditions are clear, `status:in-progress`
-while an owner works on it, `status:blocked` with the exact blocker and unblock condition, or
-`status:in-review` while its result awaits required review, CI or landing. Issue bodies carry
-the detail; labels do not replace it. Update at ownership, scope or state changes rather than
-posting each tool action. Close completed issues only when their acceptance evidence holds;
-remove their open-state label. Close superseded work as not planned with a replacement link,
-not as a completed outcome.
+The issue type is its kind: Task for a work issue, Feature for a milestone or umbrella whose work
+is its sub-issues, and Bug for a defect. An issue awaiting scope or priority has no type, and
+`gh issue list --search no:type` lists them. Setting its type marks it scoped and ready, with
+`gh issue edit N --type Task`. GitHub shows the rest of its state:
 
-The milestone issue links the child issues in dependency order and distinguishes completed
-prerequisites, active work, ready work and blockers. Native sub-issue links may supplement the
-written dependency list. Keep the milestone's actual played-frame and stream figures visible:
-the fraction of closed issues is not the fraction of the game reproduced. Session issues
-select work IDs, record owner/stage and intended outcomes, and link the final results. A
-missed outcome names its cause and next work item; it does not silently reset the same goal.
+- **Blocked:** each prerequisite is a blocked-by link, set with `gh issue edit N --add-blocked-by M`
+  or the issue's URL in another repository. GitHub shows the issue as blocked while any is open.
+- **In progress:** the issue is assigned to its owner. Agents act as Jim's account and assign
+  with `gh issue edit N --add-assignee @me`.
+- **In review:** an open PR whose body says `Closes #N`, which GitHub links on the issue.
+- **Done:** that PR's merge closes the issue. Close one by hand only when its acceptance evidence
+  holds, with `gh issue close N --comment EVIDENCE`. Close superseded work as not planned with a
+  link to its replacement: `gh issue close N --reason "not planned" --comment "Replaced by #M"`.
+
+Update the body at ownership, scope or state changes rather than posting each tool action.
+
+Keep the milestone's actual played-frame and stream figures visible: the fraction of closed
+issues is not the fraction of the game reproduced. Session issues select work IDs, record
+owner/stage and intended outcomes, and link the final results. A missed outcome names its cause
+and next work item; it does not silently reset the same goal.
 
 ## Feature architecture review
 
