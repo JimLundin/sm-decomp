@@ -1098,11 +1098,11 @@ frames). `Hurt` is asked at 610, 706, 802, 898 and 994, the frame after each hit
 ### The energy her drawing keeps: records and reference model
 
 Records (lean cache): R-drawn-intro `any-intro-0568` cuts 0-1; R-drawn-ceres `any-ceres-arrival`
-cuts 2-3 (cinematic function `$C100` cleared, `0A10` 104h → 0, `0AAA` 2 → 0, `0A12` 99 both); R-drawn-landing
-`any-zebes-arrival` cuts 0-1 (game state 6, `0A12` 24 → 99, `09C2` 99 both); R-drawn-undrawn
-`chain-any-0011-DF45` cuts 2122-2123 (game state 22h → 6, `09C2` 24 → 99, `0A12` 24 both, the
-refill's frame, samus-health's R-flight-refills); R-drawn-hit `chain-any-0006-E0B5` cuts 608-609
-(`09C2` 99 → 84, `0A12` 99 → 84, `0A48` 0 → 2).
+cuts 2-3 (cinematic function `$C100` cleared, `0A10` 104h → 0, `0AAA` 2 → 0, `0A12` 99 both);
+R-drawn-landing `any-zebes-arrival` cuts 0-1 (game state 6, `0A12` 24 → 99, `09C2` 99 both);
+R-drawn-undrawn `chain-any-0011-DF45` cuts 2122-2123 (game state 22h → 6, `09C2` 24 → 99, `0A12` 24
+both, the refill's frame, samus-health's R-flight-refills); R-drawn-hit `chain-any-0006-E0B5` cuts
+608-609 (`09C2` 99 → 84, `0A12` 99 → 84, `0A48` 0 → 2).
 
 Harness note: compare `0A12` after each cut as the energy her drawing keeps, with the hurt count.
 The frame's parts come from the frame, not from `0A12`: an initialization at the three starts
@@ -1115,16 +1115,15 @@ drawing (`previous_energy_after`).
 Reference model: `$TEMP/collab/samus-appearance-1064/reference.py`, by part (movement, palette,
 drawing). It agrees with the 11 `[[drawn_energy]]` vectors (do-nothing 4/11) and, reading
 `energy_fell` as a fall from the kept energy, with the 14 `[[hurt_colours]]` frames' counts, rows
-and sounds (do-nothing 1/14), and with the 4 pulse-facts vectors (18/18, do-nothing 3/18,
-the two unrecognized frames counted as the State as it was); its initialization leaves the hurt count 0 and no
-puff, as the `[initialization]` table gives them. Per frame over `0A12`, the parts as the harness note
-gives them: 6,804 of 6,804 cuts over `any-intro-0568` (1,650), `any-ceres-arrival` (222),
+and sounds (do-nothing 1/14), and with the 4 pulse-facts vectors (18/18, do-nothing 3/18, the two
+unrecognized frames counted as the State as it was); its initialization leaves the hurt count 0 and
+no puff, as the `[initialization]` table gives them. Per frame over `0A12`, the parts as the harness
+note gives them: 6,804 of 6,804 cuts over `any-intro-0568` (1,650), `any-ceres-arrival` (222),
 `any-zebes-arrival` (231), `chain-any-0011-DF45` (2,123), `chain-any-0006-E0B5` (1,776) and
 `any-fly-to-ceres` (802); a do-nothing model agrees on 6,797, all but the intro's creation, the
-Landing Site's start and 0006's five hits. The records tell the kept energy from the frame
-before's only across an undrawn frame that changes her energy: R-drawn-landing's before side holds
-24 where the frame before (R-drawn-undrawn) left 99. C-drawn-rise constructs the frame that would
-read it.
+Landing Site's start and 0006's five hits. The records tell the kept energy from the frame before's
+only across an undrawn frame that changes her energy: R-drawn-landing's before side holds 24 where
+the frame before (R-drawn-undrawn) left 99. C-drawn-rise constructs the frame that would read it.
 
 ## The standing picture at the elevator
 

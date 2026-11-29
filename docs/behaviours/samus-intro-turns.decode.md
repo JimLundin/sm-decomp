@@ -61,12 +61,12 @@ recoil as the older pose. The clip's restart is samus-appearance's
 C-place-from-recoil.
 
 The creation's reference (`$TEMP/collab/samus-intro-turns-1064-ref/turns_reference.py`, log
-`reference-1064.log` beside it) plays every vector, 13 of 13. Over `any-intro-0568` cuts 1 to
-1,650 (movie 569 to 2,218) the model's previous centre, both remembered poses and radii agree
-on 1,650 of 1,650 cuts. A do-nothing model also agrees on 1,650, because the power-on State
-before the creation is zero as well. A model holding a fight's State agrees on 0. The
-constructed C-created-afresh separates making these values from keeping old ones. A model
-that keeps the old history and radius at the creation fails R-intro-created and
-C-created-afresh. A model that writes the intro's constants at the creation instead of
-copying it fails C-created-left (12 of 13). At `any-intro-2219:0` the older pose is still the creation's, which a model
-seeding the history with standing left would miss.
+`reference-1064.log` beside it) plays every vector, 13 of 13. Over `any-intro-0568` cuts 1 to 1,650
+(movie 569 to 2,218) the model's previous centre, both remembered poses and radii agree on 1,650 of
+1,650 cuts. A do-nothing model also agrees on 1,650, because the power-on State before the creation
+is zero as well. A model holding a fight's State agrees on 0. The constructed C-created-afresh
+separates making these values from keeping old ones. A model that keeps the old history and radius
+at the creation fails R-intro-created and C-created-afresh. A model that writes the intro's
+constants at the creation instead of copying it fails C-created-left (12 of 13). At
+`any-intro-2219:0` the older pose is still the creation's, which a model seeding the history with
+standing left would miss.

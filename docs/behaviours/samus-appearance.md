@@ -970,14 +970,15 @@ own (the room's colour treatment, the water and lava levels and the colour effec
 (`WholeEnergy`, 0 to 32767): State, given and read back by a caller with the rest of appearance's
 State. The count is the "hit colour pulse" §11.2 reads: active while the count is above 0. The
 energy her drawing keeps is her energy as the last frame with her normal drawing (§1.3), or her
-initialization (§1.6), left it. Her hurt colours take three parts of the frame (§1.3): her
-movement starts the count at a push; the palette opportunity pulses her colours by the count and
-moves it on; her normal drawing, at the frame's end after Health, judges a fall and then keeps
-her energy. Her energy fell this frame when her energy as the frame leaves Health is below the
-kept energy as her normal drawing finds it (after her initialization, on a frame that has one).
-A frame without the palette opportunity holds the count and her colours; a frame without her
-normal drawing (the flight's refill, say) judges no fall and keeps the energy as it was, so a
-fall is judged against the last frame she was drawn on, not against the frame before. Health doesn't own it ([samus-health](samus-health.md)).
+initialization (§1.6), left it. Her hurt colours take three parts of the frame (§1.3): her movement
+starts the count at a push; the palette opportunity pulses her colours by the count and moves it on;
+her normal drawing, at the frame's end after Health, judges a fall and then keeps her energy. Her
+energy fell this frame when her energy as the frame leaves Health is below the kept energy as her
+normal drawing finds it (after her initialization, on a frame that has one). A frame without the
+palette opportunity holds the count and her colours; a frame without her normal drawing (the
+flight's refill, say) judges no fall and keeps the energy as it was, so a fall is judged against the
+last frame she was drawn on, not against the frame before. Health doesn't own it
+([samus-health](samus-health.md)).
 
 | Quantity | Units | Why the player can tell | Read by |
 | --- | --- | --- | --- |
@@ -993,14 +994,15 @@ fall is judged against the last frame she was drawn on, not against the frame be
 - switch: none.
 - Her movement: a push started this frame → the count is 1 [RH1, C-hurt-pushed-again,
   R-drawn-hit]
-- The palette opportunity, then: the count above 0 → by the count: 1, 3 or 5 → her row of the current colours takes her
-  hurt colours; 2, 4 or 6 → it takes her suit's colours (the frame's suit selection), or, with a
-  cinematic active, the cinematic's grey colours; 7 or more → it is left as it is. The target
-  colours are left as they are [RH1, RH2, RH3, RH6, RH7, RH8, C-hurt-cinematic]
+- The palette opportunity, then: the count above 0 → by the count: 1, 3 or 5 → her row of the
+  current colours takes her hurt colours; 2, 4 or 6 → it takes her suit's colours (the frame's suit
+  selection), or, with a cinematic active, the cinematic's grey colours; 7 or more → it is left as
+  it is. The target colours are left as they are [RH1, RH2, RH3, RH6, RH7, RH8, C-hurt-cinematic]
 - The count 2, with no cinematic active → ask for `Hurt` [RH2, C-hurt-cinematic]
-- Then the count goes up by 1 [RH1, RH2, C-hurt-fall-mid-pulse]; reaching 40, the grapple dormant, spinning (her pose after a spin
-  or a wall jump) → ask for her spin's sound again (`PlainSpin`, `SpaceJump` or `ScrewAttack`, as
-  `SpinStarts` chooses it); reaching 60 → the count is 0 [RH4, C-hurt-spin-again, RH5]
+- Then the count goes up by 1 [RH1, RH2, C-hurt-fall-mid-pulse]; reaching 40, the grapple dormant,
+  spinning (her pose after a spin or a wall jump) → ask for her spin's sound again (`PlainSpin`,
+  `SpaceJump` or `ScrewAttack`, as `SpinStarts` chooses it); reaching 60 → the count is 0 [RH4,
+  C-hurt-spin-again, RH5]
 - The count 0 → the palette opportunity changes nothing [C-hurt-idle, C-hurt-fall-only]
 - The pulse reads only its own facts (above): a palette opportunity with its other facts
   unreadable pulses as any other [C-hurt-pulse-reset-unreadable], as does one with the suit

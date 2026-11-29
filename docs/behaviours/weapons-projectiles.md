@@ -62,14 +62,13 @@ signed comparisons below define unusual values too.
 | remaining hold | `FrameWord`, updates | `BeamPictures`; output |
 | visible picture and trail appearance | optional `PictureId`, optional `TrailAppearanceId` | `BeamTrail`, `BeamVisibility`; drawing output |
 
-Position, speed, radius, damage, cooldown and holds are copied quantities because each affects
-later motion, contact, firing or drawing. A free slot has no body: removal clears all body
-quantities and leaves zero retained fractions. R1's room/elevator reset clears slots, trails,
-count and cooldown and leaves no exhaust puff, but preserves each slot's fractions; the caller supplies these reset
+Position, speed, radius, damage, cooldown and holds are copied quantities because each affects later
+motion, contact, firing or drawing. A free slot has no body: removal clears all body quantities and
+leaves zero retained fractions. R1's room/elevator reset clears slots, trails, count and cooldown
+and leaves no exhaust puff, but preserves each slot's fractions; the caller supplies these reset
 fractions when replacing State. They matter to the initial leftward muzzle probe. A newly created
-Samus differs from that reset only in her fractions, which are zero
-([NewlyCreated](#newlycreated)). A free slot's discarded hold is not State; it has no reader
-before a spawn replaces it.
+Samus differs from that reset only in her fractions, which are zero ([NewlyCreated](#newlycreated)).
+A free slot's discarded hold is not State; it has no reader before a spawn replaces it.
 
 ### NewlyCreated
 - kind: Mechanic
