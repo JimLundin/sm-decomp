@@ -1,14 +1,18 @@
 //! Tilemap collision (`BlocksStopFlush`, `SolidEnemies`, `SlopesCarry`, `TouchedCells`,
-//! `OtherBlockKinds`): one axis at a time, against the room's grid of 16 px cells and the solid
-//! enemies' boxes. The world is data; each move asks what is at her leading edge, and reports
-//! the cells it reaches. Pixels are `Px`, whose arithmetic wraps mod 2^16 as positions do. A
-//! frame's moves share their room, rules and cells in `Tick`, whose collision methods these are.
+//! `OtherBlockKinds`, `HerMotionAsksSpans`, `TheRoomRefuses`): one axis at a time, against the
+//! room's grid of 16 px cells and the solid enemies' boxes. The world is data; each move asks the
+//! room about the span of her leading edge's line, reads its answers in order, and reports the
+//! cells it reaches; a refused question refuses the frame. Pixels are `Px`, whose arithmetic
+//! wraps mod 2^16 as positions do. A frame's moves share their room, rules and cells in `Tick`,
+//! whose collision methods these are.
 
+use crate::refused::{Asked, Question, Refused};
 use crate::tick::Tick;
 use core::num::Wrapping;
 use types::{
-    Block, Cell, Fixed, Heading, Hitbox, Pair, Parity, Parts, Position, Px, Radius, Slope,
-    SlopeFaces, Touch, TravelDistance, Way, ZERO, fixed, px,
+    Block, Cell, Fixed, GridCell, Heading, Hitbox, Pair, Parity, Parts, Position, Px, Radius,
+    Slope, SlopeFaces, Span, SpanLength, SpanWay, Touch, TravelDistance, Way, World, ZERO, fixed,
+    px,
 };
 
 /// `BlocksStopFlush`: one pixel.
@@ -19,8 +23,13 @@ const NONE: Px = Wrapping(0);
 const CELL_BITS: u32 = 4;
 /// `BlocksStopFlush`: a pixel's place within its cell, `p & IN_CELL`, and a cell's last row.
 const IN_CELL: Px = Wrapping(15);
+/// `HerMotionAsksSpans`: a cell is 16 px, the step from one cell of a span to the next.
+const CELL: Px = Wrapping(16);
 /// `BlocksStopFlush`: a stepped block's quarter is 8 px: a pixel's quarter is `p >> 3`.
 const QUARTER_BITS: u32 = 3;
+/// `BlocksStopFlush`: a quarter's place along an axis wraps as the pixels do: there are 8,192,
+/// `q & QUARTERS`.
+const QUARTERS: u16 = 8_191;
 /// `BlocksStopFlush`: the bit of a pixel that says which half of its cell it is in.
 const QUARTER: Px = Wrapping(8);
 /// `BlocksStopFlush`: a pixel's place within its quarter.
@@ -302,16 +311,25 @@ impl Axis {
 
     /// `BlocksStopFlush`: whether a stepped block, the `k`th cell across the move, stops it: a
     /// solid quarter in the half her leading edge reaches, among those her body overlaps across
-    /// it (the block's quarters across are `2k`, its near half, and `2k + 1`, its far half).
+    /// it (the block's quarters across are `2k`, its near half, and `2k + 1`, its far half),
+    /// counted across the room's edge as her span is (`HerMotionAsksSpans`).
     fn stepped(&self, [upper, lower]: [[bool; 2]; 2], k: u16) -> bool {
         let (lo, hi) = extent(self.across.pixel(), self.rc);
+        let first = lo.0 >> QUARTER_BITS;
+        let overlaps = |q: u16| {
+            q.wrapping_sub(first) & QUARTERS
+                <= (hi.0 >> QUARTER_BITS).wrapping_sub(first) & QUARTERS
+        };
         let half = self.lead() & QUARTER != NONE;
         let near = k << 1;
-        ((lo.0 >> QUARTER_BITS).max(near)..=(hi.0 >> QUARTER_BITS).min(near | 1)).any(|q| {
-            let at = Pair::from_along(self.heading, half, q & 1 != 0);
-            let [l, r] = if at.y { lower } else { upper };
-            if at.x { r } else { l }
-        })
+        [near, near | 1]
+            .into_iter()
+            .filter(|&q| overlaps(q))
+            .any(|q| {
+                let at = Pair::from_along(self.heading, half, q & 1 != 0);
+                let [l, r] = if at.y { lower } else { upper };
+                if at.x { r } else { l }
+            })
     }
 
     /// `SlopesCarry`: a sloped surface stops a vertical move only in the block at her centre
@@ -337,75 +355,150 @@ impl Axis {
     }
 }
 
-impl Tick<'_> {
-    /// `OtherBlockKinds`: a cell's kind and the cell it is reported as. One that stands for
-    /// another is that cell's kind, the chain followed to its end, one cell after another; one
-    /// that names nothing is air. A chain that loops never ends: the world's to refuse
-    /// (`World::block`).
-    fn resolve(&self, cell: Cell) -> (Block, Cell) {
-        let mut at = cell;
-        let mut block = self.world.block(at);
-        while let Block::StandsFor(names) = block {
-            let Some(next) = names else {
-                return (Block::Air, at);
-            };
-            at = next;
-            block = self.world.block(at);
-        }
-        (block, at)
+/// `HerMotionAsksSpans`: the line a move or a look tests, and the span it asks: the cells of
+/// her leading edge's line at the target, in every cell her body spans across the move where
+/// she stands before it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Line {
+    /// The span asked.
+    span: Span,
+    /// The way the move goes.
+    heading: Heading,
+    /// Her leading edge at the target, along the move.
+    lead: Px,
+    /// The pixel across the move in the span's first cell.
+    from: Px,
+    /// The pixels across the move from one cell of the span to the next.
+    step: Px,
+}
+
+impl Line {
+    /// `HerMotionAsksSpans`: the span's cells in its order, each with its column or row across
+    /// the move.
+    fn cells(self) -> impl Iterator<Item = (u16, GridCell)> {
+        (0..self.span.length.get())
+            .scan(self.from, move |across, _| {
+                let here = *across;
+                *across += self.step;
+                Some(here)
+            })
+            .map(move |across| {
+                let at = Pair::from_along(self.heading, self.lead, across);
+                (cell(across), GridCell::holding(at))
+            })
+    }
+}
+
+/// `TheRoomRefuses`: the refusal of the cell `cell` of the span `span`, for the room's reason.
+fn refusing<R>(span: Span, cell: GridCell) -> impl FnOnce(R) -> Refused<R> {
+    move |reason| Refused {
+        question: Question::Span { span, cell },
+        reason,
+    }
+}
+
+impl<W: World> Tick<'_, W> {
+    /// `HerMotionAsksSpans`: what her motion meets at the one cell `cell`, asked as a span of 1
+    /// cell, way `Right`.
+    fn ask_one(&self, cell: GridCell) -> Asked<Block, W> {
+        let span = Span::one(cell);
+        (self.world.span(span))().map_err(refusing(span, cell))
     }
 
-    /// `TouchedCells`, `BlocksStopFlush`: the cells of her leading edge's line at a move's
-    /// target, in every cell her body spans across it, each with its place across the move: left
-    /// to right or top row first, right to left on an `Odd` frame's vertical move.
-    fn line(&self, a: &Axis) -> Vec<(u16, Cell)> {
-        let ((lo, hi), lead) = (extent(a.across.pixel(), a.rc), cell(a.lead()));
-        let mut line: Vec<u16> = (cell(lo)..=cell(hi)).collect();
-        if a.heading.vertical() && self.frame.parity == Parity::Odd {
-            line.reverse();
+    /// `OtherBlockKinds`, `HerMotionAsksSpans`: the answer `block` at `cell`, and the cell it is
+    /// reported as. A stand-in is followed to the cell it names, each asked as a span of 1 cell,
+    /// along the chain to a cell of another kind; one that names nothing is air. A chain that
+    /// loops never ends: the world's to refuse (`Block::StandsFor`).
+    fn follow(&self, block: Block, cell: GridCell) -> Asked<(Block, GridCell), W> {
+        let (mut block, mut at) = (block, cell);
+        while let Block::StandsFor(names) = block {
+            let Some(next) = names else {
+                return Ok((Block::Air, at));
+            };
+            at = next;
+            block = self.ask_one(at)?;
         }
-        line.into_iter()
-            .map(|k| (k, Pair::from_along(a.heading, lead, k)))
-            .collect()
+        Ok((block, at))
+    }
+
+    /// `HerMotionAsksSpans`: the one cell `cell` asked, as its stand-in leads.
+    fn resolve(&self, cell: GridCell) -> Asked<(Block, GridCell), W> {
+        self.follow(self.ask_one(cell)?, cell)
+    }
+
+    /// `OtherBlockKinds`, `TheRoomRefuses`: whether a cell answered per touch lets her through
+    /// on `touch`, as the room answers it.
+    fn touch(&self, touch: Touch) -> Asked<bool, W> {
+        self.world
+            .lets_through(touch.cell, touch.way)
+            .map_err(|reason| Refused {
+                question: Question::Touch(touch),
+                reason,
+            })
+    }
+
+    /// `HerMotionAsksSpans`, `TouchedCells`, `BlocksStopFlush`: the line of a move along `a`. A
+    /// horizontal move's span is down the column of her leading edge, from her top edge's row;
+    /// a vertical move's is along the row of her leading edge, rightward from her left edge's
+    /// column, or leftward from her right edge's on an `Odd` frame. Its length runs from edge to
+    /// edge of her body across the move.
+    fn line(&self, a: &Axis) -> Line {
+        let (lo, hi) = extent(a.across.pixel(), a.rc);
+        let odd = self.frame.parity == Parity::Odd;
+        let (way, from, step) = match (a.heading.vertical(), odd) {
+            (false, _) => (SpanWay::Down, lo, CELL),
+            (true, false) => (SpanWay::Right, lo, CELL),
+            (true, true) => (SpanWay::Left, hi, -CELL),
+        };
+        let lead = a.lead();
+        Line {
+            span: Span {
+                first: GridCell::holding(Pair::from_along(a.heading, lead, from)),
+                way,
+                length: SpanLength::across(lo, hi),
+            },
+            heading: a.heading,
+            lead,
+            from,
+            step,
+        }
     }
 
     /// `SlopesCarry`, the one helper for a seat's lift and push: at her centre column and her
-    /// edge heading `h` (her bottom edge for a floor, her top edge for a ceiling), how many rows
-    /// past the air row next to its surface that edge is, where the cell is a sloped surface
-    /// facing that way and the edge is on that air row or past it.
-    fn sloped(&self, b: Bounds, h: Heading) -> Option<Px> {
+    /// edge heading `h` (her bottom edge for a floor, her top edge for a ceiling), asked as a
+    /// span of 1 cell, how many rows past the air row next to its surface that edge is, where
+    /// the cell is a sloped surface facing that way and the edge is on that air row or past it.
+    fn sloped(&self, b: Bounds, h: Heading) -> Asked<Option<Px>, W> {
         let at = Pair {
             x: b.at.x.pixel(),
             y: edge(b.at.y.pixel(), b.r.y, h),
         };
-        let (Block::Slope(surface), _) = self.resolve(Pair {
-            x: cell(at.x),
-            y: cell(at.y),
-        }) else {
-            return None;
+        let (Block::Slope(surface), _) = self.resolve(GridCell::holding(at))? else {
+            return Ok(None);
         };
-        past(surface, h, at)
+        Ok(past(surface, h, at))
     }
 
-    /// `TouchedCells`: the cells she is inside, from her box at the frame's start: her centre
-    /// column at her bottom edge's row; at her centre's row, when it differs; at her top edge's
-    /// row, when it differs from her bottom edge's and the three rows' numbers combined by
-    /// exclusive-or are not 0. The exclusive-or is the spec's own test, not a test that the rows
-    /// differ: it is 0 for some three different rows (1, 2 and 3), which skips the top's cell;
-    /// and where her top and centre share a row it is her bottom's row, not 0 (but at row 0), so
-    /// that shared row's cell is reported twice.
-    pub fn inside(&self, b: Bounds) -> Vec<Cell> {
-        let (x, y) = (cell(b.at.x.pixel()), b.at.y.pixel());
+    /// `TouchedCells`, `HerMotionAsksSpans`: the cells she is inside, from her box at the
+    /// frame's start, each asked as a span of 1 cell and reported as the cell a stand-in names:
+    /// her centre column at her bottom edge's row; at her centre's row, when it differs; at her
+    /// top edge's row, when it differs from her bottom edge's and the three rows' numbers
+    /// combined by exclusive-or are not 0. The exclusive-or is the spec's own test, not a test
+    /// that the rows differ: it is 0 for some three different rows (1, 2 and 3), which skips the
+    /// top's cell; and where her top and centre share a row it is her bottom's row, not 0 (but at
+    /// row 0), so that shared row's cell is reported twice.
+    pub fn inside(&self, b: Bounds) -> Asked<Vec<Cell>, W> {
+        let (x, y) = (b.at.x.pixel(), b.at.y.pixel());
         let (top, bottom) = extent(y, b.r.y);
-        let [top, centre, bottom] = [top, y, bottom].map(cell);
+        let [top_row, centre_row, bottom_row] = [top, y, bottom].map(cell);
         let rows = [
             Some(bottom),
-            (centre != bottom).then_some(centre),
-            (top != bottom && bottom ^ centre ^ top != 0).then_some(top),
+            (centre_row != bottom_row).then_some(y),
+            (top_row != bottom_row && bottom_row ^ centre_row ^ top_row != 0).then_some(top),
         ];
         rows.into_iter()
             .flatten()
-            .map(|y| self.resolve(Pair { x, y }).1)
+            .map(|y| Ok(self.resolve(GridCell::holding(Pair { x, y }))?.1.into()))
             .collect()
     }
 
@@ -441,12 +534,12 @@ impl Tick<'_> {
     /// and an enemy that stops it leaves no shortening and no cells); blocks stop her only on a
     /// path free of solid enemies, a sloped floor's line found from the unshortened target. A
     /// move of exactly 0 meets a solid enemy she touches as any move does, and nothing else.
-    pub fn go(&mut self, a: Axis) -> Moved {
+    pub fn go(&mut self, a: Axis) -> Asked<Moved, W> {
         let enemy_stop = match a.probe {
             Probe::Blocks => None,
             Probe::Enemies | Probe::Walk | Probe::Move | Probe::NearWall => self.enemies(&a),
         };
-        enemy_stop.unwrap_or_else(|| self.terrain_move(a))
+        enemy_stop.map_or_else(|| self.terrain_move(a), Ok)
     }
 
     /// `GetawayTravels`: actors are checked along the stored side; terrain uses the signed
@@ -457,7 +550,7 @@ impl Tick<'_> {
         stored: Heading,
         actual: Heading,
         magnitude: Fixed,
-    ) -> Moved {
+    ) -> Asked<Moved, W> {
         let terrain = b.axis(actual, magnitude, Probe::Move);
         if stored == actual {
             return self.go(terrain);
@@ -468,43 +561,55 @@ impl Tick<'_> {
         // Use the gap and the contact's y write, but travel in the requested direction.
         let mut moved = terrain.put(enemy.gone, b.at.x.sub(), enemy.stop);
         moved.to.y = enemy.to.y;
-        moved
+        Ok(moved)
     }
 
-    fn terrain_move(&mut self, mut a: Axis) -> Moved {
+    /// `BlocksStopFlush`: a move along `a` clear of the solid enemies, which the blocks on its
+    /// leading edge's line stop, or which goes its whole way.
+    fn terrain_move(&mut self, mut a: Axis) -> Asked<Moved, W> {
         a.terrain_target = Some(a.to());
         let stopped = if a.probe == Probe::Enemies {
             None
         } else {
-            self.blocks(&mut a)
+            self.blocks(&mut a)?
         };
-        stopped.unwrap_or_else(|| {
+        Ok(stopped.unwrap_or_else(|| {
             let mut moved = a.put(a.ahead(a.to().pixel()), a.to().sub(), None);
             // `TravelledDistances`: unstopped, the move travels its whole limited and shortened
             // distance, whatever wrapping or alignment does to her position.
             moved.accepted = a.signed_travel(a.dist);
             moved
-        })
+        }))
     }
 
-    /// `BlocksStopFlush`: the cells of her leading edge's line at the target; the first that
-    /// stops her decides. `TouchedCells`: the cells it reaches, up to the one that stops it, with
-    /// the way it reached them. `OtherBlockKinds`: an answered cell is air on a touch its reaction
-    /// lets through. A move of exactly 0 reaches no cells, and blocks never stop it.
-    fn blocks(&mut self, a: &mut Axis) -> Option<Moved> {
+    /// `BlocksStopFlush`, `HerMotionAsksSpans`: the span of her leading edge's line at the
+    /// target, its answers read in order; the first cell that stops her decides, and the cells
+    /// after it are neither read nor reached. `TouchedCells`: the cells it reaches, up to the one
+    /// that stops it, with the way it reached them. `OtherBlockKinds`: an answered cell is air on
+    /// a touch its reaction lets through. `TheRoomRefuses`: a refused cell she reads, or a
+    /// refused touch, refuses the frame. A move of exactly 0 asks no span, and blocks never stop
+    /// it.
+    fn blocks(&mut self, a: &mut Axis) -> Asked<Option<Moved>, W> {
         if a.dist == ZERO {
-            return None;
+            return Ok(None);
         }
-        self.line(a).into_iter().find_map(|(k, at)| {
-            let (block, at) = self.resolve(at);
-            self.reached.push(Touch {
-                cell: at,
+        let (line, world) = (self.line(a), self.world);
+        let mut answers = world.span(line.span);
+        for (k, cell) in line.cells() {
+            let answer = answers().map_err(refusing(line.span, cell))?;
+            let (block, at) = self.follow(answer, cell)?;
+            let touch = Touch {
+                cell: at.into(),
                 way: a.way,
-            });
+            };
+            self.reached.push(touch);
             Self::shorten(a, block);
-            let through = matches!(block, Block::Answered) && self.world.lets_through(at, a.way);
-            a.stop(block, k).filter(|_| !through)
-        })
+            let through = matches!(block, Block::Answered) && self.touch(touch)?;
+            if let Some(stop) = a.stop(block, k).filter(|_| !through) {
+                return Ok(Some(stop));
+            }
+        }
+        Ok(None)
     }
 
     /// `BlocksStopFlush`: a horizontal move or test of `dist` heading `heading` from box `b`,
@@ -515,7 +620,7 @@ impl Tick<'_> {
         heading: Heading,
         dist: Fixed,
         probe: Probe,
-    ) -> Moved {
+    ) -> Asked<Moved, W> {
         let limit = fixed(self.rules.move_limit, dist.sub());
         self.go(b.axis(heading, dist.min(limit), probe))
     }
@@ -523,13 +628,13 @@ impl Tick<'_> {
     /// A vertical move or look by the signed distance `by` from box `b`. `PoseFitAfterMoves`: a
     /// block look of the long look's length or more is stopped by whatever a look of that
     /// length would stop, with the room that look found; only where nothing stops it is it the
-    /// look of its own distance, whose cells then follow the long look's.
-    pub(crate) fn up_or_down(&mut self, b: Bounds, by: Fixed, probe: Probe) -> Moved {
+    /// look of its own distance, whose span then follows the long look's.
+    pub(crate) fn up_or_down(&mut self, b: Bounds, by: Fixed, probe: Probe) -> Asked<Moved, W> {
         let (heading, dist, long) = (vertical_heading(by), by.size(), self.rules.long_look);
         if probe == Probe::Blocks && dist >= long {
-            let first = self.go(b.axis(heading, long, probe));
+            let first = self.go(b.axis(heading, long, probe))?;
             if first.stop.is_some() {
-                return first;
+                return Ok(first);
             }
         }
         self.go(b.axis(heading, dist, probe))
@@ -541,9 +646,9 @@ impl Tick<'_> {
     /// the last air row; a sloped ceiling with her top edge in its solid part or on the first
     /// air row under it pushes her down to that row, 0 px included. Returns the signed whole
     /// pixels it moves her, where it does: that seats her.
-    pub(crate) fn slope_check(&self, b: Bounds, h: Heading) -> Option<Px> {
+    pub(crate) fn slope_check(&self, b: Bounds, h: Heading) -> Asked<Option<Px>, W> {
         let floor = h == Heading::Down;
-        let past = self.sloped(b, h).filter(|p| !floor || *p != NONE)?;
-        Some(past * if floor { -ONE } else { ONE })
+        let past = self.sloped(b, h)?.filter(|p| !floor || *p != NONE);
+        Ok(past.map(|past| past * if floor { -ONE } else { ONE }))
     }
 }

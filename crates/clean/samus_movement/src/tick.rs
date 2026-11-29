@@ -49,23 +49,24 @@ pub struct Frame<'a> {
     pub cannon_heading: &'a dyn Fn(Pose) -> Option<types::FiringDirection>,
 }
 
-/// One frame's moves and looks: the frame they are made in, the room and rules they meet, and
-/// the cells they reach, in order (`TouchedCells`). §8's methods are in `collide`.
-pub struct Tick<'a> {
+/// One frame's moves and looks: the frame they are made in, the room `W` they ask and the
+/// rules they meet, and the cells they reach, in order (`TouchedCells`). §8's methods are in
+/// `collide`.
+pub struct Tick<'a, W> {
     /// What the frame brings from the player and the world.
     pub frame: &'a Frame<'a>,
-    /// The room her moves and looks meet.
-    pub world: &'a dyn World,
+    /// The room her moves and looks ask (`HerMotionAsksSpans`).
+    pub world: &'a W,
     /// The tuning parameters her motion reads.
     pub rules: &'a Rules,
     /// The cells her moves and looks reach, in order.
     pub reached: Vec<Touch>,
 }
 
-impl<'a> Tick<'a> {
+impl<'a, W: World> Tick<'a, W> {
     /// A frame that has reached no cells yet.
     #[must_use]
-    pub const fn new(frame: &'a Frame<'a>, world: &'a dyn World, rules: &'a Rules) -> Self {
+    pub const fn new(frame: &'a Frame<'a>, world: &'a W, rules: &'a Rules) -> Self {
         Self {
             frame,
             world,

@@ -10,7 +10,9 @@ use crate::rows::{Doing, Footing, Met};
 use crate::rules::{Bounce, Bounces, Rules};
 use crate::tick::Tick;
 use types::button::JUMP;
-use types::{Buttons, Fixed, FloorResponse, FloorResponseKind, Item, Parts, VerticalSpeed, ZERO};
+use types::{
+    Buttons, Fixed, FloorResponse, FloorResponseKind, Item, Parts, VerticalSpeed, World, ZERO,
+};
 
 /// Her vertical motion's phase.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
@@ -128,7 +130,7 @@ impl Vertical {
 
     /// `Jumping`: she starts rising at the jump speed, as her items and her dash (`dash`, as the
     /// frame's moves left it) make it (`Rules::rise_speed`).
-    pub(crate) fn jump(&mut self, dash: Fixed, t: &Tick) {
+    pub(crate) fn jump(&mut self, dash: Fixed, t: &Tick<impl World>) {
         self.rise(t.rules.rise_speed(t.rules.jump, &t.frame.items, dash));
     }
 
@@ -187,7 +189,7 @@ impl Vertical {
     /// `Jumping`: with space jump, pressing jump while falling in a spin with her fall speed in
     /// the window (read as 8.8) jumps again, rising that same frame; not in a moonfall
     /// (`Moonfall`). `dash`: hers after the frame's horizontal move.
-    pub(crate) fn space_jump(&mut self, doing: Doing, dash: Fixed, t: &Tick) {
+    pub(crate) fn space_jump(&mut self, doing: Doing, dash: Fixed, t: &Tick<impl World>) {
         let (r, f) = (t.rules, t.frame);
         if self.phase == Phase::Falling
             && doing == Doing::Spinning
@@ -201,7 +203,7 @@ impl Vertical {
 
     /// `Moonfall`: a spin she enters when a turn ends starts with no rise, her vertical speed 0
     /// and the moonfall begun; with jump just pressed it is a jump instead.
-    pub(crate) fn enter_spin_from_a_turn(&mut self, dash: Fixed, t: &Tick) {
+    pub(crate) fn enter_spin_from_a_turn(&mut self, dash: Fixed, t: &Tick<impl World>) {
         if t.frame.pressed.any(JUMP) {
             self.jump(dash, t);
         } else {
@@ -360,7 +362,7 @@ impl Vertical {
     /// the spring ball's hop rise as `Jumping` makes the wall-jump and jump speeds, with her
     /// `dash`; a bounce is a rise at the bounce speed less its own cut, with no share of the
     /// dash, and its bounces. A landing stands her on the ground and rests the ball's bounces.
-    pub(crate) fn meet(&mut self, contact: Contact, dash: Fixed, t: &Tick) {
+    pub(crate) fn meet(&mut self, contact: Contact, dash: Fixed, t: &Tick<impl World>) {
         let r = t.rules;
         match contact {
             Contact::WallKick => self.rise(r.rise_speed(r.wall_jump, &t.frame.items, dash)),

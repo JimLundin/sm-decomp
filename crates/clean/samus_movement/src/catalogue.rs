@@ -7,6 +7,8 @@ use types::{Checked, Kind, Switch};
 pub enum BehaviourId {
     /// A newly created Samus stands at rest where and as she is made (§1.5).
     NewlyCreated,
+    /// The intro stands her still facing left and keeps the rest of her State (§1.6).
+    TheIntroStandsHerLeft,
     /// What her sprite shows beyond her pose (§2).
     HowSheIsDrawn,
     /// How her horizontal speed builds, brakes and halts (§3).
@@ -74,6 +76,11 @@ pub enum BehaviourId {
     TouchedCells,
     /// How the remaining kinds of cell meet her motion (§8).
     OtherBlockKinds,
+    /// Her motion asks the room about spans of her body and reads each cell's answer in order
+    /// (§8).
+    HerMotionAsksSpans,
+    /// A question the room refuses refuses her frame, and nothing of her State changes (§8).
+    TheRoomRefuses,
     /// How the top speed is tested part by part (§9).
     WordwiseTopSpeed,
     /// The push time a hit gives, counting down at each frame's end (§12).
@@ -113,10 +120,17 @@ pub struct Behaviour {
 }
 
 /// The catalogue, in spec order.
-pub const CATALOGUE: [Behaviour; 44] = [
+pub const CATALOGUE: [Behaviour; 47] = [
     Behaviour {
         id: BehaviourId::NewlyCreated,
         summary: "a newly created Samus stands at rest where and as she is made, with nothing under way and nothing remembered.",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::TheIntroStandsHerLeft,
+        summary: "the intro stands her still, aimed forward, facing left, and keeps the rest of her State.",
         kind: Kind::Mechanic,
         switch: Switch::Fixed,
         checked: Checked::ByVectors,
@@ -348,6 +362,20 @@ pub const CATALOGUE: [Behaviour; 44] = [
     Behaviour {
         id: BehaviourId::OtherBlockKinds,
         summary: "how the remaining kinds of cell meet her motion.",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::HerMotionAsksSpans,
+        summary: "her motion asks the room about spans of her body, one for each line a move or a look tests, and reads each cell's answer in the span's order.",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::TheRoomRefuses,
+        summary: "when the room refuses a question her frame asks, the frame is refused and nothing of her State changes.",
         kind: Kind::Mechanic,
         switch: Switch::Fixed,
         checked: Checked::ByVectors,

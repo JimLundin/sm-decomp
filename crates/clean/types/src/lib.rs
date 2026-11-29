@@ -1040,6 +1040,169 @@ pub enum FrameEnd {
 /// A 16 px cell of the room: x its column, y its row.
 pub type Cell = Pair<u16>;
 
+/// `HerMotionAsksSpans`: a cell is 16 px, so a pixel's cell is `p >> CELL_BITS`.
+const CELL_BITS: u32 = 4;
+
+/// `HerMotionAsksSpans`: a pixel's place within its cell, `p & IN_CELL`.
+const IN_CELL: u16 = 15;
+
+/// `HerMotionAsksSpans`: the last cell along a side of the room's grid: a pixel position's cell is its pixel divided
+/// by 16, and a position is 0 to 65,535 px, so a cell is 0 to 4,095.
+const LAST_CELL: u16 = 4_095;
+
+/// `HerMotionAsksSpans`: the most cells a span holds: every cell along a side of the grid, 4,096.
+const MOST_CELLS: u16 = 4_096;
+
+/// Spec: `HerMotionAsksSpans`. A cell of the room's grid as her motion asks about it: its
+/// column `x` and its row `y`, each 0 to 4,095.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "Cell", into = "Cell")]
+pub struct GridCell {
+    /// Its column.
+    x: u16,
+    /// Its row.
+    y: u16,
+}
+
+impl GridCell {
+    /// The cell at column `x` and row `y`, if each is 0 to 4,095.
+    #[must_use]
+    pub const fn new(x: u16, y: u16) -> Option<Self> {
+        if x <= LAST_CELL && y <= LAST_CELL {
+            Some(Self { x, y })
+        } else {
+            None
+        }
+    }
+
+    /// Spec: `HerMotionAsksSpans`. The cell holding the pixel `at`: each part divided by 16.
+    #[must_use]
+    pub const fn holding(at: Pair<Px>) -> Self {
+        Self {
+            x: at.x.0 >> CELL_BITS,
+            y: at.y.0 >> CELL_BITS,
+        }
+    }
+
+    /// Its column, 0 to 4,095.
+    #[must_use]
+    pub const fn x(self) -> u16 {
+        self.x
+    }
+
+    /// Its row, 0 to 4,095.
+    #[must_use]
+    pub const fn y(self) -> u16 {
+        self.y
+    }
+}
+
+impl TryFrom<Cell> for GridCell {
+    type Error = &'static str;
+
+    fn try_from(cell: Cell) -> Result<Self, Self::Error> {
+        Self::new(cell.x, cell.y).ok_or("a cell's column and row are each 0 to 4,095")
+    }
+}
+
+impl From<GridCell> for Cell {
+    fn from(cell: GridCell) -> Self {
+        Self {
+            x: cell.x,
+            y: cell.y,
+        }
+    }
+}
+
+/// Spec: `HerMotionAsksSpans`. The way a span steps from its first cell. Listed alphabetically;
+/// the order means nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum SpanWay {
+    /// Down a column.
+    Down,
+    /// Leftward along a row.
+    Left,
+    /// Rightward along a row.
+    Right,
+}
+
+/// Spec: `HerMotionAsksSpans`. How many cells a span holds: 1 to 4,096.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "u16", into = "u16")]
+pub struct SpanLength(u16);
+
+impl SpanLength {
+    /// One cell: the span of a stand-in she follows, of a cell she is inside, and of a floor or
+    /// ceiling check after a horizontal move.
+    pub const ONE: Self = Self(1);
+
+    /// A span of `cells` cells, if it is 1 to 4,096.
+    #[must_use]
+    pub const fn new(cells: u16) -> Option<Self> {
+        if cells >= 1 && cells <= MOST_CELLS {
+            Some(Self(cells))
+        } else {
+            None
+        }
+    }
+
+    /// Spec: `HerMotionAsksSpans`. The span across her body from its near edge's pixel `near` to
+    /// its far edge's `far` (top to bottom, or left to right): `((far − 16 × (near div 16)) mod
+    /// 65,536) div 16 + 1` cells, so a body crossing the room's top or left edge spans the cells
+    /// the count reaches across it.
+    #[must_use]
+    pub const fn across(near: Px, far: Px) -> Self {
+        let cells = far.0.wrapping_sub(near.0 & !IN_CELL) >> CELL_BITS;
+        Self(cells.wrapping_add(1))
+    }
+
+    /// How many cells, 1 to 4,096.
+    #[must_use]
+    pub const fn get(self) -> u16 {
+        self.0
+    }
+}
+
+impl TryFrom<u16> for SpanLength {
+    type Error = &'static str;
+
+    fn try_from(cells: u16) -> Result<Self, Self::Error> {
+        Self::new(cells).ok_or("a span holds 1 to 4,096 cells")
+    }
+}
+
+impl From<SpanLength> for u16 {
+    fn from(length: SpanLength) -> Self {
+        length.get()
+    }
+}
+
+/// Spec: `HerMotionAsksSpans`. A span of her body her motion asks the room about.
+///
+/// Its first cell, the way it steps and how many cells it holds. The room answers its cells in
+/// its order, from the first (`World::span`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub struct Span {
+    /// Its first cell.
+    pub first: GridCell,
+    /// The way it steps from there.
+    pub way: SpanWay,
+    /// How many cells it holds.
+    pub length: SpanLength,
+}
+
+impl Span {
+    /// Spec: `HerMotionAsksSpans`. The span of the one cell `cell`, way `Right`.
+    #[must_use]
+    pub const fn one(cell: GridCell) -> Self {
+        Self {
+            first: cell,
+            way: SpanWay::Right,
+            length: SpanLength::ONE,
+        }
+    }
+}
+
 /// `TouchedCells`: the way a cell is reached: a move's direction, or a look (the near-wall test,
 /// pose fit's block looks, the shrink's look), which doesn't move her.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -1059,8 +1222,9 @@ pub struct Touch {
     pub way: Way,
 }
 
-/// The kind of a 16 px cell as it meets her motion. `OtherBlockKinds`: the world answers
-/// each kind of cell as one of these; what the kind then does is its own domain's.
+/// What her motion meets at one cell of a span (`HerMotionAsksSpans`, world-blocks' §1.4).
+/// `OtherBlockKinds`: the world answers each kind of cell as one of these; what the kind then
+/// does is its own domain's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Block {
     /// Air to her motion: air, a door to a room, air with spikes, air her shots or bombs act on,
@@ -1069,7 +1233,7 @@ pub enum Block {
     /// Solid to her motion: a solid block, a door that leads nowhere, spikes, a block her shots
     /// break or her grapple holds.
     Solid,
-    /// Solid or air, as its reaction answers this touch (`World::lets_through`): a block her
+    /// Solid or air, as its reaction answers each touch (`World::lets_through`): a block her
     /// bombs break, a reacting block.
     Answered,
     /// A sloped surface, with its shape.
@@ -1077,10 +1241,10 @@ pub enum Block {
     /// A stepped block: its 8 px quarters, upper row then lower, each left then right, `true`
     /// where solid.
     Stepped([[bool; 2]; 2]),
-    /// A cell that stands for the cell it names; one that names nothing is air. A chain of them
-    /// ends at a cell of another kind or one naming nothing: a world whose chain loops is the
-    /// caller's to refuse.
-    StandsFor(Option<Cell>),
+    /// A stand-in: a cell that stands for the cell it names; one that names nothing is air. A
+    /// chain of them ends at a cell of another kind or one naming nothing: a world whose chain
+    /// loops is the caller's to refuse.
+    StandsFor(Option<GridCell>),
 }
 
 /// `BlocksStopFlush`: the game's frame count's parity, alternating every frame.
@@ -1131,14 +1295,29 @@ pub struct Hitbox {
 }
 
 /// The room as Samus meets it.
+///
+/// It answers the spans of her body her motion asks (`HerMotionAsksSpans`) and the touches of cells answered per touch (`OtherBlockKinds`), each
+/// of which it may refuse (`TheRoomRefuses`), and gives the solid enemies (`SolidEnemies`).
 pub trait World {
-    /// The kind of a 16 px cell. Cells that stand for others never name each other in a loop.
-    fn block(&self, cell: Cell) -> Block;
-    /// `OtherBlockKinds`: whether an answered cell lets her through on this touch, a move's or a
-    /// look's; the answer may change from one touch to the next.
-    fn lets_through(&self, cell: Cell, way: Way) -> bool;
-    /// `SolidEnemies`: the solid enemies in supplied order. The first qualifying enemy in
-    /// this order decides a move or look; enemies she already overlaps are skipped.
+    /// Spec: `TheRoomRefuses`. Why the room refuses a cell or a touch, in the room's own terms:
+    /// a refused frame hands it back to the caller as the room gave it.
+    type Reason;
+    /// Spec: `HerMotionAsksSpans`. The room's answers to `span`, one cell at a time: each call
+    /// answers the span's next cell in its order, from its first, with what her motion meets
+    /// there, or refuses that cell with its reason. She reads at most the span's length and
+    /// stops at the cell that stops her, so a cell she doesn't read is never answered.
+    fn span(&self, span: Span) -> impl FnMut() -> Result<Block, Self::Reason>;
+    /// Spec: `OtherBlockKinds`. Whether a cell answered per touch lets her through on this
+    /// touch, a move's or a look's, or the touch refused with its reason; the answer may change
+    /// from one touch to the next.
+    ///
+    /// # Errors
+    ///
+    /// The room's reason, where it refuses the touch (`TheRoomRefuses`).
+    fn lets_through(&self, cell: Cell, way: Way) -> Result<bool, Self::Reason>;
+    /// Spec: `SolidEnemies`. The solid enemies in the room's order, never refused. The first
+    /// qualifying enemy in this order decides a move or look; enemies she already overlaps are
+    /// skipped.
     fn solid_enemies(&self) -> &[Hitbox];
 }
 

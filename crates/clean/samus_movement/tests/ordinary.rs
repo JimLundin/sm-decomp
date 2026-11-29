@@ -1,14 +1,15 @@
 //! A complete ordinary integration call with importer-owned validated content and caller memory,
 //! and the active frame that ends a passage (`Samus::react_after_draw`).
 #![cfg(test)]
+use core::convert::Infallible;
 use core::num::Wrapping;
 use samus_movement::{
     DrawnJumpHistory, Frame, FrameBefore, JumpButton, JumpHeld, Rules, Samus, TravelledDistances,
 };
 use serde::{Deserialize, Serialize};
 use types::{
-    Block, Buttons, Cell, FiringDirection, Hitbox, Pair, Parity, Pose, Radius, Set, Sprite, Way,
-    World, button,
+    Block, Buttons, Cell, FiringDirection, Hitbox, Pair, Parity, Pose, Radius, Set, Span, SpanWay,
+    Sprite, Way, World, button,
 };
 
 /// Importer owns relations and content availability; movement never validates them again.
@@ -34,12 +35,22 @@ impl Content {
         self.upright
     }
 }
+/// A room that answers every question: its reason for a refusal is one it never gives.
 impl World for Content {
-    fn block(&self, at: Cell) -> Block {
-        if at.y >= 12 { Block::Solid } else { Block::Air }
+    type Reason = Infallible;
+    fn span(&self, span: Span) -> impl FnMut() -> Result<Block, Infallible> {
+        // Rows from 12 down are solid; the span's cells are answered one at a time, in order.
+        let mut row = span.first.y();
+        move || {
+            let block = if row >= 12 { Block::Solid } else { Block::Air };
+            if span.way == SpanWay::Down {
+                row = row.wrapping_add(1);
+            }
+            Ok(block)
+        }
     }
-    fn lets_through(&self, _at: Cell, _way: Way) -> bool {
-        false
+    fn lets_through(&self, _at: Cell, _way: Way) -> Result<bool, Infallible> {
+        Ok(false)
     }
     fn solid_enemies(&self) -> &[Hitbox] {
         &self.eligible
@@ -91,7 +102,7 @@ fn complete_ordinary_call_and_publication_lifetimes() {
     let rules = Rules::default();
     let moves = caller.samus.moves(&frame, &content, &rules).unwrap();
     assert_eq!(moves.position_after_moves().x, Wrapping(0x002B_4000));
-    let outcome = caller.samus.react(moves, None);
+    let outcome = caller.samus.react(moves, None).unwrap();
     assert!(!outcome.push_started);
     // The whole frame's outputs come out of the two steps, not recovered from her final pose.
     caller.travels.travels = outcome.travelled;
@@ -197,7 +208,7 @@ fn first_ordinary_cut_after_the_getaway_releases() {
     samus.pose.action = Action::Running;
     samus.position.x = Wrapping(0x0026_4000);
     let moves = samus.moves(&frame, &content, &rules).unwrap();
-    let signal = samus.react(moves, None);
+    let signal = samus.react(moves, None).unwrap();
     let ordinary = samus;
     samus.request_getaway();
     assert_eq!(
@@ -249,7 +260,7 @@ fn first_ordinary_cut_after_the_getaway_releases() {
         ..frame
     };
     let moves = samus.moves(&frame, &wall, &rules).unwrap();
-    let ordinary = samus.react_after_draw(moves, None, JumpButton::Up);
+    let ordinary = samus.react_after_draw(moves, None, JumpButton::Up).unwrap();
     assert_eq!(samus.pose.action, Action::Landing(types::LandedFrom::Jump));
     assert_eq!(samus.jump_held.frames.0, 0);
     assert_eq!(samus.jump_held.before, FrameBefore::LandedOrEnded);
@@ -263,7 +274,7 @@ fn continue_after_restore(
     samus: &mut Samus,
     preceding: samus_movement::DirectionalTravels,
     frame: &Frame,
-    room: &dyn World,
+    room: &Content,
     rules: &Rules,
 ) -> samus_movement::Outcome {
     let saved = Checkpoint {
@@ -275,9 +286,9 @@ fn continue_after_restore(
     // Firing can read this interval before entering movement on the restored cut.
     assert_eq!(restored.travels.travels, preceding);
     let moves = restored.samus.moves(frame, room, rules).unwrap();
-    let resumed = restored.samus.react(moves, None);
+    let resumed = restored.samus.react(moves, None).unwrap();
     let moves = samus.moves(frame, room, rules).unwrap();
-    let uninterrupted = samus.react(moves, None);
+    let uninterrupted = samus.react(moves, None).unwrap();
     assert_eq!(restored.samus, *samus);
     assert_eq!(resumed, uninterrupted);
     uninterrupted
@@ -417,10 +428,10 @@ fn an_active_frame_after_a_passage_counts_against_the_last_draw() {
         };
         let mut drawn = standing(case.start);
         let moves = drawn.moves(&frame, &content, &rules).unwrap();
-        drawn.react_after_draw(moves, None, case.last_draw);
+        drawn.react_after_draw(moves, None, case.last_draw).unwrap();
         let mut ordinary = standing(case.start);
         let moves = ordinary.moves(&frame, &content, &rules).unwrap();
-        ordinary.react(moves, None);
+        ordinary.react(moves, None).unwrap();
         let name = case.name;
         assert_eq!(drawn.jump_held.frames.0, case.after_draw, "{name}");
         assert_eq!(ordinary.jump_held.frames.0, case.ordinary, "{name}");
@@ -464,7 +475,9 @@ fn a_passage_then_an_active_frame_keep_one_history() {
         cannon_heading: &headings,
     };
     let moves = samus.moves(&frame, &content, &rules).unwrap();
-    samus.react_after_draw(moves, None, history.last_draw);
+    samus
+        .react_after_draw(moves, None, history.last_draw)
+        .unwrap();
     assert_eq!(samus.jump_held.frames.0, 0);
     assert_eq!(samus.pose.action, types::Action::Still);
 }

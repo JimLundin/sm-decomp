@@ -11,11 +11,12 @@ use crate::getaway::{DeferredMotion, Getaway};
 use crate::jump_held::{FrameBefore, JumpButton};
 use crate::knockback::{Recoil, recoiling};
 use crate::moves::MovesMade;
+use crate::refused::{Refused, Unmoved};
 use crate::rows::{FORWARD, seen};
 use crate::rules::Rules;
 use crate::run::Dashing;
 use crate::samus::{Outcome, Samus, StandingAnimation, sprite};
-use crate::situation::{UnknownPose, classify};
+use crate::situation::classify;
 use crate::tick::{Frame, Tick};
 use crate::touchdown::opportunities;
 use crate::vertical::Contact;
@@ -32,15 +33,15 @@ fn getaway_choice(had: Pose, candidate: Option<Choice>) -> Choice {
         .unwrap_or_else(|| Choice::instead(had))
 }
 
-/// The first of a frame's two steps done: her moves made, and the pose they, the pad and her
-/// animation's end ask for chosen, not yet taken (`PoseFollows`).
+/// The first of a frame's two steps done: her moves made in the room `W`, and the pose they,
+/// the pad and her animation's end ask for chosen, not yet taken (`PoseFollows`).
 ///
 /// The hitter judges the frame's hit from `position_after_moves` and the body of the pose she
 /// started the frame in; `Samus::react` then plays the rest of the same frame from here. Until
 /// it does, the caller's `Samus` is still her State at the frame's start.
-pub struct HerMoves<'a> {
+pub struct HerMoves<'a, W> {
     /// The frame, its room and rules, and the cells her moves reached.
-    tick: Tick<'a>,
+    tick: Tick<'a, W>,
     /// She, at the frame's start.
     start: Samus,
     /// She, as her moves and what they met leave her.
@@ -53,7 +54,7 @@ pub struct HerMoves<'a> {
     inside: Vec<Cell>,
 }
 
-impl HerMoves<'_> {
+impl<W> HerMoves<'_, W> {
     /// `GetawayTravels`: supply the ordinary candidate and its effects at the resolver seam
     /// on a travel cut. `None` clears the candidate; a repeated pose is still a choice.
     /// A backward-leap candidate is discarded along with its effects. Other cuts ignore this.
@@ -87,20 +88,23 @@ impl Samus {
     ///
     /// # Errors
     ///
-    /// `UnknownPose`, where no situation names the pose she starts in.
-    pub fn moves<'a>(
+    /// `Unmoved::UnknownPose`, where no situation names the pose she starts in, and
+    /// `Unmoved::Refused` where the room refuses a cell she reads or a touch, the cells she is
+    /// inside included (`TheRoomRefuses`): the frame is refused, and the caller plays no hit
+    /// and no reaction for it.
+    pub fn moves<'a, W: World>(
         &self,
         frame: &'a Frame<'a>,
-        world: &'a dyn World,
+        world: &'a W,
         rules: &'a Rules,
-    ) -> Result<HerMoves<'a>, UnknownPose> {
+    ) -> Result<HerMoves<'a, W>, Unmoved<W::Reason>> {
         let mut tick = Tick::new(frame, world, rules);
-        let inside = tick.inside(self.bounds(frame));
+        let inside = tick.inside(self.bounds(frame))?;
         let mut her = *self;
         let (made, selection) = match self.getaway {
             Getaway::Idle => {
                 let situation = classify(self.pose)?;
-                let made = her.make_moves(situation, &mut tick);
+                let made = her.make_moves(situation, &mut tick)?;
                 let selection = her.choose_pose(self, situation, &made, &tick);
                 (made, selection)
             }
@@ -110,7 +114,7 @@ impl Samus {
             ),
             Getaway::Travelling(side) => {
                 let situation = classify(self.pose)?;
-                let made = her.getaway_moves(side, &mut tick);
+                let made = her.getaway_moves(side, &mut tick)?;
                 let mut selection = her.choose_pose(self, situation, &made, &tick);
                 selection.choice = getaway_choice(self.pose, Some(selection.choice));
                 (made, selection)
@@ -138,7 +142,16 @@ impl Samus {
     ///
     /// For a frame that follows the previous history-writing draw directly: the frame's pad
     /// tells that draw's jump (`Jumping`). After a passage's draws, `react_after_draw`.
-    pub fn react(&mut self, moves: HerMoves<'_>, hit: Option<Hit>) -> Outcome {
+    ///
+    /// # Errors
+    ///
+    /// The room's refusal of a cell or a touch the pose change asks (`TheRoomRefuses`): the
+    /// frame is refused whole, and she stays her State at the frame's start.
+    pub fn react<W: World>(
+        &mut self,
+        moves: HerMoves<'_, W>,
+        hit: Option<Hit>,
+    ) -> Result<Outcome, Refused<W::Reason>> {
         let previous = JumpButton::previous_draw(moves.tick.frame);
         self.react_after_draw(moves, hit, previous)
     }
@@ -150,12 +163,16 @@ impl Samus {
     /// own buttons, the pressed ones included, still decide her controls and her pose, and a
     /// landing or an animation's end the frame before still makes jump held a press and puts
     /// the count back to 0 first.
-    pub fn react_after_draw(
+    ///
+    /// # Errors
+    ///
+    /// The room's refusal, as `react` gives it.
+    pub fn react_after_draw<W: World>(
         &mut self,
-        moves: HerMoves<'_>,
+        moves: HerMoves<'_, W>,
         hit: Option<Hit>,
         last_draw: JumpButton,
-    ) -> Outcome {
+    ) -> Result<Outcome, Refused<W::Reason>> {
         let HerMoves {
             mut tick,
             start,
@@ -168,7 +185,7 @@ impl Samus {
         let (change, push_started, deferred_motion) = match start.getaway {
             Getaway::Idle => {
                 let (selection, push_started) = her.meet_the_hit(&start, hit, selection, frame);
-                let change = her.take_pose(&start, &made, selection, &mut tick);
+                let change = her.take_pose(&start, &made, selection, &mut tick)?;
                 her.after_the_change(&start, push_started, rules);
                 // `GetawayTravels`, `AfterThePush`: only this first ordinary cut can use
                 // the saved speed, even if its pose moved without it.
@@ -183,7 +200,7 @@ impl Samus {
             Getaway::Travelling(_) => {
                 // `GetawayTravels`: contact and any stop cleanup are already reflected in
                 // `her`. Resolve and record the retained choice once, from that position.
-                let change = her.take_pose(&start, &made, selection, &mut tick);
+                let change = her.take_pose(&start, &made, selection, &mut tick)?;
                 (change, false, DeferredMotion::DiscardBackwardLeap)
             }
         };
@@ -195,7 +212,7 @@ impl Samus {
         let (touchdown_requests, touchdown_graphics) =
             opportunities(change.floor_response, kicked, start.pose.action, frame);
         let dashed = start.run.dashing == Dashing::On || made.ran;
-        Outcome {
+        Ok(Outcome {
             pose_change: change.pose,
             deferred_motion,
             floor_response: change.floor_response,
@@ -228,7 +245,7 @@ impl Samus {
                 .downward_speed()
                 .unwrap_or(made.left.vertical.speed),
             push_started,
-        }
+        })
     }
 
     /// `GetawayArms`: call after the ordinary cut's reaction. The request leaves that cut's
