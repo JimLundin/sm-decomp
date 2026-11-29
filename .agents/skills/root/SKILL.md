@@ -126,7 +126,9 @@ Run `uv run --locked --project tools worktree status` at least every 15 minutes 
 flight, and act on each `SILENT` row (a lane quiet past its check-in) and each `DIRTY` one (work
 only its worktree holds: uncommitted files or commits origin lacks). Send a small gate finding back
 to the lane that made the work, resumed briefly; re-read a wording-only fix to a brief or spec
-yourself, and re-gate only a fix that changes a decision, an interface or a vector. Give the
+yourself, and re-gate only a fix that changes a decision, an interface or a vector. A spec gate's
+DESIGN DECISION is yours: rule on it in the coordination log or open a design issue, and the spec
+waits for that before the launch. Give the
 turnaround (start to hand-off) of each completed step when you relay it. Name each agent by its role
 and branch when you start it. Send an import's `refusal-brief.md` unedited as the follow-up brief.
 After each landing run `worktree prune`; `worktree add` refuses a lane the disk or the lane count
