@@ -199,10 +199,7 @@ impl Actor {
             .map_err(|samus_appearance::MissingClip(figure)| {
                 Fault::Samus(super::Fault::Clip(figure))
             })?;
-        let body = &mut self.samus.movement.0;
-        body.pose = figure.pose;
-        body.choices.before = Some(body.choices.latest);
-        body.choices.latest = figure.pose;
+        self.samus.movement.0.stand_still_facing_left();
         self.samus.figure = Model(figure);
         Ok(figure.pose)
     }
