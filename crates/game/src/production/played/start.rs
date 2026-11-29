@@ -2,15 +2,10 @@
 
 use super::{Fault, State, arrival, frame, samus};
 use canonical::model::Model;
-use data::assets::samus::map;
 use data::assets::start::NewGame;
-use data::pose::PoseId;
 use types::{Pair, fixed};
 use world_camera::{Camera, RememberedPosition, ViewPosition};
 use world_doors::{Doors, Palette};
-
-/// The pose she starts in: facing the screen, in her power suit.
-const FACING_THE_SCREEN: PoseId = PoseId(0);
 
 impl State {
     /// A new game begins as the flight hands on (screens-arrival `ANewGameBegins`): the arrival
@@ -23,7 +18,7 @@ impl State {
     /// leaves them; `hud` the HUD as it stands until the status bar goes up.
     ///
     /// # Errors
-    /// The new game's start, pose or fresh energy cannot enter play, or its room can't load.
+    /// The new game's start or fresh energy cannot enter play, or its room can't load.
     pub fn new_game(
         begins: NewGameBegins<'_>,
         energy: types::WholeEnergy,
@@ -56,9 +51,9 @@ impl State {
         )
         .map_err(|_| Fault::NewGame)?;
         // Residual (#1091): her movement State is samus-movement's (`NewlyCreated`) and her
-        // health samus-health's (`PlayStarts`); game still chooses her pose, facing the screen,
+        // health samus-health's (`PlayStarts`); game still chooses the way she faces, the screen,
         // and her appearance and figure.
-        let samus = fresh_at((handed_on.place.x.0, handed_on.place.y.0))?;
+        let samus = fresh_at((handed_on.place.x.0, handed_on.place.y.0));
         // Residual (#995): game chooses the new game's HUD mode. The gameplay display uses
         // small tiles and keeps the HUD above the room.
         started.room.entry.view.hud = crate::state::video::BgMode::TILED;
@@ -143,19 +138,18 @@ fn whole(place: Pair<types::Px>) -> Pair<types::Fixed> {
 
 /// Her State as a new game starts: standing at rest facing the screen, at `place`, with no
 /// speed and nothing chosen before.
-fn fresh_at((x, y): (u16, u16)) -> Result<samus::State, Fault> {
-    let pose = map::key_of(FACING_THE_SCREEN).ok_or(Fault::NewGame)?;
+fn fresh_at((x, y): (u16, u16)) -> samus::State {
     let her = whole(Pair {
         x: core::num::Wrapping(x),
         y: core::num::Wrapping(y),
     });
-    Ok(fresh(her, pose))
+    fresh(her, types::Facing::Screen)
 }
 
-/// Her State as she is created at `her`, standing still facing the way `pose` faces
-/// (samus-movement `NewlyCreated`). The figure holds the pose the entry made, in the plain sprite.
-pub(super) fn fresh(her: types::Position, pose: types::Pose) -> samus::State {
-    let made = samus_movement::Samus::appears(her, pose.facing);
+/// Her State as she is created at `her`, standing still facing `facing` (samus-movement
+/// `NewlyCreated`). The figure holds the standing pose she is made in, in the plain sprite.
+pub(super) fn fresh(her: types::Position, facing: types::Facing) -> samus::State {
+    let made = samus_movement::Samus::appears(her, facing);
     samus::State {
         figure: Model(samus_appearance::Figure {
             pose: made.samus.pose,

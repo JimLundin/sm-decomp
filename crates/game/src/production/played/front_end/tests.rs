@@ -83,7 +83,7 @@ fn actor_file() -> super::ActorFile {
         },
         owned: no_gear,
         gear: no_gear,
-        buttons: samus_intro_entry::Rules::reference().default_map,
+        buttons: types::save_files::default_controls(),
         ammunition: enum_map::EnumMap::from_fn(|_| Supply {
             current: 0,
             maximum: 0,

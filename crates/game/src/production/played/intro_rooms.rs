@@ -182,25 +182,29 @@ impl Actor {
     ///
     /// Residual (#1064): weapons-projectiles, samus-intro-turns and samus-appearance state no
     /// entry for a newly created Samus yet, so the shot slots reset with zero fractions and the
-    /// carry takes the creation's centre, pose, selection and radii.
+    /// carry takes the creation's centre, selection and radii, and the standing pose she is made
+    /// in for both its pose mirrors.
     ///
     /// # Errors
     /// The creation's energy or selection cannot enter play.
     pub fn created(creation: &samus_intro_entry::Creation) -> Result<Self, Fault> {
+        use samus_intro_entry::Creation;
         let fractions = enum_map::EnumMap::from_fn(|_| weapons_projectiles::Axes {
             x: weapons_projectiles::PixelFraction(0),
             y: weapons_projectiles::PixelFraction(0),
         });
+        let samus = super::start::fresh(Creation::CENTRE, Creation::FACING);
+        let standing = samus.movement.0.pose;
         Ok(Self {
-            samus: super::start::fresh(creation.centre, creation.pose),
+            samus,
             health: Model(super::start::new_file_health(creation.energy).map_err(Fault::Samus)?),
             shots: Model(Box::new(weapons_projectiles::State::reset(fractions))),
             carry: Model(ActorCarry {
-                selection: selection(creation.selection).ok_or(Fault::Selection)?,
-                previous: creation.centre,
-                prior_pose: creation.pose,
-                older_pose: creation.pose,
-                radius: creation.radius,
+                selection: selection(Creation::SELECTION).ok_or(Fault::Selection)?,
+                previous: Creation::CENTRE,
+                prior_pose: standing,
+                older_pose: standing,
+                radius: Creation::RADIUS,
                 demo: DemoPad::default(),
             }),
         })

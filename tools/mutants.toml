@@ -1193,6 +1193,15 @@ after = "new_file_health(creation.energy.saturating_sub(1))"
 case = "played any-power-on 0 569"
 
 [[fault]]
+name = "played-intro-creation-older-pose-turned-left"
+rule = "samus-intro-entry/SamusEntersTheIntro"
+responsibility = "played"
+file = "crates/game/src/production/played/intro_rooms.rs"
+before = "older_pose: standing,"
+after = "older_pose: STANDING_LEFT,"
+case = "played any-power-on 0 569"
+
+[[fault]]
 name = "played-intro-debit-not-written-to-the-count"
 rule = "samus-intro-entry/IntroLendsHerEquipment"
 responsibility = "played"
@@ -1924,8 +1933,8 @@ name = "played-new-samus-made-facing-left"
 rule = "samus-movement/NewlyCreated"
 responsibility = "played"
 file = "crates/game/src/production/played/start.rs"
-before = "let made = samus_movement::Samus::appears(her, pose.facing);"
-after = '''let _ = pose;
+before = "let made = samus_movement::Samus::appears(her, facing);"
+after = '''let _ = facing;
     let made = samus_movement::Samus::appears(her, types::Facing::Left);'''
 case = "played any-ceres-arrival 0 222"
 
