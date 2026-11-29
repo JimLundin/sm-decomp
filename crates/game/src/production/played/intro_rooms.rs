@@ -494,22 +494,7 @@ impl State {
                     })
                 },
             )
-            .map_err(|fault| {
-                // The populated rectangle is the room's grid: a cell her motion asks outside it
-                // is the intro's own refusal.
-                let outside = matches!(
-                    fault,
-                    super::Fault::Refused(samus_movement::Refused {
-                        reason: Refusal::PastTheCells | Refusal::PastTheRow,
-                        ..
-                    })
-                );
-                if outside {
-                    Fault::OutsideRoom
-                } else {
-                    Fault::Samus(fault)
-                }
-            })?;
+            .map_err(outside_room)?;
         if her
             .outcome
             .as_ref()
@@ -573,6 +558,23 @@ const fn selection(weapon: SelectedWeapon) -> Option<Selection> {
         SelectedWeapon::Unrecognized(_) => return None,
     };
     Some(Selection::Item(item))
+}
+
+/// The intro's fault for her turn's: the populated rectangle is the room's grid, so a cell her
+/// motion asks outside it is the intro's own refusal.
+const fn outside_room(fault: super::Fault) -> Fault {
+    let outside = matches!(
+        fault,
+        super::Fault::Refused(samus_movement::Refused {
+            reason: Refusal::PastTheCells | Refusal::PastTheRow,
+            ..
+        })
+    );
+    if outside {
+        Fault::OutsideRoom
+    } else {
+        Fault::Samus(fault)
+    }
 }
 
 /// A room join with the live finished-work count carried across both cuts.
