@@ -183,9 +183,6 @@ fn production_failure(cut: u64, fault: game::production::ProductionFault) -> Out
             cut: Some(cut),
             dependency: "appearance clip capability".to_owned(),
         },
-        game::production::ProductionFault::Blocks(_) => {
-            data_failure(Some(cut), "block input room bounds")
-        }
     }
 }
 

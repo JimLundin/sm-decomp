@@ -4,10 +4,6 @@ use super::{Sources, camera, colours, frame, movement, seed, word};
 use crate::replay::result::Outcome;
 use crate::source;
 use data::rom::{Rom, RomAddress};
-use game::production::{
-    AdvanceInput, PassageState, Production, ProductionContent, ProductionOutputs, ProductionRules,
-    ProductionSeed,
-};
 use interface_hud::{Dropped, NewArea, OutOfPlayInputs};
 use types::Parts as _;
 use world_doors::{Activity, Doors, FadeTime, Finishing, Inputs, Passage, Phase, Scene};
@@ -27,7 +23,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
     let mut previous = rows.record(window.first.saturating_sub(1))?;
     let (door, mut scene) = origin(&previous, sources)?;
     let start = Doors::Passing(Passage::through(door.held));
-    let mut production = admit(start, &scene)?;
+    let rules = world_doors::Rules::default();
     let mut physical: Vec<_> = previous.cgram.to_vec();
     let mut doors = start;
     let mut clock = frame::seed(&previous.wram)?;
@@ -55,7 +51,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
             doorway: Some(door.arrival),
             groups: colours::groups(),
         };
-        let exports = advance(&mut production, &inputs, cut)?;
+        let exports = doors.step(scene, &inputs, &rules);
         scene = exports.scene;
         doors = exports.doors;
         hud.out_of_play(&OutOfPlayInputs {
@@ -81,15 +77,14 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
                 publishes,
                 current.nmi().map(|nmi| nmi.interrupted_pc),
             );
-            let mut restored_production = admit(saved_doors, &saved_scene)?;
-            let after_restore = advance(
-                &mut restored_production,
+            let after_restore = saved_doors.step(
+                saved_scene,
                 &Inputs {
                     turn_ready: ready_after_restore,
                     ..inputs
                 },
-                cut,
-            )?;
+                &rules,
+            );
             check(
                 cut,
                 "doors.restored-publication",
@@ -243,32 +238,6 @@ const PASSING: world_doors::FrameOfPlay<'static> = world_doors::FrameOfPlay {
     door_cells: &[],
     here_dark: false,
 };
-
-fn admit(doors: Doors, scene: &Scene) -> Result<Production, Outcome> {
-    Production::admit(
-        ProductionSeed::Doors(Box::new(PassageState {
-            doors,
-            scene: *scene,
-        })),
-        ProductionContent::Doors,
-        ProductionRules::Doors(world_doors::Rules::default()),
-    )
-    .map_err(|_| super::data_failure(None, "return door admission"))
-}
-
-fn advance(
-    production: &mut Production,
-    inputs: &Inputs,
-    cut: u64,
-) -> Result<world_doors::Exports, Outcome> {
-    match production.advance(AdvanceInput::Doors(inputs)) {
-        Ok(ProductionOutputs::Doors(exports)) => Ok(*exports),
-        _ => Err(super::data_failure(
-            Some(cut),
-            "return door production step",
-        )),
-    }
-}
 
 fn read(wram: &[u8], offset: u16) -> Result<u16, Outcome> {
     word(

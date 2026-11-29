@@ -43,7 +43,6 @@ pub mod world;
 pub use animation::{AppearanceContent, ClipFault, FigureClip, pulse_colours};
 use content::Context;
 pub use content::{MovementContent, PoseContent, ProductionContent, ProductionRules};
-pub use entries::{BlocksInput, BlocksOutputs, PassageState};
 pub use immutable::CameraRules;
 pub use movement::MovementInputs;
 use played::{departure, landing_site};
@@ -87,16 +86,12 @@ pub enum Scope {
     WeaponsContact,
     /// Ordinary missiles in the intro fight.
     IntroMissiles,
-    /// Ordered block requests and running reactions.
-    Blocks,
     /// Following camera and retained receipts.
     Camera,
     /// Semantic animation and sound requests.
     Appearance,
     /// Run inventory, events and remembered places.
     Progress,
-    /// Door passage and its carried scene.
-    Doors,
 }
 
 /// Complete initial state, admitted once rather than reconstructed each cut.
@@ -138,16 +133,12 @@ pub enum ProductionSeed {
     WeaponsContact(Box<weapons_projectiles::State>),
     /// Complete cinematic weapon State and pending sprite publication.
     IntroMissiles(Box<intro_missile_scope::State>),
-    /// Full tiles, places and screens.
-    Blocks(Box<world_blocks::State>),
     /// Full camera memory and receipt.
     Camera(world_camera::Camera),
     /// Her whole appearance State.
     Appearance(samus_appearance::AppearanceState),
     /// Full run progress.
     Progress(Box<run_progress::Progress>),
-    /// Full passage and scene.
-    Doors(Box<PassageState>),
 }
 
 /// Independent stimuli for one selected entry.
@@ -221,16 +212,12 @@ pub enum AdvanceInput<'a> {
         /// Independently admitted inputs at the flying-picture insertion point.
         drawing: weapons::FlyingDraw<'a>,
     },
-    /// Independent ordered block requests or room placements.
-    Blocks(BlocksInput<'a>),
     /// Actual movement placement, lead, room screens and time permission.
     Camera(&'a world_camera::Frame<'a>),
     /// One frame of her appearance: its facts, once each, and its parts.
     Appearance(&'a samus_appearance::Frame),
     /// Actual ordered world/inventory reports.
     Progress(&'a [run_progress::Report]),
-    /// Actual passage work, sound, music and doorway inputs.
-    Doors(&'a world_doors::Inputs<'a>),
     /// A required producer has no admitted value at this boundary.
     Missing(Scope),
 }
@@ -274,16 +261,12 @@ pub enum ProductionOutputs {
     WeaponsContact(weapons::WeaponsOutputs),
     /// Scoped weapons requests, ordered contact and exact flying-picture insertion.
     WeaponsContactDrawing(Box<weapons::ShotDrawingOutputs>),
-    /// Every block request answer, written cell and sound.
-    Blocks(BlocksOutputs),
     /// Complete resulting camera and retained receipt.
     Camera(world_camera::Camera),
     /// Her appearance frame's complete outputs: sounds, contact, cannon and dry colours.
     Appearance(samus_appearance::FrameOutputs),
     /// Progress changed only its held complete State and emits no requests.
     Progress,
-    /// Complete resulting scene and every passage report.
-    Doors(Box<world_doors::Exports>),
 }
 
 /// Why a selected start or checkpoint cannot be admitted.
@@ -368,8 +351,6 @@ pub enum Unsupported {
     BeamSpan,
     /// The flying-picture insertion cannot consume the supplied drawing state.
     BeamDrawing,
-    /// The camera's view is left of or above the room, where the blocks' views don't reach.
-    BlocksView,
     /// The sprite budget can't place a draw.
     Sprites(crate::production::sprite_budget::Refusal),
 }
@@ -389,12 +370,8 @@ pub enum ProductionFault {
     Movement(samus_movement::UnknownPose),
     /// Ordinary shot/content references do not support this update.
     Weapons(crate::weapons_projectiles_bridge::Fault),
-
     /// A required animation figure has no imported clip.
     Appearance(ClipFault),
-    /// The blocks refuse a frame or a room's start: a request or placement past the room's edge,
-    /// or other parts' draws at a place none of them holds, or two at one place (`DrawsByPlace`).
-    Blocks(world_blocks::Refused),
 }
 
 #[derive(Canonical, Clone, Debug, PartialEq, Eq)]
@@ -455,11 +432,9 @@ impl Production {
             ProductionSeed::Audio(_) => Scope::Audio,
             ProductionSeed::WeaponsContact(_) => Scope::WeaponsContact,
             ProductionSeed::IntroMissiles(_) => Scope::IntroMissiles,
-            ProductionSeed::Blocks(_) => Scope::Blocks,
             ProductionSeed::Camera(_) => Scope::Camera,
             ProductionSeed::Appearance(_) => Scope::Appearance,
             ProductionSeed::Progress(_) => Scope::Progress,
-            ProductionSeed::Doors(_) => Scope::Doors,
         })?;
         let state = match (seed, &content, &rules) {
             (
@@ -606,11 +581,9 @@ impl Production {
             OwnedState::Audio(_) => Scope::Audio,
             OwnedState::WeaponsContact(_) => Scope::WeaponsContact,
             OwnedState::IntroMissiles(_) => Scope::IntroMissiles,
-            OwnedState::Blocks(_) => Scope::Blocks,
             OwnedState::Camera(_) => Scope::Camera,
             OwnedState::Appearance(_) => Scope::Appearance,
             OwnedState::Progress(_) => Scope::Progress,
-            OwnedState::Doors(_) => Scope::Doors,
         }
     }
 
@@ -755,11 +728,9 @@ impl Production {
             | OwnedState::Movement(_)
             | OwnedState::WeaponsContact(_)
             | OwnedState::IntroMissiles(_)
-            | OwnedState::Blocks(_)
             | OwnedState::Camera(_)
             | OwnedState::Appearance(_)
-            | OwnedState::Progress(_)
-            | OwnedState::Doors(_) => None,
+            | OwnedState::Progress(_) => None,
         }
     }
 
@@ -790,10 +761,7 @@ impl Production {
             OwnedState::IntroMissiles(state) => return Ok(self.encode_save(state.clone())),
             OwnedState::Camera(state) => CodecState::Camera(*state),
             OwnedState::Appearance(state) => CodecState::Appearance(*state),
-            OwnedState::Intro(_)
-            | OwnedState::Blocks(_)
-            | OwnedState::Progress(_)
-            | OwnedState::Doors(_) => {
+            OwnedState::Intro(_) | OwnedState::Progress(_) => {
                 return Err(SaveFault::Unsupported(self.scope()));
             }
         };
@@ -939,12 +907,7 @@ fn validate_pins(scope: Scope) -> Result<(), AdmissionFault> {
         Scope::Appearance => canonical::model::pin_holds::<crate::state::owned::AppearancePin>(),
         Scope::IntroRooms => intro_rooms::validate_pins(),
         Scope::LandingSite => landing_site::validate_pin(),
-        Scope::Intro
-        | Scope::Blackout
-        | Scope::SaveFiles
-        | Scope::Blocks
-        | Scope::Progress
-        | Scope::Doors => Ok(()),
+        Scope::Intro | Scope::Blackout | Scope::SaveFiles | Scope::Progress => Ok(()),
     }
     .map_err(AdmissionFault::StatePin)
 }

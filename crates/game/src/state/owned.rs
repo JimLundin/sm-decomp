@@ -130,16 +130,12 @@ pub enum OwnedState {
     WeaponsContact(Model<PowerPin>),
     /// Complete cinematic weapon State and pending drawing.
     IntroMissiles(Box<crate::production::intro_missile_scope::State>),
-    /// Complete room tiles, running places and scroll screens.
-    Blocks(Box<world_blocks::State>),
     /// Following view, remembered centre and height receipt.
     Camera(Model<CameraPin>),
     /// Her animation, kept action, cannon delay and colour sequences.
     Appearance(Model<AppearancePin>),
     /// Complete inventory, events and remembered locations/maps/stations.
     Progress(Box<run_progress::Progress>),
-    /// Complete retained passage and scene.
-    Doors(Box<crate::production::PassageState>),
 }
 
 /// Codec-only values created at the save edge; these never own live gameplay.

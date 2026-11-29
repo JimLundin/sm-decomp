@@ -111,16 +111,12 @@ pub enum ProductionContent {
     Audio(Box<super::audio::Content>),
     /// Checked imported ordinary power assets.
     WeaponsContact(Box<crate::weapons_projectiles_bridge::PowerContent>),
-    /// The room's blocks content: its reactions, its doors and its slopes' shapes.
-    Blocks(Box<world_blocks::RoomContent>),
     /// Camera room/scroll constraints are explicit inputs.
     Camera,
     /// Exact imported semantic animation clips and paces.
     Appearance(Box<super::AppearanceContent>),
     /// Progress reports carry the typed world facts they record.
     Progress,
-    /// Passage scene and doorway facts are carried State and explicit inputs.
-    Doors,
 }
 
 /// Rules selected by the same recipe.
@@ -160,16 +156,12 @@ pub enum ProductionRules {
     Audio,
     /// The existing power model's tuning parameters.
     WeaponsContact(weapons_projectiles::Rules),
-    /// Complete immutable block rule tables.
-    Blocks(Box<world_blocks::Rules>),
     /// Complete following-camera parameters.
     Camera(super::CameraRules),
     /// Complete animation tuning.
     Appearance(samus_appearance::Rules),
     /// Complete progress parameters.
     Progress(run_progress::Rules),
-    /// Complete passage parameters.
-    Doors(world_doors::Rules),
 }
 
 /// Exact saved context; restoring with other content or rules is refused.
