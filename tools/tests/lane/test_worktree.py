@@ -1,4 +1,5 @@
 import os
+import signal
 from dataclasses import dataclass
 lazy from collections.abc import Mapping
 lazy from pathlib import Path
@@ -6,6 +7,7 @@ lazy from pathlib import Path
 import pytest
 from ordered import FrozenList, FrozenOrderedDict
 
+from sm_tools.lane.shell import worktree
 from sm_tools.lane.shell.worktree import run
 from sm_tools.shell.process import git_out
 
@@ -186,7 +188,7 @@ def test_add_refuses_a_lane_past_the_most_worktrees_with_a_build(
     fixture.monkeypatch.setenv("SM_LANE_MAX", "1")
     message = refused(fixture, "second")
     assert "1 worktrees already hold a target/, the most is 1" in message
-    assert str(landed) in message
+    assert f"worktree prune frees the builds of {landed}" in message
     assert not (fixture.tmp / "second").exists()
 
 
@@ -230,9 +232,43 @@ def test_prune_deletes_only_landed_unheld_builds(fixture: Fixture) -> None:
     assert (fixture.seed / "target").is_dir()
 
 
-def test_usage_lists_each_build_with_its_branch(fixture: Fixture) -> None:
+def test_status_marks_a_quiet_lane_silent_and_held_work_dirty(
+    fixture: Fixture,
+) -> None:
     _ = fixture.git("update-ref", "refs/remotes/origin/main", "main")
     landed = lane_with_target(fixture, "landed")
-    assert run(("usage",)) == 0
+    quiet = lane_with_target(fixture, "quiet")
+    _ = (quiet / "work.rs").write_text("unsaved\n", encoding="utf-8")
+    _ = fixture.git("add", "work.rs", cwd=quiet)
+    _ = fixture.git("commit", "-q", "-m", "unpushed", cwd=quiet)
+    _ = (quiet / "notes.txt").write_text("unsaved\n", encoding="utf-8")
+    fixture.monkeypatch.setenv("SM_LANE_CHECK_IN", "0")
+    assert run(("status",)) == 0
     rows = fixture.capsys.readouterr().out.splitlines()
-    assert rows == [f"   0.0 GB  landed  on main  {landed}"]
+    assert any(
+        row.startswith("landed ") and "on main" in row and "SILENT" not in row
+        for row in rows
+    )
+    quiet_row = next(row for row in rows if row.startswith("quiet "))
+    assert "SILENT" in quiet_row
+    assert "DIRTY: uncommitted changes" in quiet_row
+    assert "DIRTY: 1 commits origin lacks" in quiet_row
+    assert str(landed) in "".join(rows)
+
+
+def test_stop_signals_the_gate_of_a_branch(fixture: Fixture) -> None:
+    gated = lane_with_target(fixture, "gated")
+    sent: list[tuple[int, int]] = []
+
+    def gate_of(path: Path) -> int | None:
+        return 4242 if path == gated else None
+
+    def kill(pid: int, number: int) -> None:
+        sent.append((pid, number))
+
+    fixture.monkeypatch.setattr(worktree, "live_gate", gate_of)
+    fixture.monkeypatch.setattr(os, "kill", kill)
+    assert run(("stop", "gated")) == 0
+    assert sent == [(4242, signal.SIGTERM)]
+    assert f"stopped gate 4242 in {gated}" in fixture.capsys.readouterr().out
+    assert run(("stop", "nobody")) == 1

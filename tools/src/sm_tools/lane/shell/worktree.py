@@ -1,7 +1,10 @@
+import contextlib
 import os
 import shutil
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 lazy from collections.abc import Sequence
 
@@ -10,6 +13,7 @@ from ordered import FrozenList
 from sm_tools.ci.shell.mtimes import date_since
 from sm_tools.lane.core.land import on
 from sm_tools.lane.core.worktree import (
+    CHECK_IN,
     GATE,
     LANE_GB,
     LANE_MAX,
@@ -19,8 +23,8 @@ from sm_tools.lane.core.worktree import (
     SEED_FOLDER,
     SEEDED,
     USAGE,
-    Built,
     Checkout,
+    Lane,
     checkouts,
     cold,
     kept_line,
@@ -30,7 +34,7 @@ from sm_tools.lane.core.worktree import (
     rewritten_in_place,
     seed_built,
     seeded,
-    usage_row,
+    status_row,
 )
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.process import git, git_out
@@ -107,13 +111,36 @@ def live_gate(path: Path) -> int | None:
     return pid
 
 
-def held(path: Path) -> str | None:
-    if pid := live_gate(path):
-        return f"its gate is running (pid {pid})"
+def uncommitted(path: Path) -> FrozenList[str]:
     status = git("status", "--porcelain", "--untracked-files=all", cwd=path)
-    if status.returncode or status.stdout.strip():
-        return "it has uncommitted changes"
-    return None
+    return FrozenList(
+        line[3:] for line in status.stdout.splitlines() if line[3:]
+    )
+
+
+def unpushed(path: Path, checkout: Checkout) -> int:
+    pushed = f"origin/{checkout.branch}" if checkout.branch else ""
+    exists = (
+        pushed
+        and not git("rev-parse", "-q", "--verify", pushed, cwd=path).returncode
+    )
+    count = git(
+        "rev-list",
+        "--count",
+        f"{pushed if exists else 'origin/main'}..HEAD",
+        cwd=path,
+    )
+    text = count.stdout.strip()
+    return int(text) if not count.returncode and text.isdigit() else 0
+
+
+def last_activity(path: Path, changed: Sequence[str]) -> float | None:
+    committed = git("log", "-1", "--format=%ct", cwd=path).stdout.strip()
+    times = [float(committed)] if committed.isdigit() else []
+    for name in changed:
+        with contextlib.suppress(OSError):
+            times.append((path / name).lstat().st_mtime)
+    return max(times) if times else None
 
 
 def landed(checkout: Checkout, repo: Path) -> bool:
@@ -126,18 +153,26 @@ def landed(checkout: Checkout, repo: Path) -> bool:
     return ancestor.returncode == 0
 
 
-def lanes(repo: Path, seed: Path) -> FrozenList[Built]:
+def lane_of(checkout: Checkout, repo: Path) -> Lane:
+    path = Path(checkout.path)
+    changed = uncommitted(path)
+    return Lane(
+        checkout,
+        (path / "target").is_dir(),
+        landed(checkout, repo),
+        live_gate(path),
+        bool(changed),
+        unpushed(path, checkout),
+        last_activity(path, changed),
+    )
+
+
+def lanes(repo: Path, seed: Path) -> FrozenList[Lane]:
     listing = git("worktree", "list", "--porcelain", cwd=repo).stdout
     found = checkouts(listing)
     skipped = FrozenList((str(seed.resolve()), *(c.path for c in found[:1])))
     return FrozenList(
-        Built(
-            checkout,
-            (Path(checkout.path) / "target").is_dir(),
-            unique_size(Path(checkout.path) / "target"),
-            landed(checkout, repo),
-            held(Path(checkout.path)),
-        )
+        lane_of(checkout, repo)
         for checkout in found
         if str(Path(checkout.path).resolve()) not in skipped
         and Path(checkout.path).is_dir()
@@ -165,20 +200,43 @@ def capped(path: Path, repo: Path, seed: Path) -> str | None:
 
 
 def prune(repo: Path, seed: Path, *, dry_run: bool) -> int:
-    for built in lanes(repo, seed):
-        if prunable(built):
+    for lane in lanes(repo, seed):
+        if prunable(lane):
+            target = Path(lane.checkout.path) / "target"
+            size = unique_size(target)
             if not dry_run:
-                shutil.rmtree(Path(built.checkout.path) / "target")
-            print(pruned_line(built, dry_run=dry_run))
-        elif line := kept_line(built):
+                shutil.rmtree(target)
+            print(pruned_line(lane, size, dry_run=dry_run))
+        elif line := kept_line(lane):
             print(line)
     return 0
 
 
-def usage(repo: Path, seed: Path) -> int:
-    for built in lanes(repo, seed):
-        if built.has_target:
-            print(usage_row(built))
+def status(repo: Path, seed: Path) -> int:
+    now = time.time()
+    check_in = limit("SM_LANE_CHECK_IN", CHECK_IN)
+    for lane in lanes(repo, seed):
+        print(status_row(lane, now, check_in))
+    return 0
+
+
+def stop(repo: Path, seed: Path, branch: str) -> int:
+    found = FrozenList(
+        lane for lane in lanes(repo, seed) if lane.checkout.branch == branch
+    )
+    if not found:
+        print(
+            f"worktree: no lane worktree has {branch} checked out",
+            file=sys.stderr,
+        )
+        return 1
+    lane = found[0]
+    if lane.gate is None:
+        print(f"worktree: no gate runs in {lane.checkout.path}")
+        return 0
+    with contextlib.suppress(ProcessLookupError):
+        os.kill(lane.gate, signal.SIGTERM)
+    print(f"worktree: stopped gate {lane.gate} in {lane.checkout.path}")
     return 0
 
 
@@ -240,6 +298,9 @@ def build_seed(seed: Path) -> int:
     return 0
 
 
+PRUNE_FLAGS = FrozenList(((), ("--dry-run",)))
+
+
 def seed_dir() -> Path:
     return Path(os.environ.get("SM_SEED_DIR") or scratch() / SEED_FOLDER)
 
@@ -250,12 +311,12 @@ def run(arguments: Sequence[str]) -> int:
             return add(branch, Path(path), base, seed_dir(), Path.cwd())
         case ("seed",):
             return build_seed(seed_dir())
-        case ("prune",):
-            return prune(Path.cwd(), seed_dir(), dry_run=False)
-        case ("prune", "--dry-run"):
-            return prune(Path.cwd(), seed_dir(), dry_run=True)
-        case ("usage",):
-            return usage(Path.cwd(), seed_dir())
+        case ("prune", *flags) if tuple(flags) in PRUNE_FLAGS:
+            return prune(Path.cwd(), seed_dir(), dry_run=bool(flags))
+        case ("status",):
+            return status(Path.cwd(), seed_dir())
+        case ("stop", branch):
+            return stop(Path.cwd(), seed_dir(), branch)
         case _:
             print(USAGE, file=sys.stderr)
             return 2

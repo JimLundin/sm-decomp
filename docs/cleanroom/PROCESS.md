@@ -45,7 +45,7 @@ session. The root starts each session with a brief.
 | Role | Does | Skill |
 | --- | --- | --- |
 | root | runs the round: briefs, exports, launches, imports, lands, reports to Jim | [root](../../.agents/skills/root/SKILL.md) |
-| coordinator | runs one group's rounds as a stack: briefs and rules inside the group, keeps its ledger items, stages its stack for the root to land | [coordinator](../../.agents/skills/coordinator/SKILL.md) |
+| coordinator | runs one group's rounds as a stack: briefs and rules inside the group, stages its stack for the root to land | [coordinator](../../.agents/skills/coordinator/SKILL.md) |
 | observer | reads the original; writes the spec, the vectors, the decode notes and the reference model; answers gaps | [observer](../../.agents/skills/observer/SKILL.md) |
 | adversary | gates a spec before a round, and a round before it lands | [adversary](../../.agents/skills/adversary/SKILL.md) |
 | implementer | builds the model from the spec alone, confined to an export | [implementer](../../.agents/skills/implementer/SKILL.md) |
@@ -56,8 +56,10 @@ session. The root starts each session with a brief.
 **Groups** (Jim, 2026-11-29). An umbrella's rounds that share files or depend on each other form
 a group. Rounds in different groups touch disjoint files, apart from the shared registries the
 group plan names with their single writer per landing. Inside a group the rounds are one stack
-of lane branches, each on the one below, so a shared file changes once per step; the stack tool
-restacks the steps above a changed one and lands the stack bottom-up. A coordinator runs each
+of lane branches, each on the one below, so a shared file changes once per step. When a step
+changes, each step above it rebases onto the one below (`git rebase --onto`) and runs
+`gate --full`, which reuses the proof of a tree that didn't change; the stack lands bottom-up as
+one batch, its lanes in order (`land NAME STEP...`). A coordinator runs each
 group and records its rulings in the group's section of the coordination log; the root keeps
 the barrier, exports and imports, lands every stack, and rules across groups.
 

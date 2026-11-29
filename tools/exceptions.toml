@@ -149,16 +149,6 @@ rule = "start-process-with-partial-path"
 reason = "the tools' one runner of processes, which runs git by name from PATH and the commands the fault runner and its tests compose, never through a shell"
 
 [[exception]]
-path = "src/sm_tools/lane/shell/ledger.py"
-rule = "banned-api"
-reason = "the ledger's shell reads argv, the clock and the files under each lane's worktree and lane folder, locks and rewrites the ledger file, and signals a lane's gate"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/ledger.py"
-rule = "print"
-reason = "the ledger's shell prints the status rows, what it stopped and its usage"
-
-[[exception]]
 path = "src/sm_tools/lane/shell/land.py"
 rule = "banned-api"
 reason = "the landing shell reads argv and the environment, runs gh and the gate, removes landed worktrees and waits between polls of CI"
@@ -217,26 +207,6 @@ reason = "the prereview shell prints the findings the core makes"
 path = "src/sm_tools/lane/shell/scratch.py"
 rule = "banned-api"
 reason = "reads TEMP, the scratch folder the lane tools share"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/stack.py"
-rule = "banned-api"
-reason = "the stack's shell reads argv and the environment, reads and rewrites the stack file, and rebases and gates each step in its worktree"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/stack.py"
-rule = "print"
-reason = "the stack's shell prints each step's state, each restacked step's gate line, what landed and its usage"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/stack.py"
-rule = "suspicious-subprocess-import"
-reason = "runs the full gate with the argument list the core names, never through a shell"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/stack.py"
-rule = "subprocess-without-shell-equals-true"
-reason = "runs the full gate with the argument list the core names, never through a shell"
 
 [[exception]]
 path = "src/sm_tools/lane/shell/worktree.py"

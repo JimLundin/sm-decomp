@@ -119,15 +119,13 @@ phrase that matches the lexicon, which rewording clears.
 
 ## Lanes in flight
 
-Keep every lane in the ledger (`uv run --locked --project tools lanes add NAME ROLE BRANCH
-worktree=PATH agent=ID ...`) and end it when it reports. On every status pass run `lanes status`
-and act on each `SILENT` row (a lane quiet past its check-in) and each `DIRTY` row (an ended lane
-with uncommitted work or unpushed commits). Stop a lane only with `lanes stop NAME|BRANCH`, which
-names the agent with its role and branch; never stop one by an ID typed by hand. Send an import's
-`refusal-brief.md` unedited as the follow-up brief. After each landing run
-`uv run --locked --project tools worktree prune`; `worktree add` refuses a lane the disk or the
-lane count can't hold. A group's coordinator (PROCESS, *Roles*) keeps its own lanes in the
-ledger and stages its stack; land it with `uv run --locked --project tools stack land GROUP`.
+On every status pass run `uv run --locked --project tools worktree status` and act on each
+`SILENT` row (a lane quiet past its check-in) and each `DIRTY` one (work only its worktree holds:
+uncommitted files or commits origin lacks). Name each agent by its role and branch when you start
+it, and stop a lane's gate with `worktree stop BRANCH`, never by a pid typed by hand. Send an
+import's `refusal-brief.md` unedited as the follow-up brief. After each landing run
+`worktree prune`; `worktree add` refuses a lane the disk or the lane count can't hold. A group's
+coordinator (PROCESS, *Roles*) stages its stack; land it as one batch, its lanes in order.
 
 ## Landing
 
@@ -155,7 +153,7 @@ the jobs the proof lacks (MODEL §1 decision 39).
    or as a pick that changes nothing.
 2. It runs `uv run --locked --project tools gate --full` there: every CI job the landing starts,
    replay and faults included. A full gate that already proved the same tree over the same base
-   with the same tools, a lane's included, prints `PROOF REUSED` and runs only the review
+   with the same tools, a lane's included, prints `GATE REUSED` and runs only the review
    findings. It stops before any push when the gate prints no `PROOF` line, so a batch whose
    proof fails is found from the gate's output, before CI.
 3. It publishes the proof at `refs/proof/HEAD`, then pushes `land/NAME`, opens its PR, retrying
