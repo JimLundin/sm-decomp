@@ -50,10 +50,9 @@ impl State {
             &mut frame.random,
         )
         .map_err(|_| Fault::NewGame)?;
-        // Residual (#1091): her movement State is samus-movement's (`NewlyCreated`) and her
-        // health samus-health's (`PlayStarts`); game still chooses the way she faces, the screen,
-        // and her appearance and figure.
-        let samus = fresh_at((handed_on.place.x.0, handed_on.place.y.0));
+        // Residual (#1064): game still makes her figure, the plain sprite around the pose
+        // samus-movement makes; it is samus-appearance's.
+        let samus = fresh(whole(handed_on.place), handed_on.facing);
         // Residual (#995): game chooses the new game's HUD mode. The gameplay display uses
         // small tiles and keeps the HUD above the room.
         started.room.entry.view.hud = crate::state::video::BgMode::TILED;
@@ -134,16 +133,6 @@ fn whole(place: Pair<types::Px>) -> Pair<types::Fixed> {
         x: fixed(place.x, 0),
         y: fixed(place.y, 0),
     }
-}
-
-/// Her State as a new game starts: standing at rest facing the screen, at `place`, with no
-/// speed and nothing chosen before.
-fn fresh_at((x, y): (u16, u16)) -> samus::State {
-    let her = whole(Pair {
-        x: core::num::Wrapping(x),
-        y: core::num::Wrapping(y),
-    });
-    fresh(her, types::Facing::Screen)
 }
 
 /// Her State as she is created at `her`, standing still facing `facing` (samus-movement
