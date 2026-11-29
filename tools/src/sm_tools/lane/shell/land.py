@@ -6,7 +6,6 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
 lazy from collections.abc import Callable, Sequence
 
 from ordered import FrozenList
@@ -39,13 +38,14 @@ from sm_tools.shell.process import git as run_git
 GH_SECONDS = 120
 
 
-class GitHub(Protocol):
-    def open_pr(self, branch: str) -> int | None: ...
-    def create_pr(self, branch: str, title: str, body_file: Path) -> None: ...
-    def pr_head(self, pr: int) -> str: ...
-    def ci(self, branch: str, head: str) -> str: ...
-    def comment(self, pr: int, body: str) -> None: ...
-    def status(self, head: str, context: str, description: str) -> None: ...
+@dataclass(frozen=True, slots=True)
+class GitHub:
+    open_pr: Callable[[str], int | None]
+    create_pr: Callable[[str, str, Path], None]
+    pr_head: Callable[[int], str]
+    ci: Callable[[str, str], str]
+    comment: Callable[[int, str], None]
+    status: Callable[[str, str, str], None]
 
 
 def gh(*arguments: str) -> str:
@@ -531,8 +531,11 @@ def run(arguments: Sequence[str]) -> int:
         title,
         parsed.body_file,
     )
+    github = GitHub(
+        Gh.open_pr, Gh.create_pr, Gh.pr_head, Gh.ci, Gh.comment, Gh.status
+    )
     try:
-        land(landing, Gh(), FULL_GATE, wait_a_poll)
+        land(landing, github, FULL_GATE, wait_a_poll)
     except LandingError as error:
         print(error, file=sys.stderr)
         return error.code

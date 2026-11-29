@@ -26,6 +26,7 @@ toml = "=1.2.1"
 # Tests may unwrap, expect, panic and index through clippy.toml's `allow-*-in-tests`.
 # `game` adds `float_arithmetic` in its crate root: the original has no floats.
 [workspace.lints.rust]
+warnings = { level = "deny", priority = -1 }
 unsafe_code = "forbid"
 unstable_features = "forbid"
 unexpected_cfgs = "forbid"

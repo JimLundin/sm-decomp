@@ -2,7 +2,9 @@ import contextlib
 import hashlib
 import io
 import lzma
+import os
 import re
+import sys
 import tarfile
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
@@ -86,14 +88,9 @@ def forbid_tools(monkeypatch: pytest.MonkeyPatch) -> list[Sequence[str]]:
     return ran
 
 
-def member(
-    name: str, kind: bytes = tarfile.REGTYPE, size: int = 0, linkname: str = ""
-) -> tarfile.TarInfo:
-    info = tarfile.TarInfo(name)
-    info.type = kind
-    info.size = size
-    info.linkname = linkname
-    return info
+def member(name: str, source: Path) -> tarfile.TarInfo:
+    with tarfile.open(fileobj=io.BytesIO(), mode="w") as archive:
+        return archive.gettarinfo(str(source)).replace(name=name)
 
 
 def test_good_asset_installs_its_trees(tmp_path: Path) -> None:
@@ -149,16 +146,20 @@ def test_wrong_asset_is_refused_before_decrypting(
 
 def test_unsafe_members_are_refused(tmp_path: Path) -> None:
     files = layout(tmp_path)
+    plain = tmp_path / "plain"
+    _ = plain.write_bytes(b"x")
+    link = tmp_path / "link"
+    link.symlink_to(plain.name)
     unsafe = (
-        member("cache/../../escaped", size=1),
-        member("/escaped", size=1),
-        member("cache/link", tarfile.SYMTYPE, linkname="file"),
-        member("native/device", tarfile.CHRTYPE),
+        member("cache/../../escaped", plain),
+        member("/escaped", plain),
+        member("cache/link", link),
+        member("native/device", Path(os.devnull)),
     )
     for refused in unsafe:
         asset = files.encrypted((
-            member("cache", tarfile.DIRTYPE),
-            member("cache/file", size=1),
+            member("cache", tmp_path),
+            member("cache/file", plain),
             refused,
         ))
         with pytest.raises(SystemExit, match="not a plain relative file"):
@@ -288,3 +289,36 @@ def test_the_cache_format_pin_is_the_record_cache_format() -> None:
     found = re.search(r'LEAN_HEAD: &str = "([^"]+)"', LEAN.read_text())
     assert found
     assert found.group(1) == CACHE_FORMAT
+
+
+def test_an_install_links_its_rom(tmp_path: Path) -> None:
+    files = layout(tmp_path)
+    files.fetch(files.packed())
+    assert (files.destination / "sm.smc").read_bytes() == ROM
+
+
+def test_run_gives_the_command_the_witness_environment(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    files = layout(tmp_path)
+    asset = files.packed()
+    files.fetch(asset)
+    _ = capfd.readouterr()
+    monkeypatch.setenv("SM_REPLAY_DATA", str(files.destination))
+    monkeypatch.setenv("SM_CACHE", "/a/stale/cache")
+    monkeypatch.chdir(tmp_path)
+    shown = (
+        sys.executable,
+        "-c",
+        "import os; print(os.environ['SM_CACHE']); print(os.environ['SM_LOCK'])",
+    )
+    pins = Pins(PINS.rom, sha256(asset))
+    assert replay_data.run_witnessed(shown, pins) == 0
+    cache, lock = capfd.readouterr().out.splitlines()
+    assert cache == str(files.destination.resolve() / "cache")
+    assert lock == str(tmp_path / "scenarios/locks/lsnes.toml")
+    assert replay_data.run_witnessed(shown, PINS) == 3
+    (files.destination / "sm.smc").unlink()
+    assert replay_data.run_witnessed(shown, pins) == 3

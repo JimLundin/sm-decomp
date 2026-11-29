@@ -48,12 +48,11 @@ probing. No dependent reference, expectation or override is edited.
 
 Usage: adjusted-vectors-run [--owners | --missing] [DOMAIN...], from the repository root;
 with no DOMAIN, every spec with a vector file and a clean crate. --owners checks only the
-ownership and test selection a probe needs, and runs no test: the gate's form. --missing lists
-each Parameter entry no vector adjusts, and needs a DOMAIN; the gate runs it on each domain whose
-spec or vectors a branch changes. Exit 1 when an entry has adjusted vectors and none depends on
-its rules, or under --missing when an entry has none; 2 when a domain can't be probed (its test
-doesn't build, fails as committed or fails the control); else 0. An entry no vector adjusts is
-listed and left to --missing, which gates it at the domain's spec round."""
+ownership and test selection a probe needs, and runs no test. --missing lists each Parameter
+entry no vector adjusts, reading the vector files alone. Exit 1 when an entry has adjusted
+vectors and none depends on its rules, or under --missing when an entry has none; 2 when a
+domain can't be probed (its test doesn't build, fails as committed or fails the control); else
+0. An entry no vector adjusts is listed and left to --missing."""
 
 NAME = "adjusted_vectors_run"
 HELP = FrozenList((FrozenList(("-h",)), FrozenList(("--help",))))

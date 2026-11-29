@@ -141,6 +141,8 @@ def build_executable(
         "--bin",
         "tools",
         "--message-format=json",
+        "--config",
+        "build.rustflags = ['--cap-lints=warn']",
         "--target-dir",
         str(target),
     )
