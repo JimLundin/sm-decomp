@@ -26,7 +26,7 @@ fn findings(name: &str, src: &str) -> Vec<Class> {
 fn clean_fixtures_pass() {
     let mut list = Vec::new();
     files(&root().join("tools/cleanroom/scan_fixtures"), &mut list).unwrap();
-    assert_eq!(list.len(), 2);
+    assert_eq!(list.len(), 3);
     for file in list {
         let src = std::fs::read_to_string(&file).unwrap();
         assert_eq!(
@@ -36,6 +36,18 @@ fn clean_fixtures_pass() {
             file.display()
         );
     }
+}
+
+#[test]
+fn a_compound_identifier_of_the_originals_words_still_hits() {
+    for src in [
+        "let new_pressed_input = 0;",
+        "struct NewPressedInput;",
+        "struct PaletteColours;",
+    ] {
+        assert_eq!(findings("x.rs", src), [Class::Name], "{src}");
+    }
+    assert_eq!(findings("x.md", "the `NewPressedInput`"), [Class::Name]);
 }
 
 #[test]
