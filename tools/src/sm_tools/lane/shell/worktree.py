@@ -1,15 +1,12 @@
 import contextlib
-import fcntl
 import os
 import re
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import TextIO
 lazy from collections.abc import Sequence
 
 from ordered import FrozenList, FrozenOrderedSet
@@ -97,34 +94,6 @@ def unique_size(target: Path) -> int:
     return total
 
 
-def locked_pid(pidfile: TextIO) -> int | None:
-    try:
-        fcntl.flock(pidfile, fcntl.LOCK_SH | fcntl.LOCK_NB)
-    except BlockingIOError:
-        return int(pidfile.read())
-    if stale := pidfile.read().strip():
-        print(
-            f"worktree: ignored {pidfile.name}: no gate holds it (pid {stale})",
-            file=sys.stderr,
-        )
-    return None
-
-
-def live_gate(path: Path) -> int | None:
-    place = git(
-        "rev-parse",
-        "--path-format=absolute",
-        "--git-path",
-        "gate.pid",
-        cwd=path,
-    )
-    try:
-        with Path(place.stdout.strip()).open(encoding="utf-8") as pidfile:
-            return locked_pid(pidfile)
-    except OSError, ValueError:
-        return None
-
-
 def uncommitted(path: Path) -> FrozenList[str]:
     status = git("status", "--porcelain", "--untracked-files=all", cwd=path)
     return FrozenList(
@@ -199,7 +168,6 @@ def lane_of(checkout: Checkout, repo: Path) -> Lane:
         checkout,
         (path / "target").is_dir(),
         landed(checkout, repo),
-        live_gate(path),
         bool(changed),
         unpushed(path, checkout),
         last_activity(path, changed),
@@ -269,26 +237,6 @@ def status(repo: Path, seed: Path) -> int:
     check_in = limit("SM_LANE_CHECK_IN", CHECK_IN)
     for lane in lanes(repo, seed):
         print(status_row(lane, now, check_in))
-    return 0
-
-
-def stop(repo: Path, seed: Path, branch: str) -> int:
-    found = FrozenList(
-        lane for lane in lanes(repo, seed) if lane.checkout.branch == branch
-    )
-    if not found:
-        print(
-            f"worktree: no lane worktree has {branch} checked out",
-            file=sys.stderr,
-        )
-        return 1
-    lane = found[0]
-    if lane.gate is None:
-        print(f"worktree: no gate runs in {lane.checkout.path}")
-        return 0
-    with contextlib.suppress(ProcessLookupError):
-        os.kill(lane.gate, signal.SIGTERM)
-    print(f"worktree: stopped gate {lane.gate} in {lane.checkout.path}")
     return 0
 
 
@@ -417,8 +365,6 @@ def run(arguments: Sequence[str]) -> int:
             return prune(Path.cwd(), seed_dir(), dry_run=bool(flags))
         case ("status",):
             return status(Path.cwd(), seed_dir())
-        case ("stop", branch):
-            return stop(Path.cwd(), seed_dir(), branch)
         case _:
             print(USAGE, file=sys.stderr)
             return 2

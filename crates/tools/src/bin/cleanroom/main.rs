@@ -18,7 +18,6 @@
 //! repository. Nothing it reads is written out unhashed.
 
 mod export;
-mod held;
 mod import;
 mod json;
 mod launch;

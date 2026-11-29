@@ -68,10 +68,10 @@ crate takes its line there. The source rules of
 [§4.2](../docs/architecture/ARCHITECTURE.md#42-dependency-rules-checked-in-ci) are the workspace
 lints (no `cfg(verify)`, `#![feature]` or `allow`) and `cargo checks crate-rules` (no probe or
 observer in the engine, no SNES address literal in `game`, `runtime` or `app`, no `expect` in
-the engine, and no routine-label names). CI runs the lints in its rust job and the crate rules
-in its rules job.
+the engine, and no routine-label names). The Rust runner's lint unit runs the lints, and the
+`crate-rules` suite the crate rules.
 
-Two more checks read only what a change adds since its base, in the gate and the rules job.
+Two more suites read only what a change adds since `origin/main`.
 [`cargo checks copies BASE`](tools/src/bin/checks/copies.rs) refuses a block of lines added to
 `game`, `runtime`, `data` or `app` that `verify` or `import` holds.
 [`cargo checks literals BASE`](tools/src/bin/checks/literals.rs) refuses a numeric literal added

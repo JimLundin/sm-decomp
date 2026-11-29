@@ -3,7 +3,7 @@ lazy from collections.abc import Sequence
 
 from ordered import FrozenList
 
-USAGE = """usage: worktree add <branch> <path> <base> | seed | status | stop <branch> | prune [--dry-run]
+USAGE = """usage: worktree add <branch> <path> <base> | seed | status | prune [--dry-run]
 
 add: a lane worktree on a new branch, its target/ taking the build of the seed, one worktree at
 $SM_SEED_DIR (default $TEMP/sm-seed) built at main the way lanes build. The build is hard-linked
@@ -16,7 +16,7 @@ It names the checkout of the standards its pin names, fetched under $TEMP/sm-sta
 seed: builds the one seed at origin/main with the Rust checks a lane runs (the root, off-hours).
 
 prune: deletes the target/ of every lane worktree that has landed, never the main checkout's or
-a seed's, and never one with uncommitted changes or a live gate. A seed is the worktree at the
+a seed's, and never one with uncommitted changes. A seed is the worktree at the
 seed path or any worktree whose target/.seeded exists, so a shell without TEMP or SM_SEED_DIR
 still keeps it. It names each kept one and why. --dry-run deletes nothing.
 
@@ -26,12 +26,10 @@ already picked, so a commit the root fixed at landing counts. A detached head ha
 is on origin/main.
 
 status: one row per lane worktree: its branch, its last activity (its head commit's time or the
-newest uncommitted file it holds; now while its gate runs) and its marks. A lane that has not
+newest uncommitted file it holds) and its marks. A lane that has not
 landed and is quiet past SM_LANE_CHECK_IN minutes (default 30) is SILENT; uncommitted files, or
 commits origin lacks, mark it DIRTY, so a lane that stopped with work only it holds shows on
 every pass.
-
-stop: stops the gate running in that branch's worktree (SIGTERM; the gate kills its checks).
 
 add refuses a new lane (exit 3) when the free space on its file system, less SM_LANE_RESERVE_GB
 (default 20), is under one lane's build, SM_LANE_BUILD_GB (default 20), or when SM_LANE_MAX
@@ -88,7 +86,6 @@ class Lane:
     checkout: Checkout
     has_target: bool
     landed: bool
-    gate: int | None
     uncommitted: bool
     unpushed: int
     last: float | None
@@ -117,8 +114,6 @@ def gigabytes(size: int) -> str:
 
 
 def held(lane: Lane) -> str | None:
-    if lane.gate is not None:
-        return f"its gate is running (pid {lane.gate})"
     if lane.uncommitted:
         return "it has uncommitted changes"
     return None
@@ -155,20 +150,11 @@ def age(seconds: float) -> str:
 def status_row(lane: Lane, now: float, check_in: int) -> str:
     branch = lane.checkout.branch or f"detached {lane.checkout.head[:9]}"
     quiet = now - lane.last if lane.last is not None else None
-    seen = (
-        "now"
-        if lane.gate is not None
-        else age(quiet)
-        if quiet is not None
-        else "never"
-    )
+    seen = age(quiet) if quiet is not None else "never"
     marks = (
-        f"gate {lane.gate} running" if lane.gate is not None else "",
         "landed" if lane.landed else "",
         "SILENT"
-        if lane.gate is None
-        and not lane.landed
-        and (quiet is None or quiet > check_in * MINUTE)
+        if not lane.landed and (quiet is None or quiet > check_in * MINUTE)
         else "",
         "DIRTY: uncommitted changes" if lane.uncommitted else "",
         f"DIRTY: {lane.unpushed} commits origin lacks" if lane.unpushed else "",
