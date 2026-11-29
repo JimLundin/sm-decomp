@@ -248,6 +248,17 @@ def test_prune_deletes_only_landed_unheld_builds(fixture: Fixture) -> None:
     assert (fixture.seed / "target").is_dir()
 
 
+def test_prune_keeps_a_seed_found_by_its_marker_alone(fixture: Fixture) -> None:
+    _ = fixture.git("update-ref", "refs/remotes/origin/main", "main")
+    (fixture.seed / "target/.seeded").touch()
+    for name in ("TEMP", "SM_SEED_DIR"):
+        fixture.monkeypatch.delenv(name, raising=False)
+    assert run(("prune",)) == 0
+    assert run(("status",)) == 0
+    assert str(fixture.seed) not in fixture.capsys.readouterr().out
+    assert (fixture.built / "deps/x.rlib").is_file()
+
+
 def test_status_marks_a_quiet_lane_silent_and_held_work_dirty(
     fixture: Fixture,
 ) -> None:

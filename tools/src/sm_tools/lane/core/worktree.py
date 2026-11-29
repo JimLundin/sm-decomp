@@ -16,8 +16,9 @@ seed: builds the one seed at origin/main (the root, off-hours).
 
 prune: deletes the target/ of every lane worktree whose branch, or detached head, is on
 origin/main (as `git cherry` shows, the test the landing uses), never the main checkout's or
-the seed's, and never one with uncommitted changes or a live gate. It names each kept one and
-why. --dry-run deletes nothing.
+a seed's, and never one with uncommitted changes or a live gate. A seed is the worktree at the
+seed path or any worktree whose target/.seeded exists, so a shell without TEMP or SM_SEED_DIR
+still keeps it. It names each kept one and why. --dry-run deletes nothing.
 
 status: one row per lane worktree: its branch, its last activity (its head commit's time or the
 newest uncommitted file it holds; now while its gate runs) and its marks. A lane not on main and
