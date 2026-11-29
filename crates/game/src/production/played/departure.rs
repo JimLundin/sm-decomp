@@ -339,6 +339,11 @@ impl Run {
                         let out = self
                             .carry
                             .flight_cut(content, rules, &mut flight, finished)?;
+                        // The model starts the flight without reading a load request, so one on
+                        // its first cut belongs to no rule.
+                        if out.scene.requests.handoff.is_some() {
+                            return Err(Fault::Timing);
+                        }
                         self.scene = Scene::Flight(Box::new(flight));
                         (ProductionOutputs::Zebes(Box::new(out)), draw)
                     }
