@@ -27,6 +27,7 @@ pub mod haze;
 pub mod intro;
 pub mod intro_entry;
 pub mod intro_rooms;
+pub mod item_controls;
 pub mod landing_load;
 pub mod options;
 pub mod passage_fade;
