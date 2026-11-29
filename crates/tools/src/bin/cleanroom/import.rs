@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use crate::process::{Lane, git, host_git, inode, output, repo};
 use crate::run::{self, Sandbox};
 use crate::scan::Class;
-use crate::{export, mirror, rules, scan, vocabulary};
+use crate::{export, held, mirror, refusal, rules, scan, vocabulary};
 
 const CAPABILITY: &[&str] = &[
     "-A",
@@ -414,7 +414,30 @@ struct Import {
 }
 
 pub fn run(name: &str) -> Result<(String, bool), String> {
-    run_at(&repo()?, &Lane::of(name)?, name)
+    let repo = repo()?;
+    if let Some(pid) = held::running_gate(&repo)? {
+        return Err(format!(
+            "IMPORT REFUSED: a gate (pid {pid}) is running in {}; nothing applied",
+            repo.display()
+        ));
+    }
+    let lane = Lane::of(name)?;
+    run_at(&repo, &lane, name).map_err(|refusal| with_brief(&repo, &lane, name, refusal))
+}
+
+/// A refusal with the follow-up brief written beside the lane, for the root to send unedited.
+fn with_brief(repo: &Path, lane: &Lane, name: &str, refusal: String) -> String {
+    if !refusal.ends_with(refusal::REFUSED) {
+        return refusal;
+    }
+    let exported = fs::read_to_string(lane.export_root()).unwrap_or_default();
+    let head = output(host_git(repo).args(["rev-parse", "--short", "HEAD"])).unwrap_or_default();
+    let text = refusal::brief(name, exported.trim(), head.trim(), &refusal);
+    let path = lane.dir.join(refusal::BRIEF);
+    match fs::write(&path, text) {
+        Ok(()) => format!("{refusal}\nrefusal brief: {}", path.display()),
+        Err(error) => format!("{refusal}\nno refusal brief: {}: {error}", path.display()),
+    }
 }
 
 fn run_at(repo: &Path, lane: &Lane, name: &str) -> Result<(String, bool), String> {
@@ -458,7 +481,7 @@ fn run_at(repo: &Path, lane: &Lane, name: &str) -> Result<(String, bool), String
 }
 
 fn refuse(out: &str, why: &str) -> Result<(), String> {
-    Err(format!("{out}{why}; nothing applied"))
+    Err(format!("{out}{why}{}", refusal::REFUSED))
 }
 
 impl Import {
