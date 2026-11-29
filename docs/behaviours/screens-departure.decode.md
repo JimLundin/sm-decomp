@@ -27,7 +27,8 @@ Game's scheduling of the two scenes and the loader in
 `crates/game/src/production/played/departure.rs` (`Run::advance`, `from_station`), and its two
 rules there that screens-explosion's G3 names: `draws_random` becomes `CinematicRandomDraws`,
 and `preparing` (the entry door cleared as the station is prepared) becomes
-`EntryDoorForgotten`. The fault `station-dark-wait-skips-a-draw` guards the draw until then.
+`EntryDoorForgotten`. The fault `departure-station-cuts-skip-their-draws` guards the draws: game
+advances the random sequence on each station cut the model says draws.
 
 ## Sources
 
