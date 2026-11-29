@@ -1,0 +1,617 @@
+use super::{LoadFault, Rooms, Run, door_cells, load, room};
+use crate::production::connected::inputs::{CameraInputs, Screen};
+use core::num::Wrapping;
+use data::assets::actors::{
+    Actors, CERES_DOOR, CERES_RIDLEY, CeresDoorColours, CeresRidleyColours, EnemyGraphics, Species,
+    SpriteRow,
+};
+use data::assets::art::{Colour, Palette as Row, PaletteSet};
+use data::assets::samus::palettes::{BeamPalette, SamusPalettes, Suits};
+use data::assets::tilesets::{Tileset, Tilesets};
+use data::assets::world::{
+    Arrival, CeresDoorKind, Conditional, Door, DoorRule, Doorway, Heading, ItemLighting, MapPlace,
+    Pair, Room, RoomSetup, ScreenCoordinate, Version, World,
+};
+use data::id::{DoorwayId, RoomId, SpeciesId, TilesetId};
+use data::level::{Block, ScrollArea};
+use data::room::{Area, Screens, Scrollers};
+use types::Side;
+use world_doors::{COLOURS, Leads, Palette, RoomCall};
+
+const fn test_random() -> types::RandomSequence {
+    types::RandomSequence {
+        number: types::RandomNumber(0),
+    }
+}
+
+const ROOM: RoomId = RoomId(1);
+/// The doorway the room's conditional version is entered by, and another into it.
+const CHOSEN: DoorwayId = DoorwayId(1);
+const OTHER: DoorwayId = DoorwayId(2);
+
+/// A version drawing from `tileset`: a level of air but for a solid block at (1, 0), a door
+/// block of the room's first door at (1, 1) and of a door it lacks at (2, 1); the first
+/// screen short.
+fn version(tileset: u16) -> Version {
+    let block = |at: usize| match at {
+        1 => Block::new(0x8000, 0),
+        17 => Block::new(0x9000, 0),
+        18 => Block::new(0x9000, 5),
+        _ => Block::default(),
+    };
+    Version {
+        level: (0..256).map(block).collect(),
+        scrolls: vec![ScrollArea::Blue],
+        tileset: TilesetId(tileset),
+        back: data::assets::world::Back::Level,
+        plms: data::plm::PlmPopulation::default(),
+        enemies: vec![EnemyGraphics {
+            species: CERES_DOOR,
+            row: SpriteRow::new(2).unwrap(),
+        }],
+        starting_enemy_tiles: Vec::new(),
+        door_enemy_tiles: Vec::new(),
+        ceres_doors: vec![placed(CeresDoorKind::Door(Side::Left))],
+        ceres_ridley: false,
+        ceres_vents: Vec::new(),
+        setup: RoomSetup::CeresHaze,
+    }
+}
+
+/// A Ceres actor of `kind`, placed at an invented position.
+fn placed(kind: CeresDoorKind) -> data::assets::world::CeresDoorPlacement {
+    data::assets::world::CeresDoorPlacement {
+        slot: 0,
+        kind,
+        position: types::Pair {
+            x: Wrapping(128),
+            y: Wrapping(64),
+        },
+    }
+}
+
+fn tileset(id: u16, bits: u16) -> Tileset {
+    Tileset {
+        id: TilesetId(id),
+        palettes: PaletteSet(vec![Row([Colour(bits); 16])]),
+        ..Tileset::default()
+    }
+}
+
+fn rooms() -> Rooms {
+    rooms_of(version(1), version(0))
+}
+
+/// The rooms of one room whose version entered by [`CHOSEN`] is `chosen`.
+fn rooms_of(chosen: Version, default: Version) -> Rooms {
+    let doorway = |id| Doorway {
+        id,
+        room: ROOM,
+        arrival: Arrival {
+            way: Heading::Right,
+            view: Pair {
+                x: ScreenCoordinate(0),
+                y: ScreenCoordinate(0),
+            },
+            speed: None,
+        },
+        rule: DoorRule::Nothing,
+    };
+    let room = Room {
+        id: ROOM,
+        place: MapPlace {
+            area: Area::Ceres,
+            x: 0,
+            y: 0,
+        },
+        size: Screens {
+            width: 1,
+            height: 1,
+        },
+        scrollers: Scrollers {
+            up: 0x70,
+            down: 0xa0,
+        },
+        item_lighting: ItemLighting::Lit,
+        doors: vec![Door::To(CHOSEN), Door::To(OTHER)],
+        conditional: vec![Conditional {
+            condition: data::assets::world::Condition::EnteredBy(CHOSEN),
+            version: chosen,
+        }],
+        default,
+    };
+    Rooms {
+        world: World::new(vec![room], vec![doorway(CHOSEN), doorway(OTHER)]).unwrap(),
+        tilesets: Tilesets {
+            sets: vec![tileset(0, 0x0011), tileset(1, 0x0022)],
+            ..Tilesets::default()
+        },
+        actors: Actors {
+            species: (0..=CERES_RIDLEY.0)
+                .map(|id| Species {
+                    id: SpeciesId(id),
+                    palette: Some(Row([Colour(0x0100 | id); 16])),
+                })
+                .collect(),
+            common: Row([Colour(0x0055); 16]),
+            flash: Row([Colour(0x0044); 16]),
+            ceres_doors: CeresDoorColours {
+                calm: [Colour(0x0066); 15],
+                escape: [Colour(0x0077); 15],
+            },
+            ceres_ridley: CeresRidleyColours {
+                door: Row([Colour(0x00c0); 16]),
+                baby: Row([Colour(0x00c1); 16]),
+                rest: [Colour(0x00c2); 15],
+                glow1: [Colour(0x00c3); 15],
+                glow2: [Colour(0x00c4); 15],
+                glow3: [Colour(0x00c5); 15],
+                ..CeresRidleyColours::default()
+            },
+            ..Actors::default()
+        },
+        slopes: data::level::slope::Slopes::decode(&[0; 20], &[0; 512], &[0; 128]),
+        reactions: data::blocks::Reactions::default(),
+        samus: SamusPalettes {
+            suits: Suits {
+                power: Row([Colour(0x0088); 16]),
+                varia: Row([Colour(0x0099); 16]),
+                gravity: Row([Colour(0x00aa); 16]),
+            },
+            hurt: Row([Colour(0x00ab); 16]),
+            cinematic_grey: Row([Colour(0x00ac); 16]),
+            beams: vec![BeamPalette {
+                beams: types::Set::default(),
+                palette: Row([Colour(0x00bb); 16]),
+            }],
+        },
+    }
+}
+
+fn lit(bits: u16) -> [types::Colour; COLOURS] {
+    [types::Colour::new(bits).unwrap(); COLOURS]
+}
+
+fn loaded(call: RoomCall, through: DoorwayId) -> Result<Palette, LoadFault> {
+    loaded_with(call, through, &run_progress::Progress::default())
+}
+
+fn loaded_with(
+    call: RoomCall,
+    through: DoorwayId,
+    progress: &run_progress::Progress,
+) -> Result<Palette, LoadFault> {
+    loaded_from(call, through, progress, &rooms())
+}
+
+fn loaded_from(
+    call: RoomCall,
+    through: DoorwayId,
+    progress: &run_progress::Progress,
+    rooms: &Rooms,
+) -> Result<Palette, LoadFault> {
+    let mut palette = Palette {
+        screen: lit(0),
+        goal: lit(0x0033),
+    };
+    load(
+        Some(call),
+        through,
+        Run {
+            progress,
+            ceres: boss_ceres_ridley::Stage::Calm,
+        },
+        rooms,
+        &mut palette,
+    )
+    .map(|()| palette)
+}
+
+/// Sprite row `row`'s colours.
+fn row(colours: &[types::Colour; COLOURS], row: usize) -> &[types::Colour] {
+    &colours.as_chunks::<16>().0[8..][row]
+}
+
+#[test]
+fn fetching_the_contents_sets_the_sprite_rows_and_shows_her_shots_colours() {
+    let palette = loaded(RoomCall::FetchContents, CHOSEN).unwrap();
+    let colours = |bits| [types::Colour::new(bits).unwrap(); 16];
+    assert_eq!(row(&palette.screen, 6), colours(0x00bb));
+    assert_eq!(palette.screen[..224], lit(0)[..224]);
+    assert_eq!(palette.screen[240..], lit(0)[240..]);
+    let goal = &palette.goal;
+    assert_eq!(goal[..128], lit(0x0033)[..128]);
+    assert_eq!(row(goal, 0), colours(0x0044));
+    assert_eq!(row(goal, 1), colours(0x0033));
+    assert_eq!(row(goal, 2), colours(0x0100 | CERES_DOOR.0));
+    assert_eq!(row(goal, 4), colours(0x0088));
+    assert_eq!(row(goal, 5), colours(0x0055));
+    assert_eq!(row(goal, 6), colours(0x00bb));
+    assert_eq!(row(goal, 7)[0], colours(0x0033)[0]);
+    assert_eq!(row(goal, 7)[1..], colours(0x0066)[1..]);
+}
+
+#[test]
+fn her_suit_is_the_gravity_suits_over_the_varias_and_beams_with_no_palette_load_nothing() {
+    let mut progress = run_progress::Progress::default();
+    progress.inventory.items_switched_on[types::Item::VariaSuit] = true;
+    let varia = loaded_with(RoomCall::FetchContents, CHOSEN, &progress).unwrap();
+    progress.inventory.items_switched_on[types::Item::GravitySuit] = true;
+    let gravity = loaded_with(RoomCall::FetchContents, CHOSEN, &progress).unwrap();
+    assert_eq!(row(&varia.goal, 4)[0].bits(), 0x0099);
+    assert_eq!(row(&gravity.goal, 4)[0].bits(), 0x00aa);
+    progress.inventory.beams_switched_on[types::Beam::Charge] = true;
+    assert!(loaded_with(RoomCall::FetchContents, CHOSEN, &progress).is_ok());
+    progress.inventory.beams_switched_on[types::Beam::Wave] = true;
+    assert_eq!(
+        loaded_with(RoomCall::FetchContents, CHOSEN, &progress),
+        Err(LoadFault::Beams)
+    );
+}
+
+#[test]
+fn fetching_the_tiles_heads_the_colours_for_the_chosen_versions_tileset() {
+    let palette = loaded(RoomCall::FetchTiles, CHOSEN).unwrap();
+    let (tileset, rest) = palette.goal.split_at(16);
+    assert_eq!(tileset, &lit(0x0022)[..16]);
+    assert_eq!(rest, &lit(0x0033)[16..]);
+    assert_eq!(palette.screen, lit(0));
+    let palette = loaded(RoomCall::FetchTiles, OTHER).unwrap();
+    assert_eq!(palette.goal[..16], lit(0x0011)[..16]);
+}
+
+#[test]
+fn a_new_games_start_loads_its_default_version_over_the_goal_it_began_with() {
+    let began = lit(0x0066);
+    let started = super::start(
+        ROOM,
+        Run {
+            progress: &run_progress::Progress::default(),
+            ceres: boss_ceres_ridley::Stage::Calm,
+        },
+        &rooms(),
+        &began,
+        &[types::ScreenKind::Closed; world_blocks::SCREEN_COUNT],
+        &mut test_random(),
+    )
+    .unwrap();
+    let colours = |bits| [types::Colour::new(bits).unwrap(); 16];
+    let goal = &started.goal;
+    // Entered by no door, the default version's tileset: colours 0 to 15, then the goal the
+    // new game began with.
+    assert_eq!(goal[..16], lit(0x0011)[..16]);
+    assert_eq!(goal[16..128], began[16..128]);
+    assert_eq!(row(goal, 0), colours(0x0044));
+    assert_eq!(row(goal, 2), colours(0x0100 | CERES_DOOR.0));
+    assert_eq!(row(goal, 5), colours(0x0055));
+    assert_eq!(started.actors.doors.len(), 1);
+    assert_eq!(
+        door_cells(&rooms().world, started.room.id, &started.room.entry),
+        Err(LoadFault::DoorNotListed(ROOM)),
+        "the fixture's door at place 5 is past the room's two doors"
+    );
+    assert_eq!(started.map.1, Area::Ceres);
+    assert_eq!(
+        super::start(
+            RoomId(9),
+            Run {
+                progress: &run_progress::Progress::default(),
+                ceres: boss_ceres_ridley::Stage::Calm,
+            },
+            &rooms(),
+            &began,
+            &[types::ScreenKind::Closed; world_blocks::SCREEN_COUNT],
+            &mut test_random(),
+        )
+        .map(|_| ()),
+        Err(LoadFault::Start)
+    );
+}
+
+#[test]
+fn the_other_calls_leave_the_colours() {
+    let palette = loaded(RoomCall::BuildRoom(types::DoorwayId(CHOSEN.0)), CHOSEN).unwrap();
+    assert_eq!(palette.goal, lit(0x0033));
+}
+
+#[test]
+fn a_doorway_outside_the_world_loads_nothing() {
+    assert_eq!(
+        loaded(RoomCall::FetchTiles, DoorwayId(9)),
+        Err(LoadFault::Room(DoorwayId(9)))
+    );
+}
+
+fn built(rooms: &Rooms) -> Result<super::Room, LoadFault> {
+    let before = [types::ScreenKind::Closed; world_blocks::SCREEN_COUNT];
+    let progress = run_progress::Progress::default();
+    let run = Run {
+        progress: &progress,
+        ceres: boss_ceres_ridley::Stage::Calm,
+    };
+    room(CHOSEN, run, rooms, &before)
+}
+
+#[test]
+fn building_the_room_gives_its_blocks_its_doors_by_cell_and_its_screens() {
+    let built = built(&rooms()).unwrap();
+    let asking = built.geometry.asking();
+    let at = |x, y| types::World::block(&asking, types::Cell { x, y });
+    assert_eq!(at(1, 0), types::Block::Solid);
+    assert_eq!(at(0, 0), types::Block::Air);
+    assert_eq!(
+        at(1, 1),
+        types::Block::Air,
+        "a door to a room lets her through"
+    );
+    assert_eq!(
+        at(2, 1),
+        types::Block::Solid,
+        "a door the room lacks doesn't"
+    );
+    assert_eq!(
+        door_cells(&rooms().world, built.id, &built.entry),
+        Err(LoadFault::DoorNotListed(ROOM)),
+        "a door block whose place the room's doors lack is content the world rules out"
+    );
+    let mut entry = built.entry.clone();
+    entry.cells[18] = Block::default();
+    let cells: Vec<_> = door_cells(&rooms().world, built.id, &entry)
+        .unwrap()
+        .iter()
+        .map(|door| match door.leads {
+            Leads::Doorway { doorway, .. } => (door.cell, Some(doorway)),
+            Leads::Nowhere => (door.cell, None),
+        })
+        .collect();
+    assert_eq!(
+        cells,
+        [(types::Cell { x: 1, y: 1 }, Some(types::DoorwayId(CHOSEN.0)))]
+    );
+    assert_eq!(
+        built.camera,
+        CameraInputs {
+            screens: core::iter::once(Screen::Short)
+                .chain([Screen::Closed; world_blocks::SCREEN_COUNT - 1])
+                .collect(),
+            size: [1, 1],
+            heights: [0x70, 0xa0],
+        }
+    );
+}
+
+/// What the fixture's version places: its one door.
+fn no_actors() -> super::CeresActors {
+    let door = |kind, facing| {
+        boss_ceres_ridley::CeresDoor::place(
+            kind,
+            facing,
+            placed(CeresDoorKind::ShaftDoor).position,
+            boss_ceres_ridley::Stage::Calm,
+        )
+        .door
+    };
+    super::CeresActors {
+        slots: super::ActorSlots {
+            vents: vec![],
+            doors: vec![0],
+        },
+        vents: Vec::new(),
+        mounted_vents: Vec::new(),
+        ridley: None,
+        doors: vec![door(boss_ceres_ridley::DoorKind::Door, Side::Left)],
+        shaft_overlay: None,
+    }
+}
+
+/// Ridley's room: Ridley and the door of his room.
+fn ridleys_room() -> Version {
+    let mut ridley = version(1);
+    ridley.ceres_ridley = true;
+    ridley.enemies.push(EnemyGraphics {
+        species: CERES_RIDLEY,
+        row: SpriteRow::new(1).unwrap(),
+    });
+    ridley.ceres_doors = vec![placed(CeresDoorKind::RidleyDoor)];
+    ridley.setup = RoomSetup::CeresRidleyHaze;
+    ridley
+}
+
+#[test]
+fn ridleys_room_places_him_first_and_the_door_of_his_room_unless_he_is_beaten() {
+    fn run(progress: &run_progress::Progress) -> Run<'_> {
+        Run {
+            progress,
+            ceres: boss_ceres_ridley::Stage::Calm,
+        }
+    }
+    let mut progress = run_progress::Progress::default();
+    let rooms = rooms_of(ridleys_room(), version(0));
+    let actors = super::ceres_actors(CHOSEN, run(&progress), &rooms, &mut test_random()).unwrap();
+    let placing = actors.ridley.unwrap();
+    assert_eq!(placing.stage, boss_ceres_ridley::Stage::Calm);
+    assert_eq!(placing.boss, boss_ceres_ridley::Boss::CeresRidley);
+    assert_eq!(actors.doors.len(), 1);
+    assert_eq!(
+        actors.doors[0].kind,
+        boss_ceres_ridley::DoorKind::RidleyDoor
+    );
+    assert_eq!(actors.doors[0].facing, Side::Right);
+    progress.defeated[types::Area::Ceres][types::BossKind::MainBoss] = true;
+    let beaten = super::ceres_actors(CHOSEN, run(&progress), &rooms, &mut test_random()).unwrap();
+    assert_eq!(beaten.ridley, None);
+    // Ridley's species, loaded where the version doesn't place him, is another actor.
+    let mut unplaced = ridleys_room();
+    unplaced.ceres_ridley = false;
+    assert_eq!(
+        super::ceres_actors(
+            CHOSEN,
+            run(&progress),
+            &rooms_of(unplaced, version(0)),
+            &mut test_random()
+        ),
+        Err(LoadFault::OtherActors)
+    );
+}
+
+#[test]
+fn his_placing_sets_his_rooms_colours_and_the_door_of_his_room_takes_its_own_palette() {
+    let progress = run_progress::Progress::default();
+    let rooms = rooms_of(ridleys_room(), version(0));
+    let goal = loaded_from(RoomCall::FetchContents, CHOSEN, &progress, &rooms)
+        .unwrap()
+        .goal;
+    let colours = |bits| [types::Colour::new(bits).unwrap(); 16];
+    assert_eq!(row(&goal, 1), colours(0x0100 | CERES_RIDLEY.0));
+    // The door's own palette: his room's content, then the doors' calm set over it.
+    assert_eq!(row(&goal, 2)[0], colours(0x00c0)[0]);
+    assert_eq!(row(&goal, 2)[1..], colours(0x0066)[1..]);
+    assert_eq!(row(&goal, 3), colours(0x00c1));
+    // The palette he is drawn in, the doors', black but for its first colour.
+    assert_eq!(row(&goal, 7)[0], colours(0x0033)[0]);
+    assert_eq!(row(&goal, 7)[1..], colours(0)[1..]);
+}
+
+#[test]
+fn the_shafts_overlay_is_placed_and_sets_the_doors_colours() {
+    let progress = run_progress::Progress::default();
+    let run = Run {
+        progress: &progress,
+        ceres: boss_ceres_ridley::Stage::Calm,
+    };
+    let mut shaft = version(1);
+    shaft.ceres_doors = vec![
+        placed(CeresDoorKind::ShaftOverlay),
+        placed(CeresDoorKind::Door(Side::Left)),
+    ];
+    let rooms = rooms_of(shaft, version(0));
+    let actors = super::ceres_actors(CHOSEN, run, &rooms, &mut test_random()).unwrap();
+    assert_eq!(
+        actors.shaft_overlay,
+        Some(placed(CeresDoorKind::ShaftOverlay).position)
+    );
+    assert_eq!(actors.doors.len(), 1);
+    let mut overlay = version(1);
+    overlay.ceres_doors = vec![placed(CeresDoorKind::ShaftOverlay)];
+    let goal = loaded_from(
+        RoomCall::FetchContents,
+        CHOSEN,
+        &progress,
+        &rooms_of(overlay, version(0)),
+    )
+    .unwrap()
+    .goal;
+    assert_eq!(
+        row(&goal, 7)[1..],
+        [types::Colour::new(0x0066).unwrap(); 15]
+    );
+}
+
+#[test]
+fn a_version_placing_another_actor_places_no_doors() {
+    let mut other = version(1);
+    other.enemies[0].species = SpeciesId(0);
+    let progress = run_progress::Progress::default();
+    let run = Run {
+        progress: &progress,
+        ceres: boss_ceres_ridley::Stage::Calm,
+    };
+    let rooms = rooms_of(other, version(0));
+    assert_eq!(
+        super::ceres_actors(CHOSEN, run, &rooms, &mut test_random()),
+        Err(LoadFault::OtherActors)
+    );
+    assert_eq!(
+        super::ceres_actors(OTHER, run, &rooms, &mut test_random()),
+        Ok(no_actors())
+    );
+}
+
+#[test]
+fn a_rooms_scroll_cell_and_stand_in_start_through_the_blocks_and_a_placed_loop_is_refused() {
+    use data::plm::{Extension, PlmEntry, PlmKind, ScrollChange, ScrollChangesId};
+    use types::room_cell::{CellKind, Mark, MarkMeaning, ReactingMark, StandInWay};
+    let at = |x, y| types::Cell { x, y };
+    let entry = |kind, x, y| PlmEntry { kind, x, y };
+    let mut placing = version(1);
+    placing.plms.scroll_changes = vec![vec![ScrollChange {
+        screen: 0,
+        area: ScrollArea::Red,
+    }]];
+    placing.plms.entries = vec![
+        entry(PlmKind::Scroll(ScrollChangesId(0)), 3, 2),
+        entry(PlmKind::Extension(Extension::Left), 5, 2),
+    ];
+    let room = built(&rooms_of(placing.clone(), version(0))).unwrap();
+    let cells = room.geometry.cells();
+    let scroll = cells.get(at(3, 2)).unwrap();
+    assert_eq!(
+        scroll.kind,
+        data::level::cell::cell_kind(data::level::BlockKind::SpecialAir(data::level::Bts(0)))
+    );
+    assert!(matches!(
+        &scroll.mark,
+        Mark::Reacting(ReactingMark {
+            means: MarkMeaning::Scroll,
+            ..
+        })
+    ));
+    let changes: Vec<_> = room
+        .places
+        .0
+        .iter()
+        .filter_map(|place| {
+            if let world_blocks::Place::Scroll(scroll) = place {
+                Some((scroll.cell, scroll.changes.clone()))
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(
+        changes,
+        [(
+            at(3, 2),
+            vec![world_blocks::ScreenChange {
+                screen: at(0, 0),
+                becomes: types::ScreenKind::Closed,
+            }]
+        )]
+    );
+    let stand_in = cells.get(at(5, 2)).unwrap();
+    assert_eq!(stand_in.kind, CellKind::StandIn(StandInWay::Across));
+    assert_eq!(stand_in.mark, Mark::Reach(1));
+    assert_eq!(
+        types::World::block(&room.geometry.asking(), at(5, 2)),
+        types::Block::StandsFor(Some(at(6, 2)))
+    );
+    placing
+        .plms
+        .entries
+        .push(entry(PlmKind::Extension(Extension::Right), 6, 2));
+    assert_eq!(
+        built(&rooms_of(placing, version(0))),
+        Err(LoadFault::Geometry),
+        "two placed stand-ins naming each other loop"
+    );
+}
+
+#[test]
+fn a_version_placing_unplaced_plms_or_a_short_level_builds_no_room() {
+    let mut item = version(1);
+    item.plms.entries.push(data::plm::PlmEntry {
+        kind: data::plm::PlmKind::Item(data::plm::ItemPlm::MorphBall, 0),
+        x: 0,
+        y: 0,
+    });
+    assert_eq!(
+        built(&rooms_of(item, version(0))),
+        Err(LoadFault::UnplacedPart)
+    );
+    let mut short = version(1);
+    short.level.pop();
+    assert_eq!(
+        built(&rooms_of(short, version(0))),
+        Err(LoadFault::Geometry)
+    );
+}
