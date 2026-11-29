@@ -25,6 +25,7 @@ the player's ROM; no content bytes are in the vectors.
 | LeavingView | $90:B16A-B196 tests view bounds and calls $90:ADB7-AE05 to clear the body and update count; $90:AF2F-AF35 calls the test after flying motion/contact, including its freshly changed impact, not stationary impact updates |
 | EndingShot | $90:AEF3-AEFF and $90:ADB7-AE05; $A0:A143-A225 marks power shots consumed on enemy contact; $93:822F-8238 clears at clip end |
 | BeamPictures | $93:8000-8070, $93:80CF-814D, $93:81E9-823F; clip import converts frame holds, radius, spritemap and trail appearance, repeats and termination |
+| NewlyCreated | $91:E00D (initialise Samus): $91:E013..E028 zeroes $0A02..0E0B, every slot array below with the fractions $0B8C/$0BA0, the trail countdowns $0C90, the launch byte $0C7C, cooldown $0CCC and count $0CCE; $91:E0C5..E0D3 sets each slot's pre-instruction $0C68 to the RTS $B169 (not State). It writes nothing in the exhaust table at $7E:D658.. Callers: $8B:A3A8 (intro initial); $82:8014 (attract demo load, game state 28h); $82:8057, the start on Ceres ($7E:D914 = 1Fh), on the Landing Site (22h) and every other start already on Zebes (a save load, continue after game over) |
 
 The observed first active shot is slot zero in `chain-any-0003-DFD7`: live at frames 157-160,
 consumed at the cut at 160, absent at 161. All earlier shots are absent. Its position and speeds
@@ -81,6 +82,44 @@ wall jumping and knockback cancel grapple without firing a power beam ($90:DDB6)
 reference specifically suppresses the held-shoot spin-jump attempt at frame 81; the cooldown
 must remain zero rather than reserve one for the pose's forbidden muzzle. Muzzle Forbidden
 describes an attempted shot's origin decision; it is not a substitute for caller eligibility.
+
+## A newly created Samus
+
+The creation's clear and the room/elevator clear ($90:AD22) differ only in the fractions: both
+leave every slot free with zero trail countdown, count and cooldown, and only $90:AD22 keeps
+$0B8C/$0BA0. The creation also clears the selection and protection words around them, which are
+the equipment and health owners'. The pre-instruction it writes is the free slot's idle value,
+masked as above.
+
+Neither clear touches the exhaust table. Boot ($80:8482..84AD) clears all of bank $7E, and no
+other routine in banks $80, $81, $82, $8B, $90 or $91 clears $D658; only the spawn ($90:B68B)
+and the ageing ($90:B6C0, $90:B6D8) write it. A puff still alive at a creation or across a
+room/elevator reset would therefore carry on in the original; the clean reset and creation both
+leave none (docs/LEGACY.md). Every recorded creation has none, and the
+clean State as she is made has none: a puff from before her creation belongs to a State she no
+longer has.
+
+| Vector | Row, cuts | What the record shows |
+| --- | --- | --- |
+| W-created-intro | `any-intro-0568`, 0 → 1 | Scene function $1F51 $A395 at 0, new state handler $0A44 0 → $E86A. All slot words, fractions, trails, cooldown and count zero on both cuts; $0C68 0 → $B169 |
+| W-created-ceres | `any-ceres-arrival`, 2 → 3 | $0A44 $E8CD → $E86A. Slot 0's trail countdown $0C90 4 → 0, the countdown the intro fight's last retired missile left; everything else zero |
+| W-created-landing | `any-zebes-arrival`, 0 → 1 | Current state handler $0A42 $E713 → $E8CD (the landing branch). All zero on both cuts |
+
+The State is compared whole: per slot its phase (free when $0C18 and $0C2C are zero), $0C90,
+$0B8C and $0BA0; $0CCC, $0CCE; and each of the 18 exhaust positions, occupied when $D658 is
+nonzero. These are 40 fields per cut. The creation's State then holds unchanged on cuts 1..1650
+of `any-intro-0568` (1,650 cuts, to the start of the fight's row `any-intro-2219`), on 3..191 of
+`any-ceres-arrival` and on 1..231 of `any-zebes-arrival`.
+
+`$TEMP/collab/weapons-projectiles-1064-ref/reference.py` (local only) holds the reference model
+of NewlyCreated and reads the three creations from the lean cache. It agrees with all four
+`created` vectors, and each recorded vector's before and after equal the record's cuts. Over the
+three recorded creations it matches 3/3 cuts (120/120 fields); a do-nothing model that keeps the
+State held before matches 2/3 (119/120), missing Ceres's trail countdown. The constructed
+W-created-replaces separates the creation from the room/elevator reset by its retained
+fractions, and from a do-nothing model or one that keeps the exhaust by its shots, trails, count,
+cooldown and its two live puffs: a model that keeps the exhaust agrees with 3/4 `created`
+vectors, a do-nothing model with 2/4.
 
 ## Trail appearance at the content edge
 
