@@ -105,7 +105,10 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     needed only by the milestone itself.
 19. **The root decides cuts from independent findings** (Jim, 2026-11-14). The root records
     why the expected improvement warrants the cost and risk; a cut brief carries concrete shape
-    outcomes. A scope change goes to Jim, and the lane stops until he answers.
+    outcomes. A scope change goes to Jim, and the lane stops until he answers. A cut round
+    follows each behaviour round (Jim, 2026-11-28): before a domain's next behaviour round, the
+    shape findings queued for it that remove code run as a cut round, or its queue says why none
+    is due.
 20. **A round's fixed cost is cut where automation already holds the barrier.** The export,
     the box, the scans and the code rules hold the clean room on every round. The
     adversary gates a domain's first spec, and later a spec delta that adds a mechanism (a
@@ -247,6 +250,27 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     the audio waveform is never compared (decision 23). A scene's music requests are its
     domain's output at that boundary, not audio's (U1's) (Jim, 2026-11-25); a spec that still
     gives them to audio follows at its next touch.
+38. **The engine stays small enough to read** (Jim, 2026-11-28 and 2026-11-29). All code that
+    ends up in the app binary, crates/app and every crate it links, holds at most 60,000 code
+    lines, and much fewer if it can; `uv run --locked --project tools volume` measures it, and each
+    session review reports it. It is reported, not a gate on a round. Size is judged by readability,
+    never by line pressure and never against another code base: duplication, near-duplicate types
+    and the conversions between them, state held twice, an adapter that works around an interface
+    which can't say what the model needs, and code larger than an explicit form needs are findings;
+    code crammed to save lines is a finding just as much. The round gate reads both the model and
+    game's wiring this way, and an integration that grows `crates/game` names why.
+39. **A landing rests on its local proof** (Jim, 2026-11-28). CI doesn't repeat what already ran
+    locally. `gate --full` runs every CI job a change starts on its exact tree and records a
+    proof of the tree, its inputs and its base; the land tool publishes it with the landing, and
+    CI confirms it and runs only the jobs it lacks. A main push to a proved head runs nothing.
+    Each check runs once on the final tree; narrow checks run while iterating. The nightly cold
+    run is the backstop for a local environment that drifts.
+40. **The community's tools come before our own** (Jim, 2026-11-29). A need that git, cargo,
+    GitHub or a maintained community tool already meets (the standards' pinned tools among them,
+    such as scc for volume and jscpd for duplication) is met with that tool. The project writes
+    its own tooling only for what is specific to it, and a change that adds a tool names the
+    existing ones it checked and why they don't serve. Every line of our own tooling is surface
+    the project supports.
 
 What this rules out: code whose structure is the original's routines. That means a function per
 bank routine, branches in the 65816's order, flags re-derived from `wrapping_sub`, and module docs
