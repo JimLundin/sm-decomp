@@ -220,7 +220,7 @@ fn after_screen(before: &State, after: &State) -> Option<FrameOfWork> {
             Some(FrameOfWork::Options(options.menu.settings))
         }
         (Screen::Options(_), Screen::Intro(intro)) => {
-            Some(FrameOfWork::Options(intro.actors.settings))
+            Some(FrameOfWork::Options(intro.actors.entry.settings))
         }
         (Screen::Options(_), Screen::Title(_) | Screen::FileSelect(_))
         | (Screen::Title(_) | Screen::Intro(_), _) => None,

@@ -450,6 +450,9 @@ impl super::Platform for NewGame {
     fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting {
         Answers::sounds_waiting(self)
     }
+    fn hurt(&self) -> Option<samus_appearance::HurtOpportunity> {
+        Answers::hurt(self)
+    }
     fn settled_random(&self) -> RandomSequence {
         Answers::settled_random(self)
     }
