@@ -41,6 +41,8 @@ ROM-derived bytes never go in commits or logs ([ORACLE §7](ORACLE.md#7-data-the
    [transition](cleanroom/PROCESS.md#replay-transition)).
 5. Every indexed case holds its reviewed outcome, observation digest and counts; an expected
    Unsupported boundary remains Unsupported ([STATUS](STATUS.md)).
+5a. A constant game supplies in place of a missing producer is an observed input of the scoped
+    case, or a typed Unsupported ([PROCESS step 9](cleanroom/PROCESS.md#a-round)).
 6. The clean crates are held to the gates and lints of
    [MODEL §4](architecture/MODEL.md#4-gates-and-lints).
 6a. The lowest rung's needs list is a limit: nothing outside it starts (decision 24).
@@ -100,7 +102,8 @@ ROM-derived bytes never go in commits or logs ([ORACLE §7](ORACLE.md#7-data-the
 17. A round: spec, brief, spec gate (first spec or a new mechanism), launch, implement,
     import, blind review (first round or when asked), integrate, round gate, land as one
     commit ([PROCESS](cleanroom/PROCESS.md#a-round), decision 20).
-18. As many lanes as disk and CI hold, on disjoint files, one round in flight per domain
+18. As many lanes as disk and CI hold, on disjoint files, one round in flight per domain outside
+    a group, and a group's rounds as one stack
     ([PROCESS](cleanroom/PROCESS.md#what-can-run-at-once)).
 18a. Lane sub-agents default to GPT-6.2 Sol ([PROCESS](cleanroom/PROCESS.md#roles)).
 19. Shift end stops new scope; active work finishes. New rounds start nightly; off-hours

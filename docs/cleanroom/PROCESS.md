@@ -40,11 +40,12 @@ its responsibility into a successful no-op.
 ## Roles
 
 Each role is its own session with its own skill, and is never combined with another role in one
-session. The root starts each session with a brief.
+session. Each session starts with a brief: a group's coordinator briefs its group's sessions, and
+the root briefs the rest.
 
 | Role | Does | Skill |
 | --- | --- | --- |
-| root | runs the round: briefs, exports, launches, imports, lands, reports to Jim | [root](../../.agents/skills/root/SKILL.md) |
+| root | runs the rounds outside groups: briefs them and the coordinators, exports, launches, imports, lands every change, reports to Jim | [root](../../.agents/skills/root/SKILL.md) |
 | coordinator | runs one group's rounds as a stack: briefs and rules inside the group, stages its stack for the root to land | [coordinator](../../.agents/skills/coordinator/SKILL.md) |
 | observer | reads the original; writes the spec, the vectors, the decode notes and the reference model; answers gaps | [observer](../../.agents/skills/observer/SKILL.md) |
 | adversary | gates a spec before a round, and a round before it lands | [adversary](../../.agents/skills/adversary/SKILL.md) |
@@ -58,10 +59,10 @@ a group. Rounds in different groups touch disjoint files, apart from the shared 
 group plan names with their single writer per landing. Inside a group the rounds are one stack
 of lane branches, each on the one below, so a shared file changes once per step. When a step
 changes, each step above it rebases onto the one below (`git rebase --onto`) and runs
-`gate --full`, which reuses the proof of a tree that didn't change; the stack lands bottom-up as
-one batch, its lanes in order (`land NAME STEP...`). A coordinator runs each
-group and records its rulings in the group's section of the coordination log; the root keeps
-the barrier, exports and imports, lands every stack, and rules across groups.
+`gate --full` again. The stack lands bottom-up as one batch, its lanes in order
+(`land NAME STEP...`). A coordinator runs each group and records its rulings in the group's
+section of the coordination log; the root keeps the barrier, exports and imports, lands every
+stack, and rules across groups.
 
 Every role except the confined two (implementer, blind reviewer) also follows the
 [lane](../../.agents/skills/lane/SKILL.md) skill for its worktree, commits, proof and report.
@@ -211,23 +212,29 @@ Each step names its owner, what it waits for, and its done-condition.
 
    Missing neighbours can be independently observed inputs of a scoped production case, with
    their ownership and timing explicitly unproved. Required missing integrated producers remain
-   Unsupported and are named in the domain's gaps. Previous gameplay never supplies them.
-10. **Round gate** (adversary), in two parts so that review stays off the critical path. The
-    spec-and-model part starts at step 7's import, alongside integration: the spec delta, the
-    model's leaks and shape, and the blind review when it ran. The integration part reads the
-    landing PR's diff while its CI runs. A finding that only corrects wording (stale docs, a gaps
-    line, a ledger record's description, a missing limit) is fixed by the root on the landing branch
-    and re-read by the adversary in the same pass; a finding that changes what a spec rule says, a
-    vector, the model or a replay outcome goes to its owner. The two parts together read the leaks,
-    the spec delta when step 3 didn't gate it, replay provider independence, carried production
-    State, case outcomes and first differences against `main`, and the blind review. It says whether
-    the next round needs a blind review. Both parts judge size by readability (decision 38): the
-    model part reads the model for duplication, near-duplicate types and code larger than an
-    explicit form needs; the integration part reports `crates/game`'s net change and names each
-    piece of wiring that a shared type or a model output would remove. A net gain in game without a
-    reason is a finding for the integrator, and so is code crammed to save lines. Done on a verdict
-    of MERGE. Findings go to the integrator (replay provider, adapter), or into the next round's
-    queue (model shape, spec gaps).
+   Unsupported and are named in the domain's gaps. Previous gameplay never supplies them. A
+   constant that game supplies in place of a missing producer becomes an observed input of the
+   scoped case, or a typed Unsupported (Jim, 2026-11-29).
+10. **Round gate** (adversary), in two parts so that review stays off the critical path. Done on a
+    verdict of MERGE.
+    1. The spec-and-model part starts at step 7's import, alongside integration. It reads the spec
+       delta, the model's leaks and shape, and the blind review when it ran.
+    2. The integration part reads the integration's diff once the integrator reports.
+    3. Together the two parts read the leaks, the spec delta when step 3 didn't gate it, replay
+       provider independence, carried production State, case outcomes and first differences
+       against `main`, and the blind review.
+    4. Both parts judge size by readability (decision 38). The model part reads the model for
+       duplication, near-duplicate types and code larger than an explicit form needs. The
+       integration part reports `crates/game`'s net change and names each piece of wiring that a
+       shared type or a model output would remove. A net gain in game without a reason is a
+       finding for the integrator, and so is code crammed to save lines.
+    5. The gate says whether the next round needs a blind review.
+    6. A finding that only corrects wording (stale docs, a gaps line, a ledger record's
+       description, a missing limit) is fixed by the root on the landing branch. The adversary
+       re-reads it in the same pass.
+    7. A finding that changes what a spec rule says, a vector, the model or a replay outcome goes
+       to its owner: the integrator for the replay provider and the adapter, the next round's
+       queue for model shape and spec gaps.
 11. **Land** (root): the spec, the import and the integration of the round together, each
     as its own commits. On the round's branch the root moves a plan domain's `status` in
     [`docs/architecture/domains.toml`](../architecture/domains.toml) when its work starts or
@@ -249,8 +256,9 @@ Each step names its owner, what it waits for, and its done-condition.
 
 **A manageable amount.** The root runs as many lanes at
 once as the machine and CI hold: disk for each building lane's own `target/` (about 5 GB) with
-room to spare, and GitHub's limit of 20 concurrent jobs. At most one round is in flight per
-model, so a domain with two models may have one round on each. The root names each lane to Jim
+room to spare, and GitHub's limit of 20 concurrent jobs. Outside a group, at most one round is
+in flight per model, so a domain with two models may have one round on each. A group's stack may
+hold several rounds of one model, each on the step below. The root names each lane to Jim
 when it starts, and reports its result when it ends. Within that limit, the dependencies below
 decide what may overlap.
 
@@ -290,8 +298,9 @@ README is regenerated at landing, never merged by hand.
 writes nothing, and the integrator works outside the clean crates.
 
 **Across rounds of one domain:** the observer answers round N's gaps (step 1 of round N+1) as
-soon as step 6 reports them, alongside N's steps 7 to 10. Round N+1's export (step 5) waits for
-N to land, so the implementer starts from the landed model.
+soon as step 6 reports them, alongside N's steps 7 to 10. Round N+1's export (step 5) starts from
+N's model: from `main` once N lands, or from N's step branch after N's import when a group stacks
+both.
 
 **Across domains:**
 
@@ -388,10 +397,11 @@ review included. Each session has three parts:
    Report the behaviour share of the session's commit lines (MODEL §1 decision 36). Count the lines
    added and removed under `crates/clean/` and the played loop
    (`crates/game/src/production/played*`), against all other lines under `crates/` and `tools/`,
-   from `git diff --numstat` over the session's range. Report the engine's size with `cargo checks
-   volume <session start>`: the total against the 60k ceiling, and `crates/game` and the clean
-   crates before and after (decision 38). Update each selected work issue with its actual outcome,
-   evidence and remaining dependency; the session review links those issues.
+   from `git diff --numstat` over the session's range. Report the engine's size with `uv run
+   --locked --project tools volume <rev>` against the last session review's revision: the total
+   against the 60k ceiling, and `crates/game` and the clean crates before and after (decision 38).
+   Update each selected work issue with its actual outcome, evidence and remaining dependency; the
+   session review links those issues.
 
 **Finish active work.** The scheduled shift end stops new scope, not completion. Every task or
 round already started continues beyond scheduled hours through necessary implementation and
