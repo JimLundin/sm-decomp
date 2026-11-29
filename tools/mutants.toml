@@ -1939,6 +1939,15 @@ after = '''let _ = facing;
 case = "played any-ceres-arrival 0 222"
 
 [[fault]]
+name = "played-new-game-start-facing-lost"
+rule = "screens-arrival/ANewGameBegins"
+responsibility = "played"
+file = "crates/game/src/production/played/start.rs"
+before = "let samus = fresh(whole(handed_on.place), handed_on.facing);"
+after = "let samus = fresh(whole(handed_on.place), types::Facing::Left);"
+case = "played any-ceres-arrival 0 222"
+
+[[fault]]
 name = "appearance-elevator-body-publishes-before-nmi"
 rule = "samus-appearance/ElevatorStandingPicture"
 responsibility = "appearance"

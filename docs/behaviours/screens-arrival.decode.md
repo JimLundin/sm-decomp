@@ -95,7 +95,7 @@ The #1091 amendment (her facing in `ANewGameBegins`) extends that model to
   place, her prior centre and her facing: the integrator hands them to samus-movement's
   `NewlyCreated` (#1060), which makes her movement State, and the arrival crate takes no dependency
   on it. Her look is samus-appearance's initialization (`AppearanceState::INITIAL`, its §1.6). Her
-  figure stays game's (`fresh_at` wraps the pose `NewlyCreated` makes in `Sprite::Plain`, gap G1)
+  figure stays game's (`fresh` wraps the pose `NewlyCreated` makes in `Sprite::Plain`, gap G1)
   until samus-appearance takes it (#1064, or its next round).
 - **Her facing** (#1091). The original's initialisation (`$91:E00D`) writes pose 0 (facing
   forward, power suit) and pose direction 0: `0A1C`/`0A1E`/`0A20` read 000Ah/0104h/000Ah at

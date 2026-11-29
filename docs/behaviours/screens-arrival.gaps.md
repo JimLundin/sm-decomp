@@ -9,7 +9,7 @@ it and how the engine stands in for it until then. The decode notes keep the add
 `ANewGameBegins` hands on her place, her prior centre and her facing (`Screen`), and
 samus-movement's `NewlyCreated` makes her movement State from them. Her look as she is made is
 already samus-appearance's initialization (its §1.6). Her figure is still game's: its fresh actor
-(`fresh_at`) puts the pose `NewlyCreated` makes in the plain sprite, until samus-appearance
+(`fresh`) puts the pose `NewlyCreated` makes in the plain sprite, until samus-appearance
 (#1064, or its next round) takes it.
 Game has no prior-centre field apart from her place, which is the same value at the new game.
 
