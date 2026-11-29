@@ -35,7 +35,10 @@ Index 3 `$82:ED42`, after the cursor's move (`OptionsCursor`):
   `$82:EDA7`:
   - start game `$82:EDB1`: when the loading game state `$7E:D914` is main gameplay (5), index 4
     at once; otherwise fade delay and counter 0 and index Ch;
-  - English and Japanese text `$82:EDDA`: the cursor 0 and `$09E2` switched;
+  - English and Japanese text `$82:EDDA`: the cursor 0 and `$09E2` switched. Both items share
+    the one routine, and it reads only `$09E2`, never the cursor: 1 becomes 0 and 0 becomes 1,
+    so choosing the text of the language already in force switches to the other
+    (`C-language-english-on`, `C-language-japanese-on`, `C-two-language-then-start`);
   - controller and special setting `$82:EE55`: mosaic on for BG1 and BG2 with block size 0
     (`$57` = 03h), delay and counter 0, index 5.
 
@@ -211,15 +214,17 @@ vector, and 48 of 48 agree. `percut.py` there predicts which screen runs per cut
 121 for a do-nothing model. The harness compares no new field: the begin is checked through the
 screen, the load's steps and the settings, as before.
 
-For #1089 `~/scratch/collab/screens-options-1089-obs-ref/opmodel.py` plays each finished frame of
-a frame end in turn, with its own presses, and refuses a frame end whose first frame takes a way
-out, as one after a way out. It agrees with 69
-of 69 vectors (48 before, 21 new). Played on one finished frame only it agrees with 49, and fed the
-first frame's presses for both with 65. `percut.py` there runs it per cut over `any-power-on` 465
-to 567 from the hand-over at 464, fed the record's finished count and the presses latched at the
-last finished cut, and compares the record's screen (`$51`), block size, settings, cursor and
-sounds. All fields agree at 103 of 103 cuts, against 7 for a do-nothing model (the hand-over State
-frozen):
+For #1089 `~/scratch/collab/screens-options-1089-obs-ref/opmodel.py` plays each finished frame of a
+frame end in turn, with its own presses, and refuses a frame end whose first frame takes a way out,
+as one after a way out. It agrees with 71 of 71 vectors (48 before, 21 two-frame, and 2 for choosing
+the language already in force). A model that sets the language to the text chosen, instead of
+switching it, agrees with 68: it fails `C-two-language-then-start`, `C-language-english-on` and
+`C-language-japanese-on`. Of the first 69, played on one finished frame only it agrees with 49, and
+fed the first frame's presses for both with 65. `percut.py` there runs it per cut over
+`any-power-on` 465 to 567 from the hand-over at 464, fed the record's finished count and the presses
+latched at the last finished cut, and compares the record's screen (`$51`), block size, settings,
+cursor and sounds. All fields agree at 103 of 103 cuts, against 7 for a do-nothing model (the
+hand-over State frozen):
 - screen 103 of 103 (do-nothing 11);
 - block size 97 of 97 (do-nothing 37);
 - settings 97 of 97 (do-nothing 48);

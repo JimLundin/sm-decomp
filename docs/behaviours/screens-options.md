@@ -168,7 +168,10 @@ file's settings.
   begins with the intro, the escape or the arrival at Ceres → `Leaving`, keeping how it begins
   [R-start-game, C-escape-file, C-ceres-file]; a file that goes straight on in play →
   `PlayContinues` at once [C-resumes-play]; on English or Japanese text → the language
-  switched, the cursor on start game [C-language, C-language-back]; on the controller or
+  switched to the other one, whichever of the two texts the cursor is on, the cursor on start
+  game: choosing the language already in force switches away from it, English to Japanese or
+  Japanese to English [C-language, C-language-back, C-language-english-on,
+  C-language-japanese-on]; on the controller or
   special settings → `DissolvingOut` with block size 0 [R-up-then-a, C-controls].
 - `Choosing`, none of these → no change [C-other-buttons].
 - Two finished frames: the second plays in the stage and on the item the first left
