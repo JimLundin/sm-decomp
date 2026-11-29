@@ -1,112 +1,152 @@
-# Radii are whole pixels. Clip pairs are step and frames left. Centres are
-# [x, x fraction, y, y fraction], fractions in 65536ths of a pixel. A `creation` input is
-# samus-intro-entry's creation output: her centre, the way she faces standing still, and her
-# radii. `StandFront` is standing still facing the screen. `before = {}` is no State before:
-# she has not existed yet. An input `turn = false` is a cut with no actor turn: only its
-# placement applies. A placement's clip is samus-appearance's, so placement vectors hold none.
+# Radii are whole pixels. Centres are [x, x fraction, y, y fraction], fractions in 65536ths of
+# a pixel. A `creation` input is samus-intro-entry's creation output: her centre and her radii.
+# A `made` input is the pose samus-movement's NewlyCreated makes her in. `before = {}` is no
+# State before: she has not existed yet. An input `turn = false` is a cut with no actor turn:
+# only its placement applies. An input `phase` is screens-playback's scene phase as its step on
+# this turn begins, before this turn's handoff moves it (Off, Battle, Approach, Watch,
+# BattleLocked, Released), its timeline place left out. An input `placed_previous` is the
+# previous centre a room start's placement writes (world-intro-rooms' output). `entry_body` is
+# the body content's radii for her pose at the turn's entry, and `choice` the pose chooser's
+# resolved choice. `pose` is her current pose, samus-movement's, shown so the history reads in
+# context. `item_controls` is "Ran" or "Skipped", the run-or-skip decision; `weapons` is the
+# shots' update. Her clip is samus-appearance's, so no vector holds one.
+#
+# Pose names, each a shared `Pose` by its parts (body, action, facing, aim, gun, legs):
+#   StandFront  = Upright, Still, Screen, Forward, Stowed, Together
+#   StandLeft   = Upright, Still, Left, Forward, Stowed, Together
+#   LeftwardRun = Upright, Running, Left, Forward, Stowed, Together
+#   FallLeft    = Upright, Falling, Left, Forward, Stowed, Together
+#   RecoilLeft  = Upright, Recoiling, Left, Forward, Stowed, Together
 
 [[vector]]
 id = "R-recoil-to-fall"
 source = "recorded"
 entries = ["SampleIntroBody"]
-before = { pose = "RecoilLeft", radius = [5, 21], authority = "Controlled" }
-inputs = { entry_body = [5, 21], choice = "FallLeft" }
+before = { pose = "RecoilLeft", radius = [5, 21] }
+inputs = { phase = "Battle", entry_body = [5, 21], choice = "FallLeft" }
 after = { pose = "FallLeft", radius = [5, 21] }
 
 [[vector]]
 id = "R-fall-reselected"
 source = "recorded"
 entries = ["SampleIntroBody", "RememberIntroPose"]
-before = { pose = "FallLeft", radius = [5, 21], old = "FallLeft", older = "RecoilLeft", authority = "Controlled" }
-inputs = { entry_body = [5, 19], choice = "FallLeft" }
+before = { pose = "FallLeft", radius = [5, 21], old = "FallLeft", older = "RecoilLeft" }
+inputs = { phase = "Battle", entry_body = [5, 19], choice = "FallLeft" }
 after = { pose = "FallLeft", radius = [5, 19], old = "FallLeft", older = "FallLeft" }
 
 [[vector]]
 id = "R-run-carries"
 source = "recorded"
 entries = ["RememberIntroPose"]
-before = { pose = "LeftwardRun", radius = [5, 21], old = "LeftwardRun", older = "StandLeft", authority = "Controlled" }
-inputs = { entry_body = [5, 21] }
+before = { pose = "LeftwardRun", radius = [5, 21], old = "LeftwardRun", older = "StandLeft" }
+inputs = { phase = "Battle", entry_body = [5, 21] }
 after = { pose = "LeftwardRun", old = "LeftwardRun", older = "StandLeft" }
 
 [[vector]]
 id = "R-lock-handoff"
 source = "recorded"
 entries = ["RememberIntroPose", "FinishIntroControlTurn"]
-before = { pose = "StandLeft", radius = [5, 21], old = "StandLeft", older = "StandLeft", authority = "Controlled" }
-inputs = { entry_body = [5, 21], place = "StandLeft", choice = "StandLeft" }
-after = { pose = "StandLeft", old = "StandLeft", older = "StandLeft", authority = "Locked" }
-output = { item_controls = true, weapons = "CannonAndShots" }
+before = { pose = "StandLeft", radius = [5, 21], previous = [155, 0, 115, 0], old = "StandLeft", older = "StandLeft" }
+inputs = { phase = "Battle", entry_body = [5, 21], place = "StandLeft", choice = "StandLeft" }
+after = { pose = "StandLeft", previous = [155, 0, 115, 0], old = "StandLeft", older = "StandLeft" }
+output = { item_controls = "Ran", weapons = "CannonAndShots" }
 
 [[vector]]
 id = "R-locked-stands"
 source = "recorded"
 entries = ["SampleIntroBody", "FinishIntroControlTurn"]
-before = { pose = "StandLeft", radius = [5, 21], old = "StandLeft", older = "StandLeft", clip = [0, 14], authority = "Locked" }
-inputs = { choice = "StandLeft" }
-after = { pose = "StandLeft", radius = [5, 21], old = "StandLeft", older = "StandLeft", clip = [0, 13] }
-output = { item_controls = false, weapons = "ShotsOnly" }
+before = { pose = "StandLeft", radius = [5, 21], old = "StandLeft", older = "StandLeft" }
+inputs = { phase = "BattleLocked", choice = "StandLeft" }
+after = { pose = "StandLeft", radius = [5, 21], old = "StandLeft", older = "StandLeft" }
+output = { item_controls = "Skipped", weapons = "ShotsOnly" }
 
 [[vector]]
 id = "C-locked-body"
 source = "constructed"
 entries = ["SampleIntroBody"]
-before = { pose = "FallLeft", radius = [5, 21], authority = "Locked" }
-inputs = { entry_body = [5, 19] }
+before = { pose = "FallLeft", radius = [5, 21] }
+inputs = { phase = "BattleLocked", entry_body = [5, 19] }
 after = { radius = [5, 21] }
 
 [[vector]]
 id = "C-lock-from-recoil"
 source = "constructed"
 entries = ["RememberIntroPose"]
-before = { pose = "RecoilLeft", radius = [5, 21], old = "RecoilLeft", older = "FallLeft", authority = "Controlled" }
-inputs = { entry_body = [5, 21], place = "StandLeft", choice = "StandLeft" }
-after = { pose = "StandLeft", old = "StandLeft", older = "StandLeft", authority = "Locked" }
+before = { pose = "RecoilLeft", radius = [5, 21], old = "RecoilLeft", older = "FallLeft" }
+inputs = { phase = "Battle", entry_body = [5, 21], place = "StandLeft", choice = "StandLeft" }
+after = { pose = "StandLeft", old = "StandLeft", older = "StandLeft" }
 
 [[vector]]
 id = "R-intro-created"
 source = "recorded"
 entries = ["IntroSamusCreated"]
 before = {}
-inputs = { creation = { centre = [0, 0, 0, 0], pose = "Front", radius = [0, 0] } }
+inputs = { creation = { centre = [0, 0, 0, 0], radius = [0, 0] }, made = "StandFront" }
 after = { pose = "StandFront", previous = [0, 0, 0, 0], old = "StandFront", older = "StandFront", radius = [0, 0] }
 
 [[vector]]
 id = "C-created-afresh"
 source = "constructed"
 entries = ["IntroSamusCreated"]
-before = { pose = "LeftwardRun", radius = [5, 21], previous = [155, 0, 115, 0], old = "LeftwardRun", older = "StandLeft", authority = "Locked" }
-inputs = { creation = { centre = [0, 0, 0, 0], pose = "Front", radius = [0, 0] } }
+before = { pose = "LeftwardRun", radius = [5, 21], previous = [155, 0, 115, 0], old = "LeftwardRun", older = "StandLeft" }
+inputs = { creation = { centre = [0, 0, 0, 0], radius = [0, 0] }, made = "StandFront" }
 after = { pose = "StandFront", previous = [0, 0, 0, 0], old = "StandFront", older = "StandFront", radius = [0, 0] }
 
 [[vector]]
 id = "R-room-after-creation"
 source = "recorded"
 entries = ["IntroSamusCreated", "RememberIntroPose"]
-before = { pose = "StandFront", radius = [0, 0], old = "StandFront", older = "StandFront", authority = "Controlled" }
-inputs = { place = "StandLeft", turn = false }
-after = { pose = "StandLeft", radius = [0, 0], old = "StandLeft", older = "StandFront" }
+before = { pose = "StandFront", radius = [0, 0], previous = [0, 0, 0, 0], old = "StandFront", older = "StandFront" }
+inputs = { place = "StandLeft", placed_previous = [155, 0, 115, 0], turn = false }
+after = { pose = "StandLeft", radius = [0, 0], previous = [155, 0, 115, 0], old = "StandLeft", older = "StandFront" }
 
 [[vector]]
 id = "R-first-fight-turn"
 source = "recorded"
 entries = ["IntroSamusCreated", "SampleIntroBody", "RememberIntroPose"]
-before = { pose = "StandLeft", radius = [0, 0], old = "StandLeft", older = "StandFront", authority = "Controlled" }
-inputs = { entry_body = [5, 21], choice = "StandLeft" }
+before = { pose = "StandLeft", radius = [0, 0], old = "StandLeft", older = "StandFront" }
+inputs = { phase = "Battle", entry_body = [5, 21], choice = "StandLeft" }
 after = { pose = "StandLeft", radius = [5, 21], old = "StandLeft", older = "StandLeft" }
 
 [[vector]]
 id = "C-created-left"
 source = "constructed"
 entries = ["IntroSamusCreated"]
-before = { pose = "FallLeft", radius = [5, 19], previous = [155, 0, 115, 0], old = "FallLeft", older = "RecoilLeft", authority = "Controlled" }
-inputs = { creation = { centre = [100, 32768, 40, 16384], pose = "Left", radius = [0, 0] } }
+before = { pose = "FallLeft", radius = [5, 19], previous = [155, 0, 115, 0], old = "FallLeft", older = "RecoilLeft" }
+inputs = { creation = { centre = [100, 32768, 40, 16384], radius = [0, 0] }, made = "StandLeft" }
 after = { pose = "StandLeft", previous = [100, 32768, 40, 16384], old = "StandLeft", older = "StandLeft", radius = [0, 0] }
 
 [[vector]]
 id = "R-discovery-room-start"
 source = "recorded"
 entries = ["RememberIntroPose"]
-before = { pose = "StandLeft", radius = [5, 21], old = "StandLeft", older = "StandLeft", authority = "Controlled" }
-inputs = { place = "StandLeft", turn = false }
-after = { pose = "StandLeft", radius = [5, 21], old = "StandLeft", older = "StandLeft" }
+before = { pose = "StandLeft", radius = [5, 21], previous = [155, 0, 115, 0], old = "StandLeft", older = "StandLeft" }
+inputs = { place = "StandLeft", placed_previous = [376, 0, 147, 0], turn = false }
+after = { pose = "StandLeft", radius = [5, 21], previous = [376, 0, 147, 0], old = "StandLeft", older = "StandLeft" }
+
+[[vector]]
+id = "C-locked-choice"
+source = "constructed"
+entries = ["RememberIntroPose", "FinishIntroControlTurn"]
+before = { pose = "RecoilLeft", radius = [5, 21], old = "RecoilLeft", older = "FallLeft" }
+inputs = { phase = "BattleLocked", entry_body = [5, 19], choice = "StandLeft" }
+after = { pose = "StandLeft", radius = [5, 21], old = "StandLeft", older = "RecoilLeft" }
+output = { item_controls = "Skipped", weapons = "ShotsOnly" }
+
+[[vector]]
+id = "R-discovery-turn"
+source = "recorded"
+entries = ["SampleIntroBody", "RememberIntroPose", "FinishIntroControlTurn"]
+before = { pose = "StandLeft", radius = [5, 21], previous = [376, 0, 147, 0], old = "StandLeft", older = "StandLeft" }
+inputs = { phase = "Approach", entry_body = [5, 21], choice = "LeftwardRun" }
+after = { pose = "LeftwardRun", radius = [5, 21], previous = [376, 0, 147, 0], old = "LeftwardRun", older = "StandLeft" }
+output = { item_controls = "Ran", weapons = "CannonAndShots" }
+
+[[vector]]
+id = "C-released-turn"
+source = "constructed"
+entries = ["SampleIntroBody", "FinishIntroControlTurn"]
+before = { pose = "StandLeft", radius = [5, 21], old = "StandLeft", older = "StandLeft" }
+inputs = { phase = "Released", entry_body = [5, 19], choice = "FallLeft" }
+after = { pose = "FallLeft", radius = [5, 19], old = "FallLeft", older = "StandLeft" }
+output = { item_controls = "Ran", weapons = "CannonAndShots" }
