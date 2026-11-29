@@ -10,6 +10,7 @@ from sm_tools.ci.core.replay import (
     HEAD,
     USAGE,
     case,
+    listing,
     merge,
     missing_input,
     part_report,
@@ -47,7 +48,12 @@ def run_baseline(receipt: str) -> int:
         return 2
     if status := transition():
         return status
-    count = shards(os.environ, os.process_cpu_count())
+    listed = subprocess.run(
+        listing(os.environ), stdout=subprocess.PIPE, text=True, check=False
+    )
+    if listed.returncode:
+        return listed.returncode
+    count = shards(os.environ, len(listed.stdout.splitlines()))
     with tempfile.TemporaryDirectory() as directory:
         logs = Path(directory)
         running: list[tuple[str, subprocess.Popen[bytes]]] = []
