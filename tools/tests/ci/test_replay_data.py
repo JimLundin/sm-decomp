@@ -1,7 +1,9 @@
+import contextlib
 import hashlib
 import io
 import lzma
 import tarfile
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
@@ -22,12 +24,12 @@ class Layout:
     rom: Path
     destination: Path
 
-    def packed(self) -> Path:
-        source = self.root / "source"
-        for part, text in (("cache", "a record"), ("native", "a fixture")):
+    def packed(self, record: str = "a record") -> Path:
+        source = self.root / record.replace(" ", "-")
+        for part, text in (("cache", record), ("native", "a fixture")):
             (source / part / "nested").mkdir(parents=True)
             _ = (source / part / "nested" / "file.txt").write_text(text)
-        out = self.root / "out"
+        out = source / "out"
         pack(source, self.rom, out, PINS)
         [asset] = out.iterdir()
         return asset
@@ -49,8 +51,12 @@ class Layout:
         pins = Pins(PINS.rom, sha256(asset))
         fetch(self.rom, self.destination, asset, sealed, pins)
 
-    def leftovers(self) -> list[Path]:
-        return list(self.destination.parent.iterdir())
+    def installs(self) -> list[Path]:
+        return [
+            path
+            for path in self.destination.parent.iterdir()
+            if path.is_dir() and not path.is_symlink()
+        ]
 
 
 def layout(tmp_path: Path) -> Layout:
@@ -85,7 +91,8 @@ def test_good_asset_installs_its_trees(tmp_path: Path) -> None:
     installed = files.destination
     assert (installed / "cache/nested/file.txt").read_text() == "a record"
     assert (installed / "native/nested/file.txt").read_text() == "a fixture"
-    assert [path.name for path in files.leftovers()] == ["replay-data"]
+    assert installed.is_symlink()
+    assert files.installs() == [installed.resolve()]
 
 
 def test_sealed_rom_is_decrypted_with_its_key_before_the_install(
@@ -146,7 +153,7 @@ def test_unsafe_members_are_refused(tmp_path: Path) -> None:
         with pytest.raises(SystemExit, match="not a plain relative file"):
             files.fetch(asset)
         assert not files.destination.exists()
-        assert files.leftovers() == []
+        assert files.installs() == []
 
 
 def test_failed_extract_leaves_no_destination(
@@ -167,23 +174,71 @@ def test_failed_extract_leaves_no_destination(
     with pytest.raises(OSError, match="disk full"):
         files.fetch(asset)
     assert not files.destination.exists()
-    assert files.leftovers() == []
+    assert files.installs() == []
 
 
-def test_existing_destination_is_refused(tmp_path: Path) -> None:
-    files = layout(tmp_path)
-    files.destination.mkdir(parents=True)
-    with pytest.raises(SystemExit, match="already exists"):
-        files.fetch(files.packed())
-
-
-def test_an_install_records_its_pin_and_checks_current(tmp_path: Path) -> None:
+def test_check_reads_the_install_through_the_symlink(tmp_path: Path) -> None:
     files = layout(tmp_path)
     asset = files.packed()
     pins = Pins(PINS.rom, sha256(asset))
     files.fetch(asset)
+    assert files.destination.is_symlink()
     assert replay_data.check(files.destination, pins) == 0
-    assert [path.name for path in files.leftovers()] == ["replay-data"]
+    files.fetch(files.packed("a new record"))
+    assert replay_data.check(files.destination, pins) == 3
+
+
+def test_a_fetch_over_an_install_swaps_the_symlink_and_keeps_the_old_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = layout(tmp_path)
+    files.fetch(files.packed())
+    old = files.destination.resolve()
+    record = files.destination / "cache/nested/file.txt"
+    seen: list[str] = []
+    original = Path.replace
+
+    def reading(self: Path, target: Path) -> Path:
+        seen.append(record.read_text())
+        return original(self, target)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(Path, "replace", reading)
+        files.fetch(files.packed("a new record"))
+    assert seen == ["a record"]
+    assert record.read_text() == "a new record"
+    assert (old / "cache/nested/file.txt").read_text() == "a record"
+    files.fetch(files.packed("a third record"))
+    assert not old.exists()
+    assert len(files.installs()) == 2
+
+
+def test_two_fetches_at_once_both_end_with_a_valid_install(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = layout(tmp_path)
+    first, second = files.packed(), files.packed("a second record")
+    extract = tarfile.TarFile.extractall
+    started: list[Future[None]] = []
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+
+        def overlapping(
+            archive: tarfile.TarFile, path: Path, **_options: object
+        ) -> None:
+            if not started:
+                started.append(pool.submit(files.fetch, second))
+                with contextlib.suppress(TimeoutError):
+                    started[0].result(timeout=1)
+            extract(archive, path, filter="data")
+
+        monkeypatch.setattr(tarfile.TarFile, "extractall", overlapping)
+        files.fetch(first)
+        started[0].result()
+    newest = Pins(PINS.rom, sha256(second))
+    assert replay_data.check(files.destination, newest) == 0
+    record = files.destination / "cache/nested/file.txt"
+    assert record.read_text() == "a second record"
 
 
 def test_a_new_pin_makes_an_install_stale(
@@ -204,22 +259,3 @@ def test_an_unstamped_install_is_stale(
     (files.destination / "cache").mkdir(parents=True)
     assert replay_data.check(files.destination, Pins(PINS.rom, "a" * 64)) == 3
     assert "is unstamped" in capsys.readouterr().out
-
-
-def test_a_destination_that_appears_during_the_fetch_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    files = layout(tmp_path)
-    asset = files.packed()
-    original = Path.rename
-
-    def racing(self: Path, target: Path) -> Path:
-        target.mkdir(parents=True, exist_ok=True)
-        _ = (target / "other").write_text("another fetch's install")
-        return original(self, target)
-
-    monkeypatch.setattr(Path, "rename", racing)
-    with pytest.raises(SystemExit, match="already exists"):
-        files.fetch(asset)
-    assert (files.destination / "other").is_file()
-    assert [path.name for path in files.leftovers()] == ["replay-data"]
