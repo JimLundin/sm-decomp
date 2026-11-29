@@ -244,7 +244,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         let finished = super::super::finished(&current);
         let pressed = super::screens::pressed(controller);
         let answers = super::Borrowed::read(&began, &previous, &current).unwrap();
-        let end = super::FrameEnd {
+        let end = super::FrameInput {
             work: if finished {
                 types::FrameEnd::OneFinished(pressed)
             } else {

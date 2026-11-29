@@ -1,5 +1,5 @@
 use super::{
-    Answers, Content, Counts, Fault, FileStart, FrameEnd, Options, Rules, Screen, Screens, Sound,
+    Answers, Content, Counts, Fault, FileStart, FrameInput, Options, Rules, Screen, Screens, Sound,
     State,
 };
 use screens_boot::{DriverUpload, FinishedFrames, Level, PowerOnStage, ScreenLight};
@@ -126,14 +126,14 @@ impl Answers for NewGame {
     }
 }
 
-const fn end(work: types::FrameEnd) -> FrameEnd {
-    FrameEnd {
+const fn end(work: types::FrameEnd) -> FrameInput {
+    FrameInput {
         work,
         upload: DriverUpload::Continuing,
     }
 }
 
-fn finished() -> FrameEnd {
+fn finished() -> FrameInput {
     end(types::FrameEnd::OneFinished(Set::default()))
 }
 
@@ -163,7 +163,7 @@ fn content() -> Content {
     }
 }
 
-fn step(state: &mut State, frame: FrameEnd) -> Result<Vec<Sound>, Fault> {
+fn step(state: &mut State, frame: FrameInput) -> Result<Vec<Sound>, Fault> {
     state.step(frame, &Rules::REFERENCE, &content(), &NewGame)
 }
 
@@ -190,7 +190,7 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
         step(&mut state, finished()).unwrap();
     }
     step(&mut state, end(types::FrameEnd::NoneFinished)).unwrap();
-    let ended = FrameEnd {
+    let ended = FrameInput {
         work: types::FrameEnd::NoneFinished,
         upload: DriverUpload::Ended,
     };
@@ -349,7 +349,7 @@ fn options_stage(state: &State) -> Option<types::options::OptionsStage> {
     }
 }
 
-fn step_with(state: &mut State, frame: FrameEnd, save: &Begins) -> Result<Vec<Sound>, Fault> {
+fn step_with(state: &mut State, frame: FrameInput, save: &Begins) -> Result<Vec<Sound>, Fault> {
     state.step(frame, &Rules::REFERENCE, &content(), save)
 }
 

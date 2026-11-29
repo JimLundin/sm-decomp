@@ -23,7 +23,7 @@ use crate::replay::{data_failure, result::Outcome};
 use crate::source;
 use crate::source::{NUM_DEMO_SETS, SAMUS_PROFILE};
 use data::rom::Rom;
-use front_end::{Cartridge, CartridgeFrame, Content, FrameEnd, Rules};
+use front_end::{Cartridge, CartridgeFrame, Content, FrameInput, Rules};
 use game::exact::save_files::{Format, profile_bytes};
 use game::production::played::front_end;
 use game::state::video::{DMA_CHANNELS, DmaChannel, Video};
@@ -352,7 +352,7 @@ impl Run {
             )
             .map_err(|outcome| super::at(cut, outcome))?,
         };
-        let frame = FrameEnd {
+        let frame = FrameInput {
             work: match work {
                 0 => types::FrameEnd::NoneFinished,
                 1 => types::FrameEnd::OneFinished(pressed),

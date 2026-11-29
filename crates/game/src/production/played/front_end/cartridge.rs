@@ -1,4 +1,4 @@
-use super::{Answers, Content, Fault, FileStart, FrameEnd, Rules, Screen, State};
+use super::{Answers, Content, Fault, FileStart, FrameInput, Rules, Screen, State};
 use crate::exact::save_files::Format;
 use crate::production::save_files::{Input, Receipt, advance, image, power_on};
 use save_files::{
@@ -286,7 +286,7 @@ impl<P: Platform> Answers for LiveAnswers<'_, P> {
 /// One cut's independent non-save premises.
 pub struct CartridgeFrame<'a, P> {
     /// Screen workload and audio upload progress.
-    pub end: FrameEnd,
+    pub end: FrameInput,
     /// Buttons examined by a frame still in progress.
     pub in_flight: Set<ControllerButton>,
     /// Front-end rules.
@@ -325,7 +325,7 @@ impl State {
         } else if reports_at_its_end(self) {
             // The frame of work that runs on, as it will end, from the buttons it began with.
             let mut ahead = self.clone();
-            let ending = FrameEnd {
+            let ending = FrameInput {
                 work: types::FrameEnd::OneFinished(frame.in_flight),
                 ..frame.end
             };
