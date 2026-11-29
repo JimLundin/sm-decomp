@@ -2171,6 +2171,11 @@ replacements = [
 # cinematic's grey colours "grey", each 16 distinguishable colours. after.count; after.row, the
 # fixture her row of the current colours holds after the frame ("before" when left as it is);
 # the target colours are unchanged in every case; after.sounds, the requests in order.
+# unavailable (default none): the palette opportunity's facts it can't read, of "suit",
+# "grapple" (the pulse's own two), "room_colours", "levels" and "effects" (the reset's, §11.2);
+# outcome (default "Pulsed"): "Unrecognized" where the frame is outside what HurtColours decides,
+# its after then the count and row as they were. The suit and grapple are the palette
+# opportunity's one supply of each, which the reset reads too.
 # The recorded ones are chain-any-0006-E0B5's first hit (record N is the state before frame N+1);
 # its other four hits give the same counts and colours at the same offsets from the hit.
 
@@ -2447,6 +2452,61 @@ parts = ["drawing"]
 before = { drawn_energy = 84, count = 5 }
 energy = 70
 after = { drawn_energy = 70, count = 5 }
+
+# the pulse reads only its own facts: the reset's facts unreadable, count 3 still takes her hurt
+# colours and moves on
+[[hurt_colours]]
+id = "C-hurt-pulse-reset-unreadable"
+source = "constructed"
+entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
+before = { count = 3 }
+energy_fell = false
+push_started = false
+unavailable = ["room_colours", "levels", "effects"]
+after = { count = 4, row = "hurt", sounds = [] }
+
+# the suit selection unreadable on count 2 with no cinematic: the pulse would read it for her
+# suit's colours, so the frame is outside what HurtColours decides
+[[hurt_colours]]
+id = "C-hurt-pulse-suit-unreadable"
+source = "constructed"
+entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
+before = { count = 2 }
+energy_fell = false
+push_started = false
+unavailable = ["suit"]
+outcome = "Unrecognized"
+after = { count = 2, row = "before", sounds = [] }
+
+# the suit selection unreadable on count 2 with a cinematic active: the grey colours need no
+# suit, so the pulse goes on (and asks for no Hurt in a cinematic)
+[[hurt_colours]]
+id = "C-hurt-pulse-suit-unread-cinematic"
+source = "constructed"
+entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
+before = { count = 2 }
+energy_fell = false
+push_started = false
+cinematic = true
+unavailable = ["suit"]
+after = { count = 3, row = "grey", sounds = [] }
+
+# the grapple's activity unreadable as the count reaches 40: outside what HurtColours decides
+[[hurt_colours]]
+id = "C-hurt-pulse-grapple-unreadable"
+source = "constructed"
+entries = ["HurtColours"]
+parts = ["movement", "palette", "drawing"]
+before = { count = 39 }
+energy_fell = false
+push_started = false
+pose_after = { body = "Upright", action = "Spinning" }
+unavailable = ["grapple"]
+outcome = "Unrecognized"
+after = { count = 39, row = "before", sounds = [] }
 
 # Elevator body, with invented standing content in the constructed cases.
 # A look is [facing, displayed step] for an upright still pose with the aim

@@ -1022,6 +1022,21 @@ the hit's record, 3 the next, 40 at 38 records on, and 0 from 58 on.
   writes it, and samus-health's decode (§PlayStarts) finds none in Health. So it is appearance
   State: the energy as her last normal drawing or initialization left it. A frame without normal
   drawing keeps it.
+- **The pulse's own facts** (#1064, the integration's gap 1). With `0A48` above 0, `$91:D8A5`
+  reads the cinematic flag `1F51` (count 2 at `$91:D8B8`, the even counts at `$91:D8EB`), the
+  suit from `09A2` through Load Samus suit palette (`$91:D8F8` → `$91:DEBA`, bit 20h gravity,
+  bit 1 varia, `$91:DEC0..DECB`: §11.2's selection; even counts below 7 outside a cinematic),
+  and at 28h (`$91:D911`) the grapple function `0D32`, then the movement type `0A1F` with it
+  inactive. With the grapple inactive and no spin or wall jump at 28h it also reads the charge
+  `0CD0` and shoot held (`$91:D929..D936`): the powered shot's hum coming back, out of scope
+  (§12). In the intro the charge is 0 on every cut of the four intro rows, and
+  `any-intro-2219`'s one pulse reaches 40 at cut 207 with it 0, so that read changes nothing
+  there. The pulse reads none of the room's blend configuration `1982`, the FX and lava levels
+  `195E`/`1962` or the special palette type `0ACC`; those belong to the reset ahead of it
+  (`$91:D708..D71E`), which reads the same suit and grapple. The super special flags `0A4A` send
+  it to `$91:D954` instead, out of scope (§7). The game has no unreadable fact; an unreadable
+  one is an owner's or the harness's that couldn't be supplied, so the spec places the frame
+  outside the rule only where the pulse reads that fact on that count.
 - **Her hurt colours by part** (spec gate on #1064, re-gate R1). The original splits them over
   three parts. Her movement: a push sets `0A48` = 1 (`$91:ED63..ED66`, in Update Samus pose
   `$91:EB88`, from `$90:E745`). The palette opportunity: Handle Samus palette `$91:D6F7` →
@@ -1100,7 +1115,8 @@ drawing (`previous_energy_after`).
 Reference model: `$TEMP/collab/samus-appearance-1064/reference.py`, by part (movement, palette,
 drawing). It agrees with the 11 `[[drawn_energy]]` vectors (do-nothing 4/11) and, reading
 `energy_fell` as a fall from the kept energy, with the 14 `[[hurt_colours]]` frames' counts, rows
-and sounds (do-nothing 1/14); its initialization leaves the hurt count 0 and no
+and sounds (do-nothing 1/14), and with the 4 pulse-facts vectors (18/18, do-nothing 3/18,
+the two unrecognized frames counted as the State as it was); its initialization leaves the hurt count 0 and no
 puff, as the `[initialization]` table gives them. Per frame over `0A12`, the parts as the harness note
 gives them: 6,804 of 6,804 cuts over `any-intro-0568` (1,650), `any-ceres-arrival` (222),
 `any-zebes-arrival` (231), `chain-any-0011-DF45` (2,123), `chain-any-0006-E0B5` (1,776) and
