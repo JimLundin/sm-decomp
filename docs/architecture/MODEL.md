@@ -265,6 +265,12 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     CI confirms it and runs only the jobs it lacks. A main push to a proved head runs nothing.
     Each check runs once on the final tree; narrow checks run while iterating. The nightly cold
     run is the backstop for a local environment that drifts.
+40. **The community's tools come before our own** (Jim, 2026-11-29). A need that git, cargo,
+    GitHub or a maintained community tool already meets (the standards' pinned tools among them,
+    such as scc for volume and jscpd for duplication) is met with that tool. The project writes
+    its own tooling only for what is specific to it, and a change that adds a tool names the
+    existing ones it checked and why they don't serve. Every line of our own tooling is surface
+    the project supports.
 
 What this rules out: code whose structure is the original's routines. That means a function per
 bank routine, branches in the 65816's order, flags re-derived from `wrapping_sub`, and module docs
