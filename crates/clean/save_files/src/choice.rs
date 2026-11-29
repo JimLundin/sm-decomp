@@ -1,13 +1,14 @@
 //! Spec: `ChooseFile`. Recording the player's choice, then providing the run to start or resume.
 
 use enum_map::EnumMap;
+use types::ControllerButton;
 use types::file_select::Slot;
 use types::options::{FileBegins, Settings};
 use types::save_files::{
-    Ammunition, ContentFlags, Control, Destination, Gear, MenuInspection, MoveDirection,
-    NO_PLAY_TIME, PadButton, PendingAction, PlayerProfile, Progress, ReserveMode, RestartPoint,
-    RetainedWords, RunSnapshot, SelectedWeapon, StoredArea, Supply, UnnamedParts, WorkingRun,
-    blank_maps,
+    Ammunition, Binding, ContentFlags, Destination, Gear, MenuInspection, MoveDirection,
+    NO_PLAY_TIME, PendingAction, PlayerProfile, Progress, ReserveMode, RestartPoint, RetainedWords,
+    RunSnapshot, SelectedWeapon, StoredArea, Supply, UnnamedParts, WorkingRun, blank_maps,
+    default_controls,
 };
 
 use crate::files::{Refusal, SaveFiles};
@@ -68,29 +69,15 @@ pub enum ChoiceProgress {
     Loaded(Box<StartData>),
 }
 
-/// Spec: `ChooseFile`. A fresh file's binding for each action: jump with A, run with B, shoot
-/// with X, cancel items with Y, select items with Select, aim up with R and aim down with L.
-const fn fresh_binding(control: Control) -> PadButton {
-    match control {
-        Control::Jump => PadButton::A,
-        Control::Run => PadButton::B,
-        Control::Shoot => PadButton::X,
-        Control::ItemCancel => PadButton::Y,
-        Control::ItemSelect => PadButton::Select,
-        Control::AimUp => PadButton::R,
-        Control::AimDown => PadButton::L,
-    }
-}
-
 /// Spec: `ChooseFile`. A fresh file's binding for each direction: the pad's own Up, Down, Left
 /// and Right.
-const fn fresh_direction(direction: MoveDirection) -> PadButton {
-    match direction {
-        MoveDirection::Up => PadButton::Up,
-        MoveDirection::Down => PadButton::Down,
-        MoveDirection::Left => PadButton::Left,
-        MoveDirection::Right => PadButton::Right,
-    }
+const fn fresh_direction(direction: MoveDirection) -> Binding {
+    Binding::Button(match direction {
+        MoveDirection::Up => ControllerButton::Up,
+        MoveDirection::Down => ControllerButton::Down,
+        MoveDirection::Left => ControllerButton::Left,
+        MoveDirection::Right => ControllerButton::Right,
+    })
 }
 
 /// Spec: `ChooseFile`. A fresh file's equipment: none at all, not even
@@ -104,14 +91,16 @@ fn no_gear() -> Gear {
 }
 
 /// Spec: `ChooseFile`. A fresh file's profile: 99 energy, no ammunition, reserves, equipment or
-/// weapon, the fresh bindings, the reserve mode unset, the spare supply word zero, all three
-/// settings off, no play time, placement disabled and the spare startup word one, and the
-/// working profile's other retained words left as they were.
+/// weapon, the shared default control map (jump with A, run with B, shoot with X, cancel items
+/// with Y, select items with Select, aim up with R and aim down with L), the pad's own
+/// directions, the reserve mode unset, the spare supply word zero, all three settings off, no
+/// play time, placement disabled and the spare startup word one, and the working profile's
+/// other retained words left as they were.
 fn fresh_profile(working: &PlayerProfile) -> PlayerProfile {
     PlayerProfile {
         owned: no_gear(),
         in_use: no_gear(),
-        controls: EnumMap::from_fn(fresh_binding),
+        controls: default_controls(),
         directions: EnumMap::from_fn(fresh_direction),
         settings: Settings::default(),
         energy: FRESH_ENERGY,

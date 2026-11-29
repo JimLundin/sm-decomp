@@ -971,7 +971,7 @@ impl Buttons {
 
 /// A button of the controller itself, as the screens read it; [`Buttons`] are the game's
 /// actions. The buttons just pressed as a frame of work began are a [`Set`] of them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize, serde::Deserialize)]
 pub enum ControllerButton {
     /// A.
     A,

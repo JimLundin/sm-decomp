@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 use crate::file_select::Slot;
 use crate::options::Settings;
 use crate::{
-    Area, Beam, BossKind, Event, Item, PlayFrames, PlayHours, PlayMinutes, PlaySeconds, PlayTime,
-    Set, StationId,
+    Area, Beam, BossKind, ControllerButton, Event, Item, PlayFrames, PlayHours, PlayMinutes,
+    PlaySeconds, PlayTime, Set, StationId,
 };
 
 /// The words of a file's encoded run, 814.
@@ -311,37 +311,18 @@ pub enum MoveDirection {
     Right,
 }
 
-/// A pad button an action or a direction is bound to.
+/// Spec: `ChooseFile`. What an action or a direction is bound to: a button of the pad, or a
+/// stored value the format doesn't recognize, kept at its exact width and contents.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum PadButton {
-    /// Up on the pad.
-    Up,
-    /// Down on the pad.
-    Down,
-    /// Left on the pad.
-    Left,
-    /// Right on the pad.
-    Right,
-    /// The A button.
-    A,
-    /// The B button.
-    B,
-    /// The X button.
-    X,
-    /// The Y button.
-    Y,
-    /// The Select button.
-    Select,
-    /// The left shoulder button.
-    L,
-    /// The right shoulder button.
-    R,
+pub enum Binding {
+    /// A button of the pad.
+    Button(ControllerButton),
     /// A binding the format doesn't recognize.
     Unrecognized(OpaqueValue),
 }
 
 /// The control bindings: a button for each bindable action.
-pub type ControlBindings = EnumMap<Control, PadButton>;
+pub type ControlBindings = EnumMap<Control, Binding>;
 
 /// Spec: `IntroLendsHerEquipment`. The default control map, which the intro lends.
 ///
@@ -350,18 +331,18 @@ pub type ControlBindings = EnumMap<Control, PadButton>;
 #[must_use]
 pub fn default_controls() -> ControlBindings {
     EnumMap::from_fn(|control| match control {
-        Control::Shoot => PadButton::X,
-        Control::Jump => PadButton::A,
-        Control::Run => PadButton::B,
-        Control::ItemCancel => PadButton::Y,
-        Control::ItemSelect => PadButton::Select,
-        Control::AimDown => PadButton::L,
-        Control::AimUp => PadButton::R,
+        Control::Shoot => Binding::Button(ControllerButton::X),
+        Control::Jump => Binding::Button(ControllerButton::A),
+        Control::Run => Binding::Button(ControllerButton::B),
+        Control::ItemCancel => Binding::Button(ControllerButton::Y),
+        Control::ItemSelect => Binding::Button(ControllerButton::Select),
+        Control::AimDown => Binding::Button(ControllerButton::L),
+        Control::AimUp => Binding::Button(ControllerButton::R),
     })
 }
 
 /// The direction bindings: a button for each of the four directions.
-pub type DirectionBindings = EnumMap<MoveDirection, PadButton>;
+pub type DirectionBindings = EnumMap<MoveDirection, Binding>;
 
 /// Spec: `ChooseFile`. How the reserve tanks give out their energy.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
