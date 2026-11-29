@@ -343,6 +343,23 @@ pub enum PadButton {
 /// The control bindings: a button for each bindable action.
 pub type ControlBindings = EnumMap<Control, PadButton>;
 
+/// Spec: `IntroLendsHerEquipment`. The default control map, which the intro lends.
+///
+/// Each action names its button: Shoot X, Jump A, Run B, Cancel Y, Select Select, Aim down L
+/// and Aim up R. In the reference these are the buttons a new file's map holds (`ChooseFile`).
+#[must_use]
+pub fn default_controls() -> ControlBindings {
+    EnumMap::from_fn(|control| match control {
+        Control::Shoot => PadButton::X,
+        Control::Jump => PadButton::A,
+        Control::Run => PadButton::B,
+        Control::ItemCancel => PadButton::Y,
+        Control::ItemSelect => PadButton::Select,
+        Control::AimDown => PadButton::L,
+        Control::AimUp => PadButton::R,
+    })
+}
+
 /// The direction bindings: a button for each of the four directions.
 pub type DirectionBindings = EnumMap<MoveDirection, PadButton>;
 

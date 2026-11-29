@@ -3,8 +3,10 @@
 #![cfg(test)]
 
 use std::collections::HashMap;
+use std::fmt::Debug;
 
-use samus_intro_entry::catalogue::{BehaviourId, CATALOGUE};
+use enum_map::EnumMap;
+use samus_intro_entry::catalogue::CATALOGUE;
 use samus_intro_entry::{IntroEntryState, IntroInput, Rules, receive};
 use toml::{Table, Value};
 use types::intro_entry::{
@@ -12,7 +14,7 @@ use types::intro_entry::{
 };
 use types::options::Settings;
 use types::save_files::{Ammunition, Control, ControlBindings, PadButton, SelectedWeapon, Supply};
-use types::{Action, Aim, Body, Facing, Fixed, Gun, Legs, Parts, Pose, Position};
+use types::{Checked, Facing, Fixed, Parts, Position};
 
 /// The top-level keys a vector may hold.
 const VECTOR_KEYS: [&str; 11] = [
@@ -39,16 +41,6 @@ const MAP_ORDER: [Control; 7] = [
     Control::AimDown,
     Control::AimUp,
 ];
-
-/// The pose the vectors name.
-const FRONT: Pose = Pose {
-    body: Body::Upright,
-    action: Action::Still,
-    facing: Facing::Screen,
-    aim: Aim::Forward,
-    gun: Gun::Stowed,
-    legs: Legs::Together,
-};
 
 fn vectors() -> Vec<Table> {
     let text = vector_file::read("samus-intro-entry").unwrap();
@@ -96,61 +88,26 @@ fn nums(ns: impl IntoIterator<Item = u16>) -> Value {
     Value::Array(ns.into_iter().map(num).collect())
 }
 
-fn button(name: &str) -> PadButton {
-    match name {
-        "A" => PadButton::A,
-        "B" => PadButton::B,
-        "X" => PadButton::X,
-        "Y" => PadButton::Y,
-        "Select" => PadButton::Select,
-        "L" => PadButton::L,
-        "R" => PadButton::R,
-        "Up" => PadButton::Up,
-        "Down" => PadButton::Down,
-        "Left" => PadButton::Left,
-        "Right" => PadButton::Right,
-        other => panic!("unknown button {other}"),
-    }
-}
-
-fn button_name(b: PadButton) -> &'static str {
-    match b {
-        PadButton::A => "A",
-        PadButton::B => "B",
-        PadButton::X => "X",
-        PadButton::Y => "Y",
-        PadButton::Select => "Select",
-        PadButton::L => "L",
-        PadButton::R => "R",
-        PadButton::Up => "Up",
-        PadButton::Down => "Down",
-        PadButton::Left => "Left",
-        PadButton::Right => "Right",
-        PadButton::Unrecognized(_) => "unrecognized",
-    }
+/// A button as the vector file names it, read as the shared types read a binding.
+fn button(v: &Value) -> PadButton {
+    v.clone().try_into().unwrap()
 }
 
 fn map(v: &Value) -> ControlBindings {
     let buttons = list(v);
     assert_eq!(buttons.len(), MAP_ORDER.len(), "a map lists seven buttons");
-    let mut map = Rules::reference().default_map;
-    for (control, name) in MAP_ORDER.iter().zip(buttons) {
-        map[*control] = button(text(name));
+    EnumMap::from_fn(|control| {
+        let place = MAP_ORDER.iter().position(|c| *c == control).unwrap();
+        button(&buttons[place])
+    })
+}
+
+/// The way she faces, as the vectors name it.
+fn facing_name(f: Facing) -> &'static str {
+    match f {
+        Facing::Screen => "Front",
+        Facing::Left | Facing::Right => "other",
     }
-    map
-}
-
-fn map_value(map: &ControlBindings) -> Value {
-    Value::Array(
-        MAP_ORDER
-            .iter()
-            .map(|c| word(button_name(map[*c])))
-            .collect(),
-    )
-}
-
-fn pose_name(p: Pose) -> &'static str {
-    if p == FRONT { "Front" } else { "unnamed" }
 }
 
 fn split(f: Fixed) -> [u16; 2] {
@@ -205,7 +162,7 @@ fn file(v: &Value) -> IntroFile {
     let f = v.as_table().unwrap();
     let mut supplies = Supplies {
         energy_capacity: int(&f["energy_capacity"]),
-        ammunition: enum_map::EnumMap::default().map(|_, ()| Supply {
+        ammunition: EnumMap::default().map(|_, ()| Supply {
             current: 0,
             maximum: 0,
         }),
@@ -315,8 +272,6 @@ fn read(state: &mut IntroEntryState, key: &str) -> Value {
         "missiles" => num(missiles.current),
         "missile_capacity" => num(missiles.maximum),
         "other_supplies" => others(&state.supplies),
-        "bindings" => map_value(&state.controls),
-        "saved_bindings" => map_value(players_map(state)),
         "moonwalk" => Value::Boolean(state.settings.moonwalk),
         other => panic!("unknown key {other}"),
     }
@@ -344,11 +299,17 @@ fn creation_value(creation: Option<Creation>) -> Value {
         return word("none");
     };
     let mut table = Table::new();
-    table.insert("centre".into(), position_value(c.centre));
-    table.insert("pose".into(), word(pose_name(c.pose)));
+    table.insert("centre".into(), position_value(Creation::CENTRE));
+    table.insert("pose".into(), word(facing_name(Creation::FACING)));
     table.insert("energy".into(), num(c.energy));
-    table.insert("selection".into(), word(selection_name(c.selection)));
-    table.insert("radius".into(), nums([c.radius.x.0, c.radius.y.0]));
+    table.insert(
+        "selection".into(),
+        word(selection_name(Creation::SELECTION)),
+    );
+    table.insert(
+        "radius".into(),
+        nums([Creation::RADIUS.x.0, Creation::RADIUS.y.0]),
+    );
     Value::Table(table)
 }
 
@@ -396,6 +357,12 @@ fn run(vector: &Table, start: IntroEntryState) -> (IntroEntryState, Option<Creat
     (state, creation)
 }
 
+/// What differs between an expected value and the model's, if anything.
+fn differ<T: PartialEq + Debug>(expected: &T, actual: &T) -> Option<String> {
+    (expected != actual).then(|| format!("expected {expected:?}, got {actual:?}"))
+}
+
+/// Control maps are compared as maps; every other key as the vector writes it.
 fn mismatches(
     state: &mut IntroEntryState,
     creation: Option<Creation>,
@@ -404,12 +371,13 @@ fn mismatches(
     after
         .iter()
         .filter_map(|(key, expected)| {
-            let actual = if key == "created" {
-                creation_value(creation)
-            } else {
-                read(state, key)
+            let found = match key.as_str() {
+                "bindings" => differ(&map(expected), &state.controls),
+                "saved_bindings" => differ(&map(expected), players_map(state)),
+                "created" => differ(expected, &creation_value(creation)),
+                _ => differ(expected, &read(state, key)),
             };
-            (actual != *expected).then(|| format!("{key}: expected {expected}, got {actual}"))
+            found.map(|m| format!("{key}: {m}"))
         })
         .collect()
 }
@@ -445,7 +413,7 @@ fn every_behaviour_is_exercised_by_a_vector() {
         .iter()
         .flat_map(|v| list(&v["entries"]).iter().map(|e| text(e).to_owned()))
         .collect();
-    for behaviour in CATALOGUE {
+    for behaviour in CATALOGUE.iter().filter(|b| b.checked == Checked::ByVectors) {
         let id = format!("{:?}", behaviour.id);
         assert!(named.contains(&id), "{id} has no vector");
     }
@@ -459,11 +427,9 @@ fn every_behaviour_is_exercised_by_a_vector() {
 
 #[test]
 fn the_catalogue_holds_each_entry_once() {
-    for id in [
-        BehaviourId::SamusEntersTheIntro,
-        BehaviourId::IntroLendsHerEquipment,
-    ] {
-        assert_eq!(CATALOGUE.iter().filter(|b| b.id == id).count(), 1);
+    for behaviour in CATALOGUE {
+        let id = behaviour.id;
+        assert_eq!(CATALOGUE.iter().filter(|b| b.id == id).count(), 1, "{id:?}");
     }
 }
 
