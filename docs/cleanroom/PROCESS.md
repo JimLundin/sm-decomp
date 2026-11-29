@@ -125,12 +125,15 @@ Each step names its owner, what it waits for, and its done-condition.
      they take a brief.
 3. **Spec gate** (adversary), after 1 and 2, on a domain's first spec and on a spec delta that
    adds a mechanism (a new table, interpreter or kind of state) or crosses into another domain
-   (MODEL §1 decision 20). It gates the spec and the brief together. Done on a verdict of
-   LAUNCH. LAUNCH AFTER FIXES sends numbered findings to their owners (the observer for the
-   spec, the root for the brief). The adversary re-gates the delta only when a fix changes a
-   decision, an interface or a vector; the root or the coordinator re-reads a wording-only fix
-   and launches. Any other amendment skips this
-   step: its scans still pass before the launch, and the round gate (step 10) reviews the spec
+   (MODEL §1 decision 20). It gates the spec and the brief together, and checks its design fit:
+   which shared mechanism or table ([MODEL §5](../architecture/MODEL.md#5-how-the-work-is-planned),
+   [D14](../architecture/ARCHITECTURE.md#3-decisions-at-a-glance)) its quantities and schedules
+   are rows of. Done on a verdict of LAUNCH. DESIGN DECISION sends the spec to the root, who
+   rules or opens a design issue before the launch. LAUNCH AFTER FIXES sends numbered findings
+   to their owners (the observer for the spec, the root for the brief). The adversary re-gates
+   the delta only when a fix changes a decision, an interface or a vector; the root or the
+   coordinator re-reads a wording-only fix and launches. Any other amendment skips this step: its
+   scans still pass before the launch, and the round gate (step 10) reviews the spec
    delta with the code.
 4. **Hold the spec** (root). A round lands whole (step 11), so the spec stays on the
    round's branch, a new domain's first spec as much as an amendment, and the round exports from

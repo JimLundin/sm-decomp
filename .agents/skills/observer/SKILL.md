@@ -29,7 +29,9 @@ engine's current code for your domain.
 3. **Write the entries** to the template in
    [MODEL §5](../../../docs/architecture/MODEL.md#5-how-the-work-is-planned), in arm form. Group
    them by what a player sees. Done when every rule is an arm citing the vectors that check it,
-   and every quantity has its units, a domain type and **Read by**.
+   and every quantity has its units, a domain type and **Read by**. A clock, schedule or state
+   that another spec already has is stated as rows of the shared mechanism or table it belongs
+   to, which the spec gate checks (its design fit).
 4. **Vectors.** Take recorded ones from the records, naming the row and frame. Construct the
    cases no record reaches, and each switch's other variants. A vector holds RAM observations and
    invented content only (MODEL §1 decision 13). If a recorded case needs the game's content,
