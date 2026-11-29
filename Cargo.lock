@@ -301,6 +301,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "samus_intro_turns"
+version = "0.1.0"
+dependencies = [
+ "enum-map",
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
+]
+
+[[package]]
 name = "samus_movement"
 version = "0.1.0"
 dependencies = [
