@@ -225,7 +225,7 @@ pub enum Fault {
     /// The cartridge did not report the expected result.
     CartridgeReceipt,
     /// Two frames of work finished by one frame end where the part that runs doesn't state
-    /// them: the power-on, the options menu or the intro.
+    /// them: the power-on, the intro, or the options menu as it hands on.
     TwoFinished,
     /// The title went out to a later piece: the opening playing on, or the demos.
     TitleLeft,
