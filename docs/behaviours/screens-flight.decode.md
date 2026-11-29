@@ -63,6 +63,20 @@ looks (spritemaps read from the ROM, as the importer will give them).
   (33), so the cap of 128 drops 9 or 6 of the distant stars' 25 pieces on every frame from 116
   to 801.
 
+### The #1091 amendment
+
+`FlightEnds`' hand-on is now an output of the flight: once `Done`, the brightness the new game
+begins with, and none while it plays. The arrival's State is the new game's to build
+(screens-arrival's `ANewGameBegins`). The reference model is
+`$TEMP/collab/screens-flight-1091-model/` (local only), the #1014 model with the hand-on added:
+- `vectors.py`: 38 of 38 vectors agree (C-done-lit is new: a flight built `Done` and lit hands
+  on its own brightness). Two planted faults fail one vector each: a hand-on fixed at
+  `Blanked` 0 (C-done-lit) and a hand-on while the flight plays (C-fade-at-zero).
+- `rowcheck.py`, cuts 32-802: the hand-on agrees on 771 of 771 cuts: none on 770 (`1F51` not
+  `$C100`) and, at 802, level 0 blanked, `0051` = 80h. A model that never hands on agrees on
+  770. The arrival seed (`any-ceres-arrival` cut 0) has `0051` = 80h, the hand-on at 802.
+  Every other field and count is the #1014 amendment's, unchanged.
+
 ## Sources
 
 | Entry | Sources |
@@ -86,7 +100,7 @@ looks (spritemaps read from the ROM, as the importer will give them).
 | SpritesDrawFrontToBack | `$8B:9746` draws slots 1Eh down to 0 with a spritemap; `$8B:938A` spawns into the highest free slot, so the turn's spawn order (`$8B:BE3B..BE5C`: large asteroids, station, small asteroids, vortex, far stars) gives slots 15 to 11 and that drawing order; the rushing stars are alone in slot 15 before the turn. A lower OAM index is in front. The OAM stack pointer `0590` is reset each frame (`$82:8957`) and `$81:879F`/`$81:8853` stop at 200h: the flight's draws are Capped |
 | PiecesArePlaced | `$81:879F` (origin row 0..255): `Y + dy` with the 8-bit carry; shown when it lands in −20h..DFh, else `$81:8907` (x 180h, y E0h: hidden, the slot still used). `$81:8853` (origin row −128..−1 or 256..382): the same test on the origin's low byte, which for an origin of 256 or more also shows rows 480 and up at row − 512 (worked in § Findings). X: the 9-bit offset added to the 16-bit X origin, the low byte and bit 8 kept |
 | EachFrameDrawsOnce | `$82:894F` (the main loop: the HDMA and music queue handler `$88:84B9`, then `$80:8111`, then the game state's work, then wait for NMI); one pass per frame of work in every game state. The music queue's uploads lag inside `$88:84B9` (cuts 41-68) before the draw, and the setup's long work (cuts 1-31) after it, so the record shows the draw at cut 69 and at cut 1 respectively |
-| FlightEnds (the hand-on) | `$8B:C0FF` sets the next function `$C100`; `$8B:C100` runs on the next frame of work as game state 1Fh's start (the arrival row's first frame) |
+| FlightEnds (the hand-on) | `$8B:C0FF` sets the next function `$C100`; `$8B:C100` runs on the next frame of work as game state 1Fh's start (the arrival row's first frame). The hand-on is the brightness `0051` as `$8B:C0C5` left it (80h at 802, the arrival seed's 80h); nothing else of the flight reaches the new game |
 | PlaneTransforms | `$8B:8532`: cos = `$A0:B443`[(angle + 40h) & FFh], sin = `$A0:B443`[angle & FFh]; `$8B:858F` signed 16×16 multiply / 10000h, the middle 16 bits taken (so the floor of product / 256, two's complement); A = D = cos × zoom, B = sin × zoom, C = −B; BG1 scroll `00B1`/`00B3` = BG1 X/Y integers. The table at `$A0:B443` equals `trunc(256 × sin(2πk/256))` for all 256 entries (checked by `sine.py` against the bank log). Origin `0080`/`0082` stays (38h, 18h) |
 
 ## RAM mapping
