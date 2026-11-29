@@ -148,6 +148,12 @@ pub struct Actor {
 impl Actor {
     /// samus-intro-turns' body sample for a turn that begins in `phase`, at her entry pose.
     ///
+    /// The body is read from the content before the model decides whether to sample, because
+    /// the model's `PoseBodies` can't report a missing body.
+    ///
+    /// Residual (#1188): that eager read means a locked turn, which samples nothing, now
+    /// faults on a pose with no body.
+    ///
     /// # Errors
     /// The pose has no body in the content.
     pub(super) fn sample_body(
@@ -265,6 +271,8 @@ impl PoseBodies for Checked {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ActorCarry {
     /// Selected item.
+    ///
+    /// Residual (#1038): the selection is carried here, not by its owner.
     pub selection: Selection,
     /// Held and new demo buttons.
     pub demo: DemoPad,
@@ -409,6 +417,9 @@ impl State {
         if !self.pending() {
             return Err(Fault::Order);
         }
+        // Stands in for screens-playback's phase, which this scoped first turn doesn't run: the
+        // fight's first turn begins in Battle, and every Battle place gives the same answer
+        // (recorded control: sample, run her item controls, update cannon and shots).
         let phase = ScenePhase::Battle(TimelinePlace::at_start());
         self.actor.sample_body(phase, motion.movement)?;
         self.actor_turn(
@@ -459,8 +470,8 @@ impl State {
                     sounds_waiting: motion.sounds_waiting,
                     charge: motion.charge,
                     hurt: motion.hurt,
-                    // Residual (#1003 finding): interface-hud gives no answer here, so a run's
-                    // answer keeps the selection and is eligible, as game built it before.
+                    // Residual (#1038): interface-hud gives no answer here, so a run's answer
+                    // keeps the selection and is eligible, as game built it before.
                     item_controls: match item_controls {
                         ItemControls::Ran => samus_appearance::ItemControls::Ran(
                             samus_appearance::ItemControlAnswer {
