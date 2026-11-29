@@ -44,7 +44,7 @@ role skill your brief names. For engineering work, follow the task route in AGEN
   the top of your worktree:
 
   ```sh
-  "$STANDARDS/rust/check.sh" step --checks=format,lint,test .
+  "$STANDARDS/rust/check.sh" step --checks=format,lint,test,workflows .
   "$STANDARDS/python/check.sh" step tools
   uv run --locked --project tools prereview origin/main
   ```
