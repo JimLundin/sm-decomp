@@ -11,6 +11,10 @@ from ordered import FrozenList
 
 from sm_tools.lane.core.land import (
     NOTES,
+    NOTES_BACKOFF_SECONDS,
+    NOTES_FETCHED,
+    NOTES_TRIES,
+    NOTES_UNION,
     PENDING,
     POLL_SECONDS,
     POLLS,
@@ -23,6 +27,7 @@ from sm_tools.lane.core.land import (
     failed_check,
     held,
     landed_comment,
+    notes_rejected,
     on,
     proving,
     worktrees,
@@ -362,6 +367,25 @@ def clean(landing: Landing, target: str, *, dry_run: bool) -> None:
             clean_remote(repo, branch, target, dry_run=dry_run)
 
 
+def push_notes(
+    worktree: Path, pause: Callable[[float], None] = time.sleep
+) -> None:
+    reason = ""
+    for attempt in range(NOTES_TRIES):
+        if attempt:
+            pause(NOTES_BACKOFF_SECONDS * attempt)
+            _ = git(
+                worktree, "fetch", "-q", "origin", f"+{NOTES}:{NOTES_FETCHED}"
+            )
+            merged = ("merge", "-q", "-s", NOTES_UNION, NOTES_FETCHED)
+            _ = git(worktree, "notes", f"--ref={NOTES}", *merged)
+        done = run_git("-C", str(worktree), "push", "-q", "origin", NOTES)
+        if done.returncode == 0:
+            return
+        reason = done.stderr.strip()
+    raise notes_rejected(NOTES_TRIES, reason)
+
+
 def merge(
     landing: Landing,
     github: GitHub,
@@ -369,7 +393,7 @@ def merge(
     body_file: Path,
     wait: Callable[[], None],
 ) -> None:
-    _ = git(landing.worktree, "push", "-q", "origin", NOTES)
+    push_notes(landing.worktree)
     _ = git(landing.worktree, "push", "-q", "-u", "origin", landing.branch)
     pr = open_pr(github, landing, body_file, wait)
     print(f"#{pr} opened for {landing.branch}", flush=True)
