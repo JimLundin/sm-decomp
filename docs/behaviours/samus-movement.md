@@ -30,6 +30,39 @@ replaces the movement part of game's `start::fresh` in
 `crates/game/src/production/played/start.rs`: her motion, the previous draw's jump button and her
 travels. Her appearance and figure stay where they are.
 
+**Stood facing left by the intro** (§1.6). The intro stands her still facing left as each of its
+rooms starts ([world-intro-rooms](world-intro-rooms.md)' `PlaceSamusInIntroRoom`) and as its
+playback hands her over ([samus-intro-turns](samus-intro-turns.md)' `FinishIntroControlTurn`, the
+standing-left hand-off). What that does to her movement State is this domain's
+(`TheIntroStandsHerLeft`): her pose and her two latest pose choices. It replaces the movement lines
+of `Actor::stand_left` in `crates/game/src/production/played/intro_rooms.rs` (her pose and her
+choices), which game runs at the room's start and at the hand-off
+(`played/front_end/intro_actor.rs`). Her clip's playhead and her figure are samus-appearance's
+(`PlacedStandingLeft`, #1064) and stay in game until that lands; the pose history of the intro's carry is samus-intro-turns'
+(`RememberIntroPose`).
+
+**The room she asks about** (§8, `HerMotionAsksSpans`, `TheRoomRefuses`). Her motion meets the
+room through the shared `types::World`, the room as Samus meets it (MODEL §1 decision 38). Its
+question is a span of her body in [world-blocks](world-blocks.md)' words (its §1.3, her motion's
+questions): a first cell `(x, y)`, each 0 to 4,095; the way it steps, `Down`, `Left` or `Right`;
+and its length, 1 or more cells. Its answer is world-blocks' §1.4 "what her motion meets of a
+span", one answer per cell in the span's order, where the room may refuse a cell. A touch of a
+cell answered per touch is a question too (`OtherBlockKinds`), which the room may refuse; the
+solid enemies, in the room's order, are not a question it refuses (`SolidEnemies`). The span and
+its answer are shared `types` items. world-blocks keeps its own span types until its next round
+(the #1091 world-blocks step in this stack); until then game converts between the two at its
+adapter, a residual that step removes. This replaces, in `crates/game/src/production/world.rs`,
+`MovementWorld::meets`' span of one cell and the recorded question (`Asking` and `Unanswered`),
+with the raising of that question after the step (`played/samus.rs`, at the frame's two steps;
+`played/intro_rooms.rs`; `connected.rs`): a refused frame reaches the caller with its question and
+the room's reason instead. The other adapters that implement `types::World` change with it:
+`played/intro_rooms.rs`' `Populated`, whose check of a cell's coordinates against the room is a
+refusal reason of its own (a cell past the right edge that world-blocks counts into the next row
+is answered there but flagged outside here); `played/ceres_doors.rs`' `WithDoors`; and verify's
+`replay/native_search.rs` `Guard`. Under spans world-blocks' count decides which cell is outside,
+so `Populated`'s check goes; until the integration's replay shows no held frame depends on it, it
+stays a named reason (gaps, 39).
+
 **Notation.** A quantity written `P.S` is a pixel part and a subpixel part, each 16 bits, in hex:
 `2.C000` is 2.75 px. A signed one has a sign in front: `-4.E000` is 4.875 px a frame upward or
 leftward. Positions are her body's centre; x grows rightward, y grows downward. A frame reads the
@@ -144,13 +177,13 @@ or falling at 0.
 | cannon headings | imported named `FiringDirection` for each ordinary straight-jump and moonwalking pose; the gun direction, independent of walking-facing | `TransitionFiringAim` |
 | pad | held: run, jump, shoot, left, right, up, down, aim up, aim down; just pressed: each of them, held this frame and not the frame before | most behaviours |
 | items switched on | the `Item`s switched on: progress's own output (progress §1.1), never the ones merely hers | below |
-| world | the room's blocks and solid enemies, answered as §8 says | §8 |
+| world | the shared `types::World` (the header): the answers to the spans of her body she asks, cell by cell (`HerMotionAsksSpans`), and to each touch of a cell answered per touch (`OtherBlockKinds`), each of which the room may refuse (`TheRoomRefuses`); and the solid enemies, in the room's order, which it never refuses (`SolidEnemies`) | §8 |
 | spin turned far | `bool`: the spin's sprite has turned far enough to kick off a wall | `WallJump` |
 | her animation's end | none, an end, or an end unless a jump: the end her animation reaches this frame, known from the frame's start (samus-appearance's `ClipEnds`) | `PoseFollows`, `AnimationEnds` |
 | elevator moving | `bool` | `RidingTheElevator` |
 | the frame's hit | none, or a hit with its side and push time (§12), known before her moves and read by the frame's second step (§12, the frame's two steps) | `PushTime` |
 | frame parity | `Even` or `Odd`: the game's frame count, alternating every frame | `BlocksStopFlush` |
-| body size | each pose's half-width and half-height in px (`radius`): the game's data, for any pose, the one the step chooses included. A frame's moves use the body of the pose she starts it in; the chosen pose's body is read within the frame only where it grows (`PoseFitAfterMoves`) or a change of shape lowers her (`ShrinkingLowersHer`), and otherwise first holds on the next frame, so a record's body at a frame's end can still be the body she started it in (J1's spin start shows 21 px). While a moving elevator carries her facing the screen (`RidingTheElevator`), the caller gives, as the body of the pose she starts the frame in, the body she had as the ride began, which the ride keeps, not the body of facing the screen (her y there is the elevator's) | §8, `PoseFitAfterMoves` |
+| body size | each pose's half-width and half-height in px (`radius`): the game's data, for any pose, the one the step chooses included. A frame's moves use the body of the pose she starts it in; the chosen pose's body is read within the frame only where it grows (`PoseFitAfterMoves`) or a change of shape lowers her (`ShrinkingLowersHer`), and otherwise first holds on the next frame, so a record's body at a frame's end can still be the body she started it in (J1's spin start shows 21 px). While a moving elevator carries her facing the screen (`RidingTheElevator`), the caller gives, as the body of the pose she starts the frame in, the body she had as the ride began, which the ride keeps, not the body of facing the screen (her y there is the elevator's). After a creation (§1.5) her body is 0 px by 0 px until a frame's start gives her pose's: in the intro, its room's first turn gives the standing body, 5 px by 21 px, before her moves (any-intro-2219:1); after the new game's start it stays 0 by 0 through every recorded cut of the elevator's ride that follows (any-ceres-arrival:3 to :4996), the body she had as the ride began. The intro's stand (§1.6) leaves her body as it was | §8, `PoseFitAfterMoves` |
 
 **The items she reads**, of progress's `Item`s, and what each changes. "With" an item, here and
 below, means with it switched on:
@@ -191,9 +224,9 @@ creation's place and pose, and nothing of a State she had before carries over. I
 start she was running left, seated on a slope and last pushed right as the intro ended, and the
 new Samus keeps none of it (N-ceres). The creation reads nothing else, and it is not a frame: she
 makes no move, the pad and the chart choose no pose, and no output of §1 or §1.4 is reported. Her
-first frame starts from the State below. The entry covers a creation standing still facing left,
-right or the screen (§2), as both creators make her; a creation in any other pose is out of
-scope (§10).
+first frame starts from the State below. The entry covers a creation standing still, aimed
+forward, facing left, right or the screen (§2), as both creators make her; a creation in any
+other pose is out of scope (§10).
 
 ### NewlyCreated
 - kind: mechanic.
@@ -201,9 +234,11 @@ scope (§10).
   and nothing remembered.
 - params: none.
 - switch: none.
-- A creation at a place, standing still facing left, right or the screen (§2) → her position is
-  the place, its subpixel parts included, and her pose is the one she is made in
+- A creation at a place, standing still, aimed forward, facing left, right or the screen (§2) →
+  her position is the place, its subpixel parts included, and her pose is the one she is made in
   [N-intro, N-ceres, C-new-left]
+- So her body, which the caller gives each frame (§1.3), is 0 px by 0 px until a frame's start
+  gives her pose's (§1.3, body size).
 - → her horizontal speed is 0 and her dash 0, and she is not dashing (`Dashing`). Her motion
   follows the pad and she isn't skidding (§1.2) [N-intro, N-ceres, C-new-left]
 - So her zero speed points the way she faces, as any zero speed does (§1's dash).
@@ -222,6 +257,43 @@ scope (§10).
 - → her latest directional travels are all four zero (`TravelledDistances`), so firing before her
   first ordinary move hands a shot no motion [N-intro, N-ceres, C-new-left]
 - checked: oracle (N-intro, N-ceres); constructed (C-new-left).
+
+### 1.6 Stood facing left by the intro
+
+The intro stands her still facing left at three moments (the header): as the Zebes fight's room
+starts, the first after the lend's creation, and as the discovery's room starts, both
+world-intro-rooms' `PlaceSamusInIntroRoom`; and at the playback's standing-left hand-off,
+samus-intro-turns' `FinishIntroControlTurn`. Like a creation, the stand is not a frame: she
+makes no move, the pad and the chart choose nothing, and no output of §1 or §1.4 is reported. Her
+place at a room's start is world-intro-rooms', written after the stand.
+
+### TheIntroStandsHerLeft
+- kind: mechanic.
+- summary: the intro stands her still, aimed forward, facing left, and keeps the rest of her
+  State.
+- params: none.
+- switch: none.
+- The intro stands her → her pose is standing still, aimed forward, facing left (§2)
+  [R-stand-fight, R-stand-handoff, R-stand-discovery, C-stand-kept]
+- → that pose counts as her latest pose choice, and the latest choice she had before it counts
+  as the one before (§1.2, a spin carried on) [R-stand-fight, R-stand-handoff, R-stand-discovery, C-stand-kept]
+- So at the fight's start the choice before is the latest the lend's creation left, facing the
+  screen (R-stand-fight). The record there shows the same as it shows for no choice before, and
+  no rule tells the two apart: the earlier choice is read only for a spin carried on, and neither
+  is a spin (§11, question 26). At the hand-off and the discovery, standing left already, both
+  choices are standing still facing left.
+- → the rest of her State is kept: her position, its subpixel parts included, her speeds and
+  dash, whether she is dashing, falling, skidding or carrying on, her bounces, her seat on a slope,
+  jump held through and the previous draw's jump button, the knockback, the flyby shove and her
+  travels [R-stand-fight, R-stand-handoff, R-stand-discovery, C-stand-kept]
+- So her body, the caller's (§1.3), is as it was: 0 px by 0 px at the fight's start, from the
+  lend's creation, until the room's first turn gives the standing body before her moves; 5 px by
+  21 px at the hand-off and the discovery. No rule here reads her body between the stand and that
+  turn.
+- Leaves to: her clip's playhead and her figure (samus-appearance's `PlacedStandingLeft`, #1064),
+  and the pose history of the intro's carry (samus-intro-turns' `RememberIntroPose`).
+- checked: oracle (R-stand-fight, R-stand-handoff, R-stand-discovery); constructed
+  (C-stand-kept).
 
 ---
 
@@ -2047,7 +2119,8 @@ acts on her motion as below. These rules are Samus's; other actors get their own
 - Some cells react when she reaches them (one that changes the scrolling, an item, a door, a floor
   that crumbles); what they then do belongs to their own domains. Motion reports which cells she
   reaches, in order, so the world can raise those reactions. Two reports come out of a frame.
-- **The cells her moves and looks reach.**
+- **The cells her moves and looks reach.** They are the cells of the spans she asks (`HerMotionAsksSpans`), each span
+  in its order, up to the cell that stops her.
 - Each move of the frame (the horizontal move, the near-wall test of `WallJump`, the ground pull or
   her vertical move, the aim change's step, the elevator's 1 px), then each look of the pose change
   (pose fit's block looks, `PoseFitAfterMoves`, in the order given there, or the look of
@@ -2135,6 +2208,87 @@ acts on her motion as below. These rules are Samus's; other actors get their own
   [C-kind-reacting-air, C-kind-reacting-solid]
 - checked: original only; constructed (C-kind-spikes, C-kind-door, C-kind-reacting-air,
   C-kind-reacting-solid, C-kind-stand-in).
+
+
+### HerMotionAsksSpans
+- kind: mechanic.
+- summary: her motion asks the room about spans of her body, one for each line a move or a look
+  tests, and reads each cell's answer in the span's order.
+- params: none.
+- switch: none.
+- A span, as [world-blocks](world-blocks.md) names her motion's questions: a first cell `(x, y)`,
+  each 0 to 4,095; the way it steps, `Down` (down a column), `Left` (leftward along a row) or
+  `Right` (rightward along a row); and its length, 1 or more cells. The room answers each of its
+  cells, in its order, with what her motion meets there: air; solid; answered per touch; a
+  stepped cell, its four quarters each solid or open; a sloped floor or ceiling, its 16 depths and
+  its walk factor; or a stand-in, with the cell it stands for or none (world-blocks §1.4). It may
+  refuse a cell instead (`TheRoomRefuses`).
+- Her body's edges are pixel positions, each mod 65,536, from her position's pixel parts `x` and
+  `y` and her body (§1.3): left `x − rx`, right `x + rx − 1`, top `y − ry`, bottom `y + ry − 1`. An
+  edge's cell along its axis is the edge divided by 16, 0 to 4,095.
+- The length of a span across her body, from its near edge `a` to its far edge `b` (top to bottom,
+  or left to right) → `((b − 16 × (a div 16)) mod 65,536) div 16 + 1` cells, so a body whose top
+  edge is above the room or whose left edge is left of it spans the cells the count reaches
+  across that edge (world-blocks' `PastTheEdges`) [C-refuse-move, C-refuse-look,
+  C-refuse-past-top, C-refuse-fall-past-left]
+- A horizontal move or look (her horizontal move, the near-wall test of `WallJump`, the aim
+  change's step) → one span: its first cell in the column of her leading edge at the target (the
+  edge `BlocksStopFlush` names) and in the row of her top edge where she stands before the move;
+  way `Down`; its length from her top edge to her bottom edge [C-refuse-move, C-refuse-look,
+  C-refuse-touch, C-refuse-after-stop, C-refuse-past-top]
+- A vertical move or look (the ground pull or her vertical move, the elevator's 1 px, pose fit's
+  block looks, the shrink's look) on an `Even` frame → one span: its first cell in the row of her
+  leading edge at the target and in the column of her left edge where she stands before the
+  move; way `Right`; its length from her left edge to her right edge [C-touch-run,
+  C-touch-lowering-look, C-refuse-fall-past-left]
+- The same on an `Odd` frame → its first cell in the column of her right edge; way `Left`; the
+  same length [C-touch-fall-odd, C-refuse-fall-odd]
+- A move of exactly 0, or a move or a look that a solid enemy decides, asks no span
+  (`TouchedCells`). Pose fit's 8 px look and the look of its own distance after it each ask their
+  own span (`PoseFitAfterMoves`) [C-fit-ceiling, C-fit-step-ceiling].
+- The span's answers → she reads them in the span's order, one cell after another, as
+  `BlocksStopFlush`, `TouchedCells` and `OtherBlockKinds` say: a stand-in is followed to the cell
+  it stands for, the cell is reached, a cell answered per touch has its touch asked, and the first
+  cell that stops her ends the span. The cells after it, asked with the span, are neither read nor
+  reached [C-refuse-after-stop, C-kind-reacting-solid, C-touch-wall]
+- A stand-in's answer naming a cell → she asks a span of 1 cell, that cell, way `Right`, and reads
+  its answer in the stand-in's place, on along the chain to a cell of another kind; a stand-in
+  that names none is air [C-kind-stand-in]
+- The cells she is inside (`TouchedCells`), before her moves → each a span of 1 cell, way
+  `Right`, in the order `TouchedCells` gives; she reads each one's answer, following a stand-in to
+  the cell it stands for, as the cell's reaction to her being inside it reads its kind
+  [C-touch-inside-twice, C-refuse-inside]
+- The checks after a horizontal move of the floor and of the ceiling (`SlopesCarry`) → each a span
+  of 1 cell, at her centre column and that edge's row, way `Right` [C-seat-lift]
+- checked: constructed (the refused spans name their question: C-refuse-move, C-refuse-look,
+  C-refuse-past-top, C-refuse-fall-past-left, C-refuse-fall-odd, C-refuse-inside; the order of the answers: C-refuse-after-stop and the `TouchedCells` vectors).
+
+### TheRoomRefuses
+- kind: mechanic.
+- summary: when the room refuses a question her frame asks, the frame is refused and nothing of
+  her State changes.
+- params: none.
+- switch: none.
+- The room may refuse a cell of a span (world-blocks reports one outside the room,
+  `PastTheEdges`, whose answer is not the room's) and a touch of a cell answered per touch (one
+  whose answer no part of the room gives yet, world-blocks' `AnswersToHerMotion`). It never
+  refuses the solid enemies (`SolidEnemies`).
+- A refused cell she reads (`HerMotionAsksSpans`) → the frame is refused: the caller is told the
+  question, the span (its first cell, its way and its length) and the refused cell, and the room's
+  reason; nothing of her State changes, and the frame reports none of its outputs (§1, §1.4,
+  `TouchedCells`) [C-refuse-move, C-refuse-look]
+- A refused touch → the frame is refused the same way, the question being the touch: its cell and
+  its way (`TouchedCells`) [C-refuse-touch]
+- A refused cell she is inside → the frame is refused the same way, before her moves, the
+  question being that cell's span of 1 cell [C-refuse-inside]
+- A refused cell after the cell that stops her → she doesn't read it, so it refuses nothing: the
+  frame goes on as if the room had answered it [C-refuse-after-stop]
+- The first refusal ends the frame: she asks nothing after it.
+- So a refused frame is refused whole, both of the frame's steps (§12) included: her State after
+  it is the one she started it in, the words world-blocks' `DrawsByPlace` uses for a refused
+  frame.
+- checked: constructed (C-refuse-move, C-refuse-look, C-refuse-touch, C-refuse-inside,
+  C-refuse-past-top, C-refuse-fall-past-left, C-refuse-fall-odd, C-refuse-after-stop).
 
 ---
 
@@ -2286,6 +2440,22 @@ acts on her motion as below. These rules are Samus's; other actors get their own
     by that speed under the pull, where the unaimed crouched turn keeps the speed without moving by
     it, as the spec says of every pose on the ground. The records have the aimed crouched turns only
     with no vertical motion, where the two move alike; open until the oracle shows one.
+23. The intro's stand while she moves (`TheIntroStandsHerLeft`): at every recorded stand her speeds,
+    dash, bounces, jump held through, push and shove are 0 or idle, so the records can't tell a
+    stand that keeps them from one that clears them. The entry keeps them, as game does today;
+    open until a record stands her moving.
+24. A refused cell after the cell that stops her (`TheRoomRefuses`) refuses nothing, because she
+    never reads it: the original reads no block after the first that stops her. A room may instead
+    refuse the whole span when any of its cells is outside it; the spec holds the cell-by-cell
+    reading, which keeps every frame the original plays (C-refuse-after-stop).
+25. Her body is 0 px by 0 px after the new game's start through the whole recorded elevator ride
+    (§1.3). A span across a body of 0 has the length `HerMotionAsksSpans` gives, 4,096 cells where
+    the edge is on a cell's first pixel; no recorded frame with that body makes a move that asks
+    one, and none is in this spec's vectors.
+26. The choice before at the intro's room starts (`TheIntroStandsHerLeft`): the hand-off's shift of
+    the choices is in the original, but at the fight's start the record holds the same for the
+    choice before as for none, and the room start's own writes of the choices aren't traced. The
+    entry shifts at both moments, as game does; no rule can tell the difference.
 
 ## 12. Thrown back by a hit
 

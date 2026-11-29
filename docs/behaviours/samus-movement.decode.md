@@ -3243,3 +3243,113 @@ do-nothing model (the record before the creation) agrees on all 19 at the intro,
 all zero before the lend, and 13 of 19 at Ceres (it differs in the latest choice, knockback,
 pose, position, seat and horizontal speed). No other table cites the entry; the model checks no
 other entry.
+
+## Her motion's spans and the room's refusals (#1062, #1090; spec §8)
+
+`HerMotionAsksSpans` restates, as spans of her body, the questions the block collision already
+asks one block at a time. `TheRoomRefuses` has no counterpart in the original, which reads
+whatever memory a block index reaches: it is the interface by which a room that can't answer
+(world-blocks' `PastTheEdges` outside the room; a touch of an answered cell with no producer,
+#1023) refuses the frame instead of game's recorded question. Bank log:
+[Bank 94](https://patrickjohnston.org/bank/94).
+
+### Sources
+
+| Entry | Source |
+| --- | --- |
+| HerMotionAsksSpans | the spans' lengths: `$94:9495` (Y span: `((0AFA + 0B00 − 1) − ((0AFA − 0B00) & FFF0h)) >> 4`, 16-bit, the count of blocks less 1) and `$94:94B5` (X span, the same with `0AF6`/`0AFE`); horizontal `$94:9543`: the top boundary's row `(0AFA − 0B00) >> 4` multiplied by the room width `07A5` through `$4202`/`$4203` (8 bits by 8 bits, so the row counts mod 256), plus the target edge `$20 >> 4`, then `X += 2 × width` per block (way `Down`); vertical `$94:959E` (left to right: the target row times the width plus `(0AF6 − 0AFE) >> 4`, `X += 2`, way `Right`) and `$94:95F5` (right to left: plus `(0AF6 + 0AFE − 1) >> 4`, `X −= 2`, way `Left`), chosen by `05B6` bit 0 in `$94:9763` (moves) and `$94:96E3` (looks); the near-wall test `$94:967F` and the aim step `$94:971E` both run `$94:9543`; pose fit's and the shrink's looks `$94:96AB` → `$94:96E3`; each scan stops at the first carry set (`$94:952C`/`$94:9515`); the inside points `$94:9B60`, one block each through `$94:9C1D`; the slope checks `$94:87F4` (one block at `0AF6` and the edge's row); the stand-ins `$94:9411`/`$94:9447` (block index ± BTS, or ± BTS × width, then re-dispatch) |
+| TheRoomRefuses | no refusal in the original: the scans `$94:9543`, `$94:959E` and `$94:95F5` read a block index past the level data as whatever memory follows the room's blocks, which no producer supplies (world-blocks decode, `PastTheEdges`); a touch of an answered block is its reaction's carry (`$94:90CB`/`$94:9102`, `$94:932D`/`$94:934C`), which no producer feeds yet (#1023); game's adapter records both today (`production/world.rs`, `Unanswered::Outside`, `Unanswered::Touch`) |
+
+**The length.** The span's length is the count `$9495`/`$94B5` leaves plus 1. Across the room's
+top or left edge the 16-bit subtraction wraps, so a top edge at FFF6h and a bottom at 001Fh give
+`(001F − FFF0) mod 10000h >> 4` = 2, three blocks (C-refuse-past-top), where the model before
+this delta asked `cell(top)..=cell(bottom)`, an empty range. The cells past the edge are counted
+through the room's rows by world-blocks (`PastTheEdges`), not here.
+
+**The order.** Each scan reads its blocks in its own order and returns at the first block whose
+reaction sets carry, so the blocks after it are never read; the spec has the span asked whole and
+its later cells unread (C-refuse-after-stop). A cell world-blocks reports outside the room after
+the stop therefore refuses nothing: the original never reads it.
+
+**The cells she is inside.** `$94:9B60` calculates each point's block through `$94:9C1D` and
+then executes the inside reaction `$9B40 + (block type) × 2` for it, so every inside block's type
+is read, not only a stand-in's: a refused inside cell refuses the frame (C-refuse-inside), before
+any move.
+
+**Stand-ins.** `$94:9411` (across) adds the signed BTS to the block index, `$94:9447` (down) adds
+BTS × width, and both re-dispatch on the block reached, so a chain is followed index by index.
+world-blocks' `StandIns` answers the cell `(x, y)` a stand-in stands for, always a cell of the room
+(R2 refuses one outside), so a span of 1 cell at that cell reaches the same block.
+
+**What game replaces.** `production/world.rs`: `MovementWorld::meets` (a `BodySpan` of one cell,
+way `Right`), `Asking` with its `unanswered` record and `Unanswered`; the after-step raising in
+`played/samus.rs` (both steps of the frame, ~217 and ~256), `played/intro_rooms.rs` (~468) and
+`connected.rs` (~239). The other `types::World` adapters: `played/intro_rooms.rs`' `Populated`
+(538-565, `Fault::OutsideRoom` from `contains(at)`, a coordinate test that disagrees with
+world-blocks' count past the right edge), `played/ceres_doors.rs`' `WithDoors` (~118-137) and
+verify's `replay/native_search.rs` `Guard` (~164-177). world-blocks' `BodySpan`, `SpanStart`,
+`SpanWay` and `CellMet` stay until its #1091 step, so game converts at its adapter until then.
+
+### Harness note
+
+No record shows a refusal: a refused frame is the caller's typed Unsupported, as game's raised
+`Unanswered` is today, so the replay baseline is unchanged where no cached frame asks about a
+cell outside the room or touches an answered cell (world-blocks' open question 3). The span
+vectors are constructed; their worlds answer a span by plain stepping (the vector file's
+header), so the edge-crossing count stays world-blocks' to check (its `C-span-*` vectors).
+
+## Stood facing left by the intro (spec §1.6)
+
+`TheIntroStandsHerLeft` replaces the movement lines of game's `Actor::stand_left`
+(`crates/game/src/production/played/intro_rooms.rs`): `body.pose`, `choices.before` and
+`choices.latest`. Its clip restart and figure (samus-appearance, #1064) and the carry's
+`prior_pose`/`older_pose` (samus-intro-turns) stay. Records: lean cache, `any-intro-0568` cut
+1650 (continued at `any-intro-2219` cut 0), `any-intro-2219` cuts 0-1, 395-396 and 1297-1298,
+read by the observer's scratch dumper (`$TEMP/collab/samus-movement-1062-ref/stood.py`, local
+only).
+
+### Sources
+
+| Entry | Records | Original sources |
+| --- | --- | --- |
+| TheIntroStandsHerLeft | `any-intro-2219`:0 (the fight's start), :396 (the hand-off, samus-intro-turns' R-lock-handoff), :1298 (the discovery's start) | the hand-off: `$91:8739..8773` (`0A1C` = 2, `$91:F433` and `$91:FB08`, `0A20`/`0A22` → `0A24`/`0A26`, `0A1C`/`0A1E` → `0A20`/`0A22`, `0A60` = `E90E`); the room starts: `$8B:AECF..AF04` (the pose and the whole centres, samus-intro-entry decode) |
+
+**RAM mapping.** Her latest pose choice is `0A20`/`0A22` and the one before it `0A24`/`0A26`; pose
+0 in `0A24` right after a creation reads as none (§1.5's convention). Between the lend's creation
+and the fight's start (`any-intro-0568`:1650) both are 0; at `any-intro-2219`:0 they are 2/0004h
+(standing left) and 0 (facing the screen), and the pose `0A1C` is 2. The 0 in `0A24` at :0 is the word that reads as none after a
+creation, so the record can't tell the shift to facing the screen from an untouched word; the
+hand-off's routine shifts, and the room start's own writes of `0A20`..`0A26` aren't traced
+(spec §11, question 26). At :395 → :396 and :1297 →
+:1298 all three are 2 before and after.
+
+**What is kept, field by field.** Position: the stand keeps it, and the room's placement writes
+the whole pixels after it (009B, 0073 at :0; 0178, 0093 at :1298, fractions 2000h/FFFFh kept).
+The seat `0DBA` = 1 and the knockback's side `0A54` = 1 (Right) are kept at :1298. Every speed,
+the dash, `0B36`, the bounces, jump held `0AF4`, the push and the shove are 0 or idle at all three
+stands, so the records can't tell a stand that clears them from one that keeps them; game keeps
+them and the hand-off's routine writes none of them (spec §11, question 23). `0A60` is written at
+the hand-off (`E90E`) and by the room's demo (`E91D`); neither is the one-frame handler `E926`, so
+"landed or ended the frame before" reads false before and after every recorded stand.
+
+**Body.** `0AFE`/`0B00` are 0/0 at :0, from the lend's creation, and 5/15h (21) at :1, written by
+samus-intro-turns' `SampleIntroBody` before the turn's movement; 5/21 at :396 and :1298. At the
+new game's start they stay 0/0 from `any-ceres-arrival`:3 through :4996, every recorded cut of the
+elevator's ride (the ride's handler runs no radius writer, `RidingTheElevator`'s source).
+
+### Harness note
+
+Compared at each stand's cut: pose, the two choices, and the kept State as `[[created]]` lists it,
+except position, which the room's placement writes after the stand at the rooms' starts (masked
+there by name, world-intro-rooms' `PlaceSamusInIntroRoom`). At :396 the record also holds the
+locked turn after the stand, which changes nothing of her State at rest.
+
+### The reference model
+
+`$TEMP/collab/samus-movement-1062-ref/model.py` (local only) runs `NewlyCreated` on every
+`[[created]]` vector, `TheIntroStandsHerLeft` on every `[[stood]]` vector and on the decoded
+records at the three stands against a do-nothing model, and, for `TheRoomRefuses` and
+`HerMotionAsksSpans`, the spans each refusal vector's frame asks up to its refusal, from its
+start and its move's target, with its State unchanged. At the fight's start it reads
+`0A24` = 0 as either facing the screen or none, which no rule tells apart. Its counts are in the
+round's report.

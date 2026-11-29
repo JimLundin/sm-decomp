@@ -202,10 +202,34 @@
 #   motion as before.motion ("Follows", "CarriesOn" or "Skids"); seated, whether she is seated
 #   on a slope (spec `SlopesCarry`), true or false; last_draw_held, the previous draw's jump
 #   button held, as [[jump_history]] gives it; knockback as before.knockback, every part given;
-#   getaway, the flyby shove (spec §13): "Idle", "Pending" or "Travelling"; release_speed, a
+#   getaway, the flyby shove (spec §13), in [[getaway]]'s side words: "Idle", "Pending", "Left"
+#   or "Right" (travelling that way); release_speed, a
 #   P.S quantity or "none" (spec `GetawayTravels`); choices = { latest, before }: her latest
 #   pose choice, a pose as creation gives one, and the one before it, a pose or "none" (spec
 #   §1.2, a spin carried on); travelled as after.travelled, all four given.
+# - [[stood]]: the intro stands her still facing left (spec §1.6, `TheIntroStandsHerLeft`), not a
+#   frame: id; source ("<row>:<cut>" for the record whose State the stand leaves, or
+#   "constructed"); entries; before and after: her whole State before the stand and after it, each
+#   given as [[created]]'s after gives it, every part compared. A recorded after's position is the
+#   one the stand keeps; the record's own is after the room's placement (world-intro-rooms'
+#   `PlaceSamusInIntroRoom`), which writes her whole pixels after the stand.
+# - Refusals (spec `TheRoomRefuses`). A vector's world refuses a cell with refused = a list of
+#   [x, y], each the top-left corner of a cell in px (a cell past the room's top or left edge is
+#   at 65,520, cell 4,095): a span that reaches one of them has that cell refused, for the reason
+#   "Outside", as world-blocks reports a cell outside the room. A "ReactingBlock" or
+#   "BreaksToBombs" cell's answer may also be "Refused": every touch of it is refused, for the
+#   reason "Unanswered". The world answers a span's cells at (x, y + 16k) for "Down" and
+#   (x ± 16k, y) for "Right" and "Left", k from 0, in px mod 65,536: it doesn't count through a
+#   room's rows as world-blocks does (`PastTheEdges`). after.refused: the question the frame was
+#   refused on, either { span = { first = [x, y], way, length }, cell = [x, y], reason } (the span's
+#   first cell, its way "Down", "Left" or "Right", its length in cells, and the refused cell) or
+#   { touch = { cell = [x, y], way }, reason } (the touch, its way as reached gives one). Unlike
+#   the rest of the file, after.refused's first and cell, the touch's cell included, are cells
+#   (x, y), each 0 to 4,095, as the spec gives a span's first cell: a cell's top-left corner in px
+#   divided by 16. A refused
+#   vector's after gives her State as the checked frame starts it; it gives no reached, inside or
+#   other output, since a refused frame reports none. A vector without after.refused is not
+#   refused.
 
 # Constructed vectors: cases no record reaches, and the Exact variant.
 
@@ -2487,7 +2511,7 @@ after = { position = ["0108.0000", "003C.8000"], speed_y = "-000B.E400" }
 [[vector]]
 id = "C-seat-lift"
 source = "constructed"
-entries = ["SlopesCarry", "FollowingTheGround"]
+entries = ["SlopesCarry", "FollowingTheGround", "HerMotionAsksSpans"]
 world = { floor_top = 288, slope_floor = { block = [256, 272], surface = [14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14] } }
 before = { position = ["0101.0000", "010A.FFFF"], speed_x = "+0002.C000" }
 pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
@@ -2570,7 +2594,7 @@ after = { position = ["0110.0000", "010B.FFFF"], speed_x = "+0002.C000", dash = 
 [[vector]]
 id = "C-touch-run"
 source = "constructed"
-entries = ["TouchedCells", "FollowingTheGround"]
+entries = ["TouchedCells", "FollowingTheGround", "HerMotionAsksSpans"]
 world = { floor_top = 288 }
 before = { position = ["0100.0000", "010B.FFFF"], speed_x = "+0001.E000" }
 pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
@@ -2581,7 +2605,7 @@ after = { position = ["0102.C000", "010B.FFFF"], reached = [{ cell = [256, 240],
 [[vector]]
 id = "C-touch-wall"
 source = "constructed"
-entries = ["TouchedCells", "WallsAndCeilings", "FollowingTheGround"]
+entries = ["TouchedCells", "WallsAndCeilings", "FollowingTheGround", "HerMotionAsksSpans"]
 world = { floor_top = 288, wall_right = 256 }
 before = { position = ["00FA.0000", "010B.FFFF"], speed_x = "+0002.0000" }
 pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
@@ -2593,7 +2617,7 @@ after = { position = ["00FB.FFFF", "010B.FFFF"], reached = [{ cell = [256, 240],
 [[vector]]
 id = "C-touch-fall-odd"
 source = "constructed"
-entries = ["TouchedCells", "RisingAndFalling"]
+entries = ["TouchedCells", "RisingAndFalling", "HerMotionAsksSpans"]
 world = {}
 before = { position = ["0100.0000", "00FA.0000"], speed_y = "+0002.0000" }
 pose = { body = "Upright", action = "Falling", facing = "Right", radius = [5, 21] }
@@ -2605,7 +2629,7 @@ after = { position = ["0100.0000", "00FC.0000"], reached = [{ cell = [256, 272],
 [[vector]]
 id = "C-touch-inside-twice"
 source = "constructed"
-entries = ["TouchedCells"]
+entries = ["TouchedCells", "HerMotionAsksSpans"]
 world = {}
 before = { position = ["0100.0000", "010D.0000"] }
 pose = { body = "Ball", action = "Falling", facing = "Right", radius = [5, 7] }
@@ -2650,7 +2674,7 @@ after = { position = ["00FC.C000", "010B.FFFF"], speed_x = "+0002.C000", reached
 [[vector]]
 id = "C-kind-reacting-solid"
 source = "constructed"
-entries = ["OtherBlockKinds", "TouchedCells", "BlocksStopFlush"]
+entries = ["OtherBlockKinds", "TouchedCells", "BlocksStopFlush", "HerMotionAsksSpans"]
 world = { floor_top = 288, cells = [{ block = [256, 256], kind = "ReactingBlock", answer = "Solid" }] }
 before = { position = ["00FA.0000", "010B.FFFF"], speed_x = "+0002.0000" }
 pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
@@ -2662,7 +2686,7 @@ after = { position = ["00FB.FFFF", "010B.FFFF"], speed_x = "+0000.0000", reached
 [[vector]]
 id = "C-kind-stand-in"
 source = "constructed"
-entries = ["OtherBlockKinds", "TouchedCells", "BlocksStopFlush"]
+entries = ["OtherBlockKinds", "TouchedCells", "BlocksStopFlush", "HerMotionAsksSpans"]
 world = { floor_top = 288, solid_block = [288, 256], cells = [{ block = [256, 256], kind = "StandIn", names = [288, 256] }] }
 before = { position = ["00FA.0000", "010B.FFFF"], speed_x = "+0002.0000" }
 pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
@@ -2724,7 +2748,7 @@ after = { position = ["0435.0000", "00AB.FFFF"], speed_x = "+0000.0000", dash = 
 [[vector]]
 id = "C-fit-ceiling"
 source = "constructed"
-entries = ["PoseFitAfterMoves", "TouchedCells", "PadChart", "RisingAndFalling", "MovesAsShePosed"]
+entries = ["PoseFitAfterMoves", "TouchedCells", "PadChart", "RisingAndFalling", "MovesAsShePosed", "HerMotionAsksSpans"]
 world = { ceiling_bottom = 240 }
 before = { position = ["0100.0000", "00FA.8000"], speed_y = "+0000.0000" }
 pose = { body = "Ball", action = "Falling", facing = "Right", radius = [5, 7] }
@@ -2799,7 +2823,7 @@ after = { position = ["0100.0000", "0119.FFFF"], speed_y = "+0000.0000", pose = 
 [[vector]]
 id = "C-fit-step-ceiling"
 source = "constructed"
-entries = ["PoseFitAfterMoves", "BlocksStopFlush", "TouchedCells", "PadChart", "RisingAndFalling"]
+entries = ["PoseFitAfterMoves", "BlocksStopFlush", "TouchedCells", "PadChart", "RisingAndFalling", "HerMotionAsksSpans"]
 world = { stepped = { block = [256, 224], quarters = ["..", "##"] } }
 before = { position = ["0108.0000", "00F7.8000"], speed_y = "+0000.0000" }
 pose = { body = "Ball", action = "Falling", facing = "Right", radius = [5, 7] }
@@ -6954,7 +6978,7 @@ after = { reached = [{ cell = [32, 192], way = "Down" }, { cell = [32, 144], way
 [[vector]]
 id = "C-touch-lowering-look"
 source = "constructed"
-entries = ["FollowingTheGround", "ShrinkingLowersHer", "PadChart", "TouchedCells"]
+entries = ["FollowingTheGround", "ShrinkingLowersHer", "PadChart", "TouchedCells", "HerMotionAsksSpans"]
 world = { floor_top = 192 }
 before = { position = ["0028.0000", "00AB.FFFF"] }
 pose = { body = "Upright", action = "Still", facing = "Right", radius = [5, 21] }
@@ -8156,3 +8180,175 @@ source = "constructed"
 entries = ["NewlyCreated"]
 creation = { position = ["0123.4000", "0088.FFFF"], pose = { body = "Upright", action = "Still", facing = "Left" } }
 after = { position = ["0123.4000", "0088.FFFF"], pose = { body = "Upright", action = "Still", facing = "Left" }, speed_x = "+0000.0000", dash = "0000.0000", speed_y = "+0000.0000", bounces = 0, dashing = false, falling = false, motion = "Follows", seated = false, jump_held = 0, landed_or_ended = false, last_draw_held = false, knockback = { time = 0, side = "Left", push = "None" }, getaway = "Idle", release_speed = "none", choices = { latest = { body = "Upright", action = "Still", facing = "Left" }, before = "none" }, travelled = { left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000" } }
+
+# The intro stands her still facing left (spec §1.6, `TheIntroStandsHerLeft`).
+# R-stand-fight: the Zebes fight's room starts (any-intro-0568 cut 1650, continued at
+# any-intro-2219 cut 0), the first stand after the lend's creation: the choice before becomes
+# the latest the creation left, facing the screen, as the entry says. The record holds the same
+# there as for no choice before, which no rule tells apart (spec §11, question 26). The room's
+# placement then writes her whole pixels (155, 115).
+# R-stand-handoff: the playback's standing-left hand-off (any-intro-2219, cut 395 to 396,
+# samus-intro-turns' R-lock-handoff), standing left already: nothing she can tell changes. The
+# record holds the turn after the stand too, which changes nothing of her State at rest.
+# R-stand-discovery: the discovery's room starts (any-intro-2219, cut 1297 to 1298): seated, the
+# knockback's side Right, both kept; the placement then writes her whole pixels (0178, 0093) and
+# keeps the fractions.
+# C-stand-kept: constructed, worked by hand from the entry: standing still facing right, seated,
+# the knockback's side Right, at a place with subpixel parts; only the pose and the choices change.
+
+[[stood]]
+id = "R-stand-fight"
+source = "any-intro-2219:0"
+entries = ["TheIntroStandsHerLeft"]
+before = { position = ["0000.0000", "0000.0000"], pose = { body = "Upright", action = "Still", facing = "Screen" }, speed_x = "+0000.0000", dash = "0000.0000", speed_y = "+0000.0000", bounces = 0, dashing = false, falling = false, motion = "Follows", seated = false, jump_held = 0, landed_or_ended = false, last_draw_held = false, knockback = { time = 0, side = "Left", push = "None" }, getaway = "Idle", release_speed = "none", choices = { latest = { body = "Upright", action = "Still", facing = "Screen" }, before = "none" }, travelled = { left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000" } }
+after = { position = ["0000.0000", "0000.0000"], pose = { body = "Upright", action = "Still", facing = "Left" }, speed_x = "+0000.0000", dash = "0000.0000", speed_y = "+0000.0000", bounces = 0, dashing = false, falling = false, motion = "Follows", seated = false, jump_held = 0, landed_or_ended = false, last_draw_held = false, knockback = { time = 0, side = "Left", push = "None" }, getaway = "Idle", release_speed = "none", choices = { latest = { body = "Upright", action = "Still", facing = "Left" }, before = { body = "Upright", action = "Still", facing = "Screen" } }, travelled = { left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000" } }
+
+[[stood]]
+id = "R-stand-handoff"
+source = "any-intro-2219:396"
+entries = ["TheIntroStandsHerLeft"]
+before = { position = ["0094.2000", "0073.FFFF"], pose = { body = "Upright", action = "Still", facing = "Left" }, speed_x = "+0000.0000", dash = "0000.0000", speed_y = "+0000.0000", bounces = 0, dashing = false, falling = false, motion = "Follows", seated = true, jump_held = 0, landed_or_ended = false, last_draw_held = false, knockback = { time = 0, side = "Right", push = "None" }, getaway = "Idle", release_speed = "none", choices = { latest = { body = "Upright", action = "Still", facing = "Left" }, before = { body = "Upright", action = "Still", facing = "Left" } }, travelled = { left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000" } }
+after = { position = ["0094.2000", "0073.FFFF"], pose = { body = "Upright", action = "Still", facing = "Left" }, speed_x = "+0000.0000", dash = "0000.0000", speed_y = "+0000.0000", bounces = 0, dashing = false, falling = false, motion = "Follows", seated = true, jump_held = 0, landed_or_ended = false, last_draw_held = false, knockback = { time = 0, side = "Right", push = "None" }, getaway = "Idle", release_speed = "none", choices = { latest = { body = "Upright", action = "Still", facing = "Left" }, before = { body = "Upright", action = "Still", facing = "Left" } }, travelled = { left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000" } }
+
+[[stood]]
+id = "R-stand-discovery"
+source = "any-intro-2219:1298"
+entries = ["TheIntroStandsHerLeft"]
+before = { position = ["0094.2000", "0073.FFFF"], pose = { body = "Upright", action = "Still", facing = "Left" }, speed_x = "+0000.0000", dash = "0000.0000", speed_y = "+0000.0000", bounces = 0, dashing = false, falling = false, motion = "Follows", seated = true, jump_held = 0, landed_or_ended = false, last_draw_held = false, knockback = { time = 0, side = "Right", push = "None" }, getaway = "Idle", release_speed = "none", choices = { latest = { body = "Upright", action = "Still", facing = "Left" }, before = { body = "Upright", action = "Still", facing = "Left" } }, travelled = { left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000" } }
+after = { position = ["0094.2000", "0073.FFFF"], pose = { body = "Upright", action = "Still", facing = "Left" }, speed_x = "+0000.0000", dash = "0000.0000", speed_y = "+0000.0000", bounces = 0, dashing = false, falling = false, motion = "Follows", seated = true, jump_held = 0, landed_or_ended = false, last_draw_held = false, knockback = { time = 0, side = "Right", push = "None" }, getaway = "Idle", release_speed = "none", choices = { latest = { body = "Upright", action = "Still", facing = "Left" }, before = { body = "Upright", action = "Still", facing = "Left" } }, travelled = { left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000" } }
+
+[[stood]]
+id = "C-stand-kept"
+source = "constructed"
+entries = ["TheIntroStandsHerLeft"]
+before = { position = ["0123.4000", "0088.FFFF"], pose = { body = "Upright", action = "Still", facing = "Right" }, speed_x = "+0000.0000", dash = "0000.0000", speed_y = "+0000.0000", bounces = 0, dashing = false, falling = false, motion = "Follows", seated = true, jump_held = 0, landed_or_ended = false, last_draw_held = false, knockback = { time = 0, side = "Right", push = "None" }, getaway = "Idle", release_speed = "none", choices = { latest = { body = "Upright", action = "Still", facing = "Right" }, before = "none" }, travelled = { left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000" } }
+after = { position = ["0123.4000", "0088.FFFF"], pose = { body = "Upright", action = "Still", facing = "Left" }, speed_x = "+0000.0000", dash = "0000.0000", speed_y = "+0000.0000", bounces = 0, dashing = false, falling = false, motion = "Follows", seated = true, jump_held = 0, landed_or_ended = false, last_draw_held = false, knockback = { time = 0, side = "Right", push = "None" }, getaway = "Idle", release_speed = "none", choices = { latest = { body = "Upright", action = "Still", facing = "Left" }, before = { body = "Upright", action = "Still", facing = "Right" } }, travelled = { left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000" } }
+
+# Refused frames (spec `TheRoomRefuses`, `HerMotionAsksSpans`), worked by hand from the spec.
+# C-refuse-move: C-kind-reacting-solid's run with the cell (256, 256) refused. The cells she is
+# inside are in column 15 (x 250 px). Her horizontal move's span: first cell in the column of her
+# leading edge at the target (x at least 252 px, edge 256: column 16) and the row of her top edge
+# (267 − 21 = 246: row 15), way Down, length ((287 − 240) div 16) + 1 = 3. She reads (256, 240),
+# air, then (256, 256), refused: the frame is refused and her State is as she started it.
+# C-refuse-touch: the same run with (256, 256) a reacting block whose touches are refused: she
+# reads (256, 240), air, then (256, 256), answered per touch, and its touch, way Right, is refused.
+# C-refuse-after-stop: C-kind-reacting-solid with (256, 272), the span's third cell, refused: the
+# second cell stops her, so she never reads the third, and the frame ends as C-kind-reacting-solid.
+# C-refuse-look: C-touch-near-wall-look with (48, 16) refused. Nothing before the near-wall test
+# reaches it: the lead-in's frames hold no side, so they make no test, and the checked frame's
+# move left and the cells she is inside are in column 2. The test's span: column 3 (the leading
+# edge 8 px on towards the wall), her top edge's row (40 − 12 = 28: row 1), way Down, length
+# ((51 − 16) div 16) + 1 = 3. Its first cell is refused.
+# C-refuse-past-top: a run whose top edge is above the room: y 11 px, top 11 − 21 = 65,526 mod
+# 65,536 (cell 4,095, at 65,520 px), bottom 31 (row 1). The span's length counts across that edge:
+# ((31 − 65,520) mod 65,536) div 16 + 1 = 3 cells. The cells she is inside (column 15, rows 1, 0
+# and 4,095) are not refused; her move's span starts at the cell (16, 4095), refused.
+# C-refuse-inside: the same start with the cell she is inside at her top edge's row, (15, 4095),
+# refused instead: she reads the cells she is inside before her moves, bottom row 1, centre row
+# 0, then the top's (the rows differ, and 1 xor 0 xor 4,095 is not 0), each a span of 1 cell, way
+# Right; the third is refused, and she never moves.
+# C-refuse-fall-past-left: a fall on an Even frame with her left edge left of the room: x 2, left
+# edge 2 − 5 = 65,533 (cell 4,095), right edge 6 (cell 0). Her vertical move's span: first cell in
+# the column of her left edge and the row of her bottom edge at the target (250 + 2 + 20 = 272:
+# row 17), way Right, length ((6 − 65,520) mod 65,536) div 16 + 1 = 2: (4095, 17) then (0, 17),
+# the second refused. The cells she is inside are in column 0, rows 16, 15 and 14; her horizontal
+# move is 0 and asks none.
+# C-refuse-fall-odd: the same fall at x 258 on an Odd frame: left edge 253 (column 15), right edge
+# 262 (column 16); the span's first cell is in her right edge's column, (16, 17), way Left, length
+# ((262 − 240) div 16) + 1 = 2: (16, 17) then (15, 17), the second refused. The cells she is
+# inside are in column 16.
+
+[[vector]]
+id = "C-refuse-move"
+source = "constructed"
+entries = ["TheRoomRefuses", "HerMotionAsksSpans", "TouchedCells"]
+world = { floor_top = 288, refused = [[256, 256]] }
+before = { position = ["00FA.0000", "010B.FFFF"], speed_x = "+0002.0000" }
+pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
+pad = ["right"]
+jump_pressed = false
+after = { refused = { span = { first = [16, 15], way = "Down", length = 3 }, cell = [16, 16], reason = "Outside" }, position = ["00FA.0000", "010B.FFFF"], speed_x = "+0002.0000", dash = "0000.0000", speed_y = "+0000.0000", pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }, dashing = false, jump_held = 0, landed_or_ended = false }
+
+[[vector]]
+id = "C-refuse-touch"
+source = "constructed"
+entries = ["TheRoomRefuses", "HerMotionAsksSpans", "OtherBlockKinds"]
+world = { floor_top = 288, cells = [{ block = [256, 256], kind = "ReactingBlock", answer = "Refused" }] }
+before = { position = ["00FA.0000", "010B.FFFF"], speed_x = "+0002.0000" }
+pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
+pad = ["right"]
+jump_pressed = false
+after = { refused = { touch = { cell = [16, 16], way = "Right" }, reason = "Unanswered" }, position = ["00FA.0000", "010B.FFFF"], speed_x = "+0002.0000", dash = "0000.0000", speed_y = "+0000.0000", pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }, dashing = false, jump_held = 0, landed_or_ended = false }
+
+[[vector]]
+id = "C-refuse-after-stop"
+source = "constructed"
+entries = ["TheRoomRefuses", "HerMotionAsksSpans", "OtherBlockKinds", "TouchedCells", "BlocksStopFlush"]
+world = { floor_top = 288, refused = [[256, 272]], cells = [{ block = [256, 256], kind = "ReactingBlock", answer = "Solid" }] }
+before = { position = ["00FA.0000", "010B.FFFF"], speed_x = "+0002.0000" }
+pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
+next_pose = { body = "Upright", action = "AgainstWall", facing = "Right", radius = [5, 21] }
+pad = ["right"]
+jump_pressed = false
+after = { position = ["00FB.FFFF", "010B.FFFF"], speed_x = "+0000.0000", reached = [{ cell = [256, 240], way = "Right" }, { cell = [256, 256], way = "Right" }, { cell = [240, 288], way = "Down" }] }
+
+[[vector]]
+id = "C-refuse-look"
+source = "constructed"
+entries = ["TheRoomRefuses", "HerMotionAsksSpans", "WallJump"]
+rules = { gravity = "+0000.0000" }
+world = { solid_block = [48, 32], refused = [[48, 16]] }
+before = { position = ["0028.0000", "0028.0000"] }
+pose = { body = "Upright", action = "Spinning", facing = "Left", radius = [5, 12] }
+next_pose = { body = "Upright", action = "WallJumping", facing = "Left", radius = [5, 12] }
+lead_in = [{ pose = { body = "Upright", action = "Spinning", facing = "Left", radius = [5, 12] }, pad = ["jump"], jump_pressed = false }, { pose = { body = "Upright", action = "Spinning", facing = "Left", radius = [5, 12] }, pad = ["jump"], jump_pressed = false }]
+pad = ["left", "jump"]
+jump_pressed = true
+spin_turned_far = true
+after = { refused = { span = { first = [3, 1], way = "Down", length = 3 }, cell = [3, 1], reason = "Outside" }, position = ["0028.0000", "0028.0000"], speed_x = "+0000.0000", speed_y = "+0000.0000", pose = { body = "Upright", action = "Spinning", facing = "Left", radius = [5, 12] } }
+
+[[vector]]
+id = "C-refuse-past-top"
+source = "constructed"
+entries = ["TheRoomRefuses", "HerMotionAsksSpans"]
+world = { floor_top = 32, refused = [[256, 65520]] }
+before = { position = ["00FA.0000", "000B.FFFF"], speed_x = "+0002.0000" }
+pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
+pad = ["right"]
+jump_pressed = false
+after = { refused = { span = { first = [16, 4095], way = "Down", length = 3 }, cell = [16, 4095], reason = "Outside" }, position = ["00FA.0000", "000B.FFFF"], speed_x = "+0002.0000", dash = "0000.0000", speed_y = "+0000.0000", pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }, dashing = false, jump_held = 0, landed_or_ended = false }
+
+[[vector]]
+id = "C-refuse-inside"
+source = "constructed"
+entries = ["TheRoomRefuses", "HerMotionAsksSpans", "TouchedCells"]
+world = { floor_top = 32, refused = [[240, 65520]] }
+before = { position = ["00FA.0000", "000B.FFFF"], speed_x = "+0002.0000" }
+pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
+pad = ["right"]
+jump_pressed = false
+after = { refused = { span = { first = [15, 4095], way = "Right", length = 1 }, cell = [15, 4095], reason = "Outside" }, position = ["00FA.0000", "000B.FFFF"], speed_x = "+0002.0000", dash = "0000.0000", speed_y = "+0000.0000", pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }, dashing = false, jump_held = 0, landed_or_ended = false }
+
+[[vector]]
+id = "C-refuse-fall-past-left"
+source = "constructed"
+entries = ["TheRoomRefuses", "HerMotionAsksSpans", "RisingAndFalling"]
+world = { refused = [[0, 272]] }
+before = { position = ["0002.0000", "00FA.0000"], speed_y = "+0002.0000" }
+pose = { body = "Upright", action = "Falling", facing = "Right", radius = [5, 21] }
+frame = "Even"
+pad = []
+jump_pressed = false
+after = { refused = { span = { first = [4095, 17], way = "Right", length = 2 }, cell = [0, 17], reason = "Outside" }, position = ["0002.0000", "00FA.0000"], speed_x = "+0000.0000", speed_y = "+0002.0000", pose = { body = "Upright", action = "Falling", facing = "Right", radius = [5, 21] } }
+
+[[vector]]
+id = "C-refuse-fall-odd"
+source = "constructed"
+entries = ["TheRoomRefuses", "HerMotionAsksSpans", "RisingAndFalling"]
+world = { refused = [[240, 272]] }
+before = { position = ["0102.0000", "00FA.0000"], speed_y = "+0002.0000" }
+pose = { body = "Upright", action = "Falling", facing = "Right", radius = [5, 21] }
+frame = "Odd"
+pad = []
+jump_pressed = false
+after = { refused = { span = { first = [16, 17], way = "Left", length = 2 }, cell = [15, 17], reason = "Outside" }, position = ["0102.0000", "00FA.0000"], speed_x = "+0000.0000", speed_y = "+0002.0000", pose = { body = "Upright", action = "Falling", facing = "Right", radius = [5, 21] } }
