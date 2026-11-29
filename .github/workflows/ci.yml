@@ -63,9 +63,17 @@ jobs:
             echo "rom=true" >>"$GITHUB_OUTPUT"
             exit 0
           fi
-          { "$STANDARDS/rust/check.sh" step --verify "$RUST_CHECKS" .
-            "$STANDARDS/python/check.sh" step --verify tools; } | tee "$RUNNER_TEMP/verify.txt" || true
-          echo "missing=$(grep -c '^missing ' "$RUNNER_TEMP/verify.txt")" >>"$GITHUB_OUTPUT"
+          verify="$RUNNER_TEMP/verify.txt" rust=0 python=0
+          "$STANDARDS/rust/check.sh" step --verify "$RUST_CHECKS" . >>"$verify" 2>&1 || rust=$?
+          "$STANDARDS/python/check.sh" step --verify tools >>"$verify" 2>&1 || python=$?
+          cat "$verify"
+          missing=$(grep -c '^missing ' "$verify" || true)
+          # A failed verify that names no missing unit broke before it checked anything.
+          if [ "$missing" = 0 ] && [ $((rust + python)) != 0 ]; then
+            echo "::error::--verify failed without naming a missing unit (rust $rust, python $python)"
+            exit 1
+          fi
+          echo "missing=$missing" >>"$GITHUB_OUTPUT"
           if grep -qE '^missing \S+ (replay|content-tests|faults) ' "$RUNNER_TEMP/verify.txt"; then
             echo "rom=true" >>"$GITHUB_OUTPUT"
           fi
