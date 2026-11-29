@@ -39,7 +39,7 @@ advance.
 On which station cuts the random number advances, and when the room she left forgets its entry
 door, are screens-departure's rules now (#1018: `CinematicRandomDraws`, `EntryDoorForgotten`). The
 game reads this scene's stage and dark wait as the cut begins and hands it to the departure's
-model. The fault `station-dark-wait-skips-a-draw` guards the departure's draw.
+model. The fault `departure-station-cuts-skip-their-draws` guards the departure's draws.
 
 ### G4. No shipped cut hides a piece or fills the table
 
