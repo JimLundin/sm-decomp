@@ -334,7 +334,8 @@ of them in any value this spec allows, read them back, carry them and restore th
   frame of work, whether that frame finishes or lags, is the new game's (screens-arrival), and
   the flight is not played again [R-fade-last, C-done, C-done-lit; the join of the rows,
   harness case J1].
-- The stage anything but `Done` → no hand-on: the new game has not begun [C-fade-at-zero].
+- The stage anything but `Done` → no hand-on: the new game has not begun [C-fade-at-zero,
+  R-setup, R-wait, R-rush-first, R-away-first, R-label-hold, R-fade-count].
 - checked: oracle (recorded case O3, and the join J1); constructed.
 
 ## 7. The plane's transformation
