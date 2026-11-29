@@ -47,6 +47,11 @@ Ceres and Zebes starts) clears `$0A02..0E0B` at `$91:E01F..E026`, which holds `0
 entry 3) on every path, and zeroes the pose `0A1C` and movement word `0A1E` at
 `$91:E12F..E132`. So step 0, time left 0, stage 0, laps 0, kept action movement type 0
 (standing: `Still`), cannon delay `2 - 0` = 2, visor delay 1 at entry 3, charge glow reset.
+The clear also holds the hurt count `0A48` (0: no pulse) and the wall-jump dust's slot-3
+atmospheric type `0AF2` (0: no puff), and `0A12`, which the routine's end sets to `09C2`
+(§The energy her drawing keeps). The records hold all three: `0A48` and `0AF2` read 0 on both
+sides of the intro's creation, the Ceres start and the Landing Site start, so they confirm the
+values and not the clearing.
 The clear covers every quantity of her appearance State, and the routine is one call from the
 loading of a game or a demo, ahead of any of her work that frame, so the spec makes her
 initialization a part of the frame that sets the whole State, first in its frame (spec §1.3,
@@ -993,8 +998,8 @@ the hit's record, 3 the next, 40 at 38 records on, and 0 from 58 on.
 ### Sources
 
 - **The count.** `$91:ED66` (the push's start) sets `0A48` = 1; `$90:EADF` sets it to 1 when
-  `09C2` < `0A12` (the previous frame's energy) with `0A48` = 0. Both come before the palette
-  handler in the frame.
+  `09C2` < `0A12` (the energy her drawing keeps) with `0A48` = 0. The push's comes before the
+  palette handler in the frame, the fall's after it, in her drawing (below, by part).
 - **HurtColours.** `$91:D6F7` (Samus palette handling, every frame) ends in `$91:D8A5`: with
   `0A4A` (super special palette flags: shinespark, crystal flash, hyper beam) non-zero it goes to
   `$91:D954` instead; with `0A48` = 0 it returns. Count 2: sound 35h, library 1, allowance 6
@@ -1006,6 +1011,41 @@ the hit's record, 3 the next, 40 at 38 records on, and 0 from 58 on.
   spin's sound again); else `0CD0` ≥ 10h with shoot held → `0DC0` = 1 (the charge's sound
   resumes); with the grapple busy and below its cancel → sound 6, library 1, allowance 9. At
   ≥ 3Ch → 0.
+- **The energy her drawing keeps** (#1064). `0A12` has two writers. Normal drawing, `$90:EB35`
+  ([bank 90](https://patrickjohnston.org/bank/90/)), calls `$90:EAB3` at `$90:EB42`: it compares
+  `09C2` with `0A12` (`$90:EAD7..EADD`, `BPL`, exact for counts 0 to 32767), sets the count as
+  above on a fall, and stores `09C2` in `0A12` at `$90:EAFA..EAFD`, fall or not. Its debug
+  invincibility branch (`0DE0` ≥ 7, `$90:EAEA..EAF8`) writes `0A12` back into `09C2` instead; that
+  is debug only, out of scope. Initialise Samus, `$91:E00D`
+  ([bank 91](https://patrickjohnston.org/bank/91/)), clears `$0A02..0E0B` (which holds `0A12`)
+  and ends by storing `09C2` in `0A12` at `$91:E164..E167`. No other routine in banks 90 and 91
+  writes it, and samus-health's decode (§PlayStarts) finds none in Health. So it is appearance
+  State: the energy as her last normal drawing or initialization left it. A frame without normal
+  drawing keeps it.
+- **Her hurt colours by part** (spec gate on #1064, re-gate R1). The original splits them over
+  three parts. Her movement: a push sets `0A48` = 1 (`$91:ED63..ED66`, in Update Samus pose
+  `$91:EB88`, from `$90:E745`). The palette opportunity: Handle Samus palette `$91:D6F7` →
+  `$91:D8A5`, right after the pose update, called only from the normal, title-demo and intro-demo
+  new-state handlers (`$90:E749`, `E813`, `E84D`; Ceres `$90:E8AA` calls normal), picks the
+  colours by the count, asks for `Hurt` at 2, advances it, handles 40 and resets at 60. Normal
+  drawing: `$90:EAB3` judges the fall and, with the count 0, sets 1 (`$90:EADF..EAE7`), then
+  stores `0A12`. So a fall with no push starts the colours one frame after the drawing that
+  judged it; every record's hit has a push with it (RH1, 608 → 609: 0 → 2), which comes out the
+  same either way. Frames with drawing and no palette opportunity: the door transition calls
+  Draw Samus (`$A0:884D`) without her turn (`$82:E1AC`, `E1D2`, `E2A7`, `E2E8`, `E687`, `E747`;
+  §PassageBody), and the locked, elevator, drained, station and appearance new-state handlers
+  (`$90:E8DC`, `E8EC`, `E8D9`, `E8D6`, `E86A`) run no palette handling while Draw Samus still
+  runs. No record has a pulse across such a frame (0006's pulses end by cut 1054, its passage is
+  1610-1770), so C-drawn-passage-mid-pulse is constructed. Frames with neither: the gameplay
+  loop's debug skip and the cinematic states with the intro display flag `1A57` 0; the flight's
+  refill (`chain-any-0011-DF45` 2118-2123, game state 22h, `1A57` 0, handler E8DCh) is one. No
+  frame has the palette opportunity without drawing.
+- **Her creation in the intro.** The intro's first cinematic function `$8B:A395`
+  ([bank 8B](https://patrickjohnston.org/bank/8B/)) calls Initialise Samus (samus-intro-entry's
+  decode, setup), the routine of the Ceres and Zebes starts: for appearance it is a §1.6
+  initialization. `any-intro-0568` cut 0 → 1 shows the table's State: `0A94`, `0A96`, `0B3E`,
+  `0B62`, `0A10`, `0AAA` and `0A48` all 0 on both sides, `0A72` 0 → 0601h (delay 1, entry 3), and
+  `0A12` 0 → 99 with `09C2` 99.
 - **The push's poses** (no entry; harness cases). 53h/54h and 4Fh/50h take the ordinary pose change (`$91:EB88`) and their clips
   play as any other: 0006 609 step 0 hold 2, 610 step 0 hold 1; 611 (50h) step 0 hold 8 counting
   down; 897 step 0 hold 2, 899 step 1 hold 10h, 902 step 1 hold Dh (`0A96`, `0A94`).
@@ -1017,6 +1057,7 @@ the hit's record, 3 the next, 40 at 38 records on, and 0 from 58 on.
 | hurt count | `0A48` | as is, 0 to 3Bh |
 | her row of the current colours | `7E:C180`..`C19F` | 16 colours, BGR555 |
 | `Hurt` | sound 35h, library 1, allowance 6 | |
+| the energy her drawing keeps | `0A12` (Samus previous health) | as is, a whole energy count |
 
 Out of scope, original only: the drain's skip of `Hurt` (`$91:D8BD`..`D8CB`, handler `$E8D9` and
 pose 54h), the grapple's sound 6 at 40 (`$91:D93F`) and the charge flag `0DC0` at 40 (weapons').
@@ -1038,6 +1079,36 @@ and the push's start from `0A52`. 449 frames: model 449, do-nothing 154 (the cou
 frames). `Hurt` is asked at 610, 706, 802, 898 and 994, the frame after each hit. No count reaches
 40 while she spins or charges in 0006, so the spin's sound again is constructed only
 (C-hurt-spin-again).
+
+### The energy her drawing keeps: records and reference model
+
+Records (lean cache): R-drawn-intro `any-intro-0568` cuts 0-1; R-drawn-ceres `any-ceres-arrival`
+cuts 2-3 (cinematic function `$C100` cleared, `0A10` 104h → 0, `0AAA` 2 → 0, `0A12` 99 both); R-drawn-landing
+`any-zebes-arrival` cuts 0-1 (game state 6, `0A12` 24 → 99, `09C2` 99 both); R-drawn-undrawn
+`chain-any-0011-DF45` cuts 2122-2123 (game state 22h → 6, `09C2` 24 → 99, `0A12` 24 both, the
+refill's frame, samus-health's R-flight-refills); R-drawn-hit `chain-any-0006-E0B5` cuts 608-609
+(`09C2` 99 → 84, `0A12` 99 → 84, `0A48` 0 → 2).
+
+Harness note: compare `0A12` after each cut as the energy her drawing keeps, with the hurt count.
+The frame's parts come from the frame, not from `0A12`: an initialization at the three starts
+above, normal drawing on a frame whose game state is not 6 (loading). Today's replay adapter
+(`crates/verify/src/replay/appearance.rs`) and game (`played/samus.rs`) supply the frame's own
+energy as the energy before, which sees no fall; with the State the adapter reads `0A12` as the
+cut starts and compares it at the cut's end. samus-health's tail harness already observes it after
+drawing (`previous_energy_after`).
+
+Reference model: `$TEMP/collab/samus-appearance-1064/reference.py`, by part (movement, palette,
+drawing). It agrees with the 11 `[[drawn_energy]]` vectors (do-nothing 4/11) and, reading
+`energy_fell` as a fall from the kept energy, with the 14 `[[hurt_colours]]` frames' counts, rows
+and sounds (do-nothing 1/14); its initialization leaves the hurt count 0 and no
+puff, as the `[initialization]` table gives them. Per frame over `0A12`, the parts as the harness note
+gives them: 6,804 of 6,804 cuts over `any-intro-0568` (1,650), `any-ceres-arrival` (222),
+`any-zebes-arrival` (231), `chain-any-0011-DF45` (2,123), `chain-any-0006-E0B5` (1,776) and
+`any-fly-to-ceres` (802); a do-nothing model agrees on 6,797, all but the intro's creation, the
+Landing Site's start and 0006's five hits. The records tell the kept energy from the frame
+before's only across an undrawn frame that changes her energy: R-drawn-landing's before side holds
+24 where the frame before (R-drawn-undrawn) left 99. C-drawn-rise constructs the frame that would
+read it.
 
 ## The standing picture at the elevator
 

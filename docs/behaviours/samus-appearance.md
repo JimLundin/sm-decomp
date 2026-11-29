@@ -43,6 +43,13 @@ room's other sprites (each scene's picture order); her gun's own picture, her ec
 other dust (remaining part 2, §7); the poses other domains drive (§7); whether a
 sound it asks for is heard (the sound domain).
 
+**Replaces.** For the energy her drawing keeps (§1.6, §12): game's supply of her energy before the
+frame as the frame's current energy (`previous_energy: inputs.energy` in
+`crates/game/src/production/played/samus.rs`), and her fixed initial State for a newly created
+Samus (`AppearanceState::INITIAL` in `fresh`, `crates/game/src/production/played/start.rs`,
+called from `created` in `played/intro_rooms.rs`), which becomes her State made from her energy as
+she is initialized.
+
 **Notation.** A clip's steps are numbered from 0. "The clip moves on" means it goes to the step
 after the one it is on. A hold is a number of frames.
 
@@ -57,10 +64,11 @@ after the one it is on. A hold is a number of frames.
 | the boost stage | 0 to 4; 4 is boosting | her run's pace, and once boosting her glow and echoes | `RunPace`, `BoostStages`; output (the shinespark, the echoes, her glow, the blocks a boost breaks, her contact with enemies) |
 | the laps left | 0 to the most laps a stage lasts (2 in the game): the laps of her run the stage still lasts, the lap she is running included, so at 1 that lap is the stage's last | when the pace next quickens | `BoostStages` |
 
-These four, with the cannon delay (§10), the three colour-sequence quantities (§11.1) and her
-kept action (§9.1), are her appearance State: all she remembers from one frame to the next.
-Each is State a caller can set to any value the spec allows and read back. A caller keeps the
-State from one frame to the next and gives it back as it was left: nothing else carries over,
+These four, with the cannon delay (§10), the three colour-sequence quantities (§11.1), her
+kept action (§9.1), the hurt count and the energy her drawing keeps (§12) and her wall-jump puff
+(§15), are her appearance State: all she remembers from one frame to the next. Each is State a
+caller can set to any value the spec allows and read back. A caller keeps the State from one
+frame to the next and gives it back as it was left: nothing else carries over,
 since the end, whether her spin has turned far, where the clip of the pose she takes starts, the
 slowdowns and what her moves did are each worked out within the frame. §1.6 gives the State she
 starts with. A vector gives it as `before` and compares it as `after`.
@@ -104,7 +112,7 @@ the two (§9.2). On a frame she doesn't move, her pose after is her pose.
 | her pose after | §1.2: the pose she ends the frame in (samus-movement's choice) | `StartingClip`; `SpinStarts` (the pose selected); `SpinEnds` and `AtTheDoor` (her action); `OrdinaryDryColours` (her body and action) |
 | her clips | content, by pose (§1.4) | every entry of §2 to §5, `FootContact` |
 | the run's paces | content (§1.4) | `RunPace`, `BoostStages` |
-| energy | a count | `Breathing` |
+| energy | a count | `Breathing`; `HurtColours`, at her normal drawing, as the frame leaves Health (§12) |
 | items switched on | `SpeedBooster`, `SpaceJump`, `ScrewAttack`: progress's own output | `RunPace`, `BoostStages`, `WallJumpBranch`, `SpinStarts`, `OrdinaryDryColours` |
 | submerged | `bool`: she is under a liquid's surface, the liquid slows her, and she lacks the gravity suit (the liquids) | `WallJumpBranch`, `SpinStarts` |
 | the step slowdown | frames, 0 to 3: added to the hold of each step her clip moves on to: 3 in water, whatever her suit; 2 in acid, whatever her suit; 2 in lava without the gravity suit, 0 with it; 0 out of a liquid (the liquids) | `ClipPlays`, `ClipControls`, `Breathing`, `WallJumpBranch`, `HandOverSlowdown`, `RunPace`, `BoostStages` |
@@ -149,13 +157,13 @@ Which parts the frame has is an input too. A frame may have any of them, each at
 
 | Part | When | Read by |
 | --- | --- | --- |
-| her initialization | first in its frame: it sets her whole appearance State to §1.6's, whatever State the frame starts with. The game's frame of her initialization has none of her other parts | every quantity of the State (§1.6), `CannonReadinessReset` |
-| her movement | samus-movement's step, with the animation update on its results; her stride is part of it. A frozen frame, at a passage's door or while paused, has none | every entry of §2 to §5, `FootContact`, `SpinStarts` |
+| her initialization | first in its frame: it sets her whole appearance State to §1.6's, whatever State the frame starts with. The game's frame of her initialization has none of her other parts | every quantity of the State (§1.6), `CannonReadinessReset`, `HurtColours` (the energy her drawing keeps) |
+| her movement | samus-movement's step, with the animation update on its results; her stride is part of it. A frozen frame, at a passage's door or while paused, has none | every entry of §2 to §5, `FootContact`, `SpinStarts`, `HurtColours` (a push's start) |
 | the preparation of her work | before her movement (§9.2). A frame whose work is locked is still prepared; a paused frame, or a passage's frame that bypasses her work, is not | `SpinEnds` |
 | her item controls | §10 | `CannonItemDelay` |
-| the palette opportunity, with its observations (§11.2) | after her movement and the suit's selection | `OrdinaryDryColours` |
+| the palette opportunity, with its observations (§11.2) | after her movement and the suit's selection. The game gives it only on a frame with her normal drawing, but a passage's frame, or one of the elevator's ride, has normal drawing alone | `OrdinaryDryColours`, `HurtColours` (the pulse) |
 | her first entry into a passage | before the passage holds its sounds | `AtTheDoor` |
-| normal drawing | the frame's last | `SpinEnds` |
+| normal drawing | the frame's last, after Health | `SpinEnds`, `HurtColours` (a fall's judgement and the energy her drawing keeps) |
 
 ### 1.4 Her clips and the run's paces
 
@@ -214,9 +222,10 @@ this spec (stated simplifications, docs/LEGACY.md):
 
 ### 1.6 Her appearance at initialization
 
-When Samus is initialized (her arrival at Ceres or Zebes, or a demo's loading), her appearance
-State is the same whatever came before. Her initialization is a part of a frame of its own
-(§1.3), not a part of her item controls: it sets every quantity of her appearance State to the
+When Samus is initialized (her creation in the intro, her arrival at Ceres or Zebes, or a demo's
+loading), her appearance State is the same whatever came before, but for the energy her drawing
+keeps, which is her energy as she is initialized. Her initialization is a part of a frame of its
+own (§1.3), not a part of her item controls: it sets every quantity of her appearance State to the
 table below, whatever State the frame starts with [C-initialize, C-cannon-initialize]. The game
 runs it while it loads, on a frame with none of her other parts; a frame given other parts too
 plays them on from this State. So a caller either starts from this State or plays a frame with
@@ -230,6 +239,14 @@ her initialization from any State, alike:
 | the visor delay and visor sequence position | 1 eligible palette tick and the fourth entry (zero-based 3), the values the ordinary reset sets (`OrdinaryDryColours`) |
 | the charge-glow position | the reset position |
 | her kept action | `Still`: no spin, so drawing asks for no spin's end until a preparation keeps one (`SpinEnds`) |
+| the hurt count | 0: no pulse under way (`HurtColours`) |
+| her wall-jump puff | none: no puff carried (`WallJumpDust`) |
+| the energy her drawing keeps | her energy as the frame leaves Health, so the frame after sees no fall (`HurtColours`) [R-drawn-intro, R-drawn-ceres, R-drawn-landing, C-drawn-initialize-and-draw] |
+
+Her creation in the intro ([samus-intro-entry](samus-intro-entry.md)) is an initialization like
+the others: every quantity takes the table's value, and the energy her drawing keeps takes the
+creation's energy [R-drawn-intro]. A caller that makes her State without playing a frame makes
+it from her energy as she is initialized.
 
 The pose she takes at the start, and a demo's own setup of her, are other domains' (§7), and
 play on from this State. The vector file's `[initialization]` table holds it.
@@ -926,21 +943,31 @@ count runs out. The second frame asks for the hurt sound. The push's two poses, 
 `Leaping`, are ordinary poses here: their clips are content, and they start and play as every
 clip does (§2, §3).
 
-**What it reads.** Her current energy as the frame leaves Health and the energy the frame before
-left (`EnergyAmount`, whole energy; samus-health's output, as `Breathing` reads it); whether a
+**What it reads.** Her current energy as the frame leaves Health (`EnergyAmount`, whole energy;
+samus-health's output, as `Breathing` reads it), against the energy her drawing keeps; whether a
 push started this frame (samus-movement §12's output "push started"); whether a cinematic is
 active; the current suit selection (§11.2); her pose after, and whether she spins (§1.2); and
 whether the grapple is busy. Content (the importer): her
 hurt colours, each suit's colours and the cinematic's grey colours, 16 colours each, the colours
 of her own row of colours (the fifth of the eight sixteen-colour rows sprites draw from).
 
-**What it keeps.** The hurt count (`HurtCount`, 0 to 59 frames): State, given and read back by a
-caller with the rest of appearance's State. It is the "hit colour pulse" §11.2 reads: active
-while the count is above 0.
+**What it keeps.** The hurt count (`HurtCount`, 0 to 59 frames) and the energy her drawing keeps
+(`WholeEnergy`, 0 to 32767): State, given and read back by a caller with the rest of appearance's
+State. The count is the "hit colour pulse" §11.2 reads: active while the count is above 0. The
+energy her drawing keeps is her energy as the last frame with her normal drawing (§1.3), or her
+initialization (§1.6), left it. Her hurt colours take three parts of the frame (§1.3): her
+movement starts the count at a push; the palette opportunity pulses her colours by the count and
+moves it on; her normal drawing, at the frame's end after Health, judges a fall and then keeps
+her energy. Her energy fell this frame when her energy as the frame leaves Health is below the
+kept energy as her normal drawing finds it (after her initialization, on a frame that has one).
+A frame without the palette opportunity holds the count and her colours; a frame without her
+normal drawing (the flight's refill, say) judges no fall and keeps the energy as it was, so a
+fall is judged against the last frame she was drawn on, not against the frame before. Health doesn't own it ([samus-health](samus-health.md)).
 
 | Quantity | Units | Why the player can tell | Read by |
 | --- | --- | --- | --- |
 | hurt count | `HurtCount`, frames | which frames show her hurt colours, and when the pulse is over | `HurtColours`; §11.2's hit colour pulse; output |
+| the energy her drawing keeps | `WholeEnergy`, energy | whether a hit's fall starts her hurt colours | `HurtColours` |
 | her sprite's colours | 16 colours of the current colours (§11.1), her row | what she is drawn in | output (video) |
 
 ### HurtColours
@@ -949,24 +976,38 @@ while the count is above 0.
   hurt sound.
 - params: none; the colours are content.
 - switch: none.
-- A push started this frame → the count is 1; else her energy fell this frame and the count is 0
-  → the count is 1; her energy falling with the count above 0 changes nothing [RH1,
-  C-hurt-fall-only, C-hurt-pushed-again, C-hurt-fall-mid-pulse]
-- Then, the count above 0 → by the count: 1, 3 or 5 → her row of the current colours takes her
+- Her movement: a push started this frame → the count is 1 [RH1, C-hurt-pushed-again,
+  R-drawn-hit]
+- The palette opportunity, then: the count above 0 → by the count: 1, 3 or 5 → her row of the current colours takes her
   hurt colours; 2, 4 or 6 → it takes her suit's colours (the frame's suit selection), or, with a
   cinematic active, the cinematic's grey colours; 7 or more → it is left as it is. The target
   colours are left as they are [RH1, RH2, RH3, RH6, RH7, RH8, C-hurt-cinematic]
 - The count 2, with no cinematic active → ask for `Hurt` [RH2, C-hurt-cinematic]
-- Then the count goes up by 1; reaching 40, the grapple dormant, spinning (her pose after a spin
+- Then the count goes up by 1 [RH1, RH2, C-hurt-fall-mid-pulse]; reaching 40, the grapple dormant, spinning (her pose after a spin
   or a wall jump) → ask for her spin's sound again (`PlainSpin`, `SpaceJump` or `ScrewAttack`, as
   `SpinStarts` chooses it); reaching 60 → the count is 0 [RH4, C-hurt-spin-again, RH5]
-- The count 0 and no fall and no push → nothing changes [C-hurt-idle]
+- The count 0 → the palette opportunity changes nothing [C-hurt-idle, C-hurt-fall-only]
+- Her normal drawing, at the frame's end: her energy fell this frame and the count is 0 → the
+  count is 1, so her colours change from the next frame's palette opportunity; her energy
+  falling with the count above 0 changes nothing [C-hurt-fall-only, C-drawn-fall,
+  C-hurt-fall-mid-pulse, RH1]. Her energy fell when it is below the energy her drawing keeps as
+  her normal drawing finds it, after her initialization on a frame that has one (above), not
+  the frame before's [C-drawn-rise, C-drawn-initialize-and-draw]
+- Then the energy her drawing keeps becomes her energy as the frame leaves Health, a fall or
+  not, a rise or not [R-drawn-hit, C-drawn-rise, C-drawn-passage-mid-pulse]
+- A frame without the palette opportunity holds the count and her colours, though her normal
+  drawing judges a fall and keeps her energy [C-drawn-passage-mid-pulse]; a frame without her
+  normal drawing judges no fall and keeps the energy as it was [R-drawn-undrawn,
+  C-drawn-undrawn-fall, C-drawn-undrawn-mid-pulse]
 - Out of scope (§7), none of them in Ceres: a frame whose colours another of her effects owns
   outright (the shinespark's, the crystal flash's, the final weapon's), which leaves the count as
   it is; at 2, the `Hurt` request skipped while the final boss drains her; at 40, a powered shot's
   hum coming back, and the tether's sound while the grapple is busy.
-- checked: oracle (0006's five hits, all alike: RH1-RH8); constructed (C-hurt-fall-only,
-  C-hurt-cinematic, C-hurt-spin-again, C-hurt-pushed-again, C-hurt-idle, C-hurt-fall-mid-pulse).
+- checked: oracle (0006's five hits, all alike: RH1-RH8; the energy her drawing keeps:
+  R-drawn-hit, R-drawn-undrawn and §1.6's R-drawn-intro, R-drawn-ceres, R-drawn-landing);
+  constructed (C-hurt-fall-only, C-hurt-cinematic, C-hurt-spin-again, C-hurt-pushed-again,
+  C-hurt-idle, C-hurt-fall-mid-pulse, C-drawn-rise, C-drawn-fall, C-drawn-initialize-and-draw,
+  C-drawn-undrawn-fall, C-drawn-undrawn-mid-pulse, C-drawn-passage-mid-pulse).
 
 The sound `Hurt` joins §9.1's table: Samus sounds, allowance 6.
 
