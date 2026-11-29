@@ -66,8 +66,9 @@ impl Carried {
 }
 
 /// A new game's start admitted from `carried` and the record it is admitted at, `admitting`.
-/// The screen's colours and their goal as the flight leaves them are an observed input read
-/// from that record, their timing unproved (screens-flight's hand-on).
+/// World-doors' palette as it stands, the screen's colours and their goal, is an observed input
+/// read from that record, its timing unproved, until a producer hands it on (screens-arrival gap
+/// G2).
 pub(super) fn admit(
     carried: Carried,
     admitting: &oracle_record::FrameRecord,

@@ -9,13 +9,14 @@ use world_doors::{Doors, Palette};
 
 impl State {
     /// A new game begins as the flight hands on (screens-arrival `ANewGameBegins`): the arrival
-    /// makes its State and hands on the start, and the start's room loads over the goal colours
-    /// the flight handed on.
+    /// makes its State and hands on the start, and the start's room loads over world-doors' goal
+    /// colours as they stand.
     ///
     /// `energy` is the whole energy Health carries from the intro and the flight, which her
     /// health starts at (samus-health `PlayStarts`); `arrival` the arrival as the flight handed
-    /// on, with its brightness; `colours` the screen's colours and their goal as the flight
-    /// leaves them; `hud` the HUD as it stands until the status bar goes up.
+    /// on, with its brightness; `colours` world-doors' palette as it stands, the screen's colours
+    /// and their goal (screens-arrival gap G2); `hud` the HUD as it stands until the status bar
+    /// goes up.
     ///
     /// # Errors
     /// The new game's start or fresh energy cannot enter play, or its room can't load.
@@ -118,7 +119,8 @@ pub struct NewGameBegins<'a> {
     pub rooms: &'a crate::production::room_loading::Rooms,
     /// What the start's loading reads of the run.
     pub run: crate::production::room_loading::Run<'a>,
-    /// The screen's colours and their goal as the flight leaves them.
+    /// World-doors' palette as it stands, the screen's colours and their goal: the replay reads
+    /// it from the record until a producer hands it on (screens-arrival gap G2).
     pub colours: Palette,
     /// The HUD as it stands until the status bar goes up.
     pub hud: interface_hud::HudState,
