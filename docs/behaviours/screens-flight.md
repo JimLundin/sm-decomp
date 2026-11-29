@@ -47,8 +47,9 @@ place on the screen or that it is hidden, to the sprite drawing, and each sprite
 capped draw of its pieces to the budget of pieces (#1012); each letter as its step begins, to
 the tile writing; the screen's brightness, to the renderer; one draw of the game's random
 number, to game-random. On the first finished frame it asks audio to load and play the Ceres
-flight tune. The flight reports when it is done. Its next frame of work is the new game's
-(screens-arrival).
+flight tune. The flight reports when it is done, and from then hands on what the new game
+begins with: the screen's brightness as the flight left it, to the new game (screens-arrival).
+Its next frame of work is the new game's.
 
 **What it leaves.** The colours that cycle while it plays (the gunship's engine, the station's
 lights) are the colour cycles' (the plan's R4). The pictures on the plane (the gunship from the
@@ -129,6 +130,7 @@ of them in any value this spec allows, read them back, carry them and restore th
 | the screen's brightness | `Brightness`, every frame | output (the renderer) |
 | the music requests | an ordered list of `MusicRequest` events, `LoadCeresFlightTune` and `PlayCeresFlightTune`, each with an unsigned 16-bit delay in frames | output (U1) |
 | the flight done | `bool`: the stage is `Done` | the caller: the next frame starts the new game |
+| the hand-on | once the flight is done, what the new game begins with: the screen's `Brightness` as the flight left it (`Blanked` at 0 when the fade ends it); none while it plays (`FlightEnds`) | the new game (screens-arrival) |
 
 ---
 
@@ -317,7 +319,7 @@ of them in any value this spec allows, read them back, carry them and restore th
 ### FlightEnds
 - kind: mechanic.
 - summary: once the picture is black and blanked, the flight is over: its plane and its sprites
-  are cleared, and the next frame starts the new game.
+  are cleared, and the next frame starts the new game with the brightness the flight hands on.
 - params: none.
 - switch: Fixed.
 - `FadingOut`, after the fade's step, the brightness `Blanked` at level 0 → the stage `Done`; the
@@ -327,10 +329,12 @@ of them in any value this spec allows, read them back, carry them and restore th
   [R-fade-step, C-fade-at-zero]
 - Once `Done`, nothing of the flight changes but the sprites' drift and the vortex's look, and
   it stays done (C-done).
-- The flight `Done` → its next frame of work, whether that frame finishes or lags, is the new
-  game's (screens-arrival), which begins with the screen's brightness as the flight left it
-  (`Blanked` at 0); the flight is not played again [R-fade-last; the join of the rows, harness
-  case J1].
+- The flight `Done` with the brightness `b` → the hand-on: the new game begins with `b`, the
+  screen's brightness as the flight left it (`Blanked` at 0 when the fade ends it). Its next
+  frame of work, whether that frame finishes or lags, is the new game's (screens-arrival), and
+  the flight is not played again [R-fade-last, C-done, C-done-lit; the join of the rows,
+  harness case J1].
+- The stage anything but `Done` → no hand-on: the new game has not begun [C-fade-at-zero].
 - checked: oracle (recorded case O3, and the join J1); constructed.
 
 ## 7. The plane's transformation
@@ -465,7 +469,8 @@ of them in any value this spec allows, read them back, carry them and restore th
   on the plane, the sprites' pictures and their animation, the label's letters, and the
   flight's colours as its content loads them.
 - **The new game (P2, screens-arrival):** saving the file and the arrival, from the frame after
-  the flight is done; the arrival's own State as it begins from the brightness handed on.
+  the flight is done; the arrival's own State, which the new game builds from the brightness the
+  flight hands on.
 - **The budget of pieces (#1012):** which of the frame's pieces the screen has room for,
   taken in the flight's order; the flight's are `Capped`.
 - **The engine's encoding:** a piece's picture, flips, size and colour row written into the

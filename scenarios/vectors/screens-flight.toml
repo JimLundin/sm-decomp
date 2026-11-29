@@ -26,7 +26,9 @@
 #   px, the vortex's first look under Vortex and its second under VortexSecond; a kind the
 #   vector gives no look has a look of no pieces.
 # - output (optional): transform, [a, b, c, d]; scroll, [x, y]; typed, the letters typed this
-#   frame as [{ letter, column, row }]; done, bool; music, the requests this frame in order,
+#   frame as [{ letter, column, row }]; done, bool; hands_on, what the flight hands the new
+#   game: { level, screen }, the brightness the new game begins with, once the flight is done,
+#   or "none" while it plays; music, the requests this frame in order,
 #   each { request, delay }, with delay in frames. An absent music field expects no requests.
 #   drawn, the sprites drawn this frame, front first, each { kind, x, y, look, pieces }: look
 #   for the vortex only; pieces (optional, not checked when absent), each [x, y] shown or
@@ -260,7 +262,7 @@ entries = ["PictureDarkens", "FlightEnds", "PlaneTransforms", "SpritesDrawFrontT
 before = { stage = "FadingOut", angle = "00", zoom = 256, plane = [[0, "0000"], [0, "0000"]], sprites = { LargeAsteroids = [251, "8000", 159, "0000", 4096, true], Station = [158, "E000", 160, "0000", 8192, true], SmallAsteroids = [149, "7000", 96, "0000", 2048, true], Vortex = [138, "4000", 87, "0000", -4096, false], DistantStars = [-118, "4000", 87, "0000", -8192, false] }, flash = [0, 0, 0], level = 1, screen = "Shown", count = 0, vortex_look = "Second" }
 inputs = { scene = { looks = { LargeAsteroids = [[0, 0]], Station = [[0, 0]], SmallAsteroids = [[0, 0]], Vortex = [[0, 0]], VortexSecond = [[0, 0]], DistantStars = [[0, 0]] } } }
 after = { stage = "Done", angle = "00", zoom = 0, plane = [[0, "0000"], [0, "0000"]], sprites = {}, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
-output = { transform = [0, 0, 0, 0], scroll = [0, 0], done = true, drawn = [], budget = [], random_draws = 1 }
+output = { transform = [0, 0, 0, 0], scroll = [0, 0], done = true, hands_on = { level = 0, screen = "Blanked" }, drawn = [], budget = [], random_draws = 1 }
 
 [[vector]]
 id = "C-fade-at-zero"
@@ -268,7 +270,7 @@ source = "constructed"
 entries = ["PictureDarkens", "FlightEnds"]
 before = { stage = "FadingOut", angle = "00", zoom = 256, plane = [[0, "0000"], [0, "0000"]], sprites = {}, flash = [0, 0, 0], level = 0, screen = "Shown", count = 0 }
 after = { stage = "FadingOut", angle = "00", zoom = 256, plane = [[0, "0000"], [0, "0000"]], sprites = {}, flash = [0, 0, 0], level = 0, screen = "Shown", count = 1 }
-output = { done = false }
+output = { done = false, hands_on = "none" }
 
 [[vector]]
 id = "C-done"
@@ -277,7 +279,15 @@ entries = ["FlightEnds", "PlaneTransforms", "FlightIsMadeReady", "EachFrameDraws
 before = { stage = "Done", angle = "E0", zoom = 3, plane = [[7, "0000"], [-2, "0000"]], sprites = {}, flash = [1, 2, 3], level = 0, screen = "Blanked", count = 0 }
 inputs = { track_waits = true }
 after = { stage = "Done", angle = "E0", zoom = 3, plane = [[7, "0000"], [-2, "0000"]], sprites = {}, flash = [1, 2, 3], level = 0, screen = "Blanked", count = 0 }
-output = { transform = [2, -3, 3, 2], scroll = [7, -2], done = true, drawn = [], random_draws = 0 }
+output = { transform = [2, -3, 3, 2], scroll = [7, -2], done = true, hands_on = { level = 0, screen = "Blanked" }, drawn = [], random_draws = 0 }
+
+[[vector]]
+id = "C-done-lit"
+source = "constructed"
+entries = ["FlightEnds"]
+before = { stage = "Done", angle = "00", zoom = 0, plane = [[0, "0000"], [0, "0000"]], sprites = {}, flash = [0, 0, 0], level = 7, screen = "Shown", count = 0 }
+after = { stage = "Done", angle = "00", zoom = 0, plane = [[0, "0000"], [0, "0000"]], sprites = {}, flash = [0, 0, 0], level = 7, screen = "Shown", count = 0 }
+output = { done = true, hands_on = { level = 7, screen = "Shown" }, random_draws = 0 }
 
 # The vortex's look.
 
