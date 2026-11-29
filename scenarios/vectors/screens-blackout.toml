@@ -175,7 +175,7 @@ after = { phase = "Hold", hold = 9, finished = 6, room_work = 1, random_draws = 
 [[vector]]
 id = "B-locked-picture"
 source = "constructed"
-entries = ["LockedRoomPass", "PlatformWait"]
+entries = ["LockedRoomPass", "LockedStatusBar", "PlatformWait"]
 before = { phase = "Fade", light = 9, published_light = 9, finished = 300, hud_count = 43, energy = 31, ordinary = { capacity = 299, reserve = 57, reserve_automatic = true, missiles = [7, 15], position = [131, 75], room = "Shaft" } }
 takes = ["Begin", "Publish"]
 after = { phase = "Fade", light = 8, published_light = 8, finished = 301, hud_count = 44, room_work = 1, random_draws = 1, play_frames = 1, clock = "Frozen", sprite_order = ["Timer", "Body"], hud_drawn = true, hud_held = true, hud_energy = 31, hud_frame = 43, hud_finished = 300, hud_carried = { capacity = 299, reserve = 57, reserve_automatic = true, missiles = [7, 15], position = [131, 75], room = "Shaft" }, hud_events = [], events = ["ContinueRoom"] }
@@ -208,7 +208,7 @@ after = { phase = "Hold", hold = 60, timer = 4914, light = 15, published_light =
 [[vector]]
 id = "R-wait-200"
 source = "recorded: chain-any-0011-DF45 cut 199 to 200"
-entries = ["CutsMakeWork", "LockedRoomPass", "PlatformWait"]
+entries = ["CutsMakeWork", "LockedRoomPass", "LockedStatusBar", "PlatformWait"]
 before = { phase = "Hold", hold = 25, timer = 4914, light = 15, finished = 11993, hud_count = 216, energy = 24 }
 takes = ["Begin", "Publish"]
 after = { phase = "Hold", hold = 24, timer = 4914, light = 15, published_light = 15, finished = 11994, room_work = 1, random_draws = 1, play_frames = 1, clock = "Frozen", sprite_order = ["Timer", "Body"], hud_drawn = true, hud_held = true, hud_energy = 24, hud_frame = 216, hud_finished = 11993, hud_count = 217, events = ["ContinueRoom"] }

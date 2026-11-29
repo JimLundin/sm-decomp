@@ -15,10 +15,9 @@ end of the vertical interval, the completion of the save and whether the display
 the end of the cut. The scene decides what each cut does. It supplies its sound requests to
 audio and the handoff to the explosion. Per room pass it asks the game clock to count one frame
 of play time and the random sequence to advance once. The locked status bar and the escape
-countdown are the
-[HUD](https://github.com/JimLundin/sm-decomp/blob/019b5d6aa/docs/behaviours/interface-hud.md)'s:
-the scene says on which passes the bar is drawn and supplies the inputs `LockedStatusBar` lists.
-Samus's appearance owner supplies her standing picture.
+countdown are the [HUD](interface-hud.md)'s: the scene says on which passes the bar is drawn
+and supplies the inputs `LockedStatusBar` lists. Samus's appearance owner supplies her standing
+picture.
 
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |

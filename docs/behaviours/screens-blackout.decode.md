@@ -167,13 +167,16 @@ The status bar frame count is `$05B5`, apart from the finished passes at `$05B6`
 11,993 on cut 199, 255 and 12,032 on 238, 0 and 12,033 on 241, where it wraps. Both go up by
 one on each published pass. R-wait-200 and R-finish-241 pin it.
 
-`LockedStatusBar` against game's `blackout/hud.rs`: game passes `SelectButton::NotPressed`,
-`CancelButton::NotPressed` and `can_switch: false` (in #1010's terms, the elevator holds her:
-`who moves her`), the mini-map running at her locked centre and not turned on, the stock,
-reserve, ammunition, capacity and map from the last ordinary `HudFrame`, and nothing
-collected, muted or dropped. Its frame count is `LockedHud::finished`, which game carries from
-the ordinary HUD. The interface-hud spec is #1010's head `019b5d6aa`; the spec's "the room she
-is in" and "the map she carries" are its inputs `her room` and `her map`.
+`LockedStatusBar` against game's `blackout/hud.rs` and `blackout.rs`: game passes
+`SelectButton::NotPressed`, `CancelButton::NotPressed`, her carried facing, `MovedBy::Elevator`
+from the hold on (`moved_by`; the interface-hud spec's `who moves her`), the mini-map running at
+her locked centre and not turned on, the stock, reserve, ammunition, capacity and map from the
+last ordinary `HudFrame`, and nothing collected, muted or dropped. Its frame count is
+`LockedHud::finished`, which game carries from the ordinary HUD. Game passes
+`CountdownRuns::MaintainCountdown` and lets the elevator's hold make the pass only show it; the
+spec's "only shows" gives the same countdown under `CountdownShown`. The interface-hud spec is
+main's, as #1010 landed it (`adad082e6`); the spec's "the room she is in" and "the map she
+carries" are its inputs `her room` and `her map`.
 
 Harness note. The vector test adds the fields `random_draws`, `play_frames`,
 `save_completions`, `clock`, `sprite_order`, `hud_drawn`, `hud_held`, `hud_energy`,
