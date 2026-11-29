@@ -471,6 +471,9 @@ of them in any value this spec allows, read them back, carry them and restore th
 - **The new game (P2, screens-arrival):** saving the file and the arrival, from the frame after
   the flight is done; the arrival's own State, which the new game builds from the brightness the
   flight hands on.
+- **The screen's colours and their goal at the hand-on:** the colours are the flight's content as
+  the platform loads them (T1) and the colour cycles leave them (R4); the goal is the door
+  passage's palette (world-doors), which the flight leaves as it found it.
 - **The budget of pieces (#1012):** which of the frame's pieces the screen has room for,
   taken in the flight's order; the flight's are `Capped`.
 - **The engine's encoding:** a piece's picture, flips, size and colour row written into the

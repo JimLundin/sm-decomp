@@ -77,6 +77,20 @@ begins with, and none while it plays. The arrival's State is the new game's to b
   770. The arrival seed (`any-ceres-arrival` cut 0) has `0051` = 80h, the hand-on at 802.
   Every other field and count is the #1014 amendment's, unchanged.
 
+**The colours at the hand-on (screens-arrival G2).** Read from the records and bank 8B:
+- The screen's colours (`7EC000..7EC1FF`): the setup writes all 256 from the flight's content
+  (`$8B:BCAA..BCBA`, `$8C:E5E9..E7E8`, CGRAM equal from cut 32), and R4's cycles (`$E1A8`,
+  `$E1AC`) change colours 95, 237 and 238 from 116. At 802, 248 of 256 are non-zero, equal to
+  CGRAM; the arrival seed holds the same. They aren't black. The room's loading replaces 232 of
+  them by cut 3 of the arrival row, under the forced blank.
+- The goal (`7EC200..7EC3FF`): no instruction of bank 8B names it. It is all 0 on every cut of
+  `any-fly-to-ceres` (0-802), of `any-intro-6012` (1,500 cuts) and of `any-ceres-arrival` 0-85,
+  and in `any-power-on` from cut 257 on (non-zero on cuts 0-256). The flight leaves it as it
+  found it.
+- So neither is the flight's own: the screen's colours are its content as T1 loads them and R4
+  cycles them, and the goal is world-doors' palette. The flight's State holds no colours, and
+  G2 stays.
+
 ## Sources
 
 | Entry | Sources |
