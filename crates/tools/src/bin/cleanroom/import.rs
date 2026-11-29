@@ -415,9 +415,9 @@ struct Import {
 
 pub fn run(name: &str) -> Result<(String, bool), String> {
     let repo = repo()?;
-    if let Some(holder) = held::holder(&repo)? {
+    if let Some(pid) = held::running_gate(&repo)? {
         return Err(format!(
-            "IMPORT REFUSED: {} is held by {holder}; nothing applied",
+            "IMPORT REFUSED: a gate (pid {pid}) is running in {}; nothing applied",
             repo.display()
         ));
     }
