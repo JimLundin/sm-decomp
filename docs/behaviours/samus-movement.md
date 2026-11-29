@@ -23,8 +23,8 @@ are samus-health's and the hitter's. Ridley's flyby shove is §13.
 ([samus-intro-entry](samus-intro-entry.md)'s `SamusEntersTheIntro`) and the new game's start
 ([screens-arrival](screens-arrival.md)'s `ANewGameBegins`). The creators hand this domain her
 place (her position, §1). Her pose (§2) as she is made is the intro's lend's for its creation
-(samus-intro-entry's `SamusEntersTheIntro`); the new game's, facing the screen, is still game's,
-a residual that moves to screens-arrival with its arrival step (#1091). Where and how she is made
+(samus-intro-entry's `SamusEntersTheIntro`); the new game's, facing the screen, comes from
+screens-arrival's `ANewGameBegins`, which hands it on with her place. Where and how she is made
 are the creator's; the rest of her State as she is made is this domain's (`NewlyCreated`). It
 replaces the movement part of game's `start::fresh` in
 `crates/game/src/production/played/start.rs`: her motion, the previous draw's jump button and her

@@ -45,11 +45,13 @@ ending and the credits.
   goes up (`TheStatusBarGoesUp`).
 
 **What it hands the others as the new game begins** (§1.4): the new game's start, to the owners that
-hold it from then on: her place and her prior centre, both the start's place, to samus-movement; the
-view's place and her place as the camera remembers it, to world-camera; the station she starts from,
-to the door passage (world-doors); the goal colours as the flight handed them on, to world-doors'
-palette. The report carries her place and prior centre only; the rest of her State, and every other
-domain's State at the new game, is the owning domain's (§5).
+hold it from then on: her place and her prior centre, both the start's place, and the way she faces
+as she is made, the screen (the shared `Facing`, `Screen`), to samus-movement, whose `NewlyCreated`
+makes her from them; the view's place and her place as the camera remembers it, to world-camera; the
+station she starts from, to the door passage (world-doors); the goal colours as the flight handed
+them on, to world-doors' palette. The report carries her place, her prior centre and her facing
+only; the rest of her State, and every other domain's State at the new game, is the owning domain's
+(§5).
 
 **What it hands the others as the status bar goes up** (§1.4): the moment, to interface-hud
 (`NewFileStatusBar`, `NewFileMiniMap`); her block's goal colours, to world-doors' palette.
@@ -64,15 +66,15 @@ brightness, to the renderer.
 (boss-ceres-ridley part 2). What her frame does while the pad holds her is samus-movement's and
 samus-appearance's. Bringing in the room and placing its enemies are R2's and C1's; what the
 status bar shows as it goes up is the HUD's (interface-hud), and when it goes up is this
-domain's. Her State beyond her place and prior centre as the new game begins is not this
-domain's (§5). Starting the file (her energy, items, play time and the station's stage)
+domain's. Her State beyond her place, her prior centre and her facing as the new game begins is
+not this domain's (§5). Starting the file (her energy, items, play time and the station's stage)
 is the new file's (P2, run-progress). What plays in the fade in (her frame, the enemies, the
 projectiles, the HUD, the random number, play time) runs as in play (§4); this domain only adds
 the fade's step and says when play begins.
 
 **What it replaces:** the engine's own new game: the start State it builds as the flight hands
-on (her place and fresh State, the view, the station, the goal colours), its count of the music
-pause before the status bar goes up, and its start colours for her block.
+on (her place and the way she faces as she is made, the view, the station, the goal colours), its
+count of the music pause before the status bar goes up, and its start colours for her block.
 
 **Notation.** Positions are whole pixels, x rightward and y downward, 16-bit, written in hex
 (`0080`). Colours are 15-bit colours in hex, each named by its index among the screen's 256
@@ -116,7 +118,7 @@ reads them back.
 
 | Output | Type | Read by |
 | --- | --- | --- |
-| the new game's start | an event, as the new game begins only: her place, the start's `(x, y)`, px; the view's place, the start's, px; her place as the camera remembers it, the start's, px, with no fraction; the station, the start's; the goal colours as the flight handed them on, all 256 kept | samus-movement (her place, and her prior centre, the same place); world-camera (the view and her remembered place); world-doors (the station; the goal colours) |
+| the new game's start | an event, as the new game begins only: her place, the start's `(x, y)`, px; her facing as she is made, `Facing`, `Screen`; the view's place, the start's, px; her place as the camera remembers it, the start's, px, with no fraction; the station, the start's; the goal colours as the flight handed them on, all 256 kept | samus-movement `NewlyCreated` (her place, her prior centre, the same place, and her facing: she is made standing still facing the screen); world-camera (the view and her remembered place); world-doors (the station; the goal colours) |
 | the status bar goes up | an event, on that frame only | interface-hud (`NewFileStatusBar`, `NewFileMiniMap`, with the frame count as it stands) |
 | her block's goal colours | colours 192 to 207 of the goal, on the frame the status bar goes up: the start's own sixteen, in order; the other goal colours left as they are | world-doors (the goal the arrival's colours and later fades read) |
 | she arrives | an event, on the arrival's frame only, with her place `(x, y)`, px, 16-bit, and her pose | samus-movement (her place; she stands still, facing the screen, with no speed); samus-appearance (her pose's look); boss-ceres-ridley (`PadPlaced`, with her place) |
@@ -132,16 +134,16 @@ reads them back.
 ### ANewGameBegins
 - kind: mechanic.
 - summary: as the flight hands on, the new game begins in the dark: her place is where the start
-  puts her, the view is where the start puts it, and the screen stays as the flight left
-  it.
+  puts her, she is made facing the screen, the view is where the start puts it, and the screen
+  stays as the flight left it.
 - params: none.
 - switch: Fixed.
 - The flight hands on with the brightness `b` and the goal colours `g`; the start's place
   `(x, y)`, view `(vx, vy)` and station `s` → the stage `Preparing`, the brightness `b`, the
   fade's count 0, the status bar's wait `NotBegun`; the new game's start: her place `(x, y)`,
-  her prior centre `(x, y)`, the view's place `(vx, vy)`, her place as the camera remembers it
-  `(x, y)` with no fraction, the station `s`, the goal colours `g`, every one kept [R-begins,
-  C-begins-lit, C-begins-edge, C-begins-goal]
+  her prior centre `(x, y)`, her facing `Screen`, the view's place `(vx, vy)`, her place as the
+  camera remembers it `(x, y)` with no fraction, the station `s`, the goal colours `g`, every one
+  kept [R-begins, C-begins-lit, C-begins-edge, C-begins-goal]
 - So the screen shows nothing new until the fade's first step: a blanked screen stays blanked
   through the preparation and the arrival, and the blank ends on that step
   (`PictureBrightens`, R-first-step).
@@ -205,7 +207,7 @@ reads them back.
   nothing they can see.
 - The same arrival → every one of the screen's colours takes its goal, then colours 192 to 207
   take her suit's sixteen, in order, and colour 223 is black (`0000`); the goal colours are left
-  as they are [C-arrival-colours]
+  as they are [C-arrival-colours, C-bar-up-and-ready]
 - So her colours on the screen are her suit's even where the goal holds others, and colour 223
   is black on the screen while its goal holds what the room gave it: a later fade heads for the
   goal (world-doors).
@@ -258,6 +260,9 @@ reads them back.
   her block's goal takes the start's own colours on the same frame. On a frame where both happen,
   `TheStatusBarGoesUp` takes its step first and `ArrivesAtTheTop` reads the wait it leaves, so a
   wait of `Pausing(20)` with the start ready puts the bar up and she arrives (C-bar-up-and-ready).
+  On that frame the status bar's report still carries her block's goal, the start's own sixteen,
+  and the screen's colours take the goal it leaves, with her suit's sixteen in 192 to 207 and
+  colour 223 black (C-bar-up-and-ready).
   The start is made ready later (eight frames later in the record), so on that frame the goal
   handed to world-doors already holds the start's own colours in her block, and the frame count
   interface-hud reads as the status bar goes up is that frame's.
@@ -288,8 +293,11 @@ reads them back.
   the goal by `TheStatusBarGoesUp`.
 - **The flight's end (screens-flight):** which frame the flight hands on, and the brightness it
   leaves.
-- **Her fresh State (samus-intro-entry):** the rest of her State as the new game begins: what
-  `SamusEntersTheIntro` makes of her, which the caller places at the reported place.
+- **Her State as she is made (samus-movement, samus-appearance):** the rest of her State as the
+  new game begins. samus-movement's `NewlyCreated` makes her movement State from the reported
+  place and facing: standing still, with no speed. Her look as she is made is samus-appearance's
+  State at her initialization (its §1.6); her figure, the standing pose she is made in drawn
+  plain, is samus-appearance's (#1064).
 - **The doors' State at the new game (world-doors):** the doors in play, no doorway, no actors
   awaited.
 - **The station's State at the new game (boss-ceres-ridley):** nothing cleared, no pad or cover
