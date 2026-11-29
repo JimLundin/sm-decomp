@@ -125,6 +125,9 @@ name = "world-palette-effects"
 [[model]]
 name = "samus-intro-entry"
 
+[[model]]
+name = "screens-departure"
+
 # Wave 0
 
 [[domain]]
