@@ -42,7 +42,7 @@ dev = [
 required-version = ">=0.13"
 
 [tool.uv.sources]
-ordered = { git = "https://github.com/JimLundin/standards", subdirectory = "python/ordered", rev = "0b98b2178f99feec675793a422adaf5149a12683" }
+ordered = { git = "https://github.com/JimLundin/standards", subdirectory = "python/ordered", rev = "42b21d3bd01e3c9ef146b0b7fdd4d6f04e6517fd" }
 
 [tool.importlinter]
 root_package = "sm_tools"
