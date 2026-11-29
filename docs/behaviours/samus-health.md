@@ -241,11 +241,12 @@ not move its threshold. Warning state records the request even if audio rejects 
   of the fraction, pending loss and protection, from the source.
 
 Play starts on the intro's first frame, as Samus is created; as the new game begins in Ceres;
-and as the Landing Site load begins after the flight to Zebes. A load of a saved file reaches
-the same start and is Unsupported until a record reaches it. Like a refill a start is an owner
-update in place of an admitted frame: it applies in any gameplay time and with any suit, and
-no other rule runs with it. The warning Off it leaves is judged on the next admitted frame like
-any other, so a start at 30 or less requests Start then [C-start-empty-then-frame].
+and as the Landing Site load begins after the flight to Zebes. A load of a saved file and an
+attract demo reach the same start, and each is Unsupported until a record reaches it. Like a
+refill a start is an owner update in place of an admitted frame: it applies in any gameplay time
+and with any suit, and no other rule runs with it. The warning Off it leaves is judged on the
+next admitted frame like any other, so a start at 30 or less requests Start then
+[C-start-empty-then-frame].
 
 ## Order that matters
 
