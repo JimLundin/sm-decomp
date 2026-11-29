@@ -11,13 +11,11 @@
 name = "movement-double-update"
 responsibility = "movement"
 file = "crates/game/src/production/movement.rs"
-before = '''Ok(samus.react(moves, None))'''
-after = '''let again = samus.moves(admitted, world, rules).map_err(ProductionFault::Movement)?;
-    samus.react(again, None);
-    let moves = samus
-        .moves(admitted, world, rules)
-        .map_err(ProductionFault::Movement)?;
-    Ok(samus.react(moves, None))'''
+before = '''Ok(samus.react(moves, None)?)'''
+after = '''let again = samus.moves(admitted, world, rules)?;
+    samus.react(again, None)?;
+    let moves = samus.moves(admitted, world, rules)?;
+    Ok(samus.react(moves, None)?)'''
 case = "movement/D-inherited-cut"
 
 [[fault]]
@@ -118,8 +116,8 @@ name = "movement-inside-cells-omitted"
 rule = "samus-movement/TouchedCells"
 responsibility = "movement"
 file = "crates/game/src/production/movement.rs"
-before = '''Ok(samus.react(moves, None))'''
-after = '''let mut outcome = samus.react(moves, None);
+before = '''Ok(samus.react(moves, None)?)'''
+after = '''let mut outcome = samus.react(moves, None)?;
     outcome.inside.clear();
     Ok(outcome)'''
 case = "movement-native-occupied-first-search"
@@ -173,9 +171,9 @@ name = "connected-motion-placement-omitted"
 rule = "samus-movement/MovesAsShePosed"
 responsibility = "movement"
 file = "crates/game/src/production/connected.rs"
-before = '''        if guard.rejected.get() || guard.world.unanswered().is_some() {'''
+before = '''        if let (Some(owner), Some(premises)) = (&mut self.early_map, map) {'''
 after = '''        samus.position = previous.position;
-        if guard.rejected.get() || guard.world.unanswered().is_some() {'''
+        if let (Some(owner), Some(premises)) = (&mut self.early_map, map) {'''
 case = "connected-ordinary/carried-running-camera"
 
 [[fault]]
@@ -494,12 +492,12 @@ case = "played chain-any-0002-DF8D 0 30"
 name = "played-reaction-state-dropped"
 responsibility = "played"
 file = "crates/game/src/production/played/samus.rs"
-before = '''let outcome =
-            samus.react_after_draw(moves, between.hit.map(Contact::push), self.last_draw_jump.0);'''
+before = '''let outcome = samus
+            .react_after_draw(moves, between.hit.map(Contact::push), self.last_draw_jump.0)'''
 after = '''let outcome = {
             let mut dropped = samus;
             dropped.react_after_draw(moves, between.hit.map(Contact::push), self.last_draw_jump.0)
-        };'''
+        }'''
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
@@ -1077,9 +1075,9 @@ name = "escape-leap-landing-retains-facing"
 rule = "samus-movement/BackwardLeap"
 responsibility = "movement"
 file = "crates/game/src/production/movement.rs"
-before = '''    Ok(samus.react(moves, None))'''
+before = '''    Ok(samus.react(moves, None)?)'''
 after = '''    let leap = samus.pose;
-    let result = samus.react(moves, None);
+    let result = samus.react(moves, None)?;
     if leap.action == types::Action::Leaping && result.floor_response.is_some() {
         samus.pose.facing = leap.facing;
     }
@@ -1091,13 +1089,10 @@ name = "played-leap-landing-retains-facing"
 rule = "samus-movement/BackwardLeap"
 responsibility = "played"
 file = "crates/game/src/production/played/samus.rs"
-before = '''        let outcome =
-            samus.react_after_draw(moves, between.hit.map(Contact::push), self.last_draw_jump.0);'''
-after = '''        let leap = samus.pose;
-        let outcome =
-            samus.react_after_draw(moves, between.hit.map(Contact::push), self.last_draw_jump.0);
-        if leap.action == types::Action::Leaping && outcome.floor_response.is_some() {
-            samus.pose.facing = leap.facing;
+before = '''            .map_err(Fault::Refused)?;'''
+after = '''            .map_err(Fault::Refused)?;
+        if self.movement.0.pose.action == types::Action::Leaping && outcome.floor_response.is_some() {
+            samus.pose.facing = self.movement.0.pose.facing;
         }'''
 case = "played chain-any-0010-DF8D 0 518"
 
@@ -1173,8 +1168,8 @@ case = "intro/discovery-through-examination"
 name = "falling-pad-release-stows-forward"
 responsibility = "movement"
 file = "crates/game/src/production/movement.rs"
-before = '''Ok(samus.react(moves, None))'''
-after = '''let outcome = samus.react(moves, None);
+before = '''Ok(samus.react(moves, None)?)'''
+after = '''let outcome = samus.react(moves, None)?;
     if admitted.pad.0 == 0 && samus.pose.action == types::Action::Falling {
         samus.pose.aim = types::Aim::Forward;
         samus.pose.gun = types::Gun::Stowed;

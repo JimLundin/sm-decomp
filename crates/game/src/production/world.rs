@@ -1,27 +1,33 @@
 //! What her motion meets of the room: the clean blocks model's cells and the room's content,
-//! asked one cell at a time.
+//! asked a span at a time.
 //!
-//! samus-movement asks about one cell at a time (`types::World::block`), so each question is a
-//! span of one cell (`world_blocks::BodySpan`); spans reach production once samus-movement asks
-//! about them (#1062). A question the model answers as outside the room, or a touch of a cell
-//! the blocks answer per touch, has no producer here: the world's questions (`Asking`) record
-//! the first one, and the caller raises it as typed Unsupported once the movement step returns.
+//! samus-movement asks about a span of her body (`types::Span`, `HerMotionAsksSpans`); the world
+//! hands it to the blocks (`RoomCells::meets`) and answers its cells back one per call as she
+//! reads them. Residual (#1091): world-blocks keeps its own `BodySpan`, so the span converts to
+//! it once per question; that step makes world-blocks ask the shared span. A cell the model
+//! counts past the room's cells, or a touch of a cell the blocks answer per touch, has no
+//! producer here: the world refuses it (`TheRoomRefuses`), and the step's refusal reaches the
+//! caller as its typed fault.
 
-use core::cell::Cell as Recorded;
 use core::num::NonZeroU16;
-use types::{Block, Cell, Hitbox, Pair, Way, World};
-use world_blocks::{BodySpan, CellMet, RoomContent, SpanStart, SpanWay};
+use types::{Block, Cell, GridCell, Hitbox, Pair, Span, Way, World};
+use world_blocks::{BodySpan, CellMet, RoomContent, SpanStart};
 
-/// A question of her motion that no producer here answers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum Unanswered {
+/// Why her motion's world refuses a question (`TheRoomRefuses`): no producer here answers it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refusal {
     /// A cell the model counts past the room's cells (`PastTheEdges`): the original reads earlier
     /// memory there, which nothing supplies.
-    Outside(Cell),
+    PastTheCells,
+    /// A cell past its row's end, which the blocks answer as the next row's (`PastTheEdges`): a
+    /// scope that admits only the room's grid refuses it ([`MovementWorld::within_rows`]).
+    PastTheRow,
     /// A touch of a cell the blocks answer per touch (`AnswersToHerMotion`): its answer is the
     /// blocks' step's, and no request sender feeds it her touches (#1023). An item's cell is one
     /// until W3.
-    Touch(Cell),
+    PerTouch,
+    /// A cell read past the span's length, which `types::World` rules out.
+    PastTheSpan,
 }
 
 /// Why the room's cells can't be her motion's world.
@@ -96,11 +102,13 @@ impl MovementWorld {
         for y in 0..height {
             'cells: for x in 0..width {
                 let start = Pair { x, y };
-                let mut at = start;
+                let Some(mut at) = GridCell::new(x, y) else {
+                    continue 'cells;
+                };
                 for _ in 0..=count {
-                    match self.meets(at) {
-                        Some(CellMet::Room(Block::StandsFor(Some(next)))) => at = next,
-                        Some(_) | None => continue 'cells,
+                    match self.span(Span::one(at))() {
+                        Ok(Block::StandsFor(Some(next))) => at = next,
+                        Ok(_) | Err(_) => continue 'cells,
                     }
                 }
                 return Err(WorldFault::StandInLoop(start));
@@ -126,12 +134,22 @@ impl MovementWorld {
         self.enemies = enemies;
     }
 
-    /// Her motion's questions of this world, the first that no producer answers recorded.
+    /// This world as a scope admits it: every cell the blocks answer.
     #[must_use]
-    pub const fn asking(&self) -> Asking<'_> {
-        Asking {
+    pub const fn whole(&self) -> Admitted<'_> {
+        Admitted {
             world: self,
-            unanswered: Recorded::new(None),
+            within_rows: false,
+        }
+    }
+
+    /// This world for a scope that admits only the room's grid: a cell past its row's end is
+    /// refused too ([`Refusal::PastTheRow`]).
+    #[must_use]
+    pub const fn within_rows(&self) -> Admitted<'_> {
+        Admitted {
+            world: self,
+            within_rows: true,
         }
     }
 
@@ -154,58 +172,103 @@ impl MovementWorld {
         Some(())
     }
 
-    /// What the model says her motion meets of the one-cell span at `at`.
-    fn meets(&self, at: Cell) -> Option<CellMet> {
-        let span = BodySpan {
-            first: SpanStart::new(at)?,
-            way: SpanWay::Right,
-            length: NonZeroU16::MIN,
-        };
-        self.cells.meets(&self.content, span).first().copied()
-    }
-}
-
-/// Her motion's questions of a [`MovementWorld`], with the first that no producer answers.
-#[derive(Debug)]
-pub struct Asking<'a> {
-    world: &'a MovementWorld,
-    unanswered: Recorded<Option<Unanswered>>,
-}
-
-impl Asking<'_> {
-    /// The first question asked that no producer answers.
-    #[must_use]
-    pub const fn unanswered(&self) -> Option<Unanswered> {
-        self.unanswered.get()
-    }
-
-    /// Whether `at` is one of the room's cells.
-    #[must_use]
-    pub fn contains(&self, at: Cell) -> bool {
-        self.world.contains(at)
-    }
-
-    fn record(&self, unanswered: Unanswered) {
-        if self.unanswered.get().is_none() {
-            self.unanswered.set(Some(unanswered));
-        }
-    }
-}
-
-impl World for Asking<'_> {
-    fn block(&self, at: Cell) -> Block {
-        match self.world.meets(at) {
-            Some(CellMet::Room(block)) => block,
-            Some(CellMet::Outside) | None => {
-                self.record(Unanswered::Outside(at));
-                Block::Air
+    /// The blocks' answers to `span`, one cell per call in its order; `rows` refuses a cell past
+    /// its row's end.
+    fn answers(&self, span: Span, rows: bool) -> impl FnMut() -> Result<Block, Refusal> + '_ {
+        // `GridCell` and `SpanStart` hold the same cells, 0 to 4,095, and `SpanLength` is 1 or
+        // more, so the conversion always holds.
+        let met = SpanStart::new(span.first.into())
+            .zip(NonZeroU16::new(span.length.get()))
+            .map_or_else(Vec::new, |(first, length)| {
+                let way = match span.way {
+                    types::SpanWay::Down => world_blocks::SpanWay::Down,
+                    types::SpanWay::Left => world_blocks::SpanWay::Left,
+                    types::SpanWay::Right => world_blocks::SpanWay::Right,
+                };
+                let body = BodySpan { first, way, length };
+                self.cells.meets(&self.content, body)
+            });
+        let mut cells = met.into_iter();
+        let mut at = Cell::from(span.first);
+        move || {
+            let here = at;
+            at = match span.way {
+                types::SpanWay::Down => Pair {
+                    x: at.x,
+                    y: at.y.wrapping_add(1),
+                },
+                types::SpanWay::Left => Pair {
+                    x: at.x.wrapping_sub(1),
+                    y: at.y,
+                },
+                types::SpanWay::Right => Pair {
+                    x: at.x.wrapping_add(1),
+                    y: at.y,
+                },
+            };
+            match cells.next().ok_or(Refusal::PastTheSpan)? {
+                CellMet::Room(_) if rows && !self.contains(here) => Err(Refusal::PastTheRow),
+                CellMet::Room(block) => Ok(block),
+                CellMet::Outside => Err(Refusal::PastTheCells),
             }
         }
     }
+}
 
-    fn lets_through(&self, at: Cell, _: Way) -> bool {
-        self.record(Unanswered::Touch(at));
-        false
+impl World for MovementWorld {
+    type Reason = Refusal;
+
+    fn span(&self, span: Span) -> impl FnMut() -> Result<Block, Refusal> {
+        self.answers(span, false)
+    }
+
+    fn lets_through(&self, _: Cell, _: Way) -> Result<bool, Refusal> {
+        Err(Refusal::PerTouch)
+    }
+
+    fn solid_enemies(&self) -> &[Hitbox] {
+        &self.enemies
+    }
+}
+
+#[cfg(test)]
+impl MovementWorld {
+    /// What her motion meets of the one cell `at`, or its refusal.
+    pub(crate) fn one(&self, at: Cell) -> Result<Block, Refusal> {
+        let cell = GridCell::new(at.x, at.y).ok_or(Refusal::PastTheCells)?;
+        self.span(Span::one(cell))()
+    }
+}
+
+/// A [`MovementWorld`] as a scope admits it: whole, or only the room's grid.
+#[derive(Clone, Copy, Debug)]
+pub struct Admitted<'a> {
+    world: &'a MovementWorld,
+    within_rows: bool,
+}
+
+impl Admitted<'_> {
+    /// The world inside.
+    #[must_use]
+    pub const fn world(&self) -> &MovementWorld {
+        self.world
+    }
+}
+
+impl World for Admitted<'_> {
+    type Reason = Refusal;
+
+    fn span(&self, span: Span) -> impl FnMut() -> Result<Block, Refusal> {
+        self.world.answers(span, self.within_rows)
+    }
+
+    fn lets_through(&self, at: Cell, _: Way) -> Result<bool, Refusal> {
+        let refusal = if self.within_rows && !self.world.contains(at) {
+            Refusal::PastTheRow
+        } else {
+            Refusal::PerTouch
+        };
+        Err(refusal)
     }
 
     fn solid_enemies(&self) -> &[Hitbox] {

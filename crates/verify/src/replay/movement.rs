@@ -500,18 +500,23 @@ pub(super) fn enemy_roster(wram: &[u8]) -> Result<Vec<types::Hitbox>, Outcome> {
     Ok(boxes)
 }
 
-/// The first question her motion asked of `world` since the last check that no producer answers,
-/// as the case's typed Unsupported boundary at `cut`.
-pub(super) fn answered(
-    cut: u64,
-    world: &game::production::world::Asking<'_>,
-) -> Result<(), Outcome> {
-    world.unanswered().map_or(Ok(()), |unanswered| {
-        Err(Outcome::Unsupported {
-            cut: Some(cut),
-            dependency: format!("blocks: {unanswered:?}"),
-        })
-    })
+/// The room's refusal of her motion's question (`TheRoomRefuses`), named as the typed
+/// Unsupported dependency: the cell or the touch no producer answers.
+pub(super) fn refused(
+    refused: &samus_movement::Refused<game::production::world::Refusal>,
+) -> String {
+    use game::production::world::Refusal;
+    use samus_movement::Question;
+    let cell = match refused.question {
+        Question::Span { cell, .. } => types::Cell::from(cell),
+        Question::Touch(touch) => touch.cell,
+    };
+    match refused.reason {
+        Refusal::PerTouch => format!("blocks: Touch({cell:?})"),
+        Refusal::PastTheCells | Refusal::PastTheRow | Refusal::PastTheSpan => {
+            format!("blocks: Outside({cell:?})")
+        }
+    }
 }
 
 pub(super) fn level_world(

@@ -149,11 +149,11 @@ pub(super) fn terrain(
 fn carried_movement_and_restored_continuation_preserve_accumulated_fall() {
     let (mut carried, content, rules) = movement();
     let world = empty_world();
-    let world = world.asking();
+    let world = world.whole();
     let first = carried
         .advance(AdvanceInput::Movement {
             inputs: stimuli(),
-            world: &world,
+            world,
         })
         .unwrap();
     let OwnedState::Movement(after_first) = carried.state() else {
@@ -167,13 +167,13 @@ fn carried_movement_and_restored_continuation_preserve_accumulated_fall() {
     let second = carried
         .advance(AdvanceInput::Movement {
             inputs: stimuli(),
-            world: &world,
+            world,
         })
         .unwrap();
     let continued = restored
         .advance(AdvanceInput::Movement {
             inputs: stimuli(),
-            world: &world,
+            world,
         })
         .unwrap();
     assert_eq!(second, continued);
@@ -207,7 +207,7 @@ fn unknown_movement_pose_refuses_without_committing() {
                     elevator_moving,
                     ..stimuli()
                 },
-                world: &empty_world().asking(),
+                world: empty_world().whole(),
             }),
             Err(ProductionFault::Unsupported(Unsupported::PoseContent(
                 missing
@@ -236,7 +236,7 @@ fn admitted_screen_pose_still_refuses_a_moving_elevator() {
                 elevator_moving: true,
                 ..stimuli()
             },
-            world: &empty_world().asking(),
+            world: empty_world().whole(),
         }),
         Err(ProductionFault::Unsupported(Unsupported::ElevatorBody)),
     );
@@ -308,7 +308,7 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
     seed.run.dash = Wrapping(65536);
     seed.run.dashing = samus_movement::Dashing::On;
     let world = empty_world();
-    let world = world.asking();
+    let world = world.whole();
 
     for (button, aim, dash, dashing) in [
         (
@@ -337,7 +337,7 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
                     pressed: button,
                     ..stimuli()
                 },
-                world: &world,
+                world,
             })
             .unwrap();
         let OwnedState::Movement(after) = production.state() else {
@@ -359,4 +359,22 @@ pub(super) fn screens() -> world_blocks::Screens {
         size: world_blocks::ScreensSize::new(1, 1).unwrap(),
         kinds: [types::ScreenKind::Closed; world_blocks::SCREEN_COUNT],
     }
+}
+
+#[test]
+fn the_rooms_refusal_reaches_the_caller_and_leaves_her_state() {
+    // She falls at (100, 100) px, in cell (6, 6): a room of one row of 32 cells holds none of
+    // the cells her motion asks, and refuses them.
+    let (mut production, _, _) = movement();
+    let before = production.clone();
+    let world = terrain(32, vec![types::room_cell::CellKind::Air; 32]);
+    let refused = production.advance(AdvanceInput::Movement {
+        inputs: stimuli(),
+        world: world.whole(),
+    });
+    let Err(ProductionFault::Movement(samus_movement::Unmoved::Refused(refused))) = refused else {
+        panic!("a refused frame: {refused:?}");
+    };
+    assert_eq!(refused.reason, world::Refusal::PastTheCells);
+    assert_eq!(production, before);
 }

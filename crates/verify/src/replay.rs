@@ -179,10 +179,18 @@ fn production_failure(cut: u64, fault: game::production::ProductionFault) -> Out
         game::production::ProductionFault::WrongScope => {
             data_failure(Some(cut), "production input scope")
         }
-        game::production::ProductionFault::Movement(_) => Outcome::Unsupported {
-            cut: Some(cut),
-            dependency: "movement pose capability".to_owned(),
-        },
+        game::production::ProductionFault::Movement(samus_movement::Unmoved::UnknownPose(_)) => {
+            Outcome::Unsupported {
+                cut: Some(cut),
+                dependency: "movement pose capability".to_owned(),
+            }
+        }
+        game::production::ProductionFault::Movement(samus_movement::Unmoved::Refused(refused)) => {
+            Outcome::Unsupported {
+                cut: Some(cut),
+                dependency: movement::refused(&refused),
+            }
+        }
         game::production::ProductionFault::Weapons(_) => Outcome::Unsupported {
             cut: Some(cut),
             dependency: "ordinary weapons update capability".to_owned(),

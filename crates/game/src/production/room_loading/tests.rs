@@ -335,8 +335,7 @@ fn built(rooms: &Rooms) -> Result<super::Room, LoadFault> {
 #[test]
 fn building_the_room_gives_its_blocks_its_doors_by_cell_and_its_screens() {
     let built = built(&rooms()).unwrap();
-    let asking = built.geometry.asking();
-    let at = |x, y| types::World::block(&asking, types::Cell { x, y });
+    let at = |x, y| built.geometry.one(types::Cell { x, y }).unwrap();
     assert_eq!(at(1, 0), types::Block::Solid);
     assert_eq!(at(0, 0), types::Block::Air);
     assert_eq!(
@@ -582,8 +581,8 @@ fn a_rooms_scroll_cell_and_stand_in_start_through_the_blocks_and_a_placed_loop_i
     assert_eq!(stand_in.kind, CellKind::StandIn(StandInWay::Across));
     assert_eq!(stand_in.mark, Mark::Reach(1));
     assert_eq!(
-        types::World::block(&room.geometry.asking(), at(5, 2)),
-        types::Block::StandsFor(Some(at(6, 2)))
+        room.geometry.one(at(5, 2)),
+        Ok(types::Block::StandsFor(types::GridCell::new(6, 2)))
     );
     placing
         .plms

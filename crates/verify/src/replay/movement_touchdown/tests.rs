@@ -4,6 +4,7 @@ use game::production::{
     ProductionFault, Unsupported,
     movement_touchdown::{Outputs, Publication},
     sender::Demo,
+    world::Admitted,
 };
 use game::state::owned::OwnedState;
 
@@ -24,7 +25,7 @@ fn admitted_windows() -> [AdmittedCase; 2] {
     })
 }
 
-fn opportunity<'a>(inputs: &Inputs, world: &'a dyn types::World) -> Input<'a> {
+fn opportunity<'a>(inputs: &Inputs, world: Admitted<'a>) -> Input<'a> {
     Input {
         movement: inputs.movement,
         world,
@@ -41,14 +42,14 @@ fn incoherent_figure_refuses_and_restored_owner_plays_on() {
         let InputReader::MovementTouchdown(inputs) = admitted.inputs else {
             panic!("touchdown inputs");
         };
-        let asking = inputs.world.asking();
+        let asking = inputs.world.whole();
         let before = admitted.production.save().unwrap();
         let wrong_figure = AdvanceInput::MovementTouchdown(Input {
             movement: MovementInputs {
                 sprite_before_movement: Sprite::ScrewAttack,
                 ..inputs.movement
             },
-            ..opportunity(&inputs, &asking)
+            ..opportunity(&inputs, asking)
         });
         assert!(matches!(
             admitted.production.advance(wrong_figure),
@@ -74,10 +75,10 @@ fn incoherent_figure_refuses_and_restored_owner_plays_on() {
         let direct = admitted
             .production
             .advance(AdvanceInput::MovementTouchdown(opportunity(
-                &inputs, &asking,
+                &inputs, asking,
             )));
         let resumed = restored.advance(AdvanceInput::MovementTouchdown(opportunity(
-            &inputs, &asking,
+            &inputs, asking,
         )));
         assert!(direct == resumed, "restored and direct next frames agree");
         assert!(
@@ -120,22 +121,22 @@ fn graphics_and_contact_obey_separate_permissions() {
         vec![],
     )
     .unwrap();
-    let open = open.asking();
+    let open = open.whole();
     for admitted in admitted_windows() {
         let InputReader::MovementTouchdown(inputs) = admitted.inputs else {
             panic!("touchdown inputs");
         };
-        let asking = inputs.world.asking();
+        let asking = inputs.world.whole();
         let mut owner = admitted.production.clone();
-        let mut no_floor = opportunity(&inputs, &asking);
-        no_floor.world = &open;
+        let mut no_floor = opportunity(&inputs, asking);
+        no_floor.world = open;
         let no_contact = advance_without_enqueue(&mut owner, no_floor);
         assert!(no_contact.movement.floor_response.is_none());
         assert!(!no_contact.movement.touchdown_graphics);
         assert_eq!(no_contact.publications.len(), 0);
 
         let mut owner = admitted.production.clone();
-        let mut cinematic = opportunity(&inputs, &asking);
+        let mut cinematic = opportunity(&inputs, asking);
         cinematic.movement.cinematic_active = true;
         let silent = advance_without_enqueue(&mut owner, cinematic);
         assert!(silent.movement.floor_response.is_some());
@@ -148,7 +149,7 @@ fn graphics_and_contact_obey_separate_permissions() {
         ));
 
         let mut owner = admitted.production;
-        let mut demo = opportunity(&inputs, &asking);
+        let mut demo = opportunity(&inputs, asking);
         demo.suppression.demo = Demo::Active;
         let suppressed = advance_without_enqueue(&mut owner, demo);
         assert!(matches!(

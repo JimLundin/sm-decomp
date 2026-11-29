@@ -2,14 +2,11 @@
 
 use super::{compare::Observation, data_failure, movement, result::Outcome};
 use crate::{lock::Sha256, source};
-use game::production::{AdvanceInput, Production, ProductionOutputs};
+use game::production::world::Refusal;
+use game::production::{AdvanceInput, Production, ProductionFault, ProductionOutputs};
 use game::state::owned::OwnedState;
-use std::{
-    cell::RefCell,
-    path::{Path, PathBuf},
-};
-use types::{Block, Cell, Hitbox, Way, World};
-
+use samus_movement::{Refused, Unmoved};
+use std::path::{Path, PathBuf};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub(super) struct Coordinates {
     pub video_frame: u64,
@@ -72,8 +69,6 @@ pub(super) struct Inputs {
     pub content: movement::Content,
     input: movement::Input,
     video_frame: u64,
-    width: u16,
-    height: u16,
 }
 
 pub(super) struct Expected {
@@ -144,14 +139,18 @@ pub(super) fn load(
     let seed = movement::seed(&seed_bytes)?;
     // Reject unavailable typed dependencies at admission without executing gameplay.
     let input = movement::input_at(&frame, &world, seed.pose, &content)?;
+    // The world's grid is the independently admitted one, so a query its rows refuse is one
+    // outside that grid.
+    let cells = input.world.cells();
+    if u16::from(cells.width()) != width || cells.height() != usize::from(height) {
+        return Err(data_failure(None, "native search admitted grid"));
+    }
     Ok((
         Inputs {
             seed,
             content,
             input,
             video_frame: packet.coordinates.video_frame,
-            width,
-            height,
         },
         Expected {
             coordinates: packet.coordinates,
@@ -159,33 +158,6 @@ pub(super) fn load(
             work_root: projection_root.join(&packet.projection.directory),
         },
     ))
-}
-
-struct Guard<'a> {
-    world: game::production::world::Asking<'a>,
-    width: u16,
-    height: u16,
-    outside: RefCell<Option<Cell>>,
-}
-impl Guard<'_> {
-    fn qualify(&self, at: Cell) {
-        if (at.x >= self.width || at.y >= self.height) && self.outside.borrow().is_none() {
-            *self.outside.borrow_mut() = Some(at);
-        }
-    }
-}
-impl World for Guard<'_> {
-    fn block(&self, at: Cell) -> Block {
-        self.qualify(at);
-        self.world.block(at)
-    }
-    fn lets_through(&self, at: Cell, way: Way) -> bool {
-        self.qualify(at);
-        self.world.lets_through(at, way)
-    }
-    fn solid_enemies(&self) -> &[Hitbox] {
-        self.world.solid_enemies()
-    }
 }
 
 impl Inputs {
@@ -205,30 +177,37 @@ impl Inputs {
         };
         let initial_pose = state.0.pose;
         let inputs = &self.input;
-        let guard = Guard {
-            world: inputs.world.asking(),
-            width: self.width,
-            height: self.height,
-            outside: RefCell::new(None),
-        };
-        // World cannot return a typed refusal. Keep the entire production candidate private
-        // until every actual query is admitted, committing state and complete outputs together.
+        // The candidate commits only when every actual query is admitted, state and complete
+        // outputs together.
         let mut candidate = production.clone();
         let outputs = candidate
             .advance(AdvanceInput::Movement {
                 inputs: inputs.stimuli(),
-                world: &guard,
+                world: inputs.world.within_rows(),
             })
             .map_err(|fault| {
-                movement::advance_failure(cut, initial_pose, "native search body content", fault)
+                let outside = matches!(
+                    fault,
+                    ProductionFault::Movement(Unmoved::Refused(Refused {
+                        reason: Refusal::PastTheRow | Refusal::PastTheCells,
+                        ..
+                    }))
+                );
+                if outside {
+                    Outcome::Unsupported {
+                        cut: Some(cut),
+                        dependency: "native movement query outside independently admitted grid"
+                            .to_owned(),
+                    }
+                } else {
+                    movement::advance_failure(
+                        cut,
+                        initial_pose,
+                        "native search body content",
+                        fault,
+                    )
+                }
             })?;
-        if guard.outside.borrow().is_some() {
-            return Err(Outcome::Unsupported {
-                cut: Some(cut),
-                dependency: "native movement query outside independently admitted grid".to_owned(),
-            });
-        }
-        movement::answered(cut, &guard.world)?;
         *production = candidate;
         Ok(outputs)
     }

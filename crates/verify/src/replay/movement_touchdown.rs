@@ -160,18 +160,15 @@ impl Inputs {
         if cut != self.cut {
             return Err(data_failure(Some(cut), "touchdown opportunity schedule"));
         }
-        let asking = self.world.asking();
-        let outputs = owner
+        owner
             .advance(AdvanceInput::MovementTouchdown(Input {
                 movement: self.movement,
-                world: &asking,
+                world: self.world.whole(),
                 suppression: self.suppression,
                 audio: sender_offer::offers_only(),
                 graphics_area: self.air,
             }))
-            .map_err(|fault| production_failure(cut, fault));
-        movement::answered(cut, &asking)?;
-        outputs
+            .map_err(|fault| production_failure(cut, fault))
     }
 }
 

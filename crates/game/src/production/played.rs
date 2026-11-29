@@ -314,9 +314,9 @@ pub enum Fault {
     CameraRoom,
     /// The room's geometry is malformed.
     Geometry,
-    /// Her motion asked the blocks a question no producer answers: a cell past the room's
+    /// The room refused a question her motion asked (`TheRoomRefuses`): a cell past the room's
     /// cells, or a touch of a cell the blocks answer per touch.
-    Unanswered(super::world::Unanswered),
+    Refused(samus_movement::Refused<super::world::Refusal>),
     /// The next room did not load from the content.
     Load(LoadFault),
     /// She wears a suit, whose frames Health doesn't play.

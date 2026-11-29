@@ -44,7 +44,7 @@ pub struct Input<'a> {
     /// Current movement stimuli. The playing sprite must agree with the carried figure.
     pub movement: MovementInputs,
     /// Terrain and current eligible solid actors in selection order.
-    pub world: &'a dyn types::World,
+    pub world: super::world::Admitted<'a>,
     /// Transport suppression owners when Movement offers its sound.
     pub suppression: OfferCurrent,
     /// The frame's audio cadence after Movement's offers, borrowed from the platform.
@@ -93,8 +93,9 @@ pub(super) fn advance(
         content,
         rules,
         &input.movement,
-        input.world,
-    )?;
+        &input.world,
+    )?
+    .map_err(ProductionFault::Movement)?;
     let figure = Figure {
         pose: state.movement.0.pose,
         sprite: movement.sprite,

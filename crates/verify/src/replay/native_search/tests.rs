@@ -243,9 +243,15 @@ fn native_search_actual_query_refusal_retains_complete_state_and_output() {
         .unwrap();
     let before = production.clone();
     let mut retained = Some(output.clone());
-    // This narrows only the qualification envelope: the real step still queries the
-    // complete converted world and must refuse before its candidate is retained.
-    inputs.width = 0;
+    // A room of one cell refuses the cells her step asks, so the candidate must not be retained.
+    let air = data::level::cell::room_cell(data::level::Block::default(), None).unwrap();
+    let slopes = data::level::slope::Slopes::decode(&[0; 20], &[0; 512], &[0; 128]);
+    inputs.input.world = game::production::world::MovementWorld::new(
+        world_blocks::RoomCells::new(1, vec![air]).unwrap(),
+        game::production::room_loading::content([], &slopes).unwrap(),
+        vec![],
+    )
+    .unwrap();
     let failure = inputs.advance(&mut production, case.end.cut_inclusive);
     if let Ok(output) = &failure {
         retained = Some(output.clone());

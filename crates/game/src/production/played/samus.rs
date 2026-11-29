@@ -9,6 +9,7 @@ use super::station::Contact;
 use super::{Content, Fault, Rules};
 use crate::production::animation;
 use crate::production::connected::inputs::Inputs;
+use crate::production::world::Refusal;
 use crate::state::owned::{AppearancePin, MovementPin};
 use canonical::Canonical;
 use canonical::model::{Model, Pinned};
@@ -16,7 +17,7 @@ use core::cell::Cell;
 use core::num::Wrapping;
 use samus_appearance::{Ahead, DashReport, Figure, MissingClip, MoveEvent};
 use samus_movement::{
-    Dashing, DrawnJumpHistory, JumpButton, JumpHeld, StandingAnimation, WallTest,
+    Dashing, DrawnJumpHistory, JumpButton, JumpHeld, StandingAnimation, Unmoved, WallTest,
 };
 use types::{Parts, Pose, Px, Set};
 
@@ -197,7 +198,7 @@ impl super::State {
         between: impl FnOnce(types::Position) -> Result<Between<T>, Fault>,
     ) -> Result<(Her, T), Fault> {
         let world = super::ceres_doors::WithDoors::new(&self.passage.room.geometry, blocking);
-        let turned = self.samus.turn(
+        self.samus.turn(
             TurnInputs {
                 view_left: self.camera.0.position().x.pixel(),
                 ..inputs.into()
@@ -210,11 +211,7 @@ impl super::State {
                 appearance_rules: &rules.appearance,
             },
             between,
-        );
-        if let Some(unanswered) = world.unanswered() {
-            return Err(Fault::Unanswered(unanswered));
-        }
-        turned
+        )
     }
 }
 
@@ -233,7 +230,7 @@ impl State {
     ) -> Result<samus_movement::Outcome, Fault> {
         let blocking = super::ceres_doors::blocking(doors, &boss_ceres_ridley::Rules::default());
         let world = super::ceres_doors::WithDoors::new(&inputs.geometry, &blocking);
-        let turned = self.turn(
+        let (her, ()) = self.turn(
             TurnInputs {
                 view_left: getaway.view_left,
                 getaway_slowdown: getaway.slowdown,
@@ -249,11 +246,7 @@ impl State {
                     energy: inputs.energy,
                 })
             },
-        );
-        if let Some(unanswered) = world.unanswered() {
-            return Err(Fault::Unanswered(unanswered));
-        }
-        let (her, ()) = turned?;
+        )?;
         let mut moved = her.samus;
         if getaway.pass.is_some() {
             moved.request_getaway();
@@ -266,7 +259,7 @@ impl State {
     pub(super) fn turn<T>(
         &self,
         inputs: TurnInputs,
-        world: &dyn types::World,
+        world: &impl types::World<Reason = Refusal>,
         content: TurnContent<'_>,
         between: impl FnOnce(types::Position) -> Result<Between<T>, Fault>,
     ) -> Result<(Her, T), Fault> {
@@ -320,7 +313,7 @@ impl State {
     fn movement<T>(
         &self,
         inputs: TurnInputs,
-        world: &dyn types::World,
+        world: &impl types::World<Reason = Refusal>,
         content: &TurnContent<'_>,
         between: impl FnOnce(types::Position) -> Result<Between<T>, Fault>,
     ) -> Result<(samus_movement::Samus, samus_movement::Outcome, Between<T>), Fault> {
@@ -357,10 +350,14 @@ impl State {
         };
         let moves = samus
             .moves(&frame, world, content.movement_rules)
-            .map_err(|samus_movement::UnknownPose(pose)| Fault::Pose(pose))?;
+            .map_err(|unmoved| match unmoved {
+                Unmoved::UnknownPose(samus_movement::UnknownPose(pose)) => Fault::Pose(pose),
+                Unmoved::Refused(refused) => Fault::Refused(refused),
+            })?;
         let between = between(moves.position_after_moves())?;
-        let outcome =
-            samus.react_after_draw(moves, between.hit.map(Contact::push), self.last_draw_jump.0);
+        let outcome = samus
+            .react_after_draw(moves, between.hit.map(Contact::push), self.last_draw_jump.0)
+            .map_err(Fault::Refused)?;
         if let Some(pose) = outcome.pose_change
             && samus.getaway != samus_movement::Getaway::Idle
             && content.movement.radius(pose).is_none()
