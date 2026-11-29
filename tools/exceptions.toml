@@ -219,6 +219,26 @@ rule = "banned-api"
 reason = "reads TEMP, the scratch folder the lane tools share"
 
 [[exception]]
+path = "src/sm_tools/lane/shell/stack.py"
+rule = "banned-api"
+reason = "the stack's shell reads argv and the environment, reads and rewrites the stack file, and rebases and gates each step in its worktree"
+
+[[exception]]
+path = "src/sm_tools/lane/shell/stack.py"
+rule = "print"
+reason = "the stack's shell prints each step's state, each restacked step's gate line, what landed and its usage"
+
+[[exception]]
+path = "src/sm_tools/lane/shell/stack.py"
+rule = "suspicious-subprocess-import"
+reason = "runs the full gate with the argument list the core names, never through a shell"
+
+[[exception]]
+path = "src/sm_tools/lane/shell/stack.py"
+rule = "subprocess-without-shell-equals-true"
+reason = "runs the full gate with the argument list the core names, never through a shell"
+
+[[exception]]
 path = "src/sm_tools/lane/shell/worktree.py"
 rule = "banned-api"
 reason = "the worktree shell reads argv and the environment, links or copies the seed's build and runs the gate and cargo for the seed"

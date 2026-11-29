@@ -29,6 +29,7 @@ replay = "sm_tools.ci.shell.replay:main"
 replay-data = "sm_tools.ci.shell.replay_data:main"
 required-witnesses = "sm_tools.ci.shell.required_witnesses:main"
 run-tests = "sm_tools.ci.shell.run_tests:main"
+stack = "sm_tools.lane.shell.stack:main"
 worktree = "sm_tools.lane.shell.worktree:main"
 
 [build-system]
