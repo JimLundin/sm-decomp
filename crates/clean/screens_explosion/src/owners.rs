@@ -9,8 +9,8 @@ pub enum FrameCompletion {
     Stalled,
 }
 
-/// U1, the audio service.
-pub trait MusicService {
-    /// Whether music is still busy, sampled after this frame's audio service.
-    fn music_busy(&self) -> bool;
-}
+/// U1's reply, given with each cut: whether a song request still waits in the audio queue after
+/// the audio service of this frame. Spec: `StationAwaitsMusic` reads it while the scene waits for
+/// the music.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MusicBusy(pub bool);
