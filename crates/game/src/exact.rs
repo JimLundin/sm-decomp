@@ -5,6 +5,7 @@ pub mod art;
 pub mod direct_dma;
 pub mod landing_load;
 pub mod oam;
+pub mod pad;
 pub mod ridley_flyby;
 pub mod ridley_ribs;
 pub mod ridley_warning;

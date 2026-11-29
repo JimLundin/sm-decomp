@@ -11,6 +11,7 @@ use types::{
 };
 
 use super::{Format, PACKED_BYTES};
+use crate::exact::pad;
 
 const PROFILE: usize = 48;
 const PROGRESS_BYTES: usize = 244;
@@ -50,19 +51,6 @@ const BOSSES: [(u16, BossKind); 3] = [
     (1, BossKind::MainBoss),
     (2, BossKind::MiniBoss),
     (4, BossKind::Torizo),
-];
-const BUTTONS: [(u16, ControllerButton); 11] = [
-    (0x800, ControllerButton::Up),
-    (0x400, ControllerButton::Down),
-    (0x200, ControllerButton::Left),
-    (0x100, ControllerButton::Right),
-    (0x80, ControllerButton::A),
-    (0x8000, ControllerButton::B),
-    (0x40, ControllerButton::X),
-    (0x4000, ControllerButton::Y),
-    (0x2000, ControllerButton::Select),
-    (0x20, ControllerButton::L),
-    (0x10, ControllerButton::R),
 ];
 const WEAPONS: [SelectedWeapon; 6] = [
     SelectedWeapon::Nothing,
@@ -196,10 +184,22 @@ fn gear_pair(gear: &Gear) -> [u16; 2] {
     ]
 }
 
+/// Spec gap, open with the observer (#1089): the save-files spec gives no word for a Start
+/// binding. The format stores every other button as its pad bit; a save of a run binding Start
+/// is refused.
+const SAVE_HAS_NO_WORD: ControllerButton = ControllerButton::Start;
+
+/// The word the format stores for `button`: its pad bit, which the format has for every button
+/// but [`SAVE_HAS_NO_WORD`].
+fn save_word(button: ControllerButton) -> Option<u16> {
+    (button != SAVE_HAS_NO_WORD).then(|| pad::bit(button))
+}
+
 fn button(value: u16) -> Binding {
-    BUTTONS
-        .iter()
-        .find_map(|&(mask, button)| (value == mask).then_some(Binding::Button(button)))
+    pad::bits()
+        .find_map(|(button, _)| {
+            (save_word(button) == Some(value)).then_some(Binding::Button(button))
+        })
         .unwrap_or(Binding::Unrecognized(OpaqueValue::Word(value)))
 }
 
@@ -211,10 +211,7 @@ pub struct Unencodable(pub ControllerButton);
 fn button_word(binding: Binding) -> Result<u16, Unencodable> {
     match binding {
         Binding::Unrecognized(value) => Ok(word(value)),
-        Binding::Button(button) => BUTTONS
-            .iter()
-            .find_map(|&(mask, key)| (key == button).then_some(mask))
-            .ok_or(Unencodable(button)),
+        Binding::Button(button) => save_word(button).ok_or(Unencodable(button)),
     }
 }
 

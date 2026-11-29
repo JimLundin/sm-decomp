@@ -100,27 +100,10 @@ struct Library {
     entries: usize,
 }
 
-/// The controller's buttons as the pad's bits hold them.
-const BUTTONS: [(u16, ControllerButton); 12] = [
-    (0x8000, ControllerButton::B),
-    (0x4000, ControllerButton::Y),
-    (0x2000, ControllerButton::Select),
-    (0x1000, ControllerButton::Start),
-    (0x0800, ControllerButton::Up),
-    (0x0400, ControllerButton::Down),
-    (0x0200, ControllerButton::Left),
-    (0x0100, ControllerButton::Right),
-    (0x0080, ControllerButton::A),
-    (0x0040, ControllerButton::X),
-    (0x0020, ControllerButton::L),
-    (0x0010, ControllerButton::R),
-];
-
 /// The buttons a pad's bits hold.
 pub(super) fn pressed(controller: Controller) -> Set<ControllerButton> {
-    BUTTONS
-        .iter()
-        .map(|&(bit, button)| (button, controller.pressed & bit != 0))
+    game::exact::pad::bits()
+        .map(|(button, bit)| (button, controller.pressed & bit != 0))
         .collect()
 }
 
