@@ -164,7 +164,7 @@ last to the next run that isn't paused, so a paused frame carries them to the ne
 
 | Input | Type | Read by |
 | --- | --- | --- |
-| the frame's requests | one list, in the frame's order (§7); each is one of: **inside**, a cell she is inside and its point, `Top`, `Centre` or `Bottom` (her top edge, her centre, her bottom edge, listed top to bottom; the point samus-movement must add); **touch**, a cell her move or look reaches and its way, `Down`, `Left`, `Look`, `Right` or `Up` (samus-movement's `TouchedCells`); **hit**, a cell and what reaches it, `Beam`, `Bomb` (a bomb's blast), `Grapple` (the grapple beam), `Missile`, `PowerBomb` (a power bomb's blast) or `SuperMissile`; **another part's start**. A cell is the one a stand-in stands for, already resolved, and always a cell of the room: what her motion and her weapons meet past its edge is theirs (§8) | `Places`, every block entry, `ScrollCells`, `AnswersToHerMotion`, `BlocksMarkedNothing` |
+| the frame's requests | one list, in the frame's order (§7); each is one of: **inside**, a cell she is inside and its point, `Top`, `Centre` or `Bottom` (her top edge, her centre, her bottom edge, listed top to bottom; the point samus-movement must add); **touch**, a cell her move or look reaches and its way, `Down`, `Left`, `Look`, `Right` or `Up` (samus-movement's `TouchedCells`); **hit**, a cell and what reaches it, `Beam`, `Bomb` (a bomb's blast), `Grapple` (the grapple beam), `Missile`, `PowerBomb` (a power bomb's blast) or `SuperMissile`; **another part's start**. A cell is the one a stand-in stands for, already resolved, and always a cell of the room: a cell past its edge refuses her motion's frame (samus-movement's `TheRoomRefuses`), and what her weapons meet there is theirs (§8) | `Places`, every block entry, `ScrollCells`, `AnswersToHerMotion`, `BlocksMarkedNothing` |
 | how she moves | three `bool`s: dashing (at the speed booster's full speed), shinesparking, and screw attacking, which is spinning in a screw attack, not every pose in which the screw attack hurts (her other domains) | `SpeedBlocks`, `BombBlocks` |
 | the run paused | `bool`, from the room's loading and the doors (R1, R2) | `TheScriptsRun` |
 | the room's placements | when the room starts, in the room's order: scroll cells with their changes, stand-ins with their way and reach, and the other parts' placements | `RoomStart` |
@@ -803,8 +803,10 @@ the camera brings the cell into view again.
   that starts reactions: part 2 first, with the doors' caps, then parts 3 and 4, and W3's items.
   Until then nothing here frees another part's place.
 - **Her motion:** the touches, their ways, the cells she is inside and their points; how a stand-in
-  is followed to the cell it stands for; what she meets past the room's edge, since every request
-  names a cell of the room.
+  is followed to the cell it stands for ([samus-movement](samus-movement.md)'s
+  `HerMotionAsksSpans`); what she meets past the room's edge, since every request names a cell of
+  the room: the room refuses such a cell, and her frame is refused (samus-movement's
+  `TheRoomRefuses`).
 - **Her weapons (W1):** which cells of the room a beam, a missile or a blast reaches; how a shot
   block stops a shot (by its body: `Block` stops it, `ReactingAir` doesn't).
 - **The grapple beam (S6):** which cells it reaches, and what holds it.
@@ -827,8 +829,10 @@ the camera brings the cell into view again.
   whose stand-in names a cell outside it or whose stand-ins loop, is refused there. A room that
   places another part's placement no part yet takes is the caller's typed Unsupported
   ([gaps](world-blocks.gaps.md)).
-- **Her motion, §9:** what she meets outside the room; the spans of her body it asks about, which
-  its caller hands in (the integration's wiring).
+- **Her motion, §9:** the spans of her body she asks about, each named by samus-movement's
+  `HerMotionAsksSpans` and handed to this domain unchanged; and a cell this domain reports outside
+  the room, which the room refuses, so her frame is refused with that question and the reason
+  (samus-movement's `TheRoomRefuses`).
 - **The grapple (weapons-projectiles' grapple), §9:** what her motion meets of the cells just after
   the grapple lets her go, which reads the room's kinds another way (every air kind and
   `StandInAcross` air, a slope by its shape, every other kind solid).
@@ -975,7 +979,8 @@ the rule below, and the gaps record that no observation tells it from `Air`.
   count div width)`: one cell past the right edge is the next row's first [C-past-right], and one
   left of the room can be a cell far below [C-past-left-far]
 - A count of `width × height` or more → the cell is outside the room: this domain reports it
-  outside, and what she meets there is the caller's (§8) [C-past-left, C-past-top, C-past-bottom]
+  outside, and the room refuses it, so her frame is refused ([samus-movement](samus-movement.md)'s
+  `TheRoomRefuses`) [C-past-left, C-past-top, C-past-bottom]
 - So a span above a wide room can count into the room: at width 144, `(0, 4095)` counts
   `255 × 144 = 36,720`, which wraps to 3,952, the cell `(64, 27)` [C-past-top-wraps]; and a
   span leftward from a row's first cell goes on at the row above's last [C-span-left-edge-left].
@@ -1006,7 +1011,7 @@ the rule below, and the gaps record that no observation tells it from `Air`.
    the cached rows at most 4 transfers are queued at a frame's end, and a frame draws at most 13
    blocks. A row that fills the queue (many reactions at once beside an enemy that sends tiles)
    would check them; none is known.
-3. `PastTheEdges` and a door's mark past the room's doors have constructed vectors only. Game
-   answers every cell past a room's edge as air today (solid in the intro's rooms), where this
-   spec has her meet the cell the count reaches; the integration's replay says whether a cached
-   frame asks about one.
+3. `PastTheEdges` and a door's mark past the room's doors have constructed vectors only. A cell
+   this domain reports outside the room is refused, and game refuses her frame as typed
+   Unsupported ([samus-movement](samus-movement.md)'s `TheRoomRefuses`; its gaps, 39); the
+   integration's replay says whether a cached frame asks about one.

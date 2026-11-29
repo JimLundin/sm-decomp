@@ -105,3 +105,15 @@ clears seating solely from nonzero requested travel. An enemy stop skips terrain
 the seat. The complete constructed slope witness starts unseated, is seated by horizontal
 support, then touches an enemy during the ground pull and ends seated. The unconditional-clear
 fault loses that field. The next model must clear only when ordinary vertical terrain is reached.
+
+## The room's refusals before #1023 (filed by the observer, #1090)
+
+39. **A touch of an answered cell is refused in production until its producer lands.** With
+    `TheRoomRefuses`, game's world refuses a touch of a cell world-blocks answers per touch
+    (`AnswersToHerMotion`), since no request sender feeds it her touches yet (#1023), and a cell
+    world-blocks reports outside the room (`PastTheEdges`). Each refused frame is the caller's typed
+    Unsupported with the question and the reason, as the raised `Unanswered` is today, so the
+    replay receipt is unchanged where it held before. The intro's `Populated` flags a third
+    reason today, a cell outside the room by its coordinates, which world-blocks may count into
+    the next row. The integrator checks that no cached frame that held now refuses, by any of the
+    three, and names any that does.

@@ -67,13 +67,15 @@ supplied by those rooms.
 - switch: Fixed.
 - The Zebes fight starts → set the whole pixels of her centre and of her previous centre to
   (155, 115) px. Each of the four fractions keeps its value. Select missiles. Leave the demo
-  pad with no held or new press. Her pose is the same standing-left placement as the handoff,
-  which RememberIntroPose owns; this entry holds no pose
+  pad with no held or new press. Her pose is the same standing-left placement as the handoff:
+  her pose and her pose choices are samus-movement's `TheIntroStandsHerLeft`, and the pose
+  history is samus-intro-turns' RememberIntroPose; this entry holds no pose
   [C-fight-place, C-fight-place-fractions].
 - The discovery starts → set the whole pixels of her centre and of her previous centre to
   (376, 147) px. Each of the four fractions keeps its value. Select nothing. Leave the demo
-  pad with no held or new press. Her pose is the same standing-left placement as the handoff,
-  which RememberIntroPose owns; this entry holds no pose
+  pad with no held or new press. Her pose is the same standing-left placement as the handoff:
+  her pose and her pose choices are samus-movement's `TheIntroStandsHerLeft`, and the pose
+  history is samus-intro-turns' RememberIntroPose; this entry holds no pose
   [C-discovery-place].
 - checked: oracle (the actor at the room starts `any-intro-2219:0` and `any-intro-2219:1298`),
   constructed.
