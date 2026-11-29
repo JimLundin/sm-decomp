@@ -70,7 +70,8 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             | Responsibility::Appearance
             | Responsibility::Progress
             | Responsibility::ColourEffects
-            | Responsibility::Explosion,
+            | Responsibility::Explosion
+            | Responsibility::Departure,
         ]
         | [Responsibility::Weapons, Responsibility::Contact]
         | [

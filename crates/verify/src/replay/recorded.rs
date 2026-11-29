@@ -120,6 +120,7 @@ enum Context {
     ColourEffects(Arc<data::assets::zebes::Zebes>),
     /// The request cut the station's dark wait counts from.
     Explosion(u64),
+    Departure,
 }
 
 pub(super) struct Inputs {
@@ -144,6 +145,7 @@ pub(super) enum Actual {
     },
     ColourEffects,
     Explosion(Arc<data::assets::explosion::Station>),
+    Departure,
 }
 
 impl PartialEq for Actual {
@@ -162,7 +164,8 @@ impl PartialEq for Actual {
             | Self::ShotDrawing
             | Self::Camera
             | Self::Progress
-            | Self::ColourEffects => std::mem::discriminant(self) == std::mem::discriminant(other),
+            | Self::ColourEffects
+            | Self::Departure => std::mem::discriminant(self) == std::mem::discriminant(other),
         }
     }
 }
@@ -283,6 +286,24 @@ fn weapons_recipe(
     })
 }
 
+/// The departure from the station's request cut, on each cut's recorded completion.
+fn departure_recipe(case: &Case, sources: &Sources, cache: &Cache) -> Result<Recipe, Outcome> {
+    if case.inputs != InputProvider::DepartureCuts {
+        return Err(data_failure(None, "departure provider contract"));
+    }
+    let Start::CacheCut { frame } = case.start else {
+        return Err(data_failure(None, "departure start"));
+    };
+    let (seed, departure) = super::played::explosion::seed(&sources.rom, &record(cache, frame)?)?;
+    Ok(Recipe {
+        source: Context::Departure,
+        actual: Actual::Departure,
+        seed,
+        content: ProductionContent::Departure(Box::new(departure)),
+        rules: ProductionRules::Departure(game::production::played::departure::Rules::REFERENCE),
+    })
+}
+
 fn recipe(case: &Case, wram: &[u8], sources: &Sources, cache: &Cache) -> Result<Recipe, Outcome> {
     if case.responsibilities
         == [
@@ -354,6 +375,7 @@ fn recipe(case: &Case, wram: &[u8], sources: &Sources, cache: &Cache) -> Result<
                 ProductionRules::Departure(game::production::played::departure::Rules::REFERENCE),
             )
         }
+        [Responsibility::Departure] => return departure_recipe(case, sources, cache),
         [Responsibility::Progress] => (
             Context::Progress,
             Actual::Progress,
@@ -440,6 +462,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
                 | Context::Progress
                 | Context::ColourEffects(_)
                 | Context::Explosion(_)
+                | Context::Departure
                 | Context::ConnectedObservations(_)) => recipe,
             },
         })),
@@ -523,12 +546,11 @@ impl Inputs {
             Context::ColourEffects(_) => production.advance(AdvanceInput::Zebes(
                 super::zebes::cadence(&record(&self.cache, cut)?),
             )),
-            Context::Explosion(_) => production.advance(AdvanceInput::Departure(
-                game::production::played::departure::Input::Scene(super::explosion::timing(
-                    &prior,
-                    &record(&self.cache, cut)?,
-                )?),
-            )),
+            Context::Explosion(_) | Context::Departure => production.advance(
+                AdvanceInput::Departure(game::production::played::departure::Input::Scene(
+                    super::explosion::timing(&prior, &record(&self.cache, cut)?)?,
+                )),
+            ),
         };
         outputs.map_err(|fault| production_failure(cut, fault))
     }
@@ -562,6 +584,7 @@ impl Expected {
                 &preceding(&self.cache, cut)?,
                 &current,
             )?,
+            Context::Departure => super::departure::scoped::expected(&current)?,
         };
         let semantic_count = case.expectations.fields.len();
         Ok(ExpectedCut {
@@ -620,6 +643,11 @@ impl Actual {
                 OwnedState::Departure(_),
                 ProductionOutputs::Explosion(output),
             ) => super::explosion::scoped::actual(production, Some(output), content),
+            (
+                Self::Departure,
+                OwnedState::Departure(_),
+                ProductionOutputs::Explosion(_) | ProductionOutputs::Zebes(_),
+            ) => super::departure::scoped::actual(production),
             _ => Err(data_failure(Some(cut), "recorded actual scope")),
         }
     }
@@ -643,6 +671,9 @@ impl Actual {
             }
             (Self::Explosion(content), OwnedState::Departure(_)) => {
                 super::explosion::scoped::actual(production, None, content)
+            }
+            (Self::Departure, OwnedState::Departure(_)) => {
+                super::departure::scoped::actual(production)
             }
             _ => Err(data_failure(None, "recorded initial scope")),
         }
