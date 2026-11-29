@@ -38,7 +38,7 @@ model needs a change, report it as a finding for the next round.
    one build, one load, each run's held cuts and stop checked against
    `scenarios/replay/played.toml`, and a nonzero exit naming any that differs. When your work moves
    a run, change its `held` and `stop` there in your own commit (Jim, 2026-11-25): the replay
-   job, in `gate --full` or CI, holds every run to the file, and the root reviews the figures at
+   suite, locally or in CI, holds every run to the file, and the root reviews the figures at
    landing. Record measured results for
    the reviewed baseline; approval of changed requirements is separate from generating them.
 5. **Remove replaced execution.** Delete redundant owners, State copies, fallbacks and tests in
@@ -46,15 +46,15 @@ model needs a change, report it as a finding for the next round.
    Exact encoding is byte layout in the console's memory; an order, overflow or drop is behaviour,
    so report it as a finding for a round.
 6. **Register and validate.** Update the report's model/provider mapping, then run
-   `uv run --locked --project tools gate --full` once on the final tree, as
-   [lane](../lane/SKILL.md#prove-it) specifies: it runs the source gate and the complete indexed
-   replay baseline with CI's other jobs, and records the proof the landing reuses. Run crate
+   the lane's checks once on the final tree, as [lane](../lane/SKILL.md#prove-it) specifies: the
+   Rust runner's suites include the complete indexed replay baseline, and the passes they record
+   are the ones the landing reuses. Run crate
    tests with `cargo test -p <crate>`. When `played.toml` moves, regenerate the README in the same
-   commit (`cargo run -p tools --bin tools -- report --write`); CI's rules job fails a README the
+   commit (`cargo run -p tools --bin tools -- report --write`); the readme suite fails a README the
    tree doesn't generate. At a round's landing the root regenerates it again after its own
    `domains.toml` change. Done when CI and every required case hold.
 7. **Report.** Give the production interface, per-case outcomes and compared observations, null
    evidence, continuations, first divergences, fault proof, explicit coverage losses and missing
    dependencies, removed owners, `crates/game`'s net lines from `uv run --locked --project tools
-   volume origin/main` with a reason for each added piece of wiring, the `PROOF` line and exact
+   volume origin/main` with a reason for each added piece of wiring, the runners' lines and exact
    head.

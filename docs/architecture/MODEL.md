@@ -259,12 +259,14 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     which can't say what the model needs, and code larger than an explicit form needs are findings;
     code crammed to save lines is a finding just as much. The round gate reads both the model and
     game's wiring this way, and an integration that grows `crates/game` names why.
-39. **A landing rests on its local proof** (Jim, 2026-11-28). CI doesn't repeat what already ran
-    locally. `gate --full` runs every CI job a change starts on its exact tree and records a
-    proof of the tree, its inputs and its base; the land tool publishes it with the landing, and
-    CI confirms it and runs only the jobs it lacks. A main push to a proved head runs nothing.
-    Each check runs once on the final tree; narrow checks run while iterating. The nightly cold
-    run is the backstop for a local environment that drifts.
+39. **A landing rests on its recorded passes** (Jim, 2026-11-28 and 2026-11-29). CI doesn't
+    repeat what already ran locally. The standards' runners run every check, the repository's
+    own as suites of `checks.toml`, and record each pass as a note on `refs/notes/checks` under
+    a key of the files it read, the standards and the tools. The land tool runs them on the
+    landing's tree, verifies them and pushes the notes; CI verifies the head against them and
+    runs only the units without a pass. A main push to a checked head runs nothing. Each check
+    runs once on the final tree; narrow checks run while iterating. The nightly run with
+    `--no-cache` is the backstop for a local environment that drifts.
 40. **The community's tools come before our own** (Jim, 2026-11-29). A need that git, cargo,
     GitHub or a maintained community tool already meets (the standards' pinned tools among them,
     such as scc for volume and jscpd for duplication) is met with that tool. The project writes

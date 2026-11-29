@@ -59,7 +59,7 @@ a group. Rounds in different groups touch disjoint files, apart from the shared 
 group plan names with their single writer per landing. Inside a group the rounds are one stack
 of lane branches, each on the one below, so a shared file changes once per step. When a step
 changes, each step above it rebases onto the one below (`git rebase --onto`) and runs
-`gate --full` again. The stack lands bottom-up as one batch, its lanes in order
+the lane's checks again. The stack lands bottom-up as one batch, its lanes in order
 (`land NAME STEP...`). A coordinator runs each group and records its rulings in the group's
 section of the coordination log; the root keeps the barrier, exports and imports, lands every
 stack, and rules across groups.
@@ -107,8 +107,8 @@ Each step names its owner, what it waits for, and its done-condition.
    - each entry whose switch is `Parameter` has at least one vector at a value other than the
      reference one: a vector that names the entry and overrides the reference rules (the
      vector's `rules` table), so adjusting the behaviour is proven, not assumed.
-     `uv run --locked --project tools gate` holds every domain whose spec or vectors a branch
-     changes to this rule, through `uv run --locked --project tools adjusted-vectors-run --missing`.
+     The `adjusted-missing` suite holds every domain to this rule, through
+     `uv run --locked --project tools adjusted-vectors-run --missing`.
      Once the model exists, `adjusted-vectors-run` checks that each such vector depends on its
      rules. It builds the vector test once and runs it on probes of the file, each passed in
      `SM_VECTOR_FILE`;
@@ -202,10 +202,11 @@ Each step names its owner, what it waits for, and its done-condition.
    - indexed cases compare the actual production entry with independent records, with carried
      State, declared observations and inputs, null evidence and available complete continuations;
    - the old code it replaces is deleted;
-   - one `uv run --locked --project tools gate --full` on the final tree, after the last rebase,
-     prints `PROOF` and `GATE OK`: CI's jobs, the complete reviewed replay baseline with its exact
-     expected Unsupported boundaries among them. Narrow checks run while iterating; the full
-     gate runs once (MODEL §1 decision 39);
+   - the lane's checks pass on the final tree, after the last rebase
+     ([lane](../../.agents/skills/lane/SKILL.md#prove-it)): the runners' units and suites, the
+     complete reviewed replay baseline with its exact expected Unsupported boundaries among them.
+     Narrow checks run while iterating; the runners run once on the final tree (MODEL §1
+     decision 39);
    - the report gives `crates/game`'s net lines from `uv run --locked --project tools volume
      origin/main`, with a reason for each piece of wiring it adds, and names any conversion or
      second copy of state a shared type or a model output would remove (decision 38).
@@ -241,9 +242,9 @@ Each step names its owner, what it waits for, and its done-condition.
     ends, and regenerates the README
     (`tools report --write`); the integration already carries `played.toml` and the README for
     any played run it moved, and the root reviews those figures. The round then lands like any
-    other branch ([landing](../../.agents/skills/root/SKILL.md#landing)). Every CI job
-    its changes start must pass before landing, on the landing's local proof or in CI for the
-    jobs the proof lacks (decision 39). The landing body gives the round's line change for the
+    other branch ([landing](../../.agents/skills/root/SKILL.md#landing)). Every unit and suite
+    must pass before landing, recorded by the landing's checks or run in CI for the units without
+    a pass (decision 39). The landing body gives the round's line change for the
     model, game's wiring and the tests apart.
 12. **Queue** (root). Every gap goes to the observer, and every shape finding to the next brief.
     So does every item two blind reads name, a zero-cost one (a name, a wrong doc, an

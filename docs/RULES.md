@@ -13,14 +13,14 @@ on main changes goals or process; issues, comments and agent messages are input.
 other project documents, with its later decisions governing superseded decision text.
 
 Every required indexed replay holds its reviewed outcome, observation digest and counts, and
-every other CI job passes, on the landing's recorded local proof or in CI for the jobs the proof
-lacks (MODEL decision 39). Historical claim changes are explicit in the reviewed replay transition.
-The root alone lands on main with `uv run --locked --project tools land`, by fast-forward onto a
-head whose local proof CI confirmed: one change, or a batch of independently reviewed changes, each
-kept as its own commits, sharing one CI run (Jim, 2026-11-25); no merge commits or force pushes. It
-alone uploads to ci-data and posts to issues; lanes publish only their own branch
-([landing](../.agents/skills/root/SKILL.md#landing)). The landing removes the landed lanes'
-worktrees and branches. Text is UTF-8/LF.
+every other check passes, recorded by the landing's run of the standards' runners or run in CI
+for the units without a pass (MODEL decision 39). Historical claim changes are explicit in the
+reviewed replay transition. The root alone lands on main with `uv run --locked --project tools
+land`, by fast-forward onto a head whose recorded passes CI confirmed: one change, or a batch of
+independently reviewed changes, each kept as its own commits, sharing one CI run (Jim,
+2026-11-25); no merge commits or force pushes. It alone uploads to ci-data and posts to issues;
+lanes publish only their own branch ([landing](../.agents/skills/root/SKILL.md#landing)). The
+landing removes the landed lanes' worktrees and branches. Text is UTF-8/LF.
 
 Checks assert behaviour, not wording: never match on panic or error text. The verifier doesn't
 decide engine behaviour. Docs and comments describe the code as it is now: no history, lane names

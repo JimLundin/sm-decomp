@@ -8,26 +8,34 @@ Credits and licences for the tools and data the project uses are [below](#credit
 ```sh
 cargo build --release -p app             # the production application: target/release/super-metroid
 cargo build --profile verify -p tools     # the verifiers: target/verify/tools
-uv run --locked --project tools gate     # CI's rules job, and its rust and python jobs when their group changed
-uv run --locked --project tools gate --full  # every CI job the change starts, and the proof a landing rests on
+"$STANDARDS/rust/check.sh" step --checks=format,lint,test .  # the Rust units and every suite
+"$STANDARDS/python/check.sh" step tools                       # the tools' Python units
 uv run --locked --project tools volume [REV] # the code lines in the app binary, against the 60k ceiling
 ```
 
-The tests are CI's rust job's `cargo nextest run --locked --workspace --no-fail-fast`
-(`.github/workflows/ci.yml`), at the cargo-nextest version the home standards' `tools.env`
-pins. Nextest runs the test binaries and their tests at once across the cores, where `cargo test
---workspace` runs the same tests one binary after another. `.config/nextest.toml` starts the
-longest test first, verify's check of the committed runs against the lock. The workspace has no
-doctests, which nextest would skip, so a crate that adds one also adds `cargo test --doc` to
-the rust job.
+## The checks
 
-The Python tools are one uv project in `tools/`, on the Python the
-[standards](https://github.com/JimLundin/standards)' `tools.env` pins, which uv installs.
-`tools/pyproject.toml` names each tool's command, and `uv run --locked --project tools run-tests`
-runs their tests with pytest, each test module in its own process.
-CI's python job holds them to the standards' Python rules with `python/check.sh commit tools`,
-run from the repository root with the standards' checkout at the commit `tools/pyproject.toml`
-takes `ordered` from; only shell modules take entries in `tools/exceptions.toml`.
+The [standards](https://github.com/JimLundin/standards)' runners run every check, locally and in
+CI, from the standards checkout at the commit `tools/pyproject.toml` takes `ordered` from.
+`worktree add` fetches it under `$TEMP/sm-standards/<rev>` and names it; set `STANDARDS` to that
+path. The `step` tier runs only where the owner allows it, which the devbox does with
+`STANDARDS_LOCAL_TIERS=1`.
+
+The repository root is a Rust project for the runner. It runs the format, lint and test units of
+each package, the tests with cargo-nextest at the standards' `NEXTEST` pin, and then the suites
+of [`checks.toml`](../checks.toml): the dependency rules (`cargo deny`), the crate, clean-room,
+copy and literal checks, doc links, the README, the planted faults' manifest and the adjusted
+vectors, then at `step` the adjusted vectors' probes, the engine's size, replay, the content
+tests and the faults. `tools/` is a Python project of its own, held to the Python standard with
+its tests; only shell modules take entries in `tools/exceptions.toml`.
+
+Each unit is a check over a scope, keyed on the files it reads, the standards and the tools, and
+each pass is a note on `refs/notes/checks` that the runner pushes to origin. A unit whose key has
+a pass prints `passed (recorded)` and doesn't run, so CI and the landing run only what changed
+since a lane's run. `--verify` runs nothing and names each unit without a pass; `--affected`
+names the packages and suites without one; `--suite=NAME` runs one suite. Each unit prints one
+line, and the run's last line names the folder of the units' logs. `.config/nextest.toml` starts
+the longest test first, verify's check of the committed runs against the lock.
 
 The application currently refuses power-on with an explicit missing-production-owner result.
 Building it does not imply playable boot or whole-movie support. Use indexed scoped cases to
@@ -46,14 +54,11 @@ The oracle drives lsnes rr2-beta23 as a separate process and links no emulator c
 `tools engine-size target/release/super-metroid scenarios/engine-size.toml` reports the release
 binary's file size, its approximate stripped size and its section sizes against the committed
 baseline, with the largest crates and functions by code bytes. `--write` records the build as the
-new baseline. CI's engine-size job builds `app` in its release profile and puts that
-report in its job summary when the engine's inputs change and on scheduled and dispatched runs.
-No size fails it.
+new baseline. The `engine-size` suite builds `app` in its release profile and prints the report
+into its log. No size fails it.
 
-CI (`.github/workflows/ci.yml`) runs the rules, rust and python jobs (format, the crate rules, doc
-links, the README, lints, tests and the Python tooling) and the replay and faults jobs for the ROM
-content tests, the complete indexed replay baseline and the planted faults, each when a path it
-reads changes. [STATUS](STATUS.md) shows how to run them locally.
+CI (`.github/workflows/ci.yml`) runs [the two runners](#the-checks), so only the units without a
+recorded pass run there. [STATUS](STATUS.md) shows how to run replay locally.
 
 ## Run one verification check
 
@@ -72,27 +77,24 @@ command to rerun it on the same commit. An empty target runs full CI, where
 the indexed check and `tools replay merge` joins the shard receipts into the one
 receipt an unsharded check writes.
 
-Locally, `uv run --locked --project tools replay case ID` builds the verifier from the checkout.
-Set `SM_CACHE`, `SM_ROM` and `SM_AUDIO_NATIVE` to the sources the case uses.
-For a library test, set its [fixture variables](../.github/workflows/ci.yml) to absolute
-paths and run `uv run --locked --project tools required-witnesses TEST`. For example, the native
-search contract reads `SM_ROM` and `SM_SEARCH_PACKET` and writes its receipt to `SM_SEARCH_RECEIPT`.
+Locally, `uv run --locked --project tools replay-data run replay case ID` builds the verifier
+from the checkout and checks the case, and `uv run --locked --project tools replay-data run
+required-witnesses TEST` runs one library test. `replay-data run` gives the command the
+[witness environment](#setting-up-on-linux).
 
 ## Run the replay faults
 
-Set `SM_ROM`, `SM_CACHE` and `SM_AUDIO_NATIVE` to the same fixtures used by replay.
-Run the full manifest locally with one build:
+Run the full manifest locally with one build, on the replay data:
 
 ```sh
-uv run --locked --project tools check-mutants
+uv run --locked --project tools replay-data run check-mutants
 ```
 
 CI runs the same full manifest. The checker builds one executable in a private directory.
 Run `uv run --locked --project tools check-mutants validate` to check manifest coverage and source
 anchors without building or running replay, and `check-mutants build` to build the selectable
-binary without running replay, which CI does on main pushes to save the faults' build cache. The
-gate runs `check-mutants build` when a branch changes the crates the faults patch or the manifest;
-a failed build names each fault whose edit doesn't compile.
+binary without running replay; a failed build names each fault whose edit doesn't compile. The
+`faults-manifest` suite runs `validate` and the `faults` suite `selectable`.
 Tree-sitter finds the Rust function containing each edit. Every alternative starts with the original
 function body and applies one manifest replacement. Cargo Gamma selects one
 alternative at process startup. The checker counts the fault as killed when the case reports a
@@ -124,11 +126,11 @@ components of `rust-toolchain.toml` (`rustup show` does it at once). Install a C
 (`build-essential`), git, [uv](https://docs.astral.sh/uv/) at the standards' `UV` pin,
 Python 3.12 or later as `/usr/bin/python3`, which runs the confined box's first process, the
 [Claude Code CLI](https://docs.claude.com/en/docs/claude-code) as
-`claude` on `PATH`, `gh` logged in (`gh auth login`), `openssl` and `xz-utils`, and optionally
-`cargo-deny` 0.22.0, which the gate runs where it is installed, `scc` at the standards' `SCC` pin,
-which `volume` counts with, and `cargo-nextest` at the standards' `NEXTEST` pin, which runs the
-gate's workspace tests. `volume` runs only the pinned scc. Install it from its release, checked
-against the release's checksums, here for the pin 4.1.0:
+`claude` on `PATH`, `gh` logged in (`gh auth login`), `openssl` and `xz-utils`, `cargo-deny`
+0.22.0, which the `deny` suite runs, `cargo-nextest` at the standards' `NEXTEST` pin, which runs
+the tests, and `scc` at the standards' `SCC` pin, which `volume` counts with. `volume` runs only
+the pinned scc. Install it from its release, checked against the release's checksums, here for
+the pin 4.1.0:
 
 ```sh
 mkdir -p ~/.local/bin && cd "$(mktemp -d)"
@@ -140,10 +142,10 @@ tar -xzf scc_Linux_x86_64.tar.gz -C ~/.local/bin scc
 **Folders.** The tools keep their scratch, the lanes' worktrees and the seed under `$TEMP`
 (else `$TMPDIR`, else `/tmp`). `/tmp` is often a RAM file system and is cleared on reboot, and the
 seed's hard links need the seed and the lanes on one file system, so point `TEMP` at a disk
-folder in your shell's profile, with the replay data's record cache beside it:
+folder in your shell's profile:
 
 ```sh
-export TEMP=$HOME/scratch SM_CACHE=$HOME/scratch/collab/replay-data/current/cache
+export TEMP=$HOME/scratch STANDARDS_LOCAL_TIERS=1
 mkdir -p "$TEMP/collab"
 ```
 
@@ -163,16 +165,14 @@ new install in one rename, so a lane's replay keeps reading the files it already
 the install it replaced, for runs still reading it, and deletes the older ones. Fetches into one
 symlink take turns.
 
-**The witness environment** is the replay job's variables in `ci.yml`, pointed at this install.
-`gate --full` reads them from `$TEMP/collab/witness.toml`: copy
-[`tools/witness.example.toml`](../tools/witness.example.toml) there and write your paths in it.
-A relative path is from the top of the checkout the gate runs in, so `SM_LOCK` is each lane's own.
-The file's paths take the place of the shell's, and the gate resolves them, `current` included,
-when it starts, so its replay reads one install throughout. When a variable is missing or names
-no path, or `replay-data check "$TEMP/collab/replay-data/current"` finds the install stale, the
-gate proves no replay or faults and CI runs those jobs. The stamp `fetch` writes holds the asset
-pin and the record cache's format, and `check` refuses an install when either differs from the
-checkout's. One install serves every lane.
+**The witness environment** is what the ROM suites and the replay tools read: the ROM, the
+record cache, the native fixtures, the lsnes lock and the receipts' paths. `replay-data run
+COMMAND` runs a command with it, every path taken from one install: `SM_REPLAY_DATA`, by default
+`$TEMP/collab/replay-data/current`, which holds the ROM `fetch` linked beside the data, and the
+lock of the checkout it runs in. It resolves `current` when it starts, so one run reads one
+install throughout, and it refuses an install that `replay-data check` finds stale or that links
+no ROM. The stamp `fetch` writes holds the asset pin and the record cache's format, and `check`
+refuses an install when either differs from the checkout's. One install serves every lane.
 
 **Lanes and disk.** `worktree add` refuses a lane when the free space, less
 `SM_LANE_RESERVE_GB` (20), is under one lane's build, `SM_LANE_BUILD_GB` (20), or when
@@ -206,20 +206,19 @@ box. The relay is the tools project's `box-relay`, which the tool runs on a Pyth
   group). The box needs nothing else changed on the host.
 - **The box is proven.** `cargo test -p tools --no-default-features --bin cleanroom the_box`
   runs the box on a probe export: it reads the export and nothing beside it, the checkout or the
-  decode notes. CI's rust job runs the same test. Before each round the root runs
+  decode notes. The Rust runner's test unit runs the same test. Before each round the root runs
   `cargo cleanroom run --probe DOMAIN` on the real export and CLI.
 
 ### First run on the box
 
-1. `uv run --locked --project tools gate` prints `GATE OK`, and
-   `uv run --locked --project tools pytest tools/tests/lane` passes.
+1. The two runners above pass, and `uv run --locked --project tools pytest tools/tests/lane`
+   passes.
 2. The played runs reproduce `scenarios/replay/played.toml`: `uv run --locked --project tools
-   played` plays them all, given `SM_CACHE` and `SM_ROM`, the ROM's absolute path (a lane's worktree
-   has no `rom/`). Each `PLAYED` line shows the observed and reviewed counts and outcomes. The test
-   passes when every run holds:
+   played` plays them all on the replay data. Each `PLAYED` line shows the observed and reviewed
+   counts and outcomes. The test passes when every run holds:
 
    ```sh
-   SM_ROM=$PWD/rom/sm.smc uv run --locked --project tools played
+   uv run --locked --project tools replay-data run played
    ```
 
 ## The README
@@ -239,10 +238,8 @@ same movie scale, drawn `━` on `·`. Its power-on bar shows how much a single 
 covers. A tick after the bar marks completion. The first incomplete stretch is in bold.
 The tests hold each listed run to the lock and the stretches to the milestone's frames. When an integrator's work
 moves a played run, its own commits change the run there and regenerate the README, and the root
-reviews the figures at landing (Jim, 2026-11-25); the replay job's witnesses, in `gate --full`
-or CI, hold every run to the file.
-CI's rules job and the local source gate run
-`cargo run --locked -q -p tools --bin tools -- report --check`.
+reviews the figures at landing (Jim, 2026-11-25); the replay suite's witnesses hold every run to
+the file. The `readme` suite runs `cargo run --locked -q -p tools --bin tools -- report --check`.
 
 ## Credits and licence
 

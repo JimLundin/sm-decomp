@@ -29,17 +29,17 @@ Your brief names the group and its issues in order, bottom first.
    and the branch it applied to. A ruling that changes a spec still goes to the observer. A
    question that crosses groups goes to the root.
 5. **Restack** when a lower step changes: in each worktree above it, bottom up, `git rebase
-   --onto <the lower step's new head> <its old head>`, then `uv run --locked --project tools
-   gate --full` with `SM_GATE_BASE` set to the step below. Resolve a conflict in that worktree
-   before the next step.
+   --onto <the lower step's new head> <its old head>`, then the lane's checks
+   ([lane](../lane/SKILL.md#prove-it)), with prereview against the step below. Resolve a
+   conflict in that worktree before the next step.
 6. **Report to the root** at the fixed points: a spec at LAUNCH, a step ready to land (its head,
-   its `PROOF` line, its review and its `uv run --locked --project tools volume origin/main`
-   change), and a question that crosses groups. Run `uv run --locked --project tools worktree
-   status` before each report and act on any `SILENT` or `DIRTY` row of your group.
+   its runners' lines, its review and its `uv run --locked --project tools volume
+   origin/main` change), and a question that crosses groups. Run `uv run --locked --project
+   tools worktree status` before each report and act on any `SILENT` or `DIRTY` row of your group.
 7. **Stage the landing**: the stack's lanes in order, with the landing's title and body. The root
    lands the stack as one batch, `land NAME STEP...`.
 
 ## The root's part
 
-The root exports, launches and imports the confined sessions, lands on `main` and posts the
-`local/*` statuses, rules across groups and talks to Jim. Send each of those to the root.
+The root exports, launches and imports the confined sessions, lands on `main`, rules across
+groups and talks to Jim. Send each of those to the root.
