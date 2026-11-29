@@ -510,7 +510,7 @@ impl Loaded {
 
 /// As the colours come up, the enemies run before the fade takes its step, so the beacon's
 /// colours go in first; that frame of work runs them whenever its work is done.
-pub(super) const fn brightening(doors: Doors, passing: &Passing) -> bool {
+pub(super) const fn enemies_run_before_fade(doors: Doors, passing: &Passing) -> bool {
     passing.work_done && is_brightening(doors)
 }
 

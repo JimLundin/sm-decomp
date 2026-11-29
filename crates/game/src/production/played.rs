@@ -845,7 +845,7 @@ impl State {
         let runs = if shaft_brightening {
             passing.work_begun
         } else {
-            passage::brightening(self.passage.doors, passing)
+            passage::enemies_run_before_fade(self.passage.doors, passing)
         };
         runs.then(|| {
             self.enemies(
