@@ -62,9 +62,10 @@ This round replaced code in `crates/game/src/production/played/`:
 
 - `intro_rooms.rs` `Actor::enter` built the fresh hidden actor. The model now reports only her
   creation, and `Actor::created` builds the actor from it with the owners' initializers that
-  exist: `start::fresh` at the creation's centre and pose (movement, appearance and figure),
+  exist: `start::fresh` at the creation's centre and facing (movement, appearance and figure),
   `start::new_file_health` with the creation's energy, and `weapons_projectiles::State::reset`
-  with zero fractions; the carry takes the creation's centre, pose, selection and radii.
+  with zero fractions; the carry takes the creation's centre, selection and radii, and the
+  standing pose `fresh` makes for its prior and older pose.
   `fresh` and `new_file_health` are stand-ins for samus-movement's NewlyCreated and
   samus-health's PlayStarts, also read by the new-game round (#995 item 7); the creation's
   consumers take those entries in their place.
@@ -127,12 +128,12 @@ next completed fight cut at 2,221 needs the ongoing demo and encounter turn.
 
 The local reference (`$TEMP/collab/samus-intro-entry-1002/entry_reference.py`, run with
 `reference-1002b.log` beside it, and re-run unchanged for #1091 as
-`$TEMP/collab/samus-intro-entry-1091/reference-1091.log`) has two parts. The domain part plays this spec alone: the
-file, the lend with its creation output, frames with neither input, and the return; it is
-what the vectors check. The integrated part builds her owners' fresh States from the creation
+`$TEMP/collab/samus-intro-entry-1091/reference-1091.log`) has two parts. The domain part plays this
+spec alone: the file, the lend with its creation output, frames with neither input, and the return;
+it is what the vectors check. The integrated part builds her owners' fresh States from the creation
 (the citations and the gaps) and compares them with the record at each opening cut, as the
-integrated witness above describes. The room check uses the imported room and existing
-room-turn rules with that actor; the two later cuts supply the expected output.
+integrated witness above describes. The room check uses the imported room and existing room-turn
+rules with that actor; the two later cuts supply the expected output.
 
 | Check | Agreement | Held State |
 | --- | --- | --- |
