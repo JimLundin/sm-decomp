@@ -5,7 +5,7 @@
 //! for its first 16 frames, then runs down there, one or two hundredths a frame by the rhythm,
 //! and after its 96th frame slides up and right into the screen's top right corner, where it
 //! stays. It runs on the frames whose scene runs it and stands still on every other, shown as it
-//! stands: while the station's elevator holds her, and on every step of a passage, each of
+//! stands: while the station's elevator holds her, and through a door's passage, each step of
 //! which shows it or not as the doors choose. When its time runs out it says so; what the escape
 //! does then is the scene's.
 
