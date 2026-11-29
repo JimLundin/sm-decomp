@@ -45,6 +45,11 @@ values are an input on one cut, not State here. The subtitle choice is EnglishOn
 WithJapanese. A destination is LandingSite or BackToCeres; only LandingSite can be carried. The
 random number is the random sequence's; this domain says on which cuts it advances.
 
+The flight asks for the Landing Site load only on a cut that finishes
+([screens-zebes](screens-zebes.md) `LandingSiteLoadBegins`; a stalled cut sends nothing), so
+Loading always begins with new work and the load can open. Loading without new work, where every
+cut is refused [D-loader-waits], is a state a caller can set but a run never reaches.
+
 ### SceneTakesTheCut
 - kind: Timing
 - summary: The station takes the cuts until it hands off, then the flight, then the Landing Site
