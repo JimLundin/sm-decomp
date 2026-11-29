@@ -5,6 +5,8 @@ use types::{Checked, Kind, Switch};
 /// A spec entry's id, one per entry, named as the spec names it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BehaviourId {
+    /// A newly created Samus stands at rest where and as she is made (§1.5).
+    NewlyCreated,
     /// What her sprite shows beyond her pose (§2).
     HowSheIsDrawn,
     /// How her horizontal speed builds, brakes and halts (§3).
@@ -111,7 +113,14 @@ pub struct Behaviour {
 }
 
 /// The catalogue, in spec order.
-pub const CATALOGUE: [Behaviour; 43] = [
+pub const CATALOGUE: [Behaviour; 44] = [
+    Behaviour {
+        id: BehaviourId::NewlyCreated,
+        summary: "a newly created Samus stands at rest where and as she is made, with nothing under way and nothing remembered.",
+        kind: Kind::Mechanic,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
     Behaviour {
         id: BehaviourId::HowSheIsDrawn,
         summary: "what her sprite shows beyond her pose's parts, from the items switched on.",
