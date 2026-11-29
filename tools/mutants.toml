@@ -1816,8 +1816,8 @@ name = "station-light-never-starts"
 rule = "screens-explosion/NavigationLightStarts"
 responsibility = "played"
 file = "crates/game/src/production/played/explosion.rs"
-before = "requests.push(Request::Start(content.navigation_light));"
-after = "let _ = content.navigation_light;"
+before = "SceneEvent::StartColourEffect(effect) => requests.push(Request::Start(*effect)),"
+after = "SceneEvent::StartColourEffect(_) => {}"
 case = "played chain-any-0011-DF45 239 2124"
 
 [[fault]]
@@ -1825,8 +1825,8 @@ name = "station-stalled-cut-finishes"
 rule = "screens-explosion/SceneStartsDark"
 responsibility = "explosion"
 file = "crates/game/src/production/played/explosion.rs"
-before = "Cut::Unfinished => (FrameCompletion::Stalled, 0),"
-after = "Cut::Unfinished => (FrameCompletion::Finished, 1),"
+before = "Cut::Unfinished => (FrameCompletion::Stalled, MusicBusy(false), 0),"
+after = "Cut::Unfinished => (FrameCompletion::Finished, MusicBusy(false), 1),"
 case = "explosion/dark-light-and-draws"
 
 # Guards departure's random-draw game rule (screens-explosion gaps G3) until screens-departure

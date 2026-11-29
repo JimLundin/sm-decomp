@@ -1,6 +1,6 @@
 //! The station, sprite drawings and navigation light installed after the elevator blacks out.
 
-use types::colour_effects::{ColourEffectRef, EffectContent};
+use types::colour_effects::EffectContent;
 pub use types::{Colour, Pair, Palette, explosion::*};
 
 use crate::spritemap::Spritemap;
@@ -30,6 +30,4 @@ pub struct Station {
     pub palette: Palette,
     /// The colour effects the scene starts: the navigation light.
     pub effects: EffectContent,
-    /// The colour effect reference the scene's navigation light names.
-    pub navigation_light: ColourEffectRef,
 }

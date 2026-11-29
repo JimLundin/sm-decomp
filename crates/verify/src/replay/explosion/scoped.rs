@@ -10,7 +10,7 @@ use game::production::Production;
 use game::production::played::departure::Scene;
 use game::production::played::explosion::Output;
 use oracle_record::FrameRecord;
-use screens_explosion::{BurstFrame, DrawSubject, SceneEvent};
+use screens_explosion::{BurstFrame, DrawSubject, PublishedPicture, SceneEvent};
 use types::explosion::{BackdropFrame, BurstGroup, ExplosionStage};
 
 /// The cinematic sprite slots' picture, X and Y words, and their track pointer, timer and
@@ -138,9 +138,9 @@ pub(in crate::replay) fn actual(
     };
     let mut requests = Vec::new();
     let mut drawn = Vec::new();
-    let listed = match output {
-        Some(output) => output.draws.clone(),
-        None => screens_explosion::draws(scene, &content.scene)
+    let listed = match output.map(|output| &output.picture) {
+        Some(PublishedPicture::Draws(published)) => published.clone(),
+        Some(PublishedPicture::None) | None => screens_explosion::draws(scene, &content.scene)
             .map_err(|_| data_failure(None, "station scoped draws"))?,
     };
     for event in output.map_or(&[][..], |output| &output.events) {

@@ -7,12 +7,17 @@ the domain a gap belongs to.
 ## The scene in the engine
 
 `game::production::played::explosion` runs the model. The departure holds its State as
-`Model<ScenePin>`, beside the colour effects' places as `Model<ColourEffectsPin>`, and steps a
-copy of both each cut, committing them with the cut's outputs only once every consumer accepts.
-The scene's `StopColourEffects` and `StartColourEffect` go to `world_palette_effects::play_cut`
-in the order the scene asks, then one advance for each frame the cut finished. Its draws go to
-the sprite budget as the `Capped` draws `SceneDraw::budget` gives, in the scene's order, and
-`exact::oam` writes each piece at the column and row the scene gives, or parked when it hides.
+`Model<ScenePin>`, beside the display's palette and the colour effects' State as
+`Model<ColoursPin>`, and steps a copy of both each cut, committing them with the cut's outputs only
+once every consumer accepts. Each cut gives the scene T1's completion and U1's music reply as a
+`MusicBusy` value. The scene's `StopColourEffects` and `StartColourEffect` go to
+`world_palette_effects::play_cut` in the order the scene asks, the start carrying the
+`ColourEffectRef` the scene's content names, then one advance for each frame the cut finished. The
+engine publishes the picture the step reports. On a cut whose picture is its draws, they go to the
+sprite budget as the `Capped` draws `SceneDraw::budget` gives, in the scene's order, `exact::oam`
+writes each piece at the column and row the scene gives, or parked when it hides, and the affine
+plane of the scene's pose is handed over. A cut whose picture is none holds the sprite table and the
+plane.
 The departure reads the scene's stage and dark wait for its own first dark frame and the setup.
 At the hand-off the flight receives the running light's places.
 

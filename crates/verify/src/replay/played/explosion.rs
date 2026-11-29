@@ -94,7 +94,7 @@ fn through(
     cuts: core::ops::RangeInclusive<u64>,
     shaft_context: Option<(&ProductionContent, &ProductionRules)>,
 ) -> Result<(u64, Stop), Outcome> {
-    let mut observer = explosion::Observed::default();
+    let mut station = StationWitness::default();
     let mut held = 0_u64;
     for cut in cuts {
         let current = rows.record(cut)?;
@@ -157,7 +157,7 @@ fn through(
             [&previous, &current],
             assets,
             rows,
-            &mut observer,
+            &mut station,
         )
         .and_then(|()| {
             if let Some(run) = production.departure() {
@@ -205,6 +205,14 @@ fn shaft_checkpoint(
     Ok(Some(restored))
 }
 
+/// What the station's witness carries from cut to cut: the record's observer and the plane the
+/// engine last handed over.
+#[derive(Default)]
+struct StationWitness {
+    observed: explosion::Observed,
+    plane: explosion::HeldPlane,
+}
+
 fn check_outputs(
     production: &Production,
     output: &ProductionOutputs,
@@ -212,15 +220,20 @@ fn check_outputs(
     [previous, current]: [&FrameRecord; 2],
     assets: &Content,
     rows: &mut Rows<'_>,
-    observer: &mut explosion::Observed,
+    station: &mut StationWitness,
 ) -> Result<(), Outcome> {
     if let ProductionOutputs::Blackout(output) = output {
         shaft::check(production, output, previous, current, cut)
     } else if let ProductionOutputs::Explosion(output) = output {
         compared(
             cut,
-            &observer.read(previous, current)?.fields,
-            &explosion::actual(production, Some(output), &assets.station)?,
+            &station.observed.read(previous, current)?.fields,
+            &explosion::actual(
+                production,
+                Some(output),
+                &mut station.plane,
+                &assets.station,
+            )?,
         )
     } else if let ProductionOutputs::Zebes(output) = output {
         compared(

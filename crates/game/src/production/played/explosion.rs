@@ -6,7 +6,8 @@ use canonical::{
 };
 use data::assets::explosion::Station;
 use screens_explosion::{
-    FrameCompletion, MapRegion, OriginOutsideRows, PiecePlace, SceneDraw, SceneEvent,
+    FrameCompletion, MapRegion, MusicBusy, OriginOutsideRows, PiecePlace, PublishedPicture,
+    SceneDraw, SceneEvent,
 };
 use types::Pair;
 use types::explosion::{ExplosionStage, ExplosionState};
@@ -39,19 +40,6 @@ pub enum Cut {
         /// (#1049); until T1 models it, the caller observes it.
         frames: u8,
     },
-}
-
-struct Music(Cut);
-impl screens_explosion::MusicService for Music {
-    fn music_busy(&self) -> bool {
-        matches!(
-            self.0,
-            Cut::Finished {
-                music_busy: true,
-                ..
-            }
-        )
-    }
 }
 
 /// The rules of the station's scene and of the colour effects it requests.
@@ -102,6 +90,9 @@ pub struct State {
     pub colours: Model<ColoursPin>,
 }
 
+/// The affine matrix, integer scroll and pivot of the station's plane.
+pub type AffinePlane = (screens_flight::PlaneTransform, Pair<i16>, Pair<i16>);
+
 /// Exact drawing regions published on a settled transfer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Pages {
@@ -123,10 +114,10 @@ pub enum Pages {
 pub struct Output {
     /// Ordered requests from the scene to its consumers.
     pub events: Vec<SceneEvent>,
-    /// The clean model's sprite draws, first in front.
-    pub draws: Vec<SceneDraw>,
-    /// The published affine matrix, scroll and pivot.
-    pub plane: Option<(screens_flight::PlaneTransform, Pair<i16>, Pair<i16>)>,
+    /// The cut's picture as the scene reports it: its sprite draws, first in front, or none.
+    pub picture: PublishedPicture,
+    /// The affine plane handed over with a picture; a cut without one holds the last.
+    pub plane: Option<AffinePlane>,
     /// Ordered settled writes to drawing memory.
     pub pages: Vec<Pages>,
 }
@@ -196,16 +187,18 @@ impl State {
         if self.scene.0.stage == ExplosionStage::Complete {
             return Err(Fault::ZebesFlight);
         }
-        let (completion, frames) = match cut {
-            Cut::Unfinished => (FrameCompletion::Stalled, 0),
+        let (completion, music, frames) = match cut {
+            Cut::Unfinished => (FrameCompletion::Stalled, MusicBusy(false), 0),
             Cut::Finished { frames: 0, .. } => return Err(Fault::State),
-            Cut::Finished { frames, .. } => (FrameCompletion::Finished, frames),
+            Cut::Finished { music_busy, frames } => {
+                (FrameCompletion::Finished, MusicBusy(music_busy), frames)
+            }
         };
         let mut next = self.clone();
         let report = screens_explosion::step(
             &mut next.scene.0,
             completion,
-            &Music(cut),
+            music,
             &content.scene,
             rules.scene,
         )
@@ -217,37 +210,39 @@ impl State {
             next.receive(content, event, &mut pages, &mut requests)?;
         }
         next.play_colours(content, rules.effects, &requests, frames)?;
-        if completion == FrameCompletion::Finished
-            && !matches!(next.scene.0.stage, ExplosionStage::Pending(_))
-        {
-            next.draw(content, &report.draws)?;
-        }
-        let plane = if matches!(next.scene.0.stage, ExplosionStage::Pending(_)) {
-            None
-        } else {
-            use types::flight::{Angle, Plane, Zoom, whole_pixels};
-            let pose = next.scene.0.pose;
-            let plane = Plane {
-                angle: Angle(pose.angle.0),
-                zoom: Zoom::new(pose.zoom.0).ok_or(Fault::State)?,
-                position: Pair {
-                    x: std::num::Wrapping(pose.scroll.x.0.cast_unsigned()),
-                    y: std::num::Wrapping(pose.scroll.y.0.cast_unsigned()),
-                },
-            };
-            Some((
-                screens_flight::transform(&plane),
-                whole_pixels(plane.position),
-                content.scene.pivot,
-            ))
+        let plane = match &report.picture {
+            PublishedPicture::Draws(draws) => {
+                next.draw(content, draws)?;
+                Some(next.plane(content)?)
+            }
+            PublishedPicture::None => None,
         };
         *self = next;
         Ok(Output {
             events: report.events,
-            draws: report.draws,
+            picture: report.picture,
             plane,
             pages,
         })
+    }
+
+    /// The affine plane the scene's pose describes.
+    fn plane(&self, content: &Station) -> Result<AffinePlane, Fault> {
+        use types::flight::{Angle, Plane, Zoom, whole_pixels};
+        let pose = self.scene.0.pose;
+        let plane = Plane {
+            angle: Angle(pose.angle.0),
+            zoom: Zoom::new(pose.zoom.0).ok_or(Fault::State)?,
+            position: Pair {
+                x: std::num::Wrapping(pose.scroll.x.0.cast_unsigned()),
+                y: std::num::Wrapping(pose.scroll.y.0.cast_unsigned()),
+            },
+        };
+        Ok((
+            screens_flight::transform(&plane),
+            whole_pixels(plane.position),
+            content.scene.pivot,
+        ))
     }
 
     fn receive(
@@ -269,9 +264,7 @@ impl State {
                 self.colours.0.palette = content.palette.clone();
             }
             SceneEvent::StopColourEffects => requests.push(Request::StopAll),
-            SceneEvent::StartColourEffect(effect) if effect == &content.scene.navigation_light => {
-                requests.push(Request::Start(content.navigation_light));
-            }
+            SceneEvent::StartColourEffect(effect) => requests.push(Request::Start(*effect)),
             SceneEvent::InstallMapDrawing {
                 drawing,
                 region: MapRegion::Upper,
@@ -288,7 +281,6 @@ impl State {
             SceneEvent::RequestMusic { .. } | SceneEvent::BeginZebesFlight => {}
             SceneEvent::InstallArt(_)
             | SceneEvent::ReplaceSpacePalette(_)
-            | SceneEvent::StartColourEffect(_)
             | SceneEvent::InstallMapDrawing { .. }
             | SceneEvent::StartStationFlash { .. } => return Err(Fault::Artwork),
         }
