@@ -673,6 +673,21 @@ impl Run {
             .map_err(|outcome| super::at(cut, outcome))?;
         pairs.expected.extend(expected);
         pairs.actual.extend(actual);
+        self.compare_weapons(intro, counts, record, finished, cut, &mut pairs)?;
+        Ok(pairs)
+    }
+
+    /// The battle's random number and weapons with their supplies and draws, and before the
+    /// fight her shots as she is made.
+    fn compare_weapons(
+        &self,
+        intro: &front_end::PlayingIntro,
+        counts: game::production::played::frame::Counts,
+        record: &FrameRecord,
+        finished: bool,
+        cut: u64,
+        pairs: &mut screens::Pairs,
+    ) -> Result<(), Outcome> {
         if let Some(battle) = &intro.actors.battle {
             if !finished && intro_timing(record)? != front_end::IntroTiming::Unspecified {
                 pairs.expected.push(Observation::quantity(
@@ -697,8 +712,16 @@ impl Run {
             )?;
             pairs.expected.extend(expected);
             pairs.actual.extend(actual);
+        } else if intro.actors.discovery.is_none()
+            && let Some(room) = &intro.actors.rooms
+        {
+            let (expected, actual) = self
+                .missile_observations
+                .made(record, &room.actor.shots.0)?;
+            pairs.expected.extend(expected);
+            pairs.actual.extend(actual);
         }
-        Ok(pairs)
+        Ok(())
     }
 }
 
