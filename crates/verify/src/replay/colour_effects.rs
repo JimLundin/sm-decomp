@@ -1,8 +1,9 @@
 //! Independent recorded places and palette of the original's palette effect objects.
 
 use data::assets::zebes::Zebes;
-use types::colour_effects::{ColourEffectsState, Place, RunningEffect};
-use types::zebes::ColourEffectRef;
+use oracle_record::FrameRecord;
+use types::colour_effects::{ColourEffectRef, ColourEffectsState, Place, RunningEffect};
+use types::{Colour, Palette};
 
 use super::compare::Observation;
 use super::data_failure;
@@ -106,36 +107,47 @@ fn places_of(
                 .checked_sub(definition.first_sample)
                 .filter(|offset| offset.checked_rem(definition.sample_size) == Some(0))
                 .and_then(|offset| offset.checked_div(definition.sample_size))
-                .map(usize::from)
                 .ok_or_else(|| data_failure(None, "recorded colour effect pointer"))?
         };
-        let frames_held = word(wram, TIMERS.saturating_add(slot))?
+        let frames_left = word(wram, TIMERS.saturating_add(slot))?
             .checked_sub(1)
             .ok_or_else(|| data_failure(None, "recorded colour effect timer"))?;
         places.push(Place::Running(RunningEffect {
             effect,
             samples_shown,
-            frames_held,
+            frames_left,
         }));
     }
     Ok(ColourEffectsState { places })
 }
 
-/// Each place as its effect's reference, samples shown and frames held; a free place is zeros.
+/// Each place as its effect's reference, samples shown and frames left; a free place is zeros.
+/// The model refuses a State that doesn't hold the rules' places, so they are read as they are.
 fn place_words(state: &ColourEffectsState) -> Vec<u8> {
-    let mut words = Vec::new();
-    for place in 0..usize::from(PLACES) {
-        let [effect, shown, held] = match state.places.get(place) {
-            Some(Place::Running(running)) => [
-                running.effect.0,
-                u16::try_from(running.samples_shown).unwrap_or(u16::MAX),
-                running.frames_held,
-            ],
-            Some(Place::Free) | None => [0; 3],
-        };
-        words.extend([effect, shown, held].into_iter().flat_map(u16::to_le_bytes));
+    state
+        .places
+        .iter()
+        .flat_map(|place| match place {
+            Place::Running(running) => {
+                [running.effect.0, running.samples_shown, running.frames_left]
+            }
+            Place::Free => [0; 3],
+        })
+        .flat_map(u16::to_le_bytes)
+        .collect()
+}
+
+/// A seed's CGRAM as the palette the colour effects write.
+pub(super) fn seed_palette(seed: &FrameRecord, source: &str) -> Result<Palette, Outcome> {
+    let bad = || data_failure(Some(seed.index), source);
+    let mut palette = Palette([Colour::BLACK; types::PALETTE_SLOTS]);
+    if seed.cgram.len() != palette.0.len() {
+        return Err(bad());
     }
-    words
+    for (slot, &word) in palette.0.iter_mut().zip(&seed.cgram) {
+        *slot = Colour::new(word).ok_or_else(bad)?;
+    }
+    Ok(palette)
 }
 
 fn observations(state: &ColourEffectsState, palette: Vec<u8>) -> Vec<Observation> {
@@ -161,12 +173,14 @@ pub(super) fn expected(wram: &[u8], content: &Zebes) -> Result<Vec<Observation>,
 
 /// The production flight's places and palette.
 pub(super) fn actual(state: &game::production::played::zebes::State) -> Vec<Observation> {
+    let colours = &state.colours.0;
     observations(
-        &state.effects.0,
-        state
+        &colours.effects,
+        colours
             .palette
+            .0
             .iter()
-            .flat_map(|colour| colour.0.to_le_bytes())
+            .flat_map(|colour| colour.bits().to_le_bytes())
             .collect(),
     )
 }

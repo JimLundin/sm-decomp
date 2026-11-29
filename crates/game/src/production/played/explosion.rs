@@ -14,8 +14,8 @@ use types::sprite_budget::{Draw, Placing};
 use world_palette_effects::Request;
 
 use crate::intent::{self, SpriteDraw, SpritePiece};
-use crate::state::owned::ColourEffectsPin;
-use crate::state::video::{Colour, NmiBatch, Oam};
+use crate::state::owned::ColoursPin;
+use crate::state::video::{NmiBatch, Oam};
 
 /// The complete clean scene's checkpoint representation.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -95,12 +95,11 @@ pub struct State {
     pub maximum: u16,
     /// Options selecting the flight's caption.
     pub japanese_subtitles: bool,
-    /// The display's colours, including the navigation lights.
-    pub palette: [Colour; 256],
     /// The published sprite buffer.
     pub oam: Oam,
-    /// The colour effects' complete State: the places of the running effects.
-    pub effects: Model<ColourEffectsPin>,
+    /// The display's palette, including the navigation lights, and the colour effects'
+    /// complete State, which writes it.
+    pub colours: Model<ColoursPin>,
 }
 
 /// Exact drawing regions published on a settled transfer.
@@ -145,7 +144,7 @@ pub enum Fault {
     Origin(OriginOutsideRows),
     /// The colour effects refused the cut's requests or their State.
     ColourEffect(world_palette_effects::Unsupported),
-    /// The palette holds a word that is not a colour.
+    /// The palette the station receives at the dispatch holds a word that is not a colour.
     Palette,
     /// The sprite budget can't place a drawing.
     Sprites(crate::production::sprite_budget::Refusal),
@@ -164,7 +163,6 @@ impl State {
         colours: super::zebes::Colours,
         oam: Oam,
     ) -> Self {
-        let super::zebes::Colours { palette, effects } = colours;
         Self {
             scene: Model(ExplosionState::begun()),
             finished,
@@ -172,9 +170,8 @@ impl State {
             maximum,
             destination,
             japanese_subtitles,
-            palette,
             oam,
-            effects: Model(effects),
+            colours: Model(colours),
         }
     }
 
@@ -182,17 +179,10 @@ impl State {
         if self.destination != Destination::LandingSite || self.maximum > i16::MAX.cast_unsigned() {
             return Err(Fault::State);
         }
-        // A cut with no requests and no finished frame changes nothing; the model checks the
-        // carried State whole before it would.
-        let mut effects = self.effects.0.clone();
-        let mut palette = self.clean_palette()?;
-        world_palette_effects::play_cut(
-            &mut effects,
+        world_palette_effects::check_state(
+            &self.colours.0.effects,
             &content.effects,
             world_palette_effects::Rules::REFERENCE,
-            &[],
-            0,
-            &mut palette,
         )
         .map_err(Fault::ColourEffect)
     }
@@ -276,7 +266,7 @@ impl State {
                 });
             }
             SceneEvent::ReplaceSpacePalette(id) if id == &content.scene.space_palette => {
-                self.palette = content.palette.map(Colour);
+                self.colours.0.palette = content.palette.clone();
             }
             SceneEvent::StopColourEffects => requests.push(Request::StopAll),
             SceneEvent::StartColourEffect(effect) if effect == &content.scene.navigation_light => {
@@ -314,28 +304,10 @@ impl State {
         requests: &[Request],
         frames: u8,
     ) -> Result<(), Fault> {
-        let mut palette = self.clean_palette()?;
-        world_palette_effects::play_cut(
-            &mut self.effects.0,
-            &content.effects,
-            rules,
-            requests,
-            frames,
-            &mut palette,
-        )
-        .map_err(Fault::ColourEffect)?;
-        for (slot, colour) in self.palette.iter_mut().zip(palette.0) {
-            *slot = Colour(colour.bits());
-        }
-        Ok(())
-    }
-
-    fn clean_palette(&self) -> Result<types::Palette, Fault> {
-        let mut palette = types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]);
-        for (slot, colour) in palette.0.iter_mut().zip(&self.palette) {
-            *slot = types::Colour::new(colour.0).ok_or(Fault::Palette)?;
-        }
-        Ok(palette)
+        let super::zebes::Colours { palette, effects } = &mut self.colours.0;
+        // The current palette, which each publish uploads: the colours as the frame finds them.
+        world_palette_effects::play_cut(effects, &content.effects, rules, requests, frames, palette)
+            .map_err(Fault::ColourEffect)
     }
 
     /// Encodes the scene's draws, in its order, each placed as the sprite budget answers.

@@ -263,6 +263,9 @@ fn drawn(
             &state.oam.high,
         ),
     ));
-    fields.push(words("palette", state.palette.iter().map(|s| s.0)));
+    fields.push(words(
+        "palette",
+        state.colours.0.palette.0.iter().map(|colour| colour.bits()),
+    ));
     Ok(fields)
 }

@@ -3,9 +3,9 @@
 use core::num::NonZeroU8;
 use data::assets::explosion::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, BurstGroup, BurstTrack,
-    ColourEffect, ColumnOffset, DrawingReference, ExplosionScene, MapDrawing, Pair, PictureColours,
-    PieceOffset, SampleLook, SkyContent, SpacePalette, SpriteDrawing, Station, StationFlashStyle,
-    Subpixels, TrackSample,
+    Colour, ColourEffect, ColumnOffset, DrawingReference, ExplosionScene, MapDrawing, Pair,
+    Palette, PictureColours, PieceOffset, SampleLook, SkyContent, SpacePalette, SpriteDrawing,
+    Station, StationFlashStyle, Subpixels, TrackSample,
 };
 use data::assets::zebes::EffectContent;
 use data::compression::{DecompressError, decompress};
@@ -230,13 +230,13 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Fault> {
     if sprite_tiles.len() != 0x4000 {
         return Err(Fault::Layout);
     }
-    let mut palette = [0; 256];
-    for (out, raw) in palette.iter_mut().zip(
+    let mut palette = Palette([Colour::BLACK; 256]);
+    for (out, raw) in palette.0.iter_mut().zip(
         rom.read(RomAddress::new(0x8c, 0xe5e9), 512)?
             .as_chunks::<2>()
             .0,
     ) {
-        *out = u16::from_le_bytes(*raw);
+        *out = Colour::new(u16::from_le_bytes(*raw)).ok_or(Fault::Layout)?;
     }
     let (light, navigation) = crate::zebes::navigation_light(rom).map_err(|_| Fault::Layout)?;
     Ok(Station {

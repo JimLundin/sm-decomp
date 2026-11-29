@@ -135,14 +135,14 @@ pub(in crate::replay) fn origin(
             memory: VideoMemory {
                 vram: record.vram.to_vec(),
                 oam: station.oam,
-                cgram: station.palette,
+                cgram: station.colours.0.cgram(),
             },
             committed: crate::ppu::registers(&record.ppu),
             dma: record.ppu.dma.map(crate::replay::landing_site::channel),
             batch: game::state::video::NmiBatch {
                 fixed_colour: crate::replay::landing_site::queued_colour(record)?
                     .map(game::state::video::ColourWrite),
-                cgram: station.palette,
+                cgram: station.colours.0.cgram(),
                 oam: station.oam,
                 registers: crate::ppu::registers(&record.ppu),
                 ..game::state::video::NmiBatch::default()

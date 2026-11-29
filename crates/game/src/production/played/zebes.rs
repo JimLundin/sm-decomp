@@ -6,12 +6,13 @@ use canonical::{
 };
 use data::assets::zebes::Zebes;
 use screens_zebes::{ColourEffectRequest, FrameAdvance, FrameReport, Handoff, RestoreFullEnergy};
+use serde::{Deserialize, Serialize};
 use types::colour_effects::ColourEffectsState;
 use types::zebes::{SubtitleChoice, ZebesStage, ZebesState};
 use world_palette_effects::Request;
 
 use crate::intent::SpriteDraw;
-use crate::state::owned::ColourEffectsPin;
+use crate::state::owned::ColoursPin;
 use crate::state::video::{Colour, NmiBatch, Oam};
 use types::Pair;
 use types::sprite_budget::Placing;
@@ -71,13 +72,22 @@ impl Rules {
     };
 }
 
-/// The colours the flight receives: the screen's palette and the colour effects running on it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// The screen's palette and the colour effects running on it, in the form the colour effects
+/// write; the display converts the palette to CGRAM's words as it publishes it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Colours {
     /// The published palette.
-    pub palette: [Colour; types::PALETTE_SLOTS],
+    pub palette: types::Palette,
     /// The colour effects' places.
     pub effects: ColourEffectsState,
+}
+
+impl Colours {
+    /// The palette as CGRAM's words, as the display publishes it.
+    #[must_use]
+    pub fn cgram(&self) -> [Colour; types::PALETTE_SLOTS] {
+        self.palette.0.map(|colour| Colour(colour.bits()))
+    }
 }
 
 /// Complete carried scene, colour effects, drawing and receiving owners through the hand-off.
@@ -93,13 +103,11 @@ pub struct State {
     pub health: Model<crate::production::health_tail::HealthPin>,
     /// The stored energy capacity.
     pub maximum: u16,
-    /// Current published palette.
-    pub palette: [Colour; 256],
     /// The current sprite buffer.
     pub oam: Oam,
     japanese_subtitles: bool,
-    /// The colour effects' complete State: the places of the running effects.
-    pub effects: Model<ColourEffectsPin>,
+    /// The published palette and the colour effects' complete State, which writes it.
+    pub colours: Model<ColoursPin>,
 }
 
 /// Fresh scene and consumer outputs for one cut.
@@ -135,8 +143,6 @@ pub enum Fault {
     Sprites(crate::production::sprite_budget::Refusal),
     /// The colour effects refused the cut's requests or their State.
     ColourEffect(world_palette_effects::Unsupported),
-    /// The palette holds a word that is not a colour.
-    Palette,
     /// The flight cannot start with this loading context.
     Destination(LoadDestination),
     /// The scene's references or inherited state do not match the admitted recipe.
@@ -158,17 +164,15 @@ impl State {
         subtitles: SubtitleChoice,
         destination: LoadDestination,
     ) -> Self {
-        let Colours { palette, effects } = colours;
         Self {
             scene: Model(ZebesState::pending()),
             flow: Flow::Flight(destination),
             finished,
             health: Model(health),
             maximum,
-            palette,
             oam,
             japanese_subtitles: subtitles == SubtitleChoice::WithJapanese,
-            effects: Model(effects),
+            colours: Model(colours),
         }
     }
 
@@ -187,17 +191,10 @@ impl State {
         {
             return Err(Fault::State);
         }
-        // A cut with no requests and no finished frame changes nothing; the model checks the
-        // carried State whole before it would. No request reads the rules.
-        let mut effects = self.effects.0.clone();
-        let mut palette = self.clean_palette()?;
-        world_palette_effects::play_cut(
-            &mut effects,
+        world_palette_effects::check_state(
+            &self.colours.0.effects,
             &content.effects,
             world_palette_effects::Rules::REFERENCE,
-            &[],
-            0,
-            &mut palette,
         )
         .map_err(Fault::ColourEffect)
     }
@@ -282,28 +279,17 @@ impl State {
             None => Vec::new(),
         };
         let frames = u8::from(cut == FrameAdvance::Finished);
-        let mut palette = self.clean_palette()?;
+        let Colours { palette, effects } = &mut self.colours.0;
+        // The current palette, which each publish uploads: the colours as the frame finds them.
         world_palette_effects::play_cut(
-            &mut self.effects.0,
+            effects,
             &content.effects,
             rules,
             &requests,
             frames,
-            &mut palette,
+            palette,
         )
-        .map_err(Fault::ColourEffect)?;
-        for (slot, colour) in self.palette.iter_mut().zip(palette.0) {
-            *slot = Colour(colour.bits());
-        }
-        Ok(())
-    }
-
-    fn clean_palette(&self) -> Result<types::Palette, Fault> {
-        let mut palette = types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]);
-        for (slot, colour) in palette.0.iter_mut().zip(&self.palette) {
-            *slot = types::Colour::new(colour.0).ok_or(Fault::Palette)?;
-        }
-        Ok(palette)
+        .map_err(Fault::ColourEffect)
     }
 
     fn draw(&mut self, content: &Zebes, report: &FrameReport) -> Result<(), Fault> {

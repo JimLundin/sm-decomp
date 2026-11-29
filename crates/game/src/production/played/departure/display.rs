@@ -2,7 +2,7 @@
 
 use super::{explosion, zebes};
 use crate::state::video::{
-    BgMode, Brightness, Colour, ColourMath, ColourWrite, Layer, Layers, Mode7Select, Mosaic, Oam,
+    BgMode, Brightness, ColourMath, ColourWrite, Layer, Layers, Mode7Select, Mosaic, Oam,
     Registers, Scroll, TileBases, TilemapBase, Video, Windows,
 };
 use types::zebes::FlightView;
@@ -49,8 +49,8 @@ const fn affine(registers: &mut Registers, matrix: [i16; 4], scroll: [i16; 2], p
     }
 }
 
-fn publish(video: &mut Video, palette: &[Colour; 256], oam: &Oam) {
-    video.batch.cgram = *palette;
+fn publish(video: &mut Video, colours: &zebes::Colours, oam: &Oam) {
+    video.batch.cgram = colours.cgram();
     video.batch.oam = *oam;
     video.upload_oam_and_cgram();
     video.commit_registers();
@@ -74,7 +74,7 @@ pub(super) fn station(video: &mut Video, state: &explosion::State, out: &explosi
         [scroll.x, scroll.y],
         [pivot.x, pivot.y],
     );
-    publish(video, &state.palette, &state.oam);
+    publish(video, &state.colours.0, &state.oam);
 }
 
 pub(super) fn flight(video: &mut Video, state: &zebes::State, out: &zebes::Output) {
@@ -114,5 +114,5 @@ pub(super) fn flight(video: &mut Video, state: &zebes::State, out: &zebes::Outpu
         // Setup writes the affine registers directly, even as the flat page is selected.
         video.committed.mode7 = regs.mode7;
     }
-    publish(video, &state.palette, &state.oam);
+    publish(video, &state.colours.0, &state.oam);
 }

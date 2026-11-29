@@ -245,7 +245,7 @@ fn carry_flight(
             committed: publication,
             memory: VideoMemory {
                 vram,
-                cgram: state.palette,
+                cgram: state.colours.0.cgram(),
                 oam: oam(&last)?,
             },
             dma: last.ppu.dma.map(channel),

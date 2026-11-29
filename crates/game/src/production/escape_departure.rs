@@ -99,7 +99,9 @@ impl State {
                 let Some(dispatch) = out.dispatch else {
                     return Ok(ProductionOutputs::Blackout(Box::new(out)));
                 };
-                let mut cinematic = shaft.dispatch(&dispatch);
+                let mut cinematic = shaft
+                    .dispatch(&dispatch, rules.station.effects)
+                    .map_err(|why| ProductionFault::Unsupported(Unsupported::Departure(why)))?;
                 cinematic
                     .run
                     .validate(&content.departure)
@@ -131,7 +133,18 @@ impl Cinematics {
 }
 
 impl Shaft {
-    fn dispatch(&mut self, receipt: &blackout::Dispatch) -> Cinematics {
+    /// Hands the shaft's owners to the station. The CGRAM the blackout published becomes the
+    /// palette the colour effects write.
+    fn dispatch(
+        &mut self,
+        receipt: &blackout::Dispatch,
+        effects: world_palette_effects::Rules,
+    ) -> Result<Cinematics, departure::Fault> {
+        let mut palette = types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]);
+        for (slot, word) in palette.0.iter_mut().zip(&receipt.palette) {
+            *slot = types::Colour::new(word.0)
+                .ok_or(departure::Fault::Station(explosion::Fault::Palette))?;
+        }
         let destination = match receipt.route {
             FlightRoute::ZebesFlight => explosion::Destination::LandingSite,
         };
@@ -142,11 +155,11 @@ impl Shaft {
             destination,
             receipt.japanese_subtitles,
             super::played::zebes::Colours {
-                palette: receipt.palette,
+                palette,
                 // Residual for #1015: no owner before the station runs colour effects. The
                 // setup's stop comes before the station's first advance, so these places are
                 // never read.
-                effects: types::colour_effects::ColourEffectsState::all_free(),
+                effects: types::colour_effects::ColourEffectsState::all_free(effects.places),
             },
             receipt.oam,
         );
@@ -160,13 +173,13 @@ impl Shaft {
             random: self.blackout.owners.0.random.number.0,
             work_ready: true,
         };
-        Cinematics {
+        Ok(Cinematics {
             run: departure::Run {
                 scene: departure::Scene::Station(Box::new(station)),
                 carry,
             },
             files: Model(Box::new(self.blackout.owners.0.files.clone())),
-        }
+        })
     }
 }
 

@@ -7,7 +7,7 @@ use game::production::{
     ProductionRules, ProductionSeed, Unsupported,
 };
 use game::state::owned::OwnedState;
-use game::state::video::{Colour, Oam};
+use game::state::video::Oam;
 use oracle_record::FrameRecord;
 use screens_zebes::{ColourEffectRequest, FrameAdvance};
 use types::zebes::{Brightness, FlightView, ScenePicture, StarField, SubtitleChoice, ZebesStage};
@@ -71,13 +71,7 @@ pub(super) fn seed_state(
         _ => return Err(data_failure(Some(seed.index), "flight loading context")),
     };
     let content = content(rom)?;
-    let mut palette = [Colour(0); 256];
-    if palette.len() != seed.cgram.len() {
-        return Err(data_failure(Some(seed.index), "flight initial palette"));
-    }
-    for (out, &value) in palette.iter_mut().zip(&seed.cgram) {
-        *out = Colour(value);
-    }
+    let palette = super::colour_effects::seed_palette(seed, "flight initial palette")?;
     let mut oam = Oam::default();
     let low = seed
         .oam
@@ -323,12 +317,12 @@ fn actual_outputs(state: &State, output: &Output) -> Vec<Observation> {
         fields.push(packed("pages.tiles", pages.zebes_tiles.iter().copied()));
         fields.push(packed(
             "palette.setup",
-            state.palette.iter().map(|colour| colour.0),
+            state.colours.0.palette.0.iter().map(|colour| colour.bits()),
         ));
     }
     fields.push(packed(
         "palette",
-        state.palette.iter().map(|colour| colour.0),
+        state.colours.0.palette.0.iter().map(|colour| colour.bits()),
     ));
     fields.push(bytes(
         "oam",

@@ -850,7 +850,7 @@ fn validate_pins(scope: Scope) -> Result<(), AdmissionFault> {
             use canonical::model::pin_holds;
             pin_holds::<explosion::ScenePin>()
                 .and_then(|()| pin_holds::<zebes::ScenePin>())
-                .and_then(|()| pin_holds::<crate::state::owned::ColourEffectsPin>())
+                .and_then(|()| pin_holds::<crate::state::owned::ColoursPin>())
                 .and_then(|()| pin_holds::<health_tail::HealthPin>())
                 .and_then(|()| landing_site::validate_pin())
         }
@@ -858,7 +858,7 @@ fn validate_pins(scope: Scope) -> Result<(), AdmissionFault> {
         Scope::Playback => canonical::model::pin_holds::<crate::state::owned::PlaybackPin>(),
         Scope::Discovery => canonical::model::pin_holds::<crate::state::owned::DiscoveryPin>(),
         Scope::Zebes => canonical::model::pin_holds::<zebes::ScenePin>()
-            .and_then(|()| canonical::model::pin_holds::<crate::state::owned::ColourEffectsPin>())
+            .and_then(|()| canonical::model::pin_holds::<crate::state::owned::ColoursPin>())
             .and_then(|()| canonical::model::pin_holds::<health_tail::HealthPin>()),
         Scope::Connected => {
             use canonical::model::pin_holds;
