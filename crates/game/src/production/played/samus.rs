@@ -157,13 +157,6 @@ pub struct TurnContent<'a> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GetawayPass;
 
-impl GetawayPass {
-    /// Arm the next movement turn while keeping the completed turn's reports.
-    pub const fn arm(self, movement: &mut samus_movement::Samus) {
-        movement.request_getaway();
-    }
-}
-
 /// Neighbours for a scoped Samus getaway turn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GetawayInputs {
@@ -265,8 +258,8 @@ impl State {
         }
         let (her, ()) = turned?;
         let mut moved = her.samus;
-        if let Some(pass) = getaway.pass {
-            pass.arm(&mut moved);
+        if getaway.pass.is_some() {
+            moved.request_getaway();
         }
         let outcome = her.outcome.clone().ok_or(Fault::Geometry)?;
         self.played(moved, &her, jump_button(inputs.held));

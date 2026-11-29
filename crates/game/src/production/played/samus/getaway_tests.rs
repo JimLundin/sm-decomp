@@ -62,7 +62,7 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
         view_left: Wrapping(8),
         ..NO_PASS
     };
-    GetawayPass.arm(&mut ordinary.movement.0);
+    ordinary.movement.0.request_getaway();
     ordinary
         .step_getaway(&inputs, adjusted_view, &[], turn)
         .unwrap();
@@ -192,7 +192,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
 #[test]
 fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
     let mut her = tests::state(Vec::new()).samus;
-    GetawayPass.arm(&mut her.movement.0);
+    her.movement.0.request_getaway();
     let saved = her.clone();
     let inputs = tests::inputs(button::LEFT);
     let content = tests::content();
@@ -233,7 +233,7 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
 fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
     let mut her = tests::state(Vec::new()).samus;
     her.movement.0.run.dash = fixed(Wrapping(0), 0x8000);
-    GetawayPass.arm(&mut her.movement.0);
+    her.movement.0.request_getaway();
     let inputs = tests::inputs(types::Buttons::default());
     let content = tests::content();
     let rules = tests::rules();

@@ -7,7 +7,7 @@
 //! tail rests behind him. At take-off it swings loose and can whip toward her. Once he is
 //! tangible, the moved tip can hit her. Her energy and motion read the same hit.
 
-use super::{Content, Fault, Rules, samus, station};
+use super::{Content, Fault, Rules, station};
 use crate::production::ridley;
 use boss_ceres_ridley::{
     CeresRidley, Fight, FlybyRequests, GetawayEffects, GetawayView, RidleyColours, RidleyPhase,
@@ -135,7 +135,7 @@ pub(super) fn flyby_effects(
         (enemies.flyby(), enemies.ridley.and_then(|run| run.getaway))
     {
         if requests.push.is_some() {
-            samus::GetawayPass.arm(samus);
+            samus.request_getaway();
         }
         flyby_after_moves(requests, &effects, &mut quake, palette);
     }
