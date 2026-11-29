@@ -9,9 +9,7 @@ playing or complete. The elevator owner's
 stop and three silence requests are already in flight at intake.
 The elevator, save, escape countdown and gameplay state belong to their existing
 owners. Button presses leave the scene unchanged. It replaces the engine's own opening wait,
-its start of the navigation light and its choice of sprite order and hidden pieces. It also
-replaces the engine's scene adapter's own choice of which cuts publish a picture, and its mapping
-from the scene's light to the colour effect (`production::played::explosion`).
+its start of the navigation light and its choice of sprite order and hidden pieces.
 
 T1 supplies completed scene frames. How many frames a cut takes, the setup's two
 included, is T1's. U1 receives song requests. Each cut is given U1's reply, whether music is
@@ -36,7 +34,7 @@ and outputs use imported `ExplosionScene` content.
 | Plane drawing | `Station` or `Gunship` and the imported pivot in whole pixels | StationBreaks, E2, E4 |
 | Picture age | Count of scene frames since pictures were placed, including the placement frame | SpaceDrifts, StationBursts, SceneDrawOrder |
 | Picture | The cut's published picture: its draws, or none when the cut publishes no picture and the sprite table keeps what it holds | output (E1 and the sprite budget), SceneDrawOrder |
-| Draws | `SceneDraws`, ordered list of shown drawings, first in front, each with its drawing reference, its origin in whole screen pixels, its colours reference, and its pieces in order, each at a column and row in whole pixels or hidden | output (E1 and the sprite budget) |
+| Draws | `SceneDraws`, ordered list of shown drawings, first in front, each with its drawing reference, its origin in whole screen pixels, its colours reference, and its pieces in order, each at a column and row in whole pixels or hidden. They are the picture the State describes, readable from the State on any cut. The cut's output carries them when Picture is its draws | output (E1 and the sprite budget), Picture |
 | Burst state | Each live burst's group and occurrence, signed sample age in frames, position in 65,536ths of a pixel, and current sample in presentation order | StationBursts, E1 |
 | Hold | Whole frames left, 1 through 65,535 while Holding | SpaceHolds |
 | Music busy | `MusicBusy`, a boolean given with each cut: whether a song request still waits in audio's queue after audio service on a completed WaitingForMusic frame (U1) | StationAwaitsMusic |
@@ -296,8 +294,9 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   this order. Once the table is full, the rest of the frame's pieces don't show
   [replay sprite witness].
 - A draw whose origin row is 0 through 255 → it draws as above [C-origin-top, C-origin-bottom].
-- A step whose resulting picture has a draw with its origin row outside 0 through 255 →
-  refuse the step. The State stays as it was before the step, nothing is published (no
+- A step, finished or stalled and in any stage, whose resulting State's picture has a draw
+  with its origin row outside 0 through 255 → refuse the step, whether or not the cut would
+  publish a picture. The State stays as it was before the step, nothing is published (no
   picture either), and the refusal is reported. The shipped scene never reaches such a row
-  [C-origin-refused, C-origin-below, C-origin-above].
+  [C-origin-refused, C-origin-below, C-origin-above, C-origin-stalled].
 - checked: oracle; constructed; replay sprite witness.
