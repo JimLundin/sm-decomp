@@ -5,7 +5,7 @@
 use core::num;
 
 use types::room_cell::{CellKind, Mark, ReactingBody, ReactingKind, ReactsTo, StandInWay};
-use types::{Block, Cell, Flip, Pair, Slope, SlopeFaces};
+use types::{Block, Cell, Flip, GridCell, Pair, Slope, SlopeFaces};
 
 use crate::cells::RoomCells;
 use crate::content::{DoorLeads, RoomContent, SlopeShape};
@@ -118,7 +118,10 @@ impl RoomCells {
         Some(match cell.kind {
             CellKind::Door => door(content, &cell.mark),
             CellKind::Slope => slope(content, &cell.mark),
-            CellKind::StandIn(way) => Block::StandsFor(self.stands_for(count, way, &cell.mark)),
+            CellKind::StandIn(way) => Block::StandsFor(
+                self.stands_for(count, way, &cell.mark)
+                    .and_then(|target| GridCell::new(target.x, target.y)),
+            ),
             CellKind::Air
             | CellKind::AirWithSpikes
             | CellKind::GrappleBlock
