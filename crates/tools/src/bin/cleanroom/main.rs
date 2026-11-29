@@ -18,12 +18,14 @@
 //! repository. Nothing it reads is written out unhashed.
 
 mod export;
+mod held;
 mod import;
 mod json;
 mod launch;
 mod lexicon;
 mod mirror;
 mod process;
+mod refusal;
 mod rules;
 mod run;
 mod salted;
