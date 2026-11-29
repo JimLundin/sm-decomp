@@ -20,7 +20,8 @@ Your brief names the group and its issues in order, bottom first.
 1. **Order the stack.** One lane branch per round, bottom first, each on the step below. A round
    that needs another's unlanded code sits above it.
 2. **Brief the group's lanes**: observers, the adversary's spec and round gates, integrators and
-   wording lanes, each on its step's branch, each named by role and branch.
+   wording lanes, each on its step's branch, each named by role, branch and the issue it works
+   on, which the lane passes to `worktree add --issue N` to claim it.
 3. **Ask the root** for each export, launch, import and refusal follow-up: those cross the
    barrier and stay the root's. Send the import's `refusal-brief.md` back unedited.
 4. **Rule inside the group's scope**: which step a finding belongs to, the order of steps, a
