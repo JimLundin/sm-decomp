@@ -109,6 +109,45 @@ That is the arrival's setup, as after the intro. Game mapped this file to `Chose
 which plays it as `PlayContinues` with no fade. That was a bug in game, fixed by this entry. No
 movie reaches it.
 
+### Two frames by one frame end (#1089)
+
+The menu now reads the platform's frame end as `types::FrameEnd` (0, 1 or 2 finished frames,
+each with its new presses `$8F` as it began), the title's form. In the original two frames of
+work never finish by one frame end in the menu:
+- A frame of work finishes when the main loop's wait for NMI (`$80:8338`) is acknowledged, so
+  two finish by one frame end only when two NMIs fall in one interval. The title's one case (308)
+  is the set-up enabling NMI inside the vertical blank after NMI had been off
+  ([title notes](screens-title.decode.md)), a 0-to-1 edge of `$4200` bit 7 with the vertical
+  blank's NMI flag still set.
+- No routine of game state 2 (`$82:EB9F` to `$82:F4DB`, the indexes 0 to Ch and the menu
+  objects) calls Disable NMI `$80:835D` or writes `$4200`. The four calls of Enable NMI
+  `$80:834B` (`$82:EBE7`, `$82:EE76`, `$82:EE9E`, `$82:EF32`) OR 80h into `$84` while it is
+  already set, so they make no edge. The subroutines the menu calls (`$80:8924`, `$80:894D`,
+  `$80:9049`, `$80:91A9`, `$80:B0FF`, `$81:8000` and the bank 82 drawing routines) touch neither.
+- NMI is on as the menu begins: file select's last frame of work finished by an NMI (464), and
+  `$84` reads 81h at every cut 460 to 567.
+- In `any-power-on` 465 to 567 the NMI count `$05B8` steps by exactly 1 at every cut and the
+  finished count `$05B6` by 0 (466 to 471, the load's pass) or 1. A scan of every cached row
+  finds `any-power-on` alone in game state 2 (104 cuts) and no cut there where either count
+  steps by 2.
+
+So no record reaches a two-frame end in the menu, and the vectors for it are constructed. The
+spec's rule (each frame in turn, the first whole before the second, each with its own presses;
+the sounds of both, oldest first) is the title's, applied to the menu's entries one frame at a
+time as the original's index routine would run them.
+
+A two-frame end whose first frame takes a way out: in the original the frame of work after each
+way out is no longer the menu's. After `IntroBegins`, `EscapeBegins` and `CeresBegins` (index Ch
+at forced blank sets index 4) and after `PlayContinues` (index 4 set at once by `$82:EDB1`), the
+next frame runs index 4 `$82:EEB4`, which sets the next game state, the spec's first frame of the
+following piece (568 in the movie). After `FileSelectAgain` index Bh has already set game state
+4, and after `ControlsBegin` the next frame runs index 7 `$82:F159`, the controller settings. So
+the second frame belongs to the piece that follows, and such a frame end is Unsupported in the
+menu's spec, as one after a way out is: the menu refuses it and leaves its State as it was before
+it, which is what the clean model's step does on a way-out stage (`NextPiece`, the State
+untouched). The menu reports nothing across to the piece that follows; that piece's spec states
+the frame when it is owned. File select's #1089 spec words its own case the same way.
+
 ## RAM mapping
 
 | Quantity | Source | Notes |
@@ -120,7 +159,7 @@ movie reaches it.
 | stage, load step, target | `$7E:0DE2`, `$7E:0998` | compared through their effects |
 | how the file begins (P2's `StartRoute` report, `FileBegins`) | `$7E:D914` (loading game state), read at the start-game press | 0 intro (a new file), 22h escape, 1Fh the arrival at Ceres, 5 play |
 | sounds asked for | the library 1 sound queue `$7E:0656..0665`, its end index `$7E:0646` | the entries added since the last finished cut: `CursorMoved` 37h, `Selected` 38h (37h, 38h at 488 and 519; 38h at 520 and 552) |
-| finished frames, random number (the frame owner's) | `$7E:05B6`, `$7E:05E5` | as in the title notes; no frame of work here holds across a frame end |
+| finished frames, random number (the frame owner's) | `$7E:05B6`, `$7E:05E5` | as in the title notes; no frame of work here holds across a frame end, and none finishes two by one |
 | whether the game had its work done (borrowed) | the record's cut kind | |
 
 ## Harness contract
@@ -171,3 +210,20 @@ vector, and 48 of 48 agree. `percut.py` there predicts which screen runs per cut
 `any-power-on` 272 to 567. It agrees at 296 of 296 cuts (the options menu first at 465), against
 121 for a do-nothing model. The harness compares no new field: the begin is checked through the
 screen, the load's steps and the settings, as before.
+
+For #1089 `~/scratch/collab/screens-options-1089-obs-ref/opmodel.py` plays each finished frame of
+a frame end in turn, with its own presses, and refuses a frame end whose first frame takes a way
+out, as one after a way out. It agrees with 69
+of 69 vectors (48 before, 21 new). Played on one finished frame only it agrees with 49, and fed the
+first frame's presses for both with 65. `percut.py` there runs it per cut over `any-power-on` 465
+to 567 from the hand-over at 464, fed the record's finished count and the presses latched at the
+last finished cut, and compares the record's screen (`$51`), block size, settings, cursor and
+sounds. All fields agree at 103 of 103 cuts, against 7 for a do-nothing model (the hand-over State
+frozen):
+- screen 103 of 103 (do-nothing 11);
+- block size 97 of 97 (do-nothing 37);
+- settings 97 of 97 (do-nothing 48);
+- cursor 96 of 96 (do-nothing 0);
+- sounds asked for 103 of 103 (do-nothing 99).
+
+`scanall.py` there is the scan of every cached row for a two-frame or two-NMI cut in the menu.
