@@ -418,7 +418,7 @@ pub(super) fn input_at(
                 samus_appearance::LapsLeft::WithBooster,
             ),
         },
-        ..samus_appearance::AppearanceState::INITIAL
+        ..samus_appearance::AppearanceState::initialized(super::appearance::energy(wram)?)
     };
     let ahead = samus_appearance::Ahead::of(&appearance, imported.figure, &content.appearance)
         .map_err(|_| unsupported("actual movement pose animation content"))?;

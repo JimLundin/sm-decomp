@@ -255,8 +255,8 @@ impl State {
             &rules.appearance,
             // No Health plays in this loop, so her hurt colours are outside it.
             &animation::frame_of_play(
-                super::played::animation_inputs(playing, selected, &outcome, input),
-                samus_appearance::HurtOpportunity::Absent,
+                super::played::animation_inputs(playing, selected, &outcome, input, input.energy),
+                None,
             ),
         )
         .map_err(|_| Fault::Figure)?;

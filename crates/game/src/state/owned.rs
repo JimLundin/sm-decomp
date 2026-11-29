@@ -56,7 +56,7 @@ pub struct AppearancePin;
 impl Pinned for AppearancePin {
     type State = samus_appearance::AppearanceState;
     const NAME: &'static str = "samus-appearance";
-    const SHAPE: u64 = 0xD9B6_62BE_98E9_DCD1;
+    const SHAPE: u64 = 0x07C4_121C_EE16_3729;
 }
 
 /// Complete Zebes flashback encounter State.

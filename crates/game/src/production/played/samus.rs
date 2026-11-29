@@ -14,7 +14,7 @@ use canonical::Canonical;
 use canonical::model::{Model, Pinned};
 use core::cell::Cell;
 use core::num::Wrapping;
-use samus_appearance::{Ahead, DashReport, Figure, HurtOpportunity, MissingClip, MoveEvent};
+use samus_appearance::{Ahead, DashReport, Figure, MissingClip, MoveEvent};
 use samus_movement::{
     Dashing, DrawnJumpHistory, JumpButton, JumpHeld, StandingAnimation, WallTest,
 };
@@ -103,12 +103,11 @@ pub(super) struct TurnInputs {
     pub pressed: types::Buttons,
     pub items: Set<types::Item>,
     pub parity: types::Parity,
-    pub energy: u16,
     pub liquid: samus_appearance::Liquid,
     pub sounds_waiting: samus_appearance::SoundsWaiting,
     pub activities: Set<samus_appearance::Activity>,
     pub charge: samus_appearance::Charge,
-    pub hurt: HurtOpportunity,
+    pub hurt: samus_appearance::PulseObservations,
     pub item_controls: samus_appearance::ItemControls,
     pub view_left: Px,
     pub getaway_slowdown: samus_movement::Slowdown,
@@ -122,14 +121,13 @@ impl From<&Inputs> for TurnInputs {
             pressed: inputs.pressed,
             items: inputs.items,
             parity: inputs.parity,
-            energy: inputs.energy,
             liquid: inputs.liquid,
             sounds_waiting: inputs.sounds_waiting,
             activities: inputs.activities,
             charge: inputs.charge,
-            hurt: HurtOpportunity::Observed {
-                suit: inputs.suit,
-                grapple: inputs.grapple,
+            hurt: samus_appearance::PulseObservations {
+                suit: samus_appearance::Reading::Read(inputs.suit),
+                grapple: samus_appearance::Reading::Read(inputs.grapple),
             },
             item_controls: samus_appearance::ItemControls::Skipped,
             view_left: Wrapping(0),
@@ -201,7 +199,6 @@ impl super::State {
         let world = super::ceres_doors::WithDoors::new(&self.passage.room.geometry, blocking);
         let turned = self.samus.turn(
             TurnInputs {
-                energy: self.health.0.energy.whole.get(),
                 view_left: self.camera.0.position().x.pixel(),
                 ..inputs.into()
             },
@@ -286,11 +283,10 @@ impl State {
             sprite: outcome.sprite,
         };
         let mut appearance = self.appearance.0;
-        let mut seen = turn_animation_inputs(start, after, &outcome, inputs);
         // Hurt colours read the hit's energy change before the frame's periodic loss.
-        seen.energy = between.energy;
+        let seen = turn_animation_inputs(start, after, &outcome, inputs, between.energy);
 
-        let mut frame = animation::frame_of_play(seen, inputs.hurt);
+        let mut frame = animation::frame_of_play(seen, Some(inputs.hurt));
         frame.item_controls = inputs.item_controls;
         let shown = animation::play(
             &mut appearance,
@@ -385,7 +381,12 @@ pub(super) struct Between<T> {
     /// The frame's hit, which her reaction reads.
     pub(super) hit: Option<Contact>,
     /// Her whole energy as the hit leaves it, which her appearance reads.
-    pub(super) energy: u16,
+    ///
+    /// Residual (#1064): samus-appearance has one energy input for Breathing, before the
+    /// frame's loss, and for her drawing, as the frame leaves Health; game feeds it this
+    /// energy, before the loss, for both. Latent while no scoped room drains her energy; queued
+    /// for the next round.
+    pub(super) energy: types::WholeEnergy,
 }
 
 /// Her own frame's results: her movement, its outcome, her appearance, the figure she shows, the
@@ -474,14 +475,15 @@ impl Her {
     }
 }
 
-/// What animation reads of this frame's moves.
+/// What animation reads of this frame's moves, with `energy` hers as the frame leaves Health.
 pub(in crate::production) fn animation_inputs(
     start: Figure,
     after: Figure,
     outcome: &samus_movement::Outcome,
     inputs: &Inputs,
+    energy: types::WholeEnergy,
 ) -> samus_appearance::Inputs {
-    turn_animation_inputs(start, after, outcome, inputs.into())
+    turn_animation_inputs(start, after, outcome, inputs.into(), energy)
 }
 
 fn turn_animation_inputs(
@@ -489,6 +491,7 @@ fn turn_animation_inputs(
     after: Figure,
     outcome: &samus_movement::Outcome,
     inputs: TurnInputs,
+    energy: types::WholeEnergy,
 ) -> samus_appearance::Inputs {
     let mut moves = Set::default();
     moves[MoveEvent::StandingRestart] = outcome.standing_animation == StandingAnimation::Restarts;
@@ -510,8 +513,7 @@ fn turn_animation_inputs(
         run_held: inputs.held.any(types::button::RUN),
         heading_down: outcome.heading_down,
         vertical_speed: outcome.vertical_speed_after_moves,
-        energy: inputs.energy,
-        previous_energy: inputs.energy,
+        energy,
         items: inputs.items,
         liquid: inputs.liquid,
         sounds_waiting: inputs.sounds_waiting,

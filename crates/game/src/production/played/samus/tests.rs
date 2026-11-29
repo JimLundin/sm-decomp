@@ -31,7 +31,7 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
                     hit,
                     worth: types::WholeEnergy::new(15).unwrap(),
                 }),
-                energy: 84,
+                energy: types::WholeEnergy::new(84).unwrap(),
             })
         })
         .unwrap();
@@ -52,7 +52,7 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
             Ok(Between {
                 played: (),
                 hit: None,
-                energy: 99,
+                energy: types::WholeEnergy::new(99).unwrap(),
             })
         })
         .unwrap();

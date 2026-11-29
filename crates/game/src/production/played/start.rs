@@ -53,7 +53,7 @@ impl State {
         .map_err(|_| Fault::NewGame)?;
         // Residual (#1064): game still makes her figure, the plain sprite around the pose
         // samus-movement makes; it is samus-appearance's.
-        let samus = fresh(whole(handed_on.place), handed_on.facing);
+        let samus = fresh(whole(handed_on.place), handed_on.facing, energy);
         // Residual (#995): game chooses the new game's HUD mode. The gameplay display uses
         // small tiles and keeps the HUD above the room.
         started.room.entry.view.hud = crate::state::video::BgMode::TILED;
@@ -134,9 +134,14 @@ fn whole(place: Pair<types::Px>) -> Pair<types::Fixed> {
     }
 }
 
-/// Her State as she is created at `her`, standing still facing `facing` (samus-movement
-/// `NewlyCreated`). The figure holds the standing pose she is made in, in the plain sprite.
-pub(super) fn fresh(her: types::Position, facing: types::Facing) -> samus::State {
+/// Her State as she is created at `her` with `energy`, standing still facing `facing`
+/// (samus-movement `NewlyCreated`; samus-appearance's initialization). The figure holds the
+/// standing pose she is made in, in the plain sprite.
+pub(super) fn fresh(
+    her: types::Position,
+    facing: types::Facing,
+    energy: types::WholeEnergy,
+) -> samus::State {
     let made = samus_movement::Samus::appears(her, facing);
     samus::State {
         figure: Model(samus_appearance::Figure {
@@ -146,7 +151,7 @@ pub(super) fn fresh(her: types::Position, facing: types::Facing) -> samus::State
         last_draw_jump: Model(made.last_draw),
         travelled: Model(made.travelled),
         movement: Model(made.samus),
-        appearance: Model(samus_appearance::AppearanceState::INITIAL),
+        appearance: Model(samus_appearance::AppearanceState::initialized(energy)),
     }
 }
 

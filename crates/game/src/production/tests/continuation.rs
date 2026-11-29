@@ -125,7 +125,7 @@ fn animation() -> (
             laps_left: animation::LapsLeft::WithoutBooster,
         },
         kept_action: types::Action::Spinning,
-        ..animation::AppearanceState::INITIAL
+        ..animation::AppearanceState::initialized(types::WholeEnergy::new(99).unwrap())
     };
     let production = Production::admit(
         ProductionSeed::Appearance(state),
@@ -141,8 +141,7 @@ fn animation() -> (
         run_held: false,
         heading_down: true,
         vertical_speed: Wrapping(0),
-        energy: 99,
-        previous_energy: 99,
+        energy: types::WholeEnergy::new(99).unwrap(),
         items: types::Set::default(),
         liquid: animation::Liquid::NONE,
         sounds_waiting: animation::SoundsWaiting::new(0).unwrap(),
@@ -157,7 +156,6 @@ fn animation() -> (
         parts,
         item_controls: animation::ItemControls::Skipped,
         palette: animation::PaletteOpportunity::Absent,
-        hurt: animation::HurtOpportunity::Absent,
     };
     (production, content, rules, frame)
 }

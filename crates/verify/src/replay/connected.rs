@@ -189,7 +189,7 @@ fn step(
         pressed: borrowed.pressed,
         items: borrowed.items,
         parity: borrowed.parity,
-        energy: word(animation, 0x09c2)?,
+        energy: appearance::energy(animation)?,
         liquid: samus_appearance::Liquid::NONE,
         sounds_waiting: appearance::sounds_waiting(animation)?,
         activities,
@@ -231,7 +231,7 @@ pub(super) fn held_inputs(
     camera: CameraInputs,
 ) -> Result<connected::inputs::Inputs, Outcome> {
     Ok(AppearanceInputs::seed(seed)?.inputs(
-        word(seed, 0x09c2)?,
+        appearance::energy(seed)?,
         items,
         activities,
         geometry,
@@ -262,7 +262,7 @@ impl AppearanceInputs {
 
     pub(super) fn inputs(
         self,
-        energy: u16,
+        energy: types::WholeEnergy,
         items: types::Set<types::Item>,
         activities: types::Set<samus_appearance::Activity>,
         geometry: game::production::world::MovementWorld,

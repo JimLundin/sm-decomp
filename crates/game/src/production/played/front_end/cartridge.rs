@@ -241,7 +241,7 @@ pub trait Platform {
     /// The audio sender's count seen by a room actor.
     fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting;
     /// The suit selection and grapple activity a room actor's hurt colours read, as observed.
-    fn hurt(&self) -> Option<samus_appearance::HurtOpportunity>;
+    fn hurt(&self) -> Option<samus_appearance::PulseObservations>;
     /// The initial random word at title entry.
     fn settled_random(&self) -> RandomSequence;
     /// Whether an intro track waits to load.
@@ -274,7 +274,7 @@ impl<P: Platform> Answers for LiveAnswers<'_, P> {
     fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting {
         self.platform.sounds_waiting()
     }
-    fn hurt(&self) -> Option<samus_appearance::HurtOpportunity> {
+    fn hurt(&self) -> Option<samus_appearance::PulseObservations> {
         self.platform.hurt()
     }
     fn settled_random(&self) -> RandomSequence {

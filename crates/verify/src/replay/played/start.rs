@@ -102,7 +102,7 @@ pub(super) fn admit(
     )
     .map_err(|_| bad())?;
     let inputs = carried.appearance.inputs(
-        carried.health.energy.whole.get(),
+        carried.health.energy.whole,
         progress.inventory.items_switched_on,
         types::Set::default(),
         state.passage.room.geometry.clone(),

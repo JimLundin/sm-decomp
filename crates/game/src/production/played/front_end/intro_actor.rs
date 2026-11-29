@@ -10,7 +10,7 @@ use super::intro_cannon::{Cannon, VIEW};
 /// platform has no observation.
 pub(super) type ActorReplies = (
     samus_appearance::SoundsWaiting,
-    Option<samus_appearance::HurtOpportunity>,
+    Option<samus_appearance::PulseObservations>,
 );
 
 /// Her motion in the intro's rooms: the scoped content and rules, the `items` she has on loan,
