@@ -70,7 +70,7 @@ pub struct Inputs {
     /// Current semantic frame parity.
     pub parity: Parity,
     /// Current pre-Animation energy; health is unselected.
-    pub energy: u16,
+    pub energy: types::WholeEnergy,
     /// Borrowed current liquid/slowdown inputs.
     pub liquid: samus_appearance::Liquid,
     /// Actual borrowed destination occupancy; no live Sender is invented.

@@ -131,7 +131,7 @@ pub(super) struct Borrowed {
     settled_random: RandomSequence,
     track: TrackReply,
     waiting: samus_appearance::SoundsWaiting,
-    hurt: Option<samus_appearance::HurtOpportunity>,
+    hurt: Option<samus_appearance::PulseObservations>,
     timing: game::production::played::front_end::IntroTiming,
 }
 
@@ -163,7 +163,7 @@ impl Platform for Borrowed {
     fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting {
         self.waiting
     }
-    fn hurt(&self) -> Option<samus_appearance::HurtOpportunity> {
+    fn hurt(&self) -> Option<samus_appearance::PulseObservations> {
         self.hurt
     }
     fn settled_random(&self) -> RandomSequence {

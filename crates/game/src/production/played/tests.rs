@@ -54,7 +54,9 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             last_draw_jump: Model(samus_movement::JumpButton::Up),
             travelled: Model(samus_movement::TravelledDistances::default()),
             movement: Model(fixtures::samus()),
-            appearance: Model(samus_appearance::AppearanceState::INITIAL),
+            appearance: Model(samus_appearance::AppearanceState::initialized(
+                types::WholeEnergy::new(99).unwrap(),
+            )),
             figure: Model(figure()),
         },
         camera: Model(world_camera::Camera::initialise(
@@ -141,7 +143,7 @@ pub(super) fn inputs(held: types::Buttons) -> Inputs {
         pressed: held,
         items: Set::default(),
         parity: types::Parity::Even,
-        energy: 99,
+        energy: types::WholeEnergy::new(99).unwrap(),
         liquid: samus_appearance::Liquid::NONE,
         sounds_waiting: samus_appearance::SoundsWaiting::new(0).unwrap(),
         activities: Set::default(),

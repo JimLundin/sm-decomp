@@ -4,8 +4,9 @@ use data::assets::art::Palette;
 use data::assets::samus::palettes::SamusPalettes;
 use enum_map::enum_map;
 use samus_appearance::{
-    AppearanceState, Clip, Figure, Frame, FrameOutputs, FramePart, HurtOpportunity, Inputs,
-    ItemControls, MissingClip, Paces, PaletteOpportunity, PulseColours, Rules, Suit,
+    AppearanceState, Clip, Figure, Frame, FrameOutputs, FramePart, Inputs, ItemControls,
+    MissingClip, Paces, PaletteObservations, PaletteOpportunity, PulseColours, PulseObservations,
+    Reading, Rules, Suit,
 };
 use types::{RowColours, Set};
 
@@ -118,13 +119,16 @@ const PLAYED: [FramePart; 3] = [
     FramePart::Drawing,
 ];
 
-/// A frame of play that brings each of `inputs`' facts once, with `hurt` its hurt colours.
+/// A frame of play that brings each of `inputs`' facts once, with `hurt` the suit selection
+/// and grapple activity her hurt colours' pulse reads, or none where the loop has no pulse.
 ///
-/// Her item controls and the palette opportunity have no producer in these loops: the frame
-/// reports the controls skipped and no palette opportunity, so the cannon delay and the colour
-/// sequences carry in her State as they came.
+/// Her item controls have no producer in these loops: the frame reports them skipped, so the
+/// cannon delay carries in her State as it came. Her hurt colours' pulse runs at the frame's
+/// palette opportunity; the room colours, liquid levels and colour effects the ordinary dry
+/// colours read have no producer and are unreadable, so her colour sequences carry as they
+/// came.
 #[must_use]
-pub(super) fn frame_of_play(inputs: Inputs, hurt: HurtOpportunity) -> Frame {
+pub(super) fn frame_of_play(inputs: Inputs, hurt: Option<PulseObservations>) -> Frame {
     let mut parts = Set::default();
     for part in PLAYED {
         parts[part] = true;
@@ -133,8 +137,14 @@ pub(super) fn frame_of_play(inputs: Inputs, hurt: HurtOpportunity) -> Frame {
         inputs,
         parts,
         item_controls: ItemControls::Skipped,
-        palette: PaletteOpportunity::Absent,
-        hurt,
+        palette: hurt.map_or(PaletteOpportunity::Absent, |pulse| {
+            PaletteOpportunity::Observed(PaletteObservations {
+                pulse,
+                room_colours: Reading::Unreadable,
+                levels: Reading::Unreadable,
+                effects: Reading::Unreadable,
+            })
+        }),
     }
 }
 

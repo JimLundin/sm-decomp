@@ -11,7 +11,7 @@ use core::cell::Cell as Flag;
 use data::assets::intro::{IntroRoom, RoomCells};
 use data::level::slope::Slopes;
 use interface_hud::{Ammo, SelectableItem, Selection};
-use samus_appearance::{Figure, Instruction, Playhead, Step};
+use samus_appearance::Figure;
 use types::intro_rooms::{self, CollisionGrid, IntroActor, IntroRoomContent, RoomStart};
 use types::save_files::SelectedWeapon;
 use types::{Buttons, Pair, Parity, Pose, Position, Px, World};
@@ -149,25 +149,35 @@ impl Actor {
         Ok(())
     }
 
+    /// A placement standing her still facing left: her clip as samus-appearance's
+    /// `PlacedStandingLeft` gives it, against her last remembered pose.
+    ///
+    /// Residual: the pose history's shift is samus-intro-turns' (#1003) and the movement
+    /// writes samus-movement's (#1062).
     pub(super) fn stand_left(
         &mut self,
         appearance: &super::AppearanceContent,
     ) -> Result<(), Fault> {
-        let figure = Figure {
+        let placed = Figure {
             pose: STANDING_LEFT,
             sprite: types::Sprite::Plain,
         };
-        if self.carry.0.prior_pose != STANDING_LEFT {
-            let Some(Instruction::Show(hold)) =
-                appearance.get(figure).and_then(|clip| clip.at(Step::FIRST))
-            else {
-                return Err(Fault::Samus(super::Fault::Clip(figure)));
-            };
-            self.samus.appearance.0.animation.playhead = Playhead {
-                step: Step::FIRST,
-                time_left: hold.frames(),
-            };
-        }
+        let figure = self
+            .samus
+            .appearance
+            .0
+            .place_standing(
+                Some(samus_appearance::StandingPlacement {
+                    figure: placed,
+                    remembered: self.carry.0.prior_pose,
+                    start_slowdown: samus_appearance::Slowdown::NONE,
+                }),
+                self.samus.figure.0,
+                appearance,
+            )
+            .map_err(|samus_appearance::MissingClip(figure)| {
+                Fault::Samus(super::Fault::Clip(figure))
+            })?;
         self.carry.0.older_pose = self.carry.0.prior_pose;
         self.carry.0.prior_pose = figure.pose;
         let body = &mut self.samus.movement.0;
@@ -180,21 +190,23 @@ impl Actor {
 
     /// Her owners' fresh States, made from the creation samus-intro-entry reports.
     ///
-    /// Her shots are weapons-projectiles' State as she is made.
+    /// Her shots are weapons-projectiles' State as she is made, and her appearance
+    /// samus-appearance's initialization with her energy.
     ///
-    /// Residual (#1064): samus-intro-turns and samus-appearance state no entry for a newly
-    /// created Samus yet, so the carry takes the creation's centre, selection and radii, and the
+    /// Residual (#1064): samus-intro-turns states no entry for a newly created Samus yet, so the
+    /// carry takes the creation's centre, selection and radii, and the
     /// standing pose she is made in for both its pose mirrors.
     ///
     /// # Errors
     /// The creation's energy or selection cannot enter play.
     pub fn created(creation: &samus_intro_entry::Creation) -> Result<Self, Fault> {
         use samus_intro_entry::Creation;
-        let samus = super::start::fresh(Creation::CENTRE, Creation::FACING);
+        let health = super::start::new_file_health(creation.energy).map_err(Fault::Samus)?;
+        let samus = super::start::fresh(Creation::CENTRE, Creation::FACING, health.energy.whole);
         let standing = samus.movement.0.pose;
         Ok(Self {
             samus,
-            health: Model(super::start::new_file_health(creation.energy).map_err(Fault::Samus)?),
+            health: Model(health),
             shots: Model(Box::new(weapons_projectiles::State::newly_created())),
             carry: Model(ActorCarry {
                 selection: selection(Creation::SELECTION).ok_or(Fault::Selection)?,
@@ -410,7 +422,7 @@ impl State {
         };
         let mut activities = types::Set::default();
         activities[samus_appearance::Activity::Cinematic] = true;
-        let energy = actor.health.0.energy.whole.get();
+        let energy = actor.health.0.energy.whole;
         let selected = match actor.carry.0.selection.item() {
             Some(SelectableItem::Ammo(Ammo::Missiles)) => samus_appearance::SelectedItem::Missiles,
             None => samus_appearance::SelectedItem::None,
@@ -425,7 +437,6 @@ impl State {
                     parity,
                     activities,
                     items: motion.items,
-                    energy,
                     liquid: samus_appearance::Liquid::NONE,
                     sounds_waiting: motion.sounds_waiting,
                     charge: motion.charge,
@@ -503,7 +514,7 @@ pub struct Motion<'a> {
     /// Current charge read by appearance.
     pub charge: samus_appearance::Charge,
     /// The suit selection and grapple activity her hurt colours read, as observed.
-    pub hurt: samus_appearance::HurtOpportunity,
+    pub hurt: samus_appearance::PulseObservations,
 }
 
 /// Outputs from the ordinary movement and appearance owners.
@@ -606,7 +617,7 @@ pub struct Opportunity {
     /// Current weapon charge.
     pub charge: samus_appearance::Charge,
     /// The suit selection and grapple activity her hurt colours read, as observed.
-    pub hurt: samus_appearance::HurtOpportunity,
+    pub hurt: samus_appearance::PulseObservations,
 }
 
 pub(crate) fn validate_pins() -> Result<(), canonical::model::Unpinned> {

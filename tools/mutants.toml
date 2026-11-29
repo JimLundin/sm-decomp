@@ -503,12 +503,13 @@ after = '''let outcome = {
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
-name = "played-hurt-previous-energy-higher"
+name = "played-start-kept-energy-one-below"
+rule = "samus-appearance/HurtColours"
 responsibility = "played"
-file = "crates/game/src/production/played/samus.rs"
-before = "energy: self.health.0.energy.whole.get(),"
-after = "energy: self.health.0.energy.whole.get().wrapping_add(1),"
-case = "played chain-any-0003-DFD7 0 41"
+file = "crates/game/src/production/played/start.rs"
+before = "let samus = fresh(whole(handed_on.place), handed_on.facing, energy);"
+after = "let samus = fresh(whole(handed_on.place), handed_on.facing, types::WholeEnergy::new(energy.get().wrapping_sub(1)).unwrap_or(energy));"
+case = "played any-power-on 0 15197"
 
 [[fault]]
 name = "played-tail-hit-not-reacted"
@@ -1487,13 +1488,11 @@ after = '''                .map(|mut offer| {
 case = "played any-power-on 0 2614"
 
 [[fault]]
-name = "played-intro-standing-handoff-restarts-matching-clip"
+name = "played-intro-standing-forgets-her-last-pose"
 responsibility = "played"
 file = "crates/game/src/production/played/intro_rooms.rs"
-before = '''        if self.carry.0.prior_pose != STANDING_LEFT {
-            let Some(Instruction::Show(hold)) ='''
-after = '''        {
-            let Some(Instruction::Show(hold)) ='''
+before = "remembered: self.carry.0.prior_pose,"
+after = "remembered: Pose { facing: types::Facing::Right, ..STANDING_LEFT },"
 case = "played any-power-on 0 2866"
 
 [[fault]]
@@ -1961,8 +1960,8 @@ name = "played-new-game-start-facing-lost"
 rule = "screens-arrival/ANewGameBegins"
 responsibility = "played"
 file = "crates/game/src/production/played/start.rs"
-before = "let samus = fresh(whole(handed_on.place), handed_on.facing);"
-after = "let samus = fresh(whole(handed_on.place), types::Facing::Left);"
+before = "let samus = fresh(whole(handed_on.place), handed_on.facing, energy);"
+after = "let samus = fresh(whole(handed_on.place), types::Facing::Left, energy);"
 case = "played any-ceres-arrival 0 222"
 
 [[fault]]

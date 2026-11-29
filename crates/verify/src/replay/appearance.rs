@@ -9,11 +9,11 @@ use game::production::{AppearanceContent, FigureClip};
 use game::samus_appearance_bridge::{Clips, Imported};
 use samus_appearance::{
     Activity, Animation, AppearanceState, CannonDelay, Charge, ChargeGlowPosition, ColourSequences,
-    Dash, Frame, FramePart, Frames, GrappleActivity, HurtCount, HurtOpportunity, Inputs,
-    ItemControls, Laps, LapsLeft, Liquid, MoveEvent, PaletteOpportunity, Playhead, Suit,
+    Dash, Frame, FramePart, Frames, GrappleActivity, HurtCount, Inputs, ItemControls, Laps,
+    LapsLeft, Liquid, MoveEvent, PaletteOpportunity, Playhead, PulseObservations, Reading, Suit,
     VisorDelay, VisorStep,
 };
-use types::{Action, BoostStage, Item, Set};
+use types::{Action, BoostStage, Item, Set, WholeEnergy};
 
 pub struct Content {
     pub appearance: AppearanceContent,
@@ -231,6 +231,7 @@ fn whole(wram: &[u8], content: &Content, imported: &Imported) -> Result<Appearan
         cannon,
         colours,
         hurt_count: hurt_count(wram)?,
+        drawn_energy: drawn_energy(wram)?,
         dust: None,
     })
 }
@@ -241,6 +242,22 @@ pub(super) fn hurt_count(wram: &[u8]) -> Result<HurtCount, Outcome> {
         .ok()
         .and_then(HurtCount::new)
         .ok_or_else(|| data_failure(None, "observed hurt count"))
+}
+
+/// Her energy (`09C2`), whole.
+pub(super) fn energy(wram: &[u8]) -> Result<WholeEnergy, Outcome> {
+    WholeEnergy::new(word(wram, 0x09c2)?).ok_or_else(|| data_failure(None, "observed energy"))
+}
+
+/// The energy her drawing keeps (`0A12`), which her normal drawing sets to her energy.
+pub(super) fn drawn_energy(wram: &[u8]) -> Result<WholeEnergy, Outcome> {
+    WholeEnergy::new(word(wram, 0x0a12)?)
+        .ok_or_else(|| data_failure(None, "observed energy her drawing keeps"))
+}
+
+/// The energy her drawing keeps as a compared field.
+pub(super) fn drawn_energy_observation(energy: WholeEnergy) -> Observation {
+    Observation::quantity("appearance.drawn-energy", i64::from(energy.get()))
 }
 
 /// Her hurt count as a compared field.
@@ -343,9 +360,7 @@ pub fn input(prior: &[u8], content: &Content) -> Result<Frame, Outcome> {
         // These movement/liquid quantities are consequently unread under the bound.
         heading_down: false,
         vertical_speed: types::ZERO,
-        energy: word(prior, 0x09c2)?,
-        // Her hurt colours are outside the case, which reads no fall.
-        previous_energy: word(prior, 0x09c2)?,
+        energy: energy(prior)?,
         items,
         // The step slowdown is observed zero at both cuts; the start slowdown and
         // submerged are unread.
@@ -368,7 +383,6 @@ pub fn input(prior: &[u8], content: &Content) -> Result<Frame, Outcome> {
         parts,
         item_controls: ItemControls::Skipped,
         palette: PaletteOpportunity::Absent,
-        hurt: HurtOpportunity::Absent,
     })
 }
 
@@ -398,10 +412,14 @@ pub(super) fn suit_and_grapple(wram: &[u8]) -> Result<(Suit, GrappleActivity), O
     Ok((Suit::Power, GrappleActivity::Dormant))
 }
 
-/// Her hurt colours' opportunity with the suit and grapple `wram` holds ([`suit_and_grapple`]).
-pub(super) fn hurt(wram: &[u8]) -> Result<HurtOpportunity, Outcome> {
+/// The suit selection and grapple activity her hurt colours' pulse reads, as `wram` holds them
+/// ([`suit_and_grapple`]).
+pub(super) fn hurt(wram: &[u8]) -> Result<PulseObservations, Outcome> {
     let (suit, grapple) = suit_and_grapple(wram)?;
-    Ok(HurtOpportunity::Observed { suit, grapple })
+    Ok(PulseObservations {
+        suit: Reading::Read(suit),
+        grapple: Reading::Read(grapple),
+    })
 }
 
 /// The room's air as `wram` holds it: dry with neither a water nor a lava surface (`195E` and

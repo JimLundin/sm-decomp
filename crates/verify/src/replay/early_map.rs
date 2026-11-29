@@ -187,7 +187,8 @@ impl Opportunity {
             pressed: Buttons(self.pressed),
             items,
             parity: self.parity,
-            energy: self.energy,
+            energy: types::WholeEnergy::new(self.energy)
+                .ok_or_else(|| data_failure(Some(cut), "early Map energy"))?,
             liquid: samus_appearance::Liquid::NONE,
             sounds_waiting: samus_appearance::SoundsWaiting::new(self.sounds_waiting)
                 .ok_or_else(|| data_failure(Some(cut), "early Map queue occupancy"))?,

@@ -19,7 +19,11 @@ impl super::State {
     /// The whole energy the frame's hit leaves her, before the frame's loss: what her hurt
     /// colours compare with the energy the frame starts with. Health's own frame tells it with
     /// no loss pending.
-    pub(super) const fn energy_the_hit_leaves(&self, hit: Option<Contact>, rules: &Rules) -> u16 {
+    pub(super) const fn energy_the_hit_leaves(
+        &self,
+        hit: Option<Contact>,
+        rules: &Rules,
+    ) -> types::WholeEnergy {
         samus_health::State {
             pending_loss: samus_health::EnergyLoss::ZERO,
             ..self.health.0
@@ -28,7 +32,6 @@ impl super::State {
         .state
         .energy
         .whole
-        .get()
     }
 }
 

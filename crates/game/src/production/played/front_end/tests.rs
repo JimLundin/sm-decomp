@@ -35,7 +35,7 @@ impl Answers for Begins {
     fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting {
         NewGame.sounds_waiting()
     }
-    fn hurt(&self) -> Option<samus_appearance::HurtOpportunity> {
+    fn hurt(&self) -> Option<samus_appearance::PulseObservations> {
         NewGame.hurt()
     }
     fn settled_random(&self) -> RandomSequence {
@@ -101,10 +101,10 @@ impl Answers for NewGame {
     fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting {
         samus_appearance::SoundsWaiting::new(0).unwrap()
     }
-    fn hurt(&self) -> Option<samus_appearance::HurtOpportunity> {
-        Some(samus_appearance::HurtOpportunity::Observed {
-            suit: samus_appearance::Suit::Power,
-            grapple: samus_appearance::GrappleActivity::Dormant,
+    fn hurt(&self) -> Option<samus_appearance::PulseObservations> {
+        Some(samus_appearance::PulseObservations {
+            suit: samus_appearance::Reading::Read(samus_appearance::Suit::Power),
+            grapple: samus_appearance::Reading::Read(samus_appearance::GrappleActivity::Dormant),
         })
     }
     fn settled_random(&self) -> RandomSequence {
@@ -639,7 +639,7 @@ impl super::Platform for NewGame {
     fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting {
         Answers::sounds_waiting(self)
     }
-    fn hurt(&self) -> Option<samus_appearance::HurtOpportunity> {
+    fn hurt(&self) -> Option<samus_appearance::PulseObservations> {
         Answers::hurt(self)
     }
     fn settled_random(&self) -> RandomSequence {

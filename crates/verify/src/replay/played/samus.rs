@@ -95,6 +95,9 @@ pub(super) fn expected(
     let (state, playing) = appearance::animation_owner(wram, content)?;
     fields.extend(appearance::initial(state, content));
     fields.push(appearance::hurt_observation(appearance::hurt_count(wram)?));
+    fields.push(appearance::drawn_energy_observation(
+        appearance::drawn_energy(wram)?,
+    ));
     fields.push(connected::playing_observation(playing));
     Ok(fields)
 }
@@ -113,6 +116,9 @@ pub(super) fn actual(
     ]);
     fields.extend(appearance::actual(&state.appearance.0, content));
     fields.push(appearance::hurt_observation(state.appearance.0.hurt_count));
+    fields.push(appearance::drawn_energy_observation(
+        state.appearance.0.drawn_energy,
+    ));
     fields.push(connected::playing_observation(state.figure.0));
     fields
 }
