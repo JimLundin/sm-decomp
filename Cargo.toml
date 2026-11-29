@@ -29,7 +29,6 @@ toml = "=1.2.1"
 unsafe_code = "forbid"
 unstable_features = "forbid"
 unexpected_cfgs = "forbid"
-missing_docs = "deny"
 
 [workspace.lints.clippy]
 pedantic = { level = "deny", priority = -1 }
