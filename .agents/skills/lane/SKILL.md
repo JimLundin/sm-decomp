@@ -11,13 +11,25 @@ for startup reading. Engineering tasks do not load the round procedure unless th
 
 ## Set up
 
-1. `git fetch -q origin && uv run --locked --project tools worktree add <branch> <path> <base>`,
-   with the base your brief names. It hard-links the build state of the seed, one worktree at
-   `$TEMP/sm-seed` built at main, so your first build compiles only what your base changes since
-   the seed, and your `target/` costs disk only for what you rebuild. Without a seed it says so
-   and your first build is cold. It dates your tracked files 2000-01-01; that is how unchanged
-   ones stay built.
-2. Done when `git log -1` shows your base and `git status` is clean.
+1. Make the worktree with the base and the issue your brief names, one `--issue` per issue the
+   lane works on:
+
+   ```sh
+   git fetch -q origin
+   uv run --locked --project tools worktree add <branch> <path> <base> --issue N
+   ```
+
+   It claims each issue: it assigns the issue to you and sets it In progress on the board
+   ([PROCESS](../../../docs/cleanroom/PROCESS.md#work-items)). A line `CLAIM FAILED` names the
+   issue and the commands to claim it by hand; run them, then carry on in the worktree it made. A
+   landing or other lane no issue owns passes `--no-issue` instead.
+
+   It hard-links the build state of the seed, one worktree at `$TEMP/sm-seed` built at main, so
+   your first build compiles only what your base changes since the seed, and your `target/` costs
+   disk only for what you rebuild. Without a seed it says so and your first build is cold. It
+   dates your tracked files 2000-01-01; that is how unchanged ones stay built.
+2. Done when `git log -1` shows your base, `git status` is clean and `worktree status` shows your
+   branch with its issues.
 
 ## Your role
 
@@ -89,7 +101,8 @@ under the commit rules above.
   landing removes a lane's worktree and branches once all its commits are on `main`. Never run `git
   stash` or change the shared git config.
 - Kill only processes you started, by PID. Delete your own build outputs.
-- The root alone uploads to ci-data and posts to issues.
+- The root alone uploads to ci-data and posts to issues. Claiming the issue you work on is the
+  one exception, and `worktree add --issue` does it.
 - `gh` can hang: wrap a short `gh` query in `timeout 120`.
 - Don't block on long work. Run builds, the runners, replays and `gh run watch` in the background
   (the shell tool's background mode): the harness notifies you when the command exits. For "wait

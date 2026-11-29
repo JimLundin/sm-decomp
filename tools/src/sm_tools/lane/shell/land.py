@@ -27,11 +27,10 @@ from sm_tools.lane.core.land import (
     proving,
     worktrees,
 )
+from sm_tools.lane.core.worktree import GH_SECONDS
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.lane.shell.worktree import add, identity, seed_dir, standards
 from sm_tools.shell.process import git as run_git
-
-GH_SECONDS = 120
 
 
 @dataclass(frozen=True, slots=True)

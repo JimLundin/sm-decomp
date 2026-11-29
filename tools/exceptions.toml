@@ -156,27 +156,27 @@ reason = "reads TEMP, the scratch folder the lane tools share"
 [[exception]]
 path = "src/sm_tools/lane/shell/worktree.py"
 rule = "banned-api"
-reason = "the worktree shell reads argv and the environment, links or copies the seed's build, fetches the pinned standards and runs the Rust runner and cargo for the seed"
+reason = "the worktree shell reads argv and the environment, links or copies the seed's build, fetches the pinned standards, runs the Rust runner and cargo for the seed and gh to claim a lane's issues"
 
 [[exception]]
 path = "src/sm_tools/lane/shell/worktree.py"
 rule = "print"
-reason = "the worktree shell prints how a lane took the seed's build"
+reason = "the worktree shell prints how a lane took the seed's build and each claim of its issues"
 
 [[exception]]
 path = "src/sm_tools/lane/shell/worktree.py"
 rule = "suspicious-subprocess-import"
-reason = "runs the Rust runner, cargo and du with fixed arguments to build the seed"
+reason = "runs the Rust runner, cargo and du with fixed arguments to build the seed, and gh with fixed arguments and an issue number to claim it"
 
 [[exception]]
 path = "src/sm_tools/lane/shell/worktree.py"
 rule = "subprocess-without-shell-equals-true"
-reason = "runs the Rust runner, cargo and du with fixed arguments to build the seed"
+reason = "runs the Rust runner, cargo and du with fixed arguments to build the seed, and gh with fixed arguments and an issue number to claim it"
 
 [[exception]]
 path = "src/sm_tools/lane/shell/worktree.py"
 rule = "start-process-with-partial-path"
-reason = "runs uv, cargo and du by name from PATH, as the owner's shell does"
+reason = "runs uv, cargo, du and gh by name from PATH, as the owner's shell does"
 
 [[exception]]
 path = "src/sm_tools/faults/shell/check_mutants.py"

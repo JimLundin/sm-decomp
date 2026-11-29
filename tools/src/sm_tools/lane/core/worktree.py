@@ -3,7 +3,8 @@ lazy from collections.abc import Sequence
 
 from ordered import FrozenList
 
-USAGE = """usage: worktree add <branch> <path> <base> | seed | status | prune [--dry-run]
+USAGE = """usage: worktree add <branch> <path> <base> (--issue N... | --no-issue) | seed | status
+       | prune [--dry-run]
 
 add: a lane worktree on a new branch, its target/ taking the build of the seed, one worktree at
 $SM_SEED_DIR (default $TEMP/sm-seed) built at main the way lanes build. The build is hard-linked
@@ -12,6 +13,10 @@ are copied. The lane's tracked files are dated 2000-01-01 and those that differ 
 commit are touched, so only what they feed rebuilds. When a build configuration file differs, such
 as a Cargo.toml, Cargo.lock or build.rs, every tracked file is touched, as mtimes restore does.
 It names the checkout of the standards its pin names, fetched under $TEMP/sm-standards.
+It claims the issue each --issue names, one per issue the lane works on: it assigns the issue to
+the gh account (@me) and sets its Status on the sm-decomp board to In progress. A gh failure or
+timeout prints CLAIM FAILED with the issue and how to claim it by hand, and the lane keeps its
+worktree. --no-issue starts a lane no issue owns, such as a landing.
 
 seed: builds the one seed at origin/main with the Rust checks a lane runs (the root, off-hours).
 
@@ -25,9 +30,9 @@ each one's author, date and subject is on origin/main, the test the landing uses
 already picked, so a commit the root fixed at landing counts. A detached head has landed when it
 is on origin/main.
 
-status: one row per lane worktree: its branch, its last activity (its head commit's time or the
-newest uncommitted file it holds) and its marks. A lane that has not
-landed and is quiet past SM_LANE_CHECK_IN minutes (default 30) is SILENT; uncommitted files, or
+status: one row per lane worktree: its branch, the issues add claimed for it (or "no issue"),
+its last activity (its head commit's time or the newest uncommitted file it holds) and its
+marks. A lane that has not landed and is quiet past SM_LANE_CHECK_IN minutes (default 30) is SILENT; uncommitted files, or
 commits origin lacks, mark it DIRTY, so a lane that stopped with work only it holds shows on
 every pass.
 
@@ -72,6 +77,15 @@ LANE_GB = 20
 LANE_MAX = 12
 CHECK_IN = 30
 MINUTE = 60
+GH_SECONDS = 120
+ISSUES_FILE = "sm-issues"
+BOARD_OWNER = "JimLundin"
+BOARD_NUMBER = "1"
+BOARD_ID = "PVT_kwHOBXamYs4BtuOi"
+STATUS_FIELD = "PVTSSF_lAHOBXamYs4BtuOizhr2SXA"
+IN_PROGRESS = "c447b4f3"
+NO_ISSUE = "--no-issue"
+ISSUE = "--issue"
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +103,7 @@ class Lane:
     uncommitted: bool
     unpushed: int
     last: float | None
+    issues: FrozenList[int]
 
 
 def checkouts(listing: str) -> FrozenList[Checkout]:
@@ -107,6 +122,40 @@ def checkouts(listing: str) -> FrozenList[Checkout]:
             path = head = ""
             branch = None
     return FrozenList(found)
+
+
+def issues_of(flags: Sequence[str]) -> FrozenList[int] | None:
+    if tuple(flags) == (NO_ISSUE,):
+        return FrozenList()
+    pairs = tuple(zip(flags[::2], flags[1::2], strict=False))
+    if (
+        not flags
+        or len(flags) % 2
+        or any(flag != ISSUE or not number.isdigit() for flag, number in pairs)
+    ):
+        return None
+    numbers = FrozenList(dict.fromkeys(int(number) for _, number in pairs))
+    return numbers if all(numbers) else None
+
+
+def recorded(text: str) -> FrozenList[int]:
+    return FrozenList(int(line) for line in text.split() if line.isdigit())
+
+
+def item_query(number: int) -> str:
+    return f".items[] | select(.content.number == {number}) | .id"
+
+
+def claimed(number: int) -> str:
+    return f"worktree: claimed #{number}: assigned to you, In progress on the board"
+
+
+def claim_failed(number: int, reason: str) -> str:
+    return (
+        f"worktree: CLAIM FAILED for #{number}: {reason}. Claim it by hand:"
+        f" gh issue edit {number} --add-assignee @me, then set its board Status"
+        " to In progress (docs/cleanroom/PROCESS.md, the sm-decomp board)"
+    )
 
 
 def gigabytes(size: int) -> str:
@@ -159,7 +208,8 @@ def status_row(lane: Lane, now: float, check_in: int) -> str:
         "DIRTY: uncommitted changes" if lane.uncommitted else "",
         f"DIRTY: {lane.unpushed} commits origin lacks" if lane.unpushed else "",
     )
-    parts = (branch, seen, *marks, lane.checkout.path)
+    owned = " ".join(f"#{number}" for number in lane.issues) or "no issue"
+    parts = (branch, owned, seen, *marks, lane.checkout.path)
     return "  ".join(part for part in parts if part)
 
 

@@ -1,3 +1,5 @@
+import os
+import sys
 from dataclasses import dataclass
 lazy from collections.abc import Mapping
 lazy from pathlib import Path
@@ -5,6 +7,7 @@ lazy from pathlib import Path
 import pytest
 from ordered import FrozenList, FrozenOrderedDict
 
+from sm_tools.lane.shell import worktree
 from sm_tools.lane.shell.worktree import run
 from sm_tools.shell.process import git_out
 
@@ -16,6 +19,30 @@ IDENTITY = FrozenOrderedDict({
 })
 LOCKS = FrozenList((".cargo-lock", ".cargo-build-lock", ".cargo-artifact-lock"))
 DEP_INFO = FrozenList(("deps/x.d", ".fingerprint/x-1/dep-lib-x"))
+FAKE_GH = f"""#!{sys.executable}
+import os
+import sys
+import time
+
+args = sys.argv[1:]
+with open(os.environ["FAKE_GH_LOG"], "a", encoding="utf-8") as log:
+    log.write(" ".join(args) + "\\n")
+called = " ".join(args[:2])
+if called == os.environ.get("FAKE_GH_HANG"):
+    time.sleep(30)
+if called == os.environ.get("FAKE_GH_FAIL"):
+    print("HTTP 401: Bad credentials", file=sys.stderr)
+    sys.exit(1)
+if called == "project item-list":
+    print(os.environ.get("FAKE_GH_ITEM", "PVTI_item"))
+"""
+ASSIGN = "issue edit {} --add-assignee @me"
+SET_STATUS = (
+    "project item-edit --project-id PVT_kwHOBXamYs4BtuOi --id PVTI_item"
+    " --field-id PVTSSF_lAHOBXamYs4BtuOizhr2SXA"
+    " --single-select-option-id c447b4f3"
+)
+NO_ISSUE = FrozenList(("--no-issue",))
 SOURCES = FrozenOrderedDict({
     ".gitignore": "target/",
     "same.rs": "same",
@@ -36,16 +63,28 @@ class Fixture:
     def built(self) -> Path:
         return self.seed / "target/debug"
 
+    @property
+    def gh_calls(self) -> FrozenList[str]:
+        log = self.tmp / "gh.log"
+        text = log.read_text("utf-8") if log.exists() else ""
+        return FrozenList(text.splitlines())
+
     def git(self, *arguments: str, cwd: Path | None = None) -> str:
         return git_out(*arguments, cwd=cwd or self.repo).strip()
 
-    def add(self, lane: str, base: str, environment: Mapping[str, str]) -> str:
+    def add(
+        self,
+        lane: str,
+        base: str,
+        environment: Mapping[str, str],
+        flags: FrozenList[str] = NO_ISSUE,
+    ) -> str:
         for name, value in environment.items():
             self.monkeypatch.setenv(name, value)
-        status = run(("add", lane, str(self.tmp / lane), base))
-        out = self.capsys.readouterr().out
-        assert status == 0, out
-        return out
+        status = run(("add", lane, str(self.tmp / lane), base, *flags))
+        captured = self.capsys.readouterr()
+        assert status == 0, captured.out + captured.err
+        return captured.out + captured.err
 
 
 def linked(a: Path, b: Path) -> bool:
@@ -87,6 +126,12 @@ def fixture(
     (standards / "python").mkdir(parents=True)
     _ = (standards / "python/check.sh").write_text("")
     monkeypatch.setenv("STANDARDS", str(standards))
+    fake_gh = tmp_path / "bin/gh"
+    fake_gh.parent.mkdir()
+    _ = fake_gh.write_text(FAKE_GH, "utf-8")
+    fake_gh.chmod(0o755)
+    monkeypatch.setenv("PATH", str(fake_gh.parent), prepend=os.pathsep)
+    monkeypatch.setenv("FAKE_GH_LOG", str(tmp_path / "gh.log"))
     monkeypatch.chdir(repo)
     made = Fixture(tmp_path, repo, seed, monkeypatch, capsys)
     _ = made.git("init", "-q", "-b", "main", ".")
@@ -188,7 +233,7 @@ def landed_lane(fixture: Fixture, lane: str) -> Path:
 
 
 def refused(fixture: Fixture, lane: str) -> str:
-    status = run(("add", lane, str(fixture.tmp / lane), "main"))
+    status = run(("add", lane, str(fixture.tmp / lane), "main", "--issue", "7"))
     captured = fixture.capsys.readouterr()
     assert status == 3, captured.out + captured.err
     return captured.err
@@ -203,6 +248,7 @@ def test_add_refuses_a_lane_past_the_most_worktrees_with_a_build(
     assert "1 worktrees already hold a target/, the most is 1" in message
     assert f"worktree prune frees the builds of {landed}" in message
     assert not (fixture.tmp / "second").exists()
+    assert not fixture.gh_calls, "a refused lane claimed its issue"
 
 
 def test_add_refuses_a_lane_the_disk_has_no_room_for(fixture: Fixture) -> None:
@@ -277,3 +323,94 @@ def test_status_marks_a_quiet_lane_silent_and_held_work_dirty(
     assert "DIRTY: uncommitted changes" in quiet_row
     assert "DIRTY: 1 commits origin lacks" in quiet_row
     assert str(landed) in "".join(rows)
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [
+        FrozenList(()),
+        FrozenList(("--issue",)),
+        FrozenList(("--issue", "x")),
+        FrozenList(("--issue", "0")),
+        FrozenList(("--issue", "7", "--no-issue")),
+        FrozenList(("--no-issue", "--no-issue")),
+        FrozenList(("--isue", "7")),
+    ],
+)
+def test_add_takes_its_issues_or_no_issue(
+    fixture: Fixture, flags: FrozenList[str]
+) -> None:
+    status = run(("add", "bad", str(fixture.tmp / "bad"), "main", *flags))
+    assert status == 2
+    assert "--issue N... | --no-issue" in fixture.capsys.readouterr().err
+    assert not (fixture.tmp / "bad").exists()
+    assert not fixture.gh_calls
+
+
+def test_add_claims_each_issue_and_status_names_them(fixture: Fixture) -> None:
+    out = fixture.add(
+        "claimed",
+        "main",
+        {},
+        FrozenList(("--issue", "12", "--issue", "40", "--issue", "12")),
+    )
+    assert "worktree: claimed #12: assigned to you, In progress" in out
+    assert "worktree: claimed #40: assigned to you, In progress" in out
+    query = (
+        "project item-list 1 --owner JimLundin --format json --limit 500"
+        " -q .items[] | select(.content.number == {}) | .id"
+    )
+    assert fixture.gh_calls == FrozenList((
+        ASSIGN.format(12),
+        query.format(12),
+        SET_STATUS,
+        ASSIGN.format(40),
+        query.format(40),
+        SET_STATUS,
+    ))
+    _ = fixture.add("unowned", "main", {})
+    assert len(fixture.gh_calls) == 6, "--no-issue called gh"
+    assert run(("status",)) == 0
+    rows = fixture.capsys.readouterr().out.splitlines()
+    assert any(row.startswith("claimed  #12 #40  ") for row in rows), rows
+    assert any(row.startswith("unowned  no issue  ") for row in rows), rows
+
+
+def claim_failure(fixture: Fixture, environment: Mapping[str, str]) -> str:
+    out = fixture.add(
+        "unclaimed", "main", environment, FrozenList(("--issue", "9"))
+    )
+    assert (fixture.tmp / "unclaimed/.git").exists()
+    assert "worktree: the standards for its checks are at" in out
+    assert "worktree: CLAIM FAILED for #9: " in out
+    assert "Claim it by hand: gh issue edit 9 --add-assignee @me" in out
+    assert run(("status",)) == 0
+    status = fixture.capsys.readouterr().out
+    assert any(row.startswith("unclaimed  #9  ") for row in status.splitlines())
+    return out
+
+
+def test_a_gh_failure_keeps_the_lane_and_says_how_to_claim(
+    fixture: Fixture,
+) -> None:
+    out = claim_failure(fixture, {"FAKE_GH_FAIL": "issue edit"})
+    assert "gh issue edit: HTTP 401: Bad credentials" in out
+    assert len(fixture.gh_calls) == 1
+
+
+def test_an_issue_off_the_board_is_a_failed_claim(fixture: Fixture) -> None:
+    out = claim_failure(fixture, {"FAKE_GH_ITEM": ""})
+    assert "#9 is not on the sm-decomp board" in out
+    assert len(fixture.gh_calls) == 2
+
+
+def test_a_hung_gh_times_out(fixture: Fixture) -> None:
+    fixture.monkeypatch.setattr(worktree, "GH_SECONDS", 1)
+    out = claim_failure(fixture, {"FAKE_GH_HANG": "project item-edit"})
+    assert "gh project item-edit timed out after 1 s" in out
+
+
+def test_a_missing_gh_is_a_failed_claim(fixture: Fixture) -> None:
+    fixture.monkeypatch.setattr(worktree, "GH", str(fixture.tmp / "no-gh"))
+    out = fixture.add("nogh", "main", {}, FrozenList(("--issue", "9")))
+    assert "CLAIM FAILED for #9: gh issue edit could not start" in out

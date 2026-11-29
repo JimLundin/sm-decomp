@@ -14,7 +14,13 @@ from ordered import FrozenList, FrozenOrderedSet
 from sm_tools.ci.shell.mtimes import date_since
 from sm_tools.lane.core.land import RUST_CHECKS, LandingError
 from sm_tools.lane.core.worktree import (
+    BOARD_ID,
+    BOARD_NUMBER,
+    BOARD_OWNER,
     CHECK_IN,
+    GH_SECONDS,
+    IN_PROGRESS,
+    ISSUES_FILE,
     LANE_GB,
     LANE_MAX,
     LOCKS,
@@ -22,14 +28,20 @@ from sm_tools.lane.core.worktree import (
     SEED_BUILD,
     SEED_FOLDER,
     SEEDED,
+    STATUS_FIELD,
     USAGE,
     Checkout,
     Lane,
     checkouts,
+    claim_failed,
+    claimed,
     cold,
+    issues_of,
+    item_query,
     kept_line,
     prunable,
     pruned_line,
+    recorded,
     refusal,
     rewritten_in_place,
     seed_built,
@@ -40,6 +52,7 @@ from sm_tools.lane.core.worktree import (
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.process import git, git_out
 
+GH = "gh"
 STANDARDS_URL = "https://github.com/JimLundin/standards"
 PINNED = re.compile(r'^ordered = \{.*\brev = "([0-9a-f]+)"', re.MULTILINE)
 
@@ -161,6 +174,18 @@ def landed(checkout: Checkout, repo: Path) -> bool:
     return ancestor.returncode == 0
 
 
+def issues_path(path: Path) -> Path:
+    found = git("rev-parse", "--absolute-git-dir", cwd=path).stdout.strip()
+    return Path(found) / ISSUES_FILE
+
+
+def lane_issues(path: Path) -> FrozenList[int]:
+    try:
+        return recorded(issues_path(path).read_text("utf-8"))
+    except OSError:
+        return FrozenList()
+
+
 def lane_of(checkout: Checkout, repo: Path) -> Lane:
     path = Path(checkout.path)
     changed = uncommitted(path)
@@ -171,6 +196,7 @@ def lane_of(checkout: Checkout, repo: Path) -> Lane:
         bool(changed),
         unpushed(path, checkout),
         last_activity(path, changed),
+        lane_issues(path),
     )
 
 
@@ -340,6 +366,91 @@ def standards(top: Path) -> Path | None:
     return None
 
 
+class ClaimError(Exception):
+    pass
+
+
+def gh(repo: Path, *arguments: str) -> str:
+    named = " ".join(arguments[:2])
+    try:
+        done = subprocess.run(
+            (GH, *arguments),
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            timeout=GH_SECONDS,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as error:
+        message = f"gh {named} timed out after {GH_SECONDS} s"
+        raise ClaimError(message) from error
+    except OSError as error:
+        message = f"gh {named} could not start: {error}"
+        raise ClaimError(message) from error
+    if done.returncode:
+        message = f"gh {named}: {done.stderr.strip()}"
+        raise ClaimError(message)
+    return done.stdout
+
+
+def board_item(number: int, repo: Path) -> str:
+    item = gh(
+        repo,
+        "project",
+        "item-list",
+        BOARD_NUMBER,
+        "--owner",
+        BOARD_OWNER,
+        "--format",
+        "json",
+        "--limit",
+        "500",
+        "-q",
+        item_query(number),
+    ).strip()
+    if not item:
+        message = f"#{number} is not on the sm-decomp board"
+        raise ClaimError(message)
+    return item
+
+
+def assign_in_progress(number: int, repo: Path) -> None:
+    _ = gh(repo, "issue", "edit", str(number), "--add-assignee", "@me")
+    _ = gh(
+        repo,
+        "project",
+        "item-edit",
+        "--project-id",
+        BOARD_ID,
+        "--id",
+        board_item(number, repo),
+        "--field-id",
+        STATUS_FIELD,
+        "--single-select-option-id",
+        IN_PROGRESS,
+    )
+
+
+def claim(number: int, repo: Path) -> str | None:
+    try:
+        assign_in_progress(number, repo)
+    except ClaimError as error:
+        print(claim_failed(number, str(error)), file=sys.stderr)
+        return None
+    return claimed(number)
+
+
+def claim_all(path: Path, issues: Sequence[int], repo: Path) -> None:
+    if not issues:
+        return
+    _ = issues_path(path).write_text(
+        "".join(f"{number}\n" for number in issues), "utf-8"
+    )
+    for number in issues:
+        if line := claim(number, repo):
+            print(line)
+
+
 PRUNE_FLAGS = FrozenList(((), ("--dry-run",)))
 
 
@@ -347,9 +458,11 @@ def seed_dir() -> Path:
     return Path(os.environ.get("SM_SEED_DIR") or scratch() / SEED_FOLDER)
 
 
-def add_lane(branch: str, path: Path, base: str) -> int:
-    if added := add(branch, path, base, seed_dir(), Path.cwd()):
+def add_lane(branch: str, path: Path, base: str, issues: Sequence[int]) -> int:
+    repo = Path.cwd()
+    if added := add(branch, path, base, seed_dir(), repo):
         return added
+    claim_all(path, issues, repo)
     if place := standards(path):
         print(f"worktree: the standards for its checks are at {place}")
     return 0
@@ -357,8 +470,10 @@ def add_lane(branch: str, path: Path, base: str) -> int:
 
 def run(arguments: Sequence[str]) -> int:
     match tuple(arguments):
-        case ("add", branch, path, base):
-            return add_lane(branch, Path(path), base)
+        case ("add", branch, path, base, *flags) if (
+            issues := issues_of(flags)
+        ) is not None:
+            return add_lane(branch, Path(path), base, issues)
         case ("seed",):
             return build_seed(seed_dir())
         case ("prune", *flags) if tuple(flags) in PRUNE_FLAGS:

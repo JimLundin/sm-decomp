@@ -177,7 +177,9 @@ refuses an install when either differs from the checkout's. One install serves e
 **Lanes and disk.** `worktree add` refuses a lane when the free space, less
 `SM_LANE_RESERVE_GB` (20), is under one lane's build, `SM_LANE_BUILD_GB` (20), or when
 `SM_LANE_MAX` (12) worktrees already hold a `target/`; `worktree prune` deletes the builds of
-landed lanes, and `worktree status` shows each lane's last activity and the work only it holds.
+landed lanes, and `worktree status` shows each lane's issues, its last activity and the work only
+it holds. `worktree add --issue N` claims the issue the lane works on
+([PROCESS](cleanroom/PROCESS.md#work-items)).
 
 **The seed** is the warm build new lanes start from: `uv run --locked --project tools worktree seed`
 once, and again after big landings ([lane](../.agents/skills/lane/SKILL.md#resources)).

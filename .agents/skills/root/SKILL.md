@@ -30,7 +30,9 @@ barrier; every other role does one step.
 ## Briefs
 
 A brief is the whole of what a fresh session knows. Write it like this:
-- **Goal**, the input branch and hash, and the skill to load.
+- **Goal**, the issue it works on, the input branch and hash, and the skill to load. The lane
+  passes the issue to `worktree add --issue N`, which claims it; a brief for work no issue owns
+  says `--no-issue`.
 - **Pointers** to the files worth reading, rather than retyping them.
 - **The done-condition** of the step, and what to report.
 - **What is already ruled**, so the session builds on it.
