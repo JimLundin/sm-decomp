@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Protocol
 lazy from collections.abc import Callable, Sequence
 
-from ordered import FrozenList, FrozenOrderedSet
+from ordered import FrozenList
 
 from sm_tools.ci.core.proof import Proof, ProofError, from_toml, status_context
 from sm_tools.lane.core.land import (
@@ -33,7 +33,7 @@ from sm_tools.lane.core.land import (
     worktrees,
 )
 from sm_tools.lane.shell.scratch import scratch
-from sm_tools.lane.shell.worktree import add, seed_dir
+from sm_tools.lane.shell.worktree import add, identity, seed_dir
 from sm_tools.shell.process import git as run_git
 
 GH_SECONDS = 120
@@ -180,18 +180,6 @@ def base(landing: Landing) -> str:
         landing.repo,
         "rev-parse",
         f"{landing.after or 'origin/main'}^{{commit}}",
-    )
-
-
-def identity(repo: Path, revisions: str) -> FrozenOrderedSet[str]:
-    return FrozenOrderedSet(
-        git(
-            repo,
-            "log",
-            "--date=raw",
-            "--format=%an%x00%ae%x00%ad%x00%s",
-            revisions,
-        ).splitlines()
     )
 
 

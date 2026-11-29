@@ -14,16 +14,21 @@ as a Cargo.toml, Cargo.lock or build.rs, every tracked file is touched, as mtime
 
 seed: builds the one seed at origin/main (the root, off-hours).
 
-prune: deletes the target/ of every lane worktree whose branch, or detached head, is on
-origin/main (as `git cherry` shows, the test the landing uses), never the main checkout's or
+prune: deletes the target/ of every lane worktree that has landed, never the main checkout's or
 a seed's, and never one with uncommitted changes or a live gate. A seed is the worktree at the
 seed path or any worktree whose target/.seeded exists, so a shell without TEMP or SM_SEED_DIR
 still keeps it. It names each kept one and why. --dry-run deletes nothing.
 
+A branch has landed when it has commits past the commit its reflog shows it created at and
+each one's author, date and subject is on origin/main, the test the landing uses to skip what it
+already picked, so a commit the root fixed at landing counts. A detached head has landed when it
+is on origin/main.
+
 status: one row per lane worktree: its branch, its last activity (its head commit's time or the
-newest uncommitted file it holds; now while its gate runs) and its marks. A lane not on main and
-quiet past SM_LANE_CHECK_IN minutes (default 30) is SILENT; uncommitted files, or commits origin
-lacks, mark it DIRTY, so a lane that stopped with work only it holds shows on every pass.
+newest uncommitted file it holds; now while its gate runs) and its marks. A lane that has not
+landed and is quiet past SM_LANE_CHECK_IN minutes (default 30) is SILENT; uncommitted files, or
+commits origin lacks, mark it DIRTY, so a lane that stopped with work only it holds shows on
+every pass.
 
 stop: stops the gate running in that branch's worktree (SIGTERM; the gate kills its checks).
 
@@ -82,7 +87,7 @@ class Checkout:
 class Lane:
     checkout: Checkout
     has_target: bool
-    on_main: bool
+    landed: bool
     gate: int | None
     uncommitted: bool
     unpushed: int
@@ -120,7 +125,7 @@ def held(lane: Lane) -> str | None:
 
 
 def prunable(lane: Lane) -> bool:
-    return lane.has_target and lane.on_main and held(lane) is None
+    return lane.has_target and lane.landed and held(lane) is None
 
 
 def short_of(
@@ -159,10 +164,10 @@ def status_row(lane: Lane, now: float, check_in: int) -> str:
     )
     marks = (
         f"gate {lane.gate} running" if lane.gate is not None else "",
-        "on main" if lane.on_main else "",
+        "landed" if lane.landed else "",
         "SILENT"
         if lane.gate is None
-        and not lane.on_main
+        and not lane.landed
         and (quiet is None or quiet > check_in * MINUTE)
         else "",
         "DIRTY: uncommitted changes" if lane.uncommitted else "",
@@ -182,6 +187,6 @@ def kept_line(lane: Lane) -> str | None:
         return None
     if reason := held(lane):
         return f"kept {lane.checkout.path}/target: {reason}"
-    if not lane.on_main:
-        return f"kept {lane.checkout.path}/target: its branch is not on main"
+    if not lane.landed:
+        return f"kept {lane.checkout.path}/target: it has not landed"
     return None
