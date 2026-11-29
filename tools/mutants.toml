@@ -1799,8 +1799,8 @@ rule = "samus-movement/GetawayTravels"
 name = "departure-loses-flight-capacity"
 responsibility = "played"
 file = "crates/game/src/production/played/departure.rs"
-before = "station.maximum,"
-after = "station.health.0.energy.whole.get(),"
+before = "WholeEnergy::new(station.maximum)"
+after = "WholeEnergy::new(station.health.0.energy.whole.get())"
 case = "played chain-any-0011-DF45 239 2124"
 
 
@@ -1831,16 +1831,16 @@ before = "Cut::Unfinished => (FrameCompletion::Stalled, MusicBusy(false), 0),"
 after = "Cut::Unfinished => (FrameCompletion::Finished, MusicBusy(false), 1),"
 case = "explosion/dark-light-and-draws"
 
-# Guards departure's random-draw game rule (screens-explosion gaps G3) until screens-departure
-# (#1018, CinematicRandomDraws) lands; its rule moves to the departure's then.
+# Guards the departure's random draw (screens-departure CinematicRandomDraws): the game advances
+# the random sequence on each station cut the model says draws.
 [[fault]]
 name = "station-dark-wait-skips-a-draw"
-rule = "screens-explosion/SceneStartsDark"
-responsibility = "played"
+rule = "screens-departure/CinematicRandomDraws"
+responsibility = "departure"
 file = "crates/game/src/production/played/departure.rs"
-before = "ExplosionStage::Pending(DarkFrames::OPENING) => work_ready,"
-after = "ExplosionStage::Pending(DarkFrames::OPENING) => false,"
-case = "played chain-any-0011-DF45 239 2124"
+before = "                    CutTaken::Station(draw) => {"
+after = "                    CutTaken::Station(_) => { let draw = RandomDraw::Skipped;"
+case = "departure/dispatch-to-load"
 
 [[fault]]
 name = "departure-loader-disables-pad-reads"
