@@ -523,7 +523,7 @@ impl<'a> Run<'a> {
         Ok(Self {
             state,
             played: played::Content {
-                clock_figures: Some(timer),
+                clock_figures: timer,
                 standing: game::samus_appearance_bridge::elevator::Art::load(image.lorom()).ok(),
                 shaft_track: shaft.as_ref().map(played::shaft::track),
                 shaft_overlay_art: shaft,

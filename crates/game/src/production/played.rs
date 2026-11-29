@@ -110,7 +110,7 @@ use world_doors::{Activity, COLOURS, ColourGroup, Doors, Palette, RoomCall, Scen
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
     /// Imported timer sprite figures for room drawing.
-    pub clock_figures: Option<data::assets::countdown::Figures>,
+    pub clock_figures: data::assets::countdown::Figures,
     /// Imported body maps and graphics for the locked elevator pose.
     pub standing: Option<crate::samus_appearance_bridge::elevator::Art>,
     /// Ordered tilt samples admitted with the escape shaft assets.
@@ -476,7 +476,7 @@ impl State {
         let clock_picture = self
             .clock_picture
             .play(
-                content.clock_figures.as_ref(),
+                &content.clock_figures,
                 hud_outputs.countdown.picture,
                 passing.publishes,
             )
@@ -727,7 +727,7 @@ impl State {
         let countdown = self.hud.0.countdown.passage_picture(out_of_play.doors_draw);
         let clock_picture = self
             .clock_picture
-            .passage(content.clock_figures.as_ref(), countdown, passing)
+            .passage(&content.clock_figures, countdown, passing)
             .ok_or(Fault::Hud)?;
         let mut loaded = self.load_passage_contents(
             &exports.report,

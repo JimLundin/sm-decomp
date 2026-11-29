@@ -24,9 +24,9 @@ fn a_saved_ready_picture_publishes_without_drawing_it_again() {
         time: TimeLeft::new(0, seconds, 0).unwrap(),
     };
     let mut direct = ClockPicture::default();
-    direct.prepare(Some(&figures), picture(59)).unwrap();
+    direct.prepare(&figures, picture(59)).unwrap();
     direct.publish();
-    direct.prepare(Some(&figures), picture(58)).unwrap();
+    direct.prepare(&figures, picture(58)).unwrap();
     assert_ne!(direct.prepared, direct.published);
     let saved = canonical::to_bytes(&direct);
     let mut restored: ClockPicture = canonical::from_bytes(&saved).unwrap();
@@ -35,7 +35,7 @@ fn a_saved_ready_picture_publishes_without_drawing_it_again() {
     assert_eq!(restored, direct);
     assert_eq!(restored.prepared, restored.published);
     restored
-        .prepare(Some(&figures), CountdownPicture::Absent)
+        .prepare(&figures, CountdownPicture::Absent)
         .unwrap();
     assert_eq!(restored.prepared, Vec::<[u8; 5]>::new());
     assert_ne!(restored.published, Vec::<[u8; 5]>::new());

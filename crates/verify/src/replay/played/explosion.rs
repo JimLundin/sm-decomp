@@ -369,10 +369,7 @@ pub(super) fn live_content(
 
     let image = Rom::new(std::fs::read(path).map_err(|_| data_failure(None, "departure ROM"))?)
         .map_err(|_| data_failure(None, "departure ROM pin"))?;
-    let figures = content
-        .clock_figures
-        .clone()
-        .ok_or_else(|| data_failure(None, "departure timer art"))?;
+    let figures = content.clock_figures.clone();
     let programs = content
         .shaft_raster
         .ok_or_else(|| data_failure(None, "departure shaft raster programs"))?;
