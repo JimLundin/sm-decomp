@@ -3,10 +3,10 @@
 use std::num::NonZeroU16;
 
 use data::assets::zebes::{
-    CaptionContent, CaptionHolds, Colour, ColourEffect, ColourEffectRef, ColourSample,
-    DrawingPages, EffectContent, EffectEnd, PageRefs, PaletteRef, PixelPoint, PlacedPicture,
-    PlanetPictures, SampleDuration, SpriteGraphicsRef, SpritePictureRef, StarField,
-    TileGraphicsRef, TileMapRef, Zebes, ZebesScene,
+    BrokenContent, CaptionContent, CaptionHolds, Colour, ColourEffect, ColourEffectRef,
+    ColourSample, DrawingPages, EffectContent, EffectEnd, PageRefs, PaletteRef, PixelPoint,
+    PlacedPicture, PlanetPictures, SpriteGraphicsRef, SpritePictureRef, StarField, TileGraphicsRef,
+    TileMapRef, Zebes, ZebesScene,
 };
 use data::compression::{DecompressError, decompress};
 use data::rom::{AddressError, Lorom, RomAddress};
@@ -21,6 +21,8 @@ pub enum Fault {
     Compression(DecompressError),
     /// Malformed layout, palette sample or drawing.
     Layout,
+    /// A colour effect breaks a bound of the colour effects' content.
+    Content(BrokenContent),
 }
 
 impl From<AddressError> for Fault {
@@ -181,10 +183,7 @@ fn effect(
     let at = RomAddress::new(PALETTES, list);
     let first_word = word(rom, next(at, 2)?)?;
     let first_colour = u8::try_from(first_word / 2).map_err(|_| Fault::Layout)?;
-    if word(rom, at)? != 0xc655
-        || first_word % 2 != 0
-        || usize::from(first_colour).saturating_add(width) > 256
-    {
+    if word(rom, at)? != 0xc655 || first_word % 2 != 0 {
         return Err(Fault::Layout);
     }
     let mut start = list.wrapping_add(4);
@@ -195,7 +194,7 @@ fn effect(
     }
     let mut samples = Vec::with_capacity(count);
     for _ in 0..count {
-        let duration = SampleDuration::new(hold(rom, cursor)?.get()).ok_or(Fault::Layout)?;
+        let duration = hold(rom, cursor)?;
         let bytes = rom.read(next(cursor, 2)?, width.saturating_mul(2))?;
         let colours = words(bytes)
             .into_iter()
@@ -205,7 +204,7 @@ fn effect(
         if word(rom, cursor)? != 0xc595 {
             return Err(Fault::Layout);
         }
-        samples.push(ColourSample { duration, colours });
+        samples.push(ColourSample::new(duration, colours).map_err(Fault::Content)?);
         cursor = next(cursor, 2)?;
     }
     let ending = match end {
@@ -217,11 +216,7 @@ fn effect(
     if !ending {
         return Err(Fault::Layout);
     }
-    Ok(ColourEffect {
-        first_colour,
-        samples,
-        end,
-    })
+    ColourEffect::new(first_colour, samples, end).map_err(Fault::Content)
 }
 
 fn graphics(rom: Lorom<'_>, bank: u8, offset: u16, size: usize) -> Result<Vec<u8>, Fault> {
