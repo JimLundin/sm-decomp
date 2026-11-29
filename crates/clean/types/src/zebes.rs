@@ -10,6 +10,8 @@ use core::num;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
+use crate::colour_effects::ColourEffectRef;
+
 // ---------------------------------------------------------------------------------------------
 // Content references: each owner's content, named by a typed id so that no two kinds mix.
 // ---------------------------------------------------------------------------------------------
@@ -33,10 +35,6 @@ pub struct SpritePictureRef(pub u16);
 /// The palette a sprite picture is drawn in, by content id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PaletteRef(pub u16);
-
-/// A colour effect R4 plays: the palette entries it changes and its timed colour samples.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub struct ColourEffectRef(pub u16);
 
 /// A whole-pixel place on the screen, signed: a content anchor or the ship picture's origin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
