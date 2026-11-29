@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from pathlib import Path
@@ -78,6 +79,7 @@ STOPPING = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
 UNPROVED_WITHOUT_DATA = FrozenList(("replay", "faults"))
 ARGUMENTS = FrozenList(((), ("--full",)))
 PIDFILE = "gate.pid"
+WITNESS = Path("collab/witness.toml")
 
 
 def out(*arguments: str) -> str:
@@ -450,6 +452,14 @@ def gate(base: str, *, full_proof: bool = False) -> int:
             _ = held.truncate(0)
 
 
+def witness(top: Path) -> None:
+    path = scratch() / WITNESS
+    if path.is_file():
+        read: dict[str, str] = tomllib.loads(path.read_text("utf-8"))
+        for name, value in read.items():
+            os.environ[name] = str((top / value).resolve())
+
+
 def replay_missing() -> str | None:
     present = FrozenList(
         value for value in os.environ.values() if value and Path(value).exists()
@@ -581,6 +591,8 @@ def run(arguments: Sequence[str]) -> int:
     if git("rev-parse", "--verify", "-q", f"{base}^{{commit}}").returncode != 0:
         print(unresolved(base))
         return 2
+    if arguments:
+        witness(Path(out("rev-parse", "--show-toplevel")))
     return gate(base, full_proof=bool(arguments))
 
 
