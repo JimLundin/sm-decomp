@@ -223,6 +223,10 @@ impl super::State {
     /// # Errors
     /// [`Fault::SuitColours`] for a suit the arrival can't read.
     pub(super) fn after_play(&mut self, content: &Content, rules: &Rules) -> Result<(), Fault> {
+        // On a frame of the fade the step reads none of the news, the start, the suit or the
+        // goal: its signature asks for the preparation's inputs. The gate keeps play from
+        // reading her suit from the rooms only to satisfy that signature, for a step that is a
+        // no-op once she plays, until the step takes them only while preparing.
         if self.arrival.arrival.stage == ArrivalStage::FadingIn {
             screens_arrival::step(
                 &mut self.arrival.arrival,
