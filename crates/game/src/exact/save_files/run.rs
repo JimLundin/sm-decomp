@@ -1,13 +1,13 @@
 use enum_map::{Enum, EnumMap};
 use types::options::{Language, Settings};
 use types::save_files::{
-    Ammunition, ContentFlags, Control, Destination, EncodedRun, Gear, MoveDirection, OpaqueValue,
-    PadButton, PlayerProfile, Progress, ReserveMode, RestartPoint, RetainedWords, RunSnapshot,
+    Ammunition, Binding, ContentFlags, Control, Destination, EncodedRun, Gear, MoveDirection,
+    OpaqueValue, PlayerProfile, Progress, ReserveMode, RestartPoint, RetainedWords, RunSnapshot,
     SelectedWeapon, StoredArea, Supply, UnnamedParts, blank_maps,
 };
 use types::{
-    Area, Beam, BossKind, Item, PlayFrames, PlayHours, PlayMinutes, PlaySeconds, PlayTime, Set,
-    StationId,
+    Area, Beam, BossKind, ControllerButton, Item, PlayFrames, PlayHours, PlayMinutes, PlaySeconds,
+    PlayTime, Set, StationId,
 };
 
 use super::{Format, PACKED_BYTES};
@@ -51,18 +51,18 @@ const BOSSES: [(u16, BossKind); 3] = [
     (2, BossKind::MiniBoss),
     (4, BossKind::Torizo),
 ];
-const BUTTONS: [(u16, PadButton); 11] = [
-    (0x800, PadButton::Up),
-    (0x400, PadButton::Down),
-    (0x200, PadButton::Left),
-    (0x100, PadButton::Right),
-    (0x80, PadButton::A),
-    (0x8000, PadButton::B),
-    (0x40, PadButton::X),
-    (0x4000, PadButton::Y),
-    (0x2000, PadButton::Select),
-    (0x20, PadButton::L),
-    (0x10, PadButton::R),
+const BUTTONS: [(u16, ControllerButton); 11] = [
+    (0x800, ControllerButton::Up),
+    (0x400, ControllerButton::Down),
+    (0x200, ControllerButton::Left),
+    (0x100, ControllerButton::Right),
+    (0x80, ControllerButton::A),
+    (0x8000, ControllerButton::B),
+    (0x40, ControllerButton::X),
+    (0x4000, ControllerButton::Y),
+    (0x2000, ControllerButton::Select),
+    (0x20, ControllerButton::L),
+    (0x10, ControllerButton::R),
 ];
 const WEAPONS: [SelectedWeapon; 6] = [
     SelectedWeapon::Nothing,
@@ -196,22 +196,47 @@ fn gear_pair(gear: &Gear) -> [u16; 2] {
     ]
 }
 
-fn button(value: u16) -> PadButton {
+fn button(value: u16) -> Binding {
     BUTTONS
         .iter()
-        .find_map(|&(mask, button)| (value == mask).then_some(button))
-        .unwrap_or(PadButton::Unrecognized(OpaqueValue::Word(value)))
+        .find_map(|&(mask, button)| (value == mask).then_some(Binding::Button(button)))
+        .unwrap_or(Binding::Unrecognized(OpaqueValue::Word(value)))
 }
 
-fn button_word(button: PadButton) -> u16 {
-    if let PadButton::Unrecognized(value) = button {
-        word(value)
-    } else {
-        BUTTONS
+/// A pad button the format has no word for, such as Start: a run binding one can't be saved.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unencodable(pub ControllerButton);
+
+/// The word the format stores for `binding`.
+fn button_word(binding: Binding) -> Result<u16, Unencodable> {
+    match binding {
+        Binding::Unrecognized(value) => Ok(word(value)),
+        Binding::Button(button) => BUTTONS
             .iter()
             .find_map(|&(mask, key)| (key == button).then_some(mask))
-            .unwrap_or_default()
+            .ok_or(Unencodable(button)),
     }
+}
+
+/// The direction words, Up to Right, and the control words in native order of `profile`.
+fn binding_words(profile: &PlayerProfile) -> Result<([u16; 4], [u16; 7]), Unencodable> {
+    let mut directions = [0; 4];
+    for (way, &binding) in &profile.directions {
+        write(
+            &mut directions,
+            direction(way).wrapping_sub(4),
+            button_word(binding)?,
+        );
+    }
+    Ok((directions, control_words(&profile.controls)?))
+}
+
+/// Whether the format has a word for each of `profile`'s bindings, as a save needs.
+///
+/// # Errors
+/// `Unencodable` names the first button bound that the format has no word for.
+pub fn writable(profile: &PlayerProfile) -> Result<(), Unencodable> {
+    binding_words(profile).map(drop)
 }
 
 fn read<T: Copy + Default>(raw: &[T], index: usize) -> T {
@@ -283,17 +308,21 @@ fn decode_profile(raw: &[u16]) -> PlayerProfile {
 }
 
 /// Physical pad words of the seven configurable actions in native order.
-#[must_use]
-pub fn control_words(controls: &types::save_files::ControlBindings) -> [u16; 7] {
+///
+/// # Errors
+/// `Unencodable` for a button bound that the format has no word for.
+pub fn control_words(
+    controls: &types::save_files::ControlBindings,
+) -> Result<[u16; 7], Unencodable> {
     let mut values = [0; 7];
     for (control, &button) in controls {
         write(
             &mut values,
             binding(control).wrapping_sub(8),
-            button_word(button),
+            button_word(button)?,
         );
     }
-    values
+    Ok(values)
 }
 
 /// The item and beam words of the typed equipment.
@@ -302,7 +331,9 @@ pub fn gear_words(gear: &Gear) -> [u16; 2] {
     gear_pair(gear)
 }
 
-fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) {
+/// Write `profile` over `raw`, or refuse before writing any word when a binding has none.
+fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unencodable> {
+    let (directions, controls) = binding_words(profile)?;
     for (out, &value) in raw.iter_mut().zip(&profile.retained.0) {
         *out = value;
     }
@@ -311,8 +342,8 @@ fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) {
         write(raw, offset, items);
         write(raw, offset.wrapping_add(2), beams);
     }
-    for (way, &button) in &profile.directions {
-        write(raw, direction(way), button_word(button));
+    for (out, value) in raw.iter_mut().skip(4).zip(directions) {
+        *out = value;
     }
     let reserve_mode = if let ReserveMode::Unrecognized(value) = profile.reserve_mode {
         word(value)
@@ -324,7 +355,7 @@ fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) {
     };
     write(raw, RESERVE_MODE, reserve_mode);
     write(raw, SPARE_SUPPLY, profile.spare_supply_word);
-    for (slot, value) in raw.iter_mut().skip(8).zip(control_words(&profile.controls)) {
+    for (slot, value) in raw.iter_mut().skip(8).zip(controls) {
         *slot = value;
     }
     let mut supply = |current, maximum, values: Supply| {
@@ -372,6 +403,7 @@ fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) {
     }
     write(raw, 34, profile.placement_disabled);
     write(raw, 35, profile.startup_word);
+    Ok(())
 }
 
 fn content(bytes: &[u8]) -> ContentFlags {
@@ -526,7 +558,10 @@ impl Format {
     pub(super) fn encode_run(&self, run: &RunSnapshot) -> EncodedRun {
         let mut payload = EncodedRun::zeroed();
         let words = payload.as_mut_slice();
-        encode_profile(&run.profile, words.get_mut(..PROFILE).unwrap_or_default());
+        // The format's encoding can't refuse, so production refuses a run binding a button the
+        // format has no word for (`writable`) before the model encodes it. Were one to reach
+        // here, its profile words would stay zero rather than take an invented button word.
+        encode_profile(&run.profile, words.get_mut(..PROFILE).unwrap_or_default()).ok();
         let known = run.restart.destination;
         let destination = if let Destination::Unrecognized(value) = known {
             word(value)
@@ -613,13 +648,15 @@ pub fn progress_from_bytes(bytes: &[u8; PROGRESS_BYTES], item_count: u16) -> Pro
 }
 
 /// The working profile's projection to the platform's live memory.
-#[must_use]
-pub fn profile_bytes(profile: &PlayerProfile) -> [u8; PROFILE * 2] {
+///
+/// # Errors
+/// `Unencodable` for a button bound that the format has no word for.
+pub fn profile_bytes(profile: &PlayerProfile) -> Result<[u8; PROFILE * 2], Unencodable> {
     let mut words = [0; PROFILE];
-    encode_profile(profile, &mut words);
+    encode_profile(profile, &mut words)?;
     let mut bytes = [0; PROFILE * 2];
     for (out, word) in bytes.as_chunks_mut::<2>().0.iter_mut().zip(words) {
         *out = word.to_le_bytes();
     }
-    bytes
+    Ok(bytes)
 }

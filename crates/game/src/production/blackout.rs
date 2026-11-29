@@ -72,7 +72,7 @@ impl Pinned for OwnersPin {
     type State = Owners;
     const NAME: &'static str = "ceres-elevator-blackout-v1";
     // The wire test combines the traced scene with actual fixed-length cartridge owners.
-    const SHAPE: u64 = 0x3058_7919_883D_7834;
+    const SHAPE: u64 = 0xF3B0_D3B2_A3A2_CE16;
 }
 
 /// The production continuation, including the prepared and published pictures.
@@ -167,7 +167,7 @@ pub enum Fault {
     /// The admitted facing and clip step have no imported body art.
     StandingArt,
     /// Cartridge refused the request.
-    Save(::save_files::Refusal),
+    Save(save_files::Fault),
     /// The sprite budget can't place a draw.
     Sprites(crate::production::sprite_budget::Refusal),
 }

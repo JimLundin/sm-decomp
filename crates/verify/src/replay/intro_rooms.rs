@@ -507,7 +507,7 @@ pub(super) fn opening_fields(
         let kept = actors
             .players_map()
             .ok_or_else(|| data_failure(None, "intro actor without the player's kept map"))?;
-        actual.push(played_controls("intro-actor.saved-buttons", kept));
+        actual.push(played_controls("intro-actor.saved-buttons", kept)?);
     }
     let health = actors
         .energy()
@@ -554,7 +554,7 @@ pub(super) fn opening_fields(
         i64::from(actors.entry.settings.moonwalk),
     ));
     expected.push(recorded_controls(wram, "intro-actor.buttons", 0x09b2)?);
-    actual.push(played_controls("intro-actor.buttons", actors.buttons()));
+    actual.push(played_controls("intro-actor.buttons", actors.buttons())?);
     Ok((expected, actual))
 }
 
@@ -568,14 +568,16 @@ fn recorded_controls(wram: &[u8], name: &str, address: usize) -> Result<Observat
     })
 }
 
-fn played_controls(name: &str, controls: &types::save_files::ControlBindings) -> Observation {
-    Observation {
+fn played_controls(
+    name: &str,
+    controls: &types::save_files::ControlBindings,
+) -> Result<Observation, Outcome> {
+    let words =
+        game::exact::save_files::control_words(controls).map_err(super::unencodable(None))?;
+    Ok(Observation {
         field: name.to_owned(),
-        bytes: game::exact::save_files::control_words(controls)
-            .into_iter()
-            .flat_map(u16::to_le_bytes)
-            .collect(),
-    }
+        bytes: words.into_iter().flat_map(u16::to_le_bytes).collect(),
+    })
 }
 
 /// Samus's published visibility during the opening and first fight turn.

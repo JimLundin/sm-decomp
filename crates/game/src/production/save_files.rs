@@ -11,7 +11,7 @@ use types::save_files::{
     BatteryImage, EncodedRun, ExploredCells, RunSnapshot, SaveFilesState, WorkingRun,
 };
 
-use crate::exact::save_files::{BootProgress, Format};
+use crate::exact::save_files::{BootProgress, Format, Unencodable, writable};
 
 /// Initialize the working owners at cold boot from the platform battery.
 #[must_use]
@@ -84,6 +84,28 @@ pub struct Output {
     pub receipt: Receipt,
 }
 
+/// Why the cartridge owner did not carry out a request. The State is unchanged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fault {
+    /// The model refused it.
+    Refused(Refusal),
+    /// The run to save binds a button the format has no word for, and the model's encoding
+    /// can't refuse it.
+    Unencodable(Unencodable),
+}
+
+impl From<Refusal> for Fault {
+    fn from(refusal: Refusal) -> Self {
+        Self::Refused(refusal)
+    }
+}
+
+impl From<Unencodable> for Fault {
+    fn from(button: Unencodable) -> Self {
+        Self::Unencodable(button)
+    }
+}
+
 /// Run the selected cartridge operation and publish its complete image.
 ///
 /// # Errors
@@ -92,7 +114,7 @@ pub fn advance(
     state: &mut SaveFilesState,
     format: &Format,
     input: Input<'_>,
-) -> Result<Output, Refusal> {
+) -> Result<Output, Fault> {
     let mut owner = SaveFiles::new(format.clone(), state.clone());
     let receipt = match input {
         Input::Hold => Receipt::None,
@@ -113,6 +135,7 @@ pub fn advance(
             live_map,
             stage,
         } => {
+            writable(&run.profile)?;
             owner.write_file(cut, run, live_map, stage)?;
             Receipt::None
         }
@@ -151,7 +174,7 @@ impl State {
         }
     }
 
-    pub(super) fn advance(&mut self, format: &Format, input: Input<'_>) -> Result<Output, Refusal> {
+    pub(super) fn advance(&mut self, format: &Format, input: Input<'_>) -> Result<Output, Fault> {
         let output = advance(&mut self.cartridge, format, input)?;
         match &output.receipt {
             Receipt::Menu(report) => self.menu_cursor = Some(report.cursor),
@@ -169,7 +192,7 @@ impl Pinned for SaveFilesPin {
     const NAME: &'static str = "save-files-checkpoint-v1";
     // The declared-length vectors reject the shape tracer's one-element probe. The checkpoint
     // wire test pins the hash of representative encoded states, including both pending actions.
-    const SHAPE: u64 = 0x1E98_86AB_EA40_12BF;
+    const SHAPE: u64 = 0xE48E_89E0_9354_80F6;
 }
 
 #[cfg(test)]

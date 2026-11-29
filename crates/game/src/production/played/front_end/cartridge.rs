@@ -1,5 +1,5 @@
 use super::{Answers, Content, Fault, FileStart, FrameInput, Rules, Screen, State};
-use crate::exact::save_files::Format;
+use crate::exact::save_files::{Format, writable};
 use crate::production::save_files::{Input, Receipt, advance, image, power_on};
 use save_files::{
     BootReport, ChoiceStage, FileSelectFrame, FrameOfWork, SaveFiles, SaveWork, file_begins,
@@ -114,12 +114,19 @@ impl Cartridge {
                 } else {
                     owner.continue_write()
                 }
-                .map_err(Fault::Cartridge)?;
+                .map_err(|refusal| Fault::Cartridge(refusal.into()))?;
                 self.state = owner.state;
             }
             return Ok(());
         }
-        let work = owner.frame_of_work(frame).map_err(Fault::Cartridge)?;
+        let work = owner
+            .frame_of_work(frame)
+            .map_err(|refusal| Fault::Cartridge(refusal.into()))?;
+        if let (SaveWork::Saved, Some(run)) = (&work, &owner.state.run) {
+            // The model's encoding can't refuse a button the format has no word for, so its
+            // save of a run binding one is refused here and dropped.
+            writable(&run.profile).map_err(|button| Fault::Cartridge(button.into()))?;
+        }
         self.state = match (work, finished) {
             (SaveWork::Nothing, _) => return Ok(()),
             // Only a choice or a save splits across an unfinished end.
@@ -142,7 +149,7 @@ impl Cartridge {
                 let mut first = SaveFiles::new(format.clone(), self.state.clone());
                 first
                     .choose_file(slot, ChoiceStage::SelectionWritten)
-                    .map_err(Fault::Cartridge)?;
+                    .map_err(|refusal| Fault::Cartridge(refusal.into()))?;
                 first.state
             }
             (SaveWork::Saved, false) => self.payload_only(owner.state)?,

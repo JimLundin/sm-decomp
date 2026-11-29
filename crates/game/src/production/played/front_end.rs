@@ -221,7 +221,7 @@ pub enum Sound {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
     /// The current cartridge operation is refused.
-    Cartridge(save_files::Refusal),
+    Cartridge(crate::production::save_files::Fault),
     /// The cartridge did not report the expected result.
     CartridgeReceipt,
     /// Two frames of work finished by one frame end where the part that runs doesn't state
