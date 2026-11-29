@@ -6,7 +6,8 @@ use types::{Checked, Kind, Switch};
 /// A behaviour of the arrival, one for each spec entry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum BehaviourId {
-    /// As the flight hands on, the new game begins in the dark where the start puts her.
+    /// As the flight hands on, the new game begins in the dark: her place is where the start puts
+    /// her and she faces the screen.
     ANewGameBegins,
     /// While the start is made ready, the screen stays as dark as it was.
     StartsInTheDark,
@@ -42,9 +43,9 @@ pub const fn behaviour(id: BehaviourId) -> Behaviour {
     match id {
         BehaviourId::ANewGameBegins => Behaviour {
             id: BehaviourId::ANewGameBegins,
-            summary: "as the flight hands on, the new game begins in the dark: she is made \
-                      afresh where the start puts her, the view is where the start puts it, \
-                      and the screen stays as the flight left it",
+            summary: "as the flight hands on, the new game begins in the dark: her place is \
+                      where the start puts her and she faces the screen, the view is where the \
+                      start puts it, and the screen stays as the flight left it",
             kind: Kind::Mechanic,
             switch: Switch::Fixed,
             checked: Checked::ByVectors,

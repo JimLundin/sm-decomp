@@ -181,6 +181,7 @@ struct OutputRow {
 struct StartOutRow {
     place: [String; 2],
     prior: [String; 2],
+    facing: Facing,
     view: [String; 2],
     remembers: [String; 2],
     station: u16,
@@ -364,6 +365,7 @@ fn start_mismatches(row: &StartOutRow, handed: &NewGameStart, goal: &Palette) ->
     let expected = NewGameStart {
         place: place(&row.place),
         prior_centre: place(&row.prior),
+        facing: row.facing,
         view: place(&row.view),
         remembered: place(&row.remembers),
         station: StationId(row.station),

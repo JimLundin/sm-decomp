@@ -29,8 +29,8 @@ use types::{Palette, Set};
 
 /// One frame of the arrival, as the game finishes it.
 ///
-/// The State moves on and the frame's outputs are reported. `news` is what the start's loading reports this frame; `goal` is the
-/// screen's goal colours as they stand.
+/// The State moves on and the frame's outputs are reported. `news` is what the start's loading
+/// reports this frame; `goal` is the screen's goal colours as they stand.
 ///
 /// - Spec: `StartsInTheDark`. While the start is being made ready the stage, the brightness and
 ///   the fade's count are left as they are, but for what the status bar's going up sets.
@@ -62,9 +62,14 @@ pub fn step(
 
 /// A frame of the preparation, in the dark.
 ///
-/// - Spec: `TheStatusBarGoesUp`. The status bar's wait takes its step first.
-/// - Spec: `ArrivesAtTheTop`. On the frame the start is ready she arrives, reading the wait and
-///   the goal colours the status bar's step left.
+/// - Spec: `TheStatusBarGoesUp`. The status bar's wait takes its step.
+/// - Spec: `ArrivesAtTheTop`. On the frame the start is ready she arrives.
+///
+/// On a frame where both happen neither reads what the other leaves, so their order decides
+/// nothing anyone sees: both start the fade's count from the rhythm, and the screen's colours
+/// she arrives with are the same whichever goal her block holds, since her suit's sixteen go
+/// over it. So the arrival reads the goal as it stands, while the status bar's report carries
+/// her block's goal, the start's own sixteen, to world-doors.
 fn preparing_frame(
     state: &mut ArrivalState,
     news: Set<LoadingNews>,
@@ -80,7 +85,6 @@ fn preparing_frame(
         goal,
         rules,
     );
-    let goal = status_bar_up.as_ref().map_or(goal, |up| &up.goal);
     let arrival = news[LoadingNews::StartReady]
         .then(|| arrive::arrives_at_the_top(state, start, suit, goal, rules));
     (status_bar_up, arrival)
