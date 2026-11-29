@@ -47,13 +47,14 @@ model needs a change, report it as a finding for the next round.
    so report it as a finding for a round.
 6. **Register and validate.** Update the report's model/provider mapping, then run the narrow checks
    ([lane](../lane/SKILL.md#prove-it)): `--affected`, the affected suites, crate tests with `cargo
-   test -p <crate>` and the affected replay cases. Report that head to the round gate. Take the
-   gate's small findings in when you are resumed with them, then run the lane's full proof once on
-   the final tree: the Rust runner's suites include the complete indexed replay baseline, and the
-   passes they record are the ones the landing reuses. When `played.toml` moves, regenerate the
-   README in the same commit (`cargo run -p tools --bin tools -- report --write`); the readme suite
-   fails a README the tree doesn't generate. At a round's landing the root regenerates it again
-   after its own `domains.toml` change. Done when CI and every required case hold.
+   test -p <crate>` and the affected replay cases. Run the played runs and the faults only when
+   your change touches them. Report that head to the round gate. Take the gate's small findings in
+   when you are resumed with them, run the narrow checks they touch, and hand the head over: the
+   full proof, with the complete indexed replay baseline, the played runs and the full fault run,
+   runs once at landing. When `played.toml` moves, regenerate the README in the same commit
+   (`cargo run -p tools --bin tools -- report --write`); the readme suite fails a README the tree
+   doesn't generate. At a round's landing the root regenerates it again
+   after its own `domains.toml` change. Done when the narrow checks and every affected case hold.
 7. **Report.** Give the production interface, per-case outcomes and compared observations, null
    evidence, continuations, first divergences, fault proof, explicit coverage losses and missing
    dependencies, removed owners, `crates/game`'s net lines from `uv run --locked --project tools

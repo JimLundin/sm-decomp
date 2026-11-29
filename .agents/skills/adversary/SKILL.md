@@ -42,8 +42,8 @@ the delta, and check each earlier finding as resolved.
 ## Gate a round
 
 Your brief names the import and integration branches, the blind review, and the spec's head.
-You read the integration at the head its narrow checks passed; its full proof runs once, after
-your findings are fixed.
+You read the integration at the head its narrow checks passed; its full proof runs once, at
+landing.
 
 1. **Leaks in the code.** Run the scans and the mirror scan on the clean crates, and read for code
    shaped like the original's routines. A function named after a routine, or a list from the ROM

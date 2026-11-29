@@ -52,36 +52,40 @@ role skill your brief names. For engineering work, follow the task route in AGEN
 
 ## Prove it
 
-- Each check runs once (MODEL §1 decision 39). While iterating, run the narrow checks: the
-  runners' `--affected` names the packages and suites without a pass, `--suite=NAME` runs one
-  suite, and the affected crates' tests and replay cases below. A gated lane hands its
-  narrow-proved head to the gate and takes the gate's fixes in.
-- Then prove the final tree once with the standards' runners and prereview, from the top of
-  your worktree:
+- Each check runs once (MODEL §1 decision 39), and the full proof runs at landing, on the
+  combined tree. A lane runs only the narrow checks its change touches, from the top of its
+  worktree:
 
   ```sh
-  "$STANDARDS/rust/check.sh" step --checks=format,lint,test,workflows .
-  "$STANDARDS/python/check.sh" step tools
+  "$STANDARDS/rust/check.sh" step --affected --checks=format,lint,test,workflows .
+  "$STANDARDS/rust/check.sh" step --checks=format,lint,test,workflows --suite=NAME .
   uv run --locked --project tools prereview origin/main
   ```
 
-  `$STANDARDS` is the standards checkout at the commit `tools/pyproject.toml` pins, which
-  `worktree add` fetches and names. The Rust runner runs the format, lint and test units of each
-  package, then the suites of `checks.toml`: the dependency, crate, clean-room, copy, literal,
+  `--affected` runs nothing: it names the packages and suites without a pass. `--suite=NAME`
+  runs the named checks, where a package with a recorded pass prints `passed (recorded)`, and
+  that one suite; `--checks= --suite=NAME` runs the suite alone. Run each affected suite this
+  way, the Python runner (`"$STANDARDS/python/check.sh" step tools`) when `tools/` changed, and
+  the affected crates' tests and replay cases below, and the played runs or the faults only
+  when the change touches them. `$STANDARDS` is the standards checkout at the commit
+  `tools/pyproject.toml` pins, which `worktree add` fetches and names. A stacked branch runs
+  prereview against the branch it builds on. A gated lane hands its narrow-proved head to the
+  gate, takes the gate's fixes in, runs the narrow checks those fixes touch, and hands over.
+- The landing runs the full proof: the Rust runner's format, lint and test units of each
+  package, then the suites of `checks.toml` (the dependency, crate, clean-room, copy, literal,
   doc-link and README checks, the planted faults' manifest, the adjusted vectors, the engine's
-  size, replay, the content tests and the faults. The Python runner holds the tools to the Python
-  standard and runs their tests. Each unit prints one line, and a failing one names its log. Each
-  pass is a note on `refs/notes/checks` that the runner pushes to origin, so a unit whose inputs
-  haven't changed prints `passed (recorded)`, and the landing and CI reuse the pass. The ROM
-  suites read the replay data through `replay-data run` ([BUILDING](../../../docs/BUILDING.md)).
-  A stacked branch runs prereview against the branch it builds on.
-- Hand the proved branch over as it is when `git merge-tree --write-tree origin/main HEAD` exits
-  0: the landing picks it onto `main` and re-runs only the units whose inputs changed. Rebase
-  only to resolve a conflict it names, then prove again.
+  size, the complete replay baseline with the played runs among its required witnesses, the
+  content tests and the full fault run), and the Python runner. Each pass is a note on
+  `refs/notes/checks`, so a unit whose inputs haven't changed prints `passed (recorded)`, and CI
+  reuses the pass. The ROM suites read the replay data through `replay-data run`
+  ([BUILDING](../../../docs/BUILDING.md)).
+- Hand the branch over as it is when `git merge-tree --write-tree origin/main HEAD` exits 0: the
+  landing picks it onto `main`. Rebase only to resolve a conflict it names, then run the narrow
+  checks again.
 - Tests: `cargo test -p <crate>... [-- <libtest args>]` runs the named crates' tests. The replay
   tests execute recorded cases, so build them optimised with `CARGO_PROFILE_TEST_OPT_LEVEL=3`.
-- Behaviour: run the affected indexed cases, then the complete required replay baseline as
-  [STATUS](../../../docs/STATUS.md) shows. Local acceptance and CI use the same runner.
+- Behaviour: run the affected indexed cases; the landing runs the complete required replay
+  baseline as [STATUS](../../../docs/STATUS.md) shows. Local acceptance and CI use the same runner.
   Compare case outcomes, declared fields/outputs, null evidence and checkpoint continuations;
   an expected Unsupported result is a held boundary, never a passing behaviour case.
 - Iterate on the narrowest test from the nearest saved checkpoint. Record the tested commit
@@ -143,8 +147,9 @@ Turnaround <start> → <hand-off> (<minutes>) for each completed step.
 <hash> <title>        (one line per commit, oldest first, from git log)
 ```
 
-- **Evidence:** each check you ran, per case and scope, with its numbers before and after (outcome,
-  compared observations, null baseline, first differing cut), and any mutant result.
+- **Evidence:** each narrow check you ran, per case and scope, with its numbers before and after
+  (outcome, compared observations, null baseline, first differing cut), and any mutant result.
+  The full proof is the landing's.
 - **Needs from the root:** a bundle path and SHA-256 to upload, or a decision with its options.
 - **Found:** bugs, spec gaps, stale data, anything a teammate's work hit. Keep what you couldn't run
   under "Not run", with the reason. Every number comes from output you saw.

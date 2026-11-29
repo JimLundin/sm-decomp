@@ -37,12 +37,11 @@ A brief is the whole of what a fresh session knows. Write it like this:
 - **The done-condition** of the step, and what to report.
 - **What is already ruled**, so the session builds on it.
 - **One step, a time limit and the push as the end** (outside the confined roles). A lane does one step
-  of about 30 minutes: make the change, prove the narrowest test locally, run the two runners and
-  prereview once on the final tree, push the branch and hand back its head. The landing reuses
-  the passes those runs record (MODEL §1 decision 39). Each brief states a 30-minute check-in, the
-  `SM_LANE_CHECK_IN` default after which `worktree status` marks a quiet lane `SILENT`. At the
-  check-in the lane hands back what it has. Most of a longer lane's time goes to waiting on local
-  replay tests, 4 to 10 minutes a run.
+  of about 30 minutes: make the change, run the narrow checks it touches and prereview, push the
+  branch and hand back its head. The full proof runs once, at landing (MODEL §1 decision 39).
+  Each brief states a 30-minute check-in, the `SM_LANE_CHECK_IN` default after which `worktree
+  status` marks a quiet lane `SILENT`. At the check-in the lane hands back what it has. Most of a
+  longer lane's time goes to waiting on local replay tests, 4 to 10 minutes a run.
 
 For the two confined roles, the brief is also part of the barrier:
 - **Spec words only.** Name spec entries and player-visible behaviour, and phrase findings as
@@ -137,8 +136,10 @@ lanes in order.
 ## Landing
 
 Land a branch as its lane handed it over: when `git merge-tree --write-tree origin/main BRANCH`
-is clean, the landing picks it onto `main` and its runners re-run only the units whose inputs
-changed. Ask for a rebase only to resolve a conflict.
+is clean, the landing picks it onto `main`. Ask for a rebase only to resolve a conflict. Lanes
+hand over narrow-proved heads; the landing's runners on the combined tree are the one full proof,
+with the complete replay baseline, the played runs among its required witnesses and the full
+fault run.
 
 Before landing a round, complete [PROCESS step 11](../../../docs/cleanroom/PROCESS.md#a-round):
 update its domain registration and regenerate the README after review. A lane's bundle goes up
@@ -148,7 +149,10 @@ bundles.
 
 One landing PR may carry several independently reviewed changes (Jim, 2026-11-25), each kept as
 its own commits, in an order where each applies onto the one before, sharing the PR's one CI run.
-A batch holds at most one round, or one group's stack of rounds with its lanes in order.
+A batch holds at most one round, or one group's stack of rounds with its lanes in order. Land a
+group's batch as its coordinator stages it, the whole stack or its ready prefix, not one step at
+a time, unless a step must go first for another group. Independent groups' batches land one
+after another, each one re-proof.
 
 Land in the background, from the main checkout, with
 `uv run --locked --project tools land NAME LANE... --title TITLE --body-file BODY`, the lanes in
@@ -162,8 +166,8 @@ confirmed: CI runs only the units without a pass (MODEL §1 decision 39).
    reading every hunk, run `git cherry-pick --continue`, then the same command again. It skips
    a commit that `main` already has, as the same patch, under the same author, date and subject,
    or as a pick that changes nothing.
-2. It runs the lane's checks there, from the pinned standards: the Rust and Python runners,
-   prereview against the landing's base, then both runners with `--verify`. A unit a lane already
+2. It runs the full proof there, from the pinned standards: the Rust and Python runners,
+   prereview against the landing's base, then both runners with `--verify`. A unit already
    passed on the same inputs prints `passed (recorded)`. It stops before any push when a command
    fails, so a batch whose checks fail is found from the runners' lines, before CI.
 3. It pushes `refs/notes/checks` and `land/NAME`, then opens its PR, retrying `gh pr create`, and
