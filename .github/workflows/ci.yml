@@ -45,10 +45,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     env:
-      SM_REPLAY_DATA: ${{ runner.temp }}/replay-data
       TIER: ${{ github.event_name == 'schedule' && 'release --no-cache' || 'step' }}
       RUST_CHECKS: --checks=format,lint,test${{ github.event_name == 'schedule' && ',test-release' || '' }}
     steps:
+      - name: Name the replay data folder
+        run: echo "SM_REPLAY_DATA=$RUNNER_TEMP/replay-data" >>"$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -132,9 +133,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      SM_REPLAY_DATA: ${{ runner.temp }}/replay-data
       TARGET: ${{ inputs.target }}
     steps:
+      - name: Name the replay data folder
+        run: echo "SM_REPLAY_DATA=$RUNNER_TEMP/replay-data" >>"$GITHUB_ENV"
       - uses: actions/checkout@v7
       - uses: ./.github/actions/cargo-restore
         with:
