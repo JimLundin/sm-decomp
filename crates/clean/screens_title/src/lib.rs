@@ -6,14 +6,16 @@
 //! loads, the title screen fading in and counting down to the demos, and, on a skip button
 //! there, the title screen slowly dimming until file select begins.
 //!
-//! [`end_frame`] takes the [`TitleState`] and how the frame ended, and gives the State after it
-//! with the tunes asked for. The State itself is `types::title`'s, so the game can save it.
+//! [`end_frame`] takes the [`TitleState`] and the shared [`FrameEnd`], the frames of work that
+//! finished with the [`ControllerButton`]s just pressed as each began, and gives the State after
+//! it with the tunes asked for. The State itself is `types::title`'s, so the game can save it.
 
 pub use types::power_on::{Level, ScreenLight};
 pub use types::title::{DemoCountdown, DemoWait, DimDelay, LeavePace, TitleStage, TitleState};
+pub use types::{ControllerButton, FrameEnd};
 
 pub use catalogue::{Behaviour, BehaviourId, catalogue};
-pub use frame::{Button, FrameEnd, FrameReport, Pressed, TuneRequest, Unsupported};
+pub use frame::{FrameReport, TuneRequest, Unsupported};
 pub use rules::{FastStep, Rules};
 pub use title::end_frame;
 
@@ -74,87 +76,9 @@ mod rules {
     }
 }
 
-/// What a frame end brings in, the buttons and the finished frames, and what it reports.
+/// What a frame end reports.
 mod frame {
-    use enum_map::Enum;
-    use types::Set;
     use types::title::TitleState;
-
-    /// A button of the controller.
-    #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
-    pub enum Button {
-        /// A.
-        A,
-        /// B.
-        B,
-        /// X.
-        X,
-        /// Y.
-        Y,
-        /// The left shoulder.
-        L,
-        /// The right shoulder.
-        R,
-        /// Start.
-        Start,
-        /// Select.
-        Select,
-        /// Up on the pad.
-        Up,
-        /// Down on the pad.
-        Down,
-        /// Left on the pad.
-        Left,
-        /// Right on the pad.
-        Right,
-    }
-
-    impl Button {
-        /// Spec: `OpeningSkipped`, `TitleWaits`. A skip button is A, B or Start; the title
-        /// acts on no other.
-        #[must_use]
-        pub const fn skips(self) -> bool {
-            match self {
-                Self::A | Self::B | Self::Start => true,
-                Self::X
-                | Self::Y
-                | Self::L
-                | Self::R
-                | Self::Select
-                | Self::Up
-                | Self::Down
-                | Self::Left
-                | Self::Right => false,
-            }
-        }
-    }
-
-    /// The buttons just pressed as a frame of work began.
-    pub type Pressed = Set<Button>;
-
-    /// How a frame ended: how many frames of work finished since the last frame end, each with
-    /// the buttons just pressed as it began, oldest first.
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub enum FrameEnd {
-        /// No frame of work finished: the work runs on through the frame end.
-        NoneFinished,
-        /// One frame of work finished.
-        OneFinished(Pressed),
-        /// Two frames of work finished, the first before the second.
-        TwoFinished([Pressed; 2]),
-    }
-
-    impl FrameEnd {
-        /// The finished frames' presses, one per frame, oldest first.
-        #[must_use]
-        pub const fn finished(&self) -> &[Pressed] {
-            match self {
-                Self::NoneFinished => &[],
-                Self::OneFinished(pressed) => core::slice::from_ref(pressed),
-                Self::TwoFinished(pressed) => pressed,
-            }
-        }
-    }
 
     /// A tune the title asks the audio side for.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -187,8 +111,9 @@ mod frame {
 mod title {
     use types::power_on::{Level, ScreenLight};
     use types::title::{DemoCountdown, DimDelay, TitleStage, TitleState};
+    use types::{ControllerButton, FrameEnd, Members, Set, set_of};
 
-    use crate::frame::{FrameEnd, FrameReport, Pressed, TuneRequest, Unsupported};
+    use crate::frame::{FrameReport, TuneRequest, Unsupported};
     use crate::rules::Rules;
 
     /// Spec: `TitleLeaves`. The leaving title screen dims one level at a time.
@@ -211,7 +136,7 @@ mod title {
             state,
             tunes: Vec::new(),
         };
-        match frame_end.finished() {
+        match finished(frame_end) {
             [] => report.state = still_working(state)?,
             finished => {
                 for pressed in finished {
@@ -246,7 +171,7 @@ mod title {
     fn finish_frame(
         report: &mut FrameReport,
         rules: Rules,
-        pressed: &Pressed,
+        pressed: &Set<ControllerButton>,
     ) -> Result<(), Unsupported> {
         let state = &mut report.state;
         match state.stage {
@@ -269,17 +194,29 @@ mod title {
         Ok(())
     }
 
-    /// Whether a skip button (A, B or Start) is among the buttons just pressed.
-    fn skip_pressed(pressed: &Pressed) -> bool {
-        pressed
-            .iter()
-            .any(|(button, &is_pressed)| is_pressed && button.skips())
+    /// The finished frames' presses, one per frame of work, oldest first.
+    const fn finished(frame_end: &FrameEnd) -> &[Set<ControllerButton>] {
+        match frame_end {
+            FrameEnd::NoneFinished => &[],
+            FrameEnd::OneFinished(pressed) => core::slice::from_ref(pressed),
+            FrameEnd::TwoFinished(pressed) => pressed,
+        }
+    }
+
+    /// Spec: `OpeningSkipped`, `TitleWaits`. Whether a skip button, A, B or Start, is among the
+    /// buttons just pressed; the title acts on no other.
+    fn skip_pressed(pressed: &Set<ControllerButton>) -> bool {
+        pressed.intersects(&set_of([
+            ControllerButton::A,
+            ControllerButton::B,
+            ControllerButton::Start,
+        ]))
     }
 
     /// Spec: `TitleLoads`. The load's frame asks for the title's tunes then the opening's theme,
     /// and lights the opening at full. Spec: `OpeningSkipped`: on a skip button the opening
     /// starts its fade-out in this same frame; otherwise it plays on.
-    fn finish_load(report: &mut FrameReport, rules: Rules, pressed: &Pressed) {
+    fn finish_load(report: &mut FrameReport, rules: Rules, pressed: &Set<ControllerButton>) {
         report
             .tunes
             .extend([TuneRequest::TitleMusic, TuneRequest::OpeningTheme]);
@@ -334,7 +271,12 @@ mod title {
     /// Spec: `TitleWaits`. The countdown loses a frame. Run out, the demos begin, whatever was
     /// pressed; otherwise a skip button leaves the title screen, a whole leaving pace before
     /// its first dim.
-    fn wait(state: &mut TitleState, rules: Rules, countdown: DemoCountdown, pressed: &Pressed) {
+    fn wait(
+        state: &mut TitleState,
+        rules: Rules,
+        countdown: DemoCountdown,
+        pressed: &Set<ControllerButton>,
+    ) {
         let countdown = countdown.counted_down();
         state.stage = if countdown == DemoCountdown::RAN_OUT {
             TitleStage::DemoBegins
