@@ -10,6 +10,7 @@ use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
 use crate::Pair;
+use crate::colour_effects::ColourEffectRef;
 
 /// 65,536 subpixels make one pixel.
 const SUBPIXELS_PER_PIXEL: i32 = 65_536;
@@ -437,11 +438,6 @@ pub struct ArtSet(pub String);
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpacePalette(pub String);
 
-/// A colour effect that world-palette-effects runs, such as the navigation light. Its colours
-/// and samples are the effect's own content.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ColourEffect(pub String);
-
 /// The presentation owner's style for the station flash.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StationFlashStyle(pub String);
@@ -581,8 +577,10 @@ pub struct ExplosionScene {
     pub art: ArtSet,
     /// The space palette installed during preparation.
     pub space_palette: SpacePalette,
-    /// The navigation light's colour effect, started during preparation.
-    pub navigation_light: ColourEffect,
+    /// Spec: `NavigationLightStarts`. The navigation light, named by world-palette-effects'
+    /// reference to the colour effect it plays for it; the scene's start request carries this
+    /// reference as it is. Its colours and samples are that effect's content.
+    pub navigation_light: ColourEffectRef,
     /// The station flash's style.
     pub flash_style: StationFlashStyle,
     /// The gunship front, installed in the map's upper region at the breakup.

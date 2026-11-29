@@ -8,9 +8,10 @@
 //! the scene dims to black and hands over to the flight to Zebes.
 //!
 //! The caller carries the scene's State (`types::explosion::ExplosionState`) from frame to
-//! frame, and calls `step` once a scene frame with whether the frame finished and the audio
-//! service's readiness. `step` reports what the scene asks of the other owners and the
-//! picture's sprite draws, in the order they draw; `draws` reads them from a State as it is.
+//! frame, and calls `step` once a scene frame with whether the frame finished and whether the
+//! music is busy. `step` reports what the scene asks of the other owners and whether the cut
+//! publishes a picture: its sprite draws, in the order they draw, or none. `draws` reads the
+//! picture a State describes, as it is, on any cut.
 
 mod bursts;
 pub mod catalogue;
@@ -30,7 +31,7 @@ pub use draws::{
     DrawOrigin, DrawSubject, OriginOutsideRows, PiecePlace, PlaneColumn, SceneDraw, ShownRow, draws,
 };
 pub use events::{MapRegion, MusicDelay, MusicRequest, SceneEvent};
-pub use frame::{FrameReport, step};
-pub use owners::{FrameCompletion, MusicService};
+pub use frame::{FrameReport, PublishedPicture, step};
+pub use owners::{FrameCompletion, MusicBusy};
 pub use rules::Rules;
 pub use sky::backdrop_frame;

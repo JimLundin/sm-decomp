@@ -1,8 +1,7 @@
 //! What the scene asks of the other owners, each on the frame it happens.
 
-use types::explosion::{
-    ArtSet, ColourEffect, MapDrawing, ScreenPoint, SpacePalette, StationFlashStyle,
-};
+use types::colour_effects::ColourEffectRef;
+use types::explosion::{ArtSet, MapDrawing, ScreenPoint, SpacePalette, StationFlashStyle};
 
 /// A song request to the audio service.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,8 +36,8 @@ pub enum SceneEvent {
     ReplaceSpacePalette(SpacePalette),
     /// world-palette-effects: stop every running colour effect.
     StopColourEffects,
-    /// world-palette-effects: start this colour effect.
-    StartColourEffect(ColourEffect),
+    /// world-palette-effects: start the colour effect its content holds by this reference.
+    StartColourEffect(ColourEffectRef),
     /// U1: take this song request after this delay.
     RequestMusic {
         /// The request.

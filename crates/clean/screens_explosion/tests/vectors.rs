@@ -10,13 +10,15 @@ use std::collections::BTreeMap;
 use enum_map::{EnumMap, enum_map};
 use screens_explosion::catalogue::{BehaviourId, behaviour};
 use screens_explosion::{
-    BurstFrame, DrawSubject, FrameCompletion, MapRegion, MusicDelay, MusicRequest, MusicService,
-    PiecePlace, Rules, SceneDraw, SceneEvent, backdrop_frame, burst_frame, step,
+    BurstFrame, DrawSubject, FrameCompletion, MapRegion, MusicBusy, MusicDelay, MusicRequest,
+    PiecePlace, PublishedPicture, Rules, SceneDraw, SceneEvent, backdrop_frame, burst_frame, draws,
+    step,
 };
 use serde::Deserialize;
+use types::colour_effects::ColourEffectRef;
 use types::explosion::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstGroup,
-    BurstId, BurstTrack, ColourEffect, ColumnOffset, DarkFrames, DrawingReference, ExplosionScene,
+    BurstId, BurstTrack, ColumnOffset, DarkFrames, DrawingReference, ExplosionScene,
     ExplosionStage, ExplosionState, FadeWait, HoldFrames, Light, LightLevel, MapDrawing,
     PictureAge, PictureColours, PieceOffset, PlaneAngle, PlanePose, PlaneView, PlaneZoom,
     SampleAge, SampleLook, ScreenPoint, SkyContent, SpacePalette, SpriteDrawing, StationFlashStyle,
@@ -110,6 +112,7 @@ struct Output {
     map_writes: Option<Vec<(String, String)>>,
     begin_zebes: Option<bool>,
     effects: Option<Vec<Vec<String>>>,
+    picture: Option<String>,
     refused: Option<bool>,
 }
 
@@ -130,10 +133,20 @@ impl Vector {
     }
 }
 
-impl MusicService for Vector {
-    fn music_busy(&self) -> bool {
-        self.music_busy
-            .unwrap_or_else(|| panic!("{}: music_busy is read but not set", self.id))
+impl Vector {
+    /// The music's reply given with the cut; unstated, the music is busy.
+    fn music(&self) -> MusicBusy {
+        MusicBusy(self.music_busy.unwrap_or(true))
+    }
+}
+
+/// The colour effect reference world-palette-effects' content holds a named effect by. The
+/// fixture names effects by word; each word stands for one reference.
+fn effect_ref(name: &str) -> ColourEffectRef {
+    match name {
+        "NavigationLight" => ColourEffectRef(0),
+        "AmberBlink" => ColourEffectRef(1),
+        other => panic!("no colour effect reference for {other}"),
     }
 }
 
@@ -243,7 +256,7 @@ fn shipped_scene(row: Option<&SceneRow>) -> ExplosionScene {
             row.and_then(|r| r.flash_style.as_ref()),
             "StationFlash",
         )),
-        navigation_light: ColourEffect(pick(row.and_then(|r| r.light.as_ref()), "NavigationLight")),
+        navigation_light: effect_ref(&pick(row.and_then(|r| r.light.as_ref()), "NavigationLight")),
         ship_front: MapDrawing(pick(row.and_then(|r| r.ship_front.as_ref()), "ShipFront")),
         empty_drawing: MapDrawing(pick(row.and_then(|r| r.empty_map.as_ref()), "Empty")),
         pivot: Pair { x: 52, y: 48 },
@@ -538,8 +551,9 @@ fn place_row(place: PiecePlace) -> PlaceRow {
     }
 }
 
-/// Checks the draws and their pieces against the after table, and that each draw shows its
-/// subject's drawing and hands the sprite budget its whole count of pieces, capped.
+/// Checks the draws of the picture the State describes, and their pieces, against the after
+/// table, and that each draw shows its subject's drawing and hands the sprite budget its whole
+/// count of pieces, capped.
 fn check_draws(
     gaps: &mut Vec<String>,
     vector: &Vector,
@@ -649,7 +663,7 @@ fn expected_events(output: &Output) -> Vec<SceneEvent> {
             .as_slice()
         {
             ["stop"] => SceneEvent::StopColourEffects,
-            ["start", effect] => SceneEvent::StartColourEffect(ColourEffect((*effect).to_owned())),
+            ["start", effect] => SceneEvent::StartColourEffect(effect_ref(effect)),
             other => panic!("unknown colour effect request {other:?}"),
         }
     });
@@ -665,6 +679,16 @@ fn expected_events(output: &Output) -> Vec<SceneEvent> {
         .chain(map_writes)
         .chain(handoff)
         .collect()
+}
+
+/// The picture the output table says the cut publishes: the draws the State describes, or
+/// none.
+fn expected_picture(vector: &Vector, state_draws: Vec<SceneDraw>) -> PublishedPicture {
+    match vector.output.picture.as_deref() {
+        Some("draws") => PublishedPicture::Draws(state_draws),
+        Some("none") => PublishedPicture::None,
+        other => panic!("{}: output picture {other:?}", vector.id),
+    }
 }
 
 /// Notes a mismatch of one field.
@@ -762,15 +786,31 @@ fn every_vector_passes() {
         let mut state = start_of(vector);
         let before = state.clone();
         check_before(&mut gaps, vector, &state, &scene);
-        let result = step(&mut state, vector.completion(), vector, &scene, rules);
+        let result = step(
+            &mut state,
+            vector.completion(),
+            vector.music(),
+            &scene,
+            rules,
+        );
         check_after(&mut gaps, vector, &state, &scene);
         let refused = vector.output.refused.unwrap_or(false);
         check(&mut gaps, &vector.id, "refused", &refused, &result.is_err());
         let events = if let Ok(report) = result {
-            check_draws(&mut gaps, vector, &state, &scene, &report.draws);
+            let state_draws = draws(&state, &scene).unwrap();
+            check_draws(&mut gaps, vector, &state, &scene, &state_draws);
+            let expected = expected_picture(vector, state_draws);
+            check(&mut gaps, &vector.id, "picture", &expected, &report.picture);
             report.events
         } else {
             check(&mut gaps, &vector.id, "refused state", &before, &state);
+            check(
+                &mut gaps,
+                &vector.id,
+                "refused picture",
+                &None,
+                &vector.output.picture,
+            );
             Vec::new()
         };
         check(
@@ -791,8 +831,8 @@ fn every_vector_passes() {
 }
 
 #[test]
-fn the_vector_file_holds_52_vectors() {
-    assert_eq!(vectors().len(), 52);
+fn the_vector_file_holds_53_vectors() {
+    assert_eq!(vectors().len(), 53);
 }
 
 fn every_behaviour() -> impl Iterator<Item = BehaviourId> {

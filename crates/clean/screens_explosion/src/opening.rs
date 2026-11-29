@@ -8,7 +8,7 @@ use types::explosion::{
 };
 
 use crate::events::{MusicDelay, MusicRequest, SceneEvent};
-use crate::owners::MusicService;
+use crate::owners::MusicBusy;
 use crate::{plane, sky};
 
 /// Spec: `StationPictureArrives`. The plane's first pose: square, at its size, scrolled
@@ -77,19 +77,19 @@ fn prepare(state: &mut ExplosionState, scene: &ExplosionScene) -> Vec<SceneEvent
 }
 
 /// Spec: `NavigationLightStarts`. The scene asks world-palette-effects to stop every running
-/// colour effect, then to start the imported navigation light. It runs no light of its own and
-/// never asks the light to stop.
-fn start_navigation_light(scene: &ExplosionScene) -> [SceneEvent; 2] {
+/// colour effect, then to start the navigation light, naming the content's reference to it as it
+/// stands. It runs no light of its own and never asks the light to stop.
+const fn start_navigation_light(scene: &ExplosionScene) -> [SceneEvent; 2] {
     [
         SceneEvent::StopColourEffects,
-        SceneEvent::StartColourEffect(scene.navigation_light.clone()),
+        SceneEvent::StartColourEffect(scene.navigation_light),
     ]
 }
 
 /// Spec: `StationAwaitsMusic`. The station stays dark while the music is busy; once it is
 /// ready the reveal begins, pose and light as they are.
-pub fn await_music(state: &mut ExplosionState, music: &impl MusicService) {
-    if !music.music_busy() {
+pub const fn await_music(state: &mut ExplosionState, music: MusicBusy) {
+    if !music.0 {
         state.stage = ExplosionStage::Revealing;
     }
 }
