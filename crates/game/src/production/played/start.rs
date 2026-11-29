@@ -150,44 +150,19 @@ fn fresh_at((x, y): (u16, u16)) -> Result<samus::State, Fault> {
     Ok(fresh(her, pose))
 }
 
-/// Her State as she is created, at rest where and as she is made, with no speed and nothing
-/// chosen before.
-///
-/// Residual (#1060): samus-movement states no entry for a newly created Samus yet, so game
-/// writes her motion here; the figure takes her pose in the plain sprite.
+/// Her State as she is created at `her`, standing still facing the way `pose` faces
+/// (samus-movement `NewlyCreated`). The figure holds the pose the entry made, in the plain sprite.
 pub(super) fn fresh(her: types::Position, pose: types::Pose) -> samus::State {
-    let samus = samus_movement::Samus {
-        position: her,
-        pose,
-        run: samus_movement::Run {
-            speed: types::ZERO,
-            way: types::Side::of(pose.facing),
-            carry: samus_movement::Carry::FollowsPad,
-            dash: types::ZERO,
-            dashing: samus_movement::Dashing::Off,
-        },
-        vertical: samus_movement::Vertical {
-            speed: types::ZERO,
-            phase: samus_movement::Phase::Ground,
-            bounces: samus_movement::Bounces::None,
-        },
-        choices: samus_movement::Choices::starting_in(pose),
-        seat: samus_movement::Seat::Unseated,
-        jump_held: samus_movement::JumpHeld::NONE,
-        // No push: the new game clears the side, which reads as left.
-        knockback: samus_movement::Knockback::spent(types::Side::Left),
-        getaway: samus_movement::Getaway::Idle,
-        getaway_release_speed: None,
-    };
+    let made = samus_movement::Samus::appears(her, pose.facing);
     samus::State {
-        last_draw_jump: Model(samus_movement::JumpButton::Up),
-        travelled: Model(samus_movement::TravelledDistances::default()),
-        movement: Model(samus),
-        appearance: Model(samus_appearance::AppearanceState::INITIAL),
         figure: Model(samus_appearance::Figure {
-            pose,
+            pose: made.samus.pose,
             sprite: types::Sprite::Plain,
         }),
+        last_draw_jump: Model(made.last_draw),
+        travelled: Model(made.travelled),
+        movement: Model(made.samus),
+        appearance: Model(samus_appearance::AppearanceState::INITIAL),
     }
 }
 
