@@ -296,15 +296,6 @@ impl State {
 }
 
 impl super::State {
-    /// Whether the station's boss counts as beaten, as progress and the stage hold it.
-    fn ridley_beaten(&self) -> bool {
-        room_loading::Run {
-            progress: &self.progress,
-            ceres: self.station.stage,
-        }
-        .ridley_beaten()
-    }
-
     /// The station after a passage's frame, with the actors and the escape shaft `loaded`
     /// places.
     pub(super) fn pass_station(
@@ -313,7 +304,7 @@ impl super::State {
         loaded: &mut super::passage::Loaded,
         pad_and_cover: PadAndCover,
     ) {
-        let ridley_beaten = self.ridley_beaten();
+        let ridley_beaten = room_loading::ridley_beaten(&self.progress);
         let placed = loaded.actors.take();
         let placing = placed.is_some();
         self.station
@@ -387,7 +378,7 @@ impl super::State {
             },
             progress: StationProgress {
                 stage: station.stage,
-                ridley_beaten: self.ridley_beaten(),
+                ridley_beaten: room_loading::ridley_beaten(&self.progress),
             },
             shake_frames_left: self.quake.0.remaining().0,
             random: random.number.0,

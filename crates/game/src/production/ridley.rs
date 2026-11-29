@@ -12,8 +12,7 @@ use data::assets::actors::{BabyShades, CeresRidleyColours};
 use data::assets::art::{Colour, ROW_COLOURS};
 use world_doors::Palette;
 
-/// The screen's first palette of pieces: the eight background palettes come first.
-const SPRITE_ROW: usize = 8;
+use super::room_loading::SPRITE_ROW;
 
 /// A colour of his content or the baby's has more than 15 bits, or one of his fades has no
 /// colour set.
