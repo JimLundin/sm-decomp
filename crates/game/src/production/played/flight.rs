@@ -10,8 +10,9 @@ mod picture;
 
 pub use picture::{Fault as PictureFault, publish};
 
-use super::{arrival, frame};
-use screens_flight::{FrameReport, MusicQueue, RandomDraws, Rules, new_game, step};
+use super::frame;
+use screens_flight::{FrameReport, MusicQueue, RandomDraws, Rules, hands_on, step};
+use types::brightness::Brightness;
 use types::flight::{FlightStage, Scene, State};
 
 /// How a frame ended: its work finished, with audio's reply as it began, or the frame lagged.
@@ -23,7 +24,7 @@ pub enum FrameEnd {
     Lagged,
 }
 
-/// A flight or the new game's dark preparation, with the frame owner's carried State.
+/// A flight or what it hands on to the new game, with the frame owner's carried State.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Journey {
     /// The active scene's State.
@@ -38,8 +39,8 @@ pub struct Journey {
 pub enum Stage {
     /// The flight through its last frame.
     Flight(State),
-    /// The new game is preparing its start.
-    Arrival(arrival::State),
+    /// The flight handed on the brightness the new game begins with (`FlightEnds`).
+    Arrival(Brightness),
 }
 
 /// Why a frame was not played. State is unchanged.
@@ -80,7 +81,7 @@ impl Journey {
         }
     }
 
-    /// Step the flight or its handoff into the dark preparation. The frame of work that
+    /// Step the flight or its handoff to the new game. The frame of work that
     /// changes scenes runs before the preparation's own frame of work. A finished flight
     /// frame returns its report, including the ordered music requests and their delays for audio.
     ///
@@ -96,9 +97,7 @@ impl Journey {
         let finishing = frame::finishing(matches!(end, FrameEnd::Finished(_)));
         let (report, drew) = match &mut self.stage {
             Stage::Flight(flight) if flight.stage == FlightStage::Done => {
-                self.stage = Stage::Arrival(arrival::State::after_flight(
-                    new_game(flight).ok_or(Fault::HandedOn)?,
-                ));
+                self.stage = Stage::Arrival(hands_on(flight).ok_or(Fault::HandedOn)?);
                 (None, begun)
             }
             Stage::Flight(flight) => {

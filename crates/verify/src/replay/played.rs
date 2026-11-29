@@ -425,7 +425,7 @@ enum PictureScope {
 enum Start<'a> {
     Room(&'a FrameRecord),
     Preparing(
-        played::arrival::State,
+        types::brightness::Brightness,
         played::frame::State,
         start::Carried,
         &'a FrameRecord,
@@ -460,7 +460,7 @@ impl<'a> Run<'a> {
         let arrival = arrival::seed(&seed.wram)?;
         let origin = if arrival.preparing() {
             Start::Preparing(
-                arrival,
+                arrival.arrival.brightness,
                 frame::seed(&seed.wram)?,
                 start::Carried::seed(&seed.wram)?,
                 seed,
@@ -486,8 +486,8 @@ impl<'a> Run<'a> {
         let ridley = ridley::content(&rooms.actors.ceres_ridley, &flyby)?;
         // A seed in a new game's preparation holds the intro's RAM: State comes from the start.
         let (room, mut state) = match origin {
-            Start::Preparing(arrival, frame, carried, admitting) => {
-                start::admit(carried, admitting, &start, &rooms, arrival, frame)?
+            Start::Preparing(brightness, frame, carried, admitting) => {
+                start::admit(carried, admitting, &start, &rooms, brightness, frame)?
             }
             Start::Room(seed) => Self::seeded(seed, content, &rooms)?,
         };

@@ -74,7 +74,7 @@ pub(super) fn admit(
     admitting: &oracle_record::FrameRecord,
     start: &NewGame,
     rooms: &Rooms,
-    arrival: played::arrival::State,
+    brightness: types::brightness::Brightness,
     frame: played::frame::State,
 ) -> Result<(seed::Room, played::State), Outcome> {
     let bad = || data_failure(None, "played new game's start");
@@ -95,7 +95,7 @@ pub(super) fn admit(
             screens: carried.screens.concat().try_into().map_err(|_| bad())?,
         },
         carried.health.energy.whole,
-        arrival,
+        brightness,
         frame,
         carried.quake,
         carried.enemy_staging,

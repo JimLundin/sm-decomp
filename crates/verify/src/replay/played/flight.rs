@@ -8,8 +8,10 @@
 //! random number is checked at finished cuts. The flight's brightness and ordered music
 //! requests with their initial delays are checked at every cut. Once setup is done, the run
 //! also checks the stage, plane, transform, scroll, flash, fade, label, sprites and letters typed.
-//! The handoff carries the frame clock and arrival into the room runner for preparation, HUD
-//! setup, the fade and the rooms. [`MASKED`] lists the streams outside the comparison.
+//! The handoff carries the frame clock and the brightness the flight hands on into the room
+//! runner. The new game builds its arrival from that brightness, compared on the handoff's cut,
+//! and the runner goes on through the preparation, HUD setup, the fade and the rooms. [`MASKED`]
+//! lists the streams outside the comparison.
 
 use super::{Report, Stop, arrival, frame, rows::Rows, word};
 use crate::replay::compare::{CompareFault, Observation, compare};
@@ -245,7 +247,7 @@ pub(super) fn play(
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct ArrivalEntry {
-    arrival: game::production::played::arrival::State,
+    brightness: types::brightness::Brightness,
     frame: game::production::played::frame::State,
     controller: super::Controller,
     carry: super::start::Carried,
@@ -366,36 +368,19 @@ impl Continuation {
             if let Err(outcome) = compared {
                 return Ok((held, Stop::At(super::at(cut, outcome))));
             }
-            held = held.saturating_add(1);
             controller = controller.read(current.pad.0, super::polled(&current));
-            if let flight::Stage::Arrival(arrival) = run.journey.stage {
-                if cut == end {
-                    break;
-                }
-                let content = super::connected::Content {
-                    movement: super::movement::Content::load(rom)?,
-                    appearance: super::appearance::Content::load(rom)?,
+            if let flight::Stage::Arrival(brightness) = run.journey.stage {
+                let entry = ArrivalEntry {
+                    brightness,
+                    frame: run.journey.frame,
+                    controller,
+                    carry,
                 };
-                let entry = restored(
-                    &ArrivalEntry {
-                        arrival,
-                        frame: run.journey.frame,
-                        controller,
-                        carry,
-                    },
-                    cut,
-                    "Ceres entry checkpoint",
-                )?;
-                let start =
-                    super::Start::Preparing(entry.arrival, entry.frame, entry.carry, &current);
-                let witnesses = rows.witnesses()?;
-                let mut play = super::Run::load(start, &content, rom, &witnesses)?;
-                play.state.room_video.video = restored_video(&run.video, cut)?;
-                play.cartridge = cartridge;
                 let (more, stop) =
-                    play.through(rows, current, entry.controller, cut.saturating_add(1)..=end)?;
+                    new_game(&entry, rows, rom, current, cut..=end, &run.video, cartridge)?;
                 return Ok((held.saturating_add(more), stop));
             }
+            held = held.saturating_add(1);
             if super::finished(&current) {
                 began = current.clone();
             }
@@ -403,6 +388,57 @@ impl Continuation {
         }
         Ok((held, Stop::End))
     }
+}
+
+/// The new game the flight hands `entry` on to at the first of `cuts`, built from the record
+/// `current` holds there and played on through the rest of `cuts`, with the flight's picture
+/// `video`. The arrival it builds is compared on that first cut, which counts as held once it
+/// matches.
+fn new_game(
+    entry: &ArrivalEntry,
+    rows: &mut Rows<'_>,
+    rom: &Path,
+    current: FrameRecord,
+    cuts: core::ops::RangeInclusive<u64>,
+    video: &Video,
+    cartridge: Option<super::power_on::LiveCartridge>,
+) -> Result<(u64, Stop), Outcome> {
+    let (cut, end) = (*cuts.start(), *cuts.end());
+    let content = super::connected::Content {
+        movement: super::movement::Content::load(rom)?,
+        appearance: super::appearance::Content::load(rom)?,
+    };
+    let entry = restored(entry, cut, "Ceres entry checkpoint")?;
+    let start = super::Start::Preparing(entry.brightness, entry.frame, entry.carry, &current);
+    let witnesses = rows.witnesses()?;
+    let mut play = super::Run::load(start, &content, rom, &witnesses)?;
+    let built = arrival::expected(&current.wram, false)
+        .and_then(|expected| flight_compared(&expected, &arrival::actual(play.state.arrival), cut));
+    if let Err(outcome) = built {
+        return Ok((0, Stop::At(super::at(cut, outcome))));
+    }
+    if cut == end {
+        return Ok((1, Stop::End));
+    }
+    play.state.room_video.video = restored_video(video, cut)?;
+    play.cartridge = cartridge;
+    let (more, stop) =
+        play.through(rows, current, entry.controller, cut.saturating_add(1)..=end)?;
+    Ok((more.saturating_add(1), stop))
+}
+
+/// `expected` against `actual` at `cut`.
+fn flight_compared(
+    expected: &[Observation],
+    actual: &[Observation],
+    cut: u64,
+) -> Result<(), Outcome> {
+    compare(expected, actual).map_err(|fault| match fault {
+        CompareFault::Difference(field) => Outcome::Difference { cut, field },
+        CompareFault::EmptyExpected
+        | CompareFault::DuplicateField(_)
+        | CompareFault::MissingActual(_) => data_failure(Some(cut), "played flight comparison"),
+    })
 }
 
 /// The flight's State, what its last frame reported, its scene, and the label's steps the
@@ -489,10 +525,8 @@ impl Run {
             flight::Stage::Flight(state) => self
                 .compared(&state, report, previous, current)
                 .map_err(at)?,
-            flight::Stage::Arrival(state) => (
-                arrival::expected(&current.wram, false).map_err(at)?,
-                arrival::actual(state),
-            ),
+            // The arrival is compared once the new game builds it (`Continuation::through`).
+            flight::Stage::Arrival(_) => (Vec::new(), Vec::new()),
         };
         expected.extend(frame::expected(&current.wram).map_err(at)?);
         actual.extend(frame::actual(self.journey.frame));
@@ -502,12 +536,7 @@ impl Run {
             ));
             actual.push(frame::random_observation(self.journey.frame.random));
         }
-        compare(&expected, &actual).map_err(|fault| match fault {
-            CompareFault::Difference(field) => Outcome::Difference { cut, field },
-            CompareFault::EmptyExpected
-            | CompareFault::DuplicateField(_)
-            | CompareFault::MissingActual(_) => data_failure(Some(cut), "played flight comparison"),
-        })
+        flight_compared(&expected, &actual, cut)
     }
 
     /// Before the turn, the lanes the frame drew: the pieces of the spritemaps the record's
