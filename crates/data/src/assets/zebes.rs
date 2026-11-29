@@ -3,12 +3,12 @@
 use crate::spritemap::Spritemap;
 pub use types::Colour;
 pub use types::colour_effects::{
-    ColourEffect, ColourSample, EffectContent, EffectEnd, SampleDuration,
+    BrokenContent, ColourEffect, ColourEffectRef, ColourSample, EffectContent, EffectEnd,
 };
 pub use types::zebes::{
-    CaptionContent, CaptionHolds, ColourEffectRef, DrawingPages, PageRefs, PaletteRef, PixelPoint,
-    PlacedPicture, PlanetPictures, SpriteGraphicsRef, SpritePictureRef, StarField, TileGraphicsRef,
-    TileMapRef, ZebesScene,
+    CaptionContent, CaptionHolds, DrawingPages, PageRefs, PaletteRef, PixelPoint, PlacedPicture,
+    PlanetPictures, SpriteGraphicsRef, SpritePictureRef, StarField, TileGraphicsRef, TileMapRef,
+    ZebesScene,
 };
 
 /// The flight's scene and the content its consumers resolve.
