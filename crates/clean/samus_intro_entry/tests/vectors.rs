@@ -107,6 +107,10 @@ mod vectors {
             "Select" => PadButton::Select,
             "L" => PadButton::L,
             "R" => PadButton::R,
+            "Up" => PadButton::Up,
+            "Down" => PadButton::Down,
+            "Left" => PadButton::Left,
+            "Right" => PadButton::Right,
             other => panic!("unknown button {other}"),
         }
     }
@@ -120,6 +124,10 @@ mod vectors {
             PadButton::Select => "Select",
             PadButton::L => "L",
             PadButton::R => "R",
+            PadButton::Up => "Up",
+            PadButton::Down => "Down",
+            PadButton::Left => "Left",
+            PadButton::Right => "Right",
             PadButton::Unrecognized(_) => "unrecognized",
         }
     }
