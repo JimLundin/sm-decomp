@@ -364,6 +364,11 @@ issues is not the fraction of the game reproduced. Session issues select work ID
 owner/stage and intended outcomes, and link the final results. A missed outcome names its cause
 and next work item; it does not silently reset the same goal.
 
+Keep the milestone's actual played-frame and stream figures visible: the fraction of closed
+issues is not the fraction of the game reproduced. Session issues select work IDs, record
+owner/stage and intended outcomes, and link the final results. A missed outcome names its cause
+and next work item; it does not silently reset the same goal.
+
 ## Feature architecture review
 
 At the end of every feature, after delivery and any planned trial, the root reviews the
