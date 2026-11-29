@@ -17,16 +17,20 @@ pub enum BehaviourId {
     LowEnergyWarning,
     /// An owner's refill between frames sets whole energy to her capacity and keeps the rest.
     EnergyRefilled,
+    /// Each start of play starts her health at the whole energy she starts with, nothing
+    /// under way.
+    PlayStarts,
 }
 
 impl BehaviourId {
     /// Every entry in the specification, for catalogue and coverage enumeration.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::PeriodicLoss,
         Self::TailHit,
         Self::ProtectionTime,
         Self::LowEnergyWarning,
         Self::EnergyRefilled,
+        Self::PlayStarts,
     ];
 }
 
@@ -51,8 +55,10 @@ pub struct Behaviour {
 /// `R-maintenance-current` witnesses a frame without a loss or warning change.
 /// `R-tail-hit` and `R-tail-protected` witness a hit and protection spending, and
 /// `R-steam-hit` a hit worth nothing that still grants protection, and `R-flight-refills`
-/// the flight's refill to capacity. Constructed vectors contrast arithmetic, warning
-/// thresholds, hit worths, a hit during protection and expiry, and what a refill keeps.
+/// the flight's refill to capacity, and `R-intro-creation`, `R-ceres-new-game` and
+/// `R-landing-site-start` the starts of play. Constructed vectors contrast arithmetic,
+/// warning thresholds, hit worths, a hit during protection and expiry, what a refill keeps,
+/// and starts at other energies and over a State with everything under way.
 #[must_use]
 pub const fn behaviour(id: BehaviourId) -> Behaviour {
     match id {
@@ -87,6 +93,13 @@ pub const fn behaviour(id: BehaviourId) -> Behaviour {
         BehaviourId::EnergyRefilled => Behaviour {
             id: BehaviourId::EnergyRefilled,
             summary: "a refill fills her whole energy to her capacity and leaves everything else as it was.",
+            kind: Kind::Mechanic,
+            switch: Switch::Fixed,
+            checked: Checked::ByVectors,
+        },
+        BehaviourId::PlayStarts => Behaviour {
+            id: BehaviourId::PlayStarts,
+            summary: "each start of play starts her health at the whole energy she starts with, with nothing under way.",
             kind: Kind::Mechanic,
             switch: Switch::Fixed,
             checked: Checked::ByVectors,

@@ -436,6 +436,9 @@ pub const fn below(a: u16, b: u16) -> bool {
 mod play_time;
 pub use play_time::{PlayFrames, PlayHours, PlayMinutes, PlaySeconds, PlayTime};
 
+mod whole_energy;
+pub use whole_energy::WholeEnergy;
+
 mod palette;
 pub use palette::{Colour, PALETTE_SLOTS, Palette, Palettes, ROW_COLOURS, RowColours};
 

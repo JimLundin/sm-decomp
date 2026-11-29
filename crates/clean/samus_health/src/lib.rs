@@ -2,59 +2,28 @@
 //! Samus's current energy, her protection after an eligible hit in Ceres (Ridley's tail, or
 //! a steam puff in the escape), and the low-energy warning, played one whole frame at a
 //! time by [`State::play_frame`]. Between frames an owner may refill her energy to her
-//! capacity with [`State::refilled`]. Which frames are admitted, each hitter's touch,
-//! eligibility and worth, loss production, capacities, who asks for a refill and when,
-//! pickups, drawing history and playback belong to neighbouring owners, not to this model.
+//! capacity with [`State::refilled`], and at each start of play her health starts afresh from
+//! the whole energy she starts with, [`State::start_of_play`]. Which frames are admitted, each
+//! hitter's touch, eligibility and worth, loss production, capacities, who asks for a refill
+//! and when, the moment of each start of play, pickups, drawing history and playback belong
+//! to neighbouring owners, not to this model.
 
 use serde::{Deserialize, Serialize};
+use types::WholeEnergy;
 
 mod catalogue;
 pub use catalogue::{Behaviour, BehaviourId, behaviour};
 
-/// Spec: `PeriodicLoss`, `LowEnergyWarning`. Largest admitted whole energy count.
-pub const MAX_WHOLE_ENERGY: u16 = 32767;
+/// Spec: `LowEnergyWarning`. The reference warning threshold's whole-energy count.
+const REFERENCE_THRESHOLD_COUNT: u16 = 30;
 /// Spec: `LowEnergyWarning`. Reference whole-energy warning threshold.
-pub const REFERENCE_WARNING_THRESHOLD: WholeEnergy = WholeEnergy(30);
-
-/// Spec: `PeriodicLoss`, `LowEnergyWarning`. A whole count in 0..=32767.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(try_from = "u16", into = "u16")]
-pub struct WholeEnergy(u16);
-
-impl WholeEnergy {
-    /// Spec: `PeriodicLoss`. Zero whole energy.
-    pub const ZERO: Self = Self(0);
-
-    /// Constructs an admitted whole count, rejecting counts above the spec range.
-    #[must_use]
-    pub const fn new(value: u16) -> Option<Self> {
-        if value <= MAX_WHOLE_ENERGY {
-            Some(Self(value))
-        } else {
-            None
-        }
-    }
-
-    /// The whole count.
-    #[must_use]
-    pub const fn get(self) -> u16 {
-        self.0
-    }
-}
-
-impl TryFrom<u16> for WholeEnergy {
-    type Error = &'static str;
-
-    fn try_from(value: u16) -> Result<Self, Self::Error> {
-        Self::new(value).ok_or("whole energy exceeds 32767")
-    }
-}
-
-impl From<WholeEnergy> for u16 {
-    fn from(value: WholeEnergy) -> Self {
-        value.0
-    }
-}
+pub const REFERENCE_WARNING_THRESHOLD: WholeEnergy =
+    WholeEnergy::new(REFERENCE_THRESHOLD_COUNT).unwrap();
+/// Spec: `PeriodicLoss`. The whole energy a fraction borrows when it is less than the
+/// pending fraction.
+const BORROWED_COUNT: u16 = 1;
+/// Spec: `PeriodicLoss`. The borrow, as a whole-energy count.
+const BORROW: WholeEnergy = WholeEnergy::new(BORROWED_COUNT).unwrap();
 
 /// Spec: `PeriodicLoss`. Current energy, including its fraction in 1/65536 units.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,7 +44,7 @@ impl EnergyAmount {
     /// Spec: `TailHit`. Whole energy taken with a floor of zero; the fraction is kept.
     const fn less_whole(self, worth: WholeEnergy) -> Self {
         Self {
-            whole: WholeEnergy(self.whole.0.saturating_sub(worth.0)),
+            whole: self.whole.saturating_sub(worth),
             fraction: self.fraction,
         }
     }
@@ -83,17 +52,19 @@ impl EnergyAmount {
     /// Spec: `PeriodicLoss`. Exact fractional borrowing, with an empty-energy clamp: a
     /// difference below zero leaves zero whole and zero fraction.
     const fn reduced_by(self, loss: EnergyLoss) -> Self {
-        let borrow = self.fraction < loss.fraction;
-        if self.whole.0 < loss.whole.0 || (self.whole.0 == loss.whole.0 && borrow) {
+        let borrow = if self.fraction < loss.fraction {
+            BORROW
+        } else {
+            WholeEnergy::ZERO
+        };
+        let Some(left) = self.whole.checked_sub(loss.whole) else {
             return Self::ZERO;
-        }
+        };
+        let Some(whole) = left.checked_sub(borrow) else {
+            return Self::ZERO;
+        };
         Self {
-            whole: WholeEnergy(
-                self.whole
-                    .0
-                    .saturating_sub(loss.whole.0)
-                    .saturating_sub(if borrow { 1 } else { 0 }),
-            ),
+            whole,
             fraction: self.fraction.wrapping_sub(loss.fraction),
         }
     }
@@ -206,7 +177,7 @@ impl Warning {
     /// energy turns the warning On and requests Start, leaving it turns it Off and requests
     /// Stop, and a warning already matching requests None. Fractions do not count.
     const fn judged(self, whole: WholeEnergy, rules: Rules) -> (Self, WarningSound) {
-        let low = whole.0 <= rules.warning_threshold.0;
+        let low = whole.get() <= rules.warning_threshold.get();
         match (self, low) {
             (Self::Off, true) => (Self::On, WarningSound::Start),
             (Self::On, false) => (Self::Off, WarningSound::Stop),
@@ -215,11 +186,13 @@ impl Warning {
     }
 }
 
-/// Spec: `PeriodicLoss`, `TailHit`, `ProtectionTime`, `LowEnergyWarning`, `EnergyRefilled`.
+/// Spec: `PeriodicLoss`, `TailHit`, `ProtectionTime`, `LowEnergyWarning`, `EnergyRefilled`,
+/// `PlayStarts`.
 ///
 /// Health's complete State, which a caller may set to any allowed value, read, save and
-/// restore. Reading it changes nothing; only a frame ([`State::play_frame`]) or an owner's
-/// refill between frames ([`State::refilled`]) moves it on.
+/// restore. Reading it changes nothing; only a frame ([`State::play_frame`]), an owner's
+/// refill between frames ([`State::refilled`]) or a start of play ([`State::start_of_play`])
+/// moves it on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
     /// Current energy, the one live energy. The HUD gauge shows its whole count.
@@ -260,6 +233,25 @@ impl Rules {
 }
 
 impl State {
+    /// Spec: `PlayStarts`. Her health as play starts (the intro's creation of Samus, the new
+    /// game in Ceres, the Landing Site after the flight), made from the whole energy that start
+    /// hands in alone, whatever State held before: that whole energy with no fraction, no
+    /// pending loss, the warning Off and no protection. It is not a frame: no other rule runs
+    /// and no warning sound is requested, so the next frame's `LowEnergyWarning` judges the
+    /// starting energy like any other.
+    #[must_use]
+    pub const fn start_of_play(energy: WholeEnergy) -> Self {
+        Self {
+            energy: EnergyAmount {
+                whole: energy,
+                fraction: 0,
+            },
+            pending_loss: EnergyLoss::ZERO,
+            warning: Warning::Off,
+            protection: ProtectionFrames::ZERO,
+        }
+    }
+
     /// Plays one admitted frame (time Running, neither suit; the caller refuses any other
     /// frame before calling), from this State as the frame starts and the frame's impact.
     /// Every rule applies every frame, in this order:

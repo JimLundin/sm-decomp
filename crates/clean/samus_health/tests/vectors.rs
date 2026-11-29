@@ -1,12 +1,12 @@
-//! Every vector played through the whole-frame step or the owner's refill between frames,
-//! and save-and-restore checks.
+//! Every vector played through its step (a whole frame, an owner's refill between frames or
+//! a start of play), and save-and-restore checks.
 
 use samus_health::{
     BehaviourId, EnergyAmount, EnergyLoss, Impact, PlayedFrame, ProtectionFrames, Rules, State,
-    Warning, WarningSound, WholeEnergy, behaviour,
+    Warning, WarningSound, behaviour,
 };
 use serde::Deserialize;
-use types::{Checked, Kind, Switch};
+use types::{Checked, Kind, Switch, WholeEnergy};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -27,6 +27,7 @@ struct Vector {
     sound: Option<WarningSound>,
     inputs: Option<Context>,
     refill: Option<Refill>,
+    start: Option<PlayStart>,
     protection_drawn: Option<ProtectionFrames>,
     rules: Option<RuleOverrides>,
     continues: Option<String>,
@@ -45,6 +46,13 @@ struct RuleOverrides {
 #[serde(deny_unknown_fields)]
 struct Refill {
     capacity: WholeEnergy,
+}
+
+/// Spec: `PlayStarts`. A start of play, naming the whole energy she starts with.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlayStart {
+    energy: WholeEnergy,
 }
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
@@ -177,38 +185,43 @@ fn verify_frame(vector: &Vector, start: State) -> Result<State, Box<dyn std::err
     Ok(played.state)
 }
 
-/// Applies the vector's refill to `start` (which must be its before) and to a saved and
-/// restored copy of it, checks both against the vector, and gives the State it leaves.
-fn verify_refill(
+/// Applies the vector's owner update between frames (a refill or a start of play) to `start`
+/// (which must be its before) and to a saved and restored copy of it, checks both against the
+/// vector, and gives the State it leaves.
+fn verify_owner_update(
     vector: &Vector,
     start: State,
-    refill: Refill,
+    update: impl Fn(State) -> State,
 ) -> Result<State, Box<dyn std::error::Error>> {
     let id = &vector.id;
     assert_eq!(start, State::from(vector.before), "{id} before");
-    // A refill is an owner update between frames: no frame inputs, sound, drawing or rules.
+    // An owner update between frames has no frame inputs, sound, drawing or rules.
     assert!(vector.inputs.is_none(), "{id} inputs");
     assert!(vector.sound.is_none(), "{id} sound");
     assert!(vector.protection_drawn.is_none(), "{id} protection drawn");
     assert!(vector.rules.is_none(), "{id} rules");
-    let refilled = start.refilled(refill.capacity);
-    assert_eq!(
-        restored(start)?.refilled(refill.capacity),
-        refilled,
-        "{id} restored refill"
-    );
-    let expected = State::from(vector.after.ok_or("refill vector lacks after")?);
-    assert_eq!(refilled, expected, "{id} after");
-    assert_eq!(restored(refilled)?, refilled, "{id} restored after");
-    Ok(refilled)
+    let updated = update(start);
+    assert_eq!(update(restored(start)?), updated, "{id} restored update");
+    let expected = State::from(vector.after.ok_or("owner update lacks after")?);
+    assert_eq!(updated, expected, "{id} after");
+    assert_eq!(restored(updated)?, updated, "{id} restored after");
+    Ok(updated)
 }
 
-/// Plays the vector's step, a frame or a refill, from `start` and gives the State it leaves.
+/// Plays the vector's step, a frame, a refill or a start of play, from `start` and gives the
+/// State it leaves.
 fn verify(vector: &Vector, start: State) -> Result<State, Box<dyn std::error::Error>> {
-    vector.refill.map_or_else(
-        || verify_frame(vector, start),
-        |refill| verify_refill(vector, start, refill),
-    )
+    match (vector.refill, vector.start) {
+        (None, None) => verify_frame(vector, start),
+        (Some(refill), None) => {
+            verify_owner_update(vector, start, |state| state.refilled(refill.capacity))
+        }
+        // A start of play is made from its energy alone, whatever State held before.
+        (None, Some(play_start)) => {
+            verify_owner_update(vector, start, |_| State::start_of_play(play_start.energy))
+        }
+        (Some(_), Some(_)) => Err(format!("{} both refills and starts play", vector.id).into()),
+    }
 }
 
 #[test]
@@ -217,8 +230,9 @@ fn samus_health_vectors() -> TestResult {
     let modelled: Vec<_> = data.iter().filter(|v| v.evidence_kind.is_none()).collect();
     // Every vector of the file is either played here or is integration admission evidence.
     assert_eq!(modelled.len() + 3, data.len());
-    assert_eq!(modelled.len(), 34);
+    assert_eq!(modelled.len(), 41);
     assert_eq!(modelled.iter().filter(|v| v.refill.is_some()).count(), 4);
+    assert_eq!(modelled.iter().filter(|v| v.start.is_some()).count(), 6);
     let recorded: Vec<_> = modelled
         .iter()
         .filter(|v| v.source == Source::Recorded)
@@ -231,7 +245,10 @@ fn samus_health_vectors() -> TestResult {
             "R-tail-hit",
             "R-tail-protected",
             "R-steam-hit",
-            "R-flight-refills"
+            "R-flight-refills",
+            "R-landing-site-start",
+            "R-intro-creation",
+            "R-ceres-new-game"
         ]
     );
     assert_eq!(
@@ -239,7 +256,7 @@ fn samus_health_vectors() -> TestResult {
             .iter()
             .filter(|v| v.source == Source::Constructed)
             .count(),
-        29
+        33
     );
     for vector in &modelled {
         if let Some(inputs) = &vector.inputs {
@@ -249,7 +266,7 @@ fn samus_health_vectors() -> TestResult {
         assert_eq!(vector.unsupported, None);
         verify(vector, State::from(vector.before))?;
         if let Some(previous_id) = &vector.continues {
-            // The chain: the previous step's State (a frame's, or an owner's refill) carries
+            // The chain: the previous step's State (a frame's or an owner update's) carries
             // into this one, as it is and through a save and restore.
             let previous = modelled
                 .iter()
@@ -294,6 +311,7 @@ fn integration_admission_metadata_is_not_model_coverage() -> TestResult {
         assert!(vector.rules.is_none());
         assert!(vector.continues.is_none());
         assert!(vector.refill.is_none());
+        assert!(vector.start.is_none());
         let inputs = vector
             .inputs
             .as_ref()
@@ -425,7 +443,13 @@ fn catalogue_metadata_and_checked_ranges() -> TestResult {
         (refill.kind, refill.switch, refill.checked),
         (Kind::Mechanic, Switch::Fixed, Checked::ByVectors)
     );
+    let start = behaviour(BehaviourId::PlayStarts);
+    assert_eq!(
+        (start.kind, start.switch, start.checked),
+        (Kind::Mechanic, Switch::Fixed, Checked::ByVectors)
+    );
     assert_eq!(Rules::REFERENCE.warning_threshold.get(), 30);
+    assert_eq!(WholeEnergy::MAX.get(), 32767);
     assert!(WholeEnergy::new(32768).is_none());
     assert!(toml::from_str::<Rules>("warning_threshold = 32768").is_err());
     assert!(toml::from_str::<Rules>("warning_threshold = -1").is_err());
