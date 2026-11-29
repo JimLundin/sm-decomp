@@ -55,6 +55,11 @@ The getaway's body is the scene's to give (LEGACY, "Ceres station: her body in t
    model chooses only the domain's poses, and the engine runs no other pose's writer. They come
    with the domains that own those poses (spec §7).
 
+2. **The colour reload at an intro placement** (`PlacedStandingLeft`, out of scope). The
+   original reloads her suit's colours at a placement when the pose she last took is a spin or a
+   wall jump and she has the screw attack. She has no items in the intro (none on any intro
+   record), so no placement reaches it, and the spec leaves it out.
+
 ## What other domains own
 
 Each reaches the model as an input those domains give, or leaves it as an output they read. The
