@@ -125,9 +125,17 @@ components of `rust-toolchain.toml` (`rustup show` does it at once). Install a C
 Python 3.12 or later as `/usr/bin/python3`, which runs the confined box's first process, the
 [Claude Code CLI](https://docs.claude.com/en/docs/claude-code) as
 `claude` on `PATH`, `gh` logged in (`gh auth login`), `openssl` and `xz-utils`, and optionally
-`cargo-deny` 0.22.0, which the gate runs where it is installed, `scc` at the standards' `SCC` pin
-(`go install github.com/boyter/scc/v4@v4.1.0`), which `volume` counts with, and `cargo-nextest` at
-the standards' `NEXTEST` pin, which runs the gate's workspace tests.
+`cargo-deny` 0.22.0, which the gate runs where it is installed, `scc` at the standards' `SCC` pin,
+which `volume` counts with, and `cargo-nextest` at the standards' `NEXTEST` pin, which runs the
+gate's workspace tests. `volume` runs only the pinned scc. Install it from its release, checked
+against the release's checksums, here for the pin 4.1.0:
+
+```sh
+mkdir -p ~/.local/bin && cd "$(mktemp -d)"
+gh release download v4.1.0 -R boyter/scc -p scc_Linux_x86_64.tar.gz -p checksums.txt
+sha256sum --check --ignore-missing checksums.txt
+tar -xzf scc_Linux_x86_64.tar.gz -C ~/.local/bin scc
+```
 
 **Folders.** The tools keep their scratch, the lanes' worktrees and the seed under `$TEMP`
 (else `$TMPDIR`, else `/tmp`). `/tmp` is often a RAM file system and is cleared on reboot, and the

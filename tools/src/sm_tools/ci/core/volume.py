@@ -7,14 +7,16 @@ USAGE = """usage: volume [REV]
 
 The code lines of all code that ends up in the app binary, against the 60,000-line ceiling (MODEL
 decision 38): crates/app and every crate `cargo tree -p app -e normal,build` lists, counted by scc
-(the standards' SCC pin) in each crate's src/, test files (tests/ folders, tests.rs and
-<name>_tests.rs) left out. The workspace's other crates follow, outside the total. With REV it
-counts that revision too, in a temporary worktree, and prints each crate's change. A report: it
-exits 0 above the ceiling."""
+in each crate's src/, test files (tests/ folders, tests.rs and <name>_tests.rs) left out. With
+REV it counts that revision too, in a temporary worktree, and prints each crate's change. A
+report: it exits 0 above the ceiling. It refuses an scc other than the standards' SCC pin, a set
+without crates/app and a failed command, naming the cause, and exits 1."""
 CEILING = 60_000
+APP = "crates/app"
+PIN = re.compile(r"^SCC=(\S+)$", re.MULTILINE)
 PATH = re.compile(r"\((/[^)]+)\)")
 CLEAN = "crates/clean/"
-TREE = FrozenList((
+BINARY = FrozenList((
     "cargo",
     "tree",
     "--locked",
@@ -22,9 +24,12 @@ TREE = FrozenList((
     "none",
     "--format",
     "{p}",
+    "-p",
+    "app",
+    "-e",
+    "normal,build",
 ))
-BINARY = FrozenList((*TREE, "-p", "app", "-e", "normal,build"))
-WORKSPACE = FrozenList((*TREE, "--workspace", "--depth", "0"))
+WORKTREE = FrozenList(("git", "worktree", "add", "-q", "--detach"))
 SCC = FrozenList((
     "--no-cocomo",
     "--by-file",
@@ -47,6 +52,28 @@ def crates(listing: str, root: str) -> FrozenList[str]:
         if (match := PATH.search(line)) and match.group(1).startswith(prefix)
     )
     return FrozenList(sorted(FrozenOrderedSet(found)))
+
+
+def pinned(tools_env: str) -> str | None:
+    found = PIN.search(tools_env)
+    return found.group(1) if found else None
+
+
+def wrong_scc(version: str, pin: str | None) -> str | None:
+    words = version.split()
+    found = words[-1] if words else "missing"
+    if pin is not None and found == pin:
+        return None
+    return (
+        f"volume: scc {found} on PATH, but the standards pin SCC={pin};"
+        " install the pin as BUILDING says"
+    )
+
+
+def no_app(binary: Sequence[str], root: str) -> str | None:
+    if APP in binary:
+        return None
+    return f"volume: cargo tree lists no {APP} under {root}"
 
 
 def counted(
@@ -75,7 +102,8 @@ def row(name: str, now: int, was: int | None) -> str:
     return f"{name:<37}{was:>9}{now:>9}{signed(now, was):>9}"
 
 
-def heading(title: str, label: str | None) -> str:
+def heading(label: str | None) -> str:
+    title = "in the binary"
     if label is None:
         return f"{title:<37}{'lines':>9}"
     return f"{title:<37}{label[:9]:>9}{'now':>9}{'change':>9}"
@@ -108,11 +136,9 @@ def against(total: int) -> str:
 
 
 def report(
-    binary: Mapping[str, int],
-    outside: Mapping[str, int],
-    before: tuple[str, Mapping[str, int], Mapping[str, int]] | None,
+    binary: Mapping[str, int], before: tuple[str, Mapping[str, int]] | None
 ) -> str:
-    label, was_binary, was_outside = before or (None, None, None)
+    label, was_binary = before or (None, None)
     crates_now, clean_now = clean(binary)
     total = sum(binary.values())
     since = (
@@ -122,7 +148,7 @@ def report(
     )
     return (
         "\n".join((
-            heading("in the binary", label),
+            heading(label),
             *section(binary, was_binary),
             row(
                 f"crates/clean ({crates_now} crates)",
@@ -130,9 +156,6 @@ def report(
                 None if was_binary is None else clean(was_binary)[1],
             ),
             f"engine total {against(total)}{since}",
-            "",
-            heading("outside the binary", label),
-            *section(outside, was_outside),
         ))
         + "\n"
     )
