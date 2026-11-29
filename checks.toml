@@ -1,0 +1,129 @@
+# The repository's own checks, run as suites of the standards' runner after the Rust tier's
+# format, lint and test units (docs/BUILDING.md). A suite without paths or packages reads the
+# whole project. The ROM suites read their inputs from `replay-data run`.
+
+[[suite]]
+name = "deny"
+command = "cargo deny --locked check bans"
+[[suite.when]]
+tier = "commit"
+paths = ["deny.toml", "Cargo.lock", "**/Cargo.toml"]
+
+[[suite]]
+name = "crate-rules"
+command = "cargo checks crate-rules"
+[[suite.when]]
+tier = "commit"
+
+[[suite]]
+name = "copies"
+command = "cargo checks copies origin/main"
+[[suite.when]]
+tier = "commit"
+
+[[suite]]
+name = "literals"
+command = "cargo checks literals origin/main"
+[[suite.when]]
+tier = "commit"
+
+[[suite]]
+name = "clean-room"
+command = "cargo cleanroom check"
+[[suite.when]]
+tier = "commit"
+
+[[suite]]
+name = "doc-links"
+command = "cargo checks doc-links"
+[[suite.when]]
+tier = "commit"
+
+[[suite]]
+name = "readme"
+command = "cargo run --locked -q -p tools --bin tools -- report --check"
+[[suite.when]]
+tier = "commit"
+
+[[suite]]
+name = "faults-manifest"
+command = "uv run -q --locked --project tools check-mutants validate"
+[[suite.when]]
+tier = "commit"
+paths = [
+    "tools/mutants.toml",
+    "tools/src/sm_tools/faults/**",
+    "tools/src/sm_tools/shell/process.py",
+    "tools/pyproject.toml",
+    "tools/uv.lock",
+    "docs/behaviours/**",
+    "docs/architecture/domains.toml",
+    "crates/game/src/production/**",
+    "crates/game/src/production.rs",
+    "crates/verify/src/replay/played.rs",
+    "scenarios/replay/index.toml",
+    "scenarios/replay/baseline.toml",
+]
+
+[[suite]]
+name = "adjusted-missing"
+command = "uv run -q --locked --project tools adjusted-vectors-run --missing"
+[[suite.when]]
+tier = "commit"
+paths = [
+    "docs/behaviours/**",
+    "scenarios/vectors/**",
+    "crates/clean/**",
+    "tools/cleanroom/**",
+    "tools/src/sm_tools/cleanroom/**",
+    "tools/pyproject.toml",
+    "tools/uv.lock",
+]
+
+[[suite]]
+name = "adjusted-vectors"
+command = "uv run -q --locked --project tools adjusted-vectors-run"
+[[suite.when]]
+tier = "step"
+paths = [
+    "docs/behaviours/**",
+    "scenarios/vectors/**",
+    "crates/clean/**",
+    "crates/vector_file/**",
+    "Cargo.toml",
+    "Cargo.lock",
+    "rust-toolchain.toml",
+    "tools/cleanroom/**",
+    "tools/src/sm_tools/cleanroom/**",
+    "tools/pyproject.toml",
+    "tools/uv.lock",
+]
+
+[[suite]]
+name = "engine-size"
+command = "cargo build --locked -q --release -p app && cargo run --locked -q -p tools --bin tools -- engine-size target/release/super-metroid scenarios/engine-size.toml"
+[[suite.when]]
+tier = "step"
+packages = ["app", "tools"]
+
+[[suite]]
+name = "replay"
+command = "cargo build --locked -q --profile verify -p tools && uv run -q --locked --project tools replay-data run replay baseline target/replay-receipt.toml"
+[[suite.when]]
+tier = "step"
+packages = ["tools", "verify"]
+
+[[suite]]
+name = "content-tests"
+command = "uv run -q --locked --project tools replay-data run cargo nextest run --locked --no-fail-fast --hide-progress-bar -p data -p import"
+[[suite.when]]
+tier = "step"
+packages = ["data", "import"]
+
+[[suite]]
+name = "faults"
+command = "uv run -q --locked --project tools replay-data run check-mutants selectable"
+[[suite.when]]
+tier = "step"
+packages = ["tools", "verify", "game"]
+paths = ["docs/behaviours/**", "docs/architecture/domains.toml"]

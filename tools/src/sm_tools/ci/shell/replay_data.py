@@ -23,8 +23,10 @@ from sm_tools.ci.core.replay_data import (
     PARTS,
     PINS,
     PLAIN,
+    ROM_LINK,
     ROM_SHA256,
     ROW_INDEX,
+    RUN_HELP,
     SEALED_HELP,
     Pins,
     asset_name,
@@ -32,6 +34,7 @@ from sm_tools.ci.core.replay_data import (
     decrypting,
     downloading,
     encrypting,
+    no_rom,
     not_the_rom,
     other_format,
     packed,
@@ -40,7 +43,9 @@ from sm_tools.ci.core.replay_data import (
     stamp,
     unsafe_member,
     unsealing,
+    witness,
 )
+from sm_tools.lane.shell.scratch import scratch
 
 
 class Arguments(argparse.Namespace):
@@ -51,6 +56,7 @@ class Arguments(argparse.Namespace):
     sealed_rom: Path | None = None
     source: Path = Path()
     out: Path = Path()
+    run: Sequence[str] = ()
 
 
 def sha256(path: Path) -> str:
@@ -168,6 +174,7 @@ def fetch(
                 _ = (install / INSTALLED).write_text(
                     stamp(pins), encoding="utf-8"
                 )
+                (install / ROM_LINK).symlink_to(rom.resolve())
                 link = install.with_name(f"{install.name}.link")
                 link.symlink_to(install.name)
                 _ = link.replace(destination)
@@ -193,6 +200,25 @@ def check(destination: Path, pins: Pins = PINS) -> int:
     return 0
 
 
+def installed() -> Path:
+    chosen = os.environ.get("SM_REPLAY_DATA")
+    return Path(chosen) if chosen else scratch() / "collab/replay-data/current"
+
+
+def run_witnessed(command: Sequence[str], pins: Pins = PINS) -> int:
+    destination = installed()
+    if refusal := current(destination, pins):
+        print(refusal)
+        return 3
+    if not (destination / ROM_LINK).is_file():
+        print(no_rom(str(destination)))
+        return 3
+    with tempfile.TemporaryDirectory(prefix="receipts.") as receipts:
+        found = witness(destination.resolve(), Path.cwd(), Path(receipts))
+        done = subprocess.run(command, env=os.environ | found, check=False)
+    return done.returncode
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=DESCRIPTION)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -203,6 +229,8 @@ def main() -> int:
     _ = fetching.add_argument("--sealed-rom", type=Path, help=SEALED_HELP)
     checking = commands.add_parser("check", help=CHECK_HELP)
     _ = checking.add_argument("destination", type=Path)
+    running = commands.add_parser("run", help=RUN_HELP)
+    _ = running.add_argument("run", nargs=argparse.REMAINDER, metavar="COMMAND")
     packing = commands.add_parser("pack", help=PACK_HELP)
     _ = packing.add_argument("source", type=Path)
     _ = packing.add_argument("rom", type=Path)
@@ -212,6 +240,8 @@ def main() -> int:
         fetch(args.rom, args.destination, args.asset, args.sealed_rom)
     elif args.command == "check":
         return check(args.destination)
+    elif args.command == "run":
+        return run_witnessed(args.run)
     else:
         pack(args.source, args.rom, args.out)
     return 0

@@ -127,6 +127,16 @@ class FakeGitHub:
         assert description
         self.statuses.append((head, context))
 
+    def github(self) -> lane_land.GitHub:
+        return lane_land.GitHub(
+            self.open_pr,
+            self.create_pr,
+            self.pr_head,
+            self.ci,
+            self.comment,
+            self.status,
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class Options:
@@ -177,7 +187,7 @@ class Fixture:
             self.root / "body.md",
         )
         try:
-            lane_land.land(landing, github, chosen.gate, lambda: None)
+            lane_land.land(landing, github.github(), chosen.gate, lambda: None)
         except LandingError as error:
             return error.code, f"{self.capsys.readouterr().out}{error}\n"
         return 0, self.capsys.readouterr().out

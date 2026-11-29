@@ -249,14 +249,9 @@ def run(arguments: Sequence[str], root: Path) -> int:
         return 0
     first = arguments[0] if arguments else ""
     if first == "--missing":
-        if len(arguments) == 1:
-            return refuse("--missing needs a DOMAIN")
+        named = arguments[1:] or domains(root)
         try:
-            return (
-                1
-                if sum(missing_in(root, name) for name in arguments[1:])
-                else 0
-            )
+            return 1 if sum(missing_in(root, name) for name in named) else 0
         except CannotProbeError as error:
             return refuse(str(error))
     owners_only = first == "--owners"

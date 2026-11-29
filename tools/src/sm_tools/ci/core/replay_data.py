@@ -1,9 +1,9 @@
 import hashlib
 from dataclasses import dataclass
-from pathlib import PurePosixPath
+from pathlib import PurePath, PurePosixPath
 lazy from collections.abc import Sequence
 
-from ordered import FrozenList
+from ordered import FrozenList, FrozenOrderedDict
 
 ASSET = "replay-data-48dbc7ccc1f9a605.tar.xz.enc"
 ASSET_SHA256 = (
@@ -46,7 +46,26 @@ ASSET_HELP = "a local copy instead of the ci-data release's"
 SEALED_HELP = "decrypt this with SM_ROM_KEY into ROM first"
 PACK_HELP = "encrypt SOURCE/cache and SOURCE/native into OUT"
 CHECK_HELP = "exit 0 when DEST holds the pinned replay data, 3 when it is stale or unstamped"
+RUN_HELP = (
+    "run COMMAND with the witness environment of the install SM_REPLAY_DATA names"
+    " (default $TEMP/collab/replay-data/current); exit 3 when it is stale or holds no ROM"
+)
 INSTALLED = "installed.toml"
+ROM_LINK = "sm.smc"
+LOCK = "scenarios/locks/lsnes.toml"
+WITNESS = FrozenOrderedDict({
+    "SM_ROM": ROM_LINK,
+    "SM_CACHE": "cache",
+    "SM_AUDIO_NATIVE": "native",
+    "SM_CONNECTED_SOURCE": "native",
+    "SM_SEARCH_PACKET": "native/native-search-inputs-v1",
+    "SM_TOUCH_PACKET": "native/native-search-order-v1",
+})
+RECEIPTS = FrozenList((
+    "SM_SEARCH_RECEIPT",
+    "SM_SEARCH_FAULT_RECEIPT",
+    "SM_TOUCH_RECEIPT",
+))
 ROW_INDEX = "lean.txt"
 
 
@@ -145,4 +164,21 @@ def stale(destination: str, stamped: str | None, pins: Pins) -> str | None:
         f"replay data at {destination} is not stamped with the asset"
         f" {pins.asset[:12]} and the cache format {pins.cache!r}; run: uv run"
         f" --locked --project tools replay-data fetch ROM {destination}"
+    )
+
+
+def witness(
+    install: PurePath, top: PurePath, receipts: PurePath
+) -> FrozenOrderedDict[str, str]:
+    return FrozenOrderedDict((
+        *((name, str(install / part)) for name, part in WITNESS.items()),
+        ("SM_LOCK", str(top / LOCK)),
+        *((name, str(receipts / f"{name.lower()}.toml")) for name in RECEIPTS),
+    ))
+
+
+def no_rom(destination: str) -> str:
+    return (
+        f"replay data at {destination} links no ROM; run: uv run --locked"
+        f" --project tools replay-data fetch ROM {destination}"
     )
