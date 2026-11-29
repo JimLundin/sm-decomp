@@ -11,9 +11,10 @@ use screens_zebes::{
 };
 use serde::Deserialize;
 use types::Checked;
+use types::colour_effects::ColourEffectRef;
 use types::zebes::{
-    Brightness, CaptionAge, CaptionContent, CaptionHolds, ColourEffectRef, DrawingPages, FadeWait,
-    FlightView, HoldFrames, LitLevel, MosaicWidth, PageRefs, PaletteRef, PictureMotion, PixelPoint,
+    Brightness, CaptionAge, CaptionContent, CaptionHolds, DrawingPages, FadeWait, FlightView,
+    HoldFrames, LitLevel, MosaicWidth, PageRefs, PaletteRef, PictureMotion, PixelPoint,
     PlacedPicture, PlacedPictures, PlaneAngle, PlanePose, PlaneZoom, PlanetPictures, QuarterBeat,
     ScenePicture, SpriteGraphicsRef, SpritePictureRef, StarField, SubpixelPoint, Subpixels,
     SubtitleChoice, TileGraphicsRef, TileMapRef, UpwardSpeed, ZebesScene, ZebesStage, ZebesState,

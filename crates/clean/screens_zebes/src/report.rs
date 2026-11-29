@@ -1,8 +1,9 @@
 //! What one step reports: the picture it publishes and the requests it sends to their owners.
 
+use types::colour_effects::ColourEffectRef;
 use types::zebes::{
-    Brightness, ColourEffectRef, DrawingPages, FlightView, MosaicWidth, PaletteRef, PixelPoint,
-    SpritePictureRef, ZebesScene, ZebesState,
+    Brightness, DrawingPages, FlightView, MosaicWidth, PaletteRef, PixelPoint, SpritePictureRef,
+    ZebesScene, ZebesState,
 };
 
 use crate::plane::{self, PlaneTransform};
