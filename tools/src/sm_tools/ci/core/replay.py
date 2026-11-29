@@ -7,16 +7,16 @@ from ordered import FrozenList, FrozenOrderedDict
 USAGE = """usage: replay baseline RECEIPT | replay case ID [ARG...]
 
 baseline: checks the required witnesses and the whole reviewed baseline at once, the witnesses
-beside indexed shards, one for each core but the witnesses' (at least one; SM_REPLAY_SHARDS sets
-the number), and merges the shard receipts into RECEIPT, byte for byte the receipt one unsharded
-check writes. Every part runs to its end and prints its log under its own label;
-any failing part fails the check. Needs SM_CACHE, SM_ROM and SM_AUDIO_NATIVE.
+beside 3 indexed shards (SM_REPLAY_SHARDS sets the number, at most one per case), and merges
+the shard receipts into RECEIPT, byte for byte the receipt one unsharded check writes. Every
+part runs to its end and prints its log under its own label; any failing part fails the check.
+Needs SM_CACHE, SM_ROM and SM_AUDIO_NATIVE.
 
 case: checks one indexed diagnostic case, building the verifier from the checkout unless SM_TOOLS
 names one; ARGs go to `tools replay check`."""
 INDEX = "scenarios/replay/index.toml"
 BASELINE = "scenarios/replay/baseline.toml"
-WITNESS_CORES = 1
+SHARDS = 3
 BUILT_TOOLS = "target/verify/tools"
 DEFAULT_ROM = "rom/sm.smc"
 REQUIRED = FrozenList(("SM_CACHE", "SM_ROM", "SM_AUDIO_NATIVE"))
@@ -96,11 +96,14 @@ def shard_receipt(logs: PurePath, shard: int) -> str:
     return str(logs / f"shard-{shard}.toml")
 
 
-def shards(env: Mapping[str, str], cores: int | None) -> int:
+def listing(env: Mapping[str, str]) -> FrozenList[str]:
+    return FrozenList((tools(env), "replay", "list", INDEX))
+
+
+def shards(env: Mapping[str, str], cases: int) -> int:
     chosen = env.get("SM_REPLAY_SHARDS", "")
-    if chosen.isdigit() and int(chosen) > 0:
-        return int(chosen)
-    return max(1, (cores or 1) - WITNESS_CORES)
+    count = int(chosen) if chosen.isdigit() and int(chosen) > 0 else SHARDS
+    return min(count, cases)
 
 
 def parts(

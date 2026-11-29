@@ -32,6 +32,9 @@ def after(flag):
 if role == "required-witnesses":
     print("witness log")
     sys.exit(status("WITNESS_STATUS"))
+if args[1] == "list":
+    print("\\n".join(f"case-{{n}}" for n in range(int(os.environ["FAKE_CASES"]))))
+    sys.exit(status("LIST_STATUS"))
 if args[1] == "check" and "--shard" in args:
     shard = after("--shard")
     Path(after("--write")).write_text(shard + "\\n")
@@ -87,7 +90,7 @@ def fakes(
         ("SM_CACHE", "recorded-cache"),
         ("SM_ROM", "player-rom"),
         ("SM_AUDIO_NATIVE", "recorded-native"),
-        ("SM_REPLAY_SHARDS", "3"),
+        ("FAKE_CASES", "77"),
     ):
         monkeypatch.setenv(name, value)
     monkeypatch.delenv("SM_BUNDLE", raising=False)
@@ -200,31 +203,34 @@ def test_a_failed_transition_check_starts_nothing(
 
 
 @pytest.mark.parametrize(
-    ("cores", "chosen", "expected"),
-    [
-        (4, "", 3),
-        (16, "", 15),
-        (1, "", 1),
-        (None, "", 1),
-        (16, "5", 5),
-        (16, "0", 15),
-        (16, "many", 15),
-    ],
+    ("chosen", "cases", "expected"),
+    [("", 77, 3), ("", 2, 2), ("5", 77, 5), ("0", 77, 3), ("many", 77, 3)],
 )
-def test_one_shard_runs_on_each_core_but_the_witnesses(
-    cores: int | None, chosen: str, expected: int
+def test_three_shards_run_unless_chosen_and_never_more_than_the_cases(
+    chosen: str, cases: int, expected: int
 ) -> None:
-    assert shards({"SM_REPLAY_SHARDS": chosen}, cores) == expected
+    assert shards({"SM_REPLAY_SHARDS": chosen}, cases) == expected
 
 
-@pytest.mark.parametrize("count", [1, 8])
+@pytest.mark.parametrize(("chosen", "count"), [("1", 1), ("8", 8), ("300", 77)])
 def test_every_shard_is_checked_and_merged_in_order(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, count: int
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, chosen: str, count: int
 ) -> None:
     _ = fakes(tmp_path, monkeypatch)
-    monkeypatch.setenv("SM_REPLAY_SHARDS", str(count))
+    monkeypatch.setenv("SM_REPLAY_SHARDS", chosen)
     receipt = tmp_path / "receipt"
     assert run_baseline(str(receipt)) == 0
     assert receipt.read_text() == "".join(
         f"{shard}/{count}\n" for shard in range(count)
     )
+
+
+def test_a_failed_listing_starts_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log = fakes(tmp_path, monkeypatch)
+    monkeypatch.setenv("LIST_STATUS", "29")
+    receipt = tmp_path / "receipt"
+    assert run_baseline(str(receipt)) == 29
+    assert calls(log) == (TRANSITION, ("tools", "replay", "list", CHECK[3]))
+    assert not receipt.exists()
