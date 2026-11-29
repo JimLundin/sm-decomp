@@ -319,7 +319,7 @@ fn draw_row(draw: &PictureDraw<&str>) -> DrawRow {
 }
 
 impl PictureVector {
-    /// The vector's check: where its sets of colours go, or its picture's draws.
+    /// The vector's check: compares its colour sets' palettes, or its picture's draws.
     pub fn check(&self) -> Option<String> {
         let actual = self
             .colours

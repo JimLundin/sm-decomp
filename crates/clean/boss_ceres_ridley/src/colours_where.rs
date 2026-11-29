@@ -12,9 +12,9 @@ pub enum PaletteBank {
     Pieces,
 }
 
-/// A run of colours on the screen, from the first to the last, in one of its palettes.
+/// The palette's colours a colour set fills, from its first to its last.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ColourSpan {
+pub struct PaletteColours {
     /// The palette's bank.
     pub bank: PaletteBank,
     /// The palette's number in its bank, 0 to 7.
@@ -26,28 +26,28 @@ pub struct ColourSpan {
 }
 
 /// The baby's set: piece palette 3, colours 1 to 15 (`BabyCries`).
-const BABY: [ColourSpan; 1] = [ColourSpan {
+const BABY: [PaletteColours; 1] = [PaletteColours {
     bank: PaletteBank::Pieces,
     palette: 3,
     first: 1,
     last: 15,
 }];
 /// The eye's set: piece palette 7, colours 12 to 14 (`EyeFadesIn`).
-const EYE: [ColourSpan; 1] = [ColourSpan {
+const EYE: [PaletteColours; 1] = [PaletteColours {
     bank: PaletteBank::Pieces,
     palette: 7,
     first: 12,
     last: 14,
 }];
 /// The body's set: piece palettes 7 and 1, colours 1 to 11 in each (`BodyFadesIn`).
-const BODY: [ColourSpan; 2] = [
-    ColourSpan {
+const BODY: [PaletteColours; 2] = [
+    PaletteColours {
         bank: PaletteBank::Pieces,
         palette: 7,
         first: 1,
         last: 11,
     },
-    ColourSpan {
+    PaletteColours {
         bank: PaletteBank::Pieces,
         palette: 1,
         first: 1,
@@ -56,7 +56,7 @@ const BODY: [ColourSpan; 2] = [
 ];
 /// The getaway's and the flyby's body colours: background palette 5, colours 1 to 15
 /// (`GetawayBackdrop`'s `BackgroundBody`, `GetawayPicture`).
-const BACKGROUND_BODY: [ColourSpan; 1] = [ColourSpan {
+const BACKGROUND_BODY: [PaletteColours; 1] = [PaletteColours {
     bank: PaletteBank::Backgrounds,
     palette: 5,
     first: 1,
@@ -64,7 +64,7 @@ const BACKGROUND_BODY: [ColourSpan; 1] = [ColourSpan {
 }];
 /// The getaway's walls in the background: background palette 2, colours 1 to 8
 /// (`GetawayBackdrop`'s `BackgroundWalls`).
-const BACKGROUND_WALLS: [ColourSpan; 1] = [ColourSpan {
+const BACKGROUND_WALLS: [PaletteColours; 1] = [PaletteColours {
     bank: PaletteBank::Backgrounds,
     palette: 2,
     first: 1,
@@ -72,7 +72,7 @@ const BACKGROUND_WALLS: [ColourSpan; 1] = [ColourSpan {
 }];
 /// The getaway's walls among the pieces: piece palette 7, colours 1 to 8 (`GetawayBackdrop`'s
 /// `SpriteWalls`).
-const SPRITE_WALLS: [ColourSpan; 1] = [ColourSpan {
+const SPRITE_WALLS: [PaletteColours; 1] = [PaletteColours {
     bank: PaletteBank::Pieces,
     palette: 7,
     first: 1,
@@ -84,7 +84,7 @@ impl RidleyColours {
     /// it fills. So the eye's and the body's fade change the doors' palette too, which he is
     /// drawn in, while the door of his room keeps its own.
     #[must_use]
-    pub const fn colours_where(self) -> &'static [ColourSpan] {
+    pub const fn colours_where(self) -> &'static [PaletteColours] {
         match self {
             Self::Baby => &BABY,
             Self::Eye => &EYE,
