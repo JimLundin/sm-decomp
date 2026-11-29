@@ -8,13 +8,13 @@ lazy from pathlib import Path
 import pytest
 from ordered import FrozenList, FrozenOrderedDict
 
-from sm_tools.ci.core.proof import INPUTS, Proof, from_toml
+from sm_tools.ci.core.proof import Proof
 from sm_tools.lane.core.land import (
     PR_TRIES,
     LandingError,
     RunListingError,
     ci_state,
-    landing_proof,
+    mismatch,
 )
 from sm_tools.lane.shell import land as lane_land
 from sm_tools.lane.shell.land import Landing, git, pick
@@ -23,7 +23,7 @@ from sm_tools.shell.process import git_out
 PROVING = """
 import os, pathlib, subprocess
 from ordered import FrozenOrderedDict
-from sm_tools.ci.core.proof import INPUTS, JobProof, Proof, to_toml
+from sm_tools.ci.core.proof import JobProof, Proof, to_toml
 
 def git(*arguments):
     return subprocess.run(
@@ -38,7 +38,6 @@ proof = Proof(
     base_tree=git("rev-parse", base + "^{tree}"),
     tools="invented",
     recorded="2026-11-29T00:00:00Z",
-    inputs=FrozenOrderedDict((path, "0" * 64) for path in INPUTS),
     jobs=FrozenOrderedDict({"rules": JobProof(3, "GATE OK x y")}),
 )
 path = pathlib.Path(git("rev-parse", "--absolute-git-dir")) / "proof.toml"
@@ -83,7 +82,8 @@ class FakeGitHub:
         self.listing: str | None = None
         self.prs: dict[str, int] = {}
         self.comments: list[int] = []
-        self.proved_before_pr: list[bool] = []
+        self.statuses: list[tuple[str, str]] = []
+        self.posted_before_pr: list[bool] = []
 
     def open_pr(self, branch: str) -> int | None:
         return self.prs.get(branch)
@@ -91,10 +91,11 @@ class FakeGitHub:
     def create_pr(self, branch: str, title: str, body_file: Path) -> None:
         assert title
         assert body_file.name
-        head = git(self.repo, "ls-remote", "origin", f"refs/heads/{branch}")
-        sha = head.split()[0] if head else ""
-        proofs = git(self.repo, "ls-remote", "origin", f"refs/proof/{sha}")
-        self.proved_before_pr.append(bool(sha and proofs))
+        pushed = git(self.repo, "ls-remote", "origin", f"refs/heads/{branch}")
+        sha = pushed.split()[0] if pushed else ""
+        self.posted_before_pr.append(
+            any(head == sha for head, _ in self.statuses)
+        )
         if self.creates_after:
             self.creates_after -= 1
             return
@@ -120,6 +121,10 @@ class FakeGitHub:
     def comment(self, pr: int, body: str) -> None:
         assert body
         self.comments.append(pr)
+
+    def status(self, head: str, context: str, description: str) -> None:
+        assert description
+        self.statuses.append((head, context))
 
 
 @dataclass(frozen=True, slots=True)
@@ -514,7 +519,7 @@ def test_ignored_files_outside_target_keep_a_worktree(fixture: Fixture) -> None:
     assert not removed.exists()
 
 
-def test_the_proof_is_published_before_the_pull_request_opens(
+def test_the_proof_is_posted_on_the_pushed_head_before_the_pr_opens(
     fixture: Fixture,
 ) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
@@ -522,39 +527,33 @@ def test_the_proof_is_published_before_the_pull_request_opens(
     code, out = fixture.run_land("proved", ("lane/a",), github)
     assert code == 0, out
     head = fixture.main_tip()
-    assert github.proved_before_pr == [True]
-    published = git(fixture.origin, "show", f"refs/proof/{head}:proof.toml")
-    proof = from_toml(published + "\n")
-    assert proof.commit == head
-    assert proof.tree == git(fixture.origin, "rev-parse", f"{head}^{{tree}}")
-    assert f"published refs/proof/{head}" in out
+    assert github.posted_before_pr == [True]
+    assert github.statuses == [(head, "local/rules")]
+    assert f"posted rules on {head[:9]}" in out
 
 
 def test_a_gate_without_a_proof_stops_before_any_push(fixture: Fixture) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
+    github = FakeGitHub(fixture.repo)
     code, out = fixture.run_land(
-        "unproved",
-        ("lane/a",),
-        FakeGitHub(fixture.repo),
-        Options(gate=NO_PROOF_GATE),
+        "unproved", ("lane/a",), github, Options(gate=NO_PROOF_GATE)
     )
     assert code == 1, out
     assert "printed no PROOF line" in out
     refs = git(fixture.origin, "for-each-ref", "--format=%(refname)")
     assert "refs/heads/land/unproved" not in refs.split()
-    assert "refs/proof/" not in refs
+    assert github.statuses == []
 
 
-def test_a_dry_run_publishes_no_proof(fixture: Fixture) -> None:
+def test_a_dry_run_posts_no_proof(fixture: Fixture) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
+    github = FakeGitHub(fixture.repo)
     code, out = fixture.run_land(
-        "dry", ("lane/a",), FakeGitHub(fixture.repo), Options(dry_run=True)
+        "dry", ("lane/a",), github, Options(dry_run=True)
     )
     assert code == 0, out
-    assert "dry run: would publish refs/proof/" in out
-    assert "refs/proof/" not in git(
-        fixture.origin, "for-each-ref", "--format=%(refname)"
-    )
+    assert "post its proof" in out
+    assert github.statuses == []
 
 
 def test_a_proof_of_another_tree_is_refused() -> None:
@@ -565,18 +564,8 @@ def test_a_proof_of_another_tree_is_refused() -> None:
         base_tree="u" * 40,
         tools="invented",
         recorded="2026-11-29T00:00:00Z",
-        inputs=FrozenOrderedDict((path, "0" * 64) for path in INPUTS),
         jobs=FrozenOrderedDict(),
     )
-    with pytest.raises(LandingError):
-        _ = landing_proof(
-            proof,
-            head="h" * 40,
-            tree="x" * 40,
-            base="b" * 40,
-            base_tree="u" * 40,
-        )
-    moved = landing_proof(
-        proof, head="h" * 40, tree="t" * 40, base="n" * 40, base_tree="u" * 40
-    )
-    assert (moved.commit, moved.base) == ("h" * 40, "n" * 40)
+    assert mismatch(proof, tree="x" * 40, base_tree="u" * 40)
+    assert mismatch(proof, tree="t" * 40, base_tree="x" * 40)
+    assert mismatch(proof, tree="t" * 40, base_tree="u" * 40) is None

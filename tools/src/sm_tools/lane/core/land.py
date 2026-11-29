@@ -1,13 +1,13 @@
 import json
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import PurePath
 from typing import cast
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-from sm_tools.ci.core.proof import PROOF_FILE, PROOF_REF, Proof
+from sm_tools.ci.core.proof import JobProof, Proof, status_context
 
 PR_TRIES = 6
 POLL_SECONDS = 15
@@ -155,24 +155,17 @@ def gate_line(status: int, stdout: str, stderr: str) -> Gated:
     return Gated(lines[-1], found.group(1))
 
 
-def landing_proof(
-    proof: Proof, *, head: str, tree: str, base: str, base_tree: str
-) -> Proof:
-    if proof.tree != tree or proof.base_tree != base_tree:
-        message = (
-            f"the gate's proof is of tree {proof.tree[:9]} over {proof.base_tree[:9]},"
-            f" not the landing's {tree[:9]} over {base_tree[:9]}"
-        )
-        raise LandingError(message)
-    return replace(proof, commit=head, base=base)
+def mismatch(proof: Proof, *, tree: str, base_tree: str) -> str | None:
+    if proof.tree == tree and proof.base_tree == base_tree:
+        return None
+    return (
+        f"the gate's proof is of tree {proof.tree[:9]} over {proof.base_tree[:9]},"
+        f" not the landing's {tree[:9]} over {base_tree[:9]}"
+    )
 
 
-def proof_ref(head: str) -> str:
-    return PROOF_REF.format(sha=head)
-
-
-def proof_tree_line(blob: str) -> str:
-    return f"100644 blob {blob}\t{PROOF_FILE}\n"
+def status_description(job: JobProof) -> str:
+    return f"passed locally in {job.seconds}s"
 
 
 def landed_comment(head: str, proof: Proof) -> str:
@@ -180,7 +173,7 @@ def landed_comment(head: str, proof: Proof) -> str:
         f"{name} {job.seconds}s" for name, job in proof.jobs.items()
     )
     return (
-        f"Landed on main as a fast-forward to `{head[:9]}`; CI confirmed its"
-        f" local proof (`{proof_ref(head)}`: {jobs or 'no jobs'}) and ran the"
-        " jobs it lacks."
+        f"Landed on main as a fast-forward to `{head[:9]}`; its local proof"
+        f" posted {jobs or 'no jobs'} as `{status_context('JOB')}` statuses,"
+        " and CI ran the jobs it lacks."
     )

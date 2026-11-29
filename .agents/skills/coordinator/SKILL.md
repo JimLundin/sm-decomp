@@ -41,5 +41,5 @@ Your brief names the group and its issues in order, bottom first.
 
 ## Never
 
-Export, launch or import a confined session; land on `main` or push `refs/proof/*`; rule across
+Export, launch or import a confined session; land on `main` or post `local/*` statuses; rule across
 groups; talk to Jim.

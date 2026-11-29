@@ -16,7 +16,7 @@ lazy from collections.abc import Sequence
 
 from ordered import FrozenList, FrozenOrderedDict
 
-from sm_tools.ci.core.proof import INPUTS, Proof, ProofError, from_toml, to_toml
+from sm_tools.ci.core.proof import Proof, ProofError, from_toml, to_toml
 from sm_tools.ci.shell.replay_data import current
 from sm_tools.lane.core.changes import groups
 from sm_tools.lane.core.gate import (
@@ -399,7 +399,6 @@ def record_proof(
 ) -> Path | None:
     if not key or not recordable(key):
         return None
-    top = Path(out("rev-parse", "--show-toplevel"))
     left = out("merge-base", base, "HEAD")
     proof = Proof(
         commit=out("rev-parse", "HEAD"),
@@ -408,7 +407,6 @@ def record_proof(
         base_tree=out("rev-parse", f"{left}^{{tree}}"),
         tools=key_tools(key),
         recorded=now(),
-        inputs=FrozenOrderedDict((path, digest(top / path)) for path in INPUTS),
         jobs=passed_jobs(ran, started),
     )
     passed = passes()

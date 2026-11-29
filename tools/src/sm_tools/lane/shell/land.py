@@ -11,7 +11,7 @@ lazy from collections.abc import Callable, Sequence
 
 from ordered import FrozenList, FrozenOrderedSet
 
-from sm_tools.ci.core.proof import Proof, ProofError, from_toml, to_toml
+from sm_tools.ci.core.proof import Proof, ProofError, from_toml, status_context
 from sm_tools.lane.core.land import (
     FULL_GATE,
     PENDING,
@@ -27,10 +27,9 @@ from sm_tools.lane.core.land import (
     gate_line,
     held,
     landed_comment,
-    landing_proof,
+    mismatch,
     on,
-    proof_ref,
-    proof_tree_line,
+    status_description,
     worktrees,
 )
 from sm_tools.lane.shell.scratch import scratch
@@ -46,6 +45,7 @@ class GitHub(Protocol):
     def pr_head(self, pr: int) -> str: ...
     def ci(self, branch: str, head: str) -> str: ...
     def comment(self, pr: int, body: str) -> None: ...
+    def status(self, head: str, context: str, description: str) -> None: ...
 
 
 def gh(*arguments: str) -> str:
@@ -123,6 +123,19 @@ class Gh:
     @staticmethod
     def comment(pr: int, body: str) -> None:
         _ = gh("pr", "comment", str(pr), "--body", body)
+
+    @staticmethod
+    def status(head: str, context: str, description: str) -> None:
+        _ = gh(
+            "api",
+            f"repos/{{owner}}/{{repo}}/statuses/{head}",
+            "-f",
+            "state=success",
+            "-f",
+            f"context={context}",
+            "-f",
+            f"description={description}",
+        )
 
 
 def git(repo: Path, *arguments: str) -> str:
@@ -266,30 +279,21 @@ def proof_for(landing: Landing, head: str, gated: Gated) -> Proof:
         message = f"could not read the gate's proof {gated.proof}: {error}"
         raise LandingError(message) from error
     left = git(landing.worktree, "merge-base", base(landing), head)
-    return landing_proof(
+    if reason := mismatch(
         proof,
-        head=head,
         tree=git(landing.worktree, "rev-parse", f"{head}^{{tree}}"),
-        base=left,
         base_tree=git(landing.worktree, "rev-parse", f"{left}^{{tree}}"),
+    ):
+        raise LandingError(reason)
+    return proof
+
+
+def post_proof(github: GitHub, head: str, proof: Proof) -> None:
+    for job, result in proof.jobs.items():
+        github.status(head, status_context(job), status_description(result))
+    print(
+        f"posted {', '.join(proof.jobs) or 'no jobs'} on {head[:9]}", flush=True
     )
-
-
-def with_stdin(repo: Path, stdin: str, *arguments: str) -> str:
-    done = run_git("-C", str(repo), *arguments, stdin=stdin)
-    if done.returncode != 0:
-        message = f"git {' '.join(arguments)}: {done.stderr.strip()}"
-        raise LandingError(message)
-    return done.stdout.strip()
-
-
-def publish(landing: Landing, head: str, proof: Proof) -> None:
-    worktree = landing.worktree
-    blob = with_stdin(worktree, to_toml(proof), "hash-object", "-w", "--stdin")
-    tree = with_stdin(worktree, proof_tree_line(blob), "mktree")
-    root = git(worktree, "commit-tree", tree, "-m", f"local proof of {head}")
-    _ = git(worktree, "push", "-q", "origin", f"+{root}:{proof_ref(head)}")
-    print(f"published {proof_ref(head)}", flush=True)
 
 
 def open_pr(
@@ -435,8 +439,8 @@ def merge(
     wait: Callable[[], None],
 ) -> None:
     head = proved.head
-    publish(landing, head, proved.proof)
     _ = git(landing.worktree, "push", "-q", "-u", "origin", landing.branch)
+    post_proof(github, head, proved.proof)
     pr = open_pr(github, landing, body_file, wait)
     print(f"#{pr} opened for {landing.branch}", flush=True)
     wait_for_ci(landing, github, pr, head, wait)
@@ -471,9 +475,7 @@ def land(
     head, gated = gate(landing, gate_command)
     proof = proof_for(landing, head, gated)
     if landing.title is None or landing.body_file is None:
-        planned = (
-            f"publish {proof_ref(head)}, push {landing.branch} at {head[:9]}"
-        )
+        planned = f"push {landing.branch} at {head[:9]}, post its proof"
         print(f"dry run: would {planned}, open its PR and land it", flush=True)
         clean(landing, head, dry_run=True)
         return

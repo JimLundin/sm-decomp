@@ -2,16 +2,15 @@ name: CI
 
 # The only workflow. The changes job prints which path groups a pull request changed since main,
 # by the changes tool's table, and each job runs only when its group changed. It also reads the
-# head's local proof (refs/proof/SHA, which the land tool publishes before it pushes) and prints
-# which jobs the proof covers, and a covered job doesn't run again here. A pull request's proof
-# covers its jobs when it is of the head's tree and input bytes over an accepted base. A main push
-# to a proved head runs nothing; one to an unproved head runs rust, rules and python to refresh
-# the clean build cache, and builds replay and faults without the ROM, so a pull request's replay
-# and faults start from main's tip. The land tool fast-forwards main to a pull request head whose
-# run passed; jobs skipped by their condition leave the run's conclusion a success. Scheduled and
-# dispatched runs ignore proofs and start every job: the nightly run does every job cold, the
-# backstop for a local environment that drifts, and names the proof its head carries. A
-# dispatched run with a target runs only that replay case or verify library test.
+# head's local proof, the `local/JOB` success statuses the land tool posts on the head before it
+# opens the pull request, and a covered job doesn't run again here. A main push to a proved head
+# runs nothing; one to an unproved head runs rust, rules and python to refresh the clean build
+# cache, and builds replay and faults without the ROM, so a pull request's replay and faults start
+# from main's tip. The land tool fast-forwards main to a pull request head whose run passed; jobs
+# skipped by their condition leave the run's conclusion a success. Scheduled and dispatched runs
+# ignore proofs and start every job: the nightly run does every job cold, the backstop for a local
+# environment that drifts. A dispatched run with a target runs only that replay case or verify
+# library test.
 #   rules     formatting, the dependency, crate and clean-room rules, the copy and literal checks,
 #             doc links and the README.
 #   rust      clippy and the workspace tests.
@@ -35,6 +34,8 @@ on:
 
 permissions:
   contents: read
+  # The changes job reads the head's local/JOB statuses.
+  statuses: read
   # cargo-save deletes a cache family's older caches on main.
   actions: write
 
@@ -71,12 +72,16 @@ jobs:
         id: proof
         if: github.event_name == 'pull_request' || github.event_name == 'push'
         env:
+          GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          ON_MAIN: ${{ github.event_name == 'push' && '--main' || '' }}
-        run: uv run --project tools --locked proof-check "$HEAD_SHA" $ON_MAIN >>"$GITHUB_OUTPUT"
-      - name: Name the local proof this head carries
-        if: github.event_name == 'schedule'
-        run: uv run --project tools --locked proof-check "$GITHUB_SHA" --describe >>"$GITHUB_STEP_SUMMARY"
+        run: |
+          proven=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/statuses" --paginate \
+            --jq '.[] | select(.state == "success" and (.context | startswith("local/"))) | .context')
+          for job in rules rust python adjusted engine-size replay faults; do
+            grep -qx "local/$job" <<<"$proven" && covered=true || covered=false
+            echo "proven_${job//-/_}=$covered" >>"$GITHUB_OUTPUT"
+          done
+          echo "local proof on ${HEAD_SHA::9}: ${proven//$'\n'/, }" >>"$GITHUB_STEP_SUMMARY"
 
   rules:
     needs: changes

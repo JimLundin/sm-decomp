@@ -29,16 +29,6 @@ rule = "banned-api"
 reason = "the replay transition check's shell reads the three ledger files and writes the core's verdict to stdout or stderr"
 
 [[exception]]
-path = "src/sm_tools/ci/shell/proof_check.py"
-rule = "banned-api"
-reason = "the proof check's shell reads argv and the SM_PROOF_ variables, runs git to fetch and read the proof and writes GITHUB_OUTPUT lines and the step summary for the core"
-
-[[exception]]
-path = "src/sm_tools/ci/shell/proof_check.py"
-rule = "print"
-reason = "the proof check's shell prints the GITHUB_OUTPUT lines and the summary the core makes, and its usage"
-
-[[exception]]
 path = "src/sm_tools/ci/shell/volume.py"
 rule = "banned-api"
 reason = "the volume shell reads argv, finds scc on PATH, runs cargo tree and scc in the checkout or a temporary worktree and writes the core's report"

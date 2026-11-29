@@ -1,6 +1,6 @@
 import tomllib
 from dataclasses import dataclass
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Mapping
 
 from ordered import FrozenList, FrozenOrderedDict
 
@@ -16,15 +16,7 @@ JOBS = FrozenList((
     "replay",
     "faults",
 ))
-INPUTS = FrozenList((
-    "rust-toolchain.toml",
-    "Cargo.lock",
-    "tools/uv.lock",
-    "tools/pyproject.toml",
-    "tools/src/sm_tools/ci/core/replay_data.py",
-))
-PROOF_REF = "refs/proof/{sha}"
-PROOF_FILE = "proof.toml"
+STATUS = "local/{job}"
 FIELDS = FrozenList((
     "version",
     "commit",
@@ -33,7 +25,6 @@ FIELDS = FrozenList((
     "base_tree",
     "tools",
     "recorded",
-    "inputs",
     "jobs",
 ))
 CONTROL = 0x20
@@ -58,7 +49,6 @@ class Proof:
     base_tree: str
     tools: str
     recorded: str
-    inputs: FrozenOrderedDict[str, str]
     jobs: FrozenOrderedDict[str, JobProof]
 
 
@@ -87,12 +77,6 @@ def to_toml(proof: Proof) -> str:
                 ("tools", proof.tools),
                 ("recorded", proof.recorded),
             )
-        ),
-        "",
-        "[inputs]",
-        *(
-            f"{quoted(path)} = {quoted(digest)}"
-            for path, digest in proof.inputs.items()
         ),
     )
     jobs = (
@@ -123,27 +107,6 @@ def string(fields: Mapping[str, object], name: str) -> str:
         raise ProofError(message) from error
 
 
-def section(fields: Mapping[str, object], name: str) -> Mapping[str, object]:
-    try:
-        return table(required(fields, name))
-    except TypeError as error:
-        message = f"proof: {name}: {error}"
-        raise ProofError(message) from error
-
-
-def inputs_of(fields: Mapping[str, object]) -> FrozenOrderedDict[str, str]:
-    found = section(fields, "inputs")
-    if unknown := FrozenList(path for path in found if path not in INPUTS):
-        message = (
-            f"proof: inputs outside {', '.join(INPUTS)}: {', '.join(unknown)}"
-        )
-        raise ProofError(message)
-    if missing := FrozenList(path for path in INPUTS if path not in found):
-        message = f"proof: inputs without {', '.join(missing)}"
-        raise ProofError(message)
-    return FrozenOrderedDict((path, string(found, path)) for path in INPUTS)
-
-
 def job_of(name: str, value: object) -> JobProof:
     try:
         fields = table(value)
@@ -158,9 +121,11 @@ def job_of(name: str, value: object) -> JobProof:
 
 
 def jobs_of(fields: Mapping[str, object]) -> FrozenOrderedDict[str, JobProof]:
-    found: Mapping[str, object] = (
-        section(fields, "jobs") if "jobs" in fields else FrozenOrderedDict()
-    )
+    try:
+        found = table(fields.get("jobs", {}))
+    except TypeError as error:
+        message = f"proof: jobs: {error}"
+        raise ProofError(message) from error
     if unknown := FrozenList(name for name in found if name not in JOBS):
         message = f"proof: jobs outside {', '.join(JOBS)}: {', '.join(unknown)}"
         raise ProofError(message)
@@ -188,24 +153,9 @@ def from_toml(source: str) -> Proof:
         base_tree=string(fields, "base_tree"),
         tools=string(fields, "tools"),
         recorded=string(fields, "recorded"),
-        inputs=inputs_of(fields),
         jobs=jobs_of(fields),
     )
 
 
-def lacking(
-    proof: Proof,
-    *,
-    tree: str,
-    base: str,
-    inputs: Mapping[str, str],
-    started: Sequence[str],
-) -> FrozenList[str]:
-    matches = (
-        proof.tree == tree
-        and proof.base == base
-        and all(proof.inputs.get(path) == inputs.get(path) for path in INPUTS)
-    )
-    return FrozenList(
-        job for job in started if not matches or job not in proof.jobs
-    )
+def status_context(job: str) -> str:
+    return STATUS.format(job=job)

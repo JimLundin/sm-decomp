@@ -156,10 +156,10 @@ CI runs only the jobs the proof lacks (MODEL §1 decision 39).
    with the same tools, a lane's included, prints `GATE REUSED` and runs only the review
    findings. It stops before any push when the gate prints no `PROOF` line, so a batch whose
    proof fails is found from the gate's output, before CI.
-3. It publishes the proof at `refs/proof/HEAD`, then pushes `land/NAME`, opens its PR, retrying
-   `gh pr create`, and stops when no PR opens. CI reads the proof and runs only the jobs it
-   lacks. The tool waits for that run, polling through gh and fetch failures until it times out,
-   then fast-forwards `main` to the head.
+3. It pushes `land/NAME`, posts a `local/JOB` success status on the head for each job the proof
+   holds, then opens its PR, retrying `gh pr create`, and stops when no PR opens. CI reads the proof
+   and runs only the jobs it lacks. The tool waits for that run, polling through gh and fetch
+   failures until it times out, then fast-forwards `main` to the head.
 4. It removes the worktree, local branch and remote branch of each lane and of the landing once
    all their commits are on `main`, by hash or as the same patch. A worktree stays when it has
    uncommitted changes or ignored files other than `target/` and Python caches, and so does a
