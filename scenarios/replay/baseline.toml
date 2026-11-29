@@ -1,5 +1,5 @@
 format = 1
-index_sha256 = "73ec06689acb36bc61110fdc2166d50a6d1731da57c77016406f9feaac7f558b"
+index_sha256 = "af813b2ae7fb5cbf6a3bed4538c3ec2cf1feeaef9736bb25a6d9c1e932764d78"
 
 [[case]]
 id = "movement/D-inherited-cut"
@@ -1225,16 +1225,16 @@ pending_restorations = 0
 id = "departure/dispatch-to-load"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "16eda651b6f167c3850deb267f00709619514e178687dbf86f116c984a4428ec"
+observation_sha256 = "7a39eef699dd0fac56b364621d0cec542471c855e0380027ea7f5d76e3523d8f"
 
 [case.counts]
 cuts = 1882
-fields = 3764
+fields = 5646
 outputs = 0
 publications = 0
 replies = 0
 null_cuts = 75
-null_fields = 1957
+null_fields = 3838
 restorations = 1882
 pending_boundaries = 0
 pending_restorations = 0

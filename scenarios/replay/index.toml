@@ -1820,9 +1820,9 @@ profile = "reference"
 responsibilities = ["departure"]
 content = "player-rom-import"
 inputs = "departure-cuts"
-expectations = { provider = "pinned-record-cache", fields = ["departure.random", "departure.entry-door"], outputs = [] }
+expectations = { provider = "pinned-record-cache", fields = ["departure.random", "departure.entry-door", "departure.loading"], outputs = [] }
 checkpoints = true
-limits = ["The seed is the request cut. The blackout's dispatch hands the station cut 242 as its first; the station takes the cuts to its hand-off on 1004, the flight from 1005, and its load request on 2123 makes the scene Loading. Each cut compares the random number and the room's entry door.", "Production supplies the station's stage, its hand-on and the flight's load request; only each cut's completion, finished-frame count and music reply come from the record. The loader's arms are the vectors': no loader cut is in this scope."]
+limits = ["The seed is the request cut. The blackout's dispatch hands the station cut 242 as its first; the station takes the cuts to its hand-off on 1004, the flight from 1005, and its load request on 2123 makes the scene Loading. Each cut compares the random number, the room's entry door and whether the scene is Loading against the game state the load sets.", "Production supplies the station's stage, its hand-on and the flight's load request; only each cut's completion, finished-frame count and music reply come from the record. The loader's arms are the vectors': no loader cut is in this scope."]
 
 [[case.borrowed]]
 operation = "station-finished-frames"
