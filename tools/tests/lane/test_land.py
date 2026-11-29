@@ -9,13 +9,16 @@ import pytest
 from ordered import FrozenList, FrozenOrderedDict
 
 from sm_tools.lane.core.land import (
+    NOTES,
+    NOTES_BACKOFF_SECONDS,
+    NOTES_TRIES,
     PR_TRIES,
     LandingError,
     RunListingError,
     ci_state,
 )
 from sm_tools.lane.shell import land as lane_land
-from sm_tools.lane.shell.land import Landing, git, pick
+from sm_tools.lane.shell.land import Landing, git, pick, push_notes
 from sm_tools.shell.process import git_out
 
 RECORDING = FrozenList((
@@ -506,3 +509,66 @@ def test_a_dry_run_pushes_no_notes(fixture: Fixture) -> None:
     assert code == 0, out
     assert "would push refs/notes/checks" in out
     assert not git(fixture.origin, "ls-remote", ".", "refs/notes/checks")
+
+
+def note(clone: Path, message: str) -> None:
+    _ = git(clone, "notes", f"--ref={NOTES}", "add", "-f", "-m", message)
+
+
+@dataclass(frozen=True, slots=True)
+class Racers:
+    origin: Path
+    ours: Path
+    theirs: Path
+
+    def on_origin(self) -> str:
+        return git(self.origin, "notes", f"--ref={NOTES}", "show", "main")
+
+
+@pytest.fixture
+def racers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Racers:
+    for name, value in ENVIRONMENT.items():
+        monkeypatch.setenv(name, value)
+    origin = tmp_path / "origin.git"
+    _ = git_out("init", "-q", "--bare", "-b", "main", str(origin))
+    seeded = tmp_path / "seeded"
+    _ = git_out("init", "-q", "-b", "main", str(seeded))
+    _ = commit(seeded, "base.txt")
+    _ = git(seeded, "push", "-q", str(origin), "main")
+    clones = (tmp_path / "ours", tmp_path / "theirs")
+    for clone in clones:
+        _ = git_out("clone", "-q", str(origin), str(clone))
+    return Racers(origin, *clones)
+
+
+def test_a_notes_push_that_loses_a_race_merges_and_keeps_both(
+    racers: Racers,
+) -> None:
+    note(racers.theirs, "rust lint .")
+    note(racers.ours, "python lint tools")
+    _ = git(racers.theirs, "push", "-q", "origin", NOTES)
+    pauses: list[float] = []
+    push_notes(racers.ours, pauses.append)
+    assert racers.on_origin().splitlines() == [
+        "python lint tools",
+        "rust lint .",
+    ]
+    assert pauses == [NOTES_BACKOFF_SECONDS]
+
+
+def test_a_notes_push_origin_keeps_rejecting_fails_by_name(
+    racers: Racers,
+) -> None:
+    note(racers.theirs, "rust lint .")
+    _ = git(racers.theirs, "push", "-q", "origin", NOTES)
+    hook = racers.origin / "hooks" / "pre-receive"
+    _ = hook.write_text("#!/bin/sh\necho busy >&2\nexit 1\n", encoding="utf-8")
+    hook.chmod(0o755)
+    note(racers.ours, "python lint tools")
+    pauses: list[float] = []
+    with pytest.raises(
+        LandingError, match=f"rejected {NOTES} {NOTES_TRIES} times"
+    ):
+        push_notes(racers.ours, pauses.append)
+    assert len(pauses) == NOTES_TRIES - 1
+    assert pauses == sorted(pauses)

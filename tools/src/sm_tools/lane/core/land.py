@@ -32,6 +32,10 @@ PREREVIEW = FrozenList((
     "prereview",
 ))
 NOTES = "refs/notes/checks"
+NOTES_FETCHED = "refs/notes/origin/checks"
+NOTES_UNION = "cat_sort_uniq"
+NOTES_TRIES = 5
+NOTES_BACKOFF_SECONDS = 1.0
 
 
 class LandingError(Exception):
@@ -141,6 +145,12 @@ def proving(standards: str, base: str) -> FrozenList[FrozenList[str]]:
 def failed_check(command: Sequence[str], status: int) -> str:
     return (
         f"{' '.join(command)} failed with status {status}; nothing was pushed"
+    )
+
+
+def notes_rejected(tries: int, reason: str) -> LandingError:
+    return LandingError(
+        f"origin rejected {NOTES} {tries} times, merging its notes before each retry: {reason}; run this again"
     )
 
 
