@@ -1,8 +1,9 @@
+from dataclasses import dataclass
 lazy from collections.abc import Sequence
 
 from ordered import FrozenList
 
-USAGE = """usage: worktree add <branch> <path> <base> | seed
+USAGE = """usage: worktree add <branch> <path> <base> | seed | status | stop <branch> | prune [--dry-run]
 
 add: a lane worktree on a new branch, its target/ taking the build of the seed, one worktree at
 $SM_SEED_DIR (default $TEMP/sm-seed) built at main the way lanes build. The build is hard-linked
@@ -11,7 +12,23 @@ are copied. The lane's tracked files are dated 2000-01-01 and those that differ 
 commit are touched, so only what they feed rebuilds. When a build configuration file differs, such
 as a Cargo.toml, Cargo.lock or build.rs, every tracked file is touched, as mtimes restore does.
 
-seed: builds the one seed at origin/main (the root, off-hours)."""
+seed: builds the one seed at origin/main (the root, off-hours).
+
+prune: deletes the target/ of every lane worktree whose branch, or detached head, is on
+origin/main (as `git cherry` shows, the test the landing uses), never the main checkout's or
+the seed's, and never one with uncommitted changes or a live gate. It names each kept one and
+why. --dry-run deletes nothing.
+
+status: one row per lane worktree: its branch, its last activity (its head commit's time or the
+newest uncommitted file it holds; now while its gate runs) and its marks. A lane not on main and
+quiet past SM_LANE_CHECK_IN minutes (default 30) is SILENT; uncommitted files, or commits origin
+lacks, mark it DIRTY, so a lane that stopped with work only it holds shows on every pass.
+
+stop: stops the gate running in that branch's worktree (SIGTERM; the gate kills its checks).
+
+add refuses a new lane (exit 3) when the free space on its file system, less SM_LANE_RESERVE_GB
+(default 20), is under one lane's build, SM_LANE_BUILD_GB (default 20), or when SM_LANE_MAX
+(default 12) worktrees already hold a target/. It names the largest prunable targets."""
 LOCKS = FrozenList((".cargo-lock", ".cargo-build-lock", ".cargo-artifact-lock"))
 SEEDED = "target/.seeded"
 SEED_FOLDER = "sm-seed"
@@ -43,3 +60,127 @@ def seeded(how: str, commit: str) -> str:
 
 def seed_built(commit: str, size: str) -> str:
     return f"worktree: seed at {commit}, {size.split(maxsplit=1)[0]}"
+
+
+GB = 1 << 30
+RESERVE_GB = 20
+LANE_GB = 20
+LANE_MAX = 12
+CHECK_IN = 30
+MINUTE = 60
+
+
+@dataclass(frozen=True, slots=True)
+class Checkout:
+    path: str
+    branch: str | None
+    head: str
+
+
+@dataclass(frozen=True, slots=True)
+class Lane:
+    checkout: Checkout
+    has_target: bool
+    on_main: bool
+    gate: int | None
+    uncommitted: bool
+    unpushed: int
+    last: float | None
+
+
+def checkouts(listing: str) -> FrozenList[Checkout]:
+    found: list[Checkout] = []
+    path = head = ""
+    branch: str | None = None
+    for line in (*listing.splitlines(), ""):
+        if line.startswith("worktree "):
+            path = line.removeprefix("worktree ")
+        elif line.startswith("HEAD "):
+            head = line.removeprefix("HEAD ")
+        elif line.startswith("branch refs/heads/"):
+            branch = line.removeprefix("branch refs/heads/")
+        elif not line and path:
+            found.append(Checkout(path, branch, head))
+            path = head = ""
+            branch = None
+    return FrozenList(found)
+
+
+def gigabytes(size: int) -> str:
+    return f"{size / GB:.1f} GB"
+
+
+def held(lane: Lane) -> str | None:
+    if lane.gate is not None:
+        return f"its gate is running (pid {lane.gate})"
+    if lane.uncommitted:
+        return "it has uncommitted changes"
+    return None
+
+
+def prunable(lane: Lane) -> bool:
+    return lane.has_target and lane.on_main and held(lane) is None
+
+
+def short_of(
+    free: int, builds: int, limits: tuple[int, int, int]
+) -> str | None:
+    reserve, lane, most = limits
+    if free - reserve * GB < lane * GB:
+        return f"{gigabytes(free)} free, under the {reserve} GB reserve and a {lane} GB build"
+    if builds >= most:
+        return f"{builds} worktrees already hold a target/, the most is {most}"
+    return None
+
+
+def refusal(reason: str, lanes: Sequence[Lane]) -> str:
+    named = ", ".join(each.checkout.path for each in lanes if prunable(each))
+    hint = f"; worktree prune frees the builds of {named}" if named else ""
+    return f"worktree: no new lane: {reason}{hint}"
+
+
+def age(seconds: float) -> str:
+    minutes = int(seconds // MINUTE)
+    if minutes < MINUTE:
+        return f"{minutes}m"
+    return f"{minutes // MINUTE}h{minutes % MINUTE:02d}m"
+
+
+def status_row(lane: Lane, now: float, check_in: int) -> str:
+    branch = lane.checkout.branch or f"detached {lane.checkout.head[:9]}"
+    quiet = now - lane.last if lane.last is not None else None
+    seen = (
+        "now"
+        if lane.gate is not None
+        else age(quiet)
+        if quiet is not None
+        else "never"
+    )
+    marks = (
+        f"gate {lane.gate} running" if lane.gate is not None else "",
+        "on main" if lane.on_main else "",
+        "SILENT"
+        if lane.gate is None
+        and not lane.on_main
+        and (quiet is None or quiet > check_in * MINUTE)
+        else "",
+        "DIRTY: uncommitted changes" if lane.uncommitted else "",
+        f"DIRTY: {lane.unpushed} commits origin lacks" if lane.unpushed else "",
+    )
+    parts = (branch, seen, *marks, lane.checkout.path)
+    return "  ".join(part for part in parts if part)
+
+
+def pruned_line(lane: Lane, size: int, *, dry_run: bool) -> str:
+    verb = "would remove" if dry_run else "removed"
+    return f"{verb} {lane.checkout.path}/target ({gigabytes(size)})"
+
+
+def kept_line(lane: Lane) -> str | None:
+    if not lane.has_target:
+        return None
+    if reason := held(lane):
+        return f"kept {lane.checkout.path}/target: {reason}"
+    if not lane.on_main:
+        return f"kept {lane.checkout.path}/target: its branch is not on main"
+    return None
