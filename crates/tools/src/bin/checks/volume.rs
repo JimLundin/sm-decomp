@@ -11,9 +11,9 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 
-use crate::changes;
+use crate::changes::{self, git};
+use crate::literals::code_lines;
 
 const APP: &str = "crates/app";
 const CLEAN: &str = "crates/clean/";
@@ -114,23 +114,6 @@ impl Source for Revision<'_> {
     }
 }
 
-fn git(root: &Path, args: &[&str]) -> Result<String, String> {
-    let output = Command::new("git")
-        .current_dir(root)
-        .args(["-c", "core.quotePath=off"])
-        .args(args)
-        .output()
-        .map_err(|e| format!("git {}: {e}", args.join(" ")))?;
-    if !output.status.success() {
-        return Err(format!(
-            "git {}: {}",
-            args.join(" "),
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
-    }
-    String::from_utf8(output.stdout).map_err(|e| format!("git {}: {e}", args.join(" ")))
-}
-
 /// The crates the app binary is built from: `crates/app` and every crate its manifests reach
 /// through `path` dependencies, as directories from the repository root.
 fn binary_crates(
@@ -218,132 +201,6 @@ fn counted(path: &str, directory: &str) -> bool {
 /// Whether a file name is a test module's: `tests.rs` or `<name>_tests.rs`.
 fn is_test_name(name: &str) -> bool {
     name == "tests.rs" || name.ends_with("_tests.rs")
-}
-
-/// What a line scan is inside when the line ends.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Within {
-    #[default]
-    Code,
-    /// Block comments, with their nesting depth.
-    Comment(usize),
-    /// A string literal; raw strings carry the number of `#`s that close them.
-    Text { raw: Option<usize> },
-}
-
-/// The code lines of a Rust file: lines holding anything besides comments and whitespace.
-fn code_lines(text: &str) -> usize {
-    let mut within = Within::Code;
-    let mut count = 0_usize;
-    for line in text.lines() {
-        let (code, after) = scan(line, within);
-        within = after;
-        if code {
-            count = count.saturating_add(1);
-        }
-    }
-    count
-}
-
-/// Whether `line` holds code, and what the scan is inside at its end.
-fn scan(line: &str, start: Within) -> (bool, Within) {
-    let chars: Vec<char> = line.chars().collect();
-    let mut within = start;
-    let mut code = matches!(start, Within::Text { .. });
-    let mut at = 0_usize;
-    while let Some(&here) = chars.get(at) {
-        let next = chars.get(at.saturating_add(1)).copied();
-        let step = match within {
-            Within::Comment(depth) => match (here, next) {
-                ('*', Some('/')) => {
-                    within = depth
-                        .checked_sub(1)
-                        .filter(|d| *d > 0)
-                        .map_or(Within::Code, Within::Comment);
-                    2
-                }
-                ('/', Some('*')) => {
-                    within = Within::Comment(depth.saturating_add(1));
-                    2
-                }
-                _ => 1,
-            },
-            Within::Text { raw: None } => match here {
-                '\\' => 2,
-                '"' => {
-                    within = Within::Code;
-                    1
-                }
-                _ => 1,
-            },
-            Within::Text { raw: Some(hashes) } => {
-                if here == '"' && closes(&chars, at.saturating_add(1), hashes) {
-                    within = Within::Code;
-                    hashes.saturating_add(1)
-                } else {
-                    1
-                }
-            }
-            Within::Code => match (here, next) {
-                ('/', Some('/')) => break,
-                ('/', Some('*')) => {
-                    within = Within::Comment(1);
-                    2
-                }
-                _ if here.is_whitespace() => 1,
-                _ => {
-                    code = true;
-                    let (step, entered) = code_step(&chars, at);
-                    within = entered;
-                    step
-                }
-            },
-        };
-        at = at.saturating_add(step);
-    }
-    (code, within)
-}
-
-/// Whether `hashes` `#`s follow at `from`, closing a raw string.
-fn closes(chars: &[char], from: usize, hashes: usize) -> bool {
-    (0..hashes).all(|offset| chars.get(from.saturating_add(offset)) == Some(&'#'))
-}
-
-/// How far one step of code reaches from `at`, and whether it opens a string.
-fn code_step(chars: &[char], at: usize) -> (usize, Within) {
-    let here = chars.get(at).copied();
-    let after = |offset: usize| chars.get(at.saturating_add(offset)).copied();
-    match here {
-        Some('"') => (1, Within::Text { raw: None }),
-        Some('r') if !word_before(chars, at) => {
-            let hashes = (1..chars.len())
-                .take_while(|offset| after(*offset) == Some('#'))
-                .count();
-            if after(hashes.saturating_add(1)) == Some('"') {
-                (hashes.saturating_add(2), Within::Text { raw: Some(hashes) })
-            } else {
-                (1, Within::Code)
-            }
-        }
-        Some('\'') => match (after(1), after(2)) {
-            (Some('\\'), _) => {
-                let close = (2..chars.len())
-                    .take_while(|offset| after(*offset).is_some_and(|c| c != '\''))
-                    .count();
-                (close.saturating_add(3), Within::Code)
-            }
-            (Some(_), Some('\'')) => (3, Within::Code),
-            _ => (1, Within::Code),
-        },
-        _ => (1, Within::Code),
-    }
-}
-
-/// Whether a word character sits just before `at`, so an `r` there is part of a name.
-fn word_before(chars: &[char], at: usize) -> bool {
-    at.checked_sub(1)
-        .and_then(|before| chars.get(before))
-        .is_some_and(|c| c.is_alphanumeric() || *c == '_')
 }
 
 /// The code lines of each crate a source holds, the binary's crates first.

@@ -22,7 +22,7 @@ fn rust(path: &str) -> bool {
         .is_some_and(|extension| extension == "rs")
 }
 
-fn git(root: &Path, args: &[&str]) -> Result<String, String> {
+pub fn git(root: &Path, args: &[&str]) -> Result<String, String> {
     let output = Command::new("git")
         .current_dir(root)
         .args(["-c", "core.quotePath=off"])
