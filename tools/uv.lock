@@ -273,7 +273,7 @@ wheels = [
 [[package]]
 name = "ordered"
 version = "0.1.0"
-source = { git = "https://github.com/JimLundin/standards?subdirectory=python%2Fordered&rev=d921eb1eb1216f2148e000056b2d97485cd31cc5#d921eb1eb1216f2148e000056b2d97485cd31cc5" }
+source = { git = "https://github.com/JimLundin/standards?subdirectory=python%2Fordered&rev=055a7fa79763809581e7402bf783be0cb33b0391#055a7fa79763809581e7402bf783be0cb33b0391" }
 
 [[package]]
 name = "packaging"
@@ -439,7 +439,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ordered", git = "https://github.com/JimLundin/standards?subdirectory=python%2Fordered&rev=d921eb1eb1216f2148e000056b2d97485cd31cc5" },
+    { name = "ordered", git = "https://github.com/JimLundin/standards?subdirectory=python%2Fordered&rev=055a7fa79763809581e7402bf783be0cb33b0391" },
     { name = "tree-sitter", specifier = "==0.27.0" },
     { name = "tree-sitter-rust", specifier = "==0.24.2" },
 ]
