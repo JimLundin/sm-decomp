@@ -104,7 +104,7 @@ impl DiscoveryRoom {
                     (playback::Authority::Releasing, Some(_), Some(playback::Handoff::Release))
                         if closes =>
                     {
-                        // Finding (#1003): samus-intro-turns runs this release turn under
+                        // Residual (#1188): samus-intro-turns runs this release turn under
                         // recorded control (it begins in Watch); game runs none of its turn here.
                         room.actor.carry.0.demo = rooms::DemoPad::default();
                     }

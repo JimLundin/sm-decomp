@@ -215,6 +215,7 @@ impl Battle {
         flashback::turn(
             &mut self.encounter,
             flashback::Rules::REFERENCE,
+            // Residual (#1017): the encounter runs on the flipped frame parity.
             match parity {
                 Parity::Even => Parity::Odd,
                 Parity::Odd => Parity::Even,
@@ -414,6 +415,7 @@ impl Actors {
             });
         };
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
+        // Residual (#1017): her turn, health tick and shots run only while the fight is visible.
         let visible = frame.state().fight == types::intro::FightVisibility::InFront;
         let (candidates, sounds) = if visible {
             let motion = motion(content, self.gear.items, replies)?;
@@ -447,6 +449,7 @@ impl Actors {
                 .state
                 .protection;
         }
+        // Residual (#1184): the ring's protection and push are written here.
         if let Some(ring) = effects.ring_knockback {
             room.actor.health.0.protection =
                 samus_health::ProtectionFrames::new(ring.invincible_beats)
