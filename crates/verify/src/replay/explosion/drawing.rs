@@ -3,7 +3,7 @@
 use super::super::{compare::Observation, data_failure, result::Outcome};
 use data::assets::explosion::Station;
 use game::production::Production;
-use game::production::played::explosion::{Output, Pages};
+use game::production::played::explosion::{AffinePlane, Output, Pages};
 use screens_explosion::{BurstFrame, MapRegion, MusicRequest, SceneEvent};
 use types::explosion::{
     AsteroidField, BackdropFrame, BurstGroup, ExplosionStage, FadeWait, Light, ScreenPoint,
@@ -62,9 +62,14 @@ const fn group_id(group: BurstGroup) -> u16 {
     }
 }
 
+/// The affine plane the engine last handed over, which a cut without a picture holds.
+#[derive(Default)]
+pub(in crate::replay) struct HeldPlane(Option<AffinePlane>);
+
 pub(in crate::replay) fn actual(
     production: &Production,
     output: Option<&Output>,
+    plane: &mut HeldPlane,
     content: &Station,
 ) -> Result<Vec<Observation>, Outcome> {
     let Some(run) = production.departure() else {
@@ -112,9 +117,12 @@ pub(in crate::replay) fn actual(
         fields.push(quantity("dark", dark.get()));
     }
     if let Some(output) = output {
+        if output.plane.is_some() {
+            plane.0 = output.plane;
+        }
         fields.extend(page_writes(output));
         if !matches!(scene.stage, ExplosionStage::Pending(_)) {
-            fields.extend(drawn(state, output, hold, content)?);
+            fields.extend(drawn(state, plane, hold, content)?);
         }
         fields.push(ordered_requests(&output.events)?);
     } else {
@@ -186,7 +194,7 @@ fn page_writes(output: &Output) -> Vec<Observation> {
 
 fn drawn(
     state: &game::production::played::explosion::State,
-    output: &Output,
+    plane: &HeldPlane,
     hold: u16,
     content: &Station,
 ) -> Result<Vec<Observation>, Outcome> {
@@ -196,8 +204,8 @@ fn drawn(
     fixed(&mut pose, scene.pose.scroll.x.0);
     fixed(&mut pose, scene.pose.scroll.y.0);
     fields.push(words("pose", pose));
-    let Some((m, scroll, pivot)) = output.plane else {
-        return Err(data_failure(None, "station plane missing"));
+    let Some((m, scroll, pivot)) = plane.0 else {
+        return Err(data_failure(None, "station plane not yet handed over"));
     };
     fields.push(words(
         "transform",

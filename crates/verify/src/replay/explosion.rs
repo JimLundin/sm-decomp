@@ -10,7 +10,7 @@ use game::production::played::explosion::{Cut, Destination, State};
 use game::state::video::{Oam, OamEntry};
 use oracle_record::{Cut as RecordCut, FrameRecord, NmiKind};
 
-pub(super) use drawing::{actual, visible};
+pub(super) use drawing::{HeldPlane, actual, visible};
 pub(super) use projections::Observed;
 
 const STAGE: usize = 0x1f51;
@@ -114,7 +114,10 @@ pub(super) fn seed_state(
         word(seed, 0x09e2)? != 0,
         game::production::played::zebes::Colours {
             palette: super::colour_effects::seed_palette(seed, "station seed palette")?,
-            effects: super::colour_effects::station_places(&seed.wram, content.navigation_light)?,
+            effects: super::colour_effects::station_places(
+                &seed.wram,
+                content.scene.navigation_light,
+            )?,
         },
         oam,
     ))

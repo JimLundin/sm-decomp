@@ -3,9 +3,9 @@
 use core::num::NonZeroU8;
 use data::assets::explosion::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, BurstGroup, BurstTrack,
-    Colour, ColourEffect, ColumnOffset, DrawingReference, ExplosionScene, MapDrawing, Pair,
-    Palette, PictureColours, PieceOffset, SampleLook, SkyContent, SpacePalette, SpriteDrawing,
-    Station, StationFlashStyle, Subpixels, TrackSample,
+    Colour, ColumnOffset, DrawingReference, ExplosionScene, MapDrawing, Pair, Palette,
+    PictureColours, PieceOffset, SampleLook, SkyContent, SpacePalette, SpriteDrawing, Station,
+    StationFlashStyle, Subpixels, TrackSample,
 };
 use data::assets::zebes::EffectContent;
 use data::compression::{DecompressError, decompress};
@@ -193,10 +193,11 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Fault> {
         BurstGroup::Last => art.track("last",0xcd1b)?,
         BurstGroup::Final => art.track("final",0xce1b)?,
     };
+    let (light, navigation) = crate::zebes::navigation_light(rom).map_err(|_| Fault::Layout)?;
     let scene = ExplosionScene {
         art: ArtSet("station".into()),
         space_palette: SpacePalette("navigation".into()),
-        navigation_light: ColourEffect("navigation-light".into()),
+        navigation_light: light,
         flash_style: StationFlashStyle("station".into()),
         ship_front: MapDrawing("ship-front".into()),
         empty_drawing: MapDrawing("empty".into()),
@@ -238,7 +239,6 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Fault> {
     ) {
         *out = Colour::new(u16::from_le_bytes(*raw)).ok_or(Fault::Layout)?;
     }
-    let (light, navigation) = crate::zebes::navigation_light(rom).map_err(|_| Fault::Layout)?;
     Ok(Station {
         scene,
         station_map,
@@ -260,6 +260,5 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Fault> {
         ],
         palette,
         effects: EffectContent::from([(light, navigation)]),
-        navigation_light: light,
     })
 }
