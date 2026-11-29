@@ -12,9 +12,9 @@
 #   status bar's wait, "NotBegun", "Pausing" or "Up", absent meaning "Up"; paused, with bar =
 #   "Pausing" only, the frames of the pause so far, 1 to 20.
 # - begins (in place of before, ANewGameBegins only): the flight hands on this frame, with the
-#   brightness it leaves: level, 0 to 15; screen, "Blanked" or "Shown"; and the goal colours it
-#   leaves, inputs' colours (all 0000 where inputs has none). There is no arrival State before
-#   it.
+#   brightness it leaves: level, 0 to 15; screen, "Blanked" or "Shown". The goal colours as they
+#   stand (world-doors' palette) are inputs' colours (all 0000 where inputs has none). There is
+#   no arrival State before it.
 # - inputs (optional; absent means the preparation is not done): start_ready, bool; arrival_x, her x
 #   across the start room, 16-bit px in hex; suit, her suit's sixteen colours, in order;
 #   colours, the screen's goal colours, given as default = { goal } for every colour not listed
@@ -35,8 +35,8 @@
 #   start (begins only), the new game's start: place = [x, y], her place; prior = [x, y], her
 #   prior centre; facing, the way she faces as she is made, a Facing ("Screen"); view = [x, y],
 #   the view's place; remembers = [x, y], her place as the camera remembers it, with no fraction;
-#   station; goal = "kept", every goal colour as the flight handed it on (inputs' colours, or all
-#   0000 where inputs has none).
+#   station; goal = "kept", every goal colour as it stood (inputs' colours, or all 0000 where
+#   inputs has none).
 # - Positions, stations and colours are invented: no start's place, view or station and no
 #   colour is the game's. The recorded cases (named by row and frame elsewhere) keep the stage,
 #   the brightness, the count and the status bar's wait as recorded and move her place, the view

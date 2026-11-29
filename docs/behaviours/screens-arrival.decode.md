@@ -89,14 +89,14 @@ The #1091 amendment (her facing in `ANewGameBegins`) extends that model to
 - **The new game begins** where game's flight hands on (the flight's `Done` to the arrival, a
   screens-flight rule). The arrival's `ANewGameBegins` report replaces game's own start State. Her
   place, her prior centre (`0B10`/`0B14`, equal to her place at cut 3), the view, her remembered
-  place and the station come from the report, and the goal is the one the flight hands on, carried
-  unchanged (all 0 in every record: the evidence for N1, with C-begins-goal pinning that a non-black
-  goal is carried). The report carries her place, her prior centre and her facing: the integrator
-  hands them to samus-movement's `NewlyCreated` (#1060), which makes her movement State, and the
-  arrival crate takes no dependency on it. Her look is samus-appearance's initialization
-  (`AppearanceState::INITIAL`, its §1.6). Her figure stays game's (`fresh_at` wraps the pose
-  `NewlyCreated` makes in `Sprite::Plain`, gap G1) until samus-appearance takes it (#1064, or its
-  next round).
+  place and the station come from the report. The flight hands on the brightness alone; the goal is
+  world-doors' palette as it stands, carried unchanged (gap G2; all 0 in every record: the evidence
+  for N1, with C-begins-goal pinning that a non-black goal is carried). The report carries her
+  place, her prior centre and her facing: the integrator hands them to samus-movement's
+  `NewlyCreated` (#1060), which makes her movement State, and the arrival crate takes no dependency
+  on it. Her look is samus-appearance's initialization (`AppearanceState::INITIAL`, its §1.6). Her
+  figure stays game's (`fresh_at` wraps the pose `NewlyCreated` makes in `Sprite::Plain`, gap G1)
+  until samus-appearance takes it (#1064, or its next round).
 - **Her facing** (#1091). The original's initialisation (`$91:E00D`) writes pose 0 (facing
   forward, power suit) and pose direction 0: `0A1C`/`0A1E`/`0A20` read 000Ah/0104h/000Ah at
   `any-ceres-arrival` cut 2 (the intro's last pose) and 0/0/0 at cut 3, with her place 80h/48h.

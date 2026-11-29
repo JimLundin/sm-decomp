@@ -20,8 +20,8 @@ ending and the credits.
 
 **What it reads.**
 - **The flight hands on** (screens-flight): the frame the flight to Ceres has finished and the
-  new game begins, with the screen's brightness and the screen's goal colours as the flight
-  leaves them. Which frame that is belongs to screens-flight.
+  new game begins, with the screen's brightness as the flight leaves it. Which frame that is
+  belongs to screens-flight.
 - **The music pause begins** (the start's loading, R2, with the platform's lag, T1; borrowed):
   the loader reports the frame on which it begins the pause it gives the room's music before the
   status bar goes up. Which frame that is is the loader's, so it is an input, true on one frame.
@@ -39,17 +39,17 @@ ending and the credits.
   placing, C1).
 - **Her suit's colours** (samus-appearance's content): the sixteen colours of her suit as it
   stands, the power suit's at a new game.
-- **The screen's goal colours** (the door passage's palette, world-doors), as they stand: as the
-  flight hands them on as the new game begins (`ANewGameBegins`), then the room's as the start's
-  loading writes them (R2), and her block, 192 to 207, the start's own from the frame the status bar
-  goes up (`TheStatusBarGoesUp`).
+- **The screen's goal colours** (the door passage's palette, world-doors), as they stand: as
+  the new game begins (`ANewGameBegins`), then the room's as the start's loading writes them (R2),
+  and her block, 192 to 207, the start's own from the frame the status bar goes up
+  (`TheStatusBarGoesUp`).
 
 **What it hands the others as the new game begins** (§1.4): the new game's start, to the owners that
 hold it from then on: her place and her prior centre, both the start's place, and the way she faces
 as she is made, the screen (the shared `Facing`, `Screen`), to samus-movement, whose `NewlyCreated`
 makes her from them; the view's place and her place as the camera remembers it, to world-camera; the
-station she starts from, to the door passage (world-doors); the goal colours as the flight handed
-them on, to world-doors' palette. The report carries her place, her prior centre and her facing
+station she starts from, to the door passage (world-doors); the goal colours as they stand, kept,
+to world-doors' palette. The report carries her place, her prior centre and her facing
 only; the rest of her State, and every other domain's State at the new game, is the owning domain's
 (§5).
 
@@ -107,18 +107,18 @@ reads them back.
 
 | Input | Type | Read by |
 | --- | --- | --- |
-| the flight hands on | an event, with the screen's `Brightness` and its 256 15-bit goal colours as the flight leaves them (screens-flight) | `ANewGameBegins` |
+| the flight hands on | an event, with the screen's `Brightness` as the flight leaves it (screens-flight) | `ANewGameBegins` |
 | the pause begins | `bool`: the loader begins the room's music pause this frame, the pause before the status bar goes up (the start's loading, R2, with T1's lag; borrowed) | `TheStatusBarGoesUp` |
 | the start ready | `bool`: the game has made the start ready this frame (the start's loading, R2 and C1, with T1's lag; borrowed) | `StartsInTheDark`, `ArrivesAtTheTop` |
 | the start | content: her place as the start loads her `(x, y)`, px, 16-bit; the view's place `(x, y)`, px, 16-bit; the station she starts from, a station of the start's area; the start's own goal colours for her block, sixteen 15-bit colours (the room is R2's) | `ANewGameBegins`, `TheStatusBarGoesUp`, `ArrivesAtTheTop` |
 | her suit's colours | sixteen 15-bit colours (samus-appearance's content, her suit as it stands) | `ArrivesAtTheTop` |
-| the screen's goal colours | 256 15-bit colours (world-doors' palette) as they stand: 192 to 207 the start's own from `TheStatusBarGoesUp`, the rest as the room's loading left them (R2) over the goal the flight handed on (`ANewGameBegins`) | `TheStatusBarGoesUp`, `ArrivesAtTheTop` |
+| the screen's goal colours | 256 15-bit colours (world-doors' palette) as they stand: 192 to 207 the start's own from `TheStatusBarGoesUp`, the rest as the room's loading left them (R2) over the goal as it stood when the new game began (`ANewGameBegins`) | `TheStatusBarGoesUp`, `ArrivesAtTheTop` |
 
 ### 1.4 What it reports (Outputs)
 
 | Output | Type | Read by |
 | --- | --- | --- |
-| the new game's start | an event, as the new game begins only: her place, the start's `(x, y)`, px; her facing as she is made, `Facing`, `Screen`; the view's place, the start's, px; her place as the camera remembers it, the start's, px, with no fraction; the station, the start's; the goal colours as the flight handed them on, all 256 kept | samus-movement `NewlyCreated` (her place, her prior centre, the same place, and her facing: she is made standing still facing the screen); world-camera (the view and her remembered place); world-doors (the station; the goal colours) |
+| the new game's start | an event, as the new game begins only: her place, the start's `(x, y)`, px; her facing as she is made, `Facing`, `Screen`; the view's place, the start's, px; her place as the camera remembers it, the start's, px, with no fraction; the station, the start's; the goal colours as they stand, all 256 kept | samus-movement `NewlyCreated` (her place, her prior centre, the same place, and her facing: she is made standing still facing the screen); world-camera (the view and her remembered place); world-doors (the station; the goal colours) |
 | the status bar goes up | an event, on that frame only | interface-hud (`NewFileStatusBar`, `NewFileMiniMap`, with the frame count as it stands) |
 | her block's goal colours | colours 192 to 207 of the goal, on the frame the status bar goes up: the start's own sixteen, in order; the other goal colours left as they are | world-doors (the goal the arrival's colours and later fades read) |
 | she arrives | an event, on the arrival's frame only, with her place `(x, y)`, px, 16-bit, and her pose | samus-movement (her place; she stands still, facing the screen, with no speed); samus-appearance (her pose's look); boss-ceres-ridley (`PadPlaced`, with her place) |
@@ -138,17 +138,17 @@ reads them back.
   stays as the flight left it.
 - params: none.
 - switch: Fixed.
-- The flight hands on with the brightness `b` and the goal colours `g`; the start's place
-  `(x, y)`, view `(vx, vy)` and station `s` → the stage `Preparing`, the brightness `b`, the
-  fade's count 0, the status bar's wait `NotBegun`; the new game's start: her place `(x, y)`,
-  her prior centre `(x, y)`, her facing `Screen`, the view's place `(vx, vy)`, her place as the
-  camera remembers it `(x, y)` with no fraction, the station `s`, the goal colours `g`, every one
-  kept [R-begins, C-begins-lit, C-begins-edge, C-begins-goal]
+- The flight hands on with the brightness `b`; the goal colours as they stand `g` (world-doors'
+  palette); the start's place `(x, y)`, view `(vx, vy)` and station `s` → the stage `Preparing`, the
+  brightness `b`, the fade's count 0, the status bar's wait `NotBegun`; the new game's start: her
+  place `(x, y)`, her prior centre `(x, y)`, her facing `Screen`, the view's place `(vx, vy)`, her
+  place as the camera remembers it `(x, y)` with no fraction, the station `s`, the goal colours `g`,
+  every one kept [R-begins, C-begins-lit, C-begins-edge, C-begins-goal]
 - So the screen shows nothing new until the fade's first step: a blanked screen stays blanked
   through the preparation and the arrival, and the blank ends on that step
   (`PictureBrightens`, R-first-step).
-- So the goal colours the room's loading doesn't write keep what the flight handed on (black
-  in every record), and show that once the arrival puts the goal on the screen.
+- So the goal colours the room's loading doesn't write keep what they held as the new game
+  began (black in every record), and show that once the arrival puts the goal on the screen.
 - checked: oracle (recorded case N1); constructed.
 
 ### StartsInTheDark
@@ -288,9 +288,9 @@ reads them back.
 - **The random number as the preparation begins (game-random, #1025):** the draw as the
   preparation's frame of work begins.
 - **Loading the start room and placing its enemies (R2, C1):** the station's shaft, its two doors
-  and the shaft's overlay; the room's colours written over the goal the flight handed on. The
-  start's own goal colours for her block (192 to 207) are content of the new game's start, put in
-  the goal by `TheStatusBarGoesUp`.
+  and the shaft's overlay; the room's colours written over the goal as it stood when the new game
+  began. The start's own goal colours for her block (192 to 207) are content of the new game's
+  start, put in the goal by `TheStatusBarGoesUp`.
 - **The flight's end (screens-flight):** which frame the flight hands on, and the brightness it
   leaves.
 - **Her State as she is made (samus-movement, samus-appearance):** the rest of her State as the
