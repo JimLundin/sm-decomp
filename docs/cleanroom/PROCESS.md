@@ -373,9 +373,9 @@ GitHub adds every new issue as Backlog, moves it to In review when a PR links it
 when it closes. A lane claims its issue as it starts: `uv run --locked --project tools worktree
 add <branch> <path> <base> --issue N` assigns the issue and sets it In progress, and `worktree
 status` shows each lane's issues. At each other state change, the agent sets the Status: Ready
-once the issue has a type and no open blocker, Blocked when a blocked-by link opens, In progress
-when it is assigned outside `worktree add`. With the issue number in `N` and the option's ID in
-`STATUS` (Ready `72e8f45b`, Blocked `63989969`, In progress `c447b4f3`):
+once the issue has a type, and In progress when it is assigned outside `worktree add`. A blocked
+issue still shows as blocked through its blocked-by links. With the issue number in `N` and the
+option's ID in `STATUS` (Ready `72e8f45b`, In progress `c447b4f3`):
 
 ```sh
 item=$(gh project item-list 1 --owner JimLundin --format json --limit 500 \
