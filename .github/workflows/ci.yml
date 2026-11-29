@@ -1,24 +1,15 @@
 name: CI
 
-# The only workflow. The changes job prints which path groups a pull request changed since main,
-# by the changes tool's table, and each job runs only when its group changed. It also reads the
-# head's local proof, the `local/JOB` success statuses the land tool posts on the head before it
-# opens the pull request, and a covered job doesn't run again here. A main push to a proved head
-# runs nothing; one to an unproved head runs rust, rules and python to refresh the clean build
-# cache, and builds replay and faults without the ROM, so a pull request's replay and faults start
-# from main's tip. The land tool fast-forwards main to a pull request head whose run passed; jobs
-# skipped by their condition leave the run's conclusion a success. Scheduled and dispatched runs
-# ignore proofs and start every job: the nightly run does every job cold, the backstop for a local
-# environment that drifts. A dispatched run with a target runs only that replay case or verify
-# library test.
-#   rules     formatting, the dependency, crate and clean-room rules, the copy and literal checks,
-#             doc links and the README.
-#   rust      clippy and the workspace tests.
-#   python    the standards' Python commit tier on the tools, and their tests.
-#   adjusted  each Parameter entry's adjusted vector at the reference rules.
-#   engine    the release app's size against its baseline, in the job summary.
-#   replay    the required witnesses, indexed replay and the content tests against the ROM.
-#   faults    every planted replay fault in one selectable build.
+# The only workflow. The checks job runs the standards' runners from the pinned standards
+# (docs/BUILDING.md): the Rust tier's format, lint and test units with the suites of checks.toml,
+# then the Python tier on the tools. Each pass is a note on refs/notes/checks, so the job first
+# verifies the head against the notes on origin and runs nothing more when every unit has one: a
+# head its landing checked passes here without a build. Otherwise it restores the build, fetches
+# the ROM only when a ROM suite (replay, content-tests or faults) lacks a pass, runs both runners,
+# which run only the units without a pass and push the passes they record, and prints the failed
+# units' logs. The nightly run takes the release tier with --no-cache, the backstop for a local
+# environment that drifts, and saves main's build cache. A dispatched run with a target runs only
+# that replay case or verify library test.
 on:
   pull_request:
   push:
@@ -33,11 +24,15 @@ on:
         required: false
 
 permissions:
-  contents: read
-  # The changes job reads the head's local/JOB statuses.
-  statuses: read
+  # The runners push the notes of the passes they record.
+  contents: write
   # cargo-save deletes a cache family's older caches on main.
   actions: write
+
+# bash with pipefail, so a runner's status survives its tee.
+defaults:
+  run:
+    shell: bash
 
 # A new commit replaces its pull request's run; every other run finishes, so main keeps its cache saves.
 concurrency:
@@ -45,284 +40,114 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
+  checks:
+    if: inputs.target == ''
     runs-on: ubuntu-24.04
-    outputs:
-      rust: ${{ steps.groups.outputs.rust }}
-      python: ${{ steps.groups.outputs.python }}
-      rom: ${{ steps.groups.outputs.rom }}
-      adjusted: ${{ steps.groups.outputs.adjusted }}
-      engine: ${{ steps.groups.outputs.engine }}
-      proven_rules: ${{ steps.proof.outputs.proven_rules }}
-      proven_rust: ${{ steps.proof.outputs.proven_rust }}
-      proven_python: ${{ steps.proof.outputs.proven_python }}
-      proven_adjusted: ${{ steps.proof.outputs.proven_adjusted }}
-      proven_engine_size: ${{ steps.proof.outputs.proven_engine_size }}
-      proven_replay: ${{ steps.proof.outputs.proven_replay }}
-      proven_faults: ${{ steps.proof.outputs.proven_faults }}
+    timeout-minutes: 240
+    env:
+      SM_REPLAY_DATA: ${{ runner.temp }}/replay-data
+      TIER: ${{ github.event_name == 'schedule' && 'release --no-cache' || 'step' }}
+      RUST_CHECKS: --checks=format,lint,test${{ github.event_name == 'schedule' && ',test-release' || '' }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: ./.github/actions/tools
-      - name: Find the path groups changed since main
-        id: groups
-        run: uv run --project tools --locked changes ${{ github.event_name == 'pull_request' && 'origin/main' || '' }} >>"$GITHUB_OUTPUT"
-      - name: Find the jobs the head's local proof covers
-        id: proof
-        if: github.event_name == 'pull_request' || github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Install the repository toolchain
+        run: rustup toolchain install
+      - name: Find the units without a recorded pass
+        id: verify
         run: |
-          proven=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/statuses" --paginate \
-            --jq '.[] | select(.state == "success" and (.context | startswith("local/"))) | .context')
-          for job in rules rust python adjusted engine-size replay faults; do
-            grep -qx "local/$job" <<<"$proven" && covered=true || covered=false
-            echo "proven_${job//-/_}=$covered" >>"$GITHUB_OUTPUT"
-          done
-          echo "local proof on ${HEAD_SHA::9}: ${proven//$'\n'/, }" >>"$GITHUB_STEP_SUMMARY"
-
-  rules:
-    needs: changes
-    if: inputs.target == '' && needs.changes.outputs.proven_rules != 'true'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            echo "missing=all" >>"$GITHUB_OUTPUT"
+            echo "rom=true" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          { "$STANDARDS/rust/check.sh" step --verify "$RUST_CHECKS" .
+            "$STANDARDS/python/check.sh" step --verify tools; } | tee "$RUNNER_TEMP/verify.txt" || true
+          echo "missing=$(grep -c '^missing ' "$RUNNER_TEMP/verify.txt")" >>"$GITHUB_OUTPUT"
+          if grep -qE '^missing \S+ (replay|content-tests|faults) ' "$RUNNER_TEMP/verify.txt"; then
+            echo "rom=true" >>"$GITHUB_OUTPUT"
+          fi
+      - if: steps.verify.outputs.missing != '0'
+        uses: ./.github/actions/cargo-restore
         with:
-          fetch-depth: 0
-      - uses: ./.github/actions/cargo-restore
-        with:
-          cache: quality
-      - name: Format
-        run: cargo fmt --check
-      - name: Install cargo-deny
+          cache: checks
+      - if: steps.verify.outputs.missing != '0'
         uses: taiki-e/install-action@v2
         with:
-          tool: cargo-deny@0.22.0
-      - name: Hold the crate plan's dependency rules and build scripts
-        # ARCHITECTURE §4.2 and D1: deny.toml, from crates/README.md's table.
-        run: cargo deny --locked check bans
-      - name: Hold the crate plan's source rules
-        run: cargo checks crate-rules
-      - name: Hold that the engine gains no lines copied from verify or import
-        # Against main: a main push or a scheduled run adds nothing and passes.
-        run: cargo checks copies origin/main
-      - name: Hold that game's production gains no literal outside its baseline
-        run: cargo checks literals origin/main
-      - name: Hold the clean room's crate rules
-        run: cargo cleanroom check
-      - name: Keep every relative Markdown link and anchor valid
-        run: cargo checks doc-links
-      - name: Keep README.md what tools report --write generates
-        run: cargo run --locked -q -p tools --bin tools -- report --check
-
-  rust:
-    needs: changes
-    if: inputs.target == '' && (github.event_name == 'push' || needs.changes.outputs.rust == 'true') && needs.changes.outputs.proven_rust != 'true'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/cargo-restore
-        with:
-          cache: quality
-      - name: Lint the rebuild's crates
-        run: cargo clippy --locked --workspace --all-targets --no-deps
-      - name: Install cargo-nextest
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-nextest@0.9.152
-      - name: Test the rebuild's crates
-        run: cargo nextest run --locked --workspace --no-fail-fast
-      - name: Build the binaries the rules and python jobs run from this cache
-        if: github.ref == 'refs/heads/main'
-        run: |
-          cargo build --locked -p tools --bin tools
-          cargo build --locked --profile verify -p tools --no-default-features --bin checks --bin cleanroom
-      - uses: ./.github/actions/cargo-save
-        with:
-          cache: quality
-
-  python:
-    needs: changes
-    if: inputs.target == '' && (github.event_name == 'push' || needs.changes.outputs.python == 'true') && needs.changes.outputs.proven_python != 'true'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/cargo-restore
-        with:
-          cache: quality
-      - name: Hold the tools to the Python standard
-        # The standards' commit tier at the pins of its tools.env: exceptions, format, lint, types,
-        # immutability, purity, unused code and the import layers.
-        run: '"$STANDARDS/python/check.sh" commit tools'
-      - name: Build the tools binary the oracle tests run
-        run: cargo build --locked -p tools --bin tools
-      - name: Test the tools
-        # Every test pytest collects in the tools project, one module per process across the cores.
-        run: SM_TOOLS="$PWD/target/debug/tools" uv run --project tools --locked run-tests
-
-  adjusted:
-    needs: changes
-    if: inputs.target == '' && github.event_name != 'push' && needs.changes.outputs.adjusted == 'true' && needs.changes.outputs.proven_adjusted != 'true'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/cargo-restore
-        with:
-          cache: quality
-      - name: Require each adjusted vector to fail at the reference rules
-        # MODEL §1 decision 16: a Parameter entry's adjusted vector proves nothing unless its
-        # answer depends on the value it changes.
-        run: uv run --project tools --locked adjusted-vectors-run
-
-  engine-size:
-    needs: changes
-    if: inputs.target == '' && github.event_name != 'push' && needs.changes.outputs.engine == 'true' && needs.changes.outputs.proven_engine_size != 'true'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/cargo-restore
-        with:
-          cache: engine-size
-      - name: Report the engine's size against its baseline
-        # The report never fails the run. The tools binary builds in the dev profile, which takes
-        # half the time a fat-LTO release build of it would.
-        run: |
-          cargo build --locked --release -p app
-          cargo run --locked -q -p tools --bin tools -- engine-size target/release/super-metroid scenarios/engine-size.toml >>"$GITHUB_STEP_SUMMARY"
-      - uses: ./.github/actions/cargo-save
-        with:
-          cache: engine-size
-
-  replay:
-    needs: changes
-    if: (github.event_name == 'push' || needs.changes.outputs.rom == 'true') && needs.changes.outputs.proven_replay != 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    # Cargo turns incremental compilation off when CI is set, which also changes each workspace
-    # crate's build hash. Every cargo command in the job sets it on, so the witnesses' test build
-    # reuses the crates the shared replay command built and the cached incremental state.
-    env:
-      CARGO_INCREMENTAL: "1"
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/cargo-restore
-        with:
-          cache: replay
+          tool: cargo-nextest@${{ env.NEXTEST }},cargo-deny@0.22.0
       - &rom
         name: Fetch the encrypted ROM
-        if: github.event_name != 'push'
+        if: steps.verify.outputs.rom == 'true' || inputs.target != ''
         uses: actions/checkout@v7
         with:
           repository: JimLundin/ci-data
           ssh-key: ${{ secrets.SM_ROM_DEPLOY_KEY }}
           path: rom
           persist-credentials: false
-      # The ignored rom folder keeps the ci-data checkout out of the faults' inputs.
-      # replay-data decrypts the ROM and checks it, then installs the record cache and the
-      # native fixtures from their one pinned asset as replay-data/cache and replay-data/native.
+      # The ignored rom folder keeps the ci-data checkout out of the units' keys. replay-data
+      # decrypts the ROM and checks it, then installs the record cache and the native fixtures
+      # from their one pinned asset, which `replay-data run` gives the ROM suites.
       - &replay_data
         name: Decrypt the ROM and install the replay data
-        if: github.event_name != 'push'
+        if: steps.verify.outputs.rom == 'true' || inputs.target != ''
         env:
           SM_ROM_KEY: ${{ secrets.SM_ROM_KEY }}
-        run: uv run --project tools --locked replay-data fetch --sealed-rom rom/payload.enc rom/sm.smc "$RUNNER_TEMP/replay-data"
+        run: uv run --project tools --locked replay-data fetch --sealed-rom rom/payload.enc rom/sm.smc "$SM_REPLAY_DATA"
+      - name: Run the Rust tier and the suites
+        if: steps.verify.outputs.missing != '0'
+        run: '"$STANDARDS/rust/check.sh" $TIER "$RUST_CHECKS" . | tee "$RUNNER_TEMP/rust.txt"'
+      - name: Run the Python tier on the tools
+        if: ${{ !cancelled() && steps.verify.outputs.missing != '0' }}
+        run: '"$STANDARDS/python/check.sh" $TIER tools | tee "$RUNNER_TEMP/python.txt"'
+      - name: Print the failed units' logs
+        if: failure()
+        run: |
+          for summary in "$RUNNER_TEMP"/rust.txt "$RUNNER_TEMP"/python.txt; do
+            [ -f "$summary" ] || continue
+            logs=$(sed -n 's/^tier: .*, logs: //p' "$summary")
+            for unit in $(awk '$2 == "FAIL" { print $1 }' "$summary"); do
+              echo "::group::$unit"
+              cat "$logs/$unit.log"
+              echo "::endgroup::"
+            done
+          done
+          echo "Reproduce $GITHUB_SHA with gh run rerun $GITHUB_RUN_ID --failed"
+      - if: steps.verify.outputs.missing != '0'
+        uses: ./.github/actions/cargo-save
+        with:
+          cache: checks
+
+  target:
+    if: inputs.target != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      SM_REPLAY_DATA: ${{ runner.temp }}/replay-data
+      TARGET: ${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/cargo-restore
+        with:
+          cache: checks
+      - *rom
+      - *replay_data
       - name: Run one verification library test
         if: contains(inputs.target, '::')
-        env: &witness_env
-          VERIFY_TEST: ${{ inputs.target }}
-          SM_ROM: ${{ github.workspace }}/rom/sm.smc
-          SM_SEARCH_PACKET: ${{ runner.temp }}/replay-data/native/native-search-inputs-v1
-          SM_SEARCH_RECEIPT: ${{ runner.temp }}/search-receipt.toml
-          SM_SEARCH_FAULT_RECEIPT: ${{ runner.temp }}/search-fault-control.toml
-          SM_TOUCH_PACKET: ${{ runner.temp }}/replay-data/native/native-search-order-v1
-          SM_TOUCH_RECEIPT: ${{ runner.temp }}/search-touch-receipt.toml
-          SM_CACHE: ${{ runner.temp }}/replay-data/cache
-          SM_CONNECTED_SOURCE: ${{ runner.temp }}/replay-data/native
-          SM_LOCK: ${{ github.workspace }}/scenarios/locks/lsnes.toml
-          SM_AUDIO_NATIVE: ${{ runner.temp }}/replay-data/native
-        run: uv run --project tools --locked required-witnesses "$VERIFY_TEST"
-      - name: Build the shared replay command
-        if: inputs.target == ''
-        run: cargo build --locked --profile verify -p tools
+        run: uv run --project tools --locked replay-data run required-witnesses "$TARGET"
       - name: Play the M0 room alone from its seed
         # Diagnostic: prints the cuts held and where the run stopped, by cut and field name only.
         if: inputs.target == 'played'
         run: |
           for start in 0 6; do
             cargo run --quiet --locked --profile verify -p tools --bin tools -- replay played \
-              chain-any-0003-DFD7 "$start" 344 --cache "$RUNNER_TEMP/replay-data/cache" --rom rom/sm.smc \
+              chain-any-0003-DFD7 "$start" 344 --cache "$SM_REPLAY_DATA/cache" --rom rom/sm.smc \
               --lock scenarios/locks/lsnes.toml
           done
-      # A main push builds what the replay and content steps below build, with the same commands
-      # and environment, so a pull request's run starts from main's tip.
-      - name: Build the required witnesses and the content tests
-        if: github.event_name == 'push'
-        run: |
-          cargo test --locked --profile verify -p verify --lib --no-run
-          cargo test --locked -p data -p import --no-run
-      - name: Check the required witnesses and indexed replay against the reviewed baseline
-        if: inputs.target == '' && github.event_name != 'push'
-        env: *witness_env
-        run: uv run --project tools --locked replay baseline "$RUNNER_TEMP/replay-receipt.toml"
       - name: Check one indexed replay case against the reviewed baseline
-        if: inputs.target != '' && inputs.target != 'played' && !contains(inputs.target, '::')
-        env:
-          REPLAY_CASE: ${{ inputs.target }}
-        run: |
-          SM_CACHE="$RUNNER_TEMP/replay-data/cache" SM_ROM=rom/sm.smc \
-            SM_AUDIO_NATIVE="$RUNNER_TEMP/replay-data/native" \
-            uv run --project tools --locked replay case "$REPLAY_CASE" --write "$RUNNER_TEMP/replay-receipt.toml"
-      # data::room's Morph Ball Room test returns early without the ROM, so the content tests run
-      # in this job, after the replay steps so that a replay failure doesn't hide their results
-      # and theirs doesn't hide the replay's.
-      - name: Test the rebuild's content decoders and importers against the ROM
-        if: ${{ !cancelled() && inputs.target == '' && github.event_name != 'push' }}
-        run: cargo test --locked -p data -p import --no-fail-fast
+        if: inputs.target != 'played' && !contains(inputs.target, '::')
+        run: uv run --project tools --locked replay-data run replay case "$TARGET" --write "$RUNNER_TEMP/replay-receipt.toml"
       - name: Reproduce a verification failure on this revision
         if: failure()
         run: echo "Reproduce $GITHUB_SHA with gh run rerun $GITHUB_RUN_ID --failed"
-      - uses: ./.github/actions/cargo-save
-        with:
-          cache: replay
-
-  faults:
-    needs: changes
-    if: inputs.target == '' && (github.event_name == 'push' || needs.changes.outputs.rom == 'true') && needs.changes.outputs.proven_faults != 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v7
-      # check-mutants rewrites only the copied sources that differ, so Cargo rebuilds what changed.
-      - uses: ./.github/actions/cargo-restore
-        with:
-          cache: faults
-          path: target/selectable-faults
-      - *rom
-      - *replay_data
-      - name: Build the selectable replay binary
-        if: github.event_name == 'push'
-        env:
-          CARGO_INCREMENTAL: "1"
-        run: uv run --project tools --locked check-mutants build
-      - name: Build one selectable replay binary and check every fault
-        if: github.event_name != 'push'
-        env:
-          CARGO_INCREMENTAL: "1"
-        run: |
-          SM_CACHE="$RUNNER_TEMP/replay-data/cache" SM_ROM=rom/sm.smc \
-            SM_AUDIO_NATIVE="$RUNNER_TEMP/replay-data/native" \
-            uv run --project tools --locked check-mutants selectable
-      - uses: ./.github/actions/cargo-save
-        with:
-          cache: faults
-          path: target/selectable-faults

@@ -1,5 +1,4 @@
 import argparse
-import os
 import shutil
 import subprocess
 import sys
@@ -10,29 +9,26 @@ lazy from collections.abc import Callable, Sequence
 
 from ordered import FrozenList
 
-from sm_tools.ci.core.proof import Proof, ProofError, from_toml, status_context
 from sm_tools.lane.core.land import (
-    FULL_GATE,
+    NOTES,
     PENDING,
     POLL_SECONDS,
     POLLS,
     PR_TRIES,
     SUCCESS,
-    Gated,
     LandingError,
     RunListingError,
     ci_state,
     conflict,
-    gate_line,
+    failed_check,
     held,
     landed_comment,
-    mismatch,
     on,
-    status_description,
+    proving,
     worktrees,
 )
 from sm_tools.lane.shell.scratch import scratch
-from sm_tools.lane.shell.worktree import add, identity, seed_dir
+from sm_tools.lane.shell.worktree import add, identity, seed_dir, standards
 from sm_tools.shell.process import git as run_git
 
 GH_SECONDS = 120
@@ -45,7 +41,6 @@ class GitHub:
     pr_head: Callable[[int], str]
     ci: Callable[[str, str], str]
     comment: Callable[[int, str], None]
-    status: Callable[[str, str, str], None]
 
 
 def gh(*arguments: str) -> str:
@@ -123,19 +118,6 @@ class Gh:
     @staticmethod
     def comment(pr: int, body: str) -> None:
         _ = gh("pr", "comment", str(pr), "--body", body)
-
-    @staticmethod
-    def status(head: str, context: str, description: str) -> None:
-        _ = gh(
-            "api",
-            f"repos/{{owner}}/{{repo}}/statuses/{head}",
-            "-f",
-            "state=success",
-            "-f",
-            f"context={context}",
-            "-f",
-            f"description={description}",
-        )
 
 
 def git(repo: Path, *arguments: str) -> str:
@@ -244,44 +226,12 @@ def pick(landing: Landing) -> None:
             pick_one(worktree, commit, lane)
 
 
-def gate(landing: Landing, command: Sequence[str]) -> tuple[str, Gated]:
-    environment = {**os.environ, "SM_GATE_BASE": base(landing)}
-    done = subprocess.run(
-        command,
-        cwd=landing.worktree,
-        env=environment,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    gated = gate_line(done.returncode, done.stdout, done.stderr)
-    print(f"PROOF {gated.proof}", flush=True)
-    print(gated.line, flush=True)
-    return git(landing.worktree, "rev-parse", "HEAD"), gated
-
-
-def proof_for(landing: Landing, head: str, gated: Gated) -> Proof:
-    try:
-        proof = from_toml(Path(gated.proof).read_text(encoding="utf-8"))
-    except (OSError, ProofError) as error:
-        message = f"could not read the gate's proof {gated.proof}: {error}"
-        raise LandingError(message) from error
-    left = git(landing.worktree, "merge-base", base(landing), head)
-    if reason := mismatch(
-        proof,
-        tree=git(landing.worktree, "rev-parse", f"{head}^{{tree}}"),
-        base_tree=git(landing.worktree, "rev-parse", f"{left}^{{tree}}"),
-    ):
-        raise LandingError(reason)
-    return proof
-
-
-def post_proof(github: GitHub, head: str, proof: Proof) -> None:
-    for job, result in proof.jobs.items():
-        github.status(head, status_context(job), status_description(result))
-    print(
-        f"posted {', '.join(proof.jobs) or 'no jobs'} on {head[:9]}", flush=True
-    )
+def prove(landing: Landing, commands: Sequence[Sequence[str]]) -> str:
+    for command in commands:
+        done = subprocess.run(command, cwd=landing.worktree, check=False)
+        if done.returncode != 0:
+            raise LandingError(failed_check(command, done.returncode))
+    return git(landing.worktree, "rev-parse", "HEAD")
 
 
 def open_pr(
@@ -413,22 +363,15 @@ def clean(landing: Landing, target: str, *, dry_run: bool) -> None:
             clean_remote(repo, branch, target, dry_run=dry_run)
 
 
-@dataclass(frozen=True, slots=True)
-class Proved:
-    head: str
-    proof: Proof
-
-
 def merge(
     landing: Landing,
     github: GitHub,
-    proved: Proved,
+    head: str,
     body_file: Path,
     wait: Callable[[], None],
 ) -> None:
-    head = proved.head
+    _ = git(landing.worktree, "push", "-q", "origin", NOTES)
     _ = git(landing.worktree, "push", "-q", "-u", "origin", landing.branch)
-    post_proof(github, head, proved.proof)
     pr = open_pr(github, landing, body_file, wait)
     print(f"#{pr} opened for {landing.branch}", flush=True)
     wait_for_ci(landing, github, pr, head, wait)
@@ -440,7 +383,7 @@ def merge(
     _ = git(landing.repo, "push", "-q", "origin", f"{head}:refs/heads/main")
     print(f"landed #{pr} at {head[:9]}", flush=True)
     try:
-        github.comment(pr, landed_comment(head, proved.proof))
+        github.comment(pr, landed_comment(head))
     except LandingError as error:
         print(f"could not comment on #{pr}: {error}", flush=True)
 
@@ -448,7 +391,7 @@ def merge(
 def land(
     landing: Landing,
     github: GitHub,
-    gate_command: Sequence[str],
+    checks: Callable[[Path, str], Sequence[Sequence[str]]],
     wait: Callable[[], None],
 ) -> None:
     _ = git(landing.repo, "fetch", "-q", "origin")
@@ -460,15 +403,23 @@ def land(
         clean(landing, "origin/main", dry_run=landing.title is None)
         return
     pick(landing)
-    head, gated = gate(landing, gate_command)
-    proof = proof_for(landing, head, gated)
+    head = prove(landing, checks(landing.worktree, base(landing)))
+    print(f"CHECKED {head[:9]} {landing.branch}", flush=True)
     if landing.title is None or landing.body_file is None:
-        planned = f"push {landing.branch} at {head[:9]}, post its proof"
+        planned = f"push {NOTES} and {landing.branch} at {head[:9]}"
         print(f"dry run: would {planned}, open its PR and land it", flush=True)
         clean(landing, head, dry_run=True)
         return
-    merge(landing, github, Proved(head, proof), landing.body_file, wait)
+    merge(landing, github, head, landing.body_file, wait)
     clean(landing, head, dry_run=False)
+
+
+def checks_in(worktree: Path, landing_base: str) -> FrozenList[FrozenList[str]]:
+    place = standards(worktree)
+    if place is None:
+        message = "no standards checkout to run the checks with"
+        raise LandingError(message)
+    return proving(str(place), landing_base)
 
 
 def parser() -> argparse.ArgumentParser:
@@ -491,7 +442,7 @@ def parser() -> argparse.ArgumentParser:
     _ = parsing.add_argument(
         "--dry-run",
         action="store_true",
-        help="pick and gate; push, open and land nothing",
+        help="pick and check; push, open and land nothing",
     )
     return parsing
 
@@ -531,11 +482,9 @@ def run(arguments: Sequence[str]) -> int:
         title,
         parsed.body_file,
     )
-    github = GitHub(
-        Gh.open_pr, Gh.create_pr, Gh.pr_head, Gh.ci, Gh.comment, Gh.status
-    )
+    github = GitHub(Gh.open_pr, Gh.create_pr, Gh.pr_head, Gh.ci, Gh.comment)
     try:
-        land(landing, github, FULL_GATE, wait_a_poll)
+        land(landing, github, checks_in, wait_a_poll)
     except LandingError as error:
         print(error, file=sys.stderr)
         return error.code

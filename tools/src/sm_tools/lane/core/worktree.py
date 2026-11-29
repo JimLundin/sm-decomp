@@ -11,8 +11,9 @@ $SM_SEED_DIR (default $TEMP/sm-seed) built at main the way lanes build. The buil
 are copied. The lane's tracked files are dated 2000-01-01 and those that differ from the seed's
 commit are touched, so only what they feed rebuilds. When a build configuration file differs, such
 as a Cargo.toml, Cargo.lock or build.rs, every tracked file is touched, as mtimes restore does.
+It names the checkout of the standards its pin names, fetched under $TEMP/sm-standards.
 
-seed: builds the one seed at origin/main (the root, off-hours).
+seed: builds the one seed at origin/main with the Rust checks a lane runs (the root, off-hours).
 
 prune: deletes the target/ of every lane worktree that has landed, never the main checkout's or
 a seed's, and never one with uncommitted changes or a live gate. A seed is the worktree at the
@@ -40,7 +41,6 @@ SEEDED = "target/.seeded"
 SEED_FOLDER = "sm-seed"
 FINGERPRINTS = ".fingerprint"
 DEP_INFO = ".d"
-GATE = FrozenList(("uv", "run", "--locked", "--project", "tools", "gate"))
 SEED_BUILD = FrozenList((
     "cargo",
     "test",

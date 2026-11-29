@@ -88,6 +88,10 @@ def fixture(
     monkeypatch.setenv("SM_SEED_DIR", str(seed))
     monkeypatch.setenv("SM_LANE_RESERVE_GB", "0")
     monkeypatch.setenv("SM_LANE_BUILD_GB", "0")
+    standards = tmp_path / "standards"
+    (standards / "python").mkdir(parents=True)
+    _ = (standards / "python/check.sh").write_text("")
+    monkeypatch.setenv("STANDARDS", str(standards))
     monkeypatch.chdir(repo)
     made = Fixture(tmp_path, repo, seed, monkeypatch, capsys)
     _ = made.git("init", "-q", "-b", "main", ".")

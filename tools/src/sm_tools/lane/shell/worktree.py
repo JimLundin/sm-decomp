@@ -1,10 +1,12 @@
 import contextlib
 import fcntl
 import os
+import re
 import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import TextIO
@@ -13,10 +15,9 @@ lazy from collections.abc import Sequence
 from ordered import FrozenList, FrozenOrderedSet
 
 from sm_tools.ci.shell.mtimes import date_since
-from sm_tools.lane.core.land import LandingError
+from sm_tools.lane.core.land import RUST_CHECKS, LandingError
 from sm_tools.lane.core.worktree import (
     CHECK_IN,
-    GATE,
     LANE_GB,
     LANE_MAX,
     LOCKS,
@@ -41,6 +42,9 @@ from sm_tools.lane.core.worktree import (
 )
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.process import git, git_out
+
+STANDARDS_URL = "https://github.com/JimLundin/standards"
+PINNED = re.compile(r'^ordered = \{.*\brev = "([0-9a-f]+)"', re.MULTILINE)
 
 
 def link_debug(seed: Path, target: Path) -> bool:
@@ -327,7 +331,11 @@ def build_seed(seed: Path) -> int:
             "worktree", "add", "-q", "--detach", str(seed), "origin/main"
         )
     (seed / SEEDED).unlink(missing_ok=True)
-    _ = subprocess.run(GATE, cwd=seed, check=True)
+    place = standards(seed)
+    if place is None:
+        return 1
+    rust = (str(place / "rust/check.sh"), "step", RUST_CHECKS, ".")
+    _ = subprocess.run(rust, cwd=seed, check=True)
     _ = subprocess.run(
         SEED_BUILD,
         cwd=seed,
@@ -346,6 +354,44 @@ def build_seed(seed: Path) -> int:
     return 0
 
 
+def fetch_standards(rev: str, place: Path) -> None:
+    place.parent.mkdir(parents=True, exist_ok=True)
+    building = Path(tempfile.mkdtemp(prefix=f"{rev}.", dir=place.parent))
+    for arguments in (
+        ("init", "-q"),
+        ("fetch", "-q", "--depth", "1", STANDARDS_URL, rev),
+        ("checkout", "-q", "FETCH_HEAD"),
+    ):
+        if git(*arguments, cwd=building).returncode != 0:
+            shutil.rmtree(building)
+            return
+    try:
+        _ = building.rename(place)
+    except OSError:
+        shutil.rmtree(building)
+
+
+def standards(top: Path) -> Path | None:
+    if chosen := os.environ.get("STANDARDS"):
+        place = Path(chosen)
+        rev = None
+    else:
+        pyproject = (top / "tools/pyproject.toml").read_text("utf-8")
+        found = PINNED.search(pyproject)
+        rev = found.group(1) if found else None
+        place = scratch() / "sm-standards" / str(rev)
+        if rev and not (place / "python/check.sh").is_file():
+            fetch_standards(rev, place)
+    if (place / "python/check.sh").is_file():
+        return place
+    missing = (
+        f"no standards checkout at {place} for the rev {rev} that"
+        " tools/pyproject.toml pins `ordered` to; set STANDARDS to one"
+    )
+    print(missing)
+    return None
+
+
 PRUNE_FLAGS = FrozenList(((), ("--dry-run",)))
 
 
@@ -353,10 +399,18 @@ def seed_dir() -> Path:
     return Path(os.environ.get("SM_SEED_DIR") or scratch() / SEED_FOLDER)
 
 
+def add_lane(branch: str, path: Path, base: str) -> int:
+    if added := add(branch, path, base, seed_dir(), Path.cwd()):
+        return added
+    if place := standards(path):
+        print(f"worktree: the standards for its checks are at {place}")
+    return 0
+
+
 def run(arguments: Sequence[str]) -> int:
     match tuple(arguments):
         case ("add", branch, path, base):
-            return add(branch, Path(path), base, seed_dir(), Path.cwd())
+            return add_lane(branch, Path(path), base)
         case ("seed",):
             return build_seed(seed_dir())
         case ("prune", *flags) if tuple(flags) in PRUNE_FLAGS:
