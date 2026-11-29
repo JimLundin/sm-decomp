@@ -3,7 +3,7 @@
 
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
-use types::{Fixed, Item, Pose, RowColours, Set, Sprite};
+use types::{Fixed, Item, Pose, RowColours, Set, Sprite, WholeEnergy};
 
 use crate::clip::{Clip, Paces, Slowdown};
 
@@ -81,7 +81,8 @@ pub enum MoveEvent {
     HandedOver,
     /// The flyby's shove starts this frame and selects her recoil pose (`RecoilRestart`).
     ForcedRecoil,
-    /// A hit's push started this frame: samus-movement's "push started" (`HurtColours`).
+    /// A hit's push started this frame: samus-movement's "push started", which her movement
+    /// brings to her hurt colours (`HurtColours`).
     PushStarted,
 }
 
@@ -264,10 +265,9 @@ pub struct Inputs {
     /// Her vertical speed as her moves leave her, downward positive, a fact apart from heading
     /// down: she can rise fast in a fall's pose (`FastFall`).
     pub vertical_speed: Fixed,
-    /// Her energy, as the frame leaves Health (`Breathing`, `HurtColours`).
-    pub energy: u16,
-    /// Her energy as the frame before left it, which her energy falls from (`HurtColours`).
-    pub previous_energy: u16,
+    /// Her energy, as the frame leaves Health (`Breathing`; `HurtColours` at her normal
+    /// drawing and her initialization).
+    pub energy: WholeEnergy,
     /// The items switched on; this domain reads the speed booster, the space jump and the screw
     /// attack.
     pub items: Set<Item>,
@@ -281,15 +281,6 @@ pub struct Inputs {
     pub shoot_held: bool,
     /// How long her shot has charged (`AtTheDoor`).
     pub charge: Charge,
-}
-
-impl Inputs {
-    /// Spec: `HurtColours`. Whether her energy fell this frame: it is below the energy the frame
-    /// before left.
-    #[must_use]
-    pub const fn energy_fell(&self) -> bool {
-        self.energy < self.previous_energy
-    }
 }
 
 /// How many sounds wait in the queue the speed booster's sound joins, before it, 0 to

@@ -78,6 +78,9 @@ pub enum BehaviourId {
     DustArrives,
     /// A dry touchdown clears her landing atmosphere.
     TouchdownAtmosphere,
+    /// A placement standing her facing left in the intro starts that pose's clip, unless she
+    /// last took it.
+    PlacedStandingLeft,
 }
 
 /// A behaviour of the spec: what the player sees, its kind, its switch and how it is checked.
@@ -102,7 +105,7 @@ pub fn catalogue() -> EnumMap<BehaviourId, Behaviour> {
 }
 
 /// The catalogue's rows, each naming its behaviour, in any order.
-const ROWS: [Behaviour; 36] = [
+const ROWS: [Behaviour; 37] = [
     Behaviour {
         id: BehaviourId::ClipPlays,
         summary: "each frame the step's time runs down by 1; when it runs out the clip moves on, \
@@ -380,6 +383,14 @@ const ROWS: [Behaviour; 36] = [
         id: BehaviourId::TouchdownAtmosphere,
         summary: "a touchdown in a dry room clears her landing atmosphere",
         kind: Kind::Output,
+        switch: Switch::Fixed,
+        checked: Checked::ByVectors,
+    },
+    Behaviour {
+        id: BehaviourId::PlacedStandingLeft,
+        summary: "a placement standing her still facing left in the intro starts that pose's \
+                  clip, unless it is the pose she last took",
+        kind: Kind::Mechanic,
         switch: Switch::Fixed,
         checked: Checked::ByVectors,
     },

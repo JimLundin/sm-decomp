@@ -10,7 +10,7 @@ use types::{Action, Set, set_of};
 
 use super::{
     Library, UNTOUCHED_COLOURS, VectorContent, VectorFile, VectorInputs, animation, behaviour,
-    frame, kept, moving_content, play, read_file,
+    frame, initialized, kept, moving_content, play, read_file,
 };
 
 #[derive(Deserialize)]
@@ -194,6 +194,7 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
             .unwrap_or_else(|| panic!("{id}: expected an initial delay of 0 to 2 frames")),
         colours: UNTOUCHED_COLOURS,
         hurt_count: HurtCount::NONE,
+        drawn_energy: initialized().drawn_energy,
         dust: None,
     };
     let mut drawn = appearance.cannon.may_follow();
@@ -204,10 +205,10 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
             let unchanged = if step.kind == Operation::Initialize {
                 assert_eq!(
                     after,
-                    AppearanceState::INITIAL,
+                    initialized(),
                     "{id} step {at}: expected her whole State at initialization"
                 );
-                AppearanceState::INITIAL
+                initialized()
             } else {
                 appearance
             };
@@ -323,6 +324,7 @@ fn the_delay_is_built_and_restored_only_in_its_range() {
             cannon: delay,
             colours: UNTOUCHED_COLOURS,
             hurt_count: HurtCount::NONE,
+            drawn_energy: initialized().drawn_energy,
             dust: None,
         };
         assert_eq!(
@@ -337,7 +339,7 @@ fn the_delay_is_built_and_restored_only_in_its_range() {
         None,
         "expected a delay of 255 refused"
     );
-    let initial = AppearanceState::INITIAL;
+    let initial = initialized();
     let text = toml::to_string(&initial).expect("expected the appearance State to save");
     assert!(
         text.contains("\"Two\""),

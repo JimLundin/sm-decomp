@@ -2,8 +2,9 @@
 //! Her appearance State ([`AppearanceState`]) holds all she remembers from one frame to the
 //! next: her step and the time left on it, the boost stage and the laps left, her kept action,
 //! the cannon selection delay, the visor delay, visor sequence position and charge-glow
-//! position, the hurt count and the wall-jump puff. [`AppearanceState::INITIAL`] is the State she has as Samus is
-//! initialized: a caller starts from it, or plays a frame with her initialization from any
+//! position, the hurt count, the energy her drawing keeps and the wall-jump puff.
+//! [`AppearanceState::initialized`] makes the State she has as Samus is initialized, from her
+//! energy then: a caller starts from it, or plays a frame with her initialization from any
 //! State, alike.
 //!
 //! The caller keeps that State from one frame to the next, saving and restoring it as it is,
@@ -26,7 +27,8 @@
 //! publication. [`HerMoves::landing_atmosphere`] reports a dry touchdown's cleared atmosphere.
 //!
 //! After her frame and before her drawing, [`AppearanceState::reach_elevator`] stands her at the
-//! elevator's reach. [`DashReport::dash`] gives the frame's dash from samus-movement's
+//! elevator's reach, and in the intro [`AppearanceState::place_standing`] answers a placement
+//! standing her facing left. [`DashReport::dash`] gives the frame's dash from samus-movement's
 //! reports, and a forced recoil ([`MoveEvent::ForcedRecoil`]) restarts her clip within [`update`].
 
 mod ahead;
@@ -42,6 +44,7 @@ mod hurt;
 mod inputs;
 mod moves;
 mod passage;
+mod placement;
 mod play;
 mod reach;
 mod rules;
@@ -75,12 +78,12 @@ pub use elevator::{
     elevator_standing_picture,
 };
 pub use flicker::{OrdinaryBodyDraw, ProtectionTime, PushTime};
-pub use hurt::HurtOpportunity;
 pub use inputs::{
     Activity, AppearanceContent, Charge, Dash, DashReport, Figure, GrappleActivity, Inputs, Liquid,
     MissingClip, MoveEvent, PulseColours, SoundsWaiting, Suit,
 };
 pub use passage::{PassageBodies, PassageDrawing};
+pub use placement::StandingPlacement;
 pub use reach::{ElevatorReach, StandingClip};
 pub use rules::Rules;
 pub use sounds::{GraphicalContact, Sound, SoundOffer, SoundQueue};

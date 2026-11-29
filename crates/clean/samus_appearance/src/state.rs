@@ -1,12 +1,13 @@
 //! What her appearance remembers from one frame to the next: her animation's four quantities
 //! (her step, the time left on it, the boost stage and the laps left), her kept action, the
-//! cannon selection delay, her colour sequences, the hurt count and the wall-jump puff.
-//! A caller may build each at any value its range allows, read it back, and save and restore it.
+//! cannon selection delay, her colour sequences, the hurt count, the energy her drawing keeps
+//! and the wall-jump puff. A caller may build each at any value its range allows, read it
+//! back, and save and restore it.
 
 use core::num::NonZeroU8;
 
 use serde::{Deserialize, Serialize};
-use types::{Action, BoostStage};
+use types::{Action, BoostStage, WholeEnergy};
 
 use crate::cannon::CannonDelay;
 use crate::clip::{Clip, Frames, Hold, Instruction, Slowdown, Step};
@@ -142,8 +143,9 @@ impl Animation {
 /// Her appearance State: all her appearance remembers from one frame to the next.
 ///
 /// Spec: `SpinEnds`, `CannonItemDelay`, `OrdinaryDryColours`, `HurtColours`, `WallJumpDust`.
-/// Her kept action, cannon delay, colour sequences, hurt count and dust each have their own
-/// memory apart from animation. The current and target palettes live with their shared owner.
+/// Her kept action, cannon delay, colour sequences, hurt count, the energy her drawing keeps and
+/// dust each have their own memory apart from animation. The current and target palettes live
+/// with their shared owner.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct AppearanceState {
     /// Her animation's four quantities.
@@ -157,33 +159,42 @@ pub struct AppearanceState {
     pub colours: ColourSequences,
     /// The hurt count: how far her hurt pulse has gone (`HurtColours`).
     pub hurt_count: HurtCount,
+    /// The energy her drawing keeps: her energy as her last normal drawing, or her
+    /// initialization, left it, which a fall in her energy is judged against (`HurtColours`).
+    pub drawn_energy: WholeEnergy,
     /// The wall-jump puff, if still present (`WallJumpDust`).
     pub dust: Option<Dust>,
 }
 
 impl AppearanceState {
-    /// Her appearance as Samus is initialized (her arrival at Ceres or Zebes, or a demo's
-    /// loading), whatever came before: step 0 with no time left, stage 0 with no laps left
-    /// whatever her items, her kept action `Still` (no spin, so drawing ends none until a
-    /// preparation keeps one), the cannon waiting 2 frames (`CannonReadinessReset`), the colour
-    /// sequences as the ordinary reset leaves them (`OrdinaryDryColours`), with no hurt pulse
-    /// or wall-jump puff under way. A frame with her initialization sets every quantity to this first, and plays
-    /// on from it.
-    pub const INITIAL: Self = Self {
-        animation: Animation {
-            playhead: Playhead {
-                step: Step::FIRST,
-                time_left: Frames::NONE,
+    /// Her appearance as Samus is initialized with `energy` (her creation in the intro, her
+    /// arrival at Ceres or Zebes, or a demo's loading): step 0 with no time left, stage 0 with
+    /// no laps left whatever her items, her kept action `Still` (no spin, so drawing ends none
+    /// until a preparation keeps one), the cannon waiting 2 frames (`CannonReadinessReset`), the
+    /// colour sequences as the ordinary reset leaves them (`OrdinaryDryColours`), with no hurt
+    /// pulse or wall-jump puff under way, whatever came before; and the energy her drawing
+    /// keeps is `energy`, so the frame after sees no fall (`HurtColours`). A frame with her
+    /// initialization sets every quantity so first, from her energy as the frame leaves Health,
+    /// and plays on from it.
+    #[must_use]
+    pub const fn initialized(energy: WholeEnergy) -> Self {
+        Self {
+            animation: Animation {
+                playhead: Playhead {
+                    step: Step::FIRST,
+                    time_left: Frames::NONE,
+                },
+                stage: BoostStage::Stage0,
+                laps_left: LapsLeft::WithoutBooster,
             },
-            stage: BoostStage::Stage0,
-            laps_left: LapsLeft::WithoutBooster,
-        },
-        kept_action: Action::Still,
-        cannon: CannonDelay::INITIAL,
-        colours: ORDINARY_READY,
-        hurt_count: HurtCount::NONE,
-        dust: None,
-    };
+            kept_action: Action::Still,
+            cannon: CannonDelay::INITIAL,
+            colours: ORDINARY_READY,
+            hurt_count: HurtCount::NONE,
+            drawn_energy: energy,
+            dust: None,
+        }
+    }
 
     /// Spec: `WallJumpDust`, `WallJumpDustPicture`. At ordinary room drawing, update the
     /// caller's puff and return the placement for the prepared picture. A cut without new

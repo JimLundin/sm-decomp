@@ -304,9 +304,9 @@ pub type DryColourOutcome = Result<DryColourReset, Unrecognized>;
 /// Spec: `OrdinaryDryColours`. The frame's palette opportunity, after movement has selected her
 /// figure and the suit has been selected, and before health maintenance and the frame's drawing
 /// and palette upload. It reads her figure as the frame ends and the screw attack from the
-/// frame's inputs, and `hurt`, her hurt count as the frame starts (her hurt colours come later,
-/// after Health), as the hit colour pulse. It gives the sequences and the opportunity's outcome,
-/// if the frame has one.
+/// frame's inputs, and `hurt`, her hurt count as the opportunity finds it (after a push's start,
+/// before the pulse moves it on), as the hit colour pulse. It gives the sequences and the
+/// opportunity's outcome, if the frame has one.
 ///
 /// An admitted opportunity sets the visor delay to 1, the visor to its entry 3 and the charge
 /// glow to its reset position, whatever they were; a refused or unrecognized one leaves them as
