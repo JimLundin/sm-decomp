@@ -1,4 +1,4 @@
-//! What file select reports at each frame end, beside its State.
+//! What file select reports for each finished frame of a frame end, beside its State.
 
 use types::file_select::WayOut;
 
@@ -13,35 +13,36 @@ pub enum MenuSound {
     ChoiceMade,
 }
 
-/// Whether the frame of work goes on through the frame end.
+/// Whether a finished frame's frame of work goes on past it.
 ///
-/// The game's frame owner reads it: where it goes on, no new frame of work begins at the next
-/// finished frame end, and so no random number is taken.
+/// The game's frame owner reads it: where it goes on, the next finished frame ends that same frame
+/// of work, so no new frame of work begins for it, and no random number is taken.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameOfWork {
-    /// The frame of work ended with the frame end.
+    /// The frame of work ended with the finished frame.
     Ends,
-    /// The frame of work goes on through the frame end.
+    /// The frame of work goes on past the finished frame.
     GoesOn,
 }
 
-/// What one frame end reports.
+/// What one finished frame reports. A frame end reports one for each frame it finished, oldest
+/// first.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameReport {
-    /// The sounds asked for, oldest first.
+    /// The sounds asked for in the frame, oldest first.
     pub sounds: Vec<MenuSound>,
-    /// Whether the frame of work goes on.
+    /// Whether its frame of work goes on past it.
     pub frame: FrameOfWork,
 }
 
 impl FrameReport {
-    /// A frame end that asks for nothing, its frame of work ended.
+    /// A finished frame that asks for nothing, its frame of work ended.
     pub const NOTHING: Self = Self {
         sounds: Vec::new(),
         frame: FrameOfWork::Ends,
     };
 
-    /// A frame end that asks for these sounds, its frame of work ended.
+    /// A finished frame that asks for these sounds, its frame of work ended.
     #[must_use]
     pub fn asking(sounds: &[MenuSound]) -> Self {
         Self {
@@ -51,6 +52,7 @@ impl FrameReport {
     }
 }
 
-/// A frame end after file select went out, which belongs to the piece that follows.
+/// A frame end, or its second finished frame, after file select went out, which belongs to the
+/// piece that follows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unsupported(pub WayOut);

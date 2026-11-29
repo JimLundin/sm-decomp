@@ -10,7 +10,7 @@ pub enum BehaviourId {
     MenuBegins,
     /// The menu's buttons: A and Start choose, B goes back, Up and Down move.
     MenuButtons,
-    /// Black while file select loads; the fourth finished frame end unblanks at level 0.
+    /// Black while file select loads; the fourth finished frame unblanks at level 0.
     MenuLoads,
     /// The cursor starts on the slot chosen last, or slot A; copy and clear offered with a file.
     CursorStarts,
@@ -62,7 +62,7 @@ pub const fn behaviour(id: BehaviourId) -> Behaviour {
         },
         BehaviourId::MenuLoads => Behaviour {
             id: BehaviourId::MenuLoads,
-            summary: "black while file select loads over five finished frame ends; the fourth \
+            summary: "black while file select loads over five finished frames; the fourth \
                       unblanks the screen at level 0",
             kind: Kind::Mechanic,
             switch: Switch::Fixed,

@@ -1,37 +1,11 @@
-//! What file select reads: how each frame ended, the pad's buttons just pressed, and save memory.
+//! What file select reads: the frames finished by a frame end, the buttons just pressed as each
+//! began, and save memory.
+
+use core::slice;
 
 use enum_map::Enum;
-use types::Set;
 use types::file_select::Slot;
-
-/// A button of the controller's pad.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
-pub enum ControllerButton {
-    /// The A button.
-    A,
-    /// The B button.
-    B,
-    /// The X button.
-    X,
-    /// The Y button.
-    Y,
-    /// The left shoulder button.
-    L,
-    /// The right shoulder button.
-    R,
-    /// The Start button.
-    Start,
-    /// The Select button.
-    Select,
-    /// Up on the pad.
-    Up,
-    /// Down on the pad.
-    Down,
-    /// Left on the pad.
-    Left,
-    /// Right on the pad.
-    Right,
-}
+use types::{ControllerButton, FrameEnd, Set};
 
 /// What the player asks of the menu, from the buttons just pressed as a finished frame began.
 ///
@@ -78,17 +52,18 @@ pub fn actions(pressed: Set<ControllerButton>) -> Set<MenuAction> {
         .collect()
 }
 
-/// How a frame ended, as the platform tells it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FrameEnd {
-    /// The game was still busy: no frame finished, and nothing changes.
-    Busy,
-    /// A frame finished, with the pad's buttons just pressed as it began.
-    Finished(Set<ControllerButton>),
+/// The frames a frame end finished, oldest first, each as the buttons just pressed as it began:
+/// none, one or two.
+pub const fn finished_frames(end: &FrameEnd) -> &[Set<ControllerButton>] {
+    match end {
+        FrameEnd::NoneFinished => &[],
+        FrameEnd::OneFinished(pressed) => slice::from_ref(pressed),
+        FrameEnd::TwoFinished(both) => both,
+    }
 }
 
-/// Save memory's owner, which file select asks, on the load's fourth finished frame end, about
-/// the slots.
+/// Save memory's owner, which file select asks, on the load's fourth finished frame, about the
+/// slots.
 pub trait SaveMemory {
     /// The slots that hold a file.
     fn files(&self) -> Set<Slot>;

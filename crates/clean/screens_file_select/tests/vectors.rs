@@ -4,8 +4,8 @@
 #![cfg(test)]
 
 use screens_file_select::{
-    Beginning, BehaviourId, ControllerButton, FrameEnd, FrameOfWork, FrameReport, MenuSound, Rules,
-    SaveMemory, Unsupported, begin_after_title, behaviour, catalogue, frame_end,
+    Beginning, BehaviourId, FrameOfWork, FrameReport, MenuSound, Rules, SaveMemory, Unsupported,
+    begin_after_title, behaviour, catalogue, frame_end,
 };
 use serde::Deserialize;
 use types::file_select::{
@@ -14,7 +14,7 @@ use types::file_select::{
 };
 use types::power_on::{Level, ScreenLight};
 use types::title::{DemoCountdown, DimDelay, TitleStage, TitleState};
-use types::{Set, set_of};
+use types::{ControllerButton, FrameEnd, Set, set_of};
 
 /// The load step the menu's `LoadEnding` phase stands for.
 const LOAD_ENDING_STEP: u8 = 4;
@@ -81,6 +81,7 @@ struct After {
     turn_left: Option<u8>,
     requests: Option<Vec<String>>,
     frame_goes_on: Option<bool>,
+    first_goes_on: Option<bool>,
     unsupported: Option<bool>,
     begun: Option<bool>,
 }
@@ -313,49 +314,34 @@ fn flat(model: FileSelectState) -> Flat {
     }
 }
 
-fn button(name: &str) -> ControllerButton {
-    match name {
-        "A" => ControllerButton::A,
-        "B" => ControllerButton::B,
-        "X" => ControllerButton::X,
-        "Y" => ControllerButton::Y,
-        "L" => ControllerButton::L,
-        "R" => ControllerButton::R,
-        "Start" => ControllerButton::Start,
-        "Select" => ControllerButton::Select,
-        "Up" => ControllerButton::Up,
-        "Down" => ControllerButton::Down,
-        "Left" => ControllerButton::Left,
-        "Right" => ControllerButton::Right,
-        other => panic!("unknown button {other}"),
-    }
+fn buttons(vector: &Vector, names: &[String]) -> Set<ControllerButton> {
+    names
+        .iter()
+        .map(|name| {
+            let button = ControllerButton::from_name(name)
+                .unwrap_or_else(|| panic!("{}: unknown button {name}", vector.id));
+            (button, true)
+        })
+        .collect()
 }
 
 fn frame_end_of(vector: &Vector) -> FrameEnd {
     let pressed = vector.pressed.as_deref().unwrap_or_default();
+    assert!(
+        pressed.len() <= usize::from(vector.finished),
+        "{}: one list per finished frame",
+        vector.id
+    );
+    let frame = |index: usize| {
+        pressed
+            .get(index)
+            .map_or_else(Set::default, |names| buttons(vector, names))
+    };
     match vector.finished {
-        0 => {
-            assert!(
-                pressed.is_empty(),
-                "{}: presses on a busy frame end",
-                vector.id
-            );
-            FrameEnd::Busy
-        }
-        1 => {
-            assert!(
-                pressed.len() <= 1,
-                "{}: one list per finished frame",
-                vector.id
-            );
-            let buttons = pressed
-                .iter()
-                .flatten()
-                .map(|name| (button(name), true))
-                .collect();
-            FrameEnd::Finished(buttons)
-        }
-        other => panic!("{}: finished must be 0 or 1, not {other}", vector.id),
+        0 => FrameEnd::NoneFinished,
+        1 => FrameEnd::OneFinished(frame(0)),
+        2 => FrameEnd::TwoFinished([frame(0), frame(1)]),
+        other => panic!("{}: finished must be 0, 1 or 2, not {other}", vector.id),
     }
 }
 
@@ -394,20 +380,34 @@ fn compare<T: PartialEq + std::fmt::Debug>(
     }
 }
 
-fn check_report(failures: &mut Vec<String>, after: &After, report: &FrameReport) {
+/// The frame of work's going on, as a vector states it: false when absent.
+fn goes_on(frame: Option<&FrameReport>) -> bool {
+    frame.is_some_and(|report| report.frame == FrameOfWork::GoesOn)
+}
+
+fn check_reports(failures: &mut Vec<String>, after: &After, reports: &[FrameReport]) {
     let expected = after.requests.clone().unwrap_or_default();
-    let actual: Vec<String> = report
-        .sounds
+    let actual: Vec<String> = reports
         .iter()
+        .flat_map(|report| report.sounds.iter())
         .map(|&sound| sound_name(sound).to_owned())
         .collect();
     compare(failures, "requests", Some(&expected), Some(&actual));
-    let goes_on = report.frame == FrameOfWork::GoesOn;
     compare(
         failures,
         "frame_goes_on",
         Some(&after.frame_goes_on.unwrap_or(false)),
-        Some(&goes_on),
+        Some(&goes_on(reports.last())),
+    );
+    let first = match reports {
+        [first, _second] => Some(first),
+        _ => None,
+    };
+    compare(
+        failures,
+        "first_goes_on",
+        Some(&after.first_goes_on.unwrap_or(false)),
+        Some(&goes_on(first)),
     );
 }
 
@@ -457,14 +457,14 @@ fn check_state(failures: &mut Vec<String>, after: &After, state: &Flat) {
     );
 }
 
-/// The failures of a frame end's report and the State after it.
+/// The failures of a frame end's reports and the State after it.
 fn check_played(
     failures: &mut Vec<String>,
     after: &After,
-    report: &FrameReport,
+    reports: &[FrameReport],
     state: FileSelectState,
 ) {
-    check_report(failures, after, report);
+    check_reports(failures, after, reports);
     check_state(failures, after, &flat(state));
 }
 
@@ -477,7 +477,7 @@ fn run_from(vector: &Vector, before: &Before, save: &SaveAnswer) -> Vec<String> 
         (Err(Unsupported(_)), true) => {}
         (Err(Unsupported(way)), false) => failures.push(format!("unsupported after {way:?}")),
         (Ok(_), true) => failures.push("expected unsupported".to_owned()),
-        (Ok(report), false) => check_played(&mut failures, &vector.after, &report, state),
+        (Ok(reports), false) => check_played(&mut failures, &vector.after, &reports, state),
     }
     failures
 }
@@ -496,8 +496,8 @@ fn run_from_title(vector: &Vector, title: &str, save: &SaveAnswer) -> Vec<String
             failures.push("file select did not begin".to_owned());
         }
         (Beginning::Begun { .. }, false) => failures.push("file select began".to_owned()),
-        (Beginning::Begun { state, report }, true) => {
-            check_played(&mut failures, &vector.after, &report, state);
+        (Beginning::Begun { state, reports }, true) => {
+            check_played(&mut failures, &vector.after, &reports, state);
         }
     }
     failures
