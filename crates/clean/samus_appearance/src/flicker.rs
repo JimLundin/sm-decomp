@@ -35,8 +35,9 @@ pub struct PushTime(pub u8);
 
 impl PushTime {
     /// Spec: `PushAtTheDraw`. The push time her drawing reads, from `self`, her push time before
-    /// her moves: where a hit pushes her this frame, its push, `hit`; else `self`. A push frame
-    /// is spent only after the drawing.
+    /// her moves, and `hit`, the push a hit gives her this frame, where a hit pushes her, else
+    /// none: the hit's push where there is one, else `self`. A push frame is spent only after the
+    /// drawing.
     #[must_use]
     pub const fn at_the_draw(self, hit: Option<num::NonZeroU8>) -> Self {
         match hit {

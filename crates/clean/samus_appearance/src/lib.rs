@@ -26,8 +26,8 @@
 //! publication. [`HerMoves::landing_atmosphere`] reports a dry touchdown's cleared atmosphere.
 //!
 //! After her frame and before her drawing, [`AppearanceState::reach_elevator`] stands her at the
-//! elevator's reach. [`DashReport::dash`] turns samus-movement's three dash facts into one
-//! dash, and a forced recoil ([`MoveEvent::ForcedRecoil`]) restarts her clip within [`update`].
+//! elevator's reach. [`DashReport::dash`] gives the frame's dash from samus-movement's
+//! reports, and a forced recoil ([`MoveEvent::ForcedRecoil`]) restarts her clip within [`update`].
 
 mod ahead;
 mod body;

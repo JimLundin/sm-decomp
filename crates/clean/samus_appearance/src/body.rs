@@ -99,8 +99,8 @@ pub struct BodyDraw {
     pub pieces: Vec<ScreenPiece>,
 }
 
-/// Spec: `OrdinaryBodyPicture`. The look the content has no picture for. It is reported in
-/// place of any pieces.
+/// Spec: `OrdinaryBodyPicture`. The look the content has no picture for. It is reported at the
+/// drawing as a drawing with no pieces.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissingLook(pub BodyLook);
 
@@ -147,12 +147,12 @@ impl BodyDrawing {
     /// pieces (`Wrapping`), the chest piece (`Lone`) and the lower map's pieces (`Wrapping`).
     /// A part the step doesn't have hands on no draw.
     ///
-    /// Each map piece sits at the art origin plus its offset: the art origin is her drawn centre
-    /// with the art displacement added to its vertical position, her drawn centre being the
-    /// room centre less the layer origin, or in the rotating room the room point its view
-    /// projects her centre to ([`ShaftView::project`]) less the layer origin. The chest piece sits at the unprojected room centre less the layer
-    /// origin less its offset, left and up, even in the rotating room. Positions wrap at 65,536
-    /// and read as signed; each piece keeps its style.
+    /// Each map piece sits at the art origin plus its offset: the art origin is her centre on
+    /// screen with the art displacement added to its vertical position, her centre on screen being
+    /// the room centre less the layer origin, or in the rotating room the room point its view
+    /// projects her centre to ([`ShaftView::project`]) less the layer origin. The chest piece sits
+    /// at the unprojected room centre less the layer origin less its offset, left and up, even in
+    /// the rotating room. Positions wrap at 65,536 and read as signed; each piece keeps its style.
     ///
     /// # Errors
     ///
@@ -210,7 +210,7 @@ fn place_map_piece(piece: BodyPiece, art_origin: RoomPoint) -> ScreenPiece {
     }
 }
 
-/// The chest piece at `centre`, her unprojected drawn centre, less its offset left and up. It
+/// The chest piece at `centre`, her unprojected centre on screen, less its offset left and up. It
 /// is always small.
 fn place_chest(chest: ChestPiece, centre: RoomPoint) -> ScreenPiece {
     let offset = Pair {
