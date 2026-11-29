@@ -2,9 +2,10 @@ import os
 import sys
 lazy from pathlib import Path
 
+import pytest
 from ordered import FrozenList
-lazy import pytest
 
+from sm_tools.ci.core.replay import shards
 from sm_tools.ci.shell import check_replay_transition
 from sm_tools.ci.shell.replay import run_baseline, run_case
 
@@ -86,6 +87,7 @@ def fakes(
         ("SM_CACHE", "recorded-cache"),
         ("SM_ROM", "player-rom"),
         ("SM_AUDIO_NATIVE", "recorded-native"),
+        ("SM_REPLAY_SHARDS", "3"),
     ):
         monkeypatch.setenv(name, value)
     monkeypatch.delenv("SM_BUNDLE", raising=False)
@@ -195,3 +197,34 @@ def test_a_failed_transition_check_starts_nothing(
     assert not capsys.readouterr().out
     assert calls(log) == (TRANSITION,)
     assert not receipt.exists()
+
+
+@pytest.mark.parametrize(
+    ("cores", "chosen", "expected"),
+    [
+        (4, "", 3),
+        (16, "", 15),
+        (1, "", 1),
+        (None, "", 1),
+        (16, "5", 5),
+        (16, "0", 15),
+        (16, "many", 15),
+    ],
+)
+def test_one_shard_runs_on_each_core_but_the_witnesses(
+    cores: int | None, chosen: str, expected: int
+) -> None:
+    assert shards({"SM_REPLAY_SHARDS": chosen}, cores) == expected
+
+
+@pytest.mark.parametrize("count", [1, 8])
+def test_every_shard_is_checked_and_merged_in_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, count: int
+) -> None:
+    _ = fakes(tmp_path, monkeypatch)
+    monkeypatch.setenv("SM_REPLAY_SHARDS", str(count))
+    receipt = tmp_path / "receipt"
+    assert run_baseline(str(receipt)) == 0
+    assert receipt.read_text() == "".join(
+        f"{shard}/{count}\n" for shard in range(count)
+    )
