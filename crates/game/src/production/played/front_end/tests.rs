@@ -1,13 +1,13 @@
 use super::{
-    Answers, Content, Counts, Fault, FileStart, FrameEnd, Options, Pressed, Rules, Screen, Screens,
-    Sound, State, Work,
+    Answers, Content, Counts, Fault, FileStart, FrameEnd, Options, Rules, Screen, Screens, Sound,
+    State,
 };
 use screens_boot::{DriverUpload, FinishedFrames, Level, PowerOnStage, ScreenLight};
 use screens_intro::{IntroContent, TrackReply};
 use types::file_select::Slot;
 use types::options::{FileBegins, Settings};
 use types::title::TitleStage;
-use types::{RandomNumber, RandomSequence, Set};
+use types::{ControllerButton, RandomNumber, RandomSequence, Set};
 
 /// No slot holds a file, so a chosen one is a new file beginning with the intro.
 struct NewGame;
@@ -29,8 +29,8 @@ impl Answers for Begins {
     fn intro_timing(&self) -> super::IntroTiming {
         NewGame.intro_timing()
     }
-    fn pending_buttons(&self) -> Pressed {
-        Pressed::default()
+    fn pending_buttons(&self) -> Set<ControllerButton> {
+        Set::default()
     }
     fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting {
         NewGame.sounds_waiting()
@@ -95,8 +95,8 @@ impl Answers for NewGame {
     fn intro_timing(&self) -> super::IntroTiming {
         super::IntroTiming::Unspecified
     }
-    fn pending_buttons(&self) -> Pressed {
-        Pressed::default()
+    fn pending_buttons(&self) -> Set<ControllerButton> {
+        Set::default()
     }
     fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting {
         samus_appearance::SoundsWaiting::new(0).unwrap()
@@ -126,7 +126,7 @@ impl Answers for NewGame {
     }
 }
 
-const fn end(work: Work) -> FrameEnd {
+const fn end(work: types::FrameEnd) -> FrameEnd {
     FrameEnd {
         work,
         upload: DriverUpload::Continuing,
@@ -134,7 +134,7 @@ const fn end(work: Work) -> FrameEnd {
 }
 
 fn finished() -> FrameEnd {
-    end(Work::Finished(Pressed::default()))
+    end(types::FrameEnd::OneFinished(Set::default()))
 }
 
 /// The intro's content with no script, colour or set: the hand-on reads none.
@@ -178,7 +178,7 @@ fn power_on(state: &State) -> screens_boot::PowerOnState {
 fn the_boot_runs_from_power_on_until_the_title_begins() {
     let mut state = State::AT_POWER_ON;
     for _ in 0..17 {
-        step(&mut state, end(Work::Unfinished)).unwrap();
+        step(&mut state, end(types::FrameEnd::NoneFinished)).unwrap();
     }
     assert_eq!(power_on(&state).stage, PowerOnStage::BeforeLogo);
     step(&mut state, finished()).unwrap();
@@ -189,9 +189,9 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
     while power_on(&state).stage != PowerOnStage::SoundLoading {
         step(&mut state, finished()).unwrap();
     }
-    step(&mut state, end(Work::Unfinished)).unwrap();
+    step(&mut state, end(types::FrameEnd::NoneFinished)).unwrap();
     let ended = FrameEnd {
-        work: Work::Unfinished,
+        work: types::FrameEnd::NoneFinished,
         upload: DriverUpload::Ended,
     };
     step(&mut state, ended).unwrap();
@@ -210,7 +210,7 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
     assert_ne!(screens.counts.random.number, RandomNumber(0x61));
     let two = step(
         &mut state,
-        end(Work::FinishedTwice([Pressed::default(); 2])),
+        end(types::FrameEnd::TwoFinished([Set::default(); 2])),
     );
     assert_eq!(
         two,
@@ -253,7 +253,7 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     };
     assert_eq!(step(&mut state, finished()), Ok(Vec::new()));
     assert_eq!(intro_stage(&state), Some(IntroStage::Begins));
-    step(&mut state, end(Work::Unfinished)).unwrap();
+    step(&mut state, end(types::FrameEnd::NoneFinished)).unwrap();
     assert_eq!(
         intro_stage(&state),
         Some(IntroStage::Begins),
@@ -401,9 +401,9 @@ fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
         oam_dma: crate::state::video::DmaChannel::default(),
         enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
     });
-    let mut a = Pressed::default();
-    a[super::Button::A] = true;
-    step_with(&mut state, end(Work::Finished(a)), &save).unwrap();
+    let mut a = Set::default();
+    a[ControllerButton::A] = true;
+    step_with(&mut state, end(types::FrameEnd::OneFinished(a)), &save).unwrap();
     let fault = (0..32).find_map(|_| step_with(&mut state, finished(), &save).err());
     assert_eq!(fault, Some(Fault::HandedOn(WayOut::CeresBegins)));
 }
@@ -426,7 +426,7 @@ fn two_frames_finished_as_file_select_begins_are_refused_as_two() {
     let before = state.clone();
     let two = step(
         &mut state,
-        end(Work::FinishedTwice([Pressed::default(); 2])),
+        end(types::FrameEnd::TwoFinished([Set::default(); 2])),
     );
     assert_eq!(two, Err(Fault::TwoFinished));
     assert_eq!(state, before, "a refused frame changes nothing");
@@ -493,12 +493,12 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
         enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
     });
     let content = content();
-    let mut play = |pressed: Pressed| {
+    let mut play = |pressed: Set<ControllerButton>| {
         state.step_with_cartridge(
             &mut cartridge,
             &format,
             &super::CartridgeFrame {
-                end: end(Work::Finished(pressed)),
+                end: end(types::FrameEnd::OneFinished(pressed)),
                 in_flight: pressed,
                 rules: &Rules::REFERENCE,
                 content: &content,
@@ -506,10 +506,10 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
             },
         )
     };
-    let mut a = Pressed::default();
-    a[super::Button::A] = true;
+    let mut a = Set::default();
+    a[ControllerButton::A] = true;
     play(a).unwrap();
-    let fault = (0..32).find_map(|_| play(Pressed::default()).err());
+    let fault = (0..32).find_map(|_| play(Set::default()).err());
     assert_eq!(fault, Some(Fault::HandedOn(WayOut::CeresBegins)));
 }
 
@@ -542,13 +542,13 @@ fn play_with_cartridge(
     state: &mut State,
     cartridge: &mut super::Cartridge,
     format: &crate::exact::save_files::Format,
-    pressed: Pressed,
+    pressed: Set<ControllerButton>,
 ) -> Result<Vec<Sound>, Fault> {
     state.step_with_cartridge(
         cartridge,
         format,
         &super::CartridgeFrame {
-            end: end(Work::Finished(pressed)),
+            end: end(types::FrameEnd::OneFinished(pressed)),
             in_flight: pressed,
             rules: &Rules::REFERENCE,
             content: &content(),
@@ -565,8 +565,8 @@ fn the_started_run_takes_a_setting_the_options_frame_switched() {
         screen: ScreenLight::Lit(Level::new(15).unwrap()),
         settings: Settings::default(),
     });
-    let mut a = Pressed::default();
-    a[super::Button::A] = true;
+    let mut a = Set::default();
+    a[ControllerButton::A] = true;
     play_with_cartridge(&mut state, &mut cartridge, &format, a).unwrap();
     let settings = cartridge.started().unwrap().profile.settings;
     assert_eq!(settings.language, Language::Japanese);
@@ -583,7 +583,7 @@ fn the_started_run_takes_the_settings_the_options_hand_on_leaves() {
         stage: OptionsStage::HandedOn(WayOut::IntroBegins),
         ..OptionsState::begin(moonwalk)
     });
-    play_with_cartridge(&mut state, &mut cartridge, &format, Pressed::default()).unwrap();
+    play_with_cartridge(&mut state, &mut cartridge, &format, Set::default()).unwrap();
     assert!(matches!(
         &state,
         State::Screens(Screens {

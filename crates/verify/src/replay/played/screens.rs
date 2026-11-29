@@ -15,10 +15,9 @@ use super::word;
 use crate::replay::compare::Observation;
 use crate::replay::{data_failure, result::Outcome};
 use crate::source;
-use game::production::played::front_end::{Button, Platform, Pressed, Screen, Screens, Sound};
+use game::production::played::front_end::{Platform, Screen, Screens, Sound};
 use oracle_record::FrameRecord;
 use screens_intro::{MusicRequest, TrackReply, Tune};
-use types::RandomSequence;
 use types::file_select::{
     FileSelectStage, MenuItem, MenuPhase, MenuState, Slot, WayOut as FileSelectWayOut,
 };
@@ -27,6 +26,7 @@ use types::options::{
 };
 use types::power_on::ScreenLight;
 use types::title::TitleStage;
+use types::{ControllerButton, RandomSequence, Set};
 
 const GAME_STATE: source::WramWord = source::WramWord {
     name: "GAME_STATE",
@@ -101,23 +101,23 @@ struct Library {
 }
 
 /// The controller's buttons as the pad's bits hold them.
-const BUTTONS: [(u16, Button); 12] = [
-    (0x8000, Button::B),
-    (0x4000, Button::Y),
-    (0x2000, Button::Select),
-    (0x1000, Button::Start),
-    (0x0800, Button::Up),
-    (0x0400, Button::Down),
-    (0x0200, Button::Left),
-    (0x0100, Button::Right),
-    (0x0080, Button::A),
-    (0x0040, Button::X),
-    (0x0020, Button::L),
-    (0x0010, Button::R),
+const BUTTONS: [(u16, ControllerButton); 12] = [
+    (0x8000, ControllerButton::B),
+    (0x4000, ControllerButton::Y),
+    (0x2000, ControllerButton::Select),
+    (0x1000, ControllerButton::Start),
+    (0x0800, ControllerButton::Up),
+    (0x0400, ControllerButton::Down),
+    (0x0200, ControllerButton::Left),
+    (0x0100, ControllerButton::Right),
+    (0x0080, ControllerButton::A),
+    (0x0040, ControllerButton::X),
+    (0x0020, ControllerButton::L),
+    (0x0010, ControllerButton::R),
 ];
 
 /// The buttons a pad's bits hold.
-pub(super) fn pressed(controller: Controller) -> Pressed {
+pub(super) fn pressed(controller: Controller) -> Set<ControllerButton> {
     BUTTONS
         .iter()
         .map(|&(bit, button)| (button, controller.pressed & bit != 0))

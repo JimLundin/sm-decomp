@@ -1,6 +1,6 @@
 //! The power-on (screens-boot), until the game settles and the title begins.
 
-use super::{Answers, Boot, Content, Fault, FrameEnd, Rules, Screens, Sound, State, Work};
+use super::{Answers, Boot, Content, Fault, FrameEnd, Rules, Screens, Sound, State};
 use screens_boot::{FrameWork, Outcome};
 
 /// One frame end of the power-on. The first frame that finishes once the game has settled is
@@ -13,9 +13,9 @@ pub(super) fn step(
     answers: &impl Answers,
 ) -> Result<(State, Vec<Sound>), Fault> {
     let work = match end.work {
-        Work::Unfinished => FrameWork::Unfinished,
-        Work::Finished(_) => FrameWork::Finished,
-        Work::FinishedTwice(_) => return Err(Fault::TwoFinished),
+        types::FrameEnd::NoneFinished => FrameWork::Unfinished,
+        types::FrameEnd::OneFinished(_) => FrameWork::Finished,
+        types::FrameEnd::TwoFinished(_) => return Err(Fault::TwoFinished),
     };
     if work == FrameWork::Finished {
         boot.oam_dma.upload_oam();

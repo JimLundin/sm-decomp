@@ -1,13 +1,13 @@
 //! File select (screens-file-select), from the frame end after the title hands on to it until
 //! the options menu begins.
 
-use super::{Button, Fault, FileSelect, Pressed, Screen, Sound, Stepped, Work};
+use super::{Fault, FileSelect, Screen, Sound, Stepped, finished};
 use screens_file_select::{
-    Beginning, ControllerButton, FrameEnd, FrameOfWork, FrameReport, Rules, SaveMemory, Unsupported,
+    Beginning, FrameEnd, FrameOfWork, FrameReport, Rules, SaveMemory, Unsupported,
 };
-use types::Set;
 use types::file_select::FileSelectState;
 use types::title::TitleState;
+use types::{ControllerButton, Set};
 
 /// A frame end as the title runs: file select's first where the title has handed on to it,
 /// none where the title plays it. File select takes one frame of work at a time: a frame end
@@ -15,7 +15,7 @@ use types::title::TitleState;
 /// begins at it, and is refused if it does.
 pub(super) fn begin_after_title(
     title: TitleState,
-    work: Work,
+    work: types::FrameEnd,
     rules: Rules,
     save: &impl SaveMemory,
 ) -> Result<Option<Stepped>, Fault> {
@@ -42,7 +42,7 @@ pub(super) fn begin_after_title(
 /// One frame end of file select, its slots asked of save memory's owner.
 pub(super) fn step(
     file_select: FileSelect,
-    work: Work,
+    work: types::FrameEnd,
     rules: Rules,
     save: &impl SaveMemory,
 ) -> Result<Stepped, Fault> {
@@ -54,18 +54,23 @@ pub(super) fn step(
 }
 
 /// The frame end as file select reads it.
-fn frame_end(work: Work) -> Result<FrameEnd, Fault> {
+fn frame_end(work: types::FrameEnd) -> Result<FrameEnd, Fault> {
     match work {
-        Work::Unfinished => Ok(FrameEnd::Busy),
-        Work::Finished(pressed) => Ok(FrameEnd::Finished(buttons(&pressed))),
-        Work::FinishedTwice(_) => Err(Fault::TwoFinished),
+        types::FrameEnd::NoneFinished => Ok(FrameEnd::Busy),
+        types::FrameEnd::OneFinished(pressed) => Ok(FrameEnd::Finished(buttons(&pressed))),
+        types::FrameEnd::TwoFinished(_) => Err(Fault::TwoFinished),
     }
 }
 
 /// The screen after a frame end of file select, which reported `report` and left `menu`, from
 /// `before` as it was ahead of it.
-fn stepped(menu: FileSelectState, report: &FrameReport, work: Work, before: FileSelect) -> Stepped {
-    let finished = work.finished();
+fn stepped(
+    menu: FileSelectState,
+    report: &FrameReport,
+    work: types::FrameEnd,
+    before: FileSelect,
+) -> Stepped {
+    let finished = finished(work);
     // A frame of work that went on through the last finished frame end began none at this one,
     // and a frame end with none finished leaves that as it was.
     let (drawn, frame) = match (finished, before.frame) {
@@ -87,7 +92,7 @@ fn stepped(menu: FileSelectState, report: &FrameReport, work: Work, before: File
 }
 
 /// The pad's buttons just pressed, as file select names them.
-fn buttons(pressed: &Pressed) -> Set<ControllerButton> {
+fn buttons(pressed: &Set<ControllerButton>) -> Set<screens_file_select::ControllerButton> {
     pressed
         .iter()
         .map(|(button, &down)| (controller_button(button), down))
@@ -95,19 +100,19 @@ fn buttons(pressed: &Pressed) -> Set<ControllerButton> {
 }
 
 /// The same pad button by file select's name for it.
-const fn controller_button(button: Button) -> ControllerButton {
+const fn controller_button(button: ControllerButton) -> screens_file_select::ControllerButton {
     match button {
-        Button::A => ControllerButton::A,
-        Button::B => ControllerButton::B,
-        Button::X => ControllerButton::X,
-        Button::Y => ControllerButton::Y,
-        Button::L => ControllerButton::L,
-        Button::R => ControllerButton::R,
-        Button::Start => ControllerButton::Start,
-        Button::Select => ControllerButton::Select,
-        Button::Up => ControllerButton::Up,
-        Button::Down => ControllerButton::Down,
-        Button::Left => ControllerButton::Left,
-        Button::Right => ControllerButton::Right,
+        ControllerButton::A => screens_file_select::ControllerButton::A,
+        ControllerButton::B => screens_file_select::ControllerButton::B,
+        ControllerButton::X => screens_file_select::ControllerButton::X,
+        ControllerButton::Y => screens_file_select::ControllerButton::Y,
+        ControllerButton::L => screens_file_select::ControllerButton::L,
+        ControllerButton::R => screens_file_select::ControllerButton::R,
+        ControllerButton::Start => screens_file_select::ControllerButton::Start,
+        ControllerButton::Select => screens_file_select::ControllerButton::Select,
+        ControllerButton::Up => screens_file_select::ControllerButton::Up,
+        ControllerButton::Down => screens_file_select::ControllerButton::Down,
+        ControllerButton::Left => screens_file_select::ControllerButton::Left,
+        ControllerButton::Right => screens_file_select::ControllerButton::Right,
     }
 }
