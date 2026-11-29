@@ -170,7 +170,8 @@ const ROWS: [Behaviour; 19] = [
     Behaviour {
         id: BehaviourId::FlightEnds,
         summary: "once the picture is black and blanked the flight is over: its plane and \
-                  sprites are cleared, and the next frame starts the new game",
+                  sprites are cleared, and the next frame starts the new game with the brightness \
+                  the flight hands on",
         kind: Kind::Mechanic,
         switch: Switch::Fixed,
         checked: Checked::ByVectors,

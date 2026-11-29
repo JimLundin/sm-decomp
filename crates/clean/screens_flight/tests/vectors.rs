@@ -8,10 +8,9 @@ use std::num::NonZeroU16;
 use enum_map::{EnumMap, enum_map};
 use screens_flight::{
     Appearance, BehaviourId, DrawnSprite, FrameReport, Landing, MusicQueue, RandomDraws, Rules,
-    State, catalogue, new_game, step,
+    State, catalogue, hands_on, step,
 };
 use serde::Deserialize;
-use types::arrival::ArrivalState;
 use types::brightness::{Blanking, Brightness, Level};
 use types::flight::{
     Angle, Drift, Drifter, DriftingSprite, FadeFrames, FlightSprites, FlightStage, Keystroke,
@@ -193,10 +192,47 @@ struct OutputRow {
     scroll: Option<[i16; 2]>,
     typed: Option<Vec<TypedRow>>,
     done: Option<bool>,
+    hands_on: Option<HandsOnRow>,
     music: Option<Vec<MusicRow>>,
     drawn: Option<Vec<DrawnRow>>,
     budget: Option<Vec<BudgetRow>>,
     random_draws: Option<u8>,
+}
+
+/// What the flight hands the new game as the file writes it: `{ level, screen }` once it is
+/// done, or `"none"` while it plays.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum HandsOnRow {
+    Brightness(BrightnessRow),
+    Nothing(NothingRow),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BrightnessRow {
+    level: Level,
+    screen: Blanking,
+}
+
+/// The file's `"none"`: nothing handed on.
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum NothingRow {
+    None,
+}
+
+impl HandsOnRow {
+    /// The hand-on this row expects, as the model gives it.
+    const fn expected(&self) -> Option<Brightness> {
+        match self {
+            Self::Brightness(row) => Some(Brightness {
+                level: row.level,
+                blanking: row.screen,
+            }),
+            Self::Nothing(NothingRow::None) => None,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -549,13 +585,6 @@ fn run(vector: &Vector) -> Vec<String> {
     );
     let report = step(&mut actual, &scene, music, rules);
     assert_eq!(screens_flight::transform(&actual.plane), report.transform);
-    assert_eq!(
-        new_game(&actual),
-        report
-            .done
-            .then(|| ArrivalState::new_game(actual.brightness)),
-        "the new game begins from the brightness the flight left, once it is done"
-    );
     let mut differences = Vec::new();
     if actual != expected {
         differences.push(format!("state: expected {expected:?}, got {actual:?}"));
@@ -564,6 +593,7 @@ fn run(vector: &Vector) -> Vec<String> {
     if let Some(output) = vector.output.as_ref() {
         differences.extend(plane_differences(output, &report));
         differences.extend(event_differences(output, &report));
+        differences.extend(hand_on_difference(output, &actual));
         differences.extend(drawn_difference(output, &report.sprites));
     }
     differences
@@ -613,6 +643,13 @@ fn random_draws(count: u8) -> RandomDraws {
 
 /// What the vector expects of the flight done, the letters typed, the budget's draws and the
 /// random draws, against the report.
+/// What the vector expects the flight to hand the new game, against the model's hand-on.
+fn hand_on_difference(output: &OutputRow, actual: &State) -> Option<String> {
+    let wanted = output.hands_on.as_ref()?.expected();
+    let got = hands_on(actual);
+    (wanted != got).then(|| format!("hands_on: expected {wanted:?}, got {got:?}"))
+}
+
 fn event_differences(output: &OutputRow, report: &FrameReport) -> Vec<String> {
     let mut differences = Vec::new();
     if output.done.is_some_and(|wanted| wanted != report.done) {
