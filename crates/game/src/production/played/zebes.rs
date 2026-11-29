@@ -183,7 +183,7 @@ impl State {
             return Err(Fault::Destination(self.flow.destination()));
         }
         if matches!(self.flow, Flow::Loading(_)) != (self.scene.0.stage == ZebesStage::Complete)
-            || samus_health::WholeEnergy::new(self.maximum).is_none()
+            || types::WholeEnergy::new(self.maximum).is_none()
         {
             return Err(Fault::State);
         }
@@ -240,7 +240,7 @@ impl State {
             ..
         }) = scene.requests.handoff
         {
-            let capacity = samus_health::WholeEnergy::new(self.maximum).ok_or(Fault::State)?;
+            let capacity = types::WholeEnergy::new(self.maximum).ok_or(Fault::State)?;
             self.health.0 = self.health.0.refilled(capacity);
             self.flow = Flow::Loading(self.flow.destination());
         }

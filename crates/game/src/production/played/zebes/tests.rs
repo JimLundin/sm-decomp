@@ -3,8 +3,9 @@ use super::{Colours, Flow, LoadDestination, State};
 use crate::state::video::{Colour, Oam};
 use data::assets::zebes::{EffectContent, Zebes};
 use enum_map::EnumMap;
-use samus_health::{EnergyAmount, EnergyLoss, ProtectionFrames, Warning, WholeEnergy};
+use samus_health::{EnergyAmount, EnergyLoss, ProtectionFrames, Warning};
 use screens_zebes::FrameAdvance;
+use types::WholeEnergy;
 use types::colour_effects::ColourEffectsState;
 use types::zebes::{
     CaptionContent, CaptionHolds, ColourEffectRef, DrawingPages, PageRefs, PaletteRef, PixelPoint,

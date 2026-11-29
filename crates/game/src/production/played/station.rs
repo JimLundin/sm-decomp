@@ -60,7 +60,7 @@ pub(super) struct Contact {
     /// The side and push duration read by movement.
     pub(super) hit: Hit,
     /// What it takes from her energy.
-    pub(super) worth: samus_health::WholeEnergy,
+    pub(super) worth: types::WholeEnergy,
 }
 
 impl Contact {
@@ -482,10 +482,12 @@ fn answered(
             }
         })
         .collect();
+    // Residual (#1138): boss-ceres-ridley gives its hit's worth as a plain count, which
+    // samus-health takes as `WholeEnergy`; this conversion goes when the hitter gives one.
     let contact = frame
         .hit
         .map(|hit| {
-            samus_health::WholeEnergy::new(hit.worth)
+            types::WholeEnergy::new(hit.worth)
                 .map(|worth| Contact {
                     hit: hit.hit,
                     worth,

@@ -29,7 +29,7 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
                 played: (),
                 hit: Some(Contact {
                     hit,
-                    worth: samus_health::WholeEnergy::new(15).unwrap(),
+                    worth: types::WholeEnergy::new(15).unwrap(),
                 }),
                 energy: 84,
             })

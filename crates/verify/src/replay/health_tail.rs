@@ -8,10 +8,9 @@ use game::production::{
     health_tail::{Content, Context, Frame, Output, State},
 };
 use game::state::owned::OwnedState;
-use samus_health::{
-    EnergyAmount, EnergyLoss, Impact, ProtectionFrames, Rules, Warning, WholeEnergy,
-};
+use samus_health::{EnergyAmount, EnergyLoss, Impact, ProtectionFrames, Rules, Warning};
 use serde::{Deserialize, Serialize};
+use types::WholeEnergy;
 
 use super::{
     Sources, data_failure, hud,
