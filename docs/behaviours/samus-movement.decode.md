@@ -3276,6 +3276,13 @@ then executes the inside reaction `$9B40 + (block type) × 2` for it, so every i
 is read, not only a stand-in's: a refused inside cell refuses the frame (C-refuse-inside), before
 any move.
 
+**Stepped blocks across the edge** (`BlocksStopFlush`, C-step-past-top). `$94:8D2B` picks the
+quarters by the block's place in the scan, not by its coordinates: the leading half from
+`$20 & 8`; the scan's last block (`$1A` = 0) tests the half of her far edge (`0AFA + 0B00 − 1`,
+`& 8`), its first (`$1A` = `$1C`) the half of her near edge (`0AFA − 0B00`, `& 8`), and every
+block between both halves. Her edges are 16-bit, so a span that wraps across the room's top or
+left edge tests the block at 4,095 from her near edge's half, as the spec's count mod 65,536 says.
+
 **Stand-ins.** `$94:9411` (across) adds the signed BTS to the block index, `$94:9447` (down) adds
 BTS × width, and both re-dispatch on the block reached, so a chain is followed index by index.
 world-blocks' `StandIns` answers the cell `(x, y)` a stand-in stands for, always a cell of the room

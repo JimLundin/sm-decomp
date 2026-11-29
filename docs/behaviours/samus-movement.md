@@ -274,9 +274,9 @@ place at a room's start is world-intro-rooms', written after the stand.
 - params: none.
 - switch: none.
 - The intro stands her → her pose is standing still, aimed forward, facing left (§2)
-  [R-stand-fight, R-stand-handoff, R-stand-discovery, C-stand-kept]
+  [R-stand-fight, R-stand-handoff, R-stand-discovery, C-stand-turns, C-stand-kept]
 - → that pose counts as her latest pose choice, and the latest choice she had before it counts
-  as the one before (§1.2, a spin carried on) [R-stand-fight, R-stand-handoff, R-stand-discovery, C-stand-kept]
+  as the one before (§1.2, a spin carried on) [R-stand-fight, R-stand-handoff, R-stand-discovery, C-stand-turns, C-stand-kept]
 - So at the fight's start the choice before is the latest the lend's creation left, facing the
   screen (R-stand-fight). The record there shows the same as it shows for no choice before, and
   no rule tells the two apart: the earlier choice is read only for a spin carried on, and neither
@@ -285,7 +285,7 @@ place at a room's start is world-intro-rooms', written after the stand.
 - → the rest of her State is kept: her position, its subpixel parts included, her speeds and
   dash, whether she is dashing, falling, skidding or carrying on, her bounces, her seat on a slope,
   jump held through and the previous draw's jump button, the knockback, the flyby shove and her
-  travels [R-stand-fight, R-stand-handoff, R-stand-discovery, C-stand-kept]
+  travels [R-stand-fight, R-stand-handoff, R-stand-discovery, C-stand-turns, C-stand-kept]
 - So her body, the caller's (§1.3), is as it was: 0 px by 0 px at the fight's start, from the
   lend's creation, until the room's first turn gives the standing body before her moves; 5 px by
   21 px at the hand-off and the discovery. No rule here reads her body between the stand and that
@@ -293,7 +293,7 @@ place at a room's start is world-intro-rooms', written after the stand.
 - Leaves to: her clip's playhead and her figure (samus-appearance's `PlacedStandingLeft`, #1064),
   and the pose history of the intro's carry (samus-intro-turns' `RememberIntroPose`).
 - checked: oracle (R-stand-fight, R-stand-handoff, R-stand-discovery); constructed
-  (C-stand-kept).
+  (C-stand-turns, C-stand-kept).
 
 ---
 
@@ -1880,6 +1880,11 @@ acts on her motion as below. These rules are Samus's; other actors get their own
   overlaps across it [C-step-far, C-step-left, C-step-down, C-step-up, C-span-step]
 - So reaching the far half of a block with both halves solid, she stops at the far half's face,
   her body overlapping the near half.
+- A stepped block on a span that crosses the room's top or left edge (`HerMotionAsksSpans`) → the
+  quarters her body overlaps across it are counted on her edges' pixel positions mod 65,536, as
+  her span is: at the cell 4,095 she overlaps the quarters from her top or left edge's on, and at
+  the cell 0 those up to her bottom or right edge's, so the edge doesn't hide a quarter from her
+  [C-step-past-top]
 - A stop whose face is behind her edge at the start → it never moves her backwards: she moves 0
   px, and only the subpixel is written (FFFF or 0), which is forward [C-step-noback]
 - So a move of any length above 0, even 0.0001, whose leading edge starts inside a solid block or
@@ -1895,7 +1900,7 @@ acts on her motion as below. These rules are Samus's; other actors get their own
   an `Even` frame and the rightmost on an `Odd` one [C-down-even, C-down-odd]
 - Air, and a sloped surface whose stop she doesn't reach, never decide.
 - checked: oracle (every ground vector's floor); constructed (C-limit, C-step-far, C-step-noback,
-  C-step-left, C-step-down, C-step-up, C-span-step, C-down-even, C-down-odd).
+  C-step-left, C-step-down, C-step-up, C-span-step, C-down-even, C-down-odd, C-step-past-top).
 
 ### WallsAndCeilings
 - kind: mechanic.
@@ -2253,7 +2258,7 @@ acts on her motion as below. These rules are Samus's; other actors get their own
   reached [C-refuse-after-stop, C-kind-reacting-solid, C-touch-wall]
 - A stand-in's answer naming a cell → she asks a span of 1 cell, that cell, way `Right`, and reads
   its answer in the stand-in's place, on along the chain to a cell of another kind; a stand-in
-  that names none is air [C-kind-stand-in]
+  that names none is air [C-kind-stand-in, C-refuse-stand-in]
 - The cells she is inside (`TouchedCells`), before her moves → each a span of 1 cell, way
   `Right`, in the order `TouchedCells` gives; she reads each one's answer, following a stand-in to
   the cell it stands for, as the cell's reaction to her being inside it reads its kind
@@ -2276,7 +2281,10 @@ acts on her motion as below. These rules are Samus's; other actors get their own
 - A refused cell she reads (`HerMotionAsksSpans`) → the frame is refused: the caller is told the
   question, the span (its first cell, its way and its length) and the refused cell, and the room's
   reason; nothing of her State changes, and the frame reports none of its outputs (§1, §1.4,
-  `TouchedCells`) [C-refuse-move, C-refuse-look]
+  `TouchedCells`) [C-refuse-move, C-refuse-look, C-refuse-stand-in]
+- A refused cell in the frame's second step (§12: the aim change's step, pose fit's looks, the
+  shrink's look) → the frame is refused the same way: what her first step changed is not kept
+  either [C-refuse-aim-step]
 - A refused touch → the frame is refused the same way, the question being the touch: its cell and
   its way (`TouchedCells`) [C-refuse-touch]
 - A refused cell she is inside → the frame is refused the same way, before her moves, the
@@ -2288,7 +2296,7 @@ acts on her motion as below. These rules are Samus's; other actors get their own
   it is the one she started it in, the words world-blocks' `DrawsByPlace` uses for a refused
   frame.
 - checked: constructed (C-refuse-move, C-refuse-look, C-refuse-touch, C-refuse-inside,
-  C-refuse-past-top, C-refuse-fall-past-left, C-refuse-fall-odd, C-refuse-after-stop).
+  C-refuse-stand-in, C-refuse-aim-step, C-refuse-past-top, C-refuse-fall-past-left, C-refuse-fall-odd, C-refuse-after-stop).
 
 ---
 
@@ -2443,7 +2451,10 @@ acts on her motion as below. These rules are Samus's; other actors get their own
 23. The intro's stand while she moves (`TheIntroStandsHerLeft`): at every recorded stand her speeds,
     dash, bounces, jump held through, push and shove are 0 or idle, so the records can't tell a
     stand that keeps them from one that clears them. The entry keeps them, as game does today;
-    open until a record stands her moving.
+    open until a record stands her moving. A stand that turns her round with a speed under way is
+    open too: the original keeps her speed's size and whether it carries on, skids or follows the
+    pad, so carrying on it would then point the way she newly faces; read as a signed speed kept,
+    she would skid instead. No vector holds one: C-stand-kept faces left already.
 24. A refused cell after the cell that stops her (`TheRoomRefuses`) refuses nothing, because she
     never reads it: the original reads no block after the first that stops her. A room may instead
     refuse the whole span when any of its cells is outside it; the spec holds the cell-by-cell
