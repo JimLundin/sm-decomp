@@ -266,7 +266,7 @@ fn validate_geometry(
             )?;
         }
     }
-    if input.mode == beam::UpdateMode::CannonAndShots
+    if input.mode == types::weapons::UpdateMode::CannonAndShots
         && !input.time_stopped
         && input.cannon.shoot
         && let Some((heading, centre)) = beam::cannon_origin(&input.cannon)

@@ -182,8 +182,8 @@ fn cannon(
 ) -> Result<(w1::UpdateInput, bool), Outcome> {
     let at = |address| word(prior, address);
     let mode = match at(0x0a42)? {
-        0xe6c9 => w1::UpdateMode::CannonAndShots,
-        0xe713 => w1::UpdateMode::ShotsOnly,
+        0xe6c9 => types::weapons::UpdateMode::CannonAndShots,
+        0xe713 => types::weapons::UpdateMode::ShotsOnly,
         _ => return Err(data_failure(Some(prior.index), "cinematic cannon mode")),
     };
     let lookup = |raw| {
