@@ -102,6 +102,21 @@ impl Expected {
         Ok((expected, actual))
     }
 
+    /// Compare a newly made Samus's shots at each cut before the fight supplies her missiles.
+    pub(in crate::replay) fn made(
+        &self,
+        frame: &FrameRecord,
+        shots: &weapons_projectiles::State,
+    ) -> Result<
+        (
+            Vec<crate::replay::compare::Observation>,
+            Vec<crate::replay::compare::Observation>,
+        ),
+        Outcome,
+    > {
+        Ok((self.shots(frame)?, super::observe::shots(shots).into()))
+    }
+
     pub(super) fn read(
         &self,
         prior: Option<&FrameRecord>,
@@ -135,6 +150,24 @@ impl Expected {
         frame: &FrameRecord,
     ) -> Result<Vec<crate::replay::compare::Observation>, Outcome> {
         let w = |at| word(frame, at);
+        let mut fields = vec![field(
+            STOCK,
+            [
+                w(0x09c6)?,
+                u16::from(w(0x09d2)? == 1),
+                u16::from(w(0x0a04)? != 0),
+                w(0x18ac)?,
+            ],
+        )];
+        fields.extend(self.shots(frame)?);
+        Ok(fields)
+    }
+
+    fn shots(
+        &self,
+        frame: &FrameRecord,
+    ) -> Result<Vec<crate::replay::compare::Observation>, Outcome> {
+        let w = |at| word(frame, at);
         let mut slots = Vec::new();
         for offset in (0..10_usize).step_by(2) {
             slots.extend(self.slot(frame, offset)?);
@@ -144,15 +177,6 @@ impl Expected {
             exhaust.extend(self.puff(frame, offset)?);
         }
         Ok(vec![
-            field(
-                STOCK,
-                [
-                    w(0x09c6)?,
-                    u16::from(w(0x09d2)? == 1),
-                    u16::from(w(0x0a04)? != 0),
-                    w(0x18ac)?,
-                ],
-            ),
             field(CLOCK, [w(0x0ccc)?, w(0x0cce)?]),
             field(SLOTS, slots),
             field(EXHAUST, exhaust),

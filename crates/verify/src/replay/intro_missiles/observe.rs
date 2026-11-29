@@ -46,6 +46,21 @@ pub(super) fn weapon_state(
     weapons: &w1::State,
     supplies: game::production::played::intro_missiles::Supplies,
 ) -> Vec<Observation> {
+    let mut fields = vec![field(
+        STOCK,
+        [
+            supplies.ammo,
+            u16::from(supplies.selected),
+            u16::from(supplies.cancel_after_shot),
+            supplies.protection,
+        ],
+    )];
+    fields.extend(shots(weapons));
+    fields
+}
+
+/// Her shots' spacing, slots and exhaust, which no supply decides.
+pub(super) fn shots(weapons: &w1::State) -> [Observation; 3] {
     use w1::ShotState::{Flying, Free, Impact};
     let w1::State {
         count,
@@ -74,16 +89,7 @@ pub(super) fn weapon_state(
             id(puff.picture.as_ref()),
         ],
     });
-    vec![
-        field(
-            STOCK,
-            [
-                supplies.ammo,
-                u16::from(supplies.selected),
-                u16::from(supplies.cancel_after_shot),
-                supplies.protection,
-            ],
-        ),
+    [
         field(CLOCK, [cooldown.0, count.0]),
         field(SLOTS, slots),
         field(EXHAUST, exhaust),

@@ -1202,6 +1202,22 @@ after = "older_pose: STANDING_LEFT,"
 case = "played any-power-on 0 569"
 
 [[fault]]
+name = "played-intro-creation-keeps-a-fraction"
+rule = "weapons-projectiles/NewlyCreated"
+responsibility = "played"
+file = "crates/game/src/production/played/intro_rooms.rs"
+before = "Model(Box::new(weapons_projectiles::State::newly_created()))"
+after = '''Model(Box::new({
+                let mut made = weapons_projectiles::State::newly_created();
+                made.slots[weapons_projectiles::ShotSlot::Slot0] = weapons_projectiles::ShotState::Free {
+                    trail: weapons_projectiles::FrameWord(0),
+                    retained_fraction: weapons_projectiles::Axes { x: weapons_projectiles::PixelFraction(0x8000), y: weapons_projectiles::PixelFraction(0) },
+                };
+                made
+            }))'''
+case = "played any-power-on 0 569"
+
+[[fault]]
 name = "played-intro-debit-not-written-to-the-count"
 rule = "samus-intro-entry/IntroLendsHerEquipment"
 responsibility = "played"
