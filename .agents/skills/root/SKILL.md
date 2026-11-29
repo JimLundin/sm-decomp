@@ -131,20 +131,26 @@ A batch holds at most one round.
 
 Land in the background, from the main checkout, with
 `uv run --locked --project tools land NAME LANE... --title TITLE --body-file BODY`, the lanes in
-landing order and the body giving each change's commits, its review, evidence and ratchet deltas. It
-lands on `main` only by fast-forward, onto a head whose CI passed: every job its changes started.
+landing order and the body giving each change's commits, its review, evidence, ratchet deltas and
+its line change for the model, game and the tests apart (`cargo checks volume origin/main`). It
+lands on `main` only by fast-forward, onto a head whose local proof CI confirmed: CI runs only
+the jobs the proof lacks (MODEL §1 decision 39).
 
 1. It picks each lane's commits that `origin/main` lacks onto `land/NAME`, in a worktree at
    `$TEMP/collab/land-NAME`. At a conflict it stops with exit 2. Resolve the conflict there,
    reading every hunk, run `git cherry-pick --continue`, then the same command again. It skips
    a commit that `main` already has, as the same patch, under the same author, date and subject,
    or as a pick that changes nothing.
-2. It runs `uv run --locked --project tools gate` there. A gate that already passed the same tree
-   over the same base with the same tools, a lane's included, prints `GATE REUSED` and runs nothing,
-   and the landing may rest on that pass (Jim, 2026-11-25). The PR's CI still runs every check.
-3. It pushes `land/NAME`, opens its PR, retrying `gh pr create`, and stops when no PR opens. It
-   waits for the CI run on the pushed head, polling through gh and fetch failures until it times
-   out, then fast-forwards `main` to that head.
+2. It runs `uv run --locked --project tools gate --full` there: every CI job the landing starts,
+   replay and faults included. A full gate that already proved the same tree over the same base
+   with the same tools, a lane's included, prints `PROOF REUSED` and runs only the review
+   findings. It stops before any push when the gate prints no `PROOF` line, so a batch whose
+   proof fails is found from the gate's output, before CI.
+3. It publishes the proof at `refs/proof/HEAD`, then pushes `land/NAME`, opens its PR, retrying
+   `gh pr create`, and stops when no PR opens. CI reads the proof and runs only the jobs it
+   lacks. The tool waits for that run, polling through gh and fetch failures until it times out,
+   prints the run's job count and longest wait for a runner, then fast-forwards `main` to the
+   head.
 4. It removes the worktree, local branch and remote branch of each lane and of the landing once
    all their commits are on `main`, by hash or as the same patch. A worktree stays when it has
    uncommitted changes or ignored files other than `target/` and Python caches, and so does a

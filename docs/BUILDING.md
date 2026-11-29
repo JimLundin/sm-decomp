@@ -9,6 +9,8 @@ Credits and licences for the tools and data the project uses are [below](#credit
 cargo build --release -p app             # the production application: target/release/super-metroid
 cargo build --profile verify -p tools     # the verifiers: target/verify/tools
 uv run --locked --project tools gate     # CI's rules job, and its rust and python jobs when their group changed
+uv run --locked --project tools gate --full  # every CI job the change starts, and the proof a landing rests on
+cargo checks volume [REV]                 # the code lines in the app binary, against the 60k ceiling
 ```
 
 The tests are CI's rust job's `cargo nextest run --locked --workspace --no-fail-fast`
@@ -151,7 +153,9 @@ uv run --locked --project tools replay-data fetch rom/sm.smc "$TEMP/collab/repla
 Then point the variables of the replay job's witness environment in `ci.yml` at it: `SM_CACHE`
 at its `cache` folder, `SM_AUDIO_NATIVE` and `SM_CONNECTED_SOURCE` at its `native` folder,
 `SM_SEARCH_PACKET` at `native/native-search-inputs-v1`, `SM_TOUCH_PACKET` at
-`native/native-search-order-v1`, and the rest as that list names them.
+`native/native-search-order-v1`, and the rest as that list names them. `gate --full` reads them:
+without them, or when `replay-data check "$TEMP/collab/replay-data"` finds the install stale, it
+proves no replay or faults and CI runs those jobs. One install serves every lane.
 
 **The seed** is the warm build new lanes start from: `uv run --locked --project tools worktree seed`
 once, and again after big landings ([lane](../.agents/skills/lane/SKILL.md#resources)).
@@ -213,8 +217,8 @@ same movie scale, drawn `━` on `·`. Its power-on bar shows how much a single 
 covers. A tick after the bar marks completion. The first incomplete stretch is in bold.
 The tests hold each listed run to the lock and the stretches to the milestone's frames. When an integrator's work
 moves a played run, its own commits change the run there and regenerate the README, and the root
-reviews the figures at landing (Jim, 2026-11-25); full CI's replay witnesses hold every run to
-the file.
+reviews the figures at landing (Jim, 2026-11-25); the replay job's witnesses, in `gate --full`
+or CI, hold every run to the file.
 CI's rules job and the local source gate run
 `cargo run --locked -q -p tools --bin tools -- report --check`.
 

@@ -21,7 +21,10 @@ model needs a change, report it as a finding for the next round.
    committing State and outputs together. Write only wiring, which steps the model, converts types
    and plumbs I/O. Write it from the spec and the model's interface, and leave the code in
    `verify` and `import` where it is. An order, wait, count, colour row or draw order the model
-   doesn't give is a spec gap. Return typed Unsupported and report the gap to the root.
+   doesn't give is a spec gap. Return typed Unsupported and report the gap to the root. Where the
+   wiring would need a conversion between near-duplicate types, a second copy of state or an
+   adapter around an interface that can't say what the model needs, report it as a finding for a
+   shared type or a model output rather than adding it silently (MODEL §1 decision 38).
 3. **Index witnesses.** Add short cases in `scenarios/replay/index.toml` and independent observation
    providers under `crates/verify/src/replay`. The common runner advances production from one seed;
    expected observations never become inputs or later seeds. State the rules, comparison fields,
@@ -32,19 +35,23 @@ model needs a change, report it as a finding for the next round.
    `uv run --locked --project tools played` (or name the runs: `<row>` or `<row>/<start>-<end>`):
    one build, one load, each run's held cuts and stop checked against
    `scenarios/replay/played.toml`, and a nonzero exit naming any that differs. When your work moves
-   a run, change its `held` and `stop` there in your own commit (Jim, 2026-11-25): full CI holds
-   every run to the file, and the root reviews the figures at landing. Record measured results for
+   a run, change its `held` and `stop` there in your own commit (Jim, 2026-11-25): the replay
+   job, in `gate --full` or CI, holds every run to the file, and the root reviews the figures at
+   landing. Record measured results for
    the reviewed baseline; approval of changed requirements is separate from generating them.
 5. **Remove replaced execution.** Delete redundant owners, State copies, fallbacks and tests in
    the same change. Retain independently useful content, codecs and exact encoding by responsibility.
    Exact encoding is byte layout in the console's memory; an order, overflow or drop is behaviour,
    so report it as a finding for a round.
-6. **Register and validate.** Update the report's model/provider mapping, run the source gate and
-   complete indexed replay baseline as [lane](../lane/SKILL.md#prove-it) specifies. Run crate
+6. **Register and validate.** Update the report's model/provider mapping, then run
+   `uv run --locked --project tools gate --full` once on the final tree, as
+   [lane](../lane/SKILL.md#prove-it) specifies: it runs the source gate and the complete indexed
+   replay baseline with CI's other jobs, and records the proof the landing reuses. Run crate
    tests with `cargo test -p <crate>`. When `played.toml` moves, regenerate the README in the same
    commit (`cargo run -p tools --bin tools -- report --write`); CI's rules job fails a README the
    tree doesn't generate. At a round's landing the root regenerates it again after its own
    `domains.toml` change. Done when CI and every required case hold.
 7. **Report.** Give the production interface, per-case outcomes and compared observations, null
    evidence, continuations, first divergences, fault proof, explicit coverage losses and missing
-   dependencies, removed owners and exact head.
+   dependencies, removed owners, `crates/game`'s net lines from `cargo checks volume origin/main`
+   with a reason for each added piece of wiring, the `PROOF` line and exact head.

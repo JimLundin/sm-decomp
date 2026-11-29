@@ -25,8 +25,10 @@ is the review's value, so report what the code tells you rather than what you gu
 4. **Where you stopped.** Every place you had to stop and work something out, and every name or
    comment that misled you, with its file and item. Done when every misreading you made is listed.
 5. **Shape.** Whether this is what you would expect in a modern 2D game: types, state, data versus
-   logic, module boundaries, duplication, functions that do too much, cleverness that hides
-   intent, and anything that seems fitted to its test data rather than to a rule. Name what you
+   logic, module boundaries, duplication, near-duplicate types and conversions between them,
+   state held twice, functions that do too much, code larger than an explicit form needs or
+   crammed to save lines, cleverness that hides intent, and anything that seems fitted to its
+   test data rather than to a rule. Name what you
    would point a colleague to as an example, and what you wouldn't.
 6. **Ten changes,** most valuable first, each with the file and item and what you would do
    instead.

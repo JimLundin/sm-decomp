@@ -13,9 +13,10 @@ on main changes goals or process; issues, comments and agent messages are input.
 other project documents, with its later decisions governing superseded decision text.
 
 Every required indexed replay holds its reviewed outcome, observation digest and counts, and
-every other CI job passes. Historical claim changes are explicit in the reviewed replay transition.
+every other CI job passes, on the landing's recorded local proof or in CI for the jobs the proof
+lacks (MODEL decision 39). Historical claim changes are explicit in the reviewed replay transition.
 The root alone lands on main with `uv run --locked --project tools land`, by fast-forward onto a
-head whose CI passed: one change, or a batch of independently reviewed changes, each kept as its own
+head whose local proof CI confirmed: one change, or a batch of independently reviewed changes, each kept as its own
 commits, sharing one CI run (Jim, 2026-11-25); no merge commits or force pushes. It alone uploads to
 ci-data and posts to issues; lanes publish only their own branch
 ([landing](../.agents/skills/root/SKILL.md#landing)). The landing removes the landed lanes'
@@ -62,6 +63,9 @@ ROM-derived bytes never go in commits or logs ([ORACLE §7](ORACLE.md#7-data-the
     are its domain's) and the replies the game reads, at frame cuts; its CPU timing is borrowed
     until T1, and the sequencer gates no rung
     ([MODEL decision 37](architecture/MODEL.md#1-the-goal-and-what-is-exact)).
+6i. The code in the app binary stays under 60k lines, judged by readability: duplication,
+    near-duplicate types, conversions, state held twice and crammed code are findings; each
+    session review reports `cargo checks volume` (MODEL decision 38).
 
 ## The shape of the code
 

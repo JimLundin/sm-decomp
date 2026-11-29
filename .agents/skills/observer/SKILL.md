@@ -17,7 +17,11 @@ engine's current code for your domain.
 
 1. **Scope.** Read your domain's entry in [domains.md](../../../docs/architecture/domains.md) and
    the specs it borders. Done when the spec's header names what the domain reads from other
-   domains, what it leaves to them, and the old code it replaces.
+   domains, what it leaves to them, and the old code it replaces: game's files and items, so the
+   round gate can read the integration's net change against them. Where the domain's inputs or
+   outputs are a kind another domain already names (the pad's buttons, a room cell, the room's
+   answers to Samus), the header names that shared type, so the integration needn't convert
+   (MODEL §1 decision 38).
 2. **Watch first.** Find the behaviour in the records before you read any routine: what changes
    on screen and in her numbers, frame by frame, as each input changes it. Read the original's code
    only to pin down exact arithmetic and edge cases the records can't settle. Done when you can

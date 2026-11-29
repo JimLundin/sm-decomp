@@ -190,8 +190,13 @@ Each step names its owner, what it waits for, and its done-condition.
    - indexed cases compare the actual production entry with independent records, with carried
      State, declared observations and inputs, null evidence and available complete continuations;
    - the old code it replaces is deleted;
-   - `uv run --locked --project tools gate` passes;
-   - the complete reviewed replay baseline holds, including exact expected Unsupported boundaries.
+   - one `uv run --locked --project tools gate --full` on the final tree, after the last rebase,
+     prints `PROOF` and `GATE OK`: CI's jobs, the complete reviewed replay baseline with its exact
+     expected Unsupported boundaries among them. Narrow checks run while iterating; the full
+     gate runs once (MODEL §1 decision 39);
+   - the report gives `crates/game`'s net lines from `cargo checks volume origin/main`, with a
+     reason for each piece of wiring it adds, and names any conversion or second copy of state a
+     shared type or a model output would remove (decision 38).
 
    Missing neighbours can be independently observed inputs of a scoped production case, with
    their ownership and timing explicitly unproved. Required missing integrated producers remain
@@ -205,7 +210,11 @@ Each step names its owner, what it waits for, and its done-condition.
     its owner. The two parts together read the leaks, the spec delta
     when step 3 didn't gate it, replay provider independence, carried production State, case
     outcomes and first differences against `main`, and the blind review. It says whether the next round needs a
-    blind review. Done on a verdict of MERGE. Findings go to the integrator (replay provider, adapter),
+    blind review. Both parts judge size by readability (decision 38): the model part reads the
+    model for duplication, near-duplicate types and code larger than an explicit form needs; the
+    integration part reports `crates/game`'s net change and names each piece of wiring that a
+    shared type or a model output would remove. A net gain in game without a reason is a finding
+    for the integrator, and so is code crammed to save lines. Done on a verdict of MERGE. Findings go to the integrator (replay provider, adapter),
     or into the next round's queue (model shape, spec gaps).
 11. **Land** (root): the spec, the import and the integration of the round together, each
     as its own commits. On the round's branch the root moves a plan domain's `status` in
@@ -214,10 +223,13 @@ Each step names its owner, what it waits for, and its done-condition.
     (`tools report --write`); the integration already carries `played.toml` and the README for
     any played run it moved, and the root reviews those figures. The round then lands like any
     other branch ([landing](../../.agents/skills/root/SKILL.md#landing)). Every CI job
-    its changes start must pass before landing.
+    its changes start must pass before landing, on the landing's local proof or in CI for the
+    jobs the proof lacks (decision 39). The landing body gives the round's line change for the
+    model, game's wiring and the tests apart.
 12. **Queue** (root). Every gap goes to the observer, and every shape finding to the next brief.
     So does every item two blind reads name, a zero-cost one (a name, a wrong doc, an
-    unreachable arm) included.
+    unreachable arm) included. The shape findings that remove code run as a cut round before the
+    domain's next behaviour round, or the queue says why none is due (decision 19).
     The domain is done when its required indexed witnesses reach their declared ends, its
     required integration is proven, and the queue holds nothing that changes behaviour.
 
@@ -363,7 +375,9 @@ review included. Each session has three parts:
    should take up. Report the behaviour share of the session's commit lines (MODEL §1 decision 36).
    Count the lines added and removed under `crates/clean/` and the played loop
    (`crates/game/src/production/played*`), against all other lines under `crates/` and `tools/`,
-   from `git diff --numstat` over the session's range. Update each selected work issue with its actual outcome, evidence and
+   from `git diff --numstat` over the session's range. Report the engine's size with
+   `cargo checks volume <session start>`: the total against the 60k ceiling, and `crates/game`
+   and the clean crates before and after (decision 38). Update each selected work issue with its actual outcome, evidence and
    remaining dependency; the session review links those issues.
 
 **Finish active work.** The scheduled shift end stops new scope, not completion. Every task or
