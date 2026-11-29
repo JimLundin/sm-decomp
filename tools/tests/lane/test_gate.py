@@ -1,3 +1,4 @@
+import fcntl
 import os
 import re
 import signal
@@ -624,7 +625,18 @@ def test_a_stopped_gate_kills_its_checks_and_names_them(fixture: Gate) -> None:
     with pytest.raises(ProcessLookupError):
         os.kill(int((fixture.ran / "stopping").read_text()), 0)
     assert (fixture.ran / "pidfile").read_text() == f"{os.getpid()}\n"
-    assert not (fixture.repo / ".git/gate.pid").exists()
+    assert not (fixture.repo / ".git/gate.pid").read_text()
+
+
+def test_a_second_gate_in_a_worktree_with_a_live_gate_refuses_to_start(
+    fixture: Gate,
+) -> None:
+    with (fixture.repo / ".git/gate.pid").open("a+") as first:
+        fcntl.flock(first, fcntl.LOCK_EX)
+        status, out = fixture.gate()
+    assert status == 1, out
+    assert fixture.ran_checks() == ()
+    _ = fixture.passes()
 
 
 def test_a_stopped_prereview_stops_the_gate(fixture: Gate) -> None:

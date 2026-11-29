@@ -1,5 +1,6 @@
 import contextlib
 import datetime as dt
+import fcntl
 import hashlib
 import os
 import shutil
@@ -418,23 +419,35 @@ def record_proof(
 
 
 def gate(base: str, *, full_proof: bool = False) -> int:
-    handlers = FrozenList(
-        (number, signal.signal(number, stop)) for number in STOPPING
-    )
     pidfile = Path(
         out("rev-parse", "--path-format=absolute", "--git-path", PIDFILE)
     )
-    _ = pidfile.write_text(f"{os.getpid()}\n", encoding="utf-8")
-    try:
-        return checked(base, full_proof=full_proof)
-    except StoppedError as stopping:
-        print(stopped(str(stopping)))
-        print(f"GATE FAILED {branch()}")
-        return 1
-    finally:
-        for number, handler in handlers:
-            _ = signal.signal(number, handler)
-        pidfile.unlink(missing_ok=True)
+    with pidfile.open("a+", encoding="utf-8") as held:
+        try:
+            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            _ = held.seek(0)
+            print(
+                f"GATE REFUSED: gate {held.read().strip()} runs in this worktree"
+            )
+            print(f"GATE FAILED {branch()}")
+            return 1
+        _ = held.truncate(0)
+        _ = held.write(f"{os.getpid()}\n")
+        held.flush()
+        handlers = FrozenList(
+            (number, signal.signal(number, stop)) for number in STOPPING
+        )
+        try:
+            return checked(base, full_proof=full_proof)
+        except StoppedError as stopping:
+            print(stopped(str(stopping)))
+            print(f"GATE FAILED {branch()}")
+            return 1
+        finally:
+            for number, handler in handlers:
+                _ = signal.signal(number, handler)
+            _ = held.truncate(0)
 
 
 def replay_missing() -> str | None:

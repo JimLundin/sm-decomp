@@ -1,4 +1,5 @@
 import contextlib
+import fcntl
 import os
 import shutil
 import signal
@@ -6,6 +7,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import TextIO
 lazy from collections.abc import Sequence
 
 from ordered import FrozenList
@@ -91,6 +93,19 @@ def unique_size(target: Path) -> int:
     return total
 
 
+def locked_pid(pidfile: TextIO) -> int | None:
+    try:
+        fcntl.flock(pidfile, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return int(pidfile.read())
+    if stale := pidfile.read().strip():
+        print(
+            f"worktree: ignored {pidfile.name}: no gate holds it (pid {stale})",
+            file=sys.stderr,
+        )
+    return None
+
+
 def live_gate(path: Path) -> int | None:
     place = git(
         "rev-parse",
@@ -100,16 +115,10 @@ def live_gate(path: Path) -> int | None:
         cwd=path,
     )
     try:
-        pid = int(Path(place.stdout.strip()).read_text(encoding="utf-8"))
+        with Path(place.stdout.strip()).open(encoding="utf-8") as pidfile:
+            return locked_pid(pidfile)
     except OSError, ValueError:
         return None
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return None
-    except PermissionError:
-        return pid
-    return pid
 
 
 def uncommitted(path: Path) -> FrozenList[str]:

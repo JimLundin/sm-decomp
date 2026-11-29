@@ -1,7 +1,9 @@
+import contextlib
+import fcntl
 import os
 import signal
 from dataclasses import dataclass
-lazy from collections.abc import Mapping
+lazy from collections.abc import Generator, Mapping
 lazy from pathlib import Path
 
 import pytest
@@ -173,6 +175,27 @@ def lane_with_target(fixture: Fixture, lane: str, base: str = "main") -> Path:
     return path
 
 
+def pidfile(fixture: Fixture, path: Path) -> Path:
+    return Path(
+        fixture.git(
+            "rev-parse",
+            "--path-format=absolute",
+            "--git-path",
+            "gate.pid",
+            cwd=path,
+        )
+    )
+
+
+@contextlib.contextmanager
+def gate_running(fixture: Fixture, path: Path, pid: int) -> Generator[None]:
+    with pidfile(fixture, path).open("w", encoding="utf-8") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        _ = held.write(f"{pid}\n")
+        held.flush()
+        yield
+
+
 def refused(fixture: Fixture, lane: str) -> str:
     status = run(("add", lane, str(fixture.tmp / lane), "main"))
     captured = fixture.capsys.readouterr()
@@ -207,20 +230,13 @@ def test_prune_deletes_only_landed_unheld_builds(fixture: Fixture) -> None:
     dirty = lane_with_target(fixture, "dirty")
     _ = (dirty / "notes.txt").write_text("unsaved\n")
     gated = lane_with_target(fixture, "gated")
-    pidfile = fixture.git(
-        "rev-parse",
-        "--path-format=absolute",
-        "--git-path",
-        "gate.pid",
-        cwd=gated,
-    )
-    _ = Path(pidfile).write_text(f"{os.getpid()}\n", encoding="utf-8")
-    assert run(("prune", "--dry-run")) == 0
-    out = fixture.capsys.readouterr().out
-    assert f"would remove {landed}/target (0.0 GB)" in out.splitlines()
-    assert (landed / "target").is_dir()
-    assert run(("prune",)) == 0
-    out = fixture.capsys.readouterr().out.splitlines()
+    with gate_running(fixture, gated, os.getpid()):
+        assert run(("prune", "--dry-run")) == 0
+        out = fixture.capsys.readouterr().out
+        assert f"would remove {landed}/target (0.0 GB)" in out.splitlines()
+        assert (landed / "target").is_dir()
+        assert run(("prune",)) == 0
+        out = fixture.capsys.readouterr().out.splitlines()
     assert not (landed / "target").exists()
     assert f"kept {ahead}/target: its branch is not on main" in out
     assert f"kept {dirty}/target: it has uncommitted changes" in out
@@ -272,3 +288,21 @@ def test_stop_signals_the_gate_of_a_branch(fixture: Fixture) -> None:
     assert sent == [(4242, signal.SIGTERM)]
     assert f"stopped gate 4242 in {gated}" in fixture.capsys.readouterr().out
     assert run(("stop", "nobody")) == 1
+
+
+def test_a_pid_file_no_gate_holds_is_stale_and_stop_leaves_its_process(
+    fixture: Fixture,
+) -> None:
+    gated = lane_with_target(fixture, "gated")
+    sent: list[tuple[int, int]] = []
+
+    def kill(pid: int, number: int) -> None:
+        sent.append((pid, number))
+
+    _ = pidfile(fixture, gated).write_text(f"{os.getpid()}\n")
+    assert worktree.live_gate(gated) is None
+    fixture.monkeypatch.setattr(os, "kill", kill)
+    assert run(("stop", "gated")) == 0
+    assert sent == []
+    with gate_running(fixture, gated, os.getpid()):
+        assert worktree.live_gate(gated) == os.getpid()
