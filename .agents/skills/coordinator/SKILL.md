@@ -36,16 +36,18 @@ Your brief names the group and its issues in order, bottom first.
 5. **Restack** when a lower step's code changes: in each worktree above it, bottom up, `git
    rebase --onto <the lower step's new head> <its old head>`, then its narrow checks
    ([lane](../lane/SKILL.md#prove-it)). Resolve a conflict in that worktree before the next
-   step. Each step's full proof runs once, on its final tree, with prereview against the step
-   below.
+   step. Each step's prereview runs against the step below. The full proof runs once, at the
+   stack's landing.
 6. **Report to the root** at the fixed points: a spec at LAUNCH, a step ready to land (its head,
    its runners' lines, its review, its `uv run --locked --project tools volume origin/main`
    change and its turnaround, start to hand-off), and a question that crosses groups. Run `uv
    run --locked --project tools worktree status` at least every 15 minutes while lanes are in
    flight and before each report, and act on any `SILENT` or `DIRTY` row of your group. When
    you end a turn, report at once: what finished, or what you are waiting on.
-7. **Stage the landing**: the stack's lanes in order, with the landing's title and body. The root
-   lands the stack as one batch, `land NAME STEP...`.
+7. **Stage the landing**: the whole stack, or the prefix of it whose steps are reviewed and
+   narrow-proved, its lanes in order, with the landing's title and body. The root lands it as one
+   batch, `land NAME STEP...`, with one full proof on the combined tree. Name a step that must
+   land alone first because another group needs it.
 
 ## The root's part
 

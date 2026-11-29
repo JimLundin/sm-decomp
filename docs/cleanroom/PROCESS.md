@@ -60,10 +60,12 @@ group plan names with their single writer per landing. Inside a group the rounds
 of lane branches, each on the one below, so a shared file changes once per step. A step starts
 integrating on the step below as soon as that step compiles, without waiting for its gate or
 landing. When a lower step's code changes, each step above it rebases onto it (`git rebase
---onto`) and runs its narrow checks again. The stack lands bottom-up as one batch, its lanes in
-order (`land NAME STEP...`). A coordinator runs each group and records its rulings in the group's
-section of the coordination log; the root keeps the barrier, exports and imports, lands every
-stack, and rules across groups.
+--onto`) and runs its narrow checks again. The coordinator stages the whole stack, or its ready
+prefix, and the root lands it bottom-up as one batch, its lanes in order (`land NAME STEP...`),
+with one full proof. A single step lands alone only when another group needs it first.
+Independent groups' batches land one after another, each one re-proof. A coordinator runs each
+group and records its rulings in the group's section of the coordination log; the root keeps the
+barrier, exports and imports, lands every stack, and rules across groups.
 
 Every role except the confined two (implementer, blind reviewer) also follows the
 [lane](../../.agents/skills/lane/SKILL.md) skill for its worktree, commits, proof and report.
@@ -205,12 +207,10 @@ Each step names its owner, what it waits for, and its done-condition.
    - indexed cases compare the actual production entry with independent records, with carried
      State, declared observations and inputs, null evidence and available complete continuations;
    - the old code it replaces is deleted;
-   - the narrow checks pass at the head the integrator hands to the gate: `--affected`, the
-     affected suites, the affected crates' tests and replay cases. After the gate's fixes the
-     lane's full proof runs once, on the final tree
-     ([lane](../../.agents/skills/lane/SKILL.md#prove-it)): the runners' units and suites, the
-     complete reviewed replay baseline with its exact expected Unsupported boundaries among them
-     (MODEL §1 decision 39);
+   - the narrow checks pass at the head the integrator hands to the gate
+     ([lane](../../.agents/skills/lane/SKILL.md#prove-it)): `--affected`, the affected suites,
+     the affected crates' tests and replay cases, and the played runs or faults only when the
+     change touches them. The full proof runs once, at landing (step 11);
    - the report gives `crates/game`'s net lines from `uv run --locked --project tools volume
      origin/main`, with a reason for each piece of wiring it adds, and names any conversion or
      second copy of state a shared type or a model output would remove (decision 38).
@@ -243,8 +243,8 @@ Each step names its owner, what it waits for, and its done-condition.
        queue for model shape and spec gaps. A small integration finding goes back to the same
        integrator lane, resumed briefly. The adversary re-reads the fix in the same pass, and
        re-gates only when the fix changes a decision, an interface or a vector.
-    8. With the fixes in, the integrator runs the full proof once on the final tree, and the
-       landing reuses its recorded passes.
+    8. With the fixes in, the integrator runs the narrow checks the fixes touch and hands the
+       head over.
 11. **Land** (root): the spec, the import and the integration of the round together, each
     as its own commits. On the round's branch the root moves a plan domain's `status` in
     [`docs/architecture/domains.toml`](../architecture/domains.toml) when its work starts or
@@ -252,10 +252,12 @@ Each step names its owner, what it waits for, and its done-condition.
     (`tools report --write`); the integration already carries `played.toml` and the README for
     any played run it moved, and the root reviews those figures. The round then lands like any
     other branch ([landing](../../.agents/skills/root/SKILL.md#landing)), handed over as it is
-    unless `git merge-tree` finds a conflict with `origin/main`. Every unit and suite
-    must pass before landing, recorded by the landing's checks or run in CI for the units without
-    a pass (decision 39). The landing body gives the round's line change for the
-    model, game's wiring and the tests apart.
+    unless `git merge-tree` finds a conflict with `origin/main`. The landing's runners on the
+    combined tree are the round's one full proof (decision 39): every unit and suite, the
+    complete reviewed baseline with its exact expected Unsupported boundaries and the played runs
+    among its required witnesses, and the full fault run. A landing that fails sends the failing
+    change back ([root](../../.agents/skills/root/SKILL.md#landing)). The landing body gives the
+    round's line change for the model, game's wiring and the tests apart.
 12. **Queue** (root). Every gap goes to the observer, and every shape finding to the next brief.
     So does every item two blind reads name, a zero-cost one (a name, a wrong doc, an
     unreachable arm) included. The shape findings that remove code run as a cut round before the
@@ -282,8 +284,8 @@ one item at a time, each on its own branch, and the root starts its next item as
 lands. Each item lands with independent review, like other work.
 
 **Parallel lanes don't share files.** A branch whose `git merge-tree --write-tree origin/main
-HEAD` is clean is handed over as it is: the landing picks it onto `main`, and its runners run
-only the units whose inputs changed. A lane rebases only to resolve a conflict. So before a lane
+HEAD` is clean is handed over as it is: the landing picks it onto `main` and runs the full
+proof there. A lane rebases only to resolve a conflict. So before a lane
 starts, its brief lists the files it will change, and lanes running at once
 change disjoint files. A file that most work passes through belongs to one lane at a time:
 `tools/mutants.toml` and STATUS. Other lanes don't edit them; they hand their entries (a planted
@@ -325,7 +327,7 @@ both.
 | integrator | integration or gate | both touch the engine and `crates/verify`: the landing picks the second onto the first, and the second rebases only at a conflict |
 | engineer | any step | its files lie outside every running round |
 | coordinator | another group's steps | its group's files; it briefs and rules inside its group and lands nothing |
-| root | none | it alone exports, imports and lands; one landing at a time, of one change, a batch of reviewed ones or one group's stack |
+| root | none | it alone exports, imports and lands; one landing at a time, of one change, a batch of reviewed ones or one group's stack (or its ready prefix) |
 
 A domain's spec can start before a domain it reads from has landed. Its own round then waits
 until that domain has landed, so the interface it reads is fixed.
