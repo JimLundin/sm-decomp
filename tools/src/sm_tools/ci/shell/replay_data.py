@@ -12,8 +12,10 @@ lazy from collections.abc import Mapping, Sequence
 from sm_tools.ci.core.replay_data import (
     ASSET,
     ASSET_HELP,
+    CHECK_HELP,
     DESCRIPTION,
     FETCH_HELP,
+    INSTALLED,
     PACK_HELP,
     PARTS,
     PINS,
@@ -27,9 +29,12 @@ from sm_tools.ci.core.replay_data import (
     decrypting,
     downloading,
     encrypting,
+    installed_pin,
     not_the_rom,
     packed,
     passphrase,
+    stale,
+    stamp,
     unsafe_member,
     unsealing,
 )
@@ -134,9 +139,39 @@ def fetch(
         try:
             with tarfile.open(plain, "r:xz") as archive:
                 checked(archive).extractall(staging, filter="data")
-            _ = staging.rename(destination)
+            _ = (staging / INSTALLED).write_text(
+                stamp(pins.asset), encoding="utf-8"
+            )
+            try:
+                _ = staging.rename(destination)
+            except OSError as error:
+                if destination.exists():
+                    raise SystemExit(
+                        already_installed(str(destination))
+                    ) from error
+                raise
         finally:
             shutil.rmtree(staging, ignore_errors=True)
+
+
+def stamped(destination: Path) -> str | None:
+    try:
+        return (destination / INSTALLED).read_text(encoding="utf-8")
+    except OSError:
+        return None
+
+
+def current(destination: Path, pins: Pins = PINS) -> str | None:
+    return stale(
+        str(destination), installed_pin(stamped(destination)), pins.asset
+    )
+
+
+def check(destination: Path, pins: Pins = PINS) -> int:
+    if refusal := current(destination, pins):
+        print(refusal)
+        return 3
+    return 0
 
 
 def main() -> int:
@@ -147,6 +182,8 @@ def main() -> int:
     _ = fetching.add_argument("destination", type=Path)
     _ = fetching.add_argument("--asset", type=Path, help=ASSET_HELP)
     _ = fetching.add_argument("--sealed-rom", type=Path, help=SEALED_HELP)
+    checking = commands.add_parser("check", help=CHECK_HELP)
+    _ = checking.add_argument("destination", type=Path)
     packing = commands.add_parser("pack", help=PACK_HELP)
     _ = packing.add_argument("source", type=Path)
     _ = packing.add_argument("rom", type=Path)
@@ -154,6 +191,8 @@ def main() -> int:
     args = parser.parse_args(namespace=Arguments())
     if args.command == "fetch":
         fetch(args.rom, args.destination, args.asset, args.sealed_rom)
+    elif args.command == "check":
+        return check(args.destination)
     else:
         pack(args.source, args.rom, args.out)
     return 0

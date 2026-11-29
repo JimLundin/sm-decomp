@@ -1,4 +1,5 @@
 import hashlib
+import tomllib
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
@@ -40,6 +41,8 @@ FETCH_HELP = "install the pinned asset as DEST/cache and DEST/native"
 ASSET_HELP = "a local copy instead of the ci-data release's"
 SEALED_HELP = "decrypt this with SM_ROM_KEY into ROM first"
 PACK_HELP = "encrypt SOURCE/cache and SOURCE/native into OUT"
+CHECK_HELP = "exit 0 when DEST holds the pinned replay data, 3 when it is stale or unstamped"
+INSTALLED = "installed.toml"
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,3 +124,28 @@ def asset_refusal(asset: str, digest: str, pin: str) -> str | None:
     if digest != pin:
         return f"{asset}: SHA-256 differs from the pin {pin}"
     return None
+
+
+def stamp(asset_pin: str) -> str:
+    return f'asset_sha256 = "{asset_pin}"\n'
+
+
+def installed_pin(text: str | None) -> str | None:
+    if text is None:
+        return None
+    try:
+        found = tomllib.loads(text).get("asset_sha256")
+    except tomllib.TOMLDecodeError:
+        return None
+    return found if isinstance(found, str) else None
+
+
+def stale(destination: str, found: str | None, pin: str) -> str | None:
+    if found == pin:
+        return None
+    was = f"the asset {found[:12]}" if found else "unstamped"
+    return (
+        f"replay data at {destination} is {was}, not the pinned {pin[:12]}; run:"
+        f" rm -rf {destination} && uv run --locked --project tools replay-data"
+        f" fetch ROM {destination}"
+    )

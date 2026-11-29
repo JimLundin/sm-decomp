@@ -56,7 +56,7 @@ reason = "the replay data's shell passes PATH to openssl and curl, which it runs
 [[exception]]
 path = "src/sm_tools/ci/shell/replay_data.py"
 rule = "print"
-reason = "the replay data's shell prints the packed asset's name, digest, size and path"
+reason = "the replay data's shell prints the packed asset's name, digest, size and path, and why an install is stale"
 
 [[exception]]
 path = "src/sm_tools/ci/shell/replay_data.py"

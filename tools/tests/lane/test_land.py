@@ -8,17 +8,45 @@ lazy from pathlib import Path
 import pytest
 from ordered import FrozenList, FrozenOrderedDict
 
+from sm_tools.ci.core.proof import Proof
 from sm_tools.lane.core.land import (
     PR_TRIES,
     LandingError,
     RunListingError,
     ci_state,
+    mismatch,
 )
 from sm_tools.lane.shell import land as lane_land
 from sm_tools.lane.shell.land import Landing, git, pick
 from sm_tools.shell.process import git_out
 
-GATE_OK = FrozenList((sys.executable, "-c", "print('GATE OK x y')"))
+PROVING = """
+import os, pathlib, subprocess
+from ordered import FrozenOrderedDict
+from sm_tools.ci.core.proof import JobProof, Proof, to_toml
+
+def git(*arguments):
+    return subprocess.run(
+        ("git", *arguments), capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+base = git("merge-base", os.environ["SM_GATE_BASE"], "HEAD")
+proof = Proof(
+    commit=git("rev-parse", "HEAD"),
+    tree=git("rev-parse", "HEAD^{tree}"),
+    base=base,
+    base_tree=git("rev-parse", base + "^{tree}"),
+    tools="invented",
+    recorded="2026-11-29T00:00:00Z",
+    jobs=FrozenOrderedDict({"rules": JobProof(3, "GATE OK x y")}),
+)
+path = pathlib.Path(git("rev-parse", "--absolute-git-dir")) / "proof.toml"
+path.write_text(to_toml(proof))
+print(f"PROOF {path}")
+print("GATE OK x y")
+"""
+GATE_OK = FrozenList((sys.executable, "-c", PROVING))
+NO_PROOF_GATE = FrozenList((sys.executable, "-c", "print('GATE OK x y')"))
 FAILING_GATE = FrozenList((sys.executable, "-c", "raise SystemExit(1)"))
 CRASHING_GATE = FrozenList((
     sys.executable,
@@ -54,6 +82,8 @@ class FakeGitHub:
         self.listing: str | None = None
         self.prs: dict[str, int] = {}
         self.comments: list[int] = []
+        self.statuses: list[tuple[str, str]] = []
+        self.posted_before_pr: list[bool] = []
 
     def open_pr(self, branch: str) -> int | None:
         return self.prs.get(branch)
@@ -61,6 +91,11 @@ class FakeGitHub:
     def create_pr(self, branch: str, title: str, body_file: Path) -> None:
         assert title
         assert body_file.name
+        pushed = git(self.repo, "ls-remote", "origin", f"refs/heads/{branch}")
+        sha = pushed.split()[0] if pushed else ""
+        self.posted_before_pr.append(
+            any(head == sha for head, _ in self.statuses)
+        )
         if self.creates_after:
             self.creates_after -= 1
             return
@@ -86,6 +121,10 @@ class FakeGitHub:
     def comment(self, pr: int, body: str) -> None:
         assert body
         self.comments.append(pr)
+
+    def status(self, head: str, context: str, description: str) -> None:
+        assert description
+        self.statuses.append((head, context))
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,6 +193,8 @@ def fixture(
 ) -> Fixture:
     monkeypatch.setenv("TEMP", str(tmp_path))
     monkeypatch.setenv("SM_SEED_DIR", str(tmp_path / "no-seed"))
+    monkeypatch.setenv("SM_LANE_RESERVE_GB", "0")
+    monkeypatch.setenv("SM_LANE_BUILD_GB", "0")
     for name, value in ENVIRONMENT.items():
         monkeypatch.setenv(name, value)
     origin = tmp_path / "origin.git"
@@ -476,3 +517,55 @@ def test_ignored_files_outside_target_keep_a_worktree(fixture: Fixture) -> None:
     assert f"kept {kept}: it has ignored files outside target/: game.sfc" in out
     assert (kept / "game.sfc").exists()
     assert not removed.exists()
+
+
+def test_the_proof_is_posted_on_the_pushed_head_before_the_pr_opens(
+    fixture: Fixture,
+) -> None:
+    _ = fixture.lane("lane/a", "main", "a.txt")
+    github = FakeGitHub(fixture.repo)
+    code, out = fixture.run_land("proved", ("lane/a",), github)
+    assert code == 0, out
+    head = fixture.main_tip()
+    assert github.posted_before_pr == [True]
+    assert github.statuses == [(head, "local/rules")]
+    assert f"posted rules on {head[:9]}" in out
+
+
+def test_a_gate_without_a_proof_stops_before_any_push(fixture: Fixture) -> None:
+    _ = fixture.lane("lane/a", "main", "a.txt")
+    github = FakeGitHub(fixture.repo)
+    code, out = fixture.run_land(
+        "unproved", ("lane/a",), github, Options(gate=NO_PROOF_GATE)
+    )
+    assert code == 1, out
+    assert "printed no PROOF line" in out
+    refs = git(fixture.origin, "for-each-ref", "--format=%(refname)")
+    assert "refs/heads/land/unproved" not in refs.split()
+    assert github.statuses == []
+
+
+def test_a_dry_run_posts_no_proof(fixture: Fixture) -> None:
+    _ = fixture.lane("lane/a", "main", "a.txt")
+    github = FakeGitHub(fixture.repo)
+    code, out = fixture.run_land(
+        "dry", ("lane/a",), github, Options(dry_run=True)
+    )
+    assert code == 0, out
+    assert "post its proof" in out
+    assert github.statuses == []
+
+
+def test_a_proof_of_another_tree_is_refused() -> None:
+    proof = Proof(
+        commit="c" * 40,
+        tree="t" * 40,
+        base="b" * 40,
+        base_tree="u" * 40,
+        tools="invented",
+        recorded="2026-11-29T00:00:00Z",
+        jobs=FrozenOrderedDict(),
+    )
+    assert mismatch(proof, tree="x" * 40, base_tree="u" * 40)
+    assert mismatch(proof, tree="t" * 40, base_tree="x" * 40)
+    assert mismatch(proof, tree="t" * 40, base_tree="u" * 40) is None
