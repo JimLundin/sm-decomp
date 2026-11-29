@@ -228,11 +228,15 @@ pub(super) fn actor(wram: &[u8], content: &appearance::Content) -> Result<rooms:
                 1 => Selection::Item(SelectableItem::Ammo(Ammo::Missiles)),
                 _ => return Err(data_failure(None, "intro room prior item selection")),
             },
-            previous: observed.previous,
-            prior_pose: pose(observed.prior_pose)?,
-            older_pose: pose(observed.older_pose)?,
-            radius: observed.radius,
             demo: observed.demo,
+        }),
+        turns: Model(samus_intro_turns::IntroTurnsState {
+            radius: observed.radius,
+            poses: samus_intro_turns::PoseHistory {
+                last: pose(observed.prior_pose)?,
+                older: pose(observed.older_pose)?,
+            },
+            previous_centre: observed.previous,
         }),
     })
 }
@@ -431,6 +435,7 @@ fn actor_fields(
     missiles: u16,
 ) -> Result<[Observation; ACTOR_FIELDS], Outcome> {
     let carry = &actor.carry.0;
+    let turns = &actor.turns.0;
     let playhead = actor.samus.appearance.0.animation.playhead;
     let selected = match carry.selection {
         Selection::None => 0,
@@ -441,11 +446,11 @@ fn actor_fields(
     };
     Ok(ActorView {
         centre: actor.samus.movement.0.position,
-        previous: carry.previous,
+        previous: turns.previous_centre,
         pose: pose_id(actor.samus.movement.0.pose)?,
-        prior_pose: pose_id(carry.prior_pose)?,
-        older_pose: pose_id(carry.older_pose)?,
-        radius: carry.radius,
+        prior_pose: pose_id(turns.poses.last)?,
+        older_pose: pose_id(turns.poses.older)?,
+        radius: turns.radius,
         step: u16::from(playhead.step.0),
         hold: u16::from(playhead.time_left.0),
         selected,

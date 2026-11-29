@@ -12,9 +12,12 @@ use data::assets::intro::{IntroRoom, RoomCells};
 use data::level::slope::Slopes;
 use interface_hud::{Ammo, SelectableItem, Selection};
 use samus_appearance::Figure;
+use samus_intro_turns::{IntroTurnsState, PoseBodies, control_turn};
 use types::intro_rooms::{self, CollisionGrid, IntroActor, IntroRoomContent, RoomStart};
+use types::item_controls::ItemControls;
+use types::playback::{ScenePhase, TimelinePlace};
 use types::save_files::SelectedWeapon;
-use types::{Buttons, Pair, Parity, Pose, Position, Px, World};
+use types::{Buttons, Parity, Pose, World};
 use world_intro_rooms::RoomCue;
 
 /// The room installer's fixed catalogue rule.
@@ -136,28 +139,41 @@ pub struct Actor {
     pub health: Model<HealthPin>,
     /// The existing shot slots.
     pub shots: Model<PowerPin>,
-    /// Selection, previous pose and centre, and the demo pad.
+    /// Selection and the demo pad.
     pub carry: Model<CarryPin>,
+    /// samus-intro-turns' State: her sampled radius, pose history and previous centre.
+    pub turns: Model<TurnsPin>,
 }
 
 impl Actor {
-    pub(super) fn sample_body(&mut self, content: &super::MovementContent) -> Result<(), Fault> {
+    /// samus-intro-turns' body sample for a turn that begins in `phase`, at her entry pose.
+    ///
+    /// # Errors
+    /// The pose has no body in the content.
+    pub(super) fn sample_body(
+        &mut self,
+        phase: ScenePhase,
+        content: &super::MovementContent,
+    ) -> Result<(), Fault> {
         let pose = self.samus.movement.0.pose;
-        self.carry.0.radius = content
+        let radius = content
             .radius(pose)
             .ok_or(Fault::Samus(super::Fault::Body(pose)))?;
+        self.turns.0.sample_body(phase, pose, &Checked(radius));
         Ok(())
     }
 
     /// A placement standing her still facing left: her clip as samus-appearance's
     /// `PlacedStandingLeft` gives it, against her last remembered pose.
     ///
-    /// Residual: the pose history's shift is samus-intro-turns' (#1003) and the movement
-    /// writes samus-movement's (#1062).
+    /// Returns the placed pose, which the caller records in samus-intro-turns' pose history
+    /// after the clip has read it.
+    ///
+    /// Residual (#1062): the movement writes are samus-movement's.
     pub(super) fn stand_left(
         &mut self,
         appearance: &super::AppearanceContent,
-    ) -> Result<(), Fault> {
+    ) -> Result<Pose, Fault> {
         let placed = Figure {
             pose: STANDING_LEFT,
             sprite: types::Sprite::Plain,
@@ -169,7 +185,7 @@ impl Actor {
             .place_standing(
                 Some(samus_appearance::StandingPlacement {
                     figure: placed,
-                    remembered: self.carry.0.prior_pose,
+                    remembered: self.turns.0.poses.last,
                     start_slowdown: samus_appearance::Slowdown::NONE,
                 }),
                 self.samus.figure.0,
@@ -178,14 +194,12 @@ impl Actor {
             .map_err(|samus_appearance::MissingClip(figure)| {
                 Fault::Samus(super::Fault::Clip(figure))
             })?;
-        self.carry.0.older_pose = self.carry.0.prior_pose;
-        self.carry.0.prior_pose = figure.pose;
         let body = &mut self.samus.movement.0;
         body.pose = figure.pose;
         body.choices.before = Some(body.choices.latest);
         body.choices.latest = figure.pose;
         self.samus.figure = Model(figure);
-        Ok(())
+        Ok(figure.pose)
     }
 
     /// Her owners' fresh States, made from the creation samus-intro-entry reports.
@@ -193,9 +207,8 @@ impl Actor {
     /// Her shots are weapons-projectiles' State as she is made, and her appearance
     /// samus-appearance's initialization with her energy.
     ///
-    /// Residual (#1064): samus-intro-turns states no entry for a newly created Samus yet, so the
-    /// carry takes the creation's centre, selection and radii, and the
-    /// standing pose she is made in for both its pose mirrors.
+    /// samus-intro-turns' State starts from the creation's centre and radii and the pose
+    /// samus-movement makes her in. The carry takes the creation's selection.
     ///
     /// # Errors
     /// The creation's energy or selection cannot enter play.
@@ -203,19 +216,20 @@ impl Actor {
         use samus_intro_entry::Creation;
         let health = super::start::new_file_health(creation.energy).map_err(Fault::Samus)?;
         let samus = super::start::fresh(Creation::CENTRE, Creation::FACING, health.energy.whole);
-        let standing = samus.movement.0.pose;
+        let made = samus.movement.0.pose;
         Ok(Self {
             samus,
             health: Model(health),
             shots: Model(Box::new(weapons_projectiles::State::newly_created())),
             carry: Model(ActorCarry {
                 selection: selection(Creation::SELECTION).ok_or(Fault::Selection)?,
-                previous: Creation::CENTRE,
-                prior_pose: standing,
-                older_pose: standing,
-                radius: Creation::RADIUS,
                 demo: DemoPad::default(),
             }),
+            turns: Model(IntroTurnsState::created(
+                Creation::CENTRE,
+                made,
+                Creation::RADIUS,
+            )),
         })
     }
 }
@@ -226,7 +240,25 @@ pub struct CarryPin;
 impl Pinned for CarryPin {
     type State = ActorCarry;
     const NAME: &'static str = "intro-room-actor-carry";
-    const SHAPE: u64 = 0x661c_3be4_0622_c189;
+    const SHAPE: u64 = 0x971b_196c_6027_3cab;
+}
+
+/// The saved representation of samus-intro-turns' State.
+pub struct TurnsPin;
+
+impl Pinned for TurnsPin {
+    type State = IntroTurnsState;
+    const NAME: &'static str = "samus-intro-turns";
+    const SHAPE: u64 = 0xc139_b35b_3997_4433;
+}
+
+/// One pose body, read from the content and checked before the model samples it.
+struct Checked(types::Radius);
+
+impl PoseBodies for Checked {
+    fn radius(&self, _: Pose) -> types::Radius {
+        self.0
+    }
 }
 
 /// Actor facts carried across the room join.
@@ -234,14 +266,6 @@ impl Pinned for CarryPin {
 pub struct ActorCarry {
     /// Selected item.
     pub selection: Selection,
-    /// The platform's previous centre.
-    pub previous: Position,
-    /// The platform's prior pose mirror.
-    pub prior_pose: Pose,
-    /// The platform's older pose mirror.
-    pub older_pose: Pose,
-    /// The platform's cached radii, updated on her first turn.
-    pub radius: Pair<Px>,
     /// Held and new demo buttons.
     pub demo: DemoPad,
 }
@@ -332,7 +356,7 @@ impl State {
         let actor = &mut self.actor;
         let mut placed = IntroActor {
             centre: actor.samus.movement.0.position,
-            previous: actor.carry.0.previous,
+            previous: actor.turns.0.previous_centre,
             selection: super::save_snapshot::selected_weapon(actor.carry.0.selection),
             pad: intro_rooms::DemoPad {
                 held: actor.carry.0.demo.held,
@@ -341,9 +365,9 @@ impl State {
         };
         world_intro_rooms::place_samus_in_intro_room(&mut placed, room_start);
         let selection = selection(placed.selection).ok_or(Fault::Selection)?;
-        actor.stand_left(appearance)?;
+        let standing = actor.stand_left(appearance)?;
         actor.samus.movement.0.position = placed.centre;
-        actor.carry.0.previous = placed.previous;
+        actor.turns.0.start_room(standing, placed.previous);
         actor.carry.0.selection = selection;
         actor.carry.0.demo = DemoPad {
             held: placed.pad.held,
@@ -373,8 +397,8 @@ impl State {
     /// parity and demo pad and orders this before encounter contact.
     ///
     /// # Errors
-    /// Setup is missing or already consumed, the demo or shots are active, or the ordinary
-    /// turn cannot be played in the populated room.
+    /// Setup is missing or already consumed, or the ordinary turn cannot be played in the
+    /// populated room.
     pub fn first_turn(
         &mut self,
         pad: DemoPad,
@@ -385,21 +409,15 @@ impl State {
         if !self.pending() {
             return Err(Fault::Order);
         }
-        if pad != DemoPad::default()
-            || self.actor.shots.0.count.0 != 0
-            || self.actor.shots.0.cooldown.0 != 0
-            || self
-                .actor
-                .shots
-                .0
-                .slots
-                .values()
-                .any(|slot| slot.body().is_some())
-        {
-            return Err(Fault::ActiveEncounter);
-        }
-        self.actor.sample_body(motion.movement)?;
-        self.actor_turn(pad, parity, content, motion, true)
+        let phase = ScenePhase::Battle(TimelinePlace::at_start());
+        self.actor.sample_body(phase, motion.movement)?;
+        self.actor_turn(
+            pad,
+            parity,
+            content,
+            motion,
+            control_turn(phase).item_controls,
+        )
     }
 
     /// Step motion and appearance after the demo has issued its controls.
@@ -412,7 +430,7 @@ impl State {
         parity: Parity,
         content: &Content,
         motion: &Motion<'_>,
-        controlled: bool,
+        item_controls: ItemControls,
     ) -> Result<FirstTurn, Fault> {
         let active = self.active().ok_or(Fault::Order)?;
         let actor = &mut self.actor;
@@ -441,14 +459,17 @@ impl State {
                     sounds_waiting: motion.sounds_waiting,
                     charge: motion.charge,
                     hurt: motion.hurt,
-                    item_controls: if controlled {
-                        samus_appearance::ItemControls::Ran(samus_appearance::ItemControlAnswer {
-                            before: selected,
-                            after: selected,
-                            eligibility: samus_appearance::ControlEligibility::Eligible,
-                        })
-                    } else {
-                        samus_appearance::ItemControls::Skipped
+                    // Residual (#1003 finding): interface-hud gives no answer here, so a run's
+                    // answer keeps the selection and is eligible, as game built it before.
+                    item_controls: match item_controls {
+                        ItemControls::Ran => samus_appearance::ItemControls::Ran(
+                            samus_appearance::ItemControlAnswer {
+                                before: selected,
+                                after: selected,
+                                eligibility: samus_appearance::ControlEligibility::Eligible,
+                            },
+                        ),
+                        ItemControls::Skipped => samus_appearance::ItemControls::Skipped,
                     },
                     view_left: core::num::Wrapping(0),
                     getaway_slowdown: samus_movement::Slowdown::NONE,
@@ -481,8 +502,7 @@ impl State {
             .as_ref()
             .is_some_and(|outcome| outcome.recorded_choice.is_some())
         {
-            actor.carry.0.older_pose = actor.carry.0.prior_pose;
-            actor.carry.0.prior_pose = her.samus.pose;
+            actor.turns.0.poses.remember(her.samus.pose);
         }
         actor
             .samus
@@ -624,6 +644,7 @@ pub(crate) fn validate_pins() -> Result<(), canonical::model::Unpinned> {
     use crate::state::owned::{AppearancePin, MovementPin};
     use canonical::model::pin_holds;
     pin_holds::<CarryPin>()
+        .and_then(|()| pin_holds::<TurnsPin>())
         .and_then(|()| pin_holds::<GridPin>())
         .and_then(|()| pin_holds::<HealthPin>())
         .and_then(|()| pin_holds::<PowerPin>())

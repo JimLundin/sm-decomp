@@ -41,6 +41,7 @@ use enum_map::EnumMap;
 use samus_intro_entry::{IntroEntryState, IntroInput};
 use screens_intro::{ButtonSetting, Equipment, FightReply, FrameAwaitingReply};
 use types::intro_entry::{ControlMapChoice, EquipmentChange, IntroFile, Presence, Supplies};
+use types::item_controls::ItemControls;
 use types::options::Settings;
 use types::save_files::{Ammunition, Control, ControlBindings, Gear, PlayerProfile, Supply};
 use types::{ControllerButton, Parity, Parts, RowColours, Set};
@@ -130,37 +131,33 @@ impl Battle {
         Fault,
     > {
         let x = room.actor.samus.movement.0.position.x.pixel();
+        let phase = self.playback.phase();
         let turn = self
             .playback
             .turn(playback::WholeX(x.0), playback::CrossfadeCount(dissolve));
-        let controlled = turn.authority == playback::Authority::Controlled;
-        if controlled {
-            room.actor
-                .sample_body(motion.movement)
-                .map_err(Fault::IntroRoom)?;
-        }
+        let control = samus_intro_turns::control_turn(phase);
+        room.actor
+            .sample_body(phase, motion.movement)
+            .map_err(Fault::IntroRoom)?;
         if let Some(handoff) = turn.handoff {
             if handoff != playback::Handoff::StandLeft {
                 return Err(Fault::IntroControls);
             }
-            room.actor
+            let standing = room
+                .actor
                 .stand_left(&content.room.appearance)
                 .map_err(Fault::IntroRoom)?;
+            room.actor.turns.0.poses.remember(standing);
         }
-        let (pad, mode) = match (turn.authority, turn.pad) {
-            (playback::Authority::Controlled, Some(pad)) => (
-                rooms::DemoPad {
-                    held: playback::buttons(pad.current.held),
-                    pressed: playback::buttons(pad.current.pressed),
-                },
-                types::weapons::UpdateMode::CannonAndShots,
-            ),
-            (playback::Authority::BattleLocked, None) => (
-                rooms::DemoPad::default(),
-                types::weapons::UpdateMode::ShotsOnly,
-            ),
+        let pad = match (control.item_controls, turn.pad) {
+            (ItemControls::Ran, Some(pad)) => rooms::DemoPad {
+                held: playback::buttons(pad.current.held),
+                pressed: playback::buttons(pad.current.pressed),
+            },
+            (ItemControls::Skipped, None) => rooms::DemoPad::default(),
             _ => return Err(Fault::IntroControls),
         };
+        let mode = control.weapons;
         let (input, eligible) = self.cannon.inputs(
             &room.actor,
             pad,
@@ -169,7 +166,13 @@ impl Battle {
             &content.missiles,
         )?;
         let motion = room
-            .actor_turn(pad, parity, &content.room.rooms, motion, controlled)
+            .actor_turn(
+                pad,
+                parity,
+                &content.room.rooms,
+                motion,
+                control.item_controls,
+            )
             .map_err(Fault::IntroRoom)?;
         let candidates = self.cannon.update(
             &mut room.actor,
