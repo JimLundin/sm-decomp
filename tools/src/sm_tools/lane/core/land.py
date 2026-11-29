@@ -1,10 +1,15 @@
+import datetime as dt
 import json
+import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import PurePath
 from typing import cast
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+
+from sm_tools.ci.core.decoded import array, is_table, table
+from sm_tools.ci.core.proof import PROOF_FILE, PROOF_REF, Proof
 
 PR_TRIES = 6
 POLL_SECONDS = 15
@@ -24,6 +29,17 @@ HEAD_PREFIX = "branch refs/heads/"
 WORKTREE_PREFIX = "worktree "
 IGNORED = "!! "
 RUN_FIELDS = FrozenList(("headSha", "status", "conclusion", "event"))
+FULL_GATE = FrozenList((
+    "uv",
+    "run",
+    "--locked",
+    "--project",
+    "tools",
+    "gate",
+    "--full",
+))
+PROOF_LINE = re.compile(r"^PROOF (\S.*)$")
+SKIPPED = "skipped"
 
 
 class LandingError(Exception):
@@ -118,7 +134,13 @@ def conflict(
     )
 
 
-def gate_line(status: int, stdout: str, stderr: str) -> str:
+@dataclass(frozen=True, slots=True)
+class Gated:
+    line: str
+    proof: str
+
+
+def gate_line(status: int, stdout: str, stderr: str) -> Gated:
     lines = stdout.strip().splitlines()
     if status != 0 or not lines or not lines[-1].startswith("GATE OK"):
         errors = stderr.strip().splitlines()[-GATE_ERRORS:]
@@ -129,11 +151,82 @@ def gate_line(status: int, stdout: str, stderr: str) -> str:
                 *(("stderr:", *errors) if errors else ()),
             ))
         )
-    return lines[-1]
+    found = PROOF_LINE.match(lines[-2]) if len(lines) > 1 else None
+    if not found:
+        message = "gate --full printed no PROOF line: commit everything and gate again"
+        raise LandingError(message)
+    return Gated(lines[-1], found.group(1))
 
 
-def landed_comment(head: str) -> str:
+def landing_proof(
+    proof: Proof, *, head: str, tree: str, base: str, base_tree: str
+) -> Proof:
+    if proof.tree != tree or proof.base_tree != base_tree:
+        message = (
+            f"the gate's proof is of tree {proof.tree[:9]} over {proof.base_tree[:9]},"
+            f" not the landing's {tree[:9]} over {base_tree[:9]}"
+        )
+        raise LandingError(message)
+    return replace(proof, commit=head, base=base)
+
+
+def proof_ref(head: str) -> str:
+    return PROOF_REF.format(sha=head)
+
+
+def proof_tree_line(blob: str) -> str:
+    return f"100644 blob {blob}\t{PROOF_FILE}\n"
+
+
+def when(text: object) -> dt.datetime | None:
+    if not isinstance(text, str) or not text:
+        return None
+    try:
+        return dt.datetime.fromisoformat(text)
+    except ValueError:
+        return None
+
+
+def seconds(later: dt.datetime | None, earlier: dt.datetime | None) -> int:
+    return round((later - earlier).total_seconds()) if later and earlier else 0
+
+
+def queue_line(pr: int, run: int, listing: str) -> str:
+    try:
+        rows = array(table(cast("object", json.loads(listing))).get("jobs", []))
+    except json.JSONDecodeError, TypeError:
+        return f"#{pr} run {run}: no job listing"
+    jobs = FrozenList(table(row) for row in rows if is_table(row))
+    ran = FrozenList(job for job in jobs if job.get("conclusion") != SKIPPED)
+    if not ran:
+        return f"#{pr} run {run}: {len(jobs)} jobs, none ran"
+    waits = FrozenList(
+        (
+            seconds(when(job.get("started_at")), when(job.get("created_at"))),
+            str(job.get("name", "")),
+        )
+        for job in ran
+    )
+    longest = max(waits)
+    created = FrozenList(
+        stamp for job in jobs if (stamp := when(job.get("created_at")))
+    )
+    finished = FrozenList(
+        stamp for job in jobs if (stamp := when(job.get("completed_at")))
+    )
+    wall = seconds(max(finished), min(created)) if created and finished else 0
     return (
-        f"Landed on main as a fast-forward to `{head[:9]}`; CI passed on this"
-        " head."
+        f"#{pr} run {run}: {len(ran)} of {len(jobs)} jobs ran,"
+        f" queue max {longest[0]}s ({longest[1]}), total wall {wall}s"
+    )
+
+
+def landed_comment(head: str, proof: Proof) -> str:
+    jobs = ", ".join(
+        f"{name} {job.seconds}s" for name, job in proof.jobs.items()
+    )
+    return (
+        f"Landed on main as a fast-forward to `{head[:9]}`; CI confirmed its"
+        f" local proof (`{proof_ref(head)}`: {jobs or 'no jobs'}) and ran the"
+        " jobs it lacks."
     )

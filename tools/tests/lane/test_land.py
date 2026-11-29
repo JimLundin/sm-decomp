@@ -8,17 +8,72 @@ lazy from pathlib import Path
 import pytest
 from ordered import FrozenList, FrozenOrderedDict
 
+from sm_tools.ci.core.proof import INPUTS, Proof, from_toml
 from sm_tools.lane.core.land import (
     PR_TRIES,
     LandingError,
     RunListingError,
     ci_state,
+    landing_proof,
+    queue_line,
 )
 from sm_tools.lane.shell import land as lane_land
 from sm_tools.lane.shell.land import Landing, git, pick
 from sm_tools.shell.process import git_out
 
-GATE_OK = FrozenList((sys.executable, "-c", "print('GATE OK x y')"))
+PROVING = """
+import os, pathlib, subprocess
+from ordered import FrozenOrderedDict
+from sm_tools.ci.core.proof import INPUTS, JobProof, Proof, to_toml
+
+def git(*arguments):
+    return subprocess.run(
+        ("git", *arguments), capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+base = git("merge-base", os.environ["SM_GATE_BASE"], "HEAD")
+proof = Proof(
+    commit=git("rev-parse", "HEAD"),
+    tree=git("rev-parse", "HEAD^{tree}"),
+    base=base,
+    base_tree=git("rev-parse", base + "^{tree}"),
+    tools="invented",
+    recorded="2026-11-29T00:00:00Z",
+    inputs=FrozenOrderedDict((path, "0" * 64) for path in INPUTS),
+    jobs=FrozenOrderedDict({"rules": JobProof(3, "GATE OK x y")}),
+)
+path = pathlib.Path(git("rev-parse", "--absolute-git-dir")) / "proof.toml"
+path.write_text(to_toml(proof))
+print(f"PROOF {path}")
+print("GATE OK x y")
+"""
+GATE_OK = FrozenList((sys.executable, "-c", PROVING))
+NO_PROOF_GATE = FrozenList((sys.executable, "-c", "print('GATE OK x y')"))
+JOBS = json.dumps({
+    "jobs": [
+        {
+            "name": "changes",
+            "conclusion": "success",
+            "created_at": "2026-11-29T00:00:00Z",
+            "started_at": "2026-11-29T00:00:03Z",
+            "completed_at": "2026-11-29T00:00:20Z",
+        },
+        {
+            "name": "replay",
+            "conclusion": "success",
+            "created_at": "2026-11-29T00:00:20Z",
+            "started_at": "2026-11-29T00:00:27Z",
+            "completed_at": "2026-11-29T00:00:40Z",
+        },
+        {
+            "name": "faults",
+            "conclusion": "skipped",
+            "created_at": "2026-11-29T00:00:20Z",
+            "started_at": "2026-11-29T00:01:20Z",
+            "completed_at": "2026-11-29T00:00:20Z",
+        },
+    ]
+})
 FAILING_GATE = FrozenList((sys.executable, "-c", "raise SystemExit(1)"))
 CRASHING_GATE = FrozenList((
     sys.executable,
@@ -54,6 +109,7 @@ class FakeGitHub:
         self.listing: str | None = None
         self.prs: dict[str, int] = {}
         self.comments: list[int] = []
+        self.proved_before_pr: list[bool] = []
 
     def open_pr(self, branch: str) -> int | None:
         return self.prs.get(branch)
@@ -61,6 +117,10 @@ class FakeGitHub:
     def create_pr(self, branch: str, title: str, body_file: Path) -> None:
         assert title
         assert body_file.name
+        head = git(self.repo, "ls-remote", "origin", f"refs/heads/{branch}")
+        sha = head.split()[0] if head else ""
+        proofs = git(self.repo, "ls-remote", "origin", f"refs/proof/{sha}")
+        self.proved_before_pr.append(bool(sha and proofs))
         if self.creates_after:
             self.creates_after -= 1
             return
@@ -86,6 +146,12 @@ class FakeGitHub:
     def comment(self, pr: int, body: str) -> None:
         assert body
         self.comments.append(pr)
+
+    @staticmethod
+    def run_jobs(branch: str, head: str) -> tuple[int, str] | None:
+        assert branch
+        assert head
+        return 7, JOBS
 
 
 @dataclass(frozen=True, slots=True)
@@ -476,3 +542,87 @@ def test_ignored_files_outside_target_keep_a_worktree(fixture: Fixture) -> None:
     assert f"kept {kept}: it has ignored files outside target/: game.sfc" in out
     assert (kept / "game.sfc").exists()
     assert not removed.exists()
+
+
+def test_the_proof_is_published_before_the_pull_request_opens(
+    fixture: Fixture,
+) -> None:
+    _ = fixture.lane("lane/a", "main", "a.txt")
+    github = FakeGitHub(fixture.repo)
+    code, out = fixture.run_land("proved", ("lane/a",), github)
+    assert code == 0, out
+    head = fixture.main_tip()
+    assert github.proved_before_pr == [True]
+    published = git(fixture.origin, "show", f"refs/proof/{head}:proof.toml")
+    proof = from_toml(published + "\n")
+    assert proof.commit == head
+    assert proof.tree == git(fixture.origin, "rev-parse", f"{head}^{{tree}}")
+    assert f"published refs/proof/{head}" in out
+
+
+def test_a_gate_without_a_proof_stops_before_any_push(fixture: Fixture) -> None:
+    _ = fixture.lane("lane/a", "main", "a.txt")
+    code, out = fixture.run_land(
+        "unproved",
+        ("lane/a",),
+        FakeGitHub(fixture.repo),
+        Options(gate=NO_PROOF_GATE),
+    )
+    assert code == 1, out
+    assert "printed no PROOF line" in out
+    refs = git(fixture.origin, "for-each-ref", "--format=%(refname)")
+    assert "refs/heads/land/unproved" not in refs.split()
+    assert "refs/proof/" not in refs
+
+
+def test_the_landing_log_reports_the_runs_queue_time(fixture: Fixture) -> None:
+    _ = fixture.lane("lane/a", "main", "a.txt")
+    code, out = fixture.run_land(
+        "queued", ("lane/a",), FakeGitHub(fixture.repo)
+    )
+    assert code == 0, out
+    assert (
+        "#1 run 7: 2 of 3 jobs ran, queue max 7s (replay), total wall 40s"
+        in out.splitlines()
+    )
+
+
+def test_a_dry_run_publishes_no_proof(fixture: Fixture) -> None:
+    _ = fixture.lane("lane/a", "main", "a.txt")
+    code, out = fixture.run_land(
+        "dry", ("lane/a",), FakeGitHub(fixture.repo), Options(dry_run=True)
+    )
+    assert code == 0, out
+    assert "dry run: would publish refs/proof/" in out
+    assert "refs/proof/" not in git(
+        fixture.origin, "for-each-ref", "--format=%(refname)"
+    )
+
+
+def test_a_proof_of_another_tree_is_refused() -> None:
+    proof = Proof(
+        commit="c" * 40,
+        tree="t" * 40,
+        base="b" * 40,
+        base_tree="u" * 40,
+        tools="invented",
+        recorded="2026-11-29T00:00:00Z",
+        inputs=FrozenOrderedDict((path, "0" * 64) for path in INPUTS),
+        jobs=FrozenOrderedDict(),
+    )
+    with pytest.raises(LandingError):
+        _ = landing_proof(
+            proof,
+            head="h" * 40,
+            tree="x" * 40,
+            base="b" * 40,
+            base_tree="u" * 40,
+        )
+    moved = landing_proof(
+        proof, head="h" * 40, tree="t" * 40, base="n" * 40, base_tree="u" * 40
+    )
+    assert (moved.commit, moved.base) == ("h" * 40, "n" * 40)
+
+
+def test_a_listing_that_is_not_json_names_the_run() -> None:
+    assert queue_line(3, 9, "not json") == "#3 run 9: no job listing"
