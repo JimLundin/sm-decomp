@@ -10,6 +10,7 @@ import pytest
 from ordered import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.proof import from_toml
+from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
 from sm_tools.lane.shell.gate import run
 from sm_tools.shell.process import git_out
 
@@ -631,11 +632,11 @@ def test_a_stopped_prereview_stops_the_gate(fixture: Gate) -> None:
 
 def replay_environment(fixture: Gate) -> dict[str, str]:
     data = fixture.scratch / "replay-data"
-    data.mkdir(exist_ok=True)
-    return {
+    (data / "cache").mkdir(parents=True, exist_ok=True)
+    _ = (data / INSTALLED).write_text(stamp(PINS.asset), encoding="utf-8")
+    return {"SM_CACHE": str(data / "cache")} | {
         name: str(data)
         for name in (
-            "SM_CACHE",
             "SM_ROM",
             "SM_AUDIO_NATIVE",
             "SM_SEARCH_PACKET",
@@ -783,3 +784,16 @@ def test_the_gate_takes_only_full_as_an_argument(fixture: Gate) -> None:
     with fixture.monkeypatch.context() as patched:
         patched.chdir(fixture.repo)
         assert run(("--other",)) == 2
+
+
+def test_a_stale_replay_install_proves_no_replay(engine_change: Gate) -> None:
+    settings = {"SM_GATE_BASE": "HEAD~1"} | replay_environment(engine_change)
+    data = engine_change.scratch / "replay-data"
+    _ = (data / INSTALLED).write_text(stamp("0" * 64), encoding="utf-8")
+    status, out = full_gate(engine_change, settings)
+    assert status == 0, out
+    assert any(
+        line.startswith("REPLAY NOT PROVED: replay data at ")
+        for line in out.splitlines()
+    )
+    assert "replay" not in engine_change.ran_checks()

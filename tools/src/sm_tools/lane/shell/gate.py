@@ -17,6 +17,7 @@ lazy from collections.abc import Sequence
 from ordered import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.proof import INPUTS, Proof, ProofError, from_toml, to_toml
+from sm_tools.ci.shell.replay_data import current
 from sm_tools.lane.core.changes import groups
 from sm_tools.lane.core.gate import (
     DOMAIN_ROOTS,
@@ -455,7 +456,9 @@ def replay_missing() -> str | None:
     present = FrozenList(
         value for value in os.environ.values() if value and Path(value).exists()
     )
-    return missing_replay(os.environ, present)
+    if missing := missing_replay(os.environ, present):
+        return missing
+    return current(Path(os.environ["SM_CACHE"]).parent)
 
 
 def run_all(planned: Sequence[Check]) -> tuple[FrozenList[Ran], str]:

@@ -32,8 +32,9 @@ command's build, the required witnesses and indexed replay against the reviewed 
 content tests) and faults (check-mutants selectable, in place of the fault build). Replay and
 faults read the replay data from the witness environment ci.yml's replay job sets (SM_CACHE,
 SM_ROM, SM_AUDIO_NATIVE, SM_SEARCH_PACKET, SM_TOUCH_PACKET, SM_CONNECTED_SOURCE and SM_LOCK); when
-one is unset or names no path, the gate prints REPLAY NOT PROVED, runs neither and still passes,
-and CI runs them. Builds run at most SM_GATE_HEAVY (default 2) at once. Each job that passes
+one is unset or names no path, or the install SM_CACHE sits in is not the pinned replay data
+(`replay-data check`), the gate prints REPLAY NOT PROVED, runs neither and still passes, and CI
+runs them. Builds run at most SM_GATE_HEAVY (default 2) at once. Each job that passes
 prints PROVED with its seconds. A full pass with nothing uncommitted writes the tree's local proof,
 the record CI reads, and prints PROOF and its path before GATE OK; a later full gate of the same
 key reuses a proof that holds every job it would run, and prints PROOF REUSED. A plain gate reuses
