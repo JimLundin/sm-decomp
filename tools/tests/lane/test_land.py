@@ -15,7 +15,6 @@ from sm_tools.lane.core.land import (
     RunListingError,
     ci_state,
     landing_proof,
-    queue_line,
 )
 from sm_tools.lane.shell import land as lane_land
 from sm_tools.lane.shell.land import Landing, git, pick
@@ -49,31 +48,6 @@ print("GATE OK x y")
 """
 GATE_OK = FrozenList((sys.executable, "-c", PROVING))
 NO_PROOF_GATE = FrozenList((sys.executable, "-c", "print('GATE OK x y')"))
-JOBS = json.dumps({
-    "jobs": [
-        {
-            "name": "changes",
-            "conclusion": "success",
-            "created_at": "2026-11-29T00:00:00Z",
-            "started_at": "2026-11-29T00:00:03Z",
-            "completed_at": "2026-11-29T00:00:20Z",
-        },
-        {
-            "name": "replay",
-            "conclusion": "success",
-            "created_at": "2026-11-29T00:00:20Z",
-            "started_at": "2026-11-29T00:00:27Z",
-            "completed_at": "2026-11-29T00:00:40Z",
-        },
-        {
-            "name": "faults",
-            "conclusion": "skipped",
-            "created_at": "2026-11-29T00:00:20Z",
-            "started_at": "2026-11-29T00:01:20Z",
-            "completed_at": "2026-11-29T00:00:20Z",
-        },
-    ]
-})
 FAILING_GATE = FrozenList((sys.executable, "-c", "raise SystemExit(1)"))
 CRASHING_GATE = FrozenList((
     sys.executable,
@@ -146,12 +120,6 @@ class FakeGitHub:
     def comment(self, pr: int, body: str) -> None:
         assert body
         self.comments.append(pr)
-
-    @staticmethod
-    def run_jobs(branch: str, head: str) -> tuple[int, str] | None:
-        assert branch
-        assert head
-        return 7, JOBS
 
 
 @dataclass(frozen=True, slots=True)
@@ -577,18 +545,6 @@ def test_a_gate_without_a_proof_stops_before_any_push(fixture: Fixture) -> None:
     assert "refs/proof/" not in refs
 
 
-def test_the_landing_log_reports_the_runs_queue_time(fixture: Fixture) -> None:
-    _ = fixture.lane("lane/a", "main", "a.txt")
-    code, out = fixture.run_land(
-        "queued", ("lane/a",), FakeGitHub(fixture.repo)
-    )
-    assert code == 0, out
-    assert (
-        "#1 run 7: 2 of 3 jobs ran, queue max 7s (replay), total wall 40s"
-        in out.splitlines()
-    )
-
-
 def test_a_dry_run_publishes_no_proof(fixture: Fixture) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
     code, out = fixture.run_land(
@@ -624,7 +580,3 @@ def test_a_proof_of_another_tree_is_refused() -> None:
         proof, head="h" * 40, tree="t" * 40, base="n" * 40, base_tree="u" * 40
     )
     assert (moved.commit, moved.base) == ("h" * 40, "n" * 40)
-
-
-def test_a_listing_that_is_not_json_names_the_run() -> None:
-    assert queue_line(3, 9, "not json") == "#3 run 9: no job listing"

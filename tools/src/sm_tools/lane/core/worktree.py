@@ -122,22 +122,21 @@ def prunable(lane: Lane) -> bool:
     return lane.has_target and lane.on_main and held(lane) is None
 
 
-def refusal(
-    free: int, lanes: Sequence[Lane], limits: tuple[int, int, int]
+def short_of(
+    free: int, builds: int, limits: tuple[int, int, int]
 ) -> str | None:
     reserve, lane, most = limits
-    holding = FrozenList(each for each in lanes if each.has_target)
-    short = free - reserve * GB < lane * GB
-    if not short and len(holding) < most:
-        return None
-    why = (
-        f"{gigabytes(free)} free, under the {reserve} GB reserve and a {lane} GB build"
-        if short
-        else f"{len(holding)} worktrees already hold a target/, the most is {most}"
-    )
-    named = ", ".join(each.checkout.path for each in holding if prunable(each))
+    if free - reserve * GB < lane * GB:
+        return f"{gigabytes(free)} free, under the {reserve} GB reserve and a {lane} GB build"
+    if builds >= most:
+        return f"{builds} worktrees already hold a target/, the most is {most}"
+    return None
+
+
+def refusal(reason: str, lanes: Sequence[Lane]) -> str:
+    named = ", ".join(each.checkout.path for each in lanes if prunable(each))
     hint = f"; worktree prune frees the builds of {named}" if named else ""
-    return f"worktree: no new lane: {why}{hint}"
+    return f"worktree: no new lane: {reason}{hint}"
 
 
 def age(seconds: float) -> str:

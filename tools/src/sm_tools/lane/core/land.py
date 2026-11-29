@@ -1,4 +1,3 @@
-import datetime as dt
 import json
 import re
 from collections.abc import Mapping, Sequence
@@ -8,7 +7,6 @@ from typing import cast
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-from sm_tools.ci.core.decoded import array, is_table, table
 from sm_tools.ci.core.proof import PROOF_FILE, PROOF_REF, Proof
 
 PR_TRIES = 6
@@ -39,7 +37,6 @@ FULL_GATE = FrozenList((
     "--full",
 ))
 PROOF_LINE = re.compile(r"^PROOF (\S.*)$")
-SKIPPED = "skipped"
 
 
 class LandingError(Exception):
@@ -176,49 +173,6 @@ def proof_ref(head: str) -> str:
 
 def proof_tree_line(blob: str) -> str:
     return f"100644 blob {blob}\t{PROOF_FILE}\n"
-
-
-def when(text: object) -> dt.datetime | None:
-    if not isinstance(text, str) or not text:
-        return None
-    try:
-        return dt.datetime.fromisoformat(text)
-    except ValueError:
-        return None
-
-
-def seconds(later: dt.datetime | None, earlier: dt.datetime | None) -> int:
-    return round((later - earlier).total_seconds()) if later and earlier else 0
-
-
-def queue_line(pr: int, run: int, listing: str) -> str:
-    try:
-        rows = array(table(cast("object", json.loads(listing))).get("jobs", []))
-    except json.JSONDecodeError, TypeError:
-        return f"#{pr} run {run}: no job listing"
-    jobs = FrozenList(table(row) for row in rows if is_table(row))
-    ran = FrozenList(job for job in jobs if job.get("conclusion") != SKIPPED)
-    if not ran:
-        return f"#{pr} run {run}: {len(jobs)} jobs, none ran"
-    waits = FrozenList(
-        (
-            seconds(when(job.get("started_at")), when(job.get("created_at"))),
-            str(job.get("name", "")),
-        )
-        for job in ran
-    )
-    longest = max(waits)
-    created = FrozenList(
-        stamp for job in jobs if (stamp := when(job.get("created_at")))
-    )
-    finished = FrozenList(
-        stamp for job in jobs if (stamp := when(job.get("completed_at")))
-    )
-    wall = seconds(max(finished), min(created)) if created and finished else 0
-    return (
-        f"#{pr} run {run}: {len(ran)} of {len(jobs)} jobs ran,"
-        f" queue max {longest[0]}s ({longest[1]}), total wall {wall}s"
-    )
 
 
 def landed_comment(head: str, proof: Proof) -> str:

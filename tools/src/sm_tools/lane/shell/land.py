@@ -31,7 +31,6 @@ from sm_tools.lane.core.land import (
     on,
     proof_ref,
     proof_tree_line,
-    queue_line,
     worktrees,
 )
 from sm_tools.lane.shell.scratch import scratch
@@ -47,7 +46,6 @@ class GitHub(Protocol):
     def pr_head(self, pr: int) -> str: ...
     def ci(self, branch: str, head: str) -> str: ...
     def comment(self, pr: int, body: str) -> None: ...
-    def run_jobs(self, branch: str, head: str) -> tuple[int, str] | None: ...
 
 
 def gh(*arguments: str) -> str:
@@ -125,29 +123,6 @@ class Gh:
     @staticmethod
     def comment(pr: int, body: str) -> None:
         _ = gh("pr", "comment", str(pr), "--body", body)
-
-    @staticmethod
-    def run_jobs(branch: str, head: str) -> tuple[int, str] | None:
-        run = gh(
-            "run",
-            "list",
-            "--branch",
-            branch,
-            "--workflow",
-            "ci.yml",
-            "--event",
-            "pull_request",
-            "--commit",
-            head,
-            "--json",
-            "databaseId",
-            "--jq",
-            ".[0].databaseId",
-        ).strip()
-        if not run.isdigit():
-            return None
-        listing = gh("api", f"repos/{{owner}}/{{repo}}/actions/runs/{run}/jobs")
-        return int(run), listing
 
 
 def git(repo: Path, *arguments: str) -> str:
@@ -446,16 +421,6 @@ def clean(landing: Landing, target: str, *, dry_run: bool) -> None:
             clean_remote(repo, branch, target, dry_run=dry_run)
 
 
-def report_queue(github: GitHub, landing: Landing, pr: int, head: str) -> None:
-    try:
-        found = github.run_jobs(landing.branch, head)
-    except LandingError as error:
-        print(f"#{pr}: no job listing: {error}", flush=True)
-        return
-    if found:
-        print(queue_line(pr, *found), flush=True)
-
-
 @dataclass(frozen=True, slots=True)
 class Proved:
     head: str
@@ -475,7 +440,6 @@ def merge(
     pr = open_pr(github, landing, body_file, wait)
     print(f"#{pr} opened for {landing.branch}", flush=True)
     wait_for_ci(landing, github, pr, head, wait)
-    report_queue(github, landing, pr, head)
     if not holds(
         landing.repo, "merge-base", "--is-ancestor", "origin/main", head
     ):

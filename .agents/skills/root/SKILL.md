@@ -159,8 +159,7 @@ the jobs the proof lacks (MODEL §1 decision 39).
 3. It publishes the proof at `refs/proof/HEAD`, then pushes `land/NAME`, opens its PR, retrying
    `gh pr create`, and stops when no PR opens. CI reads the proof and runs only the jobs it
    lacks. The tool waits for that run, polling through gh and fetch failures until it times out,
-   prints the run's job count and longest wait for a runner, then fast-forwards `main` to the
-   head.
+   then fast-forwards `main` to the head.
 4. It removes the worktree, local branch and remote branch of each lane and of the landing once
    all their commits are on `main`, by hash or as the same patch. A worktree stays when it has
    uncommitted changes or ignored files other than `target/` and Python caches, and so does a

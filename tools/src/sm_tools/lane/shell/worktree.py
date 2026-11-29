@@ -34,6 +34,7 @@ from sm_tools.lane.core.worktree import (
     rewritten_in_place,
     seed_built,
     seeded,
+    short_of,
     status_row,
 )
 from sm_tools.lane.shell.scratch import scratch
@@ -167,15 +168,21 @@ def lane_of(checkout: Checkout, repo: Path) -> Lane:
     )
 
 
-def lanes(repo: Path, seed: Path) -> FrozenList[Lane]:
+def lane_checkouts(repo: Path, seed: Path) -> FrozenList[Checkout]:
     listing = git("worktree", "list", "--porcelain", cwd=repo).stdout
     found = checkouts(listing)
     skipped = FrozenList((str(seed.resolve()), *(c.path for c in found[:1])))
     return FrozenList(
-        lane_of(checkout, repo)
+        checkout
         for checkout in found
         if str(Path(checkout.path).resolve()) not in skipped
         and Path(checkout.path).is_dir()
+    )
+
+
+def lanes(repo: Path, seed: Path) -> FrozenList[Lane]:
+    return FrozenList(
+        lane_of(checkout, repo) for checkout in lane_checkouts(repo, seed)
     )
 
 
@@ -188,15 +195,21 @@ def limit(name: str, default: int) -> int:
 
 def capped(path: Path, repo: Path, seed: Path) -> str | None:
     place = path.parent if path.parent.exists() else scratch()
-    return refusal(
+    builds = sum(
+        1
+        for checkout in lane_checkouts(repo, seed)
+        if (Path(checkout.path) / "target").is_dir()
+    )
+    reason = short_of(
         shutil.disk_usage(place).free,
-        lanes(repo, seed),
+        builds,
         (
             limit("SM_LANE_RESERVE_GB", RESERVE_GB),
             limit("SM_LANE_BUILD_GB", LANE_GB),
             limit("SM_LANE_MAX", LANE_MAX),
         ),
     )
+    return refusal(reason, lanes(repo, seed)) if reason else None
 
 
 def prune(repo: Path, seed: Path, *, dry_run: bool) -> int:
