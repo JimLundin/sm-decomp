@@ -22,7 +22,7 @@ HEAD_PREFIX = "branch refs/heads/"
 WORKTREE_PREFIX = "worktree "
 IGNORED = "!! "
 RUN_FIELDS = FrozenList(("headSha", "status", "conclusion", "event"))
-RUST_CHECKS = "--checks=format,lint,test"
+RUST_CHECKS = "--checks=format,lint,test,workflows"
 PREREVIEW = FrozenList((
     "uv",
     "run",

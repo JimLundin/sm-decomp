@@ -46,7 +46,7 @@ jobs:
     timeout-minutes: 240
     env:
       TIER: ${{ github.event_name == 'schedule' && 'release --no-cache' || 'step' }}
-      RUST_CHECKS: --checks=format,lint,test${{ github.event_name == 'schedule' && ',test-release' || '' }}
+      RUST_CHECKS: --checks=format,lint,test,workflows${{ github.event_name == 'schedule' && ',test-release' || '' }}
     steps:
       - name: Name the replay data folder
         run: echo "SM_REPLAY_DATA=$RUNNER_TEMP/replay-data" >>"$GITHUB_ENV"
@@ -86,9 +86,8 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest@${{ env.NEXTEST }},cargo-deny@0.22.0
-      - &rom
-        name: Fetch the encrypted ROM
-        if: steps.verify.outputs.rom == 'true' || inputs.target != ''
+      - name: Fetch the encrypted ROM
+        if: steps.verify.outputs.rom == 'true'
         uses: actions/checkout@v7
         with:
           repository: JimLundin/ci-data
@@ -98,25 +97,28 @@ jobs:
       # The ignored rom folder keeps the ci-data checkout out of the units' keys. replay-data
       # decrypts the ROM and checks it, then installs the record cache and the native fixtures
       # from their one pinned asset, which `replay-data run` gives the ROM suites.
-      - &replay_data
-        name: Decrypt the ROM and install the replay data
-        if: steps.verify.outputs.rom == 'true' || inputs.target != ''
+      - name: Decrypt the ROM and install the replay data
+        if: steps.verify.outputs.rom == 'true'
         env:
           SM_ROM_KEY: ${{ secrets.SM_ROM_KEY }}
         run: uv run --project tools --locked replay-data fetch --sealed-rom rom/payload.enc rom/sm.smc "$SM_REPLAY_DATA"
       - name: Run the Rust tier and the suites
         if: steps.verify.outputs.missing != '0'
-        run: '"$STANDARDS/rust/check.sh" $TIER "$RUST_CHECKS" . | tee "$RUNNER_TEMP/rust.txt"'
+        run: |
+          read -ra tier <<<"$TIER"
+          "$STANDARDS/rust/check.sh" "${tier[@]}" "$RUST_CHECKS" . | tee "$RUNNER_TEMP/rust.txt"
       - name: Run the Python tier on the tools
         if: ${{ !cancelled() && steps.verify.outputs.missing != '0' }}
-        run: '"$STANDARDS/python/check.sh" $TIER tools | tee "$RUNNER_TEMP/python.txt"'
+        run: |
+          read -ra tier <<<"$TIER"
+          "$STANDARDS/python/check.sh" "${tier[@]}" tools | tee "$RUNNER_TEMP/python.txt"
       - name: Print the failed units' logs
         if: failure()
         run: |
           for summary in "$RUNNER_TEMP"/rust.txt "$RUNNER_TEMP"/python.txt; do
             [ -f "$summary" ] || continue
             logs=$(sed -n 's/^tier: .*, logs: //p' "$summary")
-            for unit in $(awk '$2 == "FAIL" { print $1 }' "$summary"); do
+            awk '$2 == "FAIL" { print $1 }' "$summary" | while read -r unit; do
               echo "::group::$unit"
               cat "$logs/$unit.log"
               echo "::endgroup::"
@@ -141,8 +143,17 @@ jobs:
       - uses: ./.github/actions/cargo-restore
         with:
           cache: checks
-      - *rom
-      - *replay_data
+      - name: Fetch the encrypted ROM
+        uses: actions/checkout@v7
+        with:
+          repository: JimLundin/ci-data
+          ssh-key: ${{ secrets.SM_ROM_DEPLOY_KEY }}
+          path: rom
+          persist-credentials: false
+      - name: Decrypt the ROM and install the replay data
+        env:
+          SM_ROM_KEY: ${{ secrets.SM_ROM_KEY }}
+        run: uv run --project tools --locked replay-data fetch --sealed-rom rom/payload.enc rom/sm.smc "$SM_REPLAY_DATA"
       - name: Run one verification library test
         if: contains(inputs.target, '::')
         run: uv run --project tools --locked replay-data run required-witnesses "$TARGET"
