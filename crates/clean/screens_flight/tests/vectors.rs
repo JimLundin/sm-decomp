@@ -607,7 +607,7 @@ fn random_draws(count: u8) -> RandomDraws {
     match count {
         0 => RandomDraws::Zero,
         1 => RandomDraws::One,
-        other => panic!("random_draws is 0 or 1, not {other}"),
+        other => panic!("a frame draws the random number 0 or 1 times, not {other}"),
     }
 }
 

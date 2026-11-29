@@ -53,7 +53,7 @@ fn drift_one(sprite: &mut DriftingSprite) {
 }
 
 /// Spec: `VortexAlternates`. A vortex placed as the frame begins shows its other look this
-/// frame, whatever the stage, drawn or left out.
+/// frame, whatever the stage and whether or not it is drawn.
 ///
 /// The frame runs this before the stage's step, so a vortex the turn places this frame keeps
 /// its first look (`ViewTurnsAway`); no other step of the frame reads the look.
