@@ -202,9 +202,10 @@ separate, and audio waveforms are not compared.
 **Saves.** `Production::save` captures the state after a successful advance. `SavedProduction`
 holds canonical bytes containing the State schema and selected State, plus the immutable
 context in memory. `Production::restore` checks content and rules by value equality, decodes
-the selected schema and revalidates the joined State. Standalone Audio's portable envelope
-depends on its own payload schema. The resident envelope also checks its stored origin and bank
-identities. Scopes lacking a codec return `SaveFault::Unsupported`. Checkpoints are in-memory
+the selected schema and revalidates the joined State. Each scope's checkpoint is its own
+State's schema and value, with no shared envelope, so changing a State changes its stored bytes in
+place. The resident envelope also checks its stored origin and bank identities. Scopes lacking a
+codec return `SaveFault::Unsupported`. Checkpoints are in-memory
 values.
 
 ## 10. Options and profiles

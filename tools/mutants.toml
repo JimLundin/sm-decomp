@@ -1726,12 +1726,14 @@ case = "landing-site/receiving-prefix"
 name = "landing-checkpoint-corrupts-pending-high-byte"
 responsibility = "landing-site"
 file = "crates/game/src/production.rs"
-before = "ProductionSeed::LandingSite(checkpoint.state)"
-after = '''let mut state = checkpoint.state;
-            if let landing_site::State::Begun(ref mut begun) = state.loader
-                && let Some(ref mut write) = begun.transfer.pending
-            { write.value ^= 1; }
-            ProductionSeed::LandingSite(state)'''
+before = "ProductionSeed::LandingSite(decode(saved)?)"
+after = '''{
+                let mut state: Box<landing_site::Run> = decode(saved)?;
+                if let landing_site::State::Begun(ref mut begun) = state.loader
+                    && let Some(ref mut write) = begun.transfer.pending
+                { write.value ^= 1; }
+                ProductionSeed::LandingSite(state)
+            }'''
 case = "landing-site/receiving-prefix"
 
 [[fault]]

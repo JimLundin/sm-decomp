@@ -115,70 +115,22 @@ fn restore_refuses_effect_pitch_above_maximum() {
 }
 
 #[test]
-fn portable_audio_refuses_another_schema_or_scope_tag() {
-    use crate::production::PortableAudio;
-    use crate::state::owned::AudioPin;
-    use canonical::model::Model;
-    use canonical::{Canonical, DecodeError, Schema};
-
+fn audio_restore_refuses_another_scopes_schema() {
     let state = music_history(24);
     let content = music_content();
-    let mut saved = admit(state.clone(), content.clone()).save().unwrap();
+    let mut saved = admit(state, content.clone()).save().unwrap();
     let (movement, _, _) = super::movement();
     saved.state = movement.save().unwrap().state;
     assert!(matches!(
-        Production::restore(&saved, content.clone(), ProductionRules::Audio),
+        Production::restore(&saved, content, ProductionRules::Audio),
         Err(AdmissionFault::Checkpoint(
-            DecodeError::SchemaMismatch { .. }
+            canonical::DecodeError::SchemaMismatch { .. }
         )),
     ));
-
-    let mut wrong_scope = canonical::to_bytes(&Schema::<PortableAudio>::new());
-    // A valid Audio payload under the Movement tag must still be refused.
-    1_u8.encode(&mut wrong_scope);
-    Model::<AudioPin>(Box::new(state)).encode(&mut wrong_scope);
-    saved.state = wrong_scope;
-    assert!(matches!(
-        Production::restore(&saved, content, ProductionRules::Audio),
-        Err(AdmissionFault::Checkpoint(DecodeError::UnknownVariant {
-            tag: 1,
-            ..
-        })),
-    ));
 }
 
 #[test]
-fn portable_audio_keeps_the_exact_pre_extension_payload() {
-    // The portable bytes of the invented two-track fixture with Beam presented and Land queued.
-    const LEGACY: &[u8] = &[
-        0xb2, 0xee, 0xb2, 0x21, 0x74, 0x51, 0x9a, 0x02, 0x02, 0xa6, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x01, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x03, 0x00,
-        0x01, 0x04, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x01, 0x00, 0x01, 0x80, 0x18, 0x00, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x80, 0x18, 0x00, 0x0a, 0x00, 0x00,
-        0x00, 0x00, 0x40, 0xe8, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x02, 0x00, 0x00, 0x00, 0x00, 0x14, 0x00, 0x00, 0x00, 0x69, 0x6e, 0x76, 0x65, 0x6e, 0x74,
-        0x65, 0x64, 0x20, 0x61, 0x72, 0x72, 0x61, 0x6e, 0x67, 0x65, 0x6d, 0x65, 0x6e, 0x74, 0x2a,
-        0x14, 0x00, 0x00, 0x00, 0x69, 0x6e, 0x76, 0x65, 0x6e, 0x74, 0x65, 0x64, 0x20, 0x61, 0x72,
-        0x72, 0x61, 0x6e, 0x67, 0x65, 0x6d, 0x65, 0x6e, 0x74, 0x2a, 0x00, 0x00, 0x00, 0x00,
-    ];
-    let mut state = fixtures::transport();
-    state.senders[SoundGroup::Action].progress =
-        audio_transport::SenderProgress::AwaitCue(CueId::Beam);
-    state.request_lines[SoundGroup::Action] = Request::Cue(CueId::Beam);
-    state.senders[SoundGroup::Contact].queue.push(CueId::Land);
-    let production = admit(state, music_content());
-    let mut legacy = production.save().unwrap();
-    legacy.state = LEGACY.to_vec();
-    let restored = Production::restore(&legacy, music_content(), ProductionRules::Audio).unwrap();
-    assert_eq!(restored, production);
-    assert_eq!(restored.save().unwrap().state, LEGACY);
-}
-
-#[test]
-fn portable_audio_admits_the_appended_cue_with_its_checked_clip() {
+fn audio_admits_the_appended_cue_with_its_checked_clip() {
     let mut state = fixtures::transport();
     state.senders[SoundGroup::Ambient].progress =
         audio_transport::SenderProgress::AwaitCue(CueId::ShaftExplosion);
