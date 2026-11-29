@@ -18,7 +18,7 @@ use super::{
 /// One frame of her hurt colours, as the file's header gives it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct HurtVector {
+pub struct HurtVector {
     id: String,
     source: String,
     pub(super) entries: Vec<String>,
@@ -97,7 +97,7 @@ fn row(red: u16) -> RowColours {
 }
 
 /// The invented colours of her hurt pulse, the content every frame of the file reads.
-pub(super) fn invented_pulse_colours() -> PulseColours {
+pub fn invented_pulse_colours() -> PulseColours {
     let [varia, gravity] = OTHER_SUITS.map(row);
     PulseColours {
         hurt: row(red_level(Fixture::Hurt)),

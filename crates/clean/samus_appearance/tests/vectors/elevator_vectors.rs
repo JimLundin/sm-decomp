@@ -14,7 +14,7 @@ use types::{Action, Aim, Body, Facing, Gun, Legs, Pair, Pose, Side};
 use super::{behaviour, read_file};
 
 #[derive(Deserialize)]
-pub(super) struct ElevatorVector {
+pub struct ElevatorVector {
     id: String,
     source: String,
     pub(super) entries: Vec<String>,

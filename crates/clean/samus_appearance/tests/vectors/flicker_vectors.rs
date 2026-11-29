@@ -8,7 +8,7 @@ use super::{behaviour, read_file};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct FlickerVector {
+pub struct FlickerVector {
     id: String,
     source: String,
     pub(super) entries: Vec<String>,

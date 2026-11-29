@@ -36,7 +36,7 @@ struct RecoilState {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct RecoilVector {
+pub struct RecoilVector {
     id: String,
     source: String,
     pub(super) entries: Vec<String>,
@@ -147,7 +147,7 @@ struct Reach {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct ReachVector {
+pub struct ReachVector {
     id: String,
     source: String,
     pub(super) entries: Vec<String>,
@@ -215,7 +215,7 @@ fn elevator_reach_vectors() {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct DashVector {
+pub struct DashVector {
     id: String,
     source: String,
     pub(super) entries: Vec<String>,

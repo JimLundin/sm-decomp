@@ -1,55 +1,52 @@
 //! The State a caller holds: set at any count, read back, saved and restored.
 
-#[cfg(test)]
-mod tests {
-    use game_sprite_budget::{Rules, TableSize, begin_frame, draw};
-    use serde::{Deserialize, Serialize};
-    use types::sprite_budget::{Draw, Pieces, Placing, SlotsUsed};
+use game_sprite_budget::{Rules, TableSize, begin_frame, draw};
+use serde::{Deserialize, Serialize};
+use types::sprite_budget::{Draw, Pieces, Placing, SlotsUsed};
 
-    #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
-    struct Saved {
-        used: SlotsUsed,
-    }
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Saved {
+    used: SlotsUsed,
+}
 
-    #[test]
-    fn the_slots_used_save_and_restore() {
-        let saved = Saved {
-            used: SlotsUsed(133),
-        };
-        let text = toml::to_string(&saved).unwrap();
-        assert_eq!(toml::from_str::<Saved>(&text).unwrap(), saved);
-    }
+#[test]
+fn the_slots_used_save_and_restore() {
+    let saved = Saved {
+        used: SlotsUsed(133),
+    };
+    let text = toml::to_string(&saved).unwrap();
+    assert_eq!(toml::from_str::<Saved>(&text).unwrap(), saved);
+}
 
-    #[test]
-    fn a_set_count_reads_back_and_a_frame_clears_it() {
-        let mut used = SlotsUsed(77);
-        assert_eq!(used.0, 77);
-        begin_frame(&mut used);
-        assert_eq!(used, SlotsUsed::NONE);
-    }
+#[test]
+fn a_set_count_reads_back_and_a_frame_clears_it() {
+    let mut used = SlotsUsed(77);
+    assert_eq!(used.0, 77);
+    begin_frame(&mut used);
+    assert_eq!(used, SlotsUsed::NONE);
+}
 
-    #[test]
-    fn a_refused_draw_leaves_the_count() {
-        let mut used = SlotsUsed(TableSize::REFERENCE.reach());
-        assert!(draw(Rules::REFERENCE, &mut used, Draw::Lone).is_err());
-        assert_eq!(used.0, TableSize::REFERENCE.reach());
-    }
+#[test]
+fn a_refused_draw_leaves_the_count() {
+    let mut used = SlotsUsed(TableSize::REFERENCE.reach());
+    assert!(draw(Rules::REFERENCE, &mut used, Draw::Lone).is_err());
+    assert_eq!(used.0, TableSize::REFERENCE.reach());
+}
 
-    #[test]
-    fn a_draw_names_its_placing() {
-        assert_eq!(Draw::Wrapping(Pieces(3)).placing(), Placing::Wrapping);
-        assert_eq!(Draw::Capped(Pieces(0)).placing(), Placing::Capped);
-        assert_eq!(Draw::Lone.placing(), Placing::Lone);
-    }
+#[test]
+fn a_draw_names_its_placing() {
+    assert_eq!(Draw::Wrapping(Pieces(3)).placing(), Placing::Wrapping);
+    assert_eq!(Draw::Capped(Pieces(0)).placing(), Placing::Capped);
+    assert_eq!(Draw::Lone.placing(), Placing::Lone);
+}
 
-    #[test]
-    fn a_table_is_a_multiple_of_sixteen_from_16_to_1024() {
-        assert_eq!(TableSize::REFERENCE.slots(), 128);
-        assert_eq!(TableSize::REFERENCE.reach(), 136);
-        assert!(TableSize::new(16).is_some());
-        assert_eq!(TableSize::new(1024).map(TableSize::reach), Some(1088));
-        for refused in [0, 8, 24 + 1, 1040] {
-            assert!(TableSize::new(refused).is_none(), "{refused}");
-        }
+#[test]
+fn a_table_is_a_multiple_of_sixteen_from_16_to_1024() {
+    assert_eq!(TableSize::REFERENCE.slots(), 128);
+    assert_eq!(TableSize::REFERENCE.reach(), 136);
+    assert!(TableSize::new(16).is_some());
+    assert_eq!(TableSize::new(1024).map(TableSize::reach), Some(1088));
+    for refused in [0, 8, 24 + 1, 1040] {
+        assert!(TableSize::new(refused).is_none(), "{refused}");
     }
 }

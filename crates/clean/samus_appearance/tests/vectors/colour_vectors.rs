@@ -24,7 +24,7 @@ const PULSING: u8 = 20;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct ColourVectors {
+pub struct ColourVectors {
     observations: toml::Table,
     invented_palettes: BTreeMap<String, u16>,
     history: Vec<History>,
