@@ -641,8 +641,6 @@ fn random_draws(count: u8) -> RandomDraws {
     }
 }
 
-/// What the vector expects of the flight done, the letters typed, the budget's draws and the
-/// random draws, against the report.
 /// What the vector expects the flight to hand the new game, against the model's hand-on.
 fn hand_on_difference(output: &OutputRow, actual: &State) -> Option<String> {
     let wanted = output.hands_on.as_ref()?.expected();
@@ -650,6 +648,8 @@ fn hand_on_difference(output: &OutputRow, actual: &State) -> Option<String> {
     (wanted != got).then(|| format!("hands_on: expected {wanted:?}, got {got:?}"))
 }
 
+/// What the vector expects of the flight done, the letters typed, the budget's draws and the
+/// random draws, against the report.
 fn event_differences(output: &OutputRow, report: &FrameReport) -> Vec<String> {
     let mut differences = Vec::new();
     if output.done.is_some_and(|wanted| wanted != report.done) {

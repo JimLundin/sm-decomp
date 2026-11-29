@@ -52,7 +52,7 @@ after = { stage = "Starting", angle = "00", zoom = 0, plane = [[0, "0000"], [0, 
 [[vector]]
 id = "R-setup"
 source = "recorded"
-entries = ["FlightIsMadeReady", "PlaneTransforms", "SpritesDrawFrontToBack", "EachFrameDrawsOnce"]
+entries = ["FlightIsMadeReady", "PlaneTransforms", "SpritesDrawFrontToBack", "EachFrameDrawsOnce", "FlightEnds"]
 before = { stage = "Starting", angle = "00", zoom = 0, plane = [[0, "0000"], [0, "0000"]], sprites = {}, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
 inputs = { scene = { ready = { angle = "C0", zoom = 400, plane = [-50, -90], stars = [100, 70], speed = -900 } } }
 after = { stage = "WaitingForMusic", angle = "C0", zoom = 400, plane = [[-50, "0000"], [-90, "0000"]], sprites = { RushingStars = [100, "0000", 70, "0000", -900] }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
@@ -70,7 +70,7 @@ output = { transform = [0, 1000, -1000, 0], scroll = [3, 4], music = [{ request 
 [[vector]]
 id = "R-wait"
 source = "recorded"
-entries = ["PictureAppears", "StarsRushPast", "FlightIsMadeReady", "EachFrameDrawsOnce"]
+entries = ["PictureAppears", "StarsRushPast", "FlightIsMadeReady", "EachFrameDrawsOnce", "FlightEnds"]
 before = { stage = "WaitingForMusic", angle = "E0", zoom = 512, plane = [[-72, "0000"], [-104, "0000"]], sprites = { RushingStars = [112, "0000", 87, "0000", -1024] }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
 inputs = { track_waits = true }
 after = { stage = "WaitingForMusic", angle = "E0", zoom = 512, plane = [[-72, "0000"], [-104, "0000"]], sprites = { RushingStars = [112, "0000", 87, "0000", -1024] }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
@@ -97,7 +97,7 @@ after = { stage = "RushingIn", angle = "E0", zoom = 512, plane = [[0, "8000"], [
 [[vector]]
 id = "R-rush-first"
 source = "recorded"
-entries = ["GunshipRushesIn", "StarsRushPast", "PlaneTransforms"]
+entries = ["GunshipRushesIn", "StarsRushPast", "PlaneTransforms", "FlightEnds"]
 before = { stage = "RushingIn", angle = "E0", zoom = 512, plane = [[-76, "8000"], [-108, "8000"]], sprites = { RushingStars = [108, "8000", 83, "8000", -896] }, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
 after = { stage = "RushingIn", angle = "E0", zoom = 496, plane = [[-79, "8000"], [-111, "8000"]], sprites = { RushingStars = [105, "8000", 80, "8000", -768] }, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
 output = { hands_on = "none", transform = [350, -351, 351, 350], scroll = [-79, -111] }
@@ -133,7 +133,7 @@ output = { transform = [14, 14, -14, 14], scroll = [-31, -120] }
 [[vector]]
 id = "R-away-first"
 source = "recorded"
-entries = ["GunshipFliesAway", "FlashFades", "PlaneTransforms"]
+entries = ["GunshipFliesAway", "FlashFades", "PlaneTransforms", "FlightEnds"]
 before = { stage = "FlyingAway", angle = "20", zoom = 16, plane = [[-32, "0000"], [-128, "0000"]], sprites = {}, flash = [31, 31, 31], level = 15, screen = "Shown", count = 0 }
 after = { stage = "FlyingAway", angle = "20", zoom = 32, plane = [[-33, "E000"], [-128, "0000"]], sprites = {}, flash = [30, 30, 30], level = 15, screen = "Shown", count = 0 }
 output = { hands_on = "none", transform = [22, 22, -22, 22], scroll = [-33, -128] }
@@ -198,7 +198,7 @@ output = { typed = [] }
 [[vector]]
 id = "R-label-hold"
 source = "recorded"
-entries = ["LabelIsTyped", "EachFrameDrawsOnce"]
+entries = ["LabelIsTyped", "EachFrameDrawsOnce", "FlightEnds"]
 before = { stage = "Label", angle = "00", zoom = 256, plane = [[0, "0000"], [0, "0000"]], sprites = {}, flash = [0, 0, 0], label = { step = 0, hold = 14 }, level = 15, screen = "Shown", count = 0 }
 inputs = { scene = { label = [{ letter = "Q", column = 3, row = 7, hold = 16 }, { letter = "Z", column = 4, row = 7, hold = 16 }, { hold = 128 }] } }
 after = { stage = "Label", angle = "00", zoom = 256, plane = [[0, "0000"], [0, "0000"]], sprites = {}, flash = [0, 0, 0], label = { step = 0, hold = 13 }, level = 15, screen = "Shown", count = 0 }
