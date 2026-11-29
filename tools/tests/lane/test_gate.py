@@ -9,6 +9,7 @@ lazy from collections.abc import Mapping
 import pytest
 from ordered import FrozenList, FrozenOrderedDict
 
+from sm_tools.ci.core.proof import from_toml
 from sm_tools.lane.shell.gate import run
 from sm_tools.shell.process import git_out
 
@@ -65,6 +66,7 @@ FIXTURE = FrozenList((
     "user.email=fixture@invalid",
 ))
 GATE_OK = re.compile(r"(?m)^GATE OK ")
+NO_ARGUMENTS = FrozenList[str]()
 DENY_SKIPPED = re.compile(r"(?m)^DENY SKIPPED: ")
 HARD_TABS = "hard_tabs = true\n"
 BUILD = "[build]\n"
@@ -123,7 +125,9 @@ class Gate:
         _ = self.git(*FIXTURE, "commit", "-q", "--allow-empty", "-m", message)
 
     def gate(
-        self, environment: Mapping[str, str] | None = None
+        self,
+        environment: Mapping[str, str] | None = None,
+        arguments: FrozenList[str] = NO_ARGUMENTS,
     ) -> tuple[int, str]:
         for record in self.ran.iterdir():
             record.unlink()
@@ -141,7 +145,7 @@ class Gate:
             for name, value in (settings | dict(environment or {})).items():
                 patched.setenv(name, value)
             patched.chdir(self.repo)
-            status = run(())
+            status = run(arguments)
         captured = self.capsys.readouterr()
         return status, captured.out + captured.err
 
@@ -623,3 +627,159 @@ def test_a_stopped_prereview_stops_the_gate(fixture: Gate) -> None:
         "GATE FAILED lane/test",
     ]
     assert fixture.ran_checks() == ("prereview",)
+
+
+def replay_environment(fixture: Gate) -> dict[str, str]:
+    data = fixture.scratch / "replay-data"
+    data.mkdir(exist_ok=True)
+    return {
+        name: str(data)
+        for name in (
+            "SM_CACHE",
+            "SM_ROM",
+            "SM_AUDIO_NATIVE",
+            "SM_SEARCH_PACKET",
+            "SM_TOUCH_PACKET",
+            "SM_CONNECTED_SOURCE",
+            "SM_LOCK",
+        )
+    }
+
+
+def full_gate(
+    fixture: Gate, environment: Mapping[str, str] | None = None
+) -> tuple[int, str]:
+    return fixture.gate(environment, FrozenList(("--full",)))
+
+
+@pytest.fixture
+def engine_change(fixture: Gate) -> Gate:
+    replay = fixture.bin / "replay"
+    _ = replay.write_text(
+        f"#!{sys.executable}\n"
+        + FAKE_PYTHON.format(ran=str(fixture.ran), name="replay")
+    )
+    replay.chmod(0o755)
+    (fixture.repo / "crates/game").mkdir(parents=True)
+    _ = (fixture.repo / "crates/game/lib.rs").write_text("Invented source.\n")
+    fixture.commit("An engine change", "-A")
+    return fixture
+
+
+def proof_file(out: str) -> Path:
+    found = re.search(r"(?m)^PROOF (\S+)$", out)
+    assert found, out
+    return Path(found.group(1))
+
+
+def test_a_full_gate_runs_every_started_job_and_writes_the_proof(
+    engine_change: Gate,
+) -> None:
+    status, out = full_gate(
+        engine_change,
+        {"SM_GATE_BASE": "HEAD~1"} | replay_environment(engine_change),
+    )
+    assert status == 0, out
+    lines = out.splitlines()
+    assert lines[-2].startswith("PROOF ")
+    assert lines[-1].startswith("GATE OK ")
+    ran = engine_change.ran_checks()
+    assert all(
+        check in ran for check in ("replay", "faults", "nextest", "clippy")
+    )
+    proof = from_toml(proof_file(out).read_text(encoding="utf-8"))
+    assert tuple(proof.jobs) == (
+        "rules",
+        "rust",
+        "python",
+        "engine-size",
+        "replay",
+        "faults",
+    )
+    assert proof.tree == engine_change.git("rev-parse", "HEAD^{tree}")
+    assert proof.base == engine_change.git("rev-parse", "HEAD~1")
+    assert "PROVED replay in " in out
+
+
+def test_a_second_full_gate_reuses_the_proof(engine_change: Gate) -> None:
+    settings = {"SM_GATE_BASE": "HEAD~1"} | replay_environment(engine_change)
+    first, out = full_gate(engine_change, settings)
+    assert first == 0, out
+    again, out = full_gate(engine_change, settings)
+    assert again == 0, out
+    assert "PROOF REUSED: " in out
+    assert out.splitlines()[-2].startswith("PROOF ")
+    assert engine_change.ran_checks() == ("prereview",)
+
+
+def test_a_plain_gate_reuses_a_full_proof(engine_change: Gate) -> None:
+    settings = {"SM_GATE_BASE": "HEAD~1"} | replay_environment(engine_change)
+    status, out = full_gate(engine_change, settings)
+    assert status == 0, out
+    plain = proof_file(out).with_name(
+        proof_file(out).name.removesuffix(".proof.toml")
+    )
+    plain.unlink()
+    out = engine_change.passes(settings)
+    assert "PROOF REUSED: " in out
+    assert engine_change.ran_checks() == ("prereview",)
+
+
+def test_without_the_replay_data_the_full_gate_passes_and_proves_no_replay(
+    engine_change: Gate,
+) -> None:
+    status, out = full_gate(engine_change, {"SM_GATE_BASE": "HEAD~1"})
+    assert status == 0, out
+    assert (
+        "REPLAY NOT PROVED: SM_CACHE unset; CI will run replay and faults"
+        in (out.splitlines())
+    )
+    assert "replay" not in engine_change.ran_checks()
+    proof = from_toml(proof_file(out).read_text(encoding="utf-8"))
+    assert "replay" not in proof.jobs
+    assert "faults" not in proof.jobs
+
+
+def test_a_proof_without_replay_is_not_reused_once_the_data_is_there(
+    engine_change: Gate,
+) -> None:
+    status, out = full_gate(engine_change, {"SM_GATE_BASE": "HEAD~1"})
+    assert status == 0, out
+    settings = {"SM_GATE_BASE": "HEAD~1"} | replay_environment(engine_change)
+    status, out = full_gate(engine_change, settings)
+    assert status == 0, out
+    assert "PROOF REUSED: " not in out
+    assert "replay" in engine_change.ran_checks()
+
+
+def test_a_failing_replay_fails_the_full_gate_and_writes_no_proof(
+    engine_change: Gate,
+) -> None:
+    status, out = full_gate(
+        engine_change,
+        {"SM_GATE_BASE": "HEAD~1", "GATE_TEST_STATUS_replay": "1"}
+        | replay_environment(engine_change),
+    )
+    assert status == 1, out
+    assert any(
+        line.startswith("REPLAY FAIL: replay baseline (exit 1")
+        for line in out.splitlines()
+    )
+    assert "PROOF " not in out
+    assert not list((engine_change.scratch / "passed").glob("*.proof.toml"))
+
+
+def test_an_uncommitted_change_writes_no_proof(engine_change: Gate) -> None:
+    _ = (engine_change.repo / "crates/game/lib.rs").write_text("Edited.\n")
+    status, out = full_gate(
+        engine_change,
+        {"SM_GATE_BASE": "HEAD~1"} | replay_environment(engine_change),
+    )
+    assert status == 0, out
+    assert "PROOF " not in out
+
+
+def test_the_gate_takes_only_full_as_an_argument(fixture: Gate) -> None:
+    with fixture.monkeypatch.context() as patched:
+        patched.chdir(fixture.repo)
+        assert run(("--other",)) == 2

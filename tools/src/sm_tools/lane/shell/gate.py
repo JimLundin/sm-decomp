@@ -7,13 +7,16 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import Future, ThreadPoolExecutor, wait
+from dataclasses import dataclass
 from pathlib import Path
 from typing import NoReturn
 lazy from collections.abc import Sequence
 
 from ordered import FrozenList, FrozenOrderedDict
 
+from sm_tools.ci.core.proof import INPUTS, Proof, ProofError, from_toml, to_toml
 from sm_tools.lane.core.changes import groups
 from sm_tools.lane.core.gate import (
     DOMAIN_ROOTS,
@@ -35,19 +38,31 @@ from sm_tools.lane.core.gate import (
     configurations,
     domain_files,
     failed,
+    full,
+    full_extra,
+    holds_every,
     in_order,
     includes_another,
     is_cargo_configuration,
+    key_tools,
     key_tree,
+    missing_replay,
     named_domains,
     no_standards,
+    not_proved,
     pass_key,
+    passed_jobs,
     prereview_check,
+    proof_line,
+    proof_name,
+    proof_reused,
+    proved_lines,
     ran_with_digest,
     report,
     results,
     reused,
     standards_rev,
+    started_jobs,
     stopped,
     unresolved,
     untracked_state,
@@ -57,6 +72,8 @@ from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.process import git
 
 STOPPING = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
+UNPROVED_WITHOUT_DATA = FrozenList(("replay", "faults"))
+ARGUMENTS = FrozenList(((), ("--full",)))
 PIDFILE = "gate.pid"
 
 
@@ -206,6 +223,7 @@ def ended(status: int) -> str:
 def run_check(check: Check) -> Ran:
     environment = check_environment(check, os.environ)
     log: list[str] = []
+    began = time.monotonic()
     for command in check.commands:
         try:
             done = subprocess.run(
@@ -221,14 +239,26 @@ def run_check(check: Check) -> Ran:
             )
         except OSError as error:
             return Ran(
-                check, NOT_RUN, "not run", FrozenList((*log, str(error)))
+                check,
+                NOT_RUN,
+                "not run",
+                FrozenList((*log, str(error))),
+                elapsed(began),
             )
         log.extend(done.stdout.splitlines())
         if done.returncode != 0:
             return Ran(
-                check, done.returncode, ended(done.returncode), FrozenList(log)
+                check,
+                done.returncode,
+                ended(done.returncode),
+                FrozenList(log),
+                elapsed(began),
             )
-    return Ran(check, 0, ended(0), FrozenList(log))
+    return Ran(check, 0, ended(0), FrozenList(log), elapsed(began))
+
+
+def elapsed(began: float) -> int:
+    return round(time.monotonic() - began)
 
 
 def waited(futures: Sequence[Future[Ran]]) -> str:
@@ -256,6 +286,9 @@ def changed(base: str) -> Changed:
         selectable=changed_since(base, SELECTABLE),
         owners=changed_since(base, OWNERS),
         domains=changed_domains(base),
+        rom=group["rom"],
+        vectors=group["adjusted"],
+        engine=group["engine"],
     )
 
 
@@ -310,38 +343,95 @@ def passes() -> Path:
     )
 
 
-def reuse(key: str | None, prereview: Ran, *, deny: bool) -> int | None:
-    record = passes() / key if key else None
-    if (
-        record is None
-        or os.environ.get("SM_GATE_FRESH") == "1"
-        or not record.is_file()
-        or not record.stat().st_size
-    ):
+def recorded_proof(key: str) -> Proof | None:
+    path = passes() / proof_name(key)
+    try:
+        return from_toml(path.read_text(encoding="utf-8"))
+    except OSError, ProofError:
+        return None
+
+
+def reused_line(key: str, wanted: Sequence[str] | None) -> str | None:
+    proof = recorded_proof(key)
+    if wanted is not None:
+        if proof is None or not holds_every(tuple(proof.jobs), wanted):
+            return None
+        return "\n".join((
+            proof_reused(f"{proof.commit[:9]} {proof.recorded}"),
+            proof_line(passes() / proof_name(key)),
+        ))
+    record = passes() / key
+    if record.is_file() and record.stat().st_size:
+        return reused(record.read_text())
+    if proof is not None:
+        return proof_reused(f"{proof.commit[:9]} {proof.recorded}")
+    return None
+
+
+def reuse(
+    key: str | None, prereview: Ran, *, deny: bool, wanted: Sequence[str] | None
+) -> int | None:
+    line = (
+        reused_line(key, wanted)
+        if key and os.environ.get("SM_GATE_FRESH") != "1"
+        else None
+    )
+    if line is None:
         return None
     if prereview.status != 0:
         print("\n".join((*report(prereview), f"GATE FAILED {branch()}")))
         return 1
-    print(reused(record.read_text()))
+    print(line)
     if not deny:
         print(NO_DENY)
     print(f"GATE OK {stamp()}")
     return 0
 
 
-def record(key: str | None) -> None:
-    if (
+def now() -> str:
+    return dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def recordable(key: str | None) -> bool:
+    return bool(
         key
         and not out("status", "--porcelain", "--untracked-files=all")
         and out("rev-parse", "HEAD^{tree}") == key_tree(key)
-    ):
+    )
+
+
+def record(key: str | None) -> None:
+    if key and recordable(key):
         passed = passes()
         passed.mkdir(parents=True, exist_ok=True)
-        now = dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-        _ = (passed / key).write_text(f"{stamp()} {now}\n")
+        _ = (passed / key).write_text(f"{stamp()} {now()}\n")
 
 
-def gate(base: str) -> int:
+def record_proof(
+    key: str | None, base: str, ran: Sequence[Ran], started: Sequence[str]
+) -> Path | None:
+    if not key or not recordable(key):
+        return None
+    top = Path(out("rev-parse", "--show-toplevel"))
+    left = out("merge-base", base, "HEAD")
+    proof = Proof(
+        commit=out("rev-parse", "HEAD"),
+        tree=key_tree(key),
+        base=left,
+        base_tree=out("rev-parse", f"{left}^{{tree}}"),
+        tools=key_tools(key),
+        recorded=now(),
+        inputs=FrozenOrderedDict((path, digest(top / path)) for path in INPUTS),
+        jobs=passed_jobs(ran, started),
+    )
+    passed = passes()
+    passed.mkdir(parents=True, exist_ok=True)
+    path = passed / proof_name(key)
+    _ = path.write_text(to_toml(proof), encoding="utf-8")
+    return path
+
+
+def gate(base: str, *, full_proof: bool = False) -> int:
     handlers = FrozenList(
         (number, signal.signal(number, stop)) for number in STOPPING
     )
@@ -350,7 +440,7 @@ def gate(base: str) -> int:
     )
     _ = pidfile.write_text(f"{os.getpid()}\n", encoding="utf-8")
     try:
-        return checked(base)
+        return checked(base, full_proof=full_proof)
     except StoppedError as stopping:
         print(stopped(str(stopping)))
         print(f"GATE FAILED {branch()}")
@@ -361,49 +451,134 @@ def gate(base: str) -> int:
         pidfile.unlink(missing_ok=True)
 
 
-def checked(base: str) -> int:
-    rust, deny = toolchain()
-    prereview = run_check(prereview_check(base, sys.executable))
-    key = key_of(base, rust, deny)
-    reused_status = reuse(key, prereview, deny=deny is not None)
-    if reused_status is not None:
-        return reused_status
-    top = Path(out("rev-parse", "--show-toplevel"))
+def replay_missing() -> str | None:
+    present = FrozenList(
+        value for value in os.environ.values() if value and Path(value).exists()
+    )
+    return missing_replay(os.environ, present)
+
+
+def run_all(planned: Sequence[Check]) -> tuple[FrozenList[Ran], str]:
+    heavy = FrozenList(check for check in planned if check.heavy)
+    light = FrozenList(check for check in planned if not check.heavy)
+    limit = max(1, int(os.environ.get("SM_GATE_HEAVY") or "2"))
+    futures: list[Future[Ran]] = []
+    with (
+        ThreadPoolExecutor(max_workers=max(1, len(light))) as pool,
+        ThreadPoolExecutor(max_workers=limit) as builds,
+    ):
+        try:
+            futures.extend(pool.submit(run_check, check) for check in light)
+            futures.extend(builds.submit(run_check, check) for check in heavy)
+        except StoppedError as stopping:
+            _ = waited(futures)
+            return FrozenList(future.result() for future in futures), str(
+                stopping
+            )
+        stopping = waited(futures)
+    return FrozenList(future.result() for future in futures), stopping
+
+
+@dataclass(frozen=True, slots=True)
+class Plan:
+    base: str
+    key: str | None
+    found: Changed
+    missing: str | None
+    started: FrozenList[str]
+    full_proof: bool
+    deny: bool
+
+
+def plan_of(
+    base: str, key: str | None, *, full_proof: bool, deny: bool
+) -> Plan:
     found = changed(base)
-    standard = standards(top) if found.python else None
-    if found.python and standard is None:
-        print(f"GATE FAILED {branch()}")
-        return 1
+    missing = replay_missing() if full_proof and found.rom else None
+    return Plan(
+        base=base,
+        key=key,
+        found=found,
+        missing=missing,
+        started=FrozenList(
+            job
+            for job in started_jobs(found)
+            if not (missing and job in UNPROVED_WITHOUT_DATA)
+        ),
+        full_proof=full_proof,
+        deny=deny,
+    )
+
+
+def planned_checks(
+    plan: Plan, rust: Path, deny: Path | None
+) -> FrozenList[Check] | None:
+    top = Path(out("rev-parse", "--show-toplevel"))
+    standard = standards(top) if plan.found.python else None
+    if plan.found.python and standard is None:
+        return None
     tools = Tools(
         rust, deny, sys.executable, f"{rust}:{os.environ.get('PATH', '')}", top
     )
-    planned = checks(tools, found, base, standard)
-    with ThreadPoolExecutor(max_workers=len(planned)) as pool:
-        futures = FrozenList(pool.submit(run_check, check) for check in planned)
-        stopping = waited(futures)
-    ran = in_order(FrozenList(future.result() for future in futures), prereview)
-    lines = results(ran, found, base, deny=deny is not None)
+    planned = checks(tools, plan.found, plan.base, standard)
+    if not plan.full_proof:
+        return planned
+    receipts = Path(tempfile.mkdtemp(prefix="gate-receipts.", dir=scratch()))
+    fulls = full(tools, plan.found, receipts, replay=plan.missing is None)
+    return FrozenList((*full_extra(planned, fulls), *fulls))
+
+
+def finish(plan: Plan, ran: Sequence[Ran], stopping: str) -> int:
+    lines = results(ran, plan.found, plan.base, deny=plan.deny)
     if lines:
         print("\n".join(lines))
+    if plan.missing:
+        print(not_proved(plan.missing))
     if stopping:
         print(stopped(stopping))
     if failed(ran) or stopping:
         print(f"GATE FAILED {branch()}")
         return 1
-    record(key)
+    record(plan.key)
+    if plan.full_proof:
+        print("\n".join(proved_lines(passed_jobs(ran, plan.started))))
+        path = record_proof(plan.key, plan.base, ran, plan.started)
+        if path:
+            print(proof_line(path))
     print(f"GATE OK {stamp()}")
     return 0
 
 
+def checked(base: str, *, full_proof: bool = False) -> int:
+    rust, deny = toolchain()
+    prereview = run_check(prereview_check(base, sys.executable))
+    key = key_of(base, rust, deny)
+    plan = plan_of(base, key, full_proof=full_proof, deny=deny is not None)
+    reused_status = reuse(
+        key,
+        prereview,
+        deny=plan.deny,
+        wanted=plan.started if full_proof else None,
+    )
+    if reused_status is not None:
+        return reused_status
+    planned = planned_checks(plan, rust, deny)
+    if planned is None:
+        print(f"GATE FAILED {branch()}")
+        return 1
+    finished, stopping = run_all(planned)
+    return finish(plan, in_order(finished, prereview), stopping)
+
+
 def run(arguments: Sequence[str]) -> int:
-    if arguments:
+    if tuple(arguments) not in ARGUMENTS:
         print(USAGE, file=sys.stderr)
         return 2
     base = os.environ.get("SM_GATE_BASE") or "origin/main"
     if git("rev-parse", "--verify", "-q", f"{base}^{{commit}}").returncode != 0:
         print(unresolved(base))
         return 2
-    return gate(base)
+    return gate(base, full_proof=bool(arguments))
 
 
 def main() -> int:
