@@ -156,6 +156,19 @@ After the refill the warning is still 1 (On). The receiving load clears it: `any
 has `$0A6A` 1 at cut 0 and 0 at cut 1, while game state is still 6 (loading). That write is the
 load's, not Health's and not the refill's: room loading's (#1023), and Health doesn't cover it.
 
+### The hit's worth: one type
+
+The hitter's worth reaches Health unchanged in the original: `$A0:A45E` passes the actor's
+or the species' damage to `$91:DF51`, which subtracts it. Boss-ceres-ridley states the tail's
+15 and the puff's 0, both well inside `0..32767`. Production today carries the worth as a
+16-bit count in boss-ceres-ridley's `FrameHit` (`pub worth: u16`) and converts it in
+`played/station.rs` to Health's `WholeEnergy`, with `Fault::StationActor` above 32767;
+`played/health.rs` then builds `Impact::EligibleHit` from the converted `Contact`. Run
+Progress's capacity is a 16-bit count too. The spec names `WholeEnergy` as Health's interface,
+the type its inputs take. Each hitter's side, and that conversion, stays until its owner adopts
+the count in its own round (boss-ceres-ridley for the worth). No vector changes: every `impact_worth` is in range, and an
+out-of-range worth is not a vector, as Health's interface can't take one.
+
 ## RAM mapping
 
 All locations below are WRAM words. Fractions count `1/65536` energy. Warning is
