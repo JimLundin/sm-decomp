@@ -183,7 +183,7 @@ pub enum AdvanceInput<'a> {
         inputs: MovementInputs,
         /// Read-only admitted collision geometry and reaction permissions.
         /// Queries must not mutate an external gameplay owner or publish outputs.
-        world: &'a dyn types::World,
+        world: world::Admitted<'a>,
     },
     /// Ordinary Movement with its admitted Contact and graphics opportunities.
     MovementTouchdown(movement_touchdown::Input<'a>),
@@ -364,8 +364,9 @@ pub enum ProductionFault {
     WrongScope,
     /// Required production behaviour is unavailable.
     Unsupported(Unsupported),
-    /// The clean movement model does not name this pose.
-    Movement(samus_movement::UnknownPose),
+    /// The clean movement model does not name this pose, or the room refused her motion's
+    /// question (`TheRoomRefuses`).
+    Movement(samus_movement::Unmoved<world::Refusal>),
     /// Ordinary shot/content references do not support this update.
     Weapons(crate::weapons_projectiles_bridge::Fault),
     /// A required animation figure has no imported clip.
@@ -670,13 +671,10 @@ impl Production {
                 ProductionContent::Movement(content),
                 ProductionRules::Movement(rules),
                 AdvanceInput::Movement { inputs, world },
-            ) => ProductionOutputs::Movement(movement::advance_scoped(
-                &mut samus.0,
-                content,
-                rules,
-                &inputs,
-                world,
-            )?),
+            ) => ProductionOutputs::Movement(
+                movement::advance_scoped(&mut samus.0, content, rules, &inputs, &world)?
+                    .map_err(ProductionFault::Movement)?,
+            ),
             (
                 OwnedState::WeaponsContact(state),
                 ProductionContent::WeaponsContact(content),

@@ -3,11 +3,10 @@
 use super::samus::{self, Between, TurnContent, TurnInputs};
 use crate::production::health_tail::HealthPin;
 use crate::production::room_loading;
-use crate::production::world::MovementWorld;
+use crate::production::world::{MovementWorld, Refusal};
 use crate::state::owned::PowerPin;
 use canonical::Canonical;
 use canonical::model::{Model, Pinned};
-use core::cell::Cell as Flag;
 use data::assets::intro::{IntroRoom, RoomCells};
 use data::level::slope::Slopes;
 use interface_hud::{Ammo, SelectableItem, Selection};
@@ -17,7 +16,7 @@ use types::intro_rooms::{self, CollisionGrid, IntroActor, IntroRoomContent, Room
 use types::item_controls::ItemControls;
 use types::playback::{ScenePhase, TimelinePlace};
 use types::save_files::SelectedWeapon;
-use types::{Buttons, Parity, Pose, World};
+use types::{Buttons, Parity, Pose};
 use world_intro_rooms::RoomCue;
 
 /// The room installer's fixed catalogue rule.
@@ -445,10 +444,7 @@ impl State {
     ) -> Result<FirstTurn, Fault> {
         let active = self.active().ok_or(Fault::Order)?;
         let actor = &mut self.actor;
-        let world = Populated {
-            world: content.room(active).world.asking(),
-            outside: Flag::new(false),
-        };
+        let world = content.room(active).world.within_rows();
         let mut activities = types::Set::default();
         activities[samus_appearance::Activity::Cinematic] = true;
         let energy = actor.health.0.energy.whole;
@@ -501,13 +497,22 @@ impl State {
                     })
                 },
             )
-            .map_err(Fault::Samus)?;
-        if world.outside.get() {
-            return Err(Fault::OutsideRoom);
-        }
-        if let Some(unanswered) = world.world.unanswered() {
-            return Err(Fault::Samus(super::Fault::Unanswered(unanswered)));
-        }
+            .map_err(|fault| {
+                // The populated rectangle is the room's grid: a cell her motion asks outside it
+                // is the intro's own refusal.
+                let outside = matches!(
+                    fault,
+                    super::Fault::Refused(samus_movement::Refused {
+                        reason: Refusal::PastTheCells | Refusal::PastTheRow,
+                        ..
+                    })
+                );
+                if outside {
+                    Fault::OutsideRoom
+                } else {
+                    Fault::Samus(fault)
+                }
+            })?;
         if her
             .outcome
             .as_ref()
@@ -571,36 +576,6 @@ const fn selection(weapon: SelectedWeapon) -> Option<Selection> {
         SelectedWeapon::Unrecognized(_) => return None,
     };
     Some(Selection::Item(item))
-}
-
-/// Record any query that would need the unpopulated part of the room.
-struct Populated<'a> {
-    world: crate::production::world::Asking<'a>,
-    outside: Flag<bool>,
-}
-
-impl Populated<'_> {
-    fn visit(&self, at: types::Cell) {
-        if !self.world.contains(at) {
-            self.outside.set(true);
-        }
-    }
-}
-
-impl World for Populated<'_> {
-    fn block(&self, at: types::Cell) -> types::Block {
-        self.visit(at);
-        self.world.block(at)
-    }
-
-    fn lets_through(&self, at: types::Cell, way: types::Way) -> bool {
-        self.visit(at);
-        self.world.lets_through(at, way)
-    }
-
-    fn solid_enemies(&self) -> &[types::Hitbox] {
-        self.world.solid_enemies()
-    }
 }
 
 /// A room join with the live finished-work count carried across both cuts.

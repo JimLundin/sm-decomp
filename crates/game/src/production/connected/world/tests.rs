@@ -13,11 +13,12 @@ fn qualified(kind: CellKind, flip: types::Flip, shape: SlopeShape, at: Cell) -> 
     let cells = world_blocks::RoomCells::new(1, vec![one]).unwrap();
     let world = MovementWorld::new(cells, content(shape), vec![]).unwrap();
     let guard = Guard {
-        world: world.asking(),
-        rejected: std::cell::Cell::new(false),
+        world: world.within_rows(),
     };
-    let _ = guard.block(at);
-    !guard.rejected.get()
+    let Some(cell) = types::GridCell::new(at.x, at.y) else {
+        return false;
+    };
+    guard.span(types::Span::one(cell))().is_ok()
 }
 
 #[test]

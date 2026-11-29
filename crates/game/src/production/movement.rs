@@ -105,29 +105,29 @@ fn with_pose_content<R>(
     Ok(value)
 }
 
-pub(super) fn advance_scoped(
+/// One scoped frame: a content fault outside, and inside the model's step, or its refusal
+/// of the pose she starts in or of the room's answer (`TheRoomRefuses`).
+pub(super) fn advance_scoped<W: types::World>(
     samus: &mut samus_movement::Samus,
     content: &MovementContent,
     rules: &samus_movement::Rules,
     inputs: &MovementInputs,
-    world: &dyn types::World,
-) -> Result<samus_movement::Outcome, ProductionFault> {
+    world: &W,
+) -> Result<Result<samus_movement::Outcome, samus_movement::Unmoved<W::Reason>>, ProductionFault> {
     let pose = samus.pose;
     with_pose_content(pose, content, |body, heading| {
         check_elevator(pose, inputs.elevator_moving)?;
-        step(samus, &inputs.frame(body, heading), world, rules)
+        Ok(step(samus, &inputs.frame(body, heading), world, rules))
     })
 }
 
-fn step(
+fn step<W: types::World>(
     samus: &mut samus_movement::Samus,
     admitted: &samus_movement::Frame<'_>,
-    world: &dyn types::World,
+    world: &W,
     rules: &samus_movement::Rules,
-) -> Result<samus_movement::Outcome, ProductionFault> {
+) -> Result<samus_movement::Outcome, samus_movement::Unmoved<W::Reason>> {
     // No hitter plays in the scoped loops, so the frame's hit is none.
-    let moves = samus
-        .moves(admitted, world, rules)
-        .map_err(ProductionFault::Movement)?;
-    Ok(samus.react(moves, None))
+    let moves = samus.moves(admitted, world, rules)?;
+    Ok(samus.react(moves, None)?)
 }

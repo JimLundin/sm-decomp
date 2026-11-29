@@ -214,8 +214,7 @@ impl State {
             .map_err(|_| Fault::Figure)?;
 
         let guard = world::Guard {
-            world: input.geometry.asking(),
-            rejected: core::cell::Cell::new(false),
+            world: input.geometry.within_rows(),
         };
         let mut samus = previous;
         let outcome = super::movement::advance_scoped(
@@ -235,10 +234,11 @@ impl State {
             },
             &guard,
         )
-        .map_err(|_| Fault::Movement)?;
-        if guard.rejected.get() || guard.world.unanswered().is_some() {
-            return Err(Fault::Family);
-        }
+        .map_err(|_| Fault::Movement)?
+        .map_err(|unmoved| match unmoved {
+            samus_movement::Unmoved::Refused(_) => Fault::Family,
+            samus_movement::Unmoved::UnknownPose(_) => Fault::Movement,
+        })?;
         if let (Some(owner), Some(premises)) = (&mut self.early_map, map) {
             owner.play(outcome.position_after_moves, premises)?;
         }

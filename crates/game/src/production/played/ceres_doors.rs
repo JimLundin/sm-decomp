@@ -4,7 +4,7 @@
 //! (`SolidAsTheFrameBegan`); her moves meet them after the room's other solid actors.
 
 use super::Fault;
-use crate::production::world::{Asking, MovementWorld};
+use crate::production::world::{MovementWorld, Refusal};
 use boss_ceres_ridley::{
     ActorPosition, CeresDoor, FrameStart, HerPresence, OverlayTurn, OwnTurns, RidleyTurn,
     RoomActor, ShakeLayers, ShakeMotion, ShakeStart, Stage, StationActors, StationProgress,
@@ -116,31 +116,28 @@ pub(super) fn order(start: ShakeStart) -> Result<ShakeOrder, Fault> {
 /// The geometry's boxes keep no slots, so the doors go last: the admission accepts only rooms
 /// whose other solid actors sit in slots before the doors'.
 pub(super) struct WithDoors<'a> {
-    geometry: Asking<'a>,
+    geometry: &'a MovementWorld,
     solid: Vec<Hitbox>,
 }
 
 impl<'a> WithDoors<'a> {
     pub(super) fn new(geometry: &'a MovementWorld, blocking: &[Hitbox]) -> Self {
         Self {
-            geometry: geometry.asking(),
+            geometry,
             solid: geometry.enemies().iter().chain(blocking).cloned().collect(),
         }
-    }
-
-    /// The first question her motion asked that no producer answers.
-    pub(super) const fn unanswered(&self) -> Option<crate::production::world::Unanswered> {
-        self.geometry.unanswered()
     }
 }
 
 impl types::World for WithDoors<'_> {
-    fn block(&self, cell: types::Cell) -> types::Block {
-        types::World::block(&self.geometry, cell)
+    type Reason = Refusal;
+
+    fn span(&self, span: types::Span) -> impl FnMut() -> Result<types::Block, Refusal> {
+        types::World::span(self.geometry, span)
     }
 
-    fn lets_through(&self, cell: types::Cell, way: types::Way) -> bool {
-        types::World::lets_through(&self.geometry, cell, way)
+    fn lets_through(&self, cell: types::Cell, way: types::Way) -> Result<bool, Refusal> {
+        types::World::lets_through(self.geometry, cell, way)
     }
 
     fn solid_enemies(&self) -> &[Hitbox] {
