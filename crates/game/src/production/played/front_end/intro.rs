@@ -9,7 +9,6 @@ use crate::production::played::intro::{self, EncounterReplies, PendingRoomCheckp
 use screens_intro::{
     DiscoveryRequest, FightReply, FlashbackRequest, IntroEvent, Report, Rules, TrackReply,
 };
-use types::Parity;
 use types::intro::IntroStage;
 use types::options::Settings;
 
@@ -158,11 +157,7 @@ impl PlayingIntro {
         rules: Rules,
         replies: ActorReplies,
     ) -> Result<(Report, Vec<Sound>), intro::Fault> {
-        let parity = if count & 1 == 0 {
-            Parity::Even
-        } else {
-            Parity::Odd
-        };
+        let parity = crate::production::played::frame::parity(count);
         let (pressed, track, installed) = match self.pending.take() {
             Some(Pending::Opening(completed)) => {
                 let (scene, report) = *completed;

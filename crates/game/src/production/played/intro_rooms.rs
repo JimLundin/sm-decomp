@@ -638,14 +638,9 @@ impl Scoped {
         if !input.finished {
             return Ok(None);
         }
-        let parity = if self.finished_frames & 1 == 0 {
-            Parity::Even
-        } else {
-            Parity::Odd
-        };
         let turn = self.rooms.first_turn(
             input.pad,
-            parity,
+            super::frame::parity(self.finished_frames),
             &content.rooms,
             &Motion {
                 movement: &content.movement,
