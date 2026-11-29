@@ -149,6 +149,23 @@ takes = ["Begin"]
 after = { phase = "Hold", hold = 5, finished = 3, room_work = 0, random_draws = 0, play_frames = 0, pending_timer_pieces = [7, 8], events = [] }
 
 [[vector]]
+id = "B-begin-unpublished-shaft"
+source = "constructed"
+entries = ["CutsMakeWork"]
+before = { timer = 888, light = 15, finished = 3, pending_timer_pieces = [7, 8] }
+takes = ["Begin"]
+input = { reached = false, drawn_timer = 886 }
+after = { phase = "Shaft", timer = 888, light = 15, finished = 3, room_work = 0, random_draws = 0, play_frames = 0, pending_timer_pieces = [7, 8], events = [] }
+
+[[vector]]
+id = "B-begin-unpublished-fade"
+source = "constructed"
+entries = ["CutsMakeWork"]
+before = { phase = "Fade", light = 8, published_light = 9, finished = 3, pending_timer_pieces = [7, 8] }
+takes = ["Begin"]
+after = { phase = "Fade", light = 8, published_light = 9, finished = 3, room_work = 0, random_draws = 0, play_frames = 0, pending_timer_pieces = [7, 8], events = [] }
+
+[[vector]]
 id = "B-begin-saving"
 source = "constructed"
 entries = ["CutsMakeWork"]
