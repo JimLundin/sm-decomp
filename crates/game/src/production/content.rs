@@ -51,6 +51,12 @@ impl MovementContent {
         Ok(())
     }
 
+    /// A table that gives no pose's body or heading: a test steps with it to show them unread.
+    #[cfg(test)]
+    pub(crate) const fn unread() -> Self {
+        Self { poses: Vec::new() }
+    }
+
     /// Imported half-sizes for a selectable semantic pose.
     #[must_use]
     pub fn radius(&self, pose: Pose) -> Option<Radius> {

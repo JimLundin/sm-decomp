@@ -233,3 +233,61 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     assert_eq!(arriving.arrival.arrival.stage, ArrivalStage::Playing);
     assert_eq!(arriving.arrival.arrival.brightness, Brightness::FULLY_UP);
 }
+
+#[test]
+fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
+    // samus-movement `NewlyCreated`: her body is 0 by 0 until a frame's start gives her pose's.
+    // Every frame the pad holds her from her creation on plays with no pose's body to read, so
+    // none is read before her first stepped frame.
+    let mut content = content();
+    content.movement = crate::production::MovementContent::unread();
+    let mut arriving = preparing();
+    arriving.arrival.arrival.status_bar = StatusBarWait::Up;
+    let mut passing = Passing {
+        actor_fetch: crate::production::played::passage::ActorFetch::Place,
+        enemy_tiles: crate::production::played::passage::EnemyTileTransfer::Waiting,
+        shaft_background: crate::production::played::room_tiles::ShaftBackground::Pending,
+        shaft_raster: crate::production::played::passage::ShaftRaster::Pending,
+        room_hdma: crate::production::played::passage::RoomHdma::Hold,
+        work_begun: true,
+        work_done: true,
+        publishes: true,
+        audio: PassageAudio {
+            shaft_reply: None,
+            sounds_sent: true,
+            music_ready: true,
+        },
+        random: None,
+        start: Readiness::Ready,
+    };
+    let step = |state: &mut crate::production::played::State, passing: &Passing| {
+        state.step(
+            &inputs(types::Buttons::default()),
+            passing,
+            &hud_frame(),
+            &content,
+            &rules(),
+        )
+    };
+    step(&mut arriving, &passing).unwrap();
+    assert!(arriving.station.pad_and_cover.holds_her());
+    let created = arriving.samus.movement.0.pose;
+    passing.start = Readiness::NotYet;
+    let mut held = 1;
+    while arriving.station.pad_and_cover.holds_her() {
+        assert!(held < 600, "the pad lets her go");
+        step(&mut arriving, &passing).unwrap();
+        assert_eq!(
+            arriving.samus.movement.0.pose, created,
+            "her moves don't run"
+        );
+        held += 1;
+    }
+    // Her first stepped frame is the first to read a body: her pose's, at its start.
+    let before = arriving.clone();
+    assert_eq!(
+        step(&mut arriving, &passing),
+        Err(crate::production::played::Fault::Body(created))
+    );
+    assert_eq!(arriving, before);
+}
