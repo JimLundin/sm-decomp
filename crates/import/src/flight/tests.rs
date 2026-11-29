@@ -1,0 +1,133 @@
+use super::{ImportError, import};
+use data::assets::flight::{Drifter, Keystroke, SpriteWrap, VortexLook};
+use data::rom::Lorom;
+
+/// An image holding an invented scene where the importer reads one.
+struct Image(Vec<u8>);
+
+impl Image {
+    fn new() -> Self {
+        Self(vec![0; 0x68000])
+    }
+
+    fn put(&mut self, bank: u8, offset: u16, bytes: &[u8]) {
+        let at = Lorom::new(&self.0)
+            .file_offset(data::rom::RomAddress::new(bank, offset))
+            .unwrap();
+        self.0[at..]
+            .iter_mut()
+            .zip(bytes)
+            .for_each(|(to, &from)| *to = from);
+    }
+
+    fn load(&mut self, offset: u16, value: u16) {
+        let [low, high] = value.to_le_bytes();
+        self.put(0x8b, offset, &[0xa9, low, high]);
+    }
+}
+
+fn scene() -> Image {
+    let mut image = Image::new();
+    for (offset, value) in [
+        (0xbd92, 0xfff0),
+        (0xbd98, 0x0010),
+        (0xbd9e, 0x0040),
+        (0xbda4, 0x0300),
+        (0xbe83, 0xff00),
+        (0xbe89, 0x0020),
+        (0xbe8f, 0x0030),
+        (0xbe29, 0x0001),
+        (0xbe2f, 0x0002),
+        (0xbe35, 0x0080),
+    ] {
+        image.load(offset, value);
+    }
+    for offset in [0xbf22, 0xbf28, 0xbf4c, 0xbf52, 0xbf76, 0xbf7c] {
+        image.load(offset, 0x0011);
+    }
+    for offset in [0xbfb3, 0xbfb9, 0xbea2, 0xbea8] {
+        image.load(offset, 0x0022);
+    }
+    for (drift, mask) in [(0xbf38, 0xbf45), (0xbf62, 0xbf6f), (0xbf8c, 0xbf99)] {
+        image.put(0x8b, drift, &[0x18, 0x69, 0x00, 0x01]);
+        image.put(0x8b, mask, &[0x29, 0xff, 0x01]);
+    }
+    image.put(0x8b, 0xbfc9, &[0x38, 0xe9, 0x00, 0x02]);
+    image.put(0x8b, 0xbfd6, &[0x9d]);
+    // The label: one letter, the English skip over another, a pause, the end.
+    image.put(0x8b, 0xcf69 + 4, &[0x00, 0x90]);
+    image.put(
+        0x8c,
+        0x9000,
+        &[
+            0x05, 0x00, 0x03, 0x04, 0x00, 0x91, 0x96, 0xc0, 0x09, 0x00, 0x00, 0x00, 0x00, 0x91,
+            0x07, 0x00, 0x00, 0x00, 0x10, 0x91, 0xa2, 0xc0,
+        ],
+    );
+    image.put(0x8c, 0x9100, &[0xb7, 0x88, 0x01, 0x01, 0xef, 0x21]);
+    image.put(0x8c, 0x9110, &[0x49, 0x88]);
+    // The sprites' drawings: one piece each, at (-2, -3), and their colour rows.
+    for list in [0xcda3_u16, 0xce4b, 0xcc47, 0xcc4f, 0xcc57] {
+        image.put(0x8b, list.wrapping_add(2), &[0x00, 0xa0]);
+    }
+    image.put(0x8b, 0xcc5d, &[0x00, 0xa0]);
+    image.put(0x8c, 0xa000, &[0x01, 0x00, 0xfe, 0x01, 0xfd, 0x10, 0x00]);
+    for palette in [0xbe95, 0xbf2e, 0xbf58, 0xbf82, 0xbfbf, 0xbeae] {
+        image.load(palette, 0x0200);
+    }
+    image
+}
+
+#[test]
+fn the_scene_is_read_where_its_code_holds_it() {
+    let image = scene();
+    let scene = import(Lorom::new(&image.0)).unwrap();
+    assert_eq!((scene.setup.plane.x, scene.setup.plane.y), (-16, 16));
+    assert_eq!((scene.setup.angle.0, scene.setup.zoom.get()), (0x40, 0x300));
+    assert_eq!(scene.setup.speed.0, -256);
+    assert_eq!((scene.turn.plane.x, scene.turn.angle.0), (1, 0x80));
+    let station = scene.turn.sprites[Drifter::Station].unwrap();
+    assert_eq!((station.place.x, station.drift.0), (0x11, 0x100));
+    assert_eq!(station.wrap, SpriteWrap::Wraps);
+    let vortex = scene.turn.vortex.unwrap();
+    assert_eq!((vortex.drift.0, vortex.wrap), (-0x200, SpriteWrap::RunsOn));
+    assert_eq!(scene.label.len(), 2, "the Japanese step is skipped");
+    let Keystroke::Letter(letter) = scene.label[0].keystroke else {
+        panic!("the first step types a letter");
+    };
+    assert_eq!(
+        (letter.letter, letter.place.column, letter.place.row),
+        ('A', 3, 4)
+    );
+    assert_eq!(scene.label[0].hold.get(), 5);
+    assert_eq!(scene.label[1].keystroke, Keystroke::Pause);
+    let piece = scene.looks.vortex[VortexLook::Second].0[0];
+    assert_eq!((piece.x(), piece.y()), (-2, -3));
+}
+
+#[test]
+fn other_code_where_a_placement_is_read_is_refused() {
+    let mut image = scene();
+    image.put(0x8b, 0xbe35, &[0xea]);
+    assert!(matches!(
+        import(Lorom::new(&image.0)),
+        Err(ImportError::Code(_))
+    ));
+}
+
+#[test]
+fn other_code_after_a_drift_is_refused() {
+    let mut image = scene();
+    image.put(0x8b, 0xbfd6, &[0xea]);
+    assert!(matches!(
+        import(Lorom::new(&image.0)),
+        Err(ImportError::Code(_))
+    ));
+}
+
+#[test]
+fn a_step_that_holds_for_no_frames_is_refused() {
+    let mut image = scene();
+    image.put(0x8c, 0x9000, &[0x00, 0x00]);
+    assert_eq!(import(Lorom::new(&image.0)), Err(ImportError::Hold));
+}

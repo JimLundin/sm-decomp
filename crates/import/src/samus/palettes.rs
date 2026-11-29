@@ -69,19 +69,7 @@ fn beams(bits: u8) -> Set<Beam> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Beam, COMBINATIONS, beams};
-
-    #[test]
-    fn a_combinations_bits_are_wave_ice_spazer_and_plasma_from_the_lowest() {
-        let on = beams(0b1001);
-        assert!(on[Beam::Wave] && on[Beam::Plasma]);
-        assert!(!on[Beam::Ice] && !on[Beam::Spazer] && !on[Beam::Charge]);
-        for bits in 0..COMBINATIONS {
-            assert!((0..bits).all(|earlier| beams(earlier) != beams(bits)));
-        }
-    }
-}
+mod tests;
 
 // ROM sources for the data above, kept out of the public docs (the original's bank and RAM
 // addresses): bank $91 log, load Samus suit target palette `$91:DEE6`: gravity `$9B:9800`,
