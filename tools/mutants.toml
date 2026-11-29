@@ -509,7 +509,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/start.rs"
 before = "let samus = fresh(whole(handed_on.place), handed_on.facing, energy);"
 after = "let samus = fresh(whole(handed_on.place), handed_on.facing, types::WholeEnergy::new(energy.get().wrapping_sub(1)).unwrap_or(energy));"
-case = "played any-power-on 0 15197"
+case = "played any-power-on 0 8600"
 
 [[fault]]
 name = "played-tail-hit-not-reacted"
