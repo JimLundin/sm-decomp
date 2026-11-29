@@ -18,10 +18,14 @@ Your brief names the group and its issues in order, bottom first.
 ## Steps
 
 1. **Order the stack.** One lane branch per round, bottom first, each on the step below. A round
-   that needs another's unlanded code sits above it.
+   that needs another's unlanded code sits above it. Start a step's integration as soon as the
+   step below compiles, without waiting for its gate or landing.
 2. **Brief the group's lanes**: observers, the adversary's spec and round gates, integrators and
    wording lanes, each on its step's branch, each named by role, branch and the issue it works
-   on, which the lane passes to `worktree add --issue N` to claim it.
+   on, which the lane passes to `worktree add --issue N` to claim it. Send a small gate finding
+   back to the lane that made the work, resumed briefly, rather than to a fresh lane. Re-read a
+   wording-only fix to a brief or spec yourself; ask for a re-gate only when a fix changes a
+   decision, an interface or a vector.
 3. **Ask the root** for each export, launch, import and refusal follow-up: those cross the
    barrier and stay the root's. Send the import's `refusal-brief.md` back unedited.
 4. **Rule inside the group's scope**: which step a finding belongs to, the order of steps, a
@@ -29,14 +33,17 @@ Your brief names the group and its issues in order, bottom first.
    coordination log (`$TEMP/collab/reviews/coord-log.md`): its subject, the question, the answer
    and the branch it applied to. A ruling that changes a spec still goes to the observer. A
    question that crosses groups goes to the root.
-5. **Restack** when a lower step changes: in each worktree above it, bottom up, `git rebase
-   --onto <the lower step's new head> <its old head>`, then the lane's checks
-   ([lane](../lane/SKILL.md#prove-it)), with prereview against the step below. Resolve a
-   conflict in that worktree before the next step.
+5. **Restack** when a lower step's code changes: in each worktree above it, bottom up, `git
+   rebase --onto <the lower step's new head> <its old head>`, then its narrow checks
+   ([lane](../lane/SKILL.md#prove-it)). Resolve a conflict in that worktree before the next
+   step. Each step's full proof runs once, on its final tree, with prereview against the step
+   below.
 6. **Report to the root** at the fixed points: a spec at LAUNCH, a step ready to land (its head,
-   its runners' lines, its review and its `uv run --locked --project tools volume
-   origin/main` change), and a question that crosses groups. Run `uv run --locked --project
-   tools worktree status` before each report and act on any `SILENT` or `DIRTY` row of your group.
+   its runners' lines, its review, its `uv run --locked --project tools volume origin/main`
+   change and its turnaround, start to hand-off), and a question that crosses groups. Run `uv
+   run --locked --project tools worktree status` at least every 15 minutes while lanes are in
+   flight and before each report, and act on any `SILENT` or `DIRTY` row of your group. When
+   you end a turn, report at once: what finished, or what you are waiting on.
 7. **Stage the landing**: the stack's lanes in order, with the landing's title and body. The root
    lands the stack as one batch, `land NAME STEP...`.
 

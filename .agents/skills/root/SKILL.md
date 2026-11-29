@@ -123,15 +123,22 @@ phrase that matches the lexicon, which rewording clears.
 
 ## Lanes in flight
 
-On every status pass run `uv run --locked --project tools worktree status` and act on each
-`SILENT` row (a lane quiet past its check-in) and each `DIRTY` one (work only its worktree holds:
-uncommitted files or commits origin lacks). Name each agent by its role and branch when you start
-it. Send an
-import's `refusal-brief.md` unedited as the follow-up brief. After each landing run
-`worktree prune`; `worktree add` refuses a lane the disk or the lane count can't hold. A group's
-coordinator (PROCESS, *Roles*) stages its stack; land it as one batch, its lanes in order.
+Run `uv run --locked --project tools worktree status` at least every 15 minutes while lanes are in
+flight, and act on each `SILENT` row (a lane quiet past its check-in) and each `DIRTY` one (work
+only its worktree holds: uncommitted files or commits origin lacks). Send a small gate finding back
+to the lane that made the work, resumed briefly; re-read a wording-only fix to a brief or spec
+yourself, and re-gate only a fix that changes a decision, an interface or a vector. Give the
+turnaround (start to hand-off) of each completed step when you relay it. Name each agent by its role
+and branch when you start it. Send an import's `refusal-brief.md` unedited as the follow-up brief.
+After each landing run `worktree prune`; `worktree add` refuses a lane the disk or the lane count
+can't hold. A group's coordinator (PROCESS, *Roles*) stages its stack; land it as one batch, its
+lanes in order.
 
 ## Landing
+
+Land a branch as its lane handed it over: when `git merge-tree --write-tree origin/main BRANCH`
+is clean, the landing picks it onto `main` and its runners re-run only the units whose inputs
+changed. Ask for a rebase only to resolve a conflict.
 
 Before landing a round, complete [PROCESS step 11](../../../docs/cleanroom/PROCESS.md#a-round):
 update its domain registration and regenerate the README after review. A lane's bundle goes up

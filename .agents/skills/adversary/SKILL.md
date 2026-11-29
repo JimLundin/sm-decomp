@@ -18,8 +18,9 @@ the evidence (record and frame, bank-log address, or hand case), a concrete fix,
 
 ## Gate a spec
 
-Your brief names the spec branch, its brief for the implementer, and any earlier gate whose
-findings it resolves. For a re-gate, review the delta, and check each earlier finding as resolved.
+Your brief names the spec branch, its brief for the implementer, and any earlier gate whose findings
+it resolves. A re-gate follows only a fix that changes a decision, an interface or a vector: review
+the delta, and check each earlier finding as resolved.
 
 1. **Rules against the game.** Re-derive a sample of arms and vectors from the records and the
    bank logs, weighted towards what changed and what only constructed vectors check. Done when
@@ -41,6 +42,8 @@ findings it resolves. For a re-gate, review the delta, and check each earlier fi
 ## Gate a round
 
 Your brief names the import and integration branches, the blind review, and the spec's head.
+You read the integration at the head its narrow checks passed; its full proof runs once, after
+your findings are fixed.
 
 1. **Leaks in the code.** Run the scans and the mirror scan on the clean crates, and read for code
    shaped like the original's routines. A function named after a routine, or a list from the ROM
@@ -77,6 +80,7 @@ Your brief names the import and integration branches, the blind review, and the 
    and turn each misreading into a finding about a name, a doc or a shape. Say whether the next
    round needs a blind review: the code changed shape enough that a cold read would find new
    things.
-8. **The old code** the model replaces is deleted, and the engine's gates hold.
+8. **The old code** the model replaces is deleted, and the affected crates' tests and replay
+   cases pass.
 9. **The spec delta**, when step 3 didn't gate it: the spec-gate checks 1 to 4 on what changed.
 10. **Verdict:** MERGE, MERGE AFTER FIXES, or REWORK.
