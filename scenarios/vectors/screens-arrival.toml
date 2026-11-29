@@ -33,8 +33,8 @@
 #   colours as they were; goal_at = [{ index, goal }], the listed goal colours now, every goal
 #   colour not listed kept;
 #   start (begins only), the new game's start: place = [x, y], her place; prior = [x, y], her
-#   prior centre; view = [x, y], the view's place; remembers = [x, y], her place as the camera
-#   remembers it, with no fraction;
+#   prior centre; facing, the way she faces as she is made, a Facing ("Screen"); view = [x, y],
+#   the view's place; remembers = [x, y], her place as the camera remembers it, with no fraction;
 #   station; goal = "kept", every goal colour as the flight handed it on (inputs' colours, or all
 #   0000 where inputs has none).
 # - Positions, stations and colours are invented: no start's place, view or station and no
@@ -51,7 +51,7 @@ entries = ["ANewGameBegins"]
 begins = { level = 0, screen = "Blanked" }
 inputs = { start_ready = false, arrival_x = "0140", start = { place = ["0140", "0058"], view = ["0020", "0000"], station = 3 } }
 after = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "NotBegun" }
-output = { start = { place = ["0140", "0058"], prior = ["0140", "0058"], view = ["0020", "0000"], remembers = ["0140", "0058"], station = 3, goal = "kept" } }
+output = { start = { place = ["0140", "0058"], prior = ["0140", "0058"], facing = "Screen", view = ["0020", "0000"], remembers = ["0140", "0058"], station = 3, goal = "kept" } }
 
 [[vector]]
 id = "C-begins-lit"
@@ -60,7 +60,7 @@ entries = ["ANewGameBegins"]
 begins = { level = 9, screen = "Shown" }
 inputs = { start_ready = false, arrival_x = "FFF0", start = { place = ["FFF0", "0100"], view = ["0F00", "0200"], station = 7 } }
 after = { stage = "Preparing", level = 9, screen = "Shown", count = 0, bar = "NotBegun" }
-output = { start = { place = ["FFF0", "0100"], prior = ["FFF0", "0100"], view = ["0F00", "0200"], remembers = ["FFF0", "0100"], station = 7, goal = "kept" } }
+output = { start = { place = ["FFF0", "0100"], prior = ["FFF0", "0100"], facing = "Screen", view = ["0F00", "0200"], remembers = ["FFF0", "0100"], station = 7, goal = "kept" } }
 
 [[vector]]
 id = "C-begins-edge"
@@ -69,7 +69,7 @@ entries = ["ANewGameBegins"]
 begins = { level = 15, screen = "Blanked" }
 inputs = { start_ready = false, arrival_x = "0000", start = { place = ["0000", "FFFF"], view = ["FFFF", "0000"], station = 0 } }
 after = { stage = "Preparing", level = 15, screen = "Blanked", count = 0, bar = "NotBegun" }
-output = { start = { place = ["0000", "FFFF"], prior = ["0000", "FFFF"], view = ["FFFF", "0000"], remembers = ["0000", "FFFF"], station = 0, goal = "kept" } }
+output = { start = { place = ["0000", "FFFF"], prior = ["0000", "FFFF"], facing = "Screen", view = ["FFFF", "0000"], remembers = ["0000", "FFFF"], station = 0, goal = "kept" } }
 
 [[vector]]
 id = "C-begins-goal"
@@ -92,7 +92,7 @@ at = [
 ]
 
 [vector.output]
-start = { place = ["0140", "0058"], prior = ["0140", "0058"], view = ["0020", "0000"], remembers = ["0140", "0058"], station = 3, goal = "kept" }
+start = { place = ["0140", "0058"], prior = ["0140", "0058"], facing = "Screen", view = ["0020", "0000"], remembers = ["0140", "0058"], station = 3, goal = "kept" }
 goal_at = [
     { index = 0, goal = "7C00" },
     { index = 1, goal = "1CE7" },
@@ -259,9 +259,74 @@ id = "C-bar-up-and-ready"
 source = "constructed"
 entries = ["TheStatusBarGoesUp", "ArrivesAtTheTop"]
 before = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "Pausing", paused = 20 }
-inputs = { start_ready = true, arrival_x = "0238" }
 after = { stage = "FadingIn", level = 0, screen = "Blanked", count = 1, bar = "Up" }
-output = { status_bar_up = true, arrives = ["0238", "0000"], pad = ["0238", "0000"], map_shown = true, play_begins = false }
+
+[vector.inputs]
+start_ready = true
+arrival_x = "0238"
+own = ["1100", "1101", "1102", "1103", "1104", "1105", "1106", "1107", "1108", "1109", "110A", "110B", "110C", "110D", "110E", "110F"]
+suit = ["2200", "2201", "2202", "2203", "2204", "2205", "2206", "2207", "2208", "2209", "220A", "220B", "220C", "220D", "220E", "220F"]
+
+[vector.inputs.colours]
+default = { goal = "0842" }
+at = [
+    { index = 0, goal = "7C00" },
+    { index = 192, goal = "5555" },
+    { index = 207, goal = "5555" },
+    { index = 223, goal = "3DEF" },
+]
+
+[vector.output]
+status_bar_up = true
+arrives = ["0238", "0000"]
+pad = ["0238", "0000"]
+map_shown = true
+play_begins = false
+others = "goal"
+goal_at = [
+    { index = 0, goal = "7C00" },
+    { index = 191, goal = "0842" },
+    { index = 192, goal = "1100" },
+    { index = 193, goal = "1101" },
+    { index = 194, goal = "1102" },
+    { index = 195, goal = "1103" },
+    { index = 196, goal = "1104" },
+    { index = 197, goal = "1105" },
+    { index = 198, goal = "1106" },
+    { index = 199, goal = "1107" },
+    { index = 200, goal = "1108" },
+    { index = 201, goal = "1109" },
+    { index = 202, goal = "110A" },
+    { index = 203, goal = "110B" },
+    { index = 204, goal = "110C" },
+    { index = 205, goal = "110D" },
+    { index = 206, goal = "110E" },
+    { index = 207, goal = "110F" },
+    { index = 208, goal = "0842" },
+    { index = 223, goal = "3DEF" },
+]
+now = [
+    { index = 0, now = "7C00" },
+    { index = 191, now = "0842" },
+    { index = 192, now = "2200" },
+    { index = 193, now = "2201" },
+    { index = 194, now = "2202" },
+    { index = 195, now = "2203" },
+    { index = 196, now = "2204" },
+    { index = 197, now = "2205" },
+    { index = 198, now = "2206" },
+    { index = 199, now = "2207" },
+    { index = 200, now = "2208" },
+    { index = 201, now = "2209" },
+    { index = 202, now = "220A" },
+    { index = 203, now = "220B" },
+    { index = 204, now = "220C" },
+    { index = 205, now = "220D" },
+    { index = 206, now = "220E" },
+    { index = 207, now = "220F" },
+    { index = 208, now = "0842" },
+    { index = 223, now = "0000" },
+]
 
 # The preparation: the screen dark while the start is made ready.
 

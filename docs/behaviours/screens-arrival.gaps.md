@@ -4,12 +4,14 @@ What [the spec](screens-arrival.md) leaves to other domains or to records not ye
 while wiring the #1006 round (integrator, 2026-11-28). Each names the input, who should produce
 it and how the engine stands in for it until then. The decode notes keep the addresses.
 
-### G1. Her fresh State beyond her place
+### G1. Her figure as she is made
 
-`ANewGameBegins` hands on her place and prior centre only. The rest of her movement, figure and
-appearance is game's own fresh actor (`fresh_at`) until samus-intro-entry's fresh actor (#1002)
-is composed at the reported place. Game has no prior-centre field apart from her place, which is
-the same value at the new game.
+`ANewGameBegins` hands on her place, her prior centre and her facing (`Screen`), and
+samus-movement's `NewlyCreated` makes her movement State from them. Her look as she is made is
+already samus-appearance's initialization (its §1.6). Her figure is still game's: its fresh actor
+(`fresh_at`) puts the pose `NewlyCreated` makes in the plain sprite, until samus-appearance
+(#1064, or its next round) takes it.
+Game has no prior-centre field apart from her place, which is the same value at the new game.
 
 ### G2. The colours the flight hands on
 
@@ -17,7 +19,7 @@ The flight hands on the screen's colours and their goal (screens-flight's hand-o
 flight holds no colours, so the replay reads both from the admitting record, an observed input of
 the scoped run with its timing unproved. The continuous runs `any-power-on` and `any-fly-to-ceres`
 also read them from the record, at the flight's hand-on cut partway through the run, with the same
-timing unproved. Every record holds them black.
+timing unproved. Every record holds the goal colours black; the screen's colours are not.
 
 ### G3. The HUD before the status bar goes up
 

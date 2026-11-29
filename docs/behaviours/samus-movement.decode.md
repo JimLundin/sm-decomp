@@ -3158,8 +3158,8 @@ not stand for a separate recorded original Falling cut.
 
 `NewlyCreated` replaces the movement part of game's `start::fresh`
 (`crates/game/src/production/played/start.rs`): her motion, the previous draw's jump button and
-the travels. The appearance and figure `fresh` builds stay there, and so does the new game's
-pose, `FACING_THE_SCREEN`, a residual for screens-arrival's arrival step (#1091). In the original
+the travels. The new game's facing comes from screens-arrival's `ANewGameBegins` (#1091); the
+appearance and figure `fresh` builds stay there. In the original
 the creation routine writes the pose itself (`$91:E12F..E13E`), not its caller.
 Records: lean cache `SM_CACHE=$TEMP/collab/ci-cache/rows`, `any-intro-0568` cuts 0-3 and
 `any-ceres-arrival` cuts 0-4 and 190-193, read by the observer's scratch dumper

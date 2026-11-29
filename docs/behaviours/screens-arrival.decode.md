@@ -44,6 +44,18 @@ stack page `1E00..1FFF` and Samus's previous position `0B10`/`0B14`. The model r
 - Mutant: a pause of 19 frames puts the status bar up at cut 183, and the model then agrees on
   221 of 222 cuts and 29 of 30 vectors.
 
+The #1091 amendment (her facing in `ANewGameBegins`) extends that model to
+`$TEMP/collab/screens-arrival-1091-obs-model/model.py` (local only), which reads her pose
+`0A1C` and pose direction `0A1E` as well:
+- `model.py vectors`: 30 of 30 agree.
+- Her facing as she is made, at cut 3 (the first cut with the start's place): the model's
+  `Screen` matches the record's; a do-nothing model (cut 2, the intro's last pose) says `Left`.
+- `any-ceres-arrival` cuts 1-222: 222 of 222 agree, as before; a do-nothing model agrees on 190.
+- Mutant: a new game handing on `Left` agrees on 26 of 30 vectors and disagrees at cut 3.
+- C-bar-up-and-ready now carries colours (the status bar going up on the frame she arrives, which
+  no record shows: the start is ready 8 frames after the bar). Mutant: a status bar report on
+  that frame without her block's goal agrees on 29 of 30 vectors, failing C-bar-up-and-ready.
+
 ## Sources
 
 | Entry | Sources |
@@ -79,9 +91,17 @@ stack page `1E00..1FFF` and Samus's previous position `0B10`/`0B14`. The model r
   place, her prior centre (`0B10`/`0B14`, equal to her place at cut 3), the view, her remembered
   place and the station come from the report, and the goal is the one the flight hands on, carried
   unchanged (all 0 in every record: the evidence for N1, with C-begins-goal pinning that a non-black
-  goal is carried). The report carries her place and prior centre only: the integrator composes the
-  rest of her movement, figure and appearance from samus-intro-entry's fresh actor (#1002's crate),
-  placed at the report's place, and the arrival crate takes no dependency on it. Her energy,
+  goal is carried). The report carries her place, her prior centre and her facing: the integrator
+  hands them to samus-movement's `NewlyCreated` (#1060), which makes her movement State, and the
+  arrival crate takes no dependency on it. Her look is samus-appearance's initialization
+  (`AppearanceState::INITIAL`, its §1.6). Her figure stays game's (`fresh_at` wraps the pose
+  `NewlyCreated` makes in `Sprite::Plain`, gap G1) until samus-appearance takes it (#1064, or its
+  next round).
+- **Her facing** (#1091). The original's initialisation (`$91:E00D`) writes pose 0 (facing
+  forward, power suit) and pose direction 0: `0A1C`/`0A1E`/`0A20` read 000Ah/0104h/000Ah at
+  `any-ceres-arrival` cut 2 (the intro's last pose) and 0/0/0 at cut 3, with her place 80h/48h.
+  That is `Facing::Screen` in the report, the creation samus-movement's N-ceres records at cut 3.
+  Game chose it until now (`fresh_at` passing `Facing::Screen`). Her energy,
   ammunition and items belong to the new file (P2); carrying them from the intro is a stand-in
   until P2 lands. Under the forced blank the original writes her place and the view at cut
   3, not at cut 0; no field of that span is compared (item 2 below), so the report's frame doesn't
