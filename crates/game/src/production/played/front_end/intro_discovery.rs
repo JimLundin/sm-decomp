@@ -66,6 +66,7 @@ impl DiscoveryRoom {
         content: &ActorsContent,
     ) -> Result<DiscoveryTurn, Fault> {
         let art = content.discovery.as_ref().ok_or(Fault::DiscoveryRoom)?;
+        let phase = self.playback.phase();
         let turn = self.playback.turn(
             playback::WholeX(room.actor.samus.movement.0.position.x.pixel().0),
             playback::CrossfadeCount(dissolve),
@@ -84,7 +85,7 @@ impl DiscoveryRoom {
                 match (turn.authority, turn.pad, turn.handoff) {
                     (playback::Authority::Controlled, Some(pad), None) => {
                         room.actor
-                            .sample_body(motion.movement)
+                            .sample_body(phase, motion.movement)
                             .map_err(Fault::IntroRoom)?;
                         sounds = room
                             .actor_turn(
@@ -95,7 +96,7 @@ impl DiscoveryRoom {
                                 parity,
                                 &content.room.rooms,
                                 motion,
-                                true,
+                                samus_intro_turns::control_turn(phase).item_controls,
                             )
                             .map_err(Fault::IntroRoom)?
                             .sounds;
@@ -103,6 +104,8 @@ impl DiscoveryRoom {
                     (playback::Authority::Releasing, Some(_), Some(playback::Handoff::Release))
                         if closes =>
                     {
+                        // Finding (#1003): samus-intro-turns runs this release turn under
+                        // recorded control (it begins in Watch); game runs none of its turn here.
                         room.actor.carry.0.demo = rooms::DemoPad::default();
                     }
                     _ => return Err(Fault::IntroControls),

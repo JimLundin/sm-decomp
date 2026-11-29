@@ -52,7 +52,7 @@ impl Cannon {
                     new_press: pad.pressed.any(button::SHOOT),
                     previous_new_press: self.previous_movie[binding],
                     muzzle: muzzle(body.pose)?,
-                    previous_muzzle: muzzle(actor.carry.0.older_pose)?.aim,
+                    previous_muzzle: muzzle(actor.turns.0.poses.older)?.aim,
                     moving_muzzle: body.pose.action == Action::Running,
                     pending_aim: self.pending.map(heading),
                     centre: w1::SamusCentre(w1::Axes {
