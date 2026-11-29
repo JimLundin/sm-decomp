@@ -40,14 +40,25 @@ with 3,764 of 3,764 comparisons (1,882 cuts each for the random number and the d
 1,957 for a model that changes nothing. No loader cut is in the record; the loader arms are
 constructed.
 
-The four stages map onto the explosion's spec at round/screens-explosion-1015 `139eaa0ab`
-(`SceneStartsDark`): Dark is `Pending` with dark frames left above 0, Setup is `Pending` with
-no dark frames left, Running is `WaitingForMusic` through `Dimming`, and HandedOff is
-`Complete`, after `BeginZebesFlight`. The stage is read as the cut begins. The hand-on values
-on the HandedOff cut are the explosion's State at that cut: `$05B6` (12,738 on 1004, not the
-dispatch's 12,034, because setup counts two frames on 283), Health, capacity, the subtitle
-choice, the palette and OAM it last published, and its destination (`BackToCeres` in the spec is
-game's `CeresStart`).
+The four stages map onto the explosion's spec on main (`SceneStartsDark`, its Stage and Dark
+wait): Dark is `Pending` with dark frames left above 0, Setup is `Pending` with no dark frames
+left, Running is `WaitingForMusic` through `Dimming`, and HandedOff is `Complete`, after
+`BeginZebesFlight`. The stage is read as the cut begins. The dispatch cut begins `Pending` with
+9 dark frames left; the departure's own first cut State marks it, where game's `draws_random`
+reads `DarkFrames::OPENING` with `work_ready`. The two agree on every reachable cut, as the
+dispatch cut begins new work and a stalled dark cut leaves the wait at 9 but clears new work.
+The explosion's #1091 output (whether a cut draws, and its light as the colour effect) leaves
+the stage as it is, so the departure keeps reading the stage.
+
+The hand-on values on the HandedOff cut are game's `explosion::State` at that cut: `$05B6`
+(12,738 on 1004, not the dispatch's 12,034, because setup counts two frames on 283, the count
+screens-explosion G1 leaves to T1), Health, the capacity (`maximum`, Run Progress's, which
+samus-health names as a `WholeEnergy` count), the subtitle choice, the palette and OAM it last
+published, the colour effects' places (`effects`, with `E1B8` running, as screens-explosion's
+gaps hand them to the flight), and its destination (`BackToCeres` in the spec is game's
+`CeresStart`). The explosion's spec says the scheduler carries the destination through both
+scenes: game keeps it beside the station's State from the blackout's route, and this domain
+reads it on the hand-off cut.
 
 Loader cuts. Game's `Input::Loader` clears `work_ready` after every accepted loader cut, and
 accepts `Work::Hold` before the open, after which it refuses the Open. The spec refuses any
@@ -76,5 +87,8 @@ integrator refuses it. A scene cut while Loading is refused in game by the fligh
   unless the load shows it before replacing it.
 - **Energy into progress.** Game keeps the run's held energy apart from Health and copies one
   into the other at the dispatch and at the flight's hand-off. The original has one word
-  (`$09C2`), so the copy is wiring between game's two holders, and the flight's
-  `RestoreFullEnergy` is the behaviour.
+  (`$09C2`), so the copy is wiring between game's two holders (#1088), and the flight's
+  `RestoreFullEnergy`, which Health plays as `EnergyRefilled`, is the behaviour. Her start of
+  play as the load begins is Health's `PlayStarts` at the load's moment. Until the load states
+  that moment, game refuses every loader cut after the open (`Fault::LandingSiteStart`), so
+  replay reaches D-loader-opens' Continue arms only through the vectors.

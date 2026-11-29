@@ -10,16 +10,29 @@ takes each cut, the random numbers the two cinematics draw, the room she left an
 the flight inherits from the station. The [station explosion](screens-explosion.md) and the
 [flight to Zebes](screens-zebes.md) own their own frames, pictures, sounds and hand-offs.
 The Landing Site load owns its work and its own random draws. Health owns the energy the
-flight restores. The game clock and the random sequence own their arithmetic.
+flight restores (`EnergyRefilled`) and her start of play as the load begins (`PlayStarts`).
+The game clock and the random sequence own their arithmetic.
 
 It reads, on each cut: whether the cut finished, the station's stage as the cut begins (in
 its dark opening, in setup, running, or handed off to the flight), whether the flight asked
-for the Landing Site load on the cut, and the loader work offered. On the cut that begins with
-the station handed off it reads what the station hands on: its finished frame count, her
-Health with its capacity, the subtitle choice, the colours and sprites the station last
-published, and the destination. The flight starts with those values; this domain keeps only
-the destination, for the load. It reads the room she left once, from the blackout's dispatch,
-and keeps only its entry door.
+for the Landing Site load on the cut, and the loader work offered. How many frames a finished
+cut finishes is T1's, two on the station's setup cut
+([screens-explosion G1](screens-explosion.gaps.md#g1-the-setup-cuts-two-frames-are-t1s-1049)).
+The station takes one step on that cut, so this domain reads only whether it finished. On the
+cut that begins with the station handed off it reads what the station hands on: the finished
+frame count as the station's cuts left it, her Health ([samus-health](samus-health.md)'s
+State) and her energy capacity, a `WholeEnergy` count, the subtitle choice, the palette and
+sprites the station last published, the colour effects' places with the navigation light
+running in them, and the destination. The flight starts with those values; this domain keeps
+only the destination, for the load. It reads the room she left once, from the blackout's
+dispatch, and keeps only its entry door.
+
+It replaces game's scheduling of the two scenes and the loader in
+`crates/game/src/production/played/departure.rs` (`Run::advance`, `from_station`), and its
+two rules there that the station's gaps name in
+[G3](screens-explosion.gaps.md#g3-the-departures-random-draws-and-entry-door-stay-game-rules-1018):
+`draws_random` becomes `CinematicRandomDraws`, and `preparing` (the entry door cleared as the
+station is prepared) becomes `EntryDoorForgotten`.
 
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
@@ -45,10 +58,10 @@ random number is the random sequence's; this domain says on which cuts it advanc
 - a cut while the station has not handed off → the station takes it [R-dark-243, R-setup-251,
   R-setup-283].
 - the first cut that begins with the station handed off, its destination LandingSite → the
-  flight starts with the values the station hands on that cut: its finished frame count, her
-  Health and capacity, the subtitle choice, its last colours and sprites, and the destination,
-  which this domain keeps. The flight takes that cut as its first [R-flight-1005,
-  D-flight-starts].
+  flight starts with the values the station hands on that cut: the finished frame count, her
+  Health and capacity, the subtitle choice, its last palette and sprites, the colour effects'
+  places, and the destination, which this domain keeps. The flight takes that cut as its first
+  [R-flight-1005, D-flight-starts].
 - the station hands off with the destination BackToCeres → refused: no flight starts, the cut
   draws nothing and nothing changes [D-back-to-ceres-refused].
 - a cut while the flight runs → the flight takes it. The flight asking for the Landing Site load on
