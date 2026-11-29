@@ -137,7 +137,7 @@ impl ClipPlay<'_> {
     /// Spec: `Breathing`. From a `breathe` at `at`: back to step 0 while her energy is at the
     /// threshold or more, else on to the next step.
     fn breath(&self, at: Step) -> Step {
-        if self.inputs.energy >= self.rules.breathing_threshold {
+        if self.inputs.energy.get() >= self.rules.breathing_threshold {
             Step::FIRST
         } else {
             at.next().unwrap_or(at)

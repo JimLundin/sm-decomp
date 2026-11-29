@@ -1,19 +1,36 @@
-//! The hurt colours frames: each one frame of her hurt colours, played through the one update
-//! with her appearance State saved and restored around it. Her row's colours are invented
-//! fixtures, told apart by their red level.
+//! The hurt colours frames and the energy her drawing keeps: each one frame with the parts the
+//! file names, played through the one update with her appearance State saved and restored
+//! around it. Her row's colours are invented fixtures, told apart by their red level.
 
 use enum_map::EnumMap;
 use samus_appearance::{
-    AppearanceState, Figure, Frame, FrameOutputs, GrappleActivity, HurtCount, HurtOpportunity,
-    MoveEvent, PulseColours, Rules, Suit,
+    AppearanceState, Figure, Frame, FrameOutputs, FramePart, GrappleActivity, HurtCount, MoveEvent,
+    PaletteObservations, PaletteOpportunity, PulseColours, RoomColours, Rules, Suit,
 };
 use serde::Deserialize;
-use types::{Action, Aim, Colour, Facing, Gun, Legs, Pose, RowColours, Set, Sprite, Turn};
+use types::{
+    Action, Aim, Colour, Facing, Gun, Legs, Pose, RowColours, Set, Sprite, Turn, WholeEnergy,
+};
 
 use super::{
-    Library, VectorInputs, action, asked, behaviour, frame, named, play, read_file, sounds,
-    untouched,
+    Library, VectorContent, VectorInputs, action, asked, behaviour, frame, named, play, read_file,
+    sounds, untouched, whole_energy,
 };
+
+/// A part of a hurt frame, as the file names it: of the frame's parts, those her hurt colours
+/// run in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum HurtPart {
+    /// Her initialization: the energy her drawing keeps becomes her energy.
+    Initialization,
+    /// Her movement: a push's start.
+    Movement,
+    /// The palette opportunity: the pulse.
+    Palette,
+    /// Her normal drawing: a fall's judgement and the energy her drawing keeps.
+    Drawing,
+}
 
 /// One frame of her hurt colours, as the file's header gives it.
 #[derive(Deserialize)]
@@ -22,6 +39,7 @@ pub struct HurtVector {
     id: String,
     source: String,
     pub(super) entries: Vec<String>,
+    parts: Vec<HurtPart>,
     before: Before,
     energy_fell: bool,
     push_started: bool,
@@ -54,6 +72,29 @@ struct After {
     count: u8,
     row: Fixture,
     sounds: Vec<String>,
+}
+
+/// One frame of the energy her drawing keeps, as the file's header gives it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DrawnEnergyVector {
+    id: String,
+    source: String,
+    pub(super) entries: Vec<String>,
+    parts: Vec<HurtPart>,
+    before: Drawn,
+    energy: u16,
+    #[serde(default)]
+    push_started: bool,
+    after: Drawn,
+}
+
+/// The energy her drawing keeps and the hurt count.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Drawn {
+    drawn_energy: u16,
+    count: u8,
 }
 
 /// An invented row of 16 colours, as the file names it.
@@ -142,28 +183,65 @@ fn figure_after(given: Option<&PoseAfter>) -> Figure {
 /// The pose the frame's inputs are read with, before her figure as the frame ends replaces it.
 const READ_POSE: &str = "Upright Running Right Forward";
 
-/// The frame of `vector`: her hurt colours alone, in the Power suit, after a frame that leaves
-/// her in its figure. Her energy falls by one where the file says it fell.
-fn hurt_frame(vector: &HurtVector) -> Frame {
-    let given = VectorInputs {
-        pose: READ_POSE.to_owned(),
-        items: vector.items.clone(),
-        cinematic: vector.cinematic,
-        ..VectorInputs::default()
-    };
-    let mut frame = frame(&given, Set::default());
-    let figure = figure_after(vector.pose_after.as_ref());
+/// The invented clip her movement plays in these frames, for her figure; no hurt frame
+/// compares her animation, and this clip asks for no sound.
+const MOVING_CLIP: &str = "stand";
+
+/// The palette opportunity's observations in these frames: the Power suit, standard room
+/// colours, no liquid, no colour effect, and the grapple `grapple`.
+fn observations(grapple: GrappleActivity) -> PaletteOpportunity {
+    PaletteOpportunity::Observed(PaletteObservations {
+        suit: Suit::Power,
+        room_colours: RoomColours::Standard,
+        levels: Set::default(),
+        grapple,
+        effects: Set::default(),
+    })
+}
+
+/// The frame of `given` with the hurt `parts` the file names, each once, in `figure` all
+/// frame, a push started where `push_started` says, and the palette opportunity, where it has
+/// one, with the grapple `grapple`.
+fn hurt_frame(
+    id: &str,
+    parts: &[HurtPart],
+    given: &VectorInputs,
+    figure: Figure,
+    push_started: bool,
+    grapple: GrappleActivity,
+) -> Frame {
+    let mut frame = frame(given, Set::default());
     frame.inputs.figure = figure;
     frame.inputs.figure_after = figure;
-    if vector.energy_fell {
-        frame.inputs.previous_energy = frame.inputs.energy.saturating_add(1);
+    frame.inputs.moves[MoveEvent::PushStarted] = push_started;
+    for &part in parts {
+        let once = |had: &mut bool| {
+            assert!(!*had, "{id}: expected {part:?} once");
+            *had = true;
+        };
+        match part {
+            HurtPart::Initialization => once(&mut frame.parts[FramePart::Initialization]),
+            HurtPart::Movement => once(&mut frame.parts[FramePart::Movement]),
+            HurtPart::Drawing => once(&mut frame.parts[FramePart::Drawing]),
+            HurtPart::Palette => {
+                assert_eq!(
+                    frame.palette,
+                    PaletteOpportunity::Absent,
+                    "{id}: expected {part:?} once"
+                );
+                frame.palette = observations(grapple);
+            }
+        }
     }
-    frame.inputs.moves[MoveEvent::PushStarted] = vector.push_started;
-    frame.hurt = HurtOpportunity::Observed {
-        suit: Suit::Power,
-        grapple: vector.grapple.unwrap_or(GrappleActivity::Dormant),
-    };
     frame
+}
+
+/// The content of a hurt frame: the moving clip for `figure`, the paces and the pulse colours.
+fn hurt_content(figure: Figure, library: &Library) -> VectorContent<'_> {
+    VectorContent {
+        clips: vec![(figure, library.clip(MOVING_CLIP))],
+        library,
+    }
 }
 
 /// The fixture her row holds after the frame: the one the frame gave it, or "before" where it
@@ -183,24 +261,61 @@ fn hurt_count(frames: u8) -> HurtCount {
         .unwrap_or_else(|| panic!("expected a hurt count of 0 to 59, found {frames}"))
 }
 
-/// One hurt frame from its count: the count, her row and what the speaker plays as `after` lists
-/// it, the rest of her State as it was, and no other output.
+/// One hurt frame from its count, its parts as the file names them: the count, her row and
+/// what the speaker plays as `after` lists it, the energy her drawing keeps her energy where
+/// the frame has her normal drawing, her kept action, cannon and puff as they were, and no
+/// graphical contact. Her energy is below the energy her drawing keeps by one where the file
+/// says it fell.
 fn run(vector: &HurtVector, library: &Library) {
     let id = &vector.id;
+    let given = VectorInputs {
+        pose: READ_POSE.to_owned(),
+        items: vector.items.clone(),
+        cinematic: vector.cinematic,
+        ..VectorInputs::default()
+    };
+    let energy = whole_energy(given.energy);
+    let kept = if vector.energy_fell {
+        whole_energy(given.energy.saturating_add(1))
+    } else {
+        energy
+    };
     let before = AppearanceState {
         hurt_count: hurt_count(vector.before.count),
+        drawn_energy: kept,
         ..untouched()
     };
-    let frame = hurt_frame(vector);
-    let (after, outputs) = play(before, &frame, &library.without_clips(), &Rules::VANILLA);
+    let figure = figure_after(vector.pose_after.as_ref());
+    let grapple = vector.grapple.unwrap_or(GrappleActivity::Dormant);
+    let frame = hurt_frame(
+        id,
+        &vector.parts,
+        &given,
+        figure,
+        vector.push_started,
+        grapple,
+    );
+    let content = hurt_content(figure, library);
+    let (after, outputs) = play(before, &frame, &content, &Rules::VANILLA);
+    let source = &vector.source;
     assert_eq!(
-        after,
-        AppearanceState {
-            hurt_count: hurt_count(vector.after.count),
-            ..before
-        },
-        "{id} ({}): expected the hurt count `after` gives, the rest of her State as it was",
-        vector.source
+        after.hurt_count,
+        hurt_count(vector.after.count),
+        "{id} ({source}): expected the hurt count `after` gives"
+    );
+    let drawn = if vector.parts.contains(&HurtPart::Drawing) {
+        energy
+    } else {
+        kept
+    };
+    assert_eq!(
+        after.drawn_energy, drawn,
+        "{id}: expected the energy her drawing keeps"
+    );
+    assert_eq!(
+        (after.kept_action, after.cannon, after.dust),
+        (before.kept_action, before.cannon, before.dust),
+        "{id}: expected her kept action, cannon and puff as they were"
     );
     assert_eq!(
         row_after(&outputs, id),
@@ -213,7 +328,59 @@ fn run(vector: &HurtVector, library: &Library) {
         "{id}: expected, in order, what the speaker plays as `after` lists it"
     );
     assert_eq!(outputs.contact, None, "{id}: expected no graphical contact");
-    assert_eq!(outputs.dry_colours, None, "{id}: expected no palette reset");
+}
+
+/// One frame of the energy her drawing keeps, its parts as the file names them: the energy her
+/// drawing keeps and the hurt count as `after` gives them, and at an initialization with
+/// neither her movement nor the palette opportunity, the rest of her State as initialization
+/// gives it.
+fn run_drawn(vector: &DrawnEnergyVector, library: &Library) {
+    let (id, source) = (&vector.id, &vector.source);
+    let given = VectorInputs {
+        pose: READ_POSE.to_owned(),
+        energy: vector.energy,
+        ..VectorInputs::default()
+    };
+    let before = AppearanceState {
+        hurt_count: hurt_count(vector.before.count),
+        drawn_energy: whole_energy(vector.before.drawn_energy),
+        ..untouched()
+    };
+    let figure = super::figure(READ_POSE);
+    let frame = hurt_frame(
+        id,
+        &vector.parts,
+        &given,
+        figure,
+        vector.push_started,
+        GrappleActivity::Dormant,
+    );
+    let content = hurt_content(figure, library);
+    let (after, _) = play(before, &frame, &content, &Rules::VANILLA);
+    let expected = (
+        whole_energy(vector.after.drawn_energy),
+        hurt_count(vector.after.count),
+    );
+    assert_eq!(
+        (after.drawn_energy, after.hurt_count),
+        expected,
+        "{id} ({source}): expected the energy her drawing keeps and the hurt count `after` gives"
+    );
+    let only_initialized = vector.parts.contains(&HurtPart::Initialization)
+        && !vector.parts.contains(&HurtPart::Movement)
+        && !vector.parts.contains(&HurtPart::Palette);
+    if only_initialized {
+        let (drawn_energy, hurt_count) = expected;
+        assert_eq!(
+            after,
+            AppearanceState {
+                drawn_energy,
+                hurt_count,
+                ..AppearanceState::initialized(whole_energy(vector.energy))
+            },
+            "{id}: expected the rest of her State as initialization gives it"
+        );
+    }
 }
 
 #[test]
@@ -237,12 +404,51 @@ fn every_hurt_colours_frame_passes() {
     println!("{} hurt colours frames passed", file.hurt_colours.len());
 }
 
+#[test]
+#[expect(
+    clippy::print_stdout,
+    reason = "report the number of supplied frames of the energy her drawing keeps"
+)]
+fn every_drawn_energy_frame_passes() {
+    let (file, library) = read_file();
+    assert!(
+        !file.drawn_energy.is_empty(),
+        "expected frames of the energy her drawing keeps in the file"
+    );
+    for vector in &file.drawn_energy {
+        assert_ne!(vector.source, "", "{}: expected a source", vector.id);
+        for entry in &vector.entries {
+            behaviour(entry);
+        }
+        run_drawn(vector, &library);
+    }
+    println!("{} drawn energy frames passed", file.drawn_energy.len());
+}
+
+/// The energy her drawing keeps saves as its number and restores only within 0 to 32767.
+#[test]
+fn the_drawn_energy_restores_only_in_range() {
+    let state = AppearanceState::initialized(WholeEnergy::MAX);
+    let text = toml::to_string(&state).expect("expected the State to save");
+    assert!(
+        text.contains("drawn_energy = 32767"),
+        "expected the energy her drawing keeps saved: {text}"
+    );
+    assert!(
+        toml::from_str::<AppearanceState>(
+            &text.replace("drawn_energy = 32767", "drawn_energy = 32768")
+        )
+        .is_err(),
+        "expected an energy of 32768 refused"
+    );
+}
+
 /// The hurt count saves as its number and restores only within 0 to 59.
 #[test]
 fn the_hurt_count_restores_only_in_range() {
     let state = AppearanceState {
         hurt_count: hurt_count(HurtCount::MOST),
-        ..AppearanceState::INITIAL
+        ..AppearanceState::initialized(WholeEnergy::ZERO)
     };
     let text = toml::to_string(&state).expect("expected the State to save");
     assert!(

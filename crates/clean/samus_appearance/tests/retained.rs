@@ -7,14 +7,15 @@ use enum_map::EnumMap;
 use samus_appearance::{
     Activity, Animation, AppearanceContent, AppearanceState, CannonDelay, Charge,
     ChargeGlowPosition, Clip, ColourSequences, Control, ControlEligibility, Dash, Figure, Frame,
-    FrameOutputs, FramePart, Frames, GrappleActivity, Hold, HurtCount, HurtOpportunity, Inputs,
-    Instruction, ItemControlAnswer, ItemControls, Laps, LapsLeft, Liquid, MoveEvent, Pace, Paces,
-    PaletteOpportunity, Playhead, PulseColours, Rules, SelectedItem, ShownFrames, Sound,
-    SoundQueue, SoundsWaiting, Step, Suit, VisorDelay, VisorStep, update,
+    FrameOutputs, FramePart, Frames, GrappleActivity, Hold, HurtCount, Inputs, Instruction,
+    ItemControlAnswer, ItemControls, Laps, LapsLeft, Liquid, MoveEvent, Pace, Paces,
+    PaletteObservations, PaletteOpportunity, Playhead, PulseColours, RoomColours, Rules,
+    SelectedItem, ShownFrames, Sound, SoundQueue, SoundsWaiting, Step, Suit, VisorDelay, VisorStep,
+    update,
 };
 use types::{
     Action, Aim, Body, BoostStage, Colour, Facing, Gun, Item, Legs, Pose, QueueAllowance,
-    RowColours, Set, Sprite, ZERO, set_of,
+    RowColours, Set, Sprite, WholeEnergy, ZERO, set_of,
 };
 
 /// Her figure upright, facing right, unaimed, doing `action`.
@@ -96,6 +97,11 @@ const COLOURS: ColourSequences = ColourSequences {
     charge_glow_position: ChargeGlowPosition::new(2),
 };
 
+/// Her energy in these frames, which her drawing keeps: 99.
+fn energy() -> WholeEnergy {
+    WholeEnergy::new(99).expect("expected an energy of 99 in range")
+}
+
 /// Her appearance State with `animation`, a kept spin, her cannon waiting a frame, some
 /// colours and a hurt pulse under way.
 fn appearance(animation: Animation) -> AppearanceState {
@@ -105,6 +111,7 @@ fn appearance(animation: Animation) -> AppearanceState {
         cannon: CannonDelay::new(1).expect("expected a delay of 1 in range"),
         colours: COLOURS,
         hurt_count: HurtCount::new(17).expect("expected a hurt count of 17 in range"),
+        drawn_energy: energy(),
         dust: None,
     }
 }
@@ -120,8 +127,7 @@ fn inputs(figure: Figure, figure_after: Figure) -> Inputs {
         run_held: false,
         heading_down: false,
         vertical_speed: ZERO,
-        energy: 99,
-        previous_energy: 99,
+        energy: energy(),
         items: Set::default(),
         liquid: Liquid::NONE,
         sounds_waiting: SoundsWaiting::new(0).expect("expected 0 sounds waiting in range"),
@@ -131,15 +137,13 @@ fn inputs(figure: Figure, figure_after: Figure) -> Inputs {
     }
 }
 
-/// A frame of `inputs` with `parts`, with no item controls, no palette opportunity and no
-/// hurt colours.
+/// A frame of `inputs` with `parts`, with no item controls and no palette opportunity.
 fn frame<const N: usize>(inputs: Inputs, parts: [FramePart; N]) -> Frame {
     Frame {
         inputs,
         parts: set_of(parts),
         item_controls: ItemControls::Skipped,
         palette: PaletteOpportunity::Absent,
-        hurt: HurtOpportunity::Absent,
     }
 }
 
@@ -415,8 +419,8 @@ fn a_frame_plays_on_from_her_initialization() {
     let (after, outputs) = play(before, &frame);
     assert_eq!(
         after,
-        AppearanceState::INITIAL,
-        "expected her whole State at initialization"
+        AppearanceState::initialized(energy()),
+        "expected her whole State at initialization, keeping her energy"
     );
     assert_eq!(asked(&outputs), [], "expected no spin's end");
     assert!(
@@ -537,10 +541,13 @@ fn the_frames_sounds_come_in_the_frames_order() {
 /// her hurt colours pulse in the same frames, after her movement's sounds.
 #[test]
 fn the_pushs_poses_start_their_clips_as_any_pose_does() {
-    let hurt = HurtOpportunity::Observed {
+    let palette = PaletteOpportunity::Observed(PaletteObservations {
         suit: Suit::Power,
+        room_colours: RoomColours::Standard,
+        levels: Set::default(),
         grapple: GrappleActivity::Dormant,
-    };
+        effects: Set::default(),
+    });
     let (running, recoiling, leaping) = (
         upright(Action::Running),
         upright(Action::Recoiling),
@@ -553,7 +560,7 @@ fn the_pushs_poses_start_their_clips_as_any_pose_does() {
         ..appearance(on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster))
     };
     let first = Frame {
-        hurt,
+        palette,
         ..frame(pushed, [FramePart::Movement])
     };
     let (after, outputs) = play(before, &first);
@@ -573,7 +580,7 @@ fn the_pushs_poses_start_their_clips_as_any_pose_does() {
         "expected the stride's sound alone"
     );
     let second = Frame {
-        hurt,
+        palette,
         ..frame(inputs(recoiling, leaping), [FramePart::Movement])
     };
     let (after, outputs) = play(after, &second);

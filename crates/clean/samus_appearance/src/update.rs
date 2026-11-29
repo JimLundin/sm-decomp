@@ -5,8 +5,8 @@ use enum_map::Enum;
 use types::{RowColours, Set};
 
 use crate::cannon::ItemControls;
-use crate::colours::{DryColourOutcome, PaletteOpportunity, ordinary_dry_colours};
-use crate::hurt::{HurtOpportunity, hurt_colours};
+use crate::colours::{DryColourOutcome, HurtCount, PaletteOpportunity, ordinary_dry_colours};
+use crate::hurt::{Pulse, drawn, pulse, pushed};
 use crate::inputs::{AppearanceContent, Inputs, MissingClip, MoveEvent, clip_of};
 use crate::moves::{fast_fall, recoil_restart, rising_hold, standing_restart, wall_jump_ready};
 use crate::play::ClipPlay;
@@ -23,21 +23,23 @@ use crate::state::{Animation, AppearanceState};
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Enum)]
 pub enum FramePart {
     /// Her initialization, first in its frame: it sets her whole appearance State to
-    /// [`AppearanceState::INITIAL`], whatever State the frame starts with, and the frame's other
-    /// parts play on from it (`CannonReadinessReset`). The game's frame of her initialization
-    /// has none of her other parts.
+    /// [`AppearanceState::initialized`] with her energy as the frame leaves Health, whatever
+    /// State the frame starts with, and the frame's other parts play on from it
+    /// (`CannonReadinessReset`, `HurtColours`). The game's frame of her initialization has none
+    /// of her other parts.
     Initialization,
     /// The preparation of her work, before her movement (`SpinEnds`). A frame whose work is
     /// locked is still prepared; a paused frame, or a passage's frame that bypasses her work,
     /// goes unprepared.
     Preparation,
     /// Her movement: samus-movement's step, her stride in it, and the animation update on its
-    /// results (every animation entry, `FootContact`, `SpinStarts`). A frozen frame, at a
-    /// passage's door or while paused, has none.
+    /// results (every animation entry, `FootContact`, `SpinStarts`, and a push's start for
+    /// `HurtColours`). A frozen frame, at a passage's door or while paused, has none.
     Movement,
     /// Her first entry into a passage, before the passage holds its sounds (`AtTheDoor`).
     PassageEntry,
-    /// Normal drawing, the frame's last (`SpinEnds`).
+    /// Normal drawing, the frame's last, after Health (`SpinEnds`; `HurtColours`: a fall's
+    /// judgement, then the energy her drawing keeps).
     Drawing,
 }
 
@@ -51,10 +53,9 @@ pub struct Frame {
     pub parts: Set<FramePart>,
     /// Her item controls, with their answer when they run (`CannonItemDelay`).
     pub item_controls: ItemControls,
-    /// The palette opportunity, with its own observations, or none (`OrdinaryDryColours`).
+    /// The palette opportunity, with its own observations, or none (`OrdinaryDryColours`, and
+    /// the pulse of `HurtColours`).
     pub palette: PaletteOpportunity,
-    /// Her hurt colours, after Health, with their observations, or none (`HurtColours`).
-    pub hurt: HurtOpportunity,
 }
 
 /// What the frame tells, as the whole frame leaves it, beside the appearance State it leaves.
@@ -87,16 +88,17 @@ pub struct FrameOutputs {
 /// `SpinEnds`, `OrdinaryDryColours`, `HurtColours`, and the animation's entries in their order:
 ///
 /// 1. Her initialization, first in its frame, sets her whole appearance State as
-///    [`AppearanceState::INITIAL`] gives it, whatever the frame starts with; the rest of the
-///    frame plays on from it.
+///    [`AppearanceState::initialized`] gives it from her energy, whatever the frame starts
+///    with; the rest of the frame plays on from it.
 /// 2. Her item controls set the cannon's delay, before her gun's picture reads it.
 /// 3. The preparation of her work keeps the action of her pose as the frame starts.
 /// 4. Her movement: her stride; her clip plays; the spin start of the pose she takes; that
-///    pose's clip starts.
-/// 5. The palette opportunity readies her colour sequences, reading the hurt count as the frame
-///    starts.
-/// 6. After Health, her hurt colours: the pulse, and the hurt count.
-/// 7. A first passage entry quiets her, then normal drawing ends a kept spin's sound.
+///    pose's clip starts; a push's start sets the hurt count.
+/// 5. The palette opportunity readies her colour sequences, reading the hurt count as it finds
+///    it, then pulses her colours by that count and moves it on.
+/// 6. A first passage entry quiets her.
+/// 7. Normal drawing, after Health, ends a kept spin's sound, judges a fall in her energy
+///    against the energy her drawing keeps, and keeps her energy.
 ///
 /// # Errors
 ///
@@ -110,7 +112,7 @@ pub fn update(
 ) -> Result<(AppearanceState, FrameOutputs), MissingClip> {
     let (inputs, parts) = (&frame.inputs, &frame.parts);
     let state = if parts[FramePart::Initialization] {
-        AppearanceState::INITIAL
+        AppearanceState::initialized(inputs.energy)
     } else {
         state
     };
@@ -121,32 +123,33 @@ pub fn update(
         state.kept_action
     };
     let mut sounds = Vec::new();
-    let (animation, contact) = if parts[FramePart::Movement] {
-        move_her(state.animation, inputs, content, rules, &mut sounds)?
+    let (animation, contact, hurt_count) = if parts[FramePart::Movement] {
+        let (animation, contact) = move_her(state.animation, inputs, content, rules, &mut sounds)?;
+        (animation, contact, pushed(state.hurt_count, inputs))
     } else {
-        (state.animation, None)
+        (state.animation, None, state.hurt_count)
     };
     let (colours, dry_colours) =
-        ordinary_dry_colours(state.colours, frame.palette, inputs, state.hurt_count);
-    let (hurt_count, her_colours, hurt_sound) = hurt_colours(
-        state.hurt_count,
-        frame.hurt,
-        inputs,
-        content.pulse_colours(),
-    );
+        ordinary_dry_colours(state.colours, frame.palette, inputs, hurt_count);
+    let (hurt_count, her_colours, hurt_sound) =
+        palette_pulse(hurt_count, frame.palette, inputs, content);
     sounds.extend(hurt_sound);
     if parts[FramePart::PassageEntry] {
         sounds.extend(at_the_door(inputs));
     }
-    if parts[FramePart::Drawing] {
+    let (hurt_count, drawn_energy) = if parts[FramePart::Drawing] {
         sounds.extend(spin_end(kept_action, inputs));
-    }
+        drawn(hurt_count, state.drawn_energy, inputs.energy)
+    } else {
+        (hurt_count, state.drawn_energy)
+    };
     let after = AppearanceState {
         animation,
         kept_action,
         cannon,
         colours,
         hurt_count,
+        drawn_energy,
         ..state
     };
     let outputs = FrameOutputs {
@@ -157,6 +160,24 @@ pub fn update(
         sounds: sounds.into_iter().map(Sound::offer).collect(),
     };
     Ok((after, outputs))
+}
+
+/// Spec: `HurtColours`. The pulse at the frame's palette opportunity, from `count` as the
+/// opportunity finds it. A frame without the opportunity holds the count and her colours, as
+/// does an opportunity with a fact it can't read (`OrdinaryDryColours`' unrecognized), which
+/// leaves the frame outside what the rules decide.
+fn palette_pulse(
+    count: HurtCount,
+    opportunity: PaletteOpportunity,
+    inputs: &Inputs,
+    content: &impl AppearanceContent,
+) -> Pulse {
+    match opportunity {
+        PaletteOpportunity::Observed(observed) => {
+            pulse(count, &observed, inputs, content.pulse_colours())
+        }
+        PaletteOpportunity::Absent | PaletteOpportunity::Unreadable => (count, None, None),
+    }
 }
 
 /// Her movement's part of the frame, in its order, from `at_start`, her animation as the frame

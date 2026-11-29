@@ -1,8 +1,9 @@
-//! Runs her clip at a forced recoil and at the elevator's reach, and the dash her clip reads.
+//! Runs her clip at a forced recoil, at the elevator's reach and at the intro's standing
+//! placements, and the dash her clip reads.
 
 use samus_appearance::{
     AppearanceState, Clip, Control, Dash, DashReport, ElevatorReach, FramePart, Frames,
-    Instruction, MoveEvent, Playhead, Rules, Sound, StandingClip, Step,
+    Instruction, MoveEvent, Playhead, Rules, Sound, StandingClip, StandingPlacement, Step,
 };
 use serde::Deserialize;
 use types::{Side, set_of};
@@ -210,6 +211,106 @@ fn elevator_reach_vectors() {
     println!(
         "{} elevator reach vectors passed",
         file.elevator_reach.len()
+    );
+}
+
+/// A placement as the file names it: a room start, the handoff, or none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Placement {
+    RoomStart,
+    Handoff,
+    None,
+}
+
+/// One placement standing her facing left in the intro, as the file's header gives it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlacementVector {
+    id: String,
+    source: String,
+    pub(super) entries: Vec<String>,
+    placement: Placement,
+    placed: Option<String>,
+    figure: String,
+    remembered: String,
+    before: Playing,
+    hold: u8,
+    #[serde(default)]
+    start_slowdown: u8,
+    after: Playing,
+}
+
+impl PlacementVector {
+    /// The placement the vector gives: none for "None", else its placed figure, her last
+    /// remembered pose and the start slowdown. Room starts and the handoff place alike.
+    fn placement(&self) -> Option<StandingPlacement> {
+        let placed = self.placed.as_deref();
+        match self.placement {
+            Placement::None => {
+                assert_eq!(placed, None, "{}: expected no placed pose", self.id);
+                None
+            }
+            Placement::RoomStart | Placement::Handoff => Some(StandingPlacement {
+                figure: figure(
+                    placed.unwrap_or_else(|| panic!("{}: expected a placed pose", self.id)),
+                ),
+                remembered: figure(&self.remembered).pose,
+                start_slowdown: slowdown(self.start_slowdown),
+            }),
+        }
+    }
+
+    /// Answers the placement from her State with her clip on `before`: her clip on `after`, the
+    /// rest of her State as it was, and the figure she is drawn in the placed one, or hers
+    /// where there is no placement.
+    fn run(&self, library: &Library) {
+        let placement = self.placement();
+        let standing = held_clip(self.hold);
+        let clips = placement
+            .map(|placement| (placement.figure, &standing))
+            .into_iter()
+            .collect();
+        let content = VectorContent { clips, library };
+        let before = untouched().with_playhead(self.before.playhead());
+        let mut state = before;
+        let was = figure(&self.figure);
+        let drawn = state
+            .place_standing(placement, was, &content)
+            .expect("expected the placed pose's clip");
+        let (id, source) = (&self.id, &self.source);
+        assert_eq!(
+            drawn,
+            placement.map_or(was, |placement| placement.figure),
+            "{id} ({source}): her figure"
+        );
+        assert_eq!(
+            state,
+            before.with_playhead(self.after.playhead()),
+            "{id} ({source}): her State"
+        );
+    }
+}
+
+#[test]
+#[expect(
+    clippy::print_stdout,
+    reason = "report the number of supplied intro placement vectors executed"
+)]
+fn intro_placement_vectors() {
+    let (file, library) = read_file();
+    assert!(
+        !file.intro_placement.is_empty(),
+        "expected intro placements in the file"
+    );
+    for vector in &file.intro_placement {
+        for entry in &vector.entries {
+            behaviour(entry);
+        }
+        vector.run(&library);
+    }
+    println!(
+        "{} intro placement vectors passed",
+        file.intro_placement.len()
     );
 }
 

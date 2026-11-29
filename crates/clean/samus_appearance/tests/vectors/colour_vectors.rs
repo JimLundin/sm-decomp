@@ -13,7 +13,7 @@ use samus_appearance::{
 use serde::{Deserialize, Serialize};
 use types::{Action, Colour, PALETTE_SLOTS, Palette, Palettes, Set};
 
-use super::{Library, VectorInputs, animation, behaviour, frame, named, read_file};
+use super::{Library, VectorInputs, animation, behaviour, frame, initialized, named, read_file};
 
 /// The levels of each colour channel, 0 to 31: the invented fixtures' slot pattern.
 const LEVELS: u16 = 32;
@@ -284,6 +284,7 @@ fn start(vectors: &ColourVectors, history: &History, hurt: HurtCount) -> Kept {
             cannon: CannonDelay::INITIAL,
             colours: history.before.into(),
             hurt_count: hurt,
+            drawn_energy: initialized().drawn_energy,
             dust: None,
         },
         palettes: Palettes {
@@ -332,6 +333,19 @@ fn applications(outputs: &FrameOutputs) -> usize {
         Some(Ok(DryColourReset::Applied)) => 1,
         Some(Ok(DryColourReset::Refused) | Err(Unrecognized)) | None => 0,
     }
+}
+
+/// `kept` with her hurt count as the palette opportunity's pulse leaves it (`HurtColours`): a
+/// count mid-pulse, past the counts that change her colours or ask for a sound, goes up by 1,
+/// whatever the reset does; no pulse stays none.
+fn pulsed(kept: &Kept) -> Kept {
+    let count = kept.appearance.hurt_count;
+    let mut after = kept.clone();
+    if count.frames() == PULSING {
+        after.appearance.hurt_count =
+            HurtCount::new(PULSING + 1).expect("expected a hurt count in range");
+    }
+    after
 }
 
 /// The frame asks for nothing and leaves her animation and cannon as they were.
@@ -454,8 +468,9 @@ fn every_refusal_boundary_leaves_everything() {
                 "{case}: expected the applications `applications` gives"
             );
             assert_eq!(
-                after, before,
-                "{case}: expected the State and both banks as they were"
+                after,
+                pulsed(&before),
+                "{case}: expected the State and both banks as they were, but for the pulse"
             );
             check_quiet(&before, &after, &outputs, &case);
             cases = cases.saturating_add(1);

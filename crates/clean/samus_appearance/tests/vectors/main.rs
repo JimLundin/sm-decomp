@@ -21,21 +21,24 @@ use enum_map::EnumMap;
 use samus_appearance::{
     Activity, Ahead, Animation, AppearanceContent, AppearanceState, BehaviourId, Branch,
     CannonDelay, Charge, ChargeGlowPosition, Clip, ColourSequences, Control, Dash, Figure, Frame,
-    FrameOutputs, FramePart, Frames, Hold, HurtCount, HurtOpportunity, Inputs, Instruction,
-    ItemControls, Laps, LapsLeft, Liquid, MissingClip, MoveEvent, Pace, Paces, PaletteOpportunity,
-    Playhead, PulseColours, Rules, ShownFrames, Slowdown, Sound, SoundsWaiting, Step, VisorDelay,
-    VisorStep, catalogue, update,
+    FrameOutputs, FramePart, Frames, Hold, HurtCount, Inputs, Instruction, ItemControls, Laps,
+    LapsLeft, Liquid, MissingClip, MoveEvent, Pace, Paces, PaletteOpportunity, Playhead,
+    PulseColours, Rules, ShownFrames, Slowdown, Sound, SoundsWaiting, Step, VisorDelay, VisorStep,
+    catalogue, update,
 };
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use types::{Action, BoostStage, Checked, ClipEnd, Fixed, Gun, Item, Legs, Set, Sprite, Switch};
+use types::{
+    Action, BoostStage, Checked, ClipEnd, Fixed, Gun, Item, Legs, Set, Sprite, Switch, WholeEnergy,
+};
 use types::{fixed, set_of};
 
 /// The vector file: her State at initialization, the paces, the clips by name, the animation
 /// vectors, the sound opportunities, the combined frames, the cannon histories, the palette
-/// histories, the hurt colours frames, the body drawing opportunities, the ordinary body
+/// histories, the hurt colours frames, the energy her drawing keeps, the body drawing
+/// opportunities, the ordinary body
 /// pictures, the push and passage draws, the recoil and reach frames, the dash reports, and
-/// what her moves bring the dust and the atmosphere.
+/// what her moves bring the dust and the atmosphere, and the intro's standing placements.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
@@ -48,6 +51,7 @@ struct VectorFile {
     cannon_readiness: Vec<cannon_vectors::CannonHistory>,
     ordinary_dry_colours: colour_vectors::ColourVectors,
     hurt_colours: Vec<hurt_vectors::HurtVector>,
+    drawn_energy: Vec<hurt_vectors::DrawnEnergyVector>,
     elevator_body: Vec<elevator_vectors::ElevatorVector>,
     protection_flicker: Vec<flicker_vectors::FlickerVector>,
     wall_jump_dust: Vec<dust_vectors::DustVector>,
@@ -59,9 +63,11 @@ struct VectorFile {
     dash_from_moves: Vec<reach_vectors::DashVector>,
     dust_arrival: Vec<touchdown_vectors::ArrivalVector>,
     touchdown_atmosphere: Vec<touchdown_vectors::AtmosphereVector>,
+    intro_placement: Vec<reach_vectors::PlacementVector>,
 }
 
-/// Her appearance State as initialization leaves it, quantity by quantity.
+/// Her appearance State as initialization leaves it, quantity by quantity, but for the energy
+/// her drawing keeps, which is her energy as she is initialized.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Initialization {
@@ -74,6 +80,15 @@ struct Initialization {
     visor_delay: u8,
     visor_step: u8,
     charge_glow_position: u8,
+    hurt_count: u8,
+    dust: DustAtInitialization,
+}
+
+/// Her wall-jump puff as the file writes it at initialization: none.
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum DustAtInitialization {
+    None,
 }
 
 #[derive(Deserialize)]
@@ -553,14 +568,27 @@ const UNTOUCHED_COLOURS: ColourSequences = ColourSequences {
     charge_glow_position: ChargeGlowPosition::new(4),
 };
 
+/// A whole-energy count the file gives: 0 to 32767; any other fails the test.
+fn whole_energy(count: u16) -> WholeEnergy {
+    WholeEnergy::new(count)
+        .unwrap_or_else(|| panic!("expected an energy of 0 to 32767, found {count}"))
+}
+
+/// Her State at initialization with the header's default energy, which is the energy her
+/// drawing keeps.
+fn initialized() -> AppearanceState {
+    AppearanceState::initialized(whole_energy(DEFAULT_ENERGY))
+}
+
 /// The State an animation vector or a sound opportunity starts from besides what it names:
 /// a cannon delay and colours apart from initialization's, which a frame without item
-/// controls, initialization or a palette opportunity leaves alone.
+/// controls, initialization or a palette opportunity leaves alone, and the energy her drawing
+/// keeps at the header's default energy, so that a drawing at that energy sees no fall.
 fn untouched() -> AppearanceState {
     AppearanceState {
         cannon: untouched_cannon(),
         colours: UNTOUCHED_COLOURS,
-        ..AppearanceState::INITIAL
+        ..initialized()
     }
 }
 
@@ -597,8 +625,7 @@ fn after_state(given: &After, before: AppearanceState) -> AppearanceState {
 }
 
 /// The frame of `given`, with the parts in `parts`, and its preparation if `given` says its
-/// work is prepared. Her item controls don't run, and it has no palette opportunity and no
-/// hurt colours.
+/// work is prepared. Her item controls don't run, and it has no palette opportunity.
 fn frame(given: &VectorInputs, mut parts: Set<FramePart>) -> Frame {
     parts[FramePart::Preparation] |= given.prepared;
     Frame {
@@ -606,7 +633,6 @@ fn frame(given: &VectorInputs, mut parts: Set<FramePart>) -> Frame {
         parts,
         item_controls: ItemControls::Skipped,
         palette: PaletteOpportunity::Absent,
-        hurt: HurtOpportunity::Absent,
     }
 }
 
@@ -734,9 +760,7 @@ fn inputs(given: &VectorInputs) -> Inputs {
         run_held: given.run_held,
         heading_down: given.heading_down,
         vertical_speed: vertical_speed(&given.vertical_speed),
-        energy: given.energy,
-        // No frame of these tables has her energy fall: the hurt frames give that themselves.
-        previous_energy: given.energy,
+        energy: whole_energy(given.energy),
         items,
         liquid: Liquid {
             step_slowdown: slowdown(given.step_slowdown),
@@ -915,7 +939,7 @@ fn a_figure_with_no_clip_is_given_back() {
     };
     let frame = frame(&given, set_of([FramePart::Movement]));
     let none = library.without_clips();
-    let state = AppearanceState::INITIAL;
+    let state = initialized();
     assert_eq!(
         update(state, &frame, &none, &Rules::VANILLA),
         Err(MissingClip(frame.inputs.figure)),
@@ -1046,12 +1070,14 @@ fn work_frame(work: &AppearanceWork) -> Frame {
 }
 
 /// Plays one combined frame in the one update. Its `before` holds initialization's cannon
-/// delay and colour sequences where it names none.
+/// delay and colour sequences where it names none, and the energy her drawing keeps at the
+/// frame's energy.
 fn run_work(work: &AppearanceWork, library: &Library) {
     let id = &work.id;
     let frame = work_frame(work);
     let content = moving_content(id, &work.inputs, library);
-    let before = before_state(&work.before, AppearanceState::INITIAL);
+    let unnamed = AppearanceState::initialized(whole_energy(work.inputs.energy));
+    let before = before_state(&work.before, unnamed);
     let (after, outputs) = play(before, &frame, &content, &Rules::VANILLA);
     assert!(
         work.after.sounds.is_empty(),
@@ -1076,36 +1102,41 @@ fn run_work(work: &AppearanceWork, library: &Library) {
     check_contact(&outputs, &frame, before.animation, id);
 }
 
-/// The file's initialization table is the State the crate gives her at initialization, and
-/// it saves and restores as it is. The table names no hurt count: initialization leaves no
-/// pulse under way.
+/// The file's initialization table is the State the crate makes for her at initialization,
+/// whatever her energy, with the energy her drawing keeps her energy then; it saves and restores
+/// as it is.
 #[test]
 fn her_state_at_initialization_is_the_files() {
     let (file, _) = read_file();
     let given = &file.initialization;
-    let expected = AppearanceState {
-        animation: animation(given.step, given.left, given.stage, given.laps),
-        kept_action: action(&given.kept),
-        cannon: CannonDelay::new(given.cannon_delay)
-            .expect("expected a cannon delay of 0 to 2 frames"),
-        colours: ColourSequences {
-            visor_delay: VisorDelay::new(given.visor_delay),
-            visor_step: VisorStep::new(given.visor_step),
-            charge_glow_position: ChargeGlowPosition::new(given.charge_glow_position),
-        },
-        hurt_count: HurtCount::NONE,
-        dust: None,
-    };
-    assert_eq!(
-        AppearanceState::INITIAL,
-        expected,
-        "expected the file's [initialization]"
-    );
-    assert_eq!(
-        kept(AppearanceState::INITIAL),
-        expected,
-        "expected the State at initialization to restore as saved"
-    );
+    let DustAtInitialization::None = given.dust;
+    for energy in [
+        WholeEnergy::ZERO,
+        whole_energy(DEFAULT_ENERGY),
+        WholeEnergy::MAX,
+    ] {
+        let expected = AppearanceState {
+            animation: animation(given.step, given.left, given.stage, given.laps),
+            kept_action: action(&given.kept),
+            cannon: CannonDelay::new(given.cannon_delay)
+                .expect("expected a cannon delay of 0 to 2 frames"),
+            colours: ColourSequences {
+                visor_delay: VisorDelay::new(given.visor_delay),
+                visor_step: VisorStep::new(given.visor_step),
+                charge_glow_position: ChargeGlowPosition::new(given.charge_glow_position),
+            },
+            hurt_count: HurtCount::new(given.hurt_count).expect("expected a hurt count of 0 to 59"),
+            drawn_energy: energy,
+            dust: None,
+        };
+        let state = AppearanceState::initialized(energy);
+        assert_eq!(state, expected, "expected the file's [initialization]");
+        assert_eq!(
+            kept(state),
+            expected,
+            "expected the State at initialization to restore as saved"
+        );
+    }
 }
 
 #[test]
@@ -1139,6 +1170,7 @@ fn every_behaviour_checked_by_vectors_has_one() {
                 .flat_map(|history| &history.entries),
         )
         .chain(file.hurt_colours.iter().flat_map(|frame| &frame.entries))
+        .chain(file.drawn_energy.iter().flat_map(|frame| &frame.entries))
         .chain(file.elevator_body.iter().flat_map(|body| &body.entries))
         .chain(
             file.protection_flicker
@@ -1157,6 +1189,11 @@ fn every_behaviour_checked_by_vectors_has_one() {
             file.touchdown_atmosphere
                 .iter()
                 .flat_map(|touchdown| &touchdown.entries),
+        )
+        .chain(
+            file.intro_placement
+                .iter()
+                .flat_map(|placement| &placement.entries),
         )
         .map(|entry| behaviour(entry))
         .chain(file.ordinary_dry_colours.entries().map(behaviour))

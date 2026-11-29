@@ -1,5 +1,6 @@
-//! The elevator's reach: it stands her still facing its side, after her own frame and before
-//! her drawing.
+//! Standing her still from outside her own pose choice: the elevator's reach, after her own
+//! frame and before her drawing, and the one place that starts her standing clip or keeps it,
+//! which a placement in the intro shares.
 
 use types::{Action, Aim, Body, Facing, Gun, Legs, Pose, Side, Sprite};
 
@@ -7,16 +8,17 @@ use crate::clip::{Slowdown, Step};
 use crate::inputs::{AppearanceContent, Figure, MissingClip, clip_of};
 use crate::state::{AppearanceState, Playhead};
 
-/// Spec: `ElevatorReachStance`. What the reach does to her standing clip.
+/// Spec: `ElevatorReachStance`, `PlacedStandingLeft`. What standing her still does to her
+/// standing clip: the reach and a placement make the same choice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StandingClip {
-    /// It starts her standing clip, slowed by the start slowdown the liquids work out for the
-    /// standing pose.
+    /// It starts her standing clip: on step 0, with its step-0 hold plus the start slowdown the
+    /// liquids work out for the standing pose as the time left, not run down by the event.
     Starts {
         /// The start slowdown for the standing pose.
         start_slowdown: Slowdown,
     },
-    /// It keeps her standing clip as it was.
+    /// It keeps her clip as it was: her step and the time left stay as they are.
     Keeps,
 }
 
@@ -53,12 +55,30 @@ impl ElevatorReach {
 }
 
 impl AppearanceState {
+    /// Spec: `ElevatorReachStance`, `PlacedStandingLeft`. Stands her in `standing`, her clip
+    /// started or kept as `clip` says.
+    ///
+    /// # Errors
+    ///
+    /// `MissingClip` with `standing`, where `clip` starts it and `content` holds no clip for it;
+    /// the State is then left as it was.
+    pub(crate) fn stand(
+        &mut self,
+        standing: Figure,
+        clip: StandingClip,
+        content: &impl AppearanceContent,
+    ) -> Result<Figure, MissingClip> {
+        if let StandingClip::Starts { start_slowdown } = clip {
+            let hold = clip_of(content, standing)?.hold(Step::FIRST);
+            self.animation.playhead = Playhead::on(Step::FIRST, hold, &[start_slowdown]);
+        }
+        Ok(standing)
+    }
+
     /// Spec: `ElevatorReachStance`. After her own frame and before her drawing, a reach stands
-    /// her as [`ElevatorReach::figure`] gives; one that starts her standing clip puts it on step
-    /// 0 with its step-0 hold plus the start slowdown as the time left, not run down this
-    /// frame, and one that keeps it leaves her step and time left as they are. No reach changes
-    /// nothing. Gives the figure she is drawn in: the reach's, else `figure`, the one her frame
-    /// left her in.
+    /// her as [`ElevatorReach::figure`] gives, her standing clip started or kept as the reach
+    /// says. No reach changes nothing. Gives the figure she is drawn in: the reach's, else
+    /// `figure`, the one her frame left her in.
     ///
     /// # Errors
     ///
@@ -70,15 +90,8 @@ impl AppearanceState {
         figure: Figure,
         content: &impl AppearanceContent,
     ) -> Result<Figure, MissingClip> {
-        let Some(reach) = reach else {
-            return Ok(figure);
-        };
-        let standing = reach.figure();
-        if let StandingClip::Starts { start_slowdown } = reach.clip {
-            let clip = clip_of(content, standing)?;
-            self.animation.playhead =
-                Playhead::on(Step::FIRST, clip.hold(Step::FIRST), &[start_slowdown]);
-        }
-        Ok(standing)
+        reach.map_or(Ok(figure), |reach| {
+            self.stand(reach.figure(), reach.clip, content)
+        })
     }
 }
