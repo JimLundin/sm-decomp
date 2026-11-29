@@ -12,8 +12,9 @@ mod vectors {
     };
     use serde::Deserialize;
     use types::ceres_blackout::FinishedPasses;
+    use types::colour_effects::ColourEffectRef;
     use types::colour_effects::{ColourEffectsState, Place, RunningEffect};
-    use types::zebes::{ColourEffectRef, SubtitleChoice};
+    use types::zebes::SubtitleChoice;
     use types::{Checked, Colour, DoorwayId, PALETTE_SLOTS, Palette, WholeEnergy};
 
     /// The test's stand-in for her Health: her whole energy alone.
@@ -253,9 +254,12 @@ mod vectors {
         Palette([Colour::new(STATION_COLOUR).expect("a colour"); PALETTE_SLOTS])
     }
 
+    /// The places the departure's vectors carry: three, as the light's own case holds them.
+    const THREE_PLACES: std::num::NonZeroU8 = std::num::NonZeroU8::new(3).expect("three places");
+
     fn places(name: Option<PlacesName>) -> ColourEffectsState {
         match name {
-            None => ColourEffectsState::all_free(),
+            None => ColourEffectsState::all_free(THREE_PLACES),
             Some(PlacesName::LightInPlace3) => ColourEffectsState {
                 places: vec![
                     Place::Free,
@@ -263,7 +267,7 @@ mod vectors {
                     Place::Running(RunningEffect {
                         effect: NAVIGATION_LIGHT,
                         samples_shown: 0,
-                        frames_held: 0,
+                        frames_left: 0,
                     }),
                 ],
             },
