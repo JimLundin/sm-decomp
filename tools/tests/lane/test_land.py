@@ -220,6 +220,8 @@ def fixture(
 ) -> Fixture:
     monkeypatch.setenv("TEMP", str(tmp_path))
     monkeypatch.setenv("SM_SEED_DIR", str(tmp_path / "no-seed"))
+    monkeypatch.setenv("SM_LANE_RESERVE_GB", "0")
+    monkeypatch.setenv("SM_LANE_BUILD_GB", "0")
     for name, value in ENVIRONMENT.items():
         monkeypatch.setenv(name, value)
     origin = tmp_path / "origin.git"

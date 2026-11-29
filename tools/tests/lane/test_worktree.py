@@ -1,3 +1,4 @@
+import os
 from dataclasses import dataclass
 lazy from collections.abc import Mapping
 lazy from pathlib import Path
@@ -81,6 +82,8 @@ def fixture(
     for name, value in IDENTITY.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setenv("SM_SEED_DIR", str(seed))
+    monkeypatch.setenv("SM_LANE_RESERVE_GB", "0")
+    monkeypatch.setenv("SM_LANE_BUILD_GB", "0")
     monkeypatch.chdir(repo)
     made = Fixture(tmp_path, repo, seed, monkeypatch, capsys)
     _ = made.git("init", "-q", "-b", "main", ".")
@@ -158,3 +161,78 @@ def test_a_changed_build_configuration_rebuilds_everything(
     path = fixture.tmp / "configured"
     rlib = path / "target/debug/deps/x.rlib"
     assert newer(path / "same.rs", rlib), "an unchanged source looks built"
+
+
+def lane_with_target(fixture: Fixture, lane: str, base: str = "main") -> Path:
+    _ = fixture.add(lane, base, {})
+    path = fixture.tmp / lane
+    (path / "target/debug").mkdir(parents=True)
+    _ = (path / "target/debug/out").write_text("x" * 2048)
+    return path
+
+
+def refused(fixture: Fixture, lane: str) -> str:
+    status = run(("add", lane, str(fixture.tmp / lane), "main"))
+    captured = fixture.capsys.readouterr()
+    assert status == 3, captured.out + captured.err
+    return captured.err
+
+
+def test_add_refuses_a_lane_past_the_most_worktrees_with_a_build(
+    fixture: Fixture,
+) -> None:
+    _ = fixture.git("update-ref", "refs/remotes/origin/main", "main")
+    landed = lane_with_target(fixture, "landed")
+    fixture.monkeypatch.setenv("SM_LANE_MAX", "1")
+    message = refused(fixture, "second")
+    assert "1 worktrees already hold a target/, the most is 1" in message
+    assert str(landed) in message
+    assert not (fixture.tmp / "second").exists()
+
+
+def test_add_refuses_a_lane_the_disk_has_no_room_for(fixture: Fixture) -> None:
+    fixture.monkeypatch.setenv("SM_LANE_RESERVE_GB", "100000000")
+    assert "under the 100000000 GB reserve" in refused(fixture, "big")
+
+
+def test_prune_deletes_only_landed_unheld_builds(fixture: Fixture) -> None:
+    _ = fixture.git("update-ref", "refs/remotes/origin/main", "main")
+    landed = lane_with_target(fixture, "landed")
+    ahead = lane_with_target(fixture, "ahead")
+    _ = (ahead / "new.rs").write_text("new\n")
+    _ = fixture.git("add", "new.rs", cwd=ahead)
+    _ = fixture.git("commit", "-q", "-m", "ahead", cwd=ahead)
+    dirty = lane_with_target(fixture, "dirty")
+    _ = (dirty / "notes.txt").write_text("unsaved\n")
+    gated = lane_with_target(fixture, "gated")
+    pidfile = fixture.git(
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-path",
+        "gate.pid",
+        cwd=gated,
+    )
+    _ = Path(pidfile).write_text(f"{os.getpid()}\n", encoding="utf-8")
+    assert run(("prune", "--dry-run")) == 0
+    out = fixture.capsys.readouterr().out
+    assert f"would remove {landed}/target (0.0 GB)" in out.splitlines()
+    assert (landed / "target").is_dir()
+    assert run(("prune",)) == 0
+    out = fixture.capsys.readouterr().out.splitlines()
+    assert not (landed / "target").exists()
+    assert f"kept {ahead}/target: its branch is not on main" in out
+    assert f"kept {dirty}/target: it has uncommitted changes" in out
+    assert (
+        f"kept {gated}/target: its gate is running (pid {os.getpid()})" in out
+    )
+    for kept in (ahead, dirty, gated):
+        assert (kept / "target").is_dir()
+    assert (fixture.seed / "target").is_dir()
+
+
+def test_usage_lists_each_build_with_its_branch(fixture: Fixture) -> None:
+    _ = fixture.git("update-ref", "refs/remotes/origin/main", "main")
+    landed = lane_with_target(fixture, "landed")
+    assert run(("usage",)) == 0
+    rows = fixture.capsys.readouterr().out.splitlines()
+    assert rows == [f"   0.0 GB  landed  on main  {landed}"]
