@@ -3399,3 +3399,108 @@ touchdown = false
 air = "Dry"
 figure = "Upright Running Right Forward"
 report = "None"
+
+# Her clip when the intro stands her facing left (spec §21, PlacedStandingLeft). Each
+# [[intro_placement]] is one placement, not a frame: id; source; entries; placement, "RoomStart",
+# "Handoff" or "None"; placed, the pose the placement stands her in, the placer's (absent for
+# "None"); figure, the figure she is drawn in as the placement finds her; remembered, her last
+# remembered pose (samus-intro-turns' pose history, the newer pose, before the placement records
+# itself); before = { step, left }; hold, the step-0 hold of the placed pose's clip (the game's
+# 10 in the recorded cases, invented in the constructed ones); start_slowdown (default 0), the
+# start slowdown for the placed pose, in frames; after = { step, left }.
+# R-place-room-start: the fight's room start (any-intro-2219 cut 0, from any-intro-0568's last
+# cut, 1650): her creation's pose facing the screen is the one she last took, so the clip starts.
+# R-place-handoff: the handoff (any-intro-2219 cut 395 to 396): standing left already, so the
+# clip keeps step 0 with 15 left; the same turn's animation then leaves 14, as cut 396 holds.
+# R-place-discovery-start: the next intro room's start (any-intro-2219 cut 1297 to 1298):
+# standing left already, so the clip keeps step 0 with 3 left.
+
+[[intro_placement]]
+id = "R-place-room-start"
+source = "any-intro-2219:0"
+entries = ["PlacedStandingLeft"]
+placement = "RoomStart"
+placed = "Upright Still Left Forward"
+figure = "Upright Still Screen Forward"
+remembered = "Upright Still Screen Forward"
+before = { step = 0, left = 0 }
+hold = 10
+after = { step = 0, left = 10 }
+
+[[intro_placement]]
+id = "R-place-handoff"
+source = "any-intro-2219:395-396"
+entries = ["PlacedStandingLeft"]
+placement = "Handoff"
+placed = "Upright Still Left Forward"
+figure = "Upright Still Left Forward"
+remembered = "Upright Still Left Forward"
+before = { step = 0, left = 15 }
+hold = 10
+after = { step = 0, left = 15 }
+
+[[intro_placement]]
+id = "R-place-discovery-start"
+source = "any-intro-2219:1297-1298"
+entries = ["PlacedStandingLeft"]
+placement = "RoomStart"
+placed = "Upright Still Left Forward"
+figure = "Upright Still Left Forward"
+remembered = "Upright Still Left Forward"
+before = { step = 0, left = 3 }
+hold = 10
+after = { step = 0, left = 3 }
+
+# the handoff finds her recoiling left, the pose she last took: the standing clip starts
+# (samus-intro-turns' C-lock-from-recoil, whose turn then runs it down to 9)
+[[intro_placement]]
+id = "C-place-from-recoil"
+source = "constructed"
+entries = ["PlacedStandingLeft"]
+placement = "Handoff"
+placed = "Upright Still Left Forward"
+figure = "Upright Recoiling Left Forward"
+remembered = "Upright Recoiling Left Forward"
+before = { step = 1, left = 7 }
+hold = 10
+after = { step = 0, left = 10 }
+
+# she is drawn running left, but standing left is the pose she last took: her clip keeps its
+# step and time left
+[[intro_placement]]
+id = "C-place-remembered-only"
+source = "constructed"
+entries = ["PlacedStandingLeft"]
+placement = "Handoff"
+placed = "Upright Still Left Forward"
+figure = "Upright Running Left Forward"
+remembered = "Upright Still Left Forward"
+before = { step = 3, left = 2 }
+hold = 6
+after = { step = 3, left = 2 }
+
+# a placement from a fall, with a start slowdown of 3: step 0 with 6 + 3
+[[intro_placement]]
+id = "C-place-slowed"
+source = "constructed"
+entries = ["PlacedStandingLeft"]
+placement = "RoomStart"
+placed = "Upright Still Left Forward"
+figure = "Upright Falling Left Forward"
+remembered = "Upright Falling Left Forward"
+before = { step = 2, left = 4 }
+hold = 6
+start_slowdown = 3
+after = { step = 0, left = 9 }
+
+# no placement: her clip is as it was, though running left is not the pose she last took
+[[intro_placement]]
+id = "C-place-none"
+source = "constructed"
+entries = ["PlacedStandingLeft"]
+placement = "None"
+figure = "Upright Running Left Forward"
+remembered = "Upright Falling Left Forward"
+before = { step = 3, left = 2 }
+hold = 6
+after = { step = 3, left = 2 }

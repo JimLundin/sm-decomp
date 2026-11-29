@@ -15,7 +15,8 @@ push's poses (§12), her standing picture during the elevator hold and fade (§1
 body's protection flicker during ordinary play in Ceres (§14), her wall-jump dust in
 the return shaft (§15), her ordinary body picture (§16), the push time her drawing reads and her
 body drawn twice in a passage (§17), her clip at a forced recoil and at the elevator's reach
-(§18), the dash her clip reads (§19), and what a touchdown and a new pose bring the dust (§20).
+(§18), the dash her clip reads (§19), what a touchdown and a new pose bring the dust (§20), and
+her clip when the intro stands her facing left (§21).
 Her sprite and colours belong to the same domain because the player sees one figure.
 The animation contract covers the step her clip shows, the time left on it, the end of
 a clip (which [samus-movement](samus-movement.md) reads as `AnimationEnds`), whether her spin has
@@ -48,7 +49,9 @@ frame as the frame's current energy (`previous_energy: inputs.energy` in
 `crates/game/src/production/played/samus.rs`), and her fixed initial State for a newly created
 Samus (`AppearanceState::INITIAL` in `fresh`, `crates/game/src/production/played/start.rs`,
 called from `created` in `played/intro_rooms.rs`), which becomes her State made from her energy as
-she is initialized.
+she is initialized. For her standing placement in the intro (§21): the playhead part of game's
+`Actor::stand_left` in `played/intro_rooms.rs`, which restarts her standing clip when the placed
+pose differs from the carry's prior pose; its pose history stays samus-intro-turns'.
 
 **Notation.** A clip's steps are numbered from 0. "The clip moves on" means it goes to the step
 after the one it is on. A hold is a number of frames.
@@ -1411,3 +1414,48 @@ Clearing the landing atmosphere discards the wall-jump dust (§15) with the rest
 **Order that matters.** The arrival is worked out from her frame's report before the dust
 advances (§15). The touchdown's report goes out on the frame of the touchdown, with the figure
 she takes that frame.
+
+
+## 21. Her clip when the intro stands her facing left
+
+In the intro, each intro room's start and the battle's handoff to the scene stand her still
+facing left. Her standing clip starts again only when that pose is not the pose she last took;
+when it is, her clip carries on where it was.
+
+**What it reads.** The placement and the pose it places her in, the placer's: a room start or
+the handoff, standing still facing left, aim `Forward`, gun stowed, legs together, in the plain
+sprite ([samus-intro-turns](samus-intro-turns.md) `RememberIntroPose` and
+[world-intro-rooms](world-intro-rooms.md) state when each comes and the pose); her last
+remembered pose, the newer of samus-intro-turns' pose history as the placement finds it, before
+the placement records itself there (samus-intro-turns' output "Pose history"); the step-0 hold
+of the placed pose's clip (content, §1.4); and the start slowdown for the placed pose (the
+liquids, §1.3; 0 in the intro's rooms). The placed figure is the placer's output, which this
+domain reads as her figure from then on; it decides only whether her clip starts or carries on.
+The comparison is with her last remembered pose, not with the figure she is drawn in: where the
+two differ, the remembered pose decides. The pose history stays samus-intro-turns'.
+
+### PlacedStandingLeft
+- kind: mechanic.
+- summary: a placement standing her still facing left in the intro starts that pose's clip,
+  unless it is the pose she last took.
+- params: none.
+- switch: Fixed.
+- A placement whose pose differs from her last remembered pose → her clip is on step 0, with
+  the placed pose's step-0 hold plus the start slowdown as the time left, not run down by the
+  placement [R-place-room-start, C-place-from-recoil, C-place-slowed]
+- A placement whose pose is her last remembered pose → her step and the time left stay as they
+  are, whatever figure she is drawn in [R-place-handoff, R-place-discovery-start,
+  C-place-remembered-only]
+- Either way nothing else of her State changes [R-place-room-start, R-place-handoff,
+  R-place-discovery-start, C-place-from-recoil, C-place-remembered-only, C-place-slowed]
+- No placement → nothing changes [C-place-none]
+- Out of scope (§7): her suit's colours reloaded at a placement when the pose she last took is a
+  spin or a wall jump and she has the screw attack. She has no items in the intro (the gaps list).
+- checked: oracle (R-place-room-start, R-place-handoff, R-place-discovery-start); constructed
+  (C-place-from-recoil, C-place-remembered-only, C-place-slowed, C-place-none).
+
+**Order that matters.** A room start's placement comes on a cut with no turn of hers, so the
+time left it gives is the cut's [R-place-room-start, R-place-discovery-start]. The handoff's
+comes inside her turn, before her animation: her clip then moves on as §2 says, so the turn
+leaves the time left one lower [R-place-handoff]. samus-intro-turns records the placement in her
+pose history after this comparison.

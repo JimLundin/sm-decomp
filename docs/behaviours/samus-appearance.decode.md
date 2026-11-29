@@ -1409,3 +1409,73 @@ Reference model and scripts: `$TEMP/collab/samus-appearance-1009/ref` (`referenc
 - The `PLAYED` parts go to play_frame (#1025). The fight and shaft condition for a body drawing
   (`ordinary_fight_body`'s `Calm` with Ridley present, or the unlocked escape shaft) is scene
   composition, for #1008 and #1013.
+
+## Her clip when the intro stands her facing left (#1064, spec §21)
+
+### Sources
+
+- **The placements.** Three places stand her facing left the same way: the fight's room start
+  `$8B:AECF..AEF2` and the next intro room's `$8B:AF8F..AFB2`
+  ([bank 8B](https://patrickjohnston.org/bank/8B/)), and the handoff, the demo input instruction
+  `$91:8739..8773` ([bank 91](https://patrickjohnston.org/bank/91/); `$91:86FE` is an unused
+  clone). Each stores pose 2 (facing left, normal) in `0A1C`, calls Initialise Samus pose
+  `$91:F433` and Set Samus animation frame if pose changed `$91:FB08`, and only then shifts the
+  pose history: `0A24`/`0A26` ← `0A20`/`0A22`, `0A20`/`0A22` ← `0A1C`/`0A1E`.
+- **The comparison.** `$91:FB5C..FB67`: with the new pose's frame `0A9A` bit 15 set it returns
+  (kept); with `0A1C` = `0A20` (the old pose) it returns; else `0A96` ← `0A9A` and `0A94` ←
+  the step's hold plus `$12`, the start slowdown worked out at `$91:FB0E..FB5A` (the X speed
+  divisor `0A66` out of a liquid). The operand is `0A20`, the pose history's newer pose before
+  the shift, not the figure: `0A1C` already holds the placed pose. That is samus-intro-turns'
+  "Pose history" output (its decode, RememberIntroPose). `0A9A` is 0 at each placement, so the
+  step is 0 and the kept bit is clear. `$91:F433`'s standing handler `$91:F4DC` doesn't write 0:
+  it sets 1 only when the new and old poses' byte at `$91:B62C` is 0 or 9 (aimed up), and
+  otherwise leaves `0A9A` as it is. It is 0 for other reasons: `$90:EB02` clears it at
+  `$90:EB1D` at the end of every turn (`$90:E6C3`, `E70D`, `E71C`); Initialise Samus's clear
+  covers the fight's room start; the handoff runs from the pose input handler (`$90:E700`)
+  before any pose change that turn; and pose 2 aims forward, so `$91:F4DC` sets nothing.
+- **The colour reload, out of scope.** `$91:F449..F461`, in `$91:F433`: when the old movement
+  type `0A23` is spin jumping (3) or wall jumping (14h) and the screw attack is equipped
+  (`09A2` bit 8), it loads her suit's colours (`$91:DEBA`). `09A2` is 0 on every cut of
+  `any-intro-0568`, `any-intro-2219`, `any-intro-4323` and `any-intro-6012`, so no intro
+  placement reaches it (gaps list).
+- **The placed pose is the placer's.** The room starts and the handoff choose pose 2; the spec
+  gives the placement its pose as an input (samus-intro-turns and world-intro-rooms state it)
+  and §21 decides only the clip.
+- The same `$91:FB08` serves the ordinary pose change (decode §StartingClip) and the elevator's
+  reach (§ElevatorReachStance); §21 states the placement's own case.
+
+### RAM mapping
+
+| Quantity | RAM | Decode |
+| --- | --- | --- |
+| her last remembered pose | `0A20` (with `0A22`) | samus-intro-turns' pose history, read as the cut starts |
+| her step and the time left | `0A96`, `0A94` | as the animation mapping above |
+| the start slowdown | `$12` at `$91:FB5C` | `0A66` dry, 3 under water, 2 under lava or acid |
+
+### Records
+
+| Vector | Cuts | Observation |
+| --- | --- | --- |
+| R-place-room-start | any-intro-0568:1650 → any-intro-2219:0 | `0A1C` 0 → 2, `0A20` 0 → 2, `0A24` 0 both; `0A96` 0, `0A94` 0 → 10 (the standing-left clip's step-0 hold, `0A66` 0) |
+| R-place-handoff | any-intro-2219:395 → 396 | handler `0A42` E6C9h → E713h; `0A1C`, `0A20`, `0A24` 2 throughout; `0A96` 0, `0A94` 15 → 14, the turn's animation after a kept clip |
+| R-place-discovery-start | any-intro-2219:1297 → 1298 | the next intro room's start (`$8B:AF8F`, `1A57` 0 → 1, handler E713h → E6C9h); `0A1C`, `0A20`, `0A24` 2 throughout; `0A96` 0, `0A94` 3 → 3, kept, on a cut with no turn of hers |
+
+No record has her figure and her last remembered pose differ at a placement, so the records
+can't tell the two operands apart; the source settles it, and C-place-remembered-only states the
+case.
+
+### Harness note
+
+Compare `0A96` and `0A94` at the placement's cut. The room start's cut has no turn of hers, so
+the cut's after is the placement's. The handoff's cut runs her turn after it, so the comparison
+is the frame's (placement, then §2's clip moving on). The hold is content: the recorded vectors
+give the game's 10, the constructed ones an invented hold; the integrator reads the imported
+standing-left clip. Game's `Actor::stand_left` compares with the carry's `prior_pose`, the same
+history word, and leaves out the start slowdown, which is 0 in the intro's rooms.
+
+### Reference model
+
+`$TEMP/collab/samus-appearance-1064/placement.py`. It agrees with the 7 `[[intro_placement]]`
+vectors (do-nothing 4/7) and, read from RAM, with the three recorded placements: the fight's
+room start's step 0 with 10 left (do-nothing: 0, wrong), the handoff's 14 after the turn's tick
+and the discovery start's kept 3 (do-nothing agrees with both, as the clip is kept).
