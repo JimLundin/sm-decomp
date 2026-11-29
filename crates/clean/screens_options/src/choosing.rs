@@ -29,8 +29,7 @@ pub fn choose(
     sounds.push(MenuSound::Selected);
     match cursor {
         OptionsItem::StartGame => start_game(begins),
-        OptionsItem::EnglishText => pick_language(settings, Language::English),
-        OptionsItem::JapaneseText => pick_language(settings, Language::Japanese),
+        OptionsItem::EnglishText | OptionsItem::JapaneseText => switch_language(settings),
         OptionsItem::ControllerSettings => dissolve::start(DissolveCursor::ControllerSettings),
         OptionsItem::SpecialSettings => dissolve::start(DissolveCursor::SpecialSettings),
     }
@@ -51,9 +50,12 @@ const fn start_game(begins: FileBegins) -> OptionsStage {
     }
 }
 
-/// Spec: `OptionsChoice`. English or Japanese text: the text in that language, the cursor back on
-/// start game.
-const fn pick_language(settings: &mut Settings, language: Language) -> OptionsStage {
-    settings.language = language;
+/// Spec: `OptionsChoice`. English or Japanese text: the language switched to the other one,
+/// whichever of the two items is chosen, and the cursor back on start game.
+const fn switch_language(settings: &mut Settings) -> OptionsStage {
+    settings.language = match settings.language {
+        Language::English => Language::Japanese,
+        Language::Japanese => Language::English,
+    };
     OptionsStage::Choosing(OptionsItem::StartGame)
 }

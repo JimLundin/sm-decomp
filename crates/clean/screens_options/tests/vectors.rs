@@ -3,13 +3,9 @@
 #![cfg(test)]
 
 use enum_map::EnumMap;
-use screens_options::{
-    BehaviourId, Button, FileStart, FrameEnd, MenuBegins, MenuSound, Pressed, begin, behaviour,
-    step,
-};
+use screens_options::{BehaviourId, FileStart, MenuBegins, MenuSound, begin, behaviour, step};
 use serde::Deserialize;
 use toml::{Table, Value};
-use types::Checked;
 use types::file_select::{
     self, CopyAndClear, FadeWait, FileSelectStage, MenuItem, MenuPhase, MenuState, Slot,
 };
@@ -18,6 +14,7 @@ use types::options::{
     OptionsStage, OptionsState, Settings, SpecialItem, WayOut,
 };
 use types::power_on::{Level, ScreenLight};
+use types::{Checked, ControllerButton, FrameEnd, Set};
 
 /// The keys `after` may check, besides `requests`, `unsupported` and `begun`.
 const STATE_KEYS: [&str; 9] = [
@@ -240,40 +237,33 @@ fn file_select_stage(name: &str) -> FileSelectStage {
     })
 }
 
-fn button(name: &str) -> Button {
-    match name {
-        "A" => Button::A,
-        "B" => Button::B,
-        "X" => Button::X,
-        "Y" => Button::Y,
-        "L" => Button::L,
-        "R" => Button::R,
-        "Start" => Button::Start,
-        "Select" => Button::Select,
-        "Up" => Button::Up,
-        "Down" => Button::Down,
-        "Left" => Button::Left,
-        "Right" => Button::Right,
-        other => panic!("unknown button {other}"),
-    }
+/// The buttons just pressed as a finished frame began, by their names in the vector file.
+fn pressed(names: Option<&Vec<String>>) -> Set<ControllerButton> {
+    names
+        .into_iter()
+        .flatten()
+        .map(|name| {
+            let button = ControllerButton::from_name(name)
+                .unwrap_or_else(|| panic!("unknown button {name}"));
+            (button, true)
+        })
+        .collect()
 }
 
 fn frame_end(vector: &Vector) -> FrameEnd {
     let finished = usize::from(vector.finished);
-    assert!(finished <= 1, "{}: one frame end at a time", vector.id);
     assert!(
         vector.pressed.len() <= finished,
         "{}: a list of buttons for each finished frame",
         vector.id
     );
-    if finished == 0 {
-        return FrameEnd::Busy;
+    let frame = |index: usize| pressed(vector.pressed.get(index));
+    match finished {
+        0 => FrameEnd::NoneFinished,
+        1 => FrameEnd::OneFinished(frame(0)),
+        2 => FrameEnd::TwoFinished([frame(0), frame(1)]),
+        other => panic!("{}: {other} finished frames", vector.id),
     }
-    let mut pressed = Pressed::default();
-    for name in vector.pressed.iter().flatten() {
-        pressed[button(name)] = true;
-    }
-    FrameEnd::Finished(pressed)
 }
 
 fn before_state(before: &Before) -> OptionsState {

@@ -1,9 +1,10 @@
 //! Spec: `OptionsBegins`. The menu begins on the frame end after file select hands on to it.
 
+use types::FrameEnd;
 use types::file_select::{FileSelectStage, MenuPhase, MenuState, WayOut};
-use types::options::{LoadStep, OptionsState};
+use types::options::{LoadStep, OptionsStage, OptionsState};
 
-use crate::frame::{FileStart, FrameEnd};
+use crate::frame::FileStart;
 use crate::load;
 
 /// Spec: `OptionsBegins`. What a frame end does while file select runs.
@@ -19,7 +20,9 @@ pub enum MenuBegins {
 }
 
 /// Spec: `OptionsBegins`. With file select at `OptionsBegin` as the frame end comes, the menu
-/// begins with the chosen file's settings, and the same frame end plays as its first load step.
+/// begins with the chosen file's settings, and plays the same frame end as its first.
+///
+/// Each finished frame of it is one load step (`OptionsLoad`), so two finish the load.
 #[must_use]
 pub const fn begin(
     file_select: FileSelectStage,
@@ -37,8 +40,11 @@ pub const fn begin(
         return MenuBegins::NoWayToStart;
     };
     let mut state = OptionsState::begin(settings);
-    if let FrameEnd::Finished(_) = frame_end {
-        state.stage = load::load(LoadStep::First);
-    }
+    state.stage = match frame_end {
+        FrameEnd::NoneFinished => OptionsStage::Loading(LoadStep::First),
+        FrameEnd::OneFinished(_) => load::load(LoadStep::First),
+        // The first finished frame takes the load to step 1; the second plays step 1.
+        FrameEnd::TwoFinished(_) => load::load(LoadStep::Second),
+    };
     MenuBegins::Begun(state)
 }
