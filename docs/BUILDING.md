@@ -19,7 +19,8 @@ The [standards](https://github.com/JimLundin/standards)' runners run every check
 CI, from the standards checkout at the commit `tools/pyproject.toml` takes `ordered` from.
 `worktree add` fetches it under `$TEMP/sm-standards/<rev>` and names it; set `STANDARDS` to that
 path. The `step` tier runs only where the owner allows it, which the devbox does with
-`STANDARDS_LOCAL_TIERS=1`.
+`STANDARDS_LOCAL_TIERS=1`. The devbox also sets `STANDARDS_RUN_SLOTS=3` in `~/.profile`, so up to
+three standards runs, lanes or landings, run at once; unset, runs take turns one at a time.
 
 The repository root is a Rust project for the runner. It runs the format, lint and test units of
 each package, the tests with cargo-nextest at the standards' `NEXTEST` pin, and then the suites
