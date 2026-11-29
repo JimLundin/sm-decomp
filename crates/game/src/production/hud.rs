@@ -7,6 +7,7 @@ use interface_hud::{CountdownPicture, Draw, Figure, FigurePieces, HudState, Piec
 use types::Pair;
 
 use crate::intent::SpriteDraw;
+use crate::state::video::{BgPalette, TileNumber, TilemapEntry};
 
 /// The actual complete HUD drawing cannot supply an encoded cell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,36 +16,49 @@ pub enum TilemapFault {
     MissingCell,
 }
 
-/// Encode every actual HUD cell in native row order, including its flips and colour set.
-/// HUD cells always have foreground priority in this output format.
+/// Every actual HUD cell in native row order, including its flips and colour set.
 ///
 /// # Errors
 /// An absent cell rejects the complete output instead of filling or omitting it.
-pub fn tilemap(state: &HudState) -> Result<Vec<u8>, TilemapFault> {
-    let mut bytes = Vec::with_capacity(192);
+pub fn entries(state: &HudState) -> Result<Vec<TilemapEntry>, TilemapFault> {
+    let mut entries = Vec::new();
     for y in 0_i32..3 {
         for x in 0_i32..32 {
             let tile = state
                 .grid
                 .get(Place { x, y })
                 .ok_or(TilemapFault::MissingCell)?;
-            bytes.extend_from_slice(&cell(tile));
+            entries.push(entry(tile));
         }
     }
-    Ok(bytes)
+    Ok(entries)
 }
 
-/// Encode a HUD cell as the video hardware reads it.
+/// Encode every actual HUD cell in native row order, as the video hardware reads the words.
+///
+/// # Errors
+/// An absent cell rejects the complete output instead of filling or omitting it.
+pub fn tilemap(state: &HudState) -> Result<Vec<u8>, TilemapFault> {
+    Ok(entries(state)?
+        .into_iter()
+        .flat_map(|entry| entry.word().to_le_bytes())
+        .collect())
+}
+
+/// A HUD cell as the video hardware draws it. HUD cells always have foreground priority.
 #[must_use]
-pub fn cell(tile: interface_hud::Tile) -> [u8; 2] {
-    let flips = match tile.look.flip {
-        interface_hud::Flip::None => 0,
-        interface_hud::Flip::Across => 0x4000,
-        interface_hud::Flip::Down => 0x8000,
-        interface_hud::Flip::Both => 0xc000,
-    };
-    (tile.look.picture.index() | (u16::from(tile.colours.number()) << 10) | 0x2000 | flips)
-        .to_le_bytes()
+pub const fn entry(tile: interface_hud::Tile) -> TilemapEntry {
+    let flip = tile.look.flip;
+    TilemapEntry {
+        tile: TileNumber(tile.look.picture.index()),
+        palette: BgPalette(tile.colours.number()),
+        priority: true,
+        flip_x: matches!(
+            flip,
+            interface_hud::Flip::Across | interface_hud::Flip::Both
+        ),
+        flip_y: matches!(flip, interface_hud::Flip::Down | interface_hud::Flip::Both),
+    }
 }
 
 /// The countdown's figures as the importer supplies them, and their pieces, as the HUD's

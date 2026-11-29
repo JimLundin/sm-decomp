@@ -10,8 +10,8 @@ use crate::production::blackout::Platform;
 use crate::production::hud::CountdownFigures;
 use crate::production::{blackout, hud};
 use crate::state::video::{
-    BBusRegister, DmaChannel, DmaControl, NmiBatch, TilemapEntry, VRAM_WORDS, Video, VramSource,
-    VramStep, VramTransfer, VramWord,
+    BBusRegister, DmaChannel, DmaControl, NmiBatch, VRAM_WORDS, Video, VramSource, VramStep,
+    VramTransfer, VramWord,
 };
 use boss_ceres_ridley::{AlternatingLook, OverlayTurn};
 use data::assets::actors::{DoorEnemyTiles, EnemyTilePatch};
@@ -514,18 +514,13 @@ impl RoomVideo {
 
     /// Install the opening HUD, including the fixed upper row.
     pub(super) fn opening_hud(&mut self, opening: &interface_hud::NewFileHud) -> Option<()> {
-        let lower = hud::tilemap(&opening.state).ok()?;
+        let lower = hud::entries(&opening.state).ok()?;
         let words = self.video.memory.vram.get_mut(OPENING_HUD)?;
         let upper = opening
             .upper_row
             .iter()
-            .map(|&cell| u16::from_le_bytes(hud::cell(cell)));
-        let lower = lower
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .copied()
-            .map(u16::from_le_bytes);
+            .map(|&cell| hud::entry(cell).word());
+        let lower = lower.iter().map(|entry| entry.word());
         for (slot, word) in words.iter_mut().zip(upper.chain(lower)) {
             *slot = word;
         }
@@ -534,13 +529,7 @@ impl RoomVideo {
 
     /// Prepare the room HUD rows for the next NMI.
     pub(super) fn prepare_play_hud(&mut self, hud: &HudState) -> Result<(), Fault> {
-        let bytes = hud::tilemap(hud).map_err(|_| Fault::Hud)?;
-        let cells = bytes
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|&cell| TilemapEntry::from_word(u16::from_le_bytes(cell)))
-            .collect();
+        let cells = hud::entries(hud).map_err(|_| Fault::Hud)?;
         TileQueue::new(&mut self.video.batch)
             .write(&TileWrite::Overlay(OverlayRows { row: 1, cells }));
         Ok(())
