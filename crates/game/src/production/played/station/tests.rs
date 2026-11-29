@@ -31,7 +31,7 @@ fn his_room(ridley: CeresRidley, energy: u16, doors: Vec<CeresDoor>) -> State {
     let mut room = state(doors);
     room.station.ridley = Some(ridley);
     room.station.actors.head = Some(boss_ceres_ridley::HeadActor::Ridley);
-    room.health.0.energy.whole = samus_health::WholeEnergy::new(energy).unwrap();
+    room.health.0.energy.whole = types::WholeEnergy::new(energy).unwrap();
     room
 }
 

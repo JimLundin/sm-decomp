@@ -362,7 +362,7 @@ rule = "samus-health/TailHit"
 responsibility = "played"
 file = "crates/game/src/production/played/health.rs"
 before = "None => samus_health::Impact::Absent,"
-after = "None => samus_health::Impact::EligibleHit { worth: samus_health::WholeEnergy::new(boss_ceres_ridley::TAIL_DAMAGE).unwrap_or(samus_health::WholeEnergy::ZERO) },"
+after = "None => samus_health::Impact::EligibleHit { worth: types::WholeEnergy::new(boss_ceres_ridley::TAIL_DAMAGE).unwrap_or(types::WholeEnergy::ZERO) },"
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
@@ -371,7 +371,7 @@ rule = "samus-health/TailHit"
 responsibility = "played"
 file = "crates/game/src/production/played/health.rs"
 before = "Some(Contact { worth, .. }) => Impact::EligibleHit { worth },"
-after = "Some(Contact { .. }) => Impact::EligibleHit { worth: samus_health::WholeEnergy::ZERO },"
+after = "Some(Contact { .. }) => Impact::EligibleHit { worth: types::WholeEnergy::ZERO },"
 case = "played chain-any-0006-E0B5 0 620"
 
 [[fault]]

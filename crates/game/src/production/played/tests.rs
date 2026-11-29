@@ -82,11 +82,11 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
         },
         health: Model(samus_health::State {
             energy: samus_health::EnergyAmount {
-                whole: samus_health::WholeEnergy::new(99).unwrap(),
+                whole: types::WholeEnergy::new(99).unwrap(),
                 fraction: 0,
             },
             pending_loss: samus_health::EnergyLoss {
-                whole: samus_health::WholeEnergy::ZERO,
+                whole: types::WholeEnergy::ZERO,
                 fraction: 0,
             },
             warning: samus_health::Warning::Off,

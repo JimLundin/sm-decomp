@@ -1,7 +1,7 @@
 use super::Remembered;
 use core::num::Wrapping;
 use run_progress::Supply;
-use samus_health::WholeEnergy;
+use types::WholeEnergy;
 
 #[test]
 fn handoff_keeps_live_energy_and_the_rest_of_progress() {
