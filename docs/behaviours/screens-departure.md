@@ -27,12 +27,9 @@ running in them, and the destination. The flight starts with those values; this 
 only the destination, for the load. It reads the room she left once, from the blackout's
 dispatch, and keeps only its entry door.
 
-It replaces game's scheduling of the two scenes and the loader in
-`crates/game/src/production/played/departure.rs` (`Run::advance`, `from_station`), and its
-two rules there that the station's gaps name in
-[G3](screens-explosion.gaps.md#g3-the-departures-random-draws-and-entry-door-stay-game-rules-1018):
-`draws_random` becomes `CinematicRandomDraws`, and `preparing` (the entry door cleared as the
-station is prepared) becomes `EntryDoorForgotten`.
+This domain now decides the cinematics' random draws and the entry door, which the station's
+gaps left to the engine in
+[G3](screens-explosion.gaps.md#g3-the-departures-random-draws-and-entry-door-stay-game-rules-1018).
 
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
