@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use crate::process::{Lane, git, host_git, inode, output, repo};
 use crate::run::{self, Sandbox};
 use crate::scan::Class;
-use crate::{export, held, mirror, refusal, rules, scan, vocabulary};
+use crate::{export, mirror, refusal, rules, scan, vocabulary};
 
 const CAPABILITY: &[&str] = &[
     "-A",
@@ -413,12 +413,6 @@ struct Import {
 
 pub fn run(name: &str) -> Result<(String, bool), String> {
     let repo = repo()?;
-    if let Some(gate) = held::running_gate(&repo)? {
-        return Err(format!(
-            "IMPORT REFUSED: {} is held by {gate}; nothing applied",
-            repo.display()
-        ));
-    }
     let lane = Lane::of(name)?;
     run_at(&repo, &lane, name).map_err(|refusal| with_brief(&repo, &lane, name, refusal))
 }

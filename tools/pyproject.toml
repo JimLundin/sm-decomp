@@ -12,10 +12,8 @@ dependencies = [
 [project.scripts]
 adjusted-vectors-run = "sm_tools.cleanroom.shell.adjusted_vectors_run:main"
 box-relay = "sm_tools.cleanroom.shell.box_relay:main"
-changes = "sm_tools.lane.shell.changes:main"
 check-mutants = "sm_tools.faults.shell.check_mutants:main"
 check-replay-transition = "sm_tools.ci.shell.check_replay_transition:main"
-gate = "sm_tools.lane.shell.gate:main"
 land = "sm_tools.lane.shell.land:main"
 movie-inputs = "sm_tools.oracle.shell.movie_inputs:main"
 mtimes = "sm_tools.ci.shell.mtimes:main"
@@ -26,7 +24,6 @@ relock = "sm_tools.oracle.shell.relock:main"
 replay = "sm_tools.ci.shell.replay:main"
 replay-data = "sm_tools.ci.shell.replay_data:main"
 required-witnesses = "sm_tools.ci.shell.required_witnesses:main"
-run-tests = "sm_tools.ci.shell.run_tests:main"
 volume = "sm_tools.ci.shell.volume:main"
 worktree = "sm_tools.lane.shell.worktree:main"
 

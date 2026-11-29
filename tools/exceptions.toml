@@ -1,29 +1,4 @@
 [[exception]]
-path = "src/sm_tools/ci/shell/run_tests.py"
-rule = "banned-api"
-reason = "the test runner's shell reads argv and the clock, runs pytest in a process per module and writes stdout for the core"
-
-[[exception]]
-path = "src/sm_tools/ci/shell/run_tests.py"
-rule = "print"
-reason = "the test runner's shell prints each module's result and the summary the core makes"
-
-[[exception]]
-path = "src/sm_tools/ci/shell/run_tests.py"
-rule = "suspicious-subprocess-import"
-reason = "runs this interpreter's pytest with fixed arguments, one process per test module"
-
-[[exception]]
-path = "src/sm_tools/ci/shell/run_tests.py"
-rule = "subprocess-without-shell-equals-true"
-reason = "runs this interpreter's pytest with fixed arguments, one process per test module"
-
-[[exception]]
-path = "src/sm_tools/ci/shell/results_plugin.py"
-rule = "unused"
-reason = "pytest calls a plugin's hooks by name"
-
-[[exception]]
 path = "src/sm_tools/ci/shell/check_replay_transition.py"
 rule = "banned-api"
 reason = "the replay transition check's shell reads the three ledger files and writes the core's verdict to stdout or stderr"
@@ -97,36 +72,6 @@ reason = "runs cargo by name and the test binary cargo reports, with argument li
 path = "src/sm_tools/ci/shell/required_witnesses.py"
 rule = "subprocess-without-shell-equals-true"
 reason = "runs cargo by name and the test binary cargo reports, with argument lists the core builds"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/changes.py"
-rule = "banned-api"
-reason = "the changes shell reads argv and writes stdout and stderr for the core"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/changes.py"
-rule = "print"
-reason = "the changes shell prints each path group's output or its usage, which the workflow reads"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/gate.py"
-rule = "banned-api"
-reason = "the gate's shell reads the environment, argv and the clock, finds cargo and cargo-deny on PATH, runs the checks in processes and writes stdout for the core"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/gate.py"
-rule = "print"
-reason = "the gate's shell prints the report lines the core makes and its GATE verdict"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/gate.py"
-rule = "suspicious-subprocess-import"
-reason = "runs rustc for the pass key and each check's fixed commands, which the core builds"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/gate.py"
-rule = "subprocess-without-shell-equals-true"
-reason = "runs rustc for the pass key and each check's fixed commands, which the core builds"
 
 [[exception]]
 path = "src/sm_tools/shell/process.py"
@@ -211,7 +156,7 @@ reason = "reads TEMP, the scratch folder the lane tools share"
 [[exception]]
 path = "src/sm_tools/lane/shell/worktree.py"
 rule = "banned-api"
-reason = "the worktree shell reads argv and the environment, links or copies the seed's build and runs the gate and cargo for the seed"
+reason = "the worktree shell reads argv and the environment, links or copies the seed's build, fetches the pinned standards and runs the Rust runner and cargo for the seed"
 
 [[exception]]
 path = "src/sm_tools/lane/shell/worktree.py"
@@ -221,12 +166,12 @@ reason = "the worktree shell prints how a lane took the seed's build"
 [[exception]]
 path = "src/sm_tools/lane/shell/worktree.py"
 rule = "suspicious-subprocess-import"
-reason = "runs the gate, cargo and du by name from PATH with fixed arguments to build the seed"
+reason = "runs the Rust runner, cargo and du with fixed arguments to build the seed"
 
 [[exception]]
 path = "src/sm_tools/lane/shell/worktree.py"
 rule = "subprocess-without-shell-equals-true"
-reason = "runs the gate, cargo and du by name from PATH with fixed arguments to build the seed"
+reason = "runs the Rust runner, cargo and du with fixed arguments to build the seed"
 
 [[exception]]
 path = "src/sm_tools/lane/shell/worktree.py"
