@@ -34,17 +34,17 @@ held through cut 1,650 (movie 2,218), with the creation as each owner's input:
 | Owner | Compared at the witness | Its fresh-state source |
 | --- | --- | --- |
 | this domain's creation | centre $0AF6..0AFC, pose $0A1C/$0A1E, selection $09D2 and energy $09C2 | SamusEntersTheIntro |
-| samus-intro-turns | previous centre $0B10..0B16, prior and older pose $0A20..0A26, radii $0AFE/$0B00 | gap (spec's Gaps) |
-| samus-appearance | clip hold and step $0A94/$0A96, cannon readiness $0AAA; previous energy $0A12 | §1.6 initialization; previous energy a gap (spec's Gaps) |
-| weapons-projectiles | shot count $0CCE, cooldown $0CCC, live slots $0C2C..0C34 | gap (spec's Gaps): the reset with zero fractions |
+| samus-intro-turns | previous centre $0B10..0B16, prior and older pose $0A20..0A26, radii $0AFE/$0B00 | [IntroSamusCreated](samus-intro-turns.md#introsamuscreated) |
+| samus-appearance | clip hold and step $0A94/$0A96, cannon readiness $0AAA; previous energy $0A12 | §1.6 initialization, previous energy included |
+| weapons-projectiles | shot count $0CCE, cooldown $0CCC, live slots $0C2C..0C34 | [NewlyCreated](weapons-projectiles.md#newlycreated) |
 | samus-movement | horizontal speed $0B46.0B48 with its side from $0A1E and $0B4A, dash $0B42.0B44, vertical speed $0B2E.0B2C, phase ($0B36 = 0 with movement type 0), bounces $0B20 low byte, dashing $0B3C, following the pad ($0B4A = 0), seat $0DBA, jump held $0AF4, push time $18AA | [NewlyCreated](samus-movement.md#newlycreated) |
 | samus-health | protection $18A8 | [PlayStarts](samus-health.md#playstarts) |
 
 The getaway, the pose choices, the travels, the last drawn jump button, the energy fraction,
 the pending loss, the warning, the spent push's side and the slots' fractions have no direct
 word in the lean record. The original's clear of $0A02..0E0B gives them. NewlyCreated and
-PlayStarts state movement's and health's, and the remaining gaps state the slots' fractions for
-weapons-projectiles to pin with its own vectors.
+PlayStarts state movement's and health's, and weapons-projectiles' NewlyCreated states the
+slots' fractions.
 
 A lend with Samus already created (C-lend-again) can't happen in the original, whose intro
 lends once. The rule keeps the player's map kept by the first lend, as the game code this round
@@ -131,7 +131,7 @@ The local reference (`$TEMP/collab/samus-intro-entry-1002/entry_reference.py`, r
 `$TEMP/collab/samus-intro-entry-1091/reference-1091.log`) has two parts. The domain part plays this
 spec alone: the file, the lend with its creation output, frames with neither input, and the return;
 it is what the vectors check. The integrated part builds her owners' fresh States from the creation
-(the citations and the gaps) and compares them with the record at each opening cut, as the
+(the owners' entries) and compares them with the record at each opening cut, as the
 integrated witness above describes. The room check uses the imported room and existing room-turn
 rules with that actor; the two later cuts supply the expected output.
 

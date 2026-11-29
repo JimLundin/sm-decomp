@@ -82,18 +82,17 @@ reader still reads them from the creation.
 ## Her fresh State
 
 Each owner makes its own State for a newly created Samus from her creation. This domain states
-none of those values. Where an owner's spec has no entry for it yet, the gap is listed under
-Gaps.
+none of those values.
 
 - Appearance: samus-appearance's
   [initialization](samus-appearance.md#16-her-appearance-at-initialization).
-- Shot slots: a gap for weapons-projectiles. Its reset
-  ([Memory a caller holds](weapons-projectiles.md#memory-a-caller-holds)) keeps the fractions
-  its caller supplies, and its spec states no entry for a newly created Samus (Gaps).
-- History: a gap for samus-intro-turns, whose spec states no entry that takes her previous
-  centre, prior and older pose and cached radii from her creation (Gaps).
-- Her energy before this frame: a gap for samus-appearance, whose initialization doesn't take
-  the creation's energy (Gaps).
+- Shot slots: weapons-projectiles' [NewlyCreated](weapons-projectiles.md#newlycreated): every
+  slot free with zero retained fractions, no shot counted and zero cooldown.
+- History: samus-intro-turns' [IntroSamusCreated](samus-intro-turns.md#introsamuscreated),
+  taking her previous centre, both remembered poses and cached radii from her creation.
+- Her energy before this frame: samus-appearance's
+  [initialization](samus-appearance.md#16-her-appearance-at-initialization), whose kept drawing
+  energy is the creation's energy.
 - Motion: samus-movement's [NewlyCreated](samus-movement.md#newlycreated), taking the
   place and the facing of her creation.
 - Health: samus-health's [PlayStarts](samus-health.md#playstarts), a start of play naming the
@@ -150,15 +149,3 @@ fight room with her owners' States as the opening left them, where PlaceSamusInI
 her and selects her item, and RememberIntroPose records the standing-left pose. The weapons'
 shoot button in the played scenes is the Shoot button of the control map in use. The return
 arrives on the intro's last frame. The count it replaces is what the fight's missiles left.
-
-## Gaps
-
-These are other owners' to state. The values come from the original. The integrated witness at
-the intro's first frame checks those the record shows.
-
-- **weapons-projectiles, a newly created Samus:** every shot slot empty with zero retained
-  fractions, no shot counted and zero cooldown.
-- **samus-intro-turns, a newly created Samus:** her previous centre is where she is made, her
-  prior and older pose are how she stands, and her cached radii are the creation's (zero).
-- **samus-appearance, a newly created Samus:** her energy before this frame is the creation's
-  energy.
