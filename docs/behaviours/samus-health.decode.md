@@ -152,9 +152,59 @@ so health above the maximum comes down to it. Its caller is the scene's hand-off
 `$09C4`. Health runs no frame during the flight, so the refill is the only Health write between
 cuts 1,005 and 2,123 of `chain-any-0011-DF45`.
 
-After the refill the warning is still 1 (On). The receiving load clears it: `any-zebes-arrival`
-has `$0A6A` 1 at cut 0 and 0 at cut 1, while game state is still 6 (loading). That write is the
-load's, not Health's and not the refill's: room loading's (#1023), and Health doesn't cover it.
+After the refill the warning is still 1 (On). The Landing Site load's start of play clears it
+(PlayStarts, below): `any-zebes-arrival` has `$0A6A` 1 at cut 0 and 0 at cut 1, while game
+state is still 6 (loading).
+
+### PlayStarts
+
+Every start of play reaches one routine: Initialise Samus, `$91:E00D..E16C` in
+[bank 91](https://patrickjohnston.org/bank/91). It clears `$0A02..0E0B` (`$91:E018..E026`),
+which holds the energy fraction `$0A4C`, the pending loss `$0A4E`/`$0A50` and the warning
+`$0A6A`, and stores 0 in the invincibility timer `$18A8` (`$91:E14D`). It never writes
+current energy `$09C2`, which sits outside the cleared range: whole energy stays as the file
+has it, and the routine ends by copying it into Appearance's previous energy `$0A12`
+(`$91:E164..E167`). No sound is queued. So a start keeps the whole energy she has and starts
+everything else of Health at zero, Off and none, whatever those words held before.
+
+- The intro's first frame: the cinematic function intro - initial, `$8B:A395` in
+  [bank 8B](https://patrickjohnston.org/bank/8B), calls it at `$8B:A3A8`, then stores 0 in
+  `$18A8` again at `$8B:A3C5`. The energy is file select's new file (run-progress's 99),
+  which samus-intro-entry holds while she waits and reports in her creation.
+- The new game's start in Ceres: game state 1Fh, `$82:8000` in
+  [bank 82](https://patrickjohnston.org/bank/82), takes BRANCH_CERES (`$82:8041`) and calls it
+  at `$82:8057`. The flight to Ceres sets that state at `$8B:C100..C11A` and saves the slot
+  (`$8B:C116`) with loading game state 1Fh. Nothing between the intro's creation and this
+  start writes `$09C2`: it is 99 from `any-intro-0568:0` through `any-fly-to-ceres:802` and
+  `any-ceres-arrival:0..3`.
+- The Landing Site load: game state 6 with `$7E:D914` 22h takes BRANCH_ZEBES_LANDING
+  (`$82:8032`) to BRANCH_ON_ZEBES and calls it at `$82:8057`, inside the load's selection
+  (world-landing-load's `LoadSelectsCrateria`, `$82:801D..805F`). Initialise Samus has its own
+  landing branch at `$91:E032`. The energy is the 99 the flight's refill left.
+- A saved file's load: game state 6 with `$7E:D914` 05h takes BRANCH_ON_ZEBES (`$82:8024`),
+  and 1Fh BRANCH_CERES (`$82:8029`), then `$82:8057`, with the saved file's energy. That is
+  source only: no record reaches a load, and the spec keeps a load Unsupported.
+- An attract demo's start: with game state 28h (load demo game data), Initialise Samus's own
+  test at `$91:E02D..E030` branches to BRANCH_DEMO (`$91:E08B`), after the clearing, so a demo
+  reaches the same start with the demo's energy. That is source only: no lock row records the
+  attract demos (domains.md, "Recordings missing"), and the spec keeps a demo Unsupported.
+
+R-intro-creation is `any-intro-0568` cuts 0 (before; the cinematic function is still
+`$A395` and `$0A12` is 0) and 1 (after; the function has moved on and `$0A12` is 99, the
+routine's last store). R-ceres-new-game is `any-ceres-arrival` cuts 2 (before; game state 1Fh,
+cinematic function `$C100`) and 3 (after; the function cleared at `$91:E12C`, pose 0). Both
+records hold 99, fraction 0, pending 0, warning 0 and protection 0 on both sides, so they
+confirm the values and not the clearing: the before side already holds them.
+R-landing-site-start is `any-zebes-arrival` cuts 0 (before; game state 6, cinematic function
+`$CADF`, `$0A12` 24, warning 1) and 1 (after; function 0, pose 0, `$0A12` 99, warning 0). Its
+before is R-flight-refills's after, and its warning goes On to Off, so it records the clearing
+of the warning. The clearing of the fraction, the pending loss and the protection, and the
+untouched `$09C2`, stay the source's, and C-start-replaces states them over a State with
+everything under way. C-start-empty and C-start-most take the energy to 0 and to 32767, the
+ends of the admitted range; C-start-empty-then-frame shows the warning Off the start leaves
+judged on the next admitted frame (0 ≤ 30: On, Start). C-refill-then-frame continues
+R-landing-site-start: the first admitted frame at the Landing Site, 99 with the warning Off,
+requests None.
 
 ### The hit's worth: one type
 
@@ -163,10 +213,11 @@ or the species' damage to `$91:DF51`, which subtracts it. Boss-ceres-ridley stat
 15 and the puff's 0, both well inside `0..32767`. Production today carries the worth as a
 16-bit count in boss-ceres-ridley's `FrameHit` (`pub worth: u16`) and converts it in
 `played/station.rs` to Health's `WholeEnergy`, with `Fault::StationActor` above 32767;
-`played/health.rs` then builds `Impact::EligibleHit` from the converted `Contact`. Run
-Progress's capacity is a 16-bit count too. The spec names `WholeEnergy` as Health's interface,
-the type its inputs take. Each hitter's side, and that conversion, stays until its owner adopts
-the count in its own round (boss-ceres-ridley for the worth). No vector changes: every `impact_worth` is in range, and an
+`played/health.rs` then builds `Impact::EligibleHit` from the converted `Contact`. The file's
+energy (`types::intro_entry`'s `energy: u16`) and Run Progress's capacity are 16-bit counts
+too. The spec names `WholeEnergy` as Health's interface, the type its inputs take. Each
+hitter's side, and that conversion, stays until its owner adopts the count in its own round
+(boss-ceres-ridley for the worth). No vector changes: every `impact_worth` is in range, and an
 out-of-range worth is not a vector, as Health's interface can't take one.
 
 ## RAM mapping
@@ -385,6 +436,26 @@ impact worth 0 at the two puff hits and none elsewhere, it matches 168 of 168 ad
 pairs in `chain-any-0009-DFD7` 0-168 (do-nothing 136) and 111 of 111 in
 `chain-any-0010-DF8D` 0-111 (do-nothing 3).
 
+## Her health as play starts (#1061)
+
+The file has 44 vectors: 41 model vectors (8 recorded, 33 constructed) and 3 admission
+contrasts. New: R-intro-creation, R-ceres-new-game and R-landing-site-start (recorded,
+above), C-start-empty, C-start-most, C-start-replaces and C-start-empty-then-frame
+(constructed); C-refill-then-frame now continues R-landing-site-start, with the warning Off
+and None. Worked by hand from the source: a start's after is its energy with every other
+quantity 0 or Off, whatever the before; the continuation's frame has 0 whole energy with the
+warning Off, so the warning goes On with Start and nothing else changes.
+
+Reference: `$TEMP/collab/samus-health-1061-obs-ref/` (`model.py`, `check_vectors.py`), one
+step per frame on a combined-integer energy, a refill and a start, agrees with all 41 model
+vectors and checks every `continues` chain; the do-nothing step matches 9 of 41.
+`check_records.py` matches the three recorded starts to their cuts and finds the made State
+held on 1,650 of 1,650 cuts 1..1,650 of `any-intro-0568`, 189 of 189 cuts 3..191 of
+`any-ceres-arrival` and 231 of 231 cuts 1..231 of `any-zebes-arrival`. Mutants
+(`mutants.py`) on the six start vectors: keeping the protection, the fraction or the pending
+loss passes 5 of 6 (C-start-replaces rejects each), keeping the warning 4, judging the
+warning at the start 5, keeping the old whole energy 3 and a fixed 99 energy 3.
+
 ## Harness contract
 
 Call the actual production health step once per admitted frame with carried complete
@@ -409,6 +480,14 @@ impact worth 0, from the vents' owner or as a declared borrowed input with no ac
 producer credit; compare complete Health State at 137 and on through the protection
 the hit grants. Production hands Health the worth the hitter gives; it never derives
 the worth from the hitter's identity inside Health.
+
+For a start of play, call Health's start once at each of the three recorded starts:
+samus-intro-entry's creation at `any-intro-0568` cut 1, with the file's energy from it; the
+new game's start at `any-ceres-arrival` cut 3, and the Landing Site load at
+`any-zebes-arrival` cut 1, each with Health's own carried whole energy. Compare complete
+Health State at the start's cut and on to the first admitted frame; there are no masks. Don't
+seed Health from the record at any start, and don't read the inventory's held energy into it.
+A saved file's load is Unsupported: no record reaches it.
 
 For the Ceres tail frames, the frame's tail impact comes from Ridley's owner, or is a
 declared borrowed input with no actor producer credit. Feed Ridley's contact the

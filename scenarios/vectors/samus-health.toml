@@ -1,6 +1,6 @@
-# Vectors for samus-health.md. Each vector is one whole admitted frame or one refill between
-# frames: Health's State before and after it, complete with remaining protection, and the
-# frame's outputs (a refill has none).
+# Vectors for samus-health.md. Each vector is one whole admitted frame, one refill between
+# frames or one start of play: Health's State before and after it, complete with remaining
+# protection, and the frame's outputs (a refill and a start have none).
 # impact_worth is the frame's impact: an eligible hit worth that many whole energy, as its
 # hitter gives it (15 for Ridley's tail, 0 for a steam puff); omitted, the impact is absent.
 # The protected recorded frames have no impact because each hitter skips contact while
@@ -19,7 +19,10 @@
 # refill = { capacity = c } makes the vector an owner's refill between frames
 # (EnergyRefilled), not an admitted frame: it has before, refill and after, and no
 # inputs, sound or protection_drawn.
-# impact_worth and refill's capacity are WholeEnergy counts 0..32767.
+# start = { energy = e } makes the vector a start of play (PlayStarts), not an admitted
+# frame: it has before (the State the start replaces), start and after, and no inputs, sound
+# or protection_drawn.
+# impact_worth, refill's capacity and start's energy are WholeEnergy counts 0..32767.
 
 [[vector]]
 id = "R-maintenance-current"
@@ -362,11 +365,70 @@ refill = { capacity = 99 }
 after = { energy_whole = 99, energy_fraction = 7, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 
 [[vector]]
+id = "R-landing-site-start"
+source = "recorded"
+entries = ["PlayStarts"]
+before = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
+start = { energy = 99 }
+after = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
+continues = "R-flight-refills"
+
+[[vector]]
 id = "C-refill-then-frame"
 source = "constructed"
 entries = ["PeriodicLoss", "LowEnergyWarning"]
-before = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
+before = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 after = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
-sound = "Stop"
+sound = "None"
 inputs = { time = "Running", suit = "NeitherSuit" }
-continues = "R-flight-refills"
+continues = "R-landing-site-start"
+
+[[vector]]
+id = "R-intro-creation"
+source = "recorded"
+entries = ["PlayStarts"]
+before = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
+start = { energy = 99 }
+after = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
+
+[[vector]]
+id = "R-ceres-new-game"
+source = "recorded"
+entries = ["PlayStarts"]
+before = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
+start = { energy = 99 }
+after = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
+
+[[vector]]
+id = "C-start-empty"
+source = "constructed"
+entries = ["PlayStarts"]
+before = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
+start = { energy = 0 }
+after = { energy_whole = 0, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
+
+[[vector]]
+id = "C-start-empty-then-frame"
+source = "constructed"
+entries = ["PeriodicLoss", "LowEnergyWarning"]
+before = { energy_whole = 0, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
+after = { energy_whole = 0, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
+sound = "Start"
+inputs = { time = "Running", suit = "NeitherSuit" }
+continues = "C-start-empty"
+
+[[vector]]
+id = "C-start-most"
+source = "constructed"
+entries = ["PlayStarts"]
+before = { energy_whole = 0, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
+start = { energy = 32767 }
+after = { energy_whole = 32767, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
+
+[[vector]]
+id = "C-start-replaces"
+source = "constructed"
+entries = ["PlayStarts"]
+before = { energy_whole = 24, energy_fraction = 40000, pending_whole = 3, pending_fraction = 77, warning = "On", protection = 95 }
+start = { energy = 199 }
+after = { energy_whole = 199, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
