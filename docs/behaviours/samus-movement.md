@@ -38,8 +38,8 @@ standing-left hand-off). What that does to her movement State is this domain's
 of `Actor::stand_left` in `crates/game/src/production/played/intro_rooms.rs` (her pose and her
 choices), which game runs at the room's start and at the hand-off
 (`played/front_end/intro_actor.rs`). Her clip's playhead and her figure are samus-appearance's
-(`PlacedStandingLeft`, #1064) and stay in game until that lands; the pose history of the intro's carry is samus-intro-turns'
-(`RememberIntroPose`).
+(`PlacedStandingLeft`, #1064) and stay in game until that lands; the pose history of the intro's
+carry is samus-intro-turns' (`RememberIntroPose`).
 
 **The room she asks about** (§8, `HerMotionAsksSpans`, `TheRoomRefuses`). Her motion meets the
 room through the shared `types::World`, the room as Samus meets it (MODEL §1 decision 38). Its
@@ -275,8 +275,9 @@ place at a room's start is world-intro-rooms', written after the stand.
 - switch: none.
 - The intro stands her → her pose is standing still, aimed forward, facing left (§2)
   [R-stand-fight, R-stand-handoff, R-stand-discovery, C-stand-turns, C-stand-kept]
-- → that pose counts as her latest pose choice, and the latest choice she had before it counts
-  as the one before (§1.2, a spin carried on) [R-stand-fight, R-stand-handoff, R-stand-discovery, C-stand-turns, C-stand-kept]
+- → that pose counts as her latest pose choice, and the latest choice she had before it counts as
+  the one before (§1.2, a spin carried on) [R-stand-fight, R-stand-handoff, R-stand-discovery,
+  C-stand-turns, C-stand-kept]
 - So at the fight's start the choice before is the latest the lend's creation left, facing the
   screen (R-stand-fight). The record there shows the same as it shows for no choice before, and
   no rule tells the two apart: the earlier choice is read only for a spin carried on, and neither
@@ -2124,8 +2125,8 @@ acts on her motion as below. These rules are Samus's; other actors get their own
 - Some cells react when she reaches them (one that changes the scrolling, an item, a door, a floor
   that crumbles); what they then do belongs to their own domains. Motion reports which cells she
   reaches, in order, so the world can raise those reactions. Two reports come out of a frame.
-- **The cells her moves and looks reach.** They are the cells of the spans she asks (`HerMotionAsksSpans`), each span
-  in its order, up to the cell that stops her.
+- **The cells her moves and looks reach.** They are the cells of the spans she asks
+  (`HerMotionAsksSpans`), each span in its order, up to the cell that stops her.
 - Each move of the frame (the horizontal move, the near-wall test of `WallJump`, the ground pull or
   her vertical move, the aim change's step, the elevator's 1 px), then each look of the pose change
   (pose fit's block looks, `PoseFitAfterMoves`, in the order given there, or the look of
@@ -2266,7 +2267,8 @@ acts on her motion as below. These rules are Samus's; other actors get their own
 - The checks after a horizontal move of the floor and of the ceiling (`SlopesCarry`) → each a span
   of 1 cell, at her centre column and that edge's row, way `Right` [C-seat-lift]
 - checked: constructed (the refused spans name their question: C-refuse-move, C-refuse-look,
-  C-refuse-past-top, C-refuse-fall-past-left, C-refuse-fall-odd, C-refuse-inside; the order of the answers: C-refuse-after-stop and the `TouchedCells` vectors).
+  C-refuse-past-top, C-refuse-fall-past-left, C-refuse-fall-odd, C-refuse-inside; the order of the
+  answers: C-refuse-after-stop and the `TouchedCells` vectors).
 
 ### TheRoomRefuses
 - kind: mechanic.
@@ -2296,7 +2298,8 @@ acts on her motion as below. These rules are Samus's; other actors get their own
   it is the one she started it in, the words world-blocks' `DrawsByPlace` uses for a refused
   frame.
 - checked: constructed (C-refuse-move, C-refuse-look, C-refuse-touch, C-refuse-inside,
-  C-refuse-stand-in, C-refuse-aim-step, C-refuse-past-top, C-refuse-fall-past-left, C-refuse-fall-odd, C-refuse-after-stop).
+  C-refuse-stand-in, C-refuse-aim-step, C-refuse-past-top, C-refuse-fall-past-left,
+  C-refuse-fall-odd, C-refuse-after-stop).
 
 ---
 

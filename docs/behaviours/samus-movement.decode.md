@@ -3321,14 +3321,14 @@ only).
 | --- | --- | --- |
 | TheIntroStandsHerLeft | `any-intro-2219`:0 (the fight's start), :396 (the hand-off, samus-intro-turns' R-lock-handoff), :1298 (the discovery's start) | the hand-off: `$91:8739..8773` (`0A1C` = 2, `$91:F433` and `$91:FB08`, `0A20`/`0A22` → `0A24`/`0A26`, `0A1C`/`0A1E` → `0A20`/`0A22`, `0A60` = `E90E`); the room starts: `$8B:AECF..AF04` (the pose and the whole centres, samus-intro-entry decode) |
 
-**RAM mapping.** Her latest pose choice is `0A20`/`0A22` and the one before it `0A24`/`0A26`; pose
-0 in `0A24` right after a creation reads as none (§1.5's convention). Between the lend's creation
-and the fight's start (`any-intro-0568`:1650) both are 0; at `any-intro-2219`:0 they are 2/0004h
-(standing left) and 0 (facing the screen), and the pose `0A1C` is 2. The 0 in `0A24` at :0 is the word that reads as none after a
-creation, so the record can't tell the shift to facing the screen from an untouched word; the
-hand-off's routine shifts, and the room start's own writes of `0A20`..`0A26` aren't traced
-(spec §11, question 26). At :395 → :396 and :1297 →
-:1298 all three are 2 before and after.
+**RAM mapping.** Her latest pose choice is `0A20`/`0A22` and the one before it `0A24`/`0A26`; pose 0
+in `0A24` right after a creation reads as none (§1.5's convention). Between the lend's creation and
+the fight's start (`any-intro-0568`:1650) both are 0; at `any-intro-2219`:0 they are 2/0004h
+(standing left) and 0 (facing the screen), and the pose `0A1C` is 2. The 0 in `0A24` at :0 is the
+word that reads as none after a creation, so the record can't tell the shift to facing the screen
+from an untouched word; the hand-off's routine shifts, and the room start's own writes of
+`0A20`..`0A26` aren't traced (spec §11, question 26). At :395 → :396 and :1297 → :1298 all three are
+2 before and after.
 
 **What is kept, field by field.** Position: the stand keeps it, and the room's placement writes
 the whole pixels after it (009B, 0073 at :0; 0178, 0093 at :1298, fractions 2000h/FFFFh kept).
