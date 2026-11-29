@@ -135,8 +135,6 @@ pub enum Fault {
     Origin(OriginOutsideRows),
     /// The colour effects refused the cut's requests or their State.
     ColourEffect(world_palette_effects::Unsupported),
-    /// The palette the station receives at the dispatch holds a word that is not a colour.
-    Palette,
     /// The sprite budget can't place a drawing.
     Sprites(crate::production::sprite_budget::Refusal),
 }

@@ -1,9 +1,35 @@
 use super::*;
 use ::save_files::SaveFormat;
+use types::Palette;
 use types::ceres_blackout::{
-    BlackoutTimer, FinishedPasses, PreparedPicture, PublishedPicture, TimerSprite, WaitPasses,
+    BlackoutTimer, FinishedPasses, PreparedPicture, PublishedPicture, RoomName, StatusBarFrames,
+    StatusBarStock, TimerSprite, WaitPasses,
 };
 use types::save_files::{BatteryImage, EncodedRun};
+
+/// HUD inputs an ordinary frame could leave.
+pub(in crate::production) fn ordinary() -> OrdinaryHudInputs {
+    let energy = types::WholeEnergy::new(99).unwrap();
+    OrdinaryHudInputs {
+        capacity: energy,
+        reserve: types::WholeEnergy::ZERO,
+        reserve_mode: types::save_files::ReserveMode::Manual,
+        ammunition: enum_map::EnumMap::from_fn(|_| types::save_files::Supply {
+            current: 0,
+            maximum: 0,
+        }),
+        stock: StatusBarStock(0),
+        facing: types::Facing::Screen,
+        position: types::Pair {
+            x: std::num::Wrapping(0),
+            y: std::num::Wrapping(0),
+        },
+        room: RoomName("Shaft".to_owned()),
+        map: ExploredCells::zeroed(),
+        mini_map_runs: true,
+        mini_map_off: false,
+    }
+}
 
 fn pending() -> (State, Content) {
     let format = Format::test_format();
@@ -16,6 +42,7 @@ fn pending() -> (State, Content) {
             published: PublishedPicture {
                 light: BlackoutLight::FULL,
                 timer_sprites: vec![TimerSprite(29)],
+                colours: Palette([types::Colour::BLACK; types::PALETTE_SLOTS]),
             },
             pass: WorkPass::Prepared(PreparedPicture {
                 timer_sprites: vec![TimerSprite(31)],
@@ -26,6 +53,7 @@ fn pending() -> (State, Content) {
             },
             shaft: ShaftStage::Rotating,
             finished: FinishedPasses(19),
+            status_bar_frames: StatusBarFrames(7),
         },
         countdown: Countdown::Begun(interface_hud::BegunCountdown {
             time_left: interface_hud::TimeLeft::RUN_OUT,
@@ -62,6 +90,7 @@ fn pending() -> (State, Content) {
             graphics: data::pose::tiles::Graphics::default(),
             standing: None,
             hud: None,
+            ordinary: Some(ordinary()),
             figures: Figures {
                 frame: data::spritemap::Spritemap::default(),
                 digits: std::array::from_fn(|_| data::spritemap::Spritemap::default()),
@@ -163,12 +192,21 @@ fn checkpoint_shape_covers_the_scene_and_the_carried_owners() {
         assert_eq!(state.validate(&content), Ok(()));
         wire.extend(canonical::to_bytes(&state.owners));
     }
+    // The scene's published colours are a palette, whose constructor fixes its length.
+    struct ScenePin;
+    impl Pinned for ScenePin {
+        type State = BlackoutState;
+        const NAME: &'static str = "ceres-elevator-blackout-scene";
+        const SHAPE: u64 = 0;
+        const TRACE_SEQ_LENGTHS: &'static [(&'static str, usize)] =
+            &[("PublishedPicture", types::PALETTE_SLOTS)];
+    }
     let digest = data::rom::sha256(&wire);
     let shape = canonical::SchemaHasher::new()
-        .schema(canonical::model::shape::<BlackoutState>().unwrap())
+        .schema(canonical::model::trace_shape::<ScenePin>().unwrap())
         .schema(u64::from_le_bytes(*digest.first_chunk().unwrap()))
         .finish();
-    assert_eq!(shape, OwnersPin::SHAPE);
+    assert_eq!(shape, OwnersPin::SHAPE, "{shape:#018X}");
 }
 
 #[test]

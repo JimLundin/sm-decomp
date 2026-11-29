@@ -7,7 +7,8 @@ use super::{
 use crate::state::video::{DMA_CHANNELS, Video};
 use canonical::{Canonical, model::Model};
 use data::assets::countdown::IndirectHdmaStart;
-use types::ceres_blackout::FlightRoute;
+use types::landing_load::Destination;
+use types::zebes::SubtitleChoice;
 
 /// Assets of the room, station, flight and receiving loader.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -133,29 +134,28 @@ impl Cinematics {
 }
 
 impl Shaft {
-    /// Hands the shaft's owners to the station. The CGRAM the blackout published becomes the
-    /// palette the colour effects write.
+    /// Hands the shaft's owners to the station with the run the scene carries. The colours the
+    /// blackout last published become the palette the colour effects write.
     fn dispatch(
         &mut self,
         receipt: &blackout::Dispatch,
         effects: world_palette_effects::Rules,
     ) -> Result<Cinematics, departure::Fault> {
-        let mut palette = types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]);
-        for (slot, word) in palette.0.iter_mut().zip(&receipt.palette) {
-            *slot = types::Colour::new(word.0)
-                .ok_or(departure::Fault::Station(explosion::Fault::Palette))?;
-        }
-        let destination = match receipt.route {
-            FlightRoute::ZebesFlight => explosion::Destination::LandingSite,
+        let run = &receipt.run;
+        let destination = match run.destination {
+            Destination::LandingSite => explosion::Destination::LandingSite,
+            Destination::Elsewhere => {
+                return Err(departure::Fault::Station(explosion::Fault::State));
+            }
         };
         let station = explosion::State::start(
-            receipt.finished,
+            run.finished.0,
             receipt.health,
-            receipt.maximum,
+            run.health.capacity.get(),
             destination,
-            receipt.japanese_subtitles,
+            run.subtitles == SubtitleChoice::WithJapanese,
             super::played::zebes::Colours {
-                palette,
+                palette: run.colours.clone(),
                 // Residual for #1015: no owner before the station runs colour effects. The
                 // setup's stop comes before the station's first advance, so these places are
                 // never read.

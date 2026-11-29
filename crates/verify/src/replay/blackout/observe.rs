@@ -3,7 +3,7 @@ use super::{ExpectedCut, Outcome, data_failure, digits, word};
 use crate::replay::compare::Observation;
 use game::production::{
     Production,
-    blackout::{Output, Request, SoundChannel},
+    blackout::{Output, Request, RoomWork, SoundChannel},
 };
 use game::state::video::Oam;
 use oracle_record::{Cut, FrameRecord, NmiKind};
@@ -231,7 +231,7 @@ pub(in crate::replay) fn actual(
         if let Some(dispatch) = &out.dispatch {
             bytes.extend(memory(
                 &[],
-                dispatch.palette.iter().map(|c| c.0),
+                dispatch.run.colours.0.iter().map(|c| c.bits()),
                 &oam_bytes(&dispatch.oam),
             ));
         }
@@ -243,9 +243,12 @@ pub(in crate::replay) fn actual(
 fn requests(out: &Output) -> Vec<u8> {
     let mut req = Vec::new();
     for r in &out.requests {
-        match *r {
+        match r {
+            Request::RoomPass(pass) => req.push(match pass.work {
+                RoomWork::Ordinary => 13,
+                RoomWork::Locked(_) => 2,
+            }),
             Request::StandAndLock => req.push(1),
-            Request::ContinueRoom => req.push(2),
             Request::DisableShaftInterrupts => req.push(3),
             Request::PrepareSpriteOnly => req.push(4),
             Request::CaptureEscapeSave(_) => req.push(5),
@@ -255,16 +258,18 @@ fn requests(out: &Output) -> Vec<u8> {
                 SoundChannel::Two => 8,
                 SoundChannel::Three => 9,
             }),
+            Request::FinishSaveWrite => req.push(12),
             Request::PrepareStationExplosion(_) => req.push(10),
             Request::DispatchExplosion(_) => req.push(11),
         }
     }
     if let Some(dispatch) = &out.dispatch {
+        let run = &dispatch.run;
         req.extend(words([
-            dispatch.finished,
-            dispatch.health.energy.whole.get(),
-            dispatch.maximum,
-            u16::from(dispatch.japanese_subtitles),
+            run.finished.0,
+            run.health.energy.get(),
+            run.health.capacity.get(),
+            u16::from(run.subtitles == types::zebes::SubtitleChoice::WithJapanese),
         ]));
     }
     req
@@ -337,11 +342,13 @@ pub(in crate::replay) fn expected(
         ]));
         r
     } else if station {
-        audio(last, now, current.index)?
+        let mut r = vec![12];
+        r.extend(audio(last, now, current.index)?);
+        r
     } else if flow == 34 && previous_flow == 33 {
         vec![3, 4, 5]
     } else if previous_flow == 8 && flow == 32 {
-        vec![1]
+        vec![13, 1]
     } else if matches!(previous_flow, 32 | 33) {
         vec![2]
     } else {

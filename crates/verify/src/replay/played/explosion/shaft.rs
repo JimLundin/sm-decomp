@@ -57,6 +57,7 @@ pub(super) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content)
             graphics: data::pose::tiles::Graphics::default(),
             standing: Some(standing),
             hud: Some(hud),
+            ordinary: Some(blackout::seed::ordinary(record)?),
         },
         raster_opening,
         departure: load_content(rom)?,

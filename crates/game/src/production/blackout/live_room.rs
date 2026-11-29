@@ -1,17 +1,18 @@
 //! Run the blackout scene with the work already performed by the live shaft.
 
 use super::{
-    BlackoutLight, BlackoutPhase, BlackoutState, Countdown, Fault, LockedHud, Opportunity, Owners,
-    Platform, Reach, Request, RoomPass, ShaftStage, State, TimerActivity, TimerCentiseconds,
-    WorkPass, picture, save_files,
+    BlackoutLight, BlackoutPhase, BlackoutState, Countdown, Fault, Health, LockedHud,
+    OrdinaryHudInputs, Owners, Part, Platform, Reach, Request, RoomPass, RoomWork, ShaftStage,
+    State, Surroundings, TimerActivity, TimerCentiseconds, WorkPass, picture, save_files,
 };
 use crate::production::played::{self, front_end};
 use crate::state::video::Video;
 use boss_ceres_ridley::ElevatorLock;
 use canonical::model::Model;
 use types::ceres_blackout::{
-    BlackoutLevel, BlackoutTimer, FinishedPasses, PreparedPicture, PublishedPicture, TimerSprite,
+    BlackoutLevel, BlackoutTimer, FinishedPasses, PublishedPicture, StatusBarFrames, TimerSprite,
 };
+use types::options::Language;
 use types::{Area, StationId};
 
 /// Blackout phase and publication while the shaft still supplies ordinary room work.
@@ -19,6 +20,10 @@ use types::{Area, StationId};
 pub struct LiveRoom {
     scene: BlackoutState,
     standing: Option<super::StandingFrame>,
+    /// The HUD inputs the last ordinary frame left, which each new cut hands the scene.
+    ordinary: OrdinaryHudInputs,
+    /// The chosen language.
+    language: Language,
 }
 
 impl LiveRoom {
@@ -28,6 +33,13 @@ impl LiveRoom {
         &self.scene
     }
 
+    /// The HUD inputs the last ordinary frame left, which the departure's scheduler keeps
+    /// handing the scene.
+    #[must_use]
+    pub const fn ordinary(&self) -> &OrdinaryHudInputs {
+        &self.ordinary
+    }
+
     /// Consume the elevator reach after the ordinary room has already worked.
     ///
     /// # Errors
@@ -35,47 +47,57 @@ impl LiveRoom {
     pub fn reached(
         room: &mut played::State,
         reach: ElevatorLock,
-        before: FinishedPasses,
+        (before, frames): (FinishedPasses, StatusBarFrames),
         publishes: bool,
+        (ordinary, language): (OrdinaryHudInputs, Language),
     ) -> Result<Self, Fault> {
         let Countdown::Begun(timer) = room.hud.0.countdown else {
             return Err(Fault::Timer);
         };
         let time = TimerCentiseconds(timer.time_left.hundredths());
         let light = room_light(room)?;
-        let mut scene = BlackoutState {
-            phase: BlackoutPhase::Shaft,
-            light,
-            published: PublishedPicture {
+        let mut live = Self {
+            scene: BlackoutState {
+                phase: BlackoutPhase::Shaft,
                 light,
-                timer_sprites: sprites(&room.clock_picture.published),
+                published: PublishedPicture {
+                    light,
+                    timer_sprites: sprites(&room.clock_picture.published),
+                    colours: picture::colours(&room.room_video.video.memory.cgram)?,
+                },
+                pass: WorkPass::Finished,
+                timer: BlackoutTimer {
+                    activity: TimerActivity::Active,
+                    time,
+                },
+                shaft: ShaftStage::Rotating,
+                finished: before,
+                status_bar_frames: frames,
             },
-            pass: WorkPass::Finished,
-            timer: BlackoutTimer {
-                activity: TimerActivity::Active,
-                time,
-            },
-            shaft: ShaftStage::Rotating,
-            finished: before,
+            standing: None,
+            ordinary,
+            language,
         };
-        let requests = screens_blackout::advance(
-            &mut scene,
-            Opportunity::RoomWork(RoomPass {
-                reach: Reach::Reached(time),
-                picture: prepared(room),
-            }),
-        );
-        if requests != [Request::StandAndLock]
-            || !matches!(scene.phase, BlackoutPhase::Hold(wait) if wait.get() == reach.hold)
+        let mut scene = live.scene.clone();
+        let requests =
+            screens_blackout::advance(&mut scene, live.begin(room, Reach::Reached(time)));
+        if !matches!(
+            requests.as_slice(),
+            [
+                Request::RoomPass(RoomPass {
+                    work: RoomWork::Ordinary,
+                    ..
+                }),
+                Request::StandAndLock
+            ]
+        ) || !matches!(scene.phase, BlackoutPhase::Hold(wait) if wait.get() == reach.hold)
         {
             return Err(Fault::State);
         }
         publish(&mut scene, room, publishes)?;
         present(&mut room.room_video.video, &scene, publishes);
-        Ok(Self {
-            scene,
-            standing: None,
-        })
+        live.scene = scene;
+        Ok(live)
     }
 
     /// Whether the final prepared room pass is waiting for the end of vblank.
@@ -101,22 +123,15 @@ impl LiveRoom {
         standing: super::StandingFrame,
         publishes: bool,
     ) -> Result<(), Fault> {
-        if !matches!(
-            self.scene.phase,
-            BlackoutPhase::Hold(_) | BlackoutPhase::Fade
-        ) || !matches!(self.scene.pass, WorkPass::Finished)
-        {
-            return Err(Fault::State);
-        }
         let mut scene = self.scene.clone();
-        let requests = screens_blackout::advance(
-            &mut scene,
-            Opportunity::RoomWork(RoomPass {
-                reach: Reach::NotReached,
-                picture: prepared(room),
-            }),
-        );
-        if requests != [Request::ContinueRoom] {
+        let requests = screens_blackout::advance(&mut scene, self.begin(room, Reach::NotReached));
+        if !matches!(
+            requests.as_slice(),
+            [Request::RoomPass(RoomPass {
+                work: RoomWork::Locked(_),
+                ..
+            })]
+        ) {
             return Err(Fault::State);
         }
         publish(&mut scene, room, publishes)?;
@@ -163,6 +178,23 @@ impl LiveRoom {
     }
 }
 
+impl LiveRoom {
+    /// The new cut the live room has already worked, as the scene takes it: the reach and the
+    /// timer's sprites the room's pass reports.
+    fn begin(&self, room: &played::State, reach: Reach) -> Part {
+        Part::Begin(Surroundings {
+            reach,
+            timer_sprites: sprites(&room.clock_picture.prepared),
+            health: Health {
+                energy: room.health.0.energy.whole,
+                capacity: self.ordinary.capacity,
+            },
+            ordinary_hud: self.ordinary.clone(),
+            language: self.language,
+        })
+    }
+}
+
 /// A live room cannot move into the departure scheduler before its prepared final pass.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TransferFault {
@@ -189,12 +221,6 @@ fn sprites(entries: &[[u8; 5]]) -> Vec<TimerSprite> {
         .collect()
 }
 
-fn prepared(room: &played::State) -> PreparedPicture {
-    PreparedPicture {
-        timer_sprites: sprites(&room.clock_picture.prepared),
-    }
-}
-
 fn present(video: &mut Video, scene: &BlackoutState, publishes: bool) {
     picture::light(&mut video.batch.registers, scene.light);
     if publishes {
@@ -204,14 +230,17 @@ fn present(video: &mut Video, scene: &BlackoutState, publishes: bool) {
 
 fn publish(scene: &mut BlackoutState, room: &played::State, publishes: bool) -> Result<(), Fault> {
     if publishes {
-        screens_blackout::advance(scene, Opportunity::Publication);
+        let colours = picture::colours(&room.room_video.video.memory.cgram)?;
+        screens_blackout::advance(scene, Part::Published(Box::new(colours)));
         if !matches!(scene.pass, WorkPass::Finished)
             || scene.published.timer_sprites != sprites(&room.clock_picture.published)
         {
             return Err(Fault::Picture);
         }
     }
-    if scene.finished.0 != room.frame.finished_frames {
+    if scene.finished.0 != room.frame.finished_frames
+        || scene.status_bar_frames.0 != room.frame.count.0
+    {
         return Err(Fault::State);
     }
     Ok(())

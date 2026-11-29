@@ -8,12 +8,13 @@ use game::production::blackout::{Owners, Platform, State};
 use game::state::video::{Colour, Oam, OamEntry, Video, VramWord};
 use oracle_record::FrameRecord;
 use save_files::SaveFormat;
+use std::num::Wrapping;
 use types::{
-    RandomNumber, RandomSequence,
+    Facing, Pair, RandomNumber, RandomSequence, WholeEnergy,
     ceres_blackout::{
         BlackoutLevel, BlackoutLight, BlackoutPhase, BlackoutState, BlackoutTimer, FinishedPasses,
-        PreparedPicture, PublishedPicture, ShaftStage, TimerActivity, TimerCentiseconds,
-        TimerSprite, WorkPass,
+        OrdinaryHudInputs, PreparedPicture, PublishedPicture, RoomName, ShaftStage,
+        StatusBarFrames, StatusBarStock, TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
     },
     file_select::Slot,
     save_files::{BatteryImage, PendingAction},
@@ -103,6 +104,7 @@ pub(in crate::replay) fn read(
         published: PublishedPicture {
             light: light(r.ppu.inidisp & 15),
             timer_sprites: timer_sprites(&video.memory.oam),
+            colours: colours(r)?,
         },
         pass: if late {
             WorkPass::Prepared(PreparedPicture {
@@ -117,6 +119,7 @@ pub(in crate::replay) fn read(
         },
         shaft: ShaftStage::Rotating,
         finished: FinishedPasses(word(ram, 0x5b6)?),
+        status_bar_frames: StatusBarFrames(super::byte(ram, 0x5b5)?),
     };
     Ok(State {
         owners: Model(Owners {
@@ -134,6 +137,72 @@ pub(in crate::replay) fn read(
         video,
         platform,
         hud: None,
+    })
+}
+
+/// The colours the display shows, from live CGRAM.
+fn colours(r: &FrameRecord) -> Result<types::Palette, Outcome> {
+    let bad = || data_failure(Some(r.index), "blackout published colours");
+    let mut palette = types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]);
+    for (slot, word) in palette.0.iter_mut().zip(r.cgram.iter()) {
+        *slot = types::Colour::new(*word).ok_or_else(bad)?;
+    }
+    Ok(palette)
+}
+
+/// The two HUD inputs `OrdinaryHudInputs` lists that no owner produces: the stock word, read from
+/// `09A2`, and the room's name in the room content. They are observed only because the model's
+/// interface requires them; nothing reads them, `09A2`'s meaning as the stock is not
+/// established, and #1161 deletes them.
+pub(in crate::replay) fn unproduced(
+    r: &FrameRecord,
+) -> Result<(StatusBarStock, RoomName), Outcome> {
+    let bad = || data_failure(Some(r.index), "blackout stock and room name");
+    let room = data::room::RoomKey::from_room_pointer(word(&r.wram, 0x079b)?);
+    let name = import::world::id(room)
+        .and_then(data::assets::world::rooms::name)
+        .ok_or_else(bad)?;
+    Ok((
+        StatusBarStock(word(&r.wram, 0x09a2)?),
+        RoomName(name.to_owned()),
+    ))
+}
+
+/// The HUD inputs the last ordinary frame left, as the record holds them: the elevator's hold
+/// changes none of them. The mini-map runs under the state handlers the HUD's decode names.
+pub(in crate::replay) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, Outcome> {
+    let bad = || data_failure(Some(r.index), "blackout ordinary HUD inputs");
+    let ram = &r.wram;
+    let capture = Capture::from_record(r).ok_or_else(bad)?;
+    let whole = |count| WholeEnergy::new(count).ok_or_else(bad);
+    let facing = if hud::facing(ram)? == interface_hud::Facing::Screen {
+        Facing::Screen
+    } else {
+        match super::byte(ram, 0x0a1e)? {
+            4 => Facing::Left,
+            8 => Facing::Right,
+            _ => return Err(bad()),
+        }
+    };
+    let (stock, room) = unproduced(r)?;
+    Ok(OrdinaryHudInputs {
+        capacity: whole(capture.profile.energy.maximum)?,
+        reserve: whole(capture.profile.reserves.current)?,
+        reserve_mode: capture.profile.reserve_mode,
+        ammunition: capture.profile.ammunition,
+        stock,
+        facing,
+        position: Pair {
+            x: Wrapping(word(ram, 0x0af6)?),
+            y: Wrapping(word(ram, 0x0afa)?),
+        },
+        room,
+        map: capture.live_map,
+        mini_map_runs: matches!(
+            word(ram, 0x0a44)?,
+            0xe725 | 0xe7f5 | 0xe86a | 0xe8dc | 0xe8ec | 0xe8aa
+        ),
+        mini_map_off: word(ram, 0x05f7)? != 0,
     })
 }
 
