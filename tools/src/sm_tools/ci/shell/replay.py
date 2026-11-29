@@ -15,6 +15,7 @@ from sm_tools.ci.core.replay import (
     part_report,
     parts,
     reproduce,
+    shards,
 )
 from sm_tools.ci.shell import check_replay_transition
 
@@ -46,10 +47,11 @@ def run_baseline(receipt: str) -> int:
         return 2
     if status := transition():
         return status
+    count = shards(os.environ, os.process_cpu_count())
     with tempfile.TemporaryDirectory() as directory:
         logs = Path(directory)
         running: list[tuple[str, subprocess.Popen[bytes]]] = []
-        for label, command in parts(os.environ, logs).items():
+        for label, command in parts(os.environ, logs, count).items():
             with (logs / f"{label}.log").open("w") as log:
                 running.append((
                     label,
@@ -63,7 +65,7 @@ def run_baseline(receipt: str) -> int:
         if any(statuses):
             return 1
         return subprocess.run(
-            merge(os.environ, logs, receipt), check=False
+            merge(os.environ, logs, receipt, count), check=False
         ).returncode
 
 

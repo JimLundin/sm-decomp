@@ -7,15 +7,16 @@ from ordered import FrozenList, FrozenOrderedDict
 USAGE = """usage: replay baseline RECEIPT | replay case ID [ARG...]
 
 baseline: checks the required witnesses and the whole reviewed baseline at once, the witnesses
-beside three indexed shards, and merges the shard receipts into RECEIPT, byte for byte the receipt
-one unsharded check writes. Every part runs to its end and prints its log under its own label;
+beside indexed shards, one for each core but the witnesses' (at least one; SM_REPLAY_SHARDS sets
+the number), and merges the shard receipts into RECEIPT, byte for byte the receipt one unsharded
+check writes. Every part runs to its end and prints its log under its own label;
 any failing part fails the check. Needs SM_CACHE, SM_ROM and SM_AUDIO_NATIVE.
 
 case: checks one indexed diagnostic case, building the verifier from the checkout unless SM_TOOLS
 names one; ARGs go to `tools replay check`."""
 INDEX = "scenarios/replay/index.toml"
 BASELINE = "scenarios/replay/baseline.toml"
-SHARDS = 3
+WITNESS_CORES = 1
 BUILT_TOOLS = "target/verify/tools"
 DEFAULT_ROM = "rom/sm.smc"
 REQUIRED = FrozenList(("SM_CACHE", "SM_ROM", "SM_AUDIO_NATIVE"))
@@ -95,8 +96,15 @@ def shard_receipt(logs: PurePath, shard: int) -> str:
     return str(logs / f"shard-{shard}.toml")
 
 
+def shards(env: Mapping[str, str], cores: int | None) -> int:
+    chosen = env.get("SM_REPLAY_SHARDS", "")
+    if chosen.isdigit() and int(chosen) > 0:
+        return int(chosen)
+    return max(1, (cores or 1) - WITNESS_CORES)
+
+
 def parts(
-    env: Mapping[str, str], logs: PurePath
+    env: Mapping[str, str], logs: PurePath, count: int
 ) -> FrozenOrderedDict[str, FrozenList[str]]:
     shards = FrozenOrderedDict(
         (
@@ -107,13 +115,13 @@ def parts(
                 ("--all",),
                 (
                     "--shard",
-                    f"{shard}/{SHARDS}",
+                    f"{shard}/{count}",
                     "--write",
                     shard_receipt(logs, shard),
                 ),
             ),
         )
-        for shard in range(SHARDS)
+        for shard in range(count)
     )
     return FrozenOrderedDict({"witnesses": WITNESSES}) | shards
 
@@ -126,11 +134,11 @@ def part_report(label: str, status: int, log: str) -> str:
 
 
 def merge(
-    env: Mapping[str, str], logs: PurePath, receipt: str
+    env: Mapping[str, str], logs: PurePath, receipt: str, count: int
 ) -> FrozenList[str]:
     receipts = FrozenList(
         argument
-        for shard in range(SHARDS)
+        for shard in range(count)
         for argument in ("--receipt", shard_receipt(logs, shard))
     )
     return FrozenList((
