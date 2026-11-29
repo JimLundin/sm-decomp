@@ -708,7 +708,7 @@ def test_a_second_full_gate_reuses_the_proof(engine_change: Gate) -> None:
     assert first == 0, out
     again, out = full_gate(engine_change, settings)
     assert again == 0, out
-    assert "PROOF REUSED: " in out
+    assert "GATE REUSED: " in out
     assert out.splitlines()[-2].startswith("PROOF ")
     assert engine_change.ran_checks() == ("prereview",)
 
@@ -717,12 +717,8 @@ def test_a_plain_gate_reuses_a_full_proof(engine_change: Gate) -> None:
     settings = {"SM_GATE_BASE": "HEAD~1"} | replay_environment(engine_change)
     status, out = full_gate(engine_change, settings)
     assert status == 0, out
-    plain = proof_file(out).with_name(
-        proof_file(out).name.removesuffix(".proof.toml")
-    )
-    plain.unlink()
     out = engine_change.passes(settings)
-    assert "PROOF REUSED: " in out
+    assert "GATE REUSED: " in out
     assert engine_change.ran_checks() == ("prereview",)
 
 
@@ -749,7 +745,7 @@ def test_a_proof_without_replay_is_not_reused_once_the_data_is_there(
     settings = {"SM_GATE_BASE": "HEAD~1"} | replay_environment(engine_change)
     status, out = full_gate(engine_change, settings)
     assert status == 0, out
-    assert "PROOF REUSED: " not in out
+    assert "GATE REUSED: " not in out
     assert "replay" in engine_change.ran_checks()
 
 

@@ -53,10 +53,10 @@ from sm_tools.lane.core.gate import (
     not_proved,
     pass_key,
     passed_jobs,
+    plain_jobs,
     prereview_check,
     proof_line,
     proof_name,
-    proof_reused,
     proved_lines,
     ran_with_digest,
     report,
@@ -352,25 +352,18 @@ def recorded_proof(key: str) -> Proof | None:
         return None
 
 
-def reused_line(key: str, wanted: Sequence[str] | None) -> str | None:
+def reused_line(key: str, wanted: Sequence[str]) -> str | None:
     proof = recorded_proof(key)
-    if wanted is not None:
-        if proof is None or not holds_every(tuple(proof.jobs), wanted):
-            return None
-        return "\n".join((
-            proof_reused(f"{proof.commit[:9]} {proof.recorded}"),
-            proof_line(passes() / proof_name(key)),
-        ))
-    record = passes() / key
-    if record.is_file() and record.stat().st_size:
-        return reused(record.read_text())
-    if proof is not None:
-        return proof_reused(f"{proof.commit[:9]} {proof.recorded}")
-    return None
+    if proof is None or not holds_every(tuple(proof.jobs), wanted):
+        return None
+    return "\n".join((
+        reused(f"{proof.commit[:9]} {proof.recorded}"),
+        proof_line(passes() / proof_name(key)),
+    ))
 
 
 def reuse(
-    key: str | None, prereview: Ran, *, deny: bool, wanted: Sequence[str] | None
+    key: str | None, prereview: Ran, *, deny: bool, wanted: Sequence[str]
 ) -> int | None:
     line = (
         reused_line(key, wanted)
@@ -399,13 +392,6 @@ def recordable(key: str | None) -> bool:
         and not out("status", "--porcelain", "--untracked-files=all")
         and out("rev-parse", "HEAD^{tree}") == key_tree(key)
     )
-
-
-def record(key: str | None) -> None:
-    if key and recordable(key):
-        passed = passes()
-        passed.mkdir(parents=True, exist_ok=True)
-        _ = (passed / key).write_text(f"{stamp()} {now()}\n")
 
 
 def record_proof(
@@ -542,12 +528,11 @@ def finish(plan: Plan, ran: Sequence[Ran], stopping: str) -> int:
     if failed(ran) or stopping:
         print(f"GATE FAILED {branch()}")
         return 1
-    record(plan.key)
     if plan.full_proof:
         print("\n".join(proved_lines(passed_jobs(ran, plan.started))))
-        path = record_proof(plan.key, plan.base, ran, plan.started)
-        if path:
-            print(proof_line(path))
+    path = record_proof(plan.key, plan.base, ran, plan.started)
+    if path:
+        print(proof_line(path))
     print(f"GATE OK {stamp()}")
     return 0
 
@@ -561,7 +546,7 @@ def checked(base: str, *, full_proof: bool = False) -> int:
         key,
         prereview,
         deny=plan.deny,
-        wanted=plan.started if full_proof else None,
+        wanted=plan.started if full_proof else plain_jobs(plan.started),
     )
     if reused_status is not None:
         return reused_status

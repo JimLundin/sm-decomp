@@ -21,9 +21,10 @@ vectors' rule owners and each changed domain's adjusted vectors. When the branch
 the faults patch, the build files or the manifest, it builds the whole selectable fault set
 (`check-mutants build`) in place of the manifest validation, naming each fault that doesn't compile.
 
-A pass with nothing uncommitted records its key: the tree, the base's tree, and what the checks
-ran with. A later gate of the same key says whose pass it reuses and runs only the review findings,
-which read the commit messages the key leaves out.
+A pass with nothing uncommitted records the tree's local proof under its key: the tree, the base's
+tree, and what the checks ran with. It prints PROOF and the proof's path before GATE OK. A later
+gate of the same key whose proof holds every job it would run says whose pass it reuses and runs
+only the review findings, which read the commit messages the key leaves out.
 SM_GATE_FRESH=1 runs the checks anyway.
 
 gate --full also runs the rest of CI's jobs that the changes tool starts for the base: adjusted
@@ -35,10 +36,8 @@ SM_ROM, SM_AUDIO_NATIVE, SM_SEARCH_PACKET, SM_TOUCH_PACKET, SM_CONNECTED_SOURCE 
 one is unset or names no path, or the install SM_CACHE sits in is not the pinned replay data
 (`replay-data check`), the gate prints REPLAY NOT PROVED, runs neither and still passes, and CI
 runs them. Builds run at most SM_GATE_HEAVY (default 2) at once. Each job that passes
-prints PROVED with its seconds. A full pass with nothing uncommitted writes the tree's local proof,
-the record CI reads, and prints PROOF and its path before GATE OK; a later full gate of the same
-key reuses a proof that holds every job it would run, and prints PROOF REUSED. A plain gate reuses
-a full proof as it does a plain pass.
+prints PROVED with its seconds, and the proof holds them, the record CI reads; a proof without
+replay is run again once the replay data is there.
 
 A failing check prints its name, its exit status or the signal that killed it, and its finding or
 the tail of its output. While it runs, the gate's process id is in `git rev-parse --git-path
@@ -106,6 +105,7 @@ REPLAY_INPUTS = FrozenList((
     "SM_CONNECTED_SOURCE",
     "SM_LOCK",
 ))
+PLAIN_JOBS = FrozenList(("rules", "rust", "python"))
 REPLAY_OUTPUTS = FrozenList((
     "SM_SEARCH_RECEIPT",
     "SM_SEARCH_FAULT_RECEIPT",
@@ -718,11 +718,8 @@ def proof_line(path: PurePath) -> str:
     return f"PROOF {path}"
 
 
-def proof_reused(record: str) -> str:
-    return (
-        f"PROOF REUSED: {record.strip()} proved this tree over the same base, "
-        "with the same tools"
-    )
+def plain_jobs(started: Sequence[str]) -> FrozenList[str]:
+    return FrozenList(job for job in started if job in PLAIN_JOBS)
 
 
 def holds_every(jobs: Sequence[str], wanted: Sequence[str]) -> bool:
@@ -801,7 +798,7 @@ def failed(ran: Sequence[Ran]) -> bool:
 
 def reused(record: str) -> str:
     return (
-        f"GATE REUSED: {record.strip()} passed this tree over the same base, "
+        f"GATE REUSED: {record.strip()} proved this tree over the same base, "
         "with the same tools"
     )
 
