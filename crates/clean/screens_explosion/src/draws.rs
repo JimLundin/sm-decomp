@@ -126,7 +126,7 @@ impl SceneDraw {
 pub struct OriginOutsideRows {
     /// The draw.
     pub subject: DrawSubject,
-    /// Where its origin would fall, in screen pixels downward.
+    /// The row its origin would be at.
     pub row: i32,
 }
 
@@ -218,7 +218,7 @@ impl DrawingAt<'_> {
     }
 }
 
-/// Spec: `SceneDrawOrder`. A piece's top sits its offset below the draw's origin, and the
+/// Spec: `SceneDrawOrder`. A piece's top row is the origin's row plus its row offset, and the
 /// piece hides when that top is off the shown rows. A shown piece sits its offset right of the
 /// origin, wrapped onto the 512-wide sprite plane.
 fn piece_place(origin: DrawOrigin, offset: PieceOffset) -> PiecePlace {
