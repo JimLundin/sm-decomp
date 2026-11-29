@@ -82,9 +82,9 @@ under the commit rules above.
 
 ## Guardrails and traps
 
-- The root alone updates `main` and publishes `land/*` branches and `refs/proof/*`. Its landing removes a lane's
-  worktree and branches once all its commits are on `main`. Never run `git stash` or change the
-  shared git config.
+- The root alone updates `main` and publishes `land/*` branches and `refs/proof/*`. Its landing
+  removes a lane's worktree and branches once all its commits are on `main`. Never run `git stash`
+  or change the shared git config.
 - Kill only processes you started, by PID. Your gate's PID is in the file
   `git rev-parse --git-path gate.pid` names; stopping it that way stops its checks too. Delete
   your own build outputs.

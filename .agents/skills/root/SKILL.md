@@ -117,6 +117,18 @@ network but the model's API. The implementer checks with `cleanroom test`, which
 names. When the export or a run refuses a brief on a `name` hit, that is usually an ordinary
 phrase that matches the lexicon, which rewording clears.
 
+## Lanes in flight
+
+Keep every lane in the ledger (`uv run --locked --project tools lanes add NAME ROLE BRANCH
+worktree=PATH agent=ID ...`) and end it when it reports. On every status pass run `lanes status`
+and act on each `SILENT` row (a lane quiet past its check-in) and each `DIRTY` row (an ended lane
+with uncommitted work or unpushed commits). Stop a lane only with `lanes stop NAME|BRANCH`, which
+names the agent with its role and branch; never stop one by an ID typed by hand. Send an import's
+`refusal-brief.md` unedited as the follow-up brief. After each landing run
+`uv run --locked --project tools worktree prune`; `worktree add` refuses a lane the disk or the
+lane count can't hold. A group's coordinator (PROCESS, *Roles*) keeps its own lanes in the
+ledger and stages its stack; land it with `uv run --locked --project tools stack land GROUP`.
+
 ## Landing
 
 Before landing a round, complete [PROCESS step 11](../../../docs/cleanroom/PROCESS.md#a-round):

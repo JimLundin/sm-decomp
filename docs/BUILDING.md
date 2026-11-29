@@ -157,6 +157,11 @@ at its `cache` folder, `SM_AUDIO_NATIVE` and `SM_CONNECTED_SOURCE` at its `nativ
 without them, or when `replay-data check "$TEMP/collab/replay-data"` finds the install stale, it
 proves no replay or faults and CI runs those jobs. One install serves every lane.
 
+**Lanes and disk.** `worktree add` refuses a lane when the free space, less
+`SM_LANE_RESERVE_GB` (20), is under one lane's build, `SM_LANE_BUILD_GB` (20), or when
+`SM_LANE_MAX` (12) worktrees already hold a `target/`; `worktree prune` deletes the builds of
+landed lanes and `worktree usage` lists them.
+
 **The seed** is the warm build new lanes start from: `uv run --locked --project tools worktree seed`
 once, and again after big landings ([lane](../.agents/skills/lane/SKILL.md#resources)).
 
