@@ -3,17 +3,17 @@
 
 #![cfg(test)]
 
+use core::num;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
 use types::colour_effects::{
-    ColourEffect, ColourEffectsState, ColourSample, EffectContent, EffectEnd, Place, RunningEffect,
-    SampleDuration,
+    BrokenContent, ColourEffect, ColourEffectRef, ColourEffectsState, ColourSample, EffectContent,
+    EffectEnd, Place, RunningEffect,
 };
-use types::zebes::ColourEffectRef;
 use types::{Checked, Colour, PALETTE_SLOTS, Palette};
 use world_palette_effects::catalogue::{BehaviourId, catalogue};
-use world_palette_effects::{PlaceCount, Request, Rules, play_cut};
+use world_palette_effects::{Request, Rules, check_state, play_cut};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -33,7 +33,7 @@ struct EffectRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SampleRow {
-    frames: SampleDuration,
+    frames: num::NonZeroU16,
     colours: Vec<Colour>,
 }
 
@@ -65,7 +65,7 @@ const fn one_frame() -> u8 {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RulesRow {
-    places: u8,
+    places: num::NonZeroU8,
 }
 
 #[derive(Deserialize)]
@@ -86,8 +86,8 @@ struct Snapshot {
 #[serde(deny_unknown_fields)]
 struct PlaceRow {
     effect: Option<String>,
-    shown: Option<usize>,
-    held: Option<u16>,
+    shown: Option<u16>,
+    left: Option<u16>,
 }
 
 /// The vectors' effects, each given a reference by its name; "Missing" gets one the content
@@ -108,16 +108,9 @@ impl Effects {
             let samples = row
                 .samples
                 .iter()
-                .map(|sample| ColourSample {
-                    duration: sample.frames,
-                    colours: sample.colours.clone(),
-                })
+                .map(|sample| ColourSample::new(sample.frames, sample.colours.clone()).unwrap())
                 .collect();
-            let effect = ColourEffect {
-                first_colour: row.first,
-                samples,
-                end: row.end,
-            };
+            let effect = ColourEffect::new(row.first, samples, row.end).unwrap();
             content.insert(reference, effect);
             names.insert(name.clone(), reference);
         }
@@ -135,21 +128,26 @@ impl Effects {
     }
 
     fn place(&self, row: &PlaceRow) -> Place {
-        match (&row.effect, row.shown, row.held) {
+        match (&row.effect, row.shown, row.left) {
             (None, None, None) => Place::Free,
-            (Some(name), Some(samples_shown), Some(frames_held)) => Place::Running(RunningEffect {
+            (Some(name), Some(samples_shown), Some(frames_left)) => Place::Running(RunningEffect {
                 effect: self.reference(name),
                 samples_shown,
-                frames_held,
+                frames_left,
             }),
-            _ => panic!("a place is {{}} or has effect, shown and held"),
+            _ => panic!("a place is {{}} or has effect, shown and left"),
         }
     }
 
-    fn state(&self, snapshot: &Snapshot) -> ColourEffectsState {
-        ColourEffectsState {
-            places: snapshot.places.iter().map(|row| self.place(row)).collect(),
+    /// The State a snapshot writes: its places from place 1, and free ones after a list that
+    /// stops early, up to the rules' `places`. A longer list stays longer.
+    fn state(&self, snapshot: &Snapshot, rules: Rules) -> ColourEffectsState {
+        let mut places: Vec<Place> = snapshot.places.iter().map(|row| self.place(row)).collect();
+        let count = usize::from(rules.places.get());
+        if places.len() < count {
+            places.resize(count, Place::Free);
         }
+        ColourEffectsState { places }
     }
 
     fn request(&self, row: &RequestRow) -> Request {
@@ -169,16 +167,6 @@ fn colours(listed: &BTreeMap<String, Colour>, mut palette: Palette) -> Palette {
     palette
 }
 
-/// The places with the free ones past the last running place left off: places past the list's
-/// end are free.
-fn running_places(state: &ColourEffectsState) -> Vec<Place> {
-    let mut places = state.places.clone();
-    while places.last() == Some(&Place::Free) {
-        places.pop();
-    }
-    places
-}
-
 fn behaviour_id(entry: &str) -> BehaviourId {
     match entry {
         "EffectStarts" => BehaviourId::EffectStarts,
@@ -196,15 +184,16 @@ fn read_file() -> VectorFile {
 
 /// Plays one vector, returning what it got wrong.
 fn run(effects: &Effects, vector: &Vector) -> Result<(), String> {
-    let rules = vector.rules.as_ref().map_or(Rules::REFERENCE, |row| Rules {
-        places: PlaceCount::new(row.places).unwrap(),
-    });
+    let rules = vector
+        .rules
+        .as_ref()
+        .map_or(Rules::REFERENCE, |row| Rules { places: row.places });
     let requests: Vec<Request> = vector
         .requests
         .iter()
         .map(|row| effects.request(row))
         .collect();
-    let before_state = effects.state(&vector.before);
+    let before_state = effects.state(&vector.before, rules);
     let before_palette = colours(
         &vector.before.palette,
         Palette([Colour::BLACK; PALETTE_SLOTS]),
@@ -221,17 +210,20 @@ fn run(effects: &Effects, vector: &Vector) -> Result<(), String> {
     );
     let (want_state, want_palette, want_refused) = match (&vector.after, vector.unsupported) {
         (Some(after), false) => (
-            effects.state(after),
+            effects.state(after, rules),
             colours(&after.palette, before_palette),
             false,
         ),
-        (None, true) => (before_state, before_palette, true),
+        (None, true) => (before_state.clone(), before_palette, true),
         _ => return Err("a vector has an after or is unsupported, not both".into()),
     };
     if result.is_err() != want_refused {
         return Err(format!("refused: want {want_refused}, got {result:?}"));
     }
-    if running_places(&state) != running_places(&want_state) {
+    if !want_refused && let Err(why) = check_state(&before_state, &effects.content, rules) {
+        return Err(format!("before: a valid State refused, {why:?}"));
+    }
+    if state != want_state {
         return Err(format!(
             "places: want {:?}, got {:?}",
             want_state.places, state.places
@@ -294,17 +286,37 @@ fn every_entry_checked_by_vectors_is_exercised() {
 
 #[test]
 fn the_state_saves_and_restores_whole() {
-    let state = ColourEffectsState {
-        places: vec![
-            Place::Free,
-            Place::Running(RunningEffect {
-                effect: ColourEffectRef(3),
-                samples_shown: 2,
-                frames_held: 1,
-            }),
-        ],
-    };
+    let mut state = ColourEffectsState::all_free(Rules::REFERENCE.places);
+    state.places[1] = Place::Running(RunningEffect {
+        effect: ColourEffectRef(3),
+        samples_shown: 2,
+        frames_left: 1,
+    });
     let text = toml::to_string(&state).unwrap();
     let restored: ColourEffectsState = toml::from_str(&text).unwrap();
     assert_eq!(restored, state);
+}
+
+#[test]
+fn content_that_breaks_a_bound_cannot_be_built() {
+    let duration = num::NonZeroU16::MIN;
+    assert_eq!(
+        ColourSample::new(duration, Vec::new()),
+        Err(BrokenContent::NoColours)
+    );
+    assert_eq!(
+        ColourEffect::new(0, Vec::new(), EffectEnd::Ends),
+        Err(BrokenContent::NoSamples)
+    );
+    let two = ColourSample::new(duration, vec![Colour::BLACK; 2]).unwrap();
+    assert_eq!(
+        ColourEffect::new(255, vec![two.clone()], EffectEnd::Ends),
+        Err(BrokenContent::PastTheLastColour)
+    );
+    let fits = ColourEffect::new(254, vec![two], EffectEnd::StartsOver).unwrap();
+    let text = toml::to_string(&fits).unwrap();
+    let restored: ColourEffect = toml::from_str(&text).unwrap();
+    assert_eq!(restored, fits);
+    let broken = text.replace("first_colour = 254", "first_colour = 255");
+    assert!(toml::from_str::<ColourEffect>(&broken).is_err());
 }

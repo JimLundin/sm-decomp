@@ -1,18 +1,20 @@
 //! One finished frame's advance of every running effect (Spec: `SampleShows`,
 //! `AfterTheLastSample`).
 
-use types::colour_effects::{ColourEffect, ColourSample, EffectContent, EffectEnd, Place};
+use types::colour_effects::{
+    ColourEffect, ColourSample, EffectContent, EffectEnd, Place, RunningEffect,
+};
 use types::{Colour, Palette};
 
 /// What a running effect does on one finished frame.
 enum Step<'a> {
-    /// Spec: `SampleShows`. Its sample still holds: one frame fewer, and nothing written.
-    Hold { frames_held: u16 },
+    /// Spec: `SampleShows`. Its sample still holds: one frame fewer left, and nothing written.
+    Hold { frames_left: u16 },
     /// Spec: `SampleShows`, `AfterTheLastSample`. It writes this sample, the `samples_shown`th
     /// since it started or last started over.
     Show {
         sample: &'a ColourSample,
-        samples_shown: usize,
+        samples_shown: u16,
     },
     /// Spec: `AfterTheLastSample`. It ends and frees its place, writing nothing.
     End,
@@ -35,45 +37,41 @@ fn advance_place(place: &mut Place, content: &EffectContent, palette: &mut Palet
     let Some(effect) = content.get(&running.effect) else {
         return;
     };
-    match step(running.samples_shown, running.frames_held, effect) {
-        Step::Hold { frames_held } => running.frames_held = frames_held,
+    match step(*running, effect) {
+        Step::Hold { frames_left } => running.frames_left = frames_left,
         Step::Show {
             sample,
             samples_shown,
         } => {
-            write_colours(palette, effect.first_colour, &sample.colours);
+            write_colours(palette, effect.first_colour(), sample.colours());
             running.samples_shown = samples_shown;
-            running.frames_held = sample.duration.frames().saturating_sub(1);
+            running.frames_left = sample.duration().get().saturating_sub(1);
         }
         Step::End => *place = Place::Free,
     }
 }
 
-/// The step of an effect with `samples_shown` shown and `frames_held` left: hold while frames
-/// are held, else show the next sample, else, after the last, start over or end.
-fn step(samples_shown: usize, frames_held: u16, effect: &ColourEffect) -> Step<'_> {
-    if let Some(frames_held) = frames_held.checked_sub(1) {
-        return Step::Hold { frames_held };
+/// The step of a running effect: hold while frames are left, else show the next sample, else,
+/// after the last, start over or end.
+fn step(running: RunningEffect, effect: &ColourEffect) -> Step<'_> {
+    if let Some(frames_left) = running.frames_left.checked_sub(1) {
+        return Step::Hold { frames_left };
     }
-    let next = if samples_shown < effect.samples.len() {
-        samples_shown
-    } else {
-        match effect.end {
-            EffectEnd::StartsOver => 0,
-            EffectEnd::Ends => return Step::End,
-        }
-    };
-    // An effect without samples is refused by the importer; with none to show, it ends.
-    effect
-        .samples
-        .get(next)
-        .map_or(Step::End, |sample| Step::Show {
+    match (effect.sample_after(running.samples_shown), effect.end()) {
+        (Some(sample), _) => Step::Show {
             sample,
-            samples_shown: next.saturating_add(1),
-        })
+            samples_shown: running.samples_shown.saturating_add(1),
+        },
+        (None, EffectEnd::StartsOver) => Step::Show {
+            sample: effect.first_sample(),
+            samples_shown: 1,
+        },
+        (None, EffectEnd::Ends) => Step::End,
+    }
 }
 
-/// Writes colours to consecutive palette numbers from `first_colour` on.
+/// Writes colours to consecutive palette numbers from `first_colour` on; the content's bounds
+/// keep every one of them on the screen.
 fn write_colours(palette: &mut Palette, first_colour: u8, colours: &[Colour]) {
     let targets = palette.0.iter_mut().skip(usize::from(first_colour));
     for (target, colour) in targets.zip(colours) {

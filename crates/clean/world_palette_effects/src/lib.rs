@@ -16,17 +16,18 @@ mod rules;
 use types::Palette;
 use types::colour_effects::{ColourEffectsState, EffectContent};
 
-pub use refused::Unsupported;
+pub use refused::{Unsupported, check_state};
 pub use requests::Request;
-pub use rules::{PlaceCount, Rules};
+pub use rules::Rules;
 
 /// Plays one cut: its requests, in order, then `finished_frames` advances one after another.
 /// A lag cut has 0 finished frames, so it applies its requests and writes no colour.
 ///
 /// # Errors
 ///
-/// Spec: `RefusedInput`. `Unsupported` when the State is not one the spec admits, or a start
-/// names an effect the content doesn't hold; the places and the palette are then unchanged.
+/// Spec: `RefusedInput`. `Unsupported` when the State is not one the spec admits for the
+/// content and rules (see `check_state`), or a start names an effect the content doesn't hold;
+/// the places and the palette are then unchanged.
 pub fn play_cut(
     state: &mut ColourEffectsState,
     content: &EffectContent,
@@ -35,9 +36,10 @@ pub fn play_cut(
     finished_frames: u8,
     palette: &mut Palette,
 ) -> Result<(), Unsupported> {
-    refused::check_cut(state, content, requests)?;
+    check_state(state, content, rules)?;
+    refused::check_requests(content, requests)?;
     for request in requests {
-        requests::apply(&mut state.places, *request, rules);
+        requests::apply(&mut state.places, *request);
     }
     for _ in 0..finished_frames {
         advance::finished_frame(&mut state.places, content, palette);

@@ -33,8 +33,7 @@ pub struct Behaviour {
 }
 
 impl BehaviourId {
-    /// Its catalogue entry. `RefusedInput`'s spec kind is "boundary", which `Kind` has no case
-    /// for; it is listed as a mechanic of the domain's boundary.
+    /// Its catalogue entry.
     #[must_use]
     pub const fn behaviour(self) -> Behaviour {
         match self {
