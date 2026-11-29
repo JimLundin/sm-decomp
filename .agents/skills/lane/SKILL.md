@@ -52,8 +52,12 @@ role skill your brief names. For engineering work, follow the task route in AGEN
 
 ## Prove it
 
-- Prove the final tree, after the last rebase, with the standards' runners and prereview, from
-  the top of your worktree:
+- Each check runs once (MODEL §1 decision 39). While iterating, run the narrow checks: the
+  runners' `--affected` names the packages and suites without a pass, `--suite=NAME` runs one
+  suite, and the affected crates' tests and replay cases below. A gated lane hands its
+  narrow-proved head to the gate and takes the gate's fixes in.
+- Then prove the final tree once with the standards' runners and prereview, from the top of
+  your worktree:
 
   ```sh
   "$STANDARDS/rust/check.sh" step --checks=format,lint,test,workflows .
@@ -71,8 +75,9 @@ role skill your brief names. For engineering work, follow the task route in AGEN
   haven't changed prints `passed (recorded)`, and the landing and CI reuse the pass. The ROM
   suites read the replay data through `replay-data run` ([BUILDING](../../../docs/BUILDING.md)).
   A stacked branch runs prereview against the branch it builds on.
-- While iterating, run the narrow checks instead (MODEL §1 decision 39): `--affected` names the
-  packages and suites without a pass, and `--suite=NAME` runs one suite.
+- Hand the proved branch over as it is when `git merge-tree --write-tree origin/main HEAD` exits
+  0: the landing picks it onto `main` and re-runs only the units whose inputs changed. Rebase
+  only to resolve a conflict it names, then prove again.
 - Tests: `cargo test -p <crate>... [-- <libtest args>]` runs the named crates' tests. The replay
   tests execute recorded cases, so build them optimised with `CARGO_PROFILE_TEST_OPT_LEVEL=3`.
 - Behaviour: run the affected indexed cases, then the complete required replay baseline as
@@ -134,6 +139,7 @@ Send the root a report per batch of about 5 commits. Lead with the result in one
 
 ```
 Branch <branch>, based on <base hash>. Checked <tip hash>.
+Turnaround <start> → <hand-off> (<minutes>) for each completed step.
 <hash> <title>        (one line per commit, oldest first, from git log)
 ```
 

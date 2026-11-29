@@ -57,10 +57,11 @@ the root briefs the rest.
 **Groups** (Jim, 2026-11-29). A Feature's rounds that share files or depend on each other form
 a group. Rounds in different groups touch disjoint files, apart from the shared registries the
 group plan names with their single writer per landing. Inside a group the rounds are one stack
-of lane branches, each on the one below, so a shared file changes once per step. When a step
-changes, each step above it rebases onto the one below (`git rebase --onto`) and runs
-the lane's checks again. The stack lands bottom-up as one batch, its lanes in order
-(`land NAME STEP...`). A coordinator runs each group and records its rulings in the group's
+of lane branches, each on the one below, so a shared file changes once per step. A step starts
+integrating on the step below as soon as that step compiles, without waiting for its gate or
+landing. When a lower step's code changes, each step above it rebases onto it (`git rebase
+--onto`) and runs its narrow checks again. The stack lands bottom-up as one batch, its lanes in
+order (`land NAME STEP...`). A coordinator runs each group and records its rulings in the group's
 section of the coordination log; the root keeps the barrier, exports and imports, lands every
 stack, and rules across groups.
 
@@ -124,7 +125,9 @@ Each step names its owner, what it waits for, and its done-condition.
    adds a mechanism (a new table, interpreter or kind of state) or crosses into another domain
    (MODEL §1 decision 20). It gates the spec and the brief together. Done on a verdict of
    LAUNCH. LAUNCH AFTER FIXES sends numbered findings to their owners (the observer for the
-   spec, the root for the brief), then a re-gate of the delta. Any other amendment skips this
+   spec, the root for the brief). The adversary re-gates the delta only when a fix changes a
+   decision, an interface or a vector; the root or the coordinator re-reads a wording-only fix
+   and launches. Any other amendment skips this
    step: its scans still pass before the launch, and the round gate (step 10) reviews the spec
    delta with the code.
 4. **Hold the spec** (root). A round lands whole (step 11), so the spec stays on the
@@ -202,11 +205,12 @@ Each step names its owner, what it waits for, and its done-condition.
    - indexed cases compare the actual production entry with independent records, with carried
      State, declared observations and inputs, null evidence and available complete continuations;
    - the old code it replaces is deleted;
-   - the lane's checks pass on the final tree, after the last rebase
+   - the narrow checks pass at the head the integrator hands to the gate: `--affected`, the
+     affected suites, the affected crates' tests and replay cases. After the gate's fixes the
+     lane's full proof runs once, on the final tree
      ([lane](../../.agents/skills/lane/SKILL.md#prove-it)): the runners' units and suites, the
-     complete reviewed replay baseline with its exact expected Unsupported boundaries among them.
-     Narrow checks run while iterating; the runners run once on the final tree (MODEL §1
-     decision 39);
+     complete reviewed replay baseline with its exact expected Unsupported boundaries among them
+     (MODEL §1 decision 39);
    - the report gives `crates/game`'s net lines from `uv run --locked --project tools volume
      origin/main`, with a reason for each piece of wiring it adds, and names any conversion or
      second copy of state a shared type or a model output would remove (decision 38).
@@ -220,7 +224,8 @@ Each step names its owner, what it waits for, and its done-condition.
     verdict of MERGE.
     1. The spec-and-model part starts at step 7's import, alongside integration. It reads the spec
        delta, the model's leaks and shape, and the blind review when it ran.
-    2. The integration part reads the integration's diff once the integrator reports.
+    2. The integration part reads the integration's diff at the narrow-proved head the
+       integrator reports.
     3. Together the two parts read the leaks, the spec delta when step 3 didn't gate it, replay
        provider independence, carried production State, case outcomes and first differences
        against `main`, and the blind review.
@@ -235,14 +240,19 @@ Each step names its owner, what it waits for, and its done-condition.
        re-reads it in the same pass.
     7. A finding that changes what a spec rule says, a vector, the model or a replay outcome goes
        to its owner: the integrator for the replay provider and the adapter, the next round's
-       queue for model shape and spec gaps.
+       queue for model shape and spec gaps. A small integration finding goes back to the same
+       integrator lane, resumed briefly. The adversary re-reads the fix in the same pass, and
+       re-gates only when the fix changes a decision, an interface or a vector.
+    8. With the fixes in, the integrator runs the full proof once on the final tree, and the
+       landing reuses its recorded passes.
 11. **Land** (root): the spec, the import and the integration of the round together, each
     as its own commits. On the round's branch the root moves a plan domain's `status` in
     [`docs/architecture/domains.toml`](../architecture/domains.toml) when its work starts or
     ends, and regenerates the README
     (`tools report --write`); the integration already carries `played.toml` and the README for
     any played run it moved, and the root reviews those figures. The round then lands like any
-    other branch ([landing](../../.agents/skills/root/SKILL.md#landing)). Every unit and suite
+    other branch ([landing](../../.agents/skills/root/SKILL.md#landing)), handed over as it is
+    unless `git merge-tree` finds a conflict with `origin/main`. Every unit and suite
     must pass before landing, recorded by the landing's checks or run in CI for the units without
     a pass (decision 39). The landing body gives the round's line change for the
     model, game's wiring and the tests apart.
@@ -271,9 +281,10 @@ workflow cleanup and landing time runs beside the rounds at all times (Jim, 2026
 one item at a time, each on its own branch, and the root starts its next item as soon as one
 lands. Each item lands with independent review, like other work.
 
-**Parallel lanes don't share files.** A rebase after main has moved costs a
-rebuild and a re-proof on this machine, which can wipe out the time running in parallel saved.
-So before a lane starts, its brief lists the files it will change, and lanes running at once
+**Parallel lanes don't share files.** A branch whose `git merge-tree --write-tree origin/main
+HEAD` is clean is handed over as it is: the landing picks it onto `main`, and its runners run
+only the units whose inputs changed. A lane rebases only to resolve a conflict. So before a lane
+starts, its brief lists the files it will change, and lanes running at once
 change disjoint files. A file that most work passes through belongs to one lane at a time:
 `tools/mutants.toml` and STATUS. Other lanes don't edit them; they hand their entries (a planted
 fault, a STATUS paragraph) to the root, who adds them when the lane lands. Put findings specific
@@ -311,7 +322,7 @@ both.
 | adversary | any step | one gate per subject |
 | implementer | any step | `crates/clean/types` is shared: two implementers in flight at once each add only new items there, and the second import rebases on the first |
 | blind reviewer | any step | none |
-| integrator | integration or gate | both touch the engine and `crates/verify`: the second rebases on the first, and re-proves the gates |
+| integrator | integration or gate | both touch the engine and `crates/verify`: the landing picks the second onto the first, and the second rebases only at a conflict |
 | engineer | any step | its files lie outside every running round |
 | coordinator | another group's steps | its group's files; it briefs and rules inside its group and lands nothing |
 | root | none | it alone exports, imports and lands; one landing at a time, of one change, a batch of reviewed ones or one group's stack |
