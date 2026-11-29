@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
-/// Words that carry no name on their own; they are dropped without breaking a phrase, so
-/// "open Samus' door" and "open the door" normalise alike.
+/// Words that carry no name on their own; they are dropped, so "open Samus' door" and "open the
+/// door" normalise alike. The lexicon joins across a dropped word; the scan doesn't (`Word::gap`).
 const STOPWORDS: &[&str] = &[
     "a", "an", "the", "of", "to", "if", "is", "are", "was", "be", "been", "and", "or", "for", "in",
     "on", "at", "by", "with", "from", "as", "this", "that", "it", "its", "into", "onto", "than",
@@ -42,7 +42,11 @@ pub fn stem(word: &str) -> String {
 pub struct Word {
     pub stem: String,
     pub line: usize,
+    /// No punctuation stands between it and the word before.
     pub joined: bool,
+    /// A dropped word (a stopword or a number) or a path's slash stands between it and the
+    /// word before, outside one identifier: the lexicon's phrase continues, the scan's doesn't.
+    pub gap: bool,
     /// The source token it came from, when that token was a compound identifier
     /// (`OpenTheDoor`, `open_the_door`).
     pub compound: Option<usize>,
@@ -110,14 +114,16 @@ pub fn words(text: &str) -> Vec<Word> {
     let mut token = String::new();
     let mut token_line = 1usize;
     let mut broken = true;
+    let mut gap = false;
     let mut count = 0usize;
-    let mut flush = |token: &mut String, token_line: usize, broken: &mut bool| {
+    let mut flush = |token: &mut String, token_line: usize, broken: &mut bool, gap: &mut bool| {
         if token.is_empty() {
             return;
         }
         let parts: Vec<String> = token.split('_').flat_map(split_camel).collect();
         let compound = (parts.len() > 1).then_some(count);
         count = count.wrapping_add(1);
+        let mut kept = false;
         for part in parts {
             let lower = part.to_lowercase();
             if lower.chars().any(|c| c.is_ascii_digit()) || STOPWORDS.contains(&lower.as_str()) {
@@ -127,10 +133,13 @@ pub fn words(text: &str) -> Vec<Word> {
                 stem: stem(&lower),
                 line: token_line,
                 joined: !*broken,
+                gap: *gap && !kept,
                 compound,
             });
             *broken = false;
+            kept = true;
         }
+        *gap = !kept;
         token.clear();
     };
     for c in text.chars() {
@@ -141,18 +150,21 @@ pub fn words(text: &str) -> Vec<Word> {
             token.push(c);
             continue;
         }
-        flush(&mut token, token_line, &mut broken);
+        flush(&mut token, token_line, &mut broken, &mut gap);
         if c == '\'' {
             continue;
         }
         if breaks(c) {
             broken = true;
         }
+        if matches!(c, '/' | '\\') {
+            gap = true;
+        }
         if c == '\n' {
             line = line.saturating_add(1);
         }
     }
-    flush(&mut token, token_line, &mut broken);
+    flush(&mut token, token_line, &mut broken, &mut gap);
     out
 }
 
@@ -189,6 +201,28 @@ pub fn ngrams(words: &[Word]) -> Vec<(usize, usize, String)> {
         }
     }
     out
+}
+
+/// The n-grams the name scan reads: a pair only inside one compound identifier
+/// (`NewPressedInput`), and three or four words only inside one run, which punctuation, a
+/// path's separator and a dropped word all end.
+pub fn scan_ngrams(words: &[Word]) -> Vec<(usize, usize, String)> {
+    ngrams(words)
+        .into_iter()
+        .filter(|(start, n, _)| {
+            let run = words
+                .get(*start..start.saturating_add(*n))
+                .unwrap_or_default();
+            one_identifier(run) || (*n > 2 && run.iter().skip(1).all(|w| !w.gap))
+        })
+        .collect()
+}
+
+/// Whether every word of `run` comes from one compound identifier.
+pub fn one_identifier(run: &[Word]) -> bool {
+    run.first()
+        .and_then(|w| w.compound)
+        .is_some_and(|t| run.iter().all(|w| w.compound == Some(t)))
 }
 
 /// Every 2-4 word n-gram of a lexicon name, split at the name's own punctuation.

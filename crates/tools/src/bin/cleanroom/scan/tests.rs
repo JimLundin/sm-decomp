@@ -144,3 +144,95 @@ fn every_other_spelling_is_still_the_phrase() {
         Vec::<usize>::new()
     );
 }
+
+/// The name findings of `src`, scanned as `path` with no allow list, against an invented
+/// lexicon holding `names`.
+fn name_hits(names: &[&str], path: &str, src: &str) -> Vec<String> {
+    let mut lex = Lexicon::default();
+    for name in names {
+        for gram in text::name_ngrams(name) {
+            lex.names
+                .insert(salted::hash(&lex.salt, &format!("n:{gram}")));
+        }
+    }
+    let mut out = Vec::new();
+    file(&lex, &Allow::parse(""), path, src, &mut out);
+    out.into_iter()
+        .filter(|f| f.class == Class::Name)
+        .map(|f| f.detail)
+        .collect()
+}
+
+#[test]
+fn a_pair_never_crosses_a_dropped_word_a_path_or_a_token() {
+    let none = Vec::<String>::new();
+    for (name, path, src) in [
+        // A variable, a dropped "in", then a module path.
+        (
+            "pressed input",
+            "x.rs",
+            "for &pressed in input::finished_frames(&end) {}",
+        ),
+        // Stopwords between distant words.
+        ("gives frame", "x.md", "the push gives her this frame"),
+        ("row origin", "x.md", "The row its origin would be at."),
+        ("drawing no", "x.md", "drawing with no pieces"),
+        ("beam no", "x.md", "no item, no beam and no part"),
+        ("not drawn", "x.md", "whether or not it is drawn"),
+        ("through door", "x.md", "through a door's passage"),
+        ("times frame", "x.md", "How many times a frame draws"),
+        ("number times", "x.md", "the random number 0 or 1 times"),
+        // Prose pairs with nothing between them.
+        ("rows up", "x.md", "that piece 512 rows up"),
+        ("set palette", "x.md", "colour sets palettes"),
+        ("newly pressed", "x.md", "a button newly pressed"),
+        // A path's separator ends a run of three.
+        ("new pressed input", "x.md", "new/pressed input"),
+    ] {
+        assert_eq!(name_hits(&[name], path, src), none, "{name}: {src}");
+    }
+}
+
+#[test]
+fn a_compound_identifier_and_a_prose_run_of_three_still_hit() {
+    for (name, path, src, hit) in [
+        (
+            "new pressed input",
+            "x.rs",
+            "let new_pressed_input = 0;",
+            "new press input",
+        ),
+        (
+            "new pressed input",
+            "x.md",
+            "`NewPressedInput`",
+            "new press input",
+        ),
+        (
+            "pressed input",
+            "x.rs",
+            "let pressed_input = 0;",
+            "press input",
+        ),
+        (
+            "standing facing",
+            "x.rs",
+            "fn standing_facing() {}",
+            "stand facing",
+        ),
+        (
+            "new pressed input",
+            "x.md",
+            "the new pressed input",
+            "new press input",
+        ),
+        (
+            "door open flag",
+            "x.rs",
+            "// a door open flag",
+            "door open flag",
+        ),
+    ] {
+        assert_eq!(name_hits(&[name], path, src), [hit], "{name}: {src}");
+    }
+}

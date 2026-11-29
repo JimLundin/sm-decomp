@@ -208,21 +208,21 @@ fn known(lex: &Lexicon, token: &str) -> bool {
     }
 }
 
-/// Check 2 over a whole text: one finding per phrase run, with its longest hit. An n-gram
-/// inside one compound identifier (`OpenTheDoor`) passes only as an allowed phrase: a name
-/// built from player words is still the original's name.
+/// Check 2 over a whole text: one finding per phrase run, with its longest hit. A pair counts
+/// only inside one compound identifier, and prose only for runs of three or four words
+/// (`text::scan_ngrams`). An n-gram inside one compound identifier (`OpenTheDoor`) passes only
+/// as an allowed phrase: a name built from player words is still the original's name.
 fn names(lex: &Lexicon, allow: &Allow, src: &str, mut push: impl FnMut(usize, Class, String)) {
     let words = text::words(src);
     let mut covered_to = 0usize;
     let one_identifier = |start: usize, n: usize| {
-        let run = words
-            .get(start..start.saturating_add(n))
-            .unwrap_or_default();
-        run.first()
-            .and_then(|w| w.compound)
-            .is_some_and(|t| run.iter().all(|w| w.compound == Some(t)))
+        text::one_identifier(
+            words
+                .get(start..start.saturating_add(n))
+                .unwrap_or_default(),
+        )
     };
-    let mut hits: Vec<(usize, usize, String)> = text::ngrams(&words)
+    let mut hits: Vec<(usize, usize, String)> = text::scan_ngrams(&words)
         .into_iter()
         .filter(|(start, n, g)| {
             lex.has(&lex.names, &format!("n:{g}")) && !allow.passes(g, one_identifier(*start, *n))
