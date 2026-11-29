@@ -17,10 +17,14 @@ blocks, the language and the special settings, the sounds it asks for, and the w
 This introduces the options menu's owner. There is no old production owner to replace.
 
 **Reads.**
-- From the platform, at each frame end: whether the game had its work done by it (borrowed until
-  timing is modelled; MODEL decision 35). Such a frame end is a finished one.
-- From the controller, for each finished frame: the pad's buttons just pressed as it began. A,
-  B, Start, Up, Down, Left and Right are acted on (`OptionsButtons`).
+- From the platform, at each frame end, the shared type `types::FrameEnd`, as the title spec's
+  Reads give it: how many frames of work finished since the last frame end, 0, 1 or 2, each with
+  the buttons just pressed as it began, oldest first (borrowed until timing is modelled; MODEL
+  decision 35). In the original two never finish by one frame end in the menu, and no record
+  reaches one; the spec still states what such a frame end does.
+- From the controller, for each finished frame: the pad's buttons just pressed as it began, the
+  shared type `types::ControllerButton`. A, B, Start, Up, Down, Left and Right are acted on
+  (`OptionsButtons`).
 - From file select's owner, at each frame end while file select runs: its stage. On the frame
   end after file select's `OptionsBegin`, the menu begins.
 - From save memory's owner (P2), as the menu begins: the chosen file's settings (the language,
@@ -68,7 +72,7 @@ means blocks of `n + 1` pixels each side. Where a dissolve goes is the cursor's 
 | block size | `BlockSize`, 0 to 15, only while dissolving | `Dissolve`, output |
 | how the file begins | `FileBegins`, the type of save memory's `StartRoute` report: `Intro`, `Escape` or `CeresArrival`, taken when start game is pressed; only while `Leaving` | `OptionsLeave` |
 | settings | `Settings`: `japanese`, `weapon_reset`, `moonwalk`, each on or off | `OptionsChoice`, `SpecialSettings`, output |
-| sounds asked for | `MenuSound` list, oldest first, for the frame end: `CursorMoved`, `Selected` | output |
+| sounds asked for | `MenuSound` list, oldest first, for the frame end: `CursorMoved`, `Selected`; with two finished frames, the first frame's then the second's | output |
 
 All but the sounds are the owner's complete State: a caller can set any combination the table
 allows, read it back, carry it forward and restore it. As the menu begins, the State is
@@ -86,13 +90,14 @@ file's settings.
 - switch: fixed
 - File select at `OptionsBegin` as the frame end comes, save memory's owner starting the chosen
   file → the menu begins: `Loading` at step 0, `Blank(0)`, the file's settings. The same frame end
-  is the menu's first and plays as `OptionsLoad` states
-  [R-begins-after-file-select, C-begins-busy, C-begins-settings].
+  is the menu's first and plays as `OptionsLoad` states, each of its finished frames in turn
+  [R-begins-after-file-select, C-begins-busy, C-begins-settings, C-begins-two-frames].
 - Save memory's owner has no way to start the chosen file → the menu doesn't begin, and the run
   refuses the frame end as Unsupported [C-begins-no-file].
 - File select in any other stage → the menu doesn't begin, and file select plays the frame end
   [C-begins-not-yet, C-begins-title-returns].
-- checked: oracle (R-begins-after-file-select). The other files are constructed.
+- checked: oracle (R-begins-after-file-select). The other files and two frames are
+  constructed.
 
 ### OptionsButtons
 
@@ -119,7 +124,10 @@ file's settings.
 - `Loading` at step 0, a finished frame → step 1 [R-load-first].
 - `Loading` at step 1, a finished frame → `Brightening`, the cursor on start game [R-load-done].
 - `Loading`, a frame end with no frame finished → no change [R-load-busy].
-- checked: oracle (R-load-first, R-load-busy, R-load-done).
+- `Loading` at step 0, two finished frames → `Brightening`, the screen still `Blank(0)`, the
+  cursor on start game [C-two-load]; at step 1, two → `Brightening` at `Lit(1)`
+  [C-two-load-brightens].
+- checked: oracle (R-load-first, R-load-busy, R-load-done); original only for two frames.
 
 ### OptionsBrighten
 
@@ -129,7 +137,10 @@ file's settings.
 - switch: fixed
 - `Brightening` at level `l` (0 when blank), a finished frame → `Lit(l + 1)`; at 15 →
   `Choosing` [R-brighten-first, R-brighten-full].
-- checked: oracle (R-brighten-first, R-brighten-full).
+- `Brightening` at level `l`, two finished frames → `Lit(l + 2)`, or `Choosing` at 15
+  [C-two-brighten]; at 14 the first frame reaches `Choosing` and the second plays there with its
+  own presses, the first frame's presses doing nothing [C-two-brighten-then-choose].
+- checked: oracle (R-brighten-first, R-brighten-full); original only for two frames.
 
 ### OptionsCursor
 
@@ -141,7 +152,9 @@ file's settings.
   special settings, asking for `CursorMoved` [R-up-then-a, C-up-beats-down].
 - The same, no Up, Down just pressed → the item below, from the special settings round to start
   game, asking for `CursorMoved` [C-down-wraps].
-- checked: oracle (R-up-then-a); original only for Down.
+- Two finished frames, each with Down → two items down, asking for `CursorMoved` twice
+  [C-two-moves].
+- checked: oracle (R-up-then-a); original only for Down and two frames.
 
 ### OptionsChoice
 
@@ -158,7 +171,11 @@ file's settings.
   switched, the cursor on start game [C-language, C-language-back]; on the controller or
   special settings → `DissolvingOut` with block size 0 [R-up-then-a, C-controls].
 - `Choosing`, none of these → no change [C-other-buttons].
-- checked: oracle (R-up-then-a, R-start-game); original only for the others.
+- Two finished frames: the second plays in the stage and on the item the first left
+  [C-two-language-then-start, C-two-choose-then-dissolve, C-two-start-then-leave]. The first
+  choosing start game for a file that goes straight on in play → Order that matters
+  [C-two-play-continues].
+- checked: oracle (R-up-then-a, R-start-game); original only for the others and two frames.
 
 ### SpecialSettings
 
@@ -175,7 +192,10 @@ file's settings.
   C-special-end, C-special-b-over-toggle].
 - Otherwise A, Left, Right or Start on weapon-reset or moonwalk → that setting switched, asking
   for `Selected` [R-moonwalk-on, C-weapon-reset, C-moonwalk-off].
-- checked: oracle (R-moonwalk-on, R-special-back); original only for the others.
+- Two finished frames: the second plays on the item and in the stage the first left
+  [C-two-special-move-then-switch, C-two-special-back-then-dissolve].
+- checked: oracle (R-moonwalk-on, R-special-back); original only for the others and two
+  frames.
 
 ### Dissolve
 
@@ -192,8 +212,13 @@ file's settings.
   on weapon-reset, or `ControlsBegin` [R-dissolve-in, R-dissolve-into-special,
   R-dissolve-into-options, C-controls-begin].
 - A frame end with no frame finished → no change [C-busy-dissolve].
+- Two finished frames → two steps, each frame as above: at `Lit(1)` going out, the first reaches
+  dark and `DissolvingIn` and the second brightens to `Lit(1)` with block size 14
+  [C-two-dissolve-through-dark]; at `Lit(14)` coming in, the first reaches the cursor's screen and
+  the second plays there with its own presses [C-two-dissolve-into-special]. The first reaching
+  the controller settings → Order that matters [C-two-controls-begin].
 - checked: oracle (R-dissolve-out, R-dissolve-dark, R-dissolve-in, R-dissolve-into-special,
-  R-dissolve-into-options); original only for the controller settings.
+  R-dissolve-into-options); original only for the controller settings and two frames.
 
 ### OptionsLeave
 
@@ -206,7 +231,11 @@ file's settings.
   `IntroBegins`, `EscapeBegins` or `CeresBegins` by how the file begins, from `Leaving`, or
   `FileSelectAgain` from `Returning` [R-leaving, R-intro-begins, C-escape-begins,
   C-ceres-begins, C-return-dark].
-- checked: oracle (R-leaving, R-intro-begins); original only for the escape and the return.
+- `Leaving` or `Returning` at `Lit(2)`, two finished frames → `Blank(0)` and the way out on the
+  second [C-two-leave-to-dark]. At `Lit(1)` the first takes the way out → Order that matters
+  [C-two-intro-begins, C-two-escape-begins, C-two-ceres-begins, C-two-file-select-again].
+- checked: oracle (R-leaving, R-intro-begins); original only for the escape, the return and two
+  frames.
 
 ## Order that matters
 
@@ -216,4 +245,16 @@ Down and Left switch the setting below [R-moonwalk-on]. B wins over A in the sam
 [C-b-returns, C-special-b-over-toggle]. The frame that chooses a dissolve or start game leaves
 the screen as it was; the darkening starts on the next finished frame. A frame end in a way out
 belongs to the piece that follows [C-after-intro-begins, C-after-escape-begins,
-C-after-ceres-begins].
+C-after-ceres-begins, C-after-way-out-two-frames].
+
+When two frames finish by one frame end, the whole of the first comes before the second, and
+each reads the buttons just pressed as it began, as in the title spec. The sounds asked for are
+the first frame's, then the second's [C-two-moves, C-two-language-then-start].
+
+A frame end whose first finished frame takes a way out (`IntroBegins`, `EscapeBegins`,
+`CeresBegins`, `PlayContinues`, `FileSelectAgain` or `ControlsBegin`) is Unsupported here:
+its second finished frame is the first of the piece that follows, and that piece states it. The
+menu refuses the frame end as it refuses one after a way out, and plays no part of it: the State
+is left as it was before that frame end, and no sound is asked for [C-two-intro-begins,
+C-two-escape-begins, C-two-ceres-begins, C-two-play-continues, C-two-file-select-again,
+C-two-controls-begin]. A way out on the second frame is the menu's [C-two-leave-to-dark].

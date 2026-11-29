@@ -9,15 +9,16 @@
 # `mosaic` (the dissolve's block size, 0 to 15; absent when off), `begins` (how the chosen file
 # begins, only while "leaving": "intro", "ceres-escape" or "ceres-arrival"), and the settings `japanese`,
 # `moonwalk` and `weapon_reset` (true or false).
-# Input: `finished`, 1 when the game had its work done by the frame end, 0 when still busy;
-# `pressed`, one list per finished frame of the buttons just pressed as it began (none when
-# absent); `input.begins`, how the chosen file begins: "intro" (a new file), "ceres-escape",
+# Input, the title vectors' form: `finished`, how many frames of work finished since the last
+# frame end (0, 1 or 2), and `pressed`, one list per finished frame of the buttons just pressed
+# as it began, oldest first (none when absent); `input.begins`, how the chosen file begins: "intro" (a new file), "ceres-escape",
 # "ceres-arrival" or "play" ("intro" when absent).
 # `after` lists the fields the vector checks, and `requests`, the sounds asked for, oldest first
 # (none when absent): "cursor-moved", "selected". `stage` in `after` may be a way out:
 # "intro-begins", "escape-begins", "ceres-begins", "play-continues", "file-select-again" or
 # "controls-begin".
-# `unsupported = true` means the frame end belongs to the piece after a way out.
+# `unsupported = true` means the frame end, or its second finished frame, belongs to the piece
+# after a way out.
 # A vector with `file_select` instead of `before` begins the menu from file select: `file_select`
 # is file select's stage as the frame end comes ("options-begin", "leaving" or "title-returns"),
 # and `input` is save memory's start for the chosen file: the settings `japanese`, `moonwalk` and
@@ -439,3 +440,189 @@ finished = 1
 pressed = [["Start"]]
 input = { begins = "intro" }
 after = { stage = "leaving", begins = "intro", screen = ["lit", 15], requests = ["selected"] }
+
+[[vector]]
+id = "C-begins-two-frames"
+source = "constructed"
+entries = ["OptionsBegins", "OptionsLoad"]
+file_select = "options-begin"
+finished = 2
+input = {}
+after = { stage = "brightening", screen = ["blank", 0], cursor = "start-game", japanese = false, moonwalk = false, weapon_reset = false }
+
+[[vector]]
+id = "C-two-load"
+source = "constructed"
+entries = ["OptionsLoad"]
+before = { stage = "loading", load_step = 0, screen = ["blank", 0], japanese = false, moonwalk = false, weapon_reset = false }
+finished = 2
+after = { stage = "brightening", screen = ["blank", 0], cursor = "start-game" }
+
+[[vector]]
+id = "C-two-load-brightens"
+source = "constructed"
+entries = ["OptionsLoad", "OptionsBrighten"]
+before = { stage = "loading", load_step = 1, screen = ["blank", 0], japanese = false, moonwalk = false, weapon_reset = false }
+finished = 2
+after = { stage = "brightening", screen = ["lit", 1], cursor = "start-game" }
+
+[[vector]]
+id = "C-two-brighten"
+source = "constructed"
+entries = ["OptionsBrighten"]
+before = { stage = "brightening", screen = ["lit", 13], cursor = "start-game", japanese = false, moonwalk = false, weapon_reset = false }
+finished = 2
+after = { stage = "choosing", screen = ["lit", 15], cursor = "start-game" }
+
+[[vector]]
+id = "C-two-brighten-then-choose"
+source = "constructed"
+entries = ["OptionsBrighten", "OptionsCursor"]
+before = { stage = "brightening", screen = ["lit", 14], cursor = "start-game", japanese = false, moonwalk = false, weapon_reset = false }
+finished = 2
+pressed = [["Down"], ["Up"]]
+after = { stage = "choosing", screen = ["lit", 15], cursor = "special", requests = ["cursor-moved"] }
+
+[[vector]]
+id = "C-two-moves"
+source = "constructed"
+entries = ["OptionsCursor"]
+before = { stage = "choosing", screen = ["lit", 15], cursor = "start-game", japanese = false, moonwalk = false, weapon_reset = false }
+finished = 2
+pressed = [["Down"], ["Down"]]
+after = { stage = "choosing", cursor = "japanese", requests = ["cursor-moved", "cursor-moved"] }
+
+[[vector]]
+id = "C-two-language-then-start"
+source = "constructed"
+entries = ["OptionsCursor", "OptionsChoice"]
+before = { stage = "choosing", screen = ["lit", 15], cursor = "start-game", japanese = false, moonwalk = false, weapon_reset = false }
+finished = 2
+pressed = [["Down", "A"], ["A"]]
+input = { begins = "intro" }
+after = { stage = "leaving", begins = "intro", cursor = "start-game", japanese = true, screen = ["lit", 15], requests = ["cursor-moved", "selected", "selected"] }
+
+[[vector]]
+id = "C-two-choose-then-dissolve"
+source = "constructed"
+entries = ["OptionsCursor", "OptionsChoice", "Dissolve"]
+before = { stage = "choosing", screen = ["lit", 15], cursor = "start-game", japanese = false, moonwalk = false, weapon_reset = false }
+finished = 2
+pressed = [["Up", "A"], ["B"]]
+after = { stage = "dissolving-out", mosaic = 1, cursor = "special", screen = ["lit", 14], requests = ["cursor-moved", "selected"] }
+
+[[vector]]
+id = "C-two-start-then-leave"
+source = "constructed"
+entries = ["OptionsChoice", "OptionsLeave"]
+before = { stage = "choosing", screen = ["lit", 15], cursor = "start-game", japanese = false, moonwalk = false, weapon_reset = false }
+finished = 2
+pressed = [["Start"], ["Up"]]
+input = { begins = "intro" }
+after = { stage = "leaving", begins = "intro", cursor = "start-game", screen = ["lit", 14], requests = ["selected"] }
+
+[[vector]]
+id = "C-two-special-move-then-switch"
+source = "constructed"
+entries = ["SpecialSettings"]
+before = { stage = "special", cursor = "weapon-reset", screen = ["lit", 15], japanese = false, moonwalk = false, weapon_reset = false }
+finished = 2
+pressed = [["Down"], ["Right"]]
+after = { stage = "special", cursor = "moonwalk", moonwalk = true, weapon_reset = false, requests = ["cursor-moved", "selected"] }
+
+[[vector]]
+id = "C-two-special-back-then-dissolve"
+source = "constructed"
+entries = ["SpecialSettings", "Dissolve"]
+before = { stage = "special", cursor = "moonwalk", screen = ["lit", 15], japanese = false, moonwalk = true, weapon_reset = false }
+finished = 2
+pressed = [["B"], ["A"]]
+after = { stage = "dissolving-out", mosaic = 1, cursor = "start-game", screen = ["lit", 14], moonwalk = true, requests = ["selected"] }
+
+[[vector]]
+id = "C-two-dissolve-through-dark"
+source = "constructed"
+entries = ["Dissolve"]
+before = { stage = "dissolving-out", mosaic = 14, cursor = "special", screen = ["lit", 1], japanese = false, moonwalk = false, weapon_reset = false }
+finished = 2
+after = { stage = "dissolving-in", mosaic = 14, cursor = "special", screen = ["lit", 1] }
+
+[[vector]]
+id = "C-two-dissolve-into-special"
+source = "constructed"
+entries = ["Dissolve", "SpecialSettings"]
+before = { stage = "dissolving-in", mosaic = 1, cursor = "special", screen = ["lit", 14], japanese = false, moonwalk = false, weapon_reset = false }
+finished = 2
+pressed = [["Down"], ["Right"]]
+after = { stage = "special", cursor = "weapon-reset", screen = ["lit", 15], weapon_reset = true, requests = ["selected"] }
+
+[[vector]]
+id = "C-two-leave-to-dark"
+source = "constructed"
+entries = ["OptionsLeave"]
+before = { stage = "leaving", begins = "intro", cursor = "start-game", screen = ["lit", 2], japanese = false, moonwalk = true, weapon_reset = false }
+finished = 2
+after = { stage = "intro-begins", screen = ["blank", 0], moonwalk = true }
+
+[[vector]]
+id = "C-two-intro-begins"
+source = "constructed"
+entries = ["OptionsLeave"]
+before = { stage = "leaving", begins = "intro", cursor = "start-game", screen = ["lit", 1], japanese = false, moonwalk = true, weapon_reset = false }
+finished = 2
+pressed = [[], ["A"]]
+after = { unsupported = true }
+
+[[vector]]
+id = "C-two-escape-begins"
+source = "constructed"
+entries = ["OptionsLeave"]
+before = { stage = "leaving", begins = "ceres-escape", cursor = "start-game", screen = ["lit", 1], japanese = false, moonwalk = false, weapon_reset = false }
+finished = 2
+after = { unsupported = true }
+
+[[vector]]
+id = "C-two-ceres-begins"
+source = "constructed"
+entries = ["OptionsLeave"]
+before = { stage = "leaving", begins = "ceres-arrival", cursor = "start-game", screen = ["lit", 1], japanese = false, moonwalk = false, weapon_reset = false }
+finished = 2
+pressed = [[], ["Start"]]
+after = { unsupported = true }
+
+[[vector]]
+id = "C-two-play-continues"
+source = "constructed"
+entries = ["OptionsChoice"]
+before = { stage = "choosing", cursor = "start-game", screen = ["lit", 15], japanese = false, moonwalk = false, weapon_reset = false }
+finished = 2
+pressed = [["A"], ["B"]]
+input = { begins = "play" }
+after = { unsupported = true }
+
+[[vector]]
+id = "C-two-file-select-again"
+source = "constructed"
+entries = ["OptionsLeave"]
+before = { stage = "returning", cursor = "start-game", screen = ["lit", 1], japanese = false, moonwalk = false, weapon_reset = false }
+finished = 2
+pressed = [[], ["Up"]]
+after = { unsupported = true }
+
+[[vector]]
+id = "C-two-controls-begin"
+source = "constructed"
+entries = ["Dissolve"]
+before = { stage = "dissolving-in", mosaic = 1, cursor = "controls", screen = ["lit", 14], japanese = false, moonwalk = false, weapon_reset = false }
+finished = 2
+pressed = [["A"], ["A"]]
+after = { unsupported = true }
+
+[[vector]]
+id = "C-after-way-out-two-frames"
+source = "constructed"
+entries = ["OptionsLeave"]
+before = { stage = "intro-begins", cursor = "start-game", screen = ["blank", 0], japanese = false, moonwalk = true, weapon_reset = false }
+finished = 2
+pressed = [["A"], ["A"]]
+after = { unsupported = true }
