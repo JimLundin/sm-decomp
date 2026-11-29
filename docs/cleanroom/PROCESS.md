@@ -214,7 +214,7 @@ Each step names its owner, what it waits for, and its done-condition.
    their ownership and timing explicitly unproved. Required missing integrated producers remain
    Unsupported and are named in the domain's gaps. Previous gameplay never supplies them. A
    constant that game supplies in place of a missing producer becomes an observed input of the
-   scoped case, or a typed Unsupported (Jim, 2026-11-29).
+   scoped case, or a typed Unsupported (Jim, 2026-11-28).
 10. **Round gate** (adversary), in two parts so that review stays off the critical path. Done on a
     verdict of MERGE.
     1. The spec-and-model part starts at step 7's import, alongside integration. It reads the spec
