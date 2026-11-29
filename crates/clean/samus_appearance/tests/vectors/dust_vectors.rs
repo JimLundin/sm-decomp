@@ -14,7 +14,7 @@ use super::{behaviour, frame, kept, moving_content, play, read_file, untouched};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct DustVector {
+pub struct DustVector {
     id: String,
     source: String,
     pub(super) entries: Vec<String>,

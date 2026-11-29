@@ -15,7 +15,7 @@ use super::{behaviour, figure, read_file};
 
 /// A look as the file writes it: a figure and its displayed step.
 #[derive(Clone, Deserialize)]
-pub(super) struct Look(String, u8);
+pub struct Look(String, u8);
 
 impl Look {
     fn look(&self) -> BodyLook {
@@ -124,7 +124,7 @@ impl Art {
 
 /// A vector's invented body content: step pictures by look, and half-sizes by figure.
 #[derive(Default)]
-pub(super) struct ArtContent {
+pub struct ArtContent {
     pub(super) pictures: Vec<(BodyLook, StepPicture)>,
     pub(super) half_heights: Vec<(Figure, u16)>,
 }
@@ -161,7 +161,7 @@ struct Draw {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct BodyPictureVector {
+pub struct BodyPictureVector {
     id: String,
     source: String,
     pub(super) entries: Vec<String>,
@@ -175,7 +175,7 @@ pub(super) struct BodyPictureVector {
     missing: bool,
 }
 
-pub(super) const fn point([x, y]: [u16; 2]) -> Pair<num::Wrapping<u16>> {
+pub const fn point([x, y]: [u16; 2]) -> Pair<num::Wrapping<u16>> {
     Pair {
         x: num::Wrapping(x),
         y: num::Wrapping(y),
@@ -249,7 +249,7 @@ fn body_picture_vectors() {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct PushVector {
+pub struct PushVector {
     id: String,
     source: String,
     pub(super) entries: Vec<String>,
@@ -282,7 +282,7 @@ fn push_at_the_draw_vectors() {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct PassageVector {
+pub struct PassageVector {
     id: String,
     source: String,
     pub(super) entries: Vec<String>,

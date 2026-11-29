@@ -15,7 +15,7 @@ use super::{
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct CannonHistory {
+pub struct CannonHistory {
     id: String,
     source: String,
     pub(super) entries: Vec<String>,

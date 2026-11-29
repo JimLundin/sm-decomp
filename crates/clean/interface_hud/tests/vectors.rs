@@ -8,7 +8,8 @@
 //! gives in its place), as the step it names, which refuses an input the header allows only in
 //! another step.
 
-#[cfg(test)]
+#![cfg(test)]
+
 mod shape {
     //! The vector file's shape, as its header defines it.
 
@@ -738,7 +739,6 @@ mod shape {
     }
 }
 
-#[cfg(test)]
 mod convert {
     //! The vector file's shape turned into the model's types, and a vector run.
 
@@ -2132,519 +2132,516 @@ mod convert {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use interface_hud::{BehaviourId, CATALOGUE, Checked, HudEvent};
+use interface_hud::{BehaviourId, CATALOGUE, Checked, HudEvent};
 
-    use crate::convert::{
-        check_startup_observed, figure_pieces, load, load_changed, pictures, runs_the_model,
-        setup_then_quiet_frame,
-    };
-    use crate::shape::VectorIn;
+use crate::convert::{
+    check_startup_observed, figure_pieces, load, load_changed, pictures, runs_the_model,
+    setup_then_quiet_frame,
+};
+use crate::shape::VectorIn;
 
-    #[test]
-    fn every_startup_passes() {
-        let file = load().unwrap();
-        let pictures = pictures(&file.pictures);
-        assert!(!file.startup.is_empty(), "the file holds no startups");
-        let failures: Vec<String> = file
-            .startup
-            .iter()
-            .filter_map(|case| match case.run(&pictures) {
-                Ok(problems) if problems.is_empty() => None,
-                Ok(problems) => Some(format!("{}: {}", case.id, problems.join("; "))),
-                Err(error) => Some(format!("{}: unreadable: {error}", case.id)),
-            })
-            .collect();
-        assert!(
-            failures.is_empty(),
-            "{} of {} startups fail:\n{}",
-            failures.len(),
-            file.startup.len(),
-            failures.join("\n")
-        );
+#[test]
+fn every_startup_passes() {
+    let file = load().unwrap();
+    let pictures = pictures(&file.pictures);
+    assert!(!file.startup.is_empty(), "the file holds no startups");
+    let failures: Vec<String> = file
+        .startup
+        .iter()
+        .filter_map(|case| match case.run(&pictures) {
+            Ok(problems) if problems.is_empty() => None,
+            Ok(problems) => Some(format!("{}: {}", case.id, problems.join("; "))),
+            Err(error) => Some(format!("{}: unreadable: {error}", case.id)),
+        })
+        .collect();
+    assert!(
+        failures.is_empty(),
+        "{} of {} startups fail:\n{}",
+        failures.len(),
+        file.startup.len(),
+        failures.join("\n")
+    );
+}
+
+#[test]
+fn the_recorded_startup_agrees_with_the_model() {
+    let file = load().unwrap();
+    let pictures = pictures(&file.pictures);
+    let problems = check_startup_observed(&file.startup_observed, &pictures).unwrap();
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// Spec: `NewFileStatusBar`, `NewFileMiniMap`. The State setup hands on is the one ordinary
+/// play reads: a first frame with her energy as setup drew it and nothing else to do
+/// redraws nothing.
+#[test]
+fn the_setup_state_carries_into_play() {
+    let file = load().unwrap();
+    let pictures = pictures(&file.pictures);
+    for case in &file.startup {
+        let (setup, played) = setup_then_quiet_frame(case, &pictures).unwrap();
+        assert_eq!(played, setup, "{}", case.id);
     }
+}
 
-    #[test]
-    fn the_recorded_startup_agrees_with_the_model() {
-        let file = load().unwrap();
-        let pictures = pictures(&file.pictures);
-        let problems = check_startup_observed(&file.startup_observed, &pictures).unwrap();
-        assert!(problems.is_empty(), "{}", problems.join("\n"));
+/// Changes to the file that each add a key or a name its header doesn't define: a key in
+/// each table, a place off its grid or not written "column,row" in each table keyed by
+/// places, and each kind of name.
+const UNKNOWN: [(&str, &str); 50] = [
+    // The new file's tables: a key in each, a place off its grid in each keyed by places,
+    // and a colour set the format lacks.
+    (
+        "id = \"C-new-file-energy\"",
+        "id = \"C-new-file-energy\"\nspeed = 1",
+    ),
+    (
+        "[startup.after]\nupper_row_equal = true\nshown = { energy = 237",
+        "[startup.after]\nspeed = 1\nupper_row_equal = true\nshown = { energy = 237",
+    ),
+    (
+        "id = \"R-new-file-hud\"",
+        "id = \"R-new-file-hud\"\nspeed = 1",
+    ),
+    ("\"31,3\" = \"302:0\"", "\"31,4\" = \"302:0\""),
+    ("\"4,2\" = \"202hv\"", "\"5,2\" = \"202hv\""),
+    ("\"30,2\" = \"202:2hv\"", "\"30,3\" = \"202:2hv\""),
+    (
+        "preview_colours = [[2, 3, 3, 3, 2]",
+        "preview_colours = [[2, 3, 3, 3, 8]",
+    ),
+    ("opening_fill = \"300:6v\"", "opening_fill = \"300:6x\""),
+    // A key in each table.
+    ("[pictures]", "speed = 1\n[pictures]"),
+    (
+        "[vector.inputs.at_start]\nmissiles = [2, 10]",
+        "[vector.inputs.at_start]\nmissiles = [2, 10]\nspeed = 1",
+    ),
+    (
+        "controls = { selection = \"SuperMissiles\", one_shot = false }",
+        "controls = { selection = \"SuperMissiles\", one_shot = false, speed = 1 }",
+    ),
+    (
+        "controls = { selection = \"SuperMissiles\", one_shot = false }",
+        "controls = { selection = \"Bombs\", one_shot = false }",
+    ),
+    (
+        "rules = { one_shot_flash = 4 }",
+        "rules = { one_shot_flash = 4, speed = 1 }",
+    ),
+    (
+        "{ Kraid = [[2, 0], [0, 2]] }",
+        "{ Kraid = [[2, 0], [0, 2]], speed = [] }",
+    ),
+    (
+        "[vector.inputs.new_area]",
+        "[vector.inputs.new_area]\nspeed = 1",
+    ),
+    (
+        "dropped = { what = \"OneShot\" }",
+        "dropped = { what = \"OneShot\", speed = 1 }",
+    ),
+    ("diagonal = \"2E4\"", "diagonal = \"2E4\"\nspeed = \"000\""),
+    ("[pictures.icons]", "[pictures.icons]\nSpeedBooster = []"),
+    ("id = \"C-R1\"", "id = \"C-R1\"\nspeed = 1"),
+    ("[vector.before]", "[vector.before]\nspeed = 1"),
+    (
+        "shown = { energy = 333,",
+        "shown = { speed = 1, energy = 333,",
+    ),
+    ("faces_screen = true", "faces_screen = true\nspeed = 1"),
+    // The shot's cancel is no input of its own: it is the drop before the status bar.
+    (
+        "faces_screen = true",
+        "faces_screen = true\nshot_cancels = true",
+    ),
+    // Whether she can switch is no input of its own: who moves her and her pose decide it.
+    ("faces_screen = true", "can_switch = true"),
+    ("runs = true", "runs = true\nspeed = 1"),
+    ("blocks = [128, 32] }", "blocks = [128, 32], speed = 1 }"),
+    ("collected = false", "collected = false\nspeed = 1"),
+    (
+        "changed = { \"7,2\" = \"055:3\" }",
+        "changed = { \"7,2\" = \"055:3\" }\nspeed = 1",
+    ),
+    (
+        "shown = { energy = 338,",
+        "shown = { speed = 1, energy = 338,",
+    ),
+    // A place off its grid, or not a place, in each table keyed by places. Column 7, row 2
+    // written row first is row 7, which the HUD lacks.
+    ("\"7,2\" = \"055:3\"", "\"2,7\" = \"055:3\""),
+    ("\"7,2\" = \"055:3\"", "\"speed\" = \"055:3\""),
+    ("\"30,20\" = \"06Av\"", "\"64,20\" = \"06Av\""),
+    ("\"30,20\" = \"06Av\"", "\"30\" = \"06Av\""),
+    ("beyond = { \"0,9\"", "beyond = { \"2,9\""),
+    // Each kind of name.
+    ("boss = \"Kraid\"", "boss = \"Mario\""),
+    ("muted_by = \"SpinJump\"", "muted_by = \"Somersault\""),
+    ("source = \"constructed\"", "source = \"recorded\""),
+    ("step = \"BossEvent\"", "step = \"Pause\""),
+    (
+        "\"Switched:Missiles\", \"Click\"",
+        "\"Switched:Missiles\", \"Clack\"",
+    ),
+    ("selection = \"None\"", "selection = \"Nothing\""),
+    (
+        "equipped = [\"XRayScope\"]",
+        "equipped = [\"SpeedBooster\"]",
+    ),
+    ("select = \"Pressed\"", "select = \"Held\""),
+    ("moved_by = \"Demo\"", "moved_by = \"Ghost\""),
+    ("cancel = \"Pressed\"", "cancel = \"Released\""),
+    ("collected = \"Missiles\"", "collected = \"Bombs\""),
+    ("what = \"OneShot\"", "what = \"Everything\""),
+    ("when = \"AfterStatusBar\"", "when = \"Later\""),
+    // A picture, a flip or a colour set the format lacks.
+    ("full_tank = \"0A1\"", "full_tank = \"4A1\""),
+    ("full_tank = \"0A1\"", "full_tank = \"0A1x\""),
+    ("\"7,2\" = \"055:3\"", "\"7,2\" = \"055:8\""),
+];
+
+#[test]
+fn an_unknown_key_or_name_fails_the_file() {
+    for (from, to) in UNKNOWN {
+        assert!(load_changed(from, to).is_err(), "{to} was read");
     }
+}
 
-    /// Spec: `NewFileStatusBar`, `NewFileMiniMap`. The State setup hands on is the one ordinary
-    /// play reads: a first frame with her energy as setup drew it and nothing else to do
-    /// redraws nothing.
-    #[test]
-    fn the_setup_state_carries_into_play() {
-        let file = load().unwrap();
-        let pictures = pictures(&file.pictures);
-        for case in &file.startup {
-            let (setup, played) = setup_then_quiet_frame(case, &pictures).unwrap();
-            assert_eq!(played, setup, "{}", case.id);
-        }
-    }
-
-    /// Changes to the file that each add a key or a name its header doesn't define: a key in
-    /// each table, a place off its grid or not written "column,row" in each table keyed by
-    /// places, and each kind of name.
-    const UNKNOWN: [(&str, &str); 50] = [
-        // The new file's tables: a key in each, a place off its grid in each keyed by places,
-        // and a colour set the format lacks.
-        (
-            "id = \"C-new-file-energy\"",
-            "id = \"C-new-file-energy\"\nspeed = 1",
-        ),
-        (
-            "[startup.after]\nupper_row_equal = true\nshown = { energy = 237",
-            "[startup.after]\nspeed = 1\nupper_row_equal = true\nshown = { energy = 237",
-        ),
-        (
-            "id = \"R-new-file-hud\"",
-            "id = \"R-new-file-hud\"\nspeed = 1",
-        ),
-        ("\"31,3\" = \"302:0\"", "\"31,4\" = \"302:0\""),
-        ("\"4,2\" = \"202hv\"", "\"5,2\" = \"202hv\""),
-        ("\"30,2\" = \"202:2hv\"", "\"30,3\" = \"202:2hv\""),
-        (
-            "preview_colours = [[2, 3, 3, 3, 2]",
-            "preview_colours = [[2, 3, 3, 3, 8]",
-        ),
-        ("opening_fill = \"300:6v\"", "opening_fill = \"300:6x\""),
-        // A key in each table.
-        ("[pictures]", "speed = 1\n[pictures]"),
-        (
-            "[vector.inputs.at_start]\nmissiles = [2, 10]",
-            "[vector.inputs.at_start]\nmissiles = [2, 10]\nspeed = 1",
-        ),
-        (
-            "controls = { selection = \"SuperMissiles\", one_shot = false }",
-            "controls = { selection = \"SuperMissiles\", one_shot = false, speed = 1 }",
-        ),
-        (
-            "controls = { selection = \"SuperMissiles\", one_shot = false }",
-            "controls = { selection = \"Bombs\", one_shot = false }",
-        ),
-        (
-            "rules = { one_shot_flash = 4 }",
-            "rules = { one_shot_flash = 4, speed = 1 }",
-        ),
-        (
-            "{ Kraid = [[2, 0], [0, 2]] }",
-            "{ Kraid = [[2, 0], [0, 2]], speed = [] }",
-        ),
-        (
-            "[vector.inputs.new_area]",
-            "[vector.inputs.new_area]\nspeed = 1",
-        ),
-        (
-            "dropped = { what = \"OneShot\" }",
-            "dropped = { what = \"OneShot\", speed = 1 }",
-        ),
-        ("diagonal = \"2E4\"", "diagonal = \"2E4\"\nspeed = \"000\""),
-        ("[pictures.icons]", "[pictures.icons]\nSpeedBooster = []"),
-        ("id = \"C-R1\"", "id = \"C-R1\"\nspeed = 1"),
-        ("[vector.before]", "[vector.before]\nspeed = 1"),
-        (
-            "shown = { energy = 333,",
-            "shown = { speed = 1, energy = 333,",
-        ),
-        ("faces_screen = true", "faces_screen = true\nspeed = 1"),
-        // The shot's cancel is no input of its own: it is the drop before the status bar.
-        (
-            "faces_screen = true",
-            "faces_screen = true\nshot_cancels = true",
-        ),
-        // Whether she can switch is no input of its own: who moves her and her pose decide it.
-        ("faces_screen = true", "can_switch = true"),
-        ("runs = true", "runs = true\nspeed = 1"),
-        ("blocks = [128, 32] }", "blocks = [128, 32], speed = 1 }"),
-        ("collected = false", "collected = false\nspeed = 1"),
-        (
-            "changed = { \"7,2\" = \"055:3\" }",
-            "changed = { \"7,2\" = \"055:3\" }\nspeed = 1",
-        ),
-        (
-            "shown = { energy = 338,",
-            "shown = { speed = 1, energy = 338,",
-        ),
-        // A place off its grid, or not a place, in each table keyed by places. Column 7, row 2
-        // written row first is row 7, which the HUD lacks.
-        ("\"7,2\" = \"055:3\"", "\"2,7\" = \"055:3\""),
-        ("\"7,2\" = \"055:3\"", "\"speed\" = \"055:3\""),
-        ("\"30,20\" = \"06Av\"", "\"64,20\" = \"06Av\""),
-        ("\"30,20\" = \"06Av\"", "\"30\" = \"06Av\""),
-        ("beyond = { \"0,9\"", "beyond = { \"2,9\""),
-        // Each kind of name.
-        ("boss = \"Kraid\"", "boss = \"Mario\""),
-        ("muted_by = \"SpinJump\"", "muted_by = \"Somersault\""),
-        ("source = \"constructed\"", "source = \"recorded\""),
-        ("step = \"BossEvent\"", "step = \"Pause\""),
-        (
-            "\"Switched:Missiles\", \"Click\"",
-            "\"Switched:Missiles\", \"Clack\"",
-        ),
-        ("selection = \"None\"", "selection = \"Nothing\""),
-        (
-            "equipped = [\"XRayScope\"]",
-            "equipped = [\"SpeedBooster\"]",
-        ),
-        ("select = \"Pressed\"", "select = \"Held\""),
-        ("moved_by = \"Demo\"", "moved_by = \"Ghost\""),
-        ("cancel = \"Pressed\"", "cancel = \"Released\""),
-        ("collected = \"Missiles\"", "collected = \"Bombs\""),
-        ("what = \"OneShot\"", "what = \"Everything\""),
-        ("when = \"AfterStatusBar\"", "when = \"Later\""),
-        // A picture, a flip or a colour set the format lacks.
-        ("full_tank = \"0A1\"", "full_tank = \"4A1\""),
-        ("full_tank = \"0A1\"", "full_tank = \"0A1x\""),
-        ("\"7,2\" = \"055:3\"", "\"7,2\" = \"055:8\""),
-    ];
-
-    #[test]
-    fn an_unknown_key_or_name_fails_the_file() {
-        for (from, to) in UNKNOWN {
-            assert!(load_changed(from, to).is_err(), "{to} was read");
-        }
-    }
-
-    /// Changes to the file that each give a step an input its header allows only in another
-    /// step: a drop's when outside play, an input of a frame outside play, a mini-map that runs
-    /// outside play, and a new area in a frame.
-    const MISPLACED: [(&str, &str); 6] = [
-        (
-            "[vector.inputs]\ndropped = { what = \"Selection\" }",
-            "[vector.inputs]\ndropped = { what = \"Selection\" }\nat_start = { missiles = [1, 1] }",
-        ),
-        (
-            "[vector.inputs]\ndropped = { what = \"Selection\" }\n[vector.after]",
-            "[vector.inputs]\ndropped = { what = \"Selection\" }\n[vector.after]\n\
+/// Changes to the file that each give a step an input its header allows only in another
+/// step: a drop's when outside play, an input of a frame outside play, a mini-map that runs
+/// outside play, and a new area in a frame.
+const MISPLACED: [(&str, &str); 6] = [
+    (
+        "[vector.inputs]\ndropped = { what = \"Selection\" }",
+        "[vector.inputs]\ndropped = { what = \"Selection\" }\nat_start = { missiles = [1, 1] }",
+    ),
+    (
+        "[vector.inputs]\ndropped = { what = \"Selection\" }\n[vector.after]",
+        "[vector.inputs]\ndropped = { what = \"Selection\" }\n[vector.after]\n\
              controls = { selection = \"None\", one_shot = false }",
-        ),
-        (
-            "[vector.inputs]\ndropped = { what = \"Selection\" }",
-            "[vector.inputs]\ndropped = { what = \"Selection\", when = \"AfterStatusBar\" }",
-        ),
-        (
-            "[vector.inputs]\ndropped = { what = \"Selection\" }",
-            "[vector.inputs]\nenergy = [1, 1]\ndropped = { what = \"Selection\" }",
-        ),
-        (
-            "[vector.inputs.mini_map]\nturned_on = true\n[vector.after]",
-            "[vector.inputs.mini_map]\nturned_on = true\nruns = true\n[vector.after]",
-        ),
-        (
-            "muted_by = \"SpinJump\"\n[vector.inputs.mini_map]",
-            "muted_by = \"SpinJump\"\nnew_area = { explored = [] }\n[vector.inputs.mini_map]",
-        ),
-    ];
+    ),
+    (
+        "[vector.inputs]\ndropped = { what = \"Selection\" }",
+        "[vector.inputs]\ndropped = { what = \"Selection\", when = \"AfterStatusBar\" }",
+    ),
+    (
+        "[vector.inputs]\ndropped = { what = \"Selection\" }",
+        "[vector.inputs]\nenergy = [1, 1]\ndropped = { what = \"Selection\" }",
+    ),
+    (
+        "[vector.inputs.mini_map]\nturned_on = true\n[vector.after]",
+        "[vector.inputs.mini_map]\nturned_on = true\nruns = true\n[vector.after]",
+    ),
+    (
+        "muted_by = \"SpinJump\"\n[vector.inputs.mini_map]",
+        "muted_by = \"SpinJump\"\nnew_area = { explored = [] }\n[vector.inputs.mini_map]",
+    ),
+];
 
-    #[test]
-    fn an_input_outside_its_step_fails_a_vector() {
-        for (from, to) in MISPLACED {
-            let file = load_changed(from, to).unwrap();
-            let pictures = pictures(&file.pictures);
-            assert!(
-                file.vector.iter().any(|v| v.run(&pictures).is_err()),
-                "{to} was run"
-            );
-        }
-    }
-
-    /// The entry's name in the spec: its variant's.
-    fn name(id: BehaviourId) -> String {
-        format!("{id:?}")
-    }
-
-    /// The entries a vector exercises: those it lists, and the outputs whose events it expects
-    /// (spec: `Switching`, `SwitchClick`).
-    fn exercised(vector: &VectorIn) -> impl Iterator<Item = String> + '_ {
-        let outputs = vector.after.events.iter().map(|event| match event.0 {
-            HudEvent::Switched { .. } => "Switching".to_owned(),
-            HudEvent::Click => "SwitchClick".to_owned(),
-        });
-        vector.entries.iter().cloned().chain(outputs)
-    }
-
-    #[test]
-    fn every_vector_passes() {
-        let file = load().unwrap();
-        let pictures = pictures(&file.pictures);
-        assert!(!file.vector.is_empty(), "the vector file holds no vectors");
-        let failures: Vec<String> = file
-            .vector
-            .iter()
-            .filter_map(|vector| match vector.run(&pictures) {
-                Ok(problems) if problems.is_empty() => None,
-                Ok(problems) => Some(format!("{}: {}", vector.id, problems.join("; "))),
-                Err(error) => Some(format!("{}: unreadable: {error}", vector.id)),
-            })
-            .collect();
-        assert!(
-            failures.is_empty(),
-            "{} of {} vectors fail:\n{}",
-            failures.len(),
-            file.vector.len(),
-            failures.join("\n")
-        );
-    }
-
-    #[test]
-    fn every_countdown_case_passes() {
-        let file = load().unwrap();
+#[test]
+fn an_input_outside_its_step_fails_a_vector() {
+    for (from, to) in MISPLACED {
+        let file = load_changed(from, to).unwrap();
         let pictures = pictures(&file.pictures);
         assert!(
-            !file.countdown.is_empty(),
-            "the file holds no countdown cases"
-        );
-        let failures: Vec<String> = file
-            .countdown
-            .iter()
-            .filter_map(|case| match case.run(&pictures) {
-                Ok(problems) if problems.is_empty() => None,
-                Ok(problems) => Some(format!("{}: {}", case.id, problems.join("; "))),
-                Err(error) => Some(format!("{}: unreadable: {error}", case.id)),
-            })
-            .collect();
-        assert!(
-            failures.is_empty(),
-            "{} of {} countdown cases fail:\n{}",
-            failures.len(),
-            file.countdown.len(),
-            failures.join("\n")
+            file.vector.iter().any(|v| v.run(&pictures).is_err()),
+            "{to} was run"
         );
     }
+}
 
-    #[test]
-    fn countdown_unknown_fields_and_names_are_rejected() {
-        for (from, to) in [
-            (
-                "id = \"R-countdown-dormant\"",
-                "id = \"R-countdown-dormant\"\nspeed = 1",
-            ),
-            ("scope = \"Model\"\nsource", "scope = \"Anything\"\nsource"),
-            ("before = \"Dormant\"", "before = \"Other\""),
-            (
-                "after = { time = [1, 0, 0], age = 0,",
-                "after = { time = [1, 0, 0], speed = 0, age = 0,",
-            ),
-            (
-                "after = { time = [1, 0, 0], age = 0,",
-                "after = { time = [1, 0], age = 0,",
-            ),
-            (
-                "scene = \"MaintainCountdown\"",
-                "scene = \"InventedChoice\"",
-            ),
-            ("finished = 10764", "finished = 10764\nspeed = 1"),
-            ("finished = 10764", "finished = \"one\""),
-            ("start = [1, 0]", "start = [1]"),
-            ("expected = \"Pass\"", "expected = \"Maybe\""),
-            ("answer = \"NoExpiry\"", "answer = \"Expiry\""),
-            ("picture = \"Absent\"", "picture = \"Digits\""),
-            (
-                "picture = { place = [128, 128], time = [1, 0, 0] }",
-                "picture = { place = [128, 128], time = [1, 0, 0], speed = 1 }",
-            ),
-            ("moved_by = \"Elevator\"", "moved_by = \"Gunship\""),
-            ("step = \"OutOfPlay\"", "step = \"Pause\""),
-            ("picture = \"Kept\"", "picture = \"Held\""),
-            ("sprites = false", "sprites = \"no\""),
-            // The layout's tables: a key in each, and each kind of name.
-            ("[countdown_figures]", "[countdown_figures]\nspeed = 1"),
-            (
-                "id = \"R-layout-start\"",
-                "id = \"R-layout-start\"\nspeed = 1",
-            ),
-            (
-                "{ figure = \"Time\", at = [128, 128] }",
-                "{ figure = \"Time\", at = [128, 128], speed = 1 }",
-            ),
-            (
-                "{ figure = \"Time\", at = [128, 128] }",
-                "{ figure = \"Word\", at = [128, 128] }",
-            ),
-            (
-                "{ figure = \"Digit1\", at = [108, 128] }",
-                "{ figure = \"Digit10\", at = [108, 128] }",
-            ),
-            (
-                "draw = { placing = \"Capped\", count = 15 }",
-                "draw = { placing = \"Wrapping\", count = 15 }",
-            ),
-            (
-                "draw = { placing = \"Capped\", count = 15 }",
-                "draw = { placing = \"Capped\", count = 15, speed = 1 }",
-            ),
-            (
-                "figure_pieces = { time = 6,",
-                "figure_pieces = { speed = 1, time = 6,",
-            ),
-            (
-                "digits = [2, 1, 2, 2, 3, 2, 2, 1, 2, 3]",
-                "digits = [2, 1, 2]",
-            ),
-        ] {
-            assert!(load_changed(from, to).is_err(), "accepted {to}");
-        }
-    }
+/// The entry's name in the spec: its variant's.
+fn name(id: BehaviourId) -> String {
+    format!("{id:?}")
+}
 
-    /// Changes that each give a countdown case a value outside the range the spec gives it: an
-    /// age past 96, seconds past 59, a place past the corner, a start past 59 seconds; a
-    /// refused frame that gives outputs; and a step outside play with a scene, an answer or who
-    /// moves her, or a frame of play with what the doors draw.
-    const OUT_OF_RANGE: [(&str, &str); 9] = [
-        ("age = 4,", "age = 97,"),
-        ("time = [1, 0, 0], age = 4", "time = [1, 60, 0], age = 4"),
-        ("place = [[220, 0], [48, 0]]", "place = [[220, 1], [48, 0]]"),
-        ("start = [1, 0]", "start = [1, 60]"),
+/// The entries a vector exercises: those it lists, and the outputs whose events it expects
+/// (spec: `Switching`, `SwitchClick`).
+fn exercised(vector: &VectorIn) -> impl Iterator<Item = String> + '_ {
+    let outputs = vector.after.events.iter().map(|event| match event.0 {
+        HudEvent::Switched { .. } => "Switching".to_owned(),
+        HudEvent::Click => "SwitchClick".to_owned(),
+    });
+    vector.entries.iter().cloned().chain(outputs)
+}
+
+#[test]
+fn every_vector_passes() {
+    let file = load().unwrap();
+    let pictures = pictures(&file.pictures);
+    assert!(!file.vector.is_empty(), "the vector file holds no vectors");
+    let failures: Vec<String> = file
+        .vector
+        .iter()
+        .filter_map(|vector| match vector.run(&pictures) {
+            Ok(problems) if problems.is_empty() => None,
+            Ok(problems) => Some(format!("{}: {}", vector.id, problems.join("; "))),
+            Err(error) => Some(format!("{}: unreadable: {error}", vector.id)),
+        })
+        .collect();
+    assert!(
+        failures.is_empty(),
+        "{} of {} vectors fail:\n{}",
+        failures.len(),
+        file.vector.len(),
+        failures.join("\n")
+    );
+}
+
+#[test]
+fn every_countdown_case_passes() {
+    let file = load().unwrap();
+    let pictures = pictures(&file.pictures);
+    assert!(
+        !file.countdown.is_empty(),
+        "the file holds no countdown cases"
+    );
+    let failures: Vec<String> = file
+        .countdown
+        .iter()
+        .filter_map(|case| match case.run(&pictures) {
+            Ok(problems) if problems.is_empty() => None,
+            Ok(problems) => Some(format!("{}: {}", case.id, problems.join("; "))),
+            Err(error) => Some(format!("{}: unreadable: {error}", case.id)),
+        })
+        .collect();
+    assert!(
+        failures.is_empty(),
+        "{} of {} countdown cases fail:\n{}",
+        failures.len(),
+        file.countdown.len(),
+        failures.join("\n")
+    );
+}
+
+#[test]
+fn countdown_unknown_fields_and_names_are_rejected() {
+    for (from, to) in [
         (
-            "scene = \"Unknown\"",
-            "scene = \"Unknown\"\nanswer = \"NoExpiry\"",
+            "id = \"R-countdown-dormant\"",
+            "id = \"R-countdown-dormant\"\nspeed = 1",
+        ),
+        ("scope = \"Model\"\nsource", "scope = \"Anything\"\nsource"),
+        ("before = \"Dormant\"", "before = \"Other\""),
+        (
+            "after = { time = [1, 0, 0], age = 0,",
+            "after = { time = [1, 0, 0], speed = 0, age = 0,",
         ),
         (
-            "step = \"OutOfPlay\"\ndrawn = true",
-            "step = \"OutOfPlay\"\nscene = \"MaintainCountdown\"\ndrawn = true",
+            "after = { time = [1, 0, 0], age = 0,",
+            "after = { time = [1, 0], age = 0,",
         ),
         (
-            "step = \"OutOfPlay\"\ndrawn = true",
-            "step = \"OutOfPlay\"\nanswer = \"NoExpiry\"\ndrawn = true",
+            "scene = \"MaintainCountdown\"",
+            "scene = \"InventedChoice\"",
+        ),
+        ("finished = 10764", "finished = 10764\nspeed = 1"),
+        ("finished = 10764", "finished = \"one\""),
+        ("start = [1, 0]", "start = [1]"),
+        ("expected = \"Pass\"", "expected = \"Maybe\""),
+        ("answer = \"NoExpiry\"", "answer = \"Expiry\""),
+        ("picture = \"Absent\"", "picture = \"Digits\""),
+        (
+            "picture = { place = [128, 128], time = [1, 0, 0] }",
+            "picture = { place = [128, 128], time = [1, 0, 0], speed = 1 }",
+        ),
+        ("moved_by = \"Elevator\"", "moved_by = \"Gunship\""),
+        ("step = \"OutOfPlay\"", "step = \"Pause\""),
+        ("picture = \"Kept\"", "picture = \"Held\""),
+        ("sprites = false", "sprites = \"no\""),
+        // The layout's tables: a key in each, and each kind of name.
+        ("[countdown_figures]", "[countdown_figures]\nspeed = 1"),
+        (
+            "id = \"R-layout-start\"",
+            "id = \"R-layout-start\"\nspeed = 1",
         ),
         (
-            "step = \"OutOfPlay\"\ndrawn = true",
-            "step = \"OutOfPlay\"\nmoved_by = \"Elevator\"\ndrawn = true",
+            "{ figure = \"Time\", at = [128, 128] }",
+            "{ figure = \"Time\", at = [128, 128], speed = 1 }",
         ),
         (
-            "scene = \"PresentationOnly\"\nmoved_by = \"Elevator\"",
-            "scene = \"PresentationOnly\"\ndrawn = true\nmoved_by = \"Elevator\"",
+            "{ figure = \"Time\", at = [128, 128] }",
+            "{ figure = \"Word\", at = [128, 128] }",
         ),
-    ];
-
-    #[test]
-    fn a_countdown_value_out_of_range_fails_its_case() {
-        for (from, to) in OUT_OF_RANGE {
-            let file = load_changed(from, to).unwrap();
-            let pictures = pictures(&file.pictures);
-            assert!(
-                file.countdown.iter().any(
-                    |case| !matches!(case.run(&pictures), Ok(problems) if problems.is_empty())
-                ),
-                "{to} passed"
-            );
-        }
-    }
-
-    #[test]
-    fn every_countdown_layout_case_passes() {
-        let file = load().unwrap();
-        let pieces = figure_pieces(&file.countdown_figures);
-        assert!(
-            !file.countdown_layout.is_empty(),
-            "the file holds no layout cases"
-        );
-        let failures: Vec<String> = file
-            .countdown_layout
-            .iter()
-            .filter_map(|case| match case.run(&pieces) {
-                Ok(problems) if problems.is_empty() => None,
-                Ok(problems) => Some(format!("{}: {}", case.id, problems.join("; "))),
-                Err(error) => Some(format!("{}: unreadable: {error}", case.id)),
-            })
-            .collect();
-        assert!(
-            failures.is_empty(),
-            "{} of {} layout cases fail:\n{}",
-            failures.len(),
-            file.countdown_layout.len(),
-            failures.join("\n")
-        );
-    }
-
-    /// Changes that each make a layout case wrong: a figure at another place, a refused
-    /// picture expected to pass, a draw count off by one, and the sprites' other colours.
-    const WRONG_LAYOUT: [(&str, &str); 4] = [
         (
             "{ figure = \"Digit1\", at = [108, 128] }",
-            "{ figure = \"Digit1\", at = [109, 128] }",
-        ),
-        (
-            "picture = { place = [250, 48], time = [0, 30, 0] }\nexpected = \"Unsupported\"",
-            "picture = { place = [250, 48], time = [0, 30, 0] }",
+            "{ figure = \"Digit10\", at = [108, 128] }",
         ),
         (
             "draw = { placing = \"Capped\", count = 15 }",
-            "draw = { placing = \"Capped\", count = 16 }",
+            "draw = { placing = \"Wrapping\", count = 15 }",
         ),
         (
-            "picture = { place = [128, 128], time = [1, 0, 0] }\ncolours = 5",
-            "picture = { place = [128, 128], time = [1, 0, 0] }\ncolours = 4",
+            "draw = { placing = \"Capped\", count = 15 }",
+            "draw = { placing = \"Capped\", count = 15, speed = 1 }",
         ),
-    ];
+        (
+            "figure_pieces = { time = 6,",
+            "figure_pieces = { speed = 1, time = 6,",
+        ),
+        (
+            "digits = [2, 1, 2, 2, 3, 2, 2, 1, 2, 3]",
+            "digits = [2, 1, 2]",
+        ),
+    ] {
+        assert!(load_changed(from, to).is_err(), "accepted {to}");
+    }
+}
 
-    #[test]
-    fn a_wrong_layout_fails_its_case() {
-        for (from, to) in WRONG_LAYOUT {
-            let file = load_changed(from, to).unwrap();
-            let pieces = figure_pieces(&file.countdown_figures);
+/// Changes that each give a countdown case a value outside the range the spec gives it: an
+/// age past 96, seconds past 59, a place past the corner, a start past 59 seconds; a
+/// refused frame that gives outputs; and a step outside play with a scene, an answer or who
+/// moves her, or a frame of play with what the doors draw.
+const OUT_OF_RANGE: [(&str, &str); 9] = [
+    ("age = 4,", "age = 97,"),
+    ("time = [1, 0, 0], age = 4", "time = [1, 60, 0], age = 4"),
+    ("place = [[220, 0], [48, 0]]", "place = [[220, 1], [48, 0]]"),
+    ("start = [1, 0]", "start = [1, 60]"),
+    (
+        "scene = \"Unknown\"",
+        "scene = \"Unknown\"\nanswer = \"NoExpiry\"",
+    ),
+    (
+        "step = \"OutOfPlay\"\ndrawn = true",
+        "step = \"OutOfPlay\"\nscene = \"MaintainCountdown\"\ndrawn = true",
+    ),
+    (
+        "step = \"OutOfPlay\"\ndrawn = true",
+        "step = \"OutOfPlay\"\nanswer = \"NoExpiry\"\ndrawn = true",
+    ),
+    (
+        "step = \"OutOfPlay\"\ndrawn = true",
+        "step = \"OutOfPlay\"\nmoved_by = \"Elevator\"\ndrawn = true",
+    ),
+    (
+        "scene = \"PresentationOnly\"\nmoved_by = \"Elevator\"",
+        "scene = \"PresentationOnly\"\ndrawn = true\nmoved_by = \"Elevator\"",
+    ),
+];
+
+#[test]
+fn a_countdown_value_out_of_range_fails_its_case() {
+    for (from, to) in OUT_OF_RANGE {
+        let file = load_changed(from, to).unwrap();
+        let pictures = pictures(&file.pictures);
+        assert!(
+            file.countdown
+                .iter()
+                .any(|case| !matches!(case.run(&pictures), Ok(problems) if problems.is_empty())),
+            "{to} passed"
+        );
+    }
+}
+
+#[test]
+fn every_countdown_layout_case_passes() {
+    let file = load().unwrap();
+    let pieces = figure_pieces(&file.countdown_figures);
+    assert!(
+        !file.countdown_layout.is_empty(),
+        "the file holds no layout cases"
+    );
+    let failures: Vec<String> = file
+        .countdown_layout
+        .iter()
+        .filter_map(|case| match case.run(&pieces) {
+            Ok(problems) if problems.is_empty() => None,
+            Ok(problems) => Some(format!("{}: {}", case.id, problems.join("; "))),
+            Err(error) => Some(format!("{}: unreadable: {error}", case.id)),
+        })
+        .collect();
+    assert!(
+        failures.is_empty(),
+        "{} of {} layout cases fail:\n{}",
+        failures.len(),
+        file.countdown_layout.len(),
+        failures.join("\n")
+    );
+}
+
+/// Changes that each make a layout case wrong: a figure at another place, a refused
+/// picture expected to pass, a draw count off by one, and the sprites' other colours.
+const WRONG_LAYOUT: [(&str, &str); 4] = [
+    (
+        "{ figure = \"Digit1\", at = [108, 128] }",
+        "{ figure = \"Digit1\", at = [109, 128] }",
+    ),
+    (
+        "picture = { place = [250, 48], time = [0, 30, 0] }\nexpected = \"Unsupported\"",
+        "picture = { place = [250, 48], time = [0, 30, 0] }",
+    ),
+    (
+        "draw = { placing = \"Capped\", count = 15 }",
+        "draw = { placing = \"Capped\", count = 16 }",
+    ),
+    (
+        "picture = { place = [128, 128], time = [1, 0, 0] }\ncolours = 5",
+        "picture = { place = [128, 128], time = [1, 0, 0] }\ncolours = 4",
+    ),
+];
+
+#[test]
+fn a_wrong_layout_fails_its_case() {
+    for (from, to) in WRONG_LAYOUT {
+        let file = load_changed(from, to).unwrap();
+        let pieces = figure_pieces(&file.countdown_figures);
+        assert!(
+            file.countdown_layout
+                .iter()
+                .any(|case| !matches!(case.run(&pieces), Ok(problems) if problems.is_empty())),
+            "{to} passed"
+        );
+    }
+}
+
+#[test]
+fn ids_are_unique_and_entries_are_in_the_catalogue() {
+    let file = load().unwrap();
+    let mut ids = std::collections::BTreeSet::new();
+    let rows = file
+        .vector
+        .iter()
+        .map(|v| (&v.id, &v.entries))
+        .chain(file.countdown.iter().map(|v| (&v.id, &v.entries)))
+        .chain(file.countdown_layout.iter().map(|v| (&v.id, &v.entries)))
+        .chain(file.startup.iter().map(|v| (&v.id, &v.entries)));
+    for record in &file.startup_observed {
+        assert!(ids.insert(&record.id), "{} appears twice", record.id);
+    }
+    for (id, entries) in rows {
+        assert!(ids.insert(id), "{id} appears twice");
+        for entry in entries {
             assert!(
-                file.countdown_layout
+                CATALOGUE.iter().any(|b| name(b.id) == *entry),
+                "{id} lists {entry}, which the catalogue lacks"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_catalogue_lists_the_specs_30_entries() {
+    assert_eq!(CATALOGUE.len(), 30);
+}
+
+#[test]
+fn every_entry_checked_by_vectors_has_one() {
+    let file = load().unwrap();
+    let checked = CATALOGUE.iter().filter(|b| b.checked == Checked::ByVectors);
+    for behaviour in checked {
+        let name = name(behaviour.id);
+        assert!(
+            file.vector.iter().any(|v| exercised(v).any(|e| e == name))
+                || file
+                    .countdown
                     .iter()
-                    .any(|case| !matches!(case.run(&pieces), Ok(problems) if problems.is_empty())),
-                "{to} passed"
-            );
-        }
-    }
-
-    #[test]
-    fn ids_are_unique_and_entries_are_in_the_catalogue() {
-        let file = load().unwrap();
-        let mut ids = std::collections::BTreeSet::new();
-        let rows = file
-            .vector
-            .iter()
-            .map(|v| (&v.id, &v.entries))
-            .chain(file.countdown.iter().map(|v| (&v.id, &v.entries)))
-            .chain(file.countdown_layout.iter().map(|v| (&v.id, &v.entries)))
-            .chain(file.startup.iter().map(|v| (&v.id, &v.entries)));
-        for record in &file.startup_observed {
-            assert!(ids.insert(&record.id), "{} appears twice", record.id);
-        }
-        for (id, entries) in rows {
-            assert!(ids.insert(id), "{id} appears twice");
-            for entry in entries {
-                assert!(
-                    CATALOGUE.iter().any(|b| name(b.id) == *entry),
-                    "{id} lists {entry}, which the catalogue lacks"
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn the_catalogue_lists_the_specs_30_entries() {
-        assert_eq!(CATALOGUE.len(), 30);
-    }
-
-    #[test]
-    fn every_entry_checked_by_vectors_has_one() {
-        let file = load().unwrap();
-        let checked = CATALOGUE.iter().filter(|b| b.checked == Checked::ByVectors);
-        for behaviour in checked {
-            let name = name(behaviour.id);
-            assert!(
-                file.vector.iter().any(|v| exercised(v).any(|e| e == name))
-                    || file
-                        .countdown
-                        .iter()
-                        .any(|case| runs_the_model(case) && case.entries.contains(&name))
-                    || file
-                        .countdown_layout
-                        .iter()
-                        .any(|case| case.entries.contains(&name))
-                    || file.startup.iter().any(|case| case.entries.contains(&name)),
-                "no vector exercises {name}"
-            );
-        }
+                    .any(|case| runs_the_model(case) && case.entries.contains(&name))
+                || file
+                    .countdown_layout
+                    .iter()
+                    .any(|case| case.entries.contains(&name))
+                || file.startup.iter().any(|case| case.entries.contains(&name)),
+            "no vector exercises {name}"
+        );
     }
 }
