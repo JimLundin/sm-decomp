@@ -510,16 +510,124 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
 }
 
 #[test]
-fn two_frames_finished_as_the_options_begin_are_refused_as_two() {
+fn two_frames_finished_as_the_options_begin_play_the_whole_load() {
+    use types::options::{OptionsItem, OptionsStage};
     let save = Begins(Some(FileBegins::Intro));
     let mut state = options_begin();
+    let two = step_with(
+        &mut state,
+        end(types::FrameEnd::TwoFinished([Set::default(); 2])),
+        &save,
+    );
+    assert_eq!(two, Ok(Vec::new()));
+    assert_eq!(
+        options_stage(&state),
+        Some(OptionsStage::Brightening(OptionsItem::StartGame)),
+        "each finished frame is one load step"
+    );
+    let State::Screens(screens) = &state else {
+        panic!("the screens have stopped");
+    };
+    assert_eq!(screens.counts.finished_frames, 7);
+}
+
+/// The screens in the options menu at this State, the count at 5.
+fn in_options(menu: types::options::OptionsState) -> State {
+    State::Screens(Screens {
+        screen: Screen::Options(Options {
+            menu,
+            actor: actor_file(),
+        }),
+        counts: Counts {
+            finished_frames: 5,
+            random: NewGame.settled_random(),
+        },
+        oam_dma: crate::state::video::DmaChannel::default(),
+        enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
+    })
+}
+
+fn counted(state: &State) -> u16 {
+    let State::Screens(screens) = state else {
+        panic!("the screens have stopped");
+    };
+    screens.counts.finished_frames
+}
+
+#[test]
+fn two_frames_finished_in_the_options_play_in_turn_each_with_its_presses() {
+    use screens_options::MenuSound;
+    use types::options::{OptionsItem, OptionsStage, OptionsState};
+    let save = Begins(Some(FileBegins::Intro));
+    let mut state = in_options(OptionsState {
+        stage: OptionsStage::Choosing(OptionsItem::StartGame),
+        screen: ScreenLight::Lit(Level::new(15).unwrap()),
+        settings: Settings::default(),
+    });
+    let mut down = Set::default();
+    down[ControllerButton::Down] = true;
+    let sounds = step_with(
+        &mut state,
+        end(types::FrameEnd::TwoFinished([down, Set::default()])),
+        &save,
+    );
+    assert_eq!(
+        sounds,
+        Ok(vec![Sound::Options(MenuSound::CursorMoved)]),
+        "the second frame's presses are its own"
+    );
+    assert_eq!(
+        options_stage(&state),
+        Some(OptionsStage::Choosing(OptionsItem::EnglishText))
+    );
+    assert_eq!(counted(&state), 7);
+}
+
+#[test]
+fn the_first_of_two_frames_leaving_for_the_intro_is_refused_as_two() {
+    use types::options::{OptionsItem, OptionsStage, OptionsState};
+    let save = Begins(Some(FileBegins::Intro));
+    let mut state = in_options(OptionsState {
+        stage: OptionsStage::Leaving {
+            cursor: OptionsItem::StartGame,
+            begins: FileBegins::Intro,
+        },
+        screen: ScreenLight::Lit(Level::new(1).unwrap()),
+        settings: Settings::default(),
+    });
     let before = state.clone();
     let two = step_with(
         &mut state,
         end(types::FrameEnd::TwoFinished([Set::default(); 2])),
         &save,
     );
-    assert_eq!(two, Err(Fault::TwoFinished));
+    assert_eq!(
+        two,
+        Err(Fault::TwoFinished),
+        "the second frame is the first of the piece that follows, which no spec states"
+    );
+    assert_eq!(state, before, "a refused frame changes nothing");
+}
+
+#[test]
+fn two_frames_finished_as_the_options_hand_on_are_refused_as_two() {
+    use types::options::{OptionsStage, OptionsState, WayOut};
+    let save = Begins(Some(FileBegins::Intro));
+    let mut state = in_options(OptionsState {
+        stage: OptionsStage::HandedOn(WayOut::IntroBegins),
+        ..OptionsState::begin(Settings::default())
+    });
+    let before = state.clone();
+    let two = step_with(
+        &mut state,
+        end(types::FrameEnd::TwoFinished([Set::default(); 2])),
+        &save,
+    );
+    assert_eq!(
+        two,
+        Err(Fault::TwoFinished),
+        "the second frame is the intro's first, which its beginning doesn't play"
+    );
     assert_eq!(state, before, "a refused frame changes nothing");
 }
 
