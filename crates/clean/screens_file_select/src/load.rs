@@ -1,16 +1,14 @@
-//! Spec: `MenuLoads`. Black while file select loads over five finished frame ends; the fourth
-//! makes the menu ready and unblanks the screen at level 0.
+//! Spec: `MenuLoads`. Black while file select loads over five finished frames; the fourth makes
+//! the menu ready and unblanks the screen at level 0.
 
-use types::file_select::{
-    FileSelectStage, FileSelectState, LoadStep, MenuPace, MenuPhase, MenuState,
-};
+use types::file_select::{FileSelectStage, LoadStep, MenuPace, MenuPhase, MenuState};
 use types::power_on::{Level, ScreenLight};
 
 use crate::cursor;
 use crate::input::SaveMemory;
 use crate::report::{FrameOfWork, FrameReport, MenuSound};
 
-/// Where one of the load's finished frame ends leaves it.
+/// Where one of the load's finished frames leaves it.
 #[derive(Clone, Copy)]
 enum LoadNext {
     /// At this step, still black.
@@ -19,7 +17,7 @@ enum LoadNext {
     MenuReady,
 }
 
-/// What one of the load's finished frame ends does.
+/// What one of the load's finished frames does.
 struct LoadWork {
     /// Where it leaves the load.
     next: LoadNext,
@@ -27,11 +25,11 @@ struct LoadWork {
     screen: Option<ScreenLight>,
     /// The sound it asks for, if any.
     sound: Option<MenuSound>,
-    /// Whether its frame of work goes on through the frame end.
+    /// Whether its frame of work goes on past it.
     frame: FrameOfWork,
 }
 
-/// Spec: `MenuLoads`. The load's finished frame ends, by the step each begins at: the first
+/// Spec: `MenuLoads`. The load's finished frames, by the step each begins at: the first
 /// blanks the screen dark and its frame goes on, the second asks for `MenuOpens`, the third does
 /// nothing more, and the fourth makes the menu ready, lit at level 0, its frame going on.
 const fn load_work(from: LoadStep) -> LoadWork {
@@ -63,18 +61,20 @@ const fn load_work(from: LoadStep) -> LoadWork {
     }
 }
 
-/// Spec: `MenuLoads`, `CursorStarts`. One finished frame end of the load at `step`.
+/// Spec: `MenuLoads`, `CursorStarts`. One finished frame of the load at `step`, the step its
+/// State holds: the stage it leaves file select in, and what it reports. It shows its new screen,
+/// if it has one, on `screen`.
 pub fn load_frame(
-    state: &mut FileSelectState,
     step: LoadStep,
+    screen: &mut ScreenLight,
     save: &impl SaveMemory,
     pace: MenuPace,
-) -> FrameReport {
+) -> (FileSelectStage, FrameReport) {
     let work = load_work(step);
-    if let Some(screen) = work.screen {
-        state.screen = screen;
+    if let Some(shown) = work.screen {
+        *screen = shown;
     }
-    state.stage = match work.next {
+    let stage = match work.next {
         LoadNext::Step(next) => FileSelectStage::Loading(next),
         LoadNext::MenuReady => FileSelectStage::Menu(MenuState {
             phase: MenuPhase::LoadEnding,
@@ -83,13 +83,14 @@ pub fn load_frame(
             fade_wait: pace.wait(),
         }),
     };
-    FrameReport {
+    let report = FrameReport {
         sounds: work.sound.into_iter().collect(),
         frame: work.frame,
-    }
+    };
+    (stage, report)
 }
 
-/// Spec: `MenuLoads`. The load's fifth finished frame end: the menu begins to brighten.
+/// Spec: `MenuLoads`. The load's fifth finished frame: the menu begins to brighten.
 pub const fn end_load(menu: &mut MenuState) -> FrameReport {
     menu.phase = MenuPhase::Brightening;
     FrameReport::NOTHING

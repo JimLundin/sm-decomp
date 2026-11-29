@@ -1,11 +1,12 @@
 //! Spec: `MenuBegins`. File select begins on the frame end after the title hands on to it, and
 //! plays that frame end.
 
-use types::file_select::{FileSelectState, LoadStep};
+use types::FrameEnd;
+use types::file_select::FileSelectState;
 use types::title::{TitleStage, TitleState};
 
 use crate::frame;
-use crate::input::{FrameEnd, SaveMemory};
+use crate::input::{self, SaveMemory};
 use crate::report::FrameReport;
 use crate::rules::Rules;
 
@@ -19,16 +20,16 @@ pub enum Beginning {
     Begun {
         /// File select's State after its first frame end.
         state: FileSelectState,
-        /// What its first frame end reports.
-        report: FrameReport,
+        /// What each frame its first frame end finished reports, oldest first.
+        reports: Vec<FrameReport>,
     },
 }
 
 /// Spec: `MenuBegins`. A frame end that comes as the title runs.
 ///
 /// With the title at `FileSelectBegins`, file select begins loading at step 0 on the title's
-/// screen, and plays the same frame end as the load does (`MenuLoads`). In any other stage the
-/// title is still on.
+/// screen, and plays the same frame end: each frame it finished is one of the load's in turn
+/// (`MenuLoads`), and the load takes no way out. In any other stage the title is still on.
 #[must_use]
 pub fn begin_after_title(
     title: &TitleState,
@@ -40,6 +41,9 @@ pub fn begin_after_title(
         return Beginning::TitleStillOn;
     }
     let mut state = FileSelectState::begin(title.screen);
-    let report = frame::loading_frame(&mut state, LoadStep::Step0, end, save, rules.menu_pace);
-    Beginning::Begun { state, report }
+    let reports = input::finished_frames(&end)
+        .iter()
+        .map(|&pressed| frame::finished_frame(&mut state, pressed, save, *rules))
+        .collect();
+    Beginning::Begun { state, reports }
 }
