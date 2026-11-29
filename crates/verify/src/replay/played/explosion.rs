@@ -113,12 +113,12 @@ fn through(
             },
         };
         let restored = shaft_checkpoint(&production, shaft_context, input, cut)?;
-        let output =
-            match production.advance(AdvanceInput::Departure(input)) {
-                Ok(output) => output,
-                Err(ProductionFault::Unsupported(Unsupported::Departure(Fault::Landing(
-                    landing_site::Fault::Dma(game::exact::direct_dma::Fault::Source),
-                )))) => return Ok((
+        let output = match production.advance(AdvanceInput::Departure(input)) {
+            Ok(output) => output,
+            Err(ProductionFault::Unsupported(Unsupported::Departure(Fault::Landing(
+                landing_site::Fault::Dma(game::exact::direct_dma::Fault::Source),
+            )))) => {
+                return Ok((
                     held,
                     Stop::At(Outcome::Unsupported {
                         cut: Some(cut),
@@ -126,14 +126,24 @@ fn through(
                             "Landing Site sprite DMA needs the live source after the ROM bank wraps"
                                 .into(),
                     }),
-                )),
-                Err(fault) => {
-                    return Err(data_failure(
-                        Some(cut),
-                        &format!("departure advance {fault:?}"),
-                    ));
-                }
-            };
+                ));
+            }
+            Err(ProductionFault::Unsupported(Unsupported::Departure(Fault::LandingSiteStart))) => {
+                return Ok((
+                    held,
+                    Stop::At(Outcome::Unsupported {
+                        cut: Some(cut),
+                        dependency: "Health PlayStarts moment in the Landing Site load".into(),
+                    }),
+                ));
+            }
+            Err(fault) => {
+                return Err(data_failure(
+                    Some(cut),
+                    &format!("departure advance {fault:?}"),
+                ));
+            }
+        };
         if let Some(mut restored) = restored {
             let resumed = restored.advance(AdvanceInput::Departure(input));
             if resumed.as_ref() != Ok(&output) || restored != production {
