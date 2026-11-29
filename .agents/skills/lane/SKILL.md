@@ -53,6 +53,11 @@ role skill your brief names. For engineering work, follow the task route in AGEN
   `$TEMP/sm-standards`. A failing check names its finding. When a gate on this machine already
   passed the same tree over the same base with the same tools, it prints `GATE REUSED` naming
   that pass and runs only the review findings; `SM_GATE_FRESH=1` runs it anyway.
+- Before the handoff, run `uv run --locked --project tools gate --full` once on the final tree,
+  after the last rebase, and hand off the head and the `PROOF` line it prints. It runs the rest
+  of CI's jobs, replay and faults with the witness environment of
+  [BUILDING](../../../docs/BUILDING.md), and the landing reuses its proof when the tree is the
+  same. While iterating, run the narrow checks instead (MODEL §1 decision 39).
 - Tests: `cargo test -p <crate>... [-- <libtest args>]` runs the named crates' tests. The replay
   tests execute recorded cases, so build them optimised with `CARGO_PROFILE_TEST_OPT_LEVEL=3`.
 - Behaviour: run the affected indexed cases, then the complete required replay baseline as
@@ -77,9 +82,9 @@ under the commit rules above.
 
 ## Guardrails and traps
 
-- The root alone updates `main` and publishes `land/*` branches. Its landing removes a lane's
-  worktree and branches once all its commits are on `main`. Never run `git stash` or change the
-  shared git config.
+- The root alone updates `main` and publishes `land/*` branches and their `local/*` statuses. Its
+  landing removes a lane's worktree and branches once all its commits are on `main`. Never run `git
+  stash` or change the shared git config.
 - Kill only processes you started, by PID. Your gate's PID is in the file
   `git rev-parse --git-path gate.pid` names; stopping it that way stops its checks too. Delete
   your own build outputs.

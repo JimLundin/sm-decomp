@@ -61,9 +61,16 @@ Your brief names the import and integration branches, the blind review, and the 
    null evidence and continuations with `main`. A supported case becoming Unsupported or an
    earlier divergence is a regression. Review any explicit transition atom by atom; a held
    Unsupported boundary never earns behaviour acceptance.
-6. **Shape** (MODEL §1 decision 19). Give concrete findings such as duplication or a function
-   doing two jobs. The root decides whether a cut is worthwhile after your report; your verdict
-   covers the behavioural, barrier and engineering requirements.
+6. **Shape and size** (MODEL §1 decisions 19 and 38). Judge size by readability, never by a line
+   count or another code base. In the model and in the integration diff, give concrete findings
+   for duplication, a function doing two jobs, near-duplicate types and the conversions between
+   them, state held twice, an adapter working around an interface that can't say what the model
+   needs, and code larger than an explicit form needs; code crammed to save lines is a finding
+   too. Run `uv run --locked --project tools volume origin/main` on the landing branch and report
+   `crates/game`'s net change: a net gain the integration doesn't explain is a finding for the
+   integrator, and each piece of wiring a shared type or a model output would remove is named. The
+   root decides whether a cut is worthwhile after your report; your verdict covers the behavioural,
+   barrier and engineering requirements.
 7. **The blind review**, when it ran. Compare the reviewer's "what the code does" with the spec,
    and turn each misreading into a finding about a name, a doc or a shape. Say whether the next
    round needs a blind review: the code changed shape enough that a cold read would find new

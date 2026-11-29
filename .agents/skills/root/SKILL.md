@@ -117,6 +117,16 @@ network but the model's API. The implementer checks with `cleanroom test`, which
 names. When the export or a run refuses a brief on a `name` hit, that is usually an ordinary
 phrase that matches the lexicon, which rewording clears.
 
+## Lanes in flight
+
+On every status pass run `uv run --locked --project tools worktree status` and act on each
+`SILENT` row (a lane quiet past its check-in) and each `DIRTY` one (work only its worktree holds:
+uncommitted files or commits origin lacks). Name each agent by its role and branch when you start
+it, and stop a lane's gate with `worktree stop BRANCH`, never by a pid typed by hand. Send an
+import's `refusal-brief.md` unedited as the follow-up brief. After each landing run
+`worktree prune`; `worktree add` refuses a lane the disk or the lane count can't hold. A group's
+coordinator (PROCESS, *Roles*) stages its stack; land it as one batch, its lanes in order.
+
 ## Landing
 
 Before landing a round, complete [PROCESS step 11](../../../docs/cleanroom/PROCESS.md#a-round):
@@ -131,20 +141,25 @@ A batch holds at most one round.
 
 Land in the background, from the main checkout, with
 `uv run --locked --project tools land NAME LANE... --title TITLE --body-file BODY`, the lanes in
-landing order and the body giving each change's commits, its review, evidence and ratchet deltas. It
-lands on `main` only by fast-forward, onto a head whose CI passed: every job its changes started.
+landing order and the body giving each change's commits, its review, evidence, ratchet deltas and
+its line change for the model, game and the tests apart (`uv run --locked --project tools volume
+origin/main`). It lands on `main` only by fast-forward, onto a head whose local proof CI confirmed:
+CI runs only the jobs the proof lacks (MODEL §1 decision 39).
 
 1. It picks each lane's commits that `origin/main` lacks onto `land/NAME`, in a worktree at
    `$TEMP/collab/land-NAME`. At a conflict it stops with exit 2. Resolve the conflict there,
    reading every hunk, run `git cherry-pick --continue`, then the same command again. It skips
    a commit that `main` already has, as the same patch, under the same author, date and subject,
    or as a pick that changes nothing.
-2. It runs `uv run --locked --project tools gate` there. A gate that already passed the same tree
-   over the same base with the same tools, a lane's included, prints `GATE REUSED` and runs nothing,
-   and the landing may rest on that pass (Jim, 2026-11-25). The PR's CI still runs every check.
-3. It pushes `land/NAME`, opens its PR, retrying `gh pr create`, and stops when no PR opens. It
-   waits for the CI run on the pushed head, polling through gh and fetch failures until it times
-   out, then fast-forwards `main` to that head.
+2. It runs `uv run --locked --project tools gate --full` there: every CI job the landing starts,
+   replay and faults included. A full gate that already proved the same tree over the same base
+   with the same tools, a lane's included, prints `GATE REUSED` and runs only the review
+   findings. It stops before any push when the gate prints no `PROOF` line, so a batch whose
+   proof fails is found from the gate's output, before CI.
+3. It pushes `land/NAME`, posts a `local/JOB` success status on the head for each job the proof
+   holds, then opens its PR, retrying `gh pr create`, and stops when no PR opens. CI reads the proof
+   and runs only the jobs it lacks. The tool waits for that run, polling through gh and fetch
+   failures until it times out, then fast-forwards `main` to the head.
 4. It removes the worktree, local branch and remote branch of each lane and of the landing once
    all their commits are on `main`, by hash or as the same patch. A worktree stays when it has
    uncommitted changes or ignored files other than `target/` and Python caches, and so does a

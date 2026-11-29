@@ -9,6 +9,8 @@ Credits and licences for the tools and data the project uses are [below](#credit
 cargo build --release -p app             # the production application: target/release/super-metroid
 cargo build --profile verify -p tools     # the verifiers: target/verify/tools
 uv run --locked --project tools gate     # CI's rules job, and its rust and python jobs when their group changed
+uv run --locked --project tools gate --full  # every CI job the change starts, and the proof a landing rests on
+uv run --locked --project tools volume [REV] # the code lines in the app binary, against the 60k ceiling
 ```
 
 The tests are CI's rust job's `cargo nextest run --locked --workspace --no-fail-fast`
@@ -123,8 +125,9 @@ components of `rust-toolchain.toml` (`rustup show` does it at once). Install a C
 Python 3.12 or later as `/usr/bin/python3`, which runs the confined box's first process, the
 [Claude Code CLI](https://docs.claude.com/en/docs/claude-code) as
 `claude` on `PATH`, `gh` logged in (`gh auth login`), `openssl` and `xz-utils`, and optionally
-`cargo-deny` 0.22.0, which the gate runs where it is installed, and `cargo-nextest` at the
-standards' `NEXTEST` pin, which runs the gate's workspace tests.
+`cargo-deny` 0.22.0, which the gate runs where it is installed, `scc` at the standards' `SCC` pin
+(`go install github.com/boyter/scc/v4@v4.1.0`), which `volume` counts with, and `cargo-nextest` at
+the standards' `NEXTEST` pin, which runs the gate's workspace tests.
 
 **Folders.** The tools keep their scratch, the lanes' worktrees and the seed under `$TEMP`
 (else `$TMPDIR`, else `/tmp`). `/tmp` is often a RAM file system and is cleared on reboot, and the
@@ -151,7 +154,14 @@ uv run --locked --project tools replay-data fetch rom/sm.smc "$TEMP/collab/repla
 Then point the variables of the replay job's witness environment in `ci.yml` at it: `SM_CACHE`
 at its `cache` folder, `SM_AUDIO_NATIVE` and `SM_CONNECTED_SOURCE` at its `native` folder,
 `SM_SEARCH_PACKET` at `native/native-search-inputs-v1`, `SM_TOUCH_PACKET` at
-`native/native-search-order-v1`, and the rest as that list names them.
+`native/native-search-order-v1`, and the rest as that list names them. `gate --full` reads them:
+without them, or when `replay-data check "$TEMP/collab/replay-data"` finds the install stale, it
+proves no replay or faults and CI runs those jobs. One install serves every lane.
+
+**Lanes and disk.** `worktree add` refuses a lane when the free space, less
+`SM_LANE_RESERVE_GB` (20), is under one lane's build, `SM_LANE_BUILD_GB` (20), or when
+`SM_LANE_MAX` (12) worktrees already hold a `target/`; `worktree prune` deletes the builds of
+landed lanes, and `worktree status` shows each lane's last activity and the work only it holds.
 
 **The seed** is the warm build new lanes start from: `uv run --locked --project tools worktree seed`
 once, and again after big landings ([lane](../.agents/skills/lane/SKILL.md#resources)).
@@ -213,8 +223,8 @@ same movie scale, drawn `━` on `·`. Its power-on bar shows how much a single 
 covers. A tick after the bar marks completion. The first incomplete stretch is in bold.
 The tests hold each listed run to the lock and the stretches to the milestone's frames. When an integrator's work
 moves a played run, its own commits change the run there and regenerate the README, and the root
-reviews the figures at landing (Jim, 2026-11-25); full CI's replay witnesses hold every run to
-the file.
+reviews the figures at landing (Jim, 2026-11-25); the replay job's witnesses, in `gate --full`
+or CI, hold every run to the file.
 CI's rules job and the local source gate run
 `cargo run --locked -q -p tools --bin tools -- report --check`.
 
