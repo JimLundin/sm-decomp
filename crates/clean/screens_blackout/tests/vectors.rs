@@ -3,18 +3,34 @@
 
 #![cfg(test)]
 
+use core::num::Wrapping;
+
+use enum_map::EnumMap;
 use screens_blackout::catalogue::{BehaviourId, behaviour};
-use screens_blackout::{Opportunity, Reach, Request, RoomPass, SoundChannel, advance};
-use serde::Deserialize;
-use types::Checked;
-use types::ceres_blackout::{
-    BlackoutLevel, BlackoutLight, BlackoutPhase, BlackoutState, BlackoutTimer, FinishedPasses,
-    FlightRoute, PreparedPicture, PublishedPicture, ShaftStage, TimerActivity, TimerCentiseconds,
-    TimerSprite, WaitPasses, WorkPass,
+use screens_blackout::{
+    Cut, PassSprite, Reach, Request, RoomPass, RoomWork, SoundChannel, Surroundings, advance,
 };
+use serde::Deserialize;
+use types::ceres_blackout::{
+    BlackoutLevel, BlackoutLight, BlackoutPhase, BlackoutState, BlackoutTimer, CarriedRun,
+    CountdownRuns, FinishedPasses, FlightRoute, Health, Mover, OrdinaryHudInputs, PreparedPicture,
+    PublishedPicture, RoomName, ShaftStage, StatusBarFrames, StatusBarStock, TimerActivity,
+    TimerCentiseconds, TimerSprite, WaitPasses, WorkPass,
+};
+use types::options::Language;
+use types::save_files::{ExploredCells, ReserveMode, Supply};
+use types::{Checked, Colour, Facing, PALETTE_SLOTS, Pair, Palette, WholeEnergy};
 
 /// An invented escape time for fixtures that state none.
 const INVENTED_TIME: u32 = 4_321;
+/// An invented energy and capacity for fixtures that state none.
+const INVENTED_ENERGY: u16 = 99;
+/// The invented colours the fixture's last publication left, where it names none.
+const INVENTED_COLOURS: &str = "Colours-0";
+/// The invented colours each publication in a vector shows.
+const PUBLISHED_COLOURS: &str = "Colours-1";
+/// The prefix of a colours name; the number after it is every colour's bits.
+const COLOURS_PREFIX: &str = "Colours-";
 /// The vectors' level for forced blank.
 const BLANK: u8 = 0;
 
@@ -53,6 +69,50 @@ struct Snapshot {
     pending_timer_pieces: Option<Vec<u16>>,
     displayed_timer_pieces: Option<Vec<u16>>,
     events: Option<Vec<String>>,
+    hud_count: Option<u8>,
+    energy: Option<u16>,
+    capacity: Option<u16>,
+    language: Option<String>,
+    colours: Option<String>,
+    ordinary: Option<Ordinary>,
+    random_draws: Option<u32>,
+    play_frames: Option<u32>,
+    save_completions: Option<usize>,
+    clock: Option<String>,
+    sprite_order: Option<Vec<String>>,
+    hud_drawn: Option<bool>,
+    hud_held: Option<bool>,
+    hud_energy: Option<u16>,
+    hud_frame: Option<u8>,
+    hud_finished: Option<u16>,
+    hud_carried: Option<Ordinary>,
+    hud_events: Option<Vec<String>>,
+    carried: Option<Carried>,
+}
+
+/// The HUD inputs the last ordinary frame left, as far as a vector lists them.
+#[derive(Deserialize, Default, Clone)]
+#[serde(deny_unknown_fields)]
+struct Ordinary {
+    capacity: Option<u16>,
+    reserve: Option<u16>,
+    reserve_automatic: Option<bool>,
+    missiles: Option<[u16; 2]>,
+    position: Option<[u16; 2]>,
+    room: Option<String>,
+}
+
+/// What the dispatch hands the explosion, as far as a vector lists it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Carried {
+    finished: Option<u16>,
+    energy: Option<u16>,
+    capacity: Option<u16>,
+    subtitles: Option<String>,
+    destination: Option<String>,
+    sprites: Option<Vec<u16>>,
+    colours: Option<String>,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -64,13 +124,84 @@ struct Input {
 
 #[derive(Deserialize, Clone, Copy, Debug)]
 enum Take {
-    Room,
+    Begin,
     Publish,
     Interrupt,
     VblankEnded,
     SaveFinished,
-    NewWork,
     Restore,
+}
+
+fn energy(count: u16) -> WholeEnergy {
+    WholeEnergy::new(count).expect("a whole-energy count")
+}
+
+fn palette(name: &str) -> Palette {
+    let bits = name
+        .strip_prefix(COLOURS_PREFIX)
+        .and_then(|number| number.parse().ok())
+        .and_then(Colour::new)
+        .unwrap_or_else(|| panic!("unknown colours {name}"));
+    Palette([bits; PALETTE_SLOTS])
+}
+
+fn ordinary_hud(ordinary: Option<&Ordinary>) -> OrdinaryHudInputs {
+    let given = ordinary.cloned().unwrap_or_default();
+    let [count, most] = given.missiles.unwrap_or([0, 0]);
+    let mut ammunition = EnumMap::from_fn(|_| Supply {
+        current: 0,
+        maximum: 0,
+    });
+    ammunition[types::save_files::Ammunition::Missiles] = Supply {
+        current: count,
+        maximum: most,
+    };
+    let [x, y] = given.position.unwrap_or([0, 0]);
+    OrdinaryHudInputs {
+        capacity: energy(given.capacity.unwrap_or(INVENTED_ENERGY)),
+        reserve: energy(given.reserve.unwrap_or(0)),
+        reserve_mode: if given.reserve_automatic.unwrap_or(false) {
+            ReserveMode::Automatic
+        } else {
+            ReserveMode::Manual
+        },
+        ammunition,
+        stock: StatusBarStock(0),
+        facing: Facing::Right,
+        position: Pair {
+            x: Wrapping(x),
+            y: Wrapping(y),
+        },
+        room: RoomName(given.room.unwrap_or_else(|| "Invented".to_owned())),
+        map: ExploredCells::zeroed(),
+        mini_map_runs: false,
+        mini_map_off: false,
+    }
+}
+
+fn check_ordinary(id: &str, want: &Ordinary, got: &OrdinaryHudInputs) {
+    let missiles = got.ammunition[types::save_files::Ammunition::Missiles];
+    check(id, "hud capacity", want.capacity, &got.capacity.get());
+    check(id, "hud reserve", want.reserve, &got.reserve.get());
+    check(
+        id,
+        "hud reserve_automatic",
+        want.reserve_automatic,
+        &(got.reserve_mode == ReserveMode::Automatic),
+    );
+    check(
+        id,
+        "hud missiles",
+        want.missiles,
+        &[missiles.current, missiles.maximum],
+    );
+    check(
+        id,
+        "hud position",
+        want.position,
+        &[got.position.x.0, got.position.y.0],
+    );
+    check(id, "hud room", want.room.clone(), &got.room.0);
 }
 
 fn light(level: u8) -> BlackoutLight {
@@ -162,6 +293,7 @@ fn state(before: &Snapshot) -> BlackoutState {
         published: PublishedPicture {
             light: light(before.published_light.unwrap_or(lit)),
             timer_sprites: sprites(before.displayed_timer_pieces.as_deref().unwrap_or(&[])),
+            colours: palette(before.colours.as_deref().unwrap_or(INVENTED_COLOURS)),
         },
         pass: pass(before, phase),
         timer: BlackoutTimer {
@@ -178,13 +310,24 @@ fn state(before: &Snapshot) -> BlackoutState {
             ShaftStage::Cleared
         },
         finished: FinishedPasses(before.finished.unwrap_or(0)),
+        status_bar_frames: StatusBarFrames(before.hud_count.unwrap_or(0)),
     }
 }
 
-const fn request_name(request: Request) -> &'static str {
-    match request {
+/// The vectors' name for a request, or none for those the vectors count apart: an ordinary
+/// room pass and the cartridge's finished write.
+const fn request_name(request: &Request) -> Option<&'static str> {
+    Some(match request {
+        Request::RoomPass(RoomPass {
+            work: RoomWork::Ordinary,
+            ..
+        })
+        | Request::FinishSaveWrite => return None,
+        Request::RoomPass(RoomPass {
+            work: RoomWork::Locked(_),
+            ..
+        }) => "ContinueRoom",
         Request::StandAndLock => "StandAndLock",
-        Request::ContinueRoom => "ContinueRoom",
         Request::DisableShaftInterrupts => "DisableShaftInterrupts",
         Request::PrepareSpriteOnly => "PrepareSpriteOnly",
         Request::CaptureEscapeSave(_) => "CaptureEscapeSave",
@@ -194,10 +337,10 @@ const fn request_name(request: Request) -> &'static str {
         Request::Silence(SoundChannel::Three) => "SilenceThree",
         Request::PrepareStationExplosion(_) => "PrepareStationExplosion",
         Request::DispatchExplosion(_) => "DispatchExplosion",
-    }
+    })
 }
 
-const fn room_pass(input: Option<Input>) -> RoomPass {
+fn surroundings(before: &Snapshot, input: Option<Input>) -> Surroundings {
     let reach = match input {
         Some(Input {
             reached: true,
@@ -205,10 +348,18 @@ const fn room_pass(input: Option<Input>) -> RoomPass {
         }) => Reach::Reached(TimerCentiseconds(drawn_timer)),
         _ => Reach::NotReached,
     };
-    RoomPass {
+    Surroundings {
         reach,
-        picture: PreparedPicture {
-            timer_sprites: Vec::new(),
+        timer_sprites: Vec::new(),
+        health: Health {
+            energy: energy(before.energy.unwrap_or(INVENTED_ENERGY)),
+            capacity: energy(before.capacity.unwrap_or(INVENTED_ENERGY)),
+        },
+        ordinary_hud: ordinary_hud(before.ordinary.as_ref()),
+        language: match before.language.as_deref() {
+            None | Some("English") => Language::English,
+            Some("Japanese") => Language::Japanese,
+            Some(other) => panic!("unknown language {other}"),
         },
     }
 }
@@ -223,19 +374,18 @@ fn run(vector: &Vector) -> (BlackoutState, Vec<Request>) {
     let mut state = state(&vector.before);
     let mut requests = Vec::new();
     for take in &vector.takes {
-        let opportunity = match take {
-            Take::Room => Opportunity::RoomWork(room_pass(vector.input)),
-            Take::Publish => Opportunity::Publication,
-            Take::Interrupt => Opportunity::Interrupted,
-            Take::VblankEnded => Opportunity::VerticalBlankEnded,
-            Take::SaveFinished => Opportunity::SaveCompleted,
-            Take::NewWork => Opportunity::NewWork,
+        let cut = match take {
+            Take::Begin => Cut::Begin(surroundings(&vector.before, vector.input)),
+            Take::Publish => Cut::Published(Box::new(palette(PUBLISHED_COLOURS))),
+            Take::Interrupt => Cut::Continue,
+            Take::VblankEnded => Cut::VerticalIntervalEnded,
+            Take::SaveFinished => Cut::SaveCompleted,
             Take::Restore => {
                 state = restored(&state);
                 continue;
             }
         };
-        requests.extend(advance(&mut state, opportunity));
+        requests.extend(advance(&mut state, cut));
     }
     (state, requests)
 }
@@ -244,6 +394,116 @@ fn check<T: PartialEq + core::fmt::Debug>(id: &str, field: &str, want: Option<T>
     if let Some(want) = want {
         assert_eq!(got, &want, "{id}: {field}");
     }
+}
+
+const fn sprite_name(sprite: PassSprite) -> &'static str {
+    match sprite {
+        PassSprite::Countdown => "Timer",
+        PassSprite::StandingPicture => "Body",
+    }
+}
+
+/// The fields read of the last room pass: its clock, its sprites and the locked bar it drew.
+fn check_last_pass(id: &str, after: &Snapshot, requests: &[Request]) {
+    let passes: Vec<&RoomPass> = requests
+        .iter()
+        .filter_map(|request| {
+            if let Request::RoomPass(pass) = request {
+                Some(pass)
+            } else {
+                None
+            }
+        })
+        .collect();
+    let sum = |count: fn(&RoomPass) -> u8| -> u32 {
+        passes.iter().map(|pass| u32::from(count(pass))).sum()
+    };
+    check(
+        id,
+        "random_draws",
+        after.random_draws,
+        &sum(|p| p.random_draws),
+    );
+    check(
+        id,
+        "play_frames",
+        after.play_frames,
+        &sum(|p| p.play_frames),
+    );
+    let Some(last) = passes.last() else {
+        assert!(
+            after.clock.is_none() && after.hud_drawn.is_none(),
+            "{id}: no room pass"
+        );
+        return;
+    };
+    let clock = match last.countdown() {
+        CountdownRuns::Counts => "Counting",
+        CountdownRuns::OnlyShows => "Frozen",
+    };
+    check(id, "clock", after.clock.as_deref(), &clock);
+    let order: Vec<String> = last
+        .sprites
+        .iter()
+        .map(|s| sprite_name(*s).to_owned())
+        .collect();
+    check(id, "sprite_order", after.sprite_order.clone(), &order);
+    let bar = match &last.work {
+        RoomWork::Locked(bar) => Some(bar),
+        RoomWork::Ordinary => None,
+    };
+    check(id, "hud_drawn", after.hud_drawn, &bar.is_some());
+    let Some(bar) = bar else { return };
+    check(
+        id,
+        "hud_held",
+        after.hud_held,
+        &(bar.mover == Mover::StationElevator),
+    );
+    check(id, "hud_energy", after.hud_energy, &bar.energy.get());
+    check(id, "hud_frame", after.hud_frame, &bar.frame.0);
+    check(id, "hud_finished", after.hud_finished, &bar.finished.0);
+    let events: Vec<String> = bar.events.iter().map(|e| format!("{e:?}")).collect();
+    check(id, "hud_events", after.hud_events.clone(), &events);
+    if let Some(want) = &after.hud_carried {
+        check_ordinary(id, want, &bar.ordinary);
+    }
+}
+
+fn check_carried(id: &str, want: &Carried, got: Option<&CarriedRun>) {
+    let got = got.unwrap_or_else(|| panic!("{id}: no dispatch"));
+    check(id, "carried finished", want.finished, &got.finished.0);
+    check(id, "carried energy", want.energy, &got.health.energy.get());
+    check(
+        id,
+        "carried capacity",
+        want.capacity,
+        &got.health.capacity.get(),
+    );
+    check(
+        id,
+        "carried subtitles",
+        want.subtitles.clone(),
+        &format!("{:?}", got.subtitles),
+    );
+    check(
+        id,
+        "carried destination",
+        want.destination.clone(),
+        &format!("{:?}", got.destination),
+    );
+    check(
+        id,
+        "carried sprites",
+        want.sprites.clone(),
+        &pieces(&got.sprites),
+    );
+    check(
+        id,
+        "carried colours",
+        want.colours.as_deref().map(palette),
+        &got.colours,
+    );
 }
 
 fn check_vector(vector: &Vector) {
@@ -272,14 +532,20 @@ fn check_vector(vector: &Vector) {
         WorkPass::Prepared(picture) => pieces(&picture.timer_sprites),
         WorkPass::Finished => Vec::new(),
     };
-    let room_work = requests
+    let names: Vec<&str> = requests.iter().filter_map(request_name).collect();
+    let room_work = names.iter().filter(|name| **name == "ContinueRoom").count();
+    let events: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
+    let save_completions = requests
         .iter()
-        .filter(|request| **request == Request::ContinueRoom)
+        .filter(|request| **request == Request::FinishSaveWrite)
         .count();
-    let events: Vec<String> = requests
-        .iter()
-        .map(|request| request_name(*request).to_owned())
-        .collect();
+    let carried = requests.iter().find_map(|request| {
+        if let Request::DispatchExplosion(run) = request {
+            Some(run.as_ref())
+        } else {
+            None
+        }
+    });
     check(
         id,
         "phase",
@@ -296,7 +562,14 @@ fn check_vector(vector: &Vector) {
         &level(state.published.light),
     );
     check(id, "finished", after.finished, &state.finished.0);
+    check(id, "hud_count", after.hud_count, &state.status_bar_frames.0);
     check(id, "room_work", after.room_work, &room_work);
+    check(
+        id,
+        "save_completions",
+        after.save_completions,
+        &save_completions,
+    );
     check(id, "target", after.target.clone().map(Some), &target);
     check(
         id,
@@ -329,6 +602,10 @@ fn check_vector(vector: &Vector) {
         &pieces(&state.published.timer_sprites),
     );
     check(id, "events", after.events.clone(), &events);
+    check_last_pass(id, after, &requests);
+    if let Some(want) = &after.carried {
+        check_carried(id, want, carried);
+    }
 }
 
 fn vectors() -> Vec<Vector> {
@@ -376,8 +653,16 @@ fn the_catalogue_names_each_entry_once() {
         .iter()
         .map(|id| format!("{id:?}"))
         .collect();
-    for name in ["ElevatorStopsSamus", "PlatformWait", "DepartureHandoff"] {
+    let spec = [
+        "CutsMakeWork",
+        "LockedRoomPass",
+        "LockedStatusBar",
+        "ElevatorStopsSamus",
+        "PlatformWait",
+        "DepartureHandoff",
+    ];
+    for name in spec {
         assert_eq!(names.iter().filter(|n| *n == name).count(), 1, "{name}");
     }
-    assert_eq!(names.len(), 3);
+    assert_eq!(names.len(), spec.len());
 }

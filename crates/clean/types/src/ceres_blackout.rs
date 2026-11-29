@@ -3,8 +3,17 @@
 //!
 //! The scene holds a work pass of the scheduler as either finished or prepared: a prepared pass
 //! has run its room work and holds the picture that work drew until the display publishes it.
+//!
+//! It also holds what the scene hands others: the locked status bar's inputs to the HUD
+//! (`StatusBarInputs`) and the run it carries to the explosion (`CarriedRun`).
 
+use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
+
+use crate::landing_load::Destination;
+use crate::save_files::{Ammunition, ExploredCells, ReserveMode, Supply};
+use crate::zebes::SubtitleChoice;
+use crate::{Facing, Pair, Palette, Px, WholeEnergy};
 
 /// Spec: `ElevatorStopsSamus`. The platform wait, 60 room work passes.
 const WHOLE_WAIT: u8 = 60;
@@ -161,13 +170,16 @@ pub struct PreparedPicture {
     pub timer_sprites: Vec<TimerSprite>,
 }
 
-/// The picture the display last published: its light and the timer's sprites it shows.
+/// The picture the display last published: its light, the timer's sprites it shows and the
+/// display's colours as that publication left them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PublishedPicture {
     /// The light it shows at.
     pub light: BlackoutLight,
     /// The timer's sprites it shows, in drawing order.
     pub timer_sprites: Vec<TimerSprite>,
+    /// The display's colours as the publication left them.
+    pub colours: Palette,
 }
 
 /// Spec: `PlatformWait`. The scheduler's current work pass.
@@ -194,6 +206,19 @@ pub struct FinishedPasses(pub u16);
 
 impl FinishedPasses {
     /// One more pass finished.
+    #[must_use]
+    pub const fn counted_up(self) -> Self {
+        Self(self.0.wrapping_add(1))
+    }
+}
+
+/// Spec: `CutsMakeWork`, `LockedStatusBar`. The status bar's frame count: carried from ordinary
+/// play, one more for each published pass, wrapping from 255 to 0.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StatusBarFrames(pub u8);
+
+impl StatusBarFrames {
+    /// One more published pass.
     #[must_use]
     pub const fn counted_up(self) -> Self {
         Self(self.0.wrapping_add(1))
@@ -238,4 +263,132 @@ pub struct BlackoutState {
     pub shaft: ShaftStage,
     /// The scheduler's count of finished work passes.
     pub finished: FinishedPasses,
+    /// The status bar's frame count.
+    pub status_bar_frames: StatusBarFrames,
+}
+
+/// Her energy and its capacity, as Health holds them now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Health {
+    /// Her energy now.
+    pub energy: WholeEnergy,
+    /// The most energy she can hold.
+    pub capacity: WholeEnergy,
+}
+
+/// A HUD input: who moves her.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Mover {
+    /// The player, in ordinary play.
+    Player,
+    /// Spec: `LockedStatusBar`. The station's elevator holds her.
+    StationElevator,
+}
+
+/// A HUD input: whether the escape countdown runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CountdownRuns {
+    /// It counts down one more frame and is shown at its new value.
+    Counts,
+    /// Spec: `LockedStatusBar`. It is shown without counting.
+    OnlyShows,
+}
+
+/// The HUD's stock as a frame begins, passed through as the HUD gave it; this scene's spec
+/// doesn't say what it holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StatusBarStock(pub u16);
+
+/// The room she is in, by the name the room content gives it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoomName(pub String);
+
+/// Spec: `LockedStatusBar`. The HUD inputs the last ordinary frame left, which the locked bar
+/// reads as they stand.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OrdinaryHudInputs {
+    /// Her energy capacity.
+    pub capacity: WholeEnergy,
+    /// Her reserve energy.
+    pub reserve: WholeEnergy,
+    /// Whether the reserve refills her by itself.
+    pub reserve_mode: ReserveMode,
+    /// Missiles, super missiles and power bombs: each count and capacity.
+    pub ammunition: EnumMap<Ammunition, Supply>,
+    /// Her stock as the frame begins.
+    pub stock: StatusBarStock,
+    /// Which way she faces.
+    pub facing: Facing,
+    /// Her position, in whole pixels.
+    pub position: Pair<Px>,
+    /// The room she is in.
+    pub room: RoomName,
+    /// The map she carries.
+    pub map: ExploredCells,
+    /// Whether the mini-map runs.
+    pub mini_map_runs: bool,
+    /// Whether the mini-map is off.
+    pub mini_map_off: bool,
+}
+
+/// A kind of event the HUD reads. The HUD's own spec gives the data each one carries; the locked
+/// bar reads none of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HudEvent {
+    /// Item select pressed.
+    ItemSelectPressed,
+    /// Item cancel pressed.
+    ItemCancelPressed,
+    /// Something collected.
+    Collected,
+    /// A selection dropped.
+    SelectionDropped,
+    /// A reason for no click.
+    NoClickReason,
+    /// The mini-map turned on.
+    MiniMapTurnedOn,
+    /// A new area.
+    NewArea,
+    /// A boss encountered.
+    BossEncountered,
+    /// Mother Brain falling.
+    MotherBrainFalling,
+    /// The countdown starts.
+    CountdownStarts,
+}
+
+/// Spec: `LockedStatusBar`. What the HUD reads to draw the status bar on a wait or dimming pass.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StatusBarInputs {
+    /// Who moves her: the station's elevator holds her.
+    pub mover: Mover,
+    /// Her energy now, as Health leaves it.
+    pub energy: WholeEnergy,
+    /// The status bar's frame count as the pass begins.
+    pub frame: StatusBarFrames,
+    /// The count of finished frames: the finished passes as the pass begins.
+    pub finished: FinishedPasses,
+    /// The countdown only shows.
+    pub countdown: CountdownRuns,
+    /// The inputs the last ordinary frame left.
+    pub ordinary: OrdinaryHudInputs,
+    /// The HUD's events: none.
+    pub events: Vec<HudEvent>,
+}
+
+/// Spec: `DepartureHandoff`. What the dispatch hands the explosion.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CarriedRun {
+    /// The finished passes.
+    pub finished: FinishedPasses,
+    /// Her energy and its capacity.
+    pub health: Health,
+    /// The subtitle choice: Japanese subtitles when the language is Japanese.
+    pub subtitles: SubtitleChoice,
+    /// Where the flight route sends the explosion.
+    pub destination: Destination,
+    /// The published picture's sprites.
+    pub sprites: Vec<TimerSprite>,
+    /// The display's colours as the last publication left them.
+    pub colours: Palette,
 }
