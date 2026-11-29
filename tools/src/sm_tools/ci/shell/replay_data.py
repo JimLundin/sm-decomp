@@ -24,6 +24,7 @@ from sm_tools.ci.core.replay_data import (
     PINS,
     PLAIN,
     ROM_SHA256,
+    ROW_INDEX,
     SEALED_HELP,
     Pins,
     asset_name,
@@ -31,8 +32,8 @@ from sm_tools.ci.core.replay_data import (
     decrypting,
     downloading,
     encrypting,
-    installed_pin,
     not_the_rom,
+    other_format,
     packed,
     passphrase,
     stale,
@@ -158,8 +159,14 @@ def fetch(
                 )
                 with tarfile.open(plain, "r:xz") as archive:
                     checked(archive).extractall(install, filter="data")
+                heads = FrozenList(
+                    index.read_text(encoding="utf-8").partition("\n")[0]
+                    for index in install.glob(f"cache/*/{ROW_INDEX}")
+                )
+                if refusal := other_format(heads, pins.cache):
+                    raise SystemExit(refusal)
                 _ = (install / INSTALLED).write_text(
-                    stamp(pins.asset), encoding="utf-8"
+                    stamp(pins), encoding="utf-8"
                 )
                 link = install.with_name(f"{install.name}.link")
                 link.symlink_to(install.name)
@@ -176,9 +183,7 @@ def stamped(destination: Path) -> str | None:
 
 
 def current(destination: Path, pins: Pins = PINS) -> str | None:
-    return stale(
-        str(destination), installed_pin(stamped(destination)), pins.asset
-    )
+    return stale(str(destination), stamped(destination), pins)
 
 
 def check(destination: Path, pins: Pins = PINS) -> int:

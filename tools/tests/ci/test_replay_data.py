@@ -2,20 +2,28 @@ import contextlib
 import hashlib
 import io
 import lzma
+import re
 import tarfile
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
+from pathlib import Path
 lazy from collections.abc import Mapping, Sequence
-lazy from pathlib import Path
 
 import pytest
 
-from sm_tools.ci.core.replay_data import ROM_CIPHER, Pins, encrypting
+from sm_tools.ci.core.replay_data import (
+    CACHE_FORMAT,
+    ROM_CIPHER,
+    ROW_INDEX,
+    Pins,
+    encrypting,
+)
 from sm_tools.ci.shell import replay_data
 from sm_tools.ci.shell.replay_data import cipher_env, fetch, pack, run, sha256
 
 ROM = b"a test ROM, not the game"
 PINS = Pins(rom=hashlib.sha256(ROM).hexdigest(), asset="")
+LEAN = Path(__file__).parents[3] / "crates/oracle_record/src/lean.rs"
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,11 +32,14 @@ class Layout:
     rom: Path
     destination: Path
 
-    def packed(self, record: str = "a record") -> Path:
+    def packed(
+        self, record: str = "a record", head: str = CACHE_FORMAT
+    ) -> Path:
         source = self.root / record.replace(" ", "-")
         for part, text in (("cache", record), ("native", "a fixture")):
             (source / part / "nested").mkdir(parents=True)
             _ = (source / part / "nested" / "file.txt").write_text(text)
+        _ = (source / "cache/nested" / ROW_INDEX).write_text(f"{head}\n")
         out = source / "out"
         pack(source, self.rom, out, PINS)
         [asset] = out.iterdir()
@@ -241,21 +252,39 @@ def test_two_fetches_at_once_both_end_with_a_valid_install(
     assert record.read_text() == "a second record"
 
 
-def test_a_new_pin_makes_an_install_stale(
+def test_a_new_pin_or_cache_format_makes_an_install_stale(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     files = layout(tmp_path)
-    files.fetch(files.packed())
-    assert replay_data.check(files.destination, Pins(PINS.rom, "f" * 64)) == 3
+    asset = files.packed()
+    files.fetch(asset)
+    for pins in (
+        Pins(PINS.rom, "f" * 64),
+        Pins(PINS.rom, sha256(asset), "# another cache format"),
+    ):
+        assert replay_data.check(files.destination, pins) == 3
     out = capsys.readouterr().out
-    assert "not the pinned ffffffffffff" in out
     assert f"replay-data fetch ROM {files.destination}" in out
 
 
-def test_an_unstamped_install_is_stale(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_an_unstamped_install_is_stale(tmp_path: Path) -> None:
     files = layout(tmp_path)
     (files.destination / "cache").mkdir(parents=True)
     assert replay_data.check(files.destination, Pins(PINS.rom, "a" * 64)) == 3
-    assert "is unstamped" in capsys.readouterr().out
+
+
+def test_an_asset_in_another_cache_format_is_not_installed(
+    tmp_path: Path,
+) -> None:
+    files = layout(tmp_path)
+    files.fetch(files.packed())
+    installed = files.destination.resolve()
+    with pytest.raises(SystemExit):
+        files.fetch(files.packed("an old record", "# an old cache format"))
+    assert files.installs() == [installed]
+
+
+def test_the_cache_format_pin_is_the_record_cache_format() -> None:
+    found = re.search(r'LEAN_HEAD: &str = "([^"]+)"', LEAN.read_text())
+    assert found
+    assert found.group(1) == CACHE_FORMAT

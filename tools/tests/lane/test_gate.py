@@ -11,9 +11,9 @@ import pytest
 from ordered import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.proof import from_toml
-from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
+from sm_tools.ci.core.replay_data import INSTALLED, PINS, Pins, stamp
 from sm_tools.lane.core.gate import REPLAY_INPUTS
-from sm_tools.lane.shell.gate import run
+from sm_tools.lane.shell.gate import WITNESS, run
 from sm_tools.shell.process import git_out
 
 FAKE_PYTHON = """import os, pathlib, signal, sys, time
@@ -141,6 +141,7 @@ class Gate:
             "SM_GATE_BASE": "HEAD",
             "SM_GATE_FRESH": "",
             "STANDARDS": str(self.scratch / "standards"),
+            "TEMP": str(self.scratch),
         }
         with self.monkeypatch.context() as patched:
             patched.setenv("PATH", str(self.bin), prepend=os.pathsep)
@@ -652,7 +653,7 @@ def test_a_stopped_prereview_stops_the_gate(fixture: Gate) -> None:
 def replay_environment(fixture: Gate) -> dict[str, str]:
     data = fixture.scratch / "replay-data"
     (data / "cache").mkdir(parents=True, exist_ok=True)
-    _ = (data / INSTALLED).write_text(stamp(PINS.asset), encoding="utf-8")
+    _ = (data / INSTALLED).write_text(stamp(PINS), encoding="utf-8")
     return {"SM_CACHE": str(data / "cache")} | {
         name: str(data)
         for name in (
@@ -819,7 +820,8 @@ def test_the_gate_takes_only_full_as_an_argument(fixture: Gate) -> None:
 def test_a_stale_replay_install_proves_no_replay(engine_change: Gate) -> None:
     settings = {"SM_GATE_BASE": "HEAD~1"} | replay_environment(engine_change)
     data = engine_change.scratch / "replay-data"
-    _ = (data / INSTALLED).write_text(stamp("0" * 64), encoding="utf-8")
+    stale = stamp(Pins(PINS.rom, "0" * 64))
+    _ = (data / INSTALLED).write_text(stale, encoding="utf-8")
     status, out = full_gate(engine_change, settings)
     assert status == 0, out
     assert any(
@@ -827,3 +829,20 @@ def test_a_stale_replay_install_proves_no_replay(engine_change: Gate) -> None:
         for line in out.splitlines()
     )
     assert "replay" not in engine_change.ran_checks()
+
+
+def test_the_full_gate_reads_the_witness_environment_file(
+    engine_change: Gate,
+) -> None:
+    for name in REPLAY_INPUTS:
+        engine_change.monkeypatch.setenv(name, "")
+    witness = engine_change.scratch / WITNESS
+    witness.parent.mkdir()
+    lines = (
+        f'{name} = "{value}"'
+        for name, value in replay_environment(engine_change).items()
+    )
+    _ = witness.write_text("\n".join(lines), encoding="utf-8")
+    status, out = full_gate(engine_change, {"SM_GATE_BASE": "HEAD~1"})
+    assert status == 0, out
+    assert "replay" in engine_change.ran_checks()

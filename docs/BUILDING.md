@@ -163,12 +163,16 @@ new install in one rename, so a lane's replay keeps reading the files it already
 the install it replaced, for runs still reading it, and deletes the older ones. Fetches into one
 symlink take turns.
 
-Then point the variables of the replay job's witness environment in `ci.yml` at it: `SM_CACHE`
-at its `cache` folder, `SM_AUDIO_NATIVE` and `SM_CONNECTED_SOURCE` at its `native` folder,
-`SM_SEARCH_PACKET` at `native/native-search-inputs-v1`, `SM_TOUCH_PACKET` at
-`native/native-search-order-v1`, and the rest as that list names them. `gate --full` reads them:
-without them, or when `replay-data check "$TEMP/collab/replay-data/current"` finds the install
-stale, it proves no replay or faults and CI runs those jobs. One install serves every lane.
+**The witness environment** is the replay job's variables in `ci.yml`, pointed at this install.
+`gate --full` reads them from `$TEMP/collab/witness.toml`: copy
+[`tools/witness.example.toml`](../tools/witness.example.toml) there and write your paths in it.
+A relative path is from the top of the checkout the gate runs in, so `SM_LOCK` is each lane's own.
+The file's paths take the place of the shell's, and the gate resolves them, `current` included,
+when it starts, so its replay reads one install throughout. When a variable is missing or names
+no path, or `replay-data check "$TEMP/collab/replay-data/current"` finds the install stale, the
+gate proves no replay or faults and CI runs those jobs. The stamp `fetch` writes holds the asset
+pin and the record cache's format, and `check` refuses an install when either differs from the
+checkout's. One install serves every lane.
 
 **Lanes and disk.** `worktree add` refuses a lane when the free space, less
 `SM_LANE_RESERVE_GB` (20), is under one lane's build, `SM_LANE_BUILD_GB` (20), or when

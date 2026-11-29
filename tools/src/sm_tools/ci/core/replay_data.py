@@ -1,7 +1,7 @@
 import hashlib
-import tomllib
 from dataclasses import dataclass
 from pathlib import PurePosixPath
+lazy from collections.abc import Sequence
 
 from ordered import FrozenList
 
@@ -10,6 +10,7 @@ ASSET_SHA256 = (
     "13ae1c5340eee4f8a68446ae08af78163880dfffff5331353739173e8ecfe828"
 )
 ROM_SHA256 = "12b77c4bc9c1832cee8881244659065ee1d84c70c3d29e6eaf92e6798cc2ca72"
+CACHE_FORMAT = "# sm-decomp record cache lean 2"
 RELEASE = "https://github.com/JimLundin/sm-decomp/releases/download/ci-data/"
 PARTS = FrozenList(("cache", "native"))
 PLAIN = "replay-data.tar.xz"
@@ -46,12 +47,14 @@ SEALED_HELP = "decrypt this with SM_ROM_KEY into ROM first"
 PACK_HELP = "encrypt SOURCE/cache and SOURCE/native into OUT"
 CHECK_HELP = "exit 0 when DEST holds the pinned replay data, 3 when it is stale or unstamped"
 INSTALLED = "installed.toml"
+ROW_INDEX = "lean.txt"
 
 
 @dataclass(frozen=True, slots=True)
 class Pins:
     rom: str = ROM_SHA256
     asset: str = ASSET_SHA256
+    cache: str = CACHE_FORMAT
 
 
 PINS = Pins()
@@ -125,26 +128,21 @@ def asset_refusal(asset: str, digest: str, pin: str) -> str | None:
     return None
 
 
-def stamp(asset_pin: str) -> str:
-    return f'asset_sha256 = "{asset_pin}"\n'
+def other_format(heads: Sequence[str], pin: str) -> str | None:
+    if any(head != pin for head in heads):
+        return f"the replay data's record cache is not in the format {pin!r}"
+    return None
 
 
-def installed_pin(text: str | None) -> str | None:
-    if text is None:
+def stamp(pins: Pins) -> str:
+    return f'asset_sha256 = "{pins.asset}"\ncache_format = "{pins.cache}"\n'
+
+
+def stale(destination: str, stamped: str | None, pins: Pins) -> str | None:
+    if stamped == stamp(pins):
         return None
-    try:
-        found = tomllib.loads(text).get("asset_sha256")
-    except tomllib.TOMLDecodeError:
-        return None
-    return found if isinstance(found, str) else None
-
-
-def stale(destination: str, found: str | None, pin: str) -> str | None:
-    if found == pin:
-        return None
-    was = f"the asset {found[:12]}" if found else "unstamped"
     return (
-        f"replay data at {destination} is {was}, not the pinned {pin[:12]};"
-        f" run: uv run --locked --project tools replay-data fetch ROM"
-        f" {destination}"
+        f"replay data at {destination} is not stamped with the asset"
+        f" {pins.asset[:12]} and the cache format {pins.cache!r}; run: uv run"
+        f" --locked --project tools replay-data fetch ROM {destination}"
     )
