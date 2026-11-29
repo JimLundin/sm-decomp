@@ -10,10 +10,10 @@ from pathlib import Path
 from typing import TextIO
 lazy from collections.abc import Sequence
 
-from ordered import FrozenList
+from ordered import FrozenList, FrozenOrderedSet
 
 from sm_tools.ci.shell.mtimes import date_since
-from sm_tools.lane.core.land import on
+from sm_tools.lane.core.land import LandingError
 from sm_tools.lane.core.worktree import (
     CHECK_IN,
     GATE,
@@ -153,10 +153,35 @@ def last_activity(path: Path, changed: Sequence[str]) -> float | None:
     return max(times) if times else None
 
 
+def identity(repo: Path, revisions: str) -> FrozenOrderedSet[str]:
+    logged = git(
+        "log",
+        "--date=raw",
+        "--format=%an%x00%ae%x00%ad%x00%s",
+        revisions,
+        cwd=repo,
+    )
+    if logged.returncode:
+        message = f"git log {revisions}: {logged.stderr.strip()}"
+        raise LandingError(message)
+    return FrozenOrderedSet(logged.stdout.splitlines())
+
+
 def landed(checkout: Checkout, repo: Path) -> bool:
     if checkout.branch:
-        cherry = git("cherry", "origin/main", checkout.branch, cwd=repo)
-        return cherry.returncode == 0 and on(cherry.stdout)
+        created = git(
+            "reflog",
+            "show",
+            "--format=%H",
+            f"refs/heads/{checkout.branch}",
+            cwd=repo,
+        ).stdout.split()
+        base = created[-1] if created else "origin/main"
+        try:
+            mine = identity(repo, f"{base}..{checkout.branch}")
+            return bool(mine) and mine <= identity(repo, f"{base}..origin/main")
+        except LandingError:
+            return False
     ancestor = git(
         "merge-base", "--is-ancestor", checkout.head, "origin/main", cwd=repo
     )

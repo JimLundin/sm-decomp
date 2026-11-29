@@ -196,6 +196,19 @@ def gate_running(fixture: Fixture, path: Path, pid: int) -> Generator[None]:
         yield
 
 
+def commit(fixture: Fixture, path: Path, name: str) -> None:
+    _ = (path / name).write_text(f"{name}\n")
+    _ = fixture.git("add", name, cwd=path)
+    _ = fixture.git("commit", "-q", "-m", name, cwd=path)
+
+
+def landed_lane(fixture: Fixture, lane: str) -> Path:
+    path = lane_with_target(fixture, lane)
+    commit(fixture, path, f"{lane}.rs")
+    _ = fixture.git("update-ref", "refs/remotes/origin/main", lane)
+    return path
+
+
 def refused(fixture: Fixture, lane: str) -> str:
     status = run(("add", lane, str(fixture.tmp / lane), "main"))
     captured = fixture.capsys.readouterr()
@@ -206,8 +219,7 @@ def refused(fixture: Fixture, lane: str) -> str:
 def test_add_refuses_a_lane_past_the_most_worktrees_with_a_build(
     fixture: Fixture,
 ) -> None:
-    _ = fixture.git("update-ref", "refs/remotes/origin/main", "main")
-    landed = lane_with_target(fixture, "landed")
+    landed = landed_lane(fixture, "landed")
     fixture.monkeypatch.setenv("SM_LANE_MAX", "1")
     message = refused(fixture, "second")
     assert "1 worktrees already hold a target/, the most is 1" in message
@@ -221,12 +233,10 @@ def test_add_refuses_a_lane_the_disk_has_no_room_for(fixture: Fixture) -> None:
 
 
 def test_prune_deletes_only_landed_unheld_builds(fixture: Fixture) -> None:
-    _ = fixture.git("update-ref", "refs/remotes/origin/main", "main")
-    landed = lane_with_target(fixture, "landed")
+    landed = landed_lane(fixture, "landed")
+    fresh = lane_with_target(fixture, "fresh")
     ahead = lane_with_target(fixture, "ahead")
-    _ = (ahead / "new.rs").write_text("new\n")
-    _ = fixture.git("add", "new.rs", cwd=ahead)
-    _ = fixture.git("commit", "-q", "-m", "ahead", cwd=ahead)
+    commit(fixture, ahead, "new.rs")
     dirty = lane_with_target(fixture, "dirty")
     _ = (dirty / "notes.txt").write_text("unsaved\n")
     gated = lane_with_target(fixture, "gated")
@@ -238,12 +248,13 @@ def test_prune_deletes_only_landed_unheld_builds(fixture: Fixture) -> None:
         assert run(("prune",)) == 0
         out = fixture.capsys.readouterr().out.splitlines()
     assert not (landed / "target").exists()
-    assert f"kept {ahead}/target: its branch is not on main" in out
+    assert f"kept {fresh}/target: it has not landed" in out
+    assert f"kept {ahead}/target: it has not landed" in out
     assert f"kept {dirty}/target: it has uncommitted changes" in out
     assert (
         f"kept {gated}/target: its gate is running (pid {os.getpid()})" in out
     )
-    for kept in (ahead, dirty, gated):
+    for kept in (fresh, ahead, dirty, gated):
         assert (kept / "target").is_dir()
     assert (fixture.seed / "target").is_dir()
 
@@ -259,21 +270,33 @@ def test_prune_keeps_a_seed_found_by_its_marker_alone(fixture: Fixture) -> None:
     assert (fixture.built / "deps/x.rlib").is_file()
 
 
+def test_prune_takes_a_lane_the_root_fixed_at_landing(fixture: Fixture) -> None:
+    fixed = lane_with_target(fixture, "fixed")
+    commit(fixture, fixed, "fixed.rs")
+    _ = fixture.git("switch", "-q", "-c", "land/fixed")
+    _ = fixture.git("cherry-pick", "-n", "fixed")
+    _ = (fixture.repo / "fixed.rs").write_text("fixed by the root\n")
+    _ = fixture.git("commit", "-q", "-a", "-C", "fixed")
+    _ = fixture.git("update-ref", "refs/remotes/origin/main", "land/fixed")
+    assert run(("prune", "--dry-run")) == 0
+    out = fixture.capsys.readouterr().out.splitlines()
+    assert f"would remove {fixed}/target (0.0 GB)" in out
+
+
 def test_status_marks_a_quiet_lane_silent_and_held_work_dirty(
     fixture: Fixture,
 ) -> None:
-    _ = fixture.git("update-ref", "refs/remotes/origin/main", "main")
-    landed = lane_with_target(fixture, "landed")
+    landed = landed_lane(fixture, "landed")
     quiet = lane_with_target(fixture, "quiet")
-    _ = (quiet / "work.rs").write_text("unsaved\n", encoding="utf-8")
-    _ = fixture.git("add", "work.rs", cwd=quiet)
-    _ = fixture.git("commit", "-q", "-m", "unpushed", cwd=quiet)
+    commit(fixture, quiet, "work.rs")
     _ = (quiet / "notes.txt").write_text("unsaved\n", encoding="utf-8")
     fixture.monkeypatch.setenv("SM_LANE_CHECK_IN", "0")
     assert run(("status",)) == 0
     rows = fixture.capsys.readouterr().out.splitlines()
     assert any(
-        row.startswith("landed ") and "on main" in row and "SILENT" not in row
+        row.startswith("landed ")
+        and "  landed  " in row
+        and "SILENT" not in row
         for row in rows
     )
     quiet_row = next(row for row in rows if row.startswith("quiet "))
