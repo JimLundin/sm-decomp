@@ -13,10 +13,11 @@ already samus-appearance's initialization (its §1.6). Her figure is still game'
 (#1064, or its next round) takes it.
 Game has no prior-centre field apart from her place, which is the same value at the new game.
 
-### G2. The colours the flight hands on
+### G2. The colours as the new game begins
 
-The flight hands on the screen's colours and their goal (screens-flight's hand-on, #1014). Game's
-flight holds no colours, so the replay reads both from the admitting record, an observed input of
+The flight hands on the brightness alone (screens-flight's hand-on, #1014). The screen's colours
+and their goal are world-doors' palette as it stands. Game's flight holds no colours, so the
+replay reads both from the admitting record, an observed input of
 the scoped run with its timing unproved. The continuous runs `any-power-on` and `any-fly-to-ceres`
 also read them from the record, at the flight's hand-on cut partway through the run, with the same
 timing unproved. Every record holds the goal colours black; the screen's colours are not.
