@@ -885,10 +885,10 @@ she is doesn't enter: the water and lava levels say whether a liquid is present.
 
 | Observation | Type and owner | Read by |
 | --- | --- | --- |
-| current suit selection | `Suit` (Power, Varia or Gravity), the actual equipment-dependent selection supplied for current use | `OrdinaryDryColours` |
+| current suit selection | `Suit` (Power, Varia or Gravity), the actual equipment-dependent selection supplied for current use; supplied once, and the pulse reads the same (§12) | `OrdinaryDryColours`, `HurtColours` |
 | room colour treatment | `RoomColours` (standard, red background or orange background), from room effects | `OrdinaryDryColours` |
 | water and lava levels | independently present or absent, from room effects and the current Environment; the lava level is the surface of lava or acid | `OrdinaryDryColours` |
-| grapple activity | dormant or busy, from Grapple | `OrdinaryDryColours` |
+| grapple activity | dormant or busy, from Grapple; supplied once, and the pulse reads the same (§12) | `OrdinaryDryColours`, `HurtColours` |
 | lingering glow after firing and weapon charging | independently inactive or active, from the shot/charge owners | `OrdinaryDryColours` |
 | appearance override and special colouring | independently inactive or active, from the current colour-effect owners | `OrdinaryDryColours` |
 | speed glow and hit colour pulse | independently inactive or active, from current boost activity and the hurt count (§12, active above 0) | `OrdinaryDryColours` |
@@ -954,6 +954,18 @@ whether the grapple is busy. Content (the importer): her
 hurt colours, each suit's colours and the cinematic's grey colours, 16 colours each, the colours
 of her own row of colours (the fifth of the eight sixteen-colour rows sprites draw from).
 
+**The pulse's own facts.** At her palette opportunity the pulse reads only its own facts: whether
+a cinematic is active and her pose after (the frame's inputs, §1.3), and its observation of the
+opportunity, which holds two facts, each read or unreadable: the suit selection (§11.2) and the
+grapple's activity, dormant or busy. It reads the suit selection only on a count of 2, 4 or 6
+with no cinematic active, and the grapple only as the count reaches 40. It doesn't read the
+room's colour treatment, the water and lava levels or the colour effects §11.2 lists, so a
+palette opportunity whose other facts can't be read (`OrdinaryDryColours`' unrecognized) still
+pulses. Only one of its own facts being unreadable where the count reads it leaves the frame
+outside what `HurtColours` decides. The reset reads these same two facts (§11.2): the palette
+opportunity supplies each fact once, and the reset's observations are the pulse's two plus its
+own (the room's colour treatment, the water and lava levels and the colour effects).
+
 **What it keeps.** The hurt count (`HurtCount`, 0 to 59 frames) and the energy her drawing keeps
 (`WholeEnergy`, 0 to 32767): State, given and read back by a caller with the rest of appearance's
 State. The count is the "hit colour pulse" §11.2 reads: active while the count is above 0. The
@@ -990,6 +1002,13 @@ fall is judged against the last frame she was drawn on, not against the frame be
   or a wall jump) → ask for her spin's sound again (`PlainSpin`, `SpaceJump` or `ScrewAttack`, as
   `SpinStarts` chooses it); reaching 60 → the count is 0 [RH4, C-hurt-spin-again, RH5]
 - The count 0 → the palette opportunity changes nothing [C-hurt-idle, C-hurt-fall-only]
+- The pulse reads only its own facts (above): a palette opportunity with its other facts
+  unreadable pulses as any other [C-hurt-pulse-reset-unreadable], as does one with the suit
+  selection unreadable on a count that doesn't read it [C-hurt-pulse-suit-unread-cinematic]. The
+  suit selection unreadable on a count of 2, 4 or 6 with no cinematic active, or the grapple's
+  activity unreadable as the count reaches 40 → unrecognized: the frame is outside what this rule
+  decides, and the count and her row are as they were
+  [C-hurt-pulse-suit-unreadable, C-hurt-pulse-grapple-unreadable]
 - Her normal drawing, at the frame's end: her energy fell this frame and the count is 0 → the
   count is 1, so her colours change from the next frame's palette opportunity; her energy
   falling with the count above 0 changes nothing [C-hurt-fall-only, C-drawn-fall,
@@ -1010,7 +1029,9 @@ fall is judged against the last frame she was drawn on, not against the frame be
   R-drawn-hit, R-drawn-undrawn and §1.6's R-drawn-intro, R-drawn-ceres, R-drawn-landing);
   constructed (C-hurt-fall-only, C-hurt-cinematic, C-hurt-spin-again, C-hurt-pushed-again,
   C-hurt-idle, C-hurt-fall-mid-pulse, C-drawn-rise, C-drawn-fall, C-drawn-initialize-and-draw,
-  C-drawn-undrawn-fall, C-drawn-undrawn-mid-pulse, C-drawn-passage-mid-pulse).
+  C-drawn-undrawn-fall, C-drawn-undrawn-mid-pulse, C-drawn-passage-mid-pulse,
+  C-hurt-pulse-reset-unreadable, C-hurt-pulse-suit-unreadable, C-hurt-pulse-suit-unread-cinematic,
+  C-hurt-pulse-grapple-unreadable).
 
 The sound `Hurt` joins §9.1's table: Samus sounds, allowance 6.
 
