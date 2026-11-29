@@ -1,0 +1,22 @@
+[package]
+name = "screens_departure"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The screens-departure model, built from its behaviour spec"
+
+[dependencies]
+types = { path = "../types" }
+enum-map.workspace = true
+
+[dev-dependencies]
+serde = { workspace = true, features = ["derive"] }
+toml.workspace = true
+vector_file = { path = "../../vector_file" }
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
