@@ -214,6 +214,20 @@ body there: in `chain-any-0005-E06B` his body's screen x is 186 to 298, and in
 `chain-any-0006-E0B5` it is from −310 to −230 on every cut it is below 64, where every part is
 left out. It goes when the spec and model read the whole word, queued for the next round.
 
+## Weapons: the exhaust at a creation and a room/elevator reset
+
+The original's creation of Samus and its room/elevator reset both leave the missile exhaust as
+it is, so a puff still alive then goes on aging and drawing. weapons-projectiles clears it at
+both: `NewlyCreated` makes her with no puff in any of the 18 positions, and the reset leaves none
+(Memory a caller holds). The likely case is the reset: a missile fired into a door leaves its
+puffs alive across the passage. The original creates her as the intro begins, as an attract demo
+loads, as the new game begins in Ceres, as the Landing Site load begins, and at every other start
+already on Zebes (a save load, continue after game over); a puff alive when the scene before one
+ends (a death before continue, one demo before the next) would show the difference there. No
+record checks a puff across any of them: the three recorded creations have none
+(W-created-intro, W-created-ceres, W-created-landing), and no vector puts one across a
+reset. See the [decode notes](behaviours/weapons-projectiles.decode.md#a-newly-created-samus).
+
 ## The engine: planned differences from the original
 
 The engine executes no game code, including the uploaded sound driver. Driver upload bytes are

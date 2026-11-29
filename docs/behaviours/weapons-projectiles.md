@@ -9,7 +9,9 @@ appears, motion inherited from Samus, acceleration, contact, disappearance and i
 W1 also covers the ordinary missiles Samus fires leftward in the intro fight, their impact
 and exhaust. Other beams, charging, other missile paths, bombs and weapon selection remain later
 W1 work. These rules replace the corresponding flight, firing and presentation behaviour of the
-old projectile owner.
+old projectile owner. [NewlyCreated](#newlycreated) replaces game's own choice of a new
+Samus's shots: `Actor::created` in `crates/game/src/production/played/intro_rooms.rs` makes them
+by the room/elevator reset with zero fractions it picks itself.
 
 **Neighbours.** Samus movement supplies her integer centre, her preceding movement distances,
 pose change aim and whether the muzzle uses its moving offset. The pose content supplier
@@ -22,6 +24,9 @@ are theirs. AF3 imports muzzle descriptors, damage, clips and pictures in the na
 Drawing supplies `FlickerPhase { Even, Odd }` for the current presentation and a
 `DrawView`: Normal carries `ScreenOrigin`; Rotating carries a complete map from live ShotSlot
 to already transformed `ScreenCentre` pixels, then consumes ordered picture intents; trail effects and sound queues consume requests.
+Samus is created by samus-intro-entry's creation as the intro begins, at the new game's start
+in Ceres and as the Landing Site load begins; each creator asks this domain for her State as she
+is made (NewlyCreated), with no value of its own.
 
 **Notation.** x grows rightward, y downward. `word(v)` wraps to 16 bits, `signed(v)` interprets
 a word as signed, `low(v)` and `high(v)` are its low and high bytes. Position is a wrapping
@@ -60,9 +65,37 @@ signed comparisons below define unusual values too.
 Position, speed, radius, damage, cooldown and holds are copied quantities because each affects
 later motion, contact, firing or drawing. A free slot has no body: removal clears all body
 quantities and leaves zero retained fractions. R1's room/elevator reset clears slots, trails,
-count and cooldown, but preserves each slot's fractions; the caller supplies these reset
-fractions when replacing State. They matter to the initial leftward muzzle probe. A free slot's
-discarded hold is not State; it has no reader before a spawn replaces it.
+count and cooldown and leaves no exhaust puff, but preserves each slot's fractions; the caller supplies these reset
+fractions when replacing State. They matter to the initial leftward muzzle probe. A newly created
+Samus differs from that reset only in her fractions, which are zero
+([NewlyCreated](#newlycreated)). A free slot's discarded hold is not State; it has no reader
+before a spawn replaces it.
+
+### NewlyCreated
+- kind: Mechanic
+- summary: A newly created Samus has no shots, nothing remembered from earlier shots and her
+  cannon ready.
+- params: none.
+- switch: Fixed
+- a creation of Samus, whatever State held before → every one of the five slots is free, with
+  trail countdown 0 and retained fraction (0, 0) on both axes [W-created-intro, W-created-ceres,
+  W-created-landing, W-created-replaces].
+- → count 0 and cooldown 0 [W-created-intro, W-created-ceres, W-created-landing,
+  W-created-replaces].
+- → no exhaust puff in any of the 18 positions, whatever puffs were live before
+  [W-created-intro, W-created-ceres, W-created-landing, W-created-replaces].
+- no report and no request comes with a creation: no sound, no protection, no ammo debit
+  [W-created-intro, W-created-ceres, W-created-landing, W-created-replaces].
+- checked: oracle (W-created-intro, W-created-ceres, W-created-landing); constructed over a
+  State with shots, trails, fractions, count, cooldown and exhaust puffs under way
+  (W-created-replaces).
+
+Her creation takes no input from this domain's neighbours: where she is made, how she faces and
+what she has selected change nothing here. The room/elevator reset keeps the fractions its caller
+supplies; a creation keeps nothing. The State as she is made is the same at every creation:
+as the intro begins (the first frame Samus exists), as the new game begins in Ceres, where the
+countdown of the intro fight's last missile was still 4 and becomes 0, and as the Landing Site
+load begins.
 
 ## Content and inputs
 

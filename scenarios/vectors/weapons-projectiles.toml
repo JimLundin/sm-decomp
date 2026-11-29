@@ -5,7 +5,9 @@
 # offset/moving_offset shorthand. Impact is the common burst clip. Inactive appearance means
 # None (channel unchanged); prior meaningful appearance is retained. None is no retained id.
 # scenario/step links consecutive frames. Observation operations do not prescribe public APIs.
-# Constructed RAM-quantity observations with wholly invented content.
+# RAM-quantity observations. Constructed vectors (source = "constructed") use wholly invented
+# content; the three recorded `created` vectors (W-created-intro, W-created-ceres,
+# W-created-landing) are read from the named rows' lean records and hold no content.
 # Each vector tests one named observation operation in isolation: spacing, spawn (availability
 # through initial body, before contact/flight), origin, drift, probe (initial motion, no world
 # response), flight, contact (world requests), diagonal (axis order and burst), trail, view,
@@ -14,9 +16,10 @@
 # signed values; positions are 32-bit fixed-point integers. Frame/clip/picture identifiers
 # here are invented. responses are ordered World answers: true Blocks, false Passes;
 # absent responses are all Passes. visited lists the request ordinals, not content indices.
-# Each expected result
+# Each constructed expected result
 # is calculated by hand from the cited rule. rules overrides acceleration or trail_interval
-# for this vector only, in the same units as the reference values. No ROM content is present.
+# for this vector only, in the same units as the reference values. No ROM content is present in
+# any vector.
 
 [[vector]]
 id = "W-cool-frozen"
@@ -941,3 +944,42 @@ entries = ["CinematicMissilePictures"]
 operation = "cinematic_missile_draw"
 before = { visits = 0, shots = [{ slot = 0 }], puffs = [{ slot = 17, x = 18, y = 28, age = 0 }] }
 after = { pictures = [], puffs = [{ slot = 17, x = 18, y = 28, age = 0 }] }
+
+# created: a newly created Samus (spec NewlyCreated), a creation rather than a frame. before
+# holds the State the creation replaces, in the update operations' state form, with puffs
+# listing occupied exhaust positions as in the cinematic cases; after holds her whole State as
+# she is made, every slot and every exhaust position compared, and events, the reports and
+# requests that come with it. A recorded case's source names the row and the cut the creation
+# leaves; its before is the preceding cut. The constructed case's values are invented.
+
+[[vector]]
+id = "W-created-intro"
+source = "any-intro-0568:1"
+entries = ["NewlyCreated"]
+operation = "created"
+before = { "state" = { "cooldown" = 0, "count" = 0, "slots" = [{ "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "puffs" = [] }
+after = { "state" = { "cooldown" = 0, "count" = 0, "slots" = [{ "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "puffs" = [], "events" = [] }
+
+[[vector]]
+id = "W-created-ceres"
+source = "any-ceres-arrival:3"
+entries = ["NewlyCreated"]
+operation = "created"
+before = { "state" = { "cooldown" = 0, "count" = 0, "slots" = [{ "phase" = "Free", "trail" = 4, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "puffs" = [] }
+after = { "state" = { "cooldown" = 0, "count" = 0, "slots" = [{ "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "puffs" = [], "events" = [] }
+
+[[vector]]
+id = "W-created-landing"
+source = "any-zebes-arrival:1"
+entries = ["NewlyCreated"]
+operation = "created"
+before = { "state" = { "cooldown" = 0, "count" = 0, "slots" = [{ "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "puffs" = [] }
+after = { "state" = { "cooldown" = 0, "count" = 0, "slots" = [{ "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "puffs" = [], "events" = [] }
+
+[[vector]]
+id = "W-created-replaces"
+source = "constructed"
+entries = ["NewlyCreated"]
+operation = "created"
+before = { "state" = { "cooldown" = 17, "count" = 2, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = false, "position" = [7548928, 13238272], "speed" = [1056, 0], "radius" = [3, 2], "damage" = 12, "trail" = 2, "clip" = "Power", "remaining" = 1, "next" = 1, "picture" = "Spark", "appearance" = "Dots" }, { "phase" = "Free", "trail" = 2, "retained_fraction" = [40000, 1234] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 512] }, { "phase" = "Impact", "heading" = "Right", "position" = [10293248, 13238272], "speed" = [1040, 0], "radius" = [5, 5], "damage" = 8, "trail" = 4, "clip" = "Impact", "remaining" = 3, "next" = 1, "picture" = "Burst", "appearance" = "Dots" }, { "phase" = "Free", "trail" = 3, "retained_fraction" = [65535, 0] }] }, "puffs" = [{ "slot" = 3, "x" = 40, "y" = 60, "age" = 1 }, { "slot" = 17, "x" = 57, "y" = 77, "age" = 2 }] }
+after = { "state" = { "cooldown" = 0, "count" = 0, "slots" = [{ "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "puffs" = [], "events" = [] }
