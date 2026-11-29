@@ -19,7 +19,7 @@ use super::platform::{Controller, polled};
 use super::screens::{self, Asked, Borrowed, Queues};
 use super::{Report, Stop, rows::Rows, word};
 use crate::replay::compare::{CompareFault, Observation, compare};
-use crate::replay::{data_failure, result::Outcome};
+use crate::replay::{data_failure, result::Outcome, unencodable};
 use crate::source;
 use crate::source::{NUM_DEMO_SETS, SAMUS_PROFILE};
 use data::rom::Rom;
@@ -404,14 +404,8 @@ impl Run {
             }
         }
         self.compare_carried_hardware(record, cut)?;
-        if !was_started
-            && let Some(run) = self.cartridge.started()
-            && SAMUS_PROFILE.read(&record.wram).ok() != Some(&profile_bytes(&run.profile))
-        {
-            return Err(Outcome::Difference {
-                cut,
-                field: "save-files.working-profile".to_owned(),
-            });
+        if !was_started {
+            self.compare_working_profile(record, cut)?;
         }
         if ended {
             self.ended = Some(cut);
@@ -433,6 +427,21 @@ impl Run {
                 Err(data_failure(Some(cut), "played front end back at power-on"))
             }
         }
+    }
+
+    /// The started run's working profile, as the platform's live memory holds it.
+    fn compare_working_profile(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
+        let Some(run) = self.cartridge.started() else {
+            return Ok(());
+        };
+        let profile = profile_bytes(&run.profile).map_err(unencodable(Some(cut)))?;
+        if SAMUS_PROFILE.read(&record.wram).ok() != Some(&profile) {
+            return Err(Outcome::Difference {
+                cut,
+                field: "save-files.working-profile".to_owned(),
+            });
+        }
+        Ok(())
     }
 
     fn compare_carried_hardware(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
@@ -466,7 +475,8 @@ impl Run {
             .as_ref()
             .ok_or_else(|| data_failure(None, "intro actor at flight entry"))?;
         let [_, _, _, cancel, select, _, _] =
-            game::exact::save_files::control_words(intro.actors.buttons());
+            game::exact::save_files::control_words(intro.actors.buttons())
+                .map_err(unencodable(Some(cut)))?;
         let (suit, grapple) = crate::replay::appearance::suit_and_grapple(&record.wram)?;
         let carry = super::start::Carried {
             // Residual: no production owner holds the blocks' screens before the first room, so

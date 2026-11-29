@@ -274,16 +274,17 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
 #[test]
 fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
     use screens_intro::Equipment;
-    use types::save_files::{Ammunition, Control, PadButton, Supply};
+    use types::ControllerButton;
+    use types::save_files::{Ammunition, Binding, Control, Supply};
     let mut file = actor_file();
     file.buttons = enum_map::enum_map! {
-        Control::Shoot => PadButton::Y,
-        Control::Jump => PadButton::B,
-        Control::Run => PadButton::A,
-        Control::ItemCancel => PadButton::X,
-        Control::ItemSelect => PadButton::Select,
-        Control::AimDown => PadButton::R,
-        Control::AimUp => PadButton::L,
+        Control::Shoot => Binding::Button(ControllerButton::Y),
+        Control::Jump => Binding::Button(ControllerButton::B),
+        Control::Run => Binding::Button(ControllerButton::A),
+        Control::ItemCancel => Binding::Button(ControllerButton::X),
+        Control::ItemSelect => Binding::Button(ControllerButton::Select),
+        Control::AimDown => Binding::Button(ControllerButton::R),
+        Control::AimUp => Binding::Button(ControllerButton::L),
     };
     let mut actors = super::Actors::waiting(file, Settings::default());
     assert_eq!(actors.energy(), Some(file.energy));
@@ -780,4 +781,30 @@ fn the_started_run_takes_the_settings_the_options_hand_on_leaves() {
         })
     ));
     assert_eq!(cartridge.started().unwrap().profile.settings, moonwalk);
+}
+
+#[test]
+fn the_arrival_save_of_a_run_binding_start_is_refused_and_changes_nothing() {
+    use crate::exact::save_files::{Format, Unencodable};
+    use crate::production::save_files::Fault as SaveFault;
+    use save_files::{FlightFrame, FrameOfWork, SaveFormat};
+    use types::save_files::{BatteryImage, Binding, Control, EncodedRun};
+    let format = Format::test_format();
+    let mut cartridge = super::Cartridge::power_on(&format, &BatteryImage::zeroed());
+    cartridge.state.active = Some(Slot::First);
+    let mut run = format.decode(&EncodedRun::zeroed());
+    run.profile.controls[Control::Shoot] = Binding::Button(ControllerButton::Start);
+    cartridge.state.run = Some(run.clone());
+    let before = cartridge.clone();
+    let hands_on = FrameOfWork::Flight(FlightFrame::HandsOn);
+    assert_eq!(
+        cartridge.frame_end(&format, hands_on, true),
+        Err(Fault::Cartridge(SaveFault::Unencodable(Unencodable(
+            ControllerButton::Start
+        ))))
+    );
+    assert_eq!(cartridge, before, "a refused save changes nothing");
+    run.profile.controls[Control::Shoot] = Binding::Button(ControllerButton::X);
+    cartridge.state.run = Some(run);
+    assert_eq!(cartridge.frame_end(&format, hands_on, true), Ok(()));
 }

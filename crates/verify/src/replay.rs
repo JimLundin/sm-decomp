@@ -149,6 +149,14 @@ fn sprite_refusal(
     }
 }
 
+/// A binding at `cut` the save format has no word for, a held boundary.
+fn unencodable(cut: Option<u64>) -> impl FnOnce(game::exact::save_files::Unencodable) -> Outcome {
+    move |button| Outcome::Unsupported {
+        cut,
+        dependency: format!("a save format word for {button:?}"),
+    }
+}
+
 /// A row's cache that can't be read at `cut`, as its [`CacheError`] says.
 fn cache_failure(cut: Option<u64>) -> impl FnOnce(CacheError) -> Outcome {
     move |error| data_failure(cut, &error.to_string())

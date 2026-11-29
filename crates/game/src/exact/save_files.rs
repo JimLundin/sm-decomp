@@ -208,7 +208,10 @@ impl SaveFormat for Format {
     }
 }
 
-pub use run::{control_words, gear_words, profile_bytes, profile_from_bytes, progress_from_bytes};
+pub use run::{
+    Unencodable, control_words, gear_words, profile_bytes, profile_from_bytes, progress_from_bytes,
+    writable,
+};
 
 /// The platform's progress through the SRAM diagnostic before startup finishes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

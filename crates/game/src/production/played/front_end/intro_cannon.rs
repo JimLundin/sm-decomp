@@ -2,7 +2,7 @@
 
 use super::super::{intro::Fault, intro_missiles as missiles, intro_rooms as rooms};
 use interface_hud::{Ammo, SelectableItem, Selection};
-use types::save_files::PadButton;
+use types::save_files::Binding;
 use types::{
     Action, Body, ControllerButton, Direction, DirectionalTravels, FiringDirection, Parts, Set,
     button,
@@ -27,7 +27,7 @@ impl Cannon {
         &self,
         actor: &rooms::Actor,
         pad: rooms::DemoPad,
-        shoot: PadButton,
+        shoot: Binding,
         mode: w1::UpdateMode,
         content: &missiles::Content,
     ) -> Result<(w1::UpdateInput, bool), Fault> {
@@ -40,19 +40,8 @@ impl Cannon {
                 fraction: w1::PixelFraction(fraction),
             }
         };
-        let binding = match shoot {
-            PadButton::A => ControllerButton::A,
-            PadButton::B => ControllerButton::B,
-            PadButton::X => ControllerButton::X,
-            PadButton::Y => ControllerButton::Y,
-            PadButton::L => ControllerButton::L,
-            PadButton::R => ControllerButton::R,
-            PadButton::Select => ControllerButton::Select,
-            PadButton::Up => ControllerButton::Up,
-            PadButton::Down => ControllerButton::Down,
-            PadButton::Left => ControllerButton::Left,
-            PadButton::Right => ControllerButton::Right,
-            PadButton::Unrecognized(_) => return Err(Fault::IntroControls),
+        let Binding::Button(binding) = shoot else {
+            return Err(Fault::IntroControls);
         };
         Ok((
             w1::UpdateInput {

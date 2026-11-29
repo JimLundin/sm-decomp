@@ -1,12 +1,46 @@
-use super::{SaveFilesPin, State, power_on};
-use crate::exact::save_files::Format;
+use super::{Fault, Input, SaveFilesPin, State, advance, power_on};
+use crate::exact::save_files::{Format, Unencodable};
 use canonical::model::{Model, Pinned};
-use save_files::SaveFormat;
+use save_files::{SaveCut, SaveFormat, WriteStage};
 use types::file_select::Slot;
 use types::save_files::{
-    BatteryImage, CheckPair, Destination, EncodedRun, IMAGE_BYTES, MenuInspection, OpaqueValue,
-    PendingAction, StoredArea,
+    BatteryImage, Binding, CheckPair, Control, Destination, EncodedRun, IMAGE_BYTES,
+    MenuInspection, OpaqueValue, PendingAction, RunSnapshot, SaveFilesState, StoredArea,
 };
+use types::{Area, ControllerButton, StationId};
+
+#[test]
+fn a_save_of_a_run_binding_start_is_refused_and_changes_nothing() {
+    let format = Format::test_format();
+    let mut state = power_on(&format, &BatteryImage::zeroed());
+    state.active = Some(Slot::First);
+    let mut run = format.decode(&EncodedRun::zeroed());
+    let write = |state: &mut SaveFilesState, run: &RunSnapshot| {
+        advance(
+            state,
+            &format,
+            Input::Write {
+                cut: SaveCut::CeresEscape {
+                    area: Area::Ceres,
+                    station: StationId(0),
+                },
+                run,
+                live_map: &run.maps[Area::Ceres],
+                stage: WriteStage::PayloadWritten,
+            },
+        )
+        .map(drop)
+    };
+    run.profile.controls[Control::Shoot] = Binding::Button(ControllerButton::Start);
+    let before = state.clone();
+    assert_eq!(
+        write(&mut state, &run),
+        Err(Fault::Unencodable(Unencodable(ControllerButton::Start)))
+    );
+    assert_eq!(state, before);
+    run.profile.controls[Control::Shoot] = Binding::Button(ControllerButton::X);
+    assert_eq!(write(&mut state, &run), Ok(()));
+}
 
 #[test]
 fn checkpoint_wire_preserves_the_save_state_and_holds_its_pin() {

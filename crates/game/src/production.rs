@@ -316,7 +316,7 @@ pub enum Unsupported {
     /// The intro room join requires a producer or content outside its scope.
     IntroRooms(intro_rooms::Fault),
     /// The cartridge cannot accept this request in its current state.
-    SaveFiles(::save_files::Refusal),
+    SaveFiles(save_files::Fault),
     /// The continuous station, flight and Landing Site loader.
     Departure(departure::Fault),
     /// The receiving load needs an unavailable source or work opportunity.
