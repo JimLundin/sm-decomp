@@ -46,7 +46,8 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
   pass has been published → run one room pass [B-begin-room, R-reach-164, R-wait-200].
 - a cut begins new work while a room pass is still unpublished, while awaiting the blank or while
   saving → no room work and no request; the clocks and the random sequence stay as they are
-  [B-begin-unpublished, B-begin-awaiting, B-begin-saving].
+  [B-begin-unpublished, B-begin-unpublished-shaft, B-begin-unpublished-fade, B-begin-awaiting,
+  B-begin-saving].
 - a cut begins new work once the explosion is pending → offer the explosion a new work opportunity
   [B-dispatch-once, R-dispatch-242].
 - a cut continues unfinished work → nothing changes [B-no-repeat].
@@ -59,7 +60,8 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
 - the end of the vertical interval at any time other than awaiting the blank → nothing changes
   [B-vblank-hold].
 - checked: oracle (R-reach-164, R-wait-200, R-finish-241, R-dispatch-242); constructed
-  (B-begin-room, B-begin-unpublished, B-begin-awaiting, B-begin-saving, B-late-save,
+  (B-begin-room, B-begin-unpublished, B-begin-unpublished-shaft, B-begin-unpublished-fade,
+  B-begin-awaiting, B-begin-saving, B-late-save,
   B-publish-twice, B-publish-awaiting, B-publish-saving, B-vblank-hold, B-dispatch-once)
 
 ### LockedRoomPass
