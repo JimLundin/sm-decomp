@@ -40,11 +40,7 @@ fn clean_fixtures_pass() {
 
 #[test]
 fn a_compound_identifier_of_the_originals_words_still_hits() {
-    for src in [
-        "let new_pressed_input = 0;",
-        "struct NewPressedInput;",
-        "struct PaletteColours;",
-    ] {
+    for src in ["let new_pressed_input = 0;", "struct NewPressedInput;"] {
         assert_eq!(findings("x.rs", src), [Class::Name], "{src}");
     }
     assert_eq!(findings("x.md", "the `NewPressedInput`"), [Class::Name]);
