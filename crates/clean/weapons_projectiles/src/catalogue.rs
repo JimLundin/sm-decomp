@@ -1,9 +1,11 @@
 //! One entry for each named behaviour in the supplied specification.
 use enum_map::{Enum, EnumMap, enum_map};
 use types::{Checked, Kind, Switch};
-/// Spec: ShotSpacing through CinematicMissilePictures. Exhaustive catalogue identifiers.
+/// Spec: NewlyCreated through CinematicMissilePictures. Exhaustive catalogue identifiers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum BehaviourId {
+    /// A new Samus's shots as she is made.
+    NewlyCreated,
     /// Waiting between shots.
     ShotSpacing,
     /// Held shoot repeats.
@@ -39,7 +41,7 @@ pub enum BehaviourId {
     /// Intro drawing of missiles and exhaust.
     CinematicMissilePictures,
 }
-/// Spec: ShotSpacing through CinematicMissilePictures. Catalogue metadata and vector evidence.
+/// Spec: NewlyCreated through CinematicMissilePictures. Catalogue metadata and vector evidence.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Behaviour {
     /// Matching spec entry identifier.
@@ -64,10 +66,11 @@ impl Behaviour {
         }
     }
 }
-/// Spec: ShotSpacing through CinematicMissilePictures. One compiler-exhaustive row per entry.
+/// Spec: NewlyCreated through CinematicMissilePictures. One compiler-exhaustive row per entry.
 #[must_use]
 pub fn catalogue() -> EnumMap<BehaviourId, Behaviour> {
     enum_map! {
+        BehaviourId::NewlyCreated => Behaviour::new(BehaviourId::NewlyCreated, "A newly created Samus has no shots, nothing remembered from earlier shots and her cannon ready", Kind::Mechanic, Switch::Fixed),
         BehaviourId::ShotSpacing => Behaviour::new(BehaviourId::ShotSpacing, "Waiting between power-beam shots", Kind::Timing, Switch::Fixed),
         BehaviourId::HoldingShoot => Behaviour::new(BehaviourId::HoldingShoot, "Held shoot repeats when the cannon is available", Kind::Mechanic, Switch::Fixed),
         BehaviourId::CannonOrigin => Behaviour::new(BehaviourId::CannonOrigin, "The shot starts at the displayed pose's cannon", Kind::Mechanic, Switch::Fixed),

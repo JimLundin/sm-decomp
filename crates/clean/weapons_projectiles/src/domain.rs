@@ -549,10 +549,24 @@ pub struct State {
     pub exhaust: [ExhaustSlot; EXHAUST_POSITIONS],
 }
 impl State {
-    /// Room/elevator reset clears everything except caller-supplied slot fractions; the room
-    /// starts with no exhaust.
+    /// Spec: NewlyCreated. A newly created Samus has no shots, nothing remembered from earlier
+    /// shots and her cannon ready: every slot's retained fractions are zero. Her creation takes
+    /// nothing from its caller and brings no report or request.
+    #[must_use]
+    pub fn newly_created() -> Self {
+        Self::without_shots(EnumMap::from_fn(|_| Axes {
+            x: PixelFraction(0),
+            y: PixelFraction(0),
+        }))
+    }
+    /// Room/elevator reset: each slot keeps the fractions its caller supplies.
     #[must_use]
     pub fn reset(fractions: EnumMap<ShotSlot, Axes<PixelFraction>>) -> Self {
+        Self::without_shots(fractions)
+    }
+    /// What a creation and a room/elevator reset both leave: every slot free with trail
+    /// countdown 0 and the given fractions, count 0, cooldown 0 and no exhaust puff.
+    fn without_shots(fractions: EnumMap<ShotSlot, Axes<PixelFraction>>) -> Self {
         Self {
             cooldown: FrameWord(0),
             count: ShotCount(0),

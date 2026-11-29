@@ -15,7 +15,7 @@ const TEST_POSITION: [u32; 2] = [6_553_600, 13_107_200];
 const TEST_DAMAGE: u16 = 12;
 const TEST_ROOM: [u16; 2] = [4, 4];
 const TEST_SLOTS: usize = 5;
-const SUPPLIED_CASES: usize = 112;
+const SUPPLIED_CASES: usize = 116;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Suite {
@@ -39,6 +39,29 @@ struct Case {
 struct Overrides {
     acceleration: Option<i16>,
     trail_interval: Option<u16>,
+}
+// The header's two sources: "constructed", or a recorded row's name and the cut it leaves.
+// Recorded vectors are read from that row's lean record and hold no content; only the
+// `created` vectors are recorded.
+enum Source {
+    Constructed,
+    Recorded { row: String, cut: u32 },
+}
+impl Source {
+    fn read(text: &str) -> Result<Self, String> {
+        if text == "constructed" {
+            return Ok(Self::Constructed);
+        }
+        let (row, cut) = text
+            .rsplit_once(':')
+            .filter(|(row, _)| !row.is_empty())
+            .ok_or_else(|| format!("unknown source {text}"))?;
+        let cut = cut.parse().map_err(|e| format!("source {text}: cut {e}"))?;
+        Ok(Self::Recorded {
+            row: row.to_owned(),
+            cut,
+        })
+    }
 }
 struct Fields {
     values: toml::Table,
@@ -759,9 +782,26 @@ fn state(v: Value) -> Result<State, String> {
     Ok(s)
 }
 fn empty_state() -> State {
-    State::reset(EnumMap::from_fn(|_| {
-        axes([PixelFraction(0), PixelFraction(0)])
-    }))
+    State::newly_created()
+}
+// The State a creation replaces: the update operations' state form plus occupied puffs.
+fn replaced_state(f: &mut Fields) -> Result<State, String> {
+    let missile = missile_content();
+    let mut s = state(f.required("state")?)?;
+    for v in f.required::<Vec<Value>>("puffs")? {
+        let (position, puff) = intro_puff(v, plume_frames(&missile))?;
+        s.exhaust[position] = puff;
+    }
+    Ok(s)
+}
+// Spec: NewlyCreated. A creation replaces whatever State was held, and brings no requests.
+fn creation(f: &mut Fields) -> Result<Value, String> {
+    let _replaced = replaced_state(f)?;
+    let made = State::newly_created();
+    let missile = missile_content();
+    Ok(
+        object!("state":state_value(&made),"puffs":puffs_value(&made,plume_frames(&missile)),"events":Vec::<Value>::new()),
+    )
 }
 fn validate_state(s: &State, content: &PowerBeam) -> Result<(), String> {
     for shot in s.slots.values() {
@@ -1261,6 +1301,7 @@ fn observe(case: &Case, rules: Rules) -> Result<Value, String> {
         "draw" => draw(&mut f)?,
         "cinematic_missile_update" => intro_update(&mut f)?,
         "cinematic_missile_draw" => intro_draw(&mut f)?,
+        "created" => creation(&mut f)?,
         _ => return Err(format!("unknown operation {}", case.operation)),
     };
     f.finish()?;
@@ -1314,8 +1355,13 @@ fn supplied_vectors_and_catalogue() -> Result<(), String> {
     let mut failures = vec![];
     let mut scenarios = BTreeMap::<String, (u16, Value)>::new();
     for case in &suite.vector {
-        if case.source != "constructed" {
-            return Err(format!("unknown source {}", case.source));
+        if let Source::Recorded { row, cut } = Source::read(&case.source)?
+            && case.operation != "created"
+        {
+            return Err(format!(
+                "{}: recorded source {row}:{cut} outside the created vectors",
+                case.id
+            ));
         }
         for name in &case.entries {
             let id = catalogue
@@ -1343,7 +1389,8 @@ fn supplied_vectors_and_catalogue() -> Result<(), String> {
         }
         match observe(case, rules) {
             Ok(actual) => {
-                let comparison = if case.operation == "update" || case.operation == "draw" {
+                let comparison = if matches!(case.operation.as_str(), "update" | "draw" | "created")
+                {
                     compare_complete(&case.after, &actual, &case.id)
                 } else {
                     compare_partial(&case.after, &actual, &case.id)

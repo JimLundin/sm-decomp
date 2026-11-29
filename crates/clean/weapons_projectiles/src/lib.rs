@@ -1,7 +1,8 @@
 #![cfg(not(doctest))]
-//! Uncharged power beam and intro-fight missile model. Spec: ShotSpacing through
+//! Uncharged power beam and intro-fight missile model. Spec: NewlyCreated through
 //! CinematicMissilePictures.
-//! The caller owns State, imports content values, supplies World, and consumes requests.
+//! The caller owns State, starts it with [`State::newly_created`] as Samus is made, imports
+//! content values, supplies World, and consumes requests.
 //!
 //! Ordinary frame protocol: call [`update`] once, dispatch its [`Event`] requests in returned
 //! order, let actors report late hits with [`State::consume`], then call [`pictures`] with the
