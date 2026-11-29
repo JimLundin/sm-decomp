@@ -67,8 +67,8 @@ pub use clip::{
 };
 pub use colours::{
     ChargeGlowPosition, ColourEffect, ColourSequences, DryColourOutcome, DryColourReset, HurtCount,
-    LiquidLevel, PaletteObservations, PaletteOpportunity, RoomColours, Unrecognized, VisorDelay,
-    VisorStep,
+    LiquidLevel, PaletteObservations, PaletteOpportunity, PulseObservations, Reading, RoomColours,
+    Unrecognized, VisorDelay, VisorStep,
 };
 pub use dust::{Dust, DustArrival, DustClip, DustDrawing, DustLook, DustPlacement, RoomPoint};
 pub use elevator::{
@@ -78,6 +78,7 @@ pub use elevator::{
     elevator_standing_picture,
 };
 pub use flicker::{OrdinaryBodyDraw, ProtectionTime, PushTime};
+pub use hurt::{PulseOutcome, Pulsed};
 pub use inputs::{
     Activity, AppearanceContent, Charge, Dash, DashReport, Figure, GrappleActivity, Inputs, Liquid,
     MissingClip, MoveEvent, PulseColours, SoundsWaiting, Suit,

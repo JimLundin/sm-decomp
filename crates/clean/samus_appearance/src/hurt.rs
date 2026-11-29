@@ -12,7 +12,7 @@
 
 use types::{RowColours, WholeEnergy};
 
-use crate::colours::{HurtCount, PaletteObservations};
+use crate::colours::{HurtCount, PulseObservations, Reading, Unrecognized};
 use crate::inputs::{Activity, GrappleActivity, Inputs, MoveEvent, PulseColours};
 use crate::sounds::{Sound, Spin};
 
@@ -48,6 +48,15 @@ const SPIN_AGAIN_COUNT: u8 = 40;
 /// (none: left as it is), and the sound asked for, at most one.
 pub type Pulse = (HurtCount, Option<RowColours>, Option<Sound>);
 
+/// Spec: `HurtColours`. The pulse decided its palette opportunity: the count, her row and the
+/// sound asked for are as it leaves them, the count 0's nothing changed included.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pulsed;
+
+/// What the pulse at a frame's palette opportunity ends in: pulsed, or unrecognized, where a
+/// fact the count reads is unreadable and the count and her row are as they were.
+pub type PulseOutcome = Result<Pulsed, Unrecognized>;
+
 /// Spec: `HurtColours`, her movement's part. A push started this frame sets the count to 1,
 /// whatever it was; otherwise it stays as it is.
 #[must_use]
@@ -59,35 +68,43 @@ pub fn pushed(count: HurtCount, inputs: &Inputs) -> HurtCount {
     }
 }
 
-/// Spec: `HurtColours`, the palette opportunity's part, with `observed` its observations and
-/// `colours` the content's. With the count above 0, her row takes the colours the pulse gives
-/// that count, the count 2 asks for `Hurt` unless a cinematic is active, and the count goes up
-/// by 1. Reaching 40 while she spins or wall jumps with the grapple dormant asks for her spin's
-/// sound again; reaching 60 it is 0. The count 0 changes nothing. The target colours are left
-/// as they are.
-#[must_use]
+/// Spec: `HurtColours`, the palette opportunity's part, with `observed` the pulse's own
+/// observation of it and `colours` the content's. The pulse reads only its own facts: whether a
+/// cinematic is active and her figure as the frame ends, from `inputs`, and the suit selection
+/// and the grapple's activity, from `observed`.
+///
+/// With the count above 0, her row takes the colours the pulse gives that count, the count 2 asks
+/// for `Hurt` unless a cinematic is active, and the count goes up by 1. Reaching 40 while she
+/// spins or wall jumps with the grapple dormant asks for her spin's sound again; reaching 60 it
+/// is 0. The count 0 changes nothing. The target colours are left as they are.
+///
+/// # Errors
+///
+/// `Unrecognized` where the count reads a fact that is unreadable: the suit selection on a count
+/// of 2, 4 or 6 with no cinematic active, or the grapple's activity as the count reaches 40.
 pub fn pulse(
     count: HurtCount,
-    observed: &PaletteObservations,
+    observed: PulseObservations,
     inputs: &Inputs,
     colours: &PulseColours,
-) -> Pulse {
+) -> Result<Pulse, Unrecognized> {
     if !count.pulsing() {
-        return (count, None, None);
+        return Ok((count, None, None));
     }
     let cinematic = inputs.activities[Activity::Cinematic];
-    let row = tint(count).map(|tint| match tint {
-        PulseTint::Hurt => colours.hurt,
-        PulseTint::Suit if cinematic => colours.cinematic_grey,
-        PulseTint::Suit => colours.suits[observed.suit],
-    });
+    let row = match tint(count) {
+        None => None,
+        Some(PulseTint::Hurt) => Some(colours.hurt),
+        Some(PulseTint::Suit) if cinematic => Some(colours.cinematic_grey),
+        Some(PulseTint::Suit) => Some(colours.suits[observed.suit.read()?]),
+    };
     let next = count.next();
     let sound = if count.frames() == HURT_SOUND_COUNT {
         (!cinematic).then_some(Sound::Hurt)
     } else {
-        spin_again(next, observed.grapple, inputs)
+        spin_again(next, observed.grapple, inputs)?
     };
-    (next, row, sound)
+    Ok((next, row, sound))
 }
 
 /// Spec: `HurtColours`, her normal drawing's part, at the frame's end after Health. Her energy
@@ -113,10 +130,17 @@ fn tint(count: HurtCount) -> Option<PulseTint> {
 
 /// Spec: `HurtColours`. Her spin's sound again, as her items choose it (`Spin::of`), where the
 /// count `reached` is 40, the grapple is dormant and her figure as the frame ends spins or wall
-/// jumps.
-fn spin_again(reached: HurtCount, grapple: GrappleActivity, inputs: &Inputs) -> Option<Sound> {
-    let again = reached.frames() == SPIN_AGAIN_COUNT
-        && grapple == GrappleActivity::Dormant
-        && inputs.figure_after.pose.action.spins();
-    again.then(|| Spin::of(&inputs.items).sound())
+/// jumps. The grapple is read only as the count reaches 40, and unreadable then leaves the frame
+/// unrecognized.
+fn spin_again(
+    reached: HurtCount,
+    grapple: Reading<GrappleActivity>,
+    inputs: &Inputs,
+) -> Result<Option<Sound>, Unrecognized> {
+    if reached.frames() != SPIN_AGAIN_COUNT {
+        return Ok(None);
+    }
+    let again =
+        grapple.read()? == GrappleActivity::Dormant && inputs.figure_after.pose.action.spins();
+    Ok(again.then(|| Spin::of(&inputs.items).sound()))
 }

@@ -7,9 +7,10 @@ use std::collections::BTreeMap;
 use samus_appearance::{
     AppearanceState, CannonDelay, ChargeGlowPosition, ColourEffect, ColourSequences,
     DryColourOutcome, DryColourReset, Frame, FrameOutputs, HurtCount, LiquidLevel,
-    PaletteObservations, PaletteOpportunity, Rules, Suit, Unrecognized, VisorDelay, VisorStep,
-    update,
+    PaletteObservations, PaletteOpportunity, PulseObservations, Reading, Rules, Suit, Unrecognized,
+    VisorDelay, VisorStep, update,
 };
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use types::{Action, Colour, PALETTE_SLOTS, Palette, Palettes, Set};
 
@@ -215,33 +216,45 @@ struct Observations {
 /// An owner's fact the file gives as unavailable.
 const UNAVAILABLE: &str = "Unavailable";
 
+/// An owner's fact as the file names it: its member, or unreadable where the file gives it as
+/// unavailable.
+fn reading<T: DeserializeOwned>(name: &str) -> Reading<T> {
+    if name == UNAVAILABLE {
+        Reading::Unreadable
+    } else {
+        Reading::Read(named(name))
+    }
+}
+
 impl Observations {
-    /// The opportunity these observations make: one whose owners couldn't supply a fact has a
-    /// fact the rule can't read.
+    /// The opportunity these observations make, each fact read, or unreadable where its owner
+    /// couldn't supply it.
     fn opportunity(&self) -> PaletteOpportunity {
-        let (room, grapple) = (&self.room_colours, &self.grapple);
-        if room == UNAVAILABLE || grapple == UNAVAILABLE {
-            return PaletteOpportunity::Unreadable;
-        }
         PaletteOpportunity::Observed(PaletteObservations {
-            suit: self.suit,
-            room_colours: named(room),
-            levels: [
-                (LiquidLevel::Water, self.water_present),
-                (LiquidLevel::Lava, self.lava_present),
-            ]
-            .into_iter()
-            .collect(),
-            grapple: named(grapple),
-            effects: [
-                (ColourEffect::StoredGlow, self.stored_glow),
-                (ColourEffect::WeaponCharging, self.weapon_charging),
-                (ColourEffect::OverrideColours, self.override_colours),
-                (ColourEffect::SpecialColours, self.special_colours),
-                (ColourEffect::SpeedGlow, self.speed_glow),
-            ]
-            .into_iter()
-            .collect(),
+            pulse: PulseObservations {
+                suit: Reading::Read(self.suit),
+                grapple: reading(&self.grapple),
+            },
+            room_colours: reading(&self.room_colours),
+            levels: Reading::Read(
+                [
+                    (LiquidLevel::Water, self.water_present),
+                    (LiquidLevel::Lava, self.lava_present),
+                ]
+                .into_iter()
+                .collect(),
+            ),
+            effects: Reading::Read(
+                [
+                    (ColourEffect::StoredGlow, self.stored_glow),
+                    (ColourEffect::WeaponCharging, self.weapon_charging),
+                    (ColourEffect::OverrideColours, self.override_colours),
+                    (ColourEffect::SpecialColours, self.special_colours),
+                    (ColourEffect::SpeedGlow, self.speed_glow),
+                ]
+                .into_iter()
+                .collect(),
+            ),
         })
     }
 

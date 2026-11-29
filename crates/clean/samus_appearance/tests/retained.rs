@@ -9,9 +9,9 @@ use samus_appearance::{
     ChargeGlowPosition, Clip, ColourSequences, Control, ControlEligibility, Dash, Figure, Frame,
     FrameOutputs, FramePart, Frames, GrappleActivity, Hold, HurtCount, Inputs, Instruction,
     ItemControlAnswer, ItemControls, Laps, LapsLeft, Liquid, MoveEvent, Pace, Paces,
-    PaletteObservations, PaletteOpportunity, Playhead, PulseColours, RoomColours, Rules,
-    SelectedItem, ShownFrames, Sound, SoundQueue, SoundsWaiting, Step, Suit, VisorDelay, VisorStep,
-    update,
+    PaletteObservations, PaletteOpportunity, Playhead, PulseColours, PulseObservations, Reading,
+    RoomColours, Rules, SelectedItem, ShownFrames, Sound, SoundQueue, SoundsWaiting, Step, Suit,
+    VisorDelay, VisorStep, update,
 };
 use types::{
     Action, Aim, Body, BoostStage, Colour, Facing, Gun, Item, Legs, Pose, QueueAllowance,
@@ -542,11 +542,13 @@ fn the_frames_sounds_come_in_the_frames_order() {
 #[test]
 fn the_pushs_poses_start_their_clips_as_any_pose_does() {
     let palette = PaletteOpportunity::Observed(PaletteObservations {
-        suit: Suit::Power,
-        room_colours: RoomColours::Standard,
-        levels: Set::default(),
-        grapple: GrappleActivity::Dormant,
-        effects: Set::default(),
+        pulse: PulseObservations {
+            suit: Reading::Read(Suit::Power),
+            grapple: Reading::Read(GrappleActivity::Dormant),
+        },
+        room_colours: Reading::Read(RoomColours::Standard),
+        levels: Reading::Read(Set::default()),
+        effects: Reading::Read(Set::default()),
     });
     let (running, recoiling, leaping) = (
         upright(Action::Running),

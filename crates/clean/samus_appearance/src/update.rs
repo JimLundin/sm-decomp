@@ -6,7 +6,7 @@ use types::{RowColours, Set};
 
 use crate::cannon::ItemControls;
 use crate::colours::{DryColourOutcome, HurtCount, PaletteOpportunity, ordinary_dry_colours};
-use crate::hurt::{Pulse, drawn, pulse, pushed};
+use crate::hurt::{Pulse, PulseOutcome, Pulsed, drawn, pulse, pushed};
 use crate::inputs::{AppearanceContent, Inputs, MissingClip, MoveEvent, clip_of};
 use crate::moves::{fast_fall, recoil_restart, rising_hold, standing_restart, wall_jump_ready};
 use crate::play::ClipPlay;
@@ -76,6 +76,9 @@ pub struct FrameOutputs {
     /// to write there; none leaves her row as it is. The target colours are left as they are
     /// (`HurtColours`).
     pub her_colours: Option<RowColours>,
+    /// What the pulse at the palette opportunity ended in, where the frame has one
+    /// (`HurtColours`).
+    pub hurt_colours: Option<PulseOutcome>,
     /// The frame's sound requests, each with its queue and allowance, in the order asked: the
     /// stride's, the animation update's, the spin start's, her hurt colours', the passage
     /// entry's, then normal drawing's. Each request asked for is here, in its place.
@@ -95,7 +98,8 @@ pub struct FrameOutputs {
 /// 4. Her movement: her stride; her clip plays; the spin start of the pose she takes; that
 ///    pose's clip starts; a push's start sets the hurt count.
 /// 5. The palette opportunity readies her colour sequences, reading the hurt count as it finds
-///    it, then pulses her colours by that count and moves it on.
+///    it, then pulses her colours by that count and moves it on; the pulse reads only its own
+///    observation, so it goes on where the reset's facts are unreadable.
 /// 6. A first passage entry quiets her.
 /// 7. Normal drawing, after Health, ends a kept spin's sound, judges a fall in her energy
 ///    against the energy her drawing keeps, and keeps her energy.
@@ -131,7 +135,7 @@ pub fn update(
     };
     let (colours, dry_colours) =
         ordinary_dry_colours(state.colours, frame.palette, inputs, hurt_count);
-    let (hurt_count, her_colours, hurt_sound) =
+    let ((hurt_count, her_colours, hurt_sound), hurt_colours) =
         palette_pulse(hurt_count, frame.palette, inputs, content);
     sounds.extend(hurt_sound);
     if parts[FramePart::PassageEntry] {
@@ -157,26 +161,30 @@ pub fn update(
         cannon_may_follow: cannon.may_follow(),
         dry_colours,
         her_colours,
+        hurt_colours,
         sounds: sounds.into_iter().map(Sound::offer).collect(),
     };
     Ok((after, outputs))
 }
 
 /// Spec: `HurtColours`. The pulse at the frame's palette opportunity, from `count` as the
-/// opportunity finds it. A frame without the opportunity holds the count and her colours, as
-/// does an opportunity with a fact it can't read (`OrdinaryDryColours`' unrecognized), which
-/// leaves the frame outside what the rules decide.
+/// opportunity finds it, reading only the pulse's own observation of it: the reset's facts
+/// unreadable, it pulses as any other. A frame without the opportunity holds the count and her
+/// colours, as does an unrecognized pulse. Gives what the pulse leaves and its outcome, where
+/// the frame has the opportunity.
 fn palette_pulse(
     count: HurtCount,
     opportunity: PaletteOpportunity,
     inputs: &Inputs,
     content: &impl AppearanceContent,
-) -> Pulse {
-    match opportunity {
-        PaletteOpportunity::Observed(observed) => {
-            pulse(count, &observed, inputs, content.pulse_colours())
-        }
-        PaletteOpportunity::Absent | PaletteOpportunity::Unreadable => (count, None, None),
+) -> (Pulse, Option<PulseOutcome>) {
+    let held = (count, None, None);
+    let PaletteOpportunity::Observed(observed) = opportunity else {
+        return (held, None);
+    };
+    match pulse(count, observed.pulse, inputs, content.pulse_colours()) {
+        Ok(pulsed) => (pulsed, Some(Ok(Pulsed))),
+        Err(unrecognized) => (held, Some(Err(unrecognized))),
     }
 }
 
