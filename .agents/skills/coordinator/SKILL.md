@@ -33,9 +33,9 @@ Your brief names the group and its issues in order, bottom first.
    gate --full` with `SM_GATE_BASE` set to the step below. A tree that didn't change reuses its
    proof. Resolve a conflict in that worktree before the next step.
 6. **Report to the root** at the fixed points: a spec at LAUNCH, a step ready to land (its head,
-   its `PROOF` line, its review and its `cargo checks volume origin/main` change), and a question
-   that crosses groups. Run `uv run --locked --project tools worktree status` before each report
-   and act on any `SILENT` or `DIRTY` row of your group.
+   its `PROOF` line, its review and its `uv run --locked --project tools volume origin/main`
+   change), and a question that crosses groups. Run `uv run --locked --project tools worktree
+   status` before each report and act on any `SILENT` or `DIRTY` row of your group.
 7. **Stage the landing**: the stack's lanes in order, with the landing's title and body. You
    never land: the root lands the stack as one batch, `land NAME STEP...`.
 

@@ -45,8 +45,6 @@ struct Lexer<'a> {
     text: &'a str,
     line: usize,
     tokens: Vec<(usize, Token)>,
-    /// The first and last line of each string literal, which leaves no token.
-    texts: Vec<(usize, usize)>,
 }
 
 impl Lexer<'_> {
@@ -133,11 +131,9 @@ impl Lexer<'_> {
             let hashes = self.take_while(|c| c == '#');
             self.bump();
             self.skip_until(&format!("\"{hashes}"));
-            self.texts.push((line, self.line));
         } else if matches!(word.as_str(), "b" | "c") && self.peek() == Some('"') {
             self.bump();
             self.string();
-            self.texts.push((line, self.line));
         } else if word == "b" && self.peek() == Some('\'') {
             self.bump();
             self.quote();
@@ -181,27 +177,11 @@ impl Lexer<'_> {
 }
 
 fn lex(text: &str) -> Vec<(usize, Token)> {
-    lexed(text).tokens
-}
-
-/// The lines of a Rust file that hold code: a token or part of a string literal, so blank lines
-/// and lines holding only comments don't count.
-pub fn code_lines(text: &str) -> usize {
-    let lexer = lexed(text);
-    let mut lines: BTreeSet<usize> = lexer.tokens.iter().map(|(line, _)| *line).collect();
-    for (first, last) in lexer.texts {
-        lines.extend(first..=last);
-    }
-    lines.len()
-}
-
-fn lexed(text: &str) -> Lexer<'_> {
     let mut lexer = Lexer {
         chars: text.char_indices().peekable(),
         text,
         line: 1,
         tokens: Vec::new(),
-        texts: Vec::new(),
     };
     while let Some(&(start, c)) = lexer.chars.peek() {
         match c {
@@ -214,16 +194,12 @@ fn lexed(text: &str) -> Lexer<'_> {
                 lexer.block_comment();
             }
             '"' => {
-                let line = lexer.line;
                 lexer.bump();
                 lexer.string();
-                lexer.texts.push((line, lexer.line));
             }
             '\'' => {
-                let line = lexer.line;
                 lexer.bump();
                 lexer.quote();
-                lexer.texts.push((line, lexer.line));
             }
             c if c.is_ascii_digit() => lexer.number(start),
             c if c.is_alphabetic() || c == '_' => lexer.word(),
@@ -235,7 +211,7 @@ fn lexed(text: &str) -> Lexer<'_> {
             }
         }
     }
-    lexer
+    lexer.tokens
 }
 
 /// Decimal 0 or 1, with or without a type suffix: left out, as the module says.

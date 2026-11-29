@@ -1,4 +1,0 @@
-# The engine's ceiling in code lines (Jim, 2026-11-28): all code that ends up in the app
-# binary, that is crates/app and every workspace crate it links through normal and build
-# dependencies. `checks volume` reports against it and never fails above it.
-ceiling = 60000

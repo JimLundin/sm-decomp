@@ -252,11 +252,11 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     gives them to audio follows at its next touch.
 38. **The engine stays small enough to read** (Jim, 2026-11-28 and 2026-11-29). All code that
     ends up in the app binary, crates/app and every crate it links, holds at most 60,000 code
-    lines, and much fewer if it can; `cargo checks volume` measures it, and each session review
-    reports it. It is reported, not a gate on a round. Size is judged by readability, never by
-    line pressure and never against another code base: duplication, near-duplicate types and the
-    conversions between them, state held twice, an adapter that works around an interface which
-    can't say what the model needs, and code larger than an explicit form needs are findings;
+    lines, and much fewer if it can; `uv run --locked --project tools volume` measures it, and each
+    session review reports it. It is reported, not a gate on a round. Size is judged by readability,
+    never by line pressure and never against another code base: duplication, near-duplicate types
+    and the conversions between them, state held twice, an adapter that works around an interface
+    which can't say what the model needs, and code larger than an explicit form needs are findings;
     code crammed to save lines is a finding just as much. The round gate reads both the model and
     game's wiring this way, and an integration that grows `crates/game` names why.
 39. **A landing rests on its local proof** (Jim, 2026-11-28). CI doesn't repeat what already ran

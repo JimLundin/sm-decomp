@@ -39,6 +39,26 @@ rule = "print"
 reason = "the proof check's shell prints the GITHUB_OUTPUT lines and the summary the core makes, and its usage"
 
 [[exception]]
+path = "src/sm_tools/ci/shell/volume.py"
+rule = "banned-api"
+reason = "the volume shell reads argv, finds scc on PATH, runs cargo tree and scc in the checkout or a temporary worktree and writes the core's report"
+
+[[exception]]
+path = "src/sm_tools/ci/shell/volume.py"
+rule = "print"
+reason = "the volume shell prints the core's report and its usage"
+
+[[exception]]
+path = "src/sm_tools/ci/shell/volume.py"
+rule = "suspicious-subprocess-import"
+reason = "runs cargo tree and scc with argument lists the core builds, never through a shell"
+
+[[exception]]
+path = "src/sm_tools/ci/shell/volume.py"
+rule = "subprocess-without-shell-equals-true"
+reason = "runs cargo tree and scc with argument lists the core builds, never through a shell"
+
+[[exception]]
 path = "src/sm_tools/ci/shell/replay.py"
 rule = "banned-api"
 reason = "the replay shell reads argv and the SM_ variables, runs the verifier, the witnesses and git by name and writes their logs for the core"

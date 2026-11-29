@@ -142,9 +142,9 @@ A batch holds at most one round.
 Land in the background, from the main checkout, with
 `uv run --locked --project tools land NAME LANE... --title TITLE --body-file BODY`, the lanes in
 landing order and the body giving each change's commits, its review, evidence, ratchet deltas and
-its line change for the model, game and the tests apart (`cargo checks volume origin/main`). It
-lands on `main` only by fast-forward, onto a head whose local proof CI confirmed: CI runs only
-the jobs the proof lacks (MODEL §1 decision 39).
+its line change for the model, game and the tests apart (`uv run --locked --project tools volume
+origin/main`). It lands on `main` only by fast-forward, onto a head whose local proof CI confirmed:
+CI runs only the jobs the proof lacks (MODEL §1 decision 39).
 
 1. It picks each lane's commits that `origin/main` lacks onto `land/NAME`, in a worktree at
    `$TEMP/collab/land-NAME`. At a conflict it stops with exit 2. Resolve the conflict there,

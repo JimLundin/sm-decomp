@@ -53,5 +53,6 @@ model needs a change, report it as a finding for the next round.
    `domains.toml` change. Done when CI and every required case hold.
 7. **Report.** Give the production interface, per-case outcomes and compared observations, null
    evidence, continuations, first divergences, fault proof, explicit coverage losses and missing
-   dependencies, removed owners, `crates/game`'s net lines from `cargo checks volume origin/main`
-   with a reason for each added piece of wiring, the `PROOF` line and exact head.
+   dependencies, removed owners, `crates/game`'s net lines from `uv run --locked --project tools
+   volume origin/main` with a reason for each added piece of wiring, the `PROOF` line and exact
+   head.

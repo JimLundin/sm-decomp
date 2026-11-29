@@ -205,9 +205,9 @@ Each step names its owner, what it waits for, and its done-condition.
      prints `PROOF` and `GATE OK`: CI's jobs, the complete reviewed replay baseline with its exact
      expected Unsupported boundaries among them. Narrow checks run while iterating; the full
      gate runs once (MODEL §1 decision 39);
-   - the report gives `crates/game`'s net lines from `cargo checks volume origin/main`, with a
-     reason for each piece of wiring it adds, and names any conversion or second copy of state a
-     shared type or a model output would remove (decision 38).
+   - the report gives `crates/game`'s net lines from `uv run --locked --project tools volume
+     origin/main`, with a reason for each piece of wiring it adds, and names any conversion or
+     second copy of state a shared type or a model output would remove (decision 38).
 
    Missing neighbours can be independently observed inputs of a scoped production case, with
    their ownership and timing explicitly unproved. Required missing integrated producers remain

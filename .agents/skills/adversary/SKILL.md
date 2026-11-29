@@ -66,11 +66,11 @@ Your brief names the import and integration branches, the blind review, and the 
    for duplication, a function doing two jobs, near-duplicate types and the conversions between
    them, state held twice, an adapter working around an interface that can't say what the model
    needs, and code larger than an explicit form needs; code crammed to save lines is a finding
-   too. Run `cargo checks volume origin/main` on the landing branch and report `crates/game`'s
-   net change: a net gain the integration doesn't explain is a finding for the integrator, and
-   each piece of wiring a shared type or a model output would remove is named. The root decides
-   whether a cut is worthwhile after your report; your verdict covers the behavioural, barrier
-   and engineering requirements.
+   too. Run `uv run --locked --project tools volume origin/main` on the landing branch and report
+   `crates/game`'s net change: a net gain the integration doesn't explain is a finding for the
+   integrator, and each piece of wiring a shared type or a model output would remove is named. The
+   root decides whether a cut is worthwhile after your report; your verdict covers the behavioural,
+   barrier and engineering requirements.
 7. **The blind review**, when it ran. Compare the reviewer's "what the code does" with the spec,
    and turn each misreading into a finding about a name, a doc or a shape. Say whether the next
    round needs a blind review: the code changed shape enough that a cold read would find new

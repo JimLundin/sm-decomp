@@ -65,7 +65,7 @@ ROM-derived bytes never go in commits or logs ([ORACLE §7](ORACLE.md#7-data-the
     ([MODEL decision 37](architecture/MODEL.md#1-the-goal-and-what-is-exact)).
 6i. The code in the app binary stays under 60k lines, judged by readability: duplication,
     near-duplicate types, conversions, state held twice and crammed code are findings; each
-    session review reports `cargo checks volume` (MODEL decision 38).
+    session review reports `uv run --locked --project tools volume` (MODEL decision 38).
 
 ## The shape of the code
 

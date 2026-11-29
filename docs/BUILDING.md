@@ -10,7 +10,7 @@ cargo build --release -p app             # the production application: target/re
 cargo build --profile verify -p tools     # the verifiers: target/verify/tools
 uv run --locked --project tools gate     # CI's rules job, and its rust and python jobs when their group changed
 uv run --locked --project tools gate --full  # every CI job the change starts, and the proof a landing rests on
-cargo checks volume [REV]                 # the code lines in the app binary, against the 60k ceiling
+uv run --locked --project tools volume [REV] # the code lines in the app binary, against the 60k ceiling
 ```
 
 The tests are CI's rust job's `cargo nextest run --locked --workspace --no-fail-fast`
@@ -125,8 +125,9 @@ components of `rust-toolchain.toml` (`rustup show` does it at once). Install a C
 Python 3.12 or later as `/usr/bin/python3`, which runs the confined box's first process, the
 [Claude Code CLI](https://docs.claude.com/en/docs/claude-code) as
 `claude` on `PATH`, `gh` logged in (`gh auth login`), `openssl` and `xz-utils`, and optionally
-`cargo-deny` 0.22.0, which the gate runs where it is installed, and `cargo-nextest` at the
-standards' `NEXTEST` pin, which runs the gate's workspace tests.
+`cargo-deny` 0.22.0, which the gate runs where it is installed, `scc` at the standards' `SCC` pin
+(`go install github.com/boyter/scc/v4@v4.1.0`), which `volume` counts with, and `cargo-nextest` at
+the standards' `NEXTEST` pin, which runs the gate's workspace tests.
 
 **Folders.** The tools keep their scratch, the lanes' worktrees and the seed under `$TEMP`
 (else `$TMPDIR`, else `/tmp`). `/tmp` is often a RAM file system and is cleared on reboot, and the
