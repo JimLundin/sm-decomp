@@ -23,7 +23,7 @@ use crate::replay::{data_failure, result::Outcome};
 use crate::source;
 use crate::source::{NUM_DEMO_SETS, SAMUS_PROFILE};
 use data::rom::Rom;
-use front_end::{Cartridge, CartridgeFrame, Content, FrameEnd, Rules, Work};
+use front_end::{Cartridge, CartridgeFrame, Content, FrameEnd, Rules};
 use game::exact::save_files::{Format, profile_bytes};
 use game::production::played::front_end;
 use game::state::video::{DMA_CHANNELS, DmaChannel, Video};
@@ -354,11 +354,11 @@ impl Run {
         };
         let frame = FrameEnd {
             work: match work {
-                0 => Work::Unfinished,
-                1 => Work::Finished(pressed),
+                0 => types::FrameEnd::NoneFinished,
+                1 => types::FrameEnd::OneFinished(pressed),
                 // The second frame read no latch of its own: the record holds none for the NMI
                 // inside the interval.
-                _ => Work::FinishedTwice([pressed; 2]),
+                _ => types::FrameEnd::TwoFinished([pressed; 2]),
             },
             upload: if ended {
                 DriverUpload::Ended

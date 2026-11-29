@@ -2,8 +2,7 @@
 
 use super::intro_actor::ActorReplies;
 use super::{
-    ActorFile, Actors, ActorsContent, Answers, Content, Fault, Pressed, Screen, Sound, Stepped,
-    Work,
+    ActorFile, Actors, ActorsContent, Answers, Content, Fault, Screen, Sound, Stepped, finished,
 };
 use crate::production::played::intro::{self, EncounterReplies, PendingRoomCheckpoint, State};
 use screens_intro::{
@@ -11,6 +10,7 @@ use screens_intro::{
 };
 use types::intro::IntroStage;
 use types::options::Settings;
+use types::{ControllerButton, FrameEnd, Set};
 
 /// Progress of an interrupted intro frame, supplied by the platform timing owner.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -45,13 +45,19 @@ enum Pending {
     /// The opening installed the actor; the stage and sound publications complete after the load.
     Opening(Box<(State, Report)>),
     /// Room installation is visible, but its actor turn and the scene scripts have yet to finish.
-    Fight { pressed: Pressed, track: TrackReply },
+    Fight {
+        pressed: Set<ControllerButton>,
+        track: TrackReply,
+    },
     /// Discovery installed its actors and published its stage.
     Discovery(Box<PendingRoomCheckpoint>),
     /// Room and scene work is complete. The platform still owes this frame its commit.
     SpriteCommit,
     /// The frame was interrupted inside its stage, before any room turn.
-    BeforeRoom { pressed: Pressed, track: TrackReply },
+    BeforeRoom {
+        pressed: Set<ControllerButton>,
+        track: TrackReply,
+    },
 }
 
 impl PlayingIntro {
@@ -65,7 +71,7 @@ impl PlayingIntro {
 
     fn begin_opening(
         &mut self,
-        pressed: Pressed,
+        pressed: Set<ControllerButton>,
         track: TrackReply,
         content: &Content,
         rules: Rules,
@@ -95,7 +101,7 @@ impl PlayingIntro {
 
     fn interrupt(
         &mut self,
-        pressed: Pressed,
+        pressed: Set<ControllerButton>,
         track: TrackReply,
         content: &Content,
         rules: Rules,
@@ -150,7 +156,7 @@ impl PlayingIntro {
 
     fn finish(
         &mut self,
-        pressed: Pressed,
+        pressed: Set<ControllerButton>,
         track: TrackReply,
         count: u16,
         content: &Content,
@@ -256,16 +262,16 @@ fn actors_content(content: &Content) -> Result<&ActorsContent, intro::Fault> {
 
 pub(super) fn step(
     mut state: PlayingIntro,
-    work: Work,
+    work: FrameEnd,
     count: u16,
     rules: Rules,
     content: &Content,
     answers: &impl Answers,
 ) -> Result<Stepped, Fault> {
-    let mut drawn = work.finished();
+    let mut drawn = finished(work);
     let report = match work {
-        Work::Unfinished if state.pending.is_some() => None,
-        Work::Unfinished
+        FrameEnd::NoneFinished if state.pending.is_some() => None,
+        FrameEnd::NoneFinished
             if state.actors.battle.is_some()
                 && answers.intro_timing() != IntroTiming::SettingUpDiscovery =>
         {
@@ -299,7 +305,7 @@ pub(super) fn step(
                 }
             }
         }
-        Work::Unfinished
+        FrameEnd::NoneFinished
             if state.actors.discovery.as_ref().is_some_and(|discovery| {
                 discovery.encounter().order != types::discovery::DiscoveryOrder::Hidden
             }) =>
@@ -311,7 +317,7 @@ pub(super) fn step(
             drawn = 1;
             None
         }
-        Work::Unfinished => {
+        FrameEnd::NoneFinished => {
             state
                 .interrupt(
                     answers.pending_buttons(),
@@ -324,12 +330,12 @@ pub(super) fn step(
             drawn = u16::from(state.pending.is_some());
             None
         }
-        Work::Finished(_) if state.pending == Some(Pending::SpriteCommit) => {
+        FrameEnd::OneFinished(_) if state.pending == Some(Pending::SpriteCommit) => {
             state.pending = None;
             drawn = 0;
             None
         }
-        Work::Finished(pressed) => {
+        FrameEnd::OneFinished(pressed) => {
             drawn = u16::from(state.pending.is_none());
             Some(
                 state
@@ -344,9 +350,9 @@ pub(super) fn step(
                     .map_err(Fault::Intro)?,
             )
         }
-        Work::FinishedTwice(_) => return Err(Fault::TwoFinished),
+        FrameEnd::TwoFinished(_) => return Err(Fault::TwoFinished),
     };
-    let finished = work.finished();
+    let finished = finished(work);
     Ok(Stepped {
         screen: Screen::Intro(Box::new(state)),
         finished,

@@ -1,16 +1,17 @@
 //! The options menu (screens-options), from file select's hand-on until it hands on.
 
-use super::{Answers, Button, Fault, FileSelect, Options, Pressed, Screen, Sound, Stepped, Work};
+use super::{Answers, Fault, FileSelect, Options, Screen, Sound, Stepped, finished};
 use crate::production::played::intro;
 use screens_options::{FileStart, FrameEnd, MenuBegins, NextPiece};
 use types::options::{Language, WayOut};
+use types::{ControllerButton, Set};
 
 /// A frame end while file select runs: the menu's first, where the model begins it there.
 ///
 /// `None` where the menu doesn't begin, and file select plays the frame end.
 pub(super) fn begin(
     file_select: &FileSelect,
-    work: Work,
+    work: types::FrameEnd,
     answers: &impl Answers,
 ) -> Result<Option<Stepped>, Fault> {
     let file = answers.file();
@@ -22,7 +23,7 @@ pub(super) fn begin(
         MenuBegins::Begun(menu) => {
             end?;
             let file = file.ok_or(Fault::FileUnstarted)?;
-            let finished = work.finished();
+            let finished = finished(work);
             Ok(Some(Stepped {
                 screen: Screen::Options(Options {
                     menu,
@@ -42,11 +43,15 @@ pub(super) fn begin(
 ///
 /// Once the menu has handed on to the intro, the next frame end is the hand-on's: the game
 /// turns to the intro, whose first frame is the one after (screens-intro `IntroBegins`).
-pub(super) fn step(options: Options, work: Work, answers: &impl Answers) -> Result<Stepped, Fault> {
+pub(super) fn step(
+    options: Options,
+    work: types::FrameEnd,
+    answers: &impl Answers,
+) -> Result<Stepped, Fault> {
     let end = frame_end(work)?;
     let begins = answers.file().ok_or(Fault::FileUnstarted)?.begins;
     let mut menu = options.menu;
-    let finished = work.finished();
+    let finished = finished(work);
     let sounds = match screens_options::step(&mut menu, end, begins) {
         Ok(sounds) => sounds,
         Err(NextPiece(WayOut::IntroBegins)) => {
@@ -77,16 +82,16 @@ pub(super) fn step(options: Options, work: Work, answers: &impl Answers) -> Resu
 }
 
 /// The model's frame end: the buttons just pressed as the one finished frame began.
-fn frame_end(work: Work) -> Result<FrameEnd, Fault> {
+fn frame_end(work: types::FrameEnd) -> Result<FrameEnd, Fault> {
     match work {
-        Work::Unfinished => Ok(FrameEnd::Busy),
-        Work::Finished(pressed) => Ok(FrameEnd::Finished(buttons(&pressed))),
-        Work::FinishedTwice(_) => Err(Fault::TwoFinished),
+        types::FrameEnd::NoneFinished => Ok(FrameEnd::Busy),
+        types::FrameEnd::OneFinished(pressed) => Ok(FrameEnd::Finished(buttons(&pressed))),
+        types::FrameEnd::TwoFinished(_) => Err(Fault::TwoFinished),
     }
 }
 
 /// The pad's buttons, each as the model names it.
-fn buttons(pressed: &Pressed) -> screens_options::Pressed {
+fn buttons(pressed: &Set<ControllerButton>) -> screens_options::Pressed {
     pressed
         .iter()
         .map(|(pad, &down)| (button(pad), down))
@@ -94,19 +99,19 @@ fn buttons(pressed: &Pressed) -> screens_options::Pressed {
 }
 
 /// A pad button in the model's type.
-const fn button(pad: Button) -> screens_options::Button {
+const fn button(pad: ControllerButton) -> screens_options::Button {
     match pad {
-        Button::A => screens_options::Button::A,
-        Button::B => screens_options::Button::B,
-        Button::X => screens_options::Button::X,
-        Button::Y => screens_options::Button::Y,
-        Button::L => screens_options::Button::L,
-        Button::R => screens_options::Button::R,
-        Button::Start => screens_options::Button::Start,
-        Button::Select => screens_options::Button::Select,
-        Button::Up => screens_options::Button::Up,
-        Button::Down => screens_options::Button::Down,
-        Button::Left => screens_options::Button::Left,
-        Button::Right => screens_options::Button::Right,
+        ControllerButton::A => screens_options::Button::A,
+        ControllerButton::B => screens_options::Button::B,
+        ControllerButton::X => screens_options::Button::X,
+        ControllerButton::Y => screens_options::Button::Y,
+        ControllerButton::L => screens_options::Button::L,
+        ControllerButton::R => screens_options::Button::R,
+        ControllerButton::Start => screens_options::Button::Start,
+        ControllerButton::Select => screens_options::Button::Select,
+        ControllerButton::Up => screens_options::Button::Up,
+        ControllerButton::Down => screens_options::Button::Down,
+        ControllerButton::Left => screens_options::Button::Left,
+        ControllerButton::Right => screens_options::Button::Right,
     }
 }

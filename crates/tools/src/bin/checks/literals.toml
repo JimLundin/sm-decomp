@@ -79,8 +79,7 @@
 "fn flash_colours" = { "3" = 1, "31" = 1 }
 
 ["crates/game/src/production/played/front_end.rs"]
-"enum Work" = { "2" = 1 }
-"impl Work::fn finished" = { "2" = 1 }
+"fn finished" = { "2" = 1 }
 
 ["crates/game/src/production/played/front_end/intro_actor.rs"]
 "struct Battle" = { "2" = 1 }

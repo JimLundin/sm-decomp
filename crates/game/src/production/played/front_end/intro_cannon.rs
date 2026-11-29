@@ -1,10 +1,12 @@
 //! Carry ordinary movement and movie controller history to the flashback's cannon.
 
 use super::super::{intro::Fault, intro_missiles as missiles, intro_rooms as rooms};
-use super::{Button, Pressed};
 use interface_hud::{Ammo, SelectableItem, Selection};
 use types::save_files::PadButton;
-use types::{Action, Body, Direction, DirectionalTravels, FiringDirection, Parts, button};
+use types::{
+    Action, Body, ControllerButton, Direction, DirectionalTravels, FiringDirection, Parts, Set,
+    button,
+};
 use weapons_projectiles as w1;
 
 /// The flashback has no scrolling game camera; its shake moves only the background.
@@ -14,7 +16,7 @@ pub(super) const VIEW: w1::ScreenOrigin = w1::ScreenOrigin(w1::Axes { x: 0, y: 0
 pub(super) struct Cannon {
     travels: DirectionalTravels,
     pending: Option<FiringDirection>,
-    previous_movie: Pressed,
+    previous_movie: Set<ControllerButton>,
     /// Protection from an incoming shot, independently of Samus's post-hit protection.
     pub(super) protection: u16,
 }
@@ -39,17 +41,17 @@ impl Cannon {
             }
         };
         let binding = match shoot {
-            PadButton::A => Button::A,
-            PadButton::B => Button::B,
-            PadButton::X => Button::X,
-            PadButton::Y => Button::Y,
-            PadButton::L => Button::L,
-            PadButton::R => Button::R,
-            PadButton::Select => Button::Select,
-            PadButton::Up => Button::Up,
-            PadButton::Down => Button::Down,
-            PadButton::Left => Button::Left,
-            PadButton::Right => Button::Right,
+            PadButton::A => ControllerButton::A,
+            PadButton::B => ControllerButton::B,
+            PadButton::X => ControllerButton::X,
+            PadButton::Y => ControllerButton::Y,
+            PadButton::L => ControllerButton::L,
+            PadButton::R => ControllerButton::R,
+            PadButton::Select => ControllerButton::Select,
+            PadButton::Up => ControllerButton::Up,
+            PadButton::Down => ControllerButton::Down,
+            PadButton::Left => ControllerButton::Left,
+            PadButton::Right => ControllerButton::Right,
             PadButton::Unrecognized(_) => return Err(Fault::IntroControls),
         };
         Ok((
@@ -135,7 +137,7 @@ impl Cannon {
         self.travels = outcome.travelled;
     }
 
-    pub(super) const fn drawn(&mut self, movie: Pressed) {
+    pub(super) const fn drawn(&mut self, movie: Set<ControllerButton>) {
         self.previous_movie = movie;
     }
 }

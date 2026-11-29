@@ -29,12 +29,10 @@ use crate::state::video::DmaChannel;
 use screens_boot::{DriverUpload, PowerOnState};
 use screens_file_select::{FrameOfWork, SaveMemory};
 use screens_intro::{IntroContent, MusicRequest, TrackReply};
-use types::RandomSequence;
 use types::file_select::{FileSelectState, WayOut as FileSelectWayOut};
 use types::options::{FileBegins, OptionsState, Settings, WayOut};
 use types::title::TitleState;
-
-pub use screens_title::{Button, Pressed};
+use types::{ControllerButton, RandomSequence, Set};
 
 /// Which part of the game runs.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -100,32 +98,19 @@ pub struct Options {
 /// What a frame end brings in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FrameEnd {
-    /// The frames of work finished since the last frame end.
-    pub work: Work,
+    /// The frames of work finished since the last frame end, each with the buttons just pressed
+    /// as it began.
+    pub work: types::FrameEnd,
     /// Whether the boot's sound driver upload ended in the frame.
     pub upload: DriverUpload,
 }
 
-/// The frames of work finished since the last frame end, each with the buttons just pressed as
-/// it began.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Work {
-    /// None: the work runs on through the frame end.
-    Unfinished,
-    /// One.
-    Finished(Pressed),
-    /// Two, the first before the second.
-    FinishedTwice([Pressed; 2]),
-}
-
-impl Work {
-    /// How many frames of work finished.
-    const fn finished(self) -> u16 {
-        match self {
-            Self::Unfinished => 0,
-            Self::Finished(_) => 1,
-            Self::FinishedTwice(_) => 2,
-        }
+/// How many frames of work finished.
+const fn finished(work: types::FrameEnd) -> u16 {
+    match work {
+        types::FrameEnd::NoneFinished => 0,
+        types::FrameEnd::OneFinished(_) => 1,
+        types::FrameEnd::TwoFinished(_) => 2,
     }
 }
 
@@ -187,7 +172,7 @@ pub trait Answers: SaveMemory {
     /// The platform timing phase when playable intro work overruns the cut.
     fn intro_timing(&self) -> IntroTiming;
     /// Buttons latched before unfinished work.
-    fn pending_buttons(&self) -> Pressed;
+    fn pending_buttons(&self) -> Set<ControllerButton>;
     /// Audio's queue count read by a playable room actor.
     fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting;
     /// The suit selection and grapple activity a playable room actor's hurt colours read, as
@@ -320,7 +305,7 @@ impl Screens {
 
     fn step(
         self,
-        work: Work,
+        work: types::FrameEnd,
         rules: &Rules,
         content: &Content,
         answers: &impl Answers,

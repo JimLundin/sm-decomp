@@ -2,8 +2,8 @@
 
 use super::super::intro::Fault;
 use super::super::{flashback, intro_missiles as missiles, intro_rooms as rooms};
+use super::ActorsContent;
 use super::intro_cannon::{Cannon, VIEW};
-use super::{ActorsContent, Pressed};
 
 /// What a playable room actor reads of the platform each turn: audio's queue count, and the
 /// suit selection and grapple activity its hurt colours read, as observed, or none where the
@@ -43,7 +43,7 @@ use screens_intro::{ButtonSetting, Equipment, FightReply, FrameAwaitingReply};
 use types::intro_entry::{ControlMapChoice, EquipmentChange, IntroFile, Presence, Supplies};
 use types::options::Settings;
 use types::save_files::{Ammunition, Control, ControlBindings, Gear, PlayerProfile, Supply};
-use types::{Parity, Parts, RowColours};
+use types::{ControllerButton, Parity, Parts, RowColours, Set};
 
 /// The starting quantities handed to the intro by the file selection and options.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -399,7 +399,7 @@ impl Actors {
         &mut self,
         frame: &FrameAwaitingReply<'_>,
         parity: Parity,
-        movie: Pressed,
+        movie: Set<ControllerButton>,
         replies: ActorReplies,
         content: &ActorsContent,
     ) -> Result<FightTurn, Fault> {

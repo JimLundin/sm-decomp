@@ -634,8 +634,8 @@ name = "played-options-up-moves-down"
 rule = "screens-options/OptionsCursor"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/options.rs"
-before = "Button::Up => screens_options::Button::Up,"
-after = "Button::Up => screens_options::Button::Down,"
+before = "ControllerButton::Up => screens_options::Button::Up,"
+after = "ControllerButton::Up => screens_options::Button::Down,"
 case = "played any-power-on 0 567"
 
 [[fault]]
@@ -661,8 +661,8 @@ name = "played-file-select-start-as-select"
 rule = "screens-file-select/MenuButtons"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/file_select.rs"
-before = "Button::Start => ControllerButton::Start,"
-after = "Button::Start => ControllerButton::Select,"
+before = "ControllerButton::Start => screens_file_select::ControllerButton::Start,"
+after = "ControllerButton::Start => screens_file_select::ControllerButton::Select,"
 case = "played any-power-on 0 567"
 
 [[fault]]

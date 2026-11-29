@@ -1,4 +1,4 @@
-use super::{Answers, Content, Fault, FileStart, FrameEnd, Pressed, Rules, Screen, State, Work};
+use super::{Answers, Content, Fault, FileStart, FrameEnd, Rules, Screen, State};
 use crate::exact::save_files::Format;
 use crate::production::save_files::{Input, Receipt, advance, image, power_on};
 use save_files::{
@@ -6,7 +6,7 @@ use save_files::{
 };
 use types::file_select::{FileSelectStage, MenuPhase, Slot};
 use types::save_files::{BatteryImage, PendingAction, RunSnapshot, SaveFilesState};
-use types::{RandomSequence, Set};
+use types::{ControllerButton, RandomSequence, Set};
 
 /// Cartridge state carried through the screens and into the run they start.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -244,7 +244,7 @@ pub trait Platform {
 struct LiveAnswers<'a, P> {
     cartridge: &'a Cartridge,
     platform: &'a P,
-    pressed: Pressed,
+    pressed: Set<ControllerButton>,
 }
 
 impl<P> screens_file_select::SaveMemory for LiveAnswers<'_, P> {
@@ -261,7 +261,7 @@ impl<P: Platform> Answers for LiveAnswers<'_, P> {
     fn intro_timing(&self) -> super::IntroTiming {
         self.platform.intro_timing()
     }
-    fn pending_buttons(&self) -> Pressed {
+    fn pending_buttons(&self) -> Set<ControllerButton> {
         self.pressed
     }
     fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting {
@@ -288,7 +288,7 @@ pub struct CartridgeFrame<'a, P> {
     /// Screen workload and audio upload progress.
     pub end: FrameEnd,
     /// Buttons examined by a frame still in progress.
-    pub in_flight: Pressed,
+    pub in_flight: Set<ControllerButton>,
     /// Front-end rules.
     pub rules: &'a Rules,
     /// Screen content.
@@ -310,7 +310,7 @@ impl State {
     ) -> Result<Vec<super::Sound>, Fault> {
         let mut next = self.clone();
         let mut save = cartridge.clone();
-        let finished = !matches!(frame.end.work, Work::Unfinished);
+        let finished = !matches!(frame.end.work, types::FrameEnd::NoneFinished);
         if finished && let Some(work) = ahead_of_screen(self) {
             save.frame_end(format, work, true)?;
         }
@@ -326,7 +326,7 @@ impl State {
             // The frame of work that runs on, as it will end, from the buttons it began with.
             let mut ahead = self.clone();
             let ending = FrameEnd {
-                work: Work::Finished(frame.in_flight),
+                work: types::FrameEnd::OneFinished(frame.in_flight),
                 ..frame.end
             };
             ahead.step(ending, frame.rules, frame.content, &answers)?;
