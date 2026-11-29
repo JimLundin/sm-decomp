@@ -97,7 +97,7 @@ pub struct Options {
 
 /// What a frame end brings in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FrameEnd {
+pub struct FrameInput {
     /// The frames of work finished since the last frame end, each with the buttons just pressed
     /// as it began.
     pub work: types::FrameEnd,
@@ -263,7 +263,7 @@ impl State {
     /// A [`Fault`] where the frame end belongs to a part that isn't played.
     pub fn step(
         &mut self,
-        end: FrameEnd,
+        end: FrameInput,
         rules: &Rules,
         content: &Content,
         answers: &impl Answers,
