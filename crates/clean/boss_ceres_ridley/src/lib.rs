@@ -184,7 +184,7 @@ pub use baby::{
     GlowFigure,
 };
 pub use catalogue::{Behaviour, BehaviourId, catalogue};
-pub use colours_where::{ColourSpan, PaletteBank};
+pub use colours_where::{PaletteBank, PaletteColours};
 pub use door::{BOX_RADIUS, CeresDoor, DoorKind, OpeningSound, Placement, Run};
 pub use fade_steps::FadeSteps;
 pub use fight_picture::{
