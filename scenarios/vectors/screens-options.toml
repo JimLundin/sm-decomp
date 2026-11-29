@@ -195,6 +195,24 @@ pressed = [["A"]]
 after = { stage = "choosing", cursor = "start-game", japanese = false, requests = ["selected"] }
 
 [[vector]]
+id = "C-language-english-on"
+source = "constructed"
+entries = ["OptionsChoice"]
+before = { stage = "choosing", cursor = "english", screen = ["lit", 15], japanese = false, moonwalk = false, weapon_reset = false }
+finished = 1
+pressed = [["A"]]
+after = { stage = "choosing", cursor = "start-game", japanese = true, requests = ["selected"] }
+
+[[vector]]
+id = "C-language-japanese-on"
+source = "constructed"
+entries = ["OptionsChoice"]
+before = { stage = "choosing", cursor = "japanese", screen = ["lit", 15], japanese = true, moonwalk = false, weapon_reset = false }
+finished = 1
+pressed = [["Start"]]
+after = { stage = "choosing", cursor = "start-game", japanese = false, requests = ["selected"] }
+
+[[vector]]
 id = "C-controls"
 source = "constructed"
 entries = ["OptionsChoice", "Dissolve"]
