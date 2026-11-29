@@ -13,8 +13,8 @@ use types::intro_entry::{
     ControlMapChoice, Creation, EquipmentChange, IntroFile, Presence, Supplies,
 };
 use types::options::Settings;
-use types::save_files::{Ammunition, Control, ControlBindings, PadButton, SelectedWeapon, Supply};
-use types::{Checked, Facing, Fixed, Parts, Position};
+use types::save_files::{Ammunition, Binding, Control, ControlBindings, SelectedWeapon, Supply};
+use types::{Checked, ControllerButton, Facing, Fixed, Parts, Position};
 
 /// The top-level keys a vector may hold.
 const VECTOR_KEYS: [&str; 11] = [
@@ -88,9 +88,9 @@ fn nums(ns: impl IntoIterator<Item = u16>) -> Value {
     Value::Array(ns.into_iter().map(num).collect())
 }
 
-/// A button as the vector file names it, read as the shared types read a binding.
-fn button(v: &Value) -> PadButton {
-    v.clone().try_into().unwrap()
+/// A button as the vector file names it, read through the shared button's name.
+fn button(v: &Value) -> Binding {
+    Binding::Button(ControllerButton::from_name(v.as_str().unwrap()).unwrap())
 }
 
 fn map(v: &Value) -> ControlBindings {
