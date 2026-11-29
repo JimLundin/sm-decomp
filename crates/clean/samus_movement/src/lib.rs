@@ -8,7 +8,8 @@
 //! `fit` its pose fit, and `knockback` a hit's push. `run` is her horizontal motion and
 //! `vertical` her vertical motion, each a value with its own rules; `collide` what her moves
 //! meet, `jump_held` jump held through, and `chart` with `situation` and `rows` the pose chart;
-//! `rules` the tuning parameters and `catalogue` the spec's entries.
+//! `created` a newly created Samus, `rules` the tuning parameters and `catalogue` the spec's
+//! entries.
 //!
 //! A caller holds a `Samus`, every part of her state public (her `Run` with its `Dashing`,
 //! `Vertical`, pose, `Choices`, `Seat`, `JumpHeld` and `Knockback`), and steps her a `Frame` at a
@@ -50,6 +51,15 @@
 //! own pad. Jump held now after a draw with jump up puts the count at 0, even with no press
 //! reported this frame. `Samus::react` is the same reaction for a frame with no passage
 //! before it, where the frame's own pad tells the previous draw's jump.
+//!
+//! # A newly created Samus
+//!
+//! Spec: `NewlyCreated`. When another owner creates her (the intro's lend, the new game's start),
+//! call `Samus::appears` with the place it hands in and the way she faces, standing still: left,
+//! right or the screen. It is not a frame and reports nothing. Its `NewSamus` is her whole
+//! movement State: hold its `samus` as you hold her between frames, its `last_draw` as the
+//! previous draw's jump in a `DrawnJumpHistory`, and its `travelled` as the caller-held
+//! `TravelledDistances`, each replacing whatever she had before.
 //!
 //! # An ordinary call
 //!
@@ -130,6 +140,7 @@ pub mod catalogue;
 mod change;
 mod chart;
 mod collide;
+mod created;
 mod fit;
 mod getaway;
 mod jump_held;
@@ -156,6 +167,7 @@ pub use types::{Direction, DirectionalTravels, FiringDirection, TravelDistance};
 
 pub use catalogue::{Behaviour, BehaviourId, CATALOGUE};
 pub use chart::{Choice, Decider, Moment};
+pub use created::NewSamus;
 pub use getaway::{DeferredMotion, Getaway, Slowdown};
 pub use jump_held::{DrawnJumpHistory, FrameBefore, JumpButton, JumpHeld};
 pub use knockback::{Knockback, Push};

@@ -13,9 +13,9 @@ use core::cell::RefCell;
 use core::num::Wrapping;
 use samus_movement::{
     Bounces, CATALOGUE, Carry, Choices, Dashing, Direction, DirectionalTravels, DrawnJumpHistory,
-    Frame, FrameBefore, Getaway, Hit, JumpButton, JumpHeld, Knockback, Met, Moment, Outcome, Phase,
-    Push, PushFrames, Rules, Run, Samus, Seat, SpeedCap, TravelDistance, TravelKind,
-    TravelledDistances, Vertical, WallTest,
+    Frame, FrameBefore, Getaway, Hit, JumpButton, JumpHeld, Knockback, Met, Moment, NewSamus,
+    Outcome, Phase, Push, PushFrames, Rules, Run, Samus, Seat, SpeedCap, TravelDistance,
+    TravelKind, TravelledDistances, Vertical, WallTest,
 };
 use serde::Deserialize;
 use types::{
@@ -162,6 +162,8 @@ struct VectorFile {
     /// Flyby requests, starts and travel cuts.
     getaway: Vec<GetawayVector>,
     getaway_history: Vec<GetawayHistory>,
+    /// Newly created Samuses (spec `NewlyCreated`): creations, not frames.
+    created: Vec<CreatedVector>,
 }
 
 /// A `[[jump_history]]`: jump held through across one cut of a passage, which may or may not
@@ -4004,6 +4006,7 @@ fn catalogue_matches_the_vectors() {
         .chain(file.jump_history.iter().flat_map(|h| &h.entries))
         .chain(file.getaway.iter().flat_map(|g| &g.entries))
         .chain(file.getaway_history.iter().flat_map(|g| &g.entries))
+        .chain(file.created.iter().flat_map(|c| &c.entries))
         .map(String::as_str)
         .collect();
     for entry in &exercised {
@@ -4023,5 +4026,362 @@ fn catalogue_matches_the_vectors() {
     assert!(
         unexercised.is_empty(),
         "entries no vector exercises: {unexercised:?}"
+    );
+}
+
+// ---- Newly created Samuses (spec `NewlyCreated`): the file's `[[created]]` tables.
+
+/// A `[[created]]`: a creation rather than a frame, and her whole State as she is made.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CreatedVector {
+    /// Its id.
+    id: String,
+    /// The record whose State the creation leaves, or "constructed".
+    source: String,
+    /// The spec's behaviours it exercises.
+    entries: Vec<String>,
+    /// What the creator hands in.
+    creation: Creation,
+    /// Her whole State as she is made, every part compared.
+    after: CreatedState,
+}
+
+/// The place the creator hands in and the pose she is made in.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Creation {
+    /// The place, `[x, y]`.
+    position: [Quantity; 2],
+    /// The pose she is made in: standing still facing left, right or the screen.
+    pose: CreatedPose,
+}
+
+/// A pose as a creation gives one: body, action and facing, without a radius.
+#[derive(Deserialize, Clone, Copy)]
+#[serde(deny_unknown_fields)]
+struct CreatedPose {
+    /// The body.
+    body: BodyName,
+    /// The action.
+    action: ActionName,
+    /// The facing.
+    facing: FacingName,
+}
+
+impl CreatedPose {
+    /// The pose, aimed forward with her gun stowed and her legs together, as every standing
+    /// pose is (spec §2).
+    fn pose(self) -> Pose {
+        Pose {
+            body: self.body.model(),
+            action: self.action.model(Turn::Ground, None),
+            facing: self.facing.model(),
+            aim: Aim::Forward,
+            gun: Gun::Stowed,
+            legs: Legs::Together,
+        }
+    }
+
+    /// The way she faces, standing still, which is all the creation hands in; a creation in
+    /// any other pose is out of the entry's scope.
+    fn way_she_faces(self) -> Facing {
+        let pose = self.pose();
+        assert_eq!(
+            (pose.body, pose.action),
+            (Body::Upright, Action::Still),
+            "a creation outside `NewlyCreated`'s scope"
+        );
+        pose.facing
+    }
+}
+
+/// Her whole State as she is made, each part named as the header gives it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one yes-or-no part of her State, compared apart"
+)]
+struct CreatedState {
+    position: [Quantity; 2],
+    pose: CreatedPose,
+    speed_x: Signed,
+    dash: Quantity,
+    speed_y: Signed,
+    bounces: u8,
+    dashing: bool,
+    falling: bool,
+    motion: MotionName,
+    seated: bool,
+    jump_held: u16,
+    landed_or_ended: bool,
+    last_draw_held: bool,
+    knockback: KnockbackTable,
+    getaway: GetawayName,
+    release_speed: ReleaseSpeed,
+    choices: ChoicesTable,
+    travelled: DistanceMap,
+}
+
+/// The flyby shove (spec §13) by its stage alone.
+#[derive(Deserialize, Debug, PartialEq, Eq)]
+enum GetawayName {
+    Idle,
+    Pending,
+    Travelling,
+}
+
+impl GetawayName {
+    /// The stage of `getaway`.
+    const fn of(getaway: Getaway) -> Self {
+        match getaway {
+            Getaway::Idle => Self::Idle,
+            Getaway::Pending => Self::Pending,
+            Getaway::Travelling(_) => Self::Travelling,
+        }
+    }
+}
+
+/// A saved release speed, a `P.S` quantity, or "none".
+#[derive(Deserialize)]
+#[serde(try_from = "String")]
+struct ReleaseSpeed(Option<Fixed>);
+
+impl TryFrom<String> for ReleaseSpeed {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, String> {
+        if text == "none" {
+            Ok(Self(None))
+        } else {
+            Quantity::try_from(text).map(|q| Self(Some(q.0)))
+        }
+    }
+}
+
+/// Her latest pose choice and the one before it (spec §1.2, a spin carried on).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChoicesTable {
+    latest: CreatedPose,
+    before: EarlierChoice,
+}
+
+/// The choice before her latest: a pose, or "none".
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum EarlierChoice {
+    None(NoChoice),
+    Chosen(CreatedPose),
+}
+
+/// The file's "none" for no earlier choice.
+#[derive(Deserialize)]
+enum NoChoice {
+    #[serde(rename = "none")]
+    None,
+}
+
+impl EarlierChoice {
+    fn pose(&self) -> Option<Pose> {
+        match self {
+            Self::None(NoChoice::None) => None,
+            Self::Chosen(pose) => Some(pose.pose()),
+        }
+    }
+}
+
+/// A part of her State the vector gives, against what the creation made, as text.
+const fn given(name: &'static str, expected: String, actual: String) -> Compared {
+    (name, Some(expected), actual)
+}
+
+/// Every part of her State as she is made: where she is, her pose and her motion, then what
+/// she remembers, against what the vector gives.
+fn created_fields(after: &CreatedState, made: &NewSamus) -> Vec<Compared> {
+    let samus = &made.samus;
+    let falling = samus.vertical.speed == ZERO
+        && matches!(samus.vertical.phase, Phase::Falling | Phase::GroundFalling);
+    let [x, y] = after.position;
+    let mut fields = vec![
+        given("position.x", show(x.0), show(samus.position.x)),
+        given("position.y", show(y.0), show(samus.position.y)),
+        given(
+            "pose",
+            format!("{:?}", after.pose.pose()),
+            format!("{:?}", samus.pose),
+        ),
+        given("speed_x", after.speed_x.show(), speed_x(samus).show()),
+        given("dash", show(after.dash.0), show(samus.run.dash)),
+        given(
+            "speed_y",
+            after.speed_y.show(),
+            speed_y(samus.vertical.speed).show(),
+        ),
+        given(
+            "bounces",
+            after.bounces.to_string(),
+            bounces(samus.vertical.bounces).to_string(),
+        ),
+        given(
+            "dashing",
+            after.dashing.to_string(),
+            (samus.run.dashing == Dashing::On).to_string(),
+        ),
+        given("falling", after.falling.to_string(), falling.to_string()),
+        given(
+            "motion",
+            format!("{:?}", after.motion),
+            format!(
+                "{:?}",
+                MotionName::of(&samus.run, Side::of(samus.pose.facing))
+            ),
+        ),
+        given(
+            "seated",
+            after.seated.to_string(),
+            (samus.seat == Seat::Seated).to_string(),
+        ),
+    ];
+    fields.extend(created_memory(after, made));
+    fields.extend(compared_travels(
+        Some(&after.travelled),
+        &made.travelled.travels,
+    ));
+    fields
+}
+
+/// What she remembers as she is made: jump held through and the previous draw's jump, the
+/// knockback, the flyby shove and her pose choices.
+fn created_memory(after: &CreatedState, made: &NewSamus) -> Vec<Compared> {
+    let samus = &made.samus;
+    let k = after.knockback;
+    vec![
+        given(
+            "jump_held",
+            after.jump_held.to_string(),
+            samus.jump_held.frames.to_string(),
+        ),
+        given(
+            "landed_or_ended",
+            after.landed_or_ended.to_string(),
+            (samus.jump_held.before == FrameBefore::LandedOrEnded).to_string(),
+        ),
+        given(
+            "last_draw_held",
+            after.last_draw_held.to_string(),
+            (made.last_draw == JumpButton::Held).to_string(),
+        ),
+        given(
+            "knockback.time",
+            k.time.0.frames().to_string(),
+            samus.knockback.time_left.frames().to_string(),
+        ),
+        given(
+            "knockback.side",
+            format!("{:?}", k.side.model()),
+            format!("{:?}", samus.knockback.side),
+        ),
+        given(
+            "knockback.push",
+            format!("{:?}", k.push.model()),
+            format!("{:?}", samus.knockback.push),
+        ),
+        given(
+            "getaway",
+            format!("{:?}", after.getaway),
+            format!("{:?}", GetawayName::of(samus.getaway)),
+        ),
+        given(
+            "release_speed",
+            show_placed(after.release_speed.0),
+            show_placed(samus.getaway_release_speed),
+        ),
+        given(
+            "choices.latest",
+            format!("{:?}", after.choices.latest.pose()),
+            format!("{:?}", samus.choices.latest),
+        ),
+        given(
+            "choices.before",
+            format!("{:?}", after.choices.before.pose()),
+            format!("{:?}", samus.choices.before),
+        ),
+    ]
+}
+
+/// Spec: `NewlyCreated`. Each creation, made from its place and pose alone, leaves her whole
+/// State as the vector gives it.
+#[test]
+fn every_creation() {
+    let creations = file().created;
+    assert!(!creations.is_empty(), "no creations");
+    let mut misses = Vec::new();
+    for vector in &creations {
+        let [x, y] = vector.creation.position;
+        let place = Position { x: x.0, y: y.0 };
+        let made = Samus::appears(place, vector.creation.pose.way_she_faces());
+        for (field, expected, actual) in created_fields(&vector.after, &made) {
+            if expected.as_ref() != Some(&actual) {
+                misses.push(format!(
+                    "{} ({}): {field} expected {expected:?}, actual {actual}",
+                    vector.id, vector.source
+                ));
+            }
+        }
+    }
+    assert!(
+        misses.is_empty(),
+        "{} of {} creations fail:\n{}",
+        misses.len(),
+        creations.len(),
+        misses.join("\n")
+    );
+}
+
+/// A creation whose every table has a mark, as `EVERY_TABLE`'s.
+const CREATED_TABLES: &str = r#"
+id = "created-tables"
+source = "constructed"
+entries = ["NewlyCreated"]
+creation = { position = ["0000.0000", "0000.0000"], pose = { body = "Upright", action = "Still", facing = "Right"%0% }%1% }
+after = { position = ["0000.0000", "0000.0000"], pose = { body = "Upright", action = "Still", facing = "Right"%2% }, speed_x = "+0000.0000", dash = "0000.0000", speed_y = "+0000.0000", bounces = 0, dashing = false, falling = false, motion = "Follows", seated = false, jump_held = 0, landed_or_ended = false, last_draw_held = false, knockback = { time = 0, side = "Left", push = "None"%3% }, getaway = "Idle", release_speed = "none", choices = { latest = { body = "Upright", action = "Still", facing = "Right"%4% }, before = { body = "Upright", action = "Still", facing = "Left"%5% }%6% }, travelled = { left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000"%7% }%8% }
+"#;
+
+/// How many marks `CREATED_TABLES` has.
+const CREATED_MARKS: usize = 9;
+
+/// A key or a name a `[[created]]` doesn't know is refused, in every table, and so is a missing
+/// part of her State.
+#[test]
+fn a_creation_refuses_unknown_or_missing_parts() {
+    assert!(refuses_every_unknown_key::<CreatedVector>(
+        CREATED_TABLES,
+        CREATED_MARKS
+    ));
+    let known = with_unknown_key_in(CREATED_TABLES, CREATED_MARKS, None);
+    for (from, to) in [
+        ("getaway = \"Idle\"", "getaway = \"Resting\""),
+        ("release_speed = \"none\"", "release_speed = \"None\""),
+        ("motion = \"Follows\"", "motion = \"Follow\""),
+        (
+            "facing = \"Right\" }, speed_x",
+            "facing = \"Right\", radius = [5, 21] }, speed_x",
+        ),
+        (", last_draw_held = false", ""),
+        (", seated = false", ""),
+    ] {
+        let unknown = known.replacen(from, to, 1);
+        assert_ne!(unknown, known, "{from} is in the creation");
+        assert!(
+            toml::from_str::<CreatedVector>(&unknown).is_err(),
+            "{unknown}"
+        );
+    }
+    let made: CreatedVector = toml::from_str(&known).unwrap();
+    assert!(
+        made.after.choices.before.pose().is_some(),
+        "an earlier pose read"
     );
 }
