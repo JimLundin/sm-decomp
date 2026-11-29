@@ -1,20 +1,18 @@
 //! Finite production recipes shared by the application and indexed replay.
 //! Each advance carries complete clean state and publishes the complete model output.
 
-use self::audio_checkpoint::PortableAudio;
 use self::played::discovery;
 use self::played::explosion;
 use self::played::flashback;
 use self::played::intro_rooms;
 use self::played::zebes;
-use crate::state::owned::{CodecState, OwnedState};
+use crate::state::owned::{self, OwnedState};
 use canonical::model::Model;
 use canonical::{Canonical, Schema};
 use std::sync::Arc;
 
 mod animation;
 pub mod audio;
-mod audio_checkpoint;
 pub mod blackout;
 mod camera_semantic;
 pub mod connected;
@@ -739,33 +737,32 @@ impl Production {
     /// # Errors
     /// A model without a complete codec reports its selected scope explicitly.
     pub fn save(&self) -> Result<SavedProduction, SaveFault> {
-        let state = match &self.state {
-            OwnedState::Playback(phase) => return Ok(self.encode_save(*phase)),
+        Ok(match &self.state {
+            OwnedState::Playback(phase) => self.encode_save(*phase),
             OwnedState::SaveFiles(state) => {
-                return Ok(self.encode_save(Model::<save_files::SaveFilesPin>(state.clone())));
+                self.encode_save(Model::<save_files::SaveFilesPin>(state.clone()))
             }
-            OwnedState::Escape(state) => return Ok(self.encode_save(state.clone())),
-            OwnedState::Blackout(state) => return Ok(self.encode_save(state.clone())),
-            OwnedState::Departure(state) => return Ok(self.encode_save(state.clone())),
-            OwnedState::LandingSite(state) => return Ok(self.encode_save(state.clone())),
-            OwnedState::Connected(state) => CodecState::Connected(state.clone()),
-            OwnedState::IntroRooms(state) => return Ok(self.encode_save(state.clone())),
-            OwnedState::Flashback(state) => return Ok(self.encode_save(state.clone())),
-            OwnedState::Discovery(state) => return Ok(self.encode_save(state.clone())),
-            OwnedState::HealthTail(state) => return Ok(self.encode_save(state.clone())),
-            OwnedState::Zebes(state) => return Ok(self.encode_save(state.clone())),
-            OwnedState::Movement(state) => CodecState::Movement(*state),
-            OwnedState::Audio(state) => return Ok(self.encode_save(PortableAudio(state.clone()))),
-            OwnedState::MovementTouchdown(state) => return Ok(self.encode_save(state.clone())),
-            OwnedState::WeaponsContact(state) => CodecState::WeaponsContact(state.clone()),
-            OwnedState::IntroMissiles(state) => return Ok(self.encode_save(state.clone())),
-            OwnedState::Camera(state) => CodecState::Camera(*state),
-            OwnedState::Appearance(state) => CodecState::Appearance(*state),
+            OwnedState::Escape(state) => self.encode_save(state.clone()),
+            OwnedState::Blackout(state) => self.encode_save(state.clone()),
+            OwnedState::Departure(state) => self.encode_save(state.clone()),
+            OwnedState::LandingSite(state) => self.encode_save(state.clone()),
+            OwnedState::Connected(state) => self.encode_save(state.clone()),
+            OwnedState::IntroRooms(state) => self.encode_save(state.clone()),
+            OwnedState::Flashback(state) => self.encode_save(state.clone()),
+            OwnedState::Discovery(state) => self.encode_save(state.clone()),
+            OwnedState::HealthTail(state) => self.encode_save(state.clone()),
+            OwnedState::Zebes(state) => self.encode_save(state.clone()),
+            OwnedState::Movement(state) => self.encode_save(*state),
+            OwnedState::Audio(state) => self.encode_save(state.clone()),
+            OwnedState::MovementTouchdown(state) => self.encode_save(state.clone()),
+            OwnedState::WeaponsContact(state) => self.encode_save(state.clone()),
+            OwnedState::IntroMissiles(state) => self.encode_save(state.clone()),
+            OwnedState::Camera(state) => self.encode_save(*state),
+            OwnedState::Appearance(state) => self.encode_save(*state),
             OwnedState::Intro(_) | OwnedState::Progress(_) => {
                 return Err(SaveFault::Unsupported(self.scope()));
             }
-        };
-        Ok(self.encode_save(state))
+        })
     }
 
     fn encode_save<S: Canonical>(&self, state: S) -> SavedProduction {
@@ -793,77 +790,58 @@ impl Production {
         if saved.context.rules != rules {
             return Err(AdmissionFault::RulesChanged);
         }
-        let seed = if matches!(&content, ProductionContent::Escape(_)) {
-            let checkpoint: Checkpoint<Box<escape_departure::State>> =
-                canonical::from_bytes(&saved.state).map_err(AdmissionFault::Checkpoint)?;
-            ProductionSeed::Escape(checkpoint.state)
-        } else if matches!(&content, ProductionContent::Blackout(_)) {
-            let checkpoint: Checkpoint<Box<blackout::State>> =
-                canonical::from_bytes(&saved.state).map_err(AdmissionFault::Checkpoint)?;
-            ProductionSeed::Blackout(checkpoint.state)
-        } else if matches!(&content, ProductionContent::SaveFiles(_)) {
-            let checkpoint: Checkpoint<Model<save_files::SaveFilesPin>> =
-                canonical::from_bytes(&saved.state).map_err(AdmissionFault::Checkpoint)?;
-            ProductionSeed::SaveFiles(checkpoint.state.0)
-        } else if matches!(&content, ProductionContent::Flashback(_)) {
-            let checkpoint: Checkpoint<Model<crate::state::owned::FlashbackPin>> =
-                canonical::from_bytes(&saved.state).map_err(AdmissionFault::Checkpoint)?;
-            ProductionSeed::Flashback(checkpoint.state.0)
-        } else if matches!(&content, ProductionContent::Playback(_)) {
-            let checkpoint: Checkpoint<Model<crate::state::owned::PlaybackPin>> =
-                canonical::from_bytes(&saved.state).map_err(AdmissionFault::Checkpoint)?;
-            ProductionSeed::Playback(checkpoint.state.0)
-        } else if matches!(&content, ProductionContent::IntroMissiles(_)) {
-            let checkpoint: Checkpoint<Box<intro_missile_scope::State>> =
-                canonical::from_bytes(&saved.state).map_err(AdmissionFault::Checkpoint)?;
-            ProductionSeed::IntroMissiles(checkpoint.state)
-        } else if matches!(&content, ProductionContent::Discovery(_)) {
-            let checkpoint: Checkpoint<Model<crate::state::owned::DiscoveryPin>> =
-                canonical::from_bytes(&saved.state).map_err(AdmissionFault::Checkpoint)?;
-            ProductionSeed::Discovery(checkpoint.state.0)
-        } else if matches!(&content, ProductionContent::Audio(_)) {
-            let checkpoint: Checkpoint<PortableAudio> =
-                canonical::from_bytes(&saved.state).map_err(AdmissionFault::Checkpoint)?;
-            let PortableAudio(state) = checkpoint.state;
-            ProductionSeed::Audio(state.0)
-        } else if matches!(&content, ProductionContent::MovementTouchdown(..)) {
-            let checkpoint: Checkpoint<Box<movement_touchdown::State>> =
-                canonical::from_bytes(&saved.state).map_err(AdmissionFault::Checkpoint)?;
-            ProductionSeed::MovementTouchdown(checkpoint.state)
-        } else if matches!(&content, ProductionContent::IntroRooms(_)) {
-            let checkpoint: Checkpoint<Box<intro_rooms::Scoped>> =
-                canonical::from_bytes(&saved.state).map_err(AdmissionFault::Checkpoint)?;
-            ProductionSeed::IntroRooms(checkpoint.state)
-        } else if matches!(&content, ProductionContent::Departure(_)) {
-            let checkpoint: Checkpoint<Box<departure::Run>> =
-                canonical::from_bytes(&saved.state).map_err(AdmissionFault::Checkpoint)?;
-            ProductionSeed::Departure(checkpoint.state)
-        } else if matches!(&content, ProductionContent::LandingSite(_)) {
-            let checkpoint: Checkpoint<Box<landing_site::Run>> =
-                canonical::from_bytes(&saved.state).map_err(AdmissionFault::Checkpoint)?;
-            ProductionSeed::LandingSite(checkpoint.state)
-        } else if matches!(&content, ProductionContent::Zebes(_)) {
-            let checkpoint: Checkpoint<Box<zebes::State>> =
-                canonical::from_bytes(&saved.state).map_err(AdmissionFault::Checkpoint)?;
-            ProductionSeed::Zebes(checkpoint.state)
-        } else if matches!(&content, ProductionContent::HealthTail(_)) {
-            let checkpoint: Checkpoint<Box<health_tail::State>> =
-                canonical::from_bytes(&saved.state).map_err(AdmissionFault::Checkpoint)?;
-            ProductionSeed::HealthTail(checkpoint.state)
-        } else {
-            let checkpoint: Checkpoint<CodecState> =
-                canonical::from_bytes(&saved.state).map_err(AdmissionFault::Checkpoint)?;
-            match checkpoint.state {
-                CodecState::Connected(state) => ProductionSeed::Connected(state),
-                CodecState::Movement(state) => ProductionSeed::Movement(state.0),
-                CodecState::Audio(_) => return Err(AdmissionFault::WrongScope),
-                CodecState::WeaponsContact(state) => ProductionSeed::WeaponsContact(state.0),
-                CodecState::Camera(state) => ProductionSeed::Camera(state.0),
-                CodecState::Appearance(state) => ProductionSeed::Appearance(state.0),
+        let seed = match &content {
+            ProductionContent::Escape(_) => ProductionSeed::Escape(decode(saved)?),
+            ProductionContent::Blackout(_) => ProductionSeed::Blackout(decode(saved)?),
+            ProductionContent::IntroRooms(_) => ProductionSeed::IntroRooms(decode(saved)?),
+            ProductionContent::Flashback(_) => {
+                ProductionSeed::Flashback(decode::<Model<owned::FlashbackPin>>(saved)?.0)
+            }
+            ProductionContent::Playback(_) => {
+                ProductionSeed::Playback(decode::<Model<owned::PlaybackPin>>(saved)?.0)
+            }
+            ProductionContent::SaveFiles(_) => {
+                ProductionSeed::SaveFiles(decode::<Model<save_files::SaveFilesPin>>(saved)?.0)
+            }
+            ProductionContent::IntroMissiles(_) => ProductionSeed::IntroMissiles(decode(saved)?),
+            ProductionContent::Discovery(_) => {
+                ProductionSeed::Discovery(decode::<Model<owned::DiscoveryPin>>(saved)?.0)
+            }
+            ProductionContent::Departure(_) => ProductionSeed::Departure(decode(saved)?),
+            ProductionContent::LandingSite(_) => ProductionSeed::LandingSite(decode(saved)?),
+            ProductionContent::Zebes(_) => ProductionSeed::Zebes(decode(saved)?),
+            ProductionContent::Connected(_) => ProductionSeed::Connected(decode(saved)?),
+            ProductionContent::HealthTail(_) => ProductionSeed::HealthTail(decode(saved)?),
+            ProductionContent::Movement(_) => {
+                ProductionSeed::Movement(decode::<Model<owned::MovementPin>>(saved)?.0)
+            }
+            ProductionContent::MovementTouchdown(..) => {
+                ProductionSeed::MovementTouchdown(decode(saved)?)
+            }
+            ProductionContent::Audio(_) => {
+                ProductionSeed::Audio(decode::<Model<owned::AudioPin>>(saved)?.0)
+            }
+            ProductionContent::WeaponsContact(_) => {
+                ProductionSeed::WeaponsContact(decode::<Model<owned::PowerPin>>(saved)?.0)
+            }
+            ProductionContent::Camera => {
+                ProductionSeed::Camera(decode::<Model<owned::CameraPin>>(saved)?.0)
+            }
+            ProductionContent::Appearance(_) => {
+                ProductionSeed::Appearance(decode::<Model<owned::AppearancePin>>(saved)?.0)
+            }
+            ProductionContent::Intro(_) | ProductionContent::Progress => {
+                return Err(AdmissionFault::WrongScope);
             }
         };
         Self::admit(seed, content, rules)
     }
+}
+
+fn decode<S: Canonical>(saved: &SavedProduction) -> Result<S, AdmissionFault> {
+    canonical::from_bytes::<Checkpoint<S>>(&saved.state)
+        .map(|checkpoint| checkpoint.state)
+        .map_err(AdmissionFault::Checkpoint)
 }
 
 fn validate_pins(scope: Scope) -> Result<(), AdmissionFault> {

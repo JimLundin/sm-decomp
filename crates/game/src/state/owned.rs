@@ -1,6 +1,5 @@
 //! Complete clean model values carried by the production entries.
 
-use canonical::Canonical;
 use canonical::model::{Model, Pinned};
 
 /// The complete movement state schema.
@@ -136,16 +135,4 @@ pub enum OwnedState {
     Appearance(Model<AppearancePin>),
     /// Complete inventory, events and remembered locations/maps/stations.
     Progress(Box<run_progress::Progress>),
-}
-
-/// Codec-only values created at the save edge; these never own live gameplay.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
-pub(crate) enum CodecState {
-    Connected(Box<crate::production::connected::State>),
-    Movement(Model<MovementPin>),
-    // Keep the shared codec shape and its other scope tags stable. Standalone Audio has its own codec.
-    Audio(Model<AudioPin>),
-    WeaponsContact(Model<PowerPin>),
-    Camera(Model<CameraPin>),
-    Appearance(Model<AppearancePin>),
 }
