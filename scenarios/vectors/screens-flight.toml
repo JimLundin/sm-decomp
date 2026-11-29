@@ -28,7 +28,7 @@
 # - output (optional): transform, [a, b, c, d]; scroll, [x, y]; typed, the letters typed this
 #   frame as [{ letter, column, row }]; done, bool; hands_on, what the flight hands the new
 #   game: { level, screen }, the brightness the new game begins with, once the flight is done,
-#   or "none" while it plays; music, the requests this frame in order,
+#   or "none" while it plays, not checked when absent; music, the requests this frame in order,
 #   each { request, delay }, with delay in frames. An absent music field expects no requests.
 #   drawn, the sprites drawn this frame, front first, each { kind, x, y, look, pieces }: look
 #   for the vortex only; pieces (optional, not checked when absent), each [x, y] shown or
@@ -56,7 +56,7 @@ entries = ["FlightIsMadeReady", "PlaneTransforms", "SpritesDrawFrontToBack", "Ea
 before = { stage = "Starting", angle = "00", zoom = 0, plane = [[0, "0000"], [0, "0000"]], sprites = {}, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
 inputs = { scene = { ready = { angle = "C0", zoom = 400, plane = [-50, -90], stars = [100, 70], speed = -900 } } }
 after = { stage = "WaitingForMusic", angle = "C0", zoom = 400, plane = [[-50, "0000"], [-90, "0000"]], sprites = { RushingStars = [100, "0000", 70, "0000", -900] }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
-output = { transform = [0, -400, 400, 0], scroll = [-50, -90], music = [{ request = "LoadCeresFlightTune", delay = 8 }, { request = "PlayCeresFlightTune", delay = 14 }], drawn = [{ kind = "RushingStars", x = 100, y = 70 }], random_draws = 1 }
+output = { hands_on = "none", transform = [0, -400, 400, 0], scroll = [-50, -90], music = [{ request = "LoadCeresFlightTune", delay = 8 }, { request = "PlayCeresFlightTune", delay = 14 }], drawn = [{ kind = "RushingStars", x = 100, y = 70 }], random_draws = 1 }
 
 [[vector]]
 id = "C-setup-lit"
@@ -74,7 +74,7 @@ entries = ["PictureAppears", "StarsRushPast", "FlightIsMadeReady", "EachFrameDra
 before = { stage = "WaitingForMusic", angle = "E0", zoom = 512, plane = [[-72, "0000"], [-104, "0000"]], sprites = { RushingStars = [112, "0000", 87, "0000", -1024] }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
 inputs = { track_waits = true }
 after = { stage = "WaitingForMusic", angle = "E0", zoom = 512, plane = [[-72, "0000"], [-104, "0000"]], sprites = { RushingStars = [112, "0000", 87, "0000", -1024] }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
-output = { random_draws = 1 }
+output = { hands_on = "none", random_draws = 1 }
 
 [[vector]]
 id = "R-appear"
@@ -100,7 +100,7 @@ source = "recorded"
 entries = ["GunshipRushesIn", "StarsRushPast", "PlaneTransforms"]
 before = { stage = "RushingIn", angle = "E0", zoom = 512, plane = [[-76, "8000"], [-108, "8000"]], sprites = { RushingStars = [108, "8000", 83, "8000", -896] }, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
 after = { stage = "RushingIn", angle = "E0", zoom = 496, plane = [[-79, "8000"], [-111, "8000"]], sprites = { RushingStars = [105, "8000", 80, "8000", -768] }, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
-output = { transform = [350, -351, 351, 350], scroll = [-79, -111] }
+output = { hands_on = "none", transform = [350, -351, 351, 350], scroll = [-79, -111] }
 
 [[vector]]
 id = "R-rush-mid"
@@ -136,7 +136,7 @@ source = "recorded"
 entries = ["GunshipFliesAway", "FlashFades", "PlaneTransforms"]
 before = { stage = "FlyingAway", angle = "20", zoom = 16, plane = [[-32, "0000"], [-128, "0000"]], sprites = {}, flash = [31, 31, 31], level = 15, screen = "Shown", count = 0 }
 after = { stage = "FlyingAway", angle = "20", zoom = 32, plane = [[-33, "E000"], [-128, "0000"]], sprites = {}, flash = [30, 30, 30], level = 15, screen = "Shown", count = 0 }
-output = { transform = [22, 22, -22, 22], scroll = [-33, -128] }
+output = { hands_on = "none", transform = [22, 22, -22, 22], scroll = [-33, -128] }
 
 [[vector]]
 id = "R-drift"
@@ -202,7 +202,7 @@ entries = ["LabelIsTyped", "EachFrameDrawsOnce"]
 before = { stage = "Label", angle = "00", zoom = 256, plane = [[0, "0000"], [0, "0000"]], sprites = {}, flash = [0, 0, 0], label = { step = 0, hold = 14 }, level = 15, screen = "Shown", count = 0 }
 inputs = { scene = { label = [{ letter = "Q", column = 3, row = 7, hold = 16 }, { letter = "Z", column = 4, row = 7, hold = 16 }, { hold = 128 }] } }
 after = { stage = "Label", angle = "00", zoom = 256, plane = [[0, "0000"], [0, "0000"]], sprites = {}, flash = [0, 0, 0], label = { step = 0, hold = 13 }, level = 15, screen = "Shown", count = 0 }
-output = { typed = [], random_draws = 1 }
+output = { hands_on = "none", typed = [], random_draws = 1 }
 
 [[vector]]
 id = "R-label-letter"
@@ -239,6 +239,7 @@ source = "recorded"
 entries = ["PictureDarkens", "FlightEnds"]
 before = { stage = "FadingOut", angle = "00", zoom = 256, plane = [[0, "0000"], [0, "0000"]], sprites = {}, flash = [0, 0, 0], level = 15, screen = "Shown", count = 1 }
 after = { stage = "FadingOut", angle = "00", zoom = 256, plane = [[0, "0000"], [0, "0000"]], sprites = {}, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
+output = { hands_on = "none" }
 
 [[vector]]
 id = "R-fade-step"
