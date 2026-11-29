@@ -57,6 +57,16 @@ impl State {
     }
 }
 
+/// Whether the count of finished frames `count` is even or odd.
+#[must_use]
+pub(super) const fn parity(count: u16) -> types::Parity {
+    if count & 1 == 0 {
+        types::Parity::Even
+    } else {
+        types::Parity::Odd
+    }
+}
+
 /// The counts ahead of room play, from the title on: the count of finished frames in sixteen
 /// bits and the random number, which the screens leave to the frame owner.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
