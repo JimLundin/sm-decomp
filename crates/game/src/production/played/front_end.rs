@@ -81,8 +81,8 @@ pub enum Screen {
 pub struct FileSelect {
     /// The menu.
     pub menu: FileSelectState,
-    /// Whether the frame of work went on through the last finished frame end, which the frame
-    /// owner reads: then no frame of work begins, and none draws, at the next one.
+    /// Whether the frame of work went on past the last finished frame, which the frame owner
+    /// reads: then no frame of work begins, and none draws, at the next finished frame.
     pub frame: FrameOfWork,
 }
 
@@ -224,7 +224,8 @@ pub enum Fault {
     Cartridge(save_files::Refusal),
     /// The cartridge did not report the expected result.
     CartridgeReceipt,
-    /// Two frames of work finished by one frame end where only the title states what follows.
+    /// Two frames of work finished by one frame end where the part that runs doesn't state
+    /// them: the power-on, the options menu or the intro.
     TwoFinished,
     /// The title went out to a later piece: the opening playing on, or the demos.
     TitleLeft,
@@ -312,7 +313,7 @@ impl Screens {
     ) -> Result<(Self, Vec<Sound>), Fault> {
         let stepped = match self.screen {
             Screen::Title(state) => {
-                match file_select::begin_after_title(state, work, rules.file_select, answers)? {
+                match file_select::begin_after_title(state, work, rules.file_select, answers) {
                     Some(begun) => begun,
                     None => title::step(state, work, rules.title)?,
                 }
