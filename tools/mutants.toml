@@ -1911,6 +1911,16 @@ after = "        started.room.entry.view.hud = crate::state::video::BgMode::defa
 case = "played any-power-on 0 13017"
 
 [[fault]]
+name = "played-new-samus-made-facing-left"
+rule = "samus-movement/NewlyCreated"
+responsibility = "played"
+file = "crates/game/src/production/played/start.rs"
+before = "let made = samus_movement::Samus::appears(her, pose.facing);"
+after = '''let _ = pose;
+    let made = samus_movement::Samus::appears(her, types::Facing::Left);'''
+case = "played any-ceres-arrival 0 222"
+
+[[fault]]
 name = "appearance-elevator-body-publishes-before-nmi"
 rule = "samus-appearance/ElevatorStandingPicture"
 responsibility = "appearance"
