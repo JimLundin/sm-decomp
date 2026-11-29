@@ -11,12 +11,15 @@ lazy from collections.abc import Callable, Sequence
 
 from ordered import FrozenList, FrozenOrderedSet
 
+from sm_tools.ci.core.proof import Proof, ProofError, from_toml, status_context
 from sm_tools.lane.core.land import (
+    FULL_GATE,
     PENDING,
     POLL_SECONDS,
     POLLS,
     PR_TRIES,
     SUCCESS,
+    Gated,
     LandingError,
     RunListingError,
     ci_state,
@@ -24,10 +27,11 @@ from sm_tools.lane.core.land import (
     gate_line,
     held,
     landed_comment,
+    mismatch,
     on,
+    status_description,
     worktrees,
 )
-from sm_tools.lane.core.worktree import GATE
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.lane.shell.worktree import add, seed_dir
 from sm_tools.shell.process import git as run_git
@@ -41,6 +45,7 @@ class GitHub(Protocol):
     def pr_head(self, pr: int) -> str: ...
     def ci(self, branch: str, head: str) -> str: ...
     def comment(self, pr: int, body: str) -> None: ...
+    def status(self, head: str, context: str, description: str) -> None: ...
 
 
 def gh(*arguments: str) -> str:
@@ -118,6 +123,19 @@ class Gh:
     @staticmethod
     def comment(pr: int, body: str) -> None:
         _ = gh("pr", "comment", str(pr), "--body", body)
+
+    @staticmethod
+    def status(head: str, context: str, description: str) -> None:
+        _ = gh(
+            "api",
+            f"repos/{{owner}}/{{repo}}/statuses/{head}",
+            "-f",
+            "state=success",
+            "-f",
+            f"context={context}",
+            "-f",
+            f"description={description}",
+        )
 
 
 def git(repo: Path, *arguments: str) -> str:
@@ -238,7 +256,7 @@ def pick(landing: Landing) -> None:
             pick_one(worktree, commit, lane)
 
 
-def gate(landing: Landing, command: Sequence[str]) -> str:
+def gate(landing: Landing, command: Sequence[str]) -> tuple[str, Gated]:
     environment = {**os.environ, "SM_GATE_BASE": base(landing)}
     done = subprocess.run(
         command,
@@ -248,8 +266,34 @@ def gate(landing: Landing, command: Sequence[str]) -> str:
         text=True,
         check=False,
     )
-    print(gate_line(done.returncode, done.stdout, done.stderr), flush=True)
-    return git(landing.worktree, "rev-parse", "HEAD")
+    gated = gate_line(done.returncode, done.stdout, done.stderr)
+    print(f"PROOF {gated.proof}", flush=True)
+    print(gated.line, flush=True)
+    return git(landing.worktree, "rev-parse", "HEAD"), gated
+
+
+def proof_for(landing: Landing, head: str, gated: Gated) -> Proof:
+    try:
+        proof = from_toml(Path(gated.proof).read_text(encoding="utf-8"))
+    except (OSError, ProofError) as error:
+        message = f"could not read the gate's proof {gated.proof}: {error}"
+        raise LandingError(message) from error
+    left = git(landing.worktree, "merge-base", base(landing), head)
+    if reason := mismatch(
+        proof,
+        tree=git(landing.worktree, "rev-parse", f"{head}^{{tree}}"),
+        base_tree=git(landing.worktree, "rev-parse", f"{left}^{{tree}}"),
+    ):
+        raise LandingError(reason)
+    return proof
+
+
+def post_proof(github: GitHub, head: str, proof: Proof) -> None:
+    for job, result in proof.jobs.items():
+        github.status(head, status_context(job), status_description(result))
+    print(
+        f"posted {', '.join(proof.jobs) or 'no jobs'} on {head[:9]}", flush=True
+    )
 
 
 def open_pr(
@@ -381,14 +425,22 @@ def clean(landing: Landing, target: str, *, dry_run: bool) -> None:
             clean_remote(repo, branch, target, dry_run=dry_run)
 
 
+@dataclass(frozen=True, slots=True)
+class Proved:
+    head: str
+    proof: Proof
+
+
 def merge(
     landing: Landing,
     github: GitHub,
-    head: str,
+    proved: Proved,
     body_file: Path,
     wait: Callable[[], None],
 ) -> None:
+    head = proved.head
     _ = git(landing.worktree, "push", "-q", "-u", "origin", landing.branch)
+    post_proof(github, head, proved.proof)
     pr = open_pr(github, landing, body_file, wait)
     print(f"#{pr} opened for {landing.branch}", flush=True)
     wait_for_ci(landing, github, pr, head, wait)
@@ -400,7 +452,7 @@ def merge(
     _ = git(landing.repo, "push", "-q", "origin", f"{head}:refs/heads/main")
     print(f"landed #{pr} at {head[:9]}", flush=True)
     try:
-        github.comment(pr, landed_comment(head))
+        github.comment(pr, landed_comment(head, proved.proof))
     except LandingError as error:
         print(f"could not comment on #{pr}: {error}", flush=True)
 
@@ -420,15 +472,14 @@ def land(
         clean(landing, "origin/main", dry_run=landing.title is None)
         return
     pick(landing)
-    head = gate(landing, gate_command)
+    head, gated = gate(landing, gate_command)
+    proof = proof_for(landing, head, gated)
     if landing.title is None or landing.body_file is None:
-        print(
-            f"dry run: would push {landing.branch} at {head[:9]}, open its PR and land it",
-            flush=True,
-        )
+        planned = f"push {landing.branch} at {head[:9]}, post its proof"
+        print(f"dry run: would {planned}, open its PR and land it", flush=True)
         clean(landing, head, dry_run=True)
         return
-    merge(landing, github, head, landing.body_file, wait)
+    merge(landing, github, Proved(head, proof), landing.body_file, wait)
     clean(landing, head, dry_run=False)
 
 
@@ -493,7 +544,7 @@ def run(arguments: Sequence[str]) -> int:
         parsed.body_file,
     )
     try:
-        land(landing, Gh(), GATE, wait_a_poll)
+        land(landing, Gh(), FULL_GATE, wait_a_poll)
     except LandingError as error:
         print(error, file=sys.stderr)
         return error.code

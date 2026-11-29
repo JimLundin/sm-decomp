@@ -1,11 +1,13 @@
 import hashlib
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import PurePath
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+
+from sm_tools.ci.core.proof import JobProof
 
 USAGE = """usage: gate
 
@@ -19,10 +21,23 @@ vectors' rule owners and each changed domain's adjusted vectors. When the branch
 the faults patch, the build files or the manifest, it builds the whole selectable fault set
 (`check-mutants build`) in place of the manifest validation, naming each fault that doesn't compile.
 
-A pass with nothing uncommitted records its key: the tree, the base's tree, and what the checks
-ran with. A later gate of the same key says whose pass it reuses and runs only the review findings,
-which read the commit messages the key leaves out.
+A pass with nothing uncommitted records the tree's local proof under its key: the tree, the base's
+tree, and what the checks ran with. It prints PROOF and the proof's path before GATE OK. A later
+gate of the same key whose proof holds every job it would run says whose pass it reuses and runs
+only the review findings, which read the commit messages the key leaves out.
 SM_GATE_FRESH=1 runs the checks anyway.
+
+gate --full also runs the rest of CI's jobs that the changes tool starts for the base: adjusted
+(every adjusted vector), engine-size (the release app's size report), replay (the shared replay
+command's build, the required witnesses and indexed replay against the reviewed baseline, and the
+content tests) and faults (check-mutants selectable, in place of the fault build). Replay and
+faults read the replay data from the witness environment ci.yml's replay job sets (SM_CACHE,
+SM_ROM, SM_AUDIO_NATIVE, SM_SEARCH_PACKET, SM_TOUCH_PACKET, SM_CONNECTED_SOURCE and SM_LOCK); when
+one is unset or names no path, or the install SM_CACHE sits in is not the pinned replay data
+(`replay-data check`), the gate prints REPLAY NOT PROVED, runs neither and still passes, and CI
+runs them. Builds run at most SM_GATE_HEAVY (default 2) at once. Each job that passes
+prints PROVED with its seconds, and the proof holds them, the record CI reads; a proof without
+replay is run again once the replay data is there.
 
 A failing check prints its name, its exit status or the signal that killed it, and its finding or
 the tail of its output. While it runs, the gate's process id is in `git rev-parse --git-path
@@ -81,6 +96,23 @@ OWNERS = FrozenList((
     "crates/clean",
 ))
 DOMAIN_ROOTS = FrozenList(("docs/behaviours", "scenarios/vectors"))
+REPLAY_INPUTS = FrozenList((
+    "SM_CACHE",
+    "SM_ROM",
+    "SM_AUDIO_NATIVE",
+    "SM_SEARCH_PACKET",
+    "SM_TOUCH_PACKET",
+    "SM_CONNECTED_SOURCE",
+    "SM_LOCK",
+))
+PLAIN_JOBS = FrozenList(("rules", "rust", "python"))
+REPLAY_OUTPUTS = FrozenList((
+    "SM_SEARCH_RECEIPT",
+    "SM_SEARCH_FAULT_RECEIPT",
+    "SM_TOUCH_RECEIPT",
+))
+RELEASE_APP = "target/release/super-metroid"
+ENGINE_BASELINE = "scenarios/engine-size.toml"
 UNINHERITED = FrozenList(("SM_VECTOR_FILE",))
 INCLUDE = re.compile(
     r"""^\s*(\[\[)?\s*["']?include["']?\s*(=|\]\])""", re.MULTILINE
@@ -124,6 +156,8 @@ class Check:
         default_factory=FrozenOrderedDict[str, str]
     )
     without: FrozenList[str] = field(default_factory=FrozenList[str])
+    job: str = ""
+    heavy: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,6 +166,7 @@ class Ran:
     status: int
     ended: str
     log: FrozenList[str]
+    seconds: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,6 +186,9 @@ class Changed:
     selectable: bool
     owners: bool
     domains: FrozenList[str]
+    rom: bool = False
+    vectors: bool = False
+    engine: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -500,15 +538,200 @@ def extra(tools: Tools, changed: Changed) -> FrozenList[Check]:
     )
 
 
+def tagged(job: str, found: Sequence[Check]) -> FrozenList[Check]:
+    return FrozenList(replace(check, job=job) for check in found)
+
+
 def checks(
     tools: Tools, changed: Changed, base: str, standards: PurePath | None
 ) -> FrozenList[Check]:
     return FrozenList((
-        *rules(tools, base),
-        *(rust(tools) if changed.rust else ()),
-        *(python(tools, standards) if standards else ()),
+        *tagged("rules", rules(tools, base)),
+        *(tagged("rust", rust(tools)) if changed.rust else ()),
+        *(tagged("python", python(tools, standards)) if standards else ()),
         *extra(tools, changed),
     ))
+
+
+def started_jobs(changed: Changed) -> FrozenList[str]:
+    return FrozenList(
+        job
+        for job, started in (
+            ("rules", True),
+            ("rust", changed.rust),
+            ("python", changed.python),
+            ("adjusted", changed.vectors),
+            ("engine-size", changed.engine),
+            ("replay", changed.rom),
+            ("faults", changed.rom),
+        )
+        if started
+    )
+
+
+def missing_replay(
+    environment: Mapping[str, str], present: Sequence[str]
+) -> str | None:
+    for name in REPLAY_INPUTS:
+        value = environment.get(name, "")
+        if not value:
+            return f"{name} unset"
+        if value not in present:
+            return f"{name} names no path"
+    return None
+
+
+def not_proved(reason: str) -> str:
+    return f"REPLAY NOT PROVED: {reason}; CI will run replay and faults"
+
+
+def full(
+    tools: Tools, changed: Changed, receipts: PurePath, *, replay: bool
+) -> FrozenList[Check]:
+    cargo = str(tools.rust / "cargo")
+    incremental = FrozenOrderedDict({"CARGO_INCREMENTAL": "1"})
+    outputs = FrozenOrderedDict(
+        (name, str(receipts / f"{name.lower()}.toml"))
+        for name in REPLAY_OUTPUTS
+    )
+    adjusted = Check(
+        "adjusted-vectors",
+        f"ADJUSTED VECTORS FAIL: {ADJUSTED_VECTORS_RUN}",
+        commands(tool_command(tools.python, ADJUSTED_VECTORS_RUN)),
+        Matching(r"^adjusted_vectors_run: |adjusted vector"),
+        job="adjusted",
+        heavy=True,
+    )
+    engine = Check(
+        "engine-size",
+        "ENGINE SIZE FAIL",
+        commands(
+            (cargo, "build", "--locked", "--release", "-p", "app"),
+            (
+                cargo,
+                "run",
+                "--locked",
+                "-q",
+                "-p",
+                TOOLS,
+                "--bin",
+                TOOLS,
+                "--",
+                "engine-size",
+                RELEASE_APP,
+                ENGINE_BASELINE,
+            ),
+        ),
+        "after-errors",
+        job="engine-size",
+        heavy=True,
+    )
+    replaying = Check(
+        "replay",
+        "REPLAY FAIL: replay baseline",
+        commands(
+            (cargo, "build", "--locked", "--profile", "verify", "-p", TOOLS),
+            tool_command(
+                tools.python,
+                "replay",
+                "baseline",
+                str(receipts / "replay.toml"),
+            ),
+        ),
+        "test-failures",
+        environment=incremental | outputs,
+        job="replay",
+        heavy=True,
+    )
+    content = Check(
+        "content-tests",
+        "CONTENT TESTS FAIL",
+        commands((
+            cargo,
+            "test",
+            "--locked",
+            "-p",
+            "data",
+            "-p",
+            "import",
+            "--no-fail-fast",
+        )),
+        "test-failures",
+        environment=incremental,
+        job="replay",
+        heavy=True,
+    )
+    faults = Check(
+        "faults-selectable",
+        f"FAULTS FAIL: {CHECK_MUTANTS} selectable",
+        commands(tool_command(tools.python, CHECK_MUTANTS, "selectable")),
+        Matching(FAULT_FINDING),
+        environment=incremental,
+        job="faults",
+        heavy=True,
+    )
+    return FrozenList(
+        check
+        for check, wanted in (
+            (adjusted, changed.vectors),
+            (engine, changed.engine),
+            (replaying, changed.rom and replay),
+            (content, changed.rom and replay),
+            (faults, changed.rom and replay),
+        )
+        if wanted
+    )
+
+
+def full_extra(
+    planned: Sequence[Check], fulls: Sequence[Check]
+) -> FrozenList[Check]:
+    if any(check.job == "faults" for check in fulls):
+        return FrozenList(check for check in planned if check.name != "faults")
+    return FrozenList(planned)
+
+
+def last_line(log: Sequence[str]) -> str:
+    return next((line.strip() for line in reversed(log) if line.strip()), "")
+
+
+def passed_jobs(
+    ran: Sequence[Ran], started: Sequence[str]
+) -> FrozenOrderedDict[str, JobProof]:
+    found: dict[str, JobProof] = {}
+    for job in started:
+        mine = FrozenList(each for each in ran if each.check.job == job)
+        if mine and all(each.status == 0 for each in mine):
+            found[job] = JobProof(
+                max(each.seconds for each in mine), last_line(mine[-1].log)
+            )
+    return FrozenOrderedDict(found)
+
+
+def proved_lines(jobs: Mapping[str, JobProof]) -> FrozenList[str]:
+    return FrozenList(
+        f"PROVED {job} in {proof.seconds}s" for job, proof in jobs.items()
+    )
+
+
+def proof_line(path: PurePath) -> str:
+    return f"PROOF {path}"
+
+
+def plain_jobs(started: Sequence[str]) -> FrozenList[str]:
+    return FrozenList(job for job in started if job in PLAIN_JOBS)
+
+
+def holds_every(jobs: Sequence[str], wanted: Sequence[str]) -> bool:
+    return all(job in jobs for job in wanted)
+
+
+def key_tools(key: str) -> str:
+    return key.split("-", maxsplit=2)[2]
+
+
+def proof_name(key: str) -> str:
+    return f"{key}.proof.toml"
 
 
 def skipped(changed: Changed) -> FrozenList[str]:
@@ -527,13 +750,13 @@ def skipped(changed: Changed) -> FrozenList[str]:
 
 
 def in_order(found: Sequence[Ran], prereview: Ran) -> FrozenList[Ran]:
-    after_links = (
-        next(
-            index
+    after_links = next(
+        (
+            index + 1
             for index, ran in enumerate(found)
             if ran.check.name == "doc-links"
-        )
-        + 1
+        ),
+        len(found),
     )
     return FrozenList((*found[:after_links], prereview, *found[after_links:]))
 
@@ -575,7 +798,7 @@ def failed(ran: Sequence[Ran]) -> bool:
 
 def reused(record: str) -> str:
     return (
-        f"GATE REUSED: {record.strip()} passed this tree over the same base, "
+        f"GATE REUSED: {record.strip()} proved this tree over the same base, "
         "with the same tools"
     )
 

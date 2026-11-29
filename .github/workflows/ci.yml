@@ -1,12 +1,16 @@
 name: CI
 
 # The only workflow. The changes job prints which path groups a pull request changed since main,
-# by the changes tool's table, and each job runs only when its group changed. Scheduled and
-# dispatched runs start every job. Main pushes run rust, rules and python to refresh the clean
-# build cache, and build replay and faults without the ROM, so a pull request's replay and faults
-# start from main's tip. The land tool fast-forwards main to a pull request head whose run passed;
-# jobs skipped by their condition leave the run's conclusion a success. The nightly run does every
-# job cold. A dispatched run with a target runs only that replay case or verify library test.
+# by the changes tool's table, and each job runs only when its group changed. It also reads the
+# head's local proof, the `local/JOB` success statuses the land tool posts on the head before it
+# opens the pull request, and a covered job doesn't run again here. A main push to a proved head
+# runs nothing; one to an unproved head runs rust, rules and python to refresh the clean build
+# cache, and builds replay and faults without the ROM, so a pull request's replay and faults start
+# from main's tip. The land tool fast-forwards main to a pull request head whose run passed; jobs
+# skipped by their condition leave the run's conclusion a success. Scheduled and dispatched runs
+# ignore proofs and start every job: the nightly run does every job cold, the backstop for a local
+# environment that drifts. A dispatched run with a target runs only that replay case or verify
+# library test.
 #   rules     formatting, the dependency, crate and clean-room rules, the copy and literal checks,
 #             doc links and the README.
 #   rust      clippy and the workspace tests.
@@ -30,6 +34,8 @@ on:
 
 permissions:
   contents: read
+  # The changes job reads the head's local/JOB statuses.
+  statuses: read
   # cargo-save deletes a cache family's older caches on main.
   actions: write
 
@@ -47,6 +53,13 @@ jobs:
       rom: ${{ steps.groups.outputs.rom }}
       adjusted: ${{ steps.groups.outputs.adjusted }}
       engine: ${{ steps.groups.outputs.engine }}
+      proven_rules: ${{ steps.proof.outputs.proven_rules }}
+      proven_rust: ${{ steps.proof.outputs.proven_rust }}
+      proven_python: ${{ steps.proof.outputs.proven_python }}
+      proven_adjusted: ${{ steps.proof.outputs.proven_adjusted }}
+      proven_engine_size: ${{ steps.proof.outputs.proven_engine_size }}
+      proven_replay: ${{ steps.proof.outputs.proven_replay }}
+      proven_faults: ${{ steps.proof.outputs.proven_faults }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -55,10 +68,24 @@ jobs:
       - name: Find the path groups changed since main
         id: groups
         run: uv run --project tools --locked changes ${{ github.event_name == 'pull_request' && 'origin/main' || '' }} >>"$GITHUB_OUTPUT"
+      - name: Find the jobs the head's local proof covers
+        id: proof
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          proven=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/statuses" --paginate \
+            --jq '.[] | select(.state == "success" and (.context | startswith("local/"))) | .context')
+          for job in rules rust python adjusted engine-size replay faults; do
+            grep -qx "local/$job" <<<"$proven" && covered=true || covered=false
+            echo "proven_${job//-/_}=$covered" >>"$GITHUB_OUTPUT"
+          done
+          echo "local proof on ${HEAD_SHA::9}: ${proven//$'\n'/, }" >>"$GITHUB_STEP_SUMMARY"
 
   rules:
     needs: changes
-    if: inputs.target == ''
+    if: inputs.target == '' && needs.changes.outputs.proven_rules != 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -92,7 +119,7 @@ jobs:
 
   rust:
     needs: changes
-    if: inputs.target == '' && (github.event_name == 'push' || needs.changes.outputs.rust == 'true')
+    if: inputs.target == '' && (github.event_name == 'push' || needs.changes.outputs.rust == 'true') && needs.changes.outputs.proven_rust != 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -120,7 +147,7 @@ jobs:
 
   python:
     needs: changes
-    if: inputs.target == '' && (github.event_name == 'push' || needs.changes.outputs.python == 'true')
+    if: inputs.target == '' && (github.event_name == 'push' || needs.changes.outputs.python == 'true') && needs.changes.outputs.proven_python != 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -141,7 +168,7 @@ jobs:
 
   adjusted:
     needs: changes
-    if: inputs.target == '' && github.event_name != 'push' && needs.changes.outputs.adjusted == 'true'
+    if: inputs.target == '' && github.event_name != 'push' && needs.changes.outputs.adjusted == 'true' && needs.changes.outputs.proven_adjusted != 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -157,7 +184,7 @@ jobs:
 
   engine-size:
     needs: changes
-    if: inputs.target == '' && github.event_name != 'push' && needs.changes.outputs.engine == 'true'
+    if: inputs.target == '' && github.event_name != 'push' && needs.changes.outputs.engine == 'true' && needs.changes.outputs.proven_engine_size != 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -178,7 +205,7 @@ jobs:
 
   replay:
     needs: changes
-    if: github.event_name == 'push' || needs.changes.outputs.rom == 'true'
+    if: (github.event_name == 'push' || needs.changes.outputs.rom == 'true') && needs.changes.outputs.proven_replay != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     # Cargo turns incremental compilation off when CI is set, which also changes each workspace
@@ -270,7 +297,7 @@ jobs:
 
   faults:
     needs: changes
-    if: inputs.target == '' && (github.event_name == 'push' || needs.changes.outputs.rom == 'true')
+    if: inputs.target == '' && (github.event_name == 'push' || needs.changes.outputs.rom == 'true') && needs.changes.outputs.proven_faults != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:

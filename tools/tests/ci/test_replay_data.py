@@ -175,3 +175,51 @@ def test_existing_destination_is_refused(tmp_path: Path) -> None:
     files.destination.mkdir(parents=True)
     with pytest.raises(SystemExit, match="already exists"):
         files.fetch(files.packed())
+
+
+def test_an_install_records_its_pin_and_checks_current(tmp_path: Path) -> None:
+    files = layout(tmp_path)
+    asset = files.packed()
+    pins = Pins(PINS.rom, sha256(asset))
+    files.fetch(asset)
+    assert replay_data.check(files.destination, pins) == 0
+    assert [path.name for path in files.leftovers()] == ["replay-data"]
+
+
+def test_a_new_pin_makes_an_install_stale(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    files = layout(tmp_path)
+    files.fetch(files.packed())
+    assert replay_data.check(files.destination, Pins(PINS.rom, "f" * 64)) == 3
+    out = capsys.readouterr().out
+    assert "not the pinned ffffffffffff" in out
+    assert f"replay-data fetch ROM {files.destination}" in out
+
+
+def test_an_unstamped_install_is_stale(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    files = layout(tmp_path)
+    (files.destination / "cache").mkdir(parents=True)
+    assert replay_data.check(files.destination, Pins(PINS.rom, "a" * 64)) == 3
+    assert "is unstamped" in capsys.readouterr().out
+
+
+def test_a_destination_that_appears_during_the_fetch_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = layout(tmp_path)
+    asset = files.packed()
+    original = Path.rename
+
+    def racing(self: Path, target: Path) -> Path:
+        target.mkdir(parents=True, exist_ok=True)
+        _ = (target / "other").write_text("another fetch's install")
+        return original(self, target)
+
+    monkeypatch.setattr(Path, "rename", racing)
+    with pytest.raises(SystemExit, match="already exists"):
+        files.fetch(asset)
+    assert (files.destination / "other").is_file()
+    assert [path.name for path in files.leftovers()] == ["replay-data"]
