@@ -1,7 +1,6 @@
 //! One frame of the flight, in the order that matters, and what it hands the others.
 
 use types::Colour;
-use types::arrival::ArrivalState;
 use types::brightness::Brightness;
 use types::flight::{
     FlightStage, MusicRequest, Scene, State, TypedLetter, WholePlace, whole_pixels,
@@ -95,12 +94,11 @@ fn random_draws(stage: FlightStage) -> RandomDraws {
     }
 }
 
-/// Spec: `FlightEnds`. Once the flight is done, the State the new game begins with.
+/// Spec: `FlightEnds`. The hand-on: what the new game begins with, once the flight is done.
 ///
-/// The flight's next frame of work is the new game's: the arrival begins with the screen's
-/// brightness as the flight left it, and the flight is not played again. While it plays, there
-/// is no new game yet.
+/// It is the screen's brightness as the flight left it (blanked at level 0 when the fade ends
+/// it). While the flight plays it hands on nothing: the new game has not begun.
 #[must_use]
-pub fn new_game(state: &State) -> Option<ArrivalState> {
-    (state.stage == FlightStage::Done).then(|| ArrivalState::new_game(state.brightness))
+pub fn hands_on(state: &State) -> Option<Brightness> {
+    (state.stage == FlightStage::Done).then_some(state.brightness)
 }

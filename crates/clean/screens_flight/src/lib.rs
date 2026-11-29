@@ -10,7 +10,8 @@
 //! [`State`], the scene's content and whether a track waits in audio's queue, and reports what
 //! the renderer, the sprite drawing and the tile writing show that frame, with the draws it
 //! hands the budget of pieces, its random draw and the music requests it hands to audio. Once it
-//! is done, [`new_game`] gives the State the new game begins with.
+//! is done, [`hands_on`] gives what the new game begins with: the screen's brightness as the
+//! flight left it.
 
 mod catalogue;
 mod drawing;
@@ -22,7 +23,7 @@ mod stages;
 
 pub use catalogue::{Behaviour, BehaviourId, catalogue};
 pub use drawing::{Appearance, DRAW_ORDER, DrawnSprite, Landing};
-pub use frame::{FrameReport, RandomDraws, new_game, step};
+pub use frame::{FrameReport, RandomDraws, hands_on, step};
 pub use plane::{PlaneTransform, transform};
 pub use rules::Rules;
 pub use stages::MusicQueue;
