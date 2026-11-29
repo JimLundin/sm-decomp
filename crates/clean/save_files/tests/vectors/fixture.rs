@@ -5,9 +5,9 @@ use save_files::SaveFormat;
 use types::file_select::Slot;
 use types::options::{Language, Settings};
 use types::save_files::{
-    BatteryImage, Cartridge, CheckPair, CompletionMark, ContentFlags, Destination, EncodedRun,
-    ExploredCells, Gear, MARK_BYTES, NO_PLAY_TIME, OpaqueValue, PadButton, PlayerProfile, Progress,
-    RememberedSelection, ReserveMode, RestartPoint, RetainedBytes, RetainedCartridgeData,
+    BatteryImage, Binding, Cartridge, CheckPair, CompletionMark, ContentFlags, Destination,
+    EncodedRun, ExploredCells, Gear, MARK_BYTES, NO_PLAY_TIME, OpaqueValue, PlayerProfile,
+    Progress, RememberedSelection, ReserveMode, RestartPoint, RetainedBytes, RetainedCartridgeData,
     RetainedWords, RunSnapshot, SPARE_WORDS, SelectedWeapon, SlotRecord, StoredArea, Supply,
     UnnamedParts, blank_maps,
 };
@@ -194,8 +194,8 @@ fn profile_of(words: &[u16]) -> PlayerProfile {
     PlayerProfile {
         owned: no_gear(),
         in_use: no_gear(),
-        controls: EnumMap::from_fn(|_| PadButton::Unrecognized(OpaqueValue::Word(0))),
-        directions: EnumMap::from_fn(|_| PadButton::Unrecognized(OpaqueValue::Word(0))),
+        controls: EnumMap::from_fn(|_| Binding::Unrecognized(OpaqueValue::Word(0))),
+        directions: EnumMap::from_fn(|_| Binding::Unrecognized(OpaqueValue::Word(0))),
         settings: settings_of(words[SETTINGS]),
         energy: Supply {
             current: words[ENERGY],

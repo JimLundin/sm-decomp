@@ -14,12 +14,12 @@ use serde::Deserialize;
 use types::file_select::{LoadStep, Slot};
 use types::options::{FileBegins, Language, Settings};
 use types::save_files::{
-    BatteryImage, Cartridge, CheckPair, Destination, EncodedRun, ExploredCells, IMAGE_BYTES,
-    MoveDirection, OpaqueValue, PAYLOAD_WORDS, PadButton, PendingAction, PlayerProfile,
+    BatteryImage, Binding, Cartridge, CheckPair, Destination, EncodedRun, ExploredCells,
+    IMAGE_BYTES, MoveDirection, OpaqueValue, PAYLOAD_WORDS, PendingAction, PlayerProfile,
     RETAINED_BYTES, RememberedSelection, ReserveMode, RetainedBytes, RetainedCartridgeData,
     RunSnapshot, SPARE_WORDS, SaveFilesState, SlotRecord, StoredArea, UnnamedParts, WorkingRun,
 };
-use types::{Area, Checked, StationId};
+use types::{Area, Checked, ControllerButton, StationId};
 
 use fixture::{Fixture, mark_of};
 
@@ -68,7 +68,7 @@ impl RunFields {
     /// The working profile's words the fixture doesn't encode, set as given.
     fn apply_unencoded(&self, profile: &mut PlayerProfile) {
         if let Some(names) = &self.directions {
-            let buttons: Vec<PadButton> = names.iter().map(|name| button_named(name)).collect();
+            let buttons: Vec<Binding> = names.iter().map(|name| button_named(name)).collect();
             profile.directions = EnumMap::from_array(buttons.try_into().unwrap());
         }
         if let Some(name) = &self.reserve_mode {
@@ -274,25 +274,18 @@ fn area_code(name: &str) -> u16 {
     }
 }
 
-fn button_named(name: &str) -> PadButton {
-    match name {
-        "A" => PadButton::A,
-        "B" => PadButton::B,
-        "X" => PadButton::X,
-        "Y" => PadButton::Y,
-        "Select" => PadButton::Select,
-        "L" => PadButton::L,
-        "R" => PadButton::R,
-        "Up" => PadButton::Up,
-        "Down" => PadButton::Down,
-        "Left" => PadButton::Left,
-        "Right" => PadButton::Right,
-        other => panic!("unknown button {other}"),
-    }
+/// The binding to the pad's button of this name, read through the shared button type.
+fn button_named(name: &str) -> Binding {
+    Binding::Button(
+        ControllerButton::from_name(name).unwrap_or_else(|| panic!("unknown button {name}")),
+    )
 }
 
-fn button_name(button: PadButton) -> String {
-    format!("{button:?}")
+fn button_name(binding: Binding) -> String {
+    match binding {
+        Binding::Button(button) => format!("{button:?}"),
+        Binding::Unrecognized(value) => format!("{value:?}"),
+    }
 }
 
 fn reserve_mode_named(name: &str) -> ReserveMode {
