@@ -143,7 +143,7 @@ seed's hard links need the seed and the lanes on one file system, so point `TEMP
 folder in your shell's profile, with the replay data's record cache beside it:
 
 ```sh
-export TEMP=$HOME/scratch SM_CACHE=$HOME/scratch/collab/replay-data/cache
+export TEMP=$HOME/scratch SM_CACHE=$HOME/scratch/collab/replay-data/current/cache
 mkdir -p "$TEMP/collab"
 ```
 
@@ -151,20 +151,24 @@ mkdir -p "$TEMP/collab"
 
 **The replay data** is CI's record cache and native fixtures, one encrypted asset that the
 `replay-data` tool [pins](../tools/src/sm_tools/ci/core/replay_data.py) and decrypts with a key
-made from the ROM. It lives outside `/tmp`, so it survives a reboot; install it again when the pin
-changes:
+made from the ROM. It lives outside `/tmp`, so it survives a reboot. One command installs it and,
+when the pin changes, installs it again:
 
 ```sh
-rm -rf "$TEMP/collab/replay-data"
-uv run --locked --project tools replay-data fetch rom/sm.smc "$TEMP/collab/replay-data"
+uv run --locked --project tools replay-data fetch rom/sm.smc "$TEMP/collab/replay-data/current"
 ```
+
+`current` is a symlink. The fetch writes a new install beside it and then points `current` at the
+new install in one rename, so a lane's replay keeps reading the files it already opened. It keeps
+the install it replaced, for runs still reading it, and deletes the older ones. Fetches into one
+symlink take turns.
 
 Then point the variables of the replay job's witness environment in `ci.yml` at it: `SM_CACHE`
 at its `cache` folder, `SM_AUDIO_NATIVE` and `SM_CONNECTED_SOURCE` at its `native` folder,
 `SM_SEARCH_PACKET` at `native/native-search-inputs-v1`, `SM_TOUCH_PACKET` at
 `native/native-search-order-v1`, and the rest as that list names them. `gate --full` reads them:
-without them, or when `replay-data check "$TEMP/collab/replay-data"` finds the install stale, it
-proves no replay or faults and CI runs those jobs. One install serves every lane.
+without them, or when `replay-data check "$TEMP/collab/replay-data/current"` finds the install
+stale, it proves no replay or faults and CI runs those jobs. One install serves every lane.
 
 **Lanes and disk.** `worktree add` refuses a lane when the free space, less
 `SM_LANE_RESERVE_GB` (20), is under one lane's build, `SM_LANE_BUILD_GB` (20), or when

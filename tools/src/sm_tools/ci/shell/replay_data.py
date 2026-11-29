@@ -1,4 +1,5 @@
 import argparse
+import fcntl
 import hashlib
 import lzma
 import os
@@ -8,6 +9,8 @@ import tarfile
 import tempfile
 from pathlib import Path
 lazy from collections.abc import Mapping, Sequence
+
+from ordered import FrozenList
 
 from sm_tools.ci.core.replay_data import (
     ASSET,
@@ -23,7 +26,6 @@ from sm_tools.ci.core.replay_data import (
     ROM_SHA256,
     SEALED_HELP,
     Pins,
-    already_installed,
     asset_name,
     asset_refusal,
     decrypting,
@@ -110,6 +112,21 @@ def unseal(sealed: Path, rom: Path) -> None:
     run(unsealing(str(sealed), str(rom)), key)
 
 
+def sweep(destination: Path, replaced: Path) -> None:
+    siblings = FrozenList(destination.parent.iterdir())
+    kept = FrozenList((
+        replaced,
+        *(path.resolve() for path in siblings if path.is_symlink()),
+    ))
+    for path in siblings:
+        if (
+            path.name.startswith(f".{destination.name}.")
+            and path.is_dir()
+            and path.resolve() not in kept
+        ):
+            shutil.rmtree(path)
+
+
 def fetch(
     rom: Path,
     destination: Path,
@@ -117,8 +134,6 @@ def fetch(
     sealed: Path | None,
     pins: Pins = PINS,
 ) -> None:
-    if destination.exists():
-        raise SystemExit(already_installed(str(destination)))
     if sealed is not None:
         unseal(sealed, rom)
     env = cipher_env(rom, pins.rom)
@@ -131,27 +146,26 @@ def fetch(
         plain = Path(scratch) / PLAIN
         run(decrypting(str(asset), str(plain)), env)
         destination.parent.mkdir(parents=True, exist_ok=True)
-        staging = Path(
-            tempfile.mkdtemp(
-                prefix=f".{destination.name}.", dir=destination.parent
-            )
-        )
-        try:
-            with tarfile.open(plain, "r:xz") as archive:
-                checked(archive).extractall(staging, filter="data")
-            _ = (staging / INSTALLED).write_text(
-                stamp(pins.asset), encoding="utf-8"
-            )
+        lock = destination.parent / f".{destination.name}.lock"
+        with lock.open("w") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            replaced = destination.resolve()
             try:
-                _ = staging.rename(destination)
-            except OSError as error:
-                if destination.exists():
-                    raise SystemExit(
-                        already_installed(str(destination))
-                    ) from error
-                raise
-        finally:
-            shutil.rmtree(staging, ignore_errors=True)
+                install = Path(
+                    tempfile.mkdtemp(
+                        prefix=f".{destination.name}.", dir=destination.parent
+                    )
+                )
+                with tarfile.open(plain, "r:xz") as archive:
+                    checked(archive).extractall(install, filter="data")
+                _ = (install / INSTALLED).write_text(
+                    stamp(pins.asset), encoding="utf-8"
+                )
+                link = install.with_name(f"{install.name}.link")
+                link.symlink_to(install.name)
+                _ = link.replace(destination)
+            finally:
+                sweep(destination, replaced)
 
 
 def stamped(destination: Path) -> str | None:
