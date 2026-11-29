@@ -18,8 +18,8 @@ barrier; every other role does one step.
    `~/.cleanroom/briefs/` or sent as the agent's prompt.
 3. **Wait** for its report. Start other work only where [What can run at once](../../../docs/cleanroom/PROCESS.md#what-can-run-at-once) allows and within the limit Jim sets for the session.
 4. **Check** the report against the step's done-condition: open the branch and run the cheap
-   checks yourself (scan, doc links, the vector count, the gate line). Done when every claim you
-   relay comes from output you saw.
+   checks yourself (scan, doc links, the vector count, the runners' lines). Done when every
+   claim you relay comes from output you saw.
 5. **Relay** to Jim: what the step found, what you decided, and what comes next. Lead with the
    ladder (the lowest rung's integrated proof and what it still needs) and the indexed cases'
    results, with scoped and whole-movie claims kept separate.
@@ -35,9 +35,9 @@ A brief is the whole of what a fresh session knows. Write it like this:
 - **The done-condition** of the step, and what to report.
 - **What is already ruled**, so the session builds on it.
 - **One step, a time limit and the push as the end** (outside the confined roles). A lane does one step
-  of about 30 minutes: make the change, prove the narrowest test locally, run `gate --full` once
-  on the final tree, push the branch and hand back its head and `PROOF` line. The landing rests
-  on that proof (MODEL §1 decision 39). Each brief states a 30-minute check-in, the
+  of about 30 minutes: make the change, prove the narrowest test locally, run the two runners and
+  prereview once on the final tree, push the branch and hand back its head. The landing reuses
+  the passes those runs record (MODEL §1 decision 39). Each brief states a 30-minute check-in, the
   `SM_LANE_CHECK_IN` default after which `worktree status` marks a quiet lane `SILENT`. At the
   check-in the lane hands back what it has. Most of a longer lane's time goes to waiting on local
   replay tests, 4 to 10 minutes a run.
@@ -98,7 +98,7 @@ From a checkout of the round's branch, with the toolchain's bin directory on `PA
    The import registers a new crate: its scaffold commit adds the crate's rows to `deny.toml` and
    its `[[model]]` entry to `domains.toml`. When the spec has Parameter entries and the domain has
    no rule owners file in `tools/cleanroom/adjusted_rule_owners/`, the import prints a line naming
-   the file and the entries. Commit that file before the gate, with an owner for each rule: the
+   the file and the entries. Commit that file before the checks, with an owner for each rule: the
    owner is a reviewed choice. On `IMPORT CLIPPY FAIL`, commit a mechanical fix yourself, right
    after the import, as `[exact]` naming the lint it answers. Send anything that changes an item's
    logic back to an implementer ([PROCESS](../../../docs/cleanroom/PROCESS.md#a-round), step 7), as
@@ -124,7 +124,7 @@ phrase that matches the lexicon, which rewording clears.
 On every status pass run `uv run --locked --project tools worktree status` and act on each
 `SILENT` row (a lane quiet past its check-in) and each `DIRTY` one (work only its worktree holds:
 uncommitted files or commits origin lacks). Name each agent by its role and branch when you start
-it. Stop a lane's gate with `worktree stop BRANCH`, which finds the gate's pid itself. Send an
+it. Send an
 import's `refusal-brief.md` unedited as the follow-up brief. After each landing run
 `worktree prune`; `worktree add` refuses a lane the disk or the lane count can't hold. A group's
 coordinator (PROCESS, *Roles*) stages its stack; land it as one batch, its lanes in order.
@@ -145,23 +145,22 @@ Land in the background, from the main checkout, with
 `uv run --locked --project tools land NAME LANE... --title TITLE --body-file BODY`, the lanes in
 landing order and the body giving each change's commits, its review, evidence, ratchet deltas and
 its line change for the model, game and the tests apart (`uv run --locked --project tools volume
-origin/main`). It lands on `main` only by fast-forward, onto a head whose local proof CI confirmed:
-CI runs only the jobs the proof lacks (MODEL §1 decision 39).
+origin/main`). It lands on `main` only by fast-forward, onto a head whose recorded passes CI
+confirmed: CI runs only the units without a pass (MODEL §1 decision 39).
 
 1. It picks each lane's commits that `origin/main` lacks onto `land/NAME`, in a worktree at
    `$TEMP/collab/land-NAME`. At a conflict it stops with exit 2. Resolve the conflict there,
    reading every hunk, run `git cherry-pick --continue`, then the same command again. It skips
    a commit that `main` already has, as the same patch, under the same author, date and subject,
    or as a pick that changes nothing.
-2. It runs `uv run --locked --project tools gate --full` there: every CI job the landing starts,
-   replay and faults included. A full gate that already proved the same tree over the same base
-   with the same tools, a lane's included, prints `GATE REUSED` and runs only the review
-   findings. It stops before any push when the gate prints no `PROOF` line, so a batch whose
-   proof fails is found from the gate's output, before CI.
-3. It pushes `land/NAME`, posts a `local/JOB` success status on the head for each job the proof
-   holds, then opens its PR, retrying `gh pr create`, and stops when no PR opens. CI reads the proof
-   and runs only the jobs it lacks. The tool waits for that run, polling through gh and fetch
-   failures until it times out, then fast-forwards `main` to the head.
+2. It runs the lane's checks there, from the pinned standards: the Rust and Python runners,
+   prereview against the landing's base, then both runners with `--verify`. A unit a lane already
+   passed on the same inputs prints `passed (recorded)`. It stops before any push when a command
+   fails, so a batch whose checks fail is found from the runners' lines, before CI.
+3. It pushes `refs/notes/checks` and `land/NAME`, then opens its PR, retrying `gh pr create`, and
+   stops when no PR opens. CI verifies the head against the notes and runs only the units without
+   a pass. The tool waits for that run, polling through gh and fetch failures until it times out,
+   then fast-forwards `main` to the head.
 4. It removes the worktree, local branch and remote branch of each lane and of the landing once
    all their commits are on `main`, by hash or as the same patch. A worktree stays when it has
    uncommitted changes or ignored files other than `target/` and Python caches, and so does a
@@ -170,19 +169,19 @@ CI runs only the jobs the proof lacks (MODEL §1 decision 39).
 
 It exits 0 when landed, 1 when a step fails, 2 at a conflict, 3 when `main` moved (land again
 under a new NAME), 4 when the CI run failed or was cancelled, and 5 when it timed out.
-`--dry-run` picks and gates, then names what a landing would remove, and pushes nothing.
+`--dry-run` picks and checks, then names what a landing would remove, and pushes nothing.
 `--after SHA` stacks a landing on an earlier one whose head is SHA: it builds on SHA and lands
 only once SHA is on `main`.
 
-When a batch's landing fails, at its gate before any push or in its CI run:
+When a batch's landing fails, at its checks before any push or in its CI run:
 
-- Find the failing change from the failing check's finding. The gate's output names it for a job
-  the proof covers, and the CI run's log for a job the proof lacks. When the finding points at no
-  single change, gate a shorter prefix of the lanes with `land --dry-run`. The changes before the
+- Find the failing change from the failing unit's log, which the runner's last line or the CI
+  run names. When the finding points at no single change, check a shorter prefix of the lanes
+  with `land --dry-run`. The changes before the
   failing one are the green prefix; when it is the first, the prefix is empty and nothing lands.
 - Land the prefix's lanes under a new NAME. The old landing branch stays as it was pushed.
 - Send the failing change back to its lane. The changes after it haven't been proved without it:
-  re-batch them onto the landed prefix in a later landing, with its own proof.
+  re-batch them onto the landed prefix in a later landing, with its own checks.
 - A cancelled run names no failing change: re-run it, then the same command again.
 
 The root retires finished clean-room exports, and removes an abandoned lane's worktree and

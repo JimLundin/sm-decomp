@@ -40,24 +40,27 @@ role skill your brief names. For engineering work, follow the task route in AGEN
 
 ## Prove it
 
-- For every commit, run `uv run --locked --project tools gate` until it prints
-  `GATE OK <hash> <branch>`. It runs the commands of CI's rules job, and of its rust job
-  (clippy, `cargo nextest run --workspace`) and python job (the standards' Python commit tier,
-  `run-tests`) when the changes tool finds their group changed since `SM_GATE_BASE` (origin/main
-  unless set; a stacked branch sets its base). It adds prereview, and the planted faults' manifest
-  validation, the rule owners and the changed domains' adjusted vectors when the branch changes
-  their subject. When the branch changes the crates the faults patch or their manifest, it builds
-  the whole selectable fault set (`check-mutants build`) and names each fault that doesn't
-  compile. It runs `cargo deny` where cargo-deny is installed, and the Python tier from
-  `STANDARDS`, by default a checkout at the commit `tools/pyproject.toml` pins, fetched once under
-  `$TEMP/sm-standards`. A failing check names its finding. When a gate on this machine already
-  passed the same tree over the same base with the same tools, it prints `GATE REUSED` naming
-  that pass and runs only the review findings; `SM_GATE_FRESH=1` runs it anyway.
-- Before the handoff, run `uv run --locked --project tools gate --full` once on the final tree,
-  after the last rebase, and hand off the head and the `PROOF` line it prints. It runs the rest
-  of CI's jobs, replay and faults with the witness environment of
-  [BUILDING](../../../docs/BUILDING.md), and the landing reuses its proof when the tree is the
-  same. While iterating, run the narrow checks instead (MODEL §1 decision 39).
+- Prove the final tree, after the last rebase, with the standards' runners and prereview, from
+  the top of your worktree:
+
+  ```sh
+  "$STANDARDS/rust/check.sh" step --checks=format,lint,test .
+  "$STANDARDS/python/check.sh" step tools
+  uv run --locked --project tools prereview origin/main
+  ```
+
+  `$STANDARDS` is the standards checkout at the commit `tools/pyproject.toml` pins, which
+  `worktree add` fetches and names. The Rust runner runs the format, lint and test units of each
+  package, then the suites of `checks.toml`: the dependency, crate, clean-room, copy, literal,
+  doc-link and README checks, the planted faults' manifest, the adjusted vectors, the engine's
+  size, replay, the content tests and the faults. The Python runner holds the tools to the Python
+  standard and runs their tests. Each unit prints one line, and a failing one names its log. Each
+  pass is a note on `refs/notes/checks` that the runner pushes to origin, so a unit whose inputs
+  haven't changed prints `passed (recorded)`, and the landing and CI reuse the pass. The ROM
+  suites read the replay data through `replay-data run` ([BUILDING](../../../docs/BUILDING.md)).
+  A stacked branch runs prereview against the branch it builds on.
+- While iterating, run the narrow checks instead (MODEL §1 decision 39): `--affected` names the
+  packages and suites without a pass, and `--suite=NAME` runs one suite.
 - Tests: `cargo test -p <crate>... [-- <libtest args>]` runs the named crates' tests. The replay
   tests execute recorded cases, so build them optimised with `CARGO_PROFILE_TEST_OPT_LEVEL=3`.
 - Behaviour: run the affected indexed cases, then the complete required replay baseline as
@@ -82,15 +85,13 @@ under the commit rules above.
 
 ## Guardrails and traps
 
-- The root alone updates `main` and publishes `land/*` branches and their `local/*` statuses. Its
+- The root alone updates `main` and publishes `land/*` branches. Its
   landing removes a lane's worktree and branches once all its commits are on `main`. Never run `git
   stash` or change the shared git config.
-- Kill only processes you started, by PID. Your gate's PID is in the file
-  `git rev-parse --git-path gate.pid` names; stopping it that way stops its checks too. Delete
-  your own build outputs.
+- Kill only processes you started, by PID. Delete your own build outputs.
 - The root alone uploads to ci-data and posts to issues.
 - `gh` can hang: wrap a short `gh` query in `timeout 120`.
-- Don't block on long work. Run builds, the gate, replays and `gh run watch` in the background
+- Don't block on long work. Run builds, the runners, replays and `gh run watch` in the background
   (the shell tool's background mode): the harness notifies you when the command exits. For "wait
   until X", run one background `until <check>; do sleep 30; done` covering success and failure
   (and a log line, a finished run or an exited PID). Never `sleep` in the foreground or poll in a
@@ -112,14 +113,14 @@ under the commit rules above.
   freshness by each worktree's source times, so one lane can run what the other built.
 - Never judge liveness by file age or wipe a shared scratch folder.
 - GitHub Free runs 20 jobs at once across all repositories. Push a head once and let its CI finish
-  unless you are fixing its failure: a new commit cancels the running gate.
+  unless you are fixing its failure: a new commit cancels the running checks.
 
 ## Report and hand off
 
 Send the root a report per batch of about 5 commits. Lead with the result in one sentence, then:
 
 ```
-Branch <branch>, based on <base hash>. GATE OK <tip hash>.
+Branch <branch>, based on <base hash>. Checked <tip hash>.
 <hash> <title>        (one line per commit, oldest first, from git log)
 ```
 

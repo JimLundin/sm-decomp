@@ -770,7 +770,7 @@ impl Import {
         Ok(())
     }
 
-    /// Names the rule owners file the gate needs and the branch lacks, with the spec's
+    /// Names the rule owners file the adjusted vectors' checks need and the branch lacks, with the spec's
     /// Parameter entries it must cover: the owner of each rule is a reviewed choice.
     fn owners(&self, out: &mut String) -> Result<(), String> {
         let path = format!("{OWNERS}/{}.toml", self.domain);
