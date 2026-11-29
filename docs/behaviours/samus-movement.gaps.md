@@ -117,3 +117,17 @@ fault loses that field. The next model must clear only when ordinary vertical te
     reason today, a cell outside the room by its coordinates, which world-blocks may count into
     the next row. The integrator checks that no cached frame that held now refuses, by any of the
     three, and names any that does.
+
+## Her body after the new game's creation (filed by the integrator, #1062 gate 14)
+
+40. **Her body is read through the Ceres arrival with her pose's size, where the spec says 0 by
+    0.** The body-size row says that after the new game's start her body stays 0 px by 0 px
+    through every recorded cut of any-ceres-arrival, :3 to :4996, until a frame's start gives
+    her pose's. In the played run any-ceres-arrival/0-4996, game hands `radius(pose)` at the
+    start of each stepped frame, and the model reads it on 2,908 cuts: 325-473, 635-755,
+    917-1099, 1262-1364, 1526-1620, 1847-3457, 3624-3720, 3883-3983, 4147-4316, 4478-4590 and
+    4757-4921. The cuts between are the pad's hold (her first 132 frames) and the door passages.
+    She runs, spins, jumps and leaps on those cuts, and every compared field holds with her
+    pose's body (held 4996 of 4996), which a 0 by 0 body would put through the floor. So the
+    record's field the decode read as 0 by 0 is not the body her moves meet. The observer
+    checks which writer gives her body after a creation and corrects the row.

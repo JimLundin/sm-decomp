@@ -235,10 +235,7 @@ impl State {
             &guard,
         )
         .map_err(|_| Fault::Movement)?
-        .map_err(|unmoved| match unmoved {
-            samus_movement::Unmoved::Refused(_) => Fault::Family,
-            samus_movement::Unmoved::UnknownPose(_) => Fault::Movement,
-        })?;
+        .map_err(|refused| unmoved(&refused))?;
         if let (Some(owner), Some(premises)) = (&mut self.early_map, map) {
             owner.play(outcome.position_after_moves, premises)?;
         }
@@ -303,6 +300,14 @@ fn drawn(figure: Figure, content: &AppearanceContent) -> Result<(), Fault> {
         return Err(Fault::Figure);
     }
     Ok(())
+}
+
+/// connected's fault for the model's: any refusal is a cell outside the family's terrain.
+const fn unmoved<R>(unmoved: &samus_movement::Unmoved<R>) -> Fault {
+    match unmoved {
+        samus_movement::Unmoved::Refused(_) => Fault::Family,
+        samus_movement::Unmoved::UnknownPose(_) => Fault::Movement,
+    }
 }
 
 #[cfg(test)]
