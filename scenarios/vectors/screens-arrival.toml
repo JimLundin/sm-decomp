@@ -16,7 +16,8 @@
 #   stand (world-doors' palette) are inputs' colours (all 0000 where inputs has none). There is
 #   no arrival State before it.
 # - inputs (optional; absent means the preparation is not done): start_ready, bool; arrival_x, her x
-#   across the start room, 16-bit px in hex; suit, her suit's sixteen colours, in order;
+#   across the start room, 16-bit px in hex, read where no start is given (begins vectors give
+#   the start's x); suit, her suit's sixteen colours, in order;
 #   colours, the screen's goal colours, given as default = { goal } for every colour not listed
 #   and at = [{ index, goal }] for the listed ones; pause_begins (optional, absent false), bool,
 #   the loader begins the room's music pause this frame; own (optional), the start's own sixteen
@@ -29,7 +30,7 @@
 #   map_shown, bool; play_begins, bool; status_bar_up (absent false), bool, the status bar goes
 #   up this frame;
 #   colours (only where inputs has colours): now = [{ index, now }] for the listed colours and
-#   others = "goal" or "kept", what every colour not listed shows now; goal = "kept", the goal
+#   others = "goal", every colour not listed shows its goal now; goal = "kept", the goal
 #   colours as they were; goal_at = [{ index, goal }], the listed goal colours now, every goal
 #   colour not listed kept;
 #   start (begins only), the new game's start: place = [x, y], her place; prior = [x, y], her
