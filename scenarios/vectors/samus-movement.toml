@@ -191,6 +191,21 @@
 #   Placement or Look; direction is Down, Left, Right or Up. accepted is signed P.S and
 #   excludes the independent subpixel snapping done by collision. No room content is needed.
 #   These check lifetime/selection only; full [[vector]] cases check collision arithmetic.
+# - [[created]]: a newly created Samus (spec §1.5, `NewlyCreated`), a creation rather than a
+#   frame: id; source ("<row>:<cut>" for the record whose State the creation leaves, or
+#   "constructed"); entries; creation = { position, pose }: the place the creator hands in,
+#   [x, y] as before.position, and the pose she is made in, standing still facing left, right or
+#   the screen: { body = "Upright", action = "Still", facing = "Left", "Right" or "Screen" },
+#   without radius (her body is content, and no move reads it here). after: her whole State as
+#   she is made, every part compared: position and pose as creation gives them; speed_x, dash,
+#   speed_y, bounces, dashing, falling, jump_held and landed_or_ended as before gives them;
+#   motion as before.motion ("Follows", "CarriesOn" or "Skids"); seated, whether she is seated
+#   on a slope (spec `SlopesCarry`), true or false; last_draw_held, the previous draw's jump
+#   button held, as [[jump_history]] gives it; knockback as before.knockback, every part given;
+#   getaway, the flyby shove (spec §13): "Idle", "Pending" or "Travelling"; release_speed, a
+#   P.S quantity or "none" (spec `GetawayTravels`); choices = { latest, before }: her latest
+#   pose choice, a pose as creation gives one, and the one before it, a pose or "none" (spec
+#   §1.2, a spin carried on); travelled as after.travelled, all four given.
 
 # Constructed vectors: cases no record reaches, and the Exact variant.
 
@@ -8109,3 +8124,35 @@ turns = [
     { turn = "Release", choice = "Falling", command = "EndDash", visible_pose = "Falling", recorded_choice = "Falling", prior = "Falling", older = "Falling", heading = "None", down_speed = "0000.0000", down_travel = "+0000.0000" },
     { turn = "Ordinary", visible_pose = "Falling", recorded_choice = "Falling", prior = "Falling", older = "Falling", heading = "None", down_travel = "+0000.0000", release_speed = "0000.0000" },
 ]
+
+# A newly created Samus (spec §1.5, `NewlyCreated`).
+# N-intro: the intro's lend creates her on its first frame (any-intro-0568, cut 0 to 1), at
+# (0, 0) with zero fractions, standing still facing the screen (samus-intro-entry's
+# R-opening-setup). The record at cut 1 holds the State below.
+# N-ceres: the new game's start creates her (any-ceres-arrival, cut 2 to 3) at the start's place
+# (0080, 0048), standing still facing the screen. The record at cut 2 holds the intro's last
+# State: running left at 2.C000, seated on a slope, the knockback's side Right, two different
+# earlier poses. At cut 3 none of it is left.
+# C-new-left: constructed, worked by hand from the entry: made standing still facing left at a
+# place with subpixel parts; the place is kept whole.
+
+[[created]]
+id = "N-intro"
+source = "any-intro-0568:1"
+entries = ["NewlyCreated"]
+creation = { position = ["0000.0000", "0000.0000"], pose = { body = "Upright", action = "Still", facing = "Screen" } }
+after = { position = ["0000.0000", "0000.0000"], pose = { body = "Upright", action = "Still", facing = "Screen" }, speed_x = "+0000.0000", dash = "0000.0000", speed_y = "+0000.0000", bounces = 0, dashing = false, falling = false, motion = "Follows", seated = false, jump_held = 0, landed_or_ended = false, last_draw_held = false, knockback = { time = 0, side = "Left", push = "None" }, getaway = "Idle", release_speed = "none", choices = { latest = { body = "Upright", action = "Still", facing = "Screen" }, before = "none" }, travelled = { left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000" } }
+
+[[created]]
+id = "N-ceres"
+source = "any-ceres-arrival:3"
+entries = ["NewlyCreated"]
+creation = { position = ["0080.0000", "0048.0000"], pose = { body = "Upright", action = "Still", facing = "Screen" } }
+after = { position = ["0080.0000", "0048.0000"], pose = { body = "Upright", action = "Still", facing = "Screen" }, speed_x = "+0000.0000", dash = "0000.0000", speed_y = "+0000.0000", bounces = 0, dashing = false, falling = false, motion = "Follows", seated = false, jump_held = 0, landed_or_ended = false, last_draw_held = false, knockback = { time = 0, side = "Left", push = "None" }, getaway = "Idle", release_speed = "none", choices = { latest = { body = "Upright", action = "Still", facing = "Screen" }, before = "none" }, travelled = { left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000" } }
+
+[[created]]
+id = "C-new-left"
+source = "constructed"
+entries = ["NewlyCreated"]
+creation = { position = ["0123.4000", "0088.FFFF"], pose = { body = "Upright", action = "Still", facing = "Left" } }
+after = { position = ["0123.4000", "0088.FFFF"], pose = { body = "Upright", action = "Still", facing = "Left" }, speed_x = "+0000.0000", dash = "0000.0000", speed_y = "+0000.0000", bounces = 0, dashing = false, falling = false, motion = "Follows", seated = false, jump_held = 0, landed_or_ended = false, last_draw_held = false, knockback = { time = 0, side = "Left", push = "None" }, getaway = "Idle", release_speed = "none", choices = { latest = { body = "Upright", action = "Still", facing = "Left" }, before = "none" }, travelled = { left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000" } }
