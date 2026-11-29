@@ -11,6 +11,7 @@ from ordered import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.proof import from_toml
 from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
+from sm_tools.lane.core.gate import REPLAY_INPUTS
 from sm_tools.lane.shell.gate import run
 from sm_tools.shell.process import git_out
 
@@ -143,6 +144,8 @@ class Gate:
         with self.monkeypatch.context() as patched:
             patched.setenv("PATH", str(self.bin), prepend=os.pathsep)
             patched.setattr(sys, "executable", str(self.bin / "python"))
+            for name in REPLAY_INPUTS:
+                patched.delenv(name, raising=False)
             for name, value in (settings | dict(environment or {})).items():
                 patched.setenv(name, value)
             patched.chdir(self.repo)
