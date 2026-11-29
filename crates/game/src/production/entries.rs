@@ -6,53 +6,6 @@ use super::{
 };
 use crate::state::owned::OwnedState;
 use canonical::model::Model;
-use core::num::Wrapping;
-use types::Parts;
-
-/// Complete passage state, including the scene the passage retains and moves.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PassageState {
-    /// Play or the complete retained passage phase.
-    pub doors: world_doors::Doors,
-    /// Carried player/view positions and all current and target colours.
-    pub scene: world_doors::Scene,
-}
-
-/// One independently admitted block entry.
-#[derive(Clone, Copy)]
-pub enum BlocksInput<'a> {
-    /// The room's screens at its start and its exact ordered placements, from imported room
-    /// content.
-    StartRoom {
-        /// Its screens: a table, or a preset room's own.
-        screens: &'a world_blocks::ScreensAtStart,
-        /// Its placements, in the room's order.
-        placements: &'a [world_blocks::Placement],
-    },
-    /// Actual ordered collision requests and the selected run permission.
-    Frame {
-        /// Requests from the selected producer or admitted causal source.
-        requests: &'a [world_blocks::Request],
-        /// Actual movement modes for this frame.
-        moving: types::Set<types::Motion>,
-        /// Whether this frame runs the scripts.
-        run: world_blocks::Run,
-        /// The camera as it left the frame before; its view is the one the run draws against.
-        camera: &'a world_camera::Camera,
-        /// What the frame's other parts queue before the run and take at their places in it,
-        /// from their producers.
-        others: &'a world_blocks::OtherParts,
-    },
-}
-
-/// Complete block publications; state remains the clean model's value.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum BlocksOutputs {
-    /// Every admitted placement was applied successfully.
-    RoomStarted,
-    /// Every ordered answer, tile/screen write, drawn line and sound request from the clean step.
-    Frame(world_blocks::Report),
-}
 
 pub(super) fn admit(
     seed: ProductionSeed,
@@ -139,11 +92,6 @@ fn admit_standalone(
             super::audio::validate(&state, content)?;
             OwnedState::Audio(Model(state))
         }
-        (
-            ProductionSeed::Blocks(state),
-            ProductionContent::Blocks(_),
-            ProductionRules::Blocks(_),
-        ) => OwnedState::Blocks(state),
         (ProductionSeed::Camera(state), ProductionContent::Camera, ProductionRules::Camera(_)) => {
             OwnedState::Camera(Model(state))
         }
@@ -157,9 +105,6 @@ fn admit_standalone(
             ProductionContent::Progress,
             ProductionRules::Progress(_),
         ) => OwnedState::Progress(state),
-        (ProductionSeed::Doors(state), ProductionContent::Doors, ProductionRules::Doors(_)) => {
-            OwnedState::Doors(state)
-        }
         _ => return Err(AdmissionFault::WrongScope),
     })
 }
@@ -261,13 +206,6 @@ fn advance(
         ) => ProductionOutputs::WeaponsContactDrawing(Box::new(
             super::weapons::advance_with_drawing(&mut state.0, shot, content, *rules, drawing)?,
         )),
-
-        (
-            OwnedState::Blocks(state),
-            ProductionContent::Blocks(content),
-            ProductionRules::Blocks(rules),
-            AdvanceInput::Blocks(input),
-        ) => ProductionOutputs::Blocks(advance_blocks(state, content, rules, input)?),
         (
             OwnedState::Camera(state),
             ProductionContent::Camera,
@@ -296,17 +234,6 @@ fn advance(
             ProductionOutputs::Progress
         }
         (
-            OwnedState::Doors(state),
-            ProductionContent::Doors,
-            ProductionRules::Doors(rules),
-            AdvanceInput::Doors(inputs),
-        ) => {
-            let output = state.doors.step(state.scene, inputs, rules);
-            state.doors = output.doors;
-            state.scene = output.scene;
-            ProductionOutputs::Doors(Box::new(output))
-        }
-        (
             OwnedState::Audio(state),
             ProductionContent::Audio(content),
             ProductionRules::Audio,
@@ -317,60 +244,4 @@ fn advance(
         }
         _ => return Err(ProductionFault::WrongScope),
     })
-}
-
-fn advance_blocks(
-    state: &mut world_blocks::State,
-    content: &world_blocks::RoomContent,
-    rules: &world_blocks::Rules,
-    input: BlocksInput<'_>,
-) -> Result<BlocksOutputs, ProductionFault> {
-    Ok(match input {
-        BlocksInput::StartRoom {
-            screens,
-            placements,
-        } => {
-            state
-                .start_room(screens, placements)
-                .map_err(ProductionFault::Blocks)?;
-            BlocksOutputs::RoomStarted
-        }
-        BlocksInput::Frame {
-            requests,
-            moving,
-            run,
-            camera,
-            others,
-        } => BlocksOutputs::Frame(
-            state
-                .step(
-                    rules,
-                    content,
-                    world_blocks::Frame {
-                        requests,
-                        moving,
-                        run,
-                        view: view(camera)?,
-                        others,
-                    },
-                )
-                .map_err(ProductionFault::Blocks)?,
-        ),
-    })
-}
-
-/// The blocks' view: the camera's top-left in whole pixels. The spec's views are 0 or more, so a
-/// camera left of or above the room has none.
-fn view(camera: &world_camera::Camera) -> Result<world_blocks::View, ProductionFault> {
-    let pixel = |at: types::Fixed| {
-        let Wrapping(pixel) = at.pixel();
-        (pixel.cast_signed() >= 0)
-            .then_some(pixel)
-            .ok_or(ProductionFault::Unsupported(Unsupported::BlocksView))
-    };
-    let at = camera.position();
-    Ok(world_blocks::View(types::Pair {
-        x: pixel(at.x)?,
-        y: pixel(at.y)?,
-    }))
 }

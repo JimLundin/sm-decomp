@@ -72,7 +72,7 @@ have no producer in the played loop. No cached row's touch leads into another ar
 
 `Doors` (with `Passage` and `Door`) derives no serde, and the crate's manifest lists serde only
 as a dev-dependency, so the engine can't hold it as `canonical::model::Model` (MODEL decision
-29). Until it does, saving a doors entry answers `SaveFault::Unsupported(Scope::Doors)`. The
+29), and the played owner that steps them has no checkpoint codec until it does. The
 model asks for serde as a normal dependency: the manifest change is an engineer lane's, and the
 derives on the State are the next implementer round's.
 
