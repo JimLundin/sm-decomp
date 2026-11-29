@@ -28,7 +28,7 @@ impl Cannon {
         actor: &rooms::Actor,
         pad: rooms::DemoPad,
         shoot: Binding,
-        mode: w1::UpdateMode,
+        mode: types::weapons::UpdateMode,
         content: &missiles::Content,
     ) -> Result<(w1::UpdateInput, bool), Fault> {
         let body = &actor.samus.movement.0;

@@ -32,6 +32,7 @@ mod catalogue;
 mod domain;
 pub use catalogue::*;
 pub use domain::*;
+use types::weapons::UpdateMode;
 
 const BYTE_BITS: u32 = 8;
 const PIXEL_BITS: u32 = 16;

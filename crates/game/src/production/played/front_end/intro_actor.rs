@@ -153,11 +153,11 @@ impl Battle {
                     held: playback::buttons(pad.current.held),
                     pressed: playback::buttons(pad.current.pressed),
                 },
-                weapons_projectiles::UpdateMode::CannonAndShots,
+                types::weapons::UpdateMode::CannonAndShots,
             ),
             (playback::Authority::BattleLocked, None) => (
                 rooms::DemoPad::default(),
-                weapons_projectiles::UpdateMode::ShotsOnly,
+                types::weapons::UpdateMode::ShotsOnly,
             ),
             _ => return Err(Fault::IntroControls),
         };

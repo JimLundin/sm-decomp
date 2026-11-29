@@ -89,7 +89,7 @@ fn state(x: u16, radius: u8) -> beam::State {
 
 fn input() -> beam::UpdateInput {
     beam::UpdateInput {
-        mode: beam::UpdateMode::ShotsOnly,
+        mode: types::weapons::UpdateMode::ShotsOnly,
         time_stopped: false,
         cannon: beam::CannonInput {
             shoot: false,
@@ -392,7 +392,7 @@ fn room_mismatch_and_outside_muzzle_cannot_create_shots_or_requests() {
     );
     assert_eq!(production.save().unwrap(), saved);
     input.room.0.x = 1;
-    input.mode = beam::UpdateMode::CannonAndShots;
+    input.mode = types::weapons::UpdateMode::CannonAndShots;
     input.cannon.shoot = true;
     input.cannon.muzzle.aim = beam::MuzzleAim::Aimed(beam::Heading::Right);
     input.cannon.centre.0.x = 255;

@@ -128,7 +128,7 @@ pub(super) fn ordinary_input(
         })
     };
     let update = beam::UpdateInput {
-        mode: beam::UpdateMode::CannonAndShots,
+        mode: types::weapons::UpdateMode::CannonAndShots,
         time_stopped: word(wram, 0x0a78)? != 0,
         cannon: beam::CannonInput {
             shoot: word(wram, 0x008b)? & binding != 0,

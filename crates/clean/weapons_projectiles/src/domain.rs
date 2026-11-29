@@ -3,6 +3,7 @@ use core::num;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use types::weapons::UpdateMode;
 
 /// Spec: MissileExhaust. Number of stable exhaust positions.
 pub const EXHAUST_POSITIONS: usize = 18;
@@ -363,14 +364,6 @@ impl Inheritance {
             camera_vertical_fraction: PixelFraction(0),
         }
     }
-}
-/// Spec: ShotSpacing. Cannon inactivity does not freeze existing shots.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UpdateMode {
-    /// Update cannon before shots.
-    CannonAndShots,
-    /// Leave cannon unchanged and update existing shots.
-    ShotsOnly,
 }
 /// Spec: HoldingShoot, CannonOrigin. Neighbour-supplied firing eligibility and muzzle inputs.
 #[expect(
