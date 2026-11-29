@@ -27,6 +27,9 @@ const SPAWNER: [u16; 3] = [0xce39, 0xce3f, 0xce47];
 const BACKDROP_FIRST: u16 = 0x93d1;
 const BACKDROP_SECOND: u16 = 0x8fe7;
 
+/// The OAM low table's bytes: 128 entries of four.
+const OAM_LOW_TABLE: usize = 512;
+
 const LARGE: u16 = 1;
 const BURST: u16 = 2;
 const SMALL: u16 = 3;
@@ -100,7 +103,27 @@ pub(in crate::replay) fn expected(
         quantity("dark", dark),
         words("colour-requests", requests),
         draws(drawn),
+        picture(low_table(prior)? != low_table(now)?),
     ])
+}
+
+/// Whether the cut published its picture, the record's one fact for both production words.
+fn picture(published: bool) -> Observation {
+    picture_of(published, published)
+}
+
+/// Whether the cut's report published its draws, and whether the engine handed over the plane
+/// with them.
+fn picture_of(draws: bool, plane: bool) -> Observation {
+    words("picture", [u16::from(draws), u16::from(plane)])
+}
+
+/// The record's OAM low table, which changes exactly on a cut that publishes its picture.
+fn low_table(record: &FrameRecord) -> Result<&[u8], Outcome> {
+    record
+        .oam
+        .get(..OAM_LOW_TABLE)
+        .ok_or_else(|| data_failure(Some(record.index), "station OAM low table"))
 }
 
 const fn group_id(group: BurstGroup) -> u16 {
@@ -184,10 +207,16 @@ pub(in crate::replay) fn actual(
             u16::from(draw.origin.row),
         ]);
     }
+    let draws_published = matches!(
+        output.map(|output| &output.picture),
+        Some(PublishedPicture::Draws(_))
+    );
+    let plane_handed_over = output.is_some_and(|output| output.plane.is_some());
     Ok(vec![
         quantity("stage", stage),
         quantity("dark", dark),
         words("colour-requests", requests),
         draws(drawn),
+        picture_of(draws_published, plane_handed_over),
     ])
 }
