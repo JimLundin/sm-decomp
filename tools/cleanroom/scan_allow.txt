@@ -283,3 +283,14 @@ y button             # the Y button
 l button             # the L shoulder button
 r button             # the R shoulder button
 standing facing      # which way she faces while she stands, as in facing left or right
+
+# Ordinary words inside identifiers (root ruling on the clean crates' hits, 2026-11-29).
+non zero             # Rust's own NonZero integer types
+top left             # a screen or box corner, as geometry names it
+left edge            # the left-hand edge of the view, a room or a box
+move up              # motion towards the top of the screen
+run left             # the player's run, heading left
+door facing left     # a door that faces left, as a player sees it
+door facing right    # a door that faces right, as a player sees it
+wait frame           # a frame spent waiting
+draw timer           # a countdown to the next draw
