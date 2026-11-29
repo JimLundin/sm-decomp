@@ -357,6 +357,20 @@ is its sub-issues, and Bug for a defect. An issue awaiting scope or priority has
   holds, with `gh issue close N --comment EVIDENCE`. Close superseded work as not planned with a
   link to its replacement: `gh issue close N --reason "not planned" --comment "Replaced by #M"`.
 
+The [sm-decomp board](https://github.com/users/JimLundin/projects/1) shows each issue's Status.
+GitHub adds every new issue as Backlog, moves it to In review when a PR links it, and to Done
+when it closes. At each other state change, the agent sets the Status: Ready once the issue has
+a type and no open blocker, Blocked when a blocked-by link opens, In progress when it is
+assigned. With the issue number in `N` and the option's ID in `STATUS` (Ready `72e8f45b`,
+Blocked `63989969`, In progress `c447b4f3`):
+
+```sh
+item=$(gh project item-list 1 --owner JimLundin --format json --limit 500 \
+  -q ".items[] | select(.content.number == $N) | .id")
+gh project item-edit --project-id PVT_kwHOBXamYs4BtuOi --id "$item" \
+  --field-id PVTSSF_lAHOBXamYs4BtuOizhr2SXA --single-select-option-id "$STATUS"
+```
+
 Update the body at ownership, scope or state changes rather than posting each tool action.
 
 Keep the milestone's actual played-frame and stream figures visible: the fraction of closed
