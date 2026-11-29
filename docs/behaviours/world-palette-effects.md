@@ -49,33 +49,44 @@ red in bits 0 to 4, green in 5 to 9 and blue in 10 to 14. Colours in the palette
 
 ## What an effect imports
 
-A `ColourEffect` is checked by the importer before play:
+A `ColourEffect` is the content of one effect:
 
 | Field | Units and domain type |
 | --- | --- |
 | first colour | the palette number its samples start at, 0..255 |
-| samples | a nonempty list of `ColourSample`, in the order they show |
+| samples | a list of `ColourSample`, in the order they show |
 | end | `EffectEnd`: `Ends` (the effect stops after its last sample) or `StartsOver` (the first sample follows the last) |
 
-A `ColourSample` has a duration, 1..65535 finished frames, and a nonempty list of colours. They
-are written to consecutive colours from the effect's first colour, so the importer checks
-that the first colour plus the number of colours is at most 256. Samples of one effect may hold
+A `ColourSample` has a duration, 1..65535 finished frames, and a list of colours. They are
+written to consecutive colours from the effect's first colour. Samples of one effect may hold
 different numbers of colours.
+
+Every effect meets these bounds, so content that breaks one is never played:
+
+- it has at least one sample, and at most 65535;
+- each sample has at least one colour;
+- for each sample, the first colour plus its number of colours is at most 256, so every colour
+  it writes is one of the screen's 256.
+
+The importer supplies only effects within these bounds, and the model may hold content in a
+form that can't break them.
 
 ## Memory and boundary
 
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
-| places | `places` running effects at most (reference 8), each place free or holding one running effect; place 1 advances first | EffectStarts, SampleShows, AfterTheLastSample |
+| places | exactly `places` places (reference 8), each free or running one effect; place 1 advances first | EffectStarts, SampleShows, AfterTheLastSample |
 | a running effect's effect | `ColourEffectRef` | SampleShows, AfterTheLastSample |
-| a running effect's samples shown | 0 up to its number of samples: how many samples it has shown since it started or last started over | SampleShows, AfterTheLastSample |
-| a running effect's frames held | 0..65534 finished frames the sample it last showed still holds before the next is due | SampleShows |
+| a running effect's samples shown | a 16-bit count, 0 up to its number of samples: how many samples it has shown since it started or last started over. It also names the next sample: with `n` shown, sample `n + 1` shows next, or the effect ends or starts over once `n` is its number of samples | SampleShows, AfterTheLastSample |
+| a running effect's frames left | a 16-bit count, 0..65534 finished frames: it counts down, one each finished frame, from the duration of the sample it last showed minus 1; at 0 the next sample, or the effect's end, is due on the next finished frame | SampleShows |
 
-The places are complete State. Set and read all of them, carry them and restore them into fresh
-State. A valid State holds, in every running place: an effect the content holds; samples shown
-at most that effect's number of samples; frames held 0 when samples shown is 0 (it was started
-and has not had a finished frame yet), and otherwise below the duration of the sample it last
-showed. `RefusedInput` says what happens to any other State.
+The places are complete State, and a State has one spelling: its `places` places, in order, each
+free or running. Set and read all of them, carry them and restore them into fresh State. A valid
+State holds exactly `places` places, and in every running place: an effect the content holds;
+samples shown at most that effect's number of samples; frames left 0 when samples shown is 0 (it
+was started and has not had a finished frame yet), and otherwise below the duration of the sample
+it last showed. The game has exactly `places` places, so a State with more places or fewer is
+not valid. `RefusedInput` says what happens to any other State.
 
 What a frame publishes is the 256 colours with its writes applied. It is output, not this
 domain's State: colours no effect writes this frame keep the value the frame found.
@@ -89,9 +100,9 @@ domain's State: colours no effect writes this frame keep the value the frame fou
 - params: `places`, from 1 through 255, reference 8.
 - switch: **Parameter**, `places`.
 - A start of effect `e`, some place free → `e` runs in the free place that advances first, with
-  0 samples shown and 0 frames held. The frame's advance, if it has one, then shows its first
+  0 samples shown and 0 frames left. The frame's advance, if it has one, then shows its first
   sample [R-stop-and-start, R-second-place, R-free-place-reused, C-first-free,
-  C-same-effect-twice, C-start-without-frame].
+  C-first-of-two-free, C-same-effect-twice, C-start-without-frame].
 - A start, every one of the `places` places running → the request is dropped; the places are
   unchanged [C-full-drops, C-adjusted-places, C-ending-still-full].
 - A stop → every place is free. Colours the stopped effects wrote stay as they are
@@ -108,11 +119,11 @@ domain's State: colours no effect writes this frame keep the value the frame fou
   colours hold.
 - params: none
 - switch: fixed
-- Finished frame, a running effect with frames held `h` above 0 → frames held `h − 1`; it
+- Finished frame, a running effect with frames left `f` above 0 → frames left `f − 1`; it
   writes nothing [R-holds, C-long-counts, C-earlier-shows-over-holding].
-- Finished frame, a running effect with 0 frames held and `n` samples shown, `n` below its
+- Finished frame, a running effect with 0 frames left and `n` samples shown, `n` below its
   number of samples → write sample `n + 1`'s colours to the palette from the effect's first
-  colour on, samples shown `n + 1`, frames held the sample's duration minus 1
+  colour on, samples shown `n + 1`, frames left the sample's duration minus 1
   [R-stop-and-start, R-alternates, R-second-place, R-next-sample, R-free-place-reused,
   C-long-starts, C-last-colours].
 - No finished frame (a lag cut) → every place, and the palette, unchanged
@@ -128,10 +139,10 @@ domain's State: colours no effect writes this frame keep the value the frame fou
   leaving its last colours on screen and freeing its place.
 - params: none
 - switch: fixed
-- Finished frame, a running `StartsOver` effect with 0 frames held and all its samples shown →
-  write its first sample's colours, samples shown 1, frames held the first sample's duration
+- Finished frame, a running `StartsOver` effect with 0 frames left and all its samples shown →
+  write its first sample's colours, samples shown 1, frames left the first sample's duration
   minus 1 [R-starts-over, C-single-starts-over].
-- Finished frame, a running `Ends` effect with 0 frames held and all its samples shown → its
+- Finished frame, a running `Ends` effect with 0 frames left and all its samples shown → its
   place is free; it writes nothing, so its last sample's colours stay [R-ends, R-dim-ends,
   C-single-ends, C-ending-still-full].
 - checked: oracle (R-starts-over, R-ends, R-dim-ends); constructed.
@@ -145,10 +156,12 @@ domain's State: colours no effect writes this frame keep the value the frame fou
 - switch: fixed
 - A cut with a start naming an effect the content doesn't hold, wherever it comes among the
   cut's requests → Unsupported; no request of that cut applies, not even a valid one before it,
-  and the places and the palette stay as the cut found them [C-unknown-refuses-cut].
+  and the places and the palette stay as the cut found them [C-unknown-refuses-cut,
+  C-unknown-after-start].
 - A cut given State that is not valid (Memory and boundary) → Unsupported before any request
   or advance; the places and the palette stay as given [C-restore-unknown-effect,
-  C-restore-shown-above-count, C-restore-held-before-first, C-restore-held-past-duration].
+  C-restore-shown-above-count, C-restore-held-before-first, C-restore-held-past-duration,
+  C-restore-past-places].
 - checked: constructed. The game's content and requests never reach these cases.
 
 ## Order that matters
