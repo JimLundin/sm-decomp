@@ -17,15 +17,16 @@ impl State {
     /// makes its State and hands on the start, and the start's room loads over the goal colours
     /// the flight handed on.
     ///
-    /// `arrival` is the arrival as the flight handed on, with its brightness; `colours` the
-    /// screen's colours and their goal as the flight leaves them; `hud` the HUD as it stands
-    /// until the status bar goes up.
+    /// `energy` is the whole energy Health carries from the intro and the flight, which her
+    /// health starts at (samus-health `PlayStarts`); `arrival` the arrival as the flight handed
+    /// on, with its brightness; `colours` the screen's colours and their goal as the flight
+    /// leaves them; `hud` the HUD as it stands until the status bar goes up.
     ///
     /// # Errors
     /// The new game's start, pose or fresh energy cannot enter play, or its room can't load.
     pub fn new_game(
         begins: NewGameBegins<'_>,
-        health: samus_health::State,
+        energy: types::WholeEnergy,
         arrival: arrival::State,
         mut frame: frame::State,
         quake: world_quake::State,
@@ -54,8 +55,9 @@ impl State {
             &mut frame.random,
         )
         .map_err(|_| Fault::NewGame)?;
-        // Residual (#995, #1002): her fresh State beyond her place is game's own until
-        // samus-intro-entry's fresh actor is composed here.
+        // Residual (#1091): her movement State is samus-movement's (`NewlyCreated`) and her
+        // health samus-health's (`PlayStarts`); game still chooses her pose, facing the screen,
+        // and her appearance and figure.
         let samus = fresh_at((handed_on.place.x.0, handed_on.place.y.0))?;
         // Residual (#995): game chooses the new game's HUD mode. The gameplay display uses
         // small tiles and keeps the HUD above the room.
@@ -75,7 +77,7 @@ impl State {
                     ViewPosition(whole(handed_on.view)),
                     RememberedPosition(whole(handed_on.remembered)),
                 )),
-                health: Model(health),
+                health: Model(samus_health::State::start_of_play(energy)),
                 hud: Model(hud),
                 progress: run_progress::Progress::default(),
                 passage: super::passage::State {
@@ -166,21 +168,8 @@ pub(super) fn fresh(her: types::Position, pose: types::Pose) -> samus::State {
     }
 }
 
-/// Her health as a new file starts it: the file's energy, and no loss pending, no warning and no
-/// protection.
-///
-/// Residual (#1061): samus-health states a new file's health nowhere yet.
+/// Her health as a new file starts it (samus-health `PlayStarts`), from the file's energy.
 pub(super) fn new_file_health(energy: u16) -> Result<samus_health::State, Fault> {
-    Ok(samus_health::State {
-        energy: samus_health::EnergyAmount {
-            whole: samus_health::WholeEnergy::new(energy).ok_or(Fault::NewGame)?,
-            fraction: 0,
-        },
-        pending_loss: samus_health::EnergyLoss {
-            whole: samus_health::WholeEnergy::ZERO,
-            fraction: 0,
-        },
-        warning: samus_health::Warning::Off,
-        protection: samus_health::ProtectionFrames::ZERO,
-    })
+    let energy = types::WholeEnergy::new(energy).ok_or(Fault::NewGame)?;
+    Ok(samus_health::State::start_of_play(energy))
 }

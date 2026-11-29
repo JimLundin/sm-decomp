@@ -93,7 +93,7 @@ pub(super) fn admit(
             hud: unseen_hud().ok_or_else(bad)?,
             screens: carried.screens.concat().try_into().map_err(|_| bad())?,
         },
-        carried.health,
+        carried.health.energy.whole,
         arrival,
         frame,
         carried.quake,

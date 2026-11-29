@@ -674,6 +674,15 @@ after = "Sound::FileSelect(FileSelectSound::ChoiceMade) => code(LIBRARY_ONE.tag,
 case = "played any-power-on 0 567"
 
 [[fault]]
+name = "played-new-game-energy-lost"
+rule = "samus-health/PlayStarts"
+responsibility = "played"
+file = "crates/game/src/production/played/start.rs"
+before = "health: Model(samus_health::State::start_of_play(energy)),"
+after = "health: Model(samus_health::State::start_of_play(energy.saturating_sub(types::WholeEnergy::MAX))),"
+case = "played any-ceres-arrival 0 222"
+
+[[fault]]
 name = "played-arrival-fade-rhythm-off-by-one"
 rule = "screens-arrival/PictureBrightens"
 responsibility = "played"

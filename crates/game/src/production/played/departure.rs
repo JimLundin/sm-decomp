@@ -166,6 +166,10 @@ pub enum Fault {
     Landing(landing_site::Fault),
     /// Work belongs to another scheduler phase.
     Timing,
+    /// Health's start of play at the Landing Site (samus-health `PlayStarts`) is due once the
+    /// load has begun, at a moment within the load that no spec states: the record holds the
+    /// warning on at the cut the load begins and off at the next.
+    LandingSiteStart,
 }
 
 impl Run {
@@ -203,6 +207,7 @@ impl Run {
             let mut sequence = types::RandomSequence {
                 number: types::RandomNumber(self.carry.random),
             };
+            let pending = matches!(self.carry.landing.phase(), landing_site::Phase::Pending);
             self.carry
                 .landing
                 .advance(
@@ -213,6 +218,9 @@ impl Run {
                     work,
                 )
                 .map_err(Fault::Landing)?;
+            if !pending {
+                return Err(Fault::LandingSiteStart);
+            }
             self.carry.random = sequence.number.0;
             self.carry.work_ready = false;
             return Ok(ProductionOutputs::LandingSite);
