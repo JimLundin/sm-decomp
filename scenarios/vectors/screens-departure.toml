@@ -9,7 +9,11 @@
 # with: finished frames, energy, capacity, subtitles, the colour effects'
 # places, destination and the colours and sprites it inherits, named by the
 # scene they come from. places names the running effects by what runs in which
-# place: LightInPlace3 is the navigation light alone, in place 3. A take
+# place: LightInPlace3 is the navigation light alone in place 3; unstated,
+# every place is free. A name gives where the light runs, not how far through
+# its samples it is, which this domain carries without reading. R-flight-1005's
+# hand-on places are invented (every place free); the record holds the light
+# alone in place 1 on cut 1004. A take
 # with station HandedOff carries hands_on, the values the station hands on
 # that cut. destination is the kept destination; opened_for is what the load
 # opens with. A take with finished and no loader is a scene cut. All other
