@@ -457,7 +457,7 @@ def witness(top: Path) -> None:
     if path.is_file():
         read: dict[str, str] = tomllib.loads(path.read_text("utf-8"))
         for name, value in read.items():
-            os.environ[name] = str((top / value).resolve())
+            _ = os.environ.setdefault(name, str((top / value).resolve()))
 
 
 def replay_missing() -> str | None:
