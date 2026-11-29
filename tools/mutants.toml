@@ -649,11 +649,11 @@ case = "played any-power-on 0 567"
 
 [[fault]]
 name = "played-file-select-draws-after-going-on"
-rule = "game-random/AdvanceRandom"
+rule = "screens-file-select/MenuLoads"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/file_select.rs"
-before = "(_, FrameOfWork::GoesOn) => (0, report.frame),"
-after = "(_, FrameOfWork::GoesOn) => (finished, report.frame),"
+before = "if frame == FrameOfWork::Ends {"
+after = "if frame == FrameOfWork::Ends || frame == FrameOfWork::GoesOn {"
 case = "played any-power-on 0 567"
 
 [[fault]]
@@ -661,8 +661,8 @@ name = "played-file-select-start-as-select"
 rule = "screens-file-select/MenuButtons"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/file_select.rs"
-before = "ControllerButton::Start => screens_file_select::ControllerButton::Start,"
-after = "ControllerButton::Start => screens_file_select::ControllerButton::Select,"
+before = "screens_file_select::frame_end(&mut menu, work, save, &rules)"
+after = "screens_file_select::frame_end(&mut menu, match work { types::FrameEnd::OneFinished(mut pressed) => { pressed[types::ControllerButton::Select] = pressed[types::ControllerButton::Start]; pressed[types::ControllerButton::Start] = false; types::FrameEnd::OneFinished(pressed) } other => other }, save, &rules)"
 case = "played any-power-on 0 567"
 
 [[fault]]

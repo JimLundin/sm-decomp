@@ -409,10 +409,12 @@ fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
 }
 
 #[test]
-fn two_frames_finished_as_file_select_begins_are_refused_as_two() {
+fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
+    use screens_file_select::{FrameOfWork, MenuSound};
+    use types::file_select::{FileSelectStage, LoadStep};
     let title = types::title::TitleState {
         stage: TitleStage::FileSelectBegins,
-        screen: ScreenLight::Blank(Level::DARK),
+        screen: ScreenLight::Blank(Level::new(7).unwrap()),
     };
     let mut state = State::Screens(Screens {
         screen: Screen::Title(title),
@@ -423,24 +425,102 @@ fn two_frames_finished_as_file_select_begins_are_refused_as_two() {
         oam_dma: crate::state::video::DmaChannel::default(),
         enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
     });
-    let before = state.clone();
-    let two = step(
+    let sounds = step(
         &mut state,
         end(types::FrameEnd::TwoFinished([Set::default(); 2])),
     );
+    assert_eq!(sounds, Ok(vec![Sound::FileSelect(MenuSound::MenuOpens)]));
+    let State::Screens(screens) = &state else {
+        panic!("the screens have stopped");
+    };
+    let Screen::FileSelect(file_select) = &screens.screen else {
+        panic!("file select has not begun");
+    };
+    assert_eq!(
+        file_select.menu.stage,
+        FileSelectStage::Loading(LoadStep::Step2)
+    );
+    assert_eq!(file_select.menu.screen, ScreenLight::Blank(Level::DARK));
+    assert_eq!(file_select.frame, FrameOfWork::Ends);
+    assert_eq!(screens.counts.finished_frames, 7);
+    let mut once = NewGame.settled_random();
+    game_random::advance_random(&mut once);
+    assert_eq!(
+        screens.counts.random, once,
+        "the first frame's work goes on through the second: one frame of work, one draw"
+    );
+}
+
+#[test]
+fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
+    use screens_file_select::{FrameOfWork, MenuSound};
+    use types::file_select::{
+        CopyAndClear, FadeWait, FileSelectStage, FileSelectState, MenuItem, MenuPhase, MenuState,
+    };
+    let choosing = |cursor| {
+        FileSelectStage::Menu(MenuState {
+            phase: MenuPhase::Choosing,
+            cursor,
+            copy_and_clear: CopyAndClear::Offered,
+            fade_wait: FadeWait(1),
+        })
+    };
+    let mut state = State::Screens(Screens {
+        screen: Screen::FileSelect(super::FileSelect {
+            menu: FileSelectState {
+                stage: choosing(MenuItem::File(Slot::First)),
+                screen: ScreenLight::Lit(Level::new(15).unwrap()),
+            },
+            frame: FrameOfWork::Ends,
+        }),
+        counts: Counts {
+            finished_frames: 5,
+            random: NewGame.settled_random(),
+        },
+        oam_dma: crate::state::video::DmaChannel::default(),
+        enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
+    });
+    let mut up = Set::default();
+    up[ControllerButton::Up] = true;
+    let sounds = step(&mut state, end(types::FrameEnd::TwoFinished([up; 2])));
+    assert_eq!(
+        sounds,
+        Ok(vec![
+            Sound::FileSelect(MenuSound::CursorMoved),
+            Sound::FileSelect(MenuSound::CursorMoved)
+        ]),
+        "each finished frame's sound, the first frame's first"
+    );
+    let State::Screens(screens) = &state else {
+        panic!("the screens have stopped");
+    };
+    let Screen::FileSelect(file_select) = &screens.screen else {
+        panic!("file select has left");
+    };
+    assert_eq!(file_select.menu.stage, choosing(MenuItem::Clear));
+    assert_eq!(file_select.frame, FrameOfWork::Ends);
+    assert_eq!(screens.counts.finished_frames, 7);
+    let mut twice = NewGame.settled_random();
+    game_random::advance_random(&mut twice);
+    game_random::advance_random(&mut twice);
+    assert_eq!(
+        screens.counts.random, twice,
+        "each frame ends its work, so each finished frame begins one and draws"
+    );
+}
+
+#[test]
+fn two_frames_finished_as_the_options_begin_are_refused_as_two() {
+    let save = Begins(Some(FileBegins::Intro));
+    let mut state = options_begin();
+    let before = state.clone();
+    let two = step_with(
+        &mut state,
+        end(types::FrameEnd::TwoFinished([Set::default(); 2])),
+        &save,
+    );
     assert_eq!(two, Err(Fault::TwoFinished));
     assert_eq!(state, before, "a refused frame changes nothing");
-    step(&mut state, finished()).unwrap();
-    assert!(
-        matches!(
-            &state,
-            State::Screens(Screens {
-                screen: Screen::FileSelect(_),
-                ..
-            })
-        ),
-        "one finished frame begins file select"
-    );
 }
 
 impl super::Platform for NewGame {
