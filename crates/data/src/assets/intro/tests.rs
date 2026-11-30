@@ -9,9 +9,6 @@ fn shared_kind_and_look_encode_every_cell_word() {
         let loaded = super::loaded_cell(source, mark).unwrap();
         assert_eq!(cell::word(loaded.kind, loaded.look), word);
         assert_eq!(loaded.mark, Mark::Number(mark));
-        assert_eq!(
-            cell::packed_mark(&loaded.mark, crate::level::BlockKind::default()),
-            mark
-        );
+        assert_eq!(cell::packed_mark(&loaded.mark, None), Some(mark));
     }
 }

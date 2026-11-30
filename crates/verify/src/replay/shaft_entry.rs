@@ -1,7 +1,7 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source;
 use core::num::Wrapping;
-use data::level::{Block, BlockKind, cell};
+use data::level::{Block, cell};
 use game::{
     production::shaft_entry::{Haze, Rotation, State, View, packed_slopes},
     state::video::{BgMode, Mode7, Mode7Select},
@@ -9,7 +9,7 @@ use game::{
 use oracle_record::FrameRecord;
 use types::Pair;
 use types::ceres_shaft::ShaftView;
-use types::room_cell::Mark;
+use types::room_cell::{Mark, ShapeNumber};
 use types::shaft_entry::{
     AffineView, DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample,
     RotationSeed, ScreenLines, ScreenMode, ViewSplit,
@@ -209,26 +209,26 @@ fn grid(width: u16, cells: impl IntoIterator<Item = ([u8; 2], u8)>) -> Vec<u8> {
     grid
 }
 
-fn live_grid(state: &State, cells: &world_blocks::RoomCells) -> Result<Vec<u8>, Outcome> {
+fn live_grid(
+    state: &State,
+    cells: &world_blocks::RoomCells,
+    slopes: &world_blocks::SlopeShapes,
+) -> Result<Vec<u8>, Outcome> {
     let mut bytes = u16::from(cells.width()).to_le_bytes().to_vec();
     for (index, cell) in cells.cells().iter().enumerate() {
-        let source = if matches!(cell.mark, Mark::Slope(_)) {
-            state
-                .packed_slopes
-                .get(&index)
-                .copied()
-                .map(BlockKind::Slope)
-                .filter(|kind| kind.cartridge_bts().is_some())
-                .ok_or_else(|| data_failure(None, "shaft packed slope source"))?
-        } else {
-            BlockKind::default()
-        };
-        let block = cell::block(cell, source);
-        let mark = block
-            .kind
-            .cartridge_bts()
+        let source = state.packed_slopes.get(&index).copied();
+        if let Mark::Slope(live) = cell.mark {
+            let source = source.ok_or_else(|| data_failure(None, "shaft packed slope source"))?;
+            let resolved = slopes
+                .resolve(ShapeNumber(source.shape), source.flip(), source.bit5)
+                .map_err(|_| data_failure(None, "shaft packed slope shape"))?;
+            if live != resolved {
+                return Err(data_failure(None, "shaft packed slope geometry or flag"));
+            }
+        }
+        let mark = cell::packed_mark(&cell.mark, source)
             .ok_or_else(|| data_failure(None, "shaft cell mark"))?;
-        bytes.extend(block.word().to_le_bytes());
+        bytes.extend(cell::word(cell.kind, cell.look).to_le_bytes());
         bytes.push(mark);
     }
     Ok(bytes)
@@ -244,6 +244,7 @@ const fn placement(placement: DoorPlacement) -> Option<[u16; 2]> {
 pub(super) fn fields(
     state: &State,
     cells: &world_blocks::RoomCells,
+    slopes: &world_blocks::SlopeShapes,
 ) -> Result<Vec<Observation>, Outcome> {
     let view = state.view;
     Ok(vec![
@@ -264,7 +265,7 @@ pub(super) fn fields(
         ),
         part("affine-registers", canonical::to_bytes(&state.displayed)),
         part("rotation", canonical::to_bytes(&view.rotation)),
-        part("cells", live_grid(state, cells)?),
+        part("cells", live_grid(state, cells, slopes)?),
         part(
             "placement",
             canonical::to_bytes(&placement(state.placement)),
@@ -297,4 +298,62 @@ pub(super) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome
         ),
         part("haze", canonical::to_bytes(&state.haze)),
     ])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use data::level::Slope;
+    use types::room_cell::{CellKind, RoomCell, TerrainGeometry};
+
+    #[test]
+    fn shaft_grid_projection_checks_the_resolved_mark_even_after_a_seal() {
+        let geometry = [[true, false], [false, false]];
+        let slopes = world_blocks::SlopeShapes(
+            [(ShapeNumber(4), world_blocks::SlopeShape::Square(geometry))].into(),
+        );
+        let source = Slope {
+            shape: 4,
+            bit5: true,
+            x_flip: true,
+            y_flip: false,
+        };
+        let state = State {
+            packed_slopes: [(0, source)].into(),
+            ..State::default()
+        };
+        let mark = slopes.resolve(ShapeNumber(4), source.flip(), true).unwrap();
+        let original = RoomCell {
+            kind: CellKind::Solid,
+            look: types::Look::default(),
+            mark: Mark::Slope(mark),
+        };
+        let admit = |cell| world_blocks::RoomCells::new(1, vec![cell]).unwrap();
+        assert_eq!(
+            live_grid(&state, &admit(original.clone()), &slopes).unwrap(),
+            [1, 0, 0, 0x80, 0x64]
+        );
+        for changed in [
+            types::room_cell::SlopeMark {
+                flag: false,
+                ..mark
+            },
+            types::room_cell::SlopeMark {
+                geometry: TerrainGeometry::Quarters(geometry),
+                ..mark
+            },
+        ] {
+            assert!(
+                live_grid(
+                    &state,
+                    &admit(RoomCell {
+                        mark: Mark::Slope(changed),
+                        ..original.clone()
+                    }),
+                    &slopes
+                )
+                .is_err()
+            );
+        }
+    }
 }

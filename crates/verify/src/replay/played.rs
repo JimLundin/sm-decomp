@@ -346,6 +346,7 @@ struct Run<'a> {
     drawing: ridley::flyby::Drawing,
     warning_picture: warning::Picture,
     picture_scope: PictureScope,
+    slopes: world_blocks::SlopeShapes,
     witnesses: &'a witnesses::Witnesses,
     return_timing: return_timing::ReturnTiming,
     cartridge: Option<power_on::LiveCartridge>,
@@ -455,6 +456,8 @@ impl<'a> Run<'a> {
             },
         )
         .map_err(|fault| data_failure(None, &format!("room content {fault:?}")))?;
+        let slopes = game::production::room_loading::slope_shapes(&rooms.slopes)
+            .map_err(|_| data_failure(None, "shaft slope catalog"))?;
         Ok(Self {
             state,
             played,
@@ -466,6 +469,7 @@ impl<'a> Run<'a> {
             warning_picture,
             picture_scope: PictureScope::Room,
             witnesses,
+            slopes,
             return_timing: return_timing::ReturnTiming::default(),
             cartridge: None,
             blackout: None,
@@ -1141,6 +1145,7 @@ impl<'a> Run<'a> {
             actual.extend(super::shaft_entry::fields(
                 &room.entry,
                 room.geometry.cells(),
+                &self.slopes,
             )?);
             platform::compare_shaft_background(
                 &shaft.background,

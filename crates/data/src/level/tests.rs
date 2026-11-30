@@ -82,11 +82,12 @@ fn every_block_type_is_its_room_cell_and_back() {
                 }),
             );
             let cell = cell::room_cell(block, resolved).unwrap();
-            assert_eq!(
-                cell::block(&cell, block.kind),
-                block,
-                "{word:04x} {bts:02x}"
-            );
+            let slope = match block.kind {
+                BlockKind::Slope(slope) => Some(slope),
+                _ => None,
+            };
+            assert_eq!(cell::word(cell.kind, cell.look), word);
+            assert_eq!(cell::packed_mark(&cell.mark, slope), Some(bts));
         }
     }
     for word in [0x3000_u16, 0x4001, 0x7002, 0xb003, 0xc004, 0xf005] {
@@ -104,7 +105,8 @@ fn every_block_type_is_its_room_cell_and_back() {
         let cell =
             cell::room_cell(block, Some(types::room_cell::Mark::Reacting(mark.clone()))).unwrap();
         assert_eq!(cell.mark, Mark::Reacting(mark));
-        assert_eq!(cell::block(&cell, block.kind), block);
+        assert_eq!(cell::word(cell.kind, cell.look), word);
+        assert_eq!(cell::packed_mark(&cell.mark, None), Some(0x45));
     }
 }
 
@@ -127,7 +129,14 @@ fn the_first_authored_place_past_the_cartridge_range_is_kept_as_a_door_key() {
     };
     assert_eq!(authored.kind.cartridge_bts(), None);
     let room_cell = cell::room_cell(authored, None).unwrap();
-    assert_eq!(cell::block(&room_cell, BlockKind::default()), authored);
+    assert_eq!(
+        room_cell.mark,
+        types::room_cell::Mark::Door(DoorMark {
+            door: DoorPlace(128),
+            flag: true
+        })
+    );
+    assert_eq!(cell::packed_mark(&room_cell.mark, None), None);
 }
 
 #[test]
@@ -158,6 +167,11 @@ fn replacing_a_slope_kind_keeps_its_packed_mark() {
         )
         .unwrap();
         cell.kind = CellKind::Solid;
-        assert_eq!(cell::block(&cell, source.kind), Block::new(0x8c05, mark));
+        let BlockKind::Slope(packed) = source.kind else {
+            panic!("expected packed slope")
+        };
+        assert_eq!(cell::word(cell.kind, cell.look), 0x8c05);
+        assert_eq!(cell::packed_mark(&cell.mark, Some(packed)), Some(mark));
+        assert_eq!(cell::packed_mark(&cell.mark, None), None);
     }
 }
