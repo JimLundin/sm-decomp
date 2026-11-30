@@ -310,6 +310,9 @@ wrapping coordinates, and wide-picture versus lifetime edges use constructed wit
 
 ### Complete return-shaft picture
 
+The clean output replaces the preparation decision in `shaft/composition.rs` and the
+ordering and standing choice in `RoomVideo::prepare_shaft_picture`.
+
 | Entry | Native source and comparison |
 | --- | --- |
 | ShaftPictureOpportunity | The arrival brightening work at $82:E737..E76A prepares a picture before its next requested NMI. Read the preceding cut's NMI kind as the new-work input and the room's admitted brightening or play opportunity. At hall 239 the prepared prefix changes while physical OAM holds. Hall 240 publishes that prefix, clears the cursor and preserves every actor clock. Hall 241 starts new work again. |

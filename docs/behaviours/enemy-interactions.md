@@ -99,9 +99,8 @@ sprite pieces and publishes the prepared picture. C1 reads the countdown from
 [interface-hud](interface-hud.md).
 It reads dust and both ordinary and held body draws from [samus-appearance](samus-appearance.md).
 It reads standing draws from [screens-blackout](screens-blackout.md). The room schedule supplies
-the route and work opportunity and retains publication timing. This section replaces the
-preparation decision in `shaft/composition.rs` and the ordering and standing choice in
-`RoomVideo::prepare_shaft_picture`. Art resolution and sprite placement retain their owners.
+the route and work opportunity and retains publication timing. Art resolution and sprite
+placement retain their owners.
 
 | Quantity | Domain type and meaning | Read by |
 | --- | --- | --- |
@@ -119,6 +118,7 @@ preparation decision in `shaft/composition.rs` and the ordering and standing cho
 | draw view and effect shake | whole-pixel top left at draw and the room quake's signed whole-pixel displacement at draw | PictureWindow |
 | figure request | visible figure identity and screen origin | ShaftPictureOrder |
 | shaft picture opportunity | ordinary play or passage, with or without new room work and an overlay turn | ShaftPictureOpportunity |
+| dust visit | offered or withheld on this cut | output to Appearance |
 | body choice | elevator locked or unlocked as the room turn begins | ShaftPictureOrder |
 | ordered picture | hold or prepare, with an ordered sequence of present contributions, each retaining its owner's draws | exact sprite writer |
 
