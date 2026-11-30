@@ -268,7 +268,7 @@ impl Reactions {
         };
         let supplied = reacting
             .map(types::room_cell::Mark::Reacting)
-            .or(slope.map(types::room_cell::Mark::Slope));
+            .or_else(|| slope.map(types::room_cell::Mark::Slope));
         crate::level::cell::room_cell(block, supplied).ok_or(refused)
     }
 
