@@ -29,6 +29,8 @@ impl Image {
 fn scene() -> Image {
     let mut image = Image::new();
     for (offset, value) in [
+        (0xbd82, (-7_i16).cast_unsigned()),
+        (0xbd8a, 39),
         (0xbd92, 0xfff0),
         (0xbd98, 0x0010),
         (0xbd9e, 0x0040),
@@ -80,6 +82,7 @@ fn scene() -> Image {
 fn the_scene_is_read_where_its_code_holds_it() {
     let image = scene();
     let scene = import(Lorom::new(&image.0)).unwrap();
+    assert_eq!((scene.origin.x, scene.origin.y), (-7, 39));
     assert_eq!((scene.setup.plane.x, scene.setup.plane.y), (-16, 16));
     assert_eq!((scene.setup.angle.0, scene.setup.zoom.get()), (0x40, 0x300));
     assert_eq!(scene.setup.speed.0, -256);
