@@ -32,6 +32,7 @@ pub mod landing_load;
 pub mod light;
 pub mod options;
 pub mod passage_fade;
+pub mod plane;
 pub mod playback;
 pub mod program;
 
