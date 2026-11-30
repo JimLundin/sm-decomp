@@ -49,7 +49,7 @@ pub mod zebes;
 pub mod title {
     use serde::{Deserialize, Serialize};
 
-    use crate::light::ScreenLight;
+    use crate::light::{FadeCount, ScreenLight};
 
     const LONGEST_DEMO_WAIT: u16 = 32_767;
     const SLOWEST_LEAVE_PACE: u8 = 128;
@@ -145,50 +145,6 @@ pub mod title {
     }
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-    #[serde(try_from = "u8", into = "u8")]
-    pub struct DimDelay(u8);
-
-    impl DimDelay {
-        #[must_use]
-        pub const fn new(frames: u8) -> Option<Self> {
-            if frames >= 1 && frames <= SLOWEST_LEAVE_PACE {
-                Some(Self(frames))
-            } else {
-                None
-            }
-        }
-
-        #[must_use]
-        pub const fn whole(pace: LeavePace) -> Self {
-            Self(pace.0)
-        }
-
-        #[must_use]
-        pub const fn counted_down(self) -> Option<Self> {
-            Self::new(self.0.saturating_sub(1))
-        }
-
-        #[must_use]
-        pub const fn get(self) -> u8 {
-            self.0
-        }
-    }
-
-    impl TryFrom<u8> for DimDelay {
-        type Error = &'static str;
-
-        fn try_from(frames: u8) -> Result<Self, Self::Error> {
-            Self::new(frames).ok_or("a dim delay must be 1 to 128")
-        }
-    }
-
-    impl From<DimDelay> for u8 {
-        fn from(delay: DimDelay) -> Self {
-            delay.get()
-        }
-    }
-
-    #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
     pub enum TitleStage {
         Begun,
         Loading,
@@ -200,7 +156,7 @@ pub mod title {
         },
         Leaving {
             countdown: DemoCountdown,
-            next_dim: DimDelay,
+            next_dim: FadeCount,
         },
         OpeningPlays,
         DemoBegins,

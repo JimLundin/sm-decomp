@@ -8,18 +8,17 @@ fn count(frames: u16) -> FadeCount {
     FadeCount::new(frames).unwrap()
 }
 
-fn row(way: Way, pace: Pace, from_blank: FromBlank, at_end: AtEnd) -> FadeRow {
+fn row(way: Way, pace: Pace, at_end: AtEnd) -> FadeRow {
     FadeRow {
         way,
         step: Levels::ONE,
         pace,
-        from_blank,
         at_end,
     }
 }
 
 fn every_frame(way: Way, at_end: AtEnd) -> FadeRow {
-    row(way, Pace::EVERY_FRAME, FromBlank::AtItsLevel, at_end)
+    row(way, Pace::EVERY_FRAME, at_end)
 }
 
 fn paced(way: Way, restart: u16, due: Due, at_end: AtEnd) -> FadeRow {
@@ -27,7 +26,7 @@ fn paced(way: Way, restart: u16, due: Due, at_end: AtEnd) -> FadeRow {
         restart: count(restart),
         due,
     };
-    row(way, pace, FromBlank::AtItsLevel, at_end)
+    row(way, pace, at_end)
 }
 
 fn fading(light: ScreenLight, frames: u16, progress: Progress) -> Fading {
@@ -81,14 +80,6 @@ fn a_due_count_steps_from_the_level_read() {
     assert_eq!(
         fade(blank, FadeCount::ZERO, at_its_level),
         fading(ScreenLight::Lit(level(6)), 3, Progress::Going)
-    );
-    let as_black = FadeRow {
-        from_blank: FromBlank::AsBlack,
-        ..at_its_level
-    };
-    assert_eq!(
-        fade(blank, FadeCount::ZERO, as_black),
-        fading(ScreenLight::Lit(level(1)), 3, Progress::Going)
     );
     let at_one = paced(Way::Darken, 2, Due::AtOne, AtEnd::Settles);
     let lit = ScreenLight::Lit(level(5));
@@ -173,6 +164,23 @@ fn a_step_reading_the_end_level_awaits_the_end_light() {
     assert_eq!(
         fade(blank_full, FadeCount::ZERO, awaiting),
         fading(blank_full, 3, Progress::Going)
+    );
+}
+
+#[test]
+fn a_darkening_fade_awaits_blank_black() {
+    let awaiting = paced(Way::Darken, 3, Due::AtZero, AtEnd::AwaitsEndLight);
+    let blank_black = ScreenLight::BLACK;
+    for frames in [2, 0] {
+        assert_eq!(
+            fade(blank_black, count(frames), awaiting),
+            fading(blank_black, 0, Progress::Done)
+        );
+    }
+    let lit_black = ScreenLight::Lit(Level::BLACK);
+    assert_eq!(
+        fade(lit_black, FadeCount::ZERO, awaiting),
+        fading(lit_black, 3, Progress::Going)
     );
 }
 

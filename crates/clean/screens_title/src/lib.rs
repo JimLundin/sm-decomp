@@ -1,53 +1,60 @@
 #![cfg(not(doctest))]
 
-pub use types::light::{Level, ScreenLight};
-pub use types::title::{DemoCountdown, DemoWait, DimDelay, LeavePace, TitleStage, TitleState};
+pub use types::light::{FadeCount, Level, Levels, ScreenLight};
+pub use types::title::{DemoCountdown, DemoWait, LeavePace, TitleStage, TitleState};
 pub use types::{ControllerButton, FrameEnd};
 
 pub use frame::{FrameReport, TuneRequest, Unsupported};
-pub use rules::{FastStep, Rules};
+pub use rules::Rules;
 pub use title::end_frame;
 
 mod rules {
+    use types::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Way};
     use types::title::{DemoWait, LeavePace};
 
-    const LARGEST_FAST_STEP: u8 = 15;
     const REFERENCE_FAST_STEP: u8 = 2;
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub struct FastStep(u8);
-
-    impl FastStep {
-        pub const REFERENCE: Self = Self(REFERENCE_FAST_STEP);
-
-        #[must_use]
-        pub const fn new(levels: u8) -> Option<Self> {
-            if levels >= 1 && levels <= LARGEST_FAST_STEP {
-                Some(Self(levels))
-            } else {
-                None
-            }
-        }
-
-        #[must_use]
-        pub const fn get(self) -> u8 {
-            self.0
-        }
-    }
-
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub struct Rules {
-        pub fast_step: FastStep,
+        pub fast_step: Levels,
         pub demo_wait: DemoWait,
         pub leave_pace: LeavePace,
     }
 
     impl Rules {
         pub const REFERENCE: Self = Self {
-            fast_step: FastStep::REFERENCE,
+            fast_step: Levels::new(REFERENCE_FAST_STEP).expect("the reference step is in range"),
             demo_wait: DemoWait::REFERENCE,
             leave_pace: LeavePace::REFERENCE,
         };
+
+        pub(super) const fn skip_dims(self) -> FadeRow {
+            FadeRow {
+                way: Way::Darken,
+                step: self.fast_step,
+                pace: Pace::EVERY_FRAME,
+                at_end: AtEnd::Settles,
+            }
+        }
+
+        pub(super) const fn title_brightens(self) -> FadeRow {
+            FadeRow {
+                way: Way::Brighten,
+                ..self.skip_dims()
+            }
+        }
+
+        pub(super) fn title_leaves(self) -> FadeRow {
+            FadeRow {
+                way: Way::Darken,
+                step: Levels::ONE,
+                pace: Pace {
+                    restart: FadeCount::from(self.leave_pace.get()),
+                    due: Due::AtOne,
+                },
+                at_end: AtEnd::CountLeftAtBlack,
+            }
+        }
     }
 }
 
@@ -72,14 +79,12 @@ mod frame {
 }
 
 mod title {
-    use types::light::{Level, ScreenLight};
-    use types::title::{DemoCountdown, DimDelay, TitleStage, TitleState};
+    use types::light::{FadeCount, Progress, ScreenLight, fade};
+    use types::title::{DemoCountdown, TitleStage, TitleState};
     use types::{ControllerButton, FrameEnd, Members, Set, set_of};
 
     use crate::frame::{FrameReport, TuneRequest, Unsupported};
     use crate::rules::Rules;
-
-    const LEAVE_STEP: u8 = 1;
 
     pub fn end_frame(
         state: TitleState,
@@ -105,7 +110,7 @@ mod title {
         match state.stage {
             TitleStage::Loading => Ok(TitleState {
                 stage: TitleStage::Loading,
-                screen: ScreenLight::Blank(Level::BLACK),
+                screen: ScreenLight::BLACK,
             }),
             TitleStage::OpeningPlays | TitleStage::DemoBegins | TitleStage::FileSelectBegins => {
                 Err(Unsupported)
@@ -163,7 +168,7 @@ mod title {
         report
             .tunes
             .extend([TuneRequest::TitleMusic, TuneRequest::OpeningTheme]);
-        report.state.screen = ScreenLight::Lit(Level::FULL);
+        report.state.screen = ScreenLight::FULL;
         if skip_pressed(pressed) {
             skip_dim(&mut report.state, &mut report.tunes, rules);
         } else {
@@ -172,38 +177,25 @@ mod title {
     }
 
     fn skip_dim(state: &mut TitleState, tunes: &mut Vec<TuneRequest>, rules: Rules) {
-        *state = dimmed(state.screen.level(), rules.fast_step.get()).map_or_else(
-            || {
+        let fading = fade(state.screen, FadeCount::ZERO, rules.skip_dims());
+        state.screen = fading.light;
+        state.stage = match fading.progress {
+            Progress::Going => TitleStage::SkipDimming,
+            Progress::Done => {
                 tunes.push(TuneRequest::TitleTheme);
-                TitleState {
-                    stage: TitleStage::Preparing,
-                    screen: ScreenLight::Blank(Level::BLACK),
-                }
-            },
-            |level| TitleState {
-                stage: TitleStage::SkipDimming,
-                screen: ScreenLight::Lit(level),
-            },
-        );
+                TitleStage::Preparing
+            }
+        };
     }
 
     fn brighten(state: &mut TitleState, rules: Rules) {
-        let level = match state.screen {
-            ScreenLight::Blank(_) => Level::BLACK,
-            ScreenLight::Lit(level) => level,
-        };
-        *state = brightened(level, rules.fast_step.get()).map_or_else(
-            || TitleState {
-                stage: TitleStage::TitleScreen {
-                    countdown: DemoCountdown::whole(rules.demo_wait),
-                },
-                screen: ScreenLight::Lit(Level::FULL),
-            },
-            |level| TitleState {
-                stage: TitleStage::Brightening,
-                screen: ScreenLight::Lit(level),
-            },
-        );
+        let fading = fade(state.screen, FadeCount::ZERO, rules.title_brightens());
+        state.screen = fading.light;
+        if fading.progress == Progress::Done {
+            state.stage = TitleStage::TitleScreen {
+                countdown: DemoCountdown::whole(rules.demo_wait),
+            };
+        }
     }
 
     fn wait(
@@ -218,49 +210,23 @@ mod title {
         } else if skip_pressed(pressed) {
             TitleStage::Leaving {
                 countdown,
-                next_dim: DimDelay::whole(rules.leave_pace),
+                next_dim: rules.title_leaves().begins(),
             }
         } else {
             TitleStage::TitleScreen { countdown }
         };
     }
 
-    fn leave(state: &mut TitleState, rules: Rules, countdown: DemoCountdown, next_dim: DimDelay) {
-        *state = match (
-            next_dim.counted_down(),
-            dimmed(state.screen.level(), LEAVE_STEP),
-        ) {
-            (Some(next_dim), _) => TitleState {
-                stage: TitleStage::Leaving {
-                    countdown,
-                    next_dim,
-                },
-                screen: state.screen,
+    fn leave(state: &mut TitleState, rules: Rules, countdown: DemoCountdown, next_dim: FadeCount) {
+        let fading = fade(state.screen, next_dim, rules.title_leaves());
+        state.screen = fading.light;
+        state.stage = match fading.progress {
+            Progress::Going => TitleStage::Leaving {
+                countdown,
+                next_dim: fading.count,
             },
-            (None, Some(level)) => TitleState {
-                stage: TitleStage::Leaving {
-                    countdown,
-                    next_dim: DimDelay::whole(rules.leave_pace),
-                },
-                screen: ScreenLight::Lit(level),
-            },
-            (None, None) => TitleState {
-                stage: TitleStage::FileSelectBegins,
-                screen: ScreenLight::Blank(Level::BLACK),
-            },
+            Progress::Done => TitleStage::FileSelectBegins,
         };
-    }
-
-    fn dimmed(level: Level, step: u8) -> Option<Level> {
-        level
-            .get()
-            .checked_sub(step)
-            .and_then(Level::new)
-            .filter(|&level| level != Level::BLACK)
-    }
-
-    fn brightened(level: Level, step: u8) -> Option<Level> {
-        Level::new(level.get().saturating_add(step)).filter(|&level| level != Level::FULL)
     }
 }
 
