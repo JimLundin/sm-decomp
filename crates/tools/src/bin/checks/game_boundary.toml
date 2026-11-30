@@ -349,7 +349,7 @@ leaks = [
 ]
 
 ["crates/game/src/production/room_loading.rs"]
-decisions = 79
+decisions = 78
 leaks = [
     "4.1, #1023: room loading's rule tables: door kinds, vent mounting, palette order",
     "4.2, world_blocks and interface_hud: scroll table, screen fallback, map row and height",
