@@ -496,10 +496,11 @@ existing design, the root records why and closes the review.
 Jim approved the proposals of the first three on 2026-11-30, and
 [engine](../architecture/engine.md) lists their mechanisms.
 
-## Working hours
+## Sessions
 
-Work is scheduled in one session a night, from 20:00 to 08:00 local time, with its planning and
-review included. Each session has three parts:
+Sessions have no fixed hours (MODEL §1 decision 41). The root starts planned rounds and lanes
+when their dependencies and the [lane limits](#what-can-run-at-once) allow. Each session has
+three parts:
 
 1. **Planning.** The root reads the last session's review, the README's progress and the queue,
    chooses the session's rounds and lanes within the limits above, and writes the plan down before any lane
@@ -525,21 +526,16 @@ review included. Each session has three parts:
    Update each selected work issue with its actual outcome, evidence and remaining dependency; the
    session review links those issues.
 
-**Finish active work.** The scheduled shift end stops new scope, not completion. Every task or
-round already started continues beyond scheduled hours through necessary implementation and
-corrections, required reviews and checks, passing CI, landing, reporting and cleanup. Later role
-sessions needed to finish that round may start; a new round or unrelated follow-up waits for its
-next permitted start. The existing lane limits, clean-room roles, mandatory proof and root-only
-landing still apply. An explicit stop or pause from Jim takes precedence. A real external blocker
-is reported with the unfinished work and concrete next step in a handoff; the work stays pending
-and resumes when unblocked. Shift end alone is never a reason to leave work pending.
+**Finish active work.** When the session review begins, finish every task or round already
+started through implementation, corrections, required reviews and checks, passing CI, landing,
+reporting and cleanup. Start any role sessions needed to finish that work. A new round or an
+unrelated follow-up needs a session plan. The lane limits, clean-room roles, mandatory proof and
+root-only landing apply throughout. An explicit stop or pause from Jim takes precedence. If an
+external blocker interrupts work, record the unfinished work and the next step in a handoff.
+Resume when the blocker clears.
 
-Outside working hours new rounds wait for the nightly session. New work goes to the project's
-structure: tooling, movie captures, optimisations, and long computations that don't fit a session, within
-the rung's needs (decision 24). Independent short tasks may run in parallel within the
-lane limits above, supervised by the root (decision 28). Each task starts fresh, finishes
-with a handoff and lands like any other change: reviewed, then landed by the root alone or in a
-batch with other reviewed changes ([landing](../../.agents/skills/root/SKILL.md#landing)).
+The dev VM deallocates at midnight local time. Save checkpoints and handoffs before deallocation
+for any work that needs to resume when the VM is available.
 
 ## The loop
 

@@ -171,7 +171,7 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
 28. **Off-hours tasks may run in parallel under root supervision** (Jim, 2026-11-13).
     Independent structural tasks run within PROCESS's lane limits; the root supervises their
     work, reviews the evidence and lands each reviewed change
-    ([PROCESS](../cleanroom/PROCESS.md#working-hours)); a landing may batch several
+    ([PROCESS](../cleanroom/PROCESS.md#sessions)); a landing may batch several
     independently reviewed changes, each kept as its own commits, on one CI run (Jim,
     2026-11-25).
 29. **A model's State is serialisable, and the engine holds it through serde** (Jim,
@@ -244,7 +244,7 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     (Jim, 2026-11-24; [PROCESS](../cleanroom/PROCESS.md#what-can-run-at-once)), and so is
     the standing backlog lane's work on workflow cleanup and landing time (Jim, 2026-11-25). Each
     session review reports the behaviour share of its commit lines
-    ([PROCESS](../cleanroom/PROCESS.md#working-hours)). The transition and prior-claim
+    ([PROCESS](../cleanroom/PROCESS.md#sessions)). The transition and prior-claim
     ledgers are pruned once the witness-shaped frame cases retire.
 37. **Audio is verified at its boundary with gameplay** (Jim, 2026-11-23). The rungs and the
     milestone compare gameplay State and the boundary between gameplay and audio: the sound
@@ -280,6 +280,11 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     its own tooling only for what is specific to it, and a change that adds a tool names the
     existing ones it checked and why they don't serve. Every line of our own tooling is surface
     the project supports.
+41. **Sessions have no fixed hours** (Jim, 2026-11-30). The root starts planned rounds and
+    lanes when their dependencies and resources allow. This replaces decision 28's off-hours
+    scheduling rule. Decision 27 still governs session plans and reviews. The dev VM deallocates
+    at midnight local time. The root checkpoints work that needs to resume after deallocation
+    ([PROCESS](../cleanroom/PROCESS.md#sessions)).
 
 What this rules out: code whose structure is the original's routines. That means a function per
 bank routine, branches in the 65816's order, flags re-derived from `wrapping_sub`, and module docs

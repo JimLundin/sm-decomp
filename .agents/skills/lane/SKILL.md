@@ -145,7 +145,7 @@ under the commit rules above.
   set `TEMP` to a folder on the same disk file system as your worktrees
   ([BUILDING](../../../docs/BUILDING.md#setting-up-on-linux)), so the seed's hard links work.
 - The seed is the one shared build state, about one lane's size. The root refreshes it at main
-  off-hours with `uv run --locked --project tools worktree seed`, when no lane is being set up and
+  with `uv run --locked --project tools worktree seed` when no lane is being set up and
   no lane's tests are running. Artifacts a refresh replaces stay on disk while a lane still links
   them, so remove finished lanes. Never point two worktrees at one target directory: cargo judges
   freshness by each worktree's source times, so one lane can run what the other built.

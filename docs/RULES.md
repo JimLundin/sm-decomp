@@ -112,9 +112,8 @@ ROM-derived bytes never go in commits or logs ([ORACLE §7](ORACLE.md#7-data-the
     a group, and a group's rounds as one stack
     ([PROCESS](cleanroom/PROCESS.md#what-can-run-at-once)).
 18a. Lane sub-agents default to GPT-6.2 Sol ([PROCESS](cleanroom/PROCESS.md#roles)).
-19. Shift end stops new scope; active work finishes. New rounds start nightly; off-hours
-    structural tasks may run in parallel
-    ([PROCESS](cleanroom/PROCESS.md#working-hours)).
+19. Sessions have no fixed hours. Finish active work during review and checkpoint unfinished VM
+    work before midnight local time ([PROCESS](cleanroom/PROCESS.md#sessions), MODEL decision 41).
 20. The root decides a cut from independent findings (decision 19,
     [PROCESS](cleanroom/PROCESS.md#the-loop)).
 20a. A whole-engine design review runs at each milestone boundary and before a new area opens,
