@@ -15,32 +15,32 @@ The rebuild's crates, as planned in
 | `tools` | `tools replay` delegates to `verify::replay`. Oracle capture has its own `oracle` binary. | `verify`, `oracle`, `import` |
 | `canonical` | the `Canonical` trait, its codec, diff and schema hash, and the primitive impls; re-exports the derive. Its own crate so `data` can derive it without depending on `game`. `canonical::model` holds a clean model's State, which derives serde's traits, by the same codec (MODEL §1 decision 29). | `canonical_derive` |
 | `canonical_derive` | the `Canonical` derive macro, dependency-free. | none |
-| `vector_file` | a clean model's vector file, which its vector test reads when it runs: the file `SM_VECTOR_FILE` names, or else `scenarios/vectors/<domain>.toml` (MODEL §4). Only the clean models' tests depend on it. | none |
-| `types` | the clean room's shared domain types (`crates/clean/types`, MODEL §5): `P.S` quantities, poses, cells, the `World` trait, the catalogue's kinds. No address or original name. | none |
-| `samus_movement` | Samus moving through the world (`crates/clean/samus_movement`), built from its spec in the clean room, and its catalogue. | `types` |
-| `world_blocks` | the blocks that break and come back, and the scroll cells (`crates/clean/world_blocks`): the places reactions run in, their scripts, the starts by family and the room's stand-ins, built from its spec in the clean room, and its catalogue. | `types` |
-| `world_camera` | the camera following Samus (`crates/clean/world_camera`), built from its spec in the clean room, and its catalogue. | `types` |
-| `interface_hud` | the HUD (`crates/clean/interface_hud`): the status bar, the selected item and the mini-map, built from its spec in the clean room, and its catalogue. | `types` |
-| `run_progress` | what the game remembers of a run (`crates/clean/run_progress`): the reports that change it, the questions it answers and the room states it picks, built from its spec in the clean room, and its catalogue. | `types` |
-| `samus_appearance` | her animation's timing (`crates/clean/samus_appearance`), part 1 of how Samus looks: the clip's steps, the pose's start, her moves' writes and the run's boost stages, built from its spec in the clean room, and its catalogue. | `types` |
-| `weapons_projectiles` | the uncharged power beam (`crates/clean/weapons_projectiles`): firing, inherited motion, contact, lifetime and picture intents, built from its spec in the clean room, and its catalogue. | `types` |
+| `vector_file` | a clean model's vector file, which its vector test reads when it runs: the file `SM_VECTOR_FILE` names, or else `scenarios/vectors/<domain>.toml` (MODEL §4), and `vector_file::spec`, the one reader of a behaviour spec's entries, which each clean model's `tests/spec.rs` holds to the names its vectors cite (MODEL §3). Only the clean models' tests depend on it. | none |
+| `types` | the clean room's shared domain types (`crates/clean/types`, MODEL §5): `P.S` quantities, poses, cells, the `World` trait. No address or original name. | none |
+| `samus_movement` | Samus moving through the world (`crates/clean/samus_movement`), built from its spec in the clean room. | `types` |
+| `world_blocks` | the blocks that break and come back, and the scroll cells (`crates/clean/world_blocks`): the places reactions run in, their scripts, the starts by family and the room's stand-ins, built from its spec in the clean room. | `types` |
+| `world_camera` | the camera following Samus (`crates/clean/world_camera`), built from its spec in the clean room. | `types` |
+| `interface_hud` | the HUD (`crates/clean/interface_hud`): the status bar, the selected item and the mini-map, built from its spec in the clean room. | `types` |
+| `run_progress` | what the game remembers of a run (`crates/clean/run_progress`): the reports that change it, the questions it answers and the room states it picks, built from its spec in the clean room. | `types` |
+| `samus_appearance` | her animation's timing (`crates/clean/samus_appearance`), part 1 of how Samus looks: the clip's steps, the pose's start, her moves' writes and the run's boost stages, built from its spec in the clean room. | `types` |
+| `weapons_projectiles` | the uncharged power beam (`crates/clean/weapons_projectiles`): firing, inherited motion, contact, lifetime and picture intents, built from its spec in the clean room. | `types` |
 | `enemy_interactions` | ordinary power-shot contact with single-box Ceres doors (`crates/clean/enemy_interactions`): stateless eligibility, overlap and stable shot consumption, built from its spec in the clean room. | none |
-| `boss_ceres_ridley` | Ceres door behaviour and its catalogue (`crates/clean/boss_ceres_ridley`). | `types` |
-| `world_doors` | Admitted door travel and its catalogue (`crates/clean/world_doors`). | `types` |
-| `audio_transport` | admitted request delivery, resident music/effect progress and timed physical reply publications (`crates/clean/audio_transport`), built from its spec in the clean room, and its catalogue. | `types` |
+| `boss_ceres_ridley` | Ceres door behaviour (`crates/clean/boss_ceres_ridley`). | `types` |
+| `world_doors` | Admitted door travel (`crates/clean/world_doors`). | `types` |
+| `audio_transport` | admitted request delivery, resident music/effect progress and timed physical reply publications (`crates/clean/audio_transport`), built from its spec in the clean room. | `types` |
 | `game_time` | elapsed play time and advancement at qualified gameplay opportunities. | `types` |
 | `samus_health` | current energy, periodic loss and low-energy warning requests. | `types` |
 | `world_quake` | room quake duration and phase, quiet-room advancement and displacement. | `types` |
 | `game_random` | the carried random sequence and the value returned by each completed draw. | `types` |
 | `world_haze` | Ceres backdrop haze fade, intensity and band intents. | `types` |
-| `game_sprite_budget` | the frame's sprite table (`crates/clean/game_sprite_budget`): where each piece a frame draws goes, the wrap, the cap, the lone sprite past the end and the slots that show nothing, built from its spec in the clean room, and its catalogue. | `types` |
-| `world_landing_load` | the Landing Site load after the flight to Zebes (`crates/clean/world_landing_load`): Crateria's selection, the blank view, the landed view's settings and prepared maps, and the HUD and sprite uploads up to `Ready`, built from its spec in the clean room, and its catalogue. | `types` |
-| `world_palette_effects` | the colour effects (`crates/clean/world_palette_effects`): starting and stopping effects, each finished frame's samples, an effect's end or start over, and which write shows, built from its spec in the clean room, and its catalogue. | `types` |
-| `screens_boot` | the console's power-on (`crates/clean/screens_boot`): the logo brightening, held and dimming, the sound driver's load and the settle until the title, built from its spec in the clean room, and its catalogue. | `types` |
+| `game_sprite_budget` | the frame's sprite table (`crates/clean/game_sprite_budget`): where each piece a frame draws goes, the wrap, the cap, the lone sprite past the end and the slots that show nothing, built from its spec in the clean room. | `types` |
+| `world_landing_load` | the Landing Site load after the flight to Zebes (`crates/clean/world_landing_load`): Crateria's selection, the blank view, the landed view's settings and prepared maps, and the HUD and sprite uploads up to `Ready`, built from its spec in the clean room. | `types` |
+| `world_palette_effects` | the colour effects (`crates/clean/world_palette_effects`): starting and stopping effects, each finished frame's samples, an effect's end or start over, and which write shows, built from its spec in the clean room. | `types` |
+| `screens_boot` | the console's power-on (`crates/clean/screens_boot`): the logo brightening, held and dimming, the sound driver's load and the settle until the title, built from its spec in the clean room. | `types` |
 | `screens_arrival` | her arrival at Ceres as a new game begins: the dark wait, the arrival and the fade in up to play. | `types` |
-| `screens_title` | the title (`crates/clean/screens_title`): the load, the skipped opening, the title screen fading in, counting down and left for file select, built from its spec in the clean room, and its catalogue. | `types` |
-| `screens_file_select` | file select (`crates/clean/screens_file_select`): the load, the menu fading in, the cursor, a file chosen and its helmet turning, and the fade to the options menu, built from its spec in the clean room, and its catalogue. | `types` |
-| `screens_options` | the options menu (`crates/clean/screens_options`): the load, the cursor, the language, the special settings and their dissolves, and start game's hand-offs, built from its spec in the clean room, and its catalogue. | `types` |
+| `screens_title` | the title (`crates/clean/screens_title`): the load, the skipped opening, the title screen fading in, counting down and left for file select, built from its spec in the clean room. | `types` |
+| `screens_file_select` | file select (`crates/clean/screens_file_select`): the load, the menu fading in, the cursor, a file chosen and its helmet turning, and the fade to the options menu, built from its spec in the clean room. | `types` |
+| `screens_options` | the options menu (`crates/clean/screens_options`): the load, the cursor, the language, the special settings and their dissolves, and start game's hand-offs, built from its spec in the clean room. | `types` |
 | `screens_playback` | The recorded pad and control handoffs for the intro's battle and discovery (`crates/clean/screens_playback`). | `types` |
 
 The clean crates are the folders of `crates/clean/`, one level deep, each a workspace member

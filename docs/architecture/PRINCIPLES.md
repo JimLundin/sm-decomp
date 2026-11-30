@@ -115,8 +115,9 @@ load times and the console's other emergent behaviours become named, modelled be
 a modelled behaviour is exact; as an option it can be turned off, and the option records what it
 breaks (for example lag-dependent tricks in Map Rando).
 A speedrunner must be able to execute every trick in the TAS movies we use.
-*How we know:* the behaviour catalogue (MODEL §3) is this principle's artifact, reported on every
-landing (ARCHITECTURE D24). Every TAS movie syncs with all behaviours on.
+*How we know:* the behaviour catalogue (MODEL §3) is this principle's artifact. It is the entries
+of the behaviour specs, which each clean crate's `tests/spec.rs` holds to its vectors, and every
+landing reports it (ARCHITECTURE D24). Every TAS movie syncs with all behaviours on.
 
 ## Coding principles
 

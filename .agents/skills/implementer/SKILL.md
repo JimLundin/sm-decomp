@@ -40,9 +40,10 @@ report.
    fails on any key it doesn't know. It reads the file with `vector_file::read("<domain>")`.
    Run it with `cleanroom test`. Done when every vector passes, or each one that doesn't is a gap
    (below).
-5. **The catalogue:** one behaviour per spec entry, with its kind, its switch and how it is
-   checked, and a test that every entry checked by vectors has one. Done when the catalogue
-   matches the spec one for one.
+5. **The spec check.** The spec's entries are the catalogue, so write no catalogue module. Write
+   one test target, `tests/spec.rs`, that calls `vector_file::spec::check` with the spec and the
+   names the vectors cite, as DESIGN's "Behaviours are named and switchable" shows. Done when it
+   passes.
 6. **Check** with `cleanroom test`: the code rules, the name scan on what you changed, fmt,
    clippy and the tests. Done when it prints `TEST OK`. A name hit is a word the original's code
    uses; reword it in the player's terms.

@@ -68,8 +68,9 @@ landing.
    same check to the integration diff in `crates/game` and `crates/data`, including the order
    of calls and draws. There an order, wait, count or value that no spec
    entry names is a finding.
-3. **The catalogue** holds the spec's entries one for one, and its switches agree with what
-   `Rules` lets a caller adjust.
+3. **The catalogue is the spec.** The crate keeps no copy of the spec's entries, its
+   `tests/spec.rs` holds them to the vectors with `vector_file::spec::check`, and their switches
+   agree with what `Rules` lets a caller adjust.
 4. **The replay is honest.** Trace each case's seed, causal inputs, production entry and independent
    expectations. State carries between cuts; missing data fails; borrowed producers and exclusions
    limit the claim explicitly. Each constant game supplies in place of a missing producer is an
