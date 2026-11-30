@@ -13,7 +13,7 @@ struct Letters;
 struct Own;
 
 impl Family for Letters {
-    type Show = char;
+    type Shows = char;
     type Hold = Frames;
     type Signal = char;
     type Spawn = char;
@@ -214,7 +214,7 @@ fn pr_never_holds() {
     );
 }
 
-/// `PR-repeat-first`: the repeat finds no count and starts one.
+/// `PR-repeat-starts`: the repeat finds no count and starts one.
 #[test]
 fn pr_repeat_starts() {
     case(

@@ -17,14 +17,12 @@ use crate::drawing::Direction;
 /// The blocks' family of programs (spec §2).
 ///
 /// A show is a pattern, held for its frames as they are; a signal is a sound asked for; there is
-/// no spawn; and growing back is the family's own step. It holds nothing; it saves and loads only
-/// so that its programs do.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
+/// no spawn; and growing back is the family's own step. It holds nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Blocks;
 
 impl program::Family for Blocks {
-    type Show = Vec<PatternLine>;
+    type Shows = Vec<PatternLine>;
     type Hold = Frames;
     type Signal = SoundRequest;
     type Spawn = NoSpawn;
