@@ -273,9 +273,12 @@ impl Run {
                         );
                         let mut flight = flight(start);
                         flight.validate(&content.flight).map_err(Fault::Flight)?;
-                        let out = self
-                            .carry
-                            .flight_cut(content, rules, &mut flight, finished)?;
+                        let out = self.carry.flight_cut(
+                            &content.flight,
+                            rules.flight,
+                            &mut flight,
+                            finished,
+                        )?;
                         if out.scene.requests.handoff.is_some() {
                             return Err(Fault::Timing);
                         }
@@ -290,7 +293,9 @@ impl Run {
                 }
             }
             Scene::Flight(flight) => {
-                let out = self.carry.flight_cut(content, rules, flight, finished)?;
+                let out = self
+                    .carry
+                    .flight_cut(&content.flight, rules.flight, flight, finished)?;
                 let ask = scene_mode::load_ask(out.scene.requests.handoff.is_some());
                 let report = SceneReport::Flight(ask);
                 let CutTaken::Flight(draw) =
@@ -391,8 +396,8 @@ impl Carry {
 
     fn flight_cut(
         &mut self,
-        content: &Content,
-        rules: Rules,
+        content: &data::assets::zebes::Zebes,
+        rules: zebes::Rules,
         flight: &mut zebes::State,
         finished: bool,
     ) -> Result<zebes::Output, Fault> {
@@ -403,8 +408,8 @@ impl Carry {
         };
         let out = flight
             .advance(
-                &content.flight,
-                rules.flight,
+                content,
+                rules,
                 advance,
                 self.progress.inventory.supplies.energy_capacity,
             )
