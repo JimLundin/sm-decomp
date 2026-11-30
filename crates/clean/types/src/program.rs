@@ -11,7 +11,7 @@
 //! (`program::Event`), borrowed from the program, for the owner to act on in that order.
 //!
 //! Of a program, a pack (which a player may load in place of the game's looks and sounds) may
-//! replace a show's payload, what the show shows (`Family::Show`), and nothing else: never its
+//! replace a show's payload, what the show shows (`Family::Shows`), and nothing else: never its
 //! steps, its holds, its signals or the family's own steps.
 //!
 //! The names `Family` and `Event` are also names elsewhere in the shared types (`types::Family`,
@@ -100,7 +100,7 @@ impl StepIndex {
 /// is plain content: it compares, prints, and saves and loads with the program that holds it.
 pub trait Family {
     /// What a show shows: its payload, the one part of a program a pack may replace.
-    type Show: Row;
+    type Shows: Row;
     /// How a show's hold is given; its owner turns it into frames (`Owner::frames`).
     type Hold: Row;
     /// What a signal hands over to the owner.
@@ -118,12 +118,13 @@ impl<T: Clone + Debug + Eq + Serialize + DeserializeOwned> Row for T {}
 
 /// One step of a program (`TheScriptsRun`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(bound = "")]
 pub enum Step<F: Family> {
     /// What it shows begins, and the program holds on it for its hold, as its owner turns it
     /// into frames.
     Show {
         /// What it shows.
-        shows: F::Show,
+        shows: F::Shows,
         /// How long it holds, as the family gives it.
         hold: F::Hold,
     },
@@ -149,6 +150,7 @@ pub enum Step<F: Family> {
 
 /// A program: its steps in order, numbered by `StepIndex` from 0.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(bound = "")]
 pub struct Program<F: Family>(pub Vec<Step<F>>);
 
 /// Where in its program a cursor stands.
@@ -206,7 +208,7 @@ pub enum Event<'p, F: Family> {
         /// The show's step.
         step: StepIndex,
         /// What it shows.
-        shows: &'p F::Show,
+        shows: &'p F::Shows,
     },
     /// A signal handed this over.
     Signal(&'p F::Signal),
@@ -350,7 +352,7 @@ impl<F: Family> Program<F> {
     /// What the program shows where `cursor` stands: the show it stands on; nothing when it
     /// stands before a step, or on a step that isn't a show.
     #[must_use]
-    pub fn showing(&self, cursor: Cursor) -> Option<&F::Show> {
+    pub fn showing(&self, cursor: Cursor) -> Option<&F::Shows> {
         let At::On(step) = cursor.at else {
             return None;
         };
