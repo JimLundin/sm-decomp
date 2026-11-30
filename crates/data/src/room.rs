@@ -5,7 +5,9 @@ use crate::address::RomAddress;
 
 pub const ROOM_BANK: u8 = 0x8f;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash,
+)]
 pub struct RoomKey(pub RomAddress);
 
 impl RoomKey {
@@ -76,7 +78,7 @@ pub struct MapPosition {
     pub y: u8,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Screens {
     pub width: u8,
     pub height: u8,
@@ -96,7 +98,7 @@ impl Screens {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Scrollers {
     pub up: u8,
     pub down: u8,

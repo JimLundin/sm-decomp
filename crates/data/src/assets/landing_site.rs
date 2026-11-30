@@ -1,6 +1,6 @@
 use crate::dma::BusAddress;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Graphics {
     pub background: Vec<u16>,
     pub sprites: Vec<u8>,
@@ -9,7 +9,7 @@ pub struct Graphics {
     pub fills: Fills,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Fills {
     pub top_band: u16,
     pub first_blank: u16,

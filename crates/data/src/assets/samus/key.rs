@@ -12,14 +12,14 @@ pub fn shown_as(pose: Pose) -> Pose {
     Pose { aim, ..pose }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SpinSprite {
     Plain,
     SpaceJump,
     ScrewAttack,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Suit {
     First,
     VariaOrGravity,
@@ -48,7 +48,7 @@ impl From<types::Sprite> for Dress {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Worn {
     Always,
     Spin(SpinSprite),

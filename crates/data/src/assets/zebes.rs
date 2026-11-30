@@ -9,7 +9,7 @@ pub use types::zebes::{
     ZebesScene,
 };
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Zebes {
     pub scene: ZebesScene,
     pub ship_map: Vec<u8>,

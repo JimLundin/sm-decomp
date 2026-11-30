@@ -23,7 +23,7 @@ impl From<GraphicsRef> for BusAddress {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DirectHdmaProgram {
     pub control: u8,
     pub destination: u8,

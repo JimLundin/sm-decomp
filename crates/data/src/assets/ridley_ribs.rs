@@ -2,7 +2,7 @@ use crate::dma::BusAddress;
 
 pub const STRIP_WORDS: usize = 32;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Strip {
     pub source: BusAddress,
     pub words: [u16; STRIP_WORDS],
@@ -10,7 +10,7 @@ pub struct Strip {
 
 pub type Strips = [Strip; 2];
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Art {
     pub closed: Strips,
     pub partly_open: Strips,

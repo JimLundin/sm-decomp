@@ -2,6 +2,7 @@ use data::blocks::{
     Becomes, Family, Flip, Look, Mark, MetAs, OtherMetAs, Pair, PatternCell, Picture, Reaction,
     ReactionId, Reactions, Script, Sound, Step, Tables,
 };
+use serde_big_array::Array;
 
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
@@ -433,7 +434,7 @@ fn resolve_tables(read: Reader<'_>, places: &Places) -> Result<Tables, Refused> 
             0x10,
             area,
         )?;
-        tables.special.push(special.map(|plm| {
+        tables.special.push(Array(special.map(|plm| {
             plm.and_then(|plm| {
                 if plm == SCROLL_TOUCH {
                     Some(Mark::Scroll)
@@ -441,7 +442,7 @@ fn resolve_tables(read: Reader<'_>, places: &Places) -> Result<Tables, Refused> 
                     places.mark_of(plm, MetAs::Crumble)
                 }
             })
-        }));
+        })));
         let bombed = by_bts(
             read,
             (table::SPECIAL_BOMBED, 0x50),
@@ -449,9 +450,9 @@ fn resolve_tables(read: Reader<'_>, places: &Places) -> Result<Tables, Refused> 
             0x08,
             area,
         )?;
-        tables
-            .special_bombed
-            .push(bombed.map(|plm| plm.is_some_and(|plm| NOTHING.contains(&plm))));
+        tables.special_bombed.push(Array(
+            bombed.map(|plm| plm.is_some_and(|plm| NOTHING.contains(&plm))),
+        ));
         let shootable = by_bts(
             read,
             (table::SHOOTABLE, 0x50),
@@ -459,13 +460,13 @@ fn resolve_tables(read: Reader<'_>, places: &Places) -> Result<Tables, Refused> 
             0x08,
             area,
         )?;
-        tables
-            .shootable
-            .push(shootable.map(|plm| plm.and_then(|plm| places.mark_of(plm, MetAs::Shot))));
+        tables.shootable.push(Array(
+            shootable.map(|plm| plm.and_then(|plm| places.mark_of(plm, MetAs::Shot))),
+        ));
         let inside = by_bts(read, (0, 0), table::INSIDE_AREAS, 0x10, area)?;
-        tables
-            .inside
-            .push(inside.map(|plm| plm.is_some_and(|plm| INSIDE_NOTHING.contains(&plm))));
+        tables.inside.push(Array(
+            inside.map(|plm| plm.is_some_and(|plm| INSIDE_NOTHING.contains(&plm))),
+        ));
     }
     for index in 0..u16::from(table::BOMBABLE_ENTRIES) {
         let plm = read.word(Place::new(
@@ -539,7 +540,7 @@ pub fn load_with_places(rom: Lorom<'_>) -> Result<(Reactions, Places), Refused> 
             None => SPAWN_WAIT,
         };
         all.push(Reaction {
-            name: entry.name,
+            name: entry.name.to_owned(),
             family: entry.setup.family,
             whole_look,
             first_wait,

@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use serde_big_array::Array;
 pub use types::{Family, Flip, Look, MetAs, Pair, Picture, Script};
 
 use crate::level::{BlockKind, BombableBts, PlmChoice};
@@ -11,7 +12,7 @@ const AREA_TABLE: u8 = 0x80;
 )]
 pub struct ReactionId(pub u16);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sound {
     pub library: u8,
     pub number: u8,
@@ -29,7 +30,7 @@ impl Sound {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Becomes {
     Air,
     Block,
@@ -37,14 +38,14 @@ pub enum Becomes {
     StandInDown,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PatternCell {
     pub offset: Pair<i16>,
     pub becomes: Becomes,
     pub look: Look,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub enum Step {
     Sound(Sound),
     Show {
@@ -55,9 +56,9 @@ pub enum Step {
     End,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Reaction {
-    pub name: &'static str,
+    pub name: String,
     pub family: Family,
     pub whole_look: Option<Picture>,
     pub first_wait: u16,
@@ -77,7 +78,7 @@ impl Reaction {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mark {
     Reaction(ReactionId),
     Scroll,
@@ -86,7 +87,7 @@ pub enum Mark {
     Other(OtherMetAs),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OtherMetAs {
     NoFamily,
     Crumble,
@@ -99,18 +100,18 @@ pub enum Refused {
     Cell { kind: u8, bts: u8 },
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Reactions {
     all: Vec<Reaction>,
     tables: Tables,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tables {
-    pub special: Vec<[Option<Mark>; 256]>,
-    pub special_bombed: Vec<[bool; 256]>,
-    pub shootable: Vec<[Option<Mark>; 256]>,
-    pub inside: Vec<[bool; 256]>,
+    pub special: Vec<Array<Option<Mark>, 256>>,
+    pub special_bombed: Vec<Array<bool, 256>>,
+    pub shootable: Vec<Array<Option<Mark>, 256>>,
+    pub inside: Vec<Array<bool, 256>>,
     pub bombable: Vec<Mark>,
 }
 
@@ -139,7 +140,7 @@ fn past_table(kind: u8, bts: u8) -> bool {
     }
 }
 
-fn by_area<T: Copy>(tables: &[[T; 256]], area: Area, bts: u8) -> Option<T> {
+fn by_area<T: Copy>(tables: &[Array<T, 256>], area: Area, bts: u8) -> Option<T> {
     tables.get(row(area))?.get(usize::from(bts)).copied()
 }
 
@@ -243,7 +244,7 @@ impl Reactions {
                 number: block.kind.bts(),
                 means: match mark {
                     Mark::Reaction(id) => MarkMeaning::Reaction(ReactionName(
-                        self.get(id).ok_or(refused)?.name.to_owned(),
+                        self.get(id).ok_or(refused)?.name.clone(),
                     )),
                     Mark::Scroll => MarkMeaning::Scroll,
                     Mark::Nothing(met_as) => MarkMeaning::Nothing(met_as),

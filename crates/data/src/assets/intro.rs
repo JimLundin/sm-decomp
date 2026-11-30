@@ -5,7 +5,7 @@ pub use types::{Colour, Palette};
 
 use crate::level::cell;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Picture {
     EyesOpen,
     EyesHalfOpen,
@@ -20,14 +20,14 @@ pub enum Picture {
     Caret,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shows {
     Nothing,
     Picture(Picture),
     Letter { glyph: char, at: TextPlace },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cue {
     PageFive,
     PageFour,
@@ -40,7 +40,7 @@ pub enum Cue {
     Finish,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
     Show { shows: Shows, hold: u16 },
     Back(usize),
@@ -49,13 +49,13 @@ pub enum Step {
     End,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct DissolveSets {
     pub dims: Vec<u8>,
     pub brightens: Vec<u8>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Scene {
     pub page_one: Vec<Step>,
     pub page_two: Vec<Step>,
@@ -81,7 +81,7 @@ pub struct Scene {
 
 pub const BACKED_CELLS: usize = 512;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct IntroRoom {
     pub size: GridSize,
     pub cells: Vec<crate::level::Block>,
@@ -140,7 +140,7 @@ pub fn mark_bts(mark: CellMark) -> Option<u8> {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct RoomCells {
     pub fight: IntroRoom,
     pub discovery: IntroRoom,

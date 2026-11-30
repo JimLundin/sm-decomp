@@ -15,7 +15,7 @@ pub const FLIGHT_HEADINGS: [FiringDirection; 10] = [
     FiringDirection::UpFacingLeft,
 ];
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Headings<T> {
     pub up_facing_right: T,
     pub up_right: T,
@@ -47,7 +47,7 @@ impl<T> Headings<T> {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Damage(u16);
 
 impl TryFrom<u16> for Damage {
@@ -69,7 +69,7 @@ impl Damage {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Hold(u16);
 
 impl TryFrom<u16> for Hold {
@@ -91,16 +91,16 @@ impl Hold {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Radius {
     pub x: u8,
     pub y: u8,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TrailAppearanceId(pub u16);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Frame {
     pub hold: Hold,
     pub picture: SpriteId,
@@ -108,38 +108,38 @@ pub struct Frame {
     pub trail_appearance: TrailAppearanceId,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClipEnd {
     Remove,
     RepeatFrom(FrameNumber),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Clip {
     pub frames: Vec<Frame>,
     pub end: ClipEnd,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ClipId {
     Flight(FiringDirection),
     Impact,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Offset {
     pub x: i16,
     pub y: i16,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MuzzleAim {
     Forbidden,
     PreviousAim,
     Aimed(FiringDirection),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Muzzle {
     pub pose: Pose,
     pub aim: MuzzleAim,
@@ -148,24 +148,24 @@ pub struct Muzzle {
     pub moving: Headings<Offset>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TrailOffsets {
     pub left: Offset,
     pub right: Offset,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrailAppearance {
     PowerBeam(TrailOffsets),
     Inactive,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrailPresentation {
     EndsImmediately,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct PowerBeam {
     pub sheet: SpriteSheet,
     pub flight: Headings<Clip>,
@@ -185,7 +185,7 @@ impl PowerBeam {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Content {
     pub power: PowerBeam,
     pub muzzles: Vec<Muzzle>,
@@ -201,13 +201,13 @@ impl Content {
 #[cfg(test)]
 mod tests;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ExhaustFrame {
     pub hold: std::num::NonZeroU16,
     pub look: crate::spritemap::SpriteAttributes,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct IntroMissile {
     pub sheet: SpriteSheet,
     pub flight: Clip,

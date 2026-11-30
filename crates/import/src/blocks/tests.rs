@@ -122,7 +122,7 @@ fn the_games_reactions_import_with_their_marks() {
     assert_eq!(reactions.all().len(), ENTRIES.len());
     for (reaction, index) in reactions.all().iter().zip(0_u16..) {
         let id = ReactionId(index);
-        assert_eq!(reactions.named(reaction.name), Some(id));
+        assert_eq!(reactions.named(&reaction.name), Some(id));
         assert!(matches!(reaction.broken.last(), Some(Step::End)));
         let touched = reaction.family == Family::Bomb;
         assert_eq!(!reaction.touched.is_empty(), touched, "{}", reaction.name);

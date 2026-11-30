@@ -10,7 +10,9 @@ use core::num::NonZeroU16;
 use key::{Dress, Pose, Worn, shown_as};
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash,
+)]
 pub struct SpriteId(pub u16);
 
 #[derive(
@@ -18,19 +20,19 @@ pub struct SpriteId(pub u16);
 )]
 pub struct TilesId(pub u16);
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct TileUpload {
     pub first: Vec<u8>,
     pub second: Vec<u8>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct FrameTiles {
     pub top: TilesId,
     pub bottom: Option<TilesId>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Frame {
     pub top: Option<SpriteId>,
     pub bottom: Option<SpriteId>,
@@ -39,30 +41,44 @@ pub struct Frame {
     pub tiles: Option<FrameTiles>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    serde::Serialize,
+    serde::Deserialize,
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+)]
 pub struct FrameNumber(pub u16);
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct PoseArt<Shown = Frame> {
     pub key: Pose,
     pub worn: Worn,
     pub frames: Vec<Shown>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash,
+)]
 pub struct Chest {
     pub left: u16,
     pub up: u16,
     pub attributes: SpriteAttributes,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WallJumpDustArt {
     pub looks: [SpriteAttributes; 4],
     pub visits: [NonZeroU16; 4],
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct SpriteSheet {
     pub sprites: Vec<Spritemap>,
     pub uploads: Vec<TileUpload>,
@@ -80,13 +96,13 @@ impl SpriteSheet {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Unkeyed {
     pub id: PoseId,
     pub frames: Vec<Frame>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct SamusAssets<Shown = Frame> {
     pub sheet: SpriteSheet,
     pub clips: Vec<PoseArt<Shown>>,

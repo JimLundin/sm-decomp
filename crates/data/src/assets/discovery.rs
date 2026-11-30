@@ -3,26 +3,26 @@ use core::num::NonZeroU16;
 pub use types::Pair;
 pub use types::discovery::{Coord, Offset, RoomPoint};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Frame {
     pub picture: u16,
     pub hold: NonZeroU16,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Clip {
     pub first: Frame,
     pub rest: Vec<Frame>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Flight {
     pub picture: u16,
     pub drift: Offset,
     pub path: Vec<Offset>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Scene {
     pub drawings: Vec<Spritemap>,
     pub home: RoomPoint,

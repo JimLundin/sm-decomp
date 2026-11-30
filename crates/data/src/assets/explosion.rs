@@ -3,7 +3,7 @@ pub use types::{Colour, Pair, Palette, explosion::*};
 
 use crate::spritemap::Spritemap;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Station {
     pub scene: ExplosionScene,
     pub station_map: Vec<u8>,

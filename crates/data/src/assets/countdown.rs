@@ -1,19 +1,19 @@
 use crate::{address::RomAddress, spritemap::Spritemap};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Figures {
     pub frame: Spritemap,
     pub digits: [Spritemap; 10],
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct IndirectHdmaStart {
     pub source: RomAddress,
     pub lines: u8,
     pub indirect_address: u16,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct IndirectHdmaProgram {
     pub control: u8,
     pub destination: u8,

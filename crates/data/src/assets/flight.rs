@@ -4,13 +4,13 @@ pub use types::flight::{
     WholePlace, Zoom,
 };
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct SpriteArt {
     pub map: crate::spritemap::Spritemap,
     pub palette: u8,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct SpritePictures {
     pub rushing: SpriteArt,
     pub large_asteroids: SpriteArt,

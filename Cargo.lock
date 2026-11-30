@@ -81,6 +81,7 @@ dependencies = [
  "canonical",
  "samus_appearance",
  "serde",
+ "serde-big-array",
  "types",
 ]
 
@@ -234,6 +235,7 @@ dependencies = [
  "enum-map",
  "samus_appearance",
  "serde",
+ "serde-big-array",
  "sha2",
  "types",
 ]

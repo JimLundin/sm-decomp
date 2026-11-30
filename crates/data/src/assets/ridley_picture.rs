@@ -1,6 +1,6 @@
 use crate::spritemap::{ExtendedMap, Spritemap};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct BodyLooks {
     pub rest: Vec<ExtendedMap>,
     pub open: Vec<ExtendedMap>,
@@ -9,7 +9,7 @@ pub struct BodyLooks {
     pub takeoff2: Vec<ExtendedMap>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Art {
     pub baby: [Spritemap; 3],
     pub wings: [[Spritemap; 10]; 2],

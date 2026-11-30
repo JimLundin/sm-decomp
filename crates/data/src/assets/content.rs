@@ -21,7 +21,7 @@ pub struct Content {
     pub looks: Looks,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Rooms {
     pub world: world::World,
     pub tilesets: tilesets::Tilesets,
@@ -31,14 +31,14 @@ pub struct Rooms {
     pub reactions: blocks::Reactions,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Screens {
     pub hud: hud::HudPictures,
     pub opening: start::Hud,
     pub maps: map::AreaMaps,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Scenes {
     pub intro: intro::Scene,
     pub intro_rooms: intro::RoomCells,
@@ -50,7 +50,7 @@ pub struct Scenes {
     pub demo: playback::ScenePad,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Ceres {
     pub graphics: std::sync::Arc<RoomGraphics>,
     pub wall_jump_dust: samus::WallJumpDustArt,
@@ -59,7 +59,7 @@ pub struct Ceres {
     pub warning: ridley_warning::Art,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Looks {
     pub flight: flight::SpritePictures,
     pub clock: countdown::Figures,
@@ -68,7 +68,7 @@ pub struct Looks {
     pub ridley_ribs: ridley_ribs::Art,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct RoomGraphics {
     pub standard: landing_site::Graphics,
     pub beam: (dma::BusAddress, Vec<u16>),

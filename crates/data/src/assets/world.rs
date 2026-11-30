@@ -9,26 +9,26 @@ use crate::level::{Block, BlockKind, DoorIndex, ScrollArea};
 use crate::plm::PlmPopulation;
 use crate::room::{Area, Screens, Scrollers};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Door {
     To(DoorwayId),
     Nowhere,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct PlacedDoor {
     pub exit: Door,
     pub footprint: Vec<DoorCellPlacement>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DoorCellPlacement {
     pub version: usize,
     pub cell: types::Cell,
     pub flag: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Doorway {
     pub id: DoorwayId,
     pub room: RoomId,
@@ -36,14 +36,14 @@ pub struct Doorway {
     pub rule: DoorRule,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DoorRule {
     FromCeresElevatorShaft,
     Nothing,
     ToCeresElevatorShaft,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RoomSetup {
     CeresHaze,
     CeresHazeDoorShut { top: [u16; 2] },
@@ -61,7 +61,7 @@ impl RoomSetup {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ScreenCoordinate(pub u8);
 
 impl ScreenCoordinate {
@@ -71,14 +71,14 @@ impl ScreenCoordinate {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Arrival {
     pub way: Heading,
     pub view: Pair<ScreenCoordinate>,
     pub speed: Option<Fixed>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Condition {
     EnteredBy(DoorwayId),
     Happened(Event),
@@ -88,20 +88,20 @@ pub enum Condition {
     PowerBombs,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct MapPlace {
     pub area: Area,
     pub x: u8,
     pub y: u8,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Back {
     Level,
     Background,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Version {
     pub level: Vec<Block>,
     pub scrolls: Vec<ScrollArea>,
@@ -117,14 +117,14 @@ pub struct Version {
     pub setup: RoomSetup,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CeresVentPlacement {
     pub slot: usize,
     pub facing: CeresVentFacing,
     pub position: Pair<Px>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CeresVentFacing {
     Up,
     Left,
@@ -134,14 +134,14 @@ pub enum CeresVentFacing {
     ShaftRight,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CeresDoorPlacement {
     pub slot: usize,
     pub kind: CeresDoorKind,
     pub position: Pair<Px>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CeresDoorKind {
     Door(Side),
     GetawayWall(Side),
@@ -150,19 +150,19 @@ pub enum CeresDoorKind {
     ShaftOverlay,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Conditional {
     pub condition: Condition,
     pub version: Version,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ItemLighting {
     Lit,
     Dark,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Room {
     pub id: RoomId,
     pub place: MapPlace,
@@ -215,7 +215,7 @@ impl Room {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct World {
     rooms: Vec<Room>,
     doorways: Vec<Doorway>,

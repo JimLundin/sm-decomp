@@ -1,13 +1,17 @@
 use types::Pair;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash,
+)]
 pub enum SpriteSize {
     #[default]
     Small,
     Large,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash,
+)]
 pub struct SpriteAttributes {
     pub tile: u16,
     pub palette: u8,
@@ -39,7 +43,9 @@ impl SpriteAttributes {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash,
+)]
 pub struct SpritemapEntry {
     pub x: i16,
     pub y: u8,
@@ -47,18 +53,18 @@ pub struct SpritemapEntry {
     pub attributes: SpriteAttributes,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Spritemap {
     pub entries: Vec<SpritemapEntry>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ExtendedPiece {
     pub sprite: SpritemapEntry,
     pub x_word: u16,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct ExtendedMap {
     pub offset: Pair<i16>,
     pub pieces: Vec<ExtendedPiece>,

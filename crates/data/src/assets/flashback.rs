@@ -1,7 +1,7 @@
 use crate::spritemap::Spritemap;
 pub use types::{Colour, ROW_COLOURS, RowColours};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Scene {
     pub brain: [Spritemap; 3],
     pub ring: [Spritemap; 3],

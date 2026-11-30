@@ -2,13 +2,13 @@ use super::start::{Look, Picture};
 
 pub type Icon<const ACROSS: usize> = [[Look; ACROSS]; 2];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ItemIcons {
     pub missiles: Icon<3>,
     pub other: [Icon<2>; 4],
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HudPictures {
     pub blank: Picture,
     pub digits: [Look; 10],

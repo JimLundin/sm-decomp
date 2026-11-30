@@ -17,7 +17,9 @@ define_registry! {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash,
+)]
 pub struct SpriteRow(u8);
 
 impl SpriteRow {
@@ -46,25 +48,25 @@ impl SpriteRow {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EnemyGraphics {
     pub species: SpeciesId,
     pub row: SpriteRow,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct EnemyTilePatch {
     pub offset: usize,
     pub bytes: Vec<u8>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct DoorEnemyTiles {
     pub to: usize,
     pub words: Vec<u16>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Species {
     pub id: SpeciesId,
     pub palette: Option<RowColours>,
@@ -72,7 +74,7 @@ pub struct Species {
 
 pub type DoorShades = [Colour; ROW_COLOURS - 1];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CeresDoorColours {
     pub calm: DoorShades,
     pub escape: DoorShades,
@@ -89,7 +91,7 @@ impl Default for CeresDoorColours {
 
 pub type BeaconShades = [Colour; BeaconColours::SHADES];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BeaconColours {
     pub sets: [BeaconShades; Self::STEPS],
 }
@@ -114,7 +116,7 @@ pub type EyeShades = [Colour; 3];
 
 pub type BodyShades = [Colour; 11];
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct CeresRidleyColours {
     pub door: RowColours,
     pub baby: RowColours,
@@ -143,7 +145,7 @@ impl Default for CeresRidleyColours {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Getaway {
     pub left_wall: types::Pair<types::Px>,
     pub right_wall: types::Pair<types::Px>,
@@ -166,7 +168,7 @@ impl Default for Getaway {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Actors {
     pub species: Vec<Species>,
     pub common: RowColours,

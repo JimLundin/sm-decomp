@@ -68,7 +68,7 @@ impl MapCells {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct AreaMap {
     pub area: Area,
     pub tiles: Vec<u16>,
@@ -76,7 +76,7 @@ pub struct AreaMap {
     pub station: MapCells,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct AreaMaps(pub Vec<AreaMap>);
 
 #[cfg(test)]
