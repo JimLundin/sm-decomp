@@ -459,8 +459,8 @@ id = "C-ring-protection-replaces"
 source = "constructed"
 entries = ["RingProtection"]
 before = { energy_whole = 24, energy_fraction = 5, pending_whole = 2, pending_fraction = 3, warning = "On", protection = 48 }
-ring_protection = { frames = 11 }
-after = { energy_whole = 24, energy_fraction = 5, pending_whole = 2, pending_fraction = 3, warning = "On", protection = 11 }
+ring_protection = { frames = 7 }
+after = { energy_whole = 24, energy_fraction = 5, pending_whole = 2, pending_fraction = 3, warning = "On", protection = 7 }
 
 [[vector]]
 id = "C-ring-protection-absent"
