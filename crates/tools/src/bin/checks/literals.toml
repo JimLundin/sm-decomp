@@ -1,7 +1,19 @@
-# The numeric literals in game's production code that predate `cargo checks literals`,
-# by file, then item, then spelling with its count. Each one is behaviour to move into a
-# clean model's Rules or data through an observer round; the list only shrinks.
+# Game's numeric literals outside exact, state and tests,
+# by file, then item, then spelling with its count. Counts by spelling cannot grow
+# relative to the same scope at the merge base.
 # `cargo checks literals --write` rewrites it from the working tree.
+
+["crates/game/src/commit.rs"]
+"const OAM_BYTES" = { "544" = 1 }
+"const SAMUS_BOTTOM_TILES" = { "0x6080" = 1, "0x6180" = 1, "2" = 1 }
+"const SAMUS_TOP_TILES" = { "0x6000" = 1, "0x6100" = 1, "2" = 1 }
+"fn words" = { "2" = 1 }
+"fn write_vram" = { "2" = 2 }
+"impl Video::fn transfer_samus_half" = { "2" = 1 }
+"impl Video::fn upload_cgram" = { "2" = 1 }
+
+["crates/game/src/intent.rs"]
+"impl BlockLine::fn blocks" = { "16" = 1, "17" = 1 }
 
 ["crates/game/src/production/animation.rs"]
 "const PLAYED" = { "3" = 1 }
@@ -179,3 +191,6 @@
 "const MAX_SPEED_MAGNITUDE" = { "32768" = 1 }
 "const SPEED_UNITS_PER_PIXEL" = { "256" = 1 }
 "impl beam::World for CandidateWorld<'_>::fn contact_cell" = { "4" = 2 }
+
+["crates/game/src/samus_appearance_bridge/elevator.rs"]
+"fn accepts" = { "128" = 1, "2" = 1 }
