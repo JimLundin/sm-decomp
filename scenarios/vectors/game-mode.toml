@@ -133,3 +133,77 @@ entries = ["SceneContinues"]
 takes = [
     { mode = "LandingLoad", report = "ZebesFlightReady", next = "Unchanged" },
 ]
+
+# Append to game-mode vectors. Recorded rows identify witnessed distinctions. Constructed
+# coordinate values and stage names exercise routing without requiring game content.
+# Order names the schedule selected for each case. The map-equal record compares the map only.
+[[running_frame]]
+id = "R-running"
+entries = ["RunningFrame"]
+source = "recorded: Ceres running"
+row = "Ceres running"
+first = 7
+last = 15
+map = false
+order = ["Movement", "Appearance", "Camera"]
+holds = 5
+advances = 4
+contact = 10
+wrap = 14
+
+[[running_frame]]
+id = "R-running-release"
+entries = ["RunningFrame"]
+source = "recorded: Ceres running"
+row = "Ceres running"
+first = 127
+last = 142
+map = false
+order = ["Movement", "Appearance", "Camera"]
+
+[[running_frame]]
+id = "R-map-distinct"
+entries = ["RunningFrame"]
+source = "recorded: Ceres running"
+row = "Ceres running"
+first = 79
+last = 79
+map = true
+order = ["Movement", "MiniMap", "Appearance", "Camera"]
+map_position_differs = true
+map_cells = 15
+
+[[running_frame]]
+id = "R-map-equal"
+entries = ["RunningFrame"]
+source = "recorded: Ceres running"
+row = "Ceres running"
+first = 80
+last = 80
+map = true
+order = ["Movement", "MiniMap", "Appearance", "Camera"]
+map_position_differs = false
+map_cells = 15
+
+[[running_frame]]
+id = "C-moving-and-turning"
+entries = ["RunningFrame"]
+source = "constructed: distinct frame positions"
+previous_position = [22, 17]
+early_position = [25, 17]
+completed_position = [26, 18]
+map = true
+order = ["Movement", "MiniMap", "Appearance", "Camera"]
+map_position = [25, 17]
+camera_position_input = [26, 18]
+
+[[running_frame]]
+id = "C-moving-without-map"
+entries = ["RunningFrame"]
+source = "constructed: distinct frame positions"
+previous_position = [34, 19]
+early_position = [32, 19]
+completed_position = [31, 19]
+map = false
+order = ["Movement", "Appearance", "Camera"]
+camera_position_input = [31, 19]
