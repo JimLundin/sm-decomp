@@ -1,16 +1,15 @@
 #![cfg(not(doctest))]
 
-use enum_map::Enum;
 use types::Colour;
 pub use types::haze::{
     HAZE_BAND_COUNT, HazeBands, HazeColour, HazeFade, HazeLevel, HazePeak, HazeState,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
-pub enum BehaviourId {
-    HazeBrightens,
-    HazeSettles,
-    HazeHolds,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HazeChange {
+    BrightEdgeGrew,
+    ReachedSteady,
+    StayedSteady,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,23 +34,23 @@ pub struct DisplayIntent {
 pub struct HazeStep {
     pub state: HazeState,
     pub display: DisplayIntent,
-    pub behaviour: BehaviourId,
+    pub change: HazeChange,
 }
 
 #[must_use]
 pub fn ordinary_opportunity(mut state: HazeState) -> HazeStep {
-    let (behaviour, bands) = match state.fade {
+    let (change, bands) = match state.fade {
         HazeFade::Brightening(peak) => {
             if let Some(level) = peak.level_to_prepare() {
                 state.bands = gradient(level);
                 state.fade = HazeFade::Brightening(level.following_peak());
-                (BehaviourId::HazeBrightens, BandIntent::Prepare)
+                (HazeChange::BrightEdgeGrew, BandIntent::Prepare)
             } else {
                 state.fade = HazeFade::Steady;
-                (BehaviourId::HazeSettles, BandIntent::Retain)
+                (HazeChange::ReachedSteady, BandIntent::Retain)
             }
         }
-        HazeFade::Steady => (BehaviourId::HazeHolds, BandIntent::Retain),
+        HazeFade::Steady => (HazeChange::StayedSteady, BandIntent::Retain),
     };
     HazeStep {
         state,
@@ -60,7 +59,7 @@ pub fn ordinary_opportunity(mut state: HazeState) -> HazeStep {
             backdrop: Colour::BLACK,
             third_background: ThirdBackground::Excluded,
         },
-        behaviour,
+        change,
     }
 }
 

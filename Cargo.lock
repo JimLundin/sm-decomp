@@ -803,7 +803,6 @@ dependencies = [
 name = "world_haze"
 version = "0.1.0"
 dependencies = [
- "enum-map",
  "serde",
  "toml",
  "types",
