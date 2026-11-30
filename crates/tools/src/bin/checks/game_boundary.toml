@@ -160,7 +160,7 @@ decisions = 17
 decisions = 33
 
 ["crates/game/src/production/played/intro_missiles.rs"]
-decisions = 28
+decisions = 24
 
 ["crates/game/src/production/played/intro_rooms.rs"]
 decisions = 29

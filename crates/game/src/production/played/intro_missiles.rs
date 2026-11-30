@@ -28,10 +28,10 @@ impl Eq for Content {}
 
 impl Content {
     pub fn new(art: asset::IntroMissile, power: PowerContent) -> Result<Self, Fault> {
-        if !matches!(art.flight.end, asset::ClipEnd::RepeatFrom(_))
-            || art.impact.end != asset::ClipEnd::Remove
-            || art.exhaust.is_empty()
-        {
+        let asset::ClipEnd::RepeatFrom(first) = art.flight.end else {
+            return Err(Fault::Content);
+        };
+        if art.impact.end != asset::ClipEnd::Remove || art.exhaust.is_empty() {
             return Err(Fault::Content);
         }
         let flight_clip = w1::ClipId(FLIGHT.to_owned());
@@ -51,9 +51,14 @@ impl Content {
             clips: BTreeMap::from([
                 (
                     flight_clip.clone(),
-                    clip(&art, &art.flight, Some(&exhaust_id))?,
+                    clip(
+                        &art,
+                        &art.flight,
+                        Some(usize::from(first.0)),
+                        Some(&exhaust_id),
+                    )?,
                 ),
-                (impact_clip.clone(), clip(&art, &art.impact, None)?),
+                (impact_clip.clone(), clip(&art, &art.impact, None, None)?),
             ]),
             flight_clip,
             impact_clip,
@@ -83,6 +88,7 @@ impl Content {
 fn clip(
     art: &asset::IntroMissile,
     asset: &asset::Clip,
+    repeat: Option<usize>,
     exhaust: Option<&w1::TrailAppearanceId>,
 ) -> Result<w1::Clip, Fault> {
     let frames = asset
@@ -104,12 +110,10 @@ fn clip(
     if frames.is_empty() {
         return Err(Fault::Content);
     }
-    let ending = match asset.end {
-        asset::ClipEnd::Remove => w1::ClipEnding::Remove,
-        asset::ClipEnd::RepeatFrom(first) => w1::ClipEnding::RepeatFrom(
-            w1::ClipFrame::new(usize::from(first.0), frames.len()).ok_or(Fault::Content)?,
-        ),
-    };
+    let ending = repeat
+        .map(|first| w1::ClipFrame::new(first, frames.len()).ok_or(Fault::Content))
+        .transpose()?
+        .map_or(w1::ClipEnding::Remove, w1::ClipEnding::RepeatFrom);
     Ok(w1::Clip { frames, ending })
 }
 
@@ -140,7 +144,7 @@ pub fn prepare(
         eligible,
         selected: selection.item() == Some(ITEM),
         ammo: stock.count,
-        cancel_after_shot: matches!(selection, Selection::OneShot(_)),
+        cancel_after_shot: selection.one_shot().is_some(),
     };
     let output = w1::update_intro_fight(&mut state, input, supply, &content.model, rules, world);
     Prepared { state, output }
