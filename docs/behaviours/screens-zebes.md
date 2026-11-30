@@ -132,9 +132,8 @@ picture and colour references before play. Language choice changes the subtitle'
 - kind: mechanic.
 - summary: the ship drifts right, banks left and then recedes as it drifts left.
 - params: a shift along y of +1/8 px per frame. A shift along x of −1/2 px per frame while
-  `Rightward` or `Banking`, +1/8 px per frame while `Leftward`. Each increase holds zoom at 32,767 if
-  it would go higher. Each row tests the zoom
-  before the increment, and banking tests x after its drift.
+  `Rightward` or `Banking`, +1/8 px per frame while `Leftward`. An increase stops at
+  32,767. Each row tests zoom before the increment. Banking tests x after its drift.
 - switch: Fixed.
 - `Rightward`, zoom below 1,152 → drift and add 4 to zoom [R-right].
 - `Rightward`, zoom at least 1,152 → drift, keep zoom, enter `Banking` [R-bank-starts].

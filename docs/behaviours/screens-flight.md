@@ -178,8 +178,8 @@ of them in any value this spec allows, read them back, carry them and restore th
 - While a track waits, nothing of the flight changes and the screen stays dark (R-wait).
 - `WaitingForMusic`, no track waits → the stage `RushingIn`, the brightness level 15, `Shown`
   [R-appear, C-appear-from-lit]
-- So the stars take their first rush on that same frame (`StarsRushPast`): the picture appears with them
-  already moving (R-appear).
+- So the stars take their first rush on that same frame (`StarsRushPast`). The picture appears
+  with them already moving (R-appear).
 - checked: oracle (recorded cases S2, S3); constructed.
 
 ## 3. The rush toward the camera, and the turn
