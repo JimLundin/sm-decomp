@@ -7613,3 +7613,49 @@ entries = ["WarningSchedule"]
 sprites = ["S1", "S2", "S3", "S4", "S5", "S6", "S7"]
 foreground = ["L1", "L2", "L3", "L4", "L5", "D1", "D2", "D3"]
 after = { schedule = [["S1"], ["S2"], ["S3"], ["S4"], ["S5"], ["S6"], ["S7", "L1"], ["L2"], ["L3"], ["L4"], ["L5"], ["D1"], ["D2"], ["D3"]] }
+
+# Mounted vent participation. The anchor and camera are unsigned whole pixels. The
+# initial vent is either waiting to first puff or already in a visible puff. A missing
+# actor opportunity has no result. A skipped actor can retain a visible puff.
+
+[[mounted_vent_turn]]
+id = "C-mounted-hidden-ran"
+source = "constructed"
+entries = ["MountedVentParticipation"]
+input = { offered = true, mount = [100, 90], camera = [100, 90], phase = "Placed", remaining = 4 }
+after = { participation = "Ran", shown = false, touch = false }
+
+[[mounted_vent_turn]]
+id = "C-mounted-shown-ran"
+source = "constructed"
+entries = ["MountedVentParticipation"]
+input = { offered = true, mount = [92, 90], camera = [100, 90], phase = "Puffing", remaining = 3 }
+after = { participation = "Ran", shown = true, touch = false }
+
+[[mounted_vent_turn]]
+id = "C-mounted-outside-skipped"
+source = "constructed"
+entries = ["MountedVentParticipation"]
+input = { offered = true, mount = [91, 90], camera = [100, 90], phase = "Puffing", remaining = 3 }
+after = { participation = "Skipped", shown = true, touch = false }
+
+[[mounted_vent_turn]]
+id = "R-mounted-held"
+source = "chain-any-0010-DF8D:240"
+entries = ["MountedVentParticipation"]
+input = { offered = false }
+after = {}
+
+[[mounted_vent_turn]]
+id = "R-mounted-first-turn"
+source = "chain-any-0010-DF8D:239"
+entries = ["MountedVentParticipation"]
+input = { offered = true, mount = [94, 504], camera = [0, 512], phase = "Placed", remaining = 8 }
+after = { participation = "Ran", shown = false, touch = false }
+
+[[mounted_vent_turn]]
+id = "R-mounted-first-outside"
+source = "chain-any-0010-DF8D:239"
+entries = ["MountedVentParticipation"]
+input = { offered = true, mount = [94, 108], camera = [0, 512], phase = "Placed", remaining = 11 }
+after = { participation = "Skipped", shown = false, touch = false }
