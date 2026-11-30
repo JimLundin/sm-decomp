@@ -15,6 +15,9 @@ owner receive the two events on the final cut.
 
 ## Values the scene carries
 
+Screens-zebes owns `ZebesState` and the quantities that change as the flight plays.
+The admitted scene content and the subtitle choice keep their shared types.
+
 One F4 step advances a finished frame. On a borrowed lag cut F4 holds its last published
 picture and emits no new events. T1 handles the preparatory drawing transfers during the
 setup frame.
