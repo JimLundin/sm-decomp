@@ -1,0 +1,101 @@
+# Invented occupants are named strings. An empty string denotes a free slot.
+# Each pass supplies pre-pass arrivals and scripted turn results by occupant.
+# "held" skips the pass; these rows supply no arrivals before a held pass.
+# Expect compares exact visit order and occupancy by slot after each pass.
+
+[[vector]]
+id = "C-slot-empty"
+entries = ["PlaceInASlot"]
+capacity = 3
+take = "highest"
+visit = "ascending"
+pass = [{ visits = [], after = ["", "", ""] }]
+
+[[vector]]
+id = "C-slot-highest"
+entries = ["PlaceInASlot", "SlotsTakeTurns"]
+capacity = 4
+take = "highest"
+visit = "ascending"
+before = ["", "", "old", ""]
+pass = [{ arrivals = ["first", "second"], visits = ["second", "old", "first"], after = ["", "second", "old", "first"] }]
+
+[[vector]]
+id = "C-slot-lowest"
+entries = ["PlaceInASlot", "SlotsTakeTurns"]
+capacity = 4
+take = "lowest"
+visit = "descending"
+before = ["", "old", "", ""]
+pass = [{ arrivals = ["first", "second"], visits = ["second", "old", "first"], after = ["first", "old", "second", ""] }]
+
+[[vector]]
+id = "C-slot-full"
+entries = ["PlaceInASlot", "SlotsTakeTurns"]
+capacity = 2
+take = "highest"
+visit = "ascending"
+before = ["old", "leaving"]
+[[vector.pass]]
+arrivals = ["lost"]
+turns = { leaving = { leaves = true } }
+visits = ["old", "leaving"]
+after = ["old", ""]
+
+[[vector]]
+id = "C-slot-turn-arrivals"
+entries = ["PlaceInASlot", "SlotsTakeTurns"]
+capacity = 3
+take = "highest"
+visit = "descending"
+before = ["", "last", "parent"]
+[[vector.pass]]
+turns = { parent = { leaves = true, arrivals = ["child", "sibling", "lost"] } }
+visits = ["parent", "last"]
+after = ["sibling", "last", "child"]
+[[vector.pass]]
+visits = ["child", "last", "sibling"]
+after = ["sibling", "last", "child"]
+
+[[vector]]
+id = "C-slot-arrival-waits"
+entries = ["PlaceInASlot", "SlotsTakeTurns"]
+capacity = 3
+take = "lowest"
+visit = "ascending"
+before = ["parent", "", "last"]
+[[vector.pass]]
+turns = { parent = { arrivals = ["child"] } }
+visits = ["parent", "last"]
+after = ["parent", "child", "last"]
+[[vector.pass]]
+visits = ["parent", "child", "last"]
+after = ["parent", "child", "last"]
+
+[[vector]]
+id = "C-slot-hold"
+entries = ["SlotsTakeTurns"]
+capacity = 2
+take = "highest"
+visit = "descending"
+before = ["", "old"]
+[[vector.pass]]
+held = true
+turns = { old = { leaves = true } }
+visits = []
+after = ["", "old"]
+
+[[vector]]
+id = "C-slot-stay-state"
+entries = ["SlotsTakeTurns"]
+capacity = 2
+take = "highest"
+visit = "ascending"
+before = ["", "waiting"]
+[[vector.pass]]
+turns = { waiting = { becomes = "ready" } }
+visits = ["waiting"]
+after = ["", "ready"]
+[[vector.pass]]
+visits = ["ready"]
+after = ["", "ready"]
