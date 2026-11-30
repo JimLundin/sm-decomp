@@ -76,7 +76,7 @@ fn first_owners(
     let mut state = seed::read(prior, rom, &format, false)?;
     let hud = carried_hud(prior, &assets.screens, &mut state)?;
     let standing =
-        standing::admit_art(prior, &mut state, rom, assets.samus.standing.clone(), false)?;
+        standing::admit_art(prior, &mut state, rom, assets.standing_samus.clone(), false)?;
     Ok((
         state,
         blackout::Content {

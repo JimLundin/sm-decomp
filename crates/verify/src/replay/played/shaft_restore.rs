@@ -48,9 +48,11 @@ impl Checkpoint {
         Ok(Self {
             art: run
                 .played
-                .shaft_overlay_art
-                .clone()
-                .ok_or(Refused::Content)?,
+                .graphics
+                .as_deref()
+                .ok_or(Refused::Content)?
+                .shaft
+                .clone(),
             entry: to_bytes(&run.state.passage.room.entry),
             clock_picture: to_bytes(&run.state.clock_picture),
             actors,
@@ -59,7 +61,7 @@ impl Checkpoint {
 
     fn check_content(&self, content: &Content) -> Result<(), Refused> {
         let track = content.shaft_track.as_ref().ok_or(Refused::Content)?;
-        if content.shaft_overlay_art.as_ref() != Some(&self.art)
+        if content.graphics.as_deref().map(|graphics| &graphics.shaft) != Some(&self.art)
             || *track != shaft::track(&self.art)
             || TiltTrack::new(track).is_none()
         {
@@ -217,7 +219,8 @@ fn check_admission(live: &Run<'_>) {
     mismatched.played.shaft_track.as_mut().unwrap().reverse();
     assert!(matches!(saved.restore(&mismatched), Err(Refused::Content)));
     mismatched.played.shaft_track = live.played.shaft_track;
-    let art = mismatched.played.shaft_overlay_art.as_mut().unwrap();
+    let graphics = std::sync::Arc::make_mut(mismatched.played.graphics.as_mut().unwrap());
+    let art = &mut graphics.shaft;
     *art.overlay.first_mut().unwrap() ^= 1;
     assert!(matches!(saved.restore(&mismatched), Err(Refused::Content)));
 

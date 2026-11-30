@@ -39,7 +39,7 @@ pub(super) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content)
         record,
         &mut blackout,
         rom,
-        assets.samus.standing.clone(),
+        assets.standing_samus.clone(),
         late,
     )?;
     blackout.video.dma = record.ppu.dma.map(crate::replay::landing_site::channel);
@@ -65,7 +65,7 @@ pub(super) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content)
             ordinary: Some(blackout::seed::ordinary(record)?),
         },
         raster_opening,
-        departure: departure_content(&assets.scenes),
+        departure: departure_content(assets),
     };
     Ok((shaft, assets))
 }

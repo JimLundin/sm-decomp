@@ -21,6 +21,7 @@ impl Content {
 
     pub(super) fn from_screens(screens: &data::assets::Screens) -> Result<Self, Outcome> {
         let p = screens.hud;
+        let [super_missiles, power_bombs, grapple_beam, x_ray_scope] = p.icons.other;
         let pictures = HudPictures {
             blank: p.blank,
             digits: p.digits,
@@ -29,10 +30,10 @@ impl Content {
             reserve_sign: p.reserve_sign,
             icons: Icons {
                 missiles: p.icons.missiles,
-                super_missiles: p.icons.super_missiles,
-                power_bombs: p.icons.power_bombs,
-                grapple_beam: p.icons.grapple_beam,
-                x_ray_scope: p.icons.x_ray_scope,
+                super_missiles,
+                power_bombs,
+                grapple_beam,
+                x_ray_scope,
             },
             map_blank: p.map_blank,
             diagonal: p.diagonal,

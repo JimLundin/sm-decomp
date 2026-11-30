@@ -17,8 +17,5 @@ pub struct BodyFrame<Picture> {
     pub tiles: Option<FrameTiles>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Art {
-    pub body: SamusAssets<BodyFrame<StepPicture>>,
-    pub standing: StandingArt<ElevatorArt<RomWords>>,
-}
+pub type Body = SamusAssets<BodyFrame<StepPicture>>;
+pub type Standing = StandingArt<ElevatorArt<RomWords>>;

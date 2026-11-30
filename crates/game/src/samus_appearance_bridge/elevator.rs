@@ -1,8 +1,4 @@
-use data::assets::samus::body::StandingArt;
-use data::dma::RomWords;
-use samus_appearance::ElevatorArt;
-
-pub type Art = StandingArt<ElevatorArt<RomWords>>;
+pub use data::assets::samus::body::Standing as Art;
 
 use crate::state::video::StandingStrips;
 

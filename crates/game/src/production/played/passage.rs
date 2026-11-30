@@ -176,13 +176,14 @@ impl super::State {
     ) -> Result<Loaded, Fault> {
         let loaded = self.load_with_overlay(report.call, passing, content, palette, random)?;
         let destination = loaded.room.as_ref().unwrap_or(&self.passage.room);
+        let graphics = content.graphics.as_deref();
         match passing.room_hdma {
             RoomHdma::Reset => self.room_video.reset_ridley_main_screen(),
             RoomHdma::RidleyMainScreenComplete
                 if destination.id == data::assets::world::rooms::CERES_RIDLEY_ROOM =>
             {
                 self.room_video.finish_ridley_main_screen(
-                    content.ridley_main_screen.ok_or(Fault::RidleyMainScreen)?,
+                    graphics.ok_or(Fault::RidleyMainScreen)?.ridley_main_screen,
                 );
             }
             RoomHdma::Hold | RoomHdma::RidleyMainScreenComplete => {}
@@ -190,7 +191,11 @@ impl super::State {
         let raster = (passing.shaft_raster == ShaftRaster::Finished
             && destination.entry.haze == shaft_entry::Haze::Red
             && destination.entry.view.room.split != types::shaft_entry::ViewSplit::Unsplit)
-            .then(|| content.shaft_raster.as_ref().ok_or(Fault::ShaftRaster))
+            .then(|| {
+                graphics
+                    .map(|graphics| &graphics.shaft_raster)
+                    .ok_or(Fault::ShaftRaster)
+            })
             .transpose()?;
         if report.call == Some(RoomCall::FetchTiles) {
             self.publish_tileset(report.call, content)?;
@@ -198,7 +203,7 @@ impl super::State {
             self.finish_shaft_background(
                 loaded.room.as_ref(),
                 passing.shaft_background,
-                &content.shaft_effects,
+                graphics.map_or(&[], |graphics| graphics.shaft_effects.as_slice()),
             )?;
         }
         if passing.enemy_tiles == EnemyTileTransfer::Published
@@ -266,7 +271,7 @@ impl super::State {
     ) -> Result<Loaded, Fault> {
         let loaded = self.load(call, passing, content, palette, random)?;
         if loaded.shaft_placement.is_some() {
-            let art = content.shaft_overlay_art.as_ref().ok_or(Fault::Escape)?;
+            let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
             super::room_video::ShaftOverlay::publish(&mut self.room_video.video, art)
                 .ok_or(Fault::Escape)?;
         }

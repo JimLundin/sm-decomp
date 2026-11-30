@@ -123,14 +123,14 @@ fn shown_steps_project_the_cartridge_picture_and_strip_rows() {
     let rom = cartridge.lorom();
     let tables = read_tables(rom).unwrap();
     let raw = from_tables(&tables).unwrap();
-    let imported = art(rom).unwrap();
+    let (imported, _) = art(rom).unwrap();
     let appearance = clips::Clips::import(rom, &tables.poses).unwrap();
     let mut shifted = 0_usize;
     for ((pose, source), target) in appearance
         .poses()
         .iter()
         .zip(&raw.clips)
-        .zip(&imported.body.clips)
+        .zip(&imported.clips)
     {
         for (index, original) in source.frames.iter().enumerate() {
             let Some(step) = pose.step_of(AnimationFrame(u16::try_from(index).unwrap())) else {
