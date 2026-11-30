@@ -825,15 +825,22 @@ impl ProbeRow {
                 assert_eq!(x + scaled, fixed_value(&self.after.x));
             }
             TerrainAction::Spinning => {
+                const CELL_PIXELS: u16 = 16;
                 assert_eq!(self.pose.facing, types::Facing::Left);
                 assert_eq!(self.pad, ["left", "jump"]);
                 assert_eq!(self.pressed, <[String; 0]>::default());
                 assert_eq!(surface.faces, types::SlopeFaces::Ceiling);
                 let moved = x + fixed_value(self.before.speed_x.as_deref().unwrap());
                 assert_eq!(moved, fixed_value(&self.after.x));
-                let column = usize::from(moved.pixel().0 % 16);
-                assert_eq!(surface.depth[column].0, 15);
-                assert_eq!(fixed_value(&self.after.y) - y, types::PIXEL);
+                let column = usize::from(moved.pixel().0 % CELL_PIXELS);
+                let depth = surface.depth[column].0;
+                let top = (y.pixel() - num::Wrapping(self.pose.radius.1)).0 % CELL_PIXELS;
+                let ceiling = CELL_PIXELS.saturating_sub(depth);
+                let correction = ceiling.saturating_sub(top);
+                assert_eq!(
+                    y + types::px(num::Wrapping(correction)),
+                    fixed_value(&self.after.y)
+                );
                 assert_eq!(fixed_value(self.before.speed_y.as_deref().unwrap()), ZERO);
                 assert!(!fixed_value(self.after.speed_y.as_deref().unwrap()).negative());
             }
