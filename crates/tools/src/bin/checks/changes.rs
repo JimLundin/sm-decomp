@@ -103,6 +103,41 @@ pub fn added(root: &Path, base: &str, directories: &[&str]) -> Result<Vec<Added>
     Ok(lines)
 }
 
+/// Paths added or changed since `base` in the working tree, untracked files included.
+pub fn changed_paths(root: &Path, base: &str, directory: &str) -> Result<BTreeSet<String>, String> {
+    let changed = git(
+        root,
+        &[
+            "diff",
+            "--name-only",
+            "-z",
+            "--no-ext-diff",
+            "--no-renames",
+            "--diff-filter=d",
+            base,
+            "--",
+            directory,
+        ],
+    )?;
+    let untracked = git(
+        root,
+        &[
+            "ls-files",
+            "-z",
+            "--others",
+            "--exclude-standard",
+            "--",
+            directory,
+        ],
+    )?;
+    Ok(changed
+        .split('\0')
+        .chain(untracked.split('\0'))
+        .filter(|path| !path.is_empty())
+        .map(str::to_owned)
+        .collect())
+}
+
 /// The places added lines sit at, by path and line.
 pub fn places(added: &[Added]) -> BTreeSet<(&str, usize)> {
     added
