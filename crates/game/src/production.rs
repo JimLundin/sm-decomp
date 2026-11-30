@@ -56,7 +56,6 @@ pub enum Scope {
     Departure,
     LandingSite,
     Zebes,
-    Connected,
     Flashback,
     Discovery,
     HealthTail,
@@ -80,7 +79,6 @@ pub enum ProductionSeed {
     Departure(Box<departure::Run>),
     LandingSite(Box<landing_site::Run>),
     Zebes(Box<zebes::State>),
-    Connected(Box<connected::State>),
     Flashback(Box<flashback::EncounterState>),
     Discovery(Box<discovery::DiscoveryState>),
     HealthTail(Box<health_tail::State>),
@@ -106,13 +104,6 @@ pub enum AdvanceInput<'a> {
     LandingSite(landing_site::Work),
     Zebes(zebes::Cut),
     HealthTail(&'a health_tail::Frame),
-    Connected {
-        inputs: &'a connected::inputs::Inputs,
-    },
-    ConnectedMap {
-        inputs: &'a connected::inputs::Inputs,
-        map: connected::early_map::Inputs<'a>,
-    },
     Movement {
         inputs: MovementInputs,
         world: world::Admitted<'a>,
@@ -150,7 +141,6 @@ pub enum ProductionOutputs {
     LandingSite,
     Zebes(Box<zebes::Output>),
     HealthTail(health_tail::Output),
-    Connected(Box<connected::Outputs>),
     Movement(samus_movement::Outcome),
     MovementTouchdown(Box<movement_touchdown::Outputs>),
     Audio,
@@ -279,15 +269,6 @@ impl Production {
                 ProductionRules::IntroMissiles(_),
             ) => OwnedState::IntroMissiles(state),
             (
-                ProductionSeed::Connected(state),
-                ProductionContent::Connected(content),
-                ProductionRules::Connected(_),
-            ) => {
-                content.movement.validate()?;
-                state.validate(content).map_err(AdmissionFault::Connected)?;
-                OwnedState::Connected(state)
-            }
-            (
                 ProductionSeed::MovementTouchdown(state),
                 ProductionContent::MovementTouchdown(content, audio),
                 ProductionRules::MovementTouchdown(_),
@@ -382,7 +363,6 @@ impl Production {
             OwnedState::Departure(_) => Scope::Departure,
             OwnedState::LandingSite(_) => Scope::LandingSite,
             OwnedState::Zebes(_) => Scope::Zebes,
-            OwnedState::Connected(_) => Scope::Connected,
             OwnedState::IntroRooms(_) => Scope::IntroRooms,
             OwnedState::Flashback(_) => Scope::Flashback,
             OwnedState::Discovery(_) => Scope::Discovery,
@@ -454,26 +434,6 @@ impl Production {
                 |refusal| ProductionFault::Unsupported(Unsupported::SaveFiles(refusal)),
             )?)),
             (
-                OwnedState::Connected(state),
-                ProductionContent::Connected(content),
-                ProductionRules::Connected(rules),
-                AdvanceInput::Connected { inputs },
-            ) => ProductionOutputs::Connected(Box::new(
-                state
-                    .advance(inputs, content, rules)
-                    .map_err(ProductionFault::Connected)?,
-            )),
-            (
-                OwnedState::Connected(state),
-                ProductionContent::Connected(content),
-                ProductionRules::Connected(rules),
-                AdvanceInput::ConnectedMap { inputs, map },
-            ) => ProductionOutputs::Connected(Box::new(
-                state
-                    .advance_with_map(inputs, content, rules, Some(map))
-                    .map_err(ProductionFault::Connected)?,
-            )),
-            (
                 OwnedState::MovementTouchdown(state),
                 ProductionContent::MovementTouchdown(content, audio),
                 ProductionRules::MovementTouchdown(rules),
@@ -520,7 +480,6 @@ impl Production {
             OwnedState::Intro(_)
             | OwnedState::LandingSite(_)
             | OwnedState::Departure(_)
-            | OwnedState::Connected(_)
             | OwnedState::IntroRooms(_)
             | OwnedState::Flashback(_)
             | OwnedState::Playback(_)
@@ -546,7 +505,6 @@ impl Production {
             OwnedState::Blackout(state) => (canonical::to_bytes(state), None),
             OwnedState::Departure(state) => (canonical::to_bytes(state), None),
             OwnedState::LandingSite(state) => (canonical::to_bytes(state), None),
-            OwnedState::Connected(state) => (canonical::to_bytes(state), None),
             OwnedState::IntroRooms(state) => (canonical::to_bytes(state), None),
             OwnedState::Flashback(state) => (canonical::to_bytes(state), None),
             OwnedState::Discovery(state) => (canonical::to_bytes(state), None),
@@ -594,7 +552,6 @@ impl Production {
             ProductionContent::Departure(_) => ProductionSeed::Departure(decode(saved)?),
             ProductionContent::LandingSite(_) => ProductionSeed::LandingSite(decode(saved)?),
             ProductionContent::Zebes(_) => ProductionSeed::Zebes(decode(saved)?),
-            ProductionContent::Connected(_) => ProductionSeed::Connected(decode(saved)?),
             ProductionContent::HealthTail(_) => ProductionSeed::HealthTail(decode(saved)?),
             ProductionContent::Movement(_) => ProductionSeed::Movement(decode(saved)?),
             ProductionContent::MovementTouchdown(..) => {

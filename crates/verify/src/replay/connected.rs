@@ -453,24 +453,26 @@ pub(super) fn expected(
 }
 
 pub(super) fn actual(
-    state: &connected::State,
+    state: &game::World,
     content: &appearance::Content,
-    outputs: Option<&connected::Outputs>,
-) -> Vec<Observation> {
+    movement: Option<&samus_movement::Outcome>,
+) -> Result<Vec<Observation>, Outcome> {
+    let (Some(samus), Some(appearance), Some(playing), Some(camera)) = (
+        &state.movement,
+        &state.appearance,
+        state.playing,
+        &state.camera,
+    ) else {
+        return Err(data_failure(None, "connected production owners"));
+    };
     let mut fields = vec![
-        state_observation(&state.movement),
-        Observation::quantity(
-            "movement.position.x",
-            i64::from(state.movement.position.x.0),
-        ),
-        Observation::quantity(
-            "movement.position.y",
-            i64::from(state.movement.position.y.0),
-        ),
+        state_observation(samus),
+        Observation::quantity("movement.position.x", i64::from(samus.position.x.0)),
+        Observation::quantity("movement.position.y", i64::from(samus.position.y.0)),
     ];
-    fields.extend(appearance::actual(&state.appearance, content));
-    fields.push(playing_observation(state.playing));
-    fields.extend(camera::initial(&state.camera));
+    fields.extend(appearance::actual(appearance, content));
+    fields.push(playing_observation(playing));
+    fields.extend(camera::initial(camera));
     for (direction, name) in [
         (types::Direction::Left, "movement.travel.Left"),
         (types::Direction::Right, "movement.travel.Right"),
@@ -479,10 +481,10 @@ pub(super) fn actual(
     ] {
         fields.push(Observation::quantity(
             name,
-            outputs.map_or(0, |out| i64::from(out.movement.travelled[direction].0.0)),
+            movement.map_or(0, |out| i64::from(out.travelled[direction].0.0)),
         ));
     }
-    fields
+    Ok(fields)
 }
 
 #[cfg(test)]

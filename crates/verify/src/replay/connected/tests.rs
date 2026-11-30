@@ -69,7 +69,6 @@ fn connected_complete_index_preserves_all_reviewed_floors() {
 #[ignore = "private reviewed current Contact and wrap source"]
 fn connected_marked_contact_and_first_wrap_have_complete_publications() {
     use game::production::ProductionOutputs;
-    use game::state::owned::OwnedState;
     use samus_appearance::{GraphicalContact, Sound};
     let index = index();
     let sources = sources();
@@ -83,21 +82,20 @@ fn connected_marked_contact_and_first_wrap_have_complete_publications() {
     let mut advances = 0usize;
     let mut wraps = Vec::new();
     for cut in 7..=15 {
-        let OwnedState::Connected(before) = admitted.production.state() else {
-            panic!()
-        };
-        let playhead = before.appearance.animation.playhead;
+        let before = admitted.production.world().unwrap();
+        let playhead = before.appearance.as_ref().unwrap().animation.playhead;
         let contact = GraphicalContact {
-            figure: before.playing,
+            figure: before.playing.unwrap(),
             playhead,
         };
-        let ProductionOutputs::Connected(output) = admitted
+        let ProductionOutputs::Systems(output) = admitted
             .inputs
             .advance(&mut admitted.production, cut)
             .unwrap()
         else {
             panic!()
         };
+        let output = output.appearance.unwrap();
         let expected_contact = (cut == 10).then_some(contact);
         let expected_sound = (cut == 10).then_some(Sound::Footstep.offer());
         let graphics_match = output.contact == expected_contact;
@@ -114,10 +112,8 @@ fn connected_marked_contact_and_first_wrap_have_complete_publications() {
             ));
         }
         assert!(sounds_match);
-        let OwnedState::Connected(after) = admitted.production.state() else {
-            panic!()
-        };
-        let step = after.appearance.animation.playhead.step;
+        let after = admitted.production.world().unwrap();
+        let step = after.appearance.as_ref().unwrap().animation.playhead.step;
         if step == playhead.step {
             holds += 1;
         } else {
