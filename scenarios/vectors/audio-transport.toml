@@ -1041,3 +1041,91 @@ expect = [
 ]
 tracks = [{ note = 8, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 1 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Tone", pitch = 24 }, { kind = "CompletePhrase" }]] }, { note = 6, release = 1, duration = 8, articulation = 128, pitch = 25, loudness = 2560, position = { phrase = 0, cursor = 1 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Tone", pitch = 25 }, { kind = "CompletePhrase" }]] }]
 mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = false, timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
+
+# Bank offers run one frame without sender service, effect turns or music turns.
+# Each row is an invented bank entry. Queue tables contain only nonempty queues.
+# Omitted permission is enabled. Empty initial queue tables start all groups empty.
+[[bank_offer]]
+id = "B-route"
+rows = [{ key = 0, group = "Ambient", protection = "Ordinary" }]
+offers = [{ key = 0, allowance = 1 }]
+after_queues = { Ambient = [0] }
+
+[[bank_offer]]
+id = "B-missing"
+rows = []
+offers = [{ key = 0, allowance = 15 }]
+after_queues = {}
+
+[[bank_offer]]
+id = "B-allowance"
+rows = [{ key = 257, group = "Contact", protection = "Ordinary" }]
+queues = { Contact = [257] }
+offers = [{ key = 257, allowance = 1 }, { key = 257, allowance = 2 }]
+after_queues = { Contact = [257, 257] }
+
+[[bank_offer]]
+id = "B-ordered"
+rows = [
+  { key = 257, group = "Ambient", protection = "Ordinary" },
+  { key = 513, group = "Ambient", protection = "Ordinary" },
+]
+offers = [
+  { key = 513, allowance = 1, permission = "Disabled" },
+  { key = 257, allowance = 1 },
+  { key = 513, allowance = 1 },
+  { key = 513, allowance = 3 },
+  { key = 257, allowance = 3 },
+]
+after_queues = { Ambient = [257, 513, 257] }
+
+# Bank effects run successive effect turns in Contact starting with the declared
+# staged cue. The request line carries that same cue throughout. A clip is one
+# invented part with one finite span at pitch 24 for 12 turns, without a slide.
+# Active fixtures start in that span, with voice 7 and instruction count 10.
+# All release history is initially inactive, across both ordered part positions.
+# Outputs list playback identity, phase, occupied voices and reply at each cut.
+[[bank_effect]]
+id = "B-clipless"
+rows = [{ key = 257, group = "Contact", protection = "Ordinary" }]
+staged = 257
+after = [
+  { key = 257, phase = "Prepared", voices = [], reply = 257 },
+  { key = 257, phase = "Prepared", voices = [], reply = 257 },
+]
+
+[[bank_effect]]
+id = "B-ordinary"
+rows = [
+  { key = 7, group = "Contact", protection = "Ordinary", clip = true },
+  { key = 513, group = "Contact", protection = "Protected", clip = true },
+]
+playback = { key = 7, phase = "Active" }
+handled = 7
+staged = 513
+after = [{ key = 513, phase = "Prepared", voices = [], reply = 513 }]
+
+[[bank_effect]]
+id = "B-protected-prepared"
+rows = [
+  { key = 257, group = "Contact", protection = "Protected", clip = true },
+  { key = 513, group = "Contact", protection = "Ordinary", clip = true },
+]
+playback = { key = 257, phase = "Prepared" }
+handled = 257
+staged = 513
+after = [{ key = 257, phase = "Active", voices = [7], instruction = 1, reply = 513 }]
+
+[[bank_effect]]
+id = "B-protected-live"
+rows = [
+  { key = 257, group = "Contact", protection = "Protected", clip = true },
+  { key = 513, group = "Contact", protection = "Ordinary", clip = true },
+]
+playback = { key = 257, phase = "Active" }
+handled = 257
+staged = 513
+after = [
+  { key = 257, phase = "Active", voices = [7], instruction = 9, reply = 513 },
+  { key = 257, phase = "Active", voices = [7], instruction = 8, reply = 513 },
+]

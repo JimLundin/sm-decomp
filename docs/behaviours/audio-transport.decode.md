@@ -16,6 +16,21 @@ that share the CPU stimuli. Each owns a loaded seed; no native prestate is injec
 Committed song fields are compared at every cut; 13 music turns under way at a cut mask 77
 individually attributed source writers (see the harness note).
 
+## Cue bank cut
+
+The opening native replay compares carried state at frame cuts. Its actual request projection
+looks up the imported alias by cue name. Its expected requests come from the native recording.
+The opening control and repeat-expiry arms have 184 and 65 cuts respectively. The import witness
+checks the opening cue mappings independently. The shaft sender witness exercises the explosion
+through the queue and acknowledgement boundary. It supplies borrowed replies and makes no claim
+about a resident explosion clip or the timing of its playback.
+
+Keep the existing replay names and the first nine observation identities. The importer owns
+the mapping between native requests and the engine keys. Its opening rows preserve the group
+and part count of the eight resident clips. Silent sender content still needs its cue rows.
+The new B cases invent row placement, protection, missing clips and offers. Their values
+check the shared mechanism. No native record exercises an edited bank.
+
 ## The reply frame (FrameCadence)
 
 **Question.** Without the cycle tables, which frame does a reply first reach the sender on?

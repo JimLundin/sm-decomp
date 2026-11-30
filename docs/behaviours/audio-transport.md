@@ -14,9 +14,11 @@ and mixing belong to their own domains. The selected arrangement is already resi
 selection producers are outside this round, and no new selection request occurs while
 sound-group requests change. The resident arrangement supplies an independently initialized
 `ResidentMusicReply` identity, whose original reply byte is preserved at the boundary. The
-current engine has no sound queue or modeled reply transport to replace.
+[planned sound cue mechanism](../architecture/engine.md#sound-cues-cuekey-and-the-cue-bank-1173)
+replaces the closed cue enum, its group lookup and the transport's allowance enum. Producers'
+existing sound choices stay with their domains.
 
-The shaft door's rumble supplies an Ambient explosion cue with a six-cue allowance.
+The shaft door's rumble offers the explosion cue with a six-cue allowance.
 The passage supplies the sound permission at each offer. The actor can run on the
 brightening cut that releases the hold, so the offer reads the carried permission before
 that release. This cue uses the existing sender rules independently of the burst's
@@ -24,8 +26,9 @@ particle choice and visibility. The shaft cue's CPU
 sender can be observed at service boundaries while the resident song and effect cadence
 remain outside the observation window.
 
-The caller can submit an offer to the selected group's carried FIFO and run a service on the
-carried sender and request line. An offer supplies the cue, allowance and permission. A service
+The caller can submit an offer using the cue bank and run a service on the carried sender
+and request line. The producer's `Offer` supplies the key and allowance. The caller supplies
+permission at the offer cut in `Offered`. A service
 supplies the typed reply at that service. It updates the FIFO, sender progress and request line
 according to `RequestDelivery` and `RequestRelease`. When the caller has no service, the
 offer still goes through `OfferAcceptance`. This interface uses the existing rules and can
@@ -51,9 +54,9 @@ stated invariant; restoration never repeats an input or publishes a reply.
 
 | Quantity | Domain type and units | Read by |
 | --- | --- | --- |
-| sender queue | bounded sequence of `CueId`, oldest first | `RequestDelivery` |
-| sender progress | `Ready`, `AwaitCue(CueId)`, `ClearDelay(Turns)`, `AwaitClear`, `ResetDelay(Turns)` | `RequestDelivery`, `RequestRelease` |
-| request line | `Request` per `SoundGroup`: `Absent` or `Cue(CueId)`, the value the sender last presented | `StagedRequests` |
+| sender queue | bounded sequence of `CueKey`, oldest first | `RequestDelivery` |
+| sender progress | `Ready`, `AwaitCue(CueKey)`, `ClearDelay(Turns)`, `AwaitClear`, `ResetDelay(Turns)` | `RequestDelivery`, `RequestRelease` |
+| request line | `Request` per `SoundGroup`: `Absent` or `Cue(CueKey)`, the value the sender last presented | `StagedRequests` |
 | staged request | `Request` per `SoundGroup`, taken from the request line at the group's last effect turn | `StagedRequests` |
 | handled request | `Request` per `SoundGroup`, the staged request the group last handled | `StagedRequests`, `PublishedReplies` |
 | last published reply | `Reply` per `SoundGroup` and for music | output; `RequestDelivery`, `RequestRelease` |
@@ -98,6 +101,22 @@ encountered in a captured row.
 
 ## Queue offers
 
+The shared `types::cue` module defines `CueKey`, an opaque 16-bit cue identity, and
+`Offer { cue: CueKey, allowance: Allowance }`. Keys are stable and never reused. The opening
+transport's registry keeps the following engine identities, in order beginning at zero:
+`FOOTSTEP`, `SPIN`, `END_SPIN`, `LAND`, `BEAM`, `SAMUS_SILENCE`, `BACKGROUND_SILENCE`,
+`DOOR`, `SHAFT_EXPLOSION`. These identities carry no group or playback properties.
+
+The caller's validated `types::audio::Content` holds `cues`, keyed by `CueKey`, and the
+existing tracks. Each `CueRow` contains its `SoundGroup`, `Protection` (`Ordinary` or
+`Protected`), and an optional `EffectClip`. Queue and request state carry the key. The caller
+uses the same bank when continuing saved State. A carried key belongs to the row's group.
+
+The frame entry point accepts `&[Offered]`. Each item contains `offer: Offer` and
+`permission: OfferPermission`. The scoped queue entry point takes `Offered` and a group queue
+selected by the caller using the same bank lookup. The scoped sender service keeps its
+typed reply input.
+
 ### OfferAcceptance
 
 - id: `OfferAcceptance`.
@@ -105,15 +124,17 @@ encountered in a captured row.
 - summary: admit a sound offer only while its producer permits sound and its queue allowance has space.
 - params: none.
 - switch: Fixed.
-- checked: oracle (constructed/source-expected Q-accept, Q-full, Q-disabled, Q-demo, Q-explosion, Q-shaft-accept, Q-shaft-full, Q-shaft-disabled).
+- checked: oracle (constructed/source-expected Q-accept, Q-full, Q-disabled, Q-demo, Q-explosion, Q-shaft-accept, Q-shaft-full, Q-shaft-disabled, B-missing, B-route, B-allowance, B-ordered).
 
 **Rule.**
 
-The caller supplies a typed queue allowance: one, three, six, nine or fifteen cues. The saved queue holds at most fifteen cues; an offer with a smaller allowance than its current length never removes already accepted cues. Existing requests retain their order.
+An `Allowance` is a checked count from one through fifteen cues. The opening producers use
+one, three, six, nine and fifteen. The limit is exclusive before append and inclusive
+after append. The saved queue holds at most fifteen cues. Offers are applied in input order.
 
-- Sound enabled, outside demo playback and explosion suppression, with queue length below the offered allowance → append the cue to the queue [Q-accept, F-offer, Q-shaft-accept].
-
-- Sound disabled, demo playback, explosion suppression or queue length at least the offered allowance → leave the queue unchanged [Q-full, Q-disabled, Q-demo, Q-explosion, Q-shaft-full, Q-shaft-disabled].
+- The bank has no row for the key → leave all queues unchanged [B-missing].
+- The bank has a row, sound is enabled, and the row's group has fewer queued cues than the offered allowance → append the key to that group's queue [Q-accept, F-offer, Q-shaft-accept, B-route, B-allowance].
+- Sound is disabled, demo playback or explosion suppression applies, or the selected queue has at least as many cues as the allowance → leave the queues unchanged [Q-full, Q-disabled, Q-demo, Q-explosion, Q-shaft-full, Q-shaft-disabled, B-allowance, B-ordered].
 
 ## Request delivery
 
@@ -219,20 +240,19 @@ absence [R-resident-alpha, R-resident-beta].
 - summary: handle the staged sound request before publishing its reply, then stage the request line for the group's next turn.
 - params: none.
 - switch: Fixed.
-- checked: oracle (constructed/source-expected D-new, D-same, D-absence, D-protected, D-after-absence, F-two-frames, F-no-turn).
+- checked: oracle (constructed/source-expected D-new, D-same, D-absence, D-protected, D-after-absence, F-two-frames, F-no-turn, B-clipless, B-ordinary, B-protected-prepared, B-protected-live).
 
 **Rule.**
 
-A group retains the last handled request separately from the staged request. Absence releases the request line; silence is an admitted sound cue with its own voice lifetime. The admitted cues are footsteps, spinning, ending a spin, landing or wall jumping, firing the power beam, silencing Samus, silencing background sound, opening Ceres's door and the shaft door's explosion. Imported voice maxima are one, one and two for the three request groups. Door playback is protected against another ordinary cue in its group until it finishes.
+A group retains the last handled request separately from the staged request. Absence
+releases the request line. Silence is a cue and can have a clip with its own voice lifetime.
+Protection comes from the current playback's row. Playback with a Protected row holds its
+group while prepared or while any of its parts is live at the start of the group's turn.
 
-- A changed present request is admitted by an unprotected group → release the group's previous voice ownership, replace its playback with a prepared cue for a later turn and mark the request handled [D-new, D-after-absence].
-
+- A changed present request reaches a group whose playback is unprotected → release the group's previous voice ownership, replace its playback with a prepared key and mark the request handled [D-new, D-after-absence, B-clipless, B-ordinary].
 - A staged request equals the handled request → continue playback without restarting it [D-same].
-
-- A changed request is absence → mark absence handled and continue the active sound [D-absence].
-
-- A changed present cue targets protected door playback → retain that playback and mark the new request handled, dropping its start [D-protected].
-
+- A changed request is absence → mark absence handled and continue playback [D-absence].
+- A changed present request reaches a group held by protected playback → retain and advance that playback, mark the incoming request handled and drop its start [D-protected, B-protected-prepared, B-protected-live].
 - A group's effect turn has published its reply → stage the request line's current value for the group's next turn [F-two-frames, F-no-turn].
 
 ## Musical progress
@@ -307,9 +327,11 @@ in a finished ramp's target and increment continue identically [M-inactive-confi
 ## Effect playback and resources
 
 The three `SoundGroup` choices are `Action`, `Ambient` and `Contact`, with one, one and two
-active parts respectively. Action admits spinning, ending a spin, the power beam and Samus
-silence. Ambient admits background silence and the shaft door's explosion. Contact admits footsteps, landing or wall jumping
-and the door. The shaft door's explosion has one finite part with ordinary spans. The caller selects the matching queue by the cue's group.
+active parts respectively. Each row's clip fits its group's part limit.
+The opening bank prepares footsteps, landing or wall jumping and the door in Contact,
+spinning, ending a spin, the power beam and Samus silence in Action, and background silence
+in Ambient. The shaft explosion's Ambient row participates in sender observations with no
+admitted clip. The door's opening row is protected and the other opening rows are ordinary.
 
 An imported `EffectClip` has ordered parts. Each part plays a finite sequence of spans once,
 or an introduction followed by a nonempty repeated span sequence. Every span carries a positive
@@ -349,12 +371,13 @@ membership describes semantic selection.
 - summary: prepared sounds acquire free voices and keep them until playback finishes.
 - params: none.
 - switch: Fixed.
-- checked: oracle (constructed/source-expected E-door-deferred, E-door-direct, E-door-wrap, E-door-prenote, E-second-part, E-loop, E-door-occupied, E-action-occupied, E-contact-occupied, E-ambient-occupied, E-finish, E-door-finish, E-door-nonterminal, H-two-one-two-replacement, H-one-finished-two, H-dormant-two-release-count, J-one-allocation-release, J-two-subset-reserved, J-nonmember-allocation).
+- checked: oracle (constructed/source-expected E-door-deferred, E-door-direct, E-door-wrap, E-door-prenote, E-second-part, E-loop, E-door-occupied, E-action-occupied, E-contact-occupied, E-ambient-occupied, E-finish, E-door-finish, E-door-nonterminal, H-two-one-two-replacement, H-one-finished-two, H-dormant-two-release-count, J-one-allocation-release, J-two-subset-reserved, J-nonmember-allocation, B-clipless).
 
 **Rule.**
 
 - A group is initialized from admitted history → retain every ordered entry, including entries absent from current playback [H-two-one-two-replacement, H-one-finished-two, H-dormant-two-release-count].
 - A changed cue is prepared or replaces old playback → retain the entire group's history, including entries absent from the new cue; ownership release does not erase it [H-two-one-two-replacement, H-dormant-two-release-count].
+- A prepared key's row has no clip → retain the prepared key without allocating voices or changing release history [B-clipless].
 - A prepared clip reaches its allocation turn → give its ordered parts the highest available voices, read inherited release history by part order and advance each allocated part once; remove exactly the acquired voices from echo membership, preserving unrelated members, echo gains and echo-write enable [E-door-direct, E-door-deferred, E-door-wrap, E-door-occupied, E-action-occupied, E-contact-occupied, E-ambient-occupied, H-two-one-two-replacement, H-one-finished-two, H-dormant-two-release-count, J-one-allocation-release, J-two-subset-reserved, J-nonmember-allocation].
 - A part is visited in an effect turn → update only its own history entry to the resulting release state; an unvisited or already finished part leaves its entry unchanged [H-two-one-two-replacement, H-one-finished-two, H-dormant-two-release-count].
 - A part or the last voice finishes → retain the complete resulting history and leave echo membership unchanged; releasing ownership does not restore echo selection [H-one-finished-two, J-one-allocation-release, J-two-subset-reserved, J-nonmember-allocation].
@@ -368,7 +391,7 @@ membership describes semantic selection.
 
 A retained zero instruction countdown wraps to 255 on the next turn. It delays the next release
 observation until that countdown next expires [E-door-wrap]. A new span clears release delay. Finishing a part releases its voice; finishing the last part
-also releases the door's protection [E-finish, E-door-finish]. A part keeps its identity when
+also releases the clip's protection [E-finish, E-door-finish]. A part keeps its identity when
 another part has finished, so a second part's first span starts as the second part [E-second-part].
 
 ### ConnectedPitchMotion
@@ -459,7 +482,7 @@ internal work that cannot be observed is not prescribed.
   - `SongControls` (module, `apply`)
   - `WholeArrangement` (module, `complete_phrase`, `restart`, `turn`)
 - [src/sender.rs](../../crates/clean/audio_transport/src/sender.rs)
-  - `OfferAcceptance` (module, `Offer`, `offer`)
+  - `OfferAcceptance` (module, `Offered`, `offer`)
   - `RequestDelivery` (`CLEAR_DELAY_TURNS`, module, `deliver`, `serve`)
   - `RequestRelease` (module, `serve`)
 - [tests/support/frames.rs](../../crates/clean/audio_transport/tests/support/frames.rs)
@@ -481,13 +504,13 @@ internal work that cannot be observed is not prescribed.
   - `FrameCadence` (`SoundGroup::IN_TURN_ORDER`)
   - `LoudnessProgress` (`Loudness`, `LoudnessRamp`)
   - `MusicalProgress` (`MusicEvent`, `MusicTurns`, `TrackState`)
-  - `OfferAcceptance` (`CueAllowance`, `CueId::group`, `CueQueue`, `OfferPermission`,
+  - `OfferAcceptance` (`CueQueue`, `OfferPermission`,
     `QUEUE_CAPACITY`, `QueueOverfull`)
   - `PublishedReplies` (`GroupState::reply`, `ResidentMusicReply`, `State::music_reply`)
   - `RequestDelivery` (`SenderProgress`, `SenderState`, `State::request_lines`)
   - `RequestRelease` (`SenderProgress`)
   - `SongControls` (`Articulation`, `MusicEvent`, `PitchOffset`, `SongMix`, `TimbreId`, `VoiceId`)
-  - `StagedRequests` (`CueId`, `GroupState`, `Playback`, `Request`, `SoundGroup`)
+  - `StagedRequests` (`CueRow`, `GroupState`, `Playback`, `Request`, `SoundGroup`)
   - `WholeArrangement` (`Content`, `SongState`)
 - [clean/types/src/pitch.rs](../../crates/clean/types/src/pitch.rs)
   - `ConnectedPitchMotion` (`EffectPitch::carry`, module)
