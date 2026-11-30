@@ -342,7 +342,7 @@ impl ActualReader {
             (
                 Self::EarlyMap { carry_cut },
                 InputReader::EarlyMap(_),
-                ProductionOutputs::Connected(_),
+                ProductionOutputs::Systems(_),
             ) => super::early_map::actual(production, Some(cut), cut == *carry_cut),
             (
                 Self::Movement,

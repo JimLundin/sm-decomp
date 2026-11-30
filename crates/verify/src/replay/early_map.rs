@@ -5,11 +5,10 @@ use super::readers::{
 use super::{appearance, camera, hud};
 use crate::cache::Cache;
 use game::production::{
-    AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules,
-    ProductionSeed,
+    AdvanceInput, Content as WorldContent, FrameInput, Production, ProductionContent,
+    ProductionOutputs, ProductionRules, ProductionSeed,
     connected::{self as production, early_map as map},
 };
-use game::state::owned::OwnedState;
 
 use super::{
     Sources, connected, data_failure,
@@ -331,25 +330,21 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let seed_hud = hud::decode_state(&origin.wram)?;
     let expected = Expectations::load(&window, &sources.native, &files.expected, &cache, &content)?;
     let (appearance, playing) = appearance::running_owner(&origin.wram, &content.appearance)?;
-    let seed = production::State::new(
+    let mut seed = production::seed(
         movement::seed(&origin.wram)?,
         appearance,
         playing,
         camera::seed(&origin.wram, &camera::Content)?,
     )
-    .and_then(|state| state.with_early_map(seed_hud))
     .map_err(|_| data_failure(Some(window.origin), "early Map admitted owner state"))?;
-    let content = ProductionContent::Connected(Box::new(production::Content {
-        movement: content.movement.movement,
-        appearance: content.appearance.appearance,
+    seed.hud = Some(seed_hud);
+    let content = ProductionContent::Systems(Box::new(WorldContent {
+        movement: Some(Box::new(content.movement.movement)),
+        appearance: Some(Box::new(content.appearance.appearance)),
     }));
-    let rules = ProductionRules::Connected(Box::new(production::Rules {
-        movement: samus_movement::Rules::default(),
-        appearance: samus_appearance::Rules::VANILLA,
-        camera: game::production::CameraRules::new(world_camera::Rules::REFERENCE),
-    }));
+    let rules = ProductionRules::Systems(Box::default());
     let production = Production::admit(
-        ProductionSeed::Connected(Box::new(seed)),
+        ProductionSeed::Systems(Box::new(seed), production::selection(true)),
         content.clone(),
         rules.clone(),
     )
@@ -379,28 +374,33 @@ impl InputTape {
             .find(|(current, _)| current.cut == cut)
             .ok_or_else(|| data_failure(Some(cut), "early Map input opportunity"))?;
         let map = &current.map;
-        Ok(AdvanceInput::ConnectedMap {
-            inputs: &current.movement,
-            map: map::Inputs {
-                enabled: map.enabled,
-                room: hud::room_from_words(map.room_origin, map.room_size_blocks),
-                frame: interface_hud::FrameCount(map.frame_count),
-                controls: (
-                    interface_hud::SelectButton::NotPressed,
-                    interface_hud::CancelButton::NotPressed,
-                ),
-                moved_by: neighbours.moved_by,
-                facing: neighbours.facing,
-                stock_at_start: neighbours.stock_at_start,
-                status: neighbours.status,
-                muted_by: neighbours.muted_by,
-                countdown: neighbours.countdown,
-                map_collected: map.map_collected,
-                map: self.hud.map_area(map.area)?,
-                pictures: &self.hud.pictures,
-                rules: &self.rules,
+        Ok(AdvanceInput::Systems(FrameInput {
+            borrowed: game::production::Borrowed {
+                connected: Some(production::FrameInput {
+                    inputs: &current.movement,
+                    map: Some(map::Inputs {
+                        enabled: map.enabled,
+                        room: hud::room_from_words(map.room_origin, map.room_size_blocks),
+                        frame: interface_hud::FrameCount(map.frame_count),
+                        controls: (
+                            interface_hud::SelectButton::NotPressed,
+                            interface_hud::CancelButton::NotPressed,
+                        ),
+                        moved_by: neighbours.moved_by,
+                        facing: neighbours.facing,
+                        stock_at_start: neighbours.stock_at_start,
+                        status: neighbours.status,
+                        muted_by: neighbours.muted_by,
+                        countdown: neighbours.countdown,
+                        map_collected: map.map_collected,
+                        map: self.hud.map_area(map.area)?,
+                        pictures: &self.hud.pictures,
+                        rules: &self.rules,
+                    }),
+                }),
+                ..game::production::Borrowed::default()
             },
-        })
+        }))
     }
 
     pub fn advance(
@@ -573,15 +573,21 @@ pub(super) fn actual(
     cut: Option<u64>,
     compare_carry: bool,
 ) -> Result<Vec<Observation>, Outcome> {
-    let OwnedState::Connected(state) = production.state() else {
-        return Err(data_failure(None, "early Map production scope"));
+    let Some(state) = production.world() else {
+        return Err(data_failure(None, "early Map production world"));
     };
-    let (hud, position) = state
-        .early_map()
-        .ok_or_else(|| data_failure(None, "early Map owner"))?;
-    let position = match (position, cut) {
+    let (Some(hud), Some(movement), Some(appearance), Some(playing), Some(camera)) = (
+        &state.hud,
+        &state.movement,
+        &state.appearance,
+        state.playing,
+        state.camera,
+    ) else {
+        return Err(data_failure(None, "early Map owners"));
+    };
+    let position = match (state.early_map_position, cut) {
         (Some(position), _) => position,
-        (None, None) => [state.movement.position.x.0, state.movement.position.y.0],
+        (None, None) => [movement.position.x.0, movement.position.y.0],
         (None, Some(cut)) => return Err(data_failure(Some(cut), "early Map publication")),
     };
     let grid = game::production::hud::tilemap(hud)
@@ -599,10 +605,10 @@ pub(super) fn actual(
     ));
     if compare_carry {
         fields.extend(carry(CompletedOwners {
-            movement: &state.movement,
-            appearance: state.appearance.animation,
-            playing: state.playing,
-            camera: state.camera,
+            movement,
+            appearance: appearance.animation,
+            playing,
+            camera,
         }));
     }
     Ok(fields)

@@ -40,15 +40,13 @@ fn early_map_restores_between_frames_and_refuses_a_missing_map() {
     };
     let mut direct = production.clone();
     let mut restored = restore(&production);
-    let AdvanceInput::ConnectedMap {
-        inputs: current, ..
-    } = inputs.input(first).unwrap()
-    else {
+    let AdvanceInput::Systems(mut frame) = inputs.input(first).unwrap() else {
         panic!("early Map advance")
     };
+    frame.borrowed.connected.as_mut().unwrap().map = None;
     let before = restored.clone();
     assert!(matches!(
-        restored.advance(AdvanceInput::Connected { inputs: current }),
+        restored.advance(AdvanceInput::Systems(frame)),
         Err(game::production::ProductionFault::Connected(
             production::Fault::HudMap
         )),
