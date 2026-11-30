@@ -2152,18 +2152,25 @@ case = "enemy-interactions/shaft-actor-picture"
 name = "shaft-effect-layer-reversed"
 rule = "enemy-interactions/ShaftPictureOrder"
 responsibility = "shaft-picture"
-file = "crates/game/src/production/played/room_video.rs"
-before = "for figure in sprites.effects {"
-after = "for figure in sprites.effects.into_iter().rev() {"
+file = "crates/game/src/production/played/shaft/composition.rs"
+before = "self.room_video.prepare_shaft_picture(turn, draws, content)"
+after = """{
+    let mut draws = draws;
+    let effect = |draw: &ShaftDraw| matches!(draw.order(), ShaftPictureOrder::Effect(_));
+    if let (Some(first), Some(last)) = (draws.iter().position(effect), draws.iter().rposition(effect)) {
+        draws[first..=last].reverse();
+    }
+    self.room_video.prepare_shaft_picture(turn, draws, content)
+}"""
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]
 name = "shaft-mounted-first-draw-omitted"
 rule = "enemy-interactions/ShaftActorDraw"
 responsibility = "shaft-picture"
-file = "crates/game/src/production/played/room_video.rs"
-before = "for (facing, figure, request) in sprites.actors.vents {"
-after = "for (facing, figure, request) in sprites.actors.vents.into_iter().skip(1) {"
+file = "crates/game/src/production/played/shaft/composition.rs"
+before = "draws.extend(actors.vents.into_iter().map(|(facing, look, figure)| {"
+after = "draws.extend(actors.vents.into_iter().skip(1).map(|(facing, look, figure)| {"
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]
@@ -2180,9 +2187,9 @@ case = "enemy-interactions/shaft-actor-picture"
 name = "shaft-wall-jump-dust-omits-picture"
 responsibility = "played"
 rule = "samus-appearance/WallJumpDustPicture"
-file = "crates/game/src/production/played/room_video.rs"
-before = "            sprites.dust,"
-after = "            super::shaft::dust::Placement::None,"
+file = "crates/game/src/exact/shaft_picture.rs"
+before = "dust::append(batch, dust, content.wall_jump_dust_art.as_ref())?;"
+after = "let _ = dust;"
 case = "played chain-any-0010-DF8D 0 518"
 
 [[fault]]

@@ -26,7 +26,7 @@ mod room_palette;
 pub mod room_tiles;
 pub mod room_video;
 pub mod samus;
-mod samus_picture;
+pub(crate) mod samus_picture;
 pub mod save_snapshot;
 pub mod shaft;
 pub mod shaft_sound;
@@ -48,6 +48,7 @@ use crate::production::content::MovementContent;
 use crate::production::room_loading::{self, LoadFault, Rooms};
 use crate::production::shaft::LightsFault;
 use boss_ceres_ridley::{Lights, RidleyContent, RidleyPlacing, RidleyRun};
+use enemy_interactions::picture::ShaftRoute;
 use interface_hud::{FrameOutputs, HerMap, HudPictures};
 use passage::Passing;
 use samus_appearance::Figure;
@@ -266,7 +267,20 @@ impl State {
         let draw_at = passing
             .work_begun
             .then(|| samus_picture::draw_facts(inputs));
-        let body = self.ordinary_fight_body(&her, health, camera.position(), draw_at, content)?;
+        let shaft_picture = self.shaft_picture_opportunity(
+            ShaftRoute::Play {
+                new_room_work: passing.work_begun,
+            },
+            &enemies,
+        );
+        let body = self.ordinary_fight_body(
+            &her,
+            health,
+            camera.position(),
+            draw_at,
+            shaft_picture,
+            content,
+        )?;
         let hud = warning::countdown_input(hud, enemies.warning.as_ref())?;
         let (hud_state, hud_outputs) = self.hud_frame(
             &hud,
@@ -303,7 +317,7 @@ impl State {
             &mut enemies,
             (&hud_state, &hud_outputs),
             (camera.position(), body),
-            passing.work_begun.then_some(&mut her),
+            (shaft_picture, &mut her),
             (draw_shake, shaken.actors_asked),
             content,
         )?;

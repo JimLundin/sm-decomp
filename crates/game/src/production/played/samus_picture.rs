@@ -1,4 +1,5 @@
 use boss_ceres_ridley::Stage;
+use enemy_interactions::picture::{BodyChoice, ShaftPictureOpportunity, ShaftPictureOrder};
 use samus_appearance::{
     BodyDraw, OrdinaryBodyDraw, PassageDrawing, ProtectionTime, PushTime, RotatingView, ShaftView,
 };
@@ -15,14 +16,14 @@ use super::{Content, Fault, State, samus::Her};
 use crate::production::connected::inputs::Inputs;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct BodyDraws(pub(super) Vec<(Placing, SpriteDraw)>);
+pub(crate) struct BodyDraws(pub(super) Vec<(Placing, SpriteDraw)>);
 
 impl BodyDraws {
     fn of(draws: &[BodyDraw]) -> Self {
         Self(draws.iter().map(sprite_draw).collect())
     }
 
-    pub(super) fn write(&self, batch: &mut NmiBatch) -> Result<(), Fault> {
+    pub(crate) fn write(&self, batch: &mut NmiBatch) -> Result<(), Fault> {
         for (placing, draw) in &self.0 {
             batch.draw_sprites(*placing, draw).map_err(Fault::Sprites)?;
         }
@@ -60,14 +61,11 @@ impl State {
         health: PlayedFrame,
         camera: Position,
         draw_at: Option<(Parity, bool)>,
+        shaft_picture: ShaftPictureOpportunity,
         content: &Content,
     ) -> Result<Option<BodyDraws>, Fault> {
         let fight = self.station.stage == Stage::Calm && self.station.ridley.is_some();
-        let shaft = self
-            .station
-            .escape_shaft
-            .as_ref()
-            .is_some_and(|shaft| !shaft.locked);
+        let shaft = shaft_draws_ordinary_body(shaft_picture);
         if !fight && !shaft {
             return Ok(None);
         }
@@ -144,4 +142,11 @@ impl Her {
             *row = colours.0;
         }
     }
+}
+
+fn shaft_draws_ordinary_body(opportunity: ShaftPictureOpportunity) -> bool {
+    let ShaftPictureOpportunity::Prepare(preparation) = opportunity else {
+        return false;
+    };
+    preparation.includes(ShaftPictureOrder::Body(BodyChoice::Ordinary))
 }

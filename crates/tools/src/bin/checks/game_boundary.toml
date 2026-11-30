@@ -274,7 +274,7 @@ decisions = 1
 decisions = 13
 
 ["crates/game/src/production/played/room_video.rs"]
-decisions = 41
+decisions = 34
 leaks = [
     "4.1, #1013: the shaft's draw order",
 ]

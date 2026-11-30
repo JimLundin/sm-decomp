@@ -1,4 +1,4 @@
-pub(super) mod body;
+pub(crate) mod body;
 mod hud;
 mod live_room;
 mod picture;

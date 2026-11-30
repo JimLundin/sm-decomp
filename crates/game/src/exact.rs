@@ -8,4 +8,5 @@ pub mod ridley_flyby;
 pub mod ridley_ribs;
 pub mod ridley_warning;
 pub mod save_files;
+pub(crate) mod shaft_picture;
 pub mod tilemap;

@@ -1,0 +1,88 @@
+use crate::production::blackout;
+use crate::production::hud::CountdownFigures;
+use crate::production::played::room_video::ShaftOverlay;
+use crate::production::played::samus_picture::BodyDraws;
+use crate::production::played::shaft::{BurstArt, dust, vent};
+use crate::production::played::{Content, Fault};
+use crate::state::video::NmiBatch;
+use boss_ceres_ridley::{PuffFigure, VentFacing};
+use data::assets::shaft::{Shaft, VentPictures};
+use enemy_interactions::picture::{
+    FigureRequest, ScreenPoint, ShaftContribution, ShaftPictureOrder,
+};
+use interface_hud::CountdownPicture;
+use types::Pair;
+
+pub(crate) type ShaftDraw = ShaftContribution<ShaftSprite, u8>;
+
+pub(crate) enum ShaftSprite {
+    Countdown(CountdownPicture),
+    Effect(FigureRequest),
+    Overlay(ScreenPoint),
+    Dust(dust::Placement),
+    Standing(blackout::StandingFrame),
+    Body(BodyDraws),
+    Vent(VentFacing, PuffFigure, ScreenPoint),
+}
+
+pub(crate) fn dust_draw(dust: dust::Placement) -> Option<ShaftDraw> {
+    use dust::Placement;
+    match dust {
+        Placement::None => None,
+        Placement::HorizontalOnly { left } => Some(ShaftContribution::HorizontalDust(left)),
+        Placement::SmallSprite { .. } => Some(ShaftContribution::Sprite {
+            order: ShaftPictureOrder::Dust,
+            draw: ShaftSprite::Dust(dust),
+        }),
+    }
+}
+
+pub(crate) fn encode(
+    batch: &mut NmiBatch,
+    draws: Vec<ShaftDraw>,
+    content: &Content,
+    art: &Shaft,
+    vent_art: &VentPictures,
+    effects: &BurstArt,
+) -> Result<(), Fault> {
+    let point = |origin: ScreenPoint| Pair {
+        x: i32::from(origin.x),
+        y: i32::from(origin.y),
+    };
+    for draw in draws {
+        let draw = match draw {
+            ShaftContribution::Sprite { draw, .. } => draw,
+            ShaftContribution::HorizontalDust(left) => {
+                batch.write_clipped_puff_x(left).map_err(Fault::Sprites)?;
+                continue;
+            }
+        };
+        match draw {
+            ShaftSprite::Countdown(picture) => {
+                let (count, timer) = CountdownFigures::new(&content.clock_figures)
+                    .map_err(|_| Fault::Hud)?
+                    .sprites(picture)
+                    .ok_or(Fault::Hud)?;
+                batch.draw_counted(count, &timer).map_err(Fault::Sprites)?;
+            }
+            ShaftSprite::Effect(figure) => effects.draw(batch, figure)?,
+            ShaftSprite::Overlay(origin) => ShaftOverlay::draw(batch, art, point(origin))?,
+            ShaftSprite::Dust(dust) => {
+                dust::append(batch, dust, content.wall_jump_dust_art.as_ref())?;
+            }
+            ShaftSprite::Standing(standing) => {
+                let body = content
+                    .standing
+                    .as_ref()
+                    .ok_or(Fault::StandingPicture(blackout::Fault::StandingArt))?;
+                blackout::body::prepare(batch, standing, body).map_err(Fault::StandingPicture)?;
+            }
+            ShaftSprite::Body(body) => body.write(batch)?,
+            ShaftSprite::Vent(facing, figure, origin) => {
+                vent::append(batch, vent_art, facing, figure, point(origin))
+                    .map_err(Fault::Sprites)?;
+            }
+        }
+    }
+    Ok(())
+}

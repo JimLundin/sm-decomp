@@ -1,57 +1,72 @@
 use super::actor_picture::{ActorPictures, participation, room_point};
+use crate::exact::shaft_picture::{ShaftDraw, ShaftSprite, dust_draw};
 use crate::production::blackout::StandingFrame;
 use crate::production::connected::inputs::Inputs;
 use crate::production::played::{
     Content, Fault, State,
     ridley_picture::Spans,
-    room_video::ShaftSprites,
     samus::Her,
     samus_picture::{self, BodyDraws},
     station::Enemies,
 };
 use boss_ceres_ridley::VentTurn;
-use enemy_interactions::picture::{DrawView, PreScrollView};
+use enemy_interactions::picture::{
+    BodyChoice, DrawView, ElevatorAtStart, PreScrollView, ShaftContribution, ShaftPicture,
+    ShaftPictureOpportunity, ShaftPictureOrder, ShaftPreparation, ShaftRoute,
+};
 use interface_hud::CountdownPicture;
 use types::{Pair, Parts, Position};
 
-pub(in crate::production::played) struct PictureFrame<'a> {
-    pub(in crate::production::played) view: Position,
-    pub(in crate::production::played) shake: world_quake::Offset,
-    pub(in crate::production::played) refresh: bool,
-    pub(in crate::production::played) timer: CountdownPicture,
-    pub(in crate::production::played) body: Option<BodyDraws>,
-    pub(in crate::production::played) held_body: Option<BodyDraws>,
-    pub(in crate::production::played) samus_turn: Option<&'a mut Her>,
+struct PictureFrame<'a> {
+    view: Position,
+    shake: world_quake::Offset,
+    refresh: bool,
+    timer: CountdownPicture,
+    body: Option<BodyDraws>,
+    held_body: Option<BodyDraws>,
+    samus_turn: Option<&'a mut Her>,
 }
 
 impl State {
+    pub(in crate::production::played) fn shaft_picture_opportunity(
+        &self,
+        route: ShaftRoute,
+        enemies: &Enemies,
+    ) -> ShaftPictureOpportunity {
+        let elevator = if self.elevator_locked() {
+            ElevatorAtStart::Locked
+        } else {
+            ElevatorAtStart::Unlocked
+        };
+        ShaftPictureOpportunity::for_turn(route, enemies.shaft_actors.is_some(), elevator)
+    }
+
     pub(in crate::production::played) fn assemble_play_picture(
         &mut self,
         enemies: &mut Enemies,
         hud: (&interface_hud::HudState, &interface_hud::FrameOutputs),
         body: (Position, Option<BodyDraws>),
-        samus_turn: Option<&mut Her>,
+        (opportunity, samus_turn): (ShaftPictureOpportunity, &mut Her),
         quake: (world_quake::Offset, bool),
         content: &Content,
     ) -> Result<Spans, Fault> {
         let (view, body) = body;
         let (shake, refresh) = quake;
         let ordinary = if enemies.shaft.is_some() {
-            if samus_turn.is_some() {
-                self.prepare_shaft_picture(
-                    enemies,
-                    PictureFrame {
-                        view,
-                        shake,
-                        refresh,
-                        timer: hud.1.countdown.picture,
-                        body,
-                        held_body: None,
-                        samus_turn,
-                    },
-                    content,
-                )?;
-            }
+            self.prepare_shaft_picture(
+                opportunity,
+                enemies,
+                PictureFrame {
+                    view,
+                    shake,
+                    refresh,
+                    timer: hud.1.countdown.picture,
+                    body,
+                    held_body: None,
+                    samus_turn: Some(samus_turn),
+                },
+                content,
+            )?;
             Spans {
                 samus: None,
                 door: None,
@@ -71,12 +86,14 @@ impl State {
         inputs: &Inputs,
         content: &Content,
     ) -> Result<(), Fault> {
-        let (body, held_body) = if enemies.shaft_actors.is_some() {
-            self.passage_shaft_body(samus, view, samus_picture::draw_facts(inputs), content)?
-        } else {
-            (None, None)
+        let opportunity = self.shaft_picture_opportunity(ShaftRoute::Passage, enemies);
+        let ShaftPictureOpportunity::Prepare(_) = opportunity else {
+            return Ok(());
         };
+        let (body, held_body) =
+            self.passage_shaft_body(samus, view, samus_picture::draw_facts(inputs), content)?;
         self.prepare_shaft_picture(
+            opportunity,
             enemies,
             PictureFrame {
                 view,
@@ -91,15 +108,18 @@ impl State {
         )
     }
 
-    pub(in crate::production::played) fn prepare_shaft_picture(
+    fn prepare_shaft_picture(
         &mut self,
+        opportunity: ShaftPictureOpportunity,
         enemies: &mut Enemies,
         frame: PictureFrame<'_>,
         content: &Content,
     ) -> Result<(), Fault> {
-        let (Some(shaft), Some(turn)) = (&mut enemies.shaft, enemies.shaft_actors) else {
+        let ShaftPictureOpportunity::Prepare(preparation) = opportunity else {
             return Ok(());
         };
+        let shaft = enemies.shaft.as_mut().ok_or(Fault::Escape)?;
+        let turn = enemies.shaft_actors.ok_or(Fault::Escape)?;
         let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
         let effects = content.shaft_burst_art.as_ref().ok_or(Fault::Escape)?;
         let view = Pair {
@@ -110,11 +130,13 @@ impl State {
             .frame
             .iter()
             .flat_map(|frame| &frame.turns)
-            .filter_map(|turn| match turn.vent {
-                Some(VentTurn::Mounted(result)) => Some(participation(result)),
-                _ => None,
+            .filter_map(|turn| {
+                let Some(VentTurn::Mounted(result)) = turn.vent else {
+                    return None;
+                };
+                Some(participation(result))
             });
-        let pictures = ActorPictures::resolve(
+        let actors = ActorPictures::resolve(
             &mut shaft.actor_clocks,
             turn,
             art.overlay_radius,
@@ -125,26 +147,80 @@ impl State {
             ),
             frame.refresh,
         );
-        let dust = super::dust::advance(frame.samus_turn, view, content)?;
-        let standing = self.elevator_locked().then(|| {
-            StandingFrame::from_locked(
-                &self.samus,
-                frame.view,
-                self.passage.room.entry.view.transform(),
-            )
-        });
-        self.room_video.prepare_shaft_picture(
-            turn,
-            ShaftSprites {
-                effects: shaft.effect_pictures(effects, view, frame.shake)?,
-                actors: pictures,
-                standing,
-                dust,
-                body: frame.body,
-                held_body: frame.held_body,
-                timer: frame.timer,
-            },
-            content,
-        )
+        let stationary = shaft.effect_pictures(effects, view, frame.shake)?;
+        let dust = preparation
+            .dust_visit()
+            .then(|| super::dust::advance(frame.samus_turn, view, content))
+            .transpose()?
+            .unwrap_or(super::dust::Placement::None);
+        let mut draws = self.shaft_body_draws(preparation, frame.view, frame.body, frame.held_body);
+        draws.extend(
+            Some(frame.timer)
+                .filter(|timer| matches!(timer, CountdownPicture::Shown { .. }))
+                .map(|_| {
+                    sprite(
+                        ShaftPictureOrder::Countdown,
+                        ShaftSprite::Countdown(frame.timer),
+                    )
+                }),
+        );
+        draws.extend(
+            stationary
+                .into_iter()
+                .map(|figure| sprite(figure.order, ShaftSprite::Effect(figure))),
+        );
+        draws.extend(
+            actors
+                .overlay
+                .map(|figure| sprite(figure.order, ShaftSprite::Overlay(figure.origin))),
+        );
+        draws.extend(dust_draw(dust));
+        draws.extend(actors.vents.into_iter().map(|(facing, look, figure)| {
+            sprite(figure.order, ShaftSprite::Vent(facing, look, figure.origin))
+        }));
+        let ShaftPicture::Prepare(draws) = opportunity.compose(draws) else {
+            return Ok(());
+        };
+        self.room_video.prepare_shaft_picture(turn, draws, content)
     }
+
+    fn shaft_body_draws(
+        &self,
+        preparation: ShaftPreparation,
+        view: Position,
+        body: Option<BodyDraws>,
+        held: Option<BodyDraws>,
+    ) -> Vec<ShaftDraw> {
+        let standing = preparation
+            .includes(ShaftPictureOrder::Body(BodyChoice::Standing))
+            .then(|| {
+                StandingFrame::from_locked(
+                    &self.samus,
+                    view,
+                    self.passage.room.entry.view.transform(),
+                )
+            });
+        [
+            body.map(|body| {
+                sprite(
+                    ShaftPictureOrder::Body(BodyChoice::Ordinary),
+                    ShaftSprite::Body(body),
+                )
+            }),
+            standing.map(|body| {
+                sprite(
+                    ShaftPictureOrder::Body(BodyChoice::Standing),
+                    ShaftSprite::Standing(body),
+                )
+            }),
+            held.map(|body| sprite(ShaftPictureOrder::HeldBody, ShaftSprite::Body(body))),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
+    }
+}
+
+fn sprite(order: ShaftPictureOrder, draw: ShaftSprite) -> ShaftDraw {
+    ShaftContribution::Sprite { order, draw }
 }
