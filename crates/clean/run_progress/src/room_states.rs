@@ -1,6 +1,6 @@
+use types::supplies::{Ammo, Supply};
 use types::{Area, BossKind, Entrance, Event, Item, Members, Set};
 
-use crate::inventory::Supply;
 use crate::progress::Progress;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,15 +22,15 @@ pub struct EnteredRoom {
 impl Condition {
     fn holds(self, progress: &Progress, room: EnteredRoom) -> bool {
         let inventory = &progress.inventory;
-        let has_any = |supply| inventory.capacity.0[supply].0 != 0;
+        let has_capacity = |ammo| inventory.supplies.capacity(Supply::Ammo(ammo)) != 0;
         match self {
             Self::Happened(event) => progress.events[event],
             Self::Defeated(kinds) => progress.defeated[room.area].intersects(&kinds),
             Self::Has(item) => inventory.items[item],
             Self::MorphBallAndMissiles => {
-                inventory.items[Item::MorphBall] && has_any(Supply::Missiles)
+                inventory.items[Item::MorphBall] && has_capacity(Ammo::Missiles)
             }
-            Self::PowerBombs => has_any(Supply::PowerBombs),
+            Self::PowerBombs => has_capacity(Ammo::PowerBombs),
             Self::EnteredBy(entrance) => room.entered_by == Some(entrance),
         }
     }
