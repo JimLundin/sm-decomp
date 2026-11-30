@@ -8,6 +8,7 @@ description = "The oracle's frame record: the types an oracle step returns, with
 
 [dependencies]
 serde = { workspace = true, features = ["derive"] }
+sha2.workspace = true
 toml.workspace = true
 
 [lints.rust]

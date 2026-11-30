@@ -284,6 +284,7 @@ name = "oracle_record"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "sha2",
  "toml",
 ]
 

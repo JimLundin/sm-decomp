@@ -89,7 +89,7 @@ lsnes rejects a state given on its command line with this ROM and hangs.
 `lsnes.rs` (open a start, step one video frame with a pad, request a save, record streams),
 `seed.rs` (lsnes room captures' work RAM), `corpus.rs` (row inputs and playback),
 `cache.rs` (the record cache's writer), `ladder.rs`, `measure.rs`, `cli.rs` and `bin/oracle.rs`.
-The lock's reader is `data::oracle_lock`, shared by capture and replay.
+The lock's reader is `oracle_record::lock`, shared by capture and replay.
 `crates/oracle_record`: `FrameRecord`, its codec, the lsnes raw record decoder, `oracle_record::game::WAIT_SITES`
 and `inputs.rs`. No crates.io dependency, and no test needs lsnes.
 
@@ -165,9 +165,9 @@ frames = 477
 
 A row from a derived seed also pins its edits with `seed_words`. `server` is the SHA-256 of the
 `lsnes_server.lua` the oracle is built with, and capture refuses a lock that pins another. It
-checks the emulator, version and fixes too before it plays a row. `data::oracle_lock::Lock` reads
-the file for capture and replay, and refuses an unknown key, a key given twice or a row entered
-twice. The lock holds nothing a run produces. The record cache in §6 holds the runs.
+checks the emulator, version and fixes too before it plays a row. `oracle_record::lock::Lock`
+reads the file for capture and replay, and refuses an unknown key, a key given twice or a row
+entered twice. The lock holds nothing a run produces. The record cache in §6 holds the runs.
 
 ## 5. The re-lock (RELOCK §3)
 

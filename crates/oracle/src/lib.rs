@@ -14,7 +14,7 @@ pub mod corpus;
 pub use oracle_record::game;
 pub use oracle_record::inputs;
 pub mod ladder;
-pub use data::oracle_lock as lock;
+pub use oracle_record::lock;
 pub mod lsnes;
 pub mod measure;
 pub use oracle_record as record;
