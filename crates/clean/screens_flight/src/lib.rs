@@ -13,7 +13,6 @@
 //! is done, [`hands_on`] gives what the new game begins with: the screen's brightness as the
 //! flight left it.
 
-mod catalogue;
 mod drawing;
 mod frame;
 mod plane;
@@ -21,7 +20,6 @@ mod rules;
 mod sprites;
 mod stages;
 
-pub use catalogue::{Behaviour, BehaviourId, catalogue};
 pub use drawing::{Appearance, DRAW_ORDER, DrawnSprite, Landing};
 pub use frame::{FrameReport, RandomDraws, hands_on, step};
 pub use plane::{PlaneTransform, transform};

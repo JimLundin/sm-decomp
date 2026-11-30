@@ -1,12 +1,11 @@
 //! Runs every vector of the spec's vector file through the model, refusing any key it doesn't
-//! know, and checks the catalogue against the vectors.
+//! know.
 
 #![cfg(test)]
 
 use core::num::Wrapping;
 
 use enum_map::EnumMap;
-use screens_blackout::catalogue::{BehaviourId, behaviour};
 use screens_blackout::{
     Cut, PassSprite, Reach, Request, RoomPass, RoomWork, SoundChannel, Surroundings, advance,
 };
@@ -19,7 +18,7 @@ use types::ceres_blackout::{
 };
 use types::options::Language;
 use types::save_files::{ExploredCells, ReserveMode, Supply};
-use types::{Checked, Colour, Facing, PALETTE_SLOTS, Pair, Palette, WholeEnergy};
+use types::{Colour, Facing, PALETTE_SLOTS, Pair, Palette, WholeEnergy};
 
 /// An invented escape time for fixtures that state none.
 const INVENTED_TIME: u32 = 4_321;
@@ -45,7 +44,9 @@ struct VectorFile {
 struct Vector {
     id: String,
     source: String,
-    entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     before: Snapshot,
     takes: Vec<Take>,
     input: Option<Input>,
@@ -614,14 +615,6 @@ fn vectors() -> Vec<Vector> {
         .vector
 }
 
-fn entry(name: &str) -> BehaviourId {
-    BehaviourId::ALL
-        .iter()
-        .copied()
-        .find(|id| format!("{id:?}") == name)
-        .unwrap_or_else(|| panic!("unknown entry {name}"))
-}
-
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
@@ -630,39 +623,4 @@ fn every_vector_passes() {
         assert!(!vector.source.is_empty(), "{}: source", vector.id);
         check_vector(vector);
     }
-}
-
-#[test]
-fn every_entry_checked_by_vectors_has_one() {
-    let vectors = vectors();
-    for &id in BehaviourId::ALL {
-        let named = vectors
-            .iter()
-            .any(|vector| vector.entries.iter().any(|name| entry(name) == id));
-        let by_vectors = behaviour(id).checked == Checked::ByVectors;
-        assert_eq!(named, by_vectors, "{id:?}");
-    }
-}
-
-#[test]
-fn the_catalogue_names_each_entry_once() {
-    for &id in BehaviourId::ALL {
-        assert_eq!(behaviour(id).id, id);
-    }
-    let names: Vec<String> = BehaviourId::ALL
-        .iter()
-        .map(|id| format!("{id:?}"))
-        .collect();
-    let spec = [
-        "CutsMakeWork",
-        "LockedRoomPass",
-        "LockedStatusBar",
-        "ElevatorStopsSamus",
-        "PlatformWait",
-        "DepartureHandoff",
-    ];
-    for name in spec {
-        assert_eq!(names.iter().filter(|n| *n == name).count(), 1, "{name}");
-    }
-    assert_eq!(names.len(), spec.len());
 }

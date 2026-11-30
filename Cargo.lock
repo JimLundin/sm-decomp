@@ -410,7 +410,6 @@ dependencies = [
 name = "screens_boot"
 version = "0.1.0"
 dependencies = [
- "enum-map",
  "serde",
  "toml",
  "types",
@@ -421,7 +420,6 @@ dependencies = [
 name = "screens_departure"
 version = "0.1.0"
 dependencies = [
- "enum-map",
  "serde",
  "toml",
  "types",
@@ -432,7 +430,6 @@ dependencies = [
 name = "screens_discovery"
 version = "0.1.0"
 dependencies = [
- "enum-map",
  "serde",
  "toml",
  "types",

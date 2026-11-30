@@ -18,7 +18,6 @@
 //! milestones, and the caller reports how far each got.
 
 mod boot;
-mod catalogue;
 mod choice;
 mod files;
 mod format;
@@ -30,7 +29,6 @@ mod selection;
 mod write;
 
 pub use boot::BootReport;
-pub use catalogue::{Behaviour, BehaviourId, CATALOGUE};
 pub use choice::{ChoiceProgress, ChoiceStage, StartData};
 pub use files::{Refusal, SaveFiles};
 pub use format::SaveFormat;

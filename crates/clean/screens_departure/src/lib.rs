@@ -8,12 +8,10 @@
 //! the [`CutTaken`] it gets back: it runs the part named, advances the random sequence when told
 //! to, and starts the flight or opens the load with the values given.
 
-mod catalogue;
 mod cut;
 mod outcome;
 mod take;
 
-pub use catalogue::{Behaviour, BehaviourId, behaviour};
 pub use cut::{
     Cut, CutEnd, InheritedRun, LoadAsk, LoaderWork, SceneReport, StationHandsOn, StationStage,
 };

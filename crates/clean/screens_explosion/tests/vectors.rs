@@ -1,5 +1,4 @@
-//! Runs every vector of the screens-explosion vector file through the model, and checks the
-//! catalogue against the spec's entries and the vectors.
+//! Runs every vector of the screens-explosion vector file through the model.
 
 #![cfg(test)]
 
@@ -7,14 +6,14 @@ use core::fmt::Debug;
 use core::num;
 use std::collections::BTreeMap;
 
-use enum_map::{EnumMap, enum_map};
-use screens_explosion::catalogue::{BehaviourId, behaviour};
+use enum_map::enum_map;
 use screens_explosion::{
     BurstFrame, DrawSubject, FrameCompletion, MapRegion, MusicBusy, MusicDelay, MusicRequest,
     PiecePlace, PublishedPicture, Rules, SceneDraw, SceneEvent, backdrop_frame, burst_frame, draws,
     step,
 };
 use serde::Deserialize;
+use types::Pair;
 use types::colour_effects::ColourEffectRef;
 use types::explosion::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstGroup,
@@ -25,7 +24,6 @@ use types::explosion::{
     Subpixels, TrackSample,
 };
 use types::sprite_budget::{Draw, Pieces};
-use types::{Checked, Pair};
 
 /// Subpixels in a pixel, for reading the file's fractional pixels.
 const SUBPIXELS_PER_PIXEL: f64 = 65_536.0;
@@ -41,7 +39,9 @@ struct VectorFile {
 struct Vector {
     id: String,
     source: String,
-    entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     music_busy: Option<bool>,
     advance: Option<bool>,
     begin: Option<bool>,
@@ -833,47 +833,4 @@ fn every_vector_passes() {
 #[test]
 fn the_vector_file_holds_53_vectors() {
     assert_eq!(vectors().len(), 53);
-}
-
-fn every_behaviour() -> impl Iterator<Item = BehaviourId> {
-    enum_map! { id => id }.into_values()
-}
-
-fn named(id: BehaviourId) -> String {
-    format!("{id:?}")
-}
-
-#[test]
-fn every_vector_entry_names_a_behaviour() {
-    let names: Vec<String> = every_behaviour().map(named).collect();
-    for vector in vectors() {
-        for entry in &vector.entries {
-            assert!(
-                names.contains(entry),
-                "{}: unknown entry {entry}",
-                vector.id
-            );
-        }
-    }
-}
-
-#[test]
-fn every_behaviour_checked_by_vectors_has_one() {
-    let vectors = vectors();
-    for id in every_behaviour() {
-        assert_eq!(behaviour(id).checked, Checked::ByVectors);
-        let exercised = vectors
-            .iter()
-            .any(|vector| vector.entries.contains(&named(id)));
-        assert!(exercised, "no vector exercises {id:?}");
-    }
-}
-
-#[test]
-fn the_catalogue_has_one_entry_per_spec_entry() {
-    let catalogue: EnumMap<BehaviourId, BehaviourId> = enum_map! { id => behaviour(id).id };
-    assert_eq!(catalogue.len(), 12, "the spec has twelve entries");
-    for (id, entry) in catalogue {
-        assert_eq!(id, entry);
-    }
 }

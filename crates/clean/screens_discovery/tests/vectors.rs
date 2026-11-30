@@ -1,5 +1,4 @@
-//! Every vector of the discovery's vector file, run through the model, and the catalogue checked
-//! against the vectors.
+//! Every vector of the discovery's vector file, run through the model.
 //!
 //! A constructed vector restores its `before`, applies its inputs and compares the `after` fields
 //! it supplies. A recorded vector is an observation of the shipped scene at the end of a cut, with
@@ -10,7 +9,6 @@
 
 use core::num;
 
-use screens_discovery::catalogue::{BehaviourId, catalogue};
 use screens_discovery::scene::{
     Animation, DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef,
     ShellPictures, Shown, SoundOffer, SoundRef, SpriteRef, Track,
@@ -21,7 +19,7 @@ use types::discovery::{
     BabyMotion, Coord, DiscoveryOrder, DiscoveryState, DropletStage, Droplets, Egg, FlyingFragment,
     Fragments, Hatchling, Offset, PieceId, Pulse, RoomPoint, Slime, SlimeDroplet, Speed,
 };
-use types::{Checked, Pair, QueueAllowance};
+use types::{Pair, QueueAllowance};
 
 /// 65,536ths of a pixel in an eighth, the vectors' unit of position.
 const EIGHTH: i32 = 8_192;
@@ -576,40 +574,21 @@ fn every_vector_passes() {
 }
 
 #[test]
-fn every_vector_names_known_entries() {
+fn every_vector_names_an_entry() {
     let (file, ..) = load();
-    let known = entry_names();
     for vector in &file.vector {
         assert!(!vector.entries.is_empty(), "{} names no entry", vector.id);
-        for entry in &vector.entries {
-            assert!(
-                known.contains(entry),
-                "{} names unknown entry {entry}",
-                vector.id
-            );
-        }
     }
 }
 
 #[test]
-fn every_entry_checked_by_vectors_has_one() {
+fn every_entry_a_vector_names_has_a_constructed_one() {
     let (file, ..) = load();
-    for (id, behaviour) in catalogue() {
-        assert_eq!(behaviour.id, id);
-        assert_eq!(behaviour.checked, Checked::ByVectors);
-        let name = format!("{id:?}");
+    for name in file.vector.iter().flat_map(|vector| &vector.entries) {
         let constructed = file
             .vector
             .iter()
-            .any(|vector| vector.source == Source::Constructed && vector.entries.contains(&name));
+            .any(|vector| vector.source == Source::Constructed && vector.entries.contains(name));
         assert!(constructed, "{name} has no constructed vector");
     }
-}
-
-/// The catalogue's entry ids, in its order.
-fn entry_names() -> Vec<String> {
-    catalogue()
-        .into_iter()
-        .map(|(id, _): (BehaviourId, _)| format!("{id:?}"))
-        .collect()
 }

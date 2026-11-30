@@ -7,13 +7,11 @@
 //! what the frame end brought (`FrameEnd`). Its `Outcome` reports the screen and the count of
 //! finished frames in the State it carries, or that the title begins.
 
-mod catalogue;
 mod fade;
 mod frame;
 mod power_on;
 mod rules;
 
-pub use catalogue::{Behaviour, BehaviourId, catalogue};
 pub use frame::{DriverUpload, FrameEnd, FrameWork, Outcome};
 pub use power_on::step;
 pub use rules::{FadeStep, Rules};

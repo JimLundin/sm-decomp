@@ -1,10 +1,9 @@
 //! Every vector of `scenarios/vectors/screens-intro.toml`, run through the model as one frame,
-//! both by `step` and by `begin_frame` then `finish`, which must agree, and the catalogue
-//! checked against them. A setup vector stops at the cut after the stage's step
-//! (`FrameAwaitingReply::interrupt`) and is saved as text, its state with the room's turn's
-//! `RoomTurnCheckpoint`; the vector that continues it restores the turn from that text and
-//! resumes it, once, and must reach the state one whole frame reaches. The file's
-//! header gives its format; a key the format doesn't name fails the read.
+//! both by `step` and by `begin_frame` then `finish`, which must agree. A setup vector stops at
+//! the cut after the stage's step (`FrameAwaitingReply::interrupt`) and is saved as text, its
+//! state with the room's turn's `RoomTurnCheckpoint`; the vector that continues it restores the
+//! turn from that text and resumes it, once, and must reach the state one whole frame reaches.
+//! The file's header gives its format; a key the format doesn't name fails the read.
 
 #![cfg(test)]
 
@@ -17,7 +16,7 @@ use screens_intro::{
     DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, Equipment, FightReply,
     FlashbackRequest, FrameInputs, IndexedColour, IntroContent, IntroEvent, Letter, MusicRequest,
     PictureLayout, PictureName, Report, RoomTurnAwaited, Rules, ScenePicture, Shows, Signal, Step,
-    TextTiles, TrackReply, Tune, begin_frame, catalogue, step,
+    TextTiles, TrackReply, Tune, begin_frame, step,
 };
 use serde::{Deserialize, Serialize};
 use types::intro::{
@@ -26,7 +25,7 @@ use types::intro::{
     IntroState, PageScript, Pan, Progress, RoomTurnCheckpoint, ScriptPlace, StageWait, StepAt,
     TextPlace,
 };
-use types::{Checked, Colour, PALETTE_SLOTS, Pair, Palette};
+use types::{Colour, PALETTE_SLOTS, Pair, Palette};
 
 /// The vectors write colours in hex.
 const HEX: u32 = 16;
@@ -50,7 +49,9 @@ struct Vector {
         reason = "read only to refuse a source the format doesn't name"
     )]
     source: Source,
-    entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     rules: Option<RulesPart>,
     phase: Option<Phase>,
     continues: Option<String>,
@@ -1005,30 +1006,4 @@ fn every_vector_passes() {
         "setups never continued: {unresumed:?}"
     );
     assert!(failures.is_empty(), "{}", failures.join("\n"));
-}
-
-/// Every entry the catalogue checks by vectors is exercised by one, and every vector names
-/// only the catalogue's entries.
-#[test]
-fn the_catalogue_matches_the_vectors() {
-    let vectors = vectors();
-    let names: Vec<String> = catalogue()
-        .into_values()
-        .map(|behaviour| format!("{:?}", behaviour.id))
-        .collect();
-    for vector in &vectors {
-        for entry in &vector.entries {
-            assert!(
-                names.contains(entry),
-                "{}: unknown entry {entry}",
-                vector.id
-            );
-        }
-    }
-    for behaviour in catalogue().into_values() {
-        let name = format!("{:?}", behaviour.id);
-        let exercised = vectors.iter().any(|vector| vector.entries.contains(&name));
-        let by_vectors = behaviour.checked == Checked::ByVectors;
-        assert!(!by_vectors || exercised, "{name} has no vector");
-    }
 }

@@ -9,7 +9,6 @@
 
 mod begin;
 mod buttons;
-mod catalogue;
 mod choosing;
 mod cursor;
 mod dissolve;
@@ -21,7 +20,6 @@ mod special;
 
 pub use begin::{MenuBegins, begin};
 use buttons::Actions;
-pub use catalogue::{Behaviour, BehaviourId, behaviour};
 pub use frame::{FileStart, MenuSound, NextPiece};
 use types::FrameEnd;
 use types::options::{FileBegins, OptionsStage, OptionsState, WayOut};

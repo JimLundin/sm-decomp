@@ -1,5 +1,4 @@
-//! Runs every vector of the screens-flashback vector file through the model, and checks the
-//! catalogue against the vectors.
+//! Runs every vector of the screens-flashback vector file through the model.
 
 #![cfg(test)]
 
@@ -8,9 +7,9 @@ use std::collections::BTreeMap;
 
 use enum_map::Enum;
 use screens_flashback::{
-    Art, BehaviourId, ContactLine, Drawing, Effects, HitThreshold, HurtColours, IntroRequest,
-    ReturnDissolve, RingKnockback, RoomPlay, Rules, ShakeHold, ShakeTravel, ShotCandidate, ShotId,
-    ShotKind, admit_start, beat, catalogue, pictures,
+    Art, ContactLine, Drawing, Effects, HitThreshold, HurtColours, IntroRequest, ReturnDissolve,
+    RingKnockback, RoomPlay, Rules, ShakeHold, ShakeTravel, ShotCandidate, ShotId, ShotKind,
+    admit_start, beat, pictures,
 };
 use serde::Deserialize;
 use types::flashback::{
@@ -31,7 +30,9 @@ struct VectorFile {
 struct Vector {
     id: String,
     source: String,
-    entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     rules: Option<RulesDoc>,
     steps: Option<Vec<InputsDoc>>,
     before: Option<StateDoc>,
@@ -540,50 +541,4 @@ fn every_vector_passes() {
         vectors.len(),
         failures.join("\n")
     );
-}
-
-fn id_named(name: &str) -> BehaviourId {
-    catalogue()
-        .into_iter()
-        .map(|behaviour| behaviour.id)
-        .find(|id| format!("{id:?}") == name)
-        .unwrap_or_else(|| panic!("unknown entry {name}"))
-}
-
-#[test]
-fn every_vector_names_known_entries() {
-    for vector in vectors() {
-        for entry in &vector.entries {
-            id_named(entry);
-        }
-    }
-}
-
-#[test]
-fn every_entry_checked_by_vectors_has_one() {
-    let named: Vec<BehaviourId> = vectors()
-        .iter()
-        .flat_map(|vector| vector.entries.iter().map(|entry| id_named(entry)))
-        .collect();
-    for behaviour in catalogue() {
-        if behaviour.checked == types::Checked::ByVectors {
-            assert!(
-                named.contains(&behaviour.id),
-                "{:?} has no vector",
-                behaviour.id
-            );
-        }
-    }
-}
-
-#[test]
-fn the_catalogue_has_one_entry_per_id() {
-    let catalogue = catalogue();
-    assert_eq!(
-        catalogue.len(),
-        enum_map::EnumMap::<BehaviourId, ()>::default().len()
-    );
-    for (index, behaviour) in catalogue.iter().enumerate() {
-        assert_eq!(behaviour.id, BehaviourId::from_usize(index));
-    }
 }

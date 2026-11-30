@@ -14,7 +14,6 @@
 //! picture a State describes, as it is, on any cut.
 
 mod bursts;
-pub mod catalogue;
 mod departure;
 mod draws;
 mod events;

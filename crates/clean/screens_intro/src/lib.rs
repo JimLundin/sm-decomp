@@ -31,7 +31,6 @@
 //! (`fade`) and the moving pictures, the delivery's pan and the examination's rise (`baby`).
 
 mod baby;
-mod catalogue;
 mod content;
 mod delivery;
 mod discovery;
@@ -50,7 +49,6 @@ mod rules;
 mod scene;
 mod script;
 
-pub use catalogue::{Behaviour, BehaviourId, catalogue};
 pub use content::{Dissolve, DissolveSets, IndexedColour, IntroContent};
 pub use discovery::DiscoveryReply;
 pub use flashback::FightReply;
