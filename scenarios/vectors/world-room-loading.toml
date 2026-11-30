@@ -55,7 +55,7 @@ id = "C-first"
 source = "constructed"
 entries = ["FirstRoomLoad"]
 input = { room = "start", sheet = "brick", tileset = ["teal"], initial = ["green", "blue"], initial_actor_art = ["beetle"], map_origin = [2, 3], screens = [1, 2], beam = "orange" }
-after = { room = "start", screen = ["green", "blue"], goal = ["teal", "blue"], visible_shots = "orange", actor_art = ["beetle"], map_origin = [2, 4], map_blocks = [16, 32], pending = false }
+after = { room = "start", goal = ["teal", "blue"], actor_art = ["beetle"], map_origin = [2, 4], map_blocks = [16, 32], pending = false }
 
 [[vector]]
 id = "C-station"
@@ -97,3 +97,11 @@ entries = ["FinishRoomLoad"]
 before = { room = "old", map_origin = [4, 6] }
 input = { room = "new", playing = false, cuts = [{ phase = "Clearing", first_live = 3 }, { phase = "Graphics" } ] }
 after = { room = "new", pending = true, map_origin = [4, 6], clearing = [{ before_slot = 3 }, { whole = true }] }
+
+
+[[vector]]
+id = "C-dispatch-immediate"
+source = "constructed"
+entries = ["RoomCalls", "RoomContents"]
+input = { held = [true], calls = ["FetchContents"], deferred = false, phase = "Clearing" }
+after = { effects = [["ApplyRoomView", "CloseCells", "LoadColours", "PlaceActors"]], pending = [false], colour_phases = ["Place"] }

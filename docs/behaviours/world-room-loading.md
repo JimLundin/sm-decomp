@@ -52,9 +52,12 @@ when saving or restoring the model.
 - Placement → apply the station actors' target colours and put the selected suit in target
   sprite row 4. Read [Appearance's current suit](samus-appearance.md#112-current-observations)
   [C-place].
-- Normal fetch → place actors on that cut. For the escape exit from Ridley's room and a shaft
-  entry with a closing anchor, keep placement pending and use the supplied actor phase
-  [C-dispatch].
+- Normal fetch → use the placement phase on that cut [C-dispatch-immediate].
+- Fetch on the escape exit from Ridley's room or on a shaft entry with a closing anchor →
+  keep placement pending and use the supplied actor phase [C-dispatch].
+- Held doorway with pending placement → keep composing on every cut, including a tile fetch
+  and a cut without a room call. A pending placement cut clears pending after placement
+  [C-dispatch, C-finish].
 - Palette writes overlap → beam, flash and common rows come before enemy rows in population
   order. Station colours come after enemy rows, with Ridley's room colours before doors in
   placement order. Door shades start at the second colour. The suit row comes last
@@ -114,8 +117,7 @@ when saving or restoring the model.
 - checked: constructed (C-first)
 - Start without a doorway → use the starting room's progress-selected version, apply its tileset
   then its contents to the initial target palette, and return the constructed room, actor
-  placements, initial enemy tiles and map. Begin the visible palette at the initial target
-  before applying the beam colours. No placement waits on a passage cut [C-first].
+  placements, target palette, initial enemy tiles and map. Place actors immediately [C-first].
 
 ### RoomVideoEffects
 - summary: During passage, the next room's tiles and line effects become ready to display.
