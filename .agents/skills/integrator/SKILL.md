@@ -65,9 +65,7 @@ return a typed Unsupported and report a finding that goes back to a clean round.
    head to the round gate. Take the gate's small findings in when you are resumed with them, run
    the narrow checks they touch, and hand the head over: the full proof, with the complete
    indexed replay baseline, the played runs and the full fault run, runs once at landing. When
-   `played.toml` moves, regenerate the README in the same commit (`cargo run -p tools --bin tools
-   -- report --write`); the readme suite fails a README the tree doesn't generate. At a round's
-   landing the root regenerates it again after its own `domains.toml` change. Done when the
+   `played.toml` moves, check its figures with `tools report`. Done when the
    narrow checks and every affected case hold.
 7. **Report.** Give the production interface, per-case outcomes and compared observations, null
    evidence, continuations, first divergences, fault proof, explicit coverage losses and missing

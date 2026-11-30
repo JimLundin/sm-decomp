@@ -159,7 +159,7 @@ with the complete replay baseline, the played runs among its required witnesses 
 fault run.
 
 Before landing a round, complete [PROCESS step 11](../../../docs/cleanroom/PROCESS.md#a-round):
-update its domain registration and regenerate the README after review. A lane's bundle goes up
+update its domain registration and review its figures with `tools report`. A lane's bundle goes up
 before its landing: check its SHA-256 with `sha256sum`, `timeout 600 gh release upload ci-data
 FILE`, confirm its size with `gh release view ci-data`, and commit the new pin. Only encrypted
 bundles.

@@ -1,6 +1,6 @@
 use super::{Issue, STRETCHES, Stretch, stretches, table};
-use crate::report::readme::milestone::{Milestone, seed};
-use crate::report::readme::{Run, from_start, passing};
+use crate::report::progress::milestone::{Milestone, seed};
+use crate::report::progress::{Run, from_start, passing};
 use crate::report::seeds::Seeds;
 
 fn root() -> &'static std::path::Path {

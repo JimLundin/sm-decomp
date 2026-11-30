@@ -293,9 +293,8 @@ Each step names its owner, what it waits for, and its done-condition.
 11. **Land** (root): the spec, the import and the integration of the round together, each
     as its own commits. On the round's branch the root moves a plan domain's `status` in
     [`docs/architecture/domains.toml`](../architecture/domains.toml) when its work starts or
-    ends, and regenerates the README
-    (`tools report --write`); the integration already carries `played.toml` and the README for
-    any played run it moved, and the root reviews those figures. The round then lands like any
+    ends. The integration carries `played.toml` for any run it moved. The root reviews those
+    figures with `tools report`. The round then lands like any
     other branch ([landing](../../.agents/skills/root/SKILL.md#landing)), handed over as it is
     unless `git merge-tree` finds a conflict with `origin/main`. The landing's runners on the
     combined tree are the round's one full proof (decision 39): every unit and suite, the
@@ -355,8 +354,7 @@ line conflicts at landing.
 Independent lanes run side by side even when they touch a few of the same lines, such as a
 workflow step or a manifest entry (Jim, 2026-11-28). Each lane's brief names what the others
 touch, and the root resolves those conflicts at landing. A lane stacks on another's branch only
-when it builds on that lane's unlanded code. The generated
-README is regenerated at landing, never merged by hand.
+when it builds on that lane's unlanded code.
 
 **Within a round:** steps 8 and 9 run together. Both need only the import; the blind reviewer
 writes nothing, and the integrator works outside the clean crates.
@@ -502,7 +500,7 @@ Sessions have no fixed hours (MODEL §1 decision 41). The root starts planned ro
 when their dependencies and the [lane limits](#what-can-run-at-once) allow. Each session has
 three parts:
 
-1. **Planning.** The root reads the last session's review, the README's progress and the queue,
+1. **Planning.** The root reads the last session's review, the dashboard's progress and the queue,
    chooses the session's rounds and lanes within the limits above, and writes the plan down before any lane
    starts, as a session issue selecting the bounded [work items](#work-items) (MODEL §1
    decisions 27 and 31). Work goes only to the lowest rung of the ladder

@@ -433,6 +433,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "checks" },
+    { name = "markdown-it-py" },
     { name = "ordered" },
     { name = "tree-sitter" },
     { name = "tree-sitter-rust" },
@@ -453,6 +454,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", git = "https://github.com/JimLundin/standards?subdirectory=checks&rev=055a7fa79763809581e7402bf783be0cb33b0391" },
+    { name = "markdown-it-py", specifier = "==4.3.0" },
     { name = "ordered", git = "https://github.com/JimLundin/standards?subdirectory=python%2Fordered&rev=055a7fa79763809581e7402bf783be0cb33b0391" },
     { name = "tree-sitter", specifier = "==0.27.0" },
     { name = "tree-sitter-rust", specifier = "==0.24.2" },
