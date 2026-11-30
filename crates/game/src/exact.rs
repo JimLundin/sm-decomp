@@ -4,6 +4,7 @@ pub mod landing_load;
 pub mod light;
 pub mod oam;
 pub mod pad;
+pub mod plane;
 pub mod ridley_flyby;
 pub mod ridley_ribs;
 pub mod ridley_warning;
