@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use core::convert::Infallible;
 use core::num;
 
 use screens_discovery::scene::{
@@ -8,7 +9,7 @@ use screens_discovery::scene::{
 };
 use screens_discovery::{
     Cut, DiscoveryRoom, Drawing, Encounter, Figure, IntroRequest, PictureGroup, Publication,
-    Report, RoomFigure, RoomView,
+    Report, RoomView,
 };
 use serde::Deserialize;
 use types::discovery::{
@@ -116,6 +117,12 @@ enum PictureObservation {
     Published(Vec<Group>),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct RoomFigure {
+    sprite: SpriteRef,
+    anchor: Pair<i32>,
+}
+
 const ROOM_SCROLL: Pair<i32> = Pair { x: 17, y: -19 };
 const ROOM_FIGURE: RoomFigure = RoomFigure {
     sprite: SpriteRef {
@@ -131,17 +138,42 @@ struct SampleRoom {
 }
 
 impl DiscoveryRoom for SampleRoom {
-    fn turn(&mut self) -> RoomView {
+    type Error = Infallible;
+    type Figures = RoomFigure;
+
+    fn turn(&mut self) -> Result<RoomView, Self::Error> {
         self.work.push(RoomWork::Turn);
-        RoomView {
+        Ok(RoomView {
             centre: self.centre,
             scroll: ROOM_SCROLL,
-        }
+        })
     }
 
-    fn figures(&mut self) -> Vec<RoomFigure> {
+    fn figures(&mut self) -> Self::Figures {
         self.work.push(RoomWork::Figures);
-        vec![ROOM_FIGURE]
+        ROOM_FIGURE
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct RoomFailure(&'static str);
+
+#[derive(Default)]
+struct FailingRoom {
+    work: Vec<RoomWork>,
+}
+
+impl DiscoveryRoom for FailingRoom {
+    type Error = RoomFailure;
+    type Figures = ();
+
+    fn turn(&mut self) -> Result<RoomView, Self::Error> {
+        self.work.push(RoomWork::Turn);
+        Err(RoomFailure("room turn failed"))
+    }
+
+    fn figures(&mut self) -> Self::Figures {
+        self.work.push(RoomWork::Figures);
     }
 }
 
@@ -391,7 +423,12 @@ const fn speeds(motion: BabyMotion) -> (i8, i8) {
     }
 }
 
-fn observe(state: &DiscoveryState, report: &Report, drawings: &[Drawing], names: &Names) -> Fields {
+fn observe(
+    state: &DiscoveryState,
+    report: &Report<RoomFigure>,
+    drawings: &[Drawing],
+    names: &Names,
+) -> Fields {
     let motion = state.baby.map(|baby| baby.motion);
     let fragments = state.fragments.as_slice().iter().map(|fragment| Piece {
         bit: fragment.identity.0,
@@ -510,7 +547,7 @@ fn inputs(inputs: &Inputs) -> (Pair<i32>, IntroRequest, Cut) {
     )
 }
 
-fn quiet() -> Report {
+fn quiet<F>() -> Report<F> {
     Report {
         sounds: Vec::new(),
         cue: None,
@@ -518,7 +555,10 @@ fn quiet() -> Report {
     }
 }
 
-fn picture_observation(picture: &Publication, drawings: &[Drawing]) -> PictureObservation {
+fn picture_observation(
+    picture: &Publication<RoomFigure>,
+    drawings: &[Drawing],
+) -> PictureObservation {
     match picture {
         Publication::Unpublished => PictureObservation::Missing(MissingPicture::Unpublished),
         Publication::Empty => PictureObservation::Published(Vec::new()),
@@ -533,7 +573,7 @@ fn picture_observation(picture: &Publication, drawings: &[Drawing]) -> PictureOb
                             Group::Encounter
                         }
                         PictureGroup::Room(figures) => {
-                            assert_eq!(figures, &[ROOM_FIGURE]);
+                            assert_eq!(*figures, ROOM_FIGURE);
                             Group::Room
                         }
                     })
@@ -554,7 +594,7 @@ fn play_cut(
         centre,
         work: Vec::new(),
     };
-    let report = encounter.step(state, &mut room, request, cut);
+    let report = encounter.step(state, &mut room, request, cut).unwrap();
     let drawings = encounter.drawings(state);
     let mut fields = observe(state, &report, &drawings, names);
     fields.picture = Some(picture_observation(&report.picture, &drawings));
@@ -711,11 +751,16 @@ fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
         work: Vec::new(),
     };
 
-    assert_eq!(encounter.step(&mut state, &mut room, request, cut), quiet());
+    assert_eq!(
+        encounter.step(&mut state, &mut room, request, cut).unwrap(),
+        quiet()
+    );
     assert_eq!(state, before);
     assert_eq!(room.work, []);
 
-    let resumed = encounter.step(&mut state, &mut room, IntroRequest::None, Cut::Finished);
+    let resumed = encounter
+        .step(&mut state, &mut room, IntroRequest::None, Cut::Finished)
+        .unwrap();
     assert_eq!(state.egg, Egg::Spent);
     assert_eq!(resumed.sounds, [encounter.scene.cry_sound]);
     assert_eq!(resumed.cue, None);
@@ -723,14 +768,89 @@ fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
     assert_eq!(room.work, [RoomWork::Turn, RoomWork::Figures]);
 
     room.work.clear();
-    let finished = encounter.step(
+    let finished = encounter
+        .step(
+            &mut state,
+            &mut room,
+            IntroRequest::FinishDiscovery,
+            Cut::Finished,
+        )
+        .unwrap();
+    assert_eq!(finished.picture, Publication::Empty);
+    assert_eq!(state, DiscoveryState::dormant());
+    assert_eq!(room.work, [RoomWork::Turn]);
+}
+
+#[test]
+fn failed_finished_start_preserves_the_incoming_snapshot() {
+    let (_, encounter, _) = load();
+    let before = DiscoveryState::dormant();
+    let mut state = before.clone();
+    let mut room = FailingRoom::default();
+
+    let result = encounter.step(
+        &mut state,
+        &mut room,
+        IntroRequest::StartDiscovery,
+        Cut::Finished,
+    );
+    assert_eq!(result, Err(RoomFailure("room turn failed")));
+    assert_eq!(state, before);
+    assert_eq!(room.work, [RoomWork::Turn]);
+}
+
+#[test]
+fn failed_last_room_turn_keeps_the_encounter_visible() {
+    let (file, encounter, _) = load();
+    let vector = file.vector.iter().find(|row| row.id == "C-hide").unwrap();
+    let before = restore(&vector.before, encounter.scene.home);
+    let mut state = before.clone();
+    let mut room = FailingRoom::default();
+
+    let result = encounter.step(
         &mut state,
         &mut room,
         IntroRequest::FinishDiscovery,
         Cut::Finished,
     );
+    assert_eq!(result, Err(RoomFailure("room turn failed")));
+    assert_eq!(state, before);
+    assert!(Encounter::room_turn_pending(&state));
+    assert_eq!(room.work, [RoomWork::Turn]);
+}
+
+#[test]
+fn interrupted_room_query_reads_carried_visibility() {
+    let (_, encounter, _) = load();
+    let mut state = DiscoveryState::dormant();
+    let mut room = SampleRoom {
+        centre: ROOM_FIGURE.anchor,
+        work: Vec::new(),
+    };
+    assert!(!Encounter::room_turn_pending(&state));
+
+    let placed = encounter
+        .step(
+            &mut state,
+            &mut room,
+            IntroRequest::StartDiscovery,
+            Cut::Unfinished,
+        )
+        .unwrap();
+    assert_eq!(placed, quiet());
+    assert!(Encounter::room_turn_pending(&state));
+    assert_eq!(room.work, []);
+
+    let finished = encounter
+        .step(
+            &mut state,
+            &mut room,
+            IntroRequest::FinishDiscovery,
+            Cut::Finished,
+        )
+        .unwrap();
     assert_eq!(finished.picture, Publication::Empty);
-    assert_eq!(state, DiscoveryState::dormant());
+    assert!(!Encounter::room_turn_pending(&state));
     assert_eq!(room.work, [RoomWork::Turn]);
 }
 

@@ -27,10 +27,10 @@ pub enum Cut {
 pub struct ReadyForPageThree;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Report {
+pub struct Report<F> {
     pub sounds: Vec<SoundOffer>,
     pub cue: Option<ReadyForPageThree>,
-    pub picture: Publication,
+    pub picture: Publication<F>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,55 +48,63 @@ impl Encounter {
         }
     }
 
-    /// Place before room work, take the room turn before encounter motion, and publish last.
-    pub fn step(
+    /// Place before deciding room work, take the room turn before motion, and publish last.
+    ///
+    /// # Errors
+    /// Returns the provider's room turn error without changing the encounter snapshot
+    /// or requesting figures.
+    pub fn step<R: DiscoveryRoom>(
         &self,
         state: &mut DiscoveryState,
-        room: &mut impl DiscoveryRoom,
+        room: &mut R,
         request: IntroRequest,
         cut: Cut,
-    ) -> Report {
-        if request == IntroRequest::StartDiscovery {
-            self.place(state);
+    ) -> Result<Report<R::Figures>, R::Error> {
+        let placed = (request == IntroRequest::StartDiscovery && state.egg == Egg::Absent)
+            .then(|| self.placed());
+        let view =
+            if cut == Cut::Finished && Self::room_turn_pending(placed.as_ref().unwrap_or(state)) {
+                Some(room.turn()?)
+            } else {
+                None
+            };
+        if let Some(placed) = placed {
+            *state = placed;
         }
+
         let mut report = Report {
             sounds: Vec::new(),
             cue: None,
             picture: Publication::Unpublished,
         };
-        if cut == Cut::Unfinished {
-            return report;
+        if let Some(view) = view {
+            if request == IntroRequest::FinishDiscovery {
+                hide(state);
+            } else {
+                self.finished_frame(state, view.centre, &mut report);
+            }
+            report.picture = self.publish(state, room, view.scroll);
+        } else if cut == Cut::Finished {
+            report.picture = Publication::Empty;
         }
-
-        report.picture = self.finish_cut(state, room, request, &mut report);
-        report
+        Ok(report)
     }
 
-    fn finish_cut(
-        &self,
-        state: &mut DiscoveryState,
-        room: &mut impl DiscoveryRoom,
-        request: IntroRequest,
-        report: &mut Report,
-    ) -> Publication {
-        if state.order == DiscoveryOrder::Hidden {
-            return Publication::Empty;
-        }
-        let view = room.turn();
-        if request == IntroRequest::FinishDiscovery {
-            hide(state);
-        } else {
-            self.finished_frame(state, view.centre, report);
-        }
-        self.publish(state, room, view.scroll)
+    /// Whether an interrupted cut has a room turn to resume, using only carried visibility.
+    #[must_use]
+    pub const fn room_turn_pending(state: &DiscoveryState) -> bool {
+        matches!(
+            state.order,
+            DiscoveryOrder::SceneFirst | DiscoveryOrder::SamusFirst
+        )
     }
 
-    fn publish(
+    fn publish<R: DiscoveryRoom>(
         &self,
         state: &DiscoveryState,
-        room: &mut impl DiscoveryRoom,
+        room: &mut R,
         scroll: Pair<i32>,
-    ) -> Publication {
+    ) -> Publication<R::Figures> {
         let encounter_first = match state.order {
             DiscoveryOrder::Hidden => return Publication::Empty,
             DiscoveryOrder::SceneFirst => true,
@@ -118,22 +126,25 @@ impl Encounter {
         drawing::drawings(state, &self.scene)
     }
 
-    fn place(&self, state: &mut DiscoveryState) {
-        if state.egg == Egg::Absent {
-            *state = DiscoveryState {
-                egg: Egg::Waiting,
-                baby: Some(Hatchling {
-                    place: self.scene.home,
-                    motion: BabyMotion::Inside,
-                    pulse: Pulse::Unseen,
-                }),
-                order: DiscoveryOrder::SceneFirst,
-                ..DiscoveryState::dormant()
-            };
+    fn placed(&self) -> DiscoveryState {
+        DiscoveryState {
+            egg: Egg::Waiting,
+            baby: Some(Hatchling {
+                place: self.scene.home,
+                motion: BabyMotion::Inside,
+                pulse: Pulse::Unseen,
+            }),
+            order: DiscoveryOrder::SceneFirst,
+            ..DiscoveryState::dormant()
         }
     }
 
-    fn finished_frame(&self, state: &mut DiscoveryState, samus: Pair<i32>, report: &mut Report) {
+    fn finished_frame<F>(
+        &self,
+        state: &mut DiscoveryState,
+        samus: Pair<i32>,
+        report: &mut Report<F>,
+    ) {
         let (scene, rules) = (&self.scene, &self.rules);
         let turn = egg::advance(&mut state.egg, &scene.shell, rules, samus.x);
         let shown = match turn {
