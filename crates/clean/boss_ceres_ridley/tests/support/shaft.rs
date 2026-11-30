@@ -2,13 +2,14 @@ use core::num::Wrapping;
 
 use boss_ceres_ridley::{
     AlternatingLook, BurstPoint, BurstWait, ColourSet, DoorPalette, EarlierShaftPose,
-    ElevatorAnimation, ElevatorLock, FadeSteps, LightsInputs, MountedVent, Rules, RumbleParticle,
-    RumbleTurns, ShaftOverlay, ShaftOverlayPhase, ShaftPlacement, ShaftRotation, ShaftView, Stage,
-    StartShaftRotation, TiltDirection, TiltSample, TiltTrack, Vent, VentDrawOffset, VentFacing,
+    ElevatorAnimation, ElevatorLock, FadeSteps, FirstPuffWait, Her, LightsInputs, MountedVent,
+    MountedVentParticipation, Puff, PuffFigure, Rules, RumbleParticle, RumbleTurns, ShaftOverlay,
+    ShaftOverlayPhase, ShaftPlacement, ShaftRotation, ShaftView, Stage, StartShaftRotation,
+    TiltDirection, TiltSample, TiltTrack, Vent, VentDrawOffset, VentFacing, VentPhase, VentTurn,
     elevator_reached, overlay_figure, place_shaft_overlay, turn_shaft_overlay, turn_shaft_rotation,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use types::{Facing, Pair, Px, Side, VerticalSpeed};
+use types::{Facing, Hit, Pair, PushFrames, Px, Side, VerticalSpeed};
 
 use super::source::Source;
 
@@ -460,7 +461,13 @@ impl ProjectionVector {
             matrix: [diagonal, cross, cross.wrapping_neg(), diagonal],
         };
         let camera = if ran { anchor } else { point([1000, 1000]) };
-        vent.run(camera, view, None, &Rules::default());
+        let participation = vent.run(camera, view, None, &Rules::default());
+        let expected = if ran {
+            MountedVentParticipation::Ran { touch: None }
+        } else {
+            MountedVentParticipation::Skipped
+        };
+        assert_eq!(participation, expected, "{}: participation", self.id);
         let Pair { x, y } = vent.offset.0;
         assert_eq!([x, y], self.after, "{}: projected offset", self.id);
         assert_eq!(vent.vent.position, anchor, "{}: contact anchor", self.id);
@@ -472,4 +479,126 @@ impl ProjectionVector {
             ran
         );
     }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MountedVentVector {
+    pub id: String,
+    pub source: Source,
+    pub entries: Vec<String>,
+    input: MountedVentInput,
+    after: MountedVentAfter,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MountedVentInput {
+    offered: bool,
+    mount: Option<[u16; 2]>,
+    camera: Option<[u16; 2]>,
+    phase: Option<MountedVentPhase>,
+    remaining: Option<u8>,
+}
+
+#[derive(Deserialize)]
+enum MountedVentPhase {
+    Placed,
+    Puffing,
+}
+
+#[derive(Debug, Deserialize, PartialEq, Eq)]
+enum ParticipationRow {
+    Ran,
+    Skipped,
+}
+
+#[derive(Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct MountedVentAfter {
+    participation: Option<ParticipationRow>,
+    shown: Option<bool>,
+    touch: Option<bool>,
+}
+
+fn identity_view(pivot: Pair<Px>) -> ShaftView {
+    ShaftView {
+        pivot,
+        matrix: [256, 0, 0, 256],
+    }
+}
+
+impl MountedVentInput {
+    fn run(&self) -> MountedVentAfter {
+        let (mount, camera, phase, remaining) =
+            (self.mount, self.camera, &self.phase, self.remaining);
+        let (mount, camera, phase, remaining) =
+            match (self.offered, mount, camera, phase, remaining) {
+                (false, None, None, None, None) => return MountedVentAfter::default(),
+                (true, Some(mount), Some(camera), Some(phase), Some(remaining)) => {
+                    (point(mount), point(camera), phase, remaining)
+                }
+                _ => panic!(
+                    "only an offered turn specifies a mount, camera, phase and remaining count"
+                ),
+            };
+        let phase = match phase {
+            MountedVentPhase::Placed => VentPhase::Placed(FirstPuffWait::new(remaining).unwrap()),
+            MountedVentPhase::Puffing => {
+                VentPhase::Puffing(Puff::new(PuffFigure::FIRST, remaining).unwrap())
+            }
+        };
+        let mut vent = MountedVent::new(Vent {
+            facing: VentFacing::Left,
+            position: mount,
+            phase,
+        });
+        let turn = vent.run(camera, identity_view(mount), None, &Rules::default());
+        MountedVentAfter {
+            participation: Some(match turn {
+                MountedVentParticipation::Ran { .. } => ParticipationRow::Ran,
+                MountedVentParticipation::Skipped => ParticipationRow::Skipped,
+            }),
+            shown: Some(vent.vent.shown()),
+            touch: Some(VentTurn::Mounted(turn).touch().is_some()),
+        }
+    }
+}
+
+impl MountedVentVector {
+    pub fn check(&self) {
+        assert_eq!(
+            self.input.run(),
+            self.after,
+            "{}: mounted vent turn",
+            self.id
+        );
+    }
+}
+
+#[test]
+fn mounted_vent_keeps_touch_at_its_mount_even_when_hidden_and_projected() {
+    let position = point([100, 90]);
+    let mut vent = MountedVent::new(Vent::place(VentFacing::Left, position, 0));
+    let her = Her {
+        position,
+        body: point([1, 1]),
+        protection: 0,
+    };
+    let view = ShaftView {
+        pivot: point([0, 0]),
+        matrix: [128, 0, 0, 128],
+    };
+    let participation = vent.run(position, view, Some(&her), &Rules::default());
+    assert_eq!(
+        participation,
+        MountedVentParticipation::Ran {
+            touch: Some(Hit {
+                side: Side::Right,
+                push: PushFrames::new(5).unwrap()
+            }),
+        }
+    );
+    assert!(!vent.vent.shown());
+    assert_eq!(vent.offset, VentDrawOffset(Pair { x: -50, y: -45 }));
 }
