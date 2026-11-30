@@ -1,0 +1,74 @@
+# A display row gives the settled view, whole-pixel drawing origin and overflow.
+# The view decides whether the picture is a turning plane or a tiled picture.
+# Both views include the scene's sprites.
+
+[[vector]]
+id = "R-dark-plane-setup"
+source = "recorded"
+entries = ["FlightDisplaySelectsPicture"]
+edge = "Setup"
+view = "GunshipPlane"
+origin = [56, 24]
+overflow = "Transparent"
+blank = true
+
+[[vector]]
+id = "R-first-visible-plane"
+source = "recorded"
+entries = ["FlightDisplaySelectsPicture"]
+edge = "FirstVisible"
+view = "GunshipPlane"
+origin = [56, 24]
+overflow = "Transparent"
+blank = false
+
+[[vector]]
+id = "R-gunship-turn"
+source = "recorded"
+entries = ["FlightDisplaySelectsPicture"]
+edge = "GunshipTurns"
+view = "GunshipPlane"
+origin = [56, 24]
+overflow = "Transparent"
+blank = false
+
+[[vector]]
+id = "R-last-plane"
+source = "recorded"
+entries = ["FlightDisplaySelectsPicture"]
+edge = "LastFlyingAway"
+view = "GunshipPlane"
+origin = [56, 24]
+overflow = "Transparent"
+blank = false
+
+[[vector]]
+id = "R-first-station-tiles"
+source = "recorded"
+entries = ["FlightDisplaySelectsPicture"]
+edge = "StationAppears"
+view = "StationTiles"
+origin = [56, 24]
+overflow = "Cleared"
+blank = false
+
+[[vector]]
+id = "R-final-station-blank"
+source = "recorded"
+entries = ["FlightDisplaySelectsPicture"]
+edge = "FinalBlank"
+view = "StationTiles"
+origin = [56, 24]
+overflow = "Cleared"
+blank = true
+
+[[vector]]
+id = "C-adjusted-origin"
+source = "constructed"
+entries = ["FlightDisplaySelectsPicture"]
+edge = "StationAppears"
+scene_origin = [-7, 39]
+view = "StationTiles"
+origin = [-7, 39]
+overflow = "Cleared"
+blank = false

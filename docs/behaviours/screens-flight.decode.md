@@ -253,3 +253,15 @@ the label imported from the scene's content.
 - **The random draw is the main loop's, not the flight's.** `$82:894F` draws once per frame in
   every game state. The flight states it for its frames; a frame schedule (#1025) may own it for
   every screen.
+
+## Flight display publication
+
+`any-fly-to-ceres` settled setup cut 32 selects Mode 7 behind forced blank. Cut 84
+shows the same plane at full light. Cut 116 changes the gunship picture, leaving mode,
+overflow and origin alone. Mode 7 continues through cut 467. Cut 468 selects Mode 1
+and clears the plane selection, and that selection holds through final blank at 802.
+The main layer selection remains BG1 and sprites. The plane origin remains (56, 24)
+throughout. These comparisons read `0055` (mode), `005F` (plane screen selection),
+`0069` (main layers), `0080/0082` (signed origin), and `0051` (light).
+The shared encoder's matrix and scroll are compared independently of those selections.
+Mask partial setup cuts 1 through 31 and hold the last settled display on audio lag.
