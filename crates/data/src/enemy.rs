@@ -6,10 +6,6 @@
 //! header; that pointer is the species' stable key, and [`SpeciesMap`] gives each
 //! loaded species its dense [`SpeciesId`].
 
-pub mod eye;
-pub mod face_block;
-pub mod program;
-
 use crate::id::SpeciesId;
 use crate::rom::{AddressError, Lorom, RomAddress};
 
