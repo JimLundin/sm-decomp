@@ -7,7 +7,7 @@ use crate::replay::seeds::{Seeds, row_movie};
 const LOCK: &str = "scenarios/locks/lsnes.toml";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Run {
+pub struct Run {
     pub(crate) seed: u64,
     pub(crate) held: u64,
     pub(crate) power_on: bool,
@@ -24,7 +24,7 @@ impl Run {
     }
 }
 
-pub(crate) fn runs(root: &Path, seeds: &mut Seeds, movie: &str) -> Result<Vec<Run>, String> {
+pub fn runs(root: &Path, seeds: &mut Seeds, movie: &str) -> Result<Vec<Run>, String> {
     let runs = Listed::read(root)?;
     listed(&lock(root)?, seeds, &runs, movie)
 }
