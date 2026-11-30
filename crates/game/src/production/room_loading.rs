@@ -412,6 +412,7 @@ pub fn cells(
         .ok_or(LoadFault::Geometry)
 }
 
+#[must_use]
 pub fn imported_exits(room: &world::Room) -> world_blocks::RoomContent {
     content(
         room.doors
