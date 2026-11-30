@@ -1,6 +1,6 @@
 # Blocks that break and come back, and the scroll cells: behaviour spec
 
-Mechanisms: types::bounded, types::room_cell, types::program
+Mechanisms: types::bounded, types::program, types::room_cell
 
 What the player sees the room's blocks do when Samus or her weapons meet them: a crumble block
 falling away under her feet, a speed block shattering as she dashes through it, shot, bomb, super
@@ -13,8 +13,6 @@ records over time. Vectors:
 entries of §6 have their own section at its end.
 
 ## Header
-
-Mechanisms: types::bounded, types::program, types::room_cell
 
 **Scope: the first of four parts.** The plan's W2, blocks that react, is too large for one spec
 (about five rounds), so it is split into four parts, each one verifiable on its own:

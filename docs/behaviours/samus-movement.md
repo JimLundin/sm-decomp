@@ -9,8 +9,6 @@ ceilings stop her. Written behaviour first, from the oracle's records over time.
 
 ## Header
 
-Mechanisms: types::button
-
 **Scope (Jim, 2026-11-07).** One domain, because the player sees one thing: Samus moving through
 the world. It covers her speeds and position, how her pose follows from input and the world where
 that changes her speeds, and her collision with blocks, slopes and solid enemies.
