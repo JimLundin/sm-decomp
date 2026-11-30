@@ -2002,7 +2002,7 @@ kind = "integrated"
 row = "chain-any-0010-DF8D"
 start = { source = "played-continuation", seed = 0, frame = 224 }
 end = { cut_inclusive = 518 }
-rules = ["enemy-interactions/ShaftActorDraw", "enemy-interactions/ActorShake", "enemy-interactions/EffectSlots", "enemy-interactions/EffectClip", "enemy-interactions/PictureWindow", "enemy-interactions/ShaftPictureOrder", "boss-ceres-ridley/MountedVentParticipation", "game-sprite-budget/WrappingDrawTakesTheNextSlots", "game-sprite-budget/LeftoverSlotsShowNothing"]
+rules = ["enemy-interactions/ShaftActorDraw", "enemy-interactions/ActorShake", "enemy-interactions/EffectSlots", "enemy-interactions/EffectClip", "enemy-interactions/PictureWindow", "enemy-interactions/ShaftPictureOrder", "enemy-interactions/ShaftPictureOpportunity", "boss-ceres-ridley/MountedVentParticipation", "game-sprite-budget/WrappingDrawTakesTheNextSlots", "game-sprite-budget/LeftoverSlotsShowNothing"]
 profile = "reference"
 responsibilities = ["shaft-picture"]
 content = "player-rom-import"

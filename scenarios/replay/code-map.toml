@@ -169,7 +169,15 @@ targets = [
   { role = "model", path = "crates/clean/enemy_interactions/src/effect.rs" },
   { role = "model", path = "crates/clean/enemy_interactions/src/picture.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft/composition.rs" },
-  { role = "adapter", path = "crates/game/src/production/played/room_video.rs" },
+  { role = "adapter", path = "crates/game/src/exact/shaft_picture.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/played/shaft_native/indexed.rs" },
+]
+
+[[rule]]
+id = "enemy-interactions/ShaftPictureOpportunity"
+targets = [
+  { role = "model", path = "crates/clean/enemy_interactions/src/picture.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/shaft/composition.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/shaft_native/indexed.rs" },
 ]
 

@@ -15,7 +15,7 @@ use types::{Pair, Parts as _, Side, VerticalSpeed};
 
 mod burst;
 mod composition;
-pub(super) mod dust;
+pub(crate) mod dust;
 
 pub use burst::{BurstArt, ShaftEffects};
 

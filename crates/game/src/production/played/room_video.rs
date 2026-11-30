@@ -2,11 +2,11 @@ use super::{Content, Fault};
 use crate::commit::VRAM_CHANNEL;
 use crate::exact::art::planar_4bpp;
 use crate::exact::direct_dma::Transfer;
+use crate::exact::shaft_picture::{self, ShaftDraw};
 use crate::exact::tilemap::TileQueue;
 use crate::intent::{OverlayRows, SpriteDraw, TileWrite};
 use crate::production::blackout::Platform;
-use crate::production::hud::CountdownFigures;
-use crate::production::{blackout, hud};
+use crate::production::hud;
 use crate::state::video::{
     BBusRegister, DmaChannel, DmaControl, NmiBatch, VRAM_WORDS, Video, VramSource, VramStep,
     VramTransfer, VramWord,
@@ -17,10 +17,10 @@ use data::assets::art::TileSheet;
 use data::assets::landing_site::Graphics as StandardGraphics;
 use data::assets::shaft::{OVERLAY_BYTES, OVERLAY_SOURCE, Shaft};
 use data::dma::{BusAddress, ENEMY_TILE_BUFFER, Graphics};
-use interface_hud::{CountdownPicture, HudState};
+use interface_hud::HudState;
 use serde::{Deserialize, Serialize};
 use types::sprite_budget::Placing;
-use types::{Pair, Parts, Position};
+use types::{Parts, Position};
 
 const SHADOW_WORDS: usize = 1024;
 const SHAFT_BG2_STAGING: core::ops::Range<usize> = 0x0800..0x0c00;
@@ -50,7 +50,7 @@ impl ShaftOverlay {
         Some(())
     }
 
-    fn draw(
+    pub(crate) fn draw(
         batch: &mut NmiBatch,
         content: &Shaft,
         at: crate::intent::ScreenPoint,
@@ -64,16 +64,6 @@ impl ShaftOverlay {
             .draw_sprites(Placing::Wrapping, &draw)
             .map_err(Fault::Sprites)
     }
-}
-
-pub(super) struct ShaftSprites {
-    pub(super) actors: super::shaft::actor_picture::ActorPictures,
-    pub(super) effects: Vec<enemy_interactions::picture::FigureRequest>,
-    pub(super) standing: Option<blackout::StandingFrame>,
-    pub(super) dust: super::shaft::dust::Placement,
-    pub(super) body: Option<super::samus_picture::BodyDraws>,
-    pub(super) held_body: Option<super::samus_picture::BodyDraws>,
-    pub(super) timer: CountdownPicture,
 }
 
 const ENEMY_SHEET_DESTINATION: usize = 0x6c00;
@@ -205,7 +195,7 @@ impl RoomVideo {
     pub(super) fn prepare_shaft_picture(
         &mut self,
         turn: OverlayTurn,
-        sprites: ShaftSprites,
+        draws: Vec<ShaftDraw>,
         content: &Content,
     ) -> Result<(), Fault> {
         let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
@@ -217,44 +207,7 @@ impl RoomVideo {
         let mut batch = self.video.batch.clone();
         batch.restart_sprites();
         batch.clear_high_oam();
-        if let CountdownPicture::Shown { .. } = sprites.timer {
-            let (count, timer) = CountdownFigures::new(&content.clock_figures)
-                .map_err(|_| Fault::Hud)?
-                .sprites(sprites.timer)
-                .ok_or(Fault::Hud)?;
-            batch.draw_counted(count, &timer).map_err(Fault::Sprites)?;
-        }
-        for figure in sprites.effects {
-            effects.draw(&mut batch, figure)?;
-        }
-        let point = |origin: enemy_interactions::picture::ScreenPoint| Pair {
-            x: i32::from(origin.x),
-            y: i32::from(origin.y),
-        };
-        if let Some(overlay) = sprites.actors.overlay {
-            ShaftOverlay::draw(&mut batch, art, point(overlay.origin))?;
-        }
-        super::shaft::dust::append(
-            &mut batch,
-            sprites.dust,
-            content.wall_jump_dust_art.as_ref(),
-        )?;
-        if let Some(standing) = sprites.standing {
-            let body = content
-                .standing
-                .as_ref()
-                .ok_or(Fault::StandingPicture(blackout::Fault::StandingArt))?;
-            blackout::body::prepare(&mut batch, standing, body).map_err(Fault::StandingPicture)?;
-        } else if let Some(body) = sprites.body {
-            body.write(&mut batch)?;
-        }
-        for (facing, figure, request) in sprites.actors.vents {
-            super::shaft::vent::append(&mut batch, vent_art, facing, figure, point(request.origin))
-                .map_err(Fault::Sprites)?;
-        }
-        if let Some(held) = sprites.held_body {
-            held.write(&mut batch)?;
-        }
+        shaft_picture::encode(&mut batch, draws, content, art, vent_art, effects)?;
         self.pending_platform = turn.lights.and_then(|lights| lights.platform).map(|look| {
             let [first, second] = art.platform;
             Platform {

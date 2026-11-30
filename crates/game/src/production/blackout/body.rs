@@ -48,7 +48,7 @@ impl StandingFrame {
     }
 }
 
-pub(in crate::production) fn prepare(
+pub(crate) fn prepare(
     batch: &mut NmiBatch,
     frame: StandingFrame,
     art: &Art,
