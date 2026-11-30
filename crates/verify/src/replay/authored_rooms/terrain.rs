@@ -11,6 +11,9 @@ use types::{
     SlopeFaces, SlopeFactor, Span, Turn, World, ZERO,
 };
 
+use types::room_cell::ShapeNumber;
+use world_blocks::{SlopeShape, SlopeShapes};
+
 use super::movement::{Pad, advance, fixed_value};
 
 #[derive(Deserialize)]
@@ -254,7 +257,7 @@ fn block_at(world: &MovementWorld, [x, y]: [u16; 2]) -> Block {
     world.span(Span::one(GridCell::new(x, y).unwrap()))().unwrap()
 }
 
-fn load(case: &Terrain, replacement: Option<&Replacement>) -> Result<passage::Room, LoadFault> {
+fn load(case: &Terrain) -> Result<passage::Room, LoadFault> {
     let [width, height] = case.size;
     let (mut rooms, mut room) = super::authored_room(width, height);
     assert_eq!(case.version, "HallOpen");
@@ -295,35 +298,31 @@ fn load(case: &Terrain, replacement: Option<&Replacement>) -> Result<passage::Ro
     for placement in &case.cells {
         place(placement.at, placement.shape, placement.flip);
     }
-    if let Some(replacement) = replacement {
-        place(
-            replacement.at,
-            slots.try_into().unwrap(),
-            Orientation::Plain,
-        );
-        shapes.push(LevelShape::Square(Square {
-            solid: replacement.stepped,
-        }));
-    }
     rooms.slopes = Slopes::from_shapes(shapes);
     super::install(&mut rooms, room, Vec::new(), Vec::new());
     super::load(&rooms)
 }
 
-fn replace_terrain(case: &Terrain, world: &MovementWorld, replace: &Replacement) -> MovementWorld {
-    let replacement = load(case, Some(replace)).unwrap();
+fn replace_terrain(world: &MovementWorld, replace: &Replacement) -> MovementWorld {
     let [x, y] = replace.at;
-    let at = types::Cell { x, y };
+    let [top_left, top_right, bottom_left, bottom_right] = replace.stepped;
+    let key = ShapeNumber(0);
+    let shape = SlopeShape::Square([[top_left, top_right], [bottom_left, bottom_right]]);
+    let shapes = SlopeShapes([(key, shape)].into());
     let mut cells = world.cells().clone();
-    cells
-        .get_mut(at)
-        .unwrap()
-        .clone_from(replacement.geometry.cells().get(at).unwrap());
+    shapes
+        .place(
+            cells.get_mut(types::Cell { x, y }).unwrap(),
+            key,
+            types::Flip::None,
+            false,
+        )
+        .unwrap();
     MovementWorld::new(cells, world.content().clone(), world.enemies().to_vec()).unwrap()
 }
 
 pub(super) fn run(case: &Terrain) {
-    let loaded = load(case, None);
+    let loaded = load(case);
     if case.refused {
         assert!(matches!(loaded, Err(LoadFault::Slope)));
         return;
@@ -347,22 +346,22 @@ pub(super) fn run(case: &Terrain) {
     for stage in &case.stage {
         match &stage.action {
             StageAction::Replace { replace, save } => {
-                room.geometry = replace_terrain(case, &room.geometry, replace);
+                room.geometry = replace_terrain(&room.geometry, replace);
                 assert_eq!(block_at(&room.geometry, replace.at), stage.meets.block());
                 if stage.movement {
                     live_cut = Some(movement(case.movement.as_ref().unwrap(), &room.geometry));
                 }
                 if *save {
-                    checkpoint = Some(canonical::to_bytes(&room.geometry));
+                    checkpoint = Some(room.checkpoint());
                 }
             }
             StageAction::Restore { fresh, restore, at } => {
-                let mut target = load(case, None).unwrap();
+                let mut target = load(case).unwrap();
                 assert_eq!(block_at(&target.geometry, *at), fresh.meets.block());
                 assert!(*restore);
-                target.geometry = canonical::from_bytes(checkpoint.as_deref().unwrap()).unwrap();
+                target.restore(checkpoint.as_ref().unwrap()).unwrap();
                 assert_eq!(block_at(&target.geometry, *at), stage.meets.block());
-                assert_eq!(target.geometry, room.geometry);
+                assert_eq!(target, room);
                 if stage.movement {
                     let restored = movement(case.movement.as_ref().unwrap(), &target.geometry);
                     assert_eq!(Some(restored), live_cut);
