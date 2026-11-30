@@ -1,6 +1,6 @@
 # The title: loading, the skipped opening and the title screen
 
-Mechanisms: types::button
+Mechanisms: types::button, types::light
 
 What the player sees from the end of the power-on sequence until file select begins: black
 while the title's pictures load, the opening lighting up and, when A, B or Start is pressed,
@@ -137,9 +137,9 @@ power-on owner's screen (`Blank(15)`).
 - params: the fast step `k` of `SkipDims`
 - switch: parameter
 - Each finished frame of `Brightening` is a frame of screen-light's `LightFades` with the row
-  `title_brightens`: brightening, `k` levels a step, a step every frame, a blank screen read as
-  black, settling at the end. It ends in `TitleScreen`; presses do nothing:
-- `Brightening` at level `l` (0 when blank), a finished frame, `l + k` below 15 → `Lit(l + k)`
+  `title_brightens`: brightening, `k` levels a step, a step every frame, a blank screen read at
+  its level, settling at the end. It ends in `TitleScreen`; presses do nothing:
+- `Brightening` at level `l`, blank or lit, a finished frame, `l + k` below 15 → `Lit(l + k)`
   [R-first-light, R-brightening, A-fast-step-3-brightens].
 - The same, `l + k` at least 15 → the fade done at `Lit(15)`, and the stage `TitleScreen`,
   the countdown at the demo wait
@@ -173,21 +173,26 @@ power-on owner's screen (`Blank(15)`).
 - switch: parameter
 - Each finished frame of `Leaving` is a frame of screen-light's `LightFades` with the row
   `title_leaves`: darkening, one level a step, the count restarting at `p` and a step falling
-  due at a count of 1 or 0, a blank screen read at its level, settling at the end:
+  due at a count of 1 or 0, a blank screen read at its level, and a step that finds the level
+  already at 0 leaving the light as it is and the count one less:
 - `Leaving` with `d` frames to the next dim, a finished frame, `d` above 1 → `d - 1` to the
   next dim, the screen unchanged [R-leave-waits, C-leave-ignores-press].
 - The same, `d` at 1 or 0, at level `l` with `l - 1` above 0 → `Lit(l - 1)`, `p` frames to the
   next dim [R-leave-dims, A-leave-pace-1, A-leave-pace-3-dims].
 - The same, `d` at 1 or 0, `l - 1` at 0 → the fade done at `Blank(0)`, and the stage
   `FileSelectBegins` [R-leave-dark].
+- The same, `d` at 1 or 0, at level 0, blank or lit (a state the game never reaches: `Leaving`
+  holds `Lit(1)` to `Lit(15)`) → the light unchanged, `d - 1` frames to the next dim (0 becoming
+  255), the fade done, and the stage `FileSelectBegins`.
 - The count is the shared fade count, so `Leaving` may hold 0 frames to the next dim, or more
   than 128: those take the shared rule as the arms above say. At 0 the frame steps as at 1. Above
   128, a count the game never holds, the count goes down one a finished frame until it reaches
   1, as the shared rule says.
 - `Leaving`, a frame end with no frame finished → no change [C-unfinished-leaving].
 - The countdown stays as it was while `Leaving` [R-leave-waits].
-- checked: oracle (R-leave-waits, R-leave-dims, R-leave-dark); original only for other paces
-  and a count of 0. A count above 128 is beyond the game's reach and follows the shared rule.
+- checked: oracle (R-leave-waits, R-leave-dims, R-leave-dark); original only for other paces,
+  a count of 0 and a step at level 0. A count above 128 is beyond the game's reach and follows
+  the shared rule.
 
 ## Order that matters
 
