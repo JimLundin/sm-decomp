@@ -22,7 +22,7 @@ and the live shaft adapter supplies at most one arrival each frame. Its planted 
 discard that arrival. Ordered batches and arrivals during a pass are covered by constructed
 vectors.
 
-Bank 86 at 810D–8120 visits the native burst slots in descending order. The first user
+Bank 86 at 810D through 8120 visits the native burst slots in descending order. The first user
 retains its existing ascending advance because each turn uses only its own State and
 the fixed pass inputs. The native runner checks live occupancy at each visit. The shared
 contract for arrivals handed over inside a turn is exercised by invented occupants.
