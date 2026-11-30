@@ -10,17 +10,14 @@ use game::{
 };
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
-use screens_flashback::{FlashContents, FlashRow, ImagePalette};
+use screens_flashback::{
+    Animation, Brain, BrainPhase, BreathStep, Burst, BurstPlace, BurstStep, DrawRank,
+    EncounterState, FlashBeats, FlashContents, FlashRow, HoldBeats, ImagePalette, PairSchedule,
+    PendingStart, PriorHits, Ring, RingPair, RingPath, RingStep, RoomBackgroundY, ShakeBeats,
+};
 use std::collections::BTreeSet;
 use types::sprite_budget::Placing;
-use types::{
-    Colour, Pair, Parts, RowColours, Side, fixed,
-    flashback::{
-        Animation, Brain, BrainPhase, BreathStep, Burst, BurstPlace, BurstStep, DrawRank,
-        EncounterState, FlashBeats, HoldBeats, PairSchedule, PendingStart, PriorHits, Ring,
-        RingPair, RingPath, RingStep, RoomBackgroundY, ShakeBeats,
-    },
-};
+use types::{Colour, Pair, Parts, RowColours, Side, fixed};
 
 const BACKGROUND_Y: usize = 0x1997;
 const BOSS_FLASH: usize = 0x1add;
