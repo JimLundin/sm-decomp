@@ -197,10 +197,7 @@ pub struct FigureRequest {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShaftContribution<T, H = T> {
-    Sprite {
-        order: ShaftPictureOrder,
-        draw: T,
-    },
+    Sprite { order: ShaftPictureOrder, draw: T },
     HorizontalDust(H),
 }
 

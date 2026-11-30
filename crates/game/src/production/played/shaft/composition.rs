@@ -154,16 +154,12 @@ impl State {
             .transpose()?
             .unwrap_or(super::dust::Placement::None);
         let mut draws = self.shaft_body_draws(preparation, frame.view, frame.body, frame.held_body);
-        draws.extend(
-            Some(frame.timer)
-                .filter(|timer| matches!(timer, CountdownPicture::Shown { .. }))
-                .map(|_| {
-                    sprite(
-                        ShaftPictureOrder::Countdown,
-                        ShaftSprite::Countdown(frame.timer),
-                    )
-                }),
-        );
+        if let CountdownPicture::Shown { .. } = frame.timer {
+            draws.push(sprite(
+                ShaftPictureOrder::Countdown,
+                ShaftSprite::Countdown(frame.timer),
+            ));
+        }
         draws.extend(
             stationary
                 .into_iter()

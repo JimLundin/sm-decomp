@@ -53,7 +53,11 @@ pub(crate) fn encode(
         let draw = match draw {
             ShaftContribution::Sprite { draw, .. } => draw,
             ShaftContribution::HorizontalDust(left) => {
-                batch.write_clipped_puff_x(left).map_err(Fault::Sprites)?;
+                dust::append(
+                    batch,
+                    dust::Placement::HorizontalOnly { left },
+                    content.wall_jump_dust_art.as_ref(),
+                )?;
                 continue;
             }
         };
