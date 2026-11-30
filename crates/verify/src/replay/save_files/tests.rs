@@ -9,8 +9,9 @@ use types::save_files::EncodedRun;
 fn cartridge_projection_imports_nonzero_selected_cells() {
     let path = std::env::var_os("SM_ROM").unwrap();
     let rom = import::rom::Rom::new(std::fs::read(path).unwrap()).unwrap();
+    let assets = crate::replay::cartridge::from_rom(&rom).unwrap();
+    let format = Format(assets.save.clone());
     let rom = rom.lorom();
-    let format = import::save_files::load(rom).map(Format).unwrap();
     let [count] = *rom
         .read(RomAddress::new(0x81, 0x8131), 1)
         .unwrap()
