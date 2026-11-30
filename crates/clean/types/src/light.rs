@@ -50,6 +50,12 @@ bounded_quantity! {
     pub struct FadeCount(Bounded<u16, 0, LONGEST_COUNT>) as u16;
 }
 
+impl From<u8> for FadeCount {
+    fn from(frames: u8) -> Self {
+        Self(Bounded::from_byte(frames))
+    }
+}
+
 impl FadeCount {
     pub const ZERO: Self = Self(Bounded::LOWEST);
     pub const ONE: Self = Self(Bounded::constant::<1>());
@@ -99,12 +105,6 @@ impl Pace {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FromBlank {
-    AsBlack,
-    AtItsLevel,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AtEnd {
     Settles,
     SettlesKeepingCount,
@@ -117,7 +117,6 @@ pub struct FadeRow {
     pub way: Way,
     pub step: Levels,
     pub pace: Pace,
-    pub from_blank: FromBlank,
     pub at_end: AtEnd,
 }
 
@@ -140,13 +139,6 @@ impl FadeRow {
             (Way::Brighten, ScreenLight::Lit(level)) => level.get() == Level::FULL.get(),
             (Way::Darken, ScreenLight::Blank(level)) => level.get() == Level::BLACK.get(),
             (Way::Brighten, ScreenLight::Blank(_)) | (Way::Darken, ScreenLight::Lit(_)) => false,
-        }
-    }
-
-    const fn level_read(self, light: ScreenLight) -> Level {
-        match (light, self.from_blank) {
-            (ScreenLight::Blank(_), FromBlank::AsBlack) => Level::BLACK,
-            (ScreenLight::Blank(level) | ScreenLight::Lit(level), _) => level,
         }
     }
 
@@ -206,7 +198,7 @@ impl FadeRow {
     }
 
     const fn step(self, light: ScreenLight, count: FadeCount) -> Fading {
-        let level = self.level_read(light);
+        let level = light.level();
         if level.get() == self.end_light().level().get() {
             return self.at_the_end(light, count);
         }
