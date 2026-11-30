@@ -75,7 +75,7 @@ fn a_new_literal_fails_on_its_added_line_and_the_baseline_holds_the_rest() {
     .unwrap();
     let added = BTreeSet::from([("a.rs", 9), ("a.rs", 12)]);
     assert_eq!(
-        findings(&now, &added, &baseline, Some(&baseline)),
+        findings(&now, &added, &baseline, &baseline),
         [format!(
             "literal: a.rs:9: `20` in `fn a` is new behaviour: {MOVE}. If the line only \
                  moved, {REWRITE}"
@@ -93,7 +93,7 @@ fn the_baseline_lowers_with_the_code_and_never_grows() {
     .unwrap();
     let at_base = read_baseline(Some(&written(&found(&[("a.rs", "fn a", "20", &[3])])))).unwrap();
     assert_eq!(
-        findings(&now, &BTreeSet::new(), &grown, Some(&at_base)),
+        findings(&now, &BTreeSet::new(), &grown, &at_base),
         [
             format!(
                 "literal baseline: a.rs: `fn c` holds 0 `5` and the baseline lists 1: lower \
@@ -106,7 +106,7 @@ fn the_baseline_lowers_with_the_code_and_never_grows() {
         ]
     );
     assert_eq!(
-        findings(&now, &BTreeSet::new(), &at_base, Some(&at_base)),
+        findings(&now, &BTreeSet::new(), &at_base, &at_base),
         Vec::<String>::new()
     );
 }
@@ -124,4 +124,77 @@ fn only_production_test_files_are_left_out() {
     assert!(test_file("crates/game/src/production/played/tests.rs"));
     assert!(test_file("crates/game/src/production/tests/weapons.rs"));
     assert!(!test_file("crates/game/src/production/played/contests.rs"));
+}
+
+#[test]
+fn the_literal_scope_includes_outer_bridges_and_leaves_out_encoding_and_state() {
+    for path in [
+        "crates/game/src/samus_appearance_bridge/import.rs",
+        "crates/game/src/weapons_projectiles_bridge.rs",
+        "crates/game/src/production.rs",
+        "crates/game/src/exact_adapter.rs",
+    ] {
+        assert!(covered(path), "{path}");
+    }
+    for path in [
+        "crates/game/src/exact.rs",
+        "crates/game/src/exact/tilemap.rs",
+        "crates/game/src/state.rs",
+        "crates/game/src/state/video.rs",
+        "crates/game/src/samus_appearance_bridge/tests.rs",
+        "crates/game/src/samus_appearance_bridge/tests/clips.rs",
+    ] {
+        assert!(!covered(path), "{path}");
+    }
+}
+
+fn git(root: &Path, args: &[&str]) {
+    let output = std::process::Command::new("git")
+        .current_dir(root)
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{args:?}: {:?}", output.stderr);
+}
+
+#[test]
+fn an_added_bridge_literal_fails_even_after_rewriting_the_baseline() {
+    let root = std::env::temp_dir().join(format!("game-literals-{}", std::process::id()));
+    let bridge = root.join("crates/game/src/samus_appearance_bridge/import.rs");
+    fs::create_dir_all(bridge.parent().unwrap()).unwrap();
+    fs::create_dir_all(root.join(BASELINE).parent().unwrap()).unwrap();
+    git(&root, &["init", "-q"]);
+    fs::write(&bridge, "const BRANCH_SPIN: usize = 0x01;\n").unwrap();
+    fs::write(root.join(BASELINE), "").unwrap();
+    git(&root, &["add", "."]);
+    git(
+        &root,
+        &[
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "-qm",
+            "Base",
+        ],
+    );
+
+    write(&root).unwrap();
+    assert_eq!(run(&root, "HEAD").unwrap(), Vec::<String>::new());
+
+    fs::write(
+        &bridge,
+        "const BRANCH_SPIN: usize = 0x01;\nconst BRANCH_SCREW_ATTACK: usize = 0x15;\n",
+    )
+    .unwrap();
+    assert_eq!(run(&root, "HEAD").unwrap().len(), 1);
+    write(&root).unwrap();
+    assert_eq!(run(&root, "HEAD").unwrap().len(), 1);
+
+    fs::write(&bridge, "").unwrap();
+    assert_ne!(run(&root, "HEAD").unwrap(), Vec::<String>::new());
+    write(&root).unwrap();
+    assert_eq!(run(&root, "HEAD").unwrap(), Vec::<String>::new());
+    fs::remove_dir_all(&root).unwrap();
 }
