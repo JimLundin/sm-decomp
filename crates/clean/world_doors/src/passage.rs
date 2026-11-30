@@ -1,4 +1,4 @@
-use types::{DoorwayId, Fixed, Heading, Pair, Px};
+use types::{DoorwayId, Fixed, Heading, Pair, Position, Px};
 
 use crate::colours::FadeTime;
 
@@ -83,4 +83,6 @@ pub struct Arrival {
     pub way: Heading,
     pub view: Pair<Px>,
     pub speed: Option<Fixed>,
+    /// Samus's authored position in the destination room, including fractions.
+    pub spawn: Option<Position>,
 }

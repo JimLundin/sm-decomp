@@ -34,7 +34,10 @@ impl Passage {
 
         if let Phase::Arriving { placed, fetching } = self.phase {
             if !placed {
-                scene.her = view::place(scene.her, scene.camera);
+                scene.her = self
+                    .arrival
+                    .and_then(|arrival| arrival.spawn)
+                    .unwrap_or_else(|| view::place(scene.her, scene.camera));
                 scene.seen = view::pixels(scene.her);
                 self.phase = Phase::Arriving {
                     placed: true,
