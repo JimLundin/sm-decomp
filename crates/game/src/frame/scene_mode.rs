@@ -1,11 +1,13 @@
 use super::played::{departure, explosion};
+use super::{ProductionSeed, escape_departure};
 use crate::state::video::Oam;
 use game_mode::{ModeKind, SceneEnd, hand_on};
-use screens_departure::{LoadAsk, SceneReport, StationStage};
+use screens_departure::{DepartureScene, LoadAsk, SceneReport, StationStage};
 use screens_explosion::SceneEvent;
 use screens_flight::FrameReport;
 use screens_intro::{Equipment, IntroEvent, Report as IntroReport};
 use types::brightness::Brightness;
+use types::explosion::ExplosionStage;
 use types::file_select::{FileSelectStage, MenuPhase, MenuState, WayOut};
 use types::intro::IntroStage;
 use types::title::TitleStage;
@@ -75,6 +77,25 @@ pub(super) const fn rooms_mode(locked: bool) -> Option<ModeKind> {
         None
     };
     hand_on(ModeKind::Rooms, end)
+}
+
+pub(super) fn restore_owner(seed: &mut ProductionSeed) {
+    if let ProductionSeed::Departure(run) = seed {
+        run.restore_station_handoff();
+    }
+    if let ProductionSeed::Escape(state) = seed
+        && let escape_departure::State::Cinematics(cinematic) = state.as_mut()
+    {
+        cinematic.run.restore_station_handoff();
+    }
+}
+
+pub(super) fn restored_station(scene: &departure::Scene, phase: DepartureScene) -> bool {
+    matches!(
+        (scene, phase),
+        (departure::Scene::Station(station), DepartureScene::Station(_))
+            if station.scene.stage == ExplosionStage::Complete
+    )
 }
 
 pub(super) fn station_work(
