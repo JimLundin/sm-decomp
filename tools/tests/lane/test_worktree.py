@@ -1,3 +1,4 @@
+import fcntl
 import os
 import sys
 from dataclasses import dataclass
@@ -5,8 +6,9 @@ lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 import pytest
-from ordered import FrozenList, FrozenOrderedDict
+from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
+from sm_tools.lane.core.worktree import GB, BuildUsage, Checkout
 from sm_tools.lane.shell import worktree
 from sm_tools.lane.shell.worktree import run
 from sm_tools.shell.process import git_out
@@ -251,9 +253,145 @@ def test_add_refuses_a_lane_past_the_most_worktrees_with_a_build(
     assert not fixture.gh_calls, "a refused lane claimed its issue"
 
 
+def test_add_refuses_even_if_a_prune_candidate_cannot_be_inspected(
+    fixture: Fixture,
+) -> None:
+    _ = landed_lane(fixture, "landed")
+    fixture.monkeypatch.setenv("SM_LANE_MAX", "1")
+
+    def unavailable(
+        _checkout: Checkout, _repo: Path, *, lane: bool
+    ) -> BuildUsage:
+        assert lane
+        raise PermissionError
+
+    fixture.monkeypatch.setattr(worktree, "build_usage", unavailable)
+    _ = refused(fixture, "second")
+    assert not (fixture.tmp / "second").exists()
+
+
 def test_add_refuses_a_lane_the_disk_has_no_room_for(fixture: Fixture) -> None:
-    fixture.monkeypatch.setenv("SM_LANE_RESERVE_GB", "100000000")
-    assert "under the 100000000 GB reserve" in refused(fixture, "big")
+    for variable in ("SM_LANE_RESERVE_GB", "SM_LANE_BUILD_GB"):
+        fixture.monkeypatch.delenv(variable)
+
+    def low_space(_path: Path) -> int:
+        return 40 * GB - 1
+
+    fixture.monkeypatch.setattr(worktree, "free_bytes", low_space)
+    _ = refused(fixture, "big")
+    assert not (fixture.tmp / "big").exists()
+    assert not fixture.gh_calls
+
+
+def test_usage_lists_worktrees_and_ranks_reclaimable_builds(
+    fixture: Fixture,
+) -> None:
+    small = landed_lane(fixture, "a-small")
+    large = landed_lane(fixture, "z-large")
+    _ = fixture.git("merge", "-q", "--ff-only", "a-small")
+    _ = fixture.git("merge", "-q", "--no-edit", "z-large")
+    _ = fixture.git("update-ref", "refs/remotes/origin/main", "main")
+    original = lane_with_target(fixture, "fresh", "main")
+    fresh = fixture.tmp / "fresh lane"
+    _ = fixture.git("worktree", "move", str(original), str(fresh))
+    _ = (large / "target/debug/out").write_bytes(b"x" * 8192)
+
+    assert run(("usage",)) == 0
+    lines = fixture.capsys.readouterr().out.splitlines()
+    assert lines[0].split() == [
+        "TARGET",
+        "ON",
+        "MAIN",
+        "RECLAIMABLE",
+        "BRANCH",
+        "WORKTREE",
+    ]
+    assert FrozenOrderedSet(
+        line.split("  ")[-1] for line in lines[1:]
+    ) == FrozenOrderedSet(
+        map(str, (fixture.repo, fixture.seed, small, large, fresh))
+    )
+    assert next(line for line in lines if line.endswith(str(large))).split()[
+        :5
+    ] == ["0.0", "GB", "yes", "0.0", "GB"]
+    assert next(line for line in lines if line.endswith(str(fresh))).split()[
+        :4
+    ] == ["0.0", "GB", "no", "-"]
+
+    fixture.monkeypatch.setenv("SM_LANE_MAX", "3")
+    message = refused(fixture, "capped")
+    assert message.index(str(large)) < message.index(str(small))
+    assert str(fresh) not in message
+
+
+def test_target_size_counts_each_linked_file_once(fixture: Fixture) -> None:
+    build = lane_with_target(fixture, "build") / "target"
+    output = build / "debug/out"
+    _ = output.write_bytes(b"x" * 8192)
+    shared = fixture.built / "deps/x.rlib"
+    os.link(shared, build / "shared")
+    os.link(output, build / "also-output")
+    size, reclaimable = worktree.target_sizes(build)
+    assert reclaimable == output.stat().st_blocks * 512
+    assert size - reclaimable == shared.stat().st_blocks * 512
+
+
+def test_prune_keeps_a_landed_build_while_the_gate_holds_its_lock(
+    fixture: Fixture,
+) -> None:
+    landed = landed_lane(fixture, "landed")
+    git_dir = Path(fixture.git("rev-parse", "--absolute-git-dir", cwd=landed))
+    gate = git_dir / "gate.pid"
+    with gate.open("w", encoding="utf-8") as held:
+        _ = held.write(str(os.getpid()))
+        fcntl.flock(held, fcntl.LOCK_EX)
+        assert run(("prune",)) == 0
+        assert (landed / "target").is_dir()
+        assert str(landed) in fixture.capsys.readouterr().out
+    assert run(("prune",)) == 0
+    assert not (landed / "target").exists()
+
+
+def test_prune_holds_the_gate_lock_while_removing_a_target(
+    fixture: Fixture,
+) -> None:
+    landed = landed_lane(fixture, "landed")
+    git_dir = Path(fixture.git("rev-parse", "--absolute-git-dir", cwd=landed))
+    gate = git_dir / "gate.pid"
+    assert run(("prune", "--dry-run")) == 0
+    assert not gate.exists()
+
+    def start_gate_during_remove(target: Path) -> None:
+        assert gate.is_file()
+        with gate.open("a+b") as held, pytest.raises(BlockingIOError):
+            fcntl.flock(held, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        (target / "debug/out").unlink()
+        (target / "debug").rmdir()
+        target.rmdir()
+
+    fixture.monkeypatch.setattr("shutil.rmtree", start_gate_during_remove)
+    assert run(("prune",)) == 0
+    assert not (landed / "target").exists()
+
+
+def test_prune_removes_a_build_after_its_tracked_origin_branch_is_deleted(
+    fixture: Fixture,
+) -> None:
+    gone = lane_with_target(fixture, "gone")
+    commit(fixture, gone, "gone.rs")
+    _ = fixture.git("remote", "add", "origin", ".")
+    _ = fixture.git("update-ref", "refs/remotes/origin/main", "main")
+    _ = fixture.git("update-ref", "refs/remotes/origin/gone", "gone")
+    _ = fixture.git("branch", "--set-upstream-to=origin/gone", "gone")
+
+    assert run(("prune",)) == 0
+    assert (gone / "target").is_dir()
+    _ = fixture.git("update-ref", "-d", "refs/remotes/origin/gone")
+    assert run(("prune", "--dry-run")) == 0
+    assert (gone / "target").is_dir()
+    assert run(("prune",)) == 0
+    assert not (gone / "target").exists()
+    assert (gone / "gone.rs").is_file()
 
 
 def test_prune_deletes_only_landed_unheld_builds(fixture: Fixture) -> None:
@@ -261,7 +399,9 @@ def test_prune_deletes_only_landed_unheld_builds(fixture: Fixture) -> None:
     fresh = lane_with_target(fixture, "fresh")
     ahead = lane_with_target(fixture, "ahead")
     commit(fixture, ahead, "new.rs")
-    dirty = lane_with_target(fixture, "dirty")
+    dirty = lane_with_target(fixture, "dirty", "landed")
+    commit(fixture, dirty, "dirty.rs")
+    _ = fixture.git("update-ref", "refs/remotes/origin/main", "dirty")
     _ = (dirty / "notes.txt").write_text("unsaved\n")
     assert run(("prune", "--dry-run")) == 0
     out = fixture.capsys.readouterr().out
