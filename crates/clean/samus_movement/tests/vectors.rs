@@ -3915,7 +3915,7 @@ struct Creation {
 }
 
 impl Creation {
-    fn way_she_faces(&self) -> Facing {
+    fn standing_facing(&self) -> Facing {
         let pose = self.pose.0;
         let standing = Pose {
             body: Body::Upright,
@@ -4107,7 +4107,7 @@ fn every_creation() {
         .filter_map(|vector| {
             let [x, y] = vector.creation.position;
             let place = Position { x: x.0, y: y.0 };
-            let made = Samus::appears(place, vector.creation.way_she_faces());
+            let made = Samus::appears(place, vector.creation.standing_facing());
             let fields = vector
                 .after
                 .compared(&made.samus, made.last_draw, &made.travelled);
