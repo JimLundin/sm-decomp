@@ -293,11 +293,7 @@ fn load(case: &Terrain, replacement: Option<&Replacement>) -> Result<passage::Ro
         });
     };
     for placement in &case.cells {
-        place(
-            placement.at,
-            placement.shape.try_into().unwrap(),
-            placement.flip,
-        );
+        place(placement.at, placement.shape, placement.flip);
     }
     if let Some(replacement) = replacement {
         place(
