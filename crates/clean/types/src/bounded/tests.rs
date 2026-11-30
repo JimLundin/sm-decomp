@@ -1,5 +1,6 @@
 //! Checked ranges: each storage form's limits, the numbers a range refuses, ranges that hold no
-//! value, the checked steps at the bounds, and loading through the same check.
+//! value, the checked steps at the bounds, loading through the same check, and the end steps a
+//! quantity opts into.
 
 use serde::de::IntoDeserializer;
 use serde::de::value::Error;
@@ -184,4 +185,27 @@ fn a_declared_quantity_checks_converts_and_saves_as_its_range() {
         "a saved word within the byte loads"
     );
     assert!(load_word::<Declared>(260).is_err());
+}
+
+bounded_end_steps! {
+    impl Declared {
+        /// The lowest declared value, 3.
+        const BOTTOM = LOWEST;
+        /// The highest declared value, 9.
+        const TOP = HIGHEST;
+        /// One above, stopping at 9.
+        fn raised = ONE_ABOVE;
+        /// One below, stopping at 3.
+        fn lowered = ONE_BELOW;
+    }
+}
+
+#[test]
+fn the_end_steps_stop_at_either_end() {
+    assert_eq!(Declared::BOTTOM.get(), 3);
+    assert_eq!(Declared::TOP.get(), 9);
+    assert_eq!(Declared::BOTTOM.raised().get(), 4);
+    assert_eq!(Declared::TOP.lowered().get(), 8);
+    assert_eq!(Declared::TOP.raised(), Declared::TOP);
+    assert_eq!(Declared::BOTTOM.lowered(), Declared::BOTTOM);
 }

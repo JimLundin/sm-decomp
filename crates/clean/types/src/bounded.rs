@@ -8,7 +8,8 @@
 //! build. It saves as its number alone: one byte, or one word.
 //!
 //! A quantity keeps its own type around one of these, declared with `bounded_quantity!`, and its
-//! own rule for a step past either bound.
+//! own rule for a step past either bound. A quantity whose rule stops at either end takes its
+//! two ends and its two stopping steps from `bounded_end_steps!`.
 
 use core::fmt;
 use core::num;
@@ -278,6 +279,62 @@ macro_rules! bounded_quantity {
         impl From<$name> for $number {
             fn from(quantity: $name) -> Self {
                 quantity.get()
+            }
+        }
+    };
+}
+
+/// Gives a declared quantity its two ends and its two steps that stop there, for a quantity
+/// whose rule stops at either end of its range.
+///
+/// The four items come in this order, each with its own name and doc: the lowest value, the
+/// highest value, the step one above (staying at the highest) and the step one below (staying at
+/// the lowest). A quantity whose rule does something else at an end writes its own.
+///
+/// ```ignore
+/// bounded_end_steps! {
+///     impl Level {
+///         /// Black: level 0.
+///         pub const BLACK = LOWEST;
+///         /// Full: level 15.
+///         pub const FULL = HIGHEST;
+///         /// One level brighter, stopping at full.
+///         pub fn brighter = ONE_ABOVE;
+///         /// One level darker, stopping at black.
+///         pub fn darker = ONE_BELOW;
+///     }
+/// }
+/// ```
+#[macro_export]
+macro_rules! bounded_end_steps {
+    (
+        impl $name:ident {
+            $(#[$lowest_attribute:meta])*
+            $lowest_visibility:vis const $lowest:ident = LOWEST;
+            $(#[$highest_attribute:meta])*
+            $highest_visibility:vis const $highest:ident = HIGHEST;
+            $(#[$above_attribute:meta])*
+            $above_visibility:vis fn $above:ident = ONE_ABOVE;
+            $(#[$below_attribute:meta])*
+            $below_visibility:vis fn $below:ident = ONE_BELOW;
+        }
+    ) => {
+        impl $name {
+            $(#[$lowest_attribute])*
+            $lowest_visibility const $lowest: Self = Self($crate::bounded::Bounded::LOWEST);
+            $(#[$highest_attribute])*
+            $highest_visibility const $highest: Self = Self($crate::bounded::Bounded::HIGHEST);
+
+            $(#[$above_attribute])*
+            #[must_use]
+            $above_visibility const fn $above(self) -> Self {
+                Self(self.0.saturating_successor())
+            }
+
+            $(#[$below_attribute])*
+            #[must_use]
+            $below_visibility const fn $below(self) -> Self {
+                Self(self.0.saturating_predecessor())
             }
         }
     };
