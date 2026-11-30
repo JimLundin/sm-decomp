@@ -54,8 +54,8 @@ pub enum ReserveMode {
 /// Her reserve tanks: the energy they hold and how they give it out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Reserve {
-    /// The energy they hold, and the most they can hold.
-    pub energy: Energy,
+    /// The energy in the reserve tanks.
+    pub energy: u16,
     /// How they give it out.
     pub mode: ReserveMode,
 }
@@ -230,7 +230,7 @@ pub struct Controls {
     pub facing: HudFacing,
 }
 
-/// What mutes the HUD this frame.
+/// Why an item switch makes no click this frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Mute {
     /// She is grappling.
@@ -243,7 +243,7 @@ pub enum Mute {
     WallJump,
 }
 
-/// What the HUD drops at one point of the frame.
+/// What another domain drops at one point of the frame, if anything.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Dropped {
     /// Nothing.
@@ -268,7 +268,7 @@ pub struct Room {
 pub struct MiniMapInputs {
     /// Whether the mini-map runs this frame.
     pub runs: bool,
-    /// Whether the mini-map is turned on this frame.
+    /// Whether something turned the mini-map on during this frame (an event, not its state).
     pub turned_on: bool,
     /// Her position.
     pub position: Pair<u16>,
@@ -341,7 +341,7 @@ impl From<StartTime> for (u8, u8) {
 pub struct CountdownInputs {
     /// Whether it runs.
     pub runs: CountdownRuns,
-    /// The time it starts at, if one is set.
+    /// The time the countdown starts at, this frame; or none.
     pub start: Option<StartTime>,
     /// The frames finished so far.
     pub finished: FinishedFrames,
@@ -366,7 +366,7 @@ pub struct FrameInputs {
     pub status: Status,
     /// The item she collected this frame, if any.
     pub collected: Option<SelectableItem>,
-    /// What mutes the HUD, if anything.
+    /// Why an item switch makes no click this frame.
     pub muted_by: Option<Mute>,
     /// What is dropped before the status bar is drawn.
     pub dropped_before_status_bar: Dropped,
@@ -426,165 +426,4 @@ impl FrameInputs {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use enum_map::enum_map;
-
-    const fn stock(count: u16, capacity: u16) -> Stock {
-        Stock { count, capacity }
-    }
-
-    fn full_ammunition() -> Ammunition {
-        Ammunition::new(enum_map! {
-            Ammo::Missiles => stock(999, 999),
-            Ammo::SuperMissiles => stock(99, 99),
-            Ammo::PowerBombs => stock(5, 99),
-        })
-        .unwrap()
-    }
-
-    #[test]
-    fn hud_frames_count_up_and_wrap_from_255_to_0() {
-        assert_eq!(HudFrames(0).counted_up(), HudFrames(1));
-        assert_eq!(HudFrames(u8::MAX).counted_up(), HudFrames(0));
-    }
-
-    #[test]
-    fn ammunition_holds_999_missiles_and_99_of_each_other() {
-        let ammunition = full_ammunition();
-        assert_eq!(ammunition.of(Ammo::PowerBombs), &stock(5, 99));
-        assert_eq!(
-            ammunition
-                .stocks()
-                .map(|(ammo, _)| ammo)
-                .collect::<Vec<_>>(),
-            [Ammo::Missiles, Ammo::SuperMissiles, Ammo::PowerBombs]
-        );
-        let past = |ammo, stock| {
-            let mut stocks = EnumMap::default();
-            stocks[ammo] = stock;
-            Ammunition::new(stocks)
-        };
-        assert!(past(Ammo::Missiles, stock(1_000, 0)).is_none());
-        assert!(past(Ammo::Missiles, stock(0, 1_000)).is_none());
-        assert!(past(Ammo::SuperMissiles, stock(100, 100)).is_none());
-        assert!(past(Ammo::PowerBombs, stock(0, 100)).is_none());
-        assert!(past(Ammo::PowerBombs, stock(99, 99)).is_some());
-    }
-
-    #[test]
-    fn ammunition_new_and_try_from_take_each_bound_and_refuse_one_past_it() {
-        let only = |ammo, stock| {
-            let mut stocks = EnumMap::default();
-            stocks[ammo] = stock;
-            stocks
-        };
-        let refused = Err("a stock holds at most 999 missiles or 99 of another ammunition");
-        for (ammo, at, past) in [
-            (Ammo::Missiles, stock(999, 0), stock(1_000, 0)),
-            (Ammo::Missiles, stock(0, 999), stock(0, 1_000)),
-            (Ammo::SuperMissiles, stock(99, 0), stock(100, 0)),
-            (Ammo::SuperMissiles, stock(0, 99), stock(0, 100)),
-            (Ammo::PowerBombs, stock(99, 0), stock(100, 0)),
-            (Ammo::PowerBombs, stock(0, 99), stock(0, 100)),
-        ] {
-            let held = |ammunition: Ammunition| *ammunition.of(ammo);
-            assert_eq!(Ammunition::new(only(ammo, at)).map(held), Some(at));
-            assert_eq!(Ammunition::try_from(only(ammo, at)).map(held), Ok(at));
-            assert_eq!(Ammunition::new(only(ammo, past)), None);
-            assert_eq!(Ammunition::try_from(only(ammo, past)), refused);
-        }
-    }
-
-    #[test]
-    fn start_time_holds_99_minutes_and_59_seconds() {
-        let start = StartTime::new(99, 59).unwrap();
-        assert_eq!((start.minutes(), start.seconds()), (99, 59));
-        assert!(StartTime::new(0, 0).is_some());
-        assert!(StartTime::new(100, 0).is_none());
-        assert!(StartTime::new(0, 60).is_none());
-    }
-
-    #[test]
-    fn start_time_try_from_takes_99_minutes_and_59_seconds_and_refuses_past_them() {
-        let parts = |start: StartTime| (start.minutes(), start.seconds());
-        assert_eq!(StartTime::try_from((0, 0)).map(parts), Ok((0, 0)));
-        assert_eq!(StartTime::try_from((99, 59)).map(parts), Ok((99, 59)));
-        let refused = Err("a start runs from 0 to 99 minutes and 0 to 59 seconds");
-        assert_eq!(StartTime::try_from((100, 0)), refused);
-        assert_eq!(StartTime::try_from((0, 60)), refused);
-    }
-
-    fn moving() -> Moving {
-        Moving {
-            frame: HudFrames(9),
-            stock_at_start: StockAtStart {
-                counts: enum_map! { Ammo::Missiles => 4, Ammo::SuperMissiles => 2, Ammo::PowerBombs => 1 },
-                equipped: Equipped {
-                    grapple_beam: true,
-                    x_ray_scope: false,
-                },
-            },
-            moved_by: MovedBy::Demo,
-            facing: HudFacing::Screen,
-            mini_map: MiniMapInputs {
-                runs: true,
-                turned_on: true,
-                position: Pair { x: 120, y: 80 },
-                room: Room {
-                    cell: Pair { x: -2, y: 3 },
-                    blocks: Pair { x: 2, y: 1 },
-                },
-                map_collected: true,
-            },
-            status: Status {
-                energy: Energy {
-                    now: 50,
-                    capacity: 99,
-                },
-                reserve: Reserve {
-                    energy: Energy {
-                        now: 0,
-                        capacity: 100,
-                    },
-                    mode: ReserveMode::Auto,
-                },
-                ammunition: full_ammunition(),
-            },
-            countdown: CountdownInputs {
-                runs: CountdownRuns::MaintainCountdown,
-                start: StartTime::new(3, 0),
-                finished: FinishedFrames(77),
-            },
-        }
-    }
-
-    #[test]
-    fn a_quiet_frame_keeps_what_moves_and_has_nothing_else_happen() {
-        let moving = moving();
-        assert_eq!(
-            FrameInputs::quiet(moving),
-            FrameInputs {
-                frame: moving.frame,
-                stock_at_start: moving.stock_at_start,
-                moved_by: moving.moved_by,
-                controls: Controls {
-                    select: SelectButton::NotPressed,
-                    cancel: CancelButton::NotPressed,
-                    facing: HudFacing::Screen,
-                },
-                mini_map: MiniMapInputs {
-                    turned_on: false,
-                    ..moving.mini_map
-                },
-                mother_brain_falls: false,
-                status: moving.status,
-                collected: None,
-                muted_by: None,
-                dropped_before_status_bar: Dropped::Nothing,
-                dropped_after_status_bar: Dropped::Nothing,
-                countdown: moving.countdown,
-            }
-        );
-    }
-}
+mod tests;
