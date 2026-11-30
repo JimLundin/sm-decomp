@@ -1,6 +1,6 @@
 # The station explosion
 
-Mechanisms: types::colour_effects, types::plane, types::sprite_budget
+Mechanisms: types::colour_effects, types::plane, types::program, types::sprite_budget
 
 F4 owns the cinematic after the escape elevator blacks out and saves. It takes
 `BeginStationExplosion` from the scheduler and sends `BeginZebesFlight` on the cut
@@ -197,14 +197,17 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   Existing bursts drift (+1/4, −1/16) px
   on every finished frame, including when their animation is blank [R-drift]. The fraction
   carries into the whole pixel. Addition wraps over the signed 16.16 range.
-- Every launch cut applies the burst's first drift and animation update. A first
-  picture delay of one makes that picture visible immediately. Longer delays keep
-  the burst hidden while it drifts and reduce the delay on each update
+- Every launch cut applies the burst's first drift and program update. Place the program
+  before its first show with the initial picture delay. A delay of one starts the first
+  show on the launch cut. Longer delays keep the burst hidden while it drifts
   [R-first-group, R-first-picture, R-drift].
 - Within each group the bursts appear in the stated launch order, with earlier
   entries in front when they overlap. The middle group draws in front of the last group.
-  The final burst draws in front of the survivors at breakup. Remove a burst when
-  its track finishes [R-middle-next, R-last-group, R-flash, R-burst-end].
+  The final burst draws in front of the survivors at breakup. Remove a burst before drawing
+  when its program ends [R-middle-next, R-last-group, R-flash, R-burst-end].
+- Each program follows the shared [program rules](world-blocks.md#thescriptsrun). A pass is
+  a sequence of shows with frame holds. A blank is a timed show with no drawing. Repeat the
+  pass for the stated number of passes in total, then end the program.
 - The first group shows six pictures of three frames apiece. The middle group
   plays that sequence six times. Each pass ends with 16 blank frames.
   The last group has seven passes. Each pass shows four pictures for five frames
