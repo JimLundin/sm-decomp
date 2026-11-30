@@ -377,7 +377,6 @@ impl DoorsRow {
             + fixed_value(&movement.speed_x))
         .pixel();
         let top = num::Wrapping(y) - num::Wrapping(high);
-        // Observe only the in-room part of the leading edge; the tall approach extends below the fixture.
         let room_bottom = self.size.1.checked_mul(16).unwrap().checked_sub(1).unwrap();
         let bottom = (num::Wrapping(y) + num::Wrapping(high) - num::Wrapping(1))
             .min(num::Wrapping(room_bottom));
