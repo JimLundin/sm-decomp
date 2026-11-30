@@ -1,12 +1,12 @@
 use types::Colour;
 use types::brightness::{Blanking, Brightness, Level};
-use types::landing_load::{
-    BackgroundMode, Bg3Placement, CellPriority, ColourRow, DisplaySettings, Layer, Mosaic,
-    MosaicSize, ObjectSizes, RoomEntrance, Scanning, Selection, TileSize, Use,
-};
 use types::{Area, set_of};
 
 use crate::content::FillTile;
+use crate::state::{
+    BackgroundMode, Bg3Placement, CellPriority, ColourRow, DisplaySettings, Layer, Mosaic,
+    MosaicSize, ObjectSizes, RoomEntrance, Scanning, Selection, TileSize, Use,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Run {
