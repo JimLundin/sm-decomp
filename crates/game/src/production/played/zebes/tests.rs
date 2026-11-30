@@ -12,7 +12,7 @@ use types::zebes::{
     TileGraphicsRef, TileMapRef, ZebesScene, ZebesStage,
 };
 
-fn bare_content() -> Zebes {
+pub(in crate::production::played) fn bare_content() -> Zebes {
     let picture = PlacedPicture {
         picture: SpritePictureRef(0),
         palette: PaletteRef(0),

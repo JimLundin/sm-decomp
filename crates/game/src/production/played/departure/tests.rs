@@ -71,16 +71,17 @@ fn checkpoint_restores_tank_progress_and_asks_for_the_next_fill() {
 }
 
 #[test]
-fn completed_station_in_a_legacy_checkpoint_admits_the_flight() {
+fn completed_station_and_restored_flight_refill_from_carried_progress() {
     use super::{
         Carry, CutEnd, CutTaken, DepartureCut, DepartureState, EntryDoor, Room, Rules, Run, Scene,
-        explosion, landing_site, scene_mode, station_stage, take_cut, zebes,
+        explosion, flight, landing_site, scene_mode, station_stage, take_cut, zebes,
     };
     use crate::state::video::{Oam, Registers, Video};
     use types::explosion::ExplosionStage;
 
     let mut room = super::super::tests::state(Vec::new());
-    let capacity = WholeEnergy::new(173).unwrap();
+    let capacity = WholeEnergy::new(299).unwrap();
+    room.health.energy.whole = WholeEnergy::new(61).unwrap();
     room.progress.inventory.supplies.energy_capacity = capacity;
     let mut station = explosion::State::start(
         0,
@@ -97,7 +98,6 @@ fn completed_station_in_a_legacy_checkpoint_admits_the_flight() {
     );
     station.scene.stage = ExplosionStage::Complete;
     let departure = DepartureState::dispatched(EntryDoor::NoDoor);
-    let scene = Scene::Station(Box::new(station));
     let carry = Carry {
         video: Video::default(),
         room: Room {
@@ -120,29 +120,44 @@ fn completed_station_in_a_legacy_checkpoint_admits_the_flight() {
         publication: Registers::default(),
         random: 0,
     };
-    let legacy = canonical::to_bytes(&(&scene, departure, &carry));
+    let mut live = Run::from_station(station, departure, carry);
+    live.station_handed_on = true;
+    let legacy = canonical::to_bytes(&(&live.scene, live.departure, &live.carry));
     let mut restored = canonical::from_bytes::<Run>(&legacy).unwrap();
     restored.restore_station_handoff();
     assert_eq!(canonical::to_bytes(&restored), legacy);
 
-    let Scene::Station(station) = &restored.scene else {
-        panic!("the checkpoint must contain the last station picture");
-    };
-    let report = scene_mode::station_work(station, restored.station_handed_on, || {
-        station_stage(station.scene.stage)
-    })
-    .unwrap();
-    let next = take_cut(
-        &mut restored.departure,
-        DepartureCut::Scene(CutEnd::Unfinished, report),
-    );
-    let CutTaken::FlightStarts(start, _) = next else {
-        panic!("the completed station must start the flight");
-    };
-    assert_eq!(
-        restored.carry.progress.inventory.supplies.energy_capacity,
-        capacity
-    );
-    assert_eq!(start.run.health, room.health);
-    assert_ne!(start.run.health.energy.whole, capacity);
+    let mut flights = [live, restored].map(|mut run| {
+        let Scene::Station(station) = &run.scene else {
+            panic!("the checkpoint must contain the last station picture");
+        };
+        let report = scene_mode::station_work(station, run.station_handed_on, || {
+            station_stage(station.scene.stage)
+        })
+        .unwrap();
+        let CutTaken::FlightStarts(start, _) = take_cut(
+            &mut run.departure,
+            DepartureCut::Scene(CutEnd::Unfinished, report),
+        ) else {
+            panic!("the completed station must start the flight");
+        };
+        assert_eq!(start.run.health, room.health);
+        let mut flying = flight(start);
+        flying.scene.stage = types::zebes::ZebesStage::Leaving;
+        (run.carry, flying)
+    });
+    let checkpoint = canonical::to_bytes(&flights[1]);
+    flights[1] = canonical::from_bytes(&checkpoint).unwrap();
+    let content = zebes::tests::bare_content();
+    for (mut carry, mut flying) in flights {
+        let out = carry
+            .flight_cut(&content, Rules::REFERENCE.flight, &mut flying, true)
+            .unwrap();
+        assert!(out.scene.requests.handoff.is_some());
+        assert_eq!(
+            flying.flow,
+            zebes::Flow::Loading(zebes::LoadDestination::LandingSite)
+        );
+        assert_eq!(flying.health, room.health.refilled(capacity));
+    }
 }
