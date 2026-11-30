@@ -30,4 +30,4 @@ pub use report::{
     Recoloured, Report, ScenePicture, ShownPicture, TextTiles,
 };
 pub use rules::Rules;
-pub use script::{Letter, PictureName, Script, Shows, Signal, Step};
+pub use script::{IntroPictures, Letter, PictureName, Script, Shows, Signal, Step};

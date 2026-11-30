@@ -1,4 +1,5 @@
 use types::intro::{Baby, Caret, IntroStage, IntroState, RoomTurnCheckpoint, ScriptPlace};
+use types::program::{self, StepIndex};
 use types::{Pair, Px};
 
 use crate::baby::{baby_crosses_the_picture, baby_leaves, baby_rises};
@@ -19,7 +20,7 @@ use crate::pages::{
 };
 use crate::report::{DiscoveryRequest, FlashbackRequest, IntroEvent, Report, ShownPicture};
 use crate::rules::Rules;
-use crate::script::{PictureName, Ran, Shows, Step, run, showing};
+use crate::script::{IntroPictures, Letter, PictureName, Shows, walk};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FrameInputs {
@@ -251,10 +252,24 @@ fn stage_step(
     }
 }
 
-fn take_signals(state: &mut IntroState, ran: &Ran, rules: Rules, report: &mut Report) {
-    for &signal in &ran.signals {
-        take_signal(state, signal, rules, report);
+fn take_picture_events(
+    state: &mut IntroState,
+    events: Vec<program::Event<'_, IntroPictures>>,
+    rules: Rules,
+    report: &mut Report,
+) -> Option<(StepIndex, Letter)> {
+    let mut letter = None;
+    for event in events {
+        match event {
+            program::Event::Signal(signal) => take_signal(state, *signal, rules, report),
+            program::Event::Show {
+                step,
+                shows: Shows::Text(typed),
+            } => letter = Some((step, *typed)),
+            program::Event::Show { .. } | program::Event::Spawn(_) => {}
+        }
     }
+    letter
 }
 
 fn baby_frame(state: &mut IntroState, content: &IntroContent, rules: Rules, report: &mut Report) {
@@ -264,30 +279,30 @@ fn baby_frame(state: &mut IntroState, content: &IntroContent, rules: Rules, repo
     let Some(baby) = state.baby else {
         return;
     };
-    let ran = run(baby.script.progress, &content.baby[baby.script.script]);
-    state.baby = ran.progress.map(|progress| Baby {
+    let ran = walk(baby.script.cursor, &content.baby[baby.script.script]);
+    state.baby = ran.after.map(|cursor| Baby {
         script: ScriptPlace {
-            progress,
+            cursor,
             ..baby.script
         },
         ..baby
     });
-    take_signals(state, &ran, rules, report);
+    take_picture_events(state, ran.handed, rules, report);
 }
 
 fn caret_frame(state: &mut IntroState, content: &IntroContent, rules: Rules, report: &mut Report) {
     let Some(caret) = state.caret else {
         return;
     };
-    let ran = run(caret.script.progress, &content.caret[caret.script.script]);
-    state.caret = ran.progress.map(|progress| Caret {
+    let ran = walk(caret.script.cursor, &content.caret[caret.script.script]);
+    state.caret = ran.after.map(|cursor| Caret {
         script: ScriptPlace {
-            progress,
+            cursor,
             ..caret.script
         },
         ..caret
     });
-    take_signals(state, &ran, rules, report);
+    take_picture_events(state, ran.handed, rules, report);
 }
 
 fn page_frame(state: &mut IntroState, content: &IntroContent, rules: Rules, report: &mut Report) {
@@ -295,20 +310,10 @@ fn page_frame(state: &mut IntroState, content: &IntroContent, rules: Rules, repo
         return;
     };
     let script = &content.pages[page.script];
-    let ran = run(page.progress, script);
-    state.page = ran
-        .progress
-        .map(|progress| ScriptPlace { progress, ..page });
-    take_signals(state, &ran, rules, report);
-    let Some(began) = ran.began else {
-        return;
-    };
-    if let Some(Step::Show {
-        shows: Shows::Text(letter),
-        ..
-    }) = script.get(began)
-    {
-        letter_is_typed(state, *letter, script.get(began.wrapping_add(1)), report);
+    let ran = walk(page.cursor, script);
+    state.page = ran.after.map(|cursor| ScriptPlace { cursor, ..page });
+    if let Some((step, letter)) = take_picture_events(state, ran.handed, rules, report) {
+        letter_is_typed(state, letter, script.0.get(step.next().0), report);
     }
 }
 
@@ -316,25 +321,24 @@ fn eyes_frame(state: &mut IntroState, content: &IntroContent, rules: Rules, repo
     let Some(eyes) = state.eyes else {
         return;
     };
-    let ran = run(eyes.progress, &content.eyes[eyes.script]);
-    state.eyes = ran
-        .progress
-        .map(|progress| ScriptPlace { progress, ..eyes });
-    take_signals(state, &ran, rules, report);
+    let ran = walk(eyes.cursor, &content.eyes[eyes.script]);
+    state.eyes = ran.after.map(|cursor| ScriptPlace { cursor, ..eyes });
+    take_picture_events(state, ran.handed, rules, report);
 }
 
 fn show_pictures(state: &IntroState, content: &IntroContent, report: &mut Report) {
     report.eyes = state
         .eyes
-        .and_then(|eyes| image(showing(eyes.progress, &content.eyes[eyes.script])))
+        .and_then(|eyes| content.eyes[eyes.script].showing(eyes.cursor))
+        .and_then(image)
         .cloned();
     report.baby = state.baby.and_then(|baby| {
         let script = &content.baby[baby.script.script];
-        placed(showing(baby.script.progress, script), baby.place)
+        placed(script.showing(baby.script.cursor)?, baby.place)
     });
     report.caret = state.caret.and_then(|caret| {
         let script = &content.caret[caret.script.script];
-        placed(showing(caret.script.progress, script), caret.place)
+        placed(script.showing(caret.script.cursor)?, caret.place)
     });
 }
 
