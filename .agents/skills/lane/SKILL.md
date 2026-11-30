@@ -67,7 +67,18 @@ role skill your brief names. For engineering work, follow the task route in AGEN
   that one suite; `--checks= --suite=NAME` runs the suite alone. Run each affected suite this
   way, the Python runner (`"$STANDARDS/python/check.sh" step tools`) when `tools/` changed, and
   the affected crates' tests and replay cases below, and the played runs or the faults only
-  when the change touches them. `$STANDARDS` is the standards checkout at the commit
+  when the change touches them. Every lane also runs:
+  - prereview against its base, which takes seconds and holds spec and decode lines to 100
+    columns;
+  - each required witness whose code reads an item the lane changed. The witnesses are the
+    names in `crates/verify/required-witnesses.toml`; one lives in the module its name gives
+    (`replay::movement_touchdown::tests::…` in `crates/verify/src/replay/movement_touchdown`).
+    Grep those modules for each type, field and function the lane changed, for example
+    `grep -rlw World crates/verify/src/replay`, and run each match by its exact name:
+    `uv run --locked --project tools replay-data run required-witnesses NAME`. The tool takes
+    one name, or none for all of them. `--affected` names only the whole replay suite here.
+
+  `$STANDARDS` is the standards checkout at the commit
   `tools/pyproject.toml` pins, which `worktree add` fetches and names. A stacked branch runs
   prereview against the branch it builds on. A gated lane hands its narrow-proved head to the
   gate, takes the gate's fixes in, runs the narrow checks those fixes touch, and hands over.

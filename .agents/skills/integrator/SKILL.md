@@ -47,7 +47,8 @@ model needs a change, report it as a finding for the next round.
    so report it as a finding for a round.
 6. **Register and validate.** Update the report's model/provider mapping, then run the narrow checks
    ([lane](../lane/SKILL.md#prove-it)): `--affected`, the affected suites, crate tests with `cargo
-   test -p <crate>` and the affected replay cases. Run the played runs and the faults only when
+   test -p <crate>`, the affected replay cases, prereview against your base and each required
+   witness whose code reads an item you changed. Run the played runs and the faults only when
    your change touches them. Report that head to the round gate. Take the gate's small findings in
    when you are resumed with them, run the narrow checks they touch, and hand the head over: the
    full proof, with the complete indexed replay baseline, the played runs and the full fault run,

@@ -212,8 +212,9 @@ Each step names its owner, what it waits for, and its done-condition.
    - the old code it replaces is deleted;
    - the narrow checks pass at the head the integrator hands to the gate
      ([lane](../../.agents/skills/lane/SKILL.md#prove-it)): `--affected`, the affected suites,
-     the affected crates' tests and replay cases, and the played runs or faults only when the
-     change touches them. The full proof runs once, at landing (step 11);
+     the affected crates' tests and replay cases, prereview, the required witnesses whose code
+     reads a changed item, and the played runs or faults only when the change touches them.
+     The full proof runs once, at landing (step 11);
    - the report gives `crates/game`'s net lines from `uv run --locked --project tools volume
      origin/main`, with a reason for each piece of wiring it adds, and names any conversion or
      second copy of state a shared type or a model output would remove (decision 38).
