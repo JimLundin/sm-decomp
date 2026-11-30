@@ -1,7 +1,8 @@
-use super::{AudioPacket, InputTape, encode, group};
+use super::{AudioPacket, InputTape, aliases_match, encode};
 use crate::lock::{Lock, RowId, Sha256};
 use crate::replay::{Outcome, Sources, data_failure, read_lock};
 use audio_transport::{ReleaseHistory, Request, SenderProgress, SenderState, SoundGroup, State};
+use data::assets::audio::CueAliases;
 use data::assets::world::rooms::MAGNET_STAIRS_ROOM;
 use game::production::{ProductionContent, ProductionSeed, audio};
 use serde::Deserialize;
@@ -63,7 +64,7 @@ pub(in crate::replay) fn admit(
     declaration: &AudioPacket,
     tape: &InputTape,
     tape_hash: &str,
-) -> Result<(ProductionSeed, ProductionContent), Outcome> {
+) -> Result<(ProductionSeed, ProductionContent, CueAliases), Outcome> {
     let image = std::fs::read(&sources.rom).map_err(|_| data_failure(None, "opening Ceres ROM"))?;
     let rom = import::rom::Rom::new(image)
         .map_err(|_| data_failure(None, "opening Ceres ROM identity"))?;
@@ -72,16 +73,7 @@ pub(in crate::replay) fn admit(
     if bank.content != tape.content
         || bank.music_reply != tape.seed.resident_music_reply
         || bank.echo_delay != tape.seed.song.mix.echo_delay
-        || bank.aliases.len() != tape.aliases.len()
-        || !bank
-            .aliases
-            .iter()
-            .zip(&tape.aliases)
-            .all(|(actual, oracle)| {
-                group(oracle.group).ok() == Some(actual.group)
-                    && actual.byte == oracle.byte
-                    && actual.cue == oracle.cue
-            })
+        || !aliases_match(&bank.aliases, &tape.aliases)
     {
         return Err(data_failure(
             None,
@@ -120,10 +112,12 @@ pub(in crate::replay) fn admit(
         resident_music_reply: seed.resident_music_reply.clone(),
         reservations: seed.reservations.clone(),
     };
+    let aliases = bank.aliases.clone();
     let content = audio::Content::resident(bank)
         .map_err(|_| data_failure(None, "resident audio bank admission"))?;
     Ok((
         ProductionSeed::Audio(Box::new(state)),
         ProductionContent::Audio(Box::new(content)),
+        aliases,
     ))
 }

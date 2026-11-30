@@ -82,7 +82,7 @@ pub(super) enum ActualReader {
     MovementTouchdown(Option<Box<game::production::movement_touchdown::Outputs>>),
     NativeSearch(Option<Box<samus_movement::Outcome>>),
     Recorded(super::recorded::Actual),
-    Audio(Vec<audio::Alias>),
+    Audio(data::assets::audio::CueAliases),
     Movement,
 }
 

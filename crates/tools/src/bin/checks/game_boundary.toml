@@ -18,7 +18,7 @@ decisions = 9
 decisions = 2
 
 ["crates/game/src/production/audio/admission.rs"]
-decisions = 99
+decisions = 96
 leaks = [
     "4.2, audio_transport: the transport's content and saved-state invariants",
 ]
