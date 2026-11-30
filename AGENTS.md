@@ -33,7 +33,7 @@ Load each reference when its condition applies, before changing that responsibil
 - **Replay, verification, acceptance or progress reports:** [STATUS](docs/STATUS.md) and
   [Replay transition](docs/cleanroom/PROCESS.md#replay-transition); MODEL decisions 32 and 33.
 - **A behaviour difference:** [LEGACY](docs/LEGACY.md); fix it or name it there in the same commit.
-- **Planning or scheduling work:** PROCESS's Work items, What can run at once and Working hours;
+- **Planning or scheduling work:** PROCESS's Work items, What can run at once and Sessions;
   MODEL's current milestone decisions and [domain order](docs/architecture/domains.md#4-order).
 
 Confined roles use only their export; this routing does not widen its contents.

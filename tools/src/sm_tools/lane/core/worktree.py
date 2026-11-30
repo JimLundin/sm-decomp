@@ -20,7 +20,7 @@ add. --unblocked REASON allows open blockers and prints the reason for the coord
 A failure to assign the issue or set its Status prints CLAIM FAILED and leaves the worktree in
 place. --no-issue starts a lane no issue owns, such as a landing.
 
-seed: builds the one seed at origin/main with the Rust checks a lane runs (the root, off-hours).
+seed: the root builds the shared seed at origin/main while lane setup and tests are idle.
 
 usage: shows each worktree's target/ size, landing status and space prune can reclaim. Sizes
 include shared files. Reclaimable space counts only the files this target/ alone holds.
