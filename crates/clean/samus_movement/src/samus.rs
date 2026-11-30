@@ -6,7 +6,7 @@ use crate::run::Dashing;
 use crate::run::Run;
 use crate::tick::Frame;
 use crate::vertical::Vertical;
-use types::{Action, Aim, Body, Buttons, Cell, Facing, Fixed, Item, Pose, Position};
+use types::{Action, Aim, Body, Buttons, Cell, Facing, Fixed, Hit, Item, Pose, Position};
 use types::{Set, Sprite, Touch, ZERO, button::SHOOT};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
@@ -133,6 +133,12 @@ pub struct Samus {
 }
 
 impl Samus {
+    /// Applies a ring's offer after the actor's turn, or directly if that turn was skipped.
+    /// The full time is saved without starting, changing, or advancing the push itself.
+    pub const fn apply_ring_push(&mut self, hit: Hit) {
+        self.knockback.take(Some(hit));
+    }
+
     pub(crate) fn rides_the_elevator(&self, f: &Frame) -> bool {
         self.pose.facing == Facing::Screen && f.elevator_moving
     }
