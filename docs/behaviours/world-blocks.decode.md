@@ -811,17 +811,26 @@ contact. The `C-door-past-the-list` vector covers the scoped solid answer. Neith
 the original's result after the lookup. The [held difference](../LEGACY.md) applies.
 The indexed vanilla replay keeps its reviewed outcomes, observation digests and counts.
 
-`C-door-wide` uses invented content to compare collision and selected doorway from each cell,
-before and after redirecting the placement. The doorway-free placement stops movement. The
-sealed middle cell stops movement and supplies no doorway, before and after restoring a
-current-build checkpoint into the same room content without the live seal. After unsealing,
-the same cell supplies the redirected doorway again. The passage vectors observe a separate
-cut where the selected doorway is held. Production proof also follows its arrival and travel
-direction.
+`C-door-wide` builds one authored version of a room. A footprint from a different version
+stays absent. It reaches the active cells individually before and after redirecting the
+placement. The same contact direction now selects a different room, arrival position and
+travel direction. Two different doorways reached on one frame select the last reached.
+An explicit no-passage placement stops motion and starts no passage. The sealed middle cell
+stops motion and starts no passage. A fresh load has the middle cell open. After restoring
+the saved seal, the same reaches give the same passage cuts as before the save. Unsealing
+makes the original cell take the redirected passage again.
 
 `C-terrain-wide` asks for resolved geometry in all four ramp orientations. The asymmetric
 step makes the horizontal mirror observable. It replaces one ramp cell directly with new
-quarters and asks again after restoring into a world without the edit. Compare continuation
-on the edited and restored worlds with the same movement inputs. `C-terrain-missing` expects
-typed room admission refusal before a movement query. Both are constructed. An original
-shape catalog and cartridge mark checks still cover vanilla decoding.
+quarters. The same downward movement on the edited and restored worlds uses the resolved
+quarters and stops at the same frame cut. The fresh room has the original ramp before
+restore. The movement start and expected outcome are samus-movement's `C-step-down` with the
+same geometry placed by the room. `C-terrain-missing` expects typed room admission refusal
+before a movement query. Both are constructed. Original shape and mark checks cover vanilla
+decoding.
+
+The authored ramp also feeds two movement probes through the live room. The horizontal
+move in samus-movement's `C-slope-turn-walk` requests 0.C000 px. At factor 193/256 it moves
+0.90C0 px, so x goes from 0145.4000 to 0145.D0C0. The ceiling probe uses
+`C-slope-ceiling-push` with the ascending column order. At local column 15 the depth is
+15 px. This gives the same downward correction as the standalone movement vector.

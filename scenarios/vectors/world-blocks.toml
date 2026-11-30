@@ -4122,37 +4122,95 @@ places = []
 screens = ["CCC", "OOO"]
 screens_after = "OOSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSC"
 
-# Authored rooms. Keys are zero-based room or catalog entries. Unlisted door entries have
-# no passage, and unlisted terrain entries are absent. Each action is applied to the live room
-# in order. A restore uses the same room content, starts without the live edit and loads it.
-# Contacts pairs each asked cell's movement answer with its doorway, if any.
+# Authored rooms use the same vector catalogue. The kind selects the authored runner.
+# Keys are zero-based room or catalog entries. Unlisted keys are absent. NoPassage is an exit
+# of an existing placement. Each stage uses the selected version's loaded room content.
+# Checks within a stage start from the same source room. Each reach list starts one independent
+# passage attempt. The last reached active doorway wins. Cut observations use the listed rooms
+# and arrivals. Restore starts with the redirected authored content and the original live cells.
+# Run the unseal stage on both the edited and restored rooms and compare both outcomes.
 
-[[authored]]
+[[vector]]
 id = "C-door-wide"
 source = "constructed"
+kind = "AuthoredDoor"
 entries = ["DoorCells"]
 size = [21, 10]
+version = "HallOpen"
 placements = [
-  { key = 128, footprint = [[18, 6], [18, 7], [18, 8]], exit = 41 },
-  { key = 2, footprint = [[19, 7]], exit = "NoPassage" },
+  { key = 128, version = "HallOpen", footprint = [[18, 6], [18, 7], [18, 8]], exit = 41 },
+  { key = 2, version = "HallOpen", footprint = [[19, 7]], exit = "NoPassage" },
+  { key = 3, version = "HallOpen", footprint = [[18, 9]], exit = 41 },
+  { key = 128, version = "HallClosed", footprint = [[17, 7]], exit = 41 },
 ]
-arrivals = [{ doorway = 41, way = "Left" }, { doorway = 73, way = "Up" }]
-asks = [[18, 6], [18, 7], [18, 8], [19, 7]]
-contacts = [["Air", 41], ["Air", 41], ["Air", 41], ["Solid"]]
-actions = [
-  { redirect = { key = 128, exit = 73 }, contacts = [["Air", 73], ["Air", 73], ["Air", 73], ["Solid"]] },
-  { seal = [18, 7], contacts = [["Air", 73], ["Solid"], ["Air", 73], ["Solid"]] },
-  { arrival = "Up" },
-  { save = true },
-  { restore = true, contacts = [["Air", 73], ["Solid"], ["Air", 73], ["Solid"]] },
-  { unseal = [18, 7], contacts = [["Air", 73], ["Air", 73], ["Air", 73], ["Solid"]] },
+arrivals = [
+  { doorway = 41, room = "LiftLobby", position = [48, 128], way = "Left" },
+  { doorway = 73, room = "UpperHall", position = [112, 208], way = "Up" },
+]
+asks = [[18, 6], [18, 7], [18, 8], [19, 7], [17, 7]]
+contacts = [["Air", 41], ["Air", 41], ["Air", 41], ["Solid"], ["Air"]]
+
+# Each approach starts from play, with vertical speed zero and right held. Positions are in px.
+# Use the listed door cells as expectations for movement and contact, never as contact inputs.
+approaches = [
+  { name = "Top", position = [282, 104], body = "SpringBall", action = "Rolling", radius = [5, 7] },
+  { name = "Middle", position = [282, 120], body = "SpringBall", action = "Rolling", radius = [5, 7] },
+  { name = "Bottom", position = [282, 136], body = "SpringBall", action = "Rolling", radius = [5, 7] },
+  { name = "Both", position = [282, 153], body = "Upright", action = "Running", radius = [5, 21] },
+  { name = "NoPassage", position = [298, 120], body = "SpringBall", action = "Rolling", radius = [5, 7] },
+]
+move = { speed_x = "+0002.0000", facing = "Right", pad = ["right"], jump_pressed = false }
+
+[[vector.stage]]
+transition = [
+  { approach = "Top", reached = [[18, 6]], doorway = 41, room = "LiftLobby", position = [48, 128], travel = "Left" },
 ]
 
-[[authored]]
+[[vector.stage]]
+redirect = { key = 128, exit = 73 }
+contacts = [["Air", 73], ["Air", 73], ["Air", 73], ["Solid"], ["Air"]]
+transition = [
+  { approach = "Top", reached = [[18, 6]], doorway = 73, room = "UpperHall", position = [112, 208], travel = "Up" },
+  { approach = "Middle", reached = [[18, 7]], doorway = 73, room = "UpperHall", position = [112, 208], travel = "Up" },
+  { approach = "Bottom", reached = [[18, 8]], doorway = 73, room = "UpperHall", position = [112, 208], travel = "Up" },
+  { approach = "Both", reached = [[18, 8], [18, 9]], doorway = 41, room = "LiftLobby", position = [48, 128], travel = "Left" },
+  { approach = "NoPassage", reached = [[19, 7]], passage = false },
+]
+
+[[vector.stage]]
+seal = [18, 7]
+contacts = [["Air", 73], ["Solid"], ["Air", 73], ["Solid"], ["Air"]]
+transition = [
+  { approach = "Top", reached = [[18, 6]], doorway = 73, room = "UpperHall", position = [112, 208], travel = "Up" },
+  { approach = "Middle", reached = [[18, 7]], passage = false },
+  { approach = "Bottom", reached = [[18, 8]], doorway = 73, room = "UpperHall", position = [112, 208], travel = "Up" },
+]
+save = true
+
+[[vector.stage]]
+fresh = { contacts = [["Air", 73], ["Air", 73], ["Air", 73], ["Solid"], ["Air"]] }
+restore = true
+contacts = [["Air", 73], ["Solid"], ["Air", 73], ["Solid"], ["Air"]]
+transition = [
+  { approach = "Top", reached = [[18, 6]], doorway = 73, room = "UpperHall", position = [112, 208], travel = "Up" },
+  { approach = "Middle", reached = [[18, 7]], passage = false },
+  { approach = "Bottom", reached = [[18, 8]], doorway = 73, room = "UpperHall", position = [112, 208], travel = "Up" },
+]
+
+[[vector.stage]]
+unseal = [18, 7]
+contacts = [["Air", 73], ["Air", 73], ["Air", 73], ["Solid"], ["Air"]]
+transition = [
+  { approach = "Middle", reached = [[18, 7]], doorway = 73, room = "UpperHall", position = [112, 208], travel = "Up" },
+]
+
+[[vector]]
 id = "C-terrain-wide"
 source = "constructed"
+kind = "AuthoredTerrain"
 entries = ["SlopeCells"]
-size = [6, 1]
+size = [22, 69]
+version = "HallOpen"
 terrain = [
   { key = 32, depths = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 193 },
   { key = 5, square = [true, false, true, true] },
@@ -4164,8 +4222,13 @@ cells = [
   { at = [3, 0], shape = 32, flip = "xy" },
   { at = [4, 0], shape = 5, flip = "" },
   { at = [5, 0], shape = 5, flip = "x" },
+  { at = [6, 0], shape = 5, flip = "y" },
+  { at = [7, 0], shape = 5, flip = "xy" },
+  { at = [16, 17], shape = 32, flip = "" },
+  { at = [20, 25], shape = 32, flip = "" },
+  { at = [3, 67], shape = 32, flip = "xy" },
 ]
-asks = [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]]
+asks = [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [6, 0], [7, 0]]
 geometry = [
   { floor = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 193 },
   { floor = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 193 },
@@ -4173,18 +4236,59 @@ geometry = [
   { ceiling = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 193 },
   { stepped = [true, false, true, true] },
   { stepped = [false, true, true, true] },
-]
-actions = [
-  { replace = { at = [0, 0], stepped = [false, true, false, false] }, meets = { stepped = [false, true, false, false] } },
-  { save = true },
-  { restore = true, at = [0, 0], meets = { stepped = [false, true, false, false] } },
+  { stepped = [true, true, true, false] },
+  { stepped = [true, true, false, true] },
 ]
 
-[[authored]]
+[[vector.probe]]
+# She turns against a sloped floor. Compare the horizontal cut using the actual walk factor.
+at = [20, 25]
+before = { position = ["0145.4000", "017F.3FFF"] }
+pose = { body = "Upright", action = "Turning", facing = "Right", radius = [5, 21], turn = "Ground" }
+pad = ["run", "right", "aim_down"]
+pressed = ["aim_down"]
+jump_pressed = false
+after = { x = "0145.D0C0", y = "0180.FFFF", speed_x = "+0000.C000" }
+
+[[vector.probe]]
+# A spinning Samus moves against the ceiling. Its depth at local column 15 pushes her down.
+at = [3, 67]
+before = { position = ["0040.7FFF", "044B.37FF"], speed_x = "-0001.6000", speed_y = "+0000.0000" }
+pose = { body = "Upright", action = "Spinning", facing = "Left", radius = [5, 12] }
+pad = ["left", "jump"]
+jump_pressed = false
+after = { x = "003F.1FFF", y = "044C.37FF", speed_y = "+0000.1C00" }
+
+# Movement starts at the cut before the downward move in samus-movement's C-step-down.
+# Drive its normal move using the live room. Compare both runs at the end of that frame.
+[vector.movement]
+before = { position = ["0108.0000", "0100.8000"], speed_y = "+0005.0000" }
+pose = { body = "Upright", action = "Falling", facing = "Right", radius = [5, 21] }
+next_pose = { body = "Upright", action = "Landing", facing = "Right", radius = [5, 21], landed_from = "Jump" }
+pad = []
+jump_pressed = false
+after = { position = ["0108.0000", "0103.FFFF"], speed_x = "+0000.0000", speed_y = "+0000.0000" }
+
+[[vector.stage]]
+replace = { at = [16, 17], stepped = [false, false, true, true] }
+meets = { stepped = [false, false, true, true] }
+movement = true
+save = true
+
+[[vector.stage]]
+fresh = { meets = { floor = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 193 } }
+restore = true
+at = [16, 17]
+meets = { stepped = [false, false, true, true] }
+movement = true
+
+[[vector]]
 id = "C-terrain-missing"
 source = "constructed"
+kind = "AuthoredTerrain"
 entries = ["SlopeCells"]
 size = [1, 1]
+version = "HallOpen"
 terrain = [{ key = 32, square = [true, false, true, true] }]
 cells = [{ at = [0, 0], shape = 33, flip = "" }]
 refused = true
