@@ -1,6 +1,6 @@
 # The flight to Zebes
 
-Mechanisms: types::colour_effects
+Mechanisms: types::colour_effects, types::plane
 
 F4 owns the scene after the station explosion blacks out. It holds the picture and its timing
 through the cut that asks to load the Landing Site. Button presses never change the scene.
@@ -12,8 +12,6 @@ context to the loader. E2 installs the scene's pages. E4 draws the ship plane fr
 stars and label. The model chooses which drawing to show and when, and supplies its position,
 brightness and mosaic. R4 plays colour effects on request. The Loader (R2) and Samus's health
 owner receive the two events on the final cut.
-
-Mechanisms: types::colour_effects, types::plane
 
 ## Values the scene carries
 
