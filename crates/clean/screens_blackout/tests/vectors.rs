@@ -4,18 +4,16 @@ use core::num::Wrapping;
 
 use enum_map::EnumMap;
 use screens_blackout::{
-    Cut, PassSprite, Reach, Request, RoomPass, RoomWork, SoundChannel, Surroundings, advance,
+    BlackoutLevel, BlackoutLight, BlackoutPhase, BlackoutState, BlackoutTimer, CountdownRuns, Cut,
+    DepartureHandoff, FinishedPasses, FlightRoute, Health, Mover, OrdinaryHudInputs, PassSprite,
+    PreparedPicture, PublishedPicture, Reach, Request, RoomName, RoomPass, RoomWork, ShaftStage,
+    SoundChannel, StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds,
+    TimerSprite, WaitPasses, WorkPass, advance,
 };
 use serde::Deserialize;
-use types::ceres_blackout::{
-    BlackoutLevel, BlackoutLight, BlackoutPhase, BlackoutState, BlackoutTimer, CarriedRun,
-    CountdownRuns, FinishedPasses, FlightRoute, Health, Mover, OrdinaryHudInputs, PreparedPicture,
-    PublishedPicture, RoomName, ShaftStage, StatusBarFrames, StatusBarStock, TimerActivity,
-    TimerCentiseconds, TimerSprite, WaitPasses, WorkPass,
-};
 use types::options::Language;
 use types::save_files::ExploredCells;
-use types::supplies::{ReserveMode, Stock};
+use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies};
 use types::{Colour, Facing, PALETTE_SLOTS, Pair, Palette, WholeEnergy};
 
 const INVENTED_TIME: u32 = 4_321;
@@ -63,7 +61,7 @@ struct Snapshot {
     events: Option<Vec<String>>,
     hud_count: Option<u8>,
     energy: Option<u16>,
-    capacity: Option<u16>,
+    supplies: Option<SupplyFields>,
     language: Option<String>,
     colours: Option<String>,
     ordinary: Option<Ordinary>,
@@ -78,6 +76,7 @@ struct Snapshot {
     hud_frame: Option<u8>,
     hud_finished: Option<u16>,
     hud_carried: Option<Ordinary>,
+    hud_supplies: Option<SupplyFields>,
     hud_events: Option<Vec<String>>,
     carried: Option<Carried>,
 }
@@ -85,20 +84,85 @@ struct Snapshot {
 #[derive(Deserialize, Default, Clone)]
 #[serde(deny_unknown_fields)]
 struct Ordinary {
-    capacity: Option<u16>,
-    reserve: Option<u16>,
-    reserve_automatic: Option<bool>,
-    missiles: Option<[u16; 2]>,
     position: Option<[u16; 2]>,
     room: Option<String>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct SupplyFields {
+    capacity: Option<u16>,
+    reserve: Option<u16>,
+    reserve_capacity: Option<u16>,
+    reserve_automatic: Option<bool>,
+    missiles: Option<[u16; 2]>,
+    super_missiles: Option<[u16; 2]>,
+    power_bombs: Option<[u16; 2]>,
+}
+
+impl SupplyFields {
+    const fn ammunition(&self, ammo: Ammo) -> Option<[u16; 2]> {
+        match ammo {
+            Ammo::Missiles => self.missiles,
+            Ammo::SuperMissiles => self.super_missiles,
+            Ammo::PowerBombs => self.power_bombs,
+        }
+    }
+
+    fn supplies(&self) -> Supplies {
+        Supplies {
+            energy_capacity: energy(self.capacity.unwrap_or(INVENTED_ENERGY)),
+            reserve: Reserve {
+                energy: energy(self.reserve.unwrap_or(0)),
+                capacity: energy(self.reserve_capacity.unwrap_or(0)),
+                mode: if self.reserve_automatic.unwrap_or(false) {
+                    ReserveMode::Automatic
+                } else {
+                    ReserveMode::Manual
+                },
+            },
+            ammunition: EnumMap::from_fn(|ammo| {
+                let [count, capacity] = self.ammunition(ammo).unwrap_or([0, 0]);
+                Stock { count, capacity }
+            }),
+        }
+    }
+
+    fn check(&self, id: &str, got: &Supplies) {
+        check(
+            id,
+            "hud capacity",
+            self.capacity,
+            &got.energy_capacity.get(),
+        );
+        check(id, "hud reserve", self.reserve, &got.reserve.energy.get());
+        check(
+            id,
+            "hud reserve capacity",
+            self.reserve_capacity,
+            &got.reserve.capacity.get(),
+        );
+        check(
+            id,
+            "hud reserve_automatic",
+            self.reserve_automatic,
+            &(got.reserve.mode == ReserveMode::Automatic),
+        );
+        for (ammo, stock) in &got.ammunition {
+            check(
+                id,
+                &format!("hud {ammo:?}"),
+                self.ammunition(ammo),
+                &[stock.count, stock.capacity],
+            );
+        }
+    }
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Carried {
     finished: Option<u16>,
-    energy: Option<u16>,
-    capacity: Option<u16>,
     subtitles: Option<String>,
     destination: Option<String>,
     sprites: Option<Vec<u16>>,
@@ -137,22 +201,8 @@ fn palette(name: &str) -> Palette {
 
 fn ordinary_hud(ordinary: Option<&Ordinary>) -> OrdinaryHudInputs {
     let given = ordinary.cloned().unwrap_or_default();
-    let [count, most] = given.missiles.unwrap_or([0, 0]);
-    let mut ammunition = EnumMap::from_fn(|_| Stock::EMPTY);
-    ammunition[types::supplies::Ammo::Missiles] = Stock {
-        count,
-        capacity: most,
-    };
     let [x, y] = given.position.unwrap_or([0, 0]);
     OrdinaryHudInputs {
-        capacity: energy(given.capacity.unwrap_or(INVENTED_ENERGY)),
-        reserve: energy(given.reserve.unwrap_or(0)),
-        reserve_mode: if given.reserve_automatic.unwrap_or(false) {
-            ReserveMode::Automatic
-        } else {
-            ReserveMode::Manual
-        },
-        ammunition,
         stock: StatusBarStock(0),
         facing: Facing::Right,
         position: Pair {
@@ -167,21 +217,6 @@ fn ordinary_hud(ordinary: Option<&Ordinary>) -> OrdinaryHudInputs {
 }
 
 fn check_ordinary(id: &str, want: &Ordinary, got: &OrdinaryHudInputs) {
-    let missiles = got.ammunition[types::supplies::Ammo::Missiles];
-    check(id, "hud capacity", want.capacity, &got.capacity.get());
-    check(id, "hud reserve", want.reserve, &got.reserve.get());
-    check(
-        id,
-        "hud reserve_automatic",
-        want.reserve_automatic,
-        &(got.reserve_mode == ReserveMode::Automatic),
-    );
-    check(
-        id,
-        "hud missiles",
-        want.missiles,
-        &[missiles.count, missiles.capacity],
-    );
     check(
         id,
         "hud position",
@@ -336,8 +371,11 @@ fn surroundings(before: &Snapshot, input: Option<Input>) -> Surroundings {
         timer_sprites: Vec::new(),
         health: Health {
             energy: energy(before.energy.unwrap_or(INVENTED_ENERGY)),
-            capacity: energy(before.capacity.unwrap_or(INVENTED_ENERGY)),
         },
+        supplies: before.supplies.as_ref().map_or_else(
+            || SupplyFields::default().supplies(),
+            SupplyFields::supplies,
+        ),
         ordinary_hud: ordinary_hud(before.ordinary.as_ref()),
         language: match before.language.as_deref() {
             None | Some("English") => Language::English,
@@ -349,7 +387,9 @@ fn surroundings(before: &Snapshot, input: Option<Input>) -> Surroundings {
 
 fn restored(state: &BlackoutState) -> BlackoutState {
     let saved = toml::to_string(state).expect("the State saves");
-    toml::from_str(&saved).expect("the State restores")
+    let restored = toml::from_str(&saved).expect("the State restores");
+    assert_eq!(state, &restored);
+    restored
 }
 
 fn run(vector: &Vector) -> (BlackoutState, Vec<Request>) {
@@ -449,18 +489,14 @@ fn check_last_pass(id: &str, after: &Snapshot, requests: &[Request]) {
     if let Some(want) = &after.hud_carried {
         check_ordinary(id, want, &bar.ordinary);
     }
+    if let Some(want) = &after.hud_supplies {
+        want.check(id, &bar.supplies);
+    }
 }
 
-fn check_carried(id: &str, want: &Carried, got: Option<&CarriedRun>) {
+fn check_carried(id: &str, want: &Carried, got: Option<&DepartureHandoff>) {
     let got = got.unwrap_or_else(|| panic!("{id}: no dispatch"));
     check(id, "carried finished", want.finished, &got.finished.0);
-    check(id, "carried energy", want.energy, &got.health.energy.get());
-    check(
-        id,
-        "carried capacity",
-        want.capacity,
-        &got.health.capacity.get(),
-    );
     check(
         id,
         "carried subtitles",
