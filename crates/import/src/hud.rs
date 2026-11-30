@@ -4,9 +4,9 @@
 //! HUD's rules, not content, so a look here is a picture and its flips only. The blank and the
 //! diagonal are pictures alone: the HUD tests the blank unflipped and the diagonal by its number.
 
-use types::{Flip, Look, Picture};
+use data::assets::start::{Flip, Look, Picture};
 
-use crate::rom::{AddressError, Lorom, RomAddress};
+use data::rom::{AddressError, Lorom, RomAddress};
 
 // The blank's word, which the highlight compares the icon's top-left cell with: the immediate of
 // `CMP #$2C0F` at $80:9CF9.

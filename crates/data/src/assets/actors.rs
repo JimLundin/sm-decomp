@@ -32,7 +32,7 @@ pub const ZOOMER: SpeciesId = SpeciesId(8);
 pub const ROACH: SpeciesId = SpeciesId(9);
 
 /// Every registered species with its name, in id order: the slice 0 species first, in the
-/// order `data::enemy`'s species map gives them ids, so the two agree; then those the
+/// order the importer's species map gives them ids, so the two agree; then those the
 /// registered rooms' versions load.
 pub const SPECIES: [(SpeciesId, &str); 10] = [
     (MORPH_BALL_EYE, "Morph Ball Eye"),

@@ -5,7 +5,7 @@ The rebuild's crates, as planned in
 
 | Crate | Owns | May depend on (workspace) |
 | --- | --- | --- |
-| `data` | IDs and stable keys, the ROM decoder and its tables, typed content, profiles, the address map, the shared digest. No mutable state or rules. | `canonical`, `types` (the asset key is the clean room's pose) |
+| `data` | Records, IDs and platform types, plus the ROM readers for formats still decoded here. | `canonical`, `types` (the asset key is the clean room's pose) |
 | `game` | production admission, complete owned clean State, concrete selected recipes and their adapters. No pixels, samples, files, devices or addresses. | `data`, `canonical`, `types`, `samus_movement`, `samus_appearance`, `world_blocks`, `world_camera`, `interface_hud`, `run_progress`, `boss_ceres_ridley`, `weapons_projectiles`, `enemy_interactions`, `world_doors`, `audio_transport`, `game_time`, `samus_health`, `world_quake`, `world_haze`, `game_random`, `screens_boot`, `screens_arrival`, `screens_title`, `screens_file_select`, `screens_options`, `screens_playback`, `world_landing_load`, `game_sprite_budget` |
 | `app` | `super-metroid` currently returns `UnsupportedPowerOn`. Application admission and effect delivery are the target. | `data`, `import`, `game` |
 | `import` | the importers ([assets.md §5](../docs/architecture/assets.md#5-the-importers)): the only code that knows the ROM's layout of the content it writes, into `data`'s formats, and the content cache ([assets.md §6](../docs/architecture/assets.md#6-loading-at-runtime)). `game` never reaches it. | `data`, `canonical` (the cache is written with the codec) |

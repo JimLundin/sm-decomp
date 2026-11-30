@@ -3,6 +3,7 @@
 
 use crate::assets::art::{Colour, ROW_COLOURS};
 use crate::room::RoomKey;
+pub use types::{Flip, Look, Picture};
 
 /// Where a new game starts: at the Ceres station, before any file is saved.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,13 +24,13 @@ pub struct NewGame {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HudCell {
     /// Picture and flips.
-    pub look: types::Look,
+    pub look: Look,
     /// Palette index, 0 through 7.
     pub colours: u8,
 }
 
 /// The map looks in a new file's opening window, top row first.
-pub type MapPreview = [[Option<types::Look>; 5]; 3];
+pub type MapPreview = [[Option<Look>; 5]; 3];
 
 /// The HUD art supplied by the new game's room setup.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

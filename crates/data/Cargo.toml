@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "IDs, the ROM decoder, typed content, profiles and the shared digest"
+description = "Records, IDs and platform types, with ROM readers for retained formats"
 
 [dependencies]
 canonical = { path = "../canonical" }

@@ -205,7 +205,7 @@ fn preview(
                 }
                 let index = y.saturating_mul(columns).saturating_add(x);
                 let value = map.tiles.get(index).ok_or(HudError::Art)?;
-                *cell = Some(data::hud::look(*value).ok_or(HudError::Art)?);
+                *cell = Some(crate::hud::look(*value).ok_or(HudError::Art)?);
             }
         }
     }
@@ -230,7 +230,7 @@ fn opening_frame(rom: Lorom<'_>) -> Result<[[data::assets::start::HudCell; 32]; 
                     return Err(HudError::Art);
                 }
                 Ok(HudCell {
-                    look: data::hud::look(word).ok_or(HudError::Art)?,
+                    look: crate::hud::look(word).ok_or(HudError::Art)?,
                     colours: (high >> 2) & 7,
                 })
             })

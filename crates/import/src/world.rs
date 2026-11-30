@@ -147,7 +147,7 @@ pub enum WorldError {
         /// The room.
         room: RoomId,
         /// Why.
-        error: data::enemy::EnemyError,
+        error: crate::enemy::EnemyError,
     },
     /// A version of the room places a station actor with an unknown first parameter.
     CeresActor {
