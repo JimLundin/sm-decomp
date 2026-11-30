@@ -4,6 +4,7 @@ import pytest
 from ordered import FrozenOrderedDict
 
 from sm_tools.ci.core.volume import (
+    change,
     counted,
     crates,
     no_app,
@@ -55,6 +56,23 @@ def test_the_report_sums_the_binary_and_names_the_change() -> None:
         line.startswith("crates/game") and line.endswith("-5") for line in lines
     )
     assert any(line.startswith("crates/clean (1 crates)") for line in lines)
+
+
+def test_the_change_is_read_back_from_the_report() -> None:
+    now = FrozenOrderedDict({"crates/game": 35})
+    assert (
+        change(
+            report(now, ("e439baad5", FrozenOrderedDict({"crates/game": 30})))
+        )
+        == 5
+    )
+    assert (
+        change(
+            report(now, ("e439baad5", FrozenOrderedDict({"crates/game": 40})))
+        )
+        == -5
+    )
+    assert change(report(now, None)) is None
 
 
 def test_over_the_ceiling_says_by_how_much() -> None:

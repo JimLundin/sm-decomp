@@ -9,6 +9,7 @@ lazy from collections.abc import Callable, Sequence
 
 from ordered import FrozenList
 
+from sm_tools.ci.core.volume import change
 from sm_tools.lane.core.land import (
     NOTES,
     NOTES_BACKOFF_SECONDS,
@@ -20,11 +21,14 @@ from sm_tools.lane.core.land import (
     POLLS,
     PR_TRIES,
     SUCCESS,
+    VOLUME,
     LandingError,
     RunListingError,
     ci_state,
     conflict,
     failed_check,
+    growth_hint,
+    growth_refused,
     held,
     landed_comment,
     notes_rejected,
@@ -238,6 +242,43 @@ def prove(landing: Landing, commands: Sequence[Sequence[str]]) -> str:
     return git(landing.worktree, "rev-parse", "HEAD")
 
 
+def engine_volume(worktree: Path, landing_base: str) -> str:
+    done = subprocess.run(
+        (*VOLUME, landing_base),
+        cwd=worktree,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        message = f"{' '.join(VOLUME)} failed with status {done.returncode}: {done.stderr.strip()}"
+        raise LandingError(message)
+    return done.stdout
+
+
+def body_text(body_file: Path) -> str:
+    try:
+        return body_file.read_text(encoding="utf-8")
+    except OSError as error:
+        message = f"could not read the body {body_file}: {error}"
+        raise LandingError(message) from error
+
+
+def measure(landing: Landing, volume: Callable[[Path, str], str]) -> None:
+    landing_base = base(landing)
+    measured = volume(landing.worktree, landing_base)
+    print(measured, end="", flush=True)
+    grown = change(measured)
+    if landing.title is None or landing.body_file is None:
+        if hint := growth_hint(grown):
+            print(hint, flush=True)
+        return
+    if refused := growth_refused(
+        grown, body_text(landing.body_file), landing_base
+    ):
+        raise refused
+
+
 def open_pr(
     github: GitHub, landing: Landing, body_file: Path, wait: Callable[[], None]
 ) -> int:
@@ -416,6 +457,7 @@ def land(
     github: GitHub,
     checks: Callable[[Path, str], Sequence[Sequence[str]]],
     wait: Callable[[], None],
+    volume: Callable[[Path, str], str],
 ) -> None:
     _ = git(landing.repo, "fetch", "-q", "origin")
     pushed = tip(landing.repo, f"refs/remotes/origin/{landing.branch}")
@@ -426,6 +468,7 @@ def land(
         clean(landing, "origin/main", dry_run=landing.title is None)
         return
     pick(landing)
+    measure(landing, volume)
     head = prove(landing, checks(landing.worktree, base(landing)))
     print(f"CHECKED {head[:9]} {landing.branch}", flush=True)
     if landing.title is None or landing.body_file is None:
@@ -507,7 +550,7 @@ def run(arguments: Sequence[str]) -> int:
     )
     github = GitHub(Gh.open_pr, Gh.create_pr, Gh.pr_head, Gh.ci, Gh.comment)
     try:
-        land(landing, github, checks_in, wait_a_poll)
+        land(landing, github, checks_in, wait_a_poll, engine_volume)
     except LandingError as error:
         print(error, file=sys.stderr)
         return error.code

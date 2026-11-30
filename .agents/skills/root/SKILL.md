@@ -169,14 +169,19 @@ Land in the background, from the main checkout, with
 landing order and the body giving each change's commits, its review, evidence, ratchet deltas and
 its line change for the model, game and the tests apart (`uv run --locked --project tools volume
 origin/main`), and game's decisions outside the platform before and after (`cargo checks
-game-boundary`'s baseline total). It lands on `main` only by fast-forward, onto a head whose
-recorded passes CI confirmed: CI runs only the units without a pass (MODEL §1 decision 39).
+game-boundary`'s baseline total). When the engine grows, the body has a line `Engine growth:
+<what the growth buys>`, such as the rows of a new mechanism or a behaviour no mechanism holds
+yet. It lands on `main` only by fast-forward, onto a head whose recorded passes CI confirmed: CI
+runs only the units without a pass (MODEL §1 decision 39).
 
 1. It picks each lane's commits that `origin/main` lacks onto `land/NAME`, in a worktree at
    `$TEMP/collab/land-NAME`. At a conflict it stops with exit 2. Resolve the conflict there,
    reading every hunk, run `git cherry-pick --continue`, then the same command again. It skips
    a commit that `main` already has, as the same patch, under the same author, date and subject,
    or as a pick that changes nothing.
+   It then prints `volume` against the landing's base. When the engine total grows and the body
+   has no `Engine growth:` line, it stops with exit 1 before the proof; add the line and run it
+   again. A dry run names the line the body needs.
 2. It runs the full proof there, from the pinned standards: the Rust and Python runners,
    prereview against the landing's base, then both runners with `--verify`. A unit already
    passed on the same inputs prints `passed (recorded)`. It stops before any push when a command
