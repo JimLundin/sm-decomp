@@ -189,7 +189,7 @@ pub(super) fn check(run: &Run, record: &FrameRecord, timing: Cut, cut: u64) -> R
         ),
         Scene::Flight(state) => (
             &state.health,
-            state.scene.stage != types::zebes::ZebesStage::Pending,
+            state.scene.stage != screens_zebes::ZebesStage::Pending,
         ),
     };
     if *health != crate::replay::health_tail::decode(&record.wram, Some(cut))? {

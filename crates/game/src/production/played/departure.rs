@@ -268,7 +268,7 @@ impl Run {
                         if setup {
                             display::opening(
                                 &mut self.carry.video,
-                                types::zebes::FlightView::ShipAndSprites,
+                                screens_zebes::FlightView::ShipAndSprites,
                             );
                         }
                         let out = self.carry.station_cut(content, rules, station, cut)?;
@@ -278,7 +278,7 @@ impl Run {
                     CutTaken::FlightStarts(start, draw) => {
                         display::opening(
                             &mut self.carry.video,
-                            types::zebes::FlightView::MosaicPage,
+                            screens_zebes::FlightView::MosaicPage,
                         );
                         let mut flight = flight(start);
                         flight.validate(&content.flight).map_err(Fault::Flight)?;

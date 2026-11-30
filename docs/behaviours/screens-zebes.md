@@ -216,8 +216,9 @@ picture and colour references before play. Language choice changes the subtitle'
 - [src/slide.rs](../../crates/clean/screens_zebes/src/slide.rs)
   - `PlanetAndStarsSlide` (`EXIT_Y`, module, `PLANET_ACCELERATION`, `STAR_ACCELERATION`, `rise`,
     `slide`)
-- [clean/types/src/zebes.rs](../../crates/clean/types/src/zebes.rs)
+- [src/state.rs](../../crates/clean/screens_zebes/src/state.rs)
   - `GunshipAppears` (`Brightness::brighter`, `FIRST_LEVEL`, `FULL_LEVEL`, `MosaicWidth::finer`,
     `WIDEST_BLOCK`)
-  - `PlanetAndStarsSlide` (`PlanetPictures::last_field`)
   - `PlanetHolds` (`HoldFrames::REFERENCE`, `REFERENCE_HOLD_FRAMES`)
+- [clean/types/src/zebes.rs](../../crates/clean/types/src/zebes.rs)
+  - `PlanetAndStarsSlide` (`PlanetPictures::last_field`)

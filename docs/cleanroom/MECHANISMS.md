@@ -163,12 +163,11 @@ mechanism and removes the copy.
 | `types::explosion` | screens-explosion | the engine | its light and fade wait repeat `types::brightness` |
 | `types::file_select` | screens-file-select | save-files, screens-options | its fade wait repeats the light's pace |
 | `types::flight` | screens-flight | the engine | its fade's count repeats the arrival's |
-| `types::haze` | world-haze | the engine | |
 | `types::intro` | screens-intro | the engine | its light and fade's count repeat `types::brightness` |
 | `types::intro_entry` | samus-intro-entry | the engine | |
 | `types::intro_rooms` | world-intro-rooms | the engine | |
 | `types::item_controls` | samus-intro-turns | the engine | |
-| `types::landing_load` | world-landing-load | screens-blackout | |
+| `types::landing_load` | world-landing-load | screens-blackout hands on `Destination` | |
 | `types::options` | screens-options | boss-ceres-ridley, save-files, screens-blackout | |
 | `types::passage_fade` | world-doors | boss-ceres-ridley | |
 | `types::pitch` | audio-transport | none yet | |
@@ -177,4 +176,4 @@ mechanism and removes the copy.
 | `types::shaft_entry` | world-shaft-entry | the engine | |
 | `types::title` (root) | screens-title | screens-file-select | its dim delay repeats the light's pace |
 | `types::weapons` | weapons-projectiles | samus-intro-turns | |
-| `types::zebes` | screens-zebes | screens-blackout, screens-departure | its light and fade wait repeat `types::brightness` |
+| `types::zebes` | screens-zebes | screens-blackout and screens-departure use `SubtitleChoice`; data supplies the scene content | |
