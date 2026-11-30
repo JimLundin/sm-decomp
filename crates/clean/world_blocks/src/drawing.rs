@@ -1,4 +1,4 @@
-use types::serde::{Deserialize, Serialize};
+use types::block_program::Direction;
 use types::{Cell, Look, Pair};
 
 const CELL_PIXELS: u16 = 16;
@@ -17,35 +17,11 @@ const CROSSING_ROW_TRANSFERS: u32 = 4;
 
 const COLUMN_TRANSFERS: u32 = 2;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
-pub enum Direction {
-    Across,
-    Down,
-}
-
-impl Direction {
-    #[must_use]
-    pub fn advance(self, first: Cell, by: usize) -> Option<Cell> {
-        let by = u16::try_from(by).ok()?;
-        Some(match self {
-            Self::Across => Pair {
-                x: first.x.checked_add(by)?,
-                y: first.y,
-            },
-            Self::Down => Pair {
-                x: first.x,
-                y: first.y.checked_add(by)?,
-            },
-        })
-    }
-
-    fn split(self, cell: Cell) -> (i32, i32) {
-        let (x, y) = (i32::from(cell.x), i32::from(cell.y));
-        match self {
-            Self::Across => (y, x),
-            Self::Down => (x, y),
-        }
+fn split(direction: Direction, cell: Cell) -> (i32, i32) {
+    let (x, y) = (i32::from(cell.x), i32::from(cell.y));
+    match direction {
+        Direction::Across => (y, x),
+        Direction::Down => (x, y),
     }
 }
 
@@ -97,7 +73,7 @@ impl View {
             Direction::Across => (self.rows(), self.row_window()),
             Direction::Down => (self.column_window(), self.rows()),
         };
-        let (fixed_at, first_at) = line.direction.split(line.first);
+        let (fixed_at, first_at) = split(line.direction, line.first);
         if !fixed.holds(fixed_at) {
             return None;
         }

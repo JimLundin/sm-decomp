@@ -1,8 +1,8 @@
+use types::block_program::SoundRequest;
 use types::room_cell::ReactingBody;
 use types::{Block, Cell};
 
 use crate::drawing::Line;
-use crate::reactions::SoundRequest;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Report {
