@@ -1,13 +1,13 @@
 #![cfg(test)]
 
-use core::num::Wrapping;
+use core::num;
 use std::collections::BTreeMap;
 
 use enum_map::Enum;
 use screens_flashback::{
-    Art, ContactLine, Drawing, Effects, HitThreshold, HurtColours, IntroRequest, ReturnDissolve,
-    RingKnockback, RoomPlay, Rules, ShakeHold, ShakeTravel, ShotCandidate, ShotId, ShotKind,
-    admit_start, beat, pictures,
+    Art, BurstSize, ContactLine, Drawing, Effects, FlashContents, FlashRow, HitThreshold,
+    IntroRequest, ReturnDissolve, RingKnockback, RoomPlay, Rules, ShakeHold, ShakeTravel,
+    ShotCandidate, ShotId, ShotKind, admit_start, beat, pictures,
 };
 use serde::Deserialize;
 use types::flashback::{
@@ -15,7 +15,7 @@ use types::flashback::{
     EncounterState, FlashBeats, HoldBeats, PairSchedule, PendingStart, PriorHits, Ring, RingPair,
     RingPath, RingStep, RoomBackgroundY, ShakeBeats,
 };
-use types::{Pair, Parity, Side};
+use types::{Colour, Pair, Parity, RowColours, Side};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -143,6 +143,16 @@ struct ExpectDoc {
 }
 
 type DrawDoc = (String, u16, u16, u8, u8);
+type BurstArtDoc = (String, String, u8);
+
+#[derive(Deserialize, Debug, PartialEq, Eq, Default)]
+#[serde(deny_unknown_fields)]
+struct FlashRowDoc {
+    sprite: Option<u8>,
+    source: Option<String>,
+    fill: Option<[u16; 3]>,
+    colours: Option<usize>,
+}
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -150,6 +160,8 @@ struct OutputDoc {
     draw: Option<Vec<DrawDoc>>,
     impact: Option<Maybe<u8>>,
     palette: Option<String>,
+    flash_row: Option<FlashRowDoc>,
+    burst_art: Option<Vec<BurstArtDoc>>,
     cue: Option<bool>,
     hide: Option<bool>,
     ring_hit: Option<Maybe<RingHitDoc>>,
@@ -275,8 +287,8 @@ fn state_of(doc: &StateDoc) -> EncounterState {
     for (name, ring) in doc.rings.iter().flatten() {
         state.rings[by_name(&RING_NAMES, name)] = Some(Ring {
             position: Pair {
-                x: Wrapping(ring.x),
-                y: Wrapping(ring.y),
+                x: num::Wrapping(ring.x),
+                y: num::Wrapping(ring.y),
             },
             clip: Animation {
                 step: RingStep::from_usize(ring.step),
@@ -288,8 +300,8 @@ fn state_of(doc: &StateDoc) -> EncounterState {
     for (name, burst) in doc.bursts.iter().flatten() {
         state.bursts[by_name(&BURST_NAMES, name)] = Some(Burst {
             at: Pair {
-                x: Wrapping(burst.x),
-                y: Wrapping(burst.y),
+                x: num::Wrapping(burst.x),
+                y: num::Wrapping(burst.y),
             },
             clip: Animation {
                 step: burst_step_of(burst.step),
@@ -374,7 +386,7 @@ fn draw_doc(drawing: Drawing) -> DrawDoc {
     let name = match drawing.art {
         Art::MotherBrain => "brain".to_owned(),
         Art::Ring(path) => name_of(&RING_NAMES, path),
-        Art::Burst(place) => name_of(&BURST_NAMES, place),
+        Art::Burst { place, .. } => name_of(&BURST_NAMES, place),
     };
     (
         name,
@@ -397,17 +409,62 @@ fn knockback_doc(knockback: RingKnockback) -> RingHitDoc {
     }
 }
 
+fn normal_palette() -> RowColours {
+    RowColours(std::array::from_fn(|index| {
+        let channel = u16::try_from(index).expect("row index fits in a channel");
+        Colour::from_channels([channel, 21, 3])
+    }))
+}
+
+fn flash_row_doc(write: FlashRow) -> FlashRowDoc {
+    let row = write.row_colours();
+    let mut doc = FlashRowDoc {
+        sprite: Some(write.sprite.0),
+        colours: Some(row.0.len()),
+        ..FlashRowDoc::default()
+    };
+    match write.colours {
+        FlashContents::Fill(colour) => {
+            assert!(row.0.iter().all(|&entry| entry == colour));
+            doc.fill = Some(colour.channels());
+        }
+        FlashContents::Normal(imported) => {
+            assert_eq!(imported, normal_palette());
+            assert_eq!(row, normal_palette());
+            doc.source = Some("normal".to_owned());
+        }
+    }
+    doc
+}
+
+fn burst_art_doc(drawing: Drawing) -> Option<BurstArtDoc> {
+    let Art::Burst { place, size } = drawing.art else {
+        return None;
+    };
+    let family = match size {
+        BurstSize::Small => "Small",
+        BurstSize::Large => "Large",
+    };
+    Some((
+        name_of(&BURST_NAMES, place),
+        family.to_owned(),
+        drawing.image.0,
+    ))
+}
+
 fn output_doc(effects: Option<Effects>, state: &EncounterState) -> OutputDoc {
-    let palette =
-        effects
-            .and_then(|effects| effects.palette)
-            .map_or("none", |colours| match colours {
-                HurtColours::White => "white",
-                HurtColours::Normal => "base",
-            });
+    let write = effects.and_then(|effects| effects.palette);
+    let palette = match write.map(|write| write.colours) {
+        None => "none",
+        Some(FlashContents::Fill(_)) => "white",
+        Some(FlashContents::Normal(_)) => "base",
+    };
     let intro = effects.and_then(|effects| effects.intro);
+    let drawings = pictures(state);
     OutputDoc {
-        draw: Some(pictures(state).into_iter().map(draw_doc).collect()),
+        burst_art: Some(drawings.iter().copied().filter_map(burst_art_doc).collect()),
+        draw: Some(drawings.into_iter().map(draw_doc).collect()),
+        flash_row: Some(write.map_or_else(FlashRowDoc::default, flash_row_doc)),
         impact: Some(maybe(
             effects.and_then(|effects| effects.missile_impact.map(|shot| shot.0)),
         )),
@@ -430,7 +487,7 @@ fn shot_of(doc: &ShotDoc) -> ShotCandidate {
     ShotCandidate {
         id: ShotId(doc.id),
         kind,
-        x: Wrapping(doc.x),
+        x: num::Wrapping(doc.x),
     }
 }
 
@@ -452,10 +509,17 @@ fn run_step(state: &mut EncounterState, rules: Rules, inputs: &InputsDoc) -> Opt
         ReturnDissolve::Continuing
     };
     let play = RoomPlay {
-        samus_x: Wrapping(inputs.samus_x.unwrap_or(155)),
+        samus_x: num::Wrapping(inputs.samus_x.unwrap_or(155)),
         shots: inputs.shots.iter().flatten().map(shot_of).collect(),
     };
-    Some(beat(state, rules, parity, dissolve, &play))
+    Some(beat(
+        state,
+        rules,
+        parity,
+        dissolve,
+        &play,
+        normal_palette(),
+    ))
 }
 
 fn compare<T: PartialEq + core::fmt::Debug>(
@@ -486,6 +550,16 @@ macro_rules! fields {
     };
 }
 
+fn expected_brain(expected: &StateDoc) -> Option<Maybe<BrainDoc>> {
+    let mut brain = expected.brain.clone();
+    if let Some(Maybe::Value(doc)) = &mut brain
+        && matches!(doc.phase.as_str(), "endures" | "shaking")
+    {
+        doc.progress.get_or_insert(0);
+    }
+    brain
+}
+
 fn check(vector: &Vector, failures: &mut Vec<String>) {
     assert!(
         ["recorded", "constructed"].contains(&vector.source.as_str()),
@@ -508,11 +582,18 @@ fn check(vector: &Vector, failures: &mut Vec<String>) {
     let id = vector.id.as_str();
     if let Some(expected) = &vector.expect.state {
         let actual = doc_of(&state);
-        fields!(failures, id, expected, actual; pending_start, brain, offset, pair, rings, bursts);
+        compare(
+            failures,
+            id,
+            "brain",
+            expected_brain(expected).as_ref(),
+            actual.brain.as_ref(),
+        );
+        fields!(failures, id, expected, actual; pending_start, offset, pair, rings, bursts);
     }
     if let Some(expected) = &vector.expect.output {
         let actual = output_doc(effects, &state);
-        fields!(failures, id, expected, actual; draw, impact, palette, cue, hide, ring_hit);
+        fields!(failures, id, expected, actual; draw, impact, palette, flash_row, burst_art, cue, hide, ring_hit);
     }
 }
 

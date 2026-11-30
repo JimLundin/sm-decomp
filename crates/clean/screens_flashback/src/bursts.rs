@@ -1,17 +1,23 @@
-use core::num::Wrapping;
+use core::num;
 
 use enum_map::EnumMap;
 use types::Pair;
 use types::flashback::{Animation, Burst, BurstPlace, BurstStep, EncounterState, HoldBeats};
 
+use crate::brain::BRAIN_ORIGIN;
 use crate::clip;
-use crate::pictures::BRAIN_ORIGIN;
 use crate::ranks;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum BurstSize {
+pub enum BurstSize {
     Small,
     Large,
+}
+
+impl BurstSize {
+    pub(crate) const fn at(place: BurstPlace) -> Self {
+        burst_start(place).size
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -122,7 +128,7 @@ fn burst_after(step: BurstStep, size: BurstSize) -> Animation<BurstStep> {
 pub fn pulse(bursts: &mut EnumMap<BurstPlace, Option<Burst>>) {
     for (place, slot) in bursts.iter_mut() {
         if let Some(burst) = slot {
-            let size = burst_start(place).size;
+            let size = BurstSize::at(place);
             burst.clip = clip::advanced(burst.clip, |step| burst_after(step, size));
         }
     }
@@ -134,8 +140,8 @@ pub fn reserve(state: &mut EncounterState) {
         let start = burst_start(place);
         *slot = Some(Burst {
             at: Pair {
-                x: BRAIN_ORIGIN.x + Wrapping(start.offset.x.cast_unsigned()),
-                y: BRAIN_ORIGIN.y + Wrapping(start.offset.y.cast_unsigned()),
+                x: BRAIN_ORIGIN.x + num::Wrapping(start.offset.x.cast_unsigned()),
+                y: BRAIN_ORIGIN.y + num::Wrapping(start.offset.y.cast_unsigned()),
             },
             clip: Animation {
                 step: BurstStep::Waiting,

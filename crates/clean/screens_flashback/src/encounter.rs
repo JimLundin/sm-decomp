@@ -1,12 +1,13 @@
 use enum_map::EnumMap;
-use types::Parity;
 use types::flashback::{
     BrainPhase, BurstPlace, EncounterState, PendingStart, PriorHits, RoomBackgroundY,
 };
+use types::{Parity, RowColours};
 
-use crate::brain::{self, HurtColours, IntroRequest, MissileImpact, Toll};
+use crate::brain::{self, IntroRequest, MissileImpact, Toll};
 use crate::bursts;
 use crate::contacts::{ReturnDissolve, RoomPlay, ShotId};
+use crate::palette::FlashRow;
 use crate::rings::{self, RingKnockback};
 use crate::rules::{Rules, ShakeTravel};
 
@@ -14,7 +15,7 @@ use crate::rules::{Rules, ShakeTravel};
 pub struct Effects {
     pub missile_impact: Option<ShotId>,
     pub ring_knockback: Option<RingKnockback>,
-    pub palette: Option<HurtColours>,
+    pub palette: Option<FlashRow>,
     pub intro: Option<IntroRequest>,
 }
 
@@ -29,10 +30,11 @@ pub fn beat(
     parity: Parity,
     dissolve: ReturnDissolve,
     play: &RoomPlay,
+    normal_palette: RowColours,
 ) -> Effects {
     match state.start {
         PendingStart::Pending => first_beat(state, rules, play),
-        PendingStart::Clear => later_beat(state, rules, parity, dissolve, play),
+        PendingStart::Clear => later_beat(state, rules, parity, dissolve, play, normal_palette),
     }
 }
 
@@ -57,9 +59,10 @@ fn later_beat(
     parity: Parity,
     dissolve: ReturnDissolve,
     play: &RoomPlay,
+    normal_palette: RowColours,
 ) -> Effects {
     let phase_at_start = state.brain.map(|brain| brain.phase);
-    let brain_beat = brain::step(&mut state.brain, rules, dissolve, play);
+    let brain_beat = brain::step(&mut state.brain, rules, dissolve, play, normal_palette);
     let shaking_at_start = matches!(phase_at_start, Some(BrainPhase::Shaking { .. }));
     let ring_knockback = rings::advance(state, shaking_at_start, play.samus_x);
     bursts::pulse(&mut state.bursts);

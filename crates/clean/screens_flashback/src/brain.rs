@@ -1,13 +1,21 @@
-use core::num::Wrapping;
+use core::num;
 
-use types::Parity;
 use types::flashback::{
     Animation, Brain, BrainPhase, BreathStep, FlashBeats, HoldBeats, PriorHits, ShakeBeats,
 };
+use types::{Colour, Pair, Parity, Px, RowColours};
 
 use crate::clip;
 use crate::contacts::{ReturnDissolve, RoomPlay, ShotCandidate, ShotId};
+use crate::palette::{BOSS_PALETTE, FlashContents, FlashRow};
 use crate::rules::Rules;
+
+pub const BRAIN_ORIGIN: Pair<Px> = Pair {
+    x: num::Wrapping(56),
+    y: num::Wrapping(111),
+};
+
+const WHITE: Colour = Colour::from_channels([31, 31, 31]);
 
 const BREATH_HOLD_BEATS: u16 = 16;
 const BREATH_HOLD: HoldBeats = HoldBeats::of::<BREATH_HOLD_BEATS>();
@@ -24,12 +32,6 @@ pub const AT_START: Brain = Brain {
     flash: FlashBeats::NONE,
     breath: BREATH_FROM_START,
 };
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HurtColours {
-    White,
-    Normal,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IntroRequest {
@@ -51,7 +53,7 @@ pub struct MissileImpact {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BrainBeat {
-    pub palette: Option<HurtColours>,
+    pub palette: Option<FlashRow>,
     pub impact: Option<MissileImpact>,
     pub intro: Option<IntroRequest>,
 }
@@ -69,13 +71,14 @@ pub fn step(
     rules: Rules,
     dissolve: ReturnDissolve,
     play: &RoomPlay,
+    normal_palette: RowColours,
 ) -> BrainBeat {
     let Some(brain) = slot else {
         return BrainBeat::QUIET;
     };
     match brain.phase {
         BrainPhase::Endures { hits } => {
-            let palette = flash(brain);
+            let palette = flash(brain, normal_palette);
             breathe(brain);
             BrainBeat {
                 palette,
@@ -84,7 +87,7 @@ pub fn step(
             }
         }
         BrainPhase::Shaking { elapsed } => BrainBeat {
-            palette: flash(brain),
+            palette: flash(brain, normal_palette),
             impact: None,
             intro: shake(brain, elapsed, rules),
         },
@@ -120,24 +123,23 @@ fn breathe(brain: &mut Brain) {
     });
 }
 
-const fn hurt_colours(count: Parity) -> HurtColours {
-    match count {
-        Parity::Even => HurtColours::White,
-        Parity::Odd => HurtColours::Normal,
-    }
-}
-
-fn flash(brain: &mut Brain) -> Option<HurtColours> {
+fn flash(brain: &mut Brain, normal_palette: RowColours) -> Option<FlashRow> {
     if brain.flash == FlashBeats::NONE {
         return None;
     }
-    let colours = hurt_colours(brain.flash.parity());
+    let colours = match brain.flash.parity() {
+        Parity::Even => FlashContents::Fill(WHITE),
+        Parity::Odd => FlashContents::Normal(normal_palette),
+    };
     brain.flash = brain.flash.spent();
-    Some(colours)
+    Some(FlashRow {
+        sprite: BOSS_PALETTE,
+        colours,
+    })
 }
 
 fn crosses(shot: ShotCandidate, rules: Rules) -> bool {
-    shot.x < Wrapping(u16::from(rules.contact.limit.0))
+    shot.x < num::Wrapping(u16::from(rules.contact.limit.0))
 }
 
 pub fn endure(
