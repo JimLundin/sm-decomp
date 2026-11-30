@@ -1,10 +1,8 @@
-use core::num::Wrapping;
+use types::{Area, BossKind, DoorId, Event, LocationId, StationId, WholeEnergy};
 
-use types::{Area, BossKind, DoorId, Event, LocationId, StationId};
-
-use crate::inventory::{Count, Pickup};
+use crate::inventory::Pickup;
 use crate::places::MapStatus;
-use crate::progress::Progress;
+use crate::progress::{Count, Progress};
 use crate::rules::Rules;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,21 +28,32 @@ pub enum Report {
     ItemsPlaced(Count),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Asked {
+    Nothing,
+    FillEnergy(WholeEnergy),
+}
+
 impl Progress {
-    pub fn apply(&mut self, rules: &Rules, reports: &[Report]) {
+    /// Records every report in order and returns the last refill requested of Health.
+    pub fn apply(&mut self, rules: &Rules, reports: &[Report]) -> Asked {
+        let mut asked = Asked::Nothing;
         for &report in reports {
-            self.record(rules, report);
+            if let Some(capacity) = self.record(rules, report) {
+                asked = Asked::FillEnergy(capacity);
+            }
         }
+        asked
     }
 
-    fn record(&mut self, rules: &Rules, report: Report) {
+    fn record(&mut self, rules: &Rules, report: Report) -> Option<WholeEnergy> {
         match report {
             Report::Happened(event) => self.events[event] = true,
-            Report::ZebetiteDestroyed => self.zebetites += Wrapping(1),
+            Report::ZebetiteDestroyed => self.zebetites = self.zebetites.destroyed_one(),
             Report::Defeated { boss, area } => self.defeated[area][boss] = true,
             Report::Taken { pickup, location } => {
-                self.inventory.take(pickup, &rules.switches_off);
                 self.emptied.remember(location);
+                return self.inventory.take(pickup, &rules.switches_off);
             }
             Report::DoorOpened(door) => self.opened.remember(door),
             Report::MapStation(area) => self.maps[area] = MapStatus::Downloaded,
@@ -60,5 +69,6 @@ impl Progress {
             }
             Report::ItemsPlaced(count) => self.items_placed += count,
         }
+        None
     }
 }
