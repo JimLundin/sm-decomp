@@ -1157,6 +1157,33 @@ after = """
 case = "played chain-any-0006-E0B5 0 3149"
 
 [[fault]]
+name = "intro-caret-show-holds-one-frame-longer"
+rule = "screens-intro/ScriptSteps"
+responsibility = "intro"
+file = "crates/game/src/production/played/intro.rs"
+before = '''        caret: enum_map! {
+            types::intro::CaretScript::Steady => scene.caret_steady.clone(),
+            types::intro::CaretScript::Blinking => scene.caret_blinking.clone(),
+        },'''
+after = '''        caret: {
+            let hold_longer = |mut script: types::intro::Script| {
+                for step in &mut script.0 {
+                    if let types::program::Step::Show { hold, .. } = step
+                        && let Some(longer) = types::program::Frames::new(hold.get().saturating_add(1))
+                    {
+                        *hold = longer;
+                    }
+                }
+                script
+            };
+            enum_map! {
+                types::intro::CaretScript::Steady => hold_longer(scene.caret_steady.clone()),
+                types::intro::CaretScript::Blinking => hold_longer(scene.caret_blinking.clone()),
+            }
+        },'''
+case = "intro/discovery-through-examination"
+
+[[fault]]
 name = "intro-delivery-starts-one-pixel-left"
 rule = "screens-intro/DeliveryBegins"
 responsibility = "intro"

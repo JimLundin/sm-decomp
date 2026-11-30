@@ -345,9 +345,9 @@ uses step -1 for before step 0 and a nonnegative step for on that step.
 
 A scene row's hold is checked at import (1 to 32,767 frames) and a repeat count is checked
 at import (1 to 65,535). The importer refuses nested repeat stretches and a reachable cycle
-that never holds. A loop that shows a picture on each pass is ordinary content. The
-production adapter carries the checked raw counts into `program::Frames` and
-`program::Times` until the importer supplies the program rows directly.
+that never holds. A loop that shows a picture on each pass is ordinary content. The importer
+writes `program::Frames` and `program::Times` directly into the program rows. The production
+adapter passes those rows to the intro.
 
 Keep the script identity, place, hold and repeat comparisons across that projection. Preserve
 the staged room turn's script place on interruption and compare its resumed result as before.

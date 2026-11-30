@@ -1618,7 +1618,7 @@ kind = "scoped"
 row = "any-intro-2219"
 start = { source = "cache-cut", frame = 1297 }
 end = { cut_inclusive = 3794 }
-rules = ["screens-intro/DiscoveryBegins", "screens-intro/DiscoveryReturns", "screens-intro/DeliveryBegins", "screens-intro/BabyCrossesThePicture", "screens-intro/PageFourBegins", "screens-intro/DiscoveryAndDeliveryPagesEnd", "screens-intro/ExaminationBegins"]
+rules = ["screens-intro/DiscoveryBegins", "screens-intro/DiscoveryReturns", "screens-intro/DeliveryBegins", "screens-intro/BabyCrossesThePicture", "screens-intro/PageFourBegins", "screens-intro/DiscoveryAndDeliveryPagesEnd", "screens-intro/ExaminationBegins", "screens-intro/ScriptSteps"]
 profile = "reference"
 responsibilities = ["intro"]
 content = "player-rom-import"
