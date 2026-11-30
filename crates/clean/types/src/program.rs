@@ -54,6 +54,9 @@ pub trait Row: Clone + Debug + Eq + Serialize + DeserializeOwned {}
 
 impl<T: Clone + Debug + Eq + Serialize + DeserializeOwned> Row for T {}
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NoRow {}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(bound = "")]
 pub enum Step<F: Family> {

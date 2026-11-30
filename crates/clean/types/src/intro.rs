@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::program::{At, Cursor, Frames, StepIndex};
 use crate::{Pair, Px};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,39 +90,51 @@ impl From<FadingColours> for Vec<FadingColour> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum StepAt {
-    Start,
-    Step(usize),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Progress {
-    pub step: StepAt,
-    pub hold: u16,
-    pub repeat_left: Option<u16>,
-}
-
-impl Progress {
-    pub const START: Self = Self {
-        step: StepAt::Start,
-        hold: 1,
-        repeat_left: None,
-    };
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScriptPlace<S> {
     pub script: S,
-    pub progress: Progress,
+    pub cursor: Cursor,
 }
 
 impl<S> ScriptPlace<S> {
     pub const fn start(script: S) -> Self {
         Self {
             script,
-            progress: Progress::START,
+            cursor: Cursor {
+                at: At::Before(StepIndex(0)),
+                hold: Frames::ONE,
+                counter: None,
+            },
         }
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PictureName(pub String);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Letter {
+    pub glyph: char,
+    pub at: TextPlace,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Shows {
+    Nothing,
+    Image(PictureName),
+    Text(Letter),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Signal {
+    PageFive,
+    PageFour,
+    WaitForDelivery,
+    WaitForExamination,
+    WaitForPress,
+    WaitForPressThenFight,
+    WaitForDiscovery,
+    CaretBlinks,
+    Finish,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, enum_map::Enum, Serialize, Deserialize)]

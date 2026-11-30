@@ -12,44 +12,45 @@ use serde::{Deserialize, Serialize};
 use types::intro::{
     Brightness, Caret, CaretScript, ClickTurn, FadeFrames, FadingColours, FightHide,
     FightVisibility, Glows, IntroStage, IntroState, PageScript, Pan, RoomTurnCheckpoint,
-    ScriptPlace, StageWait, StepAt, TextPlace,
+    ScriptPlace, StageWait, TextPlace,
 };
+use types::program::{At, Frames, Program, StepIndex};
 use types::{Colour, PALETTE_SLOTS, Pair, Palette};
 
 const DISSOLVE_FROM: u16 = 127;
 
 fn scene() -> IntroContent {
-    let mut pages = EnumMap::default();
-    pages[PageScript::Two] = vec![
+    let mut pages = EnumMap::from_fn(|_| Program(Vec::new()));
+    pages[PageScript::Two] = Program(vec![
         Step::Show {
             shows: Shows::Nothing,
-            hold: 1,
+            hold: Frames::ONE,
         },
         Step::Show {
             shows: Shows::Text(Letter {
                 glyph: 'A',
                 at: TextPlace { column: 2, row: 3 },
             }),
-            hold: 4,
+            hold: Frames::new(4).unwrap(),
         },
         Step::End,
-    ];
-    pages[PageScript::Three] = vec![Step::Show {
+    ]);
+    pages[PageScript::Three] = Program(vec![Step::Show {
         shows: Shows::Nothing,
-        hold: 1,
-    }];
-    let mut caret = EnumMap::default();
-    caret[CaretScript::Steady] = vec![
+        hold: Frames::ONE,
+    }]);
+    let mut caret = EnumMap::from_fn(|_| Program(Vec::new()));
+    caret[CaretScript::Steady] = Program(vec![
         Step::Show {
             shows: Shows::Nothing,
-            hold: 5,
+            hold: Frames::new(5).unwrap(),
         },
-        Step::Back(0),
-    ];
+        Step::Goto(StepIndex(0)),
+    ]);
     IntroContent {
         pages,
-        eyes: EnumMap::default(),
-        baby: EnumMap::default(),
+        eyes: EnumMap::from_fn(|_| Program(Vec::new())),
+        baby: EnumMap::from_fn(|_| Program(Vec::new())),
         caret,
         full: Palette([Colour::BLACK; PALETTE_SLOTS]),
         sets: EnumMap::from_fn(|_| DissolveSets {
@@ -150,8 +151,8 @@ fn a_cut_discovery_start_resumes_its_turn_once() {
     let (started, turn) = pressed_and_cut(&mut cut, &scene);
     assert_eq!(cut.stage, IntroStage::IntoDiscovery);
     assert_eq!(
-        cut.caret.map(|caret| caret.script.progress.step),
-        Some(StepAt::Start)
+        cut.caret.map(|caret| caret.script.cursor.at),
+        Some(At::Before(StepIndex(0)))
     );
     assert_eq!(
         discovery_requests(&started),
@@ -351,7 +352,7 @@ fn the_rooms_return_starts_page_two_on_the_next_finished_frame() {
     let report = frame.finish(FightReply::Fighting, DiscoveryReply::Playing);
     let page = state.page.expect("page 2 is placed");
     assert_eq!(page.script, PageScript::Two);
-    assert_eq!(page.progress.step, StepAt::Step(0));
+    assert_eq!(page.cursor.at, At::On(StepIndex(0)));
     assert_eq!(report.typed, None);
     assert_eq!(text_updates(&report), [TextTiles::Resumed]);
 

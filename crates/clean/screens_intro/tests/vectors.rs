@@ -15,9 +15,9 @@ use serde::{Deserialize, Serialize};
 use types::intro::{
     Baby, BabyScript, Blanking, Brightness, BrightnessLevel, Caret, CaretScript, ClickTurn,
     ColourSet, EyesScript, FadeFrames, FadingColours, FightVisibility, Glow, Glows, IntroStage,
-    IntroState, PageScript, Pan, Progress, RoomTurnCheckpoint, ScriptPlace, StageWait, StepAt,
-    TextPlace,
+    IntroState, PageScript, Pan, RoomTurnCheckpoint, ScriptPlace, StageWait, TextPlace,
 };
+use types::program::{At, Cursor, Frames, Program, StepIndex, Times};
 use types::{Colour, PALETTE_SLOTS, Pair, Palette};
 
 const HEX: u32 = 16;
@@ -287,19 +287,29 @@ fn index(key: &str) -> u8 {
     key.parse().expect("a colour index is 0 to 255")
 }
 
-fn step_at(step: i64) -> StepAt {
-    if step < 0 {
-        StepAt::Start
+fn step_at(step: i64) -> At {
+    if step == -1 {
+        At::Before(StepIndex(0))
     } else {
-        StepAt::Step(usize::try_from(step).unwrap())
+        At::On(StepIndex(
+            usize::try_from(step).expect("a nonnegative step"),
+        ))
     }
 }
 
-fn progress(placed: &Placed) -> Progress {
-    Progress {
-        step: step_at(placed.step.expect("a script's step")),
-        hold: placed.hold.expect("a script's hold"),
-        repeat_left: placed.count,
+fn frames(hold: u16) -> Frames {
+    Frames::new(hold).expect("a hold is positive")
+}
+
+fn repetitions(count: u16) -> Times {
+    Times::new(count).expect("a repeat count is positive")
+}
+
+fn cursor(placed: &Placed) -> Cursor {
+    Cursor {
+        at: step_at(placed.step.expect("a script's step")),
+        hold: frames(placed.hold.expect("a script's hold")),
+        counter: placed.count.map(repetitions),
     }
 }
 
@@ -349,16 +359,16 @@ fn build(part: &Part) -> IntroState {
             },
             script: ScriptPlace {
                 script: baby_script(baby.script.as_ref()),
-                progress: progress(baby),
+                cursor: cursor(baby),
             },
         }),
         page: part.page.as_ref().map(|page| ScriptPlace {
             script: page_script(page.script.as_ref()),
-            progress: progress(page),
+            cursor: cursor(page),
         }),
         eyes: part.eyes.as_ref().map(|eyes| ScriptPlace {
             script: eyes_script(eyes.script.as_ref()),
-            progress: progress(eyes),
+            cursor: cursor(eyes),
         }),
         caret: part.caret.as_ref().map(|caret| Caret {
             place: Pair {
@@ -367,7 +377,7 @@ fn build(part: &Part) -> IntroState {
             },
             script: ScriptPlace {
                 script: caret_script(caret.script.as_ref()),
-                progress: progress(caret),
+                cursor: cursor(caret),
             },
         }),
         glows: Glows::new(part.glows.iter().flatten().copied().map(glow).collect()).unwrap(),
@@ -414,21 +424,23 @@ fn shows(part: &StepPart) -> Shows {
 
 fn script_step(part: &StepPart) -> Step {
     if let Some(to) = part.back {
-        return Step::Back(to);
+        return Step::Goto(StepIndex(to));
     }
     if let Some(from) = part.repeat {
-        let times = part.times.expect("a repeat's times");
-        return Step::Repeat { from, times };
+        return Step::Repeat {
+            from: StepIndex(from),
+            times: repetitions(part.times.expect("a repeat's times")),
+        };
     }
     if let Some(name) = &part.signal {
-        return Step::Hand(signal(name));
+        return Step::Signal(signal(name));
     }
     if part.end == Some(true) {
         return Step::End;
     }
     Step::Show {
         shows: shows(part),
-        hold: part.hold.expect("a step's hold"),
+        hold: frames(part.hold.expect("a step's hold")),
     }
 }
 
@@ -447,7 +459,7 @@ fn sets(part: Option<&SetsOfDissolve>) -> DissolveSets {
 }
 
 fn add_script(content: &mut IntroContent, name: &str, steps: &[StepPart]) {
-    let script = steps.iter().map(script_step).collect();
+    let script = Program(steps.iter().map(script_step).collect());
     match named(name) {
         Named::Page(page) => content.pages[page] = script,
         Named::Eyes(eyes) => content.eyes[eyes] = script,
@@ -470,10 +482,10 @@ fn full(scene: &Scene) -> Palette {
 
 fn content(scene: Option<&Scene>) -> IntroContent {
     let mut content = IntroContent {
-        pages: EnumMap::default(),
-        eyes: EnumMap::default(),
-        baby: EnumMap::default(),
-        caret: EnumMap::default(),
+        pages: EnumMap::from_fn(|_| Program(Vec::new())),
+        eyes: EnumMap::from_fn(|_| Program(Vec::new())),
+        baby: EnumMap::from_fn(|_| Program(Vec::new())),
+        caret: EnumMap::from_fn(|_| Program(Vec::new())),
         full: ALL_BLACK,
         sets: EnumMap::from_fn(|_| no_sets()),
         text: Vec::new(),
@@ -536,14 +548,21 @@ impl Failures<'_> {
             .push(format!("{}: {what}: expected there, absent", self.id));
     }
 
-    fn script(&mut self, what: &str, expected: &Placed, actual: Progress) {
-        let step = expected.step.map(step_at);
-        self.check(&format!("{what} step"), step, actual.step);
-        self.check(&format!("{what} hold"), expected.hold, actual.hold);
+    fn script(&mut self, what: &str, expected: &Placed, actual: Cursor) {
+        self.check(
+            &format!("{what} step"),
+            expected.step.map(step_at),
+            actual.at,
+        );
+        self.check(
+            &format!("{what} hold"),
+            expected.hold.map(frames),
+            actual.hold,
+        );
         self.check(
             &format!("{what} count"),
-            Some(expected.count),
-            actual.repeat_left,
+            Some(expected.count.map(repetitions)),
+            actual.counter,
         );
     }
 }
@@ -556,7 +575,7 @@ fn check_scripts(failures: &mut Failures, after: &Part, state: &IntroState) {
                 failures.check("baby y", expected.y.map(Wrapping), baby.place.y);
                 let script = expected.script.as_ref().map(|name| baby_script(Some(name)));
                 failures.check("baby script", script, baby.script.script);
-                failures.script("baby", expected, baby.script.progress);
+                failures.script("baby", expected, baby.script.cursor);
             }
             None => failures.missing("baby"),
         }
@@ -566,7 +585,7 @@ fn check_scripts(failures: &mut Failures, after: &Part, state: &IntroState) {
             Some(page) => {
                 let script = expected.script.as_ref().map(|name| page_script(Some(name)));
                 failures.check("page script", script, page.script);
-                failures.script("page", expected, page.progress);
+                failures.script("page", expected, page.cursor);
             }
             None => failures.missing("page"),
         }
@@ -576,7 +595,7 @@ fn check_scripts(failures: &mut Failures, after: &Part, state: &IntroState) {
             Some(eyes) => {
                 let script = expected.script.as_ref().map(|name| eyes_script(Some(name)));
                 failures.check("eyes script", script, eyes.script);
-                failures.script("eyes", expected, eyes.progress);
+                failures.script("eyes", expected, eyes.cursor);
             }
             None => failures.missing("eyes"),
         }
@@ -598,7 +617,7 @@ fn check_caret(failures: &mut Failures, after: &Part, state: &IntroState) {
         .as_ref()
         .map(|name| caret_script(Some(name)));
     failures.check("caret script", script, caret.script.script);
-    failures.script("caret", expected, caret.script.progress);
+    failures.script("caret", expected, caret.script.cursor);
 }
 
 fn check_colours(failures: &mut Failures, after: &Part, state: &IntroState) {
@@ -945,6 +964,24 @@ fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<S
     let split_report = split.finish(frame.fight, frame.discovery);
     failures.check("two-part frame's state", Some(&state), &split_state);
     failures.check("two-part frame's report", Some(&report), &split_report);
+    let mut restored_state = build(before);
+    let (_, turn) = begin_frame(
+        &mut restored_state,
+        frame.pressed,
+        frame.track,
+        &scene,
+        rules,
+    )
+    .interrupt();
+    let (mut restored_state, turn) = load(&save(restored_state, &turn));
+    let _ = turn.resume(
+        &mut restored_state,
+        &scene,
+        rules,
+        frame.fight,
+        frame.discovery,
+    );
+    failures.check("restored frame's state", Some(&state), &restored_state);
     check_vector(&mut failures, vector, &state, &report);
     failures.found
 }
