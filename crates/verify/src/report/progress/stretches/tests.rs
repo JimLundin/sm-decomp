@@ -1,7 +1,7 @@
 use super::{Issue, STRETCHES, Stretch, stretches, table};
+use crate::replay::seeds::Seeds;
 use crate::report::progress::milestone::{Milestone, seed};
 use crate::report::progress::{Run, from_start, passing};
-use crate::report::seeds::Seeds;
 
 fn root() -> &'static std::path::Path {
     std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))

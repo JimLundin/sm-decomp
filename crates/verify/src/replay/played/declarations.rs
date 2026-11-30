@@ -1,3 +1,5 @@
+pub(crate) mod lock;
+
 use std::path::Path;
 
 use serde::Deserialize;

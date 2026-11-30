@@ -1,5 +1,4 @@
 mod progress;
-pub(crate) mod seeds;
 
 #[cfg(test)]
 mod tests;

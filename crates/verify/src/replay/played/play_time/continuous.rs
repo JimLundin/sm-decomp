@@ -61,7 +61,7 @@ fn bind_rows<'a>(
 ) -> BTreeMap<&'a str, (u64, u64)> {
     let root = sources.lock.ancestors().nth(3).unwrap();
     let mut rows = open_rows(sources, lock, BOOT).unwrap();
-    let mut seeds = crate::report::seeds::Seeds::new(root);
+    let mut seeds = crate::replay::seeds::Seeds::new(root);
     let mut bounds = BTreeMap::new();
     let mut previous_end: Option<u64> = None;
     for pinned in pinned_rows {

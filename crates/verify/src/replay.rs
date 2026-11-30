@@ -41,6 +41,7 @@ mod ridley_warning_art;
 mod ridley_warning_native;
 mod runner;
 mod save_files;
+pub(crate) mod seeds;
 mod sender_offer;
 mod shaft;
 mod shaft_entry;
