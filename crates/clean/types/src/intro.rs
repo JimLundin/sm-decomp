@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::program::{At, Cursor, Frames, StepIndex};
+use crate::program::{self, At, Cursor, Frames, NoRow, StepIndex};
 use crate::{Pair, Px};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -108,6 +108,18 @@ impl<S> ScriptPlace<S> {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IntroPictures {}
+
+impl program::Family for IntroPictures {
+    type Shows = Shows;
+    type Hold = Frames;
+    type Signal = Signal;
+    type Spawn = NoRow;
+    type Own = NoRow;
+}
+
+pub type Script = program::Program<IntroPictures>;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PictureName(pub String);
 

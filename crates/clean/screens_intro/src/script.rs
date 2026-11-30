@@ -1,18 +1,6 @@
-pub use types::intro::{Letter, PictureName, Shows, Signal};
+pub use types::intro::{IntroPictures, Letter, PictureName, Script, Shows, Signal};
 use types::program::{self, Cursor, Flow, Frames, NoRow};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum IntroPictures {}
-
-impl program::Family for IntroPictures {
-    type Shows = Shows;
-    type Hold = Frames;
-    type Signal = Signal;
-    type Spawn = NoRow;
-    type Own = NoRow;
-}
-
-pub type Script = program::Program<IntroPictures>;
 pub type Step = program::Step<IntroPictures>;
 
 struct PictureTurn;
