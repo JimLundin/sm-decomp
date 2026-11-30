@@ -31,9 +31,10 @@ pub const ZOOMER: SpeciesId = SpeciesId(8);
 /// The roach, in Construction Zone before the planet is awake.
 pub const ROACH: SpeciesId = SpeciesId(9);
 
-/// Every registered species with its name, in id order: the slice 0 species first, in the
-/// order the importer's species map gives them ids, so the two agree; then those the
-/// registered rooms' versions load.
+/// Registered species names in ID order.
+///
+/// Slice 0 follows the importer's species map. The remaining IDs cover species
+/// loaded by the registered rooms' versions.
 pub const SPECIES: [(SpeciesId, &str); 10] = [
     (MORPH_BALL_EYE, "Morph Ball Eye"),
     (ELEVATOR, "Elevator"),
