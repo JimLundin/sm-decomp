@@ -35,8 +35,7 @@ pub(super) fn play(
     {
         return Err(Fault::HudMap);
     }
-    let mut hud = state.clone();
-    let outputs = hud
+    let outputs = state
         .frame_of_play(
             input.rules,
             input.pictures,
@@ -73,6 +72,5 @@ pub(super) fn play(
     if !outputs.events.is_empty() {
         return Err(Fault::HudMap);
     }
-    *state = hud;
     Ok(())
 }

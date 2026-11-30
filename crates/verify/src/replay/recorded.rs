@@ -639,7 +639,13 @@ impl Actual {
                 Self::Connected { content, .. },
                 OwnedState::Systems { world, .. },
                 ProductionOutputs::Systems(outputs),
-            ) => super::connected::actual(world, &content.appearance, outputs.movement.as_ref()),
+            ) => {
+                let movement = outputs
+                    .movement
+                    .as_ref()
+                    .ok_or_else(|| data_failure(Some(cut), "connected movement output"))?;
+                super::connected::actual(world, &content.appearance, Some(movement))
+            }
             (
                 Self::Weapons,
                 OwnedState::WeaponsContact(state),
