@@ -1,5 +1,3 @@
-//! The flight's drawing selection and plane in the PPU register mirrors.
-
 use super::plane;
 use crate::state::video::{
     BgMode, Brightness, Layer, Layers, Mode7Select, Registers, TileBases, TilemapBase,

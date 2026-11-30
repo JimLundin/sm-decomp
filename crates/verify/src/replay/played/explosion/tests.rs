@@ -36,6 +36,9 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
         super::through_shaft(shaft, assets, &mut movie, prepared, 13_312..=15_196).unwrap(),
         (1885, Stop::End)
     );
+    let mut flight = open_rows(&sources, &lock, "chain-any-0011-DF45").unwrap();
+    let flight_seed = flight.record(1004).unwrap();
+    crate::replay::zebes::assert_checkpoint_holds_the_admitted_picture(&sources.rom, &flight_seed);
     let prefix = super::super::play(&sources, "any-power-on", 0, 13_311).unwrap();
     assert_eq!((prefix.held, prefix.stop), (13_311, Stop::End));
 }

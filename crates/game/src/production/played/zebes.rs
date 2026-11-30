@@ -140,7 +140,7 @@ impl State {
         .map_err(Fault::ColourEffect)
     }
 
-    pub(crate) fn advance(
+    pub(in crate::production) fn advance(
         &mut self,
         content: &Zebes,
         rules: Rules,

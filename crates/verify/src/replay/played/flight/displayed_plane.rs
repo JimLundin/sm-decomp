@@ -1,11 +1,7 @@
-//! The flight picture as the PPU holds it at a settled cut.
-
 use crate::replay::compare::Observation;
 use game::state::video::{Layer, Registers};
 use oracle_record::PpuRegisters;
 
-/// The oracle decides when this comparison applies. A missing mode or layer on the played
-/// side is itself a difference. Both sides are sampled after the NMI, including on lag cuts.
 pub(super) fn observe(
     expected: &mut Vec<Observation>,
     actual: &mut Vec<Observation>,

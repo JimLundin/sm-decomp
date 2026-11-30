@@ -1,5 +1,3 @@
-//! Step the Zebes scene when its frame of work finishes.
-
 use screens_zebes::{FrameAdvance, FrameReport, Rules, report};
 use types::zebes::{SubtitleChoice, ZebesScene, ZebesState};
 
@@ -22,7 +20,6 @@ pub fn step(
     subtitles: SubtitleChoice,
     cut: Cut,
 ) -> FrameReport {
-    // The admitted picture content and the saved scene state hold the last publication.
     let held = (!cut.finished()).then(|| report::publish(state, scene));
     let advance = held
         .as_ref()
