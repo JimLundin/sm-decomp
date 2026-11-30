@@ -14,7 +14,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use types::{Action, Colour, PALETTE_SLOTS, Palette, Palettes, Set};
 
-use super::{Library, VectorInputs, animation, behaviour, frame, initialized, named, read_file};
+use super::{Library, VectorInputs, animation, frame, initialized, named, read_file};
 
 /// The levels of each colour channel, 0 to 31: the invented fixtures' slot pattern.
 const LEVELS: u16 = 32;
@@ -33,12 +33,6 @@ pub struct ColourVectors {
 }
 
 impl ColourVectors {
-    pub(super) fn entries(&self) -> impl Iterator<Item = &str> {
-        self.history
-            .iter()
-            .flat_map(|history| history.entries.iter().map(String::as_str))
-    }
-
     /// An invented bank: slot `i` holds red at the fixture's level, green `i % 32` and blue
     /// `i / 32`, so every slot and every fixture differs.
     fn palette(&self, name: &str) -> Palette {
@@ -94,7 +88,9 @@ fn frame_inputs(pose_after: &str, items: &[String]) -> VectorInputs {
 struct History {
     id: String,
     source: String,
-    entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     pose_after: String,
     #[serde(default)]
     items: Vec<String>,
@@ -432,9 +428,6 @@ fn every_ordinary_palette_history() {
     let vectors = &file.ordinary_dry_colours;
     for history in &vectors.history {
         assert_ne!(history.source, "", "{}: expected a source", history.id);
-        for entry in &history.entries {
-            behaviour(entry);
-        }
         run_history(vectors, history, &library);
     }
     println!(

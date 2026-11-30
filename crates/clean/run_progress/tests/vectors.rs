@@ -1,15 +1,15 @@
-//! Runs every vector of `scenarios/vectors/run-progress.toml` through the model, and checks the
-//! catalogue against the vectors. The file is read with `toml` into the shape `support`
-//! declares, which refuses any key or name this test doesn't know.
+//! Runs every vector of `scenarios/vectors/run-progress.toml` through the model. The file is read
+//! with `toml` into the shape `support` declares, which refuses any key or name this test doesn't
+//! know.
 #![cfg(test)]
 
 mod support;
 
 use std::fmt::Debug;
 
-use run_progress::{Condition, EnteredRoom, Progress, RoomStates, Rules, Version, catalogue};
+use run_progress::{Condition, EnteredRoom, Progress, RoomStates, Rules, Version};
 use support::{Answers, Asks, Check, Named, State, Vector, VectorFile};
-use types::{Area, Checked, Entrance};
+use types::{Area, Entrance};
 
 /// The file's text, read into its shape.
 fn read(text: &str) -> Result<VectorFile, toml::de::Error> {
@@ -248,35 +248,5 @@ fn unknown_keys_and_names_fail_in_every_table() {
     ];
     for text in &unknown {
         assert!(read(text).is_err(), "an unknown key or name reads:\n{text}");
-    }
-}
-
-#[test]
-fn every_vector_names_catalogue_entries() {
-    let catalogue = catalogue();
-    for vector in vectors() {
-        for entry in &vector.entries {
-            assert!(
-                catalogue.iter().any(|(id, _)| format!("{id:?}") == *entry),
-                "{}: {entry} is no catalogue entry",
-                vector.id
-            );
-        }
-    }
-}
-
-#[test]
-fn every_entry_checked_by_vectors_has_one() {
-    let vectors = vectors();
-    let catalogue = catalogue();
-    for (id, _) in catalogue
-        .iter()
-        .filter(|(_, b)| b.checked == Checked::ByVectors)
-    {
-        let name = format!("{id:?}");
-        assert!(
-            vectors.iter().any(|v| v.entries.contains(&name)),
-            "{name} is checked by vectors, but no vector names it"
-        );
     }
 }

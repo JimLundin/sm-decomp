@@ -2,11 +2,8 @@
 
 #![cfg(test)]
 
-use game_sprite_budget::{
-    BehaviourId, Placement, Rules, TableSize, begin_frame, catalogue, draw, finish_frame,
-};
+use game_sprite_budget::{Placement, Rules, TableSize, begin_frame, draw, finish_frame};
 use serde::Deserialize;
-use types::Checked;
 use types::sprite_budget::{Draw, Pieces, SlotsUsed};
 
 #[derive(Deserialize)]
@@ -24,7 +21,9 @@ struct Vector {
         reason = "the source says where a vector came from; the run ignores it"
     )]
     source: String,
-    entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     rules: Option<RulesRow>,
     before: StateRow,
     steps: Vec<Step>,
@@ -192,39 +191,4 @@ fn every_vector_passes() {
         .filter_map(|vector| run(vector).err().map(|e| format!("{}: {e}", vector.id)))
         .collect();
     assert!(failures.is_empty(), "{failures:#?}");
-}
-
-fn id_name(id: BehaviourId) -> String {
-    format!("{id:?}")
-}
-
-#[test]
-fn every_vector_names_known_entries() {
-    let known: Vec<String> = catalogue().into_iter().map(|(id, _)| id_name(id)).collect();
-    for vector in vectors() {
-        for entry in &vector.entries {
-            assert!(
-                known.contains(entry),
-                "{}: unknown entry {entry}",
-                vector.id
-            );
-        }
-    }
-}
-
-#[test]
-fn every_entry_checked_by_vectors_has_one() {
-    let vectors = vectors();
-    for (id, behaviour) in catalogue() {
-        let named = vectors.iter().any(|v| v.entries.contains(&id_name(id)));
-        assert_eq!(behaviour.checked == Checked::ByVectors, named, "{id:?}");
-    }
-}
-
-#[test]
-fn the_catalogue_has_one_row_for_each_entry() {
-    for (id, behaviour) in catalogue() {
-        assert_eq!(behaviour.id, id);
-        assert!(!behaviour.summary.is_empty(), "{id:?}");
-    }
 }

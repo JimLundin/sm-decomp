@@ -3,8 +3,6 @@
 
 pub use types::{PlayFrames, PlayHours, PlayMinutes, PlaySeconds, PlayTime};
 
-use types::{Checked, Kind, Switch};
-
 /// Spec: `PlayTimeAdvance`. One ordinary opportunity already qualified by the caller.
 ///
 /// The gameplay scheduler supplies this input, not the clock or a hardware refresh.
@@ -61,35 +59,3 @@ impl Clock {
         self.time
     }
 }
-
-/// Identifies a rule in the game-time specification.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, enum_map::Enum)]
-pub enum BehaviourId {
-    /// Earn one frame on an ordinary opportunity, up to the maximum.
-    PlayTimeAdvance,
-}
-
-/// Metadata for one game-time rule.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Behaviour {
-    /// The rule's specification entry.
-    pub id: BehaviourId,
-    /// What the player sees.
-    pub summary: &'static str,
-    /// The kind of rule.
-    pub kind: Kind,
-    /// Whether and how the rule can be changed.
-    pub switch: Switch,
-    /// How the rule is checked.
-    pub checked: Checked,
-}
-
-/// The game-time catalogue. The ordinary increment is checked by the recorded oracle vector;
-/// carry and saturation have constructed vectors and are checked against the original only.
-pub const BEHAVIOURS: &[Behaviour] = &[Behaviour {
-    id: BehaviourId::PlayTimeAdvance,
-    summary: "one ordinary opportunity earns one frame on the clock, capped at the maximum.",
-    kind: Kind::Mechanic,
-    switch: Switch::Fixed,
-    checked: Checked::ByVectors,
-}];

@@ -14,13 +14,12 @@
 //! what a new file holds. Domains that act tell it what happened with `Report`s,
 //! which `Progress::apply` records a frame at a time, in order. A room picks the version it loads
 //! with `RoomStates::choose`. The values the rules read are a `Rules`, whose `reference()` is
-//! the original game's; `catalogue()` gives each spec entry's behaviour under its id.
+//! the original game's.
 #![expect(
     clippy::doc_markdown,
     reason = "spec entries such as EventsHappen are named plainly, as Spec: Name, not as Rust items"
 )]
 
-mod catalogue;
 mod inventory;
 mod percentage;
 mod places;
@@ -29,7 +28,6 @@ mod report;
 mod room_states;
 mod rules;
 
-pub use catalogue::{Behaviour, BehaviourId, catalogue};
 pub use inventory::{Count, Inventory, Pickup, ReserveMode, Supplies, Supply};
 pub use places::{MapStatus, Remembered};
 pub use progress::Progress;

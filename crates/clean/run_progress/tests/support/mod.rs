@@ -28,7 +28,9 @@ pub struct VectorFile {
 pub struct Vector {
     pub id: String,
     pub source: String,
-    pub entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     pub area: Named<Area>,
     #[serde(default)]
     rules: RulesRow,

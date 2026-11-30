@@ -34,7 +34,6 @@
 mod ahead;
 mod body;
 mod cannon;
-mod catalogue;
 mod clip;
 mod colours;
 mod dust;
@@ -61,7 +60,6 @@ pub use body::{
     ScreenPiece, StepPicture,
 };
 pub use cannon::{CannonDelay, ControlEligibility, ItemControlAnswer, ItemControls, SelectedItem};
-pub use catalogue::{Behaviour, BehaviourId, catalogue};
 pub use clip::{
     Branch, Clip, Control, Frames, Hold, Instruction, Pace, Paces, ShownFrames, Slowdown, Step,
 };

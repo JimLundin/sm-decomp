@@ -6,7 +6,6 @@ use std::collections::HashMap;
 use std::fmt::Debug;
 
 use enum_map::EnumMap;
-use samus_intro_entry::catalogue::CATALOGUE;
 use samus_intro_entry::{IntroEntryState, IntroInput, Rules, receive};
 use toml::{Table, Value};
 use types::intro_entry::{
@@ -14,7 +13,7 @@ use types::intro_entry::{
 };
 use types::options::Settings;
 use types::save_files::{Ammunition, Binding, Control, ControlBindings, SelectedWeapon, Supply};
-use types::{Checked, ControllerButton, Facing, Fixed, Parts, Position};
+use types::{ControllerButton, Facing, Fixed, Parts, Position};
 
 /// The top-level keys a vector may hold.
 const VECTOR_KEYS: [&str; 11] = [
@@ -405,32 +404,6 @@ fn every_vector_passes() {
         results.insert(id, state);
     }
     assert!(failures.is_empty(), "{failures:#?}");
-}
-
-#[test]
-fn every_behaviour_is_exercised_by_a_vector() {
-    let named: Vec<String> = vectors()
-        .iter()
-        .flat_map(|v| list(&v["entries"]).iter().map(|e| text(e).to_owned()))
-        .collect();
-    for behaviour in CATALOGUE.iter().filter(|b| b.checked == Checked::ByVectors) {
-        let id = format!("{:?}", behaviour.id);
-        assert!(named.contains(&id), "{id} has no vector");
-    }
-    for entry in &named {
-        assert!(
-            CATALOGUE.iter().any(|b| format!("{:?}", b.id) == *entry),
-            "{entry} has no catalogue entry"
-        );
-    }
-}
-
-#[test]
-fn the_catalogue_holds_each_entry_once() {
-    for behaviour in CATALOGUE {
-        let id = behaviour.id;
-        assert_eq!(CATALOGUE.iter().filter(|b| b.id == id).count(), 1, "{id:?}");
-    }
 }
 
 #[test]

@@ -8,8 +8,8 @@
 //! `fit` its pose fit, and `knockback` a hit's push. `run` is her horizontal motion and
 //! `vertical` her vertical motion, each a value with its own rules; `collide` what her moves
 //! meet, `jump_held` jump held through, and `chart` with `situation` and `rows` the pose chart;
-//! `created` a newly created Samus and the intro's stand, `refused` a frame the room refuses,
-//! `rules` the tuning parameters and `catalogue` the spec's entries.
+//! `created` a newly created Samus and the intro's stand, `refused` a frame the room refuses
+//! and `rules` the tuning parameters.
 //!
 //! A caller holds a `Samus`, every part of her state public (her `Run` with its `Dashing`,
 //! `Vertical`, pose, `Choices`, `Seat`, `JumpHeld` and `Knockback`), and steps her a `Frame` at a
@@ -155,7 +155,6 @@
 //! serde restoration, and the caller's pending aim and travels at the firing and publication
 //! boundaries.
 
-pub mod catalogue;
 mod change;
 mod chart;
 mod collide;
@@ -185,7 +184,6 @@ pub use types::{
 pub use travel::{TravelKind, TravelledDistances};
 pub use types::{Direction, DirectionalTravels, FiringDirection, TravelDistance};
 
-pub use catalogue::{Behaviour, BehaviourId, CATALOGUE};
 pub use chart::{Choice, Decider, Moment};
 pub use created::NewSamus;
 pub use getaway::{DeferredMotion, Getaway, Slowdown};

@@ -2,8 +2,6 @@
 //! The numeric rules for the game's shared random sequence. Callers decide when to draw and
 //! what to do with the resulting number.
 
-mod catalogue;
-pub use catalogue::{Behaviour, BehaviourId, CATALOGUE, Check, Kind, Switch};
 pub use types::{RandomNumber, RandomSequence};
 
 // Spec: AdvanceRandom. The digit base, multiplier, and two biases of a draw.

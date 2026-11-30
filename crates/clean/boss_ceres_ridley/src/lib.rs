@@ -132,7 +132,6 @@
 
 mod actors;
 mod baby;
-mod catalogue;
 mod colours_where;
 mod door;
 mod fade_steps;
@@ -183,7 +182,6 @@ pub use baby::{
     Baby, BabyColours, BabyCry, BabyFigure, BabyLook, BabyRoutine, BabyRun, FidgetFigure,
     GlowFigure,
 };
-pub use catalogue::{Behaviour, BehaviourId, catalogue};
 pub use colours_where::{PaletteBank, PaletteColours};
 pub use door::{BOX_RADIUS, CeresDoor, DoorKind, OpeningSound, Placement, Run};
 pub use fade_steps::FadeSteps;

@@ -9,8 +9,8 @@ use serde::Deserialize;
 use types::{Side, set_of};
 
 use super::{
-    Library, VectorContent, VectorInputs, action, asked, behaviour, figure, frame, hold, play,
-    read_file, slowdown, untouched,
+    Library, VectorContent, VectorInputs, action, asked, figure, frame, hold, play, read_file,
+    slowdown, untouched,
 };
 
 /// An invented clip: step 0 shown for `frames`, then back to it.
@@ -40,7 +40,9 @@ struct RecoilState {
 pub struct RecoilVector {
     id: String,
     source: String,
-    pub(super) entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    pub(super) _entries: Vec<String>,
     figure: String,
     figure_after: String,
     before: RecoilState,
@@ -109,9 +111,6 @@ impl WithPlayhead for AppearanceState {
 fn recoil_restart_vectors() {
     let (file, library) = read_file();
     for vector in &file.recoil_restart {
-        for entry in &vector.entries {
-            behaviour(entry);
-        }
         vector.run(&library);
     }
     println!("{} recoil vectors passed", file.recoil_restart.len());
@@ -151,7 +150,9 @@ struct Reach {
 pub struct ReachVector {
     id: String,
     source: String,
-    pub(super) entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    pub(super) _entries: Vec<String>,
     figure: String,
     before: Playing,
     reach: Option<Reach>,
@@ -170,9 +171,6 @@ pub struct ReachVector {
 fn elevator_reach_vectors() {
     let (file, library) = read_file();
     for vector in &file.elevator_reach {
-        for entry in &vector.entries {
-            behaviour(entry);
-        }
         let reach = vector.reach.as_ref().map(|reach| ElevatorReach {
             side: reach.side,
             clip: match reach.clip {
@@ -228,7 +226,9 @@ enum Placement {
 pub struct PlacementVector {
     id: String,
     source: String,
-    pub(super) entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    pub(super) _entries: Vec<String>,
     placement: Placement,
     placed: Option<String>,
     figure: String,
@@ -303,9 +303,6 @@ fn intro_placement_vectors() {
         "expected intro placements in the file"
     );
     for vector in &file.intro_placement {
-        for entry in &vector.entries {
-            behaviour(entry);
-        }
         vector.run(&library);
     }
     println!(
@@ -319,7 +316,9 @@ fn intro_placement_vectors() {
 pub struct DashVector {
     id: String,
     source: String,
-    pub(super) entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    pub(super) _entries: Vec<String>,
     dashing_after_moves: bool,
     began: bool,
     lost: bool,
@@ -334,9 +333,6 @@ pub struct DashVector {
 fn dash_from_moves_vectors() {
     let (file, _) = read_file();
     for vector in &file.dash_from_moves {
-        for entry in &vector.entries {
-            behaviour(entry);
-        }
         let report = DashReport {
             dashing_after_moves: vector.dashing_after_moves,
             began: vector.began,

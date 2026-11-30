@@ -1,7 +1,7 @@
 //! Runs every vector of `scenarios/vectors/boss-ceres-ridley.toml` through the model, the doors',
-//! the shaft's, Ridley's (his tail's and his flight's among them) and the steam's, and checks the catalogue
-//! against the vectors. Every table refuses a key it doesn't know, and every name must be one
-//! the spec gives.
+//! the shaft's, Ridley's (his tail's and his flight's among them) and the steam's, and checks that
+//! each labelled vector names a behaviour. Every table refuses a key it doesn't know, and every
+//! name must be one the spec gives.
 
 #![cfg(test)]
 
@@ -27,14 +27,14 @@ use boss_ceres_ridley::{
 };
 use boss_ceres_ridley::{
     AlternatingLook, Attack, Baby, BabyColours, BabyFigure, BabyLook, BabyRoutine, BeaconStep,
-    BehaviourId, BodyColours, Boss, Bound, CeresDoor, CeresRidley, CoastRuns, ColourSet, Cover,
-    DoorKind, DoorPalette, EyeColours, FadeSets, FadeSteps, FidgetFigure, Fight, Figure,
-    FigureLength, FigureLook, FigureSequence, FirstPuffWait, FlightPhase, GetawayContent,
-    GlowFigure, Her, HoverRuns, Inputs, Lights, LightsInputs, Pad, PadAndCover, PadAndCoverStep,
-    PadFigure, PadWait, Phase, Puff, PuffFigure, Quarter, ReadyWait, RidleyContent, RidleyLook,
-    RidleyPhase, RidleyRun, RidleyWait, RoarWait, Rules, Shake, ShakeLayers, ShakeMotion,
-    ShakeStart, ShownFigure, Stage, TailCurl, TimedRoarFigure, TimedTakeOffFigure, Vent,
-    VentFacing, VentPhase, Wait, WakeWait, catalogue, run_vents,
+    BodyColours, Boss, Bound, CeresDoor, CeresRidley, CoastRuns, ColourSet, Cover, DoorKind,
+    DoorPalette, EyeColours, FadeSets, FadeSteps, FidgetFigure, Fight, Figure, FigureLength,
+    FigureLook, FigureSequence, FirstPuffWait, FlightPhase, GetawayContent, GlowFigure, Her,
+    HoverRuns, Inputs, Lights, LightsInputs, Pad, PadAndCover, PadAndCoverStep, PadFigure, PadWait,
+    Phase, Puff, PuffFigure, Quarter, ReadyWait, RidleyContent, RidleyLook, RidleyPhase, RidleyRun,
+    RidleyWait, RoarWait, Rules, Shake, ShakeLayers, ShakeMotion, ShakeStart, ShownFigure, Stage,
+    TailCurl, TimedRoarFigure, TimedTakeOffFigure, Vent, VentFacing, VentPhase, Wait, WakeWait,
+    run_vents,
 };
 use boss_ceres_ridley::{
     FightColours, FightFacing, FightFlash, FightParts, FightPictureInputs, FightWings, FlashHalf,
@@ -52,7 +52,7 @@ use boss_ceres_ridley::{
 use enum_map::{Enum, enum_map};
 use serde::Deserialize;
 use types::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeRequest, QuakeSize};
-use types::{Checked, Colour, GameFrames, Hit, Pair, Parts, Picture, PushFrames, Px, Side};
+use types::{Colour, GameFrames, Hit, Pair, Parts, Picture, PushFrames, Px, Side};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -3205,14 +3205,6 @@ fn restored_fight_advances_the_saved_beat() {
     assert_eq!(run.parts.unwrap().wing.unwrap().beat, run.ridley.wings.beat);
 }
 
-fn entry(name: &str) -> BehaviourId {
-    catalogue()
-        .into_iter()
-        .map(|(id, _)| id)
-        .find(|id| format!("{id:?}") == name)
-        .unwrap_or_else(|| panic!("{name} is not an entry of the spec"))
-}
-
 #[test]
 fn every_vector_passes() {
     let file = vector_file();
@@ -3273,20 +3265,9 @@ fn escape_activation_does_not_republish_after_restore() {
 }
 
 #[test]
-fn every_entry_checked_by_vectors_has_one() {
-    let file = vector_file();
-    let exercised: Vec<_> = file
-        .labelled_entries()
-        .flat_map(|(id, entries)| {
-            assert!(!entries.is_empty(), "{id} names no behaviours");
-            entries.iter().map(|name| entry(name))
-        })
-        .collect();
-    for (id, behaviour) in catalogue() {
-        assert_eq!(behaviour.id, id);
-        let exercised = exercised.contains(&id);
-        let by_vectors = behaviour.checked == Checked::ByVectors;
-        assert_eq!(exercised, by_vectors, "{id:?}");
+fn every_labelled_vector_names_a_behaviour() {
+    for (id, entries) in vector_file().labelled_entries() {
+        assert!(!entries.is_empty(), "{id} names no behaviours");
     }
 }
 

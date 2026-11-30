@@ -11,9 +11,6 @@
 use serde::{Deserialize, Serialize};
 use types::WholeEnergy;
 
-mod catalogue;
-pub use catalogue::{Behaviour, BehaviourId, behaviour};
-
 /// Spec: `LowEnergyWarning`. The reference warning threshold's whole-energy count.
 const REFERENCE_THRESHOLD_COUNT: u16 = 30;
 /// Spec: `LowEnergyWarning`. Reference whole-energy warning threshold.

@@ -8,7 +8,6 @@
 //! The lend that creates her reports her [`Creation`], from which her motion, appearance,
 //! health and weapons each make their own State.
 
-pub mod catalogue;
 mod entry;
 mod lending;
 mod rules;

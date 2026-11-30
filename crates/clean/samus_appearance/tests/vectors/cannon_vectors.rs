@@ -9,8 +9,8 @@ use serde::Deserialize;
 use types::{Action, Set, set_of};
 
 use super::{
-    Library, UNTOUCHED_COLOURS, VectorContent, VectorFile, VectorInputs, animation, behaviour,
-    frame, initialized, kept, moving_content, play, read_file,
+    Library, UNTOUCHED_COLOURS, VectorContent, VectorFile, VectorInputs, animation, frame,
+    initialized, kept, moving_content, play, read_file,
 };
 
 #[derive(Deserialize)]
@@ -18,7 +18,9 @@ use super::{
 pub struct CannonHistory {
     id: String,
     source: String,
-    pub(super) entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    pub(super) _entries: Vec<String>,
     initial_delay: u8,
     steps: Vec<HistoryStep>,
 }
@@ -258,9 +260,6 @@ fn every_cannon_history() {
     let (file, library) = read_file();
     for history in &file.cannon_readiness {
         assert_ne!(history.source, "", "{}: expected a source", history.id);
-        for entry in &history.entries {
-            behaviour(entry);
-        }
         run_history(history, &file, &library);
     }
     println!(

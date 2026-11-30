@@ -9,7 +9,6 @@ description = "The samus-health model, built from its behaviour spec"
 [dependencies]
 serde = { workspace = true, features = ["derive"] }
 types = { path = "../types" }
-enum-map.workspace = true
 
 [dev-dependencies]
 toml.workspace = true
