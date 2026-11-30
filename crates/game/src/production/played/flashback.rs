@@ -2,8 +2,8 @@ use crate::intent::{SpriteDraw, on_screen};
 use data::assets::flashback::Scene;
 use screens_flashback::{Art, BurstSize};
 pub use screens_flashback::{
-    Effects, EncounterState, FlashRow, IntroRequest, ReturnDissolve, RingKnockback, RoomBackgroundY,
-    RoomPlay, Rules, ShotCandidate, ShotId, ShotKind,
+    Effects, EncounterState, FlashRow, IntroRequest, ReturnDissolve, RingKnockback,
+    RoomBackgroundY, RoomPlay, Rules, ShotCandidate, ShotId, ShotKind,
 };
 use types::{Pair, Palette, Parity, Px, ROW_COLOURS, RowColours};
 
