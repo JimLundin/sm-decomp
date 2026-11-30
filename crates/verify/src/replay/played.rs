@@ -486,9 +486,8 @@ impl<'a> Run<'a> {
             ceres_doors::seed_with_roster(&seed.wram, seeded.geometry.enemies(), pending.is_some())?
         };
         if owns_roster {
-            let geometry = movement::level_world(&seed.wram, &content.movement, Vec::new())?;
-            room.inputs.geometry = geometry.clone();
-            seeded.geometry = geometry;
+            seeded.geometry.set_enemies(Vec::new());
+            room.inputs.geometry = seeded.geometry.clone();
         }
         let mut room_video = played::room_video::RoomVideo::default();
         let station = station::seed(&seed.wram, ceres_doors, room.ceres)?;

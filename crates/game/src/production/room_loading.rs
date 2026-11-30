@@ -417,9 +417,8 @@ pub fn imported_exits(room: &world::Room) -> world_blocks::RoomContent {
         room.doors
             .iter()
             .zip(0_u16..=u16::MAX)
-            .map(|(door, key)| world_blocks::PlacedDoor {
+            .map(|(door, key)| world_blocks::DoorExit {
                 key: types::room_cell::DoorPlace(key),
-                footprint: Vec::new(),
                 exit: match door.exit {
                     Door::To(through) => {
                         world_blocks::DoorLeads::ToAnotherRoom(types::DoorwayId(through.0))
@@ -431,7 +430,7 @@ pub fn imported_exits(room: &world::Room) -> world_blocks::RoomContent {
 }
 
 pub fn content(
-    doors: impl IntoIterator<Item = world_blocks::PlacedDoor>,
+    doors: impl IntoIterator<Item = world_blocks::DoorExit>,
 ) -> world_blocks::RoomContent {
     world_blocks::RoomContent {
         reactions: std::collections::BTreeMap::new(),

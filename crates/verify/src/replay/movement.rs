@@ -538,9 +538,8 @@ pub(super) fn level_cells(
         .doors
         .iter()
         .zip(0_u16..=u16::MAX)
-        .map(|(door, place)| world_blocks::PlacedDoor {
+        .map(|(door, place)| world_blocks::DoorExit {
             key: types::room_cell::DoorPlace(place),
-            footprint: Vec::new(),
             exit: match door {
                 import::room::Door::ToRoom(_) => {
                     world_blocks::DoorLeads::ToAnotherRoom(types::DoorwayId(place))
