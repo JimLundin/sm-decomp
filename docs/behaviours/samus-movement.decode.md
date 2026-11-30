@@ -3382,7 +3382,7 @@ checks the duration as `PushFrames`.
 All three cuts keep the same precise position at X `009B.0000` and Y `0073.FFFF`.
 The rise of 5 px per frame first appears at 169. Compare side, hold, push and unchanged
 pose and position in `R-ring-push-contact`. The following turn is a live-room observation.
-`C-ring-push-next` uses an invented flat floor to check `PushStarts` and `PushTime`
+`C-ring-push-next` uses an invented step with a flat surface to check `PushStarts` and `PushTime`
 starting from the contact's State. The ring update emits no movement output.
 
 The scoped `flashback/zebes-encounter` replay checks the ring's rightward side and full hold.

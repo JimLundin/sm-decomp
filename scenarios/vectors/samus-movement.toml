@@ -8427,10 +8427,10 @@ after = { position = ["00FB.FFFF", "000B.FFFF"], speed_x = "+0000.0000" }
 id = "R-ring-push-contact"
 source = "recorded"
 entries = ["RingPush"]
-before = { position = ["009B.0000", "0073.FFFF"], knockback = { time = 0, side = "Left" } }
+before = { position = ["009B.0000", "0073.FFFF"], knockback = { time = 0, side = "Left", push = "None" } }
 pose = { body = "Upright", action = "Still", facing = "Left", radius = [5, 21] }
 grant = { side = "Right", time = 11 }
-after = { time = 11, side = "Right" }
+after = { time = 11, side = "Right", push = "None" }
 
 [[ring_push]]
 id = "C-ring-push-replaces"
@@ -8445,18 +8445,18 @@ after = { time = 7, side = "Left", push = "Up" }
 id = "C-ring-push-absent"
 source = "constructed"
 entries = ["RingPush"]
-before = { position = ["0020.0000", "0050.FFFF"], knockback = { time = 3, side = "Right" } }
+before = { position = ["0020.0000", "0050.FFFF"], knockback = { time = 3, side = "Right", push = "None" } }
 pose = { body = "Upright", action = "Still", facing = "Left", radius = [5, 21] }
 grant = {}
-after = { time = 3, side = "Right" }
+after = { time = 3, side = "Right", push = "None" }
 
 [[vector]]
 id = "C-ring-push-next"
 source = "constructed"
 entries = ["PushTime", "PushStarts"]
-world = { floor_top = 136 }
+world = { stepped = { block = [144, 128], quarters = ["..", "##"] } }
 cinematic_active = true
-before = { position = ["009B.0000", "0073.FFFF"], knockback = { time = 11, side = "Right" } }
+before = { position = ["009B.0000", "0073.FFFF"], knockback = { time = 11, side = "Right", push = "None" } }
 pose = { body = "Upright", action = "Still", facing = "Left", radius = [5, 21] }
 pad = []
 jump_pressed = false
