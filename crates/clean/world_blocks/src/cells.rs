@@ -1,8 +1,7 @@
+use types::block_program::{Becomes, PatternCell};
 use types::room_cell::{CellKind, ReactingBody, ReactingKind, RoomCell};
 use types::serde::{Deserialize, Serialize};
 use types::{Cell, Look, Pair, Picture};
-
-use crate::reactions::{Becomes, PatternCell};
 
 const MOST_CELLS: usize = 12_800;
 

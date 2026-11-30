@@ -2,13 +2,12 @@ use std::collections::BTreeMap;
 
 use core::num;
 
+use types::block_program::Reaction;
 use types::room_cell::{
     CellKind, DoorPlace, Mark, ReactionName, RoomCell, ShapeNumber, SlopeMark, TerrainGeometry,
 };
 use types::serde::{Deserialize, Serialize};
 use types::{DoorwayId, Flip, Slope, SlopeFaces, SlopeFactor};
-
-use crate::reactions::Reaction;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(crate = "types::serde")]
