@@ -94,10 +94,10 @@ landing.
    them, state held twice, an adapter working around an interface that can't say what the model
    needs, and code larger than an explicit form needs; code crammed to save lines is a finding
    too. Run `uv run --locked --project tools volume origin/main` on the landing branch and report
-   `crates/game`'s net change and the engine total's: a net gain the integration doesn't explain
-   is a finding for the integrator, and each piece of wiring a shared type or a model output
-   would remove is named. When the engine total grows, write the landing body's
-   `Engine growth:` line in the verdict: what the growth buys. Run `cargo checks clones
+   `crates/game`'s net change and the engine's: a net gain the integration doesn't explain is a
+   finding for the integrator, and each piece of wiring a shared type or a model output would
+   remove is named. When the engine grows, write the landing body's `Engine growth:` line in the
+   verdict: the feature or the readability gain those lines buy. Run `cargo checks clones
    origin/main` on the branch; each family it names is a finding for the change that adds it. The
    root decides whether a cut is worthwhile after your report; your verdict covers the behavioural,
    barrier and engineering requirements.

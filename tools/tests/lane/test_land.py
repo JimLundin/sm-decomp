@@ -36,8 +36,8 @@ ENVIRONMENT = FrozenOrderedDict({
     "GIT_CONFIG_NOSYSTEM": "1",
 })
 STALE_HEAD = "0" * 40
-SHRINKS = "engine total 40 of 60000 (59960 under), -2 since 0123456789\n"
-GROWS = "engine total 44 of 60000 (59956 under), +2 since 0123456789\n"
+SHRINKS = "engine change -2 since 0123456789\n"
+GROWS = "engine change +2 since 0123456789\n"
 
 
 class FakeGitHub:
@@ -359,7 +359,7 @@ def test_an_engine_that_grows_lands_only_with_a_growth_line(
         "grows", ("lane/a",), FakeGitHub(fixture.repo), Options(volume=GROWS)
     )
     assert code == 1, out
-    assert "engine total 44 of 60000" in out
+    assert "engine change +2 since 0123456789" in out
     assert "the engine grows by 2 code lines" in out
     assert "Engine growth: " in out
     assert git(fixture.origin, "for-each-ref") == before

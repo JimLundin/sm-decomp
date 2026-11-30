@@ -29,8 +29,8 @@ entry here becomes landed.
   [whole-engine design review](../cleanroom/PROCESS.md#whole-engine-design-review). Jim approves
   the proposal, and its entry is added here as planned in the same change.
 - **The landing measures it.** The clone check refuses a block the engine holds in more places
-  than `main` does, and the land tool asks for a reason when the engine grows
-  ([PROCESS](../cleanroom/PROCESS.md#a-round), step 11).
+  than `main` does. When the engine grows, the land tool asks for the feature or the readability
+  gain those lines buy ([PROCESS](../cleanroom/PROCESS.md#a-round), step 11).
 
 ## 2. The mechanisms
 

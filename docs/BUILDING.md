@@ -10,7 +10,7 @@ cargo build --release -p app             # the production application: target/re
 cargo build --profile verify -p tools     # the verifiers: target/verify/tools
 "$STANDARDS/rust/check.sh" step --checks=format,lint,test,workflows .  # the Rust units and every suite
 "$STANDARDS/python/check.sh" step tools                       # the tools' Python units
-uv run --locked --project tools volume [REV] # the code lines in the app binary, against the 60k ceiling
+uv run --locked --project tools volume [REV] # the code lines in the app binary, and their change
 ```
 
 ## The checks
