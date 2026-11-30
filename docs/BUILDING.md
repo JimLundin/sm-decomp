@@ -24,11 +24,11 @@ checks side by side.
 
 The repository root is a Rust project for the runner. It runs the format, lint and test units of
 each package, the tests with cargo-nextest at the standards' `NEXTEST` pin, and then the suites of
-[`checks.toml`](../checks.toml): the dependency rules (`cargo deny`), the crate, copy, literal,
-game-boundary, mechanism and clean-room checks, doc links, the README, the planted faults' manifest
-and the adjusted vectors, then at `step` the adjusted vectors' probes, the engine's size, replay,
-the content tests and the faults. `tools/` is a Python project of its own, held to the Python
-standard with its tests; only shell modules take entries in `tools/exceptions.toml`.
+[`checks.toml`](../checks.toml): the dependency rules (`cargo deny`), the crate, clone, copy,
+literal, game-boundary, mechanism and clean-room checks, doc links, the README, the planted faults'
+manifest and the adjusted vectors, then at `step` the adjusted vectors' probes, the engine's size,
+replay, the content tests and the faults. `tools/` is a Python project of its own, held to the
+Python standard with its tests; only shell modules take entries in `tools/exceptions.toml`.
 
 Each unit is a check over a scope, keyed on the files it reads, the standards and the tools, and
 each pass is a note on `refs/notes/checks` that the runner pushes to origin. A unit whose key has
