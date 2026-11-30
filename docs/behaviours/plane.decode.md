@@ -55,3 +55,7 @@ the game's encoder or the played verifier must fail the migrated path's indexed 
 - Ceres flight uses both `any-fly-to-ceres` receipts and the flight in `any-power-on`.
 - Explosion uses the `chain-any-0011-DF45` receipts for the explosion and following flight,
   including `explosion/dark-light-and-draws`.
+
+The constructed zoom vectors check the signed shifts from 0 by −1 and from 32,767 by +1.
+Checked entry and restore accept 32,767 and reject 32,768. The recorded cut comparison
+above exercises the transform at settled in-range zooms.

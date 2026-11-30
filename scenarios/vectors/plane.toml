@@ -132,3 +132,38 @@ entries = ["PlaneTransforms"]
 pose = [37, 0, -3, 131071]
 matrix = [0, 0, 0, 0]
 scroll = [-1, 1]
+
+# A zoom case gives its input in 256ths and its observed result.
+# Shift cases give a signed change. Checked entry and restore cases supply the same numeric
+# value to both paths. An accepted case gives the resulting value.
+
+[[zoom]]
+id = "C-zoom-min-minus-one"
+source = "constructed"
+entries = ["PlaneZoomStaysInRange"]
+input = 0
+shift = -1
+result = 0
+
+[[zoom]]
+id = "C-zoom-max-plus-one"
+source = "constructed"
+entries = ["PlaneZoomStaysInRange"]
+input = 32767
+shift = 1
+result = 32767
+
+[[zoom]]
+id = "C-zoom-restore-maximum"
+source = "constructed"
+entries = ["PlaneZoomStaysInRange"]
+input = 32767
+accepted = true
+result = 32767
+
+[[zoom]]
+id = "C-zoom-restore-out-of-range"
+source = "constructed"
+entries = ["PlaneZoomStaysInRange"]
+input = 32768
+accepted = false
