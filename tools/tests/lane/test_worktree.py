@@ -1,14 +1,17 @@
 import fcntl
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from queue import Queue
+from typing import BinaryIO
 lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 import pytest
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-from sm_tools.lane.core.worktree import GB, BuildUsage, Checkout
+from sm_tools.lane.core.worktree import ADD_LOCK, GB, BuildUsage, Checkout
 from sm_tools.lane.shell import worktree
 from sm_tools.lane.shell.worktree import run
 from sm_tools.shell.process import git_out
@@ -251,6 +254,39 @@ def test_add_refuses_a_lane_past_the_most_worktrees_with_a_build(
     assert f"worktree prune frees the builds of {landed}" in message
     assert not (fixture.tmp / "second").exists()
     assert not fixture.gh_calls, "a refused lane claimed its issue"
+
+
+def test_concurrent_adds_share_the_final_build_slot(fixture: Fixture) -> None:
+    (fixture.seed / "target/.seeded").touch()
+    fixture.monkeypatch.setenv("SM_LANE_MAX", "1")
+    arrived = Queue[None]()
+    start = Queue[None]()
+    flock = fcntl.flock
+
+    def race_for_slot(file: BinaryIO, flags: int) -> None:
+        if Path(file.name).name == ADD_LOCK:
+            arrived.put(None)
+            start.get(timeout=10)
+        flock(file, flags)
+
+    def add(lane: str) -> int:
+        repo = fixture.repo if lane == "first" else fixture.seed
+        return worktree.add(
+            lane, fixture.tmp / lane, "main", fixture.seed, repo
+        )
+
+    fixture.monkeypatch.setattr(fcntl, "flock", race_for_slot)
+    branches = ("first", "second")
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        results = workers.map(add, branches)
+        for _ in branches:
+            arrived.get(timeout=10)
+        for _ in branches:
+            start.put(None)
+        assert sorted(results) == [0, 3]
+    assert (
+        sum((fixture.tmp / lane / "target").is_dir() for lane in branches) == 1
+    )
 
 
 def test_add_refuses_even_if_a_prune_candidate_cannot_be_inspected(

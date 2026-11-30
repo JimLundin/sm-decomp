@@ -83,6 +83,7 @@ MINUTE = 60
 GH_SECONDS = 120
 ISSUES_FILE = "sm-issues"
 GATE_PID = "gate.pid"
+ADD_LOCK = "sm-worktree-add.lock"
 BOARD_OWNER = "JimLundin"
 BOARD_NUMBER = "1"
 BOARD_ID = "PVT_kwHOBXamYs4BtuOi"
