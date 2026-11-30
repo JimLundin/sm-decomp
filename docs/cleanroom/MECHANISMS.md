@@ -1,0 +1,95 @@
+# The mechanisms the models share
+
+The models of this engine share a few mechanisms: one shape each, in `crates/clean/types`, that
+every domain fills with its own rows. A screen's fade is rows of the screen's light, a colour
+cycle is rows of the colour effects, and a frame's draws go through the sprite budget. This list
+names each one, what it holds and how a spec states its rows. Every implementer's export carries
+it, and `cargo checks mechanisms` holds it to the modules of `types`.
+
+## Building with a mechanism
+
+1. **The spec states rows of a mechanism.** Its header or an entry names the mechanism, and the
+   entry gives the rows: a fade's pace and its levels, a colour effect's samples. Your model
+   passes those rows to the mechanism and keeps only what the mechanism doesn't hold.
+2. **Your model needs a shape that a mechanism below has.** A level that a fade steps, a count
+   that restarts at a pace, colours stepped through timed samples, an ordered list of draws: use
+   the mechanism. Where it can't say what the spec needs, use it as far as it goes, and name the
+   missing part in your report under Shape, with the spec entry that needs it.
+3. **Two models need one shape that no mechanism holds.** Write it once, as a new module of
+   `types` named by what it holds, and name it in your report. The root lists it here when your
+   work is imported, and the next domain builds with it.
+
+A domain's own State belongs in its own crate. The domain modules at the end of this list hold
+one domain's State or content that another domain reads today; they shrink as their domains move
+them home, and none is added.
+
+## Shared mechanisms
+
+| Mechanism | What it holds | How a spec states its rows | Specs that use it |
+| --- | --- | --- | --- |
+| `types::brightness` | the screen's light: its level, 0 to 15, and whether the screen is blanked | a fade: the level it starts from, the level it ends at, its pace | screens-arrival, screens-flight, world-landing-load |
+| `types::colour_effects` | runs of colours stepped through timed samples, and the places that hold the running ones | a colour effect: its colours, each sample's hold, what happens at its end | screens-departure, screens-explosion, screens-zebes, world-palette-effects |
+| `types::palette` (root) | `Colour`, `Palette`, `RowColours`: a colour, a palette of colours, a row of a palette | the colours as values; a change of colour is a colour effect | boss-ceres-ridley, interface-hud, samus-appearance, screens-arrival, screens-blackout, screens-departure, screens-flight, screens-intro, world-doors, world-haze, world-landing-load, world-palette-effects |
+| `types::room_cell` | the room's cell: its kind, its mark and its look, as the room gives them | what a kind or a mark does, as each domain's own rule | world-blocks |
+| `types::sprite_budget` | the draws a frame hands the sprite budget, in the order the frame makes them, and the slots used so far | the draws a domain makes each frame, in its order | boss-ceres-ridley, game-sprite-budget, interface-hud, samus-appearance, screens-explosion, screens-flight |
+| `types::quake` | a room's quake: its phase, length, size, reach and direction, and the requests that start and stop one | a quake request: its size, reach, direction and length | boss-ceres-ridley, world-quake |
+| `types::random` (root) | `RandomNumber`, `RandomSequence`: the current random number and the sequence that draws the next | the draws a domain takes in a frame | game-random |
+| `types::play_time` (root) | `PlayTime`: hours, minutes, seconds and frames of play | when the clock runs | game-time, save-files |
+| `types::whole_energy` (root) | `WholeEnergy`: whole units of her energy, a hit's worth, a capacity | an amount of energy | samus-appearance, samus-health, screens-departure |
+| `types::button` (root) | the pad's buttons, each a set of one, joined by their bits | the buttons an action reads | samus-movement, screens-file-select, screens-intro, screens-options, screens-title |
+
+The crate root holds the shapes below as well. They have no module of their own, so the check
+doesn't read them, but a model builds with them in the same way.
+
+| Shape | What it holds |
+| --- | --- |
+| `Fixed`, `Px`, `Pair` | a position or a speed in pixels and subpixels, and a pair of them |
+| `GridCell`, `Span`, `Touch`, the `World` trait | moving against the room's grid one axis at a time, and what she meets there |
+| `Pose` and its parts | what Samus is doing: her body, action, aim, legs and facing |
+| `ControllerButton`, `Buttons` | the pad as named buttons, and a set of them |
+| `FrameEnd` | the frames of work that finished since the last frame end, with the buttons pressed as each began |
+| `GameFrames` | the game clock's wrapping count of finished frames |
+| `SoundRequest`, `SoundIdentity`, `QueueAllowance` | a sound a frame asks for, and how many the queue takes |
+| `Hit`, `PushFrames` | a hit she takes, and the frames it pushes her |
+| `Picture`, `Flip`, `Look` | a piece of art, its flip, and the art and colours that make a look |
+| `Set`, `set_of`, `Members`, `by_member` | a set of an enum's members, and a table keyed by an enum built from rows that each name their member |
+| `Kind`, `Switch`, `Checked` | the catalogue's kinds, switches and checks |
+
+## Domain modules
+
+These hold one domain's State or content in `types` because another domain reads it. Where one
+repeats a mechanism, the last column names it; the next round of that domain builds with the
+mechanism and removes the copy.
+
+| Module | Its domain | Read by | Repeats |
+| --- | --- | --- | --- |
+| `types::arrival` | screens-arrival | the engine | its fade's count repeats the flight's and the intro's |
+| `types::audio` | audio-transport | the engine | |
+| `types::ceres_blackout` | screens-blackout | screens-departure | its light repeats `types::brightness` |
+| `types::ceres_fight` | boss-ceres-ridley | the engine | |
+| `types::ceres_getaway` | boss-ceres-ridley | the engine | |
+| `types::ceres_progress` | boss-ceres-ridley | run-progress, the engine | |
+| `types::ceres_shaft` | boss-ceres-ridley | world-shaft-entry, the engine | |
+| `types::ceres_warning` | boss-ceres-ridley | the engine | |
+| `types::departure` | screens-departure | the engine | |
+| `types::discovery` | screens-discovery | the engine | |
+| `types::explosion` | screens-explosion | the engine | its light and fade wait repeat `types::brightness` |
+| `types::file_select` | screens-file-select | save-files, screens-options | its fade wait repeats the light's pace |
+| `types::flashback` | screens-flashback | the engine | |
+| `types::flight` | screens-flight | the engine | its fade's count repeats the arrival's |
+| `types::haze` | world-haze | the engine | |
+| `types::intro` | screens-intro | the engine | its light and fade's count repeat `types::brightness` |
+| `types::intro_entry` | samus-intro-entry | the engine | |
+| `types::intro_rooms` | world-intro-rooms | the engine | |
+| `types::item_controls` | samus-intro-turns | the engine | |
+| `types::landing_load` | world-landing-load | screens-blackout | |
+| `types::options` | screens-options | boss-ceres-ridley, save-files, screens-blackout | |
+| `types::passage_fade` | world-doors | boss-ceres-ridley | |
+| `types::pitch` | audio-transport | none yet | |
+| `types::playback` | screens-playback | samus-intro-turns | |
+| `types::power_on` | screens-boot | screens-file-select, screens-options, screens-title | its light repeats `types::brightness` |
+| `types::save_files` | save-files | samus-intro-entry, world-intro-rooms | |
+| `types::shaft_entry` | world-shaft-entry | the engine | |
+| `types::title` (root) | screens-title | screens-file-select | its dim delay repeats the light's pace |
+| `types::weapons` | weapons-projectiles | samus-intro-turns | |
+| `types::zebes` | screens-zebes | screens-blackout, screens-departure | its light and fade wait repeat `types::brightness` |

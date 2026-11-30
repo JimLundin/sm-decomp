@@ -47,6 +47,10 @@ pub fn lane_name(domain: &str, role: Role) -> String {
     }
 }
 
+/// The mechanisms the models share, which every implementer builds with. `cargo checks
+/// mechanisms` holds it to the modules of `types`, and the export refuses a commit without it.
+pub const MECHANISMS: &str = "docs/cleanroom/MECHANISMS.md";
+
 pub fn entries(domain: &str, role: Role) -> Vec<String> {
     let mut entries = vec![
         "crates/clean/types".to_owned(),
@@ -61,6 +65,7 @@ pub fn entries(domain: &str, role: Role) -> Vec<String> {
         Role::Implementer => vec![
             format!("docs/behaviours/{domain}.md"),
             "docs/cleanroom/DESIGN.md".to_owned(),
+            MECHANISMS.to_owned(),
             ".agents/skills/implementer/SKILL.md".to_owned(),
         ],
         Role::Reviewer => vec![".agents/skills/blind-reviewer/SKILL.md".to_owned()],
@@ -396,6 +401,11 @@ This repository is everything you may read. Build the {domain} model from
 `docs/cleanroom/DESIGN.md` and `.agents/skills/implementer/SKILL.md`. Use nothing you remember
 about how the original game is programmed (its code, memory layout, disassemblies or annotated
 listings); if you recognise something from such a source, report it.
+
+- Build with the mechanisms the models share, which `docs/cleanroom/MECHANISMS.md` lists with
+  their modules in `crates/clean/types`. Where the spec states rows of one, your model passes
+  those rows to it. Where your model needs a shape that one of them has, it uses that one, and
+  your report names what it couldn't say.
 
 - Write the model in `crates/clean/{model}` and the types it shares in `crates/clean/types`.
   They depend on each other, std and the registry crates their manifests name. The manifests

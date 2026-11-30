@@ -82,6 +82,9 @@ The baseline only shrinks. Production behaviour comes from a clean round through
 added to `game` outside its platform (the content loader, the loop runner, the encoders and the
 outputs) and a decision added to a module outside it, against
 [its baseline](tools/src/bin/checks/game_boundary.toml), which only shrinks.
+[`cargo checks mechanisms BASE`](tools/src/bin/checks/mechanisms.rs) holds
+[the shared-mechanism list](../docs/cleanroom/MECHANISMS.md), which every implementer's export
+carries, to the modules of `types`; its domain modules only shrink.
 
 Cargo checks registry downloads against the checksums in `Cargo.lock`.
 [`deny.toml`](../deny.toml) lists the versions permitted to run a build script.
