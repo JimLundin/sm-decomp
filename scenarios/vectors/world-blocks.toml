@@ -23,6 +23,10 @@
 #   refuses a mark that names no reaction). The set covers every family, step, pattern cell,
 #   first wait of 1, 2 and 3, a whole look and none, growing back by a step, by a show and not at
 #   all, and a bomb block's broken script with a leading sound and without one.
+#   An optional look_overrides list names a script, show step, line, cell and replacement look.
+#   Steps, lines and cells are numbered from zero. A slot without an override keeps its look.
+#   An override for a missing slot or a duplicate slot is refused. The reaction keeps its
+#   writes and holds.
 # - Each [[vector]] is one frame: id; source ("constructed"); entries (the spec's behaviours it
 #   exercises); rules (optional, below); before; frame; after. A comment gives its case.
 # - rules (optional): the rows of the reference rules this vector overrides (spec §2, "The rules'
@@ -191,6 +195,24 @@ revealed = [
 family = "PowerBomb"
 look = "370"
 first_wait = 2
+broken = [
+  { sound = "Crack", queue_limit = 2 },
+  { show = [[0, 0, "Air", "371"], [0, 1, "Air", "371:y"]], frames = 2 },
+  { end = true },
+]
+revealed = [
+  { show = [[0, 0, "ShotBlock", "370"], [0, 1, "StandInDown", "370:y"]], frames = 1 },
+  { end = true },
+]
+
+[reaction.power-bomb-with-looks]
+family = "PowerBomb"
+look = "370"
+first_wait = 2
+look_overrides = [
+  { script = "broken", step = 1, line = 0, cell = 0, look = "381:x" },
+  { script = "broken", step = 1, line = 1, cell = 0, look = "382:xy" },
+]
 broken = [
   { sound = "Crack", queue_limit = 2 },
   { show = [[0, 0, "Air", "371"], [0, 1, "Air", "371:y"]], frames = 2 },
@@ -609,6 +631,30 @@ cells = [
 ]
 places = [
   { place = 39, reaction = "power-bomb", script = "broken", cell = [4, 7], next = 2, wait = 2 },
+]
+written = [[4, 7], [4, 8]]
+sounds = [{ sound = "Crack", queue_limit = 2 }]
+
+[[vector]]
+# the same power bomb show uses replacement looks for its two existing cells
+id = "C-pattern-replaced-looks"
+source = "constructed"
+entries = ["PatternCells", "Sounds"]
+[vector.before]
+cells = [
+  { at = [4, 7], kind = "Solid", look = "370", reaction = "power-bomb-with-looks" },
+  { at = [4, 8], kind = "StandInDown", look = "370:y", reach = -1 },
+]
+places = [
+  { place = 39, reaction = "power-bomb-with-looks", script = "broken", cell = [4, 7], next = 0, wait = 1 },
+]
+[vector.after]
+cells = [
+  { at = [4, 7], kind = "Air", look = "381:x", reaction = "power-bomb-with-looks" },
+  { at = [4, 8], kind = "Air", look = "382:xy", reach = -1 },
+]
+places = [
+  { place = 39, reaction = "power-bomb-with-looks", script = "broken", cell = [4, 7], next = 2, wait = 2 },
 ]
 written = [[4, 7], [4, 8]]
 sounds = [{ sound = "Crack", queue_limit = 2 }]
