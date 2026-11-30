@@ -22,8 +22,9 @@ Load each reference when its condition applies, before changing that responsibil
 
 - **Rust:** [Rust style](docs/architecture/PRINCIPLES.md#rust-style) and Coding principles;
   clean-model coding or review also uses [DESIGN](docs/cleanroom/DESIGN.md).
-- **Behaviour or interfaces:** MODEL's layers, catalogue and planning sections, the affected
-  [behaviour specs](docs/behaviours/), and neighbouring contracts. Observers use MODEL's spec template.
+- **Behaviour or interfaces:** MODEL's layers, behaviour catalogue and planning sections, the
+  affected [behaviour specs](docs/behaviours/), and neighbouring contracts. Observers use MODEL's
+  spec template.
 - **Engine architecture:** [ARCHITECTURE](docs/architecture/ARCHITECTURE.md)'s affected decision
   and its cited [PRINCIPLES](docs/architecture/PRINCIPLES.md); [crates](crates/README.md) for ownership.
 - **Capture, records, locks, bundles or oracle execution:** [ORACLE](docs/ORACLE.md), including pitfalls.

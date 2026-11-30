@@ -302,18 +302,12 @@ unsupported dependency and a spec gap. Code moved from `verify` or `import` into
 
 ## 3. Behaviours are named, catalogued and switchable
 
-Each domain's clean model holds its catalogue (`crates/clean/<crate>/src/catalogue.rs`),
-one entry per spec entry, over the shared kinds in `types`. Each entry has:
-
-```rust
-pub struct Behaviour {
-    pub id: BehaviourId,          // enum variant, e.g. BehaviourId::WordwiseTopSpeed
-    pub summary: &'static str,    // what the player sees
-    pub kind: Kind,               // Mechanic | Quirk | Timing (lag, loading) | Output | Encoding
-    pub switch: Switch,           // Fixed | Toggle | Parameter
-    pub checked: Checked,         // ByVectors | OriginalOnly
-}
-```
+Each domain's catalogue is its spec, `docs/behaviours/<domain>.md`: one entry per behaviour, in
+the form of §5's spec template. Each entry has an id, a summary of what the player sees,
+one or more kinds (mechanic, quirk, timing for lag and loading, output, encoding), a switch
+(none, toggle or parameter) and how it is checked (by vectors, or on the original only). The clean
+model holds no copy of the entries. Its test target `tests/spec.rs` reads them with
+`vector_file::spec`, the one reader of the schema.
 
 The catalogue carries no source. Where each behaviour comes from in the original is recorded only in
 the observer's `docs/behaviours/<domain>.decode.md`, which implementers never see.
@@ -325,8 +319,8 @@ the observer's `docs/behaviours/<domain>.decode.md`, which implementers never se
 - **Timing** covers slowdown and loading time.
 - **Output** covers what a step reports beyond its quantities, for its caller to act on (the
   cells she touched, where the camera follows her from). **Encoding** covers the encoder's
-  byte layout. An overflow or a drop, such as a sprite past the table's end, is a Quirk in the
-  catalogue of the model that owns it.
+  byte layout. An overflow or a drop, such as a sprite past the table's end, is a quirk in the
+  spec of the domain that owns it.
 
 **Switches are Fixed unless there is a named use.** Every Toggle is a second code path that
 needs its own tests. Other entries stay Fixed until a consumer asks for them: a Map Rando
@@ -343,10 +337,11 @@ and those are what the oracle checks. A different value is an adjusted game. The
 the same way; it just isn't compared.
 
 A behaviour's code reads its parameter from `Rules` and its vanilla data from the `data` tables,
-never from a constant buried in a routine. **The catalogue must have teeth:** a test checks that
-every `BehaviourId` is exercised by at least one vector or recorded frame. Adding a behaviour
-means adding a catalogue entry, a rule value and its model code (a table row, a variant, an
-encoder rule).
+never from a constant buried in a routine. **The catalogue must have teeth:** each clean crate's
+`tests/spec.rs` calls `vector_file::spec::check`, which fails when an entry checked by vectors has
+no vector that cites it, or a vector cites a name the spec lacks. Adding a behaviour means adding
+a spec entry, its vectors, a rule value and its model code (a table row, a variant, an encoder
+rule).
 
 ## 4. Gates and lints
 
@@ -485,7 +480,7 @@ shares one object store and every ref, so a sparse checkout is not enough. So:
   - routine mirroring (`cleanroom mirror`): the share of entries with a single routine as source
     (gated at 30 % or less), and entry points that map to one routine.
 - **Briefs are saved and scanned before the spawn.** The root and the observer are relays too.
-- **The clean crates.** The model, the catalogue and the domain types an implementer needs live
+- **The clean crates.** The model and the domain types an implementer needs live
   in their own crates. They depend on each other, the standard library and the registry crates
   of `tools/cleanroom/allowed_deps.txt` (decision 12); the root declares those in a clean
   crate's `Cargo.toml`. They contain **no address, bank, RAM, ROM-code or original routine name
@@ -494,8 +489,8 @@ shares one object store and every ref, so a sparse checkout is not enough. So:
   `cargo checks crate-rules` refuses SNES address literals in `game`, `runtime` and `app`,
   both in CI.
 - **No addresses where an implementer can see them.** `Source:` lines live only in the observer's
-  decode notes. The spec carries behaviour ids, rules, parameters and vectors. The catalogue
-  carries ids, summaries, kinds and switches.
+  decode notes. The spec carries behaviour ids, summaries, kinds, switches, rules, parameters
+  and vectors.
 - **Only implementer commits change the clean crates.** The import refuses any commit to them
   that lacks the trailer `Role: implementer`. An integrator who needs a model change asks for it.
 
@@ -516,10 +511,10 @@ a spec shaped like them.
   matches a routine, or a type that mirrors a RAM word stops the spec until it is regrouped.
 
 **No fitting to the oracle.**
-- Every literal and every branch in the clean model traces to a `BehaviourId`, and values come from
-  `Rules` or `data`.
-- The catalogue holds the spec's entries one for one, and a test in the clean crate holds it to
-  the vectors: the observer adds an entry to the spec, the implementer to the catalogue.
+- Every literal and every branch in the clean model traces to a spec entry id, and values come
+  from `Rules` or `data`.
+- The spec's entries are the catalogue, and the clean crate's `tests/spec.rs` holds them to the
+  vectors. The observer adds an entry to the spec; the implementer adds no copy of it.
 - No conditions on frame numbers, positions or room IDs that no spec entry names.
 
 **The spec template.**
@@ -534,8 +529,22 @@ a spec shaped like them.
   is one a caller can set to any value the spec allows and read back, so the engine can carry,
   save and restore it; the spec says so where the model's memory is listed. ROM codes belong in
   the decode notes.
-- **Each entry:** id, kind, summary, rule, params, switch, and **checked** (`oracle (V3, V4)` or
-  `original only`). Its source in the original goes in the decode notes, never in the spec.
+- **Each entry:** id, kind, summary, rule, params, switch, and **checked**. Its source in the
+  original goes in the decode notes, never in the spec. The catalogue's bullets follow one schema,
+  which `vector_file::spec` reads:
+
+  ```text
+  ### <EntryId>                    UpperCamelCase, unique in the spec
+  - summary: <what the player sees>.        continued lines are indented two spaces
+  - kind: <kind>[ and <kind>]...            each one of: mechanic, quirk, timing, output, encoding
+  - switch: none | **Toggle**, <what> | **Parameter**, <what>
+  - checked: oracle (...) | constructed (...) | original only (...)
+  (other bullets: params, rules)
+  ```
+
+  A `### ` heading with no `- kind:` line is a section. Case, `**` and a closing full stop don't
+  count. `oracle` and `constructed` mean vectors check the entry, which a vector must then cite
+  in its `entries`; `original only` means only the original does.
 - **Not allowed:** headings named after routines; RAM addresses outside the Source line; step lists
   that follow a routine. Order is stated only in "Order that matters", and only where it is
   visible at a cut.

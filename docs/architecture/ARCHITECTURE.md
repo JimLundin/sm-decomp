@@ -245,8 +245,9 @@ whole-engine throughput claim.
 
 ## 13. Trait and behaviour budgets
 
-**D24.** Every landing reports the trait budget (§4.3) and the behaviour catalogue (MODEL §3):
-behaviours catalogued, proven exact and switchable (P20).
+**D24.** Every landing reports the trait budget (§4.3) and the behaviour catalogue (MODEL §3), the
+entries of the behaviour specs: how many there are, how many are proven exact and how many are
+switchable (P20).
 
 ## 14. Checkpoints and starts
 

@@ -72,9 +72,8 @@ The spec states the first kind; the second is yours to replace.
 
 ## Names and docs
 
-- A doc cites a behaviour by its entry id (`LeadingHer`), the id the catalogue uses, and states
-  the rule in plain words. It never cites a section number of the spec, which moves when the
-  spec does.
+- A doc cites a behaviour by its spec entry id (`LeadingHer`) and states the rule in plain
+  words. It never cites a section number of the spec, which moves when the spec does.
 - A type has a `Default` only where the spec gives its default value (a new file, an empty
   set). A stand-in for content a caller hasn't supplied gets a named constructor that says what
   it is, never a `Default` that reads as real content.
@@ -156,16 +155,20 @@ hide it.
 
 ## Behaviours are named and switchable
 
-Every behaviour in the spec has an id, and the model has a catalogue with one entry per spec entry:
+Every behaviour in the spec is an entry with an id, and the spec's entries are the catalogue. The
+model holds no copy of them. An entry is a `### <Id>` heading with these bullets:
 
-```rust
-pub struct Behaviour {
-    pub id: BehaviourId,          // an enum variant, one per spec entry
-    pub summary: &'static str,    // what the player sees
-    pub kind: Kind,               // Mechanic | Quirk | Timing | Encoding | Output
-    pub switch: Switch,           // Fixed | Toggle | Parameter
-}
+```text
+### <EntryId>                    UpperCamelCase, unique in the spec
+- summary: <what the player sees>.        continued lines are indented two spaces
+- kind: <kind>[ and <kind>]...            each one of: mechanic, quirk, timing, output, encoding
+- switch: none | **Toggle**, <what> | **Parameter**, <what>
+- checked: oracle (...) | constructed (...) | original only (...)
 ```
+
+A `### ` heading with no `- kind:` line is a section, not an entry. Case, `**` and a closing full
+stop don't count. A `checked:` line that starts `oracle` or `constructed` means vectors check the
+entry; `original only` means only the original does.
 
 - A **mechanic** is a deliberate game rule. A **quirk** is unintended behaviour the game has and
   the model reproduces. **Timing** covers slowdown and loading time. **Encoding** covers output
@@ -173,10 +176,24 @@ pub struct Behaviour {
   sprite, which cells she reached), not a rule of her motion.
 - The model reads its values from a `Rules` value, whose reference profile holds the spec's vanilla
   values. A different `Rules` is an adjusted game.
-- Most entries are `Fixed`. An entry is a `Toggle` only where the spec says so; the spec names the
-  vanilla setting and the alternative.
-- Every literal and every branch in the model traces to a behaviour id. A test checks that every
-  `BehaviourId` is exercised by at least one vector.
+- Most entries have the switch `none`. An entry is a `Toggle` only where the spec says so; the
+  spec names the vanilla setting and the alternative.
+- Every literal and every branch in the model traces to an entry id.
+- The crate has one test target of its own, `tests/spec.rs`, that holds the spec to its vectors
+  with `vector_file::spec::check`. The check fails when an entry checked by vectors has no vector
+  that cites it, or a vector cites a name the spec lacks. It is its own target because it reads
+  `docs/`. The blind reviewer's copy leaves out every file that reads `docs/`, and it must keep
+  the vector test. Write no catalogue module and no `BehaviourId` enum:
+
+  ```rust
+  const SPEC: &str = include_str!("../../../../docs/behaviours/<domain>.md");
+
+  #[test]
+  fn each_entry_is_checked_as_the_spec_says() -> Result<(), String> {
+      let cited = vector_file::spec::cited(&vector_file::read("<domain>")?)?;
+      vector_file::spec::check(SPEC, &cited)
+  }
+  ```
 
 ## The State
 
