@@ -103,6 +103,7 @@ bounded_end_steps! {
 | `types::colour_effects` | runs of colours stepped through timed samples, and the places that hold the running ones | a colour effect: its colours, each sample's hold, what happens at its end | screens-departure, screens-explosion, screens-zebes, world-palette-effects |
 | `types::palette` (root) | `Colour`, `Palette`, `RowColours`: a colour, a palette of colours, a row of a palette | the colours as values; a change of colour is a colour effect | boss-ceres-ridley, interface-hud, samus-appearance, screens-arrival, screens-blackout, screens-departure, screens-flight, screens-intro, world-doors, world-haze, world-landing-load, world-palette-effects |
 | `types::room_cell` | the room's cell: its kind, its mark and its look, as the room gives them | what a kind or a mark does, as each domain's own rule | world-blocks |
+| `types::weapons` | shot slots and their count, firing direction and projectile clip ending | each weapon names its firing and flight rules, and the clip to show for each heading | weapons-projectiles |
 | `types::sprite_budget` | the draws a frame hands the sprite budget, in the order the frame makes them, and the slots used so far | the draws a domain makes each frame, in its order | boss-ceres-ridley, game-sprite-budget, interface-hud, samus-appearance, screens-explosion, screens-flight |
 | `types::program` | a list of steps and a cursor that walks it: shows with their holds, go-tos, counted repeats, signals and spawns, and each family's own steps, which its owner answers | a script: its steps in order, each show's hold, where a go-to or a repeat leads, what a signal or a family step hands its owner | world-blocks |
 | `types::quake` | a room's quake: its phase, length, size, reach and direction, and the requests that start and stop one | a quake request: its size, reach, direction and length | boss-ceres-ridley, world-quake |
@@ -179,5 +180,4 @@ mechanism and removes the copy.
 | `types::save_files` | save-files | samus-intro-entry, world-intro-rooms | |
 | `types::shaft_entry` | world-shaft-entry | the engine | |
 | `types::title` (root) | screens-title | screens-file-select | its dim delay repeats the light's pace |
-| `types::weapons` | weapons-projectiles | samus-intro-turns | |
 | `types::zebes` | screens-zebes | screens-blackout, screens-departure | its light and fade wait repeat `types::brightness` |
