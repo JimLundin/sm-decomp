@@ -87,6 +87,62 @@ pub struct ZebesScene {
     pub engine_accent: ColourEffectRef,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpwardSpeed(pub u16);
+
+impl UpwardSpeed {
+    pub const AT_REST: Self = Self(0);
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PictureMotion {
+    pub position: Pair<Fixed>,
+    pub speed: UpwardSpeed,
+}
+
+impl PictureMotion {
+    #[must_use]
+    pub fn placed(anchor: PixelPoint) -> Self {
+        Self {
+            position: Pair {
+                x: px(num::Wrapping(anchor.x.cast_unsigned())),
+                y: px(num::Wrapping(anchor.y.cast_unsigned())),
+            },
+            speed: UpwardSpeed::AT_REST,
+        }
+    }
+
+    #[must_use]
+    pub fn whole_pixels(self) -> PixelPoint {
+        PixelPoint {
+            x: self.position.x.pixel().0.cast_signed(),
+            y: self.position.y.pixel().0.cast_signed(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
+pub enum ScenePicture {
+    Planet,
+    Stars(StarField),
+    English,
+    Japanese,
+}
+
+pub type PlacedPictures = EnumMap<ScenePicture, Option<PictureMotion>>;
+
+impl ZebesScene {
+    #[must_use]
+    pub fn picture(&self, which: ScenePicture) -> Option<PlacedPicture> {
+        match which {
+            ScenePicture::Planet => Some(self.planet.planet),
+            ScenePicture::Stars(field) => Some(self.planet.star_fields[field]),
+            ScenePicture::English => Some(self.caption.english),
+            ScenePicture::Japanese => self.caption.japanese,
+        }
+    }
+}
+
 const FULL_LEVEL: u8 = 15;
 const FIRST_LEVEL: u8 = 1;
 const WIDEST_BLOCK: u8 = 9;
@@ -196,62 +252,6 @@ impl TryFrom<u8> for MosaicWidth {
 impl From<MosaicWidth> for u8 {
     fn from(width: MosaicWidth) -> Self {
         width.get()
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct UpwardSpeed(pub u16);
-
-impl UpwardSpeed {
-    pub const AT_REST: Self = Self(0);
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PictureMotion {
-    pub position: Pair<Fixed>,
-    pub speed: UpwardSpeed,
-}
-
-impl PictureMotion {
-    #[must_use]
-    pub fn placed(anchor: PixelPoint) -> Self {
-        Self {
-            position: Pair {
-                x: px(num::Wrapping(anchor.x.cast_unsigned())),
-                y: px(num::Wrapping(anchor.y.cast_unsigned())),
-            },
-            speed: UpwardSpeed::AT_REST,
-        }
-    }
-
-    #[must_use]
-    pub fn whole_pixels(self) -> PixelPoint {
-        PixelPoint {
-            x: self.position.x.pixel().0.cast_signed(),
-            y: self.position.y.pixel().0.cast_signed(),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
-pub enum ScenePicture {
-    Planet,
-    Stars(StarField),
-    English,
-    Japanese,
-}
-
-pub type PlacedPictures = EnumMap<ScenePicture, Option<PictureMotion>>;
-
-impl ZebesScene {
-    #[must_use]
-    pub fn picture(&self, which: ScenePicture) -> Option<PlacedPicture> {
-        match which {
-            ScenePicture::Planet => Some(self.planet.planet),
-            ScenePicture::Stars(field) => Some(self.planet.star_fields[field]),
-            ScenePicture::English => Some(self.caption.english),
-            ScenePicture::Japanese => self.caption.japanese,
-        }
     }
 }
 
