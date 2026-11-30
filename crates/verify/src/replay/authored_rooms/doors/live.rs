@@ -76,6 +76,7 @@ impl Scenario {
         let reached: Vec<_> = movement
             .reached
             .iter()
+            .filter(|touch| touch.way == types::Way::Move(Heading::Right))
             .filter_map(|touch| {
                 let point = [touch.cell.x, touch.cell.y];
                 case.placements
@@ -118,6 +119,7 @@ impl Scenario {
 
     fn placement(&self, case: &DoorCase, live: &mut played::State, expected: &Transition) {
         let before = live.camera.seen();
+        let view_at_placement = live.camera.position();
         let mut restored = self.restore(live);
         let same_output = self.step(live) == self.step(&mut restored);
         let same_state = restored == *live;
@@ -127,6 +129,16 @@ impl Scenario {
         );
         let wanted = position(expected.position.unwrap());
         assert_eq!(live.samus.movement.position, wanted);
+        let view = live.camera.position();
+        assert_eq!(view, view_at_placement);
+        let expected_view = match expected.travel.unwrap() {
+            Heading::Left => [252, 0],
+            Heading::Up => [0, 251],
+            Heading::Down | Heading::Right => {
+                panic!("the authored passage has a left or up arrival")
+            }
+        };
+        assert_eq!([view.x.pixel().0, view.y.pixel().0], expected_view);
         let seen = live.camera.seen();
         assert_eq!(
             Pair {
@@ -212,11 +224,6 @@ pub(super) fn run(case: &DoorCase) {
     source.passage.awaiting_actors = false;
     input.held = button::RIGHT;
     input.pressed = button::RIGHT;
-    let redirect = case
-        .stage
-        .iter()
-        .find_map(|stage| stage.redirect.as_ref())
-        .unwrap();
     let mut scenario = Scenario {
         source,
         content,
@@ -224,46 +231,70 @@ pub(super) fn run(case: &DoorCase) {
         input,
         hud,
     };
-    scenario.content.rooms = case.rooms(Some(redirect));
-    let stage = case
-        .stage
-        .iter()
-        .find(|stage| stage.seal.is_some())
-        .unwrap();
-    let at = cell(stage.seal.unwrap());
-    for expected in &stage.transition {
-        let mut fresh = scenario.fresh();
-        case.check_contacts(
-            &scenario.content.rooms,
-            &fresh.passage.room,
-            case.stage
-                .iter()
-                .find(|stage| stage.redirect.is_some())
-                .unwrap()
-                .contacts
-                .as_ref()
-                .unwrap(),
-        );
-        replace(
-            &mut fresh.passage.room.geometry,
-            at,
-            types::room_cell::CellKind::Solid,
-        );
-        case.check_contacts(
-            &scenario.content.rooms,
-            &fresh.passage.room,
-            stage.contacts.as_ref().unwrap(),
-        );
+    scenario.content.rooms = case.rooms(None);
+    let mut origin = scenario.fresh();
+    let mut saved = None;
+    check(case, &scenario, &origin, &case.contacts);
+
+    for stage in &case.stage {
+        if let Some(redirect) = &stage.redirect {
+            scenario.content.rooms = case.rooms(Some(redirect));
+            origin = scenario.fresh();
+        }
+        if let Some(at) = stage.seal {
+            replace(
+                &mut origin.passage.room.geometry,
+                cell(at),
+                types::room_cell::CellKind::Solid,
+            );
+        }
+        if stage.save {
+            saved = Some(origin.passage_checkpoint());
+        }
+        if stage.restore {
+            let mut fresh = scenario.fresh();
+            check(
+                case,
+                &scenario,
+                &fresh,
+                &stage.fresh.as_ref().unwrap().contacts,
+            );
+            fresh.restore_passage(saved.as_ref().unwrap()).unwrap();
+            origin = fresh;
+        }
+        if let Some(at) = stage.unseal {
+            replace(
+                &mut origin.passage.room.geometry,
+                cell(at),
+                types::room_cell::CellKind::Door,
+            );
+        }
+        if let Some(contacts) = &stage.contacts {
+            check(case, &scenario, &origin, contacts);
+        }
+        for expected in &stage.transition {
+            scenario.approach(case, &origin, expected);
+        }
+    }
+}
+
+fn check(case: &DoorCase, scenario: &Scenario, live: &played::State, contacts: &[super::Contact]) {
+    case.check_contacts(&scenario.content.rooms, &live.passage.room, contacts);
+}
+
+impl Scenario {
+    fn approach(&self, case: &DoorCase, origin: &played::State, expected: &Transition) {
+        let mut live = origin.clone();
         let approach = case
             .approaches
             .iter()
             .find(|a| a.name == expected.approach)
             .unwrap();
-        scenario.enter(&mut fresh, approach, &case.motion);
-        let mut restored = scenario.restore(&fresh);
-        scenario.observe(case, &mut fresh, expected);
-        scenario.observe(case, &mut restored, expected);
-        let same_state = fresh == restored;
+        self.enter(&mut live, approach, &case.motion);
+        let mut restored = self.restore(&live);
+        self.observe(case, &mut live, expected);
+        self.observe(case, &mut restored, expected);
+        let same_state = live == restored;
         assert!(
             same_state,
             "freshly restored approach follows the same door transition"
