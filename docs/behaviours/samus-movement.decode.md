@@ -3360,3 +3360,35 @@ records at the three stands against a do-nothing model, and, for `TheRoomRefuses
 start and its move's target, with its State unchanged. At the fight's start it reads
 `0A24` = 0 as either facing the screen or none, which no rule tells apart. Its counts are in the
 round's report.
+
+## RingPush
+
+[Bank 8B](https://patrickjohnston.org/bank/8B) orders the actor turn before the encounter
+at `$8B:A373..A376`. The actor's visibility test at `$8B:8E0D` admits its movement and
+reaction, then `$8B:8E23..8E29` spends one frame of push hold. The ring's contact branch
+at `$8B:B918..B921` writes the full push hold to `$18AA` and rightward side to `$0A54`.
+It leaves the push flag at `$0A52` and the pose at `$0A1C` alone. A ring can reach the
+contact branch with the actor hidden, since contact uses the last whole X. The existing
+emitter is `screens_flashback::Effects::ring_knockback`. Its `RingKnockback` supplies
+`direction` and `knockback_beats`. Game can pass them together as `types::Hit` once it
+checks the duration as `PushFrames`.
+
+| `any-intro-2219` cut | `18AA` | `0A54` | `0A52` | `0A1C` |
+| --- | ---: | ---: | ---: | --- |
+| 167, before contact | 0 | 0, Left | 0, none | 02h, standing left |
+| 168, ring contact | 11 | 1, Right | 0, none | 02h, standing left |
+| 169, first following visible turn | 10 | 1, Right | 2, Up | 54h, recoiling left |
+
+All three cuts keep the same precise position at X `009B.0000` and Y `0073.FFFF`.
+The rise of 5 px per frame first appears at 169. Compare side, hold, push and unchanged
+pose and position in `R-ring-push-contact`. The following turn is a live-room observation.
+`C-ring-push-next` uses an invented flat floor to check `PushStarts` and `PushTime`
+starting from the contact's State. The ring update emits no movement output.
+
+The scoped `flashback/zebes-encounter` replay checks the ring's rightward side and full hold.
+The required power-on witness in [Health's decode notes](samus-health.decode.md#ringprotection)
+compares `intro-actor.push-hold` and the pose and centre across cuts 2387 and 2388 through
+`opening_fields`. The existing production witness compares direction and push under way
+indirectly through the later recoil motion. The contact vector compares those fields directly.
+[Health's reference evidence](samus-health.decode.md#ringprotection) gives the consumer comparison
+counts for both holds and direction.

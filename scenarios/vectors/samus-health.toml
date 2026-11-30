@@ -22,6 +22,9 @@
 # start = { energy = e } makes the vector a start of play (PlayStarts), not an admitted
 # frame: it has before (the State the start replaces), start and after, and no inputs, sound
 # or protection_drawn.
+# ring_protection = { frames = n } checks a late grant on the State after the actor turn.
+# An empty ring_protection table checks an encounter with no grant. Both cases have
+# before and after, with no frame inputs, warning sound or protection_drawn.
 # impact_worth, refill's capacity and start's energy are WholeEnergy counts 0..32767.
 
 [[vector]]
@@ -432,3 +435,37 @@ entries = ["PlayStarts"]
 before = { energy_whole = 24, energy_fraction = 40000, pending_whole = 3, pending_fraction = 77, warning = "On", protection = 95 }
 start = { energy = 199 }
 after = { energy_whole = 199, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
+
+[[vector]]
+id = "R-ring-protection-contact"
+source = "recorded"
+entries = ["RingProtection"]
+before = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
+ring_protection = { frames = 11 }
+after = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 11 }
+
+[[vector]]
+id = "R-ring-protection-next"
+source = "recorded"
+entries = ["ProtectionTime"]
+continues = "R-ring-protection-contact"
+before = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 11 }
+inputs = { time = "Running", suit = "NeitherSuit" }
+after = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 10 }
+sound = "None"
+
+[[vector]]
+id = "C-ring-protection-replaces"
+source = "constructed"
+entries = ["RingProtection"]
+before = { energy_whole = 24, energy_fraction = 5, pending_whole = 2, pending_fraction = 3, warning = "On", protection = 48 }
+ring_protection = { frames = 11 }
+after = { energy_whole = 24, energy_fraction = 5, pending_whole = 2, pending_fraction = 3, warning = "On", protection = 11 }
+
+[[vector]]
+id = "C-ring-protection-absent"
+source = "constructed"
+entries = ["RingProtection"]
+before = { energy_whole = 40, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 3 }
+ring_protection = {}
+after = { energy_whole = 40, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 3 }
