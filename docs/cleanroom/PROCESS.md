@@ -271,11 +271,11 @@ Each step names its owner, what it waits for, and its done-condition.
        duplication, near-duplicate types and code larger than an explicit form needs, and for a
        shape the [engine's shared mechanisms](../architecture/engine.md) hold. The integration
        part reports `crates/game`'s net change and names each piece of wiring that a shared type
-       or a model output would remove. The gate reports the round's change in the engine total
-       from `uv run --locked --project tools volume origin/main`. When the total grows, the
-       verdict gives the `Engine growth:` line for the landing body: what the growth buys. A net
-       gain without a reason is a finding for the integrator, and so is code crammed to save
-       lines.
+       or a model output would remove. The gate reports the engine's change from
+       `uv run --locked --project tools volume origin/main`. When the engine grows, the verdict
+       gives the `Engine growth:` line for the landing body: the feature or the readability gain
+       those lines buy. A net gain without one is a finding for the integrator, and so is code
+       crammed to save lines.
     5. The gate says whether the next round needs a blind review.
     6. A finding that only corrects wording (stale docs, a gaps line, a ledger record's
        description, a missing limit) is fixed by the root on the landing branch. The adversary
@@ -516,9 +516,9 @@ review included. Each session has three parts:
    Report the behaviour share of the session's commit lines (MODEL §1 decision 36). Count the lines
    added and removed under `crates/clean/` and the played loop
    (`crates/game/src/production/played*`), against all other lines under `crates/` and `tools/`,
-   from `git diff --numstat` over the session's range. Report the engine's size with `uv run
-   --locked --project tools volume <rev>` against the last session review's revision: the total
-   against the 60k ceiling, and `crates/game` and the clean crates before and after (decision 38).
+   from `git diff --numstat` over the session's range. Report the engine's change with `uv
+   run --locked --project tools volume <rev>` against the last session review's revision: the
+   engine's change, and `crates/game` and the clean crates before and after (decision 38).
    Update each selected work issue with its actual outcome, evidence and remaining dependency; the
    session review links those issues.
 

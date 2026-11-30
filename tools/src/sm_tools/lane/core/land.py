@@ -182,7 +182,7 @@ def growth_refused(
         return None
     message = (
         f"the engine grows by {grown} code lines since {base[:9]}: add a line"
-        f" '{ENGINE_GROWTH}<what the growth buys>' to the body, then run this again"
+        f" '{ENGINE_GROWTH}<the feature or readability gain it buys>' to the body, then run this again"
     )
     return LandingError(message)
 
@@ -192,5 +192,5 @@ def growth_hint(grown: int | None) -> str | None:
         return None
     return (
         f"dry run: the engine grows by {grown} code lines, so the body needs a line"
-        f" '{ENGINE_GROWTH}<what the growth buys>'"
+        f" '{ENGINE_GROWTH}<the feature or readability gain it buys>'"
     )

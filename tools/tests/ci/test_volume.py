@@ -51,7 +51,7 @@ def test_the_report_sums_the_binary_and_names_the_change() -> None:
     was = FrozenOrderedDict({"crates/clean/types": 5, "crates/game": 40})
     text = report(now, ("e439baad5", was))
     lines = text.splitlines()
-    assert "engine total 42 of 60000 (59958 under), -3 since e439baad5" in lines
+    assert "engine change -3 since e439baad5" in lines
     assert any(
         line.startswith("crates/game") and line.endswith("-5") for line in lines
     )
@@ -75,9 +75,9 @@ def test_the_change_is_read_back_from_the_report() -> None:
     assert change(report(now, None)) is None
 
 
-def test_over_the_ceiling_says_by_how_much() -> None:
+def test_without_a_revision_it_names_the_total_alone() -> None:
     text = report(FrozenOrderedDict({"crates/game": 61_000}), None)
-    assert "engine total 61000 of 60000 (+1000 over)" in text.splitlines()
+    assert text.splitlines()[-1] == "engine total 61000"
 
 
 def workspace(root: Path) -> None:

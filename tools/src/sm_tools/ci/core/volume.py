@@ -5,19 +5,16 @@ from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 USAGE = """usage: volume [REV]
 
-The code lines of all code that ends up in the app binary, against the 60,000-line ceiling (MODEL
-decision 38): crates/app and every crate `cargo tree -p app -e normal,build` lists, counted by scc
-in each crate's src/, test files (tests/ folders, tests.rs and <name>_tests.rs) left out. With
-REV it counts that revision too, in a temporary worktree, and prints each crate's change. A
-report: it exits 0 above the ceiling. It refuses an scc other than the standards' SCC pin, a set
+The code lines of all code that ends up in the app binary (MODEL decision 38): crates/app and
+every crate `cargo tree -p app -e normal,build` lists, counted by scc in each crate's src/, test
+files (tests/ folders, tests.rs and <name>_tests.rs) left out. With REV it counts that revision
+too, in a temporary worktree, and prints each crate's change and the engine's. A report: it
+exits 0 whatever the change. It refuses an scc other than the standards' SCC pin, a set
 without crates/app and a failed command, naming the cause, and exits 1."""
-CEILING = 60_000
 APP = "crates/app"
 PIN = re.compile(r"^SCC=(\S+)$", re.MULTILINE)
 PATH = re.compile(r"\((/[^)]+)\)")
-CHANGE = re.compile(
-    r"^engine total \d+ of \d+ \([^)]*\), ([+-]\d+) since \S+$", re.MULTILINE
-)
+CHANGE = re.compile(r"^engine change ([+-]\d+) since \S+$", re.MULTILINE)
 CLEAN = "crates/clean/"
 BINARY = FrozenList((
     "cargo",
@@ -132,22 +129,16 @@ def clean(counts: Mapping[str, int]) -> tuple[int, int]:
     return len(mine), sum(mine)
 
 
-def against(total: int) -> str:
-    over = total - CEILING
-    side = f"{over:+d} over" if over > 0 else f"{-over} under"
-    return f"{total} of {CEILING} ({side})"
-
-
 def report(
     binary: Mapping[str, int], before: tuple[str, Mapping[str, int]] | None
 ) -> str:
     label, was_binary = before or (None, None)
     crates_now, clean_now = clean(binary)
     total = sum(binary.values())
-    since = (
-        f", {signed(total, sum(was_binary.values()))} since {label[:9]}"
+    engine = (
+        f"engine change {signed(total, sum(was_binary.values()))} since {label[:9]}"
         if label is not None and was_binary is not None
-        else ""
+        else f"engine total {total}"
     )
     return (
         "\n".join((
@@ -158,7 +149,7 @@ def report(
                 clean_now,
                 None if was_binary is None else clean(was_binary)[1],
             ),
-            f"engine total {against(total)}{since}",
+            engine,
         ))
         + "\n"
     )
