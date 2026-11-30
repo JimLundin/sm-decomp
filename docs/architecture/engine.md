@@ -109,8 +109,9 @@ The first use covers program hold frames and repeat counts, Ridley's door wait, 
 levels, levels per fade step, the fade count, the options dissolve block size and Samus's
 protection frames. It takes the range check from the wait design in #1161. The other #1161
 modules and the title fade have separate rounds.
-[#1216](https://github.com/JimLundin/sm-decomp/issues/1216) tracks other copies, including
-`room_cell::DoorPlace` and `ShapeNumber`.
+The room-cell indices in scope are `room_cell::DoorPlace` and `room_cell::ShapeNumber`.
+Both use the [checked byte rows](../cleanroom/MECHANISMS.md#checked-ranges) and the shared
+`OutOfRange` conversion error. The saved scalar for each index is one byte.
 
 ### Actor slots and the actor turn: `Slots<P>` and `ActorTurn` (#1177)
 
