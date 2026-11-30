@@ -605,3 +605,41 @@ pub(super) fn play_cut(
         &actual(production, &output)?,
     )
 }
+
+#[cfg(test)]
+pub(super) fn assert_checkpoint_holds_the_admitted_picture(
+    rom: &std::path::Path,
+    seed: &FrameRecord,
+) {
+    let (mut live, content, rules) = admit_seed(rom, seed).unwrap();
+    let ProductionOutputs::Zebes(finished) =
+        live.advance(AdvanceInput::Zebes(Cut::Finished)).unwrap()
+    else {
+        panic!("Zebes publishes a finished picture");
+    };
+
+    let checkpoint = live.save().unwrap();
+    let ProductionContent::Zebes(mut changed) = content.clone() else {
+        panic!("the flight has an admitted Zebes pack");
+    };
+    let pivot_x = &mut changed.scene.pages.ship_origin.x;
+    *pivot_x = pivot_x.wrapping_add(1);
+    assert!(matches!(
+        Production::restore(
+            &checkpoint,
+            ProductionContent::Zebes(changed),
+            rules.clone(),
+        ),
+        Err(game::production::AdmissionFault::ContentChanged)
+    ));
+    let mut restored = Production::restore(&checkpoint, content, rules).unwrap();
+    let ProductionOutputs::Zebes(held) = restored
+        .advance(AdvanceInput::Zebes(Cut::BorrowedLag))
+        .unwrap()
+    else {
+        panic!("Zebes returns its held picture");
+    };
+    assert!(held.scene.picture == finished.scene.picture);
+    assert_eq!(held.scene.requests, screens_zebes::Requests::NONE);
+    assert!(restored.state() == live.state());
+}

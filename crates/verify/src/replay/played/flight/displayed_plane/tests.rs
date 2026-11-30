@@ -46,7 +46,6 @@ fn affine_registers_are_compared_when_the_oracle_displays_the_plane() {
     let (record, mut committed) = fixture();
     let (expected, actual) = observations(&record, &committed);
     assert_eq!(compare(&expected, &actual), Ok(()));
-    // A low-byte fault in the encoder changes just the committed A coefficient.
     committed.mode7.matrix[0] ^= 1;
     let (expected, actual) = observations(&record, &committed);
     assert_eq!(
