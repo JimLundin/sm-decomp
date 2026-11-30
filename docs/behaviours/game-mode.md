@@ -1,4 +1,4 @@
-# Which scene plays
+# Which scene plays and how its frame runs
 
 ## Header
 
@@ -12,8 +12,8 @@ Mechanisms: none
 The mode model reads its kind and the scene's end report. Game carries the scene's existing
 typed outputs to their readers, including the chosen file, settings, brightness, room and
 departure destination. The mode model selects the reader. The scenes supply their own values.
-The platform supplies work opportunities and publication. The order within a scene is outside
-this round.
+The platform supplies work opportunities and publication. The connected running frame
+uses the order specified below.
 
 This replaces the forward hand-ons in game production's `played/front_end.rs`
 (`Screens::step`), `played/flight.rs` (the intro and arrival joins) and
@@ -45,6 +45,23 @@ are distinct typed values. A report is available once, at the producer's hand-on
 | Station | ZebesFlightReady | [SceneBlacksOut](screens-explosion.md#sceneblacksout), Landing Site route |
 | FlightToZebes | LandingLoadReady | [LandingSiteLoadBegins](screens-zebes.md#landingsiteloadbegins) |
 | LandingLoad | none in this round | [SceneTakesTheCut](screens-departure.md#scenetakesthecut) |
+
+### Connected running scope
+
+This entry covers the ordinary running scope with a plain figure and its optional early mini-map.
+It replaces the choice of turn and the values passed between owners in
+`production/connected.rs`'s frame. Game keeps admission and atomic installation
+of each owner's returned state. The scope reads Movement, Appearance and Camera's existing types
+and HUD's existing mini-map input. It leaves geometry, clip rules, following, graphics, sound
+permissions and consumer implementation to their owning domains.
+
+| Quantity | Unit and domain type | Read by |
+| --- | --- | --- |
+| playing figure | one Appearance Figure, as the previous frame left it | Appearance, Movement |
+| early position | one Movement Position, after her moves | mini-map |
+| completed motion | one Movement Outcome and the resulting Samus State | Appearance, Camera |
+| completed turn | one successful connected frame | frame continuation |
+
 
 ## Entries
 
@@ -146,6 +163,23 @@ are distinct typed values. A report is available once, at the producer's hand-on
   mode and the report starts nothing [C-flight-once, C-wrong-owner].
 - checked: constructed (C-no-end, C-flight-once, C-wrong-owner).
 
+### RunningFrame
+
+- kind: mechanic
+- summary: motion, the mini-map and the camera each read her at their own point in the frame.
+- switch: none
+- Ordinary running → Movement gets the playing figure's sprite and the Appearance cues that bear
+  on her movement. Appearance uses that playing figure for the live clip and receives her
+  movement events, dash, descent, vertical speed and newly selected figure. Camera follows
+  with the completed Movement result
+  [R-running, R-running-release, C-moving-and-turning].
+- Early mini-map present → give the map her position after her moves, before any further
+  displacement from aiming or fitting the new figure. Camera still follows completed Movement
+  [R-map-distinct, R-map-equal, C-moving-and-turning].
+- Early mini-map absent → the map has no turn [C-moving-without-map].
+- checked: oracle (R-running, R-running-release, R-map-distinct, R-map-equal); constructed
+  (C-moving-and-turning, C-moving-without-map).
+
 ## Order that matters
 
 A scene's report changes the active owner before the next work that belongs to the receiver.
@@ -158,3 +192,16 @@ last cut. The arrival fade's last step and the elevator's reach are work of thei
 owners. The blackout dispatches at the start of new work after publishing the last room
 picture, and the station takes that same cut. Station and Zebes flight publish their final
 cuts before the next owner takes its first work.
+
+### Connected running
+
+Movement precedes the consumers of its result. The mini-map's earlier reading can be handed to it
+after Movement returns if the early position is preserved. Appearance and Camera can independently
+consume their Movement outputs in this scope. The schedule returns Movement, the optional MiniMap,
+Appearance and Camera in that order. The Appearance cues that Movement uses concern the carried
+figure and clip
+and grant no permission to advance the live Appearance state twice.
+
+The connected scope always reaches its selected owners on an admitted turn. A refusal leaves
+the carried state and completed turn count intact. Admission requires the ordinary running
+family available in this scope. Frame completion and hardware publication are outside this entry.
