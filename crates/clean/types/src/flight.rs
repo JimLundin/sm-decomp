@@ -4,7 +4,8 @@ use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
 use crate::brightness::Brightness;
-use crate::{Colour, Fixed, Pair, Parts, ZERO, px};
+use crate::plane::{PlaneAngle, PlanePose, PlaneZoom};
+use crate::{Colour, Fixed, Pair, Parts, px};
 
 pub type WholePlace = Pair<i16>;
 
@@ -26,75 +27,7 @@ pub fn whole_pixels(place: Place) -> WholePlace {
     }
 }
 
-const MAX_ZOOM: u16 = 32_767;
 const MAX_FADE_FRAMES: u16 = 32_768;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Angle(pub u8);
-
-impl Angle {
-    pub const SQUARE: Self = Self(0);
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u16", into = "u16")]
-pub struct Zoom(u16);
-
-impl Zoom {
-    pub const NONE: Self = Self(0);
-    pub const AT_SIZE: Self = Self(256);
-
-    #[must_use]
-    pub const fn new(zoom: u16) -> Option<Self> {
-        if zoom <= MAX_ZOOM {
-            Some(Self(zoom))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u16 {
-        self.0
-    }
-
-    #[must_use]
-    pub const fn shifted(self, by: i16) -> Self {
-        let moved = self.0.saturating_add_signed(by);
-        Self(if moved > MAX_ZOOM { MAX_ZOOM } else { moved })
-    }
-}
-
-impl TryFrom<u16> for Zoom {
-    type Error = &'static str;
-
-    fn try_from(zoom: u16) -> Result<Self, Self::Error> {
-        Self::new(zoom).ok_or("zoom must be 0 to 32,767")
-    }
-}
-
-impl From<Zoom> for u16 {
-    fn from(zoom: Zoom) -> Self {
-        zoom.get()
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Plane {
-    pub angle: Angle,
-    pub zoom: Zoom,
-    pub position: Place,
-}
-
-impl Plane {
-    pub const CLEARED: Self = Self {
-        angle: Angle::SQUARE,
-        zoom: Zoom::NONE,
-        position: ORIGIN,
-    };
-}
-
-pub const ORIGIN: Place = Pair { x: ZERO, y: ZERO };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RushSpeed(pub i16);
@@ -246,8 +179,8 @@ pub struct LabelStep {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SceneSetup {
-    pub angle: Angle,
-    pub zoom: Zoom,
+    pub angle: PlaneAngle,
+    pub zoom: PlaneZoom,
     pub plane: WholePlace,
     pub stars: WholePlace,
     pub speed: RushSpeed,
@@ -262,7 +195,7 @@ pub struct SpritePlacement {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SceneTurn {
-    pub angle: Angle,
+    pub angle: PlaneAngle,
     pub plane: WholePlace,
     pub sprites: EnumMap<Drifter, Option<SpritePlacement>>,
     pub vortex: Option<SpritePlacement>,
@@ -270,10 +203,16 @@ pub struct SceneTurn {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Scene {
+    /// The drawing origin in signed whole pixels, independent of plane scroll.
+    pub origin: WholePlace,
     pub setup: SceneSetup,
     pub turn: SceneTurn,
     pub label: Vec<LabelStep>,
     pub looks: SpriteLooks,
+}
+
+impl Scene {
+    pub const SHIPPED_ORIGIN: WholePlace = Pair { x: 56, y: 24 };
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -350,7 +289,7 @@ pub enum MusicRequest {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
     pub stage: FlightStage,
-    pub plane: Plane,
+    pub pose: PlanePose,
     pub sprites: FlightSprites,
     pub flash: Colour,
     pub brightness: Brightness,
@@ -362,7 +301,7 @@ impl State {
     pub fn begins() -> Self {
         Self {
             stage: FlightStage::Starting,
-            plane: Plane::CLEARED,
+            pose: PlanePose::CLEARED,
             sprites: FlightSprites::default(),
             flash: Colour::BLACK,
             brightness: Brightness::DARK,

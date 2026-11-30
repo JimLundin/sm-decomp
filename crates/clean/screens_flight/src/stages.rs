@@ -2,10 +2,11 @@ use core::num::Wrapping;
 
 use types::brightness::{Blanking, Brightness, Level};
 use types::flight::{
-    Angle, DriftingSprite, FadeFrames, FlightSprites, FlightStage, Keystroke, LabelProgress,
-    LabelStep, MusicRequest, ORIGIN, Plane, Scene, SceneSetup, SceneTurn, SpritePlacement,
-    StarRush, State, TuneDelay, TypedLetter, VortexLook, VortexSprite, Zoom, place_at,
+    DriftingSprite, FadeFrames, FlightSprites, FlightStage, Keystroke, LabelProgress, LabelStep,
+    MusicRequest, Scene, SceneSetup, SceneTurn, SpritePlacement, StarRush, State, TuneDelay,
+    TypedLetter, VortexLook, VortexSprite, place_at,
 };
+use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::{Colour, Fixed, Pair, Parts};
 
 use crate::rules::Rules;
@@ -62,11 +63,8 @@ const PLANE_DRIFT_LEFT: Fixed = Wrapping(8192);
 
 const FLASH_WHITE: Colour = Colour::from_channels([31, 31, 31]);
 
-const PLANE_AT_REST: Plane = Plane {
-    angle: Angle::SQUARE,
-    zoom: Zoom::AT_SIZE,
-    position: ORIGIN,
-};
+const PLANE_AT_REST: PlanePose =
+    PlanePose::at(PlaneAngle::SQUARE, PlaneZoom::AT_SIZE, Pair { x: 0, y: 0 });
 
 pub fn advance(state: &mut State, scene: &Scene, music: MusicQueue, rules: Rules) -> StageEvents {
     match state.stage {
@@ -93,11 +91,7 @@ pub fn advance(state: &mut State, scene: &Scene, music: MusicQueue, rules: Rules
 
 fn make_ready(state: &mut State, setup: &SceneSetup) -> StageEvents {
     state.stage = FlightStage::WaitingForMusic;
-    state.plane = Plane {
-        angle: setup.angle,
-        zoom: setup.zoom,
-        position: place_at(setup.plane),
-    };
+    state.pose = PlanePose::at(setup.angle, setup.zoom, setup.plane);
     state.sprites = FlightSprites {
         rushing_stars: Some(StarRush {
             place: place_at(setup.stars),
@@ -124,22 +118,19 @@ const fn appear(state: &mut State, music: MusicQueue) {
 }
 
 fn rush_in(state: &mut State, turn: &SceneTurn) {
-    if state.plane.zoom.get() >= TURN_ZOOM {
-        state.plane.zoom = state.plane.zoom.shifted(RUSH_ZOOM_STEP);
+    if state.pose.zoom.get() >= TURN_ZOOM {
+        state.pose.zoom = state.pose.zoom.shifted(RUSH_ZOOM_STEP);
     } else {
         turn_away(state, turn);
     }
 }
 
 fn turn_away(state: &mut State, turn: &SceneTurn) {
-    let position = state.plane.position;
-    let whole = place_at(turn.plane);
+    let scroll = state.pose.scroll;
     state.stage = FlightStage::FlyingAway;
-    state.plane.angle = turn.angle;
-    state.plane.position = Pair {
-        x: whole.x.with_sub(position.x.sub()),
-        y: whole.y.with_sub(position.y.sub()),
-    };
+    state.pose = PlanePose::at(turn.angle, state.pose.zoom, turn.plane);
+    state.pose.scroll.x = state.pose.scroll.x.with_sub(scroll.x.sub());
+    state.pose.scroll.y = state.pose.scroll.y.with_sub(scroll.y.sub());
     state.flash = FLASH_WHITE;
     state.sprites = FlightSprites {
         rushing_stars: None,
@@ -161,12 +152,12 @@ fn placed(placement: SpritePlacement) -> DriftingSprite {
 
 fn fly_away(state: &mut State, scene: &Scene, rules: Rules) -> Option<TypedLetter> {
     state.flash = faded(state.flash);
-    let zoom = state.plane.zoom;
+    state.pose.scroll.x -= PLANE_DRIFT_LEFT;
+    let zoom = state.pose.zoom;
     let Some(band) = AWAY_BANDS.iter().find(|band| zoom.get() < band.below) else {
         return station_comes_into_view(state, &scene.label, rules);
     };
-    state.plane.zoom = zoom.shifted(band.step);
-    state.plane.position.x -= PLANE_DRIFT_LEFT;
+    state.pose.zoom = zoom.shifted(band.step);
     None
 }
 
@@ -179,7 +170,7 @@ fn station_comes_into_view(
     label: &[LabelStep],
     rules: Rules,
 ) -> Option<TypedLetter> {
-    state.plane = PLANE_AT_REST;
+    state.pose = PLANE_AT_REST;
     begin_step(state, label, 0, rules)
 }
 
@@ -248,7 +239,7 @@ fn darken(state: &mut State, rules: Rules) {
 
 fn end(state: &mut State) {
     state.stage = FlightStage::Done;
-    state.plane = Plane::CLEARED;
+    state.pose = PlanePose::CLEARED;
     state.sprites = FlightSprites::default();
     state.fade_count = FadeFrames::ZERO;
 }
