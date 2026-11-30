@@ -167,3 +167,11 @@ source = "constructed"
 entries = ["PlaneZoomStaysInRange"]
 input = 32768
 accepted = false
+
+[[zoom]]
+id = "C-zoom-shifts-within-range"
+source = "constructed"
+entries = ["PlaneZoomStaysInRange"]
+input = 256
+shift = -16
+result = 240
