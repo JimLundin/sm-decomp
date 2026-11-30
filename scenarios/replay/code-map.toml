@@ -995,6 +995,17 @@ targets = [
 ]
 
 [[rule]]
+id = "screens-discovery/DiscoveryRoomTurn"
+targets = [
+  { role = "model", path = "crates/clean/screens_discovery/src/encounter.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/discovery.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/front_end/intro_discovery.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/front_end/intro.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/discovery.rs" },
+  { role = "navigation", path = "docs/behaviours/screens-discovery.md" },
+]
+
+[[rule]]
 id = "screens-blackout/ElevatorStopsSamus"
 targets = [
   { role = "model", path = "crates/clean/screens_blackout/src/scene.rs" },
