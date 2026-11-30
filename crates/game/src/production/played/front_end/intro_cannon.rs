@@ -1,7 +1,7 @@
 use super::super::{intro::Fault, intro_missiles as missiles, intro_rooms as rooms};
 use crate::weapons_projectiles_bridge::heading;
-use interface_hud::{Ammo, SelectableItem, Selection};
 use types::save_files::Binding;
+use types::supplies::Stock;
 use types::{
     Action, Body, ControllerButton, Direction, DirectionalTravels, FiringDirection, Parts, Set,
     button,
@@ -70,48 +70,40 @@ impl Cannon {
         ))
     }
 
-    pub(super) fn supplies(&self, actor: &rooms::Actor, missiles: u16) -> missiles::Supplies {
-        let selection = actor.carry.selection;
-        missiles::Supplies {
-            ammo: missiles,
-            selected: selection.item() == Some(SelectableItem::Ammo(Ammo::Missiles)),
-            cancel_after_shot: matches!(selection, Selection::OneShot(_)),
-            protection: self.protection,
-        }
-    }
-
     pub(super) fn update(
         &mut self,
         actor: &mut rooms::Actor,
-        missiles: &mut u16,
+        stock: &mut Stock,
         input: &w1::UpdateInput,
         eligible: bool,
         content: &missiles::Content,
     ) -> Result<Vec<w1::MissileCandidate>, Fault> {
-        let selection = actor.carry.selection;
-        let mut supplies = self.supplies(actor, *missiles);
         let mut world = Contacts::default();
-        let result = missiles::update(
-            &mut actor.shots,
+        let prepared = missiles::prepare(
+            &actor.shots,
             input,
-            &mut supplies,
+            (*stock, actor.carry.selection),
             eligible,
             content,
             w1::Rules::REFERENCE,
             &mut world,
-        )
-        .map_err(Fault::IntroWeapon)?;
+        );
         if world.requested {
             return Err(Fault::IntroShotContact);
         }
+        let result = prepared
+            .commit(
+                &mut actor.shots,
+                &mut missiles::Owners {
+                    stock,
+                    selection: &mut actor.carry.selection,
+                    protection: &mut self.protection,
+                },
+            )
+            .map_err(Fault::IntroWeapon)?;
         if result.events.contains(&w1::Event::PendingAimConsumed) {
             self.pending = None;
         }
-        *missiles = supplies.ammo;
-        if !supplies.selected && selection.item() == Some(SelectableItem::Ammo(Ammo::Missiles)) {
-            actor.carry.selection = Selection::None;
-        }
-        self.protection = supplies.protection;
         Ok(result.candidates)
     }
 
