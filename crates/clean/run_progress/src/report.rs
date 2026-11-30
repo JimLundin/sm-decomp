@@ -35,7 +35,6 @@ pub enum Asked {
 }
 
 impl Progress {
-    /// Records every report in order and returns the last refill requested of Health.
     pub fn apply(&mut self, rules: &Rules, reports: &[Report]) -> Asked {
         let mut asked = Asked::Nothing;
         for &report in reports {
