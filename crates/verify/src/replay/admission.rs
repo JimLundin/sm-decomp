@@ -2,7 +2,10 @@ use super::index::{Case, ContentProvider, ExpectedProvider, InputProvider, Respo
 use super::readers::{ActualReader, AdmittedCase, ExpectedReader, InputReader, record};
 use super::result::Outcome;
 use super::{Sources, audio, data_failure, movement};
-use game::production::{Production, ProductionContent, ProductionRules, ProductionSeed};
+use game::production::{
+    AdmissionFault, Content, MovementContent, Production, ProductionContent, ProductionRules,
+    ProductionSeed, Selection, System,
+};
 
 pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     if case.inputs == InputProvider::Blackout {
@@ -122,17 +125,35 @@ fn audio(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     })
 }
 
+pub(super) fn admit_movement(
+    state: samus_movement::Samus,
+    movement: MovementContent,
+) -> Result<(Production, ProductionContent, ProductionRules), AdmissionFault> {
+    let content = ProductionContent::Systems(Box::new(Content {
+        movement: Some(Box::new(movement)),
+        ..Content::default()
+    }));
+    let rules = ProductionRules::Systems(Box::default());
+    let production = Production::admit(
+        ProductionSeed::Systems(
+            Box::new(game::World {
+                movement: Some(state),
+                ..game::World::default()
+            }),
+            Selection::from_fn(|system| system == System::Movement),
+        ),
+        content.clone(),
+        rules.clone(),
+    )?;
+    Ok((production, content, rules))
+}
+
 fn movement(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     if case.inputs == InputProvider::NativeSearchInputs {
         let (inputs, expected) = super::native_search::load(case, sources)?;
-        let content = ProductionContent::Movement(inputs.content.movement.clone());
-        let rules = ProductionRules::Movement(samus_movement::Rules::default());
-        let production = Production::admit(
-            ProductionSeed::Movement(inputs.seed),
-            content.clone(),
-            rules.clone(),
-        )
-        .map_err(|_| data_failure(None, "native search production admission"))?;
+        let (production, content, rules) =
+            admit_movement(inputs.seed, inputs.content.movement.clone())
+                .map_err(|_| data_failure(None, "native search production admission"))?;
         return Ok(AdmittedCase {
             production,
             content,
@@ -162,14 +183,8 @@ fn movement(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     }
     let content = movement::Content::load(&sources.rom)?;
     let seed = movement::seed(&record(&input_cache, start)?.wram)?;
-    let production_content = ProductionContent::Movement(content.movement.clone());
-    let rules = ProductionRules::Movement(samus_movement::Rules::default());
-    let production = Production::admit(
-        ProductionSeed::Movement(seed),
-        production_content.clone(),
-        rules.clone(),
-    )
-    .map_err(|_| data_failure(Some(start), "movement production admission"))?;
+    let (production, production_content, rules) = admit_movement(seed, content.movement.clone())
+        .map_err(|_| data_failure(Some(start), "movement production admission"))?;
     Ok(AdmittedCase {
         production,
         content: production_content,

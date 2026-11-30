@@ -1,8 +1,7 @@
 use super::super::{
-    AdvanceInput, ProductionContent, ProductionFault, Unsupported,
-    tests::{empty_world, movement, stimuli},
+    ProductionContent, ProductionFault, Unsupported,
+    tests::{empty_world, movement, movement_frame, stimuli},
 };
-use crate::state::owned::OwnedState;
 use std::sync::Arc;
 
 #[test]
@@ -11,20 +10,18 @@ fn missing_selected_body_refuses_after_an_actual_pose_transition() {
     let mut control = production.clone();
     let world = empty_world();
     let world = world.whole();
-    let input = || AdvanceInput::Movement {
-        inputs: super::super::MovementInputs {
-            pad: types::button::UP,
-            ..stimuli()
-        },
-        world,
+    let input = || {
+        movement_frame(
+            super::super::MovementInputs {
+                pad: types::button::UP,
+                ..stimuli()
+            },
+            world,
+        )
     };
     control.advance(input()).unwrap();
-    let OwnedState::Movement(before) = production.state() else {
-        panic!("movement scope");
-    };
-    let OwnedState::Movement(after) = control.state() else {
-        panic!("movement scope");
-    };
+    let before = production.world().unwrap().movement.as_ref().unwrap();
+    let after = control.world().unwrap().movement.as_ref().unwrap();
     let initial = before.pose;
     let selected = after.pose;
     assert_eq!(
@@ -35,10 +32,11 @@ fn missing_selected_body_refuses_after_an_actual_pose_transition() {
         }
     );
 
-    let ProductionContent::Movement(content) = &mut Arc::make_mut(&mut production.context).content
+    let ProductionContent::Systems(content) = &mut Arc::make_mut(&mut production.context).content
     else {
         panic!("movement content");
     };
+    let content = content.movement.as_mut().unwrap();
     content.poses.retain(|entry| entry.pose != selected);
     assert!(content.pose(initial).is_some());
     assert!(content.pose(selected).is_none());

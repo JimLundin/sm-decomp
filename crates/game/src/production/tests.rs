@@ -10,30 +10,50 @@ pub(super) mod fixtures;
 mod weapons;
 
 pub(super) fn movement() -> (Production, ProductionContent, ProductionRules) {
-    let content = ProductionContent::Movement(
-        MovementContent::new(
-            data::assets::samus::map::MAP
-                .iter()
-                .map(|entry| PoseContent {
-                    pose: entry.key,
-                    radius: Pair {
-                        x: Wrapping(5),
-                        y: Wrapping(21),
-                    },
-                    cannon_heading: None,
-                })
-                .collect(),
-        )
-        .unwrap(),
-    );
-    let rules = ProductionRules::Movement(samus_movement::Rules::default());
+    let content = ProductionContent::Systems(Box::new(Content {
+        movement: Some(Box::new(
+            MovementContent::new(
+                data::assets::samus::map::MAP
+                    .iter()
+                    .map(|entry| PoseContent {
+                        pose: entry.key,
+                        radius: Pair {
+                            x: Wrapping(5),
+                            y: Wrapping(21),
+                        },
+                        cannon_heading: None,
+                    })
+                    .collect(),
+            )
+            .unwrap(),
+        )),
+        ..Content::default()
+    }));
+    let rules = ProductionRules::Systems(Box::default());
     let production = Production::admit(
-        ProductionSeed::Movement(fixtures::samus()),
+        movement_seed(fixtures::samus()),
         content.clone(),
         rules.clone(),
     )
     .unwrap();
     (production, content, rules)
+}
+
+fn movement_seed(samus: samus_movement::Samus) -> ProductionSeed {
+    ProductionSeed::Systems(
+        Box::new(World {
+            movement: Some(samus),
+            ..World::default()
+        }),
+        Selection::from_fn(|system| system == System::Movement),
+    )
+}
+
+pub(super) fn movement_frame(
+    inputs: MovementInputs,
+    world: world::Admitted<'_>,
+) -> AdvanceInput<'_> {
+    MovementFrame { inputs, world }.into()
 }
 
 pub(super) fn stimuli() -> MovementInputs {
@@ -113,38 +133,19 @@ pub(super) fn terrain(
 fn carried_movement_and_restored_continuation_preserve_accumulated_fall() {
     let (mut carried, content, rules) = movement();
     let world = empty_world();
-    let world = world.whole();
-    let first = carried
-        .advance(AdvanceInput::Movement {
-            inputs: stimuli(),
-            world,
-        })
-        .unwrap();
-    let OwnedState::Movement(after_first) = carried.state() else {
-        panic!("movement scope");
-    };
+    let frame = || movement_frame(stimuli(), world.whole());
+    let first = carried.advance(frame()).unwrap();
+    let after_first = carried.world().unwrap().movement.as_ref().unwrap();
     let first_y = after_first.position.y;
     assert_eq!(first_y, fixtures::samus().position.y);
     assert!(after_first.vertical.speed.0 > 0);
     let mut restored = Production::restore(&carried.save().unwrap(), content, rules).unwrap();
     assert_eq!(restored.state(), carried.state());
-    let second = carried
-        .advance(AdvanceInput::Movement {
-            inputs: stimuli(),
-            world,
-        })
-        .unwrap();
-    let continued = restored
-        .advance(AdvanceInput::Movement {
-            inputs: stimuli(),
-            world,
-        })
-        .unwrap();
+    let second = carried.advance(frame()).unwrap();
+    let continued = restored.advance(frame()).unwrap();
     assert_eq!(second, continued);
     assert_eq!(carried.state(), restored.state());
-    let OwnedState::Movement(after_second) = carried.state() else {
-        panic!("movement scope");
-    };
+    let after_second = carried.world().unwrap().movement.as_ref().unwrap();
     assert!(after_second.position.y.0 > first_y.0);
     assert_ne!(first, second);
 }
@@ -152,26 +153,27 @@ fn carried_movement_and_restored_continuation_preserve_accumulated_fall() {
 #[test]
 fn unknown_movement_pose_refuses_without_committing() {
     let (mut production, content, _) = movement();
-    let OwnedState::Movement(samus) = &mut production.state else {
+    let OwnedState::Systems { world, .. } = &mut production.state else {
         panic!("movement scope");
     };
+    let samus = world.movement.as_mut().unwrap();
     samus.pose.facing = types::Facing::Screen;
     let missing = samus.pose;
-    let ProductionContent::Movement(content) = content else {
+    let ProductionContent::Systems(content) = content else {
         panic!("movement content");
     };
-    assert!(content.radius(missing).is_none());
+    assert!(content.movement.as_ref().unwrap().radius(missing).is_none());
     let before = production.clone();
     let saved = production.save().unwrap();
     for elevator_moving in [false, true] {
         assert_eq!(
-            production.advance(AdvanceInput::Movement {
-                inputs: MovementInputs {
+            production.advance(movement_frame(
+                MovementInputs {
                     elevator_moving,
                     ..stimuli()
                 },
-                world: empty_world().whole(),
-            }),
+                empty_world().whole()
+            )),
             Err(ProductionFault::Unsupported(Unsupported::PoseContent(
                 missing
             ))),
@@ -190,17 +192,16 @@ fn admitted_screen_pose_still_refuses_a_moving_elevator() {
         .find(|entry| entry.key.facing == types::Facing::Screen)
         .unwrap()
         .key;
-    let mut production =
-        Production::admit(ProductionSeed::Movement(samus), content, rules).unwrap();
+    let mut production = Production::admit(movement_seed(samus), content, rules).unwrap();
     let before = production.clone();
     assert_eq!(
-        production.advance(AdvanceInput::Movement {
-            inputs: MovementInputs {
+        production.advance(movement_frame(
+            MovementInputs {
                 elevator_moving: true,
                 ..stimuli()
             },
-            world: empty_world().whole(),
-        }),
+            empty_world().whole()
+        )),
         Err(ProductionFault::Unsupported(Unsupported::ElevatorBody)),
     );
     assert_eq!(production, before);
@@ -218,10 +219,10 @@ fn wrong_scope_and_missing_input_leave_movement_and_checkpoint_unchanged() {
         Err(ProductionFault::WrongScope)
     );
     assert_eq!(
-        production.advance(AdvanceInput::Missing(Scope::Movement)),
-        Err(ProductionFault::Unsupported(Unsupported::MissingInput(
-            Scope::Movement
-        )))
+        production.advance(AdvanceInput::Systems(FrameInput::default())),
+        Err(ProductionFault::Unsupported(
+            Unsupported::MissingSystemInput(System::Movement)
+        ))
     );
     assert_eq!(production.save().unwrap(), saved);
 }
@@ -279,28 +280,23 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
             samus_movement::Dashing::On,
         ),
     ] {
-        let mut production = Production::admit(
-            ProductionSeed::Movement(seed),
-            content.clone(),
-            rules.clone(),
-        )
-        .unwrap();
+        let mut production =
+            Production::admit(movement_seed(seed), content.clone(), rules.clone()).unwrap();
         let outputs = production
-            .advance(AdvanceInput::Movement {
-                inputs: MovementInputs {
+            .advance(movement_frame(
+                MovementInputs {
                     pad: button,
                     pressed: button,
                     ..stimuli()
                 },
                 world,
-            })
+            ))
             .unwrap();
-        let OwnedState::Movement(after) = production.state() else {
-            panic!("movement scope");
-        };
-        let ProductionOutputs::Movement(outputs) = outputs else {
+        let after = production.world().unwrap().movement.as_ref().unwrap();
+        let ProductionOutputs::Systems(outputs) = outputs else {
             panic!("movement outputs");
         };
+        let outputs = outputs.movement.unwrap();
         assert_eq!(after.pose, types::Pose { aim, ..seed.pose });
         assert_eq!(after.run.dash, dash);
         assert_eq!(after.run.dashing, dashing);
@@ -320,10 +316,7 @@ fn the_rooms_refusal_reaches_the_caller_and_leaves_her_state() {
     let (mut production, _, _) = movement();
     let before = production.clone();
     let world = terrain(32, vec![types::room_cell::CellKind::Air; 32]);
-    let refused = production.advance(AdvanceInput::Movement {
-        inputs: stimuli(),
-        world: world.whole(),
-    });
+    let refused = production.advance(movement_frame(stimuli(), world.whole()));
     let Err(ProductionFault::Movement(samus_movement::Unmoved::Refused(refused))) = refused else {
         panic!("a refused frame: {refused:?}");
     };

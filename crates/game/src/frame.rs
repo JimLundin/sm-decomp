@@ -3,7 +3,7 @@ use enum_map::{Enum, EnumMap};
 
 use super::{
     AdmissionFault, AppearanceContent, ProductionFault, Unsupported, animation, camera_semantic,
-    connected,
+    connected, movement,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
@@ -41,14 +41,32 @@ impl Default for Rules {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Borrowed<'a> {
+    pub movement: Option<MovementFrame<'a>>,
     pub connected: Option<connected::FrameInput<'a>>,
     pub appearance: Option<&'a samus_appearance::Frame>,
     pub camera: Option<&'a world_camera::Frame<'a>>,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct MovementFrame<'a> {
+    pub inputs: super::MovementInputs,
+    pub world: super::world::Admitted<'a>,
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FrameInput<'a> {
     pub borrowed: Borrowed<'a>,
+}
+
+impl<'a> From<MovementFrame<'a>> for super::AdvanceInput<'a> {
+    fn from(frame: MovementFrame<'a>) -> Self {
+        Self::Systems(FrameInput {
+            borrowed: Borrowed {
+                movement: Some(frame),
+                ..Borrowed::default()
+            },
+        })
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -86,18 +104,21 @@ pub(super) fn validate(
             return Err(AdmissionFault::MissingSystemContent(system));
         }
     }
-    if selection[System::Movement] {
-        if !selection[System::Appearance]
-            || !selection[System::Camera]
-            || selection[System::Hud] != world.hud.is_some()
-        {
-            return Err(AdmissionFault::Connected(connected::Fault::Family));
+    if let Some(movement) = content.movement.as_deref()
+        && let Some(samus) = world.movement
+        && selection[System::Movement]
+    {
+        movement.validate()?;
+        if world.playing.is_some() {
+            if !selection[System::Appearance] {
+                return Err(AdmissionFault::Connected(connected::Fault::Family));
+            }
+            connected::validate(world, content).map_err(AdmissionFault::Connected)?;
+        } else if movement.pose(samus.pose).is_none() {
+            return Err(AdmissionFault::MissingPose(samus.pose));
         }
-        if let Some(movement) = &content.movement {
-            movement.validate()?;
-        }
-        connected::validate(world, content).map_err(AdmissionFault::Connected)?;
-    } else if selection[System::Hud] {
+    }
+    if selection[System::Hud] && (!selection[System::Movement] || world.playing.is_none()) {
         return Err(AdmissionFault::Connected(connected::Fault::Family));
     }
     Ok(())
@@ -110,7 +131,7 @@ pub(super) fn advance(
     rules: &Rules,
     input: FrameInput<'_>,
 ) -> Result<Bus, ProductionFault> {
-    if selection[System::Movement] {
+    if selection[System::Movement] && world.playing.is_some() {
         let frame = input
             .borrowed
             .connected
@@ -137,7 +158,25 @@ fn step(
 ) -> Result<(), ProductionFault> {
     let missing = ProductionFault::Unsupported(Unsupported::MissingSystemInput(system));
     match system {
-        System::Movement | System::Hud => return Err(ProductionFault::WrongScope),
+        System::Movement => {
+            let (Some(state), Some(content)) =
+                (world.movement.as_mut(), content.movement.as_deref())
+            else {
+                return Err(ProductionFault::WrongScope);
+            };
+            let frame = borrowed.movement.ok_or(missing)?;
+            bus.movement = Some(
+                movement::advance_scoped(
+                    state,
+                    content,
+                    &rules.movement,
+                    &frame.inputs,
+                    &frame.world,
+                )?
+                .map_err(ProductionFault::Movement)?,
+            );
+        }
+        System::Hud => return Err(ProductionFault::WrongScope),
         System::Appearance => {
             let (Some(state), Some(content)) =
                 (world.appearance.as_mut(), content.appearance.as_deref())

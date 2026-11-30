@@ -12,7 +12,6 @@ pub enum OwnedState {
     Flashback(Box<types::flashback::EncounterState>),
     Discovery(Box<types::discovery::DiscoveryState>),
     HealthTail(Box<crate::production::health_tail::State>),
-    Movement(samus_movement::Samus),
     MovementTouchdown(Box<crate::production::movement_touchdown::State>),
     Audio(Box<audio_transport::State>),
     WeaponsContact(Box<weapons_projectiles::State>),

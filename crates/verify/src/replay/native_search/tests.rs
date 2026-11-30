@@ -6,7 +6,6 @@ use crate::replay::{
     runner, touched_cells,
 };
 use data::level::slope::{Shape, Slopes, Square, Surface};
-use game::production::{ProductionContent, ProductionRules, ProductionSeed};
 
 fn source() -> (PathBuf, PathBuf) {
     (
@@ -232,12 +231,9 @@ fn native_search_actual_query_refusal_retains_complete_state_and_output() {
         },
     )
     .unwrap();
-    let mut production = Production::admit(
-        ProductionSeed::Movement(inputs.seed),
-        ProductionContent::Movement(inputs.content.movement.clone()),
-        ProductionRules::Movement(samus_movement::Rules::default()),
-    )
-    .unwrap();
+    let (mut production, _, _) =
+        super::super::admission::admit_movement(inputs.seed, inputs.content.movement.clone())
+            .unwrap();
     let output = inputs
         .advance(&mut production, case.end.cut_inclusive)
         .unwrap();

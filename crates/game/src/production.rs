@@ -41,7 +41,7 @@ pub use content::{MovementContent, PoseContent, ProductionContent, ProductionRul
 pub use immutable::CameraRules;
 pub use movement::MovementInputs;
 use played::{departure, landing_site};
-pub use systems::{Borrowed, Bus, Content, FrameInput, Rules, Selection, System};
+pub use systems::{Borrowed, Bus, Content, FrameInput, MovementFrame, Rules, Selection, System};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope {
@@ -57,7 +57,6 @@ pub enum Scope {
     Flashback,
     Discovery,
     HealthTail,
-    Movement,
     MovementTouchdown,
     Audio,
     WeaponsContact,
@@ -80,7 +79,6 @@ pub enum ProductionSeed {
     Flashback(Box<flashback::EncounterState>),
     Discovery(Box<discovery::DiscoveryState>),
     HealthTail(Box<health_tail::State>),
-    Movement(samus_movement::Samus),
     MovementTouchdown(Box<movement_touchdown::State>),
     Audio(Box<audio_transport::State>),
     WeaponsContact(Box<weapons_projectiles::State>),
@@ -102,10 +100,6 @@ pub enum AdvanceInput<'a> {
     LandingSite(landing_site::Work),
     Zebes(screens_zebes::FrameAdvance),
     HealthTail(&'a health_tail::Frame),
-    Movement {
-        inputs: MovementInputs,
-        world: world::Admitted<'a>,
-    },
     MovementTouchdown(movement_touchdown::Input<'a>),
     Audio {
         offers: &'a [audio_transport::Offer],
@@ -139,7 +133,6 @@ pub enum ProductionOutputs {
     LandingSite,
     Zebes(Box<zebes::Output>),
     HealthTail(health_tail::Output),
-    Movement(samus_movement::Outcome),
     MovementTouchdown(Box<movement_touchdown::Outputs>),
     Audio,
     WeaponsContact(weapons::WeaponsOutputs),
@@ -275,17 +268,6 @@ impl Production {
                 OwnedState::MovementTouchdown(state)
             }
             (
-                ProductionSeed::Movement(samus),
-                ProductionContent::Movement(content),
-                ProductionRules::Movement(_),
-            ) => {
-                content.validate()?;
-                if content.pose(samus.pose).is_none() {
-                    return Err(AdmissionFault::MissingPose(samus.pose));
-                }
-                OwnedState::Movement(samus)
-            }
-            (
                 ProductionSeed::WeaponsContact(state),
                 ProductionContent::WeaponsContact(content),
                 ProductionRules::WeaponsContact(_),
@@ -365,7 +347,6 @@ impl Production {
             OwnedState::Flashback(_) => Scope::Flashback,
             OwnedState::Discovery(_) => Scope::Discovery,
             OwnedState::HealthTail(_) => Scope::HealthTail,
-            OwnedState::Movement(_) => Scope::Movement,
             OwnedState::MovementTouchdown(_) => Scope::MovementTouchdown,
             OwnedState::Audio(_) => Scope::Audio,
             OwnedState::WeaponsContact(_) => Scope::WeaponsContact,
@@ -440,15 +421,6 @@ impl Production {
                 state, content, audio, rules, &input,
             )?)),
             (
-                OwnedState::Movement(samus),
-                ProductionContent::Movement(content),
-                ProductionRules::Movement(rules),
-                AdvanceInput::Movement { inputs, world },
-            ) => ProductionOutputs::Movement(
-                movement::advance_scoped(samus, content, rules, &inputs, &world)?
-                    .map_err(ProductionFault::Movement)?,
-            ),
-            (
                 OwnedState::WeaponsContact(state),
                 ProductionContent::WeaponsContact(content),
                 ProductionRules::WeaponsContact(rules),
@@ -487,7 +459,6 @@ impl Production {
             | OwnedState::Blackout(_)
             | OwnedState::Zebes(_)
             | OwnedState::HealthTail(_)
-            | OwnedState::Movement(_)
             | OwnedState::WeaponsContact(_)
             | OwnedState::IntroMissiles(_)
             | OwnedState::Systems { .. }
@@ -508,7 +479,6 @@ impl Production {
             OwnedState::Discovery(state) => (canonical::to_bytes(state), None),
             OwnedState::HealthTail(state) => (canonical::to_bytes(state), None),
             OwnedState::Zebes(state) => (canonical::to_bytes(state), None),
-            OwnedState::Movement(state) => (canonical::to_bytes(state), None),
             OwnedState::Audio(state) => (canonical::to_bytes(state), None),
             OwnedState::MovementTouchdown(state) => (canonical::to_bytes(state), None),
             OwnedState::WeaponsContact(state) => (canonical::to_bytes(state), None),
@@ -551,7 +521,6 @@ impl Production {
             ProductionContent::LandingSite(_) => ProductionSeed::LandingSite(decode(saved)?),
             ProductionContent::Zebes(_) => ProductionSeed::Zebes(decode(saved)?),
             ProductionContent::HealthTail(_) => ProductionSeed::HealthTail(decode(saved)?),
-            ProductionContent::Movement(_) => ProductionSeed::Movement(decode(saved)?),
             ProductionContent::MovementTouchdown(..) => {
                 ProductionSeed::MovementTouchdown(decode(saved)?)
             }

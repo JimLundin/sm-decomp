@@ -7,7 +7,6 @@ use crate::replay::cache_failure;
 use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules,
 };
-use game::state::owned::OwnedState;
 
 pub(super) struct Tape<T> {
     first: u64,
@@ -187,7 +186,8 @@ impl InputReader {
             Self::Recorded(reader) => reader.advance(production, cut),
             Self::Audio(tape) => audio::advance(production, tape, cut),
             Self::Movement { cache, content } => {
-                let OwnedState::Movement(samus) = production.state() else {
+                let Some(samus) = production.world().and_then(|world| world.movement.as_ref())
+                else {
                     return Err(data_failure(Some(cut), "movement owned scope"));
                 };
                 let initial_pose = samus.pose;
@@ -202,10 +202,13 @@ impl InputReader {
                     content,
                 )?;
                 production
-                    .advance(AdvanceInput::Movement {
-                        inputs: inputs.stimuli(),
-                        world: inputs.world.whole(),
-                    })
+                    .advance(
+                        game::production::MovementFrame {
+                            inputs: inputs.stimuli(),
+                            world: inputs.world.whole(),
+                        }
+                        .into(),
+                    )
                     .map_err(|fault| {
                         movement::advance_failure(
                             cut,
@@ -241,7 +244,7 @@ fn movement_actual(
     outputs: &samus_movement::Outcome,
     cut: u64,
 ) -> Result<Vec<Observation>, Outcome> {
-    let OwnedState::Movement(state) = production.state() else {
+    let Some(state) = production.world().and_then(|world| world.movement.as_ref()) else {
         return Err(data_failure(Some(cut), "movement owned scope"));
     };
     let mut actual = movement_state_fields(state);
@@ -327,8 +330,11 @@ impl ActualReader {
             (
                 Self::NativeSearch(retained),
                 InputReader::NativeSearch(_),
-                ProductionOutputs::Movement(outputs),
+                ProductionOutputs::Systems(outputs),
             ) => {
+                let outputs = outputs
+                    .movement
+                    .ok_or_else(|| data_failure(Some(cut), "native search movement output"))?;
                 let fields = super::touched_cells::actual(&outputs)?;
                 *retained = Some(Box::new(outputs));
                 Ok(fields)
@@ -344,11 +350,12 @@ impl ActualReader {
                 InputReader::EarlyMap(_),
                 ProductionOutputs::Systems(_),
             ) => super::early_map::actual(production, Some(cut), cut == *carry_cut),
-            (
-                Self::Movement,
-                InputReader::Movement { .. },
-                ProductionOutputs::Movement(outputs),
-            ) => movement_actual(production, &outputs, cut),
+            (Self::Movement, InputReader::Movement { .. }, ProductionOutputs::Systems(outputs)) => {
+                let outputs = outputs
+                    .movement
+                    .ok_or_else(|| data_failure(Some(cut), "movement output"))?;
+                movement_actual(production, &outputs, cut)
+            }
             _ => Err(data_failure(Some(cut), "actual projection scope")),
         }
     }
@@ -390,7 +397,8 @@ impl ActualReader {
             Self::Recorded(actual) => actual.initial(production),
             Self::Audio(aliases) => audio::actual(production, aliases),
             Self::Movement => {
-                let OwnedState::Movement(state) = production.state() else {
+                let Some(state) = production.world().and_then(|world| world.movement.as_ref())
+                else {
                     return Err(data_failure(None, "movement null scope"));
                 };
                 let mut null = movement_state_fields(state);

@@ -1,8 +1,7 @@
 use super::{compare::Observation, data_failure, movement, result::Outcome};
 use crate::{lock::Sha256, source};
 use game::production::world::Refusal;
-use game::production::{AdvanceInput, Production, ProductionFault, ProductionOutputs};
-use game::state::owned::OwnedState;
+use game::production::{MovementFrame, Production, ProductionFault, ProductionOutputs};
 use samus_movement::{Refused, Unmoved};
 use std::path::{Path, PathBuf};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
@@ -165,17 +164,20 @@ impl Inputs {
                 "native search opportunity schedule",
             ));
         }
-        let OwnedState::Movement(state) = production.state() else {
+        let Some(state) = production.world().and_then(|world| world.movement.as_ref()) else {
             return Err(data_failure(Some(cut), "native search owned scope"));
         };
         let initial_pose = state.pose;
         let inputs = &self.input;
         let mut candidate = production.clone();
         let outputs = candidate
-            .advance(AdvanceInput::Movement {
-                inputs: inputs.stimuli(),
-                world: inputs.world.within_rows(),
-            })
+            .advance(
+                MovementFrame {
+                    inputs: inputs.stimuli(),
+                    world: inputs.world.within_rows(),
+                }
+                .into(),
+            )
             .map_err(|fault| {
                 let outside = matches!(
                     fault,
