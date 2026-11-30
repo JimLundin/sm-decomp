@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
 use types::room_cell::{
     CellKind, DoorMark, DoorPlace, Inside, Mark, MarkMeaning, ReactingBody, ReactingKind,
-    ReactingMark, ReactionName, ReactsTo, RoomCell, SHAPE_COUNT, StandInWay,
+    ReactingMark, ReactionName, ReactsTo, RoomCell, SHAPE_COUNT, ShapeNumber, StandInWay,
 };
 use types::{Cell, ScreenKind, Script};
 use types::{Family, Look, Pair, Picture, SlopeFactor};
@@ -184,6 +184,30 @@ fn a_surface_depth_loads_only_through_its_check() {
     assert_eq!(round_trip(deepest), deepest);
     assert!(loads::<SurfaceDepth>("value = 31"));
     assert!(!loads::<SurfaceDepth>("value = 32"));
+}
+
+/// `value`'s saved table.
+fn saved<T: Serialize>(value: T) -> String {
+    toml::to_string(&Saved { value }).expect("the value saves")
+}
+
+#[test]
+fn the_index_of_a_doors_mark_saves_as_its_number_and_loads_only_as_0_to_127() {
+    let highest = DoorPlace::new(127).expect("place 127, the highest a mark can name");
+    assert_eq!(saved(highest).trim(), "value = 127");
+    assert_eq!(round_trip(highest), highest);
+    assert!(loads::<DoorPlace>("value = 0"));
+    assert!(!loads::<DoorPlace>("value = 128"));
+    assert!(!loads::<DoorPlace>("value = 256"), "past a byte");
+}
+
+#[test]
+fn a_shape_number_saves_as_its_number_and_loads_only_as_0_to_31() {
+    assert_eq!(saved(ShapeNumber::LAST).trim(), "value = 31");
+    assert_eq!(round_trip(ShapeNumber::LAST), ShapeNumber::LAST);
+    assert!(loads::<ShapeNumber>("value = 0"));
+    assert!(!loads::<ShapeNumber>("value = 32"));
+    assert!(!loads::<ShapeNumber>("value = 256"), "past a byte");
 }
 
 #[test]

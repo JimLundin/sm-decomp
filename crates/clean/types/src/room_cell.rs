@@ -6,6 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::bounded::Bounded;
 use crate::{Flip, Look, MetAs};
 
 /// One 16 px cell of the room: its kind, its mark and the picture it shows.
@@ -114,44 +115,14 @@ pub struct DoorMark {
     pub flag: bool,
 }
 
-/// The most places a door's mark can name: 0 to 127.
-const LAST_DOOR_PLACE: u8 = 127;
+/// Spec: `DoorCells`. The last place a door's mark can name, 127: places run from 0 to 127.
+const LAST_DOOR_PLACE: u16 = 127;
 
-/// Where a door stands among the room's doors, from 0 to 127.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u8", into = "u8")]
-pub struct DoorPlace(u8);
-
-impl DoorPlace {
-    /// The place `place`, if a mark can name it (0 to 127).
-    #[must_use]
-    pub const fn new(place: u8) -> Option<Self> {
-        if place <= LAST_DOOR_PLACE {
-            Some(Self(place))
-        } else {
-            None
-        }
-    }
-
-    /// Its number in the room's doors, from 0.
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
-}
-
-impl TryFrom<u8> for DoorPlace {
-    type Error = &'static str;
-
-    fn try_from(place: u8) -> Result<Self, Self::Error> {
-        Self::new(place).ok_or("a door's place is 0 to 127")
-    }
-}
-
-impl From<DoorPlace> for u8 {
-    fn from(place: DoorPlace) -> Self {
-        place.get()
-    }
+bounded_quantity! {
+    /// Spec: `DoorCells`. Where a door stands among the room's doors: a zero-based index from 0
+    /// to 127, held as a byte. It selects the room's door at that place, when the room has one.
+    /// It is read from and written as its number.
+    pub struct DoorPlace(Bounded<u8, 0, LAST_DOOR_PLACE>) as u8;
 }
 
 /// A slope cell's mark: its shape, its flips, and a flag nothing reads.
@@ -165,47 +136,23 @@ pub struct SlopeMark {
     pub flag: bool,
 }
 
-/// The last shape a slope cell's mark can name: shapes are numbered 0 to 31.
-const LAST_SHAPE: u8 = 31;
+/// Spec: `SlopeCells`. The last shape a slope cell's mark can name, 31: shapes run from 0 to 31.
+const LAST_SHAPE: u16 = 31;
 
-/// How many shapes a slope cell's mark can name: 32, numbered 0 to 31.
+/// Spec: `SlopeCells`. How many shapes the room has, 32: one for each number from 0 to
+/// `LAST_SHAPE`, which this module's tests hold it to.
 pub const SHAPE_COUNT: usize = 32;
 
-/// A slope shape's number, 0 to 31.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(try_from = "u8", into = "u8")]
-pub struct ShapeNumber(u8);
+bounded_quantity! {
+    /// Spec: `SlopeCells`. A slope shape's number: a zero-based index from 0 to 31, held as a
+    /// byte, which selects that shape among the room's 32. Numbers keep their numeric order. It is
+    /// read from and written as its number.
+    pub struct ShapeNumber(Bounded<u8, 0, LAST_SHAPE>) as u8;
+}
 
 impl ShapeNumber {
-    /// The shape `number`, if a mark can name it (0 to 31).
-    #[must_use]
-    pub const fn new(number: u8) -> Option<Self> {
-        if number <= LAST_SHAPE {
-            Some(Self(number))
-        } else {
-            None
-        }
-    }
-
-    /// Its number.
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
-}
-
-impl TryFrom<u8> for ShapeNumber {
-    type Error = &'static str;
-
-    fn try_from(number: u8) -> Result<Self, Self::Error> {
-        Self::new(number).ok_or("a slope's shape is 0 to 31")
-    }
-}
-
-impl From<ShapeNumber> for u8 {
-    fn from(number: ShapeNumber) -> Self {
-        number.get()
-    }
+    /// Spec: `SlopeCells`. Shape 31, the last of the room's 32 shapes.
+    pub const LAST: Self = Self(Bounded::HIGHEST);
 }
 
 /// A reacting cell's mark: the room's number for it, what it means, and whether she holds a place
@@ -257,3 +204,6 @@ pub enum Inside {
     /// While it is reacting air, each of her points inside it holds a place until the run.
     HoldsPlace,
 }
+
+#[cfg(test)]
+mod tests;
