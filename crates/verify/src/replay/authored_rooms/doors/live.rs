@@ -1,7 +1,7 @@
 use super::{Approach, DoorCase, Motion, Transition, cell, position, replace};
 use crate::replay::authored_rooms::load;
 use game::production::{connected::inputs::Inputs, played};
-use types::{Heading, button};
+use types::{Heading, Pair, Parts, button};
 use world_doors::{Doors, Passage, Phase};
 
 struct Scenario {
@@ -52,27 +52,42 @@ impl Scenario {
         let mut fresh = state.clone();
         fresh.passage.room = load(&self.content.rooms).unwrap();
         fresh.passage.doors = Doors::Play;
+        fresh.passage.awaiting_actors = false;
+        fresh.passage.station = self.source.passage.station;
+        fresh.passage.map_room = self.source.passage.map_room;
         fresh.samus = self.source.samus.clone();
         fresh.camera = self.source.camera;
         fresh.palette = self.source.palette;
         fresh.restore_passage(&state.passage_checkpoint()).unwrap();
-        assert!(fresh == *state);
+        assert!(
+            fresh.passage.room.geometry == state.passage.room.geometry,
+            "checkpoint restores live room geometry"
+        );
+        assert!(fresh == *state, "checkpoint restores the passage and Samus");
         fresh
     }
 
-    fn observe(&self, state: &mut played::State, expected: &Transition) {
+    fn observe(&self, case: &DoorCase, state: &mut played::State, expected: &Transition) {
         let output = self.step(state);
         let movement = output.movement.unwrap();
-        for &point in &expected.reached {
-            assert!(
-                movement
-                    .reached
+        let reached: Vec<_> = movement
+            .reached
+            .iter()
+            .filter_map(|touch| {
+                let point = [touch.cell.x, touch.cell.y];
+                case.placements
                     .iter()
-                    .any(|touch| touch.cell == cell(point)),
-                "played {} reaches {point:?}",
-                expected.approach
-            );
-        }
+                    .any(|placement| {
+                        placement.version == case.version && placement.footprint.contains(&point)
+                    })
+                    .then_some(point)
+            })
+            .collect();
+        assert_eq!(
+            reached, expected.reached,
+            "played {} reach order",
+            expected.approach
+        );
         let Some(exit) = expected.doorway else {
             assert_eq!(state.passage.doors, Doors::Play);
             return;
@@ -90,7 +105,7 @@ impl Scenario {
         };
         for _ in 0..1024 {
             if scope(state) {
-                self.placement(state, expected);
+                self.placement(case, state, expected);
                 return;
             }
             self.step(state);
@@ -98,13 +113,47 @@ impl Scenario {
         panic!("played passage did not offer placement");
     }
 
-    fn placement(&self, live: &mut played::State, expected: &Transition) {
+    fn placement(&self, case: &DoorCase, live: &mut played::State, expected: &Transition) {
+        let before = live.camera.seen();
         let mut restored = self.restore(live);
         assert!(self.step(live) == self.step(&mut restored));
         assert!(restored == *live);
         let wanted = position(expected.position.unwrap());
         assert_eq!(live.samus.movement.position, wanted);
-        assert_eq!(live.camera.seen(), wanted);
+        let seen = live.camera.seen();
+        assert_eq!(
+            Pair {
+                x: seen.x.pixel(),
+                y: seen.y.pixel()
+            },
+            Pair {
+                x: wanted.x.pixel(),
+                y: wanted.y.pixel()
+            }
+        );
+        assert_eq!(
+            Pair {
+                x: seen.x.sub(),
+                y: seen.y.sub()
+            },
+            Pair {
+                x: before.x.sub(),
+                y: before.y.sub()
+            }
+        );
+        let index = case
+            .arrivals
+            .iter()
+            .position(|arrival| Some(&arrival.room) == expected.room.as_ref())
+            .unwrap();
+        assert_eq!(
+            live.passage.room.id,
+            data::id::RoomId(u16::try_from(index).unwrap())
+        );
+        assert_eq!(
+            live.passage.room.entered_through,
+            expected.doorway.map(data::id::DoorwayId)
+        );
         let mut placed = self.restore(live);
         assert!(self.step(live) == self.step(&mut placed));
         assert!(placed == *live);
@@ -125,7 +174,7 @@ fn passing() -> played::passage::Passing {
         work_done: true,
         publishes: true,
         actor_fetch: passage::ActorFetch::Place,
-        enemy_tiles: passage::EnemyTileTransfer::Published,
+        enemy_tiles: passage::EnemyTileTransfer::Waiting,
         shaft_background: room_tiles::ShaftBackground::Pending,
         shaft_raster: passage::ShaftRaster::Pending,
         room_hdma: passage::RoomHdma::Hold,
@@ -173,10 +222,26 @@ pub(super) fn run(case: &DoorCase) {
     let at = cell(stage.seal.unwrap());
     for expected in &stage.transition {
         let mut fresh = scenario.fresh();
+        case.check_contacts(
+            &scenario.content.rooms,
+            &fresh.passage.room,
+            case.stage
+                .iter()
+                .find(|stage| stage.redirect.is_some())
+                .unwrap()
+                .contacts
+                .as_ref()
+                .unwrap(),
+        );
         replace(
             &mut fresh.passage.room.geometry,
             at,
             types::room_cell::CellKind::Solid,
+        );
+        case.check_contacts(
+            &scenario.content.rooms,
+            &fresh.passage.room,
+            stage.contacts.as_ref().unwrap(),
         );
         let approach = case
             .approaches
@@ -185,8 +250,8 @@ pub(super) fn run(case: &DoorCase) {
             .unwrap();
         scenario.enter(&mut fresh, approach, &case.motion);
         let mut restored = scenario.restore(&fresh);
-        scenario.observe(&mut fresh, expected);
-        scenario.observe(&mut restored, expected);
+        scenario.observe(case, &mut fresh, expected);
+        scenario.observe(case, &mut restored, expected);
         assert!(fresh == restored);
     }
 }

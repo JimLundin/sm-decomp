@@ -442,13 +442,13 @@ pub(super) fn run(case: &DoorCase) {
             );
         }
         if stage.save {
-            checkpoint = Some(canonical::to_bytes(&live.geometry));
+            checkpoint = Some(live.checkpoint());
         }
         if stage.restore {
             let mut fresh = super::load(&rooms).unwrap();
             case.check_contacts(&rooms, &fresh, &stage.fresh.as_ref().unwrap().contacts);
             assert_ne!(fresh.geometry, live.geometry);
-            fresh.geometry = canonical::from_bytes(checkpoint.as_ref().unwrap()).unwrap();
+            fresh.restore(checkpoint.as_ref().unwrap()).unwrap();
             assert_eq!(fresh.geometry, live.geometry);
             live = fresh;
         }
