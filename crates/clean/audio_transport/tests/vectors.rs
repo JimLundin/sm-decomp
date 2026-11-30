@@ -6,10 +6,6 @@
     clippy::indexing_slicing,
     reason = "Fixture bounds are asserted by vector decoding"
 )]
-#![expect(
-    clippy::doc_markdown,
-    reason = "Spec entry identifiers are plain catalogue labels"
-)]
 mod support;
 use audio_transport::frame::{self, EffectCadence, FrameCadence, TurnCount};
 use audio_transport::*;

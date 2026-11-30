@@ -1,9 +1,4 @@
 #![cfg(not(doctest))]
-#![expect(
-    clippy::doc_markdown,
-    reason = "spec entries such as EventsHappen are named plainly, as Spec: Name, not as Rust items"
-)]
-
 mod inventory;
 mod percentage;
 mod places;

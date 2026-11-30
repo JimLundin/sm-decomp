@@ -1,9 +1,5 @@
 #![cfg(not(doctest))]
 #![expect(
-    clippy::doc_markdown,
-    reason = "Plain spec entry ids in Spec citations are intentional, not Rust item links"
-)]
-#![expect(
     clippy::similar_names,
     reason = "Shot state and its stable slot are distinct spec concepts consistently named shot and slot"
 )]

@@ -1,10 +1,5 @@
 #![cfg(not(doctest))]
 #![expect(
-    clippy::doc_markdown,
-    reason = "the docs name a spec entry in plain words, as Spec: Name, and keep backticks for \
-              Rust items"
-)]
-#![expect(
     clippy::redundant_pub_crate,
     reason = "an item only the crate's other modules use is marked pub(crate), so the crate's \
               public interface is only what lib.rs exports"
