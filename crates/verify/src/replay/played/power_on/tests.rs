@@ -147,7 +147,7 @@ fn discovery_seed(
         intro_rooms::actor(&seed.wram, &appearance).unwrap(),
         None,
     ));
-    intro.actors.entry.supplies.ammunition[types::save_files::Ammunition::Missiles].current =
+    intro.actors.entry.supplies.ammunition[types::supplies::Ammo::Missiles].count =
         super::word(&seed.wram, super::source::SAMUS_MISSILES).unwrap();
     intro.actors.battle = None;
     screens.counts = Counts {

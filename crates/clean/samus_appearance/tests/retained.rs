@@ -7,8 +7,8 @@ use samus_appearance::{
     FrameOutputs, FramePart, Frames, GrappleActivity, Hold, HurtCount, Inputs, Instruction,
     ItemControlAnswer, ItemControls, Laps, LapsLeft, Liquid, MoveEvent, Pace, Paces,
     PaletteObservations, PaletteOpportunity, Playhead, PulseColours, PulseObservations, Reading,
-    RoomColours, Rules, SelectedItem, ShownFrames, Sound, SoundQueue, SoundsWaiting, Step, Suit,
-    VisorDelay, VisorStep, update,
+    RoomColours, Rules, ShownFrames, Sound, SoundQueue, SoundsWaiting, Step, Suit, VisorDelay,
+    VisorStep, update,
 };
 use types::{
     Action, Aim, Body, BoostStage, Colour, Facing, Gun, Item, Legs, Pose, QueueAllowance,
@@ -411,8 +411,8 @@ fn item_controls_play_on_from_her_initialization() {
     let standing = upright(Action::Still);
     let frame = Frame {
         item_controls: ItemControls::Ran(ItemControlAnswer {
-            before: SelectedItem::None,
-            after: SelectedItem::None,
+            before: None,
+            after: None,
             eligibility: ControlEligibility::Eligible,
         }),
         ..frame(inputs(standing, standing), [FramePart::Initialization])

@@ -36,3 +36,47 @@ fn packed_maps_project_selected_cells_in_order_without_ceres() {
     assert_eq!(decoded.maps[Area::Crateria].as_slice()[13], 0);
     assert_eq!(decoded.maps[Area::Ceres].as_slice()[47], 0);
 }
+
+#[test]
+fn recognized_and_opaque_supply_words_round_trip() {
+    use types::save_files::{OpaqueValue, Stored};
+    use types::supplies::{Ammo, ReserveMode, Selectable, Stock};
+
+    let format = Format::test_format();
+    let mut payload = EncodedRun::zeroed();
+    for (weapon, selected) in [
+        (0, Stored::Known(None)),
+        (1, Stored::Known(Some(Selectable::Ammo(Ammo::Missiles)))),
+        (
+            2,
+            Stored::Known(Some(Selectable::Ammo(Ammo::SuperMissiles))),
+        ),
+        (3, Stored::Known(Some(Selectable::Ammo(Ammo::PowerBombs)))),
+        (4, Stored::Known(Some(Selectable::GrappleBeam))),
+        (5, Stored::Known(Some(Selectable::XRayScope))),
+        (u16::MAX, Stored::Unrecognized(OpaqueValue::Word(u16::MAX))),
+    ] {
+        payload.as_mut_slice()[24] = weapon;
+        for (mode, reserve_mode) in [
+            (0, Stored::Known(ReserveMode::NoTank)),
+            (1, Stored::Known(ReserveMode::Automatic)),
+            (2, Stored::Known(ReserveMode::Manual)),
+            (u16::MAX, Stored::Unrecognized(OpaqueValue::Word(u16::MAX))),
+        ] {
+            payload.as_mut_slice()[15] = mode;
+            payload.as_mut_slice()[18] = u16::MAX;
+            payload.as_mut_slice()[19] = 10;
+            let run = format.decode(&payload);
+            assert_eq!(run.profile.weapon, selected);
+            assert_eq!(run.profile.reserve_mode, reserve_mode);
+            assert_eq!(
+                run.profile.ammunition[Ammo::Missiles],
+                Stock {
+                    count: u16::MAX,
+                    capacity: 10,
+                }
+            );
+            assert_eq!(format.encode(&run), payload);
+        }
+    }
+}

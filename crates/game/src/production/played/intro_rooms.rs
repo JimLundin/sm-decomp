@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use types::intro_rooms::{self, CollisionGrid, IntroActor, IntroRoomContent, RoomStart};
 use types::item_controls::ItemControls;
 use types::playback::{ScenePhase, TimelinePlace};
-use types::save_files::SelectedWeapon;
+use types::supplies::{self, Selectable};
 use types::{Buttons, Parity, Pose};
 use world_intro_rooms::RoomCue;
 
@@ -168,7 +168,7 @@ impl Actor {
             health,
             shots: Box::new(weapons_projectiles::State::newly_created()),
             carry: ActorCarry {
-                selection: selection(Creation::SELECTION).ok_or(Fault::Selection)?,
+                selection: selection(Creation::SELECTION),
                 demo: DemoPad::default(),
             },
             turns: IntroTurnsState::created(Creation::CENTRE, made, Creation::RADIUS),
@@ -215,7 +215,6 @@ pub enum Fault {
     Order,
     OutsideRoom,
     ActiveEncounter,
-    Selection,
     Samus(super::Fault),
 }
 
@@ -257,14 +256,14 @@ impl State {
         let mut placed = IntroActor {
             centre: actor.samus.movement.position,
             previous: actor.turns.previous_centre,
-            selection: super::save_snapshot::selected_weapon(actor.carry.selection),
+            selection: super::save_snapshot::selected_item(actor.carry.selection),
             pad: intro_rooms::DemoPad {
                 held: actor.carry.demo.held,
                 pressed: actor.carry.demo.pressed,
             },
         };
         world_intro_rooms::place_samus_in_intro_room(&mut placed, room_start);
-        let selection = selection(placed.selection).ok_or(Fault::Selection)?;
+        let selection = selection(placed.selection);
         let standing = actor.stand_left(appearance)?;
         actor.samus.movement.position = placed.centre;
         actor.turns.start_room(standing, placed.previous);
@@ -328,8 +327,10 @@ impl State {
         activities[samus_appearance::Activity::Cinematic] = true;
         let energy = actor.health.energy.whole;
         let selected = match actor.carry.selection.item() {
-            Some(SelectableItem::Ammo(Ammo::Missiles)) => samus_appearance::SelectedItem::Missiles,
-            None => samus_appearance::SelectedItem::None,
+            Some(SelectableItem::Ammo(Ammo::Missiles)) => {
+                Some(Selectable::Ammo(supplies::Ammo::Missiles))
+            }
+            None => None,
             Some(_) => return Err(Fault::ActiveEncounter),
         };
         let (her, ()) = actor
@@ -413,17 +414,18 @@ pub struct FirstTurn {
     pub sounds: Vec<samus_appearance::SoundOffer>,
 }
 
-const fn selection(weapon: SelectedWeapon) -> Option<Selection> {
-    let item = match weapon {
-        SelectedWeapon::Nothing => return Some(Selection::None),
-        SelectedWeapon::Missiles => SelectableItem::Ammo(Ammo::Missiles),
-        SelectedWeapon::SuperMissiles => SelectableItem::Ammo(Ammo::SuperMissiles),
-        SelectedWeapon::PowerBombs => SelectableItem::Ammo(Ammo::PowerBombs),
-        SelectedWeapon::GrappleBeam => SelectableItem::GrappleBeam,
-        SelectedWeapon::XRayScope => SelectableItem::XRayScope,
-        SelectedWeapon::Unrecognized(_) => return None,
+const fn selection(item: Option<Selectable>) -> Selection {
+    let item = match item {
+        None => return Selection::None,
+        Some(Selectable::Ammo(ammo)) => SelectableItem::Ammo(match ammo {
+            supplies::Ammo::Missiles => Ammo::Missiles,
+            supplies::Ammo::SuperMissiles => Ammo::SuperMissiles,
+            supplies::Ammo::PowerBombs => Ammo::PowerBombs,
+        }),
+        Some(Selectable::GrappleBeam) => SelectableItem::GrappleBeam,
+        Some(Selectable::XRayScope) => SelectableItem::XRayScope,
     };
-    Some(Selection::Item(item))
+    Selection::Item(item)
 }
 
 const fn outside_room(fault: super::Fault) -> Fault {
