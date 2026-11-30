@@ -165,15 +165,12 @@ pub enum Keystroke {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FlightShows<T>(PhantomData<T>);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum NoFlightAction {}
-
 impl<T: program::Row> program::Family for FlightShows<T> {
     type Shows = T;
     type Hold = Frames;
-    type Signal = NoFlightAction;
-    type Spawn = NoFlightAction;
-    type Own = NoFlightAction;
+    type Signal = program::NoRow;
+    type Spawn = program::NoRow;
+    type Own = program::NoRow;
 }
 
 pub type LabelProgram = Program<FlightShows<Keystroke>>;
