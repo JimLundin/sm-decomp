@@ -3,6 +3,10 @@
 # carries the room's content: its size and its loaded cells. Centres are
 # [x, x fraction, y, y fraction], with whole pixels and fractions in 65536ths of a pixel.
 # A pad lists its held and new presses; an empty list is neutral.
+# "slope-look" is a Slope with look 31 flipped across. "spike-look" is Spikes with
+# look 32 flipped down. "grapple-look" is a GrappleBlock with look 33 flipped both ways.
+# "slope-mark" is a Slope mark with shape 3, flip down and flag set.
+# "door-mark" is a Door mark with door place 5 and flag set.
 
 [[vector]]
 id = "C-fight-room"
@@ -35,6 +39,22 @@ entries = ["ShowIntroRoom"]
 before = { size = [2, 2], cells = ["a", "b", "c", "d", "e", "f", "g", "h"], marks = ["one", "neutral", "two", "neutral", "one", "two", "neutral", "one"] }
 input = { start = "discovery", size = [3, 2], cells = ["p", "q", "r", "s", "t", "u"] }
 after = { size = [3, 2], cells = ["p", "q", "r", "s", "t", "u", "g", "h"], marks = ["one", "neutral", "two", "neutral", "one", "two", "neutral", "one"] }
+
+[[vector]]
+id = "C-fight-keeps-tail-kinds"
+source = "constructed"
+entries = ["ShowIntroRoom"]
+before = { size = [2, 2], cells = ["a", "b", "slope-look", "grapple-look"], marks = ["one", "two", "slope-mark", "door-mark"] }
+input = { start = "fight", size = [2, 2], cells = ["spike-look", "b"] }
+after = { size = [2, 2], cells = ["spike-look", "b", "slope-look", "grapple-look"], marks = ["neutral", "neutral", "neutral", "neutral"] }
+
+[[vector]]
+id = "C-discovery-keeps-typed-marks"
+source = "constructed"
+entries = ["ShowIntroRoom"]
+before = { size = [2, 2], cells = ["slope-look", "b", "c", "grapple-look"], marks = ["slope-mark", "two", "neutral", "door-mark"] }
+input = { start = "discovery", size = [2, 2], cells = ["spike-look", "b"] }
+after = { size = [2, 2], cells = ["spike-look", "b", "c", "grapple-look"], marks = ["slope-mark", "two", "neutral", "door-mark"] }
 
 [[vector]]
 id = "C-room-kept"

@@ -178,3 +178,10 @@ same-turn block-script call, and an ordinary version that seals. A model that ke
 bit through the build fails `rS1` at 296. One that ends the split at the exit setup fails at
 293. These are observer checks. Indexed production replay still needs the installer and the
 separate actor, haze and display routes for the remaining comparisons.
+
+The escape setup preserves the mark byte independently of the new solid kind. The shared
+cell projection carries the complete mark value through that edit. The synthetic seal case
+uses two typed marks on the four changed cells and a third on an adjacent unchanged cell.
+The level-tile adapter's round-trip witness exercises all 16 kinds, 256 marks and four
+orientations. The live room checkpoint witness exercises the edited geometry after fresh room
+admission, where a cell rebuilt from content alone would lose the edit.

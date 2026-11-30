@@ -124,3 +124,15 @@ The indexed fight and discovery cases each compare the interrupted installation 
 first completed turn through the production room adapter. Delaying installation first
 changes the fight's cell 0 at movie frame 2,219 and discovery's width at 3,517. Each case
 also restores the pending installation and completes the first turn from that checkpoint.
+
+The shared cell projection keeps kind, look and mark separately. Import the loaded cell words
+for their kind and look. On the fight start the encoded mark is zero over all backed cells.
+On discovery the encoded mark at each position is the carried mark. The mark can survive
+even when the new kind would give that mark a different meaning. The populated movie rooms
+reach that case with neutral marks. The constructed cases use named kinds, flipped looks
+and nonneutral typed marks to check the full carry and clear rules.
+
+Keep the indexed fight and discovery checkpoint witnesses. For the live room's edited-cell
+checkpoint witness, admit the same room content again and overlay the saved live cells.
+Compare the full cell at the edited position and the following cuts through the live room
+adapter. The [block owner](world-blocks.md) supplies the live geometry rule.

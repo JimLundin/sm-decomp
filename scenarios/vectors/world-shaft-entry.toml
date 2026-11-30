@@ -1,3 +1,4 @@
+# Cell marks use numbers or named mark values. The typed marks below give every field.
 # hud_lines is the split's count of HUD lines, or "None" with no split.
 # sealed_cells lists the four door cells that are solid at the cut.
 # requested_* is the room's transform. The recorded observations also carry what the display
@@ -59,6 +60,26 @@ after = { placement = true, haze = "Placed", cells = [
     { at = [2, 5], kind = "Door", look = 23, flips = [true, false], mark = 5 },
     { at = [1, 4], kind = "Air", look = 20, flips = [true, true], mark = 1 },
     { at = [3, 2], kind = "Door", look = 26, flips = [false, true], mark = 6 },
+] }
+
+[[vector]]
+id = "C-seal-keeps-typed-marks"
+source = "constructed"
+entries = ["ShaftDoorSeals"]
+before = { placement = false, haze = "None", cells = [
+    { at = [2, 1], kind = "Slope", look = 31, flips = [true, false], mark = { Slope = { shape = 3, flip = "Down", flag = true } } },
+    { at = [2, 2], kind = "Door", look = 32, flips = [false, true], mark = { Door = { door = 5, flag = true } } },
+    { at = [2, 3], kind = "GrappleBlock", look = 33, flips = [true, true], mark = 9 },
+    { at = [2, 4], kind = "Spikes", look = 34, flips = [false, false], mark = 7 },
+    { at = [3, 1], kind = "Slope", look = 35, flips = [true, true], mark = { Slope = { shape = 4, flip = "Across", flag = false } } },
+] }
+input = { setup = "SealEntrance", door_top = [2, 1] }
+after = { placement = true, haze = "Placed", cells = [
+    { at = [2, 1], kind = "Solid", look = 31, flips = [true, false], mark = { Slope = { shape = 3, flip = "Down", flag = true } } },
+    { at = [2, 2], kind = "Solid", look = 32, flips = [false, true], mark = { Door = { door = 5, flag = true } } },
+    { at = [2, 3], kind = "Solid", look = 33, flips = [true, true], mark = 9 },
+    { at = [2, 4], kind = "Solid", look = 34, flips = [false, false], mark = 7 },
+    { at = [3, 1], kind = "Slope", look = 35, flips = [true, true], mark = { Slope = { shape = 4, flip = "Across", flag = false } } },
 ] }
 
 [[vector]]
