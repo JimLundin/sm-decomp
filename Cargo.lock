@@ -717,7 +717,6 @@ dependencies = [
  "world_blocks",
  "world_camera",
  "world_doors",
- "world_haze",
  "world_quake",
 ]
 
