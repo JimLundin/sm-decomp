@@ -28,6 +28,14 @@ impl Stock {
         count: 0,
         capacity: 0,
     };
+
+    #[must_use]
+    pub const fn spent_one(self) -> Option<Self> {
+        match self.count.checked_sub(1) {
+            Some(count) => Some(Self { count, ..self }),
+            None => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

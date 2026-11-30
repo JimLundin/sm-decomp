@@ -1279,9 +1279,9 @@ case = "played any-power-on 0 569"
 name = "played-intro-debit-not-written-to-the-count"
 rule = "samus-intro-entry/IntroLendsHerEquipment"
 responsibility = "played"
-file = "crates/game/src/production/played/front_end/intro_cannon.rs"
-before = "*missiles = supplies.ammo;"
-after = "let _ = supplies.ammo;"
+file = "crates/game/src/production/played/intro_missiles.rs"
+before = "*owners.stock = stock;"
+after = "let _ = stock;"
 case = "played any-power-on 0 2310"
 
 [[fault]]
