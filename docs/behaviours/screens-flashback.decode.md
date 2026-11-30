@@ -162,3 +162,33 @@ sprite output. Use Python 3.11 or newer.
   encounter step when an overrun finishes first disagrees at cut 102 in the boss,
   ring schedule and ring State. Dropping the start fails the pending start and Y at
   cut 0 and the boss and schedule at cut 1.
+
+## Flash row and burst art outputs
+
+At `$8B:B846..B876` an even positive count takes the fill at `$B850..B860`.
+The loop writes `7FFFh` to all 16 palette words, including colour zero. Odd counts
+copy the complete normal row at `$B862..B872`. Zero skips both branches. The
+returning pre-instruction at `$B82E` skips the flash handler even with time left.
+Use `any-intro-2219:110..118` for the first contact and the eight following palette
+effects. The scoped replay compares the palette mirror and those 16 CGRAM words.
+On quiet beats compare absence of the encounter's request, since other owners can
+change the row. Production must use the destination carried by the encounter.
+
+The three spawns at `$8B:B7C6..B7DE` take the `CF1B` small clip. The five spawns
+at `$B7E1..B80B` take the `CF15` large clip. `$B98D/$B9D4` determine anchors and
+delays. In the record, use the active slot's current drawing and next-picture
+pointer to identify the family and image, and its place and rank to distinguish
+bursts in the same clip. The native blank image is zero. The reference reads
+small and large frames from the distinct pointer sequences at `$CDCB/$CDAB`.
+At `any-intro-2219:392` both families show image 1, at different places. At cut
+410 the nearest burst is blank while other bursts show. The last place joins
+at cut 455 on the reference encounter clock. Use `flashback/zebes-encounter` for
+the art parts and the row bytes, and `intro/flashback-from-page-one` for their
+production publication. The constructed art case uses distinct invented places
+to check all eight reports against the two named art families.
+
+The reference agrees with the 16 vectors that specify the row replacement or
+burst art. Its full-row comparison matches all 32 flash writes in the palette
+mirror and CGRAM. Its burst comparison matches the art family and image of
+every burst over 256 finished cuts from first appearance through hide. A
+reference that always supplies no burst art matches 1 of those cuts.

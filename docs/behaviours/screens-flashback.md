@@ -1,6 +1,6 @@
 # Mother Brain in the Zebes flashback
 
-Mechanisms: none
+Mechanisms: types::palette
 
 ## Header
 
@@ -9,7 +9,8 @@ Mechanisms: none
 appear. A ring can make Samus recoil. After enough hits, bursts and a vertical shake lead to
 the cue for page 2. The boss and bursts disappear as the intro dissolves back to text.
 [Encounter vectors](../../scenarios/vectors/screens-flashback.toml).
-This introduces the encounter owner. The engine has no encounter to replace.
+The encounter owns burst art selection and the palette replacement for the flash. These outputs
+replace those choices in game's played flashback adapter.
 
 **Reads.** The intro supplies the start and inherited room background Y, the even or odd beat
 of the current intro work frame, and the return dissolve reaching zero on this frame. Room
@@ -19,7 +20,7 @@ and whole X. The caller can also pass other shot kinds, which are ignored. Samus
 work frame can extend across more than one video cut.
 
 **Reports.** A missile impact request for a shot identity, a rightward ring knockback with
-two timer values, an optional palette replacement, the background Y, foreground pictures in
+two timer values, an optional palette row replacement, the background Y, foreground pictures in
 draw order, a cue for page 2 and a request to hide Samus and her shots. The impact request
 asks weapons to turn the flying missile into its impact at the same place. Samus's owners
 apply the ring result after movement and before drawing. Energy and ammo stay at their
@@ -44,6 +45,8 @@ Vectors use a zero-based animation step and count holds in beats.
 | --- | --- | --- |
 | Start pending | `PendingStart`, whether startup is ready for its first beat. Inherited Y is stored as `RoomBackgroundY` | EncounterStarts, EncounterBeats |
 | Mother Brain | optional `Brain` with `Endures` and prior hits, `Shaking` and elapsed shake beats, or `Returning` | BrainEndures, BrainFlashes, RingsSweep, BackgroundBobs, ReturnToPage |
+| Flash replacement | Optional `FlashRow` with a row of image colours and a fill of 16 equal `Colour` values or the imported normal `RowColours` | Video palette writer |
+| Burst drawing | `BurstPlace`, `BurstSize`, image number, room position, image palette and draw rank | Video sprite producer |
 | Flash beats remaining | `FlashBeats`, 0 to 8 | BrainFlashes |
 | Mother Brain animation | `ClipStep`, with a hold in beats | BrainBreathes, ReturnToPage, output |
 | Next pair | optional `RingPair`, first or second, with a hold in beats | RingsAppear, FightPictures |
@@ -133,16 +136,19 @@ resumes after an intervening video cut keeps whatever encounter step already ran
 
 - kind: output
 - summary: the boss and the rings share the palette that flashes after a missile hit.
-- params: 8 flash beats per hit. The unlit replacement is the imported full normal palette.
+- params: 8 flash beats per hit. Both flash replacements target row of image colours 7.
+  White uses the maximum red, green and blue channels, 31 each. The normal replacement
+  uses the complete imported boss palette in its original colour order.
 - switch: fixed
 - An enduring or shaking boss has an even, positive flash count at the start of the beat →
-  replace all 16 colours of image palette 7 with white and spend one beat of flash
-  [R-flash-white].
+  report a replacement for all 16 colours with the white fill and spend one beat of flash
+  [R-flash-white, C-full-white-row].
 - An enduring or shaking boss has an odd flash count at the start of the beat →
-  write the normal palette to all 16 colours of image palette 7 and spend one beat of
-  flash [R-flash-normal, R-flash-ends, C-flash-and-impact].
-- Palette writes run on positive flash counts during the enduring and shaking phases
-  [R-first-contact, R-return-first, C-short-return].
+  report a replacement of all 16 colours with the normal row and spend one beat of flash
+  [R-flash-normal, R-flash-ends, C-flash-and-impact].
+- An enduring or shaking boss with zero flash, a boss returning to the page, or no boss
+  → report no palette replacement [R-first-contact, R-return-first, C-short-return,
+  C-no-flash-row].
 - checked: oracle (R-flash-white, R-flash-normal, R-flash-ends, R-first-contact,
   R-return-first).
 
@@ -285,6 +291,9 @@ Cells: place, size, X and Y offset from Mother Brain in pixels, beats after the 
   after the ring departures, in the order in the burst table [R-first-pair, R-second-pair,
   R-last-contact, R-first-bursts, R-burst-blank, R-hide, C-shared-beat,
   C-hide-with-ring, C-rings-after-hide].
+- Each visible burst names the small or large art family from the Size column of the burst
+  table and its current image within that family. The same size sets its image hold.
+  A waiting or blank burst offers no art [R-first-bursts, R-burst-blank, C-burst-art].
 - checked: oracle (R-first-pair, R-second-pair, R-last-contact, R-first-bursts,
   R-burst-blank, R-hide).
 
