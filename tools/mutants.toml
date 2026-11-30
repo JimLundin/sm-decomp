@@ -2287,3 +2287,12 @@ before = '''    let end = scene_mode::intro_end(before, report.as_ref().map(|(re
 after = '''    let _ = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));
     let end = (before == IntroStage::Done).then_some(game_mode::SceneEnd::IntroFinished);'''
 case = "played any-power-on 0 15196"
+
+[[fault]]
+name = "escape-save-captures-stale-energy"
+rule = "screens-blackout/DepartureHandoff"
+responsibility = "played"
+file = "crates/game/src/production/blackout.rs"
+before = "capture.profile.energy.count = o.health.energy.whole.get();"
+after = "capture.profile.energy.count = o.health.energy.whole.get().wrapping_sub(1);"
+case = "played any-power-on 0 15196"
