@@ -7,6 +7,8 @@ who sees what. The rules it relies on live elsewhere, and are linked where they 
 - [MODEL §5](../architecture/MODEL.md#5-how-the-work-is-planned): what a leak is, and the spec
   template;
 - [DESIGN](DESIGN.md): the coding standards;
+- [MECHANISMS](MECHANISMS.md): the mechanisms the models share, which every spec states its rows
+  of and every implementer builds with;
 - [MODEL §4](../architecture/MODEL.md#4-gates-and-lints): the gates and
   lints the clean crates are held to.
 
@@ -95,6 +97,33 @@ repository.
 Blind reviewers receive their code-only export. The implementer's material states coding
 standards only, and feedback carries concrete shape findings from review.
 
+## One engine, built from shared mechanisms
+
+Each round builds one domain, and every domain is part of one engine. Each role works from the
+engine's shared parts, so the tenth domain of a shape adds rows, not a tenth copy:
+
+- **The mechanisms the models share** are listed in [MECHANISMS](MECHANISMS.md), each a module of
+  `crates/clean/types`. The observer states a domain's quantities, clocks and schedules as rows of a
+  listed mechanism wherever one has their shape, and names the mechanisms in the spec's header. The
+  implementer's export carries the list, and the implementer builds with those mechanisms. A shape
+  two domains share that no mechanism holds becomes a mechanism item: the root runs it as a round of
+  its own in `types`, and the next round of each domain that holds the shape builds with it. `cargo
+  checks mechanisms` holds the list to the modules of `types`, and its domain modules only shrink.
+- **The engine's design doc** in `docs/architecture` names the engine's parts and seams. The
+  spec gate checks a spec's fit against it and against the mechanisms.
+
+### Game holds the platform
+
+`crates/game` holds four kinds of code: the content loader, the loop runner over the clean
+schedule, the encoders and the outputs. Every rule of what the player sees or hears, and when,
+comes from a clean model, the order of a frame and the sequence of scenes included. The
+integrator writes game code only of those four kinds. Where a model's output or a schedule row
+the wiring needs is missing, the integration returns a typed Unsupported and reports a finding,
+which goes back to a clean round through the observer. `cargo checks game-boundary` refuses a
+module added to game outside the platform and a decision added to a module outside it. Its
+baseline holds the modules there today, with the behaviour the design review of 2026-11-30 found
+in each, and only shrinks.
+
 ## A round
 
 Each step names its owner, what it waits for, and its done-condition.
@@ -105,7 +134,9 @@ Each step names its owner, what it waits for, and its done-condition.
 ```
 
 1. **Spec** (observer). Done when:
-   - `docs/behaviours/<domain>.md` states every rule in arm form;
+   - `docs/behaviours/<domain>.md` states every rule in arm form, its header names the
+     mechanisms of [MECHANISMS](MECHANISMS.md) its rows belong to, and each quantity, clock or
+     schedule that a listed mechanism or a landed spec already has is stated as rows of it;
    - `scenarios/vectors/<domain>.toml` holds recorded and constructed vectors;
    - each entry whose switch is `Parameter` has at least one vector at a value other than the
      reference one: a vector that names the entry and overrides the reference rules (the
@@ -210,6 +241,8 @@ Each step names its owner, what it waits for, and its done-condition.
    - indexed cases compare the actual production entry with independent records, with carried
      State, declared observations and inputs, null evidence and available complete continuations;
    - the old code it replaces is deleted;
+   - the game code it adds is platform code ([Game holds the platform](#game-holds-the-platform)),
+     and `cargo checks game-boundary origin/main` passes;
    - the narrow checks pass at the head the integrator hands to the gate
      ([lane](../../.agents/skills/lane/SKILL.md#prove-it)): `--affected`, the affected suites,
      the affected crates' tests and replay cases, prereview, the required witnesses whose code
@@ -263,6 +296,9 @@ Each step names its owner, what it waits for, and its done-condition.
     change back ([root](../../.agents/skills/root/SKILL.md#landing)). The landing body gives the
     round's line change for the model, game's wiring and the tests apart.
 12. **Queue** (root). Every gap goes to the observer, and every shape finding to the next brief.
+    A finding that names a shape another domain also holds is a mechanism item: the root runs it
+    as its own round in `types` before the next behaviour round of either domain, and lists the
+    new mechanism in [MECHANISMS](MECHANISMS.md).
     So does every item two blind reads name, a zero-cost one (a name, a wrong doc, an
     unreachable arm) included. The shape findings that remove code run as a cut round before the
     domain's next behaviour round, or the queue says why none is due (decision 19).
@@ -298,14 +334,14 @@ to the [title, file select and options](../replay-findings/title-file-select-and
 or the [flight to Ceres](../replay-findings/flight-to-ceres.md) on the corresponding page as
 part of the owner's lane.
 
-Each owner's part of the played loop is its own file in `production/played/` and `replay/played/`,
-and belongs to the lane that integrates that owner. The two loop files, the order of owners in a frame
-(`crates/game/src/production/played.rs`) and the order its runner compares them in
-(`crates/verify/src/replay/played.rs`), take a few lines from each owner's lane: its State field,
-its faults, and its call in the order. So does the played tests' shared fixture
-(`production/played/tests.rs`), with the field's starting value; each owner's tests are in its
-own module. Each owner's call goes where a clean schedule's spec puts it, and the root resolves
-only line conflicts at landing.
+Each owner's part of the played loop belongs to the lane that integrates that owner. The
+loop's files take a few lines from each owner's lane: its State field, its faults and its call,
+which goes where the clean schedule's row puts it. Until the loop runner and its schedule land
+(#1025), an owner's call goes into the module that already runs that stretch of play, and an
+owner whose place in the frame no clean row gives stays a typed Unsupported with a finding for
+the schedule's observer. The played tests' shared fixture (`production/played/tests.rs`) takes
+the field's starting value; each owner's tests are in its own module. The root resolves only
+line conflicts at landing.
 Independent lanes run side by side even when they touch a few of the same lines, such as a
 workflow step or a manifest entry (Jim, 2026-11-28). Each lane's brief names what the others
 touch, and the root resolves those conflicts at landing. A lane stacks on another's branch only
@@ -326,7 +362,7 @@ both.
 | --- | --- | --- |
 | observer | any step | reads the original and writes its own domain's files |
 | adversary | any step | one gate per subject |
-| implementer | any step | `crates/clean/types` is shared: two implementers in flight at once each add only new items there, and the second import rebases on the first |
+| implementer | any step | `crates/clean/types` is shared: an implementer builds with its mechanisms as they stand, and a change to a mechanism runs as its own round, which the next round of each domain that uses it builds on. When two implementers add to `types` at once, the second import rebases on the first |
 | blind reviewer | any step | none |
 | integrator | integration or gate | both touch the engine and `crates/verify`: the landing picks the second onto the first, and the second rebases only at a conflict |
 | engineer | any step | its files lie outside every running round |
@@ -391,11 +427,6 @@ gh project item-edit --project-id PVT_kwHOBXamYs4BtuOi --id "$item" \
 ```
 
 Update the body at ownership, scope or state changes rather than posting each tool action.
-
-Keep the milestone's actual played-frame and stream figures visible: the fraction of closed
-issues is not the fraction of the game reproduced. Session issues select work IDs, record
-owner/stage and intended outcomes, and link the final results. A missed outcome names its cause
-and next work item; it does not silently reset the same goal.
 
 Keep the milestone's actual played-frame and stream figures visible: the fraction of closed
 issues is not the fraction of the game reproduced. Session issues select work IDs, record
@@ -474,4 +505,5 @@ batch with other reviewed changes ([landing](../../.agents/skills/root/SKILL.md#
 - A vector that won't pass, and that the spec doesn't explain, is a **gap**. The implementer
   records it, and the observer answers it in the spec. The model is never tuned to a record.
 - A finding is fixed by its owner: the observer owns spec and vectors, the implementer the clean
-  crates, the integrator the adapter and replay provider, the root briefs and landing.
+  crates, the integrator the adapter and replay provider, the root briefs, landing and the
+  mechanism items that cross domains.

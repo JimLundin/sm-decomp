@@ -12,8 +12,9 @@ barrier; every other role does one step.
 ## Each step
 
 1. **Pick** the next step of the current round from [PROCESS](../../../docs/cleanroom/PROCESS.md)
-   and the queue in the coordination log. Done when you can name its owner, its input (a branch
-   and hash) and its done-condition.
+   and the queue in the coordination log. A mechanism item (PROCESS step 12) for a shape the
+   domain holds runs before the domain's next behaviour round. Done when you can name its owner,
+   its input (a branch and hash) and its done-condition.
 2. **Brief** a fresh session for it (below). Done when the brief is saved under
    `~/.cleanroom/briefs/` or sent as the agent's prompt.
 3. **Wait** for its report. Start other work only where [What can run at once](../../../docs/cleanroom/PROCESS.md#what-can-run-at-once) allows and within the limit Jim sets for the session.
@@ -47,7 +48,10 @@ For the two confined roles, the brief is also part of the barrier:
 - **Spec words only.** Name spec entries and player-visible behaviour, and phrase findings as
   shape: duplication, a decision that could be a table row, a function doing two jobs, a name
   that misleads.
-- **Shapes, not mechanisms.** A shape item names what the code should express, and leaves how
+- **The shared mechanisms by name.** The brief names each mechanism of
+  [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md) that the spec's rows belong to. Each is a
+  module the export holds, so naming it tells the implementer what to build with.
+- **Shapes, not devices.** A shape item names what the code should express, and leaves how
   to the implementer. Before writing one, sort each thing it names into a **value** or a
   **decision**: a table or a record holds values; a decision stays in the code, written once with
   its reason. An item that asks for a mechanism can leave only a costly encoding under the checks
@@ -100,10 +104,14 @@ From a checkout of the round's branch, with the toolchain's bin directory on `PA
    its `[[model]]` entry to `domains.toml`. When the spec has Parameter entries and the domain has
    no rule owners file in `tools/cleanroom/adjusted_rule_owners/`, the import prints a line naming
    the file and the entries. Commit that file before the checks, with an owner for each rule: the
-   owner is a reviewed choice. On `IMPORT CLIPPY FAIL`, commit a mechanical fix yourself, right
-   after the import, as `[exact]` naming the lint it answers. Send anything that changes an item's
-   logic back to an implementer ([PROCESS](../../../docs/cleanroom/PROCESS.md#a-round), step 7), as
-   a follow-up session on the same export: `cargo cleanroom run DOMAIN BRIEF`.
+   owner is a reviewed choice. When the import adds a module to `types`, commit its row under the
+   shared mechanisms of [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md) before the checks,
+   with what it holds, how a spec states its rows and the specs that use it; `cargo checks
+   mechanisms` refuses the branch until it is listed. On `IMPORT CLIPPY FAIL`, commit a
+   mechanical fix yourself, right after the import, as `[exact]` naming the lint it answers. Send
+   anything that changes an item's logic back to an implementer
+   ([PROCESS](../../../docs/cleanroom/PROCESS.md#a-round), step 7), as a follow-up session on the
+   same export: `cargo cleanroom run DOMAIN BRIEF`.
 
 The blind review (a domain's first round, or when the last round gate asked for one) runs on a
 code-only export of the lane branch after the import:
@@ -160,8 +168,9 @@ Land in the background, from the main checkout, with
 `uv run --locked --project tools land NAME LANE... --title TITLE --body-file BODY`, the lanes in
 landing order and the body giving each change's commits, its review, evidence, ratchet deltas and
 its line change for the model, game and the tests apart (`uv run --locked --project tools volume
-origin/main`). It lands on `main` only by fast-forward, onto a head whose recorded passes CI
-confirmed: CI runs only the units without a pass (MODEL §1 decision 39).
+origin/main`), and game's decisions outside the platform before and after (`cargo checks
+game-boundary`'s baseline total). It lands on `main` only by fast-forward, onto a head whose
+recorded passes CI confirmed: CI runs only the units without a pass (MODEL §1 decision 39).
 
 1. It picks each lane's commits that `origin/main` lacks onto `land/NAME`, in a worktree at
    `$TEMP/collab/land-NAME`. At a conflict it stops with exit 2. Resolve the conflict there,

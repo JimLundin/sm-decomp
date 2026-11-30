@@ -14,6 +14,8 @@ shaped by the **behaviour**, so a developer who reads it learns the game's rules
 Your workspace is an export: a standalone repository holding everything you need.
 - `CLEANROOM.md`: the commands and the commit form;
 - [DESIGN](../../../docs/cleanroom/DESIGN.md): the design and the coding standards;
+- [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md): the mechanisms the models share, in
+  `crates/clean/types`, which you build with;
 - your domain's spec in `docs/behaviours/` and its vectors in `scenarios/vectors/`;
 - the clean crates, `crates/clean/types` and `crates/clean/<crate>`, which you write.
 
@@ -23,19 +25,24 @@ report.
 
 ## Steps
 
-1. **Read** `CLEANROOM.md`, DESIGN, your brief and the whole spec. Done when you can name every
-   entry and what each quantity is read by.
-2. **Design the types.** A quantity whose **Read by** isn't "none" is state; everything else is
-   computed. Use enums with the data each case carries, newtypes for quantities that must not
-   mix, and constructors that keep values valid. Done when every spec quantity has its type.
-3. **Write the model** in `crates/clean/<crate>`, adding shared domain types to
-   `crates/clean/types`. Keep tables as data and the logic small. Name each quirk the spec states
-   in one place, with a doc saying what it reproduces. Every number in the logic comes from `Rules`
-   or a named constant holding a number the spec gives ([DESIGN](../../../docs/cleanroom/DESIGN.md)
-   lists what the checks refuse). Write `core::num`'s integer types under their module: `use
-   core::num;`, then `num::` and the type's name at each use. The import's name scan reads the
-   bare name as words. Done when the model compiles and every spec entry has code that carries it
-   out.
+1. **Read** `CLEANROOM.md`, DESIGN, MECHANISMS, your brief and the whole spec. Done when you can
+   name every entry, what each quantity is read by, and the mechanism each set of rows belongs
+   to.
+2. **Design the types.** Start from the mechanisms: each quantity, clock or schedule the spec
+   states as rows of one takes that mechanism's type, and so does each one with the shape of a
+   listed mechanism. A quantity whose **Read by** isn't "none" is state; everything else is
+   computed. For the rest, use enums with the data each case carries, newtypes for quantities
+   that must not mix, and constructors that keep values valid. Done when every spec quantity has
+   its type, and each type a mechanism holds is that mechanism's.
+3. **Write the model** in `crates/clean/<crate>`, with your domain's own types there too. Pass the
+   spec's rows to the mechanisms they belong to. A shape two models need that no mechanism holds
+   goes into `crates/clean/types` as a new module named by what it holds, and your report names it.
+   Keep tables as data and the logic small. Name each quirk the spec states in one place, with a doc
+   saying what it reproduces. Every number in the logic comes from `Rules` or a named constant
+   holding a number the spec gives ([DESIGN](../../../docs/cleanroom/DESIGN.md) lists what the
+   checks refuse). Write `core::num`'s integer types under their module: `use core::num;`, then
+   `num::` and the type's name at each use. The import's name scan reads the bare name as words.
+   Done when the model compiles and every spec entry has code that carries it out.
 4. **Vectors.** Write a test that runs every vector in the vector file through the model, and
    fails on any key it doesn't know. It reads the file with `vector_file::read("<domain>")`.
    Run it with `cleanroom test`. Done when every vector passes, or each one that doesn't is a gap
@@ -62,6 +69,8 @@ later round brings the amended entry.
 
 ## Report
 
-Give the committed export tip, the public interface you built, the `cleanroom test` result and the number
-of passing vectors. List each unresolved entry under Gaps. Say whether you read anything outside
-this workspace or used anything you remember about how the original game is programmed.
+Give the committed export tip, the public interface you built, the `cleanroom test` result and the
+number of passing vectors. Name each mechanism the model builds with, each module you added to
+`types`, and under Shape each thing a mechanism couldn't say, with the entry that needs it. List
+each unresolved entry under Gaps. Say whether you read anything outside this workspace or used
+anything you remember about how the original game is programmed.

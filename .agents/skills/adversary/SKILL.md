@@ -26,8 +26,11 @@ the delta, and check each earlier finding as resolved.
    bank logs, weighted towards what changed and what only constructed vectors check. Done when
    each sampled arm is confirmed or is a finding.
 2. **Completeness and boundary.** List what the original does in this domain that the spec
-   misses, and every behaviour placed in the wrong domain. Done when each is confirmed covered or
-   is a finding.
+   misses, and every behaviour placed in the wrong domain. List each rule the spec states that a
+   landed spec already states, or that a mechanism of
+   [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md) already holds: the spec cites it as rows of
+   that mechanism or as the other domain's output. Done when each is confirmed covered or is a
+   finding.
 3. **Leaks.** Run `cargo cleanroom scan` on the spec and vectors. Then read for **structure** the
    scans can't see: routine boundaries, call order, internal flags and modes, enum orders that
    follow RAM codes, table indexing (the rule is in
@@ -97,5 +100,14 @@ landing.
    things.
 8. **The old code** the model replaces is deleted, and the affected crates' tests and replay
    cases pass.
-9. **The spec delta**, when step 3 didn't gate it: the spec-gate checks 1 to 4 on what changed.
-10. **Verdict:** MERGE, MERGE AFTER FIXES, or REWORK.
+9. **Game's boundary.** Run `cargo checks game-boundary origin/main` and `cargo checks
+   mechanisms origin/main` on the integration's head. Read each line the integration adds to
+   `crates/game` against the platform
+   ([PROCESS](../../../docs/cleanroom/PROCESS.md#game-holds-the-platform)): the content loader,
+   the loop runner, the encoders and the outputs. A decision in a platform module that says what
+   the player sees or hears, or when, is a finding for a clean round, routed to the observer of
+   the crate that should give it. A shape the model or the wiring holds that another domain also
+   holds is a mechanism finding for the root. Done when each added line is platform code or a
+   finding.
+10. **The spec delta**, when step 3 didn't gate it: the spec-gate checks 1 to 4 on what changed.
+11. **Verdict:** MERGE, MERGE AFTER FIXES, or REWORK.
