@@ -6,7 +6,11 @@ fn every_block_word_and_bts_goes_back_out_exact() {
         for bts in 0..=u8::MAX {
             let block = Block::new(word, bts);
             assert_eq!(block.word(), word, "{word:04x}");
-            assert_eq!(block.kind.bts(), bts, "{word:04x} {bts:02x}");
+            assert_eq!(
+                block.kind.cartridge_bts(),
+                Some(bts),
+                "{word:04x} {bts:02x}"
+            );
         }
     }
     for nybble in 0..16_u8 {
@@ -93,4 +97,16 @@ fn every_scroll_byte_goes_back_out_exact() {
         assert_eq!(u8::from(ScrollArea::from(value)), value);
     }
     assert_eq!(ScrollArea::from(3), ScrollArea::Unknown(3));
+}
+
+#[test]
+fn the_first_authored_shape_does_not_alias_a_cartridge_mark() {
+    let kind = BlockKind::Slope(Slope {
+        shape: 32,
+        bit5: true,
+        x_flip: true,
+        y_flip: false,
+    });
+    assert_eq!(kind.cartridge_bts(), None);
+    assert_ne!(BlockKind::new(1, 0x60), kind);
 }

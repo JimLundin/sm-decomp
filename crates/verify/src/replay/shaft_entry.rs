@@ -182,13 +182,17 @@ fn view_bytes(hud: BgMode, room: BgMode, lines: u8, affine: bool, transform: &Mo
     software
 }
 
-fn grid(width: u16, cells: &[Block]) -> Vec<u8> {
+fn grid(width: u16, cells: &[Block]) -> Result<Vec<u8>, Outcome> {
     let mut grid = width.to_le_bytes().to_vec();
     for block in cells {
         grid.extend(block.word().to_le_bytes());
-        grid.push(block.kind.bts());
+        grid.push(
+            block.kind.cartridge_bts().ok_or_else(|| {
+                data_failure(None, "shaft level mark outside the cartridge format")
+            })?,
+        );
     }
-    grid
+    Ok(grid)
 }
 
 const fn placement(placement: DoorPlacement) -> Option<[u16; 2]> {
@@ -198,9 +202,9 @@ const fn placement(placement: DoorPlacement) -> Option<[u16; 2]> {
     }
 }
 
-pub(super) fn fields(state: &State) -> Vec<Observation> {
+pub(super) fn fields(state: &State) -> Result<Vec<Observation>, Outcome> {
     let view = state.view;
-    vec![
+    Ok(vec![
         part(
             "view",
             view_bytes(
@@ -218,13 +222,13 @@ pub(super) fn fields(state: &State) -> Vec<Observation> {
         ),
         part("affine-registers", canonical::to_bytes(&state.displayed)),
         part("rotation", canonical::to_bytes(&view.rotation)),
-        part("cells", grid(state.width, &state.cells)),
+        part("cells", grid(state.width, &state.cells)?),
         part(
             "placement",
             canonical::to_bytes(&placement(state.placement)),
         ),
         part("haze", canonical::to_bytes(&state.haze)),
-    ]
+    ])
 }
 
 pub(super) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
@@ -243,7 +247,7 @@ pub(super) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome
         ),
         part("affine-registers", canonical::to_bytes(&state.displayed)),
         part("rotation", canonical::to_bytes(&view.rotation)),
-        part("cells", grid(state.width, &state.cells)),
+        part("cells", grid(state.width, &state.cells)?),
         part(
             "placement",
             canonical::to_bytes(&placement(state.placement)),

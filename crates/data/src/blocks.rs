@@ -96,7 +96,7 @@ pub enum OtherMetAs {
 pub enum Refused {
     PastTable { kind: u8, bts: u8 },
     NoReaction { kind: u8, bts: u8 },
-    Cell { kind: u8, bts: u8 },
+    Cell { kind: u8, bts: Option<u8> },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -169,7 +169,10 @@ impl Reactions {
     }
 
     pub fn mark(&self, kind: BlockKind, area: Area) -> Result<Option<Mark>, Refused> {
-        let (nybble, bts) = (kind.nybble(), kind.bts());
+        let Some(bts) = kind.cartridge_bts() else {
+            return Ok(None);
+        };
+        let nybble = kind.nybble();
         if past_table(nybble, bts) {
             return Err(Refused::PastTable { kind: nybble, bts });
         }
@@ -221,10 +224,9 @@ impl Reactions {
 
     #[must_use]
     pub fn holds_place_inside(&self, kind: BlockKind, area: Area) -> bool {
-        let bts = kind.bts();
-        matches!(kind, BlockKind::SpecialAir(_))
-            && bts & AREA_TABLE != 0
-            && by_area(&self.tables.inside, area, bts).unwrap_or(false)
+        matches!(kind, BlockKind::SpecialAir(raw)
+            if raw.0 & AREA_TABLE != 0
+                && by_area(&self.tables.inside, area, raw.0).unwrap_or(false))
     }
 
     pub fn room_cell(
@@ -233,14 +235,15 @@ impl Reactions {
         area: Area,
     ) -> Result<types::room_cell::RoomCell, Refused> {
         use types::room_cell::{Inside, MarkMeaning, ReactingMark, ReactionName};
+        let bts = block.kind.cartridge_bts();
         let refused = Refused::Cell {
             kind: block.kind.nybble(),
-            bts: block.kind.bts(),
+            bts,
         };
         let reacting = match self.mark(block.kind, area)? {
             None => None,
             Some(mark) => Some(ReactingMark {
-                number: block.kind.bts(),
+                number: bts.ok_or(refused)?,
                 means: match mark {
                     Mark::Reaction(id) => MarkMeaning::Reaction(ReactionName(
                         self.get(id).ok_or(refused)?.name.to_owned(),
