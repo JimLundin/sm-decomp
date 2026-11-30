@@ -1,5 +1,3 @@
-//! Independent observations of occupied stationary effect slots, their centres and clip phases.
-
 use super::word;
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use core::num::NonZeroU16;

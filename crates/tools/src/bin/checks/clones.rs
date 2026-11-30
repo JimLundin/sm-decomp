@@ -1,19 +1,3 @@
-//! Code the engine holds twice: a run of tokens in the engine's crates that repeats elsewhere in
-//! them, with its names read as placeholders and its numbers as written, so a copy with renamed
-//! fields still counts. A change fails when it adds such a clone of at least `SHORTEST` tokens,
-//! or a new copy of one main already holds. The clones main holds are its baseline: they shrink
-//! as the design issues of `docs/architecture/engine.md` land, and `checks clones --list` prints
-//! them.
-//!
-//! The engine is the code that ends up in the app binary, as `tools volume` counts it: the `src/`
-//! of each workspace crate `cargo tree -p app` lists, test files (`tests.rs`, `tests/`) left out. Comments, strings, attributes and `use` items are left out
-//! too: they repeat by nature and say nothing about a repeated shape.
-//!
-//! The standards pin jscpd for duplication, in their release tier (MODEL §1 decision 40). It
-//! compares tokens exactly, so a copy with renamed fields passes it: on main at `399288b20` it
-//! finds 15 exact clones in the engine, where this check finds 31 families, among them the
-//! screens' stage machines in `types`.
-
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Write as _;
@@ -23,7 +7,6 @@ use std::process::Command;
 use crate::changes;
 use crate::literals::{Token, lex, test_file};
 
-/// The crates the app binary links: `cargo tree` with the arguments `tools volume` gives it.
 const BINARY: [&str; 10] = [
     "tree",
     "--locked",
@@ -37,8 +20,6 @@ const BINARY: [&str; 10] = [
     "normal,build",
 ];
 
-/// The source folders of the workspace crates a `cargo tree` listing names under `root`, each
-/// once, relative to `root`.
 pub fn sources(listing: &str, root: &Path) -> Vec<String> {
     let mut found: Vec<String> = listing
         .lines()
@@ -53,7 +34,6 @@ pub fn sources(listing: &str, root: &Path) -> Vec<String> {
     found
 }
 
-/// The source folders of the crates in the app binary, from `cargo tree` run in `root`.
 fn engine(root: &Path) -> Result<Vec<String>, String> {
     let root = root
         .canonicalize()
@@ -80,13 +60,8 @@ fn engine(root: &Path) -> Result<Vec<String>, String> {
     }
 }
 
-/// The shortest clone the check names, in tokens, about 10 to 20 lines. Measured on main at
-/// `399288b20`: from this length every family found is a block written twice, such as a stage
-/// machine, and below it serde impls and module lists start to count.
 pub const SHORTEST: usize = 100;
 
-/// A window repeated more often than this is boilerplate the language repeats, such as a run of
-/// match arms of one shape, rather than a copy of a mechanism.
 const MOST_PLACES: usize = 64;
 
 const KEYWORDS: [&str; 39] = [
@@ -96,8 +71,6 @@ const KEYWORDS: [&str; 39] = [
     "while", "dyn", "Some", "None", "Ok", "Err",
 ];
 
-/// One token as the check compares it: a keyword, a number or punctuation as written, and any
-/// other name as a name. Numbers stay as written, so a table of different values is not a copy.
 fn shape(token: &Token) -> String {
     match token {
         Token::Word(word) if KEYWORDS.contains(&word.as_str()) => word.clone(),
@@ -109,7 +82,6 @@ fn shape(token: &Token) -> String {
     }
 }
 
-/// The tokens of one file without its attributes and `use` items, each with its line.
 fn code(text: &str, shapes: &mut Shapes) -> (Vec<usize>, Vec<u32>) {
     let tokens = lex(text);
     let mut kept = (
@@ -137,7 +109,6 @@ fn code(text: &str, shapes: &mut Shapes) -> (Vec<usize>, Vec<u32>) {
     kept
 }
 
-/// The index after an attribute that starts at `at`: past its closing `]`.
 fn past_brackets(tokens: &[(usize, Token)], at: usize) -> usize {
     let mut depth = 0_usize;
     let mut next = at;
@@ -155,8 +126,6 @@ fn past_brackets(tokens: &[(usize, Token)], at: usize) -> usize {
     next
 }
 
-/// The engine's files as the check reads them: each path, the line of each token and the
-/// tokens as numbers shared across every tree the check reads.
 #[derive(Default)]
 pub struct Tree {
     files: Vec<File>,
@@ -168,7 +137,6 @@ struct File {
     tokens: Vec<u32>,
 }
 
-/// The numbers of token shapes, shared by the trees one run compares.
 #[derive(Default)]
 pub struct Shapes {
     numbers: HashMap<String, u32>,
@@ -195,7 +163,6 @@ impl Tree {
     }
 }
 
-/// One place a clone sits: its file, first and last line.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Place {
     pub path: String,
@@ -203,7 +170,6 @@ pub struct Place {
     pub last: usize,
 }
 
-/// One repeated run of tokens and every place it sits.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Repeat {
     pub tokens: Vec<u32>,
@@ -218,10 +184,8 @@ fn window_hash(tokens: &[u32]) -> u64 {
         })
 }
 
-/// A token's place: its file and its index there.
 type At = (usize, usize);
 
-/// Each two places whose next `shortest` tokens are equal, the first place first.
 fn equal_windows(tree: &Tree, shortest: usize) -> HashSet<(At, At)> {
     let mut windows: HashMap<u64, Vec<At>> = HashMap::new();
     for (file, found) in tree.files.iter().enumerate() {
@@ -254,7 +218,6 @@ fn equal_windows(tree: &Tree, shortest: usize) -> HashSet<(At, At)> {
 }
 
 impl Tree {
-    /// The lines of `count` tokens from `at`.
     fn place(&self, (file, start): At, count: usize) -> Option<Place> {
         let file = self.files.get(file)?;
         Some(Place {
@@ -267,9 +230,6 @@ impl Tree {
     }
 }
 
-/// Every run of at least `shortest` tokens that sits in two places that do not overlap. A run
-/// that overlaps its own copy repeats a row, as a table does, and the rows it spans hold no
-/// clone.
 pub fn clones(tree: &Tree, shortest: usize) -> Vec<Repeat> {
     let pairs = equal_windows(tree, shortest);
     let mut found: HashMap<Vec<u32>, HashSet<Place>> = HashMap::new();
@@ -324,8 +284,6 @@ pub fn clones(tree: &Tree, shortest: usize) -> Vec<Repeat> {
     clones
 }
 
-/// Whether main already holds this clone: a clone at the base whose run holds this one's and
-/// sits in as many places.
 fn held(clone: &Repeat, base: &[Repeat]) -> bool {
     base.iter().any(|old| {
         old.places.len() >= clone.places.len()
@@ -336,8 +294,6 @@ fn held(clone: &Repeat, base: &[Repeat]) -> bool {
     })
 }
 
-/// Clones whose places overlap, as one: each place the union of the overlapping places in one
-/// file, and the length of its longest clone.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Family {
     pub tokens: usize,
@@ -350,8 +306,6 @@ fn overlap(one: &Place, other: &Place) -> bool {
             || (other.first..=other.last).contains(&one.first))
 }
 
-/// The clones as families, longest first. A family in one place is a run of rows of one shape,
-/// such as a table, and is left out: rows are the shape the engine wants.
 pub fn families(clones: &[Repeat]) -> Vec<Family> {
     let mut families: Vec<Family> = Vec::new();
     for clone in clones {
@@ -383,7 +337,6 @@ pub fn families(clones: &[Repeat]) -> Vec<Family> {
     families
 }
 
-/// Places with every overlapping pair in one file joined.
 fn merged(mut places: Vec<Place>) -> Vec<Place> {
     places.sort();
     let mut joined: Vec<Place> = Vec::new();
@@ -404,7 +357,6 @@ fn named(places: &[Place]) -> String {
         .join(", ")
 }
 
-/// The clones the working tree holds that the base does not, a line per family.
 pub fn findings(now: &[Repeat], base: &[Repeat]) -> Vec<String> {
     let new: Vec<Repeat> = now
         .iter()
@@ -425,7 +377,6 @@ pub fn findings(now: &[Repeat], base: &[Repeat]) -> Vec<String> {
         .collect()
 }
 
-/// The clone families a tree holds, one per line: the check's baseline.
 pub fn listed(clones: &[Repeat]) -> Vec<String> {
     families(clones)
         .iter()
@@ -464,7 +415,6 @@ pub fn run(root: &Path, base: &str) -> Result<Vec<String>, String> {
     Ok(findings(&now, &clones(&was, SHORTEST)))
 }
 
-/// Prints the working tree's clones and passes: the baseline a landing compares against.
 pub fn list(root: &Path) -> Result<Vec<String>, String> {
     let mut shapes = Shapes::default();
     let crates = engine(root)?;

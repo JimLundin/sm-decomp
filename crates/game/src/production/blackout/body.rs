@@ -1,5 +1,3 @@
-//! Place Samus after the countdown and prepare her separate NMI graphics transfer.
-
 use data::spritemap::{SpriteAttributes, SpriteSize};
 use samus_appearance::{
     BodyRow, ElevatorDrawing, ElevatorPictureError, ElevatorProjection, ObjectSize, ShaftView,
@@ -14,20 +12,14 @@ use crate::state::video::{Mode7, NmiBatch, OAM_SPRITES, StandingStrips};
 
 use super::Fault;
 
-/// Standing pose and pre-rotation geometry at a locked room drawing opportunity.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StandingFrame {
-    /// The forward standing pose in the ordinary Power suit, with no flicker.
     pub pose: Pose,
-    /// The displayed clip step.
     pub step: Step,
-    /// Geometry at drawing, with the shaft view before its late rotation.
     pub projection: ElevatorProjection,
 }
 
 impl StandingFrame {
-    /// Take the picture inputs from the locked actor and the current shaft view.
-    /// The displayed clip step is carried through the lock without advancing it.
     #[must_use]
     pub fn from_locked(
         samus: &crate::production::played::samus::State,
@@ -111,7 +103,6 @@ pub(in crate::production) fn prepare(
             })
             .collect(),
     };
-    // The writer only sets bits in the shared high table. Clear our slots before drawing.
     for index in start..end {
         if let Some(high) = batch.oam.high.get_mut(index / 4) {
             *high &= !(3 << ((index % 4).wrapping_mul(2)));

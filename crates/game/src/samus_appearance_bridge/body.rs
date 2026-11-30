@@ -1,6 +1,3 @@
-//! Look up the imported step pictures her ordinary body shows and map the model's
-//! placed pieces into the engine's sprite draws.
-
 use data::assets::samus::SamusAssets;
 use data::assets::samus::body::BodyFrame;
 use data::spritemap::{SpriteAttributes, SpriteSize};
@@ -14,14 +11,12 @@ use crate::intent::{self, SpriteDraw, SpritePiece};
 use crate::production::{MovementContent, played::Fault};
 use crate::state::video::SamusTileUploads;
 
-/// Every clip's step pictures, by the clip's place in the imported assets and the step.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BodyArt {
     assets: SamusAssets<BodyFrame<StepPicture>>,
 }
 
 impl BodyArt {
-    /// Combine the imported sheet and its step pictures.
     #[must_use]
     pub const fn new(assets: SamusAssets<BodyFrame<StepPicture>>) -> Self {
         Self { assets }
@@ -45,13 +40,9 @@ impl BodyArt {
     }
 }
 
-/// Her body content: the step pictures, and the bodies' vertical half-sizes from movement's
-/// content.
 #[derive(Clone, Copy)]
 pub struct HerBody<'a> {
-    /// The step pictures; none has no picture for any look.
     pub art: Option<&'a BodyArt>,
-    /// Her pose bodies.
     pub movement: &'a MovementContent,
 }
 
@@ -71,7 +62,6 @@ impl BodyContent for HerBody<'_> {
     }
 }
 
-/// One of the model's body draws as the engine's sprite draw, with its placing.
 #[must_use]
 pub fn sprite_draw(draw: &BodyDraw) -> (Placing, SpriteDraw) {
     let piece = |piece: &ScreenPiece| {

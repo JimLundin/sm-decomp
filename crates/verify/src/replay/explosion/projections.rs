@@ -1,18 +1,13 @@
-//! Native cinematic object and event projection. All observations are read after the cut.
-
 use super::super::compare::{Observation, framed};
 use super::super::{data_failure, readers::ExpectedCut, result::Outcome};
 use super::drawing::{bytes, quantity, visible, words};
 use super::{DESTINATION, FINISHED, FLOW, PENDING, STAGE, byte, word};
 use oracle_record::FrameRecord;
 
-/// The native drawing slots retain their launch identity until the track ends.
 #[derive(Default)]
 pub(in crate::replay) struct Observed {
     slots: [Option<(usize, u16)>; 13],
     launched: [u16; 4],
-    /// The finished-frame count when the scene's request set its stage, the start of its
-    /// dark wait.
     requested: Option<u16>,
 }
 
@@ -47,8 +42,6 @@ pub(super) fn sample(group: usize, picture: u16) -> Option<u16> {
 }
 
 pub(super) fn track(pointer: u16, timer: u16, loops: u16) -> Option<(usize, i32)> {
-    // The native cursor already names the next sample. Its timer counts down the
-    // remaining part of the sample currently displayed, including blank samples.
     let (group, first, frames, pictures, pass_frames, passes, blank) = match pointer {
         0xccdb => return Some((0, i32::from(timer).saturating_neg())),
         0xccf5 => return Some((1, i32::from(timer).saturating_neg())),

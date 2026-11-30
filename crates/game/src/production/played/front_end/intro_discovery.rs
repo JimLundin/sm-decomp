@@ -1,21 +1,16 @@
-//! Live discovery playback, room motion and encounter publication.
-
 use super::super::{discovery, intro::Fault, intro_rooms as rooms};
 use super::ActorsContent;
 use crate::production::playback::{self, Playback};
 use screens_intro::DiscoveryReply;
 use types::{Pair, Parity, Parts};
 
-/// The recorded controller and live encounter selected by the page 2 press.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DiscoveryRoom {
     playback: Playback,
     encounter: discovery::DiscoveryState,
-    /// The encounter's most recent completed publication.
     pub publication: Option<discovery::Publication>,
 }
 
-/// Production publications from a discovery room turn.
 pub(super) struct DiscoveryTurn {
     pub(super) reply: DiscoveryReply,
     pub(super) sounds: Vec<super::Sound>,
@@ -50,7 +45,6 @@ impl DiscoveryRoom {
         })
     }
 
-    /// The encounter's carried state.
     #[must_use]
     pub const fn encounter(&self) -> &discovery::DiscoveryState {
         &self.encounter
@@ -104,8 +98,6 @@ impl DiscoveryRoom {
                     (playback::Authority::Releasing, Some(_), Some(playback::Handoff::Release))
                         if closes =>
                     {
-                        // Residual (#1188): samus-intro-turns runs this release turn under
-                        // recorded control (it begins in Watch); game runs none of its turn here.
                         room.actor.carry.demo = rooms::DemoPad::default();
                     }
                     _ => return Err(Fault::IntroControls),

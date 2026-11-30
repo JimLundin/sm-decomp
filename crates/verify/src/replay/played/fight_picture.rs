@@ -1,5 +1,3 @@
-//! Independently compare the room's ordinary sprite append and its NMI publication.
-
 use core::ops::Range;
 
 use game::state::video::{Oam, OamEntry, Video};
@@ -58,7 +56,6 @@ pub(super) fn append_observations(
     door: Option<&Range<usize>>,
     (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
 ) -> Result<(), Outcome> {
-    // The independent writer trace identifies the door span in the shared OAM buffer.
     let prepared = record
         .wram
         .get(SHADOW)

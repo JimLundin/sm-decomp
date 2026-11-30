@@ -1,6 +1,3 @@
-//! Synthetic independent captures protect the remaining observation decoders.
-//! Addresses and expected quantities are stated independently of the source table.
-
 mod content;
 
 use crate::decode::directional_travel;

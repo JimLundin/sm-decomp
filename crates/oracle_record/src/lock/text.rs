@@ -1,22 +1,14 @@
-//! The TOML subset a format-2 lock is written in: one `key = value` per line, `[[row]]`
-//! section heads, `#` comments and blank lines. Keys are bare, and values are strings
-//! without escapes, unsigned integers, arrays and inline tables. Anything else is an error
-//! rather than a guess.
-
 use super::ErrorKind;
 
-/// One parsed value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Value {
     Str(String),
     Int(u64),
     Array(Vec<Self>),
-    /// An inline table's pairs, in the order written.
     Table(Vec<(String, Self)>),
 }
 
 impl Value {
-    /// What the value is, for a type error.
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Str(_) => "string",
@@ -27,16 +19,12 @@ impl Value {
     }
 }
 
-/// One meaningful line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Line {
-    /// `[[name]]`.
     ArrayHead(String),
-    /// `key = value`.
     Pair { key: String, value: Value },
 }
 
-/// The line, or `None` for a blank or comment line.
 pub fn line(text: &str) -> Result<Option<Line>, ErrorKind> {
     let mut cursor = Cursor { rest: text };
     cursor.skip_blank();
@@ -75,7 +63,6 @@ const fn is_bare(character: char) -> bool {
 }
 
 impl Cursor<'_> {
-    /// Skips spaces and tabs, and a comment through the end of the line.
     fn skip_blank(&mut self) {
         self.rest = self.rest.trim_start_matches([' ', '\t']);
         if self.rest.starts_with('#') {
@@ -157,7 +144,6 @@ impl Cursor<'_> {
         Ok(Value::Int(number))
     }
 
-    /// The items of `[...]` or the pairs of `{...}` up to `close`, comma separated.
     fn items<T>(
         &mut self,
         close: char,

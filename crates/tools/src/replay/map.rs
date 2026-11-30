@@ -1,5 +1,3 @@
-//! Declared rule-to-code navigation, independent of replay execution and selection for landing.
-
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};

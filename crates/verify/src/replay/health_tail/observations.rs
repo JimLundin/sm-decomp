@@ -1,5 +1,3 @@
-//! Independent observations and the actual carried owners and outputs at each frame cut.
-
 use game::production::{Production, health_tail::Output, hud::tilemap};
 use samus_health::{State, Warning, WarningSound};
 use serde::Deserialize;
@@ -33,8 +31,6 @@ impl From<State> for Health {
 struct Maintenance {
     #[serde(flatten)]
     health: Health,
-    // The fixed native frames qualify a Start and a quiet return. This source evidence is
-    // projected to the request only.
     warning_enqueued: bool,
 }
 
@@ -50,8 +46,6 @@ struct Status {
     gauge_words: [u16; GAUGE_WORDS],
 }
 
-/// One frame's observations. Health does not change after its Maintenance, so Health at the
-/// cut is Health after Maintenance with the protection the frame leaves.
 #[derive(Deserialize)]
 pub(in crate::replay) struct Expected {
     pub(super) end_cut: u64,
@@ -178,8 +172,6 @@ pub(in crate::replay) fn initial(production: &Production) -> Result<Vec<Observat
 pub(super) fn gauge_words(hud: &interface_hud::HudState) -> Result<[u16; GAUGE_WORDS], Outcome> {
     let encoded = tilemap(hud).map_err(|_| data_failure(None, "Health tail HUD tile encoding"))?;
     let mut gauge = [0; GAUGE_WORDS];
-    // Coordinate order of the published gauge: bottom tank row, top tank row,
-    // then the two energy digits on the bottom HUD status row.
     for (slot, cell) in gauge
         .iter_mut()
         .zip((33_usize..40).chain(1..8).chain(70..72))

@@ -77,7 +77,6 @@ fn readable(function: &Function) -> String {
     }
 }
 
-/// Built-in types whose inherent methods core defines, such as `<str>::trim`.
 const PRIMITIVES: [&str; 17] = [
     "bool", "char", "str", "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64",
     "i128", "isize", "f32", "f64",

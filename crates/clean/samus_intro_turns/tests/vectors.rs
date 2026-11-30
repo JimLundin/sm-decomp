@@ -1,5 +1,3 @@
-//! Runs every vector of `scenarios/vectors/samus-intro-turns.toml` through the model.
-
 #![cfg(test)]
 
 use core::num::Wrapping;
@@ -23,7 +21,6 @@ struct Vector {
     id: String,
     #[expect(dead_code, reason = "the vector's provenance, read by no check")]
     source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     before: Fields,
@@ -32,7 +29,6 @@ struct Vector {
     output: Option<Output>,
 }
 
-/// A State as a vector gives it; `pose` is samus-movement's, shown for context only.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Fields {
@@ -110,7 +106,6 @@ enum Phase {
 }
 
 impl Phase {
-    /// The scene phase, its timeline place left out as the vectors leave it.
     fn scene(self) -> ScenePhase {
         match self {
             Self::Off => ScenePhase::Off,
@@ -123,8 +118,6 @@ impl Phase {
     }
 }
 
-/// The body content a vector gives: the radii for her pose at the turn's entry, and none for
-/// any other pose or read. A turn that reads it without one, or for another pose, fails.
 struct EntryBody {
     pose: Pose,
     radius: Option<[u16; 2]>,
@@ -157,7 +150,6 @@ fn centre([x, x_fraction, y, y_fraction]: [u16; 4]) -> Position {
     }
 }
 
-/// A filler for a part of the State a vector leaves out, which none of its checks reads.
 const UNGIVEN_RADIUS: [u16; 2] = [0, 0];
 const UNGIVEN_CENTRE: [u16; 4] = [0, 0, 0, 0];
 
@@ -175,7 +167,6 @@ fn state_before(before: &Fields, id: &str) -> IntroTurnsState {
     }
 }
 
-/// A room start with no actor turn: only its placement applies.
 fn start_room(state: &mut IntroTurnsState, inputs: &Inputs, id: &str) {
     let placed = inputs.place.expect("a room start places her");
     let previous = inputs
@@ -184,8 +175,6 @@ fn start_room(state: &mut IntroTurnsState, inputs: &Inputs, id: &str) {
     state.start_room(placed.pose(), centre(previous));
 }
 
-/// An actor turn: the body sample, the handoff's placement, the resolved choice, and the
-/// turn's answer.
 fn turn(state: &mut IntroTurnsState, vector: &Vector) {
     let inputs = &vector.inputs;
     let phase = inputs.phase.expect("a turn has a phase").scene();

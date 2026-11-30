@@ -1,10 +1,6 @@
 use super::Rules;
 use types::{Parts, fixed};
 
-/// The reference rules agree with each other. `Landing`: no bounce is slower than the bounce
-/// speed itself, so its speed never wraps below zero. `WallJump`, `BlocksStopFlush`: the
-/// near-wall test's reach is within the longest horizontal move, so the move limit never cuts
-/// the test short.
 #[test]
 fn the_reference_rules_agree() {
     let r = Rules::default();

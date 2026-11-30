@@ -1,5 +1,3 @@
-//! Independently attributed Ceres shaft and return observations, in row-local cuts.
-
 use super::RowWindow;
 use game::state::video::OAM_SPRITES;
 use serde::{Deserialize, Serialize};
@@ -18,7 +16,6 @@ pub(in crate::replay) struct Shaft {
     pub(in crate::replay::played) return_fade: Fade,
 }
 
-/// Completed writes within the entry trace. An interrupted shadow fill cannot be compared whole.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::replay::played) struct Background {
@@ -38,7 +35,6 @@ struct Vent {
 #[serde(deny_unknown_fields)]
 pub(in crate::replay::played) struct Sound {
     window: RowWindow,
-    /// Inclusive intervals where the CPU reads the acknowledged cue. Other reads are clear.
     cue: Vec<[u64; 2]>,
 }
 

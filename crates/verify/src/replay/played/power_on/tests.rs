@@ -120,8 +120,6 @@ fn discovery_seed(
     let mut began = previous.clone();
     let mut run = super::Run::begin(&sources.rom, &previous, &power_row, "any-power-on").unwrap();
 
-    // Take the chosen file and its loan from their ordinary entry. The local window then
-    // admits the preceding scene, actor, latch and frame counts once at the page-two cut.
     let mut fight_rows = super::super::open_rows(sources, lock, &fight.row).unwrap();
     let first_turn = fight_rows
         .record(fight.end.cut_inclusive)
@@ -337,7 +335,6 @@ fn the_upload_ends_with_a_zero_size_after_the_entry() {
         write(0, 0xCD),
     ];
     assert!(upload_ended(&end));
-    // A data byte of 0 follows the counter on port 0; a block's start has a size above 0.
     assert!(!upload_ended(&[write(0, 7), write(1, 0)]));
     assert!(!upload_ended(&[write(2, 0), write(3, 0x15), write(1, 1)]));
     assert!(!upload_ended(&[]));

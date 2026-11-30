@@ -1,11 +1,3 @@
-//! Her room, its doors to other rooms, and the passage through them.
-//!
-//! A frame whose moves reach a door to a room plays out whole, and the passage starts on the
-//! next. As each of the passage's calls is done, the room's loading loads its part of the next
-//! room; building it replaces her room: what her moves meet, its doors to other rooms and the
-//! camera's room. Fetching the next room's contents lets the last room's Ceres actors go and
-//! places its own.
-
 use super::samus::Her;
 use super::{Content, Fault, Rules};
 use crate::production::connected::inputs::CameraInputs;
@@ -15,141 +7,82 @@ use types::{Pair, Parts};
 use world_doors::{Arrival, Doors, Exports, FrameOfPlay, Palette, Passage, Phase, RoomCall, Scene};
 use world_shaft_entry::view::ViewStep;
 
-/// What play reads of the room she is in: what her moves meet, its cells as they stand, and
-/// the camera's room. A passage's building of the next room replaces it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Room {
-    /// The room selected by the loader.
     pub id: data::id::RoomId,
-    /// The area of the built room.
     pub area: data::room::Area,
-    /// The entrance that built this room, if it was entered through a doorway.
     pub entered_through: Option<data::id::DoorwayId>,
-    /// The loaded version’s tileset, when room graphics are admitted.
     pub tileset: Option<data::id::TilesetId>,
-    /// The built level and the room setup carried through the passage.
     pub entry: shaft_entry::State,
-    /// The blocks' cells, the room's blocks content and the boxes of its solid actors other than
-    /// the Ceres doors: with `places` and `screens`, the blocks' State.
     pub geometry: crate::production::world::MovementWorld,
-    /// The blocks' places.
     pub places: world_blocks::Places,
-    /// The blocks' 50 screens, which the camera reads and the next room keeps past its own.
     pub screens: world_blocks::Screens,
-    /// Its screens, size and scrollers.
     pub camera: CameraInputs,
 }
 
-/// What a frame brings the doors from owners outside this loop.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Passing {
-    /// The platform's: a frame of work begins in this frame, the last one's work done.
     pub work_begun: bool,
-    /// The platform's: the passage's work in progress is done by this frame's end.
     pub work_done: bool,
-    /// The platform publishes the current prepared picture and counts its frame.
     pub publishes: bool,
-    /// Actor loading reached at the interrupted cut of an escape-shaft fetch.
     pub actor_fetch: ActorFetch,
-    /// The destination's complete set of interrupted object transfers has now reached VRAM.
     pub enemy_tiles: EnemyTileTransfer,
-    /// Completed background work while the shaft contents are fetched.
     pub shaft_background: super::room_tiles::ShaftBackground,
-    /// The beam's progress on the return room's visible HDMA tables.
     pub shaft_raster: ShaftRaster,
-    /// The observed work boundary of the direct room effects.
     pub room_hdma: RoomHdma,
-    /// Audio's answers.
     pub audio: PassageAudio,
-    /// The random numbers' owner's, where this loop doesn't own every draw: the game's random
-    /// number as the last frame left it, which replaces the one State carries. None where
-    /// State's own is the game's. The frame draws it once as its work begins.
     pub random: Option<types::RandomSequence>,
-    /// The start's loading's, with the platform's lag: whether a new game's start is made ready
-    /// this frame.
     pub start: super::arrival::Readiness,
 }
 
-/// Progress of the doorway's direct transfers of enemy graphics.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EnemyTileTransfer {
-    /// The cut has not reached the complete transfer.
     Waiting,
-    /// The cut follows the last transferred word.
     Published,
 }
 
-/// Whether the first visible pass has completed the return shaft's HDMA tables.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShaftRaster {
-    /// The complete raster has not reached the cut.
     Pending,
-    /// The raster is finished and the door transition is ready for its first fade turn.
     Finished,
 }
 
-/// A platform interval that affects Ridley's direct main-screen channel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RoomHdma {
-    /// No relevant room effect work reached this cut.
     Hold,
-    /// The next room reset its effect channels before decoding level data.
     Reset,
-    /// The visible beam reached the terminator of the active Ridley table.
     RidleyMainScreenComplete,
 }
 
-/// How much actor loading the platform permitted before the cut.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActorFetch {
-    /// First slot whose old actor has not yet been retired.
     Clearing(usize),
-    /// All old slots are clear and the species graphics have been prepared.
     Graphics,
-    /// Cleared the old actors; destination placement can run.
     Place,
 }
 
-/// What audio answers the passage.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PassageAudio {
-    /// The Ambient reply at the CPU service opportunity, if it runs in this cut.
     pub shaft_reply: Option<types::audio::Request>,
-    /// Every sound request so far has been sent.
     pub sounds_sent: bool,
-    /// No track waits in the queue of tracks.
     pub music_ready: bool,
 }
 
-/// Her room, and play or a passage under way, carried frame to frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    /// Play, or a passage under way with the door she goes through.
     pub doors: Doors,
-    /// Static setup has run while the loader is retiring the previous population.
     pub awaiting_actors: bool,
-    /// What play reads of her room.
     pub room: Room,
-    /// The station selector carried across ordinary passages.
     pub station: types::StationId,
-    /// Where her room sits on her map.
     pub map_room: interface_hud::Room,
 }
 
 impl State {
-    /// The doorway of the door the passage under way holds, if one is.
     #[must_use]
     pub const fn held(&self) -> Option<data::id::DoorwayId> {
         held(self.doors)
     }
 
-    /// The doors' step at the end of a frame of play: the cells `her` moves reached, the room's
-    /// door cells as its cells stand and `countdown_begun` whether the escape countdown has
-    /// begun as the HUD's frame leaves it.
-    ///
-    /// # Errors
-    /// [`Fault::NewArea`] when the door she goes through leads into another area, and a room or
-    /// doorway the world lacks.
     pub(super) fn in_play(
         &self,
         her: &Her,
@@ -183,8 +116,6 @@ impl State {
         Ok(exports)
     }
 
-    /// After a passage's frame leaves the doors at `doors`, with the room its building gave, if
-    /// any: once play goes on, her room is the one the door she went through leads to.
     pub(super) fn passed(&mut self, doors: Doors, room: Option<Room>, content: &Content) {
         if let Some(room) = room {
             self.room = room;
@@ -199,7 +130,6 @@ impl State {
     }
 }
 
-/// The doorway of the door `doors` holds while a passage is under way.
 const fn held(doors: Doors) -> Option<data::id::DoorwayId> {
     match doors {
         Doors::Play => None,
@@ -207,7 +137,6 @@ const fn held(doors: Doors) -> Option<data::id::DoorwayId> {
     }
 }
 
-/// Where the room `through` leads to sits on her map, as the HUD reads it.
 pub(super) fn map_room(
     content: &Content,
     through: data::id::DoorwayId,
@@ -306,7 +235,6 @@ impl super::State {
         Ok(())
     }
 
-    /// Commit the built room, partial population and block-script turn together.
     pub(super) fn finish_passage(
         &mut self,
         exports: &Exports,
@@ -345,8 +273,6 @@ impl super::State {
         Ok(loaded)
     }
 
-    /// What the passage's call `call` loads of the next room, as its work is done: the colours
-    /// it sets, the room it builds and the Ceres actors it places.
     pub(super) fn load(
         &self,
         call: Option<RoomCall>,
@@ -373,13 +299,11 @@ impl super::State {
             room_loading::load(call, through, run, &content.rooms, palette).map_err(Fault::Load)?;
         }
         match call {
-            // The passage lets the room's line effects go as it takes the arrival.
             Some(RoomCall::LeaveRoom) => {
                 let mut room = self.passage.room.clone();
                 room.entry.view.step(ViewStep::LineEffectsReleased);
                 loaded.room = Some(room);
             }
-            // Building the next room replaces what play reads of hers.
             Some(RoomCall::BuildRoom(_)) => {
                 let mut room = room_loading::room(
                     through,
@@ -393,7 +317,6 @@ impl super::State {
                 room.entry.displayed = self.passage.room.entry.displayed;
                 loaded.room = Some(room);
             }
-            // The next room's contents let the last room's Ceres actors go and place its own.
             Some(RoomCall::FetchContents) => {
                 let setup = room_loading::setup(&content.rooms, through, run.progress)
                     .map_err(Fault::Load)?;
@@ -440,8 +363,6 @@ impl super::State {
     }
 }
 
-/// Darkening draws report with completed work. Brightening reaches its history-writing draw
-/// when work begins, which can precede the cut that advances the fade.
 pub(super) fn draws_jump(doors: Doors, passing: &Passing, report: &world_doors::Report) -> bool {
     if matches!(
         doors,
@@ -456,12 +377,9 @@ pub(super) fn draws_jump(doors: Doors, passing: &Passing, report: &world_doors::
     }
 }
 
-/// What the passage loaded from the next room.
 pub(super) struct Loaded {
     pub(super) awaiting_actors: bool,
-    /// The room building it gives, which replaces hers.
     pub(super) room: Option<Room>,
-    /// The Ceres actors fetching its contents places, which replace the last room's.
     pub(super) actors: Option<CeresActors>,
     pub(super) shaft: Option<super::shaft::EscapeShaft>,
     pub(super) shaft_placement: Option<boss_ceres_ridley::OverlayPlacement>,
@@ -507,8 +425,6 @@ impl Loaded {
     }
 }
 
-/// As the colours come up, the enemies run before the fade takes its step, so the beacon's
-/// colours go in first; that frame of work runs them whenever its work is done.
 pub(super) const fn enemies_run_before_fade(doors: Doors, passing: &Passing) -> bool {
     passing.work_done && is_brightening(doors)
 }
@@ -523,7 +439,6 @@ pub(super) const fn is_brightening(doors: Doors) -> bool {
     )
 }
 
-/// What the passage moves, as the frame before left it.
 pub(super) fn scene(
     samus: &samus_movement::Samus,
     camera: &world_camera::Camera,
@@ -540,8 +455,6 @@ pub(super) fn scene(
     }
 }
 
-/// What the doors read this frame: what her frame of play reached, whether the HUD's escape
-/// countdown has begun, the held door's doorway's arrival and their neighbours' answers.
 pub(super) const fn doors_inputs<'a>(
     play: FrameOfPlay<'a>,
     countdown_begun: bool,
@@ -561,7 +474,6 @@ pub(super) const fn doors_inputs<'a>(
     }
 }
 
-/// What a passage's frame brings the touch: the doors read none of it while passing.
 pub(super) const OUT_OF_PLAY: FrameOfPlay<'static> = FrameOfPlay {
     reached: &[],
     door_cells: &[],

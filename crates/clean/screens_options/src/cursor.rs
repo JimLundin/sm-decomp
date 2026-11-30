@@ -1,20 +1,13 @@
-//! Spec: `OptionsCursor`, `SpecialSettings`. Up and Down move a cursor round its menu's items.
-
 use types::options::{OptionsItem, SpecialItem};
 
 use crate::buttons::{Actions, MenuAction};
 use crate::frame::MenuSound;
 
-/// A menu's items in a ring: above the top is the bottom, below the bottom the top.
 pub trait Ring: Copy {
-    /// The item above this one.
     fn above(self) -> Self;
-    /// The item below this one.
     fn below(self) -> Self;
 }
 
-/// Spec: `OptionsCursor`. Start game, English text, Japanese text, the controller settings, the
-/// special settings.
 impl Ring for OptionsItem {
     fn above(self) -> Self {
         match self {
@@ -37,7 +30,6 @@ impl Ring for OptionsItem {
     }
 }
 
-/// Spec: `SpecialSettings`. Weapon-reset, moonwalk, end.
 impl Ring for SpecialItem {
     fn above(self) -> Self {
         match self {
@@ -56,8 +48,6 @@ impl Ring for SpecialItem {
     }
 }
 
-/// The cursor after Up or Down, asking for `CursorMoved` when it moves. Up wins over Down
-/// (`OptionsCursor`'s C-up-beats-down).
 pub fn moved<I: Ring>(cursor: I, actions: Actions, sounds: &mut Vec<MenuSound>) -> I {
     let moved = if actions[MenuAction::Up] {
         cursor.above()

@@ -1,4 +1,3 @@
-//! Runs every vector of `save-files.toml` through the model, with the vectors' invented format.
 #![cfg(test)]
 
 mod fixture;
@@ -23,8 +22,6 @@ use types::{Area, ControllerButton, StationId};
 
 use fixture::{Fixture, mark_of};
 
-/// The mark of a vector that names none: the fixture's other mark, neither completed nor
-/// incomplete.
 const DEFAULT_MARK: &str = "Other";
 
 #[derive(Deserialize)]
@@ -33,7 +30,6 @@ struct VectorFile {
     vector: Vec<Vector>,
 }
 
-/// A run given by its typed fields, each encoded in the fixture's word.
 #[derive(Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RunFields {
@@ -50,7 +46,6 @@ struct RunFields {
     item_count: Option<u16>,
     map: Option<u16>,
     tail: Option<u16>,
-    // Only a working profile gives these; the fixture's payload holds none of them.
     directions: Option<Vec<String>>,
     reserve_mode: Option<String>,
     spare_supply_word: Option<u16>,
@@ -65,7 +60,6 @@ impl RunFields {
             || self.unnamed_gear.is_some()
     }
 
-    /// The working profile's words the fixture doesn't encode, set as given.
     fn apply_unencoded(&self, profile: &mut PlayerProfile) {
         if let Some(names) = &self.directions {
             let buttons: Vec<Binding> = names.iter().map(|name| button_named(name)).collect();
@@ -93,7 +87,6 @@ struct SlotSpec {
     mirror: Option<[u16; 2]>,
 }
 
-/// A route or area by name, or by its raw code.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(untagged)]
 enum Code {
@@ -101,7 +94,6 @@ enum Code {
     Raw(u16),
 }
 
-/// Declares the facts a vector may want, and their check against what was observed.
 macro_rules! facts {
     ($name:ident { $($field:ident: $kind:ty),* $(,)? }) => {
         #[derive(Debug, Default, Deserialize)]
@@ -191,7 +183,6 @@ facts! { FrameFacts {
     begins: String,
 }}
 
-/// A frame of work as a vector gives it: its screen and what that screen reports.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FrameSpec {
@@ -203,7 +194,6 @@ struct FrameSpec {
     hands_on: Option<bool>,
 }
 
-/// An oracle record's observed frames, or the frames of work a constructed vector runs.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Frames {
@@ -274,7 +264,6 @@ fn area_code(name: &str) -> u16 {
     }
 }
 
-/// The binding to the pad's button of this name, read through the shared button type.
 fn button_named(name: &str) -> Binding {
     Binding::Button(
         ControllerButton::from_name(name).unwrap_or_else(|| panic!("unknown button {name}")),
@@ -362,7 +351,6 @@ fn payload_of(mut words: Vec<u16>) -> EncodedRun {
     EncodedRun::new(words).unwrap()
 }
 
-/// A typed run's words, in the fixture's order, zero where omitted.
 fn run_words(run: &RunFields) -> EncodedRun {
     assert!(
         !run.gives_unencoded_words(),
@@ -486,7 +474,6 @@ impl Vector {
     }
 }
 
-/// The cut that saves a run: the one whose destination it holds.
 fn cut_for(run: &RunSnapshot) -> SaveCut {
     match (run.restart.destination, run.restart.area) {
         (Destination::CeresArrival, _) => SaveCut::CeresArrival,
@@ -564,7 +551,6 @@ fn observe_run(facts: &mut Facts, run: &RunSnapshot) {
     );
 }
 
-/// The words of a payload up to its last nonzero one.
 fn trimmed(payload: &EncodedRun) -> Vec<u16> {
     let words = payload.as_slice();
     let end = words.iter().rposition(|&word| word != 0);
@@ -717,7 +703,6 @@ fn choose_then_save(vector: &Vector) -> Facts {
     facts
 }
 
-/// The State through a checkpoint: written out as text and read back.
 fn restored(owner: &SaveFiles<Fixture>) -> SaveFiles<Fixture> {
     let text = toml::to_string(&owner.state).unwrap();
     SaveFiles::new(Fixture, toml::from_str(&text).unwrap())
@@ -791,7 +776,6 @@ fn resume_choice(vector: &Vector) -> Facts {
     facts
 }
 
-/// How far along the way from boot an oracle record's entry is observed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum OracleStop {
     Boot,
@@ -832,10 +816,6 @@ fn work(owner: &mut SaveFiles<Fixture>, frame: FrameOfWork) -> SaveWork {
     owner.frame_of_work(frame).unwrap()
 }
 
-/// An oracle record: its rows are observed on the original. Here boot runs on a blank
-/// cartridge, then the frames of work the record passes through, as far as its entry: file
-/// select's fourth frame of work, the frame slot A is chosen in, the options menu's frame and
-/// the save. Any expected values it gives are checked.
 fn oracle(vector: &Vector) -> Facts {
     let mut owner = blank_owner();
     let mut facts = Facts::default();
@@ -863,7 +843,6 @@ fn oracle(vector: &Vector) -> Facts {
     match stop {
         OracleStop::Boot | OracleStop::Menu | OracleStop::Choice => facts,
         OracleStop::Options => {
-            // The record observes the settings the options menu showed; the menu reports them.
             let shown = vector.want.as_ref().and_then(|want| want.settings.clone());
             work(
                 &mut owner,
@@ -880,7 +859,6 @@ fn oracle(vector: &Vector) -> Facts {
     }
 }
 
-/// The record's save: the flight's hand-on for an arrival row, the escape fade's end otherwise.
 fn oracle_save(vector: &Vector, owner: &mut SaveFiles<Fixture>, run: &RunSnapshot) {
     let row = vector.row.as_deref().unwrap_or_default();
     if row.contains("arrival") {
@@ -978,7 +956,6 @@ fn observe_frame(owner: &SaveFiles<Fixture>, before: &Cartridge, done: &SaveWork
     facts
 }
 
-/// Runs a vector's frames of work in order, checking the facts after each.
 fn frames(vector: &Vector) -> Facts {
     let Some(Frames::Work(frames)) = &vector.frames else {
         panic!("{}: frames of work to run", vector.id);

@@ -1,5 +1,3 @@
-//! One frame of the flight, in the order that matters, and what it hands the others.
-
 use types::Colour;
 use types::brightness::Brightness;
 use types::flight::{
@@ -13,51 +11,26 @@ use crate::rules::Rules;
 use crate::sprites::{alternate, drift, rush};
 use crate::stages::{MusicQueue, StageEvents, advance};
 
-/// How many times a frame draws the game's random number, for game-random to carry out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RandomDraws {
-    /// No draw.
     Zero,
-    /// One draw.
     One,
 }
 
-/// What the flight hands the others this frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameReport {
-    /// Spec: `PlaneTransforms`. The plane's transformation, to the renderer's plane.
     pub transform: PlaneTransform,
-    /// Spec: `PlaneTransforms`. The scroll: the whole pixels of the plane's position.
     pub scroll: WholePlace,
-    /// The flash as it stands, to the renderer's colour blend.
     pub flash: Colour,
-    /// Spec: `SpritesDrawFrontToBack`. The sprites drawn, front first, each with its pieces
-    /// placed, to the sprite drawing.
     pub sprites: Vec<DrawnSprite>,
-    /// Spec: `SpritesDrawFrontToBack`. One capped draw per sprite drawn with pieces, in order,
-    /// to the budget of pieces.
     pub budget: Vec<Draw>,
-    /// Spec: `EachFrameDrawsOnce`. The draws of the game's random number this frame.
     pub random_draws: RandomDraws,
-    /// Spec: `LabelIsTyped`. The letter typed as its step began this frame, to the tile writing.
     pub typed: Option<TypedLetter>,
-    /// The screen's brightness, to the renderer.
     pub brightness: Brightness,
-    /// Spec: `FlightIsMadeReady`. The music requests this frame, in order, to audio: load and
-    /// play the Ceres flight tune on the frame the flight is made ready, none on any other.
     pub music: Vec<MusicRequest>,
-    /// Spec: `FlightEnds`. Whether the flight is done: the next frame starts the new game.
     pub done: bool,
 }
 
-/// Runs one frame of the flight, its steps in the order that matters.
-///
-/// The random number is drawn as the frame's work begins, and the vortex takes its other look
-/// (so one the turn places this frame shows its first). Then the stage's step; then the stars'
-/// rush if the stage is then `RushingIn` (so they rush on the frame the picture appears, and are
-/// gone before they would rush on the turn's); then every placed sprite's drift (so the turn's
-/// sprites drift on the frame they are placed); then the transformation, the scroll and the
-/// sprites drawn from what the frame left.
 pub fn step(state: &mut State, scene: &Scene, music: MusicQueue, rules: Rules) -> FrameReport {
     let random_draws = random_draws(state.stage);
     alternate(&mut state.sprites);
@@ -84,8 +57,6 @@ pub fn step(state: &mut State, scene: &Scene, music: MusicQueue, rules: Rules) -
     }
 }
 
-/// Spec: `EachFrameDrawsOnce`. Every frame of the flight draws the random number once, from its
-/// first to its last; once it is done the frame's draw is the new game's.
 fn random_draws(stage: FlightStage) -> RandomDraws {
     if stage == FlightStage::Done {
         RandomDraws::Zero
@@ -94,10 +65,6 @@ fn random_draws(stage: FlightStage) -> RandomDraws {
     }
 }
 
-/// Spec: `FlightEnds`. The hand-on: what the new game begins with, once the flight is done.
-///
-/// It is the screen's brightness as the flight left it (blanked at level 0 when the fade ends
-/// it). While the flight plays it hands on nothing: the new game has not begun.
 #[must_use]
 pub fn hands_on(state: &State) -> Option<Brightness> {
     (state.stage == FlightStage::Done).then_some(state.brightness)

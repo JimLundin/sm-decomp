@@ -1,5 +1,3 @@
-//! One authenticated Health origin and its independently observed frames, compared at frame cuts.
-
 use std::path::Path;
 
 use game::production::{
@@ -170,7 +168,6 @@ impl Inputs {
             .zip(0..)
             .map(|(((context, offer), hud), played)| {
                 let ProtectionAccess::ReadCurrent = offer.actor_protection_access;
-                // The hit is worth what the record observes the tail deliver.
                 let tail = match offer.delivery {
                     None => Impact::Absent,
                     Some(Delivery { damage_whole }) => Impact::EligibleHit {
@@ -230,7 +227,6 @@ fn whole(wram: &[u8], at: usize, cut: Option<u64>) -> Result<WholeEnergy, Outcom
         .ok_or_else(|| data_failure(cut, "Health record energy range"))
 }
 
-/// Health's complete State as the record at `cut` holds it.
 pub(super) fn decode(wram: &[u8], cut: Option<u64>) -> Result<samus_health::State, Outcome> {
     let energy = EnergyAmount {
         whole: whole(wram, 0x09c2, cut)?,

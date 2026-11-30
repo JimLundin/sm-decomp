@@ -1,6 +1,3 @@
-//! The scoped cinematic weapon recipe. Room play offers the encounter callback between the
-//! shared work and drawing entries. Publication can finish on a later cut.
-
 use super::{ProductionFault, Scope, Unsupported, played::intro_missiles, weapons::QuietBeamWorld};
 use crate::{
     state::video::{NmiBatch, Oam},
@@ -10,62 +7,39 @@ use serde::{Deserialize, Serialize};
 use types::sprite_budget::Placing;
 use weapons_projectiles as w1;
 
-/// Complete cinematic weapon State and any sprite batch waiting for a completed cut.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    /// The five weapon slots and exhaust pool.
     pub weapons: Box<weapons_projectiles::State>,
-    /// Missile supply, selection and incoming-shot protection.
     pub supplies: intro_missiles::Supplies,
-    /// The exact local OAM produced by both visits, while publication is awaited.
     pub pending: Option<Oam>,
 }
 
-/// How the drawing opportunity fits around this cut.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Presentation {
-    /// There is no new drawing or publication.
     Hold,
-    /// Take both weapon visits. Their OAM will publish on a later cut.
     Prepare(w1::ScreenOrigin),
-    /// Draw and publish at this cut.
     DrawAndPublish(w1::ScreenOrigin),
-    /// Publish already prepared OAM at a completed cut.
     Publish,
-    /// This completed cut carries a closed draw gate.
     Hidden,
 }
 
-/// An authorized weapons work turn and its external encounter and terrain.
 pub struct Turn<'a> {
-    /// Pose, control and scene inputs at the cannon/shot work phase.
     pub update: &'a w1::UpdateInput,
-    /// Cannon eligibility after the demo's action.
     pub eligible: bool,
-    /// The caller's checked block grid.
     pub world: &'a QuietBeamWorld,
-    /// The encounter's decision on this turn's candidates.
     pub contact: &'a dyn Fn(&[w1::MissileCandidate]) -> Option<w1::ShotSlot>,
 }
 
-/// The scoped actor and drawing opportunities of a cut.
 pub struct Input<'a> {
-    /// Any new actor turn before drawing.
     pub turn: Option<Turn<'a>>,
-    /// Drawing and completion opportunities supplied by the scene.
     pub presentation: Presentation,
 }
 
-/// Requests delivered before drawing and the sprite publication, when complete.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Output {
-    /// The weapon turn's reports and candidate shots.
     pub turn: Option<w1::IntroFightUpdate>,
-    /// The encounter's requested slot, applied to the complete State.
     pub impact: Option<w1::ShotSlot>,
-    /// Number of point contacts at the caller's grid.
     pub point_contacts: usize,
-    /// Local exact OAM on a completed drawing cut.
     pub sprites: Option<Oam>,
 }
 

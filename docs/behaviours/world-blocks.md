@@ -1,5 +1,7 @@
 # Blocks that break and come back, and the scroll cells: behaviour spec
 
+Mechanisms: types::bounded, types::room_cell, types::program
+
 What the player sees the room's blocks do when Samus or her weapons meet them: a crumble block
 falling away under her feet, a speed block shattering as she dashes through it, shot, bomb, super
 missile and power bomb blocks breaking, hidden blocks showing what they are, the blocks that grow
@@ -1194,3 +1196,11 @@ the rule below, and the gaps record that no observation tells it from `Air`.
    spec"). A blocks show's pattern says both what each cell becomes, which is gameplay, and its
    look. Whether a pack may replace a pattern's looks alone, keeping what its cells become, is
    for the root to settle; this spec doesn't settle it.
+
+## Source references
+
+- [clean/types/src/program.rs](../../crates/clean/types/src/program.rs)
+  - `TheScriptsRun` (`LONGEST_HOLD`, `MOST_TIMES`)
+- [clean/types/src/room_cell.rs](../../crates/clean/types/src/room_cell.rs)
+  - `DoorCells` (`DoorPlace`, `LAST_DOOR_PLACE`)
+  - `SlopeCells` (`LAST_SHAPE`, `SHAPE_COUNT`, `ShapeNumber`, `shape_count`)

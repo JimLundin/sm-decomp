@@ -1,32 +1,20 @@
-//! The Ceres shaft as she arrives (boss-ceres-ridley part 2), in the played frame: the pad and
-//! the cover, which hold her and lower her to the shaft's floor, and the lights the shaft's
-//! overlay shows.
-//!
-//! The pad and the cover run on each frame of play and of a fade in, after her own frame; the
-//! lights on each frame the overlay runs, which is each frame the room's enemies run.
-
 use boss_ceres_ridley::{FadeSteps, Lights, LightsInputs, PadAndCover, Stage};
 use data::assets::actors::BeaconColours;
 use samus_movement::Samus;
 use types::passage_fade::PassageFade;
 use world_doors::{Doors, Palette, Passage, Phase};
 
-/// The pad and the cover, gone: no pad holds her and no cover hides the floor.
 pub const GONE: PadAndCover = PadAndCover {
     pad: None,
     cover: None,
 };
 
-/// Why the lights could not be shown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LightsFault {
-    /// The beacon's step names a colour set past the content's.
     Set,
-    /// The doors' fade is on a frame of work past the passage's fade.
     FadeSteps,
 }
 
-/// One run of the pad and the cover, after her own frame: her height becomes the pad's.
 pub fn run_pad(
     pad_and_cover: PadAndCover,
     samus: &mut Samus,
@@ -37,11 +25,6 @@ pub fn run_pad(
     step.pad_and_cover
 }
 
-/// What the lights show on a frame the overlay runs, as the doors' passage stood as the frame
-/// began.
-///
-/// # Errors
-/// [`LightsFault::FadeSteps`] for a fade past the passage's frames of work.
 pub fn lights(
     finished_frames: u16,
     doors: Doors,
@@ -66,11 +49,6 @@ pub(super) fn light_inputs(
     })
 }
 
-/// The passage's fade as world-doors' phase stands when the enemies run; none outside a
-/// door's fade.
-///
-/// # Errors
-/// [`LightsFault::FadeSteps`] for a frame of work past the passage's fade.
 pub(super) fn passage_fade(doors: Doors) -> Result<Option<PassageFade>, LightsFault> {
     let frame = |t: world_doors::FadeTime| u8::try_from(t.0).map_err(|_| LightsFault::FadeSteps);
     let fade = match doors {
@@ -87,11 +65,6 @@ pub(super) fn passage_fade(doors: Doors) -> Result<Option<PassageFade>, LightsFa
     fade.map(Some).ok_or(LightsFault::FadeSteps)
 }
 
-/// The beacon's step sets the screen colours its set names; with none, the screen keeps its
-/// colours. The platform's look is the planes', which this loop doesn't draw.
-///
-/// # Errors
-/// [`LightsFault::Set`] for a step past the content's colour sets,
 pub fn show(
     lights: Lights,
     beacon: &BeaconColours,

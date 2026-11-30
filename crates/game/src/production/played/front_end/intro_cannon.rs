@@ -1,5 +1,3 @@
-//! Carry ordinary movement and movie controller history to the flashback's cannon.
-
 use super::super::{intro::Fault, intro_missiles as missiles, intro_rooms as rooms};
 use interface_hud::{Ammo, SelectableItem, Selection};
 use types::save_files::Binding;
@@ -9,7 +7,6 @@ use types::{
 };
 use weapons_projectiles as w1;
 
-/// The flashback has no scrolling game camera; its shake moves only the background.
 pub(super) const VIEW: w1::ScreenOrigin = w1::ScreenOrigin(w1::Axes { x: 0, y: 0 });
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -17,12 +14,10 @@ pub(super) struct Cannon {
     travels: DirectionalTravels,
     pending: Option<FiringDirection>,
     previous_movie: Set<ControllerButton>,
-    /// Protection from an incoming shot, independently of Samus's post-hit protection.
     pub(super) protection: u16,
 }
 
 impl Cannon {
-    /// The cannon reads the actor and movement history as the current control turn begins.
     pub(super) fn inputs(
         &self,
         actor: &rooms::Actor,
@@ -68,14 +63,12 @@ impl Cannon {
                     camera_vertical_fraction: w1::PixelFraction(0),
                 },
                 camera: VIEW,
-                // The opening retains the empty screen extents when it installs its block grid.
                 room: w1::RoomScreens(w1::Axes { x: 0, y: 0 }),
             },
             body.pose.body == Body::Upright && body.pose.action == Action::Still,
         ))
     }
 
-    /// The weapons' supplies, with her missile count from samus-intro-entry's State.
     pub(super) fn supplies(&self, actor: &rooms::Actor, missiles: u16) -> missiles::Supplies {
         let selection = actor.carry.selection;
         missiles::Supplies {
@@ -131,8 +124,6 @@ impl Cannon {
     }
 }
 
-/// The intro leaves room width in screens zero. Refuse a point or beam continuation if one
-/// reaches the world before the real collision bridge is selected.
 #[derive(Default)]
 struct Contacts {
     requested: bool,

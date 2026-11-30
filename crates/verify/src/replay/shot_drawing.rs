@@ -1,5 +1,3 @@
-//! The scoped ordinary power insertion observes ordered contact and exact sprite bytes.
-
 use super::index::{Case, FixtureFile, InputProvider};
 use super::readers::Tape;
 use super::{compare::Observation, data_failure, result::Outcome, weapons};

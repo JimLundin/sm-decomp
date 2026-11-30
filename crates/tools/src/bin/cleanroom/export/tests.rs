@@ -17,8 +17,6 @@ fn the_export_s_git_never_packs_on_its_own() {
     assert_eq!(folders, [true, true]);
 }
 
-/// What the review export makes of a crate whose test files are FILES: its error, or the
-/// files it keeps.
 fn review_copy(files: &[(&str, &str)]) -> Result<Vec<String>, String> {
     let dir = std::env::temp_dir().join(format!("cleanroom-review-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);

@@ -1,5 +1,3 @@
-//! Imported standing art and a small video-owner harness for the interrupted cut history.
-
 use std::collections::BTreeMap;
 
 use enum_map::{EnumMap, enum_map};
@@ -17,7 +15,6 @@ use super::read_file;
 pub struct ElevatorVector {
     id: String,
     source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
     #[serde(flatten)]
@@ -335,8 +332,6 @@ struct Cut {
 
 impl InterruptedCase {
     fn check(&self, id: &str) {
-        // This history supplies already projected input art. Use an identity view and split
-        // those two pieces into their respective halves to submit them through appearance.
         let (upper, lower) = self.drawing.split_at(1);
         let step = 0;
         let upper_rows = self.strips.upper();
@@ -406,8 +401,6 @@ impl InterruptedCase {
     }
 }
 
-/// Native observations omit the projection inputs and imported art, so they cannot replay
-/// a fresh drawing. The suspended observation can still check that no new work is submitted.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RecordedCut {

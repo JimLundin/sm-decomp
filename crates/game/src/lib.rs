@@ -1,5 +1,3 @@
-//! Production owns complete clean model values and publishes their typed outputs.
-//! Exact encoding and immutable imported assets are separate from gameplay decisions.
 #![deny(clippy::float_arithmetic)]
 
 pub mod commit;

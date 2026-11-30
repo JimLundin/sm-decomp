@@ -1,5 +1,3 @@
-//! Spec: EffectResources and SongControls. Echo membership is a selection over all eight voice
-//! identities, separate from effect ownership and reservations.
 use super::*;
 fn find<'a>(root: &'a Table, family: &str, id: &str) -> &'a Table {
     array(root, family)

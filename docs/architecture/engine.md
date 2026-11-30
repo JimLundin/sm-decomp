@@ -222,6 +222,16 @@ determines which entries vanilla can address.
 - **Replaces** the `Canonical` derive, its trait and `Schema`, `Model<P>`, shape tracing, the
   field diff and game's 37 shape pins. About -1,900 lines.
 
+The codec relies on the type's serde field order. A checkpoint is the encoded State. Integers
+have fixed widths and use little-endian byte order. Booleans and `Option` use one-byte tags
+with values 0 and 1. An enum has a one-byte tag in declaration order followed by its fields.
+Sequences and maps start with a `u32` count. Structs, tuples and arrays write fields without a
+count, and `Box` writes its contents directly.
+
+`to_bytes` returns empty bytes if Serde refuses the value or skips a field. `from_bytes`
+rejects that result for types that require bytes. It consumes exactly one value and rejects
+trailing bytes, an incomplete value, an unknown tag or boolean byte, and a type's own refusal.
+
 ### The world state: `World` (#1193)
 
 - **Lives in** `crates/game/src/world.rs` (planned).

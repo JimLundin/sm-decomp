@@ -1,10 +1,3 @@
-//! A level block as the room's cell (the blocks spec's §1 and §9.1), and the cell back as the
-//! block the level stores.
-//!
-//! A cell's kind is the block word's type, its look the word's picture and flips, and its mark
-//! the BTS in the form its kind reads. A reacting kind's mark is the importer's
-//! ([`crate::blocks::Reactions::room_cell`]); every other mark is the BTS's layout alone.
-
 use types::room_cell::{
     CellKind, DoorMark, DoorPlace, Mark, ReactingBody, ReactingKind, ReactingMark, ReactsTo,
     RoomCell, ShapeNumber, SlopeMark, StandInWay,
@@ -13,10 +6,8 @@ use types::{Flip, Look, Picture};
 
 use super::{Block, BlockKind, Slope, Tile, TileNumber};
 
-/// A door BTS's flag, bit 7, which no blocks rule reads.
 const DOOR_FLAG: u8 = 0x80;
 
-/// The kind of a block of `kind`'s type (the decode notes' RAM mapping).
 #[must_use]
 pub fn cell_kind(kind: BlockKind) -> CellKind {
     let reacting = |reacts_to, body| CellKind::Reacting(ReactingKind { reacts_to, body });
@@ -40,7 +31,6 @@ pub fn cell_kind(kind: BlockKind) -> CellKind {
     }
 }
 
-/// The type nybble of a cell of `kind`.
 fn nybble(kind: CellKind) -> u8 {
     let reacting = |reacts_to, body| match (reacts_to, body) {
         (ReactsTo::Touches, ReactingBody::Air) => 0x3,
@@ -65,7 +55,6 @@ fn nybble(kind: CellKind) -> u8 {
     }
 }
 
-/// The look a block's tile shows.
 #[must_use]
 pub fn look(tile: Tile) -> Option<Look> {
     Some(Look {
@@ -74,8 +63,6 @@ pub fn look(tile: Tile) -> Option<Look> {
     })
 }
 
-/// The mark of a block of `kind` whose kind isn't reacting; none for a reacting kind, whose mark
-/// is the importer's.
 #[must_use]
 pub fn layout_mark(kind: BlockKind) -> Option<Mark> {
     let bts = kind.bts();
@@ -107,7 +94,6 @@ pub fn layout_mark(kind: BlockKind) -> Option<Mark> {
     })
 }
 
-/// The cell `block` is, its mark `reacting` for a reacting kind.
 #[must_use]
 pub fn room_cell(block: Block, reacting: Option<ReactingMark>) -> Option<RoomCell> {
     let mark = match layout_mark(block.kind) {
@@ -121,7 +107,6 @@ pub fn room_cell(block: Block, reacting: Option<ReactingMark>) -> Option<RoomCel
     })
 }
 
-/// The block the level stores for `cell`: its kind's type, its look's tile and its mark's BTS.
 #[must_use]
 pub fn block(cell: &RoomCell) -> Block {
     let bts = match &cell.mark {
@@ -153,7 +138,6 @@ pub fn block(cell: &RoomCell) -> Block {
     }
 }
 
-/// The flip of an across bit and a down bit.
 const fn flip(across: bool, down: bool) -> Flip {
     match (across, down) {
         (false, false) => Flip::None,
@@ -163,7 +147,6 @@ const fn flip(across: bool, down: bool) -> Flip {
     }
 }
 
-/// A flip's across bit and down bit.
 const fn flips(flip: Flip) -> (bool, bool) {
     match flip {
         Flip::None => (false, false),

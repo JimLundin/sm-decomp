@@ -1,5 +1,3 @@
-//! Every audio-transport vector, run by sender operation or by frame, with carried state saved
-//! and restored before services and frames.
 #![expect(
     clippy::expect_used,
     reason = "Malformed invented vectors must fail loudly"
@@ -19,7 +17,6 @@ use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::num::NonZeroU8;
 use toml::{Table, Value};
-/// Every vector family the file holds, each run below.
 const FAMILIES: [&str; 15] = [
     "sender",
     "offer",
@@ -37,7 +34,6 @@ const FAMILIES: [&str; 15] = [
     "effect_echo",
     "frame",
 ];
-/// A frame with one effect turn after its sender service: the most common cadence.
 const ONE_EFFECT_TURN: FrameCadence = FrameCadence {
     effects: EffectCadence::AroundService {
         before: TurnCount::ZERO,
@@ -45,7 +41,6 @@ const ONE_EFFECT_TURN: FrameCadence = FrameCadence {
     },
     music: TurnCount::ZERO,
 };
-/// A frame that runs only its sender service.
 const SERVICE_ONLY: FrameCadence = FrameCadence {
     effects: EffectCadence::AroundService {
         before: TurnCount::ZERO,
@@ -53,12 +48,10 @@ const SERVICE_ONLY: FrameCadence = FrameCadence {
     },
     music: TurnCount::ZERO,
 };
-/// A frame that runs out of time before its service and completes no audio turn.
 const NO_TURN: FrameCadence = FrameCadence {
     effects: EffectCadence::WithoutService(TurnCount::ZERO),
     music: TurnCount::ZERO,
 };
-/// A frame that completes one music turn and nothing else.
 const ONE_MUSIC_TURN: FrameCadence = FrameCadence {
     effects: EffectCadence::WithoutService(TurnCount::ZERO),
     music: TurnCount::ONE,
@@ -102,7 +95,6 @@ fn ints(row: &Table, key: &str) -> Vec<i64> {
         .map(|v| v.as_integer().expect(key))
         .collect()
 }
-/// Refuse any key the test does not know.
 fn keys(row: &Table, admitted: &str) {
     for key in row.keys() {
         assert!(
@@ -111,7 +103,6 @@ fn keys(row: &Table, admitted: &str) {
         );
     }
 }
-/// A typed value from its name, such as a cue or a sound group.
 fn named<T: serde::de::DeserializeOwned>(name: &str) -> T {
     Value::String(name.into()).try_into().expect(name)
 }
@@ -122,7 +113,6 @@ fn request_named(name: &str) -> Request {
         Request::Cue(named(name))
     }
 }
-/// Sender and offer aliases carry cue identity only.
 fn alias_cue(value: i64) -> CueId {
     match value {
         7 => CueId::Spin,
@@ -133,7 +123,6 @@ fn alias_cue(value: i64) -> CueId {
         }
     }
 }
-/// Alias 0 is absence.
 fn alias_request(value: i64) -> Request {
     if value == 0 {
         Request::Absent
@@ -355,7 +344,6 @@ fn track(f: &TrackFixture, mix: &MixFixture, index: usize) -> (TrackState, Track
     };
     (state, graph)
 }
-/// The vector's song and its tracks' musical content.
 fn song(row: &Table, fixture_mix: &Value) -> (SongState, Vec<TrackContent>) {
     let mix = mix_fixture(row, fixture_mix);
     let (tracks, graphs) = array(row, "tracks")
@@ -374,7 +362,6 @@ fn song(row: &Table, fixture_mix: &Value) -> (SongState, Vec<TrackContent>) {
         graphs,
     )
 }
-/// A song with no tracks, for vectors that run no music turn.
 fn silent_song(fixture_mix: &Value) -> SongState {
     SongState {
         tracks: Vec::new(),
@@ -402,8 +389,6 @@ fn ready() -> SenderState {
         progress: SenderProgress::Ready,
     }
 }
-/// Every group ready with an empty queue, absent lines, free voices and complete inactive
-/// histories; invented music replies of alias zero.
 fn fresh_state(song: SongState) -> State {
     State {
         senders: enum_map::enum_map! {
@@ -434,8 +419,6 @@ fn roundtrip<T: serde::Serialize + serde::de::DeserializeOwned>(state: &T) -> T 
     let saved = Value::try_from(state).expect("State serialization");
     saved.try_into().expect("State restoration")
 }
-/// Play one frame from the State, and again from a saved and restored copy of it; the two must
-/// end the frame alike.
 fn play(state: &mut State, content: &Content, offers: &[Offer], cadence: FrameCadence) {
     let mut restored = roundtrip(state);
     assert_eq!(&restored, state, "restoring changes nothing");
@@ -461,7 +444,6 @@ fn expected_group(row: &Table) -> SoundGroup {
         named(value.as_str().expect("group"))
     })
 }
-/// One service of a carried sender and request line, with a caller-supplied reply.
 fn sender_vector(row: &Table) {
     keys(
         row,
@@ -480,7 +462,6 @@ fn sender_vector(row: &Table) {
     if let Request::Cue(cue) = reply {
         assert_eq!(cue.group(), group, "{id}: reply group");
     }
-    // Seed the line with a value no vector presents, to detect writes on a no-presentation cut.
     let carried_line = Request::Cue(match group {
         SoundGroup::Action => CueId::SamusSilence,
         SoundGroup::Ambient => CueId::BackgroundSilence,
@@ -508,7 +489,6 @@ fn sender_vector(row: &Table) {
     };
     assert_eq!(line, presented, "{id}");
 }
-/// Apply one offer to the carried queue, without running a sender service.
 fn offer_vector(row: &Table) {
     keys(
         row,
@@ -567,7 +547,6 @@ fn musical_keys(family: &str) -> &'static str {
         }
     }
 }
-/// One music turn of the vector's song.
 fn musical_vector(row: &Table, family: &str, mix: &Value) {
     keys(row, musical_keys(family));
     let (before, graphs) = song(row, mix);
@@ -699,7 +678,6 @@ fn check_control(row: &Table, song: &SongState) {
         }
     }
 }
-/// The vector's input fields must describe the song it supplies.
 fn check_song_input_fields(row: &Table, family: &str, song: &SongState, graphs: &[TrackContent]) {
     let track = &song.tracks[0];
     let fields = match family {
@@ -832,8 +810,6 @@ fn check_choice_fields(row: &Table, event: &MusicEvent) {
         }
     }
 }
-/// Two songs that differ only in a finished ramp's configuration: an inactive ramp keeps none, so
-/// both start alike and stay alike through every music turn.
 fn inactive_vector(row: &Table, mix: &Value) {
     keys(
         row,
@@ -858,7 +834,6 @@ fn inactive_vector(row: &Table, mix: &Value) {
     }
     assert!(ramps_seen, "the songs start and finish ramps along the way");
 }
-/// Importer-side check of a root's introduction; the model does not validate content.
 fn admission_vector(row: &Table) {
     keys(row, "id root repeated admitted");
     let root: Vec<_> = array(row, "root").iter().map(decode_event).collect();

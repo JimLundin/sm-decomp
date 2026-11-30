@@ -1,4 +1,3 @@
-//! Independent shaft records and the comparable production publications.
 use super::{ExpectedCut, Outcome, data_failure, digits, word};
 use crate::replay::compare::Observation;
 use game::production::{
@@ -288,7 +287,6 @@ pub(in crate::replay) fn expected(
     let dispatched = station
         && word(last, 0x1f51)? != 0
         && word(now, 0x5b6)? == word(last, 0x5b6)?.wrapping_add(1);
-    // Observe the input to the station's first turn before that consumer changes OAM and counts.
     let boundary = if dispatched { prior } else { current };
     let ram = &boundary.wram;
     let phase = match (flow, station, dispatched) {

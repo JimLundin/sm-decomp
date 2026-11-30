@@ -1,5 +1,3 @@
-//! Fixed event visits are causal reports; event RAM is a separate expected observation.
-
 use super::{compare::Observation, data_failure, result::Outcome};
 use core::num::Wrapping;
 use oracle_record::FrameRecord;
@@ -90,7 +88,6 @@ fn flags<E: enum_map::Enum + Copy>(value: u16, table: &[(u16, E)]) -> Result<Set
     Ok(result)
 }
 
-/// Decode the record's retained Progress.
 pub(super) fn decode(wram: &[u8]) -> Result<Progress, Outcome> {
     let mut progress = Progress::default();
     progress.inventory.items = flags(word(wram, 0x09A4)?, &ITEMS)?;
@@ -147,7 +144,6 @@ pub(super) fn decode(wram: &[u8]) -> Result<Progress, Outcome> {
     Ok(progress)
 }
 
-/// This source supplies the fixed named setter, without dynamic arguments or inferred changes.
 pub(super) fn validate_watches(watched: &[u32]) -> Result<(), Outcome> {
     if watched.contains(&PLANET_AWAKE_SETTER) {
         Ok(())
@@ -156,7 +152,6 @@ pub(super) fn validate_watches(watched: &[u32]) -> Result<(), Outcome> {
     }
 }
 
-/// Preserve observed visit order and multiplicity. Unselected producer effects are not modeled.
 pub(super) fn input(record: &FrameRecord) -> Vec<Report> {
     record
         .hits

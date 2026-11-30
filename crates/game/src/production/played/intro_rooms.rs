@@ -1,5 +1,3 @@
-//! Install collision and Samus's entry state before the intro's first room turn.
-
 use super::samus::{self, Between, TurnContent, TurnInputs};
 use crate::production::room_loading;
 use crate::production::world::{MovementWorld, Refusal};
@@ -16,15 +14,11 @@ use types::save_files::SelectedWeapon;
 use types::{Buttons, Parity, Pose};
 use world_intro_rooms::RoomCue;
 
-/// The room installer's fixed catalogue rule.
 pub const RULE: &str = "world-intro-rooms/ShowIntroRoom";
 
-/// The intro's causal request to open a flashback room.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Start {
-    /// Samus's fight on Zebes.
     Fight,
-    /// Samus finding the baby.
     Discovery,
 }
 
@@ -48,8 +42,6 @@ impl Room {
     fn new(content: IntroRoom, slopes: &Slopes) -> Result<Self, Fault> {
         let opened = content.content().ok_or(Fault::Layout)?;
         let width = u8::try_from(content.size.columns).map_err(|_| Fault::Layout)?;
-        // The intro's cells keep their own type until world-intro-rooms' next round (#1038):
-        // each converts to the room cell, a reacting cell's mark having no importer here.
         let cells = content
             .cells
             .iter()
@@ -68,7 +60,6 @@ impl Room {
     }
 }
 
-/// Checked cartridge content for both starts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
     fight: Room,
@@ -76,10 +67,6 @@ pub struct Content {
 }
 
 impl Content {
-    /// Convert the imported blocks using the ordinary room's collision types.
-    ///
-    /// # Errors
-    /// Missing cells or invalid collision content.
     pub fn new(cells: RoomCells, slopes: &Slopes) -> Result<Self, Fault> {
         Ok(Self {
             fight: Room::new(cells.fight, slopes)?,
@@ -94,14 +81,12 @@ impl Content {
         }
     }
 
-    /// The room's grid size, including the area beyond its loaded cells.
     #[must_use]
     pub const fn dimensions(&self, start: Start) -> [u16; 2] {
         let size = self.room(start).content.size;
         [size.columns, size.rows]
     }
 
-    /// Source cells installed from the top left of the room.
     #[must_use]
     pub fn populated(&self, start: Start) -> &[data::level::Block] {
         &self.room(start).content.cells
@@ -117,32 +102,16 @@ const STANDING_LEFT: Pose = Pose {
     legs: types::Legs::Together,
 };
 
-/// The existing actor owners and the platform mirrors read at room entry.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Actor {
-    /// Movement, figure and appearance.
     pub samus: samus::State,
-    /// Health and protection.
     pub health: samus_health::State,
-    /// The existing shot slots.
     pub shots: Box<weapons_projectiles::State>,
-    /// Selection and the demo pad.
     pub carry: crate::production::played::intro_rooms::ActorCarry,
-    /// samus-intro-turns' State: her sampled radius, pose history and previous centre.
     pub turns: samus_intro_turns::IntroTurnsState,
 }
 
 impl Actor {
-    /// samus-intro-turns' body sample for a turn that begins in `phase`, at her entry pose.
-    ///
-    /// The body is read from the content before the model decides whether to sample, because
-    /// the model's `PoseBodies` can't report a missing body.
-    ///
-    /// Residual (#1188): that eager read means a locked turn, which samples nothing, now
-    /// faults on a pose with no body.
-    ///
-    /// # Errors
-    /// The pose has no body in the content.
     pub(super) fn sample_body(
         &mut self,
         phase: ScenePhase,
@@ -156,13 +125,6 @@ impl Actor {
         Ok(())
     }
 
-    /// A placement standing her still facing left: her clip as samus-appearance's
-    /// `PlacedStandingLeft` gives it, against her last remembered pose.
-    ///
-    /// Returns the placed pose, which the caller records in samus-intro-turns' pose history
-    /// after the clip has read it.
-    ///
-    /// Residual (#1062): the movement writes are samus-movement's.
     pub(super) fn stand_left(
         &mut self,
         appearance: &super::AppearanceContent,
@@ -191,16 +153,6 @@ impl Actor {
         Ok(figure.pose)
     }
 
-    /// Her owners' fresh States, made from the creation samus-intro-entry reports.
-    ///
-    /// Her shots are weapons-projectiles' State as she is made, and her appearance
-    /// samus-appearance's initialization with her energy.
-    ///
-    /// samus-intro-turns' State starts from the creation's centre and radii and the pose
-    /// samus-movement makes her in. The carry takes the creation's selection.
-    ///
-    /// # Errors
-    /// The creation's energy or selection cannot enter play.
     pub fn created(creation: &samus_intro_entry::Creation) -> Result<Self, Fault> {
         use samus_intro_entry::Creation;
         let health = super::start::new_file_health(creation.energy).map_err(Fault::Samus)?;
@@ -219,7 +171,6 @@ impl Actor {
     }
 }
 
-/// One pose body, read from the content and checked before the model samples it.
 struct Checked(types::Radius);
 
 impl PoseBodies for Checked {
@@ -228,32 +179,21 @@ impl PoseBodies for Checked {
     }
 }
 
-/// Actor facts carried across the room join.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ActorCarry {
-    /// Selected item.
-    ///
-    /// Residual (#1038): the selection is carried here, not by its owner.
     pub selection: Selection,
-    /// Held and new demo buttons.
     pub demo: DemoPad,
 }
 
-/// Held and newly pressed demo actions from the demo owner.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DemoPad {
-    /// Held actions.
     pub held: Buttons,
-    /// New presses.
     pub pressed: Buttons,
 }
 
-/// The intro's installed room and the independently owned state it carries to its turn.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    /// State from the opening or from the previous room.
     pub actor: Actor,
-    /// If provided by the platform, the complete backed grid.
     pub grid: Option<CollisionGrid>,
     phase: Option<Phase>,
 }
@@ -264,25 +204,17 @@ enum Phase {
     Played(Start),
 }
 
-/// A handoff that cannot be played by the admitted production owners.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
-    /// Room content failed to form its populated rectangle.
     Layout,
-    /// The start cannot run while a turn is pending, or the first turn is already complete.
     Order,
-    /// A first turn reached a cell outside the populated rectangle.
     OutsideRoom,
-    /// This turn requires demo or encounter work beyond the quiet first turn.
     ActiveEncounter,
-    /// The placement selected an item the HUD can't select.
     Selection,
-    /// The ordinary movement or appearance turn refused the inputs or content.
     Samus(super::Fault),
 }
 
 impl State {
-    /// Carry the actor owners into the intro's room scheduler.
     #[must_use]
     pub const fn new(actor: Actor, grid: Option<CollisionGrid>) -> Self {
         Self {
@@ -292,7 +224,6 @@ impl State {
         }
     }
 
-    /// The room already installed, including while its first turn is pending.
     #[must_use]
     pub const fn active(&self) -> Option<Start> {
         match self.phase {
@@ -301,16 +232,11 @@ impl State {
         }
     }
 
-    /// Whether the room is installed and has yet to take its first turn.
     #[must_use]
     pub const fn pending(&self) -> bool {
         matches!(self.phase, Some(Phase::Pending(_)))
     }
 
-    /// Install the requested room before the demo and movement run.
-    ///
-    /// # Errors
-    /// An unconsumed start or a missing standing clip.
     pub fn start(
         &mut self,
         start: Start,
@@ -355,19 +281,12 @@ impl State {
         Ok(())
     }
 
-    /// Keep the room as it is on a room turn or a cut without a start.
     fn continues(&mut self) {
         if let Some(grid) = &mut self.grid {
             world_intro_rooms::show_intro_room(grid, RoomCue::Continues);
         }
     }
 
-    /// Play the single admitted quiet turn after setup. The caller supplies the live frame
-    /// parity and demo pad and orders this before encounter contact.
-    ///
-    /// # Errors
-    /// Setup is missing or already consumed, or the ordinary turn cannot be played in the
-    /// populated room.
     pub fn first_turn(
         &mut self,
         pad: DemoPad,
@@ -378,9 +297,6 @@ impl State {
         if !self.pending() {
             return Err(Fault::Order);
         }
-        // Stands in for screens-playback's phase, which this scoped first turn doesn't run: the
-        // fight's first turn begins in Battle, and every Battle place gives the same answer
-        // (recorded control: sample, run her item controls, update cannon and shots).
         let phase = ScenePhase::Battle(TimelinePlace::at_start());
         self.actor.sample_body(phase, motion.movement)?;
         self.actor_turn(
@@ -392,10 +308,6 @@ impl State {
         )
     }
 
-    /// Step motion and appearance after the demo has issued its controls.
-    ///
-    /// # Errors
-    /// The room is absent, the selection is unsupported, or motion fails.
     pub(super) fn actor_turn(
         &mut self,
         pad: DemoPad,
@@ -428,8 +340,6 @@ impl State {
                     sounds_waiting: motion.sounds_waiting,
                     charge: motion.charge,
                     hurt: motion.hurt,
-                    // Residual (#1038): interface-hud gives no answer here, so a run's answer
-                    // keeps the selection and is eligible, as game built it before.
                     item_controls: match item_controls {
                         ItemControls::Ran => samus_appearance::ItemControls::Ran(
                             samus_appearance::ItemControlAnswer {
@@ -480,38 +390,24 @@ impl State {
     }
 }
 
-/// Imported Samus content, tuning and external inputs at the join.
 pub struct Motion<'a> {
-    /// Pose bodies and cannon headings.
     pub movement: &'a super::MovementContent,
-    /// Clips by figure and run pace.
     pub appearance: &'a super::AppearanceContent,
-    /// Movement tuning.
     pub movement_rules: &'a samus_movement::Rules,
-    /// Appearance tuning.
     pub appearance_rules: &'a samus_appearance::Rules,
-    /// Equipped items from the intro loan.
     pub items: types::Set<types::Item>,
-    /// Current sound occupancy read by appearance.
     pub sounds_waiting: samus_appearance::SoundsWaiting,
-    /// Current charge read by appearance.
     pub charge: samus_appearance::Charge,
-    /// The suit selection and grapple activity her hurt colours read, as observed.
     pub hurt: samus_appearance::PulseObservations,
 }
 
-/// Outputs from the ordinary movement and appearance owners.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FirstTurn {
-    /// What her movement produced for readers after it.
     pub movement: Option<samus_movement::Outcome>,
-    /// The row her appearance asks the palette owner to set.
     pub colours: Option<types::RowColours>,
-    /// The sound opportunities her appearance produced.
     pub sounds: Vec<samus_appearance::SoundOffer>,
 }
 
-/// The HUD's selection of the item the placement selects, if the HUD can select it.
 const fn selection(weapon: SelectedWeapon) -> Option<Selection> {
     let item = match weapon {
         SelectedWeapon::Nothing => return Some(Selection::None),
@@ -525,8 +421,6 @@ const fn selection(weapon: SelectedWeapon) -> Option<Selection> {
     Some(Selection::Item(item))
 }
 
-/// The intro's fault for her turn's: the populated rectangle is the room's grid, so a cell her
-/// motion asks outside it is the intro's own refusal.
 const fn outside_room(fault: super::Fault) -> Fault {
     let outside = matches!(
         fault,
@@ -542,51 +436,33 @@ const fn outside_room(fault: super::Fault) -> Fault {
     }
 }
 
-/// A room join with the live finished-work count carried across both cuts.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Scoped {
-    /// The room and her actor owners.
     pub rooms: State,
-    /// Finished-work count from the frame owner.
     pub finished_frames: u16,
 }
 
-/// Imported immutable content for a scoped pair of room cuts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScopedContent {
-    /// Playable room geometry.
     pub rooms: Content,
-    /// Imported movement bodies and cannon headings.
     pub movement: super::MovementContent,
-    /// Imported appearance clips and paces.
     pub appearance: super::AppearanceContent,
 }
 
-/// Tuning used during the room's ordinary actor turn.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScopedRules {
-    /// Movement rules.
     pub movement: samus_movement::Rules,
-    /// Appearance rules.
     pub appearance: samus_appearance::Rules,
 }
 
-/// Scoped inputs from the intro, demo, audio and frame owners.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Opportunity {
-    /// Start requested during this interval, if one occurs.
     pub start: Option<Start>,
-    /// Whether the frame's work finished before this cut.
     pub finished: bool,
-    /// Causally admitted demo input.
     pub pad: DemoPad,
-    /// Equipped items.
     pub items: types::Set<types::Item>,
-    /// Sound queue occupancy.
     pub sounds_waiting: samus_appearance::SoundsWaiting,
-    /// Current weapon charge.
     pub charge: samus_appearance::Charge,
-    /// The suit selection and grapple activity her hurt colours read, as observed.
     pub hurt: samus_appearance::PulseObservations,
 }
 

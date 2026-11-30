@@ -1,10 +1,8 @@
 use super::*;
 use crate::state::video::{LayerUploads, UploadRequests};
 
-/// Where a column buffer's right half starts after its left (16 entries of 4 bytes).
 const RIGHT_HALF: u16 = 0x40;
 
-/// An entry whose word is `word`.
 fn entry(word: u16) -> Cell {
     crate::exact::art::test_cell(word)
 }
@@ -67,16 +65,13 @@ fn a_column_goes_down_the_tilemap_in_both_halves_and_wraps() {
     let mut video = Video::default();
     video.batch.level.bg1.column = column(8, 56);
     commit_exposures(&mut video);
-    // First part: 4 words down from 5010h, the right half at 5011h.
     assert_eq!(vram(&video, 0x5010, 1), [0x100]);
     assert_eq!(vram(&video, 0x5030, 1), [0x101]);
     assert_eq!(vram(&video, 0x5011, 1), [0x200]);
     assert_eq!(vram(&video, 0x5071, 1), [0x203]);
-    // The wrapped part continues from the buffer's word 4, at the top.
     assert_eq!(vram(&video, 0x5000, 1), [0x104]);
     assert_eq!(vram(&video, 0x5001, 1), [0x204]);
     assert_eq!(vram(&video, 0x5000 + 27 * 32, 1), [0x104 + 27]);
-    // Right half of the wrapped part: source = buffer + 0x40 + first.bytes.
     assert_eq!(
         video.dma[1],
         DmaChannel {
@@ -99,7 +94,6 @@ fn a_wrapped_size_of_zero_leaves_the_channel_at_the_wrapped_source() {
     assert_eq!(video.dma[1].source, BG1_COLUMN_BUFFER.offset + 64);
     assert_eq!(video.dma[1].count, 0);
     assert_eq!(video.dma[1].source_bank, BG1_COLUMN_BUFFER.bank);
-    // Nothing was written at the wrapped target.
     assert_eq!(vram(&video, 0x5000, 1), [0]);
 }
 
@@ -110,7 +104,6 @@ fn a_row_goes_along_the_tilemap_and_its_bottom_half_is_20h_on() {
     commit_exposures(&mut video);
     assert_eq!(vram(&video, 0x5042, 4), [0x300, 0x301, 0x302, 0x303]);
     assert_eq!(vram(&video, 0x5062, 4), [0x400, 0x401, 0x402, 0x403]);
-    // The wrapped part: the top from word 4, the bottom likewise, at 5400h and 5420h.
     assert_eq!(vram(&video, 0x5400, 2), [0x304, 0x305]);
     assert_eq!(vram(&video, 0x5420, 2), [0x404, 0x405]);
     assert_eq!(
@@ -134,7 +127,6 @@ fn bg2_reads_its_own_buffers_after_bg1() {
     video.batch.level.bg2.column = column(60, 4);
     video.batch.level.bg2.row = row(68, 0);
     commit_exposures(&mut video);
-    // The row's wrapped size of 0 ends the last DMA: BG2's row buffer + 68.
     assert_eq!(
         video.dma[1].source,
         BG1_ROW_BUFFER.offset + BG2_BUFFER_OFFSET + 68
@@ -165,7 +157,6 @@ fn only_the_low_byte_gates_and_the_high_byte_stays() {
     assert_ne!(video.dma[1], DmaChannel::default());
 }
 
-/// An invented look whose four cells' words are `first` to `first + 3`, top left first.
 fn look(first: u16) -> BlockLook {
     let cell = |offset: u16| entry(first.wrapping_add(offset));
     BlockLook {
@@ -176,8 +167,6 @@ fn look(first: u16) -> BlockLook {
     }
 }
 
-/// The uploads `line` of `layer` makes landing at the background's block (`x`, `y`), each
-/// block's look from four times its place in the line, BG2's tilemap `gap` before BG1's.
 fn exposed(layer: LevelLayer, line: BlockLine, x: u16, y: u16, gap: u16) -> LevelUploads {
     let mut uploads = LevelUploads::default();
     let exposure = LayerExposure {
@@ -208,7 +197,6 @@ fn a_column_on_the_second_screen_goes_down_it_whole() {
             }
         )
     );
-    // Each block's left cells go down the left half, its right cells down the right.
     assert_eq!(column.left[..3], [entry(0), entry(2), entry(4)]);
     assert_eq!(column.right[..2], [entry(1), entry(3)]);
     assert_eq!(column.requests, UploadRequests(1));
@@ -238,8 +226,6 @@ fn a_column_below_the_screens_top_wraps_its_last_blocks_to_the_top() {
 
 #[test]
 fn a_row_runs_to_its_screens_end_and_wraps_to_the_other_screens_start() {
-    // Block row 16 is the screen's first; five blocks across, 11 fit before its right edge
-    // and the other 6 of the 17 go on the other screen.
     let row = exposed(LevelLayer::One, BlockLine::Row, 5, 16, 0).bg1.row;
     assert_eq!(
         (row.first, row.wrapped),
@@ -285,7 +271,6 @@ fn a_second_line_before_the_nmi_counts_another_request() {
     };
     expose(&mut uploads, &exposure, VramWord(0), [look(0x100)]);
     assert_eq!(uploads.bg1.row.requests, UploadRequests(2));
-    // The later line overwrites what it builds and keeps the rest of the buffer.
     assert_eq!(
         uploads.bg1.row.top[..3],
         [entry(0x100), entry(0x101), entry(4)]

@@ -1,5 +1,3 @@
-//! Native qualification of the shaft overlay graphics write.
-
 mod witnesses;
 use crate::replay::blackout::{observe::oam_bytes, standing::packed_oam};
 pub(super) use witnesses::{Lane, Picture, RoomVideoWitnesses};
@@ -213,14 +211,12 @@ pub(super) fn compare_door_enemy_tiles(
     Ok(())
 }
 
-/// Observe the channel after its first visible table and across the next room's reset.
 pub(super) fn compare_ridley_hdma(
     video: &RoomVideo,
     record: &FrameRecord,
     scope: &str,
     cut: u64,
 ) -> Result<(), Outcome> {
-    // An ordinary room seed does not carry the earlier startup's effect channels.
     if video.idle_hdma().is_some()
         && crate::replay::landing_site::io_bytes(video.video.dma[4]) != record.ppu.dma[4]
     {
@@ -232,7 +228,6 @@ pub(super) fn compare_ridley_hdma(
     Ok(())
 }
 
-/// Compare the standard tile layout when it is first installed and just before departure.
 pub(super) fn compare_gameplay_tile_layout(
     room: &RoomVideo,
     record: &FrameRecord,
@@ -289,7 +284,6 @@ pub(super) fn compare_gameplay_tile_layout(
     Ok(())
 }
 
-/// Compare the live and pending shaft transform at the late room's ordinary cuts.
 pub(super) fn compare_shaft_affine(
     room: &RoomVideo,
     record: &FrameRecord,
@@ -494,7 +488,6 @@ fn compare_enemy_tiles(
     Ok(())
 }
 
-/// The regular arrival reaches the loading write and carries the words through its HUD publish.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn arrival_produces_standard_background_before_hud() {
@@ -562,7 +555,6 @@ fn arrival_produces_standard_background_before_hud() {
     assert!(matches, "standard BG3 retained");
 }
 
-/// The first requested publication after the shaft tile transfer compares the entire sheet.
 pub(super) fn compare_shaft_sheet(
     room: &RoomVideo,
     frame: &super::Frame<'_>,
@@ -610,7 +602,6 @@ pub(super) fn compare_shaft_sheet(
     Ok(())
 }
 
-/// The room runner selects and publishes the shaft tiles at the end of its fetch.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn return_hall_publishes_the_complete_shaft_sheet() {
@@ -657,7 +648,6 @@ pub(super) fn compare_shaft_raster(
     }
 }
 
-/// The continuation consumes mapped WRAM captured before the DMA crossed the bank boundary.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn arrival_object_upload_reads_through_the_source_wrap() {
@@ -699,7 +689,6 @@ fn arrival_object_upload_reads_through_the_source_wrap() {
     );
 }
 
-/// Room setup prepares the native source once, before the five tile transfers.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn arrival_stages_enemies_and_initializes_idle_hdma() {
@@ -753,8 +742,6 @@ fn arrival_stages_enemies_and_initializes_idle_hdma() {
     );
     let prior = rows.record(183).unwrap();
     let controller = seed_controller(&prior).unwrap();
-    // The scoped continuation starts with occupied destinations so that
-    // equal-value writes in the ordinary run still have overwrite evidence.
     let mut occupied = run.clone();
     occupied.state.room_video.video.memory.vram[0x6c00..0x8000].fill(u16::MAX);
     for candidate in [&mut run, &mut occupied] {
@@ -775,7 +762,6 @@ fn arrival_stages_enemies_and_initializes_idle_hdma() {
     }
 }
 
-// The aggregate receipt stores the low table followed by the packed two-bit attributes.
 fn overlay_prefix(raw: &[u8], pieces: u8, cut: u64) -> Result<Vec<u8>, Outcome> {
     let bad = || super::data_failure(Some(cut), "shaft overlay OAM prefix");
     let (low, high) = raw.split_at_checked(512).ok_or_else(bad)?;
@@ -1020,7 +1006,6 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
         (200, Stop::End)
     );
 }
-/// The hall origin enters and locks the shaft before reaching the room's last unfinished work.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
@@ -1079,28 +1064,24 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
     Ok(())
 }
 
-/// Continue the return hall’s live passage across the scrolling column uploads.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn return_hall_scrolls_live_bg1() {
     assert_bg1("chain-any-0010-DF8D", 169, 224);
 }
 
-/// Carry the physical BG1 pages through the four rooms before the return shaft fetch.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn earlier_return_rooms_bg1() {
     assert_bg1("chain-any-0007-E06B", 0, 1078);
 }
 
-/// The opening shaft slides right across zero in the incoming room's coordinates.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn opening_shaft_starts_rightward_bg1_slide() {
     assert_bg1("chain-any-0001-DF45", 302, 367);
 }
 
-/// Fresh arrival produces the retained BG1 pages through the last tiled hall cut.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn fresh_arrival_produces_retained_bg1() {
@@ -1151,7 +1132,6 @@ fn assert_bg1(row: &str, origin: u64, end: u64) {
 
     let page = 0x5000..0x5800;
     let mut previous = rows.record(origin).unwrap();
-    // Earlier room fills are outside this scope. Admit the two physical pages once.
     run.state.room_video.video.memory.vram[page.clone()]
         .copy_from_slice(&previous.vram[page.clone()]);
     for cut in origin.saturating_add(1)..=end {
@@ -1170,7 +1150,6 @@ fn assert_bg1(row: &str, origin: u64, end: u64) {
     }
 }
 
-/// The native arrival fixture requires each display event even if a selector drops it.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn arrival_display_events_match_native_cuts() {

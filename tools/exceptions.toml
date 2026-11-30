@@ -353,3 +353,8 @@ reason = "shared pure schema decodes projections from Rust's manifest readers"
 path = "src/sm_tools/*/core/*.py"
 rule = "PUR001:sm_tools.core.cargo_messages"
 reason = "shared pure schema decodes Cargo's build messages"
+
+[[exception]]
+path = "src/sm_tools/ci/shell/rust_comments.py"
+rule = "print"
+reason = "the Rust comment check shell writes locations and its verdict to stdout"

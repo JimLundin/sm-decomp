@@ -41,8 +41,6 @@ fn a_patch_may_touch_only_the_sources_and_manifests_of_the_shared_types_and_its_
     }
 }
 
-/// An export of `world-haze` with its lane folder and a lane branch to import onto, all in
-/// one temporary folder that is removed on drop.
 struct Round {
     base: PathBuf,
     lane: Lane,
@@ -81,8 +79,6 @@ impl Round {
         for dir in [&lane.dir, &repo] {
             run(dir, &["init", "-q", "--template=", "-b", "main"]);
         }
-        // The import commits with the host repository's identity; give this one its own, so
-        // the test needs no global git configuration.
         for (key, value) in [("user.name", "lane"), ("user.email", "lane@invalid")] {
             run(&repo, &["config", key, value]);
         }
@@ -122,7 +118,6 @@ impl Round {
         run(&self.lane.export, &["commit", "-q", "-m", message]);
     }
 
-    /// The import's refusal, after checking it applied nothing.
     fn refusal(&self) -> String {
         let before = run(&self.repo, &["rev-parse", "HEAD"]);
         let result = run_at(&self.repo, &self.lane, "world-haze");
@@ -430,7 +425,6 @@ fn the_code_rules_run_again_on_the_applied_branch() {
     assert_eq!(run(&round.repo, &["rev-parse", "HEAD"]), before);
 }
 
-/// The workspace's own copy of PATH.
 fn trunk(path: &str) -> String {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -439,7 +433,6 @@ fn trunk(path: &str) -> String {
     fs::read_to_string(repo.join(path)).unwrap()
 }
 
-/// The wrappers of the deny.toml row for KRATE.
 fn wrappers_of(deny: &str, krate: &str) -> Vec<String> {
     let rules: toml::Table = toml::from_str(deny).unwrap();
     let rows = rules["bans"]["deny"].as_array().unwrap();
@@ -581,10 +574,6 @@ fn the_scaffold_registers_a_new_model_and_names_the_owners_file_it_lacks() {
     assert_eq!(again, "");
 }
 
-/// The lane branch of ROUND with the trusted files cargo reads, the tools project's files
-/// the relay's `image` runs from, and the clean crates `types` and the model, with FILES
-/// over them, committed as if `git am` had applied them; and an import of it, with the
-/// commit before them.
 fn applied(round: &Round, files: &[(&str, &str)]) -> (Import, String) {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -719,8 +708,6 @@ fn the_box_lints_crates_whose_tests_include_their_specs() {
     assert!(lint.contains("IMPORT OK 1 commits"), "{lint}");
 }
 
-/// The capability rule end to end: a model that reads a file or changes an owner, applied,
-/// linted in the box under the real `crates/clean/.clippy.toml`, and taken back.
 #[test]
 fn the_boxed_clippy_refuses_a_model_that_reaches_outside_its_process() {
     for (tag, call, path) in [

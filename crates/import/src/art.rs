@@ -1,18 +1,12 @@
-//! Decode the ROM representations of shared art.
-
 use data::assets::art::{Cell, Colour, PaletteRow, TILE_SIDE, Tile, TileRef, TileSheet};
 
-/// A tilemap word's tile number bits.
 const TILE_BITS: u16 = 0x03FF;
-/// A tilemap word's palette field: its shift and width.
 const PALETTE_SHIFT: u16 = 10;
 const PALETTE_BITS: u16 = 0x07;
 const PRIORITY_BIT: u16 = 0x2000;
 const FLIP_X_BIT: u16 = 0x4000;
 const FLIP_Y_BIT: u16 = 0x8000;
 
-/// The cell a tilemap word places: ten bits of tile, three of palette row, then priority and
-/// the two flips.
 pub const fn cell(word: u16) -> Cell {
     let [palette, _] = ((word >> PALETTE_SHIFT) & PALETTE_BITS).to_le_bytes();
     Cell {
@@ -24,7 +18,6 @@ pub const fn cell(word: u16) -> Cell {
     }
 }
 
-/// A fixed number of complete words in little-endian order.
 pub fn words<const N: usize>(bytes: &[u8]) -> Option<[u16; N]> {
     let (words, remaining) = bytes.as_chunks::<2>();
     if !remaining.is_empty() {
@@ -34,7 +27,6 @@ pub fn words<const N: usize>(bytes: &[u8]) -> Option<[u16; N]> {
     Some(words.map(u16::from_le_bytes))
 }
 
-/// A fixed number of complete 15-bit colours.
 pub fn colours<const N: usize>(bytes: &[u8]) -> Option<[Colour; N]> {
     let mut colours = [Colour::BLACK; N];
     for (word, colour) in words::<N>(bytes)?.into_iter().zip(&mut colours) {
@@ -43,14 +35,10 @@ pub fn colours<const N: usize>(bytes: &[u8]) -> Option<[Colour; N]> {
     Some(colours)
 }
 
-/// Source bit depth of one indexed pixel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Depth {
-    /// Two bit planes for four colours.
     Two,
-    /// Four bit planes for sixteen colours.
     Four,
-    /// One byte per pixel for Mode 7.
     Eight,
 }
 
@@ -64,8 +52,6 @@ impl Depth {
     }
 }
 
-/// Decode complete 8×8 tiles. Two and four bitplane tiles store a pair of planes at a time,
-/// with low-plane and high-plane bytes alternating by row. Mode 7 stores consecutive pixels.
 pub fn sheet(bytes: &[u8], depth: Depth) -> Option<TileSheet> {
     let tiles = bytes.chunks_exact(depth.tile_bytes());
     if !tiles.remainder().is_empty() {

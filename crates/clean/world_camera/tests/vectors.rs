@@ -1,10 +1,3 @@
-//! Runs every vector of `scenarios/vectors/world-camera.toml` through the model. The `spec`
-//! integration-test target holds the spec's entries to the vectors' `entries`.
-//!
-//! The file is read with `toml` into the shape its header defines, declared once below. Every
-//! table of it refuses a key the shape doesn't give, and every name in it (a source, a screen's
-//! character, a facing, a lead setting) is one the shape knows, so anything else fails the read. The shape is then turned into the model's own types.
-
 #![cfg(test)]
 
 use core::num;
@@ -16,7 +9,6 @@ use world_camera::{
     RememberedPosition, Room, RoomError, Rules, Samus, TurnsRound, ViewPosition,
 };
 
-/// The file: its `[[vector]]` tables.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
@@ -27,7 +19,6 @@ struct VectorFile {
     lead_vector: Vec<LeadVector>,
 }
 
-/// One frame of the camera, from its state at the frame's start to its state at the end.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Vector {
@@ -97,7 +88,6 @@ struct DistanceVector {
     placed: Option<u16>,
 }
 
-/// One frame's changes to the lead setting, compared on the lead setting alone.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct LeadVector {
@@ -120,7 +110,6 @@ enum Operation {
     Initialize,
 }
 
-/// Where a vector comes from: constructed frames or recorded receipts.
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Source {
@@ -128,7 +117,6 @@ enum Source {
     Recorded,
 }
 
-/// The room: its rows of screens, the run below them, and its aim heights.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RoomShape {
@@ -138,7 +126,6 @@ struct RoomShape {
     heights: [u16; 2],
 }
 
-/// A string of screens, one character a screen: "C" Closed, "O" Open, "S" Short.
 #[derive(Deserialize)]
 #[serde(try_from = "String")]
 struct Screens(Vec<ScreenKind>);
@@ -160,7 +147,6 @@ impl TryFrom<String> for Screens {
     }
 }
 
-/// The lead setting; `Ahead` where a vector gives none.
 #[derive(Deserialize, Default, Clone, Copy)]
 enum Lead {
     #[default]
@@ -181,8 +167,6 @@ impl Lead {
     }
 }
 
-/// The camera at the frame's start or end: its view's top-left corner, and where it last saw
-/// her.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct State {
@@ -194,7 +178,6 @@ struct State {
     last: Option<Last>,
 }
 
-/// How the camera last read her: going backwards and rising.
 #[derive(Deserialize, Clone, Copy)]
 #[serde(deny_unknown_fields)]
 struct Last {
@@ -212,8 +195,6 @@ impl Last {
 }
 
 impl State {
-    /// The camera in this state, with the lead setting `lead`; how it last read her is
-    /// neither where the state gives none.
     fn camera(&self, lead: LeadSetting) -> Camera {
         Camera::restore(
             ViewPosition(pair(self.camera)),
@@ -225,7 +206,6 @@ impl State {
     }
 }
 
-/// What the camera reads of her this frame.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 #[expect(
@@ -275,10 +255,6 @@ impl SamusShape {
         }
     }
 
-    /// How the camera reads her on this frame when the vector gives no `after.last`, as
-    /// the file's header states it: `before` on a held frame, the frame's own reads
-    /// otherwise (spec `GoingBackwards`: out of the leap, any of the skid, the moonwalk
-    /// and the push; in it, none of them).
     fn reading(&self, before: Reading) -> Reading {
         if self.held {
             return before;
@@ -291,7 +267,6 @@ impl SamusShape {
     }
 }
 
-/// Which way she faces.
 #[derive(Deserialize, Clone, Copy)]
 enum FacingName {
     Left,
@@ -309,7 +284,6 @@ impl FacingName {
     }
 }
 
-/// A `PPPP.SSSS` quantity: four hex digits of pixel part, four of subpixel part.
 #[derive(Deserialize, Clone, Copy)]
 #[serde(try_from = "String")]
 struct Ps(Fixed);
@@ -330,14 +304,11 @@ impl TryFrom<String> for Ps {
     }
 }
 
-/// `[x, y]` as a pair.
 const fn pair([x, y]: [Ps; 2]) -> Pair<Fixed> {
     Pair { x: x.0, y: y.0 }
 }
 
 impl RoomShape {
-    /// The room: its rows of screens, each as wide as the first, then the run below them
-    /// continuing them.
     fn room(self) -> Room {
         let width = self.screens.first().map_or(0, |row| row.0.len());
         assert!(
@@ -359,7 +330,6 @@ impl RoomShape {
     }
 }
 
-/// The file's vectors; a key or a name the shape doesn't know fails the read.
 fn vectors() -> VectorFile {
     toml::from_str::<VectorFile>(&vector_file::read("world-camera").unwrap())
         .unwrap_or_else(|e| panic!("the vector file doesn't read: {e}"))
@@ -370,7 +340,6 @@ fn show(p: Pair<Fixed>) -> String {
     format!("[{}, {}]", part(p.x), part(p.y))
 }
 
-/// Runs one vector: its id, and `Err` naming what differs.
 fn run(v: Vector) -> (String, Result<(), String>) {
     let Vector {
         id,
@@ -401,7 +370,6 @@ fn run(v: Vector) -> (String, Result<(), String>) {
     };
     let before = before.camera(lead.setting());
     let got = before.step(&rules.rules(), &frame);
-    // Following doesn't change the lead; a boss's lead holds from this frame.
     let lead_after = lead_set.unwrap_or(lead).setting();
     let last_after = after
         .last
@@ -449,8 +417,6 @@ fn run(v: Vector) -> (String, Result<(), String>) {
     (id, result)
 }
 
-/// Receipt-only cases use an ordinary camera follow with irrelevant open room content;
-/// they assert no movement of a passage or another domain that the spec leaves out.
 fn run_distance(v: DistanceVector) -> (String, Result<(), String>) {
     match v.source {
         Source::Recorded => {
@@ -529,7 +495,6 @@ fn run_distance(v: DistanceVector) -> (String, Result<(), String>) {
     (v.id, result)
 }
 
-/// Lead cases: the lead setting after one frame's changes, from a camera holding `before`.
 fn run_lead(v: LeadVector) -> (String, Result<(), String>) {
     assert!(
         matches!(v.source, Source::Constructed),
@@ -583,7 +548,6 @@ fn every_vector_passes() {
     );
 }
 
-/// A vector the shape reads, to change one key or name of at a time.
 const ONE: &str = r#"
 [[vector]]
 id = "one"
@@ -600,14 +564,12 @@ fn a_key_or_a_name_the_shape_doesnt_know_fails_the_read() {
     let reads = |text: &str| toml::from_str::<VectorFile>(text).is_ok();
     assert!(reads(ONE), "the vector reads as it stands");
     let changes = [
-        // A key no table gives, in each table of the file.
         ("[[vector]]", "extra = 1\n[[vector]]"),
         ("id = \"one\"", "id = \"one\"\nextra = 1"),
         ("heights = [104, 150]", "heights = [104, 150], extra = 1"),
         ("before = { camera", "before = { extra = 1, camera"),
         ("facing = \"Right\"", "facing = \"Right\", extra = 1"),
         ("after = { camera", "after = { extra = 1, camera"),
-        // A name of each kind the shape doesn't know.
         ("\"constructed\"", "\"unknown\""),
         ("[\"O\"]", "[\"X\"]"),
         ("\"Right\"", "\"Up\""),

@@ -1,10 +1,3 @@
-//! Her own frame: her clip's look ahead, her moves, what the frame plays between them and her
-//! reaction (the frame's hit), then her appearance from what they report.
-//!
-//! Movement reports what animation reads "as her moves leave her, before the pose change", so
-//! stepping movement whole and then animation gives the values the original reads between
-//! them; no pause inside either model is needed.
-
 use super::station::Contact;
 use super::{Content, Fault, Rules};
 use crate::production::animation;
@@ -19,23 +12,16 @@ use samus_movement::{
 use serde::{Deserialize, Serialize};
 use types::{Parts, Pose, Px, Set};
 
-/// Her movement, her animation and the figure she shows, carried frame to frame.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    /// Her movement.
     pub movement: samus_movement::Samus,
-    /// Her whole appearance State.
     pub appearance: samus_appearance::AppearanceState,
-    /// The figure she is drawn in.
     pub figure: samus_appearance::Figure,
-    /// The jump button sampled on the last draw that wrote her jump history.
     pub last_draw_jump: samus_movement::JumpButton,
-    /// Her latest completed movement interval, preserved on frames without movement.
     pub travelled: samus_movement::TravelledDistances,
 }
 
 impl State {
-    /// While the pad holds her, her frame changes nothing of her.
     pub(super) const fn held(&self) -> Her {
         Her {
             samus: self.movement,
@@ -48,8 +34,6 @@ impl State {
         }
     }
 
-    /// Her State after a frame of play: `samus` as the frame leaves her, and what `her` frame
-    /// shows.
     pub(super) const fn played(
         &mut self,
         samus: samus_movement::Samus,
@@ -66,7 +50,6 @@ impl State {
     }
 }
 
-/// The jump button sampled on a history-writing draw.
 pub(super) const fn jump_button(held: types::Buttons) -> JumpButton {
     if held.any(types::button::JUMP) {
         JumpButton::Held
@@ -75,7 +58,6 @@ pub(super) const fn jump_button(held: types::Buttons) -> JumpButton {
     }
 }
 
-/// External inputs read by movement and appearance in an ordinary turn.
 #[derive(Clone, Copy)]
 pub(super) struct TurnInputs {
     pub held: types::Buttons,
@@ -110,44 +92,31 @@ impl From<&Inputs> for TurnInputs {
             },
             item_controls: samus_appearance::ItemControls::Skipped,
             view_left: Wrapping(0),
-            // The played Ceres rooms have no external horizontal slowdown or carry.
             getaway_slowdown: samus_movement::Slowdown::NONE,
             getaway_carry: types::ZERO,
         }
     }
 }
 
-/// Imported content and tuning for the ordinary movement and appearance turn.
 #[derive(Clone, Copy)]
 pub struct TurnContent<'a> {
-    /// Her selected pose bodies and cannon headings.
     pub movement: &'a super::MovementContent,
-    /// The selected playhead clips and visual content.
     pub appearance: &'a super::AppearanceContent,
-    /// Movement tuning.
     pub movement_rules: &'a samus_movement::Rules,
-    /// Appearance tuning.
     pub appearance_rules: &'a samus_appearance::Rules,
 }
 
-/// A side-free pass requested by the boss after Samus has completed her ordinary turn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GetawayPass;
 
-/// Neighbours for a scoped Samus getaway turn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GetawayInputs {
-    /// Camera's left edge at the start of the turn.
     pub view_left: Px,
-    /// One pass at the end of this turn, when supplied by the boss.
     pub pass: Option<GetawayPass>,
-    /// Horizontal speed reduction supplied at the start of the turn.
     pub slowdown: samus_movement::Slowdown,
-    /// The room's signed sideways carry for this turn.
     pub carry: types::Fixed,
 }
 
-/// Update the count and previous-draw latch while active movement and pose choice are paused.
 pub(in crate::production) fn passage_jump_draw(
     held: &mut JumpHeld,
     last_draw: &mut JumpButton,
@@ -163,10 +132,6 @@ pub(in crate::production) fn passage_jump_draw(
 }
 
 impl super::State {
-    /// Her own frame: her moves, then what `between` plays once they are made, given her
-    /// position after them, giving the frame's hit and the energy it leaves her; then her
-    /// reaction to that hit, and her appearance from what both steps report. The played frame's
-    /// `between` ignores the position: its hitters read her as the frame starts.
     pub(super) fn her_frame<T>(
         &self,
         inputs: &Inputs,
@@ -194,11 +159,6 @@ impl super::State {
 }
 
 impl State {
-    /// Play her complete movement and appearance turn with a scoped boss and camera input.
-    /// Actor contact is outside this scope. A pass is applied after the ordinary turn.
-    ///
-    /// # Errors
-    /// Missing content or malformed geometry refuses the turn before State changes.
     pub fn step_getaway(
         &mut self,
         inputs: &Inputs,
@@ -254,7 +214,6 @@ impl State {
             sprite: outcome.sprite,
         };
         let mut appearance = self.appearance;
-        // Hurt colours read the hit's energy change before the frame's periodic loss.
         let seen = turn_animation_inputs(start, after, &outcome, inputs, between.energy);
 
         let mut frame = animation::frame_of_play(seen, Some(inputs.hurt));
@@ -284,10 +243,6 @@ impl State {
         ))
     }
 
-    /// Her movement's two steps: her moves, after her clip's look ahead from the figure she
-    /// starts the frame in; `between`, given her position after them, giving the frame's hit
-    /// (the played frame judges the hit before her moves and ignores the position); then her
-    /// reaction to it.
     fn movement<T>(
         &self,
         inputs: TurnInputs,
@@ -348,33 +303,18 @@ impl State {
     }
 }
 
-/// What a frame plays between her moves and her reaction: the frame's hit, the whole energy it
-/// leaves her before the frame's loss, and the rest of what it played.
 pub(super) struct Between<T> {
-    /// What else it played.
     pub(super) played: T,
-    /// The frame's hit, which her reaction reads.
     pub(super) hit: Option<Contact>,
-    /// Her whole energy as the hit leaves it, which her appearance reads.
-    ///
-    /// Residual (#1064): samus-appearance has one energy input for Breathing, before the
-    /// frame's loss, and for her drawing, as the frame leaves Health; game feeds it this
-    /// energy, before the loss, for both. Latent while no scoped room drains her energy; queued
-    /// for the next round.
     pub(super) energy: types::WholeEnergy,
 }
 
-/// Her own frame's results: her movement, its outcome, her appearance, the figure she shows, the
-/// colours her row takes and the sounds it asks for.
 pub(super) struct Her {
     pub(super) samus: samus_movement::Samus,
-    /// None while the pad holds her.
     pub(super) outcome: Option<samus_movement::Outcome>,
-    /// The push time her drawing reads.
     pub(super) push_at_draw: samus_appearance::PushTime,
     appearance: samus_appearance::AppearanceState,
     figure: Figure,
-    /// The colours her row of the screen's colours takes; none leaves it as it is.
     pub(super) colours: Option<types::RowColours>,
     pub(super) sounds: Vec<samus_appearance::SoundOffer>,
 }
@@ -387,7 +327,6 @@ impl Her {
         self.appearance.draw_wall_jump_dust(drawing)
     }
 
-    /// Stand her at the elevator's reach, after her own frame and before her drawing.
     pub(super) fn reach_elevator(
         &mut self,
         samus: &mut samus_movement::Samus,
@@ -402,8 +341,6 @@ impl Her {
         Ok(())
     }
 
-    /// Her drawing: her look as her frame leaves it, her centre, the layer origin and any
-    /// rotating view.
     pub(super) fn body_drawing(
         &self,
         camera: types::Position,
@@ -436,7 +373,6 @@ impl Her {
             .transpose()
     }
 
-    /// Where her moves leave her, which the mini-map reads.
     pub(super) fn after_moves(&self) -> types::Position {
         self.outcome
             .as_ref()
@@ -444,7 +380,6 @@ impl Her {
     }
 }
 
-/// What animation reads of this frame's moves, with `energy` hers as the frame leaves Health.
 pub(in crate::production) fn animation_inputs(
     start: Figure,
     after: Figure,

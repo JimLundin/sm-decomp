@@ -1,11 +1,3 @@
-//! The load's receipts: a work opening begins it, and the platform's progress carries its
-//! uploads through to `Ready`.
-//!
-//! Spec: `LoadProgresses`, order that matters. The opening does everything up to the sprite
-//! upload in one step (selection, display settings, prepared maps, the whole HUD upload), so at
-//! any cut where the sprite graphics have accepted a byte all of those have happened. Nothing
-//! here uploads a tilemap: that comes after `Ready`, in later work.
-
 use enum_map::EnumMap;
 use types::Area;
 use types::landing_load::{
@@ -16,48 +8,23 @@ use types::landing_load::{
 use crate::content::LandingContent;
 use crate::rules::{Rules, Run};
 
-/// What a work opening did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Opening {
-    /// Spec: `LoadSelectsCrateria`. The load began. The caller draws once from the shared random
-    /// sequence and carries out `hud` in full, to its drain. Spec: `LoadingStaysBlank`: the
-    /// caller keeps every object and the palette, leaves no sprite waiting for the next
-    /// publication and requests no publication, so the last one stays in force.
-    Began {
-        /// The HUD graphics upload, carried out whole at the opening.
-        hud: Upload,
-    },
-    /// Spec: `LoadSelectsCrateria`. The pending destination is not the Landing Site: the opening
-    /// is that destination's load's, and this load did nothing. It is not a refusal.
+    Began { hud: Upload },
     OtherLoad,
-    /// The load has already begun: the opening is refused and nothing changed.
     Refused,
 }
 
-/// What the platform's report of an upload's progress did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Progress {
-    /// The upload's accepted count rose; the phase stays `Sprites`.
     Accepted,
-    /// The sprite upload drained after its last byte: the load is `Ready`.
     Ready,
-    /// The report was out of phase: refused, and nothing changed.
     Refused,
 }
 
-/// Spec: `LoadProgresses`, the Boundary. Progress within the upload's length but past the
-/// readable sprite graphics source: outside what the model covers. Nothing changed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unsupported;
 
-/// A work opening comes: a pending Landing Site load begins.
-///
-/// Spec: `LoadSelectsCrateria`, `LoadingStaysBlank`, `LandedViewPrepared`, `LoadProgresses`. The
-/// load selects the rules' area and entrance and makes that area's stored explored map the
-/// active one, sets the landed view's settings live and waiting, blacks the backdrop (queued
-/// colour writes stay), fills the prepared maps, finishes the HUD upload and starts the sprite
-/// upload. Another destination's opening is not this load's; an opening once the load has begun
-/// is refused.
 pub fn open(
     state: &mut LandingLoadState,
     rules: &Rules,
@@ -86,15 +53,6 @@ pub fn open(
     Opening::Began { hud }
 }
 
-/// The platform accepted `bytes` more of the upload in progress.
-///
-/// Spec: `LoadProgresses`. Within the upload's length the count rises, even to the last byte
-/// without a drain. Before the load begins, once it is `Ready`, or past the length (whether or
-/// not also past the readable source), the report is refused.
-///
-/// # Errors
-///
-/// [`Unsupported`] when the new count is within the length but past the readable sprite source.
 pub fn accept(
     state: &mut LandingLoadState,
     content: &LandingContent,
@@ -118,10 +76,6 @@ pub fn accept(
     Ok(Progress::Accepted)
 }
 
-/// The platform reports the upload in progress drained.
-///
-/// Spec: `LoadProgresses`. After its last byte it joins the finished uploads and the load is
-/// `Ready`; before it, or with no upload in progress, the report is refused.
 pub fn drain(state: &mut LandingLoadState) -> Progress {
     let LoadPhase::Sprites(upload) = state.phase else {
         return Progress::Refused;
@@ -134,7 +88,6 @@ pub fn drain(state: &mut LandingLoadState) -> Progress {
     Progress::Ready
 }
 
-/// Spec: `LoadProgresses`. Where each content uploads to.
 const fn destination(content: UploadContent) -> UploadDestination {
     match content {
         UploadContent::HudGraphics => UploadDestination::HudPage,
@@ -142,7 +95,6 @@ const fn destination(content: UploadContent) -> UploadDestination {
     }
 }
 
-/// An upload of `upload` to its destination, nothing yet accepted.
 fn started(upload: UploadContent, content: &LandingContent) -> Upload {
     Upload {
         content: upload,
@@ -152,8 +104,6 @@ fn started(upload: UploadContent, content: &LandingContent) -> Upload {
     }
 }
 
-/// Spec: `LandedViewPrepared`. Fills the map's cells with the runs in order, unflipped; the cells
-/// after the last run keep what they held.
 fn fill(map: &mut PreparedMap, runs: &[Run], content: &LandingContent) {
     let mut cells = map.cells_mut().iter_mut();
     for run in runs {

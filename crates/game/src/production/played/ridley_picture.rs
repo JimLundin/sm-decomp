@@ -1,7 +1,3 @@
-//! Ridley's picture in his room (boss-ceres-ridley §23) through the clean model: his content as
-//! the model's figures, what each group of his draws reads of the room, and each draw's pieces
-//! written at the slots the sprite budget gives.
-
 use core::ops::Range;
 
 use boss_ceres_ridley::{
@@ -18,16 +14,12 @@ use super::{Content, Fault, State, station::Enemies};
 use crate::intent::{self, SpriteDraw, SpritePiece};
 use crate::state::video::NmiBatch;
 
-/// A piece's look as the model passes it through: its attributes, the palette apart.
 type Look = SpriteAttributes;
 
-/// A figure's pieces in the model's terms.
 type Figure = Vec<ArtPiece<Look>>;
 
-/// A body figure's parts in the model's terms, each with its offset.
 type Body = Vec<(Pair<i16>, Figure)>;
 
-/// His content in the model's terms, each piece checked.
 struct Figures {
     tips: [Figure; TIP_LOOKS],
     links: EnumMap<LinkFigure, Figure>,
@@ -39,11 +31,6 @@ struct Figures {
 }
 
 impl Figures {
-    /// The imported art as the model's figures: the links listed from the base, the baby's
-    /// looks in their order and the body seen from the left.
-    ///
-    /// The writer ORs a draw's palette into each piece of the tail, the wings, the body and
-    /// the door, which the model's palette replaces, so each of those pieces has palette 0.
     fn new(art: &Art) -> Result<Self, Fault> {
         let parts = |map: &Spritemap| figure(map, false);
         let body = |maps: &Vec<ExtendedMap>| {
@@ -100,7 +87,6 @@ impl Figures {
         })
     }
 
-    /// The model's content, borrowed from these figures.
     fn with_art<R>(&self, f: impl FnOnce(&RidleyArt<'_, Look>) -> R) -> R {
         let parts: EnumMap<RidleyLook, Vec<_>> = EnumMap::from_fn(|look| {
             self.bodies[look]
@@ -125,7 +111,6 @@ impl Figures {
     }
 }
 
-/// Each of `items` through `convert`, in order, or the first fault.
 fn try_map<T, U, const N: usize>(
     items: &[T; N],
     convert: impl Fn(&T) -> Result<U, Fault>,
@@ -134,7 +119,6 @@ fn try_map<T, U, const N: usize>(
     converted.try_into().map_err(|_| Fault::RidleyPicture)
 }
 
-/// A map's pieces in order; `own` keeps each piece's palette, which only the baby's draw reads.
 fn figure(map: &Spritemap, own: bool) -> Result<Figure, Fault> {
     map.entries
         .iter()
@@ -142,7 +126,6 @@ fn figure(map: &Spritemap, own: bool) -> Result<Figure, Fault> {
         .collect()
 }
 
-/// One content piece, its x as the stored word's offset bits: its low byte and the next bit.
 fn piece(entry: &SpritemapEntry, x_word: u16, own: bool) -> Result<ArtPiece<Look>, Fault> {
     let [low, high] = x_word.to_le_bytes();
     let x = PieceX::new(u16::from_le_bytes([low, high & 1]))
@@ -166,7 +149,6 @@ fn piece(entry: &SpritemapEntry, x_word: u16, own: bool) -> Result<ArtPiece<Look
     })
 }
 
-/// The actor right after him, when it is a door, with whether it is drawn with him.
 fn door_beside(actors: &StationActors) -> Option<DoorBeside> {
     match actors.rest.first()? {
         RoomActor::Door(door) => Some(DoorBeside {
@@ -177,7 +159,6 @@ fn door_beside(actors: &StationActors) -> Option<DoorBeside> {
     }
 }
 
-/// The room's camera in whole pixels.
 fn pixels(view: Position) -> Pair<Px> {
     Pair {
         x: view.x.pixel(),
@@ -185,7 +166,6 @@ fn pixels(view: Position) -> Pair<Px> {
     }
 }
 
-/// A draw's pieces written at the slots the sprite budget gives; the slots it took.
 fn write(batch: &mut NmiBatch, draw: &PictureDraw<Look>) -> Result<Range<usize>, Fault> {
     let pieces = draw
         .pieces
@@ -212,7 +192,6 @@ fn write(batch: &mut NmiBatch, draw: &PictureDraw<Look>) -> Result<Range<usize>,
     Ok(start..usize::from(batch.sprites.0))
 }
 
-/// Each draw written in order; the slots the door's took, if it was drawn.
 fn write_all(
     batch: &mut NmiBatch,
     draws: &[PictureDraw<Look>],
@@ -233,9 +212,6 @@ pub(super) struct Spans {
 }
 
 impl State {
-    /// The room's sprites in Ridley's room: his early draws, Samus's picture, his body and his
-    /// late draws (`PictureOrder`). His body's draw spends his own shake's clock (the enemy
-    /// framework's, which counted his turn).
     pub(super) fn write_ordinary_sprites(
         &mut self,
         samus: Option<&super::samus_picture::BodyDraws>,

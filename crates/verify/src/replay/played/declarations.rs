@@ -1,12 +1,9 @@
-//! Reviewed played runs, shared by fixture replay and progress reporting.
-
 use std::path::Path;
 
 use serde::Deserialize;
 
 use super::Outcome;
 
-/// The reviewed played runs, from the repository root.
 pub const PATH: &str = "scenarios/replay/played.toml";
 
 #[derive(Deserialize)]
@@ -34,7 +31,6 @@ impl Listed {
     }
 }
 
-/// A run in cuts of its lock row and in movie frames.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Listing {

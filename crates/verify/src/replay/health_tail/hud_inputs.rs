@@ -1,6 +1,3 @@
-//! The HUD's independently observed neighbours in each frame: released controls, the
-//! powered-off map's premises and the status values as the frame ends.
-
 use std::path::Path;
 
 use enum_map::EnumMap;
@@ -84,7 +81,6 @@ enum Refill {
     Manual,
 }
 
-/// The tape names every drop.
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
 enum Drop {
     Nothing,
@@ -152,9 +148,6 @@ fn inputs(
             "Health tail HUD frame premises",
         ));
     }
-    // The tape's `can_switch`, read at N+1, can't tell the player from a demo, nor which way
-    // she faces as the frame begins: this scope's controls are released, so a frame that can
-    // switch is taken as the player's, facing away, which switch alike; any other is refused.
     if !controls.can_switch {
         return Err(data_failure(Some(end_cut), "Health tail HUD who moves her"));
     }

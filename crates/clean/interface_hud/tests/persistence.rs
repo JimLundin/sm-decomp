@@ -1,5 +1,3 @@
-//! Saving and restoring the HUD's State between frames, using invented cells.
-
 #![expect(
     clippy::unwrap_used,
     clippy::indexing_slicing,
@@ -18,7 +16,6 @@ use interface_hud::{
     Status, Stock, StockAtStart, Tile, TimeLeft, UnsupportedFrame,
 };
 
-/// A countdown begun, mid-slide: its time left, age and place each set apart from a start's.
 fn begun() -> Countdown {
     Countdown::Begun(BegunCountdown {
         time_left: TimeLeft::new(0, 42, 17).unwrap(),
@@ -218,7 +215,6 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
     );
     assert_eq!(restored, control);
     assert_ne!(control.countdown, begun(), "the countdown ran");
-    // A second frame, from the restored State and the original alike.
     inputs.frame = FrameCount(0);
     inputs.controls.select = SelectButton::NotPressed;
     inputs.mini_map.room.cell = at(63, 30);
@@ -414,10 +410,10 @@ fn complete_state_requires_its_owned_admitted_countdown() {
     assert_eq!(value["countdown"].as_str(), Some("Dormant"));
     let mut missing = value.clone();
     missing.as_table_mut().unwrap().remove("countdown");
-    assert!(missing.try_into::<HudState>().is_err()); // no inferred value or serde default
+    assert!(missing.try_into::<HudState>().is_err());
     for unsupported in ["Active", "Expired"] {
         let mut invalid = value.clone();
         invalid["countdown"] = unsupported.into();
-        assert!(invalid.try_into::<HudState>().is_err()); // outside admitted State
+        assert!(invalid.try_into::<HudState>().is_err());
     }
 }

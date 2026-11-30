@@ -1,37 +1,22 @@
-//! Movement adaptation uses imported content and preserves every clean output.
-
 use super::{MovementContent, ProductionFault, Unsupported};
 use core::cell::Cell;
 use serde::{Deserialize, Serialize};
 use types::{Buttons, ClipEnd, FiringDirection, Item, Parity, Pose, Radius, Set, Sprite};
 
-/// Complete owned movement inputs at the next actual opportunity.
-/// The caller updates inputs only from their admitted current writers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MovementInputs {
-    /// Appearance figure captured before movement preparation.
     pub sprite_before_movement: Sprite,
-    /// Current mode's cinematic activity.
     pub cinematic_active: bool,
-    /// Current committed held controls.
     pub pad: Buttons,
-    /// Current committed newly pressed controls.
     pub pressed: Buttons,
-    /// Current progress equipment output.
     pub items: Set<Item>,
-    /// Current completed spin-animation query.
     pub spin_turned_far: bool,
-    /// Current elevator producer output.
     pub elevator_moving: bool,
-    /// Current frame parity.
     pub parity: Parity,
-    /// Actual completed frame-start animation query.
     pub animation_ends: Option<ClipEnd>,
 }
 
 impl MovementInputs {
-    /// Borrow the current inputs with actual imported content adapters.
-    /// No gameplay decision or query is performed by borrowing them.
     #[must_use]
     pub const fn frame<'a>(
         &self,
@@ -82,7 +67,6 @@ fn with_pose_content<R>(
         content.pose(pose).map_or_else(
             || {
                 missing.set(Some(pose));
-                // This private candidate is discarded; unavailable content is never published.
                 initial.radius
             },
             |entry| entry.radius,
@@ -96,8 +80,6 @@ fn with_pose_content<R>(
     Ok(value)
 }
 
-/// One scoped frame: a content fault outside, and inside the model's step, or its refusal
-/// of the pose she starts in or of the room's answer (`TheRoomRefuses`).
 pub(super) fn advance_scoped<W: types::World>(
     samus: &mut samus_movement::Samus,
     content: &MovementContent,
@@ -118,7 +100,6 @@ fn step<W: types::World>(
     world: &W,
     rules: &samus_movement::Rules,
 ) -> Result<samus_movement::Outcome, samus_movement::Unmoved<W::Reason>> {
-    // No hitter plays in the scoped loops, so the frame's hit is none.
     let moves = samus.moves(admitted, world, rules)?;
     Ok(samus.react(moves, None)?)
 }

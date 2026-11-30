@@ -1,4 +1,3 @@
-//! A stationary HUD witness with inert drop and turn-on alternatives while unselected and On.
 use super::{compare::Observation, data_failure, result::Outcome};
 use enum_map::enum_map;
 use interface_hud::{
@@ -152,17 +151,13 @@ fn bitmap(wram: &[u8]) -> Result<MapCellSet, Outcome> {
     Ok(set)
 }
 
-/// The escape countdown's words (bank 80's timer): its status, its time left as three BCD
-/// bytes, and its place, whose low byte counts its age while it waits and runs in the middle.
 const COUNTDOWN_STATUS: usize = 0x0943;
 const COUNTDOWN_HUNDREDTHS: usize = 0x0945;
 const COUNTDOWN_SECONDS: usize = 0x0946;
 const COUNTDOWN_MINUTES: usize = 0x0947;
 const COUNTDOWN_X: usize = 0x0948;
 const COUNTDOWN_Y: usize = 0x094a;
-/// The count of finished frames, which the countdown's rhythm reads.
 const FINISHED_FRAMES: usize = 0x05b6;
-/// The age from which the countdown slides, which its status 5 and 6 hold.
 const SLIDING_AGE: u8 = 96;
 
 fn byte(wram: &[u8], at: usize) -> Result<u8, Outcome> {
@@ -171,7 +166,6 @@ fn byte(wram: &[u8], at: usize) -> Result<u8, Outcome> {
         .ok_or_else(|| data_failure(None, "HUD record byte"))
 }
 
-/// A BCD byte's value, if both its digits are decimal.
 const fn decimal(value: u8) -> Option<u8> {
     let (tens, units) = (value >> 4, value & 0x0f);
     if tens > 9 || units > 9 {
@@ -187,12 +181,10 @@ fn countdown_unsupported(what: &str) -> Outcome {
     }
 }
 
-/// A BCD byte of the countdown's time; one that isn't decimal is outside the spec.
 fn digits(wram: &[u8], at: usize) -> Result<u8, Outcome> {
     decimal(byte(wram, at)?).ok_or_else(|| countdown_unsupported("time not decimal"))
 }
 
-/// The time left in the countdown's three BCD bytes; seconds past 59 are outside the spec.
 fn time_left(wram: &[u8]) -> Result<interface_hud::TimeLeft, Outcome> {
     interface_hud::TimeLeft::new(
         digits(wram, COUNTDOWN_MINUTES)?,
@@ -202,10 +194,6 @@ fn time_left(wram: &[u8]) -> Result<interface_hud::TimeLeft, Outcome> {
     .ok_or_else(|| countdown_unsupported("time past its seconds"))
 }
 
-/// The current countdown, decoded from the timer's words (decode notes, the escape countdown's
-/// State): status 0 is Dormant; 3 and 4 wait and run in the middle, the place's low byte their
-/// age and its fraction 0; 5 and 6 slide and stand in the corner at age 96. A start not yet
-/// taken (status 1 or 2) is outside the spec.
 pub fn countdown_origin(wram: &[u8]) -> Result<Countdown, Outcome> {
     let status = byte(wram, COUNTDOWN_STATUS)?;
     if status == 0 {
@@ -227,9 +215,6 @@ pub fn countdown_origin(wram: &[u8]) -> Result<Countdown, Outcome> {
     }))
 }
 
-/// The countdown's start, borrowed from the records until the station's boss raises it: the
-/// timer's status 0 at record N and set at N+1, at the time N+1 holds, in whole minutes and
-/// seconds.
 pub(super) fn countdown_start(
     start: &[u8],
     end: &[u8],
@@ -248,13 +233,10 @@ pub(super) fn countdown_start(
     .ok_or_else(|| countdown_unsupported("time past its seconds"))
 }
 
-/// The count of finished frames as record N holds it: the last frame left it.
 pub(super) fn finished_frames(start: &[u8]) -> Result<interface_hud::FinishedFrames, Outcome> {
     Ok(interface_hud::FinishedFrames(word(start, FINISHED_FRAMES)?))
 }
 
-/// What the countdown reads in the frame from record N (`start`) to N+1 (`end`): main
-/// gameplay's choice, the start the records show and the count of finished frames.
 pub(super) fn countdown_inputs(start: &[u8], end: &[u8]) -> Result<CountdownInputs, Outcome> {
     Ok(CountdownInputs {
         runs: countdown_runs(start, end)?,
@@ -263,7 +245,6 @@ pub(super) fn countdown_inputs(start: &[u8], end: &[u8]) -> Result<CountdownInpu
     })
 }
 
-/// Decode every independently observed HUD field without choosing a replay scope.
 pub fn decode_state(wram: &[u8]) -> Result<HudState, Outcome> {
     let first = word(wram, 0xc608)?;
     let mut grid = HudGrid::filled(Tile::new(
@@ -312,8 +293,6 @@ pub fn decode_state(wram: &[u8]) -> Result<HudState, Outcome> {
     })
 }
 
-/// Her stock as the frame begins, from record N: the switch reads it before this frame's shots
-/// and pickups change it.
 pub(super) fn stock_at_start(start: &[u8]) -> Result<StockAtStart, Outcome> {
     let equipment = word(start, 0x09a2)?;
     Ok(StockAtStart {
@@ -329,8 +308,6 @@ pub(super) fn stock_at_start(start: &[u8]) -> Result<StockAtStart, Outcome> {
     })
 }
 
-/// What the status bar draws, from record N+1: this frame's damage, shots and pickups land
-/// before the HUD's turn.
 pub(super) fn status(end: &[u8]) -> Result<Status, Outcome> {
     let stock = |at: usize| {
         Ok::<_, Outcome>(Stock {
@@ -360,17 +337,14 @@ pub(super) fn status(end: &[u8]) -> Result<Status, Outcome> {
     })
 }
 
-/// Time is stopped.
 pub(super) fn time_stopped(wram: &[u8]) -> Result<bool, Outcome> {
     Ok(word(wram, 0x0a78)? != 0)
 }
 
-/// She has collected the current area's map.
 pub(super) fn map_collected(wram: &[u8]) -> Result<bool, Outcome> {
     Ok(word(wram, 0x0789)? != 0)
 }
 
-/// Why a switch makes no click, from record N+1.
 pub(super) fn muted_by(end: &[u8]) -> Result<Option<Mute>, Outcome> {
     Ok(if time_stopped(end)? {
         Some(Mute::TimeStopped)
@@ -385,9 +359,6 @@ pub(super) fn muted_by(end: &[u8]) -> Result<Option<Mute>, Outcome> {
     })
 }
 
-/// Who moves her as the frame begins, from record N: her state handler (`0A42`), the normal
-/// handler the player's and the demo handler a demo's; the elevator's handler (`$E713`) in game
-/// states 20h and 21h, the elevator; any other handler someone else.
 pub(super) fn moved_by(start: &[u8]) -> Result<MovedBy, Outcome> {
     Ok(match (word(start, 0x0998)?, word(start, 0x0a42)?) {
         (_, 0xe695) => MovedBy::Player,
@@ -397,8 +368,6 @@ pub(super) fn moved_by(start: &[u8]) -> Result<MovedBy, Outcome> {
     })
 }
 
-/// Which way she faces as the frame begins, from record N: her pose (`0A1C`) 0 or 9Bh faces
-/// the screen.
 pub(super) fn facing(start: &[u8]) -> Result<Facing, Outcome> {
     Ok(if matches!(word(start, 0x0a1c)?, 0 | 0x9b) {
         Facing::Screen
@@ -407,8 +376,6 @@ pub(super) fn facing(start: &[u8]) -> Result<Facing, Outcome> {
     })
 }
 
-/// The scene's countdown choice: main gameplay, the game state at both records of the pair,
-/// runs the escape countdown each frame. Any other scene's choice is not observed here.
 pub(super) fn countdown_runs(start: &[u8], end: &[u8]) -> Result<CountdownRuns, Outcome> {
     if word(start, 0x0998)? != 8 || word(end, 0x0998)? != 8 {
         return Err(Outcome::Unsupported {
@@ -419,15 +386,12 @@ pub(super) fn countdown_runs(start: &[u8], end: &[u8]) -> Result<CountdownRuns, 
     Ok(MAIN_GAMEPLAY_COUNTDOWN)
 }
 
-/// The countdown choice of main gameplay: it runs the escape countdown each frame.
 pub(super) const MAIN_GAMEPLAY_COUNTDOWN: CountdownRuns = CountdownRuns::MaintainCountdown;
 
-/// The frame count as the frame begins, from record N.
 pub(super) fn frame_count(start: &[u8]) -> Result<FrameCount, Outcome> {
     Ok(FrameCount(word(start, 0x05b5)?.to_le_bytes()[0]))
 }
 
-/// The buttons item select and item cancel are bound to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct Bindings {
     select: u16,
@@ -439,7 +403,6 @@ impl Bindings {
         Self { select, cancel }
     }
 
-    /// Item select and item cancel, from the buttons that went down this frame and those held.
     pub(super) const fn buttons(self, pressed: u16, held: u16) -> (SelectButton, CancelButton) {
         let select = if pressed & self.select != 0 {
             SelectButton::Pressed
@@ -457,14 +420,12 @@ impl Bindings {
     }
 }
 
-/// The item controls' bindings, from record N.
 pub(super) fn bindings(start: &[u8]) -> Result<Bindings, Outcome> {
     Ok(Bindings::new(word(start, 0x09ba)?, word(start, 0x09b8)?))
 }
 
 pub(super) fn room_from_words([x, y]: [u16; 2], [width, height]: [u16; 2]) -> Room {
     Room {
-        // Stored room Y counts from the row above the first map cell.
         cell: Pair {
             x: i32::from(x),
             y: i32::from(y).saturating_add(1),
@@ -585,8 +546,6 @@ pub(super) fn state_fields(state: &HudState) -> Result<Vec<Observation>, Outcome
     Ok(fields)
 }
 
-/// The countdown `clock` laid out by the HUD's production layout from the imported `figures`,
-/// drawn into a fresh sprite table: the table and its count of pieces.
 pub(super) fn countdown_drawn(
     figures: &data::assets::countdown::Figures,
     clock: interface_hud::BegunCountdown,

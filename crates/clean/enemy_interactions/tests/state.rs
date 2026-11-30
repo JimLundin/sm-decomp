@@ -1,5 +1,3 @@
-//! Restored shaft state continues through the ordinary model operations.
-
 use core::num;
 
 use enemy_interactions::actor::{ActorClock, ActorDrawVisit, Participation, ShaftActor};
@@ -63,8 +61,6 @@ fn restored_effect_continues_at_its_stored_frame() -> Result<(), Box<dyn std::er
     original.advance(view, &clips);
     original.advance(view, &clips);
 
-    // TOML has no null value for empty array elements. Fill the remaining
-    // slots with waiting smoke so the whole pool can round-trip in TOML.
     let smoke = Burst {
         kind: BurstKind::Smoke,
         centre,

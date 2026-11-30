@@ -1,5 +1,3 @@
-//! B8 requests compared at the actor turn, including turns that interrupt before publication.
-
 #[cfg(test)]
 use super::SHAFT;
 use super::{Frame, Overlay, overlay, word};
@@ -44,8 +42,6 @@ fn fresh_particle(frame: &Frame<'_>) -> Result<Option<(RumbleParticle, Pair<Px>)
 }
 
 fn culled_particle(frame: &Frame<'_>) -> Result<(RumbleParticle, Pair<Px>), Outcome> {
-    // The tenth burst visits the second point. The native effect player retires it
-    // immediately because it is beyond the carried view.
     let x = word(frame.current, 0x0f7a)?.wrapping_sub(2);
     let y = word(frame.current, 0x0f7e)?.wrapping_add(22);
     let left = word(frame.previous, 0x0911)?;
@@ -86,7 +82,6 @@ fn burst(
         (super::Visit::None, None) => return Ok(None),
         _ => return Err(data_failure(Some(frame.cut), "shaft burst spawn cut")),
     };
-    // The queue-call contract is independent of the particle and its eventual retirement.
     Ok(Some(RumbleBurst {
         particle,
         centre,
@@ -162,8 +157,6 @@ fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
     use data::assets::actors::BeaconColours;
     use import::rom::Rom;
 
-    // Four low bytes of the Mode 7 map are replaced together; the tile graphics in
-    // the same words' upper bytes carry through.
     let platform =
         |record: &FrameRecord| -> [u16; 4] { record.vram[0x060e..=0x0611].try_into().unwrap() };
     let sources = sources();

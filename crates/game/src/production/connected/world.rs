@@ -1,18 +1,13 @@
-//! Actual queried cells qualify the bounded ordinary terrain family.
 use crate::production::world::{Admitted, Refusal};
 use types::{Block, Cell, Hitbox, Span, Way, World};
 
-/// The room's grid, refusing any cell outside the bounded ordinary terrain family.
 pub(super) struct Guard<'a> {
     pub world: Admitted<'a>,
 }
 
-/// Why the family's world refuses a question.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Unqualified {
-    /// The room refused it.
     Room(Refusal),
-    /// A cell of the room outside the family: neither air, a solid block nor a floor slope.
     Family,
 }
 

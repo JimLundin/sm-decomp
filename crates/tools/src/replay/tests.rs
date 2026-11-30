@@ -1,7 +1,6 @@
 use super::*;
 use verify::replay::{baseline::Baseline, index::Start, result::Outcome};
 
-/// The receipt a check would write for a case that holds its reviewed floor exactly.
 fn reviewed(case: &Case, baseline: &Baseline) -> CaseResult {
     let floor = baseline
         .cases
@@ -54,7 +53,6 @@ fn merged_shard_receipts_equal_the_unsharded_check() {
         "--baseline".to_owned(),
         baseline_path.to_string_lossy().into_owned(),
     ];
-    // Shards are passed out of order: the merge restores index order itself.
     for shard in [2, 0, 1] {
         let part: Vec<_> = results
             .iter()

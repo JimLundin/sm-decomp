@@ -1,5 +1,7 @@
 # Save files
 
+Mechanisms: types::play_time
+
 The cartridge remembers three files, the last file chosen and whether the game has
 been completed. Choosing a file starts a run or resumes one. The game records a
 restart point at the Ceres arrival and again at the escape.
@@ -320,3 +322,45 @@ Within one frame of work, the inspection comes before file select reads which
 slots hold a file. The selection is on the cartridge before the load. The
 settings follow the options' step. The arrival's payload is on the cartridge
 before its checks.
+
+## Source references
+
+- [src/boot.rs](../../crates/clean/save_files/src/boot.rs)
+  - `BootFiles` (`BootReport`, module, `SaveFiles<F>::boot_files`)
+- [src/choice.rs](../../crates/clean/save_files/src/choice.rs)
+  - `ChooseFile` (`ChoiceProgress`, `ChoiceStage`, `FRESH_ENERGY`, `FRESH_SPARE_SUPPLY_WORD`,
+    `FRESH_STARTUP_VALUE`, module, `NO_SUPPLY`, `SaveFiles<F>::choose_file`,
+    `SaveFiles<F>::continue_choice`, `StartData`, `fresh_direction`, `fresh_profile`,
+    `fresh_progress`, `no_gear`)
+  - `StartRoute` (`StartData::begins`)
+- [src/frames.rs](../../crates/clean/save_files/src/frames.rs)
+  - `ArrivalSaves` (`SaveFiles<F>::arrival_save`, `SaveWork::Saved`)
+  - `ChoiceRecorded` (`SaveFiles<F>::menu_frame`, `SaveWork::Started`)
+  - `MenuInspectsFiles` (`INSPECTING_STEP`, `SaveFiles<F>::loading_frame`, `SaveWork::Inspected`)
+  - `SettingsFollowMenu` (`SaveFiles<F>::options_frame`, `SaveWork::SettingsFollowed`)
+- [src/menu.rs](../../crates/clean/save_files/src/menu.rs)
+  - `MenuFiles` (`MenuReport`, module, `SaveFiles<F>::menu_files`)
+- [src/read.rs](../../crates/clean/save_files/src/read.rs)
+  - `MenuFiles` (`FileSummary`)
+  - `ReadSlot` (`EMPTY_FILE_AREA`, `EMPTY_FILE_STATION`, module, `ReadReceipt`,
+    `SaveFiles<F>::read`, `SaveFiles<F>::read_slot`, `integrity_pair`)
+- [src/route.rs](../../crates/clean/save_files/src/route.rs)
+  - `StartRoute` (module, `file_begins`)
+- [src/selection.rs](../../crates/clean/save_files/src/selection.rs)
+  - `ChooseFile` (`selection_of`, `slot_number`)
+  - `MenuFiles` (`initial_cursor`)
+- [src/write.rs](../../crates/clean/save_files/src/write.rs)
+  - `WriteFile` (`ARRIVAL_STATION`, module, `SaveCut`, `SaveFiles<F>::continue_write`,
+    `SaveFiles<F>::write_file`, `WriteStage`)
+- [clean/types/src/save_files.rs](../../crates/clean/types/src/save_files.rs)
+  - `ArrivalSaves` (`SaveFilesState::run`)
+  - `BootFiles` (`CompletionMark`, `DemoCount`)
+  - `ChoiceRecorded` (`SaveFilesState::run`)
+  - `ChooseFile` (`Binding`, `Destination`, `MenuInspection`, `MoveDirection`,
+    `PendingAction::Choice`, `PlayerProfile`, `Progress`, `RememberedSelection`, `ReserveMode`,
+    `RunSnapshot`, `UnnamedParts`, `WorkingRun`)
+  - `MenuFiles` (`RememberedSelection`, `WorkingRun`)
+  - `ReadSlot` (`CheckPair`)
+  - `SettingsFollowMenu` (`SaveFilesState::run`)
+  - `StartRoute` (`Destination`)
+  - `WriteFile` (`Destination`, `PendingAction::Write`, `RestartPoint`, `RunSnapshot`)

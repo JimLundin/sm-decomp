@@ -1,40 +1,25 @@
-//! The encounter's pictures for E1 to draw, in precedence order: the shell in front of the
-//! baby, the baby in front of the fragments, the fragments in front of the droplets and their
-//! splashes, and within a cohort the first listed in front.
-
 use types::Pair;
 use types::discovery::{DiscoveryState, DropletStage, Hatchling, PieceId, Pulse};
 
 use crate::scene::{DiscoveryScene, SpriteRef};
 use crate::{egg, pulse};
 
-/// What a picture shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Figure {
-    /// The egg or its spent shell.
     Shell,
-    /// The baby.
     Baby,
-    /// A shell fragment.
     Fragment(PieceId),
-    /// A droplet, falling or splashing.
     Droplet(PieceId),
 }
 
-/// A request to draw one picture at its whole-pixel anchor in the room.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Drawing {
-    /// What it shows.
     pub figure: Figure,
-    /// Its picture.
     pub sprite: SpriteRef,
-    /// Its anchor, rounded toward the lower room pixel.
     pub anchor: Pair<i32>,
 }
 
 impl Drawing {
-    /// Where it lands on the screen: its anchor less the room's whole-pixel scroll. E1 applies
-    /// clipping and the picture's own tile priorities.
     #[must_use]
     pub const fn on_screen(&self, scroll: Pair<i32>) -> Pair<i32> {
         Pair {
@@ -44,9 +29,6 @@ impl Drawing {
     }
 }
 
-/// The encounter's pictures, front first. A newly placed egg and baby have none until their
-/// first finished frame, and the dormant encounter has none. Production places the group by the
-/// state's `DiscoveryOrder`, and omits it while that is `Hidden`.
 #[must_use]
 pub fn drawings(state: &DiscoveryState, scene: &DiscoveryScene) -> Vec<Drawing> {
     let unseen = matches!(

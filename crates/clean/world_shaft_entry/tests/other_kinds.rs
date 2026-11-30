@@ -1,5 +1,3 @@
-//! Cells of a kind this domain doesn't name come back exactly as the caller gave them.
-
 #![cfg(test)]
 
 use std::collections::BTreeMap;
@@ -11,16 +9,12 @@ use world_shaft_entry::door::{
     start_room_setup,
 };
 
-/// A kind no vector names, as the caller encodes it.
 const CONVEYOR: CellKind = CellKind::Other(OtherCellKind(0x0B));
 
-/// How many cells tall the shaft is during the getaway.
 const ROWS: u16 = 48;
 
-/// The door's four cells, counted down from its top.
 const DOOR_CELLS: u16 = 4;
 
-/// Part of the room grid during the getaway: the doorway's x and the x beside it, keyed by x then y.
 struct Grid(BTreeMap<[u16; 2], RoomCell>);
 
 impl RoomGrid for Grid {
@@ -40,7 +34,6 @@ fn cell_of(kind: CellKind, row: u16) -> RoomCell {
     }
 }
 
-/// Each cell from top to bottom at the doorway's x and just left of it, all of the unnamed kind.
 fn grid() -> Grid {
     let columns = [CLOSING_PLACEMENT_TOP.x - 1, CLOSING_PLACEMENT_TOP.x];
     Grid(

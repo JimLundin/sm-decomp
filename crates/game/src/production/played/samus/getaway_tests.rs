@@ -245,8 +245,6 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
         .step_getaway(&inputs, with_room_carry, &[], turn)
         .unwrap();
 
-    // The recoil gains 1.5, half a pixel of dash makes 2, and the slowdown
-    // leaves 1 pixel to the left. The room moves her 2.25 pixels to the right.
     let right = fixed(Wrapping(1), 0x4000);
     assert_eq!(her.movement.position.x, x_before + right);
     assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));

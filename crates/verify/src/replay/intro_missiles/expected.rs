@@ -1,5 +1,3 @@
-//! Independent missile and exhaust observations from the locked battle record.
-
 use super::{
     data_failure,
     observe::{CLOCK, EXHAUST, OAM, SLOTS, STOCK, expected_events, field, pieces},
@@ -69,7 +67,6 @@ impl Expected {
         })
     }
 
-    /// Compare live room weapons at each cut and both ordered draws on publication.
     pub(in crate::replay) fn played(
         &self,
         frame: &FrameRecord,
@@ -102,7 +99,6 @@ impl Expected {
         Ok((expected, actual))
     }
 
-    /// Compare a newly made Samus's shots at each cut before the fight supplies her missiles.
     pub(in crate::replay) fn made(
         &self,
         frame: &FrameRecord,
@@ -129,7 +125,6 @@ impl Expected {
             &frame.wram,
             frame.index,
         )?);
-        // A requested NMI publishes the recorded OAM even when the actor is held.
         let sprites = if finished(frame) {
             self.oam(frame)?
         } else {

@@ -1,5 +1,3 @@
-//! Select the two standing pictures from the imported body sheet.
-
 use std::collections::BTreeMap;
 
 use super::body::body_piece;

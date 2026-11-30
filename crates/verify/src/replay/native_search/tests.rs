@@ -131,7 +131,6 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
             native: root.clone(),
             ..Sources::default()
         };
-        // Every failure exists before admission and the real production execution.
         let path = work_root.join(complete_name);
         if remove {
             std::fs::remove_file(path).unwrap();
@@ -244,7 +243,6 @@ fn native_search_actual_query_refusal_retains_complete_state_and_output() {
         .unwrap();
     let before = production.clone();
     let mut retained = Some(output.clone());
-    // A room of one cell refuses the cells her step asks, so the candidate must not be retained.
     let air = data::level::cell::room_cell(data::level::Block::default(), None).unwrap();
     let slopes = Slopes::from_shapes(
         vec![Square::default(); SQUARE_SHAPES],
@@ -311,7 +309,6 @@ fn native_search_null_and_one_cell_omission_are_distinct() {
         compare::compare(&expected, &touched_cells::actual(&omitted).unwrap()),
         Err(compare::CompareFault::Difference(field)) if field.starts_with("movement.inside")
     ));
-    // Only the omitted cell differs: putting it back restores the complete native output.
     omitted.inside.clone_from(&vanilla.inside);
     assert!(
         &omitted == vanilla,

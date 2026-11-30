@@ -1,6 +1,3 @@
-//! Every vector played through its step (a whole frame, an owner's refill between frames or
-//! a start of play), and save-and-restore checks.
-
 use samus_health::{
     EnergyAmount, EnergyLoss, Impact, PlayedFrame, ProtectionFrames, Rules, State, Warning,
     WarningSound,
@@ -41,14 +38,12 @@ struct RuleOverrides {
     warning_threshold: WholeEnergy,
 }
 
-/// Spec: `EnergyRefilled`. An owner's refill between frames, naming her energy capacity.
 #[derive(Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Refill {
     capacity: WholeEnergy,
 }
 
-/// Spec: `PlayStarts`. A start of play, naming the whole energy she starts with.
 #[derive(Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PlayStart {
@@ -101,7 +96,6 @@ impl From<Snapshot> for State {
 struct Context {
     time: Time,
     suit: Suit,
-    /// The worth of the frame's eligible hit, as its hitter gives it; omitted, no hit.
     impact_worth: Option<WholeEnergy>,
 }
 
@@ -139,7 +133,6 @@ impl Vector {
 }
 
 impl Vector {
-    /// The frame's impact: an eligible hit worth `impact_worth`, or Absent where it is omitted.
     fn impact(&self) -> Impact {
         self.inputs
             .as_ref()
@@ -152,8 +145,6 @@ impl Vector {
     }
 }
 
-/// Plays the vector's frame from `start` (which must be its before) and from a saved and
-/// restored copy of it, checks both against the vector, and gives the State it leaves.
 fn verify_frame(vector: &Vector, start: State) -> Result<State, Box<dyn std::error::Error>> {
     let id = &vector.id;
     assert_eq!(start, State::from(vector.before), "{id} before");
@@ -170,8 +161,6 @@ fn verify_frame(vector: &Vector, start: State) -> Result<State, Box<dyn std::err
     }
     assert_eq!(restored(played.state)?, played.state, "{id} restored after");
 
-    // The loss is consumed once: a following frame without a hit neither spends it again
-    // nor requests a sound.
     let next = played.state.play_frame(Impact::Absent, &vector.rules());
     assert_eq!(
         (
@@ -185,9 +174,6 @@ fn verify_frame(vector: &Vector, start: State) -> Result<State, Box<dyn std::err
     Ok(played.state)
 }
 
-/// Applies the vector's owner update between frames (a refill or a start of play) to `start`
-/// (which must be its before) and to a saved and restored copy of it, checks both against the
-/// vector, and gives the State it leaves.
 fn verify_owner_update(
     vector: &Vector,
     start: State,
@@ -195,7 +181,6 @@ fn verify_owner_update(
 ) -> Result<State, Box<dyn std::error::Error>> {
     let id = &vector.id;
     assert_eq!(start, State::from(vector.before), "{id} before");
-    // An owner update between frames has no frame inputs, sound, drawing or rules.
     assert!(vector.inputs.is_none(), "{id} inputs");
     assert!(vector.sound.is_none(), "{id} sound");
     assert!(vector.protection_drawn.is_none(), "{id} protection drawn");
@@ -208,15 +193,12 @@ fn verify_owner_update(
     Ok(updated)
 }
 
-/// Plays the vector's step, a frame, a refill or a start of play, from `start` and gives the
-/// State it leaves.
 fn verify(vector: &Vector, start: State) -> Result<State, Box<dyn std::error::Error>> {
     match (vector.refill, vector.start) {
         (None, None) => verify_frame(vector, start),
         (Some(refill), None) => {
             verify_owner_update(vector, start, |state| state.refilled(refill.capacity))
         }
-        // A start of play is made from its energy alone, whatever State held before.
         (None, Some(play_start)) => {
             verify_owner_update(vector, start, |_| State::start_of_play(play_start.energy))
         }
@@ -228,7 +210,6 @@ fn verify(vector: &Vector, start: State) -> Result<State, Box<dyn std::error::Er
 fn samus_health_vectors() -> TestResult {
     let data = vectors()?;
     let modelled: Vec<_> = data.iter().filter(|v| v.evidence_kind.is_none()).collect();
-    // Every vector of the file is either played here or is integration admission evidence.
     assert_eq!(modelled.len() + 3, data.len());
     assert_eq!(modelled.len(), 41);
     assert_eq!(modelled.iter().filter(|v| v.refill.is_some()).count(), 4);
@@ -266,8 +247,6 @@ fn samus_health_vectors() -> TestResult {
         assert_eq!(vector.unsupported, None);
         verify(vector, State::from(vector.before))?;
         if let Some(previous_id) = &vector.continues {
-            // The chain: the previous step's State (a frame's or an owner update's) carries
-            // into this one, as it is and through a save and restore.
             let previous = modelled
                 .iter()
                 .find(|v| &v.id == previous_id)
@@ -315,8 +294,6 @@ fn integration_admission_metadata_is_not_model_coverage() -> TestResult {
         assert!(inputs.impact_worth.is_none());
         assert!(vector.protection_drawn.is_none());
         assert_eq!(vector.source, Source::Constructed);
-        // Only validate evidence shape. No qualification implementation, operation
-        // call, successful no-op claim or behavior credit is made here.
     }
     Ok(())
 }
@@ -372,8 +349,6 @@ fn independent_quantities_and_fresh_complete_restoration() -> TestResult {
     Ok(())
 }
 
-/// Spec: `PeriodicLoss`, `LowEnergyWarning`. Constructed model regression, not
-/// recorded evidence or integration admission. Fractions are in 1/65536 energy.
 #[test]
 fn excess_fractional_loss_clears_nonzero_starting_fraction() -> TestResult {
     let state = State {
@@ -389,8 +364,6 @@ fn excess_fractional_loss_clears_nonzero_starting_fraction() -> TestResult {
         protection: ProtectionFrames::HIT_GRANT,
     };
 
-    // An admitted Running/NeitherSuit frame without an impact. Its expected result is
-    // independent of another model call.
     let played = state.play_frame(Impact::Absent, &Rules::REFERENCE);
     assert_eq!(
         played.state,

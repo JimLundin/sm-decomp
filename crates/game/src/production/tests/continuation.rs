@@ -204,6 +204,5 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
         held.animation.playhead.time_left,
         samus_appearance::Frames(6)
     );
-    // The frame has no preparation, so her kept action carries through the checkpoint.
     assert_eq!(held.kept_action, types::Action::Spinning);
 }

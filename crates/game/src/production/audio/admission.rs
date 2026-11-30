@@ -1,5 +1,3 @@
-//! Validate the relations between admitted audio content and a saved transport State.
-
 use super::Fault;
 use audio_transport::{
     Content, MusicEvent, Request, SenderProgress, SongState, SoundGroup, State, TrackContent,
@@ -158,8 +156,6 @@ fn validate_playback(
                 match state {
                     audio_transport::PartState::Finished => {}
                     audio_transport::PartState::Live(live) => {
-                        // Allocations follow the pool's order. Finished slots still divide
-                        // the same ordered clip, but release their voice identity.
                         if previous.is_some_and(|voice| voice >= live.voice) {
                             return Err(Fault::Invalid("effect voice allocation order"));
                         }
@@ -184,7 +180,6 @@ fn validate_playback(
     Ok(())
 }
 
-/// The resident bank admits the whole cue roster and one checked resource per timbre.
 pub(super) fn validate_bank(bank: &data::assets::audio::ResidentAudio) -> Result<(), Fault> {
     const CUES: usize = 8;
     if bank.echo_delay > 15
@@ -271,7 +266,6 @@ fn validate_groups(seed: &State, content: &Content) -> Result<(), Fault> {
     Ok(())
 }
 
-/// Each sender queues and awaits only its own group's cues.
 fn validate_senders(seed: &State) -> Result<(), Fault> {
     let own = |group: SoundGroup, cue: audio_transport::CueId| cue.group() == group;
     for (group, sender) in &seed.senders {
@@ -289,7 +283,6 @@ fn validate_senders(seed: &State) -> Result<(), Fault> {
     Ok(())
 }
 
-/// The State's song, groups, senders and voices are ones the content can play.
 pub(super) fn validate_state(
     seed: &State,
     content: &Content,

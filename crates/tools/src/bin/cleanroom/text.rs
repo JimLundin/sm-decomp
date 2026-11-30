@@ -1,9 +1,5 @@
-//! What every check shares: normalised words and their phrases, and a small Rust tokeniser.
-
 use std::collections::BTreeSet;
 
-/// Words that carry no name on their own; they are dropped, so "open Samus' door" and "open the
-/// door" normalise alike. The lexicon joins across a dropped word; the scan doesn't (`Word::gap`).
 const STOPWORDS: &[&str] = &[
     "a", "an", "the", "of", "to", "if", "is", "are", "was", "be", "been", "and", "or", "for", "in",
     "on", "at", "by", "with", "from", "as", "this", "that", "it", "its", "into", "onto", "than",
@@ -12,7 +8,6 @@ const STOPWORDS: &[&str] = &[
     "crate", "super", "const", "impl", "struct", "enum", "match", "return", "else", "t",
 ];
 
-/// A light stemmer: the same on both sides, so only consistency matters.
 pub fn stem(word: &str) -> String {
     let mut w = word.to_owned();
     for suffix in ["ing", "ed", "es", "s", "e"] {
@@ -36,23 +31,15 @@ pub fn stem(word: &str) -> String {
     w
 }
 
-/// One normalised word: its stem, the line it is on, and whether it continues the phrase
-/// before it.
 #[derive(Clone, Debug)]
 pub struct Word {
     pub stem: String,
     pub line: usize,
-    /// No punctuation stands between it and the word before.
     pub joined: bool,
-    /// A dropped word (a stopword or a number) or a path's slash stands between it and the
-    /// word before, outside one identifier: the lexicon's phrase continues, the scan's doesn't.
     pub gap: bool,
-    /// The source token it came from, when that token was a compound identifier
-    /// (`OpenTheDoor`, `open_the_door`).
     pub compound: Option<usize>,
 }
 
-/// Splits an identifier at its case changes: `OpenTheDoor` is open, the, door.
 fn split_camel(token: &str) -> Vec<String> {
     let chars: Vec<char> = token.chars().collect();
     let mut parts = Vec::new();
@@ -75,8 +62,6 @@ fn split_camel(token: &str) -> Vec<String> {
     parts
 }
 
-/// Separators that end a phrase. Spaces, underscores, hyphens, slashes, quotes and backticks
-/// join words; sentence and code punctuation doesn't.
 const fn breaks(c: char) -> bool {
     matches!(
         c,
@@ -106,8 +91,6 @@ const fn breaks(c: char) -> bool {
     )
 }
 
-/// Every word of `text`, normalised: case split, lowercased, stemmed, stopwords and numbers
-/// dropped.
 pub fn words(text: &str) -> Vec<Word> {
     let mut out = Vec::new();
     let mut line = 1usize;
@@ -168,7 +151,6 @@ pub fn words(text: &str) -> Vec<Word> {
     out
 }
 
-/// The normalised form of a short phrase, as the lexicon and the allowlist hold it.
 pub fn normalise(phrase: &str) -> String {
     words(phrase)
         .into_iter()
@@ -177,8 +159,6 @@ pub fn normalise(phrase: &str) -> String {
         .join(" ")
 }
 
-/// The n-grams (2 to 4 words) of each phrase-joined run of `words`, with the index of their
-/// first word.
 pub fn ngrams(words: &[Word]) -> Vec<(usize, usize, String)> {
     let mut out = Vec::new();
     for start in 0..words.len() {
@@ -203,9 +183,6 @@ pub fn ngrams(words: &[Word]) -> Vec<(usize, usize, String)> {
     out
 }
 
-/// The n-grams the name scan reads: a pair only inside one compound identifier
-/// (`NewPressedInput`), and three or four words only inside one run, which punctuation, a
-/// path's separator and a dropped word all end.
 pub fn scan_ngrams(words: &[Word]) -> Vec<(usize, usize, String)> {
     ngrams(words)
         .into_iter()
@@ -218,14 +195,12 @@ pub fn scan_ngrams(words: &[Word]) -> Vec<(usize, usize, String)> {
         .collect()
 }
 
-/// Whether every word of `run` comes from one compound identifier.
 pub fn one_identifier(run: &[Word]) -> bool {
     run.first()
         .and_then(|w| w.compound)
         .is_some_and(|t| run.iter().all(|w| w.compound == Some(t)))
 }
 
-/// Every 2-4 word n-gram of a lexicon name, split at the name's own punctuation.
 pub fn name_ngrams(name: &str) -> BTreeSet<String> {
     ngrams(&words(name))
         .into_iter()
@@ -233,7 +208,6 @@ pub fn name_ngrams(name: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// A token of Rust source.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Tok {
     Ident(String),
@@ -242,20 +216,14 @@ pub enum Tok {
     Str,
 }
 
-/// A token's original byte span, retained for slicing bodies without losing entry comments.
 #[derive(Clone, Debug)]
 pub struct SpannedToken {
-    /// The code token; literal contents are opaque.
     pub token: Tok,
-    /// Its opening line, one-based.
     pub line: usize,
-    /// Inclusive byte offset in the source.
     pub start: usize,
-    /// Exclusive byte offset in the source.
     pub end: usize,
 }
 
-/// Rust source as tokens with their lines; comments and literal contents are dropped.
 pub fn rust_tokens(src: &str) -> Vec<(Tok, usize)> {
     rust_spans(src)
         .into_iter()
@@ -263,7 +231,6 @@ pub fn rust_tokens(src: &str) -> Vec<(Tok, usize)> {
         .collect()
 }
 
-/// Lexical tokens and byte spans. Braces inside literals and nested comments are not code.
 pub fn rust_spans(src: &str) -> Vec<SpannedToken> {
     let chars: Vec<char> = src.chars().collect();
     let offsets: Vec<usize> = src
@@ -357,7 +324,6 @@ pub fn rust_spans(src: &str) -> Vec<SpannedToken> {
     out
 }
 
-/// The end of an ordinary or raw string, with its byte/C prefix when present.
 fn string_literal_end(chars: &[char], start: usize) -> Option<usize> {
     let at = |i: usize| chars.get(i).copied();
     let c = at(start)?;
@@ -405,7 +371,6 @@ fn string_literal_end(chars: &[char], start: usize) -> Option<usize> {
     }
 }
 
-/// A character literal consumes one scalar or one escape; a lifetime is not a literal.
 fn char_literal_end(chars: &[char], start: usize) -> Option<usize> {
     let quote = if chars.get(start) == Some(&'b') {
         start.checked_add(1)?
@@ -435,8 +400,6 @@ fn char_literal_end(chars: &[char], start: usize) -> Option<usize> {
     (chars.get(end) == Some(&'\'')).then(|| end.saturating_add(1))
 }
 
-/// The value of an integer literal: decimal, `0x` hex or `0b` binary, with `_` and a type
-/// suffix allowed.
 pub fn literal(text: &str) -> Option<u32> {
     let clean: String = text.chars().filter(|&c| c != '_').collect();
     let (digits, radix) = clean.strip_prefix("0x").map_or_else(

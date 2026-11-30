@@ -1,5 +1,3 @@
-//! Read discovery's finite animation, signed particle paths, sprite maps and sound offers.
-
 use crate::frames::{FrameList, SheetBuilder};
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
@@ -50,8 +48,6 @@ impl<'a> SceneReader<'a> {
         Ok(clip)
     }
 
-    // The data between the closed and spent loops is finite. Expand only the
-    // authored rocking group, retaining its actual repeat count and the scatter cue.
     fn hatch(&mut self) -> Result<(Clip, u16), Refused> {
         let first = self.frame(0xcb3b)?;
         if self.value(0xcb3f)? != 0x94d6
@@ -155,10 +151,6 @@ fn check_flight(read: Reader<'_>, start: RoomPoint, flight: &Flight) -> Result<(
     Ok(())
 }
 
-/// Import the scene's checked drawing and motion content.
-///
-/// # Errors
-/// Refuses invalid picture data, durations, markers or motion outside the room coordinate range.
 pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
     let read = Reader::new(rom, "discovery");
     let mut read = SceneReader {

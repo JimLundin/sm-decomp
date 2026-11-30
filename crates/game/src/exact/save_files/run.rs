@@ -77,7 +77,6 @@ const DESTINATIONS: [(u16, Destination); 4] = [
     (0x22, Destination::ZebesFlight),
 ];
 
-/// The four directions' words follow the equipment's.
 const fn direction(direction: MoveDirection) -> usize {
     match direction {
         MoveDirection::Up => 4,
@@ -87,7 +86,6 @@ const fn direction(direction: MoveDirection) -> usize {
     }
 }
 
-// The seven configurable controls are interleaved with four directional masks.
 const fn binding(control: Control) -> usize {
     match control {
         Control::Shoot => 8,
@@ -129,12 +127,10 @@ fn overlay<K: Enum + Copy>(raw: u16, table: &[(u16, K)], set: &Set<K>) -> u16 {
     })
 }
 
-/// The bits of a word that `table` names none of.
 fn unnamed_mask<K>(table: &[(u16, K)]) -> u16 {
     !table.iter().fold(0, |named, &(mask, _)| named | mask)
 }
 
-/// The bits of `raw` under `mask`, packed from the lowest.
 fn gather(raw: u16, mask: u16) -> u16 {
     let mut packed = 0;
     let mut next = 0u32;
@@ -147,7 +143,6 @@ fn gather(raw: u16, mask: u16) -> u16 {
     packed
 }
 
-/// `packed`'s lowest bits spread back over the bits under `mask`.
 fn scatter(packed: u16, mask: u16) -> u16 {
     let mut raw = 0;
     let mut next = 0u32;
@@ -160,7 +155,6 @@ fn scatter(packed: u16, mask: u16) -> u16 {
     raw
 }
 
-/// The item word's unnamed bits low, then the beam word's: sixteen in all.
 fn unnamed_parts(items: u16, beams: u16) -> UnnamedParts {
     let item_mask = unnamed_mask(&ITEMS);
     UnnamedParts(
@@ -169,7 +163,6 @@ fn unnamed_parts(items: u16, beams: u16) -> UnnamedParts {
     )
 }
 
-/// The item and beam words of `gear`, every bit from its typed parts.
 fn gear_pair(gear: &Gear) -> [u16; 2] {
     let item_mask = unnamed_mask(&ITEMS);
     let UnnamedParts(parts) = gear.unnamed;
@@ -186,13 +179,8 @@ fn gear_pair(gear: &Gear) -> [u16; 2] {
     ]
 }
 
-/// Spec gap, open with the observer (#1089): the save-files spec gives no word for a Start
-/// binding. The format stores every other button as its pad bit; a save of a run binding Start
-/// is refused.
 const SAVE_HAS_NO_WORD: ControllerButton = ControllerButton::Start;
 
-/// The word the format stores for `button`: its pad bit, which the format has for every button
-/// but [`SAVE_HAS_NO_WORD`].
 fn save_word(button: ControllerButton) -> Option<u16> {
     (button != SAVE_HAS_NO_WORD).then(|| pad::bit(button))
 }
@@ -205,11 +193,9 @@ fn button(value: u16) -> Binding {
         .unwrap_or(Binding::Unrecognized(OpaqueValue::Word(value)))
 }
 
-/// A pad button the format has no word for, such as Start: a run binding one can't be saved.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unencodable(pub ControllerButton);
 
-/// The word the format stores for `binding`.
 fn button_word(binding: Binding) -> Result<u16, Unencodable> {
     match binding {
         Binding::Unrecognized(value) => Ok(word(value)),
@@ -217,7 +203,6 @@ fn button_word(binding: Binding) -> Result<u16, Unencodable> {
     }
 }
 
-/// The direction words, Up to Right, and the control words in native order of `profile`.
 fn binding_words(profile: &PlayerProfile) -> Result<([u16; 4], [u16; 7]), Unencodable> {
     let mut directions = [0; 4];
     for (way, &binding) in &profile.directions {
@@ -230,10 +215,6 @@ fn binding_words(profile: &PlayerProfile) -> Result<([u16; 4], [u16; 7]), Unenco
     Ok((directions, control_words(&profile.controls)?))
 }
 
-/// Whether the format has a word for each of `profile`'s bindings, as a save needs.
-///
-/// # Errors
-/// `Unencodable` names the first button bound that the format has no word for.
 pub fn writable(profile: &PlayerProfile) -> Result<(), Unencodable> {
     binding_words(profile).map(drop)
 }
@@ -306,10 +287,6 @@ fn decode_profile(raw: &[u16]) -> PlayerProfile {
     }
 }
 
-/// Physical pad words of the seven configurable actions in native order.
-///
-/// # Errors
-/// `Unencodable` for a button bound that the format has no word for.
 pub fn control_words(
     controls: &types::save_files::ControlBindings,
 ) -> Result<[u16; 7], Unencodable> {
@@ -324,13 +301,11 @@ pub fn control_words(
     Ok(values)
 }
 
-/// The item and beam words of the typed equipment.
 #[must_use]
 pub fn gear_words(gear: &Gear) -> [u16; 2] {
     gear_pair(gear)
 }
 
-/// Write `profile` over `raw`, or refuse before writing any word when a binding has none.
 fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unencodable> {
     let (directions, controls) = binding_words(profile)?;
     for (out, &value) in raw.iter_mut().zip(&profile.retained.0) {
@@ -557,9 +532,6 @@ impl Format {
     pub(super) fn encode_run(&self, run: &RunSnapshot) -> EncodedRun {
         let mut payload = EncodedRun::zeroed();
         let words = payload.as_mut_slice();
-        // The format's encoding can't refuse, so production refuses a run binding a button the
-        // format has no word for (`writable`) before the model encodes it. Were one to reach
-        // here, its profile words would stay zero rather than take an invented button word.
         encode_profile(&run.profile, words.get_mut(..PROFILE).unwrap_or_default()).ok();
         let known = run.restart.destination;
         let destination = if let Destination::Unrecognized(value) = known {
@@ -627,7 +599,6 @@ impl Format {
     }
 }
 
-/// Read a working profile in the same representation the cartridge stores.
 #[must_use]
 pub fn profile_from_bytes(bytes: &[u8; PROFILE * 2]) -> PlayerProfile {
     let words: Vec<_> = bytes
@@ -640,16 +611,11 @@ pub fn profile_from_bytes(bytes: &[u8; PROFILE * 2]) -> PlayerProfile {
     decode_profile(&words)
 }
 
-/// Read the persistent progress region and item count a save will hold.
 #[must_use]
 pub fn progress_from_bytes(bytes: &[u8; PROGRESS_BYTES], item_count: u16) -> Progress {
     decode_progress(bytes, item_count, &[])
 }
 
-/// The working profile's projection to the platform's live memory.
-///
-/// # Errors
-/// `Unencodable` for a button bound that the format has no word for.
 pub fn profile_bytes(profile: &PlayerProfile) -> Result<[u8; PROFILE * 2], Unencodable> {
     let mut words = [0; PROFILE];
     encode_profile(profile, &mut words)?;

@@ -1,13 +1,5 @@
-//! The word-at-a-time digest the content fingerprint is computed with
-//! (`assets::fingerprint`).
-//!
-//! Every stored fingerprint depends on these constants. They were moved
-//! bit for bit from the old engine (commit `09486a2fd`).
-
 use core::hash::Hasher;
 
-/// A word-at-a-time 64-bit digest of bytes or `Hash` values. It detects
-/// change; it is not meant to resist anyone choosing the input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Digest(pub u64);
 

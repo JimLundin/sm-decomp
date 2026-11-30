@@ -1,5 +1,7 @@
 # Entering the Ceres shaft during the escape
 
+Mechanisms: none
+
 [Room loading](../architecture/domains.md#rooms) prepares the destination passage,
 the collision cells at the door, and the shaft's first view. It also turns the view back
 when she leaves the shaft. It uses the doorway chosen by
@@ -107,3 +109,20 @@ and the end of the fetch.
   which the passage's tile fetch uploads as it does for every room. Both versions of the shaft
   use the same tiles; the escape version's tileset differs only in its colours.
 - **The later rumble, rotation and elevator arrival ([the Ceres actors](boss-ceres-ridley.md)).**
+
+## Source references
+
+- [clean/types/src/shaft_entry.rs](../../crates/clean/types/src/shaft_entry.rs)
+  - `ShaftDoorSeals` (`CellKind`, `CellMark`, `DoorPlacement`, `OtherCellKind`, `PlaceHaze`,
+    `RoomCell`)
+  - `ShaftViewEnds` (`AffineView`, `RoomView`, `ScreenMode`, `ViewSplit`)
+  - `ShaftViewStarts` (`AffineView`, `HoldTurns`, `RoomView`, `RotationDirection`, `RotationSample`,
+    `RotationSeed`, `ScreenLines`, `ScreenMode`, `ViewSplit`)
+- [src/door.rs](../../crates/clean/world_shaft_entry/src/door.rs)
+  - `ShaftDoorSeals` (`CLOSING_PLACEMENT_TOP`, `DOOR_ROWS`, `FirstBlockScriptTurn`, `ShaftVersion`,
+    `block_script_turn`, `start_room_setup`)
+- [src/view.rs](../../crates/clean/world_shaft_entry/src/view.rs)
+  - `ShaftViewEnds` (`ViewStep::LineEffectsReleased`, `ViewStep::RoomBuilt`,
+    `ViewStep::ShaftExitSetup`)
+  - `ShaftViewStarts` (`FIRST_HOLD`, `HUD_LINES`, `IDENTITY`, `SHAFT_ENTRY_VIEW`, `SHAFT_PIVOT`,
+    `ViewStep::ShaftEntrySetup`)

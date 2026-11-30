@@ -180,6 +180,11 @@ the palette effects and tile animations, her colour sequences, the round trip of
 palettes, and the uploads themselves, which the oracle's seed holds until room loading (R2)
 makes them.
 
+`PaletteSet` keeps rows in import order and retains each imported word's unused high bit for
+exact CGRAM writes and the existing canonical encoding. Gameplay reads the checked BGR555
+colour. `game::exact::art::cell_word` encodes an imported background `Cell` back to
+its physical tilemap word.
+
 ### 3.3 Programs (A1)
 
 A program set is `Registry<ProgramId>` to `Program<F>`, with steps named by behaviour
@@ -384,6 +389,11 @@ The pose map is a registry (§1 point 1), so it is `data`'s, `data::assets::samu
 engine's bridges ask it two questions while the engine still keeps a pose id (`key_of`,
 `id_of`), the key of an id and the id that shows a key in a dress, and `game` may not ask
 `import`.
+
+Tile upload IDs keep the original tile-definition order. The DMA source sidecar follows that
+same order so the exact encoder can reproduce the channel's source state. Imported standing
+art maps each held DMA descriptor to its compact strip bytes. The clip step and the cartridge
+frame use distinct indices.
 
 ## 6. Loading at runtime
 

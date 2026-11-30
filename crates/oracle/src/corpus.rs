@@ -1,5 +1,3 @@
-//! Running format-2 rows from their pinned frame pads and native seeds.
-
 use crate::lock::{Row, Sha256, Start as LockStart};
 use crate::lsnes::{Lsnes, NativeSeed};
 use crate::record::{Cut, FrameRecord, NmiKind, Pad};
@@ -7,7 +5,6 @@ use crate::{OracleError, Start, Streams};
 use std::path::Path;
 use std::time::Instant;
 
-/// Counts and timing for a completed row.
 #[derive(Clone, Debug, Default)]
 pub struct RowRun {
     pub ticks: u32,
@@ -18,7 +15,6 @@ pub struct RowRun {
     pub seconds: f64,
 }
 
-/// Why a row could not be played.
 #[derive(Debug)]
 pub enum RowError {
     Source(String),
@@ -46,15 +42,12 @@ impl From<OracleError> for RowError {
     }
 }
 
-/// ROM-derived inputs for one row, validated against the format-2 lock.
 pub struct Sources {
     pads: Vec<Pad>,
     seed: Option<NativeSeed>,
 }
 
 impl Sources {
-    /// Read only the active row's pad file and, for a seeded row, its native
-    /// state and optional WRAM edits. The last pad previews the next frame.
     pub fn read(bundle: &Path, row: &Row) -> Result<Self, RowError> {
         let path = bundle.join("pads").join(format!("{}.pads", row.id));
         let bytes = std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
@@ -91,18 +84,14 @@ impl Sources {
     }
 }
 
-/// Optional streams and watched addresses.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Observe<'a> {
     pub streams: Option<Streams>,
     pub watch: &'a [u32],
-    /// Four bytes of WRAM to sample at each watched instruction.
     pub peek: Option<u32>,
-    /// Omit memory records when only cuts are needed.
     pub lean: bool,
 }
 
-/// Play a validated row and deliver each frame record to `observe`.
 pub fn run_row_with(
     rom: &[u8],
     sources: Sources,

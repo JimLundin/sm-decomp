@@ -1,5 +1,3 @@
-//! Connect the ordinary body admission and art to the room picture.
-
 use boss_ceres_ridley::Stage;
 use samus_appearance::{
     BodyDraw, OrdinaryBodyDraw, PassageDrawing, ProtectionTime, PushTime, RotatingView, ShaftView,
@@ -16,7 +14,6 @@ use crate::state::video::NmiBatch;
 use super::{Content, Fault, State, samus::Her};
 use crate::production::connected::inputs::Inputs;
 
-/// Her body's draws as the model hands them on, in order, each with its placing.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct BodyDraws(pub(super) Vec<(Placing, SpriteDraw)>);
 
@@ -25,7 +22,6 @@ impl BodyDraws {
         Self(draws.iter().map(sprite_draw).collect())
     }
 
-    /// Hand each draw to the sprite budget in order.
     pub(super) fn write(&self, batch: &mut NmiBatch) -> Result<(), Fault> {
         for (placing, draw) in &self.0 {
             batch.draw_sprites(*placing, draw).map_err(Fault::Sprites)?;
@@ -34,8 +30,6 @@ impl BodyDraws {
     }
 }
 
-/// What her drawing reads of the frame's inputs: the finished-frame parity, and whether a
-/// special suit colour effect has time left, as observed.
 pub(super) fn draw_facts(inputs: &Inputs) -> (Parity, bool) {
     (
         inputs.parity,
@@ -44,7 +38,6 @@ pub(super) fn draw_facts(inputs: &Inputs) -> (Parity, bool) {
 }
 
 impl State {
-    /// The rotating room's pivot and the view carried into the turn, or none outside it.
     fn rotating_view(&self) -> Option<RotatingView> {
         let view = self.passage.room.entry.view;
         view.affine().then(|| {
@@ -136,7 +129,6 @@ impl State {
     }
 }
 
-/// Her body content from the imported art and her pose bodies.
 pub(super) const fn body_content(content: &Content) -> HerBody<'_> {
     HerBody {
         art: content.samus_body_art.as_ref(),

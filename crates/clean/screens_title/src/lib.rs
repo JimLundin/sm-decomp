@@ -1,14 +1,4 @@
 #![cfg(not(doctest))]
-//! The screens-title model, built from its behaviour spec alone.
-//!
-//! The title sequence, one frame end at a time: black while the title's pictures load, the
-//! opening lighting up and, on a skip button, fading out at once, black while the title tune
-//! loads, the title screen fading in and counting down to the demos, and, on a skip button
-//! there, the title screen slowly dimming until file select begins.
-//!
-//! [`end_frame`] takes the [`TitleState`] and the shared [`FrameEnd`], the frames of work that
-//! finished with the [`ControllerButton`]s just pressed as each began, and gives the State after
-//! it with the tunes asked for. The State itself is `types::title`'s, so the game can save it.
 
 pub use types::light::{Level, ScreenLight};
 pub use types::title::{DemoCountdown, DemoWait, DimDelay, LeavePace, TitleStage, TitleState};
@@ -18,25 +8,18 @@ pub use frame::{FrameReport, TuneRequest, Unsupported};
 pub use rules::{FastStep, Rules};
 pub use title::end_frame;
 
-/// The values an adjusted game may change: the fast step, the demo wait and the leaving pace.
 mod rules {
     use types::title::{DemoWait, LeavePace};
 
-    /// Spec: `SkipDims`. The quickest fast step: 15 levels, dark at once.
     const LARGEST_FAST_STEP: u8 = 15;
-    /// Spec: `SkipDims`. The reference fast step, 2 levels per finished frame.
     const REFERENCE_FAST_STEP: u8 = 2;
 
-    /// Spec: `SkipDims`, `TitleBrightens`. How many levels the skipped opening darkens and the
-    /// title screen brightens on each finished frame: 1 to 15.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub struct FastStep(u8);
 
     impl FastStep {
-        /// The reference game's step, 2 levels.
         pub const REFERENCE: Self = Self(REFERENCE_FAST_STEP);
 
-        /// The step of this many levels, if it is one (1 to 15).
         #[must_use]
         pub const fn new(levels: u8) -> Option<Self> {
             if levels >= 1 && levels <= LARGEST_FAST_STEP {
@@ -46,27 +29,20 @@ mod rules {
             }
         }
 
-        /// Its levels.
         #[must_use]
         pub const fn get(self) -> u8 {
             self.0
         }
     }
 
-    /// The title's rules. [`Rules::REFERENCE`] is the vanilla game; any other is an adjusted
-    /// one.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub struct Rules {
-        /// Spec: `SkipDims`, `TitleBrightens`. One step for both fades.
         pub fast_step: FastStep,
-        /// Spec: `TitleWaits`. The title screen's wait before the demos.
         pub demo_wait: DemoWait,
-        /// Spec: `TitleLeaves`. Finished frames per level as the title screen is left.
         pub leave_pace: LeavePace,
     }
 
     impl Rules {
-        /// The vanilla game: a fast step of 2, a demo wait of 900 and a leaving pace of 2.
         pub const REFERENCE: Self = Self {
             fast_step: FastStep::REFERENCE,
             demo_wait: DemoWait::REFERENCE,
@@ -75,38 +51,26 @@ mod rules {
     }
 }
 
-/// What a frame end reports.
 mod frame {
     use types::title::TitleState;
 
-    /// A tune the title asks the audio side for.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub enum TuneRequest {
-        /// The title's set of tunes.
         TitleMusic,
-        /// The opening's theme.
         OpeningTheme,
-        /// The title screen's theme.
         TitleTheme,
     }
 
-    /// What a frame end gives: the State after it, and the tunes asked for in it, oldest first.
-    /// The screen, the countdown and any way out taken are the State's.
     #[derive(Clone, Debug, PartialEq, Eq)]
     pub struct FrameReport {
-        /// The State at the frame end.
         pub state: TitleState,
-        /// The tunes asked for, oldest first; empty where none was.
         pub tunes: Vec<TuneRequest>,
     }
 
-    /// A frame end after a way out (the opening playing on, the demos or file select), which
-    /// belongs to the piece that follows.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub struct Unsupported;
 }
 
-/// The title's rules, one finished frame of work at a time.
 mod title {
     use types::light::{Level, ScreenLight};
     use types::title::{DemoCountdown, DimDelay, TitleStage, TitleState};
@@ -115,17 +79,8 @@ mod title {
     use crate::frame::{FrameReport, TuneRequest, Unsupported};
     use crate::rules::Rules;
 
-    /// Spec: `TitleLeaves`. The leaving title screen dims one level at a time.
     const LEAVE_STEP: u8 = 1;
 
-    /// The title at one frame end: each finished frame of work in turn.
-    ///
-    /// The whole of the first frame comes before the second, each reading the buttons pressed
-    /// as it began. A frame end with none finished changes only the loading screen.
-    ///
-    /// # Errors
-    ///
-    /// [`Unsupported`] when a frame end, or a frame of work in it, comes after a way out.
     pub fn end_frame(
         state: TitleState,
         rules: Rules,
@@ -146,8 +101,6 @@ mod title {
         Ok(report)
     }
 
-    /// A frame end at which no frame of work finished. Spec: `TitleLoads`: the loading screen
-    /// goes blank and dark. Every other stage stays as it is.
     const fn still_working(state: TitleState) -> Result<TitleState, Unsupported> {
         match state.stage {
             TitleStage::Loading => Ok(TitleState {
@@ -166,7 +119,6 @@ mod title {
         }
     }
 
-    /// One finished frame of work, by the stage it finds.
     fn finish_frame(
         report: &mut FrameReport,
         rules: Rules,
@@ -174,11 +126,9 @@ mod title {
     ) -> Result<(), Unsupported> {
         let state = &mut report.state;
         match state.stage {
-            // Spec: `TitleBegins`. The first finished frame is the title's; then it loads.
             TitleStage::Begun => state.stage = TitleStage::Loading,
             TitleStage::Loading => finish_load(report, rules, pressed),
             TitleStage::SkipDimming => skip_dim(state, &mut report.tunes, rules),
-            // Spec: `TitlePrepared`. One dark frame sets the title screen up.
             TitleStage::Preparing => state.stage = TitleStage::Brightening,
             TitleStage::Brightening => brighten(state, rules),
             TitleStage::TitleScreen { countdown } => wait(state, rules, countdown, pressed),
@@ -193,7 +143,6 @@ mod title {
         Ok(())
     }
 
-    /// The finished frames' presses, one per frame of work, oldest first.
     const fn finished(frame_end: &FrameEnd) -> &[Set<ControllerButton>] {
         match frame_end {
             FrameEnd::NoneFinished => &[],
@@ -202,8 +151,6 @@ mod title {
         }
     }
 
-    /// Spec: `OpeningSkipped`, `TitleWaits`. Whether a skip button, A, B or Start, is among the
-    /// buttons just pressed; the title acts on no other.
     fn skip_pressed(pressed: &Set<ControllerButton>) -> bool {
         pressed.intersects(&set_of([
             ControllerButton::A,
@@ -212,9 +159,6 @@ mod title {
         ]))
     }
 
-    /// Spec: `TitleLoads`. The load's frame asks for the title's tunes then the opening's theme,
-    /// and lights the opening at full. Spec: `OpeningSkipped`: on a skip button the opening
-    /// starts its fade-out in this same frame; otherwise it plays on.
     fn finish_load(report: &mut FrameReport, rules: Rules, pressed: &Set<ControllerButton>) {
         report
             .tunes
@@ -227,8 +171,6 @@ mod title {
         }
     }
 
-    /// Spec: `SkipDims`. The skipped opening darkens by the fast step; once that would reach
-    /// dark it goes blank and dark and the title tune is asked for. Presses do nothing.
     fn skip_dim(state: &mut TitleState, tunes: &mut Vec<TuneRequest>, rules: Rules) {
         *state = dimmed(state.screen.level(), rules.fast_step.get()).map_or_else(
             || {
@@ -245,9 +187,6 @@ mod title {
         );
     }
 
-    /// Spec: `TitleBrightens`. The title screen brightens by the fast step from its level, a
-    /// blank screen counting as dark; once that would reach full it shows at full and the
-    /// countdown starts at the whole demo wait. Presses do nothing.
     fn brighten(state: &mut TitleState, rules: Rules) {
         let level = match state.screen {
             ScreenLight::Blank(_) => Level::BLACK,
@@ -267,9 +206,6 @@ mod title {
         );
     }
 
-    /// Spec: `TitleWaits`. The countdown loses a frame. Run out, the demos begin, whatever was
-    /// pressed; otherwise a skip button leaves the title screen, a whole leaving pace before
-    /// its first dim.
     fn wait(
         state: &mut TitleState,
         rules: Rules,
@@ -289,9 +225,6 @@ mod title {
         };
     }
 
-    /// Spec: `TitleLeaves`. The delay loses a frame; when it runs out the screen dims a level
-    /// and the delay starts again at the leaving pace, and at dark file select begins. The
-    /// countdown stays as it was, and presses do nothing.
     fn leave(state: &mut TitleState, rules: Rules, countdown: DemoCountdown, next_dim: DimDelay) {
         *state = match (
             next_dim.counted_down(),
@@ -318,7 +251,6 @@ mod title {
         };
     }
 
-    /// The level `step` below `level`, if that is still above dark.
     fn dimmed(level: Level, step: u8) -> Option<Level> {
         level
             .get()
@@ -327,12 +259,10 @@ mod title {
             .filter(|&level| level != Level::BLACK)
     }
 
-    /// The level `step` above `level`, if that is still below full.
     fn brightened(level: Level, step: u8) -> Option<Level> {
         Level::new(level.get().saturating_add(step)).filter(|&level| level != Level::FULL)
     }
 }
 
-/// Every vector of `scenarios/vectors/screens-title.toml`, run through the model.
 #[cfg(test)]
 mod tests;

@@ -1,16 +1,11 @@
-//! A door's wait (`Waiting`): a positive word, 1 to 65,535 frames, saved as its number. A saved 0
-//! doesn't load, and a door at its final frame steps at that run.
-
 use boss_ceres_ridley::{Phase, Wait};
 use serde::{Deserialize, Serialize};
 
-/// A saved door phase, as a table holding it.
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Saved {
     phase: Phase,
 }
 
-/// A saved wait, as a table holding it.
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct SavedWait {
     wait: Wait,

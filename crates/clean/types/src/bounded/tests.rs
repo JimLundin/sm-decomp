@@ -1,27 +1,17 @@
-//! Checked ranges: each storage form's limits, the numbers a range refuses, ranges that hold no
-//! value, the checked steps at the bounds, loading through the same check, and the end steps a
-//! quantity opts into.
-
 use serde::de::IntoDeserializer;
 use serde::de::value::Error;
 
 use super::*;
 
-/// The whole byte.
 type Byte = Bounded<u8, 0, 255>;
-/// The whole word.
 type Word = Bounded<u16, 0, 65_535>;
-/// The whole positive word.
 type PositiveWord = Bounded<num::NonZeroU16, 1, 65_535>;
-/// A range inside the byte, from 3 to 9.
 type ThreeToNine = Bounded<u8, 3, 9>;
 
-/// `number` loaded as a `T` from a saved byte.
 fn load_byte<T: for<'de> Deserialize<'de>>(number: u8) -> Result<T, Error> {
     T::deserialize(number.into_deserializer())
 }
 
-/// `number` loaded as a `T` from a saved word.
 fn load_word<T: for<'de> Deserialize<'de>>(number: u16) -> Result<T, Error> {
     T::deserialize(number.into_deserializer())
 }
@@ -172,7 +162,6 @@ fn a_conversion_admits_the_range_and_names_what_it_refuses() {
 }
 
 bounded_quantity! {
-    /// A quantity declared for the test: 3 to 9, held as a byte.
     struct Declared(Bounded<u8, 3, 9>) as u8;
 }
 
@@ -193,13 +182,9 @@ fn a_declared_quantity_checks_converts_and_saves_as_its_range() {
 
 bounded_end_steps! {
     impl Declared {
-        /// The lowest declared value, 3.
         const BOTTOM = LOWEST;
-        /// The highest declared value, 9.
         const TOP = HIGHEST;
-        /// One above, stopping at 9.
         fn raised = ONE_ABOVE;
-        /// One below, stopping at 3.
         fn lowered = ONE_BELOW;
     }
 }

@@ -39,8 +39,6 @@ fn a_run_reaches_the_rows_that_continue_it_and_counts_its_cuts_on_through_them()
     );
 }
 
-/// The new game's arrival ends one capture's seeds and Ceres's first room begins another's:
-/// the room's seed is the movie frame after the arrival's last cut, so the run goes on into it.
 #[test]
 fn a_run_goes_on_into_the_row_of_another_capture_seeded_at_the_next_movie_frame() {
     use crate::lock::{Lock, RowId};

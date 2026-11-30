@@ -16,7 +16,6 @@ fn equal_content_has_one_fingerprint_and_a_changed_record_another() {
 
 #[test]
 fn the_fingerprint_digests_the_bytes_alone() {
-    // Both encode as a zero length.
     assert_eq!(
         ContentFingerprint::of(&PaletteSet::default()),
         ContentFingerprint::of(&TileSheet::default())

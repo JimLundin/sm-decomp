@@ -1,5 +1,3 @@
-//! Compare the scene, its published drawing and the receiver's carry in player terms.
-
 use super::super::compare::{Observation, framed};
 use super::super::{data_failure, result::Outcome};
 use data::assets::explosion::Station;
@@ -63,7 +61,6 @@ const fn group_id(group: BurstGroup) -> u16 {
     }
 }
 
-/// The affine plane the engine last handed over, which a cut without a picture holds.
 #[derive(Default)]
 pub(in crate::replay) struct HeldPlane(Option<AffinePlane>);
 

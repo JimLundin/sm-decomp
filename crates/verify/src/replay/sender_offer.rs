@@ -1,11 +1,3 @@
-//! Scoped offer acceptance: one frame's offers to one sound queue, compared before the frame's
-//! sender service.
-//!
-//! The recorded windows bracket each offer between a preceding cut and the group's next service
-//! entry, with no service of that group between, so the frame is played with a cadence that runs
-//! no audio turn and no service. The rest of the transport is a declared silent seed that such a
-//! frame never reads.
-
 use std::collections::VecDeque;
 use std::num::NonZeroU8;
 use std::path::Path;
@@ -28,11 +20,9 @@ use super::readers::{ActualReader, AdmittedCase, ExpectedReader, InputReader};
 use super::result::Outcome;
 use super::{Sources, data_failure, production_failure};
 
-/// Pinned causal and observation streams for native sender windows.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SenderPacket {
-    /// Locked capture row recorded in both file headers.
     pub(super) row: String,
     capture_sha256: String,
     pub(super) windows: usize,
@@ -261,7 +251,6 @@ struct Window {
     expected: Vec<Observation>,
 }
 
-/// A frame that runs no audio turn and no sender service: it only queues its offers.
 pub(super) const fn offers_only() -> FrameCadence {
     FrameCadence {
         effects: EffectCadence::WithoutService(TurnCount::ZERO),
@@ -276,9 +265,6 @@ const fn parts(group: SoundGroup) -> usize {
     }
 }
 
-/// A silent transport holding one recorded sender: the other senders ready with empty queues,
-/// every line and reply absent, nothing playing and no song. A frame that runs no turn and no
-/// service reads only the selected queue.
 pub(super) fn silent_transport(group: SoundGroup, sender: SenderState) -> State {
     let reply = ResidentMusicReply {
         identity: "silent".to_owned(),
@@ -394,7 +380,6 @@ fn native(
 }
 
 impl Seed {
-    // The recorded reply and CPU time are the old service's inputs; offers read neither.
     fn decode(self, cut: u64) -> Result<SenderState, Outcome> {
         Ok(SenderState {
             queue: CueQueue::try_from(self.queue)

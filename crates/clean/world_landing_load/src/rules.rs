@@ -1,6 +1,3 @@
-//! The load's rules: what it selects, the landed view's settings and how it fills the prepared
-//! maps. [`Rules::reference`] holds the spec's values.
-
 use types::Colour;
 use types::brightness::{Blanking, Brightness, Level};
 use types::landing_load::{
@@ -11,38 +8,23 @@ use types::{Area, set_of};
 
 use crate::content::FillTile;
 
-/// A run of cells a prepared map is filled with, in cell order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Run {
-    /// How many cells it covers.
     pub cells: usize,
-    /// The tile they show.
     pub tile: FillTile,
-    /// Their colour row.
     pub row: ColourRow,
-    /// Their priority.
     pub priority: CellPriority,
 }
 
-/// The values the load reads. A different `Rules` is an adjusted game.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
-    /// Spec: `LoadSelectsCrateria`. The area and entrance the load selects.
     pub arrival: Selection,
-    /// Spec: `LandedViewPrepared`. The landed view's display settings.
     pub landed_view: DisplaySettings,
-    /// Spec: `LoadingStaysBlank`. The colour shown behind every layer while the load runs.
     pub backdrop: Colour,
-    /// Spec: `LandedViewPrepared`. The runs the first prepared map is filled with; its later
-    /// cells keep what they held.
     pub first_map: &'static [Run],
-    /// Spec: `LandedViewPrepared`. The runs the second prepared map is filled with; its later
-    /// cells keep what they held.
     pub second_map: &'static [Run],
 }
 
-/// Spec: `LandedViewPrepared`. The first map's top band: 127 cells of the top band tile in
-/// colour row 3, in front.
 const TOP_BAND: Run = Run {
     cells: 127,
     tile: FillTile::TopBand,
@@ -50,8 +32,6 @@ const TOP_BAND: Run = Run {
     priority: CellPriority::Front,
 };
 
-/// Spec: `LandedViewPrepared`. The first map's next 896 cells: the first blank tile in colour
-/// row 0, behind.
 const FIRST_BLANK: Run = Run {
     cells: 896,
     tile: FillTile::FirstBlank,
@@ -59,8 +39,6 @@ const FIRST_BLANK: Run = Run {
     priority: CellPriority::Behind,
 };
 
-/// Spec: `LandedViewPrepared`. The second map's first 1,023 cells: the second blank tile in
-/// colour row 0, behind.
 const SECOND_BLANK: Run = Run {
     cells: 1023,
     tile: FillTile::SecondBlank,
@@ -68,17 +46,14 @@ const SECOND_BLANK: Run = Run {
     priority: CellPriority::Behind,
 };
 
-/// Spec: `LandedViewPrepared`. The landed view's background mode, 1.
 const LANDED_MODE: BackgroundMode = BackgroundMode(1);
 
-/// Spec: `LandedViewPrepared`. The landed view's objects: 8×8 and 16×16 px.
 const LANDED_OBJECTS: ObjectSizes = ObjectSizes {
     small: 8,
     large: 16,
 };
 
 impl Rules {
-    /// The spec's values: the vanilla game.
     #[must_use]
     pub fn reference() -> Self {
         Self {

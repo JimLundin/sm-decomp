@@ -1,5 +1,3 @@
-//! The mounted puff's scoped OAM encoder, with native actor and insertion inputs.
-
 #[cfg(test)]
 use super::super::{open_rows, read_lock, tests::sources};
 use super::{decode_shaft, slots};
@@ -163,7 +161,6 @@ fn compare_range(
     Ok(())
 }
 
-/// Compare all slots this producer has written while preserving the rest of the earlier batch.
 #[cfg(test)]
 pub(in crate::replay::played) fn compare_live_written(
     previous: &FrameRecord,

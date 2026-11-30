@@ -1,26 +1,13 @@
-//! The pose map: which of the original's poses shows each pose as the player sees it.
-//!
-//! Nothing in the ROM names a pose by its parts, so the map is held here, once (the
-//! samus-movement decode notes, "The pose map"). Of the original's 253 poses, 168 are one of
-//! hers; the rest are another domain's or unused.
-//!
-//! It is a registry and holds no ROM bytes: the importer (`import::samus`) reads it to key the
-//! clips, and the engine's bridges read it while the engine still keeps a pose id.
-
 use crate::assets::samus::key::{
     Action, Aim, Body, Dress, Facing, Gun, LandedFrom, Legs, Pose, SpinSprite, Suit, Turn, Worn,
     shown_as,
 };
 use crate::pose::PoseId;
 
-/// One pose of the original's and the pose it shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Entry {
-    /// The original's pose.
     pub id: PoseId,
-    /// The pose it shows.
     pub key: Pose,
-    /// When it is the one shown.
     pub worn: Worn,
 }
 
@@ -41,7 +28,6 @@ impl Entry {
     }
 }
 
-/// A pose with its gun stowed and its legs together, shown whatever she wears.
 const fn row(id: u16, body: Body, action: Action, facing: Facing, aim: Aim) -> Entry {
     Entry {
         id: PoseId(id),
@@ -57,7 +43,6 @@ const fn row(id: u16, body: Body, action: Action, facing: Facing, aim: Aim) -> E
     }
 }
 
-/// Every pose of the original's that is one of hers, in its order.
 #[rustfmt::skip]
 pub const MAP: [Entry; 168] = {
     use {Action as A, Aim as M, Body as B, Facing as F};
@@ -233,7 +218,6 @@ pub const MAP: [Entry; 168] = {
     ]
 };
 
-/// The pose the original's `id` shows; `None` for the poses outside her domain.
 #[must_use]
 pub fn key_of(id: PoseId) -> Option<Pose> {
     MAP.iter()
@@ -241,8 +225,6 @@ pub fn key_of(id: PoseId) -> Option<Pose> {
         .map(|entry| entry.key)
 }
 
-/// The pose the original's `id` shows and a dress it is shown in; `None` for the poses
-/// outside her domain.
 #[must_use]
 pub fn shown(id: PoseId) -> Option<(Pose, Dress)> {
     let entry = MAP.iter().find(|entry| entry.id == id)?;
@@ -254,8 +236,6 @@ pub fn shown(id: PoseId) -> Option<(Pose, Dress)> {
     Some((entry.key, Dress { spin, suit }))
 }
 
-/// The original's pose that shows `key` in `dress`, by its nearest sprite where it has none
-/// of its own; `None` for a pose no sprite shows.
 #[must_use]
 pub fn id_of(key: Pose, dress: Dress) -> Option<PoseId> {
     let shown = shown_as(key);

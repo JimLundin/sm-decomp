@@ -1,5 +1,3 @@
-//! Reviewed external Movement inputs for the early mini-map opportunities.
-
 use super::compare::{Observation, framed};
 use super::readers::{
     ActualReader, AdmittedCase, ExpectedCut, ExpectedReader, InputReader, record,
@@ -64,7 +62,6 @@ enum Dry {
     None,
 }
 
-/// An owner active at her stride, as the fixture names it.
 #[derive(Clone, Copy, Deserialize)]
 enum ContactSuppressor {
     Cinematic,
@@ -177,8 +174,6 @@ impl Opportunity {
         for suppressor in self.contact_suppressors {
             activities[suppressor.activity()] = true;
         }
-        // The fixture reads the cinematic at her stride and at her moves; the frame's one input
-        // holds both readings when they agree.
         if activities[samus_appearance::Activity::Cinematic] != self.cinematic {
             return Err(data_failure(Some(cut), "early Map cinematic lifetime"));
         }
@@ -194,14 +189,11 @@ impl Opportunity {
             sounds_waiting: samus_appearance::SoundsWaiting::new(self.sounds_waiting)
                 .ok_or_else(|| data_failure(Some(cut), "early Map queue occupancy"))?,
             activities,
-            // Held from the origin: only a passage's first entry reads it, and neither
-            // opportunity has one.
             charge: super::appearance::charge(seed)?,
             suit,
             grapple,
             geometry: movement::level_world(seed, &content.movement, actors)?,
             camera: self.camera,
-            // Held from the origin, as the fixture holds the room's camera.
             camera_frame: super::connected::camera_frame(seed, seed)?,
             activity: Activity::Inactive,
         };
@@ -219,7 +211,6 @@ struct Current {
     map: SourceMap,
 }
 
-/// The HUD's neighbours in a frame, from its record pair; no selected owner supplies them.
 #[derive(Clone, Copy)]
 struct HudNeighbours {
     stock_at_start: interface_hud::StockAtStart,
@@ -297,8 +288,6 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         movement: movement::Content::load(&sources.rom)?,
         appearance: appearance::Content::load(&sources.rom)?,
     };
-    // The record's pad field is the authenticated physical input at the same lock index.
-    // No selected owner state from the later record enters the input tape.
     let pads = [
         record(
             &cache,
@@ -550,10 +539,6 @@ fn map_observations(
 
 struct CompletedOwners<'a> {
     movement: &'a samus_movement::Samus,
-    /// Her animation's four quantities, which the completed carry compares. The cannon delay
-    /// and the colour sequences have no producer in this loop, and her kept action can be
-    /// decoded only from its movement type, so the rest of her appearance State is carried, not
-    /// compared.
     appearance: samus_appearance::Animation,
     playing: samus_appearance::Figure,
     camera: world_camera::Camera,
@@ -612,7 +597,6 @@ pub(super) fn actual(
         hud::explored_bitmap(hud),
         window,
     ));
-    // The second map frame's owners have no independent capture, so only its map is compared.
     if compare_carry {
         fields.extend(carry(CompletedOwners {
             movement: &state.movement,

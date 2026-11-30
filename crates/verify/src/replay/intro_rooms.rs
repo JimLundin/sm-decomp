@@ -1,5 +1,3 @@
-//! Independent one-origin checks for the intro's interrupted setup and completed first turn.
-
 use super::compare::Observation;
 use super::index::Case;
 use super::intro_sources::{self, Join};
@@ -115,7 +113,6 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let rom = Rom::new(bytes).map_err(|_| data_failure(None, "player ROM pin"))?;
     let (content, appearance) = room_content(&sources.rom, &rom)?;
     let actor = actor(previous, &appearance)?;
-    // The scoped turn has no samus-intro-entry State: the harness holds the observed count.
     let missiles = ActorView::read(previous)?.missiles;
     let production_content = ProductionContent::IntroRooms(Box::new(content));
     let rules = ProductionRules::IntroRooms(Box::new(rooms::ScopedRules {
@@ -163,7 +160,6 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     })
 }
 
-/// The playable rectangles and shared movement/appearance tables from the cartridge.
 pub(super) fn room_content(
     path: &std::path::Path,
     rom: &Rom,
@@ -274,7 +270,6 @@ fn pose_id(pose: Pose) -> Result<u16, Outcome> {
     .ok_or_else(|| data_failure(None, "intro room played pose"))
 }
 
-/// The room's first `BACKED_CELLS` cell words and marks, with its size, as the room model's grid.
 fn backed_grid(wram: &[u8]) -> Result<CollisionGrid, Outcome> {
     let size = GridSize {
         columns: word(wram, source::ROOM_WIDTH_IN_BLOCKS)?,
@@ -407,7 +402,6 @@ impl ActorView {
     }
 }
 
-/// The scoped production's fields, with her missile count as the harness carries it.
 pub(super) fn actual(production: &Production, missiles: u16) -> Result<Vec<Observation>, Outcome> {
     let OwnedState::IntroRooms(state) = production.state() else {
         return Err(data_failure(None, "intro room owned scope"));
@@ -462,7 +456,6 @@ fn actor_fields(
     .observations())
 }
 
-/// Independent actor and loan observations from the power-on run.
 pub(super) fn opening_fields(
     actors: &game::production::played::front_end::Actors,
     wram: &[u8],
@@ -584,12 +577,10 @@ fn played_controls(
     })
 }
 
-/// Samus's published visibility during the opening and first fight turn.
 pub(super) fn fight_shown(wram: &[u8]) -> Result<bool, Outcome> {
     Ok(raw_word(wram, 0x1a57, "intro fight visibility")? != 0)
 }
 
-/// Compare the installed rectangle, omitting the inherited rows.
 pub(super) fn populated(
     room: Option<rooms::Start>,
     content: &rooms::Content,

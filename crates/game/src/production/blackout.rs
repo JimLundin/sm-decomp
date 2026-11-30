@@ -1,4 +1,3 @@
-//! The Ceres elevator's scheduler, the interrupted room picture and its two-stage cartridge save.
 pub(super) mod body;
 mod hud;
 mod live_room;
@@ -23,135 +22,78 @@ use types::ceres_blackout::{
 use types::save_files::{ExploredCells, PendingAction, RunSnapshot};
 use types::{Area, StationId};
 
-/// The immutable timer art and the cartridge format.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
-    /// The timer's frame and digits.
     pub figures: Figures,
-    /// ROM banks referenced by the room's regular VRAM queue.
     pub graphics: data::dma::Graphics,
-    /// The selected cartridge format.
     pub format: Format,
-    /// Imported body art when the selected scope includes Samus's standing picture.
     pub standing: Option<StandingArt>,
-    /// Art and held inputs for the locked HUD.
     pub hud: Option<HudContent>,
-    /// The HUD inputs the last ordinary frame left, which each new cut hands the scene
-    /// (`LockedStatusBar`). None where the scope has no producer for one of them.
     pub ordinary: Option<OrdinaryHudInputs>,
 }
 
-/// Owners carried from the shaft. The HUD and save files retain their own complete state.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Owners {
-    /// Blackout rule state, including the queued picture identities.
     pub scene: BlackoutState,
-    /// Running timer in a scope that selects only the countdown.
     pub countdown: Countdown,
-    /// Cartridge, active slot and pending write.
     pub files: save_files::State,
-    /// The live profile, map history and progress to capture.
     pub run: RunSnapshot,
-    /// The actual explored map in the room.
     pub live_map: ExploredCells,
-    /// Area and station of the running room.
     pub location: (Area, StationId),
-    /// Actual current Health.
     pub health: samus_health::State,
-    /// Room's shared RNG.
     pub random: types::RandomSequence,
 }
 
-/// The production continuation, including the prepared and published pictures.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    /// Current collection of semantic owners.
     pub owners: crate::production::blackout::Owners,
-    /// E2's pending batch and its live display.
     pub video: Box<Video>,
-    /// A platform write to drain with the prepared room batch.
     pub platform: Option<Platform>,
-    /// The complete HUD selected for the locked room's regular transfer.
     pub hud: Option<LockedHud>,
 }
 
-/// Which continuation the interrupted main strand reached.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Work {
-    /// A fresh room or scene opportunity. B8 supplies the elevator reach after motion.
-    Fresh {
-        /// The shaft reached the elevator during this turn.
-        reached: bool,
-    },
-    /// No work supplied by the scheduler.
+    Fresh { reached: bool },
     Interrupted,
-    /// The shaft may prepare its display and begin writing.
     VerticalEnded,
-    /// The cartridge can publish the checks on its pending payload.
     SaveCompleted,
 }
 
-/// Scheduling stimuli. The shaft supplies its reach once, after motion.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cut {
-    /// Work the scheduler admits.
     pub work: Work,
-    /// The display services the requested NMI.
     pub publish: bool,
-    /// Drawing inputs supplied by Movement, her clip, the shaft and the camera.
     pub standing: Option<StandingFrame>,
 }
 
-/// First new opportunity after publication. The caller transfers these live owners to the station.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Dispatch {
-    /// The run the scene carries to the explosion (`DepartureHandoff`).
     pub run: CarriedRun,
-    /// Her whole Health State, which continues across the handoff.
     pub health: samus_health::State,
-    /// The published sprites in full. Residual for screens-blackout's next round: the carried
-    /// run names only the timer's sprite looks, not their places or the rest of the OAM.
     pub oam: Oam,
 }
 
-/// Ordered owner intents and the one-shot receiving scene.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Output {
-    /// Lock, room, audio and handoff requests in production order.
     pub requests: Vec<Request>,
-    /// Consumed only on a fresh work opportunity.
     pub dispatch: Option<Box<Dispatch>>,
-    /// Samus's tile sources that video serviced on this cut.
     pub standing_publication: StandingStrips,
-    /// The regular uploads serviced by the room's NMI.
     pub regular_publication: Vec<VramTransfer>,
 }
 
-/// The selected scope cannot consume this continuation or asset.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
-    /// Current phase and its consumers disagree.
     State,
-    /// Timer cannot advance or draw.
     Timer,
-    /// Missing HUD inputs, output cells or event consumers.
     Hud,
-    /// The scope has no producer for an input the last ordinary frame left the HUD
-    /// (`OrdinaryHudInputs`), which every new cut hands the scene.
     OrdinaryHud,
-    /// The locked HUD's frame could carry an input the blackout has no producer for.
     HudInput(crate::production::played::UnproducedInput),
-    /// Unavailable room graphics.
     Picture,
-    /// The draw opportunity and its pending resources disagree.
     StandingPicture,
-    /// The current pose is outside the standing drawing.
     StandingPose,
-    /// The admitted facing and clip step have no imported body art.
     StandingArt,
-    /// Cartridge refused the request.
     Save(save_files::Fault),
-    /// The sprite budget can't place a draw.
     Sprites(crate::production::sprite_budget::Refusal),
 }
 
@@ -203,10 +145,6 @@ impl State {
         Ok(())
     }
 
-    /// Hand the cut to the scene part by part and carry out what it answers.
-    ///
-    /// # Errors
-    /// An unavailable consumer leaves the prior continuation intact.
     pub fn advance(&mut self, cut: Cut, content: &Content) -> Result<Output, Fault> {
         let mut next = self.clone();
         let output = next.step(cut, content)?;
@@ -282,7 +220,6 @@ impl State {
         })
     }
 
-    /// A part of a cut that begins no new work, which draws nothing.
     fn part(&mut self, part: Part, cut: Cut) -> Result<Vec<Request>, Fault> {
         if cut.standing.is_some() {
             return Err(Fault::StandingPicture);
@@ -290,13 +227,6 @@ impl State {
         Ok(screens_blackout::advance(&mut self.owners.scene, part))
     }
 
-    /// Spec: `CutsMakeWork`. A cut that begins new work goes to the scene, which says what it
-    /// does; a room pass it names runs here before the scene takes the pass's timer sprites.
-    ///
-    /// Residual for screens-blackout's next round, of the shape of `ceres_doors::blocking`: the
-    /// scene takes the sprites the timer's owner draws in the same `Begin` that tells the owner
-    /// how to draw them, so a copy of the scene is asked first and the answer checked to name
-    /// the same pass.
     fn begin(
         &mut self,
         reached: bool,
@@ -340,10 +270,6 @@ impl State {
         Ok(requests)
     }
 
-    /// Spec: `LockedRoomPass`. Run the room pass the scene names: the countdown and the locked
-    /// status bar from its inputs, its sprites in its order, then its play time and random
-    /// draws. Gives the reach the shaft reports, at the time the pass left the timer, and the
-    /// timer's sprites.
     fn room(
         &mut self,
         pass: &RoomPass,
@@ -361,8 +287,6 @@ impl State {
             }
             (work, None, None) => {
                 let (mover, finished) = match work {
-                    // Residual R5 for screens-blackout's next round: the model's ordinary pass
-                    // doesn't say who moves her, so game supplies the player until it does.
                     RoomWork::Ordinary => (Mover::Player, o.scene.finished),
                     RoomWork::Locked(bar) => (bar.mover, bar.finished),
                 };
@@ -415,8 +339,6 @@ impl State {
         Ok((reach, timer_sprites))
     }
 
-    /// Spec: `CutsMakeWork`. The requested NMI hands the scene the colours it shows; the
-    /// picture publishes when the scene takes an unpublished pass.
     fn publish(
         &mut self,
         cut: Cut,

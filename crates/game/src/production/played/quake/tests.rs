@@ -15,7 +15,6 @@ fn a_frame_of_plays_update_moves_what_the_shake_reaches_and_a_stop_ends_it() {
             remaining: NonZeroU16::new(4).unwrap(),
         }),
     };
-    // 4 mod 4 is 0: the back layer moves +3 on both axes, the front stays, the actors shake.
     let effects = update(&mut quake).unwrap();
     assert_eq!((effects.back.x, effects.back.y), (3, 3));
     assert_eq!((effects.front.x, effects.front.y), (0, 0));

@@ -1,5 +1,3 @@
-//! The intro's work frame and the playable room it schedules between its stage and scripts.
-
 use super::intro_actor::ActorReplies;
 use super::{
     ActorFile, Actors, ActorsContent, Answers, Content, Fault, Screen, Sound, Stepped, finished,
@@ -12,48 +10,33 @@ use types::intro::IntroStage;
 use types::options::Settings;
 use types::{ControllerButton, FrameEnd, Set};
 
-/// Progress of an interrupted intro frame, supplied by the platform timing owner.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum IntroTiming {
-    /// No certified playable-room phase.
     #[default]
     Unspecified,
-    /// The stage is setting up the room and its first palette, ahead of actor work.
     SettingUpFight,
-    /// Discovery setup has published before its room turn.
     SettingUpDiscovery,
-    /// The last outbound dissolve is clearing text, ahead of actor work.
     ClearingText,
-    /// The return stage is preparing its first palette, ahead of actor work.
     PreparingReturn,
-    /// The engine is finalising sprite attributes after scene work and both weapon draws.
     FinalisingSprites,
 }
 
-/// The scene, live actor and work already begun at an interrupted cut.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayingIntro {
-    /// Scene state and displayed colours as the last completed frame left them.
     pub scene: State,
-    /// The actor and the playable scenes.
     pub actors: Actors,
     pending: Option<Pending>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Pending {
-    /// The opening installed the actor; the stage and sound publications complete after the load.
     Opening(Box<(State, Report)>),
-    /// Room installation is visible, but its actor turn and the scene scripts have yet to finish.
     Fight {
         pressed: Set<ControllerButton>,
         track: TrackReply,
     },
-    /// Discovery installed its actors and published its stage.
     Discovery(Box<PendingRoomCheckpoint>),
-    /// Room and scene work is complete. The platform still owes this frame its commit.
     SpriteCommit,
-    /// The frame was interrupted inside its stage, before any room turn.
     BeforeRoom {
         pressed: Set<ControllerButton>,
         track: TrackReply,
@@ -134,8 +117,6 @@ impl PlayingIntro {
         }
         if self.scene.intro.stage == IntroStage::PageOneWaits && pressed.values().any(|&down| down)
         {
-            // Apply the room install before the NMI. Retain the frame inputs for the
-            // scripts and the room turn when the same frame finishes.
             let mut preview = self.scene.intro.clone();
             let frame =
                 screens_intro::begin_frame(&mut preview, true, track, &content.intro, rules);

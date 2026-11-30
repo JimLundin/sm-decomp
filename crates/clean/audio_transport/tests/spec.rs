@@ -1,6 +1,3 @@
-//! The spec's entries are the catalogue, and its vectors check them as it says. Its `checked:`
-//! lines name vector ids, so a vector cites an entry whose line names its id.
-
 use std::collections::BTreeSet;
 
 const SPEC: &str = include_str!("../../../../docs/behaviours/audio-transport.md");

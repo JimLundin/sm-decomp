@@ -1,5 +1,3 @@
-//! The touched-cells receipt codec: the cells her moves reached, in order, and the cells she
-//! started inside. It performs no movement decisions.
 use super::{
     compare::Observation, data_failure, index::NativeProjection, native_search::Coordinates,
     result::Outcome,
@@ -28,9 +26,6 @@ struct Reached {
     cell: Xy<u16>,
     way: Way,
 }
-/// The reviewed source projection. Its receipts of the original's work inside the frame
-/// (motion, support and fit work, collision tests and the skip reason) have no counterpart in
-/// the whole-frame model, so they are read past unchecked.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Receipt {
@@ -151,7 +146,6 @@ pub(super) fn expected(
     .observations()
 }
 
-/// Locate a typed receipt difference without exposing any native quantities.
 pub(super) fn difference(expected: &[u8], actual: &[u8]) -> Option<String> {
     fn first(expected: &toml::Value, actual: &toml::Value, path: String) -> Option<String> {
         match (expected, actual) {

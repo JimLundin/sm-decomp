@@ -1,5 +1,7 @@
 # The baby's discovery
 
+Mechanisms: none
+
 In the second played scene of the intro, Samus approaches an egg. It rocks, cracks and scatters
 shell fragments. The baby rises through the shell, sheds droplets and floats in place. Then it
 follows Samus, passes in front of her and behind her, and cries twice more. The spent shell
@@ -208,3 +210,41 @@ room picture subtracts the room's whole-pixel scroll from its rounded anchor. E1
 clipping and the picture's own tile priorities.
 
 [Recorded and constructed vectors](../../scenarios/vectors/screens-discovery.toml)
+
+## Source references
+
+- [src/baby.rs](../../crates/clean/screens_discovery/src/baby.rs)
+  - `BabyEmerges` (module, `emerge`, `hover`, `rise`)
+  - `BabyFollows` (`BabyCall::Cries`, module, `follow`)
+  - `SlimeFalls` (`BabyCall::Sheds`, module, `rise`)
+- [src/egg.rs](../../crates/clean/screens_discovery/src/egg.rs)
+  - `EggHatches` (module, `advance`, `picture`)
+  - `PageThreeApproaches` (module, `advance`, `picture`)
+- [src/encounter.rs](../../crates/clean/screens_discovery/src/encounter.rs)
+  - `EggHatches` (`Encounter::place`)
+  - `PageThreeApproaches` (`hide`)
+- [src/pulse.rs](../../crates/clean/screens_discovery/src/pulse.rs)
+  - `BabyPulses` (module, `advanced`, `picture`)
+- [src/rules.rs](../../crates/clean/screens_discovery/src/rules.rs)
+  - `BabyEmerges` (`Rules::hover_frames`, `Rules::rise`, `Rules::rise_height`)
+  - `BabyFollows` (`Rules::first_cry`, `Rules::follow`, `Rules::follow_height`, `Rules::last_cry`)
+  - `EggHatches` (`Rules::approach_x`)
+  - `ShellScatters` (`Rules::floor_y`)
+  - `SlimeFalls` (`Rules::floor_y`, `Rules::shed_y`)
+- [src/scene.rs](../../crates/clean/screens_discovery/src/scene.rs)
+  - `BabyEmerges` (`ShellPictures`)
+  - `EggHatches` (`ShellPictures`)
+  - `PageThreeApproaches` (`ShellPictures`)
+  - `ShellScatters` (`FragmentContent`, `ShellPictures`)
+  - `SlimeFalls` (`DropletContent`)
+- [src/shell.rs](../../crates/clean/screens_discovery/src/shell.rs)
+  - `ShellScatters` (module, `flown`, `fly`, `scatter`)
+- [src/slime.rs](../../crates/clean/screens_discovery/src/slime.rs)
+  - `SlimeFalls` (module, `fall`, `flown`, `shed`)
+- [clean/types/src/discovery.rs](../../crates/clean/types/src/discovery.rs)
+  - `BabyEmerges` (`BabyMotion`)
+  - `BabyFollows` (`BabyMotion`)
+  - `BabyPulses` (`Pulse`)
+  - `EggHatches` (`Egg`)
+  - `ShellScatters` (`FlyingFragment`)
+  - `SlimeFalls` (`DropletStage`, `Slime`, `SlimeDroplet`)

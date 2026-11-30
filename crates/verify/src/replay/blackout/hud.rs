@@ -1,5 +1,3 @@
-//! Observe the locked room's HUD buffer, queued source and physical tilemap independently.
-
 use super::{Outcome, data_failure, word};
 use crate::replay::{compare::Observation, hud};
 use crate::source::{VRAM_WRITE_QUEUE, VRAM_WRITE_QUEUE_TAIL};
@@ -10,7 +8,6 @@ use import::rom::Lorom;
 use interface_hud::Countdown;
 use oracle_record::{Cut, FrameRecord, NmiKind};
 
-// The native entry writes the 96 HUD words from the WRAM grid to overlay row 1.
 const DESCRIPTOR: [u8; 7] = [0xc0, 0, 0x08, 0xc6, 0x7e, 0x20, 0x58];
 
 pub(in crate::replay) fn admit(
@@ -86,7 +83,6 @@ pub(in crate::replay) fn expected(
         }
         let prepared = native_queue(prior)?;
         if prepared.is_empty() {
-            // Requested NMI clears the tail but leaves the descriptor and source in WRAM.
             native_entry(record)?
         } else {
             prepared

@@ -1,13 +1,3 @@
-//! Her arrival at Ceres as a new game begins: the dark wait while the start is made ready, the
-//! frame she arrives, and the fade in up to play.
-//!
-//! While the start is made ready nothing of play runs: the game's one frame of work runs the
-//! whole preparation, drawing the random number as it begins, and the platform's lag says which
-//! of its frames finish. On the frame it is ready she arrives at the top of the shaft facing the
-//! screen, the elevator's pad is placed under her, the screen takes its colours and the mini-map
-//! shows; no frame of play runs on it. Each frame of the fade in is a frame of play, and the
-//! fade takes its step after it.
-
 use super::passage::Passing;
 use super::{Content, Fault, Outputs, Rules, frame};
 use boss_ceres_ridley::PadAndCover;
@@ -16,54 +6,32 @@ use serde::{Deserialize, Serialize};
 use types::arrival::{ArrivalStage, ArrivalState, StatusBarWait};
 use world_doors::Finishing;
 
-/// The arrival, carried frame to frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
-    /// The arrival's own State: its stage, the screen's brightness, the fade's count and the
-    /// status bar's wait.
     pub arrival: ArrivalState,
-    /// Whether the preparation's frame of work has begun.
     pub preparation: Begun,
 }
 
-/// Whether a new game's start is made ready this frame (the start's loading's, with the
-/// platform's lag).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Readiness {
-    /// Not on this frame.
     NotYet,
-    /// The platform reaches the sprite DMA after the standard background upload.
-    StandardBackground {
-        /// Accepted object bytes before the selected source read.
-        accepted: u16,
-    },
-    /// The platform has finished the standard object upload and subsequent tilemap writes.
+    StandardBackground { accepted: u16 },
     StandardObjectsFinished,
-    /// A requested NMI publishes the new file's beam tile strip.
     BeamGraphics,
-    /// Room work has initialized the effect channels and staged the enemy tiles.
     RoomEffects,
-    /// A requested NMI publishes the next prepared enemy tile chunk.
     EnemyGraphics,
-    /// The starting room initializes its enemy actors.
     EnemyActors,
-    /// The platform ends the first wait of the prepared room's final music service.
     FinalMusicWait,
-    /// It is ready this frame.
     Ready,
 }
 
-/// Whether the one frame of work that makes the start ready has begun.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Begun {
-    /// It begins as the next frame of work does.
     Not,
-    /// It is under way: no other frame of work begins until the start is ready.
     UnderWay,
 }
 
 impl State {
-    /// Play: the arrival is over, the picture fully up.
     pub const PLAYING: Self = Self {
         arrival: ArrivalState {
             stage: ArrivalStage::Playing,
@@ -74,7 +42,6 @@ impl State {
         preparation: Begun::UnderWay,
     };
 
-    /// The arrival as the flight hands it on (`ANewGameBegins`), its preparation not begun.
     pub(super) const fn after_flight(arrival: ArrivalState) -> Self {
         Self {
             arrival,
@@ -82,14 +49,11 @@ impl State {
         }
     }
 
-    /// Whether the start is still being made ready, so that no frame of play runs.
     #[must_use]
     pub fn preparing(&self) -> bool {
         self.arrival.stage == ArrivalStage::Preparing
     }
 
-    /// The preparation's single frame of work draws once. Its waits can finish additional
-    /// frames without drawing again.
     pub(super) fn prepare_frame(
         &mut self,
         frame: frame::State,
@@ -108,11 +72,6 @@ impl State {
 }
 
 impl super::State {
-    /// A frame while the start is made ready: the random number is drawn as the preparation's
-    /// frame of work begins, and the counts of finished frames follow the platform's lag. The
-    /// arrival steps on each finished frame (the spec's Notation): the status bar goes up
-    /// (`TheStatusBarGoesUp`) and, on the frame the start is ready, she arrives
-    /// (`ArrivesAtTheTop`).
     pub(super) fn prepare(
         &mut self,
         passing: &Passing,
@@ -175,7 +134,6 @@ impl super::State {
             self.palette.screen = arrived.colours.0;
             self.prepare_room_palette(passing.publishes);
         }
-        // The preparation's own waits for the frame's end are the frames it finishes.
         let doors = world_doors::Report {
             finishing: frame::finishing(passing.work_done),
             ..world_doors::Report::play()
@@ -192,11 +150,6 @@ impl super::State {
         })
     }
 
-    /// The status bar as it goes up (interface-hud `NewFileStatusBar`, `NewFileMiniMap`), with
-    /// the frame count as it stands and her fresh energy.
-    ///
-    /// # Errors
-    /// [`Fault::HudStartup`] when the run has no opening HUD.
     fn new_file_status_bar(
         &self,
         content: &Content,
@@ -218,13 +171,7 @@ impl super::State {
         ))
     }
 
-    /// The fade's step after a frame of play (`PictureBrightens`, then `PlayBegins`); once she
-    /// plays it changes nothing.
     pub(super) fn after_play(&mut self, content: &Content, rules: &Rules) {
-        // On a frame of the fade the step reads none of the news, the start, the suit or the
-        // goal: its signature asks for the preparation's inputs. The gate keeps play from
-        // reading her suit from the rooms only to satisfy that signature, for a step that is a
-        // no-op once she plays, until the step takes them only while preparing.
         if self.arrival.arrival.stage == ArrivalStage::FadingIn {
             screens_arrival::step(
                 &mut self.arrival.arrival,
@@ -304,7 +251,6 @@ impl super::State {
     }
 }
 
-/// What the start's loading reports this frame, as the arrival reads it.
 fn news(readiness: Readiness) -> types::Set<LoadingNews> {
     let mut news = types::Set::default();
     news[LoadingNews::MusicPauseBegins] = readiness == Readiness::FinalMusicWait;
@@ -312,7 +258,6 @@ fn news(readiness: Readiness) -> types::Set<LoadingNews> {
     news
 }
 
-/// The new game's start as the arrival reads it, from the imported start.
 #[must_use]
 pub fn start(start: &data::assets::start::NewGame) -> Start {
     let pair = |(x, y): (u16, u16)| types::Pair {
@@ -327,7 +272,6 @@ pub fn start(start: &data::assets::start::NewGame) -> Start {
     }
 }
 
-/// Her suit's colours as the room's loading chooses them.
 fn suit(content: &Content, inventory: &run_progress::Inventory) -> SuitColours {
     SuitColours(*crate::production::room_loading::suit(
         &content.rooms,

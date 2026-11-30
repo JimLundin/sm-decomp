@@ -1,5 +1,3 @@
-//! The elevator's admitted state and independent receiving observations.
-
 use crate::replay::explosion::word;
 use crate::replay::{data_failure, result::Outcome};
 use data::id::DoorwayId;
@@ -15,7 +13,6 @@ use game::state::video::{Video, VideoMemory};
 use oracle_record::FrameRecord;
 use types::explosion::ExplosionStage;
 
-/// The room she left, the door she entered it through, its area, maps and shadow tilemaps.
 pub(in crate::replay) fn room(
     record: &FrameRecord,
 ) -> Result<(Room, Option<DoorwayId>, Area, AreaMaps, ShadowTilemaps), Outcome> {
@@ -124,8 +121,6 @@ pub(in crate::replay) fn check_placement_and_maps(
     Ok(())
 }
 
-/// The departure's carried owners at the station's request cut, and its State as the blackout
-/// dispatches the station with the door she entered the room through.
 pub(in crate::replay) fn origin(
     station: &game::production::played::explosion::State,
     record: &FrameRecord,
@@ -218,18 +213,11 @@ pub(super) fn check(run: &Run, record: &FrameRecord, timing: Cut, cut: u64) -> R
         if actual.mode7 != native.mode7 || actual.scroll != native.scroll {
             return Err(differs("affine"));
         }
-        // E3's line-window owner retains its hardware settings after breakup. The
-        // flight clears them on setup; its settled cuts compare every display register.
         if matches!(&run.scene, Scene::Flight(_)) && *actual != native {
             return Err(differs("display"));
         }
         let oam = &carry.video.memory.oam;
         if matches!(&run.scene, Scene::Station(_)) {
-            // Under forced blank at its setup the original encodes two sprite passes, and the
-            // first pass's leftover entries stay hidden by Y. A hidden entry keeps the tile and
-            // attributes it last held (`exact::oam::HIDDEN_Y`), so those leftovers stay in the
-            // table on later cuts until a longer drawing overwrites them. That is encoding: the
-            // station compares the entries that show, on every cut.
             let (low, high) = record
                 .oam
                 .split_at_checked(512)

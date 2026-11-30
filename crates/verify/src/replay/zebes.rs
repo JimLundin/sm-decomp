@@ -1,5 +1,3 @@
-//! Independent recorded inputs and observations for the played flight to Zebes.
-
 use game::production::played::zebes::{Colours, Flow, LoadDestination, Output, Rules, State};
 use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionFault, ProductionOutputs,
@@ -29,8 +27,6 @@ const LANDING_SITE: u16 = 0x22;
 const CERES_START: u16 = 0x1f;
 const SUBTITLES: usize = 0x09e2;
 
-// Every cut compares light. A finished cut adds the scene, transform and seven pictures.
-
 const PICTURES: [(ScenePicture, usize, u16); 7] = [
     (ScenePicture::Planet, 30, 0x9558),
     (ScenePicture::Stars(StarField::First), 28, 0x975e),
@@ -54,7 +50,6 @@ pub(super) fn content(rom: &std::path::Path) -> Result<data::assets::zebes::Zebe
         .map_err(|fault| data_failure(None, &format!("flight content {fault:?}")))
 }
 
-/// The flight's State at a station blackout seed, with its imported content.
 pub(super) fn seed_state(
     rom: &std::path::Path,
     seed: &FrameRecord,
@@ -597,7 +592,6 @@ fn vram(record: &FrameRecord, range: core::ops::Range<usize>) -> Result<&[u16], 
         .ok_or_else(|| data_failure(Some(record.index), "flight recorded drawing pages"))
 }
 
-/// Advance the indexed recipe from the same station hand-off for ordinary played replay.
 pub(super) fn play_cut(
     production: &mut Production,
     previous: &FrameRecord,

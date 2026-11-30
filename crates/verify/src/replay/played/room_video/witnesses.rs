@@ -1,5 +1,3 @@
-//! Native room display qualifications and attributed OAM spans.
-
 use super::super::witnesses::RowWindow;
 use game::state::video::OAM_SPRITES;
 use serde::{Deserialize, Serialize};

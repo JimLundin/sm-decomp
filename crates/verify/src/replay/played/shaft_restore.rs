@@ -1,5 +1,3 @@
-//! Restore the clean shaft state into the carried room and replay the same native inputs.
-
 use super::Run;
 use super::{appearance, connected, movement, open_rows, polled, read_lock, seed_controller};
 use crate::replay::result::Outcome;
@@ -72,8 +70,6 @@ impl Checkpoint {
 
     pub(super) fn restore<'a>(&self, live: &Run<'a>) -> Result<Run<'a>, Refused> {
         self.check_content(&live.played)?;
-        // Retain the room envelope, including the suspended passage, physical video and
-        // ordinary vent phases. The shaft fields and encoded pictures come from the bytes.
         let mut restored = live.clone();
         restored.state.passage.room.entry = decode(&self.entry)?;
         restored.state.clock_picture = decode(&self.clock_picture)?;

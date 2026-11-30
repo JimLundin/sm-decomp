@@ -90,6 +90,8 @@ ROM-derived bytes never go in commits or logs ([ORACLE §7](ORACLE.md#7-data-the
 11. The engine's State holds each model's State; bridges answer traits (decision 21).
 12. Idiomatic, typed Rust; the lints and ceilings are the coding standards
     ([Rust style](architecture/PRINCIPLES.md#rust-style), [DESIGN](cleanroom/DESIGN.md)).
+    Rust comments and doc comments follow the shared check
+    ([K10](architecture/PRINCIPLES.md#coding-principles)).
 
 ## The clean room
 

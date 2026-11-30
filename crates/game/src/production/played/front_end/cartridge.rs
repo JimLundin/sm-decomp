@@ -8,17 +8,14 @@ use types::file_select::{FileSelectStage, MenuPhase, Slot};
 use types::save_files::{BatteryImage, PendingAction, RunSnapshot, SaveFilesState};
 use types::{ControllerButton, RandomSequence, Set};
 
-/// Cartridge state carried through the screens and into the run they start.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cartridge {
-    /// Complete battery-backed owner, including any interrupted publication and the started run.
     pub state: SaveFilesState,
     files: Set<Slot>,
     cursor: Option<Slot>,
 }
 
 impl Cartridge {
-    /// The platform supplies one initial battery image at power-on.
     #[must_use]
     pub fn power_on(format: &Format, battery: &BatteryImage) -> Self {
         Self {
@@ -28,10 +25,6 @@ impl Cartridge {
         }
     }
 
-    /// The cartridge diagnostic has finished and startup scans the files.
-    ///
-    /// # Errors
-    /// A pending file action prevents a new scan.
     pub fn boot(&mut self, format: &Format) -> Result<BootReport, Fault> {
         let Receipt::Boot(report) = advance(&mut self.state, format, Input::Boot)
             .map(|output| output.receipt)
@@ -42,20 +35,16 @@ impl Cartridge {
         Ok(report)
     }
 
-    /// The complete platform battery at this cut.
     #[must_use]
     pub fn image(&self, format: &Format) -> BatteryImage {
         image(format, &self.state)
     }
 
-    /// The run the chosen file started, with the settings the options menu left it.
     #[must_use]
     pub const fn started(&self) -> Option<&RunSnapshot> {
         self.state.run.as_ref()
     }
 
-    /// How the started file starts: its settings and actor from the run, and how it begins from
-    /// the model's `StartRoute`. None before a run starts, or where the route names no way.
     #[must_use]
     pub fn file_start(&self) -> Option<FileStart> {
         let run = self.started()?;
@@ -66,10 +55,6 @@ impl Cartridge {
         })
     }
 
-    /// Transfer the active cartridge and its live capture to the shaft save scheduler.
-    ///
-    /// # Errors
-    /// The active run must exist and the arrival write must be complete.
     pub fn into_shaft_save(
         self,
         room: &crate::production::played::State,
@@ -90,16 +75,6 @@ impl Cartridge {
         Ok((self.state, capture))
     }
 
-    /// The save files' part of a frame end, from the frame of work its screen reports.
-    ///
-    /// The model carries out the whole frame of work. Residual (#1049): where that frame of
-    /// work runs on through an unfinished frame end (`finished` false), the platform shows
-    /// there only the first milestone of a choice or a save, and the next finished frame end,
-    /// which ends the same frame of work, finishes it.
-    ///
-    /// # Errors
-    /// The model's refusal, or `CartridgeReceipt` for an inspection or a settings change
-    /// reported at an unfinished end; the State is unchanged.
     pub fn frame_end(
         &mut self,
         format: &Format,
@@ -123,13 +98,10 @@ impl Cartridge {
             .frame_of_work(frame)
             .map_err(|refusal| Fault::Cartridge(refusal.into()))?;
         if let (SaveWork::Saved, Some(run)) = (&work, &owner.state.run) {
-            // The model's encoding can't refuse a button the format has no word for, so its
-            // save of a run binding one is refused here and dropped.
             writable(&run.profile).map_err(|button| Fault::Cartridge(button.into()))?;
         }
         self.state = match (work, finished) {
             (SaveWork::Nothing, _) => return Ok(()),
-            // Only a choice or a save splits across an unfinished end.
             (SaveWork::Inspected(_) | SaveWork::SettingsFollowed, false) => {
                 return Err(Fault::CartridgeReceipt);
             }
@@ -157,8 +129,6 @@ impl Cartridge {
         Ok(())
     }
 
-    /// The save `saved` finished, as the platform shows it with its payload written and the
-    /// slot's checks still the ones before: the new pair pending.
     fn payload_only(&self, mut saved: SaveFilesState) -> Result<SaveFilesState, Fault> {
         let slot = saved.active.ok_or(Fault::CartridgeReceipt)?;
         let before = &self.state.cartridge.slots[slot];
@@ -171,8 +141,6 @@ impl Cartridge {
     }
 }
 
-/// The frame of work of the screen that runs at `before`, as save memory's owner reads it
-/// ahead of the screen: file select's load, which inspects before it reads the slots.
 const fn ahead_of_screen(before: &State) -> Option<FrameOfWork> {
     if let State::Screens(screens) = before
         && let Screen::FileSelect(file) = &screens.screen
@@ -184,8 +152,6 @@ const fn ahead_of_screen(before: &State) -> Option<FrameOfWork> {
     }
 }
 
-/// Whether the screen that runs at `state` reports what its frame of work did to save memory
-/// only as the frame of work ends: file select's menu, which reports the file chosen.
 const fn reports_at_its_end(state: &State) -> bool {
     if let State::Screens(screens) = state
         && let Screen::FileSelect(file) = &screens.screen
@@ -196,7 +162,6 @@ const fn reports_at_its_end(state: &State) -> bool {
     }
 }
 
-/// The file file select is confirming at `screen`, if any.
 const fn confirming(screen: &Screen) -> Option<Slot> {
     if let Screen::FileSelect(file) = screen
         && let FileSelectStage::Menu(menu) = file.menu.stage
@@ -208,9 +173,6 @@ const fn confirming(screen: &Screen) -> Option<Slot> {
     }
 }
 
-/// The frame of work of the screen that ran from `before` to `after`, as save memory's owner
-/// reads it after the screen: file select's menu with the file chosen in it, if any, and the
-/// options menu with its settings after it.
 fn after_screen(before: &State, after: &State) -> Option<FrameOfWork> {
     let (State::Screens(before), State::Screens(after)) = (before, after) else {
         return None;
@@ -234,17 +196,11 @@ fn after_screen(before: &State, after: &State) -> Option<FrameOfWork> {
     }
 }
 
-/// Front-end replies that are independent of the cartridge.
 pub trait Platform {
-    /// The platform timing phase at an unfinished intro cut.
     fn intro_timing(&self) -> super::IntroTiming;
-    /// The audio sender's count seen by a room actor.
     fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting;
-    /// The suit selection and grapple activity a room actor's hurt colours read, as observed.
     fn hurt(&self) -> Option<samus_appearance::PulseObservations>;
-    /// The initial random word at title entry.
     fn settled_random(&self) -> RandomSequence;
-    /// Whether an intro track waits to load.
     fn track(&self) -> screens_intro::TrackReply;
 }
 
@@ -290,25 +246,15 @@ impl<P: Platform> Answers for LiveAnswers<'_, P> {
     }
 }
 
-/// One cut's independent non-save premises.
 pub struct CartridgeFrame<'a, P> {
-    /// Screen workload and audio upload progress.
     pub end: FrameInput,
-    /// Buttons examined by a frame still in progress.
     pub in_flight: Set<ControllerButton>,
-    /// Front-end rules.
     pub rules: &'a Rules,
-    /// Screen content.
     pub content: &'a Content,
-    /// Non-cartridge replies.
     pub platform: &'a P,
 }
 
 impl State {
-    /// Step the front end with the live battery as its save memory.
-    ///
-    /// # Errors
-    /// An unsupported screen or cartridge action commits neither owner.
     pub fn step_with_cartridge(
         &mut self,
         cartridge: &mut Cartridge,
@@ -330,7 +276,6 @@ impl State {
         let ran = if finished {
             after_screen(self, &next)
         } else if reports_at_its_end(self) {
-            // The frame of work that runs on, as it will end, from the buttons it began with.
             let mut ahead = self.clone();
             let ending = FrameInput {
                 work: types::FrameEnd::OneFinished(frame.in_flight),

@@ -1,5 +1,7 @@
 # From the elevator to the Landing Site
 
+Mechanisms: types::colour_effects, types::palette, types::whole_energy
+
 Vectors: [screens-departure.toml](../../scenarios/vectors/screens-departure.toml).
 
 ## Header
@@ -110,3 +112,25 @@ cut is refused [D-loader-waits], is a state a caller can set but a run never rea
   D-loader-opens].
 - the station in its dark opening → the entry door stays as the blackout left it [R-dark-243].
 - checked: oracle (R-setup-251, R-dark-243); constructed (D-flight-starts, D-loader-opens)
+
+## Source references
+
+- [src/outcome.rs](../../crates/clean/screens_departure/src/outcome.rs)
+  - `CinematicRandomDraws` (`RandomDraw`)
+  - `SceneTakesTheCut` (`CutTaken`)
+- [src/take.rs](../../crates/clean/screens_departure/src/take.rs)
+  - `CinematicRandomDraws` (module, `flight_frame`, `station_draw`)
+  - `EntryDoorForgotten` (module, `entry_door_kept`)
+  - `SceneTakesTheCut` (module, `flight_starts`, `flight_takes`, `loader_accepted`, `loader_cut`,
+    `next_cut_after`, `scene_cut`, `station_takes`, `take_cut`)
+- [clean/types/src/departure.rs](../../crates/clean/types/src/departure.rs)
+  - `EntryDoorForgotten` (`EntryDoor`)
+  - `SceneTakesTheCut` (`DepartureScene`, `DepartureState::dispatched`,
+    `FlightDestination::BackToCeres`)
+- [game/src/production/played/departure.rs](../../crates/game/src/production/played/departure.rs)
+  - `CinematicRandomDraws` (`Run::scene_cut`)
+  - `SceneTakesTheCut` (`Fault::Timing`, `Run::load`, `Run::scene_cut`, `hands_on`)
+- [verify/src/replay/departure/scoped.rs](../../crates/verify/src/replay/departure/scoped.rs)
+  - `CinematicRandomDraws`
+  - `EntryDoorForgotten`
+  - `SceneTakesTheCut`

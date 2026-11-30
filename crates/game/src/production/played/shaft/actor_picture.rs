@@ -1,5 +1,3 @@
-//! Carry C1's drawing clocks beside the actual B8 actor turns.
-
 use boss_ceres_ridley::{MountedVent, OverlayTurn, PuffFigure, VentFacing, VentPhase};
 use enemy_interactions::actor::{ActorClock, ActorDrawVisit, Participation, ShaftActor};
 use enemy_interactions::picture::{
@@ -8,17 +6,13 @@ use enemy_interactions::picture::{
 use serde::{Deserialize, Serialize};
 use types::{Pair, Px};
 
-/// A mounted actor's clock and its stable slot in the room.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct VentClock {
-    /// Slot assigned by the room population.
     pub slot: u16,
-    /// Participation and shake count for this slot.
     pub(super) clock: enemy_interactions::actor::ActorClock,
 }
 
 impl VentClock {
-    /// The clock state paired with this mount's slot.
     #[must_use]
     pub const fn state(&self) -> ActorClock {
         self.clock
@@ -99,12 +93,9 @@ impl ActorPictures {
     }
 }
 
-/// The overlay and mounted actor clocks, in placement order.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Clocks {
-    /// The overlay's participation and shake clock.
     pub(super) overlay: enemy_interactions::actor::ActorClock,
-    /// Mounted vent participation and shake clocks.
     pub vents: Vec<VentClock>,
 }
 
@@ -135,15 +126,12 @@ impl Clocks {
         })
     }
 
-    /// The overlay clock state.
     #[must_use]
     pub const fn overlay(&self) -> ActorClock {
         self.overlay
     }
 }
 
-// Every eligible B8 step consumes a distinct wait/hold or changes the phase.
-// Even a hidden vent that cannot hit leaves this receipt.
 pub(super) fn participation(before: VentPhase, after: VentPhase) -> Participation {
     if before == after {
         Participation::Skipped

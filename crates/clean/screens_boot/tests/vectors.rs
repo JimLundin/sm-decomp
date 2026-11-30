@@ -1,6 +1,3 @@
-//! Every vector of `screens-boot.toml` through the model: the State before, the frame end, and
-//! the State after (or the title's frame). A key the file's header doesn't give fails the read.
-
 #![cfg(test)]
 
 use screens_boot::{
@@ -27,7 +24,6 @@ enum Source {
 struct Vector {
     id: String,
     source: Source,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     #[serde(default)]

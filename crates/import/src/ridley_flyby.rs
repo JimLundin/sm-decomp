@@ -1,5 +1,3 @@
-//! Read the Ceres flyby's path and art from the player's ROM.
-
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use data::assets::art::Colour;
@@ -16,10 +14,6 @@ const WINGS: u16 = 0xad45;
 const PICTURES: usize = 112;
 const DESCRIPTOR_BYTES: usize = 9;
 
-/// Import the complete Ceres flyby path, palettes and tilemap updates.
-///
-/// # Errors
-/// Returns the table's fault if a source is unreadable or malformed.
 pub fn import(rom: Lorom<'_>) -> Result<Flyby, Refused> {
     let read = Reader::new(rom, "Ceres flyby path");
     let path = (0..PICTURES)

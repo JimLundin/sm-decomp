@@ -1,5 +1,3 @@
-//! Exact first-difference comparison over declared independent observations.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -17,8 +15,6 @@ impl Observation {
     }
 }
 
-/// A clean model's State as an observation writes it: a `u32` little-endian length, then the
-/// State's bytes. The recorded digests were taken over this frame.
 pub fn framed<T: serde::Serialize>(state: &T) -> Vec<u8> {
     let bytes = canonical::to_bytes(state);
     let length = u32::try_from(bytes.len()).unwrap_or(u32::MAX);

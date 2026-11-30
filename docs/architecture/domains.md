@@ -202,11 +202,10 @@ encoder writes the bytes at the slot it gives. What is left, in this order:
 
 ### E2: tile writing
 
-A write to a background layer is a `game::intent::TileWrite`: where it lands, in the layer's
-own terms, and the looks it writes there. Each cell's look is a `TilemapEntry` (picture,
-palette, priority, flips), the background's counterpart of a sprite's `SpriteAttributes`.
-`Overlay { row, cells }` is whole rows of the overlay, the screen-fixed layer the HUD and the
-message box show on.
+A `game::intent::TileWrite` gives the destination in the layer's own terms and the cells it
+writes. Each `data::assets::art::Cell` gives the tile, palette, priority and flips.
+`TileWrite::Overlay(OverlayRows)` carries the first row and the cells of whole rows of the
+screen-fixed layer that shows the HUD and message box.
 
 `exact::tilemap::TileQueue` is the encoder for the VRAM write queue. The overlay's rows are one
 upload read from the HUD's buffer. The order of the queue and what its capacity drops are

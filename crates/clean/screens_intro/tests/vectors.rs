@@ -1,10 +1,3 @@
-//! Every vector of `scenarios/vectors/screens-intro.toml`, run through the model as one frame,
-//! both by `step` and by `begin_frame` then `finish`, which must agree. A setup vector stops at
-//! the cut after the stage's step (`FrameAwaitingReply::interrupt`) and is saved as text, its
-//! state with the room's turn's `RoomTurnCheckpoint`; the vector that continues it restores the
-//! turn from that text and resumes it, once, and must reach the state one whole frame reaches.
-//! The file's header gives its format; a key the format doesn't name fails the read.
-
 #![cfg(test)]
 
 use core::fmt::Debug;
@@ -27,11 +20,8 @@ use types::intro::{
 };
 use types::{Colour, PALETTE_SLOTS, Pair, Palette};
 
-/// The vectors write colours in hex.
 const HEX: u32 = 16;
-/// No colour at all: the full colours a vector leaves out.
 const ALL_BLACK: Palette = Palette([Colour::BLACK; PALETTE_SLOTS]);
-/// The baby's x a vector leaves out.
 const BABY_X: u16 = 112;
 
 #[derive(Deserialize)]
@@ -49,7 +39,6 @@ struct Vector {
         reason = "read only to refuse a source the format doesn't name"
     )]
     source: Source,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     rules: Option<RulesPart>,
@@ -70,14 +59,12 @@ enum Source {
     Constructed,
 }
 
-/// A vector that stops at the cut after its stage's step.
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 enum Phase {
     Setup,
 }
 
-/// An output a vector expects absent.
 #[derive(Deserialize, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
 enum OutputField {
@@ -113,8 +100,6 @@ struct Part {
     count: Option<u16>,
 }
 
-/// A script's place, with the place of the picture it moves (the baby's y, the caret's x and
-/// y).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Placed {
@@ -197,7 +182,6 @@ struct Output {
     scene_selected: Option<Selected>,
 }
 
-/// The flashback request a vector expects.
 #[derive(Deserialize, Clone, Copy)]
 #[serde(rename_all = "lowercase")]
 enum Encounter {
@@ -205,7 +189,6 @@ enum Encounter {
     End,
 }
 
-/// The discovery request a vector expects.
 #[derive(Deserialize, Clone, Copy)]
 #[serde(rename_all = "lowercase")]
 enum DiscoveryAsked {
@@ -213,7 +196,6 @@ enum DiscoveryAsked {
     Finish,
 }
 
-/// The scene picture a vector expects selected.
 #[derive(Deserialize, Clone, Copy)]
 #[serde(rename_all = "lowercase")]
 enum Selected {
@@ -222,7 +204,6 @@ enum Selected {
     Examination,
 }
 
-/// The picture layout a vector expects.
 #[derive(Deserialize, Clone, Copy)]
 #[serde(rename_all = "lowercase")]
 enum Picture {
@@ -249,7 +230,6 @@ enum Gone {
     Caret,
 }
 
-/// A script of the scene, by the name the vectors give it.
 enum Named {
     Page(PageScript),
     Eyes(EyesScript),
@@ -353,7 +333,6 @@ fn colours(part: &Part) -> FadingColours {
     colours
 }
 
-/// The state a vector's `before` builds; a part it leaves out is absent or at its rest.
 fn build(part: &Part) -> IntroState {
     IntroState {
         stage: part.stage.expect("before names the stage"),
@@ -489,7 +468,6 @@ fn full(scene: &Scene) -> Palette {
     full
 }
 
-/// The scene's content a vector's inputs give; what they leave out is empty.
 fn content(scene: Option<&Scene>) -> IntroContent {
     let mut content = IntroContent {
         pages: EnumMap::default(),
@@ -536,7 +514,6 @@ fn content(scene: Option<&Scene>) -> IntroContent {
     content
 }
 
-/// The failures of one vector.
 struct Failures<'a> {
     id: &'a str,
     found: Vec<String>,
@@ -720,7 +697,6 @@ fn check_output(failures: &mut Failures, output: &Output, report: &Report) {
     check_flashback(failures, output, report);
 }
 
-/// The flashback's outputs: its requests, the picture layout, the lights and the text tiles.
 fn check_flashback(failures: &mut Failures, output: &Output, report: &Report) {
     let requests: Vec<FlashbackRequest> = report
         .events
@@ -815,7 +791,6 @@ fn selections(report: &Report) -> Vec<ScenePicture> {
         .collect()
 }
 
-/// The outputs a vector expects absent are not reported.
 fn check_absent(failures: &mut Failures, absent: &[OutputField], report: &Report) {
     for field in absent {
         let (name, there) = match field {
@@ -833,7 +808,6 @@ fn check_absent(failures: &mut Failures, absent: &[OutputField], report: &Report
     }
 }
 
-/// A music request as the vectors write it.
 fn asked(request: MusicRequest) -> String {
     match request {
         MusicRequest::Stop => "stop".to_owned(),
@@ -853,8 +827,6 @@ fn rules(vector: &Vector) -> Rules {
         })
 }
 
-/// The frame's inputs a vector gives; what it leaves out is no press, no track waiting and
-/// no cue.
 fn frame_inputs(inputs: Option<&Inputs>) -> FrameInputs {
     let given = |read: fn(&Inputs) -> Option<bool>| inputs.and_then(read).unwrap_or(false);
     FrameInputs {
@@ -877,7 +849,6 @@ fn frame_inputs(inputs: Option<&Inputs>) -> FrameInputs {
     }
 }
 
-/// What a caller saves at a cut: the intro's state and the room's turn it awaits.
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SavedCut {
@@ -885,7 +856,6 @@ struct SavedCut {
     turn: RoomTurnCheckpoint,
 }
 
-/// The cut saved as text, as a caller stores it.
 fn save(state: IntroState, turn: &RoomTurnAwaited) -> String {
     let saved = SavedCut {
         state,
@@ -894,14 +864,11 @@ fn save(state: IntroState, turn: &RoomTurnAwaited) -> String {
     toml::to_string(&saved).expect("the cut saves")
 }
 
-/// The cut read back from its saved text: the state and the turn restored from it.
 fn load(saved: &str) -> (IntroState, RoomTurnAwaited) {
     let saved: SavedCut = toml::from_str(saved).expect("the saved cut reads");
     (saved.state, RoomTurnAwaited::restore(saved.turn))
 }
 
-/// A setup vector's saved cut: the saved state and room's turn, the content, rules and
-/// replies it continues with, and the state one whole frame reaches.
 struct Checkpoint {
     saved: String,
     scene: IntroContent,
@@ -910,7 +877,6 @@ struct Checkpoint {
     whole: IntroState,
 }
 
-/// A vector's checks of the state and report it reached.
 fn check_vector(failures: &mut Failures, vector: &Vector, state: &IntroState, report: &Report) {
     check_after(failures, &vector.after, state);
     check_gone(failures, vector.gone.as_deref().unwrap_or_default(), state);
@@ -924,8 +890,6 @@ fn check_vector(failures: &mut Failures, vector: &Vector, state: &IntroState, re
     );
 }
 
-/// One vector run as one frame: its failures. A setup vector leaves its checkpoint, which
-/// the vector continuing it takes.
 fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<String> {
     let mut failures = Failures {
         id: &vector.id,

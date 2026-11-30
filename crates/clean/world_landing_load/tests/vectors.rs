@@ -1,5 +1,3 @@
-//! Runs every vector of `scenarios/vectors/world-landing-load.toml` through the model.
-
 #![cfg(test)]
 
 use enum_map::{EnumMap, enum_map};
@@ -150,8 +148,6 @@ struct After {
     result: Option<String>,
 }
 
-/// What lies around the load and the load leaves to its caller: the scheduler's, health's and
-/// the flight's quantities, and the caller's side of each reply.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Surroundings {
     room: String,
@@ -170,7 +166,6 @@ struct Surroundings {
     hud_uploads_carried_out: u32,
 }
 
-/// The run of one vector: the model's state, what it was before, and the caller's side.
 struct Run {
     state: LandingLoadState,
     first_before: PreparedMap,
@@ -359,7 +354,6 @@ fn colour([red, green, blue]: [u16; 3]) -> Colour {
 }
 
 impl Run {
-    /// The base state, with the vector's overrides of it.
     fn from_base(before: &Before) -> Self {
         let display = settings(&before.display.clone().unwrap_or_else(base_display));
         let state = LandingLoadState {
@@ -426,7 +420,6 @@ impl Run {
         }
     }
 
-    /// A work opening, and the caller's side of the reply.
     fn opening(&mut self) {
         match open(
             &mut self.state,
@@ -539,7 +532,6 @@ fn check<T: PartialEq + std::fmt::Debug>(id: &str, field: &str, expected: Option
     }
 }
 
-/// The selection, the explored map, the phase and the uploads.
 fn check_load(id: &str, after: &After, run: &Run) {
     let state = &run.state;
     check(
@@ -570,7 +562,6 @@ fn check_load(id: &str, after: &After, run: &Run) {
     check(id, "refused", after.refused, run.around.refused);
 }
 
-/// The display settings, the colours and the prepared maps.
 fn check_view(id: &str, after: &After, run: &Run) {
     let state = &run.state;
     check(
@@ -613,8 +604,6 @@ fn check_view(id: &str, after: &After, run: &Run) {
     );
 }
 
-/// What lies around the load: left as the flight left it, or as the caller's side of a reply
-/// made it.
 fn check_surroundings(id: &str, after: &After, before: &Surroundings, run: &Run) {
     let around = &run.around;
     check(id, "room", after.room.clone(), around.room.clone());
@@ -640,9 +629,6 @@ fn check_surroundings(id: &str, after: &After, before: &Surroundings, run: &Run)
     check_random_draws(id, after.random, before.random, around.random_draws);
 }
 
-/// The vectors' `random` is the shared sequence's number after the load. The spec says the load
-/// draws once, but not the sequence's arithmetic, so the test checks the draws: none where the
-/// number is unchanged, one where it moved. The value itself is a gap (see the report).
 fn check_random_draws(id: &str, expected: Option<u16>, before: u16, draws: u32) {
     if let Some(expected) = expected {
         let expected_draws = u32::from(expected != before);

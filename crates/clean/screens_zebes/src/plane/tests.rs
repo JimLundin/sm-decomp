@@ -1,6 +1,5 @@
 use super::{QUARTER_SINE, UNIT};
 
-/// Each entry is 256 sin(2π k / 256) rounded toward zero.
 #[test]
 fn the_quarter_table_is_the_sine_rounded_toward_zero() {
     for (step, entry) in (0_u32..).zip(QUARTER_SINE) {

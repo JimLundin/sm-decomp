@@ -5,7 +5,6 @@ use data::assets::world::doorways::{DOORWAYS as REGISTERED_DOORWAYS, name as doo
 use data::assets::world::rooms::{ROOMS, name};
 use data::assets::world::{BossKind, Event, Set};
 
-/// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
 fn rom() -> Option<Rom> {
     let path = std::env::var_os("SM_ROM").map_or_else(
         || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
@@ -131,7 +130,6 @@ fn every_loaded_doorway_preserves_its_arrival_content() {
             Heading::Down => 2,
             Heading::Up => 3,
         };
-        // Only the passage's fields are compared, and never printed from the cartridge.
         assert!(direction == header[3] % 4, "{id:?}: way");
         assert!(held.view.x.0 == header[6], "{id:?}: view.x");
         assert!(held.view.y.0 == header[7], "{id:?}: view.y");
@@ -143,8 +141,6 @@ fn every_loaded_doorway_preserves_its_arrival_content() {
     }
 }
 
-/// The rooms the engine loads or will: slice 0's and Ceres's, whose doors lead only to
-/// registered rooms.
 const LOADED: [RoomId; 7] = [
     MORPH_BALL_ROOM,
     CERES_ELEVATOR_ROOM,
@@ -256,8 +252,6 @@ fn each_room_holds_what_the_decoder_reads() {
                 (world::Door::To(through), room::Door::ToRoom(at)) => {
                     let into = world.leads_to(ours).unwrap();
                     assert_eq!(key(into), Some(at));
-                    // The registry names a doorway by the rooms it joins, so a doorway given
-                    // another door's place reads as the wrong pair.
                     assert_eq!(
                         doorway_name(through),
                         Some(format!("{} to {}", name(id).unwrap(), name(into).unwrap()).as_str())
@@ -283,8 +277,6 @@ fn each_room_holds_what_the_decoder_reads() {
             assert_eq!(held.scroll_lists, state.scroll_lists);
         }
         if room.place.area == data::room::Area::Ceres {
-            // Ceres's rooms change for the escape once Ridley is defeated, their first
-            // condition, and draw from the escape's tilesets then.
             let escape = |version: &Version| {
                 tileset_name(version.tileset).is_some_and(|name| name.ends_with(", escape"))
             };

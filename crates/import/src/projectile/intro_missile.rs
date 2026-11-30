@@ -1,5 +1,3 @@
-//! Read the ordinary missile clips and the one-sided exhaust used in the intro.
-
 use super::{Pools, SHOTS, TRAIL_CODE};
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
@@ -16,10 +14,6 @@ const EXHAUST: u16 = 0xb5a1;
 const EMPTY_EXHAUST: u16 = 0xb4c9;
 const EXHAUST_FRAME_LIMIT: usize = 32;
 
-/// Import the cinematic missile's art, animation holds and damage.
-///
-/// # Errors
-/// Invalid sprite, clip, damage or exhaust records.
 pub fn import_intro_missile(rom: Lorom<'_>) -> Result<IntroMissile, Refused> {
     let read = Reader::new(rom, "intro missile damage");
     let damage = Damage::try_from(read.word(Place::new(SHOTS, MISSILE_DESCRIPTOR))?)

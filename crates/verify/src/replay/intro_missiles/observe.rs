@@ -1,5 +1,3 @@
-//! Projections for the scoped weapon State and deliveries.
-
 use super::data_failure;
 use crate::replay::weapons::word;
 use crate::replay::{compare::Observation, result::Outcome};
@@ -59,7 +57,6 @@ pub(super) fn weapon_state(
     fields
 }
 
-/// Her shots' spacing, slots and exhaust, which no supply decides.
 pub(super) fn shots(weapons: &w1::State) -> [Observation; 3] {
     use w1::ShotState::{Flying, Free, Impact};
     let w1::State {
@@ -237,8 +234,6 @@ pub(super) fn expected_events(
             if hit {
                 impact.push(id);
             }
-            // Each flight update advances the trail countdown, including a shot that
-            // becomes an impact after flight. A held slot produces no candidate or puff.
             let flew = hit
                 || (after(0x0c18)? == 0x8100
                     && (before(0x0c18)? != 0x8100 || before(0x0c90)? != after(0x0c90)?));

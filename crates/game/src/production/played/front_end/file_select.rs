@@ -1,13 +1,8 @@
-//! File select (screens-file-select), from the frame end after the title hands on to it until
-//! the options menu begins.
-
 use super::{Fault, FileSelect, Screen, Sound, Stepped};
 use screens_file_select::{Beginning, FrameOfWork, FrameReport, Rules, SaveMemory, Unsupported};
 use types::file_select::FileSelectState;
 use types::title::TitleState;
 
-/// A frame end as the title runs: file select's first where the title has handed on to it,
-/// none where the title plays it. The title's last finished frame ended its frame of work.
 pub(super) fn begin_after_title(
     title: TitleState,
     work: types::FrameEnd,
@@ -20,7 +15,6 @@ pub(super) fn begin_after_title(
     }
 }
 
-/// One frame end of file select, its slots asked of save memory's owner.
 pub(super) fn step(
     file_select: FileSelect,
     work: types::FrameEnd,
@@ -33,12 +27,6 @@ pub(super) fn step(
     Ok(stepped(menu, &reports, file_select.frame))
 }
 
-/// The screen after a frame end of file select, which left `menu` and reported `reports`, one
-/// for each finished frame, oldest first, after a frame of work that `before` went on or ended.
-///
-/// A finished frame begins a new frame of work, and draws, where the frame of work before it
-/// ended: the one of the frame end's earlier finished frame, or for its first, the last of an
-/// earlier frame end. A frame end with no frame finished leaves that as it was.
 fn stepped(menu: FileSelectState, reports: &[FrameReport], before: FrameOfWork) -> Stepped {
     let mut frame = before;
     let mut finished: u16 = 0;

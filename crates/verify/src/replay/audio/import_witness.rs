@@ -10,7 +10,6 @@ use import::reader::{Refused, Why};
 use import::rom::Rom;
 use std::path::PathBuf;
 
-/// Dense timbre order, then each instrument's selected sample's geometry and stream identity.
 fn resource_receipt(bank: &ResidentAudio) -> Sha256 {
     let mut bytes = Vec::new();
     for instrument in &bank.instruments {
@@ -79,8 +78,6 @@ fn opening_ceres_rom_content_matches_resident_observations() {
         );
     }
 
-    // Independently observed in the locked room-entry seed, with dense timbres assigned in
-    // the native graph's order. Includes the identity of every addressed sample stream.
     assert_eq!(imported.instruments.len(), packet.instruments);
     assert_eq!(imported.samples.len(), packet.samples);
     assert_eq!(

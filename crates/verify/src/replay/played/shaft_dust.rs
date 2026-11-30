@@ -1,5 +1,3 @@
-//! Scoped observations of the carried wall-jump puff and its placement in both OAM buffers.
-
 use core::ops::Range;
 use data::spritemap::SpriteAttributes;
 use enum_map::Enum;
@@ -106,7 +104,6 @@ fn picture(field: &str, bytes: &[u8], looks: &[SpriteAttributes; 4]) -> Option<O
     let mut pieces = Vec::new();
     for (slot, &entry) in low.as_chunks::<4>().0.iter().enumerate() {
         let [_, y, tile, attributes] = entry;
-        // Finalising moves unused entries below the screen while retaining their look.
         if y != HIDDEN_Y && words.contains(&u16::from_le_bytes([tile, attributes])) {
             pieces.push(u8::try_from(slot).ok()?);
             pieces.extend(entry);
@@ -133,8 +130,6 @@ pub(super) fn observations(
             .following_vent(frame.place)
             .filter(|_| run.picture_scope != PictureScope::ShaftActors)
         {
-            // The dust and aggregate witnesses check the shifted vent entry. The shaft
-            // actor witness compares its own mounted spans during locked work.
             let video = &run.state.room_video.video;
             let prepared = frame.current.wram.get(PREPARED_OAM).unwrap_or_default();
             native.push(following_vent(slot, prepared, &frame.current.oam)?);

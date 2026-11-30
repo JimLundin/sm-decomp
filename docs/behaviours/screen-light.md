@@ -1,5 +1,7 @@
 # The screen's light and the one rule that fades it
 
+Mechanisms: types::bounded, types::light
+
 How bright the picture is at a frame end, whether it shows at all, and the one rule by which
 every screen fades it toward full or toward black. Ten screens fade the light; each runs this
 rule with its own row of the fade table below. This spec has no vector file of its own: each arm
@@ -169,3 +171,10 @@ end, the rule runs once for each, the second starting from the first's light and
 the one the screen's stage names after the first [screens-file-select C-two-brighten,
 screens-file-select C-two-dark-second, screens-options C-two-dissolve-through-dark,
 screens-options C-two-leave-to-dark].
+
+## Source references
+
+- [clean/types/src/light.rs](../../crates/clean/types/src/light.rs)
+  - `LightFades` (`BELOW_ZERO`, `FadeCount::LEFT_BELOW_ZERO`, `FadeRow`, module, `fade`)
+- [clean/types/src/light/tests.rs](../../crates/clean/types/src/light/tests.rs)
+  - `LightFades`

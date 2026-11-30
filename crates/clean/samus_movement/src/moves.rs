@@ -1,9 +1,3 @@
-//! `MovesAsShePosed`: a frame's moves, as the pose she starts it in says: her horizontal move
-//! and the slope checks after it, the near-wall test, then the ground pull or her vertical
-//! move; facing the screen, the elevator's descent or nothing. Under a hit's push, the push's
-//! moves (`PushMoves`); in the leap, a straight jump's backward (`BackwardLeap`); the frame after
-//! a push, its drop (`AfterThePush`).
-
 use crate::collide::{Moved, Probe, Stop, vertical_heading};
 use crate::getaway::{Getaway, displacement};
 use crate::knockback::Push;
@@ -20,22 +14,12 @@ use types::{
     World, ZERO, px,
 };
 
-/// What her moves leave for the rest of the frame: what they met, the floor response a stop
-/// within them made, the near-wall test's outcome, how far each move got, whether she ran with
-/// run held, and Samus as they leave her, before what they met acts.
 pub struct MovesMade {
-    /// `WhatHerMovesMet`: what her moves met, which can choose her next pose.
     pub met: Option<Met>,
-    /// `AcceptedFloorResponse`: the response a floor made within her vertical move.
     pub floor_stop: Option<FloorResponse>,
-    /// `WallJump`: the near-wall test's outcome.
     pub wall_test: WallTest,
-    /// `TravelledDistances`: each ordinary move's signed travel, 0 where she made none.
     pub travelled: DirectionalTravels,
-    /// `Dashing`: her moves were a run with run held, which starts her dashing.
     pub ran: bool,
-    /// Samus as her moves leave her, before what they met acts on her vertical motion: the
-    /// §1.4 outputs and her position after her moves are read from her here.
     pub left: Samus,
 }
 
@@ -53,8 +37,6 @@ impl MovesMade {
 }
 
 impl Samus {
-    /// `GetawayTravels`: the recoil speed moves her sideways first. A sideways stop releases
-    /// her without a downward move; a floor limits travel but never triggers a landing.
     pub(crate) fn getaway_moves<W: World>(
         &mut self,
         side: Side,
@@ -93,11 +75,6 @@ impl Samus {
         Ok(made)
     }
 
-    /// `MovesAsShePosed`: the frame's moves, as `motion` decides them. At the frame's start a
-    /// rise ends where it does (`RisingAndFalling`). Facing the screen she makes
-    /// no move of her own, but a moving elevator carries her down (`RidingTheElevator`).
-    /// `WhatHerMovesMet`: a wall stop while running wins over walking off a ledge, once that
-    /// walk off has acted on her vertical motion.
     pub(crate) fn make_moves<W: World>(
         &mut self,
         situation: &Situation,
@@ -122,13 +99,7 @@ impl Samus {
         Ok(made)
     }
 
-    /// §12: how she moves this frame, decided once: her situation's own moves, but in
-    /// `Recoiling` or the ball with a push under way, the push's (`PushMoves`).
     fn motion(&self, s: &Situation) -> Moves {
-        // `PushMoves`: the push moves her only in the poses that take it as they started the
-        // frame: `Recoiling`, the pose a push throws her into, and the ball, which keeps its pose
-        // under a push (`PushStarts`). In any other pose, the leap included, she moves as it says
-        // (`PushEnds`, `BackwardLeap`).
         let takes_the_push = s.doing == Doing::Recoiling || s.footing == Footing::Ball;
         match self.knockback.push {
             Some(push) if takes_the_push => Moves::Pushed(push),
@@ -136,9 +107,6 @@ impl Samus {
         }
     }
 
-    /// The side her horizontal move goes to: the push's side (`PushMoves`), backward in the leap
-    /// (`BackwardLeap`), and otherwise the way her speed points, her facing's at 0
-    /// (`SpeedBuildsAndBrakes`).
     fn moving_to(&self, moves: Moves) -> Side {
         match moves {
             Moves::Pushed(_) => self.knockback.side,
@@ -152,11 +120,6 @@ impl Samus {
         }
     }
 
-    /// `SpeedBuildsAndBrakes`, `Dash`, `Dashing`, `WallJump`, `Jumping`: her moves as `moves`
-    /// says: her dash, then her speed, then her horizontal move; her moves as standing, against
-    /// the wall or as any turn end her dashing; the near-wall test; space jump's jump again;
-    /// then, unless she kicked off a wall or is taking off, her vertical move. Returns whether a
-    /// wall stopped her horizontal move.
     fn move_as_posed<W: World>(
         &mut self,
         s: &Situation,
@@ -193,10 +156,6 @@ impl Samus {
         Ok(walled)
     }
 
-    /// Her vertical move as `moves` says: the push's (`PushMoves`), which meets nothing that
-    /// chooses her pose; the drop the frame after a push (`AfterThePush`); else the move of her
-    /// footing, the leap's from the moonfall where it starts with no vertical motion
-    /// (`BackwardLeap`). Returns what it met and the response a floor's stop made.
     fn vertical_move<W: World>(
         &mut self,
         footing: Footing,
@@ -225,11 +184,6 @@ impl Samus {
         }
     }
 
-    /// `PushMoves`: as `push` throws her. Thrown up, she moves up by her vertical speed, which
-    /// the pull then slows, a rise still; driven down, she moves down by the ground pull, her
-    /// horizontal move's speed and dash (`amount`) and 1 px, keeping her vertical speed, and a
-    /// floor that stops it leaves her no vertical motion and horizontal speed 0, following the
-    /// pad: the push goes on.
     fn thrown_clear<W: World>(
         &mut self,
         push: Push,
@@ -253,10 +207,6 @@ impl Samus {
         Ok(())
     }
 
-    /// `AfterThePush`: with no horizontal move, her speed now points her facing's way; she moves
-    /// down by the ground pull, using the saved getaway speed once in place of her current
-    /// speed and dash. Returns what it met: a floor, which lands her as from a straight jump,
-    /// or none, and she falls.
     fn drop_after_the_push<W: World>(
         &mut self,
         amount: Fixed,
@@ -273,8 +223,6 @@ impl Samus {
         })
     }
 
-    /// `FollowingTheGround`, `SlopesCarry`: the ground pull, her speed and dash (`amount`) plus
-    /// 1 px, or 1 px seated on a slope.
     fn pull(&self, amount: Fixed, t: &Tick<impl World>) -> Fixed {
         if self.seat == Seat::Seated {
             t.rules.ground_pull
@@ -283,8 +231,6 @@ impl Samus {
         }
     }
 
-    /// A vertical move by the signed `by`, which she takes and whose travel is recorded
-    /// (`TravelledDistances`). Returns whether something stopped it.
     fn vertical_step<W: World>(
         &mut self,
         by: Fixed,
@@ -297,11 +243,6 @@ impl Samus {
         Ok(moved.stop.is_some())
     }
 
-    /// `SpeedBuildsAndBrakes`, `WallsAndCeilings`, `SlopesCarry`: her horizontal move, by her
-    /// speed and dash together (`amount`) or her dash alone, to the side `to`. A wall that stops
-    /// it halts her and ends her dashing; a move by her dash that halts after it halts her, and
-    /// as the ball ends her dashing too. Then the slope checks run. Returns whether a wall
-    /// stopped it.
     fn walk<W: World>(
         &mut self,
         stride: Stride,
@@ -333,8 +274,6 @@ impl Samus {
         Ok(stopped)
     }
 
-    /// `SlopesCarry`: after a horizontal move, the floor check, then the ceiling check from
-    /// where the floor check left her; each that moves her seats her.
     fn slope_checks<W: World>(&mut self, t: &Tick<W>) -> Asked<(), W> {
         for edge in [Heading::Down, Heading::Up] {
             if let Some(by) = t.slope_check(self.bounds(t.frame), edge)? {
@@ -345,10 +284,6 @@ impl Samus {
         Ok(())
     }
 
-    /// `WallJump`: the near-wall test, in a spin carried on (her pose at the frame's start)
-    /// holding a side: a test move of the wall reach away from the side held, which doesn't move
-    /// her but writes as a stop would. A wall near her readies the jump until the spin has
-    /// turned far, and then, with jump pressed, she kicks off.
     fn near_wall<W: World>(&mut self, t: &mut Tick<W>) -> Asked<WallTest, W> {
         let (pad, frame) = (t.frame.pad, t.frame);
         if !self.choices.carried_on(self.pose) || !pad.any(SIDES) {
@@ -373,11 +308,6 @@ impl Samus {
         })
     }
 
-    /// `FollowingTheGround`, `RisingAndFalling`, `SlopesCarry`: her vertical move, as its
-    /// course says: on the ground the pull, her speed and dash before any wall stopped them
-    /// (`amount`) plus 1 px, or 1 px seated on a slope; else by her vertical speed, which the
-    /// pull then grows. While her body changes shape, the ground pull that finds no floor
-    /// leaves her where she is. Returns what it met and the response a floor's stop made.
     fn move_vertically<W: World>(
         &mut self,
         footing: Footing,
@@ -385,9 +315,6 @@ impl Samus {
         travelled: &mut DirectionalTravels,
         t: &mut Tick<W>,
     ) -> Asked<(Option<Met>, Option<FloorResponse>), W> {
-        // `GetawayTravels`: on the first ordinary cut after release, upright Falling
-        // with cleared vertical motion makes no downward move. Without the handoff,
-        // the same state uses `FollowingTheGround` as usual.
         if self.getaway_release_speed.is_some()
             && self.pose.body == types::Body::Upright
             && self.pose.action == Action::Falling
@@ -421,8 +348,6 @@ impl Samus {
         ))
     }
 
-    /// `RidingTheElevator`: facing the screen on a moving elevator, she moves down by its
-    /// descent, which blocks stop as any downward move.
     fn ride_down<W: World>(&mut self, made: &mut MovesMade, t: &mut Tick<W>) -> Asked<(), W> {
         let descent = t.rules.elevator_descent;
         let moved = self.move_up_or_down(descent, t)?;
@@ -431,8 +356,6 @@ impl Samus {
         Ok(())
     }
 
-    /// `SlopesCarry`: a vertical move by the signed `by`. One of more than 0 that blocks
-    /// decide, not a solid enemy, ends her seat on a slope.
     fn move_up_or_down<W: World>(&mut self, by: Fixed, t: &mut Tick<W>) -> Asked<Moved, W> {
         let from = self.bounds(t.frame);
         let moved = t.up_or_down(from, by, Probe::Move)?;

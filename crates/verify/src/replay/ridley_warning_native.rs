@@ -1,5 +1,3 @@
-//! Native warning fields at the authenticated room entry and its successors.
-
 use super::{data_failure, result::Outcome};
 use oracle_record::FrameRecord;
 
@@ -52,7 +50,6 @@ pub(super) struct Cut {
 }
 
 pub(super) fn is_warning_room(seed: &FrameRecord) -> bool {
-    // A seed in an earlier room cannot admit untouched foreground cells from this room.
     word(&seed.wram, ROUTINE).is_ok_and(|routine| matches!(routine, WARNING | ESCAPE))
 }
 
@@ -244,7 +241,6 @@ fn warning_native_admits_both_room_origins() {
     }
 }
 
-// The room's prepared sprite buffer spans the low OAM entries and the high bits.
 pub(super) const SHADOW_OAM: std::ops::Range<usize> = 0x0370..0x0590;
 
 pub(super) fn contains_sprite_draw(

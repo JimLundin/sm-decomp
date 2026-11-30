@@ -1,5 +1,3 @@
-//! Camera exposures of the room's front layer.
-
 use super::passage::Room;
 use crate::exact::tilemap::{commit_exposures, expose};
 use crate::intent::{BlockLine, BlockLook, LayerExposure, LevelLayer};
@@ -35,7 +33,6 @@ impl super::State {
             } else if view.x == before.x + step.x && view.y == before.y + step.y {
                 self.prepare_bg1(content, view);
             }
-            // The slide's raster interrupts request the upload independently of the main loop.
             commit_exposures(&mut self.room_video.video);
         }
         self.camera = super::camera::passed(self.camera, view, seen);
@@ -48,8 +45,6 @@ impl super::State {
         view: Position,
         step: Position,
     ) {
-        // The incoming room starts a screen away. Keep the outgoing background's place on
-        // the ring while the camera is re-anchored to the incoming room.
         let starting = Pair {
             x: view.x - step.x,
             y: view.y - step.y,
@@ -138,7 +133,6 @@ impl super::State {
     }
 
     fn tiled_shaft_exit(&self, content: &super::Content) -> bool {
-        // The destination's tiled scroll starts before the room view's fetch completes.
         matches!(
             self.passage.doors,
             Doors::Passing(Passage {

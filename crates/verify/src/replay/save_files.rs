@@ -1,5 +1,3 @@
-//! The battery witness's ordered cuts and independent live-save inputs.
-
 mod schedule;
 
 use schedule::Request;
@@ -155,7 +153,6 @@ impl Inputs {
         run.progress = capture.progress.clone();
         run.maps = capture.maps.clone();
         let save = if arrival {
-            // The fresh profile has no gameplay updates before the flight. Options can change it.
             run.profile.settings = capture.profile.settings;
             SaveCut::CeresArrival
         } else {

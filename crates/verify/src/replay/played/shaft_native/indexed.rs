@@ -1,5 +1,3 @@
-//! Carry the return hall into the locked shaft and compare the selected C1 picture.
-
 use super::word;
 use crate::replay::played::room_video::{Lane, Picture};
 use crate::replay::{

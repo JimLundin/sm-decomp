@@ -172,8 +172,6 @@ pub fn normal(path: &Path) -> Option<PathBuf> {
 
 type Findings = Vec<(&'static str, String)>;
 
-/// The keys a clean crate's manifest may hold, by table. Cargo reads keys the structs above skip,
-/// such as a target's `crate-type`, so every other key is refused.
 const TOP_KEYS: &[&str] = &[
     "package",
     "lints",
@@ -222,7 +220,6 @@ const SCOPE_KEYS: &[&str] = &[
 ];
 const LINTS_KEYS: &[&str] = &["workspace"];
 
-/// Every key outside `TOP_KEYS` and the allow-list of its table, and every `crate-type`.
 fn keys(manifest: &toml::Table, out: &mut Findings) {
     let mut unknown = |table: &toml::Table, allowed: &[&str], at: &str| {
         for key in table.keys() {

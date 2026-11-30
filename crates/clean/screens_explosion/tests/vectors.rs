@@ -1,5 +1,3 @@
-//! Runs every vector of the screens-explosion vector file through the model.
-
 #![cfg(test)]
 
 use core::fmt::Debug;
@@ -25,7 +23,6 @@ use types::explosion::{
 };
 use types::sprite_budget::{Draw, Pieces};
 
-/// Subpixels in a pixel, for reading the file's fractional pixels.
 const SUBPIXELS_PER_PIXEL: f64 = 65_536.0;
 
 #[derive(Deserialize)]
@@ -39,7 +36,6 @@ struct VectorFile {
 struct Vector {
     id: String,
     source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     music_busy: Option<bool>,
@@ -71,10 +67,8 @@ struct SceneRow {
     colours: Option<BTreeMap<String, String>>,
 }
 
-/// A draw row: drawing, origin column, origin row, colours.
 type DrawRow = (String, i32, i32, String);
 
-/// A piece's place as a pieces row gives it: its column and row, or the word `hidden`.
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(untagged)]
 enum PlaceRow {
@@ -82,7 +76,6 @@ enum PlaceRow {
     Word(String),
 }
 
-/// A burst row: identity, animation update number, x, y, displayed sample number.
 type BurstRow = (String, i16, f64, f64, u8);
 
 #[derive(Deserialize)]
@@ -134,14 +127,11 @@ impl Vector {
 }
 
 impl Vector {
-    /// The music's reply given with the cut; unstated, the music is busy.
     fn music(&self) -> MusicBusy {
         MusicBusy(self.music_busy.unwrap_or(true))
     }
 }
 
-/// The colour effect reference world-palette-effects' content holds a named effect by. The
-/// fixture names effects by word; each word stands for one reference.
 fn effect_ref(name: &str) -> ColourEffectRef {
     match name {
         "NavigationLight" => ColourEffectRef(0),
@@ -190,8 +180,6 @@ fn piece((column, row): (i16, i8)) -> PieceOffset {
     }
 }
 
-/// A track of `pictures` drawings of `frames` frames each, then `blank` frames of nothing if
-/// any, played `passes` times. Drawings are named by their animation position, from 1.
 fn track(pictures: u8, frames: u8, blank: Option<u8>, passes: u8) -> BurstTrack {
     let drawings = (1..=pictures).map(|position| TrackSample {
         frames: nonzero(frames),
@@ -208,8 +196,6 @@ fn track(pictures: u8, frames: u8, blank: Option<u8>, passes: u8) -> BurstTrack 
     }
 }
 
-/// The shipped scene, as the spec describes it, with the vector's overrides, pieces and
-/// colours.
 fn scene_for(row: Option<&SceneRow>) -> ExplosionScene {
     let mut scene = shipped_scene(row);
     for (name, pieces) in row.and_then(|r| r.pieces.as_ref()).into_iter().flatten() {
@@ -221,7 +207,6 @@ fn scene_for(row: Option<&SceneRow>) -> ExplosionScene {
     scene
 }
 
-/// The sky drawing a vector names.
 fn sky_drawing<'scene>(scene: &'scene mut ExplosionScene, name: &str) -> &'scene mut SpriteDrawing {
     let sky = &mut scene.sky;
     match name {
@@ -233,7 +218,6 @@ fn sky_drawing<'scene>(scene: &'scene mut ExplosionScene, name: &str) -> &'scene
     }
 }
 
-/// The colours a vector names: the sky's or a burst group's.
 fn named_colours<'scene>(
     scene: &'scene mut ExplosionScene,
     name: &str,
@@ -244,7 +228,6 @@ fn named_colours<'scene>(
     &mut scene.tracks[group_of(name)].palette
 }
 
-/// The shipped scene, as the spec describes it, with the vector's named overrides.
 fn shipped_scene(row: Option<&SceneRow>) -> ExplosionScene {
     let pick = |chosen: Option<&String>, shipped: &str| {
         chosen.map_or_else(|| shipped.to_owned(), Clone::clone)
@@ -426,8 +409,6 @@ fn burst_of(row: &BurstRow) -> Burst {
     }
 }
 
-/// The State a vector starts from: the one `BeginStationExplosion` gives, or its before
-/// table's.
 fn start_of(vector: &Vector) -> ExplosionState {
     if vector.begin == Some(true) {
         return ExplosionState::begun();
@@ -461,7 +442,6 @@ fn state_of(snapshot: &Snapshot) -> ExplosionState {
     state
 }
 
-/// A burst as a vector row reads it: identity, update number, place, displayed sample number.
 type BurstReading = (BurstId, i16, ScreenPoint, usize);
 
 fn sample_number(frame: BurstFrame) -> usize {
@@ -478,7 +458,6 @@ fn backdrop_number(frame: BackdropFrame) -> u8 {
     }
 }
 
-/// The sky and bursts of `state` as the vector rows read them.
 fn picture_readings(
     state: &ExplosionState,
     scene: &ExplosionScene,
@@ -509,8 +488,6 @@ fn subject_name(subject: DrawSubject) -> String {
     }
 }
 
-/// The drawing a draw of this subject shows: the sky's own, or the burst's shown sample,
-/// which the fixture names by its animation position.
 fn subject_drawing(
     subject: DrawSubject,
     state: &ExplosionState,
@@ -551,9 +528,6 @@ fn place_row(place: PiecePlace) -> PlaceRow {
     }
 }
 
-/// Checks the draws of the picture the State describes, and their pieces, against the after
-/// table, and that each draw shows its subject's drawing and hands the sprite budget its whole
-/// count of pieces, capped.
 fn check_draws(
     gaps: &mut Vec<String>,
     vector: &Vector,
@@ -621,7 +595,6 @@ fn map_region(name: &str) -> MapRegion {
     }
 }
 
-/// The events an output table lists, in the order the scene asks them.
 fn expected_events(output: &Output) -> Vec<SceneEvent> {
     let setup = output
         .setup
@@ -681,8 +654,6 @@ fn expected_events(output: &Output) -> Vec<SceneEvent> {
         .collect()
 }
 
-/// The picture the output table says the cut publishes: the draws the State describes, or
-/// none.
 fn expected_picture(vector: &Vector, state_draws: Vec<SceneDraw>) -> PublishedPicture {
     match vector.output.picture.as_deref() {
         Some("draws") => PublishedPicture::Draws(state_draws),
@@ -691,7 +662,6 @@ fn expected_picture(vector: &Vector, state_draws: Vec<SceneDraw>) -> PublishedPi
     }
 }
 
-/// Notes a mismatch of one field.
 fn check<T: PartialEq + Debug>(
     gaps: &mut Vec<String>,
     id: &str,
@@ -706,7 +676,6 @@ fn check<T: PartialEq + Debug>(
     }
 }
 
-/// Checks the before table's derived columns (sky picture, displayed samples) against the model.
 fn check_before(
     gaps: &mut Vec<String>,
     vector: &Vector,
@@ -728,7 +697,6 @@ fn check_before(
     }
 }
 
-/// Checks every field the after table states.
 fn check_after(
     gaps: &mut Vec<String>,
     vector: &Vector,

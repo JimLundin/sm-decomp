@@ -1,5 +1,3 @@
-//! Native D1 passage timing and palette publication, from a pending touch.
-
 use super::{Sources, camera, colours, frame, movement, seed, word};
 use crate::replay::result::Outcome;
 use crate::source;
@@ -192,8 +190,6 @@ fn compare(
     )
 }
 
-/// The door the pending touch goes through: its doorway, the door as the model takes it from
-/// the touch, and the doorway's arrival.
 struct Through {
     doorway: data::id::DoorwayId,
     held: world_doors::Door,
@@ -232,7 +228,6 @@ fn origin(
     Ok((door, scene))
 }
 
-/// A passage's frame brings the touch nothing: the doors read none of it while passing.
 const PASSING: world_doors::FrameOfPlay<'static> = world_doors::FrameOfPlay {
     reached: &[],
     door_cells: &[],
@@ -260,7 +255,6 @@ fn check(cut: u64, field: &str, same: bool) -> Result<(), Outcome> {
     }
 }
 
-/// What the doors draw on a step of a passage, as the HUD reads it.
 fn doors_draw(report: &world_doors::Report) -> interface_hud::PassageDraws {
     interface_hud::PassageDraws {
         sprites: report.runs[world_doors::Activity::Drawn],

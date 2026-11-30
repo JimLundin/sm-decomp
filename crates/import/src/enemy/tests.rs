@@ -1,7 +1,6 @@
 use super::*;
 use crate::rom::Rom;
 
-/// A file offset in a `LoROM` image.
 fn file(bank: u8, offset: u16) -> usize {
     (usize::from(bank & 0x7f) << 15) | usize::from(offset & 0x7fff)
 }
@@ -47,7 +46,6 @@ fn a_population_decodes_to_its_terminator_and_quota() {
 #[test]
 fn a_species_header_decodes_each_field_at_its_offset() {
     let mut image = vec![0; 0x11_0000];
-    // Each word holds its own offset, so a field read from the wrong place shows.
     let header: Vec<u16> = (0..32_u16)
         .map(|index| 0x8000 | index.wrapping_mul(2))
         .collect();
@@ -114,7 +112,6 @@ fn the_species_map_gives_dense_ids_in_load_order() {
     assert_eq!(SpeciesMap::new(repeated), None);
 }
 
-/// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
 fn rom() -> Option<Rom> {
     let path = std::env::var_os("SM_ROM").map_or_else(
         || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),

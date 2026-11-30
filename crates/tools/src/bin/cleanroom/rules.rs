@@ -162,8 +162,6 @@ fn include_allowed(target: &Path, text: bool, domain: Option<&str>) -> bool {
             .is_some_and(|rest| rest.contains("/src/"))
 }
 
-/// A finding for each use of the vector reader other than a read of the crate's own domain or a
-/// call of the spec reader.
 fn out_of_domain_reads(
     file: &str,
     reads: Vec<VectorRead>,
@@ -208,7 +206,6 @@ pub fn reads_docs(text: &str) -> bool {
     })
 }
 
-/// Whether `text` calls `vector_file::read`, as a vector test does to run its vectors.
 pub fn reads_vectors(text: &str) -> bool {
     let toks = lex::tokens(text, 0);
     let toks = lex::Toks(&toks);
@@ -220,7 +217,6 @@ pub fn reads_vectors(text: &str) -> bool {
     })
 }
 
-/// The modules `text` declares from files of their own: each `mod name;`.
 pub fn file_modules(text: &str) -> Vec<String> {
     let toks = lex::tokens(text, 0);
     let toks = lex::Toks(&toks);

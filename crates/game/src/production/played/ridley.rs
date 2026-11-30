@@ -1,12 +1,3 @@
-//! Ceres Ridley and the baby in his hold.
-//!
-//! In Ridley's room he runs first of the room's enemies, the baby in his hold, and the door of
-//! his room after him. Fetching his room's contents places him: the HUD meets a boss, the
-//! stage is calm and his room's colours are the fade's goal. The baby's colours go to the
-//! screen as it glows, and his own as his eye and his body fade in. From his body's fade on his
-//! tail rests behind him. At take-off it swings loose and can whip toward her. Once he is
-//! tangible, the moved tip can hit her. Her energy and motion read the same hit.
-
 use super::{Content, Fault, Rules, station};
 use crate::production::ridley;
 use boss_ceres_ridley::{
@@ -15,11 +6,6 @@ use boss_ceres_ridley::{
 };
 use world_doors::Palette;
 
-/// One run of Ridley, the baby in his hold, his tail reading her in a frame of play. His
-/// fight's music and his roar are produced for audio along with his tail swish, the frame's hit
-/// for her energy and her motion, and the shake he starts for the room's quake. In flight he
-/// reads her energy as the frame starts it (samus-health) and his hits taken held at 0. A run
-/// that starts in an attack is a later part's. Giving up starts his retreat on the same run.
 pub(super) fn run(
     ridley: CeresRidley,
     running: station::Running<'_>,
@@ -60,9 +46,6 @@ pub(super) fn run(
         her,
         Fight {
             her_energy,
-            // #995 residual: no producer exists for her shots on him, so his hits taken stay 0.
-            // A typed refusal where his hover reads them would turn ridley/alternate-hover-hit
-            // Unsupported.
             hits_taken: 0,
         },
         &content.ridley,
@@ -74,7 +57,6 @@ pub(super) fn run(
     Ok(run)
 }
 
-/// His turn as the station's model reads it.
 pub(super) fn turn(run: &RidleyRun) -> RidleyTurn {
     RidleyTurn {
         shake: run.shake,
@@ -90,7 +72,6 @@ pub(super) fn turn(run: &RidleyRun) -> RidleyTurn {
     }
 }
 
-/// One of his colour sets to the screen, from his run.
 pub(super) fn show(
     colours: RidleyColours,
     run: &RidleyRun,
@@ -122,8 +103,6 @@ pub(super) fn show(
     Ok(())
 }
 
-/// A flyby turn's requests, carried out after her moves (`FlybyEffects`): the push aside for
-/// her movement, the shake for the room's quake and the picture's body colours.
 pub(super) fn flyby_effects(
     enemies: &station::Enemies,
     samus: &mut samus_movement::Samus,
@@ -141,7 +120,6 @@ pub(super) fn flyby_effects(
     quake
 }
 
-/// The flyby's shake and body colours, after her moves.
 pub(super) fn flyby_after_moves(
     requests: FlybyRequests,
     effects: &GetawayEffects,

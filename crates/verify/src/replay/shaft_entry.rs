@@ -1,5 +1,3 @@
-//! Static shaft setup, read independently from the passage, the room grid and the display.
-
 use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source;
 use core::num::Wrapping;
@@ -16,9 +14,7 @@ use types::shaft_entry::{
     RotationSeed, ScreenLines, ScreenMode, ViewSplit,
 };
 
-/// The room's split under the HUD, in lines.
 const HUD_LINES: u8 = 31;
-/// The rotation table's centred sample.
 const CENTRE_SAMPLE: i16 = 34;
 
 fn word(wram: &[u8], offset: u16) -> Result<u16, Outcome> {
@@ -41,7 +37,6 @@ fn program(wram: &[u8], positions: &[u16]) -> Result<bool, Outcome> {
     Ok(false)
 }
 
-/// The view's registers and requests as the record holds them.
 struct Recorded {
     hud: BgMode,
     room: BgMode,
@@ -75,7 +70,6 @@ fn recorded(record: &FrameRecord) -> Result<Recorded, Outcome> {
     })
 }
 
-/// The independently recorded room, mirror and pending setup at one cut.
 pub(super) fn observed(record: &FrameRecord) -> Result<State, Outcome> {
     let wram = &record.wram;
     let get = |at| word(wram, at);
@@ -204,7 +198,6 @@ const fn placement(placement: DoorPlacement) -> Option<[u16; 2]> {
     }
 }
 
-/// The room's view, cells, placement and haze as production holds them.
 pub(super) fn fields(state: &State) -> Vec<Observation> {
     let view = state.view;
     vec![
@@ -234,7 +227,6 @@ pub(super) fn fields(state: &State) -> Vec<Observation> {
     ]
 }
 
-/// The same fields as the record holds them.
 pub(super) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
     let state = observed(record)?;
     let view = recorded(record)?;

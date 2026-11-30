@@ -19,7 +19,6 @@ fn lorom_banks_follow_one_another_in_the_file() {
     let view = Lorom::new(&image);
     assert_eq!(view.file_offset(RomAddress::new(0x80, 0x8000)), Ok(0));
     assert_eq!(view.file_offset(RomAddress::new(0x81, 0x8123)), Ok(0x8123));
-    // The $00-$7D mirror maps to the same bytes.
     assert_eq!(view.file_offset(RomAddress::new(0x01, 0x8123)), Ok(0x8123));
     assert_eq!(
         view.file_offset(RomAddress::new(0x80, 0x7fff)),
@@ -29,7 +28,6 @@ fn lorom_banks_follow_one_another_in_the_file() {
         view.file_offset(RomAddress::new(0x82, 0x8000)),
         Err(AddressError::PastEnd(RomAddress::new(0x82, 0x8000)))
     );
-    // A read runs on from the end of one bank into the next.
     assert_eq!(
         view.read(RomAddress::new(0x80, 0xffff), 2),
         Ok(&[0x7f, 0x80][..])

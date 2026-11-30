@@ -21,9 +21,6 @@ pub struct Hit {
     pub detail: String,
 }
 
-/// A use of the vector reader: the domain a `vector_file::read("..")` call names, or `None` for
-/// any other use of the crate but a call of the spec reader, since that use could name another
-/// domain's file.
 pub type VectorRead = Option<String>;
 
 pub struct Source {
@@ -121,8 +118,6 @@ fn includes(toks: Toks<'_>) -> Vec<Include> {
     out
 }
 
-/// Every `vector_file` word but a call of a local function by that name or of the spec reader,
-/// `vector_file::spec::{entries, check, cited}`, which reads only the text it is given.
 fn vector_reads(toks: Toks<'_>) -> Vec<VectorRead> {
     let mut out = Vec::new();
     for i in 0..toks.len() {

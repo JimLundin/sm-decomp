@@ -206,7 +206,6 @@ fn frames(clip: &[(u16, num::NonZeroU16)]) -> Vec<ClipFrame> {
 }
 
 fn clip(frames: &[ClipFrame]) -> EffectClip<'_> {
-    // If a case omits a kind, supply a placeholder clip to complete the art table.
     frames.split_first().map_or(
         EffectClip {
             first: ClipFrame {

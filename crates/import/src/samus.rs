@@ -1,10 +1,3 @@
-//! The importer: Samus's sprite sheet and clips from the ROM, the only code that knows the
-//! original's layout for them.
-//!
-//! It reads the decoded pose tables (her pose definitions, animation delay lists, half
-//! spritemap tables and tile uploads) and bakes, frame by frame, what each of her poses
-//! draws.
-
 mod body;
 pub mod clips;
 pub mod dust;
@@ -31,60 +24,34 @@ use data::pose::PoseId;
 use data::spritemap::{SpriteAttributes, Spritemap};
 use samus_appearance::{ElevatorArt, StepPicture};
 
-/// The decoded tables the importer reads.
 #[derive(Debug)]
 pub struct Tables {
-    /// The pose definitions.
     pub poses: Poses,
-    /// The animation delay lists.
     pub delays: AnimationDelays,
-    /// The half spritemap tables.
     pub spritemaps: SamusSpritemaps,
-    /// The tile uploads.
     pub tiles: SamusTiles,
-    /// The graphics they upload.
     pub graphics: Graphics,
 }
 
-// The chest sprite is an immediate of the power suit's facing-forward bottom-half handler
-// (bank `$90` log, `$90:868D`): tile $21, palette 4, priority 3, 7 pixels left of her and
-// 17 up.
 const CHEST: Chest = Chest {
     left: 7,
     up: 17,
     attributes: SpriteAttributes::from_word(0x3821),
 };
 
-// The poses the drawing rules name, by the original's numbers.
-/// The facing-the-screen poses, first suit and the others.
 const FACING_SCREEN: [u16; 2] = [0x00, 0x9B];
-/// The first landing pose; the landings run on for four.
 const FIRST_LANDING: u16 = 0xA4;
-/// The first change-of-shape pose; they run on for twelve.
 const FIRST_TRANSITION: u16 = 0x35;
 
-/// Samus's pose assets, from the ROM.
-///
-/// # Errors
-///
-/// [`Refused`] if a table doesn't decode or the graphics aren't in the image.
 pub fn import(rom: Lorom<'_>) -> Result<SamusAssets, Refused> {
     from_tables(&read_tables(rom)?)
 }
 
-/// The ordinary and locked standing pictures, using one import of the shared sheet.
 pub struct Art {
-    /// Ordinary body pictures and their upload sheet.
     pub body: SamusAssets<BodyFrame<StepPicture>>,
-    /// Standing pictures while the room carries her animation pose.
     pub standing: StandingArt<ElevatorArt<RomWords>>,
 }
 
-/// Import the ordinary and locked standing pictures from the same graphics tables.
-///
-/// # Errors
-///
-/// [`Refused`] if a required table, picture or upload cannot be decoded.
 pub fn art(rom: Lorom<'_>) -> Result<Art, Refused> {
     let tables = read_tables(rom)?;
     let body = from_tables(&tables)?;
@@ -95,11 +62,6 @@ pub fn art(rom: Lorom<'_>) -> Result<Art, Refused> {
     })
 }
 
-/// Read the pose, animation, spritemap and graphics tables used to build Samus's art.
-///
-/// # Errors
-///
-/// Returns an error when any table fails to decode or a graphics bank is outside the image.
 pub fn read_tables(rom: Lorom<'_>) -> Result<Tables, Refused> {
     let poses = rom_tables::poses(rom)?;
     let delays = rom_tables::animation::delays(rom, &poses)?;
@@ -124,12 +86,6 @@ fn tile_uploads_from_tables(
     Ok((tiles, graphics))
 }
 
-/// Samus's pose assets, from the decoded tables.
-///
-/// # Errors
-///
-/// [`Refused`] if one of her poses has no definition or delay list, or a frame's
-/// graphics aren't there.
 pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
     let mut pools = Pools::default();
     let uploads = tables
@@ -153,7 +109,6 @@ pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
             })
         })
         .collect::<Result<_, Refused>>()?;
-    // The poses outside her domain that have a definition and a delay list to draw from.
     let unkeyed = (0..POSE_COUNT)
         .filter_map(|id| u16::try_from(id).ok().map(PoseId))
         .filter(|&id| {
@@ -185,7 +140,6 @@ pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
     })
 }
 
-/// The sprite lists and uploads gathered so far, each once.
 #[derive(Default)]
 struct Pools {
     sprites: Vec<Spritemap>,
@@ -204,8 +158,6 @@ impl Pools {
     }
 }
 
-/// The bytes a tiles definition uploads: part 1's, a size of 0 being the DMA's whole
-/// 10000h, then part 2's.
 fn upload(graphics: &Graphics, definition: TileDefinition) -> Option<TileUpload> {
     let first = match definition.first {
         0 => 0x1_0000,
@@ -222,7 +174,6 @@ fn upload(graphics: &Graphics, definition: TileDefinition) -> Option<TileUpload>
     })
 }
 
-/// Pose `id`'s frames, one per byte of its delay list.
 fn frames(tables: &Tables, id: PoseId, pools: &mut Pools) -> Result<Vec<Frame>, Refused> {
     let definition = tables
         .poses
@@ -269,15 +220,10 @@ fn frames(tables: &Tables, id: PoseId, pools: &mut Pools) -> Result<Vec<Frame>, 
         .collect()
 }
 
-/// A frame number the original compares as a signed word.
 const fn signed(frame: AnimationFrame) -> i16 {
     i16::from_le_bytes(frame.0.to_le_bytes())
 }
 
-// Calculate Samus spritemap position (bank `$90` log, `$90:8C1F`) dispatches on the
-// movement type (`$90:8C5C`): standing `$90:8CC3`, the transitions `$90:8D3C`, shinespark
-// and drained `$90:8D98`, the others `$90:8C94`.
-/// Pixels the spritemaps' origin sits below her position, for `pose` at `frame`.
 fn origin_y(
     movement: MovementType,
     pose: PoseId,
@@ -347,7 +293,6 @@ fn origin_y(
     }
 }
 
-/// Whether a frame draws her bottom half.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum BottomHalf {
     Drawn,
@@ -355,9 +300,6 @@ enum BottomHalf {
     Hidden,
 }
 
-// Draw Samus's bottom-half handler by movement type (bank `$90` log, `$90:864E`); the
-// handlers' own rules are noted by address.
-/// Whether `pose` at `frame` draws her bottom half, and the chest sprite before it.
 fn bottom_half(movement: MovementType, pose: PoseId, frame: AnimationFrame) -> BottomHalf {
     let shown = |drawn: bool| {
         if drawn {
@@ -368,7 +310,6 @@ fn bottom_half(movement: MovementType, pose: PoseId, frame: AnimationFrame) -> B
     };
     let frame_number = signed(frame);
     match movement {
-        // `$90:868D`.
         MovementType::Standing if pose.0 == FACING_SCREEN[0] => BottomHalf::WithChest,
         MovementType::Standing
         | MovementType::Running
@@ -391,17 +332,13 @@ fn bottom_half(movement: MovementType, pose: PoseId, frame: AnimationFrame) -> B
         | MovementType::SpringBallOnGround
         | MovementType::SpringBallInAir
         | MovementType::SpringBallFalling => BottomHalf::Hidden,
-        // `$90:86C6`: the spin's first frame, its wind-down, and the poses that don't spin.
         MovementType::SpinJumping => shown(
             matches!(pose.0, 0x81 | 0x82 | 0x1B | 0x1C) || frame_number == 0 || frame_number >= 11,
         ),
-        // `$90:86EE`.
         MovementType::KnockbackOrCrystalFlashEnding => {
             shown(!matches!(pose.0, 0xD7 | 0xD8) || frame_number >= 3)
         }
-        // `$90:874C`.
         MovementType::Unused0D => shown(!matches!(pose.0, 0x65 | 0x66) || frame_number < 1),
-        // `$90:870C`: of the transitions, only crouching and standing keep a bottom half.
         MovementType::CrouchingTransition => shown(if pose.0 >= 0xF1 {
             true
         } else if pose.0 >= 0xDB {
@@ -409,11 +346,8 @@ fn bottom_half(movement: MovementType, pose: PoseId, frame: AnimationFrame) -> B
         } else {
             matches!(pose.0, 0x35 | 0x36 | 0x3B | 0x3C)
         }),
-        // `$90:8768`: not while she spins off the wall.
         MovementType::WallJumping => shown(!(3..13).contains(&frame_number)),
-        // `$90:877C`.
         MovementType::DamageBoost => shown(!(2..9).contains(&frame_number)),
-        // `$90:8790`.
         MovementType::Shinespark => shown(if pose.0 < 0xCF {
             !matches!(pose.0, 0xCB | 0xCC)
         } else {

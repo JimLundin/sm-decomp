@@ -45,7 +45,6 @@ fn only_a_hit_the_start_did_not_hold_is_added() {
 
 #[test]
 fn identity_exception_preserves_known_addresses_and_shapes() {
-    // All lexicon entries here are invented checker witnesses.
     let mut lex = Lexicon::default();
     lex.addresses.insert(salted::hash(&lex.salt, "w:AB12"));
     lex.fields
@@ -75,8 +74,6 @@ fn identity_exception_preserves_known_addresses_and_shapes() {
     assert_eq!(scan(&format!("::core::ptr::eq(a, b); {leak}")), expected);
 }
 
-/// The lines of `src`, scanned as `path`, with a name finding, against an invented lexicon of
-/// the names "non zero" and "read wait".
 fn name_lines(path: &str, src: &str) -> Vec<usize> {
     let mut lex = Lexicon::default();
     for name in ["non zero", "read wait"] {
@@ -111,16 +108,13 @@ fn non_zero_integers_written_under_num_are_not_the_phrase() {
 #[test]
 fn every_other_spelling_is_still_the_phrase() {
     for src in [
-        // Bare, even when imported: the import itself is under `num::`, the use isn't.
         "use core::num::NonZeroU16;\nstruct Wait(NonZeroU16);",
-        // The file's own names.
         "enum Wait { NonZero, Zero }",
         "enum Wait { NonZeroU16 }",
         "struct NonZero;",
         "type NonZeroU8 = u8;",
         "let r#NonZero = 1;",
         "struct S { NonZeroU8: u8 }",
-        // Macros that declare an item spelled only `num::NonZeroU16` in the source.
         "macro_rules! decl { ($m:ident :: $n:ident) => { pub struct $n(pub u16); } }\n\
              pub mod num { decl!(num::NonZeroU16); }\nfn f(x: num::NonZeroU16) {}",
         "macro_rules! decl { (core::num::$n:ident) => { pub enum $n { A } } }\n\
@@ -128,9 +122,7 @@ fn every_other_spelling_is_still_the_phrase() {
         "macro_rules! decl { (num::$n:ident) => { pub struct $n; } }\n\
              macro_rules! get { (num::$n:ident) => { $n } }\n\
              decl!(num::NonZeroU16);\nfn g() -> get!(num::NonZeroU16) { todo!() }",
-        // A module of the file's own named `num`: its declaration still scans.
         "mod num { pub struct NonZeroU16; }\nfn f(_: num::NonZeroU16) {}",
-        // Comments and strings, even written under `num::`.
         "/// The `NonZero` gate, a num::NonZeroU16.",
         "let s = \"num::NonZeroU16\";",
     ] {
@@ -145,8 +137,6 @@ fn every_other_spelling_is_still_the_phrase() {
     );
 }
 
-/// The name findings of `src`, scanned as `path` with no allow list, against an invented
-/// lexicon holding `names`.
 fn name_hits(names: &[&str], path: &str, src: &str) -> Vec<String> {
     let mut lex = Lexicon::default();
     for name in names {
@@ -167,13 +157,11 @@ fn name_hits(names: &[&str], path: &str, src: &str) -> Vec<String> {
 fn a_pair_never_crosses_a_dropped_word_a_path_or_a_token() {
     let none = Vec::<String>::new();
     for (name, path, src) in [
-        // A variable, a dropped "in", then a module path.
         (
             "pressed input",
             "x.rs",
             "for &pressed in input::finished_frames(&end) {}",
         ),
-        // Stopwords between distant words.
         ("gives frame", "x.md", "the push gives her this frame"),
         ("row origin", "x.md", "The row its origin would be at."),
         ("drawing no", "x.md", "drawing with no pieces"),
@@ -182,11 +170,9 @@ fn a_pair_never_crosses_a_dropped_word_a_path_or_a_token() {
         ("through door", "x.md", "through a door's passage"),
         ("times frame", "x.md", "How many times a frame draws"),
         ("number times", "x.md", "the random number 0 or 1 times"),
-        // Prose pairs with nothing between them.
         ("rows up", "x.md", "that piece 512 rows up"),
         ("set palette", "x.md", "colour sets palettes"),
         ("newly pressed", "x.md", "a button newly pressed"),
-        // A path's separator ends a run of three.
         ("new pressed input", "x.md", "new/pressed input"),
     ] {
         assert_eq!(name_hits(&[name], path, src), none, "{name}: {src}");

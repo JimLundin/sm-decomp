@@ -3,7 +3,6 @@ use crate::reader::{Refused, Why};
 use crate::rom::Lorom;
 use data::assets::flight::{Drifter, Keystroke, SpriteWrap, VortexLook};
 
-/// An image holding an invented scene where the importer reads one.
 struct Image(Vec<u8>);
 
 impl Image {
@@ -55,7 +54,6 @@ fn scene() -> Image {
     }
     image.put(0x8b, 0xbfc9, &[0x38, 0xe9, 0x00, 0x02]);
     image.put(0x8b, 0xbfd6, &[0x9d]);
-    // The label: one letter, the English skip over another, a pause, the end.
     image.put(0x8b, 0xcf69 + 4, &[0x00, 0x90]);
     image.put(
         0x8c,
@@ -67,7 +65,6 @@ fn scene() -> Image {
     );
     image.put(0x8c, 0x9100, &[0xb7, 0x88, 0x01, 0x01, 0xef, 0x21]);
     image.put(0x8c, 0x9110, &[0x49, 0x88]);
-    // The sprites' drawings: one piece each, at (-2, -3), and their colour rows.
     for list in [0xcda3_u16, 0xce4b, 0xcc47, 0xcc4f, 0xcc57] {
         image.put(0x8b, list.wrapping_add(2), &[0x00, 0xa0]);
     }

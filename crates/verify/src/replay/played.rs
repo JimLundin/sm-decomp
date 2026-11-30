@@ -1,30 +1,3 @@
-//! Play a room alone from its seed: the movie's pads in, whole frames out, compared at each cut.
-//!
-//! This is the rung measure (MODEL decision 18): production State is admitted once from the
-//! seed record and then carried with nothing fed back. Each cut's only new input is the pad
-//! the movie presented at the preceding vblank; the oracle's later records are read for
-//! comparison alone. Room facts that no selected owner produces yet are taken once from the
-//! seed, or held at a constant, for the whole run; [`SEED_HELD`] names them. Whether each cut's frame of work
-//! finished is the platform's, read from the record until it is modelled (decision 35);
-//! [`BORROWED`] names it. A run stops at the first differing field or the first unsupported
-//! family, and the number of cuts it matched before that is the frames it played alone.
-//!
-//! The comparison is at frame cuts (decision 1): the selected owners' State at each NMI
-//! return. Intra-frame bus timing is not compared here.
-//!
-//! This file holds the run and the order in which the owners' fields are compared, which is
-//! the order a difference is reported in. Each owner's seed, record reading and compared fields
-//! live in its own module: `samus`, `passage`, `colours`, `ceres_doors`, `ridley`, `shaft`,
-//! `quake`, `health`, `hud`, `frame` and `arrival`, with `station` the station's State; the
-//! camera's are
-//! the camera replay's. `platform` holds the borrowed lag, pad and audio answers, `seed` the
-//! facts held from the seed, and `rows` the chain of rows a run plays through. A row from the
-//! console's power-on plays the front end alone, from its own power-on State with no seed, on
-//! into the intro: `power_on`, with the screens' fields from the title on in `screens`. A row
-//! seeded at the flight to Ceres's first frame plays the flight into the new game's preparation:
-//! `flight`. A row seeded as the intro begins or inside its last pages plays the intro alone,
-//! from its seed: `intro`.
-
 mod arrival;
 mod ceres_doors;
 mod colours;
@@ -101,9 +74,6 @@ fn reference_rules() -> played::Rules {
     }
 }
 
-/// Room facts taken from the seed and held, or held at a constant, because no selected owner
-/// produces them yet. Each one is a missing owner; the list shrinks as owners join the played
-/// loop.
 pub const SEED_HELD: &[&str] = &[
     "equipped items",
     "time running",
@@ -125,8 +95,6 @@ pub const SEED_HELD: &[&str] = &[
     "from a new game's seed: the platform's counts of finished frames and the random number, which run on through the preparation",
 ];
 
-/// Inputs read from the record at each cut, because their owner is outside the rungs
-/// (decision 35). The list shrinks as the platform's costs are modelled.
 pub const BORROWED: &[&str] = &[
     "lag: whether each cut's frame of work finished",
     "lag: the return doorway darkening turn's completed-work interrupt site before frame publication",
@@ -142,31 +110,20 @@ pub const BORROWED: &[&str] = &[
     "the escape countdown's start: the timer set between two records, at the time the second holds, until the station's boss raises it",
 ];
 
-/// Where a played run stopped.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Stop {
-    /// Every cut through the requested end matched.
     End,
-    /// Why the next cut was not played: a difference, a missing owner or bad data.
     At(Outcome),
 }
 
-/// The frames a room played alone from its seed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Report {
-    /// Lock row played.
     pub row: String,
-    /// Seed cut.
     pub start: u64,
-    /// Consecutive cuts after the seed whose compared fields all matched.
     pub held: u64,
-    /// Where the run stopped.
     pub stop: Stop,
-    /// The facts this kind of run holds from its seed.
     pub seed_held: &'static [&'static str],
-    /// The inputs this kind of run borrows from the record.
     pub borrowed: &'static [&'static str],
-    /// The streams this kind of run doesn't compare, because no owner here produces them.
     pub masked: &'static [&'static str],
 }
 
@@ -174,7 +131,6 @@ fn word(wram: &[u8], at: source::WramWord) -> Result<u16, Outcome> {
     at.read(wram).map_err(|_| data_failure(None, at.name))
 }
 
-/// The owners' fields as the record at `cut` holds them, in the order they are compared.
 fn expected(
     frame: &Frame<'_>,
     content: &appearance::Content,
@@ -190,7 +146,6 @@ fn expected(
     let shaft_elevator = shaft_native::in_elevator(frame)?;
     let passing = !shaft_elevator && passage::passing(wram)?;
     fields.push(passage::observation(passing));
-    // In play every draw is the loop's own, so a frame's draws are compared where it finished.
     if (finished && !passing) || frame.witnesses.shaft()?.actors(frame.place) {
         fields.push(frame::random_observation(frame::random(wram)?));
     }
@@ -215,7 +170,6 @@ fn expected(
     Ok(fields)
 }
 
-/// The owners' fields as the played State holds them.
 fn actual(
     state: &played::State,
     content: &appearance::Content,
@@ -287,18 +241,6 @@ fn lock_root(sources: &Sources) -> Result<&Path, Outcome> {
         .ok_or_else(|| data_failure(None, "played lock path"))
 }
 
-/// Play `row` from its cut `start` through `end` inclusive with the movie's pads alone. Cuts
-/// past the row's last go on through the rows that continue it, without a new seed.
-///
-/// A row from the console's power-on plays from its cut 0 with no seed.
-///
-/// A row seeded at the flight to Ceres's first frame plays the flight into the preparation.
-///
-/// A row seeded as the intro begins or inside its last pages plays the intro from its seed.
-///
-/// # Errors
-/// Missing or mismatched lock, cache or content refuse the run before any cut is played, and a
-/// cut past every row that continues the run, or a row that doesn't follow on, stops it.
 pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report, Outcome> {
     let lock = read_lock(sources)?;
     let mut rows = open_rows(sources, &lock, row)?;
@@ -372,7 +314,6 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
     Ok(report(held, stop))
 }
 
-/// A seed that read the pad read the movie's.
 fn seed_controller(seed: &FrameRecord) -> Result<Controller, Outcome> {
     let controller = Controller::seeded(&seed.wram)?;
     if polled(seed) && seed.pad.0 != controller.held {
@@ -381,8 +322,6 @@ fn seed_controller(seed: &FrameRecord) -> Result<Controller, Outcome> {
     Ok(controller)
 }
 
-/// The interval a cut ends: the records at its ends, and where its cut lies, as the row that
-/// holds it and the cut there.
 #[derive(Clone, Copy)]
 struct Frame<'a> {
     witnesses: &'a witnesses::Witnesses,
@@ -394,7 +333,6 @@ struct Frame<'a> {
     place: (&'a str, u64),
 }
 
-/// One played run's carried owners and the facts held from its seed.
 #[derive(Clone)]
 struct Run<'a> {
     state: played::State,
@@ -411,7 +349,6 @@ struct Run<'a> {
     return_timing: return_timing::ReturnTiming,
     cartridge: Option<power_on::LiveCartridge>,
     blackout: Option<game::production::blackout::LiveRoom>,
-    /// The file's language, held from the seed.
     language: types::options::Language,
 }
 
@@ -485,7 +422,6 @@ impl<'a> Run<'a> {
         let flyby = import::ridley_flyby::import(image.lorom())
             .map_err(|_| data_failure(None, "Ridley flyby assets"))?;
         let ridley = ridley::content(&rooms.actors.ceres_ridley, &flyby)?;
-        // A seed in a new game's preparation holds the intro's RAM: State comes from the start.
         let (room, mut state) = match origin {
             Start::Preparing(brightness, frame, carried, admitting) => {
                 start::admit(carried, admitting, &start, &rooms, brightness, frame)?
@@ -593,7 +529,6 @@ impl<'a> Run<'a> {
         }
     }
 
-    /// The held facts and State as a seed in play holds them.
     fn seeded(
         seed: &FrameRecord,
         content: &connected::Content,
@@ -646,7 +581,6 @@ impl<'a> Run<'a> {
         Ok((room, state))
     }
 
-    /// Continue room play from the active owners at the cut before this range.
     fn through(
         &mut self,
         rows: &mut rows::Rows<'_>,
@@ -854,7 +788,6 @@ impl<'a> Run<'a> {
         let doors = self.state.passage.doors;
         let platform = self.passage_timing(current);
         Ok(played::passage::Passing {
-            // The borrowed lag: the last NMI found the frame's work finished, so the next began.
             work_begun: finished(previous)
                 && !shaft_native::fetch_retires(&self.state.station, doors),
             work_done: platform.ready || fetching_contents(doors),
@@ -873,7 +806,6 @@ impl<'a> Run<'a> {
                 sounds_sent: sounds_sent(&previous.wram)?,
                 music_ready: music_ready(&previous.wram)?,
             },
-            // Borrow random draws during passages outside the vent placement work frame.
             random: (matches!(doors, Doors::Passing(_))
                 && !owns_vent_draws
                 && self.state.station.escape_shaft.is_none())
@@ -883,7 +815,6 @@ impl<'a> Run<'a> {
         })
     }
 
-    /// Play the interval ending at `cut` and compare its owners with the record at `cut`.
     fn step(
         &mut self,
         controller: Controller,
@@ -904,8 +835,6 @@ impl<'a> Run<'a> {
         cut: u64,
         place: (&str, u64),
     ) -> Result<(Vec<Observation>, played::Outputs), Outcome> {
-        // While a new game's start is made ready no frame of play reads the pad, and the
-        // preparation's own waits for the frame's end are its lag.
         let preparing = self.state.arrival.preparing();
         if !preparing && polled(previous) {
             controller.check_poll(&previous.wram, cut)?;
@@ -916,34 +845,25 @@ impl<'a> Run<'a> {
             .as_ref()
             .is_some_and(game::production::blackout::LiveRoom::needs_final_room_work)
             && super::blackout::final_room_overrun(previous, current);
-        // A shaft pass can be complete while its publication waits for vblank end and the save.
         if !preparing && doors == Doors::Play && !finished(current) && !final_room_work {
             return Err(Outcome::Unsupported {
                 cut: None,
                 dependency: "lag cut in play (T1)".into(),
             });
         }
-        // A lag cut through the contents' fetch finds it part-done, and the HUD with it: Ridley's
-        // placing blanks the mini-map within the fetch, which the run takes as done on its first
-        // frame. At every other cut the HUD is as its frame left it.
         let hud_settled = finished(current) || !fetch_under_way(doors);
         let mut inputs = self.room.inputs.clone();
         inputs.held = movement::pad(controller.held);
         inputs.pressed = movement::pad(controller.pressed);
         inputs.parity = parity(self.state.frame.finished_frames);
         inputs.camera_frame = connected::camera_frame(&previous.wram, &current.wram)?;
-        // On a cut the doors run, no boss runs, and a change in `0941` there is the camera's
-        // own lead setting as the room is built: production gives it, so no boss sets a lead.
         if matches!(doors, Doors::Passing(_)) {
             inputs.camera_frame.lead_set = None;
         }
-        // Her drawing's special colour time and her hurt colours' suit and grapple are read from
-        // the record as the frame begins, their timing unproved.
         inputs.activities[samus_appearance::Activity::SpecialColourTime] =
             super::appearance::activities(&previous.wram)?
                 [samus_appearance::Activity::SpecialColourTime];
         (inputs.suit, inputs.grapple) = super::appearance::suit_and_grapple(&previous.wram)?;
-        // The fetch can span lag cuts. Its vent draws are ours until that frame finishes.
         let owns_vent_draws = fetch_under_way(doors)
             && !fetching_contents(doors)
             && (!self.state.station.vents.is_empty() || self.state.station.escape_shaft.is_some())
@@ -1059,7 +979,6 @@ impl<'a> Run<'a> {
         expected.push(play_time::observation(play_time::read(&current.wram)?));
         actual.push(play_time::observation(self.state.play_time));
         compare(expected, actual).map_err(|fault| comparison_failure(cut, fault))?;
-        // A wrong pose or hit can change the body picture on the same cut.
         samus_picture::compare(
             frame,
             &self.state.room_video.video,
@@ -1124,8 +1043,6 @@ impl<'a> Run<'a> {
         current: &FrameRecord,
         place: (&str, u64),
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
-        // Before the fade the loading path is still preparing the room. Compare the
-        // arrival, the carried frame clock and the HUD once setup publishes it.
         let mut expected = arrival::expected(&current.wram, false)?;
         expected.push(frame::random_observation(frame::random(&current.wram)?));
         let mut actual = arrival::actual(self.state.arrival);
@@ -1141,8 +1058,6 @@ impl<'a> Run<'a> {
         Ok((expected, actual))
     }
 
-    /// Every owner's fields at the frame's cut, as the record and as the played State hold
-    /// them, with the room quake's `update`, if the frame had one.
     fn compared(
         &mut self,
         frame: &Frame<'_>,
@@ -1183,11 +1098,9 @@ impl<'a> Run<'a> {
             expected.extend(shaft_native::expected(frame)?);
             actual.extend(shaft_native::actual(&self.state, Some(outputs)));
         }
-        // A frame of play answers the escape's scene whether its time has run out.
         if let Some(hud) = &outputs.hud {
             expected.push(hud::expiry_expected(&current.wram)?);
             actual.push(hud::expiry_actual(hud.countdown.expiry));
-            // These rooms have no other contact hitter.
             if !self.state.station.vents.is_empty() || self.state.station.escape_shaft.is_some() {
                 expected.insert(0, steam::expected_hit(&previous.wram, &current.wram)?);
                 actual.push(steam::actual_hit(outputs.steam_hit));
@@ -1210,7 +1123,6 @@ impl<'a> Run<'a> {
                 expected.extend(ridley::flyby::expected(previous, current)?);
             }
             if self.state.station.warning.is_some() {
-                // The old tail stays in State while the warning owns the room turn.
                 actual.push(contact::actual("ridley.tail.hit", None));
                 actual.push(ridley::swish(false));
             }
@@ -1274,8 +1186,6 @@ impl<'a> Run<'a> {
                 let observed = colours::observations(&colours::palette(&current.wram)?);
                 let played = colours::observations(&self.state.palette);
                 if shaft_native::partial_palette(frame, self.rules.doors.fade_steps) {
-                    // The T1 cut crosses an in-progress interpolation of the screen row.
-                    // The unchanged target palette and all actor state can already be compared.
                     let [_, observed_goal] = observed;
                     let [_, played_goal] = played;
                     expected.push(observed_goal);

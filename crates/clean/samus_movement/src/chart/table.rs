@@ -1,6 +1,3 @@
-//! The rows of `WhatHerMovesMet` and of `AnimationEnds` (§7), read in order, the first that
-//! fits. A next pose has its gun stowed and its legs together unless its cell says otherwise.
-
 use crate::rows::{
     DOWN_TO_FORWARD, Doing, Effect, Met, NO_CHANGE, Next, NextFacing, Row, RowId, TO_FALLING,
     TO_JUMPING, TO_SPINNING, TO_STILL, Test, UP_AIM,
@@ -8,17 +5,8 @@ use crate::rows::{
 use types::button::SHOOT;
 use types::{Action, Aim, Body, Gun, Item, LandedFrom, Legs, Turn};
 
-/// With the spring ball.
 const SPRING_BALL: Test = Test::With(&[Item::SpringBall]);
 
-/// `WhatHerMovesMet`: what her moves met chooses her pose over the pad, the first row that fits.
-///
-/// A floor met while turning or while her body changes shape has no row: the turn's own rows
-/// apply, and a changing body's pad has no say. The aim change's step comes after the pose is
-/// chosen, so its row's outcome is `STEP_BLOCKED`, apart. `AfterThePush`: the drop the frame
-/// after a push lands her as from a straight jump, so `Recoiling` shares the jump's floor rows.
-/// `BackwardLeap`: the leap lands as a straight jump does, but in a row of its own, first:
-/// facing the way she travelled backward, aim `Forward`, her gun stowed whatever she holds.
 pub const MOVES_MET: &[Row] = &[
     Row {
         id: RowId::WallStopAimedUp,
@@ -151,20 +139,12 @@ pub const MOVES_MET: &[Row] = &[
     },
 ];
 
-/// `WhatHerMovesMet`, `AimingAndShooting`: the outcome of the row for a block or solid enemy in
-/// the way of the aim change's step, a running pose chosen: `AgainstWall`, facing kept, with the
-/// aim of the running pose chosen, and no effect. The step comes after the pose is chosen, so
-/// this outcome applies to that pose (`Choice::blocked`), apart from `MOVES_MET`.
 pub const STEP_BLOCKED: Next = Next {
     action: Some(Action::AgainstWall),
     aim: &[],
     ..TO_STILL
 };
 
-/// `AnimationEnds`: the pose an ending animation hands over, whatever the pad.
-///
-/// The first row that fits. A turn already faces its new way. An end unless a jump gives way
-/// before any row is read (`chart`'s `gives_way`).
 pub const ANIMATION_ENDS: &[Row] = &[
     Row {
         id: RowId::TakingOffEnds,

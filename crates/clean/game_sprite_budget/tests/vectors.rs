@@ -1,5 +1,3 @@
-//! Runs every vector of the sprite budget's vector file through the model.
-
 #![cfg(test)]
 
 use game_sprite_budget::{Placement, Rules, TableSize, begin_frame, draw, finish_frame};
@@ -21,7 +19,6 @@ struct Vector {
         reason = "the source says where a vector came from; the run ignores it"
     )]
     source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     rules: Option<RulesRow>,
@@ -78,7 +75,6 @@ struct HiddenRow {
     to: Option<u16>,
 }
 
-/// A placement as the vectors write it.
 #[derive(Debug, PartialEq, Eq)]
 enum Placed {
     Slot(u16),

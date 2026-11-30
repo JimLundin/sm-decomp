@@ -1,5 +1,3 @@
-//! Observations for page 2's press through the beginning of the examination.
-
 use super::{
     BABY_COUNT, BABY_LIST, BABY_TIMER, BABY_X, BABY_Y, Baby, BabyScript, IntroStage, Outcome, Pair,
     Pan, Progress, Reading, ScriptPlace, Wrapping, data_failure, source, step_at, word, wram,
@@ -8,7 +6,6 @@ use super::{
 const SCENE_TILEMAP: super::WramWord = wram("CINEMATIC_SCENE_TILEMAP", 0x58);
 const HORIZONTAL: super::WramWord = wram("CINEMATIC_BG1_X", 0x1993);
 
-/// Select the observation decoder from the recorded cinematic function and tilemap.
 pub(super) fn next_part(part: super::Part, wram: &[u8]) -> Result<super::Part, Outcome> {
     use super::Part::{Delivery, Flashback, LastPages};
     let background = word(wram, SCENE_TILEMAP)? & 0xff;
@@ -200,7 +197,6 @@ fn events(before: (IntroStage, u16), stage: IntroStage) -> (Vec<IntroEvent>, boo
     (events, publishes)
 }
 
-/// The original layer, tilemap and text-write mirrors corroborate the event projection.
 fn confirm_publications(events: &[IntroEvent], wram: &[u8]) -> Result<(), Outcome> {
     const MAIN: usize = 0x69;
     const SUB: usize = 0x6b;
@@ -259,8 +255,6 @@ fn publications(events: &[IntroEvent], palette: Option<&types::Palette>) -> Vec<
     result
 }
 
-/// Run the delivery scope with the same production adapter used by the normal intro caller.
-/// D0 publishes only stage work. D1 consumes its pending room turn.
 pub(in crate::replay) fn run(
     case: &Case,
     sources: &Sources,

@@ -15,8 +15,6 @@ pub fn output(cmd: &mut Command) -> Result<String, String> {
     String::from_utf8(out.stdout).map_err(|e| format!("{cmd:?}: {e}"))
 }
 
-/// Git in a repository on the host, reading no attributes from outside it: not the system's
-/// file, `core.attributesFile`, nor its default under `$XDG_CONFIG_HOME`.
 pub fn host_git(dir: &Path) -> Command {
     let mut cmd = Command::new("git");
     no_outside_attributes(&mut cmd);
@@ -29,8 +27,6 @@ fn no_outside_attributes(cmd: &mut Command) {
         .args(["-c", "core.attributesFile=/dev/null"]);
 }
 
-/// Git on an export or its mirror: none of the caller's git environment, configuration or
-/// attributes, and no hooks.
 pub fn git(dir: &Path) -> Command {
     let mut cmd = Command::new("git");
     for (key, _) in std::env::vars_os() {
@@ -121,29 +117,22 @@ impl Lane {
         self.dir.join("brief.md")
     }
 
-    /// The export's one commit, as `cleanroom export` made it.
     pub fn export_root(&self) -> PathBuf {
         self.dir.join("export-root")
     }
 
-    /// A bare copy of the export's objects as `cleanroom export` committed them, outside the
-    /// box: the name scan reads each file's start from it, never from the box.
     pub fn baseline(&self) -> PathBuf {
         self.dir.join("baseline.git")
     }
 
-    /// The export's `.git` folder as `cleanroom export` made it, by device and inode.
     pub fn git_inode(&self) -> PathBuf {
         self.dir.join("git-inode")
     }
 
-    /// The bytes of the export's `.git/config` as `cleanroom export` wrote them.
     pub fn git_config(&self) -> PathBuf {
         self.dir.join("git-config")
     }
 
-    /// Notes what a session may not change in the export's `.git`: the folder itself and its
-    /// configuration. The notes live in the lane folder, outside the box.
     pub fn record_git(&self) -> Result<(), String> {
         let git = self.export.join(".git");
         let meta =

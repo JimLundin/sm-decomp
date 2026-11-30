@@ -41,8 +41,6 @@ pub(in crate::production) fn samus() -> samus_movement::Samus {
     }
 }
 
-/// An invented two-track song and one-span clips for Beam and Land, checked against one timbre
-/// and echo delay two.
 pub(in crate::production) fn audio_content() -> crate::production::audio::Content {
     let clip = EffectClip {
         parts: vec![EffectPartContent {
@@ -71,7 +69,6 @@ pub(in crate::production) fn audio_content() -> crate::production::audio::Conten
     .unwrap()
 }
 
-/// A frame whose cadence runs no audio turn and no sender service.
 pub(in crate::production) const fn silent_cadence() -> FrameCadence {
     FrameCadence {
         effects: EffectCadence::WithoutService(TurnCount::ZERO),
@@ -79,7 +76,6 @@ pub(in crate::production) const fn silent_cadence() -> FrameCadence {
     }
 }
 
-/// A frame with one effect turn on each side of its sender service and one music turn.
 pub(in crate::production) const fn busy_cadence() -> FrameCadence {
     FrameCadence {
         effects: EffectCadence::AroundService {
@@ -131,7 +127,6 @@ fn group(parts: usize) -> GroupState {
     }
 }
 
-/// An invented transport between frames: every sender ready, every line and reply absent.
 pub(in crate::production) fn transport() -> State {
     let reply = ResidentMusicReply {
         identity: "invented arrangement".into(),

@@ -51,13 +51,11 @@ fn the_rom_holds_the_bank_log_shapes() {
         Some(Shape::Surface(surface)) => surface,
         other => panic!("shape {shape} is {other:?}"),
     };
-    // $94:8E54: half height, half width, quarter, three-quarters, whole.
     assert_eq!(square(0), [false, false, true, true]);
     assert_eq!(square(1), [false, true, false, true]);
     assert_eq!(square(2), [false, false, false, true]);
     assert_eq!(square(3), [false, true, true, true]);
     assert_eq!(square(4), [true; 4]);
-    // $94:8B2B row 12h, the triangle: 10h down to 1; row 13h, the rectangle: all 0.
     let triangle = surface(0x12);
     assert_eq!(
         triangle.tops,
@@ -67,7 +65,6 @@ fn the_rom_holds_the_bank_log_shapes() {
     let rectangle = surface(0x13);
     assert_eq!(rectangle.tops, [0; COLUMNS]);
     assert_eq!(rectangle.factor, 0x0100);
-    // Row 1Bh, the upper half-width triangle, whose 14h survives the five-bit mask.
     assert_eq!(surface(0x1b).top(0), 0x14);
     assert_eq!(surface(0x1f).factor, 0x0050);
     assert_eq!(slopes.shape(0x20), None);

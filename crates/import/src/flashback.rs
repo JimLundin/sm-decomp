@@ -1,5 +1,3 @@
-//! Import the Zebes flashback encounter's named sprite clips and normal boss colours.
-
 use crate::frames::SheetBuilder;
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
@@ -13,10 +11,6 @@ const SMALL: [u16; 6] = [0x97f7, 0x97fe, 0x9805, 0x981b, 0x9831, 0x9847];
 const LARGE: [u16; 6] = [0x985d, 0x9864, 0x987a, 0x9890, 0x98a6, 0x98bc];
 const NORMAL_BOSS: u16 = 0xe5c9;
 
-/// Read the encounter's art as named clips.
-///
-/// # Errors
-/// Invalid or incomplete maps and colours are refused.
 pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
     let read = Reader::new(rom, "flashback boss palette");
     let colours = read.colours(Place::new(ART_BANK, NORMAL_BOSS))?;

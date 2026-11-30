@@ -3,7 +3,6 @@ use crate::rom::Rom;
 use data::level::{BlockKind, BombableBts, PlmChoice};
 use data::room::Area;
 
-/// A file offset in a `LoROM` image.
 fn file(bank: u8, offset: u16) -> usize {
     (usize::from(bank & 0x7f) << 15) | usize::from(offset & 0x7fff)
 }
@@ -16,7 +15,6 @@ fn words(values: &[u16]) -> Vec<u8> {
     values.iter().flat_map(|word| word.to_le_bytes()).collect()
 }
 
-/// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
 fn rom() -> Option<Rom> {
     let path = std::env::var_os("SM_ROM").map_or_else(
         || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
@@ -25,8 +23,6 @@ fn rom() -> Option<Rom> {
     Rom::new(std::fs::read(path).ok()?).ok()
 }
 
-/// An invented list: a sound, a go-to into a body that shows a row of two cells and, past an
-/// offset header, a cell below, then grows back and ends.
 fn invented() -> Vec<u8> {
     let mut image = vec![0; 0x30_0000];
     let mut list = words(&[op::SOUNDS[4].0]);
@@ -38,7 +34,6 @@ fn invented() -> Vec<u8> {
         0x9100,
         &words(&[3, 0x9200, op::REGROW[0], op::END]),
     );
-    // A row of two (air, picture 12h flipped across; itself, 13h), then one cell at (0, 1).
     put(
         &mut image,
         0x9200,
@@ -92,7 +87,6 @@ fn a_list_reads_as_its_steps_its_go_to_followed() {
             Step::End,
         ]
     );
-    // The show is reached by the go-to as well as at its own place.
     assert_eq!(
         positions,
         [
@@ -142,8 +136,6 @@ fn the_games_reactions_import_with_their_marks() {
         let plm = places.plm_of(id, Script::Broken).unwrap();
         assert_eq!(places.runs(plm), Some(Runs::Script(id, Script::Broken)));
     }
-    // A special block's mark is its touch's reaction; a bombable one with its high bit set
-    // holds nothing.
     let crumble = reactions.named("crumble-1x1-regrows").unwrap();
     assert_eq!(
         reactions.mark(BlockKind::Special(PlmChoice::Common(0)), Area::Crateria),
@@ -159,7 +151,6 @@ fn the_games_reactions_import_with_their_marks() {
     );
 }
 
-/// A whole look is a picture, never flipped: a respawn word with a flip has none.
 #[test]
 fn a_flipped_whole_look_is_refused() {
     assert_eq!(whole_look(0x8058), Picture::new(0x58));

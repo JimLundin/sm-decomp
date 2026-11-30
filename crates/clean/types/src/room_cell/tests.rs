@@ -1,6 +1,3 @@
-//! The room-cell indices: each admits its own bounds and refuses the rest with the shared
-//! `OutOfRange`, naming the number and those bounds.
-
 use super::*;
 use crate::bounded::OutOfRange;
 

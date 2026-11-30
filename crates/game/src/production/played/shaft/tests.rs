@@ -6,7 +6,6 @@ use core::num::Wrapping;
 use types::{Pair, Parts};
 use world_doors::{Doors, FadeTime, Passage};
 
-/// The shaft's pad, under her with its wait `wait`, and the cover below.
 fn on_the_pad(wait: u16) -> PadAndCover {
     let her = fixtures::samus().position;
     let mut placed = PadAndCover::arrival(
@@ -27,7 +26,6 @@ fn on_the_pad(wait: u16) -> PadAndCover {
 fn while_the_pad_holds_her_her_moves_and_animation_dont_run_and_it_sets_her_height() {
     let mut held = state(Vec::new());
     held.station.pad_and_cover = on_the_pad(1);
-    // A pixel above the floor, so the pad's run lowers her to it.
     held.samus.movement.position.y = types::fixed(Wrapping(71), 0);
     let before = held.clone();
     let outputs = play(&mut held, types::button::RIGHT, Stage::Calm).unwrap();
@@ -45,7 +43,6 @@ fn while_the_pad_holds_her_her_moves_and_animation_dont_run_and_it_sets_her_heig
         held.station.pad_and_cover.holds_her(),
         "she reaches the floor held"
     );
-    // The next run lets her go after her frame, still held; the frame after, she moves.
     play(&mut held, types::button::RIGHT, Stage::Calm).unwrap();
     assert!(!held.station.pad_and_cover.holds_her());
     assert_eq!(
@@ -66,7 +63,6 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
     content.rooms.actors.beacon = beacon;
     let mut shaft = state(Vec::new());
     shaft.station.actors.head = Some(boss_ceres_ridley::HeadActor::Overlay);
-    // Step (24 / 8) mod 8 = 3 of the cycle.
     shaft.frame.finished_frames = 24;
     let outputs = play_with(&mut shaft, &content, types::Buttons::default(), Stage::Calm).unwrap();
     assert_eq!(
@@ -85,7 +81,6 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
     );
     assert_eq!(shaft.palette.screen[first + 6], types::Colour::BLACK);
     assert_eq!(shaft.frame.finished_frames, 25);
-    // In the escape a later piece owns the overlay.
     assert_eq!(
         play_with(
             &mut shaft,
@@ -97,8 +92,6 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
     );
 }
 
-/// As the colours come up, the lights run before the fade's step, so on its first step the
-/// beacon still shows; as they go dark the fade's step comes first, so the beacon shows none.
 #[test]
 fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_has() {
     let mut content = content();

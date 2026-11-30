@@ -1,44 +1,20 @@
-//! What her motion meets of the room: the clean blocks model's cells and the room's content,
-//! asked a span at a time.
-//!
-//! samus-movement asks about a span of her body (`types::Span`, `HerMotionAsksSpans`); the world
-//! hands it to the blocks (`RoomCells::meets`) and answers its cells back one per call as she
-//! reads them. Residual (#1091): world-blocks keeps its own `BodySpan`, so the span converts to
-//! it once per question; that step makes world-blocks ask the shared span. A cell the model
-//! counts past the room's cells, or a touch of a cell the blocks answer per touch, has no
-//! producer here: the world refuses it (`TheRoomRefuses`), and the step's refusal reaches the
-//! caller as its typed fault.
-
 use core::num::NonZeroU16;
 use types::{Block, Cell, GridCell, Hitbox, Pair, Span, Way, World};
 use world_blocks::{BodySpan, CellMet, RoomContent, SpanStart};
 
-/// Why her motion's world refuses a question (`TheRoomRefuses`): no producer here answers it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
-    /// A cell the model counts past the room's cells (`PastTheEdges`): the original reads earlier
-    /// memory there, which nothing supplies.
     PastTheCells,
-    /// A cell past its row's end, which the blocks answer as the next row's (`PastTheEdges`): a
-    /// scope that admits only the room's grid refuses it ([`MovementWorld::within_rows`]).
     PastTheRow,
-    /// A touch of a cell the blocks answer per touch (`AnswersToHerMotion`): its answer is the
-    /// blocks' step's, and no request sender feeds it her touches (#1023). An item's cell is one
-    /// until W3.
     PerTouch,
-    /// A cell read past the span's length, which `types::World` rules out.
     PastTheSpan,
 }
 
-/// Why the room's cells can't be her motion's world.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WorldFault {
-    /// A stand-in chain loops, which `types::World` rules out.
     StandInLoop(Cell),
 }
 
-/// The blocks' cells and the room's content, with the solid actors' boxes in their order. It
-/// loads only through [`MovementWorld::new`].
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(try_from = "SavedWorld", into = "SavedWorld")]
 pub struct MovementWorld {
@@ -47,7 +23,6 @@ pub struct MovementWorld {
     enemies: Vec<Hitbox>,
 }
 
-/// A [`MovementWorld`] as it saves, loaded back through its check.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct SavedWorld {
     cells: world_blocks::RoomCells,
@@ -75,10 +50,6 @@ impl From<MovementWorld> for SavedWorld {
 }
 
 impl MovementWorld {
-    /// Her motion's world over `cells` and `content`, with the solid actors `enemies`.
-    ///
-    /// # Errors
-    /// A stand-in chain that loops.
     pub fn new(
         cells: world_blocks::RoomCells,
         content: RoomContent,
@@ -93,7 +64,6 @@ impl MovementWorld {
         Ok(world)
     }
 
-    /// `types::World`'s contract: no stand-in chain loops.
     fn validate(&self) -> Result<(), WorldFault> {
         let cells = &self.cells;
         let width = u16::from(cells.width());
@@ -117,24 +87,20 @@ impl MovementWorld {
         Ok(())
     }
 
-    /// The blocks' cells.
     #[must_use]
     pub const fn cells(&self) -> &world_blocks::RoomCells {
         &self.cells
     }
 
-    /// The room's content.
     #[must_use]
     pub const fn content(&self) -> &RoomContent {
         &self.content
     }
 
-    /// Replace the solid actors' boxes.
     pub fn set_enemies(&mut self, enemies: Vec<Hitbox>) {
         self.enemies = enemies;
     }
 
-    /// This world as a scope admits it: every cell the blocks answer.
     #[must_use]
     pub const fn whole(&self) -> Admitted<'_> {
         Admitted {
@@ -143,8 +109,6 @@ impl MovementWorld {
         }
     }
 
-    /// This world for a scope that admits only the room's grid: a cell past its row's end is
-    /// refused too ([`Refusal::PastTheRow`]).
     #[must_use]
     pub const fn within_rows(&self) -> Admitted<'_> {
         Admitted {
@@ -153,30 +117,22 @@ impl MovementWorld {
         }
     }
 
-    /// The solid actors' boxes, in their order.
     #[must_use]
     pub fn enemies(&self) -> &[Hitbox] {
         &self.enemies
     }
 
-    /// Whether `at` is one of the room's cells.
     #[must_use]
     pub fn contains(&self, at: Cell) -> bool {
         self.cells.get(at).is_some()
     }
 
-    /// A room setup replaces a cell's kind with a plain solid block, its mark and look kept: the
-    /// shaft entry's (#1038).
     pub(crate) fn close(&mut self, at: Cell) -> Option<()> {
         self.cells.get_mut(at)?.kind = types::room_cell::CellKind::Solid;
         Some(())
     }
 
-    /// The blocks' answers to `span`, one cell per call in its order; `rows` refuses a cell past
-    /// its row's end.
     fn answers(&self, span: Span, rows: bool) -> impl FnMut() -> Result<Block, Refusal> + '_ {
-        // `GridCell` and `SpanStart` hold the same cells, 0 to 4,095, and `SpanLength` is 1 or
-        // more, so the conversion always holds.
         let met = SpanStart::new(span.first.into())
             .zip(NonZeroU16::new(span.length.get()))
             .map_or_else(Vec::new, |(first, length)| {
@@ -233,14 +189,12 @@ impl World for MovementWorld {
 
 #[cfg(test)]
 impl MovementWorld {
-    /// What her motion meets of the one cell `at`, or its refusal.
     pub(crate) fn one(&self, at: Cell) -> Result<Block, Refusal> {
         let cell = GridCell::new(at.x, at.y).ok_or(Refusal::PastTheCells)?;
         self.span(Span::one(cell))()
     }
 }
 
-/// A [`MovementWorld`] as a scope admits it: whole, or only the room's grid.
 #[derive(Clone, Copy, Debug)]
 pub struct Admitted<'a> {
     world: &'a MovementWorld,
@@ -248,7 +202,6 @@ pub struct Admitted<'a> {
 }
 
 impl Admitted<'_> {
-    /// The world inside.
     #[must_use]
     pub const fn world(&self) -> &MovementWorld {
         self.world

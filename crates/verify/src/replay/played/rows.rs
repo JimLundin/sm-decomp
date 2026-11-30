@@ -1,5 +1,3 @@
-//! The lock rows a run plays through, and their records.
-
 use crate::cache::Cache;
 use crate::lock::{Lock, Row, RowId};
 use crate::replay::cache_failure;
@@ -9,16 +7,10 @@ use crate::report::seeds;
 use oracle_record::FrameRecord;
 use std::path::Path;
 
-/// The lock rows a run plays through: its own, then each row that continues it, reached as the
-/// run reaches it. A row continues another when its seed's movie frame is the one after the
-/// other's last cut, from whichever capture of the movie; the run's cuts count on through it.
 struct Chain<'a> {
     lock: &'a Lock,
-    /// The repository, whose tables of seeds give their movie frames.
     root: &'a Path,
-    /// The movie frames of the repository's seeds.
     seeds: seeds::Seeds<'a>,
-    /// Each row reached so far, with the run's cut its own cut 0 is.
     reached: Vec<(u64, &'a Row)>,
 }
 
@@ -35,8 +27,6 @@ impl<'a> Chain<'a> {
         })
     }
 
-    /// Which reached row holds the run's `cut`, by its place in the chain, and its own cut
-    /// there, reaching the rows that continue the run up to it.
     fn place(&mut self, cut: u64) -> Result<(usize, u64), Outcome> {
         loop {
             let place = self.reached.len().saturating_sub(1);
@@ -61,11 +51,9 @@ impl<'a> Chain<'a> {
     }
 }
 
-/// The records of a run's chain of rows, each row's cache opened as the run reaches it.
 pub(in crate::replay) struct Rows<'a> {
     chain: Chain<'a>,
     cache: &'a Path,
-    /// The caches of the rows reached, in the chain's order.
     opened: Vec<Cache>,
     required_watch: Option<u32>,
     #[cfg(test)]
@@ -170,8 +158,6 @@ impl<'a> Rows<'a> {
         Ok(state)
     }
 
-    /// The rows from `row` on, their records in `cache` and their seeds' movie frames in the
-    /// tables of `root`.
     pub(in crate::replay) fn open(
         lock: &'a Lock,
         root: &'a Path,
@@ -192,12 +178,10 @@ impl<'a> Rows<'a> {
         super::witnesses::read(self.chain.root)
     }
 
-    /// Every subsequent record must distinguish an absent hit from an unwatched address.
     pub(in crate::replay) const fn require_watch(&mut self, pc: u32) {
         self.required_watch = Some(pc);
     }
 
-    /// The row that holds the run's `cut`, and its own cut there.
     pub(in crate::replay) fn place(&mut self, cut: u64) -> Result<(String, u64), Outcome> {
         let (place, own) = self.chain.place(cut)?;
         let (_, row) = self
@@ -208,7 +192,6 @@ impl<'a> Rows<'a> {
         Ok((row.id.0.clone(), own))
     }
 
-    /// Read the next native interval, including across a row boundary.
     pub(in crate::replay) fn successor(
         &mut self,
         cut: u64,
@@ -221,7 +204,6 @@ impl<'a> Rows<'a> {
         Ok(current)
     }
 
-    /// The record at the run's `cut`.
     pub(in crate::replay) fn record(&mut self, cut: u64) -> Result<FrameRecord, Outcome> {
         let (place, own) = self.chain.place(cut)?;
         while self.opened.len() <= place {

@@ -1,14 +1,8 @@
-//! "The shared steps' cases" of the blocks' spec: each case one frame of a program of an invented
-//! family, whose shows are letters, whose holds are frames, whose signal and spawn are letters and
-//! whose one own step, `own`, the owner answers as the case says.
-
 use super::*;
 
-/// The cases' family.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Letters;
 
-/// The cases' one step of their family's own, `own`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Own;
 
@@ -20,17 +14,12 @@ impl Family for Letters {
     type Own = Own;
 }
 
-/// How the cases' owner turns a show's hold into frames.
 #[derive(Clone, Copy)]
 enum Holds {
-    /// As they are.
     AsGiven,
-    /// A hold is twice its frames.
     Twice,
 }
 
-/// The cases' owner: how it answers `own`, if the case asks it (`None`, "any", where it never
-/// does), how it turns holds into frames, and how many times it carried out `own`.
 struct Answering {
     answer: Option<Flow>,
     holds: Holds,
@@ -51,12 +40,10 @@ impl Owner<Letters> for Answering {
     }
 }
 
-/// An owner the case never asks, taking holds as they are.
 const fn any() -> Answering {
     answers(None, Holds::AsGiven)
 }
 
-/// An owner answering `own` with `flow`, taking holds as they are.
 const fn answering(flow: Flow) -> Answering {
     answers(Some(flow), Holds::AsGiven)
 }
@@ -69,7 +56,6 @@ const fn answers(answer: Option<Flow>, holds: Holds) -> Answering {
     }
 }
 
-/// What a case hands out: `A@k`, a signal or a spawn.
 #[derive(Debug, PartialEq, Eq)]
 enum Handed {
     Show(char, usize),
@@ -123,7 +109,6 @@ const fn own() -> Step<Letters> {
     Step::Family(Own)
 }
 
-/// A cursor on step `step`, holding `hold`, with the count `count` or none.
 fn on(step: usize, hold: u16, count: Option<u16>) -> Cursor {
     Cursor {
         at: At::On(StepIndex(step)),
@@ -132,7 +117,6 @@ fn on(step: usize, hold: u16, count: Option<u16>) -> Cursor {
     }
 }
 
-/// A cursor before step `step`, holding `hold`, with the count `count` or none.
 fn before(step: usize, hold: u16, count: Option<u16>) -> Cursor {
     Cursor {
         at: At::Before(StepIndex(step)),
@@ -141,18 +125,14 @@ fn before(step: usize, hold: u16, count: Option<u16>) -> Cursor {
     }
 }
 
-/// R: 0 show `A` 1; 1 signal `s`; 2 repeat from 0, 3 times; 3 show `B` 4.
 fn program_r() -> Vec<Step<Letters>> {
     vec![show('A', 1), signal(), repeat(0, 3), show('B', 4)]
 }
 
-/// O: 0 show `A` 3; 1 `own`; 2 repeat from 0, 2 times; 3 show `B` 2.
 fn program_o() -> Vec<Step<Letters>> {
     vec![show('A', 3), own(), repeat(0, 2), show('B', 2)]
 }
 
-/// One frame of `steps` from `cursor`, with `owner`: the cursor after it (`None`, "ended"), what
-/// it handed out and how many times the owner carried out `own`.
 fn case(
     steps: Vec<Step<Letters>>,
     cursor: Cursor,
@@ -169,7 +149,6 @@ fn case(
     assert_eq!(owner.carried_out, carried_out, "times own was carried out");
 }
 
-/// `PR-go-on`.
 #[test]
 fn pr_go_on() {
     case(
@@ -182,7 +161,6 @@ fn pr_go_on() {
     );
 }
 
-/// `PR-go-on-past-end`.
 #[test]
 fn pr_go_on_past_end() {
     case(
@@ -195,13 +173,11 @@ fn pr_go_on_past_end() {
     );
 }
 
-/// `PR-past-last`.
 #[test]
 fn pr_past_last() {
     case(vec![show('A', 1)], on(0, 1, None), any(), None, &[], 0);
 }
 
-/// `PR-never-holds`.
 #[test]
 fn pr_never_holds() {
     case(
@@ -214,7 +190,6 @@ fn pr_never_holds() {
     );
 }
 
-/// `PR-repeat-starts`: the repeat finds no count and starts one.
 #[test]
 fn pr_repeat_starts() {
     case(
@@ -227,7 +202,6 @@ fn pr_repeat_starts() {
     );
 }
 
-/// `PR-repeat-again`.
 #[test]
 fn pr_repeat_again() {
     case(
@@ -240,7 +214,6 @@ fn pr_repeat_again() {
     );
 }
 
-/// `PR-repeat-last`.
 #[test]
 fn pr_repeat_last() {
     case(
@@ -253,7 +226,6 @@ fn pr_repeat_last() {
     );
 }
 
-/// `PR-repeat-once`.
 #[test]
 fn pr_repeat_once() {
     case(
@@ -266,7 +238,6 @@ fn pr_repeat_once() {
     );
 }
 
-/// `PR-repeat-no-hold`.
 #[test]
 fn pr_repeat_no_hold() {
     case(
@@ -279,7 +250,6 @@ fn pr_repeat_no_hold() {
     );
 }
 
-/// `PR-spawn`.
 #[test]
 fn pr_spawn() {
     case(
@@ -292,7 +262,6 @@ fn pr_spawn() {
     );
 }
 
-/// `PR-own-next`.
 #[test]
 fn pr_own_next() {
     case(
@@ -305,7 +274,6 @@ fn pr_own_next() {
     );
 }
 
-/// `PR-own-goto`.
 #[test]
 fn pr_own_goto() {
     case(
@@ -318,7 +286,6 @@ fn pr_own_goto() {
     );
 }
 
-/// `PR-own-hold`.
 #[test]
 fn pr_own_hold() {
     case(
@@ -331,7 +298,6 @@ fn pr_own_hold() {
     );
 }
 
-/// `PR-own-hold-counts`.
 #[test]
 fn pr_own_hold_counts() {
     case(
@@ -344,7 +310,6 @@ fn pr_own_hold_counts() {
     );
 }
 
-/// `PR-own-stay`.
 #[test]
 fn pr_own_stay() {
     case(
@@ -357,7 +322,6 @@ fn pr_own_stay() {
     );
 }
 
-/// `PR-own-stay-again`.
 #[test]
 fn pr_own_stay_again() {
     case(
@@ -370,7 +334,6 @@ fn pr_own_stay_again() {
     );
 }
 
-/// `PR-own-end`.
 #[test]
 fn pr_own_end() {
     case(
@@ -383,7 +346,6 @@ fn pr_own_end() {
     );
 }
 
-/// `PR-hold-by-owner`.
 #[test]
 fn pr_hold_by_owner() {
     case(
@@ -396,7 +358,6 @@ fn pr_hold_by_owner() {
     );
 }
 
-/// `PR-before-counts`.
 #[test]
 fn pr_before_counts() {
     case(
@@ -409,19 +370,16 @@ fn pr_before_counts() {
     );
 }
 
-/// `PR-showing-show`.
 #[test]
 fn pr_showing_show() {
     assert_eq!(Program(program_o()).showing(on(0, 2, None)), Some(&'A'));
 }
 
-/// `PR-showing-before`.
 #[test]
 fn pr_showing_before() {
     assert_eq!(Program(program_o()).showing(before(0, 1, None)), None);
 }
 
-/// `PR-showing-own`.
 #[test]
 fn pr_showing_own() {
     assert_eq!(Program(program_o()).showing(on(1, 5, Some(1))), None);

@@ -1,5 +1,3 @@
-//! Scoped proof of the effect spritemap encoder with a borrowed native origin.
-
 use game::intent::on_screen;
 use game::state::video::NmiBatch;
 use import::rom::Rom;
@@ -32,7 +30,6 @@ fn first_smoke_picture_matches_the_prepared_and_published_oam_prefix() {
         .find(|slot| word(0x1997 + slot) == 0xe509)
         .unwrap();
     let origin = Pair {
-        // At this cut the passage retains the actor shake of one pixel up and left.
         x: on_screen(word(0x1a4b + first), word(0x0911)).saturating_sub(1),
         y: on_screen(word(0x1a93 + first), word(0x0915)).saturating_sub(1),
     };

@@ -1,5 +1,3 @@
-//! Runs every vector and observation in the world-shaft-entry vector file through the model.
-
 #![cfg(test)]
 
 use std::collections::BTreeMap;
@@ -60,7 +58,6 @@ struct Input {
     then: Option<Setup>,
 }
 
-/// A count of lines, or the word "None" for no split.
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone)]
 #[serde(untagged)]
 enum Lines {
@@ -80,9 +77,6 @@ impl Lines {
     }
 }
 
-/// The view as a vector states it. The HUD's mode, the outside and mirror settings and the
-/// scroll are carried by the setup untouched, so the model never holds them: the test checks
-/// they come out as they went in.
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 struct ViewRecord {
@@ -190,7 +184,6 @@ struct DoorRecord {
     cells: Vec<CellRecord>,
 }
 
-/// The room grid a vector lists; a cell it doesn't list is never read.
 struct Grid(BTreeMap<[u16; 2], RoomCell>);
 
 impl RoomGrid for Grid {
@@ -247,7 +240,6 @@ fn run_door(vector: &Vector) {
     let after: DoorRecord = vector.after.clone().try_into().expect("a door record");
     let mut grid = Grid::of(&before.cells);
     let mut placement = if before.placement {
-        // The vector doesn't name a pending placement's anchor; its first cell stands in.
         DoorPlacement::Pending(cell(before.cells[0].at))
     } else {
         DoorPlacement::Absent
@@ -311,8 +303,6 @@ fn every_vector_passes() {
     }
 }
 
-/// An oracle record of what the room requests at a cut. The cut's kind and what the display
-/// shows (`ppu_mode`, `published_*`) belong to the display, which no entry here decides.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Observation {
@@ -344,7 +334,6 @@ struct Observation {
     haze: Option<HazeRecord>,
 }
 
-/// The shaft during the escape as the observations meet it: 16 by 48 cells, the door's still a door.
 struct ShaftInTheGetaway {
     grid: Grid,
 }
@@ -393,13 +382,10 @@ impl ShaftInTheGetaway {
     }
 }
 
-/// The oracle records follow one run: into the shaft during the escape, its first block-script turn,
-/// then out through the passage step by step.
 #[test]
 fn every_observation_holds() {
     let file = file();
     let mut shaft = ShaftInTheGetaway::new();
-    // The hall she comes from: tiled, flat, its own transform.
     let mut view = RoomView {
         mode: ScreenMode::Tiled,
         affine: AffineView::Disabled,

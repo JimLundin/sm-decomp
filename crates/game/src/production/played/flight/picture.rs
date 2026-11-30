@@ -1,7 +1,3 @@
-//! The flight's sprites drawn: the flight's report says which sprites are drawn, front first,
-//! where each piece lands and each sprite's draw for the sprite budget; this writes each piece
-//! with its drawing's picture and colour row where the budget places it.
-
 use crate::exact::oam::PARKED as HIDDEN_PIECE;
 use crate::intent::{Placing, SpriteDraw, SpritePiece};
 use crate::production::sprite_budget::Refusal;
@@ -12,20 +8,12 @@ use screens_flight::{Appearance, DrawnSprite, FrameReport, Landing};
 use types::Pair;
 use types::sprite_budget::{Draw, Pieces};
 
-/// Why the flight's sprites can't be drawn. Nothing is uploaded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
-    /// The sprite budget can't place a draw; the picture is then partway drawn.
     Sprites(Refusal),
-    /// A sprite's pieces or its draw don't match its drawing's pieces.
     Unmatched,
 }
 
-/// Draw the sprites the flight reports this frame and publish them through NMI. An empty
-/// picture clears the high table and hides the unused low entries by Y.
-///
-/// # Errors
-/// [`Fault`] when a sprite doesn't match its drawing or the budget can't place it.
 pub fn publish(
     video: &mut Video,
     report: &FrameReport,
@@ -59,7 +47,6 @@ pub fn publish(
     Ok(())
 }
 
-/// A drawn sprite's pieces, each its drawing's piece in order, where the flight lands it.
 fn pieces(sprite: &DrawnSprite, pictures: &SpritePictures) -> Result<SpriteDraw, Fault> {
     let (map, art) = drawing(sprite.appearance, pictures);
     if map.entries.len() != sprite.pieces.len() {
@@ -88,7 +75,6 @@ fn pieces(sprite: &DrawnSprite, pictures: &SpritePictures) -> Result<SpriteDraw,
     Ok(SpriteDraw { pieces })
 }
 
-/// The drawing a sprite shows in its look, with its art's colour row.
 const fn drawing(appearance: Appearance, pictures: &SpritePictures) -> (&Spritemap, &SpriteArt) {
     match appearance {
         Appearance::RushingStars => (&pictures.rushing.map, &pictures.rushing),

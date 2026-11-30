@@ -1,5 +1,3 @@
-//! Checks body placement admission at ordinary drawing opportunities, without body art.
-
 use samus_appearance::OrdinaryBodyDraw;
 use serde::Deserialize;
 use types::Parity;
@@ -11,7 +9,6 @@ use super::read_file;
 pub struct FlickerVector {
     id: String,
     source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
     protection_while_drawn: u16,

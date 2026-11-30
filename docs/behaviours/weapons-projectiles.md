@@ -1,5 +1,7 @@
 # Power beam and cinematic missiles
 
+Mechanisms: none
+
 Vectors: [weapons-projectiles.toml](../../scenarios/vectors/weapons-projectiles.toml).
 
 ## Header
@@ -429,3 +431,65 @@ encounter's burst request.
 - an impact remains live → each intro visit omits the impact picture. Existing exhaust remains eligible and ages [W-missile-draw-impact].
 - When the intro hides Samus and her shots, skip weapon presentation [W-missile-draw-hidden].
 - checked: oracle (W-missile-draw-first, W-missile-draw-twice, W-missile-draw-retire, W-missile-draw-clip, W-missile-draw-impact, W-missile-draw-hidden)
+
+## Source references
+
+- [clean/types/src/weapons.rs](../../crates/clean/types/src/weapons.rs)
+  - `ShotSpacing` (`UpdateMode`)
+- [src/domain.rs](../../crates/clean/weapons_projectiles/src/domain.rs)
+  - `BeamPictures` (`Clip`, `ClipEnding`, `ClipFrame`, `ClipId`, `ClipLibrary`, `Frame`,
+    `FrameHold`, `PowerBeam`, `WeaponContent`, `WeaponContent::clips`)
+  - `BeamTrail` (`Event`, `TrailAppearanceId`)
+  - `BeamVisibility` (`DrawView`, `FlickerPhase`, `PictureId`, `PictureIntent`, `PictureIntents`,
+    `ScreenCentre`, `ScreenOrigin`, `ShotSlot::even`, `ShotState::body`)
+  - `CannonOrigin` (`CannonInput`, `Muzzle`, `MuzzleAim`, `Offset`, `SamusCentre`)
+  - `CinematicMissilePictures` (`ExhaustIntent`, `ExhaustPuff`, `IntroPictures`)
+  - `EndingShot` (`ShotState`, `State`, `State::consume`)
+  - `FlyingBeam` (`Axes`, `BeamSpeed`, `FixedPosition`, `Heading::axes`)
+  - `HoldingShoot` (`CannonInput`, `Damage`, `Event`, `PowerBeam`, `ShotBody`, `ShotCount`,
+    `ShotSlot`, `State`)
+  - `InheritedMotion` (`Heading`, `Inheritance`, `MovementDistance`)
+  - `LeavingView` (`ScreenOrigin`)
+  - `MissileBurst` (`MissileContent`, `ShotKind`)
+  - `MissileExhaust` (`EXHAUST_POSITIONS`, `Event::PuffRequest`, `ExhaustAppearance`,
+    `ExhaustFrame`, `ExhaustPuff`, `ExhaustSlot`, `MissileContent`, `State`)
+  - `MissileRelease` (`Event::ClearSelection`, `Event::MissileDebit`, `IntroFightUpdate`,
+    `MissileContent`, `MissileSupply`)
+  - `MissileTravel` (`IntroFightUpdate`, `MissileCandidate`, `MissileLaunch`, `ShotKind`,
+    `WeaponContent`, `World::contact_point`)
+  - `MuzzleContact` (`PixelFraction`)
+  - `NewlyCreated` (`State::newly_created`)
+  - `ShotContact` (`Axis`, `Contact`, `ContactResponse`, `Event`, `Radius`, `RoomScreens`,
+    `ShotSlot::DESCENDING`, `World`)
+  - `ShotSpacing` (`FrameWord`, `UpdateInput`)
+- [src/lib.rs](../../crates/clean/weapons_projectiles/src/lib.rs)
+  - `BeamPictures` (`UpdatePass<'a, W>::clips`, `UpdatePass<'a, W>::update_slot`, `update_clip`)
+  - `BeamTrail` (`Rules`, `UpdatePass<'a, W>::fly_beam`, `update_trail`)
+  - `BeamVisibility` (`pictures`, `screen_centre`)
+  - `CannonOrigin` (`cannon_origin`, `offset_word`, `prepare_shot`)
+  - `CinematicMissilePictures` (`VISIBLE_SCREEN_END`, `age_puff`, `intro_pictures`)
+  - `EndingShot` (`UpdatePass<'a, W>::update_slot`, `remove_shot`)
+  - `FlyingBeam` (`FixedPosition::integer`, `FixedPosition::move_by`, `Rules`, `UpdatePass<'a,
+    W>::fly_beam`, `accelerate`)
+  - `HoldingShoot` (`UpdatePass<'a, W>::launch_beam`, `cannon_available`, `first_radius`,
+    `first_zero_damage_slot`, `prepare_shot`, `prepared_body`, `reserve_shot`)
+  - `InheritedMotion` (`inherited_motion`)
+  - `LeavingView` (`UpdatePass<'a, W>::launch_beam`, `UpdatePass<'a, W>::update_slot`,
+    `inside_view`, `remove_outside_lifetime_view`, `within_lifetime_view`)
+  - `MissileBurst` (`BURST_COOLDOWN_CAP`, `UpdatePass<'a, W>::fly_missile`, `encounter_hit`,
+    `missile_burst`)
+  - `MissileExhaust` (`EXHAUST_INTERVAL`, `UpdatePass<'a, W>::fly_missile`, `missile_exhaust`,
+    `offset_word`, `place_puff`)
+  - `MissileRelease` (`MISSILE_PROTECTION`, `MISSILE_SPACING`, module, `UpdatePass<'a,
+    W>::release_missile`, `cannon_available`, `first_radius`, `first_zero_damage_slot`,
+    `missile_body`, `update_intro_fight`)
+  - `MissileTravel` (`LEFT_SPEED_GAIN`, `MISSILE_LAUNCH_BASE`, `UpdatePass<'a, W>::fly_missile`,
+    `missile_candidates`, `missile_travel`, `width_admits_contact`)
+  - `MuzzleContact` (`FixedPosition::fraction`, `UpdatePass<'a, W>::launch_beam`, `muzzle_contact`,
+    `prepared_body`)
+  - `NewlyCreated`
+  - `ShotContact` (`EdgeGeometry`, `ShotBody::centre`, `UpdatePass`, `UpdatePass<'a, W>::fly_beam`,
+    `UpdatePass<'a, W>::update_slots`, `burst`, `contact_edge`, `edge_geometry`)
+  - `ShotSpacing` (`UpdatePass<'a, W>::run`, `update`, `update_spacing`)
+- [src/tests.rs](../../crates/clean/weapons_projectiles/src/tests.rs)
+  - `NewlyCreated` (`creation`)

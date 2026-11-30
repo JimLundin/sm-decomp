@@ -1,5 +1,7 @@
 # Blackout in the shaft
 
+Mechanisms: types::palette
+
 Vectors: [screens-blackout.toml](../../scenarios/vectors/screens-blackout.toml).
 
 ## Header
@@ -143,3 +145,33 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
 
 - On a wait or dimming pass the timer's sprites come first, then Samus's standing picture. The timer
   covers her where they overlap [B-locked-picture, R-wait-200].
+
+## Source references
+
+- [src/scene.rs](../../crates/clean/screens_blackout/src/scene.rs)
+  - `CutsMakeWork` (`Request::FinishSaveWrite`, `begin`, `publish`, `save_completed`)
+  - `DepartureHandoff` (`MUSIC_STOP_DELAY`, `Request::CaptureEscapeSave`,
+    `Request::DisableShaftInterrupts`, `Request::DispatchExplosion`, `Request::PrepareSpriteOnly`,
+    `Request::PrepareStationExplosion`, `Request::Silence`, `Request::StopMusic`,
+    `SILENCED_CHANNELS`, `destination`, `dispatch`, `publish`, `save_completed`, `subtitles`,
+    `vertical_interval_ended`)
+  - `ElevatorStopsSamus` (`Request::StandAndLock`, `shaft_pass`)
+  - `LockedRoomPass` (`PLAY_FRAMES_PER_PASS`, `RANDOM_DRAWS_PER_PASS`, `Request::RoomPass`,
+    `RoomPass`, `RoomPass::countdown`, `room_pass`)
+  - `LockedStatusBar` (`locked_pass`)
+  - `PlatformWait` (`RoomWork::Locked`, `dim`, `dimmer`, `locked_pass`, `waited`)
+- [clean/types/src/ceres_blackout.rs](../../crates/clean/types/src/ceres_blackout.rs)
+  - `CutsMakeWork` (`StatusBarFrames`)
+  - `DepartureHandoff` (`BlackoutTimer`, `CarriedRun`, `FinishedPasses`, `FlightRoute`,
+    `ShaftStage`)
+  - `ElevatorStopsSamus` (`BlackoutTimer`, `WHOLE_WAIT`, `WaitPasses::WHOLE`)
+  - `LockedStatusBar` (`CountdownRuns::OnlyShows`, `Mover::StationElevator`, `OrdinaryHudInputs`,
+    `StatusBarFrames`, `StatusBarInputs`)
+  - `PlatformWait` (`WaitPasses`, `WorkPass`)
+- [game/src/production/blackout.rs](../../crates/game/src/production/blackout.rs)
+  - `CutsMakeWork` (`State::begin`, `State::publish`)
+  - `LockedRoomPass` (`State::room`)
+- [game/src/production/blackout/hud.rs](../../crates/game/src/production/blackout/hud.rs)
+  - `LockedStatusBar` (`LockedHud::prepare`)
+- [game/src/production/played/hud.rs](../../crates/game/src/production/played/hud.rs)
+  - `LockedStatusBar` (`super::State::ordinary_hud`)

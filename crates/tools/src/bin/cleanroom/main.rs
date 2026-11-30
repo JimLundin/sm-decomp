@@ -1,22 +1,3 @@
-//! The clean room's scans (MODEL §5, "The clean room is enforced by construction").
-//!
-//! `cleanroom scan [--lexicon DIR] [--allow FILE] PATH...`: checks 1 to 3 on files, directories
-//! (recursively) or `-` (standard input, for commit messages and briefs). Exit 1 on a finding.
-//!
-//! `cleanroom mirror [--lexicon DIR] SPEC DECODE MODEL...`: check 4, on a spec, its decode notes
-//! (or `-` for none) and the model's Rust files or directories.
-//!
-//! `cleanroom names LANE`: the name scan `cleanroom test` asks the relay for, run outside the box
-//! on the files a TOML request on standard input holds, each against its text at the export's
-//! first commit as LANE's baseline holds it. It prints each file's new hits' count and line
-//! numbers, never the words, and the bytes of its lines the baseline doesn't hold.
-//!
-//! `cleanroom lexicon LOGS_DIR... -- WORDS ROUTES`: the observer side, from the repository root.
-//! Rebuilds `tools/cleanroom/scan_lexicon` with a fresh salt from the bank logs (every `.txt`
-//! under each `LOGS_DIR`), `verify`'s decoders and sources, `data`'s pose list, the decode notes,
-//! a file of distinctive single words and a file of route markers, both kept outside the
-//! repository. Nothing it reads is written out unhashed.
-
 mod export;
 mod import;
 mod launch;
@@ -58,7 +39,6 @@ const USAGE: &str = "usage: cleanroom export [--commit COMMIT] [--review] DOMAIN
 const DEFAULT_LEXICON: &str = "tools/cleanroom/scan_lexicon";
 const DEFAULT_ALLOW: &str = "tools/cleanroom/scan_allow.txt";
 
-/// All files under `path`, or `path` itself; acquisition errors are never exclusions.
 fn files(path: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
     if fs::metadata(path)
         .map_err(|e| format!("{}: {e}", path.display()))?
@@ -86,7 +66,6 @@ fn directory_entries(
     entries.collect()
 }
 
-/// Only directory-discovered non-source binary members are deliberately excluded.
 fn source_text(
     path: &Path,
     explicit: bool,
@@ -120,7 +99,6 @@ fn read(path: &str) -> Result<String, String> {
     fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))
 }
 
-/// `--flag VALUE` pairs at the front of `args`, then the rest.
 type Options<'a> = (Vec<(&'a str, &'a str)>, &'a [String]);
 
 fn options<'a>(args: &'a [String], flags: &[&str]) -> Result<Options<'a>, String> {
@@ -326,7 +304,6 @@ fn scan_text(repo: &Path, name: &str, text: &str) -> Result<String, String> {
     Ok(out)
 }
 
-/// `[--commit COMMIT] [--review] DOMAIN BRIEF`, as `export` and `launch` take them.
 fn export_args(args: &[String]) -> Result<(export::Export<'_>, &Path), String> {
     let mut commit = "HEAD";
     let mut role = export::Role::Implementer;

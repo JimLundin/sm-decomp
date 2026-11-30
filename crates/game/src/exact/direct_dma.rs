@@ -1,49 +1,32 @@
-//! The byte pipeline of an increasing direct transfer to the two VRAM ports.
-
 use data::dma::BusAddress;
 use serde::{Deserialize, Serialize};
 
 use crate::state::video::{BBusRegister, DmaChannel, DmaControl, VramWord};
 
-/// A write in the bus pipeline. The offset fixes both the word and its byte lane.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PendingWrite {
-    /// Byte offset within the transfer destination.
     pub offset: u16,
-    /// Accepted byte waiting to be written.
     pub value: u8,
 }
 
-/// A direct transfer suspended at a display cut.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Transfer {
-    /// First address on the source bus.
     pub source: BusAddress,
-    /// First word on the destination bus.
     pub destination: VramWord,
-    /// Full transfer length in bytes.
     pub length: u16,
-    /// Number of source reads accepted.
     pub accepted: u16,
-    /// Number of VRAM writes completed.
     pub committed: u16,
-    /// Most recently accepted write, if it still waits in the pipeline.
     pub pending: Option<PendingWrite>,
-    /// Source selected for the read in progress.
     pub selected: Option<BusAddress>,
 }
 
-/// Why a direct transfer cannot make the requested progress.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
-    /// Incoherent progress or VRAM storage.
     Position,
-    /// The next read needs a live source outside the available bytes.
     Source,
 }
 
 impl Transfer {
-    /// The transfer before its first read selection.
     #[must_use]
     pub const fn new(source: BusAddress, destination: VramWord, length: u16) -> Self {
         Self {
@@ -57,10 +40,6 @@ impl Transfer {
         }
     }
 
-    /// Check a receipt against this transfer and the available immutable source span.
-    ///
-    /// # Errors
-    /// Progress cannot go back, lose an outstanding read, or reach an unavailable source.
     pub fn validate(
         &self,
         memory: &[u16],
@@ -82,10 +61,6 @@ impl Transfer {
         Ok(())
     }
 
-    /// Accept reads up to the supplied count and leave the next selected read where indicated.
-    ///
-    /// # Errors
-    /// A receipt outside the supported source span or inconsistent with carried work is refused.
     pub fn advance(
         &mut self,
         memory: &mut [u16],
@@ -111,10 +86,6 @@ impl Transfer {
         Ok(())
     }
 
-    /// Retire the last pending write after the final byte has been accepted.
-    ///
-    /// # Errors
-    /// Draining requires the complete transfer and a valid VRAM buffer.
     pub fn drain(&mut self, memory: &mut [u16]) -> Result<(), Fault> {
         if self.accepted != self.length {
             return Err(Fault::Position);
@@ -122,10 +93,6 @@ impl Transfer {
         self.retire_pending(memory)
     }
 
-    /// Finish a destination write when the source bus has not selected another read yet.
-    ///
-    /// # Errors
-    /// The transfer needs a pending write, an idle source bus and complete VRAM storage.
     pub fn retire_pending(&mut self, memory: &mut [u16]) -> Result<(), Fault> {
         if self.selected.is_some()
             || self.pending.is_none()
@@ -152,13 +119,11 @@ impl Transfer {
         }
     }
 
-    /// The live VRAM word address, which advances after the high byte writes.
     #[must_use]
     pub const fn vram_cursor(&self) -> VramWord {
         VramWord(self.destination.0.wrapping_add(self.committed / 2) & 0x7fff)
     }
 
-    /// Update the DMA channel's changing registers and retain unrelated HDMA fields.
     pub fn project_channel(&self, channel: &mut DmaChannel) {
         channel.control = DmaControl::TO_TWO_REGISTERS;
         channel.destination = BBusRegister::VramData;

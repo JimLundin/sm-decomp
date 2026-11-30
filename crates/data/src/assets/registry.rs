@@ -1,6 +1,3 @@
-//! Stable content names and their dense runtime keys.
-
-/// The names of one content kind, in key order.
 #[derive(Clone, Copy, Debug)]
 pub struct Registry<K> {
     names: &'static [&'static str],
@@ -8,32 +5,27 @@ pub struct Registry<K> {
 }
 
 impl<K> Registry<K> {
-    /// Register names in dense key order.
     #[must_use]
     pub const fn new(names: &'static [&'static str], key: fn(u16) -> K) -> Self {
         Self { names, key }
     }
 
-    /// Names in dense key order.
     #[must_use]
     pub const fn names(&self) -> &'static [&'static str] {
         self.names
     }
 
-    /// All registered keys in order.
     pub fn ids(&self) -> impl Iterator<Item = K> + '_ {
         (0..self.names.len())
             .filter_map(|place| u16::try_from(place).ok())
             .map(self.key)
     }
 
-    /// The name at a dense key's place.
     #[must_use]
     pub fn name(&self, place: u16) -> Option<&'static str> {
         self.names.get(usize::from(place)).copied()
     }
 
-    /// The runtime key for a stable content name.
     #[must_use]
     pub fn id(&self, name: &str) -> Option<K> {
         let place = self
@@ -44,7 +36,6 @@ impl<K> Registry<K> {
     }
 }
 
-/// Declare stable names and their key constants in one list.
 macro_rules! define_registry {
     (
         $(#[$table_doc:meta])*

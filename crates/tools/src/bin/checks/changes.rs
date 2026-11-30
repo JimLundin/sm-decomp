@@ -1,6 +1,3 @@
-//! What a change adds since its base: the base is the merge base of a named commit and `HEAD`,
-//! and the change runs from there to the working tree, untracked files included.
-
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::fs;
@@ -8,7 +5,6 @@ use std::io::Read as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// One line a change adds, numbered as the working tree has it.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Added {
     pub path: String,
@@ -39,12 +35,10 @@ fn git(root: &Path, args: &[&str]) -> Result<String, String> {
     String::from_utf8(output.stdout).map_err(|e| format!("git {}: {e}", args.join(" ")))
 }
 
-/// The commit the change starts from: the merge base of `base` and `HEAD`.
 pub fn merge_base(root: &Path, base: &str) -> Result<String, String> {
     Ok(git(root, &["merge-base", base, "HEAD"])?.trim().to_owned())
 }
 
-/// The added lines of a `git diff -U0` patch, numbered in the new file.
 pub fn parse_diff(diff: &str) -> Vec<Added> {
     let mut added = Vec::new();
     let mut path: Option<String> = None;
@@ -76,7 +70,6 @@ pub fn parse_diff(diff: &str) -> Vec<Added> {
     added
 }
 
-/// The Rust lines added under `directories` since `base`, in the working tree.
 pub fn added(root: &Path, base: &str, directories: &[&str]) -> Result<Vec<Added>, String> {
     let mut args = vec![
         "diff",
@@ -103,7 +96,6 @@ pub fn added(root: &Path, base: &str, directories: &[&str]) -> Result<Vec<Added>
     Ok(lines)
 }
 
-/// Paths added or changed since `base` in the working tree, untracked files included.
 pub fn changed_paths(root: &Path, base: &str, directory: &str) -> Result<BTreeSet<String>, String> {
     let changed = git(
         root,
@@ -138,7 +130,6 @@ pub fn changed_paths(root: &Path, base: &str, directory: &str) -> Result<BTreeSe
         .collect())
 }
 
-/// The places added lines sit at, by path and line.
 pub fn places(added: &[Added]) -> BTreeSet<(&str, usize)> {
     added
         .iter()
@@ -146,7 +137,6 @@ pub fn places(added: &[Added]) -> BTreeSet<(&str, usize)> {
         .collect()
 }
 
-/// The Rust files under `directories` at `commit`, with their text.
 pub fn files_at(
     root: &Path,
     commit: &str,
@@ -207,7 +197,6 @@ pub fn files_at(
     Ok(files)
 }
 
-/// One file's text at `commit`, or `None` where it has none.
 pub fn file_at(root: &Path, commit: &str, path: &str) -> Result<Option<String>, String> {
     if git(root, &["ls-tree", "--name-only", commit, "--", path])?.is_empty() {
         return Ok(None);

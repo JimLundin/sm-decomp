@@ -1,5 +1,3 @@
-//! The station explosion the played run reads: record projections, the seed State and drawing.
-
 mod drawing;
 mod projections;
 pub(super) mod scoped;
@@ -19,28 +17,17 @@ const FLOW: usize = 0x0998;
 const DESTINATION: usize = 0xd914;
 const PENDING: u16 = 0xc11b;
 
-/// Spec: `SceneStartsDark`. The finished frames of the dark wait, counted from the request.
 const DARK_FRAMES: u16 = 9;
-/// The palette effect object IDs, eight words; the first place's is the last word.
 const EFFECT_IDS: usize = 0x1e7d;
 const LIGHT_PLACE: usize = 0x1e8b;
 const NAVIGATION_LIGHT: u16 = 0xe1b8;
-/// The scene's request codes for a stop of every colour effect and a start of the light.
 const STOP_CODE: u16 = 8;
 const START_CODE: u16 = 9;
 
-/// The dark wait left at `now`: no RAM word holds it, so it is the finished frames since
-/// `requested`, the finished-frame count at the cut that set the stage.
 pub(super) fn dark_left(now: &FrameRecord, requested: u16) -> Result<u16, Outcome> {
     Ok(DARK_FRAMES.saturating_sub(word(now, FINISHED)?.wrapping_sub(requested)))
 }
 
-/// The colour effect requests the record shows at the setup cut, `prior` to `now`.
-///
-/// Only the light's start is evidenced: the light's object appears in the first place. The
-/// stop is inferred from no other place running after the setup, which every place being free
-/// before it makes true with or without a stop (screens-explosion gaps G2). The adapter's
-/// forwarding of both requests is the played run's, through its palette.
 pub(super) fn colour_requests(prior: &FrameRecord, now: &FrameRecord) -> Result<Vec<u16>, Outcome> {
     let mut requests = Vec::new();
     let mut others = false;
@@ -127,8 +114,6 @@ pub(super) fn finished(record: &FrameRecord) -> bool {
     matches!(record.cut, RecordCut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested)
 }
 
-/// The cut's completion, its post-service music reply and, for a finished cut, T1's count of
-/// the frames it finished: the finished-frame counter's advance over the cut (#1049).
 pub(super) fn timing(previous: &FrameRecord, record: &FrameRecord) -> Result<Cut, Outcome> {
     if !finished(record) {
         return Ok(Cut::Unfinished);

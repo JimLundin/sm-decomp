@@ -1,5 +1,3 @@
-//! Native qualification of the first room's direct OAM write and NMI palette publication.
-
 use super::{Run, appearance, connected, movement, open_rows, polled, read_lock, seed_controller};
 use crate::replay::landing_site;
 
@@ -17,7 +15,6 @@ fn arrival_writes_the_first_oam_word_and_publishes_the_room_palette() {
     };
     let mut run = Run::admit(&seed, &content, &sources.rom).unwrap();
     let mut controller = seed_controller(&seed).unwrap();
-    // This scope admits the completed flight's OAM, which the room receives.
     let carried = landing_site::oam(&seed).unwrap();
     run.state.room_video.video.batch.oam = carried;
     run.state.room_video.video.memory.oam = carried;

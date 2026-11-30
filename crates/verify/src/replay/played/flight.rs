@@ -1,18 +1,3 @@
-//! A run from the flight to Ceres's first frame, through the new game's dark preparation.
-//!
-//! The run starts the flight with the scene imported from the player's ROM. It admits the frame
-//! counts and random sequence once at the flight's seed and carries both into the new game's
-//! preparation. [`BORROWED`] names the platform, audio and loading answers it reads.
-//!
-//! The comparison checks which scene is active and both counters at every cut. In flight, the
-//! random number is checked at finished cuts. The flight's brightness and ordered music
-//! requests with their initial delays are checked at every cut. Once setup is done, the run
-//! also checks the stage, plane, transform, scroll, flash, fade, label, sprites and letters typed.
-//! The handoff carries the frame clock and the brightness the flight hands on into the room
-//! runner. The new game builds its arrival from that brightness, compared on the handoff's cut,
-//! and the runner goes on through the preparation, HUD setup, the fade and the rooms. [`MASKED`]
-//! lists the streams outside the comparison.
-
 use super::{Report, Stop, arrival, frame, rows::Rows, word};
 use crate::replay::compare::{CompareFault, Observation, compare};
 use crate::replay::{data_failure, result::Outcome};
@@ -30,7 +15,6 @@ use types::Fixed;
 use types::brightness::Blanking;
 use types::flight::{Drifter, FlightStage, MusicRequest, Scene, State, TypedLetter, VortexLook};
 
-/// The streams outside the comparison and their owners.
 pub const MASKED: &[&str] = &[
     "CGRAM: the flight's colours as the setup loads them at cut 32 (T1), and the colours that cycle from the turn on (R4)",
     "before the turn, the low OAM lanes past those the frame drew, which keep what earlier frames left (E1)",
@@ -42,13 +26,11 @@ pub const MASKED: &[&str] = &[
     "the preparation's transient room, palettes and actors before their publication (R2, C1)",
 ];
 
-/// The frame owner's initial State comes from the flight's first frame.
 const SEED_HELD: &[&str] = &[
     "the frame counts and random number at the flight's start",
     "health, item controls, room quake, sound queue occupancy and shot charge from the flight's seed",
 ];
 
-/// What a flight run borrows from the record (decision 35).
 pub(super) const BORROWED: &[&str] = &[
     "lag: whether each cut's frame of work finished",
     "lag: whether a frame of work begins, the last one's done",
@@ -61,23 +43,18 @@ pub(super) const BORROWED: &[&str] = &[
     "the escape countdown's start: the timer set between two records, at the time the second holds, until the station's boss raises it",
 ];
 
-/// The rules the run plays: the game as it ships.
 const RULES: Rules = Rules::REFERENCE;
 
-/// The game state of the flight to Ceres, and the cinematic function of its first frame.
 const FLIGHT: u16 = 0x1e;
 const FIRST_FRAME: u16 = 0xbca0;
-/// The cinematic function while the label is typed.
 const LABEL_FUNCTION: u16 = 0xa38f;
 
-/// Audio's queue holds eight words and its write index counts bytes.
 const MUSIC_QUEUE_BYTES: u16 = 16;
 const MUSIC_QUEUE_MASK: u16 = MUSIC_QUEUE_BYTES - 1;
 const MUSIC_QUEUE_NEXT: WramWord = wram("MUSIC_QUEUE_NEXT", 0x0639);
 const MUSIC_TRACKS: WramWord = wram("MUSIC_TRACKS", 0x0619);
 const MUSIC_DELAYS: WramWord = wram("MUSIC_DELAYS", 0x0629);
 
-/// The cinematic function of each stage.
 const STAGES: [(u16, Stage); 7] = [
     (FIRST_FRAME, Stage::Starting),
     (0xbde4, Stage::WaitingForMusic),
@@ -88,12 +65,10 @@ const STAGES: [(u16, Stage); 7] = [
     (0xc100, Stage::Done),
 ];
 
-/// The plane: its angle, zoom and position (integer and fraction words).
 const ANGLE: WramWord = wram("MODE7_ANGLE", 0x198d);
 const ZOOM: WramWord = wram("MODE7_ZOOM", 0x198f);
 const X: [WramWord; 2] = [wram("BG1_X", 0x1993), wram("BG1_X_FRACTION", 0x1991)];
 const Y: [WramWord; 2] = [wram("BG1_Y", 0x1997), wram("BG1_Y_FRACTION", 0x1995)];
-/// The transformation's mirrors, and the scroll's.
 const TRANSFORM: [WramWord; 4] = [
     wram("M7A", 0x0078),
     wram("M7B", 0x007a),
@@ -101,19 +76,14 @@ const TRANSFORM: [WramWord; 4] = [
     wram("M7D", 0x007e),
 ];
 const SCROLL: [WramWord; 2] = [wram("BG1_SCROLL_X", 0x00b1), wram("BG1_SCROLL_Y", 0x00b3)];
-/// The colour math backdrop's mirrors, one per channel, and its level's bits.
 const FLASH: [usize; 3] = [0x0074, 0x0075, 0x0076];
 const CHANNEL: u8 = 0x1f;
-/// The display's mirror: its forced blank and its level.
 const BLANK: u8 = 0x80;
 const LEVEL: u8 = 0x0f;
-/// The screen fade's counter.
 const FADE_COUNT: WramWord = wram("SCREEN_FADE_COUNTER", 0x0725);
-/// The label's cinematic BG object: its list pointer and its timer.
 const LABEL_LIST: WramWord = wram("CINEMATIC_BG_LIST", 0x19d3);
 const LABEL_TIMER: WramWord = wram("CINEMATIC_BG_TIMER", 0x19e3);
 
-/// The cinematic sprite objects: their slots, and each field's table.
 const SLOTS: usize = 16;
 const SPRITE_LIST: usize = 0x1b1d;
 const SPRITE_X: usize = 0x1a7d;
@@ -121,8 +91,6 @@ const SPRITE_X_FRACTION: usize = 0x1add;
 const SPRITE_Y: usize = 0x1a9d;
 const SPRITE_Y_FRACTION: usize = 0x1afd;
 const SPRITE_SPEED: usize = 0x1b7d;
-/// The slot the rushing stars take, and each drifting sprite's: the game takes the highest free
-/// slot, in the order the turn places them.
 const STARS_SLOT: usize = 15;
 const DRIFTING_SLOTS: [(Drifter, usize); 4] = [
     (Drifter::LargeAsteroids, 15),
@@ -131,21 +99,15 @@ const DRIFTING_SLOTS: [(Drifter, usize); 4] = [
     (Drifter::DistantStars, 11),
 ];
 const VORTEX_SLOT: usize = 12;
-/// Each object's spritemap pointer, the one it draws this frame (0: none).
 const SPRITE_MAP: usize = 0x1a5d;
-/// The vortex's instruction pointer in each of its looks.
 const VORTEX_LOOKS: [(u16, VortexLook); 2] =
     [(0xcc5b, VortexLook::First), (0xcc5f, VortexLook::Second)];
-/// The drawing routine's row test on an object's Y origin (`$8B:9746`): a zero high byte, or
-/// within 80h of it either way, unsigned below 1FFh.
 const ROW_TEST_SHIFT: u16 = 0x80;
 const ROW_TEST_LIMIT: u16 = 0x1ff;
 
-/// The bank of the flight's spritemaps, and the most entries the sprite table holds.
 const SPRITEMAP_BANK: u8 = 0x8c;
 const OAM_LANES: usize = 128;
 
-/// The label's layer: its tilemap in VRAM, 32 by 32 words.
 const LABEL_LAYER: core::ops::Range<usize> = 0x5c00..0x6000;
 const LAYER_WIDTH: usize = 32;
 
@@ -153,7 +115,6 @@ const fn wram(name: &'static str, offset: u16) -> WramWord {
     WramWord { name, offset }
 }
 
-/// Where the flight has got to, as both sides name it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stage {
     Starting,
@@ -178,7 +139,6 @@ impl Stage {
         }
     }
 
-    /// Its number, as compared.
     const fn code(self) -> i64 {
         match self {
             Self::Starting => 0,
@@ -191,7 +151,6 @@ impl Stage {
         }
     }
 
-    /// Whether the view has turned: the drifting sprites hold the slots from then on.
     const fn turned(self) -> bool {
         matches!(
             self,
@@ -200,13 +159,11 @@ impl Stage {
     }
 }
 
-/// Whether the seed is the flight's first frame, which a flight run starts from.
 pub(super) fn starts(wram: &[u8]) -> Result<bool, Outcome> {
     Ok(word(wram, source::GAME_STATE)? == FLIGHT
         && word(wram, source::CINEMATIC_ACTIVE)? == FIRST_FRAME)
 }
 
-/// Play the flight from the seed at `start` through `end`.
 pub(super) fn play(
     rows: &mut Rows<'_>,
     rom: &Path,
@@ -225,8 +182,6 @@ pub(super) fn play(
         masked: MASKED,
     };
     let frame = frame::seed(&seed.wram)?;
-    // Admission requires the flight's initial function. Its setup draws before its first
-    // lag cut, so a lagged seed in that function already includes the draw.
     let journey = if super::finished(seed) {
         flight::Journey::start(frame)
     } else {
@@ -277,8 +232,6 @@ fn restored_video(video: &Video, cut: u64) -> Result<Box<Video>, Outcome> {
     Ok(restored)
 }
 
-/// The frame of work save memory's owner reads: the flight's, its last the one that entered the
-/// arrival, or the arrival's.
 const fn save_frame(in_flight: bool, entered: bool) -> save_files::FrameOfWork {
     use save_files::{FlightFrame, FrameOfWork};
     match (in_flight, entered) {
@@ -288,7 +241,6 @@ const fn save_frame(in_flight: bool, entered: bool) -> save_files::FrameOfWork {
     }
 }
 
-/// A live flight and the owners that continue with it through arrival and room play.
 pub(super) struct Continuation {
     pub(super) journey: flight::Journey,
     pub(super) controller: super::Controller,
@@ -297,8 +249,6 @@ pub(super) struct Continuation {
 }
 
 impl Continuation {
-    /// Continue the active flight. Records after entry supply observations and borrowed
-    /// platform/audio replies. Additional comparisons may follow owners across the handoff.
     pub(super) fn through(
         self,
         rows: &mut Rows<'_>,
@@ -390,10 +340,6 @@ impl Continuation {
     }
 }
 
-/// The new game the flight hands `entry` on to at the first of `cuts`, built from the record
-/// `current` holds there and played on through the rest of `cuts`, with the flight's picture
-/// `video`. The arrival it builds is compared on that first cut, which counts as held once it
-/// matches.
 fn new_game(
     entry: &ArrivalEntry,
     rows: &mut Rows<'_>,
@@ -427,7 +373,6 @@ fn new_game(
     Ok((more.saturating_add(1), stop))
 }
 
-/// `expected` against `actual` at `cut`.
 fn flight_compared(
     expected: &[Observation],
     actual: &[Observation],
@@ -441,8 +386,6 @@ fn flight_compared(
     })
 }
 
-/// The flight's State, what its last frame reported, its scene, and the label's steps the
-/// record has begun.
 struct Run {
     journey: flight::Journey,
     report: Option<FrameReport>,
@@ -454,8 +397,6 @@ struct Run {
 }
 
 impl Run {
-    /// Play the interval ending at `current` and compare the active scene. `began` is the
-    /// record its frame of work began after.
     fn step(
         &mut self,
         began: &FrameRecord,
@@ -525,7 +466,6 @@ impl Run {
             flight::Stage::Flight(state) => self
                 .compared(&state, report, previous, current)
                 .map_err(at)?,
-            // The arrival is compared once the new game builds it (`Continuation::through`).
             flight::Stage::Arrival(_) => (Vec::new(), Vec::new()),
         };
         expected.extend(frame::expected(&current.wram).map_err(at)?);
@@ -539,10 +479,6 @@ impl Run {
         flight_compared(&expected, &actual, cut)
     }
 
-    /// Before the turn, the lanes the frame drew: the pieces of the spritemaps the record's
-    /// drawn slots name, read from the ROM, up to the table's size. Each one's low entry and
-    /// high-table bits are compared. The lanes past them keep what
-    /// earlier frames left (`MASKED`).
     fn drawn_lanes_compared(&self, current: &FrameRecord, cut: u64) -> Result<(), Outcome> {
         let at = |outcome| super::at(cut, outcome);
         let lanes = drawn_lanes(&current.wram, &self.image).map_err(at)?;
@@ -588,7 +524,6 @@ impl Run {
         }
         let recorded = recorded(previous, current, self.label_steps)?;
         let (mut expected, mut actual) = self.report.as_ref().map_or_else(
-            // Not yet made ready: the record holds the setup's working values.
             || {
                 (
                     recorded.brightness(),
@@ -627,7 +562,6 @@ impl Run {
     }
 }
 
-/// Read the entries appended between cuts, with their initial delays in write order.
 fn recorded_music(previous: &FrameRecord, current: &FrameRecord) -> Result<Vec<[u16; 2]>, Outcome> {
     let next = |record: &FrameRecord| {
         let next = word(&record.wram, MUSIC_QUEUE_NEXT)?;
@@ -676,7 +610,6 @@ fn music_observation(requests: Vec<[u16; 2]>) -> Observation {
     }
 }
 
-/// A sprite as compared: its place with fractions, and the rushing stars' speed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Sprite {
     x: i64,
@@ -684,7 +617,6 @@ struct Sprite {
     speed: Option<i64>,
 }
 
-/// The flight's compared fields, from either side.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Fields {
     stage: Option<Stage>,
@@ -697,24 +629,17 @@ struct Fields {
     level: i64,
     blanked: bool,
     fade_count: i64,
-    /// The label's step and its hold left, while it is typed.
     label: Option<(i64, i64)>,
     stars: Option<Sprite>,
     drifting: EnumMap<Drifter, Option<Sprite>>,
-    /// The vortex, with its look's number.
     vortex: Option<(Sprite, i64)>,
-    /// Sprites in slots no kind of the flight holds.
     others: i64,
-    /// Each letter typed this frame: its row, column and letter.
     typed: Vec<(u32, u32, char)>,
-    /// The sprites drawn, front first: each one's number with its look, and whole-pixel place.
     views: Vec<[i64; 3]>,
-    /// Whether the flight is done.
     done: bool,
 }
 
 impl Fields {
-    /// The brightness alone, as the State holds it.
     fn brightness_of(state: &State) -> Self {
         Self {
             level: i64::from(state.brightness.level.get()),
@@ -807,12 +732,10 @@ impl Fields {
     }
 }
 
-/// A place with its fraction, as one number: the whole pixels above the fraction's 16 bits.
 fn fixed(place: Fixed) -> i64 {
     i64::from(place.0)
 }
 
-/// The flight as the played State and its frame's report hold it.
 fn played(state: &State, report: &FrameReport, typed: Option<TypedLetter>) -> Fields {
     let stars = state.sprites.rushing_stars.map(|stars| Sprite {
         x: fixed(stars.place.x),
@@ -890,8 +813,6 @@ fn played(state: &State, report: &FrameReport, typed: Option<TypedLetter>) -> Fi
     }
 }
 
-/// The flight as the record at `current` holds it. The label's step is the count of steps the
-/// record has begun: each moves the label's list on.
 fn recorded(
     previous: &FrameRecord,
     current: &FrameRecord,
@@ -963,8 +884,6 @@ fn recorded(
     })
 }
 
-/// Whether the record at `current` began a step of the label: its first frame, or one that
-/// moved the label's list on.
 fn step_begun(previous: &FrameRecord, current: &FrameRecord) -> Result<bool, Outcome> {
     let in_label = |record: &FrameRecord| -> Result<bool, Outcome> {
         Ok(word(&record.wram, source::CINEMATIC_ACTIVE)? == LABEL_FUNCTION)
@@ -974,7 +893,6 @@ fn step_begun(previous: &FrameRecord, current: &FrameRecord) -> Result<bool, Out
             || word(&previous.wram, LABEL_LIST)? != word(&current.wram, LABEL_LIST)?))
 }
 
-/// A drawn sprite's kind with its look, by its number as compared.
 const fn kind(sprite: Appearance) -> i64 {
     match sprite {
         Appearance::RushingStars => 0,
@@ -987,7 +905,6 @@ const fn kind(sprite: Appearance) -> i64 {
     }
 }
 
-/// The vortex's look, by its number as compared.
 const fn look_code(look: VortexLook) -> i64 {
     match look {
         VortexLook::First => 0,
@@ -995,7 +912,6 @@ const fn look_code(look: VortexLook) -> i64 {
     }
 }
 
-/// The sprites by kind, the count of slots placed that no kind holds, and the sprites drawn.
 struct Sprites {
     stars: Option<Sprite>,
     drifting: EnumMap<Drifter, Option<Sprite>>,
@@ -1004,8 +920,6 @@ struct Sprites {
     drawn: Vec<[i64; 3]>,
 }
 
-/// The sprites as the record's work RAM holds them, the drifting ones' slots once the view has
-/// `turned`.
 fn sprites(wram: &[u8], turned: bool) -> Result<Sprites, Outcome> {
     let slot = |table: usize, slot: usize| -> Result<u16, Outcome> {
         wram.get(table..)
@@ -1059,8 +973,6 @@ fn sprites(wram: &[u8], turned: bool) -> Result<Sprites, Outcome> {
             vortex = Some((placed, look));
         }
     }
-    // The drawing routine draws the slots from the highest down, each with a spritemap whose Y
-    // origin passes its row test.
     let mut drawn = Vec::new();
     for at in drawn_slots(wram)? {
         let y = slot(SPRITE_Y, at)?;
@@ -1095,8 +1007,6 @@ fn sprites(wram: &[u8], turned: bool) -> Result<Sprites, Outcome> {
     })
 }
 
-/// The record's drawn slots: those with a spritemap, highest first, whose Y origin passes the
-/// drawing routine's row test.
 fn drawn_slots(wram: &[u8]) -> Result<Vec<usize>, Outcome> {
     let mut drawn = Vec::new();
     for at in (0..SLOTS).rev() {
@@ -1112,7 +1022,6 @@ fn drawn_slots(wram: &[u8]) -> Result<Vec<usize>, Outcome> {
     Ok(drawn)
 }
 
-/// The lanes the record's frame drew: its drawn slots' spritemaps' pieces, up to the table's size.
 fn drawn_lanes(wram: &[u8], image: &Rom) -> Result<usize, Outcome> {
     let mut lanes: usize = 0;
     for at in drawn_slots(wram)? {
@@ -1127,7 +1036,6 @@ fn drawn_lanes(wram: &[u8], image: &Rom) -> Result<usize, Outcome> {
     Ok(lanes.min(OAM_LANES))
 }
 
-/// A slot's word in one of the cinematic sprite objects' tables.
 fn slot_word(wram: &[u8], table: usize, slot: usize) -> Result<u16, Outcome> {
     wram.get(table..)
         .and_then(|words| words.as_chunks::<2>().0.get(slot))
@@ -1135,8 +1043,6 @@ fn slot_word(wram: &[u8], table: usize, slot: usize) -> Result<u16, Outcome> {
         .ok_or_else(|| data_failure(None, "played flight sprites"))
 }
 
-/// The letters the record's label layer shows anew: each word that changed to a letter of the
-/// label's font, by row and column. Its other changes are the layer's emptying, masked.
 fn typed(previous: &FrameRecord, current: &FrameRecord) -> Result<Vec<(u32, u32, char)>, Outcome> {
     fn layer(record: &FrameRecord) -> Result<&[[u16; LAYER_WIDTH]], Outcome> {
         record

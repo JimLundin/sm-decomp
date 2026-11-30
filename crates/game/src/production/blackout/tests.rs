@@ -7,7 +7,6 @@ use types::ceres_blackout::{
 };
 use types::save_files::{BatteryImage, EncodedRun};
 
-/// HUD inputs an ordinary frame could leave.
 pub(in crate::production) fn ordinary() -> OrdinaryHudInputs {
     let energy = types::WholeEnergy::new(99).unwrap();
     OrdinaryHudInputs {
@@ -205,7 +204,6 @@ fn stored_shaft_and_fade_tags_restore_distinct_room_phases() {
     let (mut state, _) = pending();
     lit_room(&mut state, BlackoutPhase::Shaft);
     let mut wire = canonical::to_bytes(&state.owners);
-    // The scene's one-byte phase tag comes first.
     for (stored_tag, phase) in [(0, BlackoutPhase::Shaft), (2, BlackoutPhase::Fade)] {
         wire[0] = stored_tag;
         let restored = canonical::from_bytes::<crate::production::blackout::Owners>(&wire).unwrap();

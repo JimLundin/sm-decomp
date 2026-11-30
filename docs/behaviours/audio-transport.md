@@ -1,5 +1,7 @@
 # Audio transport: bounded behaviour spec
 
+Mechanisms: none
+
 ## Header
 
 **Scope.** Sound requests, their acknowledgements and the musical and effect progress of the
@@ -15,8 +17,10 @@ sound-group requests change. The resident arrangement supplies an independently 
 current engine has no sound queue or modeled reply transport to replace.
 
 The shaft door's rumble supplies an Ambient explosion cue with a six-cue allowance.
-The passage supplies the sound permission at each offer. This cue uses the existing sender
-rules independently of the burst's particle choice and visibility. The shaft cue's CPU
+The passage supplies the sound permission at each offer. The actor can run on the
+brightening cut that releases the hold, so the offer reads the carried permission before
+that release. This cue uses the existing sender rules independently of the burst's
+particle choice and visibility. The shaft cue's CPU
 sender can be observed at service boundaries while the resident song and effect cadence
 remain outside the observation window.
 
@@ -433,3 +437,59 @@ immediately. Already consumed scalar choices remain until a restarted introducti
 them. Final-pass volume advances happen after both tracks' progress, and an abandoned pass
 advances no volume. These orders affect the state at a frame cut or a reply the sender reads;
 internal work that cannot be observed is not prescribed.
+
+## Source references
+
+- [src/effects.rs](../../crates/clean/audio_transport/src/effects.rs)
+  - `ConnectedPitchMotion` (module, `motion`)
+  - `EffectResources` (module, `POOL`, `advance_part`, `allocate`, `hold_release`, `next_span`,
+    `play`, `start_span`, `turn`)
+  - `StagedRequests` (module, `protected`, `turn`)
+- [src/frame.rs](../../crates/clean/audio_transport/src/frame.rs)
+  - `EffectResources` (`occupied_beyond`)
+  - `FrameCadence` (`EffectCadence`, `FrameCadence`, `MOST_TURNS`, module, `TurnCount`, `play`)
+  - `PublishedReplies` (module, `effect_turn`, `music_turn`)
+  - `RequestDelivery` (`serve`)
+  - `StagedRequests` (`effect_turn`)
+- [src/music.rs](../../crates/clean/audio_transport/src/music.rs)
+  - `FinitePhrases` (module, `complete_phrase`, `enter_phrase`)
+  - `LoudnessProgress` (`FRACTIONS`, module, `advance_ramp`, `apply`, `fractional`, `ramp_from`,
+    `turn`)
+  - `MusicalProgress` (module, `consume`, `progress`, `start_note`, `take`)
+  - `SongControls` (module, `apply`)
+  - `WholeArrangement` (module, `complete_phrase`, `restart`, `turn`)
+- [src/sender.rs](../../crates/clean/audio_transport/src/sender.rs)
+  - `OfferAcceptance` (module, `Offer`, `offer`)
+  - `RequestDelivery` (`CLEAR_DELAY_TURNS`, module, `deliver`, `serve`)
+  - `RequestRelease` (module, `serve`)
+- [tests/support/frames.rs](../../crates/clean/audio_transport/tests/support/frames.rs)
+  - `FrameCadence`
+  - `PublishedReplies`
+- [tests/support/identity.rs](../../crates/clean/audio_transport/tests/support/identity.rs)
+  - `EffectResources`
+  - `SongControls`
+- [tests/support/resident.rs](../../crates/clean/audio_transport/tests/support/resident.rs)
+  - `PublishedReplies`
+- [tests/support/retention.rs](../../crates/clean/audio_transport/tests/support/retention.rs)
+  - `EffectResources`
+- [clean/types/src/audio.rs](../../crates/clean/types/src/audio.rs)
+  - `ConnectedPitchMotion` (`PitchMotion`)
+  - `EffectResources` (`Content`, `EffectClip`, `EffectPartContent`, `EffectSpan`,
+    `EffectSpan::timbre`, `EffectTurns`, `EffectVoiceId`, `GroupState::history`, `LivePart`,
+    `PartState`, `Playback::owned_voices`, `ReleaseHistory`, `ReleaseMemory`)
+  - `FinitePhrases` (`TrackContent`, `TrackPosition`)
+  - `FrameCadence` (`SoundGroup::IN_TURN_ORDER`)
+  - `LoudnessProgress` (`Loudness`, `LoudnessRamp`)
+  - `MusicalProgress` (`MusicEvent`, `MusicTurns`, `TrackState`)
+  - `OfferAcceptance` (`CueAllowance`, `CueId::group`, `CueQueue`, `OfferPermission`,
+    `QUEUE_CAPACITY`, `QueueOverfull`)
+  - `PublishedReplies` (`GroupState::reply`, `ResidentMusicReply`, `State::music_reply`)
+  - `RequestDelivery` (`SenderProgress`, `SenderState`, `State::request_lines`)
+  - `RequestRelease` (`SenderProgress`)
+  - `SongControls` (`Articulation`, `MusicEvent`, `PitchOffset`, `SongMix`, `TimbreId`, `VoiceId`)
+  - `StagedRequests` (`CueId`, `GroupState`, `Playback`, `Request`, `SoundGroup`)
+  - `WholeArrangement` (`Content`, `SongState`)
+- [clean/types/src/pitch.rs](../../crates/clean/types/src/pitch.rs)
+  - `ConnectedPitchMotion` (`EffectPitch::carry`, module)
+  - `MusicalProgress`
+  - Saved quantities (`SavedMusicalPitch`)

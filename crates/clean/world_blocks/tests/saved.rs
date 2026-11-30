@@ -1,9 +1,3 @@
-//! The room's cells, its content and the state's parts saved and loaded: what loads is what was
-//! saved, and a saved form the constructors would refuse (cells that are no whole rows, a depth
-//! past 31, a hold of 0 frames, a room of no screens or more than 50, a place
-//! past 39, places other than 40, screens' kinds other than 50) fails to load. A state reached by
-//! each of the spec's vectors round-trips in `tests/vectors.rs`.
-
 #![cfg(test)]
 
 use std::collections::BTreeMap;
@@ -26,14 +20,12 @@ use world_blocks::{
     SurfaceDepth, Touched,
 };
 
-/// A saved value, held in a table as a saved file holds it.
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Saved<T> {
     value: T,
 }
 
-/// `value` saved, then loaded back.
 fn round_trip<T: Serialize + DeserializeOwned + Debug + PartialEq>(value: T) -> T {
     let text = toml::to_string(&Saved { value }).expect("the value saves");
     toml::from_str::<Saved<T>>(&text)
@@ -41,12 +33,10 @@ fn round_trip<T: Serialize + DeserializeOwned + Debug + PartialEq>(value: T) -> 
         .value
 }
 
-/// Whether `text`, a saved table, loads as a `T`.
 fn loads<T: DeserializeOwned>(text: &str) -> bool {
     toml::from_str::<Saved<T>>(text).is_ok()
 }
 
-/// A plain cell of the room, showing `picture`.
 fn solid(picture: u16) -> RoomCell {
     RoomCell {
         kind: CellKind::Solid,
@@ -55,7 +45,6 @@ fn solid(picture: u16) -> RoomCell {
     }
 }
 
-/// A room two cells across and two down, of four kinds of cell and mark.
 fn room_cells() -> RoomCells {
     let bomb_block = RoomCell {
         kind: CellKind::Reacting(ReactingKind {
@@ -85,7 +74,6 @@ fn room_cells() -> RoomCells {
     RoomCells::new(2, vec![solid(0x312), bomb_block, door, stand_in]).expect("two whole rows")
 }
 
-/// A reaction whose scripts hold each kind of step.
 fn reaction() -> Reaction {
     let frames = |count| Frames::new(count).expect("frames the spec allows");
     let show: Step<Blocks> = Step::Show {
@@ -130,7 +118,6 @@ fn reaction() -> Reaction {
     }
 }
 
-/// The room's content: one reaction, two doors, and its slope shapes with a surface among them.
 fn room_content() -> RoomContent {
     let mut shapes = [SlopeShape::Square([[true, false], [true, true]]); SHAPE_COUNT];
     shapes[1] = SlopeShape::Surface {
@@ -158,7 +145,6 @@ fn room_content_round_trips() {
     assert_eq!(round_trip(content.clone()), content);
 }
 
-/// The saved form of `count` solid cells, `width` to a row.
 fn saved_room(width: u8, count: usize) -> String {
     let cell =
         r#"{ kind = "Solid", mark = { Number = 0 }, look = { picture = 0, flip = "None" } }"#;
@@ -186,7 +172,6 @@ fn a_surface_depth_loads_only_through_its_check() {
     assert!(!loads::<SurfaceDepth>("value = 32"));
 }
 
-/// `value`'s saved table.
 fn saved<T: Serialize>(value: T) -> String {
     toml::to_string(&Saved { value }).expect("the value saves")
 }
@@ -225,8 +210,6 @@ fn a_repeat_count_loads_only_as_1_to_65535_times() {
     assert!(!loads::<Times>("value = 65536"));
 }
 
-/// Places of every kind: a running reaction, a touched scroll reaction, another part's reaction
-/// and a hold until the run, the rest free.
 fn places() -> Places {
     let mut places = Places::default();
     places.0[39] = Place::Running(Running {
@@ -256,7 +239,6 @@ fn places() -> Places {
     places
 }
 
-/// A room two screens across and one down, among 50 screens of three kinds.
 fn screens() -> Screens {
     let mut kinds = [ScreenKind::Closed; SCREEN_COUNT];
     kinds[1] = ScreenKind::Open;
@@ -295,7 +277,6 @@ fn a_place_number_loads_only_through_its_check() {
     assert!(!loads::<PlaceNumber>("value = 40"));
 }
 
-/// The saved form of `count` free places.
 fn saved_places(count: usize) -> String {
     format!("value = [{}]", vec![r#""Free""#; count].join(", "))
 }
@@ -307,7 +288,6 @@ fn the_places_load_only_as_40() {
     assert!(!loads::<Places>(&saved_places(PLACE_COUNT + 1)));
 }
 
-/// The saved form of a room one screen across and down, among `count` closed screens.
 fn saved_screens(count: usize) -> String {
     let kinds = vec![r#""Closed""#; count].join(", ");
     format!("value = {{ size = {{ across = 1, down = 1 }}, kinds = [{kinds}] }}")

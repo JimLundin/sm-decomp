@@ -1,5 +1,3 @@
-//! The station cinematic after the elevator's blackout, including its settled drawing outputs.
-
 use data::assets::explosion::Station;
 use screens_explosion::{
     FrameCompletion, MapRegion, MusicBusy, OriginOutsideRows, PiecePlace, PublishedPicture,
@@ -14,121 +12,74 @@ use world_palette_effects::Request;
 use crate::intent::{self, SpriteDraw, SpritePiece};
 use crate::state::video::{NmiBatch, Oam};
 
-/// Independently scheduled completion and the post-service music reply.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cut {
-    /// The scene work is still underway.
     Unfinished,
-    /// Work finished, with the audio service's current busy reply.
-    Finished {
-        /// A song request still waits in the queue.
-        music_busy: bool,
-        /// T1's count of the frames the cut finished, 1 or more. How many a cut takes is T1's
-        /// (#1049); until T1 models it, the caller observes it.
-        frames: u8,
-    },
+    Finished { music_busy: bool, frames: u8 },
 }
 
-/// The rules of the station's scene and of the colour effects it requests.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
-    /// The station's scene.
     pub scene: screens_explosion::Rules,
-    /// The colour effects.
     pub effects: world_palette_effects::Rules,
 }
 
 impl Rules {
-    /// The original game's settings.
     pub const REFERENCE: Self = Self {
         scene: screens_explosion::Rules::REFERENCE,
         effects: world_palette_effects::Rules::REFERENCE,
     };
 }
 
-/// Destination carried from the elevator through both cinematics.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Destination {
-    /// The marked station at the Landing Site.
     LandingSite,
-    /// The station marking the beginning of Ceres.
     CeresStart,
 }
 
-/// The complete scene and the receiving owners carried from the elevator.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    /// The clean model's whole state.
     pub scene: ExplosionState,
-    /// Destination selected by the incoming scheduler.
     pub destination: Destination,
-    /// Number of completed frames.
     pub finished: u16,
-    /// Health crossing the station and flight.
     pub health: samus_health::State,
-    /// Energy capacity.
     pub maximum: u16,
-    /// Options selecting the flight's caption.
     pub japanese_subtitles: bool,
-    /// The published sprite buffer.
     pub oam: Oam,
-    /// The display's palette, including the navigation lights, and the colour effects'
-    /// complete State, which writes it.
     pub colours: crate::production::played::zebes::Colours,
 }
 
-/// The affine matrix, integer scroll and pivot of the station's plane.
 pub type AffinePlane = (screens_flight::PlaneTransform, Pair<i16>, Pair<i16>);
 
-/// Exact drawing regions published on a settled transfer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Pages {
-    /// Complete mode 7 map and graphics, followed by the installed sprite tiles.
     Station {
-        /// The low byte of each mode 7 word.
         map: Vec<u8>,
-        /// The high byte of each mode 7 word.
         graphics: Vec<u8>,
-        /// Sprite VRAM after the common graphics overlay.
         sprites: Vec<u8>,
     },
-    /// One of the two regions replaced at breakup.
     Ship(MapRegion, Vec<u8>),
 }
 
-/// Publications during this cut.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Output {
-    /// Ordered requests from the scene to its consumers.
     pub events: Vec<SceneEvent>,
-    /// The cut's picture as the scene reports it: its sprite draws, first in front, or none.
     pub picture: PublishedPicture,
-    /// The affine plane handed over with a picture; a cut without one holds the last.
     pub plane: Option<AffinePlane>,
-    /// Ordered settled writes to drawing memory.
     pub pages: Vec<Pages>,
 }
 
-/// An unavailable consumer or invalid admitted state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
-    /// The following flight must take over the next dispatched cut.
     ZebesFlight,
-    /// The consumed drawing or palette is unavailable.
     Artwork,
-    /// A restored scene is inconsistent with its scheduler or content.
     State,
-    /// The scene refused the step: a draw's origin would leave rows 0 to 255.
     Origin(OriginOutsideRows),
-    /// The colour effects refused the cut's requests or their State.
     ColourEffect(world_palette_effects::Unsupported),
-    /// The sprite budget can't place a drawing.
     Sprites(crate::production::sprite_budget::Refusal),
 }
 
 impl State {
-    /// Accept the elevator's completed save and blackout for a Landing Site destination, with
-    /// the colour effects running at the hand-off.
     #[must_use]
     pub fn start(
         finished: u16,
@@ -211,7 +162,6 @@ impl State {
         })
     }
 
-    /// The affine plane the scene's pose describes.
     fn plane(&self, content: &Station) -> Result<AffinePlane, Fault> {
         use types::flight::{Angle, Plane, Zoom, whole_pixels};
         let pose = self.scene.pose;
@@ -272,8 +222,6 @@ impl State {
         Ok(())
     }
 
-    /// Hands the cut's colour effect requests and finished frames to the colour effects, which
-    /// write the carried palette.
     fn play_colours(
         &mut self,
         content: &Station,
@@ -282,12 +230,10 @@ impl State {
         frames: u8,
     ) -> Result<(), Fault> {
         let super::zebes::Colours { palette, effects } = &mut self.colours;
-        // The current palette, which each publish uploads: the colours as the frame finds them.
         world_palette_effects::play_cut(effects, &content.effects, rules, requests, frames, palette)
             .map_err(Fault::ColourEffect)
     }
 
-    /// Encodes the scene's draws, in its order, each placed as the sprite budget answers.
     fn draw(&mut self, content: &Station, draws: &[SceneDraw]) -> Result<(), Fault> {
         let mut batch = NmiBatch {
             oam: self.oam,
@@ -308,8 +254,6 @@ impl State {
     }
 }
 
-/// One draw's pieces as the encoder writes them: each piece's tile, size and flips from the
-/// drawing, its colour group from the draw's colours, at the place the scene gives it.
 fn encoded(content: &Station, draw: &SceneDraw) -> Result<SpriteDraw, Fault> {
     let (_, map) = content
         .drawings

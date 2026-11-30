@@ -1,5 +1,7 @@
 # Samus's current energy: behaviour spec
 
+Mechanisms: types::bounded, types::whole_energy
+
 Her energy and brief protection after an eligible hit in Ceres (Ridley's tail, or a
 steam puff in the escape), her energy after periodic loss, the warning requested
 while that energy is low, her energy filled to her capacity when the flight to
@@ -277,3 +279,23 @@ admitted input ranges. The model is total for every admitted State and frame.
 An unsupported integration admission leaves complete State untouched before the model
 is called. Those admission contrasts earn no model-vector or null-gain credit.
 No source crash is reproduced.
+
+## Source references
+
+- [src/lib.rs](../../crates/clean/samus_health/src/lib.rs)
+  - `EnergyRefilled` (`State`, `State::refilled`)
+  - `LowEnergyWarning` (`PlayedFrame::warning_sound`, `REFERENCE_THRESHOLD_COUNT`,
+    `REFERENCE_WARNING_THRESHOLD`, `Rules`, `Rules::REFERENCE`, `State`, `Warning`,
+    `Warning::judged`, `WarningSound`)
+  - `PeriodicLoss` (`BORROW`, `BORROWED_COUNT`, `EnergyAmount`, `EnergyAmount::ZERO`,
+    `EnergyAmount::reduced_by`, `EnergyLoss`, `EnergyLoss::ZERO`, `State`)
+  - `PlayStarts` (`State`, `State::start_of_play`)
+  - `ProtectionTime` (`PlayedFrame::protection_drawn`, `ProtectionFrames`,
+    `ProtectionFrames::spent_one`, `State`)
+  - `TailHit` (`EnergyAmount::less_whole`, `HIT_GRANT_FRAMES`, `Impact`, `ProtectionFrames`,
+    `ProtectionFrames::HIT_GRANT`, `State`, `State::hit`)
+- [tests/vectors.rs](../../crates/clean/samus_health/tests/vectors.rs)
+  - `EnergyRefilled` (`Refill`)
+  - `LowEnergyWarning` (`excess_fractional_loss_clears_nonzero_starting_fraction`)
+  - `PeriodicLoss` (`excess_fractional_loss_clears_nonzero_starting_fraction`)
+  - `PlayStarts` (`PlayStart`)

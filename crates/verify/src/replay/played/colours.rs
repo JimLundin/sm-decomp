@@ -1,15 +1,11 @@
-//! The screen's colours and the colours a fade heads for: their groups, seed and compared fields.
-
 use crate::replay::compare::Observation;
 use crate::replay::data_failure;
 use crate::replay::result::Outcome;
 use world_doors::{ColourGroup, Palette};
 
-/// The screen's colours as they stand, and the colours a fade heads for.
 const SCREEN_COLOURS: usize = 0xc000;
 const GOAL_COLOURS: usize = 0xc200;
 
-/// The colours as the record holds them.
 pub(super) fn palette(wram: &[u8]) -> Result<Palette, Outcome> {
     Ok(Palette {
         screen: colours(wram, SCREEN_COLOURS)?,
@@ -17,8 +13,6 @@ pub(super) fn palette(wram: &[u8]) -> Result<Palette, Outcome> {
     })
 }
 
-/// The doors' colour groups, by colour index: which colours the passage lights, which belong
-/// to the HUD's icons, the escape timer and the visor, and the rest.
 pub(super) fn groups() -> [ColourGroup; world_doors::COLOURS] {
     std::array::from_fn(|index| match index {
         9 | 10 | 13 | 14 | 17..=19 | 29 => ColourGroup::Lit,
@@ -29,7 +23,6 @@ pub(super) fn groups() -> [ColourGroup; world_doors::COLOURS] {
     })
 }
 
-/// The 256 colours at `at`, as the record holds them.
 fn colours(wram: &[u8], at: usize) -> Result<[types::Colour; world_doors::COLOURS], Outcome> {
     let bad = || data_failure(None, "played colours observation");
     let words = wram
@@ -43,8 +36,6 @@ fn colours(wram: &[u8], at: usize) -> Result<[types::Colour; world_doors::COLOUR
     Ok(colours)
 }
 
-/// The colours, compared only at a cut whose frame of work finished: a lag cut finds a fade's
-/// step part-done.
 pub(super) fn observations(palette: &Palette) -> [Observation; 2] {
     let bytes = |colours: &[types::Colour]| {
         colours

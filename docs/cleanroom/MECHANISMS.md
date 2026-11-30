@@ -57,6 +57,35 @@ error for a byte above the index's maximum.
 `light::Levels` is a checked fade row input. The saved light has a `Level` and the saved fade
 count has a `FadeCount`. The `CountLeftAtBlack` row still leaves 255 when it reads a count of 0.
 
+### Declaring a checked quantity
+
+`bounded_quantity!` declares a newtype with checked `new`, `get` and numeric conversions.
+The type after `as` is the storage form's number type. Each bound is one token, such as a
+literal, a constant name or a braced expression. The declaring crate uses serde, and the
+newtype saves and loads as the checked number. The `Storage` trait is sealed to the three
+forms above.
+
+Use `bounded_end_steps!` when the quantity stops at each end. Declare the two endpoint
+constants first, then the step up and the step down. A quantity with another rule at either
+end defines its own steps using the underlying range.
+
+```rust
+use types::{bounded_end_steps, bounded_quantity};
+
+bounded_quantity! {
+    pub struct Level(Bounded<u8, 0, 15>) as u8;
+}
+
+bounded_end_steps! {
+    impl Level {
+        pub const BLACK = LOWEST;
+        pub const FULL = HIGHEST;
+        pub fn brighter = ONE_ABOVE;
+        pub fn darker = ONE_BELOW;
+    }
+}
+```
+
 [program]: ../behaviours/world-blocks.md#thescriptsrun
 [light]: ../behaviours/screen-light.md#lightfades
 [fade-table]: ../behaviours/screen-light.md#the-fade-table
@@ -97,6 +126,22 @@ doesn't read them, but a model builds with them in the same way.
 | `Hit`, `PushFrames` | a hit she takes, and the frames it pushes her |
 | `Picture`, `Flip`, `Look` | a piece of art, its flip, and the art and colours that make a look |
 | `Set`, `set_of`, `Members`, `by_member` | a set of an enum's members, and a table keyed by an enum built from rows that each name their member |
+
+`by_member` takes exactly one row for each enum member. Give the rows in any order, with the
+member named in each row, so reordering the enum preserves the lookup.
+
+### Program rows and their owner
+
+A `program::Family` supplies the serializable row types. Its `Owner` converts show holds to
+frames and carries out family steps. The owner saves the `Cursor`. Each call to `run` returns
+the next cursor if the program continues and an ordered list of events whose payloads borrow
+from the program. The shared execution rules are in [TheScriptsRun][program].
+
+`Family::Shows` is the payload [a look pack may replace][packs]. Qualify `program::Family`
+and `program::Event` at use sites to distinguish them from the types of the same name at the
+crate root. Use `Family::Hold` for the show's hold type and `Flow::Hold` for the owner's answer.
+
+[packs]: ../architecture/engine.md#3-looks-and-sounds-load-at-runtime
 
 ## Domain modules
 

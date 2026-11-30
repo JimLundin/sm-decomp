@@ -1,24 +1,15 @@
-//! Spec: `BabyEmerges`, `BabyFollows`, `SlimeFalls`. The baby rises out of the shell, sheds its
-//! droplets, hovers above Samus, then chases her, crying twice.
-
 use types::Pair;
 use types::discovery::{BabyMotion, DiscoveryOrder, Hatchling, RoomPoint, Slime, Speed};
 
 use crate::rules::Rules;
 
-/// What the baby asks of the encounter on a finished frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BabyCall {
-    /// Nothing.
     Silent,
-    /// Spec: `BabyFollows`. It cries.
     Cries,
-    /// Spec: `SlimeFalls`. It cries and sheds its droplets at this whole-pixel anchor.
     Sheds(RoomPoint),
 }
 
-/// One finished frame of the baby's motion. `released` says the hatch reached its release
-/// marker this frame; the baby's order in sprite priority is set while it follows.
 pub fn turn(
     baby: &mut Hatchling,
     order: &mut DiscoveryOrder,
@@ -40,8 +31,6 @@ pub fn turn(
     }
 }
 
-/// Spec: `BabyEmerges`. On the release marker the baby starts rising, still, with its droplets
-/// still to shed. It first moves on the following finished frame.
 const fn emerge(baby: &mut Hatchling, released: bool) {
     if released {
         baby.motion = BabyMotion::Rising {
@@ -51,9 +40,6 @@ const fn emerge(baby: &mut Hatchling, released: bool) {
     }
 }
 
-/// Spec: `BabyEmerges`, `SlimeFalls`. One frame of the rise toward its place above Samus. Its
-/// droplets shed first, if they cling and its whole-pixel y is the shedding height before the
-/// move. A move that leaves its speed nonnegative starts the hover.
 fn rise(
     baby: &mut Hatchling,
     vertical: Speed,
@@ -83,8 +69,6 @@ fn rise(
     call
 }
 
-/// Spec: `BabyEmerges`. One frame less of the hover; on the frame it reaches zero the baby
-/// starts following from the same place, still, with cry age zero.
 const fn hover(baby: &mut Hatchling, left: u8) {
     let left = left.saturating_sub(1);
     baby.motion = if left == 0 {
@@ -100,8 +84,6 @@ const fn hover(baby: &mut Hatchling, left: u8) {
     };
 }
 
-/// Spec: `BabyFollows`. Chase just above Samus on each axis. A leftward horizontal speed puts
-/// the encounter ahead of Samus, any other puts Samus ahead. The cry age counts up to the second cry, crying on reaching each cry age.
 fn follow(
     baby: &mut Hatchling,
     order: &mut DiscoveryOrder,

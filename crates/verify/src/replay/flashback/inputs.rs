@@ -1,6 +1,3 @@
-//! Recorded scene timing and after-motion room play. A missile consumed by the encounter is
-//! still supplied as in-flight: its position comes from the preceding flight or ammo debit.
-
 use super::{data_failure, word};
 use crate::replay::{readers::CutTape, result::Outcome};
 use core::num::Wrapping;

@@ -1,5 +1,3 @@
-//! The shaft's last room pass, its cartridge write and the two departing cinematics.
-
 use super::played::{departure, explosion, landing_site};
 use super::{
     AdmissionFault, ProductionFault, ProductionOutputs, Unsupported, blackout, save_files,
@@ -10,46 +8,31 @@ use serde::{Deserialize, Serialize};
 use types::landing_load::Destination;
 use types::zebes::SubtitleChoice;
 
-/// Assets of the room, station, flight and receiving loader.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
-    /// Timer drawing and cartridge format.
     pub shaft: blackout::Content,
-    /// ROM table entries the active shaft channels latch as vblank ends.
     pub raster_opening: [Option<IndirectHdmaStart>; DMA_CHANNELS],
-    /// Both cinematic owners and the loader's first graphics.
     pub departure: departure::Content,
 }
 
-/// Remaining room owners at the elevator.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Shaft {
-    /// The scene, live room picture, profile and cartridge.
     pub blackout: blackout::State,
-    /// Room placement retained until the loader opens its destination.
     pub room: departure::Room,
-    /// The door she entered the room through, which the departure keeps from the dispatch.
     pub entry_door: Option<data::id::DoorwayId>,
-    /// Active and saved maps and shadow tilemaps retained for the landing.
     pub landing: landing_site::State,
-    /// Inventory and explored progress retained for the flight.
     pub progress: departure::Remembered,
 }
 
-/// The running cinematics retain the cartridge completed at the elevator.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Cinematics {
-    /// Station, flight and receiving loader.
     pub run: departure::Run,
     files: Box<crate::production::save_files::State>,
 }
 
-/// The single selected continuation from the shaft to the Landing Site.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub enum State {
-    /// The room, including its interrupted write and queued picture.
     Shaft(Box<Shaft>),
-    /// The station has received dispatch.
     Cinematics(Box<Cinematics>),
 }
 
@@ -136,8 +119,6 @@ impl Cinematics {
 }
 
 impl Shaft {
-    /// Hands the shaft's owners to the station with the run the scene carries. The colours the
-    /// blackout last published become the palette the colour effects write.
     fn dispatch(
         &mut self,
         receipt: &blackout::Dispatch,
@@ -158,9 +139,6 @@ impl Shaft {
             run.subtitles == SubtitleChoice::WithJapanese,
             super::played::zebes::Colours {
                 palette: run.colours.clone(),
-                // Residual for #1015: no owner before the station runs colour effects. The
-                // setup's stop comes before the station's first advance, so these places are
-                // never read.
                 effects: types::colour_effects::ColourEffectsState::all_free(effects.places),
             },
             receipt.oam,
@@ -187,8 +165,6 @@ impl Shaft {
     }
 }
 
-// The beam reloads the active tables at the end of the vertical interval. The
-// shaft disables their output before they can transfer a scanline.
 fn restart_indirect_hdma(
     video: &mut Video,
     opening: &[Option<IndirectHdmaStart>; DMA_CHANNELS],

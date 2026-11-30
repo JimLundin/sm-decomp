@@ -1,18 +1,11 @@
-//! The departure's scoped case: the random number, the entry door and whether the scene is
-//! Loading on each cut from the dispatch to the flight's load request, read from the record and
-//! from production in the same terms (Spec: screens-departure `SceneTakesTheCut`,
-//! `CinematicRandomDraws`, `EntryDoorForgotten`).
-
 use crate::replay::{compare::Observation, data_failure, explosion::word, result::Outcome};
 use game::production::Production;
 use oracle_record::FrameRecord;
 use types::departure::EntryDoor;
 
-/// The random number, the room's entry door pointer and the game state.
 const RANDOM: usize = 0x05e5;
 const ENTRY_DOOR: usize = 0x078d;
 const GAME_STATE: usize = 0x0998;
-/// The game state the flight's load request sets: the Landing Site load.
 const LOADING: u16 = 6;
 
 fn observed(random: u16, door: u16, loading: bool) -> Vec<Observation> {
@@ -23,8 +16,6 @@ fn observed(random: u16, door: u16, loading: bool) -> Vec<Observation> {
     ]
 }
 
-/// The recorded random number, entry door and whether the load is the game's state after the
-/// cut.
 pub(in crate::replay) fn expected(now: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
     Ok(observed(
         word(now, RANDOM)?,
@@ -33,7 +24,6 @@ pub(in crate::replay) fn expected(now: &FrameRecord) -> Result<Vec<Observation>,
     ))
 }
 
-/// Production's random number, and the departure's entry door and scene.
 pub(in crate::replay) fn actual(production: &Production) -> Result<Vec<Observation>, Outcome> {
     let run = production
         .departure()

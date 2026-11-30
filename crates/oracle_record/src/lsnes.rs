@@ -1,49 +1,28 @@
-//! The lsnes server's raw record (`OHR1`, `tools/oracle/lsnes_server.lua`): the bytes
-//! `oracle::lsnes` reads after each step and the seed cutter keeps beside a native seed
-//! (`seeds/<capture>/NNNN.record`).
-//!
-//! Its own module, outside the emulator crate, so `verify` and `tools` read a bundle's seed
-//! records without linking an emulator.
-
 use crate::{
     ApuAccess, ApuAccessKind, Beam, CpuRegisters, Cut, FrameRecord, Nmi, NmiKind, Pad, PpuRegisters,
 };
 use core::fmt;
 
-/// The record header: magic through the memory flag.
 const HEADER: usize = 43;
 const WRAM: usize = 0x2_0000;
 const VRAM: usize = 0x1_0000;
 const CGRAM: usize = 0x200;
 const OAM: usize = 0x220;
 const SRAM: usize = 0x2000;
-/// The memories after the header, when the record carries them.
 const MEMORIES: usize = WRAM + VRAM + CGRAM + OAM + SRAM;
-/// The record's optional streams, appended after the memories when a `T` request asked for
-/// any.
 const STREAMS_MAGIC: &[u8; 4] = b"OHS1";
-/// The PPU block: `PpuRegisters` from `inidisp` to `setini` as the bytes the game wrote
-/// (scroll and mode 7 words little-endian), then `$43x0-$43xA`.
 const PPU_BYTES: usize = 58 + 88;
 
-/// The stream flags after [`STREAMS_MAGIC`].
 const APU_LOG: u8 = 2;
 const PPU: u8 = 4;
 
-/// Why raw record bytes don't decode.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RawError {
-    /// No `OHR1` header in this many bytes.
     NoHeader(usize),
-    /// The memory flag is set and this many bytes fall short of the memories.
     ShortOfMemories(usize),
-    /// The cut kind byte names no cut.
     Kind(u8),
-    /// Bytes follow the memories without the streams header.
     NoStreamsHeader,
-    /// The streams end early; this many stream bytes were there.
     StreamsCutShort(usize),
-    /// The stream flags name a stream the server doesn't send.
     UnknownStreams(u8),
 }
 
@@ -60,7 +39,6 @@ impl fmt::Display for RawError {
     }
 }
 
-/// A record with no state yet, sized for the memories [`decode`] fills.
 #[must_use]
 pub fn blank() -> FrameRecord {
     FrameRecord {
@@ -134,12 +112,6 @@ fn decode_ppu(bytes: &[u8]) -> PpuRegisters {
     ppu
 }
 
-/// Decodes `bytes` into `record`, whose memories keep their last values when the record
-/// carries none. `record.index` is left untouched for the caller to set.
-///
-/// # Errors
-///
-/// [`RawError`] when the bytes aren't a whole record.
 pub fn decode(bytes: &[u8], record: &mut FrameRecord) -> Result<(), RawError> {
     if bytes.len() < HEADER || &bytes[..4] != b"OHR1" {
         return Err(RawError::NoHeader(bytes.len()));
@@ -204,7 +176,6 @@ pub fn decode(bytes: &[u8], record: &mut FrameRecord) -> Result<(), RawError> {
     decode_streams(record, &bytes[at..])
 }
 
-/// The optional streams after the memories ([`STREAMS_MAGIC`]).
 fn decode_streams(record: &mut FrameRecord, bytes: &[u8]) -> Result<(), RawError> {
     record.apu_log.clear();
     if bytes.is_empty() {
@@ -249,18 +220,10 @@ fn decode_streams(record: &mut FrameRecord, bytes: &[u8]) -> Result<(), RawError
     Ok(())
 }
 
-/// A seed's raw record ([`decode`] into a [`blank`] record), refused when it lacks the
-/// memories a State is decoded from.
-///
-/// # Errors
-///
-/// [`RawError`] when the bytes don't decode or carry no memories.
 pub fn read(bytes: &[u8]) -> Result<FrameRecord, RawError> {
     if bytes.get(42) == Some(&0) {
         return Err(RawError::ShortOfMemories(bytes.len()));
     }
-    // LEGACY(seed-ppu): a seed without the optional PPU tier keeps the default
-    // registers, even where its native state retains other values.
     let mut record = blank();
     decode(bytes, &mut record)?;
     Ok(record)

@@ -1,5 +1,3 @@
-//! Runs every vector of the screens-flashback vector file through the model.
-
 #![cfg(test)]
 
 use core::num::Wrapping;
@@ -30,7 +28,6 @@ struct VectorFile {
 struct Vector {
     id: String,
     source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     rules: Option<RulesDoc>,
@@ -75,7 +72,6 @@ struct ShotDoc {
     x: u16,
 }
 
-/// A field that is either a word ("none") or a value.
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone)]
 #[serde(untagged)]
 enum Maybe<T> {
@@ -478,7 +474,6 @@ fn compare<T: PartialEq + core::fmt::Debug>(
     }
 }
 
-/// Compares each named field the expectation gives with the actual one.
 macro_rules! fields {
     ($failures:expr, $id:expr, $expected:expr, $actual:expr; $($field:ident),+) => {
         $(compare(

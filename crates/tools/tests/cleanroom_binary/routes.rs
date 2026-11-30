@@ -1,4 +1,3 @@
-/// The route markers in plain text, which only the tests hold.
 pub const PLAIN_ROUTES: &[&str] = &[
     "patrickjohnston",
     "bank log",

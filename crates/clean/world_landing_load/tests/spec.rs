@@ -1,5 +1,3 @@
-//! The spec's entries are the catalogue, and its vectors check them as it says.
-
 const SPEC: &str = include_str!("../../../../docs/behaviours/world-landing-load.md");
 
 #[test]

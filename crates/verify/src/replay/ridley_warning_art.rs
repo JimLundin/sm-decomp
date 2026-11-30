@@ -1,5 +1,3 @@
-//! Qualify the room's exact warning-art publisher against native transfers.
-
 use crate::cache::Cache;
 use data::assets::ridley_warning::{Art, SheetPatch};
 use game::exact::ridley_warning;
@@ -58,7 +56,6 @@ fn imported_warning_art_matches_native_transfers() {
     for row in ["chain-any-0006-E0B5", "samus-ceres-push"] {
         let cache = super::row_cache(&sources, row, TYPING_DONE).unwrap();
         let mut drawing = cut(&cache, ART_BEGIN).vram;
-        // Both schedules advance on the overlap cut without replacing the room drawing.
         for (number, batch) in ((ART_BEGIN + 1)..).zip(&art.sprites) {
             check_batch(&mut drawing, &cache, row, number, batch);
         }

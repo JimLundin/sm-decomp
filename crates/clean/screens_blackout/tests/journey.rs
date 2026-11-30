@@ -1,6 +1,3 @@
-//! The whole scene on invented data: from the reach at the elevator to the explosion's dispatch,
-//! with interrupted cuts that must complete their turn once.
-
 #![cfg(test)]
 
 use core::num::Wrapping;
@@ -22,15 +19,12 @@ use types::save_files::{ExploredCells, ReserveMode, Supply};
 use types::zebes::SubtitleChoice;
 use types::{Colour, Facing, PALETTE_SLOTS, Pair, Palette, WholeEnergy};
 
-/// No request at all.
 const NOTHING: [Request; 0] = [];
 
-/// Invented timer sprites, drawn on every pass.
 fn timer_sprites() -> Vec<TimerSprite> {
     vec![TimerSprite(7), TimerSprite(3), TimerSprite(9)]
 }
 
-/// Invented colours, every slot one colour.
 fn colours(bits: u16) -> Palette {
     Palette([Colour::new(bits).unwrap(); PALETTE_SLOTS])
 }
@@ -94,14 +88,12 @@ fn in_shaft() -> BlackoutState {
     }
 }
 
-/// One whole pass: the cut's new work, then its publication.
 fn whole_pass(state: &mut BlackoutState, reach: Reach) -> Vec<Request> {
     let mut requests = advance(state, begin(reach));
     requests.extend(advance(state, published(1)));
     requests
 }
 
-/// The room pass a cut ran.
 fn only_pass(requests: &[Request]) -> &RoomPass {
     match requests.first() {
         Some(Request::RoomPass(pass)) => pass,

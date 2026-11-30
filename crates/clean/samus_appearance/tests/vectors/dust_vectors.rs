@@ -1,5 +1,3 @@
-//! Runs the fresh and suspended wall-jump dust draws, comparing State and picture work.
-
 use core::num;
 
 use enum_map::EnumMap;
@@ -17,7 +15,6 @@ use super::{frame, kept, moving_content, play, read_file, untouched};
 pub struct DustVector {
     id: String,
     source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
     before: Puff,

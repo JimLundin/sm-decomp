@@ -1,5 +1,3 @@
-//! Caller-held State saves complete values, not a projection of visible movement.
-
 #![cfg(test)]
 
 use core::num::Wrapping;
@@ -11,14 +9,12 @@ use samus_movement::{
 use serde::{Deserialize, Serialize};
 use types::{Action, Aim, Body, Facing, Gun, LandedFrom, Legs, Position, Side, Turn};
 
-/// A caller saves movement and the preceding interval available to firing together.
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct SavedMovement {
     samus: Samus,
     distances: TravelledDistances,
 }
 
-/// Every remembered field differs from an empty start; all four travels retain fractions.
 fn saved_movement() -> SavedMovement {
     let prior = types::Pose {
         body: Body::Upright,
@@ -88,7 +84,6 @@ fn saved_movement() -> SavedMovement {
     }
 }
 
-/// Spec: `TravelledDistances`, `Jumping`, `Dashing`. Save, deserialize, and restore every field.
 #[test]
 fn complete_state_round_trip_and_retention() {
     let saved = saved_movement();
@@ -119,7 +114,6 @@ fn complete_state_round_trip_and_retention() {
     assert_eq!(restored.samus, saved.samus);
 }
 
-/// Spec: `TravelledDistances`. Default and fresh both start the complete map at zero.
 #[test]
 fn default_is_exactly_fresh() {
     let default = TravelledDistances::default();
@@ -129,8 +123,6 @@ fn default_is_exactly_fresh() {
     }
 }
 
-/// Spec: `PushTime`. The knockback restores every push under way and any push time left from
-/// 0 to 45 frames; a saved time past 45 is refused, never cut to fit.
 #[test]
 fn knockback_round_trips_within_its_range() {
     for (frames, push) in [(0, None), (1, Some(Push::Up)), (45, Some(Push::Down))] {
@@ -151,7 +143,6 @@ fn knockback_round_trips_within_its_range() {
     assert!(toml::from_str::<SavedMovement>(&past).is_err());
 }
 
-/// Pose payloads and nonempty gun/legs values are part of State as well.
 #[test]
 fn pose_payloads_round_trip() {
     let upright = types::Pose {

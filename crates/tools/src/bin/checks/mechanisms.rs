@@ -1,11 +1,3 @@
-//! The shared-mechanism list, `docs/cleanroom/MECHANISMS.md`, against the clean types. The
-//! implementer's export carries the list, so an implementer builds with the mechanisms the
-//! models already share. This check holds the list to the code: it names every module that
-//! `crates/clean/types` declares, as a shared mechanism or as a domain module, and every module
-//! it names exists. The domain modules only shrink: a new module of `types` is a shared
-//! mechanism, listed with the rows it holds and the specs that state them. Changed behaviour
-//! specs declare which shared mechanisms supply the form of their rows.
-
 mod spec_headers;
 
 use std::collections::BTreeSet;
@@ -20,7 +12,6 @@ pub const LIST: &str = "docs/cleanroom/MECHANISMS.md";
 pub const SHARED: &str = "## Shared mechanisms";
 pub const DOMAIN: &str = "## Domain modules";
 
-/// The modules the types crate's root declares at its top level, test modules left out.
 pub fn declared(lib: &str) -> BTreeSet<String> {
     let tokens = lex(lib);
     let mut names = BTreeSet::new();
@@ -46,7 +37,6 @@ pub fn declared(lib: &str) -> BTreeSet<String> {
     names
 }
 
-/// The module a table row names in its first cell, as `` `types::NAME` ``.
 fn row_module(line: &str) -> Option<String> {
     let first = line.strip_prefix('|')?.split('|').next()?;
     let after = first.split("`types::").nth(1)?;
@@ -57,7 +47,6 @@ fn row_module(line: &str) -> Option<String> {
     (!name.is_empty()).then_some(name)
 }
 
-/// The modules the list names under its shared mechanisms and under its domain modules.
 pub fn listed(list: &str) -> (Vec<String>, Vec<String>) {
     let (mut shared, mut domain) = (Vec::new(), Vec::new());
     let mut section: Option<&mut Vec<String>> = None;

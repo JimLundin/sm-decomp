@@ -1,6 +1,3 @@
-//! Independent appearance observations, her whole State decoded from a record, and bounded
-//! borrowed inputs.
-
 use super::{compare::Observation, data_failure, result::Outcome};
 use data::pose::PoseId;
 use game::production::{AppearanceContent, FigureClip};
@@ -19,7 +16,6 @@ use types::{Action, BoostStage, Item, Set, WholeEnergy};
 pub struct Content {
     pub appearance: AppearanceContent,
     pub(super) clips: Clips,
-    /// The pose definitions, whose movement types decode her kept action.
     poses: Poses,
 }
 
@@ -43,8 +39,6 @@ impl Content {
     }
 }
 
-/// The appearance content production plays: `clips`, the run's paces and her hurt pulse's
-/// colours imported from `rom`.
 pub(super) fn production_content(rom: &Rom, clips: &Clips) -> Result<AppearanceContent, Outcome> {
     let palettes = import::samus::palettes::import(rom.lorom())
         .map_err(|_| data_failure(None, "her palettes content"))?;
@@ -86,7 +80,6 @@ fn figure<'a>(wram: &[u8], content: &'a Content) -> Result<&'a Imported, Outcome
         .clips
         .of(PoseId(id))
         .ok_or_else(|| data_failure(None, "appearance figure content"))?;
-    // These marked movement interventions cannot apply to admitted standing clips.
     if imported.clip.kick.is_some()
         || imported.clip.fast_fall.is_some()
         || imported.clip.rising.is_some()
@@ -105,8 +98,6 @@ fn figure<'a>(wram: &[u8], content: &'a Content) -> Result<&'a Imported, Outcome
     Ok(imported)
 }
 
-/// Admission checks only external scheduling and the borrowed producer interval.
-/// Neither animation state nor an animation request decides whether a step is admitted.
 pub fn validate_step(prior: &[u8], current: &[u8]) -> Result<(), Outcome> {
     for record in [prior, current] {
         if word(record, 0x0998)? != 8
@@ -122,8 +113,6 @@ pub fn validate_step(prior: &[u8], current: &[u8]) -> Result<(), Outcome> {
     if word(current, 0x05b6)?.wrapping_sub(word(prior, 0x05b6)?) != 1 {
         return Err(unsupported("appearance exactly one gameplay tick"));
     }
-    // The animation reads equipment and liquid slowdown later than the prior cut;
-    // constancy certifies using those preceding-cut values in this scoped case.
     for at in [0x0a1c, 0x0a44, 0x0a58, 0x0a60, 0x09a2, 0x0a9c] {
         if word(prior, at)? != word(current, at)? {
             return Err(unsupported("appearance unchanged borrowed producers"));
@@ -132,7 +121,6 @@ pub fn validate_step(prior: &[u8], current: &[u8]) -> Result<(), Outcome> {
     Ok(())
 }
 
-/// Her animation's four quantities on `imported`'s clip.
 fn animation(wram: &[u8], imported: &Imported) -> Result<Animation, Outcome> {
     let step = imported
         .step_of(AnimationFrame(word(wram, 0x0a96)?))
@@ -154,13 +142,6 @@ fn animation(wram: &[u8], imported: &Imported) -> Result<Animation, Outcome> {
     })
 }
 
-/// Her kept action, from the movement type her last preparation kept (`0A11`).
-///
-/// The record keeps a movement type, which several actions may share. The seed takes her pose's
-/// action when the type is her pose's; otherwise the one action of every pose of hers whose
-/// definition has that type. A type her poses share between actions is Unsupported. Every frame
-/// these cases play is prepared before drawing reads the kept action, so the seed's value is
-/// carried and never read.
 fn kept_action(wram: &[u8], content: &Content, current: Action) -> Result<Action, Outcome> {
     let kept = crate::source::SAMUS_PREV_MOVEMENT_TYPE
         .read(wram)
@@ -191,11 +172,6 @@ fn kept_action(wram: &[u8], content: &Content, current: Action) -> Result<Action
     }
 }
 
-/// The cannon delay (`0AAA`: eligible controls left, `2 - word`) and the colour sequences
-/// (`0A72`: the visor delay in its low byte, twice the visor's entry in its high; `0B62`: two
-/// source units a charge-glow picture). Other effects reuse that storage, so the glow decode
-/// holds for the ordinary charge sequence only; it is enough here because the sequences are
-/// carried and never compared.
 fn remembered(wram: &[u8]) -> Result<(CannonDelay, ColourSequences), Outcome> {
     let cannon = 2u16
         .checked_sub(word(wram, 0x0aaa)?)
@@ -219,7 +195,6 @@ fn remembered(wram: &[u8]) -> Result<(CannonDelay, ColourSequences), Outcome> {
     ))
 }
 
-/// Her whole appearance State, with `imported` the figure she is drawn in.
 fn whole(wram: &[u8], content: &Content, imported: &Imported) -> Result<AppearanceState, Outcome> {
     let (cannon, colours) = remembered(wram)?;
     Ok(AppearanceState {
@@ -233,7 +208,6 @@ fn whole(wram: &[u8], content: &Content, imported: &Imported) -> Result<Appearan
     })
 }
 
-/// Her hurt count (`0A48`), 0 to 59.
 pub(super) fn hurt_count(wram: &[u8]) -> Result<HurtCount, Outcome> {
     u8::try_from(word(wram, 0x0a48)?)
         .ok()
@@ -241,23 +215,19 @@ pub(super) fn hurt_count(wram: &[u8]) -> Result<HurtCount, Outcome> {
         .ok_or_else(|| data_failure(None, "observed hurt count"))
 }
 
-/// Her energy (`09C2`), whole.
 pub(super) fn energy(wram: &[u8]) -> Result<WholeEnergy, Outcome> {
     WholeEnergy::new(word(wram, 0x09c2)?).ok_or_else(|| data_failure(None, "observed energy"))
 }
 
-/// The energy her drawing keeps (`0A12`), which her normal drawing sets to her energy.
 pub(super) fn drawn_energy(wram: &[u8]) -> Result<WholeEnergy, Outcome> {
     WholeEnergy::new(word(wram, 0x0a12)?)
         .ok_or_else(|| data_failure(None, "observed energy her drawing keeps"))
 }
 
-/// The energy her drawing keeps as a compared field.
 pub(super) fn drawn_energy_observation(energy: WholeEnergy) -> Observation {
     Observation::quantity("appearance.drawn-energy", i64::from(energy.get()))
 }
 
-/// Her hurt count as a compared field.
 pub(super) fn hurt_observation(count: HurtCount) -> Observation {
     Observation::quantity("appearance.hurt-count", i64::from(count.frames()))
 }
@@ -266,7 +236,6 @@ pub fn seed(wram: &[u8], content: &Content) -> Result<AppearanceState, Outcome> 
     whole(wram, content, figure(wram, content)?)
 }
 
-/// Independently decode the complete running owner and playing Figure for a start.
 pub(super) fn running_owner(
     wram: &[u8],
     content: &Content,
@@ -276,7 +245,6 @@ pub(super) fn running_owner(
     Ok((state, figure))
 }
 
-/// Her animation and the running figure she is drawn in, as a comparison reads them.
 pub(super) fn running_animation(
     wram: &[u8],
     content: &Content,
@@ -299,7 +267,6 @@ fn running(figure: samus_appearance::Figure) -> Result<(), Outcome> {
     Ok(())
 }
 
-/// The figure she is drawn in, in any pose with imported content.
 fn drawn<'a>(wram: &[u8], content: &'a Content) -> Result<&'a Imported, Outcome> {
     content
         .clips
@@ -307,8 +274,6 @@ fn drawn<'a>(wram: &[u8], content: &'a Content) -> Result<&'a Imported, Outcome>
         .ok_or_else(|| data_failure(None, "figure content"))
 }
 
-/// Her whole appearance State and the figure she is drawn in, in any pose with imported
-/// content.
 pub(super) fn owner(
     wram: &[u8],
     content: &Content,
@@ -317,8 +282,6 @@ pub(super) fn owner(
     Ok((whole(wram, content, imported)?, imported.figure))
 }
 
-/// Her animation and the figure she is drawn in, as a comparison reads them, in any pose with
-/// imported content.
 pub(super) fn animation_owner(
     wram: &[u8],
     content: &Content,
@@ -327,17 +290,12 @@ pub(super) fn animation_owner(
     Ok((animation(wram, imported)?, imported.figure))
 }
 
-/// The recorded frame from `prior`: a frame of play, prepared, moved and drawn, as the admitted
-/// handlers run it. Her item controls and the palette opportunity are outside the case: the
-/// frame reports the controls skipped and no palette opportunity.
 pub fn input(prior: &[u8], content: &Content) -> Result<Frame, Outcome> {
     let imported = figure(prior, content)?;
     let held = word(prior, 0x008b)?;
     let shoot_held = (held & word(prior, 0x09b2)?) != 0;
     let mut moves = Set::default();
     moves[MoveEvent::StandingRestart] = matches!(word(prior, 0x0a1c)?, 1 | 2) && shoot_held;
-    // WallJumpReadied has no kick on this clip. HandedOver is read only when
-    // figures differ, and the admitted interval has no dash (`0B3C` is 0), so none is lost.
     let mut items = Set::default();
     let equipped = word(prior, 0x09a2)?;
     for (mask, item) in [
@@ -353,14 +311,10 @@ pub fn input(prior: &[u8], content: &Content) -> Result<Frame, Outcome> {
         moves,
         dash: Dash::Off,
         run_held: (held & word(prior, 0x09b6)?) != 0,
-        // Standing clips have neither a rising nor fast-fall mark or wall branch.
-        // These movement/liquid quantities are consequently unread under the bound.
         heading_down: false,
         vertical_speed: types::ZERO,
         energy: energy(prior)?,
         items,
-        // The step slowdown is observed zero at both cuts; the start slowdown and
-        // submerged are unread.
         liquid: Liquid::NONE,
         sounds_waiting: sounds_waiting(prior)?,
         activities: activities(prior)?,
@@ -383,8 +337,6 @@ pub fn input(prior: &[u8], content: &Content) -> Result<Frame, Outcome> {
     })
 }
 
-/// The owners active in `wram` that her appearance reads: the cinematic (`1F51`), a boss
-/// (`179C`) and special colour time (`0A68`).
 pub(super) fn activities(wram: &[u8]) -> Result<Set<Activity>, Outcome> {
     let mut activities = Set::default();
     for (at, activity) in [
@@ -397,8 +349,6 @@ pub(super) fn activities(wram: &[u8]) -> Result<Set<Activity>, Outcome> {
     Ok(activities)
 }
 
-/// Her suit selection (`0A74`) and the grapple's activity (`0D32`), as `wram` holds them. The
-/// bounded decoders admit the Power suit (zero) and the dormant grapple (`C4F0`) alone.
 pub(super) fn suit_and_grapple(wram: &[u8]) -> Result<(Suit, GrappleActivity), Outcome> {
     if word(wram, 0x0a74)? != 0 {
         return Err(data_failure(None, "observed suit selection"));
@@ -409,8 +359,6 @@ pub(super) fn suit_and_grapple(wram: &[u8]) -> Result<(Suit, GrappleActivity), O
     Ok((Suit::Power, GrappleActivity::Dormant))
 }
 
-/// The suit selection and grapple activity her hurt colours' pulse reads, as `wram` holds them
-/// ([`suit_and_grapple`]).
 pub(super) fn hurt(wram: &[u8]) -> Result<PulseObservations, Outcome> {
     let (suit, grapple) = suit_and_grapple(wram)?;
     Ok(PulseObservations {
@@ -419,8 +367,6 @@ pub(super) fn hurt(wram: &[u8]) -> Result<PulseObservations, Outcome> {
     })
 }
 
-/// The room's air as `wram` holds it: dry with neither a water nor a lava surface (`195E` and
-/// `1962` negative), else another atmosphere.
 pub(super) fn air(wram: &[u8]) -> Result<samus_appearance::Air, Outcome> {
     let absent = |at| word(wram, at).map(|surface| surface & 0x8000 != 0);
     Ok(if absent(0x195e)? && absent(0x1962)? {
@@ -430,13 +376,11 @@ pub(super) fn air(wram: &[u8]) -> Result<samus_appearance::Air, Outcome> {
     })
 }
 
-/// How long her shot has charged (`0CD0`).
 pub(super) fn charge(wram: &[u8]) -> Result<Charge, Outcome> {
     Charge::new(word(wram, 0x0cd0)?).ok_or_else(|| data_failure(None, "observed charge"))
 }
 
 pub fn expected(wram: &[u8], content: &Content) -> Result<Vec<Observation>, Outcome> {
-    // Direct record conversion uses no model transition or reconstructed outputs.
     Ok(initial(animation(wram, figure(wram, content)?)?, content))
 }
 
@@ -467,7 +411,6 @@ pub fn initial(state: Animation, _content: &Content) -> Vec<Observation> {
     .collect()
 }
 
-/// Sound requests queued in library three at the start of the work frame.
 pub(super) fn sounds_waiting(prior: &[u8]) -> Result<samus_appearance::SoundsWaiting, Outcome> {
     let waiting = crate::source::SOUND_3_QUEUE_END
         .read(prior)

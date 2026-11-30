@@ -1,5 +1,3 @@
-//! Concrete input and output boundaries for existing clean production entries.
-
 use super::{
     AdmissionFault, AdvanceInput, ProductionContent, ProductionFault, ProductionOutputs,
     ProductionRules, ProductionSeed, Unsupported,

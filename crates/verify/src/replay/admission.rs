@@ -1,5 +1,3 @@
-//! Source pin and selected-state admission; expected outcomes never seed production.
-
 use super::index::{Case, ContentProvider, ExpectedProvider, InputProvider, Responsibility, Start};
 use super::readers::{ActualReader, AdmittedCase, ExpectedReader, InputReader, record};
 use super::result::Outcome;

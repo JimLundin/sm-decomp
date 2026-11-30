@@ -1,5 +1,3 @@
-//! External phase, live authoring controls and after-flight encounter opportunity.
-
 use super::{data_failure, word};
 use crate::replay::{played::platform::finished, readers::CutTape, result::Outcome, weapons};
 use game::production::{
@@ -145,8 +143,6 @@ impl Inputs {
         let input = self.tape.at(cut)?;
         let contact = |candidates: &[w1::MissileCandidate]| {
             let work = input.work.as_ref()?;
-            // The boss phase is external to W1. Its contact rule reads the first ordered
-            // after-flight candidate, so this callback has no access to the observed impact.
             candidates
                 .first()
                 .filter(|shot| work.endures && shot.whole_x.cast_signed() < 84)

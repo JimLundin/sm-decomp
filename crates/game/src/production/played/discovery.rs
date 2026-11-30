@@ -1,5 +1,3 @@
-//! The discovery room's encounter, immediately after the demo's room turn.
-
 use crate::intent::SpriteDraw;
 use core::convert::Infallible;
 use data::assets::discovery as assets;
@@ -13,7 +11,6 @@ pub use screens_discovery::{Cut, IntroRequest, ReadyForPageThree};
 pub use types::discovery::{DiscoveryOrder, DiscoveryState};
 use types::{Pair, QueueAllowance};
 
-/// The encounter and the pictures its clean drawing identities name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Discovery {
     encounter: Encounter,
@@ -21,10 +18,6 @@ pub struct Discovery {
 }
 
 impl Discovery {
-    /// Bind the imported pictures and particle tracks to the simulation.
-    ///
-    /// # Errors
-    /// Rejects an empty particle track or an unavailable sprite map.
     pub fn new(scene: assets::Scene) -> Result<Self, &'static str> {
         let sprite = |picture| {
             scene
@@ -80,7 +73,6 @@ impl Discovery {
                 })
             })
             .collect::<Result<_, &'static str>>()?;
-        // The cue identity includes the library. Shells and cries use distinct queues.
         let offer = |library, code| SoundOffer {
             sound: SoundRef(u16::from_be_bytes([library, code])),
             allowance: QueueAllowance(6),
@@ -107,11 +99,6 @@ impl Discovery {
         })
     }
 
-    /// Perform this cut in scene order. Setup can place the pair at an interrupted cut.
-    /// A finished, visible room runs before the return can hide it.
-    ///
-    /// # Errors
-    /// A failed room turn leaves the encounter as it was on entry.
     pub fn turn<E>(
         &self,
         state: &mut DiscoveryState,
@@ -177,44 +164,29 @@ impl Discovery {
     }
 }
 
-/// Samus's resulting centre and camera after this room turn, whole pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RoomView {
-    /// Samus's whole position in the room.
     pub centre: Pair<i32>,
-    /// The camera's room position.
     pub scroll: Pair<i32>,
 }
 
-/// The scene and room dependencies of one cut.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Frame {
-    /// Whether this game frame finished.
     pub cut: Cut,
-    /// The intro's start or late finish request.
     pub request: IntroRequest,
-    /// Room result after movement.
     pub room: RoomView,
 }
 
-/// A cut's scene publication. The drawing is absent on interrupted cuts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Publication {
-    /// Whether the room took its turn before the encounter.
     pub room_ran: bool,
-    /// The offers for this cut in emission order.
     pub sounds: Vec<SoundOffer>,
-    /// The hatch has finished and page three can begin.
     pub cue: Option<ReadyForPageThree>,
-    /// Sprites for the finished cut, in foreground order.
     pub draw: Option<SpriteDraw>,
-    /// Placement of the scene against Samus and her shots.
     pub order: DiscoveryOrder,
 }
 
 impl Publication {
-    /// Place the encounter and the room's figures in foreground order for E1.
-    /// A hidden room contributes neither group, even after its last turn.
     #[must_use]
     pub fn sprites(&self, mut room: SpriteDraw) -> Option<SpriteDraw> {
         let scene = self.draw.as_ref()?;

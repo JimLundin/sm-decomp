@@ -1,13 +1,7 @@
-//! Import the cartridge's completion marks and packed map order.
-
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use data::save_files::{CompletionMark, Layout, MAP_AREAS, MARK_BYTES, PACKED_BYTES};
 
-/// Read format data from the cartridge ROM.
-///
-/// # Errors
-/// Returns an error for missing marks, pointers or byte lists, or an invalid total length.
 pub fn load(rom: Lorom<'_>) -> Result<Layout, Refused> {
     let read = Reader::new(rom, "save completion marks");
     let mark = |address| {

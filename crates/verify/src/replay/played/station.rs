@@ -1,14 +1,7 @@
-//! The Ceres station's State as the seed holds it. Its actors' compared fields are their own
-//! modules': `ceres_doors`, `ridley` and `shaft`.
-
 use crate::replay::result::Outcome;
 use crate::replay::{ceres, ridley, shaft};
 use game::production::played;
 
-/// The station as the seed holds it, with the seed room's Ceres `doors` and the held `stage`.
-/// Its list is the room's actors in their slots' order: Ridley or the shaft's overlay at the
-/// head, then its doors and vents. A seed part-way through a clearing holds the slots before its
-/// first actor as cleared.
 pub(super) fn seed(
     wram: &[u8],
     doors: Vec<boss_ceres_ridley::CeresDoor>,

@@ -3,12 +3,10 @@ use crate::report::readme::milestone::{Milestone, seed};
 use crate::report::readme::{Run, from_start, passing};
 use crate::report::seeds::Seeds;
 
-/// The repository root, from this crate's manifest.
 fn root() -> &'static std::path::Path {
     std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
 }
 
-/// The milestone's last frame: the movie frame of the seed that ends it, in the plan.
 fn total() -> u64 {
     let ends = Milestone::read(root())
         .and_then(|milestone| {
@@ -21,7 +19,6 @@ fn total() -> u64 {
     ends.unwrap_or_default()
 }
 
-/// The committed stretches, as text, as a table and parsed.
 fn committed() -> (String, toml::Table, Result<Vec<Stretch>, String>) {
     let text = std::fs::read_to_string(root().join(STRETCHES)).unwrap_or_default();
     let table = text.parse().unwrap_or_default();
@@ -29,7 +26,6 @@ fn committed() -> (String, toml::Table, Result<Vec<Stretch>, String>) {
     (text, table, parsed)
 }
 
-/// A run seeded at movie frame `seed` that held `held` frames.
 fn run(seed: u64, held: u64) -> Run {
     Run {
         seed,
@@ -38,7 +34,6 @@ fn run(seed: u64, held: u64) -> Run {
     }
 }
 
-/// `file` with its stretches changed by `fault`, as text.
 fn faulted(
     file: &toml::Table,
     fault: impl FnOnce(&mut Vec<toml::Value>) -> Option<()>,
@@ -48,8 +43,6 @@ fn faulted(
     Some(file.to_string())
 }
 
-/// Frame `which` (0 the first, 1 the last) of stretch `index`, set by `to` from its first and
-/// last.
 fn set_frame(
     all: &mut [toml::Value],
     index: usize,
@@ -70,11 +63,8 @@ fn the_stretches_cover_the_milestone_back_to_back() {
     let count = parsed.as_ref().map(Vec::len);
     assert!(count.is_ok_and(|count| count > 2), "{parsed:?}");
     let last = count.unwrap_or_default().saturating_sub(1);
-    // The file written back unchanged parses the same, so a fault below is its figure.
     assert_eq!(stretches(&file.to_string(), "any", total), parsed);
     assert_eq!(stretches(&text, "any", total.saturating_add(1)).ok(), None);
-    // A gap, an overlap, a short or long end, a stretch that ends before it starts, a missing
-    // issue and another movie all fail, each moved off the committed figures.
     let planted = [
         faulted(&file, |all| {
             set_frame(all, 1, 0, |first, _| first.checked_add(1))
@@ -88,8 +78,6 @@ fn the_stretches_cover_the_milestone_back_to_back() {
         faulted(&file, |all| {
             set_frame(all, last, 1, |_, end| end.checked_add(1))
         }),
-        // Ends the frame before it starts, the next stretch starting where it did: still
-        // back to back.
         faulted(&file, |all| {
             let mut start = None;
             set_frame(all, 1, 1, |first, _| {
@@ -142,8 +130,6 @@ fn the_stretches_start_after_the_seeds_that_open_them() {
     }
 }
 
-/// Three stretches of a 400-frame movie, 10 frames a cell of it: Boot frames 1 to 100,
-/// Title 101 to 105 and Intro 106 to 400.
 fn three() -> Vec<Stretch> {
     stretches(
         "movie = \"any\"\n\
@@ -164,12 +150,10 @@ fn a_stretch_is_drawn_where_it_lies_in_the_movie() {
         places,
         [
             format!("{}{}", "━".repeat(10), "·".repeat(30)),
-            // Five frames still draw the cell that holds them, which the next shares.
             format!("{}━{}", "·".repeat(10), "·".repeat(29)),
             format!("{}{}", "·".repeat(10), "━".repeat(30)),
         ]
     );
-    // A stretch whose last frame is a cell's first frame draws that cell.
     let ending = Stretch {
         name: String::from("Ending"),
         frames: [50, 101],
@@ -188,7 +172,6 @@ fn only_continuous_power_on_completion_earns_a_tick() {
         power_on: true,
         ..run(0, 103)
     };
-    // Later seeds cover the remaining title frames and the whole intro.
     let runs = [boot, run(103, 2), run(105, 295)];
     assert_eq!(passing(&runs, 0, 400), 400);
     let page = table(&three, from_start(&runs, 400));

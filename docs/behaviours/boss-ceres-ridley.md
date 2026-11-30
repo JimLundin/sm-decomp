@@ -1,5 +1,7 @@
 # Ceres Ridley and the escape, parts 1 to 3, the Ceres doors, the shaft as she arrives and Ridley's room as she enters: behaviour spec
 
+Mechanisms: types::bounded, types::palette, types::sprite_budget, types::quake
+
 What the player sees the doors of the Ceres station do: a closed door that slides open as Samus
 comes near and shuts behind her once she has gone, the hiss it makes as it opens, the door in the
 shaft that becomes a wall once Ridley has fled, and the station shaking during the escape, which the
@@ -2952,3 +2954,86 @@ turns and before the quake counts this frame: a shake started this frame is in i
 draw, the pieces come in the figure's order. The early draws come before Samus's picture, the
 body after hers and her shots', and the late draws after every other picture of the room. Every
 order here is in the vectors' `after` tables.
+
+## Source references
+
+- [src/colours_where.rs](../../crates/clean/boss_ceres_ridley/src/colours_where.rs)
+  - `ColoursWhere` (module, `RidleyColours::colours_where`)
+- [src/fade_steps.rs](../../crates/clean/boss_ceres_ridley/src/fade_steps.rs)
+  - `FadeStepsTaken` (`FadeSteps`, `FadeSteps::taken`)
+- [src/fight_picture.rs](../../crates/clean/boss_ceres_ridley/src/fight_picture.rs)
+  - `FightParts` (`FightColours`, `FightFacing`, `FightFlash`, `FightParts`, `FlashHalf`,
+    `TailIntent`, `TailTipLook`, `WingIntent`)
+  - `FightPictureOrder` (`FightPictureOrder`, `FightPictureStage`)
+- [src/fight_ribs.rs](../../crates/clean/boss_ceres_ridley/src/fight_ribs.rs)
+  - `RibsBeat` (`FightRibs`, `RibBeat`, `RibWait`)
+- [src/fight_wings.rs](../../crates/clean/boss_ceres_ridley/src/fight_wings.rs)
+  - `WingsBeat` (`FightWings`, `WingCount`)
+- [src/flight_tail.rs](../../crates/clean/boss_ceres_ridley/src/flight_tail.rs)
+  - `GetawayBackdrop` (`FlightTail::run`)
+- [src/lights.rs](../../crates/clean/boss_ceres_ridley/src/lights.rs)
+  - `BeaconCycles` (`Lights::step`)
+  - `PlatformTurns` (`Lights::step`)
+- [src/ridley_art.rs](../../crates/clean/boss_ceres_ridley/src/ridley_art.rs)
+  - `BodyParts` (`RidleyArt`)
+  - `TailFigures` (`LinkFigure`, `RidleyArt`)
+- [src/ridley_picture.rs](../../crates/clean/boss_ceres_ridley/src/ridley_picture.rs)
+  - `BodyParts` (`HisPicture::body_draw`, `body_piece`, `body_pieces`, `shaken`)
+  - `DoorWithHim` (`door_draw`, `door_shift`)
+  - `PartPalettes` (`HisPicture::parts_palette`)
+  - `PictureOrder` (`HisPicture::baby_and_door`, `HisPicture::body_draw`, `HisPicture::early_draws`,
+    `HisPicture::late_draws`, `HisPicture::tail_and_wings`)
+  - `TailFigures` (`HisPicture::tail_and_wings`)
+  - `TopEdgeClip` (`clipped`)
+- [src/shaft_overlay.rs](../../crates/clean/boss_ceres_ridley/src/shaft_overlay.rs)
+  - `OverlayAppears` (`OverlayPlacement`, `OverlaySpriteUpload`, `place_shaft_overlay`)
+  - `OverlayRumbles` (`OverlayTurn`, `RumbleBurst`, `RumbleParticle`, `StartShaftRotation`,
+    `overlay_figure`, `turn_shaft_overlay`)
+  - `ShaftTilts` (`StartShaftRotation`)
+- [src/shaft_rotation.rs](../../crates/clean/boss_ceres_ridley/src/shaft_rotation.rs)
+  - `ElevatorReached` (`EarlierShaftPose`, `ElevatorAnimation`, `ElevatorLock`, `ShaftPlacement`,
+    `elevator_reached`, `turn_shaft`)
+  - `ShaftTilts` (`TiltSample`, `TiltTrack`, `turn_shaft`, `turn_shaft_rotation`)
+- [src/steam.rs](../../crates/clean/boss_ceres_ridley/src/steam.rs)
+  - `VentDrawFollowsShaft` (`MountedVent`, `MountedVent::run`, `projected_vent_offset`)
+  - `VentInView` (`MountedVent::run`)
+- [src/warning.rs](../../crates/clean/boss_ceres_ridley/src/warning.rs)
+  - `WarningArt` (`EscapeTrack`, `WarningEffects`, `WarningEffects<'a, T>::load_art`,
+    `WarningInputs`)
+  - `WarningEnds` (`CountdownStart`, `EscapeActivation`, `WarningEffects`, `WarningInputs`)
+  - `WarningGlow` (`WarningEffects`, `WarningInputs`, `WarningInputs::allows_glow`, `step_glow`)
+  - `WarningHeading` (`WarningEffects`, `WarningEffects<'a, T>::subtitle_and_type`, `WarningInputs`,
+    `hold_heading`)
+  - `WarningTyping` (`WarningEffects`, `WarningEffects<'a, T>::type_next`, `WarningStroke`)
+- [src/warning_picture.rs](../../crates/clean/boss_ceres_ridley/src/warning_picture.rs)
+  - `WarningArt` (`WarningArtUpdate`, `WarningColourPair`, `WarningColourWrite`, `WarningContent`,
+    `WarningForeground`, `WarningPalette`, `WarningPictureUpdates`, `WarningPictureUpdates<'_,
+    T>::copy_colours`, `WarningSheet`)
+  - `WarningGlow` (`WarningColourWrite`, `WarningContent`, `WarningPalette`,
+    `WarningPictureUpdates`, `WarningPictureUpdates<'_, T>::glow_colours`)
+  - `WarningHeading` (`PositionedGlyph`, `WarningContent`, `WarningPalette`,
+    `WarningPictureUpdates`, `WarningTextWrite`)
+  - `WarningTyping` (`PositionedGlyph`, `WarningContent`, `WarningEnglishCell`, `WarningPalette`,
+    `WarningPictureUpdates`, `WarningTextWrite`)
+- [src/warning_schedule.rs](../../crates/clean/boss_ceres_ridley/src/warning_schedule.rs)
+  - `WarningSchedule` (`warning_schedule`)
+- [clean/types/src/ceres_fight.rs](../../crates/clean/types/src/ceres_fight.rs)
+  - `RibsBeat` (`RibLook`)
+  - `WingsBeat` (`WingBeat`)
+- [clean/types/src/ceres_getaway.rs](../../crates/clean/types/src/ceres_getaway.rs)
+  - `GetawayPass` (`FlybyProgress`, `FlybyTurn`, `GetawayState`, `OutOfTheWay`)
+  - `GetawayPicture` (`FlybyBabyBeat`, `FlybyBeats`, `FlybyWingBeat`)
+- [clean/types/src/ceres_progress.rs](../../crates/clean/types/src/ceres_progress.rs)
+  - `WarningEnds` (`CeresDefeat`)
+- [clean/types/src/ceres_shaft.rs](../../crates/clean/types/src/ceres_shaft.rs)
+  - `OverlayAppears` (`ShaftOverlay`, `ShaftOverlayPhase`)
+  - `OverlayRumbles` (`BurstPoint`, `ShaftOverlayPhase`)
+  - `ShaftTilts` (`ShaftRotation`, `ShaftView`, `TiltDirection`)
+  - `VentDrawFollowsShaft` (`VentDrawOffset`)
+- [clean/types/src/ceres_warning.rs](../../crates/clean/types/src/ceres_warning.rs)
+  - `WarningArt` (`WarningArtProgress`, `WarningPhase`, `WarningState`, `WarningState::ready`)
+  - `WarningEnds` (`WarningPhase`, `WarningState`)
+  - `WarningGlow` (`WARNING_GLOW_LOOKS`, `WarningGlow`, `WarningState`)
+  - `WarningHeading` (`HeadingHold`, `SubtitleHold`, `WarningHold`, `WarningPhase`, `WarningState`)
+  - `WarningTyping` (`StrokeBeat`, `TypingWait`, `WarningPhase`, `WarningState`,
+    `WarningTypingProgress`)

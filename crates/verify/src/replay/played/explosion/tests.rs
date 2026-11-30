@@ -28,8 +28,6 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
     let video = &room.state.room_video.video;
     super::super::room_video::compare_shaft_bg2_scroll(video, &prepared, 13_311).unwrap();
 
-    // Admit the other late-shaft owners at the handoff. Both BG2 scroll values
-    // come from the running room and continue through the actual NMI and scenes.
     let (mut shaft, assets) = super::shaft::seed(&sources.rom, &prepared).unwrap();
     shaft.blackout.video.committed.scroll[1] = video.committed.scroll[1];
     shaft.blackout.video.batch.registers.scroll[1] = video.batch.registers.scroll[1];
@@ -42,7 +40,6 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
     assert_eq!((prefix.held, prefix.stop), (13_311, Stop::End));
 }
 
-// The reviewed run covers cut 15,197. This run must finish at the preceding cut.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn power_on_reaches_the_landing_site_before_the_rom_bank_boundary() {
@@ -64,8 +61,6 @@ fn owned_shaft_uses_the_existing_movie_coordinates() {
         ("chain-any-0011-DF45".into(), 239)
     );
     let previous = rows.record(13_311).unwrap();
-    // This scoped routing witness supplies the same admitted state as the
-    // cut-239 run. The shared continuation receives no state from later records.
     let (shaft, assets) = super::shaft::seed(&sources.rom, &previous).unwrap();
     let (held, stop) =
         super::through_shaft(shaft, assets, &mut rows, previous, 13_312..=15_197).unwrap();

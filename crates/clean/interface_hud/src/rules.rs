@@ -1,36 +1,20 @@
-//! The values the HUD's rules read: the reference profile holds the spec's; another `Rules` is an
-//! adjusted game.
-
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 use types::Screen;
 
 use crate::inputs::FrameCount;
 
-/// A boss that blanks the mini-map and turns it off (spec: BossBlanksTheMap).
-///
-/// Each but Mother Brain is met on entering its room while it lives, a step of its own outside
-/// a frame of play; Mother Brain blanks it when her first form falls, during a frame.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Enum, Serialize, Deserialize)]
 pub enum Boss {
-    /// Kraid.
     Kraid,
-    /// Draygon.
     Draygon,
-    /// Crocomire.
     Crocomire,
-    /// Phantoon.
     Phantoon,
-    /// Mother Brain, her brain in the tank destroyed.
     MotherBrain,
-    /// Ridley, in Norfair.
     RidleyInNorfair,
-    /// Ridley, in Ceres.
     RidleyInCeres,
 }
 
-/// Spec: BossBlanksTheMap. The reference screens each boss counts as explored, across and down
-/// from its room's top-left cell: the spec's table.
 const fn reference_screens(boss: Boss) -> &'static [Screen] {
     match boss {
         Boss::Kraid | Boss::Draygon => &[
@@ -56,16 +40,12 @@ const fn reference_screens(boss: Boss) -> &'static [Screen] {
     }
 }
 
-/// A blink or a flash: so many frames one way, then as many the other, by the frame count.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct Alternation {
-    /// The frames each way.
     pub frames_each_way: u8,
 }
 
 impl Alternation {
-    /// Whether `frame` lies in the first half of the cycle: `frame mod (2 × n) < n`, `n` the
-    /// frames each way. With none each way, every frame is in the second half.
     #[must_use]
     pub fn first_half(self, frame: FrameCount) -> bool {
         let each_way = u16::from(self.frames_each_way);
@@ -75,31 +55,18 @@ impl Alternation {
     }
 }
 
-/// Spec: OneShotFlash. The reference frames each way of the one-shot item's flash.
 const REFERENCE_ONE_SHOT_FLASH_FRAMES: u8 = 16;
 
-/// Spec: HerBlink. The reference frames each way of her cell's blink.
 const REFERENCE_HER_BLINK_FRAMES: u8 = 8;
 
-/// The values the HUD's rules read: every Parameter the spec lists.
-///
-/// They are the frames each way of the one-shot item's flash and of her cell's blink, and the
-/// screens each boss explores. It has no default: the caller holds it and gives it to every
-/// entry, the reference profile (`Rules::reference`, the spec's values) or one it adjusts.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rules {
-    /// Spec: OneShotFlash. The one-shot item's flash.
     pub one_shot_flash: Alternation,
-    /// Spec: HerBlink. Her mini-map cell's blink.
     pub her_blink: Alternation,
-    /// Spec: BossBlanksTheMap. The screens of its room each boss counts as explored, across and
-    /// down from the room's top-left cell.
     pub boss_screens: EnumMap<Boss, Vec<Screen>>,
 }
 
 impl Rules {
-    /// The reference profile: the spec's values. The flash is 16 frames each way, the blink 8,
-    /// and the bosses' screens the spec's table.
     #[must_use]
     pub fn reference() -> Self {
         Self {

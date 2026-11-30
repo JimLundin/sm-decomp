@@ -2,7 +2,6 @@ use std::fmt::Write as _;
 
 use super::*;
 
-/// A function of about 60 tokens, its names, numbers and body fixed by `name` and `step`.
 fn stage(name: &str, step: u16) -> String {
     format!(
         "pub fn {name}(stage: &mut Stage, frames: &mut u16) -> Option<Next> {{\n\

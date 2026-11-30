@@ -1,12 +1,3 @@
-//! The README: the project's thesis and its progress over the milestone's movie, counted in
-//! frames from the reviewed played runs of [`PLAYED`]. The headline shows progress across the
-//! movie. Each stretch shows its place in the movie and its progress from power-on.
-//!
-//! A lock row's cut c is movie frame f + c, f its seed's movie frame, or 0 for a row from
-//! power-on, so a row's cut 0 is the frame after the previous row's last cut. A run seeded at
-//! frame s that held h cuts holds frames s + 1 through s + h. The milestone's frames are 1
-//! through the frame of the seed that ends it; frame 0 is power-on.
-
 pub(super) mod milestone;
 mod stretches;
 
@@ -19,31 +10,23 @@ use super::{COMMAND, read};
 use crate::lock::{Lock, Row, RowId, Start};
 use crate::replay::played::declarations::{Listed, Listing, PATH as PLAYED};
 
-/// The README, from the repository root.
 pub(super) const PATH: &str = "README.md";
-/// The lock whose rows the runs play.
 const LOCK: &str = "scenarios/locks/lsnes.toml";
 
-/// What the project is for: MODEL §1 and RULES, "The goal and its measure".
 const THESIS: &str = "**The goal** is to model Super Metroid's behaviour, all of it, as named behaviours, so \
 each one can be reproduced exactly, adjusted (the space jump timing), added (respin) or removed \
 (lag). In the end only this engine runs. The emulator, running the original, unmodified ROM, is \
 the oracle that proves the vanilla behaviours exact: every compared frame cut and output byte \
 matches.";
 
-/// A reviewed played run, in movie frames.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Run {
-    /// The seed cut's movie frame.
     seed: u64,
-    /// The frames held after the seed.
     held: u64,
-    /// Whether the seed is power-on.
     power_on: bool,
 }
 
 impl Run {
-    /// The first and last movie frame it held; none when it held none.
     fn frames(&self) -> Option<(u64, u64)> {
         (self.held > 0).then(|| {
             (
@@ -54,22 +37,15 @@ impl Run {
     }
 }
 
-/// The reviewed runs of `movie`, each checked against the lock.
-///
-/// # Errors
-///
-/// Why the file, the lock or a seed can't be read, or the first run the lock contradicts.
 fn runs(root: &Path, seeds: &mut Seeds, movie: &str) -> Result<Vec<Run>, String> {
     let runs = Listed::read(root)?;
     listed(&lock(root)?, seeds, &runs, movie)
 }
 
-/// The lock under `root`.
 fn lock(root: &Path) -> Result<Lock, String> {
     Lock::parse(&read(&root.join(LOCK))?).map_err(|e| format!("{LOCK}: {e}"))
 }
 
-/// Checks the reviewed runs against `lock`.
 fn listed(
     lock: &Lock,
     seeds: &mut Seeds,
@@ -89,9 +65,6 @@ fn listed(
         .collect()
 }
 
-/// The cuts that follow `row`'s cut 0 back to back, reached as far as past cut `wanted`: its
-/// own, and those of the rows that follow it with no frame between, from whichever capture of
-/// the movie.
 fn reach(lock: &Lock, seeds: &mut Seeds, row: &Row, wanted: u64) -> Result<u64, String> {
     let mut cuts = row.frames.0;
     let mut last = row;
@@ -104,7 +77,6 @@ fn reach(lock: &Lock, seeds: &mut Seeds, row: &Row, wanted: u64) -> Result<u64, 
     Ok(cuts)
 }
 
-/// `listing` as a run, when the lock agrees with every figure it states.
 fn checked(lock: &Lock, seeds: &mut Seeds, movie: &str, listing: &Listing) -> Result<Run, String> {
     let wrong = |what: String| {
         format!(
@@ -143,7 +115,6 @@ fn checked(lock: &Lock, seeds: &mut Seeds, movie: &str, listing: &Listing) -> Re
     Ok(run)
 }
 
-/// The frames after `after` through `through` that some run holds, each counted once.
 fn passing(runs: &[Run], after: u64, through: u64) -> u64 {
     let mut spans: Vec<(u64, u64)> = runs
         .iter()
@@ -164,8 +135,6 @@ fn passing(runs: &[Run], after: u64, through: u64) -> u64 {
     counted
 }
 
-/// The frames held back to back from power-on, with nothing fed back: the longest reviewed run
-/// from power-on, within the milestone's `total` frames.
 fn from_start(runs: &[Run], total: u64) -> u64 {
     runs.iter()
         .filter(|run| run.power_on)
@@ -174,8 +143,6 @@ fn from_start(runs: &[Run], total: u64) -> u64 {
         .unwrap_or_default()
 }
 
-/// `count` of `total` as a percentage to a tenth, rounded down as the bars are: only the whole
-/// total shows 100.0%, and a count above none shows at least 0.1%.
 fn percent(count: u64, total: u64) -> String {
     let tenths = count
         .min(total)
@@ -192,8 +159,6 @@ fn percent(count: u64, total: u64) -> String {
     format!("{}.{}%", tenths / 10, tenths % 10)
 }
 
-/// The cells of `cells` that `count` of `total` fills, rounded down: only the whole total fills
-/// them all, and a count above none fills at least one, so neither end is overstated.
 fn filled(count: u64, total: u64, cells: u64) -> u64 {
     if count == 0 {
         0
@@ -206,7 +171,6 @@ fn filled(count: u64, total: u64, cells: u64) -> u64 {
     }
 }
 
-/// The share of a stretch held continuously from power-on, on its own scale.
 fn power_on_bar(started: u64, total: u64, cells: u64) -> String {
     let started = filled(started, total, cells);
     (0..cells)
@@ -214,23 +178,13 @@ fn power_on_bar(started: u64, total: u64, cells: u64) -> String {
         .collect()
 }
 
-/// The cells the whole movie is drawn in, in a monospace font: the headline and each stretch's
-/// place in the movie alike, so they share one scale.
 const MOVIE: u64 = 40;
 
-/// The first and last movie frame of `total` that cell `cell` of [`MOVIE`] draws; the last comes
-/// before the first when the movie has fewer frames than cells and the cell draws none.
 fn cell_frames(cell: u64, total: u64) -> (u64, u64) {
     let edge = |cell: u64| cell.saturating_mul(total) / MOVIE;
     (edge(cell).saturating_add(1), edge(cell.saturating_add(1)))
 }
 
-/// The movie of `total` frames as one bar: a cell passes when most of its frames pass, and is
-/// drawn `█` when most of those are among the first `started` held from power-on, `▓` when they
-/// pass from other seeds, and `░` when it doesn't pass.
-///
-/// Like the stretches' bars, it fills only when the movie is whole: when it isn't and no cell is
-/// drawn `░`, the cell with the most frames not held, the first of those, is.
 fn headline(runs: &[Run], total: u64, started: u64) -> String {
     let counted: Vec<(u64, u64, u64)> = (0..MOVIE)
         .map(|cell| {
@@ -268,12 +222,6 @@ fn headline(runs: &[Run], total: u64, started: u64) -> String {
     cells.into_iter().collect()
 }
 
-/// The README for the tree at `root`.
-///
-/// # Errors
-///
-/// Why the plan's seeds, the lock or the played runs can't be read, or the first run the lock
-/// contradicts.
 pub(super) fn page(root: &Path) -> Result<String, String> {
     let milestone = Milestone::read(root)?;
     let mut seeds = Seeds::new(root);

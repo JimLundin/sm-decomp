@@ -1,5 +1,3 @@
-//! Contact receipt as emitted by an enemy and as reflected in Samus's reaction.
-
 use crate::{
     replay::{compare::Observation, result::Outcome},
     source,
@@ -24,8 +22,6 @@ pub(super) fn expected(
     Ok(impact(field, receipt))
 }
 
-/// The emitted side and push. The health observations separately compare the energy and
-/// protection the impact actually leaves.
 pub(super) fn actual(field: &str, hit: Option<Hit>) -> Observation {
     impact(
         field,

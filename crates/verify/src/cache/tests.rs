@@ -7,8 +7,6 @@ const SHA: &str = "36f9967524b6959d84129fe8fc770ce83127c08b51bfaf8dd066208e9383a
 const LSNES: &str = "1111111111111111111111111111111111111111111111111111111111111111";
 const SERVER: &str = "2222222222222222222222222222222222222222222222222222222222222222";
 
-/// Frame `index` of an invented row, whose WRAM byte $123 and VRAM word $40 count frames
-/// and WRAM byte $200 counts hundreds of them, so a frame's changes alone don't make it.
 fn frame(index: u64) -> FrameRecord {
     let count = u8::try_from(index % 251).unwrap_or_default();
     let mut wram = vec![0x55; 0x400];
@@ -53,7 +51,6 @@ fn row(frames: u64) -> Option<Row> {
     })
 }
 
-/// Writes `row`'s cache of `frames` invented records under `root`.
 fn lean_tier(root: &Path, row: &Row, frames: u64) -> std::io::Result<()> {
     let directory = root.join(&row.id.0);
     std::fs::create_dir_all(&directory)?;
@@ -75,7 +72,6 @@ fn lean_tier(root: &Path, row: &Row, frames: u64) -> std::io::Result<()> {
     std::fs::write(directory.join(FILES.0), index)
 }
 
-/// Whether `a` and `b` are the same frame with the same memories.
 fn same(a: &FrameRecord, b: &FrameRecord) -> bool {
     (a.index, &a.wram, &a.vram, &a.cgram) == (b.index, &b.wram, &b.vram, &b.cgram)
         && (&a.oam, &a.sram) == (&b.oam, &b.sram)

@@ -43,7 +43,6 @@ fn opening_song_refs_are_bounded_and_unsupported_controls_are_rejected() {
     finite[10] = 2;
     assert_eq!(import(&finite), Err(arrangement_fault()));
 
-    // These directory words happen to spell a complete arrangement and its target.
     let mut aliased = [0; 40];
     aliased[0..2].copy_from_slice(&0x582a_u16.to_le_bytes());
     aliased[2..10].copy_from_slice(&[0x32, 0x58, 0xff, 0, 0x2a, 0x58, 0, 0]);

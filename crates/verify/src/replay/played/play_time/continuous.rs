@@ -42,7 +42,6 @@ enum End {
     FirstCarry,
 }
 
-/// The required clock prefix ends after the shaft's final fresh room turn.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ceres_clock_prefix() {

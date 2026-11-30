@@ -1,41 +1,24 @@
-//! A room's level: its blocks, what each does when touched, and the camera's scroll areas.
-//!
-//! The decompressed level data is layer 1's
-//! size in bytes, then layer 1, a word a block, then the BTS, a byte a block, then layer 2,
-//! a word a block, when the room has one. A block word is the tile number in bits 0-9, the
-//! flips in bits 10 and 11 and the block type in bits 12-15; the BTS is the type's argument.
-
 use serde::{Deserialize, Serialize};
 
 pub mod cell;
 pub mod slope;
 
-/// A tile number's bits in a block word.
 const TILE_NUMBER: u16 = 0x03ff;
-/// The horizontal flip's bit.
 const X_FLIP: u16 = 0x0400;
-/// The vertical flip's bit.
 const Y_FLIP: u16 = 0x0800;
-/// Where the block type starts.
 const TYPE_SHIFT: u16 = 12;
 
-/// The tilemap block a level block draws: an index into the tileset's tile table.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct TileNumber(pub u16);
 
-/// The tilemap block a level block draws and how it's flipped.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Tile {
-    /// The tile table entry, ten bits.
     pub number: TileNumber,
-    /// Mirrored left to right.
     pub x_flip: bool,
-    /// Mirrored top to bottom.
     pub y_flip: bool,
 }
 
 impl Tile {
-    /// The tile of a block word, whose type bits it ignores.
     #[must_use]
     pub const fn from_word(word: u16) -> Self {
         Self {
@@ -45,7 +28,6 @@ impl Tile {
         }
     }
 
-    /// The tile's twelve bits of a block word.
     #[must_use]
     pub const fn word(self) -> u16 {
         let x_flip = if self.x_flip { X_FLIP } else { 0 };
@@ -54,22 +36,14 @@ impl Tile {
     }
 }
 
-/// A BTS whose meaning for its block type the engine doesn't name yet, as the original
-/// stores it.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Bts(pub u8);
 
-/// A slope's shape and flips.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Slope {
-    /// The slope definition, BTS bits 0-4: shapes below 5 are the square slopes.
     pub shape: u8,
-    /// BTS bit 5.
-    // open: no slope routine in bank $94 reads bit 5; kept so the BTS goes back out exact.
     pub bit5: bool,
-    /// Mirrored left to right, bit 6.
     pub x_flip: bool,
-    /// Mirrored top to bottom, bit 7.
     pub y_flip: bool,
 }
 
@@ -97,42 +71,30 @@ impl Slope {
     }
 }
 
-/// The block an extension block stands for: this many blocks on, signed, along its axis.
-/// Zero acts as air.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Offset(pub i8);
 
-/// A door block's door: its index in the room's door list.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct DoorIndex(pub u8);
 
 impl DoorIndex {
-    /// The bits of the index that give the door's place in the list: the top bit is not one.
     const PLACE: u8 = 0x7f;
 
-    /// The door's place in the room's door list.
     #[must_use]
     pub fn place(self) -> usize {
         usize::from(self.0 & Self::PLACE)
     }
 }
 
-/// The PLM a shootable or special block spawns when it reacts.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PlmChoice {
-    /// BTS bit 7 clear: entry `n` of the block type's PLM table (one for shootable
-    /// blocks, one for special).
     Common(u8),
-    /// BTS bit 7 set: entry `n` (bits 0-6) of the current area's table (shootable blocks).
     Area(u8),
 }
 
-/// What a bombable block does when bombed.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BombableBts {
-    /// BTS bit 7 clear: spawns entry `n` of the bombable blocks' PLM table.
     Plm(u8),
-    /// BTS bit 7 set: spawns nothing; bits 0-6 as stored.
     Inert(u8),
 }
 
@@ -172,44 +134,23 @@ impl BombableBts {
     }
 }
 
-/// A block's type, the top nybble of its word, with its BTS (bank `$94` log, the type
-/// tables at `$94:82E1` and `$94:8301`): types 0-7 let Samus through, 8-F stop her.
-// open: the BTS of air, spike air, special air, unused air, solid, spike, and grapple
-// blocks stays raw until the reactions that read it are built (C4 on): spike BTS 0 is the
-// generic spike, 1 Kraid's, 3 Draygon's broken turret; special air 8-B are treadmills.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BlockKind {
-    /// Type 0.
     Air(Bts),
-    /// Type 1.
     Slope(Slope),
-    /// Type 2.
     SpikeAir(Bts),
-    /// Type 3.
     SpecialAir(Bts),
-    /// Type 4.
     ShootableAir(PlmChoice),
-    /// Type 5.
     HorizontalExtension(Offset),
-    /// Type 6.
     UnusedAir(Bts),
-    /// Type 7.
     BombableAir(BombableBts),
-    /// Type 8.
     Solid(Bts),
-    /// Type 9.
     Door(DoorIndex),
-    /// Type A.
     Spike(Bts),
-    /// Type B: crumble and speed blocks.
     Special(PlmChoice),
-    /// Type C.
     Shootable(PlmChoice),
-    /// Type D.
     VerticalExtension(Offset),
-    /// Type E.
     Grapple(Bts),
-    /// Type F.
     Bombable(BombableBts),
 }
 
@@ -220,7 +161,6 @@ impl Default for BlockKind {
 }
 
 impl BlockKind {
-    /// The kind of a block of type `nybble` (its low four bits) with `bts`.
     #[must_use]
     pub const fn new(nybble: u8, bts: u8) -> Self {
         let raw = Bts(bts);
@@ -245,7 +185,6 @@ impl BlockKind {
         }
     }
 
-    /// The block type, as the word's top nybble holds it.
     #[must_use]
     pub const fn nybble(self) -> u8 {
         match self {
@@ -268,7 +207,6 @@ impl BlockKind {
         }
     }
 
-    /// The BTS, as the original stores it.
     #[must_use]
     pub fn bts(self) -> u8 {
         match self {
@@ -293,17 +231,13 @@ impl BlockKind {
     }
 }
 
-/// A layer 1 block: what it draws and what it does.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Block {
-    /// Its type and BTS.
     pub kind: BlockKind,
-    /// The tile it draws.
     pub tile: Tile,
 }
 
 impl Block {
-    /// The block of a level data word and its BTS.
     #[must_use]
     pub const fn new(word: u16, bts: u8) -> Self {
         let [nybble, _] = (word >> TYPE_SHIFT).to_le_bytes();
@@ -313,24 +247,19 @@ impl Block {
         }
     }
 
-    /// The level data word, as the original stores it.
     #[must_use]
     pub fn word(self) -> u16 {
         self.tile.word() | (u16::from(self.kind.nybble()) << TYPE_SHIFT)
     }
 }
 
-/// A layer 2 block: only its tile is drawn.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Layer2Block {
-    /// The tile it draws.
     pub tile: Tile,
-    /// The word's type bits, which nothing reads for layer 2, as stored.
     pub unread: u8,
 }
 
 impl Layer2Block {
-    /// The block a level data word holds.
     #[must_use]
     pub const fn from_word(word: u16) -> Self {
         let [unread, _] = (word >> TYPE_SHIFT).to_le_bytes();
@@ -340,30 +269,22 @@ impl Layer2Block {
         }
     }
 
-    /// The level data word, as the original stores it.
     #[must_use]
     pub fn word(self) -> u16 {
         self.tile.word() | (u16::from(self.unread) << TYPE_SHIFT)
     }
 }
 
-/// A screen's scroll permission.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ScrollArea {
-    /// 0: the camera may not enter.
     #[default]
     Red,
-    /// 1: the camera may enter; the HUD hides its bottom.
     Blue,
-    /// 2: the camera may enter freely.
     Green,
-    /// Any other byte. The camera tests only for red and blue, so it reads one as green
-    /// (docs/LEGACY.md); the byte goes back out unchanged.
     Unknown(u8),
 }
 
 impl ScrollArea {
-    /// The kind of screen the camera reads this area as: it tests only for red and blue.
     #[must_use]
     pub const fn screen(self) -> types::ScreenKind {
         match self {
@@ -396,31 +317,7 @@ impl From<ScrollArea> for u8 {
     }
 }
 
-/// How many bytes a scroll table gives: the scroll buffer's size, whatever the room's.
 pub const SCROLL_TABLE_BYTES: usize = 0x32;
 
 #[cfg(test)]
 mod tests;
-
-// ROM sources for the data above, kept out of the public docs (the original's bank and
-// RAM addresses, as the decoders use them):
-// The decompressed level data (bank `$82` log, `$82:E7D3`, into `$7F:0000`) is layer 1's
-// (bank `$94` log, the block reaction tables).
-// A slope's shape and flips (bank `$94` log, the slope collision routines `$94:8D2B` on).
-// Zero acts as air (bank `$94` log, `$94:9411`, `$94:9447`).
-// A door block's door: its index in the room's door list (bank `$94` log, the door
-// block's reactions `$94:938B` and `$94:93CE`, which read the list's word at
-// `[$07B5] + (BTS & 7Fh) * 2`; `$078F` keeps the whole BTS).
-// The PLM a shootable or special block spawns when it reacts (bank `$94` log, `$94:9E73`).
-// BTS bit 7 clear: entry `n` of the block type's PLM table (`$94:9EA6` shootable,
-// `$94:9139` special).
-// BTS bit 7 set: entry `n` (bits 0-6) of the current area's table (`$94:9FC6` shootable).
-// What a bombable block does when bombed (bank `$94` log, `$94:9FD6`, `$94:9FF4`).
-// BTS bit 7 clear: spawns entry `n` of `$94:A012`.
-// A screen's scroll permission (bank `$80` log, the camera's scroll limits).
-// row-major (bank `$82` log, `$82:EA73`, on loading a room from a save).
-// A pointer in `$8F:8000`-`$FFFF` names a table of a byte a screen; one below `$8000` has
-// The camera's reads test only red (`AND #$00FF`, `BNE`) and blue (`CMP #$0001`), `$80:A575`
-// to `$80:A97E`, so any other byte reads as green.
-// A table's 32h bytes are what the room's loading copies to `$7E:CD20` (`$82:EB28`); preset
-// scrolls fill the room's screens only (`$82:EB3D`..`$82:EB67`).

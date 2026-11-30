@@ -1,14 +1,7 @@
-//! Reads a value's bytes through serde, by the type's own hints: the format doesn't describe
-//! itself.
-
 use serde::de::{self, DeserializeOwned, DeserializeSeed, IntoDeserializer, Visitor};
 
 use crate::{DecodeError, Error};
 
-/// Decodes a whole value from `bytes`, which must hold nothing after it.
-///
-/// # Errors
-/// [`DecodeError`] when the bytes don't hold exactly one `T`.
 pub fn from_bytes<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, DecodeError> {
     let mut input = Reader { rest: bytes };
     let value =
@@ -22,13 +15,11 @@ pub fn from_bytes<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, DecodeError> {
     }
 }
 
-/// The unread rest of the bytes.
 struct Reader<'a> {
     rest: &'a [u8],
 }
 
 impl<'a> Reader<'a> {
-    /// Takes the next `N` bytes.
     fn take<const N: usize>(&mut self) -> Result<[u8; N], DecodeError> {
         let (bytes, rest) = self
             .rest
@@ -38,7 +29,6 @@ impl<'a> Reader<'a> {
         Ok(*bytes)
     }
 
-    /// Takes the next `len` bytes.
     fn take_slice(&mut self, len: usize) -> Result<&'a [u8], DecodeError> {
         let (bytes, rest) = self
             .rest
@@ -49,7 +39,6 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// Reads a value, by its type's hints.
 struct Decoder<'r, 'a> {
     input: &'r mut Reader<'a>,
 }
@@ -66,7 +55,6 @@ impl Decoder<'_, '_> {
     }
 }
 
-/// The elements of a sequence, map, tuple or struct still to read.
 struct Elements<'d, 'r, 'a> {
     decoder: &'d mut Decoder<'r, 'a>,
     left: usize,
@@ -114,7 +102,6 @@ impl<'de> de::MapAccess<'de> for Elements<'_, '_, '_> {
     }
 }
 
-/// An enum's variant, its tag checked against the variants the type has.
 struct Variant<'d, 'r, 'a> {
     decoder: &'d mut Decoder<'r, 'a>,
     name: &'static str,
@@ -179,7 +166,6 @@ macro_rules! decode_le {
     )*};
 }
 
-/// A form the format can't read: it doesn't say what it holds.
 fn undescribed() -> Error {
     Error::Custom(String::from(
         "the format doesn't describe itself: a type must say what it reads",

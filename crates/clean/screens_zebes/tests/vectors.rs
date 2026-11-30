@@ -1,6 +1,3 @@
-//! Runs every vector of `scenarios/vectors/screens-zebes.toml` through the model. Each vector
-//! is one finished frame from its `before` snapshot; a key the file doesn't define fails.
-
 #![cfg(test)]
 
 use std::collections::BTreeMap;
@@ -17,8 +14,6 @@ use types::zebes::{
     SubtitleChoice, TileGraphicsRef, TileMapRef, UpwardSpeed, ZebesScene, ZebesStage, ZebesState,
 };
 
-/// Every content name the vectors use, and the invented ones this test adds, ending with a
-/// spare label no content uses; a name's id is its place here.
 const NAMES: [&str; 23] = [
     "Grid",
     "FlatTiles",
@@ -45,7 +40,6 @@ const NAMES: [&str; 23] = [
     "Spare",
 ];
 
-/// The sample's star fields in compositing order, by the sample's labels.
 const STAR_LABELS: [(&str, StarField); 4] = [
     ("UpperLeft", StarField::First),
     ("UpperRight", StarField::Second),
@@ -53,7 +47,6 @@ const STAR_LABELS: [(&str, StarField); 4] = [
     ("LowerRight", StarField::Fourth),
 ];
 
-/// An invented ship picture origin: the sample scene gives none.
 const SHIP_ORIGIN: PixelPoint = PixelPoint { x: 64, y: 48 };
 
 #[derive(Deserialize)]
@@ -140,7 +133,6 @@ struct PaletteReplace {
     retain_colours: bool,
 }
 
-/// A number the file writes as an integer or as a decimal.
 #[derive(Clone, Copy, Deserialize)]
 #[serde(untagged)]
 enum Number {
@@ -149,7 +141,6 @@ enum Number {
 }
 
 impl Number {
-    /// The value in 65,536ths; every decimal in the file is an exact multiple.
     fn in_65536ths(self) -> i32 {
         let scaled = match self {
             Self::Whole(whole) => whole.checked_mul(65_536).unwrap(),
@@ -333,8 +324,6 @@ fn state(before: &Snapshot) -> ZebesState {
     }
 }
 
-/// The stage's output fields: its name, then its beat, fade, age and hold, each 0 for a
-/// stage that doesn't carry it.
 fn stage_fields(stage: ZebesStage) -> (String, u8, u8, u16, u16) {
     let name = format!("{stage:?}");
     let name = name.split([' ', '{']).next().unwrap().to_owned();
@@ -446,7 +435,6 @@ fn check_plane(id: &str, output: &Output, report: &FrameReport, scene: &ZebesSce
     }
 }
 
-/// The published sprites are the placed pictures, in compositing order, with their content.
 fn check_sprites(id: &str, report: &FrameReport, state: &ZebesState, scene: &ZebesScene) {
     let expected: Vec<_> = state
         .pictures
@@ -510,12 +498,6 @@ fn every_vector_passes() {
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Whole flights through the sample scene.
-// ---------------------------------------------------------------------------------------------
-
-/// A whole flight from the setup frame to two frames past the hand-off: each frame's stage
-/// name and report.
 fn fly(subtitles: SubtitleChoice, rules: Rules) -> (Vec<String>, Vec<FrameReport>) {
     let file = load();
     let scene = scene(&file.scene, None);

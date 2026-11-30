@@ -1,4 +1,3 @@
-//! Independent record projections of the continuing game and its physical drawing state.
 use crate::replay::compare::{Observation, framed};
 use crate::replay::{
     data_failure,
@@ -106,9 +105,6 @@ fn sprite_bytes(vram: &[u16], length: u16) -> Option<Vec<u8>> {
     )
 }
 
-// In an increasing transfer the last visible change bounds the committed prefix below.
-// The first byte still to change bounds it above. Equal bounds identify the pending byte
-// without reading the borrowed DMA count or the sprite bytes used by production.
 fn pending_write(before: &[u8], during: &[u8], after: &[u8]) -> Option<PendingWrite> {
     let last_changed = before.iter().zip(during).rposition(|(a, b)| a != b)?;
     let first_remaining = during.iter().zip(after).position(|(a, b)| a != b)?;
@@ -147,8 +143,6 @@ fn observed_sprite_transfer(
     }
     let address = graphics.sprite_source.advanced(accepted);
     let channel = landing_site::channel(current.ppu.dma[1]);
-    // The architectural source register records selection. Neither record exposes the
-    // internal read latch or its sub-byte timing.
     let selected = if channel.source == address.advanced(1).offset {
         Some(address)
     } else if channel.source == address.offset {
@@ -180,7 +174,6 @@ pub(super) fn native(
     let w = |at| word(record, at);
     let (placement, door, area, maps, shadow) = joined::carry::room(record)?;
     let loading = w(0x0998)? == 6;
-    // The receiving loader installs mode 1 in the physical PPU before its sprite DMA.
     let receiving = loading && previous.ppu.bgmode & 7 != 1 && record.ppu.bgmode & 7 == 1;
     let phase = if receiving {
         4

@@ -3,7 +3,6 @@ use crate::rom::Rom;
 use crate::samus::rom_tables::records::animation::AnimationFrame;
 use data::dma::{Graphics, GraphicsRef};
 
-/// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
 fn rom() -> Option<Rom> {
     let path = std::env::var_os("SM_ROM").map_or_else(
         || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
@@ -104,7 +103,6 @@ fn the_tables_decode_as_the_bank_logs_say() {
         first,
         second,
     };
-    // Pose 1, facing right, frame 0: top list 7 entry 12, bottom list 0 entry 6.
     assert_eq!(
         definition(1, 0),
         (
@@ -114,7 +112,6 @@ fn the_tables_decode_as_the_bank_logs_say() {
             tile(0x9D, 0x8820, 0xC0, 0xC0)
         )
     );
-    // Pose $1D, morph ball: the first entries of top list 10 and bottom list 0.
     assert_eq!(
         definition(0x1D, 0),
         (
@@ -124,9 +121,6 @@ fn the_tables_decode_as_the_bank_logs_say() {
             tile(0x9D, 0x8000, 0x80, 0x80)
         )
     );
-    // A spin jump's wall jump eligible frame, which its delay list now reaches: frame $B
-    // of the spin jumps, $1B of the screw attacks; facing right top $CD92 and bottom $D270, facing left
-    // $CD99 and $D277.
     let eligible = [
         (0x19, 0x0B, 0xCD92, 0xD270),
         (0x1A, 0x0B, 0xCD99, 0xD277),

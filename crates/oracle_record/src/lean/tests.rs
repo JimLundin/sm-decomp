@@ -1,7 +1,6 @@
 use super::*;
 use crate::{CpuRegisters, Cut, Pad, PpuRegisters};
 
-/// Record `index`, whose WRAM byte $1234 and VRAM word $4000 hold `change`.
 fn record(index: u64, change: u8) -> FrameRecord {
     let mut wram = vec![0x55; 0x2_0000];
     if let Some(byte) = wram.get_mut(0x1234) {

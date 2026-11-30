@@ -1,5 +1,3 @@
-//! The camera following her through a frame of play, and moved by a passage.
-
 use super::samus::Her;
 use super::{Fault, Rules};
 use crate::production::camera_semantic;
@@ -9,8 +7,6 @@ use types::{Pair, Parts, Px};
 use world_camera::{Camera, RememberedPosition, ViewPosition};
 
 impl super::State {
-    /// The camera after following her through a frame of play in `room`: `her` frame, with
-    /// `samus` as the frame leaves her.
     pub(super) fn followed(
         &self,
         room: &world_camera::Room,
@@ -26,7 +22,6 @@ impl super::State {
             &world_camera::Frame {
                 samus: seen(her, samus),
                 room,
-                // A frame of play builds no room: only a passage's does.
                 lead: camera_semantic::lead_changes(false, inputs),
                 time_stopped: inputs.time_stopped,
             },
@@ -35,8 +30,6 @@ impl super::State {
     }
 }
 
-/// The camera after a passage's frame moves the view to `view` and where it last saw her to the
-/// pixels `seen`, keeping the subpixels it had.
 pub(super) fn passed(camera: Camera, view: types::Position, seen: Pair<Px>) -> Camera {
     let kept = camera.seen();
     camera
@@ -47,8 +40,6 @@ pub(super) fn passed(camera: Camera, view: types::Position, seen: Pair<Px>) -> C
         }))
 }
 
-/// What the camera reads of her, at `samus` as the frame leaves her: while the pad holds her
-/// her motion doesn't run.
 fn seen(her: &Her, samus: &samus_movement::Samus) -> world_camera::Samus {
     her.outcome.as_ref().map_or(
         world_camera::Samus {
@@ -60,8 +51,6 @@ fn seen(her: &Her, samus: &samus_movement::Samus) -> world_camera::Samus {
     )
 }
 
-/// The camera after a passage's frame changes its lead setting: building the next room when the
-/// doors' `call` asks for it, and the lead the scoped case observes a boss set.
 pub(super) fn passage_lead(
     camera: Camera,
     call: Option<world_doors::RoomCall>,
@@ -73,7 +62,6 @@ pub(super) fn passage_lead(
     ))
 }
 
-/// The camera's room, from her room's screens, size and scrollers.
 pub(super) fn room(input: &CameraInputs) -> Result<world_camera::Room, Fault> {
     let [width, height] = input.size;
     let [normal, rising] = input.heights;

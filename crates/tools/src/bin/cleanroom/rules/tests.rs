@@ -181,8 +181,6 @@ fn a_file_module_is_a_mod_without_a_body() {
     );
 }
 
-/// What clippy reports on SOURCE, a crate of its own built under the clean crates'
-/// `.clippy.toml`, with the capability lints the workspace forbids.
 fn capability(name: &str, source: &str) -> String {
     let dir = std::env::temp_dir().join(format!(
         "cleanroom-capability-{}-{name}",

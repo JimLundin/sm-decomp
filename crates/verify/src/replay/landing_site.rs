@@ -1,5 +1,3 @@
-//! The receiving vblank and a constructed continuation of its saved byte pipeline.
-
 use super::compare::Observation;
 use super::index::Case;
 use super::played::{explosion, open_rows, platform::finished, rows::Rows};
@@ -28,7 +26,6 @@ use oracle_record::{Cut, FrameRecord};
 use types::sprite_budget::SlotsUsed;
 use types::{RandomNumber, RandomSequence};
 
-/// The room's placement, and the door she entered it through.
 pub(super) fn placement(
     record: &FrameRecord,
 ) -> Result<(Placement, Option<data::id::DoorwayId>), Outcome> {
@@ -94,8 +91,6 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let graphics = graphics(sources)?;
     let (arrival, accepted) = receiving(&mut rows, first, &last, &graphics)?;
 
-    // Only the first interval is native. Each further cut accepts a constructed
-    // word of ROM sprite data, keeping the newest byte pending in the DMA.
     let rom_end = graphics
         .sprites
         .len()
@@ -151,8 +146,6 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     })
 }
 
-// Find the shaft's saved map before the blank station-to-flight handoff. Neither
-// the outgoing flight nor the receiving loader supplies that earlier owner's map.
 fn flight_origin(
     rows: &mut Rows<'_>,
     departure: u64,
@@ -582,8 +575,6 @@ pub(super) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
     ])
 }
 
-// The timing input measures DMA work from the remaining byte count. Independently
-// locate the observed pending byte from the selected read's physical source cursor.
 fn observations(
     run: &Run,
     arrival: &FrameRecord,

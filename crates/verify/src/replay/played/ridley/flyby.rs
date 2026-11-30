@@ -1,5 +1,3 @@
-//! Compare the admitted display consumer and the ordinary room's flyby output.
-
 mod native;
 use super::super::played;
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
@@ -11,7 +9,6 @@ use types::ceres_getaway::{FlybyBabyBeat, FlybyWingBeat, GetawayState};
 
 pub(in crate::replay::played) use self::native::expected;
 
-/// The previously published plane and art. Restore them once at an observed origin.
 #[derive(Clone)]
 pub(in crate::replay::played) struct Drawing {
     pub(in crate::replay::played) art: Flyby,
@@ -20,8 +17,6 @@ pub(in crate::replay::played) struct Drawing {
 }
 
 impl Drawing {
-    /// First-room admission has no flyby display yet. Its first active turn
-    /// publishes the plane and both sets of compared tiles.
     pub(in crate::replay::played) fn unpublished(art: Flyby) -> Self {
         Self {
             art,

@@ -1,5 +1,3 @@
-//! Native observations for the retreat's move and the backdrop's publication.
-
 use crate::replay::compare::Observation;
 use crate::replay::result::Outcome;
 use crate::replay::{ceres, data_failure};
@@ -7,7 +5,6 @@ use boss_ceres_ridley::{Bound, CeresDoor, DoorKind, Phase, RidleyPhase, RidleyRu
 use game::production::played;
 use oracle_record::FrameRecord;
 
-/// Current palette spans, in colour words. Colour zero of each row stays transparent.
 const PALETTES: [(&str, &str, std::ops::Range<usize>); 3] = [
     ("ridley.backdrop.body", "ridley.backdrop.cgram.body", 81..96),
     (
@@ -85,7 +82,6 @@ pub(in crate::replay::played) fn expected(
     Ok(fields)
 }
 
-/// With no new turn the last backdrop stays visible, and no bound is hit.
 pub(in crate::replay::played) fn actual(
     own: &played::State,
     run: Option<&RidleyRun>,
@@ -132,7 +128,6 @@ pub(in crate::replay::played) fn actual(
         } else {
             Vec::new()
         };
-        // Compare drawing's palette source separately with the physical span at the native cut.
         fields.push(Observation {
             field: physical.into(),
             bytes: bytes.clone(),

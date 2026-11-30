@@ -1,5 +1,3 @@
-//! The facts a run holds from its seed, and the content it imports from the player's ROM.
-
 use super::word;
 use crate::replay::{connected, data_failure, movement, progress, result::Outcome};
 use crate::source;
@@ -10,7 +8,6 @@ use game::{exact::save_files::Format, production::save_files};
 use import::rom::{Lorom, Rom, RomAddress};
 use types::save_files::{BatteryImage, SaveFilesState};
 
-/// Cartridge state seeded from the complete physical image in an ordinary room.
 pub(super) struct Battery {
     format: Format,
     state: SaveFilesState,
@@ -89,19 +86,14 @@ pub(super) fn station_selector(wram: &[u8]) -> Result<types::StationId, Outcome>
     .map(types::StationId)
 }
 
-/// Seed-held room facts.
 #[derive(Clone)]
 pub(super) struct Room {
     pub(super) inputs: Inputs,
     pub(super) ceres: boss_ceres_ridley::Stage,
-    /// The HUD's neighbours outside the loop.
     pub(super) hud: super::hud::Held,
-    /// Where her room sits on her map, and the area it is in.
     pub(super) map: (interface_hud::Room, data::room::Area),
 }
 
-/// The facts held from the seed, and what play reads of the seed's room: its geometry and
-/// camera room as the seed holds them, and its doors by the seed's door cells.
 pub(super) fn room(
     record: &oracle_record::FrameRecord,
     content: &connected::Content,
@@ -118,8 +110,6 @@ pub(super) fn room(
         });
     }
     let items = movement::items(word(seed, source::EQUIPPED_ITEMS)?);
-    // The interactive list still describes the old population during
-    // retirement, when passage does not query Samus's collision world.
     let geometry = if return_fetch(record, world)?.is_some_and(|seed| seed.awaiting_actors) {
         movement::level_world(seed, &content.movement, Vec::new())?
     } else {
@@ -146,8 +136,6 @@ pub(super) fn room(
         tileset,
         entry: crate::replay::shaft_entry::observed(record)?,
         geometry: inputs.geometry.clone(),
-        // Residual: the seed's places, the PLM slots, have no decoder in this provider; nothing
-        // in play steps the blocks, so none reads them (#1023).
         places: world_blocks::Places::default(),
         screens: screens(seed)?,
         camera: inputs.camera.clone(),
@@ -159,8 +147,6 @@ pub(super) fn room(
         ceres: match word(seed, source::CERES_STATUS)? {
             0 => boss_ceres_ridley::Stage::Calm,
             1 => boss_ceres_ridley::Stage::Getaway,
-            // The escape, its countdown the HUD's State from the seed. The shaft rotating
-            // (8000h) is still refused.
             2 => boss_ceres_ridley::Stage::Escape,
             _ => {
                 return Err(Outcome::Unsupported {
@@ -180,7 +166,6 @@ fn imported_room<'a>(seed: &[u8], world: &'a world::World) -> Result<&'a world::
     world.room(id).ok_or_else(bad)
 }
 
-/// The blocks' 50 screens and the room's size in screens, as the seed holds them.
 fn screens(seed: &[u8]) -> Result<world_blocks::Screens, Outcome> {
     let bad = || data_failure(None, "played blocks screens");
     let size = |offset| {
@@ -199,7 +184,6 @@ fn screens(seed: &[u8]) -> Result<world_blocks::Screens, Outcome> {
     })
 }
 
-/// The blocks' 50 screens' kinds as `wram` holds them.
 pub(super) fn screen_kinds(wram: &[u8]) -> Result<Vec<types::ScreenKind>, Outcome> {
     Ok(crate::source::SCROLLS
         .read(wram)
@@ -209,8 +193,6 @@ pub(super) fn screen_kinds(wram: &[u8]) -> Result<Vec<types::ScreenKind>, Outcom
         .collect())
 }
 
-/// The rooms the engine loads, their tilesets, the sprites' colours and the slopes, imported
-/// from the player's ROM.
 pub(in crate::replay) fn rooms(image: &Rom) -> Result<room_loading::Rooms, Outcome> {
     let bad = || data_failure(None, "played rooms import");
     let world = import::world::import(image.lorom(), &import::world::LOADED).map_err(|_| bad())?;
@@ -225,14 +207,12 @@ pub(in crate::replay) fn rooms(image: &Rom) -> Result<room_loading::Rooms, Outco
     })
 }
 
-/// The pending return and whether its destination population still needs placing.
 #[derive(Clone, Copy)]
 pub(super) struct ReturnFetch {
     pub(super) passage: world_doors::Passage,
     pub(super) awaiting_actors: bool,
 }
 
-/// A Ceres return after the outgoing population has cleared or the fetch has completed.
 pub(super) fn return_fetch(
     record: &oracle_record::FrameRecord,
     world: &world::World,
@@ -290,8 +270,6 @@ pub(super) fn return_fetch(
     if !from.doors.contains(&world::Door::To(RIDLEY_TO_ESCAPE_58)) {
         return Err(bad());
     }
-    // The held door as the record holds it: its doorway `078D`, and its items kept dark as
-    // `$82:DDF1` combined the two rooms' flags on the passage's first frame of work.
     let door = world_doors::Door {
         doorway: types::DoorwayId(RIDLEY_TO_ESCAPE_58.0),
         items_dark: (read(0x07b3)? | read(0x07b1)?) & 1 != 0,
@@ -309,8 +287,6 @@ pub(super) fn return_fetch(
     }))
 }
 
-/// The door the model takes from a touch of the seed room's door cell to the doorway `through`,
-/// as the room's cells stand.
 #[cfg(test)]
 pub(super) fn door_reached(
     world: &world::World,

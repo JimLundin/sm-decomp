@@ -1,5 +1,3 @@
-//! Native shaft actor placement, rotation and elevator observations.
-
 mod effect_pool;
 mod effects;
 pub(in crate::replay) mod indexed;
@@ -70,7 +68,6 @@ impl Visit {
     const fn observed(before: Option<Overlay>, after: Overlay) -> Self {
         match (before, after) {
             (Some(Overlay::Rumble { wait: 0, .. }), Overlay::Rumble { wait: 4, left, .. }) => {
-                // The rumble ends before the reloaded wait allows another burst.
                 if left <= 4 {
                     Self::FinalBurst
                 } else {
@@ -113,7 +110,6 @@ fn reach(before: &FrameRecord, after: &FrameRecord) -> Result<Option<[u16; 3]>, 
     Ok(None)
 }
 
-// The completed slide requests NMI within the fetch, then returns on the first landing cut.
 pub(super) fn fetch_retires(
     station: &game::production::played::station::State,
     doors: world_doors::Doors,
@@ -214,8 +210,6 @@ pub(super) fn expected(frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
     Ok(observations)
 }
 
-/// Each vent's slot: its place in the room's list, the cleared actors before it counted, as
-/// the room fills its slots from the first.
 fn vent_slots(
     station: &game::production::played::station::State,
 ) -> impl Iterator<Item = usize> + '_ {

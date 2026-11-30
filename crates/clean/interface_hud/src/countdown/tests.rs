@@ -1,6 +1,5 @@
 use super::{Beat, FinishedFrames, RHYTHM, hundredths_taken};
 
-/// The spec's sums: each row takes 53 hundredths but the last, which takes 54; 213 in all.
 #[test]
 fn the_rhythm_takes_213_hundredths_over_128_frames() {
     let cells: Vec<u32> = RHYTHM.values().map(|&h| u32::from(h)).collect();
@@ -10,8 +9,6 @@ fn the_rhythm_takes_213_hundredths_over_128_frames() {
     assert_eq!(cells.iter().sum::<u32>(), 213);
 }
 
-/// Every count of finished frames falls on a beat, its remainder mod 128, so the count's
-/// wrap from 65,535 to 0 is a beat like any other.
 #[test]
 fn every_count_has_a_beat_and_its_hundredths() {
     for count in 0..=u16::MAX {

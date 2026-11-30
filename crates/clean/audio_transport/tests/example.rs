@@ -1,5 +1,3 @@
-//! A complete caller example using only the public interface: frames played with their cadence,
-//! the State saved and restored between them, and the published replies read back.
 #![expect(
     clippy::expect_used,
     reason = "Invented example values and saved state must be valid"
@@ -9,7 +7,6 @@ use audio_transport::*;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::num::NonZeroU8;
 
-/// One effect turn after the sender service, and one music turn.
 const EVERY_FRAME: FrameCadence = FrameCadence {
     effects: EffectCadence::AroundService {
         before: TurnCount::ZERO,
@@ -141,7 +138,6 @@ fn ready() -> SenderState {
         progress: SenderProgress::Ready,
     }
 }
-/// The caller builds every part of the State, here at the start of play.
 fn new_audio() -> State {
     let resident = ResidentMusicReply {
         identity: "ordinary caller arrangement".into(),
@@ -158,7 +154,6 @@ fn new_audio() -> State {
             SoundGroup::Ambient => Request::Absent,
             SoundGroup::Contact => Request::Absent,
         },
-        // The caller supplies every admitted history even though nothing plays.
         groups: enum_map::enum_map! {
             SoundGroup::Action => quiet_group(vec![ReleaseMemory::Inactive]),
             SoundGroup::Ambient => quiet_group(vec![ReleaseMemory::Inactive]),
@@ -175,7 +170,6 @@ fn save(audio: &State) -> toml::Value {
 }
 #[test]
 fn complete_public_caller_example() {
-    // The importer owns the validated content; the producer owns its offer and permission.
     let content = invented_content();
     let spin = Offer {
         cue: CueId::Spin,
@@ -192,10 +186,8 @@ fn complete_public_caller_example() {
         audio.senders[SoundGroup::Action].progress,
         SenderProgress::AwaitCue(CueId::Spin)
     );
-    // Restoring needs no initialization and replays nothing.
     let mut restored: State = save(&audio).try_into().expect("restore the whole State");
     assert_eq!(restored, audio);
-    // The reply reaches the sender, which then clears the line and sees it acknowledged.
     for _ in 0..6 {
         frame::play(&mut restored, &content, &[], EVERY_FRAME);
         frame::play(&mut audio, &content, &[], EVERY_FRAME);
@@ -206,12 +198,10 @@ fn complete_public_caller_example() {
         SenderProgress::Ready
     );
     assert_eq!(restored.groups[SoundGroup::Action].reply, Request::Absent);
-    // The spin still sounds after its request is cleared.
     assert_eq!(
         restored.groups[SoundGroup::Action].playback.owned_voices(),
         BTreeSet::from([EffectVoiceId::V7])
     );
-    // The music line carries the resident reply; selection absence leaves it unchanged.
     assert_eq!(restored.music_reply, restored.resident_music_reply);
     assert_eq!(restored.music_reply.original_byte, 42);
 }
@@ -234,7 +224,6 @@ fn restore_refuses_an_overfull_queue() {
         .expect("saved queue")
         .push(toml::Value::String("Spin".into()));
     assert!(saved.try_into::<State>().is_err());
-    // Even the largest allowance admits no cue to a full queue.
     let offer = Offer {
         cue: CueId::EndSpin,
         allowance: QueueAllowance::Fifteen,
@@ -248,8 +237,6 @@ fn restore_refuses_an_overfull_queue() {
     assert_eq!(audio, restored);
 }
 
-// Edit one saved field at a time, so neither a different invalid quantity nor a constructor can
-// account for a refused restore.
 fn restore_pitch<T>(
     original: &T,
     field: fn(&mut toml::Value) -> &mut toml::Value,
@@ -283,7 +270,6 @@ fn restore_musical_pitch_at_saved_boundaries() {
     };
     for pitch in [19, 51] {
         let mut content = invented_content();
-        // The first track sustains its saved pitch while the second sounds a saved tone.
         content.tracks[0].phrases[0][1] = MusicEvent::Sustain;
         content.tracks[1].phrases[0][1] = MusicEvent::Tone(mp(pitch));
         let content = restore_pitch(
@@ -335,7 +321,6 @@ fn restore_effect_pitch_at_saved_boundaries() {
         let action = &mut audio.groups[SoundGroup::Action];
         action.staged = Request::Cue(CueId::Spin);
         action.handled = action.staged;
-        // The pitch holds through the release while the zero countdown wraps.
         action.history[0] = ReleaseMemory::Active(positive(2));
         action.playback = Playback::Active {
             cue: CueId::Spin,

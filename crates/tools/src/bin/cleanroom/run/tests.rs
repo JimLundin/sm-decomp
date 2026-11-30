@@ -15,8 +15,6 @@ fn repo() -> &'static Path {
         .unwrap()
 }
 
-/// An export with the `.git` folders the box mounts read-only, its lane folder, and a CLI
-/// that prints VERSION, all under BASE.
 fn probe_lane(base: &Path, version: &str) -> (Lane, std::path::PathBuf) {
     let lane = Lane {
         export: base.join("probe"),
@@ -99,8 +97,6 @@ fn the_name_scan_answers_counts_lines_and_new_bytes_and_never_the_words() {
     assert!(failed);
 }
 
-/// The attack the third review found: a request that names its own start W and sends W as
-/// the head, twice, to have W scanned for free. The start is the host's, so W is new.
 #[test]
 fn a_request_cannot_name_a_file_s_start_and_pays_for_every_line_the_export_did_not_hold() {
     let lex = Lexicon::default();
@@ -154,9 +150,6 @@ fn the_name_scan_reads_the_start_from_the_lane_s_baseline_alone() {
     );
 }
 
-/// The whole request on `stream`: its headers, then as many body bytes as its
-/// Content-Length names. Answering before the body is all read would close the socket
-/// under a client still writing it.
 fn read_request(stream: &mut std::os::unix::net::UnixStream) -> String {
     let mut request = Vec::new();
     let mut chunk = [0; 4096];

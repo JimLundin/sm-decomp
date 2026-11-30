@@ -1,5 +1,7 @@
 # Her arrival at Ceres as a new game begins: behaviour spec
 
+Mechanisms: types::brightness, types::palette
+
 What the player sees as a new game starts: the screen stays dark while the station is made
 ready and the status bar is put up in the dark. Then Samus is standing at the top of the
 station's shaft, facing the screen, and the picture comes up from black to full brightness over
@@ -327,3 +329,28 @@ reads them back.
 5. The pause is recorded once, twenty frames with no lag frame among them. A lag frame inside
    it would be the platform's and carry nothing (Notation), so it would lengthen the pause on
    screen; no row shows one.
+
+## Source references
+
+- [src/arrive.rs](../../crates/clean/screens_arrival/src/arrive.rs)
+  - `ArrivesAtTheTop` (module, `arrives_at_the_top`, `screen_colours`)
+- [src/fade.rs](../../crates/clean/screens_arrival/src/fade.rs)
+  - `PictureBrightens` (module, `picture_brightens`)
+  - `PlayBegins` (module, `play_begins`)
+- [src/lib.rs](../../crates/clean/screens_arrival/src/lib.rs)
+  - `ArrivesAtTheTop` (`preparing_frame`)
+  - `PictureBrightens` (`step`)
+  - `PlayBegins` (`step`)
+  - `StartsInTheDark` (`step`)
+  - `TheStatusBarGoesUp` (`preparing_frame`)
+- [src/new_game.rs](../../crates/clean/screens_arrival/src/new_game.rs)
+  - `ANewGameBegins` (module, `NewGameStart`, `a_new_game_begins`)
+- [src/report.rs](../../crates/clean/screens_arrival/src/report.rs)
+  - `ArrivesAtTheTop` (`Arrival`)
+- [src/rules.rs](../../crates/clean/screens_arrival/src/rules.rs)
+  - `PictureBrightens` (`Rules::rhythm`)
+- [src/status_bar.rs](../../crates/clean/screens_arrival/src/status_bar.rs)
+  - `TheStatusBarGoesUp` (module, `StatusBarUp`, `the_status_bar_goes_up`)
+- [clean/types/src/arrival.rs](../../crates/clean/types/src/arrival.rs)
+  - `ANewGameBegins` (`ArrivalState::new_game`)
+  - `TheStatusBarGoesUp` (`MUSIC_PAUSE`, `PauseFrames`, `StatusBarWait`)

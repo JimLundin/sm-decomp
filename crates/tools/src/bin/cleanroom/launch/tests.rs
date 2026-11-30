@@ -6,8 +6,6 @@ use std::path::{Path, PathBuf};
 use super::{Steps, launch_with, report};
 use crate::export::{Export, Role};
 
-/// A stand-in for the box: it records each step and fails the one named `fail`. Its
-/// session writes `transcript` and `scan` into the lane folder.
 struct Fake {
     lane: PathBuf,
     fail: &'static str,
@@ -149,7 +147,6 @@ fn a_long_result_is_cut_and_a_missing_one_is_named() {
     );
 }
 
-/// A call line as the relay logs it, with each file it hit.
 fn call(n: u32, hits: &[&str]) -> String {
     let mut out = format!(
         "2026-11-28T18:44:43 call {n}: 10 files, 900 bytes, 25 new, 250 new this session\n"

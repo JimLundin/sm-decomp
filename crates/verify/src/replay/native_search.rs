@@ -1,5 +1,3 @@
-//! Independently admitted within-video movement inputs and the cells the step touched.
-
 use super::{compare::Observation, data_failure, movement, result::Outcome};
 use crate::{lock::Sha256, source};
 use game::production::world::Refusal;
@@ -121,8 +119,6 @@ pub(super) fn load(
     {
         return Err(data_failure(None, "native search input coordinates"));
     }
-    // These exact images have independent full-snapshot association and writer closure.
-    // Expected files are deliberately unopened until after production has advanced.
     let frame = pinned(root, &pins, "inputs/frame.bin")?;
     let world = pinned(root, &pins, "inputs/world.bin")?;
     let seed_bytes = pinned(root, &pins, "inputs/seed.bin")?;
@@ -137,10 +133,7 @@ pub(super) fn load(
         .map_err(|_| data_failure(None, "native search height"))?;
     let content = movement::Content::load(&sources.rom)?;
     let seed = movement::seed(&seed_bytes)?;
-    // Reject unavailable typed dependencies at admission without executing gameplay.
     let input = movement::input_at(&frame, &world, seed.pose, &content)?;
-    // The world's grid is the independently admitted one, so a query its rows refuse is one
-    // outside that grid.
     let cells = input.world.cells();
     if u16::from(cells.width()) != width || cells.height() != usize::from(height) {
         return Err(data_failure(None, "native search admitted grid"));
@@ -177,8 +170,6 @@ impl Inputs {
         };
         let initial_pose = state.pose;
         let inputs = &self.input;
-        // The candidate commits only when every actual query is admitted, state and complete
-        // outputs together.
         let mut candidate = production.clone();
         let outputs = candidate
             .advance(AdvanceInput::Movement {

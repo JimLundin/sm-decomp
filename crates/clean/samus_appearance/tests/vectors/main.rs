@@ -1,7 +1,3 @@
-//! Runs every vector of `scenarios/vectors/samus-appearance.toml` through the model's one
-//! update, a frame at a time, with her appearance State saved and restored between frames. A key
-//! or a name the file holds that this test doesn't know fails it.
-
 #![cfg(test)]
 
 mod body_vectors;
@@ -30,12 +26,6 @@ use serde::de::DeserializeOwned;
 use types::{Action, BoostStage, ClipEnd, Fixed, Gun, Item, Legs, Set, Sprite, WholeEnergy};
 use types::{fixed, set_of};
 
-/// The vector file: her State at initialization, the paces, the clips by name, the animation
-/// vectors, the sound opportunities, the combined frames, the cannon histories, the palette
-/// histories, the hurt colours frames, the energy her drawing keeps, the body drawing
-/// opportunities, the ordinary body
-/// pictures, the push and passage draws, the recoil and reach frames, the dash reports, and
-/// what her moves bring the dust and the atmosphere, and the intro's standing placements.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
@@ -63,8 +53,6 @@ struct VectorFile {
     intro_placement: Vec<reach_vectors::PlacementVector>,
 }
 
-/// Her appearance State as initialization leaves it, quantity by quantity, but for the energy
-/// her drawing keeps, which is her energy as she is initialized.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Initialization {
@@ -81,7 +69,6 @@ struct Initialization {
     dust: DustAtInitialization,
 }
 
-/// Her wall-jump puff as the file writes it at initialization: none.
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum DustAtInitialization {
@@ -121,7 +108,6 @@ struct Vector {
     after: After,
 }
 
-/// A vector's own values of the spec's parameters; each it doesn't name is the game's.
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields, default)]
 struct RulesTable {
@@ -133,7 +119,6 @@ struct RulesTable {
     laps_per_stage: Option<[u8; 5]>,
 }
 
-/// What is known from the frame's start alone.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, default)]
 struct AheadTable {
@@ -141,7 +126,6 @@ struct AheadTable {
     turned_far: bool,
 }
 
-/// The file header's defaults: no end, not turned far.
 impl Default for AheadTable {
     fn default() -> Self {
         Self {
@@ -151,11 +135,8 @@ impl Default for AheadTable {
     }
 }
 
-/// The header's default kept action.
 const DEFAULT_KEPT: &str = "Still";
 
-/// Her State's animation part, each quantity default 0, her kept action, default `Still`,
-/// and the cannon delay and colour-sequence quantities, each where the file names it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, default)]
 struct Before {
@@ -170,7 +151,6 @@ struct Before {
     charge_glow_position: Option<u8>,
 }
 
-/// The file header's defaults.
 impl Default for Before {
     fn default() -> Self {
         Self {
@@ -187,8 +167,6 @@ impl Default for Before {
     }
 }
 
-/// The four animation quantities after the frame, her kept action, the cannon delay and the
-/// colour-sequence quantities (each absent: as before), and the frame's sounds.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct After {
@@ -205,8 +183,6 @@ struct After {
     sounds: Vec<String>,
 }
 
-/// The cannon delay and colour-sequence quantities a `before` or `after` names, each
-/// optional.
 struct NamedMemory {
     cannon_delay: Option<u8>,
     visor_delay: Option<u8>,
@@ -215,7 +191,6 @@ struct NamedMemory {
 }
 
 impl NamedMemory {
-    /// `base`, with each quantity this names set to its value.
     fn over(self, base: AppearanceState) -> AppearanceState {
         let colours = base.colours;
         AppearanceState {
@@ -238,8 +213,6 @@ impl NamedMemory {
     }
 }
 
-/// The frame's inputs, one name for each fact in every kind of case, and whether its work is
-/// prepared.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, default)]
 #[expect(
@@ -272,14 +245,10 @@ struct VectorInputs {
     prepared: bool,
 }
 
-/// The file header's default energy.
 const DEFAULT_ENERGY: u16 = 99;
-/// The file header's default dash.
 const DEFAULT_DASH: &str = "Off";
-/// The file header's default vertical speed.
 const DEFAULT_VERTICAL_SPEED: &str = "+0000.0000";
 
-/// The file header's defaults.
 impl Default for VectorInputs {
     fn default() -> Self {
         Self {
@@ -310,15 +279,12 @@ impl Default for VectorInputs {
     }
 }
 
-/// One sound rule of the frame: its kind, the State before and after, the frame's inputs,
-/// and what it asks for.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct OpportunityVector {
     id: String,
     source: String,
     kind: OpportunityKind,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     before: Before,
@@ -342,7 +308,6 @@ struct ExpectedOpportunity {
     contact: bool,
 }
 
-/// A part of a combined frame, as the file names it.
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum PartName {
@@ -352,13 +317,11 @@ enum PartName {
     Drawing,
 }
 
-/// One whole frame combining rules checked alone elsewhere, with one set of inputs.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AppearanceWork {
     id: String,
     source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     parts: Vec<PartName>,
@@ -369,16 +332,12 @@ struct AppearanceWork {
     after: After,
 }
 
-/// The member the file names `name`, by its Rust name, read as the type's own serde form
-/// reads it; any other name fails the test.
 fn named<T: DeserializeOwned>(name: &str) -> T {
     toml::Value::String(name.to_owned())
         .try_into()
         .unwrap_or_else(|_| panic!("expected the name of a member, found {name:?}"))
 }
 
-/// An action as the file writes it: a name, or a name with the turn or the landing it holds
-/// in brackets, "Turning(Ground)".
 fn action(name: &str) -> Action {
     let Some((variant, held)) = name.strip_suffix(')').and_then(|rest| rest.split_once('(')) else {
         return named(name);
@@ -389,8 +348,6 @@ fn action(name: &str) -> Action {
         .unwrap_or_else(|_| panic!("expected an action, found {name:?}"))
 }
 
-/// A pose with its sprite: "BODY ACTION FACING AIM", then "Drawn", "Striding" and a sprite,
-/// each if given.
 fn figure(text: &str) -> Figure {
     let words: Vec<&str> = text.split_whitespace().collect();
     let [body, action_name, facing, aim, rest @ ..] = words.as_slice() else {
@@ -417,7 +374,6 @@ fn figure(text: &str) -> Figure {
     figure
 }
 
-/// A step's number, written in a cell.
 fn step_number(text: &str) -> Step {
     Step(
         text.parse()
@@ -425,8 +381,6 @@ fn step_number(text: &str) -> Step {
     )
 }
 
-/// The spec's "Written" column of a clip's steps: `n` (1 or more), `rest`, `again s`,
-/// `breathe`, `end`, `end-unless-jump`, `branch x y z`; any other cell fails the test.
 fn instruction(cell: &str) -> Instruction {
     let words: Vec<&str> = cell.split_whitespace().collect();
     match words.as_slice() {
@@ -451,32 +405,24 @@ fn instruction(cell: &str) -> Instruction {
     }
 }
 
-/// A hold the content gives, a clip's or a pace's: 1 frame or more, and at most
-/// `Hold::LONGEST`; any other fails the test.
 fn hold(frames: u8) -> Hold {
     Hold::new(frames)
         .unwrap_or_else(|| panic!("expected a hold of 1 to 127 frames, found {frames}"))
 }
 
-/// A tuner's frames shown: 1 to 126; any other fails the test.
 fn shown(frames: u8) -> ShownFrames {
     ShownFrames::new(frames)
         .unwrap_or_else(|| panic!("expected 1 to 126 frames shown, found {frames}"))
 }
 
-/// A slowdown the file gives: 0 to 3 frames; any other fails the test.
 fn slowdown(frames: u8) -> Slowdown {
     Slowdown::new(frames)
         .unwrap_or_else(|| panic!("expected a slowdown of 0 to 3 frames, found {frames}"))
 }
 
-/// The digits of each part of a vertical speed.
 const PART_DIGITS: usize = 4;
-/// The base the parts are written in.
 const HEX: u32 = 16;
 
-/// A speed's size, "PPPP.SSSS": the pixel part and the subpixel part, four hex digits each;
-/// any other text fails the test.
 fn speed_size(text: &str) -> Fixed {
     let part = |digits: &str| {
         assert_eq!(
@@ -493,8 +439,6 @@ fn speed_size(text: &str) -> Fixed {
     fixed(Wrapping(part(pixel)), part(sub))
 }
 
-/// The header's vertical speed, "+PPPP.SSSS" or "-PPPP.SSSS": a sign, then its size, downward
-/// positive; any other text fails the test.
 fn vertical_speed(text: &str) -> Fixed {
     let expected = format!("expected a vertical speed \"+PPPP.SSSS\", found {text:?}");
     let (sign, size) = text.split_at_checked(1).expect(&expected);
@@ -505,7 +449,6 @@ fn vertical_speed(text: &str) -> Fixed {
     }
 }
 
-/// A vector's tuning: the game's, with the parameters its `rules` name set to its values.
 fn rules(given: &RulesTable) -> Rules {
     let game = Rules::VANILLA;
     Rules {
@@ -542,8 +485,6 @@ fn pace(holds: &[u8]) -> Pace {
     Pace(holds.iter().copied().map(hold).collect())
 }
 
-/// The four animation quantities, as the file numbers them; 0 laps left is her run without
-/// the speed booster.
 fn animation(step: u8, left: u8, stage: u8, laps: u8) -> Animation {
     Animation {
         playhead: Playhead {
@@ -555,36 +496,25 @@ fn animation(step: u8, left: u8, stage: u8, laps: u8) -> Animation {
     }
 }
 
-/// The cannon delay the animation and sound frames start from: no frame of theirs runs her
-/// item controls, so each leaves it as it was.
 fn untouched_cannon() -> CannonDelay {
     CannonDelay::new(1).expect("expected a delay of 1 to be in range")
 }
 
-/// The colour sequences the animation and sound frames start from: none of them has a
-/// palette opportunity, so each leaves them as they were.
 const UNTOUCHED_COLOURS: ColourSequences = ColourSequences {
     visor_delay: VisorDelay::new(19),
     visor_step: VisorStep::new(2),
     charge_glow_position: ChargeGlowPosition::new(4),
 };
 
-/// A whole-energy count the file gives: 0 to 32767; any other fails the test.
 fn whole_energy(count: u16) -> WholeEnergy {
     WholeEnergy::new(count)
         .unwrap_or_else(|| panic!("expected an energy of 0 to 32767, found {count}"))
 }
 
-/// Her State at initialization with the header's default energy, which is the energy her
-/// drawing keeps.
 fn initialized() -> AppearanceState {
     AppearanceState::initialized(whole_energy(DEFAULT_ENERGY))
 }
 
-/// The State an animation vector or a sound opportunity starts from besides what it names:
-/// a cannon delay and colours apart from initialization's, which a frame without item
-/// controls, initialization or a palette opportunity leaves alone, and the energy her drawing
-/// keeps at the header's default energy, so that a drawing at that energy sees no fall.
 fn untouched() -> AppearanceState {
     AppearanceState {
         cannon: untouched_cannon(),
@@ -593,8 +523,6 @@ fn untouched() -> AppearanceState {
     }
 }
 
-/// Her appearance State before a frame, as the file gives it: the cannon delay and colour
-/// sequences `unnamed` holds, where it names none.
 fn before_state(given: &Before, unnamed: AppearanceState) -> AppearanceState {
     let memory = NamedMemory {
         cannon_delay: given.cannon_delay,
@@ -609,8 +537,6 @@ fn before_state(given: &Before, unnamed: AppearanceState) -> AppearanceState {
     })
 }
 
-/// Her appearance State after a frame, as the file gives it: each quantity besides the four
-/// it always states as `before`, where it doesn't name one.
 fn after_state(given: &After, before: AppearanceState) -> AppearanceState {
     let memory = NamedMemory {
         cannon_delay: given.cannon_delay,
@@ -625,8 +551,6 @@ fn after_state(given: &After, before: AppearanceState) -> AppearanceState {
     })
 }
 
-/// The frame of `given`, with the parts in `parts`, and its preparation if `given` says its
-/// work is prepared. Her item controls don't run, and it has no palette opportunity.
 fn frame(given: &VectorInputs, mut parts: Set<FramePart>) -> Frame {
     parts[FramePart::Preparation] |= given.prepared;
     Frame {
@@ -637,8 +561,6 @@ fn frame(given: &VectorInputs, mut parts: Set<FramePart>) -> Frame {
     }
 }
 
-/// Her appearance State as a caller keeps it between frames: saved whole with serde and
-/// restored fresh from the saved text alone, the same.
 fn kept(state: AppearanceState) -> AppearanceState {
     let text = toml::to_string(&state).expect("expected the appearance State to save");
     let restored: AppearanceState =
@@ -651,7 +573,6 @@ fn kept(state: AppearanceState) -> AppearanceState {
     restored
 }
 
-/// Plays one frame from the State the caller kept, and keeps the State it leaves.
 fn play(
     state: AppearanceState,
     frame: &Frame,
@@ -663,8 +584,6 @@ fn play(
     (kept(after), outputs)
 }
 
-/// A frame's content: the clip of each figure the file names one for, the run's paces and
-/// the invented colours of her hurt pulse.
 struct VectorContent<'a> {
     clips: Vec<(Figure, &'a Clip)>,
     library: &'a Library,
@@ -687,7 +606,6 @@ impl AppearanceContent for VectorContent<'_> {
     }
 }
 
-/// The file's clips and the run's paces, read once, and the hurt pulse's invented colours.
 struct Library {
     clips: BTreeMap<String, Clip>,
     paces: Paces,
@@ -701,7 +619,6 @@ impl Library {
             .unwrap_or_else(|| panic!("expected a clip named {name}"))
     }
 
-    /// Content holding no clip, with the paces and pulse colours.
     const fn without_clips(&self) -> VectorContent<'_> {
         VectorContent {
             clips: Vec::new(),
@@ -730,7 +647,6 @@ fn read_file() -> (VectorFile, Library) {
     (file, library)
 }
 
-/// The spec's entries whose switch is a Parameter: the only ones an adjusted vector may name.
 const PARAMETERS: [&str; 5] = [
     "Breathing",
     "StandingRestart",
@@ -785,8 +701,6 @@ fn inputs(given: &VectorInputs) -> Inputs {
     }
 }
 
-/// The content of a frame: the clip `given` names for the figure she starts the frame in,
-/// and for the one she takes (by default the same clip), each where `given` names one.
 fn moving_content<'a>(id: &str, given: &VectorInputs, library: &'a Library) -> VectorContent<'a> {
     let inputs = inputs(given);
     assert!(
@@ -811,13 +725,10 @@ fn end(name: &str) -> Option<ClipEnd> {
     }
 }
 
-/// The sounds the file names, in its order.
 fn sounds(names: &[String]) -> Vec<Sound> {
     names.iter().map(|name| named(name)).collect()
 }
 
-/// The sounds of a frame's requests, in its order, each request carrying the queue and
-/// allowance of its sound.
 fn asked(outputs: &FrameOutputs) -> Vec<Sound> {
     outputs
         .sounds
@@ -834,7 +745,6 @@ fn asked(outputs: &FrameOutputs) -> Vec<Sound> {
         .collect()
 }
 
-/// Runs one animation vector as a frame with her movement alone; its mismatches, if any.
 fn run(vector: &Vector, library: &Library) -> Option<String> {
     let given = &vector.inputs;
     assert!(
@@ -900,7 +810,6 @@ fn every_vector_passes() {
     println!("{} animation vectors passed", file.vector.len());
 }
 
-/// A vector that adjusts the game exercises only entries whose switch is a parameter.
 #[test]
 fn every_adjusted_vector_exercises_parameters() {
     let (file, _) = read_file();
@@ -922,8 +831,6 @@ fn every_adjusted_vector_exercises_parameters() {
     );
 }
 
-/// A frame with her movement whose content lacks the clip of a figure she starts or ends it
-/// in, and the read-ahead of a figure with no clip, give that figure back as missing.
 #[test]
 fn a_figure_with_no_clip_is_given_back() {
     let (_, library) = read_file();
@@ -956,8 +863,6 @@ fn a_figure_with_no_clip_is_given_back() {
     );
 }
 
-/// The part of the frame a sound rule's case plays: her movement for her stride and the pose
-/// she takes, which come with her clip playing, or the passage entry or drawing alone.
 fn part_of(kind: OpportunityKind) -> FramePart {
     match kind {
         OpportunityKind::Contact | OpportunityKind::PoseSelected => FramePart::Movement,
@@ -966,8 +871,6 @@ fn part_of(kind: OpportunityKind) -> FramePart {
     }
 }
 
-/// Her stride's graphical contact is the figure she runs in as the frame starts and her
-/// playhead then, before her clip plays.
 fn check_contact(outputs: &FrameOutputs, frame: &Frame, at_start: Animation, id: &str) {
     let Some(contact) = outputs.contact else {
         return;
@@ -987,11 +890,6 @@ fn check_contact(outputs: &FrameOutputs, frame: &Frame, at_start: Animation, id:
     );
 }
 
-/// One sound rule's case through the one update, as a whole frame. Her stride and the pose
-/// she takes are a frame with her movement alone: her clip plays and the clip of the pose she
-/// takes starts, beside the rule's sounds. A drawing (with her preparation, where the case
-/// says) or a passage entry is a frame without her movement. Each leaves her whole State as
-/// `after` says.
 fn run_opportunity(vector: &OpportunityVector, library: &Library) {
     let id = &vector.id;
     let given = &vector.inputs;
@@ -1040,7 +938,6 @@ fn every_sound_opportunity_passes() {
     );
 }
 
-/// The model's part for a part the file names.
 const fn frame_part(name: PartName) -> FramePart {
     match name {
         PartName::Initialization => FramePart::Initialization,
@@ -1050,7 +947,6 @@ const fn frame_part(name: PartName) -> FramePart {
     }
 }
 
-/// The frame of a combined case: its one set of inputs and the parts it names, each once.
 fn work_frame(work: &AppearanceWork) -> Frame {
     let mut parts = Set::<FramePart>::default();
     for &name in &work.parts {
@@ -1061,9 +957,6 @@ fn work_frame(work: &AppearanceWork) -> Frame {
     frame(&work.inputs, parts)
 }
 
-/// Plays one combined frame in the one update. Its `before` holds initialization's cannon
-/// delay and colour sequences where it names none, and the energy her drawing keeps at the
-/// frame's energy.
 fn run_work(work: &AppearanceWork, library: &Library) {
     let id = &work.id;
     let frame = work_frame(work);
@@ -1094,9 +987,6 @@ fn run_work(work: &AppearanceWork, library: &Library) {
     check_contact(&outputs, &frame, before.animation, id);
 }
 
-/// The file's initialization table is the State the crate makes for her at initialization,
-/// whatever her energy, with the energy her drawing keeps her energy then; it saves and restores
-/// as it is.
 #[test]
 fn her_state_at_initialization_is_the_files() {
     let (file, _) = read_file();

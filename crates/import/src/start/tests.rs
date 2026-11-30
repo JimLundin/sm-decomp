@@ -1,14 +1,11 @@
 use crate::rom::Lorom;
 
-/// An invented image: Ceres's list of starts names an entry whose room, view and offsets are
-/// invented, and her row's colours are invented too.
 #[test]
 fn the_start_is_ceres_first_with_her_in_the_middle_of_the_view_offset_by_its_own() {
     let mut image = vec![0_u8; 0x0d_0200];
     let mut put = |at: usize, word: u16| {
         image[at..at + 2].copy_from_slice(&word.to_le_bytes());
     };
-    // The list of Ceres's starts, then its first entry.
     put(0x44b5 + 12, 0xd000);
     put(0x5000, 0xdf45);
     put(0x5006, 0x0100);

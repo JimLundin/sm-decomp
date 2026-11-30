@@ -1,42 +1,20 @@
-//! The record's binary encoding: one [`FrameRecord`] as little-endian fields in declaration
-//! order, behind a magic and a version, so a reader can refuse bytes it doesn't know.
-//!
-//! The lockstep cache (`oracle corpus --cache`, `verify::cache`) stores records in it. A
-//! sequence is a length-prefixed list of its items; an option is a tag byte, 0 for `None`.
-
 use crate::{
     ApuAccess, ApuAccessKind, Beam, CpuRegisters, Cut, FrameRecord, Hit, Nmi, NmiKind, Pad,
     PpuRegisters,
 };
 use core::fmt;
 
-/// The bytes every encoded record starts with.
 pub const MAGIC: [u8; 4] = *b"SMFR";
-/// The encoding's version, after the magic.
 pub const VERSION: u8 = 2;
 
-/// Why bytes are not an encoded record.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CodecError {
-    /// The bytes don't start with [`MAGIC`].
     BadMagic,
-    /// The encoding is a version this reader doesn't know.
     BadVersion(u8),
-    /// The bytes end inside the named field.
     Truncated(&'static str),
-    /// The named field's tag byte names no variant.
-    BadTag {
-        /// The field.
-        field: &'static str,
-        /// Its tag.
-        tag: u8,
-    },
-    /// A length doesn't fit this machine's memory.
+    BadTag { field: &'static str, tag: u8 },
     TooLong(&'static str),
-    /// Bytes follow the record.
     Trailing(usize),
-    /// A lean record holds changes, but the memories they apply to aren't the record
-    /// before's (`crate::lean`).
     NoBase,
 }
 
@@ -56,7 +34,6 @@ impl fmt::Display for CodecError {
 
 impl std::error::Error for CodecError {}
 
-/// `record` as bytes, appended to `out`.
 pub fn encode(record: &FrameRecord, out: &mut Vec<u8>) {
     let mut w = Writer(out);
     w.bytes(&MAGIC);
@@ -107,11 +84,6 @@ pub fn encode(record: &FrameRecord, out: &mut Vec<u8>) {
     }
 }
 
-/// The record `bytes` encode, all of them.
-///
-/// # Errors
-///
-/// A [`CodecError`] when the bytes are not exactly one encoded record.
 pub fn decode(bytes: &[u8]) -> Result<FrameRecord, CodecError> {
     let mut r = Reader { rest: bytes };
     if r.array::<4>("magic")? != MAGIC {
@@ -232,7 +204,6 @@ impl Writer<'_> {
         self.bytes(&value.to_le_bytes());
     }
 
-    /// A length as a u32; the machine's memories are far below 4 GiB.
     fn len(&mut self, len: usize) {
         self.u32(u32::try_from(len).unwrap_or(u32::MAX));
     }
@@ -412,7 +383,6 @@ impl Reader<'_> {
         mut item: impl FnMut(&mut Self) -> Result<T, CodecError>,
     ) -> Result<Vec<T>, CodecError> {
         let len = self.len(field)?;
-        // Each item is at least a byte: a corrupt length can't reserve more than the bytes.
         let mut items = Vec::with_capacity(len.min(self.rest.len()));
         for _ in 0..len {
             items.push(item(self)?);

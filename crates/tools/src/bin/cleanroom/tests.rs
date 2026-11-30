@@ -140,7 +140,6 @@ fn identity_calls_preserve_adjacent_other_checks() {
         assert!(alone.contains(&class));
         assert_eq!(findings("x.rs", &format!("{call}{leak}")), alone);
     }
-    // This file's real name checks remain active even alongside an exempt span.
     assert_eq!(findings("x.rs", &format!("{call}ptr")), [Class::Name]);
 }
 

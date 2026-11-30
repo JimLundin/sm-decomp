@@ -13,7 +13,6 @@ pub(in crate::replay) fn sources() -> super::Sources {
     }
 }
 
-/// The Ceres rows played back to back from cut 0, each on through the rooms she enters.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ceres_rows_played_back_to_back() {
@@ -32,8 +31,6 @@ fn ceres_rows_played_back_to_back() {
     }
 }
 
-/// A new game's arrival at Ceres from the intro's last frame: alone to its last cut, then on
-/// into Ceres's first room and the rooms she enters. `SM_PLAYED_END` asks for one end.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ceres_arrival_played_alone_and_on() {
@@ -51,8 +48,6 @@ fn ceres_arrival_played_alone_and_on() {
     }
 }
 
-/// Ceres's first room from her arrival: alone to its last cut, then on through the rooms
-/// she enters.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ceres_room_one_played_alone_and_on() {
@@ -66,7 +61,6 @@ fn ceres_room_one_played_alone_and_on() {
     }
 }
 
-/// Ridley's room in Ceres from its seed, with Ridley and the baby waiting in the dark.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ceres_ridleys_room_played_alone() {
@@ -78,8 +72,6 @@ fn ceres_ridleys_room_played_alone() {
     ));
 }
 
-/// The alternate controls carry both airborne hits from the room seed, through the fall's
-/// Down and Up releases.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn alternate_room_from_seed_plays_through_both_airborne_tail_hits() {
@@ -88,7 +80,6 @@ fn alternate_room_from_seed_plays_through_both_airborne_tail_hits() {
     assert_eq!(report.held, 993);
 }
 
-/// A checkpoint record admits the whole tail, including a chain partway through a whip.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn airborne_tail_continues_from_observed_checkpoints() {
@@ -102,7 +93,6 @@ fn airborne_tail_continues_from_observed_checkpoints() {
     }
 }
 
-/// Native retreat and flyby checkpoints carry through the room return.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn retreat_continues_from_observed_checkpoints() {
@@ -125,8 +115,6 @@ fn retreat_continues_from_observed_checkpoints() {
     }
 }
 
-/// Carry the separate room owners to the stop, then restore the entire station from its
-/// record. Appearance's native kept movement type can name multiple actions at this cut.
 fn restore_stopped_station(sources: &super::Sources, row: &str) {
     use super::{Run, Stop, appearance, ceres_doors, connected, movement, station};
 
@@ -167,7 +155,6 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
     ));
 }
 
-/// The `MainBoss` report reaches production progress once and survives restoration.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn warning_defeat_is_carried_by_production() {
@@ -241,8 +228,6 @@ fn warning_defeat_is_carried_by_production() {
     }
 }
 
-/// Every reviewed run of `scenarios/replay/played.toml`, or those `SM_PLAYED` names.
-/// A name is `<row>/<start>-<end>`, or a bare row for all its runs.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn reviewed_runs_hold() {
@@ -305,7 +290,6 @@ fn reviewed_runs_hold() {
     );
 }
 
-/// The M0 rung: Ceres's third room from its seed to the door, movie pads only.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn m0_room_three_played_alone() {

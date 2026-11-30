@@ -1,19 +1,13 @@
-//! The CPU side of the shaft burst's Ambient sender. The platform supplies its reply reads.
-
 use super::super::sender::Sounds;
 use audio_transport::{CueId, Offer, QueueAllowance};
 use boss_ceres_ridley::OverlayTurn;
 use types::audio::{CueQueue, OfferPermission, Request, SenderProgress, SenderState};
 use world_doors::{Report, RoomSound};
 
-/// The room's sound permission and the shaft cue group's carried CPU state.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    /// Permission from the passage's hold and release.
     pub permission: Sounds,
-    /// The current Ambient FIFO and sender progress.
     pub sender: SenderState,
-    /// The request currently presented to audio.
     pub request: Request,
 }
 
@@ -42,7 +36,6 @@ impl State {
             next.permission = Sounds::Disabled;
         }
         let offer = next.offer(turn)?;
-        // Brightening can run the actor on the same cut that releases the hold.
         if doors.room_sounds[RoomSound::LetThrough] {
             next.permission = Sounds::Enabled;
         }

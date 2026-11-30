@@ -1,12 +1,3 @@
-//! The oracle harness's command line (`oracle`).
-//!
-//! `oracle movie ROM INPUTS [...]` plays a per-video-frame movie from power-on;
-//!   `--lag-log` compares it frame by frame with an lsnes lag log and
-//!   `--seeds` with lsnes room captures.
-//! `oracle corpus ROM LOCK BUNDLE [...]` runs the lock's rows from their pinned pads and native seeds.
-//! `oracle ladder-check ROM INPUTS DIR` checks that each rung of a movie's
-//!   ladder (`movie --ladder N DIR`), resumed, reproduces the next.
-
 mod lag_log;
 mod movie_report;
 mod requests;
@@ -34,8 +25,6 @@ fn word(wram: &[u8], address: usize) -> u16 {
     u16::from_le_bytes([wram[address], wram[address + 1]])
 }
 
-/// The bytes of `left` that differ from `right` in the game's work RAM
-/// below $2000 and in $7E:2000-$7F:FFFF, excluding the stack page.
 fn differing(left: &[u8], right: &[u8]) -> usize {
     left.iter()
         .zip(right)
@@ -44,35 +33,23 @@ fn differing(left: &[u8], right: &[u8]) -> usize {
         .count()
 }
 
-/// A save asked for before one step and taken at its boundary, written by
-/// lsnes once the next step has run: the native seeds and the ladder rung it
-/// serves.
 struct PendingSave {
     state: PathBuf,
     seeds: Vec<PathBuf>,
     rung: Option<(u64, Vec<u8>)>,
 }
 
-/// The ladder a movie run cuts: a rung every `every` frames.
 struct Cutting {
     ladder: crate::ladder::Ladder,
     every: u64,
 }
 
 impl Cutting {
-    /// Whether step `step` (0-based) ends right before a rung that a run of
-    /// `frames` steps can still save (its state lands one step later).
     fn rung_after(&self, step: u64, frames: u64) -> bool {
         (step + 1).is_multiple_of(self.every) && step + 1 < frames
     }
 }
 
-/// Cut harness-native seeds and ladder rungs on lsnes. The seed of a
-/// room-seed row whose capture followed lsnes frame N (1-based) is the state at
-/// the boundary after the cut of step N-1 (0-based), with that cut's raw
-/// record; rung F likewise. Captures of several lists and a rung can share a
-/// frame; one saved state then serves them all. The save is requested before
-/// the step (`save_due`) and handled after it.
 fn save_after_step(
     lsnes: &mut Lsnes,
     lists: &[(Vec<RoomSeed>, PathBuf)],
@@ -113,8 +90,6 @@ fn save_after_step(
     }
 }
 
-/// Whether a native seed or a rung follows step `step`: its save must be
-/// requested before the step.
 fn save_due(
     lists: &[(Vec<RoomSeed>, PathBuf)],
     cutting: Option<&Cutting>,
@@ -171,7 +146,6 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
         Cutting { ladder, every }
     });
     if let Some(directory) = &from_ladder {
-        // The earliest seed is cut after step F-1, so the run starts at or before it.
         let Some(target) = native
             .iter()
             .flat_map(|(list, _)| list.iter().map(|seed| seed.movie_frame.saturating_sub(1)))
@@ -196,7 +170,6 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
             None => println!("no rung at or before step {target}: from power-on"),
         }
     }
-    // A trace peeks the door transition's function pointer at each watched PC.
     let mut oracle = match &trace {
         Some((_, _, pcs)) => Lsnes::open_measuring(&rom, start, pcs, 0x099c),
         None => Lsnes::open(&rom, start),
@@ -216,9 +189,6 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
     for (frame, &pad) in pads.iter().enumerate().take(frames).skip(first) {
         let step = u64::try_from(frame).unwrap_or(u64::MAX);
         let mut requested = None;
-        // The record of a step a native seed or a rung follows always
-        // carries the memories: a rung's is checked against the run from
-        // the rung before, a seed's against its lsnes room capture.
         let save = save_due(&native, cutting.as_ref(), (step, run));
         oracle.memories = memories || save;
         if save {
@@ -303,7 +273,6 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
         if history.len() > 7 {
             history.pop_front();
         }
-        // Compare once the frames after the seed's movie frame are in.
         while let Some(seed) = list.get(next_seed) {
             let frame = frame as u64 + 1;
             if seed.movie_frame + 3 > frame {
@@ -331,17 +300,6 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
     Ok(())
 }
 
-/// Derive an lsnes native seed: the state of `BASE` with the words written
-/// right after it loads (`NativeSeed`), saved as `OUT` and `OUT`'s `.words`.
-/// Then prove that every word stuck at the load, which is what a run from the
-/// seed relies on (`NativeSeed::apply`). The server reads memory only at a
-/// step's cut, so the proof is one step from `OUT` as read back beside one
-/// step from the plain base: a word kept its write when it reads the value
-/// written, or when it reads other than the plain run (the write landed and
-/// the game moved it on, as physics moves Samus's position). It was lost when
-/// it reads the plain run's value and not the written one. The work-RAM bytes
-/// differing from the plain run are reported. A `derive` line of
-/// `relock plan` gives a scenario's arguments.
 fn derive_seed(arguments: &[String]) {
     use crate::lsnes::NativeSeed;
     let [rom, base, out, rest @ ..] = arguments else {
@@ -401,7 +359,6 @@ fn seed_write_report(word: crate::lsnes::WramWord, plain: &[u8], derived: &[u8])
     (kept, format!("${:05X}: {status}", word.offset))
 }
 
-/// Run the command line `arguments` (without the program name).
 pub fn main(arguments: &[String]) -> i32 {
     match arguments.split_first() {
         Some((command, rest)) if command == "movie" => {
@@ -420,10 +377,6 @@ pub fn main(arguments: &[String]) -> i32 {
     0
 }
 
-/// `ladder-check ROM INPUTS DIR [--rungs A..B]`: resume each rung of the
-/// movie's ladder whose frame lies in A..B (inclusive; all by default), run to
-/// the next rung and compare the record of the step before it with the stored
-/// one (`crate::ladder`). Exits 1 when any rung does not reproduce the next.
 fn ladder_check(arguments: &[String]) -> i32 {
     let usage = "ladder-check ROM INPUTS DIR [--rungs A..B]";
     let [rom, inputs, directory, rest @ ..] = arguments else {
@@ -485,8 +438,6 @@ fn ladder_check(arguments: &[String]) -> i32 {
     i32::from(different > 0)
 }
 
-/// Resume rung `from` and step to rung `to`: the parts in which the record of
-/// step `to - 1` differs from the stored one, empty when it reproduces it.
 fn check_rung(
     rom: &[u8],
     pads: &[crate::Pad],
@@ -523,8 +474,6 @@ fn check_rung(
     Ok(crate::ladder::differences(lsnes.raw(), &stored))
 }
 
-/// `ladder-rung INPUTS DIR FRAME`: the latest rung of the movie's ladder at or
-/// before FRAME, as `FRAME PATH`, to resume with `movie --from PATH FRAME`.
 fn ladder_rung(arguments: &[String]) {
     let [inputs, directory, frame] = arguments else {
         fail("ladder-rung INPUTS DIR FRAME")
@@ -540,7 +489,6 @@ fn ladder_rung(arguments: &[String]) {
     }
 }
 
-/// An lsnes lag log (`tools/lsnes_lag_log.lua`), a record a movie frame.
 fn read_lag_log(path: &Path) -> Vec<lag_log::LagFrame> {
     std::fs::read(path)
         .map_err(|error| error.to_string())
@@ -700,7 +648,6 @@ fn corpus(arguments: &[String]) -> Result<(), requests::RequestError> {
     Ok(())
 }
 
-/// `trace ROM LOCK BUNDLE ID FROM TO`: one row's frames FROM-TO in detail.
 fn trace(arguments: &[String]) {
     let [rom, lock, bundle, id, from, to] = arguments else {
         fail("trace ROM LOCK BUNDLE ID FROM TO")
@@ -749,8 +696,6 @@ fn trace(arguments: &[String]) {
     }
 }
 
-/// `measure ROM LOCK BUNDLE ID...`: the architecture lane's measurements over
-/// lock rows (from their lsnes seeds), as Markdown.
 fn measure(arguments: &[String]) {
     let [rom_path, lock, bundle, ids @ ..] = arguments else {
         fail("measure ROM LOCK BUNDLE ID...")

@@ -1,5 +1,3 @@
-//! Every vector of the spec's vector file, run through the model.
-
 #![cfg(test)]
 
 use std::collections::HashMap;
@@ -15,7 +13,6 @@ use types::options::Settings;
 use types::save_files::{Ammunition, Binding, Control, ControlBindings, SelectedWeapon, Supply};
 use types::{ControllerButton, Facing, Fixed, Parts, Position};
 
-/// The top-level keys a vector may hold.
 const VECTOR_KEYS: [&str; 11] = [
     "id",
     "entries",
@@ -30,7 +27,6 @@ const VECTOR_KEYS: [&str; 11] = [
     "rules",
 ];
 
-/// The order the vectors list a control map in.
 const MAP_ORDER: [Control; 7] = [
     Control::Shoot,
     Control::Jump,
@@ -56,8 +52,6 @@ fn vectors() -> Vec<Table> {
         })
         .collect()
 }
-
-// Reading values.
 
 fn int(v: &Value) -> u16 {
     u16::try_from(v.as_integer().unwrap()).unwrap()
@@ -87,7 +81,6 @@ fn nums(ns: impl IntoIterator<Item = u16>) -> Value {
     Value::Array(ns.into_iter().map(num).collect())
 }
 
-/// A button as the vector file names it, read through the shared button's name.
 fn button(v: &Value) -> Binding {
     Binding::Button(ControllerButton::from_name(v.as_str().unwrap()).unwrap())
 }
@@ -101,7 +94,6 @@ fn map(v: &Value) -> ControlBindings {
     })
 }
 
-/// The way she faces, as the vectors name it.
 fn facing_name(f: Facing) -> &'static str {
     match f {
         Facing::Screen => "Front",
@@ -131,7 +123,6 @@ fn selection_name(s: SelectedWeapon) -> &'static str {
     }
 }
 
-/// Super missiles, power bombs and reserves, each count then capacity.
 fn others(supplies: &Supplies) -> Value {
     let s = supplies.ammunition[Ammunition::SuperMissiles];
     let p = supplies.ammunition[Ammunition::PowerBombs];
@@ -154,8 +145,6 @@ fn set_others(supplies: &mut Supplies, v: &Value) {
     supplies.ammunition[Ammunition::PowerBombs] = pairs[1];
     supplies.reserves = pairs[2];
 }
-
-// The file and the changes.
 
 fn file(v: &Value) -> IntroFile {
     let f = v.as_table().unwrap();
@@ -223,7 +212,6 @@ fn rules(vector: &Table) -> Rules {
     rules
 }
 
-/// A file of nothing, before any vector sets its parts.
 fn blank_state() -> IntroEntryState {
     let blank = file(&Value::Table(
         toml::from_str(
@@ -245,8 +233,6 @@ fn blank_state() -> IntroEntryState {
     assert_eq!(creation, None, "a file creates nothing");
     state
 }
-
-// Each key of a vector's before and after.
 
 fn waiting_energy(state: &mut IntroEntryState) -> &mut u16 {
     match &mut state.samus {
@@ -292,7 +278,6 @@ fn write(state: &mut IntroEntryState, key: &str, v: &Value) {
     }
 }
 
-/// Her creation as the vectors write it, or "none".
 fn creation_value(creation: Option<Creation>) -> Value {
     let Some(c) = creation else {
         return word("none");
@@ -312,8 +297,6 @@ fn creation_value(creation: Option<Creation>) -> Value {
     Value::Table(table)
 }
 
-/// Sets whether she exists first, then each part the vector gives. A created Samus keeps
-/// the map in use as the player's until the vector names another.
 fn restore(state: &mut IntroEntryState, before: &Table) {
     match before.get("actor_started").and_then(Value::as_bool) {
         Some(true) => {
@@ -356,12 +339,10 @@ fn run(vector: &Table, start: IntroEntryState) -> (IntroEntryState, Option<Creat
     (state, creation)
 }
 
-/// What differs between an expected value and the model's, if anything.
 fn differ<T: PartialEq + Debug>(expected: &T, actual: &T) -> Option<String> {
     (expected != actual).then(|| format!("expected {expected:?}, got {actual:?}"))
 }
 
-/// Control maps are compared as maps; every other key as the vector writes it.
 fn mismatches(
     state: &mut IntroEntryState,
     creation: Option<Creation>,

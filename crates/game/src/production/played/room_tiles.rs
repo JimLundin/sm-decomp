@@ -1,30 +1,21 @@
-//! Completed background writes during the shaft room fetch.
-
 use crate::state::video::Video;
 
-/// Progress of the shaft background as reported by the platform and retained by the room.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ShaftBackground {
-    /// The fetch has no completed background write yet.
     #[default]
     Pending,
-    /// The effects clear has filled the shared background staging buffer.
     EffectsPrepared,
-    /// The selected shaft effects tiles have reached physical video.
     EffectsTransferred,
-    /// The shaft's blank background transfer has finished.
     BackgroundTransferred,
 }
 
 impl ShaftBackground {
-    /// Retain the latest completed work across pending cuts.
     pub fn advance(&mut self, work: Self) {
         if work != Self::Pending {
             *self = work;
         }
     }
 
-    /// The complete shared background staging page once prepared.
     #[must_use]
     pub const fn shadow_word(self) -> Option<u16> {
         match self {
@@ -34,7 +25,6 @@ impl ShaftBackground {
         }
     }
 
-    /// Install the completed shaft background write into the carried physical video.
     #[must_use]
     pub fn install_background(self, video: &mut Video, effects: &[u16]) -> Option<()> {
         let (span, fill) = match self {

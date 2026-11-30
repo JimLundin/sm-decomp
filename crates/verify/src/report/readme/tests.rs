@@ -3,7 +3,6 @@ use super::{
     power_on_bar,
 };
 
-/// A run seeded at movie frame `seed` that held `held` frames.
 fn run(seed: u64, held: u64, power_on: bool) -> Run {
     Run {
         seed,
@@ -12,7 +11,6 @@ fn run(seed: u64, held: u64, power_on: bool) -> Run {
     }
 }
 
-/// The committed runs file, as text and as a table.
 fn committed() -> (std::path::PathBuf, String, toml::Table) {
     let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
     let text = std::fs::read_to_string(root.join(PLAYED)).unwrap_or_default();
@@ -20,11 +18,8 @@ fn committed() -> (std::path::PathBuf, String, toml::Table) {
     (root.to_path_buf(), text, table)
 }
 
-/// A fault planted in one run's figures; none when they don't have the figure it moves.
 type Fault = fn(&mut toml::Table) -> Option<()>;
 
-/// `file` with run `index` changed by `fault`, as text; none when the fault doesn't apply to
-/// that run's figures.
 fn faulted(file: &toml::Table, index: usize, fault: Fault) -> Option<String> {
     let mut file = file.clone();
     let run = file
@@ -36,7 +31,6 @@ fn faulted(file: &toml::Table, index: usize, fault: Fault) -> Option<String> {
     Some(file.to_string())
 }
 
-/// The integer `key` of `run`, changed by `by`.
 fn shift(run: &mut toml::Table, key: &str, by: i64) -> Option<()> {
     let value = run.get_mut(key)?;
     *value = toml::Value::Integer(value.as_integer()?.checked_add(by)?);
@@ -56,10 +50,7 @@ fn the_committed_runs_agree_with_the_lock() {
         .and_then(toml::Value::as_array)
         .map_or(0, Vec::len);
     assert_eq!(runs.as_ref().map(Vec::len), Ok(count));
-    // The file written back unchanged lists the same runs, so a fault below is its figure.
     assert_eq!(listed(&file.to_string()), runs);
-    // Each fault changes one declaration. The shared reader checks outcome consistency,
-    // and the report checks the row and movie coordinates against the lock.
     let faults: [(&str, Fault); 10] = [
         ("a row not in the lock", |run| {
             let row = format!("{}-NONE", run.get("row")?.as_str()?);
@@ -126,10 +117,8 @@ fn the_committed_runs_agree_with_the_lock() {
 
 #[test]
 fn frames_that_pass_count_each_frame_once() {
-    // Two overlapping runs and one beside them: frames 11 to 30 and 41 to 45.
     let runs = [run(10, 15, false), run(20, 10, false), run(40, 5, false)];
     assert_eq!(passing(&runs, 0, 100), 25);
-    // A stretch counts only its own frames, after its seed through its end.
     assert_eq!(passing(&runs, 20, 42), 12);
     assert_eq!(passing(&[run(10, 0, false)], 0, 100), 0);
     assert_eq!(passing(&[], 0, 100), 0);
@@ -151,10 +140,8 @@ fn a_bar_fills_its_share_of_the_total() {
     let filled = |bar: &str| bar.chars().filter(|&cell| cell == '█').count();
     let empty = power_on_bar(0, 15_196, 40);
     assert_eq!((filled(&empty), empty.chars().count()), (0, 40));
-    // 2,136 of 15,196 is 5.6 cells, rounded down.
     assert_eq!(filled(&power_on_bar(2_136, 15_196, 40)), 5);
     assert!(power_on_bar(2_136, 15_196, 40).starts_with("█████░"));
-    // One frame shows a cell, and one frame short leaves a cell empty.
     assert_eq!(filled(&power_on_bar(1, 15_196, 40)), 1);
     assert_eq!(filled(&power_on_bar(15_195, 15_196, 40)), 39);
     assert_eq!(power_on_bar(15_196, 15_196, 40), "█".repeat(40));
@@ -172,26 +159,20 @@ fn the_movies_cells_draw_each_frame_once_in_order() {
         }
         assert_eq!(next, total.saturating_add(1), "{total}");
     }
-    // Equal shares: 15,196 frames in 40 cells are 379 or 380 frames each.
     assert_eq!(cell_frames(0, 15_196), (1, 379));
     assert_eq!(cell_frames(39, 15_196), (14_817, 15_196));
 }
 
 #[test]
 fn the_headline_draws_each_cell_as_most_of_its_frames() {
-    // 400 frames, 10 a cell: power-on holds 1 to 25, a seed at 50 holds 51 to 64 and one at
-    // 100 holds 101 to 104.
     let runs = [run(0, 25, true), run(50, 14, false), run(100, 4, false)];
     let drawn = headline(&runs, 400, 25);
     let cells: Vec<char> = drawn.chars().collect();
     assert_eq!(cells.len(), 40);
-    // Cells 0 and 1 are held from power-on; cell 2 holds 5 of its 10, not most of them.
     assert_eq!(cells.get(..3), Some(&['█', '█', '░'][..]));
-    // Cell 5 passes from a later seed; cell 6 holds 4 of its 10; cell 10 holds 4 of its 10.
     assert_eq!(cells.get(5..7), Some(&['▓', '░'][..]));
     assert_eq!(cells.get(10), Some(&'░'));
     assert_eq!(drawn.chars().filter(|&cell| cell != '░').count(), 3);
-    // Of the frames a cell holds, most from power-on draw it as power-on's.
     assert_eq!(
         headline(&[run(0, 6, true), run(5, 10, false)], 400, 6)
             .chars()
@@ -205,7 +186,6 @@ fn the_headline_draws_each_cell_as_most_of_its_frames() {
         Some('▓')
     );
     assert_eq!(headline(&[], 400, 0), "░".repeat(40));
-    // A tie between power-on's frames and a later seed's draws the lesser claim.
     assert_eq!(
         headline(&[run(0, 5, true), run(5, 5, false)], 400, 5)
             .chars()
@@ -216,11 +196,8 @@ fn the_headline_draws_each_cell_as_most_of_its_frames() {
 
 #[test]
 fn the_headline_fills_only_when_the_movie_is_whole() {
-    // Each cell holds 6 of its 10 frames, most of them, but the movie isn't whole: the cell
-    // with the most frames not held, the first, is drawn not passing.
     let most: Vec<Run> = (0..40).map(|cell| run(cell * 10, 6, false)).collect();
     assert_eq!(headline(&most, 400, 0), format!("░{}", "▓".repeat(39)));
-    // Cell 3 holds least.
     let mut fewer = most;
     if let Some(third) = fewer.get_mut(3) {
         third.held = 5;
@@ -231,12 +208,10 @@ fn the_headline_fills_only_when_the_movie_is_whole() {
 
 #[test]
 fn percentages_round_down_to_a_tenth() {
-    // 3.99%, 34.56%.
     assert_eq!(percent(607, 15_196), "3.9%");
     assert_eq!(percent(5_252, 15_196), "34.5%");
     assert_eq!(percent(0, 15_196), "0.0%");
     assert_eq!(percent(15_196, 15_196), "100.0%");
-    // Neither end is overstated: one frame short of whole isn't 100.0%, one frame isn't 0.0%.
     assert_eq!(percent(15_195, 15_196), "99.9%");
     assert_eq!(percent(1, 15_196), "0.1%");
     assert_eq!(percent(0, 0), "0.0%");

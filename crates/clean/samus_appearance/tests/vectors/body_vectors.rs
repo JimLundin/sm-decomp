@@ -1,5 +1,3 @@
-//! Runs her ordinary body pictures, the push time her drawing reads and her body in a passage.
-
 use core::num;
 
 use samus_appearance::{
@@ -13,7 +11,6 @@ use types::{Pair, Parity};
 
 use super::{figure, read_file};
 
-/// A look as the file writes it: a figure and its displayed step.
 #[derive(Clone, Deserialize)]
 pub struct Look(String, u8);
 
@@ -32,7 +29,6 @@ enum Size {
     Large,
 }
 
-/// A piece as the file writes it: `[x, y, tile, palette, size, priority, flip_x, flip_y]`.
 #[derive(Clone, Copy, Deserialize)]
 struct Piece(i32, i32, u16, u8, Size, u8, bool, bool);
 
@@ -89,7 +85,6 @@ struct Chest {
     flip_y: bool,
 }
 
-/// One invented step picture of a vector's content.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Art {
@@ -122,7 +117,6 @@ impl Art {
     }
 }
 
-/// A vector's invented body content: step pictures by look, and half-sizes by figure.
 #[derive(Default)]
 pub struct ArtContent {
     pub(super) pictures: Vec<(BodyLook, StepPicture)>,
@@ -164,7 +158,6 @@ struct Draw {
 pub struct BodyPictureVector {
     id: String,
     source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
     look: Look,
@@ -251,7 +244,6 @@ fn body_picture_vectors() {
 pub struct PushVector {
     id: String,
     source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
     start: u8,
@@ -283,7 +275,6 @@ fn push_at_the_draw_vectors() {
 pub struct PassageVector {
     id: String,
     source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
     protection: u16,
@@ -293,7 +284,6 @@ pub struct PassageVector {
     held: bool,
 }
 
-/// The invented held look of every passage vector, and its one-piece picture.
 const HELD_LOOK: &str = "Upright Running Right Forward";
 
 #[test]

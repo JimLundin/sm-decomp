@@ -1,5 +1,3 @@
-//! Play the scheduled flight from the station blackout using the indexed production recipe.
-
 use super::{Report, Stop, rows::Rows};
 use crate::replay::{data_failure, result::Outcome, zebes};
 use oracle_record::FrameRecord;

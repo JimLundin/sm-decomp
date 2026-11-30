@@ -2,7 +2,6 @@ use super::*;
 
 #[test]
 fn an_entry_decodes_its_offsets_size_and_attributes() {
-    // The X word includes two extra bits and the large-sprite flag.
     let large = entry([0xFD, 0xA5, 0xE9, 0x74, 0x55]);
     assert_eq!(
         large,

@@ -1,5 +1,7 @@
 # Room quakes
 
+Mechanisms: types::quake
+
 A room stays steady when no shake is under way, and shakes while one is: the
 room's layers jump back and forth by a few pixels, and the actors in it shake
 with them. Vectors:
@@ -232,3 +234,20 @@ State for that frame is observed. A continuation uses the full previous
 result. A fresh restoration of that result gives the same next phase,
 remaining, kind and effects. A steady picture alone cannot distinguish a
 missed or duplicated phase advance.
+
+## Source references
+
+- [clean/types/src/quake.rs](../../crates/clean/types/src/quake.rs)
+  - `QuietQuakePhase` (`QuakePhase`)
+  - `ShakeCountsDown` (`Shake`)
+  - `ShakeStarts` (`QuakeKind`, `QuakeRequest`, `Shake`)
+  - `ShakenActors` (`QuakeReach`)
+  - `ShakenLayers` (`QuakeDirection`, `QuakeReach`, `QuakeSize`)
+- [src/lib.rs](../../crates/clean/world_quake/src/lib.rs)
+  - `QuietQuakePhase` (`step`)
+  - `ShakeCountsDown` (`counted_down`, `felt_shake`, `step`, `update`)
+  - `ShakeStarts` (`ShakeOrder`, `start_or_stop`)
+  - `ShakenActors` (`ACTOR_SHAKE_FRAMES`, `Part`, `Reached`, `drawn_offset`, `effects`,
+    `felt_shake`, `reached`)
+  - `ShakenLayers` (`Axis`, `FRAMES_EACH_WAY`, `Part`, `Reached`, `SWING_CYCLE`, `axes`, `effects`,
+    `reached`, `sway`)

@@ -1,29 +1,21 @@
-//! Independent observations of the Ceres shaft as she arrives: the elevator's pad and the cover
-//! below it, read from the enemy projectile slots, and whether the game holds her.
-
 use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source::WramWord;
 use boss_ceres_ridley::{AlternatingLook, Cover, Pad, PadAndCover, PadWait};
 use core::num::Wrapping;
 use types::Pair;
 
-/// The projectile slots, a word apart.
 const SLOTS: core::ops::RangeInclusive<u16> = 0..=0x22;
-/// Each slot's word: its header, timer, position and spritemap.
 const ID: u16 = 0x1997;
 const TIMER: u16 = 0x1aff;
 const X: u16 = 0x1a4b;
 const Y: u16 = 0x1a93;
 const SPRITEMAP: u16 = 0x1b6b;
-/// The headers of the elevator's pad and the cover below it.
 const PAD: u16 = 0xa387;
 const COVER: u16 = 0xa395;
-/// The pad's spritemaps: none before its first run, then its two looks.
 const NO_SPRITEMAP: u16 = 0x8000;
 const FIRST_LOOK: u16 = 0xb1ba;
 const SECOND_LOOK: u16 = 0xb1d0;
 
-/// Samus's new-state handler, a bank $90 routine pointer: `$E8DC` while the pad holds her.
 const SAMUS_NEW_STATE_HANDLER: u16 = 0x0a44;
 const HELD_HANDLER: u16 = 0xe8dc;
 
@@ -43,7 +35,6 @@ fn unsupported(dependency: &str) -> Outcome {
     }
 }
 
-/// The projectile slot holding `header`, if any.
 fn slot(wram: &[u8], header: u16) -> Result<Option<u16>, Outcome> {
     for slot in SLOTS.step_by(2) {
         if word(wram, ID.wrapping_add(slot))? == header {
@@ -76,8 +67,6 @@ fn pad(wram: &[u8], slot: u16) -> Result<Pad, Outcome> {
     })
 }
 
-/// The pad and the cover as the record holds them. The game holds her exactly while the pad is
-/// present; a record where the two disagree is outside the shaft's model.
 pub(super) fn pad_and_cover(wram: &[u8]) -> Result<PadAndCover, Outcome> {
     pad_cover_with_elevator(wram, false)
 }
@@ -96,7 +85,6 @@ pub(super) fn pad_cover_with_elevator(wram: &[u8], elevator: bool) -> Result<Pad
     Ok(PadAndCover { pad, cover })
 }
 
-/// The pad and the cover by part, so a difference names the one that differs.
 pub(super) fn observations(pad_and_cover: &PadAndCover) -> [Observation; 2] {
     let part = |field: &str, value: String| Observation {
         field: field.into(),

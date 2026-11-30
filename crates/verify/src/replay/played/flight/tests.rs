@@ -3,7 +3,6 @@ fn diagnostic(args: std::fmt::Arguments<'_>) {
     writeln!(std::io::stdout().lock(), "{args}").unwrap();
 }
 
-/// The flight to Ceres from its first frame to the row's last cut.
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn the_flight_to_ceres_played_alone() {

@@ -1,4 +1,3 @@
-//! Complete command requests are validated without acquiring inputs or outputs.
 use crate::Streams;
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
@@ -153,17 +152,10 @@ impl MovieRequest {
                             RequestError::Invalid("--from-ladder DIR".to_string())
                         })?));
                 }
-                // The APU port log and the PPU registers with each record
-                // (docs/ORACLE.md, MEASUREMENTS (o)).
                 "--streams" => streams = Some(Streams::PpuAndApuLog),
-                // The PPU registers with each record, and no other
-                // stream: a seed record the gate decodes needs them, and the rest
-                // of the record stays byte for byte as without.
                 "--ppu" => {
                     streams.get_or_insert(Streams::Ppu);
                 }
-                // Records without the memories, about twice as fast;
-                // for cutting native seeds, not for comparing.
                 "--no-memories" => memories = false,
                 "--ranges" => ranges = true,
                 "--positions-only" => positions_only = true,
@@ -262,8 +254,6 @@ impl CorpusRequest {
                     )?;
                 }
                 "--watch-words" => {
-                    // Work-RAM words (hex) printed whenever their value changes,
-                    // to read a row's outcome (game state, energy) off the oracle.
                     let list = options.next().ok_or_else(|| {
                         RequestError::Invalid("--watch-words ADDR,...".to_string())
                     })?;
@@ -278,8 +268,6 @@ impl CorpusRequest {
                     }
                 }
                 "--watch-pcs" => {
-                    // Instruction addresses (24-bit hex) whose hits each record
-                    // carries, printed per frame and kept in a --cache's hits.txt.
                     let list = options
                         .next()
                         .ok_or_else(|| RequestError::Invalid("--watch-pcs ADDR,...".to_string()))?;
@@ -305,7 +293,6 @@ impl CorpusRequest {
                 }
                 "--no-memories" => lean = true,
                 "--cache" => {
-                    // Every frame's whole record, for lockstep (`oracle::cache`).
                     cache =
                         Some(PathBuf::from(options.next().ok_or_else(|| {
                             RequestError::Invalid("--cache DIR".to_string())

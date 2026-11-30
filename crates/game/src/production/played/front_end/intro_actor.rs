@@ -1,24 +1,13 @@
-//! The chosen file's actor and controls across the opening and the playable intro room.
-
 use super::super::intro::Fault;
 use super::super::{flashback, intro_missiles as missiles, intro_rooms as rooms};
 use super::ActorsContent;
 use super::intro_cannon::{Cannon, VIEW};
 
-/// What a playable room actor reads of the platform each turn: audio's queue count, and the
-/// suit selection and grapple activity its hurt colours read, as observed, or none where the
-/// platform has no observation.
 pub(super) type ActorReplies = (
     samus_appearance::SoundsWaiting,
     Option<samus_appearance::PulseObservations>,
 );
 
-/// Her motion in the intro's rooms: the scoped content and rules, the `items` she has on loan,
-/// no charge, and the frame's `replies`.
-///
-/// # Errors
-/// [`Fault::HurtNeighbours`] when the frame has no observed hurt opportunity, and
-/// [`Fault::IntroControls`] if the appearance refuses a charge of 0.
 fn motion(
     content: &ActorsContent,
     items: types::Set<types::Item>,
@@ -46,20 +35,13 @@ use types::options::Settings;
 use types::save_files::{Ammunition, Control, ControlBindings, Gear, PlayerProfile, Supply};
 use types::{ControllerButton, Parity, Parts, RowColours, Set};
 
-/// The starting quantities handed to the intro by the file selection and options.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ActorFile {
-    /// Her chosen file's energy and capacity.
     pub energy: Supply,
-    /// Her chosen file's reserve energy and capacity.
     pub reserves: Supply,
-    /// All gear the file owns.
     pub owned: Gear,
-    /// Gear in use when the file began.
     pub gear: Gear,
-    /// The controls to restore when the intro returns its loan.
     pub buttons: ControlBindings,
-    /// Ammunition before the loan.
     pub ammunition: EnumMap<Ammunition, Supply>,
 }
 
@@ -76,35 +58,22 @@ impl From<&PlayerProfile> for ActorFile {
     }
 }
 
-/// The actor, her loan and the encounter currently selected by the scene.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Actors {
-    /// samus-intro-entry's State: her supplies, settings and control map in use, and whether
-    /// she exists, with the player's kept map once she does.
     pub entry: IntroEntryState,
-    /// All gear the file owns, which the file carries past the intro.
     pub owned: Gear,
-    /// Gear in use when the file began.
     pub gear: Gear,
-    /// Her motion, health, ammunition and appearance once the intro creates her.
     pub rooms: Option<rooms::State>,
-    /// The fight when it has begun.
     pub battle: Option<Battle>,
-    /// The discovery encounter when page 2 selects it.
     pub discovery: Option<super::DiscoveryRoom>,
 }
 
-/// The two owners that take a turn on either side of Samus.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Battle {
-    /// The recorded controls.
     pub playback: Playback,
     cannon: Cannon,
-    /// The encounter pictures after the two missile visits.
     pub encounter_draw: SpriteDraw,
-    /// Both prepared missile and exhaust draws in their production order.
     pub weapon_draws: [SpriteDraw; 2],
-    /// The encounter situated in the room's background.
     pub encounter: flashback::EncounterState,
 }
 
@@ -215,7 +184,6 @@ impl Battle {
         flashback::turn(
             &mut self.encounter,
             flashback::Rules::REFERENCE,
-            // Residual (#1017): the encounter runs on the flipped frame parity.
             match parity {
                 Parity::Even => Parity::Odd,
                 Parity::Odd => Parity::Even,
@@ -232,8 +200,6 @@ impl Battle {
         )
     }
 
-    /// The live ammunition, selected item and incoming-shot protection after room work, with
-    /// her missile count from samus-intro-entry's State.
     #[must_use]
     pub fn supplies(&self, actor: &rooms::Actor, entry: &IntroEntryState) -> missiles::Supplies {
         self.cannon.supplies(
@@ -255,7 +221,6 @@ impl Actors {
             controls: file.buttons,
             settings,
         };
-        // The file replaces the whole State, so the State it arrives on is never read.
         let mut entry = IntroEntryState {
             supplies: intro_file.supplies,
             settings,
@@ -277,8 +242,6 @@ impl Actors {
         }
     }
 
-    /// Energy and capacity: the file's energy while she waits, her health owner's once she
-    /// exists.
     #[must_use]
     pub const fn energy(&self) -> Option<Supply> {
         let current = match (&self.rooms, self.entry.samus) {
@@ -292,25 +255,21 @@ impl Actors {
         })
     }
 
-    /// Ammunition and capacities, which the weapons debit in the played scenes.
     #[must_use]
     pub fn ammunition(&self, kind: Ammunition) -> Supply {
         self.entry.supplies.ammunition[kind]
     }
 
-    /// Reserve energy and its capacity.
     #[must_use]
     pub const fn reserves(&self) -> Supply {
         self.entry.supplies.reserves
     }
 
-    /// The control map in use.
     #[must_use]
     pub const fn buttons(&self) -> &ControlBindings {
         &self.entry.controls
     }
 
-    /// The player's own control map, kept for the return once the lend created her.
     #[must_use]
     pub const fn players_map(&self) -> Option<&ControlBindings> {
         match &self.entry.samus {
@@ -319,8 +278,6 @@ impl Actors {
         }
     }
 
-    /// The intro's lend or return reaches samus-intro-entry. A lend that creates her makes her
-    /// owners' fresh States from the creation.
     pub(super) fn equip(&mut self, equipment: Equipment) -> Result<(), Fault> {
         let change = EquipmentChange {
             missiles: Supply {
@@ -415,7 +372,6 @@ impl Actors {
             });
         };
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
-        // Residual (#1017): her turn, health tick and shots run only while the fight is visible.
         let visible = frame.state().fight == types::intro::FightVisibility::InFront;
         let (candidates, sounds) = if visible {
             let motion = motion(content, self.gear.items, replies)?;
@@ -448,7 +404,6 @@ impl Actors {
                 .state
                 .protection;
         }
-        // Residual (#1184): the ring's protection and push are written here.
         if let Some(ring) = effects.ring_knockback {
             room.actor.health.protection =
                 samus_health::ProtectionFrames::new(ring.invincible_beats)

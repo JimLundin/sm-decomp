@@ -1,5 +1,3 @@
-//! The sole carried-state comparison loop, also used for every saved continuation.
-
 use super::compare::Observation;
 use super::index::Case;
 use super::readers::{ActualReader, AdmittedCase, ExpectedCut, ExpectedReader, InputReader};
@@ -192,7 +190,6 @@ pub(super) fn run(
     let mut checkpoints = Vec::new();
     let mut origin = origin_checkpoint(case, &inputs, &production, &actual)?;
     if matches!(actual, ActualReader::StandingBody) {
-        // Restore the admitted picture, then every nonterminal continuation.
         checkpoints.extend(origin.take());
     }
     let mut stop = None;
@@ -212,7 +209,6 @@ pub(super) fn run(
                 result.pending()?;
             }
             if checkpoints.len() < schedule.len() {
-                // A one-opportunity floor witness resumes across the actual advance.
                 checkpoints.push(
                     origin
                         .take()

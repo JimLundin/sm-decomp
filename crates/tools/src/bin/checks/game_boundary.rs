@@ -1,23 +1,3 @@
-//! The decisions a change adds to `game` outside its platform. Game holds four kinds of code
-//! ([PROCESS](../../../../../docs/cleanroom/PROCESS.md#game-holds-the-platform)): the content
-//! loader, the loop runner over the clean schedule, the encoders and the outputs. `PLATFORM`
-//! names their modules. Every other module of game decides what the player sees, which a clean
-//! model owns. So a change fails when it adds a module to game outside the platform, or a
-//! decision to a module outside it.
-//!
-//! A decision is a branch (`if`, `matches!`), a loop (`while`, `for`, `loop`), a match arm (`=>`)
-//! or a comparison (`==`, `!=`, `<`, `<=`, `>`, `>=`). The tokens can't tell `<` and `>` from a
-//! generic's brackets, so those count only where the line spells them as rustfmt writes a
-//! comparison. The check can't tell a rule of the game from a
-//! dispatch arm or a conversion between two types, so it counts all of them: dispatch belongs to
-//! the loop runner, and a conversion between near-duplicate types is a finding of its own (MODEL
-//! §1 decision 38). Test code is left out: `#[cfg(test)]` and `#[test]` items, and the
-//! `tests.rs` and `tests/` files.
-//!
-//! The modules outside the platform today, with their decisions and the behaviour the design
-//! review found in them, are the committed baseline. The baseline only shrinks, as clean rounds
-//! take each decision out of game.
-
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -34,8 +14,6 @@ const GAME: &str = "crates/game/src";
 pub const BASELINE: &str = "crates/tools/src/bin/checks/game_boundary.toml";
 const REWRITE: &str = "`cargo checks game-boundary --write` rewrites the baseline";
 
-/// Game's platform, by module and the kind of code it holds. A name is that file, or a module
-/// with its `.rs` file and its folder.
 const PLATFORM: [(&str, &str); 12] = [
     ("lib.rs", "the crate's module list"),
     ("content", "the content loader"),
@@ -60,7 +38,6 @@ const FIX: &str = "Game holds only its platform: the content loader, the loop ru
                    report a decision of the game as a finding for a clean round \
                    (.agents/skills/integrator/SKILL.md, step 2)";
 
-/// One module's entry: its decisions, and the behaviour the design review found there.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Entry {
@@ -71,7 +48,6 @@ pub struct Entry {
 
 pub type Baseline = BTreeMap<String, Entry>;
 
-/// Whether `path`, relative to game's `src/`, is in the platform.
 pub fn platform(path: &str) -> bool {
     PLATFORM.iter().any(|(module, _)| {
         path == *module || path == format!("{module}.rs") || path.starts_with(&format!("{module}/"))
@@ -97,8 +73,6 @@ fn test_attribute(tokens: &[(usize, Token)], index: usize) -> bool {
                 && punct(tokens, at(5), ')'))
 }
 
-/// The index after the item that starts at `index`: past its body's closing brace, or its
-/// semicolon when it has no body.
 fn item_end(tokens: &[(usize, Token)], index: usize) -> usize {
     let mut nest = 0_usize;
     let mut braces = 0_usize;
@@ -121,14 +95,10 @@ fn item_end(tokens: &[(usize, Token)], index: usize) -> usize {
     tokens.len()
 }
 
-/// What an operator starting at `index` spells.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Operator {
-    /// `==`, `!=` or `=>`, which the tokens settle.
     Settled,
-    /// `<=` or `>=`, which the tokens can't tell from a generic's close before `=`.
     OrEqual,
-    /// A lone `<` or `>`, which the tokens can't tell from a generic's bracket.
     Strict,
 }
 
@@ -153,7 +123,6 @@ fn operator(tokens: &[(usize, Token)], index: usize) -> Option<Operator> {
     }
 }
 
-/// The `<=` and `>=` a line of source spells, outside `<<=` and `>>=`.
 fn spelt_or_equal(line: &str) -> usize {
     let bytes = line.as_bytes();
     bytes
@@ -166,8 +135,6 @@ fn spelt_or_equal(line: &str) -> usize {
         .count()
 }
 
-/// The lone `<` and `>` a line of source spells as rustfmt writes a comparison: a space on each
-/// side, or opening a line that continues one.
 fn spelt_strict(line: &str) -> usize {
     let spaced = line
         .as_bytes()
@@ -180,7 +147,6 @@ fn spelt_strict(line: &str) -> usize {
     spaced.saturating_add(usize::from(opening))
 }
 
-/// The line of each decision outside test code in one file's text.
 pub fn decisions(text: &str) -> Vec<usize> {
     let tokens = lex(text);
     let mut lines = Vec::new();
@@ -245,8 +211,6 @@ pub fn decisions(text: &str) -> Vec<usize> {
     lines
 }
 
-/// Each module of game outside the platform, relative to the repository, with the lines of its
-/// decisions.
 pub fn scan(root: &Path) -> Result<BTreeMap<String, Vec<usize>>, String> {
     let mut files = Vec::new();
     crate::crate_rules::rust_files(&root.join(GAME), &mut files)?;
@@ -281,7 +245,6 @@ fn quoted(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-/// The baseline for `found`, keeping each module's recorded leaks from `old`.
 pub fn written(found: &BTreeMap<String, Vec<usize>>, old: &Baseline) -> String {
     let mut out = String::from(
         "# The modules of game outside its platform, with the decisions each holds, as\n\
@@ -305,8 +268,6 @@ pub fn written(found: &BTreeMap<String, Vec<usize>>, old: &Baseline) -> String {
     out
 }
 
-/// The findings for the modules `found`, the lines the change adds (`added`), the baseline and
-/// the baseline at the change's base.
 pub fn findings(
     found: &BTreeMap<String, Vec<usize>>,
     added: &BTreeSet<(&str, usize)>,
@@ -369,7 +330,6 @@ pub fn findings(
     out
 }
 
-/// The total of the baseline's decisions, for the report.
 pub fn total(baseline: &Baseline) -> usize {
     baseline
         .values()

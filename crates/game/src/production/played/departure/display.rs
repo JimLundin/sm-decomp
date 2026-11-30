@@ -1,5 +1,3 @@
-//! The direct display selections and the NMI publications of the two cinematics.
-
 use super::{explosion, zebes};
 use crate::state::video::{
     BgMode, Brightness, ColourMath, ColourWrite, Layer, Layers, Mode7Select, Mosaic, Oam,
@@ -7,7 +5,6 @@ use crate::state::video::{
 };
 use types::zebes::FlightView;
 
-/// Select the tile configuration before cinematic setup starts uploading art.
 pub(super) fn select(registers: &mut Registers, view: FlightView) {
     let flat = view == FlightView::MosaicPage;
     registers.mode = BgMode(if flat { 1 } else { 7 });
@@ -111,7 +108,6 @@ pub(super) fn flight(video: &mut Video, state: &zebes::State, out: &zebes::Outpu
         regs.colour_math = ColourMath::default();
         regs.sub_window_mask = Layers::default();
         video.batch.fixed_colour = [ColourWrite(0x20), ColourWrite(0x40), ColourWrite(0x80)];
-        // Setup writes the affine registers directly, even as the flat page is selected.
         video.committed.mode7 = regs.mode7;
     }
     publish(video, &state.colours, &state.oam);

@@ -1,5 +1,3 @@
-//! Apply the warning's drawing outputs to carried room memory.
-
 use super::{Fault, warning::Output};
 use crate::exact::ridley_warning;
 use types::Colour;
@@ -25,7 +23,6 @@ pub(super) fn publish(vram: &mut Vec<u16>, warning: Option<&Output>) -> Result<(
 const ENGLISH: std::ops::Range<usize> = 81..84;
 const HEADING: std::ops::Range<usize> = 97..100;
 
-/// The warning text's last NMI palette publication.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextColours {
     live: [[Colour; 3]; 2],
@@ -42,10 +39,6 @@ impl Default for TextColours {
 }
 
 impl TextColours {
-    /// Read the room's current warning palette and its last published values.
-    ///
-    /// # Errors
-    /// The room must provide both warning palette ranges.
     pub fn advance(&mut self, palette: &Palette, publishes: bool) -> Result<(), Fault> {
         self.live = [
             row(palette, ENGLISH).ok_or(Fault::RidleyWarning)?,
@@ -57,7 +50,6 @@ impl TextColours {
         Ok(())
     }
 
-    /// The two prepared or physically published text palette ranges.
     #[must_use]
     pub const fn values(&self) -> ([[Colour; 3]; 2], [[Colour; 3]; 2]) {
         (self.live, self.published)

@@ -1,20 +1,3 @@
-//! The lockstep cache's writing side (docs/ORACLE.md, the record cache).
-//!
-//! `corpus --cache DIR` plays each row from its frame pads and writes every frame's record
-//! to `DIR/<row>/`. `lean.bin` holds the records as a chain of memory changes
-//! (`oracle_record::lean`). `lean.txt` starts with [`LEAN_HEAD`] and holds the row's lock
-//! pins, the SHA-256 of the lsnes executable and of the server script that ran it, and one
-//! `frame offset length cut` line per frame. The index is removed first and written last,
-//! so a row that failed part way has no index and a reader refuses it. The cache is
-//! ROM-derived and stays in `$TEMP`.
-//!
-//! A run that watched instruction addresses also writes `hits.txt`: a `# watched` line
-//! naming them, then one `frame pc line dot peek` line per hit (hex pc and peek). The hits
-//! stay out of `lean.bin`, so a row recorded again with watches has the same records
-//! as without, and an earlier cache gains its hits by the file alone.
-//!
-//! `verify::cache` reads it.
-
 use crate::lock::Sha256;
 use crate::record::lean::{self, LEAN_HEAD};
 use crate::record::{Cut, FrameRecord, NmiKind};
@@ -22,24 +5,16 @@ use std::fmt::Write as _;
 use std::io::{BufWriter, Write as _};
 use std::path::{Path, PathBuf};
 
-/// What a row's cache was recorded from: the lock row's pins and the oracle that ran it.
 #[derive(Clone, Debug)]
 pub struct Pins {
-    /// SHA-256 of the native seed's state file.
     pub seed_record: Option<Sha256>,
-    /// SHA-256 of the native seed's WRAM edits.
     pub seed_words: Option<Sha256>,
-    /// SHA-256 of the row's frame pad file.
     pub pads: Sha256,
-    /// SHA-256 of the lsnes executable that ran the row.
     pub lsnes: Sha256,
-    /// SHA-256 of the server script it ran.
     pub server: Sha256,
 }
 
 impl Pins {
-    /// `row`'s pins, run by the lsnes executable whose SHA-256 is `lsnes` and this build's
-    /// server.
     #[must_use]
     pub fn of(row: &crate::lock::Row, lsnes: Sha256) -> Self {
         Self {
@@ -52,7 +27,6 @@ impl Pins {
     }
 }
 
-/// The letter the index names a record's cut by.
 const fn cut_letter(record: &FrameRecord) -> char {
     match record.cut {
         Cut::NmiReturn(nmi) => match nmi.kind {
@@ -64,26 +38,18 @@ const fn cut_letter(record: &FrameRecord) -> char {
     }
 }
 
-/// One row's cache, being written.
 pub struct Writer {
     directory: PathBuf,
     records: BufWriter<std::fs::File>,
-    /// The memories of the last record written, which the next one's changes apply to.
     memories: lean::Memories,
     scratch: Vec<u8>,
     offset: u64,
     index: String,
     frames: u64,
-    /// The watched addresses and the hits so far, when the run watches any.
     hits: Option<String>,
 }
 
 impl Writer {
-    /// Start row `id`'s cache under `root`, removing any earlier index first.
-    ///
-    /// # Errors
-    ///
-    /// The file system's error.
     pub fn create(root: &Path, id: &str) -> std::io::Result<Self> {
         let directory = root.join(id);
         std::fs::create_dir_all(&directory)?;
@@ -104,7 +70,6 @@ impl Writer {
         })
     }
 
-    /// Keep the hits on `addresses` in `hits.txt` (none watched: no file).
     #[must_use]
     pub fn watching(mut self, addresses: &[u32]) -> Self {
         self.hits = (!addresses.is_empty()).then(|| {
@@ -114,11 +79,6 @@ impl Writer {
         self
     }
 
-    /// Append the row's next frame.
-    ///
-    /// # Errors
-    ///
-    /// The file system's error.
     pub fn push(&mut self, record: &FrameRecord) -> std::io::Result<()> {
         self.scratch.clear();
         if let Some(hits) = self.hits.as_mut() {
@@ -151,11 +111,6 @@ impl Writer {
         Ok(())
     }
 
-    /// Finish the row: flush the records and write the index with `pins`.
-    ///
-    /// # Errors
-    ///
-    /// The file system's error.
     pub fn finish(mut self, id: &str, pins: &Pins) -> std::io::Result<u64> {
         self.records.flush()?;
         let shown = |pin: Option<Sha256>| pin.map_or_else(|| "-".to_owned(), |pin| pin.to_string());

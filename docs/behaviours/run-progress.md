@@ -1,5 +1,7 @@
 # What the game remembers of a run: behaviour spec
 
+Mechanisms: none
+
 What the game keeps of a run besides where Samus is: what she has (the items and beams that are
 hers and those switched on, her tanks' capacities), what has happened in the world (the events,
 the bosses defeated in each area, the places she has taken items from, the doors that stay open,
@@ -435,3 +437,46 @@ percentage (`ItemPercentage`).
    waking happen, a zebetite break, a map station download, a room give its map on arrival, a door
    take her into another area, or does she save at a station. Rows from the 100% route's chain
    (the statues, Tourian, the stations) would promote the constructed vectors.
+
+## Source references
+
+- [src/inventory.rs](../../crates/clean/run_progress/src/inventory.rs)
+  - `TakingBeams` (`Inventory::beams`, `Inventory::take`)
+  - `TakingItems` (`Inventory::items`, `Inventory::take`)
+  - `Tanks` (`Inventory::take_tank`)
+- [src/percentage.rs](../../crates/clean/run_progress/src/percentage.rs)
+  - `ItemPercentage` (`Inventory::item_percentage`, module)
+- [src/places.rs](../../crates/clean/run_progress/src/places.rs)
+  - `DoorsStayOpen` (`Remembered`)
+  - `EmptiedLocations` (`Remembered`)
+  - `MapOnArrival` (`MapStatus::OnArrival`)
+  - `MapsByArea` (`MapStatus::is_known`)
+- [src/progress.rs](../../crates/clean/run_progress/src/progress.rs)
+  - `BossesDefeated` (`Progress::defeated`)
+  - `DoorsStayOpen` (`Progress::opened`)
+  - `EmptiedLocations` (`Progress::emptied`)
+  - `EventsHappen` (`Progress::events`)
+  - `ItemsPlacedCount` (`Progress::items_placed`)
+  - `MapOnArrival` (`Progress::maps`)
+  - `MapsByArea` (`Progress::maps`)
+  - `StationsSavedAt` (`Progress::stations`)
+  - `ZebetitesCounted` (`Progress::zebetites`)
+- [src/report.rs](../../crates/clean/run_progress/src/report.rs)
+  - `BossesDefeated` (`Report::Defeated`)
+  - `DoorsStayOpen` (`Report::DoorOpened`)
+  - `EmptiedLocations` (`Report::Taken`)
+  - `EventsHappen` (`Report::Happened`)
+  - `ItemsPlacedCount` (`Report::ItemsPlaced`)
+  - `MapOnArrival` (`Progress::apply`, `Progress::record`, `Report::LeftArea`,
+    `Report::MapOnArrival`)
+  - `MapsByArea` (`Report::MapStation`)
+  - `StationsSavedAt` (`Report::Saved`)
+  - `TakingBeams` (`Progress::apply`, `Report::Taken`)
+  - `TakingItems` (`Report::Taken`)
+  - `Tanks` (`Report::Taken`)
+  - `ZebetitesCounted` (`Report::ZebetiteDestroyed`)
+- [src/room_states.rs](../../crates/clean/run_progress/src/room_states.rs)
+  - `RoomStates` (`Condition`, module, `RoomStates`, `RoomStates<'_>::choose`)
+- [src/rules.rs](../../crates/clean/run_progress/src/rules.rs)
+  - `ItemPercentage` (`Rules::divisors`, `Rules::reference`)
+  - `TakingBeams` (`Rules::reference`, `Rules::switches_off`)

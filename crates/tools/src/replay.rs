@@ -1,5 +1,3 @@
-//! CLI selection and reporting over the shared verifier; no production advancement loop.
-
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -153,7 +151,6 @@ pub fn run(args: &[String]) -> Result<String, String> {
     if matches!(command, Operation::Check | Operation::Merge) && baseline.is_none() {
         return Err("check requires --baseline".to_owned());
     }
-    // Only a merge reads receipts, and it rejoins every shard of its selection.
     if (command == Operation::Merge) == options.receipts.is_empty()
         || (command == Operation::Merge && options.shard.is_some())
     {
@@ -214,13 +211,10 @@ pub fn run(args: &[String]) -> Result<String, String> {
     Ok(output)
 }
 
-/// Shards deal the selection round-robin, so every shard holds cases from the whole index.
 fn in_shard(ordinal: usize, shard: Option<(usize, usize)>) -> bool {
     shard.is_none_or(|(shard, count)| ordinal.checked_rem(count) == Some(shard))
 }
 
-/// Rejoin shard receipts in selection order, so the merged receipt reads as one unsharded check.
-/// Missing, duplicate or foreign cases are left for the baseline check to reject.
 fn merge(selected: &[&Case], paths: &[PathBuf]) -> Result<Vec<CaseResult>, String> {
     #[derive(serde::Deserialize)]
     struct ShardReceipt {
@@ -329,8 +323,6 @@ fn receipt(results: &[CaseResult]) -> Result<String, String> {
     .map_err(|_| "receipt encoding failed".to_owned())
 }
 
-/// Play a lock row alone from its seed and report the cuts held. The line carries only the
-/// row, cut numbers and the stop's field or dependency name, never an observed value.
 fn played(args: &[String]) -> Result<String, String> {
     let [row, start, end, rest @ ..] = args else {
         return Err(USAGE.to_owned());

@@ -1,6 +1,3 @@
-//! Room loading's wiring of the shaft entry model (`world_shaft_entry`): the room's view, the
-//! four closing cells and their placement, carried through the passage.
-
 use crate::state::video::{BgMode, Mode7, Mode7Select};
 use data::assets::world::{DoorRule, RoomSetup};
 use data::level::{Block, BlockKind};
@@ -14,8 +11,6 @@ use types::{Flip, Look, Pair, Picture};
 use world_shaft_entry::door::{self, FirstBlockScriptTurn, RoomGrid, ShaftVersion};
 use world_shaft_entry::view::ViewStep;
 
-/// The view before any room setup. No reader tells it apart from another view until the
-/// first setup or room build.
 const BEFORE_SETUP: RoomView = RoomView {
     mode: ScreenMode::Tiled,
     affine: AffineView::Disabled,
@@ -34,53 +29,29 @@ const BEFORE_SETUP: RoomView = RoomView {
     },
 };
 
-/// Which haze program the room placed. Its later intensity belongs to world haze.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Haze {
-    /// The room has not placed a haze program.
     #[default]
     Absent,
-    /// The ordinary Ceres haze program.
     Ordinary,
-    /// The red escape haze program.
     Red,
 }
 
-/// What the incoming doorway and the selected room version install.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Setup {
-    /// The incoming doorway's display rule.
     pub door: DoorRule,
-    /// The selected version's setup.
     pub room: RoomSetup,
-    /// Ceres Ridley is defeated when the setup selects its haze.
     pub ridley_beaten: bool,
 }
 
-/// Residual (#995): the shaft rotation's track position, direction and wait.
-///
-/// The rotation writes it back as it turns, and the model's seed sets it at the entry setup. A
-/// boss-ceres-ridley delta is to own it.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Rotation {
-    /// Signed distance from the centred sample.
     pub sample: i16,
-    /// The next sample is toward counterclockwise rotation.
     pub reverse: bool,
-    /// Turns held before sampling.
     pub hold: u16,
 }
 
 impl Rotation {
-    /// Residual (#995): the rotation's track position, direction and wait from the model's
-    /// seed.
-    ///
-    /// Game's bridge: the centred sample is signed distance 0 from the track's centre,
-    /// clockwise is the track's forward direction (`reverse` clear) and counterclockwise its
-    /// backward one, and the hold passes through.
-    ///
-    /// # Errors
-    /// A seed off the centre, which the bridge doesn't place on the track.
     const fn seeded(seed: RotationSeed) -> Result<Self, super::room_loading::LoadFault> {
         match seed.sample {
             RotationSample::Centre => Ok(Self {
@@ -93,16 +64,11 @@ impl Rotation {
     }
 }
 
-/// The room's view: the model's, with the display's HUD mode and affine settings beside it.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct View {
-    /// The display's usual HUD mode, which the model leaves as it was.
     pub hud: BgMode,
-    /// The display's affine outside and mirror settings, which the model leaves as they were.
     pub select: Mode7Select,
-    /// The model's view.
     pub room: types::shaft_entry::RoomView,
-    /// The rotation's own position, seeded by the model.
     pub rotation: Rotation,
 }
 
@@ -118,13 +84,11 @@ impl Default for View {
 }
 
 impl View {
-    /// Whether the display draws the room through its affine transform.
     #[must_use]
     pub fn affine(&self) -> bool {
         self.room.affine == AffineView::Enabled
     }
 
-    /// The room mode request, as BGMODE holds it.
     #[must_use]
     pub const fn mode(&self) -> BgMode {
         match self.room.mode {
@@ -133,7 +97,6 @@ impl View {
         }
     }
 
-    /// The transform the room requests, with the display's settings.
     #[must_use]
     pub fn transform(&self) -> Mode7 {
         let ShaftView { pivot, matrix } = self.room.transform;
@@ -144,26 +107,18 @@ impl View {
         }
     }
 
-    /// Take a room loading step.
     pub const fn step(&mut self, step: ViewStep) {
         self.room = step.apply(self.room);
     }
 }
 
-/// The built level and entry effects, carried through the passage.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    /// Width of the built level in cells.
     pub width: u16,
-    /// Layer one, row major, including each tile, flip, collision kind and mark.
     pub cells: Vec<Block>,
-    /// The pending closing placement.
     pub placement: types::shaft_entry::DoorPlacement,
-    /// The room's placed haze program.
     pub haze: Haze,
-    /// The affine registers published to the display; before entry they can retain an older transform.
     pub displayed: Mode7,
-    /// The room's display request and rotation seed.
     pub view: View,
 }
 
@@ -180,7 +135,6 @@ impl Default for State {
     }
 }
 
-/// The cell of a level block.
 fn room_cell(block: Block) -> Option<RoomCell> {
     let kind = match block.kind {
         BlockKind::Air(_) => CellKind::Air,
@@ -216,7 +170,6 @@ fn room_cell(block: Block) -> Option<RoomCell> {
     })
 }
 
-/// The level block of a cell.
 fn block(cell: RoomCell) -> Option<Block> {
     let nybble = match cell.kind {
         CellKind::Air => BlockKind::Air(data::level::Bts(0)).nybble(),
@@ -235,7 +188,6 @@ fn block(cell: RoomCell) -> Option<Block> {
 }
 
 impl State {
-    /// The place of a cell in the level, if it is in it.
     fn index(&self, at: types::Cell) -> Option<usize> {
         (at.x < self.width).then_some(())?;
         let index = usize::from(at.y)
@@ -244,17 +196,10 @@ impl State {
         (index < self.cells.len()).then_some(index)
     }
 
-    /// The block scripts take a turn: the closing placement retires on its first.
     pub const fn run_blocks(&mut self) {
         self.placement = door::block_script_turn(self.placement);
     }
 
-    /// The passage fetches the contents: the doorway's view setup and the version's room
-    /// setup. Returns the cells the setup closed.
-    ///
-    /// # Errors
-    /// The four closing cells must lie within the destination level; a misplaced anchor leaves
-    /// the state intact.
     pub fn fetch(
         &mut self,
         setup: Setup,
@@ -293,8 +238,6 @@ impl State {
                 setup.room,
                 RoomSetup::CeresHaze | RoomSetup::CeresRidleyHaze
             );
-        // Residual (#995): the haze the other Ceres rooms place, and its colour by Ridley's
-        // defeat, are world haze's.
         self.haze = match (haze_placed, setup.ridley_beaten) {
             (false, _) => Haze::Absent,
             (true, true) => Haze::Red,

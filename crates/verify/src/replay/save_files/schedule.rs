@@ -1,5 +1,3 @@
-//! Ordered cartridge requests and their coordinates in the recorded movie.
-
 use crate::cache::Cache;
 use crate::lock::{RowId, Start};
 use crate::replay::cache_failure;
@@ -71,7 +69,6 @@ struct Step {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(transparent)]
-/// The ordered cartridge requests and source cuts for a battery witness.
 pub struct SaveSchedule(Vec<Step>);
 
 #[derive(Clone, Copy, Deserialize)]

@@ -1,6 +1,3 @@
-//! SHA-256, for the vectors' image digests.
-
-/// The round constants.
 const ROUND: [u32; 64] = [
     0x428a_2f98,
     0x7137_4491,
@@ -68,7 +65,6 @@ const ROUND: [u32; 64] = [
     0xc671_78f2,
 ];
 
-/// The initial hash.
 const INITIAL: [u32; 8] = [
     0x6a09_e667,
     0xbb67_ae85,
@@ -83,7 +79,6 @@ const INITIAL: [u32; 8] = [
 const BLOCK: usize = 64;
 const LENGTH_AT: usize = 56;
 
-/// The schedule of one message block.
 fn schedule(block: &[u8]) -> [u32; 64] {
     let mut w = [0; 64];
     for (slot, bytes) in w.iter_mut().zip(block.chunks(4)) {
@@ -102,7 +97,6 @@ fn schedule(block: &[u8]) -> [u32; 64] {
     w
 }
 
-/// Add the next message block to the digest.
 fn compress(hash: &mut [u32; 8], block: &[u8]) {
     let mut working = *hash;
     for (round, scheduled) in ROUND.iter().zip(schedule(block)) {
@@ -133,7 +127,6 @@ fn compress(hash: &mut [u32; 8], block: &[u8]) {
     }
 }
 
-/// The SHA-256 digest of `data`, in lower-case hex.
 pub fn hex_digest(data: &[u8]) -> String {
     let bits = u64::try_from(data.len()).unwrap().wrapping_mul(8);
     let mut message = data.to_vec();

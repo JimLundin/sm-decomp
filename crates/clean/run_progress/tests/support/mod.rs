@@ -1,8 +1,3 @@
-//! The shape of the vector file, declared once: each table of the file is a type here that the
-//! reader (`toml`, with `serde`) fills, and each turns into the model's own values. Every table
-//! refuses a key it doesn't know, and every name a member it doesn't know, so anything in the
-//! file this test doesn't know stops it.
-
 use std::collections::BTreeMap;
 use std::num::{NonZeroU16, Wrapping};
 
@@ -14,21 +9,17 @@ use run_progress::{
 use serde::{Deserialize, Deserializer};
 use types::{Area, Beam, BossKind, DoorId, Entrance, Event, Item, LocationId, Set, StationId};
 
-/// The vector file: its `[[vector]]`s.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VectorFile {
     pub vector: Vec<Vector>,
 }
 
-/// One `[[vector]]`: a frame of reports (`reports`, `after`) or questions (`asks`, `answers`),
-/// both from the progress `before`, in a frame whose area is `area`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Vector {
     pub id: String,
     pub source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     pub area: Named<Area>,
@@ -41,14 +32,11 @@ pub struct Vector {
     answers: Option<Answers>,
 }
 
-/// What a vector checks, in the model's values.
 pub enum Check<'a> {
-    /// The reports of a frame, and the progress at its end.
     Frame {
         reports: Vec<Report>,
         after: Box<Progress>,
     },
-    /// The questions other domains ask, and their answers.
     Asks {
         asks: &'a Asks,
         answers: &'a Answers,
@@ -56,7 +44,6 @@ pub enum Check<'a> {
 }
 
 impl Vector {
-    /// What the vector checks: a frame or questions, never both or a part of one.
     pub fn check(&self) -> Check<'_> {
         let Named(area) = self.area;
         match (&self.reports, &self.after, &self.asks, &self.answers) {
@@ -72,7 +59,6 @@ impl Vector {
         }
     }
 
-    /// The rules the vector runs under: the game's, but for the tables its `rules` gives.
     pub fn rules(&self) -> Rules {
         let reference = Rules::reference();
         let RulesRow {
@@ -94,17 +80,13 @@ impl Vector {
     }
 }
 
-/// A vector's `rules`: the tables it gives, each left out at the game's.
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct RulesRow {
-    /// For each beam she takes, the beams it switches off; the table given is the whole table,
-    /// so a beam it doesn't name switches none off.
     switches_off: Option<BTreeMap<Named<Beam>, Vec<Named<Beam>>>>,
     divisors: Option<Divisors>,
 }
 
-/// The divisors of the item percentage; all five are given, each a whole number from 1.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Divisors {
@@ -116,7 +98,6 @@ struct Divisors {
 }
 
 impl Divisors {
-    /// The divisors as the model's table.
     fn table(&self) -> EnumMap<Supply, NonZeroU16> {
         EnumMap::from_fn(|supply| match supply {
             Supply::Energy => self.energy,
@@ -128,15 +109,9 @@ impl Divisors {
     }
 }
 
-/// A member of the model's enum `T`, read from the name the file gives it.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Named<T>(pub T);
 
-/// Reads `Named<$model>` by `$names`, a copy of the model's enum `$model` giving each member
-/// the name the file writes (a member's attributes rename it, or keep the file from naming it).
-/// The copy is matched against the model's enum both ways, so the compiler checks that it holds
-/// every member of the model's and no other: a member the copy lacks fails to build. A name the
-/// copy doesn't hold fails the read.
 macro_rules! named_by {
     ($model:ident, $names:ident { $($(#[$attr:meta])* $member:ident),* $(,)? }) => {
         #[derive(Deserialize)]
@@ -242,7 +217,6 @@ named_by!(
     }
 );
 
-// The tanks, by the supply each raises.
 named_by!(
     Supply,
     TankNames {
@@ -269,7 +243,6 @@ named_by!(
     }
 );
 
-// The maps the file names; it never names `Unmapped`, which an area it doesn't name is.
 named_by!(
     MapStatus,
     MapNames {
@@ -280,13 +253,10 @@ named_by!(
     }
 );
 
-/// The set of the members `names` names.
 fn set<K: Enum + Copy>(names: &[Named<K>]) -> Set<K> {
     names.iter().map(|&Named(member)| (member, true)).collect()
 }
 
-/// A value for each member (an area, a beam): `value` of the row the file gives it, and the
-/// default (none, nothing) for any other.
 fn per_member<K: Enum + Copy, T, V: Default>(
     rows: &BTreeMap<Named<K>, T>,
     value: impl Fn(&T) -> V,
@@ -296,11 +266,8 @@ fn per_member<K: Enum + Copy, T, V: Default>(
         .collect()
 }
 
-/// The energy, and its capacity, the file's header gives a field left out: 99.
 const HEADER_ENERGY: u16 = 99;
 
-/// A progress (`before`, `after`): every key left out at the start-of-game value the file's
-/// header lists, never at the model's own start, so the vectors check the model's new file.
 #[derive(Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct State {
@@ -325,10 +292,6 @@ pub struct State {
     items_placed: u16,
 }
 
-/// The header's list: `items = [], equipped = [], beams = [], beams_equipped = [], capacity =
-/// { energy = 99, .. 0 }, energy = 99, reserve_energy = 0, missiles = 0, super_missiles = 0,
-/// power_bombs = 0, reserve_mode = "None", events = [], zebetites = 0, defeated = {}, emptied =
-/// [], opened = [], maps = {}, stations = {}, items_placed = 0`.
 impl Default for State {
     fn default() -> Self {
         Self {
@@ -355,7 +318,6 @@ impl Default for State {
     }
 }
 
-/// A progress's `capacity`: each left out at the header's value.
 #[derive(Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Capacity {
@@ -366,8 +328,6 @@ struct Capacity {
     power_bombs: u16,
 }
 
-/// The header's capacities: `{ energy = 99, reserve = 0, missiles = 0, super_missiles = 0,
-/// power_bombs = 0 }`.
 impl Default for Capacity {
     fn default() -> Self {
         Self {
@@ -381,7 +341,6 @@ impl Default for Capacity {
 }
 
 impl State {
-    /// The progress this state gives.
     pub fn progress(&self) -> Progress {
         let capacity = &self.capacity;
         let capacity = Supplies(EnumMap::from_fn(|supply| {
@@ -427,8 +386,6 @@ impl State {
     }
 }
 
-/// A report, by its `report` key. One that concerns an area may name it in `area`; left out, it
-/// is the frame's.
 #[derive(Deserialize)]
 #[serde(tag = "report", deny_unknown_fields)]
 enum ReportRow {
@@ -466,7 +423,6 @@ enum ReportRow {
     },
 }
 
-/// What a `Taken` report names: an item, a beam or a tank.
 #[derive(Deserialize, Clone, Copy)]
 #[serde(untagged)]
 enum Taken {
@@ -475,7 +431,6 @@ enum Taken {
     Tank(Named<Supply>),
 }
 
-/// What she takes; a tank, and only a tank, carries an amount.
 fn pickup(taken: Taken, amount: Option<u16>) -> Pickup {
     match (taken, amount) {
         (Taken::Item(Named(item)), None) => Pickup::Item(item),
@@ -491,7 +446,6 @@ fn pickup(taken: Taken, amount: Option<u16>) -> Pickup {
 }
 
 impl ReportRow {
-    /// The report, made in a frame whose area is `frame_area`.
     fn report(&self, frame_area: Area) -> Report {
         let area = |named: Option<Named<Area>>| named.map_or(frame_area, |Named(area)| area);
         match *self {
@@ -530,7 +484,6 @@ impl ReportRow {
     }
 }
 
-/// A room's state, by its `when` key: a condition, or `Always`, the default state.
 #[derive(Deserialize)]
 #[serde(tag = "when", deny_unknown_fields)]
 enum When {
@@ -544,7 +497,6 @@ enum When {
 }
 
 impl When {
-    /// The condition, or nothing for `Always`.
     fn condition(&self) -> Option<Condition> {
         Some(match self {
             Self::Always {} => return None,
@@ -560,7 +512,6 @@ impl When {
     }
 }
 
-/// The questions of a vector.
 #[derive(Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct Asks {
@@ -574,8 +525,6 @@ pub struct Asks {
 }
 
 impl Asks {
-    /// The room's conditional versions, in its order, if a room is asked about. The file ends a
-    /// room's states with `Always`, its default, which `RoomStates` holds by its type.
     pub fn room_states(&self) -> Option<Vec<Condition>> {
         let states = self.room_states.as_ref()?;
         let (last, conditional) = states.split_last().expect("a room has states");
@@ -587,20 +536,17 @@ impl Asks {
         Some(conditional.iter().map(condition).collect())
     }
 
-    /// The locations asked about, by id, if any are.
     pub fn emptied(&self) -> Option<Vec<LocationId>> {
         let asked = self.emptied.as_ref()?;
         Some(asked.iter().map(|&id| LocationId(id)).collect())
     }
 
-    /// The doors asked about, by id, if any are.
     pub fn opened(&self) -> Option<Vec<DoorId>> {
         let asked = self.opened.as_ref()?;
         Some(asked.iter().map(|&id| DoorId(id)).collect())
     }
 }
 
-/// The answers to a vector's questions, compared whole: the file's, and the model's.
 #[derive(Deserialize, Debug, Default, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Answers {

@@ -42,9 +42,6 @@ fn the_committed_lock_pins_the_server_this_build_runs() {
     assert_eq!(lock.header.oracle.server, server_sha256());
 }
 
-/// An RTI past the boundary sent the record before: its frame's hits
-/// follow it. An RTI before the boundary cut this record: the hits after
-/// it belong to the next. A resumed run drops what ran before its first RTI.
 #[test]
 fn the_trace_splits_its_hits_at_each_cut() {
     let directory = std::env::temp_dir().join(format!("trace-test-{}", std::process::id()));

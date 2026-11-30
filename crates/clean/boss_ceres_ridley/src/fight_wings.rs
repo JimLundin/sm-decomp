@@ -1,5 +1,3 @@
-//! The ordinary fight's saved wing clock, independent of the getaway flyby.
-
 use core::num;
 
 use serde::{Deserialize, Serialize};
@@ -17,13 +15,11 @@ const CAPPED_PACE: u8 = 48;
 const PACES: [u8; 7] = [12, 14, 16, 18, 28, 32, 40];
 const HALF_PACE_DIVISOR: u8 = 2;
 
-/// Spec: `WingsBeat`. Beat units left, from 0 through 32.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "u8", into = "u8")]
 pub struct WingCount(u8);
 
 impl WingCount {
-    /// Restore a value in its allowed range.
     #[must_use]
     pub const fn new(value: u8) -> Option<Self> {
         if value <= RENEWED_COUNT {
@@ -33,7 +29,6 @@ impl WingCount {
         }
     }
 
-    /// The value as a number.
     #[must_use]
     pub const fn get(self) -> u8 {
         self.0
@@ -54,24 +49,19 @@ impl From<WingCount> for u8 {
     }
 }
 
-/// Spec: `WingsBeat`. Carry the current look and remaining count between ordinary fight runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FightWings {
-    /// The current wing look.
     pub beat: WingBeat,
-    /// Beat units left before the next look.
     pub remaining: WingCount,
 }
 
 impl FightWings {
-    /// Placement starts on beat five, with no beat units remaining.
     pub const PLACED: Self = Self {
         beat: PLACED_BEAT,
         remaining: WingCount(0),
     };
 
-    /// First take-off seeds the count without changing the beat.
     #[must_use]
     pub const fn starting_takeoff(self) -> Self {
         Self {
@@ -80,8 +70,6 @@ impl FightWings {
         }
     }
 
-    /// One ordinary animation opportunity, at the speed after bounds and before the figure steps.
-    /// Subtracting to exactly zero holds the beat. Only a deficit advances it.
     #[must_use]
     pub fn ran(self, speed: Pair<num::Wrapping<i16>>) -> Self {
         if let Some(left) = self.remaining.get().checked_sub(Self::pace(speed)) {
@@ -96,8 +84,6 @@ impl FightWings {
         }
     }
 
-    /// Pace in beat units per run. The bands repeat and cap; downward or level motion
-    /// halves the pace. The two simultaneous extreme negative speeds count as rest.
     #[must_use]
     pub fn pace(speed: Pair<num::Wrapping<i16>>) -> u8 {
         let (x, y) = (speed.x.0, speed.y.0);

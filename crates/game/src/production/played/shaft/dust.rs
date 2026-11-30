@@ -1,5 +1,3 @@
-//! Connect the shaft's ordinary movement and view to Appearance and its OAM consumer.
-
 use data::assets::samus::WallJumpDustArt;
 use enum_map::{Enum, enum_map};
 use samus_appearance::{DustClip, DustLook, Figure, HerMoves, MissingHalfHeight};

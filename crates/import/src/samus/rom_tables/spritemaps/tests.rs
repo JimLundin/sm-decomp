@@ -5,7 +5,6 @@ use crate::samus::rom_tables::records::spritemap::Half;
 use data::pose::PoseId;
 use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap, SpritemapEntry};
 
-/// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
 fn rom() -> Option<Rom> {
     let path = std::env::var_os("SM_ROM").map_or_else(
         || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
@@ -41,7 +40,6 @@ fn the_spritemaps_decode_as_the_bank_logs_say() {
         return;
     };
     let maps = load(cartridge.lorom()).unwrap();
-    // Pose 1, facing right: top half from index $19A, bottom half from $4AA.
     let top = maps.index(Half::Top, PoseId(1), AnimationFrame(0)).unwrap();
     let bottom = maps
         .index(Half::Bottom, PoseId(1), AnimationFrame(0))
@@ -50,7 +48,6 @@ fn the_spritemaps_decode_as_the_bank_logs_say() {
         (top, bottom),
         (SpritemapIndex(0x19A), SpritemapIndex(0x4AA))
     );
-    // $92:A072, four sprites; its first is large at (-7, -8), tile 0, palette 4, priority 2.
     let map = maps.spritemap(top).unwrap();
     assert_eq!(map.entries.len(), 4);
     assert_eq!(
@@ -63,7 +60,6 @@ fn the_spritemaps_decode_as_the_bank_logs_say() {
         })
     );
     assert_eq!(maps.spritemap(bottom).map(|map| map.entries.len()), Some(3));
-    // No Samus spritemap has more than 26 sprites.
     assert!(
         (0..u16::try_from(SPRITEMAP_COUNT).unwrap())
             .filter_map(|index| maps.spritemap(SpritemapIndex(index)))

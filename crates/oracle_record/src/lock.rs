@@ -1,8 +1,3 @@
-//! Reader for the format-2 oracle lock (docs/ORACLE.md, the lock).
-//!
-//! Capture and replay share this reader. It is strict: an unknown key, a duplicate key
-//! or a duplicate row is an error.
-
 mod text;
 
 use core::fmt;
@@ -10,10 +5,8 @@ use core::fmt;
 use sha2::Digest as _;
 use text::{Line, Value};
 
-/// The record format this reader reads.
 pub const FORMAT: u64 = 2;
 
-/// A row's id, as the scenario files name it.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RowId(pub String);
 
@@ -23,15 +16,12 @@ impl fmt::Display for RowId {
     }
 }
 
-/// A video frame of a row, counted from its first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Frame(pub u64);
 
-/// A number of video frames.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FrameCount(pub u64);
 
-/// A SHA-256, written as 64 lowercase hex digits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Sha256(pub [u8; 32]);
 
@@ -44,7 +34,6 @@ const fn hex_digit(byte: u8) -> Option<u8> {
 }
 
 impl Sha256 {
-    /// The SHA-256 of `bytes`.
     #[must_use]
     pub fn of(bytes: &[u8]) -> Self {
         Self(sha2::Sha256::digest(bytes).into())
@@ -80,18 +69,10 @@ impl fmt::Display for Sha256 {
     }
 }
 
-/// Where a row starts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Start {
-    /// The console's power-on state.
     PowerOn,
-    /// A native seed by its capture's name and index (`CAPTURE:INDEX`).
-    Seed {
-        /// The capture's name.
-        capture: String,
-        /// The seed's index in its capture.
-        index: u32,
-    },
+    Seed { capture: String, index: u32 },
 }
 
 impl fmt::Display for Start {
@@ -122,92 +103,57 @@ impl TryFrom<&str> for Start {
     }
 }
 
-/// The oracle that plays the lock's rows (D22).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Oracle {
-    /// The emulator, for example `lsnes-bsnes`.
     pub emulator: String,
-    /// The emulator's pinned version.
     pub version: String,
-    /// SHA-256 of the oracle's server script.
     pub server: Sha256,
-    /// The named fixes applied to the emulator's sources.
     pub fixes: Vec<String>,
 }
 
-/// An encrypted ci-data bundle the lock pins.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Bundle {
-    /// The bundle's file name in ci-data.
     pub name: String,
-    /// SHA-256 of the bundle's ciphertext.
     pub sha256: Sha256,
 }
 
-/// The file's header.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Header {
-    /// The oracle that plays the rows.
     pub oracle: Oracle,
-    /// The ci-data bundles holding the seeds and pads.
     pub bundles: Vec<Bundle>,
 }
 
-/// One `[[row]]` entry.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Row {
-    /// The row's id.
     pub id: RowId,
-    /// Where the row starts.
     pub start: Start,
-    /// SHA-256 of the native seed's state file.
     pub seed_record: Option<Sha256>,
-    /// SHA-256 of a derived seed's WRAM edits.
     pub seed_words: Option<Sha256>,
-    /// SHA-256 of the per-frame pad file.
     pub pads: Sha256,
-    /// The row's video frames.
     pub frames: FrameCount,
 }
 
-/// A parsed format-2 lock.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Lock {
-    /// The key the entries share.
     pub header: Header,
-    /// The entries, in file order.
     pub rows: Vec<Row>,
 }
 
-/// What is wrong with a lock.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ErrorKind {
-    /// Text outside the lock's TOML subset.
     Syntax(&'static str),
-    /// A format other than [`FORMAT`].
     Format(u64),
-    /// A key the format doesn't have.
     UnknownKey(String),
-    /// A key given twice in one section or table.
     DuplicateKey(String),
-    /// A required key not given.
     MissingKey(&'static str),
-    /// A value of the wrong type.
     WrongType {
-        /// The key.
         key: String,
-        /// The type the format gives the key.
         expected: &'static str,
-        /// The type written.
         found: &'static str,
     },
-    /// A section head other than `[[row]]`.
     UnknownSection(String),
-    /// Not 64 lowercase hex digits.
     BadSha256(String),
-    /// A start that is neither `power-on` nor `CAPTURE:INDEX`.
     BadStart(String),
-    /// A row entered twice.
     DuplicateRow(RowId),
 }
 
@@ -232,13 +178,9 @@ impl fmt::Display for ErrorKind {
     }
 }
 
-/// A lock error and the line it was found on (1-based; the section head's line for a
-/// key missing from it).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LockError {
-    /// The line, 1-based.
     pub line: usize,
-    /// What is wrong.
     pub kind: ErrorKind,
 }
 
@@ -250,7 +192,6 @@ impl fmt::Display for LockError {
 
 impl std::error::Error for LockError {}
 
-/// One section's pairs, taken out by key; whatever is left is unknown.
 struct Section {
     line: usize,
     pairs: Vec<(usize, String, Value)>,
@@ -288,7 +229,6 @@ impl Section {
         Some((line, value))
     }
 
-    /// The value at `key`, converted; `None` if the key is absent.
     fn optional<T>(
         &mut self,
         key: &str,
@@ -308,7 +248,6 @@ impl Section {
             .ok_or_else(|| self.error(ErrorKind::MissingKey(key)))
     }
 
-    /// Errors on the first pair no one took.
     fn finish(self) -> Result<(), LockError> {
         match self.pairs.into_iter().next() {
             Some((line, key, _)) => Err(LockError {
@@ -375,7 +314,6 @@ fn sha256(key: &str, value: Value) -> Result<Sha256, ErrorKind> {
     Sha256::try_from(string(key, value)?.as_str())
 }
 
-/// An inline table read as a [`Section`], so its keys are checked as strictly.
 fn inline_section(line: usize, key: &str, value: Value) -> Result<Section, LockError> {
     let mut section = Section::new(line);
     let pairs = table(key, value).map_err(|kind| LockError { line, kind })?;
@@ -436,11 +374,6 @@ fn row(mut section: Section) -> Result<Row, LockError> {
 }
 
 impl Lock {
-    /// Parses format-2 lock text.
-    ///
-    /// # Errors
-    ///
-    /// The first thing in the text the format doesn't allow, with its line.
     pub fn parse(text: &str) -> Result<Self, LockError> {
         let mut head = Section::new(0);
         let mut rows: Vec<Section> = Vec::new();
@@ -482,7 +415,6 @@ impl Lock {
         })
     }
 
-    /// Row `id`'s entry.
     #[must_use]
     pub fn row(&self, id: &RowId) -> Option<&Row> {
         self.rows.iter().find(|row| row.id == *id)

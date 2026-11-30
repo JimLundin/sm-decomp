@@ -5,8 +5,6 @@ use data::assets::samus::palettes::SamusPalettes;
 use samus_movement::Hit;
 use types::{Action, PushFrames, Side};
 
-/// A hit on her frame throws her back and pulses her hurt colours, and she plays on through
-/// the push's next frame: every pose the push takes her into has its body and its clip.
 #[test]
 fn a_hit_throws_her_back_in_her_hurt_colours() {
     let palettes = SamusPalettes {

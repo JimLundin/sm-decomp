@@ -1,7 +1,6 @@
 use game::state::video::Registers;
 use oracle_record::PpuRegisters;
 
-/// Reconstruct committed video registers from the native seed.
 pub fn registers(ppu: &PpuRegisters) -> Registers {
     use game::state::video::{
         BgMode, Brightness, ColourMath, ColourMathLayers, ColourMathSelect, DisplaySettings,

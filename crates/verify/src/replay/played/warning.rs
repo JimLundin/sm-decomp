@@ -1,5 +1,3 @@
-//! Compare an already admitted Ceres warning with the independent room records.
-
 use super::{Frame, played};
 use crate::replay::compare::Observation;
 use crate::replay::ridley_warning_native as native;
@@ -354,7 +352,6 @@ fn read_live_colours(
     )
 }
 
-/// Expected physical addresses are decoded independently of produced writes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Footprint {
     sprites: Vec<Range<usize>>,

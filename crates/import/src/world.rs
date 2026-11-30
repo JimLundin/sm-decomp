@@ -1,16 +1,3 @@
-//! The importer: the world's rooms from the ROM, the only code that knows where the original
-//! keeps each registered room.
-//!
-//! It decodes each room's header, its states and its door list (`crate::room`) and writes the
-//! records of `data::assets::world`, each room under the id the registry gives it. Where the
-//! original names other content by its place (a door's doorway and destination, the doorway a
-//! condition asks about, a version's tileset), the importer names it by our id, and refuses a
-//! place no id stands for.
-//!
-//! It is also the only code that knows where the original keeps what it imported: the
-//! verifier asks it ([`key`], [`version_places`], [`tileset_index`]) to read the work RAM's
-//! pointers (K1).
-
 use std::collections::BTreeMap;
 
 use crate::plm::ScrollLists;
@@ -41,7 +28,6 @@ use data::assets::world::{
 use data::id::{DoorwayId, RoomId, TilesetId};
 use data::room::{RoomKey, Screens};
 
-/// The original's place for each registered room: its header's pointer in the room bank.
 const PLACES: [(RoomId, u16); 10] = [
     (MORPH_BALL_ROOM, 0x9e9f),
     (CERES_ELEVATOR_ROOM, 0xdf45),
@@ -55,14 +41,10 @@ const PLACES: [(RoomId, u16); 10] = [
     (BLUE_BRINSTAR_ELEVATOR_ROOM, 0x97b5),
 ];
 
-/// The bank of the door headers.
 const DOOR_BANK: u8 = 0x83;
 
-/// The bank of the room headers and of the code their states and doors name.
 const ROOM_BANK: u8 = 0x8f;
 
-/// The original's place for each registered doorway: its door header's pointer in the door
-/// bank, which a door list and a doorway's condition name.
 const DOORWAYS: [(DoorwayId, u16); 13] = [
     (MORPH_BALL_TO_GREEN_HILL, 0x8e9e),
     (MORPH_BALL_TO_CONSTRUCTION, 0x8eaa),
@@ -79,8 +61,6 @@ const DOORWAYS: [(DoorwayId, u16); 13] = [
     (RIDLEY_TO_ESCAPE_58, 0xabb8),
 ];
 
-/// The original's place for each registered tileset: its index in the tileset table, the byte
-/// a room state names it by.
 const TILESETS: [(TilesetId, TilesetIndex); 7] = [
     (BRINSTAR, TilesetIndex(6)),
     (CERES, TilesetIndex(15)),
@@ -91,7 +71,6 @@ const TILESETS: [(TilesetId, TilesetIndex); 7] = [
     (CERES_RIDLEY_ESCAPE, TilesetIndex(20)),
 ];
 
-/// The rooms the engine loads: slice 0's Morph Ball Room and Ceres's six.
 pub const LOADED: [RoomId; 7] = [
     MORPH_BALL_ROOM,
     CERES_ELEVATOR_ROOM,
@@ -102,8 +81,6 @@ pub const LOADED: [RoomId; 7] = [
     CERES_RIDLEY_ROOM,
 ];
 
-/// Where the original keeps room `id`: its header, the key the decoders and the work RAM's
-/// room pointer name it by (verification only, K1).
 #[must_use]
 pub fn key(id: RoomId) -> Option<RoomKey> {
     PLACES
@@ -111,7 +88,6 @@ pub fn key(id: RoomId) -> Option<RoomKey> {
         .find_map(|&(known, pointer)| (known == id).then(|| RoomKey::from_room_pointer(pointer)))
 }
 
-/// The registered room whose header is at `key`.
 #[must_use]
 pub fn id(key: RoomKey) -> Option<RoomId> {
     PLACES
@@ -119,8 +95,6 @@ pub fn id(key: RoomKey) -> Option<RoomId> {
         .find_map(|&(id, pointer)| (RoomKey::from_room_pointer(pointer) == key).then_some(id))
 }
 
-/// The original's place for the registered tileset `id`: its index in the tileset table, which
-/// the work RAM's tileset and the tile tables name it by (verification only, K1).
 #[must_use]
 pub fn tileset_index(id: TilesetId) -> Option<TilesetIndex> {
     TILESETS
@@ -128,7 +102,6 @@ pub fn tileset_index(id: TilesetId) -> Option<TilesetIndex> {
         .find_map(|&(known, index)| (known == id).then_some(index))
 }
 
-/// The registered doorway whose door header is at `at`.
 #[must_use]
 pub fn doorway(at: RomAddress) -> Option<DoorwayId> {
     DOORWAYS.iter().find_map(|&(doorway, pointer)| {
@@ -136,7 +109,6 @@ pub fn doorway(at: RomAddress) -> Option<DoorwayId> {
     })
 }
 
-/// The native pointer that identifies an imported doorway in observations.
 #[must_use]
 pub fn doorway_pointer(door: DoorwayId) -> Option<u16> {
     DOORWAYS
@@ -144,22 +116,12 @@ pub fn doorway_pointer(door: DoorwayId) -> Option<u16> {
         .find_map(|&(id, pointer)| (id == door).then_some(pointer))
 }
 
-/// Where the original keeps what a version of a room loads that the work RAM names by its
-/// place.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VersionPlaces {
-    /// Its state header, which the work RAM's room state pointer names.
     pub state: RomAddress,
-    /// Its PLMs' scroll change lists, which their room arguments name.
     pub scroll_lists: ScrollLists,
 }
 
-/// Where the original keeps each version of room `id`, in the record's order: the conditional
-/// versions, then the default (verification only, K1).
-///
-/// # Errors
-///
-/// [`Refused`] if the room isn't registered or doesn't decode.
 pub fn version_places(rom: Lorom<'_>, id: RoomId) -> Result<Vec<VersionPlaces>, Refused> {
     let decoded = decode(rom, id)?;
     Ok(decoded
@@ -171,18 +133,11 @@ pub fn version_places(rom: Lorom<'_>, id: RoomId) -> Result<Vec<VersionPlaces>, 
         .collect())
 }
 
-/// Registered room `id`, decoded.
 fn decode(rom: Lorom<'_>, id: RoomId) -> Result<room::Room, Refused> {
     let key = key(id).ok_or_else(|| room_refusal(id, "registry", Why::Unknown))?;
     room::decode(rom, key).map_err(|error| error.in_record(&format!("world room {}", id.0)))
 }
 
-/// The rooms `ids`, in order, from `rom`, with the doorways their doors lead through.
-///
-/// # Errors
-///
-/// [`Refused`] if an id isn't registered or repeats, or its room doesn't decode or names a
-/// room, a doorway, a tileset or a boss we have no id for.
 pub fn import(rom: Lorom<'_>, ids: &[RoomId]) -> Result<World, Refused> {
     let mut doorways = BTreeMap::new();
     let rooms = ids
@@ -193,21 +148,18 @@ pub fn import(rom: Lorom<'_>, ids: &[RoomId]) -> Result<World, Refused> {
         .map_err(|error| Refused::new(&format!("world {error:?}"), Why::Layout))
 }
 
-/// The door header of the door at `place` in `list`: the list holds a word a door.
 fn door_header(rom: Lorom<'_>, list: &room::DoorList, place: usize) -> Option<RomAddress> {
     let at = list.at.advance(place.checked_mul(2)?)?;
     let read = Reader::new(rom, "door header");
     Some(RomAddress::new(DOOR_BANK, read.word(at).ok()?))
 }
 
-/// The original's door code, by its pointer in the room bank, for each `DoorRule`; no code is 0.
 const DOOR_RULES: [(u16, DoorRule); 3] = [
     (0, DoorRule::Nothing),
     (0xe4e0, DoorRule::ToCeresElevatorShaft),
     (0xe513, DoorRule::FromCeresElevatorShaft),
 ];
 
-/// The original's room setup code, by its pointer in the room bank, for each `RoomSetup`.
 const SETUPS: [(u16, RoomSetup); 5] = [
     (0x91bc, RoomSetup::Nothing),
     (0x91d5, RoomSetup::Nothing),
@@ -216,7 +168,6 @@ const SETUPS: [(u16, RoomSetup); 5] = [
     (0xc97b, RoomSetup::CeresRidleyHaze),
 ];
 
-/// The last word of a door header names the rule that runs for the doorway.
 fn door_rule(read: Reader<'_>, at: RomAddress) -> Result<DoorRule, Refused> {
     let pointer = read.word(read.advance(at, 10)?)?;
     DOOR_RULES
@@ -225,8 +176,6 @@ fn door_rule(read: Reader<'_>, at: RomAddress) -> Result<DoorRule, Refused> {
         .ok_or_else(|| read.refused(Why::Unknown))
 }
 
-/// The passage's content in a door header: direction, destination screens and speed in
-/// 1/256 pixels per frame. A negative speed leaves the passage's own speed in use.
 fn arrival(read: Reader<'_>, at: RomAddress) -> Result<Arrival, Refused> {
     let [
         _,
@@ -240,7 +189,6 @@ fn arrival(read: Reader<'_>, at: RomAddress) -> Result<Arrival, Refused> {
         speed_low,
         speed_high,
     ] = read.array(at)?;
-    // Only the low two bits choose the way; the closing cap is a separate owner's flag.
     let way = match (direction & 1 != 0, direction & 2 != 0) {
         (false, false) => Heading::Right,
         (true, false) => Heading::Left,
@@ -260,8 +208,6 @@ fn arrival(read: Reader<'_>, at: RomAddress) -> Result<Arrival, Refused> {
     })
 }
 
-/// The record of the decoded room `decoded`, under `id`, adding the doorways its doors lead
-/// through to `doorways`.
 fn from_decoded(
     rom: Lorom<'_>,
     id: RoomId,
@@ -335,7 +281,6 @@ fn from_decoded(
     })
 }
 
-/// Decode only the item-colour flag; other CRE flags remain in the edge room data.
 const fn item_lighting(cre: u8) -> world::ItemLighting {
     const ITEMS_DARK: u8 = 1;
     if cre & ITEMS_DARK == 0 {
@@ -345,7 +290,6 @@ const fn item_lighting(cre: u8) -> world::ItemLighting {
     }
 }
 
-/// The record's condition for room `room`'s decoded `condition`.
 fn condition(room: RoomId, condition: room::Condition) -> Result<world::Condition, Refused> {
     let defeated = |bits: BossBits| {
         bits.kinds()
@@ -366,7 +310,6 @@ fn condition(room: RoomId, condition: room::Condition) -> Result<world::Conditio
     }
 }
 
-/// The version a decoded state of room `room`, of `size`, loads.
 fn version(
     image: Lorom<'_>,
     room: RoomId,

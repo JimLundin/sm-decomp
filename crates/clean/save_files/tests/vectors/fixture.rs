@@ -1,5 +1,3 @@
-//! The vectors' invented format: its marks, its fourteen typed words and its image layout.
-
 use enum_map::{Enum, EnumMap};
 use save_files::SaveFormat;
 use types::file_select::Slot;
@@ -13,11 +11,8 @@ use types::save_files::{
 };
 use types::{Area, BossKind, Event, Set, StationId};
 
-/// The completed mark's repeated byte.
 pub const COMPLETED: u8 = 3;
-/// The incomplete mark's repeated byte.
 pub const INCOMPLETE: u8 = 4;
-/// The other mark's repeated byte.
 pub const OTHER: u8 = 5;
 
 pub const ENERGY: usize = 0;
@@ -35,12 +30,10 @@ pub const MAP: usize = 11;
 pub const TAIL: usize = 12;
 pub const SETTINGS: usize = 13;
 
-/// The settings word's parts.
 const JAPANESE: u16 = 1;
 const WEAPON_RESET: u16 = 2;
 const MOONWALK: u16 = 4;
 
-/// The one byte of Crateria's map the fixture keeps.
 pub const MAP_BYTE: usize = 43;
 
 pub const INTRO: u16 = 0;
@@ -51,13 +44,10 @@ pub const CRATERIA: u16 = 4;
 pub const CERES: u16 = 9;
 
 const WORD_BITS: usize = 16;
-/// The kinds of boss in each area.
 const BOSS_KINDS: usize = 3;
 
-/// The menu order the image lays slots out in.
 const SLOTS: [Slot; 3] = [Slot::First, Slot::Second, Slot::Third];
 
-/// The invented format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Fixture;
 
@@ -113,7 +103,6 @@ fn area_of(code: u16) -> StoredArea {
     }
 }
 
-/// The word's bits, bit `i` the `i`th member of `K`, for as many members as a word holds.
 fn members_word<K: Enum + Copy>(set: &Set<K>) -> u16 {
     set.iter()
         .filter(|&(member, &is_in)| is_in && member.into_usize() < WORD_BITS)
@@ -127,8 +116,6 @@ fn word_members<K: Enum>(word: u16) -> Set<K> {
     })
 }
 
-/// A defeated boss's defeat flag: its bit in the boss word, area by area in the order listed,
-/// three kinds each.
 fn defeat_flag(area: Area, kind: BossKind) -> usize {
     area.into_usize()
         .wrapping_mul(BOSS_KINDS)
@@ -228,12 +215,10 @@ fn progress_of(words: &[u16]) -> Progress {
     }
 }
 
-/// Crateria's kept map byte.
 pub fn kept_map_byte(maps: &EnumMap<Area, ExploredCells>) -> u8 {
     maps[Area::Crateria].as_slice()[MAP_BYTE]
 }
 
-/// A blank map with the kept byte set: the fixture's live or remembered map.
 pub fn map_with(byte: u8) -> ExploredCells {
     let mut map = ExploredCells::zeroed();
     map.as_mut_slice()[MAP_BYTE] = byte;
@@ -338,7 +323,6 @@ fn push_words(bytes: &mut Vec<u8>, words: &[u16]) {
     bytes.extend(words.iter().flat_map(|word| word.to_le_bytes()));
 }
 
-/// Reads the image front to back.
 struct Reader<'a> {
     bytes: &'a [u8],
 }

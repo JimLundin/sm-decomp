@@ -1,12 +1,3 @@
-//! Room PLM populations, decoded into typed entries.
-//!
-//! A population entry is six bytes, the PLM ID, the block's
-//! X and Y and the room argument; a zero ID ends the list. A header is the setup routine's
-//! pointer and the instruction list's.
-//!
-//! The scroll PLM's room argument points at its scroll changes: byte pairs,
-//! a screen and its new scroll area, ended by a byte with bit 7 set.
-
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use data::level::ScrollArea;
@@ -15,19 +6,13 @@ use data::plm::{
     PlmPopulation, RIGHT_EXTENSION, SCROLL, ScrollChange, ScrollChangesId, UP_EXTENSION,
 };
 
-/// Populations and scroll changes.
 const ROOM_BANK: u8 = 0x8f;
-/// A scroll change list ends at a byte with this bit set (`$84:8B6B`).
 const END_OF_CHANGES: u8 = 0x80;
 
-/// Where each scroll change list of a population is, by its [`ScrollChangesId`]: the ROM
-/// addresses its scroll PLMs' room arguments name, which only the decoder and verification
-/// read.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ScrollLists(pub Vec<RomAddress>);
 
 impl ScrollLists {
-    /// The list at `at`, a scroll PLM's room argument, if the population names it.
     #[must_use]
     pub fn id(&self, at: RomAddress) -> Option<ScrollChangesId> {
         self.0
@@ -38,13 +23,6 @@ impl ScrollLists {
     }
 }
 
-/// The scroll change list at `at`: each screen and the area it takes, to its end. The original
-/// writes whatever byte a change holds, so one that is no area stays [`ScrollArea::Unknown`].
-///
-/// # Errors
-///
-/// [`Refused`] if the list is outside the image.
-// The list's reader is `$84:8B68`.
 pub fn scroll_changes(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<ScrollChange>, Refused> {
     let read = Reader::new(rom, "scroll changes");
     let mut changes = Vec::new();
@@ -64,11 +42,6 @@ pub fn scroll_changes(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<ScrollChange
     }
 }
 
-/// Decode the population at `at`, with where its scroll change lists are.
-///
-/// # Errors
-///
-/// [`Refused`] if the population or one of its scroll change lists is outside the image.
 pub fn population(rom: Lorom<'_>, at: RomAddress) -> Result<(PlmPopulation, ScrollLists), Refused> {
     let read = Reader::new(rom, "PLM population");
     let mut decoded = PlmPopulation::default();
@@ -110,18 +83,3 @@ pub fn population(rom: Lorom<'_>, at: RomAddress) -> Result<(PlmPopulation, Scro
 
 #[cfg(test)]
 mod tests;
-
-// ROM sources for the data above, kept out of the public docs (the original's bank and
-// RAM addresses, as the decoders use them):
-// Room PLM populations, decoded from bank `$8F` into typed entries.
-// Bank $84 log (<https://patrickjohnston.org/bank/84>), spawn room PLM (`$84:846A`): a
-// population entry is six bytes, the PLM ID (its header's offset in bank `$84`), the block's
-// The scroll PLM's room argument points into bank `$8F` at its scroll changes: byte pairs,
-// a screen and its new scroll area, ended by a byte with bit 7 set (`$84:8B55`).
-// `$B63B`: horizontal, BTS `$FF`, the block to the left.
-// `$B63F`: horizontal, BTS 1.
-// `$B643`: vertical, BTS `$FF`, the block above.
-// `$B647`: vertical, BTS 1, the block below.
-// `$EF23`.
-// One scroll change: screen `screen`'s scroll area becomes `area` (`$84:8B71`).
-// The PLM ID the original keeps in the slot (`$84:84AD`).

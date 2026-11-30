@@ -1,11 +1,3 @@
-//! Native capture admission, one frame at a time.
-//!
-//! The capture's port log supplies each frame's borrowed inputs: its offers (each cue the CPU
-//! newly presents, offered in the frame it is presented) and its audio cadence (the effect turns
-//! completed before and after the frame's first CPU write, and its completed music turns). The
-//! expected side reads only the capture's cut outcomes: the replies last published before each
-//! cut, the request lines last written, and the decoded song and release fields.
-
 use super::audio_projection::SemanticObservation;
 use super::compare::Observation;
 use super::index::{FixtureFile, valid_hash};
@@ -21,7 +13,6 @@ use std::path::Path;
 
 pub(super) mod room_load;
 
-/// Independently reviewed provenance for native captures of the opening room.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct AudioPacket {
@@ -60,20 +51,17 @@ pub enum ProviderFault {
     Missing,
 }
 
-/// A captured instant, an exact non-negative fraction of audio cycles since the capture began.
 #[derive(Clone, Copy, Debug)]
 struct Instant {
     numerator: u128,
     denominator: u128,
 }
 
-/// A captured fraction's integer: a sign and little-endian 32-bit limbs.
 #[derive(Deserialize)]
 struct Integer(i8, Vec<u32>);
 
 impl Integer {
     fn value(&self) -> Option<u128> {
-        // Two limbs keep every cross product of two fractions within u128.
         if self.0 < 0 || self.1.len() > 2 {
             return None;
         }
@@ -127,7 +115,6 @@ impl Ord for Instant {
     }
 }
 
-/// The line a captured publication was written on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum Line {
     Music,
@@ -138,7 +125,6 @@ enum Line {
 #[serde(deny_unknown_fields)]
 struct Publication {
     line: Line,
-    // Replies are compared through each cut's own reply bytes.
     #[serde(rename = "byte")]
     _byte: u8,
     at: Instant,
@@ -152,7 +138,6 @@ struct Cut {
     publications: usize,
     replies: [u8; 4],
     fields: Vec<SemanticObservation>,
-    // The old transport's pending-music flag; the frame form has no pending work to compare.
     #[serde(rename = "pending_music")]
     _pending_music: bool,
 }
@@ -189,8 +174,6 @@ struct WriterMask {
     writer: String,
 }
 
-/// The loaded seed's audio side. The capture also records the driver's clock, cadence
-/// remainders and scheduler phase; they are T1's and the frame form reads none of them.
 #[derive(Clone, Deserialize)]
 pub struct Seed {
     pub groups: enum_map::EnumMap<SoundGroup, GroupState>,
@@ -220,13 +203,11 @@ struct Fixture {
     timbres: usize,
 }
 
-/// One frame's borrowed inputs.
 pub struct Frame {
     pub offers: Vec<audio_transport::Offer>,
     pub cadence: FrameCadence,
 }
 
-/// Contains no expected quantities: the seed, content and each frame's borrowed inputs.
 pub struct InputTape {
     pub seed: Seed,
     pub content: Content,
@@ -235,14 +216,12 @@ pub struct InputTape {
     pub frames: Vec<(u64, Frame)>,
 }
 
-/// One cut's expected observations, and how many of them are replies.
 pub struct ExpectedCut {
     pub fields: Vec<Observation>,
     pub semantic_count: usize,
     pub replies: usize,
 }
 
-/// Capture outcomes are inaccessible through the production input tape.
 pub struct ExpectedTape {
     pub cuts: Vec<(u64, ExpectedCut)>,
 }
@@ -264,7 +243,6 @@ const fn slot(group: SoundGroup) -> usize {
     }
 }
 
-/// The physical byte of a request on its group's line.
 pub fn encode(aliases: &[Alias], line: SoundGroup, request: Request) -> Option<u8> {
     match request {
         Request::Absent => Some(0),
@@ -282,9 +260,6 @@ fn read(path: &Path, hash: &str) -> Result<Fixture, ProviderFault> {
     }
     let text = std::str::from_utf8(&bytes)
         .map_err(|_| ProviderFault::Admission("native fixture encoding"))?;
-    // The capture's music events still carry the old transport's per-event extra work, which
-    // the frame form ignores. The TOML reader can't skip that field in place, so the text is
-    // read as a table first.
     toml::from_str::<toml::Table>(text)
         .ok()
         .and_then(|table| toml::Value::Table(table).try_into().ok())
@@ -357,7 +332,6 @@ fn validate_provenance(fixture: &Fixture, packet: &AudioPacket) -> Result<(), Pr
     Ok(())
 }
 
-/// Instants are ordered, and each cut's publication count is its prefix.
 fn validate_order(fixture: &Fixture) -> Result<(), ProviderFault> {
     let ordered = |at: &[Instant]| at.is_sorted();
     let cuts: Vec<_> = fixture.cuts.iter().map(|cut| cut.at).collect();
@@ -377,7 +351,6 @@ fn validate_order(fixture: &Fixture) -> Result<(), ProviderFault> {
     Ok(())
 }
 
-/// The instants after the previous cut and through this one.
 fn within(cuts: &[Cut], index: usize, at: Instant) -> bool {
     let after_previous = index
         .checked_sub(1)
@@ -395,11 +368,6 @@ fn turns(count: usize) -> Result<TurnCount, ProviderFault> {
         ))
 }
 
-/// Each frame's offers and cadence, from the CPU writes and the SPC's publications.
-///
-/// An effect turn publishes every group's reply in turn order, so it is complete at its Contact
-/// publication. The frame's sender service is placed at its first CPU write; a frame that
-/// writes nothing still runs its service, after its turns.
 fn frames(
     fixture: &Fixture,
     writes: &[(SoundGroup, u8, Instant)],
@@ -476,11 +444,6 @@ fn frames(
     Ok(frames)
 }
 
-/// Each cut's expected song fields, replies and request lines.
-///
-/// A cut can fall inside an effect turn: the turn has published some groups' replies but not
-/// Contact's. The frame form completes that turn in the next frame, so the replies it had
-/// already published are T1's and are not compared at that cut.
 fn expected(
     fixture: &Fixture,
     writes: &[(SoundGroup, u8, Instant)],
@@ -543,7 +506,6 @@ fn expected(
     Ok(ExpectedTape { cuts })
 }
 
-/// Play the cut's frame with its borrowed offers and cadence.
 pub(super) fn advance(
     production: &mut game::production::Production,
     tape: &InputTape,
@@ -563,7 +525,6 @@ pub(super) fn advance(
         .map_err(|fault| super::production_failure(cut, fault))
 }
 
-/// The held State's song and release fields, its published replies and its request lines.
 pub(super) fn actual(
     production: &game::production::Production,
     aliases: &[Alias],
