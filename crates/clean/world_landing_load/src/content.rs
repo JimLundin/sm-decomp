@@ -1,6 +1,7 @@
 use enum_map::{Enum, EnumMap};
 use types::Picture;
-use types::landing_load::{Bytes, UploadContent};
+
+use crate::state::{Bytes, UploadContent};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum FillTile {
