@@ -1,5 +1,3 @@
-pub const SHAPES: usize = 32;
-pub const SQUARE_SHAPES: usize = 5;
 pub const COLUMNS: usize = 16;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Square {
@@ -29,10 +27,7 @@ impl Surface {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Slopes {
-    squares: Vec<Square>,
-    surfaces: Vec<Surface>,
-}
+pub struct Slopes(Vec<Shape>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shape {
@@ -42,17 +37,35 @@ pub enum Shape {
 
 impl Slopes {
     #[must_use]
-    pub const fn from_shapes(squares: Vec<Square>, surfaces: Vec<Surface>) -> Self {
-        Self { squares, surfaces }
+    pub const fn from_shapes(shapes: Vec<Shape>) -> Self {
+        Self(shapes)
     }
 
     #[must_use]
-    pub fn shape(&self, shape: u8) -> Option<Shape> {
-        let index = usize::from(shape);
-        if index < SQUARE_SHAPES {
-            self.squares.get(index).copied().map(Shape::Square)
-        } else {
-            self.surfaces.get(index).copied().map(Shape::Surface)
-        }
+    pub fn shape(&self, index: usize) -> Option<Shape> {
+        self.0.get(index).copied()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn authored_catalog_can_place_a_step_after_32_surfaces() {
+        let surface = Shape::Surface(Surface {
+            tops: [8; COLUMNS],
+            factor: 193,
+        });
+        let step = Shape::Square(Square {
+            solid: [true, false, true, true],
+        });
+        let mut shapes = vec![surface; 32];
+        shapes.push(step);
+        let slopes = Slopes::from_shapes(shapes);
+
+        assert_eq!(slopes.shape(0), Some(surface));
+        assert_eq!(slopes.shape(32), Some(step));
+        assert!(slopes.shape(33).is_none());
     }
 }

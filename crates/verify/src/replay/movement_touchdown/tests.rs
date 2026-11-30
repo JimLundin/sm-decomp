@@ -1,6 +1,6 @@
 use super::super::index::Index;
 use super::*;
-use data::level::slope::{SHAPES, SQUARE_SHAPES, Slopes, Square, Surface};
+use data::level::slope::{Shape, Slopes, Square, Surface};
 use game::production::{
     ProductionFault, Unsupported,
     movement_touchdown::{Outputs, Publication},
@@ -115,8 +115,10 @@ fn advance_without_enqueue(owner: &mut Production, input: Input<'_>) -> Box<Outp
 fn graphics_and_contact_obey_separate_permissions() {
     let air = data::level::cell::room_cell(data::level::Block::default(), None).unwrap();
     let slopes = Slopes::from_shapes(
-        vec![Square::default(); SQUARE_SHAPES],
-        vec![Surface::default(); SHAPES],
+        [Shape::Square(Square::default()); 5]
+            .into_iter()
+            .chain([Shape::Surface(Surface::default()); 27])
+            .collect(),
     );
     let open = MovementWorld::new(
         world_blocks::RoomCells::new(128, vec![air; 12_800]).unwrap(),

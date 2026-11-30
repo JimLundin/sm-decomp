@@ -407,7 +407,6 @@ pub fn content(
 ) -> Result<world_blocks::RoomContent, LoadFault> {
     let mut shapes = Vec::with_capacity(types::room_cell::SHAPE_COUNT);
     for number in 0..types::room_cell::SHAPE_COUNT {
-        let number = u8::try_from(number).map_err(|_| LoadFault::Slope)?;
         shapes.push(match slopes.shape(number).ok_or(LoadFault::Slope)? {
             Shape::Square(square) => world_blocks::SlopeShape::Square(
                 [false, true]
