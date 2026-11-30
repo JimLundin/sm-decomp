@@ -1,6 +1,6 @@
 # Ceres actor and effect pictures
 
-Mechanisms: render::budget
+Mechanisms: render::budget, types::program
 
 C1, enemy-interactions. Covers the shaft's mounted vent and burst pictures and the return
 shaft's combined sprite picture.
@@ -12,13 +12,14 @@ C1 owns the shaft overlay's and mounted vents' shake clocks and the stationary e
 overlay spawns. B8 supplies each actor's actual participation, location and shown figure.
 It also supplies the vent's projected offset and the overlay's burst choice and centre.
 The room quake supplies the actor shake request and the effect picture's displacement.
-AF3 supplies the effects' static clips and the actors' art. Exact rendering places and clips
+AF3 supplies the effects' figures and holds and the actors' art. Exact rendering places and clips
 sprite pieces and publishes the prepared picture. C1 reads the countdown from
 [interface-hud](interface-hud.md).
 It reads dust and both ordinary and held body draws from [samus-appearance](samus-appearance.md).
 It reads standing draws from [screens-blackout](screens-blackout.md). The room schedule supplies
 the route and work opportunity and retains publication timing. Art resolution and sprite
-placement retain their owners.
+placement retain their owners. The effect program replaces the clip countdown in
+`effect.rs`. The shaft adapter in `played/shaft/burst.rs` supplies the programs and art.
 
 | Quantity | Domain type and meaning | Read by |
 | --- | --- | --- |
@@ -30,8 +31,8 @@ placement retain their owners.
 | refresh | bool from the post-draw room quake, for this turn's participating actors | ActorShake |
 | effect slots | `EffectSlots`, 18 stable places numbered 0 through 17, each empty or occupied | EffectSlots, EffectClip, ShaftPictureOrder |
 | burst | kind (Smoke or SmallExplosion), with whole-pixel room centre from B8 | EffectSlots |
-| effect clip | AF3's nonempty sequence of figures, each with a positive whole-turn duration, ending after its last figure | EffectClip |
-| effect phase | waiting for first figure, or a figure position in the clip and its positive duration remaining | EffectClip, ShaftPictureOrder |
+| effect clip | a `types::program` program of one or more figure shows with positive whole-turn holds, followed by End | EffectClip |
+| effect cursor | a `program::Cursor` with its show position and positive hold in turns | EffectClip, ShaftPictureOrder |
 | pre-scroll view | `RoomPoint`, whole-pixel top left of the view before scrolling | ShaftActorDraw, EffectClip |
 | draw view and effect shake | whole-pixel top left at draw and the room quake's signed whole-pixel displacement at draw | PictureWindow |
 | figure request | visible figure identity and screen origin | ShaftPictureOrder |
@@ -41,7 +42,7 @@ placement retain their owners.
 | ordered picture | hold or prepare, with an ordered sequence of present contributions, each retaining its owner's draws | exact sprite writer |
 
 An actor clock and the occupied slots are retained State. A continuation can restore the
-two actor counts for each stable actor and the exact kind, centre and phase of each occupied
+two actor counts for each stable actor and the exact kind, centre and cursor of each occupied
 slot. An empty slot has no retained effect. New rooms replace these clocks and slots at
 placement. Unmodelled actor families and effect kinds require their own capabilities.
 
@@ -73,7 +74,10 @@ placement. Unmodelled actor families and effect kinds require their own capabili
 - params: none.
 - switch: Fixed.
 - place the room's effect pool → all 18 slots start empty [C-effects-empty].
-- burst arrives with an empty slot → set the highest empty slot to the requested kind and centre, waiting for its first figure. Accept arrivals in their given order, before any existing effect advances [C-effects-reuse, C-effects-full, R-effect-first].
+- burst arrives with an empty slot → set the highest empty slot to the requested kind and
+  centre, with its cursor before the first figure and a hold of one. Accept arrivals in their
+  given order, before any existing effect advances
+  [C-effects-reuse, C-effects-full, R-effect-first].
 - all slots occupied at arrival → drop the new burst, even if an older slot empties later on that turn [C-effects-full].
 - a held turn with no new work → keep all slots unchanged [C-effects-hold, R-effect-hold].
 - checked: oracle and constructed.
@@ -84,9 +88,17 @@ placement. Unmodelled actor families and effect kinds require their own capabili
 - params: none. Clip figures and durations are content.
 - switch: Fixed.
 - an advancing turn visits each occupied slot, including one filled this turn. Compute the centre relative to the lifetime view in whole pixels with 16-bit wrapping. Either axis outside 0 through 255 inclusive → empty the slot. This applies even to a burst that just arrived and could otherwise have a visible picture [C-effect-life-window, C-effects-reuse, R-effect-cut-off].
-- inside that window while waiting for the first figure → select the first figure and its full duration [C-effect-first, R-effect-first].
-- inside while showing a figure with more than one turn remaining → spend one turn, keeping the figure. With one remaining → select the next figure and its full duration, or empty the slot if the last figure has finished [C-effect-clip, R-effect-change, R-effect-finishes].
-- the effect runner disabled → retain the slot and its phase. A waiting effect emits no figure, and a previously selected figure remains available to drawing [C-effects-hold, C-effect-waiting].
+- inside that window on an advancing turn → take one turn of
+  [TheScriptsRun](world-blocks.md#thescriptsrun). Each show selects its figure for its content
+  hold. Keep the returned cursor, or empty the slot when the program ends
+  [C-effect-first, C-effect-clip, R-effect-first, R-effect-change, R-effect-finishes].
+- the effect runner disabled → retain the slot and its cursor
+  [C-effects-hold, R-effect-hold].
+- drawing → read the current show without spending its hold. A cursor before the first
+  show supplies no figure [C-effect-waiting, R-effect-first, R-effect-order].
+- restore an occupied slot → admit a cursor before the first show with hold one, or on a
+  show with hold one through that show's content hold. Both have no repeat count.
+  Keep its kind and centre [C-effect-waiting, C-effect-clip, R-effect-hold].
 - checked: oracle and constructed.
 
 ### PictureWindow

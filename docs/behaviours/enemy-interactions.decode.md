@@ -308,6 +308,44 @@ Vectors translate positions and replace static art and clip content with invente
 The authenticated records exercise the actual clips. Full pool, no-update continuation,
 wrapping coordinates, and wide-picture versus lifetime edges use constructed witnesses.
 
+### Effect program projection
+
+Bank 86:E138 and E1EA hold the finite show rows for SmallExplosion and Smoke. The AF3
+reader already imports each positive hold and resolves its sprite art from bank 8D. The
+shaft adapter gives each picture the existing figure identity and places one Show per
+picture followed by End. Build the programs when the shaft art is mounted. Drawing reads
+the figure identity at the saved cursor. The pool keeps the kind and centre once per
+occupied slot. It keeps no second picture index or countdown.
+
+| Native observation | Shared cursor |
+| --- | --- |
+| Initial clip entry, empty picture, timer 1 | Before the first show, hold 1, no repeat count |
+| Cursor one entry past a visible picture | On that picture's show, native timer as its hold, no repeat count |
+| Cleared slot identity | No effect or cursor |
+
+Keep the AF3 fingerprint and the existing failure for absent or mismatched content.
+Validate the cursor against its kind's program on restore. The replay comparison still
+projects waiting as no frame field, and projects a showing cursor as the same frame index
+and remaining hold. Its observation bytes and the scope's baseline should stay unchanged.
+The vector fixtures keep their existing frame/remaining form and translate at the test
+edge. The fixture with no clip and no effect work still holds its saved slot.
+
+The new observer reference checks 17 existing effect vectors, including the draw-only
+cases. With prior occupied slots as inputs it checks 230 live-slot continuations across
+the cached hall and shaft. It reads the overlay's participation count to distinguish a
+fresh effect turn from a held cut and uses the incoming camera for lifetime. The cursor
+agrees on all 230, including 42 held slots. Freezing each incoming slot agrees on 42.
+The reference checks the initial full hold of nine recorded admissions. It takes the
+arriving kind and position from the records for that check. The original full-pool
+reference above and production replay cover allocation, arrivals and output composition.
+
+Use `enemy-interactions/shaft-actor-picture` and the required
+`live_bursts_restore_pending_fade_and_ordinary_room_effects` witness on import. The
+restores at joined cuts 241 and 285 cover pending publication and ordinary live effects,
+and reject foreign or missing art. A planted adapter fault that shortens an imported show
+hold must first change the slot receipt on its first surviving show. The existing
+arrival and drawing-order faults remain useful for their own rules.
+
 ### Complete return-shaft picture
 
 The clean output replaces the preparation decision in shaft/composition.rs and the
