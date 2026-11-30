@@ -2,8 +2,9 @@ use types::Pair;
 use types::discovery::{BabyMotion, DiscoveryOrder, DiscoveryState, Egg, Hatchling, Pulse};
 
 use crate::baby::{self, BabyCall};
-use crate::drawing::{self, Drawing};
+use crate::drawing::{self, Drawing, PictureGroup, Publication};
 use crate::egg::{self, EggTurn};
+use crate::room::DiscoveryRoom;
 use crate::rules::Rules;
 use crate::scene::{DiscoveryScene, SoundOffer};
 use crate::{pulse, shell, slime};
@@ -15,6 +16,7 @@ pub enum IntroRequest {
     FinishDiscovery,
 }
 
+/// Completion of one cut. A batched `types::FrameEnd` is handled one cut at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cut {
     Finished,
@@ -28,6 +30,7 @@ pub struct ReadyForPageThree;
 pub struct Report {
     pub sounds: Vec<SoundOffer>,
     pub cue: Option<ReadyForPageThree>,
+    pub picture: Publication,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,31 +48,71 @@ impl Encounter {
         }
     }
 
+    /// Place before room work, take the room turn before encounter motion, and publish last.
     pub fn step(
         &self,
         state: &mut DiscoveryState,
-        samus: Pair<i32>,
+        room: &mut impl DiscoveryRoom,
         request: IntroRequest,
         cut: Cut,
     ) -> Report {
+        if request == IntroRequest::StartDiscovery {
+            self.place(state);
+        }
         let mut report = Report {
             sounds: Vec::new(),
             cue: None,
+            picture: Publication::Unpublished,
         };
-        match request {
-            IntroRequest::FinishDiscovery => {
-                hide(state);
-                return report;
-            }
-            IntroRequest::StartDiscovery => self.place(state),
-            IntroRequest::None => {}
+        if cut == Cut::Unfinished {
+            return report;
         }
-        if cut == Cut::Finished {
-            self.finished_frame(state, samus, &mut report);
-        }
+
+        report.picture = self.finish_cut(state, room, request, &mut report);
         report
     }
 
+    fn finish_cut(
+        &self,
+        state: &mut DiscoveryState,
+        room: &mut impl DiscoveryRoom,
+        request: IntroRequest,
+        report: &mut Report,
+    ) -> Publication {
+        if state.order == DiscoveryOrder::Hidden {
+            return Publication::Empty;
+        }
+        let view = room.turn();
+        if request == IntroRequest::FinishDiscovery {
+            hide(state);
+        } else {
+            self.finished_frame(state, view.centre, report);
+        }
+        self.publish(state, room, view.scroll)
+    }
+
+    fn publish(
+        &self,
+        state: &DiscoveryState,
+        room: &mut impl DiscoveryRoom,
+        scroll: Pair<i32>,
+    ) -> Publication {
+        let encounter_first = match state.order {
+            DiscoveryOrder::Hidden => return Publication::Empty,
+            DiscoveryOrder::SceneFirst => true,
+            DiscoveryOrder::SamusFirst => false,
+        };
+        let encounter = PictureGroup::Encounter(self.drawings(state));
+        let room = PictureGroup::Room(room.figures());
+        let groups = if encounter_first {
+            [encounter, room]
+        } else {
+            [room, encounter]
+        };
+        Publication::Visible { scroll, groups }
+    }
+
+    /// Inspect encounter drawings in a snapshot without publishing a picture or requesting room work.
     #[must_use]
     pub fn drawings(&self, state: &DiscoveryState) -> Vec<Drawing> {
         drawing::drawings(state, &self.scene)
