@@ -9,6 +9,7 @@ description = "The importers: the player's ROM, read once at the edge, into our 
 [dependencies]
 data = { path = "../data" }
 enum-map.workspace = true
+sha2.workspace = true
 
 [dev-dependencies]
 canonical = { path = "../canonical" }

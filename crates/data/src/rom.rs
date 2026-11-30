@@ -4,9 +4,7 @@
 //! SHA-256 is [`Rom::SHA256`]. [`Lorom`] maps SNES addresses to file offsets for any byte
 //! image, so the content decoders can also run over hand-made images in tests.
 
-mod sha256;
-
-pub use sha256::sha256;
+use sha2::{Digest as _, Sha256};
 
 /// Bytes in a `LoROM` bank's ROM half, `$8000-$FFFF`.
 const BANK_BYTES: usize = 0x8000;
@@ -104,7 +102,7 @@ impl Rom {
         if image.len() != Self::SIZE {
             return Err(RomError::Size(image.len()));
         }
-        let hash = sha256(&image);
+        let hash: [u8; 32] = Sha256::digest(&image).into();
         if hash != Self::SHA256 {
             return Err(RomError::Hash(hash));
         }

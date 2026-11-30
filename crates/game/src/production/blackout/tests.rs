@@ -201,7 +201,7 @@ fn checkpoint_shape_covers_the_scene_and_the_carried_owners() {
         assert_eq!(state.validate(&content), Ok(()));
         wire.extend(canonical::to_bytes(&state.owners));
     }
-    let digest = data::rom::sha256(&wire);
+    let digest: [u8; 32] = <sha2::Sha256 as sha2::Digest>::digest(&wire).into();
     let shape = canonical::SchemaHasher::new()
         .schema(canonical::model::trace_shape::<ScenePin>().unwrap())
         .schema(u64::from_le_bytes(*digest.first_chunk().unwrap()))

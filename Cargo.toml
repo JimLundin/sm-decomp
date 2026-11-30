@@ -16,6 +16,7 @@ enum-map = "=3.1.0"
 rustc-demangle = "=0.1.28"
 serde = "=1.0.229"
 serde-big-array = "=0.5.1"
+sha2 = { version = "=0.11.0", default-features = false }
 toml = "=1.2.1"
 
 # The new crates' lint set (PRINCIPLES K5, K7, K8), taken by each with `[lints] workspace = true`.

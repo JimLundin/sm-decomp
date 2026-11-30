@@ -6,6 +6,8 @@
 mod text;
 
 use core::fmt;
+
+use sha2::Digest as _;
 use text::{Line, Value};
 
 /// The record format this reader reads.
@@ -45,7 +47,7 @@ impl Sha256 {
     /// The SHA-256 of `bytes`.
     #[must_use]
     pub fn of(bytes: &[u8]) -> Self {
-        Self(crate::rom::sha256(bytes))
+        Self(sha2::Sha256::digest(bytes).into())
     }
 }
 

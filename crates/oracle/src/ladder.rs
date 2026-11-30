@@ -15,7 +15,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use data::rom::sha256;
+use sha2::{Digest as _, Sha256};
 
 /// The manifest beside the rungs.
 const MANIFEST: &str = "ladder.txt";
@@ -93,7 +93,7 @@ impl Ladder {
         let state_path = self.state_path(frame);
         std::fs::copy(state, &state_path)
             .map_err(|error| format!("{}: {error}", state.display()))?;
-        self.rungs.insert(frame, hex(&sha256(record)));
+        self.rungs.insert(frame, hex(&Sha256::digest(record)));
         let listed: String = self
             .rungs
             .iter()
