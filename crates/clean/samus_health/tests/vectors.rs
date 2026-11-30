@@ -25,6 +25,7 @@ struct Vector {
     inputs: Option<Context>,
     refill: Option<Refill>,
     start: Option<PlayStart>,
+    ring_protection: Option<RingProtection>,
     protection_drawn: Option<ProtectionFrames>,
     rules: Option<RuleOverrides>,
     continues: Option<String>,
@@ -48,6 +49,12 @@ struct Refill {
 #[serde(deny_unknown_fields)]
 struct PlayStart {
     energy: WholeEnergy,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RingProtection {
+    frames: Option<ProtectionFrames>,
 }
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
@@ -194,15 +201,19 @@ fn verify_owner_update(
 }
 
 fn verify(vector: &Vector, start: State) -> Result<State, Box<dyn std::error::Error>> {
-    match (vector.refill, vector.start) {
-        (None, None) => verify_frame(vector, start),
-        (Some(refill), None) => {
+    match (vector.refill, vector.start, vector.ring_protection) {
+        (None, None, None) => verify_frame(vector, start),
+        (Some(refill), None, None) => {
             verify_owner_update(vector, start, |state| state.refilled(refill.capacity))
         }
-        (None, Some(play_start)) => {
+        (None, Some(play_start), None) => {
             verify_owner_update(vector, start, |_| State::start_of_play(play_start.energy))
         }
-        (Some(_), Some(_)) => Err(format!("{} both refills and starts play", vector.id).into()),
+        (None, None, Some(ring)) => verify_owner_update(vector, start, |state| {
+            ring.frames
+                .map_or(state, |frames| state.apply_ring_protection(frames))
+        }),
+        _ => Err(format!("{} has multiple owner updates", vector.id).into()),
     }
 }
 
@@ -211,7 +222,14 @@ fn samus_health_vectors() -> TestResult {
     let data = vectors()?;
     let modelled: Vec<_> = data.iter().filter(|v| v.evidence_kind.is_none()).collect();
     assert_eq!(modelled.len() + 3, data.len());
-    assert_eq!(modelled.len(), 41);
+    assert_eq!(modelled.len(), 45);
+    assert_eq!(
+        modelled
+            .iter()
+            .filter(|v| v.ring_protection.is_some())
+            .count(),
+        3
+    );
     assert_eq!(modelled.iter().filter(|v| v.refill.is_some()).count(), 4);
     assert_eq!(modelled.iter().filter(|v| v.start.is_some()).count(), 6);
     let recorded: Vec<_> = modelled
@@ -229,7 +247,9 @@ fn samus_health_vectors() -> TestResult {
             "R-flight-refills",
             "R-landing-site-start",
             "R-intro-creation",
-            "R-ceres-new-game"
+            "R-ceres-new-game",
+            "R-ring-protection-contact",
+            "R-ring-protection-next"
         ]
     );
     assert_eq!(
@@ -237,7 +257,7 @@ fn samus_health_vectors() -> TestResult {
             .iter()
             .filter(|v| v.source == Source::Constructed)
             .count(),
-        33
+        35
     );
     for vector in &modelled {
         if let Some(inputs) = &vector.inputs {
@@ -287,6 +307,7 @@ fn integration_admission_metadata_is_not_model_coverage() -> TestResult {
         assert!(vector.continues.is_none());
         assert!(vector.refill.is_none());
         assert!(vector.start.is_none());
+        assert!(vector.ring_protection.is_none());
         let inputs = vector
             .inputs
             .as_ref()
