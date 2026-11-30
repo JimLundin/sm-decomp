@@ -30,8 +30,8 @@ and the next room, which the room's loading (R2) loads. Whether the room she is 
 items dark (a room's own flag).
 
 **What it reads from the blocks (W2, world-blocks).** [DoorCells](world-blocks.md#doorcells)
-gives movement its collision answer. The passage reads the active door contacts presented by
-the room and decides which touch starts a passage.
+gives movement its collision answer and supplies each reached cell's door contact.
+`LastDoorWins` chooses among those contacts in reach order.
 
 **What it reads from the camera (CAM).** The camera's position, `P.S`, as the frame of the touch
 left it. The passage then sets it (§1.4); the camera doesn't run during the passage.

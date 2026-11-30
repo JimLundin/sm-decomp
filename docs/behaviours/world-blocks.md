@@ -1080,7 +1080,7 @@ the rule below, and the gaps record that no observation tells it from `Air`.
 
 ### DoorCells
 - kind: mechanic.
-- summary: each active cell of a placed door selects that door's exit.
+- summary: each active cell of a placed door gives movement and passage the door's contact.
 - params: none.
 - switch: none.
 - A placement owns its footprint in the source room and one exit. Each active cell in that
@@ -1089,8 +1089,11 @@ the rule below, and the gaps record that no observation tells it from `Air`.
   The key is a zero-based `DoorPlace` and can address the 129th entry [C-door-wide].
 - An active cell whose door leads to a doorway → air to movement and that doorway to passage.
   Changing the placement's exit changes the doorway selected from every active cell
-  [C-door-leads, C-door-wide]. The doorway supplies its arrival and
-  [LastDoorWins](world-doors.md#lastdoorwins) supplies the order.
+  [C-door-leads, C-door-wide].
+- For cells reached in order → report each cell's door contact in the same order. Each answer
+  gives its doorway, no passage, or no door. A reached cell outside this grid gives no door
+  to passage. An unlisted door mark remains a refusal. Passage applies
+  [LastDoorWins](world-doors.md#lastdoorwins) to those contacts [C-door-wide].
 - An active cell whose door has no passage → solid and no passage. An elevator's signal when
   she meets it is R1's (§8) [C-door-nowhere].
 - A cell replaced with solid → solid and no door contact. Other cells of the placement keep
