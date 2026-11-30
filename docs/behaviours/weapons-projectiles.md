@@ -169,8 +169,8 @@ Those decisions are caller inputs, not something inferred from velocity or raw p
 
 `World` receives the shot slot, heading, axis, centre, radii, leading boundary, perpendicular
 start, cell count and ordinal within that span. Radii are part of the reported contact receipt.
-The answers are `Blocks`, `Passes` or a typed refusal with the World's reason. Horizontal edges visit top to bottom and vertical
-edges left to right. An ordinary missile asks a point question with the slot, integer
+The answers are `Blocks`, `Passes` or a typed refusal with the World's reason. Horizontal
+edges visit top to bottom and vertical edges left to right. An ordinary missile asks a point question with the slot, integer
 centre and axis and receives the same set of answers. The room gives
 width/height in screens as words. World owns mapping this geometry into its content, including
 the named `ContactContinuation` contract: aliases caused by limited row/width range and contact
