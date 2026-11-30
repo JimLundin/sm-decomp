@@ -1,5 +1,5 @@
 pub const COLUMNS: usize = 16;
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Square {
     pub solid: [bool; 4],
 }
@@ -12,7 +12,7 @@ impl Square {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Surface {
     pub tops: [u8; COLUMNS],
     pub factor: u16,
@@ -26,10 +26,10 @@ impl Surface {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Slopes(Vec<Shape>);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shape {
     Square(Square),
     Surface(Surface),
