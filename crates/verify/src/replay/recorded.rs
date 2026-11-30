@@ -8,7 +8,7 @@ use super::{Sources, appearance, camera, data_failure, production_failure, progr
 use crate::cache::Cache;
 use game::production::{
     AdvanceInput, Borrowed, Content as WorldContent, FrameInput, Production, ProductionContent,
-    ProductionOutputs, ProductionRules, ProductionSeed, Rules as WorldRules, Selection, System,
+    ProductionOutputs, ProductionRules, ProductionSeed, Selection, System,
 };
 use game::state::owned::OwnedState;
 use serde::{Deserialize, Serialize};
@@ -310,10 +310,6 @@ fn appearance_recipe(wram: &[u8], sources: &Sources) -> Result<Recipe, Outcome> 
     let clips = WorldContent {
         appearance: Some(Box::new(content.appearance.clone())),
     };
-    let rules = WorldRules {
-        appearance: Some(samus_appearance::Rules::VANILLA),
-        ..WorldRules::default()
-    };
     Ok(Recipe {
         source: Context::Appearance(content.clone()),
         actual: Actual::Appearance(content),
@@ -322,7 +318,7 @@ fn appearance_recipe(wram: &[u8], sources: &Sources) -> Result<Recipe, Outcome> 
             Selection::from_fn(|system| system == System::Appearance),
         ),
         content: ProductionContent::Systems(Box::new(clips)),
-        rules: ProductionRules::Systems(Box::new(rules)),
+        rules: ProductionRules::Systems(Box::default()),
     })
 }
 
@@ -346,12 +342,6 @@ fn recipe(case: &Case, wram: &[u8], sources: &Sources, cache: &Cache) -> Result<
                 camera: Some(camera::seed(wram, &camera::Content)?),
                 ..game::World::default()
             };
-            let rules = WorldRules {
-                camera: Some(game::production::CameraRules::new(
-                    world_camera::Rules::REFERENCE,
-                )),
-                ..WorldRules::default()
-            };
             (
                 Context::Camera,
                 Actual::Camera,
@@ -360,7 +350,7 @@ fn recipe(case: &Case, wram: &[u8], sources: &Sources, cache: &Cache) -> Result<
                     Selection::from_fn(|system| system == System::Camera),
                 ),
                 ProductionContent::Systems(Box::default()),
-                ProductionRules::Systems(Box::new(rules)),
+                ProductionRules::Systems(Box::default()),
             )
         }
         [Responsibility::Appearance] => return appearance_recipe(wram, sources),

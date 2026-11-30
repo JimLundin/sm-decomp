@@ -4,7 +4,7 @@ use types::{Facing, Fixed, PIXEL, Px};
 
 use crate::input::LeadSetting;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Leads {
     pub right: Px,
     pub left: Px,
@@ -19,7 +19,7 @@ impl Leads {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub extra: Fixed,
     pub ahead: Leads,

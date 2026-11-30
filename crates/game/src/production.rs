@@ -168,7 +168,7 @@ pub enum AdmissionFault {
     WrongScope,
     EmptySelection,
     MissingSystemState(System),
-    MissingSystemContext(System),
+    MissingSystemContent(System),
     MissingPose(types::Pose),
     ConflictingPose(types::Pose),
     MovementTouchdownFigure,
@@ -246,9 +246,9 @@ impl Production {
             (
                 ProductionSeed::Systems(world, selection),
                 ProductionContent::Systems(content),
-                ProductionRules::Systems(rules),
+                ProductionRules::Systems(_),
             ) => {
-                systems::validate(&world, selection, content, rules)?;
+                systems::validate(&world, selection, content)?;
                 OwnedState::Systems { world, selection }
             }
             (
