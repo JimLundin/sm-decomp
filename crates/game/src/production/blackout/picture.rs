@@ -5,8 +5,8 @@ use crate::state::video::{
 };
 use data::assets::countdown::Figures;
 use interface_hud::CountdownPicture;
+use screens_blackout::{BlackoutLight, TimerSprite};
 use serde::{Deserialize, Serialize};
-use types::ceres_blackout::{BlackoutLight, TimerSprite};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Platform {

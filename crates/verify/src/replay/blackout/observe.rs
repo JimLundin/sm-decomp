@@ -6,7 +6,7 @@ use game::production::{
 };
 use game::state::video::Oam;
 use oracle_record::{Cut, FrameRecord, NmiKind};
-use types::ceres_blackout::{BlackoutLight, BlackoutPhase, ShaftStage, TimerActivity, WorkPass};
+use screens_blackout::{BlackoutLight, BlackoutPhase, ShaftStage, TimerActivity, WorkPass};
 
 fn field(name: &str, bytes: Vec<u8>) -> Observation {
     Observation {
@@ -38,7 +38,7 @@ fn phase_and_wait(phase: BlackoutPhase) -> (u16, u16) {
 
 pub(in crate::replay) fn live_scene(
     r: &FrameRecord,
-    scene: &types::ceres_blackout::BlackoutState,
+    scene: &screens_blackout::BlackoutState,
     video: &game::state::video::Video,
     (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
 ) -> Result<(), Outcome> {
@@ -161,6 +161,11 @@ pub(in crate::replay) fn actual(
     let state = prod
         .blackout()
         .ok_or_else(|| data_failure(None, "blackout projection"))?;
+    let capacity = prod
+        .blackout_supplies()
+        .ok_or_else(|| data_failure(None, "blackout supplies"))?
+        .energy_capacity
+        .get();
     let o = &state.owners;
     let scene = &o.scene;
     let (phase, wait) = phase_and_wait(scene.phase);
@@ -196,7 +201,7 @@ pub(in crate::replay) fn actual(
         u16::from(clock.hours.get()),
         o.random.number.0,
         o.health.energy.whole.get(),
-        o.run.profile.energy.capacity,
+        capacity,
     ]);
     let raw = oam_bytes(&state.video.memory.oam);
     let mut drawing = timer_oam(&raw)?;
@@ -214,7 +219,7 @@ pub(in crate::replay) fn actual(
                 .ok_or_else(|| data_failure(None, "blackout cartridge"))?
                 .into(),
         ),
-        field("requests", requests(out)),
+        field("requests", requests(out, capacity)),
     ];
     if late {
         let mut bytes = memory(
@@ -239,7 +244,7 @@ pub(in crate::replay) fn actual(
     Ok(fields)
 }
 
-fn requests(out: &Output) -> Vec<u8> {
+fn requests(out: &Output, capacity: u16) -> Vec<u8> {
     let mut req = Vec::new();
     for r in &out.requests {
         match r {
@@ -266,8 +271,8 @@ fn requests(out: &Output) -> Vec<u8> {
         let run = &dispatch.run;
         req.extend(words([
             run.finished.0,
-            run.health.energy.get(),
-            run.health.capacity.get(),
+            dispatch.health.energy.whole.get(),
+            capacity,
             u16::from(run.subtitles == types::zebes::SubtitleChoice::WithJapanese),
         ]));
     }

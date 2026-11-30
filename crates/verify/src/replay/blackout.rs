@@ -108,6 +108,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         standing: art,
         hud: None,
         ordinary: Some(seed::ordinary(&previous)?),
+        scoped_supplies: Some(seed::supplies(&previous)?),
     }));
     let rules = ProductionRules::Blackout;
     let production = Production::admit(

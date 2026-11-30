@@ -63,6 +63,7 @@ pub(super) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content)
             standing: Some(standing),
             hud: Some(hud),
             ordinary: Some(blackout::seed::ordinary(record)?),
+            scoped_supplies: None,
         },
         raster_opening,
         departure: departure_content(assets),

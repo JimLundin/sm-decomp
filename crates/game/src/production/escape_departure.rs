@@ -75,7 +75,7 @@ impl State {
                 };
                 let out = shaft
                     .blackout
-                    .step(work, &content.shaft)
+                    .step(work, &content.shaft, shaft.progress.inventory.supplies)
                     .map_err(|f| ProductionFault::Unsupported(Unsupported::Blackout(f)))?;
                 if out
                     .requests

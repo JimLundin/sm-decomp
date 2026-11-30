@@ -12,14 +12,15 @@ pub use hud::{HudContent, LockedHud};
 use interface_hud::{Countdown, CountdownInputs, CountdownPicture, FinishedFrames};
 pub use live_room::{LiveRoom, ReadyForBlank, TransferFault};
 pub use picture::Platform;
+use screens_blackout::{
+    BlackoutLight, BlackoutPhase, BlackoutState, DepartureHandoff, FlightRoute, Health, Mover,
+    OrdinaryHudInputs, ShaftStage, TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
+};
 use screens_blackout::{Cut as Part, PassSprite, Reach, RoomPass, Surroundings};
 pub use screens_blackout::{Request, RoomWork, SoundChannel};
 use serde::{Deserialize, Serialize};
-use types::ceres_blackout::{
-    BlackoutLight, BlackoutPhase, BlackoutState, CarriedRun, FlightRoute, Health, Mover,
-    OrdinaryHudInputs, ShaftStage, TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
-};
 use types::save_files::{ExploredCells, PendingAction, RunSnapshot};
+use types::supplies::Supplies;
 use types::{Area, StationId};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,6 +31,7 @@ pub struct Content {
     pub standing: Option<StandingArt>,
     pub hud: Option<HudContent>,
     pub ordinary: Option<OrdinaryHudInputs>,
+    pub scoped_supplies: Option<Supplies>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,7 +71,7 @@ pub struct Cut {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Dispatch {
-    pub run: CarriedRun,
+    pub run: DepartureHandoff,
     pub health: samus_health::State,
     pub oam: Oam,
 }
@@ -103,7 +105,12 @@ impl State {
         content: &Content,
         cut: Cut,
     ) -> Result<super::ProductionOutputs, super::ProductionFault> {
-        self.step(cut, content)
+        let supplies = content
+            .scoped_supplies
+            .ok_or(super::ProductionFault::Unsupported(
+                super::Unsupported::Blackout(Fault::OrdinaryHud),
+            ))?;
+        self.step(cut, content, supplies)
             .map(|out| super::ProductionOutputs::Blackout(Box::new(out)))
             .map_err(|why| super::ProductionFault::Unsupported(super::Unsupported::Blackout(why)))
     }
@@ -147,14 +154,20 @@ impl State {
 
     pub fn advance(&mut self, cut: Cut, content: &Content) -> Result<Output, Fault> {
         let mut next = self.clone();
-        let output = next.step(cut, content)?;
+        let supplies = content.scoped_supplies.ok_or(Fault::OrdinaryHud)?;
+        let output = next.step(cut, content, supplies)?;
         *self = next;
         Ok(output)
     }
 
-    pub(super) fn step(&mut self, cut: Cut, content: &Content) -> Result<Output, Fault> {
+    pub(super) fn step(
+        &mut self,
+        cut: Cut,
+        content: &Content,
+        supplies: Supplies,
+    ) -> Result<Output, Fault> {
         let requests = match cut.work {
-            Work::Fresh { reached } => self.begin(reached, cut.standing, content)?,
+            Work::Fresh { reached } => self.begin(reached, cut.standing, content, supplies)?,
             Work::Interrupted => self.part(Part::Continue, cut)?,
             Work::VerticalEnded => self.part(Part::VerticalIntervalEnded, cut)?,
             Work::SaveCompleted => self.part(Part::SaveCompleted, cut)?,
@@ -233,18 +246,19 @@ impl State {
         reached: bool,
         standing: Option<StandingFrame>,
         content: &Content,
+        supplies: Supplies,
     ) -> Result<Vec<Request>, Fault> {
         let ordinary = content.ordinary.as_ref().ok_or(Fault::OrdinaryHud)?;
         let o = &self.owners;
         let health = Health {
             energy: o.health.energy.whole,
-            capacity: ordinary.capacity,
         };
         let language = o.run.profile.settings.language;
         let surroundings = |reach, timer_sprites| Surroundings {
             reach,
             timer_sprites,
             health,
+            supplies,
             ordinary_hud: ordinary.clone(),
             language,
         };

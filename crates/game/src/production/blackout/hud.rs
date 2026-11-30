@@ -3,16 +3,14 @@ use crate::exact::tilemap::TileQueue;
 use crate::intent::{OverlayRows, TileWrite};
 use crate::production::hud::entries;
 use crate::state::video::NmiBatch;
-use enum_map::EnumMap;
 use interface_hud::{
-    Ammo, Ammunition, CancelButton, Controls, CountdownInputs, CountdownPicture, Dropped, Energy,
-    FinishedFrames, FrameCount, FrameInputs, HerMap, HudPictures, MiniMapInputs, MovedBy, Reserve,
-    Room, Rules, SelectButton, Status, Stock, StockAtStart,
+    CancelButton, Controls, CountdownInputs, CountdownPicture, Dropped, FinishedFrames, FrameCount,
+    FrameInputs, HerMap, HudPictures, MiniMapInputs, MovedBy, Room, Rules, SelectButton,
+    StockAtStart,
 };
+use screens_blackout::{CountdownRuns, LockedStatusBar, Mover};
 use serde::{Deserialize, Serialize};
 use types::Pair;
-use types::ceres_blackout::{CountdownRuns, Mover, StatusBarInputs};
-use types::supplies::{self, ReserveMode};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct LockedHud {
@@ -55,24 +53,15 @@ impl LockedHud {
     pub(in crate::production) fn prepare(
         &mut self,
         content: &HudContent,
-        bar: &StatusBarInputs,
+        bar: &LockedStatusBar,
         batch: &mut NmiBatch,
     ) -> Result<CountdownPicture, Fault> {
         if !bar.events.is_empty() {
             return Err(Fault::Hud);
         }
         let ordinary = &bar.ordinary;
-        let status = Status {
-            energy: Energy {
-                now: bar.energy.get(),
-                capacity: ordinary.capacity.get(),
-            },
-            reserve: Reserve {
-                energy: ordinary.reserve.get(),
-                mode: reserve_mode(ordinary.reserve_mode),
-            },
-            ammunition: ammunition(&ordinary.ammunition).ok_or(Fault::Hud)?,
-        };
+        let status =
+            crate::production::played::hud::status(bar.energy, &bar.supplies).ok_or(Fault::Hud)?;
         let frame = FrameInputs {
             frame: FrameCount(bar.frame.0),
             stock_at_start: content.stock,
@@ -133,23 +122,4 @@ pub(super) const fn runs(countdown: CountdownRuns) -> interface_hud::CountdownRu
         CountdownRuns::Counts => interface_hud::CountdownRuns::MaintainCountdown,
         CountdownRuns::OnlyShows => interface_hud::CountdownRuns::PresentationOnly,
     }
-}
-
-const fn reserve_mode(mode: ReserveMode) -> interface_hud::ReserveMode {
-    match mode {
-        ReserveMode::Automatic => interface_hud::ReserveMode::Auto,
-        ReserveMode::Manual | ReserveMode::NoTank => interface_hud::ReserveMode::Manual,
-    }
-}
-
-fn ammunition(supplies: &EnumMap<supplies::Ammo, supplies::Stock>) -> Option<Ammunition> {
-    let stock = |kind| {
-        let supplies::Stock { count, capacity } = supplies[kind];
-        Stock { count, capacity }
-    };
-    Ammunition::new(enum_map::enum_map! {
-        Ammo::Missiles => stock(supplies::Ammo::Missiles),
-        Ammo::SuperMissiles => stock(supplies::Ammo::SuperMissiles),
-        Ammo::PowerBombs => stock(supplies::Ammo::PowerBombs),
-    })
 }
