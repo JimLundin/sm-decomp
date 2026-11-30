@@ -283,13 +283,7 @@ fn built(
         .start_room(&at_start, &placements)
         .map_err(LoadFault::Placement)?;
     let content = imported_exits(room);
-    let level = blocks
-        .cells
-        .cells()
-        .iter()
-        .zip(level)
-        .map(|(cell, source)| data::level::cell::block(cell, source.kind))
-        .collect();
+    let packed_slopes = shaft_entry::packed_slopes(level.into_iter().map(|block| block.kind));
     let camera = CameraInputs {
         screens: blocks.screens.kinds.iter().copied().map(screen).collect(),
         size: [room.size.width, room.size.height].map(u16::from),
@@ -301,8 +295,7 @@ fn built(
         entered_through,
         tileset: Some(version.tileset),
         entry: shaft_entry::State {
-            width,
-            cells: level,
+            packed_slopes,
             ..shaft_entry::State::default()
         },
         geometry: MovementWorld::new(blocks.cells, content, Vec::new())

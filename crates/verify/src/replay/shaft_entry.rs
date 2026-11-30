@@ -1,9 +1,9 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source;
 use core::num::Wrapping;
-use data::level::Block;
+use data::level::{Block, BlockKind, cell};
 use game::{
-    production::shaft_entry::{Haze, Rotation, State, View},
+    production::shaft_entry::{Haze, Rotation, State, View, packed_slopes},
     state::video::{BgMode, Mode7, Mode7Select},
 };
 use oracle_record::FrameRecord;
@@ -74,25 +74,6 @@ pub(super) fn observed(record: &FrameRecord) -> Result<State, Outcome> {
     let wram = &record.wram;
     let get = |at| word(wram, at);
     let width = get(source::ROOM_WIDTH_IN_BLOCKS.offset)?;
-    let height = get(source::ROOM_HEIGHT_IN_BLOCKS.offset)?;
-    let length = usize::from(width).saturating_mul(usize::from(height));
-    let words = source::LEVEL_DATA
-        .read(wram)
-        .ok()
-        .and_then(|bytes| bytes.get(..length.saturating_mul(2)))
-        .ok_or_else(|| data_failure(Some(record.index), "shaft level words"))?;
-    let marks = source::BTS
-        .read(wram)
-        .ok()
-        .and_then(|bytes| bytes.get(..length))
-        .ok_or_else(|| data_failure(Some(record.index), "shaft level marks"))?;
-    let cells = words
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .zip(marks)
-        .map(|(word, mark)| Block::new(u16::from_le_bytes(*word), *mark))
-        .collect();
     let view = recorded(record)?;
     let placement = if get(0x1c85)? == 0xba48 {
         let index = get(0x1cd5)? / 2;
@@ -109,8 +90,7 @@ pub(super) fn observed(record: &FrameRecord) -> Result<State, Outcome> {
     };
     let [scale_x, shear_x, shear_y, scale_y, centre_x, centre_y] = record.ppu.m7;
     Ok(State {
-        width,
-        cells,
+        packed_slopes: Default::default(),
         placement,
         displayed: Mode7 {
             select: Mode7Select(record.ppu.m7sel),
@@ -182,17 +162,70 @@ fn view_bytes(hud: BgMode, room: BgMode, lines: u8, affine: bool, transform: &Mo
     software
 }
 
-fn grid(width: u16, cells: &[Block]) -> Result<Vec<u8>, Outcome> {
+pub(super) fn seeded(record: &FrameRecord) -> Result<State, Outcome> {
+    let mut state = observed(record)?;
+    let (_, cells) = recorded_cells(record)?;
+    state.packed_slopes = packed_slopes(
+        cells.map(|(word, mark)| Block::new(u16::from_le_bytes(word), mark).kind),
+    );
+    Ok(state)
+}
+
+fn recorded_cells(
+    record: &FrameRecord,
+) -> Result<(u16, impl Iterator<Item = ([u8; 2], u8)> + '_), Outcome> {
+    let wram = &record.wram;
+    let get = |at| word(wram, at);
+    let width = get(source::ROOM_WIDTH_IN_BLOCKS.offset)?;
+    let height = get(source::ROOM_HEIGHT_IN_BLOCKS.offset)?;
+    let length = usize::from(width).saturating_mul(usize::from(height));
+    let words = source::LEVEL_DATA
+        .read(wram)
+        .ok()
+        .and_then(|bytes| bytes.get(..length.saturating_mul(2)))
+        .ok_or_else(|| data_failure(Some(record.index), "shaft level words"))?;
+    let marks = source::BTS
+        .read(wram)
+        .ok()
+        .and_then(|bytes| bytes.get(..length))
+        .ok_or_else(|| data_failure(Some(record.index), "shaft level marks"))?;
+    Ok((
+        width,
+        words
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .zip(marks)
+            .map(|(&word, &mark)| (word, mark)),
+    ))
+}
+
+fn grid(width: u16, cells: impl IntoIterator<Item = ([u8; 2], u8)>) -> Vec<u8> {
     let mut grid = width.to_le_bytes().to_vec();
-    for block in cells {
-        grid.extend(block.word().to_le_bytes());
-        grid.push(
-            block.kind.cartridge_bts().ok_or_else(|| {
-                data_failure(None, "shaft level mark outside the cartridge format")
-            })?,
-        );
+    for (word, mark) in cells {
+        grid.extend(word);
+        grid.push(mark);
     }
-    Ok(grid)
+    grid
+}
+
+fn live_grid(state: &State, cells: &world_blocks::RoomCells) -> Result<Vec<u8>, Outcome> {
+    let mut bytes = u16::from(cells.width()).to_le_bytes().to_vec();
+    for (index, cell) in cells.cells().iter().enumerate() {
+        let source = state
+            .packed_slopes
+            .get(&index)
+            .copied()
+            .map_or_else(BlockKind::default, BlockKind::Slope);
+        let block = cell::block(cell, source);
+        let mark = block
+            .kind
+            .cartridge_bts()
+            .ok_or_else(|| data_failure(None, "shaft cell mark"))?;
+        bytes.extend(block.word().to_le_bytes());
+        bytes.push(mark);
+    }
+    Ok(bytes)
 }
 
 const fn placement(placement: DoorPlacement) -> Option<[u16; 2]> {
@@ -202,7 +235,10 @@ const fn placement(placement: DoorPlacement) -> Option<[u16; 2]> {
     }
 }
 
-pub(super) fn fields(state: &State) -> Result<Vec<Observation>, Outcome> {
+pub(super) fn fields(
+    state: &State,
+    cells: &world_blocks::RoomCells,
+) -> Result<Vec<Observation>, Outcome> {
     let view = state.view;
     Ok(vec![
         part(
@@ -222,7 +258,7 @@ pub(super) fn fields(state: &State) -> Result<Vec<Observation>, Outcome> {
         ),
         part("affine-registers", canonical::to_bytes(&state.displayed)),
         part("rotation", canonical::to_bytes(&view.rotation)),
-        part("cells", grid(state.width, &state.cells)?),
+        part("cells", live_grid(state, cells)?),
         part(
             "placement",
             canonical::to_bytes(&placement(state.placement)),
@@ -234,6 +270,7 @@ pub(super) fn fields(state: &State) -> Result<Vec<Observation>, Outcome> {
 pub(super) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
     let state = observed(record)?;
     let view = recorded(record)?;
+    let (width, cells) = recorded_cells(record)?;
     Ok(vec![
         part(
             "view",
@@ -247,7 +284,7 @@ pub(super) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome
         ),
         part("affine-registers", canonical::to_bytes(&state.displayed)),
         part("rotation", canonical::to_bytes(&view.rotation)),
-        part("cells", grid(state.width, &state.cells)?),
+        part("cells", grid(width, cells)),
         part(
             "placement",
             canonical::to_bytes(&placement(state.placement)),

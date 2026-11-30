@@ -1137,7 +1137,11 @@ impl<'a> Run<'a> {
         let shaft = frame.witnesses.shaft()?;
         if shaft.entry.contains(frame.place) {
             expected.extend(super::shaft_entry::expected(current)?);
-            actual.extend(super::shaft_entry::fields(&self.state.passage.room.entry)?);
+            let room = &self.state.passage.room;
+            actual.extend(super::shaft_entry::fields(
+                &room.entry,
+                room.geometry.cells(),
+            )?);
             platform::compare_shaft_background(
                 &shaft.background,
                 self.state.room_tiles,

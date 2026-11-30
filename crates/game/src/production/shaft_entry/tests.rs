@@ -1,29 +1,39 @@
 use super::*;
+use data::level::{BlockKind, cell};
+use types::room_cell::{DoorMark, DoorPlace, Inside, MarkMeaning, ReactingMark};
+use types::{Flip, Picture};
+
+const ESCAPE: Setup = Setup {
+    door: DoorRule::ToCeresElevatorShaft,
+    room: RoomSetup::CeresHazeDoorShut { top: [2, 1] },
+    ridley_beaten: true,
+};
 
 #[test]
 fn the_escape_setup_closes_four_cells_and_keeps_the_display_settings() {
-    let block = Block::new(0x9d12, 19);
-    let mut entry = State {
-        width: 3,
-        cells: vec![block; 18],
-        ..State::default()
+    let block = RoomCell {
+        kind: CellKind::Door,
+        look: Look {
+            picture: Picture::new(274).unwrap(),
+            flip: Flip::Both,
+        },
+        mark: Mark::Number(19),
     };
+    let mut cells = world_blocks::RoomCells::new(3, vec![block.clone(); 18]).unwrap();
+    let mut entry = State::default();
     entry.view.hud = BgMode(5);
     entry.view.select = Mode7Select(65);
-    let setup = Setup {
-        door: DoorRule::ToCeresElevatorShaft,
-        room: RoomSetup::CeresHazeDoorShut { top: [2, 1] },
-        ridley_beaten: true,
-    };
     let invalid = Setup {
         room: RoomSetup::CeresHazeDoorShut { top: [2, 3] },
-        ..setup
+        ..ESCAPE
     };
     let before = entry.clone();
-    assert!(entry.fetch(invalid).is_err());
+    let original = cells.clone();
+    assert!(entry.fetch(invalid, &mut cells).is_err());
     assert_eq!(entry, before);
-    let closed = entry.fetch(setup).unwrap();
-    assert_eq!(closed.len(), 4);
+    assert_eq!(cells, original);
+
+    entry.fetch(ESCAPE, &mut cells).unwrap();
     assert_eq!(entry.view.hud, BgMode(5));
     assert_eq!(entry.view.transform().select, Mode7Select(65));
     assert_eq!(entry.view.mode(), BgMode::AFFINE);
@@ -31,27 +41,49 @@ fn the_escape_setup_closes_four_cells_and_keeps_the_display_settings() {
     assert_eq!(entry.placement, DoorPlacement::Pending(Pair { x: 2, y: 1 }));
     entry.run_blocks();
     assert_eq!(entry.placement, DoorPlacement::Absent);
-    for (index, actual) in entry.cells.iter().enumerate() {
-        assert_eq!(actual.tile, block.tile);
+    for (index, actual) in cells.cells().iter().enumerate() {
         let sealed = [5, 8, 11, 14].contains(&index);
-        assert_eq!(
-            actual.kind,
-            if sealed {
-                BlockKind::Solid(data::level::Bts(19))
-            } else {
-                block.kind
-            }
-        );
+        let expected = RoomCell {
+            kind: if sealed { CellKind::Solid } else { block.kind },
+            ..block.clone()
+        };
+        assert_eq!(*actual, expected);
     }
 }
 
 #[test]
-fn the_shaft_adapter_carries_each_block_kind_with_its_look_and_mark() {
-    for kind in 0u8..=15 {
-        for mark in 0..=255 {
-            for word in [0, 0x0400, 0x0bff, 0x0fff] {
-                let original = Block::new((u16::from(kind) << 12) | word, mark);
-                assert_eq!(room_cell(original).and_then(block), Some(original));
+fn escape_seals_keep_the_look_and_complete_mark_for_every_cell_kind() {
+    let marks = [
+        Mark::Number(231),
+        Mark::Door(DoorMark {
+            door: DoorPlace::new(51).unwrap(),
+            flag: true,
+        }),
+        Mark::Reach(-40),
+        Mark::Reacting(ReactingMark {
+            number: 197,
+            means: MarkMeaning::Inert,
+            inside: Inside::HoldsPlace,
+        }),
+    ];
+    for nybble in 0..16 {
+        for mark in &marks {
+            let original = RoomCell {
+                kind: cell::cell_kind(BlockKind::new(nybble, 0)),
+                look: Look {
+                    picture: Picture::new(u16::from(nybble)).unwrap(),
+                    flip: Flip::Across,
+                },
+                mark: mark.clone(),
+            };
+            let mut cells = world_blocks::RoomCells::new(3, vec![original.clone(); 18]).unwrap();
+            State::default().fetch(ESCAPE, &mut cells).unwrap();
+            for (at, cell) in cells.cells().iter().enumerate() {
+                let mut expected = original.clone();
+                if [5, 8, 11, 14].contains(&at) {
+                    expected.kind = CellKind::Solid;
+                }
+                assert_eq!(*cell, expected);
             }
         }
     }

@@ -138,7 +138,7 @@ pub(super) fn room(
         area: room.place.area,
         entered_through: entrance,
         tileset,
-        entry: crate::replay::shaft_entry::observed(record)?,
+        entry: crate::replay::shaft_entry::seeded(record)?,
         geometry: inputs.geometry.clone(),
         places: world_blocks::Places::default(),
         screens: screens(seed)?,
