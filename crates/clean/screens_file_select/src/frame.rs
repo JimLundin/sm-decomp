@@ -15,9 +15,9 @@ pub fn frame_end(
     still_in(*state)?;
     let mut playing = *state;
     let mut reports = Vec::new();
-    for &buttons in input::finished_frames(&end) {
+    for &pressed in input::finished_frames(&end) {
         still_in(playing)?;
-        reports.push(finished_frame(&mut playing, buttons, save, *rules));
+        reports.push(finished_frame(&mut playing, pressed, save, *rules));
     }
     *state = playing;
     Ok(reports)
