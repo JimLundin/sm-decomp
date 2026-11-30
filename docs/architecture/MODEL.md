@@ -528,7 +528,10 @@ a spec shaped like them.
   means it isn't State, so it is not decoded or compared (decision 3). A quantity that is State
   is one a caller can set to any value the spec allows and read back, so the engine can carry,
   save and restore it; the spec says so where the model's memory is listed. ROM codes belong in
-  the decode notes.
+  the decode notes. For a quantity with fixed bounds, give the inclusive range and name the
+  [shared mechanism](../cleanroom/MECHANISMS.md#checked-ranges). State what the rule does at
+  a limit that affects play, with a case that reaches it. Give its saved width when the
+  existing save format fixes it.
 - **Each entry:** id, kind, summary, rule, params, switch, and **checked**. Its source in the
   original goes in the decode notes, never in the spec. The catalogue's bullets follow one schema,
   which `vector_file::spec` reads:
