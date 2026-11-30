@@ -1,5 +1,7 @@
 # The intro: behaviour spec
 
+Mechanisms: types::button, types::palette
+
 What the player sees at the start of the intro: the screen stays dark while the first tune
 loads, then slowly brightens on the opening's words; they hold while the first tune plays and the
 second follows, then the picture slowly darkens. Page 1 is made ready in the dark, and once its
@@ -142,7 +144,7 @@ and its `after` reads them back.
 | the equipment lent | an event, as the intro begins: her missiles and their capacity 900 and the default buttons, for the played scenes | the owners of her equipment and of the buttons |
 | the equipment returned | an event, as the intro ends: her missiles and their capacity 0 and the player's own buttons back, undoing what the played scenes lent | the owners of her equipment and of the buttons |
 | the flashback request | `StartZebesFight` or `HideFightSamusAndShots`, events. Production applies the start before room play and the hide after room play, before drawing | production and the fight owners |
-| the discovery request | `StartDiscovery` or `FinishDiscovery`, events. Apply start before room play and finish after room play before drawing | production and the discovery encounter |
+| the discovery request | `StartDiscovery` or `FinishDiscovery`, events. Discovery applies start before room play and finish after the final room turn | production and the discovery encounter |
 | the picture selected | `Discovery`, `Delivery` or `Examination`, event | production and the renderer |
 | the picture's scroll | x and y in px, every frame | E4 |
 | the discovery dissolve count | frames remaining after the intro's stage step | the demo producer |
@@ -544,7 +546,8 @@ and its `after` reads them back.
   full colours and their steps, set the incoming text levels to black and publish the colours
   [R-page3-start, C-page3-prepare].
 - `OutOfDiscovery`, the return count reaches 0 this frame → request `FinishDiscovery`
-  after Samus's last room step and before drawing [R-discovery-hide].
+  as part of the intro stage step. [Discovery](screens-discovery.md#discoveryroomturn)
+  applies the finish after Samus's last room turn and before drawing [R-discovery-hide].
 - checked: oracle (recorded cases D3–D6); constructed.
 
 ### DeliveryBegins

@@ -223,8 +223,9 @@ and the latched new pad press at each join. Advances of `05B6` count finished fr
   632 finished frames later, the sum of the egg's picture holds. Production receives the
   cue from the encounter.
 - The demo reads Samus's whole x before room motion and the intro's count after the
-  dissolve step. On D6, its release applies within Samus's last room turn. Deliver
-  `FinishDiscovery` after that turn. The discovery encounter owns the egg, baby,
+  dissolve step. On D6, the intro requests `FinishDiscovery` when the count reaches
+  zero. The demo's release applies within Samus's last room turn, and discovery
+  applies the pending finish after that turn. The encounter owns the egg, baby,
   fragments, drops, sound requests and draw order. After the encounter's cleanup,
   E1 uses the new visibility. Compare the actor lifecycle in discovery replay and the
   intro's start and finish requests in intro replay. A scoped intro run can supply the
