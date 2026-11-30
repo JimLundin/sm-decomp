@@ -53,7 +53,8 @@ impl Inputs {
 
 fn expected(record: &oracle_record::FrameRecord) -> Result<ExpectedCut, Outcome> {
     let wram = &record.wram;
-    let mut fields = grid(&backed_grid(wram)?)?;
+    let (size, cells) = recorded_grid(wram)?;
+    let mut fields = grid_fields(size, cells);
     fields.extend(ActorView::read(wram)?.observations());
     fields.push(clock(word(wram, source::NMI_FRAME_COUNTER_WORD)?));
     Ok(ExpectedCut {
@@ -267,12 +268,12 @@ fn pose_id(pose: Pose) -> Result<u16, Outcome> {
     .ok_or_else(|| data_failure(None, "intro room played pose"))
 }
 
-fn backed_grid(wram: &[u8]) -> Result<CollisionGrid, Outcome> {
+fn recorded_grid(wram: &[u8]) -> Result<(GridSize, impl Iterator<Item = (u16, u8)> + '_), Outcome> {
     let size = GridSize {
         columns: word(wram, source::ROOM_WIDTH_IN_BLOCKS)?,
         rows: word(wram, source::ROOM_HEIGHT_IN_BLOCKS)?,
     };
-    let raw = source::LEVEL_DATA
+    let words = source::LEVEL_DATA
         .read(wram)
         .ok()
         .and_then(|level| level.get(..BACKED_CELLS.saturating_mul(2)))
@@ -282,15 +283,22 @@ fn backed_grid(wram: &[u8]) -> Result<CollisionGrid, Outcome> {
         .ok()
         .and_then(|marks| marks.get(..BACKED_CELLS))
         .ok_or_else(|| data_failure(None, "cell mark mirror"))?;
-    let cells = raw
+    let cells = words
         .as_chunks::<2>()
         .0
         .iter()
         .zip(marks)
-        .map(|(&[lo, hi], &bts)| {
+        .map(|(&word, &mark)| (u16::from_le_bytes(word), mark));
+    Ok((size, cells))
+}
+
+fn backed_grid(wram: &[u8]) -> Result<CollisionGrid, Outcome> {
+    let (size, cells) = recorded_grid(wram)?;
+    let cells = cells
+        .map(|(word, mark)| {
             Some(BackedCell {
-                block: intro::room_block(u16::from_le_bytes([lo, hi]))?,
-                mark: intro::cell_mark(bts),
+                block: intro::room_block(word)?,
+                mark: intro::cell_mark(mark),
             })
         })
         .collect::<Option<_>>()
@@ -299,15 +307,26 @@ fn backed_grid(wram: &[u8]) -> Result<CollisionGrid, Outcome> {
 }
 
 fn grid(grid: &CollisionGrid) -> Result<Vec<Observation>, Outcome> {
+    let cells = grid
+        .cells
+        .iter()
+        .map(|cell| {
+            let word = intro::room_word(cell.block)
+                .ok_or_else(|| data_failure(None, "intro room cell word"))?;
+            let mark = intro::mark_bts(cell.mark)
+                .ok_or_else(|| data_failure(None, "intro room cell mark"))?;
+            Ok((word, mark))
+        })
+        .collect::<Result<Vec<_>, Outcome>>()?;
+    Ok(grid_fields(grid.size, cells))
+}
+
+fn grid_fields(size: GridSize, cells: impl IntoIterator<Item = (u16, u8)>) -> Vec<Observation> {
     let mut fields = vec![
-        Observation::quantity("intro-room.width", i64::from(grid.size.columns)),
-        Observation::quantity("intro-room.height", i64::from(grid.size.rows)),
+        Observation::quantity("intro-room.width", i64::from(size.columns)),
+        Observation::quantity("intro-room.height", i64::from(size.rows)),
     ];
-    for (index, cell) in grid.cells.iter().enumerate() {
-        let word = intro::room_word(cell.block)
-            .ok_or_else(|| data_failure(None, "intro room cell word"))?;
-        let mark =
-            intro::mark_bts(cell.mark).ok_or_else(|| data_failure(None, "intro room cell mark"))?;
+    for (index, (word, mark)) in cells.into_iter().enumerate() {
         fields.push(Observation::quantity(
             format!("intro-room.cell.{index}"),
             i64::from(word),
@@ -317,7 +336,7 @@ fn grid(grid: &CollisionGrid) -> Result<Vec<Observation>, Outcome> {
             i64::from(mark),
         ));
     }
-    Ok(fields)
+    fields
 }
 
 fn clock(count: u16) -> Observation {

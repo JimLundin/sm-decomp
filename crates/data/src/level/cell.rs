@@ -110,6 +110,15 @@ pub fn block(cell: &RoomCell, source: BlockKind) -> Block {
 }
 
 #[must_use]
+pub fn word(kind: CellKind, look: Look) -> u16 {
+    Block {
+        kind: BlockKind::new(nybble(kind), 0),
+        tile: tile(look),
+    }
+    .word()
+}
+
+#[must_use]
 pub const fn tile(look: Look) -> Tile {
     let (x_flip, y_flip) = flips(look.flip);
     Tile {
