@@ -127,6 +127,34 @@ All 26 are among the 786 frames the reference model matches with the importer's 
 (`harness_hits.py`). None was re-derived as a vector: each rule already had a constructed vector,
 and a re-derived after would be the model's, not the record's.
 
+## The shared programs (round #1178)
+
+The scripts became programs of the shared kind (`types::program`). Its step rules are
+`TheScriptsRun`'s arms, written from two sources:
+- **screens-intro's `ScriptSteps`** ([screens-intro.decode.md](screens-intro.decode.md),
+  Sources): the go-on, the repeat with its count, and the signal, with the intro's recorded cases
+  E1-E3, B1, P5 and W1-W3 and its constructed `C-script-*` vectors. The intro's own vectors stay
+  its own; this spec restates the rules in its words.
+- **this spec's cases** (`PR-*`, "The shared steps' cases"): constructed, for the steps no blocks
+  content reaches. The vector file can't hold them (its step forms are sound, show, regrow and
+  end, and it stays byte-identical), so the implementer writes them as tests of the shared module.
+  Each was run on the root's prototype of the core, `~/scratch/proposal-1178-check`, in a copy
+  with one test that states every case's program, cursor, owner and result
+  (`$TEMP/collab/program-1178-obs-model/src/cases.rs`); all agree.
+
+The prototype's own tests compare the core with screens_intro's `run` and world_blocks'
+`Running::advance` on 20,000 random scripts each, which is the evidence that the restated rules
+change no blocks or intro behaviour.
+
+For the integrator: a running reaction's saved form changes from `{ next, wait }` to the cursor.
+Production never holds one: `room_loading::content` builds the places empty and nothing in play
+steps the blocks (`blocks/missing-requests` stays the Unsupported boundary), and the replay
+baseline stores no State schema, so no receipt moves. The 1 to 32,767 bound leaves the model:
+the vector file's reader keeps it on a show's frames, a first wait and a wait. The importer
+keeps it on a show's frames (`crates/data/src/blocks.rs`); it reads a first wait unchecked, and
+that check comes with a later import round, which the root schedules. No content of the game is
+outside it (§The importer's scan).
+
 ## The split of W2
 
 The four parts are cut by verifiability and by the PLM families they hold:
@@ -150,8 +178,9 @@ Items (`$EED3`, `$EED7`..`$EFxx`) are W3's.
 | a place | PLM slot `x = 2 × place`, `$1C37,x` ≠ 0 | slot index ÷ 2 |
 | its reaction and script | `$1C37,x` (PLM ID) | `importer.BY_ID`: the ID's reaction and which script (`$D098`..`$D0B4` the bomb block's `touched`, `$D0B8`..`$D0D4` its `broken`, `$CFFC`..`$D024` and the lists `$C91C`/`$C922` `revealed`, the rest `broken`); the bombed special IDs name only the shape, so the reaction is the cell's mark |
 | its cell | `$1C87,x` (block index × 2) | ÷ 2, then `(i mod w, i div w)`, `w` = `$07A5` |
-| its next step | `$1D27,x` (instruction list pointer) | the index of the step whose instruction is at that address (`importer.script`, `at`); after a draw the pointer is past it, so it names the next step |
-| its wait | `$7E:DE1C,x` (instruction timer) | as is: 1 to 7FFFh at every commit (a block spawn sets 1, `$84:8514`, and a setup its first wait; a show sets its frames, which the importer holds to 1..7FFFh; `$84:85E0` decrements before it tests, so a 0 would wait 65,536 frames). A 0 is a harness defect |
+| where its script stands | `$1D27,x` (instruction list pointer) | the index of the step whose instruction is at that address (`importer.script`, `at`); after a draw the pointer is past it, so it names the next step, `next`. The cursor is on step `next − 1` when that step holds (a show or a `Regrow`), before step `next` otherwise (spec §1.2, the vectors' places) |
+| its count | none: the importer writes no repeat (its steps are a sound, a show, a regrow and an end, and it follows each go to; §The importer's mapping) | none, always |
+| its hold (wait) | `$7E:DE1C,x` (instruction timer) | as is: 1 to 7FFFh at every commit (a block spawn sets 1, `$84:8514`, and a setup its first wait; a show sets its frames, which the importer holds to 1..7FFFh; `$84:85E0` decrements before it tests, so a 0 would wait 65,536 frames). A 0 is a harness defect |
 | what it grows back as | `$1E17,x` (PLM respawn block) | bits 12-15 as one of the six reacting kinds (§9.1); the low bits are the whole look, which is the reaction's. Decoded for every running reaction whose script has a `Regrow`: the setup writes it at the start and only the draw block instruction reads it, so it holds for the reaction's whole life. Junk (the last occupant's) for the `$B3C1` shot blocks and the `revealed` scripts (`$84:CFA0`, `$CF60`, `$CF99` don't write it), which have no `Regrow` and never read it |
 | a scroll reaction | `$1C37,x` = `$B703`, `$1DC7,x` (room argument: its scroll change list in bank `$8F`) | the list: byte pairs (screen index, value) up to a byte with bit 7 set; screen `(n mod w, n div w)` with `w` = `$07A9`; value 0 `Closed`, 1 `Short`, 2 `Open` |
 | its touched | `$1E17,x` bit 15 (the trigger, set by `$84:B393`, which also moves `$1D27,x` past the sleep and sets the timer to 1) | set: touched. The scroll update (`$84:8B55`) clears it in the next pass, so only a paused frame leaves it set at a commit |
@@ -326,7 +355,7 @@ delete themselves at the next pass (`$84:AAE3`), so they hold a place until it a
 | Entry | Source |
 | --- | --- |
 | Places | Spawn PLM (to current block index) `$84:84E7` (free slot from 4Eh down, `$84:84ED`..`$84:84F7`; none: return, carry unchanged); the setups that delete themselves (`STA $1C37,y` = 0 in `$CE37`, `$CDEA`, `$CE83`, `$CEDA`, `$CF2E`, `$CF67`, `$CFA0`) |
-| TheScriptsRun | PLM handler `$84:85B4` (slots 4Eh down to 0; paused while `$1C23` bit 15 is clear, `$84:85BA`), Process PLM `$84:85DA` (timer decrement `$84:85E0`, instruction loop `$84:85EE`, draw `$84:85FD`..`$84:861A`), sleep and delete `$84:86B4`, `$84:86BC`; Game state 8 `$82:8B44` (the PLM handler after Samus's handlers and the projectiles, `$82:8B71`) |
+| TheScriptsRun | the shared steps: §The shared programs; PLM handler `$84:85B4` (slots 4Eh down to 0; paused while `$1C23` bit 15 is clear, `$84:85BA`), Process PLM `$84:85DA` (timer decrement `$84:85E0`, instruction loop `$84:85EE`, draw `$84:85FD`..`$84:861A`), sleep and delete `$84:86B4`, `$84:86BC`; Game state 8 `$82:8B44` (the PLM handler after Samus's handlers and the projectiles, `$82:8B71`) |
 | PatternCells* | Process PLM draw instruction `$84:861E` (row and column loops, `$84:8664` offsets); the BTS is never written by a draw |
 | Regrowing | draw PLM block `$84:8B17`/`$84:8B05` (`$1E17` written back, timer 1, `$84:8B34`); the respawn block `[block] & F000h | tile` in each setup (`$84:CE49`, `$84:CE25`, `$84:CE72`, `$84:CEC8`, `$84:CF4F`, `$84:CF88`) |
 | RoomStart | Spawn room PLM `$84:846A`; extension setups `$84:B33A`..`$84:B35B` (write block and BTS `$84:82B4`, delete `$84:B333`); scroll PLM setup `$84:B371` (`3046h`: special air, BTS 46h, the tile kept by `$84:82B4`; skip the debug draw `$84:B366`) |
