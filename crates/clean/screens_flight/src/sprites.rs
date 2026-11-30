@@ -1,7 +1,10 @@
 use core::num::Wrapping;
 
-use types::flight::{DriftingSprite, FlightSprites, SpriteWrap};
+use types::flight::{DriftingSprite, FlightSprites, SpriteWrap, VortexProgram};
+use types::program::{self, Cursor};
 use types::{Fixed, Pair, Parts, fixed};
+
+use crate::shows::FlightShowOwner;
 
 const STAR_SPEED_RISE: i16 = 128;
 const SPEED_TO_FRACTION: i32 = 256;
@@ -38,8 +41,14 @@ fn drift_one(sprite: &mut DriftingSprite) {
     };
 }
 
-pub const fn alternate(sprites: &mut FlightSprites) {
-    if let Some(vortex) = sprites.vortex.as_mut() {
-        vortex.look = vortex.look.other();
+pub fn advance_vortex(sprites: &mut FlightSprites, program: &VortexProgram) {
+    if let Some(vortex) = sprites.vortex.as_mut()
+        && let Some(cursor) = vortex.cursor
+    {
+        vortex.cursor = vortex_turn(cursor, program);
     }
+}
+
+pub fn vortex_turn(cursor: Cursor, program: &VortexProgram) -> Option<Cursor> {
+    program::run(cursor, program, &mut FlightShowOwner).after
 }

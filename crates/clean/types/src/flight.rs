@@ -1,10 +1,11 @@
-use core::num;
+use core::marker::PhantomData;
 use core::num::Wrapping;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
 use crate::brightness::Brightness;
 use crate::plane::{PlaneAngle, PlanePose, PlaneZoom};
+use crate::program::{self, Cursor, Frames, Program};
 use crate::{Colour, Fixed, Pair, Parts, px};
 
 pub type WholePlace = Pair<i16>;
@@ -62,16 +63,6 @@ pub enum VortexLook {
     Second,
 }
 
-impl VortexLook {
-    #[must_use]
-    pub const fn other(self) -> Self {
-        match self {
-            Self::First => Self::Second,
-            Self::Second => Self::First,
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StarRush {
     pub place: Place,
@@ -88,7 +79,7 @@ pub struct DriftingSprite {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VortexSprite {
     pub motion: DriftingSprite,
-    pub look: VortexLook,
+    pub cursor: Option<Cursor>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -171,11 +162,22 @@ pub enum Keystroke {
     Pause,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FlightShows<T>(PhantomData<T>);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct LabelStep {
-    pub keystroke: Keystroke,
-    pub hold: num::NonZeroU16,
+pub enum NoFlightAction {}
+
+impl<T: program::Row> program::Family for FlightShows<T> {
+    type Shows = T;
+    type Hold = Frames;
+    type Signal = NoFlightAction;
+    type Spawn = NoFlightAction;
+    type Own = NoFlightAction;
 }
+
+pub type LabelProgram = Program<FlightShows<Keystroke>>;
+pub type VortexProgram = Program<FlightShows<VortexLook>>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SceneSetup {
@@ -206,7 +208,8 @@ pub struct Scene {
     pub origin: WholePlace,
     pub setup: SceneSetup,
     pub turn: SceneTurn,
-    pub label: Vec<LabelStep>,
+    pub label: LabelProgram,
+    pub vortex: VortexProgram,
     pub looks: SpriteLooks,
 }
 
@@ -215,18 +218,12 @@ impl Scene {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct LabelProgress {
-    pub step: usize,
-    pub hold_left: u16,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FlightStage {
     Starting,
     WaitingForMusic,
     RushingIn,
     FlyingAway,
-    Label(LabelProgress),
+    Label(Cursor),
     FadingOut,
     Done,
 }

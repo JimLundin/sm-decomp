@@ -6,7 +6,7 @@ use types::sprite_budget::Draw;
 
 use crate::drawing::{DrawnSprite, budget_draws, drawn};
 use crate::rules::Rules;
-use crate::sprites::{alternate, drift, rush};
+use crate::sprites::{advance_vortex, drift, rush};
 use crate::stages::{MusicQueue, StageEvents, advance};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,7 +66,7 @@ pub struct FrameReport {
 
 pub fn step(state: &mut State, scene: &Scene, music: MusicQueue, rules: Rules) -> FrameReport {
     let random_draws = random_draws(state.stage);
-    alternate(&mut state.sprites);
+    advance_vortex(&mut state.sprites, &scene.vortex);
     let StageEvents {
         typed,
         music: requests,
@@ -75,7 +75,7 @@ pub fn step(state: &mut State, scene: &Scene, music: MusicQueue, rules: Rules) -
         rush(&mut state.sprites, &mut state.pose.scroll);
     }
     drift(&mut state.sprites);
-    let sprites = drawn(&state.sprites, &scene.looks);
+    let sprites = drawn(&state.sprites, scene);
     FrameReport {
         plane: transform(state.pose),
         view: FlightView::for_stage(state.stage),
