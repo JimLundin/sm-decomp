@@ -130,6 +130,7 @@ struct ArrivalRecord {
     way: WayName,
     view: [String; 2],
     speed: Option<String>,
+    spawn: Option<[String; 2]>,
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
@@ -383,6 +384,7 @@ fn arrival(record: &ArrivalRecord) -> Arrival {
         way: way(record.way),
         view: pixels(&record.view),
         speed: record.speed.as_deref().map(ps),
+        spawn: record.spawn.as_ref().map(position),
     }
 }
 
@@ -394,6 +396,7 @@ fn arrival_record(arrival: Arrival) -> ArrivalRecord {
             format!("{:04X}", arrival.view.y.0),
         ],
         speed: arrival.speed.map(ps_text),
+        spawn: arrival.spawn.map(|Pair { x, y }| [ps_text(x), ps_text(y)]),
     }
 }
 
