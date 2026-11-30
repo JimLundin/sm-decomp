@@ -184,6 +184,10 @@
 # - after.travelled (optional): all four signed P.S quantities of TravelledDistances,
 #   named left/right/up/down. Their signed representation is the accepted travel, so
 #   -0000.4000 encodes whole FFFF and fraction C000. A fresh movement step starts them at zero.
+# - [[ring_push]]: late encounter update on State after the actor turn. before gives
+#   position and knockback, pose is the current pose, and grant gives optional side and
+#   push time. An empty grant means there was no contact. The update gives only State.
+#   after gives the new knockback. Every other State quantity is compared with before.
 # - [[distance_history]]: isolated caller-memory observations for TravelledDistances.
 #   before/after: complete signed distance maps; refresh: whether a new movement interval
 #   starts after the old distances were available to firing; travels: measured travels in
@@ -8418,3 +8422,42 @@ next_pose = { body = "Upright", action = "AgainstWall", facing = "Right", radius
 pad = ["right"]
 jump_pressed = false
 after = { position = ["00FB.FFFF", "000B.FFFF"], speed_x = "+0000.0000" }
+
+[[ring_push]]
+id = "R-ring-push-contact"
+source = "recorded"
+entries = ["RingPush"]
+before = { position = ["009B.0000", "0073.FFFF"], knockback = { time = 0, side = "Left" } }
+pose = { body = "Upright", action = "Still", facing = "Left", radius = [5, 21] }
+grant = { side = "Right", time = 11 }
+after = { time = 11, side = "Right" }
+
+[[ring_push]]
+id = "C-ring-push-replaces"
+source = "constructed"
+entries = ["RingPush"]
+before = { position = ["0020.8000", "0040.0000"], speed_y = "-0002.0000", knockback = { time = 18, side = "Right", push = "Up" } }
+pose = { body = "Upright", action = "Recoiling", facing = "Left", radius = [5, 21] }
+grant = { side = "Left", time = 7 }
+after = { time = 7, side = "Left", push = "Up" }
+
+[[ring_push]]
+id = "C-ring-push-absent"
+source = "constructed"
+entries = ["RingPush"]
+before = { position = ["0020.0000", "0050.FFFF"], knockback = { time = 3, side = "Right" } }
+pose = { body = "Upright", action = "Still", facing = "Left", radius = [5, 21] }
+grant = {}
+after = { time = 3, side = "Right" }
+
+[[vector]]
+id = "C-ring-push-next"
+source = "constructed"
+entries = ["PushTime", "PushStarts"]
+world = { floor_top = 136 }
+cinematic_active = true
+before = { position = ["009B.0000", "0073.FFFF"], knockback = { time = 11, side = "Right" } }
+pose = { body = "Upright", action = "Still", facing = "Left", radius = [5, 21] }
+pad = []
+jump_pressed = false
+after = { position = ["009B.0000", "0073.FFFF"], speed_x = "+0000.0000", speed_y = "-0005.0000", pose = { body = "Upright", action = "Recoiling", facing = "Left", radius = [5, 21] }, knockback = { time = 10, side = "Right", push = "Up" }, rising = true }

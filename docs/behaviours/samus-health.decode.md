@@ -496,3 +496,31 @@ from a checkpoint after 993, and compare complete Health State and the warning
 request at each cut, and protection while drawn where Appearance's drawing consumes
 it. Wider actor behavior, physical Drawing output, the gauge and VRAM publication
 require their own owners' comparisons.
+
+## RingProtection
+
+[Bank 8B](https://patrickjohnston.org/bank/8B) records the flashback actor's visibility test
+at `$8B:8E0D` and its protection countdown at `$8B:8E1A..8E20`. The encounter comes after
+the actor turn at `$8B:A373..A376`. The contact branch at `$8B:B912..B915` writes the full
+grant to `$18A8`. It reads neither prior protection nor energy. The visibility gate
+`$1A57` gates the actor turn, while contact uses Samus's last whole X. The existing
+emitter is `screens_flashback::Effects::ring_knockback`, whose `RingKnockback` supplies
+`invincible_beats`. Game validates that count as `ProtectionFrames` and passes it
+to Health.
+
+`any-intro-2219` cut 167 has zero protection. The encounter's contact at cut 168 leaves
+11 and cut 169 leaves 10. In all three cuts `$09C2` is 99 and energy fraction, pending
+loss and warning are zero. Compare the complete decoded Health State in
+`R-ring-protection-contact` and `R-ring-protection-next`. The late update produces
+State only. The next-cut vector leaves draw protection unobserved.
+
+The scoped `flashback/zebes-encounter` replay checks the contact output. The required witness
+`replay::played::explosion::tests::power_on_reaches_the_landing_site_before_the_rom_bank_boundary`
+compares `intro-actor.protection` via `opening_fields`, including cuts 2387 and 2388.
+Use the indexed cases and the witness through production. No new field mask is required.
+
+The consumer reference at `$TEMP/collab/nov30-ring-spec/reference.py` agrees with all eight
+ring vectors across Health and Movement. It borrows contact from `R-ring-contact` and actor
+opportunities from the lean row. At cuts 0 through 650 it matches all 651 cuts and all 1,953
+values of protection, push hold and push direction. A model that omits the grant but keeps
+the actor countdown matches 168 cuts and 1,448 values. Its first difference is cut 168.

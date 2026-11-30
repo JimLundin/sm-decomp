@@ -19,7 +19,10 @@ from conveyors and quicksand, and what a cell she reaches then does
 (`TouchedCells` says which she reaches; `OtherBlockKinds` how each kind meets her motion). The
 speed booster's part in her motion is in: her dash's cap (`Dash`) and the faster start of her jumps
 (`Jumping`). A hit's knockback and the backward leap are in (§12); the damage and the hit itself
-are samus-health's and the hitter's. Ridley's flyby shove is §13.
+are samus-health's and the hitter's. The [flashback](screens-flashback.md#ringssweep)
+gives a late ring push in the intro (§12, `RingPush`). That entry replaces the ring
+side and push-time assignments in `Actors::turn` in
+`crates/game/src/production/played/front_end/intro_actor.rs`. Ridley's flyby shove is §13.
 
 **A newly created Samus** (§1.5). Another owner creates her: the intro's lend
 ([samus-intro-entry](samus-intro-entry.md)'s `SamusEntersTheIntro`) and the new game's start
@@ -2480,7 +2483,8 @@ and clear, or drives her down and along the ground if she holds forward as it la
 Holding back and jump during the push turns it into the backward leap, a long backward jump.
 Damage is [samus-health](samus-health.md)'s. In Ceres, [boss-ceres-ridley](boss-ceres-ridley.md)'s
 `TailHits` and `PuffTouches` give no hit while her protection lasts. Protection outlasts the
-push, so in scope no hit reaches a push under way. How she looks is
+push, so no Ceres hit reaches a push under way. In the flashback a ring can schedule a push
+after Samus has finished her turn. How she looks is
 [samus-appearance](samus-appearance.md)'s.
 
 **What she reads.** The frame's hit, from the hitter: none, or a hit with its **side** (`Side`:
@@ -2491,7 +2495,7 @@ Samus-health takes the same event as `Impact`. She reacts after her moves in the
 Up to 45 frames, an `Up` push's rise stays above 0 to its end (`PushMoves`); more, or a ceiling stopping
 an `Up` push, is out of scope (§10).
 
-**The frame's two steps.** A frame of hers is two steps, in this order. The hitters judge the
+**The frame's two steps.** A frame of hers is two steps, in this order. Ceres hitters judge the
 frame's hit as the frame starts, before the first; samus-health takes its damage between them:
 
 1. **Her moves:** everything up to `her position after her moves` (§1, `MovesAsShePosed`): her
@@ -2521,6 +2525,7 @@ as jump held through is (§1.2): a vector gives it as `before.knockback` and com
 | --- | --- | --- | --- |
 | push time left | `PushFrames`, frames | how long the push goes on | `PushTime`, `PushStarts`, `PushEnds` |
 | push side | `Side` | the way she is thrown | `PushMoves` |
+| late ring push (input) | `Hit`: `Side` and `PushFrames`, frames | the way and time the ring sets | `RingPush` |
 | push under way | `Push`: none, `Up`, `Down` | thrown up or driven down | `PushMoves`, `PushEnds`, `AfterThePush`; world-camera `LeadingHer` (output) |
 | push started (output) | `bool`: `PushStarts` started a push this frame; not State | her colours pulse | output (samus-appearance `HurtColours`) |
 
@@ -2542,6 +2547,30 @@ push is over (its `LeadingHer`).
 - Every frame's end, after everything else → the push time left goes down by 1, to no lower
   than 0, whether a push is under way or not [PK1, PK2, C-push-waits]
 - checked: oracle (0006); constructed (C-push-waits).
+
+### RingPush
+- kind: mechanic and timing.
+- summary: a flashback ring sets the direction and time for a push on a later actor turn.
+- params: none.
+- switch: none.
+- The encounter offers ring knockback → replace the push side and time left with the
+  offered side and time. Carry the current push under way and the rest of Movement State
+  forward [R-ring-push-contact, C-ring-push-replaces].
+- The encounter offers no ring knockback → carry Movement State forward from the actor's
+  turn [C-ring-push-absent].
+- checked: oracle (R-ring-push-contact); constructed (C-ring-push-replaces, C-ring-push-absent).
+
+Movement exposes `apply_ring_push` on its State and accepts the existing `types::Hit`
+as the pair of offered `Side` and checked `PushFrames`. The caller invokes it when a
+grant is present. The pair carries the same quantities as an ordinary hit. The late
+update gives no movement output.
+
+**Order that matters.** The flashback schedules its ring after the visible actor turn's
+moves, reaction and `PushTime` countdown. The contact cut shows the new side and full
+time with the pose and push under way from that actor turn [R-ring-push-contact].
+`PushStarts` can start a recoil on the next visible actor turn from the saved grant.
+The turn then spends one frame through `PushTime` [C-ring-push-next]. A ring can still
+schedule a push when Samus is hidden and the actor turn is skipped.
 
 ### PushStarts
 - kind: mechanic.

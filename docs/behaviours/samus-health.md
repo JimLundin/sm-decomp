@@ -12,7 +12,8 @@ Zebes hands over to the Landing Site, and her health as play starts. Vectors:
 
 **Scope.** This is a bounded part of H1, Energy, reserves and death. It covers periodic
 loss while time runs and neither damage-reducing suit is equipped, consumption of that
-pending loss, the low-energy warning, an eligible hit in Ceres and its protection, the
+pending loss, the low-energy warning, an eligible hit in Ceres and its protection,
+protection from a ring in the intro flashback, the
 refill to full energy another owner asks for between frames, and her health at each start
 of play.
 Health owns one current energy and one remaining protection count. The existing pickup
@@ -26,7 +27,9 @@ settable State. The frame's hitter supplies the frame's impact: whether it made 
 eligible hit this frame, judged against Health's protection as the frame starts, and
 what the hit is worth in whole energy. Two hitters give one in Ceres, both in
 [boss-ceres-ridley](boss-ceres-ridley.md): Ridley's tail, whose hit is worth 15, and
-the escape's steam vents (`PuffTouches`), whose puff's hit is worth 0. A refill
+the escape's steam vents (`PuffTouches`), whose puff's hit is worth 0.
+The [flashback](screens-flashback.md#ringssweep) offers a separate late protection grant
+when a ring contacts Samus. A refill
 names her energy capacity, which Run Progress owns; in the flight to Zebes the scene
 asks for one on its last cut (screens-zebes, `LandingSiteLoadBegins`). A start of play
 names the whole energy she starts with. Each start comes at another owner's moment:
@@ -64,7 +67,9 @@ and so is the moment of each start of play.
 **Replaces.** Game's `new_file_health` in `crates/game/src/production/played/start.rs`,
 which builds a new file's State from the creation's energy (called from `created` in
 `played/intro_rooms.rs`), and the new game's start in Ceres taking Health's State from its
-caller (`State::new_game`, same file).
+caller (`State::new_game`, same file). `RingProtection` replaces the ring
+protection assignment in `Actors::turn` in
+`crates/game/src/production/played/front_end/intro_actor.rs`.
 
 **Notation.** An energy amount is a whole count plus an integer fraction measured in
 `1/65536` energy. NeitherSuit means neither Varia nor Gravity is switched on.
@@ -95,6 +100,7 @@ intro's file energy (samus-intro-entry) and Run Progress's capacity.
 | the frame's impact (input) | `Impact`: absent, or an eligible hit worth `d`, a `WholeEnergy` count `0..32767` given by the hitter: 15 for Ridley's tail, 0 for a steam puff | `TailHit` |
 | the frame's warning sound (output) | `WarningSound`: `None`, `Start` or `Stop` | audio |
 | protection while drawn (output) | `ProtectionFrames`: remaining protection after the frame's hit, before the frame spends one | Appearance's drawing (the flash after damage), that frame |
+| ring protection (input) | `ProtectionFrames`, active gameplay frames, `0..96`, from the flashback | `RingProtection` |
 | a refill (input) | her energy capacity, a `WholeEnergy` count `0..32767`, from Run Progress | `EnergyRefilled` |
 | a start of play (input) | the whole energy she starts with, a `WholeEnergy` count `0..32767`, as that start hands it in (see Reads) | `PlayStarts` |
 
@@ -190,6 +196,25 @@ blocks the next hit as after any other [R-steam-hit, C-steam-hit, C-steam-protec
 - checked: oracle (R-tail-hit, R-tail-protected, R-steam-hit); constructed expiry
   (C-tail-last-frame, C-tail-after-expiry).
 
+### RingProtection
+
+- kind: mechanic and timing
+- summary: her protection is renewed at the end of a flashback ring contact.
+- params: none
+- switch: none
+- The encounter offers ring protection `p` → replace the remaining protection with `p`.
+  Current energy, pending loss and warning keep their values. The update yields no
+  warning sound or protection-while-drawn output [R-ring-protection-contact,
+  C-ring-protection-replaces].
+- The encounter offers no ring protection → carry the existing health State forward from
+  the actor's turn [C-ring-protection-absent].
+- checked: oracle (R-ring-protection-contact); constructed (C-ring-protection-replaces,
+  C-ring-protection-absent).
+
+Health exposes `apply_ring_protection` on its State, taking an already validated
+`ProtectionFrames` value. The caller invokes it when a grant is present. The grant is
+independent of the protection already left.
+
 ### EnergyRefilled
 
 - kind: mechanic
@@ -262,6 +287,12 @@ left [R-tail-hit, C-tail-fraction-and-loss], and a hit leaves 95 frames of prote
 at the frame's end and 96 while drawn [R-tail-hit]. The hit is judged on protection as
 the frame starts: a frame that starts with one frame left blocks the hit and leaves
 none, and a hit on the next frame lands [C-tail-last-frame, C-tail-after-expiry].
+
+In the flashback the encounter gives `RingProtection` after the visible actor turn has
+spent protection. The contact cut therefore carries the full grant. The first following
+visible actor turn spends one frame [R-ring-protection-contact, R-ring-protection-next].
+If a ring contacts after the actor has been hidden, the encounter still gives the grant
+with no actor turn on that cut.
 
 Each hitter's contact, Ridley's tail and the vents' touch, reads Health's State as the
 frame starts. Appearance's animation reads current energy after the frame's hit and before its periodic loss, so on
