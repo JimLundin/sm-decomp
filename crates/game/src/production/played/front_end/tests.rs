@@ -2,9 +2,10 @@ use super::{
     Answers, Content, Counts, Fault, FileStart, FrameInput, Options, Rules, Screen, Screens, Sound,
     State,
 };
-use screens_boot::{DriverUpload, FinishedFrames, Level, PowerOnStage, ScreenLight};
+use screens_boot::{DriverUpload, FinishedFrames, PowerOnStage};
 use screens_intro::{IntroContent, TrackReply};
 use types::file_select::Slot;
+use types::light::{Level, ScreenLight};
 use types::options::{FileBegins, Settings};
 use types::title::TitleStage;
 use types::{ControllerButton, RandomNumber, RandomSequence, Set};
