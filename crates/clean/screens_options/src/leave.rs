@@ -1,7 +1,7 @@
 //! Spec: `OptionsLeave`. Leaving for the game or for file select, the menu darkens.
 
+use types::light::ScreenLight;
 use types::options::{FileBegins, OptionsStage, WayOut};
-use types::power_on::ScreenLight;
 
 use crate::fade::{self, Fade};
 

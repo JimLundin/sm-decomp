@@ -2,7 +2,7 @@
 //! (`MenuDims`), one level every menu pace of finished frames.
 
 use types::file_select::{FadeWait, MenuPace, MenuPhase, MenuState, WayOut};
-use types::power_on::{Level, ScreenLight};
+use types::light::{Level, ScreenLight};
 
 use crate::report::FrameReport;
 
@@ -37,9 +37,9 @@ pub fn brighten(menu: &mut MenuState, screen: &mut ScreenLight, pace: MenuPace) 
 pub fn dim(menu: &mut MenuState, screen: &mut ScreenLight, pace: MenuPace) -> FrameReport {
     if level_due(menu, pace) {
         match screen.level().get().checked_sub(1).and_then(Level::new) {
-            Some(level) if level != Level::DARK => *screen = ScreenLight::Lit(level),
+            Some(level) if level != Level::BLACK => *screen = ScreenLight::Lit(level),
             Some(_) | None => {
-                *screen = ScreenLight::Blank(Level::DARK);
+                *screen = ScreenLight::Blank(Level::BLACK);
                 menu.phase = MenuPhase::Out(WayOut::OptionsBegin);
             }
         }

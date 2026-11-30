@@ -441,7 +441,7 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
         file_select.menu.stage,
         FileSelectStage::Loading(LoadStep::Step2)
     );
-    assert_eq!(file_select.menu.screen, ScreenLight::Blank(Level::DARK));
+    assert_eq!(file_select.menu.screen, ScreenLight::Blank(Level::BLACK));
     assert_eq!(file_select.frame, FrameOfWork::Ends);
     assert_eq!(screens.counts.finished_frames, 7);
     let mut once = NewGame.settled_random();

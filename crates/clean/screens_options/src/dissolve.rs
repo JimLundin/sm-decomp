@@ -1,10 +1,10 @@
 //! Spec: `Dissolve`. The screen breaks into growing blocks as it darkens, then into shrinking
 //! blocks as it brightens into the cursor's screen.
 
+use types::light::ScreenLight;
 use types::options::{
     BlockSize, DissolveCursor, Dissolving, OptionsItem, OptionsStage, SpecialItem, WayOut,
 };
-use types::power_on::ScreenLight;
 
 use crate::fade::{self, Fade};
 

@@ -21,10 +21,10 @@ use screens_intro::{MusicRequest, TrackReply, Tune};
 use types::file_select::{
     FileSelectStage, MenuItem, MenuPhase, MenuState, Slot, WayOut as FileSelectWayOut,
 };
+use types::light::ScreenLight;
 use types::options::{
     DissolveCursor, Language, OptionsItem, OptionsStage, Settings, SpecialItem, WayOut,
 };
-use types::power_on::ScreenLight;
 use types::title::TitleStage;
 use types::{ControllerButton, RandomSequence, Set};
 

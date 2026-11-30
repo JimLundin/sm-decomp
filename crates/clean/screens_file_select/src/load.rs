@@ -2,7 +2,7 @@
 //! the menu ready and unblanks the screen at level 0.
 
 use types::file_select::{FileSelectStage, LoadStep, MenuPace, MenuPhase, MenuState};
-use types::power_on::{Level, ScreenLight};
+use types::light::{Level, ScreenLight};
 
 use crate::cursor;
 use crate::input::SaveMemory;
@@ -36,7 +36,7 @@ const fn load_work(from: LoadStep) -> LoadWork {
     match from {
         LoadStep::Step0 => LoadWork {
             next: LoadNext::Step(LoadStep::Step1),
-            screen: Some(ScreenLight::Blank(Level::DARK)),
+            screen: Some(ScreenLight::Blank(Level::BLACK)),
             sound: None,
             frame: FrameOfWork::GoesOn,
         },
@@ -54,7 +54,7 @@ const fn load_work(from: LoadStep) -> LoadWork {
         },
         LoadStep::Step3 => LoadWork {
             next: LoadNext::MenuReady,
-            screen: Some(ScreenLight::Lit(Level::DARK)),
+            screen: Some(ScreenLight::Lit(Level::BLACK)),
             sound: None,
             frame: FrameOfWork::GoesOn,
         },
