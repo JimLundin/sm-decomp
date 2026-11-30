@@ -130,6 +130,17 @@ command = "cargo build --locked -q --profile verify -p tools && uv run -q --lock
 [[suite.when]]
 tier = "step"
 packages = ["tools", "verify"]
+paths = [
+    "tools/src/sm_tools/ci/*/replay.py",
+    "tools/src/sm_tools/ci/*/check_replay_transition.py",
+    "tools/src/sm_tools/ci/*/required_witnesses.py",
+    "scenarios/replay/**",
+    "scenarios/locks/lsnes.toml",
+    "tools/src/sm_tools/ci/*/replay_data.py",
+    "tools/src/sm_tools/lane/shell/scratch.py",
+    "tools/pyproject.toml",
+    "tools/uv.lock",
+]
 
 [[suite]]
 name = "content-tests"
@@ -137,6 +148,12 @@ command = "uv run -q --locked --project tools replay-data run cargo nextest run 
 [[suite.when]]
 tier = "step"
 packages = ["data", "import"]
+paths = [
+    "tools/src/sm_tools/ci/*/replay_data.py",
+    "tools/src/sm_tools/lane/shell/scratch.py",
+    "tools/pyproject.toml",
+    "tools/uv.lock",
+]
 
 [[suite]]
 name = "faults"
@@ -144,4 +161,16 @@ command = "uv run -q --locked --project tools replay-data run check-mutants sele
 [[suite.when]]
 tier = "step"
 packages = ["tools", "verify", "game"]
-paths = ["docs/behaviours/**", "docs/architecture/domains.toml"]
+paths = [
+    "docs/behaviours/**",
+    "docs/architecture/domains.toml",
+    "scenarios/replay/**",
+    "scenarios/locks/lsnes.toml",
+    "tools/mutants.toml",
+    "tools/src/sm_tools/faults/**",
+    "tools/src/sm_tools/shell/process.py",
+    "tools/src/sm_tools/ci/*/replay_data.py",
+    "tools/src/sm_tools/lane/shell/scratch.py",
+    "tools/pyproject.toml",
+    "tools/uv.lock",
+]
