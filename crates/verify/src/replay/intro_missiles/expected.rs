@@ -6,7 +6,9 @@ use super::{
 use crate::replay::{played::platform::finished, readers::ExpectedCut, result::Outcome};
 use data::spritemap::{SpriteSize, Spritemap};
 use import::rom::{Lorom, RomAddress};
+use interface_hud::Selection;
 use oracle_record::FrameRecord;
+use types::supplies::Stock;
 
 const FLIGHT: u16 = 0x9f03;
 const IMPACT: u16 = 0xa039;
@@ -71,7 +73,7 @@ impl Expected {
         &self,
         frame: &FrameRecord,
         shots: &weapons_projectiles::State,
-        supplies: game::production::played::intro_missiles::Supplies,
+        owners: (Stock, Selection, u16),
         draws: Option<&[game::intent::SpriteDraw; 2]>,
     ) -> Result<
         (
@@ -81,7 +83,7 @@ impl Expected {
         Outcome,
     > {
         let mut expected = self.state(frame)?;
-        let mut actual = super::observe::weapon_state(shots, supplies);
+        let mut actual = super::observe::weapon_state(shots, owners);
         if let Some(draws) = draws {
             let mut batch = game::state::video::NmiBatch::default();
             for visit in draws {

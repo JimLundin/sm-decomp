@@ -146,7 +146,7 @@ impl Battle {
             .map_err(Fault::IntroRoom)?;
         let candidates = self.cannon.update(
             &mut room.actor,
-            &mut entry.supplies.ammunition[Ammo::Missiles].count,
+            &mut entry.supplies.ammunition[Ammo::Missiles],
             &input,
             eligible,
             &content.missiles,
@@ -204,9 +204,8 @@ impl Battle {
     }
 
     #[must_use]
-    pub fn supplies(&self, actor: &rooms::Actor, entry: &IntroEntryState) -> missiles::Supplies {
-        self.cannon
-            .supplies(actor, entry.supplies.ammunition[Ammo::Missiles].count)
+    pub const fn cannon_protection(&self) -> u16 {
+        self.cannon.protection
     }
 }
 

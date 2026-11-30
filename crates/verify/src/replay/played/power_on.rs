@@ -654,7 +654,11 @@ impl Run {
             let (expected, actual) = self.missile_observations.played(
                 record,
                 &room.actor.shots,
-                battle.supplies(&room.actor, &intro.actors.entry),
+                (
+                    intro.actors.ammunition(types::supplies::Ammo::Missiles),
+                    room.actor.carry.selection,
+                    battle.cannon_protection(),
+                ),
                 finished.then_some(&battle.weapon_draws),
             )?;
             pairs.expected.extend(expected);

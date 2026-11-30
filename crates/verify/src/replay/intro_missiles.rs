@@ -10,12 +10,14 @@ use game::{
     production::{
         Production, ProductionContent, ProductionRules, ProductionSeed,
         intro_missile_scope::{Output, State},
-        played::intro_missiles::{Content, Supplies},
+        played::intro_missiles::{Content, ITEM},
     },
     state::owned::OwnedState,
     weapons_projectiles_bridge::PowerContent,
 };
+use interface_hud::Selection;
 use oracle_record::FrameRecord;
+use types::supplies::Stock;
 use weapons_projectiles as w1;
 
 pub(super) use expected::Expected;
@@ -110,14 +112,25 @@ fn seed(frame: &FrameRecord) -> Result<ProductionSeed, Outcome> {
         fraction.x = w1::PixelFraction(w(0x0b8c)?);
         fraction.y = w1::PixelFraction(w(0x0ba0)?);
     }
+    let selection = match (word(frame, 0x09d2)?, word(frame, 0x0a04)? != 0) {
+        (0, false) => Selection::None,
+        (1, false) => Selection::Item(ITEM),
+        (1, true) => Selection::OneShot(ITEM),
+        _ => {
+            return Err(data_failure(
+                Some(frame.index),
+                "cinematic missile selection",
+            ));
+        }
+    };
     Ok(ProductionSeed::IntroMissiles(Box::new(State {
         weapons: Box::new(w1::State::reset(fractions)),
-        supplies: Supplies {
-            ammo: word(frame, 0x09c6)?,
-            selected: word(frame, 0x09d2)? == 1,
-            cancel_after_shot: word(frame, 0x0a04)? != 0,
-            protection: word(frame, 0x18ac)?,
+        stock: Stock {
+            count: word(frame, 0x09c6)?,
+            capacity: word(frame, 0x09c8)?,
         },
+        selection,
+        protection: word(frame, 0x18ac)?,
         pending: None,
     })))
 }

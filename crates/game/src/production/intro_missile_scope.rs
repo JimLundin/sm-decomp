@@ -3,14 +3,18 @@ use crate::{
     state::video::{NmiBatch, Oam},
     weapons_projectiles_bridge::Fault,
 };
+use interface_hud::Selection;
 use serde::{Deserialize, Serialize};
 use types::sprite_budget::Placing;
+use types::supplies::Stock;
 use weapons_projectiles as w1;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     pub weapons: Box<weapons_projectiles::State>,
-    pub supplies: intro_missiles::Supplies,
+    pub stock: Stock,
+    pub selection: Selection,
+    pub protection: u16,
     pub pending: Option<Oam>,
 }
 
@@ -86,19 +90,28 @@ pub(super) fn advance(
             fault: None,
             point_contacts: 0,
         };
-        let result = intro_missiles::update(
-            &mut state.weapons,
+        let prepared = intro_missiles::prepare(
+            &state.weapons,
             turn.update,
-            &mut state.supplies,
+            (state.stock, state.selection),
             turn.eligible,
             content,
             rules,
             &mut terrain,
-        )
-        .map_err(ProductionFault::Weapons)?;
+        );
         if let Some(fault) = terrain.fault {
             return Err(fault);
         }
+        let result = prepared
+            .commit(
+                &mut state.weapons,
+                &mut intro_missiles::Owners {
+                    stock: &mut state.stock,
+                    selection: &mut state.selection,
+                    protection: &mut state.protection,
+                },
+            )
+            .map_err(ProductionFault::Weapons)?;
         output.impact = (turn.contact)(&result.candidates);
         if let Some(slot) = output.impact
             && !intro_missiles::hit(&mut state.weapons, slot, content)
