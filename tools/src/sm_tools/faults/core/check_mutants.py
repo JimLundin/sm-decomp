@@ -14,12 +14,16 @@ PLAYED_LOCK = "scenarios/locks/lsnes.toml"
 PLAYED_RUNNER = "crates/verify/src/replay/played.rs"
 PLAYED_RUNNER_OWNERS = PurePosixPath(PLAYED_RUNNER).with_suffix("")
 PRODUCTION = PurePosixPath("crates/game/src/production")
+EXACT = PurePosixPath("crates/game/src/exact")
 ADAPTERS = FrozenOrderedSet((
     PurePosixPath("crates/game/src/production.rs"),
     PurePosixPath(PLAYED_RUNNER),
 ))
-OWNER_FOLDERS = FrozenList((PRODUCTION, PLAYED_RUNNER_OWNERS))
-OUTSIDE = "fault source is outside production adapters and the played runner"
+OWNER_FOLDERS = FrozenList((PRODUCTION, EXACT, PLAYED_RUNNER_OWNERS))
+OUTSIDE = (
+    "fault source is outside game's production or exact code, or verify's"
+    " played runner"
+)
 NOT_RUST = "fault source must be Rust"
 MANIFEST = "tools/mutants.toml"
 SELECTABLE = "target/selectable-faults"
