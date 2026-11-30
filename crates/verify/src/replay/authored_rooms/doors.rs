@@ -183,7 +183,7 @@ impl DoorCase {
     fn check_contacts(&self, rooms: &Rooms, live: &passage::Room, expected: &[Contact]) {
         use types::{Block, GridCell, Span, World};
         let marked =
-            room_loading::door_cells(&rooms.world, live.id, live.geometry.cells()).unwrap();
+            room_loading::door_cells(&rooms.world, live.id, &live.geometry).unwrap();
         assert_eq!(self.asks.len(), expected.len());
         for (&[x, y], expected) in self.asks.iter().zip(expected) {
             let at = GridCell::new(x, y).unwrap();
@@ -242,7 +242,7 @@ impl DoorCase {
                 .all(|touch| touch.way == types::Way::Move(Heading::Right))
         );
         let marked =
-            room_loading::door_cells(&rooms.world, live.id, live.geometry.cells()).unwrap();
+            room_loading::door_cells(&rooms.world, live.id, &live.geometry).unwrap();
         let play = world_doors::FrameOfPlay {
             reached: &reached,
             door_cells: &marked,
