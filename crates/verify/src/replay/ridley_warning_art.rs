@@ -1,7 +1,6 @@
 use crate::cache::Cache;
 use data::assets::ridley_warning::{Art, SheetPatch};
 use game::exact::ridley_warning;
-use import::rom::Rom;
 use oracle_record::FrameRecord;
 
 const ART_BEGIN: u64 = 1270;
@@ -51,8 +50,10 @@ fn check_text(drawing: &mut [u16], cache: &Cache, row: &str, art: &Art) {
 #[ignore = "pinned record cache and player ROM"]
 fn imported_warning_art_matches_native_transfers() {
     let sources = super::played::tests::sources();
-    let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
-    let art = import::ridley_warning::import(rom.lorom()).unwrap();
+    let art = &crate::replay::cartridge::load(&sources.rom)
+        .unwrap()
+        .ceres
+        .warning;
     for row in ["chain-any-0006-E0B5", "samus-ceres-push"] {
         let cache = super::row_cache(&sources, row, TYPING_DONE).unwrap();
         let mut drawing = cut(&cache, ART_BEGIN).vram;
@@ -62,6 +63,6 @@ fn imported_warning_art_matches_native_transfers() {
         for (number, batch) in ((HEADING - 7)..).zip(&art.foreground) {
             check_batch(&mut drawing, &cache, row, number, &batch.patch);
         }
-        check_text(&mut drawing, &cache, row, &art);
+        check_text(&mut drawing, &cache, row, art);
     }
 }

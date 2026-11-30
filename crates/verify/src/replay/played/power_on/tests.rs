@@ -25,13 +25,15 @@ fn first_requested_nmi_programs_oam_dma() {
 fn shaft_carries_completed_hdma_until_the_vblank_reload() {
     use crate::replay::landing_site::channel;
     use game::state::video::Video;
-    use import::rom::Rom;
 
     let sources = crate::replay::played::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
-    let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
-    let programs = import::countdown::shaft_raster(rom.lorom()).unwrap();
+    let programs = crate::replay::cartridge::load(&sources.rom)
+        .unwrap()
+        .ceres
+        .graphics
+        .shaft_raster;
     let channels = [2, 3, 7];
     let mut video = Video::default();
     video.finish_shaft_hdma(&programs);

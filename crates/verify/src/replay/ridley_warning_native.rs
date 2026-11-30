@@ -305,8 +305,10 @@ fn assert_clock_sprite(
 #[ignore = "pinned record cache and player ROM"]
 fn warning_clock_holds_across_the_first_passage_steps() {
     let sources = super::played::tests::sources();
-    let rom = import::rom::Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
-    let figures = import::countdown::import(rom.lorom()).unwrap();
+    let figures = &crate::replay::cartridge::load(&sources.rom)
+        .unwrap()
+        .looks
+        .clock;
     let witness = |row: &str, checks: &[(u64, u8, u8, bool)]| {
         let cache = super::row_cache(&sources, row, 1612).unwrap();
         for &(cut, age, hundredths, draws) in checks {
@@ -325,7 +327,7 @@ fn warning_clock_holds_across_the_first_passage_steps() {
                 "{row} cut {cut} clock"
             );
             assert_eq!(u8::from(clock.age), age, "{row} cut {cut} clock age");
-            assert_clock_sprite(&record, &figures, clock, draws);
+            assert_clock_sprite(&record, figures, clock, draws);
         }
     };
     witness(

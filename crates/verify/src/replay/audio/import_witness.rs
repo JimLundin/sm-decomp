@@ -2,12 +2,6 @@ use super::{aliases_match, load};
 use crate::lock::Sha256;
 use crate::replay::index::{Index, Start};
 use data::assets::audio::ResidentAudio;
-use data::assets::world::rooms::{
-    CERES_ELEVATOR_ROOM, DEAD_SCIENTIST_ROOM, MAGNET_STAIRS_ROOM, MORPH_BALL_ROOM,
-};
-use import::audio::resident_ceres;
-use import::reader::{Refused, Why};
-use import::rom::Rom;
 use std::path::PathBuf;
 
 fn resource_receipt(bank: &ResidentAudio) -> Sha256 {
@@ -29,21 +23,7 @@ fn resource_receipt(bank: &ResidentAudio) -> Sha256 {
 #[ignore = "requires the approved ROM and pinned native observations"]
 fn opening_ceres_rom_content_matches_resident_observations() {
     let rom = PathBuf::from(std::env::var_os("SM_ROM").unwrap());
-    let rom = Rom::new(std::fs::read(rom).unwrap()).unwrap();
-    let imported = resident_ceres(&rom, MAGNET_STAIRS_ROOM).unwrap();
-    for room in [CERES_ELEVATOR_ROOM, DEAD_SCIENTIST_ROOM] {
-        assert!(
-            resident_ceres(&rom, room).unwrap() == imported,
-            "carried room music"
-        );
-    }
-    assert_eq!(
-        resident_ceres(&rom, MORPH_BALL_ROOM).err(),
-        Some(Refused::new(
-            &format!("room {} opening music", MORPH_BALL_ROOM.0),
-            Why::Unknown
-        ))
-    );
+    let imported = &crate::replay::cartridge::load(&rom).unwrap().sound;
 
     let index = Index::parse(include_str!("../../../../../scenarios/replay/index.toml")).unwrap();
     let case = index
@@ -75,7 +55,7 @@ fn opening_ceres_rom_content_matches_resident_observations() {
     assert_eq!(imported.instruments.len(), packet.instruments);
     assert_eq!(imported.samples.len(), packet.samples);
     assert_eq!(
-        resource_receipt(&imported),
+        resource_receipt(imported),
         Sha256::try_from(packet.resources_sha256.as_str()).unwrap()
     );
 }

@@ -7,7 +7,6 @@ use crate::source::VRAM_WRITE_QUEUE_TAIL;
 use data::assets::ridley_ribs::{Art, Strips};
 use data::dma::Graphics;
 use game::exact::ridley_ribs::queue;
-use import::rom::Rom;
 
 use super::super::{Run, Stop, appearance, connected, movement, seed_controller};
 
@@ -69,10 +68,12 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
     let sources = tests::sources();
     let lock = read_lock(&sources).unwrap();
     let mut rows = open_rows(&sources, &lock, FIGHT).unwrap();
-    let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
-    let art = import::ridley_ribs::import(rom.lorom()).unwrap();
+    let art = &crate::replay::cartridge::load(&sources.rom)
+        .unwrap()
+        .looks
+        .ridley_ribs;
     let mut video = Video::default();
-    for (start, strip) in STRIP_STARTS.into_iter().zip(art.closed) {
+    for (start, strip) in STRIP_STARTS.into_iter().zip(&art.closed) {
         video.memory.vram[span(start)].copy_from_slice(&strip.words);
     }
 
@@ -114,7 +115,7 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
                 "two native ribs descriptors at fight cut {cut}"
             );
             assert_eq!(VRAM_WRITE_QUEUE_TAIL.read(&record.wram).unwrap(), 0);
-            let strips = selected_art(&art, &native).unwrap();
+            let strips = selected_art(art, &native).unwrap();
             if reveals == 0 {
                 assert_eq!(cut, FIRST_REVEAL);
                 let closed = strips == art.closed;
@@ -137,7 +138,7 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
             );
             reveals += 1;
         }
-        for (start, closed) in STRIP_STARTS.into_iter().zip(art.closed) {
+        for (start, closed) in STRIP_STARTS.into_iter().zip(&art.closed) {
             assert!(
                 video.memory.vram[span(start)] == record.vram[span(start)],
                 "ribs strip at fight cut {cut}, VRAM {start:#06x}"
