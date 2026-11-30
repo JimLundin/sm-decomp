@@ -418,3 +418,13 @@ Real content no vector may carry, loaded by the importer in the integrator's har
 | R20 | `chain-any-0002-DF8D`: 120 | Right | touch-recorded-right (rows 7 to 9 of 6 to 9) |
 | R21 | `area-maridia`: 23 | Left | touch-recorded-left-low (rows 23 to 25 of 22 to 25) |
 | R22 | `chain-0097-ACF0`: 663 | Right | touch-recorded-morphed (her body 12 px half-high, rows 23 and 24 of 22 to 25) |
+
+### Authored door contact
+
+The [world-blocks authored cases](world-blocks.decode.md#authored-placement-and-original-room-marks)
+supply active cells and their doorway. The three `touch-authored-active` cases reach the cells
+one at a time. Each holds the same destination for the next frame. `touch-authored-sealed`
+starts with the other two cells still active. Reaching only the middle cell leaves play active.
+These are constructed passage inputs. The production check starts with the authored footprint,
+reaches the door through movement, and follows the redirected doorway through arrival. It
+compares the arrival direction independently of the direction of contact in the source room.

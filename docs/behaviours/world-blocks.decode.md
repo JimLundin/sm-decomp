@@ -788,3 +788,40 @@ takes its family's (crumble and speed `Touch`, bomb `Bomb`, shot, super missile 
 migration renamed 251 cell kinds, 55 remembered kinds and 6 pattern cells; mapping each kind back
 to `Block` or `ReactingAir` gives the file as it was, vector for vector (`migrate_check.py`).
 
+
+### Authored placement and original room marks
+
+The [room content contract](../architecture/assets.md#31-the-world-rooms-versions-levels-doors-af1)
+defines the new content. The original door mark uses seven bits for the list place and keeps
+the remaining flag. Shape marks use five bits for the shape, two for orientation and one
+unused by collision. Use the mapping above to test the cartridge reader. Authored content
+can use door key 128 and shape key 32 through the ordinary placement path.
+
+For a mark past the list, the original reads a word at the calculated offset and uses it as a
+door pointer. It checks the pointed-to word's sign to choose the passage or blocking return.
+There is no list-length test in either original collision path. The 26 instructions in each
+path, `$94:938B` through `$93CD` and `$94:93CE` through `$9410`, match the local unmodified ROM.
+See the [across](https://patrickjohnston.org/bank/94#f938B) and
+[vertical](https://patrickjohnston.org/bank/94#f93CE) bank log entries.
+
+The original mark fixture in room loading exercises both contracts. The
+`building_the_room_gives_its_blocks_its_doors_by_cell_and_its_screens` test
+asserts solid through the scoped geometry and `LoadFault::DoorNotListed` through production door
+contact. The `C-door-past-the-list` vector covers the scoped solid answer. Neither check claims
+the original's result after the lookup. The [held difference](../LEGACY.md) applies.
+The indexed vanilla replay keeps its reviewed outcomes, observation digests and counts.
+
+`C-door-wide` uses invented content to compare collision and selected doorway from each cell,
+before and after redirecting the placement. The doorway-free placement stops movement. The
+sealed middle cell stops movement and supplies no doorway, before and after restoring a
+current-build checkpoint into the same room content without the live seal. After unsealing,
+the same cell supplies the redirected doorway again. The passage vectors observe a separate
+cut where the selected doorway is held. Production proof also follows its arrival and travel
+direction.
+
+`C-terrain-wide` asks for resolved geometry in all four ramp orientations. The asymmetric
+step makes the horizontal mirror observable. It replaces one ramp cell directly with new
+quarters and asks again after restoring into a world without the edit. Compare continuation
+on the edited and restored worlds with the same movement inputs. `C-terrain-missing` expects
+typed room admission refusal before a movement query. Both are constructed. An original
+shape catalog and cartridge mark checks still cover vanilla decoding.
