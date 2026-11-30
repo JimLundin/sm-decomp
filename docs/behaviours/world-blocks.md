@@ -1085,8 +1085,11 @@ the rule below, and the gaps record that no observation tells it from `Air`.
 - switch: none.
 - A placement owns its footprint in the source room and one exit. Each active cell in that
   footprint in the selected room version names the placement by its room-local key. Door contact
-  reads the key.
-  The key is a zero-based `DoorPlace` and can address the 129th entry [C-door-wide].
+  reads the key. The key is a zero-based `DoorPlace` and can address the 129th entry
+  [C-door-wide].
+- Room admission lays out the selected version's footprint in the live cells once.
+  Checkpoints carry the keyed exits and live cells. Each live door cell gives its own
+  placement key [C-door-wide].
 - An active cell whose door leads to a doorway → air to movement and that doorway to passage.
   Changing the placement's exit changes the doorway selected from every active cell
   [C-door-leads, C-door-wide].
