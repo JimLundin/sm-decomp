@@ -329,6 +329,11 @@ openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass "pass:$pass" -
 - Only the root uploads (`timeout 600 gh release upload ci-data FILE`). Nothing unencrypted and
   ROM-derived is ever committed or uploaded; logs carry ids, frames, field names and hashes.
 
+### Reuse of imported records
+
+Replay validates the caller's ROM path before reusing imported records in the same process.
+Every accepted ROM has the same checked hash, so the imported records apply to each replay.
+
 ## 8. Pitfalls
 
 - **A killed lsnes** usually shows as `took no request`.
