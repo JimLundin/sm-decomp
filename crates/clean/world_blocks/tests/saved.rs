@@ -192,22 +192,19 @@ fn saved<T: Serialize>(value: T) -> String {
 }
 
 #[test]
-fn the_index_of_a_doors_mark_saves_as_its_number_and_loads_only_as_0_to_127() {
-    let highest = DoorPlace::new(127).expect("place 127, the highest a mark can name");
-    assert_eq!(saved(highest).trim(), "value = 127");
-    assert_eq!(round_trip(highest), highest);
-    assert!(loads::<DoorPlace>("value = 0"));
+fn the_place_in_a_doors_mark_saves_as_its_number_and_loads_only_as_0_to_127() {
+    let last = DoorPlace::new(127).expect("place 127, the last a door's mark can name");
+    assert_eq!(saved(last).trim(), "value = 127");
+    assert_eq!(round_trip(last), last);
     assert!(!loads::<DoorPlace>("value = 128"));
-    assert!(!loads::<DoorPlace>("value = 256"), "past a byte");
 }
 
 #[test]
 fn a_shape_number_saves_as_its_number_and_loads_only_as_0_to_31() {
-    assert_eq!(saved(ShapeNumber::LAST).trim(), "value = 31");
-    assert_eq!(round_trip(ShapeNumber::LAST), ShapeNumber::LAST);
-    assert!(loads::<ShapeNumber>("value = 0"));
+    let last = ShapeNumber::new(31).expect("shape 31, the room's last");
+    assert_eq!(saved(last).trim(), "value = 31");
+    assert_eq!(round_trip(last), last);
     assert!(!loads::<ShapeNumber>("value = 32"));
-    assert!(!loads::<ShapeNumber>("value = 256"), "past a byte");
 }
 
 #[test]

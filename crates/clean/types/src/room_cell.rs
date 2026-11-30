@@ -6,7 +6,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::bounded::Bounded;
 use crate::{Flip, Look, MetAs};
 
 /// One 16 px cell of the room: its kind, its mark and the picture it shows.
@@ -140,19 +139,30 @@ pub struct SlopeMark {
 const LAST_SHAPE: u16 = 31;
 
 /// Spec: `SlopeCells`. How many shapes the room has, 32: one for each number from 0 to
-/// `LAST_SHAPE`, which this module's tests hold it to.
+/// `LAST_SHAPE`.
 pub const SHAPE_COUNT: usize = 32;
+
+// The count is an array length and the last shape a range's bound, two widths no expression
+// shares without a cast: the room fails to build unless the count tallies one for each number
+// from 0 to `LAST_SHAPE`.
+const _: () = {
+    let mut tally: usize = 0;
+    let mut shape: u16 = 0;
+    while shape <= LAST_SHAPE {
+        tally += 1;
+        shape += 1;
+    }
+    assert!(
+        tally == SHAPE_COUNT,
+        "the room's shape count is one for each number from 0 to its last shape"
+    );
+};
 
 bounded_quantity! {
     /// Spec: `SlopeCells`. A slope shape's number: a zero-based index from 0 to 31, held as a
     /// byte, which selects that shape among the room's 32. Numbers keep their numeric order. It is
     /// read from and written as its number.
     pub struct ShapeNumber(Bounded<u8, 0, LAST_SHAPE>) as u8;
-}
-
-impl ShapeNumber {
-    /// Spec: `SlopeCells`. Shape 31, the last of the room's 32 shapes.
-    pub const LAST: Self = Self(Bounded::HIGHEST);
 }
 
 /// A reacting cell's mark: the room's number for it, what it means, and whether she holds a place
