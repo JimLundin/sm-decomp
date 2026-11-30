@@ -2,6 +2,7 @@
 //! most 40 run at once, each one started takes the highest free place, and every frame that isn't
 //! paused each place from the highest down has its turn, drawing its lines in that order.
 
+use types::program::{self, At, Cursor, Flow, Frames, Owner, StepIndex};
 use types::room_cell::{ReactingKind, ReactionName, RoomCell};
 use types::serde::{Deserialize, Serialize};
 use types::{Cell, Look, Script};
@@ -10,9 +11,9 @@ use crate::cells::{self, RoomCells, offset};
 use crate::content::RoomContent;
 use crate::drawing::{Direction, Drawing, Line};
 use crate::inputs::ScreenChange;
-use crate::reactions::{Frames, PatternLine, Reaction, Step};
+use crate::reactions::{Blocks, OwnStep, PatternLine, Reaction};
 use crate::report::Report;
-use crate::rules::Start;
+use crate::rules::{FirstStep, Start};
 use crate::screens::Screens;
 
 /// The room's cells as the run writes them, travelling with the room's reactions, the frame's
@@ -153,10 +154,9 @@ pub struct Running {
     pub grows_back_as: Option<ReactingKind>,
     /// Its cell.
     pub cell: Cell,
-    /// The index of its next step in its script, from 0.
-    pub next: usize,
-    /// The frames it still waits.
-    pub wait: Frames,
+    /// Where its script stands: before a step or on the step that holds, the frames it still
+    /// holds, its wait, and the count left of a repeat it is in.
+    pub cursor: Cursor,
 }
 
 /// A scroll cell's reaction (`ScrollCells`).
@@ -267,10 +267,13 @@ impl Places {
     }
 }
 
+/// `Regrowing`: what a `Regrow` step holds, one frame.
+const REGROW_HOLD: Frames = Frames::ONE;
+
 impl Running {
     /// `Places`, `Regrowing`: the reaction named `name` started on `cell`, of this reacting
-    /// kind: it waits its script's first wait before the step it starts from, and keeps the kind
-    /// to grow back as if its script has a `Regrow` step.
+    /// kind: its cursor stands before the step it starts from, holding the reaction's first wait
+    /// for that script, and it keeps the kind to grow back as if its script has a `Regrow` step.
     pub(crate) fn started(
         name: &ReactionName,
         reaction: &Reaction,
@@ -283,56 +286,103 @@ impl Running {
             script: start.script,
             grows_back_as: reaction.regrows(start.script).then_some(kind),
             cell,
-            next: start.from.index(&reaction.scripts[start.script]),
-            wait: reaction.first_wait_of(start.script),
+            cursor: Cursor {
+                at: At::Before(first_step(reaction, start)),
+                hold: reaction.first_wait_of(start.script),
+                counter: None,
+            },
         }
     }
 
-    /// `TheScriptsRun`: its wait drops by one frame; when it runs out its steps run from its next
-    /// step, until a step that waits or ends it. A script that runs out of steps ends, as does a
-    /// reaction the room doesn't have (the room's loading refuses a mark that names none, R2).
+    /// `TheScriptsRun`: its script runs one frame (`program::run`), and then what the run handed
+    /// it is carried out, in the order handed: each show's pattern written and drawn, each sound
+    /// asked for. A reaction the room doesn't have ends (the room's loading refuses a mark that
+    /// names none, R2).
     fn advance(&mut self, room: &mut Room) -> Progress {
-        if let Some(left) = self.wait.less_one() {
-            self.wait = left;
-            return Progress::Waits;
-        }
         let content = room.content;
         let Some(reaction) = content.reaction(&self.reaction) else {
             return Progress::Ends;
         };
-        loop {
-            let step = reaction.scripts[self.script].get(self.next);
-            self.next = self.next.saturating_add(1);
-            match step {
-                Some(Step::Sound(sound)) => room.report.sounds.push(sound.clone()),
-                Some(Step::Show { pattern, frames }) => {
-                    room.show(pattern, self.cell);
-                    self.wait = *frames;
-                    return Progress::Waits;
-                }
-                Some(Step::Regrow) => {
-                    self.regrow(room, reaction);
-                    self.wait = Frames::ONE;
-                    return Progress::Waits;
-                }
-                Some(Step::End) | None => return Progress::Ends,
+        let mut turn = Turn {
+            room,
+            running: self,
+            reaction,
+        };
+        let ran = program::run(self.cursor, &reaction.scripts[self.script], &mut turn);
+        for event in ran.handed {
+            match event {
+                program::Event::Show { shows, .. } => room.show(shows, self.cell),
+                program::Event::Signal(sound) => room.report.sounds.push(sound.clone()),
+                // The blocks have no spawn (`NoSpawn`), so none is ever handed.
+                program::Event::Spawn(_) => {}
+            }
+        }
+        match ran.after {
+            Some(cursor) => {
+                self.cursor = cursor;
+                Progress::Waits
+            }
+            None => Progress::Ends,
+        }
+    }
+}
+
+/// `Places`: the step a start runs its script from: its first, or for a start past its leading
+/// `Sound` step, the step after that sound if the script begins with one.
+fn first_step(reaction: &Reaction, start: Start) -> StepIndex {
+    let first = StepIndex(0);
+    let begins_with_sound = matches!(
+        reaction.scripts[start.script].0.first(),
+        Some(program::Step::Signal(_))
+    );
+    match start.from {
+        FirstStep::PastLeadingSound if begins_with_sound => first.next(),
+        FirstStep::First | FirstStep::PastLeadingSound => first,
+    }
+}
+
+/// A running reaction's turn in the run, as the owner of its script: its holds are its frames as
+/// they are, and it carries out the blocks' own step, `Regrow`, on the room.
+struct Turn<'t, 'a> {
+    /// The room it writes and draws.
+    room: &'t mut Room<'a>,
+    /// The running reaction.
+    running: &'t Running,
+    /// Its reaction.
+    reaction: &'t Reaction,
+}
+
+impl Owner<Blocks> for Turn<'_, '_> {
+    fn frames(&self, hold: &Frames) -> Frames {
+        *hold
+    }
+
+    fn carry_out(&mut self, own: &OwnStep) -> Flow {
+        match own {
+            OwnStep::Regrow => {
+                self.regrow();
+                Flow::Hold(REGROW_HOLD)
             }
         }
     }
+}
 
+impl Turn<'_, '_> {
     /// `Regrowing`: its cell grows back as the reacting kind it remembers, with its reaction's
     /// whole look, and draws one line, `Across`, of its one cell with that look. A reaction that
     /// remembers none has nothing to grow back, and writes and draws nothing.
-    fn regrow(&self, room: &mut Room, reaction: &Reaction) {
-        let Some(kind) = self.grows_back_as else {
+    fn regrow(&mut self) {
+        let Some(kind) = self.running.grows_back_as else {
             return;
         };
-        let written = room.write(self.cell, |cell| {
-            cells::regrow(cell, kind, reaction.whole_look);
+        let cell = self.running.cell;
+        let whole_look = self.reaction.whole_look;
+        let written = self.room.write(cell, |written| {
+            cells::regrow(written, kind, whole_look);
         });
         if let Some(look) = written {
-            room.draw(&[Line {
-                first: self.cell,
+            self.room.draw(&[Line {
+                first: cell,
                 direction: Direction::Across,
                 looks: vec![look],
             }]);

@@ -33,6 +33,7 @@ pub mod options;
 pub mod passage_fade;
 pub mod playback;
 pub mod power_on;
+pub mod program;
 
 /// The game clock's wrapping count of finished gameplay frames, read at the start of a frame.
 /// It does not reset on room transitions and does not count lag frames.

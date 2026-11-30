@@ -11,6 +11,7 @@ use core::num;
 
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
+use types::program::{self, At, Cursor, Frames, Program, StepIndex};
 use types::room_cell::{
     CellKind, DoorMark, DoorPlace, Inside, Mark, MarkMeaning, OtherMetAs, ReactingBody,
     ReactingKind, ReactingMark, ReactionName, ReactsTo, RoomCell, SHAPE_COUNT, ShapeNumber,
@@ -21,12 +22,12 @@ use types::{
     ScreenKind, Script, Set, Slope, SlopeFaces, SlopeFactor, Way,
 };
 use world_blocks::{
-    Answer, Becomes, Bodies, BodySpan, CellMet, Change, Direction, DoorLeads, FirstStep, Frame,
-    Frames, HitRule, HoldUntilRun, Line, Meeting, OtherDraw, OtherParts, PLACE_COUNT, PatternCell,
-    PatternLine, Place, PlaceNumber, Placement, Places, Reaction, Refused, Report, Request,
-    RoomCells, RoomContent, Row, Rules, Run, Running, SCREEN_COUNT, ScreenChange, Screens,
+    Answer, Becomes, Blocks, Bodies, BodySpan, CellMet, Change, Direction, DoorLeads, FirstStep,
+    Frame, HitRule, HoldUntilRun, Line, Meeting, OtherDraw, OtherParts, OwnStep, PLACE_COUNT,
+    PatternCell, PatternLine, Place, PlaceNumber, Placement, Places, Reaction, Refused, Report,
+    Request, RoomCells, RoomContent, Row, Rules, Run, Running, SCREEN_COUNT, ScreenChange, Screens,
     ScreensAtStart, ScreensSize, ScrollReaction, SlopeShape, SlopeShapes, SoundRequest, SpanStart,
-    SpanWay, Start, Starter, State, Step, SurfaceDepth, TouchRule, Touched, View,
+    SpanWay, Start, Starter, State, SurfaceDepth, TouchRule, Touched, View,
 };
 
 /// A look's picture is written in hex.
@@ -822,9 +823,17 @@ const fn cell((x, y): (u16, u16)) -> Cell {
     Pair { x, y }
 }
 
-/// Frames the spec allows, 1 to 32,767; any other count is refused.
+/// The bound of the blocks' content on a wait, a first wait and a show's frames: 32,767 (spec
+/// §2, "The content's bound"; the file's header). The model takes any hold of 1 to 65,535.
+const CONTENT_MOST_FRAMES: u16 = 32_767;
+
+/// Frames within the content's bound, 1 to 32,767; any other count is refused.
 fn frames(count: u16) -> Frames {
-    Frames::new(count).expect("frames the spec allows, 1 to 32,767")
+    assert!(
+        count <= CONTENT_MOST_FRAMES,
+        "{count} frames: the content's bound is 1 to 32,767"
+    );
+    Frames::new(count).expect("frames within the content's bound, 1 to 32,767")
 }
 
 // The reactions.
@@ -839,13 +848,13 @@ fn sound(row: &SoundRow) -> SoundRequest {
     }
 }
 
-fn step(row: &StepRow) -> Step {
+fn step(row: &StepRow) -> program::Step<Blocks> {
     match row {
-        StepRow::Sound(row) => Step::Sound(sound(row)),
+        StepRow::Sound(row) => program::Step::Signal(sound(row)),
         // A show here lists its cells in order; its split into lines is the drawing vectors'
         // (the file's header), so each cell is a line of its own.
-        StepRow::Show(row) => Step::Show {
-            pattern: row
+        StepRow::Show(row) => program::Step::Show {
+            shows: row
                 .show
                 .iter()
                 .map(|(x, y, to, seen)| PatternLine {
@@ -857,31 +866,34 @@ fn step(row: &StepRow) -> Step {
                     }],
                 })
                 .collect(),
-            frames: frames(row.frames),
+            hold: frames(row.frames),
         },
-        StepRow::Regrow(_) => Step::Regrow,
-        StepRow::End(_) => Step::End,
+        StepRow::Regrow(_) => program::Step::Family(OwnStep::Regrow),
+        StepRow::End(_) => program::Step::End,
     }
 }
 
-fn steps(rows: Option<&Vec<StepRow>>) -> Vec<Step> {
-    rows.map(|rows| rows.iter().map(step).collect())
-        .unwrap_or_default()
+fn steps(rows: Option<&Vec<StepRow>>) -> Program<Blocks> {
+    Program(
+        rows.map(|rows| rows.iter().map(step).collect())
+            .unwrap_or_default(),
+    )
 }
 
 fn reactions(file: &VectorFile) -> Reactions {
     file.reaction
         .iter()
         .map(|(name, row)| {
-            let mut reaction = Reaction {
+            let reaction = Reaction {
                 family: family(&row.family),
                 whole_look: row.look.as_deref().map(picture),
                 first_wait: frames(row.first_wait),
-                scripts: enum_map::EnumMap::default(),
+                scripts: enum_map::enum_map! {
+                    Script::Broken => steps(row.broken.as_ref()),
+                    Script::Revealed => steps(row.revealed.as_ref()),
+                    Script::Touched => steps(row.touched.as_ref()),
+                },
             };
-            reaction.scripts[Script::Broken] = steps(row.broken.as_ref());
-            reaction.scripts[Script::Revealed] = steps(row.revealed.as_ref());
-            reaction.scripts[Script::Touched] = steps(row.touched.as_ref());
             (ReactionName(name.clone()), reaction)
         })
         .collect()
@@ -1171,14 +1183,48 @@ fn running(reactions: &Reactions, row: &RunningRow) -> Place {
         "place {}: remembers is given exactly when the script has a Regrow step",
         row.place
     );
+    let steps = &reactions[&name].scripts[script];
+    let cursor = cursor(steps, row.next, frames(row.wait));
+    assert_eq!(
+        next_and_wait(cursor),
+        (row.next, row.wait),
+        "place {}: the cursor reads back as its next and wait",
+        row.place
+    );
     Place::Running(Running {
         reaction: name,
         script,
         grows_back_as,
         cell: cell(row.cell),
-        next: row.next,
-        wait: frames(row.wait),
+        cursor,
     })
+}
+
+/// The cursor a place's `next` and `wait` give (spec §1.2, "The vectors' places"): on step
+/// `next − 1` when that step holds (a show, or a `Regrow`), and before step `next` otherwise;
+/// its hold is `wait`, and its count none, for the blocks' content repeats nothing.
+fn cursor(steps: &Program<Blocks>, next: usize, wait: Frames) -> Cursor {
+    let on = next.checked_sub(1).filter(|&on| {
+        matches!(
+            steps.0.get(on),
+            Some(program::Step::Show { .. } | program::Step::Family(OwnStep::Regrow))
+        )
+    });
+    Cursor {
+        at: on.map_or(At::Before(StepIndex(next)), |on| At::On(StepIndex(on))),
+        hold: wait,
+        counter: None,
+    }
+}
+
+/// A cursor read back as a place's `next` and `wait`: on step `k` is `next = k + 1`, before step
+/// `k` is `next = k`; the wait is its hold.
+fn next_and_wait(cursor: Cursor) -> (usize, u16) {
+    let next = match cursor.at {
+        At::On(StepIndex(on)) => on.checked_add(1).expect("a step's number"),
+        At::Before(StepIndex(before)) => before,
+    };
+    (next, cursor.hold.get())
 }
 
 fn scroll(row: &ScrollRow) -> Place {
@@ -1507,7 +1553,7 @@ fn lines(labels: &Labels, rows: &[LineRow]) -> Vec<Line> {
 /// the reaction's wait runs out in this frame's run. Returns its name and the reaction, and its
 /// place.
 fn drawing_reaction(labels: &Labels, rows: &[LineRow], number: usize) -> (Reaction, Place) {
-    let pattern = rows
+    let pattern: Vec<PatternLine> = rows
         .iter()
         .map(|row| PatternLine {
             offset: Pair {
@@ -1525,23 +1571,28 @@ fn drawing_reaction(labels: &Labels, rows: &[LineRow], number: usize) -> (Reacti
                 .collect(),
         })
         .collect();
-    let mut reaction = Reaction {
+    let reaction = Reaction {
         family: Family::Crumble,
         whole_look: None,
         first_wait: Frames::ONE,
-        scripts: enum_map::EnumMap::default(),
+        scripts: enum_map::enum_map! {
+            Script::Broken => Program(vec![program::Step::Show {
+                shows: pattern.clone(),
+                hold: Frames::ONE,
+            }]),
+            Script::Revealed | Script::Touched => Program(Vec::new()),
+        },
     };
-    reaction.scripts[Script::Broken] = vec![Step::Show {
-        pattern,
-        frames: Frames::ONE,
-    }];
     let place = Place::Running(Running {
         reaction: ReactionName(format!("the step at place {number}")),
         script: Script::Broken,
         grows_back_as: None,
         cell: Pair { x: 0, y: 0 },
-        next: 0,
-        wait: Frames::ONE,
+        cursor: Cursor {
+            at: At::Before(StepIndex(0)),
+            hold: Frames::ONE,
+            counter: None,
+        },
     });
     (reaction, place)
 }

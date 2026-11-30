@@ -16,7 +16,6 @@ use types::room_cell::{CellKind, ReactingBody};
 use crate::cells::plain;
 use crate::drawing::DrawLimits;
 use crate::inputs::Meeting;
-use crate::reactions::Step;
 use crate::report::Answer;
 
 /// The rules the model reads: six rows for the families, three for the cells marked `Nothing`,
@@ -448,17 +447,6 @@ impl Bodies {
             (self, body),
             (Self::Either, _) | (Self::BlockOnly, ReactingBody::Block)
         )
-    }
-}
-
-impl FirstStep {
-    /// The index of the step a start runs `steps` from.
-    #[must_use]
-    pub const fn index(self, steps: &[Step]) -> usize {
-        match (self, steps.first()) {
-            (Self::PastLeadingSound, Some(Step::Sound(_))) => 1,
-            (Self::First | Self::PastLeadingSound, _) => 0,
-        }
     }
 }
 
