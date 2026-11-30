@@ -7,7 +7,7 @@ use game::production::Production;
 use game::production::played::departure::Scene;
 use game::production::played::explosion::Output;
 use oracle_record::FrameRecord;
-use screens_explosion::{BurstFrame, DrawSubject, PublishedPicture, SceneEvent};
+use screens_explosion::{DrawSubject, PublishedPicture, SceneEvent};
 use types::explosion::{BackdropFrame, BurstGroup, ExplosionStage};
 
 const PICTURES: usize = 0x1a5d;
@@ -170,16 +170,9 @@ pub(in crate::replay) fn actual(
                     .iter()
                     .find(|burst| burst.id == id)
                     .ok_or_else(|| data_failure(None, "station scoped burst"))?;
-                let BurstFrame::Showing(index) =
-                    screens_explosion::burst_frame(&content.scene.tracks[id.group], burst.age)
-                else {
-                    return Err(data_failure(None, "station scoped burst sample"));
-                };
-                (
-                    BURST,
-                    group_id(id.group),
-                    u16::try_from(index.saturating_add(1)).unwrap_or_default(),
-                )
+                let sample = super::drawing::burst_sample(burst, &content.scene.tracks[id.group])?
+                    .ok_or_else(|| data_failure(None, "station scoped burst sample"))?;
+                (BURST, group_id(id.group), sample)
             }
         };
         let [x, column_high, ..] = draw.origin.column.to_le_bytes();

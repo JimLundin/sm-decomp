@@ -5,8 +5,12 @@ use super::super::{data_failure, result::Outcome};
 use data::assets::explosion::Station;
 use game::production::Production;
 use game::production::played::explosion::{AffinePlane, Output, Pages};
-use screens_explosion::{BurstFrame, MapRegion, MusicRequest, SceneEvent};
-use types::explosion::{AsteroidField, BackdropFrame, BurstGroup, ExplosionStage, FadeWait, Light};
+use screens_explosion::{MapRegion, MusicRequest, SceneEvent};
+use types::explosion::{
+    AsteroidField, BackdropFrame, Burst, BurstGroup, BurstShow, BurstTrack, ExplosionStage,
+    FadeWait, Light,
+};
+use types::program::{At, Step, StepIndex};
 use types::{Fixed, fixed};
 
 pub(super) fn bytes(field: &str, bytes: Vec<u8>) -> Observation {
@@ -191,6 +195,61 @@ fn page_writes(output: &Output) -> Vec<Observation> {
     fields
 }
 
+pub(super) fn burst_sample(burst: &Burst, track: &BurstTrack) -> Result<Option<u16>, Outcome> {
+    match (burst.cursor.at, track.program.showing(burst.cursor)) {
+        (At::On(step), Some(BurstShow::Drawing(_))) => u16::try_from(step.0.saturating_add(1))
+            .map(Some)
+            .map_err(|_| data_failure(None, "station burst sample")),
+        (At::On(_), None) => Err(data_failure(None, "station burst sample")),
+        _ => Ok(None),
+    }
+}
+
+fn burst_age(burst: &Burst, track: &BurstTrack) -> Option<i16> {
+    let remaining = u32::from(burst.cursor.hold.get());
+    let At::On(step) = burst.cursor.at else {
+        return i16::try_from(remaining).ok()?.checked_neg();
+    };
+    let Step::Show { hold, .. } = track.program.0.get(step.0)? else {
+        return None;
+    };
+    let mut pass = 0_u32;
+    let mut before = 0_u32;
+    let mut prior_passes = 0;
+    for (index, row) in track.program.0.iter().enumerate() {
+        match row {
+            Step::Show { hold, .. } => {
+                let frames = u32::from(hold.get());
+                pass = pass.checked_add(frames)?;
+                if index < step.0 {
+                    before = before.checked_add(frames)?;
+                }
+            }
+            Step::Repeat {
+                from: StepIndex(0),
+                times,
+            } => {
+                prior_passes = burst
+                    .cursor
+                    .counter
+                    .map_or(Some(0), |left| times.get().checked_sub(left.get()))?;
+            }
+            Step::End => break,
+            Step::Goto(_)
+            | Step::Repeat { .. }
+            | Step::Signal(_)
+            | Step::Spawn(_)
+            | Step::Family(_) => return None,
+        }
+    }
+    let in_show = u32::from(hold.get()).checked_sub(remaining)?;
+    let elapsed = pass
+        .checked_mul(u32::from(prior_passes))?
+        .checked_add(before)?
+        .checked_add(in_show)?;
+    i16::try_from(elapsed).ok()
+}
+
 fn drawn(
     state: &game::production::played::explosion::State,
     plane: &HeldPlane,
@@ -239,18 +298,13 @@ fn drawn(
     fields.push(words("sky", sky));
     let mut bursts = Vec::new();
     for burst in &scene.bursts {
-        let sample = match screens_explosion::burst_frame(
-            &content.scene.tracks[burst.id.group],
-            burst.age,
-        ) {
-            BurstFrame::Hidden => 0,
-            BurstFrame::Showing(index) => u16::try_from(index.saturating_add(1))
-                .map_err(|_| data_failure(None, "station burst sample"))?,
-        };
+        let track = &content.scene.tracks[burst.id.group];
+        let sample = burst_sample(burst, track)?.unwrap_or_default();
+        let age = burst_age(burst, track).ok_or_else(|| data_failure(None, "station burst age"))?;
         bursts.extend([
             group_id(burst.id.group),
             u16::from(burst.id.occurrence.get()),
-            burst.age.0.cast_unsigned(),
+            age.cast_unsigned(),
             sample,
         ]);
         append_fixed(&mut bursts, burst.position.x);
