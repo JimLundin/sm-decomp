@@ -18,4 +18,4 @@ pub use state::{
     PreparedPicture, PublishedPicture, ShaftStage, StatusBarFrames, TimerActivity,
     TimerCentiseconds, TimerSprite, WaitPasses, WorkPass,
 };
-pub use types::departure::FinishedPasses;
+pub use types::ceres_blackout::FinishedPasses;
