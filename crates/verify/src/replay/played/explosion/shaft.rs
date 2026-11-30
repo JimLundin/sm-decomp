@@ -3,7 +3,6 @@
 use super::{carry, load_content};
 use crate::replay::{blackout, compared, data_failure, explosion, result::Outcome};
 use data::assets::countdown::IndirectHdmaStart;
-use data::rom::{Lorom, Rom, RomAddress};
 use game::exact::save_files::Format;
 use game::production::played::{departure, landing_site};
 use game::production::{
@@ -11,6 +10,7 @@ use game::production::{
     escape_departure::{Content, Shaft, State},
 };
 use game::state::video::{DMA_CHANNELS, DmaChannel, Scroll};
+use import::rom::{Lorom, Rom, RomAddress};
 use oracle_record::{Cut, FrameRecord, NmiKind};
 use std::path::Path;
 
@@ -32,7 +32,9 @@ pub(super) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content)
     let image = std::fs::read(path).map_err(|_| data_failure(None, "shaft ROM file"))?;
     let rom = Rom::new(image).map_err(|_| data_failure(None, "shaft ROM pin"))?;
     let rom = rom.lorom();
-    let format = Format::load(rom).map_err(|_| data_failure(None, "cartridge format"))?;
+    let format = import::save_files::load(rom)
+        .map(Format)
+        .map_err(|_| data_failure(None, "cartridge format"))?;
     let figures = import::countdown::import(rom).map_err(|_| data_failure(None, "timer art"))?;
     let late = interrupted(record)?;
     let mut blackout = blackout::seed::read(record, rom, &format, late)?;

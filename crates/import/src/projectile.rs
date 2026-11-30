@@ -1,13 +1,12 @@
 //! The power-beam asset importer. Original pointers and control words stay at this edge.
 
+use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::samus::rom_tables::{POSE_COUNT, POSE_DEFINITIONS};
 use data::assets::projectile::{
     Clip, ClipEnd, ClipId, Content, Damage, Frame, Heading, Headings, Hold, Muzzle, MuzzleAim,
     Offset, PowerBeam, Radius, TrailAppearance, TrailAppearanceId, TrailOffsets,
 };
 use data::assets::samus::{FrameNumber, SpriteId, SpriteSheet, map};
-use data::pose::{POSE_COUNT, POSE_DEFINITIONS};
-use data::rom::{AddressError, Lorom, RomAddress};
-use data::spritemap::Spritemap;
 
 /// Why power-beam content cannot be imported. Errors carry no content bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -341,8 +340,8 @@ impl Pools {
                 .map(SpriteId)
                 .map_err(|_| ImportError::Identifier);
         }
-        let picture =
-            Spritemap::load(rom, RomAddress::new(0x93, pointer)).map_err(ImportError::Address)?;
+        let picture = crate::spritemap::load(rom, RomAddress::new(0x93, pointer))
+            .map_err(ImportError::Address)?;
         let id =
             SpriteId(u16::try_from(self.sheet.sprites.len()).map_err(|_| ImportError::Identifier)?);
         self.sheet.sprites.push(picture);

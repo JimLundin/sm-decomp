@@ -1,5 +1,5 @@
 use super::*;
-use data::rom::Rom;
+use crate::rom::Rom;
 
 const DIRECTIONS: [Heading; 10] = [
     Heading::UpFacingRight,

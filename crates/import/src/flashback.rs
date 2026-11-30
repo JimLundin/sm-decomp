@@ -1,7 +1,7 @@
 //! Import the Zebes flashback encounter's named sprite clips and normal boss colours.
 
+use crate::rom::{AddressError, Lorom, RomAddress};
 use data::assets::flashback::{Colour, ROW_COLOURS, RowColours, Scene};
-use data::rom::{AddressError, Lorom, RomAddress};
 use data::spritemap::Spritemap;
 
 const ART_BANK: u8 = 0x8c;
@@ -50,7 +50,7 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, ImportError> {
 fn clip<const N: usize>(rom: Lorom<'_>, pictures: [u16; N]) -> Result<[Spritemap; N], ImportError> {
     let mut maps = std::array::from_fn(|_| Spritemap::default());
     for (map, at) in maps.iter_mut().zip(pictures) {
-        *map = Spritemap::load(rom, RomAddress::new(ART_BANK, at))?;
+        *map = crate::spritemap::load(rom, RomAddress::new(ART_BANK, at))?;
         if !(1..=128).contains(&map.entries.len()) {
             return Err(ImportError::Map);
         }

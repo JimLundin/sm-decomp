@@ -1,9 +1,9 @@
 use super::*;
+use crate::rom::Rom;
 use data::assets::tilesets::{TILESETS as REGISTERED_TILESETS, name as tileset_name};
 use data::assets::world::doorways::{DOORWAYS as REGISTERED_DOORWAYS, name as doorway_name};
 use data::assets::world::rooms::{ROOMS, name};
 use data::assets::world::{BossKind, Event, Set};
-use data::rom::Rom;
 
 /// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
 fn rom() -> Option<Rom> {

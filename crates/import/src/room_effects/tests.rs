@@ -4,7 +4,7 @@ use super::*;
 #[ignore = "requires the player's ROM"]
 fn authenticated_release_supplies_both_effects() {
     let path = std::env::var_os("SM_ROM").unwrap();
-    let rom = data::rom::Rom::new(std::fs::read(path).unwrap()).unwrap();
+    let rom = crate::rom::Rom::new(std::fs::read(path).unwrap()).unwrap();
     let art = shaft_burst(rom.lorom()).unwrap();
     assert!(
         art.smoke
@@ -20,7 +20,7 @@ fn authenticated_release_supplies_both_effects() {
 
 #[test]
 fn finite_clip_preserves_pictures_and_rejects_extra_control() {
-    let mut image = vec![0; data::rom::Rom::SIZE];
+    let mut image = vec![0; crate::rom::Rom::SIZE];
     let map = RomAddress::new(SPRITEMAP_BANK, MIN_POINTER);
     let clip_start = Lorom::new(&image).file_offset(SMOKE).unwrap();
     let map_start = Lorom::new(&image).file_offset(map).unwrap();

@@ -15,14 +15,14 @@ const SOLID_CONTACT: WramWord = WramWord {
 };
 
 pub(super) fn body_art(
-    rom: data::rom::Lorom<'_>,
+    rom: import::rom::Lorom<'_>,
 ) -> Result<data::assets::samus::SamusAssets, Outcome> {
     import::samus::import(rom)
         .map_err(|_| crate::replay::data_failure(None, "ordinary Samus body art"))
 }
 
 pub(super) fn dust_art(
-    rom: data::rom::Lorom<'_>,
+    rom: import::rom::Lorom<'_>,
 ) -> Result<data::assets::samus::WallJumpDustArt, Outcome> {
     import::samus::dust::import(rom)
         .map_err(|_| crate::replay::data_failure(None, "wall-jump dust content"))

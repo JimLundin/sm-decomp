@@ -1,5 +1,5 @@
 use super::*;
-use data::rom::Rom;
+use crate::rom::Rom;
 
 /// A file offset in a `LoROM` image.
 fn file(bank: u8, offset: u16) -> usize {

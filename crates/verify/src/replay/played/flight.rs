@@ -18,11 +18,11 @@ use crate::replay::compare::{CompareFault, Observation, compare};
 use crate::replay::{data_failure, result::Outcome};
 use crate::source::{self, WramWord};
 use core::num::Wrapping;
-use data::rom::Rom;
 use enum_map::EnumMap;
 use game::production::played::flight::{self, FrameEnd};
 use game::production::played::room_video::RoomVideo;
 use game::state::video::Video;
+use import::rom::Rom;
 use oracle_record::FrameRecord;
 use screens_flight::{Appearance, FrameReport, MusicQueue, Rules};
 use std::path::Path;
@@ -1117,9 +1117,9 @@ fn drawn_lanes(wram: &[u8], image: &Rom) -> Result<usize, Outcome> {
     let mut lanes: usize = 0;
     for at in drawn_slots(wram)? {
         let pointer = slot_word(wram, SPRITE_MAP, at)?;
-        let map = data::spritemap::Spritemap::load(
+        let map = import::spritemap::load(
             image.lorom(),
-            data::rom::RomAddress::new(SPRITEMAP_BANK, pointer),
+            import::rom::RomAddress::new(SPRITEMAP_BANK, pointer),
         )
         .map_err(|_| data_failure(None, "played flight spritemap"))?;
         lanes = lanes.saturating_add(map.entries.len());

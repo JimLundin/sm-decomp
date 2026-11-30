@@ -1,10 +1,10 @@
 //! Admit physical room and cartridge owners only once, including an in-flight Mode 7 write.
 use super::{Outcome, data_failure, digits, production, word};
 use crate::replay::{health_tail, hud, save_files::Capture};
-use data::rom::{Lorom, RomAddress};
 use game::exact::save_files::Format;
 use game::production::blackout::{Owners, Platform, State};
 use game::state::video::{Colour, Oam, OamEntry, Video, VramWord};
+use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
 use save_files::SaveFormat;
 use std::num::Wrapping;

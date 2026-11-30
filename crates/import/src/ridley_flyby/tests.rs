@@ -1,5 +1,5 @@
 use super::{PICTURES, import};
-use data::rom::Rom;
+use crate::rom::Rom;
 
 #[test]
 #[ignore = "player ROM"]

@@ -4,12 +4,13 @@ use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source::{self, WramWord};
 use core::num::Wrapping;
 use data::assets::samus::map;
+
 use data::level::slope::Slopes;
-use data::pose::animation::{AnimationDelays, AnimationFrame, RunPaces};
-use data::pose::{PoseId, Poses, Shot, ShotDirection};
-use data::rom::Rom;
+use data::pose::animation::AnimationFrame;
+use data::pose::{PoseId, Shot, ShotDirection};
 use game::production::world::MovementWorld;
 use game::production::{MovementContent, PoseContent};
+use import::rom::Rom;
 use samus_movement::{
     Bounces, Carry, Choices, Dashing, FrameBefore, JumpHeld, Knockback, Phase, Push, PushFrames,
     Run, Samus, Seat, Vertical,
@@ -46,10 +47,11 @@ impl Content {
     pub fn load(path: &std::path::Path) -> Result<Self, Outcome> {
         let image = std::fs::read(path).map_err(|_| data_failure(None, "player ROM file"))?;
         let rom = Rom::new(image).map_err(|_| data_failure(None, "player ROM pin"))?;
-        let poses = Poses::load(rom.lorom()).map_err(|_| data_failure(None, "pose content"))?;
-        let delays = AnimationDelays::load(rom.lorom(), &poses)
+        let poses = import::samus::rom_tables::poses(rom.lorom())
+            .map_err(|_| data_failure(None, "pose content"))?;
+        let delays = import::samus::rom_tables::animation::delays(rom.lorom(), &poses)
             .map_err(|_| data_failure(None, "animation clip content"))?;
-        let paces = RunPaces::load(rom.lorom())
+        let paces = import::samus::rom_tables::animation::paces(rom.lorom())
             .map_err(|_| data_failure(None, "animation pace content"))?;
         let clips = game::samus_appearance_bridge::Clips::import(&delays, &paces)
             .map_err(|_| data_failure(None, "semantic animation content"))?;
@@ -71,10 +73,11 @@ impl Content {
             .collect::<Result<Vec<_>, Outcome>>()?;
         let movement = MovementContent::new(entries)
             .map_err(|_| data_failure(None, "movement content relation"))?;
-        let slopes = Slopes::load(rom.lorom()).map_err(|_| data_failure(None, "slope content"))?;
+        let slopes =
+            import::slope::load(rom.lorom()).map_err(|_| data_failure(None, "slope content"))?;
         let appearance = super::appearance::production_content(&rom, &clips)?;
-        let reactions = data::blocks::Reactions::load(rom.lorom())
-            .map_err(|_| data_failure(None, "blocks content"))?;
+        let reactions =
+            import::blocks::load(rom.lorom()).map_err(|_| data_failure(None, "blocks content"))?;
         Ok(Self {
             movement,
             clips,
@@ -556,7 +559,7 @@ pub(super) fn level_cells(
         .ok()
         .and_then(|bytes| bytes.get(..count))
         .ok_or_else(|| data_failure(None, "level BTS observation"))?;
-    let room = data::room::decode(
+    let room = import::room::decode(
         content.rom.lorom(),
         data::room::RoomKey::from_room_pointer(word(wram, source::ROOM_PTR)?),
     )
@@ -571,8 +574,8 @@ pub(super) fn level_cells(
     let cells = game::production::room_loading::cells(&level, width, room.area, &content.reactions)
         .map_err(|_| data_failure(None, "level cells"))?;
     let leads = room.doors.doors.iter().map(|door| match door {
-        data::room::Door::ToRoom(_) => world_blocks::DoorLeads::ToAnotherRoom,
-        data::room::Door::Nowhere | data::room::Door::HeaderInRam(_) => {
+        import::room::Door::ToRoom(_) => world_blocks::DoorLeads::ToAnotherRoom,
+        import::room::Door::Nowhere | import::room::Door::HeaderInRam(_) => {
             world_blocks::DoorLeads::Nowhere
         }
     });

@@ -22,11 +22,11 @@ use crate::replay::compare::{CompareFault, Observation, compare};
 use crate::replay::{data_failure, result::Outcome, unencodable};
 use crate::source;
 use crate::source::{NUM_DEMO_SETS, SAMUS_PROFILE};
-use data::rom::Rom;
 use front_end::{Cartridge, CartridgeFrame, Content, FrameInput, Rules};
 use game::exact::save_files::{Format, profile_bytes};
 use game::production::played::front_end;
 use game::state::video::{DMA_CHANNELS, DmaChannel, Registers, Video};
+use import::rom::Rom;
 use oracle_record::{ApuAccess, ApuAccessKind, FrameRecord};
 use screens_boot::{DriverUpload, PowerOnStage, PowerOnState};
 use std::path::Path;
@@ -269,8 +269,9 @@ impl Run {
         let rom =
             Rom::new(std::fs::read(rom).map_err(|_| data_failure(None, "save format source"))?)
                 .map_err(|_| data_failure(None, "checked save format source"))?;
-        let format =
-            Format::load(rom.lorom()).map_err(|_| data_failure(None, "save format assets"))?;
+        let format = import::save_files::load(rom.lorom())
+            .map(Format)
+            .map_err(|_| data_failure(None, "save format assets"))?;
         let cartridge = Cartridge::power_on(&format, &battery);
         Ok(Self {
             state: front_end::State::AT_POWER_ON,

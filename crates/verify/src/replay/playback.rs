@@ -8,7 +8,6 @@ use super::readers::{
 };
 use super::result::Outcome;
 use super::{Sources, data_failure, production_failure};
-use data::rom::{Lorom, Rom, RomAddress};
 use game::production::playback::{
     Authority, CrossfadeCount, Cut, CutReport, Handoff, ScenePhase, SceneStart, WholeX, buttons,
 };
@@ -16,6 +15,7 @@ use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules, ProductionSeed,
 };
 use game::state::owned::OwnedState;
+use import::rom::{Lorom, Rom, RomAddress};
 use types::playback::{PadSample, TimelinePlace};
 
 // The intro's second Samus update calls the watched pose update after the pad step.

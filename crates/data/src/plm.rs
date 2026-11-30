@@ -1,33 +1,26 @@
-//! Room PLM populations, decoded into typed entries.
-//!
-//! A population entry is six bytes, the PLM ID, the block's
-//! X and Y and the room argument; a zero ID ends the list. A header is the setup routine's
-//! pointer and the instruction list's.
-//!
-//! The scroll PLM's room argument points at its scroll changes: byte pairs,
-//! a screen and its new scroll area, ended by a byte with bit 7 set.
+//! Room PLM populations and their typed entries.
 
 use crate::level::{BlockKind, Offset, ScrollArea};
-use crate::rom::{AddressError, Lorom, RomAddress};
 use serde::{Deserialize, Serialize};
 
-/// Populations and scroll changes.
-const ROOM_BANK: u8 = 0x8f;
-/// A scroll change list ends at a byte with this bit set (`$84:8B6B`).
-const END_OF_CHANGES: u8 = 0x80;
-
-/// `$84:B703`, the scroll PLM: setup `$84:B371`, instruction list `$84:AF86`.
-const SCROLL: u16 = 0xb703;
-/// `$84:B63B`, the rightwards extension: setup `$84:B33A`.
-const RIGHT_EXTENSION: u16 = 0xb63b;
-/// `$84:B63F`, the leftwards extension: setup `$84:B345`.
-const LEFT_EXTENSION: u16 = 0xb63f;
-/// `$84:B643`, the downwards extension: setup `$84:B350`.
-const DOWN_EXTENSION: u16 = 0xb643;
-/// `$84:B647`, the upwards extension: setup `$84:B35B`.
-const UP_EXTENSION: u16 = 0xb647;
-/// `$84:EF23`, the Morph Ball: setup `$84:EE64`, instruction list `$84:E3EF`.
-const MORPH_BALL: u16 = 0xef23;
+/// The scroll trigger's slot designation.
+// `$84:B703`, the scroll PLM: setup `$84:B371`, instruction list `$84:AF86`.
+pub const SCROLL: u16 = 0xb703;
+/// The rightwards extension's slot designation.
+// `$84:B63B`, the rightwards extension: setup `$84:B33A`.
+pub const RIGHT_EXTENSION: u16 = 0xb63b;
+/// The leftwards extension's slot designation.
+// `$84:B63F`, the leftwards extension: setup `$84:B345`.
+pub const LEFT_EXTENSION: u16 = 0xb63f;
+/// The downwards extension's slot designation.
+// `$84:B643`, the downwards extension: setup `$84:B350`.
+pub const DOWN_EXTENSION: u16 = 0xb643;
+/// The upwards extension's slot designation.
+// `$84:B647`, the upwards extension: setup `$84:B35B`.
+pub const UP_EXTENSION: u16 = 0xb647;
+/// The Morph Ball pickup's slot designation.
+// `$84:EF23`, the Morph Ball: setup `$84:EE64`, instruction list `$84:E3EF`.
+pub const MORPH_BALL: u16 = 0xef23;
 
 /// Which way an extension block points to the block it extends, and the BTS its setup
 /// writes: a horizontal extension (`$5`) or a vertical one (`$D`), offset 1 or -1.
@@ -125,24 +118,6 @@ pub struct PlmPopulation {
     pub scroll_changes: Vec<Vec<ScrollChange>>,
 }
 
-/// Where each scroll change list of a population is, by its [`ScrollChangesId`]: the ROM
-/// addresses its scroll PLMs' room arguments name, which only the decoder and verification
-/// read.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ScrollLists(pub Vec<RomAddress>);
-
-impl ScrollLists {
-    /// The list at `at`, a scroll PLM's room argument, if the population names it.
-    #[must_use]
-    pub fn id(&self, at: RomAddress) -> Option<ScrollChangesId> {
-        self.0
-            .iter()
-            .position(|&known| known == at)
-            .and_then(|index| u16::try_from(index).ok())
-            .map(ScrollChangesId)
-    }
-}
-
 impl From<Extension> for BlockKind {
     /// The block an extension's setup writes on its own block.
     fn from(extension: Extension) -> Self {
@@ -164,114 +139,3 @@ impl PlmPopulation {
             .map(Vec::as_slice)
     }
 }
-
-/// Why a population doesn't decode.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PlmError {
-    /// A read outside the image.
-    Address(AddressError),
-    /// The list runs past its bank's end.
-    BankEnd(RomAddress),
-    /// More scroll change lists than a [`ScrollChangesId`] counts.
-    TooManyLists,
-}
-
-impl From<AddressError> for PlmError {
-    fn from(error: AddressError) -> Self {
-        Self::Address(error)
-    }
-}
-
-/// `N` bytes at `at`, and the address after them.
-fn take<const N: usize>(rom: Lorom<'_>, at: RomAddress) -> Result<([u8; N], RomAddress), PlmError> {
-    let bytes = rom.read(at, N)?;
-    let array = <[u8; N]>::try_from(bytes).map_err(|_| PlmError::BankEnd(at))?;
-    let next = at.advance(N).ok_or(PlmError::BankEnd(at))?;
-    Ok((array, next))
-}
-
-/// The scroll change list at `at`: each screen and the area it takes, to its end. The original
-/// writes whatever byte a change holds, so one that is no area stays [`ScrollArea::Unknown`].
-///
-/// # Errors
-///
-/// [`PlmError`] if the list is outside the image.
-// The list's reader is `$84:8B68`.
-pub fn scroll_changes(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<ScrollChange>, PlmError> {
-    let mut changes = Vec::new();
-    let mut cursor = at;
-    loop {
-        let ([screen], after_screen) = take::<1>(rom, cursor)?;
-        if screen & END_OF_CHANGES != 0 {
-            return Ok(changes);
-        }
-        let ([value], next) = take::<1>(rom, after_screen)?;
-        changes.push(ScrollChange {
-            screen,
-            area: ScrollArea::from(value),
-        });
-        cursor = next;
-    }
-}
-
-/// Decode the population at `at`, with where its scroll change lists are.
-///
-/// # Errors
-///
-/// [`PlmError`] if the population or one of its scroll change lists is outside the image.
-pub fn population(
-    rom: Lorom<'_>,
-    at: RomAddress,
-) -> Result<(PlmPopulation, ScrollLists), PlmError> {
-    let mut decoded = PlmPopulation::default();
-    let mut lists = ScrollLists::default();
-    let mut cursor = at;
-    loop {
-        let ([id_low, id_high], after_id) = take::<2>(rom, cursor)?;
-        let id = u16::from_le_bytes([id_low, id_high]);
-        if id == 0 {
-            return Ok((decoded, lists));
-        }
-        let ([x, y, argument_low, argument_high], next) = take::<4>(rom, after_id)?;
-        let argument = u16::from_le_bytes([argument_low, argument_high]);
-        let kind = match id {
-            SCROLL => {
-                let list = RomAddress::new(ROOM_BANK, argument);
-                if let Some(known) = lists.id(list) {
-                    PlmKind::Scroll(known)
-                } else {
-                    let index = u16::try_from(lists.0.len()).map_err(|_| PlmError::TooManyLists)?;
-                    decoded.scroll_changes.push(scroll_changes(rom, list)?);
-                    lists.0.push(list);
-                    PlmKind::Scroll(ScrollChangesId(index))
-                }
-            }
-            RIGHT_EXTENSION => PlmKind::Extension(Extension::Right),
-            LEFT_EXTENSION => PlmKind::Extension(Extension::Left),
-            DOWN_EXTENSION => PlmKind::Extension(Extension::Down),
-            UP_EXTENSION => PlmKind::Extension(Extension::Up),
-            MORPH_BALL => PlmKind::Item(ItemPlm::MorphBall, argument),
-            id => PlmKind::Unmodelled { id, argument },
-        };
-        decoded.entries.push(PlmEntry { kind, x, y });
-        cursor = next;
-    }
-}
-
-#[cfg(test)]
-mod tests;
-
-// ROM sources for the data above, kept out of the public docs (the original's bank and
-// RAM addresses, as the decoders use them):
-// Room PLM populations, decoded from bank `$8F` into typed entries.
-// Bank $84 log (<https://patrickjohnston.org/bank/84>), spawn room PLM (`$84:846A`): a
-// population entry is six bytes, the PLM ID (its header's offset in bank `$84`), the block's
-// The scroll PLM's room argument points into bank `$8F` at its scroll changes: byte pairs,
-// a screen and its new scroll area, ended by a byte with bit 7 set (`$84:8B55`).
-// `$B63B`: horizontal, BTS `$FF`, the block to the left.
-// `$B63F`: horizontal, BTS 1.
-// `$B643`: vertical, BTS `$FF`, the block above.
-// `$B647`: vertical, BTS 1, the block below.
-// `$EF23`.
-// One scroll change: screen `screen`'s scroll area becomes `area` (`$84:8B71`).
-// The PLM ID the original keeps in the slot (`$84:84AD`).

@@ -10,7 +10,9 @@ use types::{
     PlayTime, Set, StationId,
 };
 
-use super::{Format, PACKED_BYTES};
+use data::save_files::PACKED_BYTES;
+
+use super::Format;
 use crate::exact::pad;
 
 const PROFILE: usize = 48;
@@ -511,7 +513,7 @@ impl Format {
         let bytes: Vec<_> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
         let mut maps = blank_maps();
         let mut packed = bytes.get(MAP).unwrap_or_default().iter().copied();
-        for (area, indices) in AREAS.into_iter().zip(&self.projection) {
+        for (area, indices) in AREAS.into_iter().zip(&self.0.projection) {
             for (&index, value) in indices.iter().zip(&mut packed) {
                 write(maps[area].as_mut_slice(), usize::from(index), value);
             }
@@ -594,7 +596,7 @@ impl Format {
             .chain(std::iter::repeat(0))
             .map(|value| value.to_le_bytes()[0]);
         let mut packed = bytes.get_mut(MAP).unwrap_or_default().iter_mut();
-        for (area, indices) in AREAS.into_iter().zip(&self.projection) {
+        for (area, indices) in AREAS.into_iter().zip(&self.0.projection) {
             let mut original = [0; types::save_files::MAP_BYTES];
             let values: Vec<_> = old.by_ref().take(indices.len()).collect();
             for (&index, &value) in indices.iter().zip(&values) {

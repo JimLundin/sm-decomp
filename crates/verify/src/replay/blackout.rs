@@ -9,11 +9,11 @@ use super::readers::{
     ActualReader, AdmittedCase, ExpectedCut, ExpectedReader, InputReader, Tape, record,
 };
 use super::{Sources, data_failure, production_failure, result::Outcome};
-use data::rom::Rom;
 use game::production::{
     self, AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules,
     ProductionSeed, blackout,
 };
+use import::rom::Rom;
 pub(super) use observe::actual;
 use oracle_record::{Cut, NmiKind};
 
@@ -79,7 +79,8 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let rom =
         Rom::new(std::fs::read(&sources.rom).map_err(|_| data_failure(None, "blackout ROM file"))?)
             .map_err(|_| data_failure(None, "blackout ROM pin"))?;
-    let format = game::exact::save_files::Format::load(rom.lorom())
+    let format = import::save_files::load(rom.lorom())
+        .map(game::exact::save_files::Format)
         .map_err(|_| data_failure(None, "cartridge format"))?;
     let figures =
         import::countdown::import(rom.lorom()).map_err(|_| data_failure(None, "timer art"))?;

@@ -12,7 +12,6 @@ use super::{
     readers::{self, CutTape, ExpectedCut},
     result::Outcome,
 };
-use data::rom::Rom;
 use game::production::{
     Production, ProductionContent, ProductionRules, ProductionSeed,
     played::discovery::{
@@ -20,6 +19,7 @@ use game::production::{
     },
 };
 use game::state::owned::OwnedState;
+use import::rom::Rom;
 use oracle_record::FrameRecord;
 use types::Pair;
 

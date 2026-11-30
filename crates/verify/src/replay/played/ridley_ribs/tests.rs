@@ -5,8 +5,9 @@ use super::super::{open_rows, read_lock, tests};
 use super::*;
 use crate::source::VRAM_WRITE_QUEUE_TAIL;
 use data::assets::ridley_ribs::{Art, Strips};
-use data::{pose::tiles::Graphics, rom::Rom};
+use data::pose::tiles::Graphics;
 use game::exact::ridley_ribs::queue;
+use import::rom::Rom;
 
 use super::super::{Run, Stop, appearance, connected, movement, seed_controller};
 

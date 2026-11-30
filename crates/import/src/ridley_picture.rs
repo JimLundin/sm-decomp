@@ -1,9 +1,9 @@
 //! Import Ceres Ridley's ordinary sprite maps from the player's cartridge.
 
+use crate::rom::{AddressError, Lorom, RomAddress};
 use data::assets::ridley_picture::{Art, BodyLooks};
 use data::assets::world::Pair;
-use data::rom::{AddressError, Lorom, RomAddress};
-use data::spritemap::{ExtendedMap, ExtendedPiece, Spritemap, SpritemapEntry};
+use data::spritemap::{ExtendedMap, ExtendedPiece, Spritemap};
 
 const BANK: u8 = 0xa6;
 const WINGS: u16 = 0xdb02;
@@ -86,7 +86,7 @@ fn simple(rom: Lorom<'_>, at: RomAddress, count: usize) -> Result<Spritemap, Fau
     if usize::from(word(rom, at, 0)?) != count {
         return Err(Fault::Shape(at));
     }
-    Ok(Spritemap::load(rom, at)?)
+    Ok(crate::spritemap::load(rom, at)?)
 }
 
 fn extended(rom: Lorom<'_>, at: RomAddress, count: usize) -> Result<Vec<ExtendedMap>, Fault> {
@@ -111,7 +111,7 @@ fn extended(rom: Lorom<'_>, at: RomAddress, count: usize) -> Result<Vec<Extended
                 .map(|&bytes| {
                     let [low, high, ..] = bytes;
                     ExtendedPiece {
-                        sprite: SpritemapEntry::from_bytes(bytes),
+                        sprite: crate::spritemap::entry(bytes),
                         x_word: u16::from_le_bytes([low, high]),
                     }
                 })

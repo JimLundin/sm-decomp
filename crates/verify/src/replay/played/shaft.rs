@@ -18,7 +18,7 @@ pub(super) fn actual(station: &played::station::State) -> [Observation; 2] {
 }
 
 pub(super) fn burst_art(
-    rom: data::rom::Lorom<'_>,
+    rom: import::rom::Lorom<'_>,
 ) -> Result<game::production::played::shaft::BurstArt, super::Outcome> {
     import::room_effects::shaft_burst(rom)
         .map(game::production::played::shaft::BurstArt::new)

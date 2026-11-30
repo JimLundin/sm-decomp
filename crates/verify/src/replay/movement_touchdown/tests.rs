@@ -1,5 +1,6 @@
 use super::super::index::Index;
 use super::*;
+use data::level::slope::{SHAPES, SQUARE_SHAPES, Slopes, Square, Surface};
 use game::production::{
     ProductionFault, Unsupported,
     movement_touchdown::{Outputs, Publication},
@@ -114,7 +115,10 @@ fn advance_without_enqueue(owner: &mut Production, input: Input<'_>) -> Box<Outp
 #[ignore = "pinned native Movement and Contact inputs"]
 fn graphics_and_contact_obey_separate_permissions() {
     let air = data::level::cell::room_cell(data::level::Block::default(), None).unwrap();
-    let slopes = data::level::slope::Slopes::decode(&[0; 20], &[0; 512], &[0; 128]);
+    let slopes = Slopes::from_shapes(
+        vec![Square::default(); SQUARE_SHAPES],
+        vec![Surface::default(); SHAPES],
+    );
     let open = MovementWorld::new(
         // Air across a room as large as the spec allows, so every admitted window's span is in
         // the cells: a world that refuses would end the frame before contact.

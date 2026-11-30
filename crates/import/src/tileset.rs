@@ -9,15 +9,15 @@
 //! importer writes `data::assets::tilesets`' records, and the round trip back to the bytes
 //! is `game::exact`'s, which the verifier checks against [`raw`] (K1).
 
+use crate::compression::{DecompressError, decompress};
+use crate::rom::{AddressError, Lorom, RomAddress};
 use data::assets::art::{
     BlockLook, Cell, Colour, Palette, PaletteRow, PaletteSet, ROW_COLOURS, TILE_SIDE, Tile,
     TileRef, TileSheet,
 };
 use data::assets::tilesets::{SharedElements, TILESETS, Tileset, Tilesets};
 use data::assets::world::World;
-use data::compression::{DecompressError, decompress};
 use data::id::TilesetId;
-use data::rom::{AddressError, Lorom, RomAddress};
 use data::room::Area;
 
 use crate::world::tileset_index;
@@ -100,7 +100,7 @@ pub fn raw(rom: Lorom<'_>, id: TilesetId) -> Result<Raw, TilesetError> {
     let record = RomAddress::new(TILESET_POINTERS.bank, u16::from_le_bytes(near));
     let [tile_table, tiles, palette] = [0, 3, 6].map(|offset| {
         read_array::<3>(rom, record, offset)
-            .and_then(|long| decompressed(rom, RomAddress::from_long(long)))
+            .and_then(|long| decompressed(rom, crate::rom::address_from_long(long)))
     });
     Ok(Raw {
         tile_table: tile_table?,

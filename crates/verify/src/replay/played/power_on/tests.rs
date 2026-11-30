@@ -24,8 +24,8 @@ fn first_requested_nmi_programs_oam_dma() {
 #[ignore = "pinned record cache and player ROM"]
 fn shaft_carries_completed_hdma_until_the_vblank_reload() {
     use crate::replay::landing_site::channel;
-    use data::rom::Rom;
     use game::state::video::Video;
+    use import::rom::Rom;
 
     let sources = crate::replay::played::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();

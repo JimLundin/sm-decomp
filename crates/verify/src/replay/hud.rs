@@ -19,15 +19,14 @@ impl Content {
     pub fn load(path: &Path) -> Result<Self, Outcome> {
         let bytes = std::fs::read(path).map_err(|_| data_failure(None, "HUD ROM"))?;
         let pinned =
-            data::rom::Rom::new(bytes).map_err(|_| data_failure(None, "HUD player ROM pin"))?;
+            import::rom::Rom::new(bytes).map_err(|_| data_failure(None, "HUD player ROM pin"))?;
         Self::from_rom(pinned.lorom())
     }
 
-    pub(super) fn from_rom(rom: data::rom::Lorom<'_>) -> Result<Self, Outcome> {
+    pub(super) fn from_rom(rom: import::rom::Lorom<'_>) -> Result<Self, Outcome> {
         let p =
             import::hud::HudPictures::load(rom).map_err(|_| data_failure(None, "HUD pictures"))?;
-        let maps =
-            data::map::AreaMaps::load(rom).map_err(|_| data_failure(None, "HUD area maps"))?;
+        let maps = import::map::load(rom).map_err(|_| data_failure(None, "HUD area maps"))?;
         let pictures = HudPictures {
             blank: p.blank,
             digits: p.digits,

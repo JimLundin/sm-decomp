@@ -5,8 +5,8 @@ use data::assets::audio::ResidentAudio;
 use data::assets::world::rooms::{
     CERES_ELEVATOR_ROOM, DEAD_SCIENTIST_ROOM, MAGNET_STAIRS_ROOM, MORPH_BALL_ROOM,
 };
-use data::rom::Rom;
 use import::audio::{ImportError, resident_ceres};
+use import::rom::Rom;
 use std::path::PathBuf;
 
 /// Dense timbre order, then each instrument's selected sample's geometry and stream identity.

@@ -1,9 +1,9 @@
 //! Read the Ceres flyby's path and art from the player's ROM.
 
+use crate::rom::{AddressError, Lorom, RomAddress};
 use data::assets::art::Colour;
 use data::assets::ridley_flyby::{Flyby, PathPicture, Tiles};
 use data::assets::world::Pair;
-use data::rom::{AddressError, Lorom, RomAddress};
 
 const BANK: u8 = 0xa6;
 const ZOOM: u16 = 0xae4d;
@@ -124,7 +124,7 @@ fn tiles(rom: Lorom<'_>, table: u16, offset: usize) -> Result<Tiles, Fault> {
     if count == 0 || start.checked_add(count).is_none_or(|end| end > 0x4000) {
         return Err(Fault::Tiles);
     }
-    let source = RomAddress::from_long([low, high, bank]);
+    let source = crate::rom::address_from_long([low, high, bank]);
     Ok(Tiles {
         start,
         low: rom.read(source, usize::from(count))?.to_vec(),

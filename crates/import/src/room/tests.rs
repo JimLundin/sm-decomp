@@ -1,5 +1,4 @@
 use super::*;
-use crate::level::{DoorIndex, ScrollArea};
 use crate::rom::Rom;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -94,9 +93,9 @@ fn a_header_and_its_states_decode() {
         room.conditional[0].state.level.bytes,
         [0x02, 0x00, 0x11, 0x22, 0x33]
     );
-    let spike_air = crate::level::Block {
-        kind: crate::level::BlockKind::SpikeAir(crate::level::Bts(0x33)),
-        tile: crate::level::Tile::from_word(0x0211),
+    let spike_air = data::level::Block {
+        kind: data::level::BlockKind::SpikeAir(data::level::Bts(0x33)),
+        tile: data::level::Tile::from_word(0x0211),
     };
     assert_eq!(room.conditional[0].state.layers.layer1, [spike_air]);
 
@@ -116,10 +115,10 @@ fn a_header_and_its_states_decode() {
     assert_eq!(default.level.layer1_bytes(), Some(4));
     assert_eq!(default.level.bytes.len(), 8);
     // Two blocks of 0x0A0A: air, tile 0x20A flipped top to bottom, BTS 0x0A.
-    let air = crate::level::Block::new(0x0a0a, 0x0a);
+    let air = data::level::Block::new(0x0a0a, 0x0a);
     assert_eq!(
         air.kind,
-        crate::level::BlockKind::Air(crate::level::Bts(0x0a))
+        data::level::BlockKind::Air(data::level::Bts(0x0a))
     );
     assert!(air.tile.y_flip && !air.tile.x_flip);
     assert_eq!(default.layers.layer1, [air, air]);
@@ -127,7 +126,7 @@ fn a_header_and_its_states_decode() {
     // The image holds zeros at the scroll table: every screen red, and the run after them.
     assert_eq!(
         default.scroll_areas,
-        vec![ScrollArea::Red; crate::level::SCROLL_TABLE_BYTES]
+        vec![ScrollArea::Red; data::level::SCROLL_TABLE_BYTES]
     );
 }
 
@@ -152,7 +151,7 @@ fn the_door_list_holds_each_place_a_door_block_names() {
     let room = decode(Lorom::new(&image), SYNTHETIC).unwrap();
     assert_eq!(
         room.conditional[0].state.layers.layer1[0].kind,
-        crate::level::BlockKind::Door(DoorIndex(0x81))
+        data::level::BlockKind::Door(DoorIndex(0x81))
     );
     assert_eq!(DoorIndex(0x81).place(), 1);
     assert_eq!(
@@ -302,7 +301,7 @@ fn the_morph_ball_room_decodes_as_the_bank_log_says() {
         assert_eq!(block.kind.bts(), *bts);
     }
     // The scroll table at $8F:9EED gives each of the 24 screens an area, then the run after them.
-    assert_eq!(state.scroll_areas.len(), crate::level::SCROLL_TABLE_BYTES);
+    assert_eq!(state.scroll_areas.len(), data::level::SCROLL_TABLE_BYTES);
     let mut kinds: Vec<u8> = blocks.iter().map(|block| block.kind.nybble()).collect();
     kinds.sort_unstable();
     kinds.dedup();

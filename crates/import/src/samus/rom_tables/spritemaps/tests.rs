@@ -1,6 +1,9 @@
 use super::*;
 use crate::rom::Rom;
-use crate::spritemap::{SpriteAttributes, SpriteSize, SpritemapEntry};
+use data::pose::PoseId;
+use data::pose::animation::AnimationFrame;
+use data::pose::spritemap::Half;
+use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap, SpritemapEntry};
 
 /// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
 fn rom() -> Option<Rom> {
@@ -17,7 +20,8 @@ fn a_half_adds_the_frame_to_its_poses_first_index() {
     let maps = SamusSpritemaps::new(
         vec![SpritemapIndex(1)],
         vec![SpritemapIndex(0)],
-        vec![None, Some(Spritemap::default()), None],
+        vec![None, Some(0), None],
+        vec![Spritemap::default()],
         PositionOffsets::default(),
     );
     let top = maps.index(Half::Top, PoseId(0), AnimationFrame(1));
@@ -36,7 +40,7 @@ fn the_spritemaps_decode_as_the_bank_logs_say() {
     let Some(cartridge) = rom() else {
         return;
     };
-    let maps = SamusSpritemaps::load(cartridge.lorom()).unwrap();
+    let maps = load(cartridge.lorom()).unwrap();
     // Pose 1, facing right: top half from index $19A, bottom half from $4AA.
     let top = maps.index(Half::Top, PoseId(1), AnimationFrame(0)).unwrap();
     let bottom = maps

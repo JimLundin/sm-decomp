@@ -17,12 +17,12 @@ use data::assets::samus::{
     map,
 };
 use data::pose::PoseId;
-use data::rom::Rom;
 use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules,
     ProductionSeed, played::intro_rooms as rooms,
 };
 use game::state::owned::OwnedState;
+use import::rom::Rom;
 use interface_hud::{Ammo, SelectableItem, Selection};
 use types::intro_rooms::{BackedCell, CollisionGrid, GridSize};
 use types::{Pair, Pose, Position};
@@ -170,8 +170,8 @@ pub(super) fn room_content(
 ) -> Result<(rooms::ScopedContent, appearance::Content), Outcome> {
     let raw = import::intro::room_cells(rom.lorom())
         .map_err(|_| data_failure(None, "intro room cell import"))?;
-    let slopes = data::level::slope::Slopes::load(rom.lorom())
-        .map_err(|_| data_failure(None, "slope content"))?;
+    let slopes =
+        import::slope::load(rom.lorom()).map_err(|_| data_failure(None, "slope content"))?;
     let rooms = rooms::Content::new(raw, &slopes)
         .map_err(|_| data_failure(None, "intro room collision content"))?;
     let movement = movement::Content::load(path)?;

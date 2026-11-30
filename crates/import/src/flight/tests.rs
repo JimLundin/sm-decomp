@@ -1,6 +1,6 @@
 use super::{ImportError, import};
+use crate::rom::Lorom;
 use data::assets::flight::{Drifter, Keystroke, SpriteWrap, VortexLook};
-use data::rom::Lorom;
 
 /// An image holding an invented scene where the importer reads one.
 struct Image(Vec<u8>);
@@ -12,7 +12,7 @@ impl Image {
 
     fn put(&mut self, bank: u8, offset: u16, bytes: &[u8]) {
         let at = Lorom::new(&self.0)
-            .file_offset(data::rom::RomAddress::new(bank, offset))
+            .file_offset(crate::rom::RomAddress::new(bank, offset))
             .unwrap();
         self.0[at..]
             .iter_mut()

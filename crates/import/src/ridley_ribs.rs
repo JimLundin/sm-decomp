@@ -1,8 +1,8 @@
 //! Read the object strips for Ridley's ordinary ribs animation.
 
+use crate::rom::{AddressError, Lorom, RomAddress};
 use data::assets::ridley_ribs::{Art, STRIP_WORDS, Strip, Strips};
 use data::dma::BusAddress;
-use data::rom::{AddressError, Lorom, RomAddress};
 
 const TABLE: RomAddress = RomAddress::new(0xa6, 0xda71);
 const TILE_BANK: u8 = 0xb0;

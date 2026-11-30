@@ -3,7 +3,6 @@
 use super::{data_failure, word};
 use crate::replay::{compare::Observation, readers::ExpectedCut, result::Outcome};
 use core::num::Wrapping;
-use data::rom::{Lorom, RomAddress};
 use game::production::sprite_budget::Refusal;
 use game::{
     exact::oam::HIDDEN_Y,
@@ -11,6 +10,7 @@ use game::{
     production::played::flashback::{Effects, HurtColours, IntroRequest, ShotId},
     state::video::NmiBatch,
 };
+use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
 use std::collections::BTreeSet;
 use types::sprite_budget::Placing;

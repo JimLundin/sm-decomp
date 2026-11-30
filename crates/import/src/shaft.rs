@@ -2,8 +2,8 @@
 
 pub mod vent;
 
+use crate::rom::{AddressError, Lorom, RomAddress};
 use data::assets::shaft::{OVERLAY_BYTES, ROTATION_SAMPLES, RotationSample, Shaft};
-use data::rom::{AddressError, Lorom, RomAddress};
 use data::spritemap::Spritemap;
 
 const OVERLAY_RADIUS: RomAddress = RomAddress::new(0xa0, 0xe247);
@@ -67,7 +67,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Shaft, AddressError> {
 /// # Errors
 /// An incomplete spritemap returns an address error.
 pub fn overlay_figure(rom: Lorom<'_>) -> Result<Spritemap, AddressError> {
-    Spritemap::load(rom, FIGURE)
+    crate::spritemap::load(rom, FIGURE)
 }
 
 #[cfg(test)]

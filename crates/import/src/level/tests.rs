@@ -1,0 +1,94 @@
+use super::*;
+use data::level::{BlockKind, Bts, Tile};
+
+/// Level data of `blocks` blocks, each word `word` and BTS `bts`, and layer 2's words.
+fn level(blocks: u16, word: u16, bts: u8, layer2: Option<u16>) -> Vec<u8> {
+    let mut bytes = blocks.wrapping_mul(2).to_le_bytes().to_vec();
+    for _ in 0..blocks {
+        bytes.extend(word.to_le_bytes());
+    }
+    bytes.extend(std::iter::repeat_n(bts, usize::from(blocks)));
+    if let Some(layer2) = layer2 {
+        for _ in 0..blocks {
+            bytes.extend(layer2.to_le_bytes());
+        }
+    }
+    bytes
+}
+
+#[test]
+fn the_length_says_whether_layer_2_is_there() {
+    let without = decode(&level(3, 0x8123, 0, None)).unwrap();
+    assert_eq!(without.layer1.len(), 3);
+    assert_eq!(without.layer1[0].kind, BlockKind::Solid(Bts(0)));
+    assert_eq!(without.layer2, None);
+
+    let with = decode(&level(3, 0x8123, 0, Some(0x7c45))).unwrap();
+    let layer2 = with.layer2.unwrap();
+    assert_eq!(layer2.len(), 3);
+    assert_eq!(
+        layer2[0],
+        Layer2Block {
+            tile: Tile::from_word(0x0c45),
+            unread: 7,
+        }
+    );
+}
+
+#[test]
+fn level_data_of_another_length_is_an_error() {
+    assert_eq!(decode(&[4]), Err(LevelError::NoSize));
+    assert_eq!(decode(&[3, 0, 0, 0, 0]), Err(LevelError::OddSize(3)));
+    let mut long = level(2, 0, 0, None);
+    long.push(0);
+    assert_eq!(decode(&long), Err(LevelError::Length { blocks: 2, len: 9 }));
+    assert_eq!(
+        decode(&[4, 0, 0, 0]),
+        Err(LevelError::Length { blocks: 2, len: 4 })
+    );
+}
+
+#[test]
+fn scroll_tables_give_an_area_a_screen() {
+    let mut image = vec![0; 0x8000];
+    image[0x10..0x16].copy_from_slice(&[0, 1, 2, 2, 1, 0]);
+    let size = Screens {
+        width: 3,
+        height: 2,
+    };
+    image[0x16] = 0x1f;
+    let table = scroll_areas(Lorom::new(&image), RomAddress::new(0x80, 0x8010), size).unwrap();
+    let (screens, run) = table.split_at(6);
+    assert_eq!(
+        screens,
+        [
+            ScrollArea::Red,
+            ScrollArea::Blue,
+            ScrollArea::Green,
+            ScrollArea::Green,
+            ScrollArea::Blue,
+            ScrollArea::Red
+        ]
+    );
+    // The table goes on past the room's screens, a byte no area has kept as it is.
+    assert_eq!(table.len(), SCROLL_TABLE_BYTES);
+    assert_eq!(run.first(), Some(&ScrollArea::Unknown(0x1f)));
+    assert!(run.iter().skip(1).all(|&area| area == ScrollArea::Red));
+}
+
+#[test]
+fn a_pointer_below_8000_generates_the_areas() {
+    let image = vec![0; 0x8000];
+    let rom = Lorom::new(&image);
+    let size = Screens {
+        width: 2,
+        height: 2,
+    };
+    let generated = |offset| scroll_areas(rom, RomAddress::new(0x8f, offset), size);
+    let green = ScrollArea::Green;
+    let blue = ScrollArea::Blue;
+    assert_eq!(generated(0), Ok(vec![green, green, blue, blue]));
+    assert_eq!(generated(1), Ok(vec![green; 4]));
+    let unknown = ScrollArea::Unknown(3);
+    assert_eq!(generated(2), Ok(vec![green, green, unknown, unknown]));
+}

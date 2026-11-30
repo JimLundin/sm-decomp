@@ -1,6 +1,6 @@
 use super::*;
 use ::save_files::SaveFormat;
-use data::rom::RomAddress;
+use import::rom::RomAddress;
 use types::Area;
 use types::save_files::EncodedRun;
 
@@ -10,7 +10,7 @@ fn cartridge_projection_imports_nonzero_selected_cells() {
     let path = std::env::var_os("SM_ROM").unwrap();
     let rom = Rom::new(std::fs::read(path).unwrap()).unwrap();
     let rom = rom.lorom();
-    let format = Format::load(rom).unwrap();
+    let format = import::save_files::load(rom).map(Format).unwrap();
     let [count] = *rom
         .read(RomAddress::new(0x81, 0x8131), 1)
         .unwrap()

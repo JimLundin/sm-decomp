@@ -1,7 +1,8 @@
 //! The importer (MODEL §1 decision 13): her clips and the run's paces in the samus-appearance format.
 //!
 //! The format is the spec's (`docs/behaviours/samus-appearance.decode.md`, "The importer"), and the
-//! importer reads the delay lists and the paces `data` decodes from the ROM. Each pose's delay list becomes a clip: a delay byte a shown step, each instruction a control,
+//! importer reads the decoded delay lists and paces. Each pose's delay list becomes a clip:
+//! a delay byte a shown step, each instruction a control,
 //! its operand bytes no step of their own. The steps are numbered without the operands, so each
 //! clip keeps its step map, the original's frame of each step: the RAM translation reads her step
 //! through it, and her sprite, drawn by the original's frame, looks her picture up through it.

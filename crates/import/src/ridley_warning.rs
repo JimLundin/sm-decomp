@@ -1,11 +1,11 @@
 //! Import the Ceres warning's pictures without exposing transfer descriptors to the engine.
 
+use crate::rom::{AddressError, Lorom, RomAddress};
 use crate::tileset::{cell_of, sheet};
 use data::assets::art::{Colour, TileRef};
 use data::assets::ridley_warning::{
     Art, ForegroundArt, ForegroundPatch, Letter, Line, Place, SheetPatch,
 };
-use data::rom::{AddressError, Lorom, RomAddress};
 
 const BANK: u8 = 0xa6;
 const SPRITE_LIST: u16 = 0xc4cb;

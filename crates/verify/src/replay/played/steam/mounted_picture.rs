@@ -10,12 +10,12 @@ use crate::replay::{Outcome, data_failure};
 use crate::source::{ENEMY_DATA, ENEMY_FRAME_COUNTER, ENEMY_SHAKE_TIMER, SlotField};
 use boss_ceres_ridley::{PuffFigure, VentFacing};
 #[cfg(test)]
-#[cfg(test)]
-use data::rom::Rom;
-#[cfg(test)]
 use game::production::played::shaft::vent;
 #[cfg(test)]
 use game::state::video::Video;
+#[cfg(test)]
+#[cfg(test)]
+use import::rom::Rom;
 use oracle_record::FrameRecord;
 #[cfg(test)]
 use oracle_record::{Cut, NmiKind};
@@ -40,7 +40,9 @@ fn mounted_vents_preserve_the_hidden_sprite_suffix() -> Result<(), Outcome> {
     let image = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
     let rom = image.lorom();
     let art = import::shaft::vent::import(rom).unwrap();
-    let format = game::exact::save_files::Format::load(rom).unwrap();
+    let format = import::save_files::load(rom)
+        .map(game::exact::save_files::Format)
+        .unwrap();
     let mut previous = rows.record(164)?;
     let mut video = seed::read(&previous, rom, &format, false)?.video;
     for cut in 165..=241 {

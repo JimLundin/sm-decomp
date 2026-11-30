@@ -1,6 +1,6 @@
 use super::*;
+use crate::rom::Rom;
 use data::assets::tilesets::{BRINSTAR, CERES, SHARED_BLOCKS};
-use data::rom::Rom;
 
 /// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
 fn rom() -> Option<Rom> {

@@ -11,10 +11,9 @@ Samus's sheet and clips (§4) are in this format today, the blocks' reactions
 ([world-blocks.md §2](../behaviours/world-blocks.md)) are imported into the blocks model's own
 records, the rooms the engine loads come through the world's first records (§3.1), and their
 tilesets through the first tileset records (§3.2).
-Everything else is still read through the ROM's layout (`data::room`, `level`,
-`enemy`, `plm`, `hud`, `map`, `message`, `palette`, `pose`, `spritemap`, `compression`), or
-not decoded at all because the oracle's seed holds it (BG graphics,
-palettes, palette FX, sound, scenes, Mode 7). The plan items AF0-AF5 and A3
+The ROM readers and decoders live in `import`. Some imported records still carry the
+original's layout, including block words, PLM populations and Samus's pose tables. Other
+content comes from the oracle seed where a scene or room has no importer yet. AF0-AF5 and A3
 ([domains.md §3](domains.md#3-the-domains), the platform table) bring each family into this
 format ahead of the domain that consumes it.
 
@@ -107,7 +106,7 @@ rooms and the `Doorway`s their doors lead through (each names the room it leads 
 Ceres's six and the rooms their doors lead to), doorways from `world::doorways` (every doorway
 those rooms' doors lead through), tilesets from `data::assets::tilesets` (those their versions
 draw from); `import::world` maps the original's room headers, door headers and tileset indices
-to them and builds the records with `data::room`'s decoders. Its doors, conditions and scroll
+to them and builds the records with `import::room`'s decoders. Its doors, conditions and scroll
 changes hold no ROM address: a door names its `DoorwayId`, a version's condition is the world's
 own `Condition` in progress's terms (a doorway by its `DoorwayId`), and a PLM population names
 its scroll change lists by their place in it. The importer refuses a room, doorway, tileset or
@@ -325,14 +324,15 @@ The arm cannon, the charge flare and the speed echoes drawn with her are not in 
 
 ## 5. The importers
 
-All importers live in one crate, `import`, which depends on `data`. `data` keeps the formats
-and no ROM layout: `rom`, `compression`, `address_map` and the decoders move into `import`
-family by family, private to it once their format lands. `tools`, `verify` and `app` (for the
-player's ROM at startup) depend on `import`; `game` and `runtime` may not, and
-`deny.toml` checks it (`cargo deny check bans`), so "only the importer knows the layout" is a build
-error rather than a review rule. Samus's importer is `import::samus`. The decoded tables of
-`data::pose` it reads stay in `data` while the engine reads them too; they move into `import`
-when the engine moves and draws her from the format alone.
+The `import` crate reads the ROM and writes the records `data` defines. It owns `rom`,
+`compression`, `address_map` and the ROM decoders. `tools` and `verify` depend on
+`import`. The app will read the cache described in §6. The dependency check in `deny.toml`
+keeps the importer outside the engine crates. Verification uses the public readers for room,
+area map, spritemap and pose data to admit content or project recorded references.
+
+Some existing records still carry platform details. `data::blocks` keeps the cell mark and
+table-bound rules used when the engine places a block. `data::pose::tiles::Graphics` resolves
+upload byte ranges from the banks the importer staged for the runtime.
 
 | Importer | Reads | Knowledge that never leaves `import` |
 | --- | --- | --- |
@@ -351,18 +351,17 @@ and compares (§1 point 3, sound excepted), and checks the relations between fie
 hand-made images and, in CI, on the ci-data ROM. Its registries are committed: an id and the
 original's place it stands for hold no ROM bytes.
 
-Samus's importer (`import::samus`) is the only code that knows the ROM's layout of her
-records. It reads the decoded tables of `data::pose` (they keep their bank and address comments) and writes the
-format:
+`import::samus::rom_tables` reads Samus's pose tables. `import::samus` uses the
+decoded tables to build the sheet and clips.
 
 | Format | From |
 | --- | --- |
 | the key and dress variant of each clip | the pose map (the 168 ids the domain reaches, decode notes "The pose map"), held once in `data::assets::samus::map`; nothing in the ROM names a pose by its parts |
-| frames, holds and the clip's end | the pose's animation delay list (`data::pose::animation`), one frame per byte the animation reaches; the end from the instruction that ends the list |
-| top and bottom sprites | the top and bottom half spritemap tables (`data::pose::spritemap`), first index by pose plus the frame |
+| frames, holds and the clip's end | the pose's animation delay list, one frame per byte the animation reaches; the end from the instruction that ends the list |
+| top and bottom sprites | the top and bottom half spritemap tables, first index by pose plus the frame |
 | whether the bottom half is drawn | the bottom-half rule of draw Samus, by movement type, pose and frame, baked per frame |
 | the origin's Y offset | the pose definition's Y offset, or the landing and transition offset tables, by the spritemap position rule, baked per frame |
-| uploads | the animation definitions and tiles definitions (`data::pose::tiles`), with the bytes from the graphics banks |
+| uploads | the animation definitions and tile definitions, with the bytes from the graphics banks |
 | `chest` | the facing-forward drawing routine's immediate sprite, held here |
 | `running` | the running delay list |
 

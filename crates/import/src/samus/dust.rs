@@ -1,8 +1,8 @@
 //! Import the single-sprite clip for wall-jump dust.
 
+use crate::rom::{AddressError, Lorom, RomAddress};
 use core::num::NonZeroU16;
 use data::assets::samus::WallJumpDustArt;
-use data::rom::{AddressError, Lorom, RomAddress};
 use data::spritemap::SpriteAttributes;
 
 const LOOKS: RomAddress = RomAddress::new(0x90, 0x8c17);

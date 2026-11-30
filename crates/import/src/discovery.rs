@@ -1,9 +1,9 @@
 //! Read discovery's finite animation, signed particle paths, sprite maps and sound offers.
 
+use crate::rom::{AddressError, Lorom, RomAddress};
 use core::num::NonZeroU16;
 use data::{
     assets::discovery::{Clip, Coord, Flight, Frame, Offset, Pair, RoomPoint, Scene},
-    rom::{AddressError, Lorom, RomAddress},
     spritemap::Spritemap,
 };
 
@@ -40,7 +40,7 @@ impl Reader<'_> {
         let index = if let Some(index) = self.drawings.iter().position(|(old, _)| *old == address) {
             index
         } else {
-            let map = Spritemap::load(self.rom, RomAddress::new(0x8c, address))?;
+            let map = crate::spritemap::load(self.rom, RomAddress::new(0x8c, address))?;
             if !(1..=128).contains(&map.entries.len()) {
                 return Err(Error::Invalid("sprite map"));
             }

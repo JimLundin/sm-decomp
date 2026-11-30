@@ -6,12 +6,12 @@ pub(super) use witnesses::{Lane, Picture, RoomVideoWitnesses};
 
 #[cfg(test)]
 use super::{open_rows, read_lock, tests::sources};
-#[cfg(test)]
-use data::rom::Rom;
 use game::production::played::{
     arrival::Readiness,
     room_video::{EnemyStaging, RoomVideo},
 };
+#[cfg(test)]
+use import::rom::Rom;
 use oracle_record::FrameRecord;
 
 use super::{Observation, Outcome};
@@ -31,7 +31,7 @@ pub(super) struct ArrivalArt {
 }
 
 impl ArrivalArt {
-    pub(super) fn load(rom: data::rom::Lorom<'_>) -> Result<Self, Outcome> {
+    pub(super) fn load(rom: import::rom::Lorom<'_>) -> Result<Self, Outcome> {
         let graphics = import::landing_site::import(rom)
             .map_err(|_| super::data_failure(None, "standard room graphics"))?;
         let beam = import::start::beam_tiles(rom)

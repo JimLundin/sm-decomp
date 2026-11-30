@@ -38,7 +38,7 @@ fn lorom_banks_follow_one_another_in_the_file() {
 
 #[test]
 fn long_pointers_round_trip() {
-    let address = RomAddress::from_long([0xd5, 0xde, 0xc5]);
+    let address = crate::rom::address_from_long([0xd5, 0xde, 0xc5]);
     assert_eq!(address, RomAddress::new(0xc5, 0xded5));
     assert_eq!(address.long(), 0x00c5_ded5);
     assert_eq!(address.advance(2), Some(RomAddress::new(0xc5, 0xded7)));

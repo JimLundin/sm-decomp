@@ -3,10 +3,10 @@
 use super::{Outcome, data_failure, word};
 use crate::replay::{compare::Observation, hud};
 use crate::source::{VRAM_WRITE_QUEUE, VRAM_WRITE_QUEUE_TAIL};
-use data::rom::Lorom;
 use game::production::Production;
 use game::production::blackout::{HudContent, LockedHud, State};
 use game::state::video::{VramSource, VramStep, VramTransfer};
+use import::rom::Lorom;
 use interface_hud::Countdown;
 use oracle_record::{Cut, FrameRecord, NmiKind};
 

@@ -6,8 +6,8 @@ use super::{
     word,
 };
 use crate::replay::{played::platform::finished, readers::ExpectedCut, result::Outcome};
-use data::rom::{Lorom, RomAddress};
 use data::spritemap::{SpriteSize, Spritemap};
+use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
 
 const FLIGHT: u16 = 0x9f03;
@@ -37,7 +37,7 @@ impl Expected {
         let shot_maps = shot_pictures
             .iter()
             .map(|&pointer| {
-                Spritemap::load(rom, RomAddress::new(SPRITES, pointer))
+                import::spritemap::load(rom, RomAddress::new(SPRITES, pointer))
                     .map_err(|_| data_failure(None, "independent impact picture source"))
             })
             .collect::<Result<_, _>>()?;

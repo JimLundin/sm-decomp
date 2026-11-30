@@ -7,6 +7,7 @@
 //! beside their species' code. A room state's enemy population places the Ceres doors.
 
 use crate::enemy::{EnemyError, SpeciesKey};
+use crate::rom::{AddressError, Lorom, RomAddress};
 use data::assets::actors::{
     Actors, BLUE_BRINSTAR_FACE_BLOCK, BeaconColours, CERES_DOOR, CERES_RIDLEY, CeresDoorColours,
     CeresRidleyColours, DoorEnemyTiles, DoorShades, ELEVATOR, EnemyGraphics, EnemyTilePatch,
@@ -18,7 +19,6 @@ use data::assets::world::{
     CeresDoorKind, CeresDoorPlacement, CeresVentFacing, CeresVentPlacement, Pair, Side,
 };
 use data::id::SpeciesId;
-use data::rom::{AddressError, Lorom, RomAddress};
 use data::spritemap::Spritemap;
 use std::num::Wrapping;
 
@@ -159,7 +159,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Actors, ActorsError> {
 /// # Errors
 /// An incomplete spritemap returns an address error.
 pub fn attached_ridley_door(rom: Lorom<'_>) -> Result<Spritemap, AddressError> {
-    Spritemap::load(rom, RomAddress::new(0xa6, 0xa329))
+    crate::spritemap::load(rom, RomAddress::new(0xa6, 0xa329))
 }
 
 /// The whole energy Ceres Ridley's tail's hit is worth: the operand of his set-up's load, read

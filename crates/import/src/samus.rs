@@ -6,37 +6,39 @@
 //! draws.
 
 pub mod dust;
+pub mod rom_tables;
 
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 
+use self::rom_tables::animation::AnimationError;
+use self::rom_tables::spritemaps::SpritemapError;
+use self::rom_tables::{POSE_COUNT, PoseError};
+use crate::rom::{AddressError, Lorom};
 use data::assets::samus::map;
 use data::assets::samus::{
     Chest, Clip, ClipEnd, Frame, FrameNumber, FrameTiles, Hold, SamusAssets, SpriteId, SpriteSheet,
     TileUpload, TilesId, Unkeyed,
 };
-use data::pose::animation::{
-    AnimationDelays, AnimationError, AnimationFrame, DelayItem, DelayList, Instruction,
-};
-use data::pose::spritemap::{Half, PositionOffsets, SamusSpritemaps, SpritemapError};
-use data::pose::tiles::{GRAPHICS_BANKS, Graphics, SamusTiles, TileDefinitionId};
-use data::pose::{MovementType, POSE_COUNT, PoseError, PoseId, Poses};
-use data::rom::{AddressError, Lorom};
+use data::pose::animation::{AnimationDelays, AnimationFrame, DelayItem, DelayList, Instruction};
+use data::pose::spritemap::{Half, PositionOffsets, SamusSpritemaps};
+use data::pose::tiles::{Graphics, SamusTiles, TileDefinitionId};
+use data::pose::{MovementType, PoseId, Poses};
 use data::spritemap::{SpriteAttributes, Spritemap};
 
 /// The decoded tables the importer reads.
-#[derive(Clone, Copy, Debug)]
-pub struct Tables<'a> {
+#[derive(Debug)]
+pub struct Tables {
     /// The pose definitions.
-    pub poses: &'a Poses,
+    pub poses: Poses,
     /// The animation delay lists.
-    pub delays: &'a AnimationDelays,
+    pub delays: AnimationDelays,
     /// The half spritemap tables.
-    pub spritemaps: &'a SamusSpritemaps,
+    pub spritemaps: SamusSpritemaps,
     /// The tile uploads.
-    pub tiles: &'a SamusTiles,
+    pub tiles: SamusTiles,
     /// The graphics they upload.
-    pub graphics: &'a Graphics,
+    pub graphics: Graphics,
 }
 
 /// Why the assets don't import.
@@ -81,16 +83,25 @@ const FIRST_TRANSITION: u16 = 0x35;
 ///
 /// [`ImportError`] if a table doesn't decode or the graphics aren't in the image.
 pub fn import(rom: Lorom<'_>) -> Result<SamusAssets, ImportError> {
-    let poses = Poses::load(rom).map_err(ImportError::Poses)?;
-    let delays = AnimationDelays::load(rom, &poses).map_err(ImportError::Animation)?;
-    let spritemaps = SamusSpritemaps::load(rom).map_err(ImportError::Spritemaps)?;
-    let (tiles, graphics) = load_tile_uploads(rom, &poses, &delays)?;
-    from_tables(Tables {
-        poses: &poses,
-        delays: &delays,
-        spritemaps: &spritemaps,
-        tiles: &tiles,
-        graphics: &graphics,
+    from_tables(&read_tables(rom)?)
+}
+
+/// Read the pose, animation, spritemap and graphics tables used to build Samus's art.
+///
+/// # Errors
+///
+/// Returns an error when any table fails to decode or a graphics bank is outside the image.
+pub fn read_tables(rom: Lorom<'_>) -> Result<Tables, ImportError> {
+    let poses = rom_tables::poses(rom).map_err(ImportError::Poses)?;
+    let delays = rom_tables::animation::delays(rom, &poses).map_err(ImportError::Animation)?;
+    let spritemaps = rom_tables::spritemaps::load(rom).map_err(ImportError::Spritemaps)?;
+    let (tiles, graphics) = tile_uploads_from_tables(rom, &poses, &delays)?;
+    Ok(Tables {
+        poses,
+        delays,
+        spritemaps,
+        tiles,
+        graphics,
     })
 }
 
@@ -99,18 +110,19 @@ pub fn import(rom: Lorom<'_>) -> Result<SamusAssets, ImportError> {
 /// # Errors
 /// [`ImportError`] if a pose, animation or source table is malformed.
 pub fn tile_uploads(rom: Lorom<'_>) -> Result<(SamusTiles, Graphics), ImportError> {
-    let poses = Poses::load(rom).map_err(ImportError::Poses)?;
-    let delays = AnimationDelays::load(rom, &poses).map_err(ImportError::Animation)?;
-    load_tile_uploads(rom, &poses, &delays)
+    let poses = rom_tables::poses(rom).map_err(ImportError::Poses)?;
+    let delays = rom_tables::animation::delays(rom, &poses).map_err(ImportError::Animation)?;
+    tile_uploads_from_tables(rom, &poses, &delays)
 }
 
-fn load_tile_uploads(
+fn tile_uploads_from_tables(
     rom: Lorom<'_>,
     poses: &Poses,
     delays: &AnimationDelays,
 ) -> Result<(SamusTiles, Graphics), ImportError> {
-    let tiles = SamusTiles::load(rom, delays, poses).map_err(ImportError::Address)?;
-    let graphics = Graphics::load(rom, GRAPHICS_BANKS).map_err(ImportError::Address)?;
+    let tiles = rom_tables::tiles::load(rom, delays, poses).map_err(ImportError::Address)?;
+    let graphics = rom_tables::tiles::graphics(rom, rom_tables::tiles::GRAPHICS_BANKS)
+        .map_err(ImportError::Address)?;
     Ok((tiles, graphics))
 }
 
@@ -120,7 +132,7 @@ fn load_tile_uploads(
 ///
 /// [`ImportError`] if one of her poses has no definition or delay list, or a frame's
 /// graphics aren't there.
-pub fn from_tables(tables: Tables<'_>) -> Result<SamusAssets, ImportError> {
+pub fn from_tables(tables: &Tables) -> Result<SamusAssets, ImportError> {
     let mut pools = Pools::default();
     let clips = map::MAP
         .iter()
@@ -189,7 +201,7 @@ impl Pools {
 
     fn upload(
         &mut self,
-        tables: Tables<'_>,
+        tables: &Tables,
         definition: TileDefinitionId,
     ) -> Result<TilesId, ImportError> {
         if let Some(&id) = self.upload_ids.get(&definition) {
@@ -205,7 +217,7 @@ impl Pools {
 
 /// The bytes a tiles definition uploads: part 1's, a size of 0 being the DMA's whole
 /// 10000h, then part 2's.
-fn upload(tables: Tables<'_>, definition: TileDefinitionId) -> Option<TileUpload> {
+fn upload(tables: &Tables, definition: TileDefinitionId) -> Option<TileUpload> {
     let definition = tables.tiles.definition(definition)?;
     let first = match definition.first {
         0 => 0x1_0000,
@@ -281,7 +293,7 @@ fn end(list: &DelayList, id: PoseId) -> Result<ClipEnd, ImportError> {
 }
 
 /// Pose `id`'s frames, one per byte of its delay list.
-fn frames(tables: Tables<'_>, id: PoseId, pools: &mut Pools) -> Result<Vec<Frame>, ImportError> {
+fn frames(tables: &Tables, id: PoseId, pools: &mut Pools) -> Result<Vec<Frame>, ImportError> {
     let definition = tables.poses.get(id).ok_or(ImportError::Missing(id))?;
     let list = tables.delays.of(id).ok_or(ImportError::Missing(id))?;
     holds(list)

@@ -5,8 +5,8 @@
 //! first, then ice, spazer and plasma; no combination with both the spazer and the plasma
 //! beam has an entry.
 
+use crate::rom::{AddressError, Lorom, RomAddress};
 use data::assets::samus::palettes::{Beam, BeamPalette, SamusPalettes, Set, Suits};
-use data::rom::{AddressError, Lorom, RomAddress};
 
 use crate::actors::palette;
 
