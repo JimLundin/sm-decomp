@@ -22,17 +22,23 @@ Your brief names the group and its issues in order, bottom first.
    step below compiles, without waiting for its gate or landing.
 2. **Brief the group's lanes**: observers, the adversary's spec and round gates, integrators and
    wording lanes, each on its step's branch, each named by role, branch and the issue it works
-   on, which the lane passes to `worktree add --issue N` to claim it. Send a small gate finding
-   back to the lane that made the work, resumed briefly, rather than to a fresh lane. Re-read a
-   wording-only fix to a brief or spec yourself; ask for a re-gate only when a fix changes a
-   decision, an interface or a vector.
+   on, which the lane passes to `worktree add --issue N` to claim it. Each observer's brief names
+   the mechanisms of [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md) the domain's rows belong
+   to, and the landed specs that state a shape the domain shares. Each integrator's brief names
+   the module of game that runs the domain's stretch of play, and the platform its game code
+   stays in ([PROCESS](../../../docs/cleanroom/PROCESS.md#game-holds-the-platform)). Send a
+   small gate finding back to the lane that made the work, resumed briefly, rather than to a
+   fresh lane. Re-read a wording-only fix to a brief or spec yourself; ask for a re-gate only
+   when a fix changes a decision, an interface or a vector.
 3. **Ask the root** for each export, launch, import and refusal follow-up: those cross the
    barrier and stay the root's. Send the import's `refusal-brief.md` back unedited.
 4. **Rule inside the group's scope**: which step a finding belongs to, the order of steps, a
    wording fix on a step's branch. Record each ruling in your group's section of the
    coordination log (`$TEMP/collab/reviews/coord-log.md`): its subject, the question, the answer
    and the branch it applied to. A ruling that changes a spec still goes to the observer. A
-   question that crosses groups goes to the root.
+   question that crosses groups goes to the root, and so does each finding that names a shape
+   another domain also holds: the root runs it as a mechanism item
+   ([PROCESS](../../../docs/cleanroom/PROCESS.md#one-engine-built-from-shared-mechanisms)).
 5. **Restack** when a lower step's code changes: in each worktree above it, bottom up, `git
    rebase --onto <the lower step's new head> <its old head>`, then its narrow checks
    ([lane](../lane/SKILL.md#prove-it)). Resolve a conflict in that worktree before the next

@@ -15,6 +15,11 @@ need is in this repository; read nothing outside it.
   be. One rule lives in one place. A row states something the spec gives as a fact (a speed, a
   cell, a row of a chart); a decision the code would otherwise make, such as which branch to take,
   stays in the code, and a constant or a table holds values, not control flow, closures or calls.
+- **Built from the shared mechanisms.** [MECHANISMS](MECHANISMS.md) lists the mechanisms the
+  models share, each a module of `crates/clean/types`: the screen's light, colour effects, the
+  sprite budget and the others. Where the spec states rows of one, the model passes those rows to
+  it and holds no copy of what it holds. Where the model needs a shape a listed mechanism has, it
+  uses that mechanism as far as it goes, and the report names what it couldn't say.
 - **A table keyed by an enum** names each member once, in one of three forms: an exhaustive
   `match` from each variant (or a constant, or a literal) to its value, with no guard and no
   block arm; `enum_map!` rows; or a constant's rows, each naming its member, gathered with
@@ -34,7 +39,8 @@ need is in this repository; read nothing outside it.
   code, and a table by enum is an `EnumMap` with enum-map's `serde` feature on.
 - **Concise.** Write the smallest clear code that models the spec. Each rule is stated once.
   Where two things run the same steps, write the steps once and let each supply only what
-  differs. Every type, function and module carries a rule or a concept of the spec; a value is
+  differs, within your model and across the engine: a shape another model already has is in
+  MECHANISMS. Every type, function and module carries a rule or a concept of the spec; a value is
   read where it lives, rather than copied forward or handed back by an accessor that adds
   nothing.
 
@@ -213,7 +219,9 @@ behaviour exact. Use enums with data and newtypes, never raw numbers for a mode 
 ## The rules of this repository
 
 - Write only in `crates/clean/<crate>` and `crates/clean/types`. They depend on each other,
-  the standard library and the crates their manifests name.
+  the standard library and the crates their manifests name. Your domain's own State and types
+  go in your crate. A module you add to `types` is a shared mechanism, named by what it holds,
+  for a shape two models need; name it in your report, and the root lists it in MECHANISMS.
 - End every commit message with the trailer `Role: implementer`, and use the spec's words and entry
   ids in it.
 - Check with `cleanroom test`: the code rules, the name scan on what you changed, fmt, clippy and

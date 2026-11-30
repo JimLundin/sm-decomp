@@ -70,6 +70,10 @@ role skill your brief names. For engineering work, follow the task route in AGEN
   when the change touches them. Every lane also runs:
   - prereview against its base, which takes seconds and holds spec and decode lines to 100
     columns;
+  - when it changes `crates/game` or `crates/clean/types`, the `game-boundary` and `mechanisms`
+    suites, which take seconds. Game holds only its platform, and every module of `types` is in
+    the shared-mechanism list
+    ([PROCESS](../../../docs/cleanroom/PROCESS.md#one-engine-built-from-shared-mechanisms));
   - each required witness whose code reads an item the lane changed. The witnesses are the
     names in `crates/verify/required-witnesses.toml`; one lives in the module its name gives
     (`replay::movement_touchdown::tests::…` in `crates/verify/src/replay/movement_touchdown`).
@@ -82,10 +86,10 @@ role skill your brief names. For engineering work, follow the task route in AGEN
   `tools/pyproject.toml` pins, which `worktree add` fetches and names. A stacked branch runs
   prereview against the branch it builds on. A gated lane hands its narrow-proved head to the
   gate, takes the gate's fixes in, runs the narrow checks those fixes touch, and hands over.
-- The landing runs the full proof: the Rust runner's format, lint and test units of each
-  package, then the suites of `checks.toml` (the dependency, crate, clean-room, copy, literal,
-  doc-link and README checks, the planted faults' manifest, the adjusted vectors, the engine's
-  size, the complete replay baseline with the played runs among its required witnesses, the
+- The landing runs the full proof: the Rust runner's format, lint and test units of each package,
+  then the suites of `checks.toml` (the dependency, crate, copy, literal, game-boundary, mechanism,
+  clean-room, doc-link and README checks, the planted faults' manifest, the adjusted vectors, the
+  engine's size, the complete replay baseline with the played runs among its required witnesses, the
   content tests and the full fault run), and the Python runner. Each pass is a note on
   `refs/notes/checks`, so a unit whose inputs haven't changed prints `passed (recorded)`, and CI
   reuses the pass. The ROM suites read the replay data through `replay-data run`

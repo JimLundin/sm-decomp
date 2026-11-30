@@ -10,8 +10,9 @@ will ever know of the game, so it has to be complete, exact and written in a **p
 This is step 1 of [the round](../../../docs/cleanroom/PROCESS.md#a-round).
 
 **You read:** the [bank logs](https://patrickjohnston.org/bank/), the ROM, the oracle's records
-(the record caches, `oracle`, and indexed `tools replay run` results), the existing specs and the
-engine's current code for your domain.
+(the record caches, `oracle`, and indexed `tools replay run` results), the existing specs, the
+mechanisms the models share ([MECHANISMS](../../../docs/cleanroom/MECHANISMS.md)), the engine
+design doc in `docs/architecture` and the engine's current code for your domain.
 
 ## Write a spec
 
@@ -21,17 +22,21 @@ engine's current code for your domain.
    round gate can read the integration's net change against them. Where the domain's inputs or
    outputs are a kind another domain already names (the pad's buttons, a room cell, the room's
    answers to Samus), the header names that shared type, so the integration needn't convert
-   (MODEL §1 decision 38).
+   (MODEL §1 decision 38). The header also names each mechanism of MECHANISMS whose rows the
+   spec states. A frame's order and a scene's hand-on are rules too: the spec states each one it
+   needs, or names the spec that does, so game runs only what a model gives.
 2. **Watch first.** Find the behaviour in the records before you read any routine: what changes
    on screen and in her numbers, frame by frame, as each input changes it. Read the original's code
    only to pin down exact arithmetic and edge cases the records can't settle. Done when you can
    say, in player terms, every rule the domain follows.
-3. **Write the entries** to the template in
-   [MODEL §5](../../../docs/architecture/MODEL.md#5-how-the-work-is-planned), in arm form. Group
-   them by what a player sees. Done when every rule is an arm citing the vectors that check it,
-   and every quantity has its units, a domain type and **Read by**. A clock, schedule or state
-   that another spec already has is stated as rows of the shared mechanism or table it belongs
-   to, which the spec gate checks (its design fit).
+3. **Write the entries** to the template in [MODEL
+   §5](../../../docs/architecture/MODEL.md#5-how-the-work-is-planned), in arm form. Group them by
+   what a player sees. Done when every rule is an arm citing the vectors that check it, and every
+   quantity has its units, a domain type and **Read by**. A quantity, clock, schedule or state with
+   the shape of a mechanism in MECHANISMS is stated as rows of that mechanism. A rule another landed
+   spec already states is cited from that spec, not stated again. A shape another landed spec has
+   and no mechanism holds is stated in that spec's form, and your report names it to the root as a
+   mechanism item. The spec gate checks this (its design fit).
 4. **Vectors.** Take recorded ones from the records, naming the row and frame. Construct the
    cases no record reaches, and each switch's other variants. A vector holds RAM observations and
    invented content only (MODEL §1 decision 13). If a recorded case needs the game's content,
@@ -53,12 +58,14 @@ engine's current code for your domain.
    Everything about addresses lives here, and nowhere in the spec. Done when an
    integrator could locate the records and wire the declared replay comparisons from the note.
 7. **Read it as the adversary will.** Look for routine-named headings, a step list that follows
-   a routine, an enum ordered like a RAM code, and a word the lexicon flags. Run
+   a routine, an enum ordered like a RAM code, a word the lexicon flags, and a rule or a shape
+   another landed spec already states. Run
    `cargo cleanroom scan` on the spec and vectors, and `cargo checks doc-links`.
    Done when both report 0.
-8. **Commit** and push your branch. Report: scope, units, the
-   vectors (recorded and constructed), the reference model's agreement, the scan, open questions,
-   and the head. Link the receipts and state which assigned rules still lack proof.
+8. **Commit** and push your branch. Report: scope, units, the mechanisms the spec states rows of and
+   any mechanism item for the root, the vectors (recorded and constructed), the reference model's
+   agreement, the scan, open questions, and the head. Link the receipts and state which assigned
+   rules still lack proof.
 
 ## Answer gaps and findings
 
