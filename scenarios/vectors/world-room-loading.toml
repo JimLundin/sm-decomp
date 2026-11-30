@@ -1,0 +1,51 @@
+# Palette rows name invented solid colours. A tuple of colour names denotes the first
+# colour and the remaining 15 respectively. Omitted rows keep their prior values.
+# Map origins use screen cells, and map dimensions use 16-pixel blocks.
+
+[[vector]]
+id = "C-tiles"
+source = "constructed"
+entries = ["RoomTiles"]
+before = { screen = ["blue", "green"], goal = ["green", "blue"] }
+input = { call = "FetchTiles", held = true, tileset = ["red"], sheet = "brick" }
+after = { screen = ["blue", "green"], goal = ["red", "blue"], sheet = "brick" }
+
+[[vector]]
+id = "C-clearing"
+source = "constructed"
+entries = ["RoomContents"]
+before = { visible_shots = "gray", goal_common = "gray", goal_suit = "gray" }
+input = { phase = "Clearing", beam = "blue", flash = "white", common = "green", enemy_common = "red", gravity = true, gravity_colour = "purple" }
+after = { visible_shots = "blue", goal_beam = "blue", goal_flash = "white", goal_common = "green", goal_suit = "gray" }
+
+[[vector]]
+id = "C-graphics"
+source = "constructed"
+entries = ["RoomContents"]
+before = { goal_suit = "gray" }
+input = { phase = "Graphics", beam = "blue", flash = "white", common = "green", enemy_common = "red", gravity = true, gravity_colour = "purple" }
+after = { visible_shots = "blue", goal_beam = "blue", goal_flash = "white", goal_common = "red", goal_suit = "gray" }
+
+[[vector]]
+id = "C-place"
+source = "constructed"
+entries = ["RoomContents"]
+before = { goal_doors = ["black", "gray"], goal_suit = "gray" }
+input = { phase = "Place", beam = "blue", flash = "white", common = "green", enemy_common = "red", enemy_suit = "white", door_shade = "orange", gravity = true, gravity_colour = "purple", varia = true, varia_colour = "yellow" }
+after = { visible_shots = "blue", goal_beam = "blue", goal_flash = "white", goal_common = "red", goal_doors = ["black", "orange"], goal_suit = "purple" }
+
+[[vector]]
+id = "C-dispatch"
+source = "constructed"
+entries = ["RoomCalls", "RoomContents"]
+# One passage trace across calls. A missing effect is absent on this cut.
+input = { held = [false, true, true, true, true, true, true, true], calls = ["LeaveRoom", "LeaveRoom", "DrawTopRow", "BuildRoom", "FetchContents", "AnimateTiles", "PlayMusic", "ReadLiquid"], deferred = true, phase = "Clearing" }
+after = { effects = [[], ["ReleaseLineEffects"], [], ["InstallRoom", "RoomBuilt"], ["ApplyRoomView", "CloseCells", "LoadColours"], ["LoadColours"], ["LoadColours"], ["LoadColours"]], pending = [false, false, false, false, true, true, true, true] }
+
+[[vector]]
+id = "C-finish"
+source = "constructed"
+entries = ["FinishRoomLoad"]
+before = { room = "old", playing = false, pending = true, map_origin = [4, 6] }
+input = { room = "new", playing = true, run_blocks = true, phase = "Place", completed = true, map_origin = [8, 10], screens = [2, 3] }
+after = { room = "new", run_blocks_on = "new", pending = false, map_origin = [8, 11], map_blocks = [32, 48] }
