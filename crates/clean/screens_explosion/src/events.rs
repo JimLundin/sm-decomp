@@ -1,5 +1,6 @@
 use types::colour_effects::ColourEffectRef;
-use types::explosion::{ArtSet, MapDrawing, ScreenPoint, SpacePalette, StationFlashStyle};
+use types::explosion::{ArtSet, MapDrawing, SpacePalette, StationFlashStyle};
+use types::{Fixed, Pair};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MusicRequest {
@@ -29,7 +30,7 @@ pub enum SceneEvent {
     },
     StartStationFlash {
         style: StationFlashStyle,
-        center: ScreenPoint,
+        center: Pair<Fixed>,
     },
     InstallMapDrawing {
         drawing: MapDrawing,

@@ -3,97 +3,14 @@ use core::num;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
-use crate::Pair;
 use crate::colour_effects::ColourEffectRef;
+use crate::plane::PlanePose;
+use crate::{Fixed, Pair, ZERO};
 
-const SUBPIXELS_PER_PIXEL: i32 = 65_536;
-const WHOLE_PIXEL_BITS: i32 = -65_536;
 const BRIGHTEST: u8 = 15;
 const OPENING_DARK_FRAMES: u8 = 9;
 const LEFTMOST_COLUMN_OFFSET: i16 = -256;
 const RIGHTMOST_COLUMN_OFFSET: i16 = 255;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Subpixels(pub i32);
-
-impl Subpixels {
-    #[must_use]
-    pub const fn whole(pixels: i32) -> Self {
-        Self(pixels.wrapping_mul(SUBPIXELS_PER_PIXEL))
-    }
-
-    #[must_use]
-    pub const fn fraction(pixels: i32, parts: i32) -> Self {
-        match Self::whole(pixels).0.checked_div(parts) {
-            Some(length) => Self(length),
-            None => Self(0),
-        }
-    }
-
-    #[must_use]
-    pub const fn plus(self, other: Self) -> Self {
-        Self(self.0.wrapping_add(other.0))
-    }
-
-    #[must_use]
-    pub const fn minus(self, other: Self) -> Self {
-        Self(self.0.wrapping_sub(other.0))
-    }
-
-    #[must_use]
-    pub const fn floor(self) -> Self {
-        Self(self.0 & WHOLE_PIXEL_BITS)
-    }
-
-    #[must_use]
-    pub const fn whole_pixels(self) -> i32 {
-        self.0.div_euclid(SUBPIXELS_PER_PIXEL)
-    }
-
-    #[must_use]
-    pub const fn wrapped(self, width: Self) -> Self {
-        match self.0.checked_rem_euclid(width.0) {
-            Some(within) => Self(within),
-            None => self,
-        }
-    }
-}
-
-pub type ScreenPoint = Pair<Subpixels>;
-
-impl Pair<Subpixels> {
-    #[must_use]
-    pub fn at_pixels(whole: Pair<i16>) -> Self {
-        Self {
-            x: Subpixels::whole(i32::from(whole.x)),
-            y: Subpixels::whole(i32::from(whole.y)),
-        }
-    }
-
-    #[must_use]
-    pub const fn plus(self, by: Self) -> Self {
-        Self {
-            x: self.x.plus(by.x),
-            y: self.y.plus(by.y),
-        }
-    }
-
-    #[must_use]
-    pub const fn minus(self, other: Self) -> Self {
-        Self {
-            x: self.x.minus(other.x),
-            y: self.y.minus(other.y),
-        }
-    }
-
-    #[must_use]
-    pub const fn floor(self) -> Self {
-        Self {
-            x: self.x.floor(),
-            y: self.y.floor(),
-        }
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ExplosionStage {
@@ -238,19 +155,6 @@ pub enum FadeWait {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PlaneAngle(pub u8);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct PlaneZoom(pub u16);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PlanePose {
-    pub angle: PlaneAngle,
-    pub zoom: PlaneZoom,
-    pub scroll: ScreenPoint,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PlaneView {
     Uninstalled,
     Station,
@@ -293,7 +197,7 @@ pub struct SampleAge(pub i16);
 pub struct Burst {
     pub id: BurstId,
     pub age: SampleAge,
-    pub position: ScreenPoint,
+    pub position: Pair<Fixed>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -304,26 +208,21 @@ pub struct ExplosionState {
     pub pose: PlanePose,
     pub view: PlaneView,
     pub age: PictureAge,
-    pub asteroids: EnumMap<AsteroidField, Subpixels>,
+    pub asteroids: EnumMap<AsteroidField, Fixed>,
     pub bursts: Vec<Burst>,
 }
 
 impl ExplosionState {
     #[must_use]
     pub fn begun() -> Self {
-        let zero = Subpixels(0);
         Self {
             stage: ExplosionStage::Pending(DarkFrames::OPENING),
             light: Light::Blanked,
             fade: FadeWait::NoFrame,
-            pose: PlanePose {
-                angle: PlaneAngle(0),
-                zoom: PlaneZoom(0),
-                scroll: Pair { x: zero, y: zero },
-            },
+            pose: PlanePose::CLEARED,
             view: PlaneView::Uninstalled,
             age: PictureAge(0),
-            asteroids: EnumMap::from_fn(|_| zero),
+            asteroids: EnumMap::from_fn(|_| ZERO),
             bursts: Vec::new(),
         }
     }
@@ -396,7 +295,7 @@ pub struct PictureColours(pub String);
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AsteroidContent {
     pub start: Pair<i16>,
-    pub speed: Subpixels,
+    pub speed: Fixed,
     pub drawing: SpriteDrawing,
 }
 

@@ -1,15 +1,20 @@
-use types::Pair;
-use types::explosion::{PlanePose, PlaneZoom, ScreenPoint, Subpixels};
+use core::num;
 
-const STATION_DRIFT: ScreenPoint = Pair {
-    x: Subpixels::fraction(-1, 4),
-    y: Subpixels::fraction(1, 16),
+use types::plane::PlanePose;
+use types::{Fixed, Pair};
+
+const STATION_DRIFT_X: i32 = -16_384;
+const STATION_DRIFT_Y: u32 = 4_096;
+const STATION_DRIFT: Pair<Fixed> = Pair {
+    x: num::Wrapping(STATION_DRIFT_X.cast_unsigned()),
+    y: num::Wrapping(STATION_DRIFT_Y),
 };
 
-pub const fn drift(pose: &mut PlanePose) {
-    pose.scroll = pose.scroll.plus(STATION_DRIFT);
+pub fn drift(pose: &mut PlanePose) {
+    pose.scroll.x += STATION_DRIFT.x;
+    pose.scroll.y += STATION_DRIFT.y;
 }
 
 pub const fn recede(pose: &mut PlanePose) {
-    pose.zoom = PlaneZoom(pose.zoom.0.saturating_add(1));
+    pose.zoom = pose.zoom.shifted(1);
 }

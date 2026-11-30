@@ -1,8 +1,9 @@
 use types::Pair;
 use types::explosion::{
     AsteroidField, BackdropFrame, BurstId, DrawingReference, ExplosionScene, ExplosionStage,
-    ExplosionState, PictureColours, PieceOffset, ScreenPoint, SpriteDrawing,
+    ExplosionState, PictureColours, PieceOffset, SpriteDrawing,
 };
+use types::plane::whole_pixel;
 use types::sprite_budget::{Draw, Pieces};
 
 use crate::{bursts, sky};
@@ -90,7 +91,7 @@ pub struct OriginOutsideRows {
 struct DrawingAt<'scene> {
     subject: DrawSubject,
     drawing: &'scene SpriteDrawing,
-    place: ScreenPoint,
+    place: Pair<i16>,
     colours: &'scene PictureColours,
 }
 
@@ -106,8 +107,8 @@ pub fn draws(
         subject,
         drawing: &sky.asteroids[field].drawing,
         place: Pair {
-            x: state.asteroids[field],
-            y: ScreenPoint::at_pixels(sky.asteroids[field].start).y,
+            x: whole_pixel(state.asteroids[field]),
+            y: sky.asteroids[field].start.y,
         },
         colours: &sky.palette,
     };
@@ -116,7 +117,10 @@ pub fn draws(
         bursts::shown_drawing(track, burst.age).map(|drawing| DrawingAt {
             subject: DrawSubject::Burst(burst.id),
             drawing,
-            place: burst.position,
+            place: Pair {
+                x: whole_pixel(burst.position.x),
+                y: whole_pixel(burst.position.y),
+            },
             colours: &track.palette,
         })
     });
@@ -124,7 +128,7 @@ pub fn draws(
     let background = DrawingAt {
         subject: DrawSubject::Backdrop(backdrop),
         drawing: &sky.backdrop.drawings[backdrop],
-        place: ScreenPoint::at_pixels(sky.backdrop.place),
+        place: sky.backdrop.place,
         colours: &sky.palette,
     };
     core::iter::once(asteroids(AsteroidField::Large, DrawSubject::LargeAsteroids))
@@ -139,8 +143,8 @@ pub fn draws(
 
 impl DrawingAt<'_> {
     fn placed(self) -> Result<SceneDraw, OriginOutsideRows> {
-        let column = self.place.x.whole_pixels();
-        let row = self.place.y.whole_pixels();
+        let column = i32::from(self.place.x);
+        let row = i32::from(self.place.y);
         let origin = DrawOrigin {
             column,
             row: u8::try_from(row).map_err(|_| OriginOutsideRows {

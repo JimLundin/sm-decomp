@@ -1,23 +1,24 @@
 use core::num;
 
 use enum_map::EnumMap;
-use types::Pair;
 use types::explosion::{
     Burst, BurstGroup, BurstId, BurstTrack, ExplosionState, PictureAge, SampleAge, SampleLook,
-    ScreenPoint, SpriteDrawing, Subpixels,
+    SpriteDrawing,
 };
+use types::plane::fixed_at;
+use types::{Fixed, Pair};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Placement {
-    offset: ScreenPoint,
+    offset: Pair<Fixed>,
     first_picture_delay: u8,
 }
 
-const fn placed(x: i32, y: i32, first_picture_delay: u8) -> Placement {
+const fn placed(x: i16, y: i16, first_picture_delay: u8) -> Placement {
     Placement {
         offset: Pair {
-            x: Subpixels::whole(x),
-            y: Subpixels::whole(y),
+            x: fixed_at(x),
+            y: fixed_at(y),
         },
         first_picture_delay,
     }
@@ -51,9 +52,11 @@ const LAST_GROUP: [Placement; 4] = [
 
 const FINAL_BURST: Placement = placed(0, 0, AT_ONCE);
 
-const BURST_DRIFT: ScreenPoint = Pair {
-    x: Subpixels::fraction(1, 4),
-    y: Subpixels::fraction(-1, 16),
+const BURST_DRIFT_X: u32 = 16_384;
+const BURST_DRIFT_Y: i32 = -4_096;
+const BURST_DRIFT: Pair<Fixed> = Pair {
+    x: num::Wrapping(BURST_DRIFT_X),
+    y: num::Wrapping(BURST_DRIFT_Y.cast_unsigned()),
 };
 
 #[derive(Clone, Copy, Debug)]
@@ -117,8 +120,11 @@ impl Wave {
 }
 
 #[must_use]
-pub fn screen_anchor(pivot: Pair<i16>, scroll: ScreenPoint) -> ScreenPoint {
-    ScreenPoint::at_pixels(pivot).minus(scroll.floor())
+pub fn screen_anchor(pivot: Pair<i16>, scroll: Pair<i16>) -> Pair<Fixed> {
+    Pair {
+        x: fixed_at(pivot.x.wrapping_sub(scroll.x)),
+        y: fixed_at(pivot.y.wrapping_sub(scroll.y)),
+    }
 }
 
 fn launch(
@@ -126,7 +132,7 @@ fn launch(
     group: BurstGroup,
     index: usize,
     placement: Placement,
-    anchor: ScreenPoint,
+    anchor: Pair<Fixed>,
 ) {
     let occurrence = u8::try_from(index)
         .ok()
@@ -135,17 +141,20 @@ fn launch(
         bursts.push(Burst {
             id: BurstId { group, occurrence },
             age: SampleAge(i16::from(placement.first_picture_delay).wrapping_neg()),
-            position: anchor.plus(placement.offset),
+            position: Pair {
+                x: anchor.x + placement.offset.x,
+                y: anchor.y + placement.offset.y,
+            },
         });
     }
 }
 
-pub fn launch_final(bursts: &mut Vec<Burst>, center: ScreenPoint) {
+pub fn launch_final(bursts: &mut Vec<Burst>, center: Pair<Fixed>) {
     launch(bursts, BurstGroup::Final, 0, FINAL_BURST, center);
 }
 
 pub fn launch_scheduled(state: &mut ExplosionState, pivot: Pair<i16>) {
-    let anchor = screen_anchor(pivot, state.pose.scroll);
+    let anchor = screen_anchor(pivot, state.pose.whole_pixels());
     for wave in &WAVES {
         for (index, placement) in wave.due_at(state.age) {
             launch(&mut state.bursts, wave.group, index, placement, anchor);
@@ -155,7 +164,8 @@ pub fn launch_scheduled(state: &mut ExplosionState, pivot: Pair<i16>) {
 
 pub fn update(bursts: &mut Vec<Burst>, tracks: &EnumMap<BurstGroup, BurstTrack>) {
     for burst in bursts.iter_mut() {
-        burst.position = burst.position.plus(BURST_DRIFT);
+        burst.position.x += BURST_DRIFT.x;
+        burst.position.y += BURST_DRIFT.y;
         burst.age = SampleAge(burst.age.0.saturating_add(1));
     }
     bursts.retain(|burst| !finished(&tracks[burst.id.group], burst.age));

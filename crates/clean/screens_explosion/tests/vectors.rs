@@ -11,17 +11,17 @@ use screens_explosion::{
     step,
 };
 use serde::Deserialize;
-use types::Pair;
 use types::colour_effects::ColourEffectRef;
 use types::explosion::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstGroup,
     BurstId, BurstTrack, ColumnOffset, DarkFrames, DrawingReference, ExplosionScene,
     ExplosionStage, ExplosionState, FadeWait, HoldFrames, Light, LightLevel, MapDrawing,
-    PictureAge, PictureColours, PieceOffset, PlaneAngle, PlanePose, PlaneView, PlaneZoom,
-    SampleAge, SampleLook, ScreenPoint, SkyContent, SpacePalette, SpriteDrawing, StationFlashStyle,
-    Subpixels, TrackSample,
+    PictureAge, PictureColours, PieceOffset, PlaneView, SampleAge, SampleLook, SkyContent,
+    SpacePalette, SpriteDrawing, StationFlashStyle, TrackSample,
 };
+use types::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use types::sprite_budget::{Draw, Pieces};
+use types::{Fixed, Pair};
 
 const SUBPIXELS_PER_PIXEL: f64 = 65_536.0;
 
@@ -146,16 +146,15 @@ fn vectors() -> Vec<Vector> {
         .vector
 }
 
-fn subpixels(pixels: f64) -> Subpixels {
+fn subpixels(pixels: f64) -> Fixed {
     let scaled = pixels * SUBPIXELS_PER_PIXEL;
-    Subpixels(
-        format!("{scaled}")
-            .parse()
-            .unwrap_or_else(|_| panic!("{pixels} px is not a whole number of subpixels")),
-    )
+    let signed = format!("{scaled}")
+        .parse::<i32>()
+        .unwrap_or_else(|_| panic!("{pixels} px is not a whole number of subpixels"));
+    num::Wrapping(signed.cast_unsigned())
 }
 
-fn point(x: f64, y: f64) -> ScreenPoint {
+fn point(x: f64, y: f64) -> Pair<Fixed> {
     Pair {
         x: subpixels(x),
         y: subpixels(y),
@@ -247,12 +246,12 @@ fn shipped_scene(row: Option<&SceneRow>) -> ExplosionScene {
             asteroids: enum_map! {
                 AsteroidField::Large => AsteroidContent {
                     start: Pair { x: 80, y: 159 },
-                    speed: Subpixels::fraction(1, 4),
+                    speed: subpixels(0.25),
                     drawing: sprite("LargeAsteroids"),
                 },
                 AsteroidField::Small => AsteroidContent {
                     start: Pair { x: 128, y: 96 },
-                    speed: Subpixels::fraction(1, 32),
+                    speed: subpixels(0.03125),
                     drawing: sprite("SmallAsteroids"),
                 },
             },
@@ -367,7 +366,7 @@ fn view_of(name: &str) -> PlaneView {
 fn pose_of((angle, zoom, x, y): (u8, u16, f64, f64)) -> PlanePose {
     PlanePose {
         angle: PlaneAngle(angle),
-        zoom: PlaneZoom(zoom),
+        zoom: PlaneZoom::new(zoom).expect("a zoom of 0 to 32,767"),
         scroll: point(x, y),
     }
 }
@@ -442,7 +441,7 @@ fn state_of(snapshot: &Snapshot) -> ExplosionState {
     state
 }
 
-type BurstReading = (BurstId, i16, ScreenPoint, usize);
+type BurstReading = (BurstId, i16, Pair<Fixed>, usize);
 
 fn sample_number(frame: BurstFrame) -> usize {
     match frame {
@@ -461,7 +460,7 @@ fn backdrop_number(frame: BackdropFrame) -> u8 {
 fn picture_readings(
     state: &ExplosionState,
     scene: &ExplosionScene,
-) -> ((Subpixels, Subpixels, u8), Vec<BurstReading>) {
+) -> ((Fixed, Fixed, u8), Vec<BurstReading>) {
     let bursts = state
         .bursts
         .iter()
@@ -565,7 +564,7 @@ fn check_draws(
     }
 }
 
-fn expected_sky((large, small, frame): (f64, f64, u8)) -> (Subpixels, Subpixels, u8) {
+fn expected_sky((large, small, frame): (f64, f64, u8)) -> (Fixed, Fixed, u8) {
     (subpixels(large), subpixels(small), frame)
 }
 
@@ -769,6 +768,19 @@ fn every_vector_passes() {
             check_draws(&mut gaps, vector, &state, &scene, &state_draws);
             let expected = expected_picture(vector, state_draws);
             check(&mut gaps, &vector.id, "picture", &expected, &report.picture);
+            let expected_plane = match expected {
+                PublishedPicture::Draws(_) => {
+                    Some(transform(vector.after.pose.map_or(state.pose, pose_of)))
+                }
+                PublishedPicture::None => None,
+            };
+            check(
+                &mut gaps,
+                &vector.id,
+                "plane",
+                &expected_plane,
+                &report.plane,
+            );
             report.events
         } else {
             check(&mut gaps, &vector.id, "refused state", &before, &state);
@@ -795,6 +807,67 @@ fn every_vector_passes() {
         gaps.len(),
         vectors.len(),
         gaps.join("\n")
+    );
+}
+
+#[test]
+fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
+    let mut scene = shipped_scene(None);
+    scene.sky.asteroids[AsteroidField::Large].speed = subpixels(-0.25);
+    let mut state = ExplosionState::begun();
+    state.stage = ExplosionStage::WaitingForMusic;
+    state.asteroids[AsteroidField::Large] = subpixels(0.125);
+
+    let report = step(
+        &mut state,
+        FrameCompletion::Finished,
+        MusicBusy(true),
+        &scene,
+        Rules::REFERENCE,
+    )
+    .unwrap();
+
+    assert_eq!(state.asteroids[AsteroidField::Large], subpixels(511.875));
+    let PublishedPicture::Draws(draws) = report.picture else {
+        panic!("the sky should publish on a finished music wait");
+    };
+    assert_eq!(draws.first().unwrap().origin.column, 511);
+}
+
+#[test]
+fn a_blank_first_sample_still_drifts_from_the_imported_pivot_on_launch() {
+    let mut scene = shipped_scene(None);
+    scene.pivot = Pair { x: 30, y: 60 };
+    scene.tracks[BurstGroup::First].samples.insert(
+        0,
+        TrackSample {
+            frames: num::NonZeroU8::MIN,
+            look: SampleLook::Blank,
+        },
+    );
+    let mut state = ExplosionState::begun();
+    state.stage = ExplosionStage::Station;
+    state.age = PictureAge(128);
+
+    let report = step(
+        &mut state,
+        FrameCompletion::Finished,
+        MusicBusy(true),
+        &scene,
+        Rules::REFERENCE,
+    )
+    .unwrap();
+
+    let burst = state.bursts.first().unwrap();
+    assert_eq!(burst.age, SampleAge(0));
+    assert_eq!(burst.position, point(47.25, 43.9375));
+    let PublishedPicture::Draws(draws) = report.picture else {
+        panic!("the sky should publish even when the burst is blank");
+    };
+    assert!(
+        !draws
+            .iter()
+            .any(|draw| draw.subject == DrawSubject::Burst(burst.id))
     );
 }
 

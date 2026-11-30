@@ -118,12 +118,16 @@ impl PlanePose {
     }
 }
 
-const fn fixed_at(pixel: i16) -> Fixed {
+/// Converts a signed whole-pixel coordinate to 16.16 with zero fraction.
+#[must_use]
+pub const fn fixed_at(pixel: i16) -> Fixed {
     let [high, low] = pixel.to_be_bytes();
     num::Wrapping(u32::from_be_bytes([high, low, 0, 0]))
 }
 
-const fn whole_pixel(position: Fixed) -> i16 {
+/// Floors a signed 16.16 coordinate to whole pixels.
+#[must_use]
+pub const fn whole_pixel(position: Fixed) -> i16 {
     let [high, low, ..] = position.0.to_be_bytes();
     i16::from_be_bytes([high, low])
 }
