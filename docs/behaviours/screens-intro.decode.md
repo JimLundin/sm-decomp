@@ -333,6 +333,30 @@ Both faults first fail at D1.
 | the page in page 1 | BG object slot 4 (`19D1`, `19E1`); its pointer is the entry after the current one, `$8C:C383` when placed | the eyes are slot 6 (`19D3`), spawned first |
 | a press (input) | `008F` | the previous record's, read by the next frame |
 
+### Script cursor comparison
+
+For a script present at a finished cut, map its recorded place through the existing list-place
+lookup. A loaded script that has yet to run is before step 0, with one frame and no repeat
+count. A displayed row is on its mapped step, with the recorded remaining hold and any live
+repeat count. For the examination baby, the initialized count of 10 and the exhausted count
+of 0 both project to no active repeat, as in the last-pages seed and B1.
+An absent script remains absent. Lag cuts keep their existing masks. The vector shorthand
+uses step -1 for before step 0 and a nonnegative step for on that step.
+
+A scene row's hold is checked at import (1 to 32,767 frames) and a repeat count is checked
+at import (1 to 65,535). The importer refuses nested repeat stretches and a reachable cycle
+that never holds. A loop that shows a picture on each pass is ordinary content. The
+production adapter carries the checked raw counts into `program::Frames` and
+`program::Times` until the importer supplies the program rows directly.
+
+Keep the script identity, place, hold and repeat comparisons across that projection. Preserve
+the staged room turn's script place on interruption and compare its resumed result as before.
+A changed observation digest requires the reviewed replay transition even if both projections
+denote the same cuts and values. The two-signal fixture uses invented content. It checks the
+order of two signals in a single turn and that the caret replaced by the page waits for its
+next turn. Cases E1 to E3, B1 and P5 to P8 anchor the recorded hold, repeat, placement,
+display and ending.
+
 ## Harness: the opening and page 1 (for the integrator)
 
 The row is `any-intro-0568` (seed at movie frame 568, 1,651 cuts, cuts 0-1,650 are movie

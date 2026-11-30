@@ -21,7 +21,7 @@
 #   pan, the horizontal offset in px, 0 to 32 (default 0);
 #   baby = { x, y, script, step, hold, count } (x defaults to 112); page and eyes = { script, step, hold, count };
 #   caret = { x, y, script, step, hold, count }; step is the index of the script's current step
-#   (-1 when placed and not yet run) and count the count left of a repeat (absent for none);
+#   (-1 when placed and not yet run) hold and count are 1 to 65,535, and count is absent outside a repeat;
 #   glows, a list of [column, row, the set it takes next, frames left]; click, the click turn;
 #   level, 0 to 15; screen, "Blanked" or "Shown"; count, the fade's count. The opening's and page
 #   1's stages: "Begins", "OpeningLoads", "OpeningBrightens", "OpeningPause", "FirstTune",
@@ -126,6 +126,16 @@ entries = ["ScriptSteps", "PageFiveBegins"]
 before = { stage = "Scene", dissolve = 65535, height = 8, baby = { y = 79, script = "baby", step = 3, hold = 1, count = 1 } }
 inputs = { scene = { scripts = { baby = [{ picture = "a", hold = 10 }, { picture = "b", hold = 10 }, { picture = "c", hold = 10 }, { picture = "b", hold = 10 }, { repeat = 0, times = 10 }, { signal = "page5" }, { picture = "a", hold = 10 }, { picture = "b", hold = 10 }, { back = 6 }] } } }
 after = { stage = "ToPageFive", baby = { y = 79, step = 6, hold = 10 } }
+
+[[vector]]
+id = "C-script-signals"
+source = "constructed"
+entries = ["ScriptSteps", "PageEnds", "CaretBlinks"]
+before = { stage = "Text", page = { script = "page6", step = -1, hold = 1 }, caret = { x = 30, y = 40, script = "caret_steady", step = 0, hold = 3 } }
+inputs = { scene = { scripts = { page6 = [{ signal = "wait" }, { signal = "finish" }, { end = true }], caret_steady = [{ picture = "a", hold = 3 }] } } }
+after = { stage = "FadingOut", count = 1, caret = { x = 30, y = 40, script = "caret_blink", step = -1, hold = 1 } }
+gone = ["page"]
+output = { caret_shown = false }
 
 # The dissolves.
 
