@@ -43,12 +43,12 @@ combination of the two relevant suit items and the two relevant spin items.
 ## Dependent comparisons
 
 - Appearance's `WallJumpBranch` and `SpinStarts` keep their existing vectors, holds, liquid
-  predicates and sound windows. Prove the first spin's semantic request at the opening cut
-  with the existing played comparison. The local cut 16 is movie frame 9248. Force the screw
-  attack only on the appearance input in `turn_animation_inputs` for the first spin
-  selection. Keep movement and content on the real turn, so any red cut can be attributed to
-  appearance. Confirm a semantic request difference. If an earlier publication stops the run,
-  report the observed field and compare the request separately.
+  predicates and sound windows. The first ordinary spin in Ceres is an earlier opportunity
+  than `R-opening-spin`. The first plain request is at `chain-any-0001-DF45` cut 103, movie
+  frame 8641 in `any-power-on`. Force the screw attack only on the appearance input to
+  `turn_animation_inputs` for that spin selection. Keep movement and content on the recorded
+  turn, so the first sound difference isolates appearance. If an earlier comparison stops the
+  run, report its field and compare the changed request separately.
 - `HurtColours` keeps its existing equipment-based restart and allowance as a compatibility
   rule in this migration. At restart the original's `$91:D94C` calls `$90:F41E`, which reads the
   active spin pose, or the wall-jump clip step ranges below 13, 13 to 22, and 23 or above. The
