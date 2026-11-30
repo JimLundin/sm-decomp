@@ -4,34 +4,33 @@
 use core::num;
 
 use serde::{Deserialize, Serialize};
+use types::bounded::Bounded;
+use types::bounded_quantity;
 
-/// The frames before a door's next step (`Waiting`), at least 1: no run ends with a wait of 0.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Wait(num::NonZeroU16);
+/// `Waiting`: the longest wait a door can hold, 65,535 frames, the most a positive word holds.
+const LONGEST_WAIT: u16 = 65_535;
+
+bounded_quantity! {
+    /// The frames before a door's next step (`Waiting`), 1 to 65,535, held as a positive word:
+    /// no run ends with a wait of 0, and a saved 0 doesn't load.
+    pub struct Wait(Bounded<num::NonZeroU16, 1, LONGEST_WAIT>) as u16;
+}
 
 impl Wait {
     /// A wait of 1: the phase steps at its next run. `Placed`, `Slammed`, `Standing`, `Unseen`
     /// and `Wall` take it each time a door steps into them.
-    pub const ONE: Self = Self(num::NonZeroU16::MIN);
-
-    /// A wait of this many frames, or none for 0, which no door ever holds.
-    #[must_use]
-    pub const fn new(frames: u16) -> Option<Self> {
-        match num::NonZeroU16::new(frames) {
-            Some(frames) => Some(Self(frames)),
-            None => None,
-        }
-    }
+    pub const ONE: Self = Self(Bounded::LOWEST);
 
     /// How many frames it is.
     #[must_use]
     pub const fn frames(self) -> u16 {
-        self.0.get()
+        self.get()
     }
 
-    /// `Waiting`: the wait a run leaves, one less, while it is over 1; a wait of 1 has run out.
+    /// `Waiting`: the wait a run leaves, one less, while it is over 1; a wait of 1 is the final
+    /// frame, which has run out, and the door steps.
     const fn counted_down(self) -> Option<Self> {
-        Self::new(self.frames().saturating_sub(1))
+        Self::admitted(self.0.predecessor())
     }
 }
 
