@@ -1,6 +1,6 @@
 # The options menu: settings, the special settings and starting the game
 
-Mechanisms: types::bounded, types::button
+Mechanisms: types::bounded, types::button, types::light
 
 What the player sees from the dark frame that ends file select until the game starts: black
 while the options menu loads, the menu fading in, the cursor moved with Up and Down, the
@@ -57,9 +57,9 @@ and pass through unchanged here. What the settings do in play (their owners). Th
 themselves.
 
 **Notation.** A frame end and a finished frame are as in the title spec; levels and the screen as in
-the [screen-light spec](screen-light.md). The options' items, top to bottom, are start game, English
-text, Japanese text, the controller settings and the special settings; the special settings' are
-weapon-reset, moonwalk and end. A dissolve shows the screen in square blocks; a block size `n` means
+the [screen-light spec](screen-light.md). Each fade uses the level the screen keeps, blank or lit.
+The options' items, top to bottom, are start game, English text, Japanese text, the controller
+settings and the special settings. The special settings' items are weapon-reset, moonwalk and end. A dissolve shows the screen in square blocks; a block size `n` means
 blocks of `n + 1` pixels each side. Where a dissolve goes is the cursor's item: start game (the
 options), the special settings or the controller settings.
 
@@ -141,8 +141,10 @@ The dissolve grows or shrinks it as `Dissolve` specifies.
 - summary: the menu brightens one level per finished frame, up to full.
 - params: none
 - switch: fixed
-- `Brightening` at level `l` (0 when blank), a finished frame → `Lit(l + 1)`; at 15 →
-  `Choosing` [R-brighten-first, R-brighten-full].
+- Each finished frame of `Brightening` runs the [screen-light spec](screen-light.md)'s
+  `BRIGHTENS` row, one level up and settling at full. The options hold no fade count.
+- `Brightening` at level `l`, blank or lit, a finished frame → `Lit(l + 1)` below full.
+  Reaching or finding level 15 → `Lit(15)` and `Choosing` [R-brighten-first, R-brighten-full].
 - `Brightening` at level `l`, two finished frames → `Lit(l + 2)`, or `Choosing` at 15
   [C-two-brighten]; at 14 the first frame reaches `Choosing` and the second plays there with its
   own presses, the first frame's presses doing nothing [C-two-brighten-then-choose].
@@ -213,12 +215,15 @@ The dissolve grows or shrinks it as `Dissolve` specifies.
   level per finished frame as they shrink, into the cursor's screen.
 - params: none
 - switch: fixed
-- `DissolvingOut` at level `l`, block size `n`, a finished frame → level `l - 1` (`Blank(0)` at
-  0), block size `min(15, n + 1)`; at dark → `DissolvingIn` [R-dissolve-out, R-dissolve-dark,
-  C-controls-dark].
-- `DissolvingIn` at level `l`, block size `n`, a finished frame → `Lit(l + 1)`, block size
-  `max(0, n - 1)`; at 15 → the blocks gone and, by the cursor, `Choosing` on start game, `Special`
-  on weapon-reset, or `ControlsBegin` [R-dissolve-in, R-dissolve-into-special,
+- Each finished frame of `DissolvingOut` runs the [screen-light spec](screen-light.md)'s
+  `DARKENS` row. Each finished frame of `DissolvingIn` runs its `BRIGHTENS` row. The block size
+  changes on every finished frame of the dissolve, including the frame that ends each fade.
+- `DissolvingOut` at level `l`, block size `n`, a finished frame → `Lit(l - 1)` if `l` is above 1, or
+  `Blank(0)` and `DissolvingIn` at level 1 or 0. The block size is `min(15, n + 1)`
+  [R-dissolve-out, R-dissolve-dark, C-controls-dark].
+- `DissolvingIn` at level `l`, block size `n`, a finished frame → `Lit(l + 1)` below full, block size
+  `max(0, n - 1)`. Reaching or finding level 15 → `Lit(15)`, the blocks gone and, by the cursor,
+  `Choosing` on start game, `Special` on weapon-reset, or `ControlsBegin` [R-dissolve-in, R-dissolve-into-special,
   R-dissolve-into-options, C-controls-begin].
 - A frame end with no frame finished → no change [C-busy-dissolve].
 - Two finished frames → two steps, each frame as above: at `Lit(1)` going out, the first reaches
@@ -236,8 +241,11 @@ The dissolve grows or shrinks it as `Dissolve` specifies.
   frame.
 - params: none
 - switch: fixed
-- `Leaving` or `Returning` at level `l`, a finished frame → `Lit(l - 1)`; at 0 `Blank(0)` and
-  `IntroBegins`, `EscapeBegins` or `CeresBegins` by how the file begins, from `Leaving`, or
+- Each finished frame of `Leaving` or `Returning` runs the [screen-light spec](screen-light.md)'s
+  `DARKENS` row, one level down and settling at black.
+- `Leaving` or `Returning` at level `l`, a finished frame → `Lit(l - 1)` if `l` is above 1. At level
+  1 or 0, the fade settles at `Blank(0)` and gives `IntroBegins`, `EscapeBegins` or `CeresBegins`
+  by how the file begins, from `Leaving`, or
   `FileSelectAgain` from `Returning` [R-leaving, R-intro-begins, C-escape-begins,
   C-ceres-begins, C-return-dark].
 - `Leaving` or `Returning` at `Lit(2)`, two finished frames → `Blank(0)` and the way out on the
