@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 use data::assets::audio::{Envelope, Instrument, SampleId, SampleSource, TimbreId};
-use data::rom::{Lorom, RomAddress, sha256};
+use data::rom::{Lorom, RomAddress};
+use sha2::{Digest as _, Sha256};
 
 use super::ImportError;
 
@@ -214,7 +215,7 @@ impl<'rom, 'source> Resources<'rom, 'source> {
                 return Ok(SampleSource {
                     frames,
                     loop_from,
-                    source_sha256: sha256(bytes),
+                    source_sha256: Sha256::digest(bytes).into(),
                 });
             }
             cursor = cursor.saturating_add(BLOCK_BYTES);

@@ -10,6 +10,7 @@ description = "IDs, the ROM decoder, typed content, profiles and the shared dige
 canonical = { path = "../canonical" }
 types = { path = "../clean/types" }
 serde = { workspace = true, features = ["derive"] }
+sha2.workspace = true
 
 [lints]
 workspace = true

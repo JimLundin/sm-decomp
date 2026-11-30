@@ -80,7 +80,7 @@ fn checkpoint_wire_preserves_the_save_state_and_holds_its_pin() {
         );
         fixture.extend(bytes);
     }
-    let digest = data::rom::sha256(&fixture);
+    let digest: [u8; 32] = <sha2::Sha256 as sha2::Digest>::digest(&fixture).into();
     assert_eq!(
         u64::from_le_bytes(*digest.first_chunk().unwrap()),
         SaveFilesPin::SHAPE

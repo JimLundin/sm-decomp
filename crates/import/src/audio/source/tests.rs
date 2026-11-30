@@ -22,7 +22,7 @@ fn resource_lookup_observes_area_overrides_and_refuses_missing_or_noise_samples(
         [SampleSource {
             frames: 16,
             loop_from: Some(0),
-            source_sha256: sha256(&sample)
+            source_sha256: Sha256::digest(sample).into()
         }]
     );
 
