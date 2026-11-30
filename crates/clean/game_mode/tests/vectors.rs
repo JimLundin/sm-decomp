@@ -1,0 +1,102 @@
+use game_mode::{ModeKind, SceneEnd, hand_on};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VectorFile {
+    vector: Vec<Vector>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Vector {
+    id: String,
+    #[serde(rename = "source")]
+    _source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    takes: Vec<Take>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Take {
+    mode: String,
+    report: String,
+    next: String,
+}
+
+fn mode_named(name: &str) -> Result<ModeKind, String> {
+    Ok(match name {
+        "PowerOn" => ModeKind::PowerOn,
+        "Title" => ModeKind::Title,
+        "FileSelect" => ModeKind::FileSelect,
+        "Options" => ModeKind::Options,
+        "Intro" => ModeKind::Intro,
+        "FlightToCeres" => ModeKind::FlightToCeres,
+        "Arrival" => ModeKind::Arrival,
+        "Rooms" => ModeKind::Rooms,
+        "Blackout" => ModeKind::Blackout,
+        "Station" => ModeKind::Station,
+        "FlightToZebes" => ModeKind::FlightToZebes,
+        "LandingLoad" => ModeKind::LandingLoad,
+        _ => return Err(format!("unknown scene: {name}")),
+    })
+}
+
+fn report_named(name: &str) -> Result<Option<SceneEnd>, String> {
+    Ok(Some(match name {
+        "BootSettled" => SceneEnd::BootSettled,
+        "FileSelectReady" => SceneEnd::FileSelectReady,
+        "OptionsReady" => SceneEnd::OptionsReady,
+        "NewFileReady" => SceneEnd::NewFileReady,
+        "IntroFinished" => SceneEnd::IntroFinished,
+        "CeresFlightFinished" => SceneEnd::CeresFlightFinished,
+        "ArrivalFinished" => SceneEnd::ArrivalFinished,
+        "ElevatorLocked" => SceneEnd::ElevatorLocked,
+        "StationDispatched" => SceneEnd::StationDispatched,
+        "ZebesFlightReady" => SceneEnd::ZebesFlightReady,
+        "LandingLoadReady" => SceneEnd::LandingLoadReady,
+        "NoReport" => return Ok(None),
+        _ => return Err(format!("unknown report: {name}")),
+    }))
+}
+
+#[test]
+fn all_takes_select_the_expected_owner() -> Result<(), String> {
+    let text = vector_file::read("game-mode")?;
+    let file: VectorFile = toml::from_str(&text).map_err(|error| error.to_string())?;
+    for vector in file.vector {
+        check_takes(&vector).map_err(|error| format!("{}: {error}", vector.id))?;
+    }
+    Ok(())
+}
+
+fn check_takes(vector: &Vector) -> Result<(), String> {
+    let mut carried = None;
+    for (index, take) in vector.takes.iter().enumerate() {
+        let mode = mode_named(&take.mode)?;
+        let current = carried.unwrap_or(mode);
+        assert_eq!(current, mode, "{} take {index}: active owner", vector.id);
+
+        let expected = match take.next.as_str() {
+            "Unchanged" => None,
+            name => Some(mode_named(name)?),
+        };
+        let incoming = hand_on(current, report_named(&take.report)?);
+        assert_eq!(incoming, expected, "{} take {index}: next", vector.id);
+
+        if vector.id == "C-flight-once" {
+            carried = Some(incoming.unwrap_or(current));
+        }
+    }
+    if vector.id == "C-flight-once" {
+        assert_eq!(
+            carried,
+            Some(ModeKind::FlightToCeres),
+            "{}: final owner",
+            vector.id
+        );
+    }
+    Ok(())
+}
