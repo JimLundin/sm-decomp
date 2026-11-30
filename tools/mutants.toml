@@ -1391,29 +1391,27 @@ name = "played-intro-missile-flight-state-discarded"
 rule = "weapons-projectiles/MissileTravel"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_cannon.rs"
-before = '''        let mut world = Contacts::default();
-        let result = missiles::update(
-            &mut actor.shots,
-            input,
-            &mut supplies,
-            eligible,
-            content,
-            w1::Rules::REFERENCE,
-            &mut world,
-        )
-        .map_err(Fault::IntroWeapon)?;'''
+before = '''        let result = prepared
+            .commit(
+                &mut actor.shots,
+                &mut missiles::Owners {
+                    stock,
+                    selection: &mut actor.carry.selection,
+                    protection: &mut self.protection,
+                },
+            )
+            .map_err(Fault::IntroWeapon)?;'''
 after = '''        let carried_slots = (actor.shots.count.0 != 0).then(|| actor.shots.slots.clone());
-        let mut world = Contacts::default();
-        let result = missiles::update(
-            &mut actor.shots,
-            input,
-            &mut supplies,
-            eligible,
-            content,
-            w1::Rules::REFERENCE,
-            &mut world,
-        )
-        .map_err(Fault::IntroWeapon)?;
+        let result = prepared
+            .commit(
+                &mut actor.shots,
+                &mut missiles::Owners {
+                    stock,
+                    selection: &mut actor.carry.selection,
+                    protection: &mut self.protection,
+                },
+            )
+            .map_err(Fault::IntroWeapon)?;
         if let Some(slots) = carried_slots {
             actor.shots.slots = slots;
         }'''
