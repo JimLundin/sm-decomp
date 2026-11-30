@@ -68,6 +68,13 @@ The #1091 amendment (her facing in `ANewGameBegins`) extends that model to
 | PictureBrightens | `$82:8B20` (game state 7: main gameplay `$82:8B44`, then `$80:894D`); `$80:894D`: counter − 1 unless negative; else counter = delay and `(0051 + 1) & 0Fh`, stored unless 0 (so level 15 stays, blank included; a store clears bit 7) |
 | PlayBegins | `$82:8B2A`..`$82:8B3A`: `0051` = 0Fh (byte compare: blank clear and level 15) → delay 0, counter 0, game state 8 |
 
+The fade tests the sign of the 16-bit result after subtracting one. Raw count 0 starts a
+brightness step. Raw count 32,768 yields 32,767 and holds the picture. Raw counts 32,769
+through 65,535 give negative results and take the immediate-step path. The model's count
+and adjustable rhythm use the inclusive range stated in `PictureBrightens`. The music
+queue's twenty waits give the pause its upper endpoint. Cuts 164, 183 and 184 show the
+start, last pause and status bar report respectively.
+
 ## RAM mapping
 
 | Spec | RAM | Notes |
