@@ -5228,3 +5228,95 @@ countdown = "Dormant"
 "28,2" = "088:3h"
 "29,2" = "088:3h"
 "30,2" = "088:3h"
+
+# Isolated item-controls opportunities. Selection stores an optional item and mode.
+# An omitted mode is ordinary. Missing buttons are neutral and missing stock counts are zero.
+# An absent identity is None. `switched` says whether the controls publish a switch event.
+# The optional later drop is applied after the controls, so only end_selection sees it.
+
+[[item_controls]]
+id = "C-item-controls-skipped"
+source = "constructed"
+entries = ["Switching", "CyclingItems"]
+decision = "Skipped"
+moved_by = "Demo"
+facing = "Away"
+select = "Pressed"
+before = { item = "Missiles", mode = "OneShot" }
+stock = { SuperMissiles = 1 }
+after = { item = "Missiles", mode = "OneShot" }
+outcome = { kind = "Skipped" }
+switched = false
+
+[[item_controls]]
+id = "C-item-controls-demo-neutral"
+source = "constructed"
+entries = ["Switching", "CyclingItems", "OneShotItem"]
+decision = "Ran"
+moved_by = "Demo"
+facing = "Away"
+before = { item = "Missiles", mode = "OneShot" }
+stock = { Missiles = 1 }
+after = { item = "Missiles", mode = "OneShot" }
+outcome = { kind = "Ran", eligible = true, before = "Missiles", after = "Missiles" }
+switched = false
+
+[[item_controls]]
+id = "C-item-controls-facing-screen"
+source = "constructed"
+entries = ["Switching", "CancellingTheItem"]
+decision = "Ran"
+moved_by = "Demo"
+facing = "Screen"
+cancel = "Pressed"
+before = { item = "Missiles" }
+stock = { Missiles = 1 }
+after = { item = "Missiles" }
+outcome = { kind = "Ran", eligible = false, before = "Missiles", after = "Missiles" }
+switched = false
+
+[[item_controls]]
+id = "C-item-controls-elevator"
+source = "constructed"
+entries = ["Switching", "CyclingItems"]
+decision = "Ran"
+moved_by = "Elevator"
+facing = "Away"
+select = "Pressed"
+before = {}
+stock = { Missiles = 1 }
+after = {}
+outcome = { kind = "Ran", eligible = false }
+switched = false
+
+[[item_controls]]
+id = "C-item-controls-cancel-wins"
+source = "constructed"
+entries = ["Switching", "CancellingTheItem"]
+decision = "Ran"
+moved_by = "Player"
+facing = "Away"
+select = "Pressed"
+cancel = "Pressed"
+before = { item = "Missiles", mode = "OneShot" }
+stock = { Missiles = 1, SuperMissiles = 1 }
+after = {}
+outcome = { kind = "Ran", eligible = true, before = "Missiles" }
+switched = true
+
+[[item_controls]]
+id = "C-item-controls-before-drop"
+source = "constructed"
+entries = ["Switching", "CyclingItems", "OneShotItem"]
+decision = "Ran"
+moved_by = "Demo"
+facing = "Away"
+select = "Pressed"
+cancel = "Held"
+before = {}
+stock = { Missiles = 1 }
+after = { item = "Missiles", mode = "OneShot" }
+later_drop = "Selection"
+end_selection = {}
+outcome = { kind = "Ran", eligible = true, after = "Missiles" }
+switched = true
