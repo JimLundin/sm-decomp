@@ -40,7 +40,7 @@ entry here becomes landed.
 | The screen's light, `types::light` | the screen's level, blank or lit, and the fade rows that change it | `types::light` | #1181 | planned | a fade counter, a level or brightness type, or a fade-in or fade-out stage |
 | Sprite pieces, `types::sprite` | pieces, figures and their boxes, the plane's clip and the counted draw | `types::sprite` | #1161, #1176 | planned | its own sprite piece, offset, clip test or sprite count |
 | The cut and what follows it, `types::cut` | a cut, what comes after it, and the count of finished frames | `types::cut` | #1161 | planned | a "frame finished" flag or a finished-frame counter |
-| A bounded wait, `types::wait` | one countdown in frames, with its bounds in the type | `types::wait` | #1161 | planned | a countdown, timer or wait type of its own |
+| A wait in frames, `types::wait` | when a countdown runs out, using a checked range for its count | `types::wait` | #1161, #1216 | planned | a countdown with the same expiry rule |
 | Checked ranges, `Bounded<Storage, MIN, MAX>` | the checked number behind a domain quantity | `types::bounded` | #1216 | planned | a scalar with its own range check |
 | The HUD's inputs, `types::hud` | what the HUD reads each frame: energy, reserve, ammunition, status | `types::hud` | #1161 | planned | a copy of the HUD's inputs |
 | Actor slots, `Slots<P>` | the slot store of one actor family and its spawn and despawn rule | `types::slots` | #1177 | planned | a slot store, pool or spawn list |
@@ -90,8 +90,9 @@ entry here becomes landed.
   explosion's and Ridley's piece types, appearance's `BodyObject` and the HUD's `FigurePieces`.
 - **`types::cut`** holds `Cut<P>`, `NextCut` and `FinishedFrames`, in place of six copies of the
   finished cut and four finished-frame counters.
-- **`types::wait`** holds `Frames<MAX, MIN>`, one bounded countdown, in place of about 25
-  countdown types such as `DemoCountdown`, `PushFrames` and `ProtectionFrames`.
+- **`types::wait`** holds the countdown rule for waits that run out at their minimum. Its count
+  uses the [shared range check](#checked-ranges-1216). Samus's protection uses the same range
+  check and keeps its own rules for granting and spending frames.
 - **`types::hud`** holds what the HUD reads each frame, built on `Supplies`, in place of game's
   three mirrors and four rebuilds of it.
 - About -1,300 lines in all.

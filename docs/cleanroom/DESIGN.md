@@ -49,9 +49,10 @@ need is in this repository; read nothing outside it.
 The model stays **total**: it doesn't refuse content or rules outside the spec, and every value
 its types admit gives an answer. Checking is placed by what is checked:
 
-- **A value the spec gives a range is a checked newtype.** Its constructor refuses a value
-  outside the range (a count of at most 99, a frame within a clip), and the rest of the model
-  then relies on it.
+- **A quantity with fixed bounds keeps its own type and uses the
+  [shared range check](MECHANISMS.md#checked-ranges).** Construction and loading enforce the
+  bounds. The domain decides what a step at a limit does. For example, a brightness level
+  accepts 0 through 15. The fade rule keeps a full screen at 15 when it brightens.
 - **Relations between fields and the shape of content are the importer's.** That a clip's marks
   fall inside its frames, or that a table has a row for each screen, is checked where the game's
   content is loaded into this format, outside this repository. The model doesn't check them
