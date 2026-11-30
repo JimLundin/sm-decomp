@@ -1,6 +1,6 @@
 # Ceres Ridley and the escape, parts 1 to 3, the Ceres doors, the shaft as she arrives and Ridley's room as she enters: behaviour spec
 
-Mechanisms: types::bounded, types::palette, types::quake, types::sprite_budget
+Mechanisms: types::bounded, types::palette, types::program, types::quake, types::sprite_budget
 
 What the player sees the doors of the Ceres station do: a closed door that slides open as Samus
 comes near and shuts behind her once she has gone, the hiss it makes as it opens, the door in the
@@ -2023,20 +2023,26 @@ and art remain present. The room load owns disposal of the previous room's pictu
 
 - kind: mechanic
 - summary: the English letters appear one at a time and alternate silent and audible strokes.
-- params: none
+- params: the imported English lettering program and the subtitle delay program.
 - switch: Fixed
-- `Typing` or `SubtitleWait` while its typing wait is positive → spend one run of the wait [WX-rest, WX-record-rest].
-- `Typing` or `SubtitleWait` ready for a cell, with a cell left → consume that cell. Set the wait
-  to zero for the first cell and two for each later cell. For a blank, keep the
-  picture and the stroke beat. For a letter, place its tile and flip the beat.
-  Request the warning stroke on an audible letter, in the second effects channel
-  with a queue limit of three [WX-first-letter, WX-second-letter, WX-blank, WX-last].
-- Ready for a cell with all cells consumed, and typing is past any subtitle
-  wait, including its last run → `EscapeReady` [WX-finished, WX-subtitle-with-end].
-- If the text ends while more than one subtitle run was left → enter
-  `Typing` with the completed cell count and a fresh two-run typing wait.
-  When that wait is spent, the next run enters `EscapeReady`
-  [WX-short-text, WX-short-text-rest, WX-finished].
+- The English program has one timed show per cell and an end. The first cell holds for one
+  run, and each later cell holds for three. The first printed letter is silent. Every other
+  printed letter has an audible stroke signal on its show run. A blank cell holds without
+  drawing or changing which printed letter is audible. Use the shared
+  [program rules](world-blocks.md#thescriptsrun) [WX-first-letter, WX-second-letter, WX-blank,
+  WX-last].
+- `Typing` or `SubtitleWait` → run the English program once. While its current show holds,
+  issue no letter or stroke [WX-rest, WX-record-rest].
+- A letter show begins → place its tile. An audible stroke signal offers the warning stroke
+  in the second effects channel with a queue limit of three [WX-first-letter, WX-second-letter].
+- The subtitle program runs alongside the English program during `SubtitleWait`. On its
+  last run it places all four subtitle rows before the English program runs on that cut
+  [WX-subtitle, WX-subtitle-with-end].
+- The English program ends with the subtitle wait already over or ending on this run →
+  `EscapeReady` [WX-finished, WX-subtitle-with-end].
+- The English program ends with more than one subtitle run left → end the subtitle wait
+  and spend two further typing runs without a letter or stroke. The next run enters
+  `EscapeReady` [WX-short-text, WX-short-text-rest, WX-finished].
 - checked: oracle (WX17 through WX19), with constructed text in vectors.
 
 ### WarningGlow
