@@ -1,8 +1,12 @@
 use std::collections::BTreeMap;
 
-use types::SlopeFactor;
-use types::room_cell::{DoorPlace, ReactionName, SHAPE_COUNT, ShapeNumber};
+use core::num;
+
+use types::room_cell::{
+    CellKind, DoorPlace, Mark, ReactionName, RoomCell, ShapeNumber, SlopeMark, TerrainGeometry,
+};
 use types::serde::{Deserialize, Serialize};
+use types::{Cell, DoorwayId, Flip, Slope, SlopeFaces, SlopeFactor};
 
 use crate::reactions::Reaction;
 
@@ -10,20 +14,26 @@ use crate::reactions::Reaction;
 #[serde(crate = "types::serde")]
 pub struct RoomContent {
     pub reactions: BTreeMap<ReactionName, Reaction>,
-    pub doors: Vec<DoorLeads>,
-    pub slopes: SlopeShapes,
+    pub doors: Vec<PlacedDoor>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(crate = "types::serde")]
 pub enum DoorLeads {
-    ToAnotherRoom,
+    ToAnotherRoom(DoorwayId),
     Nowhere,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(crate = "types::serde")]
-pub struct SlopeShapes(pub [SlopeShape; SHAPE_COUNT]);
+pub struct PlacedDoor {
+    pub key: DoorPlace,
+    pub footprint: Vec<Cell>,
+    pub exit: DoorLeads,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SlopeShapes(pub BTreeMap<ShapeNumber, SlopeShape>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(crate = "types::serde")]
@@ -77,11 +87,79 @@ impl RoomContent {
 
     #[must_use]
     pub fn door(&self, place: DoorPlace) -> Option<DoorLeads> {
-        self.doors.get(usize::from(place.get())).copied()
+        self.doors
+            .iter()
+            .find(|door| door.key == place)
+            .map(|door| door.exit)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MissingShape(pub ShapeNumber);
+
+impl SlopeShapes {
+    pub fn place(
+        &self,
+        cell: &mut RoomCell,
+        shape: ShapeNumber,
+        flip: Flip,
+        flag: bool,
+    ) -> Result<(), MissingShape> {
+        let mark = self.resolve(shape, flip, flag)?;
+        cell.kind = CellKind::Slope;
+        cell.mark = Mark::Slope(mark);
+        Ok(())
     }
 
+    pub fn resolve(
+        &self,
+        shape: ShapeNumber,
+        flip: Flip,
+        flag: bool,
+    ) -> Result<SlopeMark, MissingShape> {
+        let shape = self.0.get(&shape).ok_or(MissingShape(shape))?;
+        Ok(SlopeMark {
+            geometry: shape.oriented(flip),
+            flag,
+        })
+    }
+}
+
+const FAR_PAST: u8 = 17;
+
+impl SlopeShape {
     #[must_use]
-    pub fn slope(&self, shape: ShapeNumber) -> Option<SlopeShape> {
-        self.slopes.0.get(usize::from(shape.get())).copied()
+    pub fn oriented(self, flip: Flip) -> TerrainGeometry {
+        let across = matches!(flip, Flip::Across | Flip::Both);
+        let down = matches!(flip, Flip::Down | Flip::Both);
+        match self {
+            Self::Square(quarters) => {
+                TerrainGeometry::Quarters(mirrored(quarters, down).map(|row| mirrored(row, across)))
+            }
+            Self::Surface { depths, factor } => {
+                let mut depth =
+                    depths.map(|depth| num::Wrapping(u16::from(depth.get().min(FAR_PAST))));
+                if across {
+                    depth.reverse();
+                }
+                TerrainGeometry::Surface(Slope {
+                    faces: if down {
+                        SlopeFaces::Ceiling
+                    } else {
+                        SlopeFaces::Floor
+                    },
+                    depth,
+                    factor,
+                })
+            }
+        }
+    }
+}
+
+const fn mirrored<T: Copy>([first, second]: [T; 2], flipped: bool) -> [T; 2] {
+    if flipped {
+        [second, first]
+    } else {
+        [first, second]
     }
 }

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{Flip, Look, MetAs};
+use crate::{Look, MetAs, Slope};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomCell {
@@ -57,39 +57,29 @@ pub enum Mark {
     Reacting(ReactingMark),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct DoorMark {
     pub door: DoorPlace,
     pub flag: bool,
 }
 
-const LAST_DOOR_PLACE: u16 = 127;
-
-bounded_quantity! {
-    pub struct DoorPlace(Bounded<u8, 0, LAST_DOOR_PLACE>) as u8;
-}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct DoorPlace(pub u16);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SlopeMark {
-    pub shape: ShapeNumber,
-    pub flip: Flip,
+    pub geometry: TerrainGeometry,
     pub flag: bool,
 }
 
-macro_rules! shape_count {
-    ($width:ty) => {{
-        const COUNT: $width = 32;
-        COUNT
-    }};
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TerrainGeometry {
+    Quarters([[bool; 2]; 2]),
+    Surface(Slope),
 }
 
-pub const SHAPE_COUNT: usize = shape_count!(usize);
-
-const LAST_SHAPE: u16 = shape_count!(u16) - 1;
-
-bounded_quantity! {
-    pub struct ShapeNumber(Bounded<u8, 0, LAST_SHAPE>) as u8;
-}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct ShapeNumber(pub u16);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReactingMark {

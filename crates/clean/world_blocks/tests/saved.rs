@@ -9,15 +9,14 @@ use serde::{Deserialize, Serialize};
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
 use types::room_cell::{
     CellKind, DoorMark, DoorPlace, Inside, Mark, MarkMeaning, ReactingBody, ReactingKind,
-    ReactingMark, ReactionName, ReactsTo, RoomCell, SHAPE_COUNT, ShapeNumber, StandInWay,
+    ReactingMark, ReactionName, ReactsTo, RoomCell, StandInWay,
 };
 use types::{Cell, ScreenKind, Script};
-use types::{Family, Look, Pair, Picture, SlopeFactor};
+use types::{DoorwayId, Family, Look, Pair, Picture};
 use world_blocks::{
     Becomes, Blocks, Direction, DoorLeads, OwnStep, PLACE_COUNT, PatternCell, PatternLine, Place,
-    PlaceNumber, Places, Reaction, RoomCells, RoomContent, Running, SCREEN_COUNT, ScreenChange,
-    Screens, ScreensSize, ScrollReaction, SlopeShape, SlopeShapes, SoundRequest, State,
-    SurfaceDepth, Touched,
+    PlaceNumber, PlacedDoor, Places, Reaction, RoomCells, RoomContent, Running, SCREEN_COUNT,
+    ScreenChange, Screens, ScreensSize, ScrollReaction, SoundRequest, State, SurfaceDepth, Touched,
 };
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -61,7 +60,7 @@ fn room_cells() -> RoomCells {
     let door = RoomCell {
         kind: CellKind::Door,
         mark: Mark::Door(DoorMark {
-            door: DoorPlace::new(1).expect("a door's place"),
+            door: DoorPlace(128),
             flag: true,
         }),
         look: Look::default(),
@@ -119,17 +118,13 @@ fn reaction() -> Reaction {
 }
 
 fn room_content() -> RoomContent {
-    let mut shapes = [SlopeShape::Square([[true, false], [true, true]]); SHAPE_COUNT];
-    shapes[1] = SlopeShape::Surface {
-        depths: core::array::from_fn(|column| {
-            SurfaceDepth::new(u8::try_from(column).expect("16 columns")).expect("a depth")
-        }),
-        factor: SlopeFactor(0x100),
-    };
     RoomContent {
         reactions: BTreeMap::from([(ReactionName("bomb".into()), reaction())]),
-        doors: vec![DoorLeads::ToAnotherRoom, DoorLeads::Nowhere],
-        slopes: SlopeShapes(shapes),
+        doors: vec![PlacedDoor {
+            key: DoorPlace(128),
+            footprint: vec![Cell { x: 0, y: 1 }],
+            exit: DoorLeads::ToAnotherRoom(DoorwayId(3)),
+        }],
     }
 }
 
@@ -177,19 +172,10 @@ fn saved<T: Serialize>(value: T) -> String {
 }
 
 #[test]
-fn the_place_in_a_doors_mark_saves_as_its_number_and_loads_only_as_0_to_127() {
-    let last = DoorPlace::new(127).expect("place 127, the last a door's mark can name");
-    assert_eq!(saved(last).trim(), "value = 127");
-    assert_eq!(round_trip(last), last);
-    assert!(!loads::<DoorPlace>("value = 128"));
-}
-
-#[test]
-fn a_shape_number_saves_as_its_number_and_loads_only_as_0_to_31() {
-    let last = ShapeNumber::new(31).expect("shape 31, the room's last");
-    assert_eq!(saved(last).trim(), "value = 31");
-    assert_eq!(round_trip(last), last);
-    assert!(!loads::<ShapeNumber>("value = 32"));
+fn a_wide_door_key_saves_as_its_number() {
+    let place = DoorPlace(128);
+    assert_eq!(saved(place).trim(), "value = 128");
+    assert_eq!(round_trip(place), place);
 }
 
 #[test]
