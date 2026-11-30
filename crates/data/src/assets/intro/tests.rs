@@ -1,24 +1,13 @@
-use super::{cell_mark, mark_bts, room_block, room_word};
-
-#[test]
-fn every_cell_word_and_mark_byte_comes_back_unchanged() {
-    for word in 0..=u16::MAX {
-        assert_eq!(room_block(word).and_then(room_word), Some(word));
-    }
-    for bts in 0..=u8::MAX {
-        assert_eq!(mark_bts(cell_mark(bts)), Some(bts));
-    }
-}
-
 #[test]
 fn shared_kind_and_look_encode_every_cell_word() {
     use crate::level::{Block, cell};
+    use types::room_cell::Mark;
 
     for word in 0..=u16::MAX {
-        let block = Block::new(word, 0);
-        assert_eq!(
-            cell::word(cell::cell_kind(block.kind), cell::look(block.tile).unwrap()),
-            word
-        );
+        let mark = word.to_le_bytes()[0];
+        let source = Block::new(word, mark);
+        let loaded = super::loaded_cell(source, mark).unwrap();
+        assert_eq!(cell::word(loaded.kind, loaded.look), word);
+        assert_eq!(loaded.mark, Mark::Number(mark));
     }
 }

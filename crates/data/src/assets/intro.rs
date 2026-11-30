@@ -1,6 +1,7 @@
 pub use types::intro::{StepAt, TextPlace};
 pub use types::intro_rooms::GridSize;
-use types::intro_rooms::{self, CellMark, IntroRoomContent, MarkDetail, RoomBlock};
+use types::intro_rooms::IntroRoomContent;
+use types::room_cell::{Mark, RoomCell};
 pub use types::{Colour, Palette};
 
 use crate::level::cell;
@@ -95,49 +96,19 @@ impl IntroRoom {
             cells: self
                 .cells
                 .iter()
-                .map(|block| room_block(block.word()))
+                .map(|block| loaded_cell(*block, 0))
                 .collect::<Option<_>>()?,
         })
     }
 }
 
 #[must_use]
-pub fn room_block(word: u16) -> Option<RoomBlock> {
-    let block = crate::level::Block::new(word, 0);
-    Some(RoomBlock {
-        kind: intro_rooms::BlockKind(u16::from(block.kind.nybble())),
+pub fn loaded_cell(block: crate::level::Block, mark: u8) -> Option<RoomCell> {
+    Some(RoomCell {
+        kind: cell::cell_kind(block.kind),
         look: cell::look(block.tile)?,
+        mark: Mark::Number(mark),
     })
-}
-
-#[must_use]
-pub fn room_word(block: RoomBlock) -> Option<u16> {
-    let nybble = u8::try_from(block.kind.0)
-        .ok()
-        .filter(|&kind| kind <= 0x0f)?;
-    Some(
-        crate::level::Block {
-            kind: crate::level::BlockKind::new(nybble, 0),
-            tile: cell::tile(block.look),
-        }
-        .word(),
-    )
-}
-
-#[must_use]
-pub fn cell_mark(bts: u8) -> CellMark {
-    match bts {
-        0 => CellMark::Neutral,
-        detail => CellMark::Detailed(MarkDetail(u16::from(detail))),
-    }
-}
-
-#[must_use]
-pub fn mark_bts(mark: CellMark) -> Option<u8> {
-    match mark {
-        CellMark::Neutral => Some(0),
-        CellMark::Detailed(MarkDetail(detail)) => u8::try_from(detail).ok().filter(|&bts| bts != 0),
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
