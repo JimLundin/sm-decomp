@@ -1,4 +1,5 @@
 use types::explosion::{ExplosionScene, ExplosionStage, ExplosionState};
+use types::plane::{PlaneTransform, transform};
 
 use crate::draws::{self, OriginOutsideRows, SceneDraw};
 use crate::events::SceneEvent;
@@ -16,6 +17,7 @@ pub enum PublishedPicture {
 pub struct FrameReport {
     pub events: Vec<SceneEvent>,
     pub picture: PublishedPicture,
+    pub plane: Option<PlaneTransform>,
 }
 
 pub fn step(
@@ -32,13 +34,18 @@ pub fn step(
         FrameCompletion::Stalled => Vec::new(),
     };
     let draws = draws::draws(&next, scene)?;
-    let picture = if completion == FrameCompletion::Finished && pictures_run(started, next.stage) {
-        PublishedPicture::Draws(draws)
-    } else {
-        PublishedPicture::None
-    };
+    let (picture, plane) =
+        if completion == FrameCompletion::Finished && pictures_run(started, next.stage) {
+            (PublishedPicture::Draws(draws), Some(transform(next.pose)))
+        } else {
+            (PublishedPicture::None, None)
+        };
     *state = next;
-    Ok(FrameReport { events, picture })
+    Ok(FrameReport {
+        events,
+        picture,
+        plane,
+    })
 }
 
 fn finish(

@@ -1,21 +1,18 @@
 use types::Pair;
 use types::explosion::{
-    DarkFrames, ExplosionScene, ExplosionStage, ExplosionState, FadeWait, Light, PlaneAngle,
-    PlanePose, PlaneView, PlaneZoom, Subpixels,
+    DarkFrames, ExplosionScene, ExplosionStage, ExplosionState, FadeWait, Light, PlaneView,
 };
+use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
 
 use crate::events::{MusicDelay, MusicRequest, SceneEvent};
 use crate::owners::MusicBusy;
 use crate::{plane, sky};
 
-const INITIAL_POSE: PlanePose = PlanePose {
-    angle: PlaneAngle(0),
-    zoom: PlaneZoom(256),
-    scroll: Pair {
-        x: Subpixels::whole(-44),
-        y: Subpixels::whole(-112),
-    },
-};
+const INITIAL_POSE: PlanePose = PlanePose::at(
+    PlaneAngle::SQUARE,
+    PlaneZoom::AT_SIZE,
+    Pair { x: -44, y: -112 },
+);
 
 const SETUP_MUSIC: [SceneEvent; 3] = [
     SceneEvent::RequestMusic {

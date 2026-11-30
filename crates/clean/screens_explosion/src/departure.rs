@@ -1,20 +1,21 @@
-use types::explosion::{
-    ExplosionStage, ExplosionState, FadeWait, HoldFrames, Light, PlaneAngle, PlaneZoom, Subpixels,
-};
+use types::Fixed;
+use types::explosion::{ExplosionStage, ExplosionState, FadeWait, HoldFrames, Light};
+use types::plane::fixed_at;
 
 use crate::events::SceneEvent;
 use crate::rules::Rules;
 
-const DEPARTURE_DRIFT: Subpixels = Subpixels::whole(2);
-const DEPARTURE_ZOOM_STEP: u16 = 16;
+const DEPARTURE_DRIFT: Fixed = fixed_at(2);
+const DEPARTURE_ZOOM_STEP: i16 = 16;
 
-pub const fn depart(state: &mut ExplosionState, rules: Rules) {
+pub fn depart(state: &mut ExplosionState, rules: Rules) {
     let pose = &mut state.pose;
-    pose.scroll.x = pose.scroll.x.plus(DEPARTURE_DRIFT);
-    pose.angle = PlaneAngle(pose.angle.0.wrapping_sub(1));
-    match pose.zoom.0.checked_sub(DEPARTURE_ZOOM_STEP) {
-        Some(zoom) => pose.zoom = PlaneZoom(zoom),
-        None => state.stage = ExplosionStage::Holding(rules.hold_frames),
+    pose.scroll.x += DEPARTURE_DRIFT;
+    pose.angle = pose.angle.turned(-1);
+    if pose.zoom.get() >= DEPARTURE_ZOOM_STEP.cast_unsigned() {
+        pose.zoom = pose.zoom.shifted(-DEPARTURE_ZOOM_STEP);
+    } else {
+        state.stage = ExplosionStage::Holding(rules.hold_frames);
     }
 }
 

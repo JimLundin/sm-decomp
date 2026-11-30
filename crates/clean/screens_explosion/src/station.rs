@@ -1,13 +1,14 @@
-use types::explosion::{ExplosionScene, ExplosionStage, ExplosionState, PlaneView, PlaneZoom};
+use types::explosion::{ExplosionScene, ExplosionStage, ExplosionState, PlaneView};
+use types::plane::PlaneZoom;
 
 use crate::events::{MapRegion, SceneEvent};
 use crate::{bursts, plane};
 
-const STATION_ZOOM_LIMIT: PlaneZoom = PlaneZoom(640);
-const DEPARTING_ZOOM: PlaneZoom = PlaneZoom(768);
+const STATION_ZOOM_LIMIT: u16 = 640;
+const DEPARTING_ZOOM: PlaneZoom = PlaneZoom::held(768);
 
 pub fn recede_or_break(state: &mut ExplosionState, scene: &ExplosionScene) -> Vec<SceneEvent> {
-    let start_zoom = state.pose.zoom;
+    let start_zoom = state.pose.zoom.get();
     plane::drift(&mut state.pose);
     if start_zoom < STATION_ZOOM_LIMIT {
         plane::recede(&mut state.pose);
@@ -17,7 +18,7 @@ pub fn recede_or_break(state: &mut ExplosionState, scene: &ExplosionScene) -> Ve
 }
 
 fn break_up(state: &mut ExplosionState, scene: &ExplosionScene) -> Vec<SceneEvent> {
-    let center = bursts::screen_anchor(scene.pivot, state.pose.scroll);
+    let center = bursts::screen_anchor(scene.pivot, state.pose.whole_pixels());
     bursts::launch_final(&mut state.bursts, center);
     state.pose.zoom = DEPARTING_ZOOM;
     state.view = PlaneView::Gunship;

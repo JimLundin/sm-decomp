@@ -1,21 +1,25 @@
-use enum_map::EnumMap;
-use types::explosion::{BackdropFrame, ExplosionState, PictureAge, SkyContent, Subpixels};
+use core::num;
 
-const SKY_WIDTH: Subpixels = Subpixels::whole(512);
+use enum_map::EnumMap;
+use types::explosion::{BackdropFrame, ExplosionState, PictureAge, SkyContent};
+use types::plane::fixed_at;
+
+const SKY_WIDTH: i16 = 512;
 const BACKDROP_DRAWINGS: u32 = 2;
 
 pub fn place(state: &mut ExplosionState, sky: &SkyContent) {
     state.age = PictureAge(0);
-    state.asteroids =
-        EnumMap::from_fn(|field| Subpixels::whole(i32::from(sky.asteroids[field].start.x)));
+    state.asteroids = EnumMap::from_fn(|field| fixed_at(sky.asteroids[field].start.x));
     state.bursts.clear();
     advance(state, sky);
 }
 
 pub fn advance(state: &mut ExplosionState, sky: &SkyContent) {
     state.age = PictureAge(state.age.0.saturating_add(1));
+    let width = fixed_at(SKY_WIDTH).0.cast_signed();
     for (field, x) in &mut state.asteroids {
-        *x = x.plus(sky.asteroids[field].speed).wrapped(SKY_WIDTH);
+        *x += sky.asteroids[field].speed;
+        *x = num::Wrapping(x.0.cast_signed().rem_euclid(width).cast_unsigned());
     }
 }
 
