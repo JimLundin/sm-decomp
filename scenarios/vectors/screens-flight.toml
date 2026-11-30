@@ -23,8 +23,9 @@
 #   ready = { angle, zoom, plane = [x, y], stars = [x, y], speed }, turn = { angle,
 #   plane = [x, y], sprites = { Kind = [x, y, drift, wraps] } }, label = the label's steps in
 #   order, each { letter, column, row, hold }, letter absent for a step that types none;
-#   vortex = optional rows, each { picture, hold } or { goto }; the default invented program
-#   shows First and Second for one frame each, then goes back to First.
+#   vortex = optional three rows in order: { picture = "First", hold }, { picture = "Second",
+#   hold }, { goto = 0 }. The reader checks the slots, positive holds and jump. An omitted
+#   program uses a one-frame hold in each slot. Each saved look identifies its unique show.
 #   looks = { Kind = [[dx, dy], ...] }, each kind's look as its pieces' offsets in order, whole
 #   px, the vortex's first look under Vortex and its second under VortexSecond; a kind the
 #   vector gives no look has a look of no pieces.
