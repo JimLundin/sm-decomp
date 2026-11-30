@@ -1,0 +1,149 @@
+# Each case is one independent reading. Items unrelated to dress are optional
+# in recorded inputs. The last constructed case checks explicit unrelated items.
+
+[[vector]]
+id = "R-opening-spin"
+source = "recorded"
+entries = ["HerDress"]
+inputs = { items_switched_on = [] }
+expected = { suit = "Power", spin = "Plain" }
+
+[[vector]]
+id = "R-varia-plain"
+source = "recorded"
+entries = ["HerDress"]
+inputs = { items_switched_on = ["VariaSuit"] }
+expected = { suit = "Varia", spin = "Plain" }
+
+[[vector]]
+id = "R-varia-screw"
+source = "recorded"
+entries = ["HerDress"]
+inputs = { items_switched_on = ["VariaSuit", "ScrewAttack"] }
+expected = { suit = "Varia", spin = "ScrewAttack" }
+
+[[vector]]
+id = "R-both-pairs"
+source = "recorded"
+entries = ["HerDress"]
+inputs = { items_switched_on = ["VariaSuit", "GravitySuit", "SpaceJump", "ScrewAttack"] }
+expected = { suit = "Gravity", spin = "ScrewAttack" }
+
+[[vector]]
+id = "C-power-plain"
+source = "constructed"
+entries = ["HerDress"]
+inputs = { items_switched_on = [] }
+expected = { suit = "Power", spin = "Plain" }
+
+[[vector]]
+id = "C-power-space"
+source = "constructed"
+entries = ["HerDress"]
+inputs = { items_switched_on = ["SpaceJump"] }
+expected = { suit = "Power", spin = "SpaceJump" }
+
+[[vector]]
+id = "C-power-screw"
+source = "constructed"
+entries = ["HerDress"]
+inputs = { items_switched_on = ["ScrewAttack"] }
+expected = { suit = "Power", spin = "ScrewAttack" }
+
+[[vector]]
+id = "C-power-both"
+source = "constructed"
+entries = ["HerDress"]
+inputs = { items_switched_on = ["SpaceJump", "ScrewAttack"] }
+expected = { suit = "Power", spin = "ScrewAttack" }
+
+[[vector]]
+id = "C-varia-plain"
+source = "constructed"
+entries = ["HerDress"]
+inputs = { items_switched_on = ["VariaSuit"] }
+expected = { suit = "Varia", spin = "Plain" }
+
+[[vector]]
+id = "C-varia-space"
+source = "constructed"
+entries = ["HerDress"]
+inputs = { items_switched_on = ["VariaSuit", "SpaceJump"] }
+expected = { suit = "Varia", spin = "SpaceJump" }
+
+[[vector]]
+id = "C-varia-screw"
+source = "constructed"
+entries = ["HerDress"]
+inputs = { items_switched_on = ["VariaSuit", "ScrewAttack"] }
+expected = { suit = "Varia", spin = "ScrewAttack" }
+
+[[vector]]
+id = "C-varia-both"
+source = "constructed"
+entries = ["HerDress"]
+inputs = { items_switched_on = ["VariaSuit", "SpaceJump", "ScrewAttack"] }
+expected = { suit = "Varia", spin = "ScrewAttack" }
+
+[[vector]]
+id = "C-gravity-plain"
+source = "constructed"
+entries = ["HerDress"]
+inputs = { items_switched_on = ["GravitySuit"] }
+expected = { suit = "Gravity", spin = "Plain" }
+
+[[vector]]
+id = "C-gravity-space"
+source = "constructed"
+entries = ["HerDress"]
+inputs = { items_switched_on = ["GravitySuit", "SpaceJump"] }
+expected = { suit = "Gravity", spin = "SpaceJump" }
+
+[[vector]]
+id = "C-gravity-screw"
+source = "constructed"
+entries = ["HerDress"]
+inputs = { items_switched_on = ["GravitySuit", "ScrewAttack"] }
+expected = { suit = "Gravity", spin = "ScrewAttack" }
+
+[[vector]]
+id = "C-gravity-both"
+source = "constructed"
+entries = ["HerDress"]
+inputs = { items_switched_on = ["GravitySuit", "SpaceJump", "ScrewAttack"] }
+expected = { suit = "Gravity", spin = "ScrewAttack" }
+
+[[vector]]
+id = "C-both-suits-plain"
+source = "constructed"
+entries = ["HerDress"]
+inputs = { items_switched_on = ["VariaSuit", "GravitySuit"] }
+expected = { suit = "Gravity", spin = "Plain" }
+
+[[vector]]
+id = "C-both-suits-space"
+source = "constructed"
+entries = ["HerDress"]
+inputs = { items_switched_on = ["VariaSuit", "GravitySuit", "SpaceJump"] }
+expected = { suit = "Gravity", spin = "SpaceJump" }
+
+[[vector]]
+id = "C-both-suits-screw"
+source = "constructed"
+entries = ["HerDress"]
+inputs = { items_switched_on = ["VariaSuit", "GravitySuit", "ScrewAttack"] }
+expected = { suit = "Gravity", spin = "ScrewAttack" }
+
+[[vector]]
+id = "C-both-suits-both"
+source = "constructed"
+entries = ["HerDress"]
+inputs = { items_switched_on = ["VariaSuit", "GravitySuit", "SpaceJump", "ScrewAttack"] }
+expected = { suit = "Gravity", spin = "ScrewAttack" }
+
+[[vector]]
+id = "C-unrelated"
+source = "constructed"
+entries = ["HerDress"]
+inputs = { items_switched_on = ["MorphBall", "SpeedBooster"] }
+expected = { suit = "Power", spin = "Plain" }
