@@ -16,7 +16,7 @@ use super::{Content, Fault, State, samus::Her};
 use crate::production::connected::inputs::Inputs;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct BodyDraws(pub(super) Vec<(Placing, SpriteDraw)>);
+pub struct BodyDraws(pub(super) Vec<(Placing, SpriteDraw)>);
 
 impl BodyDraws {
     fn of(draws: &[BodyDraw]) -> Self {

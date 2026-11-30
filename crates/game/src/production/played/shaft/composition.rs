@@ -28,7 +28,7 @@ struct PictureFrame<'a> {
 }
 
 impl State {
-    pub(in crate::production::played) fn shaft_picture_opportunity(
+    fn shaft_picture_opportunity(
         &self,
         route: ShaftRoute,
         enemies: &Enemies,
@@ -39,6 +39,22 @@ impl State {
             ElevatorAtStart::Unlocked
         };
         ShaftPictureOpportunity::for_turn(route, enemies.shaft_actors.is_some(), elevator)
+    }
+
+    pub(in crate::production::played) fn play_body_picture(
+        &self,
+        her: &Her,
+        health: samus_health::PlayedFrame,
+        view: Position,
+        enemies: &Enemies,
+        (inputs, new_room_work): (&Inputs, bool),
+        content: &Content,
+    ) -> Result<(Option<BodyDraws>, ShaftPictureOpportunity), Fault> {
+        let opportunity =
+            self.shaft_picture_opportunity(ShaftRoute::Play { new_room_work }, enemies);
+        let when = new_room_work.then(|| samus_picture::draw_facts(inputs));
+        let body = self.ordinary_fight_body(her, health, view, when, opportunity, content)?;
+        Ok((body, opportunity))
     }
 
     pub(in crate::production::played) fn assemble_play_picture(
@@ -217,6 +233,6 @@ impl State {
     }
 }
 
-fn sprite(order: ShaftPictureOrder, draw: ShaftSprite) -> ShaftDraw {
+const fn sprite(order: ShaftPictureOrder, draw: ShaftSprite) -> ShaftDraw {
     ShaftContribution::Sprite { order, draw }
 }
