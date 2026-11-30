@@ -5,11 +5,11 @@ use data::assets::landing_site::Graphics;
 use data::map::MapCells;
 pub use data::room::Area;
 use enum_map::EnumMap;
-use types::RandomSequence;
 use types::landing_load::{
     Bytes, Colours, Destination, Display, ExploredMap as ModelMap, LandingLoadState, LoadPhase,
     MAP_CELLS, MapAvailability, PreparedMap, RoomEntrance, Selection, UploadContent,
 };
+use types::{RandomSequence, WholeEnergy};
 use world_landing_load::{LandingContent, Opening, Progress, Rules};
 
 use super::zebes::{Flow, LoadDestination};
@@ -441,7 +441,8 @@ pub struct Run {
     pub publication: Registers,
     pub random: u16,
     pub finished: u16,
-    pub energy: [u16; 2],
+    pub health: samus_health::State,
+    pub capacity: WholeEnergy,
     pub placement: Placement,
     pub entry_door: Option<data::id::DoorwayId>,
     pub affine: [u16; 8],

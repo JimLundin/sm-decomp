@@ -1855,7 +1855,7 @@ limits = [
     "T1 supplies work openings and transfer progress through the vblank without NMI",
     "Full VRAM, CGRAM and physical OAM at the receiving cut, with departure OAM admitted as a scoped input",
     "The receipt ends before mapped RAM, tilemap DMA and room initialization",
-    "The carried energy compares the refill's whole energy; this scope carries no Health State, so the warning Health's start of play clears (samus-health PlayStarts) is not compared",
+    "The carried energy compares the refill's whole energy. Health's start-of-play clears (samus-health PlayStarts) remain outside the comparison.",
 ]
 
 [[case.borrowed]]
