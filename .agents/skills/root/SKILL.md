@@ -28,6 +28,13 @@ barrier; every other role does one step.
    verdicts, and the queue so a fresh root can resume from the log alone. When another root takes over, point its [handoff](../handoff/SKILL.md)
    to that record and the first open action.
 
+Jim follows the work on GitHub. When a round changes stage, a check blocks it, or a PR lands,
+update its [work issue](../../../docs/cleanroom/PROCESS.md#work-items) with the current scope,
+owner, branch or PR, check result and next action. Link each blocked issue to the prerequisite.
+For a combined landing, keep the live proof on one issue and link the others to it. Put the
+landed revision and CI run there when they exist. Send a chat update when Jim asks or when the
+work needs his decision.
+
 ## Briefs
 
 A brief is the whole of what a fresh session knows. Write it like this:
