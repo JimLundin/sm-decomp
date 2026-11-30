@@ -10,7 +10,7 @@ pub enum OwnedState {
     LandingSite(Box<crate::production::played::landing_site::Run>),
     Zebes(Box<crate::production::played::zebes::State>),
     Connected(Box<crate::production::connected::State>),
-    Flashback(Box<types::flashback::EncounterState>),
+    Flashback(Box<screens_flashback::EncounterState>),
     Discovery(Box<types::discovery::DiscoveryState>),
     HealthTail(Box<crate::production::health_tail::State>),
     Movement(samus_movement::Samus),
