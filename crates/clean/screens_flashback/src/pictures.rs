@@ -1,11 +1,11 @@
-use types::flashback::{
-    BreathStep, BurstPlace, BurstStep, DrawRank, EncounterState, RingPath, RingStep,
-};
 use types::{Pair, Parts, Px};
 
 use crate::brain::BRAIN_ORIGIN;
 use crate::bursts::BurstSize;
 use crate::palette::{BOSS_PALETTE, ImagePalette};
+use crate::state::{
+    BreathStep, BurstPlace, BurstStep, DrawRank, EncounterState, RingPath, RingStep,
+};
 
 const BURST_PALETTE: ImagePalette = ImagePalette(5);
 

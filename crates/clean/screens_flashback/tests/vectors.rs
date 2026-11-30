@@ -5,16 +5,14 @@ use std::collections::BTreeMap;
 
 use enum_map::Enum;
 use screens_flashback::{
-    Art, BurstSize, ContactLine, Drawing, Effects, FlashContents, FlashRow, HitThreshold,
-    IntroRequest, ReturnDissolve, RingKnockback, RoomPlay, Rules, ShakeHold, ShakeTravel,
-    ShotCandidate, ShotId, ShotKind, admit_start, beat, pictures,
+    Animation, Art, Brain, BrainPhase, BreathStep, Burst, BurstPlace, BurstSize, BurstStep,
+    ContactLine, DrawRank, Drawing, Effects, EncounterState, FlashBeats, FlashContents, FlashRow,
+    HitThreshold, HoldBeats, IntroRequest, PairSchedule, PendingStart, PriorHits, ReturnDissolve,
+    Ring, RingKnockback, RingPair, RingPath, RingStep, RoomBackgroundY, RoomPlay, Rules,
+    ShakeBeats, ShakeHold, ShakeTravel, ShotCandidate, ShotId, ShotKind, admit_start, beat,
+    pictures,
 };
 use serde::Deserialize;
-use types::flashback::{
-    Animation, Brain, BrainPhase, BreathStep, Burst, BurstPlace, BurstStep, DrawRank,
-    EncounterState, FlashBeats, HoldBeats, PairSchedule, PendingStart, PriorHits, Ring, RingPair,
-    RingPath, RingStep, RoomBackgroundY, ShakeBeats,
-};
 use types::{Colour, Pair, Parity, RowColours, Side};
 
 #[derive(Deserialize)]
