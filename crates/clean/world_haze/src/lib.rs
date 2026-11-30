@@ -1,9 +1,9 @@
 #![cfg(not(doctest))]
 
+mod haze;
+
+pub use haze::{HAZE_BAND_COUNT, HazeBands, HazeColour, HazeFade, HazeLevel, HazePeak, HazeState};
 use types::Colour;
-pub use types::haze::{
-    HAZE_BAND_COUNT, HazeBands, HazeColour, HazeFade, HazeLevel, HazePeak, HazeState,
-};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HazeChange {
