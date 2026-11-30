@@ -107,9 +107,10 @@ of 2 is `SLOW_DARKENS`.
   at end, each row's values as the fade table gives them
 - switch: parameter
 - A fade begins → its count at its row's restart `n` and the light its caller supplies
-  [screens-title R-press, screens-file-select R-load-unblanks, screens-arrival R-bar-up, screens-intro
-  R-darken-begins, screens-intro R-page1-begins, screens-zebes C-setup, screens-explosion
-  R-setup, screens-explosion R-fade-start, screens-title A-leave-pace-3-press,
+  [screens-title R-press, screens-file-select R-load-unblanks, screens-arrival R-bar-up,
+  screens-intro R-darken-begins, screens-intro R-page1-begins, screens-zebes C-setup,
+  screens-explosion R-setup, screens-explosion R-fade-start,
+  screens-title A-leave-pace-3-press,
   screens-file-select A-pace-3-unblanks, screens-arrival C-bar-up-colours, screens-intro
   C-finish-adjusted-end, screens-flight C-label-end-adjusted].
 - A frame with the count `c` above the due count (0 under `AtZero`, 1 under `AtOne`) → the
