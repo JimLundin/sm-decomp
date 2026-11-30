@@ -15,7 +15,6 @@ pub mod hud;
 pub mod id;
 pub mod level;
 pub mod map;
-pub mod oracle_lock;
 pub mod palette;
 pub mod plm;
 pub mod pose;

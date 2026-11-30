@@ -6,6 +6,7 @@ pub mod codec;
 pub mod game;
 pub mod inputs;
 pub mod lean;
+pub mod lock;
 pub mod lsnes;
 pub mod room_seeds;
 
