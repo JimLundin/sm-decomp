@@ -1,6 +1,6 @@
 # What the game remembers of a run: behaviour spec
 
-Mechanisms: none
+Mechanisms: types::supplies, types::whole_energy
 
 What the game keeps of a run besides where Samus is: what she has (the items and beams that are
 hers and those switched on, her tanks' capacities), what has happened in the world (the events,
@@ -38,10 +38,12 @@ P2 builds the saved file from progress, and the file tells them apart.
 
 **Not in this spec** (§8 names who supplies each): saving and loading the file and its layout;
 the explored map cells; the equipment screen's switches; the HUD's icons; the message boxes; the
-music; energy and ammunition spent or refilled other than by taking a tank; play time; the
-options.
+music; changes to her current energy; ammunition spent or refilled other than by taking a tank;
+play time; the options.
 
-**Notation.** Counts and capacities are whole numbers, 16 bits, and wrap at 65536. An area is one
+**Notation.** Tank amounts and ammunition counts and capacities are unsigned 16-bit counts.
+Ammunition and the count of items placed wrap at 65536. Energy capacity, reserve capacity and
+reserve energy are `WholeEnergy` counts from 0 through 32767. An area is one
 of `Brinstar`, `Ceres`, `Crateria`, `Maridia`, `Norfair`, `Tourian`, `WreckedShip` (listed
 alphabetically; the order means nothing). "The frame's area" is the area of the room she is in.
 
@@ -57,8 +59,9 @@ alphabetically; the order means nothing). "The frame's area" is the area of the 
 | items switched on | `Item`s | what she can do: jump higher, roll, spin through enemies | samus-movement; how she looks; her weapons; her damage; output |
 | her beams | the `Beam`s that are hers | the equipment screen; the ending | `ItemPercentage`; output |
 | beams switched on | `Beam`s | the beam she shoots | `TakingBeams`; her weapons; output |
-| capacities | energy, reserve, missiles, super missiles, power bombs: counts | the HUD's tanks and ammunition maxima | `Tanks`; `RoomStates`; `ItemPercentage`; energy, reserves and weapons; the HUD; output |
-| what she holds | energy, reserve energy, missiles, super missiles, power bombs: counts | the HUD's numbers | `Tanks` (which adds to them); energy, reserves and weapons, which spend and refill them; the HUD; output |
+| energy capacity | `WholeEnergy` | the HUD's tanks | `Tanks`; `ItemPercentage`; Health; the HUD; output |
+| reserve energy and capacity | two `WholeEnergy` counts in `Reserve` | the reserve tanks and how much they hold | `Tanks`; `ItemPercentage` (capacity); the reserves; the HUD; output |
+| ammunition | one `Stock` (count and capacity) per `Ammo` | the HUD's ammunition maxima and numbers | `Tanks`; `RoomStates` and `ItemPercentage` (capacity); weapons; the HUD; output |
 | reserve mode | `NoTank` (no reserve tank yet), `Automatic`, `Manual` | the HUD's AUTO sign; whether the reserves refill her on their own | `Tanks`; the reserves; the HUD; output |
 
 **Items**, listed alphabetically: `Bombs`, `GrappleBeam`, `GravitySuit`, `HiJumpBoots`,
@@ -75,13 +78,12 @@ other capacity and count at 0, the reserve mode `NoTank`, no items or beams, her
 and no locations emptied, doors open, maps or stations, no events or bosses defeated, and no
 items placed (C-new-file).
 
-**Current energy ownership.** This domain's inventory energy supports its pickup rules.
-[Health](samus-health.md) defines the live current energy, including fractional loss.
-Integrated pickups require a fresh whole-energy projection into the pickup model and
-an explicit exchange of its result back to that owner. The fractional and pending-loss
-effects of that exchange remain a health gap. The existing Inventory API does not yet
-provide the exchange; these contracts do not establish a second writable live energy.
-This clarification does not change the pickup rules below.
+**Supplies.** The inventory holds the shared `Supplies`: energy capacity, reserve energy,
+capacity and mode, and the three ammunition stocks. A tank's `Supply` is `Energy`, `Reserve`,
+or `Ammo(Missiles | SuperMissiles | PowerBombs)`. Room and percentage questions read capacity
+by the same keys. [Health](samus-health.md) holds current energy. When she takes an energy
+tank, Progress reports the capacity to Health (§4). Applying that fill at a pickup cut,
+including fractional and pending-loss effects, requires Health's pickup proof.
 
 ### 1.2 What has happened, and what the places remember
 
@@ -140,7 +142,7 @@ as placed each time its room loads (§8).
 | an event happens | the `Event` | blocks, enemies, bosses, room effects |
 | a zebetite is destroyed | | the zebetites |
 | a boss is defeated | its `BossKind` | the bosses |
-| she takes an item | an `Item`, a `Beam` or a tank and its amount; the location id, if it has one | the items |
+| she takes an item | an `Item`, a `Beam` or a tank's `Supply` and amount; the location id, if it has one | the items |
 | a door is opened | the door id, if it has one | the doors |
 | a map station downloads | | the map stations |
 | she enters the room that gives the map of its area | | the room's loading |
@@ -323,20 +325,23 @@ percentage (`ItemPercentage`).
 - params: the tank's amount, carried by the report (100 for energy and reserve tanks, 5 for the
   others, in the game's items).
 - switch: none.
-- She takes an energy tank → the energy capacity grows by its amount and her energy becomes
-  the new capacity, `capacity + amount` [C-energy-tank]
-- She takes a reserve tank → the reserve capacity grows by its amount; the energy in them
-  doesn't [C-reserve-first, C-reserve-manual]
+- She takes an energy tank → the energy capacity becomes `min(capacity + amount, 32767)`,
+  and Progress asks Health to fill to that capacity with `Asked::FillEnergy(WholeEnergy)`
+  [C-energy-tank, C-energy-tank-bound, C-energy-tank-at-bound].
+- She takes a reserve tank → its capacity becomes `min(capacity + amount, 32767)`; the energy in
+  it stays as it was [C-reserve-first, C-reserve-manual, C-reserve-tank-bound].
+- Any frame without an energy tank → `Asked::Nothing` [C-reserve-first, C-missile-not-full,
+  C-event].
 - She takes a reserve tank, the reserve mode `NoTank` → it becomes `Automatic` [C-reserve-first]
 - She takes a missile, super missile or power bomb tank → its capacity and her count of it
-  both grow by its amount, `count + amount` [C-missile-tank-stocked, C-missile-not-full,
-  C-super-tank, C-power-bomb-tank]
+  both grow by its amount, wrapping independently at 65536 [C-missile-tank-stocked,
+  C-missile-not-full, C-super-tank, C-power-bomb-tank, C-missile-tank-wrap, C-super-tank-wrap]
 - So a reserve tank taken after she set them to `Manual` leaves them manual
   (C-reserve-manual).
 - So after firing some, a missile tank leaves her short of the new capacity
   (C-missile-not-full: 3 of 20 becomes 7 of 24, by a tank of 4).
 - checked: oracle (the harness cases s01:37, item-energy-tank:240 and
-  item-reserve-tank:1212); constructed.
+  item-reserve-tank:1212); constructed (including out-of-game capacity and wrap bounds).
 
 ---
 
@@ -380,7 +385,8 @@ percentage (`ItemPercentage`).
 - kind: mechanic.
 - summary: the ending shows how much of the game's equipment she found, as a percentage.
 - params: the divisors, a table of the game's data: energy 100, reserve 100, missiles 5,
-  super missiles 5, power bombs 5; its cells are whole numbers from 1.
+  super missiles 5, power bombs 5. Each row is keyed by its `Supply`; each divisor is a
+  whole number from 1.
 - switch: **Parameter**, the divisors (params).
 - Asked → the sum over the divisors of each capacity ÷ its divisor, rounded down, plus the
   count of her items and beams, `Σ capacity ÷ divisor + items + beams` [C-percent-start,
@@ -403,7 +409,10 @@ percentage (`ItemPercentage`).
   `OnArrival`, `MapOnArrival`; C-arrival-then-leaving, C-leaving-then-arrival). Every other pair
   changes different quantities, adds to one count, or sets what is already set
   (R-planet-awake: one event reported twice in a frame).
-- The game never puts either pair in one frame, so in it no order within a frame is seen. Each
+- The fill request returned with those reports names the capacity after the last energy tank
+  in the frame. Other reports leave the request as it was. Progress returns one request,
+  after recording every report [C-energy-tanks-in-order, C-energy-tank-bound].
+- The game never puts either order-sensitive pair or two pickups in a single frame. Each
   item, beam or tank she takes holds the game in its message box for seconds before anything
   else can be taken. A door that takes her into another area reports her leaving while the screen
   is dark, some 30 to 40 frames before the new room is ready and gives its map on arrival,
@@ -443,7 +452,7 @@ percentage (`ItemPercentage`).
 - [src/inventory.rs](../../crates/clean/run_progress/src/inventory.rs)
   - `TakingBeams` (`Inventory::beams`, `Inventory::take`)
   - `TakingItems` (`Inventory::items`, `Inventory::take`)
-  - `Tanks` (`Inventory::take_tank`)
+  - `Tanks` (`Inventory::supplies`, `Inventory::take_tank`)
 - [src/percentage.rs](../../crates/clean/run_progress/src/percentage.rs)
   - `ItemPercentage` (`Inventory::item_percentage`, module)
 - [src/places.rs](../../crates/clean/run_progress/src/places.rs)
@@ -472,6 +481,7 @@ percentage (`ItemPercentage`).
   - `MapsByArea` (`Report::MapStation`)
   - `StationsSavedAt` (`Report::Saved`)
   - `TakingBeams` (`Progress::apply`, `Report::Taken`)
+  - `Tanks` (`Progress::apply`, `Asked`)
   - `TakingItems` (`Report::Taken`)
   - `Tanks` (`Report::Taken`)
   - `ZebetitesCounted` (`Report::ZebetiteDestroyed`)

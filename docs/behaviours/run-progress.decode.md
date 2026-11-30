@@ -72,6 +72,15 @@ table of the record before. The bank logs were then read to name the cases and p
   whose order shows, no row leaves an area, no row asks the percentage, and the stand-in hears
   event-zebes-awake 152's event once. That is why the vectors carry those rules.
 
+**Tank boundary.** The pickup at `$84:8968 through $84:8972` writes the new capacity and the same
+whole energy. The pickup itself leaves fraction and pending loss alone. Compare the model's
+request to the whole-energy write, and leave order relative to Health's other writers to
+the integrated pickup cut. The reserve pickup at `$84:8986 through $84:8995` writes capacity and
+initializes mode, leaving reserve energy alone. Both original capacity additions use 16-bit
+arithmetic. The admitted `WholeEnergy` capacity saturates at 32767 for adjusted tank amounts
+outside the game's domain. Ammunition stocks keep the original independent 16-bit additions
+(`$84:89A9`, `$84:89D2`, `$84:89FB`).
+
 **Row ids.** As in the camera's notes, the chain rows go by opaque ids, because a chain row's name
 carries a room header's address; s01 and e01 are rows whose names match the lexicon:
 
@@ -101,7 +110,8 @@ save, `$81:8019`) and `$7E:D820..DE1B` (the rest of the save data, `$81:8000` an
 | items switched on / hers | `09A2` / `09A4` (equipped / collected items) | bits: 1 `VariaSuit`, 2 `SpringBall`, 4 `MorphBall`, 8 `ScrewAttack`, 20h `GravitySuit`, 100h `HiJumpBoots`, 200h `SpaceJump`, 1000h `Bombs`, 2000h `SpeedBooster`, 4000h `GrappleBeam`, 8000h `XRayScope`; other bits never set |
 | beams switched on / hers | `09A6` / `09A8` | bits: 1 `Wave`, 2 `Ice`, 4 `Spazer`, 8 `Plasma`, 1000h `Charge` |
 | capacities | `09C4` energy, `09D4` reserve, `09C8` missiles, `09CC` super missiles, `09D0` power bombs | as is |
-| what she holds | `09C2` energy, `09D6` reserve energy, `09C6` missiles, `09CA` super missiles, `09CE` power bombs | as is |
+| what she holds | `09D6` reserve energy, `09C6` missiles, `09CA` super missiles, `09CE` power bombs | as is |
+| fill request | `09C2` whole energy on the energy-tank cut | compare as the requested capacity, never load as inventory state |
 | reserve mode | `09C0` | 0 `NoTank`, 1 `Automatic`, 2 `Manual` |
 | events | `$7E:D820..D827`, bit n of byte n >> 3 | the event numbers of `$80:81FA`'s list: 0 `PlanetAwake`, 2 `MotherBrainTankBroken`, 6 `PhantoonStatueGrey`, 7 `RidleyStatueGrey`, 8 `DraygonStatueGrey`, 9 `KraidStatueGrey`, Ah `TourianOpen`, Bh `GlassTunnelBroken`, Ch `AcidReceded`, Dh `ShaktoolPath`, Eh `TimeBombSet`, Fh `AnimalsFreed`, 10h-13h `MetroidRoom1Empty`..`MetroidRoom4Empty`, 14h `TourianRoomsUnset`, 15h `LavaQuakeOutrun`; 3-5 the zebetites (below); 1 and 16h-3Fh no meaning |
 | zebetites destroyed | events 3, 4, 5 | the count in binary, event 3 its lowest bit (`$A6:FBA5`, `$A6:FCAA`) |
@@ -335,10 +345,11 @@ of the same frame, so it is verified on its own with the reports as inputs.
   transition runs `$82:DF99`, so `LeftArea` is heard only on a door whose header has bit 40h
   (`$83:0002,x`, x the door pointer `078D` at N-1). On the cached rows no frame runs `$8F:C90A`
   and no `$82:DF99` hit is on such a door: `MapOnArrival` is checked by the vectors only.
-- **Compared at N:** every quantity of §State, masked only where another domain changed it. What
-  she holds (energy, ammunition) is masked by name (the energy and weapons domains) on the frames
-  it changed with no tank report (549 of 18,299); on every other frame it is compared, so a report
-  that wrongly touches it is caught. The items and beams switched on are compared only up to the
+- **Compared at N:** every Progress-owned quantity of §State, masked only where another domain
+  changed it. Compare the fill request separately on an energy-tank cut: the request equals the
+  new capacity and the whole energy the tank writes. Without an energy tank, expect no request.
+  Decode no current energy into inventory. Ammunition is masked by name where weapons spend it
+  outside this domain. The items and beams switched on are compared only up to the
   other writers: from the frame `$91:E5F0` runs (the hyper beam), `09A6` is Mother Brain's
   domain's to set, and the equipment screen's switches (F1) are masked by name on the frames its
   menu is open and the item, beam or reserve mode switched (none on the 32 rows).

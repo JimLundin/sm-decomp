@@ -63,6 +63,9 @@ See [appearance gaps](behaviours/samus-appearance.gaps.md),
 
 The following limits belong to retained clean models or content readers:
 
+- **Energy and reserve capacity bounds.** Both saturate at the whole-energy limit of 32767.
+  The original adds to 16-bit capacity words. Normal game pickups fit in the typed domain.
+  See [Tanks](behaviours/run-progress.md#tanks).
 - **Scroll areas past the room's table.** The camera reads the supplied run of screens below
   the room, then treats absent screens as closed. The original can read neighbouring RAM
   beyond that run. Admission must supply any retained scroll memory needed by a case;
