@@ -50,7 +50,6 @@ pub enum Scope {
     Intro,
     IntroRooms,
     Playback,
-    SaveFiles,
     Departure,
     LandingSite,
     Zebes,
@@ -72,7 +71,6 @@ pub enum ProductionSeed {
     Intro(Box<played::intro::State>),
     IntroRooms(Box<intro_rooms::Scoped>),
     Playback(playback::ScenePhase),
-    SaveFiles(Box<save_files::State>),
     Departure(Box<departure::Run>),
     LandingSite(Box<landing_site::Run>),
     Zebes(Box<zebes::State>),
@@ -93,7 +91,6 @@ pub enum AdvanceInput<'a> {
     IntroRooms(intro_rooms::Opportunity),
     Flashback(flashback::Cut<'a>),
     Playback(playback::Cut),
-    SaveFiles(save_files::Input<'a>),
     IntroMissiles(intro_missile_scope::Input<'a>),
     Discovery(discovery::Frame),
     Departure(departure::Input),
@@ -127,7 +124,6 @@ pub enum ProductionOutputs {
     IntroRooms(Option<Box<intro_rooms::FirstTurn>>),
     Flashback(flashback::Publication),
     Playback(playback::CutReport),
-    SaveFiles(Box<save_files::Output>),
     IntroMissiles(Box<intro_missile_scope::Output>),
     Discovery(discovery::Publication),
     LandingSite,
@@ -250,11 +246,6 @@ impl Production {
                 OwnedState::Playback(phase)
             }
             (
-                ProductionSeed::SaveFiles(state),
-                ProductionContent::SaveFiles(_),
-                ProductionRules::SaveFiles,
-            ) => OwnedState::SaveFiles(state),
-            (
                 ProductionSeed::IntroMissiles(state),
                 ProductionContent::IntroMissiles(_),
                 ProductionRules::IntroMissiles(_),
@@ -320,7 +311,9 @@ impl Production {
             (OwnedState::Blackout(state), ProductionContent::Blackout(content)) => Some(
                 save_files::image(&content.format, &state.owners.files.cartridge),
             ),
-            (OwnedState::SaveFiles(state), ProductionContent::SaveFiles(format)) => {
+            (OwnedState::Systems { world, .. }, ProductionContent::Systems(content)) => {
+                let state = world.cartridge.as_ref()?;
+                let format = content.save_files.as_ref()?;
                 Some(save_files::image(format, &state.cartridge))
             }
             _ => None,
@@ -339,7 +332,6 @@ impl Production {
             OwnedState::Blackout(_) => Scope::Blackout,
             OwnedState::Intro(_) => Scope::Intro,
             OwnedState::Playback(_) => Scope::Playback,
-            OwnedState::SaveFiles(_) => Scope::SaveFiles,
             OwnedState::Departure(_) => Scope::Departure,
             OwnedState::LandingSite(_) => Scope::LandingSite,
             OwnedState::Zebes(_) => Scope::Zebes,
@@ -405,14 +397,6 @@ impl Production {
                 AdvanceInput::Playback(cut),
             ) => ProductionOutputs::Playback(playback::advance(phase, content, cut)),
             (
-                OwnedState::SaveFiles(state),
-                ProductionContent::SaveFiles(format),
-                ProductionRules::SaveFiles,
-                AdvanceInput::SaveFiles(input),
-            ) => ProductionOutputs::SaveFiles(Box::new(state.advance(format, input).map_err(
-                |refusal| ProductionFault::Unsupported(Unsupported::SaveFiles(refusal)),
-            )?)),
-            (
                 OwnedState::MovementTouchdown(state),
                 ProductionContent::MovementTouchdown(content, audio),
                 ProductionRules::MovementTouchdown(rules),
@@ -453,7 +437,6 @@ impl Production {
             | OwnedState::IntroRooms(_)
             | OwnedState::Flashback(_)
             | OwnedState::Playback(_)
-            | OwnedState::SaveFiles(_)
             | OwnedState::Discovery(_)
             | OwnedState::Escape(_)
             | OwnedState::Blackout(_)
@@ -469,7 +452,6 @@ impl Production {
     pub fn save(&self) -> Result<SavedProduction, SaveFault> {
         let (state, selection) = match &self.state {
             OwnedState::Playback(phase) => (canonical::to_bytes(phase), None),
-            OwnedState::SaveFiles(state) => (canonical::to_bytes(state), None),
             OwnedState::Escape(state) => (canonical::to_bytes(state), None),
             OwnedState::Blackout(state) => (canonical::to_bytes(state), None),
             OwnedState::Departure(state) => (canonical::to_bytes(state), None),
@@ -514,7 +496,6 @@ impl Production {
             ProductionContent::IntroRooms(_) => ProductionSeed::IntroRooms(decode(saved)?),
             ProductionContent::Flashback(_) => ProductionSeed::Flashback(decode(saved)?),
             ProductionContent::Playback(_) => ProductionSeed::Playback(decode(saved)?),
-            ProductionContent::SaveFiles(_) => ProductionSeed::SaveFiles(decode(saved)?),
             ProductionContent::IntroMissiles(_) => ProductionSeed::IntroMissiles(decode(saved)?),
             ProductionContent::Discovery(_) => ProductionSeed::Discovery(decode(saved)?),
             ProductionContent::Departure(_) => ProductionSeed::Departure(decode(saved)?),

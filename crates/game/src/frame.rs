@@ -3,7 +3,7 @@ use enum_map::{Enum, EnumMap};
 
 use super::{
     AdmissionFault, AppearanceContent, ProductionFault, Unsupported, animation, camera_semantic,
-    connected, movement,
+    connected, movement, save_files,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
@@ -12,6 +12,7 @@ pub enum System {
     Hud,
     Appearance,
     Camera,
+    Cartridge,
 }
 
 pub type Selection = EnumMap<System, bool>;
@@ -19,6 +20,7 @@ pub type Selection = EnumMap<System, bool>;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Content {
     pub movement: Option<Box<super::MovementContent>>,
+    pub save_files: Option<Box<crate::exact::save_files::Format>>,
     pub appearance: Option<Box<AppearanceContent>>,
 }
 
@@ -45,6 +47,7 @@ pub struct Borrowed<'a> {
     pub connected: Option<connected::FrameInput<'a>>,
     pub appearance: Option<&'a samus_appearance::Frame>,
     pub camera: Option<&'a world_camera::Frame<'a>>,
+    pub save_files: Option<save_files::Input<'a>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -72,10 +75,11 @@ impl<'a> From<MovementFrame<'a>> for super::AdvanceInput<'a> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Bus {
     pub movement: Option<samus_movement::Outcome>,
+    pub save_files: Option<Box<save_files::Output>>,
     pub appearance: Option<samus_appearance::FrameOutputs>,
 }
 
-const ORDER: &[System] = &[
+const ROOM_ORDER: &[System] = &[
     System::Movement,
     System::Hud,
     System::Appearance,
@@ -90,12 +94,16 @@ pub(super) fn validate(
     if !selection.iter().any(|(_, &selected)| selected) {
         return Err(AdmissionFault::EmptySelection);
     }
-    for system in ORDER.iter().copied().filter(|system| selection[*system]) {
+    for (system, &selected) in &selection {
+        if !selected {
+            continue;
+        }
         let (has_state, has_content) = match system {
             System::Movement => (world.movement.is_some(), content.movement.is_some()),
             System::Hud => (world.hud.is_some(), true),
             System::Appearance => (world.appearance.is_some(), content.appearance.is_some()),
             System::Camera => (world.camera.is_some(), true),
+            System::Cartridge => (world.cartridge.is_some(), content.save_files.is_some()),
         };
         if !has_state {
             return Err(AdmissionFault::MissingSystemState(system));
@@ -131,19 +139,35 @@ pub(super) fn advance(
     rules: &Rules,
     input: FrameInput<'_>,
 ) -> Result<Bus, ProductionFault> {
-    if selection[System::Movement] && world.playing.is_some() {
+    let mut bus = if selection[System::Movement] && world.playing.is_some() {
         let frame = input
             .borrowed
             .connected
             .ok_or(ProductionFault::Unsupported(
                 Unsupported::MissingSystemInput(System::Movement),
             ))?;
-        return connected::frame(world, selection, content, rules, frame)
-            .map_err(ProductionFault::Connected);
-    }
-    let mut bus = Bus::default();
-    for system in ORDER.iter().copied().filter(|system| selection[*system]) {
-        step(system, world, content, rules, input.borrowed, &mut bus)?;
+        connected::frame(world, selection, content, rules, frame)
+            .map_err(ProductionFault::Connected)?
+    } else {
+        let mut bus = Bus::default();
+        for system in ROOM_ORDER
+            .iter()
+            .copied()
+            .filter(|system| selection[*system])
+        {
+            step(system, world, content, rules, input.borrowed, &mut bus)?;
+        }
+        bus
+    };
+    if selection[System::Cartridge] {
+        step(
+            System::Cartridge,
+            world,
+            content,
+            rules,
+            input.borrowed,
+            &mut bus,
+        )?;
     }
     Ok(bus)
 }
@@ -195,6 +219,17 @@ fn step(
             };
             let frame = borrowed.camera.ok_or(missing)?;
             camera_semantic::step(state, &rules.camera, frame);
+        }
+        System::Cartridge => {
+            let (Some(state), Some(format)) =
+                (world.cartridge.as_mut(), content.save_files.as_deref())
+            else {
+                return Err(ProductionFault::WrongScope);
+            };
+            let input = borrowed.save_files.ok_or(missing)?;
+            bus.save_files = Some(Box::new(state.advance(format, input).map_err(|fault| {
+                ProductionFault::Unsupported(Unsupported::SaveFiles(fault))
+            })?));
         }
     }
     Ok(())

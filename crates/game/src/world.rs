@@ -6,6 +6,7 @@ pub struct World {
     pub playing: Option<samus_appearance::Figure>,
     pub hud: Option<interface_hud::HudState>,
     pub early_map_position: Option<[u32; 2]>,
+    pub cartridge: Option<Box<crate::production::save_files::State>>,
     pub appearance: Option<samus_appearance::AppearanceState>,
     pub camera: Option<world_camera::Camera>,
 }
