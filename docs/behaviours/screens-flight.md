@@ -36,7 +36,8 @@ place and speed), how it turns (the plane's angle
   whether it wraps),
   the label program and the vortex program. The label program shows a letter at its place on
   the label layer or pauses. The caller chooses the language's label from the game's options.
-  The vortex program shows one of the vortex's two pictures at a time.
+  The vortex program selects one of two picture slots. A look pack can replace the art
+  in those slots. The slot order, holds and loop stay fixed by the scene's program.
 - **The sprites' looks** (content): each kind's look, including the vortex's two pictures:
   a list of pieces in order, each with its offset from the sprite's place, and its picture,
   flips, size and colour row, which this spec carries to the sprite drawing and does not read.
@@ -266,8 +267,9 @@ of them in any value this spec allows, read them back, carry them and restore th
   drawing range or the screen is blanked.
 - params: none (the vortex program is scene content).
 - switch: Fixed.
-- The reference program shows the first picture for one frame, shows the second for one frame
-  and goes back to the first. It uses the shared
+- Admitted vortex programs show the First slot, show the Second slot, then go back to the
+  First show. Each slot occurs once in the program and has a positive hold. The reference
+  holds are one frame each. The program uses the shared
   [program rules](world-blocks.md#thescriptsrun).
 - The turn places the vortex (`ViewTurnsAway`) → start its program and show its first picture
   on that frame [R-turn, C-turn-vortex]
