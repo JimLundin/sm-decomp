@@ -118,7 +118,7 @@ the two (§9.2). On a frame she doesn't move, her pose after is her pose.
 | her clips | content, by pose (§1.4) | every entry of §2 to §5, `FootContact` |
 | the run's paces | content (§1.4) | `RunPace`, `BoostStages` |
 | energy | a count | `Breathing`; `HurtColours`, at her normal drawing, as the frame leaves Health (§12) |
-| items switched on | `SpeedBooster`, `SpaceJump`, `ScrewAttack`: progress's own output | `RunPace`, `BoostStages`, `WallJumpBranch`, `SpinStarts`, `OrdinaryDryColours` |
+| items switched on | `Set<Item>` from run-progress. `SpeedBooster` and `ScrewAttack` are read directly where the rule names them. [HerDress](samus-dress.md#herdress) gives the spin for the spin sounds | `RunPace`, `BoostStages`, `WallJumpBranch`, `SpinStarts`, `OrdinaryDryColours`, `HurtColours` |
 | submerged | `bool`: she is under a liquid's surface, the liquid slows her, and she lacks the gravity suit (the liquids) | `WallJumpBranch`, `SpinStarts` |
 | the step slowdown | frames, 0 to 3: added to the hold of each step her clip moves on to: 3 in water, whatever her suit; 2 in acid, whatever her suit; 2 in lava without the gravity suit, 0 with it; 0 out of a liquid (the liquids) | `ClipPlays`, `ClipControls`, `Breathing`, `WallJumpBranch`, `HandOverSlowdown`, `RunPace`, `BoostStages` |
 | the start slowdown | frames, 0 to 3: added to the hold of the step the clip of the pose she takes starts on: 3 with the feet of that pose under water, 2 under lava or acid; 0 with the gravity suit, out of a liquid, or where the liquid doesn't slow her (the liquids) | `StartingClip`, `HandOverSlowdown`, `RecoilRestart`, `ElevatorReachStance` |
@@ -319,17 +319,18 @@ play on from this State. The vector file's `[initialization]` table holds it.
 
 ### WallJumpBranch
 - kind: mechanic.
-- summary: a wall jump spins as the screw attack with it, else as the space jump with it, else
-  plainly, and plainly when submerged; each asks for its own spin's sound.
+- summary: a submerged wall jump spins plainly. Otherwise the wall jump spins as `HerDress`
+  gives. Each branch asks for its spin's sound.
 - params: none.
 - switch: none.
 - The clip moving on to `branch x y z`, submerged → step `x`, asking for `PlainSpin`
   [C-branch-submerged]
-- Not submerged, with the screw attack → step `z`, asking for `ScrewAttack` [C-branch-screw,
-  C-branch-screw-and-space]
-- Not submerged, with the space jump and not the screw attack → step `y`, asking for
-  `SpaceJump` [C-branch-space]
-- Not submerged, with neither → step `x`, asking for `PlainSpin` [C-branch-spin]
+- The clip moving on to `branch x y z`, not submerged, `HerDress` gives `Spin::ScrewAttack` →
+  step `z`, asking for `ScrewAttack` [C-branch-screw, C-branch-screw-and-space]
+- The same branch, not submerged, `HerDress` gives `Spin::SpaceJump` → step `y`,
+  asking for `SpaceJump` [C-branch-space]
+- The same branch, not submerged, `HerDress` gives `Spin::Plain` → step `x`, asking for `PlainSpin`
+  [C-branch-spin]
 - The step it goes to → its hold plus the step slowdown is the time left [C-branch-spin,
   C-branch-space]
 - checked: oracle (13 wall jumps on record: 9 plain, 4 with the screw attack); constructed
@@ -691,23 +692,18 @@ colour and liquid effects remain part 2.
 
 A qualifying selection means her pose after differs from her pose (§1.2, the sprite included),
 its action is `Spinning`, and she is not submerged. "Already spinning" means her pose's action
-is `Spinning` or `WallJumping`. A qualifying selection is decided in this order, the first that
-applies deciding; the space jump comes before "already spinning", so it alone is asked for on
-a spin that goes on:
+is `Spinning` or `WallJumping`. Each qualifying selection reads the spin from
+[HerDress](samus-dress.md#herdress).
 
-1. With ScrewAttack → `ScrewAttack` unless already spinning, whatever the cinematic.
-2. Else with SpaceJump → `SpaceJump`, already spinning or not, whatever the cinematic.
-3. Else → `PlainSpin` unless already spinning or a cinematic is active.
-
-- Qualifying selection, with SpaceJump and without ScrewAttack → ask for `SpaceJump`
+- Qualifying selection, `Spin::SpaceJump` → ask for `SpaceJump`
   [C-start-space, C-start-space-continued, C-start-space-cinematic]
-- Qualifying selection, with ScrewAttack, not already spinning → ask for `ScrewAttack`
-  [C-start-screw, C-start-both, C-start-screw-cinematic]
-- Qualifying selection, with ScrewAttack, already spinning → no sound
+- Qualifying selection, `Spin::ScrewAttack` and a previous action outside spinning and wall
+  jumping → ask for `ScrewAttack` [C-start-screw, C-start-both, C-start-screw-cinematic]
+- Qualifying selection, `Spin::ScrewAttack` and already spinning → no sound
   [C-start-screw-continued]
-- Qualifying selection, with neither item, not already spinning, cinematic inactive →
-  ask for `PlainSpin` [C-start-plain, R-start]
-- Qualifying selection, with neither item, already spinning or cinematic active → no sound
+- Qualifying selection, `Spin::Plain`, a previous action outside spinning and wall jumping,
+  cinematic inactive → ask for `PlainSpin` [C-start-plain, R-start]
+- Qualifying selection, `Spin::Plain`, already spinning or cinematic active → no sound
   [C-start-continued, C-start-wall, C-start-cinematic, C-start-continued-cinematic]
 - Her pose after the same as her pose, no spinning selection, or submerged → no sound
   [C-start-same, C-start-other, C-start-submerged, C-start-submerged-both]
@@ -889,7 +885,7 @@ she is doesn't enter: the water and lava levels say whether a liquid is present.
 
 | Observation | Type and owner | Read by |
 | --- | --- | --- |
-| current suit selection | `Suit` (Power, Varia or Gravity), the actual equipment-dependent selection supplied for current use; supplied once, and the pulse reads the same (§12) | `OrdinaryDryColours`, `HurtColours` |
+| current suit selection | `types::dress::Suit` (Power, Varia or Gravity), the actual equipment-dependent selection supplied for current use; supplied once, and the pulse reads the same (§12) | `OrdinaryDryColours`, `HurtColours` |
 | room colour treatment | `RoomColours` (standard, red background or orange background), from room effects | `OrdinaryDryColours` |
 | water and lava levels | independently present or absent, from room effects and the current Environment; the lava level is the surface of lava or acid | `OrdinaryDryColours` |
 | grapple activity | dormant or busy, from Grapple; supplied once, and the pulse reads the same (§12) | `OrdinaryDryColours`, `HurtColours` |
@@ -1005,7 +1001,7 @@ last frame she was drawn on, not against the frame before. Health doesn't own it
 - The count 2, with no cinematic active → ask for `Hurt` [RH2, C-hurt-cinematic]
 - Then the count goes up by 1 [RH1, RH2, C-hurt-fall-mid-pulse]; reaching 40, the grapple dormant,
   spinning (her pose after a spin or a wall jump) → ask for her spin's sound again (`PlainSpin`,
-  `SpaceJump` or `ScrewAttack`, as `SpinStarts` chooses it); reaching 60 → the count is 0 [RH4,
+  `SpaceJump` or `ScrewAttack`, by the spin from `HerDress`); reaching 60 → the count is 0 [RH4,
   C-hurt-spin-again, RH5]
 - The count 0 → the palette opportunity changes nothing [C-hurt-idle, C-hurt-fall-only]
 - The pulse reads only its own facts (above): a palette opportunity with its other facts
