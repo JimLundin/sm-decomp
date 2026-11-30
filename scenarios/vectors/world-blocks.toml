@@ -4251,7 +4251,7 @@ jump_pressed = false
 after = { x = "0145.D0C0", y = "0180.FFFF", speed_x = "+0000.C000" }
 
 [[vector.probe]]
-# A spinning Samus moves against the ceiling. Its depth at local column 15 pushes her down.
+# A spinning Samus moves against the ceiling and is pushed down.
 at = [3, 67]
 before = { position = ["0040.7FFF", "044B.37FF"], speed_x = "-0001.6000", speed_y = "+0000.0000" }
 pose = { body = "Upright", action = "Spinning", facing = "Left", radius = [5, 12] }
