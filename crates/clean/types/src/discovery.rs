@@ -12,7 +12,6 @@ impl Coord {
         num::Wrapping(self.0.cast_unsigned())
     }
 
-    /// Round down to a whole pixel, interpreting the shared pixel word as signed.
     #[must_use]
     pub fn whole(self) -> i32 {
         i32::from(self.fixed().pixel().0.cast_signed())

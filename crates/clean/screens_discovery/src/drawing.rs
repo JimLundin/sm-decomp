@@ -6,14 +6,10 @@ use crate::{egg, pulse};
 
 const DRAWING_GROUPS: usize = 2;
 
-/// The result of picture publication for this cut, not a saved picture.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Publication<F> {
-    /// The cut did not finish; it produced no new picture.
     Unpublished,
-    /// A finished cut whose picture omits both drawing groups.
     Empty,
-    /// Foreground-ordered groups and the camera scroll for the cut.
     Visible {
         scroll: Pair<i32>,
         groups: [PictureGroup<F>; DRAWING_GROUPS],
@@ -23,7 +19,6 @@ pub enum Publication<F> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PictureGroup<F> {
     Encounter(Vec<Drawing>),
-    /// The provider's figures, unchanged.
     Room(F),
 }
 
