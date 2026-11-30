@@ -11,14 +11,17 @@ cues page three. Samus and the baby are still visible in the return dissolve.
 
 This F2 companion owns the placed egg and baby, their pictures and movement, the shell
 fragments and droplets, the hatch and cry requests, the relative sprite order, and the
-page-three cue. The engine has no owner for these actors in the second demo.
+page-three cue. It owns when the demo takes a room turn and supplies its figures, and when
+the encounter publishes a picture. These rules replace the scheduling decisions in game's
+played discovery adapter and its live intro caller.
 
 [The intro](screens-intro.md) sends `StartDiscovery` with the room setup and
 `FinishDiscovery` on the frame the return dissolve's remaining count reaches zero. Discovery
 returns `ReadyForPageThree` once. The intro prepares page three on its next finished frame.
-The demo supplies Samus's whole-pixel centre after her turn in the room. It owns her controls,
-movement, appearance and projectiles. E1 draws the screen pictures. The intro owns the
-dissolve, palette values, text and caret. Audio U1 handles playing the ordered sound offers.
+The demo supplies Samus's whole-pixel centre and camera scroll after her room turn.
+It owns her controls, movement, appearance and projectiles. E1 draws the screen pictures.
+The intro owns the dissolve, palette values, text and caret.
+Audio U1 handles playing the ordered sound offers.
 T1 says when the encounter advances a finished frame.
 
 A position is a signed pixel coordinate with fractions in 65,536ths of a pixel. X increases
@@ -40,7 +43,9 @@ egg and baby have no picture until their first finished frame.
 | Baby's pulse | `PulseAge`: finished frames since the start of the current drawing cycle, or no picture yet | `BabyPulses`; output |
 | Pieces in flight | Up to six shell fragments and four droplets. Each has a `Position`, a content identity, and the number of finished frames of flight already applied | `ShellScatters`, `SlimeFalls`; output |
 | Splashes | Each has the stopped droplet's `Position` and the number of finished frames since impact | `SlimeFalls`; output |
-| Relative sprite order | `DiscoveryOrder`: `SceneFirst`, `SamusFirst` or `Hidden` | Production schedules the room's turn from this at frame start and publishes the draw order at frame end |
+| Relative sprite order | `DiscoveryOrder`: `SceneFirst`, `SamusFirst` or `Hidden` | Discovery uses the incoming order for the room turn and the resulting order for the picture |
+| Room work | Room turn and room figures, each requested at most once per cut | Demo and room picture producer |
+| Picture publication | No publication, empty picture, or figures with `DiscoveryOrder` | Intro and E1 |
 | Sound and cue | Ordered U1 offers, each with a sound identity and maximum waiting sounds. Optional `ReadyForPageThree` | Output to audio and the intro |
 
 ## Discovery content
@@ -184,21 +189,39 @@ the release has already happened.
   `ReadyForPageThree` on that cut. The baby and room retain their normal turns [R-page-cue, C-page-cue].
 - Spent before `FinishDiscovery` → keep showing the spent picture without sending the cue
   again. The baby continues its pulse and movement [R-return-start, R-before-hide, C-spent].
-- Spent on `FinishDiscovery` → remove the encounter's drawings and publish `Hidden`. This is
-  after the room's last turn. Following motion, its cries and the pulse do not advance on
+- Spent on a finished cut with `FinishDiscovery` → after the room turn, remove the drawings
+  and publish `Hidden`. Following motion, cries and the pulse do not advance on
   that cut [R-hide, C-hide].
 - Absent after removal → remain hidden with no encounter effects [R-after-hide, C-absent].
 - Ordinary unfinished cut → preserve the snapshot and produce no encounter events [R-return-start, C-lag].
 - checked: oracle; constructed.
 
-## Order that matters
+### DiscoveryRoomTurn
 
-At setup the room can be visible to its stepping owner while the placement waits for its
-first drawing. On finished frames, Samus takes the room turn based on the visibility entering
-that turn. Discovery reads her resulting centre. When the hatch cues page three, its one cue
-comes after that same room turn. On the frame the return dissolve reaches zero, the demo receives
-its final turn with its own input and pose rules. The encounter disappears before the draw
-and the next frame has no room turn.
+- kind: mechanic.
+- summary: one room turn precedes the encounter, and the room draws while it remains visible.
+- params: cut completion, intro request and discovery order.
+- switch: Fixed.
+- `StartDiscovery` places the actors before room work is decided. An unfinished cut can
+  place them and still leave both pictures unseen [R-placement, C-start].
+- An unfinished cut requests neither the room turn nor room figures and publishes no
+  picture. It holds encounter motion, sound and cue. A finish request takes effect only
+  on the finished cut carrying that request [R-return-start, C-lag, C-unfinished-finish].
+- A finished cut requests the room turn once when the order after placement is
+  `SceneFirst` or `SamusFirst`. The encounter uses the resulting Samus centre for
+  its movement and hatching. Any page-three cue follows the room turn
+  [R-page-cue, C-trigger, C-finished-start].
+- On the finished cut carrying `FinishDiscovery`, the visible room gets its final turn.
+  The demo owns the last control and pose decisions. Apply the finish after the room
+  turn and before encounter motion or picture selection [R-hide, C-hide].
+- On each finished cut, select the picture using the resulting `DiscoveryOrder`. When
+  visible, request room figures once and publish them with the encounter figures in the
+  selected order. When hidden, request no room figures and publish an empty picture for
+  these groups. The next hidden cut has no room turn either
+  [R-order-zero, R-hide, R-after-hide, C-follow-equal, C-hide, C-absent].
+- checked: oracle; constructed.
+
+## Order that matters
 
 In back-to-front terms, the airborne and splashing droplets are behind the shell fragments,
 which are behind the baby, which is behind the shell. Within a cohort, the first listed

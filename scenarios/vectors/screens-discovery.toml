@@ -14,6 +14,10 @@
 # may compare a selected subset of fields.
 # cue is true when ReadyForPageThree is sent. sound lists sound identities in offer order.
 # Sound offers in the sample have a queue allowance of six.
+# room_work lists the room requests in order (Turn, Figures). The test supplies inputs.centre
+# as the reply to Turn and supplies one invented RoomFigure as the reply to Figures.
+# picture is "Unpublished", or lists the published groups in foreground order. "Room"
+# stands for that RoomFigure and "Encounter" for the ordered encounter drawings.
 #
 # Content is invented. Each fragment is [x, y, drift, vertical displacements]. Each droplet
 # is [drift, vertical displacements], starting at the baby's whole-pixel place on release.
@@ -47,10 +51,10 @@ cry = "BabyCry"
 [[vector]]
 id = "C-start"
 source = "constructed"
-entries = ["EggHatches"]
+entries = ["EggHatches", "DiscoveryRoomTurn"]
 before = {}
 inputs = { start = true, finished = false }
-after = { phase = "closed", baby_phase = "inside", draw = "SceneFirst", egg = "none", baby = "none", x = 720, y = 1232, sound = [], cue = false }
+after = { room_work = [], picture = "Unpublished", phase = "closed", baby_phase = "inside", draw = "SceneFirst", egg = "none", baby = "none", x = 720, y = 1232, sound = [], cue = false }
 
 [[vector]]
 id = "C-boundary"
@@ -63,10 +67,10 @@ after = { phase = "closed", egg = "QuietShell" }
 [[vector]]
 id = "C-trigger"
 source = "constructed"
-entries = ["EggHatches"]
+entries = ["EggHatches", "DiscoveryRoomTurn"]
 before = { phase = "closed", baby_phase = "inside", draw = "SceneFirst" }
 inputs = { centre = [168, 147] }
-after = { phase = "hatching", hatch_age = 0, egg = "Shake", cue = false }
+after = { room_work = ["Turn", "Figures"], picture = ["Encounter", "Room"], phase = "hatching", hatch_age = 0, egg = "Shake", cue = false }
 
 [[vector]]
 id = "C-next-picture"
@@ -196,10 +200,10 @@ after = { baby_age = 0, baby = "Small" }
 [[vector]]
 id = "C-follow-equal"
 source = "constructed"
-entries = ["BabyFollows"]
+entries = ["BabyFollows", "DiscoveryRoomTurn"]
 before = { phase = "spent", baby_phase = "following", x = 723, y = 1123, vx = -1, vy = 0, draw = "SceneFirst" }
 inputs = { centre = [90, 148] }
-after = { x = 723, y = 1124, vx = 0, vy = 1, cry = 1, draw = "SamusFirst", sound = [] }
+after = { room_work = ["Turn", "Figures"], picture = ["Room", "Encounter"], x = 723, y = 1124, vx = 0, vy = 1, cry = 1, draw = "SamusFirst", sound = [] }
 
 [[vector]]
 id = "C-follow-cap"
@@ -240,33 +244,35 @@ after = { phase = "spent", egg = "EmptyShell", baby = "Tall", baby_age = 2, cue 
 [[vector]]
 id = "C-hide"
 source = "constructed"
-entries = ["PageThreeApproaches"]
+entries = ["PageThreeApproaches", "DiscoveryRoomTurn"]
 before = { phase = "spent", egg = "EmptyShell", baby_phase = "following", baby_age = 1, cry = 63, draw = "SceneFirst" }
 inputs = { finish = true }
-after = { phase = "absent", egg = "none", baby = "none", draw = "Hidden", cue = false, sound = [] }
+after = { room_work = ["Turn"], picture = [], phase = "absent", egg = "none", baby = "none", draw = "Hidden", cue = false, sound = [] }
 
 [[vector]]
 id = "C-absent"
 source = "constructed"
-entries = ["PageThreeApproaches"]
+entries = ["PageThreeApproaches", "DiscoveryRoomTurn"]
 before = {}
-after = { phase = "absent", draw = "Hidden", cue = false, sound = [] }
+after = { room_work = [], picture = [], phase = "absent", draw = "Hidden", cue = false, sound = [] }
 
 [[vector]]
 id = "C-lag"
 source = "constructed"
-entries = ["PageThreeApproaches"]
+entries = ["PageThreeApproaches", "DiscoveryRoomTurn"]
 before = { phase = "spent", egg = "EmptyShell", baby_phase = "following", baby_age = 1, cry = 63, draw = "SceneFirst" }
 inputs = { finished = false }
-after = { phase = "spent", egg = "EmptyShell", baby_age = 1, cry = 63, draw = "SceneFirst", cue = false, sound = [] }
+after = { room_work = [], picture = "Unpublished", phase = "spent", egg = "EmptyShell", baby_age = 1, cry = 63, draw = "SceneFirst", cue = false, sound = [] }
 
 [[vector]]
 id = "R-placement"
 source = "recorded"
-entries = ["EggHatches"]
+entries = ["EggHatches", "DiscoveryRoomTurn"]
 row = "any-intro-2219"
 cut = 1298
 [vector.after]
+room_work = []
+picture = "Unpublished"
 x = 896
 y = 1240
 baby_phase = "inside"
@@ -275,10 +281,12 @@ draw = "SceneFirst"
 [[vector]]
 id = "R-first-draw"
 source = "recorded"
-entries = ["EggHatches", "BabyPulses"]
+entries = ["EggHatches", "BabyPulses", "DiscoveryRoomTurn"]
 row = "any-intro-2219"
 cut = 1299
 [vector.after]
+room_work = ["Turn", "Figures"]
+picture = ["Encounter", "Room"]
 x = 896
 y = 1240
 baby_age = 0
@@ -580,10 +588,12 @@ sound = []
 [[vector]]
 id = "R-order-zero"
 source = "recorded"
-entries = ["BabyFollows"]
+entries = ["BabyFollows", "DiscoveryRoomTurn"]
 row = "any-intro-2219"
 cut = 2065
 [vector.after]
+room_work = ["Turn", "Figures"]
+picture = ["Room", "Encounter"]
 x = 1096
 vx = 0
 draw = "SamusFirst"
@@ -591,10 +601,12 @@ draw = "SamusFirst"
 [[vector]]
 id = "R-page-cue"
 source = "recorded"
-entries = ["PageThreeApproaches"]
+entries = ["PageThreeApproaches", "DiscoveryRoomTurn"]
 row = "any-intro-2219"
 cut = 2103
 [vector.after]
+room_work = ["Turn", "Figures"]
+picture = ["Room", "Encounter"]
 x = 1495
 y = 989
 draw = "SamusFirst"
@@ -604,10 +616,12 @@ sound = []
 [[vector]]
 id = "R-return-start"
 source = "recorded"
-entries = ["PageThreeApproaches"]
+entries = ["PageThreeApproaches", "DiscoveryRoomTurn"]
 row = "any-intro-4323"
 cut = 0
 [vector.after]
+room_work = []
+picture = "Unpublished"
 x = 1495
 y = 989
 draw = "SamusFirst"
@@ -641,10 +655,12 @@ cue = false
 [[vector]]
 id = "R-hide"
 source = "recorded"
-entries = ["PageThreeApproaches"]
+entries = ["PageThreeApproaches", "DiscoveryRoomTurn"]
 row = "any-intro-4323"
 cut = 128
 [vector.after]
+room_work = ["Turn"]
+picture = []
 draw = "Hidden"
 baby_phase = "absent"
 fragments = []
@@ -655,13 +671,32 @@ cue = false
 [[vector]]
 id = "R-after-hide"
 source = "recorded"
-entries = ["PageThreeApproaches"]
+entries = ["PageThreeApproaches", "DiscoveryRoomTurn"]
 row = "any-intro-4323"
 cut = 129
 [vector.after]
+room_work = []
+picture = []
 draw = "Hidden"
 baby_phase = "absent"
 fragments = []
 drops = []
 sound = []
 cue = false
+
+
+[[vector]]
+id = "C-unfinished-finish"
+source = "constructed"
+entries = ["DiscoveryRoomTurn", "PageThreeApproaches"]
+before = { phase = "spent", egg = "EmptyShell", baby_phase = "following", baby_age = 1, cry = 63, draw = "SceneFirst" }
+inputs = { finished = false, finish = true }
+after = { room_work = [], picture = "Unpublished", phase = "spent", baby_age = 1, cry = 63, draw = "SceneFirst", sound = [], cue = false }
+
+[[vector]]
+id = "C-finished-start"
+source = "constructed"
+entries = ["DiscoveryRoomTurn", "EggHatches"]
+before = {}
+inputs = { start = true, centre = [168, 147] }
+after = { room_work = ["Turn", "Figures"], picture = ["Encounter", "Room"], phase = "hatching", hatch_age = 0, egg = "Shake", draw = "SceneFirst", sound = [], cue = false }
