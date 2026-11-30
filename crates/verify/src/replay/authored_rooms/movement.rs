@@ -1,9 +1,8 @@
 use core::num::Wrapping;
 use game::production::{
-    AdvanceInput, MovementContent, MovementInputs, PoseContent, Production, ProductionContent,
-    ProductionOutputs, ProductionRules, ProductionSeed, world::MovementWorld,
+    MovementContent, MovementFrame, MovementInputs, PoseContent, ProductionOutputs,
+    world::MovementWorld,
 };
-use game::state::owned::OwnedState;
 use samus_movement::Samus;
 use serde::Deserialize;
 use types::{Buttons, Fixed, Pose, Radius, Touch, ZERO, button, fixed};
@@ -72,12 +71,9 @@ pub(super) fn advance(
             cannon_heading: None,
         })
         .collect();
-    let mut owner = Production::admit(
-        ProductionSeed::Movement(samus),
-        ProductionContent::Movement(MovementContent::new(poses).unwrap()),
-        ProductionRules::Movement(samus_movement::Rules::default()),
-    )
-    .unwrap();
+    let (mut owner, _, _) =
+        super::super::admission::admit_movement(samus, MovementContent::new(poses).unwrap())
+            .unwrap();
     let mut pressed = buttons(&pad.pressed);
     if pad.jump_pressed {
         pressed.0 |= button::JUMP.0;
@@ -93,17 +89,22 @@ pub(super) fn advance(
         parity: types::Parity::Even,
         animation_ends: None,
     };
-    let ProductionOutputs::Movement(outcome) = owner
-        .advance(AdvanceInput::Movement {
-            inputs,
-            world: world.whole(),
-        })
+    let ProductionOutputs::Systems(bus) = owner
+        .advance(
+            MovementFrame {
+                inputs,
+                world: world.whole(),
+            }
+            .into(),
+        )
         .unwrap()
     else {
         panic!("movement output")
     };
-    let OwnedState::Movement(samus) = owner.state() else {
-        panic!("movement owner")
-    };
-    (*samus, outcome.reached)
+    let outcome = bus.movement.expect("movement output");
+    let samus = owner
+        .world()
+        .and_then(|world| world.movement)
+        .expect("movement owner");
+    (samus, outcome.reached)
 }
