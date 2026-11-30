@@ -1,11 +1,4 @@
-use game_time::{Clock, PlayFrames, PlayHours, PlayMinutes, PlaySeconds, PlayTime};
-
-pub const ZERO: PlayTime = PlayTime {
-    hours: PlayHours::ZERO,
-    minutes: PlayMinutes::ZERO,
-    seconds: PlaySeconds::ZERO,
-    frames: PlayFrames::ZERO,
-};
+use game_time::{Clock, PlayTime};
 
 #[must_use]
 pub fn after_work(time: PlayTime, health: samus_health::State, fresh: bool) -> PlayTime {
