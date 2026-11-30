@@ -92,17 +92,13 @@ fn opening(
     }) {
         grid.set(place, tile(cell).ok_or(ImportFault::Hud)?);
     }
-    let preview = asset.preview.map(|row| {
-        row.map(|look| match look {
-            Some(picture) => PreviewCell::Shows(picture),
-            None => PreviewCell::Empty,
-        })
-    });
+    let preview_cell =
+        |glyph: Option<types::Look>| glyph.map_or(PreviewCell::Empty, PreviewCell::Shows);
     Ok((
         OpeningFrame {
             upper_row,
             lower_rows: grid,
         },
-        preview,
+        asset.preview.map(|row| row.map(preview_cell)),
     ))
 }
