@@ -301,15 +301,14 @@ pub(super) struct Asked {
     pub(super) played: Vec<[u8; 3]>,
 }
 
-pub(super) fn expected_mode(wram: &[u8], booting: bool) -> Result<ModeKind, Outcome> {
+pub(super) fn expected_mode(wram: &[u8], before_title: bool) -> Result<ModeKind, Outcome> {
     let mode = match word(wram, GAME_STATE)? {
         TITLE => ModeKind::Title,
         FILE_SELECT => ModeKind::FileSelect,
         OPTIONS => ModeKind::Options,
         INTRO if super::flight::starts(wram)? => ModeKind::FlightToCeres,
         INTRO => ModeKind::Intro,
-        // The phase word can still contain power-on RAM before the title takes over.
-        _ if booting => ModeKind::PowerOn,
+        _ if before_title => ModeKind::PowerOn,
         _ => return Err(data_failure(None, "recorded front-end mode")),
     };
     Ok(mode)

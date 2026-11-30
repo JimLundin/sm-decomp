@@ -133,7 +133,7 @@ pub struct Run {
     pub scene: Scene,
     pub departure: DepartureState,
     pub carry: Carry,
-    #[serde(default)]
+    #[serde(skip)]
     station_handed_on: bool,
 }
 
@@ -161,6 +161,10 @@ impl Run {
             carry,
             station_handed_on: false,
         }
+    }
+
+    pub(in crate::production) fn restore_station_handoff(&mut self) {
+        self.station_handed_on = scene_mode::restored_station(&self.scene, self.departure.scene);
     }
 
     pub(in crate::production) fn validate(&self, content: &Content) -> Result<(), Fault> {

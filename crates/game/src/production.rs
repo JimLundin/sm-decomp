@@ -582,7 +582,7 @@ impl Production {
         if saved.context.rules != rules {
             return Err(AdmissionFault::RulesChanged);
         }
-        let seed = match &content {
+        let mut seed = match &content {
             ProductionContent::Escape(_) => ProductionSeed::Escape(decode(saved)?),
             ProductionContent::Blackout(_) => ProductionSeed::Blackout(decode(saved)?),
             ProductionContent::IntroRooms(_) => ProductionSeed::IntroRooms(decode(saved)?),
@@ -610,6 +610,7 @@ impl Production {
                 return Err(AdmissionFault::WrongScope);
             }
         };
+        scene_mode::restore_owner(&mut seed);
         Self::admit(seed, content, rules)
     }
 }
