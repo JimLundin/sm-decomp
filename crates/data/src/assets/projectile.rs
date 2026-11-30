@@ -1,34 +1,19 @@
 use super::samus::key::Pose;
 use super::samus::{FrameNumber, SpriteId, SpriteSheet};
+use types::FiringDirection;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Heading {
-    UpFacingRight,
-    UpRight,
-    Right,
-    DownRight,
-    DownFacingRight,
-    DownFacingLeft,
-    DownLeft,
-    Left,
-    UpLeft,
-    UpFacingLeft,
-}
-
-impl Heading {
-    pub const ALL: [Self; 10] = [
-        Self::UpFacingRight,
-        Self::UpRight,
-        Self::Right,
-        Self::DownRight,
-        Self::DownFacingRight,
-        Self::DownFacingLeft,
-        Self::DownLeft,
-        Self::Left,
-        Self::UpLeft,
-        Self::UpFacingLeft,
-    ];
-}
+pub const FLIGHT_HEADINGS: [FiringDirection; 10] = [
+    FiringDirection::UpFacingRight,
+    FiringDirection::UpRight,
+    FiringDirection::Right,
+    FiringDirection::DownRight,
+    FiringDirection::DownFacingRight,
+    FiringDirection::DownFacingLeft,
+    FiringDirection::DownLeft,
+    FiringDirection::Left,
+    FiringDirection::UpLeft,
+    FiringDirection::UpFacingLeft,
+];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Headings<T> {
@@ -46,18 +31,18 @@ pub struct Headings<T> {
 
 impl<T> Headings<T> {
     #[must_use]
-    pub const fn get(&self, heading: Heading) -> &T {
+    pub const fn get(&self, heading: FiringDirection) -> &T {
         match heading {
-            Heading::UpFacingRight => &self.up_facing_right,
-            Heading::UpRight => &self.up_right,
-            Heading::Right => &self.right,
-            Heading::DownRight => &self.down_right,
-            Heading::DownFacingRight => &self.down_facing_right,
-            Heading::DownFacingLeft => &self.down_facing_left,
-            Heading::DownLeft => &self.down_left,
-            Heading::Left => &self.left,
-            Heading::UpLeft => &self.up_left,
-            Heading::UpFacingLeft => &self.up_facing_left,
+            FiringDirection::UpFacingRight => &self.up_facing_right,
+            FiringDirection::UpRight => &self.up_right,
+            FiringDirection::Right => &self.right,
+            FiringDirection::DownRight => &self.down_right,
+            FiringDirection::DownFacingRight => &self.down_facing_right,
+            FiringDirection::DownFacingLeft => &self.down_facing_left,
+            FiringDirection::DownLeft => &self.down_left,
+            FiringDirection::Left => &self.left,
+            FiringDirection::UpLeft => &self.up_left,
+            FiringDirection::UpFacingLeft => &self.up_facing_left,
         }
     }
 }
@@ -137,7 +122,7 @@ pub struct Clip {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ClipId {
-    Flight(Heading),
+    Flight(FiringDirection),
     Impact,
 }
 
@@ -151,7 +136,7 @@ pub struct Offset {
 pub enum MuzzleAim {
     Forbidden,
     PreviousAim,
-    Aimed(Heading),
+    Aimed(FiringDirection),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

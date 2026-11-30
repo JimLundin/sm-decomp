@@ -292,7 +292,7 @@ fn observed_slot(
     }
     let heading = heading(direction & 15)?;
     let id = match w(0x0c18)? {
-        0x8000 => asset::ClipId::Flight(bridge::asset_heading(heading)),
+        0x8000 => asset::ClipId::Flight(bridge::firing_direction(heading)),
         0x8700 => asset::ClipId::Impact,
         _ => return Err(unsupported("weapons phase observation")),
     };

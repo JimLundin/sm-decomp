@@ -1,4 +1,5 @@
 use super::super::{intro::Fault, intro_missiles as missiles, intro_rooms as rooms};
+use crate::weapons_projectiles_bridge::heading;
 use interface_hud::{Ammo, SelectableItem, Selection};
 use types::save_files::Binding;
 use types::{
@@ -137,20 +138,5 @@ impl w1::World for Contacts {
     fn contact_point(&mut self, _: w1::ShotSlot, _: w1::Axes<u16>) -> w1::ContactResponse {
         self.requested = true;
         w1::ContactResponse::Passes
-    }
-}
-
-const fn heading(direction: FiringDirection) -> w1::Heading {
-    match direction {
-        FiringDirection::Left => w1::Heading::Left,
-        FiringDirection::Right => w1::Heading::Right,
-        FiringDirection::DownLeft => w1::Heading::DownLeft,
-        FiringDirection::DownRight => w1::Heading::DownRight,
-        FiringDirection::UpLeft => w1::Heading::UpLeft,
-        FiringDirection::UpRight => w1::Heading::UpRight,
-        FiringDirection::DownFacingLeft => w1::Heading::DownFacingLeft,
-        FiringDirection::DownFacingRight => w1::Heading::DownFacingRight,
-        FiringDirection::UpFacingLeft => w1::Heading::UpFacingLeft,
-        FiringDirection::UpFacingRight => w1::Heading::UpFacingRight,
     }
 }

@@ -1,6 +1,7 @@
 use super::*;
 use crate::rom::Rom;
-use crate::samus::rom_tables::records::{PoseFacing, Shot, ShotDirection};
+use crate::samus::rom_tables::records::{PoseFacing, Shot};
+use types::FiringDirection;
 
 #[test]
 fn every_movement_type_round_trips_and_1c_is_an_error() {
@@ -19,10 +20,36 @@ fn every_shot_byte_round_trips_and_a_to_f_are_errors() {
         assert_eq!(Shot::try_from(value), Err(value));
     }
     assert_eq!(Shot::try_from(0xFA), Ok(Shot::Withheld(0xFA)));
-    assert_eq!(
-        Shot::try_from(9),
-        Ok(Shot::Fires(ShotDirection::UpFacingLeft))
-    );
+}
+
+#[test]
+fn pose_shot_bytes_decode_to_shared_checkpoint_directions() {
+    use FiringDirection::{
+        DownFacingLeft, DownFacingRight, DownLeft, DownRight, Left, Right, UpFacingLeft,
+        UpFacingRight, UpLeft, UpRight,
+    };
+
+    let directions = [
+        (UpFacingRight, 9),
+        (UpRight, 5),
+        (Right, 1),
+        (DownRight, 3),
+        (DownFacingRight, 7),
+        (DownFacingLeft, 6),
+        (DownLeft, 2),
+        (Left, 0),
+        (UpLeft, 4),
+        (UpFacingLeft, 8),
+    ];
+
+    for (byte, (direction, tag)) in (0_u8..).zip(directions) {
+        let poses = decode_poses(&[0, 0, 0xFF, byte, 0, 0, 0, 0]).unwrap();
+        let shot = poses.get(PoseId(0)).unwrap().shot;
+        assert_eq!(shot, Shot::Fires(direction));
+        assert_eq!(u8::from(shot), byte);
+        assert_eq!(canonical::to_bytes(&direction), [tag]);
+        assert_eq!(canonical::from_bytes(&[tag]), Ok(direction));
+    }
 }
 
 #[test]
@@ -47,7 +74,7 @@ fn an_entry_decodes_field_by_field() {
             facing: PoseFacing::Left,
             movement: MovementType::Standing,
             next: None,
-            shot: Shot::Fires(ShotDirection::Left),
+            shot: Shot::Fires(FiringDirection::Left),
             y_offset: 6,
             y_radius: 0x15,
         })
@@ -123,7 +150,7 @@ fn the_pose_table_decodes_as_the_bank_log_says() {
             facing: PoseFacing::Right,
             movement: MovementType::Standing,
             next: Some(PoseId(1)),
-            shot: Shot::Fires(ShotDirection::UpFacingRight),
+            shot: Shot::Fires(FiringDirection::UpFacingRight),
             y_offset: 6,
             y_radius: 0x15,
         })
@@ -138,7 +165,7 @@ fn the_pose_table_decodes_as_the_bank_log_says() {
             facing: PoseFacing::Left,
             movement: MovementType::CrouchingTransition,
             next: None,
-            shot: Shot::Fires(ShotDirection::DownLeft),
+            shot: Shot::Fires(FiringDirection::DownLeft),
             y_offset: 3,
             y_radius: 0x15,
         })

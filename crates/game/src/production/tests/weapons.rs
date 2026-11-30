@@ -2,8 +2,9 @@ use super::super::*;
 use crate::production::weapons::ActorSlotIdentity;
 use crate::production::weapons::{ActorOccurrence, DoorOpportunity, QuietBeamWorld};
 use crate::state::owned::OwnedState;
-use crate::weapons_projectiles_bridge::PowerContent;
+use crate::weapons_projectiles_bridge::{PowerContent, clip_id, firing_direction, heading};
 use data::assets::{projectile as asset, samus};
+use types::FiringDirection;
 use weapons_projectiles as beam;
 
 fn content() -> PowerContent {
@@ -50,6 +51,36 @@ fn content() -> PowerContent {
     .unwrap()
 }
 
+#[test]
+fn shared_directions_name_each_weapons_flight_clip() {
+    let content = content();
+    let cases = [
+        (FiringDirection::Left, beam::Heading::Left),
+        (FiringDirection::Right, beam::Heading::Right),
+        (FiringDirection::DownLeft, beam::Heading::DownLeft),
+        (FiringDirection::DownRight, beam::Heading::DownRight),
+        (FiringDirection::UpLeft, beam::Heading::UpLeft),
+        (FiringDirection::UpRight, beam::Heading::UpRight),
+        (
+            FiringDirection::DownFacingLeft,
+            beam::Heading::DownFacingLeft,
+        ),
+        (
+            FiringDirection::DownFacingRight,
+            beam::Heading::DownFacingRight,
+        ),
+        (FiringDirection::UpFacingLeft, beam::Heading::UpFacingLeft),
+        (FiringDirection::UpFacingRight, beam::Heading::UpFacingRight),
+    ];
+    for (direction, model_heading) in cases {
+        assert_eq!(heading(direction), model_heading);
+        assert_eq!(firing_direction(model_heading), direction);
+        let clip = &content.model().flying_clips[model_heading];
+        assert_eq!(*clip, clip_id(asset::ClipId::Flight(direction)));
+        assert!(content.model().clips.contains_key(clip));
+    }
+}
+
 fn state(x: u16, radius: u8) -> beam::State {
     let mut state = beam::State::reset(enum_map::EnumMap::from_fn(|_| beam::Axes {
         x: beam::PixelFraction(0),
@@ -75,9 +106,7 @@ fn state(x: u16, radius: u8) -> beam::State {
             },
             damage: beam::Damage::new(8).unwrap(),
             trail: beam::FrameWord(1),
-            clip: crate::weapons_projectiles_bridge::clip_id(asset::ClipId::Flight(
-                asset::Heading::Right,
-            )),
+            clip: clip_id(asset::ClipId::Flight(FiringDirection::Right)),
             next_frame: beam::ClipFrame::new(0, 1).unwrap(),
             remaining_hold: beam::FrameWord(1),
             picture: Some(crate::weapons_projectiles_bridge::picture(0)),
