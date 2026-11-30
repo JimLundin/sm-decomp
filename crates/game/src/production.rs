@@ -75,7 +75,7 @@ pub enum ProductionSeed {
     Playback(playback::ScenePhase),
     Departure(Box<departure::Run>),
     LandingSite(Box<landing_site::Run>),
-    Zebes(Box<zebes::State>),
+    Zebes(Box<zebes::Alone>),
     Flashback(Box<flashback::EncounterState>),
     Discovery(Box<discovery::DiscoveryState>),
     HealthTail(Box<health_tail::State>),
@@ -136,7 +136,7 @@ pub enum ProductionOutputs {
     WeaponsContact(weapons::WeaponsOutputs),
     WeaponsContactDrawing(Box<weapons::ShotDrawingOutputs>),
     Systems(Box<Bus>),
-    Progress,
+    Progress(run_progress::Asked),
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -452,28 +452,8 @@ impl Production {
     }
 
     pub fn save(&self) -> Result<SavedProduction, SaveFault> {
-        let (state, selection) = match &self.state {
-            OwnedState::Playback(phase) => (canonical::to_bytes(phase), None),
-            OwnedState::Escape(state) => (canonical::to_bytes(state), None),
-            OwnedState::Blackout(state) => (canonical::to_bytes(state), None),
-            OwnedState::Departure(state) => (canonical::to_bytes(state), None),
-            OwnedState::LandingSite(state) => (canonical::to_bytes(state), None),
-            OwnedState::IntroRooms(state) => (canonical::to_bytes(state), None),
-            OwnedState::Flashback(state) => (canonical::to_bytes(state), None),
-            OwnedState::Discovery(state) => (canonical::to_bytes(state), None),
-            OwnedState::HealthTail(state) => (canonical::to_bytes(state), None),
-            OwnedState::Zebes(state) => (canonical::to_bytes(state), None),
-            OwnedState::Audio(state) => (canonical::to_bytes(state), None),
-            OwnedState::MovementTouchdown(state) => (canonical::to_bytes(state), None),
-            OwnedState::WeaponsContact(state) => (canonical::to_bytes(state), None),
-            OwnedState::IntroMissiles(state) => (canonical::to_bytes(state), None),
-            OwnedState::Systems { world, selection } => {
-                (canonical::to_bytes(world), Some(*selection))
-            }
-            OwnedState::Intro(_) | OwnedState::Progress(_) => {
-                return Err(SaveFault::Unsupported(self.scope()));
-            }
-        };
+        let (state, selection) = crate::exact::checkpoint::save_state(&self.state)
+            .ok_or_else(|| SaveFault::Unsupported(self.scope()))?;
         Ok(SavedProduction {
             state,
             selection,
@@ -492,36 +472,9 @@ impl Production {
         if saved.context.rules != rules {
             return Err(AdmissionFault::RulesChanged);
         }
-        let mut seed = match &content {
-            ProductionContent::Escape(_) => ProductionSeed::Escape(decode(saved)?),
-            ProductionContent::Blackout(_) => ProductionSeed::Blackout(decode(saved)?),
-            ProductionContent::IntroRooms(_) => ProductionSeed::IntroRooms(decode(saved)?),
-            ProductionContent::Flashback(_) => ProductionSeed::Flashback(decode(saved)?),
-            ProductionContent::Playback(_) => ProductionSeed::Playback(decode(saved)?),
-            ProductionContent::IntroMissiles(_) => ProductionSeed::IntroMissiles(decode(saved)?),
-            ProductionContent::Discovery(_) => ProductionSeed::Discovery(decode(saved)?),
-            ProductionContent::Departure(_) => ProductionSeed::Departure(decode(saved)?),
-            ProductionContent::LandingSite(_) => ProductionSeed::LandingSite(decode(saved)?),
-            ProductionContent::Zebes(_) => ProductionSeed::Zebes(decode(saved)?),
-            ProductionContent::HealthTail(_) => ProductionSeed::HealthTail(decode(saved)?),
-            ProductionContent::MovementTouchdown(..) => {
-                ProductionSeed::MovementTouchdown(decode(saved)?)
-            }
-            ProductionContent::Audio(_) => ProductionSeed::Audio(decode(saved)?),
-            ProductionContent::WeaponsContact(_) => ProductionSeed::WeaponsContact(decode(saved)?),
-            ProductionContent::Systems(_) => ProductionSeed::Systems(
-                decode(saved)?,
-                saved.selection.ok_or(AdmissionFault::WrongScope)?,
-            ),
-            ProductionContent::Intro(_) | ProductionContent::Progress => {
-                return Err(AdmissionFault::WrongScope);
-            }
-        };
+        let mut seed =
+            crate::exact::checkpoint::restore_seed(&content, &saved.state, saved.selection)?;
         scene_mode::restore_owner(&mut seed);
         Self::admit(seed, content, rules)
     }
-}
-
-fn decode<S: serde::de::DeserializeOwned>(saved: &SavedProduction) -> Result<S, AdmissionFault> {
-    canonical::from_bytes(&saved.state).map_err(AdmissionFault::Checkpoint)
 }

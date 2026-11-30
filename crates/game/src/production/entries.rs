@@ -70,7 +70,10 @@ fn admit_standalone(
             ProductionContent::Zebes(content),
             ProductionRules::Zebes(_),
         ) => {
-            state.validate(content).map_err(AdmissionFault::Zebes)?;
+            state
+                .flight
+                .validate(content)
+                .map_err(AdmissionFault::Zebes)?;
             OwnedState::Zebes(state)
         }
         (
@@ -140,11 +143,12 @@ pub(super) fn advance_scene(
             ProductionContent::Zebes(content),
             ProductionRules::Zebes(rules),
             AdvanceInput::Zebes(cut),
-        ) => {
-            ProductionOutputs::Zebes(Box::new(state.advance(content, *rules, cut).map_err(
-                |fault| ProductionFault::Unsupported(super::Unsupported::Zebes(fault)),
-            )?))
-        }
+        ) => ProductionOutputs::Zebes(Box::new(
+            state
+                .flight
+                .advance(content, *rules, cut, state.capacity)
+                .map_err(|fault| ProductionFault::Unsupported(super::Unsupported::Zebes(fault)))?,
+        )),
         (
             OwnedState::LandingSite(state),
             ProductionContent::LandingSite(content),
@@ -200,10 +204,7 @@ fn advance(
             ProductionContent::Progress,
             ProductionRules::Progress(rules),
             AdvanceInput::Progress(reports),
-        ) => {
-            state.apply(rules, reports);
-            ProductionOutputs::Progress
-        }
+        ) => ProductionOutputs::Progress(state.apply(rules, reports)),
         (
             OwnedState::Audio(state),
             ProductionContent::Audio(content),

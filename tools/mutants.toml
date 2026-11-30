@@ -60,8 +60,8 @@ name = "hud-clock-offset"
 rule = "interface-hud/HerBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = '''                &hud_inputs(hud, self, samus, after_moves, health, content),'''
-after = '''                &interface_hud::FrameInputs { frame: interface_hud::FrameCount(hud_inputs(hud, self, samus, after_moves, health, content).frame.0.wrapping_add(8)), ..hud_inputs(hud, self, samus, after_moves, health, content) },'''
+before = '''                &hud_inputs(hud, self, samus, after_moves, status, content),'''
+after = '''                &interface_hud::FrameInputs { frame: interface_hud::FrameCount(hud_inputs(hud, self, samus, after_moves, status, content).frame.0.wrapping_add(8)), ..hud_inputs(hud, self, samus, after_moves, status, content) },'''
 case = "played chain-any-0001-DF45 0 41"
 
 [[fault]]
@@ -80,8 +80,8 @@ name = "progress-reports-omitted"
 rule = "run-progress/EventsHappen"
 responsibility = "progress"
 file = "crates/game/src/production/entries.rs"
-before = '''state.apply(rules, reports);'''
-after = '''let _ = reports; state.apply(rules, &[]);'''
+before = '''state.apply(rules, reports)'''
+after = '''{ let _ = reports; state.apply(rules, &[]) }'''
 case = "progress/planet-awake-recorded"
 
 [[fault]]
@@ -413,8 +413,8 @@ name = "played-hud-energy-not-health"
 rule = "interface-hud/EnergyGauge"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = "now: health.energy.whole.get(),"
-after = "now: health.energy.whole.get().wrapping_sub(1),"
+before = "now: energy.get(),"
+after = "now: energy.get().wrapping_sub(1),"
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
@@ -1886,14 +1886,14 @@ case = "landing-site/receiving-prefix"
 [[fault]]
 name = "landing-checkpoint-corrupts-pending-high-byte"
 responsibility = "landing-site"
-file = "crates/game/src/production.rs"
-before = "ProductionSeed::LandingSite(decode(saved)?)"
+file = "crates/game/src/exact/checkpoint.rs"
+before = "ProductionSeed::LandingSite(decode(state)?)"
 after = '''{
-                let mut state: Box<landing_site::Run> = decode(saved)?;
-                if let landing_site::State::Begun(ref mut begun) = state.loader
+                let mut run: Box<crate::production::played::landing_site::Run> = decode(state)?;
+                if let crate::production::played::landing_site::State::Begun(ref mut begun) = run.loader
                     && let Some(ref mut write) = begun.transfer.pending
                 { write.value ^= 1; }
-                ProductionSeed::LandingSite(state)
+                ProductionSeed::LandingSite(run)
             }'''
 case = "landing-site/receiving-prefix"
 
@@ -1940,8 +1940,8 @@ rule = "samus-movement/GetawayTravels"
 name = "departure-loses-flight-capacity"
 responsibility = "played"
 file = "crates/game/src/production/played/departure.rs"
-before = "WholeEnergy::new(station.maximum)"
-after = "WholeEnergy::new(station.health.energy.whole.get())"
+before = "self.progress.inventory.supplies.energy_capacity,"
+after = "flight.health.energy.whole,"
 case = "played chain-any-0011-DF45 239 2124"
 
 
@@ -2399,3 +2399,12 @@ file = "crates/game/src/production/blackout.rs"
 before = "capture.profile.energy.count = o.health.energy.whole.get();"
 after = "capture.profile.energy.count = o.health.energy.whole.get().wrapping_sub(1);"
 case = "played any-power-on 0 15196"
+
+[[fault]]
+name = "played-hud-capacity-not-inventory"
+rule = "interface-hud/EnergyGauge"
+responsibility = "played"
+file = "crates/game/src/production/played/arrival.rs"
+before = "capacity: inventory.supplies.energy_capacity.get(),"
+after = "capacity: inventory.supplies.energy_capacity.get().wrapping_add(1),"
+case = "played any-power-on 0 9000"

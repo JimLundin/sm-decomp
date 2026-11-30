@@ -84,7 +84,7 @@ fn inputs_after<'a>(
         played,
         after,
         after.position,
-        played.health,
+        super::status(played.health, &played.progress.inventory.supplies).unwrap(),
         content,
     )
 }

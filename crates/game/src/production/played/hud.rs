@@ -6,6 +6,7 @@ use interface_hud::{
     FinishedFrames, FrameInputs, FrameOutputs, MiniMapInputs, MovedBy, Mute, NewArea,
     OutOfPlayInputs, PassageDraws, Reserve, SelectButton, StartTime, Status, StockAtStart,
 };
+use types::supplies::{Ammo, ReserveMode, Supplies};
 use types::{Action, Facing, Pair, Parts};
 use world_doors::Activity;
 
@@ -13,9 +14,6 @@ use world_doors::Activity;
 pub struct HudFrame {
     pub buttons: (SelectButton, CancelButton),
     pub stock_at_start: StockAtStart,
-    pub capacity: u16,
-    pub reserve: Reserve,
-    pub ammunition: Ammunition,
     pub map_collected: bool,
     pub countdown: CountdownRuns,
     pub countdown_starts: Option<StartTime>,
@@ -56,12 +54,13 @@ impl super::State {
         content: &Content,
         rules: &Rules,
     ) -> Result<(interface_hud::HudState, FrameOutputs), Fault> {
+        let status = status(health, &self.progress.inventory.supplies).ok_or(Fault::Hud)?;
         let mut hud_state = self.hud.clone();
         let outputs = hud_state
             .frame_of_play(
                 &rules.hud,
                 &content.hud,
-                &hud_inputs(hud, self, samus, after_moves, health, content),
+                &hud_inputs(hud, self, samus, after_moves, status, content),
             )
             .map_err(|_| Fault::Hud)?;
         if let Some(input) = unproduced(hud.stock_at_start, &outputs) {
@@ -91,33 +90,18 @@ impl super::State {
     #[must_use]
     pub fn ordinary_hud(
         &self,
-        frame: &HudFrame,
         (stock, room): (
             types::ceres_blackout::StatusBarStock,
             types::ceres_blackout::RoomName,
         ),
     ) -> Option<types::ceres_blackout::OrdinaryHudInputs> {
-        use types::supplies::{Ammo, ReserveMode, Stock};
-        let supply = |ammo| {
-            let stock = frame.ammunition.of(ammo);
-            Stock {
-                count: stock.count,
-                capacity: stock.capacity,
-            }
-        };
+        let supplies = &self.progress.inventory.supplies;
         let at = self.samus.movement.position;
         Some(types::ceres_blackout::OrdinaryHudInputs {
-            capacity: types::WholeEnergy::new(frame.capacity)?,
-            reserve: types::WholeEnergy::new(frame.reserve.energy)?,
-            reserve_mode: match frame.reserve.mode {
-                interface_hud::ReserveMode::Auto => ReserveMode::Automatic,
-                interface_hud::ReserveMode::Manual => ReserveMode::Manual,
-            },
-            ammunition: enum_map::enum_map! {
-                Ammo::Missiles => supply(interface_hud::Ammo::Missiles),
-                Ammo::SuperMissiles => supply(interface_hud::Ammo::SuperMissiles),
-                Ammo::PowerBombs => supply(interface_hud::Ammo::PowerBombs),
-            },
+            capacity: supplies.energy_capacity,
+            reserve: supplies.reserve.energy,
+            reserve_mode: supplies.reserve.mode,
+            ammunition: supplies.ammunition,
             stock,
             facing: self.samus.movement.pose.facing,
             position: Pair {
@@ -166,12 +150,43 @@ pub(super) fn out_of_play(report: &world_doors::Report) -> OutOfPlayInputs<'_> {
     }
 }
 
+fn status(health: samus_health::State, supplies: &Supplies) -> Option<Status> {
+    let ammunition = Ammunition::new(enum_map::EnumMap::from_fn(|ammo| {
+        let kind = match ammo {
+            interface_hud::Ammo::Missiles => Ammo::Missiles,
+            interface_hud::Ammo::SuperMissiles => Ammo::SuperMissiles,
+            interface_hud::Ammo::PowerBombs => Ammo::PowerBombs,
+        };
+        let stock = supplies.ammunition[kind];
+        interface_hud::Stock {
+            count: stock.count,
+            capacity: stock.capacity,
+        }
+    }))?;
+    let mode = if supplies.reserve.mode == ReserveMode::Automatic {
+        interface_hud::ReserveMode::Auto
+    } else {
+        interface_hud::ReserveMode::Manual
+    };
+    Some(Status {
+        energy: Energy {
+            now: health.energy.whole.get(),
+            capacity: supplies.energy_capacity.get(),
+        },
+        reserve: Reserve {
+            energy: supplies.reserve.energy.get(),
+            mode,
+        },
+        ammunition,
+    })
+}
+
 fn hud_inputs<'a>(
     hud: &HudFrame,
     state: &super::State,
     samus: &samus_movement::Samus,
     after_moves: types::Position,
-    health: samus_health::State,
+    status: Status,
     content: &'a Content,
 ) -> FrameInputs<'a> {
     let (select, cancel) = hud.buttons;
@@ -201,14 +216,7 @@ fn hud_inputs<'a>(
             map_collected: hud.map_collected,
         },
         mother_brain_falls: false,
-        status: Status {
-            energy: Energy {
-                now: health.energy.whole.get(),
-                capacity: hud.capacity,
-            },
-            reserve: hud.reserve,
-            ammunition: hud.ammunition,
-        },
+        status,
         collected: None,
         muted_by: match pose.action {
             Action::Spinning => Some(Mute::SpinJump),

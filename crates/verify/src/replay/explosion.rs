@@ -92,7 +92,6 @@ pub(super) fn seed_state(
     Ok(State::start(
         word(seed, FINISHED)?,
         super::health_tail::decode(&seed.wram, Some(seed.index))?,
-        word(seed, 0x09c4)?,
         match word(seed, DESTINATION)? {
             0x22 => Destination::LandingSite,
             0x1f => Destination::CeresStart,

@@ -44,7 +44,6 @@ pub struct State {
     pub destination: Destination,
     pub finished: u16,
     pub health: samus_health::State,
-    pub maximum: u16,
     pub japanese_subtitles: bool,
     pub oam: Oam,
     pub colours: crate::production::played::zebes::Colours,
@@ -85,7 +84,6 @@ impl State {
     pub fn start(
         finished: u16,
         health: samus_health::State,
-        maximum: u16,
         destination: Destination,
         japanese_subtitles: bool,
         colours: super::zebes::Colours,
@@ -95,7 +93,6 @@ impl State {
             scene: ExplosionState::begun(),
             finished,
             health,
-            maximum,
             destination,
             japanese_subtitles,
             oam,
@@ -104,7 +101,7 @@ impl State {
     }
 
     pub(crate) fn validate(&self, content: &Station) -> Result<(), Fault> {
-        if self.destination != Destination::LandingSite || self.maximum > i16::MAX.cast_unsigned() {
+        if self.destination != Destination::LandingSite {
             return Err(Fault::State);
         }
         world_palette_effects::check_state(

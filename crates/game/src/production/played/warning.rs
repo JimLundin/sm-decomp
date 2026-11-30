@@ -91,9 +91,20 @@ impl Output {
     }
 }
 
-pub(super) fn record_progress(progress: &mut run_progress::Progress, output: Option<&Output>) {
-    if let Some(report) = output.and_then(Output::progress_report) {
-        progress.apply(&run_progress::Rules::default(), &[report]);
+impl super::State {
+    pub(super) fn record_warning_progress(&mut self, output: Option<&Output>) {
+        let progress = output.and_then(Output::progress_report);
+        self.record_progress(&run_progress::Rules::default(), progress.as_slice());
+    }
+
+    pub(super) fn record_progress(
+        &mut self,
+        rules: &run_progress::Rules,
+        reports: &[run_progress::Report],
+    ) {
+        if let run_progress::Asked::FillEnergy(capacity) = self.progress.apply(rules, reports) {
+            self.health = self.health.refilled(capacity);
+        }
     }
 }
 

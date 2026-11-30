@@ -10,7 +10,6 @@ use interface_hud::{Countdown, CountdownExpiry, StartTime};
 pub(in crate::replay) struct Held {
     bindings: hud::Bindings,
     stock_at_start: interface_hud::StockAtStart,
-    status: interface_hud::Status,
     map_collected: bool,
 }
 
@@ -18,37 +17,19 @@ pub(in crate::replay) fn held(seed: &[u8]) -> Result<Held, Outcome> {
     Ok(Held {
         bindings: hud::bindings(seed)?,
         stock_at_start: hud::stock_at_start(seed)?,
-        status: hud::status(seed)?,
         map_collected: hud::map_collected(seed)?,
     })
 }
 
-pub(super) fn fresh(
-    bindings: hud::Bindings,
-    progress: &run_progress::Progress,
-) -> Result<Held, Outcome> {
-    let inventory = &progress.inventory;
-    let energy = run_progress::Supply::Energy;
-    Ok(Held {
+pub(super) fn fresh(bindings: hud::Bindings) -> Held {
+    Held {
         bindings,
         stock_at_start: interface_hud::StockAtStart {
             counts: enum_map::EnumMap::default(),
             equipped: interface_hud::Equipped::default(),
         },
-        status: interface_hud::Status {
-            energy: interface_hud::Energy {
-                now: inventory.held.0[energy].0,
-                capacity: inventory.capacity.0[energy].0,
-            },
-            reserve: interface_hud::Reserve {
-                energy: 0,
-                mode: interface_hud::ReserveMode::Manual,
-            },
-            ammunition: interface_hud::Ammunition::new(enum_map::EnumMap::default())
-                .ok_or_else(|| crate::replay::data_failure(None, "fresh ammunition"))?,
-        },
         map_collected: false,
-    })
+    }
 }
 
 pub(super) fn video_observations(vram: &[u16]) -> Result<[Observation; 2], Outcome> {
@@ -77,13 +58,9 @@ pub(in crate::replay) const fn frame(
     controller: Controller,
     countdown_starts: Option<StartTime>,
 ) -> played::HudFrame {
-    let status = held.status;
     played::HudFrame {
         buttons: held.bindings.buttons(controller.pressed, controller.held),
         stock_at_start: held.stock_at_start,
-        capacity: status.energy.capacity,
-        reserve: status.reserve,
-        ammunition: status.ammunition,
         map_collected: held.map_collected,
         countdown: hud::MAIN_GAMEPLAY_COUNTDOWN,
         countdown_starts,

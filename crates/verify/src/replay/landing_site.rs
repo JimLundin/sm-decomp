@@ -23,7 +23,7 @@ use game::state::video::{
 };
 use oracle_record::{Cut, FrameRecord};
 use types::sprite_budget::SlotsUsed;
-use types::{RandomNumber, RandomSequence, WholeEnergy};
+use types::{RandomNumber, RandomSequence};
 
 pub(super) fn placement(
     record: &FrameRecord,
@@ -207,12 +207,13 @@ fn carry_flight(
             field: "landing.carried.vram".to_owned(),
         });
     }
-    let OwnedState::Zebes(state) = production.state() else {
+    let OwnedState::Zebes(alone) = production.state() else {
         return Err(data_failure(
             Some(departure),
             "landing departure production scope",
         ));
     };
+    let state = &alone.flight;
     if state.flow != Flow::Loading(LoadDestination::LandingSite) {
         return Err(data_failure(Some(departure), "landing pending departure"));
     }
@@ -225,8 +226,7 @@ fn carry_flight(
         random: random.number.0,
         finished: state.finished,
         health: state.health,
-        capacity: WholeEnergy::new(state.maximum)
-            .ok_or_else(|| data_failure(Some(departure), "landing departure energy capacity"))?,
+        capacity: alone.capacity,
         affine: words(&last, AFFINE)?,
         previous_entrance: word(&last, 0x078b)?,
         placement,
