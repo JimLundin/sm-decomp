@@ -24,6 +24,15 @@ type Fields<'a> = (
     &'a mut Vec<super::Observation>,
 );
 
+const ENEMY_STAGING_WRAM: core::ops::Range<usize> = 0x7000..0x9800;
+
+pub(super) fn admit_enemy_staging(wram: &[u8]) -> Option<EnemyStaging> {
+    wram.get(ENEMY_STAGING_WRAM)?
+        .iter()
+        .all(|&byte| byte == 0)
+        .then_some(EnemyStaging::Cleared)
+}
+
 pub(super) struct ArrivalArt {
     pub(super) graphics: data::assets::landing_site::Graphics,
     pub(super) beam: (data::dma::BusAddress, Vec<u16>),
@@ -363,7 +372,7 @@ fn compare_arrival(
         };
         let native = current
             .wram
-            .get(EnemyStaging::WRAM)
+            .get(ENEMY_STAGING_WRAM)
             .ok_or_else(|| super::data_failure(None, "enemy tile staging buffer"))?;
         expected.push(field(native));
         actual.push(field(video.staged_enemy_tiles().unwrap_or_default()));
@@ -675,11 +684,11 @@ fn arrival_object_upload_reads_through_the_source_wrap() {
     let mut video = RoomVideo::default();
     video.video.memory.vram.fill(0x1234);
     assert_eq!(video.standard_graphics(&graphics, accepted), Some(()));
-    let wram = &interrupted.wram[..0x1200];
-    assert_eq!(
-        video.finish_standard_objects(&graphics, Some(wram)),
-        Some(())
-    );
+    let length = usize::from(video.standard_objects().unwrap().length);
+    let mut source = graphics.sprites.clone();
+    let wrapped = length.checked_sub(source.len()).unwrap();
+    source.extend_from_slice(interrupted.wram.get(..wrapped).unwrap());
+    assert_eq!(video.finish_standard_objects(&source), Some(()));
     let transfer = video.standard_objects().unwrap();
     assert_eq!((transfer.accepted, transfer.committed), (0x4000, 0x4000));
     assert!(transfer.pending.is_none() && transfer.selected.is_none());
@@ -700,9 +709,9 @@ fn arrival_stages_enemies_and_initializes_idle_hdma() {
     let sources = sources();
     let lock = read_lock(&sources).unwrap();
     let mut boot = open_rows(&sources, &lock, "any-power-on").unwrap();
-    assert_eq!(EnemyStaging::admit(&boot.record(0).unwrap().wram), None);
+    assert_eq!(admit_enemy_staging(&boot.record(0).unwrap().wram), None);
     assert_eq!(
-        EnemyStaging::admit(&boot.record(257).unwrap().wram),
+        admit_enemy_staging(&boot.record(257).unwrap().wram),
         Some(EnemyStaging::Cleared)
     );
 

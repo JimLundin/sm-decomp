@@ -266,7 +266,7 @@ impl super::State {
                     .as_ref()
                     .ok_or(Fault::ArrivalGraphics)?;
                 self.room_video
-                    .finish_standard_objects(graphics, None)
+                    .finish_standard_objects(&graphics.sprites)
                     .ok_or(Fault::ArrivalGraphics)?;
             }
             Readiness::BeamGraphics if work_done => {

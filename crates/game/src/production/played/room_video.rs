@@ -17,8 +17,8 @@ use boss_ceres_ridley::{AlternatingLook, OverlayTurn};
 use data::assets::actors::{DoorEnemyTiles, EnemyTilePatch};
 use data::assets::art::TileSheet;
 use data::assets::landing_site::Graphics as StandardGraphics;
-use data::assets::shaft::{OVERLAY_BYTES, Shaft};
-use data::dma::BusAddress;
+use data::assets::shaft::{OVERLAY_BYTES, OVERLAY_SOURCE, Shaft};
+use data::dma::{BusAddress, ENEMY_TILE_BUFFER};
 use data::pose::tiles::Graphics;
 use interface_hud::{CountdownPicture, HudState};
 use serde::{Deserialize, Serialize};
@@ -84,7 +84,6 @@ pub(super) struct ShaftSprites {
     pub(super) timer: CountdownPicture,
 }
 
-const ENEMY_SHEET_SOURCE: u16 = 0x7000;
 const ENEMY_SHEET_DESTINATION: usize = 0x6c00;
 const ENEMY_SHEET_BYTES: usize = 0x2800;
 const ENEMY_UPLOAD_BYTES: usize = 0x0800;
@@ -94,20 +93,6 @@ const ENEMY_UPLOAD_BYTES: usize = 0x0800;
 pub enum EnemyStaging {
     /// The startup RAM clear finished.
     Cleared,
-}
-
-impl EnemyStaging {
-    /// The source range reserved for the starting room's enemy tiles.
-    pub const WRAM: core::ops::Range<usize> = 0x7000..0x9800;
-
-    /// Admit the staging buffer at the origin of a scoped startup.
-    #[must_use]
-    pub fn admit(wram: &[u8]) -> Option<Self> {
-        wram.get(Self::WRAM)?
-            .iter()
-            .all(|&byte| byte == 0)
-            .then_some(Self::Cleared)
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -370,13 +355,13 @@ impl RoomVideo {
         let start = *queued;
         let end = start.checked_add(ENEMY_UPLOAD_BYTES)?;
         let to = u16::try_from(ENEMY_SHEET_DESTINATION.checked_add(start / 2)?).ok()?;
-        let offset = ENEMY_SHEET_SOURCE.checked_add(u16::try_from(start).ok()?)?;
+        let from = ENEMY_TILE_BUFFER.advanced(u16::try_from(start).ok()?);
         let source = source.get(start..end)?;
         self.video.batch.vram.push(VramTransfer {
             to: VramWord(to),
             step: VramStep::Row,
             source: VramSource::Words {
-                from: BusAddress { bank: 0x7e, offset },
+                from,
                 words: source
                     .as_chunks::<2>()
                     .0
@@ -419,10 +404,7 @@ impl RoomVideo {
             to: VramWord(0x7000),
             step: VramStep::Row,
             source: VramSource::Words {
-                from: BusAddress {
-                    bank: 0xb0,
-                    offset: 0xc400,
-                },
+                from: OVERLAY_SOURCE,
                 words: bytes
                     .as_chunks::<2>()
                     .0
@@ -601,37 +583,16 @@ impl RoomVideo {
         Ok(serviced)
     }
 
-    /// Advance through ROM and, when available, the mapped low WRAM at the source wrap.
-    ///
-    /// With no WRAM source, retain the transfer at the ROM boundary.
-    /// Returns `None` for a missing or incoherent transfer or a short supplied WRAM source.
+    /// Publish the available bytes from the object's DMA source in transfer order.
+    /// Returns `None` for a missing or incoherent transfer.
     #[must_use]
-    pub fn finish_standard_objects(
-        &mut self,
-        graphics: &StandardGraphics,
-        low_wram: Option<&[u8]>,
-    ) -> Option<()> {
+    pub fn finish_standard_objects(&mut self, source: &[u8]) -> Option<()> {
         let mut transfer = self.standard_objects?;
-        let rom_bytes = u16::try_from(graphics.sprites.len()).ok()?;
-        if let Some(low_wram) = low_wram {
-            let wrapped = usize::from(transfer.length.checked_sub(rom_bytes)?);
-            let mut source = graphics.sprites.clone();
-            source.extend_from_slice(low_wram.get(..wrapped)?);
-            transfer
-                .advance(&mut self.video.memory.vram, &source, transfer.length, false)
-                .ok()?;
-            transfer.drain(&mut self.video.memory.vram).ok()?;
-        } else {
-            transfer
-                .advance(
-                    &mut self.video.memory.vram,
-                    &graphics.sprites,
-                    rom_bytes,
-                    false,
-                )
-                .ok()?;
-            transfer.retire_pending(&mut self.video.memory.vram).ok()?;
-        }
+        let available = u16::try_from(source.len()).ok()?;
+        transfer
+            .advance(&mut self.video.memory.vram, source, available, false)
+            .ok()?;
+        transfer.retire_pending(&mut self.video.memory.vram).ok()?;
         self.standard_objects = Some(transfer);
         Some(())
     }

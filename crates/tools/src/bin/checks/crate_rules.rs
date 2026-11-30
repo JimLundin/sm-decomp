@@ -3,10 +3,11 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
+mod addresses;
 mod inventory;
 
 const ENGINE: [&str; 3] = ["data", "game", "app"];
-const ADDRESSED: [&str; 2] = ["game", "app"];
+const ADDRESSED: [&str; 3] = ["game", "runtime", "app"];
 const CRATES_IO: &str = "registry+https://github.com/rust-lang/crates.io-index";
 
 struct Rule {
@@ -516,6 +517,7 @@ pub fn run(root: &Path) -> Result<Vec<String>, String> {
     let text = fs::read_to_string(&readme).map_err(|e| format!("{}: {e}", readme.display()))?;
     findings.extend(inventory::findings(&metadata, &text)?);
     scan(root, &mut findings)?;
+    addresses::scan(root, &mut findings)?;
     let mut files = Vec::new();
     rust_files(&root.join("crates/data/src"), &mut files)?;
     for file in files {

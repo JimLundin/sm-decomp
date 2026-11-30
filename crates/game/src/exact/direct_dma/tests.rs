@@ -3,14 +3,7 @@ use super::*;
 #[test]
 fn selected_read_at_the_end_of_the_available_span_is_refused_atomically() {
     let mut memory = vec![0xabcd; crate::state::video::VRAM_WORDS];
-    let mut transfer = Transfer::new(
-        BusAddress {
-            bank: 0,
-            offset: u16::MAX,
-        },
-        VramWord(0),
-        2,
-    );
+    let mut transfer = Transfer::new(BusAddress::default().advanced(u16::MAX), VramWord(0), 2);
     transfer.advance(&mut memory, &[0x12], 1, false).unwrap();
     let held = (transfer, memory.clone());
     assert_eq!(

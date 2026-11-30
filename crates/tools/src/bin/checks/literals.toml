@@ -101,7 +101,6 @@
 ["crates/game/src/production/played/room_video.rs"]
 "const ENEMY_SHEET_BYTES" = { "0x2800" = 1 }
 "const ENEMY_SHEET_DESTINATION" = { "0x6c00" = 1 }
-"const ENEMY_SHEET_SOURCE" = { "0x7000" = 1 }
 "const ENEMY_UPLOAD_BYTES" = { "0x0800" = 1 }
 "const OPENING_HUD" = { "0x5800" = 1, "0x5880" = 1 }
 "const OVERLAY_END" = { "0x7200" = 1 }
@@ -112,13 +111,12 @@
 "const SHAFT_BG2_STAGING" = { "0x0800" = 1, "0x0c00" = 1 }
 "const STANDARD_BG3" = { "0x4000" = 1, "0x4800" = 1 }
 "impl Default for RoomVideo::fn default" = { "4" = 1, "6" = 1 }
-"impl EnemyStaging::const WRAM" = { "0x7000" = 1, "0x9800" = 1 }
 "impl RoomVideo::fn finish_ridley_main_screen" = { "4" = 1 }
 "impl RoomVideo::fn finish_shaft_hdma" = { "3" = 1 }
 "impl RoomVideo::fn idle_hdma" = { "2" = 1, "5" = 1, "6" = 1 }
 "impl RoomVideo::fn queue_beam_tiles" = { "0x6300" = 1 }
-"impl RoomVideo::fn queue_enemy_tiles" = { "0x7e" = 1, "2" = 2 }
-"impl RoomVideo::fn queue_overlay_tiles" = { "0x7000" = 1, "0xb0" = 1, "0xc400" = 1, "2" = 1 }
+"impl RoomVideo::fn queue_enemy_tiles" = { "2" = 2 }
+"impl RoomVideo::fn queue_overlay_tiles" = { "0x7000" = 1, "2" = 1 }
 "impl RoomVideo::fn reset_ridley_main_screen" = { "4" = 1 }
 "impl RoomVideo::fn standard_graphics" = { "0x6000" = 1 }
 "impl RoomVideo::fn tileset" = { "2" = 1 }
