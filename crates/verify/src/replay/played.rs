@@ -589,8 +589,8 @@ impl<'a> Run<'a> {
             return Ok(None);
         }
         match import::start::hud(rom, start) {
-            Ok(asset) => hud::opening(&asset).map(Some),
-            Err(import::start::HudError::Room) => Ok(None),
+            Ok(Some(asset)) => hud::opening(&asset).map(Some),
+            Ok(None) => Ok(None),
             Err(_) => Err(data_failure(None, "played opening HUD import")),
         }
     }

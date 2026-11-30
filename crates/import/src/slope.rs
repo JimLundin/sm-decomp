@@ -1,6 +1,7 @@
 //! Read the slope surfaces, speed factors and square quadrants.
 
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::reader::{Reader, Refused};
+use crate::rom::{Lorom, RomAddress};
 use data::level::slope::{COLUMNS, SHAPES, SQUARE_SHAPES, Slopes, Square, Surface};
 
 /// The surface heights: 32 shapes of 16 bytes, one per pixel column.
@@ -21,11 +22,16 @@ const HEIGHT: u8 = 0x1f;
 ///
 /// # Errors
 ///
-/// [`AddressError`] when a table is outside the image.
-pub fn load(rom: Lorom<'_>) -> Result<Slopes, AddressError> {
-    let squares = rom.read(SQUARES, SQUARE_SHAPES.wrapping_mul(4))?;
-    let surfaces = rom.read(SURFACES, SHAPES.wrapping_mul(COLUMNS))?;
-    let factors = rom.read(FACTORS, SHAPES.wrapping_mul(FACTOR_BYTES))?;
+/// [`Refused`] when a table is outside the image.
+pub fn load(rom: Lorom<'_>) -> Result<Slopes, Refused> {
+    let read = Reader::new(rom, "square slope shapes");
+    let squares = read.bytes(SQUARES, SQUARE_SHAPES.wrapping_mul(4))?;
+    let surfaces = read
+        .record("slope surfaces")
+        .bytes(SURFACES, SHAPES.wrapping_mul(COLUMNS))?;
+    let factors = read
+        .record("slope speed factors")
+        .bytes(FACTORS, SHAPES.wrapping_mul(FACTOR_BYTES))?;
     Ok(decode(squares, surfaces, factors))
 }
 

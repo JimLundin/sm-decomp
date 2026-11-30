@@ -3,21 +3,24 @@ use super::*;
 #[test]
 fn patch_checks_alignment_capacity_and_complete_tiles() {
     let bytes = [0; 32];
+    let read = Reader::new(Lorom::new(&bytes), "test patch");
     assert_eq!(
-        patch(0x1820, &bytes, FOREGROUND_BASE, 1024).unwrap().first,
+        patch(read, 0x1820, &bytes, FOREGROUND_BASE, 1024)
+            .unwrap()
+            .first,
         TileRef(898)
     );
     assert_eq!(
-        patch(0x1821, &bytes, FOREGROUND_BASE, 1024),
-        Err(ImportError::Transfer)
+        patch(read, 0x1821, &bytes, FOREGROUND_BASE, 1024),
+        Err(read.refused(Why::Layout))
     );
     assert_eq!(
-        patch(0x1820, &bytes[..31], FOREGROUND_BASE, 1024),
-        Err(ImportError::Transfer)
+        patch(read, 0x1820, &bytes[..31], FOREGROUND_BASE, 1024),
+        Err(read.refused(Why::Layout))
     );
     assert_eq!(
-        patch(0x1820, &bytes, FOREGROUND_BASE, 898),
-        Err(ImportError::Transfer)
+        patch(read, 0x1820, &bytes, FOREGROUND_BASE, 898),
+        Err(read.refused(Why::Layout))
     );
 }
 
@@ -52,5 +55,8 @@ fn checked_warning_imports_from_the_cartridge() {
         .file_offset(RomAddress::new(BANK, SPRITE_LIST.wrapping_add(5)))
         .unwrap();
     malformed[dest] ^= 1;
-    assert_eq!(import(Lorom::new(&malformed)), Err(ImportError::Transfer));
+    assert_eq!(
+        import(Lorom::new(&malformed)),
+        Err(Refused::new("Ceres warning sprite transfers", Why::Layout))
+    );
 }

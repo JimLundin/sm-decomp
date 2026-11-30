@@ -6,16 +6,15 @@
 //! the flashing enemies' palettes sit at fixed places, and the Ceres doors' two colour sets
 //! beside their species' code. A room state's enemy population places the Ceres doors.
 
-use crate::ColourError;
-use crate::art::{colours, palette, read_colours};
-use crate::enemy::{EnemyError, SpeciesKey};
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::enemy::SpeciesKey;
+use crate::reader::{Reader, Refused, Why};
+use crate::rom::{Lorom, RomAddress};
 use data::assets::actors::{
     Actors, BLUE_BRINSTAR_FACE_BLOCK, BeaconColours, CERES_DOOR, CERES_RIDLEY, CeresRidleyColours,
     DoorEnemyTiles, ELEVATOR, EnemyGraphics, EnemyTilePatch, EyeShades, GEEGA, Getaway,
     MORPH_BALL_EYE, ROACH, SIDEHOPPER, SUPER_SIDEHOPPER, Species, SpriteRow, ZOOMER,
 };
-use data::assets::art::ROW_COLOURS;
+use data::assets::art::{Colour, ROW_COLOURS};
 use data::assets::world::{
     CeresDoorKind, CeresDoorPlacement, CeresVentFacing, CeresVentPlacement, Pair, Side,
 };
@@ -93,68 +92,35 @@ const ROM_HALF: u16 = 0x8000;
 /// The bytes of a palette row: a word a colour.
 const ROW_BYTES: usize = 2 * ROW_COLOURS;
 
-/// Why the actors' colours or a graphics set don't import.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ActorsError {
-    /// A table is outside the image.
-    Address(AddressError),
-    /// A colour table contains a word wider than 15 bits.
-    Colours(RomAddress),
-    /// A graphics set names a species the registry has no id for.
-    Unregistered(RomAddress),
-    /// A graphics set gives a species a palette row past the eight.
-    Row(RomAddress),
-    /// A species header could not be read.
-    Species(EnemyError),
-    /// Ridley's eye has no steps, its steps have no end byte before its sets, or a step names a
-    /// colour set past them.
-    EyeSteps,
-    /// The code that sets Ridley's tail's hit worth is not the load and store expected there, or
-    /// the worth it loads is more than the most whole energy, 32767.
-    TailWorth,
-}
-
-impl From<ColourError> for ActorsError {
-    fn from(error: ColourError) -> Self {
-        match error {
-            ColourError::Address(error) => Self::Address(error),
-            ColourError::Bits(at) => Self::Colours(at),
-        }
-    }
-}
-
-impl From<AddressError> for ActorsError {
-    fn from(error: AddressError) -> Self {
-        Self::Address(error)
-    }
-}
-
 /// Every registered species' palette, the shared sprite palettes, the Ceres doors' colours and
 /// Ceres Ridley's, and his tail's hit worth.
 ///
 /// # Errors
 ///
-/// [`ActorsError::Colours`] for a word wider than 15 bits, [`ActorsError::Address`] for a
-/// table outside the image, [`ActorsError::EyeSteps`] for an eye step with no corresponding
-/// colour set, or [`ActorsError::TailWorth`] for an invalid tail hit instruction or amount.
-pub fn import(rom: Lorom<'_>) -> Result<Actors, ActorsError> {
+/// Refuses a table outside the image, an invalid eye colour step, and an unknown tail attack
+/// or its hit worth outside the supported energy range.
+pub fn import(rom: Lorom<'_>) -> Result<Actors, Refused> {
     let species = PLACES
         .iter()
         .map(|&(id, pointer)| {
+            let name = format!("species {} palette", id.0);
+            let read = Reader::new(rom, &name);
             let header = RomAddress::new(SPECIES_BANK, pointer);
-            let [bank, _] = word(rom, header, PALETTE_BANK)?.to_le_bytes();
-            let pointer = word(rom, header, PALETTE_POINTER)?;
+            let [bank, _] = read
+                .word(read.advance(header, PALETTE_BANK)?)?
+                .to_le_bytes();
+            let pointer = read.word(read.advance(header, PALETTE_POINTER)?)?;
             // A pointer outside a bank's ROM half names no palette of the species' own.
             let palette = (pointer >= ROM_HALF)
-                .then(|| palette(rom, RomAddress::new(bank, pointer)))
+                .then(|| read.palette(RomAddress::new(bank, pointer)))
                 .transpose()?;
             Ok(Species { id, palette })
         })
-        .collect::<Result<_, ActorsError>>()?;
+        .collect::<Result<_, Refused>>()?;
     Ok(Actors {
         species,
-        common: palette(rom, COMMON)?,
-        flash: palette(rom, FLASH)?,
+        common: Reader::new(rom, "common sprite palette").palette(COMMON)?,
+        flash: Reader::new(rom, "flashing enemy palette").palette(FLASH)?,
         ceres_doors: crate::palette::ceres_doors(rom)?,
         beacon: beacon(rom)?,
         ceres_ridley: ceres_ridley_colours(rom)?,
@@ -166,22 +132,23 @@ pub fn import(rom: Lorom<'_>) -> Result<Actors, ActorsError> {
 ///
 /// # Errors
 /// An incomplete spritemap returns an address error.
-pub fn attached_ridley_door(rom: Lorom<'_>) -> Result<Spritemap, AddressError> {
-    crate::spritemap::load(rom, RomAddress::new(0xa6, 0xa329))
+pub fn attached_ridley_door(rom: Lorom<'_>) -> Result<Spritemap, Refused> {
+    Reader::new(rom, "Ceres Ridley attached door").spritemap(RomAddress::new(0xa6, 0xa329))
 }
 
 /// The whole energy Ceres Ridley's tail's hit is worth: the operand of his set-up's load, read
 /// only where that load and the store after it are the ones expected, and only up to the most
 /// whole energy, [`MOST_WORTH`].
-fn ceres_tail_worth(rom: Lorom<'_>) -> Result<u16, ActorsError> {
-    let code = rom.read(TAIL_WORTH_LOAD, 7)?;
+fn ceres_tail_worth(rom: Lorom<'_>) -> Result<u16, Refused> {
+    let read = Reader::new(rom, "Ceres Ridley tail hit worth");
+    let code = read.bytes(TAIL_WORTH_LOAD, 7)?;
     match code {
         [LOAD, low, high, store @ ..] if *store == TAIL_WORTH_STORE => {
             Some(u16::from_le_bytes([*low, *high]))
                 .filter(|&worth| worth <= MOST_WORTH)
-                .ok_or(ActorsError::TailWorth)
+                .ok_or_else(|| read.refused(Why::Range))
         }
-        _ => Err(ActorsError::TailWorth),
+        _ => Err(read.refused(Why::Unknown)),
     }
 }
 
@@ -190,19 +157,17 @@ const MOST_WORTH: u16 = 0x7fff;
 
 /// The shaft beacon's colour sets: its table holds a row of eight colours for each step, whose
 /// first six are the step's set.
-fn beacon(rom: Lorom<'_>) -> Result<BeaconColours, ColourError> {
+fn beacon(rom: Lorom<'_>) -> Result<BeaconColours, Refused> {
     const ROW_BYTES: usize = 16;
-    let mut sets =
-        [[data::assets::art::Colour::BLACK; BeaconColours::SHADES]; BeaconColours::STEPS];
-    for (step, set) in sets.iter_mut().enumerate() {
-        let at = BEACON
-            .advance(step.saturating_mul(ROW_BYTES))
-            .ok_or(AddressError::PastEnd(BEACON))?;
-        let row = rom.read(at, ROW_BYTES)?;
+    const SHADE_BYTES: usize = 2 * BeaconColours::SHADES;
+    let read = Reader::new(rom, "shaft beacon palettes");
+    let bytes = read.bytes(BEACON, ROW_BYTES * BeaconColours::STEPS)?;
+    let mut sets = [[Colour::BLACK; BeaconColours::SHADES]; BeaconColours::STEPS];
+    for (set, row) in sets.iter_mut().zip(bytes.as_chunks::<ROW_BYTES>().0) {
         let shades = row
-            .first_chunk::<{ 2 * BeaconColours::SHADES }>()
-            .ok_or(AddressError::PastEnd(at))?;
-        *set = colours(shades).ok_or(ColourError::Bits(at))?;
+            .first_chunk::<SHADE_BYTES>()
+            .ok_or_else(|| read.refused(Why::Layout))?;
+        *set = crate::art::colours(shades).ok_or_else(|| read.refused(Why::Range))?;
     }
     Ok(BeaconColours { sets })
 }
@@ -214,15 +179,10 @@ fn beacon(rom: Lorom<'_>) -> Result<BeaconColours, ColourError> {
 ///
 /// # Errors
 ///
-/// [`CeresActorsError::Population`] when the population runs outside the image or its bank,
-/// and [`CeresActorsError::Kind`] when a door's first parameter names none of these.
-pub fn ceres_doors(
-    rom: Lorom<'_>,
-    at: RomAddress,
-) -> Result<Vec<CeresDoorPlacement>, CeresActorsError> {
+/// Refuses unreadable populations and a first parameter that names no door kind.
+pub fn ceres_doors(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<CeresDoorPlacement>, Refused> {
     let door = SpeciesKey(CERES_DOOR_PLACE);
-    crate::enemy::population(rom, at)
-        .map_err(CeresActorsError::Population)?
+    crate::enemy::population(rom, at)?
         .placements
         .iter()
         .enumerate()
@@ -231,7 +191,7 @@ pub fn ceres_doors(
             Ok(CeresDoorPlacement {
                 slot,
                 kind: ceres_door_kind(placed.parameter_1)
-                    .ok_or(CeresActorsError::Kind(placed.parameter_1))?,
+                    .ok_or_else(|| Refused::new("Ceres door kind", Why::Unknown))?,
                 position: Pair {
                     x: Wrapping(placed.x),
                     y: Wrapping(placed.y),
@@ -245,11 +205,10 @@ pub fn ceres_doors(
 ///
 /// # Errors
 ///
-/// [`CeresActorsError::Population`] when the population runs outside the image or its bank.
-pub fn ceres_ridley(rom: Lorom<'_>, at: RomAddress) -> Result<bool, CeresActorsError> {
+/// Refuses a population that runs outside the image or its bank.
+pub fn ceres_ridley(rom: Lorom<'_>, at: RomAddress) -> Result<bool, Refused> {
     let ridley = SpeciesKey(CERES_RIDLEY_PLACE);
-    Ok(crate::enemy::population(rom, at)
-        .map_err(CeresActorsError::Population)?
+    Ok(crate::enemy::population(rom, at)?
         .placements
         .iter()
         .any(|placed| placed.species == ridley))
@@ -259,12 +218,8 @@ pub fn ceres_ridley(rom: Lorom<'_>, at: RomAddress) -> Result<bool, CeresActorsE
 ///
 /// # Errors
 /// The population fails to decode or names an unknown vent direction.
-pub fn ceres_vents(
-    rom: Lorom<'_>,
-    at: RomAddress,
-) -> Result<Vec<CeresVentPlacement>, CeresActorsError> {
-    crate::enemy::population(rom, at)
-        .map_err(CeresActorsError::Population)?
+pub fn ceres_vents(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<CeresVentPlacement>, Refused> {
+    crate::enemy::population(rom, at)?
         .placements
         .iter()
         .enumerate()
@@ -277,7 +232,7 @@ pub fn ceres_vents(
                 3 => CeresVentFacing::Right,
                 4 => CeresVentFacing::ShaftLeft,
                 5 => CeresVentFacing::ShaftRight,
-                other => return Err(CeresActorsError::Kind(other)),
+                _ => return Err(Refused::new("Ceres steam vent direction", Why::Unknown)),
             };
             Ok(CeresVentPlacement {
                 slot,
@@ -306,42 +261,31 @@ const fn ceres_door_kind(parameter: u16) -> Option<CeresDoorKind> {
     }
 }
 
-/// Why a population's Ceres actors don't import.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CeresActorsError {
-    /// The population doesn't decode.
-    Population(EnemyError),
-    /// An unknown first parameter for a station actor.
-    Kind(u16),
-}
-
 /// The graphics set at `at`, a room state's: each species it loads, in order, with its row.
 ///
 /// # Errors
 ///
-/// [`ActorsError`] when the set runs outside the image, or names a species we have no id for
+/// [`Refused`] when the set runs outside the image, or names a species we have no id for
 /// or a row past the eight.
-pub fn graphics_set(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<EnemyGraphics>, ActorsError> {
+pub fn graphics_set(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<EnemyGraphics>, Refused> {
+    let read = Reader::new(rom, "enemy graphics set");
     let mut set = Vec::new();
     let mut place = at;
     loop {
-        let species = word(rom, place, 0)?;
+        let species = read.word(place)?;
         if species == END_OF_SET {
             return Ok(set);
         }
-        let named = RomAddress::new(SPECIES_BANK, species);
         let id = PLACES
             .iter()
             .find_map(|&(id, pointer)| (pointer == species).then_some(id))
-            .ok_or(ActorsError::Unregistered(named))?;
-        let [row, _] = word(rom, place, 2)?.to_le_bytes();
+            .ok_or_else(|| read.refused(Why::Unknown))?;
+        let [row, _] = read.word(read.advance(place, 2)?)?.to_le_bytes();
         set.push(EnemyGraphics {
             species: id,
-            row: SpriteRow::new(row).ok_or(ActorsError::Row(named))?,
+            row: SpriteRow::new(row).ok_or_else(|| read.refused(Why::Range))?,
         });
-        place = place
-            .advance(ENTRY_BYTES)
-            .ok_or(AddressError::PastEnd(place))?;
+        place = read.advance(place, ENTRY_BYTES)?;
     }
 }
 
@@ -352,8 +296,9 @@ pub fn graphics_set(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<EnemyGraphics>
 pub fn starting_enemy_tiles(
     rom: Lorom<'_>,
     at: RomAddress,
-) -> Result<Vec<EnemyTilePatch>, ActorsError> {
-    let common = rom.read(RomAddress::new(0x9a, 0xea00), 0x200)?;
+) -> Result<Vec<EnemyTilePatch>, Refused> {
+    let read = Reader::new(rom, "starting enemy tile set");
+    let common = read.bytes(RomAddress::new(0x9a, 0xea00), 0x200)?;
     let mut patches = vec![EnemyTilePatch {
         offset: 0,
         bytes: common.to_vec(),
@@ -361,12 +306,12 @@ pub fn starting_enemy_tiles(
     let mut next = 0x800_u16;
     let mut place = at;
     loop {
-        let key = word(rom, place, 0)?;
+        let key = read.word(place)?;
         if key == END_OF_SET {
             return Ok(patches);
         }
-        let species = crate::enemy::species(rom, SpeciesKey(key)).map_err(ActorsError::Species)?;
-        let row = word(rom, place, 2)?;
+        let species = crate::enemy::species(rom, SpeciesKey(key))?;
+        let row = read.word(read.advance(place, 2)?)?;
         let size = usize::from(species.tile_bytes & 0x7fff);
         let offset = if species.tile_bytes & 0x8000 == 0 {
             next
@@ -376,12 +321,10 @@ pub fn starting_enemy_tiles(
         };
         patches.push(EnemyTilePatch {
             offset: usize::from(offset),
-            bytes: rom.read(species.tiles, size)?.to_vec(),
+            bytes: read.bytes(species.tiles, size)?.to_vec(),
         });
         next = next.wrapping_add(species.tile_bytes);
-        place = place
-            .advance(ENTRY_BYTES)
-            .ok_or(AddressError::PastEnd(place))?;
+        place = read.advance(place, ENTRY_BYTES)?;
     }
 }
 
@@ -392,20 +335,21 @@ pub fn starting_enemy_tiles(
 pub(crate) fn door_enemy_tiles(
     rom: Lorom<'_>,
     at: RomAddress,
-) -> Result<Vec<DoorEnemyTiles>, ActorsError> {
+) -> Result<Vec<DoorEnemyTiles>, Refused> {
+    let read = Reader::new(rom, "door enemy tile set");
     let mut uploads = Vec::new();
     let mut next = 0x7000_usize;
     let mut place = at;
     loop {
-        let key = word(rom, place, 0)?;
+        let key = read.word(place)?;
         if key == END_OF_SET {
             return Ok(uploads);
         }
-        let species = crate::enemy::species(rom, SpeciesKey(key)).map_err(ActorsError::Species)?;
-        let bytes = rom.read(species.tiles, usize::from(species.tile_bytes & 0x7fff))?;
+        let species = crate::enemy::species(rom, SpeciesKey(key))?;
+        let bytes = read.bytes(species.tiles, usize::from(species.tile_bytes & 0x7fff))?;
         let (pairs, rest) = bytes.as_chunks::<2>();
         if !rest.is_empty() {
-            return Err(ActorsError::Address(AddressError::PastEnd(species.tiles)));
+            return Err(read.refused(Why::Layout));
         }
         let to = if species.tile_bytes & 0x8000 == 0 {
             let to = next;
@@ -413,87 +357,71 @@ pub(crate) fn door_enemy_tiles(
             to
         } else {
             // Reserved uploads select their absolute VRAM slot from the palette word.
-            0x6000 | usize::from((word(rom, place, 2)? >> 4) & 0x0f00)
+            0x6000 | usize::from((read.word(read.advance(place, 2)?)? >> 4) & 0x0f00)
         };
         uploads.push(DoorEnemyTiles {
             to,
             words: pairs.iter().copied().map(u16::from_le_bytes).collect(),
         });
-        place = place
-            .advance(ENTRY_BYTES)
-            .ok_or(AddressError::PastEnd(place))?;
+        place = read.advance(place, ENTRY_BYTES)?;
     }
 }
 
 /// Ridley's room's colours in Ceres, the baby's four colour sets, each of colours 1 to 15, and
 /// the sets his eye and his body fade in through, the eye's by its steps.
-fn ceres_ridley_colours(rom: Lorom<'_>) -> Result<CeresRidleyColours, ActorsError> {
+fn ceres_ridley_colours(rom: Lorom<'_>) -> Result<CeresRidleyColours, Refused> {
     let [rest, glow1, glow2, glow3] = BABY_SETS;
-    let eye_sets: Vec<EyeShades> = colour_sets(rom, EYE_SETS)?;
+    let eye_sets: Vec<EyeShades> =
+        colour_sets(Reader::new(rom, "Ceres Ridley eye colours"), EYE_SETS)?;
     // The steps and their end byte sit between the steps' start and the eye's sets.
     let space = usize::from(EYE_SETS.offset.saturating_sub(EYE_STEPS.offset));
-    let bytes = rom.read(EYE_STEPS, space)?;
+    let read = Reader::new(rom, "Ceres Ridley eye steps");
+    let bytes = read.bytes(EYE_STEPS, space)?;
     let end = bytes
         .iter()
         .position(|&step| step == END_OF_STEPS)
-        .ok_or(ActorsError::EyeSteps)?;
+        .ok_or_else(|| read.refused(Why::Layout))?;
     let eye_steps = bytes
         .iter()
         .take(end)
         .map(|&step| eye_sets.get(usize::from(step)).copied())
         .collect::<Option<Vec<_>>>()
         .filter(|steps| !steps.is_empty())
-        .ok_or(ActorsError::EyeSteps)?;
-    let wall_position = |at| -> Result<_, AddressError> {
+        .ok_or_else(|| read.refused(Why::Layout))?;
+    let read = read.record("Ceres Ridley getaway walls");
+    let wall_position = |at| -> Result<_, Refused> {
         Ok(Pair {
-            x: Wrapping(word(rom, at, 2)?),
-            y: Wrapping(word(rom, at, 4)?),
+            x: Wrapping(read.word(read.advance(at, 2)?)?),
+            y: Wrapping(read.word(read.advance(at, 4)?)?),
         })
     };
+    let baby_palette = read.record("Ceres baby palette");
     Ok(CeresRidleyColours {
         getaway: Getaway {
             left_wall: wall_position(GETAWAY_LEFT)?,
             right_wall: wall_position(GETAWAY_RIGHT)?,
-            body_colours: read_colours(rom, GETAWAY_BODY)?,
-            wall_colours: read_colours(rom, GETAWAY_WALLS)?,
+            body_colours: Reader::new(rom, "Ceres getaway body colours").colours(GETAWAY_BODY)?,
+            wall_colours: Reader::new(rom, "Ceres getaway wall colours").colours(GETAWAY_WALLS)?,
         },
         eye_steps,
-        body_sets: colour_sets(rom, BODY_SETS)?,
-        door: palette(rom, RIDLEY_ROOM)?,
-        baby: palette(
-            rom,
-            RIDLEY_ROOM
-                .advance(ROW_BYTES)
-                .ok_or(AddressError::PastEnd(RIDLEY_ROOM))?,
-        )?,
-        rest: read_colours(rom, rest)?,
-        glow1: read_colours(rom, glow1)?,
-        glow2: read_colours(rom, glow2)?,
-        glow3: read_colours(rom, glow3)?,
+        body_sets: colour_sets(Reader::new(rom, "Ceres Ridley body colours"), BODY_SETS)?,
+        door: Reader::new(rom, "Ceres Ridley door palette").palette(RIDLEY_ROOM)?,
+        baby: baby_palette.palette(baby_palette.advance(RIDLEY_ROOM, ROW_BYTES)?)?,
+        rest: Reader::new(rom, "Ceres baby resting colours").colours(rest)?,
+        glow1: Reader::new(rom, "Ceres baby first glow").colours(glow1)?,
+        glow2: Reader::new(rom, "Ceres baby second glow").colours(glow2)?,
+        glow3: Reader::new(rom, "Ceres baby third glow").colours(glow3)?,
     })
 }
 
 /// The fade's [`FADE_SETS`] colour sets of `N` colours each, one after another from `at`.
 fn colour_sets<const N: usize>(
-    rom: Lorom<'_>,
+    read: Reader<'_>,
     at: RomAddress,
-) -> Result<Vec<[data::assets::art::Colour; N]>, ColourError> {
+) -> Result<Vec<[Colour; N]>, Refused> {
     (0..FADE_SETS)
-        .map(|set| {
-            let place = at.advance(N.saturating_mul(2).saturating_mul(set));
-            read_colours(rom, place.ok_or(AddressError::PastEnd(at))?)
-        })
+        .map(|set| read.colours(read.advance(at, N.saturating_mul(2).saturating_mul(set))?))
         .collect()
-}
-
-/// The little-endian word `offset` bytes past `at`.
-fn word(rom: Lorom<'_>, at: RomAddress, offset: usize) -> Result<u16, AddressError> {
-    let place = at.advance(offset).ok_or(AddressError::PastEnd(at))?;
-    let bytes: &[u8; 2] = rom
-        .read(place, 2)?
-        .try_into()
-        .map_err(|_| AddressError::PastEnd(place))?;
-    Ok(u16::from_le_bytes(*bytes))
 }
 
 #[cfg(test)]

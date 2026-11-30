@@ -2,7 +2,8 @@
 
 use super::POSE_COUNT;
 use super::animation::reached;
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::reader::{Reader, Refused};
+use crate::rom::{Lorom, RomAddress};
 use data::pose::animation::{AnimationDelays, DelayList};
 use data::pose::tiles::{
     FrameTiles, Graphics, GraphicsRef, SamusTiles, TileDefinition, TileDefinitionId,
@@ -31,36 +32,19 @@ const NO_BOTTOM: u8 = 0xFF;
 /// The banks Samus's graphics are in.
 pub const GRAPHICS_BANKS: std::ops::RangeInclusive<u8> = 0x9B..=0x9F;
 
-/// The little-endian word at `address`.
-fn word(rom: Lorom<'_>, address: RomAddress) -> Result<u16, AddressError> {
-    let bytes = rom.read(address, 2)?;
-    let pair = bytes
-        .first_chunk::<2>()
-        .ok_or(AddressError::PastEnd(address))?;
-    Ok(u16::from_le_bytes(*pair))
-}
-
-/// `address` moved on by `count` bytes, in the bank.
-fn at(address: RomAddress, count: usize) -> Result<RomAddress, AddressError> {
-    address.advance(count).ok_or(AddressError::PastEnd(address))
-}
-
 /// A frame's top and bottom tiles definition pointers, as `$92:8000` computes them.
 fn frame_pointers(
-    rom: Lorom<'_>,
+    read: Reader<'_>,
     first: u16,
     frame: usize,
-) -> Result<(u16, Option<u16>), AddressError> {
-    let address = at(
+) -> Result<(u16, Option<u16>), Refused> {
+    let address = read.advance(
         RomAddress::new(BANK, first),
         frame.wrapping_mul(FRAME_BYTES),
     )?;
-    let [top_list, top_entry, bottom_list, bottom_entry] = rom
-        .read(address, FRAME_BYTES)?
-        .try_into()
-        .map_err(|_| AddressError::PastEnd(address))?;
-    let pointer = |lists: RomAddress, list: u8, entry: u8| -> Result<u16, AddressError> {
-        let list = word(rom, at(lists, usize::from(list).wrapping_mul(2))?)?;
+    let [top_list, top_entry, bottom_list, bottom_entry] = read.array(address)?;
+    let pointer = |lists, list, entry| -> Result<u16, Refused> {
+        let list = read.word(read.advance(lists, usize::from(list).wrapping_mul(2))?)?;
         let offset = u16::from(entry).wrapping_mul(7);
         Ok(list.wrapping_add(offset))
     };
@@ -103,25 +87,28 @@ const fn decode_definition(bytes: [u8; DEFINITION_BYTES]) -> TileDefinition {
 ///
 /// # Errors
 ///
-/// [`AddressError`] if the pose table isn't in the image.
+/// [`Refused`] if the pose table isn't in the image.
 pub(in crate::samus) fn load(
     rom: Lorom<'_>,
     delays: &AnimationDelays,
     poses: &Poses,
-) -> Result<SamusTiles, AddressError> {
+) -> Result<SamusTiles, Refused> {
+    let read = Reader::new(rom, "Samus tile definitions");
     let mut by_pose = Vec::with_capacity(POSE_COUNT);
     for index in 0..POSE_COUNT {
-        let first = word(rom, at(ANIMATION_DEFINITIONS, index.wrapping_mul(2))?)?;
+        let first = read
+            .word(read.advance(ANIMATION_DEFINITIONS, index.wrapping_mul(2))?)
+            .map_err(|error| error.in_record(&format!("pose {index}")))?;
         let pose = PoseId(u16::try_from(index).unwrap_or(u16::MAX));
         let listed = delays.of(pose).map_or(0, DelayList::len);
         let count = listed
             .max(reached(poses, pose).map_or(0, |frame| usize::from(frame.0).wrapping_add(1)));
         let frames: Vec<(u16, Option<u16>)> = (0..count)
             .map_while(|frame| {
-                let pointers = frame_pointers(rom, first, frame).ok()?;
+                let pointers = frame_pointers(read, first, frame).ok()?;
                 let (top, bottom) = pointers;
                 let readable = |pointer: u16| {
-                    rom.read(RomAddress::new(BANK, pointer), DEFINITION_BYTES)
+                    read.bytes(RomAddress::new(BANK, pointer), DEFINITION_BYTES)
                         .is_ok()
                 };
                 (readable(top) && bottom.is_none_or(readable)).then_some(pointers)
@@ -140,13 +127,10 @@ pub(in crate::samus) fn load(
         .iter()
         .map(|&pointer| {
             let address = RomAddress::new(BANK, pointer);
-            let bytes = rom
-                .read(address, DEFINITION_BYTES)?
-                .try_into()
-                .map_err(|_| AddressError::PastEnd(address))?;
+            let bytes = read.array(address)?;
             Ok(decode_definition(bytes))
         })
-        .collect::<Result<Vec<_>, AddressError>>()?;
+        .collect::<Result<Vec<_>, Refused>>()?;
     let id = |pointer: u16| {
         let index = pointers.binary_search(&pointer).unwrap_or_default();
         TileDefinitionId(u16::try_from(index).unwrap_or(u16::MAX))
@@ -170,17 +154,15 @@ pub(in crate::samus) fn load(
 ///
 /// # Errors
 ///
-/// [`AddressError`] if a bank isn't in the image.
-pub fn graphics(
-    rom: Lorom<'_>,
-    banks: std::ops::RangeInclusive<u8>,
-) -> Result<Graphics, AddressError> {
+/// [`Refused`] if a bank isn't in the image.
+pub fn graphics(rom: Lorom<'_>, banks: std::ops::RangeInclusive<u8>) -> Result<Graphics, Refused> {
+    let read = Reader::new(rom, "Samus graphics");
     let banks = banks
         .map(|bank| {
-            let bytes = rom.read(RomAddress::new(bank, ROM_HALF), BANK_BYTES)?;
+            let bytes = read.bytes(RomAddress::new(bank, ROM_HALF), BANK_BYTES)?;
             Ok((bank, bytes.to_vec()))
         })
-        .collect::<Result<_, AddressError>>()?;
+        .collect::<Result<_, Refused>>()?;
     Ok(Graphics::new(banks))
 }
 

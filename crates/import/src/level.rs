@@ -1,6 +1,7 @@
 //! Decode decompressed level and scroll table bytes.
 
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::reader::{Reader, Refused, Why};
+use crate::rom::{Lorom, RomAddress};
 use data::level::{Block, Layer2Block, SCROLL_TABLE_BYTES, ScrollArea};
 use data::room::Screens;
 
@@ -13,41 +14,26 @@ pub struct Level {
     pub layer2: Option<Vec<Layer2Block>>,
 }
 
-/// Why level data doesn't decode.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LevelError {
-    /// Shorter than the size word.
-    NoSize,
-    /// Layer 1's size is odd: not a word a block.
-    OddSize(u16),
-    /// The length is neither layer 1 and the BTS nor those and layer 2.
-    Length {
-        /// Blocks, from the size word.
-        blocks: usize,
-        /// The data's length.
-        len: usize,
-    },
-}
-
 /// The level in `bytes`, decompressed level data; the length says whether layer 2 is
 /// there: 2 + 3n bytes without it, 2 + 5n with it, n the blocks the size word gives.
 ///
 /// # Errors
 ///
-/// [`LevelError`] when the size word is missing or odd, or the length fits neither.
-pub fn decode(bytes: &[u8]) -> Result<Level, LevelError> {
-    let (size, rest) = bytes.split_first_chunk::<2>().ok_or(LevelError::NoSize)?;
+/// [`Refused`] when the size word is missing or odd, or the length fits neither.
+pub fn decode(bytes: &[u8]) -> Result<Level, Refused> {
+    let layout = || Refused::new("level blocks", Why::Layout);
+    let (size, rest) = bytes
+        .split_first_chunk::<2>()
+        .ok_or_else(|| Refused::new("level size", Why::Layout))?;
     let size = u16::from_le_bytes(*size);
     if size & 1 != 0 {
-        return Err(LevelError::OddSize(size));
+        return Err(Refused::new("level size", Why::Range));
     }
     let blocks = usize::from(size >> 1);
-    let length = LevelError::Length {
-        blocks,
-        len: bytes.len(),
-    };
-    let (layer1, rest) = rest.split_at_checked(usize::from(size)).ok_or(length)?;
-    let (bts, layer2) = rest.split_at_checked(blocks).ok_or(length)?;
+    let (layer1, rest) = rest
+        .split_at_checked(usize::from(size))
+        .ok_or_else(layout)?;
+    let (bts, layer2) = rest.split_at_checked(blocks).ok_or_else(layout)?;
     let words = |data: &[u8]| -> Vec<u16> {
         data.as_chunks::<2>()
             .0
@@ -63,7 +49,7 @@ pub fn decode(bytes: &[u8]) -> Result<Level, LevelError> {
                 .map(Layer2Block::from_word)
                 .collect(),
         ),
-        _ => return Err(length),
+        _ => return Err(layout()),
     };
     let layer1 = words(layer1)
         .into_iter()
@@ -89,12 +75,12 @@ const fn names_scroll_table(pointer: RomAddress) -> bool {
 ///
 /// # Errors
 ///
-/// [`AddressError`] when the table is outside the image.
+/// [`Refused`] when the table is outside the image.
 pub fn scroll_areas(
     rom: Lorom<'_>,
     pointer: RomAddress,
     size: Screens,
-) -> Result<Vec<ScrollArea>, AddressError> {
+) -> Result<Vec<ScrollArea>, Refused> {
     let width = usize::from(size.width);
     let screens = width.wrapping_mul(usize::from(size.height));
     if !names_scroll_table(pointer) {
@@ -111,8 +97,8 @@ pub fn scroll_areas(
             })
             .collect());
     }
-    Ok(rom
-        .read(pointer, SCROLL_TABLE_BYTES)?
+    Ok(Reader::new(rom, "scroll areas")
+        .bytes(pointer, SCROLL_TABLE_BYTES)?
         .iter()
         .copied()
         .map(ScrollArea::from)

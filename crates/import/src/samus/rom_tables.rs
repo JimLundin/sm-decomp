@@ -1,6 +1,7 @@
 //! Decode Samus's tables into the records consumed by the engine and content importer.
 
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::reader::{Reader, Refused, Why};
+use crate::rom::{Lorom, RomAddress};
 use data::pose::{MovementType, PoseDefinition, PoseFacing, PoseId, Poses, Shot};
 
 pub mod animation;
@@ -16,36 +17,14 @@ pub(crate) const POSE_COUNT: usize = 0xFD;
 /// Bytes a definition.
 const DEFINITION_BYTES: usize = 8;
 
-/// Why the pose table doesn't decode.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PoseError {
-    /// The table isn't in the image.
-    Address(AddressError),
-    /// A pose's movement type is past the movement handler's table.
-    MovementType {
-        /// The pose.
-        pose: PoseId,
-        /// The byte.
-        value: u8,
-    },
-    /// A pose's shot byte has a clear high nybble but no direction.
-    Shot {
-        /// The pose.
-        pose: PoseId,
-        /// The byte.
-        value: u8,
-    },
-}
-
 /// The table in `rom`.
 ///
 /// # Errors
 ///
-/// [`PoseError`] when the table is outside the image or holds a byte no pose can.
-pub fn poses(rom: Lorom<'_>) -> Result<Poses, PoseError> {
-    let bytes = rom
-        .read(POSE_DEFINITIONS, POSE_COUNT.wrapping_mul(DEFINITION_BYTES))
-        .map_err(PoseError::Address)?;
+/// [`Refused`] when the table is outside the image or holds a byte no pose can.
+pub fn poses(rom: Lorom<'_>) -> Result<Poses, Refused> {
+    let read = Reader::new(rom, "Samus pose definitions");
+    let bytes = read.bytes(POSE_DEFINITIONS, POSE_COUNT.wrapping_mul(DEFINITION_BYTES))?;
     decode_poses(bytes)
 }
 
@@ -53,8 +32,8 @@ pub fn poses(rom: Lorom<'_>) -> Result<Poses, PoseError> {
 ///
 /// # Errors
 ///
-/// [`PoseError`] when an entry holds a movement type or shot byte no pose can.
-fn decode_poses(bytes: &[u8]) -> Result<Poses, PoseError> {
+/// [`Refused`] when an entry holds a movement type or shot byte no pose can.
+fn decode_poses(bytes: &[u8]) -> Result<Poses, Refused> {
     let (entries, _) = bytes.as_chunks::<DEFINITION_BYTES>();
     let definitions = entries
         .iter()
@@ -68,13 +47,14 @@ fn decode_poses(bytes: &[u8]) -> Result<Poses, PoseError> {
 fn definition(
     pose: PoseId,
     [facing, movement, next, shot, y_offset, _, y_radius, _]: [u8; DEFINITION_BYTES],
-) -> Result<PoseDefinition, PoseError> {
+) -> Result<PoseDefinition, Refused> {
     Ok(PoseDefinition {
         facing: PoseFacing::from(facing),
         movement: MovementType::try_from(movement)
-            .map_err(|value| PoseError::MovementType { pose, value })?,
+            .map_err(|_| super::pose_fault(pose, "movement type", Why::Unknown))?,
         next: (next != 0xFF).then_some(PoseId(u16::from(next))),
-        shot: Shot::try_from(shot).map_err(|value| PoseError::Shot { pose, value })?,
+        shot: Shot::try_from(shot)
+            .map_err(|_| super::pose_fault(pose, "shot direction", Why::Unknown))?,
         y_offset: i8::from_le_bytes([y_offset]),
         y_radius,
     })

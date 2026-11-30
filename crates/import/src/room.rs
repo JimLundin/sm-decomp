@@ -1,10 +1,10 @@
 //! Decode room headers, conditions, states and door lists.
 
 pub use crate::address_map::{AddressMap, Location, StatePart};
-use crate::compression::{DecompressError, decompress};
-use crate::level::{Level, LevelError, decode as decode_level, scroll_areas};
-use crate::plm::{PlmError, ScrollLists, population};
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::level::{Level, decode as decode_level, scroll_areas};
+use crate::plm::{ScrollLists, population};
+use crate::reader::{Reader, Refused, Why};
+use crate::rom::{Lorom, RomAddress};
 use data::id::RoomId;
 use data::level::{BlockKind, DoorIndex, ScrollArea};
 use data::plm::PlmPopulation;
@@ -285,77 +285,6 @@ impl Room {
     }
 }
 
-/// Why a room doesn't decode.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RoomError {
-    /// A read outside the image.
-    Address(AddressError),
-    /// A record runs past its bank's end.
-    BankEnd(RomAddress),
-    /// The header names an area that doesn't exist.
-    Area {
-        /// The room.
-        room: RoomKey,
-        /// The area byte.
-        value: u8,
-    },
-    /// A state condition's code names no condition routine.
-    Condition {
-        /// Where the code is.
-        at: RomAddress,
-        /// The code.
-        code: u16,
-    },
-    /// An event state condition names an event number with no meaning. The original would test
-    /// the number's bit; no room of the release names one (every room a load station or a door
-    /// reaches is checked), so the importer refuses an image that does rather than invent an
-    /// event for it.
-    Event {
-        /// Where the condition is.
-        at: RomAddress,
-        /// The event number.
-        number: u8,
-    },
-    /// A room has more states than a [`StateIndex`] counts.
-    TooManyStates(RoomKey),
-    /// A state's level data doesn't decompress.
-    LevelData {
-        /// Where the stream is.
-        at: RomAddress,
-        /// Why.
-        error: DecompressError,
-    },
-    /// A state's level data doesn't decode into blocks.
-    Level {
-        /// Where the stream is.
-        at: RomAddress,
-        /// Why.
-        error: LevelError,
-    },
-    /// A state's scroll table is outside the image.
-    Scroll {
-        /// The state header.
-        state: RomAddress,
-        /// Why.
-        error: AddressError,
-    },
-    /// A state's PLM population doesn't decode.
-    Plm {
-        /// The state header.
-        state: RomAddress,
-        /// Why.
-        error: PlmError,
-    },
-    /// The load list repeats a key or is too long.
-    RoomList,
-}
-
-impl From<AddressError> for RoomError {
-    fn from(error: AddressError) -> Self {
-        Self::Address(error)
-    }
-}
-
 /// The loaded rooms, by ID.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rooms {
@@ -368,9 +297,10 @@ impl Rooms {
     ///
     /// # Errors
     ///
-    /// [`RoomError`] if a key repeats or a room doesn't decode.
-    pub fn load(rom: Lorom<'_>, keys: &[RoomKey]) -> Result<(Self, AddressMap), RoomError> {
-        let map = RoomMap::new(keys.to_vec()).ok_or(RoomError::RoomList)?;
+    /// [`Refused`] if a key repeats or a room doesn't decode.
+    pub fn load(rom: Lorom<'_>, keys: &[RoomKey]) -> Result<(Self, AddressMap), Refused> {
+        let map =
+            RoomMap::new(keys.to_vec()).ok_or_else(|| Refused::new("room list", Why::Layout))?;
         let mut addresses = AddressMap::default();
         let rooms = map
             .iter()
@@ -379,7 +309,7 @@ impl Rooms {
                 record(&mut addresses, id, &decoded);
                 Ok(decoded)
             })
-            .collect::<Result<_, RoomError>>()?;
+            .collect::<Result<_, Refused>>()?;
         Ok((Self { map, rooms }, addresses))
     }
 
@@ -417,31 +347,32 @@ fn record(addresses: &mut AddressMap, id: RoomId, room: &Room) {
 }
 
 /// A cursor over records in one bank.
-struct Reader<'a> {
-    rom: Lorom<'a>,
+struct Cursor<'a> {
+    read: Reader<'a>,
     at: RomAddress,
 }
 
-impl Reader<'_> {
-    fn take<const N: usize>(&mut self) -> Result<[u8; N], RoomError> {
-        let bytes = self.rom.read(self.at, N)?;
-        let array = <[u8; N]>::try_from(bytes).map_err(|_| RoomError::BankEnd(self.at))?;
-        self.at = self.at.advance(N).ok_or(RoomError::BankEnd(self.at))?;
-        Ok(array)
+impl Cursor<'_> {
+    fn take<const N: usize>(&mut self) -> Result<[u8; N], Refused> {
+        let bytes = self.read.array(self.at)?;
+        self.at = self.read.advance(self.at, N)?;
+        Ok(bytes)
     }
 
-    fn byte(&mut self) -> Result<u8, RoomError> {
+    fn byte(&mut self) -> Result<u8, Refused> {
         let [byte] = self.take()?;
         Ok(byte)
     }
 
-    fn word(&mut self) -> Result<u16, RoomError> {
-        self.take().map(u16::from_le_bytes)
+    fn next_word(&mut self) -> Result<u16, Refused> {
+        let word = self.read.word(self.at)?;
+        self.at = self.read.advance(self.at, 2)?;
+        Ok(word)
     }
 
     /// A 16-bit pointer into `bank`.
-    fn pointer(&mut self, bank: u8) -> Result<RomAddress, RoomError> {
-        Ok(RomAddress::new(bank, self.word()?))
+    fn pointer(&mut self, bank: u8) -> Result<RomAddress, Refused> {
+        Ok(RomAddress::new(bank, self.next_word()?))
     }
 }
 
@@ -449,26 +380,32 @@ impl Reader<'_> {
 ///
 /// # Errors
 ///
-/// [`RoomError`] if a record is outside the image, names an unknown area or condition, or
+/// [`Refused`] if a record is outside the image, names an unknown area or condition, or
 /// its level data doesn't decompress.
-pub fn decode(rom: Lorom<'_>, key: RoomKey) -> Result<Room, RoomError> {
-    let mut reader = Reader { rom, at: key.0 };
+pub fn decode(rom: Lorom<'_>, key: RoomKey) -> Result<Room, Refused> {
+    read_room(rom, key).map_err(|error| error.in_record(&format!("room {key:?}")))
+}
+
+fn read_room(rom: Lorom<'_>, key: RoomKey) -> Result<Room, Refused> {
+    let read = Reader::new(rom, "header");
+    let mut reader = Cursor { read, at: key.0 };
     let [index, area, x, y, width, height, up, down, cre] = reader.take()?;
     let size = Screens { width, height };
-    let area = Area::try_from(area).map_err(|value| RoomError::Area { room: key, value })?;
+    let area = Area::try_from(area).map_err(|_| read.refused(Why::Unknown))?;
     let doors = reader.pointer(ROOM_BANK)?;
     let mut conditional = Vec::new();
+    reader.read = read.record("state condition");
     while let Some(condition) = condition(&mut reader)? {
         let at = reader.pointer(ROOM_BANK)?;
-        conditional.push(ConditionalState {
-            condition,
-            state: state(rom, at, size)?,
-        });
+        let state = state(rom, at, size).map_err(|error| {
+            error.in_record(&format!("conditional state {}", conditional.len()))
+        })?;
+        conditional.push(ConditionalState { condition, state });
     }
     if u8::try_from(conditional.len()).is_err() {
-        return Err(RoomError::TooManyStates(key));
+        return Err(Refused::new("states", Why::Range));
     }
-    let default = state(rom, reader.at, size)?;
+    let default = state(rom, reader.at, size).map_err(|error| error.in_record("default state"))?;
     let states = conditional
         .iter()
         .map(|entry| &entry.state)
@@ -493,7 +430,7 @@ fn door_list<'a>(
     rom: Lorom<'_>,
     at: RomAddress,
     states: impl Iterator<Item = &'a RoomState>,
-) -> Result<DoorList, RoomError> {
+) -> Result<DoorList, Refused> {
     let named = states
         .flat_map(|state| &state.layers.layer1)
         .filter_map(|block| {
@@ -506,56 +443,60 @@ fn door_list<'a>(
         .map(DoorIndex::place)
         .max();
     let count = named.map_or(0, |last| last.saturating_add(1));
-    let mut list = Reader { rom, at };
+    let read = Reader::new(rom, "door list");
+    let mut list = Cursor { read, at };
     let doors = (0..count)
         .map(|_| {
             let header = list.pointer(DOOR_BANK)?;
             if header.offset < BANK_ROM {
                 return Ok(Door::HeaderInRam(header.offset));
             }
-            let destination = Reader { rom, at: header }.word()?;
+            let destination = Cursor {
+                read: read.record("door destination"),
+                at: header,
+            }
+            .next_word()?;
             Ok(Door::leading_to(destination))
         })
-        .collect::<Result<_, RoomError>>()?;
+        .collect::<Result<_, Refused>>()?;
     Ok(DoorList { at, doors })
 }
 
 /// The level data at `at`, decompressed and decoded.
-fn level(rom: Lorom<'_>, at: RomAddress) -> Result<(LevelData, Level), RoomError> {
-    let level = decompress(rom.from(at)?)
-        .map(|decoded| LevelData {
-            at,
-            bytes: decoded.bytes,
-        })
-        .map_err(|error| RoomError::LevelData { at, error })?;
-    let layers = decode_level(&level.bytes).map_err(|error| RoomError::Level { at, error })?;
+fn level(rom: Lorom<'_>, at: RomAddress) -> Result<(LevelData, Level), Refused> {
+    let read = Reader::new(rom, "level data");
+    let level = LevelData {
+        at,
+        bytes: read.decompressed(at)?,
+    };
+    let layers = decode_level(&level.bytes)?;
     Ok((level, layers))
 }
 
 /// The next state condition, or `None` at the default condition that ends the list.
-fn condition(reader: &mut Reader<'_>) -> Result<Option<Condition>, RoomError> {
-    let at = reader.at;
-    let condition = match reader.word()? {
+fn condition(reader: &mut Cursor<'_>) -> Result<Option<Condition>, Refused> {
+    let condition = match reader.next_word()? {
         0xe5e6 => return Ok(None),
         0xe5eb => Condition::Door(reader.pointer(DOOR_BANK)?),
         0xe5ff => Condition::MainAreaBossDead,
         0xe612 => {
             let number = reader.byte()?;
-            Condition::Event(event(number).ok_or(RoomError::Event { at, number })?)
+            Condition::Event(event(number).ok_or_else(|| reader.read.refused(Why::Unknown))?)
         }
         0xe629 => Condition::BossDead(BossBits(reader.byte()?)),
         0xe640 => Condition::MorphBall,
         0xe652 => Condition::MorphBallAndMissiles,
         0xe669 => Condition::PowerBombs,
         0xe678 => Condition::SpeedBooster,
-        code => return Err(RoomError::Condition { at, code }),
+        _ => return Err(reader.read.refused(Why::Unknown)),
     };
     Ok(Some(condition))
 }
 
 /// The state header at `at` of a room of `size`, its level data decompressed and decoded.
-fn state(rom: Lorom<'_>, at: RomAddress, size: Screens) -> Result<RoomState, RoomError> {
-    let mut reader = Reader { rom, at };
+fn state(rom: Lorom<'_>, at: RomAddress, size: Screens) -> Result<RoomState, Refused> {
+    let read = Reader::new(rom, "state header");
+    let mut reader = Cursor { read, at };
     let [
         level_low,
         level_high,
@@ -575,11 +516,9 @@ fn state(rom: Lorom<'_>, at: RomAddress, size: Screens) -> Result<RoomState, Roo
     let library_background = reader.pointer(ROOM_BANK)?;
     let setup_code = reader.pointer(ROOM_BANK)?;
     let level_at = crate::rom::address_from_long([level_low, level_high, level_bank]);
-    let (plms, scroll_lists) =
-        population(rom, plm_population).map_err(|error| RoomError::Plm { state: at, error })?;
+    let (plms, scroll_lists) = population(rom, plm_population)?;
     let (level, layers) = level(rom, level_at)?;
-    let scroll_areas =
-        scroll_areas(rom, scroll, size).map_err(|error| RoomError::Scroll { state: at, error })?;
+    let scroll_areas = scroll_areas(rom, scroll, size)?;
     Ok(RoomState {
         at,
         level,

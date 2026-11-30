@@ -1,6 +1,8 @@
 //! Read the Ceres flyby's path and art from the player's ROM.
 
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::reader::{Place, Reader, Refused, Why};
+use crate::rom::Lorom;
+use data::assets::art::Colour;
 use data::assets::ridley_flyby::{Flyby, PathPicture, Tiles};
 use data::assets::world::Pair;
 
@@ -14,39 +16,23 @@ const WINGS: u16 = 0xad45;
 const PICTURES: usize = 112;
 const DESCRIPTOR_BYTES: usize = 9;
 
-/// A flyby source table is missing or malformed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Fault {
-    /// An asset read leaves the image.
-    Address(AddressError),
-    /// The path has an unexpected length, terminator or zoom.
-    Path,
-    /// A body colour exceeds 15 bits.
-    Body,
-    /// A tile descriptor does not describe the expected low-byte update.
-    Tiles,
-}
-
-impl From<AddressError> for Fault {
-    fn from(value: AddressError) -> Self {
-        Self::Address(value)
-    }
-}
-
 /// Import the complete Ceres flyby path, palettes and tilemap updates.
 ///
 /// # Errors
 /// Returns the table's fault if a source is unreadable or malformed.
-pub fn import(rom: Lorom<'_>) -> Result<Flyby, Fault> {
+pub fn import(rom: Lorom<'_>) -> Result<Flyby, Refused> {
+    let read = Reader::new(rom, "Ceres flyby path");
     let path = (0..PICTURES)
         .map(|picture| {
             let offset = picture.saturating_mul(2);
-            let zoom = word(rom, ZOOM, offset)?;
+            let zoom = read.word(read.advance(Place::new(BANK, ZOOM), offset)?)?;
             if zoom > 2048 {
-                return Err(Fault::Path);
+                return Err(read.refused(Why::Layout));
             }
-            let shift =
-                |table| word(rom, table, offset).map(|bits| i16::from_le_bytes(bits.to_le_bytes()));
+            let shift = |table| {
+                read.word(read.advance(Place::new(BANK, table), offset)?)
+                    .map(u16::cast_signed)
+            };
             Ok(PathPicture {
                 shift: Pair {
                     x: shift(X_SHIFT)?.wrapping_neg(),
@@ -56,47 +42,54 @@ pub fn import(rom: Lorom<'_>) -> Result<Flyby, Fault> {
             })
         })
         .collect::<Result<Vec<_>, _>>()?;
-    if word(rom, ZOOM, PICTURES.saturating_mul(2))? != u16::MAX {
-        return Err(Fault::Path);
+    if read.word(read.advance(Place::new(BANK, ZOOM), PICTURES.saturating_mul(2))?)? != u16::MAX {
+        return Err(read.refused(Why::Layout));
     }
-    let mut body = [[data::assets::art::Colour::BLACK; 15]; 9];
+    let read = read.record("Ceres flyby body colours");
+    let mut body = [[Colour::BLACK; 15]; 9];
     for (set, colours) in body.iter_mut().enumerate() {
-        let at = address(BODY, set.saturating_mul(32))?;
-        let bytes = rom.read(at, 30)?;
-        *colours = crate::art::colours(bytes).ok_or(Fault::Body)?;
+        let at = read.advance(Place::new(BANK, BODY), set.saturating_mul(32))?;
+        *colours = read.colours(at)?;
     }
     Ok(Flyby {
         path,
         body,
-        baby: looks(rom, BABY, 2)?,
-        wings: looks(rom, WINGS, 6)?,
+        baby: looks(read.record("Ceres flyby baby"), BABY, 2)?,
+        wings: looks(read.record("Ceres flyby wings"), WINGS, 6)?,
     })
 }
 
 fn looks<const N: usize>(
-    rom: Lorom<'_>,
+    read: Reader<'_>,
     table: u16,
     writes: usize,
-) -> Result<[Vec<Tiles>; N], Fault> {
+) -> Result<[Vec<Tiles>; N], Refused> {
     (0..N)
         .map(|look: usize| {
-            let pointer = word(rom, table, look.saturating_mul(2))?;
+            let pointer =
+                read.word(read.advance(Place::new(BANK, table), look.saturating_mul(2))?)?;
             let patches = (0..writes)
-                .map(|index: usize| tiles(rom, pointer, index.saturating_mul(DESCRIPTOR_BYTES)))
+                .map(|index: usize| tiles(read, pointer, index.saturating_mul(DESCRIPTOR_BYTES)))
                 .collect::<Result<Vec<_>, _>>()?;
-            let end = address(pointer, writes.saturating_mul(DESCRIPTOR_BYTES))?;
-            if rom.read(end, 1)? != [0] {
-                return Err(Fault::Tiles);
+            let end = read.advance(
+                Place::new(BANK, pointer),
+                writes.saturating_mul(DESCRIPTOR_BYTES),
+            )?;
+            if read.bytes(end, 1)? != [0] {
+                return Err(read.refused(Why::Layout));
             }
             Ok(patches)
         })
         .collect::<Result<Vec<_>, _>>()?
         .try_into()
-        .map_err(|_| Fault::Tiles)
+        .map_err(|_| read.refused(Why::Layout))
 }
 
-fn tiles(rom: Lorom<'_>, table: u16, offset: usize) -> Result<Tiles, Fault> {
-    let bytes = rom.read(address(table, offset)?, DESCRIPTOR_BYTES)?;
+fn tiles(read: Reader<'_>, table: u16, offset: usize) -> Result<Tiles, Refused> {
+    let bytes = read.bytes(
+        read.advance(Place::new(BANK, table), offset)?,
+        DESCRIPTOR_BYTES,
+    )?;
     let [
         0x80,
         low,
@@ -109,32 +102,18 @@ fn tiles(rom: Lorom<'_>, table: u16, offset: usize) -> Result<Tiles, Fault> {
         0,
     ] = *bytes
     else {
-        return Err(Fault::Tiles);
+        return Err(read.refused(Why::Layout));
     };
     let count = u16::from_le_bytes([count_low, count_high]);
     let start = u16::from_le_bytes([start_low, start_high]);
     if count == 0 || start.checked_add(count).is_none_or(|end| end > 0x4000) {
-        return Err(Fault::Tiles);
+        return Err(read.refused(Why::Layout));
     }
     let source = crate::rom::address_from_long([low, high, bank]);
     Ok(Tiles {
         start,
-        low: rom.read(source, usize::from(count))?.to_vec(),
+        low: read.bytes(source, usize::from(count))?.to_vec(),
     })
-}
-
-fn word(rom: Lorom<'_>, table: u16, offset: usize) -> Result<u16, Fault> {
-    let place = address(table, offset)?;
-    let &[low, high] = rom.read(place, 2)? else {
-        return Err(Fault::Address(AddressError::PastEnd(place)));
-    };
-    Ok(u16::from_le_bytes([low, high]))
-}
-
-fn address(table: u16, offset: usize) -> Result<RomAddress, Fault> {
-    let base = RomAddress::new(BANK, table);
-    base.advance(offset)
-        .ok_or(Fault::Address(AddressError::PastEnd(base)))
 }
 
 #[cfg(test)]

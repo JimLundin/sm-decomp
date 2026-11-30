@@ -74,19 +74,21 @@ fn a_bad_movement_type_or_shot_names_its_pose() {
     bytes[9] = 0x1C;
     assert_eq!(
         decode_poses(&bytes),
-        Err(PoseError::MovementType {
-            pose: PoseId(1),
-            value: 0x1C
-        })
+        Err(crate::samus::pose_fault(
+            PoseId(1),
+            "movement type",
+            Why::Unknown
+        ))
     );
     bytes[9] = 0;
     bytes[3] = 0x0A;
     assert_eq!(
         decode_poses(&bytes),
-        Err(PoseError::Shot {
-            pose: PoseId(0),
-            value: 0x0A
-        })
+        Err(crate::samus::pose_fault(
+            PoseId(0),
+            "shot direction",
+            Why::Unknown
+        ))
     );
 }
 

@@ -21,17 +21,22 @@ fn authenticated_release_supplies_both_effects() {
 #[test]
 fn finite_clip_preserves_pictures_and_rejects_extra_control() {
     let mut image = vec![0; crate::rom::Rom::SIZE];
-    let map = RomAddress::new(SPRITEMAP_BANK, MIN_POINTER);
+    let map = Place::new(SPRITEMAP_BANK, 0x8000);
     let clip_start = Lorom::new(&image).file_offset(SMOKE).unwrap();
     let map_start = Lorom::new(&image).file_offset(map).unwrap();
     image[map_start] = 1;
     let mut bytes = [5, 0, 0, 0x80, 0, 0];
     bytes[4..].copy_from_slice(&DELETE.to_le_bytes());
     image[clip_start..clip_start + bytes.len()].copy_from_slice(&bytes);
-    let [frame] = finite_clip(Lorom::new(&image), SMOKE).unwrap();
+    let read = Reader::new(Lorom::new(&image), "test smoke");
+    let [frame] = finite_clip(read, SMOKE, &mut SheetBuilder::new(read)).unwrap();
     assert_eq!(frame.hold.get(), 5);
     assert_eq!(frame.sprites.entries.len(), 1);
 
     image[clip_start + 4] = 0;
-    assert!(finite_clip::<1>(Lorom::new(&image), SMOKE).is_err());
+    let read = Reader::new(Lorom::new(&image), "test smoke");
+    assert_eq!(
+        finite_clip::<1>(read, SMOKE, &mut SheetBuilder::new(read)),
+        Err(read.refused(Why::Layout))
+    );
 }

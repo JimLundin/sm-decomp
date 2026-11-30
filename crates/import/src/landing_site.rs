@@ -1,6 +1,7 @@
 //! Import the standard graphics reached by the Landing Site loader.
 
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::reader::{Reader, Refused};
+use crate::rom::{Lorom, RomAddress};
 use data::assets::landing_site::{Fills, Graphics};
 use data::dma::BusAddress;
 
@@ -10,16 +11,13 @@ const SPRITES: RomAddress = RomAddress::new(0x9a, 0xd200);
 ///
 /// # Errors
 /// The invariant graphics ranges must be readable in the supplied image.
-pub fn import(rom: Lorom<'_>) -> Result<Graphics, AddressError> {
-    let background = rom
-        .read(RomAddress::new(0x9a, 0xb200), 0x2000)?
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .copied()
-        .map(u16::from_le_bytes)
-        .collect();
-    let sprites = rom.read(SPRITES, 0x2e00)?.to_vec();
+pub fn import(rom: Lorom<'_>) -> Result<Graphics, Refused> {
+    let read = Reader::new(rom, "Landing Site background tiles");
+    let background = read.words(RomAddress::new(0x9a, 0xb200), 0x1000)?;
+    let sprites = read
+        .record("Landing Site sprite graphics")
+        .bytes(SPRITES, 0x2e00)?
+        .to_vec();
     Ok(Graphics {
         background,
         sprites,

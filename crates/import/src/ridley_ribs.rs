@@ -1,70 +1,57 @@
 //! Read the object strips for Ridley's ordinary ribs animation.
 
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::reader::{Place, Reader, Refused, Why};
+use crate::rom::Lorom;
 use data::assets::ridley_ribs::{Art, STRIP_WORDS, Strip, Strips};
 use data::dma::BusAddress;
 
-const TABLE: RomAddress = RomAddress::new(0xa6, 0xda71);
+const TABLE: Place = Place::new(0xa6, 0xda71);
 const TILE_BANK: u8 = 0xb0;
 const ENTRY_BYTES: usize = 6;
 const TABLE_BYTES: usize = 4 * ENTRY_BYTES + 2;
 const STRIP_BYTES: usize = 2 * STRIP_WORDS;
 
-/// An invalid ribs animation asset.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Fault {
-    /// The table or a strip leaves the ROM.
-    Address(AddressError),
-    /// The reference holds or repeated look do not match the cycle.
-    Cycle,
-}
-
-impl From<AddressError> for Fault {
-    fn from(value: AddressError) -> Self {
-        Self::Address(value)
-    }
-}
-
 /// Read all three ribs looks and validate the reference cycle.
 ///
 /// # Errors
 /// A missing or malformed cycle, or unreadable strip, returns its fault.
-pub fn import(rom: Lorom<'_>) -> Result<Art, Fault> {
-    let (entries, terminator) = rom.read(TABLE, TABLE_BYTES)?.as_chunks::<ENTRY_BYTES>();
+pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
+    let read = Reader::new(rom, "Ceres Ridley ribs cycle");
+    let (entries, terminator) = read.bytes(TABLE, TABLE_BYTES)?.as_chunks::<ENTRY_BYTES>();
     let [closed, opening, wide, closing] = entries else {
-        return Err(Fault::Cycle);
+        return Err(read.refused(Why::Layout));
     };
     if terminator != TABLE.offset.to_le_bytes() || opening != closing {
-        return Err(Fault::Cycle);
+        return Err(read.refused(Why::Layout));
     }
     Ok(Art {
-        closed: strips(rom, *closed)?,
-        partly_open: strips(rom, *opening)?,
-        wide: strips(rom, *wide)?,
+        closed: strips(read.record("Ceres Ridley ribs closed"), *closed)?,
+        partly_open: strips(read.record("Ceres Ridley ribs partly open"), *opening)?,
+        wide: strips(read.record("Ceres Ridley ribs wide"), *wide)?,
     })
 }
 
 fn strips(
-    rom: Lorom<'_>,
+    read: Reader<'_>,
     [wait_lo, wait_hi, top_lo, top_hi, bottom_lo, bottom_hi]: [u8; ENTRY_BYTES],
-) -> Result<Strips, Fault> {
+) -> Result<Strips, Refused> {
     if u16::from_le_bytes([wait_lo, wait_hi]) != 20 {
-        return Err(Fault::Cycle);
+        return Err(read.refused(Why::Layout));
     }
     Ok([
-        strip(rom, u16::from_le_bytes([top_lo, top_hi]))?,
-        strip(rom, u16::from_le_bytes([bottom_lo, bottom_hi]))?,
+        strip(read, u16::from_le_bytes([top_lo, top_hi]))?,
+        strip(read, u16::from_le_bytes([bottom_lo, bottom_hi]))?,
     ])
 }
 
-fn strip(rom: Lorom<'_>, offset: u16) -> Result<Strip, Fault> {
-    let at = RomAddress::new(TILE_BANK, offset);
-    let words: &[[u8; 2]; STRIP_WORDS] = rom
-        .read(at, STRIP_BYTES)?
+fn strip(read: Reader<'_>, offset: u16) -> Result<Strip, Refused> {
+    let at = Place::new(TILE_BANK, offset);
+    let words: &[[u8; 2]; STRIP_WORDS] = read
+        .bytes(at, STRIP_BYTES)?
         .as_chunks::<2>()
         .0
         .try_into()
-        .map_err(|_| AddressError::PastEnd(at))?;
+        .map_err(|_| read.refused(Why::Outside))?;
     Ok(Strip {
         source: BusAddress {
             bank: TILE_BANK,

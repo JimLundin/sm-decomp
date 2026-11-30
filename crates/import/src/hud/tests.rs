@@ -17,7 +17,7 @@ fn put(image: &mut [u8], address: RomAddress, words: &[u16]) {
 
 /// The look of an invented word: picture `number`, flipped across when `across`, in colours
 /// the importer drops.
-fn word(number: u16, across: bool) -> u16 {
+fn tilemap_word(number: u16, across: bool) -> u16 {
     number | 0x3C00 | if across { 0x4000 } else { 0 }
 }
 
@@ -31,25 +31,25 @@ fn look(number: u16, across: bool) -> Look {
 /// `count` invented words from `first`, every other one flipped across.
 fn run(first: u16, count: u16) -> Vec<u16> {
     (0..count)
-        .map(|k| word(first.wrapping_add(k), k % 2 == 1))
+        .map(|k| tilemap_word(first.wrapping_add(k), k % 2 == 1))
         .collect()
 }
 
 #[test]
 fn each_picture_is_read_from_its_table() {
     let mut image = blank_image();
-    put(&mut image, BLANK, &[word(0x101, false)]);
+    put(&mut image, BLANK, &[tilemap_word(0x101, false)]);
     put(&mut image, DIGITS, &run(0x110, 10));
-    put(&mut image, FULL_TANK, &[word(0x121, false)]);
-    put(&mut image, EMPTY_TANK, &[word(0x122, true)]);
+    put(&mut image, FULL_TANK, &[tilemap_word(0x121, false)]);
+    put(&mut image, EMPTY_TANK, &[tilemap_word(0x122, true)]);
     put(&mut image, RESERVE_SIGN, &run(0x130, 6));
     put(&mut image, MISSILES_ICON, &run(0x140, 6));
     put(&mut image, SUPER_MISSILES_ICON, &run(0x150, 4));
     put(&mut image, POWER_BOMBS_ICON, &run(0x160, 4));
     put(&mut image, GRAPPLE_BEAM_ICON, &run(0x170, 4));
     put(&mut image, X_RAY_SCOPE_ICON, &run(0x180, 4));
-    put(&mut image, MAP_BLANK, &[word(0x191, false)]);
-    put(&mut image, DIAGONAL, &[word(0x192, false)]);
+    put(&mut image, MAP_BLANK, &[tilemap_word(0x191, false)]);
+    put(&mut image, DIAGONAL, &[tilemap_word(0x192, false)]);
     let pictures = HudPictures::load(Lorom::new(&image)).unwrap();
     let pair = |first: u16| [look(first, false), look(first.wrapping_add(1), true)];
     let two_by_two = |first: u16| [pair(first), pair(first.wrapping_add(2))];

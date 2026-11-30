@@ -5,33 +5,8 @@ use data::blocks::{
     ReactionId, Reactions, Script, Sound, Step, Tables,
 };
 
-use crate::rom::{AddressError, Lorom, RomAddress};
-
-/// Why the importer refuses the reactions.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Refused {
-    /// A read outside the image.
-    Address(AddressError),
-    /// A list holds an instruction the format has no step for.
-    Instruction(RomAddress),
-    /// A draw writes a block type the format has no pattern cell for.
-    Pattern(RomAddress),
-    /// A list runs back on itself.
-    Loop(RomAddress),
-    /// A show of 0 frames, or more than 32,767.
-    ShowFrames(RomAddress),
-    /// A whole look with a flip, which the spec's whole look (a picture) can't hold.
-    FlippedWholeLook(RomAddress),
-    /// A bomb block's `broken` script that doesn't begin with a sound, which a bomb's start
-    /// skips three bytes of (LEGACY).
-    BombWithoutSound(&'static str),
-}
-
-impl From<AddressError> for Refused {
-    fn from(error: AddressError) -> Self {
-        Self::Address(error)
-    }
-}
+use crate::reader::{Place, Reader, Refused, Why};
+use crate::rom::Lorom;
 
 /// The PLMs' bank.
 const PLM_BANK: u8 = 0x84;
@@ -367,26 +342,6 @@ impl Places {
 /// The areas the tables have a row for, the debug area last.
 const AREAS: usize = 8;
 
-/// A word of bank `bank` at `offset`.
-fn word(rom: Lorom<'_>, bank: u8, offset: u16) -> Result<u16, Refused> {
-    let bytes = rom.read(RomAddress::new(bank, offset), 2)?;
-    match *bytes {
-        [low, high] => Ok(u16::from_le_bytes([low, high])),
-        _ => Err(Refused::Address(AddressError::PastEnd(RomAddress::new(
-            bank, offset,
-        )))),
-    }
-}
-
-/// A byte of bank `bank` at `offset`.
-fn byte(rom: Lorom<'_>, bank: u8, offset: u16) -> Result<u8, Refused> {
-    let bytes = rom.read(RomAddress::new(bank, offset), 1)?;
-    bytes
-        .first()
-        .copied()
-        .ok_or_else(|| Refused::Address(AddressError::PastEnd(RomAddress::new(bank, offset))))
-}
-
 /// The look of a cell's word: its ten bits of picture, which always name one, and its flips.
 fn look(word: u16) -> Option<Look> {
     data::level::cell::look(data::level::Tile::from_word(word))
@@ -401,23 +356,23 @@ fn whole_look(word: u16) -> Option<Picture> {
 
 /// The draw instruction at `at` (`$84:861E`): rows and columns of cells, each a block word
 /// whose type says what the cell becomes.
-fn pattern(rom: Lorom<'_>, at: u16) -> Result<Vec<PatternCell>, Refused> {
+fn pattern(read: Reader<'_>, at: u16) -> Result<Vec<PatternCell>, Refused> {
     let mut cells = Vec::new();
     let mut origin = Pair { x: 0_i16, y: 0_i16 };
     let mut cursor = at;
     loop {
-        let header = word(rom, PLM_BANK, cursor)?;
+        let header = read.word(Place::new(PLM_BANK, cursor))?;
         let column = header & COLUMN != 0;
         let [count, _] = header.to_le_bytes();
         cursor = cursor.wrapping_add(2);
         for index in 0..i16::from(count) {
-            let block = word(rom, PLM_BANK, cursor)?;
+            let block = read.word(Place::new(PLM_BANK, cursor))?;
             let becomes = match block >> TYPE_SHIFT {
                 0x0 => Becomes::Air,
                 0xb | 0xc | 0xf => Becomes::Block,
                 0x5 => Becomes::StandInAcross,
                 0xd => Becomes::StandInDown,
-                _ => return Err(Refused::Pattern(RomAddress::new(PLM_BANK, cursor))),
+                _ => return Err(read.refused(Why::Unknown)),
             };
             let offset = if column {
                 Pair {
@@ -430,8 +385,7 @@ fn pattern(rom: Lorom<'_>, at: u16) -> Result<Vec<PatternCell>, Refused> {
                     y: origin.y,
                 }
             };
-            let look =
-                look(block).ok_or_else(|| Refused::Pattern(RomAddress::new(PLM_BANK, cursor)))?;
+            let look = look(block).ok_or_else(|| read.refused(Why::Unknown))?;
             cells.push(PatternCell {
                 offset,
                 becomes,
@@ -439,10 +393,10 @@ fn pattern(rom: Lorom<'_>, at: u16) -> Result<Vec<PatternCell>, Refused> {
             });
             cursor = cursor.wrapping_add(2);
         }
-        if word(rom, PLM_BANK, cursor)? == DRAW_END {
+        if read.word(Place::new(PLM_BANK, cursor))? == DRAW_END {
             return Ok(cells);
         }
-        let [x, y] = word(rom, PLM_BANK, cursor)?.to_le_bytes();
+        let [x, y] = read.word(Place::new(PLM_BANK, cursor))?.to_le_bytes();
         origin = Pair {
             x: i16::from(i8::from_le_bytes([x])),
             y: i16::from(i8::from_le_bytes([y])),
@@ -452,28 +406,27 @@ fn pattern(rom: Lorom<'_>, at: u16) -> Result<Vec<PatternCell>, Refused> {
 }
 
 /// The script of the list at `at`, its go-tos followed, with each step's list positions.
-fn script(rom: Lorom<'_>, at: u16) -> Result<(Vec<Step>, Vec<Vec<u16>>), Refused> {
+fn script(read: Reader<'_>, at: u16) -> Result<(Vec<Step>, Vec<Vec<u16>>), Refused> {
     let mut steps = Vec::new();
     let mut positions = Vec::new();
     let mut leading = Vec::new();
     let mut seen = Vec::new();
     let mut cursor = at;
     loop {
-        let place = RomAddress::new(PLM_BANK, cursor);
         if seen.contains(&cursor) {
-            return Err(Refused::Loop(place));
+            return Err(read.refused(Why::Layout));
         }
         seen.push(cursor);
         leading.push(cursor);
-        let instruction = word(rom, PLM_BANK, cursor)?;
+        let instruction = read.word(Place::new(PLM_BANK, cursor))?;
         let (step, length) = if instruction == op::GO_TO {
-            cursor = word(rom, PLM_BANK, cursor.wrapping_add(2))?;
+            cursor = read.word(Place::new(PLM_BANK, cursor.wrapping_add(2)))?;
             continue;
         } else if let Some(&(_, library, queue_limit)) = op::SOUNDS
             .iter()
             .find(|&&(sound, _, _)| sound == instruction)
         {
-            let number = byte(rom, PLM_BANK, cursor.wrapping_add(2))?;
+            let number = read.byte(Place::new(PLM_BANK, cursor.wrapping_add(2)))?;
             let sound = Sound {
                 library,
                 number,
@@ -486,16 +439,16 @@ fn script(rom: Lorom<'_>, at: u16) -> Result<(Vec<Step>, Vec<Vec<u16>>), Refused
             (Step::End, 2)
         } else if instruction < INSTRUCTION {
             if !(1..=MOST_FRAMES).contains(&instruction) {
-                return Err(Refused::ShowFrames(place));
+                return Err(read.refused(Why::Range));
             }
-            let draw = word(rom, PLM_BANK, cursor.wrapping_add(2))?;
+            let draw = read.word(Place::new(PLM_BANK, cursor.wrapping_add(2)))?;
             let step = Step::Show {
-                pattern: pattern(rom, draw)?,
+                pattern: pattern(read, draw)?,
                 frames: instruction,
             };
             (step, 4)
         } else {
-            return Err(Refused::Instruction(place));
+            return Err(read.refused(Why::Unknown));
         };
         let end = step == Step::End;
         steps.push(step);
@@ -508,25 +461,24 @@ fn script(rom: Lorom<'_>, at: u16) -> Result<(Vec<Step>, Vec<Vec<u16>>), Refused
 }
 
 /// A PLM's instruction list: its header's second word.
-fn list(rom: Lorom<'_>, plm: u16) -> Result<u16, Refused> {
-    word(rom, PLM_BANK, plm.wrapping_add(2))
+fn list(read: Reader<'_>, plm: u16) -> Result<u16, Refused> {
+    read.word(Place::new(PLM_BANK, plm.wrapping_add(2)))
 }
 
 /// A table of PLMs by BTS: the common table for BTS below 80h (`common` entries), the area's
 /// for 80h on (`per_area` entries).
 fn by_bts(
-    rom: Lorom<'_>,
+    read: Reader<'_>,
     common: (u16, u8),
     areas: u16,
     per_area: u8,
     area: u16,
 ) -> Result<[Option<u16>; 256], Refused> {
     let mut plms = [None; 256];
-    let area_table = word(
-        rom,
+    let area_table = read.word(Place::new(
         COLLISION_BANK,
         areas.wrapping_add(area.wrapping_mul(2)),
-    )?;
+    ))?;
     for (bts, plm) in (0_u8..=255).zip(plms.iter_mut()) {
         let (table, index, entries) = if bts & AREA_TABLE == 0 {
             (common.0, bts, common.1)
@@ -534,22 +486,21 @@ fn by_bts(
             (area_table, bts & !AREA_TABLE, per_area)
         };
         if index < entries {
-            *plm = Some(word(
-                rom,
+            *plm = Some(read.word(Place::new(
                 COLLISION_BANK,
                 table.wrapping_add(u16::from(index).wrapping_mul(2)),
-            )?);
+            ))?);
         }
     }
     Ok(plms)
 }
 
 /// Resolves the assigned entries to the marks the room loader uses.
-fn resolve_tables(rom: Lorom<'_>, places: &Places) -> Result<Tables, Refused> {
+fn resolve_tables(read: Reader<'_>, places: &Places) -> Result<Tables, Refused> {
     let mut tables = Tables::default();
     for area in (0_u16..).take(AREAS) {
         let special = by_bts(
-            rom,
+            read,
             (table::SPECIAL, 0x50),
             table::SPECIAL_AREAS,
             0x10,
@@ -565,7 +516,7 @@ fn resolve_tables(rom: Lorom<'_>, places: &Places) -> Result<Tables, Refused> {
             })
         }));
         let bombed = by_bts(
-            rom,
+            read,
             (table::SPECIAL_BOMBED, 0x50),
             table::SPECIAL_BOMBED_AREAS,
             0x08,
@@ -575,7 +526,7 @@ fn resolve_tables(rom: Lorom<'_>, places: &Places) -> Result<Tables, Refused> {
             .special_bombed
             .push(bombed.map(|plm| plm.is_some_and(|plm| NOTHING.contains(&plm))));
         let shootable = by_bts(
-            rom,
+            read,
             (table::SHOOTABLE, 0x50),
             table::SHOOTABLE_AREAS,
             0x08,
@@ -584,17 +535,16 @@ fn resolve_tables(rom: Lorom<'_>, places: &Places) -> Result<Tables, Refused> {
         tables
             .shootable
             .push(shootable.map(|plm| plm.and_then(|plm| places.mark_of(plm, MetAs::Shot))));
-        let inside = by_bts(rom, (0, 0), table::INSIDE_AREAS, 0x10, area)?;
+        let inside = by_bts(read, (0, 0), table::INSIDE_AREAS, 0x10, area)?;
         tables
             .inside
             .push(inside.map(|plm| plm.is_some_and(|plm| INSIDE_NOTHING.contains(&plm))));
     }
     for index in 0..u16::from(table::BOMBABLE_ENTRIES) {
-        let plm = word(
-            rom,
+        let plm = read.word(Place::new(
             COLLISION_BANK,
             table::BOMBABLE.wrapping_add(index.wrapping_mul(2)),
-        )?;
+        ))?;
         tables.bombable.push(
             places
                 .mark_of(plm, MetAs::Bomb)
@@ -636,31 +586,40 @@ pub fn load_with_places(rom: Lorom<'_>) -> Result<(Reactions, Places), Refused> 
     for plm in NOTHING.into_iter().chain([SCROLL_TOUCH]) {
         places.plms.push((plm, Runs::Hold));
     }
-    let tables = resolve_tables(rom, &places)?;
+    let tables = resolve_tables(Reader::new(rom, "block collision tables"), &places)?;
     let mut all = Vec::with_capacity(ENTRIES.len());
     for entry in &ENTRIES {
-        let (broken, broken_at) = script(rom, list(rom, entry.plm)?)?;
+        let read = Reader::new(rom, entry.name);
+        let read_script = |kind, plm| {
+            let name = format!("{} {kind}", entry.name);
+            let read = read.record(&name);
+            script(read, list(read, plm)?)
+        };
+        let (broken, broken_at) = read_script("broken", entry.plm)?;
         let (touched, touched_at) = match entry.touched {
-            Some(plm) => script(rom, list(rom, plm)?)?,
+            Some(plm) => read_script("touched", plm)?,
             None => (Vec::new(), Vec::new()),
         };
         let (revealed, revealed_at) = match entry.revealed {
             Revealed::None => (Vec::new(), Vec::new()),
-            Revealed::Plm(plm) => script(rom, list(rom, plm)?)?,
-            Revealed::List(at) => script(rom, at)?,
+            Revealed::Plm(plm) => read_script("revealed", plm)?,
+            Revealed::List(at) => {
+                let name = format!("{} revealed", entry.name);
+                script(read.record(&name), at)?
+            }
         };
         if entry.setup.family == Family::Bomb && !matches!(broken.first(), Some(Step::Sound(_))) {
-            return Err(Refused::BombWithoutSound(entry.name));
+            return Err(read.refused(Why::Layout));
         }
         let whole_look = match entry.setup.whole_look {
             Some(at) => Some(
-                whole_look(word(rom, PLM_BANK, at)?)
-                    .ok_or_else(|| Refused::FlippedWholeLook(RomAddress::new(PLM_BANK, at)))?,
+                whole_look(read.word(Place::new(PLM_BANK, at))?)
+                    .ok_or_else(|| read.refused(Why::Layout))?,
             ),
             None => None,
         };
         let first_wait = match entry.setup.first_wait {
-            Some(at) => word(rom, PLM_BANK, at)?,
+            Some(at) => read.word(Place::new(PLM_BANK, at))?,
             None => SPAWN_WAIT,
         };
         all.push(Reaction {

@@ -26,19 +26,22 @@ fn opening_song_refs_are_bounded_and_unsupported_controls_are_rejected() {
 
     let mut malformed = track;
     malformed[18..20].copy_from_slice(&0x6800_u16.to_le_bytes());
-    assert_eq!(import(&malformed), Err(ImportError::Pointer));
+    assert_eq!(
+        import(&malformed),
+        Err(Refused::new("audio upload pointer", Why::Unknown))
+    );
 
     let mut unsupported = track;
     unsupported[36] = 0xf1;
-    assert_eq!(import(&unsupported), Err(ImportError::Music));
+    assert_eq!(import(&unsupported), Err(track_fault()));
 
     let mut third_track = track;
     third_track[20] = 0x40;
-    assert_eq!(import(&third_track), Err(ImportError::Arrangement));
+    assert_eq!(import(&third_track), Err(arrangement_fault()));
 
     let mut finite = track;
     finite[10] = 2;
-    assert_eq!(import(&finite), Err(ImportError::Arrangement));
+    assert_eq!(import(&finite), Err(arrangement_fault()));
 
     // These directory words happen to spell a complete arrangement and its target.
     let mut aliased = [0; 40];
@@ -47,5 +50,8 @@ fn opening_song_refs_are_bounded_and_unsupported_controls_are_rejected() {
     aliased[10..14].copy_from_slice(&[0x42, 0x58, 0x48, 0x58]);
     aliased[26..32].copy_from_slice(&track[32..38]);
     aliased[32..36].copy_from_slice(&track[38..42]);
-    assert_eq!(import(&aliased), Err(ImportError::Pointer));
+    assert_eq!(
+        import(&aliased),
+        Err(Refused::new("audio upload pointer", Why::Unknown))
+    );
 }

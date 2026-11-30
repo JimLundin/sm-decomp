@@ -1,6 +1,7 @@
 //! Import Ceres Ridley's ordinary sprite maps from the player's cartridge.
 
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::reader::{Place, Reader, Refused, Why};
+use crate::rom::Lorom;
 use data::assets::ridley_picture::{Art, BodyLooks};
 use data::assets::world::Pair;
 use data::spritemap::{ExtendedMap, ExtendedPiece, Spritemap};
@@ -9,102 +10,105 @@ const BANK: u8 = 0xa6;
 const WINGS: u16 = 0xdb02;
 const TIPS: u16 = 0xdcba;
 
-/// Why an ordinary fight picture could not import.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Fault {
-    /// A source is outside the image.
-    Address(AddressError),
-    /// A map has an unexpected piece or submap count.
-    Shape(RomAddress),
-}
-
-impl From<AddressError> for Fault {
-    fn from(error: AddressError) -> Self {
-        Self::Address(error)
-    }
-}
-
 /// Read the ordinary fight's art and validate its maps.
 ///
 /// # Errors
 /// Returns the source or shape fault for malformed art.
-pub fn import(rom: Lorom<'_>) -> Result<Art, Fault> {
+pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
+    let read = Reader::new(rom, "Ceres Ridley art");
     let wings = |side: usize| {
+        let name = format!("Ceres Ridley wings side {side}");
+        let read = read.record(&name);
         let counts = [6, 5, 3, 3, 5, 6, 5, 3, 3, 5];
-        let addresses = RomAddress::new(BANK, WINGS);
-        maps(counts.into_iter().enumerate().map(|(beat, count)| {
-            let pointer = pointer(
-                rom,
-                addresses,
-                side.saturating_mul(counts.len())
-                    .saturating_add(beat)
-                    .saturating_mul(2),
-            )?;
-            simple(rom, pointer, count)
-        }))
+        let addresses = Place::new(BANK, WINGS);
+        maps(
+            read,
+            counts.into_iter().enumerate().map(|(beat, count)| {
+                let pointer = pointer(
+                    read,
+                    addresses,
+                    side.saturating_mul(counts.len())
+                        .saturating_add(beat)
+                        .saturating_mul(2),
+                )?;
+                simple(read, pointer, count)
+            }),
+        )
     };
-    let extended = |at, count| extended(rom, RomAddress::new(BANK, at), count);
+    let extended = |name, at, count| extended(read.record(name), Place::new(BANK, at), count);
+    let baby = read.record("Ceres Ridley baby");
+    let links = read.record("Ceres Ridley tail links");
+    let tip = read.record("Ceres Ridley tail tip");
     Ok(Art {
-        baby: maps([0xbffd, 0xc018, 0xc033].map(|at| simple(rom, RomAddress::new(BANK, at), 5)))?,
+        baby: maps(
+            baby,
+            [0xbffd, 0xc018, 0xc033].map(|at| simple(baby, Place::new(BANK, at), 5)),
+        )?,
         wings: [wings(0)?, wings(1)?],
-        links: maps([0xdc90, 0xdc97, 0xdc9e].map(|at| simple(rom, RomAddress::new(BANK, at), 1)))?,
-        tip: maps((0_usize..16).map(|look| {
-            simple(
-                rom,
-                pointer(rom, RomAddress::new(BANK, TIPS), look.saturating_mul(2))?,
-                1,
-            )
-        }))?,
+        links: maps(
+            links,
+            [0xdc90, 0xdc97, 0xdc9e].map(|at| simple(links, Place::new(BANK, at), 1)),
+        )?,
+        tip: maps(
+            tip,
+            (0_usize..16).map(|look| {
+                simple(
+                    tip,
+                    pointer(tip, Place::new(BANK, TIPS), look.saturating_mul(2))?,
+                    1,
+                )
+            }),
+        )?,
         left: BodyLooks {
-            rest: extended(0xe983, 4)?,
-            open: extended(0xe9c7, 4)?,
-            wide: extended(0xe9e9, 4)?,
-            takeoff1: extended(0xea4f, 4)?,
-            takeoff2: extended(0xea71, 4)?,
+            rest: extended("Ceres Ridley left rest", 0xe983, 4)?,
+            open: extended("Ceres Ridley left open", 0xe9c7, 4)?,
+            wide: extended("Ceres Ridley left wide", 0xe9e9, 4)?,
+            takeoff1: extended("Ceres Ridley left takeoff1", 0xea4f, 4)?,
+            takeoff2: extended("Ceres Ridley left takeoff2", 0xea71, 4)?,
         },
         right: BodyLooks {
-            rest: extended(0xe9a5, 4)?,
-            open: extended(0xea0b, 4)?,
-            wide: extended(0xea2d, 4)?,
-            takeoff1: extended(0xea93, 4)?,
-            takeoff2: extended(0xeab5, 4)?,
+            rest: extended("Ceres Ridley right rest", 0xe9a5, 4)?,
+            open: extended("Ceres Ridley right open", 0xea0b, 4)?,
+            wide: extended("Ceres Ridley right wide", 0xea2d, 4)?,
+            takeoff1: extended("Ceres Ridley right takeoff1", 0xea93, 4)?,
+            takeoff2: extended("Ceres Ridley right takeoff2", 0xeab5, 4)?,
         },
-        front: extended(0xead7, 1)?,
+        front: extended("Ceres Ridley front", 0xead7, 1)?,
         attached_door: crate::actors::attached_ridley_door(rom)?,
     })
 }
 
 fn maps<const N: usize>(
-    input: impl IntoIterator<Item = Result<Spritemap, Fault>>,
-) -> Result<[Spritemap; N], Fault> {
+    read: Reader<'_>,
+    input: impl IntoIterator<Item = Result<Spritemap, Refused>>,
+) -> Result<[Spritemap; N], Refused> {
     let maps = input.into_iter().collect::<Result<Vec<_>, _>>()?;
-    maps.try_into()
-        .map_err(|_| Fault::Shape(RomAddress::new(BANK, 0)))
+    maps.try_into().map_err(|_| read.refused(Why::Layout))
 }
 
-fn simple(rom: Lorom<'_>, at: RomAddress, count: usize) -> Result<Spritemap, Fault> {
-    if usize::from(word(rom, at, 0)?) != count {
-        return Err(Fault::Shape(at));
+fn simple(read: Reader<'_>, at: Place, count: usize) -> Result<Spritemap, Refused> {
+    if usize::from(read.word(at)?) != count {
+        return Err(read.refused(Why::Layout));
     }
-    Ok(crate::spritemap::load(rom, at)?)
+    read.spritemap(at)
 }
 
-fn extended(rom: Lorom<'_>, at: RomAddress, count: usize) -> Result<Vec<ExtendedMap>, Fault> {
-    if usize::from(word(rom, at, 0)?) != count {
-        return Err(Fault::Shape(at));
+fn extended(read: Reader<'_>, at: Place, count: usize) -> Result<Vec<ExtendedMap>, Refused> {
+    if usize::from(read.word(at)?) != count {
+        return Err(read.refused(Why::Layout));
     }
     (0..count)
         .map(|index| {
             const SUBMAP_BYTES: usize = 8;
             let start = index.saturating_mul(SUBMAP_BYTES).saturating_add(2);
-            let map = pointer(rom, at, start.saturating_add(4))?;
-            let count = usize::from(word(rom, map, 0)?);
+            let map = pointer(read, at, start.saturating_add(4))?;
+            let count = usize::from(read.word(map)?);
             if !(1..=32).contains(&count) {
-                return Err(Fault::Shape(map));
+                return Err(read.refused(Why::Layout));
             }
-            let entries = map.advance(2).ok_or(AddressError::PastEnd(map))?;
-            let pieces = rom
-                .read(entries, count.saturating_mul(5))?
+            let entries = read.advance(map, 2)?;
+            let pieces = read
+                .bytes(entries, count.saturating_mul(5))?
                 .as_chunks::<5>()
                 .0
                 .iter()
@@ -118,8 +122,10 @@ fn extended(rom: Lorom<'_>, at: RomAddress, count: usize) -> Result<Vec<Extended
                 .collect();
             Ok(ExtendedMap {
                 offset: Pair {
-                    x: word(rom, at, start)?.cast_signed(),
-                    y: word(rom, at, start.saturating_add(2))?.cast_signed(),
+                    x: read.word(read.advance(at, start)?)?.cast_signed(),
+                    y: read
+                        .word(read.advance(at, start.saturating_add(2))?)?
+                        .cast_signed(),
                 },
                 pieces,
             })
@@ -127,16 +133,8 @@ fn extended(rom: Lorom<'_>, at: RomAddress, count: usize) -> Result<Vec<Extended
         .collect()
 }
 
-fn pointer(rom: Lorom<'_>, at: RomAddress, offset: usize) -> Result<RomAddress, Fault> {
-    Ok(RomAddress::new(BANK, word(rom, at, offset)?))
-}
-
-fn word(rom: Lorom<'_>, at: RomAddress, offset: usize) -> Result<u16, AddressError> {
-    let place = at.advance(offset).ok_or(AddressError::PastEnd(at))?;
-    let &[low, high] = rom.read(place, 2)? else {
-        return Err(AddressError::PastEnd(place));
-    };
-    Ok(u16::from_le_bytes([low, high]))
+fn pointer(read: Reader<'_>, at: Place, offset: usize) -> Result<Place, Refused> {
+    Ok(Place::new(BANK, read.word(read.advance(at, offset)?)?))
 }
 
 #[cfg(test)]

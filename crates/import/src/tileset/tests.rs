@@ -1,6 +1,7 @@
 use super::*;
 use crate::rom::Rom;
 use data::assets::art::{Colour, PaletteRow, TileRef};
+use data::assets::art::{Tile, TileSheet};
 use data::assets::tilesets::{BRINSTAR, CERES, SHARED_BLOCKS};
 
 /// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
@@ -35,13 +36,13 @@ fn an_entry_is_four_little_endian_words_in_reading_order_each_a_cell() {
 
 #[test]
 fn a_tile_takes_each_pixel_from_a_bit_of_each_of_four_planes() {
-    let mut bytes = [0; TILE_BYTES];
+    let mut bytes = [0; 32];
     // Row 0: pixel 0 has plane 0, pixel 1 plane 1; row 7: pixel 7 has planes 2 and 3.
     bytes[0] = 0x80;
     bytes[1] = 0x40;
-    bytes[HIGH_PLANES + 14] = 0x01;
-    bytes[HIGH_PLANES + 15] = 0x01;
-    let tile = tile_of(&bytes);
+    bytes[30] = 0x01;
+    bytes[31] = 0x01;
+    let tile = sheet(&bytes, Depth::Four).unwrap().0[0];
     assert_eq!(tile.0[0][..2], [1, 2]);
     assert_eq!(tile.0[7][7], 12);
     let lit = tile.0.iter().flatten().filter(|&&pixel| pixel != 0).count();
@@ -50,8 +51,11 @@ fn a_tile_takes_each_pixel_from_a_bit_of_each_of_four_planes() {
 
 #[test]
 fn tiles_and_palettes_that_end_partway_are_refused() {
-    assert_eq!(sheet(&[0; TILE_BYTES]).map(|sheet| sheet.0.len()), Some(1));
-    assert_eq!(sheet(&[0; TILE_BYTES + 1]), None);
+    assert_eq!(
+        sheet(&[0; 32], Depth::Four).map(|sheet| sheet.0.len()),
+        Some(1)
+    );
+    assert_eq!(sheet(&[0; 32 + 1], Depth::Four), None);
     assert_eq!(palettes(&[0; ROW_BYTES - 2]), None);
 }
 

@@ -1,37 +1,17 @@
 //! The power-beam asset importer. Original pointers and control words stay at this edge.
 
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::frames::{Entry, FrameList, SheetBuilder};
+use crate::reader::{Place, Reader, Refused, Why};
+use crate::rom::Lorom;
 use crate::samus::rom_tables::{POSE_COUNT, POSE_DEFINITIONS};
 use data::assets::projectile::{
     Clip, ClipEnd, ClipId, Content, Damage, Frame, Heading, Headings, Hold, Muzzle, MuzzleAim,
     Offset, PowerBeam, Radius, TrailAppearance, TrailAppearanceId, TrailOffsets,
 };
-use data::assets::samus::{FrameNumber, SpriteId, SpriteSheet, map};
+use data::assets::samus::{FrameNumber, map};
 
-/// Why power-beam content cannot be imported. Errors carry no content bytes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ImportError {
-    /// A table or picture is outside the image.
-    Address(AddressError),
-    /// Damage is negative in the original's signed range.
-    Damage,
-    /// A clip contains an unknown control word.
-    Control,
-    /// A clip has no picture frames.
-    EmptyClip,
-    /// A repeat does not name one of the clip's existing frames.
-    RepeatTarget,
-    /// The common impact clip repeats instead of ending.
-    RepeatingImpact,
-    /// A picture, appearance, frame or pool identifier is invalid.
-    Identifier,
-    /// A pose has an invalid heading descriptor.
-    Aim,
-    /// Dress variants of one named pose disagree about its cannon origin.
-    PoseConflict,
-    /// Ordinary trail animation has a frame or command before termination.
-    NonEmptyPowerTrail,
-}
+const SHOTS: u8 = 0x93;
+const TRAIL_CODE: u8 = 0x90;
 
 /// Original places of one clip, for record decoding and reconstruction only.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,45 +46,49 @@ pub struct Imported {
 ///
 /// # Errors
 ///
-/// Returns [`ImportError`] for malformed content or inconsistent pose identities.
-pub fn import(rom: Lorom<'_>) -> Result<Imported, ImportError> {
+/// Returns [`Refused`] for malformed content or inconsistent pose identities.
+pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
     // These are the two ordinary family references, not the heading-offset table.
     // A zero first duration terminates before either a picture or command is consumed.
+    let read = Reader::new(rom, "power beam trail");
     for table in [0xb5bb, 0xb609] {
-        let animation = word(rom, 0x90, table)?;
-        if word(rom, 0x90, animation)? != 0 {
-            return Err(ImportError::NonEmptyPowerTrail);
+        let animation = read.word(Place::new(TRAIL_CODE, table))?;
+        if read.word(Place::new(TRAIL_CODE, animation))? != 0 {
+            return Err(read.refused(Why::Layout));
         }
     }
-    let descriptor = word(rom, 0x93, 0x83c1)?;
-    let damage = Damage::try_from(word(rom, 0x93, descriptor)?).map_err(|_| ImportError::Damage)?;
-    let mut pools = Pools::default();
+    let read = read.record("power beam damage");
+    let descriptor = Place::new(SHOTS, read.word(Place::new(SHOTS, 0x83c1))?);
+    let damage = Damage::try_from(read.word(descriptor)?).map_err(|_| read.refused(Why::Range))?;
+    let mut pools = Pools::new(read);
     let flight = headings(|heading| {
+        let name = format!("power beam flight {heading:?}");
+        let read = read.record(&name);
         let offset = direction_code(heading).wrapping_mul(2).wrapping_add(2);
-        let pointer = word(rom, 0x93, advance(descriptor, offset)?)?;
-        pools.clip(rom, pointer, ClipId::Flight(heading))
+        let pointer = read.word(read.advance(descriptor, usize::from(offset))?)?;
+        pools.clip(read, pointer, ClipId::Flight(heading))
     })?;
-    let impact = pools.clip(rom, word(rom, 0x93, 0x867b)?, ClipId::Impact)?;
+    let read = read.record("power beam impact");
+    let impact = pools.clip(read, read.word(Place::new(SHOTS, 0x867b))?, ClipId::Impact)?;
     if impact.end != ClipEnd::Remove {
-        return Err(ImportError::RepeatingImpact);
+        return Err(read.refused(Why::Layout));
     }
-    let stationary = offsets(rom, 0xc204, 0xc218)?;
-    let moving = offsets(rom, 0xc22c, 0xc240)?;
+    let stationary = offsets(read.record("stationary muzzle offsets"), 0xc204, 0xc218)?;
+    let moving = offsets(read.record("moving muzzle offsets"), 0xc22c, 0xc240)?;
     // Read complete records even though muzzle content uses only aim and unsigned lift.
-    let definitions = rom
-        .read(POSE_DEFINITIONS, POSE_COUNT.saturating_mul(8))
-        .map_err(ImportError::Address)?;
+    let read = read.record("power beam muzzle");
+    let definitions = read.bytes(POSE_DEFINITIONS, POSE_COUNT.saturating_mul(8))?;
     let mut muzzles: Vec<Muzzle> = Vec::new();
     for entry in &map::MAP {
         let start = usize::from(entry.id.0).saturating_mul(8);
         let aim = definitions
             .get(start.saturating_add(3))
             .copied()
-            .ok_or(ImportError::Identifier)?;
+            .ok_or_else(|| read.refused(Why::Outside))?;
         let lift = definitions
             .get(start.saturating_add(4))
             .copied()
-            .ok_or(ImportError::Identifier)?;
+            .ok_or_else(|| read.refused(Why::Outside))?;
         let muzzle = Muzzle {
             pose: entry.key,
             aim: muzzle_aim(aim)?,
@@ -114,16 +98,21 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, ImportError> {
         };
         if let Some(existing) = muzzles.iter().find(|existing| existing.pose == entry.key) {
             if existing != &muzzle {
-                return Err(ImportError::PoseConflict);
+                return Err(read.refused(Why::Layout));
             }
         } else {
             muzzles.push(muzzle);
         }
     }
+    let (sheet, picture_places) = pools.sheet.finish();
+    pools.places.pictures = picture_places
+        .into_iter()
+        .map(|place| place.offset)
+        .collect();
     let imported = Imported {
         content: Content {
             power: PowerBeam {
-                sheet: pools.sheet,
+                sheet,
                 flight,
                 impact,
                 damage,
@@ -142,13 +131,19 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, ImportError> {
 ///
 /// # Errors
 ///
-/// Returns [`ImportError`] when clips or pose descriptors cannot name valid content.
-pub fn validate(content: &Content) -> Result<(), ImportError> {
+/// Returns [`Refused`] when clips or pose descriptors cannot name valid content.
+pub fn validate(content: &Content) -> Result<(), Refused> {
     let power = &content.power;
-    headings(|heading| validate_clip(power, power.flight.get(heading)))?;
-    validate_clip(power, &power.impact)?;
+    headings(|heading| {
+        validate_clip(
+            power,
+            power.flight.get(heading),
+            &format!("power beam flight {heading:?}"),
+        )
+    })?;
+    validate_clip(power, &power.impact, "power beam impact")?;
     if power.impact.end != ClipEnd::Remove {
-        return Err(ImportError::RepeatingImpact);
+        return Err(Refused::new("power beam impact", Why::Layout));
     }
     for (index, muzzle) in content.muzzles.iter().enumerate() {
         if content
@@ -157,29 +152,29 @@ pub fn validate(content: &Content) -> Result<(), ImportError> {
             .take(index)
             .any(|previous| previous.pose == muzzle.pose)
         {
-            return Err(ImportError::PoseConflict);
+            return Err(Refused::new("power beam muzzle", Why::Layout));
         }
         if !map::MAP.iter().any(|entry| entry.key == muzzle.pose) {
-            return Err(ImportError::Identifier);
+            return Err(Refused::new("power beam muzzle", Why::Unknown));
         }
     }
     if map::MAP
         .iter()
         .any(|entry| content.muzzle(entry.key).is_none())
     {
-        return Err(ImportError::Identifier);
+        return Err(Refused::new("power beam muzzle", Why::Unknown));
     }
     Ok(())
 }
 
-fn validate_clip(power: &PowerBeam, clip: &Clip) -> Result<(), ImportError> {
+fn validate_clip(power: &PowerBeam, clip: &Clip, record: &str) -> Result<(), Refused> {
     if clip.frames.is_empty() {
-        return Err(ImportError::EmptyClip);
+        return Err(Refused::new(record, Why::Layout));
     }
     if let ClipEnd::RepeatFrom(from) = clip.end
         && usize::from(from.0) >= clip.frames.len()
     {
-        return Err(ImportError::RepeatTarget);
+        return Err(Refused::new(record, Why::Unknown));
     }
     for frame in &clip.frames {
         if power.sheet.sprite(frame.picture).is_none()
@@ -188,27 +183,15 @@ fn validate_clip(power: &PowerBeam, clip: &Clip) -> Result<(), ImportError> {
                 .get(usize::from(frame.trail_appearance.0))
                 .is_none()
         {
-            return Err(ImportError::Identifier);
+            return Err(Refused::new(record, Why::Unknown));
         }
     }
     Ok(())
 }
 
-fn word(rom: Lorom<'_>, bank: u8, pointer: u16) -> Result<u16, ImportError> {
-    let bytes = rom
-        .read(RomAddress::new(bank, pointer), 2)
-        .map_err(ImportError::Address)?;
-    let pair = bytes.first_chunk::<2>().ok_or(ImportError::Identifier)?;
-    Ok(u16::from_le_bytes(*pair))
-}
-
-fn advance(pointer: u16, bytes: u16) -> Result<u16, ImportError> {
-    pointer.checked_add(bytes).ok_or(ImportError::Identifier)
-}
-
 fn headings<T>(
-    mut make: impl FnMut(Heading) -> Result<T, ImportError>,
-) -> Result<Headings<T>, ImportError> {
+    mut make: impl FnMut(Heading) -> Result<T, Refused>,
+) -> Result<Headings<T>, Refused> {
     Ok(Headings {
         up_facing_right: make(Heading::UpFacingRight)?,
         up_right: make(Heading::UpRight)?,
@@ -238,7 +221,7 @@ const fn direction_code(heading: Heading) -> u16 {
     }
 }
 
-const fn muzzle_aim(byte: u8) -> Result<MuzzleAim, ImportError> {
+fn muzzle_aim(byte: u8) -> Result<MuzzleAim, Refused> {
     let heading = match byte {
         0 => Heading::UpFacingRight,
         1 => Heading::UpRight,
@@ -252,54 +235,61 @@ const fn muzzle_aim(byte: u8) -> Result<MuzzleAim, ImportError> {
         9 => Heading::UpFacingLeft,
         0x10 => return Ok(MuzzleAim::PreviousAim),
         0x11..=0xff => return Ok(MuzzleAim::Forbidden),
-        0x0a..=0x0f => return Err(ImportError::Aim),
+        0x0a..=0x0f => return Err(Refused::new("power beam muzzle aim", Why::Unknown)),
     };
     Ok(MuzzleAim::Aimed(heading))
 }
 
-fn offsets(rom: Lorom<'_>, x: u16, y: u16) -> Result<Headings<Offset>, ImportError> {
+fn offsets(read: Reader<'_>, x: u16, y: u16) -> Result<Headings<Offset>, Refused> {
     headings(|heading| {
-        let bytes = direction_code(heading).wrapping_mul(2);
+        let bytes = usize::from(direction_code(heading).wrapping_mul(2));
         Ok(Offset {
-            x: i16::from_le_bytes(word(rom, 0x90, advance(x, bytes)?)?.to_le_bytes()),
-            y: i16::from_le_bytes(word(rom, 0x90, advance(y, bytes)?)?.to_le_bytes()),
+            x: read
+                .word(read.advance(Place::new(TRAIL_CODE, x), bytes)?)?
+                .cast_signed(),
+            y: read
+                .word(read.advance(Place::new(TRAIL_CODE, y), bytes)?)?
+                .cast_signed(),
         })
     })
 }
 
-#[derive(Default)]
-struct Pools {
-    sheet: SpriteSheet,
+struct Pools<'a> {
+    sheet: SheetBuilder<'a>,
     places: Places,
     trails: Vec<TrailAppearance>,
 }
 
-impl Pools {
+impl<'a> Pools<'a> {
+    fn new(read: Reader<'a>) -> Self {
+        Self {
+            sheet: SheetBuilder::new(read),
+            places: Places::default(),
+            trails: Vec::new(),
+        }
+    }
+
     fn trail(
         &mut self,
-        rom: Lorom<'_>,
+        read: Reader<'_>,
         id: ClipId,
         selector: u16,
-    ) -> Result<TrailAppearanceId, ImportError> {
+    ) -> Result<TrailAppearanceId, Refused> {
         // The registered power family has one appearance per heading. A different selector
         // is not a registered appearance and must not alias neighbouring content.
         let appearance = match id {
             ClipId::Impact => TrailAppearance::Inactive,
             ClipId::Flight(heading) => {
                 if selector != 0 {
-                    return Err(ImportError::Identifier);
+                    return Err(read.refused(Why::Unknown));
                 }
-                let table = word(rom, 0x9b, 0xa4b3)?;
-                let pointer = word(
-                    rom,
-                    0x9b,
-                    advance(table, direction_code(heading).wrapping_mul(2))?,
-                )?;
-                let bytes = rom
-                    .read(RomAddress::new(0x9b, pointer), 4)
-                    .map_err(ImportError::Address)?;
-                let [left_x, left_y, right_x, right_y] =
-                    *bytes.first_chunk::<4>().ok_or(ImportError::Identifier)?;
+                let table = Place::new(0x9b, read.word(Place::new(0x9b, 0xa4b3))?);
+                let offset = usize::from(direction_code(heading).wrapping_mul(2));
+                let pointer = read.word(read.advance(table, offset)?)?;
+                let bytes = read.bytes(Place::new(0x9b, pointer), 4)?;
+                let [left_x, left_y, right_x, right_y] = *bytes
+                    .first_chunk::<4>()
+                    .ok_or_else(|| read.refused(Why::Outside))?;
                 let offset = |value| i16::from(i8::from_le_bytes([value])).wrapping_sub(4);
                 TrailAppearance::PowerBeam(TrailOffsets {
                     left: Offset {
@@ -320,88 +310,66 @@ impl Pools {
         {
             return u16::try_from(index)
                 .map(TrailAppearanceId)
-                .map_err(|_| ImportError::Identifier);
+                .map_err(|_| read.refused(Why::Range));
         }
         let id = TrailAppearanceId(
-            u16::try_from(self.trails.len()).map_err(|_| ImportError::Identifier)?,
+            u16::try_from(self.trails.len()).map_err(|_| read.refused(Why::Range))?,
         );
         self.trails.push(appearance);
         Ok(id)
     }
 
-    fn picture(&mut self, rom: Lorom<'_>, pointer: u16) -> Result<SpriteId, ImportError> {
-        if let Some(index) = self
-            .places
-            .pictures
-            .iter()
-            .position(|&place| place == pointer)
-        {
-            return u16::try_from(index)
-                .map(SpriteId)
-                .map_err(|_| ImportError::Identifier);
-        }
-        let picture = crate::spritemap::load(rom, RomAddress::new(0x93, pointer))
-            .map_err(ImportError::Address)?;
-        let id =
-            SpriteId(u16::try_from(self.sheet.sprites.len()).map_err(|_| ImportError::Identifier)?);
-        self.sheet.sprites.push(picture);
-        self.places.pictures.push(pointer);
-        Ok(id)
-    }
-
-    fn clip(&mut self, rom: Lorom<'_>, start: u16, id: ClipId) -> Result<Clip, ImportError> {
+    fn clip(&mut self, read: Reader<'_>, start: u16, id: ClipId) -> Result<Clip, Refused> {
         let (clip, frames, end) =
-            self.read_clip(rom, start, |pool, selector| pool.trail(rom, id, selector))?;
+            self.read_clip(read, start, |pool, selector| pool.trail(read, id, selector))?;
         self.places.clips.push(ClipPlaces { id, frames, end });
         Ok(clip)
     }
 
     fn read_clip(
         &mut self,
-        rom: Lorom<'_>,
+        read: Reader<'_>,
         start: u16,
-        mut trail: impl FnMut(&mut Self, u16) -> Result<TrailAppearanceId, ImportError>,
-    ) -> Result<(Clip, Vec<u16>, u16), ImportError> {
-        let mut pointer = start;
+        mut trail: impl FnMut(&mut Self, u16) -> Result<TrailAppearanceId, Refused>,
+    ) -> Result<(Clip, Vec<u16>, u16), Refused> {
+        let mut list = FrameList::new(read, Place::new(SHOTS, start), 4, SHOTS);
         let mut frames = Vec::new();
         let mut starts = Vec::new();
         let end = loop {
-            let hold = word(rom, 0x93, pointer)?;
-            match hold {
-                0x822f => break ClipEnd::Remove,
-                0x8239 => {
-                    let target = word(rom, 0x93, advance(pointer, 2)?)?;
+            let at = list.place();
+            let frame = match list.entry()? {
+                Entry::Control(0x822f) => break ClipEnd::Remove,
+                Entry::Control(0x8239) => {
+                    let target = read.word(read.advance(at, 2)?)?;
                     let index = starts
                         .iter()
                         .position(|&place| place == target)
-                        .ok_or(ImportError::RepeatTarget)?;
+                        .ok_or_else(|| read.refused(Why::Unknown))?;
                     break ClipEnd::RepeatFrom(FrameNumber(
-                        u16::try_from(index).map_err(|_| ImportError::Identifier)?,
+                        u16::try_from(index).map_err(|_| read.refused(Why::Range))?,
                     ));
                 }
-                0x8000..=0xffff => return Err(ImportError::Control),
-                0..=0x7fff => {}
-            }
-            let bytes = rom
-                .read(RomAddress::new(0x93, pointer), 8)
-                .map_err(ImportError::Address)?;
-            let [_, _, low, high, x, y, trail_low, trail_high] =
-                *bytes.first_chunk::<8>().ok_or(ImportError::Identifier)?;
+                Entry::Control(_) => return Err(read.refused(Why::Unknown)),
+                Entry::Frame(frame) => frame,
+            };
+            let &[x, y, trail_low, trail_high] = read
+                .bytes(read.advance(at, 4)?, 4)?
+                .first_chunk()
+                .ok_or_else(|| read.refused(Why::Outside))?;
             let trail_appearance = trail(self, u16::from_le_bytes([trail_low, trail_high]))?;
-            let picture = self.picture(rom, u16::from_le_bytes([low, high]))?;
-            starts.push(pointer);
+            let picture = self.sheet.picture(frame.picture, read.name())?;
+            starts.push(at.offset);
             frames.push(Frame {
-                hold: Hold::try_from(hold).map_err(|_| ImportError::Control)?,
+                hold: Hold::try_from(frame.hold).map_err(|_| read.refused(Why::Range))?,
                 picture,
                 radius: Radius { x, y },
                 trail_appearance,
             });
-            pointer = advance(pointer, 8)?;
         };
         if frames.is_empty() {
-            return Err(ImportError::EmptyClip);
+            return Err(read.refused(Why::Layout));
         }
-        Ok((Clip { frames, end }, starts, pointer))
+        Ok((Clip { frames, end }, starts, list.place().offset))
     }
 }
 

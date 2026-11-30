@@ -1,7 +1,8 @@
 //! Decode the pose delay lists and running paces.
 
 use super::POSE_COUNT;
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::reader::{Reader, Refused, Why};
+use crate::rom::{Lorom, RomAddress};
 use data::pose::animation::{
     AnimationDelays, AnimationFrame, BOOST_STAGES, BySpeed, DelayItem, DelayList, FAST_FALL_FRAME,
     FAST_FALLS, Instruction, ItemBits, RISING_FRAME, RISINGS, RunPaces, wall_jump_frame,
@@ -31,15 +32,6 @@ pub(super) fn reached(poses: &Poses, pose: PoseId) -> Option<AnimationFrame> {
 
 /// The longest list the decoder walks before it gives up on finding the end.
 const LIST_LIMIT: usize = 0x100;
-
-/// Why the delay lists don't decode.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AnimationError {
-    /// A pointer or a list is outside the image.
-    Address(AddressError),
-    /// A pose's list runs on past [`LIST_LIMIT`] bytes without an instruction that ends it.
-    Unterminated(PoseId),
-}
 
 #[cfg(test)]
 /// The list's bytes as items, from `bytes` (which run on past its end): up to the
@@ -146,34 +138,32 @@ const LIST_BANK: u8 = 0x91;
 ///
 /// # Errors
 ///
-/// [`AnimationError`] when a pointer or a list is outside the image or a list has no end.
-pub fn delays(rom: Lorom<'_>, poses: &Poses) -> Result<AnimationDelays, AnimationError> {
-    let list_at = |pointer: RomAddress, pose: PoseId, reached: Option<AnimationFrame>| {
-        let target = rom
-            .read(pointer, 2)
-            .map_err(AnimationError::Address)?
-            .first_chunk::<2>()
-            .ok_or(AnimationError::Address(AddressError::PastEnd(pointer)))?;
-        let target = RomAddress::new(LIST_BANK, u16::from_le_bytes(*target));
-        let bytes = rom.from(target).map_err(AnimationError::Address)?;
-        decode_through(bytes, reached).ok_or(AnimationError::Unterminated(pose))
+/// [`Refused`] when a pointer or a list is outside the image or a list has no end.
+pub fn delays(rom: Lorom<'_>, poses: &Poses) -> Result<AnimationDelays, Refused> {
+    let read = Reader::new(rom, "Samus animation delays");
+    let list_at = |read: Reader<'_>, pointer, reached| {
+        let target = RomAddress::new(LIST_BANK, read.word(pointer)?);
+        decode_through(read.tail(target)?, reached).ok_or_else(|| read.refused(Why::Layout))
     };
-    let poses =
-        (0..POSE_COUNT)
-            .map(|index| {
-                let pointer = ANIMATION_DELAYS.advance(index.wrapping_mul(2)).ok_or(
-                    AnimationError::Address(AddressError::PastEnd(ANIMATION_DELAYS)),
-                )?;
-                let pose = PoseId(u16::try_from(index).unwrap_or(u16::MAX));
-                list_at(pointer, pose, reached(poses, pose))
-            })
-            .collect::<Result<_, _>>()?;
-    let running = list_at(RUNNING_DELAYS, PoseId(u16::MAX), None)?;
+    let poses = (0..POSE_COUNT)
+        .map(|index| {
+            let name = format!("Samus pose {index} animation delays");
+            let read = read.record(&name);
+            let pointer = read.advance(ANIMATION_DELAYS, index.wrapping_mul(2))?;
+            let pose = PoseId(u16::try_from(index).unwrap_or(u16::MAX));
+            list_at(read, pointer, reached(poses, pose))
+        })
+        .collect::<Result<_, _>>()?;
+    let running = list_at(
+        read.record("Samus running animation delays"),
+        RUNNING_DELAYS,
+        None,
+    )?;
     // Running contact marks are content, shared by the running pictures.
     let contact_start = RomAddress::new(0x90, 0xA424);
-    let contact_bytes = rom
-        .read(contact_start, 10)
-        .map_err(AnimationError::Address)?;
+    let contact_bytes = read
+        .record("Samus running contacts")
+        .bytes(contact_start, 10)?;
     let contacts = contact_bytes
         .iter()
         .enumerate()
@@ -193,17 +183,11 @@ const PACE_LIMIT: usize = 0x20;
 ///
 /// # Errors
 ///
-/// [`AnimationError::Address`] when a pointer or a list is outside the image.
-pub fn paces(rom: Lorom<'_>) -> Result<RunPaces, AnimationError> {
-    let pace = |pointer: RomAddress| -> Result<Vec<u8>, AnimationError> {
-        let target = rom
-            .read(pointer, 2)
-            .map_err(AnimationError::Address)?
-            .first_chunk::<2>()
-            .ok_or(AnimationError::Address(AddressError::PastEnd(pointer)))?;
-        let list = rom
-            .from(RomAddress::new(LIST_BANK, u16::from_le_bytes(*target)))
-            .map_err(AnimationError::Address)?;
+/// [`Refused`] when a pointer or a list is outside the image.
+pub fn paces(rom: Lorom<'_>) -> Result<RunPaces, Refused> {
+    let read = Reader::new(rom, "Samus running pace");
+    let pace = |read: Reader<'_>, pointer| -> Result<Vec<u8>, Refused> {
+        let list = read.tail(RomAddress::new(LIST_BANK, read.word(pointer)?))?;
         Ok(list
             .iter()
             .take(PACE_LIMIT)
@@ -213,15 +197,13 @@ pub fn paces(rom: Lorom<'_>) -> Result<RunPaces, AnimationError> {
     };
     let mut boosted: [Vec<u8>; BOOST_STAGES] = Default::default();
     for (index, slot) in boosted.iter_mut().enumerate() {
-        let pointer = BOOSTED_RUNNING_DELAYS
-            .advance(index.wrapping_mul(2))
-            .ok_or(AnimationError::Address(AddressError::PastEnd(
-                BOOSTED_RUNNING_DELAYS,
-            )))?;
-        *slot = pace(pointer)?;
+        let name = format!("Samus boosted running pace {index}");
+        let read = read.record(&name);
+        let pointer = read.advance(BOOSTED_RUNNING_DELAYS, index.wrapping_mul(2))?;
+        *slot = pace(read, pointer)?;
     }
     Ok(RunPaces {
-        plain: pace(RUNNING_DELAYS)?,
+        plain: pace(read, RUNNING_DELAYS)?,
         boosted,
     })
 }

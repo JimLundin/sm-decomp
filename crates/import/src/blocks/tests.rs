@@ -50,7 +50,8 @@ fn invented() -> Vec<u8> {
 #[test]
 fn a_list_reads_as_its_steps_its_go_to_followed() {
     let image = invented();
-    let (steps, positions) = script(Lorom::new(&image), 0x9000).unwrap();
+    let (steps, positions) =
+        script(Reader::new(Lorom::new(&image), "test block script"), 0x9000).unwrap();
     let picture = |index| Picture::new(index).unwrap();
     let pattern = vec![
         PatternCell {
@@ -108,13 +109,13 @@ fn a_show_of_no_frames_and_a_list_that_loops_are_refused() {
     let mut image = invented();
     put(&mut image, 0x9100, &words(&[0, 0x9200]));
     assert_eq!(
-        script(Lorom::new(&image), 0x9100),
-        Err(Refused::ShowFrames(RomAddress::new(PLM_BANK, 0x9100)))
+        script(Reader::new(Lorom::new(&image), "test block script"), 0x9100),
+        Err(Refused::new("test block script", Why::Range))
     );
     put(&mut image, 0x9100, &words(&[op::GO_TO, 0x9000]));
     assert_eq!(
-        script(Lorom::new(&image), 0x9000),
-        Err(Refused::Loop(RomAddress::new(PLM_BANK, 0x9000)))
+        script(Reader::new(Lorom::new(&image), "test block script"), 0x9000),
+        Err(Refused::new("test block script", Why::Layout))
     );
 }
 

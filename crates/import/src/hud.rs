@@ -6,7 +6,8 @@
 
 use data::assets::start::{Look, Picture};
 
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::reader::{Reader, Refused, Why};
+use crate::rom::{Lorom, RomAddress};
 
 // The blank's word, which the highlight compares the icon's top-left cell with: the immediate of
 // `CMP #$2C0F` at $80:9CF9.
@@ -75,38 +76,33 @@ pub fn look(word: u16) -> Option<Look> {
 }
 
 /// The `N` looks of the words at `at`; every word read has its look.
-fn looks<const N: usize>(rom: Lorom<'_>, at: RomAddress) -> Result<[Look; N], AddressError> {
-    rom.read(at, N.wrapping_mul(2))?
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|&word| look(u16::from_le_bytes(word)))
+fn looks<const N: usize>(read: Reader<'_>, at: RomAddress) -> Result<[Look; N], Refused> {
+    read.word_array::<N>(at)?
+        .into_iter()
+        .map(look)
         .collect::<Option<Vec<Look>>>()
         .and_then(|looks| looks.try_into().ok())
-        .ok_or(AddressError::PastEnd(at))
+        .ok_or_else(|| read.refused(Why::Unknown))
 }
 
 /// A table of `DOWN` rows of `ACROSS` looks at `at`, the top row first.
 fn rows<const ACROSS: usize, const DOWN: usize>(
-    rom: Lorom<'_>,
+    read: Reader<'_>,
     at: RomAddress,
-) -> Result<[[Look; ACROSS]; DOWN], AddressError> {
-    let past_end = AddressError::PastEnd(at);
+) -> Result<[[Look; ACROSS]; DOWN], Refused> {
     (0..DOWN)
         .map(|row| {
-            let start = at
-                .advance(row.wrapping_mul(ACROSS).wrapping_mul(2))
-                .ok_or(past_end)?;
-            looks(rom, start)
+            let start = read.advance(at, row.wrapping_mul(ACROSS).wrapping_mul(2))?;
+            looks(read, start)
         })
         .collect::<Result<Vec<_>, _>>()?
         .try_into()
-        .map_err(|_| past_end)
+        .map_err(|_| read.refused(Why::Layout))
 }
 
 /// The one look of the word at `at`.
-fn one(rom: Lorom<'_>, at: RomAddress) -> Result<Look, AddressError> {
-    let [single] = looks::<1>(rom, at)?;
+fn one(read: Reader<'_>, at: RomAddress) -> Result<Look, Refused> {
+    let [single] = looks::<1>(read, at)?;
     Ok(single)
 }
 
@@ -115,23 +111,24 @@ impl HudPictures {
     ///
     /// # Errors
     ///
-    /// [`AddressError`] when a table is outside the image.
-    pub fn load(rom: Lorom<'_>) -> Result<Self, AddressError> {
+    /// [`Refused`] when a table is outside the image.
+    pub fn load(rom: Lorom<'_>) -> Result<Self, Refused> {
+        let read = Reader::new(rom, "HUD pictures");
         Ok(Self {
-            blank: one(rom, BLANK)?.picture,
-            digits: looks(rom, DIGITS)?,
-            full_tank: one(rom, FULL_TANK)?,
-            empty_tank: one(rom, EMPTY_TANK)?,
-            reserve_sign: rows(rom, RESERVE_SIGN)?,
+            blank: one(read.record("HUD blank"), BLANK)?.picture,
+            digits: looks(read.record("HUD digits"), DIGITS)?,
+            full_tank: one(read.record("HUD full tank"), FULL_TANK)?,
+            empty_tank: one(read.record("HUD empty tank"), EMPTY_TANK)?,
+            reserve_sign: rows(read.record("HUD reserve sign"), RESERVE_SIGN)?,
             icons: ItemIcons {
-                missiles: rows(rom, MISSILES_ICON)?,
-                super_missiles: rows(rom, SUPER_MISSILES_ICON)?,
-                power_bombs: rows(rom, POWER_BOMBS_ICON)?,
-                grapple_beam: rows(rom, GRAPPLE_BEAM_ICON)?,
-                x_ray_scope: rows(rom, X_RAY_SCOPE_ICON)?,
+                missiles: rows(read.record("HUD missiles icon"), MISSILES_ICON)?,
+                super_missiles: rows(read.record("HUD super missiles icon"), SUPER_MISSILES_ICON)?,
+                power_bombs: rows(read.record("HUD power bombs icon"), POWER_BOMBS_ICON)?,
+                grapple_beam: rows(read.record("HUD grapple beam icon"), GRAPPLE_BEAM_ICON)?,
+                x_ray_scope: rows(read.record("HUD x-ray scope icon"), X_RAY_SCOPE_ICON)?,
             },
-            map_blank: one(rom, MAP_BLANK)?,
-            diagonal: one(rom, DIAGONAL)?.picture,
+            map_blank: one(read.record("HUD map blank"), MAP_BLANK)?,
+            diagonal: one(read.record("HUD diagonal"), DIAGONAL)?.picture,
         })
     }
 }

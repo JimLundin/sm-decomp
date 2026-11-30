@@ -1,9 +1,9 @@
 //! Import the Ceres warning's pictures without exposing transfer descriptors to the engine.
 
-use crate::art::cell;
-use crate::rom::{AddressError, Lorom, RomAddress};
-use crate::tileset::sheet;
-use data::assets::art::TileRef;
+use crate::art::{Depth, cell, sheet};
+use crate::reader::{Reader, Refused, Why};
+use crate::rom::{Lorom, RomAddress};
+use data::assets::art::{Colour, TileRef};
 use data::assets::ridley_warning::{
     Art, ForegroundArt, ForegroundPatch, Letter, Line, Place, SheetPatch,
 };
@@ -47,36 +47,17 @@ const FOREGROUND: [(u16, u16); 8] = [
 const SUBTITLE: [(u16, u16); 4] = [(0x528a, 24), (0x52aa, 24), (0x52ca, 22), (0x52ea, 22)];
 const ENGLISH_ROWS: [(u16, u16); 3] = [(0x5105, 22), (0x5145, 18), (0x5185, 18)];
 
-/// Why the Ceres warning pictures cannot be admitted.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ImportError {
-    /// A descriptor or its source data does not fit the image.
-    Address(AddressError),
-    /// A transfer is outside the warning's expected destination or is not tile-aligned.
-    Transfer,
-    /// A heading or subtitle strip has invalid placement, colours or priority.
-    Caption,
-    /// The English slots, positions or timing differ from the supported text format.
-    EnglishText,
-    /// A glow colour has more than 15 bits.
-    Glow,
-}
-
-impl From<AddressError> for ImportError {
-    fn from(error: AddressError) -> Self {
-        Self::Address(error)
-    }
-}
-
 /// Read the artwork and validate each transfer against the destination sheet or map.
 ///
 /// # Errors
 /// Returns an error when a transfer, tile, caption or text slot is malformed.
-pub fn import(rom: Lorom<'_>) -> Result<Art, ImportError> {
-    let sprites = transfer_list(rom, SPRITE_LIST, SPRITES, |dest, bytes| {
-        patch(dest, bytes, SPRITE_BASE, 512)
+pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
+    let read = Reader::new(rom, "Ceres warning sprite transfers");
+    let sprites = transfer_list(read, SPRITE_LIST, SPRITES, |dest, bytes| {
+        patch(read, dest, bytes, SPRITE_BASE, 512)
     })?;
-    let foreground = transfer_list(rom, FOREGROUND_LIST, FOREGROUND, |dest, bytes| {
+    let read = read.record("Ceres warning foreground transfers");
+    let foreground = transfer_list(read, FOREGROUND_LIST, FOREGROUND, |dest, bytes| {
         let art = if dest < 0x1000 {
             ForegroundArt::Doors
         } else {
@@ -84,7 +65,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, ImportError> {
         };
         Ok(ForegroundPatch {
             art,
-            patch: patch(dest, bytes, FOREGROUND_BASE, 1024)?,
+            patch: patch(read, dest, bytes, FOREGROUND_BASE, 1024)?,
         })
     })?;
     if !sprites
@@ -93,15 +74,17 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, ImportError> {
         .zip(&foreground)
         .all(|(sprite, front)| sprite.tiles == front.patch.tiles)
     {
-        return Err(ImportError::Transfer);
+        return Err(read.refused(Why::Layout));
     }
-    let heading = transfer(rom, HEADING, (0x50cb, 18), |dest, bytes| {
-        caption(dest, bytes, 6)
+    let read = read.record("Ceres warning heading");
+    let heading = transfer(read, HEADING, (0x50cb, 18), |dest, bytes| {
+        caption(read, dest, bytes, 6)
     })?;
-    let subtitle = transfer_list(rom, SUBTITLE_LIST, SUBTITLE, |dest, bytes| {
-        caption(dest, bytes, 7)
+    let read = read.record("Ceres warning subtitle");
+    let subtitle = transfer_list(read, SUBTITLE_LIST, SUBTITLE, |dest, bytes| {
+        caption(read, dest, bytes, 7)
     })?;
-    let english = english(rom)?;
+    let english = english(read.record("Ceres warning English text"))?;
     let cells = heading
         .cells
         .iter()
@@ -120,12 +103,13 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, ImportError> {
                     .is_some_and(|offset| usize::from(offset) < batch.tiles.0.len())
             })
     }) {
-        return Err(ImportError::Caption);
+        return Err(read.record("Ceres warning lettering").refused(Why::Unknown));
     }
-    let mut glow = [[data::assets::art::Colour::BLACK; 3]; 16];
-    let source = bank(rom, GLOW, 96)?;
-    for (step, bytes) in glow.iter_mut().zip(source.as_chunks::<6>().0) {
-        *step = crate::art::colours(bytes).ok_or(ImportError::Glow)?;
+    let read = read.record("Ceres warning glow");
+    let mut glow = [[Colour::BLACK; 3]; 16];
+    let source = read.bytes(RomAddress::new(BANK, GLOW), 96)?;
+    for (slot, words) in glow.iter_mut().zip(source.as_chunks::<6>().0) {
+        *slot = crate::art::colours(words).ok_or_else(|| read.refused(Why::Range))?;
     }
     Ok(Art {
         sprites,
@@ -137,43 +121,32 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, ImportError> {
     })
 }
 
-fn bank(rom: Lorom<'_>, offset: u16, bytes: usize) -> Result<&[u8], AddressError> {
-    rom.read(RomAddress::new(BANK, offset), bytes)
-}
-
-fn word(rom: Lorom<'_>, offset: u16) -> Result<u16, ImportError> {
-    let [low, high] = bank(rom, offset, 2)? else {
-        return Err(ImportError::Transfer);
-    };
-    Ok(u16::from_le_bytes([*low, *high]))
-}
-
 fn transfer_list<T, const N: usize>(
-    rom: Lorom<'_>,
+    read: Reader<'_>,
     mut offset: u16,
     shape: [(u16, u16); N],
-    convert: impl Fn(u16, &[u8]) -> Result<T, ImportError>,
-) -> Result<[T; N], ImportError> {
+    convert: impl Fn(u16, &[u8]) -> Result<T, Refused>,
+) -> Result<[T; N], Refused> {
     let values = shape
         .into_iter()
         .map(|expected| {
-            let value = transfer(rom, offset, expected, &convert)?;
+            let value = transfer(read, offset, expected, &convert)?;
             offset = offset.wrapping_add(TRANSFER_BYTES);
             Ok(value)
         })
-        .collect::<Result<Vec<_>, ImportError>>()?;
-    if word(rom, offset)? != 0 {
-        return Err(ImportError::Transfer);
+        .collect::<Result<Vec<_>, Refused>>()?;
+    if read.word(RomAddress::new(BANK, offset))? != 0 {
+        return Err(read.refused(Why::Layout));
     }
-    values.try_into().map_err(|_| ImportError::Transfer)
+    values.try_into().map_err(|_| read.refused(Why::Layout))
 }
 
 fn transfer<T>(
-    rom: Lorom<'_>,
+    read: Reader<'_>,
     offset: u16,
     shape: (u16, u16),
-    convert: impl FnOnce(u16, &[u8]) -> Result<T, ImportError>,
-) -> Result<T, ImportError> {
+    convert: impl FnOnce(u16, &[u8]) -> Result<T, Refused>,
+) -> Result<T, Refused> {
     let [
         size_lo,
         size_hi,
@@ -182,29 +155,35 @@ fn transfer<T>(
         page,
         dest_lo,
         dest_hi,
-    ] = bank(rom, offset, usize::from(TRANSFER_BYTES))?
+    ] = read.bytes(RomAddress::new(BANK, offset), usize::from(TRANSFER_BYTES))?
     else {
-        return Err(ImportError::Transfer);
+        return Err(read.refused(Why::Layout));
     };
     let size = u16::from_le_bytes([*size_lo, *size_hi]);
     let dest = u16::from_le_bytes([*dest_lo, *dest_hi]);
     if (dest, size) != shape {
-        return Err(ImportError::Transfer);
+        return Err(read.refused(Why::Layout));
     }
     let source = RomAddress::new(*page, u16::from_le_bytes([*source_lo, *source_hi]));
-    convert(dest, rom.read(source, usize::from(size))?)
+    convert(dest, read.bytes(source, usize::from(size))?)
 }
 
-fn patch(dest: u16, bytes: &[u8], base: u16, capacity: u16) -> Result<SheetPatch, ImportError> {
+fn patch(
+    read: Reader<'_>,
+    dest: u16,
+    bytes: &[u8],
+    base: u16,
+    capacity: u16,
+) -> Result<SheetPatch, Refused> {
     // Foreground tile addresses wrap from the room's base across the end of VRAM.
     let words = dest.wrapping_sub(base) & VRAM_WORDS.wrapping_sub(1);
     if !words.is_multiple_of(TILE_WORDS) {
-        return Err(ImportError::Transfer);
+        return Err(read.refused(Why::Layout));
     }
     let first = words / TILE_WORDS;
-    let tiles = sheet(bytes).ok_or(ImportError::Transfer)?;
+    let tiles = sheet(bytes, Depth::Four).ok_or_else(|| read.refused(Why::Layout))?;
     if tiles.0.len() > usize::from(capacity.saturating_sub(first)) {
-        return Err(ImportError::Transfer);
+        return Err(read.refused(Why::Layout));
     }
     Ok(SheetPatch {
         first: TileRef(first),
@@ -221,13 +200,13 @@ fn place(dest: u16) -> Option<Place> {
     })
 }
 
-fn caption(dest: u16, bytes: &[u8], palette: u8) -> Result<Line, ImportError> {
-    let first = place(dest).ok_or(ImportError::Caption)?;
+fn caption(read: Reader<'_>, dest: u16, bytes: &[u8], palette: u8) -> Result<Line, Refused> {
+    let first = place(dest).ok_or_else(|| read.refused(Why::Layout))?;
     let (words, tail) = bytes.as_chunks::<2>();
     if !tail.is_empty()
         || words.len() > usize::from(MAP_WIDTH.saturating_sub(u16::from(first.column)))
     {
-        return Err(ImportError::Caption);
+        return Err(read.refused(Why::Layout));
     }
     let cells: Vec<_> = words
         .iter()
@@ -237,40 +216,46 @@ fn caption(dest: u16, bytes: &[u8], palette: u8) -> Result<Line, ImportError> {
         .iter()
         .all(|cell| cell.priority && cell.palette.0 == palette)
     {
-        return Err(ImportError::Caption);
+        return Err(read.refused(Why::Layout));
     }
     Ok(Line { first, cells })
 }
 
-fn english(rom: Lorom<'_>) -> Result<Vec<Letter>, ImportError> {
-    if word(rom, ENGLISH)? != ENGLISH_TIMING || word(rom, ENGLISH.wrapping_add(2))? != 2 {
-        return Err(ImportError::EnglishText);
+fn english(read: Reader<'_>) -> Result<Vec<Letter>, Refused> {
+    if read.word(RomAddress::new(BANK, ENGLISH))? != ENGLISH_TIMING
+        || read.word(RomAddress::new(BANK, ENGLISH.wrapping_add(2)))? != 2
+    {
+        return Err(read.refused(Why::Layout));
     }
     let mut cursor = ENGLISH.wrapping_add(4);
     let mut slots = Vec::new();
     for (dest, count) in ENGLISH_ROWS {
-        if word(rom, cursor)? != ENGLISH_PLACE || word(rom, cursor.wrapping_add(2))? != dest {
-            return Err(ImportError::EnglishText);
+        if read.word(RomAddress::new(BANK, cursor))? != ENGLISH_PLACE
+            || read.word(RomAddress::new(BANK, cursor.wrapping_add(2)))? != dest
+        {
+            return Err(read.refused(Why::Layout));
         }
         cursor = cursor.wrapping_add(4);
-        for (column, &letter) in (0..count).zip(bank(rom, cursor, usize::from(count))?) {
+        for (column, &letter) in
+            (0..count).zip(read.bytes(RomAddress::new(BANK, cursor), usize::from(count))?)
+        {
             let glyph = match letter {
                 b' ' => None,
                 b'A'..=b'Z' => Some(cell(
                     0x3582u16.wrapping_add(u16::from(letter.wrapping_sub(b'A'))),
                 )),
-                _ => return Err(ImportError::EnglishText),
+                _ => return Err(read.refused(Why::Layout)),
             };
             slots.push(Letter {
-                place: place(dest.wrapping_add(column)).ok_or(ImportError::EnglishText)?,
+                place: place(dest.wrapping_add(column)).ok_or_else(|| read.refused(Why::Layout))?,
                 glyph,
                 rest: if slots.is_empty() { 0 } else { 2 },
             });
         }
         cursor = cursor.wrapping_add(count);
     }
-    if word(rom, cursor)? != 0 {
-        return Err(ImportError::EnglishText);
+    if read.word(RomAddress::new(BANK, cursor))? != 0 {
+        return Err(read.refused(Why::Layout));
     }
     Ok(slots)
 }

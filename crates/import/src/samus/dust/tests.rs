@@ -20,11 +20,17 @@ fn dust_looks_keep_their_order_attributes_and_visible_durations() {
     assert_eq!(art.visits.map(NonZeroU16::get), [4, 2, 8, 1]);
     assert_eq!(
         import(Lorom::new(&image[..image.len() - 1])),
-        Err(ImportError::Address(AddressError::PastEnd(INITIAL_CLOCK)))
+        Err(Refused::new("wall-jump dust durations", Why::Outside))
     );
     image[initial] = 1;
-    assert_eq!(import(Lorom::new(&image)), Err(ImportError::EmptyLook));
+    assert_eq!(
+        import(Lorom::new(&image)),
+        Err(Refused::new("wall-jump dust durations", Why::Range))
+    );
     image[initial] = 5;
     image[following + 2] = 0;
-    assert_eq!(import(Lorom::new(&image)), Err(ImportError::EmptyLook));
+    assert_eq!(
+        import(Lorom::new(&image)),
+        Err(Refused::new("wall-jump dust durations", Why::Range))
+    );
 }

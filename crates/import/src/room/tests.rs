@@ -178,29 +178,20 @@ fn unknown_areas_conditions_and_events_are_errors() {
     image[room_bank(0x8001)] = 9;
     assert_eq!(
         decode(Lorom::new(&image), SYNTHETIC),
-        Err(RoomError::Area {
-            room: SYNTHETIC,
-            value: 9
-        })
+        Err(Refused::new("header", Why::Unknown).in_record(&format!("room {SYNTHETIC:?}")))
     );
     let mut image = synthetic();
     put(&mut image, room_bank(0x800b), &[0x34, 0x12]);
     assert_eq!(
         decode(Lorom::new(&image), SYNTHETIC),
-        Err(RoomError::Condition {
-            at: RomAddress::new(0x8f, 0x800b),
-            code: 0x1234
-        })
+        Err(Refused::new("state condition", Why::Unknown).in_record(&format!("room {SYNTHETIC:?}")))
     );
     // Event 16h names nothing.
     let mut image = synthetic();
     image[room_bank(0x800d)] = 0x16;
     assert_eq!(
         decode(Lorom::new(&image), SYNTHETIC),
-        Err(RoomError::Event {
-            at: RomAddress::new(0x8f, 0x800b),
-            number: 0x16
-        })
+        Err(Refused::new("state condition", Why::Unknown).in_record(&format!("room {SYNTHETIC:?}")))
     );
 }
 
@@ -329,16 +320,16 @@ fn the_morph_ball_room_decodes_as_the_bank_log_says() {
 }
 
 /// The word at `address`.
-fn word(rom: Lorom<'_>, address: RomAddress) -> u16 {
+fn source_word(rom: Lorom<'_>, address: RomAddress) -> u16 {
     let bytes = rom.read(address, 2).unwrap();
     u16::from_le_bytes([bytes[0], bytes[1]])
 }
 
 /// A room header's door list and its state conditions, read as `decode` reads them, without
 /// the states (a few rooms' scroll data is outside what the importer decodes yet).
-fn conditions(image: Lorom<'_>, pointer: u16) -> Result<(RomAddress, Vec<Condition>), RoomError> {
-    let mut reader = Reader {
-        rom: image,
+fn conditions(image: Lorom<'_>, pointer: u16) -> Result<(RomAddress, Vec<Condition>), Refused> {
+    let mut reader = Cursor {
+        read: Reader::new(image, "test room header"),
         at: RomAddress::new(ROOM_BANK, pointer),
     };
     let _: [u8; 9] = reader.take()?;
@@ -360,11 +351,11 @@ fn every_room(image: Lorom<'_>) -> BTreeMap<u16, Vec<Condition>> {
     let room_headers = 0x91f8..0xe900;
     let mut todo: Vec<u16> = (0..8_u16)
         .map(|area| {
-            let list = word(
+            let list = source_word(
                 image,
                 RomAddress::new(0x80, 0xc4b5_u16.wrapping_add(area.wrapping_mul(2))),
             );
-            word(image, RomAddress::new(0x80, list))
+            source_word(image, RomAddress::new(0x80, list))
         })
         .collect();
     let mut rooms = BTreeMap::new();
@@ -376,13 +367,13 @@ fn every_room(image: Lorom<'_>) -> BTreeMap<u16, Vec<Condition>> {
             .unwrap_or_else(|error| panic!("room {pointer:#06X}: {error:?}"));
         let doors = (0..).map(|door: u16| {
             let at = list.offset.wrapping_add(door.wrapping_mul(2));
-            word(image, RomAddress::new(list.bank, at))
+            source_word(image, RomAddress::new(list.bank, at))
         });
         for entry in doors {
             if entry < 0x8000 {
                 break;
             }
-            match word(image, RomAddress::new(0x83, entry)) {
+            match source_word(image, RomAddress::new(0x83, entry)) {
                 0 => {}
                 next if room_headers.contains(&next) => todo.push(next),
                 _ => break,
@@ -394,7 +385,7 @@ fn every_room(image: Lorom<'_>) -> BTreeMap<u16, Vec<Condition>> {
 }
 
 /// No room of the release names an event number the clean room has no event for, so the
-/// importer's `RoomError::Event` never happens on it: the conditions of every room a load
+/// importer never encounters an unknown event on it: the conditions of every room a load
 /// station or a door reaches decode, and its events are these.
 #[test]
 fn every_rooms_conditions_name_only_known_events() {

@@ -1,7 +1,8 @@
 //! Decode Samus's two half-index tables, spritemaps and position offsets.
 
 use super::POSE_COUNT;
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::reader::{Reader, Refused};
+use crate::rom::{Lorom, RomAddress};
 use data::pose::spritemap::{PositionOffsets, SamusSpritemaps, SpritemapIndex};
 
 /// Bank `$92`, which holds Samus's spritemaps and their tables.
@@ -21,59 +22,34 @@ const LANDING_OFFSETS: RomAddress = RomAddress::new(0x90, 0x8D28);
 const TRANSITION_OFFSETS: RomAddress = RomAddress::new(0x90, 0x8D80);
 /// The drained poses' Y offsets by animation frame.
 const DRAINED_OFFSETS: RomAddress = RomAddress::new(0x90, 0x8DEF);
-/// Why Samus's spritemaps don't decode.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SpritemapError {
-    /// A table or a spritemap isn't in the image.
-    Address(AddressError),
-}
-
-impl From<AddressError> for SpritemapError {
-    fn from(error: AddressError) -> Self {
-        Self::Address(error)
-    }
-}
-
-/// The `count` little-endian words at `address`.
-fn words(rom: Lorom<'_>, address: RomAddress, count: usize) -> Result<Vec<u16>, AddressError> {
-    let bytes = rom.read(address, count.saturating_mul(2))?;
-    Ok(bytes
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|&pair| u16::from_le_bytes(pair))
-        .collect())
-}
-
-/// The `N` bytes at `address`.
-fn bytes<const N: usize>(rom: Lorom<'_>, address: RomAddress) -> Result<[u8; N], AddressError> {
-    rom.read(address, N)?
-        .try_into()
-        .map_err(|_| AddressError::PastEnd(address))
-}
-
 /// The tables and every spritemap they point at, from the ROM.
 ///
 /// # Errors
 ///
-/// [`SpritemapError`] if a table or a spritemap isn't in the image.
-pub(in crate::samus) fn load(rom: Lorom<'_>) -> Result<SamusSpritemaps, SpritemapError> {
-    let indices = |address| -> Result<Vec<SpritemapIndex>, AddressError> {
-        Ok(words(rom, address, POSE_COUNT)?
+/// [`Refused`] if a table or a spritemap isn't in the image.
+pub(in crate::samus) fn load(rom: Lorom<'_>) -> Result<SamusSpritemaps, Refused> {
+    let read = Reader::new(rom, "Samus spritemap pointers");
+    let indices = |name, address| -> Result<Vec<SpritemapIndex>, Refused> {
+        Ok(read
+            .record(name)
+            .words(address, POSE_COUNT)?
             .into_iter()
             .map(SpritemapIndex)
             .collect())
     };
-    let top = indices(TOP_HALVES)?;
-    let bottom = indices(BOTTOM_HALVES)?;
-    let mut targets: Vec<u16> = words(rom, SPRITEMAP_POINTERS, SPRITEMAP_COUNT)?;
+    let top = indices("Samus top half spritemap indices", TOP_HALVES)?;
+    let bottom = indices("Samus bottom half spritemap indices", BOTTOM_HALVES)?;
+    let mut targets = read.words(SPRITEMAP_POINTERS, SPRITEMAP_COUNT)?;
     let raw = targets.clone();
     targets.retain(|&pointer| pointer != 0);
     targets.sort_unstable();
     targets.dedup();
     let maps = targets
         .iter()
-        .map(|&pointer| crate::spritemap::load(rom, RomAddress::new(BANK, pointer)))
+        .map(|&pointer| {
+            read.record("Samus spritemap")
+                .spritemap(RomAddress::new(BANK, pointer))
+        })
         .collect::<Result<Vec<_>, _>>()?;
     let pointers = raw
         .iter()
@@ -84,9 +60,17 @@ pub(in crate::samus) fn load(rom: Lorom<'_>) -> Result<SamusSpritemaps, Spritema
         })
         .collect();
     let offsets = PositionOffsets {
-        landing: bytes(rom, LANDING_OFFSETS)?,
-        transition: bytes(rom, TRANSITION_OFFSETS)?.map(|byte: u8| i8::from_le_bytes([byte])),
-        drained: bytes(rom, DRAINED_OFFSETS)?.map(|byte: u8| i8::from_le_bytes([byte])),
+        landing: read
+            .record("Samus landing offsets")
+            .array(LANDING_OFFSETS)?,
+        transition: read
+            .record("Samus transition offsets")
+            .array(TRANSITION_OFFSETS)?
+            .map(|byte: u8| i8::from_le_bytes([byte])),
+        drained: read
+            .record("Samus drained offsets")
+            .array(DRAINED_OFFSETS)?
+            .map(|byte: u8| i8::from_le_bytes([byte])),
     };
     Ok(SamusSpritemaps::new(top, bottom, pointers, maps, offsets))
 }
