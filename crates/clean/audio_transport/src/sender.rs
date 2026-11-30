@@ -1,25 +1,21 @@
-use std::num::NonZeroU8;
-use types::audio::{
-    CueAllowance as QueueAllowance, CueId, CueQueue, OfferPermission, Request, SenderProgress,
-    SenderState, count_down,
-};
+use core::num;
+use types::audio::{CueQueue, OfferPermission, Request, SenderProgress, SenderState, count_down};
+use types::cue::Offer;
+
 const CLEAR_DELAY_TURNS: u8 = 2;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Offer {
-    pub cue: CueId,
-    pub allowance: QueueAllowance,
+pub struct Offered {
+    pub offer: Offer,
     pub permission: OfferPermission,
 }
-pub fn offer(queue: &mut CueQueue, offer: Offer) {
-    let allowed = match offer.allowance {
-        QueueAllowance::One => 1,
-        QueueAllowance::Three => 3,
-        QueueAllowance::Six => 6,
-        QueueAllowance::Nine => 9,
-        QueueAllowance::Fifteen => 15,
-    };
-    if offer.permission == OfferPermission::Enabled && queue.len() < allowed {
-        queue.push(offer.cue);
+
+/// Apply an offer after the caller has found its bank row and selected that group's queue.
+/// If the bank has no row for the key, the caller leaves the queues unchanged.
+pub fn offer(queue: &mut CueQueue, offered: Offered) {
+    if offered.permission == OfferPermission::Enabled
+        && queue.len() < usize::from(offered.offer.allowance.get())
+    {
+        queue.push(offered.offer.cue);
     }
 }
 pub fn serve(sender: &mut SenderState, line: &mut Request, reply: Request) {
@@ -28,7 +24,7 @@ pub fn serve(sender: &mut SenderState, line: &mut Request, reply: Request) {
         SenderProgress::AwaitCue(cue) => {
             if reply == Request::Cue(cue) {
                 sender.progress = SenderProgress::ClearDelay(
-                    NonZeroU8::new(CLEAR_DELAY_TURNS).unwrap_or(NonZeroU8::MIN),
+                    num::NonZeroU8::new(CLEAR_DELAY_TURNS).unwrap_or(num::NonZeroU8::MIN),
                 );
             } else {
                 *line = Request::Cue(cue);

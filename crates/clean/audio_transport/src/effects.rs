@@ -1,8 +1,8 @@
+use core::num;
 use std::collections::BTreeSet;
-use std::num::NonZeroU8;
 use types::audio::{
-    Content, CueId, EffectPartContent, EffectSpan, EffectVoiceId, GroupState, LivePart, PartState,
-    Playback, ReleaseMemory, Request, VoiceId, count_down,
+    CueBank, EffectPartContent, EffectSpan, EffectVoiceId, GroupState, LivePart, PartState,
+    Playback, Protection, ReleaseMemory, Request, VoiceId, count_down,
 };
 const POOL: [EffectVoiceId; 6] = [
     EffectVoiceId::V7,
@@ -14,14 +14,14 @@ const POOL: [EffectVoiceId; 6] = [
 ];
 pub fn turn(
     group: &mut GroupState,
-    content: &Content,
+    cues: &CueBank,
     occupied: &BTreeSet<EffectVoiceId>,
     echo_voices: &mut BTreeSet<VoiceId>,
 ) {
     if group.staged != group.handled {
         group.handled = group.staged;
         if let Request::Cue(cue) = group.staged
-            && !protected(&group.playback)
+            && !protected(&group.playback, cues)
         {
             group.playback = Playback::Prepared { cue };
             return;
@@ -30,37 +30,43 @@ pub fn turn(
     play(
         &mut group.playback,
         &mut group.history,
-        content,
+        cues,
         occupied,
         echo_voices,
     );
 }
-fn protected(playback: &Playback) -> bool {
-    match playback {
-        Playback::Prepared { cue } => *cue == CueId::Door,
-        Playback::Active { cue, parts } => {
-            *cue == CueId::Door && parts.iter().any(|part| matches!(part, PartState::Live(_)))
+fn protected(playback: &Playback, cues: &CueBank) -> bool {
+    let cue = match playback {
+        Playback::Prepared { cue } => cue,
+        Playback::Active { cue, parts }
+            if parts.iter().any(|part| matches!(part, PartState::Live(_))) =>
+        {
+            cue
         }
-        Playback::Empty => false,
-    }
+        Playback::Empty | Playback::Active { .. } => return false,
+    };
+    cues.get(cue)
+        .is_some_and(|row| row.protection == Protection::Protected)
 }
 fn play(
     playback: &mut Playback,
     history: &mut [ReleaseMemory],
-    content: &Content,
+    cues: &CueBank,
     occupied: &BTreeSet<EffectVoiceId>,
     echo_voices: &mut BTreeSet<VoiceId>,
 ) {
-    if let Playback::Prepared { cue } = *playback
-        && let Some(clip) = content.effects.get(&cue)
-    {
+    let cue = match *playback {
+        Playback::Prepared { cue } | Playback::Active { cue, .. } => cue,
+        Playback::Empty => return,
+    };
+    let Some(clip) = cues.get(&cue).and_then(|row| row.clip.as_ref()) else {
+        return;
+    };
+    if matches!(playback, Playback::Prepared { .. }) {
         let parts = allocate(clip.parts.len(), occupied, echo_voices);
         *playback = Playback::Active { cue, parts };
     }
-    let Playback::Active { cue, parts } = playback else {
-        return;
-    };
-    let Some(clip) = content.effects.get(cue) else {
+    let Playback::Active { parts, .. } = playback else {
         return;
     };
     for ((part, graph), release) in parts.iter_mut().zip(&clip.parts).zip(history) {
@@ -115,7 +121,7 @@ fn advance_part(part: &mut PartState, release: &mut ReleaseMemory, graph: &Effec
 fn hold_release(live: &mut LivePart, release: &mut ReleaseMemory) -> bool {
     match *release {
         ReleaseMemory::Inactive => {
-            *release = ReleaseMemory::Active(NonZeroU8::MIN);
+            *release = ReleaseMemory::Active(num::NonZeroU8::MIN);
             live.instruction = 1;
             true
         }

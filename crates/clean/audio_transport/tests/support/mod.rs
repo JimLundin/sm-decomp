@@ -1,3 +1,4 @@
+pub mod bank;
 mod frames;
 mod identity;
 mod resident;
@@ -8,7 +9,7 @@ pub use resident::resident_vector;
 pub use retention::{echo_vector, history_vector};
 struct EffectFixture {
     group: SoundGroup,
-    cue: CueId,
+    cue: CueKey,
     audio: GroupState,
     content: Content,
     occupied: BTreeSet<EffectVoiceId>,
@@ -30,12 +31,12 @@ fn effect_fixture(row: &Table) -> EffectFixture {
         target: ep(byte(row, "slide_target")),
     });
     let cue = if motion.is_some() {
-        CueId::Door
+        CueKey::DOOR
     } else {
         match group {
-            SoundGroup::Action => CueId::Spin,
-            SoundGroup::Ambient => CueId::BackgroundSilence,
-            SoundGroup::Contact => CueId::Footstep,
+            SoundGroup::Action => CueKey::SPIN,
+            SoundGroup::Ambient => CueKey::BACKGROUND_SILENCE,
+            SoundGroup::Contact => CueKey::FOOTSTEP,
         }
     };
     let intro = row
@@ -196,49 +197,24 @@ pub fn effect_vector(row: &Table, mix: &Value) {
     }
 }
 #[test]
-fn shaft_explosion_plays_one_finite_ambient_part() {
+fn shaft_explosion_publishes_its_key_without_allocating() {
     let root: Table =
         toml::from_str(&vector_file::read("audio-transport").unwrap()).expect("fixture mix");
     let mut state = fresh_state(silent_song(&root["fixture_mix"]));
-    let cue = CueId::ShaftExplosion;
-    let clip = EffectClip {
-        parts: vec![EffectPartContent {
-            spans: vec![EffectSpan {
-                duration: EffectTurns(nz(1)),
-                pitch: ep(24),
-                timbre: TimbreId(0),
-                motion: None,
-            }],
-            loop_start: None,
-        }],
-    };
-    let content = content(BTreeMap::from([(cue, clip)]), Vec::new());
-    let offer = Offer {
-        cue,
-        allowance: QueueAllowance::Six,
-        permission: OfferPermission::Enabled,
-    };
-    let group = SoundGroup::Ambient;
-    play(&mut state, &content, &[offer], ONE_EFFECT_TURN);
+    let cue = CueKey::SHAFT_EXPLOSION;
+    let content = content(BTreeMap::new(), Vec::new());
+    let group = content.cues[&cue].group;
+    play(
+        &mut state,
+        &content,
+        &[enabled_offer(cue, 6)],
+        ONE_EFFECT_TURN,
+    );
     play(&mut state, &content, &[], ONE_EFFECT_TURN);
     assert_eq!(state.groups[group].reply, Request::Cue(cue));
-    assert_eq!(state.groups[group].playback, Playback::Prepared { cue });
-
     play(&mut state, &content, &[], ONE_EFFECT_TURN);
-    assert_eq!(
-        state.groups[group].playback.owned_voices(),
-        BTreeSet::from([EffectVoiceId::V7])
-    );
-    for _ in 0..3 {
-        play(&mut state, &content, &[], ONE_EFFECT_TURN);
-    }
-    assert_eq!(
-        state.groups[group].playback,
-        Playback::Active {
-            cue,
-            parts: vec![PartState::Finished],
-        }
-    );
+    assert_eq!(state.groups[group].playback, Playback::Prepared { cue });
+    assert!(state.groups[group].playback.owned_voices().is_empty());
 }
 pub fn staged_vector(row: &Table, mix: &Value) {
     keys(
@@ -247,9 +223,9 @@ pub fn staged_vector(row: &Table, mix: &Value) {
     );
     let group = SoundGroup::Contact;
     let playing = if flag(row, "protected") {
-        CueId::Door
+        CueKey::DOOR
     } else {
-        CueId::Footstep
+        CueKey::FOOTSTEP
     };
     let clip = EffectClip {
         parts: vec![EffectPartContent {
@@ -263,7 +239,7 @@ pub fn staged_vector(row: &Table, mix: &Value) {
         }],
     };
     let content = content(
-        BTreeMap::from([(CueId::Footstep, clip.clone()), (CueId::Door, clip)]),
+        BTreeMap::from([(CueKey::FOOTSTEP, clip.clone()), (CueKey::DOOR, clip)]),
         Vec::new(),
     );
     let staged = request_named(text(row, "staged"));

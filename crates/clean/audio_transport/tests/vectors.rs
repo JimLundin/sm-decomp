@@ -6,14 +6,19 @@
     clippy::indexing_slicing,
     reason = "Fixture bounds are asserted by vector decoding"
 )]
+mod opening;
 mod support;
 use audio_transport::frame::{self, EffectCadence, FrameCadence, TurnCount};
 use audio_transport::*;
+use opening::opening_bank;
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::num::NonZeroU8;
 use toml::{Table, Value};
-const FAMILIES: [&str; 15] = [
+const FAMILIES: [&str; 18] = [
+    "bank_offer",
+    "bank_allowance",
+    "bank_effect",
     "sender",
     "offer",
     "phrase",
@@ -102,20 +107,36 @@ fn keys(row: &Table, admitted: &str) {
 fn named<T: serde::de::DeserializeOwned>(name: &str) -> T {
     Value::String(name.into()).try_into().expect(name)
 }
+fn cue_named(name: &str) -> CueKey {
+    match name {
+        "Footstep" => CueKey::FOOTSTEP,
+        "Spin" => CueKey::SPIN,
+        "EndSpin" => CueKey::END_SPIN,
+        "Land" => CueKey::LAND,
+        "Beam" => CueKey::BEAM,
+        "SamusSilence" => CueKey::SAMUS_SILENCE,
+        "BackgroundSilence" => CueKey::BACKGROUND_SILENCE,
+        "Door" => CueKey::DOOR,
+        other => {
+            assert_eq!(other, "ShaftExplosion", "cue name");
+            CueKey::SHAFT_EXPLOSION
+        }
+    }
+}
 fn request_named(name: &str) -> Request {
     if name == "Absent" {
         Request::Absent
     } else {
-        Request::Cue(named(name))
+        Request::Cue(cue_named(name))
     }
 }
-fn alias_cue(value: i64) -> CueId {
+fn alias_cue(value: i64) -> CueKey {
     match value {
-        7 => CueId::Spin,
-        8 => CueId::ShaftExplosion,
+        7 => CueKey::SPIN,
+        8 => CueKey::SHAFT_EXPLOSION,
         other => {
             assert_eq!(other, 9, "cue alias");
-            CueId::EndSpin
+            CueKey::END_SPIN
         }
     }
 }
@@ -126,7 +147,7 @@ fn alias_request(value: i64) -> Request {
         Request::Cue(alias_cue(value))
     }
 }
-fn queue_of(cues: impl IntoIterator<Item = CueId>) -> CueQueue {
+fn queue_of(cues: impl IntoIterator<Item = CueKey>) -> CueQueue {
     CueQueue::try_from(cues.into_iter().collect::<VecDeque<_>>()).expect("at most fifteen cues")
 }
 fn effect_voice(value: i64) -> EffectVoiceId {
@@ -408,14 +429,28 @@ fn fresh_state(song: SongState) -> State {
         reservations: BTreeSet::new(),
     }
 }
-const fn content(effects: BTreeMap<CueId, EffectClip>, tracks: Vec<TrackContent>) -> Content {
-    Content { effects, tracks }
+fn content(mut effects: BTreeMap<CueKey, EffectClip>, tracks: Vec<TrackContent>) -> Content {
+    let cues = opening_bank(|key| effects.remove(&key));
+    assert!(
+        effects.is_empty(),
+        "opening fixture keys must have bank rows"
+    );
+    Content { cues, tracks }
+}
+const fn enabled_offer(cue: CueKey, allowance: u8) -> Offered {
+    Offered {
+        offer: Offer {
+            cue,
+            allowance: Allowance::new(allowance).expect("fixture allowance"),
+        },
+        permission: OfferPermission::Enabled,
+    }
 }
 fn roundtrip<T: serde::Serialize + serde::de::DeserializeOwned>(state: &T) -> T {
     let saved = Value::try_from(state).expect("State serialization");
     saved.try_into().expect("State restoration")
 }
-fn play(state: &mut State, content: &Content, offers: &[Offer], cadence: FrameCadence) {
+fn play(state: &mut State, content: &Content, offers: &[Offered], cadence: FrameCadence) {
     let mut restored = roundtrip(state);
     assert_eq!(&restored, state, "restoring changes nothing");
     frame::play(state, content, offers, cadence);
@@ -451,17 +486,18 @@ fn sender_vector(row: &Table) {
         queue: queue_of(ints(row, "queue").into_iter().map(alias_cue)),
         progress: sender_progress(text(row, "state"), integer(row, "value")),
     };
+    let cues = opening_bank(|_| None);
     for cue in sender.queue.cues() {
-        assert_eq!(cue.group(), group, "{id}: queued cue group");
+        assert_eq!(cues[cue].group, group, "{id}: queued cue group");
     }
     let reply = alias_request(integer(row, "reply"));
     if let Request::Cue(cue) = reply {
-        assert_eq!(cue.group(), group, "{id}: reply group");
+        assert_eq!(cues[&cue].group, group, "{id}: reply group");
     }
     let carried_line = Request::Cue(match group {
-        SoundGroup::Action => CueId::SamusSilence,
-        SoundGroup::Ambient => CueId::BackgroundSilence,
-        SoundGroup::Contact => CueId::Footstep,
+        SoundGroup::Action => CueKey::SAMUS_SILENCE,
+        SoundGroup::Ambient => CueKey::BACKGROUND_SILENCE,
+        SoundGroup::Contact => CueKey::FOOTSTEP,
     });
     let mut line = carried_line;
     let (mut restored_sender, mut restored_line) = roundtrip(&(sender.clone(), line));
@@ -492,8 +528,11 @@ fn offer_vector(row: &Table) {
     );
     let id = text(row, "id");
     let cue = alias_cue(integer(row, "cue"));
-    assert_eq!(cue.group(), expected_group(row), "{id}: offered cue group");
-    let mut queue = queue_of(ints(row, "queue").into_iter().map(alias_cue));
+    let cues = opening_bank(|_| None);
+    let group = cues[&cue].group;
+    assert_eq!(group, expected_group(row), "{id}: offered cue group");
+    let mut queues = enum_map::enum_map! { _ => CueQueue::default() };
+    queues[group] = queue_of(ints(row, "queue").into_iter().map(alias_cue));
     let permission = if !flag(row, "enabled") {
         OfferPermission::Disabled
     } else if flag(row, "demo") {
@@ -503,26 +542,13 @@ fn offer_vector(row: &Table) {
     } else {
         OfferPermission::Enabled
     };
-    let allowance = match integer(row, "allowance") {
-        1 => QueueAllowance::One,
-        3 => QueueAllowance::Three,
-        6 => QueueAllowance::Six,
-        9 => QueueAllowance::Nine,
-        other => {
-            assert_eq!(other, 15);
-            QueueAllowance::Fifteen
-        }
+    let offered = Offered {
+        permission,
+        ..enabled_offer(cue, byte(row, "allowance"))
     };
-    offer(
-        &mut queue,
-        Offer {
-            cue,
-            allowance,
-            permission,
-        },
-    );
+    offer(&mut queues[group], offered);
     assert_eq!(
-        queue,
+        queues[group],
         queue_of(ints(row, "after_queue").into_iter().map(alias_cue)),
         "{id}"
     );
@@ -850,6 +876,9 @@ fn admission_vector(row: &Table) {
 fn run(family: &str, row: &Table, root: &Table) {
     let mix = &root["fixture_mix"];
     match family {
+        "bank_offer" => support::bank::offer_vector(row, mix),
+        "bank_allowance" => support::bank::allowance_vector(row),
+        "bank_effect" => support::bank::effect_vector(row, mix),
         "sender" => sender_vector(row),
         "offer" => offer_vector(row),
         "staged" => support::staged_vector(row, mix),
@@ -880,5 +909,5 @@ fn every_vector_runs_through_the_model() {
             run(family, row, &root);
         }
     }
-    assert_eq!(seen.len(), 82);
+    assert_eq!(seen.len(), 92);
 }

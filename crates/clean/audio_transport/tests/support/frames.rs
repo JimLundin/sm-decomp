@@ -7,7 +7,7 @@ fn progress_named(name: &str) -> SenderProgress {
             assert_eq!(name, "AwaitClear");
             SenderProgress::AwaitClear
         }
-        Some(("AwaitCue", cue)) => SenderProgress::AwaitCue(named(cue)),
+        Some(("AwaitCue", cue)) => SenderProgress::AwaitCue(cue_named(cue)),
         Some(("ClearDelay", value)) => SenderProgress::ClearDelay(turns(value)),
         Some((kind, value)) => {
             assert_eq!(kind, "ResetDelay");
@@ -19,7 +19,7 @@ fn queue_named(row: &Table) -> CueQueue {
     queue_of(
         array(row, "queue")
             .iter()
-            .map(|v| named(v.as_str().expect("cue name"))),
+            .map(|v| cue_named(v.as_str().expect("cue name"))),
     )
 }
 fn turns(row: &Table, key: &str) -> TurnCount {
@@ -44,7 +44,7 @@ fn frame_cadence(row: &Table) -> FrameCadence {
         music: turns(row, "music"),
     }
 }
-fn every_cue_clip() -> BTreeMap<CueId, EffectClip> {
+fn every_cue_clip() -> BTreeMap<CueKey, EffectClip> {
     let clip = EffectClip {
         parts: vec![EffectPartContent {
             spans: vec![EffectSpan {
@@ -57,14 +57,14 @@ fn every_cue_clip() -> BTreeMap<CueId, EffectClip> {
         }],
     };
     [
-        CueId::Footstep,
-        CueId::Spin,
-        CueId::EndSpin,
-        CueId::Land,
-        CueId::Beam,
-        CueId::SamusSilence,
-        CueId::BackgroundSilence,
-        CueId::Door,
+        CueKey::FOOTSTEP,
+        CueKey::SPIN,
+        CueKey::END_SPIN,
+        CueKey::LAND,
+        CueKey::BEAM,
+        CueKey::SAMUS_SILENCE,
+        CueKey::BACKGROUND_SILENCE,
+        CueKey::DOOR,
     ]
     .into_iter()
     .map(|cue| (cue, clip.clone()))
@@ -156,11 +156,7 @@ pub fn frame_vector(row: &Table, mix: &Value) {
         keys(frame, "offers before service after music");
         let offers: Vec<_> = array(frame, "offers")
             .iter()
-            .map(|cue| Offer {
-                cue: named(cue.as_str().expect("cue name")),
-                allowance: QueueAllowance::Three,
-                permission: OfferPermission::Enabled,
-            })
+            .map(|cue| enabled_offer(cue_named(cue.as_str().expect("cue name")), 3))
             .collect();
         play(&mut state, &content, &offers, frame_cadence(frame));
         let label = format!("{} frame {}", text(row, "id"), number.saturating_add(1));

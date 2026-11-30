@@ -4,7 +4,8 @@
 )]
 use audio_transport::frame::{self, EffectCadence, FrameCadence, TurnCount};
 use audio_transport::*;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+mod opening;
+use std::collections::{BTreeSet, VecDeque};
 use std::num::NonZeroU8;
 
 const EVERY_FRAME: FrameCadence = FrameCadence {
@@ -52,16 +53,11 @@ fn invented_content() -> Content {
             2
         ],
     };
-    let effects = BTreeMap::from([
-        (CueId::Footstep, ordinary.clone()),
-        (CueId::Spin, ordinary.clone()),
-        (CueId::EndSpin, ordinary.clone()),
-        (CueId::Land, ordinary.clone()),
-        (CueId::Beam, ordinary.clone()),
-        (CueId::SamusSilence, ordinary.clone()),
-        (CueId::BackgroundSilence, ordinary),
-        (CueId::Door, door),
-    ]);
+    let cues = opening::opening_bank(|key| match key {
+        CueKey::DOOR => Some(door.clone()),
+        CueKey::SHAFT_EXPLOSION => None,
+        _ => Some(ordinary.clone()),
+    });
     let track = TrackContent {
         phrases: vec![
             vec![
@@ -90,7 +86,7 @@ fn invented_content() -> Content {
         ],
     };
     Content {
-        effects,
+        cues,
         tracks: vec![track.clone(), track],
     }
 }
@@ -171,20 +167,22 @@ fn save(audio: &State) -> toml::Value {
 #[test]
 fn complete_public_caller_example() {
     let content = invented_content();
-    let spin = Offer {
-        cue: CueId::Spin,
-        allowance: QueueAllowance::Three,
+    let spin = Offered {
+        offer: Offer {
+            cue: CueKey::SPIN,
+            allowance: Allowance::new(3).expect("three cues"),
+        },
         permission: OfferPermission::Enabled,
     };
     let mut audio = new_audio();
     frame::play(&mut audio, &content, &[spin], EVERY_FRAME);
     assert_eq!(
         audio.request_lines[SoundGroup::Action],
-        Request::Cue(CueId::Spin)
+        Request::Cue(CueKey::SPIN)
     );
     assert_eq!(
         audio.senders[SoundGroup::Action].progress,
-        SenderProgress::AwaitCue(CueId::Spin)
+        SenderProgress::AwaitCue(CueKey::SPIN)
     );
     let mut restored: State = save(&audio).try_into().expect("restore the whole State");
     assert_eq!(restored, audio);
@@ -215,18 +213,20 @@ fn restore_refuses_an_overfull_queue() {
     let content = invented_content();
     let mut audio = new_audio();
     audio.senders[SoundGroup::Action].queue =
-        CueQueue::try_from(VecDeque::from(vec![CueId::Spin; QUEUE_CAPACITY])).expect("full queue");
+        CueQueue::try_from(VecDeque::from(vec![CueKey::SPIN; QUEUE_CAPACITY])).expect("full queue");
     let mut saved = save(&audio);
     let restored: State = saved.clone().try_into().expect("a full queue restores");
     assert_eq!(restored, audio);
     saved["senders"]["Action"]["queue"]
         .as_array_mut()
         .expect("saved queue")
-        .push(toml::Value::String("Spin".into()));
+        .push(toml::Value::try_from(CueKey::SPIN).expect("save cue key"));
     assert!(saved.try_into::<State>().is_err());
-    let offer = Offer {
-        cue: CueId::EndSpin,
-        allowance: QueueAllowance::Fifteen,
+    let offer = Offered {
+        offer: Offer {
+            cue: CueKey::END_SPIN,
+            allowance: Allowance::new(15).expect("fifteen cues"),
+        },
         permission: OfferPermission::Enabled,
     };
     let quiet = FrameCadence {
@@ -246,14 +246,18 @@ fn restore_pitch<T>(
 where
     T: serde::Serialize + serde::de::DeserializeOwned + PartialEq + std::fmt::Debug,
 {
-    let mut saved = toml::Value::try_from(original).expect("save pitch fixture");
+    let document = toml::to_string(original).expect("save pitch fixture");
+    let mut saved: toml::Value = toml::from_str(&document).expect("inspect saved fixture");
     assert_eq!(*field(&mut saved), toml::Value::Integer(i64::from(pitch)));
-    let restored: T = saved.clone().try_into().expect("restore admitted endpoint");
+    let restore = |saved: &toml::Value| {
+        toml::from_str::<T>(&toml::to_string(saved).expect("encode edited fixture"))
+    };
+    let restored = restore(&saved).expect("restore admitted endpoint");
     assert_eq!(&restored, original);
-    assert_eq!(toml::Value::try_from(&restored).expect("resave"), saved);
+    assert_eq!(toml::to_string(&restored).expect("resave"), document);
     for bad in invalid {
         *field(&mut saved) = bad.clone();
-        assert!(saved.clone().try_into::<T>().is_err(), "restored {bad}");
+        assert!(restore(&saved).is_err(), "restored {bad}");
     }
     restored
 }
@@ -304,26 +308,29 @@ fn restore_effect_pitch_at_saved_boundaries() {
     for pitch in [0, 71] {
         let mut content = invented_content();
         content
-            .effects
-            .get_mut(&CueId::Spin)
+            .cues
+            .get_mut(&CueKey::SPIN)
+            .expect("spin row")
+            .clip
+            .as_mut()
             .expect("spin clip")
             .parts[0]
             .spans[0]
             .pitch = ep(pitch);
         let content = restore_pitch(
             &content,
-            |saved| &mut saved["effects"]["Spin"]["parts"][0]["spans"][0]["pitch"],
+            |saved| &mut saved["cues"]["1"]["clip"]["parts"][0]["spans"][0]["pitch"],
             pitch,
             &invalid,
         );
         let mut audio = new_audio();
-        audio.request_lines[SoundGroup::Action] = Request::Cue(CueId::Spin);
+        audio.request_lines[SoundGroup::Action] = Request::Cue(CueKey::SPIN);
         let action = &mut audio.groups[SoundGroup::Action];
-        action.staged = Request::Cue(CueId::Spin);
+        action.staged = Request::Cue(CueKey::SPIN);
         action.handled = action.staged;
         action.history[0] = ReleaseMemory::Active(positive(2));
         action.playback = Playback::Active {
-            cue: CueId::Spin,
+            cue: CueKey::SPIN,
             parts: vec![PartState::Live(LivePart {
                 voice: EffectVoiceId::V7,
                 cursor: 1,

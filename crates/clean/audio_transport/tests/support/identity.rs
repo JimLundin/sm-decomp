@@ -48,7 +48,10 @@ fn every_echo_subset_leaves_effect_ownership_alone() {
             None
         };
         voices.expect("an echo choice").clone_from(&selected);
-        let music = content(fixture.content.effects.clone(), tracks.clone());
+        let music = Content {
+            cues: fixture.content.cues.clone(),
+            tracks: tracks.clone(),
+        };
         play(&mut state, &music, &[], ONE_MUSIC_TURN);
         assert_eq!(state.song.mix.echo_voices, selected);
         assert_eq!(state.reservations, reservations);

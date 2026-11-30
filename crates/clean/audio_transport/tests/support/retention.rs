@@ -42,17 +42,17 @@ fn prepared_footstep(root: &Table, retained: ReleaseHistory) -> State {
     let mut state = fresh_state(song);
     state.groups[GROUP] = GroupState {
         history: retained,
-        handled: Request::Cue(CueId::Footstep),
-        staged: Request::Cue(CueId::Footstep),
+        handled: Request::Cue(CueKey::FOOTSTEP),
+        staged: Request::Cue(CueKey::FOOTSTEP),
         reply: Request::Absent,
         playback: Playback::Prepared {
-            cue: CueId::Footstep,
+            cue: CueKey::FOOTSTEP,
         },
     };
-    state.request_lines[GROUP] = Request::Cue(CueId::Footstep);
+    state.request_lines[GROUP] = Request::Cue(CueKey::FOOTSTEP);
     state
 }
-fn stage(state: &mut State, cue: CueId) {
+fn stage(state: &mut State, cue: CueKey) {
     state.request_lines[GROUP] = Request::Cue(cue);
     state.groups[GROUP].staged = Request::Cue(cue);
 }
@@ -64,12 +64,12 @@ pub fn history_vector(row: &Table, root: &Table) {
     let content = content(
         BTreeMap::from([
             (
-                CueId::Footstep,
+                CueKey::FOOTSTEP,
                 clip(vec![span(&row["prior_span"]); index(row, "prior_parts")]),
             ),
-            (CueId::Land, clip(vec![span(&row["one_span"])])),
+            (CueKey::LAND, clip(vec![span(&row["one_span"])])),
             (
-                CueId::Door,
+                CueKey::DOOR,
                 clip(array(row, "door_spans").iter().map(span).collect()),
             ),
         ]),
@@ -85,10 +85,10 @@ pub fn history_vector(row: &Table, root: &Table) {
         match step.as_str().expect("step") {
             "AllocatePrior" => assert_eq!(i, 0),
             "Advance" => {}
-            "PrepareOne" => stage(&mut state, CueId::Land),
+            "PrepareOne" => stage(&mut state, CueKey::LAND),
             other => {
                 assert_eq!(other, "PrepareDoor");
-                stage(&mut state, CueId::Door);
+                stage(&mut state, CueKey::DOOR);
                 state
                     .reservations
                     .insert(effect_voice(integer(row, "door_external_voice")));
@@ -118,7 +118,7 @@ pub fn echo_vector(row: &Table, root: &Table) {
     state.song.mix.echo_voices = voices(row, "initial_echo");
     state.reservations = effect_voices(row, "external_voices");
     let effects = BTreeMap::from([(
-        CueId::Footstep,
+        CueKey::FOOTSTEP,
         clip(vec![span(&row["span"]); index(row, "parts")]),
     )]);
     let effect_content = content(effects.clone(), Vec::new());
@@ -140,7 +140,7 @@ pub fn echo_vector(row: &Table, root: &Table) {
     assert!(state.groups[GROUP].playback.owned_voices().is_empty());
     reselect_echo(row, &mut state, effects);
 }
-fn reselect_echo(row: &Table, state: &mut State, effects: BTreeMap<CueId, EffectClip>) {
+fn reselect_echo(row: &Table, state: &mut State, effects: BTreeMap<CueKey, EffectClip>) {
     let reservations = state.reservations.clone();
     let groups = state.groups.clone();
     let selecting = TrackContent {
@@ -174,10 +174,10 @@ fn restoring_and_idle_frames_keep_caller_supplied_dormant_history() {
         for playback in [
             Playback::Empty,
             Playback::Prepared {
-                cue: CueId::Footstep,
+                cue: CueKey::FOOTSTEP,
             },
             Playback::Active {
-                cue: CueId::Footstep,
+                cue: CueKey::FOOTSTEP,
                 parts: vec![PartState::Finished],
             },
         ] {

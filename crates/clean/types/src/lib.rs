@@ -1231,4 +1231,5 @@ pub enum Script {
 }
 
 pub mod audio;
+pub mod cue;
 pub mod pitch;

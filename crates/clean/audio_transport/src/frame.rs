@@ -1,4 +1,4 @@
-use crate::sender::{self, Offer};
+use crate::sender::{self, Offered};
 use crate::{effects, music};
 use std::collections::BTreeSet;
 use types::audio::{Content, EffectVoiceId, SoundGroup, State};
@@ -32,9 +32,11 @@ pub struct FrameCadence {
     pub effects: EffectCadence,
     pub music: TurnCount,
 }
-pub fn play(state: &mut State, content: &Content, offers: &[Offer], cadence: FrameCadence) {
-    for offer in offers {
-        sender::offer(&mut state.senders[offer.cue.group()].queue, *offer);
+pub fn play(state: &mut State, content: &Content, offers: &[Offered], cadence: FrameCadence) {
+    for &offered in offers {
+        if let Some(row) = content.cues.get(&offered.offer.cue) {
+            sender::offer(&mut state.senders[row.group].queue, offered);
+        }
     }
     match cadence.effects {
         EffectCadence::AroundService { before, after } => {
@@ -57,7 +59,12 @@ fn effect_turn(state: &mut State, content: &Content) {
     for group in SoundGroup::IN_TURN_ORDER {
         let occupied = occupied_beyond(state, group);
         let audio = &mut state.groups[group];
-        effects::turn(audio, content, &occupied, &mut state.song.mix.echo_voices);
+        effects::turn(
+            audio,
+            &content.cues,
+            &occupied,
+            &mut state.song.mix.echo_voices,
+        );
         audio.reply = audio.handled;
         audio.staged = state.request_lines[group];
     }

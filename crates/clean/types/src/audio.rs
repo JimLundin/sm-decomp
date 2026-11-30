@@ -1,3 +1,4 @@
+use crate::cue::CueKey;
 pub use crate::pitch::{EffectPitch, MusicalPitch};
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
@@ -44,40 +45,10 @@ pub enum SoundGroup {
 impl SoundGroup {
     pub const IN_TURN_ORDER: [Self; 3] = [Self::Action, Self::Ambient, Self::Contact];
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum CueId {
-    Footstep,
-    Spin,
-    EndSpin,
-    Land,
-    Beam,
-    SamusSilence,
-    BackgroundSilence,
-    Door,
-    ShaftExplosion,
-}
-impl CueId {
-    #[must_use]
-    pub const fn group(self) -> SoundGroup {
-        match self {
-            Self::Spin | Self::EndSpin | Self::Beam | Self::SamusSilence => SoundGroup::Action,
-            Self::BackgroundSilence | Self::ShaftExplosion => SoundGroup::Ambient,
-            Self::Footstep | Self::Land | Self::Door => SoundGroup::Contact,
-        }
-    }
-}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Request {
     Absent,
-    Cue(CueId),
-}
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum CueAllowance {
-    One,
-    Three,
-    Six,
-    Nine,
-    Fifteen,
+    Cue(CueKey),
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OfferPermission {
@@ -89,15 +60,15 @@ pub enum OfferPermission {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SenderProgress {
     Ready,
-    AwaitCue(CueId),
+    AwaitCue(CueKey),
     ClearDelay(NonZeroU8),
     AwaitClear,
     ResetDelay(NonZeroU8),
 }
 pub const QUEUE_CAPACITY: usize = 15;
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "VecDeque<CueId>", into = "VecDeque<CueId>")]
-pub struct CueQueue(VecDeque<CueId>);
+#[serde(try_from = "VecDeque<CueKey>", into = "VecDeque<CueKey>")]
+pub struct CueQueue(VecDeque<CueKey>);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct QueueOverfull;
 impl std::fmt::Display for QueueOverfull {
@@ -105,23 +76,23 @@ impl std::fmt::Display for QueueOverfull {
         f.write_str("a sound queue holds at most fifteen cues")
     }
 }
-impl TryFrom<VecDeque<CueId>> for CueQueue {
+impl TryFrom<VecDeque<CueKey>> for CueQueue {
     type Error = QueueOverfull;
-    fn try_from(cues: VecDeque<CueId>) -> Result<Self, Self::Error> {
+    fn try_from(cues: VecDeque<CueKey>) -> Result<Self, Self::Error> {
         if cues.len() > QUEUE_CAPACITY {
             return Err(QueueOverfull);
         }
         Ok(Self(cues))
     }
 }
-impl From<CueQueue> for VecDeque<CueId> {
+impl From<CueQueue> for VecDeque<CueKey> {
     fn from(queue: CueQueue) -> Self {
         queue.0
     }
 }
 impl CueQueue {
     #[must_use]
-    pub const fn cues(&self) -> &VecDeque<CueId> {
+    pub const fn cues(&self) -> &VecDeque<CueKey> {
         &self.0
     }
     #[must_use]
@@ -132,12 +103,12 @@ impl CueQueue {
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
-    pub fn push(&mut self, cue: CueId) {
+    pub fn push(&mut self, cue: CueKey) {
         if self.0.len() < QUEUE_CAPACITY {
             self.0.push_back(cue);
         }
     }
-    pub fn pop_oldest(&mut self) -> Option<CueId> {
+    pub fn pop_oldest(&mut self) -> Option<CueKey> {
         self.0.pop_front()
     }
 }
@@ -289,8 +260,8 @@ pub enum PartState {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Playback {
     Empty,
-    Prepared { cue: CueId },
-    Active { cue: CueId, parts: Vec<PartState> },
+    Prepared { cue: CueKey },
+    Active { cue: CueKey, parts: Vec<PartState> },
 }
 impl Playback {
     #[must_use]
@@ -331,8 +302,20 @@ pub struct State {
     pub resident_music_reply: ResidentMusicReply,
     pub reservations: BTreeSet<EffectVoiceId>,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Protection {
+    Ordinary,
+    Protected,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CueRow {
+    pub group: SoundGroup,
+    pub protection: Protection,
+    pub clip: Option<EffectClip>,
+}
+pub type CueBank = BTreeMap<CueKey, CueRow>;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Content {
-    pub effects: BTreeMap<CueId, EffectClip>,
+    pub cues: CueBank,
     pub tracks: Vec<TrackContent>,
 }
