@@ -1057,7 +1057,7 @@ operation = "weapon_scene"
 before = { base = "W-whole-contact-burst", scene = "Cinematic" }
 after = { success = true, sounds = ["FireSound", "ImpactSound"] }
 
-# Missile motion observations start from [20, 27] pixels with zero fractions. Speeds are
+# Missile motion observations start from [20, 27] whole pixels. Speeds are
 # signed 1/256 px per update. Replies are ordered by actual point visits. Unspecified
 # replies pass. These cases use invented clips and check motion before clip presentation.
 [[vector]]
@@ -1085,7 +1085,7 @@ id = "W-missile-launch-up-left"
 source = "constructed"
 entries = ["InheritedMotion", "MissileTravel"]
 operation = "missile_axes"
-before = { heading = "UpLeft", pending = true, position = [1310720, 1769472], speed = [0, 0], screens = [4, 4] }
+before = { heading = "UpLeft", pending = true, position = [1359872, 1802240], speed = [0, 0], screens = [4, 4] }
 after = { speed = [-256, -256], position = [1245184, 1703936], phase = "Flying", pending = false, queries = [
   { axis = "Horizontal", centre = [19, 27] },
   { axis = "Vertical", centre = [19, 26] },
@@ -1111,3 +1111,11 @@ before = { heading = "DownRight", pending = false, position = [1310720, 1769472]
 after = { speed = [326, 326], position = [1394176, 1769472], phase = "Impact", pending = false, queries = [
   { axis = "Horizontal", centre = [21, 27] },
 ] }
+
+[[vector]]
+id = "W-missile-play-sounds"
+source = "constructed"
+entries = ["MissileRelease", "MissileTravel", "MissileBurst"]
+operation = "weapon_scene"
+before = { base = "W-missile-press", scene = "Play", width_screens = 4, block = true }
+after = { sounds = ["FireSound", "ImpactSound"], contacts = [[0, 20, 27]], candidates = [], debit = 1, phase = "Impact" }

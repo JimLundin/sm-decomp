@@ -424,7 +424,13 @@ Cells: x offset, y offset, hold, picture
 - switch: Fixed
 - CannonAndShots with time running, ordinary missile eligible and selected, fresh shoot now or previously, signed `word(count - 5)` negative, low cooled cooldown zero → reserve cooldown 1 and attempt to shoot using the first zero-damage slot in ascending order [W-missile-press, W-missile-prior, W-missile-last-ammo].
 - attempt with zero ammo, no zero-damage slot or unavailable muzzle → keep count and ammo, reserve the cooldown without making a shot [W-missile-empty, W-missile-no-slot, W-missile-no-origin].
-- ready attempt with ammo, an available slot and a valid muzzle → create the leftward missile at CannonOrigin with zero fractions, pending launch, imported damage and first radius. Prime its flight clip with hold 1 and its trail with countdown 4. Increase count by one wrapping, set cooldown 10, report ammo debit and protection. The cinematic emits no firing sound [W-missile-press, W-missile-prior, W-missile-last-ammo].
+- ready attempt with ammo, an available slot and a valid muzzle → create the missile at
+  CannonOrigin with zero fractions, pending launch, imported damage and first radius. Prime its
+  flight clip with hold 1 and its trail with countdown 4. Increase count by one wrapping and
+  set cooldown to 10. Report ammo debit and protection [W-missile-press, W-missile-prior,
+  W-missile-last-ammo].
+- successful release → report firing sound in Play. In a cinematic omit that sound
+  [W-missile-play-sounds, W-missile-press].
 - successful release with final ammo or automatic cancellation → report clear selection and automatic cancellation [W-missile-last-ammo, W-missile-cancel].
 - held shoot without either fresh bit, an ineligible or unselected cannon, full count or nonzero low cooldown after spacing → make no attempt [W-missile-held, W-missile-cooling, W-missile-count-cap, W-missile-ineligible, W-missile-unselected].
 - ShotsOnly → hold cooldown and advance any existing shot [W-missile-locked].
@@ -436,8 +442,9 @@ Cells: x offset, y offset, hold, picture
 - summary: A missile starts slowly, then accelerates and checks blocks at its centre.
 - params: the ordinary missile row's cardinal and diagonal launch speeds and gains.
 - switch: Fixed
-- first flying update → clear pending launch, set both speeds by InheritedMotion and move
-  without a gain. Apply the first move in the launch beat [W-missile-press, W-missile-drift,
+- first flying update → clear pending launch and zero both position fractions. Set both
+  speeds by InheritedMotion and move without a gain. Apply the first move in the launch beat
+  [W-missile-press, W-missile-drift,
   W-missile-launch-right, W-missile-launch-up, W-missile-launch-up-left].
 - later unconsumed flying update → add the row's gain with the sign of each aimed axis.
   Wrap the speed word before moving [W-missile-fly, W-missile-exhaust, W-missile-diagonal-pass].
@@ -469,7 +476,12 @@ encounter's burst request.
 - summary: A stopped missile bursts at its own position.
 - params: damage 8 hit points, cooldown cap 20 updates.
 - switch: Fixed
-- flying missile receives a blocking contact or the encounter names its identity → turn that slot into an impact at the same position and keep its speeds, heading, displayed picture, radii and trail countdown. Set its damage to 8 and prime the start of the impact clip with hold 1. If signed `word(cooldown - 21)` is nonnegative, set cooldown to 20. Suppress impact sound in a cinematic [W-missile-block, W-missile-hit].
+- flying missile receives a blocking contact or the encounter names its identity → turn that
+  slot into an impact at the same position. Keep its speeds, heading, displayed picture, radii
+  and trail countdown. Set its damage to 8 and prime the impact clip with hold 1. If signed
+  `word(cooldown - 21)` is nonnegative, set cooldown to 20 [W-missile-block, W-missile-hit].
+- burst → report impact sound in Play. In a cinematic omit that sound
+  [W-missile-play-sounds, W-missile-block, W-missile-hit].
 - burst from a block this update → show the first impact picture during this same update if the shot survives LeavingView [W-missile-block].
 - burst from the encounter after weapons update → retain the displayed flight picture through this cut, then show the first impact picture on the next weapons update [W-missile-hit, W-missile-locked].
 - A report naming a free, non-missile or already bursting slot leaves it unchanged [W-missile-stale-hit, W-missile-stale-impact, W-missile-stale-beam].

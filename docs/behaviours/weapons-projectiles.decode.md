@@ -556,3 +556,8 @@ The intro projection draws ordinary missiles and their exhaust on its two visits
 Missile flight has heading-specific art in the descriptor at $93:8641, selected by
 $93:8048..8055. Only the leftward intro clip enters the production scope. The other
 heading cases prove motion with constructed art.
+
+The first flying update runs $90:B1F3..B1F8 again, so a restored pending missile loses old
+fractions before moving. The up-left launch vector starts with a nonzero fraction on each
+axis. The Play missile sound vector admits a blocking point on the release update, so it
+requires both the release and the impact sound.
