@@ -74,8 +74,8 @@ previous centre. A turn's resolved choice and its scene phase are inputs.
 ### IntroSamusCreated
 
 - kind: mechanic.
-- summary: a newly created Samus remembers only where and how she was made, and has no body
-  size yet.
+- summary: a newly created Samus remembers only where and how she was made, and the body
+  size her creation gives her.
 - params: none.
 - switch: Fixed.
 - Her creation arrives → her previous centre is where she is made, its fractions included.
@@ -92,14 +92,17 @@ previous centre. A turn's resolved choice and its scene phase are inputs.
 
 ### SampleIntroBody
 
-- kind: mechanic.
+- kind: timing.
 - summary: show the body's size sampled before this turn's input and pose changes.
 - params: none. The body's size is imported content.
 - switch: Fixed.
-- A turn enters under recorded control → sample the radius for the pose at entry. Keep that
-  sample through the rest of the turn [R-recoil-to-fall, R-fall-reselected, R-discovery-turn].
-- A turn enters with the battle locked → carry the sampled radius [R-locked-stands,
-  C-locked-body].
+- An unlocked turn begins → sample the radius for the pose at entry. Keep that
+  sample through the rest of the turn [R-recoil-to-fall, R-fall-reselected, R-discovery-turn,
+  R-discovery-release-turn, C-watch-samples-entry, C-off-turn, C-released-turn].
+- The entry pose has no body content and the turn would sample it → report a missing body
+  for that pose. Keep the cached radius and return no turn decision [C-unlocked-missing-body].
+- A turn enters with the battle locked → carry the sampled radius without asking for a body
+  [R-locked-stands, C-locked-body, C-locked-missing-body].
 - checked: oracle (R cases); constructed (C case).
 
 ### RememberIntroPose
@@ -115,14 +118,14 @@ previous centre. A turn's resolved choice and its scene phase are inputs.
 - The handoff or a room start places her standing left → record the placement in the pose
   history. Her clip at a placement is samus-appearance's
   [PlacedStandingLeft](samus-appearance.md#placedstandingleft), which reads this pose history,
-  before the placement is recorded, as her last remembered pose [R-lock-handoff,
+  before the placement is recorded, as her last remembered pose [R-handoff-turn,
   C-lock-from-recoil, R-room-after-creation, R-discovery-room-start].
 - A room start places her → her previous centre becomes the one the room's placement writes:
   [PlaceSamusInIntroRoom](world-intro-rooms.md#placesamusinintroroom) decides it from hers,
   the start's whole pixels with her fractions kept. The fight start makes it (155, 115) px and
   the discovery start (376, 147) px, both with zero fractions [R-room-after-creation,
   R-discovery-room-start].
-- The handoff places her → her previous centre stays [R-lock-handoff].
+- The handoff places her → her previous centre stays [R-handoff-turn].
 - checked: oracle (R cases); constructed (C case).
 
 ### FinishIntroControlTurn
@@ -132,17 +135,16 @@ previous centre. A turn's resolved choice and its scene phase are inputs.
   which of her item controls and weapons it runs.
 - params: none.
 - switch: Fixed.
-- A turn begins in Battle, Approach or Watch, which play their timeline → it enters under
-  recorded control: her item controls run and her cannon and shots both update. This holds on
-  the handoff's turn, which begins in Battle, and on the discovery's release turn, which begins
-  in Watch [R-lock-handoff, R-discovery-turn].
-- A turn begins in Off or Released → it enters under recorded control, as a phase that plays
-  its timeline. No recorded turn of hers begins in either [C-released-turn].
+- A turn begins in Battle, Approach or Watch → it enters unlocked. Her item controls run and
+  her cannon and shots both update. This holds on the handoff, which begins in Battle,
+  and on the discovery release, which begins in Watch
+  [R-handoff-turn, R-discovery-turn, R-discovery-release-turn].
+- A turn begins in Off or Released → it enters unlocked. These phases give the same two
+  outputs when supplied to a turn [C-off-turn, C-released-turn].
 - A turn begins in Battle Locked → it enters locked: her item controls are skipped and only
   her shots update [R-locked-stands, C-locked-choice].
-- The item controls output is the run-or-skip decision alone: interface-hud reads it to run
-  her item controls or not, and the caller builds samus-appearance's item-controls input from
-  it and interface-hud's answer [R-lock-handoff, R-locked-stands].
+- The item controls output is the run-or-skip decision. Interface-hud uses it to decide when
+  to run. Samus-appearance reads the outcome of that run or skip [R-handoff-turn, R-locked-stands].
 - checked: oracle (R cases); constructed (C case).
 
 ## Order that matters
@@ -151,14 +153,22 @@ Input and movement contact can supply pose choices. Room placement and the early
 handoff can remember a pose before the ordinary choice resolves. A cut before the
 actor turn leaves the sampled body and pose history at that point's values.
 
-On a turn the body sample comes first, then the handoff's placement, then the pad's
-choice with the cannon and item controls, then movement and animation. On the handoff's
-turn the placement comes before the last ordinary choice, which the recorded controls make
-on a neutral sample. On a locked turn the recorded pad is neutral and supplies no new
+At the start of a turn, its entry phase decides the body sample and the item controls and
+weapons outputs together. An unlocked turn samples the body for the entry pose before any
+handoff or pose choice. A missing body stops the turn at this point. The handoff placement
+follows the sample. The pad choice, cannon and item controls come next, then movement and
+animation. On the handoff's turn the placement comes before the last ordinary choice, which
+the recorded controls make on a neutral sample. On a locked turn the recorded pad is neutral
+and supplies no new
 choice; a choice pending from earlier stays available to movement's resolver until it is
 replaced, and movement, animation, reactions and palette run as ever (samus-movement,
 samus-appearance). Existing shots advance and the cannon cooldown carries
 (weapons-projectiles).
+
+On the discovery release turn, reach the ordinary pose decision with playback's neutral pad
+and run the cannon and shots under the decision made at the start of the turn. The release order
+in [screens-playback](screens-playback.md#order-that-matters) skips the subsequent movement and
+appearance update, and Samus carries her pose and history [R-discovery-release-turn].
 
 The last visible room turn runs before the intro hides her and the shots. The previous
 centre stays at the room's placement through each room.
