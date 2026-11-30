@@ -8,10 +8,10 @@ description = "The progress model, built from its behaviour spec"
 
 [dependencies]
 types = { path = "../types" }
-enum-map.workspace = true
+enum-map = { workspace = true, features = ["serde"] }
+serde = { workspace = true, features = ["derive"] }
 
 [dev-dependencies]
-serde = { workspace = true, features = ["derive"] }
 toml.workspace = true
 vector_file = { path = "../../vector_file" }
 
