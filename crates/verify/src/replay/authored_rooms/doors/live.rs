@@ -26,7 +26,10 @@ impl Scenario {
         state.samus.figure.sprite = types::Sprite::Plain;
         state.samus.appearance = samus_appearance::AppearanceState::initialized(self.input.energy);
         let [x, y] = approach.position;
-        let below = y + approach.radius[1] + 1;
+        let below = y
+            .checked_add(approach.radius[1])
+            .and_then(|edge| edge.checked_add(1))
+            .unwrap();
         if below.is_multiple_of(16) {
             replace(
                 &mut state.passage.room.geometry,
@@ -116,8 +119,12 @@ impl Scenario {
     fn placement(&self, case: &DoorCase, live: &mut played::State, expected: &Transition) {
         let before = live.camera.seen();
         let mut restored = self.restore(live);
-        assert!(self.step(live) == self.step(&mut restored));
-        assert!(restored == *live);
+        let same_output = self.step(live) == self.step(&mut restored);
+        let same_state = restored == *live;
+        assert!(
+            same_output && same_state,
+            "restored turn produces the same placement"
+        );
         let wanted = position(expected.position.unwrap());
         assert_eq!(live.samus.movement.position, wanted);
         let seen = live.camera.seen();
@@ -155,8 +162,12 @@ impl Scenario {
             expected.doorway.map(data::id::DoorwayId)
         );
         let mut placed = self.restore(live);
-        assert!(self.step(live) == self.step(&mut placed));
-        assert!(placed == *live);
+        let same_output = self.step(live) == self.step(&mut placed);
+        let same_state = placed == *live;
+        assert!(
+            same_output && same_state,
+            "restored turn continues from the placed body"
+        );
         let moved = live.samus.movement.position;
         match expected.travel.unwrap() {
             Heading::Left => assert!(moved.x < wanted.x),
@@ -252,6 +263,10 @@ pub(super) fn run(case: &DoorCase) {
         let mut restored = scenario.restore(&fresh);
         scenario.observe(case, &mut fresh, expected);
         scenario.observe(case, &mut restored, expected);
-        assert!(fresh == restored);
+        let same_state = fresh == restored;
+        assert!(
+            same_state,
+            "freshly restored approach follows the same door transition"
+        );
     }
 }
