@@ -6,11 +6,11 @@ use data::map::MapCells;
 pub use data::room::Area;
 use enum_map::EnumMap;
 use types::RandomSequence;
-use types::landing_load::{
-    Bytes, Colours, Destination, Display, ExploredMap as ModelMap, LandingLoadState, LoadPhase,
-    MAP_CELLS, MapAvailability, PreparedMap, RoomEntrance, Selection, UploadContent,
+use world_landing_load::{
+    Bytes, Colours, Display, ExploredMap as ModelMap, LandingContent, LandingLoadState, LoadPhase,
+    MAP_CELLS, MapAvailability, Opening, PreparedMap, Progress, RoomEntrance, Rules, Selection,
+    UploadContent,
 };
-use world_landing_load::{LandingContent, Opening, Progress, Rules};
 
 use super::zebes::{Flow, LoadDestination};
 use crate::commit::{VRAM_CHANNEL, write_words};
@@ -351,7 +351,7 @@ fn pending(
     let fixed = video.committed.colour_math.fixed;
     Ok(LandingLoadState {
         destination: match destination {
-            CarriedDestination::LandingSite => Destination::LandingSite,
+            CarriedDestination::LandingSite => types::landing_load::Destination::LandingSite,
         },
         phase: LoadPhase::Pending,
         selection: Selection {

@@ -94,7 +94,7 @@ observable effects. Retention keeps the current backing available to display.
 
 ## Source references
 
-- [clean/types/src/haze.rs](../../crates/clean/types/src/haze.rs)
+- [src/haze.rs](../../crates/clean/world_haze/src/haze.rs)
   - `HazeBrightens` (`HazeColour`, `HazeFade`, `HazeLevel`, `HazeLevel::dimmed`,
     `HazeLevel::following_peak`, `HazePeak`)
   - `HazeHolds` (`HazeBands`, `HazeFade`)

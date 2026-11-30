@@ -7,9 +7,11 @@ use game::production::{
 use game::state::owned::OwnedState;
 use game::state::video::Oam;
 use oracle_record::FrameRecord;
-use screens_zebes::ColourEffectRequest;
+use screens_zebes::{
+    Brightness, ColourEffectRequest, FadeWait, FlightView, ScenePicture, ZebesStage,
+};
 use types::Fixed;
-use types::zebes::{Brightness, FlightView, ScenePicture, StarField, SubtitleChoice, ZebesStage};
+use types::zebes::{StarField, SubtitleChoice};
 
 use super::compare::Observation;
 use super::data_failure;
@@ -203,7 +205,7 @@ pub(super) fn actual(
         ZebesStage::Pending => (0, 0, 0),
         ZebesStage::Revealing { fade, beat } => (
             1,
-            u16::from(fade == types::zebes::FadeWait::OneFrame),
+            u16::from(fade == FadeWait::OneFrame),
             u16::from(beat.get()),
         ),
         ZebesStage::Caption { age } => (2, age.0, 0),

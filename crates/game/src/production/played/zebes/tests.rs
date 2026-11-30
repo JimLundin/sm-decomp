@@ -9,7 +9,7 @@ use types::colour_effects::{ColourEffectRef, ColourEffectsState};
 use types::zebes::{
     CaptionContent, CaptionHolds, DrawingPages, PageRefs, PaletteRef, PixelPoint, PlacedPicture,
     PlanetPictures, SpriteGraphicsRef, SpritePictureRef, StarField, SubtitleChoice,
-    TileGraphicsRef, TileMapRef, ZebesScene, ZebesStage,
+    TileGraphicsRef, TileMapRef, ZebesScene,
 };
 
 fn bare_content() -> Zebes {
@@ -89,7 +89,7 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
         SubtitleChoice::EnglishOnly,
         LoadDestination::LandingSite,
     );
-    flight.scene.stage = ZebesStage::Leaving;
+    flight.scene.stage = screens_zebes::ZebesStage::Leaving;
     let content = bare_content();
     assert_eq!(flight.validate(&content), Ok(()));
 
