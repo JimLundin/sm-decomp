@@ -1,4 +1,5 @@
-use types::intro_rooms::{CellMark, CollisionGrid, IntroRoomContent, RoomStart};
+use types::intro_rooms::{CollisionGrid, IntroRoomContent, RoomStart};
+use types::room_cell::Mark;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RoomCue<'a> {
@@ -30,13 +31,14 @@ pub fn show_intro_room(grid: &mut CollisionGrid, cue: RoomCue<'_>) {
 
 fn open(grid: &mut CollisionGrid, start: RoomStart, content: &IntroRoomContent) {
     grid.size = content.grid_size;
-    for (cell, block) in grid.cells.iter_mut().zip(&content.cells) {
-        cell.block = *block;
+    for (cell, loaded) in grid.cells.iter_mut().zip(&content.cells) {
+        cell.kind = loaded.kind;
+        cell.look = loaded.look;
     }
     match marks_on_opening(start) {
         MarksOnOpening::Cleared => {
             for cell in &mut grid.cells {
-                cell.mark = CellMark::Neutral;
+                cell.mark = Mark::Number(0);
             }
         }
         MarksOnOpening::Kept => {}

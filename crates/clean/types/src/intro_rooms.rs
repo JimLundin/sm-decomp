@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 
+use crate::room_cell::RoomCell;
 use crate::save_files::SelectedWeapon;
-use crate::{Buttons, Look, Position};
+use crate::{Buttons, Position};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RoomStart {
@@ -15,40 +16,16 @@ pub struct GridSize {
     pub rows: u16,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct BlockKind(pub u16);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RoomBlock {
-    pub kind: BlockKind,
-    pub look: Look,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct MarkDetail(pub u16);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum CellMark {
-    Neutral,
-    Detailed(MarkDetail),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct BackedCell {
-    pub block: RoomBlock,
-    pub mark: CellMark,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CollisionGrid {
     pub size: GridSize,
-    pub cells: Vec<BackedCell>,
+    pub cells: Vec<RoomCell>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IntroRoomContent {
     pub grid_size: GridSize,
-    pub cells: Vec<RoomBlock>,
+    pub cells: Vec<RoomCell>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

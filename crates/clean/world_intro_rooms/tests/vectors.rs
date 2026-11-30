@@ -1,14 +1,14 @@
 #![cfg(test)]
 
-use core::num::Wrapping;
+use core::num;
 
 use serde::Deserialize;
 use types::intro_rooms::{
-    BackedCell, BlockKind, CellMark, CollisionGrid, DemoPad, GridSize, IntroActor,
-    IntroRoomContent, MarkDetail, RoomBlock, RoomStart,
+    CollisionGrid, DemoPad, GridSize, IntroActor, IntroRoomContent, RoomStart,
 };
+use types::room_cell::{CellKind, DoorMark, DoorPlace, Mark, RoomCell, StandInWay};
 use types::save_files::SelectedWeapon;
-use types::{Buttons, Look, Pair, Picture, Position, Px, button, fixed};
+use types::{Buttons, Flip, Look, Pair, Picture, Position, Px, button, fixed};
 use world_intro_rooms::{RoomCue, place_samus_in_intro_room, show_intro_room};
 
 #[derive(Deserialize)]
@@ -67,22 +67,53 @@ const fn size([columns, rows]: [u16; 2]) -> GridSize {
     GridSize { columns, rows }
 }
 
-fn block(name: &str) -> RoomBlock {
+fn cell(name: &str, mark: Mark) -> RoomCell {
+    let (kind, picture, flip) = match name {
+        "stand-in-look" => (CellKind::StandIn(StandInWay::Across), 31, Flip::Across),
+        "spike-look" => (CellKind::Spikes, 32, Flip::Down),
+        "grapple-look" => (CellKind::GrappleBlock, 33, Flip::Both),
+        _ => return lettered_cell(name, mark),
+    };
+    RoomCell {
+        kind,
+        mark,
+        look: Look {
+            picture: Picture::new(picture).unwrap(),
+            flip,
+        },
+    }
+}
+
+fn lettered_cell(name: &str, mark: Mark) -> RoomCell {
     let [letter] = name.as_bytes() else {
         panic!("unknown cell {name}")
     };
-    assert!(letter.is_ascii_lowercase(), "unknown cell {name}");
-    RoomBlock {
-        kind: BlockKind(u16::from_be_bytes([1, *letter])),
+    let kind = match letter {
+        b'a' | b'h' | b'y' => CellKind::Air,
+        b'b' | b'i' | b'z' => CellKind::Solid,
+        b'c' | b'p' | b'x' => CellKind::Door,
+        b'd' | b'g' | b'q' | b'u' | b'w' => CellKind::PlainAir,
+        b'e' | b'r' => CellKind::Spikes,
+        b'f' | b's' | b't' => CellKind::AirWithSpikes,
+        _ => panic!("unknown cell {name}"),
+    };
+    RoomCell {
+        kind,
+        mark,
         look: Look::unflipped(Picture::new(u16::from(*letter)).unwrap()),
     }
 }
 
-fn mark(name: &str) -> CellMark {
+fn mark(name: &str) -> Mark {
     match name {
-        "neutral" => CellMark::Neutral,
-        "one" => CellMark::Detailed(MarkDetail(1)),
-        "two" => CellMark::Detailed(MarkDetail(2)),
+        "neutral" => Mark::Number(0),
+        "one" => Mark::Number(1),
+        "two" => Mark::Number(2),
+        "reach-mark" => Mark::Reach(-2),
+        "door-mark" => Mark::Door(DoorMark {
+            door: DoorPlace::new(5).unwrap(),
+            flag: true,
+        }),
         other => panic!("unknown mark {other}"),
     }
 }
@@ -96,18 +127,15 @@ fn grid(side: &Side) -> CollisionGrid {
         cells: cells
             .iter()
             .zip(marks)
-            .map(|(c, m)| BackedCell {
-                block: block(c),
-                mark: mark(m),
-            })
+            .map(|(c, m)| cell(c, mark(m)))
             .collect(),
     }
 }
 
 fn position([x, x_fraction, y, y_fraction]: [u16; 4]) -> Position {
     Pair {
-        x: fixed(Px::from(Wrapping(x)), x_fraction),
-        y: fixed(Px::from(Wrapping(y)), y_fraction),
+        x: fixed(Px::from(num::Wrapping(x)), x_fraction),
+        y: fixed(Px::from(num::Wrapping(y)), y_fraction),
     }
 }
 
@@ -145,11 +173,18 @@ fn actor(side: &Side) -> IntroActor {
     }
 }
 
+const LOADED_MARK: Mark = Mark::Number(3);
+
 fn content(vector: &Vector) -> Option<(RoomStart, IntroRoomContent)> {
     vector.input.as_ref().map(|input| {
         let content = IntroRoomContent {
             grid_size: size(input.size.expect("input size")),
-            cells: input.cells.iter().flatten().map(|c| block(c)).collect(),
+            cells: input
+                .cells
+                .iter()
+                .flatten()
+                .map(|c| cell(c, LOADED_MARK))
+                .collect(),
         };
         (start(&input.start), content)
     })
@@ -175,17 +210,17 @@ fn run_room(vector: &Vector) {
     assert_eq!(room.size, expected.size, "{}: size", vector.id);
     assert_eq!(room.cells.len(), expected.cells.len(), "{}", vector.id);
     for (i, (cell, want)) in room.cells.iter().zip(&expected.cells).enumerate() {
-        assert_eq!(cell.block.kind, want.block.kind, "{}: kind {i}", vector.id);
-        assert_eq!(cell.block.look, want.block.look, "{}: look {i}", vector.id);
+        assert_eq!(cell.kind, want.kind, "{}: kind {i}", vector.id);
+        assert_eq!(cell.look, want.look, "{}: look {i}", vector.id);
         assert_eq!(cell.mark, want.mark, "{}: mark {i}", vector.id);
     }
 }
 
 fn show_looks_only(room: &mut CollisionGrid, cue: RoomCue<'_>) {
-    let kinds: Vec<BlockKind> = room.cells.iter().map(|cell| cell.block.kind).collect();
+    let kinds: Vec<CellKind> = room.cells.iter().map(|cell| cell.kind).collect();
     show_intro_room(room, cue);
     for (cell, kind) in room.cells.iter_mut().zip(kinds) {
-        cell.block.kind = kind;
+        cell.kind = kind;
     }
 }
 
@@ -239,9 +274,7 @@ fn some_vector_holds_cells_of_different_kinds() {
     let vectors = vectors();
     let mixed = room_vectors(&vectors).any(|vector| {
         let cells = grid(&vector.before).cells;
-        cells
-            .iter()
-            .any(|cell| cell.block.kind != cells[0].block.kind)
+        cells.iter().any(|cell| cell.kind != cells[0].kind)
     });
     assert!(mixed, "no vector's cells differ in kind");
 }
