@@ -2,7 +2,8 @@ pub use types::intro::{StepAt, TextPlace};
 pub use types::intro_rooms::GridSize;
 use types::intro_rooms::{self, CellMark, IntroRoomContent, MarkDetail, RoomBlock};
 pub use types::{Colour, Palette};
-use types::{Flip, Look};
+
+use crate::level::cell;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Picture {
@@ -103,18 +104,9 @@ impl IntroRoom {
 #[must_use]
 pub fn room_block(word: u16) -> Option<RoomBlock> {
     let block = crate::level::Block::new(word, 0);
-    let flip = match (block.tile.x_flip, block.tile.y_flip) {
-        (false, false) => Flip::None,
-        (true, false) => Flip::Across,
-        (false, true) => Flip::Down,
-        (true, true) => Flip::Both,
-    };
     Some(RoomBlock {
         kind: intro_rooms::BlockKind(u16::from(block.kind.nybble())),
-        look: Look {
-            picture: types::Picture::new(block.tile.number.0)?,
-            flip,
-        },
+        look: cell::look(block.tile)?,
     })
 }
 
@@ -123,21 +115,10 @@ pub fn room_word(block: RoomBlock) -> Option<u16> {
     let nybble = u8::try_from(block.kind.0)
         .ok()
         .filter(|&kind| kind <= 0x0f)?;
-    let (x_flip, y_flip) = match block.look.flip {
-        Flip::None => (false, false),
-        Flip::Across => (true, false),
-        Flip::Down => (false, true),
-        Flip::Both => (true, true),
-    };
-    let tile = crate::level::Tile {
-        number: crate::level::TileNumber(block.look.picture.index()),
-        x_flip,
-        y_flip,
-    };
     Some(
         crate::level::Block {
             kind: crate::level::BlockKind::new(nybble, 0),
-            tile,
+            tile: cell::tile(block.look),
         }
         .word(),
     )
