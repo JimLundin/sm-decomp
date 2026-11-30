@@ -87,12 +87,19 @@ are variants of it that share what they share.
 A placed door has a footprint in room cells. Each cell in the footprint refers to the same
 door. The door names its exit, which can lead to an arrival in another room. The placement
 owns the side the door faces when a rule needs it. The arrival owns the direction of travel
-during the transition. A room rule that seals a door changes what Samus can touch there.
+during the transition. Sealing a cell removes door contact at that cell. The other active cells
+still select the same exit.
 
 Terrain collision owns slope geometry. A floor or ceiling supplies its depth at each column
-and its walk factor. A stepped block supplies its solid quarters. Room loading resolves the
-shape and its orientation so movement can read that geometry directly. Cells with the same
-oriented shape can share it.
+and its walk factor. Room loading resolves whether a placed surface is a floor or ceiling and
+reverses the column order for a horizontal flip. A stepped block supplies its solid quarters,
+mirrored to match its placement. Movement reads the resolved geometry.
+
+The vanilla importer decodes the original door and shape marks, including their flags and
+flips. Authored rooms can use a 129th exit and a 33rd shape. Preserve the original game's
+observable behavior, including SRAM behavior, and preserve current-build checkpoint
+continuation for replay. Earlier project room-cell encodings and checkpoints from earlier
+builds have no compatibility requirement.
 
 | Record | Holds |
 | --- | --- |
