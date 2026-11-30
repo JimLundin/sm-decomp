@@ -383,13 +383,10 @@ impl super::State {
                 let setup = room_loading::setup(&content.rooms, through, run.progress)
                     .map_err(Fault::Load)?;
                 let mut room = self.passage.room.clone();
-                let closed = room.entry.fetch(setup).map_err(Fault::Load)?;
+                room.entry
+                    .fetch(setup, room.geometry.cells_mut())
+                    .map_err(Fault::Load)?;
                 super::room_video::show_affine(&mut room.entry);
-                for at in closed {
-                    room.geometry
-                        .close(at)
-                        .ok_or(Fault::Load(room_loading::LoadFault::Geometry))?;
-                }
                 if through == data::assets::world::doorways::RIDLEY_TO_ESCAPE_58
                     || (setup.door == data::assets::world::DoorRule::ToCeresElevatorShaft
                         && setup.room.closing_anchor().is_some())

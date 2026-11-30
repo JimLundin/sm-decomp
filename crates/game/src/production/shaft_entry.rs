@@ -1,11 +1,13 @@
+use std::collections::BTreeMap;
 use crate::state::video::{BgMode, Mode7, Mode7Select};
 use data::assets::world::{DoorRule, RoomSetup};
-use data::level::{Block, BlockKind, cell};
+use data::level::{BlockKind, Slope};
 use serde::{Deserialize, Serialize};
 use types::ceres_shaft::ShaftView;
+use types::room_cell::{CellKind, Mark, RoomCell};
 use types::shaft_entry::{
-    AffineView, CellKind, CellMark, DoorPlacement, HoldTurns, OtherCellKind, PlaceHaze, RoomCell,
-    RoomView, RotationDirection, RotationSample, RotationSeed, ScreenMode, ViewSplit,
+    AffineView, DoorPlacement, HoldTurns, PlaceHaze, RoomView, RotationDirection, RotationSample,
+    RotationSeed, ScreenMode, ViewSplit,
 };
 use types::{Look, Pair};
 use world_shaft_entry::door::{self, FirstBlockScriptTurn, RoomGrid, ShaftVersion};
@@ -114,8 +116,7 @@ impl View {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    pub width: u16,
-    pub cells: Vec<Block>,
+    pub packed_slopes: BTreeMap<usize, Slope>,
     pub placement: types::shaft_entry::DoorPlacement,
     pub haze: Haze,
     pub displayed: Mode7,
@@ -125,8 +126,7 @@ pub struct State {
 impl Default for State {
     fn default() -> Self {
         Self {
-            width: 0,
-            cells: Vec::new(),
+            packed_slopes: BTreeMap::new(),
             placement: DoorPlacement::Absent,
             haze: Haze::Absent,
             displayed: Mode7::default(),
@@ -135,58 +135,16 @@ impl Default for State {
     }
 }
 
-fn room_cell(block: Block) -> Option<RoomCell> {
-    let kind = match block.kind {
-        BlockKind::Air(_) => CellKind::Air,
-        BlockKind::Door(_) => CellKind::Door,
-        BlockKind::Solid(_) => CellKind::Solid,
-        other @ (BlockKind::Slope(_)
-        | BlockKind::SpikeAir(_)
-        | BlockKind::SpecialAir(_)
-        | BlockKind::ShootableAir(_)
-        | BlockKind::HorizontalExtension(_)
-        | BlockKind::UnusedAir(_)
-        | BlockKind::BombableAir(_)
-        | BlockKind::Spike(_)
-        | BlockKind::Special(_)
-        | BlockKind::Shootable(_)
-        | BlockKind::VerticalExtension(_)
-        | BlockKind::Grapple(_)
-        | BlockKind::Bombable(_)) => CellKind::Other(OtherCellKind(other.nybble().into())),
-    };
-    Some(RoomCell {
-        kind,
-        look: cell::look(block.tile)?,
-        mark: CellMark(block.kind.cartridge_bts().unwrap_or_default()),
-    })
-}
-
-fn block(cell: RoomCell) -> Option<Block> {
-    let nybble = match cell.kind {
-        CellKind::Air => BlockKind::Air(data::level::Bts(0)).nybble(),
-        CellKind::Door => BlockKind::Door(types::room_cell::DoorMark {
-            door: types::room_cell::DoorPlace(0),
-            flag: false,
-        })
-        .nybble(),
-        CellKind::Solid => BlockKind::Solid(data::level::Bts(0)).nybble(),
-        CellKind::Other(OtherCellKind(kind)) => u8::try_from(kind).ok()?,
-    };
-    Some(Block {
-        kind: BlockKind::new(nybble, cell.mark.0),
-        tile: cell::tile(cell.look),
-    })
+pub fn packed_slopes(kinds: impl IntoIterator<Item = BlockKind>) -> BTreeMap<usize, Slope> {
+    kinds.into_iter().enumerate().filter_map(|(index, kind)| {
+        match kind {
+            BlockKind::Slope(slope) => Some((index, slope)),
+            _ => None,
+        }
+    }).collect()
 }
 
 impl State {
-    fn index(&self, at: types::Cell) -> Option<usize> {
-        (at.x < self.width).then_some(())?;
-        let index = usize::from(at.y)
-            .checked_mul(usize::from(self.width))?
-            .checked_add(usize::from(at.x))?;
-        (index < self.cells.len()).then_some(index)
-    }
-
     pub const fn run_blocks(&mut self) {
         self.placement = door::block_script_turn(self.placement);
     }
@@ -194,13 +152,14 @@ impl State {
     pub fn fetch(
         &mut self,
         setup: Setup,
-    ) -> Result<Vec<types::Cell>, super::room_loading::LoadFault> {
+        cells: &mut world_blocks::RoomCells,
+    ) -> Result<(), super::room_loading::LoadFault> {
         let geometry = super::room_loading::LoadFault::Geometry;
         let sealed = match setup.room {
             RoomSetup::CeresHazeDoorShut { top: [x, y] } => match door::start_room_setup(
                 ShaftVersion::Escape,
                 Pair { x, y },
-                self,
+                &Grid(cells),
                 FirstBlockScriptTurn::Later,
             ) {
                 door::RoomSetup::Sealed {
@@ -212,19 +171,27 @@ impl State {
             },
             RoomSetup::Nothing | RoomSetup::CeresHaze | RoomSetup::CeresRidleyHaze => None,
         };
-        let mut cells = self.cells.clone();
-        let mut closed = Vec::new();
+        let mut view = self.view;
+        match setup.door {
+            DoorRule::ToCeresElevatorShaft => {
+                view.step(ViewStep::ShaftEntrySetup);
+                view.rotation = Rotation::seeded(view.room.rotation)?;
+            }
+            DoorRule::FromCeresElevatorShaft => view.step(ViewStep::ShaftExitSetup),
+            DoorRule::Nothing => {}
+        }
+        let did_seal = sealed.is_some();
         if let Some((changes, pending)) = sealed {
+            if changes.iter().any(|change| cells.get(change.at).is_none()) {
+                return Err(geometry);
+            }
             for change in changes {
-                let index = self.index(change.at).ok_or(geometry)?;
-                let slot = cells.get_mut(index).ok_or(geometry)?;
-                *slot = block(change.cell).ok_or(geometry)?;
-                closed.push(change.at);
+                *cells.get_mut(change.at).ok_or(geometry)? = change.cell;
             }
             self.placement = pending;
         }
-        self.cells = cells;
-        let haze_placed = sealed.is_some()
+        self.view = view;
+        let haze_placed = did_seal
             || matches!(
                 setup.room,
                 RoomSetup::CeresHaze | RoomSetup::CeresRidleyHaze
@@ -234,29 +201,19 @@ impl State {
             (true, true) => Haze::Red,
             (true, false) => Haze::Ordinary,
         };
-        match setup.door {
-            DoorRule::ToCeresElevatorShaft => {
-                self.view.step(ViewStep::ShaftEntrySetup);
-                self.view.rotation = Rotation::seeded(self.view.room.rotation)?;
-            }
-            DoorRule::FromCeresElevatorShaft => self.view.step(ViewStep::ShaftExitSetup),
-            DoorRule::Nothing => {}
-        }
-        Ok(closed)
+        Ok(())
     }
 }
 
-impl RoomGrid for State {
+struct Grid<'a>(&'a world_blocks::RoomCells);
+
+impl RoomGrid for Grid<'_> {
     fn cell(&self, at: types::Cell) -> RoomCell {
-        self.index(at)
-            .and_then(|index| self.cells.get(index))
-            .copied()
-            .and_then(room_cell)
-            .unwrap_or_else(|| RoomCell {
-                kind: CellKind::Air,
-                look: Look::default(),
-                mark: CellMark(0),
-            })
+        self.0.get(at).cloned().unwrap_or_else(|| RoomCell {
+            kind: CellKind::Air,
+            look: Look::default(),
+            mark: Mark::Number(0),
+        })
     }
 }
 

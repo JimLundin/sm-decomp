@@ -178,7 +178,8 @@ fn line_looks(
     start: BlockPoint,
 ) -> Option<Vec<BlockLook>> {
     let tileset = room.tileset?;
-    let width = usize::from(room.entry.width);
+    let cells = room.geometry.cells();
+    let width = usize::from(cells.width());
     let first = usize::from(start.y)
         .wrapping_mul(width)
         .wrapping_add(usize::from(start.x));
@@ -189,7 +190,7 @@ fn line_looks(
     (0..usize::from(line.blocks()))
         .map(|offset| {
             let index = first.wrapping_add(offset.wrapping_mul(stride));
-            let tile = room.entry.cells.get(index)?.tile;
+            let tile = data::level::cell::tile(cells.cells().get(index)?.look);
             let look = tilesets.block(tileset, tile.number.0)?;
             Some(oriented(tile, look))
         })

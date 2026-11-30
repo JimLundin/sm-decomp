@@ -377,7 +377,7 @@ fn building_the_room_gives_its_blocks_its_doors_by_cell_and_its_screens() {
         "a door block whose place the room's doors lack is content the world rules out"
     );
     let mut geometry = built.geometry.clone();
-    geometry.close(types::Cell { x: 2, y: 1 }).unwrap();
+    geometry.cells_mut().get_mut(types::Cell { x: 2, y: 1 }).unwrap().kind = types::room_cell::CellKind::Solid;
     let cells: Vec<_> = door_cells(&rooms().world, built.id, &geometry)
         .unwrap()
         .iter()
@@ -510,11 +510,16 @@ fn an_authored_footprint_routes_its_active_cells_through_one_exit() {
         );
     }
 
-    after.geometry.close(cells[1]).unwrap();
+    let open = after.geometry.cells().get(cells[1]).unwrap().clone();
+    let mut sealed = open.clone();
+    sealed.kind = types::room_cell::CellKind::Solid;
+    *after.geometry.cells_mut().get_mut(cells[1]).unwrap() = sealed.clone();
     let checkpoint = canonical::to_bytes(&after.geometry);
     let mut fresh = built(&rooms).unwrap();
     assert_eq!(fresh.geometry.one(cells[1]), Ok(types::Block::Air));
+    assert_eq!(fresh.geometry.cells().get(cells[1]), Some(&open));
     fresh.geometry = canonical::from_bytes(&checkpoint).unwrap();
+    assert_eq!(fresh.geometry.cells().get(cells[1]), Some(&sealed));
     for (cell, passage, collision) in [
         (cells[0], Some(OTHER), types::Block::Air),
         (cells[1], None, types::Block::Solid),

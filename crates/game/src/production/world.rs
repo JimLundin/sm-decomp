@@ -127,9 +127,8 @@ impl MovementWorld {
         self.cells.get(at).is_some()
     }
 
-    pub(crate) fn close(&mut self, at: Cell) -> Option<()> {
-        self.cells.get_mut(at)?.kind = types::room_cell::CellKind::Solid;
-        Some(())
+    pub(crate) const fn cells_mut(&mut self) -> &mut world_blocks::RoomCells {
+        &mut self.cells
     }
 
     fn answers(&self, span: Span, rows: bool) -> impl FnMut() -> Result<Block, Refusal> + '_ {
