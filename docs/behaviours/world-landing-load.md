@@ -35,6 +35,9 @@ past the upload's length: LoadProgresses refuses that first.
 
 ### Carried quantities
 
+World-landing-load owns `LandingLoadState`. Blackout and the loader use the same
+`Destination` handoff.
+
 The model's memory is the load phase, the selection, the prepared maps and the upload in
 progress. A caller can set each to any value this table allows and read it back, so the engine
 can save and restore it.
