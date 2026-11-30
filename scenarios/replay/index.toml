@@ -1672,7 +1672,7 @@ kind = "scoped"
 row = "any-intro-2219"
 start = { source = "cache-cut", frame = 1297 }
 end = { cut_inclusive = 2233 }
-rules = ["screens-discovery/EggHatches", "screens-discovery/ShellScatters", "screens-discovery/BabyEmerges", "screens-discovery/SlimeFalls", "screens-discovery/BabyPulses", "screens-discovery/BabyFollows", "screens-discovery/PageThreeApproaches"]
+rules = ["screens-discovery/EggHatches", "screens-discovery/ShellScatters", "screens-discovery/BabyEmerges", "screens-discovery/SlimeFalls", "screens-discovery/BabyPulses", "screens-discovery/BabyFollows", "screens-discovery/PageThreeApproaches", "screens-discovery/DiscoveryRoomTurn"]
 profile = "reference"
 responsibilities = ["discovery"]
 content = "player-rom-import"
