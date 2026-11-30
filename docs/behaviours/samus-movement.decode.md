@@ -2285,6 +2285,8 @@ vertical magnitude words `$0B2E`/`$0B2C` are read after the frame's pull and bef
 `$91:F08A`/`$91:F098` skip sound but reach `$91:F0A1`; fraction-zero reaches `$91:F0A4`
 without the graphics opportunity. Wall-kick `$91:F2EB` offers the shared soft identity,
 without the touchdown graphics opportunity and without that cinematic guard.
+The shared [sound request type](../../crates/clean/types/src/lib.rs) carries the library
+choice in `SoundLibrary` for `TouchdownRequests`.
 
 Graphics are a separate consumer. `$91:F0A5..F0AA` dispatch by area; the Ceres entry
 of `$91:F0AE` selects `$91:F0BE`, clearing atmospheric slots `$0AF0`/`$0AF2`. Other

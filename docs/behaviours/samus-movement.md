@@ -2915,7 +2915,7 @@ collision body and speed content come from the existing pose and room inputs.
   - `SlopesSlowTheWalk` (`SlopeFactor`)
   - `SolidEnemies` (`World::solid_enemies`)
   - `TheRoomRefuses` (`World::Reason`)
-  - `TouchdownRequests` (`QueueAllowance`, `SoundIdentity`, `SoundLibrary`, `SoundRequest`)
+  - `TouchdownRequests` (`QueueAllowance`, `SoundIdentity`, `SoundRequest`)
   - `TransitionFiringAim` (`FiringDirection`)
   - `TravelledDistances` (`Direction`, `DirectionalTravels`, `TravelDistance`,
     `TravelDistance::ZERO`)
