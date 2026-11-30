@@ -2220,3 +2220,28 @@ subpixel `0AFC` is not written, so it stays as her own frame left it. Game alrea
 (`production/shaft.rs`, `run_pad`). In `chain-any-0001-DF45` cuts 1 to 101 and
 `any-ceres-arrival` 193 to 222, `0AFC` is 0 on every frame, so the records can't tell keeping
 from clearing. E-carry-fraction and E-floor-fraction are constructed from the routine.
+
+## Mounted vent participation
+
+`MountedVentParticipation` is the selection result at $A0:8EB6..8FD3 for an offered
+mounted vent. The station's own turn request supplies the opportunity. The test uses the
+unprojected coordinates and starting camera in `VentInView`. Only a selected vent runs
+$A6:F019..F03E and its regular puff turn. Neither the contact result nor the outgoing
+figure identifies that selection.
+
+For independent expected participation, compare the preceding and current $7E:0FA4
+actor clocks, with the 64-byte actor stride. On hall 239, slot 10 is on the top edge and
+advances from placed into its first wait, still with no figure or contact. Slot 2 is out
+of view, preserves its placed phase and does not advance. At hall 240 the same slots
+receive no new turn. See [C1](enemy-interactions.decode.md#complete-return-shaft-picture)
+for the prepare and publish comparison across these cuts.
+
+The mounted result should travel with its optional contact from the actor model. Game's
+equal-phase test and no-longer-needed phase snapshot can then go away. Regular vent
+contact and the station's first-touch ordering retain their existing contract.
+
+The reference checked six participation vectors and every mounted slot on the 293
+consecutive cuts after hall 225 through shaft 239. The 3,223 participation decisions agree
+with the observed clock deltas. There are 1,077 runs. A never-runs result matches 2,146
+decisions. Carried clocks agree on 3,223 observations, versus 984 with the placement
+clocks held at zero.

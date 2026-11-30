@@ -15,6 +15,8 @@ from the oracle's records over time. Vectors:
 
 ## Header
 
+Mechanisms: types::bounded, types::palette, types::quake, types::sprite_budget
+
 **Scope: the first of the domain's pieces.** The plan's B8, Ceres Ridley and the escape, is
 specced in pieces, each verifiable on its own. This piece is the Ceres doors: the doors between
 Ceres's rooms (each faces left or right), the shaft's door (a door before the getaway, a wall
@@ -2246,6 +2248,7 @@ grid. Drawing follows the tilt and applies the projected offset to the mount.
 | Mount | Room anchor in whole pixels, and whether it turns with the shaft | VentDrawFollowsShaft, VentInView, PuffTouches |
 | Shaft view | Pivot in whole pixels, and diagonal and cross terms in signed 8.8 before the vent's turn | VentDrawFollowsShaft |
 | Offset | Signed whole pixels x and y, carried from the previous view turn | Drawing |
+| Mounted vent participation | `Ran` or `Skipped` for this offered actor turn | output to C1's [ActorShake](enemy-interactions.md#actorshake) and [ShaftActorDraw](enemy-interactions.md#shaftactordraw) |
 
 Each mounted vent starts with zero offset. The puff stays anchored for contact
 even while the apparent origin moves. Drawing uses the offset with the regular
@@ -2268,6 +2271,22 @@ Each product rounds down before the additions and subtractions. The vent reads
 the view it starts with. On a turn where the shaft picks a new sample, that sample
 can be available to a vent on its next turn. The drawn offset is independent of
 the room coordinates used for movement contact.
+
+### MountedVentParticipation
+
+- kind: output.
+- summary: a mounted vent can take its turn with its puff hidden and no touch.
+- params: none.
+- switch: Fixed.
+- A mounted vent receives an actor turn and passes `VentInView` → report `Ran` together
+  with any touch. Report `Ran` even when there is no shown puff or no opportunity for
+  contact [C-mounted-hidden-ran, C-mounted-shown-ran, R-mounted-first-turn].
+- A mounted vent receives an actor turn and fails `VentInView` → report `Skipped` with
+  no touch. Its phase and projected offset hold, even if it still has a puff from an
+  earlier turn [C-mounted-outside-skipped, R-mounted-first-outside].
+- A cut offers no actor turn → the vent has no new turn result and the recipient
+  spends no turn on it [R-mounted-held].
+- checked: oracle and constructed.
 
 ## 21. Ridley's ordinary fight picture
 
@@ -2488,7 +2507,7 @@ back.
 | his turn | `RidleyTurn`, for Ridley at the head: none, or any of the shake he starts (`Flies`), his tail's touch on her with its side and push (`TailHits`), the stage his getaway sets (`GetawayPass`), the walls placed as his coast ends (`GetawayBackdrop`), the colour sets he shows (`BabyCries`, `EyeFadesIn`, `BodyFadesIn`, `GetawayBackdrop`), and a flyby turn's push, shake and picture colours (`GetawayPass`, `GetawayPicture`) | `ShakesInOrder`, `StageAsLeft`, `FirstTouchWins`, `WallsJoin`, `ColoursTogether`, `FlybyEffects` |
 | the warning's turn | `WarningTurn`: whether it starts the escape (`WarningEnds`), and the glow's colours if it shows them (`WarningGlow`) | `StageAsLeft`, `ColoursTogether` |
 | the overlay's turn | `OverlayTurn`: whether it draws for a burst (`OverlayRumbles`), and the beacon's colour set if it shows one (`BeaconCycles`). The burst reads the number the frame's draw returns, the next after the frame's number; the station makes that draw, once (`BurstDrawsFirst`), and the caller doesn't advance the sequence for it | `BurstDrawsFirst`, `ColoursTogether` |
-| a vent's turn | `VentTurn`, per vent: none, or its puff's touch on her with its side and push (`PuffTouches`) | `FirstTouchWins` |
+| a vent's turn | `VentTurn`, per vent: optional puff touch with side and push (`PuffTouches`); a mounted vent also reports `MountedVentParticipation` | `FirstTouchWins`, output |
 | the clearing | `Clearing`, during a door's passage: how far room loading (R2) has got clearing the old room when the frame's work is cut off. `Leave(n)`, the next `n` of the room's actors from the front of the list leave at this step, `n` from 0 to the list's length; or `Whole`, every actor left leaves. Until R2 is a clean domain, game passes it through from the platform | `ActorsLeave` |
 | the next room's actors | a `StationActors` list, during a door's passage: how far room loading (R2) has got placing the next room's actors when the frame's work is cut off. The actors it places at this step, in the next room's order, after any it placed before; with the stage Ridley's placing sets when it places him (`RidleyPlaced`). Until R2 is a clean domain, game passes it through from the platform | `ActorsArrive` |
 

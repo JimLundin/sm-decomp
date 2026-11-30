@@ -307,3 +307,45 @@ the other OAM owners and complete publication.
 Vectors translate positions and replace static art and clip content with invented data.
 The authenticated records exercise the actual clips. Full pool, no-update continuation,
 wrapping coordinates, and wide-picture versus lifetime edges use constructed witnesses.
+
+### Complete return-shaft picture
+
+| Entry | Native source and comparison |
+| --- | --- |
+| ShaftPictureOpportunity | The arrival brightening work at $82:E737..E76A prepares a picture before its next requested NMI. Read the preceding cut's NMI kind as the new-work input and the room's admitted brightening or play opportunity. At hall 239 the prepared prefix changes while physical OAM holds. Hall 240 publishes that prefix, clears the cursor and preserves every actor clock. Hall 241 starts new work again. |
+| ShaftPictureOrder | Ordinary and locked play use the timer draw at $82:836F or $82:8390 before the common room picture at $82:8B98. At $A0:885D high-priority effects precede the overlay's layer. $A0:884D..88CE draws Samus between the overlay and the mounted vent layers. Samus's appearance owns the dust placement and the ordinary body flicker. Passage calls the common room picture at $82:E747 and draws the held body afterward at $82:E74B via $82:DFC7 and $90:8A00. |
+
+Use the native prepared sprite table at $7E:0370..058F and the cursor in bytes at $7E:0590.
+The physical OAM capture includes the two high bits per piece. The end-of-picture writer hides
+unused entries by replacing Y and retains other bytes as specified by the sprite budget.
+The reference checks the written spans and leaves unused entries to the existing exact
+publication checks. The two body spans at hall 278 match piece for piece and straddle the
+mounted vents. The native cut already reports the play state after the fade. Its work started
+in passage.
+
+| Row and cut | Discriminator |
+| --- | --- |
+| Hall 239, 240 | Hall 239's prepared span 0..16 has overlay 0..12, ordinary body 12..14 and matching held body 14..16. The prior physical picture is still displayed. Hall 240 publishes 0..16 once without preparing again. |
+| Hall 256 | Two effect slots precede the overlay on a single prepared picture. Reversing the occupied slots changes the prefix. |
+| Hall 278 | Effects occupy 0..3, overlay 3..15, the ordinary body 15..17, the slot-10 vent 17..20 and the held body 20..22. Moving the held body before the vents changes slots 17 onward. |
+| Shaft 10, 17 | Dust first follows the timer, effects and overlay at cut 10. At cut 17 the timer occupies 0..17, effects 17..36, overlay 36..48, dust 48..49, ordinary body 49..56 and mounted vents 56..64. The aggregate runner checks dust and the last of those vent pieces at slot 63. |
+| Shaft 164..166 | The reach changes the state on 164 without yet choosing the standing draw. Locked play shows the timer in 0..17 and standing in 17..24. The first visible mounted vent of this locked stretch follows in slot 24 on cut 166. |
+| Shaft 239..241 | The final locked picture prepares at 239 and the fade takes over while its OAM is pending. The existing locked and departure witnesses carry publication across that boundary. |
+
+Slot spans are half-open. `ShaftPictureOpportunity` consumes the cut and actor opportunity
+already owned by their producers. It keeps no new saved state. The integration retains
+the current picture and platform checkpoint. It must consume a mounted vent's B8 result
+in place of the phase comparison in `shaft::actor_picture::participation`. C1's update and
+draw clocks use that same result. False contact and absent puff leave participation independent.
+
+Keep `enemy-interactions/shaft-actor-picture` and the required hall prepare/publish and
+locked-standing witnesses. The aggregate `escape_shaft_from_boot_and_room_origin` compares
+dust and its following vent as well as the existing room sequence. The indexed C1 case still
+excludes the remaining earlier ordinary OAM. The production picture witness verifies the
+complete hall 239/240 prefix. Hall 278's two body spans and intervening vents further
+differentiate the complete order. No new masks are required.
+
+The reference checked 14 composition vectors and 293 recorded preparation decisions.
+It found 255 fresh decisions and 38 holds, against 38 matches with preparation disabled.
+The reference compares preparation opportunities to the independent overlay-clock delta
+and checks the native OAM spans on the differentiating cuts above.

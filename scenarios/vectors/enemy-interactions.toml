@@ -691,3 +691,106 @@ effects = [
 draw_view = [269, 300]
 effect_shake = [2, -2]
 after = { draw = [[230, 33, -128], [230, 33, 383]] }
+
+# Complete shaft composition. Draw names are invented opaque owner payloads. effects and
+# vents pair a stable slot and its draw. An ordered row may contain one or more sprite pieces.
+# publishes describes the scheduler input. A held cut does not prepare even if it publishes.
+# An empty order with prepare = true starts a fresh empty picture.
+
+[[shaft_picture]]
+id = "C-shaft-all-ordinary"
+source = "constructed"
+entries = ["ShaftPictureOrder", "ShaftPictureOpportunity"]
+input = { route = "Play", work = true, overlay_turn = true, timer = "time", effects = [[4, "near"], [12, "far"]], overlay = "wall", dust = "puff", body = "moving", vents = [[7, "upper"], [2, "lower"]], held = "held" }
+after = { prepare = true, order = ["time", "far", "near", "wall", "puff", "moving", "lower", "upper"] }
+
+[[shaft_picture]]
+id = "C-shaft-locked"
+source = "constructed"
+entries = ["ShaftPictureOrder"]
+input = { route = "Play", work = true, overlay_turn = true, locked = true, timer = "time", body = "moving", standing = "still", vents = [[3, "steam"]] }
+after = { prepare = true, order = ["time", "still", "steam"] }
+
+[[shaft_picture]]
+id = "C-shaft-passage"
+source = "constructed"
+entries = ["ShaftPictureOrder", "ShaftPictureOpportunity"]
+input = { route = "Passage", work = true, overlay_turn = true, timer = "time", effects = [[1, "burst"]], overlay = "wall", dust = "puff", body = "ordinary", vents = [[0, "steam"]], held = "held" }
+after = { prepare = true, order = ["burst", "wall", "ordinary", "steam", "held"] }
+
+[[shaft_picture]]
+id = "C-shaft-passage-flicker"
+source = "constructed"
+entries = ["ShaftPictureOrder"]
+input = { route = "Passage", work = true, overlay_turn = true, vents = [[3, "steam"]], held = "held" }
+after = { prepare = true, order = ["steam", "held"] }
+
+[[shaft_picture]]
+id = "C-shaft-no-work"
+source = "constructed"
+entries = ["ShaftPictureOrder", "ShaftPictureOpportunity"]
+input = { route = "Play", work = false, overlay_turn = true, overlay = "wall", dust = "puff" }
+after = { prepare = false, order = [] }
+
+[[shaft_picture]]
+id = "C-shaft-no-overlay-turn"
+source = "constructed"
+entries = ["ShaftPictureOpportunity"]
+input = { route = "Passage", work = true, overlay_turn = false, held = "held" }
+after = { prepare = false, order = [] }
+
+[[shaft_picture]]
+id = "C-shaft-empty"
+source = "constructed"
+entries = ["ShaftPictureOrder", "ShaftPictureOpportunity"]
+input = { route = "Play", work = true, overlay_turn = true }
+after = { prepare = true, order = [] }
+
+[[shaft_picture]]
+id = "R-shaft-prepare"
+source = "chain-any-0010-DF8D:239"
+entries = ["ShaftPictureOpportunity"]
+input = { route = "Passage", work = true, overlay_turn = true, publishes = false }
+after = { prepare = true }
+
+[[shaft_picture]]
+id = "R-shaft-publish"
+source = "chain-any-0010-DF8D:240"
+entries = ["ShaftPictureOpportunity"]
+input = { route = "Passage", work = false, overlay_turn = false, publishes = true }
+after = { prepare = false, order = [] }
+
+[[shaft_picture]]
+id = "R-shaft-locked"
+source = "chain-any-0011-DF45:166"
+entries = ["ShaftPictureOrder"]
+input = { route = "Play", work = true, overlay_turn = true, locked = true, timer = "time", standing = "still", vents = [[4, "steam"]], publishes = true }
+after = { prepare = true, order = ["time", "still", "steam"] }
+
+[[shaft_picture]]
+id = "R-shaft-passage-order"
+source = "chain-any-0010-DF8D:278"
+entries = ["ShaftPictureOrder"]
+input = { route = "Passage", work = true, overlay_turn = true, effects = [[17, "first"], [16, "second"], [15, "third"]], overlay = "wall", body = "held-look", vents = [[10, "steam"]], held = "held-look", publishes = true }
+after = { prepare = true, order = ["first", "second", "third", "wall", "held-look", "steam", "held-look"] }
+
+[[shaft_picture]]
+id = "C-shaft-dust-horizontal"
+source = "constructed"
+entries = ["ShaftPictureOrder"]
+input = { route = "Play", work = true, overlay_turn = true, timer = "time", dust = "horizontal-only", body = "moving" }
+after = { prepare = true, order = ["time", "horizontal-only", "moving"] }
+
+[[shaft_picture]]
+id = "R-shaft-reach"
+source = "chain-any-0011-DF45:164"
+entries = ["ShaftPictureOrder"]
+input = { route = "Play", work = true, overlay_turn = true, locked = false, timer = "time", overlay = "wall", standing = "still", publishes = true }
+after = { prepare = true, order = ["time", "wall"] }
+
+[[shaft_picture]]
+id = "R-shaft-ordinary"
+source = "chain-any-0011-DF45:17"
+entries = ["ShaftPictureOrder"]
+input = { route = "Play", work = true, overlay_turn = true, timer = "time", effects = [[11, "g"], [12, "f"], [13, "e"], [14, "d"], [15, "c"], [16, "b"], [17, "a"]], overlay = "wall", dust = "dust", body = "moving", vents = [[11, "near"], [12, "far"]], publishes = true }
+after = { prepare = true, order = ["time", "a", "b", "c", "d", "e", "f", "g", "wall", "dust", "moving", "near", "far"] }

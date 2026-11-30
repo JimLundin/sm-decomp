@@ -3,7 +3,8 @@
 Mechanisms: none
 
 C1, enemy-interactions. Covers ordinary power shots at Ceres doors and the shaft's mounted
-vent and burst pictures.
+vent and burst pictures and the return shaft's combined sprite picture.
+Mechanisms: types::sprite_budget
 Vectors: [enemy-interactions.toml](../../scenarios/vectors/enemy-interactions.toml).
 
 ## Ceres-door beam contact
@@ -91,10 +92,16 @@ tangible shaft wall with a contact figure remains a Box.
 
 C1 owns the shaft overlay's and mounted vents' shake clocks and the stationary effects the
 overlay spawns. B8 supplies each actor's actual participation, location and shown figure.
-It also supplies the vent's projected offset and overlay's burst choice and centre. The room quake supplies the request to shake the current
-actors and the displacement for the effects' picture separately. AF3 supplies each effect's
-static clip and the actors' art. Exact rendering places sprite pieces, including clipping
-individual pieces, and publishes the prepared picture.
+It also supplies the vent's projected offset and the overlay's burst choice and centre.
+The room quake supplies the actor shake request and the effect picture's displacement.
+AF3 supplies the effects' static clips and the actors' art. Exact rendering places and clips
+sprite pieces and publishes the prepared picture. C1 reads the countdown from
+[interface-hud](interface-hud.md).
+It reads dust and both ordinary and held body draws from [samus-appearance](samus-appearance.md).
+It reads standing draws from [screens-blackout](screens-blackout.md). The room schedule supplies
+the route and work opportunity and retains publication timing. This section replaces the
+preparation decision in `shaft/composition.rs` and the ordering and standing choice in
+`RoomVideo::prepare_shaft_picture`. Art resolution and sprite placement retain their owners.
 
 | Quantity | Domain type and meaning | Read by |
 | --- | --- | --- |
@@ -110,7 +117,10 @@ individual pieces, and publishes the prepared picture.
 | effect phase | waiting for first figure, or a figure position in the clip and its positive duration remaining | EffectClip, ShaftPictureOrder |
 | pre-scroll view | `RoomPoint`, whole-pixel top left of the view before scrolling | ShaftActorDraw, EffectClip |
 | draw view and effect shake | whole-pixel top left at draw and the room quake's signed whole-pixel displacement at draw | PictureWindow |
-| figure request | visible figure identity and screen origin, in drawing order | exact sprite writer |
+| figure request | visible figure identity and screen origin | ShaftPictureOrder |
+| shaft picture opportunity | ordinary play or passage, with or without new room work and an overlay turn | ShaftPictureOpportunity |
+| body choice | elevator locked or unlocked as the room turn begins | ShaftPictureOrder |
+| ordered picture | hold or prepare, with an ordered sequence of present contributions, each retaining its owner's draws | exact sprite writer |
 
 An actor clock and the occupied slots are retained State. A continuation can restore the
 two actor counts for each stable actor and the exact kind, centre and phase of each occupied
@@ -171,15 +181,61 @@ placement. Unmodelled actor families and effect kinds require their own capabili
 - a visited overlay → subtract the draw view from its centre and add its horizontal shift. Supply its figure and origin to exact drawing using the overlay's ordinary sprite placement [C-overlay-left-edge, R-overlay-first-right].
 - checked: oracle and constructed.
 
-### ShaftPictureOrder
-- kind: mechanic.
-- summary: the flashes and smoke are drawn ahead of the overlay, and the vents keep their room order.
+### ShaftPictureOpportunity
+- kind: timing.
+- summary: a fresh shaft turn prepares sprites. A suspended turn keeps the prepared picture.
 - params: none.
 - switch: Fixed.
-- on the shaft route, draw visible stationary effects first among the shaft pictures, in descending effect slot order. They precede both the overlay figure and Samus's normal picture [C-effects-order, R-effect-order].
-- draw the overlay before the mounted vents. Draw mounted vents in ascending placement slot order, omitting each with no figure request. The shaft's mounted vents follow Samus's normal picture [C-effects-order, R-vent-first-left].
-- no figure requests → this owner adds nothing to the picture [C-effect-waiting, C-effects-empty].
+- Ordinary play with new room work and an overlay turn, or passage with an overlay turn →
+  prepare a new shaft picture even if the overlay supplies no visible figure
+  [C-shaft-all-ordinary, C-shaft-passage, R-shaft-prepare].
+- A new ordinary picture → offer the dust owner one ordinary drawing visit, including
+  when the body flickers out. Passage gives no dust visit [C-shaft-empty, C-shaft-passage].
+- Ordinary play without new room work, or either route without an overlay turn → hold the
+  prepared picture. Request no composition, dust visit or draw-time shake spend or refresh
+  [C-shaft-no-work, C-shaft-no-overlay-turn, R-shaft-publish].
+- A held cut with publication due → the frame scheduler publishes the pending picture
+  with no new drawing opportunity. Without a publication due, the displayed picture holds
+  [R-shaft-prepare, R-shaft-publish, C-shaft-no-overlay-turn].
 - checked: oracle and constructed.
+
+### ShaftPictureOrder
+- kind: output.
+- summary: the shaft hands all its sprite contributions to one picture in a fixed order.
+- params: none.
+- switch: Fixed.
+- Prepare an ordinary shaft picture → use the ordinary rows below. Take the standing body
+  when the elevator was locked at the start of the turn. Use the ordinary body on the turn
+  that reaches and locks it [C-shaft-all-ordinary, C-shaft-locked, R-shaft-ordinary,
+  R-shaft-reach, R-shaft-locked].
+- Prepare a passage shaft picture → use the passage rows below with the same body choice.
+  The held body from `PassageBody` follows the vents even when flicker hides the ordinary body
+  [C-shaft-passage, C-shaft-passage-flicker, R-shaft-passage-order].
+- Omit absent contributions. An empty new picture is still a preparation. A held cut emits
+  no new rows [C-shaft-empty, C-shaft-no-work, C-effect-waiting, C-effects-empty].
+- checked: oracle and constructed.
+
+#### Order that matters for the sprite budget
+
+These rows use [the sprite budget](game-sprite-budget.md). Each contribution retains the
+owner's placing, piece counts and within-row order. Stable slots rank figures within their row.
+
+| Contribution, earliest first | Ordinary play | Passage | Within the row |
+| --- | --- | --- | --- |
+| countdown | when shown | absent | countdown owner's order |
+| stationary effects | present figures | present figures | decreasing stable effect slot |
+| shaft overlay | when drawn | when drawn | overlay figure |
+| wall-jump dust | any placement from the dust visit | absent | dust owner's placement |
+| Samus at the body opportunity | standing or ordinary | standing or ordinary | body owner's order |
+| mounted vents | present figures | present figures | increasing room placement slot |
+| Samus's held body | absent | when supplied | held body owner's order |
+
+The body row omits the ordinary body when Appearance withholds it. The dust row carries
+the horizontal-only placement from Appearance as well as a full sprite.
+A horizontal-only placement takes no sprite slot [C-shaft-dust-horizontal]. The effect and
+overlay rows cover [C-effects-order, R-effect-order]. The ordinary body and vent rows cover
+[C-effects-order, R-vent-first-left]. The overlay turn can also supply platform lights on
+preparation. Its tile updates retain their separate path.
 
 ### Order that matters
 
