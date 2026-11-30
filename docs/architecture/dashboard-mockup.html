@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sm-decomp · Replay dashboard mockup</title>
+<style>
+:root {
+  color-scheme: light; --paper: #f5f5ef; --ink: #183229; --muted: #52665a; --line: #c4cfc2;
+  --forest: #194b3c; --green: #317656; --mint: #bcdfaf; --wash: #e4ede0; --gold: #a05128;
+  font: 100%/1.5 Inter, system-ui, sans-serif; color: var(--ink); background: var(--paper);
+}
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 78rem; padding: 0 clamp(1rem,5vw,5rem) 3rem; }
+h1, h2, h3, p, figure, dl { margin: 0; }
+h1, h2, h3 { font-family: Baskervville, Georgia, serif; font-weight: 500; letter-spacing: -.035em; line-height: 1.12; }
+h1 { font-size: clamp(2.7rem,6.3vw,5.8rem); }
+h2 { font-size: clamp(1.9rem,3.2vw,2.8rem); }
+h3 { font-size: 1.45rem; }
+a { color: var(--forest); text-underline-offset: .2em; }
+button, select { color: inherit; font: inherit; }
+button, select, summary { cursor: pointer; }
+:focus-visible { outline: 3px solid #aa631c; outline-offset: 3px; }
+.digits, td, dd, .axis, .metric { font-variant-numeric: tabular-nums; }
+.brand, .eyebrow, .axis, .sample, code, .value { font-family: 'IBM Plex Mono',ui-monospace,monospace; }
+header, nav, .topline, .heading, .choice, .legend, .engine-numbers, .crumbs, .field-list dt { display: flex; align-items: center; flex-wrap: wrap; }
+header { justify-content: space-between; gap: .7rem 1.5rem; padding: 1.05rem 0; border-bottom: 1px solid var(--line); }
+.brand { font-weight: 650; letter-spacing: -.05em; text-decoration: none; }
+nav { gap: 1.25rem; }
+nav a { font-size: .88rem; text-decoration: none; }
+nav a:hover { text-decoration: underline; }
+main { margin-top: clamp(1.65rem,4vw,3.5rem); }
+.topline { justify-content: space-between; gap: .7rem; margin-bottom: .9rem; }
+.eyebrow, .sample, th { font-size: .75rem; }
+.eyebrow { letter-spacing: .05em; text-transform: uppercase; }
+.sample { color: var(--muted); }
+.hero { border-top: 2px solid var(--ink); padding-top: 1.2rem; }
+.intro { margin: .65rem 0 1.35rem; color: var(--muted); }
+.choice { gap: .45rem; }
+.choice button, .crumbs button { border: 1px solid var(--line); border-radius: .3rem; background: transparent; padding: .4rem .7rem; }
+.choice button[aria-pressed="true"] { background: var(--forest); border-color: var(--forest); color: white; }
+.hero-data { margin-top: 1.3rem; display: grid; grid-template-columns: minmax(0,1.7fr) minmax(13rem,1fr); background: var(--forest); color: #f3f7ed; }
+.frontier, .stop { padding: clamp(1.1rem,3vw,2rem); }
+.stop { border-left: 1px solid #56816e; display: flex; flex-direction: column; justify-content: center; gap: .3rem; }
+.stop strong { font: 500 1.5rem/1.2 Baskervville,Georgia,serif; }
+.stop a { color: #e2efb3; align-self: start; }
+.frontier .metric { font: 500 clamp(2.5rem,5.3vw,4.8rem)/1.1 Baskervville,Georgia,serif; letter-spacing: -.04em; }
+.frontier .muted, .stop .eyebrow { color: #cae2ce; }
+.frontier .meter { height: .5rem; background: #48705e; margin: .6rem 0 .45rem; }
+.frontier .meter span { display: block; height: 100%; background: var(--mint); }
+.panel { border-top: 1px solid var(--line); padding-top: 1.2rem; margin-top: clamp(2.1rem,5vw,3.7rem); scroll-margin-top: 1rem; min-width: 0; }
+.heading { justify-content: space-between; align-items: start; gap: .6rem 1rem; }
+.question { color: var(--muted); margin: .4rem 0 1rem; }
+.legend { gap: .5rem 1.25rem; color: var(--muted); font-size: .8rem; }
+.legend span { display: inline-flex; align-items: center; gap: .4rem; }
+.key { width: 1rem; height: .55rem; background: var(--green); display: inline-block; }
+.key.seed, .span.seed { background: repeating-linear-gradient(120deg,#53816a 0 3px,#c8dfc0 3px 6px); }
+.key.stop-key { width: .25rem; background: var(--gold); height: .9rem; }
+.chart { margin-top: .8rem; }
+.chart-row { display: grid; grid-template-columns: minmax(5.25rem,8.5rem) minmax(0,1fr); align-items: center; column-gap: .8rem; }
+.chart-label { font-size: .85rem; color: var(--muted); }
+.bands { display: flex; gap: 1px; overflow: hidden; }
+.band { display: block; container-type: inline-size; min-width: 0; overflow: hidden; background: var(--wash); border-top: 2px solid #719776; height: 1.55rem; }
+.band span { display: none; }
+@container (min-width: 5.2rem) { .band span { display: block; text-align: center; white-space: nowrap; font-size: .7rem; } }
+.run-row { border: 0; background: transparent; width: 100%; padding: 0; text-align: left; }
+.run-row:hover .chart-label, .run-row[aria-pressed="true"] .chart-label { color: var(--forest); text-decoration: underline; text-underline-offset: .15rem; }
+.table-note { display: block; color: var(--muted); font-size: .69rem; font-weight: 400; white-space: nowrap; }
+.band:nth-child(even) { background: #d3dfce; border-color: #416850; }
+.axis { display: flex; justify-content: space-between; font-size: .71rem; color: var(--muted); padding: .35rem 0; }
+.track { position: relative; height: 2rem; background: linear-gradient(transparent 48%,var(--line) 48% 52%,transparent 52%); }
+.span { position: absolute; top: .28rem; height: 1.4rem; border: 0; background: var(--green); min-width: .25rem; padding: 0; }
+.span.stopped::after { position: absolute; content: ''; right: -.1rem; top: -.18rem; bottom: -.18rem; width: 3px; background: var(--gold); }
+.run-row[aria-pressed="true"] .span { outline: 2px solid var(--ink); outline-offset: 2px; }
+.detail { border-left: 3px solid var(--green); background: var(--wash); padding: .6rem .9rem; margin: .75rem 0 0; min-height: 2.7rem; font-size: .9rem; }
+.split { display: grid; grid-template-columns: 1.25fr 1fr; gap: clamp(1.5rem,4vw,3.5rem); }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .6rem .3rem; text-align: right; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; }
+th:first-child, td:first-child { text-align: left; }
+td { font-size: .86rem; }
+th[scope="row"] { font-size: .88rem; color: var(--ink); }
+td a { white-space: nowrap; }
+.engine-numbers { align-items: start; gap: .8rem 2rem; margin: .3rem 0 .7rem; }
+.engine-numbers dt { font-size: .78rem; color: var(--muted); }
+.engine-numbers dd { font: 550 1.45rem/1.35 Inter,system-ui,sans-serif; margin: 0; }
+select { min-height: 2.4rem; background: white; border: 1px solid var(--line); border-radius: .25rem; padding: .3rem .5rem; }
+.crumbs { gap: .25rem; min-height: 2.6rem; }
+.crumbs button { padding: .2rem .4rem; }
+#map-list, #languages-list { list-style: none; margin: 0; padding: 0; }
+.file-row { display: flex; justify-content: space-between; gap: .6rem; align-items: baseline; border-bottom: 1px solid var(--line); padding: .48rem 0; }
+.file-row button { background: none; border: 0; border-bottom: 1px solid currentColor; padding: 0; font: inherit; color: var(--forest); }
+.file-row small { font-size: .78rem; color: var(--muted); }
+.value { font-size: .8rem; text-align: right; white-space: nowrap; }
+.field-list { padding: .6rem 0; }
+.field-list dt { font-weight: 600; }
+.field-list dd { margin: .1rem 0 .75rem; color: var(--muted); font-size: .86rem; overflow-wrap: anywhere; }
+summary { font-weight: 600; }
+footer { padding-top: 1.5rem; color: var(--muted); font-size: .78rem; }
+@media(max-width: 52rem) { .split { grid-template-columns: minmax(0,1fr); gap: 0; } }
+@media(max-width: 35rem) {
+  nav { gap: .65rem; } .hero-data { grid-template-columns: minmax(0,1fr); }
+  .stop { border-left: 0; border-top: 1px solid #56816e; } .chart-row { grid-template-columns: 5.5rem minmax(0,1fr); }
+  .frontier, .stop { padding: 1rem; } td, th { padding-left: .14rem; padding-right: .14rem; }
+}
+</style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="#frontier">sm-decomp</a>
+    <nav aria-label="Dashboard">
+      <a href="#timeline">Timeline</a><a href="#engine">Engine</a><a href="#code-map">Code map</a><a href="#fields">Report fields</a>
+    </nav>
+  </header>
+  <main>
+    <div class="topline">
+      <span class="eyebrow">Super Metroid decompilation</span><span class="sample">Layout mockup · sample data</span>
+    </div>
+    <section class="hero" id="frontier" aria-labelledby="frontier-title">
+      <h1 id="frontier-title">Replay frontier</h1>
+<p class="intro">How far does the game play from power-on, and what stops it next?</p>
+      <div class="choice" id="milestones" role="group" aria-label="Milestone">
+      </div>
+      <div class="hero-data" aria-live="polite">
+        <div class="frontier">
+          <div class="eyebrow" id="state">
+          </div>
+          <div>
+            <span class="metric" id="frame"></span> <span class="muted" id="target"></span>
+          </div>
+          <div class="meter">
+            <span id="progress"></span>
+          </div>
+          <span id="progress-text"></span>
+        </div>
+        <div class="stop" id="blocker">
+        </div>
+      </div>
+    </section>
+    <section class="panel" id="timeline" aria-labelledby="timeline-title">
+      <h2 id="timeline-title">Movie timeline</h2><p class="question">Which frames did each run reach, and where did it stop?</p>
+      <div class="legend">
+        <span><i class="key"></i>Power-on</span><span><i class="key seed"></i>Room seed</span><span><i class="key stop-key"></i>Early stop</span>
+      </div>
+      <figure class="chart">
+        <div class="chart-row">
+          <span class="chart-label">Movie stretches</span>
+          <div id="bands" class="bands">
+          </div>
+        </div>
+        <div class="chart-row">
+          <span></span>
+          <div class="axis" id="axis">
+          </div>
+        </div>
+        <div id="runs">
+        </div>
+        <figcaption class="detail" id="run-detail" aria-live="polite"></figcaption>
+      </figure>
+    </section>
+    <div class="split">
+      <section class="panel" id="stretches">
+        <h2>Movie stretches</h2><p class="question">How much of each stretch has a run covered from power-on or from any start?</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Stretch</th><th scope="col">Power-on</th><th scope="col">Any start</th><th scope="col">Issue</th>
+              </tr>
+            </thead>
+            <tbody id="stretch-rows">
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="panel" id="engine">
+        <h2>Engine volume and size</h2><p class="question">How much source does the app include, and how much linked code belongs to each crate?</p>
+        <dl class="engine-numbers">
+          <div>
+            <dt>Clean source lines</dt><dd id="clean-lines"></dd>
+          </div>
+          <div>
+            <dt>App closure lines</dt><dd id="app-lines"></dd>
+          </div>
+        </dl>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Crate</th><th scope="col">Source lines</th><th scope="col">Code bytes</th>
+              </tr>
+            </thead>
+            <tbody id="crate-rows">
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+    <div class="split">
+      <section class="panel" id="code-map">
+        <div class="heading">
+          <h2>Code map</h2>
+          <div class="role-filter">
+            <label for="role">Role</label>
+            <select id="role">
+              <option value="all">All roles</option><option>src</option><option>test</option><option>doc</option><option>data</option><option>tooling</option>
+            </select>
+          </div>
+        </div>
+        <p class="question">Where are the counted files for this role?</p>
+        <nav class="crumbs" id="crumbs" aria-label="Directory">
+        </nav>
+        <ul id="map-list">
+        </ul>
+      </section>
+      <section class="panel" id="languages">
+        <h2>Languages</h2><p class="question">Which languages account for the lines in this directory and role?</p><p id="language-scope" class="sample" aria-live="polite"></p>
+        <ul id="languages-list">
+        </ul>
+      </section>
+    </div>
+    <section class="panel" id="fields">
+      <details>
+        <summary>Report fields used by each section</summary>
+        <dl class="field-list">
+          <dt>Replay frontier</dt><dd><code>milestones[].name, end</code> and the continuous power-on run's <code>last, stop.frame, stop.reason, stop.issue</code>.</dd>
+<dt>Movie timeline</dt><dd><code>movieFrames</code>, stretch boundaries, and <code>runs[].name, start, seed, last, stop</code>. A seed is a starting cut. The following frame is the first newly covered frame.</dd>
+<dt>Movie stretches</dt><dd><code>stretches[].name, first, last, issue</code> and the union of run intervals from <code>runs[].start, seed, last</code> within each stretch. Overlapping frames count once.</dd>
+<dt>Engine volume and size</dt><dd><code>crates[]</code> lists packages in the app closure. Join <code>files[].crate</code> to <code>crates[].name</code> and sum <code>files[].code</code> for Rust source by crate and clean status. <code>codeBytes</code> is its binary measurement. This measures attributed linked code.</dd>
+<dt>Code map</dt><dd><code>files[].path, role, language, lines</code>. Directory totals use the selected role.</dd>
+<dt>Languages</dt><dd><code>files[].language, lines</code> grouped over the code map's selected directory and role.</dd>
+        </dl>
+      </details>
+    </section>
+    <noscript>This interactive layout mockup needs JavaScript to show its sample report.</noscript>
+  </main>
+  <footer>Sample frame counts and stops illustrate the proposed report.</footer>
+<script>
+const report = {
+  movieFrames: 15196,
+  milestones: [{name: 'Through Ceres', end: 15196}, {name: 'Through the intro', end: 7512}],
+  runs: [
+    {name: 'Power-on', start: 'power-on', seed: 0, last: 9624,
+      stop: {frame: 9625, reason: 'Room transition unsupported', issue: 748}},
+    {name: 'Room entry', start: 'seed', seed: 9250, last: 10500},
+    {name: 'Escape', start: 'seed', seed: 11772, last: 13200,
+      stop: {frame: 13201, reason: 'Escape state differs', issue: 757}}
+  ],
+  stretches: [
+    {name: 'Boot', first: 1, last: 270, issue: 752},
+    {name: 'Title and menus', first: 271, last: 568, issue: 752},
+    {name: 'The intro', first: 569, last: 7512, issue: 756},
+    {name: 'Flight to Ceres', first: 7513, last: 8315, issue: 756},
+    {name: 'Arrival', first: 8316, last: 8538, issue: 756},
+    {name: 'Rooms 1 to 5', first: 8539, last: 10162, issue: 748},
+    {name: "Ridley's room", first: 10163, last: 11772, issue: 753},
+    {name: 'The escape', first: 11773, last: 13236, issue: 757},
+    {name: 'Flight to Zebes', first: 13237, last: 15196, issue: 757}
+  ],
+  crates: [
+    {name: 'game', clean: false, codeBytes: 66560}, {name: 'samus_movement', clean: true, codeBytes: 38912},
+    {name: 'types', clean: true, codeBytes: 20480}, {name: 'app', clean: false, codeBytes: 14336}
+  ],
+  files: [
+    {path: 'crates/game/src/production.rs', crate: 'game', role: 'src', language: 'Rust', lines: 460, code: 400},
+    {path: 'crates/game/src/state.rs', crate: 'game', role: 'src', language: 'Rust', lines: 240, code: 204},
+    {path: 'crates/game/src/production/tests.rs', crate: 'game', role: 'test', language: 'Rust', lines: 130},
+    {path: 'crates/clean/samus_movement/src/travel.rs', crate: 'samus_movement', role: 'src', language: 'Rust', lines: 340, code: 302},
+    {path: 'crates/clean/samus_movement/src/lib.rs', crate: 'samus_movement', role: 'src', language: 'Rust', lines: 140, code: 120},
+    {path: 'crates/clean/types/src/lib.rs', crate: 'types', role: 'src', language: 'Rust', lines: 200, code: 180},
+    {path: 'crates/app/src/main.rs', crate: 'app', role: 'src', language: 'Rust', lines: 120, code: 96},
+    {path: 'docs/STATUS.md', role: 'doc', language: 'Markdown', lines: 260},
+    {path: 'docs/BUILDING.md', role: 'doc', language: 'Markdown', lines: 140},
+    {path: 'scenarios/replay/played.toml', role: 'data', language: 'TOML', lines: 180},
+    {path: 'scenarios/replay/stretches.toml', role: 'data', language: 'TOML', lines: 60},
+    {path: 'tools/src/sm_tools/ci/shell/codebase.py', role: 'tooling', language: 'Python', lines: 210},
+    {path: 'tools/tests/ci/test_codebase.py', role: 'test', language: 'Python', lines: 90}
+  ]
+};
+const root = id => document.getElementById(id);
+const numbers = new Intl.NumberFormat('en-US');
+const fmt = value => numbers.format(value);
+const sum = values => values.reduce((total, value) => total + value, 0);
+const percent = (count, total) => new Intl.NumberFormat('en-US', {style:'percent', maximumFractionDigits:1}).format(count / total);
+function element(tag, text, className) {
+  const result = document.createElement(tag);
+  if (text !== undefined) result.textContent = text;
+  if (className) result.className = className;
+  return result;
+}
+function issueLink(issue) {
+  const link = element('a', `#${issue}`);
+  link.href = `https://github.com/JimLundin/sm-decomp/issues/${issue}`;
+  return link;
+}
+function button(label, action) {
+  const result = element('button', label);
+  result.type = 'button';
+  result.addEventListener('click', action);
+  return result;
+}
+const powerOn = report.runs.find(run => run.start === 'power-on');
+function showMilestone(milestone) {
+  const held = Math.min(powerOn.last, milestone.end);
+  const complete = held === milestone.end;
+  for (const control of root('milestones').children) {
+    control.setAttribute('aria-pressed', String(control.textContent === milestone.name));
+  }
+  root('state').textContent = complete ? 'Complete milestone' : 'Partial milestone';
+  root('frame').textContent = fmt(held);
+  root('target').textContent = `of ${fmt(milestone.end)} frames`;
+  root('progress').style.width = `${100 * held / milestone.end}%`;
+  root('progress-text').textContent = `${percent(held, milestone.end)} continuous from power-on`;
+  const blocker = root('blocker');
+  if (complete) {
+    blocker.replaceChildren(element('span', 'Reviewed end', 'eyebrow'), element('strong', 'Milestone reached'),
+      element('span', `All ${fmt(held)} frames held from power-on.`));
+  } else {
+    const stop = powerOn.stop;
+    blocker.replaceChildren(element('span', `Next blocker · frame ${fmt(stop.frame)}`, 'eyebrow'),
+      element('strong', stop.reason), issueLink(stop.issue));
+  }
+}
+for (const milestone of report.milestones) {
+  root('milestones').append(button(milestone.name, () => showMilestone(milestone)));
+}
+showMilestone(report.milestones[0]);
+function runDetail(run) {
+  const reached = `Frames ${fmt(run.seed + 1)}–${fmt(run.last)}.`;
+  const end = run.stop ? `Stopped at ${fmt(run.stop.frame)}. ${run.stop.reason}.` : 'Reached the requested end.';
+  return `${run.name} · ${reached} ${end}`;
+}
+function selectRun(run, control) {
+  for (const item of root('runs').querySelectorAll('button')) {
+    item.setAttribute('aria-pressed', String(item === control));
+  }
+  root('run-detail').replaceChildren(document.createTextNode(runDetail(run)));
+  if (run.stop) root('run-detail').append(' ', issueLink(run.stop.issue));
+}
+for (const stretch of report.stretches) {
+  const band = element('span', undefined, 'band');
+  band.append(element('span', stretch.name));
+  band.style.flex = String(stretch.last - stretch.first + 1);
+  band.title = `${stretch.name} · ${fmt(stretch.first)}–${fmt(stretch.last)}`;
+  root('bands').append(band);
+}
+for (const frame of [0, report.movieFrames / 2, report.movieFrames]) root('axis').append(element('span', fmt(frame)));
+for (const run of report.runs) {
+  const row = button('', () => selectRun(run, row));
+  row.className = 'chart-row run-row';
+  row.title = runDetail(run);
+  row.setAttribute('aria-label',row.title);
+  const bar = element('span', undefined, `span ${run.start === 'seed' ? 'seed' : ''} ${run.stop ? 'stopped' : ''}`);
+  bar.style.left = `${100 * run.seed / report.movieFrames}%`;
+  bar.style.width = `${100 * (run.last - run.seed) / report.movieFrames}%`;
+  const track = element('span', undefined, 'track');
+  track.append(bar);
+  row.append(element('span', run.name, 'chart-label'), track);
+  root('runs').append(row);
+}
+selectRun(powerOn, root('runs').querySelector('button'));
+function coveredFrames(stretch, runs) {
+  const intervals = runs.map(run => [Math.max(stretch.first, run.seed + 1), Math.min(stretch.last, run.last)])
+    .filter(([first,last]) => first <= last).sort((a,b) => a[0] - b[0]);
+  let covered = 0;
+  let next = stretch.first;
+  for (const [first,last] of intervals) {
+    covered += Math.max(0, last - Math.max(first, next) + 1);
+    next = Math.max(next, last + 1);
+  }
+  return covered;
+}
+function tableRow(parent, name, values) {
+  const row = element('tr');
+  const heading = element('th');
+  heading.append(name);
+  heading.scope = 'row';
+  row.append(heading);
+  for (const value of values) {
+    const cell = element('td');
+    cell.append(value);
+    row.append(cell);
+  }
+  parent.append(row);
+}
+for (const stretch of report.stretches) {
+  const length = stretch.last - stretch.first + 1;
+  const cells = [[powerOn], report.runs].map(runs => {
+    const count = coveredFrames(stretch, runs);
+    const value = element('span', percent(count, length));
+    value.append(element('small', `${fmt(count)} / ${fmt(length)}`, 'table-note'));
+    return value;
+  });
+  const label = element('span', stretch.name);
+  label.append(element('small', `${fmt(stretch.first)}–${fmt(stretch.last)}`, 'table-note'));
+  tableRow(root('stretch-rows'), label, [...cells, issueLink(stretch.issue)]);
+}
+const volumes = report.crates.map(crate => {
+  const files = report.files.filter(file => file.crate === crate.name && file.role === 'src' && file.language === 'Rust');
+  return {...crate, lines: sum(files.map(file => file.code))};
+});
+root('clean-lines').textContent = fmt(sum(volumes.filter(crate => crate.clean).map(crate => crate.lines)));
+root('app-lines').textContent = fmt(sum(volumes.map(crate => crate.lines)));
+for (const crate of volumes) tableRow(root('crate-rows'), crate.name, [fmt(crate.lines), fmt(crate.codeBytes)]);
+let directory = '';
+function listRow(list, label, count) {
+  const row = element('li', undefined, 'file-row');
+  row.append(label, element('span', `${fmt(count)} lines`, 'value'));
+  list.append(row);
+}
+function showDirectory(path, focusCrumb = false) {
+  directory = path;
+  const role = root('role').value;
+  const crumbs = root('crumbs');
+  crumbs.replaceChildren();
+  const parts = path.split('/').filter(Boolean);
+  for (const [index, segment] of ['Repository', ...parts].entries()) {
+    const prefix = parts.slice(0, index).join('/');
+    if (index > 0) crumbs.append(' / ');
+    if (index === parts.length) {
+      const current = element('span', segment);
+      current.setAttribute('aria-current','location');
+      current.tabIndex = -1;
+      crumbs.append(current);
+      if (focusCrumb) current.focus();
+    } else {
+      crumbs.append(button(segment, () => showDirectory(prefix, true)));
+    }
+  }
+  const prefix = path ? `${path}/` : '';
+  const files = report.files.filter(file => file.path.startsWith(prefix) && (role === 'all' || file.role === role));
+  const entries = new Map();
+  const languages = new Map();
+  for (const file of files) {
+    const rest = file.path.slice(prefix.length);
+    const [name] = rest.split('/');
+    const entry = entries.get(name) ?? {folder: rest.includes('/'), lines: 0};
+    entry.lines += file.lines;
+    entries.set(name, entry);
+    languages.set(file.language, (languages.get(file.language) ?? 0) + file.lines);
+  }
+  const map = root('map-list');
+  const languageList = root('languages-list');
+  map.replaceChildren();
+  languageList.replaceChildren();
+  root('language-scope').textContent = `${path || 'Repository'} · ${role === 'all' ? 'All roles' : role} · ${fmt(sum([...languages.values()]))} lines`;
+  for (const [name, entry] of [...entries].sort((a,b) => a[0].localeCompare(b[0]))) {
+    const label = entry.folder ? button(`${name}/`, () => showDirectory(prefix + name, true)) : element('span',name);
+    listRow(map, label, entry.lines);
+  }
+  for (const [name, lines] of [...languages].sort((a,b) => b[1] - a[1])) listRow(languageList, element('span',name), lines);
+  if (!files.length) map.append(element('li', 'No files match this role in this directory.', 'detail'));
+}
+root('role').addEventListener('change', () => showDirectory(directory));
+showDirectory('');
+</script>
+</body>
+</html>
