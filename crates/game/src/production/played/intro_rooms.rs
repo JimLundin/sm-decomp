@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use types::intro_rooms::{self, CollisionGrid, IntroActor, IntroRoomContent, RoomStart};
 use types::item_controls::ItemControls;
 use types::playback::{ScenePhase, TimelinePlace};
+use types::room_cell::RoomCell;
 use types::save_files::SelectedWeapon;
 use types::{Buttons, Parity, Pose};
 use world_intro_rooms::RoomCue;
@@ -33,7 +34,6 @@ impl Start {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Room {
-    content: IntroRoom,
     opened: IntroRoomContent,
     world: MovementWorld,
 }
@@ -57,11 +57,7 @@ impl Room {
         let cells = world_blocks::RoomCells::new(width, cells).ok_or(Fault::Layout)?;
         let content_of = room_loading::content([]);
         let world = MovementWorld::new(cells, content_of, Vec::new()).map_err(|_| Fault::Layout)?;
-        Ok(Self {
-            content,
-            opened,
-            world,
-        })
+        Ok(Self { opened, world })
     }
 }
 
@@ -88,13 +84,13 @@ impl Content {
 
     #[must_use]
     pub const fn dimensions(&self, start: Start) -> [u16; 2] {
-        let size = self.room(start).content.size;
+        let size = self.room(start).opened.grid_size;
         [size.columns, size.rows]
     }
 
     #[must_use]
-    pub fn populated(&self, start: Start) -> &[data::level::Block] {
-        &self.room(start).content.cells
+    pub fn populated(&self, start: Start) -> &[RoomCell] {
+        &self.room(start).opened.cells
     }
 }
 

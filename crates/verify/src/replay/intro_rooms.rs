@@ -14,6 +14,7 @@ use data::assets::samus::{
     key::{Dress, SpinSprite, Suit},
     map,
 };
+use data::level::{Block, cell};
 use data::pose::PoseId;
 use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules,
@@ -22,7 +23,7 @@ use game::production::{
 use game::state::owned::OwnedState;
 use import::rom::Rom;
 use interface_hud::{Ammo, SelectableItem, Selection};
-use types::intro_rooms::{BackedCell, CollisionGrid, GridSize};
+use types::intro_rooms::{CollisionGrid, GridSize};
 use types::{Pair, Pose, Position};
 use weapons_projectiles as beam;
 
@@ -295,30 +296,22 @@ fn recorded_grid(wram: &[u8]) -> Result<(GridSize, impl Iterator<Item = (u16, u8
 fn backed_grid(wram: &[u8]) -> Result<CollisionGrid, Outcome> {
     let (size, cells) = recorded_grid(wram)?;
     let cells = cells
-        .map(|(word, mark)| {
-            Some(BackedCell {
-                block: intro::room_block(word)?,
-                mark: intro::cell_mark(mark),
-            })
-        })
+        .map(|(word, mark)| intro::loaded_cell(Block::new(word, mark), mark))
         .collect::<Option<_>>()
         .ok_or_else(|| data_failure(None, "level data mirror"))?;
     Ok(CollisionGrid { size, cells })
 }
 
-fn grid(grid: &CollisionGrid) -> Result<Vec<Observation>, Outcome> {
-    let cells = grid
-        .cells
-        .iter()
-        .map(|cell| {
-            let word = intro::room_word(cell.block)
-                .ok_or_else(|| data_failure(None, "intro room cell word"))?;
-            let mark = intro::mark_bts(cell.mark)
-                .ok_or_else(|| data_failure(None, "intro room cell mark"))?;
-            Ok((word, mark))
-        })
-        .collect::<Result<Vec<_>, Outcome>>()?;
-    Ok(grid_fields(grid.size, cells))
+fn grid(grid: &CollisionGrid) -> Vec<Observation> {
+    grid_fields(
+        grid.size,
+        grid.cells.iter().map(|cell| {
+            (
+                cell::word(cell.kind, cell.look),
+                cell::block(cell).kind.bts(),
+            )
+        }),
+    )
 }
 
 fn grid_fields(size: GridSize, cells: impl IntoIterator<Item = (u16, u8)>) -> Vec<Observation> {
@@ -427,7 +420,7 @@ pub(super) fn actual(production: &Production, missiles: u16) -> Result<Vec<Obser
         .grid
         .as_ref()
         .ok_or_else(|| data_failure(None, "intro room mirror scope"))?;
-    let mut fields = grid(backed)?;
+    let mut fields = grid(backed);
     fields.extend(actor_fields(&state.rooms.actor, missiles)?);
     fields.push(clock(state.finished_frames));
     Ok(fields)
@@ -635,7 +628,7 @@ pub(super) fn populated(
             bytes: content
                 .populated(room)
                 .iter()
-                .flat_map(|cell| cell.word().to_le_bytes())
+                .flat_map(|cell| cell::word(cell.kind, cell.look).to_le_bytes())
                 .collect(),
         });
     }
