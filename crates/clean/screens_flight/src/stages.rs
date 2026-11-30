@@ -2,14 +2,17 @@ use core::num::Wrapping;
 
 use types::brightness::{Blanking, Brightness, Level};
 use types::flight::{
-    DriftingSprite, FadeFrames, FlightSprites, FlightStage, Keystroke, LabelProgress, LabelStep,
-    MusicRequest, Scene, SceneSetup, SceneTurn, SpritePlacement, StarRush, State, TuneDelay,
-    TypedLetter, VortexLook, VortexSprite, place_at,
+    DriftingSprite, FadeFrames, FlightSprites, FlightStage, Keystroke, LabelProgram, MusicRequest,
+    Scene, SceneSetup, SpritePlacement, StarRush, State, TuneDelay, TypedLetter, VortexSprite,
+    place_at,
 };
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
+use types::program::{self, Cursor};
 use types::{Colour, Fixed, Pair, Parts};
 
 use crate::rules::Rules;
+use crate::shows::{FlightShowOwner, PROGRAM_ENTRY};
+use crate::sprites::vortex_turn;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MusicQueue {
@@ -78,7 +81,7 @@ pub fn advance(state: &mut State, scene: &Scene, music: MusicQueue, rules: Rules
             StageEvents::NONE
         }
         FlightStage::RushingIn => {
-            rush_in(state, &scene.turn);
+            rush_in(state, scene);
             StageEvents::NONE
         }
         FlightStage::FadingOut => {
@@ -117,15 +120,16 @@ const fn appear(state: &mut State, music: MusicQueue) {
     }
 }
 
-fn rush_in(state: &mut State, turn: &SceneTurn) {
+fn rush_in(state: &mut State, scene: &Scene) {
     if state.pose.zoom.get() >= TURN_ZOOM {
         state.pose.zoom = state.pose.zoom.shifted(RUSH_ZOOM_STEP);
     } else {
-        turn_away(state, turn);
+        turn_away(state, scene);
     }
 }
 
-fn turn_away(state: &mut State, turn: &SceneTurn) {
+fn turn_away(state: &mut State, scene: &Scene) {
+    let turn = &scene.turn;
     let scroll = state.pose.scroll;
     state.stage = FlightStage::FlyingAway;
     state.pose = PlanePose::at(turn.angle, state.pose.zoom, turn.plane);
@@ -137,7 +141,7 @@ fn turn_away(state: &mut State, turn: &SceneTurn) {
         drifting: turn.sprites.map(|_, placement| placement.map(placed)),
         vortex: turn.vortex.map(|placement| VortexSprite {
             motion: placed(placement),
-            look: VortexLook::First,
+            cursor: vortex_turn(PROGRAM_ENTRY, &scene.vortex),
         }),
     };
 }
@@ -167,48 +171,38 @@ fn faded(flash: Colour) -> Colour {
 
 fn station_comes_into_view(
     state: &mut State,
-    label: &[LabelStep],
+    label: &LabelProgram,
     rules: Rules,
 ) -> Option<TypedLetter> {
     state.pose = PLANE_AT_REST;
-    begin_step(state, label, 0, rules)
+    type_label(state, PROGRAM_ENTRY, label, rules)
 }
 
 fn type_label(
     state: &mut State,
-    progress: LabelProgress,
-    label: &[LabelStep],
+    cursor: Cursor,
+    label: &LabelProgram,
     rules: Rules,
 ) -> Option<TypedLetter> {
-    if progress.hold_left > 1 {
-        state.stage = FlightStage::Label(LabelProgress {
-            hold_left: progress.hold_left.saturating_sub(1),
-            ..progress
-        });
-        return None;
-    }
-    begin_step(state, label, progress.step.saturating_add(1), rules)
-}
-
-fn begin_step(
-    state: &mut State,
-    label: &[LabelStep],
-    step: usize,
-    rules: Rules,
-) -> Option<TypedLetter> {
-    let Some(next) = label.get(step) else {
+    let ran = program::run(cursor, label, &mut FlightShowOwner);
+    if let Some(after) = ran.after {
+        state.stage = FlightStage::Label(after);
+    } else {
         state.stage = FlightStage::FadingOut;
         state.fade_count = rules.rhythm;
-        return None;
-    };
-    state.stage = FlightStage::Label(LabelProgress {
-        step,
-        hold_left: next.hold.get(),
-    });
-    match next.keystroke {
-        Keystroke::Letter(letter) => Some(letter),
-        Keystroke::Pause => None,
     }
+    ran.handed.iter().find_map(|event| match event {
+        program::Event::Show {
+            shows: Keystroke::Letter(letter),
+            ..
+        } => Some(*letter),
+        program::Event::Show {
+            shows: Keystroke::Pause,
+            ..
+        }
+        | program::Event::Signal(_)
+        | program::Event::Spawn(_) => None,
+    })
 }
 
 fn fade_out(state: &mut State, rules: Rules) {

@@ -1,7 +1,6 @@
 #![cfg(test)]
 
 use core::num::Wrapping;
-use std::num::NonZeroU16;
 
 use enum_map::{EnumMap, enum_map};
 use screens_flight::{
@@ -11,12 +10,13 @@ use screens_flight::{
 use serde::Deserialize;
 use types::brightness::{Blanking, Brightness, Level};
 use types::flight::{
-    Drift, Drifter, DriftingSprite, FadeFrames, FlightSprites, FlightStage, Keystroke, LabelPlace,
-    LabelProgress, LabelStep, Look, MusicRequest, PieceOffset, RushSpeed, Scene, SceneSetup,
-    SceneTurn, SpriteLooks, SpritePlacement, SpriteWrap, StarRush, TuneDelay, TypedLetter,
-    VortexLook, VortexSprite,
+    Drift, Drifter, DriftingSprite, FadeFrames, FlightShows, FlightSprites, FlightStage, Keystroke,
+    LabelPlace, Look, MusicRequest, PieceOffset, RushSpeed, Scene, SceneSetup, SceneTurn,
+    SpriteLooks, SpritePlacement, SpriteWrap, StarRush, TuneDelay, TypedLetter, VortexLook,
+    VortexProgram, VortexSprite,
 };
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
+use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
 use types::sprite_budget::{Draw, Pieces, Placing};
 use types::{Colour, Fixed, Pair, fixed};
 
@@ -74,6 +74,7 @@ struct StateRow {
     screen: Blanking,
     count: FadeFrames,
     vortex_look: Option<VortexLook>,
+    vortex_hold: Option<Frames>,
 }
 
 type DrifterRow = (i16, String, i16, String, i32, bool);
@@ -99,7 +100,7 @@ struct SpritesRow {
 #[serde(deny_unknown_fields)]
 struct LabelRow {
     step: usize,
-    hold: u16,
+    hold: Frames,
 }
 
 #[derive(Deserialize)]
@@ -115,7 +116,15 @@ struct SceneRow {
     ready: Option<ReadyRow>,
     turn: Option<TurnRow>,
     label: Option<Vec<StepRow>>,
+    vortex: Option<[VortexRow; 3]>,
     looks: Option<LooksRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+enum VortexRow {
+    Show { picture: VortexLook, hold: Frames },
+    Jump { goto: StepIndex },
 }
 
 #[derive(Deserialize)]
@@ -178,7 +187,7 @@ struct StepRow {
     letter: Option<char>,
     column: Option<u16>,
     row: Option<u16>,
-    hold: NonZeroU16,
+    hold: Frames,
 }
 
 #[derive(Deserialize)]
@@ -336,7 +345,30 @@ fn by_kind<R, T>(
     map
 }
 
-fn sprites(row: &SpritesRow, vortex_look: Option<VortexLook>) -> FlightSprites {
+fn on_show(step: StepIndex, hold: Frames) -> Cursor {
+    Cursor {
+        at: At::On(step),
+        hold,
+        counter: None,
+    }
+}
+
+fn vortex_cursor(row: &StateRow) -> Option<Cursor> {
+    match (row.vortex_look, row.vortex_hold) {
+        (Some(look), hold) => Some(on_show(vortex_show(look), hold.unwrap_or(Frames::ONE))),
+        (None, None) => None,
+        (None, Some(_)) => panic!("a saved vortex hold needs a look"),
+    }
+}
+
+fn vortex_show(look: VortexLook) -> StepIndex {
+    match look {
+        VortexLook::First => StepIndex(0),
+        VortexLook::Second => StepIndex(1),
+    }
+}
+
+fn sprites(row: &SpritesRow, vortex_cursor: Option<Cursor>) -> FlightSprites {
     FlightSprites {
         rushing_stars: row
             .rushing_stars
@@ -357,10 +389,10 @@ fn sprites(row: &SpritesRow, vortex_look: Option<VortexLook>) -> FlightSprites {
             ],
             drifting,
         ),
-        vortex: match (row.vortex.as_ref(), vortex_look) {
-            (Some(vortex), Some(look)) => Some(VortexSprite {
+        vortex: match (row.vortex.as_ref(), vortex_cursor) {
+            (Some(vortex), Some(cursor)) => Some(VortexSprite {
                 motion: drifting(vortex),
-                look,
+                cursor: Some(cursor),
             }),
             (None, None) => None,
             _ => panic!("a vortex_look is given exactly when the vortex is placed"),
@@ -369,10 +401,10 @@ fn sprites(row: &SpritesRow, vortex_look: Option<VortexLook>) -> FlightSprites {
 }
 
 fn stage(row: &StateRow) -> FlightStage {
-    let label = row.label.as_ref().map(|label| LabelProgress {
-        step: label.step,
-        hold_left: label.hold,
-    });
+    let label = row
+        .label
+        .as_ref()
+        .map(|label| on_show(StepIndex(label.step), label.hold));
     match (row.stage.as_str(), label) {
         ("Starting", None) => FlightStage::Starting,
         ("WaitingForMusic", None) => FlightStage::WaitingForMusic,
@@ -393,7 +425,7 @@ fn state(row: &StateRow) -> State {
             zoom: row.zoom,
             scroll: place(&row.plane),
         },
-        sprites: sprites(&row.sprites, row.vortex_look),
+        sprites: sprites(&row.sprites, vortex_cursor(row)),
         flash: Colour::from_channels(row.flash),
         brightness: Brightness {
             level: row.level,
@@ -450,8 +482,8 @@ fn looks(row: Option<&LooksRow>) -> SpriteLooks {
     }
 }
 
-fn label_step(row: &StepRow) -> LabelStep {
-    let keystroke = match (row.letter, row.column, row.row) {
+fn label_step(row: &StepRow) -> Step<FlightShows<Keystroke>> {
+    let shows = match (row.letter, row.column, row.row) {
         (Some(letter), Some(column), Some(row)) => Keystroke::Letter(TypedLetter {
             letter,
             place: LabelPlace { column, row },
@@ -459,10 +491,41 @@ fn label_step(row: &StepRow) -> LabelStep {
         (None, None, None) => Keystroke::Pause,
         _ => panic!("a step's letter comes with its column and row"),
     };
-    LabelStep {
-        keystroke,
+    Step::Show {
+        shows,
         hold: row.hold,
     }
+}
+
+fn vortex_program(rows: Option<&[VortexRow; 3]>) -> VortexProgram {
+    let (first, second) = match rows {
+        None => (Frames::ONE, Frames::ONE),
+        Some(
+            [
+                VortexRow::Show {
+                    picture: VortexLook::First,
+                    hold: first,
+                },
+                VortexRow::Show {
+                    picture: VortexLook::Second,
+                    hold: second,
+                },
+                VortexRow::Jump { goto: StepIndex(0) },
+            ],
+        ) => (*first, *second),
+        Some(_) => panic!("a vortex shows First, then Second, then jumps to First"),
+    };
+    Program(vec![
+        Step::Show {
+            shows: VortexLook::First,
+            hold: first,
+        },
+        Step::Show {
+            shows: VortexLook::Second,
+            hold: second,
+        },
+        Step::Goto(vortex_show(VortexLook::First)),
+    ])
 }
 
 const STAND_IN_SETUP: SceneSetup = SceneSetup {
@@ -494,12 +557,15 @@ fn scene(row: Option<&SceneRow>) -> Scene {
     );
     let label = row
         .and_then(|row| row.label.as_ref())
-        .map_or_else(Vec::new, |steps| steps.iter().map(label_step).collect());
+        .map_or_else(Vec::new, |steps| {
+            steps.iter().map(label_step).chain([Step::End]).collect()
+        });
     Scene {
         origin: Scene::SHIPPED_ORIGIN,
         setup,
         turn,
-        label,
+        label: Program(label),
+        vortex: vortex_program(row.and_then(|row| row.vortex.as_ref())),
         looks: looks(row.and_then(|row| row.looks.as_ref())),
     }
 }
@@ -729,9 +795,9 @@ fn flight_display_selects_picture() {
     scene.setup.zoom = PlaneZoom::held(16);
     scene.turn.angle = PlaneAngle(0x20);
     scene.turn.sprites[Drifter::Station] = Some(placement(&(60, 140, 4096, true)));
-    scene.label.push(LabelStep {
-        keystroke: Keystroke::Pause,
-        hold: NonZeroU16::MIN,
+    scene.label.0.push(Step::Show {
+        shows: Keystroke::Pause,
+        hold: Frames::ONE,
     });
     let mut state = State::begins();
     let origin = whole([56, 24]);
@@ -805,6 +871,34 @@ fn flight_display_selects_picture() {
     );
     assert!(last.done);
     assert_eq!(last.plane, transform(PlanePose::CLEARED));
+}
+
+#[test]
+fn vortex_spends_its_hold_outside_the_view() {
+    let mut scene = scene(None);
+    let first = vortex_show(VortexLook::First);
+    let second = vortex_show(VortexLook::Second);
+    let hold = Frames::new(2).unwrap();
+    scene.vortex.0[first.0] = Step::Show {
+        shows: VortexLook::First,
+        hold,
+    };
+    scene.turn.vortex = Some(placement(&(10, 383, 65536, false)));
+    let mut state = State::begins();
+    state.stage = FlightStage::RushingIn;
+
+    for (show, remaining, x) in [
+        (first, hold, 11),
+        (first, Frames::ONE, 12),
+        (second, Frames::ONE, 13),
+    ] {
+        let picture = step(&mut state, &scene, queue_status(false), Rules::REFERENCE);
+        let vortex = state.sprites.vortex.unwrap();
+        assert_eq!(vortex.cursor, Some(on_show(show, remaining)));
+        assert_eq!(vortex.motion.place.x, part(x, "0000"));
+        assert_eq!(picture.sprites, []);
+        assert_eq!(picture.budget, []);
+    }
 }
 
 #[test]

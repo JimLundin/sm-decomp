@@ -3,6 +3,7 @@
 mod drawing;
 mod frame;
 mod rules;
+mod shows;
 mod sprites;
 mod stages;
 

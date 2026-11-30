@@ -2,8 +2,8 @@ use core::ops::RangeInclusive;
 
 use types::Pair;
 use types::flight::{
-    Drifter, FlightSprite, FlightSprites, Look, PieceOffset, Place, SpriteLooks, VortexLook,
-    WholePlace, whole_pixels,
+    Drifter, FlightSprite, FlightSprites, Look, PieceOffset, Place, Scene, SpriteLooks, VortexLook,
+    VortexProgram, WholePlace, whole_pixels,
 };
 use types::sprite_budget::{Draw, Pieces};
 
@@ -44,16 +44,16 @@ pub struct DrawnSprite {
 }
 
 #[must_use]
-pub fn drawn(sprites: &FlightSprites, looks: &SpriteLooks) -> Vec<DrawnSprite> {
+pub fn drawn(sprites: &FlightSprites, scene: &Scene) -> Vec<DrawnSprite> {
     DRAW_ORDER
         .into_iter()
-        .filter_map(|kind| placed(sprites, kind))
+        .filter_map(|kind| placed(sprites, &scene.vortex, kind))
         .map(|(appearance, place)| (appearance, whole_pixels(place)))
         .filter(|(_, place)| ROWS_DRAWN.contains(&place.y))
         .map(|(appearance, place)| DrawnSprite {
             appearance,
             place,
-            pieces: look(looks, appearance)
+            pieces: look(&scene.looks, appearance)
                 .0
                 .iter()
                 .map(|&offset| land(place, offset))
@@ -62,7 +62,11 @@ pub fn drawn(sprites: &FlightSprites, looks: &SpriteLooks) -> Vec<DrawnSprite> {
         .collect()
 }
 
-fn placed(sprites: &FlightSprites, kind: FlightSprite) -> Option<(Appearance, Place)> {
+fn placed(
+    sprites: &FlightSprites,
+    program: &VortexProgram,
+    kind: FlightSprite,
+) -> Option<(Appearance, Place)> {
     match kind {
         FlightSprite::RushingStars => sprites
             .rushing_stars
@@ -70,9 +74,11 @@ fn placed(sprites: &FlightSprites, kind: FlightSprite) -> Option<(Appearance, Pl
         FlightSprite::Drifting(drifter) => {
             sprites.drifting[drifter].map(|sprite| (Appearance::Drifting(drifter), sprite.place))
         }
-        FlightSprite::Vortex => sprites
-            .vortex
-            .map(|vortex| (Appearance::Vortex(vortex.look), vortex.motion.place)),
+        FlightSprite::Vortex => {
+            let vortex = sprites.vortex?;
+            let &look = program.showing(vortex.cursor?)?;
+            Some((Appearance::Vortex(look), vortex.motion.place))
+        }
     }
 }
 
