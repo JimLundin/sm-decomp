@@ -1,4 +1,4 @@
-pub(crate) mod lock;
+pub mod lock;
 
 use std::path::Path;
 
