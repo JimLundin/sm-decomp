@@ -6,6 +6,7 @@
 //! the flashing enemies' palettes sit at fixed places, and the Ceres doors' two colour sets
 //! beside their species' code. A room state's enemy population places the Ceres doors.
 
+use crate::enemy::{EnemyError, SpeciesKey};
 use data::assets::actors::{
     Actors, BLUE_BRINSTAR_FACE_BLOCK, BeaconColours, CERES_DOOR, CERES_RIDLEY, CeresDoorColours,
     CeresRidleyColours, DoorEnemyTiles, DoorShades, ELEVATOR, EnemyGraphics, EnemyTilePatch,
@@ -16,7 +17,6 @@ use data::assets::art::{Colour, Palette, ROW_COLOURS};
 use data::assets::world::{
     CeresDoorKind, CeresDoorPlacement, CeresVentFacing, CeresVentPlacement, Pair, Side,
 };
-use data::enemy::{EnemyError, SpeciesKey};
 use data::id::SpeciesId;
 use data::rom::{AddressError, Lorom, RomAddress};
 use data::spritemap::Spritemap;
@@ -139,7 +139,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Actors, ActorsError> {
             Ok(Species { id, palette })
         })
         .collect::<Result<_, AddressError>>()?;
-    let doors = data::palette::CeresDoorColours::load(rom)?;
+    let doors = crate::palette::CeresDoorColours::load(rom)?;
     Ok(Actors {
         species,
         common: palette(rom, COMMON)?,
@@ -208,7 +208,7 @@ pub fn ceres_doors(
     at: RomAddress,
 ) -> Result<Vec<CeresDoorPlacement>, CeresActorsError> {
     let door = SpeciesKey(CERES_DOOR_PLACE);
-    data::enemy::population(rom, at)
+    crate::enemy::population(rom, at)
         .map_err(CeresActorsError::Population)?
         .placements
         .iter()
@@ -235,7 +235,7 @@ pub fn ceres_doors(
 /// [`CeresActorsError::Population`] when the population runs outside the image or its bank.
 pub fn ceres_ridley(rom: Lorom<'_>, at: RomAddress) -> Result<bool, CeresActorsError> {
     let ridley = SpeciesKey(CERES_RIDLEY_PLACE);
-    Ok(data::enemy::population(rom, at)
+    Ok(crate::enemy::population(rom, at)
         .map_err(CeresActorsError::Population)?
         .placements
         .iter()
@@ -250,7 +250,7 @@ pub fn ceres_vents(
     rom: Lorom<'_>,
     at: RomAddress,
 ) -> Result<Vec<CeresVentPlacement>, CeresActorsError> {
-    data::enemy::population(rom, at)
+    crate::enemy::population(rom, at)
         .map_err(CeresActorsError::Population)?
         .placements
         .iter()
@@ -352,7 +352,7 @@ pub fn starting_enemy_tiles(
         if key == END_OF_SET {
             return Ok(patches);
         }
-        let species = data::enemy::species(rom, SpeciesKey(key)).map_err(ActorsError::Species)?;
+        let species = crate::enemy::species(rom, SpeciesKey(key)).map_err(ActorsError::Species)?;
         let row = word(rom, place, 2)?;
         let size = usize::from(species.tile_bytes & 0x7fff);
         let offset = if species.tile_bytes & 0x8000 == 0 {
@@ -388,7 +388,7 @@ pub(crate) fn door_enemy_tiles(
         if key == END_OF_SET {
             return Ok(uploads);
         }
-        let species = data::enemy::species(rom, SpeciesKey(key)).map_err(ActorsError::Species)?;
+        let species = crate::enemy::species(rom, SpeciesKey(key)).map_err(ActorsError::Species)?;
         let bytes = rom.read(species.tiles, usize::from(species.tile_bytes & 0x7fff))?;
         let (pairs, rest) = bytes.as_chunks::<2>();
         if !rest.is_empty() {
@@ -502,7 +502,7 @@ fn palette_of(bytes: &[u8; ROW_BYTES]) -> Palette {
 }
 
 /// A door colour set's words as colours.
-fn shades(words: data::palette::DoorShades) -> DoorShades {
+fn shades(words: crate::palette::DoorShades) -> DoorShades {
     words.map(Colour)
 }
 
@@ -525,7 +525,7 @@ mod tests;
 // row; the species' palette is 20h bytes at the header's `+2` pointer in its `+Ch` bank, set
 // at target colours `$7E:C300 + 20h * row`. Bank $82 log, `$82:E139`: the common sprites'
 // palette `$9A:81A0` to target sprite palette 5, the flashing enemies' `$9A:FC00` to sprite
-// palette 0. The Ceres doors' sets are `data::palette`'s. Bank $A6 log, the Ceres door
+// palette 0. The Ceres doors' sets are `crate::palette`'s. Bank $A6 log, the Ceres door
 // overlay's beacon `$A6:F850`: the table `$A6:F871`, 8 rows of 8 colours (the step
 // times 10h bytes), the first 6 of a row written to the
 // palette buffer `$7E:C052` (colours 29h to 2Eh).

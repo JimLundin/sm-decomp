@@ -25,7 +25,7 @@ impl Content {
 
     pub(super) fn from_rom(rom: data::rom::Lorom<'_>) -> Result<Self, Outcome> {
         let p =
-            data::hud::HudPictures::load(rom).map_err(|_| data_failure(None, "HUD pictures"))?;
+            import::hud::HudPictures::load(rom).map_err(|_| data_failure(None, "HUD pictures"))?;
         let maps =
             data::map::AreaMaps::load(rom).map_err(|_| data_failure(None, "HUD area maps"))?;
         let pictures = HudPictures {

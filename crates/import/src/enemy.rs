@@ -6,8 +6,8 @@
 //! header; that pointer is the species' stable key, and [`SpeciesMap`] gives each
 //! loaded species its dense [`SpeciesId`].
 
-use crate::id::SpeciesId;
-use crate::rom::{AddressError, Lorom, RomAddress};
+use data::id::SpeciesId;
+use data::rom::{AddressError, Lorom, RomAddress};
 
 /// Species headers.
 const SPECIES_BANK: u8 = 0xa0;

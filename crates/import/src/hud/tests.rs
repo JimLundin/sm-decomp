@@ -1,4 +1,4 @@
-use types::{Flip, Look, Picture};
+use data::assets::start::{Flip, Look, Picture};
 
 use super::*;
 
