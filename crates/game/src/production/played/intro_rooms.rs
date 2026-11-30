@@ -46,11 +46,11 @@ impl Room {
             .map_err(|fault| Fault::Samus(super::Fault::Load(fault)))?;
         let cells = content
             .cells
-            .iter()
+            .into_iter()
             .map(|block| {
                 let slope = room_loading::resolved_slope(block.kind, &slopes)
                     .map_err(|fault| Fault::Samus(super::Fault::Load(fault)))?;
-                data::level::cell::room_cell(*block, slope.map(types::room_cell::Mark::Slope))
+                data::level::cell::room_cell(block, slope.map(types::room_cell::Mark::Slope))
                     .ok_or(Fault::Layout)
             })
             .collect::<Result<Vec<_>, _>>()?;

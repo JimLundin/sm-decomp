@@ -54,7 +54,7 @@ fn sealed(grid: &Grid) -> Grid {
         panic!("the escape version seals the door");
     };
     let mut after = Grid(grid.0.clone());
-    for change in cells {
+    for change in *cells {
         after.0.insert([change.at.x, change.at.y], change.cell);
     }
     after

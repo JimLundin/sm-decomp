@@ -7,6 +7,7 @@ use game::{
     state::video::{BgMode, Mode7, Mode7Select},
 };
 use oracle_record::FrameRecord;
+use std::collections::BTreeMap;
 use types::Pair;
 use types::ceres_shaft::ShaftView;
 use types::room_cell::{Mark, ShapeNumber};
@@ -91,7 +92,7 @@ pub(super) fn observed(record: &FrameRecord) -> Result<State, Outcome> {
     };
     let [scale_x, shear_x, shear_y, scale_y, centre_x, centre_y] = record.ppu.m7;
     Ok(State {
-        packed_slopes: Default::default(),
+        packed_slopes: BTreeMap::new(),
         placement,
         displayed: Mode7 {
             select: Mode7Select(record.ppu.m7sel),

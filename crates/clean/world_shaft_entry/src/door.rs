@@ -32,7 +32,7 @@ pub struct CellChange {
 pub enum RoomSetup {
     Unchanged,
     Sealed {
-        cells: [CellChange; 4],
+        cells: Box<[CellChange; 4]>,
         placement: DoorPlacement,
         haze: PlaceHaze,
     },
@@ -50,7 +50,7 @@ pub fn start_room_setup(
         ShaftVersion::Escape => {
             let pending = DoorPlacement::Pending(door_top);
             RoomSetup::Sealed {
-                cells: closed_cells(door_top, grid),
+                cells: Box::new(closed_cells(door_top, grid)),
                 placement: match first_block_turn {
                     FirstBlockScriptTurn::Later => pending,
                     FirstBlockScriptTurn::SameTurn => block_script_turn(pending),
