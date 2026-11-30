@@ -2863,6 +2863,7 @@ collision body and speed content come from the existing pose and room inputs.
   - `TheRoomRefuses` (module, `Question`, `Refused`)
 - [src/samus.rs](../../crates/clean/samus_movement/src/samus.rs)
   - `AcceptedFloorResponse` (`Outcome::floor_response`)
+  - `RingPush` (`Samus::apply_ring_push`)
   - `TouchdownRequests` (`Outcome::touchdown_graphics`, `Outcome::touchdown_requests`)
   - `TransitionFiringAim` (`Outcome::pending_aim`)
   - `TravelledDistances` (`Outcome::travelled`)

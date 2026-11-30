@@ -314,6 +314,7 @@ No source crash is reproduced.
 ## Source references
 
 - [src/lib.rs](../../crates/clean/samus_health/src/lib.rs)
+  - `RingProtection` (`State::apply_ring_protection`)
   - `EnergyRefilled` (`State`, `State::refilled`)
   - `LowEnergyWarning` (`PlayedFrame::warning_sound`, `REFERENCE_THRESHOLD_COUNT`,
     `REFERENCE_WARNING_THRESHOLD`, `Rules`, `Rules::REFERENCE`, `State`, `Warning`,
