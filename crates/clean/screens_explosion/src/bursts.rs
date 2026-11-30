@@ -2,19 +2,23 @@ use core::num;
 
 use enum_map::EnumMap;
 use types::explosion::{
-    Burst, BurstGroup, BurstId, BurstTrack, ExplosionState, PictureAge, SampleAge, SampleLook,
+    Burst, BurstFamily, BurstGroup, BurstId, BurstShow, BurstTrack, ExplosionState, PictureAge,
     SpriteDrawing,
 };
 use types::plane::fixed_at;
-use types::{Fixed, Pair};
+use types::{Fixed, Pair, program};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Placement {
     offset: Pair<Fixed>,
-    first_picture_delay: u8,
+    first_picture_delay: program::Frames,
 }
 
-const fn placed(x: i16, y: i16, first_picture_delay: u8) -> Placement {
+const fn placed(x: i16, y: i16, delay: u16) -> Placement {
+    let first_picture_delay = match program::Frames::new(delay) {
+        Some(frames) => frames,
+        None => program::Frames::ONE,
+    };
     Placement {
         offset: Pair {
             x: fixed_at(x),
@@ -24,7 +28,8 @@ const fn placed(x: i16, y: i16, first_picture_delay: u8) -> Placement {
     }
 }
 
-const AT_ONCE: u8 = 1;
+const AT_ONCE: u16 = 1;
+const PROGRAM_START: program::StepIndex = program::StepIndex(0);
 
 const FIRST_GROUP: [Placement; 5] = [
     placed(16, -16, 1),
@@ -140,7 +145,11 @@ fn launch(
     if let Some(occurrence) = occurrence {
         bursts.push(Burst {
             id: BurstId { group, occurrence },
-            age: SampleAge(i16::from(placement.first_picture_delay).wrapping_neg()),
+            cursor: program::Cursor {
+                at: program::At::Before(PROGRAM_START),
+                hold: placement.first_picture_delay,
+                counter: None,
+            },
             position: Pair {
                 x: anchor.x + placement.offset.x,
                 y: anchor.y + placement.offset.y,
@@ -163,61 +172,34 @@ pub fn launch_scheduled(state: &mut ExplosionState, pivot: Pair<i16>) {
 }
 
 pub fn update(bursts: &mut Vec<Burst>, tracks: &EnumMap<BurstGroup, BurstTrack>) {
-    for burst in bursts.iter_mut() {
+    bursts.retain_mut(|burst| {
         burst.position.x += BURST_DRIFT.x;
         burst.position.y += BURST_DRIFT.y;
-        burst.age = SampleAge(burst.age.0.saturating_add(1));
-    }
-    bursts.retain(|burst| !finished(&tracks[burst.id.group], burst.age));
+        let program = &tracks[burst.id.group].program;
+        let Some(cursor) = program::run(burst.cursor, program, &mut BurstPlayback).after else {
+            return false;
+        };
+        burst.cursor = cursor;
+        true
+    });
     bursts.sort_by_key(|burst| burst.id);
 }
 
-fn pass_frames(track: &BurstTrack) -> u32 {
-    track
-        .samples
-        .iter()
-        .map(|sample| u32::from(sample.frames.get()))
-        .sum()
-}
+struct BurstPlayback;
 
-fn finished(track: &BurstTrack, age: SampleAge) -> bool {
-    let track_frames = pass_frames(track).saturating_mul(u32::from(track.passes.get()));
-    u32::try_from(age.0).is_ok_and(|played| played >= track_frames)
-}
+impl program::Owner<BurstFamily> for BurstPlayback {
+    fn frames(&self, hold: &program::Frames) -> program::Frames {
+        *hold
+    }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BurstFrame {
-    Hidden,
-    Showing(usize),
-}
-
-#[must_use]
-pub fn burst_frame(track: &BurstTrack, age: SampleAge) -> BurstFrame {
-    let Some(in_pass) = u32::try_from(age.0)
-        .ok()
-        .and_then(|played| played.checked_rem(pass_frames(track)))
-    else {
-        return BurstFrame::Hidden;
-    };
-    let sample_ends = track.samples.iter().scan(0_u32, |end, sample| {
-        *end = end.saturating_add(u32::from(sample.frames.get()));
-        Some(*end)
-    });
-    let Some(index) = sample_ends.into_iter().position(|end| in_pass < end) else {
-        return BurstFrame::Hidden;
-    };
-    match track.samples.get(index).map(|sample| &sample.look) {
-        Some(SampleLook::Drawing(_)) => BurstFrame::Showing(index),
-        Some(SampleLook::Blank) | None => BurstFrame::Hidden,
+    fn carry_out(&mut self, _own: &program::NoRow) -> program::Flow {
+        program::Flow::End
     }
 }
 
-pub fn shown_drawing(track: &BurstTrack, age: SampleAge) -> Option<&SpriteDrawing> {
-    let BurstFrame::Showing(index) = burst_frame(track, age) else {
-        return None;
-    };
-    match &track.samples.get(index)?.look {
-        SampleLook::Drawing(drawing) => Some(drawing),
-        SampleLook::Blank => None,
+pub fn shown_drawing(track: &BurstTrack, cursor: program::Cursor) -> Option<&SpriteDrawing> {
+    match track.program.showing(cursor)? {
+        BurstShow::Drawing(drawing) => Some(drawing),
+        BurstShow::Blank => None,
     }
 }

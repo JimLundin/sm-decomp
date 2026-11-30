@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::colour_effects::ColourEffectRef;
 use crate::plane::PlanePose;
+use crate::program;
 use crate::{Fixed, Pair, ZERO};
 
 const BRIGHTEST: u8 = 15;
@@ -191,12 +192,9 @@ pub struct BurstId {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SampleAge(pub i16);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Burst {
     pub id: BurstId,
-    pub age: SampleAge,
+    pub cursor: program::Cursor,
     pub position: Pair<Fixed>,
 }
 
@@ -313,21 +311,25 @@ pub struct SkyContent {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum SampleLook {
+pub enum BurstShow {
     Blank,
     Drawing(SpriteDrawing),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TrackSample {
-    pub frames: num::NonZeroU8,
-    pub look: SampleLook,
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BurstFamily;
+
+impl program::Family for BurstFamily {
+    type Shows = BurstShow;
+    type Hold = program::Frames;
+    type Signal = program::NoRow;
+    type Spawn = program::NoRow;
+    type Own = program::NoRow;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BurstTrack {
-    pub samples: Vec<TrackSample>,
-    pub passes: num::NonZeroU8,
+    pub program: program::Program<BurstFamily>,
     pub palette: PictureColours,
 }
 
