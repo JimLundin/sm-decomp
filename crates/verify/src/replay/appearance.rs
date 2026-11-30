@@ -21,28 +21,28 @@ pub struct Content {
 
 impl Content {
     pub fn load(path: &std::path::Path) -> Result<Self, Outcome> {
-        let bytes = std::fs::read(path).map_err(|_| data_failure(None, "player ROM file"))?;
-        let rom = Rom::new(bytes).map_err(|_| data_failure(None, "player ROM pin"))?;
+        let rom = super::cartridge::open(path)?;
         Self::from_rom(&rom)
     }
 
     pub(super) fn from_rom(rom: &Rom) -> Result<Self, Outcome> {
-        let poses = import::samus::rom_tables::poses(rom.lorom())
-            .map_err(|_| data_failure(None, "pose content"))?;
-        let clips = Clips::import(rom.lorom(), &poses)
-            .map_err(|_| data_failure(None, "semantic animation content"))?;
+        let (assets, places) = super::cartridge::with_places(rom)?;
+        let palettes = &assets.rooms.samus;
+        let poses = places.samus_poses.clone();
+        let clips = places.samus_clips.clone();
         Ok(Self {
-            appearance: production_content(rom, &clips)?,
+            appearance: production_content(palettes, &clips)?,
             clips,
             poses,
         })
     }
 }
 
-pub(super) fn production_content(rom: &Rom, clips: &Clips) -> Result<AppearanceContent, Outcome> {
-    let palettes = import::samus::palettes::import(rom.lorom())
-        .map_err(|_| data_failure(None, "her palettes content"))?;
-    let pulse = game::production::pulse_colours(&palettes);
+pub(super) fn production_content(
+    palettes: &data::assets::samus::palettes::SamusPalettes,
+    clips: &Clips,
+) -> Result<AppearanceContent, Outcome> {
+    let pulse = game::production::pulse_colours(palettes);
     let figures = clips
         .poses()
         .iter()

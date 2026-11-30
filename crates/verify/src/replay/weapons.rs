@@ -61,15 +61,13 @@ impl Content {
     }
 
     pub fn load(path: &std::path::Path) -> Result<Self, Outcome> {
-        let image = std::fs::read(path).map_err(|_| data_failure(None, "player ROM file"))?;
-        let rom = import::rom::Rom::new(image).map_err(|_| data_failure(None, "player ROM pin"))?;
-        let imported = import::projectile::import(rom.lorom())
-            .map_err(|_| data_failure(None, "projectile import"))?;
-        let weapons = PowerContent::new(imported.content)
+        let rom = super::cartridge::open(path)?;
+        let (assets, places) = super::cartridge::with_places(&rom)?;
+        let weapons = PowerContent::new(assets.projectiles.clone())
             .map_err(|_| data_failure(None, "projectile content relation"))?;
         Ok(Self {
             weapons,
-            places: imported.places,
+            places: places.projectile.clone(),
         })
     }
 }

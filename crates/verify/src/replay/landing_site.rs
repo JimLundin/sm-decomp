@@ -21,7 +21,6 @@ use game::state::video::{
     BBusRegister, ColourWrite, DmaChannel, DmaControl, NmiBatch, Oam, OamEntry, Registers, Video,
     VideoMemory, VramWord,
 };
-use import::rom::Rom;
 use oracle_record::{Cut, FrameRecord};
 use types::sprite_budget::SlotsUsed;
 use types::{RandomNumber, RandomSequence};
@@ -74,12 +73,7 @@ const COLOUR_QUEUE: [usize; 3] = [0x74, 0x75, 0x76];
 const MIRRORS: [usize; 10] = [0x51, 0x52, 0x55, 0x57, 0x58, 0x59, 0x5a, 0x5c, 0x5d, 0x5e];
 
 pub(super) fn graphics(sources: &Sources) -> Result<Graphics, Outcome> {
-    let rom = std::fs::read(&sources.rom)
-        .ok()
-        .and_then(|bytes| Rom::new(bytes).ok())
-        .ok_or_else(|| data_failure(None, "landing player ROM"))?;
-    import::landing_site::import(rom.lorom())
-        .map_err(|_| data_failure(None, "landing graphics import"))
+    Ok(super::cartridge::load(&sources.rom)?.scenes.landing.clone())
 }
 
 pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {

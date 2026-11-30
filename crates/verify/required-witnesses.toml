@@ -35,6 +35,7 @@ content = [
     "replay::ridley_warning_art::imported_warning_art_matches_native_transfers",
     "replay::ridley_warning_native::warning_native_admits_both_room_origins",
     "replay::ridley_warning_native::warning_clock_holds_across_the_first_passage_steps",
+    "tests::content::the_pinned_cartridge_supplies_the_required_content",
     "tests::content::every_selectable_pose_has_a_unique_valid_clip",
     "tests::content::all_room_versions_decode",
     "tests::content::all_placed_items_count_a_hundred_percent",

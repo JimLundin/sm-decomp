@@ -8,7 +8,7 @@ use types::save_files::EncodedRun;
 #[ignore = "requires the private player ROM"]
 fn cartridge_projection_imports_nonzero_selected_cells() {
     let path = std::env::var_os("SM_ROM").unwrap();
-    let rom = Rom::new(std::fs::read(path).unwrap()).unwrap();
+    let rom = import::rom::Rom::new(std::fs::read(path).unwrap()).unwrap();
     let rom = rom.lorom();
     let format = import::save_files::load(rom).map(Format).unwrap();
     let [count] = *rom

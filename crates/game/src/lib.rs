@@ -1,6 +1,7 @@
 #![deny(clippy::float_arithmetic)]
 
 pub mod commit;
+mod content;
 pub mod enemy_interactions_bridge;
 pub mod exact;
 pub mod intent;

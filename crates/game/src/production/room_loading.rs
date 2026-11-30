@@ -8,8 +8,6 @@ use boss_ceres_ridley::{
 };
 use data::assets::actors::{self, Actors, SpriteRow};
 use data::assets::art::{Colour, ROW_COLOURS};
-use data::assets::samus::palettes::SamusPalettes;
-use data::assets::tilesets::Tilesets;
 use data::assets::world::{self, CeresDoorKind, CeresVentFacing, Door, ItemLighting, World};
 use data::id::DoorwayId;
 use data::level::slope::{Shape, Slopes};
@@ -20,15 +18,7 @@ use run_progress::{EnteredRoom, Progress, RoomStates, Version};
 use types::{BossKind, Item, Pair, Px, RandomSequence, Side};
 use world_doors::{COLOURS, DoorCell, Leads, Palette, RoomCall};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Rooms {
-    pub world: World,
-    pub tilesets: Tilesets,
-    pub actors: Actors,
-    pub samus: SamusPalettes,
-    pub slopes: Slopes,
-    pub reactions: data::blocks::Reactions,
-}
+pub use data::assets::Rooms;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Run<'a> {

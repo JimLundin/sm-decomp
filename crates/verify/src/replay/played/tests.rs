@@ -126,7 +126,7 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
-    let mut run = Run::admit(&coast, &content, &sources.rom).unwrap();
+    let mut run = Run::admit(&coast, &content).unwrap();
     let controller = super::seed_controller(&coast).unwrap();
     assert_eq!(
         run.through(&mut rows, coast, controller, 1157..=1157)
@@ -170,7 +170,7 @@ fn warning_defeat_is_carried_by_production() {
     for row in ["chain-any-0006-E0B5", "samus-ceres-push"] {
         let mut rows = super::open_rows(&sources, &lock, row).unwrap();
         let origin = rows.record(1270).unwrap();
-        let mut run = Run::admit(&origin, &content, &sources.rom).unwrap();
+        let mut run = Run::admit(&origin, &content).unwrap();
         let controller = super::seed_controller(&origin).unwrap();
         assert_eq!(
             run.through(&mut rows, origin, controller, 1271..=1585)

@@ -10,7 +10,6 @@ use front_end::{Cartridge, CartridgeFrame, Content, FrameInput, Rules};
 use game::exact::save_files::{Format, profile_bytes};
 use game::production::played::front_end;
 use game::state::video::{DMA_CHANNELS, DmaChannel, Registers, Video};
-use import::rom::Rom;
 use oracle_record::{ApuAccess, ApuAccessKind, FrameRecord};
 use screens_boot::{DriverUpload, PowerOnStage, PowerOnState};
 use std::path::Path;
@@ -230,16 +229,13 @@ impl Run {
         rows: &Rows<'_>,
         row: &str,
     ) -> Result<Self, Outcome> {
-        let scenes = Scenes::import(rom, Part::Opening)?;
         let battery = BatteryImage::new(power_on.sram.to_vec())
             .ok_or_else(|| data_failure(Some(0), "power-on platform battery"))?;
         let path = rom;
-        let rom =
-            Rom::new(std::fs::read(rom).map_err(|_| data_failure(None, "save format source"))?)
-                .map_err(|_| data_failure(None, "checked save format source"))?;
-        let format = import::save_files::load(rom.lorom())
-            .map(Format)
-            .map_err(|_| data_failure(None, "save format assets"))?;
+        let rom = crate::replay::cartridge::open(path)?;
+        let assets = crate::replay::cartridge::from_rom(&rom)?;
+        let scenes = Scenes::from_rom(&rom, Part::Opening)?;
+        let format = Format(assets.save.clone());
         let cartridge = Cartridge::power_on(&format, &battery);
         Ok(Self {
             state: front_end::State::AT_POWER_ON,
@@ -254,23 +250,22 @@ impl Run {
                         movement: samus_movement::Rules::default(),
                         appearance: samus_appearance::Rules::VANILLA,
                     },
-                    encounter: import::flashback::load(rom.lorom())
-                        .map_err(|_| data_failure(None, "intro encounter art"))?,
+                    encounter: assets.scenes.flashback.clone(),
                     discovery: Some(
                         game::production::played::discovery::Discovery::new(
-                            import::discovery::load(rom.lorom())
-                                .map_err(|_| data_failure(None, "intro discovery art"))?,
+                            assets.scenes.discovery.clone(),
                         )
                         .map_err(|_| data_failure(None, "intro discovery scene"))?,
                     ),
                     missiles: game::production::played::intro_missiles::Content::new(
-                        import::projectile::import_intro_missile(rom.lorom())
-                            .map_err(|_| data_failure(None, "intro missile assets"))?,
-                        crate::replay::weapons::Content::load(path)?.weapons,
+                        assets.intro_missile.clone(),
+                        game::weapons_projectiles_bridge::PowerContent::new(
+                            assets.projectiles.clone(),
+                        )
+                        .map_err(|_| data_failure(None, "ordinary weapon content"))?,
                     )
                     .map_err(|_| data_failure(None, "intro missile content"))?,
-                    pad: import::playback::import(rom.lorom())
-                        .map_err(|_| data_failure(None, "intro recorded controls"))?,
+                    pad: assets.scenes.demo.clone(),
                 }),
             },
             scenes,

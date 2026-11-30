@@ -16,16 +16,11 @@ pub struct Content {
 }
 impl Content {
     pub fn load(path: &Path) -> Result<Self, Outcome> {
-        let bytes = std::fs::read(path).map_err(|_| data_failure(None, "HUD ROM"))?;
-        let pinned =
-            import::rom::Rom::new(bytes).map_err(|_| data_failure(None, "HUD player ROM pin"))?;
-        Self::from_rom(pinned.lorom())
+        Self::from_screens(&super::cartridge::load(path)?.screens)
     }
 
-    pub(super) fn from_rom(rom: import::rom::Lorom<'_>) -> Result<Self, Outcome> {
-        let p =
-            import::hud::HudPictures::load(rom).map_err(|_| data_failure(None, "HUD pictures"))?;
-        let maps = import::map::load(rom).map_err(|_| data_failure(None, "HUD area maps"))?;
+    pub(super) fn from_screens(screens: &data::assets::Screens) -> Result<Self, Outcome> {
+        let p = screens.hud;
         let pictures = HudPictures {
             blank: p.blank,
             digits: p.digits,
@@ -43,7 +38,7 @@ impl Content {
             diagonal: p.diagonal,
         };
         let mut converted = Vec::new();
-        for map in maps.0 {
+        for map in &screens.maps.0 {
             let mut pictures = MapPictures::default();
             for y in 0_usize..32 {
                 for x in 0_usize..66 {

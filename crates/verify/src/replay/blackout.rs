@@ -12,6 +12,7 @@ use game::production::{
     self, AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules,
     ProductionSeed, blackout,
 };
+#[cfg(test)]
 use import::rom::Rom;
 pub(super) use observe::actual;
 use oracle_record::{Cut, NmiKind};
@@ -74,14 +75,10 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         return Err(data_failure(None, "blackout seed"));
     };
     let cache = super::row_cache(sources, &case.row, case.end.cut_inclusive)?;
-    let rom =
-        Rom::new(std::fs::read(&sources.rom).map_err(|_| data_failure(None, "blackout ROM file"))?)
-            .map_err(|_| data_failure(None, "blackout ROM pin"))?;
-    let format = import::save_files::load(rom.lorom())
-        .map(game::exact::save_files::Format)
-        .map_err(|_| data_failure(None, "cartridge format"))?;
-    let figures =
-        import::countdown::import(rom.lorom()).map_err(|_| data_failure(None, "timer art"))?;
+    let rom = super::cartridge::open(&sources.rom)?;
+    let assets = super::cartridge::from_rom(&rom)?;
+    let format = game::exact::save_files::Format(assets.save.clone());
+    let figures = assets.looks.clock.clone();
     let mut previous = record(&cache, frame)?;
     let body = standing_body(case);
     let origin = origin(case, &previous)?;
@@ -94,7 +91,15 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         None
     };
     let art = body
-        .then(|| standing::admit_art(&previous, &mut state, rom.lorom(), late))
+        .then(|| {
+            standing::admit_art(
+                &previous,
+                &mut state,
+                rom.lorom(),
+                assets.samus.standing.clone(),
+                late,
+            )
+        })
         .transpose()?;
     let content = ProductionContent::Blackout(Box::new(blackout::Content {
         figures,

@@ -15,7 +15,6 @@ use game::{
     state::owned::OwnedState,
     weapons_projectiles_bridge::PowerContent,
 };
-use import::rom::Rom;
 use oracle_record::FrameRecord;
 use weapons_projectiles as w1;
 
@@ -27,15 +26,11 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         return Err(data_failure(None, "missile cache origin"));
     };
     let cache = super::row_cache(sources, &case.row, case.end.cut_inclusive)?;
-    let bad_rom = || data_failure(None, "missile player ROM");
-    let image =
-        Rom::new(std::fs::read(&sources.rom).map_err(|_| bad_rom())?).map_err(|_| bad_rom())?;
+    let image = super::cartridge::open(&sources.rom)?;
     let rom = image.lorom();
-    let art = import::projectile::import_intro_missile(rom)
-        .map_err(|_| data_failure(None, "missile clip import"))?;
-    let beam = import::projectile::import(rom)
-        .map_err(|_| data_failure(None, "ordinary weapon import"))?;
-    let power = PowerContent::new(beam.content)
+    let assets = super::cartridge::from_rom(&image)?;
+    let art = assets.intro_missile.clone();
+    let power = PowerContent::new(assets.projectiles.clone())
         .map_err(|_| data_failure(None, "ordinary weapon content"))?;
     let content =
         Content::new(art, power).map_err(|_| data_failure(None, "cinematic weapon content"))?;

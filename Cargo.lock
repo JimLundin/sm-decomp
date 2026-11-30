@@ -79,6 +79,7 @@ name = "data"
 version = "0.1.0"
 dependencies = [
  "canonical",
+ "samus_appearance",
  "serde",
  "types",
 ]

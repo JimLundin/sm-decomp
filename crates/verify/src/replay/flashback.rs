@@ -10,6 +10,7 @@ use game::{
     },
     state::owned::OwnedState,
 };
+#[cfg(test)]
 use import::rom::Rom;
 use oracle_record::FrameRecord;
 use types::{Colour, PALETTE_SLOTS, Palette, ROW_COLOURS};
@@ -26,12 +27,9 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let cuts = first..=case.end.cut_inclusive;
     let lock = super::read_lock(sources)?;
     let (rows, press) = handoff.before(case, first, sources, &lock)?;
-    let bad_rom = || data_failure(None, "flashback player ROM");
-    let image =
-        Rom::new(std::fs::read(&sources.rom).map_err(|_| bad_rom())?).map_err(|_| bad_rom())?;
+    let image = super::cartridge::open(&sources.rom)?;
     let rom = image.lorom();
-    let art = import::flashback::load(rom)
-        .map_err(|_| data_failure(None, "flashback clip and palette import"))?;
+    let art = super::cartridge::from_rom(&image)?.scenes.flashback.clone();
     let mut stimuli = Inputs::new(&press, first)?;
     let native = expected::Expectations::new(rom)?;
     let mut expected = Vec::new();

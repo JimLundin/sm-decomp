@@ -201,7 +201,7 @@ fn origin(
     sources: &Sources,
 ) -> Result<(Through, Scene), Outcome> {
     let image = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
-    let rooms = seed::rooms(&image)?;
+    let rooms = &crate::replay::cartridge::from_rom(&image)?.rooms;
     let content = super::connected::Content {
         movement: movement::Content::load(&sources.rom)?,
         appearance: super::appearance::Content::load(&sources.rom)?,

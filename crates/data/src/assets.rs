@@ -1,11 +1,13 @@
 pub mod actors;
 pub mod art;
 pub mod audio;
+mod content;
 pub mod countdown;
 pub mod discovery;
 pub mod fingerprint;
 pub mod flashback;
 pub mod flight;
+pub mod hud;
 pub mod intro;
 pub mod landing_site;
 pub mod playback;
@@ -25,3 +27,5 @@ pub mod world;
 
 pub mod explosion;
 pub mod zebes;
+
+pub use content::{Ceres, Content, Looks, Rooms, Scenes, Screens};

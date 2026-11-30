@@ -90,18 +90,13 @@ pub(in crate::replay) fn admit_art(
     record: &FrameRecord,
     state: &mut game::production::blackout::State,
     rom: Lorom<'_>,
+    art: Art,
     pending_publication: bool,
 ) -> Result<Art, Outcome> {
     if pending_publication {
         state.video.batch.standing_strips = pending(record, rom)?;
     }
-    load_art(rom).map_err(|()| data_failure(Some(record.index), "standing body art"))
-}
-
-pub(in crate::replay) fn load_art(rom: Lorom<'_>) -> Result<Art, ()> {
-    import::samus::art(rom)
-        .map(|art| art.standing)
-        .map_err(|_| ())
+    Ok(art)
 }
 
 fn pending(record: &FrameRecord, rom: Lorom<'_>) -> Result<StandingStrips, Outcome> {

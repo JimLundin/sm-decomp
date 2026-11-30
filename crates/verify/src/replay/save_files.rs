@@ -9,7 +9,6 @@ use game::production::save_files::{self, Input};
 use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules, ProductionSeed,
 };
-use import::rom::Rom;
 use save_files_model::{ChoiceStage, SaveCut, WriteStage};
 use types::save_files::{
     BatteryImage, ExploredCells, MAP_BYTES, PlayerProfile, Progress, RememberedMaps, blank_maps,
@@ -219,12 +218,7 @@ impl Expected {
 }
 
 pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
-    let raw =
-        std::fs::read(&sources.rom).map_err(|_| data_failure(None, "save format ROM asset"))?;
-    let rom = Rom::new(raw).map_err(|_| data_failure(None, "checked save format ROM"))?;
-    let format = import::save_files::load(rom.lorom())
-        .map(Format)
-        .map_err(|_| data_failure(None, "save format assets"))?;
+    let format = Format(super::cartridge::load(&sources.rom)?.save.clone());
 
     let schedule = case
         .save_steps

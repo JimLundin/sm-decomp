@@ -17,7 +17,7 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
         .map(game::exact::save_files::Format)
         .unwrap();
     let samus = played::samus::seed(&prior.wram, &appearance::Content::load(&sources.rom)?)?;
-    let (state, content) = first_owners(&prior, rom, format, samus.movement.position)?;
+    let (state, content) = first_owners(&prior, &image, format, samus.movement.position)?;
     let mut production = Production::admit(
         ProductionSeed::Blackout(Box::new(state)),
         ProductionContent::Blackout(Box::new(content)),
@@ -67,17 +67,20 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
 
 fn first_owners(
     prior: &oracle_record::FrameRecord,
-    rom: import::rom::Lorom<'_>,
+    image: &Rom,
     format: game::exact::save_files::Format,
     position: types::Position,
 ) -> Result<(blackout::State, blackout::Content), Outcome> {
+    let assets = crate::replay::cartridge::from_rom(image)?;
+    let rom = image.lorom();
     let mut state = seed::read(prior, rom, &format, false)?;
-    let hud = carried_hud(prior, rom, &mut state)?;
-    let standing = standing::admit_art(prior, &mut state, rom, false)?;
+    let hud = carried_hud(prior, &assets.screens, &mut state)?;
+    let standing =
+        standing::admit_art(prior, &mut state, rom, assets.samus.standing.clone(), false)?;
     Ok((
         state,
         blackout::Content {
-            figures: import::countdown::import(rom).unwrap(),
+            figures: assets.looks.clock.clone(),
             graphics: data::dma::Graphics::default(),
             format,
             standing: Some(standing),
@@ -95,11 +98,11 @@ fn first_owners(
 
 fn carried_hud(
     prior: &oracle_record::FrameRecord,
-    rom: import::rom::Lorom<'_>,
+    screens: &data::assets::Screens,
     state: &mut blackout::State,
 ) -> Result<blackout::HudContent, Outcome> {
     let wram = &prior.wram;
-    let assets = crate::replay::hud::Content::from_rom(rom)?;
+    let assets = crate::replay::hud::Content::from_screens(screens)?;
     let map = assets.map(wram)?.clone();
     let map_room = crate::replay::hud::room_from_words(
         [word(wram, 0x07a1)?, word(wram, 0x07a3)?],

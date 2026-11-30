@@ -13,7 +13,7 @@ use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules, ProductionSeed,
 };
 use game::state::owned::OwnedState;
-use import::rom::{Lorom, Rom, RomAddress};
+use import::rom::{Lorom, RomAddress};
 use types::playback::{PadSample, TimelinePlace};
 
 const SAMUS_POSE_UPDATE: u32 = 0x91_eb88;
@@ -33,13 +33,9 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         return Err(data_failure(None, "intro playback sources"));
     };
     let lock = super::read_lock(sources)?;
-    let image = std::fs::read(&sources.rom).map_err(|_| data_failure(None, "player ROM file"))?;
-    let rom = Rom::new(image).map_err(|_| data_failure(None, "player ROM pin"))?;
-    let content = ProductionContent::Playback(
-        import::playback::import(rom.lorom())
-            .map_err(|_| data_failure(None, "recorded pad timeline import"))?
-            .into(),
-    );
+    let rom = super::cartridge::open(&sources.rom)?;
+    let assets = super::cartridge::from_rom(&rom)?;
+    let content = ProductionContent::Playback(assets.scenes.demo.clone().into());
     let rules = ProductionRules::Playback;
     let (mut rows, prior) = intro_sources::origin(case, sources, &lock)?;
     let window = case.cache_window()?;

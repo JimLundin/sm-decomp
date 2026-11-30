@@ -3,7 +3,6 @@ use crate::source::{self, WramWord};
 use core::num::Wrapping;
 use data::assets::samus::map;
 
-use data::level::slope::Slopes;
 use data::pose::PoseId;
 use game::production::world::MovementWorld;
 use game::production::{MovementContent, PoseContent};
@@ -35,19 +34,16 @@ pub struct Content {
     pub movement: MovementContent,
     pub clips: import::samus::clips::Clips,
     appearance: game::production::AppearanceContent,
-    slopes: Slopes,
-    reactions: data::blocks::Reactions,
+    pub(super) assets: &'static data::assets::Content,
     pub(super) rom: Rom,
 }
 
 impl Content {
     pub fn load(path: &std::path::Path) -> Result<Self, Outcome> {
-        let image = std::fs::read(path).map_err(|_| data_failure(None, "player ROM file"))?;
-        let rom = Rom::new(image).map_err(|_| data_failure(None, "player ROM pin"))?;
-        let poses = import::samus::rom_tables::poses(rom.lorom())
-            .map_err(|_| data_failure(None, "pose content"))?;
-        let clips = import::samus::clips::Clips::import(rom.lorom(), &poses)
-            .map_err(|_| data_failure(None, "semantic animation content"))?;
+        let rom = super::cartridge::open(path)?;
+        let (assets, places) = super::cartridge::with_places(&rom)?;
+        let poses = &places.samus_poses;
+        let clips = places.samus_clips.clone();
         let entries = map::MAP
             .iter()
             .map(|entry| {
@@ -69,17 +65,12 @@ impl Content {
             .collect::<Result<Vec<_>, Outcome>>()?;
         let movement = MovementContent::new(entries)
             .map_err(|_| data_failure(None, "movement content relation"))?;
-        let slopes =
-            import::slope::load(rom.lorom()).map_err(|_| data_failure(None, "slope content"))?;
-        let appearance = super::appearance::production_content(&rom, &clips)?;
-        let reactions =
-            import::blocks::load(rom.lorom()).map_err(|_| data_failure(None, "blocks content"))?;
+        let appearance = super::appearance::production_content(&assets.rooms.samus, &clips)?;
         Ok(Self {
             movement,
             clips,
             appearance,
-            slopes,
-            reactions,
+            assets,
             rom,
         })
     }
@@ -534,15 +525,20 @@ pub(super) fn level_cells(
         .zip(bts)
         .map(|(bytes, bts)| data::level::Block::new(u16::from_le_bytes(*bytes), *bts))
         .collect();
-    let cells = game::production::room_loading::cells(&level, width, room.area, &content.reactions)
-        .map_err(|_| data_failure(None, "level cells"))?;
+    let cells = game::production::room_loading::cells(
+        &level,
+        width,
+        room.area,
+        &content.assets.rooms.reactions,
+    )
+    .map_err(|_| data_failure(None, "level cells"))?;
     let leads = room.doors.doors.iter().map(|door| match door {
         import::room::Door::ToRoom(_) => world_blocks::DoorLeads::ToAnotherRoom,
         import::room::Door::Nowhere | import::room::Door::HeaderInRam(_) => {
             world_blocks::DoorLeads::Nowhere
         }
     });
-    let room = game::production::room_loading::content(leads, &content.slopes)
+    let room = game::production::room_loading::content(leads, &content.assets.rooms.slopes)
         .map_err(|_| data_failure(None, "slope shape"))?;
     Ok((cells, room))
 }

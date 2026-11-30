@@ -117,7 +117,7 @@ fn run(
         movement: movement::Content::load(&sources.rom)?,
         appearance: appearance::Content::load(&sources.rom)?,
     };
-    let run = Run::for_case(&seed, &content, sources, case)?;
+    let run = Run::for_case(&seed, &content, case)?;
     adapter(
         AdmittedRoom {
             run,

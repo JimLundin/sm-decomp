@@ -144,6 +144,10 @@ fn lists(rom: Lorom<'_>) -> Result<[(Vec<Step>, ListPlaces); 12], Refused> {
 }
 
 pub fn list_places(rom: Lorom<'_>) -> Result<Places, Refused> {
+    Ok(place_table(lists(rom)?.map(|(_, places)| places)))
+}
+
+fn place_table(places: [ListPlaces; 12]) -> Places {
     let [
         page_one,
         page_two,
@@ -157,8 +161,8 @@ pub fn list_places(rom: Lorom<'_>) -> Result<Places, Refused> {
         delivery,
         steady,
         caret_blinking,
-    ] = lists(rom)?.map(|(_, places)| places);
-    Ok(Places {
+    ] = places;
+    Places {
         pages: [
             page_one, page_two, page_three, page_four, page_five, page_six,
         ],
@@ -166,10 +170,16 @@ pub fn list_places(rom: Lorom<'_>) -> Result<Places, Refused> {
         baby,
         delivery,
         caret: [steady, caret_blinking],
-    })
+    }
 }
 
 pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
+    import_with_places(rom).map(|(scene, _)| scene)
+}
+
+pub(super) fn import_with_places(rom: Lorom<'_>) -> Result<(Scene, Places), Refused> {
+    let lists = lists(rom)?;
+    let places = place_table(lists.each_ref().map(|(_, places)| places.clone()));
     let [
         page_one,
         page_two,
@@ -183,7 +193,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
         delivery,
         caret_steady,
         caret_blinking,
-    ] = lists(rom)?.map(|(steps, _)| steps);
+    ] = lists.map(|(steps, _)| steps);
     let read = Reader::new(rom, "intro full palette");
     let full = Palette(read.colours(Place::new(TEXT, FULL_COLOURS))?);
     let caret_colours = (FIRST_CARET_COLOUR..)
@@ -230,7 +240,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
         caret_colours,
         caret_home: CARET_HOME,
     };
-    Ok(scene)
+    Ok((scene, places))
 }
 
 pub fn room_cells(rom: Lorom<'_>) -> Result<data::assets::intro::RoomCells, Refused> {

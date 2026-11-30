@@ -57,7 +57,7 @@ impl Clips {
         Self::from_lists(&delays, &paces)
     }
 
-    fn from_lists(delays: &AnimationDelays, paces: &RunPaces) -> Result<Self, Refused> {
+    pub(crate) fn from_lists(delays: &AnimationDelays, paces: &RunPaces) -> Result<Self, Refused> {
         let poses = map::MAP
             .iter()
             .map(|entry| {

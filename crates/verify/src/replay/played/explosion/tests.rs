@@ -14,7 +14,7 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
-    let mut room = Run::admit(&start, &content, &sources.rom).unwrap();
+    let mut room = Run::admit(&start, &content).unwrap();
     let controller = seed_controller(&start).unwrap();
     assert_eq!(
         room.through(&mut rows, start, controller, 1..=518).unwrap(),

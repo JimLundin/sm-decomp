@@ -36,6 +36,7 @@ pub mod warning;
 pub mod warning_drawing;
 pub mod zebes;
 
+pub use crate::content::{ImportFault, RoomIntake};
 pub use hud::{HudFrame, UnproducedInput};
 pub(super) use samus::animation_inputs;
 pub use start::NewGameBegins;

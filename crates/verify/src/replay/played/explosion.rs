@@ -341,9 +341,7 @@ pub(in crate::replay) fn seed(
     path: &Path,
     record: &FrameRecord,
 ) -> Result<(ProductionSeed, Content), Outcome> {
-    let image = std::fs::read(path).map_err(|_| data_failure(None, "departure ROM file"))?;
-    let rom = import::rom::Rom::new(image).map_err(|_| data_failure(None, "departure ROM pin"))?;
-    let content = load_content(rom.lorom())?;
+    let content = departure_content(&crate::replay::cartridge::load(path)?.scenes);
     let station = explosion::seed_state(record, &content.station)?;
     let (carry, departure) = carry::origin(&station, record)?;
     let run = Run {
@@ -354,22 +352,17 @@ pub(in crate::replay) fn seed(
     Ok((ProductionSeed::Departure(Box::new(run)), content))
 }
 
-fn load_content(rom: import::rom::Lorom<'_>) -> Result<Content, Outcome> {
-    let station = import::explosion::import(rom)
-        .map_err(|_| data_failure(None, "departure station content"))?;
-    let flight =
-        import::zebes::import(rom).map_err(|_| data_failure(None, "departure flight content"))?;
-    let landing = import::landing_site::import(rom)
-        .map_err(|_| data_failure(None, "Landing Site standard graphics"))?;
-    Ok(Content {
-        station,
-        flight,
-        landing,
-    })
+fn departure_content(scenes: &data::assets::Scenes) -> Content {
+    Content {
+        station: scenes.explosion.clone(),
+        flight: scenes.zebes.clone(),
+        landing: scenes.landing.clone(),
+    }
 }
 
 pub(super) fn live_content(
-    path: &Path,
+    image: &import::rom::Rom,
+    assets: &data::assets::Content,
     content: &game::production::played::Content,
     format: game::exact::save_files::Format,
     (hud, ordinary): (
@@ -379,11 +372,8 @@ pub(super) fn live_content(
 ) -> Result<game::production::escape_departure::Content, Outcome> {
     use data::assets::countdown::shaft_opening;
     use game::production::{blackout, escape_departure};
-    use import::rom::Rom;
     use import::samus::rom_tables::tiles;
 
-    let image = Rom::new(std::fs::read(path).map_err(|_| data_failure(None, "departure ROM"))?)
-        .map_err(|_| data_failure(None, "departure ROM pin"))?;
     let figures = content.clock_figures.clone();
     let programs = content
         .shaft_raster
@@ -399,7 +389,7 @@ pub(super) fn live_content(
             ordinary: Some(ordinary),
         },
         raster_opening: shaft_opening(programs),
-        departure: load_content(image.lorom())?,
+        departure: departure_content(&assets.scenes),
     })
 }
 

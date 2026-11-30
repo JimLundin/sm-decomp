@@ -11,13 +11,6 @@ const SOLID_CONTACT: WramWord = WramWord {
     offset: 0x0DD0,
 };
 
-pub(super) fn dust_art(
-    rom: import::rom::Lorom<'_>,
-) -> Result<data::assets::samus::WallJumpDustArt, Outcome> {
-    import::samus::dust::import(rom)
-        .map_err(|_| crate::replay::data_failure(None, "wall-jump dust content"))
-}
-
 pub(in crate::replay) fn seed(
     wram: &[u8],
     content: &appearance::Content,

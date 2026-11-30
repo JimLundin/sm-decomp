@@ -37,7 +37,7 @@ deny = [
   { crate = "world_camera", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "interface_hud", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "run_progress", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
-  { crate = "samus_appearance", wrappers = ["game", "import", "verify"], reason = "the importer writes the appearance model's clip and picture inputs" },
+  { crate = "samus_appearance", wrappers = ["data", "game", "import", "verify"], reason = "the importer writes the appearance model's clip and picture inputs" },
   { crate = "boss_ceres_ridley", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "world_doors", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "weapons_projectiles", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
