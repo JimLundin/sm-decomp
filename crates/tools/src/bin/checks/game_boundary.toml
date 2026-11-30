@@ -139,10 +139,7 @@ leaks = [
 decisions = 7
 
 ["crates/game/src/production/played/discovery.rs"]
-decisions = 15
-leaks = [
-    "4.1, #1016: the discovery's order, and the flashback's art and white flash",
-]
+decisions = 11
 
 ["crates/game/src/production/played/explosion.rs"]
 decisions = 38
@@ -175,7 +172,7 @@ leaks = [
 decisions = 5
 
 ["crates/game/src/production/played/front_end/intro.rs"]
-decisions = 46
+decisions = 45
 leaks = [
     "4.1, #1017: the intro's interrupted frames and pending work",
 ]
