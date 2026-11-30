@@ -1,28 +1,15 @@
 import argparse
-import csv
-import io
 import tarfile
 import tempfile
 from pathlib import Path
+from typing import cast
 lazy from collections.abc import Sequence
 
+from markdown_it import MarkdownIt
 from ordered import FrozenList, FrozenOrderedSet
 
-from sm_tools.ci.core.codebase import FileLines, code_map, dashboard
+from sm_tools.ci.core.codebase import FileLines, embedded_tree
 from sm_tools.ci.shell.volume import output, pinned_scc, scc_files
-
-
-def dataset(files: Sequence[FileLines], revision: str) -> str:
-    buffer = io.StringIO()
-    writer = csv.writer(buffer, lineterminator="\n")
-    writer.writerows((
-        ("revision", "path", "language", "lines", "code", "comments", "blanks"),
-    ))
-    writer.writerows(
-        (revision, f.path, f.language, f.lines, f.code, f.comments, f.blanks)
-        for f in sorted(files, key=lambda f: f.path)
-    )
-    return buffer.getvalue()
 
 
 def other_text(path: Path, source: Path) -> FileLines | None:
@@ -94,13 +81,33 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             tree.extractall(source, members=members, filter="data")
         files = inventory(source, scc)
-    destination.mkdir(parents=True, exist_ok=True)
-    for name, content in (
-        ("files.csv", dataset(files, revision)),
-        ("languages.svg", dashboard(files, revision)),
-        ("README.md", code_map(files, revision)),
-    ):
-        _ = (destination / name).write_text(
-            content, encoding="utf-8", newline="\n"
+        markdown = output(
+            (
+                "cargo",
+                "run",
+                "--quiet",
+                "--locked",
+                "--manifest-path",
+                str(root / "Cargo.toml"),
+                "-p",
+                "tools",
+                "--bin",
+                "tools",
+                "--",
+                "report",
+            ),
+            source,
         )
+    renderer = MarkdownIt("commonmark", {"html": False}).enable("table")
+    progress = cast("str", renderer.render(markdown))
+    template = (
+        Path(__file__).with_name("report.html").read_text(encoding="utf-8")
+    )
+    page = template.replace("<!-- replay progress -->", progress).replace(
+        "<!-- repository data -->", embedded_tree(files, revision)
+    )
+    destination.mkdir(parents=True, exist_ok=True)
+    _ = (destination / "index.html").write_text(
+        page, encoding="utf-8", newline="\n"
+    )
     return 0

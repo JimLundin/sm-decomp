@@ -75,7 +75,7 @@ command = "cargo checks doc-links"
 tier = "commit"
 
 [[suite]]
-name = "readme"
+name = "progress-report"
 command = "cargo run --locked -q -p tools --bin tools -- report --check"
 [[suite.when]]
 tier = "commit"

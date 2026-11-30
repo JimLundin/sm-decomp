@@ -89,8 +89,8 @@ role skill your brief names. For engineering work, follow the task route in AGEN
 - The landing runs the full proof: the Rust runner's format, lint and test units of each package,
   then the suites of `checks.toml` (the shared Rust comment check, dependency, crate, copy,
   literal, game-boundary, mechanism,
-  clean-room, doc-link and README checks, the planted faults' manifest, the adjusted vectors, the
-  engine's size, the complete replay baseline with the played runs among its required witnesses, the
+  clean-room, doc-link and progress-report checks, the planted faults' manifest, the adjusted
+  vectors, the engine's size, the replay baseline with its required played witnesses, the
   content tests and the full fault run), and the Python runner. Each pass is a note on
   `refs/notes/checks`, so a unit whose inputs haven't changed prints `passed (recorded)`, and CI
   reuses the pass. The ROM suites read the replay data through `replay-data run`

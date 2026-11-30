@@ -26,8 +26,8 @@ The repository root is a Rust project for the runner. It runs the format, lint a
 each package, the tests with cargo-nextest at the standards' `NEXTEST` pin, and then the suites of
 [`checks.toml`](../checks.toml): the dependency rules (`cargo deny`), the crate, clone, copy,
 literal, game-boundary, mechanism and clean-room checks, the shared Rust comment check, doc
-links, the README, the planted faults' manifest and the adjusted vectors. The `step` tier adds the
-adjusted vectors' probes, the engine's size,
+links, replay progress, the planted faults' manifest and the adjusted vectors. The `step` tier
+adds the adjusted vectors' probes, the engine's size,
 replay, the content tests and the faults. `tools/` is a Python project of its own, held to the
 Python standard with its tests. Only shell modules take entries in `tools/exceptions.toml`.
 
@@ -230,39 +230,32 @@ box. The relay is the tools project's `box-relay`, which the tool runs on a Pyth
    uv run --locked --project tools replay-data run played
    ```
 
-## The README
+## Project dashboard
 
-The README is generated from the tree:
-
-```sh
-cargo run -p tools --bin tools -- report --write
-```
-
-writes the whole `README.md`. It states the project's thesis and reports progress from the
-reviewed runs in [`scenarios/replay/played.toml`](../scenarios/replay/played.toml). The headline
-bar covers the milestone in [`docs/architecture/domains.toml`](architecture/domains.toml) and
-shows which frames pass from power-on or later seeds and which still need work. Each stretch in
-[`scenarios/replay/stretches.toml`](../scenarios/replay/stretches.toml) shows its place on the
-same movie scale, drawn `━` on `·`. Its power-on bar shows how much a single run from power-on
-covers. A tick after the bar marks completion. The first incomplete stretch is in bold.
-The tests hold each listed run to the lock and the stretches to the milestone's frames. When an integrator's work
-moves a played run, its own commits change the run there and regenerate the README, and the root
-reviews the figures at landing (Jim, 2026-11-25); the replay suite's witnesses hold every run to
-the file. The `readme` suite runs `cargo run --locked -q -p tools --bin tools -- report --check`.
-
-CI publishes the language dashboard, directory map and per-file CSV to the `codebase-report`
-branch after a push to `main`. Pull requests produce the same three files as a workflow artifact.
-Regenerate the report for the current commit with the following command.
+CI publishes the dashboard to [GitHub Pages](https://jimlundin.github.io/sm-decomp/) on pushes
+to `main`. Pull requests provide the same HTML as the `project-dashboard` workflow artifact.
+To build a local copy, run this command and open `target/site/index.html` in a browser.
 
 ```sh
-uv run --locked --project tools codebase-report target/codebase-report
+uv run --locked --project tools codebase-report target/site
 ```
 
-The CSV records the commit, repository-relative path, language, physical lines, code, comments
-and blanks. The pinned `scc` classifies lines. Its code column includes prose and configuration
-values. Other UTF-8 text that `scc` skips appears under `Other text`, with each nonblank line
-counted as content. Both views use the physical line count. The map sums files under each
-directory, including its descendants.
+The report counts tracked text at HEAD. The pinned `scc` classifies lines, including prose and
+configuration. Other UTF-8 text appears under `Other text` with each nonblank line counted as
+content. The language view uses the repository total. The code map shows each child's share of
+the selected directory.
+
+The HTML embeds one JSON object in `script#repository`. It records the commit once. Each key in
+`tree` is a basename. Directories contain their children and file arrays follow `fileFields`:
+language, physical lines, code, comments and blanks. To try another presentation in a browser,
+read the tree with `JSON.parse(document.getElementById("repository").textContent)`.
+
+`cargo run --locked -q -p tools --bin tools -- report` prints the replay progress used by the
+page. It reads the milestone in [domains.toml](architecture/domains.toml), the reviewed
+[played runs](../scenarios/replay/played.toml), the lock and the
+[stretches](../scenarios/replay/stretches.toml). The headline shows frames held from power-on,
+frames held from a later seed and frames still open. A stretch earns a tick when a single run
+from power-on covers it. The `progress-report` suite checks the inputs at landing.
 
 ## Credits and licence
 

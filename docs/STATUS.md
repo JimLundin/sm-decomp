@@ -4,9 +4,9 @@ Acceptance is indexed production replay (MODEL §1 decisions 32 and 33). The com
 [index](../scenarios/replay/index.toml), [baseline](../scenarios/replay/baseline.toml) and
 [transition ledger](../scenarios/replay/transition.toml) define witnesses, exact obligations and
 reviewed replacement/loss dispositions. What counts as progress toward the headline milestone is
-[MODEL §6](architecture/MODEL.md#6-how-progress-is-measured). The README shows the progress;
-[BUILDING](BUILDING.md#the-readme) describes how it is generated. The record cache the cases read is made as [ORACLE §6](ORACLE.md#6-commands)
-shows.
+[MODEL §6](architecture/MODEL.md#6-how-progress-is-measured). The dashboard shows the progress.
+[BUILDING](BUILDING.md#project-dashboard) describes how CI generates it. The cases read the
+record cache described in [ORACLE §6](ORACLE.md#6-commands).
 
 ## Running indexed replay
 

@@ -304,7 +304,7 @@ outside Ceres's three species. 413 frames lag, 141 of them before the intro.
 Not needed for it: S3, S6, S7, W3, H3, F1, F3, the enemy families and the other bosses (Ceres
 Ridley shares Ridley's code; B9 may reuse B8's model, not the reverse). The Landing Site's
 content is the next milestone's: W2's door caps and scroll PLM, R3's rain, R4's rain tiles,
-lightning and the gunship's glow, F4's gunship. The README counts the milestone's frames that
+lightning and the gunship's glow, F4's gunship. The dashboard counts the milestone's frames that
 pass, from `[milestone]` in [domains.toml](domains.toml) and the reviewed played runs of
 [played.toml](../../scenarios/replay/played.toml): every frame some run holds, and the frames
 held back to back from power-on.
@@ -431,5 +431,5 @@ doesn't fall, root integration and review, not implementation, set the pace.
    chains may cover pausing (check before recording). Rare boss phases need segment rows.
 
 The plan's domains, their waves and their progress are data in [domains.toml](domains.toml),
-from which `verify::report` draws the README's milestone; the README's stretches come from
+from which `verify::report` draws the dashboard's milestone. Its stretches come from
 [stretches.toml](../../scenarios/replay/stretches.toml).

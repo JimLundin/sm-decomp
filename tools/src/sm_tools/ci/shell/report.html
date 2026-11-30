@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sm-decomp · Project dashboard</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --paper: #f5f5ef; --panel: #fffefa; --ink: #172d26; --muted: #52655c;
+  --rule: #d3dcd3; --accent: #09664d; --wash: #e2efe4; --bar: #469370;
+  font: 100%/1.55 "Inter", system-ui, sans-serif; color: var(--ink); background: var(--paper);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #101a17; --panel: #19241e; --ink: #e1eee6; --muted: #a6bcad;
+    --rule: #35493e; --accent: #88d8ad; --wash: #283e31; --bar: #77c596;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: auto; max-width: 80rem; padding: 0 clamp(.85rem, 4vw, 3.75rem) 3rem; }
+a, button { color: var(--accent); }
+a { text-underline-offset: .18em; }
+a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+  outline: 3px solid var(--accent); outline-offset: 2px;
+}
+header { padding: 1.1rem 0; border-bottom: 1px solid var(--rule); }
+header, header nav, .crumbs, .totals, .figures { display: flex; flex-wrap: wrap; align-items: center; }
+header { justify-content: space-between; gap: .4rem 1rem; }
+header nav { gap: .15rem 1rem; }
+header a, .crumbs button { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.project { font: 650 1rem ui-monospace, monospace; color: var(--ink); text-decoration: none; }
+h1, h2, h3, p { margin: 0; }
+h1 { font: 500 clamp(2.1rem, 5vw, 4.1rem)/1.1 "Baskervville", Georgia, serif; letter-spacing: -.045em; }
+h2 { font: 500 clamp(1.55rem, 2.5vw, 2.1rem)/1.2 "Baskervville", Georgia, serif; letter-spacing: -.025em; }
+h3 { font-size: 1.1rem; }
+.intro { padding: clamp(1.5rem, 4vw, 3rem) 0; }
+.totals { align-items: start; margin: 1.2rem 0 0; gap: .85rem clamp(1.3rem, 4vw, 3.4rem); }
+dt, .hint, .portion, .count { color: var(--muted); }
+dt { font-size: .8rem; }
+dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.totals dd { font-size: 1.25rem; }
+.totals a { font: .95rem ui-monospace, monospace; }
+.panels { display: grid; grid-template-columns: minmax(0, .96fr) minmax(0, 1.12fr); gap: 1.1rem; }
+section { min-width: 0; border: 1px solid var(--rule); border-radius: .7rem; background: var(--panel);
+  padding: clamp(.85rem, 2vw, 1.5rem); scroll-margin-top: 1rem; }
+.hint { font-size: .88rem; margin: .45rem 0 .85rem; }
+.list { max-height: 32rem; overflow: auto; padding: 0 .3rem .3rem; scrollbar-width: thin; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline;
+  width: 100%; padding: .6rem 0; gap: .1rem .75rem; text-align: left;
+  font: inherit; font-variant-numeric: tabular-nums; border: 0; background: transparent; color: inherit; }
+summary { cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+.row .name { overflow-wrap: anywhere; font-weight: 580; }
+.row .count { display: inline-block; margin-left: .55rem; font-size: .75rem; font-weight: 400; }
+.row .value { font-size: .91rem; }
+.portion { font-size: .79rem; min-width: 3.4em; text-align: right; }
+.row .meter { grid-column: 1 / -1; height: 3px; background: var(--wash); border-radius: 1rem; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--bar); }
+.list > * + * { border-top: 1px solid var(--rule); }
+.row:where(button,summary):hover, .row:focus-visible, details[open] > .row { background: var(--wash); }
+.row:where(button,summary) { cursor: pointer; }
+button.row .name { color: var(--accent); }
+.figures { margin: 0 0 .7rem; gap: .25rem 1rem; font-size: .87rem; }
+.crumbs { gap: 0 .35rem; margin: -.2rem 0 .35rem; overflow-wrap: anywhere; }
+.crumbs button { border: 0; padding: 0 .2rem; background: none; cursor: pointer;
+  text-decoration: underline; font: inherit; overflow-wrap: anywhere; }
+.crumbs span { min-width: 0; overflow-wrap: anywhere; }
+#progress { margin-top: 1.1rem; }
+#progress p, #progress h3, #progress pre { margin: .8rem 0; }
+#progress pre { padding: .7rem; background: var(--wash); border-radius: .3rem;
+  font-size: clamp(.67rem, 1.7vw, .91rem); white-space: pre-wrap; overflow-wrap: anywhere; }
+#progress table { width: 100%; border-collapse: collapse; font-size: .91rem; }
+#progress td, #progress th { padding: .5rem .3rem; text-align: left; border-top: 1px solid var(--rule); }
+#progress td code { font-size: .84em; white-space: nowrap; }
+@media (max-width: 54rem) {
+  .panels { grid-template-columns: minmax(0, 1fr); }
+  #progress thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #progress tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem .5rem;
+    padding: .65rem 0; border-top: 1px solid var(--rule); }
+  #progress td { display: block; border: 0; padding: 0; }
+  #progress td:first-child { font-weight: 620; }
+  #progress td:nth-child(2), #progress td:nth-child(3) { grid-column: 1 / -1; }
+  #progress td:nth-child(2)::before { content: "In the movie"; }
+  #progress td:nth-child(3)::before { content: "From power-on"; }
+  #progress td::before { display: inline-block; min-width: 7.2em; color: var(--muted); font-size: .8em; }
+  #progress td:last-child { grid-column: 2; grid-row: 1; }
+}
+@media (max-width: 30rem) {
+  header { display: block; padding: .45rem 0; }
+  header nav { font-size: .9rem; }
+  .totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #progress td:nth-child(2)::before, #progress td:nth-child(3)::before { display: block; }
+}
+</style>
+</head>
+<body>
+<header>
+  <a class="project" href="https://github.com/JimLundin/sm-decomp">sm-decomp</a>
+  <nav aria-label="Sections"><a href="#languages">Languages</a><a href="#map">Code map</a><a href="#progress">Replay progress</a></nav>
+</header>
+<main>
+  <div class="intro">
+    <h1>Project dashboard</h1>
+    <dl class="totals">
+      <div><dt>Physical lines</dt><dd id="lines"></dd></div>
+      <div><dt>Tracked text files</dt><dd id="files"></dd></div>
+      <div><dt>Languages and formats</dt><dd id="formats"></dd></div>
+      <div><dt>Source commit</dt><dd><a id="revision"></a></dd></div>
+    </dl>
+  </div>
+  <noscript>Enable JavaScript to explore the language counts and code map.</noscript>
+  <div class="panels">
+    <section id="languages" aria-labelledby="language-title">
+      <h2 id="language-title">Lines by language</h2>
+      <p class="hint">Share of all physical lines, including tests, documentation and configuration. Select a row for the breakdown.</p>
+      <div class="list" id="language-rows"></div>
+    </section>
+    <section id="map" aria-labelledby="map-title">
+      <h2 id="map-title" tabindex="-1">Code map</h2>
+      <p class="hint">Open a directory to explore it. Each share is of the directory in view.</p>
+      <nav id="crumbs" class="crumbs" aria-label="Directory path"></nav>
+      <div class="list" id="children"></div>
+    </section>
+  </div>
+  <section id="progress" aria-labelledby="progress-title">
+    <h2 id="progress-title">Replay progress</h2>
+    <!-- replay progress -->
+  </section>
+</main>
+<script type="application/json" id="repository"><!-- repository data --></script>
+<script>
+"use strict";
+const report = JSON.parse(document.getElementById("repository").textContent);
+const format = new Intl.NumberFormat("en");
+const languages = new Map();
+function empty() { return {files: 0, lines: 0, code: 0, comments: 0, blanks: 0}; }
+function add(total, part) {
+  for (const key of Object.keys(total)) total[key] += part[key];
+}
+function order(a, b) { return b.counts.lines - a.counts.lines || a.name.localeCompare(b.name, "en"); }
+function measure(name, node) {
+  if (Array.isArray(node)) {
+    const {language, ...counts} = Object.fromEntries(report.fileFields.map((field, i) => [field, node[i]]));
+    counts.files = 1;
+    if (!languages.has(language)) languages.set(language, {name: language, counts: empty()});
+    add(languages.get(language).counts, counts);
+    return {name, language, counts};
+  }
+  const children = Object.entries(node).map(([key, value]) => measure(key, value)).sort(order);
+  const counts = empty();
+  for (const child of children) add(counts, child.counts);
+  return {name, children, counts};
+}
+function element(tag, text, className) {
+  const item = document.createElement(tag);
+  if (text !== undefined) item.textContent = text;
+  if (className) item.className = className;
+  return item;
+}
+function row(tag, name, lines, total) {
+  const fraction = total ? lines / total : 0;
+  const percent = fraction * 100;
+  const item = element(tag, undefined, "row");
+  const meter = element("span", undefined, "meter");
+  meter.setAttribute("aria-hidden", "true");
+  const fill = element("i");
+  fill.style.width = percent + "%";
+  meter.append(fill);
+  item.append(element("span", name, "name"), element("span", format.format(lines) + " lines", "value"),
+    element("span", percent > 0 && percent < 0.1 ? "<0.1%" : percent.toFixed(1) + "%", "portion"), meter);
+  return item;
+}
+function breakdown(entry, total) {
+  const details = element("details");
+  const figures = element("dl", undefined, "figures");
+  for (const [field, value] of Object.entries({Language: entry.language, Files: entry.counts.files,
+    Code: entry.counts.code, Comments: entry.counts.comments, Blanks: entry.counts.blanks})) {
+    if (value === undefined) continue;
+    const pair = element("div");
+    pair.append(element("dt", field), element("dd", typeof value === "number" ? format.format(value) : value));
+    figures.append(pair);
+  }
+  details.append(row("summary", entry.name, entry.counts.lines, total), figures);
+  return details;
+}
+const root = measure("Repository", report.tree);
+const path = [root];
+function showDirectory(moveFocus = false) {
+  const current = path.at(-1);
+  const crumbs = document.getElementById("crumbs");
+  crumbs.replaceChildren();
+  path.forEach((entry, index) => {
+    if (index) crumbs.append(element("span", "/"));
+    if (entry === current) {
+      const label = element("span", entry.name);
+      label.setAttribute("aria-current", "location");
+      crumbs.append(label);
+    } else {
+      const link = element("button", entry.name);
+      link.onclick = () => { path.splice(index + 1); showDirectory(true); };
+      crumbs.append(link);
+    }
+  });
+  const list = document.getElementById("children");
+  list.replaceChildren();
+  for (const child of current.children) {
+    if (child.children) {
+      const button = row("button", child.name + "/", child.counts.lines, current.counts.lines);
+      const count = child.counts.files;
+      button.querySelector(".name").append(element("span", format.format(count) + (count === 1 ? " file" : " files"), "count"));
+      button.onclick = () => { path.push(child); showDirectory(true); };
+      list.append(button);
+    } else {
+      list.append(breakdown(child, current.counts.lines));
+    }
+  }
+  list.scrollTop = 0;
+  if (moveFocus) document.getElementById("map-title").focus({preventScroll: true});
+}
+document.getElementById("lines").textContent = format.format(root.counts.lines);
+document.getElementById("files").textContent = format.format(root.counts.files);
+document.getElementById("formats").textContent = format.format(languages.size);
+const revision = document.getElementById("revision");
+revision.textContent = report.revision.slice(0, 9);
+revision.href = "https://github.com/JimLundin/sm-decomp/commit/" + encodeURIComponent(report.revision);
+document.getElementById("language-rows").append(...Array.from(languages.values()).sort(order)
+  .map(entry => breakdown(entry, root.counts.lines)));
+showDirectory();
+</script>
+</body>
+</html>

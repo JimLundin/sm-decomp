@@ -1,7 +1,7 @@
 # The reviewed played runs of the milestone's movie: each a lock row of
 # scenarios/locks/lsnes.toml played by the engine alone from a seed cut, with the movie's pads and
 # nothing fed back, compared at every frame cut (verify::replay::played). `tools report` turns
-# them into the README's progress in movie frames (verify::report::readme); its tests fail when a
+# them into the dashboard's progress in movie frames (verify::report::progress); its tests fail when a
 # run disagrees with the lock. An integrator whose work moves a run changes it here, and the root
 # reviews it at landing.
 #

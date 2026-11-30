@@ -5,6 +5,7 @@ description = "The repository's tools: the lane, CI, oracle, clean-room and faul
 requires-python = ">=3.15"
 dependencies = [
     "checks",
+    "markdown-it-py==4.3.0",
     "ordered",
     "tree-sitter==0.27.0",
     "tree-sitter-rust==0.24.2",

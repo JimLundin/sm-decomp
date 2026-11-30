@@ -88,7 +88,7 @@ Jim's decisions, 2026-11-11:
     flight to Zebes and before the Landing Site loads (Jim, 2026-11-12); the Landing Site starts
     the next milestone. A divergence is localised by sparse checkpoints over the whole run, then
     dense ones over the range they narrow it to. The plan's waves are ordered toward it
-    ([domains.md §4](domains.md#4-order)), and the README counts its frames that pass, from the
+    ([domains.md §4](domains.md#4-order)), and the dashboard counts its frames that pass, from the
     milestone in [domains.toml](domains.toml) and the reviewed played runs.
 15. **A model stays total; content is checked at the edge.** A model doesn't refuse content or
     rules outside its spec. A value with a range the spec gives is a checked newtype; relations
