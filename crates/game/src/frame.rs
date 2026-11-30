@@ -6,10 +6,13 @@ use enum_map::{Enum, EnumMap};
 
 use super::{
     AdmissionFault, AppearanceContent, ProductionFault, Unsupported, animation, camera_semantic,
+    connected,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum System {
+    Movement,
+    Hud,
     Appearance,
     Camera,
 }
@@ -18,11 +21,13 @@ pub type Selection = EnumMap<System, bool>;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Content {
+    pub movement: Option<Box<super::MovementContent>>,
     pub appearance: Option<Box<AppearanceContent>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
+    pub movement: samus_movement::Rules,
     pub appearance: samus_appearance::Rules,
     pub camera: world_camera::Rules,
 }
@@ -30,6 +35,7 @@ pub struct Rules {
 impl Default for Rules {
     fn default() -> Self {
         Self {
+            movement: samus_movement::Rules::default(),
             appearance: samus_appearance::Rules::VANILLA,
             camera: world_camera::Rules::REFERENCE,
         }
@@ -38,6 +44,7 @@ impl Default for Rules {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Borrowed<'a> {
+    pub connected: Option<connected::FrameInput<'a>>,
     pub appearance: Option<&'a samus_appearance::Frame>,
     pub camera: Option<&'a world_camera::Frame<'a>>,
 }
@@ -49,10 +56,16 @@ pub struct FrameInput<'a> {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Bus {
+    pub movement: Option<samus_movement::Outcome>,
     pub appearance: Option<samus_appearance::FrameOutputs>,
 }
 
-const ORDER: &[System] = &[System::Appearance, System::Camera];
+const ORDER: &[System] = &[
+    System::Movement,
+    System::Hud,
+    System::Appearance,
+    System::Camera,
+];
 
 pub(super) fn validate(
     world: &World,
@@ -64,6 +77,8 @@ pub(super) fn validate(
     }
     for system in ORDER.iter().copied().filter(|system| selection[*system]) {
         let (has_state, has_content) = match system {
+            System::Movement => (world.movement.is_some(), content.movement.is_some()),
+            System::Hud => (world.hud.is_some(), true),
             System::Appearance => (world.appearance.is_some(), content.appearance.is_some()),
             System::Camera => (world.camera.is_some(), true),
         };
@@ -73,6 +88,20 @@ pub(super) fn validate(
         if !has_content {
             return Err(AdmissionFault::MissingSystemContent(system));
         }
+    }
+    if selection[System::Movement] {
+        if !selection[System::Appearance]
+            || !selection[System::Camera]
+            || selection[System::Hud] != world.hud.is_some()
+        {
+            return Err(AdmissionFault::Connected(connected::Fault::Family));
+        }
+        if let Some(movement) = &content.movement {
+            movement.validate()?;
+        }
+        connected::validate(world, content).map_err(AdmissionFault::Connected)?;
+    } else if selection[System::Hud] {
+        return Err(AdmissionFault::Connected(connected::Fault::Family));
     }
     Ok(())
 }
@@ -84,6 +113,15 @@ pub(super) fn advance(
     rules: &Rules,
     input: FrameInput<'_>,
 ) -> Result<Bus, ProductionFault> {
+    if selection[System::Movement] {
+        let frame = input
+            .borrowed
+            .connected
+            .ok_or(ProductionFault::Unsupported(
+                Unsupported::MissingSystemInput(System::Movement),
+            ))?;
+        return connected::frame(world, content, rules, frame).map_err(ProductionFault::Connected);
+    }
     let mut bus = Bus::default();
     for system in ORDER.iter().copied().filter(|system| selection[*system]) {
         step(system, world, content, rules, input.borrowed, &mut bus)?;
@@ -101,6 +139,7 @@ fn step(
 ) -> Result<(), ProductionFault> {
     let missing = ProductionFault::Unsupported(Unsupported::MissingSystemInput(system));
     match system {
+        System::Movement | System::Hud => return Err(ProductionFault::WrongScope),
         System::Appearance => {
             let (Some(state), Some(content)) =
                 (world.appearance.as_mut(), content.appearance.as_deref())

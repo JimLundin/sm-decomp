@@ -148,6 +148,7 @@ fn animation() -> (
         sprite: types::Sprite::Plain,
     };
     let content = ProductionContent::Systems(Box::new(Content {
+        movement: None,
         appearance: Some(Box::new(
             AppearanceContent::new(
                 vec![FigureClip {
@@ -296,6 +297,7 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
             borrowed: Borrowed {
                 appearance: Some(&frame),
                 camera: Some(&camera_frame),
+                ..Borrowed::default()
             },
         }))
         .unwrap()

@@ -199,7 +199,7 @@ fn ordinary_recipe(
         inputs.aligned(frame, &record(cache, frame)?)?;
     }
     let (appearance, playing) = appearance::running_owner(wram, &content.appearance)?;
-    let state = game::production::connected::State::new(
+    let state = game::production::connected::seed(
         super::movement::seed(wram)?,
         appearance,
         playing,
@@ -214,16 +214,15 @@ fn ordinary_recipe(
         actual: Actual::Connected {
             content: content.clone(),
         },
-        seed: ProductionSeed::Connected(Box::new(state)),
-        content: ProductionContent::Connected(Box::new(game::production::connected::Content {
-            movement: content.movement.movement.clone(),
-            appearance: content.appearance.appearance.clone(),
+        seed: ProductionSeed::Systems(
+            Box::new(state),
+            game::production::connected::selection(false),
+        ),
+        content: ProductionContent::Systems(Box::new(WorldContent {
+            movement: Some(Box::new(content.movement.movement.clone())),
+            appearance: Some(Box::new(content.appearance.appearance.clone())),
         })),
-        rules: ProductionRules::Connected(Box::new(game::production::connected::Rules {
-            movement: samus_movement::Rules::default(),
-            appearance: samus_appearance::Rules::VANILLA,
-            camera: game::production::CameraRules::new(world_camera::Rules::REFERENCE),
-        })),
+        rules: ProductionRules::Systems(Box::default()),
     })
 }
 
@@ -308,6 +307,7 @@ fn appearance_recipe(wram: &[u8], sources: &Sources) -> Result<Recipe, Outcome> 
         ..game::World::default()
     };
     let clips = WorldContent {
+        movement: None,
         appearance: Some(Box::new(content.appearance.clone())),
     };
     Ok(Recipe {
@@ -530,9 +530,15 @@ impl Inputs {
                         .ok_or_else(|| data_failure(Some(cut), "connected preceding source"))?,
                     &prior,
                 )?;
-                production.advance(AdvanceInput::Connected {
-                    inputs: inputs.current(cut)?,
-                })
+                production.advance(AdvanceInput::Systems(FrameInput {
+                    borrowed: Borrowed {
+                        connected: Some(game::production::connected::FrameInput {
+                            inputs: inputs.current(cut)?,
+                            map: None,
+                        }),
+                        ..Borrowed::default()
+                    },
+                }))
             }
             Context::ShotInputs(content, tape) => {
                 return super::shot_drawing::InputCut::advance(
@@ -631,13 +637,9 @@ impl Actual {
         match (self, production.state(), outputs) {
             (
                 Self::Connected { content, .. },
-                OwnedState::Connected(state),
-                ProductionOutputs::Connected(outputs),
-            ) => Ok(super::connected::actual(
-                state,
-                &content.appearance,
-                Some(outputs),
-            )),
+                OwnedState::Systems { world, .. },
+                ProductionOutputs::Systems(outputs),
+            ) => super::connected::actual(world, &content.appearance, outputs.movement.as_ref()),
             (
                 Self::Weapons,
                 OwnedState::WeaponsContact(state),
@@ -675,8 +677,8 @@ impl Actual {
 
     pub fn initial(&self, production: &Production) -> Result<Vec<Observation>, Outcome> {
         match (self, production.state()) {
-            (Self::Connected { content, .. }, OwnedState::Connected(state)) => {
-                Ok(super::connected::actual(state, &content.appearance, None))
+            (Self::Connected { content, .. }, OwnedState::Systems { world, .. }) => {
+                super::connected::actual(world, &content.appearance, None)
             }
             (Self::Weapons, OwnedState::WeaponsContact(state)) => Ok(weapons::initial(state)),
             (Self::ShotDrawing, OwnedState::WeaponsContact(state)) => {
