@@ -1,10 +1,9 @@
 # Ceres enemy interactions and drawing
 
-Mechanisms: none
+Mechanisms: types::sprite_budget
 
 C1, enemy-interactions. Covers ordinary power shots at Ceres doors and the shaft's mounted
 vent and burst pictures and the return shaft's combined sprite picture.
-Mechanisms: types::sprite_budget
 Vectors: [enemy-interactions.toml](../../scenarios/vectors/enemy-interactions.toml).
 
 ## Ceres-door beam contact

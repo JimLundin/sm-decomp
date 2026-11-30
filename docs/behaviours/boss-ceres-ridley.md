@@ -1,6 +1,6 @@
 # Ceres Ridley and the escape, parts 1 to 3, the Ceres doors, the shaft as she arrives and Ridley's room as she enters: behaviour spec
 
-Mechanisms: types::bounded, types::palette, types::sprite_budget, types::quake
+Mechanisms: types::bounded, types::palette, types::quake, types::sprite_budget
 
 What the player sees the doors of the Ceres station do: a closed door that slides open as Samus
 comes near and shuts behind her once she has gone, the hiss it makes as it opens, the door in the
@@ -14,8 +14,6 @@ from the oracle's records over time. Vectors:
 [`scenarios/vectors/boss-ceres-ridley.toml`](../../scenarios/vectors/boss-ceres-ridley.toml).
 
 ## Header
-
-Mechanisms: types::bounded, types::palette, types::quake, types::sprite_budget
 
 **Scope: the first of the domain's pieces.** The plan's B8, Ceres Ridley and the escape, is
 specced in pieces, each verifiable on its own. This piece is the Ceres doors: the doors between
