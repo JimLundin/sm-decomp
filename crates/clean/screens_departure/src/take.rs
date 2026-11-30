@@ -1,10 +1,9 @@
-use types::departure::{
+use crate::cut::{Cut, CutEnd, LoadAsk, LoaderWork, SceneReport, StationHandsOn, StationStage};
+use crate::outcome::{CutTaken, FlightStart, LoadOpening, RandomDraw};
+use crate::state::{
     CarriedDestination, DepartureScene, DepartureState, EntryDoor, FlightDestination, LoadStage,
     NextCut, StationCuts,
 };
-
-use crate::cut::{Cut, CutEnd, LoadAsk, LoaderWork, SceneReport, StationHandsOn, StationStage};
-use crate::outcome::{CutTaken, FlightStart, LoadOpening, RandomDraw};
 
 pub fn take_cut<Health, Sprites>(
     state: &mut DepartureState,
