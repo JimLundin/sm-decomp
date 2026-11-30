@@ -1,5 +1,6 @@
 use super::{Answers, Fault, FileSelect, Options, Screen, Sound, Stepped, finished};
 use crate::production::played::intro;
+use game_mode::SceneEnd;
 use screens_options::{FileStart, MenuBegins, NextPiece};
 use types::options::{Language, WayOut};
 
@@ -23,6 +24,7 @@ pub(super) fn begin(
                 }),
                 finished,
                 drawn: finished,
+                end: None,
                 sounds: Vec::new(),
             }))
         }
@@ -56,6 +58,7 @@ pub(super) fn step(
                 ))),
                 finished,
                 drawn: finished,
+                end: Some(SceneEnd::NewFileReady),
                 sounds: Vec::new(),
             });
         }
@@ -65,6 +68,7 @@ pub(super) fn step(
         screen: Screen::Options(Options { menu, ..options }),
         finished,
         drawn: finished,
+        end: None,
         sounds: sounds.into_iter().map(Sound::Options).collect(),
     })
 }

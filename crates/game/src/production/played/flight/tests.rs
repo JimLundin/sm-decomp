@@ -3,8 +3,8 @@ use screens_flight::{MusicQueue, Rules};
 use std::num::NonZeroU16;
 use types::brightness::Brightness;
 use types::flight::{
-    FlightStage, Keystroke, LabelStep, MusicRequest, RushSpeed, Scene, SceneSetup, SceneTurn,
-    SpriteLooks, TuneDelay,
+    Keystroke, LabelStep, MusicRequest, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks,
+    TuneDelay,
 };
 use types::{
     Pair,
@@ -79,17 +79,17 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
     let frame = crate::production::played::tests::state(Vec::new()).frame;
     let mut journey = Journey::start(frame);
     let scene = scene();
-    let Stage::Flight(flight) = &mut journey.stage else {
-        panic!("the journey starts in flight");
-    };
+    let step = |journey: &mut Journey, end| journey.step(true, end, &scene, Rules::REFERENCE);
     let mut frames = 0;
-    while flight.stage != FlightStage::Done {
-        assert!(played(flight, CLEAR, &scene, Rules::REFERENCE).is_some());
+    let brightness = loop {
+        let report = step(&mut journey, CLEAR).unwrap().unwrap();
         frames += 1;
         assert!(frames < 1000, "the flight ends");
-    }
-    assert_eq!(flight.brightness, Brightness::DARK);
-    let step = |journey: &mut Journey, end| journey.step(true, end, &scene, Rules::REFERENCE);
+        if report.done {
+            break report.brightness;
+        }
+    };
+    assert_eq!(brightness, Brightness::DARK);
     assert_eq!(step(&mut journey, FrameEnd::Lagged), Ok(None));
     assert_eq!(
         journey.stage,

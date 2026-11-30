@@ -8,7 +8,7 @@ use crate::source;
 use crate::source::{NUM_DEMO_SETS, SAMUS_PROFILE};
 use front_end::{Cartridge, CartridgeFrame, Content, FrameInput, Rules};
 use game::exact::save_files::{Format, profile_bytes};
-use game::production::played::front_end;
+use game::production::played::{flight::Journey, front_end};
 use game::state::video::{DMA_CHANNELS, DmaChannel, Registers, Video};
 use oracle_record::{ApuAccess, ApuAccessKind, FrameRecord};
 use screens_boot::{DriverUpload, PowerOnStage, PowerOnState};
@@ -82,28 +82,34 @@ pub(super) fn play(
     let mut run = Run::begin(rom, &previous, rows, row)?;
     run.compare_carried_hardware(&previous, 0)?;
     let mut held = 0;
+    let mut booting = true;
     let mut began = previous.clone();
     for cut in 1..=end {
         let current = rows.record(cut)?;
         if current.video_frame != previous.video_frame.wrapping_add(1) {
             return Err(data_failure(Some(cut), "played rows join"));
         }
-        if super::flight::starts(&previous.wram)? {
+        let (owner, journey) = match run.step(&began, &previous, &current, cut) {
+            Ok(output) => output,
+            Err(outcome) => return Ok(report(held, Stop::At(outcome))),
+        };
+        let expected = screens::expected_mode(&current.wram, booting)
+            .map_err(|outcome| super::at(cut, outcome))?;
+        booting = expected == front_end::ModeKind::PowerOn;
+        if expected != owner {
             return Ok(report(
                 held,
                 Stop::At(Outcome::Difference {
                     cut,
-                    field: "flight.active".into(),
+                    field: "game-mode.active".into(),
                 }),
             ));
         }
-        if let Err(outcome) = run.step(&began, &previous, &current, cut) {
-            return Ok(report(held, Stop::At(outcome)));
-        }
         held = held.saturating_add(1);
         if cut < end
-            && let Some(continuation) = run.flight(&current, cut)?
+            && let Some(journey) = journey
         {
+            let continuation = run.flight(journey, &current, cut)?;
             let (more, stop) = run.continue_flight(
                 continuation,
                 rows,
@@ -288,7 +294,7 @@ impl Run {
         previous: &FrameRecord,
         record: &FrameRecord,
         cut: u64,
-    ) -> Result<(), Outcome> {
+    ) -> Result<(front_end::ModeKind, Option<Journey>), Outcome> {
         let before = self.state.clone();
         let ended = matches!(before, front_end::State::PowerOn(_)) && upload_ended(&record.apu_log);
         let loading = matches!(before, front_end::State::PowerOn(power_on) if power_on.model.stage == PowerOnStage::SoundLoading);
@@ -325,9 +331,9 @@ impl Run {
         let answers =
             Borrowed::read(began, previous, record).map_err(|outcome| super::at(cut, outcome))?;
         let was_started = self.cartridge.started().is_some();
-        let sounds = self
+        let report = self
             .state
-            .step_with_cartridge(
+            .step_with_cartridge_report(
                 &mut self.cartridge,
                 &self.format,
                 &CartridgeFrame {
@@ -376,13 +382,14 @@ impl Run {
                         Some(Queues::read(previous).map_err(|outcome| super::at(cut, outcome))?);
                 }
                 self.sounds
-                    .extend(sounds.into_iter().filter_map(screens::sound_code));
+                    .extend(report.sounds.into_iter().filter_map(screens::sound_code));
                 self.compare_screens(&after, previous, record, finished, cut)
             }
             (front_end::State::Screens(_), front_end::State::PowerOn(_)) => {
                 Err(data_failure(Some(cut), "played front end back at power-on"))
             }
-        }
+        }?;
+        Ok((report.mode, report.ceres_flight))
     }
 
     fn compare_working_profile(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
@@ -409,20 +416,18 @@ impl Run {
 
     fn flight(
         &mut self,
+        journey: Journey,
         record: &FrameRecord,
         cut: u64,
-    ) -> Result<Option<super::flight::Continuation>, Outcome> {
+    ) -> Result<super::flight::Continuation, Outcome> {
         let front_end::State::Screens(screens) = &self.state else {
-            return Ok(None);
+            return Err(data_failure(
+                Some(cut),
+                "flight hand-on outside the screens",
+            ));
         };
         let front_end::Screen::Intro(intro) = &screens.screen else {
-            return Ok(None);
-        };
-        let Some(journey) = game::production::played::flight::Journey::after_intro(
-            &intro.scene,
-            screens.counts.before_room(),
-        ) else {
-            return Ok(None);
+            return Err(data_failure(Some(cut), "flight hand-on outside the intro"));
         };
         let room = intro
             .actors
@@ -469,7 +474,7 @@ impl Run {
             video.dma[0] = self.state.oam_dma();
             continuation.video = Some(video);
         }
-        Ok(Some(continuation))
+        Ok(continuation)
     }
 
     fn continue_flight(

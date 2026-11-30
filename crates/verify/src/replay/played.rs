@@ -52,7 +52,9 @@ use super::{
     Sources, appearance, camera, connected, data_failure, health_tail, movement, read_lock,
 };
 use crate::source;
+use game::production::blackout::ReadyForBlank;
 use game::production::played;
+use game::production::played::front_end::ModeKind;
 use oracle_record::FrameRecord;
 use platform::{
     Controller, fetch_under_way, fetching_contents, finished, music_ready, parity, polled,
@@ -571,8 +573,14 @@ impl<'a> Run<'a> {
                 return Err(data_failure(Some(cut), "played rows join"));
             }
             let (row, local) = rows.place(cut)?;
-            match self.step(controller, &previous, &current, cut, (&row, local)) {
-                Ok(fields) => {
+            let room_progress = match self.step_with_room_handoff(
+                controller,
+                &previous,
+                &current,
+                cut,
+                (&row, local),
+            ) {
+                Ok((fields, _, progress)) => {
                     #[cfg(test)]
                     if fields.iter().any(|field| field.field == play_time::FIELD) {
                         rows.clock_cuts.push(cut);
@@ -598,18 +606,14 @@ impl<'a> Run<'a> {
                         return Ok((held, Stop::At(at(cut, outcome))));
                     }
                     matched(self, cut, fields)?;
+                    progress
                 }
                 Err(outcome) => return Ok((held, Stop::At(at(cut, outcome)))),
-            }
+            };
             held = held.saturating_add(1);
-            if cut < end
-                && self
-                    .blackout
-                    .as_ref()
-                    .is_some_and(game::production::blackout::LiveRoom::awaits_blank)
-            {
+            if cut < end && room_progress.is_some() {
                 let next = cut.saturating_add(1);
-                match self.take_departure(controller, next) {
+                match self.carry_blackout(controller, next) {
                     Ok((shaft, assets)) => {
                         let (more, stop) =
                             explosion::through_shaft(shaft, assets, rows, current, next..=end)?;
@@ -638,7 +642,7 @@ impl<'a> Run<'a> {
         explosion::carry::check_placement_and_maps(&self.state, started, record, cut)
     }
 
-    fn take_departure(
+    fn carry_blackout(
         &mut self,
         controller: Controller,
         next: u64,
@@ -777,6 +781,18 @@ impl<'a> Run<'a> {
         cut: u64,
         place: (&str, u64),
     ) -> Result<(Vec<Observation>, played::Outputs), Outcome> {
+        self.step_with_room_handoff(controller, previous, current, cut, place)
+            .map(|(fields, outputs, _)| (fields, outputs))
+    }
+
+    fn step_with_room_handoff(
+        &mut self,
+        controller: Controller,
+        previous: &FrameRecord,
+        current: &FrameRecord,
+        cut: u64,
+        place: (&str, u64),
+    ) -> Result<(Vec<Observation>, played::Outputs, Option<ReadyForBlank>), Outcome> {
         let preparing = self.state.arrival.preparing();
         if !preparing && polled(previous) {
             controller.check_poll(&previous.wram, cut)?;
@@ -829,8 +845,14 @@ impl<'a> Run<'a> {
                 cut: Some(cut),
                 dependency: format!("played frame {fault:?}"),
             })?;
-        self.blackout_turn(
-            outputs.elevator_reach,
+        if self.cartridge.is_some() && arrival::handoff(previous, current)? != outputs.next_mode {
+            return Err(Outcome::Difference {
+                cut,
+                field: "game-mode.active".into(),
+            });
+        }
+        let room_progress = self.blackout_turn(
+            (outputs.elevator_reach, outputs.next_mode),
             before,
             passing.work_begun,
             standing_view,
@@ -858,7 +880,7 @@ impl<'a> Run<'a> {
             actual.push(same(fresh == self.state.progress));
         }
         self.compare_room_publications(&outputs, &frame, &passing, (&mut expected, &mut actual))?;
-        Ok((expected, outputs))
+        Ok((expected, outputs, room_progress))
     }
 
     fn compare_room_publications(
@@ -932,7 +954,7 @@ impl<'a> Run<'a> {
 
     fn blackout_turn(
         &mut self,
-        reach: Option<boss_ceres_ridley::ElevatorLock>,
+        (reach, mode): (Option<boss_ceres_ridley::ElevatorLock>, Option<ModeKind>),
         before: (
             types::ceres_blackout::FinishedPasses,
             types::ceres_blackout::StatusBarFrames,
@@ -941,14 +963,14 @@ impl<'a> Run<'a> {
         view: game::state::video::Mode7,
         publishes: bool,
         (previous, hud_frame, cut): (&FrameRecord, &played::HudFrame, u64),
-    ) -> Result<(), Outcome> {
+    ) -> Result<Option<ReadyForBlank>, Outcome> {
         use game::production::blackout::LiveRoom;
         let unsupported = |fault| Outcome::Unsupported {
             cut: None,
             dependency: format!("live shaft blackout {fault:?}"),
         };
-        match (&mut self.blackout, reach) {
-            (None, Some(reach)) => {
+        match (&mut self.blackout, reach, mode) {
+            (None, Some(reach), Some(ModeKind::Blackout)) => {
                 let ordinary = self
                     .state
                     .ordinary_hud(hud_frame, super::blackout::seed::unproduced(previous)?)
@@ -959,25 +981,25 @@ impl<'a> Run<'a> {
                         .map_err(unsupported)?,
                 );
             }
-            (Some(_), Some(_)) => {
+            (_, Some(_), _) => {
                 return Err(Outcome::Difference {
                     cut,
                     field: "shaft.elevator-reach".into(),
                 });
             }
-            (Some(scene), None) if worked => {
+            (Some(scene), None, _) if worked => {
                 let standing = game::production::blackout::StandingFrame::from_locked(
                     &self.state.samus,
                     self.state.camera.position(),
                     view,
                 );
-                scene
+                return scene
                     .worked(&mut self.state, standing, publishes)
-                    .map_err(unsupported)?;
+                    .map_err(unsupported);
             }
-            (Some(_) | None, None) => {}
+            (Some(_) | None, None, _) => {}
         }
-        Ok(())
+        Ok(None)
     }
 
     fn preparing_fields(

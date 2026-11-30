@@ -1,9 +1,11 @@
 use super::played::{departure, explosion, landing_site};
+use super::scene_mode;
 use super::{
     AdmissionFault, ProductionFault, ProductionOutputs, Unsupported, blackout, save_files,
 };
 use crate::state::video::{DMA_CHANNELS, Video};
 use data::assets::countdown::IndirectHdmaStart;
+use game_mode::{ModeKind, SceneEnd};
 use serde::{Deserialize, Serialize};
 use types::landing_load::Destination;
 use types::zebes::SubtitleChoice;
@@ -85,6 +87,14 @@ impl State {
                 let Some(dispatch) = out.dispatch else {
                     return Ok(ProductionOutputs::Blackout(Box::new(out)));
                 };
+                scene_mode::require(
+                    ModeKind::Blackout,
+                    SceneEnd::StationDispatched,
+                    ModeKind::Station,
+                )
+                .ok_or(ProductionFault::Unsupported(Unsupported::Departure(
+                    departure::Fault::Timing,
+                )))?;
                 let mut cinematic = shaft
                     .dispatch(&dispatch, rules.station.effects)
                     .map_err(|why| ProductionFault::Unsupported(Unsupported::Departure(why)))?;
@@ -153,13 +163,13 @@ impl Shaft {
             random: self.blackout.owners.random.number.0,
         };
         Ok(Cinematics {
-            run: departure::Run {
-                scene: departure::Scene::Station(Box::new(station)),
-                departure: types::departure::DepartureState::dispatched(departure::entry_door(
+            run: departure::Run::from_station(
+                station,
+                types::departure::DepartureState::dispatched(departure::entry_door(
                     self.entry_door,
                 )),
                 carry,
-            },
+            ),
             files: Box::new(self.blackout.owners.files.clone()),
         })
     }

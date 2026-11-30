@@ -2,7 +2,7 @@ use super::word;
 use crate::replay::compare::Observation;
 use crate::replay::{data_failure, result::Outcome};
 use crate::source;
-use game::production::played;
+use game::production::played::{self, front_end::ModeKind};
 use oracle_record::{Cut, FrameRecord};
 use types::arrival::{ArrivalStage, ArrivalState, FadeFrames, StatusBarWait};
 use types::brightness::{Blanking, Brightness, Level};
@@ -14,8 +14,22 @@ const FADE_COUNTER: source::WramWord = source::WramWord {
 const PREPARING: u16 = 0x1F;
 const FADING_IN: u16 = 0x07;
 const PLAYING: core::ops::RangeInclusive<u16> = 0x08..=0x0B;
+const LOCKED: u16 = 0x20;
 const BLANK: u8 = 0x80;
 const LEVEL: u8 = 0x0F;
+
+pub(super) fn handoff(
+    previous: &FrameRecord,
+    current: &FrameRecord,
+) -> Result<Option<ModeKind>, Outcome> {
+    let before = word(&previous.wram, source::GAME_STATE)?;
+    let after = word(&current.wram, source::GAME_STATE)?;
+    Ok(match (before, after) {
+        (FADING_IN, after) if PLAYING.contains(&after) => Some(ModeKind::Rooms),
+        (before, LOCKED) if before != LOCKED => Some(ModeKind::Blackout),
+        _ => None,
+    })
+}
 
 fn stage(wram: &[u8]) -> Result<ArrivalStage, Outcome> {
     match word(wram, source::GAME_STATE)? {

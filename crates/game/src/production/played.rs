@@ -127,6 +127,7 @@ pub struct Outputs {
     pub shaft_actors: Option<boss_ceres_ridley::OverlayTurn>,
     pub shaft_sound_offer: Option<audio_transport::Offer>,
     pub elevator_reach: Option<boss_ceres_ridley::ElevatorLock>,
+    pub next_mode: Option<game_mode::ModeKind>,
     pub ridley: Option<RidleyRun>,
     pub warning: Option<warning::Output>,
     pub steam_hit: Option<types::Hit>,
@@ -152,6 +153,7 @@ impl Outputs {
             shaft_actors: None,
             shaft_sound_offer: None,
             elevator_reach: None,
+            next_mode: None,
             ridley: None,
             warning: None,
             steam_hit: None,
@@ -176,6 +178,7 @@ pub enum Fault {
     HudInput(UnproducedInput),
     HudStartup,
     ArrivalNews,
+    ArrivalHandoff,
     ShaftRaster,
     RidleyMainScreen,
     ArrivalGraphics,
@@ -331,7 +334,9 @@ impl State {
         self.quake = quake;
         self.finish_room_frame(doors.report.finishing, passing.publishes, random);
         self.play_time = play_time::after_work(self.play_time, health.state, passing.work_begun);
-        self.after_play(content, rules);
+        let next_mode = self
+            .after_play(content, rules)?
+            .or_else(|| super::scene_mode::rooms_mode(elevator_reach.is_some()));
         Ok(Outputs {
             movement: her.outcome,
             samus_body: sprites.samus,
@@ -344,6 +349,7 @@ impl State {
             shaft_actors: enemies.shaft_actors,
             shaft_sound_offer,
             elevator_reach,
+            next_mode,
             ridley: enemies.ridley,
             warning: enemies.warning,
             steam_hit: enemies.steam_hit,
