@@ -211,7 +211,7 @@ leaks = [
 ]
 
 ["crates/game/src/production/played/intro.rs"]
-decisions = 50
+decisions = 33
 leaks = [
     "4.2, screens_intro: the intro's first State and which stages need a room",
 ]

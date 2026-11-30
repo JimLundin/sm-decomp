@@ -1,26 +1,28 @@
 use super::{Fault, FightInput, FrameEnd, State, admit, begins, content, play_work_frame, played};
-use data::assets::intro::{Colour, Cue, DissolveSets, Palette, Scene, Shows, Step};
+use data::assets::intro::{Colour, DissolveSets, Palette, Scene};
 use screens_intro::{
     Equipment, FightReply, FlashbackRequest, IntroEvent, Language, Rules, TrackReply,
 };
 use types::intro::{
     Blanking, Brightness, BrightnessLevel, ClickTurn, FadeFrames, FadingColours, FightVisibility,
-    Glows, IntroStage, IntroState, StageWait,
+    Glows, IntroStage, IntroState, Shows, Signal, StageWait,
 };
+
+use types::program::{Frames, Program, Step};
 
 fn scene() -> Scene {
     let none = || DissolveSets {
         dims: vec![],
         brightens: vec![],
     };
-    let wait = vec![
+    let wait = Program(vec![
         Step::Show {
             shows: Shows::Nothing,
-            hold: 1,
+            hold: Frames::ONE,
         },
-        Step::Cue(Cue::Finish),
+        Step::Signal(Signal::Finish),
         Step::End,
-    ];
+    ]);
     Scene {
         page_one: wait.clone(),
         page_two: wait.clone(),

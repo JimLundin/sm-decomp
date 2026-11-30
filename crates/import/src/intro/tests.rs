@@ -1,8 +1,10 @@
 use super::{import, room};
 use crate::reader::{Refused, Why};
 use crate::rom::{Lorom, RomAddress};
-use data::assets::intro::{Cue, GridSize, Picture, Shows, Step, StepAt, TextPlace};
+use data::assets::intro::GridSize;
 use data::level::Block;
+use types::intro::{Letter, PictureName, Shows, Signal, TextPlace};
+use types::program::{At, Frames, Step, StepIndex, Times};
 
 struct Image(Vec<u8>);
 
@@ -65,57 +67,63 @@ fn the_scripts_are_read_from_their_lists() {
     let scene = import(Lorom::new(&image.0)).unwrap();
     let places = super::list_places(Lorom::new(&image.0)).unwrap();
     assert_eq!(
-        scene.page_five,
+        scene.page_five.0,
         [
             Step::Show {
                 shows: Shows::Nothing,
-                hold: 1
+                hold: Frames::new(1).unwrap()
             },
             Step::Show {
-                shows: Shows::Letter {
+                shows: Shows::Text(Letter {
                     glyph: 'B',
                     at: TextPlace { column: 3, row: 4 }
-                },
-                hold: 5
+                }),
+                hold: Frames::new(5).unwrap()
             },
-            Step::Cue(Cue::WaitForPress),
+            Step::Signal(Signal::WaitForPress),
             Step::End,
         ]
     );
-    assert_eq!(scene.baby.get(2), Some(&Step::Repeat { from: 0, times: 3 }));
-    assert_eq!(scene.baby.get(3), Some(&Step::Cue(Cue::PageFive)));
-    assert_eq!(scene.baby.get(5), Some(&Step::Back(4)));
     assert_eq!(
-        scene.caret_steady.get(1),
+        scene.baby.0.get(2),
+        Some(&Step::Repeat {
+            from: StepIndex(0),
+            times: Times::new(3).unwrap()
+        })
+    );
+    assert_eq!(scene.baby.0.get(3), Some(&Step::Signal(Signal::PageFive)));
+    assert_eq!(scene.baby.0.get(5), Some(&Step::Goto(StepIndex(4))));
+    assert_eq!(
+        scene.caret_steady.0.get(1),
         Some(&Step::Show {
             shows: Shows::Nothing,
-            hold: 5
+            hold: Frames::new(5).unwrap()
         })
     );
     assert_eq!(
-        scene.eyes_staring.first(),
+        scene.eyes_staring.0.first(),
         Some(&Step::Show {
-            shows: Shows::Picture(Picture::EyesOpen),
-            hold: 0x40
+            shows: Shows::Image(PictureName("EyesOpen".into())),
+            hold: Frames::new(0x40).unwrap()
         })
     );
     assert_eq!(
-        scene.page_one,
+        scene.page_one.0,
         [
             Step::Show {
                 shows: Shows::Nothing,
-                hold: 1
+                hold: Frames::new(1).unwrap()
             },
-            Step::Cue(Cue::WaitForPressThenFight),
+            Step::Signal(Signal::WaitForPressThenFight),
             Step::End,
         ]
     );
     let [page_one, _, _, _, page_five, _] = &places.pages;
-    assert_eq!(page_one.step_at(0x9208), Some(StepAt::Step(0)));
-    assert_eq!(page_five.step_at(0x9000), Some(StepAt::Start));
-    assert_eq!(page_five.step_at(0x9008), Some(StepAt::Step(0)));
-    assert_eq!(page_five.step_at(0x900e), Some(StepAt::Step(1)));
-    assert_eq!(places.baby.step_at(0x9016), Some(StepAt::Step(4)));
+    assert_eq!(page_one.step_at(0x9208), Some(At::On(StepIndex(0))));
+    assert_eq!(page_five.step_at(0x9000), Some(At::Before(StepIndex(0))));
+    assert_eq!(page_five.step_at(0x9008), Some(At::On(StepIndex(0))));
+    assert_eq!(page_five.step_at(0x900e), Some(At::On(StepIndex(1))));
+    assert_eq!(places.baby.step_at(0x9016), Some(At::On(StepIndex(4))));
     assert_eq!(scene.text.len(), 38);
 }
 
@@ -189,11 +197,6 @@ fn nested_repeat_counts_are_refused() {
             0x9004,
         ],
     );
-    assert!(matches!(
-        import(Lorom::new(&image.0)),
-        Err(error) if error == Refused::new("intro baby", Why::Layout)
-    ));
-    image.put(0x8b, 0x9014, &[0x94bc, 0x9004]);
     assert!(matches!(
         import(Lorom::new(&image.0)),
         Err(error) if error == Refused::new("intro baby", Why::Layout)

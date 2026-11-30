@@ -1,6 +1,7 @@
 use super::{
-    BABY_COUNT, BABY_LIST, BABY_TIMER, BABY_X, BABY_Y, Baby, BabyScript, IntroStage, Outcome, Pair,
-    Pan, Progress, Reading, ScriptPlace, Wrapping, data_failure, source, step_at, word, wram,
+    BABY_COUNT, BABY_LIST, BABY_TIMER, BABY_X, BABY_Y, Baby, BabyScript, Cursor, IntroStage,
+    Outcome, Pair, Pan, Reading, ScriptPlace, Times, Wrapping, data_failure, hold, source, step_at,
+    word, wram,
 };
 
 const SCENE_TILEMAP: super::WramWord = wram("CINEMATIC_SCENE_TILEMAP", 0x58);
@@ -101,10 +102,10 @@ pub(super) fn baby(
         },
         script: ScriptPlace {
             script,
-            progress: Progress {
-                step: step_at(places, list)?,
-                hold: word(wram, BABY_TIMER)?,
-                repeat_left: (count > 0 && count < 10).then_some(count),
+            cursor: Cursor {
+                at: step_at(places, list)?,
+                hold: hold(wram, BABY_TIMER)?,
+                counter: Times::new(count).filter(|_| count < 10),
             },
         },
     }))

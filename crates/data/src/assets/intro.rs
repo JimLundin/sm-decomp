@@ -1,54 +1,10 @@
-pub use types::intro::{StepAt, TextPlace};
+use types::intro::Script;
 pub use types::intro_rooms::GridSize;
 use types::intro_rooms::IntroRoomContent;
 use types::room_cell::{Mark, RoomCell};
 pub use types::{Colour, Palette};
 
 use crate::level::cell;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Picture {
-    EyesOpen,
-    EyesHalfOpen,
-    EyesClosed,
-    EyesStaring,
-    BabyFirst,
-    DeliveryFirst,
-    DeliverySecond,
-    DeliveryThird,
-    BabySecond,
-    BabyThird,
-    Caret,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Shows {
-    Nothing,
-    Picture(Picture),
-    Letter { glyph: char, at: TextPlace },
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Cue {
-    PageFive,
-    PageFour,
-    WaitForDelivery,
-    WaitForExamination,
-    WaitForPress,
-    WaitForPressThenFight,
-    WaitForDiscovery,
-    CaretBlinks,
-    Finish,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Step {
-    Show { shows: Shows, hold: u16 },
-    Back(usize),
-    Repeat { from: usize, times: u16 },
-    Cue(Cue),
-    End,
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DissolveSets {
@@ -58,18 +14,18 @@ pub struct DissolveSets {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Scene {
-    pub page_one: Vec<Step>,
-    pub page_two: Vec<Step>,
-    pub page_three: Vec<Step>,
-    pub page_four: Vec<Step>,
-    pub page_five: Vec<Step>,
-    pub page_six: Vec<Step>,
-    pub eyes_blinking: Vec<Step>,
-    pub eyes_staring: Vec<Step>,
-    pub baby: Vec<Step>,
-    pub delivery: Vec<Step>,
-    pub caret_steady: Vec<Step>,
-    pub caret_blinking: Vec<Step>,
+    pub page_one: Script,
+    pub page_two: Script,
+    pub page_three: Script,
+    pub page_four: Script,
+    pub page_five: Script,
+    pub page_six: Script,
+    pub eyes_blinking: Script,
+    pub eyes_staring: Script,
+    pub baby: Script,
+    pub delivery: Script,
+    pub caret_steady: Script,
+    pub caret_blinking: Script,
     pub full: Palette,
     pub into_fight: DissolveSets,
     pub out_of_fight: DissolveSets,
