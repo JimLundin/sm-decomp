@@ -48,7 +48,7 @@ impl StandingFrame {
     }
 }
 
-pub(crate) fn prepare(batch: &mut NmiBatch, frame: StandingFrame, art: &Art) -> Result<(), Fault> {
+pub fn prepare(batch: &mut NmiBatch, frame: StandingFrame, art: &Art) -> Result<(), Fault> {
     let body = elevator_standing_picture(
         ElevatorDrawing::Locked {
             pose: frame.pose,
