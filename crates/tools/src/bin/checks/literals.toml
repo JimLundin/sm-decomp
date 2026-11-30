@@ -40,12 +40,6 @@
 "impl Platform::fn publish" = { "0xff00" = 1, "4" = 1 }
 "struct Platform" = { "4" = 1 }
 
-["crates/game/src/production/connected.rs"]
-"impl State::fn early_map" = { "2" = 1 }
-
-["crates/game/src/production/connected/early_map.rs"]
-"struct State" = { "2" = 1 }
-
 ["crates/game/src/production/connected/inputs.rs"]
 "struct CameraInputs" = { "2" = 2 }
 
@@ -191,3 +185,6 @@
 
 ["crates/game/src/samus_appearance_bridge/elevator.rs"]
 "fn accepts" = { "128" = 1, "2" = 1 }
+
+["crates/game/src/world.rs"]
+"struct World" = { "2" = 1 }
