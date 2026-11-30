@@ -1,13 +1,13 @@
 use core::num::Wrapping;
 
-use types::flight::{DriftingSprite, FlightSprites, Plane, SpriteWrap};
-use types::{Fixed, Parts, fixed};
+use types::flight::{DriftingSprite, FlightSprites, SpriteWrap};
+use types::{Fixed, Pair, Parts, fixed};
 
 const STAR_SPEED_RISE: i16 = 128;
 const SPEED_TO_FRACTION: i32 = 256;
 const WRAP_WIDTH: u16 = 512;
 
-pub fn rush(sprites: &mut FlightSprites, plane: &mut Plane) {
+pub fn rush(sprites: &mut FlightSprites, scroll: &mut Pair<Fixed>) {
     let Some(stars) = sprites.rushing_stars.as_mut() else {
         return;
     };
@@ -17,7 +17,7 @@ pub fn rush(sprites: &mut FlightSprites, plane: &mut Plane) {
             .wrapping_mul(SPEED_TO_FRACTION)
             .cast_unsigned(),
     );
-    for place in [&mut stars.place, &mut plane.position] {
+    for place in [&mut stars.place, scroll] {
         place.x += step;
         place.y += step;
     }

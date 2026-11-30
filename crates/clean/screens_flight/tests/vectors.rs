@@ -5,17 +5,18 @@ use std::num::NonZeroU16;
 
 use enum_map::{EnumMap, enum_map};
 use screens_flight::{
-    Appearance, DrawnSprite, FrameReport, Landing, MusicQueue, RandomDraws, Rules, State, hands_on,
-    step,
+    Appearance, DrawnSprite, FlightView, FrameReport, Landing, MusicQueue, PlaneOverflow,
+    RandomDraws, Rules, State, hands_on, step,
 };
 use serde::Deserialize;
 use types::brightness::{Blanking, Brightness, Level};
 use types::flight::{
-    Angle, Drift, Drifter, DriftingSprite, FadeFrames, FlightSprites, FlightStage, Keystroke,
-    LabelPlace, LabelProgress, LabelStep, Look, MusicRequest, PieceOffset, Plane, RushSpeed, Scene,
-    SceneSetup, SceneTurn, SpriteLooks, SpritePlacement, SpriteWrap, StarRush, TuneDelay,
-    TypedLetter, VortexLook, VortexSprite, Zoom,
+    Drift, Drifter, DriftingSprite, FadeFrames, FlightSprites, FlightStage, Keystroke, LabelPlace,
+    LabelProgress, LabelStep, Look, MusicRequest, PieceOffset, RushSpeed, Scene, SceneSetup,
+    SceneTurn, SpriteLooks, SpritePlacement, SpriteWrap, StarRush, TuneDelay, TypedLetter,
+    VortexLook, VortexSprite,
 };
+use types::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use types::sprite_budget::{Draw, Pieces, Placing};
 use types::{Colour, Fixed, Pair, fixed};
 
@@ -64,7 +65,7 @@ type PlaceRow = [(i16, String); 2];
 struct StateRow {
     stage: String,
     angle: String,
-    zoom: Zoom,
+    zoom: PlaneZoom,
     plane: PlaceRow,
     sprites: SpritesRow,
     flash: [u16; 3],
@@ -140,7 +141,7 @@ struct LooksRow {
 #[serde(deny_unknown_fields)]
 struct ReadyRow {
     angle: String,
-    zoom: Zoom,
+    zoom: PlaneZoom,
     plane: [i16; 2],
     stars: [i16; 2],
     speed: i16,
@@ -281,8 +282,8 @@ struct TypedRow {
     row: u16,
 }
 
-fn angle(hex: &str) -> Angle {
-    Angle(u8::from_str_radix(hex, 16).expect("an angle is a hex byte"))
+fn angle(hex: &str) -> PlaneAngle {
+    PlaneAngle(u8::from_str_radix(hex, 16).expect("an angle is a hex byte"))
 }
 
 fn part(whole: i16, fraction: &str) -> Fixed {
@@ -387,10 +388,10 @@ fn stage(row: &StateRow) -> FlightStage {
 fn state(row: &StateRow) -> State {
     State {
         stage: stage(row),
-        plane: Plane {
+        pose: PlanePose {
             angle: angle(&row.angle),
             zoom: row.zoom,
-            position: place(&row.plane),
+            scroll: place(&row.plane),
         },
         sprites: sprites(&row.sprites, row.vortex_look),
         flash: Colour::from_channels(row.flash),
@@ -465,8 +466,8 @@ fn label_step(row: &StepRow) -> LabelStep {
 }
 
 const STAND_IN_SETUP: SceneSetup = SceneSetup {
-    angle: Angle(0),
-    zoom: Zoom::NONE,
+    angle: PlaneAngle::SQUARE,
+    zoom: PlaneZoom::NONE,
     plane: Pair { x: 0, y: 0 },
     stars: Pair { x: 0, y: 0 },
     speed: RushSpeed(0),
@@ -484,7 +485,7 @@ fn scene(row: Option<&SceneRow>) -> Scene {
         });
     let turn = row.and_then(|row| row.turn.as_ref()).map_or_else(
         || SceneTurn {
-            angle: Angle(0),
+            angle: PlaneAngle::SQUARE,
             plane: Pair { x: 0, y: 0 },
             sprites: EnumMap::default(),
             vortex: None,
@@ -495,6 +496,7 @@ fn scene(row: Option<&SceneRow>) -> Scene {
         .and_then(|row| row.label.as_ref())
         .map_or_else(Vec::new, |steps| steps.iter().map(label_step).collect());
     Scene {
+        origin: Scene::SHIPPED_ORIGIN,
         setup,
         turn,
         label,
@@ -506,6 +508,12 @@ fn vectors() -> Vec<Vector> {
     toml::from_str::<VectorFile>(&vector_file::read("screens-flight").unwrap())
         .expect("the vector file reads in its format")
         .vector
+}
+
+fn queue_status(track_waits: bool) -> MusicQueue {
+    use MusicQueue::{Clear, TrackWaits};
+
+    if track_waits { TrackWaits } else { Clear }
 }
 
 fn run(vector: &Vector) -> Vec<String> {
@@ -528,11 +536,7 @@ fn run(vector: &Vector) -> Vec<String> {
             rhythm: rules.rhythm,
         });
     let inputs = vector.inputs.as_ref();
-    let music = if inputs.and_then(|inputs| inputs.track_waits) == Some(true) {
-        MusicQueue::TrackWaits
-    } else {
-        MusicQueue::Clear
-    };
+    let music = queue_status(inputs.and_then(|inputs| inputs.track_waits) == Some(true));
     let scene = scene(inputs.and_then(|inputs| inputs.scene.as_ref()));
     let mut actual = state(
         vector
@@ -541,7 +545,7 @@ fn run(vector: &Vector) -> Vec<String> {
             .expect("a frame's vector has a before"),
     );
     let report = step(&mut actual, &scene, music, rules);
-    assert_eq!(screens_flight::transform(&actual.plane), report.transform);
+    assert_eq!(transform(actual.pose), report.plane, "{}", vector.id);
     let mut differences = Vec::new();
     if actual != expected {
         differences.push(format!("state: expected {expected:?}, got {actual:?}"));
@@ -557,7 +561,7 @@ fn run(vector: &Vector) -> Vec<String> {
 }
 
 fn plane_differences(output: &OutputRow, report: &FrameReport) -> Vec<String> {
-    let transform = report.transform;
+    let transform = report.plane.matrix;
     let got_transform = [transform.a, transform.b, transform.c, transform.d];
     let mut differences = Vec::new();
     if output
@@ -571,11 +575,11 @@ fn plane_differences(output: &OutputRow, report: &FrameReport) -> Vec<String> {
     }
     if output
         .scroll
-        .is_some_and(|wanted| whole(wanted) != report.scroll)
+        .is_some_and(|wanted| whole(wanted) != report.plane.scroll)
     {
         differences.push(format!(
             "scroll: expected {:?}, got {:?}",
-            output.scroll, report.scroll
+            output.scroll, report.plane.scroll
         ));
     }
     differences
@@ -699,4 +703,135 @@ fn every_vector_passes() {
         })
         .collect();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+fn check_picture(
+    report: &FrameReport,
+    view: FlightView,
+    origin: Pair<i16>,
+    overflow: PlaneOverflow,
+    blanking: Blanking,
+) {
+    assert_eq!(
+        (
+            report.view,
+            report.origin,
+            report.view.plane_overflow(),
+            report.brightness.blanking
+        ),
+        (view, origin, overflow, blanking),
+    );
+}
+
+#[test]
+fn flight_display_selects_picture() {
+    let mut scene = scene(None);
+    scene.setup.zoom = PlaneZoom::held(16);
+    scene.turn.angle = PlaneAngle(0x20);
+    scene.turn.sprites[Drifter::Station] = Some(placement(&(60, 140, 4096, true)));
+    scene.label.push(LabelStep {
+        keystroke: Keystroke::Pause,
+        hold: NonZeroU16::MIN,
+    });
+    let mut state = State::begins();
+    let origin = whole([56, 24]);
+    let mut finish = |queue| step(&mut state, &scene, queue, Rules::REFERENCE);
+    let waiting = queue_status(true);
+    let ready = queue_status(false);
+    for _ in 0..2 {
+        let report = finish(waiting);
+        check_picture(
+            &report,
+            FlightView::GunshipPlane,
+            origin,
+            PlaneOverflow::Transparent,
+            Blanking::Blanked,
+        );
+    }
+    let first_visible = finish(ready);
+    check_picture(
+        &first_visible,
+        FlightView::GunshipPlane,
+        origin,
+        PlaneOverflow::Transparent,
+        Blanking::Shown,
+    );
+    let turned = finish(ready);
+    check_picture(
+        &turned,
+        FlightView::GunshipPlane,
+        origin,
+        PlaneOverflow::Transparent,
+        Blanking::Shown,
+    );
+    assert_ne!(first_visible.plane.matrix, turned.plane.matrix);
+
+    for _ in 0..351 {
+        let flying = finish(ready);
+        check_picture(
+            &flying,
+            FlightView::GunshipPlane,
+            origin,
+            PlaneOverflow::Transparent,
+            Blanking::Shown,
+        );
+    }
+    let station = finish(ready);
+    check_picture(
+        &station,
+        FlightView::StationTiles,
+        origin,
+        PlaneOverflow::Cleared,
+        Blanking::Shown,
+    );
+    assert_eq!(station.sprites.len(), 1);
+    for _ in 0..30 {
+        let fading = finish(ready);
+        check_picture(
+            &fading,
+            FlightView::StationTiles,
+            origin,
+            PlaneOverflow::Cleared,
+            Blanking::Shown,
+        );
+    }
+    let last = finish(ready);
+    check_picture(
+        &last,
+        FlightView::StationTiles,
+        origin,
+        PlaneOverflow::Cleared,
+        Blanking::Blanked,
+    );
+    assert!(last.done);
+    assert_eq!(last.plane, transform(PlanePose::CLEARED));
+}
+
+#[test]
+fn station_keeps_the_imported_origin() {
+    let origin = whole([-7, 39]);
+    let mut scene = scene(None);
+    scene.origin = origin;
+    let mut state = State::begins();
+    state.stage = FlightStage::FlyingAway;
+    state.brightness = Brightness::FULLY_UP;
+    state.pose.zoom = PlaneZoom::held(8160);
+    let ready = queue_status(false);
+    let flying = step(&mut state, &scene, ready, Rules::REFERENCE);
+    check_picture(
+        &flying,
+        FlightView::GunshipPlane,
+        origin,
+        PlaneOverflow::Transparent,
+        Blanking::Shown,
+    );
+    let station = step(&mut state, &scene, ready, Rules::REFERENCE);
+    check_picture(
+        &station,
+        FlightView::StationTiles,
+        origin,
+        PlaneOverflow::Cleared,
+        Blanking::Shown,
+    );
+    assert_eq!(station.plane.scroll, whole([0, 0]));
 }
