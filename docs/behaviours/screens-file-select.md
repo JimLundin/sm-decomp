@@ -150,7 +150,7 @@ title's screen (`Blank(0)`) and `Loading` at step 0.
 - switch: parameter
 - Each finished frame of `Brightening` runs the [screen-light spec](screen-light.md)'s
   `menu_brightens` row. The row brightens one level at a count of 0, restarts at `p - 1` and
-  keeps that restart at full. Counts above `p - 1` can be restored and count down one per
+  keeps that restart at full. A restored count above `p - 1` decreases by 1 on each
   finished frame.
 - `Brightening` with a fade wait `w` above 0, a finished frame → `w - 1` [R-brighten-waits].
 - `Brightening` with the fade wait at 0, a finished frame → one level up, the fade wait back to

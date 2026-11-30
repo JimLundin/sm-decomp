@@ -344,7 +344,7 @@ entries = ["MenuDims"]
 rules = { menu_pace = 3 }
 before = { stage = "leaving", screen = ["lit", 1], fade_wait = 0, cursor = "slot-a", offered = false }
 finished = 1
-after = { stage = "options-begin", screen = ["blank", 0] }
+after = { stage = "options-begin", screen = ["blank", 0], fade_wait = 2 }
 
 [[vector]]
 id = "A-pace-3-waits"
