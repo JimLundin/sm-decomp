@@ -100,14 +100,11 @@ pub(super) fn restored_station(scene: &departure::Scene, phase: DepartureScene) 
 
 pub(super) fn station_work(
     station: &explosion::State,
-    capacity: types::WholeEnergy,
     handed_on: bool,
     continuing: impl FnOnce() -> Result<StationStage, departure::Fault>,
 ) -> Result<SceneReport<samus_health::State, Oam>, departure::Fault> {
     if handed_on {
-        Ok(SceneReport::HandedOff(departure::hands_on(
-            station, capacity,
-        )))
+        Ok(SceneReport::HandedOff(departure::hands_on(station)))
     } else {
         continuing().map(SceneReport::Station)
     }
