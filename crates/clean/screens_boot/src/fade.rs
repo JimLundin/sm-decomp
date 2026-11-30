@@ -1,76 +1,65 @@
-//! The logo's fade. Spec: `LogoBrightens` and `LogoDims` step the logo's level the same way: by
-//! the fade step on each finished frame, lit at each level short of the end it heads for, and at
-//! that end the fade is over.
+//! The logo's fades. Spec: `LogoBrightens`, `LogoHeld` and `LogoDims` run each finished frame of
+//! a fade as one frame of the shared `LightFades`; the power-on adds only the stage that runs each
+//! row and the stage that follows when the fade is done.
 
-use types::power_on::{FinishedFrames, Level, PowerOnStage, PowerOnState, ScreenLight};
+use types::light::{FadeCount, FadeRow, Progress, ScreenLight, fade};
+use types::power_on::{FinishedFrames, PowerOnStage, PowerOnState};
 
-use crate::rules::{FadeStep, Rules};
+use crate::rules::Rules;
 
-/// Which way the logo fades.
+/// Which of the logo's fades a finished frame runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Fade {
-    /// Spec: `LogoBrightens`. Toward full; at full it is held.
-    Brighten,
-    /// Spec: `LogoDims`. Toward dark; at dark the screen blanks and the sound loads.
-    Dim,
+pub enum LogoFade {
+    /// Spec: `LogoBrightens`. The row `logo_brightens`; when done the logo is held.
+    Brightens,
+    /// Spec: `LogoDims`. The row `logo_dims`; when done the sound driver loads.
+    Dims,
 }
 
-impl Fade {
-    /// The State after one finished frame of this fade from `level`, with the frame already
-    /// counted in `frames`.
+impl LogoFade {
+    /// One finished frame of this fade from the light `from`, with the frame already counted in
+    /// `frames`. The power-on's fades step every frame, so they hold no count: each runs from a
+    /// count of 0 and leaves the count that comes back.
     #[must_use]
-    pub const fn step(self, rules: Rules, level: Level, frames: FinishedFrames) -> PowerOnState {
-        match short_of_the_ends(self.stepped(level, rules.fade_step)) {
-            Some(level) => PowerOnState {
-                stage: self.under_way(),
-                screen: ScreenLight::Lit(level),
-                frames,
-            },
-            None => self.over(rules, frames),
+    pub const fn frame(
+        self,
+        rules: Rules,
+        from: ScreenLight,
+        frames: FinishedFrames,
+    ) -> PowerOnState {
+        let fading = fade(from, FadeCount::ZERO, self.row(rules));
+        let stage = match fading.progress {
+            Progress::Going => self.going(),
+            Progress::Done => self.done(rules),
+        };
+        PowerOnState {
+            stage,
+            screen: fading.light,
+            frames,
         }
     }
 
-    /// The level's number one step on: brightening adds the step, dimming takes it away, and a
-    /// step past dark or full stops there.
-    const fn stepped(self, level: Level, step: FadeStep) -> u8 {
+    /// The row of `LightFades` this fade runs.
+    const fn row(self, rules: Rules) -> FadeRow {
         match self {
-            Self::Brighten => level.get().saturating_add(step.get()),
-            Self::Dim => level.get().saturating_sub(step.get()),
+            Self::Brightens => rules.logo_brightens(),
+            Self::Dims => rules.logo_dims(),
         }
     }
 
     /// The stage while the fade goes on.
-    const fn under_way(self) -> PowerOnStage {
+    const fn going(self) -> PowerOnStage {
         match self {
-            Self::Brighten => PowerOnStage::Brightening,
-            Self::Dim => PowerOnStage::Dimming,
+            Self::Brightens => PowerOnStage::Brightening,
+            Self::Dims => PowerOnStage::Dimming,
         }
     }
 
-    /// The State once the fade reaches its end. Brightening: lit at full, held with the whole
-    /// hold left. Dimming: blank at dark for this frame end, and the sound driver loads.
-    const fn over(self, rules: Rules, frames: FinishedFrames) -> PowerOnState {
+    /// The stage once the fade is done: held with the whole hold left, or the sound loading.
+    const fn done(self, rules: Rules) -> PowerOnStage {
         match self {
-            Self::Brighten => PowerOnState {
-                stage: PowerOnStage::Held(rules.hold),
-                screen: ScreenLight::Lit(Level::FULL),
-                frames,
-            },
-            Self::Dim => PowerOnState {
-                stage: PowerOnStage::SoundLoading,
-                screen: ScreenLight::Blank(Level::DARK),
-                frames,
-            },
+            Self::Brightens => PowerOnStage::Held(rules.hold),
+            Self::Dims => PowerOnStage::SoundLoading,
         }
-    }
-}
-
-/// The level a step reaches while its fade goes on: strictly between dark and full. A step that
-/// reaches dark or full, or would pass it, ends the fade.
-const fn short_of_the_ends(stepped: u8) -> Option<Level> {
-    if Level::DARK.get() < stepped && stepped < Level::FULL.get() {
-        Level::new(stepped)
-    } else {
-        None
     }
 }

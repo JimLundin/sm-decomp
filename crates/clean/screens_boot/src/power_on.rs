@@ -1,9 +1,10 @@
 //! One frame end of the power-on sequence: black, the logo brightening, held and dimming, black
 //! while the sound driver loads and the game settles, then the title.
 
-use types::power_on::{FinishedFrames, HoldFrames, Level, PowerOnStage, PowerOnState, ScreenLight};
+use types::light::{Level, ScreenLight};
+use types::power_on::{FinishedFrames, HoldFrames, PowerOnStage, PowerOnState};
 
-use crate::fade::Fade;
+use crate::fade::LogoFade;
 use crate::frame::{DriverUpload, FrameEnd, FrameWork, Outcome};
 use crate::rules::Rules;
 
@@ -15,7 +16,6 @@ use crate::rules::Rules;
 #[must_use]
 pub const fn step(rules: Rules, state: PowerOnState, frame: FrameEnd) -> Outcome {
     let frames = frames_counted(state.frames, frame.work);
-    let level = state.screen.level();
     let next = match (state.stage, frame.work) {
         (PowerOnStage::Settling, FrameWork::Finished) => return Outcome::TitleBegins,
         (
@@ -27,13 +27,15 @@ pub const fn step(rules: Rules, state: PowerOnState, frame: FrameEnd) -> Outcome
         ) => state,
         (PowerOnStage::BeforeLogo, FrameWork::Unfinished) => quiet_until_the_logo(frames),
         (PowerOnStage::BeforeLogo, FrameWork::Finished) => {
-            Fade::Brighten.step(rules, Level::DARK, frames)
+            LogoFade::Brightens.frame(rules, ScreenLight::BLACK, frames)
         }
         (PowerOnStage::Brightening, FrameWork::Finished) => {
-            Fade::Brighten.step(rules, level, frames)
+            LogoFade::Brightens.frame(rules, state.screen, frames)
         }
         (PowerOnStage::Held(left), FrameWork::Finished) => logo_held(rules, left, frames),
-        (PowerOnStage::Dimming, FrameWork::Finished) => Fade::Dim.step(rules, level, frames),
+        (PowerOnStage::Dimming, FrameWork::Finished) => {
+            LogoFade::Dims.frame(rules, state.screen, frames)
+        }
         (PowerOnStage::SoundLoading, FrameWork::Finished | FrameWork::Unfinished) => {
             sound_loads(frame.upload, frames)
         }
@@ -62,7 +64,7 @@ const fn quiet_until_the_logo(frames: FinishedFrames) -> PowerOnState {
 }
 
 /// Spec: `LogoHeld`. At full, each finished frame takes one from the hold left; a finished frame
-/// with none left starts the dimming from full (`LogoDims`).
+/// with none left is the dimming's first, from the light lit at full (`LogoDims`).
 const fn logo_held(rules: Rules, left: HoldFrames, frames: FinishedFrames) -> PowerOnState {
     match left.0.checked_sub(1) {
         Some(still_left) => PowerOnState {
@@ -70,7 +72,7 @@ const fn logo_held(rules: Rules, left: HoldFrames, frames: FinishedFrames) -> Po
             screen: ScreenLight::Lit(Level::FULL),
             frames,
         },
-        None => Fade::Dim.step(rules, Level::FULL, frames),
+        None => LogoFade::Dims.frame(rules, ScreenLight::FULL, frames),
     }
 }
 

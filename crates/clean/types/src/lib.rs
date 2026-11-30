@@ -29,6 +29,7 @@ pub mod intro_entry;
 pub mod intro_rooms;
 pub mod item_controls;
 pub mod landing_load;
+pub mod light;
 pub mod options;
 pub mod passage_fade;
 pub mod playback;
@@ -53,7 +54,7 @@ pub mod zebes;
 pub mod title {
     use serde::{Deserialize, Serialize};
 
-    use crate::power_on::ScreenLight;
+    use crate::light::ScreenLight;
 
     /// Spec: `TitleWaits`. The longest demo wait, 32,767 finished frames.
     const LONGEST_DEMO_WAIT: u16 = 32_767;

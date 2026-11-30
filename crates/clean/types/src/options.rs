@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::power_on::{Level, ScreenLight};
+use crate::light::ScreenLight;
 
 /// Spec: `Dissolve`. The largest block size, 15.
 const LARGEST_BLOCK_SIZE: u8 = 15;
@@ -223,7 +223,7 @@ impl OptionsState {
     pub const fn begin(settings: Settings) -> Self {
         Self {
             stage: OptionsStage::Loading(LoadStep::First),
-            screen: ScreenLight::Blank(Level::DARK),
+            screen: ScreenLight::BLACK,
             settings,
         }
     }
