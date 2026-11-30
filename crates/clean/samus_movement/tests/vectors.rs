@@ -137,7 +137,33 @@ struct VectorFile {
     getaway_history: Vec<GetawayHistory>,
     created: Vec<CreatedVector>,
     stood: Vec<StoodVector>,
+    #[serde(default)]
+    ring_push: Vec<RingPushVector>,
 }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RingPushVector {
+    id: String,
+    source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    before: Before,
+    pose: PoseTable,
+    grant: RingGrant,
+    after: KnockbackTable,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum RingGrant {
+    Offered(HitTable),
+    Absent(EmptyGrant),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EmptyGrant {}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -277,6 +303,16 @@ struct KnockbackTable {
     time: PushTime,
     side: SideName,
     push: PushName,
+}
+
+impl KnockbackTable {
+    fn model(self) -> Knockback {
+        Knockback {
+            time_left: self.time.0,
+            side: self.side.model(),
+            push: self.push.model(),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -1669,11 +1705,7 @@ fn start(before: &Before, pose: Pose) -> Samus {
     let facing = Side::of(pose.facing);
     let knockback = before
         .knockback
-        .map_or(Knockback::spent(Side::Right), |k| Knockback {
-            time_left: k.time.0,
-            side: k.side.model(),
-            push: k.push.model(),
-        });
+        .map_or(Knockback::spent(Side::Right), KnockbackTable::model);
     let pushed = pushes(pose, knockback);
     if let Some(points) = pushed.filter(|_| speed_x.size != ZERO) {
         assert_eq!(
@@ -2359,6 +2391,37 @@ fn every_vector() {
         vectors.len(),
         failing.concat().join("\n")
     );
+}
+
+#[test]
+fn every_ring_push() {
+    let vectors = file().ring_push;
+    assert!(!vectors.is_empty(), "no ring push vectors");
+    for vector in vectors {
+        let before = start(&vector.before, vector.pose.pose());
+        let mut samus = before;
+        if let RingGrant::Offered(grant) = vector.grant {
+            samus.apply_ring_push(grant.model());
+        }
+        let expected = Samus {
+            knockback: vector.after.model(),
+            ..before
+        };
+        assert_eq!(samus, expected, "{} ({})", vector.id, vector.source);
+    }
+}
+
+#[test]
+fn a_ring_grant_refuses_unknown_or_incomplete_offers() {
+    for invalid in [
+        "side = 'Left'",
+        "time = 7",
+        "time = 46\nside = 'Right'",
+        "bogus = 1",
+        "side = 'Left'\ntime = 7\nbogus = 1",
+    ] {
+        assert!(toml::from_str::<RingGrant>(invalid).is_err(), "{invalid}");
+    }
 }
 
 #[test]
