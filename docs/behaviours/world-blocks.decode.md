@@ -814,7 +814,8 @@ The indexed vanilla replay keeps its reviewed outcomes, observation digests and 
 `C-door-wide` builds one authored version of a room. A footprint from a different version
 stays absent. It reaches the active cells individually before and after redirecting the
 placement. The same contact direction now selects a different room, arrival position and
-travel direction. Two different doorways reached on one frame select the last reached.
+travel direction. The blocks vector checks each contact in reach order. The passage
+witness runs the same two doorway contacts in both orders through `world_doors`.
 An explicit no-passage placement stops motion and starts no passage. The sealed middle cell
 stops motion and starts no passage. A fresh load has the middle cell open. After restoring
 the saved seal, the same reaches give the same passage cuts as before the save. Unsealing
