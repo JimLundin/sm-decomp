@@ -141,3 +141,23 @@ fn the_first_authored_shape_does_not_alias_a_cartridge_mark() {
     assert_eq!(kind.cartridge_bts(), None);
     assert_ne!(BlockKind::new(1, 0x60), kind);
 }
+
+#[test]
+fn replacing_a_slope_kind_keeps_its_packed_mark() {
+    use types::room_cell::{CellKind, Mark, SlopeMark, TerrainGeometry};
+
+    for mark in 0..=u8::MAX {
+        let source = Block::new(0x1c05, mark);
+        let geometry = TerrainGeometry::Quarters([[true, false], [false, true]]);
+        let mut cell = cell::room_cell(
+            source,
+            Some(Mark::Slope(SlopeMark {
+                geometry,
+                flag: mark & 0x20 != 0,
+            })),
+        )
+        .unwrap();
+        cell.kind = CellKind::Solid;
+        assert_eq!(cell::block(&cell, source.kind), Block::new(0x8c05, mark));
+    }
+}
