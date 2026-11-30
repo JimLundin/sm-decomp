@@ -282,8 +282,8 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     the project supports.
 41. **Sessions have no fixed hours** (Jim, 2026-11-30). The root starts planned rounds and
     lanes when their dependencies and resources allow. This replaces decision 28's off-hours
-    scheduling rule. Decision 27 still governs session plans and reviews. The dev VM deallocates
-    at midnight local time. The root checkpoints work that needs to resume after deallocation
+    scheduling rule. Decision 27 still governs session plans and reviews. The root checkpoints
+    work that needs to resume after the dev VM deallocates
     ([PROCESS](../cleanroom/PROCESS.md#sessions)).
 
 What this rules out: code whose structure is the original's routines. That means a function per

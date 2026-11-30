@@ -534,8 +534,8 @@ root-only landing apply throughout. An explicit stop or pause from Jim takes pre
 external blocker interrupts work, record the unfinished work and the next step in a handoff.
 Resume when the blocker clears.
 
-The dev VM deallocates at midnight local time. Save checkpoints and handoffs before deallocation
-for any work that needs to resume when the VM is available.
+Before the dev VM deallocates, save checkpoints and handoffs for work that needs to resume
+when the VM is available.
 
 ## The loop
 
