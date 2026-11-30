@@ -155,6 +155,15 @@ targets = [
 ]
 
 [[rule]]
+id = "boss-ceres-ridley/MountedVentParticipation"
+targets = [
+  { role = "model", path = "crates/clean/boss_ceres_ridley/src/steam.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/shaft.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/shaft/actor_picture.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/played/shaft_native/indexed.rs" },
+]
+
+[[rule]]
 id = "enemy-interactions/ShaftPictureOrder"
 targets = [
   { role = "model", path = "crates/clean/enemy_interactions/src/effect.rs" },

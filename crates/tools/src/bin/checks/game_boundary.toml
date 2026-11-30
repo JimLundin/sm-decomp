@@ -331,7 +331,7 @@ leaks = [
 decisions = 0
 
 ["crates/game/src/production/played/station.rs"]
-decisions = 57
+decisions = 56
 leaks = [
     "4.1, #1177: the station's leave and arrive resets, Ridley's colours, the vents' participation",
 ]
