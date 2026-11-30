@@ -19,10 +19,13 @@ by the room/elevator reset with zero fractions it picks itself.
 pose change aim and whether the muzzle uses its moving offset. The pose content supplier
 supplies the muzzle descriptor below. Camera supplies its integer origin of view and vertical
 fractional speed. Equipment and the surrounding caller supply whether uncharged power-beam
-firing applies; this spec receives that eligibility as `shoot` after selection. W2 answers shot
-contacts and owns each block's
-response. C1/B8 report a shot consumed after its motion; enemy overlap, damage and vulnerability
-are theirs. AF3 imports muzzle descriptors, damage, clips and pictures in the named format below.
+firing applies. This spec receives that eligibility as `shoot` after selection. W2 answers shot
+contacts and owns each block's response or refusal. The weapon update carries the exact
+question and W2's reason back to the caller. This replaces the
+provisional answers and subsequent fault checks in game's `CandidateWorld`, intro missile
+`Terrain` and intro cannon `Contacts`, and the predicted geometry checks
+`validate_geometry` and `envelope`. C1/B8 report a shot consumed after its motion and own
+enemy overlap, damage and vulnerability. AF3 imports muzzle descriptors, damage, clips and pictures in the named format below.
 Drawing supplies `FlickerPhase { Even, Odd }` for the current presentation and a
 `DrawView`: Normal carries `ScreenOrigin`; Rotating carries a complete map from live ShotSlot
 to already transformed `ScreenCentre` pixels, then consumes ordered picture intents; trail effects and sound queues consume requests.
@@ -34,15 +37,19 @@ is made (NewlyCreated), with no value of its own.
 a word as signed, `low(v)` and `high(v)` are its low and high bytes. Position is a wrapping
 32-bit `FixedPosition` in 1/65536 px; its high word is the integer pixel centre. Speeds are
 signed wrapping `BeamSpeed` in 1/256 px per update. Distances and offsets are integer pixels.
-Every formula wraps only where stated. Headings are `DownLeft`, `DownRight`, `Down` with
+Headings use shared `types::FiringDirection`. They are `DownLeft`, `DownRight`, `Down` with
 left/right facing, `Left`, `Right`, `UpLeft`, `UpRight`, `Up` with left/right facing. Facing
 distinguishes pictures and muzzle offsets for vertical shots, not their motion.
 
 ## Memory a caller holds
 
 The complete State is serialisable through serde `Serialize` and `Deserialize`; a caller can
-set every quantity to any value its type allows, save it and read it back. Slot order is five
-stable `ShotSlot` values. A slot is `Free { trail, retained_fraction }`, `Flying { body, consumed }`, or
+set every quantity to any value its type allows, save it and read it back. Slot order is five stable
+`ShotSlot` values shared with C1/B8. The shared `ShotCount` is a wrapping word. Firing searches
+slots from 0 through 4. Motion uses the reverse order. Even slots for drawing are 0, 2 and 4.
+The projectile asset and model share a clip ending with `Remove` and `RepeatFrom(frame)`.
+Each layer supplies its own frame index type. The model checks that a repeat target names a
+frame in that clip. A slot is `Free { trail, retained_fraction }`, `Flying { body, consumed }`, or
 `Impact { body }`; the body carries the quantities below. Count is independent of occupancy:
 zero-damage content can select an occupied slot, and replacing that slot still increments count.
 Its range is the whole `ShotCount` word, because callers can restore it independently. The
@@ -138,15 +145,15 @@ the item selection alone does not decide it. Active grapple suppresses this inpu
 Those decisions are caller inputs, not something inferred from velocity or raw pose numbers.
 
 `World` receives a shot slot, heading, axis, centre, leading boundary, perpendicular start and
-cell count. It supplies an ordered `Blocks` or `Passes` response for each cell in the span,
-top to bottom on a horizontal edge, left to right on a vertical edge. Every cell is visited,
-even after a Passes, applying each reaction immediately before the next visit. The room gives
+cell count, and a zero-based ordinal within that span. The answers are `Blocks`, `Passes` or a
+typed refusal with the World's reason. Horizontal edges visit top to bottom and vertical
+edges left to right. An ordinary missile asks a point question with the slot and integer
+centre and receives the same set of answers. The room gives
 width/height in screens as words. World owns mapping this geometry into its content, including
 the named `ContactContinuation` contract: aliases caused by limited row/width range and contact
-past the level must preserve the original's responses and reaction order. They are not an
-implicit solid outside the room. W1 has no byte or partial-cell address API. Production support
-for ContactContinuation is the integrator's W2 capability check; declaring this contract does
-not establish that the existing World supports it.
+past the level preserve the original's responses and reaction order wherever W2 supports them.
+An unsupported continuation is a refusal of that question. W1 supplies geometry in pixels
+with a cell ordinal. W2 owns its address mapping.
 
 ## Order that matters
 
@@ -254,7 +261,14 @@ mode update. Their helper observation operations do not prescribe public model f
 - an axis moves → leading boundary is `word(integer_centre - radius)` for negative speed, otherwise `word(integer_centre + radius - 1)`; perpendicular start is `word(perpendicular_centre - perpendicular_radius)`, span minus one is `word(perpendicular_centre + perpendicular_radius - 1 - (start & 65520)) >> 4` [W-edge-negative, W-edge-positive, W-contact-partial].
 - span minus one at least 16 or signed `word(high(leading_boundary) - axis_room_screens)` nonnegative → make no world requests and do not block [W-contact-wide, W-contact-outside].
 - several live shots in a frame → complete their motion, contact and clip updates in descending stable ShotSlot order [W-whole-reverse-slots].
-- valid edge → visit every response of World's ordered span, even after a Passes, applying all reactions in order [W-world-visits-all, W-whole-contact-burst].
+- admitted edge with only answered cells → visit the whole ordered span, even after a Passes,
+  applying reactions in order [W-world-visits-all, W-whole-contact-burst].
+- first refused cell, including in a muzzle probe → end the update with the full edge geometry,
+  cell ordinal and unchanged World reason. Leave weapons State as it was before the update.
+  Return no frame outputs and ask no later question [W-refuse-muzzle, W-refuse-later-cell,
+  W-refuse-later-slot].
+- a contact skipped by the span or screen test → there is no World question and no refusal
+  [W-skip-wide-no-refusal, W-contact-outside].
 - every requested cell Blocks → burst [W-contact-all, W-contact-partial].
 - at least one Passes → keep Flying [W-contact-all, W-contact-partial].
 - diagonal shot → horizontal motion/contact comes first, and vertical motion/contact happens only while still Flying [W-diagonal-stop, W-diagonal-pass].
@@ -391,7 +405,12 @@ Cells: x offset, y offset, hold, picture
 - first flying update → clear pending launch, set x speed to `word(low(left_whole) * 256 + high(camera_vertical_fraction) - 256)` and y speed to zero. Advance x by the signed speed with the same fixed-point addition as FlyingBeam. This is the first motion in the launch beat [W-missile-press, W-missile-drift].
 - later unconsumed flying update → subtract 80 from x speed with word wrapping and move by the new signed speed [W-missile-fly, W-missile-exhaust].
 - moved missile with signed `word(high(integer_x) - width_in_screens)` negative → ask World for one horizontal reaction at its integer centre and burst there if it Blocks [W-missile-fly, W-missile-block].
-- A moved missile outside the width test skips the World request [W-missile-press, W-missile-no-grid-probe].
+- a refused point → end the update with the slot, the moved integer centre and unchanged
+  World reason. Leave weapons State as it was before the update. Return no frame outputs or
+  missile candidates. The caller applies no supply debit or selection change for this update
+  [W-refuse-missile-point].
+- A moved missile outside the width test skips the World request [W-missile-press,
+  W-missile-no-grid-probe, W-skip-point-no-refusal].
 - several live shots → update in descending ShotSlot order and return surviving flying ordinary missile identities and whole X in that order after motion and clip changes [W-missile-candidate-order].
 - checked: oracle (W-missile-press, W-missile-drift, W-missile-fly, W-missile-exhaust, W-missile-block, W-missile-no-grid-probe, W-missile-candidate-order)
 

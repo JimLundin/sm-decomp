@@ -507,3 +507,20 @@ retain their normal advance, cooldown and silence. The full exhaust vector compa
 18 carried puffs by slot, position and clip age, so a replacement cannot pass by leaving
 the occupancy count unchanged. Re-priming the impact, bursting the beam and replacing an
 occupied exhaust position each fail their respective vector.
+
+## Fallible World boundary
+
+The original has no typed refusal. The constructed admission vectors describe the production
+boundary for rooms and reactions without an answer. In the muzzle case the test returns a reason
+before the first reaction, or after one passing cell. In the two-slot case slot 3 completes its
+impact before slot 0's first question is refused. The refused update publishes no changes,
+including the cooldown, that impact and either slot's trail output. The missile case refuses the
+first point on a fresh shot after translation. No ammo or selection change is published. Changing
+the room screen width admits the point in the constructed case. In the intro witness width is
+zero and all 68 moved centres skip the request.
+
+The successful answer traces in the beam searches and the ordinary intro missile witness still
+apply. Compare the existing receipt outcomes, observation digests and counts at integration.
+The refusal vectors designate the exact question, its reason and the whole before/after weapons
+State. Replies previously accepted by World can have effects within the attempted frame. The
+caller owns any World state and commits it only if that frame succeeds.

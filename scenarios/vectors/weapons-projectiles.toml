@@ -983,3 +983,67 @@ entries = ["NewlyCreated"]
 operation = "created"
 before = { "state" = { "cooldown" = 17, "count" = 2, "slots" = [{ "phase" = "Flying", "heading" = "Right", "consumed" = false, "position" = [7548928, 13238272], "speed" = [1056, 0], "radius" = [3, 2], "damage" = 12, "trail" = 2, "clip" = "Power", "remaining" = 1, "next" = 1, "picture" = "Spark", "appearance" = "Dots" }, { "phase" = "Free", "trail" = 2, "retained_fraction" = [40000, 1234] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 512] }, { "phase" = "Impact", "heading" = "Right", "position" = [10293248, 13238272], "speed" = [1040, 0], "radius" = [5, 5], "damage" = 8, "trail" = 4, "clip" = "Impact", "remaining" = 3, "next" = 1, "picture" = "Burst", "appearance" = "Dots" }, { "phase" = "Free", "trail" = 3, "retained_fraction" = [65535, 0] }] }, "puffs" = [{ "slot" = 3, "x" = 40, "y" = 60, "age" = 1 }, { "slot" = 17, "x" = 57, "y" = 77, "age" = 2 }] }
 after = { "state" = { "cooldown" = 0, "count" = 0, "slots" = [{ "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }, { "phase" = "Free", "trail" = 0, "retained_fraction" = [0, 0] }] }, "puffs" = [], "events" = [] }
+
+# A refusal vector runs the named base's operation with its before values. Replace that base's
+# answer stream with `answers`, in order across all questions. A string is the World's opaque
+# refusal reason. Compare the full state with its before value when "unchanged" is true.
+# "queries" is the observed sequence of calls, including the refused call. "refused" is its
+# zero-based index in queries. A success checks the named base's complete expected result.
+
+[[vector]]
+id = "W-refuse-muzzle"
+source = "constructed"
+entries = ["MuzzleContact", "ShotContact", "HoldingShoot"]
+operation = "world_admission"
+before = { base = "W-whole-contact-burst", answers = ["MuzzleUnsupported", true] }
+after = { unchanged = true, events = [], reason = "MuzzleUnsupported", refused = 0, queries = [
+  { slot = 0, heading = "Right", axis = "Horizontal", centre = [107, 202], radius = [3, 9], leading = 109, start = 193, count = 2, ordinal = 0 },
+] }
+
+[[vector]]
+id = "W-refuse-later-cell"
+source = "constructed"
+entries = ["MuzzleContact", "ShotContact"]
+operation = "world_admission"
+before = { base = "W-whole-contact-burst", answers = [false, "CellUnsupported", true] }
+after = { unchanged = true, events = [], reason = "CellUnsupported", refused = 1, queries = [
+  { slot = 0, heading = "Right", axis = "Horizontal", centre = [107, 202], radius = [3, 9], leading = 109, start = 193, count = 2, ordinal = 0 },
+  { slot = 0, heading = "Right", axis = "Horizontal", centre = [107, 202], radius = [3, 9], leading = 109, start = 193, count = 2, ordinal = 1 },
+] }
+
+[[vector]]
+id = "W-refuse-later-slot"
+source = "constructed"
+entries = ["FlyingBeam", "ShotContact", "ShotSpacing", "BeamTrail"]
+operation = "world_admission"
+before = { base = "W-whole-reverse-slots", answers = [true, "ContinuationUnsupported"] }
+after = { unchanged = true, events = [], reason = "ContinuationUnsupported", refused = 1, queries = [
+  { slot = 3, heading = "Right", axis = "Horizontal", centre = [154, 202], radius = [3, 2], leading = 156, start = 200, count = 1, ordinal = 0 },
+  { slot = 0, heading = "Right", axis = "Horizontal", centre = [104, 202], radius = [3, 2], leading = 106, start = 200, count = 1, ordinal = 0 },
+] }
+
+[[vector]]
+id = "W-refuse-missile-point"
+source = "constructed"
+entries = ["MissileTravel", "MissileRelease"]
+operation = "world_admission"
+before = { base = "W-missile-press", width_screens = 4, answers = ["PointUnsupported"] }
+after = { unchanged = true, events = [], candidates = [], debit = 0, reason = "PointUnsupported", refused = 0, queries = [
+  { slot = 0, centre = [20, 27] },
+] }
+
+[[vector]]
+id = "W-skip-wide-no-refusal"
+source = "constructed"
+entries = ["ShotContact"]
+operation = "world_admission"
+before = { base = "W-contact-wide", answers = ["CellUnsupported"] }
+after = { queries = [], success = true }
+
+[[vector]]
+id = "W-skip-point-no-refusal"
+source = "constructed"
+entries = ["MissileTravel"]
+operation = "world_admission"
+before = { base = "W-missile-no-grid-probe", answers = ["PointUnsupported"] }
+after = { queries = [], success = true }
