@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use types::departure::FinishedPasses;
+use types::ceres_blackout::FinishedPasses;
 use types::save_files::ExploredCells;
 use types::supplies::Supplies;
 use types::{Facing, Pair, Px, WholeEnergy};

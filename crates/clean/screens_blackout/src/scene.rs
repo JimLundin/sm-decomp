@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use types::Palette;
-use types::departure::FinishedPasses;
+use types::ceres_blackout::FinishedPasses;
 use types::landing_load::Destination;
 use types::options::Language;
 use types::supplies::Supplies;
