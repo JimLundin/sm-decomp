@@ -286,6 +286,9 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Vec<Step>, List
     while steps.len() < MAX_STEPS {
         let first = read.word(here)?;
         let (step, length) = if first & INSTRUCTION == 0 {
+            if first == 0 {
+                return Err(read.refused(Why::Range));
+            }
             let length = match list {
                 List::Text => 6,
                 List::Sprite => 4,
@@ -317,7 +320,11 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Vec<Step>, List
                     (Some(Step::Back(to)), 4)
                 }
                 (List::Sprite, SET_COUNT) => {
-                    count = Some((here.offset, read.word(read.advance(here, 2)?)?));
+                    let times = read.word(read.advance(here, 2)?)?;
+                    if times == 0 {
+                        return Err(read.refused(Why::Range));
+                    }
+                    count = Some((here.offset, times));
                     (None, 4)
                 }
                 (List::Sprite, COUNT_DOWN_AND_GO_TO) => {
