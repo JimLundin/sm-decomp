@@ -1,8 +1,10 @@
+use core::num;
+
 use types::zebes::{PictureMotion, ScenePicture, UpwardSpeed, ZebesScene, ZebesStage, ZebesState};
 
 const PLANET_ACCELERATION: u16 = 64;
 const STAR_ACCELERATION: u16 = 32;
-const POSITION_PER_SPEED: i32 = 256;
+const POSITION_PER_SPEED: u32 = 256;
 const EXIT_Y: i16 = -128;
 
 const fn acceleration(which: ScenePicture) -> Option<u16> {
@@ -15,9 +17,9 @@ const fn acceleration(which: ScenePicture) -> Option<u16> {
 
 fn rise(motion: PictureMotion, acceleration: u16) -> PictureMotion {
     let speed = motion.speed.0.saturating_add(acceleration);
-    let rise = i32::from(speed).wrapping_mul(POSITION_PER_SPEED);
+    let rise = num::Wrapping(u32::from(speed).wrapping_mul(POSITION_PER_SPEED));
     let mut position = motion.position;
-    position.y = position.y.moved(rise.wrapping_neg());
+    position.y -= rise;
     PictureMotion {
         position,
         speed: UpwardSpeed(speed),
@@ -32,7 +34,7 @@ pub fn slide(state: &mut ZebesState, scene: &ZebesScene) {
             continue;
         };
         let moved = rise(motion, acceleration);
-        if moved.position.y.pixel < EXIT_Y {
+        if moved.whole_pixels().y < EXIT_Y {
             *placed = None;
             last_field_left |= which == last_field;
         } else {

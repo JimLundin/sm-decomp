@@ -3,7 +3,7 @@ use core::num;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
-use crate::colour_effects::ColourEffectRef;
+use crate::{Fixed, Pair, Parts, colour_effects::ColourEffectRef, plane::PlanePose, px};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TileMapRef(pub u16);
@@ -200,80 +200,6 @@ impl From<MosaicWidth> for u8 {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Subpixels {
-    pub pixel: i16,
-    pub fraction: u16,
-}
-
-impl Subpixels {
-    #[must_use]
-    pub const fn whole(pixel: i16) -> Self {
-        Self { pixel, fraction: 0 }
-    }
-
-    #[must_use]
-    pub const fn in_65536ths(self) -> i32 {
-        let [low, high] = self.fraction.to_le_bytes();
-        let [pixel_low, pixel_high] = self.pixel.to_le_bytes();
-        i32::from_le_bytes([low, high, pixel_low, pixel_high])
-    }
-
-    #[must_use]
-    pub const fn from_65536ths(position: i32) -> Self {
-        let [low, high, pixel_low, pixel_high] = position.to_le_bytes();
-        Self {
-            pixel: i16::from_le_bytes([pixel_low, pixel_high]),
-            fraction: u16::from_le_bytes([low, high]),
-        }
-    }
-
-    #[must_use]
-    pub const fn moved(self, by: i32) -> Self {
-        Self::from_65536ths(self.in_65536ths().wrapping_add(by))
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SubpixelPoint {
-    pub x: Subpixels,
-    pub y: Subpixels,
-}
-
-impl SubpixelPoint {
-    #[must_use]
-    pub const fn at(anchor: PixelPoint) -> Self {
-        Self {
-            x: Subpixels::whole(anchor.x),
-            y: Subpixels::whole(anchor.y),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PlaneAngle(pub u8);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PlaneZoom(pub u16);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PlanePose {
-    pub angle: PlaneAngle,
-    pub zoom: PlaneZoom,
-    pub scroll: SubpixelPoint,
-}
-
-impl PlanePose {
-    #[must_use]
-    pub const fn new(angle: u8, zoom: u16, scroll: PixelPoint) -> Self {
-        Self {
-            angle: PlaneAngle(angle),
-            zoom: PlaneZoom(zoom),
-            scroll: SubpixelPoint::at(scroll),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UpwardSpeed(pub u16);
 
 impl UpwardSpeed {
@@ -282,16 +208,27 @@ impl UpwardSpeed {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PictureMotion {
-    pub position: SubpixelPoint,
+    pub position: Pair<Fixed>,
     pub speed: UpwardSpeed,
 }
 
 impl PictureMotion {
     #[must_use]
-    pub const fn placed(anchor: PixelPoint) -> Self {
+    pub fn placed(anchor: PixelPoint) -> Self {
         Self {
-            position: SubpixelPoint::at(anchor),
+            position: Pair {
+                x: px(num::Wrapping(anchor.x.cast_unsigned())),
+                y: px(num::Wrapping(anchor.y.cast_unsigned())),
+            },
             speed: UpwardSpeed::AT_REST,
+        }
+    }
+
+    #[must_use]
+    pub fn whole_pixels(self) -> PixelPoint {
+        PixelPoint {
+            x: self.position.x.pixel().0.cast_signed(),
+            y: self.position.y.pixel().0.cast_signed(),
         }
     }
 }
@@ -451,7 +388,7 @@ impl ZebesState {
             view: FlightView::MosaicPage,
             light: Brightness::Blanked,
             mosaic: MosaicWidth::SINGLE_PIXEL,
-            pose: PlanePose::new(0, 0, PixelPoint { x: 0, y: 0 }),
+            pose: PlanePose::CLEARED,
             pictures: PlacedPictures::default(),
         }
     }

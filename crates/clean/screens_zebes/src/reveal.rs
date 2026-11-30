@@ -1,13 +1,17 @@
+use types::Pair;
+use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::zebes::{
-    Brightness, CaptionAge, FadeWait, FlightView, MosaicWidth, PictureMotion, PixelPoint,
-    PlacedPictures, PlanePose, QuarterBeat, ScenePicture, ZebesScene, ZebesStage, ZebesState,
+    Brightness, CaptionAge, FadeWait, FlightView, MosaicWidth, PictureMotion, PlacedPictures,
+    QuarterBeat, ScenePicture, ZebesScene, ZebesStage, ZebesState,
 };
 
 use crate::report::{ColourEffectRequest, Requests, StartingPalette};
 
-const SETUP_POSE: PlanePose = PlanePose::new(0, 256, PixelPoint { x: 0, y: 0 });
+const SETUP_POSE: PlanePose =
+    PlanePose::at(PlaneAngle::SQUARE, PlaneZoom::AT_SIZE, Pair { x: 0, y: 0 });
 
-const PLANET_VIEW_POSE: PlanePose = PlanePose::new(32, 256, PixelPoint { x: 128, y: -104 });
+const PLANET_VIEW_POSE: PlanePose =
+    PlanePose::at(PlaneAngle(32), PlaneZoom::AT_SIZE, Pair { x: 128, y: -104 });
 
 #[must_use]
 pub fn begin_reveal(state: &mut ZebesState, scene: &ZebesScene) -> Requests {

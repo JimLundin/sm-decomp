@@ -1,13 +1,14 @@
 use types::zebes::{SubtitleChoice, ZebesScene, ZebesStage, ZebesState};
 
-use crate::report::{self, FrameReport, Requests};
+use crate::report::{self, FrameReport, PublishedPicture, Requests};
 use crate::rules::Rules;
 use crate::{approach, caption, handoff, hold, reveal, slide};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FrameAdvance {
+pub enum FrameAdvance<'a> {
     Finished,
-    BorrowedLag,
+    /// Holds the caller's last publication without advancing the scene.
+    BorrowedLag(&'a PublishedPicture),
 }
 
 #[must_use]
@@ -16,15 +17,20 @@ pub fn step(
     scene: &ZebesScene,
     rules: Rules,
     subtitles: SubtitleChoice,
-    advance: FrameAdvance,
+    advance: FrameAdvance<'_>,
 ) -> FrameReport {
-    let requests = match advance {
-        FrameAdvance::Finished => finish_frame(state, scene, rules, subtitles),
-        FrameAdvance::BorrowedLag => Requests::NONE,
-    };
-    FrameReport {
-        picture: report::publish(state, scene),
-        requests,
+    match advance {
+        FrameAdvance::Finished => {
+            let requests = finish_frame(state, scene, rules, subtitles);
+            FrameReport {
+                picture: report::publish(state, scene),
+                requests,
+            }
+        }
+        FrameAdvance::BorrowedLag(picture) => FrameReport {
+            picture: picture.clone(),
+            requests: Requests::NONE,
+        },
     }
 }
 
