@@ -6,6 +6,8 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub mod spec;
+
 const OVERRIDE: &str = "SM_VECTOR_FILE";
 
 /// The text of the file `SM_VECTOR_FILE` names, or else of `scenarios/vectors/<domain>.toml`.
