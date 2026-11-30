@@ -288,7 +288,7 @@ pub(super) fn step(
         }
         FrameEnd::NoneFinished
             if state.actors.discovery.as_ref().is_some_and(|discovery| {
-                discovery.encounter().order != types::discovery::DiscoveryOrder::Hidden
+                super::super::discovery::room_continues(discovery.encounter())
             }) =>
         {
             state.pending = Some(Pending::BeforeRoom {

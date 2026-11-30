@@ -2,12 +2,12 @@ use crate::intent::SpriteDraw;
 use core::convert::Infallible;
 use data::assets::discovery as assets;
 use data::spritemap::Spritemap;
-use screens_discovery::Encounter;
 use screens_discovery::scene::{
     Animation, DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef,
     ShellPictures, Shown, SoundOffer, SoundRef, SpriteRef, Track,
 };
-pub use screens_discovery::{Cut, IntroRequest, ReadyForPageThree};
+pub use screens_discovery::{Cut, IntroRequest, ReadyForPageThree, RoomView};
+use screens_discovery::{DiscoveryRoom, Drawing, Encounter, PictureGroup, Publication as Pictures};
 pub use types::discovery::{DiscoveryOrder, DiscoveryState};
 use types::{Pair, QueueAllowance};
 
@@ -104,55 +104,45 @@ impl Discovery {
         state: &mut DiscoveryState,
         cut: Cut,
         request: IntroRequest,
-        room: impl FnOnce() -> Result<RoomView, E>,
+        turn: impl FnMut() -> Result<RoomView, E>,
     ) -> Result<Publication, E> {
-        let mut next = state.clone();
-        let origin = Pair { x: 0, y: 0 };
-        if request == IntroRequest::StartDiscovery {
-            self.encounter
-                .step(&mut next, origin, request, Cut::Unfinished);
-        }
-        let room_runs = cut == Cut::Finished && next.order != DiscoveryOrder::Hidden;
-        let view = if room_runs {
-            room()?
-        } else {
-            RoomView {
-                centre: origin,
-                scroll: origin,
-            }
+        let mut room = RoomTurn { turn, ran: false };
+        let report = self.encounter.step(state, &mut room, request, cut)?;
+        let groups = match report.picture {
+            Pictures::Unpublished => None,
+            Pictures::Empty => Some(Vec::new()),
+            Pictures::Visible { groups, scroll } => Some(
+                groups
+                    .into_iter()
+                    .map(|group| match group {
+                        PictureGroup::Encounter(figures) => {
+                            DrawGroup::Encounter(self.draw(figures, scroll))
+                        }
+                        PictureGroup::Room(()) => DrawGroup::Room,
+                    })
+                    .collect(),
+            ),
         };
-        let late_request = if cut == Cut::Finished && request == IntroRequest::FinishDiscovery {
-            request
-        } else {
-            IntroRequest::None
-        };
-        let result = self
-            .encounter
-            .step(&mut next, view.centre, late_request, cut);
-        let draw = (cut == Cut::Finished).then(|| self.draw(&next, view.scroll));
-        let output = Publication {
-            room_ran: room_runs,
-            sounds: result.sounds,
-            cue: result.cue,
-            draw,
-            order: next.order,
-        };
-        *state = next;
-        Ok(output)
+        Ok(Publication {
+            room_ran: room.ran,
+            sounds: report.sounds,
+            cue: report.cue,
+            groups,
+        })
     }
 
-    fn draw(&self, state: &DiscoveryState, scroll: Pair<i32>) -> SpriteDraw {
-        let mut out = SpriteDraw::default();
-        for figure in self.encounter.drawings(state) {
+    fn draw(&self, figures: Vec<Drawing>, scroll: Pair<i32>) -> SpriteDraw {
+        let mut draw = SpriteDraw::default();
+        for figure in figures {
             if let Some(map) = self.maps.get(usize::from(figure.sprite.drawing.0)) {
-                let start = out.pieces.len();
-                out.place(map, figure.on_screen(scroll));
-                for piece in out.pieces.iter_mut().skip(start) {
+                let start = draw.pieces.len();
+                draw.place(map, figure.on_screen(scroll));
+                for piece in draw.pieces.iter_mut().skip(start) {
                     piece.look.palette = figure.sprite.palette.0.to_le_bytes()[0];
                 }
             }
         }
-        out
+        draw
     }
 
     pub(crate) fn scoped(&self, state: &mut DiscoveryState, frame: Frame) -> Publication {
@@ -164,10 +154,25 @@ impl Discovery {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RoomView {
-    pub centre: Pair<i32>,
-    pub scroll: Pair<i32>,
+pub(crate) fn room_continues(state: &DiscoveryState) -> bool {
+    Encounter::room_turn_pending(state)
+}
+
+struct RoomTurn<T> {
+    turn: T,
+    ran: bool,
+}
+
+impl<E, T: FnMut() -> Result<RoomView, E>> DiscoveryRoom for RoomTurn<T> {
+    type Error = E;
+    type Figures = ();
+
+    fn turn(&mut self) -> Result<RoomView, E> {
+        self.ran = true;
+        (self.turn)()
+    }
+
+    fn figures(&mut self) {}
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -178,29 +183,30 @@ pub struct Frame {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+enum DrawGroup {
+    Encounter(SpriteDraw),
+    Room,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Publication {
     pub room_ran: bool,
     pub sounds: Vec<SoundOffer>,
     pub cue: Option<ReadyForPageThree>,
-    pub draw: Option<SpriteDraw>,
-    pub order: DiscoveryOrder,
+    groups: Option<Vec<DrawGroup>>,
 }
 
 impl Publication {
     #[must_use]
-    pub fn sprites(&self, mut room: SpriteDraw) -> Option<SpriteDraw> {
-        let scene = self.draw.as_ref()?;
-        Some(match self.order {
-            DiscoveryOrder::SceneFirst => {
-                let mut draw = scene.clone();
-                draw.pieces.append(&mut room.pieces);
-                draw
-            }
-            DiscoveryOrder::SamusFirst => {
-                room.pieces.extend_from_slice(&scene.pieces);
-                room
-            }
-            DiscoveryOrder::Hidden => SpriteDraw::default(),
-        })
+    pub fn sprites(&self, room: SpriteDraw) -> Option<SpriteDraw> {
+        let mut draw = SpriteDraw::default();
+        for group in self.groups.as_ref()? {
+            let figures = match group {
+                DrawGroup::Encounter(figures) => figures,
+                DrawGroup::Room => &room,
+            };
+            draw.pieces.extend_from_slice(&figures.pieces);
+        }
+        Some(draw)
     }
 }

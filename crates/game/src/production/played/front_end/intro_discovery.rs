@@ -60,11 +60,6 @@ impl DiscoveryRoom {
         content: &ActorsContent,
     ) -> Result<DiscoveryTurn, Fault> {
         let art = content.discovery.as_ref().ok_or(Fault::DiscoveryRoom)?;
-        let phase = self.playback.phase();
-        let turn = self.playback.turn(
-            playback::WholeX(room.actor.samus.movement.position.x.pixel().0),
-            playback::CrossfadeCount(dissolve),
-        );
         let request = if closes {
             discovery::IntroRequest::FinishDiscovery
         } else {
@@ -76,6 +71,11 @@ impl DiscoveryRoom {
             discovery::Cut::Finished,
             request,
             || {
+                let phase = self.playback.phase();
+                let turn = self.playback.turn(
+                    playback::WholeX(room.actor.samus.movement.position.x.pixel().0),
+                    playback::CrossfadeCount(dissolve),
+                );
                 match (turn.authority, turn.pad, turn.handoff) {
                     (playback::Authority::Controlled, Some(pad), None) => {
                         room.actor

@@ -1567,22 +1567,22 @@ case = "played any-power-on 0 2866"
 
 [[fault]]
 name = "discovery-return-skips-final-room-turn"
-rule = "screens-discovery/PageThreeApproaches"
+rule = "screens-discovery/DiscoveryRoomTurn"
 responsibility = "discovery"
 file = "crates/game/src/production/played/discovery.rs"
-before = "let room_runs = cut == Cut::Finished && next.order != DiscoveryOrder::Hidden;"
-after = "let room_runs = cut == Cut::Finished && next.order != DiscoveryOrder::Hidden && request != IntroRequest::FinishDiscovery;"
+before = "let report = self.encounter.step(state, &mut room, request, cut)?;"
+after = """let cut = if request == IntroRequest::FinishDiscovery { Cut::Unfinished } else { cut };
+        let report = self.encounter.step(state, &mut room, request, cut)?;"""
 case = "discovery/egg-to-page-three"
 
 [[fault]]
 name = "discovery-shell-drawn-behind-samus"
+rule = "screens-discovery/DiscoveryRoomTurn"
 responsibility = "discovery"
 file = "crates/game/src/production/played/discovery.rs"
-before = "draw.pieces.append(&mut room.pieces);"
-after = """core::mem::swap(&mut draw.pieces, &mut room.pieces);
-                draw.pieces.append(&mut room.pieces);"""
+before = "for group in self.groups.as_ref()? {"
+after = "for group in self.groups.as_ref()?.iter().rev() {"
 case = "discovery/egg-to-page-three"
-
 
 [[fault]]
 name = "played-intro-discovery-install-skipped"
