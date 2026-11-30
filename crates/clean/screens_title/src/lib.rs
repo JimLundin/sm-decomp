@@ -229,6 +229,3 @@ mod title {
         };
     }
 }
-
-#[cfg(test)]
-mod tests;

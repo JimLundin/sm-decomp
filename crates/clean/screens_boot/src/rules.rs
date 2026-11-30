@@ -1,4 +1,4 @@
-use types::light::{AtEnd, FadeRow, FromBlank, Levels, Pace, Way};
+use types::light::{AtEnd, FadeRow, Levels, Pace, Way};
 
 use crate::state::HoldFrames;
 
@@ -22,7 +22,6 @@ impl Rules {
             way: Way::Brighten,
             step: self.fade_step,
             pace: Pace::EVERY_FRAME,
-            from_blank: FromBlank::AtItsLevel,
             at_end: AtEnd::Settles,
         }
     }
@@ -33,7 +32,6 @@ impl Rules {
             way: Way::Darken,
             step: self.fade_step,
             pace: Pace::EVERY_FRAME,
-            from_blank: FromBlank::AtItsLevel,
             at_end: AtEnd::Settles,
         }
     }
