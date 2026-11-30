@@ -127,14 +127,19 @@ pub fn block(cell: &RoomCell) -> Block {
             byte
         }
     };
-    let (x_flip, y_flip) = flips(cell.look.flip);
     Block {
         kind: BlockKind::new(nybble(cell.kind), bts),
-        tile: Tile {
-            number: TileNumber(cell.look.picture.index()),
-            x_flip,
-            y_flip,
-        },
+        tile: tile(cell.look),
+    }
+}
+
+#[must_use]
+pub const fn tile(look: Look) -> Tile {
+    let (x_flip, y_flip) = flips(look.flip);
+    Tile {
+        number: TileNumber(look.picture.index()),
+        x_flip,
+        y_flip,
     }
 }
 

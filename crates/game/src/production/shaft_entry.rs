@@ -1,13 +1,13 @@
 use crate::state::video::{BgMode, Mode7, Mode7Select};
 use data::assets::world::{DoorRule, RoomSetup};
-use data::level::{Block, BlockKind};
+use data::level::{Block, BlockKind, cell};
 use serde::{Deserialize, Serialize};
 use types::ceres_shaft::ShaftView;
 use types::shaft_entry::{
     AffineView, CellKind, CellMark, DoorPlacement, HoldTurns, OtherCellKind, PlaceHaze, RoomCell,
     RoomView, RotationDirection, RotationSample, RotationSeed, ScreenMode, ViewSplit,
 };
-use types::{Flip, Look, Pair, Picture};
+use types::{Look, Pair};
 use world_shaft_entry::door::{self, FirstBlockScriptTurn, RoomGrid, ShaftVersion};
 use world_shaft_entry::view::ViewStep;
 
@@ -154,18 +154,9 @@ fn room_cell(block: Block) -> Option<RoomCell> {
         | BlockKind::Grapple(_)
         | BlockKind::Bombable(_)) => CellKind::Other(OtherCellKind(other.nybble().into())),
     };
-    let flip = match (block.tile.x_flip, block.tile.y_flip) {
-        (false, false) => Flip::None,
-        (true, false) => Flip::Across,
-        (false, true) => Flip::Down,
-        (true, true) => Flip::Both,
-    };
     Some(RoomCell {
         kind,
-        look: Look {
-            picture: Picture::new(block.tile.number.0)?,
-            flip,
-        },
+        look: cell::look(block.tile)?,
         mark: CellMark(block.kind.bts()),
     })
 }
@@ -179,11 +170,7 @@ fn block(cell: RoomCell) -> Option<Block> {
     };
     Some(Block {
         kind: BlockKind::new(nybble, cell.mark.0),
-        tile: data::level::Tile {
-            number: data::level::TileNumber(cell.look.picture.index()),
-            x_flip: matches!(cell.look.flip, Flip::Across | Flip::Both),
-            y_flip: matches!(cell.look.flip, Flip::Down | Flip::Both),
-        },
+        tile: cell::tile(cell.look),
     })
 }
 

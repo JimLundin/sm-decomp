@@ -44,3 +44,15 @@ fn the_escape_setup_closes_four_cells_and_keeps_the_display_settings() {
         );
     }
 }
+
+#[test]
+fn the_shaft_adapter_carries_each_block_kind_with_its_look_and_mark() {
+    for kind in 0u8..=15 {
+        for mark in 0..=255 {
+            for word in [0, 0x0400, 0x0bff, 0x0fff] {
+                let original = Block::new((u16::from(kind) << 12) | word, mark);
+                assert_eq!(room_cell(original).and_then(block), Some(original));
+            }
+        }
+    }
+}
