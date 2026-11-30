@@ -13,9 +13,9 @@ use enemy_interactions::picture::{
 use interface_hud::CountdownPicture;
 use types::Pair;
 
-pub(crate) type ShaftDraw = ShaftContribution<ShaftSprite, u8>;
+pub type ShaftDraw = ShaftContribution<ShaftSprite, u8>;
 
-pub(crate) enum ShaftSprite {
+pub enum ShaftSprite {
     Countdown(CountdownPicture),
     Effect(FigureRequest),
     Overlay(ScreenPoint),
@@ -25,7 +25,7 @@ pub(crate) enum ShaftSprite {
     Vent(VentFacing, PuffFigure, ScreenPoint),
 }
 
-pub(crate) fn dust_draw(dust: dust::Placement) -> Option<ShaftDraw> {
+pub const fn dust_draw(dust: dust::Placement) -> Option<ShaftDraw> {
     use dust::Placement;
     match dust {
         Placement::None => None,
@@ -37,7 +37,7 @@ pub(crate) fn dust_draw(dust: dust::Placement) -> Option<ShaftDraw> {
     }
 }
 
-pub(crate) fn encode(
+pub fn encode(
     batch: &mut NmiBatch,
     draws: Vec<ShaftDraw>,
     content: &Content,

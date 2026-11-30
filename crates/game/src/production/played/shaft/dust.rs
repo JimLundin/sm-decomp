@@ -4,7 +4,7 @@ use samus_appearance::{DustClip, DustLook, Figure, HerMoves, MissingHalfHeight};
 use types::sprite_budget::Placing;
 use types::{Pair, Parts, Px};
 
-pub(crate) use samus_appearance::DustPlacement as Placement;
+pub use samus_appearance::DustPlacement as Placement;
 
 use super::super::{Content, Fault, samus::Her, samus_picture::body_content};
 use crate::{intent::SpriteDraw, state::video::NmiBatch};
@@ -48,7 +48,7 @@ pub(super) fn advance(
     Ok(her.draw_wall_jump_dust(drawing))
 }
 
-pub(crate) fn append(
+pub fn append(
     batch: &mut NmiBatch,
     placement: Placement,
     art: Option<&WallJumpDustArt>,

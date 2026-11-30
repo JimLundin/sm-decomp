@@ -48,7 +48,6 @@ use crate::production::content::MovementContent;
 use crate::production::room_loading::{self, LoadFault, Rooms};
 use crate::production::shaft::LightsFault;
 use boss_ceres_ridley::{Lights, RidleyContent, RidleyPlacing, RidleyRun};
-use enemy_interactions::picture::ShaftRoute;
 use interface_hud::{FrameOutputs, HerMap, HudPictures};
 use passage::Passing;
 use samus_appearance::Figure;
@@ -264,21 +263,12 @@ impl State {
         let mut samus = her.samus;
         let pad_and_cover = self.station.pad(&mut samus, rules);
         let camera = self.followed(&room, &her, &samus, inputs.camera_frame, rules);
-        let draw_at = passing
-            .work_begun
-            .then(|| samus_picture::draw_facts(inputs));
-        let shaft_picture = self.shaft_picture_opportunity(
-            ShaftRoute::Play {
-                new_room_work: passing.work_begun,
-            },
-            &enemies,
-        );
-        let body = self.ordinary_fight_body(
+        let (body, shaft_picture) = self.play_body_picture(
             &her,
             health,
             camera.position(),
-            draw_at,
-            shaft_picture,
+            &enemies,
+            (inputs, passing.work_begun),
             content,
         )?;
         let hud = warning::countdown_input(hud, enemies.warning.as_ref())?;
