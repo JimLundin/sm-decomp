@@ -2250,3 +2250,12 @@ file = "crates/game/src/production/sprite_budget.rs"
 before = "            self.oam.hide(hidden.first.get()..=hidden.last.get());"
 after = "            let _ = hidden;"
 case = "enemy-interactions/shaft-actor-picture"
+
+[[fault]]
+name = "escape-save-captures-stale-energy"
+rule = "screens-blackout/DepartureHandoff"
+responsibility = "played"
+file = "crates/game/src/production/blackout.rs"
+before = "capture.profile.energy.count = o.health.energy.whole.get();"
+after = "capture.profile.energy.count = o.health.energy.whole.get().wrapping_sub(1);"
+case = "played any-power-on 0 15196"

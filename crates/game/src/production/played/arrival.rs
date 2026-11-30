@@ -165,7 +165,7 @@ impl super::State {
             preview,
             self.frame.count,
             interface_hud::Energy {
-                now: inventory.held.0[energy].0,
+                now: self.health.energy.whole.get(),
                 capacity: inventory.capacity.0[energy].0,
             },
         ))
