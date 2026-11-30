@@ -2392,3 +2392,12 @@ after = '''        let mut scene = content.scene.clone();
         )
         .map_err(Fault::Origin)?;'''
 case = "explosion/dark-light-and-draws"
+
+[[fault]]
+name = "escape-save-captures-stale-energy"
+rule = "screens-blackout/DepartureHandoff"
+responsibility = "played"
+file = "crates/game/src/production/blackout.rs"
+before = "capture.profile.energy.count = o.health.energy.whole.get();"
+after = "capture.profile.energy.count = o.health.energy.whole.get().wrapping_sub(1);"
+case = "played any-power-on 0 15196"
