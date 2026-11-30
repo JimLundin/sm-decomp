@@ -90,3 +90,36 @@ first such cut is 1736.
 
 The constructed vectors provide their own data for animation windows and drawing IDs. They
 do not assume the cartridge's drawing numbers or script layout.
+
+## Discovery room turn and picture publication
+
+The stage runs first at `$8B:A35B..A370`. The room turn at `$A373/$8E0D` checks the
+incoming `1A57` after any setup. Both visible values take the same turn. The encounter
+advances at `$A376/$93EF`, where the cue or late removal takes effect. The draw at
+`$A386/$8E2D` checks `1A57` again. Both visible values produce Samus and missile figures.
+The sign gives their precedence relative to the cinematic figures. Zero takes the
+cinematic-only branch. The caret belongs to the intro. The weapons spec owns the
+repeat missile draw within the room figure group.
+
+At setup and page-three setup, the partial cuts at `any-intro-2219:1298` and
+`any-intro-4323:0` are before the completed room update and new OAM. Use the
+interrupted PC and completed count with encounter holds, and carry the previous
+publication across those cuts. The draw shadow is evidence of the last finished
+picture. At `any-intro-4323:128` use the incoming nonzero `1A57` and demo handoff
+to identify the last room turn. The outgoing zero `1A57` and absence of the room
+and encounter OAM groups show that the draw skips both groups. At 129 both gates
+are zero. These room work observations are inferred from the gates and draw bytes.
+The lean records do not contain callback counts.
+
+Use `discovery/egg-to-page-three` for completed-cut OAM and relative group order,
+and `intro/discovery-through-examination` for live input, the partial cuts and their
+continuations. The constructed cases check the room turn and figure requests, the
+centre supplied by the room turn, and the difference between no publication and
+an empty published picture. Give the test room figure a different identity from
+every encounter picture. The live power-on witness checks the handoff in production.
+
+The room-work reference agrees with the 15 vectors that specify the new outputs.
+It compares 936 cuts across the two records, with all 936 matching. A reference
+that always holds the publication with no room work matches 3 cuts. The room
+turn comparison uses the pre-turn gate. The draw comparison uses the picture
+groups independently visible in the OAM shadow.
