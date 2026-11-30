@@ -182,8 +182,8 @@ power-on owner's screen (`Blank(15)`).
 - The same, `d` at 1 or 0, `l - 1` at 0 → the fade done at `Blank(0)`, and the stage
   `FileSelectBegins` [R-leave-dark].
 - The same, `d` at 1 or 0, at level 0, blank or lit (a state the game never reaches: `Leaving`
-  holds `Lit(1)` to `Lit(15)`) → the light unchanged, `d - 1` frames to the next dim (0 becoming
-  255), the fade done, and the stage `FileSelectBegins`.
+  holds `Lit(1)` to `Lit(15)`) → the fade done with the light unchanged. The row returns `d - 1`
+  (0 becoming 255). The title discards that count and enters `FileSelectBegins`.
 - The count is the shared fade count, so `Leaving` may hold 0 frames to the next dim, or more
   than 128: those take the shared rule as the arms above say. At 0 the frame steps as at 1. Above
   128, a count the game never holds, the count goes down one a finished frame until it reaches
