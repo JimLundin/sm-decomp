@@ -28,6 +28,7 @@ them home, and none is added.
 | Mechanism | What it holds | How a spec states its rows | Specs that use it |
 | --- | --- | --- | --- |
 | `types::brightness` | the screen's light: its level, 0 to 15, and whether the screen is blanked | a fade: the level it starts from, the level it ends at, its pace | screens-arrival, screens-flight, world-landing-load |
+| `types::light` | the screen's light, blank or lit at a level from 0 to 15, a fade's count, and one rule that fades the light by a row | a fade row: which way, how many levels a step, its pace and count convention, how it ends | screens-boot, screen-light |
 | `types::colour_effects` | runs of colours stepped through timed samples, and the places that hold the running ones | a colour effect: its colours, each sample's hold, what happens at its end | screens-departure, screens-explosion, screens-zebes, world-palette-effects |
 | `types::palette` (root) | `Colour`, `Palette`, `RowColours`: a colour, a palette of colours, a row of a palette | the colours as values; a change of colour is a colour effect | boss-ceres-ridley, interface-hud, samus-appearance, screens-arrival, screens-blackout, screens-departure, screens-flight, screens-intro, world-doors, world-haze, world-landing-load, world-palette-effects |
 | `types::room_cell` | the room's cell: its kind, its mark and its look, as the room gives them | what a kind or a mark does, as each domain's own rule | world-blocks |
@@ -54,7 +55,6 @@ doesn't read them, but a model builds with them in the same way.
 | `Hit`, `PushFrames` | a hit she takes, and the frames it pushes her |
 | `Picture`, `Flip`, `Look` | a piece of art, its flip, and the art and colours that make a look |
 | `Set`, `set_of`, `Members`, `by_member` | a set of an enum's members, and a table keyed by an enum built from rows that each name their member |
-| `Kind`, `Switch`, `Checked` | the catalogue's kinds, switches and checks |
 
 ## Domain modules
 
