@@ -524,3 +524,35 @@ apply. Compare the existing receipt outcomes, observation digests and counts at 
 The refusal vectors designate the exact question, its reason and the whole before/after weapons
 State. Replies previously accepted by World can have effects within the attempted frame. The
 caller owns any World state and commits it only if that frame succeeds.
+
+## Shared weapons boundary
+
+The initial implementation moves each check to the executing World query. This replaces the
+provisional answers and fault checks in game's `CandidateWorld`, intro missile `Terrain`
+and intro cannon `Contacts`, and the predicted geometry checks `validate_geometry` and
+`envelope`. Existing adapter reasons still reach the scope caller with their questions.
+The projectile ending represents Remove or RepeatFrom(Frame). The similarly named Samus
+pose clip ending has different rules. The two projectile slot and count representations
+in weapons and enemy interactions share one type without changing their value order.
+
+## Weapon row source checks
+
+The missile's first motion uses 256 on every heading. In $90:B312..B319 the ordinary missile
+puts the pending-motion increment, $0100, into the base input for $B1F3. $90:B1F3 dispatches
+every heading. Its diagonals use the same base on both axes. On later updates $90:AF87..AFA6
+adds the 16-per-axis term and $90:B329..B35F adds the missile term, 64 for cardinal motion
+or 54 per axis for diagonal motion ($90:C303..C32A). The resulting gains are 80 and 70.
+$90:AFB3..AFE4 moves one axis at a time. $94:A46F..A4D8 and $94:A4D9..A542 supply the
+horizontal and vertical centre reactions. The latter checks y against height, and a horizontal
+block bypasses the vertical move. The intro replay exercises only the already specified left
+heading. Compare the new motion cases with these entries and use invented art.
+
+$90:B8D9..B8E1 always reports a beam release sound. $93:80D8..80F6 takes the beam impact arm
+before the cinematic guard. Ordinary missile release ($90:BEE7..BEF3) and impact
+($93:80F8..8104) read the scene flag and skip the sound in a cinematic. The cinematic beam
+case uses the same inputs as the whole contact burst and expects both sound requests.
+The intro projection draws ordinary missiles and their exhaust on its two visits.
+
+Missile flight has heading-specific art in the descriptor at $93:8641, selected by
+$93:8048..8055. Only the leftward intro clip enters the production scope. The other
+heading cases prove motion with constructed art.

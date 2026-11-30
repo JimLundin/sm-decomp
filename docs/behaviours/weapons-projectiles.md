@@ -1,6 +1,6 @@
 # Power beam and cinematic missiles
 
-Mechanisms: none
+Mechanisms: types::weapons
 
 Vectors: [weapons-projectiles.toml](../../scenarios/vectors/weapons-projectiles.toml).
 
@@ -21,11 +21,8 @@ supplies the muzzle descriptor below. Camera supplies its integer origin of view
 fractional speed. Equipment and the surrounding caller supply whether uncharged power-beam
 firing applies. This spec receives that eligibility as `shoot` after selection. W2 answers shot
 contacts and owns each block's response or refusal. The weapon update carries the exact
-question and W2's reason back to the caller. This replaces the
-provisional answers and subsequent fault checks in game's `CandidateWorld`, intro missile
-`Terrain` and intro cannon `Contacts`, and the predicted geometry checks
-`validate_geometry` and `envelope`. C1/B8 report a shot consumed after its motion and own
-enemy overlap, damage and vulnerability. AF3 imports muzzle descriptors, damage, clips and pictures in the named format below.
+question and W2's reason back to the caller. C1/B8 report a shot consumed after its motion
+and own enemy overlap, damage and vulnerability. AF3 imports the weapon rows and runtime art.
 Drawing supplies `FlickerPhase { Even, Odd }` for the current presentation and a
 `DrawView`: Normal carries `ScreenOrigin`; Rotating carries a complete map from live ShotSlot
 to already transformed `ScreenCentre` pixels, then consumes ordered picture intents; trail effects and sound queues consume requests.
@@ -45,12 +42,14 @@ distinguishes pictures and muzzle offsets for vertical shots, not their motion.
 
 The complete State is serialisable through serde `Serialize` and `Deserialize`; a caller can
 set every quantity to any value its type allows, save it and read it back. Slot order is five stable
-`ShotSlot` values shared with C1/B8. The shared `ShotCount` is a wrapping word. Firing searches
-slots from 0 through 4. Motion uses the reverse order. Even slots for drawing are 0, 2 and 4.
-The projectile asset and model share a clip ending with `Remove` and `RepeatFrom(frame)`.
-Each layer supplies its own frame index type. The model checks that a repeat target names a
-frame in that clip. A slot is `Free { trail, retained_fraction }`, `Flying { body, consumed }`, or
-`Impact { body }`; the body carries the quantities below. Count is independent of occupancy:
+`ShotSlot` values shared with C1/B8 through `types::weapons`. Its `ShotCount` wraps at 16 bits.
+Firing searches slots from 0 through 4. Motion uses the reverse order. Even slots for drawing
+are 0, 2 and 4.
+The asset and model use the projectile clip ending in `types::weapons`, with `Remove`
+and `RepeatFrom(frame)`.
+Each layer supplies its own frame index type. A repeat target names a frame in that clip.
+A slot is `Free { trail, retained_fraction }`, `Flying { body, consumed }`, or `Impact { body }`.
+The body carries the quantities below. Count is independent of occupancy:
 zero-damage content can select an occupied slot, and replacing that slot still increments count.
 Its range is the whole `ShotCount` word, because callers can restore it independently. The
 signed comparisons below define unusual values too.
@@ -116,10 +115,33 @@ The importer assembles each descriptor; no pose number enters W1.
 Cells: x offset, y offset
 
 
-`PowerBeam` content has nonnegative damage, a complete map from Heading to flying ClipId,
-and one common impact clip.
+### Weapon rows
 
-Cells: clip
+Each cannon weapon has one gameplay row and one art row indexed by its named kind. The
+gameplay row defines firing, motion, trail, contact and burst independently. The caller
+supplies the selected weapon. Imported art resolves the flight clip by heading and the
+impact clip by weapon. The ordinary intro missile uses the left-facing art; the constructed
+motion cases use invented art. Players may substitute runtime art through a pack. The
+gameplay row supplies the same damage, motion, timing and supply rules with any pack.
+
+| Gameplay value | Uncharged power beam | Ordinary missile |
+| --- | --- | --- |
+| Damage on release | Imported damage | Imported damage |
+| Trigger and spacing in updates | Held, 15 on fresh or previous fresh press, 25 otherwise | Fresh or previous fresh press, 10 |
+| Incoming-shot protection in updates | 10 | 20 |
+| All five slots carry damage | Replace last slot | Leave cooldown reservation and skip release |
+| First flight | Muzzle probe, inherited motion at release | Inherited motion on first move, with zero initial fractions |
+| Launch speed magnitude, cardinal and diagonal | 1024 and 683 | 256 and 256 |
+| Acceleration per aimed axis, cardinal and diagonal | Both use Rules acceleration, reference 16 | 80 and 70 |
+| Visible effect interval in updates | Trail, Rules interval, reference 4 | Exhaust, 4 |
+| Contact after each aimed axis moves | Whole leading edge | Point at the integer centre |
+| Burst | Shifted by radius on aimed axes, damage 8 | At centre, damage 8, cooldown cap 20 |
+| Actor report | Consumed until next update | Encounter report bursts in place |
+| Sound on release and burst | Report sound in both scenes | Report sound in Play only |
+
+Launch speed uses 1/256 px per update. Acceleration uses 1/256 px per update squared. The original
+clip holds, radii and trail positions apply to replacement pictures. Firing, motion and bursting
+read the gameplay row. The beam row uses Rules for acceleration and trail interval.
 
 A `Clip` has a nonempty sequence of `Frame { hold, picture, radius, trail_appearance }`, and
 ending `Remove` or `RepeatFrom(ClipFrame)`. Holds are 0..32767 updates, radii 0..255 pixels.
@@ -132,7 +154,8 @@ maps and identifiers; the model handles every valid combination, including zero 
 Cells: hold, picture, radius, trail appearance
 
 
-Frame inputs also give update mode `CannonAndShots` or `ShotsOnly`, `time_stopped`, `shoot`, `new_press`, `previous_new_press`, the current and
+Frame input supplies the scene's Play or Cinematic setting and update mode `CannonAndShots`
+or `ShotsOnly`. It gives `time_stopped`, `shoot`, `new_press`, `previous_new_press`, current and
 previous muzzle descriptors, `moving_muzzle`, `pending_aim`, her centre, left/right/up/down
 movement distances as whole and fractional words, camera position and camera vertical fractional
 speed. Pending aim consumption is returned as an output; the caller remembers shoot history.
@@ -144,16 +167,19 @@ their muzzle descriptor. The caller supplies whether the uncharged power-beam pa
 the item selection alone does not decide it. Active grapple suppresses this input.
 Those decisions are caller inputs, not something inferred from velocity or raw pose numbers.
 
-`World` receives a shot slot, heading, axis, centre, leading boundary, perpendicular start and
-cell count, and a zero-based ordinal within that span. The answers are `Blocks`, `Passes` or a
-typed refusal with the World's reason. Horizontal edges visit top to bottom and vertical
-edges left to right. An ordinary missile asks a point question with the slot and integer
-centre and receives the same set of answers. The room gives
+`World` receives the shot slot, heading, axis, centre, radii, leading boundary, perpendicular
+start, cell count and ordinal within that span. Radii are part of the reported contact receipt.
+The answers are `Blocks`, `Passes` or a typed refusal with the World's reason. Horizontal edges visit top to bottom and vertical
+edges left to right. An ordinary missile asks a point question with the slot, integer
+centre and axis and receives the same set of answers. The room gives
 width/height in screens as words. World owns mapping this geometry into its content, including
 the named `ContactContinuation` contract: aliases caused by limited row/width range and contact
 past the level preserve the original's responses and reaction order wherever W2 supports them.
 An unsupported continuation is a refusal of that question. W1 supplies geometry in pixels
-with a cell ordinal. W2 owns its address mapping.
+with a zero-based cell ordinal. W2 owns its address mapping. Stage the effects of answered
+queries for the whole attempted frame. Later questions see earlier reactions. If a question
+is refused, its caller discards the staged World effects along with that frame's weapons
+outputs.
 
 ## Order that matters
 
@@ -208,7 +234,12 @@ mode update. Their helper observation operations do not prescribe public model f
 - no shoot or signed `word(count - 5)` nonnegative or low cooldown nonzero after spacing : no spawn [W-no-shoot, W-full, W-cooling].
 - held shoot with availability → increment count wrapping, reserve cooldown 1, select the first zero-damage slot (Free has damage zero), or last slot when none [W-spawn-press, W-slot-zero, W-whole-spawn, W-whole-heading-right, W-whole-heading-left, W-slot-last].
 - selected muzzle forbidden or PreviousAim without an Aimed previous descriptor, with no pending aim → restore count by one wrapping, leave cooldown 1 and slots unchanged [W-forbidden, W-previous-forbidden].
-- selected muzzle valid → replace selected body with its heading, origin, content damage, first-frame radius, clip selected by that heading at frame zero with hold 1; preserve previous picture/trail appearance until the clip change; set trail countdown 4, report fire sound and incoming-shot protection 10 [W-spawn-press, W-slot-zero, W-whole-spawn, W-whole-heading-right, W-whole-heading-left].
+- selected muzzle valid → replace the selected body with its heading, origin, content
+  damage and first-frame radius. Start the heading's clip at frame zero with hold 1. Keep
+  the previous picture and trail appearance until the clip change. Set trail countdown 4
+  and report incoming-shot protection 10. Report fire sound in both
+  scenes [W-spawn-press, W-slot-zero, W-whole-spawn, W-whole-heading-right,
+  W-whole-heading-left, W-cinematic-beam-sounds].
 - checked: oracle (W-no-shoot, W-full, W-cooling, W-spawn-press, W-slot-zero, W-whole-spawn, W-whole-heading-right, W-whole-heading-left, W-slot-last, W-forbidden, W-previous-forbidden)
 
 ### CannonOrigin
@@ -224,7 +255,7 @@ mode update. Their helper observation operations do not prescribe public model f
 ### InheritedMotion
 - kind: Quirk
 - summary: The shot inherits a peculiar part of her preceding motion.
-- params: cardinal base 1024, diagonal base 683, in 1/256 px per update.
+- params: cardinal and diagonal launch speeds from the weapon row.
 - switch: Fixed
 - heading has a rightward axis → x speed is `word(base + low(right_whole) * 256 + high(left_fraction))` [W-drift-right, W-drift-left, W-drift-diagonal].
 - leftward → `word(-base + low(left_whole) * 256 + high(camera_vertical_fraction))` [W-drift-right, W-drift-left, W-drift-diagonal].
@@ -248,7 +279,7 @@ mode update. Their helper observation operations do not prescribe public model f
 ### FlyingBeam
 - kind: Mechanic
 - summary: The beam gets faster as it flies.
-- params: acceleration 16 in 1/256 px per update on each aimed axis.
+- params: the weapon row's adjustable acceleration on each aimed axis.
 - switch: Parameter
 - unconsumed Flying → each aimed positive axis adds acceleration, each aimed negative axis subtracts it, wrapping speeds; each moved position is `wrap32(position + signed(speed) * 256)` [W-flight-right, W-flight-left, W-flight-wrap, W-flight-adjusted, W-whole-flight-2, W-whole-flight-3].
 - checked: oracle (W-flight-right, W-flight-left, W-flight-wrap, W-flight-adjusted, W-whole-flight-2, W-whole-flight-3)
@@ -272,7 +303,10 @@ mode update. Their helper observation operations do not prescribe public model f
 - every requested cell Blocks → burst [W-contact-all, W-contact-partial].
 - at least one Passes → keep Flying [W-contact-all, W-contact-partial].
 - diagonal shot → horizontal motion/contact comes first, and vertical motion/contact happens only while still Flying [W-diagonal-stop, W-diagonal-pass].
-- burst → shift each integer centre by radius along each aimed axis (wrapping), keep fractions and speeds, become Impact with damage 8, impact clip at frame zero and hold 1, keep current radius and picture until BeamPictures, report impact sound [W-burst, W-diagonal-stop].
+- burst → shift each integer centre by radius along each aimed axis, wrapping. Keep fractions
+  and speeds. Become Impact with damage 8 and impact clip at frame zero with hold 1. Keep the
+  current radius and picture until BeamPictures. Report impact sound in both scenes
+  [W-burst, W-diagonal-stop, W-cinematic-beam-sounds].
 - checked: oracle (W-edge-negative, W-edge-positive, W-contact-partial, W-contact-wide, W-contact-outside, W-world-visits-all, W-whole-contact-burst, W-contact-all, W-diagonal-stop, W-diagonal-pass, W-burst, W-whole-reverse-slots)
 
 ### BeamTrail
@@ -347,9 +381,9 @@ supplies selected weapon, remaining ammo and whether the selection cancels after
 reports a one-missile debit, incoming-shot protection in updates and a request to clear selection
 and its automatic-cancel setting if applicable. Inventory and contact owners apply those reports.
 
-World owns the point contact response at the missile's moved centre. It supplies the width of the room
-in screens as written by the caller, separately from the room grid width in cells. During the
-intro fight this screen width is zero. A width test that skips contact still permits movement.
+World owns the point contact response on the moved axis at the missile's centre. The room's
+screen extent on that axis comes from the caller, separately from its grid size in cells.
+The intro fight supplies zero width. A skipped contact still permits movement.
 In the admitted contact case, World owns the aliasing and reactions to shots.
 
 The intro opens a work beat, and the caller selects CannonAndShots or ShotsOnly on entry. The
@@ -399,20 +433,31 @@ Cells: x offset, y offset, hold, picture
 
 ### MissileTravel
 - kind: Mechanic
-- summary: A leftward missile starts slowly, then accelerates and checks the block at its centre.
-- params: launch base 256 in 1/256 px per update, flight acceleration 80 in 1/256 px per update squared.
+- summary: A missile starts slowly, then accelerates and checks blocks at its centre.
+- params: the ordinary missile row's cardinal and diagonal launch speeds and gains.
 - switch: Fixed
-- first flying update → clear pending launch, set x speed to `word(low(left_whole) * 256 + high(camera_vertical_fraction) - 256)` and y speed to zero. Advance x by the signed speed with the same fixed-point addition as FlyingBeam. This is the first motion in the launch beat [W-missile-press, W-missile-drift].
-- later unconsumed flying update → subtract 80 from x speed with word wrapping and move by the new signed speed [W-missile-fly, W-missile-exhaust].
-- moved missile with signed `word(high(integer_x) - width_in_screens)` negative → ask World for one horizontal reaction at its integer centre and burst there if it Blocks [W-missile-fly, W-missile-block].
-- a refused point → end the update with the slot, the moved integer centre and unchanged
+- first flying update → clear pending launch, set both speeds by InheritedMotion and move
+  without a gain. Apply the first move in the launch beat [W-missile-press, W-missile-drift,
+  W-missile-launch-right, W-missile-launch-up, W-missile-launch-up-left].
+- later unconsumed flying update → add the row's gain with the sign of each aimed axis.
+  Wrap the speed word before moving [W-missile-fly, W-missile-exhaust, W-missile-diagonal-pass].
+- move each aimed axis using the same fixed-point addition as FlyingBeam. After each move,
+  compare signed `word(high(integer_centre_on_axis) - room_screens_on_axis)` with zero.
+  If negative, ask for the reaction on that axis at the current integer centre. A block
+  bursts the missile there. Horizontal precedes vertical, and a horizontal block ends the
+  motion for that update [W-missile-fly, W-missile-block, W-missile-diagonal-pass,
+  W-missile-diagonal-block, W-missile-launch-up].
+- a refused point → end the update with the slot, axis, moved integer centre and unchanged
   World reason. Leave weapons State as it was before the update. Return no frame outputs or
   missile candidates. The caller applies no supply debit or selection change for this update
   [W-refuse-missile-point].
-- A moved missile outside the width test skips the World request [W-missile-press,
+- A moved missile outside the screen test skips the World request [W-missile-press,
   W-missile-no-grid-probe, W-skip-point-no-refusal].
 - several live shots → update in descending ShotSlot order and return surviving flying ordinary missile identities and whole X in that order after motion and clip changes [W-missile-candidate-order].
-- checked: oracle (W-missile-press, W-missile-drift, W-missile-fly, W-missile-exhaust, W-missile-block, W-missile-no-grid-probe, W-missile-candidate-order)
+- checked: oracle (W-missile-press, W-missile-drift, W-missile-fly, W-missile-exhaust,
+  W-missile-block, W-missile-no-grid-probe, W-missile-candidate-order,
+  W-missile-launch-right, W-missile-launch-up, W-missile-launch-up-left,
+  W-missile-diagonal-pass, W-missile-diagonal-block)
 
 Use LeavingView after missile movement or a block burst. Use BeamPictures for the current
 flight or impact clip and EndingShot for disappearance. The missile has no preflight muzzle

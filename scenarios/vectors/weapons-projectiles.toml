@@ -1029,7 +1029,7 @@ entries = ["MissileTravel", "MissileRelease"]
 operation = "world_admission"
 before = { base = "W-missile-press", width_screens = 4, answers = ["PointUnsupported"] }
 after = { unchanged = true, events = [], candidates = [], debit = 0, reason = "PointUnsupported", refused = 0, queries = [
-  { slot = 0, centre = [20, 27] },
+  { slot = 0, axis = "Horizontal", centre = [20, 27] },
 ] }
 
 [[vector]]
@@ -1047,3 +1047,67 @@ entries = ["MissileTravel"]
 operation = "world_admission"
 before = { base = "W-missile-no-grid-probe", answers = ["PointUnsupported"] }
 after = { queries = [], success = true }
+
+# Scene override uses the complete base frame, including its expected ordered events.
+[[vector]]
+id = "W-cinematic-beam-sounds"
+source = "constructed"
+entries = ["HoldingShoot", "ShotContact"]
+operation = "weapon_scene"
+before = { base = "W-whole-contact-burst", scene = "Cinematic" }
+after = { success = true, sounds = ["FireSound", "ImpactSound"] }
+
+# Missile motion observations start from [20, 27] pixels with zero fractions. Speeds are
+# signed 1/256 px per update. Replies are ordered by actual point visits. Unspecified
+# replies pass. These cases use invented clips and check motion before clip presentation.
+[[vector]]
+id = "W-missile-launch-right"
+source = "constructed"
+entries = ["InheritedMotion", "MissileTravel"]
+operation = "missile_axes"
+before = { heading = "Right", pending = true, position = [1310720, 1769472], speed = [0, 0], screens = [4, 4] }
+after = { speed = [256, 0], position = [1376256, 1769472], phase = "Flying", pending = false, queries = [
+  { axis = "Horizontal", centre = [21, 27] },
+] }
+
+[[vector]]
+id = "W-missile-launch-up"
+source = "constructed"
+entries = ["InheritedMotion", "MissileTravel"]
+operation = "missile_axes"
+before = { heading = "UpFacingLeft", pending = true, position = [1310720, 1769472], speed = [0, 0], screens = [0, 4] }
+after = { speed = [0, -256], position = [1310720, 1703936], phase = "Flying", pending = false, queries = [
+  { axis = "Vertical", centre = [20, 26] },
+] }
+
+[[vector]]
+id = "W-missile-launch-up-left"
+source = "constructed"
+entries = ["InheritedMotion", "MissileTravel"]
+operation = "missile_axes"
+before = { heading = "UpLeft", pending = true, position = [1310720, 1769472], speed = [0, 0], screens = [4, 4] }
+after = { speed = [-256, -256], position = [1245184, 1703936], phase = "Flying", pending = false, queries = [
+  { axis = "Horizontal", centre = [19, 27] },
+  { axis = "Vertical", centre = [19, 26] },
+] }
+
+[[vector]]
+id = "W-missile-diagonal-pass"
+source = "constructed"
+entries = ["MissileTravel"]
+operation = "missile_axes"
+before = { heading = "DownRight", pending = false, position = [1310720, 1769472], speed = [256, 256], screens = [4, 4] }
+after = { speed = [326, 326], position = [1394176, 1852928], phase = "Flying", pending = false, queries = [
+  { axis = "Horizontal", centre = [21, 27] },
+  { axis = "Vertical", centre = [21, 28] },
+] }
+
+[[vector]]
+id = "W-missile-diagonal-block"
+source = "constructed"
+entries = ["MissileTravel", "MissileBurst"]
+operation = "missile_axes"
+before = { heading = "DownRight", pending = false, position = [1310720, 1769472], speed = [256, 256], screens = [4, 4], answers = [true] }
+after = { speed = [326, 326], position = [1394176, 1769472], phase = "Impact", pending = false, queries = [
+  { axis = "Horizontal", centre = [21, 27] },
+] }
