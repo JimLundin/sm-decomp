@@ -1,11 +1,10 @@
 use super::{Fault, FrameEnd, Journey, Stage, State, played};
 use screens_flight::{MusicQueue, Rules};
-use std::num::NonZeroU16;
 use types::brightness::Brightness;
 use types::flight::{
-    Keystroke, LabelStep, MusicRequest, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks,
-    TuneDelay,
+    Keystroke, MusicRequest, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks, TuneDelay,
 };
+use types::program::{Frames, Program, Step};
 use types::{
     Pair,
     flight::WholePlace,
@@ -30,10 +29,14 @@ fn scene() -> Scene {
             sprites: enum_map::EnumMap::default(),
             vortex: None,
         },
-        label: vec![LabelStep {
-            keystroke: Keystroke::Pause,
-            hold: NonZeroU16::MIN,
-        }],
+        label: Program(vec![
+            Step::Show {
+                shows: Keystroke::Pause,
+                hold: Frames::ONE,
+            },
+            Step::End,
+        ]),
+        vortex: Program(vec![Step::End]),
         looks: SpriteLooks {
             rushing_stars: types::flight::Look::default(),
             drifting: enum_map::EnumMap::default(),
