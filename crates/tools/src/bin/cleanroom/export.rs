@@ -335,7 +335,7 @@ fn leave_out_spec_readers(dest: &Path) -> Result<(), String> {
             return Err(format!(
                 "{}: every test target that runs vectors reads docs/, so leaving them out would \
                  hide the vector test from the blind review: move the spec check into \
-                 tests/catalogue.rs",
+                 tests/spec.rs",
                 krate.display()
             ));
         }
@@ -401,6 +401,9 @@ listings); if you recognise something from such a source, report it.
   They depend on each other, std and the registry crates their manifests name. The manifests
   are not yours to edit: if a widely used crate would model the domain better, ask for it in
   your report. Cargo works offline here.
+- The spec is the catalogue: write no catalogue module. Write the test target
+  `tests/spec.rs`, which holds the spec to its vectors with `vector_file::spec::check`, as
+  DESIGN.md's \"Behaviours are named and switchable\" shows.
 - Check with `cleanroom test`. It runs the code rules of DESIGN.md, the name scan on the files
   you changed, `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` and
   `cargo test --workspace`, and passes only when all of them do. A name hit is a word the

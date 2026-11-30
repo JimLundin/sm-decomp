@@ -52,9 +52,9 @@ fn the_review_copy_keeps_a_test_that_runs_the_vectors() {
         combined.contains("every test target that runs vectors reads docs/"),
         "{combined}"
     );
-    let split = review_copy(&[("catalogue.rs", spec), ("vectors.rs", run)]);
+    let split = review_copy(&[("spec.rs", spec), ("vectors.rs", run)]);
     assert_eq!(split.unwrap(), ["vectors.rs"]);
-    let cross_checked = review_copy(&[("catalogue.rs", &both), ("vectors.rs", run)]);
+    let cross_checked = review_copy(&[("spec.rs", &both), ("vectors.rs", run)]);
     assert_eq!(cross_checked.unwrap(), ["vectors.rs"]);
     let harness = format!("{spec}mod support;\n");
     let in_a_module = review_copy(&[("vectors.rs", &harness), ("support/mod.rs", run)]);

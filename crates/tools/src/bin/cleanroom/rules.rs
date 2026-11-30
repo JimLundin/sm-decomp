@@ -162,7 +162,8 @@ fn include_allowed(target: &Path, text: bool, domain: Option<&str>) -> bool {
             .is_some_and(|rest| rest.contains("/src/"))
 }
 
-/// A finding for each use of the vector reader other than a read of the crate's own domain.
+/// A finding for each use of the vector reader other than a read of the crate's own domain or a
+/// call of the spec reader.
 fn out_of_domain_reads(
     file: &str,
     reads: Vec<VectorRead>,
