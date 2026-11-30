@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use types::departure::FinishedPasses;
+use types::ceres_blackout::FinishedPasses;
 use types::{Palette, bounded_quantity};
 
 bounded_quantity! {
