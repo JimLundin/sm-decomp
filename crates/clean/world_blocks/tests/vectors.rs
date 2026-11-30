@@ -7,6 +7,10 @@ use core::num;
 
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
+use types::block_program::{
+    Becomes, Blocks, ContentRefusal, Direction, LookReplacement, LookSlot, OwnStep, PatternCell,
+    PatternLine, Reaction, SoundRequest, content_frames,
+};
 use types::program::{self, At, Cursor, Frames, Program, StepIndex};
 use types::room_cell::{
     CellKind, DoorMark, DoorPlace, Inside, Mark, MarkMeaning, OtherMetAs, ReactingBody,
@@ -17,12 +21,11 @@ use types::{
     ScreenKind, Script, Set, Slope, SlopeFaces, SlopeFactor, Way,
 };
 use world_blocks::{
-    Answer, Becomes, Blocks, Bodies, BodySpan, CellMet, Change, Direction, DoorLeads, FirstStep,
-    Frame, HitRule, HoldUntilRun, Line, Meeting, OtherDraw, OtherParts, OwnStep, PLACE_COUNT,
-    PatternCell, PatternLine, Place, PlaceNumber, Placement, Places, Reaction, Refused, Report,
-    Request, RoomCells, RoomContent, Row, Rules, Run, Running, SCREEN_COUNT, ScreenChange, Screens,
-    ScreensAtStart, ScreensSize, ScrollReaction, SlopeShape, SoundRequest, SpanStart, SpanWay,
-    Start, Starter, State, SurfaceDepth, TouchRule, Touched, View,
+    Answer, Bodies, BodySpan, CellMet, Change, DoorLeads, FirstStep, Frame, HitRule, HoldUntilRun,
+    Line, Meeting, OtherDraw, OtherParts, PLACE_COUNT, Place, PlaceNumber, Placement, Places,
+    Refused, Report, Request, RoomCells, RoomContent, Row, Rules, Run, Running, SCREEN_COUNT,
+    ScreenChange, Screens, ScreensAtStart, ScreensSize, ScrollReaction, SlopeShape, SpanStart,
+    SpanWay, Start, Starter, State, SurfaceDepth, TouchRule, Touched, View,
 };
 
 pub mod support {
@@ -37,6 +40,7 @@ const HEX: u32 = 16;
 struct VectorFile {
     reaction: BTreeMap<String, ReactionRow>,
     vector: Vec<VectorRow>,
+    look_rejection: Vec<LookRejectionRow>,
 }
 
 #[derive(Deserialize)]
@@ -57,6 +61,26 @@ struct ReactionRow {
     broken: Option<Vec<StepRow>>,
     touched: Option<Vec<StepRow>>,
     revealed: Option<Vec<StepRow>>,
+    #[serde(default)]
+    look_overrides: Vec<ReplacementRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReplacementRow {
+    script: String,
+    step: usize,
+    line: usize,
+    cell: usize,
+    look: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LookRejectionRow {
+    id: String,
+    reaction: String,
+    look_overrides: Vec<ReplacementRow>,
 }
 
 #[derive(Deserialize)]
@@ -64,6 +88,7 @@ struct ReactionRow {
 enum StepRow {
     Sound(SoundRow),
     Show(ShowRow),
+    ShowLines(ShowLinesRow),
     Regrow(RegrowRow),
     End(EndRow),
 }
@@ -80,6 +105,21 @@ struct SoundRow {
 struct ShowRow {
     show: Vec<(i16, i16, String, String)>,
     frames: u16,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShowLinesRow {
+    show_lines: Vec<PatternLineRow>,
+    frames: u16,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PatternLineRow {
+    offset: (i16, i16),
+    direction: Direction,
+    cells: Vec<(String, String)>,
 }
 
 #[derive(Deserialize)]
@@ -796,14 +836,8 @@ const fn cell((x, y): (u16, u16)) -> Cell {
     Pair { x, y }
 }
 
-const CONTENT_MOST_FRAMES: u16 = 32_767;
-
 fn frames(count: u16) -> Frames {
-    assert!(
-        count <= CONTENT_MOST_FRAMES,
-        "{count} frames: the content's bound is 1 to 32,767"
-    );
-    Frames::new(count).expect("frames within the content's bound, 1 to 32,767")
+    content_frames(count).expect("frames within the content's bound, 1 to 32,767")
 }
 
 type Reactions = BTreeMap<ReactionName, Reaction>;
@@ -812,6 +846,30 @@ fn sound(row: &SoundRow) -> SoundRequest {
     SoundRequest {
         sound: row.sound.clone(),
         queue_limit: row.queue_limit,
+    }
+}
+
+fn pattern_cell(to: &str, seen: &str) -> PatternCell {
+    PatternCell {
+        becomes: becomes(to),
+        look: look(seen),
+    }
+}
+
+impl PatternLineRow {
+    fn line(&self) -> PatternLine {
+        PatternLine {
+            offset: Pair {
+                x: self.offset.0,
+                y: self.offset.1,
+            },
+            direction: self.direction,
+            cells: self
+                .cells
+                .iter()
+                .map(|(to, seen)| pattern_cell(to, seen))
+                .collect(),
+        }
     }
 }
 
@@ -825,13 +883,14 @@ fn step(row: &StepRow) -> program::Step<Blocks> {
                 .map(|(x, y, to, seen)| PatternLine {
                     offset: Pair { x: *x, y: *y },
                     direction: Direction::Across,
-                    cells: vec![PatternCell {
-                        becomes: becomes(to),
-                        look: look(seen),
-                    }],
+                    cells: vec![pattern_cell(to, seen)],
                 })
                 .collect(),
-            hold: frames(row.frames),
+            hold: Frames::new(row.frames).expect("a positive show hold"),
+        },
+        StepRow::ShowLines(row) => program::Step::Show {
+            shows: row.show_lines.iter().map(PatternLineRow::line).collect(),
+            hold: Frames::new(row.frames).expect("a positive show hold"),
         },
         StepRow::Regrow(_) => program::Step::Family(OwnStep::Regrow),
         StepRow::End(_) => program::Step::End,
@@ -845,20 +904,49 @@ fn steps(rows: Option<&Vec<StepRow>>) -> Program<Blocks> {
     )
 }
 
+impl ReplacementRow {
+    fn replacement(&self) -> LookReplacement {
+        LookReplacement {
+            slot: LookSlot {
+                script: script(&self.script),
+                show: StepIndex(self.step),
+                line: self.line,
+                cell: self.cell,
+            },
+            look: look(&self.look),
+        }
+    }
+}
+
+impl ReactionRow {
+    fn rows(&self) -> Reaction {
+        Reaction {
+            family: family(&self.family),
+            whole_look: self.look.as_deref().map(picture),
+            first_wait: Frames::new(self.first_wait).expect("a positive first wait"),
+            scripts: enum_map::EnumMap::from_fn(|script| {
+                steps(match script {
+                    Script::Broken => self.broken.as_ref(),
+                    Script::Revealed => self.revealed.as_ref(),
+                    Script::Touched => self.touched.as_ref(),
+                })
+            }),
+        }
+    }
+
+    fn admit(&self, replacements: &[ReplacementRow]) -> Result<Reaction, ContentRefusal> {
+        self.rows()
+            .admit(replacements.iter().map(ReplacementRow::replacement))
+    }
+}
+
 fn reactions(file: &VectorFile) -> Reactions {
     file.reaction
         .iter()
         .map(|(name, row)| {
-            let reaction = Reaction {
-                family: family(&row.family),
-                whole_look: row.look.as_deref().map(picture),
-                first_wait: frames(row.first_wait),
-                scripts: enum_map::enum_map! {
-                    Script::Broken => steps(row.broken.as_ref()),
-                    Script::Revealed => steps(row.revealed.as_ref()),
-                    Script::Touched => steps(row.touched.as_ref()),
-                },
-            };
+            let reaction = row
+                .admit(&row.look_overrides)
+                .unwrap_or_else(|error| panic!("{name}: imported reaction refused: {error:?}"));
             (ReactionName(name.clone()), reaction)
         })
         .collect()
@@ -1859,10 +1947,106 @@ fn c_terrain_missing() {
 }
 
 #[test]
+fn imported_timing_uses_frames_with_the_content_bound() {
+    assert_eq!(content_frames(0), None);
+    assert_eq!(content_frames(1), Some(Frames::ONE));
+    let longest = frames(32_767);
+    assert_eq!(longest.get(), 32_767);
+    assert_eq!(content_frames(32_768), None);
+    let too_long = Frames::new(32_768).unwrap();
+    let mut reaction = parse().reaction["power-bomb-with-looks"].rows();
+    reaction.first_wait = too_long;
+    assert_eq!(
+        reaction.clone().admit([]),
+        Err(ContentRefusal::FirstWait(too_long))
+    );
+    reaction.first_wait = longest;
+    let program::Step::Show { hold, .. } = &mut reaction.scripts[Script::Broken].0[1] else {
+        panic!("expected the show after the leading sound");
+    };
+    *hold = too_long;
+    assert_eq!(
+        reaction.clone().admit([]),
+        Err(ContentRefusal::ShowHold {
+            script: Script::Broken,
+            show: StepIndex(1),
+            hold: too_long
+        }),
+    );
+    let program::Step::Show { hold, .. } = &mut reaction.scripts[Script::Broken].0[1] else {
+        panic!("expected the show after the leading sound");
+    };
+    *hold = longest;
+    assert_eq!(reaction.clone().admit([]), Ok(reaction.clone()));
+    assert_eq!(reaction.first_wait_of(Script::Broken), longest);
+    assert_eq!(reaction.first_wait_of(Script::Touched), longest);
+    assert_eq!(reaction.first_wait_of(Script::Revealed), Frames::ONE);
+}
+
+#[test]
+fn replacement_looks_draw_in_the_imported_lines() {
+    let file = parse();
+    let reactions = reactions(&file);
+    let vector = file
+        .vector
+        .iter()
+        .find(|row| row.id() == "C-pattern-replaced-looks");
+    let Some(VectorRow::Blocks(vector)) = vector else {
+        panic!("missing C-pattern-replaced-looks block vector");
+    };
+    let report = run_frame(
+        &rules(vector.rules.as_ref()),
+        &content(&reactions),
+        &mut before(&reactions, vector),
+        vector.frame.as_ref(),
+    );
+    assert_eq!(
+        report.drawn,
+        [
+            Line {
+                first: cell((4, 7)),
+                direction: Direction::Down,
+                looks: vec![look("371"), look("381:x")],
+            },
+            Line {
+                first: cell((5, 7)),
+                direction: Direction::Across,
+                looks: vec![look("382:xy")],
+            },
+        ],
+    );
+}
+
+fn check_look_rejection(file: &VectorFile, row: &LookRejectionRow) {
+    let slot = row
+        .look_overrides
+        .last()
+        .expect("a refused replacement")
+        .replacement()
+        .slot;
+    let refusal = match row.id.as_str() {
+        "C-pattern-look-missing-show"
+        | "C-pattern-look-missing-line"
+        | "C-pattern-look-missing-cell" => ContentRefusal::MissingSlot(slot),
+        "C-pattern-look-duplicate-slot" => ContentRefusal::DuplicateSlot(slot),
+        id => panic!("unknown replacement rejection {id}"),
+    };
+    assert_eq!(
+        file.reaction[&row.reaction].admit(&row.look_overrides),
+        Err(refusal),
+        "{}",
+        row.id,
+    );
+}
+
+#[test]
 fn every_vector_passes() {
     let file = parse();
     let reactions = reactions(&file);
     let mut failures = Vec::new();
+    for row in &file.look_rejection {
+        check_look_rejection(&file, row);
+    }
     for vector in &file.vector {
         let id = vector.id();
         let differences = run_vector(vector, &reactions);

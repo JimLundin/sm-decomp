@@ -1,3 +1,4 @@
+use types::block_program::{Blocks, Direction, OwnStep, PatternLine, Reaction};
 use types::program::{self, At, Cursor, Flow, Frames, Owner, StepIndex};
 use types::room_cell::{ReactingKind, ReactionName, RoomCell};
 use types::serde::{Deserialize, Serialize};
@@ -5,9 +6,8 @@ use types::{Cell, Look, Script};
 
 use crate::cells::{self, RoomCells, offset};
 use crate::content::RoomContent;
-use crate::drawing::{Direction, Drawing, Line};
+use crate::drawing::{Drawing, Line};
 use crate::inputs::ScreenChange;
-use crate::reactions::{Blocks, OwnStep, PatternLine, Reaction};
 use crate::report::Report;
 use crate::rules::{FirstStep, Start};
 use crate::screens::Screens;

@@ -1,0 +1,182 @@
+use std::collections::BTreeSet;
+
+use enum_map::EnumMap;
+use serde::{Deserialize, Serialize};
+
+use crate::program::{self, Frames, Program, Step, StepIndex};
+use crate::room_cell::{ReactsTo, StandInWay};
+use crate::{Cell, Family, Look, Pair, Picture, Script};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Blocks;
+
+impl program::Family for Blocks {
+    type Shows = Vec<PatternLine>;
+    type Hold = Frames;
+    type Signal = SoundRequest;
+    type Spawn = NoSpawn;
+    type Own = OwnStep;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NoSpawn {}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum OwnStep {
+    Regrow,
+}
+
+/// Block content rows. Importers pass these through `Reaction::admit` before use.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Reaction {
+    pub family: Family,
+    pub whole_look: Option<Picture>,
+    pub first_wait: Frames,
+    pub scripts: EnumMap<Script, Program<Blocks>>,
+}
+
+const MOST_CONTENT_FRAMES: u16 = 32_767;
+
+#[must_use]
+pub fn content_frames(count: u16) -> Option<Frames> {
+    Frames::new(count).filter(|_| count <= MOST_CONTENT_FRAMES)
+}
+
+impl Reaction {
+    /// Admit imported rows and replace only the looks of the named slots.
+    pub fn admit(
+        mut self,
+        replacements: impl IntoIterator<Item = LookReplacement>,
+    ) -> Result<Self, ContentRefusal> {
+        self.check_timing()?;
+        let mut seen = EnumMap::<Script, BTreeSet<_>>::default();
+        for LookReplacement { slot, look } in replacements {
+            let cell = self
+                .pattern_cell_mut(slot)
+                .ok_or(ContentRefusal::MissingSlot(slot))?;
+            if !seen[slot.script].insert((slot.show, slot.line, slot.cell)) {
+                return Err(ContentRefusal::DuplicateSlot(slot));
+            }
+            cell.look = look;
+        }
+        Ok(self)
+    }
+
+    fn check_timing(&self) -> Result<(), ContentRefusal> {
+        if content_frames(self.first_wait.get()).is_none() {
+            return Err(ContentRefusal::FirstWait(self.first_wait));
+        }
+        for (script, program) in &self.scripts {
+            for (index, step) in program.0.iter().enumerate() {
+                if let Step::Show { hold, .. } = step
+                    && content_frames(hold.get()).is_none()
+                {
+                    return Err(ContentRefusal::ShowHold {
+                        script,
+                        show: StepIndex(index),
+                        hold: *hold,
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn pattern_cell_mut(&mut self, slot: LookSlot) -> Option<&mut PatternCell> {
+        let Step::Show { shows, .. } = self.scripts[slot.script].0.get_mut(slot.show.0)? else {
+            return None;
+        };
+        shows.get_mut(slot.line)?.cells.get_mut(slot.cell)
+    }
+
+    #[must_use]
+    pub const fn first_wait_of(&self, script: Script) -> Frames {
+        match script {
+            Script::Revealed => Frames::ONE,
+            Script::Broken | Script::Touched => self.first_wait,
+        }
+    }
+
+    #[must_use]
+    pub fn regrows(&self, script: Script) -> bool {
+        self.scripts[script]
+            .0
+            .contains(&Step::Family(OwnStep::Regrow))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LookSlot {
+    pub script: Script,
+    /// Index in the full script, including steps that are not shows.
+    pub show: StepIndex,
+    pub line: usize,
+    pub cell: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LookReplacement {
+    pub slot: LookSlot,
+    pub look: Look,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ContentRefusal {
+    FirstWait(Frames),
+    ShowHold {
+        script: Script,
+        show: StepIndex,
+        hold: Frames,
+    },
+    MissingSlot(LookSlot),
+    DuplicateSlot(LookSlot),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SoundRequest {
+    pub sound: String,
+    pub queue_limit: u16,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PatternLine {
+    pub offset: Pair<i16>,
+    pub direction: Direction,
+    pub cells: Vec<PatternCell>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PatternCell {
+    pub becomes: Becomes,
+    pub look: Look,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Becomes {
+    Air,
+    Block(ReactsTo),
+    StandIn(StandInWay),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Direction {
+    Across,
+    Down,
+}
+
+impl Direction {
+    #[must_use]
+    pub fn advance(self, first: Cell, by: usize) -> Option<Cell> {
+        let by = u16::try_from(by).ok()?;
+        Some(match self {
+            Self::Across => Pair {
+                x: first.x.checked_add(by)?,
+                y: first.y,
+            },
+            Self::Down => Pair {
+                x: first.x,
+                y: first.y.checked_add(by)?,
+            },
+        })
+    }
+}
