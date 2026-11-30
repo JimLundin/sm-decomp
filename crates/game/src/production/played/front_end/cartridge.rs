@@ -1,4 +1,4 @@
-use super::{Answers, Content, Fault, FileStart, FrameInput, Rules, Screen, State};
+use super::{Answers, Content, Fault, FileStart, FrameInput, FrameReport, Rules, Screen, State};
 use crate::exact::save_files::{Format, writable};
 use crate::production::save_files::{Input, Receipt, advance, image, power_on};
 use save_files::{
@@ -261,6 +261,16 @@ impl State {
         format: &Format,
         frame: &CartridgeFrame<'_, impl Platform>,
     ) -> Result<Vec<super::Sound>, Fault> {
+        self.step_with_cartridge_report(cartridge, format, frame)
+            .map(|report| report.sounds)
+    }
+
+    pub fn step_with_cartridge_report(
+        &mut self,
+        cartridge: &mut Cartridge,
+        format: &Format,
+        frame: &CartridgeFrame<'_, impl Platform>,
+    ) -> Result<FrameReport, Fault> {
         let mut next = self.clone();
         let mut save = cartridge.clone();
         let finished = !matches!(frame.end.work, types::FrameEnd::NoneFinished);
@@ -272,7 +282,7 @@ impl State {
             platform: frame.platform,
             pressed: frame.in_flight,
         };
-        let sounds = next.step(frame.end, frame.rules, frame.content, &answers)?;
+        let report = next.step_report(frame.end, frame.rules, frame.content, &answers)?;
         let ran = if finished {
             after_screen(self, &next)
         } else if reports_at_its_end(self) {
@@ -291,6 +301,6 @@ impl State {
         }
         *self = next;
         *cartridge = save;
-        Ok(sounds)
+        Ok(report)
     }
 }

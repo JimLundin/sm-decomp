@@ -124,7 +124,7 @@ decisions = 4
 decisions = 6
 
 ["crates/game/src/production/played/departure.rs"]
-decisions = 57
+decisions = 56
 leaks = [
     "4.2, screens_departure: which station cut is dark, set-up or running; its display",
 ]
@@ -148,7 +148,7 @@ decisions = 37
 decisions = 12
 
 ["crates/game/src/production/played/flight.rs"]
-decisions = 10
+decisions = 9
 
 ["crates/game/src/production/played/flight/picture.rs"]
 decisions = 14
@@ -160,7 +160,7 @@ leaks = [
 ]
 
 ["crates/game/src/production/played/front_end.rs"]
-decisions = 15
+decisions = 7
 
 ["crates/game/src/production/played/front_end/cartridge.rs"]
 decisions = 28

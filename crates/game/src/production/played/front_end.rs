@@ -1,4 +1,6 @@
 mod cartridge;
+#[path = "../../frame/front_end.rs"]
+mod schedule;
 pub use cartridge::{Cartridge, CartridgeFrame, Platform};
 mod file_select;
 mod intro;
@@ -15,6 +17,8 @@ mod title;
 
 use super::frame::Counts;
 use crate::state::video::DmaChannel;
+pub use game_mode::ModeKind;
+use game_mode::SceneEnd;
 use screens_boot::{DriverUpload, PowerOnState};
 use screens_file_select::{FrameOfWork, SaveMemory};
 use screens_intro::{IntroContent, MusicRequest, TrackReply};
@@ -38,6 +42,7 @@ pub struct Boot {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Screens {
     pub screen: Screen,
+    next_owner: Option<ModeKind>,
     pub counts: Counts,
     oam_dma: DmaChannel,
     pub enemy_staging: super::room_video::EnemyStaging,
@@ -138,10 +143,18 @@ pub enum Sound {
     Discovery(screens_discovery::scene::SoundOffer),
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FrameReport {
+    pub sounds: Vec<Sound>,
+    pub ceres_flight: Option<super::flight::Journey>,
+    pub mode: ModeKind,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
     Cartridge(crate::production::save_files::Fault),
     CartridgeReceipt,
+    SceneEnd,
     TwoFinished,
     TitleLeft,
     FileSelectLeft(FileSelectWayOut),
@@ -172,15 +185,26 @@ impl State {
         content: &Content,
         answers: &impl Answers,
     ) -> Result<Vec<Sound>, Fault> {
-        let (next, sounds) = match self {
+        self.step_report(end, rules, content, answers)
+            .map(|report| report.sounds)
+    }
+
+    fn step_report(
+        &mut self,
+        end: FrameInput,
+        rules: &Rules,
+        content: &Content,
+        answers: &impl Answers,
+    ) -> Result<FrameReport, Fault> {
+        let (next, report) = match self {
             Self::PowerOn(power_on) => power_on::step(*power_on, end, rules, content, answers)?,
             Self::Screens(screens) => {
-                let (screens, sounds) = screens.clone().step(end.work, rules, content, answers)?;
-                (Self::Screens(screens), sounds)
+                let (screens, report) = screens.clone().step(end.work, rules, content, answers)?;
+                (Self::Screens(screens), report)
             }
         };
         *self = next;
-        Ok(sounds)
+        Ok(report)
     }
 }
 
@@ -189,12 +213,14 @@ struct Stepped {
     finished: u16,
     drawn: u16,
     sounds: Vec<Sound>,
+    end: Option<SceneEnd>,
 }
 
 impl Screens {
     fn settled(boot: Boot, answers: &impl Answers) -> Self {
         Self {
             screen: Screen::Title(TitleState::begun(boot.model.screen)),
+            next_owner: None,
             counts: Counts {
                 finished_frames: boot.model.frames.0,
                 random: answers.settled_random(),
@@ -202,43 +228,6 @@ impl Screens {
             oam_dma: boot.oam_dma,
             enemy_staging: super::room_video::EnemyStaging::Cleared,
         }
-    }
-
-    fn step(
-        self,
-        work: types::FrameEnd,
-        rules: &Rules,
-        content: &Content,
-        answers: &impl Answers,
-    ) -> Result<(Self, Vec<Sound>), Fault> {
-        let stepped = match self.screen {
-            Screen::Title(state) => {
-                match file_select::begin_after_title(state, work, rules.file_select, answers) {
-                    Some(begun) => begun,
-                    None => title::step(state, work, rules.title)?,
-                }
-            }
-            Screen::FileSelect(state) => match options::begin(&state, work, answers)? {
-                Some(begun) => begun,
-                None => file_select::step(state, work, rules.file_select, answers)?,
-            },
-            Screen::Options(state) => options::step(state, work, answers)?,
-            Screen::Intro(state) => intro::step(
-                *state,
-                work,
-                self.counts.finished_frames,
-                rules.intro,
-                content,
-                answers,
-            )?,
-        };
-        let screens = Self {
-            screen: stepped.screen,
-            counts: self.counts.after(stepped.finished, stepped.drawn),
-            oam_dma: self.oam_dma,
-            enemy_staging: self.enemy_staging,
-        };
-        Ok((screens, stepped.sounds))
     }
 }
 

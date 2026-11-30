@@ -3,9 +3,10 @@ mod picture;
 pub use picture::{Fault as PictureFault, publish};
 
 use super::frame;
-use screens_flight::{FrameReport, MusicQueue, RandomDraws, Rules, hands_on, step};
+use crate::production::scene_mode;
+use screens_flight::{FrameReport, MusicQueue, RandomDraws, Rules, step};
 use types::brightness::Brightness;
-use types::flight::{FlightStage, Scene, State};
+use types::flight::{Scene, State};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameEnd {
@@ -18,6 +19,7 @@ pub struct Journey {
     pub stage: Stage,
     pub frame: frame::State,
     setup_already_drew: bool,
+    arrival_on_next_work: Option<Brightness>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +49,7 @@ impl Journey {
             stage: Stage::Flight(State::begins()),
             frame,
             setup_already_drew: false,
+            arrival_on_next_work: None,
         }
     }
 
@@ -67,12 +70,15 @@ impl Journey {
     ) -> Result<Option<FrameReport>, Fault> {
         let finishing = frame::finishing(matches!(end, FrameEnd::Finished(_)));
         let (report, drew) = match &mut self.stage {
-            Stage::Flight(flight) if flight.stage == FlightStage::Done => {
-                self.stage = Stage::Arrival(hands_on(flight).ok_or(Fault::HandedOn)?);
+            Stage::Flight(_) if self.arrival_on_next_work.is_some() => {
+                self.stage =
+                    Stage::Arrival(self.arrival_on_next_work.take().ok_or(Fault::HandedOn)?);
                 (None, begun)
             }
             Stage::Flight(flight) => {
                 let report = played(flight, end, scene, rules);
+                self.arrival_on_next_work =
+                    scene_mode::after_flight(report.as_ref()).map_err(|_| Fault::HandedOn)?;
                 let draws = report
                     .as_ref()
                     .is_some_and(|report| report.random_draws == RandomDraws::One);

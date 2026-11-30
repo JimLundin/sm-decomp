@@ -1,4 +1,6 @@
-use super::{Answers, Boot, Content, Fault, FrameInput, Rules, Screens, Sound, State};
+use super::{Answers, Boot, Content, Fault, FrameInput, FrameReport, Rules, Screens, State};
+use crate::production::scene_mode;
+use game_mode::{ModeKind, SceneEnd};
 use screens_boot::{FrameWork, Outcome};
 
 pub(super) fn step(
@@ -7,7 +9,7 @@ pub(super) fn step(
     rules: &Rules,
     content: &Content,
     answers: &impl Answers,
-) -> Result<(State, Vec<Sound>), Fault> {
+) -> Result<(State, FrameReport), Fault> {
     let work = match end.work {
         types::FrameEnd::NoneFinished => FrameWork::Unfinished,
         types::FrameEnd::OneFinished(_) => FrameWork::Finished,
@@ -23,12 +25,21 @@ pub(super) fn step(
     match screens_boot::step(rules.power_on, boot.model, boot_end) {
         Outcome::PowerOn(next) => {
             boot.model = next;
-            Ok((State::PowerOn(boot), Vec::new()))
+            Ok((
+                State::PowerOn(boot),
+                FrameReport {
+                    sounds: Vec::new(),
+                    ceres_flight: None,
+                    mode: ModeKind::PowerOn,
+                },
+            ))
         }
         Outcome::TitleBegins => {
-            let (screens, sounds) =
+            scene_mode::require(ModeKind::PowerOn, SceneEnd::BootSettled, ModeKind::Title)
+                .ok_or(Fault::SceneEnd)?;
+            let (screens, report) =
                 Screens::settled(boot, answers).step(end.work, rules, content, answers)?;
-            Ok((State::Screens(screens), sounds))
+            Ok((State::Screens(screens), report))
         }
     }
 }

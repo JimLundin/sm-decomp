@@ -3,6 +3,7 @@ use super::{
     ActorFile, Actors, ActorsContent, Answers, Content, Fault, Screen, Sound, Stepped, finished,
 };
 use crate::production::played::intro::{self, EncounterReplies, PendingRoomCheckpoint, State};
+use crate::production::scene_mode;
 use screens_intro::{
     DiscoveryRequest, FightReply, FlashbackRequest, IntroEvent, Report, Rules, TrackReply,
 };
@@ -249,6 +250,7 @@ pub(super) fn step(
     content: &Content,
     answers: &impl Answers,
 ) -> Result<Stepped, Fault> {
+    let before = state.scene.intro.stage;
     let mut drawn = finished(work);
     let report = match work {
         FrameEnd::NoneFinished if state.pending.is_some() => None,
@@ -334,11 +336,13 @@ pub(super) fn step(
         FrameEnd::TwoFinished(_) => return Err(Fault::TwoFinished),
     };
     let finished = finished(work);
+    let end = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));
     Ok(Stepped {
         screen: Screen::Intro(Box::new(state)),
         finished,
         drawn,
         sounds: sounds(report),
+        end,
     })
 }
 

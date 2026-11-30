@@ -229,6 +229,7 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
         ..types::options::OptionsState::begin(Settings::default())
     };
     let mut state = State::Screens(Screens {
+        next_owner: None,
         screen: Screen::Options(Options {
             menu,
             actor: actor_file(),
@@ -322,6 +323,7 @@ fn options_begin() -> State {
         screen: ScreenLight::Blank(Level::new(0).unwrap()),
     };
     State::Screens(Screens {
+        next_owner: Some(game_mode::ModeKind::Options),
         screen: Screen::FileSelect(super::FileSelect {
             menu,
             frame: screens_file_select::FrameOfWork::Ends,
@@ -382,6 +384,7 @@ fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
     use types::options::{OptionsItem, OptionsStage, OptionsState, WayOut};
     let save = Begins(Some(FileBegins::CeresArrival));
     let mut state = State::Screens(Screens {
+        next_owner: None,
         screen: Screen::Options(Options {
             menu: OptionsState {
                 stage: OptionsStage::Choosing(OptionsItem::StartGame),
@@ -413,6 +416,7 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
         screen: ScreenLight::Blank(Level::new(7).unwrap()),
     };
     let mut state = State::Screens(Screens {
+        next_owner: Some(game_mode::ModeKind::FileSelect),
         screen: Screen::Title(title),
         counts: Counts {
             finished_frames: 5,
@@ -462,6 +466,7 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
         })
     };
     let mut state = State::Screens(Screens {
+        next_owner: None,
         screen: Screen::FileSelect(super::FileSelect {
             menu: FileSelectState {
                 stage: choosing(MenuItem::File(Slot::First)),
@@ -529,6 +534,7 @@ fn two_frames_finished_as_the_options_begin_play_the_whole_load() {
 
 fn in_options(menu: types::options::OptionsState) -> State {
     State::Screens(Screens {
+        next_owner: None,
         screen: Screen::Options(Options {
             menu,
             actor: actor_file(),
@@ -660,6 +666,7 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
         Some(FileBegins::CeresArrival)
     );
     let mut state = State::Screens(Screens {
+        next_owner: None,
         screen: Screen::Options(Options {
             menu: OptionsState {
                 stage: OptionsStage::Choosing(OptionsItem::StartGame),
@@ -705,6 +712,7 @@ fn options_with_run(
     let mut cartridge = super::Cartridge::power_on(&format, &BatteryImage::zeroed());
     cartridge.state.run = Some(format.decode(&EncodedRun::zeroed()));
     let state = State::Screens(Screens {
+        next_owner: None,
         screen: Screen::Options(Options {
             menu,
             actor: actor_file(),

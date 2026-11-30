@@ -141,6 +141,7 @@ dependencies = [
  "data",
  "enemy_interactions",
  "enum-map",
+ "game_mode",
  "game_random",
  "game_sprite_budget",
  "game_time",

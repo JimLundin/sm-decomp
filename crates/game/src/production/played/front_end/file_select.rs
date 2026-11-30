@@ -1,4 +1,5 @@
 use super::{Fault, FileSelect, Screen, Sound, Stepped};
+use crate::production::scene_mode;
 use screens_file_select::{Beginning, FrameOfWork, FrameReport, Rules, SaveMemory, Unsupported};
 use types::file_select::FileSelectState;
 use types::title::TitleState;
@@ -42,6 +43,7 @@ fn stepped(menu: FileSelectState, reports: &[FrameReport], before: FrameOfWork) 
         screen: Screen::FileSelect(FileSelect { menu, frame }),
         finished,
         drawn,
+        end: scene_mode::file_select_end(menu.stage),
         sounds: reports
             .iter()
             .flat_map(|report| report.sounds.iter().copied())

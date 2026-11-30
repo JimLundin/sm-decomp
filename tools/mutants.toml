@@ -730,8 +730,8 @@ name = "played-flight-arrival-waits-for-finished"
 rule = "screens-flight/FlightEnds"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "Stage::Flight(flight) if flight.stage == FlightStage::Done => {"
-after = "Stage::Flight(flight) if flight.stage == FlightStage::Done && matches!(end, FrameEnd::Finished(_)) => {"
+before = "Stage::Flight(_) if self.arrival_on_next_work.is_some() => {"
+after = "Stage::Flight(_) if self.arrival_on_next_work.is_some() && matches!(end, FrameEnd::Finished(_)) => {"
 case = "played any-fly-to-ceres 0 994"
 
 [[fault]]
@@ -2250,3 +2250,13 @@ file = "crates/game/src/production/sprite_budget.rs"
 before = "            self.oam.hide(hidden.first.get()..=hidden.last.get());"
 after = "            let _ = hidden;"
 case = "enemy-interactions/shaft-actor-picture"
+
+[[fault]]
+name = "game-mode-intro-delays-flight"
+rule = "game-mode/FlightAfterIntro"
+responsibility = "played"
+file = "crates/game/src/production/played/front_end/intro.rs"
+before = '''    let end = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));'''
+after = '''    let _ = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));
+    let end = (before == IntroStage::Done).then_some(game_mode::SceneEnd::IntroFinished);'''
+case = "played any-power-on 0 15196"

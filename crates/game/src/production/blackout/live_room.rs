@@ -20,6 +20,9 @@ pub struct LiveRoom {
     language: Language,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReadyForBlank;
+
 impl LiveRoom {
     #[must_use]
     pub const fn scene(&self) -> &BlackoutState {
@@ -103,7 +106,7 @@ impl LiveRoom {
         room: &mut played::State,
         standing: super::StandingFrame,
         publishes: bool,
-    ) -> Result<(), Fault> {
+    ) -> Result<Option<ReadyForBlank>, Fault> {
         let mut scene = self.scene.clone();
         let requests = screens_blackout::advance(&mut scene, self.begin(room, Reach::NotReached));
         if !matches!(
@@ -119,7 +122,7 @@ impl LiveRoom {
         present(&mut room.room_video.video, &scene, publishes);
         self.scene = scene;
         self.standing = Some(standing);
-        Ok(())
+        Ok(self.awaits_blank().then_some(ReadyForBlank))
     }
 
     pub fn into_blackout(

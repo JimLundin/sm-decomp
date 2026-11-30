@@ -3,7 +3,7 @@ mod shaft;
 
 use super::{Report, Stop, rows::Rows};
 use crate::replay::{compared, data_failure, explosion, result::Outcome, zebes};
-use game::production::played::departure::{Content, Fault, Input, Rules, Run, Scene};
+use game::production::played::departure::{Content, Fault, Input, Rules, Run};
 use game::production::played::landing_site::{self, Work};
 use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionFault, ProductionOutputs,
@@ -344,11 +344,7 @@ pub(in crate::replay) fn seed(
     let content = departure_content(crate::replay::cartridge::load(path)?);
     let station = explosion::seed_state(record, &content.station)?;
     let (carry, departure) = carry::origin(&station, record)?;
-    let run = Run {
-        scene: Scene::Station(Box::new(station)),
-        departure,
-        carry,
-    };
+    let run = Run::from_station(station, departure, carry);
     Ok((ProductionSeed::Departure(Box::new(run)), content))
 }
 

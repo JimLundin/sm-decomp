@@ -4,12 +4,12 @@ pub use progress::Remembered;
 use serde::{Deserialize, Serialize};
 
 use super::{explosion, landing_site, zebes};
-use crate::production::ProductionOutputs;
+use crate::production::{ProductionOutputs, scene_mode};
 use crate::state::video::{Oam, VRAM_WORDS, Video};
 use data::id::DoorwayId;
 use screens_departure::{
     CarriedDestination, CutEnd, CutTaken, DepartureScene, DepartureState, EntryDoor,
-    FlightDestination, FlightStart, InheritedRun, LoadAsk, LoaderWork, RandomDraw, SceneReport,
+    FlightDestination, FlightStart, InheritedRun, LoaderWork, RandomDraw, SceneReport,
     StationHandsOn, StationStage, take_cut,
 };
 use types::ceres_blackout::FinishedPasses;
@@ -133,6 +133,8 @@ pub struct Run {
     pub scene: Scene,
     pub departure: DepartureState,
     pub carry: Carry,
+    #[serde(default)]
+    station_handed_on: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -147,6 +149,20 @@ pub enum Fault {
 }
 
 impl Run {
+    #[must_use]
+    pub fn from_station(
+        station: explosion::State,
+        departure: DepartureState,
+        carry: Carry,
+    ) -> Self {
+        Self {
+            scene: Scene::Station(Box::new(station)),
+            departure,
+            carry,
+            station_handed_on: false,
+        }
+    }
+
     pub(in crate::production) fn validate(&self, content: &Content) -> Result<(), Fault> {
         if self.carry.video.memory.vram.len() != VRAM_WORDS || !self.carry.landing.holds_maps() {
             return Err(Fault::Intake);
@@ -239,19 +255,9 @@ impl Run {
         let mut departure = self.departure;
         let (output, draw) = match &mut self.scene {
             Scene::Station(station) => {
-                let report = match station.scene.stage {
-                    ExplosionStage::Complete => SceneReport::HandedOff(hands_on(station)?),
-                    ExplosionStage::Pending(dark) if dark.one_fewer().is_some() => {
-                        SceneReport::Station(StationStage::Dark)
-                    }
-                    ExplosionStage::Pending(_) => SceneReport::Station(StationStage::Setup),
-                    ExplosionStage::WaitingForMusic
-                    | ExplosionStage::Revealing
-                    | ExplosionStage::Station
-                    | ExplosionStage::Departing
-                    | ExplosionStage::Holding(_)
-                    | ExplosionStage::Dimming => SceneReport::Station(StationStage::Running),
-                };
+                let report = scene_mode::station_work(station, self.station_handed_on, || {
+                    station_stage(station.scene.stage)
+                })?;
                 let setup = report == SceneReport::Station(StationStage::Setup);
                 match take_cut(&mut departure, DepartureCut::Scene(end, report)) {
                     CutTaken::Station(draw) => {
@@ -261,7 +267,9 @@ impl Run {
                                 types::zebes::FlightView::ShipAndSprites,
                             );
                         }
-                        (self.carry.station_cut(content, rules, station, cut)?, draw)
+                        let out = self.carry.station_cut(content, rules, station, cut)?;
+                        self.station_handed_on = scene_mode::station_handed_on(&out);
+                        (ProductionOutputs::Explosion(Box::new(out)), draw)
                     }
                     CutTaken::FlightStarts(start, draw) => {
                         display::opening(
@@ -277,6 +285,7 @@ impl Run {
                             return Err(Fault::Timing);
                         }
                         self.scene = Scene::Flight(Box::new(flight));
+                        self.station_handed_on = false;
                         (ProductionOutputs::Zebes(Box::new(out)), draw)
                     }
                     CutTaken::Flight(_)
@@ -287,11 +296,7 @@ impl Run {
             }
             Scene::Flight(flight) => {
                 let out = self.carry.flight_cut(content, rules, flight, finished)?;
-                let ask = if out.scene.requests.handoff.is_some() {
-                    LoadAsk::Asked
-                } else {
-                    LoadAsk::NotAsked
-                };
+                let ask = scene_mode::load_ask(out.scene.requests.handoff.is_some());
                 let report = SceneReport::Flight(ask);
                 let CutTaken::Flight(draw) =
                     take_cut(&mut departure, DepartureCut::Scene(end, report))
@@ -315,7 +320,23 @@ impl Run {
 type DepartureCut = screens_departure::Cut<samus_health::State, Oam>;
 type Taken = CutTaken<samus_health::State, Oam>;
 
-fn hands_on(station: &explosion::State) -> Result<StationHandsOn<samus_health::State, Oam>, Fault> {
+const fn station_stage(stage: ExplosionStage) -> Result<StationStage, Fault> {
+    Ok(match stage {
+        ExplosionStage::Complete => return Err(Fault::Timing),
+        ExplosionStage::Pending(dark) if dark.one_fewer().is_some() => StationStage::Dark,
+        ExplosionStage::Pending(_) => StationStage::Setup,
+        ExplosionStage::WaitingForMusic
+        | ExplosionStage::Revealing
+        | ExplosionStage::Station
+        | ExplosionStage::Departing
+        | ExplosionStage::Holding(_)
+        | ExplosionStage::Dimming => StationStage::Running,
+    })
+}
+
+pub(in crate::production) fn hands_on(
+    station: &explosion::State,
+) -> Result<StationHandsOn<samus_health::State, Oam>, Fault> {
     let refused = Fault::Station(explosion::Fault::State);
     Ok(StationHandsOn {
         run: InheritedRun {
@@ -363,7 +384,7 @@ impl Carry {
         rules: Rules,
         station: &mut explosion::State,
         cut: explosion::Cut,
-    ) -> Result<ProductionOutputs, Fault> {
+    ) -> Result<explosion::Output, Fault> {
         let out = station
             .advance(&content.station, rules.station, cut)
             .map_err(Fault::Station)?;
@@ -373,7 +394,7 @@ impl Carry {
         if matches!(cut, explosion::Cut::Finished { .. }) {
             display::station(&mut self.video, station, &out);
         }
-        Ok(ProductionOutputs::Explosion(Box::new(out)))
+        Ok(out)
     }
 
     fn flight_cut(
