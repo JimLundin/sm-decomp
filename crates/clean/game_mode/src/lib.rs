@@ -1,7 +1,5 @@
 #![cfg(not(doctest))]
-//! Selects the next scene on the new-file journey.
 
-/// The scene that owns the work, held by the caller.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ModeKind {
     PowerOn,
@@ -18,7 +16,6 @@ pub enum ModeKind {
     LandingLoad,
 }
 
-/// A report from a scene at its hand-on point.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SceneEnd {
     BootSettled,
@@ -34,10 +31,6 @@ pub enum SceneEnd {
     LandingLoadReady,
 }
 
-/// Selects the incoming owner for work after the report.
-///
-/// With no report, or with one that belongs to a different scene, returns `None`
-/// so the caller keeps the current owner.
 #[must_use]
 pub const fn hand_on(current: ModeKind, report: Option<SceneEnd>) -> Option<ModeKind> {
     match (current, report) {
