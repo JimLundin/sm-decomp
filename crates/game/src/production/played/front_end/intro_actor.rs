@@ -405,13 +405,14 @@ impl Actors {
                 .protection;
         }
         if let Some(ring) = effects.ring_knockback {
-            room.actor.health.protection =
-                samus_health::ProtectionFrames::new(ring.invincible_beats)
-                    .ok_or(Fault::IntroRoomTurn)?;
-            let push = &mut room.actor.samus.movement.knockback;
-            push.side = ring.direction;
-            push.time_left =
-                types::PushFrames::new(ring.knockback_beats).ok_or(Fault::IntroRoomTurn)?;
+            let protection = samus_health::ProtectionFrames::new(ring.invincible_beats)
+                .ok_or(Fault::IntroRoomTurn)?;
+            let hit = types::Hit {
+                side: ring.direction,
+                push: types::PushFrames::new(ring.knockback_beats).ok_or(Fault::IntroRoomTurn)?,
+            };
+            room.actor.health = room.actor.health.apply_ring_protection(protection);
+            room.actor.samus.movement.apply_ring_push(hit);
         }
         let hiding = effects.intro == Some(flashback::IntroRequest::HideSamus);
         battle.weapon_draws = if visible && !hiding {

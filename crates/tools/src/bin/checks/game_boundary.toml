@@ -187,7 +187,6 @@ leaks = [
 decisions = 34
 leaks = [
     "4.1, #1017 and #1188: the intro fight's turn order",
-    "4.1, #1184: the ring's protection and push",
 ]
 
 ["crates/game/src/production/played/front_end/intro_cannon.rs"]
