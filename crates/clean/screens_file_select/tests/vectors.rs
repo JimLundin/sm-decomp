@@ -9,8 +9,8 @@ use types::file_select::{
     CopyAndClear, FadeWait, FileSelectStage, FileSelectState, HelmetTurn, LoadStep, MenuItem,
     MenuPace, MenuPhase, MenuState, Slot, TurnLeft, WayOut,
 };
-use types::light::{Level, ScreenLight};
-use types::title::{DemoCountdown, DimDelay, TitleStage, TitleState};
+use types::light::{FadeCount, Level, ScreenLight};
+use types::title::{DemoCountdown, TitleStage, TitleState};
 use types::{ControllerButton, FrameEnd, Set};
 
 const LOAD_ENDING_STEP: u8 = 4;
@@ -253,7 +253,7 @@ fn title_stage(name: &str) -> TitleStage {
         },
         "leaving" => TitleStage::Leaving {
             countdown: UNSTATED_COUNTDOWN,
-            next_dim: DimDelay::new(1).unwrap(),
+            next_dim: FadeCount::ONE,
         },
         "opening-plays" => TitleStage::OpeningPlays,
         "demo-begins" => TitleStage::DemoBegins,
