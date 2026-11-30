@@ -1418,6 +1418,20 @@ holds or has just pressed. Vectors: the `[[pose_step]]` entries of the vector fi
   C-chart-c, C-chart-d, G7]
 - No other row of her situation fits → its last row: its pose and its effect are her let-go
   outcome [P3]
+- When scene order asks for the ordinary proposal before movement, read the pose, pad, items
+  and horizontal speed at the start of the turn. Use the pad chart alone and return the proposed
+  pose with its effects. Later movement contact and animation outcomes belong to the resolver
+  [C-ordinary-before-wall].
+- Running with the forward row keeping her pose → there is no ordinary proposal
+  [C-ordinary-keep-running].
+- Running, the let-go row with nonzero horizontal speed → propose the current running pose and
+  its running effect. The proposal carries the forward step from `AimingAndShooting`
+  [R-discovery-ordinary-pose, C-ordinary-before-wall].
+- Running, the let-go row with zero horizontal speed → propose standing in her current facing,
+  with the running row's effect and no forward step [C-ordinary-stop-running].
+- The ordinary proposal leaves movement State untouched. If the scene skips the resolver, the
+  proposal remains pending with its effects unapplied. During the discovery release, this
+  preserves the running pose and both remembered poses [R-discovery-ordinary-pose].
 - Wall jumping, its last row, with the screw attack or space jump switched on → its effect
   doesn't act: she takes the spin, drawn as `HowSheIsDrawn` says, with her horizontal speed, her
   dash and her carrying on kept, and she goes on dashing [R-walljump-letgo,
