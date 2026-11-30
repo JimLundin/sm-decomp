@@ -558,7 +558,7 @@ def test_a_source_that_resolves_outside_its_owners_is_refused(
     adapter = tmp_path / "crates/game/src/production.rs"
     adapter.parent.mkdir(parents=True)
     adapter.symlink_to(outside)
-    with pytest.raises(ValueError, match="outside production adapters"):
+    with pytest.raises(ValueError, match="outside game's production"):
         _ = check_mutants.run(("validate",), tmp_path)
     adapter.unlink()
     write(adapter, "let elapsed = measured;\n")
@@ -570,8 +570,22 @@ def test_a_source_that_resolves_outside_its_owners_is_refused(
     )
     owned.parent.mkdir(parents=True, exist_ok=True)
     owned.symlink_to(outside)
-    with pytest.raises(ValueError, match="outside production adapters"):
+    with pytest.raises(ValueError, match="outside game's production"):
         _ = check_mutants.run(("validate",), tmp_path)
+
+
+def test_a_fault_in_the_exact_encoder_is_owned(tmp_path: Path) -> None:
+    fabricated_repository(tmp_path)
+    manifest = tmp_path / MANIFEST
+    write(
+        manifest,
+        manifest.read_text().replace(
+            'file = "crates/game/src/production.rs"',
+            'file = "crates/game/src/exact/light.rs"',
+        ),
+    )
+    write(tmp_path / "crates/game/src/exact/light.rs", "let lit = measured;\n")
+    assert check_mutants.run(("validate",), tmp_path) == 0
 
 
 def test_a_baseline_case_without_an_expected_outcome_stops_validation(
