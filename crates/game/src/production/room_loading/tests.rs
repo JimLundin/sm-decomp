@@ -437,6 +437,11 @@ fn an_authored_footprint_routes_its_active_cells_through_one_exit() {
     other.room = destination;
     other.arrival.way = Heading::Left;
     other.arrival.view.x = ScreenCoordinate(2);
+    let target_spawn = Pair {
+        x: Wrapping(112 << 16),
+        y: Wrapping(208 << 16),
+    };
+    other.arrival.spawn = Some(target_spawn);
     let join = |source| World::new(vec![source, away.clone()], vec![first, other]).unwrap();
     rooms.world = join(source.clone());
     let built_before = built(&rooms).unwrap();
@@ -474,6 +479,7 @@ fn an_authored_footprint_routes_its_active_cells_through_one_exit() {
         let arrival = super::arrival(&rooms.world, through).unwrap();
         assert_eq!(arrival.way, Heading::Left);
         assert_eq!(arrival.view.x, Wrapping(512));
+        assert_eq!(arrival.spawn, Some(target_spawn));
     }
     assert_eq!(after.geometry.one(nowhere), Ok(types::Block::Solid));
     assert_eq!(reached(&rooms.world, after.geometry.cells(), nowhere), None);

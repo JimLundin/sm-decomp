@@ -504,6 +504,7 @@ pub fn arrival(world: &World, through: DoorwayId) -> Result<world_doors::Arrival
             y: doorway.arrival.view.y.pixels(),
         },
         speed: doorway.arrival.speed,
+        spawn: doorway.arrival.spawn,
     })
 }
 
