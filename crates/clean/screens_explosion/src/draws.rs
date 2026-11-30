@@ -114,7 +114,7 @@ pub fn draws(
     };
     let shown_bursts = state.bursts.iter().filter_map(|burst| {
         let track = &scene.tracks[burst.id.group];
-        bursts::shown_drawing(track, burst.age).map(|drawing| DrawingAt {
+        bursts::shown_drawing(track, burst.cursor).map(|drawing| DrawingAt {
             subject: DrawSubject::Burst(burst.id),
             drawing,
             place: Pair {

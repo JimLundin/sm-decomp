@@ -12,7 +12,6 @@ mod rules;
 mod sky;
 mod station;
 
-pub use bursts::{BurstFrame, burst_frame};
 pub use draws::{
     DrawOrigin, DrawSubject, OriginOutsideRows, PiecePlace, PlaneColumn, SceneDraw, ShownRow, draws,
 };

@@ -6,22 +6,21 @@ use std::collections::BTreeMap;
 
 use enum_map::enum_map;
 use screens_explosion::{
-    BurstFrame, DrawSubject, FrameCompletion, MapRegion, MusicBusy, MusicDelay, MusicRequest,
-    PiecePlace, PublishedPicture, Rules, SceneDraw, SceneEvent, backdrop_frame, burst_frame, draws,
-    step,
+    DrawSubject, FrameCompletion, MapRegion, MusicBusy, MusicDelay, MusicRequest, PiecePlace,
+    PublishedPicture, Rules, SceneDraw, SceneEvent, backdrop_frame, draws, step,
 };
 use serde::Deserialize;
 use types::colour_effects::ColourEffectRef;
 use types::explosion::{
-    ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstGroup,
-    BurstId, BurstTrack, ColumnOffset, DarkFrames, DrawingReference, ExplosionScene,
-    ExplosionStage, ExplosionState, FadeWait, HoldFrames, Light, LightLevel, MapDrawing,
-    PictureAge, PictureColours, PieceOffset, PlaneView, SampleAge, SampleLook, SkyContent,
-    SpacePalette, SpriteDrawing, StationFlashStyle, TrackSample,
+    ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstFamily,
+    BurstGroup, BurstId, BurstShow, BurstTrack, ColumnOffset, DarkFrames, DrawingReference,
+    ExplosionScene, ExplosionStage, ExplosionState, FadeWait, HoldFrames, Light, LightLevel,
+    MapDrawing, PictureAge, PictureColours, PieceOffset, PlaneView, SkyContent, SpacePalette,
+    SpriteDrawing, StationFlashStyle,
 };
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use types::sprite_budget::{Draw, Pieces};
-use types::{Fixed, Pair};
+use types::{Fixed, Pair, program};
 
 const SUBPIXELS_PER_PIXEL: f64 = 65_536.0;
 
@@ -161,10 +160,6 @@ fn point(x: f64, y: f64) -> Pair<Fixed> {
     }
 }
 
-fn nonzero(n: u8) -> num::NonZeroU8 {
-    num::NonZeroU8::new(n).unwrap()
-}
-
 fn sprite(name: &str) -> SpriteDrawing {
     SpriteDrawing {
         reference: DrawingReference(name.to_owned()),
@@ -179,18 +174,25 @@ fn piece((column, row): (i16, i8)) -> PieceOffset {
     }
 }
 
-fn track(pictures: u8, frames: u8, blank: Option<u8>, passes: u8) -> BurstTrack {
-    let drawings = (1..=pictures).map(|position| TrackSample {
-        frames: nonzero(frames),
-        look: SampleLook::Drawing(sprite(&position.to_string())),
+fn track(pictures: u8, frames: u16, blank: Option<u16>, passes: u16) -> BurstTrack {
+    let drawings = (1..=pictures).map(|position| program::Step::Show {
+        hold: program::Frames::new(frames).unwrap(),
+        shows: BurstShow::Drawing(sprite(&position.to_string())),
     });
-    let blanks = blank.map(|frames| TrackSample {
-        frames: nonzero(frames),
-        look: SampleLook::Blank,
+    let blanks = blank.map(|frames| program::Step::Show {
+        hold: program::Frames::new(frames).unwrap(),
+        shows: BurstShow::Blank,
     });
+    let mut rows: Vec<_> = drawings.chain(blanks).collect();
+    if passes > 1 {
+        rows.push(program::Step::Repeat {
+            from: program::StepIndex(0),
+            times: program::Times::new(passes).unwrap(),
+        });
+    }
+    rows.push(program::Step::End);
     BurstTrack {
-        samples: drawings.chain(blanks).collect(),
-        passes: nonzero(passes),
+        program: program::Program(rows),
         palette: PictureColours("Bursts".to_owned()),
     }
 }
@@ -400,22 +402,53 @@ fn burst_id_of(name: &str) -> BurstId {
     }
 }
 
-fn burst_of(row: &BurstRow) -> Burst {
+struct FixturePlayback;
+
+impl program::Owner<BurstFamily> for FixturePlayback {
+    fn frames(&self, hold: &program::Frames) -> program::Frames {
+        *hold
+    }
+
+    fn carry_out(&mut self, _own: &program::NoRow) -> program::Flow {
+        program::Flow::End
+    }
+}
+
+fn cursor_at_update(track: &BurstTrack, update: i16) -> program::Cursor {
+    let mut cursor = program::Cursor {
+        at: program::At::Before(program::StepIndex(0)),
+        hold: program::Frames::ONE,
+        counter: None,
+    };
+    if update < 0 {
+        cursor.hold = program::Frames::new(update.unsigned_abs()).unwrap();
+        return cursor;
+    }
+    for _ in 0..=update {
+        cursor = program::run(cursor, &track.program, &mut FixturePlayback)
+            .after
+            .expect("the vector describes a live burst");
+    }
+    cursor
+}
+
+fn burst_of(row: &BurstRow, scene: &ExplosionScene) -> Burst {
+    let id = burst_id_of(&row.0);
     Burst {
-        id: burst_id_of(&row.0),
-        age: SampleAge(row.1),
+        id,
+        cursor: cursor_at_update(&scene.tracks[id.group], row.1),
         position: point(row.2, row.3),
     }
 }
 
-fn start_of(vector: &Vector) -> ExplosionState {
+fn start_of(vector: &Vector, scene: &ExplosionScene) -> ExplosionState {
     if vector.begin == Some(true) {
         return ExplosionState::begun();
     }
-    state_of(&vector.before)
+    state_of(&vector.before, scene)
 }
 
-fn state_of(snapshot: &Snapshot) -> ExplosionState {
+fn state_of(snapshot: &Snapshot, scene: &ExplosionScene) -> ExplosionState {
     let mut state = ExplosionState::begun();
     state.stage = stage_of(
         snapshot.stage.as_deref().unwrap_or("Pending"),
@@ -437,16 +470,21 @@ fn state_of(snapshot: &Snapshot) -> ExplosionState {
             AsteroidField::Small => subpixels(small),
         };
     }
-    state.bursts = snapshot.bursts.iter().flatten().map(burst_of).collect();
+    state.bursts = snapshot
+        .bursts
+        .iter()
+        .flatten()
+        .map(|row| burst_of(row, scene))
+        .collect();
     state
 }
 
-type BurstReading = (BurstId, i16, Pair<Fixed>, usize);
+type BurstReading = (Burst, usize);
 
-fn sample_number(frame: BurstFrame) -> usize {
-    match frame {
-        BurstFrame::Hidden => 0,
-        BurstFrame::Showing(index) => index.saturating_add(1),
+fn sample_number(track: &BurstTrack, cursor: program::Cursor) -> usize {
+    match track.program.showing(cursor) {
+        Some(BurstShow::Drawing(drawing)) => drawing.reference.0.parse().unwrap(),
+        Some(BurstShow::Blank) | None => 0,
     }
 }
 
@@ -464,9 +502,9 @@ fn picture_readings(
     let bursts = state
         .bursts
         .iter()
-        .map(|burst| {
-            let frame = burst_frame(&scene.tracks[burst.id.group], burst.age);
-            (burst.id, burst.age.0, burst.position, sample_number(frame))
+        .map(|&burst| {
+            let sample = sample_number(&scene.tracks[burst.id.group], burst.cursor);
+            (burst, sample)
         })
         .collect();
     let sky = (
@@ -505,8 +543,8 @@ fn subject_drawing(
         DrawSubject::Backdrop(frame) => sky.backdrop.drawings[frame].reference.clone(),
         DrawSubject::Burst(id) => {
             let burst = state.bursts.iter().find(|burst| burst.id == id).unwrap();
-            let frame = burst_frame(&scene.tracks[id.group], burst.age);
-            DrawingReference(sample_number(frame).to_string())
+            let sample = sample_number(&scene.tracks[id.group], burst.cursor);
+            DrawingReference(sample.to_string())
         }
     }
 }
@@ -568,12 +606,9 @@ fn expected_sky((large, small, frame): (f64, f64, u8)) -> (Fixed, Fixed, u8) {
     (subpixels(large), subpixels(small), frame)
 }
 
-fn expected_bursts(rows: &[BurstRow]) -> Vec<BurstReading> {
+fn expected_bursts(rows: &[BurstRow], scene: &ExplosionScene) -> Vec<BurstReading> {
     rows.iter()
-        .map(|row| {
-            let burst = burst_of(row);
-            (burst.id, burst.age.0, burst.position, usize::from(row.4))
-        })
+        .map(|row| (burst_of(row, scene), usize::from(row.4)))
         .collect()
 }
 
@@ -690,7 +725,7 @@ fn check_before(
             gaps,
             &vector.id,
             "before bursts",
-            &expected_bursts(rows),
+            &expected_bursts(rows, scene),
             &bursts,
         );
     }
@@ -733,7 +768,7 @@ fn check_after(
         check(gaps, id, "sky", &expected_sky(row), &sky);
     }
     if let Some(rows) = &after.bursts {
-        check(gaps, id, "bursts", &expected_bursts(rows), &bursts);
+        check(gaps, id, "bursts", &expected_bursts(rows, scene), &bursts);
     }
 }
 
@@ -750,7 +785,7 @@ fn every_vector_passes() {
         );
         let scene = scene_for(vector.scene.as_ref());
         let rules = rules_for(vector.rules.as_ref());
-        let mut state = start_of(vector);
+        let mut state = start_of(vector, &scene);
         let before = state.clone();
         check_before(&mut gaps, vector, &state, &scene);
         let result = step(
@@ -835,40 +870,62 @@ fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
 }
 
 #[test]
-fn a_blank_first_sample_still_drifts_from_the_imported_pivot_on_launch() {
+fn an_imported_blank_holds_while_drifting_then_jumps_to_end() {
     let mut scene = shipped_scene(None);
     scene.pivot = Pair { x: 30, y: 60 };
-    scene.tracks[BurstGroup::First].samples.insert(
-        0,
-        TrackSample {
-            frames: num::NonZeroU8::MIN,
-            look: SampleLook::Blank,
+    let blank_hold = program::Frames::new(2).unwrap();
+    scene.tracks[BurstGroup::First].program = program::Program(vec![
+        program::Step::Show {
+            hold: blank_hold,
+            shows: BurstShow::Blank,
         },
-    );
+        program::Step::Goto(program::StepIndex(3)),
+        program::Step::Show {
+            hold: program::Frames::ONE,
+            shows: BurstShow::Drawing(sprite("skipped")),
+        },
+        program::Step::End,
+    ]);
     let mut state = ExplosionState::begun();
     state.stage = ExplosionStage::Station;
     state.age = PictureAge(128);
-
-    let report = step(
-        &mut state,
-        FrameCompletion::Finished,
-        MusicBusy(true),
-        &scene,
-        Rules::REFERENCE,
-    )
-    .unwrap();
-
-    let burst = state.bursts.first().unwrap();
-    assert_eq!(burst.age, SampleAge(0));
-    assert_eq!(burst.position, point(47.25, 43.9375));
-    let PublishedPicture::Draws(draws) = report.picture else {
-        panic!("the sky should publish even when the burst is blank");
+    let advance = |state: &mut ExplosionState| {
+        let report = step(
+            state,
+            FrameCompletion::Finished,
+            MusicBusy(true),
+            &scene,
+            Rules::REFERENCE,
+        )
+        .unwrap();
+        let PublishedPicture::Draws(draws) = report.picture else {
+            panic!("the sky should publish even when the burst is blank");
+        };
+        assert!(
+            !draws
+                .iter()
+                .any(|draw| matches!(draw.subject, DrawSubject::Burst(_)))
+        );
     };
-    assert!(
-        !draws
-            .iter()
-            .any(|draw| draw.subject == DrawSubject::Burst(burst.id))
+
+    advance(&mut state);
+    let burst = state.bursts[0];
+    assert_eq!(
+        burst.cursor,
+        program::Cursor {
+            at: program::At::On(program::StepIndex(0)),
+            hold: blank_hold,
+            counter: None,
+        }
     );
+    assert_eq!(burst.position, point(47.25, 43.9375));
+
+    advance(&mut state);
+    assert_eq!(state.bursts[0].position, point(47.5, 43.875));
+    assert_eq!(state.bursts[0].cursor.hold, program::Frames::ONE);
+
+    advance(&mut state);
+    assert!(!state.bursts.iter().any(|live| live.id == burst.id));
 }
 
 #[test]
