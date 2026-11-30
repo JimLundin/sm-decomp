@@ -32,6 +32,14 @@ Items are W3's. Each later part adds to this part's mechanism the families of re
 needs, the steps their scripts need, and what she meets inside its cells; its starts come to this
 part as its requests, among this part's own, in the frame's order (§7).
 
+**The shared programs.** A reaction's scripts are programs of the kind every scripted thing in the
+game runs (ARCHITECTURE D13), whose one interpreter lives in `types::program`. `types` has no
+catalogue, so this spec states the programs' step rules (`TheScriptsRun`, and the cases under
+"The shared steps' cases"), and each later domain whose scripts are programs points to them. This
+replaces world_blocks' own script runner: the walk in `Running::advance` (`places.rs`), the
+script's step `Step` and the wait `Frames` with its bound `MOST_FRAMES` (`reactions.rs`), and the
+first step's index `FirstStep::index` (`rules.rs`). Nothing in `game`, `verify` or `data` changes.
+
 **What samus-movement must add.** One output: each cell she is inside (`TouchedCells`) comes with
 its point, her top edge, her centre or her bottom edge, a stand-in already resolved to the cell it
 stands for. Every point is read: a scroll cell reacts only to her centre (`ScrollCells`), and a cell
@@ -98,8 +106,9 @@ and the flips.
 | a running reaction's reaction | the name of an imported reaction (§2) | which pictures it shows | `TheScriptsRun`, `Regrowing` |
 | its script | `broken`, `revealed` or `touched` (§2) | which pictures and sounds | `TheScriptsRun` |
 | its cell | `(x, y)` in cells | where it shows | `PatternCells`, `Regrowing` |
-| its next step | the index of a step in its script, from 0 | which picture comes next | `TheScriptsRun` |
-| its wait | frames, 1 to 32,767: no frame ends with a wait of 0 | when the next picture comes | `TheScriptsRun` |
+| where its script stands | before a step, or on the step that holds: the index of a step in its script, from 0 (§2) | which picture comes next | `TheScriptsRun` |
+| the frames it still holds, its wait | frames, 1 to 65,535: no frame ends with a hold of 0. The game's content gives holds of 1 to 32,767 (§2), so a running reaction of the game's holds no more | when the next picture comes | `TheScriptsRun` |
+| the count left of a repeat it is in | a count, 1 to 65,535, or none | how many more times a stretch of its script plays | `TheScriptsRun` |
 | what it grows back as | one of the six reacting kinds (`BombAir`, `BombBlock`, `ShotAir`, `ShotBlock`, `TouchAir`, `TouchBlock`; §9.1), for a reaction whose script has a `Regrow` step: the kind its cell had when it started, kept for as long as it runs; none for a script without one | whether the regrown block stops her | `Regrowing` |
 | a scroll reaction | its cell `(x, y)`; its changes: a list of screens `(x, y)`, each with the `ScreenKind` it takes; whether it is touched: a `bool` | which screens open or close when she touches the cell, and when | `ScrollCells` |
 | a hold until the run | nothing: it only takes its place | which place a later start in the frame takes | `Places`, `TheScriptsRun` |
@@ -160,6 +169,24 @@ caller can build each part at any value this spec allows and read each part back
 last to the next run that isn't paused, so a paused frame carries them to the next frame
 (`TheScriptsRun`, `ScrollCells`).
 
+A running reaction holds where its script stands as a program's cursor does (§2): before a step or
+on the step that holds, the frames it still holds, and the count left of a repeat it is in, or
+none. That is its saved form too. A caller may set any hold or count of 1 to 65,535.
+
+**The vectors' places.** The vector file gives a running reaction's place in its script as `next`
+and `wait`, and its reader reads them as the cursor and back:
+- the script stands on step `next − 1` when that step holds (a show, or a `Regrow`), and before
+  step `next` otherwise; the hold is `wait`, and the count is none;
+- a cursor on step `k` is `next = k + 1`, and one before step `k` is `next = k`; the hold is
+  `wait`.
+
+A script starts only at its first step or past its leading `Sound` step, and a step that holds
+leaves it on that step. So a script stands before a step only from its start to its first walk,
+before step 0 or step 1, and the step before step 1 is then a `Sound`, which doesn't hold: the map
+is one to one. A start past the leading `Sound` is a cursor before step 1, and a start's first
+wait is its hold.
+The blocks' content repeats nothing, so the count is none in every vector.
+
 ### 1.3 What it reads (Inputs)
 
 | Input | Type | Read by |
@@ -201,17 +228,44 @@ never written into the model. A reaction holds:
 | --- | --- |
 | family | `Bomb`, `Crumble`, `PowerBomb`, `Shot`, `Speed` or `SuperMissile` (alphabetical; the order means nothing): which rules of §5 start it |
 | whole look | the picture the block has when whole, by its index (Notation), never flipped: its start gives the cell that picture and growing back restores it; none for the shot blocks that keep their own look. A reaction whose scripts have a `Regrow` step always has one: in the game's content every reaction that grows back gives its whole look at its start, and the shot blocks that keep their own look never grow back. The importer refuses a reaction with a `Regrow` step and no whole look, so this domain never meets one |
-| first wait | the frames from its start to its first step, 1 to 32,767, for a start of its `broken` or `touched` script; a `revealed` script's start always waits 1 |
+| first wait | the frames from its start to its first step, 1 to 32,767 (the content's bound, below), for a start of its `broken` or `touched` script; a `revealed` script's start always waits 1 |
 | scripts | `broken`, what it does when it breaks; `touched`, for a bomb block broken by her touch; `revealed`, what a bomb that doesn't break it does |
 
-A **script** is a list of steps, run in order (`TheScriptsRun`):
+A **script** is a program of the shared kind (Header): a list of steps, numbered from 0, run in
+order (`TheScriptsRun`). A program belongs to a family, which says what its shows show, how its
+holds are given, what its signals hand over, what its spawns ask for, and which steps of its own it
+has; the program's owner, the part that runs it, answers those. The steps of any program:
 
 | Step | Holds | Does |
 | --- | --- | --- |
-| `Sound` | a sound and its queue limit | asks for the sound and goes straight on to the next step |
-| `Show` | a pattern and a number of frames, 1 to 32,767 | the pattern's cells take their kinds and looks; the reaction waits that many frames |
-| `Regrow` | nothing | the cell grows back as it was, with the whole look (`Regrowing`); the reaction waits one frame |
+| a show | what it shows, and its hold | what it shows begins, and the program holds on it for its hold, which its owner turns into frames |
+| a signal | what it hands over | hands it to the owner, and goes on to the next step in the same frame |
+| a spawn | what it asks for | asks the owner to start it, and goes on to the next step in the same frame |
+| the family's own step | the family's | its owner carries it out and answers where the program goes: on to the next step, on from a step `k`, a hold of some frames on this step, a stay before this step, or the end |
+| go on from | a step `k` | goes on from step `k` in the same frame |
+| repeat | a step `k` and a count `n`, 1 to 65,535 | plays the stretch from step `k` to this one `n` times in all, keeping one count of the times left, then goes on past it, in the same frame |
+| end | nothing | the program ends |
+
+A step past the program's last ends it as an end does, and so does a walk that never reaches a
+step that holds (content that does so is the importer's to refuse). The blocks' family:
+
+| Step | Holds | Does |
+| --- | --- | --- |
+| `Sound`, its signal | a sound and its queue limit | asks for the sound and goes straight on to the next step |
+| `Show`, its show | a pattern and a number of frames, 1 to 32,767 | the pattern's cells take their kinds and looks; the reaction holds that many frames |
+| `Regrow`, its own step | nothing | the cell grows back as it was, with the whole look (`Regrowing`); its owner answers a hold of one frame |
 | `End` | nothing | the reaction ends and its place is free |
+
+A blocks hold is given in frames, and its owner takes it as it is. The blocks have no spawn; the
+importer follows each of the game's go-ons to its step and writes none, and the blocks' content
+repeats nothing. A vector's script has no go on from or repeat step either, so the cases under
+"The shared steps' cases" check those steps.
+
+**The content's bound.** The model takes any hold of 1 to 65,535 frames. 1 to 32,767 frames is
+the bound of the blocks' content, for a show's frames and a first wait. The vector file's reader
+keeps it on both, refusing a wait, a first wait or a show's frames outside it, as the file's
+header says. The importer keeps it on a show's frames; its check of a first wait comes with a
+later import round.
 
 A **pattern** is a list of lines, drawn in order. A line is a row of cells rightward (`Across`)
 or a column of cells downward (`Down`) from its first cell, an offset from the reaction's cell
@@ -241,6 +295,11 @@ content, not its rules. What makes a reaction start, how its start changes the c
 answers her motion and how the steps run are rules: they are the arms below and the model's code.
 The family names the rules a reaction follows; it is the only part of a reaction the code
 decides on.
+
+A pack, which a player may load in place of the game's looks and sounds, may replace what a
+program's shows show, and nothing else of it: never its steps, its holds, its signals or the
+family's own steps. A blocks show's pattern also says what each of its cells becomes, which is
+gameplay; whether a pack may replace only a pattern's looks is an open question (§10).
 
 **The rules' rows.** What her touches and each hit ask of a family's blocks, and of the cells
 marked `Nothing` met as each family, is one row of the rules: six rows for the families and three
@@ -324,31 +383,135 @@ form the vector file's header states.
   wait; when the wait runs out its next steps run; a paused frame runs none of it.
 - params: none.
 - switch: none.
-- Each frame, for each running reaction from the highest place down → its wait drops by one frame
+- Each frame, for each running reaction from the highest place down → its script runs one frame
   [C-run-wait, C-run-order]
-- A reaction's wait reaches 0 → its steps run from its next step, until a step that waits or ends
-  it [C-run-sound-then-show, C-run-order]
-- A `Sound` step → its sound is asked for and the next step runs at once [C-run-sound-then-show,
-  C-bomb-by-power-bomb]
-- A `Show` step → its pattern's cells change, and the reaction waits the step's frames
-  [C-run-sound-then-show, C-pattern-1x2-air, C-pattern-2x1-regrow]
-- A `Regrow` step → its cell grows back (`Regrowing`), and the reaction waits one frame
-  [C-regrow-air, C-regrow-hold]
-- An `End` step → the reaction ends and its place is free [C-run-end, C-regrow-hold, C-reveal-ends]
-- A reaction started this frame → its first wait counts down in this frame's run, so a first wait
-  of 1 runs its first step in the frame it starts and a first wait of 3 two frames later
-  [C-place-highest, C-shot-regrows, C-shot-blast, C-pb-first-wait]
-- The run paused → every running reaction keeps its wait and its next step, and each place held
-  until the run, and each scroll reaction touched, stays so until the next run that isn't paused;
-  the requests start reactions and take places as on any frame [C-run-paused, C-scroll-paused,
-  C-scroll-after-pause]
+- A script whose hold `h` is over 1 → the hold `h − 1`; it stands where it stood, with its count
+  [C-run-wait, C-pb-first-wait, PR-before-counts, PR-own-hold-counts]
+- A script whose hold is 1 → it walks on in this frame, from the step after the one it is on, or
+  from the step it stands before, through the steps that take no time, until a step that holds or
+  its end [C-run-sound-then-show, C-run-order]
+- A show → what it shows begins, and the script stands on it, holding for its hold, which the
+  owner turns into frames; a blocks show's pattern's cells change (`PatternCells`), and its hold
+  is its frames [C-run-sound-then-show, C-pattern-1x2-air, C-pattern-2x1-regrow,
+  PR-hold-by-owner]
+- A signal → it is handed to the owner, and the next step runs at once; a blocks signal is a
+  `Sound`, whose sound is asked for (`Sounds`) [C-run-sound-then-show, C-bomb-by-power-bomb]
+- A spawn → the owner is asked to start what it names, and the next step runs at once [PR-spawn]
+- "Go on from step `k`" → step `k` runs at once [PR-go-on]
+- "Repeat from step `k`, `n` times in all", its count left `c` (`n` if none yet) over 1 → the
+  count `c − 1`, and step `k` runs at once [PR-repeat-first, PR-repeat-again, PR-repeat-no-hold]
+- "Repeat from step `k`", its count left 1 → the count none, and the step after it runs at once
+  [PR-repeat-last, PR-repeat-once]
+- The family's own step → the owner carries it out once and answers, and the script:
+  - goes on to the next step at once [PR-own-next];
+  - goes on from the step `k` it names, at once [PR-own-goto];
+  - stands on the step, holding the frames it names as they are, which the owner doesn't turn as
+    it turns a show's hold [PR-own-hold, C-regrow-air];
+  - waits before the step for this frame, and tries it again in the next [PR-own-stay,
+    PR-own-stay-again];
+  - or ends [PR-own-end].
+- The blocks' own step, `Regrow` → its cell grows back (`Regrowing`), and the script stands on it,
+  holding one frame [C-regrow-air, C-regrow-hold]
+- An `End` step → the script ends: the reaction ends and its place is free [C-run-end,
+  C-regrow-hold, C-reveal-ends]
+- The walk reaches a step past the script's last, or goes on from one → the script ends as at an
+  `End` [PR-past-last, PR-go-on-past-end]
+- A walk that never reaches a step that holds, going round for ever → the script ends. What it
+  handed out before it ended is not behaviour: content that does so is the importer's to refuse
+  [PR-never-holds]
+- What a script shows where it stands → the show it stands on; nothing when it stands before a
+  step, or on a step that isn't a show [PR-showing-show, PR-showing-before, PR-showing-own]
+- A reaction started this frame → it stands before its first step, or past its leading `Sound`,
+  holding its first wait, and that hold counts down in this frame's run, so a first wait of 1 runs
+  its first step in the frame it starts and a first wait of 3 two frames later [C-place-highest,
+  C-shot-regrows, C-shot-blast, C-pb-first-wait, C-bomb-by-bomb, C-bomb-quiet]
+- The run paused → every running reaction keeps where its script stands, its hold and its count,
+  and each place held until the run, and each scroll reaction touched, stays so until the next run
+  that isn't paused; the requests start reactions and take places as on any frame [C-run-paused,
+  C-scroll-paused, C-scroll-after-pause]
 - So a crumble block she lands on stays solid for those frames, then shows the crumble pictures as
   air (C-place-highest, C-run-sound-then-show), and two reactions that show in one frame write
-  their cells highest place first (C-run-order).
+  their cells highest place first (C-run-order). The count stays as a script holds or stays, so a
+  repeat's stretch may hold (PR-repeat-again, PR-own-stay).
 - checked: oracle (every running reaction of the 44 recorded rows, 603 frames, with the game's
   reactions: the harness cases r04:111, 113, 115, 159 and 160, r06:42 and 55, area-norfair:26,
   29, 33 and 38); constructed (the paused run: the records pause it only while no reaction of this
-  part runs).
+  part runs; the steps no blocks content has, in "The shared steps' cases", and screens-intro's
+  `ScriptSteps`, whose recorded cases check the go-ons and the repeat on the intro's scripts).
+
+### The shared steps' cases
+
+The steps no blocks content reaches are checked by these cases, which the implementer writes as
+tests of the shared programs (`types::program`), beside its code. Each is one frame of a program of
+an invented family: its shows are the letters `A` and `B`, its holds are frames (taken as they are
+unless the case says), its signal is `s`, its spawn is `x`, and it has one step of its own, `own`,
+which the owner answers as the case says (`any` where the case never asks it). A program is its
+steps from 0; a cursor is where it stands (`on k` or `before k`), its hold and its count, or none; a
+hold, a count and a repeat's `n` are each 1 to 65,535. The result is the cursor after the frame, or
+"ended"; what was handed out, in order (`A@k`: the show at step `k` began); and how many times the
+owner was asked to carry out `own`. A program named in a row (`R`, `O`) is the same in the rows that
+name it.
+
+| Case | Program | Cursor | Owner | After | Handed out | `own` |
+| --- | --- | --- | --- | --- | --- | --- |
+| PR-go-on | 0 show `A` 2; 1 go on from 0 | on 0, 1, 1 | any | on 0, 2, 1 | `A@0` | 0 |
+| PR-go-on-past-end | 0 show `A` 1; 1 go on from 5 | on 0, 1, none | any | ended | nothing | 0 |
+| PR-past-last | 0 show `A` 1 | on 0, 1, none | any | ended | nothing | 0 |
+| PR-never-holds | 0 show `A` 1; 1 go on from 2; 2 go on from 1 | on 0, 1, none | any | ended | nothing | 0 |
+| PR-repeat-first | R: 0 show `A` 1; 1 signal `s`; 2 repeat from 0, 3 times; 3 show `B` 4 | on 0, 1, none | any | on 0, 1, 2 | `s`, `A@0` | 0 |
+| PR-repeat-again | R | on 0, 1, 2 | any | on 0, 1, 1 | `s`, `A@0` | 0 |
+| PR-repeat-last | R | on 0, 1, 1 | any | on 3, 4, none | `s`, `B@3` | 0 |
+| PR-repeat-once | 0 show `A` 1; 1 repeat from 0, 1 time; 2 show `B` 4 | on 0, 1, none | any | on 2, 4, none | `B@2` | 0 |
+| PR-repeat-no-hold | 0 show `A` 1; 1 repeat from 1, 65,535 times; 2 show `B` 2 | on 0, 1, none | any | on 2, 2, none | `B@2` | 0 |
+| PR-spawn | 0 show `A` 1; 1 spawn `x`; 2 show `B` 2 | on 0, 1, none | any | on 2, 2, none | `x`, `B@2` | 0 |
+| PR-own-next | O: 0 show `A` 3; 1 `own`; 2 repeat from 0, 2 times; 3 show `B` 2 | on 0, 1, 1 | on to the next | on 3, 2, none | `B@3` | 1 |
+| PR-own-goto | O | on 0, 1, none | on from 3 | on 3, 2, none | `B@3` | 1 |
+| PR-own-hold | O | on 0, 1, 1 | a hold of 5; a hold is twice its frames | on 1, 5, 1 | nothing | 1 |
+| PR-own-hold-counts | O | on 1, 5, 1 | any | on 1, 4, 1 | nothing | 0 |
+| PR-own-stay | O | on 0, 1, 1 | a stay | before 1, 1, 1 | nothing | 1 |
+| PR-own-stay-again | O | before 1, 1, 1 | on to the next | on 3, 2, none | `B@3` | 1 |
+| PR-own-end | O | on 0, 1, 1 | the end | ended | nothing | 1 |
+| PR-hold-by-owner | 0 show `A` 1; 1 show `B` 3 | on 0, 1, none | a hold is twice its frames | on 1, 6, none | `B@1` | 0 |
+| PR-before-counts | 0 signal `s`; 1 show `A` 2 | before 1, 3, none | any | before 1, 2, none | nothing | 0 |
+
+Worked by hand:
+- **PR-go-on:** the hold 1 runs out; the walk starts after step 0, at step 1, which goes on from 0;
+  step 0 shows `A` and holds 2. The go-on keeps the count 1.
+- **PR-go-on-past-end, PR-past-last:** the walk reaches step 5, or step 1, past the last: ended.
+- **PR-never-holds:** steps 1 and 2 go on from each other for ever: ended, and nothing was handed.
+- **R** plays steps 0 to 2 three times in all. **PR-repeat-first:** after step 0, `s`; the repeat
+  finds no count, takes `n` = 3, leaves 2 and goes on from 0, which shows `A`.
+  **PR-repeat-again:** `s`; the count 2 is over 1, so it leaves 1 and goes on from 0.
+  **PR-repeat-last:** `s`; the count 1: the count none, on to step 3, which shows `B` for 4.
+- **PR-repeat-once:** one time in all: the repeat finds no count, takes 1, so goes past it to `B`.
+- **PR-repeat-no-hold:** step 1 repeats itself, a stretch that holds nothing, 65,535 times in all:
+  it goes on from itself 65,534 times, then past itself to `B`. The walk is long, never endless,
+  so it isn't cut.
+- **PR-spawn:** after step 0, `x` is asked for, and step 2 shows `B` for 2.
+- **O** asks the owner at step 1, inside the stretch from 0 that plays twice.
+  **PR-own-next:** on to step 2, the repeat with count 1: the count none, on to `B`.
+  **PR-own-goto:** on from 3, past the repeat, with no count: `B`.
+  **PR-own-hold:** the script stands on step 1, holding 5 as the owner named it, not 10, with its
+  count 1.
+  **PR-own-hold-counts:** the hold 5 is over 1: the hold 4, and the owner isn't asked.
+  **PR-own-stay:** the script waits before step 1, holding 1, with its count 1.
+  **PR-own-stay-again:** the next frame's walk starts at step 1, so the owner is asked again; it
+  answers on to the next, and the repeat with count 1 goes on to `B`.
+  **PR-own-end:** the script ends at step 1.
+- **PR-hold-by-owner:** step 1 shows `B`, whose hold of 3 its owner turns into 6 frames.
+- **PR-before-counts:** a start past a leading signal, with a first wait of 3, counts down to 2;
+  nothing runs.
+
+What a program shows where its cursor stands, over `O` (no frame runs):
+
+| Case | Cursor | Shows |
+| --- | --- | --- |
+| PR-showing-show | on 0, 2, none | `A` |
+| PR-showing-before | before 0, 1, none | nothing |
+| PR-showing-own | on 1, 5, 1 | nothing |
+
+Worked by hand: step 0 is a show of `A`, so a cursor on it shows `A`; a cursor before step 0
+stands on no step; step 1 is the family's own step, not a show.
 
 ### PatternCells
 - kind: mechanic.
@@ -1015,3 +1178,7 @@ the rule below, and the gaps record that no observation tells it from `Air`.
    this domain reports outside the room is refused, and game refuses her frame as typed
    Unsupported ([samus-movement](samus-movement.md)'s `TheRoomRefuses`; its gaps, 39); the
    integration's replay says whether a cached frame asks about one.
+4. A pack may replace what a program's shows show (§2, "The boundary between assets and the
+   spec"). A blocks show's pattern says both what each cell becomes, which is gameplay, and its
+   look. Whether a pack may replace a pattern's looks alone, keeping what its cells become, is
+   for the root to settle; this spec doesn't settle it.
