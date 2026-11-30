@@ -116,7 +116,6 @@ mod vectors {
     struct HandsOn {
         finished: u16,
         energy: u16,
-        capacity: u16,
         subtitles: SubtitleChoice,
         places: Option<PlacesName>,
         destination: DestinationName,
@@ -127,7 +126,6 @@ mod vectors {
     struct FlightExpected {
         finished: u16,
         energy: u16,
-        capacity: u16,
         subtitles: SubtitleChoice,
         places: Option<PlacesName>,
         destination: DestinationName,
@@ -256,7 +254,6 @@ mod vectors {
             run: InheritedRun {
                 finished: FinishedPasses(values.finished),
                 health: energy(values.energy),
-                capacity: energy(values.capacity),
                 subtitles: values.subtitles,
                 palette: Box::new(station_palette()),
                 sprites: Origin::Station,
@@ -387,7 +384,6 @@ mod vectors {
             "{id}: finished"
         );
         assert_eq!(run.health, energy(expected.energy), "{id}: energy");
-        assert_eq!(run.capacity, energy(expected.capacity), "{id}: capacity");
         assert_eq!(run.subtitles, expected.subtitles, "{id}: subtitles");
         assert_eq!(run.places, places(expected.places), "{id}: places");
         assert_eq!(
