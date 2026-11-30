@@ -5,9 +5,10 @@ pub use types::{BossKind, Event, Fixed, Heading, Item, Pair, Px, Set, Side};
 
 use crate::assets::actors::{DoorEnemyTiles, EnemyGraphics, EnemyTilePatch};
 use crate::id::{DoorwayId, RoomId, TilesetId};
-use crate::level::{Block, BlockKind, DoorIndex, ScrollArea};
+use crate::level::{Block, BlockKind, ScrollArea};
 use crate::plm::PlmPopulation;
 use crate::room::{Area, Screens, Scrollers};
+use types::room_cell::{DoorMark, DoorPlace};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Door {
@@ -188,7 +189,7 @@ impl Room {
     pub fn level(&self, version: usize) -> Option<Vec<Block>> {
         let mut level = self.version(version)?.level.clone();
         if level.iter().any(
-            |block| matches!(block.kind, BlockKind::Door(mark) if mark.place() < self.doors.len()),
+            |block| matches!(block.kind, BlockKind::Door(mark) if usize::from(mark.door.0) < self.doors.len()),
         ) {
             return None;
         }
@@ -209,7 +210,10 @@ impl Room {
                 if matches!(block.kind, BlockKind::Door(_)) {
                     return None;
                 }
-                block.kind = BlockKind::Door(DoorIndex::from_place(place, placement.flag)?);
+                block.kind = BlockKind::Door(DoorMark {
+                    door: DoorPlace(u16::try_from(place).ok()?),
+                    flag: placement.flag,
+                });
             }
         }
         Some(level)

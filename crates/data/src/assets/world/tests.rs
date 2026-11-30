@@ -154,13 +154,13 @@ fn doors_can_share_cells_across_versions_but_footprints_cannot_overlap() {
         .push(DoorCellPlacement { version: 1, ..at });
     let first = &source.level(0).unwrap()[0];
     let second = &source.level(1).unwrap()[0];
-    assert_eq!(first.kind, BlockKind::Door(DoorIndex(128)));
-    assert_eq!(second.kind, BlockKind::Door(DoorIndex(129)));
+    assert_eq!(first.kind, BlockKind::new(9, 128));
+    assert_eq!(second.kind, BlockKind::new(9, 129));
     assert!(World::new(vec![source.clone()], vec![INTO_FALLING_TILE]).is_ok());
 
     let refused = Err(Inconsistent::DoorFootprint(source.id));
     let mut bypass = source.clone();
-    bypass.default.level[1].kind = BlockKind::Door(DoorIndex(0));
+    bypass.default.level[1].kind = BlockKind::new(9, 0);
     assert_eq!(World::new(vec![bypass], vec![INTO_FALLING_TILE]), refused);
     for malformed in [
         at,

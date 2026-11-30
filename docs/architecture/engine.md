@@ -109,13 +109,10 @@ The first use covers program hold frames and repeat counts, Ridley's door wait, 
 levels, levels per fade step, the fade count, the options dissolve block size and Samus's
 protection frames. It takes the range check from the wait design in #1161. The other #1161
 modules and the title fade have separate rounds.
-The room-cell indices in scope are `room_cell::DoorPlace` and `room_cell::ShapeNumber`.
-Both use the [checked byte rows](../cleanroom/MECHANISMS.md#checked-ranges) and the shared
-`OutOfRange` conversion error. The saved scalar for each index is one byte. These types
-currently carry the cartridge's 128 addressable door places and 32 slope shapes into room content.
-In the [world asset design](assets.md#31-the-world-rooms-versions-levels-doors-af1), a door cell
-names its placed door and a slope cell supplies oriented collision geometry. The cartridge mark
-determines which entries vanilla can address.
+The [room asset design](assets.md#31-the-world-rooms-versions-levels-doors-af1)
+keeps its door and shape keys as words. The original's door and slope marks supply seven-bit
+and five-bit keys when imported. A live door cell holds a room-local `DoorPlace`. A live
+slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep the live cells.
 
 ### Actor slots and the actor turn: `Slots<P>` and `ActorTurn` (#1177)
 

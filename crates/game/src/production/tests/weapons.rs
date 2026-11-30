@@ -129,10 +129,10 @@ fn world() -> QuietBeamWorld {
 }
 
 fn ordinary_world(bottom: data::level::BlockKind) -> QuietBeamWorld {
-    use data::level::{BlockKind, Bts, DoorIndex};
+    use data::level::{BlockKind, Bts};
     let cells = (0..256)
         .map(|index| match index {
-            0 => BlockKind::Door(DoorIndex(0)),
+            0 => BlockKind::new(0x9, 0),
             120 => BlockKind::Solid(Bts(0)),
             136 => bottom,
             _ => BlockKind::default(),
@@ -190,7 +190,7 @@ fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
 
 #[test]
 fn reached_unsupported_cell_discards_prior_query_motion_and_trail() {
-    let world = ordinary_world(data::level::BlockKind::Door(data::level::DoorIndex(0)));
+    let world = ordinary_world(data::level::BlockKind::new(0x9, 0));
     let input = input();
     let (mut production, _, _) = admit(state(128, 2));
     let saved = production.save().unwrap();

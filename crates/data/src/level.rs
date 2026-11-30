@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use types::room_cell::{DoorMark, DoorPlace};
 
 pub mod cell;
 pub mod slope;
@@ -7,6 +8,7 @@ const TILE_NUMBER: u16 = 0x03ff;
 const X_FLIP: u16 = 0x0400;
 const Y_FLIP: u16 = 0x0800;
 const TYPE_SHIFT: u16 = 12;
+const DOOR_FLAG: u8 = 0x80;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct TileNumber(pub u16);
@@ -62,6 +64,11 @@ impl Slope {
         }
     }
 
+    #[must_use]
+    pub const fn flip(self) -> types::Flip {
+        cell::flip(self.x_flip, self.y_flip)
+    }
+
     fn cartridge_bts(self) -> Option<u8> {
         let shape = u8::try_from(self.shape).ok()?;
         let flag = |set: bool, bit: u8| if set { bit } else { 0 };
@@ -77,27 +84,9 @@ impl Slope {
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Offset(pub i8);
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct DoorIndex(pub u8);
-
-impl DoorIndex {
-    const PLACE: u8 = 0x7f;
-
-    #[must_use]
-    pub fn from_place(place: usize, flag: bool) -> Option<Self> {
-        let place = u8::try_from(place).ok()?;
-        (place <= Self::PLACE).then_some(Self(place | if flag { !Self::PLACE } else { 0 }))
-    }
-
-    #[must_use]
-    pub const fn flag(self) -> bool {
-        self.0 & !Self::PLACE != 0
-    }
-
-    #[must_use]
-    pub fn place(self) -> usize {
-        usize::from(self.0 & Self::PLACE)
-    }
+pub(crate) fn door_bts(mark: DoorMark) -> Option<u8> {
+    let place = u8::try_from(mark.door.0).ok()?;
+    (place < DOOR_FLAG).then_some(place | if mark.flag { DOOR_FLAG } else { 0 })
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -159,7 +148,7 @@ pub enum BlockKind {
     UnusedAir(Bts),
     BombableAir(BombableBts),
     Solid(Bts),
-    Door(DoorIndex),
+    Door(DoorMark),
     Spike(Bts),
     Special(PlmChoice),
     Shootable(PlmChoice),
@@ -189,7 +178,10 @@ impl BlockKind {
             0x6 => Self::UnusedAir(raw),
             0x7 => Self::BombableAir(BombableBts::from_bts(bts)),
             0x8 => Self::Solid(raw),
-            0x9 => Self::Door(DoorIndex(bts)),
+            0x9 => Self::Door(DoorMark {
+                door: DoorPlace(u16::from_le_bytes([bts & !DOOR_FLAG, 0])),
+                flag: bts & DOOR_FLAG != 0,
+            }),
             0xa => Self::Spike(raw),
             0xb => Self::Special(PlmChoice::from_bts(bts)),
             0xc => Self::Shootable(PlmChoice::from_bts(bts)),
@@ -240,7 +232,7 @@ impl BlockKind {
                 byte
             }
             Self::BombableAir(bombable) | Self::Bombable(bombable) => bombable.bts(),
-            Self::Door(door) => door.0,
+            Self::Door(door) => return door_bts(door),
         })
     }
 }

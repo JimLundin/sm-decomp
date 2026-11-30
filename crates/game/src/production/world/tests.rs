@@ -1,14 +1,10 @@
 use super::*;
 use crate::production::tests::{cell, content};
 use types::room_cell::{CellKind, Mark, ReactingBody, ReactingKind, ReactsTo, StandInWay};
-use world_blocks::{RoomCells, SlopeShape};
+use world_blocks::RoomCells;
 
 fn world(width: u8, cells: Vec<types::room_cell::RoomCell>) -> Result<MovementWorld, WorldFault> {
-    MovementWorld::new(
-        RoomCells::new(width, cells).unwrap(),
-        content(SlopeShape::Square([[true; 2]; 2])),
-        Vec::new(),
-    )
+    MovementWorld::new(RoomCells::new(width, cells).unwrap(), content(), Vec::new())
 }
 
 fn reaching(way: StandInWay, reach: i8) -> types::room_cell::RoomCell {
@@ -34,7 +30,7 @@ fn a_saved_world_loads_only_through_its_stand_in_check() {
     let across = StandInWay::Across;
     let saved = |cells| SavedWorld {
         cells: RoomCells::new(2, cells).unwrap(),
-        content: content(SlopeShape::Square([[true; 2]; 2])),
+        content: content(),
         enemies: Vec::new(),
     };
     let looped = saved(vec![reaching(across, 1), reaching(across, -1)]);

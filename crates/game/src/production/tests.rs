@@ -56,18 +56,18 @@ pub(super) fn empty_world() -> world::MovementWorld {
 
 pub(super) fn cell(kind: types::room_cell::CellKind) -> types::room_cell::RoomCell {
     use types::room_cell::{
-        CellKind, DoorMark, DoorPlace, Inside, Mark, MarkMeaning, ReactingMark, ShapeNumber,
-        SlopeMark,
+        CellKind, DoorMark, DoorPlace, Inside, Mark, MarkMeaning, ReactingMark, SlopeMark,
+        TerrainGeometry,
     };
     let mark = match kind {
-        CellKind::Door => DoorPlace::new(0).map(|door| Mark::Door(DoorMark { door, flag: false })),
-        CellKind::Slope => ShapeNumber::new(0).map(|shape| {
-            Mark::Slope(SlopeMark {
-                shape,
-                flip: types::Flip::None,
-                flag: false,
-            })
-        }),
+        CellKind::Door => Some(Mark::Door(DoorMark {
+            door: DoorPlace(0),
+            flag: false,
+        })),
+        CellKind::Slope => Some(Mark::Slope(SlopeMark {
+            geometry: TerrainGeometry::Quarters([[true; 2]; 2]),
+            flag: false,
+        })),
         CellKind::StandIn(_) => Some(Mark::Reach(0)),
         CellKind::Reacting(_) => Some(Mark::Reacting(ReactingMark {
             number: 0,
@@ -88,12 +88,12 @@ pub(super) fn cell(kind: types::room_cell::CellKind) -> types::room_cell::RoomCe
     }
 }
 
-pub(super) fn content(slope: world_blocks::SlopeShape) -> world_blocks::RoomContent {
-    world_blocks::RoomContent {
-        reactions: std::collections::BTreeMap::new(),
-        doors: vec![world_blocks::DoorLeads::ToAnotherRoom],
-        slopes: world_blocks::SlopeShapes([slope; types::room_cell::SHAPE_COUNT]),
-    }
+pub(super) fn content() -> world_blocks::RoomContent {
+    super::room_loading::content([world_blocks::PlacedDoor {
+        key: types::room_cell::DoorPlace(0),
+        footprint: Vec::new(),
+        exit: world_blocks::DoorLeads::ToAnotherRoom(types::DoorwayId(0)),
+    }])
 }
 
 pub(super) fn terrain(
@@ -101,12 +101,7 @@ pub(super) fn terrain(
     kinds: impl IntoIterator<Item = types::room_cell::CellKind>,
 ) -> world::MovementWorld {
     let cells = world_blocks::RoomCells::new(width, kinds.into_iter().map(cell).collect()).unwrap();
-    world::MovementWorld::new(
-        cells,
-        content(world_blocks::SlopeShape::Square([[true; 2]; 2])),
-        Vec::new(),
-    )
-    .unwrap()
+    world::MovementWorld::new(cells, content(), Vec::new()).unwrap()
 }
 
 #[test]

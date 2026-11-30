@@ -310,7 +310,7 @@ fn door_footprints(
         let BlockKind::Door(mark) = block.kind else {
             continue;
         };
-        let door = doors.get_mut(mark.place())?;
+        let door = doors.get_mut(usize::from(mark.door.0))?;
         let cell = types::Cell {
             x: u16::try_from(index.checked_rem(width)?).ok()?,
             y: u16::try_from(index.checked_div(width)?).ok()?,
@@ -318,7 +318,7 @@ fn door_footprints(
         door.footprint.push(world::DoorCellPlacement {
             version,
             cell,
-            flag: mark.flag(),
+            flag: mark.flag,
         });
         block.kind = BlockKind::default();
     }

@@ -260,7 +260,13 @@ fn built(
     }
     let width = room.size.blocks_across();
     let level = room.level(version_place).ok_or(LoadFault::Geometry)?;
-    let cells = cells(&level, width, room.place.area, &rooms.reactions)?;
+    let cells = cells(
+        &level,
+        width,
+        room.place.area,
+        &rooms.reactions,
+        &rooms.slopes,
+    )?;
     let size = world_blocks::ScreensSize::new(room.size.width, room.size.height)
         .ok_or(LoadFault::Geometry)?;
     let at_start = screens_at_start(&version.scrolls, size)?;
@@ -276,16 +282,32 @@ fn built(
     blocks
         .start_room(&at_start, &placements)
         .map_err(LoadFault::Placement)?;
-    let leads = room.doors.iter().map(|door| match door.exit {
-        Door::To(_) => world_blocks::DoorLeads::ToAnotherRoom,
-        Door::Nowhere => world_blocks::DoorLeads::Nowhere,
-    });
-    let content = content(leads, &rooms.slopes)?;
+    let doors =
+        room.doors
+            .iter()
+            .zip(0_u16..=u16::MAX)
+            .map(|(door, key)| world_blocks::PlacedDoor {
+                key: types::room_cell::DoorPlace(key),
+                footprint: door
+                    .footprint
+                    .iter()
+                    .filter(|placement| placement.version == version_place)
+                    .map(|placement| placement.cell)
+                    .collect(),
+                exit: match door.exit {
+                    Door::To(through) => {
+                        world_blocks::DoorLeads::ToAnotherRoom(types::DoorwayId(through.0))
+                    }
+                    Door::Nowhere => world_blocks::DoorLeads::Nowhere,
+                },
+            });
+    let content = content(doors);
     let level = blocks
         .cells
         .cells()
         .iter()
-        .map(data::level::cell::block)
+        .zip(level)
+        .map(|(cell, source)| data::level::cell::block(cell, source.kind))
         .collect();
     let camera = CameraInputs {
         screens: blocks.screens.kinds.iter().copied().map(screen).collect(),
@@ -394,23 +416,34 @@ pub fn cells(
     width: u16,
     area: Area,
     reactions: &data::blocks::Reactions,
+    slopes: &Slopes,
 ) -> Result<world_blocks::RoomCells, LoadFault> {
+    let slopes = slope_shapes(slopes)?;
     let cells = level
         .iter()
-        .map(|block| reactions.room_cell(*block, area))
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(LoadFault::Cell)?;
+        .map(|block| {
+            reactions
+                .room_cell(*block, area, resolved_slope(block.kind, &slopes)?)
+                .map_err(LoadFault::Cell)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     world_blocks::RoomCells::new(u8::try_from(width).map_err(|_| LoadFault::Geometry)?, cells)
         .ok_or(LoadFault::Geometry)
 }
 
 pub fn content(
-    doors: impl IntoIterator<Item = world_blocks::DoorLeads>,
-    slopes: &Slopes,
-) -> Result<world_blocks::RoomContent, LoadFault> {
-    let mut shapes = Vec::with_capacity(types::room_cell::SHAPE_COUNT);
-    for number in 0..types::room_cell::SHAPE_COUNT {
-        shapes.push(match slopes.shape(number).ok_or(LoadFault::Slope)? {
+    doors: impl IntoIterator<Item = world_blocks::PlacedDoor>,
+) -> world_blocks::RoomContent {
+    world_blocks::RoomContent {
+        reactions: std::collections::BTreeMap::new(),
+        doors: doors.into_iter().collect(),
+    }
+}
+
+pub(super) fn slope_shapes(slopes: &Slopes) -> Result<world_blocks::SlopeShapes, LoadFault> {
+    let shapes = slopes.shapes().enumerate().map(|(number, shape)| {
+        let number = u16::try_from(number).map_err(|_| LoadFault::Slope)?;
+        let resolved = match shape {
             Shape::Square(square) => world_blocks::SlopeShape::Square(
                 [false, true]
                     .map(|bottom| [false, true].map(|right| square.solid_at(right, bottom))),
@@ -426,13 +459,27 @@ pub fn content(
                     .map_err(|_| LoadFault::Slope)?,
                 factor: types::SlopeFactor(surface.factor),
             },
-        });
-    }
-    Ok(world_blocks::RoomContent {
-        reactions: std::collections::BTreeMap::new(),
-        doors: doors.into_iter().collect(),
-        slopes: world_blocks::SlopeShapes(shapes.try_into().map_err(|_| LoadFault::Slope)?),
-    })
+        };
+        Ok((types::room_cell::ShapeNumber(number), resolved))
+    });
+    Ok(world_blocks::SlopeShapes(shapes.collect::<Result<_, _>>()?))
+}
+
+pub(super) fn resolved_slope(
+    kind: BlockKind,
+    slopes: &world_blocks::SlopeShapes,
+) -> Result<Option<types::room_cell::SlopeMark>, LoadFault> {
+    let BlockKind::Slope(mark) = kind else {
+        return Ok(None);
+    };
+    slopes
+        .resolve(
+            types::room_cell::ShapeNumber(mark.shape),
+            mark.flip(),
+            mark.bit5,
+        )
+        .map(Some)
+        .map_err(|_| LoadFault::Slope)
 }
 
 fn cell(index: u16, width: u16) -> types::Cell {
@@ -445,35 +492,28 @@ fn cell(index: u16, width: u16) -> types::Cell {
 pub fn door_cells(
     world: &World,
     here: data::id::RoomId,
-    grid: &world_blocks::RoomCells,
+    geometry: &MovementWorld,
 ) -> Result<Vec<DoorCell>, LoadFault> {
-    use types::room_cell::{CellKind, Mark};
+    use world_blocks::DoorContact;
 
-    let room = world.room(here).ok_or(LoadFault::NotInWorld(here))?;
+    world.room(here).ok_or(LoadFault::NotInWorld(here))?;
+    let grid = geometry.cells();
+    let width = u16::from(grid.width());
     let mut cells = Vec::new();
-    for (block, at) in grid.cells().iter().zip(0_u16..) {
-        if block.kind != CellKind::Door {
-            continue;
-        }
-        let Mark::Door(door) = &block.mark else {
-            return Err(LoadFault::DoorNotListed(here));
-        };
-        let leads = match room
-            .doors
-            .get(usize::from(door.door.get()))
-            .map(|door| door.exit)
+    for at in (0_u16..).take(grid.cells().len()) {
+        let at = cell(at, width);
+        let leads = match grid
+            .door_contact(geometry.content(), at)
+            .map_err(|_| LoadFault::DoorNotListed(here))?
         {
-            Some(Door::To(through)) => Leads::Doorway {
-                doorway: types::DoorwayId(through.0),
-                items_dark: items_dark(world, entered_room(world, through)?)?,
+            DoorContact::Passage { exit, .. } => Leads::Doorway {
+                doorway: exit,
+                items_dark: items_dark(world, entered_room(world, DoorwayId(exit.0))?)?,
             },
-            Some(Door::Nowhere) => Leads::Nowhere,
-            None => return Err(LoadFault::DoorNotListed(here)),
+            DoorContact::NoPassage(_) => Leads::Nowhere,
+            DoorContact::NotDoor => continue,
         };
-        cells.push(DoorCell {
-            cell: cell(at, u16::from(grid.width())),
-            leads,
-        });
+        cells.push(DoorCell { cell: at, leads });
     }
     Ok(cells)
 }

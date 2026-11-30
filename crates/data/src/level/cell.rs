@@ -1,12 +1,9 @@
 use types::room_cell::{
-    CellKind, DoorMark, DoorPlace, Mark, ReactingBody, ReactingKind, ReactingMark, ReactsTo,
-    RoomCell, ShapeNumber, SlopeMark, StandInWay,
+    CellKind, Mark, ReactingBody, ReactingKind, ReactingMark, ReactsTo, RoomCell, StandInWay,
 };
 use types::{Flip, Look, Picture};
 
-use super::{Block, BlockKind, Slope, Tile, TileNumber};
-
-const DOOR_FLAG: u8 = 0x80;
+use super::{Block, BlockKind, Tile, TileNumber, door_bts};
 
 #[must_use]
 pub fn cell_kind(kind: BlockKind) -> CellKind {
@@ -65,27 +62,19 @@ pub fn look(tile: Tile) -> Option<Look> {
 
 #[must_use]
 pub fn layout_mark(kind: BlockKind) -> Option<Mark> {
-    let bts = kind.cartridge_bts()?;
     Some(match kind {
-        BlockKind::Air(_)
-        | BlockKind::UnusedAir(_)
-        | BlockKind::Solid(_)
-        | BlockKind::SpikeAir(_)
-        | BlockKind::Spike(_)
-        | BlockKind::Grapple(_) => Mark::Number(bts),
-        BlockKind::Door(door) => Mark::Door(DoorMark {
-            door: DoorPlace::new(u8::try_from(door.place()).ok()?)?,
-            flag: bts & DOOR_FLAG != 0,
-        }),
-        BlockKind::Slope(slope) => Mark::Slope(SlopeMark {
-            shape: ShapeNumber::new(u8::try_from(slope.shape).ok()?)?,
-            flip: flip(slope.x_flip, slope.y_flip),
-            flag: slope.bit5,
-        }),
+        BlockKind::Air(raw)
+        | BlockKind::UnusedAir(raw)
+        | BlockKind::Solid(raw)
+        | BlockKind::SpikeAir(raw)
+        | BlockKind::Spike(raw)
+        | BlockKind::Grapple(raw) => Mark::Number(raw.0),
+        BlockKind::Door(door) => Mark::Door(door),
         BlockKind::HorizontalExtension(offset) | BlockKind::VerticalExtension(offset) => {
             Mark::Reach(offset.0)
         }
-        BlockKind::SpecialAir(_)
+        BlockKind::Slope(_)
+        | BlockKind::SpecialAir(_)
         | BlockKind::ShootableAir(_)
         | BlockKind::BombableAir(_)
         | BlockKind::Special(_)
@@ -95,10 +84,10 @@ pub fn layout_mark(kind: BlockKind) -> Option<Mark> {
 }
 
 #[must_use]
-pub fn room_cell(block: Block, reacting: Option<ReactingMark>) -> Option<RoomCell> {
+pub fn room_cell(block: Block, supplied: Option<Mark>) -> Option<RoomCell> {
     let mark = match layout_mark(block.kind) {
         Some(mark) => mark,
-        None => Mark::Reacting(reacting?),
+        None => supplied?,
     };
     Some(RoomCell {
         kind: cell_kind(block.kind),
@@ -108,28 +97,14 @@ pub fn room_cell(block: Block, reacting: Option<ReactingMark>) -> Option<RoomCel
 }
 
 #[must_use]
-pub fn block(cell: &RoomCell) -> Block {
-    let bts = match &cell.mark {
-        Mark::Number(number) | Mark::Reacting(ReactingMark { number, .. }) => *number,
-        Mark::Door(door) => door.door.get() | if door.flag { DOOR_FLAG } else { 0 },
-        Mark::Slope(slope) => {
-            let (x_flip, y_flip) = flips(slope.flip);
-            BlockKind::Slope(Slope {
-                shape: slope.shape.get().into(),
-                bit5: slope.flag,
-                x_flip,
-                y_flip,
-            })
-            .cartridge_bts()
-            .unwrap_or_default()
-        }
-        Mark::Reach(reach) => {
-            let [byte] = reach.to_le_bytes();
-            byte
-        }
+pub fn block(cell: &RoomCell, source: BlockKind) -> Block {
+    let kind = match (cell.kind, &cell.mark, source) {
+        (CellKind::Door, Mark::Door(door), _) => BlockKind::Door(*door),
+        (CellKind::Slope, Mark::Slope(_), source @ BlockKind::Slope(_)) => source,
+        (kind, mark, source) => BlockKind::new(nybble(kind), packed_mark(mark, source)),
     };
     Block {
-        kind: BlockKind::new(nybble(cell.kind), bts),
+        kind,
         tile: tile(cell.look),
     }
 }
@@ -144,7 +119,19 @@ pub const fn tile(look: Look) -> Tile {
     }
 }
 
-const fn flip(across: bool, down: bool) -> Flip {
+fn packed_mark(mark: &Mark, source: BlockKind) -> u8 {
+    match mark {
+        Mark::Number(number) | Mark::Reacting(ReactingMark { number, .. }) => *number,
+        Mark::Door(door) => door_bts(*door).unwrap_or_default(),
+        Mark::Slope(_) => source.cartridge_bts().unwrap_or_default(),
+        Mark::Reach(reach) => {
+            let [byte] = reach.to_le_bytes();
+            byte
+        }
+    }
+}
+
+pub(super) const fn flip(across: bool, down: bool) -> Flip {
     match (across, down) {
         (false, false) => Flip::None,
         (true, false) => Flip::Across,

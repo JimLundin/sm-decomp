@@ -4,7 +4,7 @@ use crate::plm::{ScrollLists, population};
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use data::id::RoomId;
-use data::level::{BlockKind, DoorIndex, ScrollArea};
+use data::level::{BlockKind, ScrollArea};
 use data::plm::PlmPopulation;
 use data::room::{
     Area, BossKind, Event, MapPosition, ROOM_BANK, RoomKey, Screens, Scrollers, Set, event,
@@ -333,12 +333,11 @@ fn door_list<'a>(
         .flat_map(|state| &state.layers.layer1)
         .filter_map(|block| {
             if let BlockKind::Door(index) = block.kind {
-                Some(index)
+                Some(usize::from(index.door.0))
             } else {
                 None
             }
         })
-        .map(DoorIndex::place)
         .max();
     let count = named.map_or(0, |last| last.saturating_add(1));
     let read = Reader::new(rom, "door list");
