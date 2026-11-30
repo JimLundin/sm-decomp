@@ -81,7 +81,9 @@ ROM-derived bytes never go in commits or logs ([ORACLE §7](ORACLE.md#7-data-the
 8. Every behaviour is an entry of its domain's spec, which is the catalogue; switches stay none
    until a use asks
    ([MODEL §3](architecture/MODEL.md#3-behaviours-are-named-catalogued-and-switchable)).
-9. Assets are our own format, imported from the player's ROM at the edge (decision 4).
+9. Assets are our own format, imported from the player's ROM at the edge. Each fixed engine
+   limit has its own reason
+   ([MODEL decisions 4 and 6](architecture/MODEL.md#1-the-goal-and-what-is-exact)).
 10. A model is total; content is checked by its importer (decision 15). No code of the game
     runs, is emulated or is ported, audio included; only its assets are extracted, and sound is
     compared on its timing, not its audio out (decision 23).

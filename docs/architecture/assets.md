@@ -84,6 +84,16 @@ its format gains them.
 A room is a tile map with tile layers and object layers; its versions (the original's states)
 are variants of it that share what they share.
 
+A placed door has a footprint in room cells. Each cell in the footprint refers to the same
+door. The door names its exit, which can lead to an arrival in another room. The placement
+owns the side the door faces when a rule needs it. The arrival owns the direction of travel
+during the transition. A room rule that seals a door changes what Samus can touch there.
+
+Terrain collision owns slope geometry. A floor or ceiling supplies its depth at each column
+and its walk factor. A stepped block supplies its solid quarters. Room loading resolves the
+shape and its orientation so movement can read that geometry directly. Cells with the same
+oriented shape can share it.
+
 | Record | Holds |
 | --- | --- |
 | `World` | the rooms by `RoomId`, the doorways, the topology (D15: leaving through a door is arriving at its partner) |
@@ -93,7 +103,8 @@ are variants of it that share what they share.
 | `BlockCell`, `Collision` | a block look and its flips; a block kind with its typed argument, door cells naming a `DoorId` |
 | `LevelQuirks` | the bytes past the level the original's lookups reach, named |
 | `ScrollMap` | a `Grid<ScrollArea>` per screen, plus the run past the room's screens the original keeps |
-| `Doorway` | its id, room, side, arrival (cell, screen, distance, cap), kind (door, elevator, ...), area change and door rule |
+| Placed door | its footprint in the source room, its facing side where used, and the exit the footprint selects |
+| `Doorway` | its id, destination room and side, arrival (cell, screen, direction of travel, distance, cap), kind (door, elevator, ...), area change and door rule |
 | `RoomEffects` | per entrance: liquid, weather, layer blending, palette effects and tile animations to run |
 | `Background` | a `TileLayer<Cell>` over the tileset's sheet, with its setup steps |
 | object and enemy layers | placed reactions, items, door caps, scroll cells, stations; placed species with their init, and the kill quota |

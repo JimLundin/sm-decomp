@@ -42,6 +42,13 @@ Jim's decisions, 2026-11-07:
    Where the original's exact behaviour departs from those shapes, the shape stays and the
    departure is a named quirk. The clean room's version is in
    [DESIGN](../cleanroom/DESIGN.md).
+
+   The importer interprets the original format's field widths and table sizes. Door cells
+   refer to their placed door, which identifies its exit when it leads somewhere. Slope cells
+   refer to collision shapes. Authored rooms and tilesets can supply their own entries. A fixed
+   engine limit needs a reason of its own, such as a gameplay rule or a measured resource budget.
+   A saved format can constrain its encoder and decoder.
+   When that constraint also needs to apply during play, the design explains why.
 7. *Retired.*
 8. **The repository shows only the current state** (Jim, 2026-11-08). Code or docs kept only
    for comparison are deleted; a comparison uses git history (the commit before a deletion).
@@ -528,10 +535,10 @@ a spec shaped like them.
   means it isn't State, so it is not decoded or compared (decision 3). A quantity that is State
   is one a caller can set to any value the spec allows and read back, so the engine can carry,
   save and restore it; the spec says so where the model's memory is listed. ROM codes belong in
-  the decode notes. For a quantity with fixed bounds, give the inclusive range and name the
-  [shared mechanism](../cleanroom/MECHANISMS.md#checked-ranges). State what the rule does at
-  a limit that affects play, with a case that reaches it. Give its saved width when the
-  existing save format fixes it.
+  the decode notes. For a quantity with fixed bounds, give the reason for the bounds,
+  their inclusive range and the [shared mechanism](../cleanroom/MECHANISMS.md#checked-ranges).
+  State what the rule does at a limit that affects play, with a case that reaches it. Give its
+  saved width when the existing save format fixes it.
 - **Each entry:** id, kind, summary, rule, params, switch, and **checked**. Its source in the
   original goes in the decode notes, never in the spec. The catalogue's bullets follow one schema,
   which `vector_file::spec` reads:
