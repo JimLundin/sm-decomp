@@ -98,11 +98,13 @@ channels of 5 bits: red in bits 0 to 4, green 5 to 9, blue 10 to 14.
 ### 1.2 What it remembers: state a caller can hold
 
 The phase with its data, the door she goes through, the arrival once taken and the slide's
-frames: nothing else. Her
-position, the camera's, the screen's colours and the colours they head for belong to their
-domains; the passage reads and sets them (§1.3, §1.4). This is state the engine carries from
-frame to frame, saves and restores, so a caller can build a passage in any phase this spec
-allows and read it back: a vector's `before` builds it and its `after` reads it.
+frames. The arrival includes its optional authored position. Restoring before placement
+retains that position. Restoring after placement retains the placed flag and continues the
+carry from the restored movement position. Her position, the camera's, the screen's colours
+and the colours they head for belong to their domains; the passage reads and sets them (§1.3,
+§1.4). This is state the engine carries from frame to frame, saves and restores, so a caller
+can build a passage in any phase this spec allows and read it back: a vector's `before` builds
+it and its `after` reads it.
 
 ### 1.3 What it reads (Inputs)
 
@@ -111,7 +113,7 @@ allows and read it back: a vector's `before` builds it and its `after` reads it.
 | the cells she reached | in a frame of play, the cells her moves and looks reach, in the order they reach them, each a cell `(x, y)` of the room with its way, `Down`, `Left`, `Look`, `Right` or `Up` (samus-movement's `TouchedCells`). A cell that stands for another comes as the cell it stands for | `TheTouch`, `LastDoorWins` |
 | the room's door cells | each cell `(x, y)` of the room that is a door as the room's cells stand this frame, with where it leads: `Doorway`, with the doorway (`DoorwayId`) and whether the doorway's room keeps the items dark (`bool`); or `Nowhere` (as an elevator's does). A cell is at most one door; a cell not listed is no door. The room's content gives them; a cell made something else since, such as one a room's setup seals solid (world-shaft-entry's `ShaftDoorSeals`), is no door | `TheTouch`, `LastDoorWins` |
 | the room she is in keeps the items dark | `bool` (the room's content) | `TheTouch` |
-| the arrival | the held door's doorway's `Arrival`: the way she leaves, `Way` (`Down`, `Left`, `Right`, `Up`, listed alphabetically), the way the view and she move; the view's place in the next room, x and y in px, each a whole number of screens; her speed in the slide, `P.S` per frame, or none (the doorway's, from our `World` records) | `Squaring` |
+| the arrival | the held door's doorway's `Arrival`: the way she leaves, `Way` (`Down`, `Left`, `Right`, `Up`, listed alphabetically), the way the view and she move; the view's place in the next room, x and y in px, each a whole number of screens; her speed in the slide, `P.S` per frame, or none. Authored content can supply `spawn: Option<Position>`, her full x and y in the destination room in `P.S` pixels. Cartridge doorways give no authored position | `Squaring`, `WhereSheLands` |
 | her position | x, y: `P.S` (samus-movement), as the frame before left it | `WhereSheLands`, `Carrying` |
 | the camera | x, y: `P.S` (the camera), as the frame before left it | `Squaring`, `SettingOff` |
 | the screen's colours | 256 colours as they stand (the palettes), each frame of the fade | `TheFades` |
@@ -438,8 +440,9 @@ Cells: phase, frames of work, next phase
   contents are fetched; she lands on the frame the slide ends.
 - params: none.
 - switch: Fixed.
-- The first frame of `Arriving`, its turn ready or pending → she is placed (`WhereSheLands`);
-  `placed` [place-right, place-pending]
+- The cut after `SettingOff` first begins in `Arriving` with `placed` false. Its turn ready
+  or pending → she is placed (`WhereSheLands`) and `placed` becomes true. This cut does
+  not advance the slide [place-right, place-pending, C-authored-place-left, C-authored-place-up].
 - `Arriving`, fetching `Tiles`, its turn ready → the tileset is fetched (`FetchTiles`); fetching
   `Contents` [place-right]
 - `Arriving`, fetching `Contents`, its turn ready → the room's contents are fetched
@@ -452,15 +455,19 @@ Cells: phase, frames of work, next phase
 
 ### WhereSheLands
 - kind: mechanic.
-- summary: she is moved into the next room's place, keeping where she was on the screen; after
-  the slide her x settles on the far edge of its 8 px column, the way she went; then she is
-  stepped away from a screen's second column or second-last column, and from a screen's second
-  row, into the middle of the next.
+- summary: she takes the destination doorway's authored position when provided. Otherwise
+  she starts at the same screen-relative position in the next room. After the slide she
+  settles across and steps clear of the screen's edge columns or row.
 - params: none.
 - switch: Fixed.
-- Placed, at the start of `Arriving`'s first frame → on each axis her pixel part becomes the
-  camera's pixel part plus her old pixel part `mod 256`; her subpixel parts stay; where the
-  camera last saw her becomes her pixel parts [place-right, place-left, place-pending]
+- First cut of `Arriving`, the arrival gives a position → set her position to that x and y,
+  including both fractions. The camera last saw her at the new pixel parts. The camera keeps
+  its own position [C-authored-place-left, C-authored-place-up, C-authored-place-fractions].
+- First cut of `Arriving`, the arrival gives no position → on each axis add her old pixel
+  part `mod 256` to the camera's pixel part. Keep her old subpixel parts. The camera last
+  saw her at the new pixel parts [place-right, place-left, place-pending].
+- On the following cut, the authored position has already been applied. The slide carries
+  her from her current position [C-authored-carry-up].
 - `Landing(0)`, the way `Right` → her x's pixel part `x | 7` [land-right]
 - `Landing(0)`, the way `Left` → `x & ~7`, the 16-bit pixel part [land-left]
 - `Landing(0)`, the way `Up` or `Down` → she stays [land-down]

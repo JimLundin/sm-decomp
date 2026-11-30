@@ -19,7 +19,8 @@
 #   "BeforeTheSlide" (0 to 2), or since the slide ended, for "Landing" (0 to 1); started, for
 #   "Music"; placed and fetching ("Contents", "Done" or "Tiles"), for "Arriving"; arrival
 #   (absent before it is taken): { way, "Down", "Left", "Right" or "Up"; view = [x, y], the
-#   view's place in the next room, px; speed (optional), her speed in the slide, P.S }; slide
+#   view's place in the next room, px; speed (optional), her speed in the slide, P.S; spawn
+#   (optional), her authored `[x, y]` in the destination room, P.S }; slide
 #   (absent before it starts): the slide's frames so far; door, the door she goes through (spec
 #   §1): { doorway, our id, a number; items_dark, a bool }. "Play" holds no door; a passage
 #   that doesn't give one holds { doorway = 1, items_dark = false }.
@@ -1168,3 +1169,46 @@ seen = ["0080", "0094"]
 camera = ["0000.8000", "0000.2400"]
 inputs = { reached = [{ cell = [8, 9], way = "Right", through = [7, 9] }], doors = [{ cell = [8, 9], doorway = 4 }] }
 after = { phase = "Quieting", asked = false, door = { doorway = 4, items_dark = false }, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
+
+
+[[vector]]
+id = "C-authored-place-left"
+source = "constructed"
+entries = ["WhereSheLands", "Arriving"]
+before = { phase = "Arriving", placed = false, fetching = "Tiles", arrival = { way = "Left", view = ["0000", "0200"], spawn = ["0030.0000", "0080.0000"] }, slide = 1 }
+her = ["0024.0800", "0075.A7FF"]
+seen = ["0024", "0075"]
+camera = ["00FC.4000", "0200.6800"]
+after = { phase = "Arriving", placed = true, fetching = "Contents", arrival = { way = "Left", view = ["0000", "0200"], spawn = ["0030.0000", "0080.0000"] }, slide = 1, her = ["0030.0000", "0080.0000"], seen = ["0030", "0080"], camera = ["00FC.4000", "0200.6800"], runs = [], calls = ["FetchTiles"], sounds = [], her_sounds = [], finished = true, restart = false }
+
+[[vector]]
+id = "C-authored-place-up"
+source = "constructed"
+entries = ["WhereSheLands", "Arriving", "PassageTime", "FinishedFrames"]
+before = { phase = "Arriving", placed = false, fetching = "Tiles", arrival = { way = "Up", view = ["0100", "0020"], spawn = ["0070.0000", "00D1.0000"] }, slide = 2 }
+her = ["0170.0000", "0227.8000"]
+seen = ["0170", "0227"]
+camera = ["0100.0000", "00FB.0000"]
+inputs = { done = false }
+after = { phase = "Arriving", placed = true, fetching = "Tiles", arrival = { way = "Up", view = ["0100", "0020"], spawn = ["0070.0000", "00D1.0000"] }, slide = 2, her = ["0070.0000", "00D1.0000"], seen = ["0070", "00D1"], camera = ["0100.0000", "00FB.0000"], runs = [], calls = [], sounds = [], her_sounds = [], finished = false, restart = false }
+
+[[vector]]
+id = "C-authored-carry-up"
+source = "constructed"
+entries = ["WhereSheLands", "Sliding", "Carrying"]
+before = { phase = "Arriving", placed = true, fetching = "Tiles", arrival = { way = "Up", view = ["0100", "0020"], spawn = ["0070.0000", "00D1.0000"] }, slide = 2 }
+her = ["0071.4000", "00D1.4000"]
+seen = ["0071", "00D1"]
+camera = ["0100.0000", "00FB.0000"]
+inputs = { done = false }
+after = { phase = "Arriving", placed = true, fetching = "Tiles", arrival = { way = "Up", view = ["0100", "0020"], spawn = ["0070.0000", "00D1.0000"] }, slide = 3, her = ["0071.4000", "00CF.C000"], seen = ["0071", "00CF"], camera = ["0100.0000", "00F7.0000"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
+
+[[vector]]
+id = "C-authored-place-fractions"
+source = "constructed"
+entries = ["WhereSheLands"]
+before = { phase = "Arriving", placed = false, fetching = "Tiles", arrival = { way = "Left", view = ["0000", "0200"], spawn = ["0030.4000", "0080.8000"] }, slide = 1 }
+her = ["0024.0800", "0075.A7FF"]
+seen = ["0024", "0075"]
+camera = ["00FC.4000", "0200.6800"]
+after = { phase = "Arriving", placed = true, fetching = "Contents", arrival = { way = "Left", view = ["0000", "0200"], spawn = ["0030.4000", "0080.8000"] }, slide = 1, her = ["0030.4000", "0080.8000"], seen = ["0030", "0080"], camera = ["00FC.4000", "0200.6800"], runs = [], calls = ["FetchTiles"], sounds = [], her_sounds = [], finished = true, restart = false }

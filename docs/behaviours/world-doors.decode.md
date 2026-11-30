@@ -428,3 +428,23 @@ starts with the other two cells still active. Reaching only the middle cell leav
 These are constructed passage inputs. The production check starts with the authored footprint,
 reaches the door through movement, and follows the redirected doorway through arrival. It
 compares the arrival direction independently of the direction of contact in the source room.
+
+## Authored doorway position
+
+The constructed position is observed on the first cut beginning in `Arriving` with
+`placed` false, immediately after the cut entering that phase. Read Samus's world
+position and previous seen pixel parts independently of the camera. A ready turn fetches
+tiles on this cut. A pending turn still places her. The next cut resumes ordinary carry.
+
+`C-door-wide` observes door 41 place Samus at (48, 128) px and door 73 place her at
+(112, 208) px, after taking their leftward and upward exits respectively. Read through
+the ordinary passage and movement owners. The camera follows its separate arrival.
+After restoring the sealed source room, reach a remaining live cell and compare the cut.
+A checkpoint taken immediately before placement resumes with the same selected
+arrival and places her once. A checkpoint after placement resumes the ordinary carry.
+The scoped upward case uses (112, 209) px. The production `C-door-wide` case uses (112, 208) px.
+
+Vanilla has no authored position. In the cached `chain-any-0003-DFD7` run placement
+appears at cut 237, the overrun after set-off cut 236. In `chain-any-0010-DF8D` it
+appears at cut 171, the overrun after set-off cut 170. Compare both axes and both
+fractions against camera pixel plus old local pixel, and the separate seen pixel parts.
