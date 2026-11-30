@@ -29,7 +29,6 @@ impl Default for ZebetiteCount {
     }
 }
 
-/// The run's inventory and remembered world state, checkpointed as a whole.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Progress {
     pub inventory: Inventory,
@@ -40,6 +39,5 @@ pub struct Progress {
     pub opened: Remembered<DoorId>,
     pub maps: EnumMap<Area, MapStatus>,
     pub stations: EnumMap<Area, BTreeSet<StationId>>,
-    /// Counts every placement, including previously taken items, and wraps at 65536.
     pub items_placed: Count,
 }
