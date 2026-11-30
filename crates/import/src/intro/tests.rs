@@ -157,3 +157,23 @@ fn a_repeat_with_no_count_set_ahead_is_refused() {
         Err(error) if error == Refused::new("intro baby", Why::Layout)
     ));
 }
+
+#[test]
+fn a_show_with_zero_hold_is_refused() {
+    let mut image = scene();
+    image.put(0x8c, 0x9002, &[0]);
+    assert!(matches!(
+        import(Lorom::new(&image.0)),
+        Err(error) if error == Refused::new("intro page five", Why::Range)
+    ));
+}
+
+#[test]
+fn a_repeat_with_zero_count_is_refused() {
+    let mut image = scene();
+    image.put(0x8b, 0x9002, &[0]);
+    assert!(matches!(
+        import(Lorom::new(&image.0)),
+        Err(error) if error == Refused::new("intro baby", Why::Range)
+    ));
+}
