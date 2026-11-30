@@ -140,10 +140,10 @@ fn content() -> Content {
     Content {
         actors: None,
         intro: IntroContent {
-            pages: enum_map::EnumMap::default(),
-            eyes: enum_map::EnumMap::default(),
-            baby: enum_map::EnumMap::default(),
-            caret: enum_map::EnumMap::default(),
+            pages: enum_map::enum_map! { _ => types::program::Program(Vec::new()) },
+            eyes: enum_map::enum_map! { _ => types::program::Program(Vec::new()) },
+            baby: enum_map::enum_map! { _ => types::program::Program(Vec::new()) },
+            caret: enum_map::enum_map! { _ => types::program::Program(Vec::new()) },
             full: types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]),
             sets: enum_map::enum_map! {
                 _ => screens_intro::DissolveSets {

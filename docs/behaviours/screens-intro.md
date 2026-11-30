@@ -1,6 +1,6 @@
 # The intro: behaviour spec
 
-Mechanisms: types::button, types::palette
+Mechanisms: types::button, types::palette, types::program
 
 What the player sees at the start of the intro: the screen stays dark while the first tune
 loads, then slowly brightens on the opening's words; they hold while the first tune plays and the
@@ -40,8 +40,6 @@ the brightness and fade count, and whether the fight is still visible.
    page 1 (§7, §8), one level every 2 frames.
 4. **Moving pictures:** the delivery's horizontal pan (§10) and the baby's rise during the
    examination (§4). The flight owns its drifts and rush.
-
-Mechanisms: types::program
 
 **What it reads.**
 - **The pad's new presses** (the movie's input): whether any button was pressed anew this frame.

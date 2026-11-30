@@ -14,14 +14,15 @@ use import::rom::Rom;
 use oracle_record::FrameRecord;
 use screens_intro::{
     Equipment, FightReply, FlashbackRequest, IntroContent, IntroEvent, Language, MusicRequest,
-    PictureLayout, Report as Frame, Rules, Shows, Step, TextTiles, TrackReply,
+    PictureLayout, Report as Frame, Rules, TextTiles, TrackReply,
 };
 use std::path::Path;
 use types::intro::{
     Baby, BabyScript, Blanking, Brightness, BrightnessLevel, Caret, CaretScript, ClickTurn,
     ColourSet, EyesScript, FadeFrames, FadingColour, FadingColours, FightVisibility, Glow, Glows,
-    IntroStage, IntroState, PageScript, Pan, Progress, ScriptPlace, StageWait, StepAt, TextPlace,
+    IntroStage, IntroState, PageScript, Pan, ScriptPlace, Shows, StageWait, TextPlace,
 };
+use types::program::{At, Cursor, Frames, Step, StepIndex, Times};
 use types::{Colour, Pair, Palette};
 
 pub const OPENING_MASKED: &[&str] = &[
@@ -630,24 +631,24 @@ fn count(report: &Frame, event: IntroEvent) -> i64 {
 
 fn repeat_times(content: &IntroContent) -> Option<u16> {
     content.baby[BabyScript::Examination]
+        .0
         .iter()
         .find_map(|step| match step {
-            Step::Repeat { times, .. } => Some(*times),
-            Step::Show { .. } | Step::Back(_) | Step::Hand(_) | Step::End => None,
+            Step::Repeat { times, .. } => Some(times.get()),
+            Step::Show { .. }
+            | Step::Goto(_)
+            | Step::Signal(_)
+            | Step::Spawn(_)
+            | Step::Family(_)
+            | Step::End => None,
         })
 }
 
 fn caret_shown(state: &IntroState, content: &IntroContent) -> bool {
     state.caret.is_some_and(|caret| {
-        let StepAt::Step(at) = caret.script.progress.step else {
-            return false;
-        };
         matches!(
-            content.caret[caret.script.script].get(at),
-            Some(Step::Show {
-                shows: Shows::Image(_),
-                ..
-            })
+            content.caret[caret.script.script].showing(caret.script.cursor),
+            Some(Shows::Image(_))
         )
     })
 }
@@ -863,10 +864,10 @@ impl Reading {
             },
             script: ScriptPlace {
                 script: BabyScript::Examination,
-                progress: Progress {
-                    step: step_at(&self.places.baby, list)?,
-                    hold: word(wram, BABY_TIMER)?,
-                    repeat_left: (count != 0 && Some(count) != self.repeat_times).then_some(count),
+                cursor: Cursor {
+                    at: step_at(&self.places.baby, list)?,
+                    hold: hold(wram, BABY_TIMER)?,
+                    counter: Times::new(count).filter(|_| Some(count) != self.repeat_times),
                 },
             },
         }))
@@ -892,10 +893,14 @@ impl Reading {
     }
 }
 
-fn step_at(places: &ListPlaces, pointer: u16) -> Result<StepAt, Outcome> {
+fn step_at(places: &ListPlaces, pointer: u16) -> Result<At, Outcome> {
     places
         .step_at(pointer)
         .ok_or_else(|| data_failure(None, "played intro list"))
+}
+
+fn hold(wram: &[u8], timer: WramWord) -> Result<Frames, Outcome> {
+    Frames::new(word(wram, timer)?).ok_or_else(|| data_failure(None, "played intro hold"))
 }
 
 fn script<S: Copy, const N: usize>(
@@ -915,10 +920,10 @@ fn script<S: Copy, const N: usize>(
         .ok_or_else(|| data_failure(None, "played intro list"))?;
     Ok(Some(ScriptPlace {
         script,
-        progress: Progress {
-            step,
-            hold: word(wram, timer)?,
-            repeat_left: None,
+        cursor: Cursor {
+            at: step,
+            hold: hold(wram, timer)?,
+            counter: None,
         },
     }))
 }
@@ -1182,26 +1187,26 @@ fn brightness(brightness: Brightness) -> Vec<Observation> {
     ]
 }
 
-fn place(name: &str, script: Option<(i64, Progress)>) -> [Observation; 4] {
+fn place(name: &str, script: Option<(i64, Cursor)>) -> [Observation; 4] {
     let field =
         |part: &str, value: i64| Observation::quantity(format!("intro.{name}.{part}"), value);
     let (which, progress) = script.map_or((-1, None), |(which, progress)| (which, Some(progress)));
-    let step = progress.map_or(-1, |progress| match progress.step {
-        StepAt::Start => -2,
-        StepAt::Step(at) => i64::try_from(at).unwrap_or(i64::MAX),
+    let step = progress.map_or(-1, |progress| match progress.at {
+        At::Before(StepIndex(0)) => -2,
+        At::Before(StepIndex(at)) | At::On(StepIndex(at)) => i64::try_from(at).unwrap_or(i64::MAX),
     });
     [
         field("script", which),
         field("step", step),
         field(
             "hold",
-            progress.map_or(-1, |progress| i64::from(progress.hold)),
+            progress.map_or(-1, |progress| i64::from(progress.hold.get())),
         ),
         field(
             "repeat",
             progress
-                .and_then(|progress| progress.repeat_left)
-                .map_or(-1, i64::from),
+                .and_then(|progress| progress.counter)
+                .map_or(-1, |count| i64::from(count.get())),
         ),
     ]
 }
@@ -1253,7 +1258,7 @@ fn scripts(state: &IntroState) -> Vec<Observation> {
         state.baby.map(|baby| {
             (
                 i64::from(baby.script.script == BabyScript::Delivery),
-                baby.script.progress,
+                baby.script.cursor,
             )
         }),
     ));
@@ -1268,7 +1273,7 @@ fn scripts(state: &IntroState) -> Vec<Observation> {
                 PageScript::Five => 5,
                 PageScript::Six => 6,
             };
-            (which, page.progress)
+            (which, page.cursor)
         }),
     ));
     fields.extend(place(
@@ -1278,7 +1283,7 @@ fn scripts(state: &IntroState) -> Vec<Observation> {
                 EyesScript::Blinking => 0,
                 EyesScript::Staring => 1,
             };
-            (which, eyes.progress)
+            (which, eyes.cursor)
         }),
     ));
     fields.extend(place(
@@ -1288,7 +1293,7 @@ fn scripts(state: &IntroState) -> Vec<Observation> {
                 CaretScript::Steady => 0,
                 CaretScript::Blinking => 1,
             };
-            (which, caret.script.progress)
+            (which, caret.script.cursor)
         }),
     ));
     fields

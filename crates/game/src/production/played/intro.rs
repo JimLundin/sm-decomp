@@ -1,9 +1,9 @@
-use data::assets::intro::{self as asset, Cue, Picture, Scene, Shows, Step};
+use data::assets::intro::{self as asset, Scene};
 use enum_map::enum_map;
 use screens_intro::{
     DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, FightReply, FlashbackRequest,
-    FrameAwaitingReply, IndexedColour, IntroContent, Language, Letter, PictureName, Report,
-    RoomTurnAwaited, Rules, Signal, TrackReply, Unsupported, begin_frame, plays,
+    FrameAwaitingReply, IndexedColour, IntroContent, Language, Report, RoomTurnAwaited, Rules,
+    TrackReply, Unsupported, begin_frame, plays,
 };
 use serde::{Deserialize, Serialize};
 use types::intro::RoomTurnCheckpoint;
@@ -279,21 +279,21 @@ pub fn content(scene: &Scene) -> IntroContent {
     let [x, y] = scene.caret_home;
     IntroContent {
         pages: enum_map! {
-            types::intro::PageScript::One => script(&scene.page_one),
-            types::intro::PageScript::Two => script(&scene.page_two),
-            types::intro::PageScript::Three => script(&scene.page_three),
-            types::intro::PageScript::Four => script(&scene.page_four),
-            types::intro::PageScript::Five => script(&scene.page_five),
-            types::intro::PageScript::Six => script(&scene.page_six),
+            types::intro::PageScript::One => scene.page_one.clone(),
+            types::intro::PageScript::Two => scene.page_two.clone(),
+            types::intro::PageScript::Three => scene.page_three.clone(),
+            types::intro::PageScript::Four => scene.page_four.clone(),
+            types::intro::PageScript::Five => scene.page_five.clone(),
+            types::intro::PageScript::Six => scene.page_six.clone(),
         },
         eyes: enum_map! {
-            types::intro::EyesScript::Blinking => script(&scene.eyes_blinking),
-            types::intro::EyesScript::Staring => script(&scene.eyes_staring),
+            types::intro::EyesScript::Blinking => scene.eyes_blinking.clone(),
+            types::intro::EyesScript::Staring => scene.eyes_staring.clone(),
         },
-        baby: enum_map! { BabyScript::Examination => script(&scene.baby), BabyScript::Delivery => script(&scene.delivery) },
+        baby: enum_map! { BabyScript::Examination => scene.baby.clone(), BabyScript::Delivery => scene.delivery.clone() },
         caret: enum_map! {
-            types::intro::CaretScript::Steady => script(&scene.caret_steady),
-            types::intro::CaretScript::Blinking => script(&scene.caret_blinking),
+            types::intro::CaretScript::Steady => scene.caret_steady.clone(),
+            types::intro::CaretScript::Blinking => scene.caret_blinking.clone(),
         },
         full: scene.full.clone(),
         sets: enum_map! {
@@ -313,40 +313,6 @@ pub fn content(scene: &Scene) -> IntroContent {
             y: core::num::Wrapping(y),
         },
     }
-}
-
-fn script(steps: &[Step]) -> screens_intro::Script {
-    steps
-        .iter()
-        .map(|&step| match step {
-            Step::Show { shows, hold } => screens_intro::Step::Show {
-                shows: match shows {
-                    Shows::Nothing => screens_intro::Shows::Nothing,
-                    Shows::Picture(picture) => screens_intro::Shows::Image(name(picture)),
-                    Shows::Letter { glyph, at } => screens_intro::Shows::Text(Letter { glyph, at }),
-                },
-                hold,
-            },
-            Step::Back(to) => screens_intro::Step::Back(to),
-            Step::Repeat { from, times } => screens_intro::Step::Repeat { from, times },
-            Step::Cue(cue) => screens_intro::Step::Hand(match cue {
-                Cue::PageFour => Signal::PageFour,
-                Cue::WaitForDelivery => Signal::WaitForDelivery,
-                Cue::WaitForExamination => Signal::WaitForExamination,
-                Cue::PageFive => Signal::PageFive,
-                Cue::WaitForPress => Signal::WaitForPress,
-                Cue::WaitForPressThenFight => Signal::WaitForPressThenFight,
-                Cue::WaitForDiscovery => Signal::WaitForDiscovery,
-                Cue::CaretBlinks => Signal::CaretBlinks,
-                Cue::Finish => Signal::Finish,
-            }),
-            Step::End => screens_intro::Step::End,
-        })
-        .collect()
-}
-
-fn name(picture: Picture) -> PictureName {
-    PictureName(format!("{picture:?}"))
 }
 
 #[cfg(test)]

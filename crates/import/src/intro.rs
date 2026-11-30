@@ -1,9 +1,8 @@
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
-use data::assets::intro::{
-    BACKED_CELLS, Cue, DissolveSets, GridSize, Palette, Picture, Scene, Shows, Step, StepAt,
-    TextPlace,
-};
+use data::assets::intro::{BACKED_CELLS, DissolveSets, GridSize, Palette, Scene};
+use types::intro::{IntroPictures, Letter, PictureName, Script, Shows, Signal, TextPlace};
+use types::program::{At, Frames, Program, Step, StepIndex, Times};
 
 const SPRITES: u8 = 0x8b;
 const TEXT: u8 = 0x8c;
@@ -55,11 +54,11 @@ const TEXT_GO_TO: u16 = 0x971e;
 const DRAW_NOTHING: u16 = 0x8849;
 const DRAW_LETTER: u16 = 0x884d;
 const DRAW_BLOCK: u16 = 0x88fd;
-const EYES_DRAWINGS: [(u16, Picture); 4] = [
-    (0xd781, Picture::EyesOpen),
-    (0xd791, Picture::EyesHalfOpen),
-    (0xd7a1, Picture::EyesClosed),
-    (0xd7b1, Picture::EyesStaring),
+const EYES_DRAWINGS: [(u16, &str); 4] = [
+    (0xd781, "EyesOpen"),
+    (0xd791, "EyesHalfOpen"),
+    (0xd7a1, "EyesClosed"),
+    (0xd7b1, "EyesStaring"),
 ];
 
 const SET_COUNT: u16 = 0x94d6;
@@ -68,14 +67,14 @@ const START_PAGE_FOUR: u16 = 0xb346;
 const START_PAGE_FIVE: u16 = 0xb34e;
 const SPRITE_GO_TO: u16 = 0x94bc;
 const NO_SPRITE: u16 = 0;
-const SPRITE_PICTURES: [(u16, Picture); 7] = [
-    (0x8cf3, Picture::DeliveryFirst),
-    (0x8d13, Picture::DeliverySecond),
-    (0x8d33, Picture::DeliveryThird),
-    (0x8d53, Picture::BabyFirst),
-    (0x8d5a, Picture::BabySecond),
-    (0x8d61, Picture::BabyThird),
-    (0x8d68, Picture::Caret),
+const SPRITE_PICTURES: [(u16, &str); 7] = [
+    (0x8cf3, "DeliveryFirst"),
+    (0x8d13, "DeliverySecond"),
+    (0x8d33, "DeliveryThird"),
+    (0x8d53, "BabyFirst"),
+    (0x8d5a, "BabySecond"),
+    (0x8d61, "BabyThird"),
+    (0x8d68, "Caret"),
 ];
 
 const FONT_FIRST: u16 = 0x2000;
@@ -86,19 +85,19 @@ const SPACE_TILE: u16 = 0x002f;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListPlaces {
     start: u16,
-    after: Vec<(u16, usize)>,
+    after: Vec<(u16, StepIndex)>,
 }
 
 impl ListPlaces {
     #[must_use]
-    pub fn step_at(&self, pointer: u16) -> Option<StepAt> {
+    pub fn step_at(&self, pointer: u16) -> Option<At> {
         if pointer == self.start {
-            return Some(StepAt::Start);
+            return Some(At::Before(StepIndex(0)));
         }
         self.after
             .iter()
             .find(|(after, _)| *after == pointer)
-            .map(|&(_, step)| StepAt::Step(step))
+            .map(|&(_, step)| At::On(step))
     }
 }
 
@@ -111,7 +110,7 @@ pub struct Places {
     pub caret: [ListPlaces; 2],
 }
 
-fn lists(rom: Lorom<'_>) -> Result<[(Vec<Step>, ListPlaces); 12], Refused> {
+fn lists(rom: Lorom<'_>) -> Result<[(Script, ListPlaces); 12], Refused> {
     let read = Reader::new(rom, "intro");
     let object = |name, bank, object, list| {
         let read = read.record(name);
@@ -281,24 +280,23 @@ enum List {
     Sprite,
 }
 
-fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Vec<Step>, ListPlaces), Refused> {
+fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Script, ListPlaces), Refused> {
     let mut steps = Vec::new();
     let mut addresses = Vec::new();
     let mut after = Vec::new();
-    let mut count: Option<(u16, u16)> = None;
+    let mut count: Option<(u16, Times)> = None;
     let mut here = start;
-    let index_of = |addresses: &[u16], target: u16| -> Result<usize, Refused> {
+    let index_of = |addresses: &[u16], target: u16| -> Result<StepIndex, Refused> {
         addresses
             .iter()
             .position(|&address| address == target)
+            .map(StepIndex)
             .ok_or_else(|| read.refused(Why::Layout))
     };
     while steps.len() < MAX_STEPS {
         let first = read.word(here)?;
         let (step, length) = if first & INSTRUCTION == 0 {
-            if first == 0 {
-                return Err(read.refused(Why::Range));
-            }
+            let hold = Frames::new(first).ok_or_else(|| read.refused(Why::Range))?;
             let length = match list {
                 List::Text => 6,
                 List::Sprite => 4,
@@ -307,8 +305,8 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Vec<Step>, List
                 List::Text => text_drawing(read, here)?,
                 List::Sprite => sprite_picture(read, here)?,
             };
-            let step = Step::Show { shows, hold: first };
-            after.push((read.advance(here, length)?.offset, steps.len()));
+            let step = Step::Show { shows, hold };
+            after.push((read.advance(here, length)?.offset, StepIndex(steps.len())));
             (Some(step), length)
         } else {
             match (list, first) {
@@ -317,23 +315,23 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Vec<Step>, List
                     PAGE_ONE_BEGINS | PAGE_TWO_BEGINS | PAGE_THREE_BEGINS | PAGE_FOUR_BEGINS
                     | JAPANESE_PAGE_FIVE | JAPANESE_PAGE_SIX,
                 ) => (None, 2),
-                (List::Text, PAGE_THREE_ENDS) => (Some(Step::Cue(Cue::WaitForDelivery)), 2),
-                (List::Text, PAGE_FOUR_ENDS) => (Some(Step::Cue(Cue::WaitForExamination)), 2),
-                (List::Text, PAGE_TWO_ENDS) => (Some(Step::Cue(Cue::WaitForDiscovery)), 2),
-                (List::Text, PAGE_ONE_ENDS) => (Some(Step::Cue(Cue::WaitForPressThenFight)), 2),
-                (List::Text, CARET_TO_BLINK) => (Some(Step::Cue(Cue::CaretBlinks)), 2),
-                (List::Text, WAIT_FOR_PRESS) => (Some(Step::Cue(Cue::WaitForPress)), 2),
-                (List::Text, FINISH) => (Some(Step::Cue(Cue::Finish)), 2),
+                (List::Text, PAGE_THREE_ENDS) => (Some(Step::Signal(Signal::WaitForDelivery)), 2),
+                (List::Text, PAGE_FOUR_ENDS) => (Some(Step::Signal(Signal::WaitForExamination)), 2),
+                (List::Text, PAGE_TWO_ENDS) => (Some(Step::Signal(Signal::WaitForDiscovery)), 2),
+                (List::Text, PAGE_ONE_ENDS) => {
+                    (Some(Step::Signal(Signal::WaitForPressThenFight)), 2)
+                }
+                (List::Text, CARET_TO_BLINK) => (Some(Step::Signal(Signal::CaretBlinks)), 2),
+                (List::Text, WAIT_FOR_PRESS) => (Some(Step::Signal(Signal::WaitForPress)), 2),
+                (List::Text, FINISH) => (Some(Step::Signal(Signal::Finish)), 2),
                 (List::Text, DELETE) => (Some(Step::End), 2),
                 (List::Text, TEXT_GO_TO) | (List::Sprite, SPRITE_GO_TO) => {
                     let to = index_of(&addresses, read.word(read.advance(here, 2)?)?)?;
-                    (Some(Step::Back(to)), 4)
+                    (Some(Step::Goto(to)), 4)
                 }
                 (List::Sprite, SET_COUNT) => {
-                    let times = read.word(read.advance(here, 2)?)?;
-                    if times == 0 {
-                        return Err(read.refused(Why::Range));
-                    }
+                    let times = Times::new(read.word(read.advance(here, 2)?)?)
+                        .ok_or_else(|| read.refused(Why::Range))?;
                     if count.is_some() {
                         return Err(read.refused(Why::Layout));
                     }
@@ -349,13 +347,13 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Vec<Step>, List
                     let from = index_of(&addresses, target)?;
                     (Some(Step::Repeat { from, times }), 4)
                 }
-                (List::Sprite, START_PAGE_FOUR) => (Some(Step::Cue(Cue::PageFour)), 2),
-                (List::Sprite, START_PAGE_FIVE) => (Some(Step::Cue(Cue::PageFive)), 2),
+                (List::Sprite, START_PAGE_FOUR) => (Some(Step::Signal(Signal::PageFour)), 2),
+                (List::Sprite, START_PAGE_FIVE) => (Some(Step::Signal(Signal::PageFive)), 2),
                 _ => return Err(read.refused(Why::Unknown)),
             }
         };
-        let ends = matches!(step, Some(Step::End | Step::Back(_)));
-        if let Some(Step::Back(to)) = step
+        let ends = matches!(step, Some(Step::End | Step::Goto(_)));
+        if let Some(Step::Goto(to)) = step
             && !loop_holds(&steps, to)
         {
             return Err(read.refused(Why::Layout));
@@ -372,7 +370,7 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Vec<Step>, List
                 start: start.offset,
                 after,
             };
-            return Ok((steps, places));
+            return Ok((Program(steps), places));
         }
         here = read.advance(here, length)?;
     }
@@ -381,19 +379,24 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Vec<Step>, List
 
 // The final jump is the only unbounded edge. A repeat in its loop can show a row
 // before the jump's target when it has more than one pass.
-fn loop_holds(steps: &[Step], to: usize) -> bool {
+fn loop_holds(steps: &[Step<IntroPictures>], to: StepIndex) -> bool {
     steps
         .iter()
         .enumerate()
-        .skip(to)
-        .any(|(at, step)| match *step {
+        .skip(to.0)
+        .any(|(at, step)| match step {
             Step::Show { .. } => true,
-            Step::Repeat { from, times } if times > 1 => {
-                steps.get(from..at).is_some_and(|stretch| {
+            Step::Repeat { from, times } if times.get() > 1 => {
+                steps.get(from.0..at).is_some_and(|stretch| {
                     stretch.iter().any(|step| matches!(step, Step::Show { .. }))
                 })
             }
-            Step::Repeat { .. } | Step::Back(_) | Step::Cue(_) | Step::End => false,
+            Step::Repeat { .. }
+            | Step::Goto(_)
+            | Step::Signal(_)
+            | Step::Spawn(_)
+            | Step::Family(_)
+            | Step::End => false,
         })
 }
 
@@ -402,18 +405,18 @@ fn text_drawing(read: Reader<'_>, step: Place) -> Result<Shows, Refused> {
     let drawing = Place::new(TEXT, read.word(read.advance(step, 4)?)?);
     match read.word(drawing)? {
         DRAW_NOTHING => Ok(Shows::Nothing),
-        DRAW_LETTER => Ok(Shows::Letter {
+        DRAW_LETTER => Ok(Shows::Text(Letter {
             glyph: glyph(read.word(read.advance(drawing, 4)?)?)
                 .ok_or_else(|| read.refused(Why::Unknown))?,
             at: TextPlace {
                 column: column.into(),
                 row: row.into(),
             },
-        }),
+        })),
         DRAW_BLOCK => EYES_DRAWINGS
             .iter()
             .find(|(of, _)| *of == drawing.offset)
-            .map(|&(_, picture)| Shows::Picture(picture))
+            .map(|&(_, picture)| Shows::Image(PictureName(picture.into())))
             .ok_or_else(|| read.refused(Why::Unknown)),
         _ => Err(read.refused(Why::Unknown)),
     }
@@ -427,7 +430,7 @@ fn sprite_picture(read: Reader<'_>, step: Place) -> Result<Shows, Refused> {
     SPRITE_PICTURES
         .iter()
         .find(|(of, _)| *of == picture)
-        .map(|&(_, picture)| Shows::Picture(picture))
+        .map(|&(_, picture)| Shows::Image(PictureName(picture.into())))
         .ok_or_else(|| read.refused(Why::Unknown))
 }
 
