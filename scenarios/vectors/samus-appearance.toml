@@ -1628,6 +1628,8 @@ after = { step=2, left=5, stage=0, laps=0 }
 # the cannon may follow (expected_may_follow).
 # The R histories use RAM observations only; no game content or source encoding.
 
+# An early_controls step applies only the item-control outcome and keeps other appearance State.
+
 [[cannon_readiness]]
 id = "C-cannon-change"
 source = "constructed"
@@ -1715,6 +1717,18 @@ steps = [
   { kind = "draw", expected_delay = 2, expected_may_follow = false },
   { kind = "skip", expected_delay = 2, expected_may_follow = false },
   { kind = "draw", expected_delay = 2, expected_may_follow = false },
+]
+
+[[cannon_readiness]]
+id = "C-cannon-item-controls-without-animation"
+source = "constructed"
+entries = ["CannonItemDelay"]
+initial_delay = 2
+steps = [
+  { kind = "early_controls", item_before = "Missiles", item_after = "Missiles", eligible = true, expected_delay = 1, expected_may_follow = false },
+  { kind = "early_controls", item_before = "Missiles", item_after = "Missiles", eligible = false, expected_delay = 1, expected_may_follow = false },
+  { kind = "skip", expected_delay = 1, expected_may_follow = false },
+  { kind = "early_controls", item_before = "Missiles", item_after = "Missiles", eligible = true, expected_delay = 0, expected_may_follow = true },
 ]
 
 [[cannon_readiness]]

@@ -801,19 +801,20 @@ in its range, read it, and save and restore it with the rest of the look; a call
 whole look also carries cannon readiness. It is not reconstructed from the selected item,
 whether her gun is open, a frame number, or an event retained by the HUD.
 
-**Inputs and neighbours.** A frame whose item controls run supplies whether controls are
-eligible (the HUD's `can switch`) and the selected item identities immediately before and
-after those controls. An identity is none, missiles, super missiles, power bombs, the x-ray
-scope or the grapple beam. The HUD's one-shot mode is independent: `Item(item)` and
-`OneShot(item)` have the same identity. The event `Switched` also is independent: item cancel
-on none and cycling back to the same available identity still report an event.
+**Inputs and neighbours.** Appearance reads the shared `ItemControlOutcome` from the
+[HUD](interface-hud.md#switching). When the controls run, the outcome includes eligibility
+(the HUD's `can switch`) and the shared `Selectable` identities immediately before and after
+the controls. A skipped opportunity carries no answer. An identity is none, missiles, super
+missiles, power bombs, the x-ray scope or the grapple beam. The HUD's one-shot mode is
+independent. `Item(item)` and `OneShot(item)` have the same identity. Cancel on none and
+cycling back to the same available identity still report a `Switched` event.
 
 These identities belong to the item controls' own answer and the selection they start from.
 They are not the displayed highlight, an animation figure, or a selection read after a later
 weapon drop. Controls that cannot switch do not advance this clock. Its unit is a frame whose
 eligible item controls run, not a video interrupt, a lag frame, an animation update or a
-drawing. Frozen time alone does not stop eligible controls. A frame whose controls are skipped,
-including facing the screen or being controlled by another domain, leaves it alone.
+drawing. Frozen time alone does not stop eligible controls. A skipped or ineligible opportunity
+leaves the delay alone.
 
 ### CannonItemDelay
 - kind: mechanic.
@@ -823,6 +824,9 @@ including facing the screen or being controlled by another domain, leaves it alo
 - Eligible controls run with different selected item identities before and after them → the delay becomes 1, including a change to none and another change during a delay [C-cannon-change, C-cannon-deselect, C-cannon-rechange, C-cannon-drop-after-change, R-cannon-select, R-cannon-deselect].
 - Eligible controls run with the same selected item identity → the delay becomes `max(0, delay - 1)`, irrespective of a same-item switch event or a change in one-shot mode [C-cannon-change, C-cannon-same-event, C-cannon-mode-only, C-cannon-ready, R-cannon-follow, R-cannon-same-item].
 - Controls are ineligible or are skipped, or the selection changes outside item controls → the delay stays as it is [C-cannon-disabled, C-cannon-skipped, C-cannon-frozen, C-cannon-external-drop, C-cannon-drop-after-change, R-cannon-lag].
+- The item controls run while the later appearance turn is absent → apply the same cannon
+  delay rule to the HUD's outcome. Keep the clip, palette and the rest of her appearance
+  State [C-cannon-item-controls-without-animation].
 - checked: oracle (the R cases); constructed (the C cases).
 
 ### CannonReadinessReset
