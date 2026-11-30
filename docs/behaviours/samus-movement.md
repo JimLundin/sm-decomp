@@ -9,6 +9,8 @@ ceilings stop her. Written behaviour first, from the oracle's records over time.
 
 ## Header
 
+Mechanisms: types::button
+
 **Scope (Jim, 2026-11-07).** One domain, because the player sees one thing: Samus moving through
 the world. It covers her speeds and position, how her pose follows from input and the world where
 that changes her speeds, and her collision with blocks, slopes and solid enemies.
@@ -2091,8 +2093,9 @@ acts on her motion as below. These rules are Samus's; other actors get their own
 ### SlopesSlowTheWalk
 - kind: mechanic.
 - summary: a sloped floor shortens the move she makes along it.
-- params: the walk factor, world data: one of 1.00, 0.F0, 0.D8, 0.C0, 0.B0, 0.80 and 0.50 for
-  each sloped floor; the vectors give it as `world.slope_floor.factor`.
+- params: the walk factor from the world, a `SlopeFactor` in 1/256ths for each sloped floor.
+  [SlopeCells](world-blocks.md#slopecells) gives movement the resolved factor. Movement vectors
+  give it as `world.slope_floor.factor`.
 - switch: none.
 - A horizontal move made while her vertical speed is exactly 0 (standing, running, turning,
   rolling, the first frame of a fall from rest, or after a rise ends at the frame's start), whose

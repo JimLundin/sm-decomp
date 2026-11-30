@@ -48,12 +48,9 @@ word. Loading checks the same bounds as construction. Positive word counts use
 | `light::FadeCount` | frames, 0 to 32,768 | word | [LightFades][light] |
 | `plane::PlaneZoom` | zoom in 256ths, 0 to 32,767 | word | [PlaneZoomStaysInRange][plane-zoom] |
 | `options::BlockSize` | pixels per side minus 1, 0 to 15 | byte | [Dissolve][dissolve] |
-| `room_cell::DoorPlace` | door index, 0 to 127 | byte | [DoorCells][door-cells] |
-| `room_cell::ShapeNumber` | slope shape index, 0 to 31 | byte | [SlopeCells][slope-cells] |
-
-The room-cell indices use the same checked byte declaration. Each has its own type, constant
-constructor and getter, and numeric conversions. `TryFrom<u8>` returns the shared `OutOfRange`
-error for a byte above the index's maximum.
+The original room-mark ranges are import constraints. Live door cells name a room-local
+placement, and live terrain cells supply resolved geometry. See
+[DoorCells][door-cells] and [SlopeCells][slope-cells].
 
 `light::Levels` is a checked fade row input. The saved light has a `Level` and the saved fade
 count has a `FadeCount`. The `CountLeftAtBlack` row still leaves 255 when it reads a count of 0.
