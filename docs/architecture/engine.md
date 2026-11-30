@@ -41,6 +41,7 @@ entry here becomes landed.
 | Sprite pieces, `types::sprite` | pieces, figures and their boxes, the plane's clip and the counted draw | `types::sprite` | #1161, #1176 | planned | its own sprite piece, offset, clip test or sprite count |
 | The cut and what follows it, `types::cut` | a cut, what comes after it, and the count of finished frames | `types::cut` | #1161 | planned | a "frame finished" flag or a finished-frame counter |
 | A bounded wait, `types::wait` | one countdown in frames, with its bounds in the type | `types::wait` | #1161 | planned | a countdown, timer or wait type of its own |
+| Checked ranges, `Bounded<Storage, MIN, MAX>` | the checked number behind a domain quantity | `types::bounded` | #1216 | planned | a scalar with its own range check |
 | The HUD's inputs, `types::hud` | what the HUD reads each frame: energy, reserve, ammunition, status | `types::hud` | #1161 | planned | a copy of the HUD's inputs |
 | Actor slots, `Slots<P>` | the slot store of one actor family and its spawn and despawn rule | `types::slots` | #1177 | planned | a slot store, pool or spawn list |
 | The actor turn, `ActorTurn` | one actor's turn and its result: touches, shakes, sounds | `types::actor` | #1177 | planned | a turn method, result struct or fold per actor kind |
@@ -94,6 +95,21 @@ entry here becomes landed.
 - **`types::hud`** holds what the HUD reads each frame, built on `Supplies`, in place of game's
   three mirrors and four rebuilds of it.
 - About -1,300 lines in all.
+
+### Checked ranges (#1216)
+
+`types::bounded::Bounded<Storage, MIN, MAX>` checks an inclusive range with a constant
+constructor and getter. A range must be ordered and fit its storage. Named constants and
+decoding use the same bounds. Domain types keep their units, operations and existing byte,
+word or positive-word storage. The shared checked predecessor returns no value at the
+minimum. Each domain decides what happens at its limit.
+
+The first use covers program hold frames and repeat counts, Ridley's door wait, brightness
+levels, levels per fade step, the fade count, the options dissolve block size and Samus's
+protection frames. It takes the range check from the wait design in #1161. The other #1161
+modules and the title fade have separate rounds.
+[#1216](https://github.com/JimLundin/sm-decomp/issues/1216) tracks other copies, including
+`room_cell::DoorPlace` and `ShapeNumber`.
 
 ### Actor slots and the actor turn: `Slots<P>` and `ActorTurn` (#1177)
 

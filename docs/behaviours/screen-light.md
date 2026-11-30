@@ -44,6 +44,9 @@ the types allow, read it back, carry it forward and restore it, and the rule tak
 value. A screen whose fades step on every frame holds no count; it runs the rule with a count of
 0 and leaves the count that comes back. Whether the fade is done is output only.
 
+The level, levels per step and fade count use the
+[shared checked ranges](../cleanroom/MECHANISMS.md#checked-ranges).
+
 ## The fade table
 
 A fade is a row, `FadeRow`, of five values:
