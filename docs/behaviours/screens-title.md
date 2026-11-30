@@ -39,19 +39,20 @@ and the files on it. The opening's scenes when nothing is pressed, the demos, an
 each a later piece.
 
 **Notation.** A frame end is the moment a video frame ends. A frame of work is one pass of the
-game's work; it either finishes by a frame end or runs on through it. A brightness level runs
-from 0 (dark) to 15 (full). The screen is either blank (nothing shows, whatever its level) or
-lit at its level, as in the power-on spec; a blank screen counts as level 0 when it brightens.
-A skip button is A, B or Start.
+game's work; it either finishes by a frame end or runs on through it. Levels, the screen and a
+fade's count are the [screen-light spec](screen-light.md)'s: a level runs from 0 (dark) to 15
+(full), the screen is blank (nothing shows, but it keeps its level) or lit at its level, and a
+fade's count is in frames. The title's three fades are rows of that spec's fade table, run by
+its `LightFades`. A skip button is A, B or Start.
 
 ## Memory
 
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
 | stage | `TitleStage`: `Begun` (the game settled, the title's first frame not yet finished), `Loading`, `SkipDimming`, `Preparing`, `Brightening`, `TitleScreen`, `Leaving`, and the ways out `OpeningPlays`, `DemoBegins`, `FileSelectBegins` | every entry |
-| screen | `Screen`: `Blank(Level)` or `Lit(Level)`; `Level` 0 to 15 (the power-on spec's type). While `SkipDimming` and `Leaving`, `Lit(1)` to `Lit(15)`; while `Brightening`, `Blank(0)` or `Lit(1)` to `Lit(14)` | `TitleLoads`, `SkipDims`, `TitleBrightens`, `TitleLeaves`, output |
+| screen | `ScreenLight`, the [screen-light spec](screen-light.md)'s: `Blank(Level)` or `Lit(Level)`; `Level` 0 to 15. While `SkipDimming` and `Leaving`, `Lit(1)` to `Lit(15)`; while `Brightening`, `Blank(0)` or `Lit(1)` to `Lit(14)` | `TitleLoads`, `SkipDims`, `TitleBrightens`, `TitleLeaves`, output |
 | countdown | `DemoCountdown`, finished frames: 1 to the demo wait while `TitleScreen`; 0 to the demo wait less one while `Leaving` | `TitleWaits`, output |
-| frames to the next dim | `DimDelay`, finished frames, 1 to the leaving pace, only while `Leaving` | `TitleLeaves` |
+| frames to the next dim | `FadeCount`, the screen-light spec's fade count: finished frames, 0 to 32,768, only while `Leaving` | `TitleLeaves` |
 | tunes asked for | `TuneRequest` list, oldest first, for the frame end: `TitleMusic` (the title's set of tunes), `OpeningTheme`, `TitleTheme` | output |
 
 The first four quantities are the owner's complete State: a caller can set any combination the
@@ -105,11 +106,14 @@ power-on owner's screen (`Blank(15)`).
   for the title tune.
 - params: fast step `k`, levels per finished frame, 1 to 15 (`fast_step`, reference 2)
 - switch: parameter
-- The power-on spec's `LogoDims` with the fast step for its step, ending in `Preparing` where
-  the logo's ends in `SoundLoading`:
+- Each finished frame of `SkipDimming`, and the load's frame after a skip, is a frame of
+  screen-light's `LightFades` with the row `skip_dims`: darkening, `k` levels a step, a step
+  every frame, a blank screen read at its level, settling at the end. The fade starts from the
+  opening's `Lit(15)` and ends in `Preparing`:
 - `SkipDimming` at level `l` (or the opening at 15), a finished frame, `l - k` above 0 →
   `Lit(l - k)`, `SkipDimming` [R-two-frames, R-skip-dims, A-fast-step-3-dims].
-- The same, `l - k` at most 0 → `Blank(0)`, `Preparing`, asks for `TitleTheme` [R-skip-dark,
+- The same, `l - k` at most 0 → the fade done at `Blank(0)`, and the stage `Preparing`, asks
+  for `TitleTheme` [R-skip-dark,
   C-skip-dark-exact, A-fast-step-15-dark-at-once].
 - `SkipDimming`, a frame end with no frame finished → no change [C-unfinished-skip].
 - checked: oracle (R-two-frames, R-skip-dims, R-skip-dark); original only for other steps.
@@ -130,11 +134,13 @@ power-on owner's screen (`Blank(15)`).
 - summary: the title screen brightens by the fast step on each finished frame, up to full.
 - params: the fast step `k` of `SkipDims`
 - switch: parameter
-- The power-on spec's `LogoBrightens` with the fast step for its step, ending in `TitleScreen`
-  where the logo's ends in `Held`; presses do nothing:
+- Each finished frame of `Brightening` is a frame of screen-light's `LightFades` with the row
+  `title_brightens`: brightening, `k` levels a step, a step every frame, a blank screen read as
+  black, settling at the end. It ends in `TitleScreen`; presses do nothing:
 - `Brightening` at level `l` (0 when blank), a finished frame, `l + k` below 15 → `Lit(l + k)`
   [R-first-light, R-brightening, A-fast-step-3-brightens].
-- The same, `l + k` at least 15 → `Lit(15)`, `TitleScreen`, the countdown at the demo wait
+- The same, `l + k` at least 15 → the fade done at `Lit(15)`, and the stage `TitleScreen`,
+  the countdown at the demo wait
   [R-full, C-full-capped, A-demo-wait-5].
 - `Brightening`, a frame end with no frame finished → no change [R-tune-loading].
 - checked: oracle (R-first-light, R-brightening, R-full, R-tune-loading); original only for
@@ -149,8 +155,9 @@ power-on owner's screen (`Blank(15)`).
 - switch: parameter
 - `TitleScreen` with countdown `n`, a finished frame → countdown `n - 1`; then, at 0 →
   `DemoBegins`, whatever was pressed [C-demo, C-demo-over-press, A-demo-wait-1];
-  otherwise, a skip button just pressed as the frame began → `Leaving` with the leaving pace
-  of frames to the next dim [R-press, A-leave-pace-3-press]; otherwise no other change
+  otherwise, a skip button just pressed as the frame began → `Leaving`, the fade
+  `title_leaves` begun: the leaving pace of frames to the next dim [R-press,
+  A-leave-pace-3-press]; otherwise no other change
   [C-title-waits, C-title-other-button].
 - `TitleScreen`, a frame end with no frame finished → no change [C-unfinished-title].
 - checked: oracle (R-press); original only for the countdown's end and other presses.
@@ -162,14 +169,22 @@ power-on owner's screen (`Blank(15)`).
   dark file select begins.
 - params: leaving pace `p`, finished frames per level, 1 to 128 (`leave_pace`, reference 2)
 - switch: parameter
-- `Leaving` with `d` frames to the next dim, a finished frame, `d - 1` above 0 → `d - 1` to the
+- Each finished frame of `Leaving` is a frame of screen-light's `LightFades` with the row
+  `title_leaves`: darkening, one level a step, the count restarting at `p` and a step falling
+  due at a count of 1 or 0, a blank screen read at its level, settling at the end:
+- `Leaving` with `d` frames to the next dim, a finished frame, `d` above 1 → `d - 1` to the
   next dim, the screen unchanged [R-leave-waits, C-leave-ignores-press].
-- The same, `d - 1` at 0, at level `l` with `l - 1` above 0 → `Lit(l - 1)`, `p` frames to the
+- The same, `d` at 1 or 0, at level `l` with `l - 1` above 0 → `Lit(l - 1)`, `p` frames to the
   next dim [R-leave-dims, A-leave-pace-1, A-leave-pace-3-dims].
-- The same, `d - 1` at 0, `l - 1` at 0 → `Blank(0)`, `FileSelectBegins` [R-leave-dark].
+- The same, `d` at 1 or 0, `l - 1` at 0 → the fade done at `Blank(0)`, and the stage
+  `FileSelectBegins` [R-leave-dark].
+- The count is the shared fade count, so `Leaving` may hold 0 frames to the next dim, or more
+  than 128: those take the shared rule as the arms above say. At 0 the frame steps as at 1; above
+  128 the count goes down one a finished frame until it reaches 1.
 - `Leaving`, a frame end with no frame finished → no change [C-unfinished-leaving].
 - The countdown stays as it was while `Leaving` [R-leave-waits].
-- checked: oracle (R-leave-waits, R-leave-dims, R-leave-dark); original only for other paces.
+- checked: oracle (R-leave-waits, R-leave-dims, R-leave-dark); original only for other paces,
+  and for a count of 0 or above 128.
 
 ## Order that matters
 

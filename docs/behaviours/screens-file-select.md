@@ -57,7 +57,7 @@ that matters).
 | --- | --- | --- |
 | stage | `FileSelectStage`: `Loading`, `Brightening`, `Choosing`, `Confirming`, `Leaving`, and the ways out `OptionsBegin`, `TitleReturns`, `CopyBegins`, `ClearBegins` | every entry |
 | load step | `LoadStep`, finished frames of the load so far, 0 to 4, only while `Loading` | `MenuLoads` |
-| screen | `Screen` (the power-on spec's type); `Lit(0)` to `Lit(14)` while `Brightening`, `Lit(1)` to `Lit(15)` while `Confirming` and `Leaving`, `Lit(15)` while `Choosing` | `MenuLoads`, `MenuBrightens`, `MenuDims`, output |
+| screen | `ScreenLight` (the [screen-light spec](screen-light.md)'s type); `Lit(0)` to `Lit(14)` while `Brightening`, `Lit(1)` to `Lit(15)` while `Confirming` and `Leaving`, `Lit(15)` while `Choosing` | `MenuLoads`, `MenuBrightens`, `MenuDims`, output |
 | cursor | `MenuItem`: `SlotA`, `SlotB`, `SlotC`, `Copy`, `Clear`, `Exit`; from the load's fourth finished frame | `CursorMoves`, `ItemPressed`, output |
 | copy and clear offered | `bool`: some slot holds a file; from the load's fourth finished frame | `CursorMoves` |
 | fade wait | `FadeWait`, finished frames before the next level, 0 to the menu pace less one; from the load's fourth finished frame | `MenuBrightens`, `MenuDims` |
