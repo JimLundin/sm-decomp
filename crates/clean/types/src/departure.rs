@@ -3,6 +3,16 @@ use serde::{Deserialize, Serialize};
 use crate::DoorwayId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FinishedPasses(pub u16);
+
+impl FinishedPasses {
+    #[must_use]
+    pub const fn counted_up(self) -> Self {
+        Self(self.0.wrapping_add(1))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FlightDestination {
     LandingSite,
     BackToCeres,
