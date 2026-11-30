@@ -293,40 +293,40 @@ case = "played chain-any-0003-DFD7 0 41"
 name = "played-room-tileset-colours-shifted"
 responsibility = "played"
 file = "crates/game/src/production/room_loading.rs"
-before = "for (goal, colour) in goal.iter_mut().zip(colours) {"
-after = "for (goal, colour) in goal.iter_mut().zip(colours.skip(1)) {"
+before = "for (slot, colour) in goal.iter_mut().zip(colours) {"
+after = "for (slot, colour) in goal.iter_mut().zip(colours.skip(1)) {"
 case = "played chain-any-0003-DFD7 0 257"
 
 [[fault]]
 name = "played-contents-beam-not-shown"
 responsibility = "played"
 file = "crates/game/src/production/room_loading.rs"
-before = "set(&mut screen, SpriteRow::BEAM, 0, &beam.0)?;"
-after = "set(&mut goal, SpriteRow::BEAM, 0, &beam.0)?;"
+before = "set(&mut screen, SpriteRow::BEAM, 0, &beam.0);"
+after = "set(&mut goal, SpriteRow::BEAM, 0, &beam.0);"
 case = "played chain-any-0003-DFD7 0 300"
 
 [[fault]]
 name = "played-contents-flash-is-common"
 responsibility = "played"
 file = "crates/game/src/production/room_loading.rs"
-before = "set(&mut goal, SpriteRow::FLASH, 0, &rooms.actors.flash.0)?;"
-after = "set(&mut goal, SpriteRow::FLASH, 0, &rooms.actors.common.0)?;"
+before = "set(&mut goal, SpriteRow::FLASH, 0, &rooms.actors.flash.0);"
+after = "set(&mut goal, SpriteRow::FLASH, 0, &rooms.actors.common.0);"
 case = "played chain-any-0003-DFD7 0 300"
 
 [[fault]]
 name = "played-contents-common-is-flash"
 responsibility = "played"
 file = "crates/game/src/production/room_loading.rs"
-before = "set(&mut goal, SpriteRow::COMMON, 0, &rooms.actors.common.0)?;"
-after = "set(&mut goal, SpriteRow::COMMON, 0, &rooms.actors.flash.0)?;"
+before = "set(&mut goal, SpriteRow::COMMON, 0, &rooms.actors.common.0);"
+after = "set(&mut goal, SpriteRow::COMMON, 0, &rooms.actors.flash.0);"
 case = "played chain-any-0003-DFD7 0 300"
 
 [[fault]]
 name = "played-contents-species-wrong-row"
 responsibility = "played"
 file = "crates/game/src/production/room_loading.rs"
-before = "set(&mut goal, loaded.row, 0, &own.0)?;"
-after = "set(&mut goal, SpriteRow::COMMON, 0, &own.0)?;"
+before = "set(&mut goal, loaded.row, 0, &own.0);"
+after = "set(&mut goal, SpriteRow::COMMON, 0, &own.0);"
 case = "played chain-any-0003-DFD7 0 300"
 
 [[fault]]
@@ -555,8 +555,8 @@ case = "played chain-any-0005-E06B 0 320"
 name = "played-ridley-room-colours-shifted"
 responsibility = "played"
 file = "crates/game/src/production/room_loading.rs"
-before = "GoalColours::RoomContent => set(goal, row, 0, own)?,"
-after = "GoalColours::RoomContent => set(goal, row, 1, own)?,"
+before = "GoalColours::RoomContent => set(goal, row, 0, own),"
+after = "GoalColours::RoomContent => set(goal, row, 1, own),"
 case = "played chain-any-0005-E06B 0 320"
 
 [[fault]]
