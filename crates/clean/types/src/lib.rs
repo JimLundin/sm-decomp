@@ -17,7 +17,6 @@ pub mod ceres_progress;
 pub mod ceres_shaft;
 pub mod ceres_warning;
 pub mod colour_effects;
-pub mod departure;
 pub mod discovery;
 pub mod explosion;
 pub mod file_select;

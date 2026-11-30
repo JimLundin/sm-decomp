@@ -1,6 +1,5 @@
 use serde::{Deserialize, Serialize};
-
-use crate::DoorwayId;
+use types::DoorwayId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FlightDestination {
