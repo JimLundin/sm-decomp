@@ -135,28 +135,21 @@ pub struct SlopeMark {
     pub flag: bool,
 }
 
-/// Spec: `SlopeCells`. The last shape a slope cell's mark can name, 31: shapes run from 0 to 31.
-const LAST_SHAPE: u16 = 31;
+/// Spec: `SlopeCells`. How many shapes the room has, 32, as a constant of the given width: the
+/// count is an array length and the last shape a range's bound, so both read this one number.
+macro_rules! shape_count {
+    ($width:ty) => {{
+        const COUNT: $width = 32;
+        COUNT
+    }};
+}
 
-/// Spec: `SlopeCells`. How many shapes the room has, 32: one for each number from 0 to
-/// `LAST_SHAPE`.
-pub const SHAPE_COUNT: usize = 32;
+/// Spec: `SlopeCells`. How many shapes the room has, 32: one for each shape number.
+pub const SHAPE_COUNT: usize = shape_count!(usize);
 
-// The count is an array length and the last shape a range's bound, two widths no expression
-// shares without a cast: the room fails to build unless the count tallies one for each number
-// from 0 to `LAST_SHAPE`.
-const _: () = {
-    let mut tally: usize = 0;
-    let mut shape: u16 = 0;
-    while shape <= LAST_SHAPE {
-        tally += 1;
-        shape += 1;
-    }
-    assert!(
-        tally == SHAPE_COUNT,
-        "the room's shape count is one for each number from 0 to its last shape"
-    );
-};
+/// Spec: `SlopeCells`. The last shape a slope cell's mark can name, 31: shapes run from 0 to one
+/// below the room's count.
+const LAST_SHAPE: u16 = shape_count!(u16) - 1;
 
 bounded_quantity! {
     /// Spec: `SlopeCells`. A slope shape's number: a zero-based index from 0 to 31, held as a
