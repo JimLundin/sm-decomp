@@ -2487,11 +2487,13 @@ push, so no Ceres hit reaches a push under way. In the flashback a ring can sche
 after Samus has finished her turn. How she looks is
 [samus-appearance](samus-appearance.md)'s.
 
-**What she reads.** The frame's hit, from the hitter: none, or a hit with its **side** (`Side`:
+**What she reads.** The ordinary frame hit comes from the hitter. It is either absent or has a
+**side** (`Side`:
 `Left` or `Right`, the way it pushes her) and its **push time** (`PushFrames`, frames, 1 to 45).
 In Ceres, Ridley's tail or a steam puff decides the side and push time from her position, body
 and protection as the frame starts. Her body size comes from this domain's content (§1.3).
-Samus-health takes the same event as `Impact`. She reacts after her moves in the same frame.
+Samus-health takes the ordinary frame hit as `Impact`. Samus reacts to it after her moves
+in the same frame.
 Up to 45 frames, an `Up` push's rise stays above 0 to its end (`PushMoves`); more, or a ceiling stopping
 an `Up` push, is out of scope (§10).
 
@@ -2512,7 +2514,7 @@ frame's hit as the frame starts, before the first; samus-health takes its damage
    frame ends, the y a placement put her at, "push started", and the State. With no hit and no
    push, it takes the chosen pose as every frame does.
 
-So on the hit's frame her moves are her own, and she ends it in the push's pose, rising
+On the ordinary hit's frame her moves are her own, and she ends it in the push's pose, rising
 (PK1: crouched at 00D8.2000, 00C0.FFFF, her moves leave her there, and she ends the frame
 `Recoiling` 5 px higher, rising at 5.0000).
 
