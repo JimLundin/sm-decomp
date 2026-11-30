@@ -22,7 +22,8 @@ pub struct Hit {
 }
 
 /// A use of the vector reader: the domain a `vector_file::read("..")` call names, or `None` for
-/// any other use of the crate, which could name another domain's file.
+/// any other use of the crate but a call of the spec reader, since that use could name another
+/// domain's file.
 pub type VectorRead = Option<String>;
 
 pub struct Source {
@@ -120,7 +121,8 @@ fn includes(toks: Toks<'_>) -> Vec<Include> {
     out
 }
 
-/// Every `vector_file` word but a call of a local function by that name.
+/// Every `vector_file` word but a call of a local function by that name or of the spec reader,
+/// `vector_file::spec::{entries, check, cited}`, which reads only the text it is given.
 fn vector_reads(toks: Toks<'_>) -> Vec<VectorRead> {
     let mut out = Vec::new();
     for i in 0..toks.len() {
@@ -129,7 +131,12 @@ fn vector_reads(toks: Toks<'_>) -> Vec<VectorRead> {
         }
         let at = |k: usize| i.saturating_add(k);
         let local_fn = toks.text(at(1)) == "(" && !toks.punct(i.saturating_sub(1), "::");
-        if local_fn {
+        let spec_reader = toks.punct(at(1), "::")
+            && toks.text(at(2)) == "spec"
+            && toks.punct(at(3), "::")
+            && matches!(toks.text(at(4)), "entries" | "check" | "cited")
+            && toks.text(at(5)) == "(";
+        if local_fn || spec_reader {
             continue;
         }
         let call = toks.punct(at(1), "::")
