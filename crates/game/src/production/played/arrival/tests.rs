@@ -76,7 +76,7 @@ fn the_preparation_draws_the_random_number_once_and_its_own_waits_count_as_finis
 fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing() {
     let mut state = preparing();
     let mut content = content();
-    state.progress.inventory.held.0[run_progress::Supply::Energy] = Wrapping(81);
+    state.health.energy.whole = types::WholeEnergy::new(81).unwrap();
     let rules = rules();
     let mut passing = Passing {
         actor_fetch: crate::production::played::passage::ActorFetch::Place,

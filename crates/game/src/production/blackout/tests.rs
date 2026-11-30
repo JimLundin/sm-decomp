@@ -102,6 +102,8 @@ fn pending() -> (State, Content) {
 #[test]
 fn a_restored_save_publishes_the_room_before_dispatching_once() {
     let (mut state, content) = pending();
+    state.owners.run.profile.energy.count = 42;
+    state.owners.health.energy.whole = types::WholeEnergy::new(24).unwrap();
     let new = Cut {
         work: Work::Fresh { reached: false },
         publish: false,
@@ -128,6 +130,13 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
         let bytes = canonical::to_bytes(&state);
         assert_eq!(canonical::from_bytes::<State>(&bytes).unwrap(), state);
     }
+    let run = &state.owners.run;
+    let saved = &state.owners.files.cartridge.cartridge.slots[types::file_select::Slot::Second];
+    assert_eq!(run.profile.energy.count, 42);
+    assert_eq!(
+        content.format.decode(&saved.payload).profile.energy.count,
+        24
+    );
     assert_eq!(
         state.owners.scene.published.timer_sprites,
         [TimerSprite(31)]

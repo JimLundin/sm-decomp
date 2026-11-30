@@ -168,13 +168,14 @@ impl State {
                 }
                 Request::CaptureEscapeSave(FlightRoute::ZebesFlight) => {
                     let (area, station) = o.location;
-                    o.run.profile.energy.count = o.health.energy.whole.get();
+                    let mut capture = o.run.clone();
+                    capture.profile.energy.count = o.health.energy.whole.get();
                     save_files::advance(
                         &mut o.files.cartridge,
                         &content.format,
                         save_files::Input::Write {
                             cut: ::save_files::SaveCut::CeresEscape { area, station },
-                            run: &o.run,
+                            run: &capture,
                             live_map: &o.live_map,
                             stage: ::save_files::WriteStage::PayloadWritten,
                         },
