@@ -1,6 +1,6 @@
 # Each take gives the scene and its end report. NoReport represents an absent report.
 # next is the incoming scene, or Unchanged when hand_on returns no scene.
-# Consecutive takes in C-flight-once share the active scene.
+# Each C-no-end take starts in its own scene. The two C-flight-once takes share their scene state.
 
 [[vector]]
 id = "R-title"
