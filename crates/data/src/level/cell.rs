@@ -65,7 +65,7 @@ pub fn look(tile: Tile) -> Option<Look> {
 
 #[must_use]
 pub fn layout_mark(kind: BlockKind) -> Option<Mark> {
-    let bts = kind.bts();
+    let bts = kind.cartridge_bts()?;
     Some(match kind {
         BlockKind::Air(_)
         | BlockKind::UnusedAir(_)
@@ -78,7 +78,7 @@ pub fn layout_mark(kind: BlockKind) -> Option<Mark> {
             flag: bts & DOOR_FLAG != 0,
         }),
         BlockKind::Slope(slope) => Mark::Slope(SlopeMark {
-            shape: ShapeNumber::new(slope.shape)?,
+            shape: ShapeNumber::new(u8::try_from(slope.shape).ok()?)?,
             flip: flip(slope.x_flip, slope.y_flip),
             flag: slope.bit5,
         }),
@@ -115,12 +115,13 @@ pub fn block(cell: &RoomCell) -> Block {
         Mark::Slope(slope) => {
             let (x_flip, y_flip) = flips(slope.flip);
             BlockKind::Slope(Slope {
-                shape: slope.shape.get(),
+                shape: slope.shape.get().into(),
                 bit5: slope.flag,
                 x_flip,
                 y_flip,
             })
-            .bts()
+            .cartridge_bts()
+            .unwrap_or_default()
         }
         Mark::Reach(reach) => {
             let [byte] = reach.to_le_bytes();

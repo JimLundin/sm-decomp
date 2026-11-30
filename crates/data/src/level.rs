@@ -41,7 +41,7 @@ pub struct Bts(pub u8);
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Slope {
-    pub shape: u8,
+    pub shape: u16,
     pub bit5: bool,
     pub x_flip: bool,
     pub y_flip: bool,
@@ -55,19 +55,22 @@ impl Slope {
 
     const fn from_bts(bts: u8) -> Self {
         Self {
-            shape: bts & Self::SHAPE,
+            shape: u16::from_le_bytes([bts & Self::SHAPE, 0]),
             bit5: bts & Self::BIT5 != 0,
             x_flip: bts & Self::X_FLIP != 0,
             y_flip: bts & Self::Y_FLIP != 0,
         }
     }
 
-    fn bts(self) -> u8 {
+    fn cartridge_bts(self) -> Option<u8> {
+        let shape = u8::try_from(self.shape).ok()?;
         let flag = |set: bool, bit: u8| if set { bit } else { 0 };
-        (self.shape & Self::SHAPE)
-            | flag(self.bit5, Self::BIT5)
-            | flag(self.x_flip, Self::X_FLIP)
-            | flag(self.y_flip, Self::Y_FLIP)
+        (shape <= Self::SHAPE).then_some(
+            shape
+                | flag(self.bit5, Self::BIT5)
+                | flag(self.x_flip, Self::X_FLIP)
+                | flag(self.y_flip, Self::Y_FLIP),
+        )
     }
 }
 
@@ -219,8 +222,8 @@ impl BlockKind {
     }
 
     #[must_use]
-    pub fn bts(self) -> u8 {
-        match self {
+    pub fn cartridge_bts(self) -> Option<u8> {
+        Some(match self {
             Self::Air(raw)
             | Self::SpikeAir(raw)
             | Self::SpecialAir(raw)
@@ -228,7 +231,7 @@ impl BlockKind {
             | Self::Solid(raw)
             | Self::Spike(raw)
             | Self::Grapple(raw) => raw.0,
-            Self::Slope(slope) => slope.bts(),
+            Self::Slope(slope) => return slope.cartridge_bts(),
             Self::ShootableAir(choice) | Self::Special(choice) | Self::Shootable(choice) => {
                 choice.bts()
             }
@@ -238,7 +241,7 @@ impl BlockKind {
             }
             Self::BombableAir(bombable) | Self::Bombable(bombable) => bombable.bts(),
             Self::Door(door) => door.0,
-        }
+        })
     }
 }
 

@@ -270,7 +270,7 @@ fn the_morph_ball_room_decodes_as_the_bank_log_says() {
     let (words, bts) = state.level.bytes[2..].split_at(layer1);
     for ((block, word), bts) in blocks.iter().zip(words.as_chunks::<2>().0).zip(bts) {
         assert_eq!(&block.word().to_le_bytes(), word);
-        assert_eq!(block.kind.bts(), *bts);
+        assert_eq!(block.kind.cartridge_bts(), Some(*bts));
     }
     assert_eq!(state.scroll_areas.len(), data::level::SCROLL_TABLE_BYTES);
     let mut kinds: Vec<u8> = blocks.iter().map(|block| block.kind.nybble()).collect();

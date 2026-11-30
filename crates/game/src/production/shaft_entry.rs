@@ -157,7 +157,7 @@ fn room_cell(block: Block) -> Option<RoomCell> {
     Some(RoomCell {
         kind,
         look: cell::look(block.tile)?,
-        mark: CellMark(block.kind.bts()),
+        mark: CellMark(block.kind.cartridge_bts().unwrap_or_default()),
     })
 }
 
