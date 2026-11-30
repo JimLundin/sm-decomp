@@ -2003,7 +2003,7 @@ and art remain present. The room load owns disposal of the previous room's pictu
 
 - kind: mechanic
 - summary: the heading holds before the warning text begins.
-- params: none
+- params: the subtitle delay program.
 - switch: Fixed
 - `Heading` with more than one run left → spend one run
   [WX-hold, WX-record-hold].
@@ -2011,11 +2011,10 @@ and art remain present. The room load owns disposal of the previous room's pictu
   zero wait and the first printed letter silent [WX-english, WX-record-typing-ready].
 - `Heading` with one run left, Japanese subtitle enabled → `SubtitleWait`
   with 32 runs left and the same initial typing progress [WX-japanese].
-- `SubtitleWait` with more than one run left → spend one run and retain the
-  subtitle wait unless `WarningTyping` finishes the text [WX-subtitle-wait, WX-short-text].
-- `SubtitleWait` with one run left → place all four subtitle rows and enter
-  `Typing` with the current typing progress. Process typing on this same run
-  [WX-subtitle, WX-subtitle-with-end].
+- `SubtitleWait` → run the subtitle program once before `WarningTyping`.
+  Retain the wait while the program holds. On its last run, place all four subtitle
+  rows and enter `Typing` with the current typing progress. English typing still
+  runs once on that turn [WX-subtitle-wait, WX-short-text, WX-subtitle, WX-subtitle-with-end].
 - checked: oracle (WX15 through WX16); original only for the Japanese wait and
   subtitle, with constructed vectors.
 
@@ -2023,20 +2022,19 @@ and art remain present. The room load owns disposal of the previous room's pictu
 
 - kind: mechanic
 - summary: the English letters appear one at a time and alternate silent and audible strokes.
-- params: the imported English lettering program and the subtitle delay program.
+- params: the imported English lettering program.
 - switch: Fixed
 - The English program has one timed show per cell and an end. The first cell holds for one
-  run, and each later cell holds for three. The first printed letter is silent. Every other
-  printed letter has an audible stroke signal on its show run. A blank cell holds without
-  drawing or changing which printed letter is audible. Use the shared
+  run, and each later cell holds for three. Count printed letters from one, skipping blank
+  cells. The importer puts a stroke signal on the show run of each even-numbered printed
+  letter. A blank cell holds without drawing. Use the shared
   [program rules](world-blocks.md#thescriptsrun) [WX-first-letter, WX-second-letter, WX-blank,
   WX-last].
 - `Typing` or `SubtitleWait` → run the English program once. While its current show holds,
   issue no letter or stroke [WX-rest, WX-record-rest].
 - A letter show begins → place its tile. An audible stroke signal offers the warning stroke
   in the second effects channel with a queue limit of three [WX-first-letter, WX-second-letter].
-- The subtitle program runs alongside the English program during `SubtitleWait`. On its
-  last run it places all four subtitle rows before the English program runs on that cut
+- During `SubtitleWait`, run English typing after the subtitle update in `WarningHeading`
   [WX-subtitle, WX-subtitle-with-end].
 - The English program ends with the subtitle wait already over or ending on this run →
   `EscapeReady` [WX-finished, WX-subtitle-with-end].
