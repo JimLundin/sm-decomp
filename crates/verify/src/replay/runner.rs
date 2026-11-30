@@ -326,7 +326,10 @@ fn credit_restoration(result: &mut Receipt, pending: bool) -> Result<(), Outcome
 
 fn pending_write(production: &Production) -> bool {
     use game::state::owned::OwnedState;
-    let cartridge = if let OwnedState::SaveFiles(state) = production.state() {
+    let cartridge = if let Some(state) = production
+        .world()
+        .and_then(|world| world.cartridge.as_deref())
+    {
         &state.cartridge
     } else if let OwnedState::Blackout(state) = production.state() {
         &state.owners.files.cartridge

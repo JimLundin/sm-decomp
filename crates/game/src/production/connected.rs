@@ -25,10 +25,12 @@ pub enum Fault {
 
 #[must_use]
 pub fn selection(map: bool) -> Selection {
-    enum_map::enum_map! {
-        System::Movement | System::Appearance | System::Camera => true,
-        System::Hud => map,
-    }
+    let mut selection = Selection::default();
+    selection[System::Movement] = true;
+    selection[System::Appearance] = true;
+    selection[System::Camera] = true;
+    selection[System::Hud] = map;
+    selection
 }
 
 pub fn seed(
@@ -152,6 +154,7 @@ pub(super) fn frame(
     Ok(Bus {
         movement: Some(outcome),
         appearance: Some(shown),
+        ..Bus::default()
     })
 }
 

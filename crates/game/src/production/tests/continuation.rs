@@ -148,7 +148,6 @@ fn animation() -> (
         sprite: types::Sprite::Plain,
     };
     let content = ProductionContent::Systems(Box::new(Content {
-        movement: None,
         appearance: Some(Box::new(
             AppearanceContent::new(
                 vec![FigureClip {
@@ -174,6 +173,7 @@ fn animation() -> (
             )
             .unwrap(),
         )),
+        ..Content::default()
     }));
     let rules = ProductionRules::Systems(Box::default());
     let state = animation::AppearanceState {

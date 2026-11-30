@@ -22,7 +22,7 @@ pub fn power_on(format: &Format, image: &BatteryImage) -> SaveFilesState {
     )
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum Input<'a> {
     Hold,
     InspectBoot(BootProgress),
