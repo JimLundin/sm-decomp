@@ -5,15 +5,16 @@ use game::production::sprite_budget::Refusal;
 use game::{
     exact::oam::HIDDEN_Y,
     intent::SpriteDraw,
-    production::played::flashback::{Effects, HurtColours, IntroRequest, ShotId},
+    production::played::flashback::{Effects, IntroRequest, ShotId},
     state::video::NmiBatch,
 };
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
+use screens_flashback::{FlashContents, FlashRow, ImagePalette};
 use std::collections::BTreeSet;
 use types::sprite_budget::Placing;
 use types::{
-    Pair, Parts, Side, fixed,
+    Colour, Pair, Parts, RowColours, Side, fixed,
     flashback::{
         Animation, Brain, BrainPhase, BreathStep, Burst, BurstPlace, BurstStep, DrawRank,
         EncounterState, FlashBeats, HoldBeats, PairSchedule, PendingStart, PriorHits, Ring,
@@ -150,7 +151,9 @@ impl Expectations {
                 )
             });
             let cgram = current.cgram.get(FLASH_CGRAM..).ok_or_else(bad)?;
-            if mirror != cgram || (flash == HurtColours::White && mirror != [0x7fff; 16]) {
+            if mirror != cgram
+                || (matches!(flash.colours, FlashContents::Fill(_)) && mirror != [0x7fff; 16])
+            {
                 return Err(bad());
             }
             Some(mirror)
@@ -346,14 +349,27 @@ fn observed_effects(previous: &FrameRecord, current: &FrameRecord) -> Option<Eff
     } else {
         None
     };
-    let palette = if c(SCRIPT) != 0 && (1..8).contains(&c(BOSS_FLASH)) {
-        Some(if c(BOSS_FLASH) & 1 == 1 {
-            HurtColours::White
-        } else {
-            HurtColours::Normal
-        })
+    let flash = if c(SCRIPT) != 0 && (1..8).contains(&c(BOSS_FLASH)) {
+        Some(c(BOSS_FLASH) & 1 == 1)
     } else if p(SCRIPT) != 0 && p(BOSS_FLASH) == 1 && c(SCRIPT) != 0 {
-        Some(HurtColours::Normal)
+        Some(false)
+    } else {
+        None
+    };
+    let palette = if let Some(white) = flash {
+        let colours = if white {
+            FlashContents::Fill(Colour::new(0x7fff)?)
+        } else {
+            let mut row = [Colour::BLACK; 16];
+            for (index, colour) in row.iter_mut().enumerate() {
+                *colour = Colour::new(c(FLASH_MIRROR + index * 2))?;
+            }
+            FlashContents::Normal(RowColours(row))
+        };
+        Some(FlashRow {
+            sprite: ImagePalette(7),
+            colours,
+        })
     } else {
         None
     };
@@ -469,10 +485,13 @@ pub(super) fn effects(events: Option<Effects>) -> Vec<Observation> {
                 push.knockback_beats,
             ]
         });
-    let flash = match events.and_then(|event| event.palette) {
+    let flash = match events
+        .and_then(|event| event.palette)
+        .map(|flash| flash.colours)
+    {
         None => 0,
-        Some(HurtColours::White) => 1,
-        Some(HurtColours::Normal) => 2,
+        Some(FlashContents::Fill(_)) => 1,
+        Some(FlashContents::Normal(_)) => 2,
     };
     let intro = events.and_then(|event| event.intro);
     vec![

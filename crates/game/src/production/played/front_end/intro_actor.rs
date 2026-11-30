@@ -79,7 +79,7 @@ pub struct Battle {
 
 pub(super) struct FightTurn {
     pub(super) reply: FightReply,
-    pub(super) flash: Option<RowColours>,
+    pub(super) flash: Option<flashback::FlashRow>,
     pub(super) sounds: Vec<super::Sound>,
 }
 
@@ -169,6 +169,7 @@ impl Battle {
         parity: Parity,
         room: &rooms::State,
         candidates: Vec<weapons_projectiles::MissileCandidate>,
+        normal: RowColours,
     ) -> flashback::Effects {
         let play = flashback::RoomPlay {
             samus_x: room.actor.samus.movement.position.x.pixel(),
@@ -197,6 +198,7 @@ impl Battle {
                 flashback::ReturnDissolve::Continuing
             },
             &play,
+            normal,
         )
     }
 
@@ -386,7 +388,13 @@ impl Actors {
         } else {
             (Vec::new(), Vec::new())
         };
-        let effects = battle.encounter_turn(frame, parity, room, candidates);
+        let effects = battle.encounter_turn(
+            frame,
+            parity,
+            room,
+            candidates,
+            content.encounter.normal_boss,
+        );
         if let Some(hit) = effects.missile_impact {
             let slot = missiles::slot_from_id(hit.0).ok_or(Fault::IntroRoomTurn)?;
             if !missiles::hit(&mut room.actor.shots, slot, &content.missiles) {
@@ -437,9 +445,7 @@ impl Actors {
                 FightReply::Fighting
             },
             sounds,
-            flash: effects
-                .palette
-                .map(|flash| flashback::flash_colours(&content.encounter, flash)),
+            flash: effects.palette,
         })
     }
 }

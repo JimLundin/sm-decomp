@@ -978,10 +978,28 @@ name = "flashback-contact-line-shifted"
 rule = "screens-flashback/BrainEndures"
 responsibility = "flashback"
 file = "crates/game/src/production/played/flashback.rs"
-before = '''screens_flashback::beat(state, rules, parity, dissolve, play)'''
+before = '''screens_flashback::beat(state, rules, parity, dissolve, play, normal)'''
 after = '''let mut rules = rules;
     rules.contact.limit.0 = rules.contact.limit.0.saturating_add(1);
-    screens_flashback::beat(state, rules, parity, dissolve, play)'''
+    screens_flashback::beat(state, rules, parity, dissolve, play, normal)'''
+case = "flashback/zebes-encounter"
+
+[[fault]]
+name = "flashback-flash-written-to-neighbouring-row"
+rule = "screens-flashback/BrainFlashes"
+responsibility = "flashback"
+file = "crates/game/src/production/played/flashback.rs"
+before = ".nth(usize::from(flash.sprite.0))"
+after = ".nth(usize::from(flash.sprite.0.saturating_sub(1)))"
+case = "flashback/zebes-encounter"
+
+[[fault]]
+name = "flashback-small-burst-draws-large-art"
+rule = "screens-flashback/FightPictures"
+responsibility = "flashback"
+file = "crates/game/src/production/played/flashback.rs"
+before = "BurstSize::Small => art.small_burst.as_slice(),"
+after = "BurstSize::Small => art.large_burst.as_slice(),"
 case = "flashback/zebes-encounter"
 
 [[fault]]
