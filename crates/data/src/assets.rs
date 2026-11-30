@@ -10,6 +10,7 @@ pub mod flight;
 pub mod hud;
 pub mod intro;
 pub mod landing_site;
+pub mod pack;
 pub mod playback;
 pub mod projectile;
 pub mod registry;
