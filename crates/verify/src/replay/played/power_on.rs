@@ -26,11 +26,12 @@ use data::rom::Rom;
 use front_end::{Cartridge, CartridgeFrame, Content, FrameInput, Rules};
 use game::exact::save_files::{Format, profile_bytes};
 use game::production::played::front_end;
-use game::state::video::{DMA_CHANNELS, DmaChannel, Video};
+use game::state::video::{DMA_CHANNELS, DmaChannel, Registers, Video};
 use oracle_record::{ApuAccess, ApuAccessKind, FrameRecord};
-use screens_boot::{DriverUpload, PowerOnStage, PowerOnState, ScreenLight};
+use screens_boot::{DriverUpload, PowerOnStage, PowerOnState};
 use std::path::Path;
 use types::file_select::Slot;
+use types::light::ScreenLight;
 use types::save_files::{BatteryImage, RunSnapshot};
 
 /// The logo's timer: the hold's frames left.
@@ -869,6 +870,13 @@ impl Compared {
     }
 }
 
+/// The screen as the display register holds it, from the registers game's encoder writes.
+pub(super) fn display(light: ScreenLight) -> u8 {
+    let mut registers = Registers::default();
+    game::exact::light::write(&mut registers, light);
+    (if registers.forced_blank { BLANK } else { 0 }) | registers.brightness.0
+}
+
 /// The boot's fields, the screen as the display register holds it.
 struct Fields {
     screen: u8,
@@ -886,13 +894,9 @@ impl Fields {
         })
     }
 
-    const fn played(state: PowerOnState) -> Self {
-        let screen = match state.screen {
-            ScreenLight::Blank(level) => BLANK | level.get(),
-            ScreenLight::Lit(level) => level.get(),
-        };
+    fn played(state: PowerOnState) -> Self {
         Self {
-            screen,
+            screen: display(state.screen),
             finished_frames: state.frames.0,
             hold: match state.stage {
                 PowerOnStage::Held(left) => Some(left.0),

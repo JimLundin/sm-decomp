@@ -21,7 +21,6 @@ use screens_intro::{MusicRequest, TrackReply, Tune};
 use types::file_select::{
     FileSelectStage, MenuItem, MenuPhase, MenuState, Slot, WayOut as FileSelectWayOut,
 };
-use types::light::ScreenLight;
 use types::options::{
     DissolveCursor, Language, OptionsItem, OptionsStage, Settings, SpecialItem, WayOut,
 };
@@ -449,10 +448,7 @@ fn screen(screen: &Screen) -> u8 {
             };
         }
     };
-    match light {
-        ScreenLight::Blank(level) => BLANK | level.get(),
-        ScreenLight::Lit(level) => level.get(),
-    }
+    super::power_on::display(light)
 }
 
 /// The game state the part that runs is, where it is one the run plays through.
