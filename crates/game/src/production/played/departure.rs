@@ -10,11 +10,11 @@ use screens_departure::{
     FlightDestination, FlightStart, InheritedRun, LoaderWork, RandomDraw, SceneReport,
     StationHandsOn, StationStage, take_cut,
 };
+use types::Parts;
 use types::ceres_blackout::FinishedPasses;
 use types::explosion::ExplosionStage;
 use types::save_files::RunSnapshot;
 use types::zebes::SubtitleChoice;
-use types::{Parts, WholeEnergy};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Room {
@@ -250,12 +250,9 @@ impl Run {
         let mut departure = self.departure;
         let (output, draw) = match &mut self.scene {
             Scene::Station(station) => {
-                let report = scene_mode::station_work(
-                    station,
-                    self.carry.progress.inventory.supplies.energy_capacity,
-                    self.station_handed_on,
-                    || station_stage(station.scene.stage),
-                )?;
+                let report = scene_mode::station_work(station, self.station_handed_on, || {
+                    station_stage(station.scene.stage)
+                })?;
                 let setup = report == SceneReport::Station(StationStage::Setup);
                 match take_cut(&mut departure, DepartureCut::Scene(end, report)) {
                     CutTaken::Station(draw) => {
@@ -334,13 +331,11 @@ const fn station_stage(stage: ExplosionStage) -> Result<StationStage, Fault> {
 
 pub(in crate::production) fn hands_on(
     station: &explosion::State,
-    capacity: WholeEnergy,
 ) -> StationHandsOn<samus_health::State, Oam> {
     StationHandsOn {
         run: InheritedRun {
             finished: FinishedPasses(station.finished),
             health: station.health,
-            capacity,
             subtitles: if station.japanese_subtitles {
                 SubtitleChoice::WithJapanese
             } else {
