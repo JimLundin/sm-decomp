@@ -742,6 +742,7 @@ dependencies = [
  "screens_arrival",
  "screens_blackout",
  "screens_boot",
+ "screens_departure",
  "screens_discovery",
  "screens_explosion",
  "screens_file_select",
