@@ -2,14 +2,14 @@ use core::num::Wrapping;
 use core::ops::Range;
 
 use enum_map::EnumMap;
-use types::flashback::{
-    Animation, DrawRank, EncounterState, HoldBeats, PairSchedule, Ring, RingPair, RingPath,
-    RingStep,
-};
 use types::{Fixed, Pair, Parts, Px, Side, px};
 
 use crate::clip;
 use crate::ranks;
+use crate::state::{
+    Animation, DrawRank, EncounterState, HoldBeats, PairSchedule, Ring, RingPair, RingPath,
+    RingStep,
+};
 
 const FIRST_PAIR_WAIT_BEATS: u16 = 74;
 const SECOND_PAIR_WAIT_BEATS: u16 = 128;

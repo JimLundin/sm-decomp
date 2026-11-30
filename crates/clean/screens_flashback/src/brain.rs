@@ -1,14 +1,14 @@
 use core::num;
 
-use types::flashback::{
-    Animation, Brain, BrainPhase, BreathStep, FlashBeats, HoldBeats, PriorHits, ShakeBeats,
-};
 use types::{Colour, Pair, Parity, Px, RowColours};
 
 use crate::clip;
 use crate::contacts::{ReturnDissolve, RoomPlay, ShotCandidate, ShotId};
 use crate::palette::{BOSS_PALETTE, FlashContents, FlashRow};
 use crate::rules::Rules;
+use crate::state::{
+    Animation, Brain, BrainPhase, BreathStep, FlashBeats, HoldBeats, PriorHits, ShakeBeats,
+};
 
 pub const BRAIN_ORIGIN: Pair<Px> = Pair {
     x: num::Wrapping(56),

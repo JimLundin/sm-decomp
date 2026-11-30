@@ -1,7 +1,4 @@
 use enum_map::EnumMap;
-use types::flashback::{
-    BrainPhase, BurstPlace, EncounterState, PendingStart, PriorHits, RoomBackgroundY,
-};
 use types::{Parity, RowColours};
 
 use crate::brain::{self, IntroRequest, MissileImpact, Toll};
@@ -10,6 +7,9 @@ use crate::contacts::{ReturnDissolve, RoomPlay, ShotId};
 use crate::palette::FlashRow;
 use crate::rings::{self, RingKnockback};
 use crate::rules::{Rules, ShakeTravel};
+use crate::state::{
+    BrainPhase, BurstPlace, EncounterState, PendingStart, PriorHits, RoomBackgroundY,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Effects {
