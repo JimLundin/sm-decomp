@@ -113,7 +113,7 @@ fn word(record: &FrameRecord, address: usize) -> u16 {
 pub(super) fn played_state(
     record: &FrameRecord,
     shown: bool,
-    encounter: Option<&types::flashback::EncounterState>,
+    encounter: Option<&screens_flashback::EncounterState>,
 ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
     let script = word(record, 0x1b1d);
     let started = shown && script != 0;

@@ -2,10 +2,9 @@ use crate::intent::{SpriteDraw, on_screen};
 use data::assets::flashback::Scene;
 use screens_flashback::{Art, BurstSize};
 pub use screens_flashback::{
-    Effects, FlashRow, IntroRequest, ReturnDissolve, RingKnockback, RoomPlay, Rules, ShotCandidate,
-    ShotId, ShotKind,
+    Effects, EncounterState, FlashRow, IntroRequest, ReturnDissolve, RingKnockback, RoomBackgroundY,
+    RoomPlay, Rules, ShotCandidate, ShotId, ShotKind,
 };
-pub use types::flashback::{EncounterState, RoomBackgroundY};
 use types::{Pair, Palette, Parity, Px, ROW_COLOURS, RowColours};
 
 pub const fn start(state: &mut EncounterState, background_y: RoomBackgroundY) {

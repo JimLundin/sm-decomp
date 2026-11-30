@@ -373,7 +373,7 @@ Cells: place, size, X and Y offset from Mother Brain in pixels, beats after the 
   - `BrainEndures` (`ContactLine`, `ContactRules`, `HitThreshold`, `REFERENCE_CONTACT_LINE`,
     `REFERENCE_HITS`, `Rules::contact`)
   - `ReturnToPage` (`REFERENCE_SHAKE_HOLD`, `Rules::shake_hold`, `ShakeHold`)
-- [clean/types/src/flashback.rs](../../crates/clean/types/src/flashback.rs)
+- [clean/screens_flashback/src/state.rs](../../crates/clean/screens_flashback/src/state.rs)
   - `BackgroundBobs` (`RoomBackgroundY`)
   - `BrainBreathes` (`BreathStep`)
   - `BrainEndures` (`BrainPhase::Endures`, `PriorHits`)
