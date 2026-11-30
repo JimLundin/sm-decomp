@@ -1,3 +1,4 @@
+use data::assets::projectile::FLIGHT_HEADINGS;
 use data::pose::PoseId;
 use serde::{Deserialize, Serialize};
 use types::FiringDirection;
@@ -144,19 +145,6 @@ impl From<PoseFacing> for u8 {
     }
 }
 
-const SHOT_DIRECTIONS: [FiringDirection; 10] = [
-    FiringDirection::UpFacingRight,
-    FiringDirection::UpRight,
-    FiringDirection::Right,
-    FiringDirection::DownRight,
-    FiringDirection::DownFacingRight,
-    FiringDirection::DownFacingLeft,
-    FiringDirection::DownLeft,
-    FiringDirection::Left,
-    FiringDirection::UpLeft,
-    FiringDirection::UpFacingLeft,
-];
-
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Shot {
     Fires(FiringDirection),
@@ -176,7 +164,7 @@ impl TryFrom<u8> for Shot {
         if value & 0xF0 != 0 {
             return Ok(Self::Withheld(value));
         }
-        SHOT_DIRECTIONS
+        FLIGHT_HEADINGS
             .get(usize::from(value))
             .map(|&direction| Self::Fires(direction))
             .ok_or(value)

@@ -54,26 +54,9 @@ fn content() -> PowerContent {
 #[test]
 fn shared_directions_name_each_weapons_flight_clip() {
     let content = content();
-    let cases = [
-        (FiringDirection::Left, beam::Heading::Left),
-        (FiringDirection::Right, beam::Heading::Right),
-        (FiringDirection::DownLeft, beam::Heading::DownLeft),
-        (FiringDirection::DownRight, beam::Heading::DownRight),
-        (FiringDirection::UpLeft, beam::Heading::UpLeft),
-        (FiringDirection::UpRight, beam::Heading::UpRight),
-        (
-            FiringDirection::DownFacingLeft,
-            beam::Heading::DownFacingLeft,
-        ),
-        (
-            FiringDirection::DownFacingRight,
-            beam::Heading::DownFacingRight,
-        ),
-        (FiringDirection::UpFacingLeft, beam::Heading::UpFacingLeft),
-        (FiringDirection::UpFacingRight, beam::Heading::UpFacingRight),
-    ];
-    for (direction, model_heading) in cases {
-        assert_eq!(heading(direction), model_heading);
+    for direction in asset::FLIGHT_HEADINGS {
+        let model_heading = heading(direction);
+        assert_eq!(format!("{model_heading:?}"), format!("{direction:?}"));
         assert_eq!(firing_direction(model_heading), direction);
         let clip = &content.model().flying_clips[model_heading];
         assert_eq!(*clip, clip_id(asset::ClipId::Flight(direction)));

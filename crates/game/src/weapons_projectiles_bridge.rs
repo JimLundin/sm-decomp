@@ -28,37 +28,36 @@ impl PartialEq for PowerContent {
 }
 impl Eq for PowerContent {}
 
-#[must_use]
-pub const fn heading(value: FiringDirection) -> beam::Heading {
-    match value {
-        FiringDirection::UpFacingRight => beam::Heading::UpFacingRight,
-        FiringDirection::UpRight => beam::Heading::UpRight,
-        FiringDirection::Right => beam::Heading::Right,
-        FiringDirection::DownRight => beam::Heading::DownRight,
-        FiringDirection::DownFacingRight => beam::Heading::DownFacingRight,
-        FiringDirection::DownFacingLeft => beam::Heading::DownFacingLeft,
-        FiringDirection::DownLeft => beam::Heading::DownLeft,
-        FiringDirection::Left => beam::Heading::Left,
-        FiringDirection::UpLeft => beam::Heading::UpLeft,
-        FiringDirection::UpFacingLeft => beam::Heading::UpFacingLeft,
-    }
+macro_rules! paired_headings {
+    ($($direction:ident),+ $(,)?) => {
+        #[must_use]
+        pub const fn heading(value: FiringDirection) -> beam::Heading {
+            match value {
+                $(FiringDirection::$direction => beam::Heading::$direction),+
+            }
+        }
+
+        #[must_use]
+        pub const fn firing_direction(value: beam::Heading) -> FiringDirection {
+            match value {
+                $(beam::Heading::$direction => FiringDirection::$direction),+
+            }
+        }
+    };
 }
 
-#[must_use]
-pub const fn firing_direction(value: beam::Heading) -> FiringDirection {
-    match value {
-        beam::Heading::UpFacingRight => FiringDirection::UpFacingRight,
-        beam::Heading::UpRight => FiringDirection::UpRight,
-        beam::Heading::Right => FiringDirection::Right,
-        beam::Heading::DownRight => FiringDirection::DownRight,
-        beam::Heading::DownFacingRight => FiringDirection::DownFacingRight,
-        beam::Heading::DownFacingLeft => FiringDirection::DownFacingLeft,
-        beam::Heading::DownLeft => FiringDirection::DownLeft,
-        beam::Heading::Left => FiringDirection::Left,
-        beam::Heading::UpLeft => FiringDirection::UpLeft,
-        beam::Heading::UpFacingLeft => FiringDirection::UpFacingLeft,
-    }
-}
+paired_headings!(
+    Left,
+    Right,
+    DownLeft,
+    DownRight,
+    UpLeft,
+    UpRight,
+    DownFacingLeft,
+    DownFacingRight,
+    UpFacingLeft,
+    UpFacingRight,
+);
 
 #[must_use]
 pub fn clip_id(id: asset::ClipId) -> beam::ClipId {
