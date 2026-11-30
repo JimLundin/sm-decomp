@@ -3,6 +3,8 @@ use audio_transport::{
     Content, MusicEvent, Request, SenderProgress, SongState, SoundGroup, State, TrackContent,
     TrackPosition,
 };
+use data::assets::audio::cue_name;
+use std::collections::BTreeSet;
 
 fn valid_pitch(value: u8) -> bool {
     (19..=51).contains(&value)
@@ -201,13 +203,12 @@ pub(super) fn validate_bank(bank: &data::assets::audio::ResidentAudio) -> Result
     {
         return Err(Fault::Invalid("resident resources"));
     }
-    for (index, alias) in bank.aliases.iter().enumerate() {
-        if alias.byte == 0
-            || alias.cue.group() != alias.group
-            || !bank.content.effects.contains_key(&alias.cue)
-            || bank.aliases.iter().take(index).any(|prior| {
-                prior.cue == alias.cue || (prior.group == alias.group && prior.byte == alias.byte)
-            })
+    let mut ports = BTreeSet::new();
+    for &cue in bank.content.effects.keys() {
+        let Some(alias) = bank.aliases.get(cue_name(cue)) else {
+            return Err(Fault::Invalid("resident cue aliases"));
+        };
+        if alias.byte == 0 || cue.group() != alias.group || !ports.insert((alias.group, alias.byte))
         {
             return Err(Fault::Invalid("resident cue aliases"));
         }

@@ -1,4 +1,4 @@
-use super::{group, load};
+use super::{aliases_match, load};
 use crate::lock::Sha256;
 use crate::replay::index::{Index, Start};
 use data::assets::audio::ResidentAudio;
@@ -70,13 +70,7 @@ fn opening_ceres_rom_content_matches_resident_observations() {
         "music reply"
     );
     assert_eq!(imported.echo_delay, observed.seed.song.mix.echo_delay);
-    assert_eq!(imported.aliases.len(), observed.aliases.len());
-    for (actual, expected) in imported.aliases.iter().zip(&observed.aliases) {
-        assert_eq!(
-            (actual.group, actual.byte, actual.cue),
-            (group(expected.group).unwrap(), expected.byte, expected.cue)
-        );
-    }
+    assert!(aliases_match(&imported.aliases, &observed.aliases));
 
     assert_eq!(imported.instruments.len(), packet.instruments);
     assert_eq!(imported.samples.len(), packet.samples);

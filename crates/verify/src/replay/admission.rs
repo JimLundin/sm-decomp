@@ -106,7 +106,7 @@ fn audio(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
             audio::ProviderFault::Pin => data_failure(None, "native fixture pin"),
             audio::ProviderFault::Missing => data_failure(None, "native fixture file"),
         })?;
-    let (seed, content) = audio::room_load::admit(sources, packet, &input_tape, sha256)?;
+    let (seed, content, aliases) = audio::room_load::admit(sources, packet, &input_tape, sha256)?;
     let rules = ProductionRules::Audio;
     let production = Production::admit(seed, content.clone(), rules.clone())
         .map_err(|_| data_failure(None, "production audio admission"))?;
@@ -115,7 +115,7 @@ fn audio(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
         production,
         content,
         rules,
-        actual: ActualReader::Audio(input_tape.aliases.clone()),
+        actual: ActualReader::Audio(aliases),
         schedule,
         inputs: InputReader::Audio(Box::new(input_tape)),
         expected: ExpectedReader::Audio(Box::new(expected_tape)),

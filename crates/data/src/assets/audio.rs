@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 pub use types::audio::{
     Articulation, Content, CueId, EffectClip, EffectPartContent, EffectPitch, EffectSpan,
     EffectTurns, EffectVoiceId, MusicEvent, MusicTurns, MusicalPitch, PitchMotion, PitchOffset,
@@ -11,7 +13,7 @@ pub struct ResidentAudio {
     pub echo_delay: u8,
     pub instruments: Vec<Instrument>,
     pub samples: Vec<SampleSource>,
-    pub aliases: Vec<CueAlias>,
+    pub aliases: CueAliases,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -38,9 +40,45 @@ pub struct SampleSource {
     pub source_sha256: [u8; 32],
 }
 
+pub type CueAliases = BTreeMap<String, CueAlias>;
+
+#[must_use]
+pub const fn cue_name(cue: CueId) -> &'static str {
+    match cue {
+        CueId::Footstep => "Footstep",
+        CueId::Spin => "Spin",
+        CueId::EndSpin => "EndSpin",
+        CueId::Land => "Land",
+        CueId::Beam => "Beam",
+        CueId::SamusSilence => "SamusSilence",
+        CueId::BackgroundSilence => "BackgroundSilence",
+        CueId::Door => "Door",
+        CueId::ShaftExplosion => "ShaftExplosion",
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CueAlias {
     pub group: SoundGroup,
     pub byte: u8,
-    pub cue: CueId,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cue_alias_keys_encode_as_registry_names() {
+        let alias = CueAlias {
+            group: SoundGroup::Contact,
+            byte: 1,
+        };
+        let aliases = CueAliases::from([(cue_name(CueId::Land).to_owned(), alias)]);
+        let decoded =
+            canonical::from_bytes::<BTreeMap<String, CueAlias>>(&canonical::to_bytes(&aliases));
+        assert_eq!(
+            decoded.unwrap(),
+            BTreeMap::from([("Land".to_owned(), alias)])
+        );
+    }
 }

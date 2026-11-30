@@ -6,6 +6,7 @@ use audio_transport::{
     Content, CueId, GroupState, OfferPermission, QueueAllowance, Request, ResidentMusicReply,
     SongState, SoundGroup,
 };
+use data::assets::audio::{CueAliases, cue_name};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
@@ -152,7 +153,7 @@ struct Presentation {
 
 #[derive(Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Alias {
+struct Alias {
     group: u8,
     byte: u8,
     cue: CueId,
@@ -212,7 +213,7 @@ pub struct InputTape {
     pub seed: Seed,
     pub content: Content,
     pub initial_replies: [u8; 4],
-    pub aliases: Vec<Alias>,
+    aliases: Vec<Alias>,
     pub frames: Vec<(u64, Frame)>,
 }
 
@@ -243,7 +244,7 @@ const fn slot(group: SoundGroup) -> usize {
     }
 }
 
-pub fn encode(aliases: &[Alias], line: SoundGroup, request: Request) -> Option<u8> {
+fn encode(aliases: &[Alias], line: SoundGroup, request: Request) -> Option<u8> {
     match request {
         Request::Absent => Some(0),
         Request::Cue(cue) => aliases
@@ -251,6 +252,21 @@ pub fn encode(aliases: &[Alias], line: SoundGroup, request: Request) -> Option<u
             .find(|alias| alias.cue == cue && group(alias.group).ok() == Some(line))
             .map(|alias| alias.byte),
     }
+}
+
+fn aliases_match(aliases: &CueAliases, observed: &[Alias]) -> bool {
+    aliases.len() == observed.len()
+        && observed
+            .iter()
+            .map(|alias| cue_name(alias.cue))
+            .collect::<BTreeSet<_>>()
+            .len()
+            == aliases.len()
+        && observed.iter().all(|expected| {
+            aliases.get(cue_name(expected.cue)).is_some_and(|actual| {
+                group(expected.group).ok() == Some(actual.group) && expected.byte == actual.byte
+            })
+        })
 }
 
 fn read(path: &Path, hash: &str) -> Result<Fixture, ProviderFault> {
@@ -527,7 +543,7 @@ pub(super) fn advance(
 
 pub(super) fn actual(
     production: &game::production::Production,
-    aliases: &[Alias],
+    aliases: &CueAliases,
 ) -> Result<Vec<Observation>, super::Outcome> {
     let state = production
         .transport()
@@ -543,9 +559,15 @@ pub(super) fn actual(
     for line in SoundGroup::IN_TURN_ORDER {
         let index = slot(line);
         let byte = |request| {
-            encode(aliases, line, request)
-                .map(i64::from)
-                .ok_or_else(|| super::data_failure(None, "physical cue alias"))
+            match request {
+                Request::Absent => Some(0),
+                Request::Cue(cue) => aliases
+                    .get(cue_name(cue))
+                    .filter(|alias| alias.group == line)
+                    .map(|alias| alias.byte),
+            }
+            .map(i64::from)
+            .ok_or_else(|| super::data_failure(None, "physical cue alias"))
         };
         fields.push(Observation::quantity(
             format!("audio.reply{index}"),

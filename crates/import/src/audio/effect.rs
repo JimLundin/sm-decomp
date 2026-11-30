@@ -3,8 +3,8 @@ use std::num::NonZeroU8;
 use std::ops::Range;
 
 use data::assets::audio::{
-    CueAlias, CueId, EffectClip, EffectPartContent, EffectPitch, EffectSpan, EffectTurns,
-    PitchMotion, SoundGroup,
+    CueAlias, CueAliases, CueId, EffectClip, EffectPartContent, EffectPitch, EffectSpan,
+    EffectTurns, PitchMotion, SoundGroup, cue_name,
 };
 
 use super::source::{Reader, Region, Resources, Upload};
@@ -12,6 +12,7 @@ use crate::reader::{Refused, Why};
 
 #[derive(Clone, Copy)]
 struct CueSource {
+    cue: CueId,
     alias: CueAlias,
     parts: usize,
 }
@@ -29,7 +30,8 @@ const CUES: [CueSource; 8] = [
 
 const fn cue(group: SoundGroup, byte: u8, cue: CueId, parts: usize) -> CueSource {
     CueSource {
-        alias: CueAlias { group, byte, cue },
+        cue,
+        alias: CueAlias { group, byte },
         parts,
     }
 }
@@ -60,15 +62,18 @@ pub(super) fn decode(
     common: &Upload<'_>,
     area: &Upload<'_>,
     resources: &mut Resources<'_, '_>,
-) -> Result<(BTreeMap<CueId, EffectClip>, Vec<CueAlias>), Refused> {
+) -> Result<(BTreeMap<CueId, EffectClip>, CueAliases), Refused> {
     let mut clips = BTreeMap::new();
-    let mut aliases = Vec::new();
+    let mut aliases = CueAliases::new();
     let mut used = Vec::new();
     let mut ports = BTreeSet::new();
     for definition in CUES {
         let alias = definition.alias;
-        let in_cue = |error: Refused| error.in_record(&format!("sound cue {:?}", alias.cue));
-        if !ports.insert((alias.group, alias.byte)) || clips.contains_key(&alias.cue) {
+        let name = cue_name(definition.cue);
+        let in_cue = |error: Refused| error.in_record(&format!("sound cue {name}"));
+        if !ports.insert((alias.group, alias.byte))
+            || aliases.insert(name.to_owned(), alias).is_some()
+        {
             return Err(in_cue(cue_fault()));
         }
         let library = library(alias.group);
@@ -84,8 +89,7 @@ pub(super) fn decode(
             &mut used,
         )
         .map_err(in_cue)?;
-        clips.insert(alias.cue, clip);
-        aliases.push(alias);
+        clips.insert(definition.cue, clip);
     }
     Ok((clips, aliases))
 }
