@@ -62,7 +62,7 @@ format ahead of the domain that consumes it.
 | `TileSheet`, `Tile`, `TileRef` | 8x8 indexed pixels at a depth of 2, 4 or 8 bits | an indexed PNG cut into 8x8 tiles; an Aseprite tileset | BG graphics, the HUD, pause and font, sprite tiles, Mode 7 characters |
 | `Colour`, `Palette`, `PaletteSet` | a BGR555 colour; 16 (or 4) colours; named rows | a .gpl palette | tilesets, Samus's suits, species, the HUD, scenes |
 | `Cell`, `Spritemap` | a tile ref, palette row, priority and flips; a list of placed sprites | a tile in a layer; a piece of an atlas frame | everything drawn |
-| `SpriteSheet<K>`, `Clip<K>`, `Frame`, `Hold`, `ClipEnd` | §4's records, with a key type per owner | an Aseprite sheet with tags | Samus, species, projectiles, sprite objects, cinematic objects |
+| `SpriteSheet`, `PoseArt`, `Frame` | §4's sheet and its picture records | an Aseprite sheet with tags | Samus. Species, projectiles, sprite objects and cinematic objects have their own picture records. |
 | `Figure` | a frame of pieces, each a spritemap at an offset with its hitboxes | an Aseprite frame with slices | extended spritemaps (bosses, multipart enemies) |
 | `Grid<T>`, `TileLayer` | a width by height grid, row-major | a Tiled tile layer | levels, collision, backgrounds, the map, scene layers |
 | `ObjectLayer<O>` | placed objects: a position and a typed `O` | a Tiled object layer | doors, PLMs, enemies, FX regions, scene objects |
@@ -284,8 +284,8 @@ holds the same record in our own file.
 
 ## 4. Samus's sheet and clips
 
-`data::assets::samus` holds the records. Nothing in them is a ROM address, a pose id or a
-table index of the original's.
+The Samus importer writes the ordinary body pictures, the locked standing pictures and the tile
+strips they use. It also reads the appearance model's clips and running paces.
 
 **The sheet** (`SpriteSheet`) holds every piece once:
 
@@ -294,18 +294,16 @@ table index of the original's.
 | `SpriteId` → `Spritemap` | a sprite list: each sprite's offset, size, tile, palette, priority and flips |
 | `TilesId` → `TileUpload` | the graphics a frame uploads for one half, its two parts' bytes |
 
-**A clip** (`Clip`) is a pose's animation, one per pose and dress variant:
-
 | Record | Holds |
 | --- | --- |
-| `Clip` | its key, its dress variant (`Worn`), its frames in order, and its end (`ClipEnd`) |
-| `Frame` | how long it holds (`Hold`), the top half's sprite list, the bottom half's, whether the chest sprite goes before the bottom half, the origin's Y offset from her position, and the halves' uploads |
-| `Hold` | `Shows(n)`: shown `n` frames; `Control(byte)`: a step where the animation's control runs, kept so the frame numbers stay the engine's; the byte is what the timer is set from |
-| `ClipEnd` | `Loop { from }`: plays on from that frame; `HandOver`: another pose follows, which her motion picks |
+| `PoseArt` | the pose key, its dress variant (`Worn`), and its pictures by animation frame |
+| `Frame` | the top and bottom sprite lists, the chest sprite flag, the origin's Y offset, and the tile uploads |
+| `BodyFrame` | the model's projected body picture and the tile IDs sent to the NMI |
 
-Beside them, `SamusAssets` holds `running`, the holds a run uses instead of its clip's while
-she has running momentum, and `chest`, the one sprite the first suit's facing-the-screen pose
-adds and where it sits from her position.
+`SamusAssets` also holds the chest sprite for the first suit's facing-the-screen pose. Ordinary
+tile publication resolves its `TilesId` in the sheet. The upload's DMA source is kept beside
+the sheet so the NMI leaves the same channel registers. Locked standing pictures name their
+own imported strips through the descriptors carried in the pending NMI batch.
 
 `unkeyed` holds the frames of the poses outside her domain (shinespark, grapple, knockback,
 drained, the elevator's: every pose of the original's with a definition and a delay list that
@@ -333,10 +331,9 @@ that rule, so the format holds each clip once.
 The palette a sprite draws with is its entries' palette field; which colours that palette
 holds (the suit's palette, the visor's cycle) is AF2's `SamusPalettes`.
 
-A clip keeps one frame per step of the animation, the control steps included, because the
-animation's frame number is still the engine's state: frame `n` of a clip is the engine's
-animation frame `n`. Which pose a `HandOver` goes to stays in `data::pose::animation` for
-now: it is motion's, and moves with the pose transitions.
+The importer reads one picture row at each cartridge frame offset and selects the row for
+each compact model step. The appearance importer keeps the same mapping for verification.
+The clip defines the holds and control flow, and the movement owner selects the next pose.
 
 The arm cannon, the charge flare and the speed echoes drawn with her are not in the format yet.
 
@@ -349,8 +346,8 @@ keeps the importer outside the engine crates. Verification uses the public reade
 area map, spritemap and pose data to admit content or project recorded references.
 
 Some existing records still carry platform details. `data::blocks` keeps the cell mark and
-table-bound rules used when the engine places a block. `data::pose::tiles::Graphics` resolves
-upload byte ranges from the banks the importer staged for the runtime.
+table-bound rules used when the engine places a block. `data::dma::Graphics`
+resolves byte ranges for legacy VRAM uploads that name banks.
 
 | Importer | Reads | Knowledge that never leaves `import` |
 | --- | --- | --- |

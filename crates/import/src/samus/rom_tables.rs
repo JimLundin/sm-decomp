@@ -2,7 +2,9 @@
 
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
-use data::pose::{MovementType, PoseDefinition, PoseFacing, PoseId, Poses, Shot};
+pub mod records;
+use self::records::{MovementType, PoseDefinition, PoseFacing, Poses, Shot};
+use data::pose::PoseId;
 
 pub mod animation;
 pub mod spritemaps;

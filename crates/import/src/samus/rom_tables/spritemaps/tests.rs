@@ -1,8 +1,8 @@
 use super::*;
 use crate::rom::Rom;
+use crate::samus::rom_tables::records::animation::AnimationFrame;
+use crate::samus::rom_tables::records::spritemap::Half;
 use data::pose::PoseId;
-use data::pose::animation::AnimationFrame;
-use data::pose::spritemap::Half;
 use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap, SpritemapEntry};
 
 /// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.

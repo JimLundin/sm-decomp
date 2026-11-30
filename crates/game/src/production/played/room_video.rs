@@ -18,8 +18,7 @@ use data::assets::actors::{DoorEnemyTiles, EnemyTilePatch};
 use data::assets::art::TileSheet;
 use data::assets::landing_site::Graphics as StandardGraphics;
 use data::assets::shaft::{OVERLAY_BYTES, OVERLAY_SOURCE, Shaft};
-use data::dma::{BusAddress, ENEMY_TILE_BUFFER};
-use data::pose::tiles::Graphics;
+use data::dma::{BusAddress, ENEMY_TILE_BUFFER, Graphics};
 use interface_hud::{CountdownPicture, HudState};
 use serde::{Deserialize, Serialize};
 use types::sprite_budget::Placing;
@@ -570,8 +569,10 @@ impl RoomVideo {
             let layer = self.video.batch.registers.scroll[1];
             self.video.committed.scroll[1] = layer.latched();
         }
-        if let Some(art) = standing.filter(|art| art.accepts(self.video.batch.standing_strips)) {
-            self.video.publish_standing_strips(&art.graphics);
+        if let Some(art) = standing.filter(|art| {
+            crate::samus_appearance_bridge::elevator::accepts(art, self.video.batch.standing_strips)
+        }) {
+            self.video.publish_standing_strips(art);
         }
         if let Some(platform) = self.pending_platform.take() {
             platform

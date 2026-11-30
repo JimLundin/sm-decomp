@@ -1,9 +1,9 @@
 //! Decode Samus's two half-index tables, spritemaps and position offsets.
 
 use super::POSE_COUNT;
+use super::records::spritemap::{PositionOffsets, SamusSpritemaps, SpritemapIndex};
 use crate::reader::{Reader, Refused};
 use crate::rom::{Lorom, RomAddress};
-use data::pose::spritemap::{PositionOffsets, SamusSpritemaps, SpritemapIndex};
 
 /// Bank `$92`, which holds Samus's spritemaps and their tables.
 const BANK: u8 = 0x92;

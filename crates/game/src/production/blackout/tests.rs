@@ -87,7 +87,7 @@ fn pending() -> (State, Content) {
         },
         Content {
             format,
-            graphics: data::pose::tiles::Graphics::default(),
+            graphics: data::dma::Graphics::default(),
             standing: None,
             hud: None,
             ordinary: Some(ordinary()),
@@ -221,7 +221,7 @@ fn an_unpublished_departure_cannot_be_admitted_as_finished() {
 }
 
 fn standing_art() -> crate::samus_appearance_bridge::elevator::Art {
-    use data::pose::tiles::{Graphics, GraphicsRef};
+    use data::dma::GraphicsRef;
     use samus_appearance::{
         ArtDisplacement, BodyHalf, BodyPiece, ElevatorArt, ObjectSize, ObjectStyle,
         StandingPoseArt, StandingStepArt, Step,
@@ -269,7 +269,12 @@ fn standing_art() -> crate::samus_appearance_bridge::elevator::Art {
             left: standing.clone(),
             right: standing,
         },
-        graphics: Graphics::new(vec![(0xa0, vec![1, 0, 2, 0, 3, 0])]),
+        uploads: [
+            (source(0x8000), Box::<[u8]>::from([1, 0])),
+            (source(0x8002), Box::<[u8]>::from([2, 0])),
+            (source(0x8004), Box::<[u8]>::from([3, 0])),
+        ]
+        .into(),
     }
 }
 

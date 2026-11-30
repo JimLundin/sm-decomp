@@ -1,8 +1,10 @@
 //! The NMI's video commit points (D16, K4): the only places video memory and the committed
 //! registers change. Each copies a part of the batch the main strand built during the frame.
 
+use crate::samus_appearance_bridge::elevator::Art as StandingArt;
+use data::assets::samus::{SpriteSheet, TileUpload};
+use data::dma::{Graphics, GraphicsRef};
 use data::dma::{OAM_BUFFER, PALETTE_BUFFER};
-use data::pose::tiles::{Graphics, GraphicsRef, SamusTiles, TileDefinitionId};
 
 use crate::state::video::{
     BBusRegister, BusAddress, CGRAM_COLOURS, DmaChannel, DmaControl, Mode7, Scroll, StandingStrips,
@@ -22,8 +24,6 @@ const OAM_CHANNEL: usize = 0;
 /// The DMA channel CGRAM, Samus's tiles and the VRAM write table go through (`$80:933A`,
 /// `$80:9376`, `$80:8C83`).
 pub(crate) const VRAM_CHANNEL: usize = 1;
-/// The bytes a DMA with a zero count transfers.
-const FULL_COUNT: usize = 0x1_0000;
 
 impl Video {
     /// Bank `$80` log, update OAM and CGRAM `$80:933A`: DMA 0 copies the OAM buffer to OAM
@@ -94,7 +94,7 @@ impl Video {
     }
 
     // The body's four strip rows are separate from the regular room upload queue.
-    pub(crate) fn publish_standing_strips(&mut self, graphics: &Graphics) -> StandingStrips {
+    pub(crate) fn publish_standing_strips(&mut self, art: &StandingArt) -> StandingStrips {
         let strips = self.batch.standing_strips;
         let transfers = [
             (SAMUS_TOP_TILES, [strips.upper_first, strips.upper_second]),
@@ -108,16 +108,13 @@ impl Video {
         };
         for (destinations, strips) in transfers {
             for (to, strip) in destinations.into_iter().zip(strips) {
-                if let Some(strip) = strip {
+                if let Some((strip, bytes)) =
+                    strip.and_then(|strip| art.uploads.get(&strip).map(|bytes| (strip, bytes)))
+                {
                     channel.control = DmaControl::TO_TWO_REGISTERS;
                     channel.destination = BBusRegister::VramData;
-                    dma_to_vram(
-                        &mut self.memory.vram,
-                        channel,
-                        graphics,
-                        (strip.from, usize::from(strip.words).wrapping_mul(2)),
-                        to,
-                    );
+                    write_words(&mut self.memory.vram, to, 1, words(bytes));
+                    channel.transferred(strip.from.into(), bytes.len());
                 }
             }
         }
@@ -128,14 +125,16 @@ impl Video {
     /// queued, DMA 1 writes its definition's part 1 to `$6000` (the top) or `$6080` (the
     /// bottom) and, unless part 2's size is 0, part 2 from the bytes after it to `$6100` or
     /// `$6180`. The queue stays: the main loop clears it (`$82:8948`).
-    pub fn transfer_samus_tiles(&mut self, tiles: &SamusTiles, graphics: &Graphics) {
+    pub fn transfer_samus_tiles(&mut self, sheet: &SpriteSheet, sources: &[BusAddress]) {
         let queued = self.batch.samus_tiles;
         for (definition, destinations) in [
             (queued.top, SAMUS_TOP_TILES),
             (queued.bottom, SAMUS_BOTTOM_TILES),
         ] {
-            if let Some(definition) = definition {
-                self.transfer_samus_half(tiles, graphics, definition, destinations);
+            if let Some((upload, &source)) =
+                definition.and_then(|id| sheet.upload(id).zip(sources.get(usize::from(id.0))))
+            {
+                self.transfer_samus_half(upload, source, destinations);
             }
         }
     }
@@ -144,34 +143,25 @@ impl Video {
     /// source past the bytes it read and a spent count.
     fn transfer_samus_half(
         &mut self,
-        tiles: &SamusTiles,
-        graphics: &Graphics,
-        definition: TileDefinitionId,
+        upload: &TileUpload,
+        source: BusAddress,
         [first, second]: [VramWord; 2],
     ) {
-        let Some(definition) = tiles.definition(definition) else {
-            return;
-        };
         let Some(channel) = self.dma.get_mut(VRAM_CHANNEL) else {
             return;
         };
         channel.control = DmaControl::TO_TWO_REGISTERS;
         channel.destination = BBusRegister::VramData;
-        let part_one = match definition.first {
-            0 => FULL_COUNT,
-            size => usize::from(size),
-        };
         let vram = &mut self.memory.vram;
-        dma_to_vram(
-            vram,
-            channel,
-            graphics,
-            (definition.source, part_one),
-            first,
-        );
-        if definition.second != 0 {
-            let part_two = (definition.second_source(), usize::from(definition.second));
-            dma_to_vram(vram, channel, graphics, part_two, second);
+        let mut transfer = |bytes: &[u8], source, to| {
+            write_words(vram, to, 1, words(bytes));
+            channel.transferred(source, bytes.len());
+        };
+        transfer(&upload.first, source, first);
+        if !upload.second.is_empty() {
+            let [low, high, ..] = upload.first.len().to_le_bytes();
+            let source = source.advanced(u16::from_le_bytes([low, high]));
+            transfer(&upload.second, source, second);
         }
     }
 }
@@ -182,14 +172,15 @@ fn rom_words(
     from: GraphicsRef,
     bytes: usize,
 ) -> Option<impl Iterator<Item = u16>> {
-    let source = graphics.bytes(from, bytes)?;
-    Some(
-        source
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|&pair| u16::from_le_bytes(pair)),
-    )
+    graphics.bytes(from, bytes).map(words)
+}
+
+fn words(bytes: &[u8]) -> impl Iterator<Item = u16> {
+    bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|&pair| u16::from_le_bytes(pair))
 }
 
 impl DmaChannel {
@@ -210,20 +201,6 @@ impl DmaChannel {
         self.source_bank = past.bank;
         self.count = 0;
     }
-}
-
-/// One DMA of `bytes` from `from` to VRAM at `to`, leaving `channel` as the hardware does.
-fn dma_to_vram(
-    vram: &mut [u16],
-    channel: &mut DmaChannel,
-    graphics: &Graphics,
-    (from, bytes): (GraphicsRef, usize),
-    to: VramWord,
-) {
-    if let Some(words) = rom_words(graphics, from, bytes) {
-        write_words(vram, to, 1, words);
-    }
-    channel.transferred(from.into(), bytes);
 }
 
 /// One upload, and where its DMA read from and how many bytes. ROM graphics the content

@@ -29,7 +29,7 @@ pub struct Content {
     /// The timer's frame and digits.
     pub figures: Figures,
     /// ROM banks referenced by the room's regular VRAM queue.
-    pub graphics: data::pose::tiles::Graphics,
+    pub graphics: data::dma::Graphics,
     /// The selected cartridge format.
     pub format: Format,
     /// Imported body art when the selected scope includes Samus's standing picture.
@@ -440,9 +440,11 @@ impl State {
                     let art = content
                         .standing
                         .as_ref()
-                        .filter(|art| art.accepts(queued))
+                        .filter(|art| {
+                            crate::samus_appearance_bridge::elevator::accepts(art, queued)
+                        })
                         .ok_or(Fault::StandingPicture)?;
-                    serviced = self.video.publish_standing_strips(&art.graphics);
+                    serviced = self.video.publish_standing_strips(art);
                 }
                 regular = self.video.process_vram_writes(&content.graphics);
                 if let Some(platform) = self.platform.take() {

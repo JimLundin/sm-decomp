@@ -429,16 +429,10 @@ impl Her {
         content: &super::Content,
     ) -> Result<Option<crate::state::video::SamusTileUploads>, Fault> {
         content
-            .samus_tiles
+            .samus_body_art
             .as_ref()
             .filter(|_| self.outcome.is_some())
-            .map(|(tiles, _)| {
-                super::samus_tiles::uploads(
-                    tiles,
-                    self.figure,
-                    self.appearance.animation.playhead.step,
-                )
-            })
+            .map(|art| art.uploads(self.figure, self.appearance.animation.playhead.step))
             .transpose()
     }
 

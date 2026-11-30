@@ -14,13 +14,6 @@ const SOLID_CONTACT: WramWord = WramWord {
     offset: 0x0DD0,
 };
 
-pub(super) fn body_art(
-    rom: import::rom::Lorom<'_>,
-) -> Result<data::assets::samus::SamusAssets, Outcome> {
-    import::samus::import(rom)
-        .map_err(|_| crate::replay::data_failure(None, "ordinary Samus body art"))
-}
-
 pub(super) fn dust_art(
     rom: import::rom::Lorom<'_>,
 ) -> Result<data::assets::samus::WallJumpDustArt, Outcome> {

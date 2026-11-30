@@ -1,41 +1,47 @@
-//! Convert her imported clips into the step pictures her ordinary body shows, and the model's
+//! Look up the imported step pictures her ordinary body shows and map the model's
 //! placed pieces into the engine's sprite draws.
 
-use data::assets::samus::{Chest, Frame, SamusAssets, SpriteId, SpriteSheet};
-use data::spritemap::{SpriteAttributes, SpriteSize, SpritemapEntry};
+use data::assets::samus::SamusAssets;
+use data::assets::samus::body::BodyFrame;
+use data::spritemap::{SpriteAttributes, SpriteSize};
 use samus_appearance::{
-    ArtDisplacement, BodyContent, BodyDraw, BodyLook, BodyPiece, ChestPiece, Figure, ObjectSize,
-    ObjectStyle, ScreenPiece, StepPicture,
+    BodyContent, BodyDraw, BodyLook, Figure, ObjectSize, ScreenPiece, Step, StepPicture,
 };
 use types::Pair;
 use types::sprite_budget::Placing;
 
 use crate::intent::{self, SpriteDraw, SpritePiece};
-use crate::production::MovementContent;
+use crate::production::{MovementContent, played::Fault};
+use crate::state::video::SamusTileUploads;
 
 /// Every clip's step pictures, by the clip's place in the imported assets and the step.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BodyArt {
-    assets: SamusAssets,
-    /// Per clip, per frame: its picture, or none where a map it names is missing.
-    pictures: Vec<Vec<Option<StepPicture>>>,
+    assets: SamusAssets<BodyFrame<StepPicture>>,
 }
 
 impl BodyArt {
-    /// The step pictures of `assets`' clips.
+    /// Combine the imported sheet and its step pictures.
     #[must_use]
-    pub fn new(assets: SamusAssets) -> Self {
-        let pictures = assets
-            .clips
-            .iter()
-            .map(|clip| {
-                clip.frames
-                    .iter()
-                    .map(|frame| step_picture(&assets.sheet, assets.chest, frame))
-                    .collect()
-            })
-            .collect();
-        Self { assets, pictures }
+    pub const fn new(assets: SamusAssets<BodyFrame<StepPicture>>) -> Self {
+        Self { assets }
+    }
+
+    pub(crate) fn publish_tiles(&self, video: &mut crate::state::video::Video) {
+        video.transfer_samus_tiles(&self.assets.sheet, &self.assets.upload_sources);
+    }
+
+    pub(crate) fn uploads(&self, figure: Figure, step: Step) -> Result<SamusTileUploads, Fault> {
+        let tiles = self
+            .assets
+            .clip(figure.pose, figure.sprite.into())
+            .and_then(|clip| clip.frames.get(usize::from(step.0)))
+            .and_then(|frame| frame.tiles)
+            .ok_or(Fault::SamusTiles(figure))?;
+        Ok(SamusTileUploads {
+            top: Some(tiles.top),
+            bottom: tiles.bottom,
+        })
     }
 }
 
@@ -52,73 +58,16 @@ pub struct HerBody<'a> {
 impl BodyContent for HerBody<'_> {
     fn step_picture(&self, look: &BodyLook) -> Option<&StepPicture> {
         let art = self.art?;
-        let clip = art
-            .assets
-            .clip_index(look.figure.pose, look.figure.sprite.into())?;
-        art.pictures
-            .get(clip)?
+        art.assets
+            .clip(look.figure.pose, look.figure.sprite.into())?
+            .frames
             .get(usize::from(look.step.0))?
+            .picture
             .as_ref()
     }
 
     fn half_height(&self, figure: &Figure) -> Option<u16> {
         self.movement.radius(figure.pose).map(|radius| radius.y.0)
-    }
-}
-
-fn step_picture(sheet: &SpriteSheet, chest: Chest, frame: &Frame) -> Option<StepPicture> {
-    // A frame that names a map the sheet lacks has no picture.
-    let map = |id: Option<SpriteId>| {
-        id.map_or(Some(None), |id| {
-            sheet
-                .sprite(id)
-                .map(|map| Some(map.entries.iter().map(body_piece).collect()))
-        })
-    };
-    Some(StepPicture {
-        displacement: ArtDisplacement(i32::from(frame.origin_y)),
-        upper: map(frame.top)?,
-        chest: frame.chest.then(|| chest_piece(chest)),
-        lower: map(frame.bottom)?,
-    })
-}
-
-fn chest_piece(chest: Chest) -> ChestPiece {
-    let look = chest.attributes;
-    ChestPiece {
-        left: i32::from(chest.left),
-        up: i32::from(chest.up),
-        tile: look.tile,
-        palette: look.palette,
-        priority: look.priority,
-        flips: Pair {
-            x: look.flip_x,
-            y: look.flip_y,
-        },
-    }
-}
-
-/// An imported map entry as a body piece offset from the art origin.
-pub(crate) fn body_piece(entry: &SpritemapEntry) -> BodyPiece {
-    let attributes = entry.attributes;
-    BodyPiece {
-        position: Pair {
-            x: i32::from(entry.x),
-            y: i32::from(entry.y.cast_signed()),
-        },
-        style: ObjectStyle {
-            tile: attributes.tile,
-            palette: attributes.palette,
-            size: match entry.size {
-                SpriteSize::Small => ObjectSize::Small,
-                SpriteSize::Large => ObjectSize::Large,
-            },
-            priority: attributes.priority,
-            flips: Pair {
-                x: attributes.flip_x,
-                y: attributes.flip_y,
-            },
-        },
     }
 }
 

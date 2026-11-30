@@ -78,7 +78,7 @@ fn first_owners(
         state,
         blackout::Content {
             figures: import::countdown::import(rom).unwrap(),
-            graphics: data::pose::tiles::Graphics::default(),
+            graphics: data::dma::Graphics::default(),
             format,
             standing: Some(standing),
             hud: Some(hud),

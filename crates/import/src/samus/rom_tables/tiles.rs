@@ -2,13 +2,13 @@
 
 use super::POSE_COUNT;
 use super::animation::reached;
+use super::records::Poses;
+use super::records::animation::{AnimationDelays, DelayList};
+use super::records::tiles::{FrameTiles, SamusTiles, TileDefinition, TileDefinitionId};
 use crate::reader::{Reader, Refused};
 use crate::rom::{Lorom, RomAddress};
-use data::pose::animation::{AnimationDelays, DelayList};
-use data::pose::tiles::{
-    FrameTiles, Graphics, GraphicsRef, SamusTiles, TileDefinition, TileDefinitionId,
-};
-use data::pose::{PoseId, Poses};
+use data::dma::{Graphics, GraphicsRef};
+use data::pose::PoseId;
 
 /// Bytes in a `LoROM` bank's ROM half.
 const BANK_BYTES: usize = 0x8000;

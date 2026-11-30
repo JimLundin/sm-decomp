@@ -2,7 +2,7 @@ use super::queue;
 use crate::state::video::Video;
 use data::assets::ridley_ribs::{STRIP_WORDS, Strip};
 use data::dma::BusAddress;
-use data::pose::tiles::Graphics;
+use data::dma::Graphics;
 
 #[test]
 fn restored_ribs_queue_publishes_two_complete_rows() {

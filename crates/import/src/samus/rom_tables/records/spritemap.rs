@@ -2,7 +2,7 @@
 
 use super::PoseId;
 use super::animation::AnimationFrame;
-use crate::spritemap::Spritemap;
+use data::spritemap::Spritemap;
 
 /// Landing offsets: poses 0xA4 to 0xA7, four frames each.
 pub const LANDING_FRAMES: usize = 16;

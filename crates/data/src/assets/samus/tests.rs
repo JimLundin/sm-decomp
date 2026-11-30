@@ -12,21 +12,20 @@ fn key(body: Body, action: Action, aim: Aim) -> Pose {
     }
 }
 
-fn asset(key: Pose, worn: Worn) -> Clip {
-    Clip {
+fn asset(key: Pose, worn: Worn) -> PoseArt {
+    PoseArt {
         key,
         worn,
         frames: Vec::new(),
-        end: ClipEnd::HandOver,
     }
 }
 
-fn assets(clips: Vec<Clip>) -> SamusAssets {
+fn assets(clips: Vec<PoseArt>) -> SamusAssets {
     SamusAssets {
         sheet: SpriteSheet::default(),
         clips,
         unkeyed: Vec::new(),
-        running: Vec::new(),
+        upload_sources: Vec::new(),
         chest: Chest {
             left: 0,
             up: 0,

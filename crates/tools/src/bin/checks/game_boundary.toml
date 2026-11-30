@@ -295,9 +295,6 @@ leaks = [
     "4.2, samus_appearance and boss_ceres_ridley: when her body is drawn",
 ]
 
-["crates/game/src/production/played/samus_tiles.rs"]
-decisions = 0
-
 ["crates/game/src/production/played/save_snapshot.rs"]
 decisions = 7
 
@@ -406,13 +403,10 @@ leaks = [
 decisions = 0
 
 ["crates/game/src/samus_appearance_bridge/body.rs"]
-decisions = 5
+decisions = 3
 
 ["crates/game/src/samus_appearance_bridge/elevator.rs"]
-decisions = 9
-
-["crates/game/src/samus_appearance_bridge/import.rs"]
-decisions = 36
+decisions = 2
 
 ["crates/game/src/state/owned.rs"]
 decisions = 0

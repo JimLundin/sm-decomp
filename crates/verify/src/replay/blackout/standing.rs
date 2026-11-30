@@ -2,16 +2,16 @@
 
 use super::{ExpectedCut, Outcome, data_failure, word};
 use crate::replay::compare::Observation;
+use data::dma::GraphicsRef;
 use data::pose::PoseId;
-use data::pose::animation::AnimationFrame;
-use data::pose::tiles::GraphicsRef;
 use game::production::Production;
 use game::production::blackout::{Output, StandingFrame};
 use game::samus_appearance_bridge::elevator::Art;
-use game::samus_appearance_bridge::{Clips, figure_of};
 use game::state::video::{RomWords, StandingStrips};
 use import::rom::{Lorom, RomAddress};
+use import::samus::clips::{Clips, figure_of};
 use import::samus::rom_tables;
+use import::samus::rom_tables::records::animation::AnimationFrame;
 use oracle_record::{Cut, FrameRecord, NmiKind};
 use samus_appearance::{ShaftView, Step};
 use types::{Pair, Pose};
@@ -40,9 +40,7 @@ impl LockedLook {
         let id = PoseId(word(r, 0xa1c)?);
         let pose = figure_of(id).ok_or_else(bad)?.pose;
         let poses = rom_tables::poses(rom).map_err(|_| bad())?;
-        let delays = rom_tables::animation::delays(rom, &poses).map_err(|_| bad())?;
-        let paces = rom_tables::animation::paces(rom).map_err(|_| bad())?;
-        let clips = Clips::import(&delays, &paces).map_err(|_| bad())?;
+        let clips = Clips::import(rom, &poses).map_err(|_| bad())?;
         let frame = AnimationFrame(word(r, 0xa96)?);
         let step = clips
             .poses()
@@ -103,15 +101,9 @@ pub(in crate::replay) fn admit_art(
 }
 
 pub(in crate::replay) fn load_art(rom: Lorom<'_>) -> Result<Art, ()> {
-    let tables = import::samus::read_tables(rom).map_err(|_| ())?;
-    Art::from_tables(
-        &tables.poses,
-        &tables.delays,
-        &tables.spritemaps,
-        &tables.tiles,
-        tables.graphics,
-    )
-    .map_err(|_| ())
+    import::samus::art(rom)
+        .map(|art| art.standing)
+        .map_err(|_| ())
 }
 
 fn pending(record: &FrameRecord, rom: Lorom<'_>) -> Result<StandingStrips, Outcome> {
