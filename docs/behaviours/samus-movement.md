@@ -355,7 +355,7 @@ The ball `Still` is the ball at rest. While her body grows or shrinks, she moves
   doing.
 - params: the speed-up step and the top speed for each activity (the table); the brake, 0.8000 a
   frame.
-- switch: parameter (the top speed's test is `WordwiseTopSpeed`'s).
+- switch: parameter, the top speed's test is `WordwiseTopSpeed`'s.
 
 | She is | Speeds up by | Top speed |
 | --- | --- | --- |
@@ -1924,8 +1924,8 @@ acts on her motion as below. These rules are Samus's; other actors get their own
 - kind: quirk.
 - summary: how solid enemies stop her, judged by the gap between the boxes.
 - params: the reach's 1 px.
-- switch: none (the 1 px is the pixel a move's subpixel part reaches into, which the boxes' whole
-  pixels then measure, not a distance a game could set apart from them).
+- switch: none, the 1 px is the pixel a move's subpixel part reaches into, which the boxes' whole
+  pixels then measure, not a distance a game could set apart from them.
 - Her box and an enemy's are each centre ± half-size.
 - Moving left or up with the move's end subpixel not 0, or moving right or down with her start's
   subpixel or the move's not 0 → her reach is her box at the move's end pushed 1 px further on;
@@ -2112,9 +2112,9 @@ acts on her motion as below. These rules are Samus's; other actors get their own
   C-slope-fall-walk).
 - The aim change's step (`AimingAndShooting`) is a horizontal move too: on a 0.C0 floor it moves
   her 0.C000.
-- checked: harness (S1 samus-input-poses:512, S2 r01:717; the moves of r01:625-630 at 0.C0 and of
-  r06:123-126 at 0.D8, aim steps included); constructed (C-slope-turn-walk and C-slope-fall-walk,
-  S1's and S2's rules over an invented room, C-slope-walk-left, C-slope-walk-air,
+- checked: oracle (harness: S1 samus-input-poses:512, S2 r01:717; the moves of r01:625-630 at
+  0.C0 and of r06:123-126 at 0.D8, aim steps included); constructed (C-slope-turn-walk and
+  C-slope-fall-walk, S1's and S2's rules over an invented room, C-slope-walk-left, C-slope-walk-air,
   C-slope-walk-ceiling; the limit before the factor, C-attempt-request-stages).
 
 ### TouchedCells
@@ -2169,8 +2169,8 @@ acts on her motion as below. These rules are Samus's; other actors get their own
   C-touch-wall]
 - So when the rows of her top edge and her centre are one, and her bottom edge's another, that
   cell is reported twice.
-- checked: harness (W15: the near-wall test reaches item-morph-ball's item cell, and the game
-  picks the item up); original only (area-brinstar's scrolling cells; W15's pose-fit looks);
+- checked: oracle (harness, W15: the near-wall test reaches item-morph-ball's item cell, and the
+  game picks the item up); original only (area-brinstar's scrolling cells; W15's pose-fit looks);
   constructed (C-near-wall-item, W15's cells over an invented room, C-touch-run, C-touch-wall,
   C-touch-fall-odd, C-touch-inside-twice, C-touch-stop-first, C-touch-enemy-first,
   C-touch-aim-step, the C-kind vectors, and the looks' cells in C-fit-ceiling,
@@ -2212,8 +2212,8 @@ acts on her motion as below. These rules are Samus's; other actors get their own
 - A reacting cell → the world answers its solid-or-air for each touch, and the answer may change
   from one touch to the next (a floor that crumbles holds her, then falls away)
   [C-kind-reacting-air, C-kind-reacting-solid]
-- checked: original only; constructed (C-kind-spikes, C-kind-door, C-kind-reacting-air,
-  C-kind-reacting-solid, C-kind-stand-in).
+- checked: constructed (C-kind-spikes, C-kind-door, C-kind-reacting-air, C-kind-reacting-solid,
+  C-kind-stand-in, C-refuse-touch, C-refuse-after-stop, C-refuse-stand-in); also on the original.
 
 
 ### HerMotionAsksSpans

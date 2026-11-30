@@ -317,7 +317,7 @@ Cells: phase, frames of work, next phase
   constructed.
 
 ### Fading
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: each colour of a fade moves to its goal in even steps, each channel on its own.
 - params: the steps, `d` = 12.
 - switch: **Parameter**, the steps (params).
@@ -386,7 +386,7 @@ Cells: phase, frames of work, next phase
   `Down`: no cached row passes a door up or down); constructed.
 
 ### Sliding
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: the view slides across into the next room by a fixed step every frame, whatever the
   game's work, and stops on its arrival.
 - params: the step, `s` = 4 px; the slide's length, `n` = 64 frames left or right, 57 up or down.
@@ -411,7 +411,7 @@ Cells: phase, frames of work, next phase
   constructed (the adjusted step and lengths).
 
 ### Carrying
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: she is carried along with the slide at the doorway's speed, or the passage's own.
 - params: the speeds when the doorway gives none: `0.C800` px a frame left or right, `1.8000` up
   or down.
@@ -498,7 +498,8 @@ Cells: phase, frames of work, next phase
 - switch: Fixed.
 - Every frame of the passage → her pose, facing, speeds and momentum are as the touch left them;
   play goes on with them (a harness case only: the vectors hold no pose)
-- checked: oracle, harness only (her pose, speeds and momentum at every frame of 18 passages).
+- checked: original only (the oracle's harness alone: her pose, speeds and momentum at every
+  frame of 18 passages).
 
 ### WhatRuns
 - kind: mechanic.

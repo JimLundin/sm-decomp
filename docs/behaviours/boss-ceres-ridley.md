@@ -212,7 +212,7 @@ back: a vector's `before` builds it and its `after` reads it.
 - checked: oracle (the harness, every run of a door in the cached rows); constructed (every vector).
 
 ### SheIsNear
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: a door sees her when she was within a set distance of its position on both axes at the
   end of the last frame.
 - params: the reach, `r` = 48 px.
@@ -249,7 +249,7 @@ back: a vector's `before` builds it and its `after` reads it.
 - checked: oracle (every room start in the cached rows); constructed.
 
 ### Polling
-- kind: parameter.
+- kind: mechanic.
 - summary: a door that is closed or open looks for her every few frames.
 - params: the poll, `p` = 2 frames.
 - switch: **Parameter**, the poll (params).
@@ -258,7 +258,7 @@ back: a vector's `before` builds it and its `after` reads it.
 - checked: oracle (every poll in the cached rows); constructed (the adjusted poll).
 
 ### Opening
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: a closed door that sees her hisses and slides open over four figures, staying solid
   until it is open; then it is hidden and she can pass.
 - params: the hold, `h` = 5 frames for each figure.
@@ -275,7 +275,7 @@ back: a vector's `before` builds it and its `after` reads it.
 - checked: oracle (the nine openings in the cached rows); constructed.
 
 ### Closing
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: an open door that no longer sees her shows itself again and slides shut over four
   figures, without a sound and without looking for her until it is closed.
 - params: the hold, `h` = 5 frames for each figure.
@@ -337,7 +337,7 @@ back: a vector's `before` builds it and its `after` reads it.
 ## 3. The station
 
 ### EscapeShakes
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: during the escape, each door keeps the station shaking: whenever the screen is still,
   a door's run starts a small shake, and now and then a strong one.
 - params: the chance of a strong shake, `c` = 128 in 4,096; the small shake, 1 px for 2 frames;
@@ -553,7 +553,7 @@ the last two.
 - checked: oracle (the arrival, recorded case A1); constructed.
 
 ### PadWaits
-- kind: parameter.
+- kind: mechanic.
 - summary: the pad holds her still for a second before it starts to lower her.
 - params: the wait, `w` = 60 frames; a rule from 0 to 32,768 frames.
 - switch: **Parameter**, the wait (params).
@@ -566,7 +566,7 @@ the last two.
 - checked: oracle (recorded cases A2 to A5); constructed (the adjusted wait).
 
 ### PadCarries
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: each run once its wait is over, the pad lowers her one pixel and is drawn 28 px below
   where she stood, until she stands on the shaft's floor; then it lets her go.
 - params: the floor, `f` = 72 px.
@@ -628,7 +628,7 @@ the last two.
   and the fade in's first frame of work in `chain-any-0010-DF8D`); constructed.
 
 ### BeaconCycles
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: each turn of the shaft's lights chooses the beacon's colour set before
   a door's fade has taken a step.
 - params: the rhythm, `r` = 8 frames a step; a rule from 1 to 65,535 frames.
@@ -693,7 +693,7 @@ positions in hex, as part 1 does.
 - checked: oracle (recorded case N2, the room start in the cached rows); constructed.
 
 ### SlamShut
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: then it slams shut over four figures, quickly and silently, near her or not.
 - params: the slam's hold, `s` = 2 frames for each figure.
 - switch: **Parameter**, the slam's hold (params).
@@ -804,7 +804,7 @@ this spec allows and read it back.
 - checked: oracle (recorded case K1); constructed.
 
 ### RidleyWaits
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: once the door's passage into his room is over he waits a fixed while in the dark, then
   wakes.
 - params: the wait, `w` = 512 frames; a rule from 1 to 32,768.
@@ -940,7 +940,7 @@ read it back.
   constructed.
 
 ### BodyFadesIn
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: then his body fades in from black, one colour set every `p` runs; with its last set
   he turns tangible and the fight's music starts.
 - params: the pace, `p` = 2 runs; a rule from 1 to 255. The body's colour sets (content).
@@ -1084,7 +1084,7 @@ movement's reaction in the same frame starts the push.
   the escape); constructed.
 
 ### TailHits
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: tangible, he hits her when her body comes within reach of his tail's tip and her
   protection has run out; she is pushed away from the tip.
 - params: the tail's reach, `t` = 14 px (rule `tail_reach`); a rule from 0 to 255. The push
@@ -1606,7 +1606,7 @@ hands that worth to samus-health with the hit.
   in the rows); constructed.
 
 ### VentRests
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: between puffs the vent rests unseen, then puffs again.
 - params: the rest, `p` = 64 runs (rule `steam_rest`); a rule from 1 to 255.
 - switch: **Parameter**, the rest (params).
@@ -2370,6 +2370,7 @@ their own map's encoder rule. [FP-order-early, FP-order-late, FP-order-escape]
 - summary: the baby's ordinary picture and attached door change place in
   the draw order as the fight starts.
 - params: none.
+- switch: Fixed.
 - Before ordinary animation begins → the baby and attached door draw
   before the room layers. [FP-order-early]
 - With ordinary animation active before the getaway → the ordinary baby and
@@ -2551,11 +2552,12 @@ A step is one cut of a door's passage: the progress room loading reports there, 
   [S-burst-strong-to-small, S-burst-small-to-strong, S-burst-recorded]
 - So a burst can turn the door's strong shake into a small one, or a small one into a strong
   one, as the door's chance reads the drawn number.
-- checked: original only for the order: the overlay is at the head, so its turn comes first
-  (`ActorsTakeTurns`); the records can't tell the order, as on the shaft's three recorded bursts
-  on frames its door started a shake the drawn number and the frame's fall on the same side of
-  the chance. Oracle for the draw advancing the number (the number after the frame's turns at
-  those bursts). Constructed (each side).
+- checked: oracle (S-burst-recorded: the draw advancing the number, the number after the frame's
+  turns at the shaft's three recorded bursts); constructed (S-no-burst, S-burst-strong-to-small,
+  S-burst-small-to-strong: each side); original only for the order: the overlay is at the head, so
+  its turn comes first (`ActorsTakeTurns`); the records can't tell the order, as on those bursts on
+  frames its door started a shake the drawn number and the frame's fall on the same side of the
+  chance.
 
 ### StageAsLeft
 - kind: mechanic.
@@ -2867,8 +2869,10 @@ numbered as the tip's look.
   x word reaching 65,536 or more → y is one line lower [RP-body-carry]
 - A piece with y from 0 to 255 → drawn there; any other y → parked: drawn on line 240, below
   the picture, keeping its slot [RP-body-hidden]
-- checked: original only for the carry and his shake (on every cached cut where his shake
-  runs he is above the room, at y −192); constructed.
+- checked: constructed (RP-body, RP-body-cull, RP-body-hidden, RP-body-carry, RP-body-gone,
+  RP-early-view, RP-early-view-before, RP-body-jitter-left, RP-body-jitter-right, RP-body-still);
+  original only for the carry and his shake (on every cached cut where his shake runs he is above
+  the room, at y −192).
 
 ### PartPalettes
 - kind: mechanic.

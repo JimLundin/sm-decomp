@@ -84,8 +84,8 @@ as it was.
 - `Wrapping`, `n` at least 1, `u + n` at most `S - 1` → piece `i` (from 0) at `Slot(u + i)`;
   `u = u + n` [C-wrapping, C-wrapping-in-turn, C-wrapping-to-the-last, A-16-wrapping,
   A-256-does-not-wrap].
-- checked: original only (C-wrapping, C-wrapping-in-turn, C-wrapping-to-the-last), with the
-  adjusted tables (A-16-wrapping, A-256-does-not-wrap).
+- checked: constructed (C-wrapping, C-wrapping-in-turn, C-wrapping-empty, C-wrapping-to-the-last,
+  C-wrapping-empty-past-the-reach), with the adjusted tables (A-16-wrapping, A-256-does-not-wrap).
 
 ### WrappingDrawWraps
 
@@ -100,8 +100,9 @@ as it was.
 - A picture that ends exactly on the table's last slot leaves `u = 0`, so the frame's end hides
   every slot and the frame shows no sprites [C-wrap-exactly-shows-none]. One that runs past it
   leaves only the wrapped pieces showing [C-wrap-past-shows-two].
-- checked: original only (C-wrap-exactly, C-wrap-past, C-wrap-longer-than-the-table,
-  C-wrap-exactly-shows-none, C-wrap-past-shows-two); no recorded frame wraps.
+- checked: constructed (C-wrap-exactly, C-wrap-past, C-wrap-longer-than-the-table,
+  C-wrap-exactly-shows-none, C-wrap-past-shows-two), with the adjusted table (A-16-wraps); no
+  recorded frame wraps.
 
 ### CappedDrawStopsWhenFull
 
@@ -127,7 +128,8 @@ as it was.
 - switch: parameter
 - `Lone`, `u` at most `S - 1` → `Slot(u)`; `u = u + 1` [C-lone, C-lone-in-the-last-slot,
   C-wrapping-in-turn, C-lone-sprites-past-the-end, A-16-lone, A-256-lone-not-refused].
-- checked: original only (C-lone, C-lone-in-the-last-slot), with the adjusted tables.
+- checked: constructed (C-lone, C-lone-in-the-last-slot, C-lone-sprites-past-the-end,
+  C-wrapping-in-turn), with the adjusted tables (A-16-lone, A-256-lone-not-refused).
 
 ## Past the table's end
 
@@ -145,9 +147,11 @@ as it was.
   from 1 at `Slot((u + i) mod S)`; `u = (u + n) mod S` [C-wrapping-on-a-full-table,
   C-wrapping-past-the-end, C-wrapping-at-the-reach, C-capped-then-wrapping,
   A-16-wrapping-past-the-end].
-- checked: original only (C-lone-past-the-end, C-lone-at-the-reach,
-  C-wrapping-on-a-full-table, C-wrapping-past-the-end); no recorded frame fills the table
-  before a lone sprite or a wrapping picture.
+- checked: constructed (C-lone-past-the-end, C-lone-at-the-reach, C-lone-sprites-past-the-end,
+  C-wrapping-on-a-full-table, C-wrapping-past-the-end, C-wrapping-at-the-reach,
+  C-capped-then-wrapping), with the adjusted tables (A-16-lone-past-the-end,
+  A-16-wrapping-past-the-end, A-256-lone-at-the-reach); no recorded frame fills the table before a
+  lone sprite or a wrapping picture.
 
 ### PastTheReachRefused
 
@@ -160,7 +164,8 @@ as it was.
   [C-lone-refused, C-wrapping-refused, A-16-lone-refused].
 - `Capped`, or `Wrapping` with `n` of 0, `u` of `R` → as their own entries, never refused
   [C-capped-past-the-reach, C-wrapping-empty-past-the-reach].
-- checked: original only (C-lone-refused, C-wrapping-refused).
+- checked: constructed (C-lone-refused, C-wrapping-refused, C-wrapping-empty-past-the-reach,
+  C-capped-past-the-reach), with the adjusted table (A-16-lone-refused).
 
 ## What a frame shows
 

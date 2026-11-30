@@ -304,7 +304,7 @@ of them in any value this spec allows, read them back, carry them and restore th
 ## 6. The fade out and the end
 
 ### PictureDarkens
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: the picture darkens one level every `d + 1` frames; at level 1 the next step blanks
   it.
 - params: the rhythm, `d` = 1 frame; a rule from 0 to 32,768 frames.
@@ -372,7 +372,9 @@ of them in any value this spec allows, read them back, carry them and restore th
 - Its x does not decide it: a sprite anywhere across is drawn while its y is in range
   (C-far-edges). Which of its pieces land on the screen is `PiecesArePlaced`'s, and which the
   screen has room for is the budget's (#1012).
-- checked: original only (the game's scene keeps every sprite in range); constructed.
+- checked: oracle (R-draw-order); constructed (C-far-edges, C-far-vortex, C-pieces-edges,
+  C-pieces-low); original only for sprites out of range (the game's scene keeps every sprite in
+  range).
 
 ### SpritesDrawFrontToBack
 - kind: mechanic.
