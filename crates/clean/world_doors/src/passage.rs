@@ -83,6 +83,5 @@ pub struct Arrival {
     pub way: Heading,
     pub view: Pair<Px>,
     pub speed: Option<Fixed>,
-    /// Samus's authored position in the destination room, including fractions.
     pub spawn: Option<Position>,
 }
