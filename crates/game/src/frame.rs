@@ -1,3 +1,6 @@
+#[path = "frame/zebes.rs"]
+pub(crate) mod zebes;
+
 use crate::World;
 use enum_map::{Enum, EnumMap};
 

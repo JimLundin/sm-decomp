@@ -1,3 +1,4 @@
+use game::production::played::zebes::Cut;
 use game::production::played::zebes::{Colours, Flow, LoadDestination, Output, Rules, State};
 use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionFault, ProductionOutputs,
@@ -6,7 +7,8 @@ use game::production::{
 use game::state::owned::OwnedState;
 use game::state::video::Oam;
 use oracle_record::FrameRecord;
-use screens_zebes::{ColourEffectRequest, FrameAdvance};
+use screens_zebes::ColourEffectRequest;
+use types::Fixed;
 use types::zebes::{Brightness, FlightView, ScenePicture, StarField, SubtitleChoice, ZebesStage};
 
 use super::compare::Observation;
@@ -122,17 +124,17 @@ pub(super) fn admit_seed(
     Ok((production, content, rules))
 }
 
-pub(super) const fn cadence(record: &FrameRecord) -> FrameAdvance {
+pub(super) const fn cadence(record: &FrameRecord) -> Cut {
     if super::played::platform::finished(record) {
-        FrameAdvance::Finished
+        Cut::Finished
     } else {
-        FrameAdvance::BorrowedLag
+        Cut::BorrowedLag
     }
 }
 
 pub(super) fn advance(
     production: &mut Production,
-    input: FrameAdvance,
+    input: Cut,
     cut: u64,
 ) -> Result<ProductionOutputs, Outcome> {
     match production.advance(AdvanceInput::Zebes(input)) {
@@ -213,6 +215,8 @@ pub(super) fn actual(
         ZebesStage::Leaving => (8, 0, 0),
         ZebesStage::Complete => (9, 0, 0),
     };
+    let [x_whole, x_fraction] = fixed_words(owned.pose.scroll.x);
+    let [y_whole, y_fraction] = fixed_words(owned.pose.scroll.y);
     let mut fields = vec![
         quantity("stage", phase),
         quantity(
@@ -236,11 +240,11 @@ pub(super) fn actual(
             "pose",
             [
                 u16::from(owned.pose.angle.0),
-                owned.pose.zoom.0,
-                owned.pose.scroll.x.pixel.cast_unsigned(),
-                owned.pose.scroll.x.fraction,
-                owned.pose.scroll.y.pixel.cast_unsigned(),
-                owned.pose.scroll.y.fraction,
+                owned.pose.zoom.get(),
+                x_whole,
+                x_fraction,
+                y_whole,
+                y_fraction,
             ],
         ),
         packed(
@@ -258,8 +262,7 @@ pub(super) fn actual(
                 picture.plane.matrix.c,
                 picture.plane.matrix.d,
             ]
-            .into_iter()
-            .map(plane_word),
+            .map(i16::cast_unsigned),
         ),
         quantity("energy", state.health.energy.whole.get()),
         quantity("maximum", state.maximum),
@@ -269,13 +272,9 @@ pub(super) fn actual(
     ];
     for (which, _, _) in PICTURES {
         let at = owned.pictures[which].map(|motion| {
-            [
-                motion.position.x.pixel.cast_unsigned(),
-                motion.position.x.fraction,
-                motion.position.y.pixel.cast_unsigned(),
-                motion.position.y.fraction,
-                motion.speed.0,
-            ]
+            let [x_whole, x_fraction] = fixed_words(motion.position.x);
+            let [y_whole, y_fraction] = fixed_words(motion.position.y);
+            [x_whole, x_fraction, y_whole, y_fraction, motion.speed.0]
         });
         fields.push(packed(
             &format!("motion.{which:?}"),
@@ -344,9 +343,12 @@ pub(super) const fn destination_word(destination: LoadDestination) -> u16 {
     }
 }
 
-const fn plane_word(value: i32) -> u16 {
-    let [lo, hi, ..] = value.to_le_bytes();
-    u16::from_le_bytes([lo, hi])
+const fn fixed_words(position: Fixed) -> [u16; 2] {
+    let [fraction_low, fraction_high, whole_low, whole_high] = position.0.to_le_bytes();
+    [
+        u16::from_le_bytes([whole_low, whole_high]),
+        u16::from_le_bytes([fraction_low, fraction_high]),
+    ]
 }
 
 fn oam_bytes(entries: impl IntoIterator<Item = [u8; 4]>, high: &[u8]) -> Vec<u8> {
@@ -375,7 +377,7 @@ pub(super) fn expected(
     let w = |at| word(current, at);
     let b = |at| byte(current, at);
     let loading = w(GAME_FLOW)? == LOADING_FLOW;
-    let held = cadence(current) == FrameAdvance::BorrowedLag;
+    let held = cadence(current) == Cut::BorrowedLag;
     let setup = !held && word(previous, SCENE)? == 0xc699;
     let stage = stage(current, loading)?;
     let raw_light = b(0x0051)?;

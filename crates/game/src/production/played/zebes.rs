@@ -1,11 +1,12 @@
 use data::assets::zebes::Zebes;
-use screens_zebes::{ColourEffectRequest, FrameAdvance, FrameReport, Handoff, RestoreFullEnergy};
+use screens_zebes::{ColourEffectRequest, FrameReport, Handoff, RestoreFullEnergy};
 use serde::{Deserialize, Serialize};
 use types::colour_effects::ColourEffectsState;
 use types::zebes::{SubtitleChoice, ZebesStage, ZebesState};
 use world_palette_effects::Request;
 
 use crate::intent::SpriteDraw;
+pub use crate::production::systems::zebes::Cut;
 use crate::state::video::{Colour, NmiBatch, Oam};
 use types::Pair;
 use types::sprite_budget::Placing;
@@ -143,7 +144,7 @@ impl State {
         &mut self,
         content: &Zebes,
         rules: Rules,
-        cut: FrameAdvance,
+        cut: Cut,
     ) -> Result<Output, Fault> {
         if let Flow::Loading(destination) = self.flow {
             return Err(match destination {
@@ -156,10 +157,15 @@ impl State {
         } else {
             SubtitleChoice::EnglishOnly
         };
-        let scene =
-            screens_zebes::step(&mut self.scene, &content.scene, rules.scene, subtitles, cut);
+        let scene = crate::production::systems::zebes::step(
+            &mut self.scene,
+            &content.scene,
+            rules.scene,
+            subtitles,
+            cut,
+        );
         self.play_colours(content, rules.effects, scene.requests.colour_effect, cut)?;
-        if cut == FrameAdvance::Finished {
+        if cut.finished() {
             self.finished = self.finished.wrapping_add(1);
             self.draw(content, &scene)?;
         }
@@ -195,7 +201,7 @@ impl State {
         content: &Zebes,
         rules: world_palette_effects::Rules,
         request: Option<ColourEffectRequest>,
-        cut: FrameAdvance,
+        cut: Cut,
     ) -> Result<(), Fault> {
         let requests = match request {
             Some(ColourEffectRequest::ReplaceActive { accent, .. }) => {
@@ -207,7 +213,7 @@ impl State {
             ) => vec![Request::Start(effect)],
             None => Vec::new(),
         };
-        let frames = u8::from(cut == FrameAdvance::Finished);
+        let frames = u8::from(cut.finished());
         let Colours { palette, effects } = &mut self.colours;
         world_palette_effects::play_cut(
             effects,

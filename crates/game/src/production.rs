@@ -102,7 +102,7 @@ pub enum AdvanceInput<'a> {
     Discovery(discovery::Frame),
     Departure(departure::Input),
     LandingSite(landing_site::Work),
-    Zebes(screens_zebes::FrameAdvance),
+    Zebes(zebes::Cut),
     HealthTail(&'a health_tail::Frame),
     Connected {
         inputs: &'a connected::inputs::Inputs,
