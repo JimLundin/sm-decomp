@@ -23,7 +23,6 @@ pub struct PlacedDoor {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DoorCellPlacement {
-    // Conditional versions are kept in evaluation order and the default follows them.
     pub version: usize,
     pub cell: types::Cell,
     pub flag: bool,
@@ -187,7 +186,6 @@ impl Room {
     #[must_use]
     pub fn level(&self, version: usize) -> Option<Vec<Block>> {
         let mut level = self.version(version)?.level.clone();
-        // An unresolved cartridge mark can stay in the level only while it is out of reach of all placements.
         if level.iter().any(
             |block| matches!(block.kind, BlockKind::Door(mark) if mark.place() < self.doors.len()),
         ) {
