@@ -445,15 +445,24 @@ fn cell(index: u16, width: u16) -> types::Cell {
 pub fn door_cells(
     world: &World,
     here: data::id::RoomId,
-    entry: &shaft_entry::State,
+    grid: &world_blocks::RoomCells,
 ) -> Result<Vec<DoorCell>, LoadFault> {
+    use types::room_cell::{CellKind, Mark};
+
     let room = world.room(here).ok_or(LoadFault::NotInWorld(here))?;
     let mut cells = Vec::new();
-    for (block, at) in entry.cells.iter().zip(0_u16..) {
-        let BlockKind::Door(door) = block.kind else {
+    for (block, at) in grid.cells().iter().zip(0_u16..) {
+        if block.kind != CellKind::Door {
             continue;
+        }
+        let Mark::Door(door) = &block.mark else {
+            return Err(LoadFault::DoorNotListed(here));
         };
-        let leads = match room.doors.get(door.place()).map(|door| door.exit) {
+        let leads = match room
+            .doors
+            .get(usize::from(door.door.get()))
+            .map(|door| door.exit)
+        {
             Some(Door::To(through)) => Leads::Doorway {
                 doorway: types::DoorwayId(through.0),
                 items_dark: items_dark(world, entered_room(world, through)?)?,
@@ -462,7 +471,7 @@ pub fn door_cells(
             None => return Err(LoadFault::DoorNotListed(here)),
         };
         cells.push(DoorCell {
-            cell: cell(at, entry.width),
+            cell: cell(at, u16::from(grid.width())),
             leads,
         });
     }

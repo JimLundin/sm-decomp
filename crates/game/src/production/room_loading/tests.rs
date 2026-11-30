@@ -308,7 +308,11 @@ fn a_new_games_start_loads_its_default_version_over_the_goal_it_began_with() {
     assert_eq!(row(goal, 5), colours(0x0055));
     assert_eq!(started.actors.doors.len(), 1);
     assert_eq!(
-        door_cells(&rooms().world, started.room.id, &started.room.entry),
+        door_cells(
+            &rooms().world,
+            started.room.id,
+            started.room.geometry.cells()
+        ),
         Err(LoadFault::DoorNotListed(ROOM)),
         "the fixture's door at place 5 is past the room's two doors"
     );
@@ -371,13 +375,13 @@ fn building_the_room_gives_its_blocks_its_doors_by_cell_and_its_screens() {
         "a door the room lacks doesn't"
     );
     assert_eq!(
-        door_cells(&rooms().world, built.id, &built.entry),
+        door_cells(&rooms().world, built.id, built.geometry.cells()),
         Err(LoadFault::DoorNotListed(ROOM)),
         "a door block whose place the room's doors lack is content the world rules out"
     );
-    let mut entry = built.entry.clone();
-    entry.cells[18] = Block::default();
-    let cells: Vec<_> = door_cells(&rooms().world, built.id, &entry)
+    let mut geometry = built.geometry.clone();
+    geometry.close(types::Cell { x: 2, y: 1 }).unwrap();
+    let cells: Vec<_> = door_cells(&rooms().world, built.id, geometry.cells())
         .unwrap()
         .iter()
         .map(|door| match door.leads {
@@ -436,12 +440,12 @@ fn an_authored_footprint_routes_its_active_cells_through_one_exit() {
     rooms.world = join(source.clone());
     let built_before = built(&rooms).unwrap();
 
-    let reached = |world: &World, entry: &super::shaft_entry::State, cell| {
+    let reached = |world: &World, grid: &world_blocks::RoomCells, cell| {
         let touch = types::Touch {
             cell,
             way: types::Way::Move(Heading::Right),
         };
-        let doors = door_cells(world, ROOM, entry).unwrap();
+        let doors = door_cells(world, ROOM, grid).unwrap();
         let reached = core::slice::from_ref(&touch);
         let play = world_doors::FrameOfPlay {
             reached,
@@ -453,7 +457,7 @@ fn an_authored_footprint_routes_its_active_cells_through_one_exit() {
     };
     for cell in cells {
         assert_eq!(
-            reached(&rooms.world, &built_before.entry, cell),
+            reached(&rooms.world, built_before.geometry.cells(), cell),
             Some(CHOSEN)
         );
     }
@@ -463,7 +467,7 @@ fn an_authored_footprint_routes_its_active_cells_through_one_exit() {
     let mut after = built(&rooms).unwrap();
     for cell in cells {
         assert_eq!(after.geometry.one(cell), Ok(types::Block::Air));
-        let through = reached(&rooms.world, &after.entry, cell).unwrap();
+        let through = reached(&rooms.world, after.geometry.cells(), cell).unwrap();
         assert_eq!(through, OTHER);
         assert_eq!(super::entered_room(&rooms.world, through), Ok(destination));
         let arrival = super::arrival(&rooms.world, through).unwrap();
@@ -471,14 +475,20 @@ fn an_authored_footprint_routes_its_active_cells_through_one_exit() {
         assert_eq!(arrival.view.x, Wrapping(512));
     }
     assert_eq!(after.geometry.one(nowhere), Ok(types::Block::Solid));
-    assert_eq!(reached(&rooms.world, &after.entry, nowhere), None);
+    assert_eq!(reached(&rooms.world, after.geometry.cells(), nowhere), None);
 
-    after.entry.cells[33] = Block::new(0x8000, 0);
-    let checkpoint = canonical::to_bytes(&after.entry);
-    let restored = canonical::from_bytes(&checkpoint).unwrap();
-    assert_eq!(reached(&rooms.world, &restored, cells[0]), Some(OTHER));
-    assert_eq!(reached(&rooms.world, &restored, cells[1]), None);
-    assert_eq!(reached(&rooms.world, &restored, cells[2]), Some(OTHER));
+    after.geometry.close(cells[1]).unwrap();
+    let checkpoint = canonical::to_bytes(&after.geometry);
+    let restored: super::MovementWorld = canonical::from_bytes(&checkpoint).unwrap();
+    assert_eq!(
+        reached(&rooms.world, restored.cells(), cells[0]),
+        Some(OTHER)
+    );
+    assert_eq!(reached(&rooms.world, restored.cells(), cells[1]), None);
+    assert_eq!(
+        reached(&rooms.world, restored.cells(), cells[2]),
+        Some(OTHER)
+    );
 }
 
 fn no_actors() -> super::CeresActors {
