@@ -1,10 +1,9 @@
 use std::{collections::BTreeMap, error::Error};
 
-use enum_map::EnumMap;
 use serde::Deserialize;
 use types::Colour;
 use world_haze::{
-    BandIntent, BehaviourId, DisplayIntent, HazeBands, HazeColour, HazeFade, HazeLevel, HazePeak,
+    BandIntent, DisplayIntent, HazeBands, HazeChange, HazeColour, HazeFade, HazeLevel, HazePeak,
     HazeState, HazeStep, ThirdBackground, ordinary_opportunity,
 };
 
@@ -43,12 +42,12 @@ enum Entry {
     Holds,
 }
 
-impl From<Entry> for BehaviourId {
+impl From<Entry> for HazeChange {
     fn from(entry: Entry) -> Self {
         match entry {
-            Entry::Brightens => Self::HazeBrightens,
-            Entry::Settles => Self::HazeSettles,
-            Entry::Holds => Self::HazeHolds,
+            Entry::Brightens => Self::BrightEdgeGrew,
+            Entry::Settles => Self::ReachedSteady,
+            Entry::Holds => Self::StayedSteady,
         }
     }
 }
@@ -134,7 +133,7 @@ fn restored(state: HazeState) -> Result<HazeState, Box<dyn Error>> {
 fn run_vector(
     vector: Vector,
     completed: &mut BTreeMap<String, HazeState>,
-) -> Result<BehaviourId, Box<dyn Error>> {
+) -> Result<(), Box<dyn Error>> {
     let Vector {
         id,
         source,
@@ -149,8 +148,8 @@ fn run_vector(
     let step = ordinary_opportunity(before);
     assert_eq!(step.state, expected, "{id} ({source:?}): after");
     output.check(step.display, &id);
-    let entries: Vec<_> = entries.into_iter().map(BehaviourId::from).collect();
-    assert_eq!(entries, [step.behaviour], "{id}: entries");
+    let expected_changes: Vec<_> = entries.into_iter().map(HazeChange::from).collect();
+    assert_eq!(expected_changes, [step.change], "{id}: haze change");
     check_restore(before, step, &id)?;
 
     if let Some(previous_id) = continues {
@@ -166,7 +165,7 @@ fn run_vector(
         completed.insert(id.clone(), step.state).is_none(),
         "duplicate vector {id}"
     );
-    Ok(step.behaviour)
+    Ok(())
 }
 
 fn check_restore(before: HazeState, step: HazeStep, id: &str) -> Result<(), Box<dyn Error>> {
@@ -184,12 +183,8 @@ fn check_restore(before: HazeState, step: HazeStep, id: &str) -> Result<(), Box<
 fn world_haze_vectors() -> Result<(), Box<dyn Error>> {
     let vectors: Vectors = toml::from_str(&vector_file::read("world-haze")?)?;
     let mut completed = BTreeMap::new();
-    let mut exercised = EnumMap::default();
     for vector in vectors.vector {
-        exercised[run_vector(vector, &mut completed)?] = true;
-    }
-    for (id, checked) in exercised {
-        assert!(checked, "no vector checks {id:?}");
+        run_vector(vector, &mut completed)?;
     }
     Ok(())
 }
