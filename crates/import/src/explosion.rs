@@ -1,12 +1,12 @@
 use crate::frames::{Entry, FrameList, SheetBuilder};
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
-use core::num::NonZeroU8;
+use core::num::{NonZeroU8, Wrapping};
 use data::assets::explosion::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, BurstGroup, BurstTrack,
     ColumnOffset, DrawingReference, ExplosionScene, MapDrawing, Pair, Palette, PictureColours,
     PieceOffset, SampleLook, SkyContent, SpacePalette, SpriteDrawing, Station, StationFlashStyle,
-    Subpixels, TrackSample,
+    TrackSample,
 };
 use data::assets::zebes::EffectContent;
 use data::spritemap::Spritemap;
@@ -68,7 +68,7 @@ impl Drawings<'_> {
                 x: read.operand(init, 0xa9)?.cast_signed(),
                 y: read.operand(read.advance(init, 6)?, 0xa9)?.cast_signed(),
             },
-            speed: Subpixels(i32::from(read.operand(Place::new(SCENE, speed), 0x69)?)),
+            speed: Wrapping(u32::from(read.operand(Place::new(SCENE, speed), 0x69)?)),
             drawing: self.drawing(name.to_owned(), read.word(read.advance(list, 2)?)?)?,
         })
     }
