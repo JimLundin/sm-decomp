@@ -39,6 +39,11 @@ pub struct Outputs {
     pub camera: world_camera::Camera,
 }
 
+pub(super) struct Motion {
+    pub samus: samus_movement::Samus,
+    pub outcome: samus_movement::Outcome,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
     Inputs,
@@ -124,19 +129,19 @@ impl State {
         }
         let mut candidate = self.clone();
         candidate.validate(content)?;
-        let outputs = candidate.frame(input, content, rules, map)?;
+        let outputs = super::connected_frame::run(&mut candidate, input, content, rules, map)?;
+        candidate.completed = candidate.completed.saturating_add(1);
         candidate.validate(content)?;
         *self = candidate;
         Ok(outputs)
     }
 
-    fn frame(
-        &mut self,
+    pub(super) fn move_samus(
+        &self,
         input: &inputs::Inputs,
         content: &Content,
         rules: &Rules,
-        map: Option<early_map::Inputs<'_>>,
-    ) -> Result<Outputs, Fault> {
+    ) -> Result<Motion, Fault> {
         if input.activity != inputs::Activity::Inactive
             || input.items[types::Item::SpeedBooster]
             || input.liquid != samus_appearance::Liquid::NONE
@@ -148,14 +153,13 @@ impl State {
             return Err(Fault::Figure);
         }
         let playing = self.playing;
-        let previous = self.movement;
         let ahead = samus_appearance::Ahead::of(&self.appearance, playing, &content.appearance)
             .map_err(|_| Fault::Figure)?;
 
         let guard = world::Guard {
             world: input.geometry.within_rows(),
         };
-        let mut samus = previous;
+        let mut samus = self.movement;
         let outcome = super::movement::advance_scoped(
             &mut samus,
             &content.movement,
@@ -175,13 +179,28 @@ impl State {
         )
         .map_err(|_| Fault::Movement)?
         .map_err(|refused| unmoved(&refused))?;
-        if let (Some(owner), Some(premises)) = (&mut self.early_map, map) {
-            owner.play(outcome.position_after_moves, premises)?;
-        }
+        Ok(Motion { samus, outcome })
+    }
 
+    pub(super) fn play_map(
+        &mut self,
+        motion: &Motion,
+        premises: early_map::Inputs<'_>,
+    ) -> Result<(), Fault> {
+        let owner = self.early_map.as_deref_mut().ok_or(Fault::HudMap)?;
+        owner.play(motion.outcome.position_after_moves, premises)
+    }
+
+    pub(super) fn play_appearance(
+        &mut self,
+        motion: &Motion,
+        input: &inputs::Inputs,
+        content: &Content,
+        rules: &Rules,
+    ) -> Result<samus_appearance::FrameOutputs, Fault> {
         let selected = Figure {
-            pose: samus.pose,
-            sprite: outcome.sprite,
+            pose: motion.samus.pose,
+            sprite: motion.outcome.sprite,
         };
         drawn(selected, &content.appearance)?;
         let mut appearance = self.appearance;
@@ -190,34 +209,38 @@ impl State {
             &content.appearance,
             &rules.appearance,
             &animation::frame_of_play(
-                super::played::animation_inputs(playing, selected, &outcome, input, input.energy),
+                super::played::animation_inputs(
+                    self.playing,
+                    selected,
+                    &motion.outcome,
+                    input,
+                    input.energy,
+                ),
                 None,
             ),
         )
         .map_err(|_| Fault::Figure)?;
 
-        let mut camera = self.camera;
+        self.appearance = appearance;
+        self.playing = selected;
+        Ok(shown)
+    }
+
+    pub(super) fn follow_camera(
+        &mut self,
+        motion: &Motion,
+        input: &inputs::Inputs,
+        rules: &Rules,
+    ) -> Result<(), Fault> {
         super::camera_semantic::follow(
-            &mut camera,
-            &previous,
-            &samus,
-            &outcome,
+            &mut self.camera,
+            &self.movement,
+            &motion.samus,
+            &motion.outcome,
             &input.camera,
             input.camera_frame,
             rules.camera.get(),
-        )?;
-
-        self.movement = samus;
-        self.appearance = appearance;
-        self.playing = selected;
-        self.camera = camera;
-        self.completed = self.completed.saturating_add(1);
-        Ok(Outputs {
-            sounds: shown.sounds,
-            contact: shown.contact,
-            movement: outcome,
-            camera,
-        })
+        )
     }
 }
 

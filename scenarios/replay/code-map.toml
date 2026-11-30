@@ -338,6 +338,15 @@ targets = [
 ]
 
 [[rule]]
+id = "game-mode/RunningFrame"
+targets = [
+  { role = "model", path = "crates/clean/game_mode/src/lib.rs" },
+  { role = "adapter", path = "crates/game/src/frame/connected.rs" },
+  { role = "adapter", path = "crates/game/src/production/connected.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/connected.rs" },
+]
+
+[[rule]]
 id = "world-camera/FollowingHer"
 targets = [
   { role = "model", path = "crates/clean/world_camera/src/follow.rs" },

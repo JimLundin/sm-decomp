@@ -11,6 +11,8 @@ pub mod audio;
 pub mod blackout;
 mod camera_semantic;
 pub mod connected;
+#[path = "frame/connected.rs"]
+mod connected_frame;
 mod content;
 mod entries;
 pub mod escape_departure;

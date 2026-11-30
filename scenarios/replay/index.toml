@@ -479,7 +479,7 @@ kind = "integrated"
 row = "chain-any-0003-DFD7"
 start = { source = "cache-cut", frame = 6 }
 end = { cut_inclusive = 15 }
-rules = ["samus-movement/MovesAsShePosed", "samus-appearance/ClipPlays", "world-camera/FollowingHer", "world-camera/Remembering", "world-camera/RememberedHeightFraction"]
+rules = ["game-mode/RunningFrame", "samus-movement/MovesAsShePosed", "samus-appearance/ClipPlays", "world-camera/FollowingHer", "world-camera/Remembering", "world-camera/RememberedHeightFraction"]
 profile = "reference"
 responsibilities = ["movement", "appearance", "camera"]
 content = "player-rom-import"
@@ -500,7 +500,7 @@ kind = "integrated"
 row = "chain-any-0003-DFD7"
 start = { source = "cache-cut", frame = 126 }
 end = { cut_inclusive = 142 }
-rules = ["samus-movement/MovesAsShePosed", "samus-movement/Dash", "samus-movement/AimingAndShooting", "samus-movement/SlopesCarry", "samus-movement/SlopesSlowTheWalk", "samus-movement/FollowingTheGround", "samus-appearance/ClipPlays", "world-camera/FollowingHer", "world-camera/Remembering", "world-camera/RememberedHeightFraction"]
+rules = ["game-mode/RunningFrame", "samus-movement/MovesAsShePosed", "samus-movement/Dash", "samus-movement/AimingAndShooting", "samus-movement/SlopesCarry", "samus-movement/SlopesSlowTheWalk", "samus-movement/FollowingTheGround", "samus-appearance/ClipPlays", "world-camera/FollowingHer", "world-camera/Remembering", "world-camera/RememberedHeightFraction"]
 profile = "reference"
 responsibilities = ["movement", "appearance", "camera"]
 content = "player-rom-import"
@@ -520,7 +520,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "cache-cut", frame = 78 }
 end = { cut_inclusive = 80 }
-rules = ["samus-movement/MovesAsShePosed", "interface-hud/Exploring", "interface-hud/MiniMapWindow", "interface-hud/HerBlink"]
+rules = ["game-mode/RunningFrame", "samus-movement/MovesAsShePosed", "interface-hud/Exploring", "interface-hud/MiniMapWindow", "interface-hud/HerBlink"]
 profile = "reference"
 responsibilities = ["movement", "appearance", "camera", "hud"]
 content = "player-rom-import"
