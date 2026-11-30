@@ -1,4 +1,5 @@
-use types::shaft_entry::{CellKind, DoorPlacement, PlaceHaze, RoomCell};
+use types::room_cell::{CellKind, RoomCell};
+use types::shaft_entry::{DoorPlacement, PlaceHaze};
 use types::{Cell, Pair};
 
 const DOOR_ROWS: [u16; 4] = [0, 1, 2, 3];
@@ -21,13 +22,13 @@ pub trait RoomGrid {
     fn cell(&self, at: Cell) -> RoomCell;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CellChange {
     pub at: Cell,
     pub cell: RoomCell,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RoomSetup {
     Unchanged,
     Sealed {

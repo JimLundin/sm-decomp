@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::Cell;
 use crate::ceres_shaft::ShaftView;
-use crate::{Cell, Look};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ScreenMode {
@@ -53,27 +53,6 @@ pub struct RoomView {
     pub transform: ShaftView,
     pub split: ViewSplit,
     pub rotation: RotationSeed,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum CellKind {
-    Air,
-    Door,
-    Solid,
-    Other(OtherCellKind),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct OtherCellKind(pub u16);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CellMark(pub u8);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RoomCell {
-    pub kind: CellKind,
-    pub look: Look,
-    pub mark: CellMark,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
