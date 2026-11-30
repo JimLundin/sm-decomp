@@ -2,6 +2,8 @@ mod admission;
 mod appearance;
 mod audio;
 mod audio_projection;
+#[cfg(test)]
+mod authored_rooms;
 pub mod baseline;
 mod blackout;
 mod borrowed;

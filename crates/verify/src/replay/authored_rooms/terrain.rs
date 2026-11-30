@@ -1,0 +1,377 @@
+use core::num::Wrapping;
+use data::level::{
+    BlockKind, Slope as LevelSlope,
+    slope::{Shape as LevelShape, Slopes, Square, Surface},
+};
+use game::production::{played::passage, room_loading::LoadFault, world::MovementWorld};
+use samus_movement::{Choices, Phase, Samus};
+use serde::Deserialize;
+use types::{
+    Action, Block, Body, Facing, GridCell, LandedFrom, Pair, Pose, Position, Radius, Side, Slope,
+    SlopeFaces, SlopeFactor, Span, Turn, World, ZERO,
+};
+
+use super::movement::{Pad, advance, fixed_value};
+
+#[derive(Deserialize)]
+pub(super) struct Terrain {
+    size: [u16; 2],
+    version: String,
+    #[serde(rename = "terrain")]
+    shapes: Vec<Shape>,
+    cells: Vec<Placement>,
+    #[serde(default)]
+    asks: Vec<[u16; 2]>,
+    #[serde(default)]
+    geometry: Vec<Geometry>,
+    #[serde(default)]
+    probe: Vec<Movement>,
+    movement: Option<Movement>,
+    #[serde(default)]
+    stage: Vec<Stage>,
+    #[serde(default)]
+    refused: bool,
+}
+
+#[derive(Deserialize)]
+struct Shape {
+    key: u16,
+    #[serde(flatten)]
+    form: ShapeForm,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ShapeForm {
+    Surface { depths: [u8; 16], factor: u16 },
+    Square { square: [bool; 4] },
+}
+
+#[derive(Deserialize)]
+struct Placement {
+    at: [u16; 2],
+    shape: u16,
+    flip: Orientation,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum Orientation {
+    #[serde(rename = "")]
+    Plain,
+    #[serde(rename = "x")]
+    Across,
+    #[serde(rename = "y")]
+    Down,
+    #[serde(rename = "xy")]
+    Both,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Geometry {
+    Floor { floor: [u16; 16], factor: u16 },
+    Ceiling { ceiling: [u16; 16], factor: u16 },
+    Stepped { stepped: [bool; 4] },
+}
+
+impl Geometry {
+    fn block(&self) -> Block {
+        match self {
+            Self::Floor { floor, factor } => slope(SlopeFaces::Floor, *floor, *factor),
+            Self::Ceiling { ceiling, factor } => slope(SlopeFaces::Ceiling, *ceiling, *factor),
+            Self::Stepped {
+                stepped: [a, b, c, d],
+            } => Block::Stepped([[*a, *b], [*c, *d]]),
+        }
+    }
+}
+
+fn slope(faces: SlopeFaces, depth: [u16; 16], factor: u16) -> Block {
+    Block::Slope(Slope {
+        faces,
+        depth: depth.map(Wrapping),
+        factor: SlopeFactor(factor),
+    })
+}
+
+#[derive(Deserialize)]
+struct Stage {
+    #[serde(flatten)]
+    action: StageAction,
+    meets: Geometry,
+    movement: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum StageAction {
+    Replace {
+        replace: Replacement,
+        save: bool,
+    },
+    Restore {
+        fresh: Fresh,
+        restore: bool,
+        at: [u16; 2],
+    },
+}
+
+#[derive(Deserialize)]
+struct Replacement {
+    at: [u16; 2],
+    stepped: [bool; 4],
+}
+
+#[derive(Deserialize)]
+struct Fresh {
+    meets: Geometry,
+}
+
+#[derive(Deserialize)]
+struct Movement {
+    at: Option<[u16; 2]>,
+    before: Before,
+    pose: SizedPose,
+    next_pose: Option<SizedPose>,
+    #[serde(flatten)]
+    pad: Pad,
+    after: After,
+}
+
+#[derive(Deserialize)]
+struct Before {
+    position: [String; 2],
+    speed_x: Option<String>,
+    speed_y: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct After {
+    position: Option<[String; 2]>,
+    x: Option<String>,
+    y: Option<String>,
+    speed_x: Option<String>,
+    speed_y: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct SizedPose {
+    body: Body,
+    action: MovingAction,
+    facing: Facing,
+    radius: [u16; 2],
+    turn: Option<Turn>,
+    landed_from: Option<LandedFrom>,
+}
+
+#[derive(Deserialize)]
+enum MovingAction {
+    Falling,
+    Landing,
+    Spinning,
+    Turning,
+}
+
+impl SizedPose {
+    fn pose(&self, template: Pose) -> Pose {
+        Pose {
+            body: self.body,
+            action: match self.action {
+                MovingAction::Falling => Action::Falling,
+                MovingAction::Landing => Action::Landing(self.landed_from.unwrap()),
+                MovingAction::Spinning => Action::Spinning,
+                MovingAction::Turning => Action::Turning(self.turn.unwrap()),
+            },
+            facing: self.facing,
+            ..template
+        }
+    }
+
+    fn radius(&self) -> Radius {
+        let [x, y] = self.radius.map(Wrapping);
+        Pair { x, y }
+    }
+}
+
+fn position([x, y]: &[String; 2]) -> Position {
+    Position {
+        x: fixed_value(x),
+        y: fixed_value(y),
+    }
+}
+
+fn movement(frame: &Movement, world: &MovementWorld) -> Samus {
+    let mut samus = Samus::appears(position(&frame.before.position), frame.pose.facing).samus;
+    samus.pose = frame.pose.pose(samus.pose);
+    samus.choices = Choices::starting_in(samus.pose);
+    if let Some(speed) = &frame.before.speed_x {
+        samus.run.speed = fixed_value(speed.trim_start_matches('-'));
+        samus.run.way = if speed.starts_with('-') {
+            Side::Left
+        } else {
+            Side::Right
+        };
+    }
+    samus.vertical.speed = frame.before.speed_y.as_deref().map_or(ZERO, fixed_value);
+    if matches!(samus.pose.action, Action::Falling | Action::Spinning) {
+        samus.vertical.phase = Phase::Falling;
+    }
+    let next = frame
+        .next_pose
+        .as_ref()
+        .map(|pose| (pose.pose(samus.pose), pose.radius()));
+    let (samus, _) = advance(samus, frame.pose.radius(), next, &frame.pad, world);
+    if let Some((pose, _)) = next {
+        assert_eq!(samus.pose, pose);
+    }
+    assert_movement(&samus, &frame.after);
+    samus
+}
+
+fn assert_movement(samus: &Samus, after: &After) {
+    if let Some(expected) = &after.position {
+        assert_eq!(samus.position, position(expected));
+    }
+    if let Some(expected) = &after.x {
+        assert_eq!(samus.position.x, fixed_value(expected));
+    }
+    if let Some(expected) = &after.y {
+        assert_eq!(samus.position.y, fixed_value(expected));
+    }
+    if let Some(expected) = &after.speed_x {
+        let speed = match samus.run.way {
+            Side::Left => ZERO - samus.run.speed,
+            Side::Right => samus.run.speed,
+        };
+        assert_eq!(speed, fixed_value(expected));
+    }
+    if let Some(expected) = &after.speed_y {
+        assert_eq!(samus.vertical.speed, fixed_value(expected));
+    }
+}
+
+fn block_at(world: &MovementWorld, [x, y]: [u16; 2]) -> Block {
+    world.span(Span::one(GridCell::new(x, y).unwrap()))().unwrap()
+}
+
+fn load(case: &Terrain, replacement: Option<&Replacement>) -> Result<passage::Room, LoadFault> {
+    let [width, height] = case.size;
+    let (mut rooms, mut room) = super::authored_room(width, height);
+    assert_eq!(case.version, "HallOpen");
+    let blank = LevelShape::Square(Square::default());
+    let slots = case
+        .shapes
+        .iter()
+        .map(|shape| shape.key)
+        .max()
+        .map(usize::from)
+        .unwrap()
+        .checked_add(1)
+        .unwrap();
+    let mut shapes = vec![blank; slots];
+    for shape in &case.shapes {
+        shapes[usize::from(shape.key)] = match shape.form {
+            ShapeForm::Surface { depths, factor } => LevelShape::Surface(Surface {
+                tops: depths,
+                factor,
+            }),
+            ShapeForm::Square { square } => LevelShape::Square(Square { solid: square }),
+        };
+    }
+
+    let stride = usize::from(room.size.blocks_across());
+    let mut place = |[x, y]: [u16; 2], shape, flip| {
+        let index = usize::from(y)
+            .checked_mul(stride)
+            .and_then(|row| row.checked_add(usize::from(x)))
+            .unwrap();
+        room.default.level[index].kind = BlockKind::Slope(LevelSlope {
+            shape,
+            bit5: false,
+            x_flip: matches!(flip, Orientation::Across | Orientation::Both),
+            y_flip: matches!(flip, Orientation::Down | Orientation::Both),
+        });
+    };
+    for placement in &case.cells {
+        place(
+            placement.at,
+            placement.shape.try_into().unwrap(),
+            placement.flip,
+        );
+    }
+    if let Some(replacement) = replacement {
+        place(
+            replacement.at,
+            slots.try_into().unwrap(),
+            Orientation::Plain,
+        );
+        shapes.push(LevelShape::Square(Square {
+            solid: replacement.stepped,
+        }));
+    }
+    rooms.slopes = Slopes::from_shapes(shapes);
+    super::install(&mut rooms, room, Vec::new(), Vec::new());
+    super::load(&rooms)
+}
+
+fn replace_terrain(case: &Terrain, world: &MovementWorld, replace: &Replacement) -> MovementWorld {
+    let replacement = load(case, Some(replace)).unwrap();
+    let [x, y] = replace.at;
+    let at = types::Cell { x, y };
+    let mut cells = world.cells().clone();
+    cells
+        .get_mut(at)
+        .unwrap()
+        .clone_from(replacement.geometry.cells().get(at).unwrap());
+    MovementWorld::new(cells, world.content().clone(), world.enemies().to_vec()).unwrap()
+}
+
+pub(super) fn run(case: &Terrain) {
+    let loaded = load(case, None);
+    if case.refused {
+        assert!(matches!(loaded, Err(LoadFault::Slope)));
+        return;
+    }
+
+    let mut room = loaded.unwrap();
+    assert_eq!(case.asks.len(), case.geometry.len());
+    for (&at, geometry) in case.asks.iter().zip(&case.geometry) {
+        assert_eq!(block_at(&room.geometry, at), geometry.block(), "{at:?}");
+    }
+    for probe in &case.probe {
+        assert!(matches!(
+            block_at(&room.geometry, probe.at.unwrap()),
+            Block::Slope(_)
+        ));
+        movement(probe, &room.geometry);
+    }
+
+    let mut checkpoint = None;
+    let mut live_cut = None;
+    for stage in &case.stage {
+        match &stage.action {
+            StageAction::Replace { replace, save } => {
+                room.geometry = replace_terrain(case, &room.geometry, replace);
+                assert_eq!(block_at(&room.geometry, replace.at), stage.meets.block());
+                if stage.movement {
+                    live_cut = Some(movement(case.movement.as_ref().unwrap(), &room.geometry));
+                }
+                if *save {
+                    checkpoint = Some(canonical::to_bytes(&room.geometry));
+                }
+            }
+            StageAction::Restore { fresh, restore, at } => {
+                let mut target = load(case, None).unwrap();
+                assert_eq!(block_at(&target.geometry, *at), fresh.meets.block());
+                assert!(*restore);
+                target.geometry = canonical::from_bytes(checkpoint.as_deref().unwrap()).unwrap();
+                assert_eq!(block_at(&target.geometry, *at), stage.meets.block());
+                assert_eq!(target.geometry, room.geometry);
+                if stage.movement {
+                    let restored = movement(case.movement.as_ref().unwrap(), &target.geometry);
+                    assert_eq!(Some(restored), live_cut);
+                }
+            }
+        }
+    }
+}

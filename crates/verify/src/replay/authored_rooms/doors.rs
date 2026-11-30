@@ -1,0 +1,449 @@
+use super::movement::{self, Pad};
+use core::num::Wrapping;
+use data::assets::{Rooms, world};
+use data::id::{DoorwayId, RoomId};
+use game::production::{played::passage, room_loading, world::MovementWorld};
+use serde::Deserialize;
+use types::{Action, Body, Cell, Facing, Heading, Pair, Parts, Position, Touch};
+
+#[derive(Deserialize)]
+pub(super) struct DoorCase {
+    size: [u16; 2],
+    version: String,
+    placements: Vec<Placement>,
+    arrivals: Vec<Arrival>,
+    approaches: Vec<Approach>,
+    #[serde(rename = "move")]
+    motion: Motion,
+    asks: Vec<[u16; 2]>,
+    contacts: Vec<Contact>,
+    stage: Vec<Stage>,
+}
+
+#[derive(Deserialize)]
+struct Motion {
+    speed_x: String,
+    facing: Facing,
+    #[serde(flatten)]
+    pad: Pad,
+}
+
+#[derive(Deserialize)]
+struct Placement {
+    key: usize,
+    version: String,
+    footprint: Vec<[u16; 2]>,
+    exit: Exit,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Exit {
+    To(u16),
+    NoPassage(String),
+}
+
+#[derive(Deserialize)]
+struct Arrival {
+    doorway: u16,
+    room: String,
+    position: [u16; 2],
+    way: Heading,
+}
+
+#[derive(Deserialize)]
+struct Approach {
+    name: String,
+    position: [u16; 2],
+    body: Body,
+    action: Action,
+    radius: [u16; 2],
+}
+
+#[derive(Deserialize)]
+struct Stage {
+    redirect: Option<Redirect>,
+    seal: Option<[u16; 2]>,
+    #[serde(default)]
+    save: bool,
+    #[serde(default)]
+    restore: bool,
+    unseal: Option<[u16; 2]>,
+    fresh: Option<Fresh>,
+    contacts: Option<Vec<Contact>>,
+    transition: Vec<Transition>,
+}
+
+#[derive(Deserialize)]
+struct Fresh {
+    contacts: Vec<Contact>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Contact {
+    Exit((Material, u16)),
+    Cell([Material; 1]),
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum Material {
+    Air,
+    Solid,
+}
+
+#[derive(Deserialize)]
+struct Redirect {
+    key: usize,
+    exit: u16,
+}
+
+#[derive(Deserialize)]
+struct Transition {
+    approach: String,
+    reached: Vec<[u16; 2]>,
+    doorway: Option<u16>,
+    room: Option<String>,
+    position: Option<[u16; 2]>,
+    travel: Option<Heading>,
+    passage: Option<bool>,
+}
+
+fn position([x, y]: [u16; 2]) -> Position {
+    Pair {
+        x: types::fixed(Wrapping(x), 0),
+        y: types::fixed(Wrapping(y), 0),
+    }
+}
+
+fn cell([x, y]: [u16; 2]) -> Cell {
+    Cell { x, y }
+}
+
+impl DoorCase {
+    fn rooms(&self, redirect: Option<&Redirect>) -> Rooms {
+        let [w, h] = self.size;
+        let (mut rooms, mut source) = super::authored_room(w, h);
+        source.conditional.push(world::Conditional {
+            condition: world::Condition::EnteredBy(super::ENTRY),
+            version: source.default.clone(),
+        });
+        let n = self
+            .placements
+            .iter()
+            .map(|p| p.key)
+            .max()
+            .unwrap()
+            .checked_add(1)
+            .unwrap();
+        source.doors = vec![
+            world::PlacedDoor {
+                exit: world::Door::Nowhere,
+                footprint: Vec::new()
+            };
+            n
+        ];
+        for p in &self.placements {
+            let placed = &mut source.doors[p.key];
+            placed.exit = match &p.exit {
+                Exit::To(id) => world::Door::To(DoorwayId(*id)),
+                Exit::NoPassage(name) => {
+                    assert_eq!(name, "NoPassage");
+                    world::Door::Nowhere
+                }
+            };
+            placed
+                .footprint
+                .extend(p.footprint.iter().map(|&at| world::DoorCellPlacement {
+                    cell: cell(at),
+                    version: usize::from(p.version != self.version),
+                    flag: false,
+                }));
+        }
+        if let Some(r) = redirect {
+            source.doors[r.key].exit = world::Door::To(DoorwayId(r.exit));
+        }
+        let mut targets = Vec::new();
+        let mut exits = Vec::new();
+        for (i, a) in self.arrivals.iter().enumerate() {
+            let id = RoomId(u16::try_from(i).unwrap());
+            let mut target = source.clone();
+            target.id = id;
+            target.conditional.clear();
+            target.doors.clear();
+            targets.push(target);
+            let mut door = super::doorway(DoorwayId(a.doorway), id, a.way);
+            door.arrival.spawn = Some(position(a.position));
+            exits.push(door);
+        }
+        super::install(&mut rooms, source, targets, exits);
+        rooms
+    }
+
+    fn check_contacts(&self, rooms: &Rooms, live: &passage::Room, expected: &[Contact]) {
+        use types::{Block, GridCell, Span, World};
+        let marked =
+            room_loading::door_cells(&rooms.world, live.id, live.geometry.cells()).unwrap();
+        assert_eq!(self.asks.len(), expected.len());
+        for (&[x, y], expected) in self.asks.iter().zip(expected) {
+            let at = GridCell::new(x, y).unwrap();
+            let block = live.geometry.span(Span::one(at))().unwrap();
+            let (material, exit) = match expected {
+                Contact::Exit((material, id)) => (*material, Some(*id)),
+                Contact::Cell([material]) => (*material, None),
+            };
+            assert_eq!(
+                block,
+                match material {
+                    Material::Air => Block::Air,
+                    Material::Solid => Block::Solid,
+                }
+            );
+            let through = marked
+                .iter()
+                .find(|d| d.cell == Cell { x, y })
+                .and_then(|d| match d.leads {
+                    world_doors::Leads::Doorway { doorway, .. } => Some(doorway.0),
+                    world_doors::Leads::Nowhere => None,
+                });
+            assert_eq!(through, exit);
+        }
+    }
+
+    fn observe(
+        &self,
+        rooms: &Rooms,
+        live: &passage::Room,
+        expected: &Transition,
+    ) -> Vec<world_doors::Exports> {
+        let approach = self
+            .approaches
+            .iter()
+            .find(|a| a.name == expected.approach)
+            .unwrap();
+        let (samus, reached) = approach.travel(&live.geometry, &self.motion);
+        let contacts: Vec<_> = reached
+            .iter()
+            .filter(|touch| {
+                let point = [touch.cell.x, touch.cell.y];
+                self.placements
+                    .iter()
+                    .any(|p| p.version == self.version && p.footprint.contains(&point))
+            })
+            .collect();
+        let positions: Vec<_> = contacts
+            .iter()
+            .map(|touch| [touch.cell.x, touch.cell.y])
+            .collect();
+        assert_eq!(positions, expected.reached, "{}", approach.name);
+        assert!(
+            contacts
+                .iter()
+                .all(|touch| touch.way == types::Way::Move(Heading::Right))
+        );
+        let marked =
+            room_loading::door_cells(&rooms.world, live.id, live.geometry.cells()).unwrap();
+        let play = world_doors::FrameOfPlay {
+            reached: &reached,
+            door_cells: &marked,
+            here_dark: room_loading::items_dark(&rooms.world, live.id).unwrap(),
+        };
+        let inputs = world_doors::Inputs {
+            play,
+            turn_ready: true,
+            publishes: true,
+            sounds_sent: true,
+            music_ready: true,
+            timer_running: false,
+            doorway: None,
+            groups: [world_doors::ColourGroup::Other; world_doors::COLOURS],
+        };
+        let black = [types::Colour::BLACK; world_doors::COLOURS];
+        let scene = world_doors::Scene {
+            her: samus.position,
+            seen: Pair {
+                x: samus.position.x.pixel(),
+                y: samus.position.y.pixel(),
+            },
+            camera: position([0, 0]),
+            palette: world_doors::Palette {
+                screen: black,
+                goal: black,
+            },
+        };
+        let rules = world_doors::Rules::default();
+        let start = world_doors::Doors::Play.step(scene, &inputs, &rules);
+        let Some(id) = expected.doorway else {
+            assert_eq!(expected.passage, Some(false));
+            assert_eq!(start.doors, world_doors::Doors::Play);
+            return vec![start];
+        };
+        let world_doors::Doors::Passing(going) = start.doors else {
+            panic!("no passage")
+        };
+        assert_eq!(going.door.doorway, types::DoorwayId(id));
+        let through = DoorwayId(going.door.doorway.0);
+        let arrival = room_loading::arrival(&rooms.world, through).unwrap();
+        assert_eq!(Some(arrival.way), expected.travel);
+        self.follow(
+            rooms,
+            expected,
+            &start,
+            &world_doors::Inputs {
+                doorway: Some(arrival),
+                ..inputs
+            },
+            &rules,
+        )
+    }
+
+    fn follow(
+        &self,
+        rooms: &Rooms,
+        expected: &Transition,
+        start: &world_doors::Exports,
+        inputs: &world_doors::Inputs<'_>,
+        rules: &world_doors::Rules,
+    ) -> Vec<world_doors::Exports> {
+        let mut cuts = vec![*start];
+        let mut cut = *start;
+        let mut built = None;
+        for _ in 0..1024 {
+            let placing = matches!(
+                cut.doors,
+                world_doors::Doors::Passing(world_doors::Passage {
+                    phase: world_doors::Phase::Arriving { placed: false, .. },
+                    ..
+                })
+            );
+            cut = cut.doors.step(cut.scene, inputs, rules);
+            cuts.push(cut);
+            if let Some(world_doors::RoomCall::BuildRoom(id)) = cut.report.call {
+                built = Some(super::load_through(rooms, DoorwayId(id.0)).unwrap().id);
+            }
+            if placing {
+                let target = usize::from(built.unwrap().0);
+                assert_eq!(Some(&self.arrivals[target].room), expected.room.as_ref());
+                let spawn = position(expected.position.unwrap());
+                assert_eq!(cut.scene.her, spawn);
+                assert_eq!(
+                    cut.scene.seen,
+                    Pair {
+                        x: spawn.x.pixel(),
+                        y: spawn.y.pixel()
+                    }
+                );
+                let next = cut.doors.step(cut.scene, inputs, rules);
+                let (a, b) = (cut.scene.her, next.scene.her);
+                match expected.travel.unwrap() {
+                    Heading::Left => assert!(b.x < a.x),
+                    Heading::Up => assert!(b.y < a.y),
+                    Heading::Right => assert!(b.x > a.x),
+                    Heading::Down => assert!(b.y > a.y),
+                }
+                cuts.push(next);
+                return cuts;
+            }
+        }
+        panic!("passage did not place Samus");
+    }
+}
+
+impl Approach {
+    fn travel(
+        &self,
+        world: &MovementWorld,
+        motion: &Motion,
+    ) -> (samus_movement::Samus, Vec<Touch>) {
+        let mut samus =
+            samus_movement::Samus::appears(position(self.position), motion.facing).samus;
+        samus.pose.body = self.body;
+        samus.pose.action = self.action;
+        samus.choices = samus_movement::Choices::starting_in(samus.pose);
+        samus.run.way = if motion.speed_x.starts_with('-') {
+            types::Side::Left
+        } else {
+            types::Side::Right
+        };
+        samus.run.speed = movement::fixed_value(motion.speed_x.trim_start_matches('-'));
+        let [x, y] = self.radius.map(Wrapping);
+        let mut grounded = world.clone();
+        grounded.set_enemies(vec![self.support()]);
+        movement::advance(samus, Pair { x, y }, None, &motion.pad, &grounded)
+    }
+
+    fn support(&self) -> types::Hitbox {
+        let [x, y] = self.position.map(Wrapping);
+        let [half_width, half_height] = self.radius.map(Wrapping);
+        let thickness = Wrapping(1);
+        types::Hitbox {
+            centre: Pair {
+                x,
+                y: y + half_height + thickness,
+            },
+            radius: Pair {
+                x: half_width,
+                y: thickness,
+            },
+        }
+    }
+}
+
+fn replace(world: &mut MovementWorld, point: Cell, kind: types::room_cell::CellKind) {
+    let mut cells = world.cells().clone();
+    cells.get_mut(point).unwrap().kind = kind;
+    *world = MovementWorld::new(cells, world.content().clone(), world.enemies().to_vec()).unwrap();
+}
+
+pub(super) fn run(case: &DoorCase) {
+    let mut rooms = case.rooms(None);
+    let mut live = super::load(&rooms).unwrap();
+    case.check_contacts(&rooms, &live, &case.contacts);
+    let mut checkpoint = None;
+    let mut saved_cuts = None;
+    for stage in &case.stage {
+        if let Some(redirect) = &stage.redirect {
+            rooms = case.rooms(Some(redirect));
+            live = super::load(&rooms).unwrap();
+        }
+        if let Some(at) = stage.seal {
+            replace(
+                &mut live.geometry,
+                cell(at),
+                types::room_cell::CellKind::Solid,
+            );
+        }
+        if stage.save {
+            checkpoint = Some(canonical::to_bytes(&live.geometry));
+        }
+        if stage.restore {
+            let mut fresh = super::load(&rooms).unwrap();
+            case.check_contacts(&rooms, &fresh, &stage.fresh.as_ref().unwrap().contacts);
+            assert_ne!(fresh.geometry, live.geometry);
+            fresh.geometry = canonical::from_bytes(checkpoint.as_ref().unwrap()).unwrap();
+            assert_eq!(fresh.geometry, live.geometry);
+            live = fresh;
+        }
+        if let Some(at) = stage.unseal {
+            replace(
+                &mut live.geometry,
+                cell(at),
+                types::room_cell::CellKind::Door,
+            );
+        }
+        if let Some(contacts) = &stage.contacts {
+            case.check_contacts(&rooms, &live, contacts);
+        }
+        let cuts: Vec<_> = stage
+            .transition
+            .iter()
+            .map(|expected| case.observe(&rooms, &live, expected))
+            .collect();
+        if stage.restore {
+            assert_eq!(saved_cuts.as_ref(), Some(&cuts));
+        }
+        if stage.save {
+            saved_cuts = Some(cuts);
+        }
+    }
+}

@@ -1,0 +1,125 @@
+mod doors;
+mod movement;
+mod terrain;
+
+use data::assets::{
+    Rooms,
+    world::{self, DoorRule, Doorway, RoomSetup, ScreenCoordinate, Version, World},
+};
+use data::id::{DoorwayId, RoomId};
+use data::level::{Block, ScrollArea};
+use game::production::{played::passage, room_loading};
+use serde::de::DeserializeOwned;
+use types::{Heading, Pair};
+
+const SOURCE: RoomId = RoomId(200);
+const ENTRY: DoorwayId = DoorwayId(200);
+const VECTORS: &str = include_str!("../../../../scenarios/vectors/world-blocks.toml");
+
+fn case<T: DeserializeOwned>(id: &str) -> T {
+    let file: toml::Table = toml::from_str(VECTORS).unwrap();
+    let rows = file["vector"].as_array().unwrap();
+    let value = rows
+        .iter()
+        .find(|row| row["id"].as_str() == Some(id))
+        .unwrap();
+    value.clone().try_into().unwrap()
+}
+
+fn authored_room(width: u16, height: u16) -> (Rooms, world::Room) {
+    let assets = super::cartridge::load(&super::played::tests::sources().rom).unwrap();
+    let rooms = assets.rooms.clone();
+    let template = rooms.world.room(world::rooms::CERES_ELEVATOR_ROOM).unwrap();
+    let size = data::room::Screens {
+        width: u8::try_from(width.div_ceil(16)).unwrap(),
+        height: u8::try_from(height.div_ceil(16)).unwrap(),
+    };
+    let screens = usize::from(size.width)
+        .checked_mul(usize::from(size.height))
+        .unwrap();
+    let version = Version {
+        level: vec![Block::default(); size.blocks()],
+        scrolls: vec![ScrollArea::Blue; screens],
+        tileset: template.default.tileset,
+        back: world::Back::Level,
+        plms: data::plm::PlmPopulation::default(),
+        enemies: Vec::new(),
+        starting_enemy_tiles: Vec::new(),
+        door_enemy_tiles: Vec::new(),
+        ceres_doors: Vec::new(),
+        ceres_ridley: false,
+        ceres_vents: Vec::new(),
+        setup: RoomSetup::Nothing,
+    };
+    let source = world::Room {
+        id: SOURCE,
+        place: template.place,
+        size,
+        scrollers: template.scrollers,
+        item_lighting: world::ItemLighting::Lit,
+        doors: Vec::new(),
+        conditional: Vec::new(),
+        default: version,
+    };
+    (rooms, source)
+}
+
+fn doorway(id: DoorwayId, room: RoomId, way: Heading) -> Doorway {
+    Doorway {
+        id,
+        room,
+        rule: DoorRule::Nothing,
+        arrival: world::Arrival {
+            way,
+            view: Pair {
+                x: ScreenCoordinate(0),
+                y: ScreenCoordinate(0),
+            },
+            speed: None,
+            spawn: None,
+        },
+    }
+}
+
+fn install(
+    rooms: &mut Rooms,
+    source: world::Room,
+    mut others: Vec<world::Room>,
+    mut doors: Vec<Doorway>,
+) {
+    others.push(source);
+    doors.push(doorway(ENTRY, SOURCE, Heading::Right));
+    rooms.world = World::new(others, doors).unwrap();
+}
+
+fn load(rooms: &Rooms) -> Result<passage::Room, room_loading::LoadFault> {
+    load_through(rooms, ENTRY)
+}
+
+fn load_through(
+    rooms: &Rooms,
+    through: DoorwayId,
+) -> Result<passage::Room, room_loading::LoadFault> {
+    room_loading::room(
+        through,
+        room_loading::Run {
+            progress: &run_progress::Progress::default(),
+            ceres: boss_ceres_ridley::Stage::Calm,
+        },
+        rooms,
+        &[types::ScreenKind::Closed; world_blocks::SCREEN_COUNT],
+    )
+}
+
+#[test]
+#[ignore = "player ROM supplies the graphics and palettes for the authored rooms"]
+fn redirection_and_sealing_follow_the_reached_door_cells() {
+    doors::run(&case("C-door-wide"));
+}
+
+#[test]
+#[ignore = "player ROM supplies the graphics and palettes for the authored rooms"]
+fn movement_uses_the_loaded_and_restored_terrain() {
+    terrain::run(&case("C-terrain-wide"));
+    terrain::run(&case("C-terrain-missing"));
+}
