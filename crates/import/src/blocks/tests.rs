@@ -114,6 +114,34 @@ fn a_show_of_no_frames_and_a_list_that_loops_are_refused() {
 }
 
 #[test]
+fn imported_first_wait_uses_the_same_range_as_a_show() {
+    let address = 0x9300;
+    let mut image = invented();
+    for (wait, expected) in [
+        (0, Err(Refused::new("test first wait", Why::Range))),
+        (1, Ok(1)),
+        (32767, Ok(32767)),
+        (32768, Err(Refused::new("test first wait", Why::Range))),
+    ] {
+        put(&mut image, address, &words(&[wait]));
+        let read = Reader::new(Lorom::new(&image), "test first wait");
+        assert_eq!(first_wait(read, Some(address)), expected);
+        assert_eq!(first_wait(read, None), Ok(1));
+    }
+}
+
+#[test]
+fn an_empty_pattern_line_is_refused() {
+    let mut image = invented();
+    put(&mut image, 0x9200, &words(&[COLUMN, DRAW_END]));
+    let read = Reader::new(Lorom::new(&image), "test block script");
+    assert_eq!(
+        script(read, 0x9000),
+        Err(Refused::new("test block script", Why::Layout))
+    );
+}
+
+#[test]
 fn the_games_reactions_import_with_their_marks() {
     let Some(rom) = rom() else {
         return;
@@ -137,6 +165,7 @@ fn the_games_reactions_import_with_their_marks() {
         assert_eq!(places.runs(plm), Some(Runs::Script(id, Script::Broken)));
     }
     let crumble = reactions.named("crumble-1x1-regrows").unwrap();
+    assert_eq!(reactions.get(crumble).unwrap().first_wait, 4);
     assert_eq!(
         reactions.mark(BlockKind::Special(PlmChoice::Common(0)), Area::Crateria),
         Ok(Some(Mark::Reaction(crumble)))
