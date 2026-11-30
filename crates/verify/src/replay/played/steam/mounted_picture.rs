@@ -12,7 +12,6 @@ use game::production::played::shaft::vent;
 #[cfg(test)]
 use game::state::video::Video;
 #[cfg(test)]
-#[cfg(test)]
 use import::rom::Rom;
 use oracle_record::FrameRecord;
 #[cfg(test)]
@@ -37,10 +36,9 @@ fn mounted_vents_preserve_the_hidden_sprite_suffix() -> Result<(), Outcome> {
     let mut rows = open_rows(&sources, &lock, ROW)?;
     let image = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
     let rom = image.lorom();
-    let art = import::shaft::vent::import(rom).unwrap();
-    let format = import::save_files::load(rom)
-        .map(game::exact::save_files::Format)
-        .unwrap();
+    let assets = crate::replay::cartridge::from_rom(&image)?;
+    let art = &assets.looks.shaft_vents;
+    let format = game::exact::save_files::Format(assets.save.clone());
     let mut previous = rows.record(164)?;
     let mut video = seed::read(&previous, rom, &format, false)?.video;
     for cut in 165..=241 {
@@ -49,7 +47,7 @@ fn mounted_vents_preserve_the_hidden_sprite_suffix() -> Result<(), Outcome> {
             video.batch.sprites = SlotsUsed(PREFIX_SLOTS);
             video.batch.clear_high_oam();
             for (facing, figure, origin) in observed_draws(&previous, &current)? {
-                vent::append(&mut video.batch, &art, facing, figure, origin).unwrap();
+                vent::append(&mut video.batch, art, facing, figure, origin).unwrap();
             }
         }
         if matches!(current.cut, Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested) {
