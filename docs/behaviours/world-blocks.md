@@ -43,7 +43,8 @@ script's step `Step` and the wait `Frames` with its bound `MOST_FRAMES` (`reacti
 first step's index `FirstStep::index` (`rules.rs`). Nothing in `game`, `verify` or `data` changes.
 
 **Shared room cells.** [Shared checked ranges](../cleanroom/MECHANISMS.md#checked-ranges)
-describe the program counts. `DoorCells` and `SlopeCells` describe live room cells.
+describe the program counts and the reaction place number. `DoorCells` and `SlopeCells`
+describe live room cells.
 Movement reads their answers through the shared `GridCell`, `Span` and `World` interface.
 Room loading supplies placed doors and oriented terrain. The live grid replaces the shape lookup
 and orientation in world-blocks' `motion::slope`. The room's `door_cells` supplies door contacts
@@ -377,6 +378,13 @@ form the vector file's header states.
 - summary: at most 40 reactions run at once; each one started takes the highest free place.
 - params: 40 places.
 - switch: none.
+- `PlaceNumber` is a checked byte from 0 through 39. `Places`, `TheScriptsRun`, and
+  `DrawsByPlace` read it. With no places occupied, 39 is the first place taken
+  [C-place-refused-frees].
+- A script ends → its place becomes free. The next start can take it under the same highest-free
+  rule [C-run-end, C-place-highest].
+- A current-build checkpoint restores each occupant at its numbered place. Continuing with the
+  same requests preserves the answers, cell changes, and places on the following cuts.
 - A reaction starts → it takes the highest-numbered free place [C-place-highest,
   C-place-two]
 - A reaction would start with every place taken → it doesn't start, and the cell is left as it was
