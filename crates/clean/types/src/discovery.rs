@@ -1,27 +1,35 @@
+use core::num;
 use serde::{Deserialize, Serialize};
 
-use crate::Pair;
-
-const FRACTION_BITS: u32 = 16;
+use crate::{Fixed, Pair, Parts};
 const SUBPIXELS_PER_EIGHTH: i32 = 8_192;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Coord(pub i32);
 
 impl Coord {
+    const fn fixed(self) -> Fixed {
+        num::Wrapping(self.0.cast_unsigned())
+    }
+
+    /// Round down to a whole pixel, interpreting the shared pixel word as signed.
     #[must_use]
-    pub const fn whole(self) -> i32 {
-        self.0.wrapping_shr(FRACTION_BITS)
+    pub fn whole(self) -> i32 {
+        i32::from(self.fixed().pixel().0.cast_signed())
     }
 
     #[must_use]
-    pub const fn snapped(self) -> Self {
-        Self(self.whole().wrapping_shl(FRACTION_BITS))
+    pub fn snapped(self) -> Self {
+        Self(self.fixed().with_sub(0).0.cast_signed())
     }
 
     #[must_use]
-    pub const fn moved(self, by: Offset) -> Self {
-        Self(self.0.wrapping_add(by.0))
+    pub fn moved(self, by: Offset) -> Self {
+        Self(
+            (self.fixed() + num::Wrapping(by.0.cast_unsigned()))
+                .0
+                .cast_signed(),
+        )
     }
 }
 
@@ -32,7 +40,7 @@ pub type RoomPoint = Pair<Coord>;
 
 impl Pair<Coord> {
     #[must_use]
-    pub const fn whole(self) -> Pair<i32> {
+    pub fn whole(self) -> Pair<i32> {
         Pair {
             x: self.x.whole(),
             y: self.y.whole(),
@@ -40,7 +48,7 @@ impl Pair<Coord> {
     }
 
     #[must_use]
-    pub const fn snapped(self) -> Self {
+    pub fn snapped(self) -> Self {
         Self {
             x: self.x.snapped(),
             y: self.y.snapped(),
