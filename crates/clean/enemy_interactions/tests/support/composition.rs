@@ -1,0 +1,192 @@
+use std::cmp::Reverse;
+
+use enemy_interactions::picture::{
+    BodyChoice, EffectSlot, ElevatorAtStart, PlacementSlot, ShaftContribution, ShaftPicture,
+    ShaftPictureOpportunity, ShaftPictureOrder, ShaftRoute,
+};
+use serde::Deserialize;
+
+use crate::Entry;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Vector {
+    id: String,
+    source: String,
+    entries: Vec<Entry>,
+    input: Input,
+    after: After,
+}
+
+#[derive(Deserialize)]
+enum Route {
+    Play,
+    Passage,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Input {
+    route: Route,
+    work: bool,
+    overlay_turn: bool,
+    #[serde(default)]
+    locked: bool,
+    #[serde(rename = "publishes")]
+    _publishes: Option<bool>,
+    timer: Option<String>,
+    #[serde(default)]
+    effects: Vec<(usize, String)>,
+    overlay: Option<String>,
+    dust: Option<String>,
+    body: Option<String>,
+    standing: Option<String>,
+    #[serde(default)]
+    vents: Vec<(usize, String)>,
+    held: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct After {
+    dust_visit: bool,
+    prepare: bool,
+    order: Option<Vec<String>>,
+}
+
+const fn sprite<T, H>(order: ShaftPictureOrder, draw: T) -> ShaftContribution<T, H> {
+    ShaftContribution::Sprite { order, draw }
+}
+
+impl Input {
+    const fn opportunity(&self) -> ShaftPictureOpportunity {
+        let route = match self.route {
+            Route::Play => ShaftRoute::Play {
+                new_room_work: self.work,
+            },
+            Route::Passage => ShaftRoute::Passage,
+        };
+        let elevator = if self.locked {
+            ElevatorAtStart::Locked
+        } else {
+            ElevatorAtStart::Unlocked
+        };
+        ShaftPictureOpportunity::for_turn(route, self.overlay_turn, elevator)
+    }
+
+    fn contributions(&self) -> impl Iterator<Item = ShaftContribution<&str>> {
+        let overlay = self
+            .overlay
+            .as_deref()
+            .map(|art| sprite(ShaftPictureOrder::Overlay, art));
+        let owner_rows = [
+            (ShaftPictureOrder::HeldBody, self.held.as_deref()),
+            (
+                ShaftPictureOrder::Body(BodyChoice::Standing),
+                self.standing.as_deref(),
+            ),
+            (
+                ShaftPictureOrder::Body(BodyChoice::Ordinary),
+                self.body.as_deref(),
+            ),
+            (ShaftPictureOrder::Countdown, self.timer.as_deref()),
+        ]
+        .into_iter()
+        .filter_map(|(order, art)| Some(sprite(order, art?)));
+        let actors = self
+            .vents
+            .iter()
+            .map(|(slot, art)| sprite(ShaftPictureOrder::Vent(PlacementSlot(*slot)), art.as_str()));
+        let bursts = self.effects.iter().filter_map(|(slot, art)| {
+            let slot = EffectSlot::new(*slot);
+            assert!(slot.is_some(), "vector effect slot is in range");
+            Some(sprite(
+                ShaftPictureOrder::Effect(Reverse(slot?)),
+                art.as_str(),
+            ))
+        });
+        let dust = self.dust.as_deref().map(|art| match art {
+            "horizontal-only" => ShaftContribution::HorizontalDust(art),
+            _ => sprite(ShaftPictureOrder::Dust, art),
+        });
+        actors
+            .chain(overlay)
+            .chain(dust)
+            .chain(owner_rows)
+            .chain(bursts)
+    }
+}
+
+impl Vector {
+    pub fn run(&self) {
+        assert!(!self.source.is_empty(), "{} source", self.id);
+        assert!(!self.entries.is_empty(), "{} entries", self.id);
+        let opportunity = self.input.opportunity();
+        let dust_visit = match opportunity {
+            ShaftPictureOpportunity::Hold => false,
+            ShaftPictureOpportunity::Prepare(preparation) => preparation.dust_visit(),
+        };
+        let picture = opportunity.compose(self.input.contributions());
+        assert_eq!(dust_visit, self.after.dust_visit, "{} dust_visit", self.id);
+        assert_eq!(
+            matches!(picture, ShaftPicture::Prepare(_)),
+            self.after.prepare,
+            "{} prepare",
+            self.id
+        );
+        if let Some(expected) = &self.after.order {
+            let rows = match &picture {
+                ShaftPicture::Hold => &[][..],
+                ShaftPicture::Prepare(rows) => rows.as_slice(),
+            };
+            let order: Vec<_> = rows
+                .iter()
+                .map(|row| match row {
+                    ShaftContribution::Sprite { draw, .. }
+                    | ShaftContribution::HorizontalDust(draw) => *draw,
+                })
+                .collect();
+            assert_eq!(&order, expected, "{} order", self.id);
+        }
+    }
+}
+
+#[test]
+fn same_row_keeps_owner_order_and_budget() {
+    let opportunity = ShaftPictureOpportunity::for_turn(
+        ShaftRoute::Play {
+            new_room_work: true,
+        },
+        true,
+        ElevatorAtStart::Unlocked,
+    );
+    let body = ShaftPictureOrder::Body(BodyChoice::Ordinary);
+    let top = sprite(body, ("top", 7));
+    let bottom = sprite(body, ("bottom", 4));
+    let timer = sprite(ShaftPictureOrder::Countdown, ("time", 1));
+    let dust = ShaftContribution::HorizontalDust(10);
+    assert_eq!(
+        opportunity.compose([top, dust, timer, bottom]),
+        ShaftPicture::Prepare(vec![timer, dust, top, bottom])
+    );
+}
+
+#[test]
+fn passage_selects_the_starting_lock_and_hold_does_not_visit_contributors() {
+    let opportunity =
+        ShaftPictureOpportunity::for_turn(ShaftRoute::Passage, true, ElevatorAtStart::Locked);
+    let ShaftPictureOpportunity::Prepare(preparation) = opportunity else {
+        panic!("passage with an overlay turn prepares independently of ordinary room work");
+    };
+    assert_eq!(preparation.body_choice(), BodyChoice::Standing);
+    assert!(preparation.includes(ShaftPictureOrder::Body(BodyChoice::Standing)));
+    assert!(!preparation.includes(ShaftPictureOrder::Body(BodyChoice::Ordinary)));
+    assert!(preparation.includes(ShaftPictureOrder::HeldBody));
+    assert!(!preparation.includes(ShaftPictureOrder::Countdown));
+    assert!(!preparation.dust_visit());
+
+    let held =
+        ShaftPictureOpportunity::for_turn(ShaftRoute::Passage, false, ElevatorAtStart::Locked);
+    let draws = std::iter::from_fn::<ShaftContribution<()>, _>(|| panic!("hold requested a draw"));
+    assert_eq!(held.compose(draws), ShaftPicture::Hold);
+}

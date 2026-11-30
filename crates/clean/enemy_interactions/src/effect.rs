@@ -5,11 +5,9 @@ use enum_map::Enum;
 use serde::{Deserialize, Serialize};
 
 use crate::picture::{
-    Displacement, DrawView, EffectSlot, FigureId, FigureRequest, PreScrollView, RoomPoint,
-    ShaftPictureOrder,
+    Displacement, DrawView, EFFECT_SLOT_COUNT, EffectSlot, FigureId, FigureRequest, PreScrollView,
+    RoomPoint, ShaftPictureOrder,
 };
-
-const EFFECT_SLOT_COUNT: usize = 18;
 const LIFETIME_MAX: i16 = 255;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]

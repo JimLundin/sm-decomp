@@ -5,15 +5,17 @@ use enemy_interactions::{
 use serde::Deserialize;
 
 mod support {
+    pub mod composition;
     pub mod shaft;
 }
 
-use support::shaft;
+use support::{composition, shaft};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Suite {
     vector: Vec<Scenario>,
+    shaft_picture: Vec<composition::Vector>,
 }
 
 #[derive(Deserialize)]
@@ -66,6 +68,7 @@ enum Entry {
     EffectClip,
     PictureWindow,
     ShaftPictureOrder,
+    ShaftPictureOpportunity,
 }
 
 #[derive(Deserialize)]
@@ -223,6 +226,10 @@ fn every_vector_runs() -> Result<(), Box<dyn std::error::Error>> {
     for vector in &suite.vector {
         vector.run();
     }
+    assert_eq!(suite.shaft_picture.len(), 14);
+    for vector in &suite.shaft_picture {
+        vector.run();
+    }
     assert_eq!(SHOT_SLOTS.len(), 5);
     Ok(())
 }
@@ -258,7 +265,7 @@ fn full_word_domains_and_wrapped_large_radii() {
 
 #[test]
 fn vector_schema_rejects_unknown_keys_and_capabilities() {
-    assert!(toml::from_str::<Suite>("vector = []\nunknown = true").is_err());
+    assert!(toml::from_str::<Suite>("vector = []\nshaft_picture = []\nunknown = true").is_err());
     assert!(toml::from_str::<Shot>("kind = 'Missile'").is_err());
     assert!(toml::from_str::<Shot>("kind = 'Free'\nconsumed = false").is_err());
 }
