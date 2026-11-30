@@ -76,6 +76,7 @@ pub struct Arrival {
     pub way: Heading,
     pub view: Pair<ScreenCoordinate>,
     pub speed: Option<Fixed>,
+    pub spawn: Option<types::Position>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

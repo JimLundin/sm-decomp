@@ -206,6 +206,7 @@ fn arrival(read: Reader<'_>, at: RomAddress) -> Result<Arrival, Refused> {
         speed: u32::try_from(speed)
             .ok()
             .map(|speed| core::num::Wrapping(speed << 8)),
+        spawn: None,
     })
 }
 
