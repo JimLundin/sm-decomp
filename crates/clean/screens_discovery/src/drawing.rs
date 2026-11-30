@@ -1,8 +1,32 @@
 use types::Pair;
 use types::discovery::{DiscoveryState, DropletStage, Hatchling, PieceId, Pulse};
 
+use crate::room::RoomFigure;
 use crate::scene::{DiscoveryScene, SpriteRef};
 use crate::{egg, pulse};
+
+const DRAWING_GROUPS: usize = 2;
+
+/// The result of picture publication for this cut, not a saved picture.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Publication {
+    /// The cut did not finish; it produced no new picture.
+    Unpublished,
+    /// A finished cut whose picture omits both drawing groups.
+    Empty,
+    /// Ordered room-space drawings and the scroll to subtract from their anchors.
+    Visible {
+        scroll: Pair<i32>,
+        groups: [PictureGroup; DRAWING_GROUPS],
+    },
+}
+
+/// Drawings are in foreground order both within and between groups.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PictureGroup {
+    Encounter(Vec<Drawing>),
+    Room(Vec<RoomFigure>),
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Figure {

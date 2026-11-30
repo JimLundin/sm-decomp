@@ -6,7 +6,10 @@ use screens_discovery::scene::{
     Animation, DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef,
     ShellPictures, Shown, SoundOffer, SoundRef, SpriteRef, Track,
 };
-use screens_discovery::{Cut, Drawing, Encounter, Figure, IntroRequest, Report};
+use screens_discovery::{
+    Cut, DiscoveryRoom, Drawing, Encounter, Figure, IntroRequest, PictureGroup, Publication,
+    Report, RoomFigure, RoomView,
+};
 use serde::Deserialize;
 use types::discovery::{
     BabyMotion, Coord, DiscoveryOrder, DiscoveryState, DropletStage, Droplets, Egg, FlyingFragment,
@@ -85,6 +88,61 @@ struct Fields {
     cue: Option<bool>,
     fragments: Option<Vec<Piece>>,
     drops: Option<Vec<Piece>>,
+    room_work: Option<Vec<RoomWork>>,
+    picture: Option<PictureObservation>,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum RoomWork {
+    Turn,
+    Figures,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum MissingPicture {
+    Unpublished,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum Group {
+    Encounter,
+    Room,
+}
+
+#[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(untagged)]
+enum PictureObservation {
+    Missing(MissingPicture),
+    Published(Vec<Group>),
+}
+
+const ROOM_SCROLL: Pair<i32> = Pair { x: 17, y: -19 };
+const ROOM_FIGURE: RoomFigure = RoomFigure {
+    sprite: SpriteRef {
+        drawing: DrawingRef(990),
+        palette: PaletteRef(7),
+    },
+    anchor: Pair { x: 180, y: 147 },
+};
+
+struct SampleRoom {
+    centre: Pair<i32>,
+    work: Vec<RoomWork>,
+}
+
+impl DiscoveryRoom for SampleRoom {
+    fn turn(&mut self) -> RoomView {
+        self.work.push(RoomWork::Turn);
+        RoomView {
+            centre: self.centre,
+            scroll: ROOM_SCROLL,
+        }
+    }
+
+    fn figures(&mut self) -> Vec<RoomFigure> {
+        self.work.push(RoomWork::Figures);
+        vec![ROOM_FIGURE]
+    }
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -403,6 +461,8 @@ fn observe(state: &DiscoveryState, report: &Report, drawings: &[Drawing], names:
         cue: Some(report.cue.is_some()),
         fragments: Some(fragments.collect()),
         drops: Some(drops.collect()),
+        room_work: None,
+        picture: None,
     }
 }
 
@@ -422,7 +482,7 @@ fn mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
 }
     compare!(
         phase, hatch_age, baby_phase, draw, egg, baby, x, y, vx, vy, hover, cry, baby_age,
-        drops_shed, sound, cue, fragments, drops
+        drops_shed, sound, cue, fragments, drops, room_work, picture
     );
     found
 }
@@ -454,7 +514,52 @@ fn quiet() -> Report {
     Report {
         sounds: Vec::new(),
         cue: None,
+        picture: Publication::Unpublished,
     }
+}
+
+fn picture_observation(picture: &Publication, drawings: &[Drawing]) -> PictureObservation {
+    match picture {
+        Publication::Unpublished => PictureObservation::Missing(MissingPicture::Unpublished),
+        Publication::Empty => PictureObservation::Published(Vec::new()),
+        Publication::Visible { scroll, groups } => {
+            assert_eq!(*scroll, ROOM_SCROLL);
+            PictureObservation::Published(
+                groups
+                    .iter()
+                    .map(|group| match group {
+                        PictureGroup::Encounter(figures) => {
+                            assert_eq!(figures, drawings);
+                            Group::Encounter
+                        }
+                        PictureGroup::Room(figures) => {
+                            assert_eq!(figures, &[ROOM_FIGURE]);
+                            Group::Room
+                        }
+                    })
+                    .collect(),
+            )
+        }
+    }
+}
+
+fn play_cut(
+    vector: &Vector,
+    encounter: &Encounter,
+    state: &mut DiscoveryState,
+    names: &Names,
+) -> Fields {
+    let (centre, request, cut) = inputs(&vector.inputs);
+    let mut room = SampleRoom {
+        centre,
+        work: Vec::new(),
+    };
+    let report = encounter.step(state, &mut room, request, cut);
+    let drawings = encounter.drawings(state);
+    let mut fields = observe(state, &report, &drawings, names);
+    fields.picture = Some(picture_observation(&report.picture, &drawings));
+    fields.room_work = Some(room.work);
+    fields
 }
 
 fn run_constructed(vector: &Vector, encounter: &Encounter, names: &Names) -> Vec<String> {
@@ -468,14 +573,39 @@ fn run_constructed(vector: &Vector, encounter: &Encounter, names: &Names) -> Vec
             ));
         }
     }
-    let (samus, request, cut) = inputs(&vector.inputs);
-    let report = encounter.step(&mut state, samus, request, cut);
-    let observed = observe(&state, &report, &encounter.drawings(&state), names);
+    make_legacy_encounter_visible(vector, &mut state);
+    let observed = play_cut(vector, encounter, &mut state, names);
     found.extend(mismatches(&vector.after, &observed));
     found
 }
 
-fn run_recorded(vector: &Vector, encounter: &Encounter, names: &Names) -> Vec<String> {
+/// Older motion-only rows omit the order even though they describe an active scene.
+fn make_legacy_encounter_visible(vector: &Vector, state: &mut DiscoveryState) {
+    if vector.before.draw.is_none() && state.egg != Egg::Absent {
+        state.order = DiscoveryOrder::SceneFirst;
+    }
+}
+
+/// Recorded snapshots omit the input and art needed to run the cut itself.
+fn room_replay(id: &str) -> &str {
+    match id {
+        "R-placement" => "C-start",
+        "R-first-draw" => "C-boundary",
+        "R-order-zero" => "C-follow-equal",
+        "R-page-cue" => "C-page-cue",
+        "R-return-start" => "C-lag",
+        "R-hide" => "C-hide",
+        "R-after-hide" => "C-absent",
+        _ => panic!("no constructed room replay for {id}"),
+    }
+}
+
+fn run_recorded(
+    vector: &Vector,
+    encounter: &Encounter,
+    names: &Names,
+    vectors: &[Vector],
+) -> Vec<String> {
     assert!(
         vector.row.is_some() && vector.cut.is_some(),
         "a recorded vector names its cut"
@@ -500,13 +630,25 @@ fn run_recorded(vector: &Vector, encounter: &Encounter, names: &Names) -> Vec<St
     if reloaded != state {
         found.push("the saved snapshot reloads differently".to_owned());
     }
-    let observed = observe(&reloaded, &quiet(), &encounter.drawings(&reloaded), names);
-    let snapshot = Fields {
-        sound: None,
-        cue: None,
-        ..vector.after.clone()
-    };
-    found.extend(mismatches(&snapshot, &observed));
+    let mut observed = observe(&reloaded, &quiet(), &encounter.drawings(&reloaded), names);
+    let mut expected = vector.after.clone();
+    if vector.after.room_work.is_some() || vector.after.picture.is_some() {
+        let replay = vectors
+            .iter()
+            .find(|row| row.id == room_replay(&vector.id))
+            .unwrap();
+        let mut before = restore(&replay.before, encounter.scene.home);
+        make_legacy_encounter_visible(replay, &mut before);
+        let played = play_cut(replay, encounter, &mut before, names);
+        observed.room_work = played.room_work;
+        observed.picture = played.picture;
+        observed.sound = played.sound;
+        observed.cue = played.cue;
+    } else {
+        expected.sound = None;
+        expected.cue = None;
+    }
+    found.extend(mismatches(&expected, &observed));
     found
 }
 
@@ -538,7 +680,7 @@ fn every_vector_passes() {
     for vector in &file.vector {
         let found = match vector.source {
             Source::Constructed => run_constructed(vector, &encounter, &names),
-            Source::Recorded => run_recorded(vector, &encounter, &names),
+            Source::Recorded => run_recorded(vector, &encounter, &names, &file.vector),
         };
         failures.extend(
             found
@@ -551,6 +693,45 @@ fn every_vector_passes() {
         "failing vectors:\n{}",
         failures.join("\n")
     );
+}
+
+#[test]
+fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
+    let (file, encounter, _) = load();
+    let vector = file
+        .vector
+        .iter()
+        .find(|row| row.id == "C-unfinished-finish")
+        .unwrap();
+    let mut state = restore(&vector.before, encounter.scene.home);
+    let before = state.clone();
+    let (centre, request, cut) = inputs(&vector.inputs);
+    let mut room = SampleRoom {
+        centre,
+        work: Vec::new(),
+    };
+
+    assert_eq!(encounter.step(&mut state, &mut room, request, cut), quiet());
+    assert_eq!(state, before);
+    assert_eq!(room.work, []);
+
+    let resumed = encounter.step(&mut state, &mut room, IntroRequest::None, Cut::Finished);
+    assert_eq!(state.egg, Egg::Spent);
+    assert_eq!(resumed.sounds, [encounter.scene.cry_sound]);
+    assert_eq!(resumed.cue, None);
+    assert!(matches!(resumed.picture, Publication::Visible { .. }));
+    assert_eq!(room.work, [RoomWork::Turn, RoomWork::Figures]);
+
+    room.work.clear();
+    let finished = encounter.step(
+        &mut state,
+        &mut room,
+        IntroRequest::FinishDiscovery,
+        Cut::Finished,
+    );
+    assert_eq!(finished.picture, Publication::Empty);
+    assert_eq!(state, DiscoveryState::dormant());
+    assert_eq!(room.work, [RoomWork::Turn]);
 }
 
 #[test]
