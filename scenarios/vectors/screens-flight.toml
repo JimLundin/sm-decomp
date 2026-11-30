@@ -16,12 +16,15 @@
 #   label's current step (0 the first) and its hold left in frames, absent outside the label;
 #   level, 0 to 15; screen, "Blanked" or "Shown"; count, the fade's count in frames;
 #   vortex_look, "First" or "Second", present exactly when the vortex is placed.
+#   vortex_hold is the current picture's hold left in frames (defaults to 1).
 # - begins (optional): true for a vector of the State the flight begins with (FlightBegins): it
 #   has no before, inputs or output, runs no frame, and its after is that State.
 # - inputs (optional): track_waits, bool (absent means false); scene, the scene's content:
 #   ready = { angle, zoom, plane = [x, y], stars = [x, y], speed }, turn = { angle,
 #   plane = [x, y], sprites = { Kind = [x, y, drift, wraps] } }, label = the label's steps in
 #   order, each { letter, column, row, hold }, letter absent for a step that types none;
+#   vortex = optional rows, each { picture, hold } or { goto }; the default invented program
+#   shows First and Second for one frame each, then goes back to First.
 #   looks = { Kind = [[dx, dy], ...] }, each kind's look as its pieces' offsets in order, whole
 #   px, the vortex's first look under Vortex and its second under VortexSecond; a kind the
 #   vector gives no look has a look of no pieces.
@@ -231,6 +234,16 @@ before = { stage = "Label", angle = "00", zoom = 256, plane = [[0, "0000"], [0, 
 inputs = { scene = { label = [{ letter = "K", column = 9, row = 1, hold = 3 }] } }
 after = { stage = "FadingOut", angle = "00", zoom = 256, plane = [[0, "0000"], [0, "0000"]], sprites = {}, flash = [0, 0, 0], level = 11, screen = "Shown", count = 4 }
 
+[[vector]]
+id = "C-label-empty"
+source = "constructed"
+entries = ["StationComesIntoView", "LabelIsTyped", "PictureDarkens"]
+rules = { rhythm = 4 }
+before = { stage = "FlyingAway", angle = "20", zoom = 9000, plane = [[3, "0000"], [3, "0000"]], sprites = {}, flash = [4, 4, 4], level = 12, screen = "Shown", count = 0 }
+inputs = { scene = { label = [] } }
+after = { stage = "FadingOut", angle = "00", zoom = 256, plane = [[0, "0000"], [0, "0000"]], sprites = {}, flash = [3, 3, 3], level = 12, screen = "Shown", count = 4 }
+output = { typed = [] }
+
 # The fade out and the end.
 
 [[vector]]
@@ -308,6 +321,15 @@ entries = ["VortexAlternates", "SpritesDrawFrontToBack", "PiecesArePlaced"]
 before = { stage = "Done", angle = "00", zoom = 0, plane = [[0, "0000"], [0, "0000"]], sprites = { Vortex = [50, "0000", 60, "0000", 0, false] }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0, vortex_look = "Second" }
 inputs = { scene = { looks = { Vortex = [[3, 0]], VortexSecond = [[0, 3], [0, 4]] } } }
 after = { stage = "Done", angle = "00", zoom = 0, plane = [[0, "0000"], [0, "0000"]], sprites = { Vortex = [50, "0000", 60, "0000", 0, false] }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0, vortex_look = "First" }
+output = { drawn = [{ kind = "Vortex", look = "First", x = 50, y = 60, pieces = [[53, 60]] }], budget = [{ placing = "Capped", count = 1 }] }
+
+[[vector]]
+id = "C-vortex-holds-picture"
+source = "constructed"
+entries = ["VortexAlternates", "SpritesDrawFrontToBack", "PiecesArePlaced"]
+before = { stage = "Done", angle = "00", zoom = 0, plane = [[0, "0000"], [0, "0000"]], sprites = { Vortex = [50, "0000", 60, "0000", 0, false] }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0, vortex_look = "First", vortex_hold = 2 }
+inputs = { scene = { vortex = [{ picture = "First", hold = 2 }, { picture = "Second", hold = 1 }, { goto = 0 }], looks = { Vortex = [[3, 0]], VortexSecond = [[0, 3], [0, 4]] } } }
+after = { stage = "Done", angle = "00", zoom = 0, plane = [[0, "0000"], [0, "0000"]], sprites = { Vortex = [50, "0000", 60, "0000", 0, false] }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0, vortex_look = "First", vortex_hold = 1 }
 output = { drawn = [{ kind = "Vortex", look = "First", x = 50, y = 60, pieces = [[53, 60]] }], budget = [{ placing = "Capped", count = 1 }] }
 
 # The sprites drawn, in order, and their pieces.

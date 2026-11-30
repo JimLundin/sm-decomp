@@ -1,6 +1,6 @@
 # The gunship's flight to Ceres: behaviour spec
 
-Mechanisms: types::brightness, types::palette, types::plane, types::sprite_budget
+Mechanisms: types::brightness, types::palette, types::plane, types::program, types::sprite_budget
 
 What the player sees after the intro's last page: the screen is dark while the flight is made
 ready and its music loads; then the gunship appears, seen from the front and turned, and rushes
@@ -34,10 +34,10 @@ from the transform.
 place and speed), how it turns (the plane's angle
   and place, and the sprites placed, at most one of each kind, each with its place, drift and
   whether it wraps),
-  and the label (its steps in order, each a letter or none with its place on the label's layer
-  and its hold in frames). Which label a language shows is the content's, chosen by the caller
-  from the game's options.
-- **The sprites' looks** (content): each kind's look, the vortex's two, as the scene gives them:
+  the label program and the vortex program. The label program shows a letter at its place on
+  the label layer or pauses. The caller chooses the language's label from the game's options.
+  The vortex program shows one of the vortex's two pictures at a time.
+- **The sprites' looks** (content): each kind's look, including the vortex's two pictures:
   a list of pieces in order, each with its offset from the sprite's place, and its picture,
   flips, size and colour row, which this spec carries to the sprite drawing and does not read.
   This spec says which look each sprite shows, which sprites are drawn and in what order, and
@@ -96,9 +96,9 @@ the platform's and carries nothing of this domain over).
 | the plane's zoom | 256ths, 0 to 32,767 | how large the gunship looks | `GunshipRushesIn`, `GunshipFliesAway`, `PlaneTransforms` |
 | the plane's position | `(x, y)`, px with a fraction in 65,536ths, each signed 16-bit whole px | where the gunship stands on the screen | `StarsRushPast`, `GunshipFliesAway`, `PlaneTransforms` |
 | the sprites | a set of sprites, at most one of each `FlightSprite` kind (`RushingStars`, `Station`, `SmallAsteroids`, `LargeAsteroids`, `Vortex`, `DistantStars`) with its place `(x, y)`, px with a fraction in 65,536ths on each; the rushing stars with their speed, 256ths of a px per frame, signed 16-bit; every other with its drift, 65,536ths of a px per frame, signed, and whether its x wraps across 0 to 511 | where the stars, the asteroids, the vortex and the station are | `StarsRushPast`, `SpritesDrift`, `OutOfRangeSpritesAreLeftOut`, `SpritesDrawFrontToBack`; output (the sprite drawing) |
-| the vortex's look | `VortexLook`: `First` or `Second`, while the vortex is placed | which of its two pictures the vortex shows | `VortexAlternates`; output (the sprite drawing) |
+| the vortex's look | `VortexLook`: `First` or `Second`, read from its program's current show while the vortex is placed | which of its two pictures the vortex shows | `VortexAlternates`; output (the sprite drawing) |
 | the flash | `(r, g, b)`, 0 to 31 each; black as the flight begins | how white the screen's backdrop glows | `FlashFades`; output (the renderer) |
-| the label's step | the index of the label's current step, and its hold left in frames, 0 to 65,535 | when the next letter appears | `LabelIsTyped` |
+| the label's progress | the label program's cursor, present in `Label`; the current show and its hold left in frames, 1 to 65,535 | when the next letter appears | `LabelIsTyped` |
 | the screen's brightness | `Brightness`: a level, 0 to 15 (0 black, 15 full), and whether the screen is `Blanked` (shows nothing at any level) or `Shown` | how bright the picture is | `PictureAppears`, `PictureDarkens`, `FlightEnds`; output (the renderer) |
 | the fade's count | frames, 0 to 32,768 | when the picture next darkens | `PictureDarkens` |
 | the fade's rhythm | frames, `d` (`PictureDarkens`): a rule, not State | how many frames each level holds | `LabelIsTyped`, `PictureDarkens` |
@@ -106,8 +106,8 @@ the platform's and carries nothing of this domain over).
 ### 1.2 What it remembers: state a caller can hold
 
 The stage, the plane's angle, zoom and position, the sprites (their places, and the rushing
-stars' speed or each other sprite's drift and wrap, and the vortex's look), the flash, the
-label's step and hold, the brightness and the fade's count: nothing else. A caller can build any
+stars' speed or each other sprite's drift and wrap, and the vortex program's cursor), the flash,
+the label program's cursor, the brightness and the fade's count. A caller can build any
 of them in any value this spec allows, read them back, carry them and restore them; a vector's
 `before` builds them and its `after` reads them back.
 
@@ -117,7 +117,7 @@ of them in any value this spec allows, read them back, carry them and restore th
 | --- | --- | --- |
 | a track waits | `bool`: a track waits to play in audio's queue of tracks as the frame's step runs (U1; borrowed) | `PictureAppears` |
 | the sprites' looks | content: for each kind its look, the vortex its first and its second, each a list of pieces in order; each piece its offset from the sprite's place, x −256 to 255 and y −128 to 127 whole px, and its picture (carried, not read) | `PiecesArePlaced`, `SpritesDrawFrontToBack` |
-| the scene | content: made ready, the angle, the zoom (0 to 32,767), the plane's place (whole px) and the rushing stars' place and speed; the turn, the angle, the plane's place and the sprites placed, at most one of each kind (each a kind, a place, a drift and a wrap); the label, its steps in order, each a letter or none, its place (column, row) on the label's layer, and its hold, frames, 1 to 65,535 (the importer refuses a hold of 0) | `FlightIsMadeReady`, `ViewTurnsAway`, `StationComesIntoView`, `LabelIsTyped` |
+| the scene | content: made ready, the angle, the zoom (0 to 32,767), the plane's place (whole px) and the rushing stars' place and speed; the turn, the angle, the plane's place and the sprites placed, at most one of each kind (each a kind, a place, a drift and a wrap); the label and vortex programs, whose shows hold for 1 to 65,535 frames | `FlightIsMadeReady`, `ViewTurnsAway`, `StationComesIntoView`, `LabelIsTyped` |
 
 ### 1.4 What it reports (Outputs)
 
@@ -262,18 +262,20 @@ of them in any value this spec allows, read them back, carry them and restore th
 
 ### VortexAlternates
 - kind: mechanic.
-- summary: the vortex flickers between its two pictures, one each frame: its first on the
-  frame it appears, its second on the next, and so on while it is placed, whatever the stage
-  and whether or not it is shown.
-- params: none (the two pictures are the scene's content).
+- summary: the vortex plays its picture program while placed, even when it is outside the
+  drawing range or the screen is blanked.
+- params: none (the vortex program is scene content).
 - switch: Fixed.
-- The turn places the vortex (`ViewTurnsAway`) → its look `First` on that frame [R-turn,
-  C-turn-vortex]
-- A vortex placed as the frame begins, its look `First` → `Second` [R-draw-order,
-  C-far-vortex]
-- A vortex placed as the frame begins, its look `Second` → `First` [C-vortex-back,
-  C-drift-negative]
-- No vortex placed → no look (C-done, R-fade-last).
+- The reference program shows the first picture for one frame, shows the second for one frame
+  and goes back to the first. It uses the shared
+  [program rules](world-blocks.md#thescriptsrun).
+- The turn places the vortex (`ViewTurnsAway`) → start its program and show its first picture
+  on that frame [R-turn, C-turn-vortex]
+- A vortex placed as the frame begins → run its program once before drawing. The reference
+  program changes first to second [R-draw-order, C-far-vortex] and second to first
+  [C-vortex-back, C-drift-negative]. A show held for more than one frame keeps its picture
+  [C-vortex-holds-picture].
+- No vortex placed → no look [C-done, R-fade-last].
 - checked: oracle (recorded cases R3, V1, and the row's cuts 116 to 801, harness case H2);
   constructed.
 
@@ -287,21 +289,23 @@ of them in any value this spec allows, read them back, carry them and restore th
 - switch: Fixed.
 - From `GunshipFliesAway` at the zoom's end → the stage `Label`; the zoom 256, the angle 0, the
   plane's position `(0.0, 0.0)` with fractions 0; the label's layer shown and emptied; the
-  label's first step begins: its letter typed, its hold left its hold [R-station,
-  C-label-content]
+  label program runs from its first row on this frame [R-station, C-label-content].
+  If it ends without a show, the stage is `FadingOut` and the fade's count is `d`
+  [C-label-empty].
 - checked: oracle (recorded case A3); constructed.
 
 ### LabelIsTyped
 - kind: mechanic.
 - summary: the label is typed one step at a time: each step shows its letter as it begins and
   holds for its frames; after the last step the picture starts to fade out.
-- params: none (the steps and their holds are the label's content).
+- params: none (the label program is scene content).
 - switch: Fixed.
-- `Label`, the hold left `h` over 1 → `h − 1` [R-label-hold]
-- `Label`, the hold left 1, a next step → that step begins: its letter (if any) typed at its
-  place, the hold left its hold [R-label-letter, C-label-content]
-- `Label`, the hold left 1, no next step → the stage `FadingOut`, the fade's count `d`
-  [R-label-end, C-label-end-adjusted]
+- The program has a show for each letter or pause and an end after its last show. Its
+  cursor advances by the shared [program rules](world-blocks.md#thescriptsrun).
+- `Label` → run the program once per finished frame [R-label-hold]. When a letter show begins,
+  type that letter at its place. A pause begins without typing [R-label-letter, C-label-content].
+- The program ends → the stage becomes `FadingOut` on this frame with count `d`. The first fade
+  step belongs to the next finished frame [R-label-end, C-label-end-adjusted, C-label-empty].
 - checked: oracle (recorded cases L1, L2, L3); constructed.
 
 ## 6. The fade out and the end
@@ -330,8 +334,8 @@ of them in any value this spec allows, read them back, carry them and restore th
   0; the flash left [R-fade-last]
 - `FadingOut`, after the fade's step, any other brightness → the stage stays `FadingOut`
   [R-fade-step, C-fade-at-zero]
-- Once `Done`, nothing of the flight changes but the sprites' drift and the vortex's look, and
-  it stays done (C-done).
+- A flight already in `Done` stays there. Supplied sprites still drift and a placed vortex's
+  program still runs [C-done, C-vortex-holds-picture].
 - The flight `Done` with the brightness `b` → the hand-on: the new game begins with `b`, the
   screen's brightness as the flight left it (`Blanked` at 0 when the fade ends it). Its next
   frame of work, whether that frame finishes or lags, is the new game's (screens-arrival), and
@@ -437,11 +441,12 @@ and the imported drawing origin in whole pixels. Both are separate from the tran
 
 ## 10. Order that matters
 
-- **Within a frame:** first the vortex's look (`VortexAlternates`): a vortex placed as the frame
-  begins takes its other look, and one the turn places this frame shows its first. Then the
-  stage's step (§2 to §6), then the stars' rush (`StarsRushPast`) if the stage is then
-  `RushingIn`, then every placed sprite's drift (`SpritesDrift`), then the transformation and the
-  scroll (`PlaneTransforms`) and the sprites drawn (§8) from what the frame left.
+- **Within a frame:** run the picture program once for a vortex present at the start of the
+  frame. The vortex keeps showing a picture while its hold continues (`VortexAlternates`).
+  Run the stage's step (§2 to §6). If the turn places a vortex, start its program and show its
+  first picture on that frame. Then the stars rush (`StarsRushPast`) if the stage is
+  `RushingIn`, and every placed sprite drifts (`SpritesDrift`). Publish the transform and
+  scroll (`PlaneTransforms`) with the sprite list (§8) from the resulting State.
 - **The sprites drawn** are listed front first (`SpritesDrawFrontToBack`), and the budget takes
   their draws in that order, so the order decides which shows in front and which loses pieces
   when the screen runs out.

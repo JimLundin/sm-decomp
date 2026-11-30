@@ -92,6 +92,28 @@ begins with, and none while it plays. The arrival's State is the new game's to b
   cycles them, and the goal is world-doors' palette. The flight's State holds no colours, and
   G2 stays.
 
+### Flight program observations
+
+The observer's local probe compares the proposed label and vortex programs to the cached
+`any-fly-to-ceres` records, cuts 1 to 802. It admits the label and vortex at their observed
+stage transitions. It takes the label row sequence and hold lengths from the content import
+and counts down on finished frames. It decodes the expected label row and remaining hold from
+the instruction pointer and timer. The expected letter writes are the recognized glyph
+changes in the label layer between adjacent cuts.
+
+- The label cursor agrees on 304 of 304 active cuts. A cursor fixed at its first show and
+  initial hold agrees on 1. The first show begins at 468, the pause at 644 and the fade at
+  772. No letter is written on the pause or fade cut.
+- The fresh letter intents agree on 305 of 305 cuts during the label and its exit. Always
+  emitting no letter agrees on 294.
+- The vortex is placed at 116 and removed at 802. Its current show agrees on all 686 cuts
+  while placed. Always showing its first picture agrees on 343 of those cuts.
+- The played comparison projects the label cursor as `flight.label.step` and
+  `flight.label.hold`. It projects the vortex's current look as
+  `flight.sprite.Vortex.look`. Keep those fields and `flight.typed` unchanged when the
+  producers carry program cursors. The typed output compares an intent to the oracle's
+  label-layer changes.
+
 ## Sources
 
 | Entry | Sources |
