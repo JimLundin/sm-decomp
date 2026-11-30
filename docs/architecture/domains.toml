@@ -131,6 +131,9 @@ name = "screens-departure"
 [[model]]
 name = "samus-intro-turns"
 
+[[model]]
+name = "game-mode"
+
 # Wave 0
 
 [[domain]]
