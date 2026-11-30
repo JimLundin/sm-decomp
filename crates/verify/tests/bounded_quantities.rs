@@ -8,6 +8,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use types::light::{FadeCount, Level};
 use types::options::BlockSize;
 use types::program::{Frames, Times};
+use types::room_cell::{DoorPlace, ShapeNumber};
 
 fn assert_bytes<T: Debug + PartialEq + Serialize + DeserializeOwned>(value: T, bytes: &[u8]) {
     assert_eq!(to_bytes(&value), bytes, "{value:?}");
@@ -57,4 +58,20 @@ fn fade_count_and_protection_frames_use_a_word_and_a_byte() {
         from_bytes::<ProtectionFrames>(&[97]),
         Err(DecodeError::Refused)
     );
+}
+
+#[test]
+fn door_places_use_one_checked_byte() {
+    for number in [0, 127] {
+        assert_bytes(DoorPlace::new(number).unwrap(), &[number]);
+    }
+    assert_eq!(from_bytes::<DoorPlace>(&[128]), Err(DecodeError::Refused));
+}
+
+#[test]
+fn slope_shape_numbers_use_one_checked_byte() {
+    for number in [0, 31] {
+        assert_bytes(ShapeNumber::new(number).unwrap(), &[number]);
+    }
+    assert_eq!(from_bytes::<ShapeNumber>(&[32]), Err(DecodeError::Refused));
 }
