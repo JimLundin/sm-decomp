@@ -101,9 +101,19 @@ integrator refuses it. A scene cut while Loading is refused in game by the fligh
   that moment, game refuses every loader cut after the open (`Fault::LandingSiteStart`), so
   replay reaches D-loader-opens' Continue arms only through the vectors.
 
-Run Progress stays with the run through the station and flight. The production flight
-refill reads its capacity there. The scoped replay compares the resulting energy independently
-of the station handoff projection.
+## Refill source and checkpoint witness
+
+Run Progress stays with the run through the station and flight. Read its capacity at the
+cut that asks to refill Health. The scoped replay compares the resulting energy with the
+record. A constructed production case uses carried capacity 299, an old station maximum
+of 99, an old flight maximum of 199 and current energy 61. Start flight on the station's
+handoff cut and drive it to the refill. Restore the old completed-station checkpoint and
+repeat. Also restore the old flight checkpoint before refill and run its next cuts to the
+request. All paths must give Health the same fill to 299, with the same remaining Health
+fields as a normal refill. Include the first flight cut and the loader request in the
+comparison. Preserve the old maximum slots on admission and serialization, or review an
+explicit versioned migration that accepts those checkpoints. An old maximum cannot set
+the refill target.
 
 ## Verifier source reference
 
