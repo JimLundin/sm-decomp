@@ -1,5 +1,3 @@
-//! Compare the body contribution in the ordinary Ridley room.
-
 use core::ops::Range;
 
 use game::state::video::{OAM_SPRITES, Oam, Video};
@@ -18,8 +16,6 @@ pub(super) fn compare(
         cut: frame.cut,
         field: format!("samus-oam.{field}"),
     };
-    // The original writes her art origin (`0B04`, `0B06`) only when it draws her body, so in
-    // Ridley's room a rewritten origin on a cut that has her body's drawing is a body drawn.
     let origin = |record: &FrameRecord| {
         [0x0b04, 0x0b06].map(|offset| {
             crate::source::WramWord {
@@ -153,6 +149,3 @@ fn picture(
         },
     ]
 }
-
-// The room supplies context. Resume the existing canonical owners that carry
-// Samus, her protection, her view, and the pending and published sprite data.

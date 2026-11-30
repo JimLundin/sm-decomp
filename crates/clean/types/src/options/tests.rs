@@ -1,8 +1,5 @@
-//! Spec: `Dissolve`. The block size's range and its steps at either end.
-
 use super::*;
 
-/// `number` loaded as a block size from a saved byte.
 fn load(number: u8) -> Option<BlockSize> {
     BlockSize::deserialize(
         serde::de::IntoDeserializer::<serde::de::value::Error>::into_deserializer(number),

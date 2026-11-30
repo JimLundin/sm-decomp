@@ -87,7 +87,8 @@ role skill your brief names. For engineering work, follow the task route in AGEN
   prereview against the branch it builds on. A gated lane hands its narrow-proved head to the
   gate, takes the gate's fixes in, runs the narrow checks those fixes touch, and hands over.
 - The landing runs the full proof: the Rust runner's format, lint and test units of each package,
-  then the suites of `checks.toml` (the dependency, crate, copy, literal, game-boundary, mechanism,
+  then the suites of `checks.toml` (the shared Rust comment check, dependency, crate, copy,
+  literal, game-boundary, mechanism,
   clean-room, doc-link and README checks, the planted faults' manifest, the adjusted vectors, the
   engine's size, the complete replay baseline with the played runs among its required witnesses, the
   content tests and the full fault run), and the Python runner. Each pass is a note on

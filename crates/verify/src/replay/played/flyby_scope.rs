@@ -1,5 +1,3 @@
-//! Ordinary Ceres through the stopped backdrop, then its flyby and room consumers.
-
 use super::{
     Run, Stop, ceres_doors, compare, comparison_failure, finished, frame, played, quake, ridley,
     rows::Rows, seed_controller,
@@ -97,8 +95,6 @@ impl Run<'_> {
     }
 }
 
-// The displayed picture and registers stay on the bus. A turn which did not run
-// emits no sound, push or quake update.
 fn hold_flyby_outputs(room: &played::State, fields: &mut Vec<Observation>) {
     fields.retain(|field| {
         !matches!(

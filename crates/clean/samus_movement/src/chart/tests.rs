@@ -1,11 +1,3 @@
-//! `PadChart`: every situation and pad the chart can meet is decided, off the ground or on it,
-//! moving or not, with or without each item it reads, and whatever her moves met. Where rows of her
-//! situation both fit, the one that loses to the other by rank or by a beats clause drops out;
-//! at most one fitting row may be left, beaten by no other (with none, the last row decides), so
-//! the chart never meets a tie and needs no rule for one. No two fitting rows beat each other,
-//! every beats clause, with a condition or not, names a row of its own situation, and no two
-//! rows of a situation or a table share an identity.
-
 use super::{Moment, Reading, table};
 use crate::rows::{BACK, FORWARD, Met, Next, Row, RowId, Situation, Test};
 use crate::rules::Rules;
@@ -15,7 +7,6 @@ use types::Action::{Crouching, Morphing, Rolling, StandingUp, Unmorphing};
 use types::button::{DOWN, PAD, SIDES, UP};
 use types::{Aim, Body, Buttons, Facing, Fixed, Gun, Item, Legs, Pose, Set, ZERO, px};
 
-/// Every situation the classes give, each once.
 fn situations() -> Vec<&'static Situation> {
     let mut all: Vec<&'static Situation> = Vec::new();
     for class in CLASSES {
@@ -26,8 +17,6 @@ fn situations() -> Vec<&'static Situation> {
     all
 }
 
-/// Every outcome of the chart's rows: each situation's pad chart rows and its last row, the rows
-/// of `WhatHerMovesMet` and `AnimationEnds`, and the blocked step's, named by their row.
 fn every_outcome() -> Vec<(&'static Next, String)> {
     let pad = situations()
         .into_iter()
@@ -39,9 +28,6 @@ fn every_outcome() -> Vec<(&'static Next, String)> {
         .collect()
 }
 
-/// `ShrinkingLowersHer`: in an adjusted game whose crouch and morph lower her by other
-/// distances, a row into `Crouching` lowers her by the crouch's, a row into `Morphing` by the
-/// morph's, standing up and unmorphing by 0 px, and no other change lowers her.
 #[test]
 fn a_crouch_and_a_morph_lower_her_by_their_distances() {
     let adjusted = Rules {
@@ -64,8 +50,6 @@ fn a_crouch_and_a_morph_lower_her_by_their_distances() {
     assert_eq!(vanilla.morph_lowers, px(Wrapping(9)), "the morph's 9 px");
 }
 
-/// `PadChart`: forward and back, the facing-relative view, are no button of the pad, nor each
-/// other, so `seen` alone makes them.
 #[test]
 fn forward_and_back_are_apart_from_the_pad() {
     assert_eq!(FORWARD.0 & PAD.0, 0, "forward is a pad button");
@@ -75,8 +59,6 @@ fn forward_and_back_are_apart_from_the_pad() {
     assert_ne!(BACK.0, 0, "back is empty");
 }
 
-/// `MovesAsShePosed`: a pose no situation names (upright `Rolling`) is reported, by the
-/// situations and by the chart, never given a situation's motion.
 #[test]
 fn a_pose_no_situation_names_is_reported() {
     let pose = Pose {
@@ -100,9 +82,6 @@ fn a_pose_no_situation_names_is_reported() {
     assert_eq!(still.next_pose(pose), Err(UnknownPose(pose)));
 }
 
-/// The poses that put her in situation `s`: those of its classes that no earlier class takes,
-/// facing each way its class holds, with either gun (the rows read no legs, so they are
-/// together).
 fn poses(s: &'static Situation) -> Vec<Pose> {
     let mut poses: Vec<Pose> = Vec::new();
     for class in CLASSES.iter().filter(|c| ::core::ptr::eq(c.is, s)) {
@@ -131,7 +110,6 @@ fn poses(s: &'static Situation) -> Vec<Pose> {
         .collect()
 }
 
-/// A row test's buttons as pad bits: forward and back as left and right.
 const fn pad_bits(b: Buttons) -> u16 {
     let sides = if b.any(Buttons(FORWARD.0 | BACK.0)) {
         SIDES.0
@@ -141,7 +119,6 @@ const fn pad_bits(b: Buttons) -> u16 {
     b.0 & PAD.0 | sides
 }
 
-/// The buttons these tests name, held and just pressed, as pad bits.
 fn named(tests: &[Test]) -> (u16, u16) {
     tests
         .iter()
@@ -165,15 +142,10 @@ fn named(tests: &[Test]) -> (u16, u16) {
         })
 }
 
-/// Every set of the bits of `of`.
 fn subsets(of: u16) -> impl Iterator<Item = u16> {
     (0..=of).filter(move |b| b & !of == 0)
 }
 
-/// The pads situation `s` can tell apart: every set of the buttons its rows and its beats
-/// clauses' conditions name, held with at most one of up and down (§7: no record holds both;
-/// left and right may be held together), and of those it names just pressed, every set of the
-/// ones held.
 fn pads(s: &Situation) -> Vec<(Buttons, Buttons)> {
     let tests = s.rows.iter().chain([&s.last]).flat_map(|r| {
         let conditions = r.beats_unless.iter().flat_map(|c| c.unless.iter().copied());
@@ -189,7 +161,6 @@ fn pads(s: &Situation) -> Vec<(Buttons, Buttons)> {
         .collect()
 }
 
-/// The fitting rows that no other fitting row beats.
 fn unbeaten<'a>(reading: &Reading, fit: &[&'a Row]) -> Vec<&'a Row> {
     fit.iter()
         .copied()
@@ -197,7 +168,6 @@ fn unbeaten<'a>(reading: &Reading, fit: &[&'a Row]) -> Vec<&'a Row> {
         .collect()
 }
 
-/// A beats clause that names no row of its situation, or two rows that beat each other.
 fn misnamed(rows: &[Row], a: &Row) -> Option<String> {
     let conditional = a.beats_unless.iter().map(|c| &c.row);
     let unknown = a
@@ -213,7 +183,6 @@ fn misnamed(rows: &[Row], a: &Row) -> Option<String> {
         .or_else(|| mutual.map(|b| format!("{:?} and {:?} beat each other", a.id, b.id)))
 }
 
-/// The identities that more than one of these rows has.
 fn shared<'a>(rows: impl Iterator<Item = &'a Row>) -> Vec<RowId> {
     let ids: Vec<RowId> = rows.map(|r| r.id).collect();
     let mut twice: Vec<RowId> = ids
@@ -235,8 +204,6 @@ fn beats_clauses_name_rows_of_their_situation_and_go_one_way() {
     assert!(problems.is_empty(), "{problems:?}");
 }
 
-/// `PadChart`: a row's identity is its own within its situation, its last row included, and
-/// within its table, so a beats clause names one row.
 #[test]
 fn no_two_rows_share_an_identity() {
     for s in situations() {
@@ -249,14 +216,10 @@ fn no_two_rows_share_an_identity() {
     }
 }
 
-/// A horizontal speed at the frame's start that isn't 0.
 const MOVING: Fixed = Wrapping(0x1_0000);
 
-/// Whether she is off the ground, and her horizontal speed at the frame's start: the parts of
-/// her motion the rows read.
 const MOTIONS: [(bool, Fixed); 4] = [(false, ZERO), (false, MOVING), (true, ZERO), (true, MOVING)];
 
-/// Each thing her moves can meet (`WhatHerMovesMet`), and nothing.
 const EVERY_MET: [Option<Met>; 6] = [
     None,
     Some(Met::Wall),
@@ -266,7 +229,6 @@ const EVERY_MET: [Option<Met>; 6] = [
     Some(Met::Ceiling),
 ];
 
-/// The items the rows read (`Test::With`), each switched on alone, and none.
 const ITEMS_READ: [Option<Item>; 4] = [
     None,
     Some(Item::SpringBall),
@@ -274,9 +236,6 @@ const ITEMS_READ: [Option<Item>; 4] = [
     Some(Item::SpaceJump),
 ];
 
-/// Every moment the rows can tell apart besides the pad: her motion, with none or one of the
-/// items the rows read, and each thing her moves can meet. The pad chart's rows read no
-/// animation's end.
 fn moments() -> Vec<Moment> {
     let motions = MOTIONS
         .into_iter()
@@ -297,8 +256,6 @@ fn moments() -> Vec<Moment> {
         .collect()
 }
 
-/// The rows left tied in situation `s` for a pose and a moment, with a line naming them. Jump
-/// held through only adds jump to the presses, which `pads` already gives with jump held.
 fn tie(s: &'static Situation, pose: Pose, moment: &Moment) -> Option<(Vec<RowId>, String)> {
     let reading = Reading {
         moment,
@@ -322,7 +279,6 @@ fn tie(s: &'static Situation, pose: Pose, moment: &Moment) -> Option<(Vec<RowId>
     })
 }
 
-/// Every tie in situation `s`, over its own poses, the moments the rows read and its own pads.
 fn ties(s: &'static Situation) -> Vec<(Vec<RowId>, String)> {
     let pads = pads(s);
     let moments: Vec<Moment> = moments()
@@ -341,7 +297,6 @@ fn ties(s: &'static Situation) -> Vec<(Vec<RowId>, String)> {
 #[test]
 fn every_tie_is_decided() {
     let mut failures: Vec<(Vec<RowId>, String)> = Vec::new();
-    // One line per situation's rows left tied, with a first case that ties them.
     for found in situations().into_iter().flat_map(ties) {
         if !failures.iter().any(|f| f.0 == found.0) {
             failures.push(found);

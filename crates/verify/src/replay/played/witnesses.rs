@@ -1,5 +1,3 @@
-//! Native writer attribution shared by ordinary play and the indexed providers.
-
 pub(super) mod shaft;
 
 use crate::replay::{data_failure, result::Outcome};

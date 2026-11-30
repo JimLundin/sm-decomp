@@ -1,11 +1,5 @@
-//! Migration seeds: the lsnes (bsnes v085) room captures the corpus once
-//! started from (`target/seeds/<capture>/<NNNN>-<ROOM>-*`). Harness-native
-//! seeds replaced them; `oracle movie --seeds` still compares a movie's work
-//! RAM with theirs.
-
 use std::path::Path;
 
-/// The work RAM of capture `index` (1-based) in `directory`, whatever its room.
 pub fn capture_wram(directory: &Path, index: u32) -> Result<Vec<u8>, String> {
     let prefix = format!("{index:04}-");
     let entries = std::fs::read_dir(directory)

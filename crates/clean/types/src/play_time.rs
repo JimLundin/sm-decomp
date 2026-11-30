@@ -1,8 +1,4 @@
-//! Complete play-time state shared by the clock and its callers.
-
-/// Spec: `PlayTimeAdvance`. The last whole hour on the clock.
 const LAST_HOUR: u8 = 99;
-/// Spec: `PlayTimeAdvance`. The last minute, second or frame before a carry.
 const LAST_SUBDIVISION: u8 = 59;
 
 macro_rules! play_time_part {
@@ -13,12 +9,9 @@ macro_rules! play_time_part {
         pub struct $part(u8);
 
         impl $part {
-            /// The zero component after a carry.
             pub const ZERO: Self = Self(0);
-            /// The largest legal value of this component.
             pub const MAX: Self = Self($max);
 
-            /// Builds this component if the value is within its legal range.
             #[must_use]
             pub const fn new(value: u8) -> Option<Self> {
                 if value <= $max {
@@ -28,7 +21,6 @@ macro_rules! play_time_part {
                 }
             }
 
-            /// Reads this component in its own units.
             #[must_use]
             pub const fn get(self) -> u8 {
                 self.0
@@ -66,16 +58,11 @@ play_time_part!(
     "Spec: `PlayTimeAdvance`. Clock frames within the second, 0 through 59."
 );
 
-/// Spec: `PlayTimeAdvance`. Complete clock state; all four components are retained on restore.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PlayTime {
-    /// Whole hours.
     pub hours: PlayHours,
-    /// Minutes within the hour.
     pub minutes: PlayMinutes,
-    /// Seconds within the minute.
     pub seconds: PlaySeconds,
-    /// Clock frames within the second.
     pub frames: PlayFrames,
 }

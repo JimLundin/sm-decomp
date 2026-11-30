@@ -1,14 +1,8 @@
-//! Import the intro's three pad timelines as named holds.
-
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use core::num::NonZeroU16;
 use data::assets::playback::{PadAction, PadHold, PadSample, ScenePad};
 
-/// Import the finite battle, approach and watch holds.
-///
-/// # Errors
-/// The source spans must be readable and contain valid holds with Left as each discovery tail.
 pub fn import(rom: Lorom<'_>) -> Result<ScenePad, Refused> {
     let read = Reader::new(rom, "intro battle input");
     Ok(ScenePad {

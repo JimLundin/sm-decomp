@@ -311,15 +311,10 @@ fn toml_file<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, String> {
     toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// The crate an `allow-build-scripts` entry names: cargo-deny takes `name`, `name@version` and
-/// `name:requirement`.
 fn allowed_name(entry: &str) -> &str {
     entry.split(['@', ':']).next().unwrap_or(entry)
 }
 
-/// Every package with a build script whose source is not crates.io, from `cargo metadata` output.
-/// cargo-deny's exceptions match names and versions, which a path or git copy can share, so one
-/// deny.toml allows is refused too.
 fn build_script_findings(metadata: &Metadata, allowed: &[String]) -> Vec<String> {
     let mut findings = Vec::new();
     for package in &metadata.packages {
@@ -356,7 +351,6 @@ fn json_dependency_findings(metadata: &Metadata) -> Vec<String> {
         .filter(|package| package.name == "serde_json")
         .map(|package| &package.id)
         .collect();
-    // cargo-deny permits tools to wrap serde_json. Hold that boundary across indirect edges too.
     loop {
         let before = reaches_json.len();
         for node in &metadata.resolve.nodes {

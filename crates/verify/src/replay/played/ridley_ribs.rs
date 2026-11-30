@@ -1,5 +1,3 @@
-//! Native receipts for the ordinary fight's object-strip transfers.
-
 use super::Frame;
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use crate::source::{VRAM_WRITE_QUEUE, WramWord};
@@ -57,8 +55,6 @@ struct Receipt {
 }
 
 fn receipts(record: &FrameRecord) -> Result<Vec<Receipt>, Outcome> {
-    // At a serviced cut the NMI clears the tail but leaves the descriptors.
-    // Read the leading adjacent rows, which precede the room's other uploads.
     let table = VRAM_WRITE_QUEUE
         .read(&record.wram)
         .map_err(|_| data_failure(Some(record.index), UPLOADS_FIELD))?;

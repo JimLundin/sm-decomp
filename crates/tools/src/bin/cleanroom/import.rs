@@ -33,8 +33,6 @@ impl Drop for Scratch {
 
 struct Mirror(PathBuf);
 
-/// What a session's git leaves in `.git`, with `config`, `info` and `hooks`, which the box
-/// mounts read-only.
 const GIT_ENTRIES: &[&str] = &[
     "objects",
     "refs",
@@ -50,11 +48,6 @@ const GIT_ENTRIES: &[&str] = &[
 pub const GIT_READ_ONLY: &[&str] = &["config", "info", "hooks"];
 const MIRROR_MAX_MB: u64 = 1024;
 
-/// Everything in an export's `.git` that a session's git work doesn't leave, one a line: a
-/// `.git` other than the folder `cleanroom export` made, a configuration other than the one it
-/// wrote, anything in `info` or `hooks`, an entry beyond `GIT_ENTRIES`, anything but files and
-/// folders, alternates, which point git elsewhere, and a `.git` anywhere else in the export,
-/// which host git would take for a repository of its own.
 pub fn git_breaches(lane: &Lane) -> Result<Vec<String>, String> {
     let src = lane.export.join(".git");
     let meta = fs::symlink_metadata(&src).map_err(|e| format!("{}: {e}", src.display()))?;
@@ -191,8 +184,6 @@ impl Mirror {
         output(self.git().args(args))
     }
 
-    /// A blob as stored: `cat-file` applies no attributes, so no filter or `export-ignore` the
-    /// export wrote changes what the checks read.
     fn blob(&self, object: &str) -> Result<Vec<u8>, String> {
         let out = self
             .git()
@@ -242,7 +233,6 @@ fn main_ref(git_dir: &Path) -> Result<String, String> {
         .map_err(|_| format!("{} has no main branch", git_dir.display()))
 }
 
-/// Writes the plain files under `paths` at `rev` into `dest`, each blob read as stored.
 fn unpack(mirror: &Mirror, rev: &str, paths: &[&str], dest: &Path) -> Result<(), String> {
     let listing = mirror.text(&[&["ls-tree", "-r", "-z", rev, "--"][..], paths].concat())?;
     for entry in listing.split('\0').filter(|e| !e.is_empty()) {
@@ -269,8 +259,6 @@ const DENY: &str = "deny.toml";
 const PLAN: &str = "docs/architecture/domains.toml";
 const OWNERS: &str = "tools/cleanroom/adjusted_rule_owners";
 
-/// The wrappers in a `deny.toml` row: the quoted names between `wrappers = [` and `]`, with
-/// the text before and after them.
 fn wrappers(line: &str) -> Option<(&str, Vec<&str>, &str)> {
     let open = line
         .find("wrappers = [")?
@@ -285,9 +273,6 @@ fn wrappers(line: &str) -> Option<(&str, Vec<&str>, &str)> {
     Some((head, names, tail))
 }
 
-/// TEXT of `deny.toml` with KRATE registered as a clean model: a wrapper of `types`, appended
-/// as that list runs in landing order, and of `vector_file`, in its sorted place; and a row of
-/// its own taking `game` and `verify`, after the other models' rows. A row already there stays.
 fn register_deny(text: &str, krate: &str) -> Result<String, String> {
     let row = |name: &str| format!("{{ crate = \"{name}\", wrappers = [");
     let mut lines: Vec<String> = Vec::new();
@@ -330,8 +315,6 @@ fn register_deny(text: &str, krate: &str) -> Result<String, String> {
     Ok(lines.join("\n") + "\n")
 }
 
-/// TEXT of `domains.toml` with a `[[model]]` entry for DOMAIN after the last one, unless it has
-/// one.
 fn register_model(text: &str, domain: &str) -> Result<String, String> {
     let entry = format!("[[model]]\nname = \"{domain}\"\n");
     if text.contains(&entry) {
@@ -348,8 +331,6 @@ fn register_model(text: &str, domain: &str) -> Result<String, String> {
     Ok(format!("{before}{entry}\n{after}"))
 }
 
-/// The Parameter entries of SPEC, in its order: each `### Name` heading whose entry carries a
-/// `- switch: parameter` line, as the adjusted-vectors runner reads them.
 fn parameter_entries(spec: &str) -> Vec<&str> {
     let mut found = Vec::new();
     let mut entry = None;
@@ -372,8 +353,6 @@ fn parameter_entries(spec: &str) -> Vec<&str> {
     found
 }
 
-/// Why a commit may not touch `path`, or None. A commit changes the shared types or the
-/// model, and in them only the manifest and the Rust sources under `src/` and `tests/`.
 fn refused(path: &str, model: &str) -> Option<&'static str> {
     let Some(rest) = path
         .strip_prefix("crates/clean/types/")
@@ -417,7 +396,6 @@ pub fn run(name: &str) -> Result<(String, bool), String> {
     run_at(&repo, &lane, name).map_err(|refusal| with_brief(&repo, &lane, name, refusal))
 }
 
-/// A refusal with the follow-up brief written beside the lane, for the root to send unedited.
 fn with_brief(repo: &Path, lane: &Lane, name: &str, refusal: String) -> String {
     if !refusal.ends_with(refusal::REFUSED) {
         return refusal;
@@ -706,9 +684,6 @@ impl Import {
         self.clippy(scratch, &before, commits, out)
     }
 
-    /// Commits the clean crates the branch lacks as the export's start holds them, and a new
-    /// model's registration in `deny.toml` and `domains.toml`, so its branch passes the
-    /// dependency rules without hand edits.
     fn scaffold(&self, out: &mut String) -> Result<(), String> {
         let missing: Vec<&str> = ["crates/clean/types", self.model.as_str()]
             .into_iter()
@@ -754,7 +729,6 @@ impl Import {
         Ok(())
     }
 
-    /// Registers the model in `deny.toml` and `domains.toml`, writing neither unless both read.
     fn register(&self) -> Result<(), String> {
         let read = |path: &str| {
             fs::read_to_string(self.repo.join(path)).map_err(|e| format!("{path}: {e}"))
@@ -770,8 +744,6 @@ impl Import {
         Ok(())
     }
 
-    /// Names the rule owners file the adjusted vectors' checks need and the branch lacks, with the spec's
-    /// Parameter entries it must cover: the owner of each rule is a reviewed choice.
     fn owners(&self, out: &mut String) -> Result<(), String> {
         let path = format!("{OWNERS}/{}.toml", self.domain);
         let spec = format!("docs/behaviours/{}.md", self.domain);
@@ -787,9 +759,6 @@ impl Import {
         Ok(())
     }
 
-    /// Checks what `git am` left: no path outside the clean crates, and the code rules over the
-    /// branch's crates as applied, since a three-way merge can leave other code than the export
-    /// holds. On a refusal the branch goes back to BEFORE.
     fn applied(&self, before: &str, scaffolded: &str, out: &mut String) -> Result<(), String> {
         let outside: Vec<String> =
             output(
@@ -820,9 +789,6 @@ impl Import {
         ))
     }
 
-    /// Writes the applied branch's clean crates, and the files an export of each one's domain
-    /// carries, into DIR at their paths, as a workspace of its own with the allow-listed
-    /// registry crates vendored beside them, and returns the crates' package names.
     fn candidate(&self, dir: &Path) -> Result<Vec<String>, String> {
         let head = self.head()?;
         let branch = Mirror(self.repo.clone());
@@ -850,10 +816,6 @@ impl Import {
         Ok(packages)
     }
 
-    /// Runs cargo with ARGS on the candidate workspace in the box, never on the host: a build
-    /// script or proc macro the commits hold runs there, with no network, the candidate
-    /// read-only and only the target folder writable. Cargo builds `--frozen` from the vendored
-    /// crates, and its home is the box's own `/tmp`, so it needs nothing of the host's.
     fn cargo_boxed(
         &self,
         scratch: &Path,

@@ -1,5 +1,3 @@
-//! Prepare the locked shaft's HUD in the same room batch as its timer.
-
 use super::Fault;
 use crate::exact::tilemap::TileQueue;
 use crate::intent::{OverlayRows, TileWrite};
@@ -16,36 +14,22 @@ use types::Pair;
 use types::ceres_blackout::{CountdownRuns, Mover, StatusBarInputs};
 use types::save_files::{self, ReserveMode, Supply};
 
-/// The carried HUD.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct LockedHud {
-    /// The grid, mini-map and countdown.
     pub model: interface_hud::HudState,
 }
 
-/// HUD art and the held inputs the scene's status bar inputs can't carry.
-///
-/// Residual for screens-blackout's next round: `OrdinaryHudInputs` holds her stock as a word,
-/// the room by its name and the map as explored cells, none of which is what the HUD reads, so
-/// the bar reads these three from here, as the last ordinary frame left them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HudContent {
-    /// The HUD's rules, the ones the ordinary room played it by.
     pub rules: Rules,
-    /// Status and map art.
     pub pictures: HudPictures,
-    /// The map for the shaft's area.
     pub map: HerMap,
-    /// The shaft's place and size on the map.
     pub room: Room,
-    /// Whether she has collected the area's map.
     pub map_collected: bool,
-    /// Her unchanged item stock.
     pub stock: StockAtStart,
 }
 
 impl LockedHud {
-    /// Carry the ordinary HUD and its held inputs into the locked room.
     #[must_use]
     pub fn from_ordinary(
         model: &interface_hud::HudState,
@@ -68,7 +52,6 @@ impl LockedHud {
         )
     }
 
-    /// Spec: `LockedStatusBar`. Draw the status bar from the inputs the scene gives it.
     pub(in crate::production) fn prepare(
         &mut self,
         content: &HudContent,
@@ -138,7 +121,6 @@ impl LockedHud {
     }
 }
 
-/// Who moves her, in the HUD's terms.
 pub(super) const fn moved_by(mover: Mover) -> MovedBy {
     match mover {
         Mover::Player => MovedBy::Player,
@@ -146,7 +128,6 @@ pub(super) const fn moved_by(mover: Mover) -> MovedBy {
     }
 }
 
-/// Whether the countdown runs, in the HUD's terms.
 pub(super) const fn runs(countdown: CountdownRuns) -> interface_hud::CountdownRuns {
     match countdown {
         CountdownRuns::Counts => interface_hud::CountdownRuns::MaintainCountdown,
@@ -154,7 +135,6 @@ pub(super) const fn runs(countdown: CountdownRuns) -> interface_hud::CountdownRu
     }
 }
 
-/// How the reserve refills, in the HUD's terms: a file with no mode set draws by hand.
 const fn reserve_mode(mode: ReserveMode) -> Option<interface_hud::ReserveMode> {
     match mode {
         ReserveMode::Automatic => Some(interface_hud::ReserveMode::Auto),
@@ -163,7 +143,6 @@ const fn reserve_mode(mode: ReserveMode) -> Option<interface_hud::ReserveMode> {
     }
 }
 
-/// Her ammunition, in the HUD's terms, if each count is one the HUD is defined on.
 fn ammunition(supplies: &EnumMap<save_files::Ammunition, Supply>) -> Option<Ammunition> {
     let stock = |kind| {
         let Supply { current, maximum } = supplies[kind];

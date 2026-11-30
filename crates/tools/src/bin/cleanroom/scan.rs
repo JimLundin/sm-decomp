@@ -1,5 +1,3 @@
-//! Checks 1 to 3 over any text: addresses, names and (in Rust) shapes.
-
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -8,24 +6,15 @@ use crate::lexicon::{self, Lexicon};
 use crate::salted;
 use crate::text::{self, Tok};
 
-/// What a finding is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Class {
-    /// `$BB:OOOO`, `$OOOO`, `0xBB, 0xOOOO`, a `bank NN`, an address constructor.
     AddressForm,
-    /// A hex token that is a known WRAM or routine address.
     AddressKnown,
-    /// An n-gram of the original's routine and variable names.
     Name,
-    /// An enum whose variants follow a known code table's order.
     EnumOrder,
-    /// A struct field the decoder fills from one word as is.
     RamField,
-    /// A spec entry whose source is one routine (counted, gated by share).
     SingleRoutine,
-    /// A public model function that maps onto one routine.
     EntryPoint,
-    /// A pointer to a forbidden source: the bank logs, the decode notes, the old code.
     Route,
 }
 
@@ -57,7 +46,6 @@ impl fmt::Display for Class {
     }
 }
 
-/// One finding: where, what, and the scanned text's own words (never the lexicon's).
 pub struct Finding {
     pub path: String,
     pub line: usize,
@@ -65,7 +53,6 @@ pub struct Finding {
     pub detail: String,
 }
 
-/// The reviewed player vocabulary: whole phrases, and single words any phrase may be made of.
 pub struct Allow {
     phrases: BTreeSet<String>,
     words: BTreeSet<String>,
@@ -104,7 +91,6 @@ fn hex_run(chars: &[char], from: usize) -> usize {
     chars.iter().skip(from).take_while(|&&c| hex(c)).count()
 }
 
-/// Check 1 on one line.
 fn addresses(lex: &Lexicon, line: &str, mut push: impl FnMut(Class, String)) {
     let chars: Vec<char> = line.chars().collect();
     let lower = line.to_lowercase();
@@ -172,7 +158,6 @@ fn addresses(lex: &Lexicon, line: &str, mut push: impl FnMut(Class, String)) {
             }
             continue;
         }
-        // A bare token needs a digit and a letter to be read as hex at all.
         if prefix.is_empty()
             && !(token.chars().any(|c| c.is_ascii_digit())
                 && token.chars().any(char::is_alphabetic))
@@ -187,8 +172,6 @@ fn addresses(lex: &Lexicon, line: &str, mut push: impl FnMut(Class, String)) {
 
 fn known(lex: &Lexicon, token: &str) -> bool {
     let up = token.to_uppercase();
-    // Round values (X000) are the usual sub-pixel fractions and bit masks of a clean model; a
-    // round address still trips the `$` and split forms.
     if up.len() == 4 && up.ends_with("000") {
         return false;
     }
@@ -208,10 +191,6 @@ fn known(lex: &Lexicon, token: &str) -> bool {
     }
 }
 
-/// Check 2 over a whole text: one finding per phrase run, with its longest hit. A pair counts
-/// only inside one compound identifier, and prose only for runs of three or four words
-/// (`text::scan_ngrams`). An n-gram inside one compound identifier (`OpenTheDoor`) passes only
-/// as an allowed phrase: a name built from player words is still the original's name.
 fn names(lex: &Lexicon, allow: &Allow, src: &str, mut push: impl FnMut(usize, Class, String)) {
     let words = text::words(src);
     let mut covered_to = 0usize;
@@ -244,7 +223,6 @@ fn names(lex: &Lexicon, allow: &Allow, src: &str, mut push: impl FnMut(usize, Cl
     }
 }
 
-/// Check 3 on Rust: enums in a known code table's order, fields the decoder copies as is.
 fn shapes(lex: &Lexicon, src: &str, mut push: impl FnMut(usize, Class, String)) {
     let toks = text::rust_tokens(src);
     let bare: Vec<Tok> = toks.iter().map(|(t, _)| t.clone()).collect();
@@ -271,9 +249,6 @@ fn shapes(lex: &Lexicon, src: &str, mut push: impl FnMut(usize, Class, String)) 
     }
 }
 
-/// Whether `variants` follow one table: at least two (or every one of a two-variant enum)
-/// named as the table's values, in rising code order; "value for value" when the implied
-/// discriminants equal the codes.
 fn enum_order(lex: &Lexicon, variants: &[(String, Option<u32>)]) -> Option<String> {
     let mut implied = 0u32;
     let named: Vec<(u64, u32)> = variants
@@ -339,9 +314,6 @@ fn struct_fields(toks: &[Tok], name_at: usize) -> Vec<String> {
     out
 }
 
-/// Recognize only the absolute `::core::ptr::eq(...)` code spelling. This is a lexical
-/// Name exception: library identity additionally requires the clean crate's mandatory
-/// edition, manifest and extern-declaration gates; this scanner does not resolve bindings.
 fn identity_names(src: &str) -> Cow<'_, str> {
     let tokens = text::rust_spans(src);
     let mut masked = None;
@@ -362,8 +334,6 @@ fn identity_names(src: &str) -> Cow<'_, str> {
         {
             continue;
         }
-        // A preceding path segment, field, raw identifier or extra colon is not an
-        // absolute root. Accept expression-start punctuation and the return keyword.
         if start
             .checked_sub(1)
             .and_then(|i| tokens.get(i))
@@ -400,13 +370,6 @@ fn identity_names(src: &str) -> Cow<'_, str> {
     masked.map_or(Cow::Borrowed(src), Cow::Owned)
 }
 
-/// Rust's non-zero integers, which the name check would split into the words "non zero". One is
-/// masked only where a `.rs` file's code writes it under its module, `num::NonZeroU16` (after
-/// `use core::num;`, or within `core::num::NonZeroU16`), outside every macro: Rust's declaration
-/// syntax can't take that spelling, but a macro's matcher can (`decl!(num::NonZeroU16)` declaring
-/// `$n`), so a macro invocation's arguments and a `macro_rules!` body are never masked. A bare
-/// `NonZeroU16`, a declaration, a comment, a string and any other file are always scanned. Every entry is a spelling the barrier no longer reads, so an addition needs
-/// the same anchoring and a reviewer's sign-off.
 const NUM_TYPES: &[&str] = &[
     "NonZeroU8",
     "NonZeroU16",
@@ -422,8 +385,6 @@ const NUM_TYPES: &[&str] = &[
     "NonZeroIsize",
 ];
 
-/// `src` with each of `NUM_TYPES` written as `num::` its name blanked; the `::` before it already
-/// ends the phrase, so no words join across it.
 fn library_names(src: &str) -> Cow<'_, str> {
     let tokens = text::rust_spans(src);
     let in_macro = macro_tokens(&tokens);
@@ -454,8 +415,6 @@ fn library_names(src: &str) -> Cow<'_, str> {
     masked.map_or(Cow::Borrowed(src), Cow::Owned)
 }
 
-/// Which tokens are inside a macro: a `name!` invocation's delimited arguments, or a
-/// `macro_rules! name` definition's body.
 fn macro_tokens(tokens: &[text::SpannedToken]) -> Vec<bool> {
     let mut inside = vec![false; tokens.len()];
     let mut at = 0usize;
@@ -468,7 +427,6 @@ fn macro_tokens(tokens: &[text::SpannedToken]) -> Vec<bool> {
             at = at.saturating_add(1);
             continue;
         }
-        // The delimiter after `!`, or after the name `macro_rules!` defines.
         let mut open = at.saturating_add(2);
         if matches!(tokens.get(open).map(|t| &t.token), Some(Tok::Ident(_))) {
             open = open.saturating_add(1);
@@ -504,7 +462,6 @@ fn macro_tokens(tokens: &[text::SpannedToken]) -> Vec<bool> {
     inside
 }
 
-/// Every check that applies to `path`'s contents.
 pub fn file(lex: &Lexicon, allow: &Allow, path: &str, src: &str, out: &mut Vec<Finding>) {
     let mut push = |line: usize, class: Class, detail: String| {
         out.push(Finding {
@@ -566,8 +523,6 @@ pub fn added(
         .collect()
 }
 
-/// The route markers, the lexicon's text that points an implementer at the original or the
-/// observer's notes, that LOWER holds, each once, in the lexicon's order.
 fn routes(lex: &Lexicon, lower: &str) -> Vec<String> {
     lex.routes
         .iter()

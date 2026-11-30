@@ -1,5 +1,3 @@
-//! The Ceres room's physical display writes.
-
 use super::{Content, Fault};
 use crate::commit::VRAM_CHANNEL;
 use crate::exact::art::planar_4bpp;
@@ -36,13 +34,9 @@ const OVERLAY_END: usize = 0x7200;
 const PLATFORM_START: VramWord = VramWord(0x060e);
 const OVERLAY_PALETTE: u8 = 7;
 
-/// The sprite graphics installed when the escape shaft places its overlay.
 pub struct ShaftOverlay;
 
 impl ShaftOverlay {
-    /// Publish the complete sprite strip at actor placement, without touching the NMI batch.
-    ///
-    /// Returns `None` for an incomplete VRAM image, leaving it intact.
     #[must_use]
     pub fn publish(video: &mut Video, content: &Shaft) -> Option<()> {
         if video.memory.vram.len() != VRAM_WORDS {
@@ -72,7 +66,6 @@ impl ShaftOverlay {
     }
 }
 
-/// Prepared shaft writes awaiting the same NMI as the room's sprite batch.
 pub(super) struct ShaftSprites {
     pub(super) actors: super::shaft::actor_picture::ActorPictures,
     pub(super) effects: Vec<enemy_interactions::picture::FigureRequest>,
@@ -87,10 +80,8 @@ const ENEMY_SHEET_DESTINATION: usize = 0x6c00;
 const ENEMY_SHEET_BYTES: usize = 0x2800;
 const ENEMY_UPLOAD_BYTES: usize = 0x0800;
 
-/// The enemy tile staging buffer after cold boot has cleared it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum EnemyStaging {
-    /// The startup RAM clear finished.
     Cleared,
 }
 
@@ -125,15 +116,12 @@ impl EnemyUploads {
     }
 }
 
-/// The parts of physical room graphics produced by the room's loaders.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RoomVideo {
-    /// Physical memories and the pending NMI batch carried by the room.
     pub video: Box<Video>,
     standard_objects: Option<Transfer>,
     pending_platform: Option<Platform>,
     sprite_pending: bool,
-    /// The background's pixel displacement from the room camera across a passage.
     pub bg1_offset: crate::state::video::Scroll,
     shaft_bg2_offset: Option<crate::state::video::Scroll>,
     shaft_raster_finished: bool,
@@ -142,7 +130,6 @@ pub struct RoomVideo {
     effects_initialized: bool,
 }
 
-/// Physical video and the room publication still waiting for NMI.
 #[derive(Serialize, Deserialize)]
 struct SavedRoomPicture {
     video: Box<Video>,
@@ -153,7 +140,6 @@ struct SavedRoomPicture {
 impl Default for RoomVideo {
     fn default() -> Self {
         let mut video = Box::<Video>::default();
-        // These channels keep their reset state until Ceres room setup.
         video.dma[4..=6].fill(DmaChannel::AT_POWER_ON);
         Self {
             video,
@@ -172,7 +158,6 @@ impl Default for RoomVideo {
 
 impl RoomVideo {
     pub(super) fn start_shaft_bg2_scroll(&mut self, aligned_view: Position) {
-        // The passage clears BG2 scroll before placing the incoming camera.
         self.shaft_bg2_offset = Some(crate::state::video::Scroll {
             x: aligned_view.x.pixel().0.wrapping_neg(),
             y: aligned_view.y.pixel().0.wrapping_neg(),
@@ -181,7 +166,6 @@ impl RoomVideo {
 
     pub(super) fn prepare_shaft_bg2_scroll(&mut self, view: Position, shake: world_quake::Offset) {
         if let Some(offset) = self.shaft_bg2_offset {
-            // The shaft's back layer follows the camera on both axes.
             self.video.batch.registers.scroll[1] = crate::state::video::Scroll {
                 x: view
                     .x
@@ -213,7 +197,6 @@ impl RoomVideo {
         channel.line_counter = 0;
     }
 
-    /// The platform transfer currently waiting for publication.
     #[must_use]
     pub const fn pending_platform(&self) -> Option<Platform> {
         self.pending_platform
@@ -295,19 +278,16 @@ impl RoomVideo {
         self.shaft_raster_finished = true;
     }
 
-    /// The physical channels after the return shaft's raster setup.
     #[must_use]
     pub const fn shaft_raster_finished(&self) -> bool {
         self.shaft_raster_finished
     }
 
-    /// Initialize the effects before the room's second music service.
     pub(super) fn initialize_effects(&mut self) {
         self.video.reset_room_hdma();
         self.effects_initialized = true;
     }
 
-    /// The channels left idle by the Ceres effects since initialization.
     #[must_use]
     pub const fn idle_hdma(&self) -> Option<[DmaChannel; 2]> {
         if self.effects_initialized {
@@ -317,7 +297,6 @@ impl RoomVideo {
         }
     }
 
-    /// Carry the initial room's asset patches to its staging event after the cold boot.
     pub(super) fn offer_enemy_tiles(
         &mut self,
         staging: Option<EnemyStaging>,
@@ -328,7 +307,6 @@ impl RoomVideo {
         }
     }
 
-    /// Fill the startup staging buffer using the selected room's tile patches.
     pub(super) fn prepare_enemy_tiles(&mut self) -> Option<()> {
         let Some(EnemyUploads::Waiting(tiles)) = self.enemy_uploads.as_ref() else {
             return None;
@@ -337,7 +315,6 @@ impl RoomVideo {
         Some(())
     }
 
-    /// The startup enemy tiles prepared in WRAM.
     #[must_use]
     pub fn staged_enemy_tiles(&self) -> Option<&[u8]> {
         match self.enemy_uploads.as_ref()? {
@@ -346,7 +323,6 @@ impl RoomVideo {
         }
     }
 
-    /// Queue the next enemy tile chunk for the preparation's requested NMI.
     pub(super) fn queue_enemy_tiles(&mut self) -> Option<()> {
         let Some(EnemyUploads::Staged { source, queued }) = self.enemy_uploads.as_mut() else {
             return None;
@@ -377,7 +353,6 @@ impl RoomVideo {
         Some(())
     }
 
-    /// The words committed by the starting room's enemy tile uploads.
     #[must_use]
     pub fn uploaded_enemy_tiles(&self) -> Option<&[u16]> {
         let end =
@@ -385,7 +360,6 @@ impl RoomVideo {
         self.video.memory.vram.get(ENEMY_SHEET_DESTINATION..end)
     }
 
-    /// Queue the new file's beam tile strip for the requested NMI.
     pub(super) fn queue_beam_tiles(&mut self, from: BusAddress, words: &[u16]) {
         self.video.batch.vram.push(VramTransfer {
             to: VramWord(0x6300),
@@ -397,7 +371,6 @@ impl RoomVideo {
         });
     }
 
-    /// Queue the overlay requested by the initial Ceres door actor.
     pub(super) fn queue_overlay_tiles(&mut self, bytes: &[u8; OVERLAY_BYTES]) {
         self.video.batch.vram.push(VramTransfer {
             to: VramWord(0x7000),
@@ -415,7 +388,6 @@ impl RoomVideo {
         });
     }
 
-    /// Apply the doorway's ordered object writes to carried physical VRAM.
     pub(super) fn install_door_enemy_tiles(&mut self, tiles: &[DoorEnemyTiles]) -> Option<()> {
         let vram = &mut self.video.memory.vram;
         if tiles.is_empty()
@@ -434,9 +406,6 @@ impl RoomVideo {
         Some(())
     }
 
-    /// Publish standard text tiles and advance the interrupted object upload.
-    ///
-    /// Returns `None` for incomplete graphics or inconsistent transfer progress.
     #[must_use]
     pub fn standard_graphics(&mut self, graphics: &StandardGraphics, accepted: u16) -> Option<()> {
         if self.standard_objects.is_some() {
@@ -468,8 +437,6 @@ impl RoomVideo {
         Some(())
     }
 
-    /// Upload the version's tileset at the passage's settled tile fetch, keeping the staging
-    /// copy the fetch leaves in work RAM.
     pub(super) fn tileset(&mut self, sheet: &TileSheet) -> Option<()> {
         let encoded = planar_4bpp(sheet);
         let (source, trailing) = encoded.as_chunks::<2>();
@@ -487,13 +454,11 @@ impl RoomVideo {
         Some(())
     }
 
-    /// The complete BG2 shadow left in work RAM by the shaft tileset fetch.
     #[must_use]
     pub fn shaft_bg2_shadow(&self) -> Option<&[u16]> {
         self.shaft_bg2.as_deref()
     }
 
-    /// Install the opening HUD, including the fixed upper row.
     pub(super) fn opening_hud(&mut self, opening: &interface_hud::NewFileHud) -> Option<()> {
         let lower = hud::entries(&opening.state).ok()?;
         let words = self.video.memory.vram.get_mut(OPENING_HUD)?;
@@ -508,7 +473,6 @@ impl RoomVideo {
         Some(())
     }
 
-    /// Prepare the room HUD rows for the next NMI.
     pub(super) fn prepare_play_hud(&mut self, hud: &HudState) -> Result<(), Fault> {
         let cells = hud::entries(hud).map_err(|_| Fault::Hud)?;
         TileQueue::new(&mut self.video.batch)
@@ -538,7 +502,6 @@ impl RoomVideo {
         }
     }
 
-    /// Encode physical video and its pending room publication together.
     #[must_use]
     pub fn picture_checkpoint(&self) -> Vec<u8> {
         canonical::to_bytes(&SavedRoomPicture {
@@ -548,10 +511,6 @@ impl RoomVideo {
         })
     }
 
-    /// Restore the pending picture and physical video into the carried room loaders.
-    ///
-    /// # Errors
-    /// Invalid canonical bytes leave the receiver intact.
     pub fn restore_picture(&mut self, bytes: &[u8]) -> Result<(), canonical::DecodeError> {
         let saved: SavedRoomPicture = canonical::from_bytes(bytes)?;
         self.video = saved.video;
@@ -560,7 +519,6 @@ impl RoomVideo {
         Ok(())
     }
 
-    /// Commit the room's pending sprites and return the regular transfers in NMI order.
     pub(super) fn publish(
         &mut self,
         standing: Option<&crate::samus_appearance_bridge::elevator::Art>,
@@ -584,8 +542,6 @@ impl RoomVideo {
         Ok(serviced)
     }
 
-    /// Publish the available bytes from the object's DMA source in transfer order.
-    /// Returns `None` for a missing or incoherent transfer.
     #[must_use]
     pub fn finish_standard_objects(&mut self, source: &[u8]) -> Option<()> {
         let mut transfer = self.standard_objects?;
@@ -598,13 +554,11 @@ impl RoomVideo {
         Some(())
     }
 
-    /// The unfinished or completed standard object upload.
     #[must_use]
     pub const fn standard_objects(&self) -> Option<&Transfer> {
         self.standard_objects.as_ref()
     }
 
-    /// The published BG3 prefix as it now stands in physical VRAM.
     #[must_use]
     pub fn standard_bg3(&self) -> Option<&[u16]> {
         self.standard_objects?;
@@ -613,7 +567,6 @@ impl RoomVideo {
 }
 
 impl super::State {
-    /// The two work RAM pages retained after fetching the escape shaft.
     #[must_use]
     pub fn departure_shadows(&self) -> Option<super::landing_site::ShadowTilemaps> {
         use super::room_tiles::ShaftBackground;
@@ -627,8 +580,6 @@ impl super::State {
     }
 }
 
-/// The display shows the room's matrix and pivot on a cut where the HUD's or the room's mode
-/// request is the affine mode, and otherwise keeps the last ones it showed.
 pub(super) fn show_affine(entry: &mut crate::production::shaft_entry::State) {
     let view = entry.view;
     if view.hud.is_mode7() || view.mode().is_mode7() {

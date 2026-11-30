@@ -1,6 +1,3 @@
-//! The station's scoped case: its dark wait, its light request and its ordered draws, read
-//! from the record and from production in the same terms.
-
 use super::super::{compare::Observation, data_failure, result::Outcome};
 use super::drawing::{quantity, words};
 use super::projections::{phase, sample, track};
@@ -13,21 +10,16 @@ use oracle_record::FrameRecord;
 use screens_explosion::{BurstFrame, DrawSubject, PublishedPicture, SceneEvent};
 use types::explosion::{BackdropFrame, BurstGroup, ExplosionStage};
 
-/// The cinematic sprite slots' picture, X and Y words, and their track pointer, timer and
-/// pass count.
 const PICTURES: usize = 0x1a5d;
 const XS: usize = 0x1a7d;
 const YS: usize = 0x1a9d;
 const TRACKS: usize = 0x1b1d;
 const TIMERS: usize = 0x1b5d;
 const PASSES: usize = 0x1b7d;
-/// The spawner's track pointers in slot 14, which draw nothing.
 const SPAWNER: [u16; 3] = [0xce39, 0xce3f, 0xce47];
-/// The purple background's two pictures.
 const BACKDROP_FIRST: u16 = 0x93d1;
 const BACKDROP_SECOND: u16 = 0x8fe7;
 
-/// The OAM low table's bytes: 128 entries of four.
 const OAM_LOW_TABLE: usize = 512;
 
 const LARGE: u16 = 1;
@@ -39,8 +31,6 @@ fn draws(values: Vec<u16>) -> Observation {
     words("draws", values)
 }
 
-/// The recorded stage, dark wait, light request and draws after `now`. The dark wait has no
-/// RAM word: it is the finished frames counted since `request`, the cut that set the stage.
 pub(in crate::replay) fn expected(
     request: &FrameRecord,
     prior: &FrameRecord,
@@ -107,18 +97,14 @@ pub(in crate::replay) fn expected(
     ])
 }
 
-/// Whether the cut published its picture, the record's one fact for both production words.
 fn picture(published: bool) -> Observation {
     picture_of(published, published)
 }
 
-/// Whether the cut's report published its draws, and whether the engine handed over the plane
-/// with them.
 fn picture_of(draws: bool, plane: bool) -> Observation {
     words("picture", [u16::from(draws), u16::from(plane)])
 }
 
-/// The record's OAM low table, which changes exactly on a cut that publishes its picture.
 fn low_table(record: &FrameRecord) -> Result<&[u8], Outcome> {
     record
         .oam
@@ -135,8 +121,6 @@ const fn group_id(group: BurstGroup) -> u16 {
     }
 }
 
-/// Production's stage, dark wait, light request and draws, the output when the cut published
-/// one.
 pub(in crate::replay) fn actual(
     production: &Production,
     output: Option<&Output>,

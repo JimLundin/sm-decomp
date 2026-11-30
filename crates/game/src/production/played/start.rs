@@ -1,5 +1,3 @@
-//! The first room of a fresh Ceres file, assembled by the same room owner used in play.
-
 use super::{Fault, State, arrival, frame, samus};
 use data::assets::start::NewGame;
 use types::{Pair, fixed};
@@ -7,18 +5,6 @@ use world_camera::{Camera, RememberedPosition, ViewPosition};
 use world_doors::{Doors, Palette};
 
 impl State {
-    /// A new game begins as the flight hands on (screens-arrival `ANewGameBegins`): the arrival
-    /// makes its State and hands on the start, and the start's room loads over world-doors' goal
-    /// colours as they stand.
-    ///
-    /// `energy` is the whole energy Health carries from the intro and the flight, which her
-    /// health starts at (samus-health `PlayStarts`); `brightness` the screen's brightness the
-    /// flight hands on; `colours` world-doors' palette as it stands, the screen's colours and
-    /// their goal (screens-arrival gap G2); `hud` the HUD as it stands until the status bar goes
-    /// up.
-    ///
-    /// # Errors
-    /// The new game's start or fresh energy cannot enter play, or its room can't load.
     pub fn new_game(
         begins: NewGameBegins<'_>,
         energy: types::WholeEnergy,
@@ -50,11 +36,7 @@ impl State {
             &mut frame.random,
         )
         .map_err(|_| Fault::NewGame)?;
-        // Residual (#1064): game still makes her figure, the plain sprite around the pose
-        // samus-movement makes; it is samus-appearance's.
         let samus = fresh(whole(handed_on.place), handed_on.facing, energy);
-        // Residual (#995): game chooses the new game's HUD mode. The gameplay display uses
-        // small tiles and keeps the HUD above the room.
         started.room.entry.view.hud = crate::state::video::BgMode::TILED;
         let mut room_video = super::room_video::RoomVideo::default();
         room_video.offer_enemy_tiles(staging, started.enemy_tiles);
@@ -105,27 +87,16 @@ impl State {
     }
 }
 
-/// What a new game begins from, besides the State the scenes before it carry.
 pub struct NewGameBegins<'a> {
-    /// The imported start.
     pub start: &'a NewGame,
-    /// The start's room.
     pub room: data::id::RoomId,
-    /// The rooms the start loads from.
     pub rooms: &'a crate::production::room_loading::Rooms,
-    /// What the start's loading reads of the run.
     pub run: crate::production::room_loading::Run<'a>,
-    /// World-doors' palette as it stands, the screen's colours and their goal: the replay reads
-    /// it from the record until a producer hands it on (screens-arrival gap G2).
     pub colours: Palette,
-    /// The HUD as it stands until the status bar goes up.
     pub hud: interface_hud::HudState,
-    /// The blocks' 50 screens as memory holds them before the first room: a preset room keeps
-    /// those past its own.
     pub screens: [types::ScreenKind; world_blocks::SCREEN_COUNT],
 }
 
-/// A place in whole pixels, with no fraction.
 fn whole(place: Pair<types::Px>) -> Pair<types::Fixed> {
     Pair {
         x: fixed(place.x, 0),
@@ -133,9 +104,6 @@ fn whole(place: Pair<types::Px>) -> Pair<types::Fixed> {
     }
 }
 
-/// Her State as she is created at `her` with `energy`, standing still facing `facing`
-/// (samus-movement `NewlyCreated`; samus-appearance's initialization). The figure holds the
-/// standing pose she is made in, in the plain sprite.
 pub(super) fn fresh(
     her: types::Position,
     facing: types::Facing,
@@ -154,7 +122,6 @@ pub(super) fn fresh(
     }
 }
 
-/// Her health as a new file starts it (samus-health `PlayStarts`), from the file's energy.
 pub(super) fn new_file_health(energy: u16) -> Result<samus_health::State, Fault> {
     let energy = types::WholeEnergy::new(energy).ok_or(Fault::NewGame)?;
     Ok(samus_health::State::start_of_play(energy))

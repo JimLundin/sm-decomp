@@ -79,8 +79,10 @@ The spec states the first kind; the second is yours to replace.
 
 ## Names and docs
 
-- A doc cites a behaviour by its spec entry id (`LeadingHer`) and states the rule in plain
-  words. It never cites a section number of the spec, which moves when the spec does.
+- Rust follows the shared comment keep-list. An approved mirror marker has the form
+  `// Spec: LeadingHer.` as the first line inside a visible function's body. Use it when the
+  brief calls for an explicit link and report the entry id and item. The coordinator records
+  comment exceptions and updates the spec's source references outside the export.
 - A type has a `Default` only where the spec gives its default value (a new file, an empty
   set). A stand-in for content a caller hasn't supplied gets a named constructor that says what
   it is, never a `Default` that reads as real content.
@@ -133,8 +135,7 @@ is imported, so keep to them as you go:
   model. Your own `cargo clippy` refuses the standard library's file, network, process,
   environment and terminal paths (`crates/clean/.clippy.toml`), and no attribute lifts that.
 - Each crate's `src/lib.rs` begins with the line `#![cfg(not(doctest))]`, which the export
-  writes. Keep it first and unchanged: it hides the crate from `cargo test --doc`, so no code
-  in a doc comment ever runs.
+  writes. Keep it first and unchanged. It hides the crate from `cargo test --doc`.
 
 ## What a modern developer would expect
 

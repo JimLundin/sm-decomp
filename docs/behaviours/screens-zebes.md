@@ -1,5 +1,7 @@
 # The flight to Zebes
 
+Mechanisms: types::colour_effects
+
 F4 owns the scene after the station explosion blacks out. It holds the picture and its timing
 through the cut that asks to load the Landing Site. Button presses never change the scene.
 
@@ -180,3 +182,33 @@ picture and colour references before play. Language choice changes the subtitle'
   retains the destination context through the flight and passes it to R2 on dispatch. R2
   uses it to select the Landing Site entrance and prepare the room.
 - checked: oracle; constructed.
+
+## Source references
+
+- [src/approach.rs](../../crates/clean/screens_zebes/src/approach.rs)
+  - `ShipApproachesPlanet` (`BANKED_ANGLE`, `BANKING_ZOOM_STEP`, `BANK_ZOOM`, `LEFTWARD_ZOOM_STEP`,
+    `LEFT_BOUND`, module, `RIGHTWARD_ZOOM_STEP`, `SHIFT_X_APPROACHING`, `SHIFT_X_RECEDING`,
+    `SHIFT_Y`, `VANISH_ZOOM`, `banking`, `leftward`, `rightward`)
+- [src/caption.rs](../../crates/clean/screens_zebes/src/caption.rs)
+  - `PlanetIsNamed` (`FLIGHT_START_POSE`, module, `flight_resumes`, `name_planet`)
+- [src/handoff.rs](../../crates/clean/screens_zebes/src/handoff.rs)
+  - `LandingSiteLoadBegins` (`CLEARED_POSE`, module, `leave`)
+- [src/hold.rs](../../crates/clean/screens_zebes/src/hold.rs)
+  - `PlanetHolds` (module, `hold`, `hold_begins`)
+- [src/report.rs](../../crates/clean/screens_zebes/src/report.rs)
+  - `GunshipAppears` (`ColourEffectRequest::ReplaceActive`)
+  - `LandingSiteLoadBegins` (`BeginLandingSiteLoad`, `Handoff`, `RestoreFullEnergy`)
+  - `PlanetIsNamed` (`ColourEffectRequest::CaptionBrightens`, `ColourEffectRequest::CaptionDims`)
+- [src/reveal.rs](../../crates/clean/screens_zebes/src/reveal.rs)
+  - `GunshipAppears` (module, `SETUP_POSE`, `begin_reveal`, `brighten`, `reveal`)
+  - `PlanetAppears` (module, `PLANET_VIEW_POSE`, `planet_appears`)
+- [src/rules.rs](../../crates/clean/screens_zebes/src/rules.rs)
+  - `PlanetHolds` (`Rules::hold_frames`)
+- [src/slide.rs](../../crates/clean/screens_zebes/src/slide.rs)
+  - `PlanetAndStarsSlide` (`EXIT_Y`, module, `PLANET_ACCELERATION`, `STAR_ACCELERATION`, `rise`,
+    `slide`)
+- [clean/types/src/zebes.rs](../../crates/clean/types/src/zebes.rs)
+  - `GunshipAppears` (`Brightness::brighter`, `FIRST_LEVEL`, `FULL_LEVEL`, `MosaicWidth::finer`,
+    `WIDEST_BLOCK`)
+  - `PlanetAndStarsSlide` (`PlanetPictures::last_field`)
+  - `PlanetHolds` (`HoldFrames::REFERENCE`, `REFERENCE_HOLD_FRAMES`)

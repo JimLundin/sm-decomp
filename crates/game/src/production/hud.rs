@@ -1,5 +1,3 @@
-//! The HUD's carried State and the encoding of its cells.
-
 use data::assets::countdown::Figures;
 use enum_map::EnumMap;
 use interface_hud::{CountdownPicture, Draw, Figure, FigurePieces, HudState, Pieces, Place};
@@ -8,17 +6,11 @@ use types::Pair;
 use crate::intent::SpriteDraw;
 use data::assets::art::{Cell, PaletteRow, TileRef};
 
-/// The actual complete HUD drawing cannot supply an encoded cell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TilemapFault {
-    /// A cell within the complete HUD extent is absent.
     MissingCell,
 }
 
-/// Every actual HUD cell in native row order, including its flips and colour set.
-///
-/// # Errors
-/// An absent cell rejects the complete output instead of filling or omitting it.
 pub fn entries(state: &HudState) -> Result<Vec<Cell>, TilemapFault> {
     let mut entries = Vec::new();
     for y in 0_i32..3 {
@@ -33,10 +25,6 @@ pub fn entries(state: &HudState) -> Result<Vec<Cell>, TilemapFault> {
     Ok(entries)
 }
 
-/// Encode every actual HUD cell in native row order, as the video hardware reads the words.
-///
-/// # Errors
-/// An absent cell rejects the complete output instead of filling or omitting it.
 pub fn tilemap(state: &HudState) -> Result<Vec<u8>, TilemapFault> {
     Ok(entries(state)?
         .into_iter()
@@ -44,7 +32,6 @@ pub fn tilemap(state: &HudState) -> Result<Vec<u8>, TilemapFault> {
         .collect())
 }
 
-/// A HUD cell as the video hardware draws it. HUD cells always have foreground priority.
 #[must_use]
 pub const fn entry(tile: interface_hud::Tile) -> Cell {
     let flip = tile.look.flip;
@@ -60,18 +47,12 @@ pub const fn entry(tile: interface_hud::Tile) -> Cell {
     }
 }
 
-/// The countdown's figures as the importer supplies them, and their pieces, as the HUD's
-/// `CountdownLayout` reads them.
 pub struct CountdownFigures<'a> {
     figures: &'a Figures,
     pieces: FigurePieces,
 }
 
 impl<'a> CountdownFigures<'a> {
-    /// The imported figures, with each figure's count of pieces.
-    ///
-    /// # Errors
-    /// [`CountdownFault::Pieces`] when a figure holds more pieces than a draw can count.
     pub fn new(figures: &'a Figures) -> Result<Self, CountdownFault> {
         let count = |map: &data::spritemap::Spritemap| {
             u16::try_from(map.entries.len())
@@ -91,7 +72,6 @@ impl<'a> CountdownFigures<'a> {
         })
     }
 
-    /// The imported spritemap of `figure`.
     fn map(&self, figure: Figure) -> Option<&'a data::spritemap::Spritemap> {
         match figure {
             Figure::Time => Some(&self.figures.frame),
@@ -99,9 +79,6 @@ impl<'a> CountdownFigures<'a> {
         }
     }
 
-    /// Spec: `CountdownLayout`, as the sprite encoder draws it: the model lays out `picture`, and
-    /// each figure's imported pieces are placed around the figure's place, in the layout's
-    /// colour set, as the layout's one draw. `None` for a picture with no figures.
     #[must_use]
     pub fn sprites(&self, picture: CountdownPicture) -> Option<(Draw, SpriteDraw)> {
         let layout = picture.layout(&self.pieces)?;
@@ -122,9 +99,7 @@ impl<'a> CountdownFigures<'a> {
     }
 }
 
-/// The imported countdown figures can't be counted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CountdownFault {
-    /// A figure holds more pieces than a draw can count.
     Pieces,
 }

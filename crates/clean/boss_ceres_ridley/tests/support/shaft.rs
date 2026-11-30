@@ -1,6 +1,3 @@
-//! Vector rows for the tilting room: overlay placement and rumble, room rotation,
-//! elevator reach, and vent drawing offsets.
-
 use core::num::Wrapping;
 
 use boss_ceres_ridley::{

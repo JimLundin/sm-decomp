@@ -1,15 +1,3 @@
-//! Her situation, classified once a frame from her pose at its start (`MovesAsShePosed`).
-//!
-//! The situations are the states of the pose chart's state machine (§7), each with what she is
-//! doing, how she moves, and its pad chart's rows (`PadChart`), the moves out of it.
-//!
-//! A pad chart row's order in its situation decides nothing (`PadChart`: rank and beats clauses
-//! do). Where left and right are held together, rows naming forward and back both fit, and the
-//! beats clauses between them are `PadChart`'s ranks for both held.
-//!
-//! A ball `Still` or `Rolling` is on the ground: in the air a ball keeps its pose, falling or on
-//! its hop (`PadChart`, `WhatHerMovesMet`), so her pose alone gives her situation.
-
 use crate::rows::{
     AIM, AIM_UP_ELSE_DOWN, Aiming, BACK, Beat, Class, Doing, Drift, Effect, Entering, FORWARD,
     FORWARD_AIM, Footing, KEEP_POSE, LOWERS_NOTHING, Moves, NO_CHANGE, Next, NextFacing, Row,
@@ -20,18 +8,9 @@ use crate::rules::Gait;
 use types::button::{self as key, AIM_DOWN, AIM_UP, DOWN, LEFT, RIGHT, SHOOT, UP};
 use types::{Action, Aim, Body, Buttons, Facing, Gun, Item, LandedFrom, Legs, Pose, Side, Turn};
 
-/// A pose no situation names (no class of `CLASSES` holds it): the step gives her no motion
-/// and reports it, and the chart gives it no next pose. A caller that builds her pose decides
-/// what to do with one.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct UnknownPose(pub Pose);
 
-/// `MovesAsShePosed`: her situation, from her pose at the frame's start: the first class of
-/// `CLASSES` her pose is in.
-///
-/// # Errors
-///
-/// `UnknownPose`, where no class holds her pose.
 pub fn classify(pose: Pose) -> Result<&'static Situation, UnknownPose> {
     let fits = |c: &&Class| {
         c.body.contains(&pose.body)
@@ -46,7 +25,6 @@ pub fn classify(pose: Pose) -> Result<&'static Situation, UnknownPose> {
         .ok_or(UnknownPose(pose))
 }
 
-/// Every aim.
 const AIMS: &[Aim] = &[
     Aim::Forward,
     Aim::Up,
@@ -54,18 +32,11 @@ const AIMS: &[Aim] = &[
     Aim::DownForward,
     Aim::Down,
 ];
-/// The ball, with the spring ball or without.
 const BALLS: &[Body] = &[Body::Ball, Body::SpringBall];
-/// The turns on the ground: a ground turn and the moonwalk's jump.
 const GROUND_TURNS: &[Action] = &[
     Action::Turning(Turn::Ground),
     Action::Turning(Turn::MoonwalkJump),
 ];
-/// The change of action's own effects, whatever brought the change.
-///
-/// `Jumping`: starting a straight jump (upright) or a fall, from any action but that one, with
-/// a dash she carries on along her facing, else she follows the pad. `ShrinkingLowersHer`:
-/// unmorphing, the one change of shape a ball starts, ends a bounce she is in.
 pub static ENTERING: &[Entering] = &[
     Entering {
         into: &[(Body::Crouched, Action::Unmorphing)],
@@ -88,8 +59,6 @@ pub static ENTERING: &[Entering] = &[
     },
 ];
 
-/// A class's defaults: upright, at any aim, facing any way; each class names its actions and its
-/// situation.
 const UPRIGHT_AT_ANY_AIM: Class = Class {
     body: &[Body::Upright],
     action: &[],
@@ -98,9 +67,6 @@ const UPRIGHT_AT_ANY_AIM: Class = Class {
     is: &STANDING,
 };
 
-/// The classes, in order: the first her pose is in gives her situation. Body follows the
-/// action (§7), so each class names the bodies its actions come in, and a pose of no class
-/// (upright `Rolling`, a crouched `Running`) is none of hers.
 pub static CLASSES: &[Class] = &[
     Class {
         body: &[Body::Crouched],
@@ -238,7 +204,6 @@ pub static CLASSES: &[Class] = &[
     },
 ];
 
-/// `Aiming`: `UpForward` with up, else `DownForward`.
 const UP_ELSE_DOWN: &[Aiming] = &[
     Aiming {
         when: &[Test::Held(UP)],
@@ -249,7 +214,6 @@ const UP_ELSE_DOWN: &[Aiming] = &[
         aim: Aim::DownForward,
     },
 ];
-/// `Aiming`: `DownForward` with aim down, else `UpForward`.
 const AIM_DOWN_ELSE_UP: &[Aiming] = &[
     Aiming {
         when: &[Test::Held(AIM_DOWN)],
@@ -260,7 +224,6 @@ const AIM_DOWN_ELSE_UP: &[Aiming] = &[
         aim: Aim::UpForward,
     },
 ];
-/// `Aiming`'s crouch rule.
 const CROUCH_AIM: &[Aiming] = &[
     Aiming {
         when: &[Test::Held(AIM_UP), Test::Held(AIM_DOWN)],
@@ -279,7 +242,6 @@ const CROUCH_AIM: &[Aiming] = &[
         aim: Aim::Forward,
     },
 ];
-/// `Aiming`'s take-off rule.
 const TAKE_OFF_AIM: &[Aiming] = &[
     Aiming {
         when: &[Test::Held(UP)],
@@ -298,7 +260,6 @@ const TAKE_OFF_AIM: &[Aiming] = &[
         aim: Aim::Forward,
     },
 ];
-/// `Aiming`'s air rule.
 const AIR_AIM: &[Aiming] = &[
     Aiming {
         when: &[Test::Held(FORWARD), Test::Held(UP)],
@@ -329,7 +290,6 @@ const AIR_AIM: &[Aiming] = &[
         aim: Aim::Forward,
     },
 ];
-/// `Up` with up, else `Down` with down, else `UpForward` with aim up, else `DownForward`.
 const UP_DOWN_AIM: &[Aiming] = &[
     Aiming {
         when: &[Test::Held(UP)],
@@ -348,7 +308,6 @@ const UP_DOWN_AIM: &[Aiming] = &[
         aim: Aim::DownForward,
     },
 ];
-/// `Up` with up, else `UpForward` with aim up, else `DownForward` with aim down, else `Down`.
 const SPIN_AIM: &[Aiming] = &[
     Aiming {
         when: &[Test::Held(UP)],
@@ -367,8 +326,6 @@ const SPIN_AIM: &[Aiming] = &[
         aim: Aim::Down,
     },
 ];
-/// The moonwalk's: `UpForward` with aim up, else `DownForward`; with both aim buttons held,
-/// `UpForward` facing left and `DownForward` facing right.
 const MOON_AIM: &[Aiming] = &[
     Aiming {
         when: &[
@@ -391,56 +348,44 @@ const MOON_AIM: &[Aiming] = &[
         aim: Aim::DownForward,
     },
 ];
-/// §2 aim in a turn: a turn in a jump or a fall shows `DownForward` as `Down`; else kept.
 const TURN_IN_THE_AIR: &[Aiming] = &[Aiming {
     when: &[Test::Aimed(&[Aim::DownForward])],
     aim: Aim::Down,
 }];
-/// `Forward`, except landing: kept as she is.
 const STANDS_FORWARD: &[Aiming] = &[Aiming {
     when: &[Test::Action(&[Action::Still])],
     aim: Aim::Forward,
 }];
 
-/// `Turning` in a jump.
 const TO_TURNING_IN_A_JUMP: Next = Next {
     action: Some(Action::Turning(Turn::Jump)),
     aim: TURN_IN_THE_AIR,
     ..TO_TURNING
 };
-/// `Turning` in a fall.
 const TO_TURNING_IN_A_FALL: Next = Next {
     action: Some(Action::Turning(Turn::Fall)),
     aim: TURN_IN_THE_AIR,
     ..TO_TURNING
 };
-/// The moonwalk's turns: `Turning` with her facing kept, the way she walks.
 const TO_MOONWALK_TURN: Next = Next {
     facing: NextFacing::Kept,
     ..TO_TURNING
 };
-/// Crouched `Unmorphing`, which lowers her 0 px (`ShrinkingLowersHer`).
 const TO_UNMORPHING: Next = Next {
     body: Some(Body::Crouched),
     action: Some(Action::Unmorphing),
     lower: LOWERS_NOTHING,
     ..TO_STILL
 };
-/// The same ball, rolling.
 const TO_ROLLING: Next = Next {
     body: None,
     action: Some(Action::Rolling),
     ..TO_STILL
 };
 
-/// Any button.
 const ANY_BUTTON: Buttons = Buttons(u16::MAX);
-/// Every button a straight jump's row names but jump.
 const NAMED: Buttons = Buttons(FORWARD.0 | BACK.0 | SHOOT.0 | UDA.0);
 
-/// Standing still facing the screen: a side held turns her to face it (right held beats left
-/// held), a turn like any other, from a skid of zero; nothing else she holds or presses moves her
-/// out of it. Her moves facing the screen don't move her (`SpeedBuildsAndBrakes`).
 static FACING_THE_SCREEN: Situation = Situation {
     doing: Doing::Standing,
     moves: Moves::HaltsAfterDash,
@@ -475,7 +420,6 @@ static FACING_THE_SCREEN: Situation = Situation {
     },
 };
 
-/// Standing still, or landing.
 static STANDING: Situation = Situation {
     doing: Doing::Standing,
     moves: Moves::HaltsAfterDash,
@@ -607,7 +551,6 @@ static STANDING: Situation = Situation {
     },
 };
 
-/// Running.
 static RUNNING: Situation = Situation {
     doing: Doing::Running,
     moves: Moves::Build(Gait::Running, Drift::Ground),
@@ -693,10 +636,6 @@ static RUNNING: Situation = Situation {
             beats: &[RowId::UpHeld, RowId::AimUpOrAimDownHeld],
             ..NO_CHANGE
         },
-        // The chart's last row for running gives two outcomes, by her horizontal speed at the
-        // frame's start; a row has one next pose, so the cell is two rows. This one, kept while
-        // the speed isn't 0, names no button: every other fitting row outranks it, so it is
-        // used only where the last row would be, and its kept pose brings the step.
         Row {
             id: RowId::AnythingElseMoving,
             needs: &[Test::Moving],
@@ -714,7 +653,6 @@ static RUNNING: Situation = Situation {
     },
 };
 
-/// Taking off.
 static TAKING_OFF: Situation = Situation {
     doing: Doing::TakingOff,
     moves: Moves::TakeOff,
@@ -767,7 +705,6 @@ static TAKING_OFF: Situation = Situation {
     },
 };
 
-/// In a straight jump.
 static STRAIGHT_JUMP: Situation = Situation {
     doing: Doing::StraightJump,
     moves: Moves::Build(Gait::StraightJump, Drift::Air),
@@ -856,8 +793,6 @@ static STRAIGHT_JUMP: Situation = Situation {
                 RowId::UpDownOrAnAimButtonHeld,
                 RowId::AimingDownJumpHeldAlone,
             ],
-            // PadChart, left and right both held: back held beats forward with an aim button
-            // held, unless jump is held too (with up or down held instead, forward wins by rank).
             beats_unless: &[Beat {
                 row: RowId::ForwardWithUpDownOrAnAimButtonHeld,
                 unless: &[&[Test::Not(&Test::Held(AIM))], &[Test::Held(key::JUMP)]],
@@ -874,11 +809,6 @@ static STRAIGHT_JUMP: Situation = Situation {
             beats: &[RowId::GunStowedJumpHeld],
             ..NO_CHANGE
         },
-        // The chart's last row for a straight jump gives two outcomes: at a horizontal speed of
-        // 0 at the frame's start, aimed `Up`, `UpForward` or `DownForward`, she strides forward;
-        // else she keeps her pose. A row has one next pose, so the cell is two rows. This one
-        // names no button: every other fitting row outranks it, so it is used only where the
-        // last row would be.
         Row {
             id: RowId::AnythingElseAtRestAimed,
             needs: &[
@@ -901,7 +831,6 @@ static STRAIGHT_JUMP: Situation = Situation {
     },
 };
 
-/// Spinning.
 static SPINNING: Situation = Situation {
     doing: Doing::Spinning,
     moves: Moves::Build(Gait::SpinJump, Drift::Spin),
@@ -964,7 +893,6 @@ static SPINNING: Situation = Situation {
     },
 };
 
-/// Falling, upright.
 static FALLING: Situation = Situation {
     doing: Doing::Falling,
     moves: Moves::Build(Gait::Falling, Drift::Air),
@@ -1014,8 +942,6 @@ static FALLING: Situation = Situation {
             beats: &[RowId::ShootHeld, RowId::ForwardHeld],
             ..NO_CHANGE
         },
-        // "Aiming Down or with the gun drawn, up or down held beats it": the clause's condition,
-        // under which the row it beats beats it instead.
         Row {
             id: RowId::BackHeld,
             needs: &[Test::Held(BACK)],
@@ -1031,8 +957,6 @@ static FALLING: Situation = Situation {
             }],
             ..NO_CHANGE
         },
-        // Spec: PadChart. With no button row fitting, upward and diagonal aims return to
-        // forward with the gun stowed. Forward and straight down keep their pose and gun.
         Row {
             id: RowId::AnythingElseFallingAimed,
             needs: &[Test::Aimed(&[Aim::Up, Aim::UpForward, Aim::DownForward])],
@@ -1044,13 +968,11 @@ static FALLING: Situation = Situation {
     last: FALLING_LET_GO,
 };
 
-/// Spec: `PadChart`. The upright fall's let-go always ends the dash, even when the pose is kept.
 const FALLING_LET_GO: Row = Row {
     effects: &[Effect::LoseDash],
     ..NO_CHANGE
 };
 
-/// Crouched.
 static CROUCHED: Situation = Situation {
     doing: Doing::Crouched,
     moves: Moves::HaltsAfterDash,
@@ -1138,8 +1060,6 @@ static CROUCHED: Situation = Situation {
     },
 };
 
-/// A ball's "up pressed" row, which beats the jump rows (`PadChart`: "beats the spring ball's
-/// hop"; in the air, where there is no hop, the jump without the spring ball).
 const UP_PRESSED_UNMORPHS: Row = Row {
     id: RowId::UpPressed,
     needs: &[Test::Pressed(UP)],
@@ -1147,7 +1067,6 @@ const UP_PRESSED_UNMORPHS: Row = Row {
     beats: &[RowId::JumpPressedWithoutTheSpringBall],
     ..NO_CHANGE
 };
-/// A ball's "without the spring ball jump pressed" row.
 const JUMP_PRESSED_UNMORPHS: Row = Row {
     id: RowId::JumpPressedWithoutTheSpringBall,
     needs: &[Test::Pressed(key::JUMP), Test::Body(&[Body::Ball])],
@@ -1155,8 +1074,6 @@ const JUMP_PRESSED_UNMORPHS: Row = Row {
     ..NO_CHANGE
 };
 
-/// A ball on the ground: the spring ball's hop, unmorphing, and the side of the pad held, which
-/// it faces, rolling. Left and right both held (`PadChart`), it rolls rightward.
 const BALL_ON_GROUND: &[Row] = &[
     Row {
         id: RowId::JumpPressedWithTheSpringBall,
@@ -1199,11 +1116,6 @@ const BALL_ON_GROUND: &[Row] = &[
     },
 ];
 
-/// The ball in the air: unmorphing, the side of the pad held, which it faces, and the spring
-/// ball's let-go row (the plain ball's is the last). Left and right both held (`PadChart`): the
-/// spring ball turns round (the spring ball falling: in the air it is either falling or on its
-/// hop, its own situation), and the ball without it keeps its facing; as one clause, right held
-/// wins unless the plain ball faces left or the spring ball faces right.
 const BALL_IN_THE_AIR: &[Row] = &[
     UP_PRESSED_UNMORPHS,
     JUMP_PRESSED_UNMORPHS,
@@ -1243,8 +1155,6 @@ const BALL_IN_THE_AIR: &[Row] = &[
     },
 ];
 
-/// The spring ball's hop: unmorphing and the side of the pad held, which it faces. Left and
-/// right both held (`PadChart`), it turns rightward.
 const BALL_ON_THE_HOP: &[Row] = &[
     Row {
         beats: &[],
@@ -1273,7 +1183,6 @@ const BALL_ON_THE_HOP: &[Row] = &[
     },
 ];
 
-/// The ball's last row on the ground: ball `Still`, halted.
 const BALL_COMES_TO_REST: Row = Row {
     id: RowId::AnythingElseOnTheGround,
     next: Next {
@@ -1284,21 +1193,18 @@ const BALL_COMES_TO_REST: Row = Row {
     ..NO_CHANGE
 };
 
-/// The ball's last row in the air, without the spring ball: kept, as running.
 const BALL_KEEPS_ITS_POSE: Row = Row {
     id: RowId::InTheAirWithoutTheSpringBall,
     effects: &[Effect::AsRunning],
     ..NO_CHANGE
 };
 
-/// The spring ball's last row off the ground: kept, halted.
 const SPRING_BALL_HALTS: Row = Row {
     id: RowId::OffTheGroundWithTheSpringBall,
     effects: &[Effect::Halt],
     ..NO_CHANGE
 };
 
-/// A ball rolling on the ground.
 static ROLLING: Situation = Situation {
     doing: Doing::Ball,
     moves: Moves::Build(Gait::Rolling, Drift::Ground),
@@ -1307,7 +1213,6 @@ static ROLLING: Situation = Situation {
     last: BALL_COMES_TO_REST,
 };
 
-/// The ball at rest on the ground.
 static RESTING: Situation = Situation {
     doing: Doing::Ball,
     moves: Moves::Rest,
@@ -1316,7 +1221,6 @@ static RESTING: Situation = Situation {
     last: BALL_COMES_TO_REST,
 };
 
-/// A ball in the air.
 static BALL_IN_AIR: Situation = Situation {
     doing: Doing::Ball,
     moves: Moves::Build(Gait::Falling, Drift::BallAir),
@@ -1325,7 +1229,6 @@ static BALL_IN_AIR: Situation = Situation {
     last: BALL_KEEPS_ITS_POSE,
 };
 
-/// The spring ball's hop.
 static HOP: Situation = Situation {
     doing: Doing::Hop,
     moves: Moves::Build(Gait::StraightJump, Drift::BallAir),
@@ -1334,7 +1237,6 @@ static HOP: Situation = Situation {
     last: SPRING_BALL_HALTS,
 };
 
-/// Turning on the ground or from the moonwalk's jump, not aimed `UpForward`.
 static TURNING: Situation = Situation {
     doing: Doing::Turning,
     moves: Moves::Build(Gait::Turning, Drift::Ground),
@@ -1383,9 +1285,6 @@ static TURNING: Situation = Situation {
     },
 };
 
-/// Turning in a jump or a fall, crouched turning, or turning on the ground or from the
-/// moonwalk's jump aimed `UpForward`: she keeps turning, but an aimed crouched turn let go
-/// becomes crouched `Still` facing left.
 static TURNING_ON: Situation = Situation {
     doing: Doing::Turning,
     moves: Moves::Build(Gait::Turning, Drift::Ground),
@@ -1396,8 +1295,6 @@ static TURNING_ON: Situation = Situation {
             needs: &[Test::Held(ANY_BUTTON)],
             ..NO_CHANGE
         },
-        // An aimed crouched turn let go: crouched `Still` facing left, whichever way she turns,
-        // her speed keeping its size and now pointing left.
         Row {
             id: RowId::CrouchedTurningAimedNothingHeld,
             needs: &[
@@ -1421,7 +1318,6 @@ static TURNING_ON: Situation = Situation {
     },
 };
 
-/// Her body changing shape: the pad has no say until the animation ends.
 static SHAPING: Situation = Situation {
     doing: Doing::Shaping,
     moves: Moves::DashKeepingSpeeds,
@@ -1433,7 +1329,6 @@ static SHAPING: Situation = Situation {
     },
 };
 
-/// Moonwalking: forward is the way she walks, which she faces; back the way she looks.
 static MOONWALKING: Situation = Situation {
     doing: Doing::Moonwalking,
     moves: Moves::Build(Gait::Moonwalking, Drift::Ground),
@@ -1449,8 +1344,6 @@ static MOONWALKING: Situation = Situation {
             beats: &[RowId::JumpPressed],
             ..NO_CHANGE
         },
-        // The moonwalk's two turns, its jump and the one holding the way she walks, keep her
-        // facing: it already points the way she walks.
         Row {
             id: RowId::JumpPressed,
             needs: &[Test::Pressed(key::JUMP)],
@@ -1505,7 +1398,6 @@ static MOONWALKING: Situation = Situation {
     },
 };
 
-/// Wall jumping.
 static WALL_JUMPING: Situation = Situation {
     doing: Doing::WallJumping,
     moves: Moves::Build(Gait::SpinJump, Drift::WallJump),
@@ -1553,10 +1445,6 @@ static WALL_JUMPING: Situation = Situation {
             needs: &[Test::Held(key::JUMP)],
             ..NO_CHANGE
         },
-        // The chart's last row for wall jumping, with the screw attack or space jump switched
-        // on: its effect doesn't act, so she keeps her speeds and carrying on, and goes on
-        // dashing. It names no button: every other fitting row outranks it, so it is used only
-        // where the last row would be.
         Row {
             id: RowId::AnythingElseWithTheSpin,
             needs: &[Test::With(&[Item::ScrewAttack, Item::SpaceJump])],
@@ -1573,7 +1461,6 @@ static WALL_JUMPING: Situation = Situation {
     },
 };
 
-/// Against the wall.
 static AGAINST_WALL: Situation = Situation {
     doing: Doing::AgainstWall,
     moves: Moves::HaltsAfterDash,
@@ -1659,21 +1546,13 @@ static AGAINST_WALL: Situation = Situation {
     },
 };
 
-/// `BackwardLeap`: the leap, upright, her facing kept, aim `Forward`.
 const TO_LEAPING: Next = Next {
     action: Some(Action::Leaping),
     ..TO_STILL
 };
 
-/// "back and jump held", other buttons too or not: the backward leap (`PushMoves`), or the leap
-/// going on (`BackwardLeap`).
 const BACK_AND_JUMP: &[Test] = &[Test::Held(BACK), Test::Held(key::JUMP)];
 
-/// `PushMoves`, `AfterThePush`: thrown back by a hit. Under a push her moves are the push's
-/// (`Samus::motion`), and what they meet chooses nothing; at the frame's end back and jump held
-/// start the backward leap, and anything else lets her motion follow the pad again, no longer
-/// dashing. With no push under way she drops, and what that meets chooses her pose
-/// (`WhatHerMovesMet`): a floor lands her as from a straight jump, none lets her fall.
 static RECOILING: Situation = Situation {
     doing: Doing::Recoiling,
     moves: Moves::DropsInPlace,
@@ -1691,13 +1570,6 @@ static RECOILING: Situation = Situation {
     },
 };
 
-/// `BackwardLeap`: a straight jump travelling backward. At the frame's end back and jump held
-/// keep her leaping; forward and jump held make it a straight jump, striding; jump held with
-/// neither side a straight jump, legs together, her dashing kept; jump not held the same
-/// straight jump as her let-go, following the pad and no longer dashing, her dash left on her.
-/// Each jump keeps her speed's size, pointing her facing's way. Left and right held together
-/// with jump, the row holding left is taken, left before right: facing right that is back, and
-/// she goes on leaping; facing left it is forward, and she takes the striding jump.
 static LEAPING: Situation = Situation {
     doing: Doing::StraightJump,
     moves: Moves::Leap,
@@ -1722,8 +1594,6 @@ static LEAPING: Situation = Situation {
             effects: &[Effect::AlongHerFacing],
             ..NO_CHANGE
         },
-        // Jump held with neither side: either side held with it is a row naming more buttons,
-        // which outranks this one.
         Row {
             id: RowId::JumpHeld,
             needs: &[Test::Held(key::JUMP)],

@@ -1,9 +1,3 @@
-//! The frame in two parts, around room play (`BattleBegins`, `BattleDissolves`, `PageTwoBegins`,
-//! `DiscoveryBegins`, `DiscoveryReturns`): the encounters' starts and closes are handed to the
-//! caller before their replies are taken, the hide lands only once room play has run, a return
-//! the room reports starts its page on the next finished frame, and a cut between the parts
-//! resumes the room's turn exactly once.
-
 #![cfg(test)]
 
 use core::num::Wrapping;
@@ -22,11 +16,8 @@ use types::intro::{
 };
 use types::{Colour, PALETTE_SLOTS, Pair, Palette};
 
-/// The dissolve's count as a battle dissolve begins.
 const DISSOLVE_FROM: u16 = 127;
 
-/// A scene whose page 2 opens on a blank held one frame, then types a letter; page 3 is a
-/// blank held one frame; the steady caret shows nothing for 5 frames, over and over.
 fn scene() -> IntroContent {
     let mut pages = EnumMap::default();
     pages[PageScript::Two] = vec![
@@ -74,8 +65,6 @@ fn scene() -> IntroContent {
     }
 }
 
-/// The intro at this stage, the dissolve at this count, Samus and her shots in front of the
-/// fight and the caret on its steady script.
 fn at(stage: IntroStage, dissolve: u16) -> IntroState {
     IntroState {
         stage,
@@ -120,13 +109,11 @@ fn text_updates(report: &Report) -> Vec<TextTiles> {
         .collect()
 }
 
-/// One finished frame in two parts, with no press, no track waiting and no discovery cue.
 fn two_part(state: &mut IntroState, scene: &IntroContent, fight: FightReply) -> Report {
     begin_frame(state, false, TrackReply::NoneWaits, scene, Rules::REFERENCE)
         .finish(fight, DiscoveryReply::Playing)
 }
 
-/// The first part of a pressed frame, cut before the room's turn.
 fn pressed_and_cut(state: &mut IntroState, scene: &IntroContent) -> (Report, RoomTurnAwaited) {
     begin_frame(state, true, TrackReply::NoneWaits, scene, Rules::REFERENCE).interrupt()
 }
@@ -186,7 +173,6 @@ fn a_cut_discovery_start_resumes_its_turn_once() {
     assert_eq!(joined, one.events);
 }
 
-/// What a caller saves at a cut: the intro's state and the room's turn it awaits.
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SavedCut {
@@ -194,9 +180,6 @@ struct SavedCut {
     turn: RoomTurnCheckpoint,
 }
 
-/// A frame cut after its stage's step, saved as text, restored and resumed, against the same
-/// frame run whole: the same state, and the setup's report then the resumed one making the
-/// whole frame's events, with the hide the checkpoint carries.
 fn saved_cut_finishes_the_frame(stage: IntroStage, dissolve: u16, pressed: bool) -> FightHide {
     let scene = scene();
     let start = at(stage, dissolve);

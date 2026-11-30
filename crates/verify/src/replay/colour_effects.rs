@@ -1,5 +1,3 @@
-//! Independent recorded places and palette of the original's palette effect objects.
-
 use data::assets::zebes::Zebes;
 use oracle_record::FrameRecord;
 use types::colour_effects::{ColourEffectRef, ColourEffectsState, Place, RunningEffect};
@@ -9,17 +7,12 @@ use super::compare::Observation;
 use super::data_failure;
 use super::result::Outcome;
 
-/// The object IDs, eight words; slot `0Eh` is place 1 and slot 0 is place 8.
 const IDS: usize = 0x1e7d;
-/// The instruction pointers.
 const POINTERS: usize = 0x1ebd;
-/// The instruction timers.
 const TIMERS: usize = 0x1ecd;
-/// The palette buffer the objects write, 256 words.
 const PALETTE_BUFFER: usize = 0xc000;
 const PLACES: u16 = 8;
 
-/// One recorded object definition: its list start, its first sample and the sample size.
 struct Definition {
     id: u16,
     list: u16,
@@ -59,7 +52,6 @@ fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
     }
 }
 
-/// The recorded definitions, named by the references the imported content gives them.
 const fn definitions(content: &Zebes) -> [(&'static Definition, ColourEffectRef); 4] {
     [
         (&ENGINE_ACCENT, content.scene.engine_accent),
@@ -69,13 +61,10 @@ const fn definitions(content: &Zebes) -> [(&'static Definition, ColourEffectRef)
     ]
 }
 
-/// The eight recorded places, place 1 first.
 pub(super) fn places(wram: &[u8], content: &Zebes) -> Result<ColourEffectsState, Outcome> {
     places_of(wram, &definitions(content))
 }
 
-/// The eight recorded places while the station runs, where the navigation light is the only
-/// effect the content names.
 pub(super) fn station_places(
     wram: &[u8],
     light: ColourEffectRef,
@@ -121,8 +110,6 @@ fn places_of(
     Ok(ColourEffectsState { places })
 }
 
-/// Each place as its effect's reference, samples shown and frames left; a free place is zeros.
-/// The model refuses a State that doesn't hold the rules' places, so they are read as they are.
 fn place_words(state: &ColourEffectsState) -> Vec<u8> {
     state
         .places
@@ -137,7 +124,6 @@ fn place_words(state: &ColourEffectsState) -> Vec<u8> {
         .collect()
 }
 
-/// A seed's CGRAM as the palette the colour effects write.
 pub(super) fn seed_palette(seed: &FrameRecord, source: &str) -> Result<Palette, Outcome> {
     let bad = || data_failure(Some(seed.index), source);
     let mut palette = Palette([Colour::BLACK; types::PALETTE_SLOTS]);
@@ -163,7 +149,6 @@ fn observations(state: &ColourEffectsState, palette: Vec<u8>) -> Vec<Observation
     ]
 }
 
-/// The recorded places and palette buffer after a cut.
 pub(super) fn expected(wram: &[u8], content: &Zebes) -> Result<Vec<Observation>, Outcome> {
     let palette = wram
         .get(PALETTE_BUFFER..PALETTE_BUFFER.saturating_add(512))
@@ -171,7 +156,6 @@ pub(super) fn expected(wram: &[u8], content: &Zebes) -> Result<Vec<Observation>,
     Ok(observations(&places(wram, content)?, palette.to_vec()))
 }
 
-/// The production flight's places and palette.
 pub(super) fn actual(state: &game::production::played::zebes::State) -> Vec<Observation> {
     let colours = &state.colours;
     observations(

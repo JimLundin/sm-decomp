@@ -1,5 +1,3 @@
-//! The State every owner's tests start from, and the frame they play it through.
-
 use super::*;
 use crate::production::animation::AppearanceContent;
 use crate::production::connected::inputs::{CameraFrame, CameraInputs, Screen};
@@ -19,7 +17,6 @@ use interface_hud::{
 use types::{Pair, Set};
 use world_camera::{RememberedPosition, ViewPosition};
 
-/// Her figure in the fixture's pose.
 pub(super) fn figure() -> Figure {
     Figure {
         pose: fixtures::samus().pose,
@@ -27,7 +24,6 @@ pub(super) fn figure() -> Figure {
     }
 }
 
-/// A Ceres room of open air, entered by no door.
 fn room() -> passage::Room {
     passage::Room {
         id: data::assets::world::rooms::CERES_ELEVATOR_ROOM,
@@ -72,7 +68,6 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             awaiting_actors: false,
             station: types::StationId(0),
             room: room(),
-            // A room no block across, so the mini-map never reads her map.
             map_room: hud::Room {
                 cell: Pair { x: 0, y: 0 },
                 blocks: Pair { x: 0, y: 0 },
@@ -187,8 +182,6 @@ pub(super) fn content() -> Content {
     content_with(&data::assets::samus::palettes::SamusPalettes::default())
 }
 
-/// The fixture's world: her room, lit and with no doors, and the one doorway the fixture's
-/// passages hold, back into it.
 pub(super) fn world() -> data::assets::world::World {
     use data::assets::world::{
         Arrival, Back, DoorRule, Doorway, Heading, ItemLighting, MapPlace, Pair as Place, Room,
@@ -245,7 +238,6 @@ pub(super) fn world() -> data::assets::world::World {
     World::new(vec![room], vec![back]).unwrap()
 }
 
-/// The fixture's content, with her pulse colours taken from `palettes`.
 pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalettes) -> Content {
     let poses = data::assets::samus::map::MAP.iter().map(|entry| entry.key);
     let strips = |top, bottom| {
@@ -340,7 +332,6 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
             wide: strips(5, 6),
         }),
         warning: None,
-        // The worth the player's ROM gives his tail's hit.
     }
 }
 
@@ -381,7 +372,6 @@ fn ridley_content() -> boss_ceres_ridley::RidleyContent {
     }
 }
 
-/// Countdown figures of one piece each, for a test that draws no particular one.
 fn clock_figures() -> data::assets::countdown::Figures {
     let figure = || data::spritemap::Spritemap {
         entries: vec![data::spritemap::SpritemapEntry::default()],
@@ -392,7 +382,6 @@ fn clock_figures() -> data::assets::countdown::Figures {
     }
 }
 
-/// Pictures for a test that draws no particular one: every picture the first, unflipped.
 fn hud_pictures() -> HudPictures {
     let look = interface_hud::Look::unflipped(interface_hud::Picture::new(0).unwrap());
     let icon = [[look; 2]; 2];

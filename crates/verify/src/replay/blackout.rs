@@ -1,4 +1,3 @@
-//! The shaft handoff on one seed, plus a second seed inside the final unfinished room batch.
 pub(super) mod hud;
 pub(super) mod observe;
 pub(super) mod seed;
@@ -18,7 +17,6 @@ pub(super) use observe::actual;
 use oracle_record::{Cut, NmiKind};
 
 pub(super) const MEMORY: &str = "blackout.memory";
-/// The names a handoff case declares. The standing body cases declare their own.
 pub(super) const NAMES: [&str; 6] = [
     "blackout.scene",
     "blackout.room",
@@ -159,7 +157,6 @@ pub(super) fn elevator_room(record: &oracle_record::FrameRecord) -> Result<bool,
 
 const FINAL_ROOM_WAIT: u32 = 0x0080_82ce;
 
-/// A new room turn finished its work before the NMI suspended publication.
 pub(super) fn final_room_overrun(
     previous: &oracle_record::FrameRecord,
     current: &oracle_record::FrameRecord,

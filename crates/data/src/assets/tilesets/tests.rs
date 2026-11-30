@@ -1,7 +1,6 @@
 use super::*;
 use crate::assets::art::{Cell, TileRef};
 
-/// A look whose cells name the block and the looks it came from.
 fn look(source: u16, block: u16) -> BlockLook {
     let cell = Cell {
         tile: TileRef((source << 12) | block),

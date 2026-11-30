@@ -54,9 +54,9 @@ report.
 6. **Check** with `cleanroom test`: the code rules, the name scan on what you changed, fmt,
    clippy and the tests. Done when it prints `TEST OK`. A name hit is a word the original's code
    uses; reword it in the player's terms.
-7. **Read your code as a newcomer would.** Each name says what it is, each doc states its rule in
-   plain words (a spec entry named as "Spec: Name"), and each function does one job. Done when a
-   developer could follow every module without the spec open.
+7. **Read your code as a newcomer would.** Each name says what it is and each function does one
+   job. Use the Rust comment rule in DESIGN. Give source references in your report by spec entry
+   id, file and item.
 8. **Commit** under the two clean crates only, in the form `CLEANROOM.md` gives, ending with the
    trailer `Role: implementer`. Done when `git status` is clean and no stray file remains.
 

@@ -1,5 +1,3 @@
-//! Publish the object strips selected by the ordinary Ridley fight.
-
 use super::Fault;
 use crate::{exact::ridley_ribs, state::video::NmiBatch};
 use boss_ceres_ridley::{RibLook, RidleyRun};

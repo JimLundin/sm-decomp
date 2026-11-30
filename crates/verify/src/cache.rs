@@ -1,17 +1,3 @@
-//! The lockstep cache's reading side (docs/ORACLE.md, the record cache).
-//!
-//! `oracle corpus --cache DIR` writes each row's frame records to `DIR/<row>/`. `lean.bin`
-//! holds the records as a chain of memory changes (`oracle_record::lean`). `lean.txt` starts
-//! with [`LEAN_HEAD`] and holds the row's lock pins, the [`Recorder`] and one
-//! `frame offset length cut` line per frame. A [`Cache`] opens a row's directory, refuses it
-//! unless its pins are the lock row's, and gives its records in frame order, read from the
-//! file a record at a time.
-//!
-//! A row recorded with watched instruction addresses also has `hits.txt` (a `# watched`
-//! line, then `frame pc line dot peek` per hit); [`Cache::record`] puts each frame's hits
-//! in its record, and [`Cache::watched`] names the addresses, so a frame without a hit on
-//! one is known not to have reached it.
-
 use crate::lock::{Frame, FrameCount, Row, Sha256};
 use core::fmt;
 use oracle_record::codec::CodecError;
@@ -23,24 +9,17 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
-/// A row's index and records, under its directory.
 const FILES: (&str, &str) = ("lean.txt", "lean.bin");
 
-/// How a cached frame's interval ended, as the index names it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CutKind {
-    /// The RTI of an NMI that found the main thread at a wait site (`R`).
     Requested,
-    /// The RTI of an NMI that found it elsewhere, a lag frame (`O`).
     Overrun,
-    /// Vblank with NMI disabled (`V`).
     VblankWithoutNmi,
-    /// The end of vblank with the NMI still running (`S`).
     NmiStillRunning,
 }
 
 impl CutKind {
-    /// The kind of `cut`.
     #[must_use]
     pub const fn of(cut: Cut) -> Self {
         match cut {
@@ -64,52 +43,32 @@ impl CutKind {
     }
 }
 
-/// A lock pin a cache is checked against.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pin {
-    /// The native seed's state file.
     SeedRecord,
-    /// The native seed's WRAM edits.
     SeedWords,
-    /// The frame pad file.
     Pads,
-    /// The row's video frames.
     Frames,
 }
 
-/// Why a row's cache can't be read.
 #[derive(Debug)]
 pub enum CacheError {
-    /// A file couldn't be read.
     Io {
-        /// The file.
         path: PathBuf,
-        /// The error.
         error: std::io::Error,
     },
-    /// The index is an older version of the layout and has to be recorded again.
     OlderFormat(PathBuf),
-    /// The index isn't the layout [`LEAN_HEAD`] names.
     Malformed {
-        /// The index file.
         path: PathBuf,
-        /// The 1-based line.
         line: usize,
     },
-    /// The cache was taken for another row.
     WrongRow(String),
-    /// A pin differs from the lock row's: the cache is stale.
     Stale(Pin),
-    /// A frame's bytes lie outside `lean.bin`.
     OutOfRange(Frame),
-    /// A frame's bytes are not a record.
     Record {
-        /// The frame.
         frame: Frame,
-        /// Why.
         error: CodecError,
     },
-    /// A record's index or cut isn't what the index says.
     Mismatch(Frame),
 }
 
@@ -137,43 +96,31 @@ impl fmt::Display for CacheError {
 
 impl std::error::Error for CacheError {}
 
-/// The oracle build a row's cache was recorded by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Recorder {
-    /// SHA-256 of the lsnes executable.
     pub lsnes: Sha256,
-    /// SHA-256 of the server script it ran.
     pub server: Sha256,
 }
 
-/// One index line: where a frame's record lies and how its interval ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Entry {
-    /// The frame.
     pub frame: Frame,
-    /// Its record's first byte in `lean.bin`.
     pub offset: usize,
-    /// Its record's length.
     pub length: usize,
-    /// Its cut.
     pub cut: CutKind,
 }
 
-/// One row's cache, opened and checked.
 #[derive(Debug)]
 pub struct Cache {
     recorder: Recorder,
     entries: Vec<Entry>,
-    /// The records' file and what reading it has kept, its path for errors, and its length.
     records: Mutex<Records>,
     records_path: PathBuf,
     bytes: usize,
-    /// The addresses `hits.txt` watched, and its hits by frame; empty without it.
     watched: Vec<u32>,
     hits: BTreeMap<u64, Vec<Hit>>,
 }
 
-/// The records file, with the memories of the record at position `at`, the last one read.
 #[derive(Debug)]
 struct Records {
     file: File,
@@ -181,7 +128,6 @@ struct Records {
     at: Option<usize>,
 }
 
-/// The watched addresses and the hits by frame of a `hits.txt`.
 type Hits = (Vec<u32>, BTreeMap<u64, Vec<Hit>>);
 
 fn parse_hits(path: &Path, text: &str) -> Result<Hits, CacheError> {
@@ -221,7 +167,6 @@ fn parse_hits(path: &Path, text: &str) -> Result<Hits, CacheError> {
     Ok((watched, hits))
 }
 
-/// The pins and entries an index holds.
 struct Index {
     row: String,
     seed_record: Option<Sha256>,
@@ -316,12 +261,6 @@ fn read(path: PathBuf) -> Result<Vec<u8>, CacheError> {
 }
 
 impl Cache {
-    /// Row `row`'s cache under `root` (`root/<row>/`), checked against the row's pins.
-    ///
-    /// # Errors
-    ///
-    /// A [`CacheError`] when the files can't be read, the index is malformed or for
-    /// another row, or a pin differs from the lock row's ([`CacheError::Stale`]).
     pub fn open(root: &Path, row: &Row) -> Result<Self, CacheError> {
         let directory = root.join(&row.id.0);
         let (index_name, records_name) = FILES;
@@ -384,36 +323,26 @@ impl Cache {
         })
     }
 
-    /// The cached frames' index lines, in frame order.
     #[must_use]
     pub fn entries(&self) -> &[Entry] {
         &self.entries
     }
 
-    /// The oracle build that recorded the row.
     #[must_use]
     pub const fn recorder(&self) -> Recorder {
         self.recorder
     }
 
-    /// The instruction addresses the row was recorded watching (none without `hits.txt`).
     #[must_use]
     pub fn watched(&self) -> &[u32] {
         &self.watched
     }
 
-    /// The bytes the records take.
     #[must_use]
     pub const fn bytes(&self) -> usize {
         self.bytes
     }
 
-    /// The record of the frame `entry` indexes.
-    ///
-    /// # Errors
-    ///
-    /// A [`CacheError`] when its bytes are outside the records, not a record, or not the
-    /// record the index names.
     pub fn record(&self, entry: &Entry) -> Result<FrameRecord, CacheError> {
         let position = self
             .entries
@@ -422,7 +351,6 @@ impl Cache {
         self.read(position, &mut Vec::new())
     }
 
-    /// Every frame's record, in frame order.
     pub fn records(&self) -> impl Iterator<Item = Result<(Frame, FrameRecord), CacheError>> + '_ {
         let mut bytes = Vec::new();
         self.entries
@@ -434,15 +362,11 @@ impl Cache {
             })
     }
 
-    /// The record at `position` in the index, checked, with its hits; `bytes` keeps its
-    /// allocation from one record to the next. A record that doesn't follow the last one
-    /// read is reached from the whole record that starts its stretch of the chain.
     fn read(&self, position: usize, bytes: &mut Vec<u8>) -> Result<FrameRecord, CacheError> {
         let entry = self
             .entries
             .get(position)
             .ok_or(CacheError::OutOfRange(Frame(u64::MAX)))?;
-        // A poisoned lock only means another reader panicked; the file is still whole.
         let mut records = self.records.lock().unwrap_or_else(PoisonError::into_inner);
         let Records { file, memories, at } = &mut *records;
         let follows = at.and_then(|at| at.checked_add(1)) == Some(position);
@@ -473,7 +397,6 @@ impl Cache {
         self.checked(entry, record)
     }
 
-    /// Reads the bytes of the record `entry` indexes from `file` into `bytes`.
     fn read_bytes(
         &self,
         file: &mut File,
@@ -497,7 +420,6 @@ impl Cache {
             })
     }
 
-    /// `record`, read for `entry`, checked against the index, with its hits.
     fn checked(&self, entry: &Entry, record: FrameRecord) -> Result<FrameRecord, CacheError> {
         if record.index != entry.frame.0 || CutKind::of(record.cut) != entry.cut {
             return Err(CacheError::Mismatch(entry.frame));

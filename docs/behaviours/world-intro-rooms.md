@@ -1,5 +1,7 @@
 # The intro's playable rooms
 
+Mechanisms: none
+
 Room loading supplies the collision geometry for the Zebes fight and the baby's discovery, and
 places Samus in the room it opens. The intro selects the room. The [block owner](world-blocks.md)
 supplies cell reactions, and [Samus's movement](samus-movement.md) decides what happens when she
@@ -85,3 +87,13 @@ supplied by those rooms.
 The selected room is available for the demo's first turn. If the cut interrupts the start
 before that turn, the room is already visible to the collision reader, Samus is already at her
 placement and the first turn has yet to run. Keep the same room across that cut.
+
+## Source references
+
+- [clean/types/src/intro_rooms.rs](../../crates/clean/types/src/intro_rooms.rs)
+  - `ShowIntroRoom` (`BackedCell::block`, `BackedCell::mark`, `CellMark`, `CollisionGrid::size`,
+    `GridSize`, `IntroRoomContent`, `RoomStart`)
+- [src/placement.rs](../../crates/clean/world_intro_rooms/src/placement.rs)
+  - `PlaceSamusInIntroRoom` (`DISCOVERY_SPOT`, `FIGHT_SPOT`, module, `place_samus_in_intro_room`)
+- [src/room.rs](../../crates/clean/world_intro_rooms/src/room.rs)
+  - `ShowIntroRoom` (module, `marks_on_opening`, `show_intro_room`)

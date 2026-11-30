@@ -1,12 +1,3 @@
-//! The room's loading: what the passage's calls load of the next room, from our own room,
-//! tileset, sprite and species formats.
-//!
-//! The passage says when each call's work is done; this says what it loads. The room that
-//! loads is the one the doorway leads to, in the version progress chooses as she comes in
-//! through it. Building it ([`room`]) gives what play reads of her room: what her moves meet,
-//! its cells, and the camera's room. Its door cells ([`door_cells`]) are read from its cells as
-//! they stand.
-
 use super::connected::inputs::{CameraInputs, Screen};
 use super::played::passage::{ActorFetch, Room};
 use super::shaft_entry;
@@ -29,90 +20,50 @@ use run_progress::{EnteredRoom, Progress, RoomStates, Version};
 use types::{BossKind, Item, Pair, Px, RandomSequence, Side};
 use world_doors::{COLOURS, DoorCell, Leads, Palette, RoomCall};
 
-/// The rooms, tilesets and sprite colours a passage loads from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rooms {
-    /// The rooms and the doorways between them.
     pub world: World,
-    /// The tilesets their versions draw with.
     pub tilesets: Tilesets,
-    /// The colours of the sprites other than hers.
     pub actors: Actors,
-    /// Her suit's and her shots' colours.
     pub samus: SamusPalettes,
-    /// The slopes' shapes, which a slope block names.
     pub slopes: Slopes,
-    /// The blocks' importer, which gives each reacting cell its mark.
     pub reactions: data::blocks::Reactions,
 }
 
-/// What a room's loading reads of the run.
 #[derive(Clone, Copy, Debug)]
 pub struct Run<'a> {
-    /// Her progress, which chooses the next room's version, her suit and her beams, and says
-    /// whether the station's boss is beaten.
     pub progress: &'a Progress,
-    /// The Ceres station's stage, whose colour set the doors a room places take.
     pub ceres: Stage,
 }
 
-/// Whether the station's boss counts as beaten: Ceres's main boss is defeated.
 #[must_use]
 pub fn ridley_beaten(progress: &Progress) -> bool {
     progress.defeated[types::Area::Ceres][BossKind::MainBoss]
 }
 
-/// Why the next room did not load.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoadFault {
-    /// The doorway or the room it leads to is not in the world.
     Room(DoorwayId),
-    /// Her room is not in the world.
     NotInWorld(data::id::RoomId),
-    /// A door block of the room names a place its doors don't list.
     DoorNotListed(data::id::RoomId),
-    /// The room is in an area progress has no place for.
     Area(Area),
-    /// The room's version draws with a tileset that is not loaded.
     Tileset,
-    /// No palette is for the beams she has switched on.
     Beams,
-    /// The version loads a species that has no palette of its own.
     Species(data::id::SpeciesId),
-    /// The version places an actor with no owner in the room loader.
     OtherActors,
-    /// A steam vent attached to the turning shaft.
     TurningShaftVent,
-    /// The version places a part no clean model runs yet (an item until W3, or a PLM slice 0
-    /// doesn't run): a missing producer, typed Unsupported.
     UnplacedPart,
-    /// The importer refuses a cell of the level.
     Cell(data::blocks::Refused),
-    /// The blocks refuse a placement past the room's edge.
     Placement(world_blocks::Refused),
 
-    /// A slope block names a shape the slopes don't hold.
     Slope,
-    /// The new game's start room, or the version it starts in, is not in the world.
     Start,
-    /// The level doesn't make geometry: its size or a chain of stand-ins.
     Geometry,
-    /// The shaft's entry setup seeds its rotation off the centred sample.
     ShaftSeed,
 }
 
-/// The screen's first sprite row: the sprite rows follow the eight background rows.
 pub(super) const SPRITE_ROW: usize = 8;
 
-/// What the room's loading leaves of the screen, once the work `call` names is done.
-///
-/// Fetching the tiles sets the colours the fade in heads for to the tileset's, from the
-/// screen's first colour on; the colours past the tileset's keep the goal they had. Fetching
-/// the contents sets the sprite rows': [`contents`].
-///
-/// # Errors
-/// A doorway, room, tileset, species or beam palette the content lacks leaves the colours as
-/// they were.
 pub fn load(
     call: Option<RoomCall>,
     through: DoorwayId,
@@ -142,45 +93,29 @@ pub fn load(
     }
 }
 
-/// The Ceres actors a room places as its contents are fetched.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CeresActors {
-    /// Ceres Ridley, its first enemy, as his placing leaves him and what it hands on.
     pub ridley: Option<RidleyPlacing>,
-    /// Its Ceres doors, in its order of its enemies.
     pub doors: Vec<CeresDoor>,
-    /// Its steam vents, in enemy slot order.
     pub vents: Vec<Vent>,
-    /// Population slots for the vents and doors during retirement.
     pub slots: ActorSlots,
-    /// Population slots of vents mounted to the shaft's affine view.
     pub mounted_vents: Vec<usize>,
-    /// The placed overlay's anchor in room pixels.
     pub shaft_overlay: Option<Pair<Px>>,
 }
 
-/// The active actors' original population indices.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ActorSlots {
-    /// Slot of each vent in the same order as its state.
     pub vents: Vec<usize>,
-    /// Slot of each door in the same order as its state.
     pub doors: Vec<usize>,
 }
 
-/// What a version's start places of the station's actors, in its order of its enemies: Ridley
-/// first, then the doors, each with the colours its start sets.
 struct Placed {
     ridley: Option<RidleyPlacing>,
     doors: Vec<CeresDoor>,
-    /// The doors' colours each door actor's start sets, the shaft's overlay's among them.
     door_colours: Vec<DoorColours>,
     shaft_overlay: Option<Pair<Px>>,
 }
 
-/// The station's actors `version` places, as its contents are fetched (`RidleyPlaced`,
-/// `RoomStart`, `TheDoorsColours`). The shaft's overlay is an actor of the doors' species:
-/// its start sets the doors' colours as a door's does.
 fn placed(version: &world::Version, run: Run<'_>) -> Placed {
     let ridley = version
         .ceres_ridley
@@ -192,7 +127,6 @@ fn placed(version: &world::Version, run: Run<'_>) -> Placed {
         door_colours: Vec::new(),
         shaft_overlay: None,
     };
-    // His placing sets the stage the doors after him read.
     let stage = ridley.map_or(run.ceres, |ridley| ridley.stage);
     for door in &version.ceres_doors {
         let (kind, facing) = match door.kind {
@@ -214,15 +148,6 @@ fn placed(version: &world::Version, run: Run<'_>) -> Placed {
     placed
 }
 
-/// The station actors the room `through` leads to places as its contents are fetched.
-///
-/// Ridley places before the doors because his placing can change the stage they read. Each
-/// steam vent draws once from `random`, in slot order. Doorway and room setup belong to the
-/// preceding static contents installation.
-///
-/// # Errors
-/// A missing room or unowned actor leaves `random`
-/// unchanged.
 pub fn ceres_actors(
     through: DoorwayId,
     run: Run<'_>,
@@ -233,11 +158,6 @@ pub fn ceres_actors(
     actors_of(version, run, false, random)
 }
 
-/// Prepare the escape shaft population from the built room's entry.
-///
-/// # Errors
-/// The mounted population requires the active escape view and overlay. An error leaves
-/// the random sequence unchanged.
 pub fn ceres_shaft_actors(
     through: DoorwayId,
     run: Run<'_>,
@@ -250,10 +170,6 @@ pub fn ceres_shaft_actors(
     actors_of(version, run, mounts, random)
 }
 
-/// The entry selected independently by the incoming doorway and room version.
-///
-/// # Errors
-/// The door or its selected version must exist in the imported world.
 pub fn setup(
     rooms: &Rooms,
     through: DoorwayId,
@@ -270,7 +186,6 @@ pub fn setup(
     })
 }
 
-/// The Ceres actors `version` places, refusing other actors.
 fn actors_of(
     version: &world::Version,
     run: Run<'_>,
@@ -324,18 +239,6 @@ fn actors_of(
     })
 }
 
-/// The room `through` leads to, as building it leaves it for play, with the screens past its own
-/// kept from `before`, the blocks' screens as the last room left them.
-///
-/// What her moves meet is the blocks model's: the version's level as the room's cells, its
-/// placements started (`RoomStart`), and no actor's box: fetching its contents places no actor
-/// but the Ceres doors ([`ceres_actors`]), which play carries itself. The camera's room is the blocks' screens, the room's size
-/// and its scrollers. The following contents
-/// fetch applies the doorway rule and room setup to this built room.
-///
-/// # Errors
-/// A doorway or room the content lacks, a version placing a part no clean model runs, or a
-/// level the blocks' cells can't hold builds none.
 pub fn room(
     through: DoorwayId,
     run: Run<'_>,
@@ -347,7 +250,6 @@ pub fn room(
     built(room, Some(through), version, rooms, before)
 }
 
-/// What play reads of `room` built in `version`, the screens past its own kept from `before`.
 fn built(
     room: &world::Room,
     entered_through: Option<DoorwayId>,
@@ -415,7 +317,6 @@ fn built(
     })
 }
 
-/// The camera's screen for a screen of the blocks' kind.
 const fn screen(kind: types::ScreenKind) -> Screen {
     match kind {
         types::ScreenKind::Closed => Screen::Closed,
@@ -424,8 +325,6 @@ const fn screen(kind: types::ScreenKind) -> Screen {
     }
 }
 
-/// The room's screens at its start from a version's scroll areas: a table's 50, or a preset
-/// room's own.
 fn screens_at_start(
     scrolls: &[ScrollArea],
     size: world_blocks::ScreensSize,
@@ -447,7 +346,6 @@ fn screens_at_start(
     })
 }
 
-/// The blocks' placements of a population, in its order, in a room `size` screens across.
 fn placements(
     plms: &data::plm::PlmPopulation,
     size: world_blocks::ScreensSize,
@@ -498,10 +396,6 @@ fn placements(
         .collect()
 }
 
-/// The blocks' cells of a level `width` cells across in `area`, each by the importer's decode.
-///
-/// # Errors
-/// A level the cells can't hold, or a cell the importer refuses.
 pub fn cells(
     level: &[data::level::Block],
     width: u16,
@@ -517,11 +411,6 @@ pub fn cells(
         .ok_or(LoadFault::Geometry)
 }
 
-/// The blocks' content of a room: where each of its doors leads, by its place, and the slopes'
-/// shapes. Its reactions wait for the importer's lines (gaps): nothing in play steps the blocks.
-///
-/// # Errors
-/// A slope shape `slopes` lacks.
 pub fn content(
     doors: impl IntoIterator<Item = world_blocks::DoorLeads>,
     slopes: &Slopes,
@@ -554,7 +443,6 @@ pub fn content(
     })
 }
 
-/// The cell at `index` of a room `width` blocks across, row-major.
 fn cell(index: u16, width: u16) -> types::Cell {
     types::Cell {
         x: index.checked_rem(width).unwrap_or(index),
@@ -562,13 +450,6 @@ fn cell(index: u16, width: u16) -> types::Cell {
     }
 }
 
-/// The door cells of the room `here` as its level `entry` stands, each with where it leads.
-///
-/// A door block's place in the room's doors names a doorway, with whether the doorway's room
-/// keeps the items dark, or nowhere.
-///
-/// # Errors
-/// A room or doorway the world lacks, or a door block whose place the room's doors lack.
 pub fn door_cells(
     world: &World,
     here: data::id::RoomId,
@@ -596,10 +477,6 @@ pub fn door_cells(
     Ok(cells)
 }
 
-/// Whether the room `here` keeps the items dark, as its content gives it.
-///
-/// # Errors
-/// A room the world lacks.
 pub fn items_dark(world: &World, here: data::id::RoomId) -> Result<bool, LoadFault> {
     let room = world.room(here).ok_or(LoadFault::NotInWorld(here))?;
     Ok(room.item_lighting == ItemLighting::Dark)
@@ -612,19 +489,11 @@ fn entered_room(world: &World, through: DoorwayId) -> Result<data::id::RoomId, L
         .ok_or(LoadFault::Room(through))
 }
 
-/// The area of the room the doorway `through` leads into.
-///
-/// # Errors
-/// A doorway or room the world lacks.
 pub fn area_entered(world: &World, through: DoorwayId) -> Result<Area, LoadFault> {
     let room = entered_room(world, through)?;
     Ok(world.room(room).ok_or(LoadFault::Room(through))?.place.area)
 }
 
-/// Where she and the view arrive through the doorway `through`, from the world's records.
-///
-/// # Errors
-/// A doorway the world lacks.
 pub fn arrival(world: &World, through: DoorwayId) -> Result<world_doors::Arrival, LoadFault> {
     let doorway = world.doorway(through).ok_or(LoadFault::Room(through))?;
     Ok(world_doors::Arrival {
@@ -637,8 +506,6 @@ pub fn arrival(world: &World, through: DoorwayId) -> Result<world_doors::Arrival
     })
 }
 
-/// Where `room` sits on her map, as the HUD reads it: its row counts from the row above its
-/// first cell.
 #[must_use]
 pub fn map_room(room: &world::Room) -> interface_hud::Room {
     interface_hud::Room {
@@ -653,31 +520,15 @@ pub fn map_room(room: &world::Room) -> interface_hud::Room {
     }
 }
 
-/// What a new game's start loads of the room it starts in, `room`: what play reads of it, the
-/// Ceres actors it places, and the colours the fade in heads for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Started {
-    /// What play reads of the room.
     pub room: Room,
-    /// Its Ceres actors.
     pub actors: CeresActors,
-    /// The colours a fade heads for.
     pub goal: [types::Colour; COLOURS],
-    /// The selected version’s writes into the cold-start enemy tile sheet.
     pub enemy_tiles: Vec<actors::EnemyTilePatch>,
-    /// Where the room sits on her map, and its area.
     pub map: (interface_hud::Room, Area),
 }
 
-/// A new game's start in `room`, entered by no door, over the goal colours the new game began
-/// with, `goal`, and the blocks' screens as memory holds them before it, `before`.
-///
-/// The colours a fade heads for are `goal`, then the tileset's from the first colour, then
-/// what fetching the room's contents sets. Her suit's row is the arrival's to set
-/// (screens-arrival `TheStatusBarGoesUp`).
-///
-/// # Errors
-/// A room the world lacks, or what a passage's loading of it refuses.
 pub fn start(
     room: data::id::RoomId,
     run: Run<'_>,
@@ -716,7 +567,6 @@ fn tileset_colours(
     Ok(())
 }
 
-/// Her suit's row of `colours`, the screen's or the ones they head for.
 pub(crate) fn suit_row(
     colours: &mut [types::Colour; COLOURS],
 ) -> Option<&mut [types::Colour; ROW_COLOURS]> {
@@ -728,7 +578,6 @@ pub(crate) fn suit_row(
         .nth(usize::from(SpriteRow::SUIT.get()))
 }
 
-/// The room `through` leads to.
 fn entered(rooms: &Rooms, through: DoorwayId) -> Result<&world::Room, LoadFault> {
     rooms
         .world
@@ -737,7 +586,6 @@ fn entered(rooms: &Rooms, through: DoorwayId) -> Result<&world::Room, LoadFault>
         .ok_or(LoadFault::Room(through))
 }
 
-/// Publish the portion of the destination colours reached by the fetch.
 pub(super) fn fetch_palette(
     through: DoorwayId,
     run: Run<'_>,
@@ -754,12 +602,6 @@ pub(super) fn fetch_palette(
     )
 }
 
-/// Fetching the contents, in the original's order, so a later row wins where two share one:
-/// her shots' palette for the beams switched on, shown at once as well as headed for; the
-/// flashing enemies' white and the common sprites'; each species' the version loads, in its
-/// row; for a version that places the Ceres doors, the stage's colour set in colours 1 to 15
-/// of their row; and her suit's, the gravity suit's over the varia suit's over the power
-/// suit's.
 fn contents(
     version: &world::Version,
     run: Run<'_>,
@@ -803,8 +645,6 @@ fn contents(
     Ok(())
 }
 
-/// Her suit's colours as it stands: the gravity suit's over the varia suit's over the power
-/// suit's.
 #[must_use]
 pub fn suit<'a>(
     rooms: &'a Rooms,
@@ -821,8 +661,6 @@ pub fn suit<'a>(
     }
 }
 
-/// `RidleyPlaced`: his room's colours, the goal the passage's fade brings the screen to. Each
-/// palette takes his room's content, or turns black but for its first colour.
 fn room_colours(
     ridley: RidleyPlacing,
     content: &actors::CeresRidleyColours,
@@ -842,7 +680,6 @@ fn room_colours(
     }
 }
 
-/// Set the goal colours selected by a door's placement.
 pub(super) fn door_goal(
     colours: DoorColours,
     actors: &Actors,
@@ -859,7 +696,6 @@ pub(super) fn door_goal(
     set(goal, row, 1, shades);
 }
 
-/// Set `colours` in sprite row `row` of `screen`, from its colour `from` on.
 fn set(screen: &mut [types::Colour; COLOURS], row: SpriteRow, from: usize, colours: &[Colour]) {
     let rows = screen.as_chunks_mut::<ROW_COLOURS>().0.iter_mut();
     let Some(target) = rows.skip(SPRITE_ROW).nth(usize::from(row.get())) else {
@@ -870,7 +706,6 @@ fn set(screen: &mut [types::Colour; COLOURS], row: SpriteRow, from: usize, colou
     }
 }
 
-/// The tiles of the version the passage loads, which its tile fetch uploads.
 pub(super) fn tileset_sheet<'a>(
     rooms: &'a Rooms,
     through: DoorwayId,
@@ -884,10 +719,6 @@ pub(super) fn tileset_sheet<'a>(
         .ok_or(LoadFault::Tileset)
 }
 
-/// Select the graphics of the room version entered, including a fresh start.
-///
-/// # Errors
-/// The room must be in an area progress tracks.
 pub fn tileset_of(
     room: &world::Room,
     entrance: Option<DoorwayId>,
@@ -897,7 +728,6 @@ pub fn tileset_of(
         .map(|version| version.map(|version| version.tileset))
 }
 
-/// The transfers called for by the version at the destination of the live passage.
 pub(super) fn door_enemy_tiles<'a>(
     rooms: &'a Rooms,
     through: DoorwayId,
@@ -906,8 +736,6 @@ pub(super) fn door_enemy_tiles<'a>(
     Ok(&version(rooms, through, progress)?.door_enemy_tiles)
 }
 
-/// The version of the room `through` leads to that loads: the first whose condition holds for
-/// `progress` as she comes in through it, or the default.
 fn version<'a>(
     rooms: &'a Rooms,
     through: DoorwayId,
@@ -917,12 +745,6 @@ fn version<'a>(
     version_of(room, Some(types::Entrance(through.0)), progress)?.ok_or(LoadFault::Room(through))
 }
 
-/// The version of `room` that loads as she comes in by `entered_by`, or with no entrance as a
-/// game starts in it: the first whose condition holds for `progress`, or the default; none for
-/// a version the room lacks.
-///
-/// # Errors
-/// A room in an area progress has no place for.
 fn version_of<'a>(
     room: &'a world::Room,
     entered_by: Option<types::Entrance>,
@@ -949,7 +771,6 @@ fn version_of<'a>(
     )
 }
 
-/// A version's condition in progress's terms; a doorway is the entrance of the same number.
 const fn condition(condition: world::Condition) -> run_progress::Condition {
     use run_progress::Condition as Progress;
     match condition {
@@ -962,7 +783,6 @@ const fn condition(condition: world::Condition) -> run_progress::Condition {
     }
 }
 
-/// A map area in progress's terms; the debug rooms' area has none.
 pub(super) const fn area(area: Area) -> Result<types::Area, LoadFault> {
     Ok(match area {
         Area::Crateria => types::Area::Crateria,

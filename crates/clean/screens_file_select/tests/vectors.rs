@@ -1,5 +1,3 @@
-//! Every vector of `screens-file-select.toml` run through the model.
-
 #![cfg(test)]
 
 use screens_file_select::{
@@ -15,14 +13,9 @@ use types::light::{Level, ScreenLight};
 use types::title::{DemoCountdown, DimDelay, TitleStage, TitleState};
 use types::{ControllerButton, FrameEnd, Set};
 
-/// The load step the menu's `LoadEnding` phase stands for.
 const LOAD_ENDING_STEP: u8 = 4;
-/// Where a vector leaves out whether copy and clear are offered, the frame end doesn't read it.
 const UNSTATED_OFFER: CopyAndClear = CopyAndClear::NotOffered;
-/// Where a vector leaves out the fade wait, the frame end doesn't read it.
 const UNSTATED_WAIT: FadeWait = FadeWait(0);
-/// Where a vector names the title's stage alone, its countdown, which file select doesn't
-/// read.
 const UNSTATED_COUNTDOWN: DemoCountdown = DemoCountdown::RAN_OUT;
 
 #[derive(Deserialize)]
@@ -85,7 +78,6 @@ struct After {
     begun: Option<bool>,
 }
 
-/// The files saved and the slot last chosen, as a vector's `input` states them.
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct SaveAnswer {
@@ -103,7 +95,6 @@ impl SaveMemory for SaveAnswer {
     }
 }
 
-/// The State as the vectors' fields name it, each field present where the State has it.
 #[derive(Debug, PartialEq, Eq)]
 struct Flat {
     stage: String,
@@ -365,7 +356,6 @@ const fn sound_name(sound: MenuSound) -> &'static str {
     }
 }
 
-/// A field the vector checks, and how the model's value differs from it.
 fn compare<T: PartialEq + std::fmt::Debug>(
     failures: &mut Vec<String>,
     field: &str,
@@ -379,7 +369,6 @@ fn compare<T: PartialEq + std::fmt::Debug>(
     }
 }
 
-/// The frame of work's going on, as a vector states it: false when absent.
 fn goes_on(frame: Option<&FrameReport>) -> bool {
     frame.is_some_and(|report| report.frame == FrameOfWork::GoesOn)
 }
@@ -456,7 +445,6 @@ fn check_state(failures: &mut Vec<String>, after: &After, state: &Flat) {
     );
 }
 
-/// The failures of a frame end's reports and the State after it.
 fn check_played(
     failures: &mut Vec<String>,
     after: &After,
@@ -467,7 +455,6 @@ fn check_played(
     check_state(failures, after, &flat(state));
 }
 
-/// The failures of a vector that steps file select from a State it gives.
 fn run_from(vector: &Vector, before: &Before, save: &SaveAnswer) -> Vec<String> {
     let mut state = state(before);
     let result = frame_end(&mut state, frame_end_of(vector), save, &rules(vector));
@@ -481,7 +468,6 @@ fn run_from(vector: &Vector, before: &Before, save: &SaveAnswer) -> Vec<String> 
     failures
 }
 
-/// The failures of a vector that plays a frame end of the title, where file select may begin.
 fn run_from_title(vector: &Vector, title: &str, save: &SaveAnswer) -> Vec<String> {
     let title = TitleState {
         stage: title_stage(title),
@@ -502,7 +488,6 @@ fn run_from_title(vector: &Vector, title: &str, save: &SaveAnswer) -> Vec<String
     failures
 }
 
-/// The failures of one vector, none when it passes.
 fn run(vector: &Vector) -> Vec<String> {
     let empty = SaveAnswer::default();
     let save = vector.input.as_ref().unwrap_or(&empty);
@@ -540,7 +525,6 @@ fn every_vector_passes() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// The spec checks its cursor entry on the original alone, but the vectors exercise it too.
 #[test]
 fn the_cursor_entry_has_a_vector() {
     let exercised = vectors()

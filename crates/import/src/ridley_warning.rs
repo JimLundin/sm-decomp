@@ -1,5 +1,3 @@
-//! Import the Ceres warning's pictures without exposing transfer descriptors to the engine.
-
 use crate::art::{Depth, cell, sheet};
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
@@ -47,10 +45,6 @@ const FOREGROUND: [(u16, u16); 8] = [
 const SUBTITLE: [(u16, u16); 4] = [(0x528a, 24), (0x52aa, 24), (0x52ca, 22), (0x52ea, 22)];
 const ENGLISH_ROWS: [(u16, u16); 3] = [(0x5105, 22), (0x5145, 18), (0x5185, 18)];
 
-/// Read the artwork and validate each transfer against the destination sheet or map.
-///
-/// # Errors
-/// Returns an error when a transfer, tile, caption or text slot is malformed.
 pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     let read = Reader::new(rom, "Ceres warning sprite transfers");
     let sprites = transfer_list(read, SPRITE_LIST, SPRITES, |dest, bytes| {
@@ -92,7 +86,6 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
         .chain(subtitle.iter().flat_map(|row| row.cells.iter().copied()))
         .chain(english.iter().filter_map(|slot| slot.glyph));
     if !cells.into_iter().all(|cell| {
-        // Sprites and the foreground share the room's initial tile base.
         sprites
             .iter()
             .chain(foreground.iter().map(|batch| &batch.patch))
@@ -175,7 +168,6 @@ fn patch(
     base: u16,
     capacity: u16,
 ) -> Result<SheetPatch, Refused> {
-    // Foreground tile addresses wrap from the room's base across the end of VRAM.
     let words = dest.wrapping_sub(base) & VRAM_WORDS.wrapping_sub(1);
     if !words.is_multiple_of(TILE_WORDS) {
         return Err(read.refused(Why::Layout));

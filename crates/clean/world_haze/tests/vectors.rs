@@ -1,5 +1,3 @@
-//! Recorded and constructed Ceres haze vectors through the public interface.
-
 use std::{collections::BTreeMap, error::Error};
 
 use enum_map::EnumMap;

@@ -1,9 +1,6 @@
-//! The controller's pad word, as the console reads it.
-
 use enum_map::EnumMap;
 use types::ControllerButton;
 
-/// The bit `button` sets in a pad word.
 #[must_use]
 pub const fn bit(button: ControllerButton) -> u16 {
     match button {
@@ -22,7 +19,6 @@ pub const fn bit(button: ControllerButton) -> u16 {
     }
 }
 
-/// The bits a pad word holds: each of the controller's twelve buttons with the bit it sets.
 pub fn bits() -> impl Iterator<Item = (ControllerButton, u16)> {
     EnumMap::from_fn(bit).into_iter()
 }

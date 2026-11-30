@@ -54,8 +54,6 @@ pub(super) fn empty_world() -> world::MovementWorld {
     terrain(32, vec![types::room_cell::CellKind::Air; 32 * 32])
 }
 
-/// A test room's cell of `kind`: a door marked for door 0, a slope for shape 0, a stand-in
-/// reaching 0, a reacting cell inert, any other numbered 0; picture 0.
 pub(super) fn cell(kind: types::room_cell::CellKind) -> types::room_cell::RoomCell {
     use types::room_cell::{
         CellKind, DoorMark, DoorPlace, Inside, Mark, MarkMeaning, ReactingMark, ShapeNumber,
@@ -90,8 +88,6 @@ pub(super) fn cell(kind: types::room_cell::CellKind) -> types::room_cell::RoomCe
     }
 }
 
-/// A test room's content: no reactions, every door leading to another room, and every slope
-/// shape `slope`.
 pub(super) fn content(slope: world_blocks::SlopeShape) -> world_blocks::RoomContent {
     world_blocks::RoomContent {
         reactions: std::collections::BTreeMap::new(),
@@ -100,7 +96,6 @@ pub(super) fn content(slope: world_blocks::SlopeShape) -> world_blocks::RoomCont
     }
 }
 
-/// A test room `width` cells across of `kinds`, row by row.
 pub(super) fn terrain(
     width: u8,
     kinds: impl IntoIterator<Item = types::room_cell::CellKind>,
@@ -160,7 +155,6 @@ fn unknown_movement_pose_refuses_without_committing() {
     let OwnedState::Movement(samus) = &mut production.state else {
         panic!("movement scope");
     };
-    // Model a running owner reaching a pose with no corresponding imported body.
     samus.pose.facing = types::Facing::Screen;
     let missing = samus.pose;
     let ProductionContent::Movement(content) = content else {
@@ -314,7 +308,6 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
     }
 }
 
-/// A test room's screens: one, closed, and closed past it.
 pub(super) fn screens() -> world_blocks::Screens {
     world_blocks::Screens {
         size: world_blocks::ScreensSize::new(1, 1).unwrap(),
@@ -324,8 +317,6 @@ pub(super) fn screens() -> world_blocks::Screens {
 
 #[test]
 fn the_rooms_refusal_reaches_the_caller_and_leaves_her_state() {
-    // She falls at (100, 100) px, in cell (6, 6): a room of one row of 32 cells holds none of
-    // the cells her motion asks, and refuses them.
     let (mut production, _, _) = movement();
     let before = production.clone();
     let world = terrain(32, vec![types::room_cell::CellKind::Air; 32]);

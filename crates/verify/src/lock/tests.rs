@@ -1,5 +1,3 @@
-//! The reader against the fixture (`format2.toml`) and the strict rejections.
-
 use super::*;
 
 const FIXTURE: &str = include_str!("format2.toml");
@@ -113,8 +111,6 @@ fn the_reader_is_strict() {
     ));
 }
 
-/// The committed lock is what replay reads, so a reader change it doesn't follow fails
-/// here, not at the first replay case.
 #[test]
 fn the_committed_lsnes_lock_reads() {
     let lock = Lock::parse(include_str!("../../../../scenarios/locks/lsnes.toml"))

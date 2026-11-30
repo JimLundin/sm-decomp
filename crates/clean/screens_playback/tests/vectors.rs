@@ -1,10 +1,3 @@
-//! Runs every screens-playback vector through the model.
-//!
-//! The recorded vectors carry no pad content: the scene's imported timelines belong to the later
-//! importer. Each recorded vector whose snapshot sits in a timeline gets an invented short hold
-//! sequence here instead, written so that its before state lies inside the timeline and its
-//! recorded report follows from it. The constructed vectors carry their own holds.
-
 #![cfg(test)]
 
 use core::cell::RefCell;
@@ -19,8 +12,6 @@ use screens_playback::{
     play_turn,
 };
 
-/// Invented holds, keyed by recorded vector id, for the timelines each one reads; `default`
-/// fills every timeline a vector never reads. None of it is the recorded content.
 const INVENTED: &str = r#"
 [default]
 battle = [{ turns = 1, held = ["fire"], pressed = ["fire"] }]
@@ -283,8 +274,6 @@ fn timeline(id: &str, holds: &[HoldRecord]) -> Vec<PadHold> {
         .collect()
 }
 
-/// The content a vector plays: its own holds, or the invented ones for its id, over the
-/// default invented holds for every timeline it leaves out.
 fn scene_pad(vector: &Vector, invented: &HashMap<String, ContentRecord>) -> ScenePad {
     let fallback = &invented["default"];
     let chosen = vector.content.as_ref().or_else(|| invented.get(&vector.id));
@@ -301,7 +290,6 @@ fn scene_pad(vector: &Vector, invented: &HashMap<String, ContentRecord>) -> Scen
     }
 }
 
-/// The vector's readings; reading one it doesn't supply is noted as a failure.
 struct VectorReadings {
     x: Option<u16>,
     crossfade: Option<u16>,
@@ -423,8 +411,6 @@ fn every_recorded_timeline_snapshot_has_invented_holds() {
     }
 }
 
-/// The importer's rules on content, which the invented holds keep too: each timeline
-/// nonempty, each fresh press held, and each discovery timeline ending on Left alone.
 fn check_content(id: &str, scene_pad: &ScenePad) {
     let timelines = [&scene_pad.battle, &scene_pad.approach, &scene_pad.watch];
     for timeline in timelines {
@@ -448,7 +434,6 @@ fn check_content(id: &str, scene_pad: &ScenePad) {
     }
 }
 
-/// The turns a timeline lasts.
 fn length(timeline: &[PadHold]) -> u32 {
     timeline
         .iter()

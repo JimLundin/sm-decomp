@@ -1,5 +1,3 @@
-//! The shaft's late turn, after motion and after the actors have seen the incoming view.
-
 use types::ceres_shaft::{ShaftRotation, ShaftView, TiltDirection};
 use types::{Facing, Pair, Px, Side, VerticalSpeed, ZERO};
 
@@ -11,14 +9,10 @@ const REACH_TOP: u16 = 75;
 const REACH_BOTTOM: u16 = 128;
 const ELEVATOR_HOLD: u8 = 60;
 
-/// Spec: `ShaftTilts`. One entry in the room's ordered tilt track.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TiltSample {
-    /// Turns before the next sample may appear.
     pub hold: u16,
-    /// Signed 8.8 diagonal coefficient.
     pub diagonal: i16,
-    /// Signed 8.8 cross coefficient.
     pub cross: i16,
 }
 
@@ -33,12 +27,10 @@ impl TiltSample {
     }
 }
 
-/// Spec: `ShaftTilts`. An ordered track with at least two samples.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TiltTrack<'a>(&'a [TiltSample]);
 
 impl<'a> TiltTrack<'a> {
-    /// Use the room's samples if the track has distinct first and last entries.
     #[must_use]
     pub const fn new(samples: &'a [TiltSample]) -> Option<Self> {
         match samples {
@@ -69,10 +61,6 @@ const fn inward_at_end(index: usize, last: usize, direction: TiltDirection) -> T
     }
 }
 
-/// Spec: `ShaftTilts`. Spend the setup hold even on the enabling turn. Each sample supplies
-/// the new matrix and hold; the next sample points inward at either end of the track.
-///
-/// Call only on a shaft turn, after the actors. The pivot never changes here.
 pub fn turn_shaft_rotation(
     rotation: &mut ShaftRotation,
     start: Option<StartShaftRotation>,
@@ -91,25 +79,17 @@ pub fn turn_shaft_rotation(
     rotation.view
 }
 
-/// Spec: `ElevatorReached`. Which exact earlier pose appearance uses for transitions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EarlierShaftPose {
-    /// Exactly the destination standing pose for this side.
     Standing(Side),
-    /// Any pose other than the two destination poses.
     Other,
 }
 
-/// Spec: `ElevatorReached`. Samus's placement after motion, with the earlier appearance pose.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ShaftPlacement {
-    /// Centre in whole room pixels after movement.
     pub centre: Pair<Px>,
-    /// Full vertical speed after movement, including its fraction.
     pub vertical_speed: VerticalSpeed,
-    /// Facing after movement.
     pub facing: Facing,
-    /// Exact earlier pose, not the pose left by movement.
     pub earlier_pose: EarlierShaftPose,
 }
 
@@ -123,31 +103,20 @@ impl ShaftPlacement {
     }
 }
 
-/// Spec: `ElevatorReached`. How appearance should handle the chosen standing clip.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ElevatorAnimation {
-    /// Keep the current animation frame and its remaining count.
     Preserve,
-    /// Begin the chosen standing clip.
     StartStanding,
 }
 
-/// Spec: `ElevatorReached`. Start the scene, cancel pending pose changes and lock Samus
-/// in the selected standing pose without moving her.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ElevatorLock {
-    /// Side of the destination standing pose.
     pub standing: Side,
-    /// Animation intent for Samus appearance.
     pub animation: ElevatorAnimation,
-    /// Initial scene hold in turns.
     pub hold: u8,
-    /// Both starting fade values for the scene.
     pub scene_fade: [u8; 2],
 }
 
-/// Spec: `ElevatorReached`. Only ordinary play can request the lock. The scene owns the
-/// transition out of ordinary play; its hold and fade still let the shaft turn.
 #[must_use]
 pub fn elevator_reached(
     active: bool,
@@ -168,17 +137,12 @@ pub fn elevator_reached(
     })
 }
 
-/// The view for drawing and an optional arrival for the elevator scene.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ShaftTurn {
-    /// Current view, including a sample installed on this turn.
     pub view: ShaftView,
-    /// A new scene start and movement lock, if Samus has reached the elevator.
     pub elevator: Option<ElevatorLock>,
 }
 
-/// Spec: `ShaftTilts`, `ElevatorReached`. Take the late shaft turn. Supply placement only
-/// during ordinary play. During the elevator scene the view still updates, without a new lock.
 pub fn turn_shaft(
     rotation: &mut ShaftRotation,
     start: Option<StartShaftRotation>,

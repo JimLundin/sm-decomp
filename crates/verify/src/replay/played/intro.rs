@@ -1,15 +1,3 @@
-//! The intro's production replay and the recorded State and frame publications it compares.
-//!
-//! The opening starts at the options handoff. The last pages and flashback scopes admit the
-//! intro's State once from a finished cut. Later records supply the movie pad and the platform's
-//! work completion and audio queue reply. The indexed flashback also borrows the encounter's
-//! explosion hold completion. The power-on run selects integrated production.
-//!
-//! Finished cuts compare stage, brightness, scripts, glows, click turn and the colours owned by
-//! the intro. The scoped frame report adds the caret, clicks, ordered music requests and the
-//! flashback's encounter, layout, text and palette publications. An interrupted cut compares
-//! brightness without advancing the intro. The last-pages scope also compares equipment restoration.
-
 pub(in crate::replay) mod delivery;
 pub(in crate::replay) mod indexed;
 
@@ -36,7 +24,6 @@ use types::intro::{
 };
 use types::{Colour, Pair, Palette};
 
-/// The streams of the intro's opening and page 1 no owner here produces, each with its writer.
 pub const OPENING_MASKED: &[&str] = &[
     "VRAM: the intro's tiles, the opening's words, page 1's letters and the eyes (E2)",
     "CGRAM: the opening's and page 1's colours, the intro's palettes as its setup loads them (content through T1's load)",
@@ -45,7 +32,6 @@ pub const OPENING_MASKED: &[&str] = &[
     "what the intro's first frame sets outside it: her State and her drawing, the equipment lent and the button bindings, the area, the room's size, the door, layer 1's place, the line program and the colour effects (their owners', none in the loop before the battle on Zebes)",
 ];
 
-/// The streams of the intro's last pages no owner here produces, each with its writer.
 pub const MASKED: &[&str] = &[
     "VRAM: the scene's tiles, page 5's, and the eyes' and the letters' tile words (E2)",
     "OAM: the baby and the caret (E1)",
@@ -55,7 +41,6 @@ pub const MASKED: &[&str] = &[
     "during arrival: the cartridge write and intermediate room setup before HUD publication",
 ];
 
-/// What an intro run holds from its seed: the intro's State, the language and the pad's latch.
 const SEED_HELD: &[&str] = &[
     "from inside the last pages, the intro's State as the seed's work RAM holds it: the stage, the dissolve's count, the colours' levels and steps and the colours shown, the picture's height, the baby, the page, the eyes, the caret, the glows, the click turn and the brightness; as the intro begins, only that it begins",
     "the language, from the options' setting",
@@ -68,7 +53,6 @@ const LAST_PAGES_HELD: &[&str] = &[
     "Samus's health, the player's saved item bindings, shot charge, sound occupancy and room quake",
 ];
 
-/// What an intro run borrows from the record (decision 35).
 const BORROWED: &[&str] = &[
     "lag: whether each cut's frame of work finished",
     "audio: whether a track waits in the queue of tracks as the frame of work begins",
@@ -85,7 +69,6 @@ const FLASHBACK_MASKED: &[&str] = &[
     "the encounter's shake, palette effects, renderers' VRAM, OAM and CGRAM and layer mirrors",
 ];
 
-/// The boss reaches the end of its explosion hold and switches to its return callback.
 fn fight_reply(began: &FrameRecord, current: &FrameRecord) -> Result<FightReply, Outcome> {
     const CALLBACK: WramWord = wram("ZEBES_BOSS_CALLBACK", 0x1b3d);
     const ELAPSED: WramWord = wram("ZEBES_BOSS_EXPLOSION_HOLD", 0x1b7d);
@@ -100,15 +83,11 @@ fn fight_reply(began: &FrameRecord, current: &FrameRecord) -> Result<FightReply,
     })
 }
 
-/// The rules the run plays: the game as it ships.
 const RULES: Rules = Rules::REFERENCE;
 
-/// The game state of the intro, and the cinematic function of each of its stages.
 const INTRO: u16 = 0x1e;
 const BEGINS: u16 = 0xa395;
 const TO_SCENE: u16 = 0xb2d2;
-/// The function of the picture shown and of a page typed: which is told by the part the run
-/// plays and whether page 5 has begun.
 const SHOWN: u16 = 0xa391;
 const STAGES: [(u16, IntroStage); 23] = [
     (BEGINS, IntroStage::Begins),
@@ -152,12 +131,9 @@ pub(in crate::replay) fn waiting_for_room(
     Ok(active(wram)? && STAGES.contains(&(word(wram, source::CINEMATIC_ACTIVE)?, stage)))
 }
 
-/// The options' language: 0 for English.
 const LANGUAGE: WramWord = wram("JAPANESE_TEXT", 0x09e2);
-/// The dissolves' counts, to the scene and to the text.
 const TO_SCENE_COUNT: WramWord = wram("CINEMATIC_FUNCTION_TIMER", 0x1a49);
 const TO_TEXT_COUNT: WramWord = wram("INTRO_CROSS_FADE_TIMER", 0x1a4b);
-/// The fading colours' levels and steps, red, green and blue, and the colours shown.
 const LEVELS: [WramWord; 3] = [
     wram("INTRO_RED_LEVELS", 0x2400),
     wram("INTRO_GREEN_LEVELS", 0x2600),
@@ -169,29 +145,22 @@ const STEPS: [WramWord; 3] = [
     wram("INTRO_BLUE_STEPS", 0x2e00),
 ];
 const SHOWN_COLOURS: WramWord = wram("PALETTE_BUFFER", 0xc000);
-/// The boss flash can overwrite sprite palette 7 after the intro publishes it.
 const BOSS_FLASH_TIMER: WramWord = wram("ZEBES_BOSS_FLASH_TIMER", 0x1add);
-/// Whether the fight is drawn in front of the cinematic sprites.
 const FIGHT_VISIBILITY: WramWord = wram("INTRO_FIGHT_VISIBILITY", 0x1a57);
-/// The picture's height in the last pages.
 const HEIGHT: WramWord = wram("CINEMATIC_BG1_Y", 0x1997);
-/// The baby, the sprite object in slot 14: its y, list, timer and loop count.
 const BABY_X: WramWord = wram("CINEMATIC_SPRITE_X", 0x1a99);
 const BABY_Y: WramWord = wram("CINEMATIC_SPRITE_Y", 0x1ab9);
 const BABY_LIST: WramWord = wram("CINEMATIC_SPRITE_LIST", 0x1b39);
 const BABY_TIMER: WramWord = wram("CINEMATIC_SPRITE_TIMER", 0x1b79);
 const BABY_COUNT: WramWord = wram("CINEMATIC_SPRITE_LOOP", 0x1b99);
-/// The caret, the sprite object in slot 15: its x, y, list and timer.
 const CARET_X: WramWord = wram("CINEMATIC_SPRITE_X", 0x1a9b);
 const CARET_Y: WramWord = wram("CINEMATIC_SPRITE_Y", 0x1abb);
 const CARET_LIST: WramWord = wram("CINEMATIC_SPRITE_LIST", 0x1b3b);
 const CARET_TIMER: WramWord = wram("CINEMATIC_SPRITE_TIMER", 0x1b7b);
-/// The page and the eyes, the BG objects in slots 0 and 1: their lists and timers.
 const PAGE_LIST: WramWord = wram("CINEMATIC_BG_LIST", 0x19d1);
 const PAGE_TIMER: WramWord = wram("CINEMATIC_BG_TIMER", 0x19e1);
 const EYES_LIST: WramWord = wram("CINEMATIC_BG_LIST", 0x19d3);
 const EYES_TIMER: WramWord = wram("CINEMATIC_BG_TIMER", 0x19e3);
-/// The glows' slots: each one's pointer, timer, column, row and next colour set's palette bits.
 const GLOW_SLOTS: u16 = 8;
 const GLOW_POINTER: WramWord = wram("INTRO_GLOW_POINTERS", 0x19f7);
 const GLOW_TIMER: WramWord = wram("INTRO_GLOW_TIMERS", 0x1a07);
@@ -199,27 +168,21 @@ const GLOW_COLUMN: WramWord = wram("INTRO_GLOW_COLUMNS", 0x1a17);
 const GLOW_ROW: WramWord = wram("INTRO_GLOW_ROWS", 0x1a27);
 const GLOW_PALETTE: WramWord = wram("INTRO_GLOW_PALETTES", 0x1a37);
 const GLOW_SET_SHIFT: u32 = 10;
-/// The click turn.
 const CLICK_TURN: WramWord = wram("INTRO_CLICK_TURN", 0x1ba1);
-/// The display's mirror: its forced blank and its level; and the fade's count.
 const BLANK: u8 = 0x80;
 const LEVEL: u8 = 0x0f;
 const FADE_COUNT: WramWord = wram("SCREEN_FADE_COUNTER", 0x0725);
-/// The slow fades' count, a byte, which they reload from the fade's count.
 const SLOW_FADE_COUNT: WramByte = WramByte {
     name: "SCREEN_FADE_DELAY",
     offset: 0x0723,
 };
-/// The sound queue the clicks go to: its next index, which wraps at 16 entries.
 const CLICK_QUEUE: WramByte = WramByte {
     name: "SOUND_LIB3_QUEUE_NEXT",
     offset: 0x0648,
 };
 const QUEUE_ENTRIES: u8 = 0x0f;
-/// The music queue the music's stop goes to: its next index, two bytes an entry, eight entries.
 const MUSIC_QUEUE_NEXT: WramWord = wram("MUSIC_QUEUE_NEXT", 0x0639);
 const MUSIC_ENTRIES: u16 = 7;
-/// The player's button bindings, which the intro's end restores from the ones it saved.
 const BINDINGS: WramWord = wram("BUTTON_BINDINGS", 0x09b2);
 const SAVED_BINDINGS: WramWord = wram("SAVED_BUTTON_BINDINGS", 0x0d82);
 const BINDING_COUNT: u16 = 7;
@@ -228,7 +191,6 @@ const fn wram(name: &'static str, offset: u16) -> WramWord {
     WramWord { name, offset }
 }
 
-/// Which part of the intro a run plays: the opening and page 1, or the last pages.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Part {
     Opening,
@@ -237,9 +199,6 @@ pub(super) enum Part {
     LastPages,
 }
 
-/// The part of the intro a seed admits a run to: the intro's first frame still to come, or the
-/// dissolve from page 4's text to the scene, before page 5 has begun, so the record's stages read
-/// right as the run plays on. None for any other seed.
 pub(super) fn starts(wram: &[u8]) -> Result<Option<Part>, Outcome> {
     if !active(wram)? {
         return Ok(None);
@@ -251,7 +210,6 @@ pub(super) fn starts(wram: &[u8]) -> Result<Option<Part>, Outcome> {
     })
 }
 
-/// What a run reads the intro from: the scenes' content and the record's reader.
 #[derive(Clone)]
 pub(super) struct Scenes {
     pub(super) content: IntroContent,
@@ -259,7 +217,6 @@ pub(super) struct Scenes {
 }
 
 impl Scenes {
-    /// The scenes imported from the player's ROM at `rom`, read for `part`.
     pub(super) fn import(rom: &Path, part: Part) -> Result<Self, Outcome> {
         let bad = || data_failure(None, "played ROM image");
         let image = Rom::new(std::fs::read(rom).map_err(|_| bad())?).map_err(|_| bad())?;
@@ -286,9 +243,6 @@ impl Scenes {
         self.reading.page_seed(record, IntroStage::PageTwoWaits)
     }
 
-    /// The intro's State fields at `current`, recorded and played, for a run that plays on into
-    /// the intro from power-on: those of the State alone, as the front end reports no frame of
-    /// the intro's.
     pub(super) fn compared(
         &mut self,
         current: &FrameRecord,
@@ -313,8 +267,6 @@ impl Scenes {
     }
 }
 
-/// The fields of a cut whose record is inside a frame's work, or where the intro has not yet
-/// begun: the brightness, and the stage at a finished cut.
 fn not_begun(
     current: &FrameRecord,
     state: &intro::State,
@@ -336,7 +288,6 @@ fn not_begun(
     Ok((expected, actual))
 }
 
-/// Play `part` of the intro from the seed at `start` through `end`.
 pub(super) fn play(
     rows: &mut Rows<'_>,
     rom: &Path,
@@ -489,7 +440,6 @@ impl Run {
     }
 }
 
-/// All the owners of the scoped run at the last intro cut. The next work starts the flight.
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Departure {
@@ -520,7 +470,6 @@ impl Departure {
     }
 }
 
-/// The intro's owner, its content, and the record's reader.
 struct Run {
     state: intro::State,
     content: IntroContent,
@@ -528,8 +477,6 @@ struct Run {
 }
 
 impl Run {
-    /// Play the interval ending at `current` and compare the intro with it. `began` is the
-    /// record its frame of work began after.
     fn step(
         &mut self,
         controller: Controller,
@@ -554,7 +501,6 @@ impl Run {
     }
 }
 
-/// Decode only the inputs the intro reads during this interval.
 fn frame_input(
     part: Part,
     controller: Controller,
@@ -562,7 +508,6 @@ fn frame_input(
     previous: &FrameRecord,
     current: &FrameRecord,
 ) -> Result<FrameEnd, Outcome> {
-    // The movie's pad is the input; the game's own latch only checks its alignment.
     if polled(previous) && word(&previous.wram, source::JOYPAD1_LASTKEYS)? != controller.held {
         return Err(data_failure(None, "played pad alignment"));
     }
@@ -660,7 +605,6 @@ fn event_observation(events: &[IntroEvent]) -> Observation {
     }
 }
 
-/// The palette mirror has a separate owner for the last 16 entries when the boss flashes.
 fn published_palette(palette: &Palette, sprite_seven: bool) -> Observation {
     let (field, range) = if sprite_seven {
         ("intro.palette-sprite7", 240..256)
@@ -679,12 +623,10 @@ fn published_palette(palette: &Palette, sprite_seven: bool) -> Observation {
     }
 }
 
-/// How many of the frame's events are this one.
 fn count(report: &Frame, event: IntroEvent) -> i64 {
     i64::try_from(report.events.iter().filter(|&&of| of == event).count()).unwrap_or(i64::MAX)
 }
 
-/// The baby's repeat: the times its stretch plays in all, which the game's count starts at.
 fn repeat_times(content: &IntroContent) -> Option<u16> {
     content.baby[BabyScript::Examination]
         .iter()
@@ -694,7 +636,6 @@ fn repeat_times(content: &IntroContent) -> Option<u16> {
         })
 }
 
-/// Whether the caret's script's current step shows its picture, as the content has it.
 fn caret_shown(state: &IntroState, content: &IntroContent) -> bool {
     state.caret.is_some_and(|caret| {
         let StepAt::Step(at) = caret.script.progress.step else {
@@ -710,8 +651,6 @@ fn caret_shown(state: &IntroState, content: &IntroContent) -> bool {
     })
 }
 
-/// The record's reader: where the lists stand, the baby's repeat, and the part the run plays
-/// and whether page 5 has begun, which tell the picture shown from the page typed.
 #[derive(Clone)]
 struct Reading {
     places: Places,
@@ -786,7 +725,6 @@ impl Reading {
         })
     }
 
-    /// The intro's State as the record's work RAM holds it.
     fn state(&mut self, wram: &[u8]) -> Result<IntroState, Outcome> {
         let stage = if self.part == Part::Delivery {
             delivery::stage(wram)?
@@ -841,7 +779,6 @@ impl Reading {
         if matches!(self.part, Part::Flashback | Part::Delivery) {
             self.previous_flashback = Some((stage, dissolve));
         }
-        // The stage's wait is the dissolve's count's word, read only while the opening holds.
         let wait = if holding(stage) {
             StageWait::new(dissolve).ok_or_else(|| data_failure(None, "played intro wait"))?
         } else {
@@ -912,8 +849,6 @@ impl Reading {
         })
     }
 
-    /// The baby: its count reads its times before the stretch has played once, and 0 after
-    /// the repeat, where the model holds none.
     fn baby(&self, wram: &[u8]) -> Result<Option<Baby>, Outcome> {
         let list = word(wram, BABY_LIST)?;
         if list == 0 {
@@ -956,15 +891,12 @@ impl Reading {
     }
 }
 
-/// The step a list standing at `pointer` is at.
 fn step_at(places: &ListPlaces, pointer: u16) -> Result<StepAt, Outcome> {
     places
         .step_at(pointer)
         .ok_or_else(|| data_failure(None, "played intro list"))
 }
 
-/// The script an object runs, from its list and timer: which of `scripts` its list is in, and
-/// where it stands. None when the object is empty.
 fn script<S: Copy, const N: usize>(
     wram: &[u8],
     [list, timer]: [WramWord; 2],
@@ -990,7 +922,6 @@ fn script<S: Copy, const N: usize>(
     }))
 }
 
-/// The word `index` of a table of words in work RAM.
 fn table(wram: &[u8], table: WramWord, index: u16) -> Result<u16, Outcome> {
     word(
         wram,
@@ -1001,7 +932,6 @@ fn table(wram: &[u8], table: WramWord, index: u16) -> Result<u16, Outcome> {
     )
 }
 
-/// The scene's colours: each one's levels and steps.
 fn colours(wram: &[u8]) -> Result<FadingColours, Outcome> {
     let mut colours = FadingColours::still_black();
     for (colour, index) in colours.0.iter_mut().zip(0_u16..) {
@@ -1020,7 +950,6 @@ fn colours(wram: &[u8]) -> Result<FadingColours, Outcome> {
     Ok(colours)
 }
 
-/// The colours shown.
 fn shown(wram: &[u8]) -> Result<Palette, Outcome> {
     let mut palette = Palette([Colour::BLACK; types::PALETTE_SLOTS]);
     for (colour, index) in palette.0.iter_mut().zip(0_u16..) {
@@ -1030,7 +959,6 @@ fn shown(wram: &[u8]) -> Result<Palette, Outcome> {
     Ok(palette)
 }
 
-/// The letters glowing.
 fn glows(wram: &[u8]) -> Result<Glows, Outcome> {
     let mut glows = Vec::new();
     for slot in 0..GLOW_SLOTS {
@@ -1054,7 +982,6 @@ fn glows(wram: &[u8]) -> Result<Glows, Outcome> {
     Glows::new(glows).ok_or_else(|| data_failure(None, "played intro glow"))
 }
 
-/// The display's brightness.
 fn brightness_of(wram: &[u8]) -> Result<Brightness, Outcome> {
     let display = source::REG_INIDISP
         .read(wram)
@@ -1070,7 +997,6 @@ fn brightness_of(wram: &[u8]) -> Result<Brightness, Outcome> {
     })
 }
 
-/// The clicks the frame asked for: the entries the sound queue took since it began.
 fn clicks(began: &FrameRecord, current: &FrameRecord) -> Result<u8, Outcome> {
     let next = |record: &FrameRecord| {
         CLICK_QUEUE
@@ -1080,7 +1006,6 @@ fn clicks(began: &FrameRecord, current: &FrameRecord) -> Result<u8, Outcome> {
     Ok(next(current)?.wrapping_sub(next(began)?) & QUEUE_ENTRIES)
 }
 
-/// The music's requests the frame asked for: the entries the music queue took since it began.
 fn music_requests(began: &FrameRecord, current: &FrameRecord) -> Result<Vec<u16>, Outcome> {
     const QUEUE: WramWord = wram("MUSIC_QUEUE", 0x0619);
     let first = word(&began.wram, MUSIC_QUEUE_NEXT)? / 2;
@@ -1097,8 +1022,6 @@ fn music_code(request: MusicRequest) -> u16 {
         .map_or(0, |[_, low, high]| u16::from_le_bytes([low, high]))
 }
 
-/// Whether the frame returned the equipment lent for the played scenes: her missiles and their
-/// capacity back to 0 from what she held, and the player's own bindings restored.
 fn returned(began: &FrameRecord, current: &FrameRecord) -> Result<bool, Outcome> {
     let missiles = |record: &FrameRecord| -> Result<[u16; 2], Outcome> {
         Ok([
@@ -1114,15 +1037,12 @@ fn returned(began: &FrameRecord, current: &FrameRecord) -> Result<bool, Outcome>
     Ok(missiles(began)? != [0, 0] && missiles(current)? == [0, 0] && restored)
 }
 
-/// The intro's compared fields, from either side.
 struct View<'a> {
     part: Part,
     state: &'a IntroState,
     colours: &'a Palette,
 }
 
-/// What a frame of the intro reported: whether the caret shows, the clicks, the music's
-/// requests and whether the equipment was returned.
 struct Reported {
     caret_shown: bool,
     clicks: i64,
@@ -1144,8 +1064,6 @@ impl Reported {
     }
 }
 
-/// The documented scene transitions select these requests. Palette ownership is taken
-/// from the independently observed boss flash timer at the beginning of work.
 fn flashback_outputs(
     prior: Option<(IntroStage, u16)>,
     state: &IntroState,
@@ -1196,7 +1114,6 @@ fn flashback_outputs(
     Ok(outputs)
 }
 
-/// The stages the opening holds in, counting the stage's wait down.
 const fn holding(stage: IntroStage) -> bool {
     matches!(
         stage,
@@ -1204,7 +1121,6 @@ const fn holding(stage: IntroStage) -> bool {
     )
 }
 
-/// The stages of the slow fades.
 const fn slow_fading(stage: IntroStage) -> bool {
     matches!(
         stage,
@@ -1212,8 +1128,6 @@ const fn slow_fading(stage: IntroStage) -> bool {
     )
 }
 
-/// Whether the dissolve's count is compared: while a dissolve runs, and from page 1's making
-/// ready on, where it holds the count the next part's dissolve starts from.
 const fn dissolve_compared(part: Part, stage: IntroStage) -> bool {
     match stage {
         IntroStage::ToScene
@@ -1267,7 +1181,6 @@ fn brightness(brightness: Brightness) -> Vec<Observation> {
     ]
 }
 
-/// A script's place as compared: its script, step, hold and repeat count, -1 for none.
 fn place(name: &str, script: Option<(i64, Progress)>) -> [Observation; 4] {
     let field =
         |part: &str, value: i64| Observation::quantity(format!("intro.{name}.{part}"), value);
@@ -1292,7 +1205,6 @@ fn place(name: &str, script: Option<(i64, Progress)>) -> [Observation; 4] {
     ]
 }
 
-/// The stage's number, a label for the comparison alone: both sides give it from the stage.
 const fn stage_code(stage: IntroStage) -> i64 {
     match stage {
         IntroStage::Begins => 10,
@@ -1333,8 +1245,6 @@ const fn stage_code(stage: IntroStage) -> i64 {
     }
 }
 
-/// Each script's place: the baby's, the page's, the eyes' and the caret's. Which script runs is
-/// compared as a number, a label for the comparison alone.
 fn scripts(state: &IntroState) -> Vec<Observation> {
     let mut fields = Vec::new();
     fields.extend(place(
@@ -1383,7 +1293,6 @@ fn scripts(state: &IntroState) -> Vec<Observation> {
     fields
 }
 
-/// The glowing letters, in order of place: each one's place, next set and frames left.
 fn glows_observed(glows: &Glows) -> Observation {
     let mut parts: Vec<[u16; 4]> = glows
         .as_slice()
@@ -1430,7 +1339,6 @@ fn observations(view: &View<'_>) -> Vec<Observation> {
             },
         ),
     ];
-    // The opening's and page 1's colours are the setup's load, which no owner here produces.
     if view.part != Part::Opening
         && !(view.part == Part::Flashback && state.stage == IntroStage::PageOneWaits)
     {

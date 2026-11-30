@@ -176,12 +176,52 @@ set in the row its species loads to instead. No other species' placement changes
 
 ## Ceres escape boundaries
 
+Game still holds and advances the escape shaft's rotation sample, direction and hold. The
+boss-ceres-ridley seed supplies the centre sample and initial direction and hold. Game also
+selects whether the Ceres room setup places haze and whether it starts red after Ridley's defeat.
+The rotation state and haze selection still need model owners.
+
 The escape shaft publishes the overlay, stationary effects and mounted vents
 through the room's sprite buffer. The indexed shaft picture compares their
 selected OAM spans with the live timer and Samus. From the return hall seed,
 whole OAM at shaft cut 239 differs in 191 bytes in each buffer, first at
 the X byte of slot 64. Physical mode changes during scanout
 and the haze fade have their own owners.
+
+## Ceres blackout and departure
+
+Game asks a copy of the blackout scene for its room pass before drawing the countdown. The
+scene uses the countdown sprites on the same cut that requests their drawing. Game then checks
+that the scene asks for the same pass with those sprites present. Game assigns the ordinary
+pass to the player. The locked HUD reads its stock, room name and explored cells as the last
+ordinary frame left them. The carried blackout witness compares the timer's sprite looks.
+It excludes their positions and the rest of OAM.
+
+The departure setup marks all colour effect slots free before the station begins. No producer
+runs before that setup cut, and the witness stops before the station could read those slots.
+
+## Samus's turns in the intro rooms
+
+Game fetches the current pose's body before the intro-turns model decides whether to sample it.
+A locked turn can therefore refuse missing body content even when it would skip the sample.
+The discovery's release cut skips her turn in game. The intro-turns spec runs that turn under
+recorded control because it begins in Watch.
+
+Game runs her turn, health tick and shots while the fight is visible. It supplies the fight
+model with flipped frame parity and writes the ring hit's protection and push. The intro room
+carries item selection. When interface-hud gives no answer, a turn that runs item controls
+keeps the selection and passes an eligible answer to appearance.
+
+## Ceres arrival: the new game's HUD mode
+
+Game selects small tiles and puts the HUD above the room at new-game setup. The display mode
+still needs a model owner.
+
+## Ceres Ridley: hits from Samus's shots
+
+Game supplies zero hits to Ridley's fight while Samus's shots lack a producer for that contact.
+The `ridley/alternate-hover-hit` case reaches the hover that reads this value. The body slot
+witness omits cuts 675 and 867, where the original draws the hurt half of his flash.
 
 ## Ceres station: her body in the getaway
 

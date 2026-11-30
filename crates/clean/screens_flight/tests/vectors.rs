@@ -1,5 +1,3 @@
-//! Runs every vector of `scenarios/vectors/screens-flight.toml` through the model, reading the
-//! file's format as its header gives it; a key the format doesn't name fails the read.
 #![cfg(test)]
 
 use core::num::Wrapping;
@@ -43,7 +41,6 @@ struct Vector {
         reason = "read so the format is checked; the run is the same for both"
     )]
     source: Source,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     begins: Option<bool>,
@@ -60,7 +57,6 @@ struct RulesRow {
     rhythm: FadeFrames,
 }
 
-/// A place as the file writes it: `[[x, "xf"], [y, "yf"]]`.
 type PlaceRow = [(i16, String); 2];
 
 #[derive(Deserialize)]
@@ -79,7 +75,6 @@ struct StateRow {
     vortex_look: Option<VortexLook>,
 }
 
-/// A drifting sprite as the file writes it: `[x, "xf", y, "yf", drift, wraps]`.
 type DrifterRow = (i16, String, i16, String, i32, bool);
 
 #[derive(Deserialize)]
@@ -122,7 +117,6 @@ struct SceneRow {
     looks: Option<LooksRow>,
 }
 
-/// Each kind's look as the file writes it: its pieces' offsets `[dx, dy]` in order.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct LooksRow {
@@ -160,7 +154,6 @@ struct TurnRow {
     sprites: TurnSpritesRow,
 }
 
-/// A sprite placed at the turn as the file writes it: `[x, y, drift, wraps]`.
 type PlacementRow = (i16, i16, i32, bool);
 
 #[derive(Deserialize)]
@@ -201,8 +194,6 @@ struct OutputRow {
     random_draws: Option<u8>,
 }
 
-/// What the flight hands the new game as the file writes it: `{ level, screen }` once it is
-/// done, or `"none"` while it plays.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum HandsOnRow {
@@ -217,7 +208,6 @@ struct BrightnessRow {
     screen: Blanking,
 }
 
-/// The file's `"none"`: nothing handed on.
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum NothingRow {
@@ -225,7 +215,6 @@ enum NothingRow {
 }
 
 impl HandsOnRow {
-    /// The hand-on this row expects, as the model gives it.
     const fn expected(&self) -> Option<Brightness> {
         match self {
             Self::Brightness(row) => Some(Brightness {
@@ -247,7 +236,6 @@ struct DrawnRow {
     pieces: Option<Vec<PieceRow>>,
 }
 
-/// A piece as the file writes it: `[x, y]` where it shows, or `"hidden"`.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum PieceRow {
@@ -278,8 +266,6 @@ fn music_request(row: &MusicRow) -> MusicRequest {
     }
 }
 
-/// The music requests a vector expects, an absent field (or an absent output) expecting none,
-/// against those the model reported.
 fn music_difference(output: Option<&OutputRow>, got: &[MusicRequest]) -> Option<String> {
     let wanted: Vec<MusicRequest> = output
         .and_then(|output| output.music.as_ref())
@@ -446,7 +432,6 @@ fn look(row: Option<&Vec<PieceOffset>>) -> Look {
     Look(row.cloned().unwrap_or_default())
 }
 
-/// The looks a vector gives, each kind it gives none a look of no pieces.
 fn looks(row: Option<&LooksRow>) -> SpriteLooks {
     let given = |each: fn(&LooksRow) -> Option<&Vec<PieceOffset>>| look(row.and_then(each));
     SpriteLooks {
@@ -479,8 +464,6 @@ fn label_step(row: &StepRow) -> LabelStep {
     }
 }
 
-/// A stand-in for the scene's setup where a vector supplies none: no vector that reads it
-/// leaves it out.
 const STAND_IN_SETUP: SceneSetup = SceneSetup {
     angle: Angle(0),
     zoom: Zoom::NONE,
@@ -489,8 +472,6 @@ const STAND_IN_SETUP: SceneSetup = SceneSetup {
     speed: RushSpeed(0),
 };
 
-/// The scene a vector gives, its parts it leaves out stood in for: no turn's sprites, and no
-/// label's steps.
 fn scene(row: Option<&SceneRow>) -> Scene {
     let setup = row
         .and_then(|row| row.ready.as_ref())
@@ -527,7 +508,6 @@ fn vectors() -> Vec<Vector> {
         .vector
 }
 
-/// The differences between what a vector expects and what the model gave, each named.
 fn run(vector: &Vector) -> Vec<String> {
     let expected = state(&vector.after);
     if vector.begins == Some(true) {
@@ -576,7 +556,6 @@ fn run(vector: &Vector) -> Vec<String> {
     differences
 }
 
-/// What the vector expects of the plane's transformation and scroll, against the report.
 fn plane_differences(output: &OutputRow, report: &FrameReport) -> Vec<String> {
     let transform = report.transform;
     let got_transform = [transform.a, transform.b, transform.c, transform.d];
@@ -618,15 +597,12 @@ fn random_draws(count: u8) -> RandomDraws {
     }
 }
 
-/// What the vector expects the flight to hand the new game, against the model's hand-on.
 fn hand_on_difference(output: &OutputRow, actual: &State) -> Option<String> {
     let wanted = output.hands_on.as_ref()?.expected();
     let got = hands_on(actual);
     (wanted != got).then(|| format!("hands_on: expected {wanted:?}, got {got:?}"))
 }
 
-/// What the vector expects of the flight done, the letters typed, the budget's draws and the
-/// random draws, against the report.
 fn event_differences(output: &OutputRow, report: &FrameReport) -> Vec<String> {
     let mut differences = Vec::new();
     if output.done.is_some_and(|wanted| wanted != report.done) {
@@ -691,8 +667,6 @@ fn landing(row: &PieceRow) -> Landing {
     }
 }
 
-/// Whether a drawn sprite is as the row expects: its look and place, and its pieces where the
-/// row gives them.
 fn drawn_as(row: &DrawnRow, got: &DrawnSprite) -> bool {
     appearance(row) == got.appearance
         && Pair { x: row.x, y: row.y } == got.place
@@ -702,7 +676,6 @@ fn drawn_as(row: &DrawnRow, got: &DrawnSprite) -> bool {
             .is_none_or(|pieces| pieces.iter().map(landing).collect::<Vec<_>>() == got.pieces)
 }
 
-/// What the vector expects of the sprites drawn, against the report.
 fn drawn_difference(output: &OutputRow, got: &[DrawnSprite]) -> Option<String> {
     let wanted = output.drawn.as_ref()?;
     let same = wanted.len() == got.len()

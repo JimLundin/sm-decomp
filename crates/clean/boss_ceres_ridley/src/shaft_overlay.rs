@@ -1,5 +1,3 @@
-//! The escape overlay: placement, drawing, and the rumble that enables shaft rotation.
-
 use core::num::Wrapping;
 
 use types::ceres_shaft::{BurstPoint, BurstWait, RumbleTurns, ShaftOverlay, ShaftOverlayPhase};
@@ -12,22 +10,16 @@ use crate::station::{DoorColours, DoorPalette, Stage};
 const SMOKE_LIMIT: u16 = 16_384;
 const EXPLOSION_QUEUE_LIMIT: u8 = 6;
 
-/// Spec: `OverlayAppears`. Upload the shaft overlay's content to the sprite plane.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OverlaySpriteUpload;
 
-/// Spec: `OverlayAppears`. The initial overlay, sprite upload and door colours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OverlayPlacement {
-    /// State to retain for the actor's turns.
     pub overlay: ShaftOverlay,
-    /// Overlay tile upload for the renderer, using the room's content.
     pub upload: OverlaySpriteUpload,
-    /// Door colours for the passage fade.
     pub door_colours: DoorColours,
 }
 
-/// Spec: `OverlayAppears`. Place the overlay and issue its placement requests only during escape.
 #[must_use]
 pub const fn place_shaft_overlay(stage: Stage, anchor: Pair<Px>) -> Option<OverlayPlacement> {
     if !matches!(stage, Stage::Escape) {
@@ -46,45 +38,30 @@ pub const fn place_shaft_overlay(stage: Stage, anchor: Pair<Px>) -> Option<Overl
     })
 }
 
-/// Spec: `OverlayRumbles`. An effect request for the dust and explosion player.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RumbleParticle {
-    /// Smoke from a draw below the smoke limit.
     Smoke,
-    /// A small explosion from any other draw.
     SmallExplosion,
 }
 
-/// Spec: `OverlayRumbles`. A burst and its accompanying explosion sound.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RumbleBurst {
-    /// What the effect player should spawn.
     pub particle: RumbleParticle,
-    /// Effect centre in whole room pixels.
     pub centre: Pair<Px>,
-    /// Queue limit for the explosion sound, even when the particle is smoke.
     pub sound_limit: u8,
 }
 
-/// Spec: `OverlayRumbles`, `ShaftTilts`. The rumble has ended and the shaft may turn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StartShaftRotation;
 
-/// Spec: `OverlayRumbles`. Current figure and any requests issued by the actor's turn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OverlayTurn {
-    /// Draw the overlay's single figure at this anchor, or omit it when hidden.
     pub figure: Option<Pair<Px>>,
-    /// Lights updates, if granted a turn. The platform look only updates the low part of the
-    /// affine room tilemap.
     pub lights: Option<Lights>,
-    /// Particle and sound request, only on a burst turn.
     pub burst: Option<RumbleBurst>,
-    /// Rotation starts on the shaft's subsequent turn, which can be in this same cut.
     pub start_rotation: Option<StartShaftRotation>,
 }
 
-/// Spec: `OverlayRumbles`. The overlay figure is visible throughout the rumble.
 #[must_use]
 pub const fn overlay_figure(overlay: &ShaftOverlay) -> Option<Pair<Px>> {
     match overlay.phase {
@@ -93,8 +70,6 @@ pub const fn overlay_figure(overlay: &ShaftOverlay) -> Option<Pair<Px>> {
     }
 }
 
-/// Spec: `OverlayRumbles`. Call only on an overlay actor turn. The random source is invoked
-/// once, and only when a burst is due. Without a turn the caller retains the state and figure.
 pub fn turn_shaft_overlay(
     overlay: &mut ShaftOverlay,
     lights: LightsInputs,

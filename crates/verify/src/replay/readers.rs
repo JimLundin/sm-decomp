@@ -1,5 +1,3 @@
-//! Input, actual projection and expectation readers have disjoint access to their data.
-
 use super::compare::Observation;
 use super::index::Case;
 use super::result::Outcome;
@@ -355,7 +353,6 @@ impl ActualReader {
         }
     }
 
-    /// Observe the carried State before sampling this cut, with no new actions or publications.
     pub fn held(&self, production: &Production, cut: u64) -> Result<Vec<Observation>, Outcome> {
         match self {
             Self::Intro => super::played::intro::indexed::initial(production),
@@ -415,7 +412,6 @@ impl ActualReader {
         }
     }
 
-    /// Whether a restored run published the same retained outputs as the direct one.
     pub fn same_retained_outputs(&self, direct: &Self) -> bool {
         match (self, direct) {
             (Self::MovementTouchdown(restored), Self::MovementTouchdown(direct)) => {
@@ -471,7 +467,6 @@ impl ExpectedReader {
                         .cloned()
                         .collect(),
                     semantic_count: capture.semantic_count,
-                    // The replies compared, and the three request lines.
                     output_count: capture.replies.saturating_add(3),
                     replies: capture.replies,
                 })

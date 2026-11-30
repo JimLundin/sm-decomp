@@ -1,10 +1,3 @@
-//! The importer of the flight to Ceres's scene: the only code that knows where the original
-//! keeps the flight's placements, its sprites' drifts and the station's label.
-//!
-//! The placements are the operands of the original's own instructions, so each is read only
-//! where the instruction that carries it is the one expected; a ROM with other code there is
-//! refused rather than read.
-
 use std::num::NonZeroU16;
 
 use crate::reader::{Place, Reader, Refused, Why};
@@ -17,13 +10,9 @@ use data::assets::flight::{
 use data::spritemap::Spritemap;
 use enum_map::EnumMap;
 
-/// The code bank the flight runs in, and the bank of its label's list and tiles.
 const CODE: u8 = 0x8b;
 const LABEL: u8 = 0x8c;
 
-/// The opcodes a placement or a drift is read from: a load, an add after a cleared carry, a
-/// subtract after a set one, the mask that wraps a sprite across 512 px, and the store that ends
-/// a drift that doesn't wrap.
 const LOAD: u8 = 0xa9;
 const ADD: [u8; 2] = [0x18, 0x69];
 const SUBTRACT: [u8; 2] = [0x38, 0xe9];
@@ -31,20 +20,15 @@ const MASK: u8 = 0x29;
 const WRAP_MASK: u16 = 0x01ff;
 const STORE: u8 = 0x9d;
 
-/// The loads of the setup: the plane's x and y, its angle and zoom; the rushing stars' speed,
-/// x and y.
 const SETUP_PLANE: [u16; 2] = [0xbd92, 0xbd98];
 const SETUP_ANGLE: u16 = 0xbd9e;
 const SETUP_ZOOM: u16 = 0xbda4;
 const STARS_SPEED: u16 = 0xbe83;
 const STARS_PLACE: [u16; 2] = [0xbe89, 0xbe8f];
 
-/// The loads of the turn: the plane's x and y and its angle.
 const TURN_PLANE: [u16; 2] = [0xbe29, 0xbe2f];
 const TURN_ANGLE: u16 = 0xbe35;
 
-/// Where a sprite the turn places is: the loads of its x and y, and the routine that drifts
-/// it, whose add or subtract comes first and whose wrap, if any, comes `WRAP_AT` bytes in.
 struct Placed {
     kind: Drifter,
     place: [u16; 2],
@@ -73,25 +57,19 @@ const PLACED: [Placed; 4] = [
         drift: 0xbfc9,
     },
 ];
-/// The vortex's loads of its x and y, and its drift's routine.
 const VORTEX_PLACE: [u16; 2] = [0xbfb3, 0xbfb9];
 const VORTEX_DRIFT: u16 = 0xbfc9;
 const WRAP_AT: usize = 13;
 
-/// The label's object, whose list pointer is `LIST_AT` bytes in.
 const LABEL_OBJECT: u16 = 0xcf69;
 const LIST_AT: usize = 4;
-/// The list's instructions: skip the next step when the text is English, and end the label.
 const SKIP_IF_ENGLISH: u16 = 0xc096;
 const FINISH: u16 = 0xc0a2;
-/// A step's length, and the most steps a label may have before its list counts as unended.
 const STEP: usize = 6;
 const MAX_STEPS: usize = 64;
-/// What a step's drawing does: draw a block of tiles, or nothing.
 const DRAW_TILES: u16 = 0x88b7;
 const DRAW_NOTHING: u16 = 0x8849;
 
-/// The label's font: the tile each of its letters is drawn with.
 const FONT: [(u16, char); 9] = [
     (0x1ed, 'S'),
     (0x1ee, 'P'),
@@ -104,7 +82,6 @@ const FONT: [(u16, char); 9] = [
     (0x1b9, 'Y'),
 ];
 
-/// The letter a tilemap word of the label's layer shows, if it is one of the label's font.
 #[must_use]
 pub fn letter(word: u16) -> Option<char> {
     let tile = crate::art::cell(word).tile.0;
@@ -113,12 +90,6 @@ pub fn letter(word: u16) -> Option<char> {
         .map(|&(_, letter)| letter)
 }
 
-/// The flight's scene, with the label in English and the sprites' looks.
-///
-/// # Errors
-/// A placement, drift or label outside the image, other code where one is read, a zoom out of
-/// range, a label step that holds for no frames or draws other than one letter, and the
-/// sprites' drawings as [`sprite_pictures`] refuses them.
 pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
     let read = Reader::new(rom, "Ceres flight setup");
     let zoom = Zoom::new(load(read, SETUP_ZOOM)?).ok_or_else(|| read.refused(Why::Range))?;
@@ -154,7 +125,6 @@ pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
     })
 }
 
-/// A sprite the turn places, from the loads of its place and its drift's routine.
 fn placement(read: Reader<'_>, at: [u16; 2], routine: u16) -> Result<SpritePlacement, Refused> {
     Ok(SpritePlacement {
         place: place(read, at)?,
@@ -163,7 +133,6 @@ fn placement(read: Reader<'_>, at: [u16; 2], routine: u16) -> Result<SpritePlace
     })
 }
 
-/// Each sprite's look: its drawing's pieces, each by its offset, in the drawing's order.
 fn looks(read: Reader<'_>, pictures: &SpritePictures) -> Result<SpriteLooks, Refused> {
     let look = |map: &Spritemap| -> Result<Look, Refused> {
         map.entries
@@ -190,10 +159,6 @@ fn looks(read: Reader<'_>, pictures: &SpritePictures) -> Result<SpriteLooks, Ref
     })
 }
 
-/// Read the flight's sprite maps and the palette selections of their objects.
-///
-/// # Errors
-/// The image does not contain the expected maps or palette operands.
 pub fn sprite_pictures(rom: Lorom<'_>) -> Result<SpritePictures, Refused> {
     let read = Reader::new(rom, "Ceres flight drawings");
     let load_map = |read: Reader<'_>, list, offset| {
@@ -226,8 +191,6 @@ pub fn sprite_pictures(rom: Lorom<'_>) -> Result<SpritePictures, Refused> {
     })
 }
 
-/// The steps of the label's list, the English text's: each letter at its place or a pause,
-/// with its hold.
 fn label(read: Reader<'_>) -> Result<Vec<LabelStep>, Refused> {
     let mut at = Place::new(
         LABEL,
@@ -255,8 +218,6 @@ fn label(read: Reader<'_>) -> Result<Vec<LabelStep>, Refused> {
     Err(read.refused(Why::Layout))
 }
 
-/// What a step types: nothing, or the one letter its block of tiles draws, at the step's place:
-/// its column in the low byte, its row in the high.
 fn keystroke(read: Reader<'_>, place: u16, drawing: u16) -> Result<Keystroke, Refused> {
     let drawing = Place::new(LABEL, drawing);
     match read.word(drawing)? {
@@ -277,18 +238,15 @@ fn keystroke(read: Reader<'_>, place: u16, drawing: u16) -> Result<Keystroke, Re
     }
 }
 
-/// The operand of the load at `offset` in the flight's bank.
 fn load(read: Reader<'_>, offset: u16) -> Result<u16, Refused> {
     read.operand(Place::new(CODE, offset), LOAD)
 }
 
-/// An angle, the low byte of its load.
 fn angle(read: Reader<'_>, offset: u16) -> Result<Angle, Refused> {
     let [low, _] = load(read, offset)?.to_le_bytes();
     Ok(Angle(low))
 }
 
-/// A whole-pixel place, from the loads of its x and y.
 fn place(read: Reader<'_>, [x, y]: [u16; 2]) -> Result<WholePlace, Refused> {
     Ok(WholePlace {
         x: load(read, x)?.cast_signed(),
@@ -296,7 +254,6 @@ fn place(read: Reader<'_>, [x, y]: [u16; 2]) -> Result<WholePlace, Refused> {
     })
 }
 
-/// A drift, in 65,536ths: the fraction its routine adds or subtracts each frame.
 fn drift(read: Reader<'_>, offset: u16) -> Result<Drift, Refused> {
     let place = Place::new(CODE, offset);
     let code = read.bytes(place, 2)?;
@@ -310,8 +267,6 @@ fn drift(read: Reader<'_>, offset: u16) -> Result<Drift, Refused> {
     }
 }
 
-/// Whether the routine at `offset` masks the sprite's x to 512 px after its drift, or stores it
-/// as it is; other code there is refused.
 fn wrap(read: Reader<'_>, offset: u16) -> Result<SpriteWrap, Refused> {
     let after = read.advance(Place::new(CODE, offset), WRAP_AT)?;
     match read.byte(after)? {
@@ -320,17 +275,6 @@ fn wrap(read: Reader<'_>, offset: u16) -> Result<SpriteWrap, Refused> {
         _ => Err(read.refused(Why::Unknown)),
     }
 }
-
-// ROM sources for the data above, kept out of the public docs (the original's bank addresses):
-// bank $8B log. The setup `$8B:BCA0` loads the plane's x, y, angle and zoom (`$BD92`..`$BDA4`);
-// the stars' initialisation `$8B:BE7E` (parameter 0) their speed, x and y. The turn `$8B:BE09`
-// loads the plane's x, y and angle (`$BE29`..`$BE35`) and spawns the large asteroids (`$BF22`,
-// drift `$BF35`), the station (`$BF4C`, `$BF5F`), the small asteroids (`$BF76`, `$BF89`), the
-// vortex with parameter 1 (`$BFA0`, `$BFC6`) and the stars with parameter 1 (`$BE9C`, `$BFC6`).
-// Each drift routine adds or subtracts its fraction and then, to wrap, masks x with 1FFh. The
-// station's view spawns the label's cinematic BG object `$8B:CF69`, whose list (bank 8C) holds
-// steps of (timer, place, drawing), `$8B:C096` (skip the Japanese line) and `$8B:C0A2` (finish).
-// A drawing is `$8B:88B7` with its width, height and tilemap words, or `$8B:8849`, nothing.
 
 #[cfg(test)]
 mod tests;

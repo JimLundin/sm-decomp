@@ -62,7 +62,6 @@ fn a_running_countdown_takes_the_rhythm_of_the_count_of_finished_frames_state_ca
         })
         .unwrap(),
     };
-    // The rhythm's first cell takes one hundredth and its second two.
     for (finished, left) in [(0, 5999), (1, 5998)] {
         let mut played = state(Vec::new());
         played.hud.countdown = Countdown::Begun(begun);
@@ -75,7 +74,6 @@ fn a_running_countdown_takes_the_rhythm_of_the_count_of_finished_frames_state_ca
     }
 }
 
-/// The HUD's inputs for a frame of `played` whose moves leave her as `after`.
 fn inputs_after<'a>(
     played: &State,
     after: &samus_movement::Samus,
@@ -147,7 +145,6 @@ fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
     }
 }
 
-/// The played loop's HUD frame of `played` under `hud`, as its moves leave her where she is.
 fn hud_frame_of(played: &State, hud: &HudFrame) -> Result<(), super::super::Fault> {
     let samus = played.samus.movement;
     played
@@ -213,7 +210,6 @@ fn the_locked_hud_refuses_a_frame_with_a_selection() {
     );
 }
 
-/// The inputs the scene gives the status bar on a wait pass.
 fn locked_bar() -> types::ceres_blackout::StatusBarInputs {
     use types::ceres_blackout::{
         CountdownRuns, FinishedPasses, Mover, StatusBarFrames, StatusBarInputs,

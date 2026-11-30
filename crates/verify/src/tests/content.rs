@@ -1,5 +1,3 @@
-//! ROM content integrity checks, separate from recorded behaviour acceptance.
-
 use core::num::Wrapping;
 use data::plm::PlmKind;
 use data::room::RoomKey;
@@ -53,7 +51,6 @@ fn word(rom: Lorom<'_>, bank: u8, offset: u16) -> u16 {
     u16::from_le_bytes(bytes.try_into().expect("content word width"))
 }
 
-/// Decode the pickup's asset operand, without executing the item script.
 fn pickup(rom: Lorom<'_>, header: u16) -> Pickup {
     let list = word(rom, 0x84, header.wrapping_add(2));
     let bytes = rom

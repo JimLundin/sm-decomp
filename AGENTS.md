@@ -20,8 +20,9 @@ When transferring or resuming repository work, use [handoff](.agents/skills/hand
 
 Load each reference when its condition applies, before changing that responsibility:
 
-- **Rust:** [Rust style](docs/architecture/PRINCIPLES.md#rust-style) and Coding principles;
-  clean-model coding or review also uses [DESIGN](docs/cleanroom/DESIGN.md).
+- **Rust:** [Rust style](docs/architecture/PRINCIPLES.md#rust-style) and Coding principles apply.
+  [K10](docs/architecture/PRINCIPLES.md#coding-principles) defines the shared comment check.
+  Clean-model coding or review also uses [DESIGN](docs/cleanroom/DESIGN.md).
 - **Behaviour or interfaces:** MODEL's layers, behaviour catalogue and planning sections, the
   affected [behaviour specs](docs/behaviours/), and neighbouring contracts. Observers use MODEL's
   spec template.

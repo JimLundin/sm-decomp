@@ -1,19 +1,3 @@
-//! A run from the console's power-on: the front end's boot, then its screens from the title on
-//! (`screens`), compared at each cut through the options' hand-on to the intro and on through
-//! the intro, the flight and Ceres.
-//!
-//! The run admits the power-on State itself: of cut 0 it reads only where the next cut's
-//! interval begins, as its work RAM is the emulator's power-on fill. Each cut borrows the inputs
-//! [`BORROWED`] names. The movie's pad is read from the title on: the settle clears the game's
-//! own latch, so the boot's presses reach no screen.
-//!
-//! Compared at each cut: while the logo is still to come, only whether the screen is blank, as
-//! the level under the blank first comes from the platform's power-on value; after that the
-//! screen, blank or lit, and its level. The count of finished frames at finished cuts and while
-//! the sound loads, and once the game settles from the third cut after the upload's end: the
-//! settle clears the count's memory through the upload's cut and the two after it. The hold's
-//! frames left while the logo is held before and after the frame.
-
 use super::intro::{Part, Scenes};
 use super::platform::{Controller, polled};
 use super::screens::{self, Asked, Borrowed, Queues};
@@ -34,29 +18,21 @@ use types::file_select::Slot;
 use types::light::ScreenLight;
 use types::save_files::{BatteryImage, RunSnapshot};
 
-/// The logo's timer: the hold's frames left.
 const HOLD_LEFT: source::WramWord = source::WramWord {
     name: "LOGO_TIMER",
     offset: 0x0DE2,
 };
 
-/// The display register's forced blank bit and its brightness.
 const BLANK: u8 = 0x80;
 const LEVEL: u8 = 0x0F;
 
-/// The upload's cut and the two after it, where the settle's clear is under way.
 const CLEARING: u64 = 3;
 
-/// The APU ports the upload's end is written to: the driver's entry on ports 2 and 3, then 0 on
-/// port 1, where a block of data has a size above 0.
 const ENTRY_PORTS: [u8; 2] = [2, 3];
 const SIZE_PORT: u8 = 1;
 
-/// The rules the run plays: the game as it ships.
 const RULES: Rules = Rules::REFERENCE;
 
-/// Inputs a power-on run reads from the record at each cut, because their owner is outside the
-/// rungs (decisions 35 and 37). A power-on run holds nothing from a seed.
 pub(super) const BORROWED: &[&str] = &[
     "lag: whether each cut's frame of work finished, a vblank without NMI as not finished",
     "the boot's driver upload ended in the frame (CPU and audio timing until T1), from the interval's APU port writes: looked for at every cut, and an end outside the sound's load is bad data",
@@ -73,9 +49,6 @@ pub(super) const BORROWED: &[&str] = &[
     "Landing Site: accepted and selected bytes during direct DMA",
 ];
 
-/// Play the power-on row `row` from power-on through `end`, the intro's scenes imported from
-/// the player's ROM at `rom`. A run from a later cut has no State to admit: nothing reads the
-/// power-on's State from a record.
 pub(super) fn play(
     rows: &mut Rows<'_>,
     rom: &Path,
@@ -149,9 +122,6 @@ pub(super) fn play(
     Ok(report(held, Stop::End))
 }
 
-/// The front end's State and content, the intro's reader, the cut the upload ended at, and from
-/// the title on the controller, the queues at the last finished cut and the sounds played since
-/// it.
 #[derive(Clone)]
 struct Run {
     state: front_end::State,
@@ -169,7 +139,6 @@ struct Run {
     video: Option<Box<Video>>,
 }
 
-/// The original cartridge after file selection, retained by the active flight and room.
 #[derive(Clone)]
 pub(super) struct LiveCartridge {
     pub(super) cartridge: Cartridge,
@@ -193,7 +162,6 @@ impl LiveCartridge {
         })
     }
 
-    /// The save files at `cut`, in the frame of work `frame` the screen running reports.
     pub(super) fn observe(
         &mut self,
         record: &FrameRecord,
@@ -319,11 +287,6 @@ impl Run {
         })
     }
 
-    /// Play the interval from `previous` to `record`, at `cut`, whose frame of work began after
-    /// `began`, and compare the part that runs with the record.
-    ///
-    /// An upload's end outside the sound's load is bad data, and the game settles only on one,
-    /// so a run that reaches the title found exactly one.
     fn step(
         &mut self,
         began: &FrameRecord,
@@ -332,8 +295,6 @@ impl Run {
         cut: u64,
     ) -> Result<(), Outcome> {
         let before = self.state.clone();
-        // From the title on the uploads are the audio side's: the title's music data ends the
-        // same way, at 354 in the any% movie.
         let ended = matches!(before, front_end::State::PowerOn(_)) && upload_ended(&record.apu_log);
         let loading = matches!(before, front_end::State::PowerOn(power_on) if power_on.model.stage == PowerOnStage::SoundLoading);
         if ended && !loading {
@@ -358,8 +319,6 @@ impl Run {
             work: match work {
                 0 => types::FrameEnd::NoneFinished,
                 1 => types::FrameEnd::OneFinished(pressed),
-                // The second frame read no latch of its own: the record holds none for the NMI
-                // inside the interval.
                 _ => types::FrameEnd::TwoFinished([pressed; 2]),
             },
             upload: if ended {
@@ -431,7 +390,6 @@ impl Run {
         }
     }
 
-    /// The started run's working profile, as the platform's live memory holds it.
     fn compare_working_profile(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
         let Some(run) = self.cartridge.started() else {
             return Ok(());
@@ -481,8 +439,6 @@ impl Run {
                 .map_err(unencodable(Some(cut)))?;
         let (suit, grapple) = crate::replay::appearance::suit_and_grapple(&record.wram)?;
         let carry = super::start::Carried {
-            // Residual: no production owner holds the blocks' screens before the first room, so
-            // the record supplies them, their producer and timing unproved (world-blocks' gaps).
             screens: super::start::screens_before(&record.wram)?,
             play_time: self
                 .cartridge
@@ -533,7 +489,6 @@ impl Run {
         continuation.through(rows, rom, previous, cuts, Some(live))
     }
 
-    /// The boot's fields at `cut`.
     fn compare_power_on(
         &self,
         before: PowerOnState,
@@ -548,8 +503,6 @@ impl Run {
         differs(&expected, &actual, cut)
     }
 
-    /// The screens' fields at `cut`, the movie's pad read for the next frame, and the sounds
-    /// compared at finished cuts.
     fn compare_screens(
         &mut self,
         after: &front_end::Screens,
@@ -559,7 +512,6 @@ impl Run {
         cut: u64,
     ) -> Result<(), Outcome> {
         self.controller = self.controller.read(record.pad.0, polled(record));
-        // The movie's pad is the input; the game's own latch only checks its alignment.
         if polled(record)
             && (
                 word(&record.wram, source::JOYPAD1_LASTKEYS)?,
@@ -679,8 +631,6 @@ impl Run {
         Ok(pairs)
     }
 
-    /// The battle's random number and weapons with their supplies and draws, and before the
-    /// fight her shots as she is made.
     fn compare_weapons(
         &self,
         intro: &front_end::PlayingIntro,
@@ -725,8 +675,6 @@ impl Run {
     }
 }
 
-/// The interrupted call and its saved return sites identify how far work ran without
-/// reading any scene, actor, weapon or encounter quantities.
 pub(super) fn intro_timing(record: &FrameRecord) -> Result<front_end::IntroTiming, Outcome> {
     use front_end::IntroTiming;
     use oracle_record::{Cut, Nmi, NmiKind};
@@ -774,7 +722,6 @@ pub(super) fn intro_timing(record: &FrameRecord) -> Result<front_end::IntroTimin
     Ok(timing)
 }
 
-/// The first difference between the record's fields and the played ones.
 fn differs(expected: &[Observation], actual: &[Observation], cut: u64) -> Result<(), Outcome> {
     compare(expected, actual).map_err(|fault| match fault {
         CompareFault::Difference(field) => Outcome::Difference { cut, field },
@@ -784,8 +731,6 @@ fn differs(expected: &[Observation], actual: &[Observation], cut: u64) -> Result
     })
 }
 
-/// Borrowed from audio: the CPU sent the upload's end in the interval, a write of 0 to the size
-/// port right after the driver's entry was written to the entry ports.
 fn upload_ended(log: &[ApuAccess]) -> bool {
     let writes: Vec<&ApuAccess> = log
         .iter()
@@ -798,10 +743,8 @@ fn upload_ended(log: &[ApuAccess]) -> bool {
     })
 }
 
-/// Which of the boot's fields a cut compares.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Compared {
-    /// The screen: only whether it is blank, or blank or lit with its level.
     screen: Screen,
     finished_frames: bool,
     hold: bool,
@@ -823,9 +766,6 @@ impl Compared {
     ) -> Self {
         let quiet =
             before.stage == PowerOnStage::BeforeLogo && after.stage == PowerOnStage::BeforeLogo;
-        // Before the load the count is compared at finished cuts only, because until the clear in
-        // cut 4's interval it is still the emulator's power-on fill, and no frame finishes before
-        // the logo. Every cut of the fades in the record is finished, so no other cut is lost.
         let finished_frames = match after.stage {
             PowerOnStage::Settling => {
                 ended.is_some_and(|ended| cut.saturating_sub(ended) >= CLEARING)
@@ -862,8 +802,6 @@ impl Compared {
                 i64::from(fields.finished_frames),
             ));
         }
-        // A State outside the hold has no frames left to compare: its actual is missing, a schema
-        // fault rather than a made-up value.
         if let (true, Some(hold)) = (self.hold, fields.hold) {
             observed.push(Observation::quantity("power-on.hold", i64::from(hold)));
         }
@@ -871,18 +809,15 @@ impl Compared {
     }
 }
 
-/// The screen as the display register holds it, from the registers game's encoder writes.
 pub(super) fn display(light: ScreenLight) -> u8 {
     let mut registers = Registers::default();
     game::exact::light::write(&mut registers, light);
     (if registers.forced_blank { BLANK } else { 0 }) | registers.brightness.0
 }
 
-/// The boot's fields, the screen as the display register holds it.
 struct Fields {
     screen: u8,
     finished_frames: u16,
-    /// The hold's frames left; none outside the hold.
     hold: Option<u16>,
 }
 

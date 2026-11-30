@@ -1,5 +1,3 @@
-//! Steam vents at a recorded cut, in enemy slot order.
-
 use boss_ceres_ridley::{FirstPuffWait, Puff, PuffFigure, Vent, VentFacing, VentPhase};
 use core::num::{NonZeroU8, Wrapping};
 use types::{Hit, Pair};
@@ -9,7 +7,6 @@ use crate::source::{self, SlotField};
 
 const SPECIES: u16 = 0xe1ff;
 
-/// Active vents in population order.
 pub(super) fn slots(wram: &[u8]) -> Result<Vec<u16>, Outcome> {
     let mut slots = Vec::new();
     for slot in 0..32 {
@@ -25,12 +22,10 @@ pub(super) fn slots(wram: &[u8]) -> Result<Vec<u16>, Outcome> {
     Ok(slots)
 }
 
-/// Restore each vent from its facing, instruction, displayed figure and counters.
 pub(super) fn decode(wram: &[u8]) -> Result<Vec<Vent>, Outcome> {
     decode_vents(wram, false)
 }
 
-/// Restore the mounted variants with their ordinary leftward or rightward phase.
 pub(super) fn decode_shaft(wram: &[u8]) -> Result<Vec<Vent>, Outcome> {
     decode_vents(wram, true)
 }
@@ -100,7 +95,6 @@ fn decode_vents(wram: &[u8], mounted: bool) -> Result<Vec<Vent>, Outcome> {
     Ok(vents)
 }
 
-/// Compare complete vent State and the derived drawing figure at every finished cut.
 pub(super) fn station(station: &game::production::played::station::State) -> Observation {
     state(
         station.vents.iter().chain(
@@ -139,14 +133,10 @@ pub(super) fn state<'a>(vents: impl Iterator<Item = &'a Vent>) -> Observation {
     }
 }
 
-/// A steam hit during ordinary play starts protection and spends one of the push's frames
-/// before the cut. This reads the observed grant and push without using the vent model.
 pub(super) fn expected_hit(previous: &[u8], current: &[u8]) -> Result<Observation, Outcome> {
     super::contact::expected("steam.hit", previous, current)
 }
 
-/// The emitted side and push. The health observations separately compare the energy and
-/// protection the impact actually leaves.
 pub(super) fn actual_hit(hit: Option<Hit>) -> Observation {
     super::contact::actual("steam.hit", hit)
 }

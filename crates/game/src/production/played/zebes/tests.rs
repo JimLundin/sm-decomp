@@ -13,7 +13,6 @@ use types::zebes::{
     TileGraphicsRef, TileMapRef, ZebesScene, ZebesStage,
 };
 
-/// Content with nothing to draw or fade: the hand-off cut reads none of it.
 fn bare_content() -> Zebes {
     let picture = PlacedPicture {
         picture: SpritePictureRef(0),

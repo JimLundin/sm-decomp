@@ -1,15 +1,3 @@
-//! The front end's screens from the title on (the title, file select, the options menu and the
-//! intro): their borrowed inputs and the fields compared at each cut. The intro's own fields are
-//! the intro run's (`super::intro`).
-//!
-//! Compared at every cut: the screen, blank or lit, and its level; which part of the game runs
-//! (the game state); and the frame owner's count of finished frames. At finished cuts: the
-//! random number, which a lag cut masks because where the draw falls in a frame is platform
-//! timing (T1); the sounds asked for since the last finished cut against the entries added to
-//! the music queue and the sound queues of libraries 1 and 3; the title's countdown while the
-//! title screen shows or is left; file select's cursor once its menu is set up; the options'
-//! cursor wherever the State holds one, the dissolve's block size and the three settings.
-
 use super::platform::{Controller, music_ready};
 use super::word;
 use crate::replay::compare::Observation;
@@ -55,22 +43,17 @@ const WEAPON_RESET: source::WramWord = source::WramWord {
     name: "ICON_CANCEL",
     offset: 0x09EA,
 };
-/// The mosaic register's copy: the block size in the high nibble, on when the low bits are 3.
 const MOSAIC: usize = 0x0057;
 const MOSAIC_ON: u8 = 0x03;
 
-/// The game states of the title, file select and the options menu.
 const TITLE: u16 = 0x01;
 const OPTIONS: u16 = 0x02;
 const FILE_SELECT: u16 = 0x04;
 const INTRO: u16 = 0x1E;
 
-/// The display register's forced blank bit and its brightness.
 const BLANK: u8 = 0x80;
 const LEVEL: u8 = 0x0F;
 
-/// The music queue's entries, and the sound queues of libraries 1 and 3: each a ring of 16
-/// bytes with its end index.
 const MUSIC_QUEUE: usize = 0x0619;
 const MUSIC_ENTRIES: usize = 8;
 const LIBRARY_ONE: Library = Library {
@@ -89,25 +72,20 @@ const LIBRARY_THREE: Library = Library {
     entries: 0x0676,
 };
 const RING: usize = 16;
-/// The music queue's tag in a sound's code.
 const MUSIC: u8 = 0;
 
-/// A sound library's queue.
 struct Library {
     tag: u8,
     end: usize,
     entries: usize,
 }
 
-/// The buttons a pad's bits hold.
 pub(super) fn pressed(controller: Controller) -> Set<ControllerButton> {
     game::exact::pad::bits()
         .map(|(button, bit)| (button, controller.pressed & bit != 0))
         .collect()
 }
 
-/// The frames of work finished in the interval ending at `current`: one at a requested NMI,
-/// none at a lag cut, and two when the trace records an extra requested NMI in the interval.
 pub(super) fn finished_frames(
     previous: &FrameRecord,
     current: &FrameRecord,
@@ -125,7 +103,6 @@ pub(super) fn finished_frames(
     }
 }
 
-/// The aural and random replies supplied by the platform seam.
 pub(super) struct Borrowed {
     settled_random: RandomSequence,
     track: TrackReply,
@@ -143,7 +120,6 @@ impl Borrowed {
         Ok(Self {
             timing: super::power_on::intro_timing(current)?,
             waiting: crate::replay::appearance::sounds_waiting(&began.wram)?,
-            // Before the game sets her suit and grapple up, the record holds no observation.
             hurt: crate::replay::appearance::hurt(&began.wram).ok(),
             settled_random: super::frame::random(&previous.wram)?,
             track: if music_ready(&began.wram)? {
@@ -174,7 +150,6 @@ impl Platform for Borrowed {
     }
 }
 
-/// The queues as one cut holds them, to find the entries added by the next.
 #[derive(Clone)]
 pub(super) struct Queues {
     music: [u16; MUSIC_ENTRIES],
@@ -201,7 +176,6 @@ impl Queues {
         })
     }
 
-    /// New sound effects independent of music, which the flight compares in queue order.
     pub(super) fn effects_added(&self, record: &FrameRecord) -> Result<Vec<[u8; 3]>, Outcome> {
         Ok(self
             .added(record, false)?
@@ -210,7 +184,6 @@ impl Queues {
             .collect())
     }
 
-    /// The sounds `record` holds that these queues didn't, each as its code, in order.
     pub(super) fn added(
         &self,
         record: &FrameRecord,
@@ -249,14 +222,11 @@ impl Queues {
     }
 }
 
-/// A sound's code: its queue and its number.
 const fn code(queue: u8, number: u16) -> [u8; 3] {
     let [low, high] = number.to_le_bytes();
     [queue, low, high]
 }
 
-/// The code the game queues a sound as; none for the music's stop, which the queue holds as an
-/// empty entry, so the queues can't show it.
 pub(super) const fn sound_code(sound: Sound) -> Option<[u8; 3]> {
     use screens_file_select::MenuSound as FileSelectSound;
     use screens_options::MenuSound as OptionsSound;
@@ -302,7 +272,6 @@ pub(super) const fn sound_code(sound: Sound) -> Option<[u8; 3]> {
     })
 }
 
-/// The expected and actual observations, in the order a difference is reported.
 #[derive(Default)]
 pub(super) struct Pairs {
     pub(super) expected: Vec<Observation>,
@@ -327,14 +296,11 @@ impl Pairs {
     }
 }
 
-/// The sounds asked for since the last finished cut, expected and played, each sorted: the
-/// queues don't keep the order of two libraries' sounds.
 pub(super) struct Asked {
     pub(super) expected: Vec<[u8; 3]>,
     pub(super) played: Vec<[u8; 3]>,
 }
 
-/// The screens' fields at `cut`, compared where the played State holds them.
 pub(super) fn compared(
     record: &FrameRecord,
     screens: &Screens,
@@ -433,7 +399,6 @@ fn settings(pairs: &mut Pairs, wram: &[u8], settings: Settings) -> Result<(), Ou
     Ok(())
 }
 
-/// The screen as the display register holds it.
 fn screen(screen: &Screen) -> u8 {
     let light = match screen {
         Screen::Title(title) => title.screen,
@@ -451,7 +416,6 @@ fn screen(screen: &Screen) -> u8 {
     super::power_on::display(light)
 }
 
-/// The game state the part that runs is, where it is one the run plays through.
 const fn game_state(screen: &Screen) -> Option<u16> {
     match screen {
         Screen::Title(title) => match title.stage {
@@ -477,7 +441,6 @@ const fn game_state(screen: &Screen) -> Option<u16> {
             FileSelectStage::Menu(_) | FileSelectStage::Loading(_) => Some(FILE_SELECT),
         },
         Screen::Intro(_) => Some(INTRO),
-        // The intro's hand-on is the options' until the frame end it hands on at.
         Screen::Options(options) => match options.menu.stage {
             OptionsStage::HandedOn(
                 WayOut::EscapeBegins
@@ -499,7 +462,6 @@ const fn game_state(screen: &Screen) -> Option<u16> {
     }
 }
 
-/// File select's cursor as the game numbers its items, top to bottom.
 const fn file_select_cursor(cursor: MenuItem) -> i64 {
     match cursor {
         MenuItem::File(Slot::First) => 0,
@@ -511,7 +473,6 @@ const fn file_select_cursor(cursor: MenuItem) -> i64 {
     }
 }
 
-/// The options' cursor as the game numbers its items, where the State holds one.
 const fn options_cursor(stage: OptionsStage) -> Option<i64> {
     match stage {
         OptionsStage::Brightening(item)
@@ -540,7 +501,6 @@ const fn options_cursor(stage: OptionsStage) -> Option<i64> {
     }
 }
 
-/// The dissolve's block size, -1 with no dissolve.
 fn blocks(stage: OptionsStage) -> i64 {
     match stage {
         OptionsStage::DissolvingOut(dissolving) | OptionsStage::DissolvingIn(dissolving) => {

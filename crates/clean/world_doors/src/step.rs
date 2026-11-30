@@ -1,6 +1,3 @@
-//! The step: one frame of the doors, from the state a caller holds and what the frame brings to
-//! what the frame answers.
-
 use types::{Heading, Position, Set, px, set_of};
 
 use crate::colours::{ColourGroup, FadeTime, Palette, fade, head_for_dark, light_visor};
@@ -14,13 +11,6 @@ use crate::rules::{Axis, Rules};
 use crate::view;
 
 impl Doors {
-    /// One frame of the doors: the state at the frame's start, the scene as the frame before
-    /// left it and what this frame brings, to the state at its end, the scene as it leaves it and
-    /// what it reports.
-    ///
-    /// In play, reaching a door to a doorway lets the frame play out as usual and starts the
-    /// passage on the next, holding the door she goes through (`TheTouch`). While passing,
-    /// nothing she touches is read.
     #[must_use]
     pub fn step(self, scene: Scene, inputs: &Inputs, rules: &Rules) -> Exports {
         match self {
@@ -38,15 +28,10 @@ impl Doors {
 }
 
 impl Passage {
-    /// `PassageTime`: place her or step the slide first, then run the phase's turn only when
-    /// ready. The slide wait becomes ready at the slide's end.
-    /// `FinishedFrames`: count on publication, independently of readiness. Forced restarts
-    /// depend on the phase at the frame's start, before placing or advancing the turn.
     fn step(mut self, mut scene: Scene, inputs: &Inputs, rules: &Rules) -> Exports {
         let mut report = Report::of_passage();
         report.finishing = self.finishing(inputs.publishes);
 
-        // Every frame, whatever the work: the placing, then the slide.
         if let Phase::Arriving { placed, fetching } = self.phase {
             if !placed {
                 scene.her = view::place(scene.her, scene.camera);
@@ -78,8 +63,6 @@ impl Passage {
         }
     }
 
-    /// A ready turn reports what runs and applies the phase's entry, preparing any colours and
-    /// returning the next phase, or none when play goes on (`PassageTime`).
     fn take_turn(
         &mut self,
         scene: &mut Scene,
@@ -117,10 +100,6 @@ impl Passage {
         }
     }
 
-    /// `Squaring`: with no arrival held, the doorway's is taken and held and the line effects'
-    /// objects are let go (with no doorway given, it waits); then each frame of work creeps the
-    /// view a pixel toward a screen's edge, and the one that finds it on an edge ends the
-    /// squaring.
     fn square(
         &mut self,
         camera: &mut Position,
@@ -141,8 +120,6 @@ impl Passage {
         Phase::Squaring
     }
 
-    /// `Building`: the first frame of work after the squaring prepares a slide up, the second
-    /// builds the next room, and the third sets the view off (`SettingOff`).
     fn before_the_slide(
         &mut self,
         n: WorkFrames<LAST_BEFORE_THE_SLIDE>,
@@ -178,12 +155,6 @@ impl Passage {
         }
     }
 
-    /// `Sliding`, `Carrying`: one slide frame, which counts on the slide's frames.
-    ///
-    /// Each frame but a slide down or up's frame 0 moves the view the slide's step the way she
-    /// leaves, layer 2 with it, and carries her that way at the doorway's speed or the passage's
-    /// own; the camera sees her where she is carried. The frame that brings the count to the
-    /// slide's length puts the view on the arrival, wherever the steps left it: the slide ends.
     fn slide(&mut self, scene: &mut Scene, report: &mut Report, rules: &Rules) {
         let Some(arrival) = self.arrival else {
             return;
@@ -204,15 +175,11 @@ impl Passage {
         }
     }
 
-    /// `Sliding`: whether the slide has ended, its frames at its length; with no arrival there
-    /// is no slide to wait for.
     fn slide_ended(&self, rules: &Rules) -> bool {
         self.arrival
             .is_none_or(|arrival| self.slide_frames >= rules.slide_length[Axis::of(arrival.way)])
     }
 
-    /// `Landing`: the first frame of work after the slide settles her across (`WhereSheLands`);
-    /// the second runs the animated tiles once, and the dark room waits for its track.
     fn land(&self, n: WorkFrames<LAST_LANDING>, her: &mut Position, report: &mut Report) -> Phase {
         let Some(next) = n.next() else {
             report.call = Some(RoomCall::AnimateTiles);
@@ -225,8 +192,6 @@ impl Passage {
     }
 }
 
-/// `Sliding`: whether a slide's frame 0 moves the view: left or right it does; down or up it is a
-/// still frame.
 const fn first_frame_moves(axis: Axis) -> bool {
     match axis {
         Axis::Across => true,
@@ -234,9 +199,6 @@ const fn first_frame_moves(axis: Axis) -> bool {
     }
 }
 
-/// `Quieting`, `TheFades`: the first frame of work. The silence is asked for and sounds are held
-/// off until play goes on, her sound at the door is asked for, the mini-map is turned on, and the
-/// colours head for the dark ones.
 fn leave(palette: &mut Palette, report: &mut Report, door: Door, inputs: &Inputs) -> Phase {
     head_for_dark(
         palette,
@@ -249,9 +211,6 @@ fn leave(palette: &mut Palette, report: &mut Report, door: Door, inputs: &Inputs
     Phase::Quieting { asked: true }
 }
 
-/// `TheFades`: the HUD's groups that keep their colours as the room goes dark: the always-lit
-/// ones; the icons too unless the door keeps the items dark; and the escape timer's while it
-/// runs, unless the door keeps the items dark.
 fn kept_lit(door: Door, timer_running: bool) -> Set<ColourGroup> {
     let mut kept = set_of([ColourGroup::Lit]);
     kept[ColourGroup::Icon] = !door.items_dark;
@@ -259,8 +218,6 @@ fn kept_lit(door: Door, timer_running: bool) -> Set<ColourGroup> {
     kept
 }
 
-/// `Arriving`: the tileset is fetched, then the room's contents; the frame of work that waits
-/// for the slide ends with it, and lights her visor at once as she lands.
 fn fetch(
     placed: bool,
     fetching: Fetching,
@@ -290,9 +247,6 @@ fn fetch(
     }
 }
 
-/// `Landing`: the next room's track starts on the first frame of work that finds the music
-/// ready; on the next she steps clear (`WhereSheLands`), her liquid is read and the fade in
-/// begins.
 fn music(started: bool, her: &mut Position, inputs: &Inputs, report: &mut Report) -> Phase {
     if started {
         *her = view::stepped_clear(*her);
@@ -306,8 +260,6 @@ fn music(started: bool, her: &mut Position, inputs: &Inputs, report: &mut Report
     }
 }
 
-/// `TheFades`: a step of the fade in; after its last, play goes on, sounds are let through again
-/// and her spin's sound is asked for again.
 fn brighten(t: FadeTime, palette: &mut Palette, report: &mut Report, steps: u8) -> Option<Phase> {
     fade(palette, t, steps);
     let next = t.next(steps);
@@ -319,9 +271,6 @@ fn brighten(t: FadeTime, palette: &mut Palette, report: &mut Report, steps: u8) 
 }
 
 impl Passage {
-    /// `FinishedFrames`: after placing through stepping clear, count and restart every frame,
-    /// showing below the HUD what the door's items dark allow. Outside those phases, count only
-    /// on publication, even if no turn ran this frame.
     const fn finishing(&self, publishes: bool) -> Finishing {
         if matches!(
             self.phase,
@@ -337,8 +286,6 @@ impl Passage {
 }
 
 impl Phase {
-    /// `PassageTime`: `Arriving` with fetching `Done` waits for the slide's end rather than
-    /// taking its readiness from the platform.
     const fn waits_for_slide(self) -> bool {
         matches!(
             self,
@@ -349,10 +296,6 @@ impl Phase {
         )
     }
 
-    /// `WhatRuns`: what runs or is drawn on this phase's frame of work. While the room is lit,
-    /// as it goes dark, the enemies run and all is drawn, still; as the new room's colours come
-    /// up the animated tiles, the enemies and their projectiles run; the tiles run once as she
-    /// lands and the blocks once as she arrives; nothing else of play runs.
     fn what_runs(self, door: Door, timer_running: bool, steps: u8) -> Set<Activity> {
         let mut runs = match self {
             Self::Quieting { .. } => set_of([Activity::Drawn, Activity::Enemies]),
@@ -379,9 +322,6 @@ impl Phase {
         runs
     }
 
-    /// `WhatRuns`: whether this phase's frame of work draws the escape's timer while it runs:
-    /// every one but the contents', and the first only while the door doesn't keep the items
-    /// dark.
     const fn draws_timer(self, items_dark: bool) -> bool {
         match self {
             Self::Quieting { asked: false } => !items_dark,
@@ -405,8 +345,6 @@ impl Phase {
 }
 
 impl SlideScreen {
-    /// `FinishedFrames`: what is shown below the HUD on a frame that restarts the count: the
-    /// front layer and the sprites, or only the sprites when the door keeps the items dark.
     const fn below_the_hud(items_dark: bool) -> Self {
         if items_dark {
             Self::Sprites

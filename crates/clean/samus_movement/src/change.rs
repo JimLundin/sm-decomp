@@ -1,8 +1,3 @@
-//! `PoseFollows`: the pose change, once her moves are made. The pose is chosen; the aim
-//! change's step comes; pose fit takes the change, refuses it or makes it a crouch; she takes
-//! the pose, and a change of shape lowers her; then what her moves met and the change's effects
-//! act on her speeds and dash.
-
 use crate::chart::{Choice, Moment};
 use crate::collide::{Probe, Stop};
 use crate::fit::{Fitted, crouched};
@@ -22,40 +17,23 @@ use types::{
     Parts, Side, VerticalSpeed, World, ZERO, px,
 };
 
-/// What the pose change reports: whether her animation's end handed over the pose chosen, where
-/// a placement put her, the firing aim it publishes, the floor response accepted this frame, and
-/// what her moves' contact did, once pose fit took it.
 pub struct PoseChange {
-    /// The pose taken, if a change is published to appearance.
     pub pose: Option<types::Pose>,
-    /// `AnimationEnds`: her animation's end handed over the pose chosen.
     pub handed_over: bool,
-    /// `PoseFitAfterMoves`, `ShrinkingLowersHer`: the y a placement put her at, if any.
     pub placed: Option<Fixed>,
-    /// `TransitionFiringAim`: the cannon heading the change publishes, if any.
     pub pending_aim: Option<FiringDirection>,
-    /// `AcceptedFloorResponse`: the floor response accepted this frame, if any.
     pub floor_response: Option<FloorResponse>,
-    /// `Landing`, `WallJump`: the contact her moves made that she took, if any.
     pub contact: Option<Contact>,
-    /// `WallJump`: what the frame's choice recorded in her choices, or `None` where it chose
-    /// nothing.
     pub recorded: Option<types::Pose>,
 }
 
-/// `PoseFollows`: the pose her frame's first step chooses, from the pad, her animation's end and
-/// what her moves met, not yet taken, and the contact her moves made that comes with it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Selection {
-    /// The choice.
     pub choice: Choice,
-    /// `Landing`, `WallJump`: what her moves' contact will do to her motion once she takes it.
     pub contact: Option<Contact>,
 }
 
 impl Selection {
-    /// A pose that nothing her moves met comes with (`Choice::instead`): `PushStarts`'
-    /// `Recoiling`, or the pose `PushEnds` keeps.
     pub(crate) const fn only(pose: types::Pose) -> Self {
         Self {
             choice: Choice::instead(pose),
@@ -65,8 +43,6 @@ impl Selection {
 }
 
 impl Samus {
-    /// `PoseFollows`: the pose chosen once her moves (`moves`) are made, from `start`, her at
-    /// the frame's start, and the contact her moves made that comes with it.
     pub(crate) fn choose_pose(
         &self,
         start: &Self,
@@ -84,14 +60,6 @@ impl Samus {
         }
     }
 
-    /// `PoseFollows`: the pose change, from `start`, her at the frame's start, after her moves
-    /// (`moves`), taking the pose `selection` chose. A running pose other than hers brings the aim
-    /// change's step (`AimingAndShooting`); pose fit takes the pose, refuses it or takes the
-    /// crouch instead (`PoseFitAfterMoves`), and none of the chosen pose's effects come with the
-    /// last two. She takes the pose she ends in, and a frame whose pose chosen chooses anew
-    /// records it in her choices (`WallJump`). A change of shape lowers her
-    /// (`ShrinkingLowersHer`) and a placement puts her; then her moves' contact acts (`Landing`,
-    /// `WallJump`), and then the change's effects (`PadChart`, `AnimationEnds`).
     pub(crate) fn take_pose<W: World>(
         &mut self,
         start: &Self,
@@ -99,6 +67,7 @@ impl Samus {
         selection: Selection,
         t: &mut Tick<W>,
     ) -> Asked<PoseChange, W> {
+        // Spec: WallJump.
         let Selection {
             choice: chosen,
             contact,
@@ -111,10 +80,6 @@ impl Samus {
         let (accepted, fitted) = self.fit_choice(stepped, t)?;
         let contact = contact.filter(|_| fitted.takes_the_change());
         self.pose = accepted.pose;
-        // `WallJump`: her choices move on here alone. Whether the frame chooses is the pose
-        // chosen's to say; what the choice records is the pose she ends in, once the aim
-        // change's step and pose fit have taken or refused it (a landing refused in a spin
-        // records the spin).
         let recorded = self
             .choices
             .record(chosen.chooses_anew(start.pose).then_some(self.pose));
@@ -137,10 +102,6 @@ impl Samus {
         })
     }
 
-    /// `PoseFollows`: the pose chosen from her pose at the frame's start: on the elevator's ride
-    /// the pose she has (`RidingTheElevator`); else an animation's end, what her moves met or
-    /// the pad chart, read with jump held through as a press (`Jumping`), her horizontal speed
-    /// at the frame's start, and whether her moves and their contact leave her off the ground.
     fn choose(
         &self,
         start: &Self,
@@ -165,9 +126,6 @@ impl Samus {
         moment.choose(start.pose, situation)
     }
 
-    /// `AimingAndShooting`: the aim change's step, forward by the facing she had at the frame's
-    /// start, as a horizontal move. A solid enemy within its reach stops it with no move at all;
-    /// a block stops it as any move; either in the way puts her against the wall instead.
     fn step_forward<W: World>(
         &mut self,
         start: &Self,
@@ -193,11 +151,6 @@ impl Samus {
         })
     }
 
-    /// `PoseFollows`, `PoseFitAfterMoves`, `AnimationEnds`: the choice she takes, and what pose
-    /// fit did. A handed-over pose, the pose she is in or one facing the screen is taken as it
-    /// is. A change into `Morphing` without the morph ball is refused. Else pose fit decides; a
-    /// change refused leaves her the pose she had, and the crouch taken instead is crouched
-    /// `Still`, each with none of the chosen pose's effects.
     fn fit_choice<W: World>(
         &mut self,
         chosen: Choice,
@@ -219,8 +172,6 @@ impl Samus {
         Ok((accepted, fitted))
     }
 
-    /// `ShrinkingLowersHer`: the change of shape's look down its own distance at her new size,
-    /// a block look as pose fit's are; she is lowered by the room it finds, in whole pixels.
     fn lower<W: World>(&mut self, lower: Lowers, t: &mut Tick<W>) -> Asked<(), W> {
         let (from, by) = (self.bounds(t.frame), t.rules.lowers(lower));
         let looked = t.up_or_down(from, by, Probe::Blocks)?;
@@ -229,9 +180,6 @@ impl Samus {
         Ok(())
     }
 
-    /// `Landing`, `WallJump`, `AcceptedFloorResponse`: her moves' contact acts on her motion,
-    /// and a floor's reports its response with her vertical speed just before it: an upright
-    /// touchdown, the ball settling, the spring ball's hop, or a bounce with its count.
     fn respond(
         &mut self,
         contact: Contact,
@@ -256,11 +204,6 @@ impl Samus {
         response
     }
 
-    /// `PoseFollows`, `Dashing`, `BackwardLeap`: the change's effects, in order: its row's, then
-    /// those of the change of action itself, then the row's that follow them (the leap's let-go,
-    /// `Effect::follows_the_change_of_action`). A let-go effect among them ends her dashing
-    /// first. `GetawayTravels`: a release runs the surviving command after entry, using
-    /// the stopped motion rather than the speed at the start of the shove cut.
     fn apply_effects(
         &mut self,
         start: &Self,
@@ -296,8 +239,6 @@ impl Samus {
         }
     }
 
-    /// `GetawayTravels`: accepted `EndDash` sets the downward heading at zero speed only
-    /// on entry into upright Falling. Repeating upright Falling still applies `EndDash`.
     fn apply_release_command(&mut self, effect: Effect, stopped: &Self, t: &Tick<impl World>) {
         self.apply(effect, stopped, t);
         let was_falling =
@@ -312,10 +253,6 @@ impl Samus {
     }
 }
 
-/// `TransitionFiringAim`: the cannon heading the pose she takes publishes, from her pose at
-/// the frame's start (`old`): an upright straight jump entered with shoot pressed publishes the
-/// jump pose's heading; a ground turn from the moonwalk, its jump's included, the moonwalk's.
-/// Any other change, or none, publishes nothing.
 pub fn transition_firing_aim(
     old: types::Pose,
     new: types::Pose,
@@ -342,8 +279,6 @@ pub fn transition_firing_aim(
 }
 
 impl Effect {
-    /// `Dashing`: a let-go effect of the pad chart other than none, or the backward leap's
-    /// let-go, ends her dashing at the pose change.
     pub(crate) const fn lets_go(self) -> bool {
         matches!(
             self,
@@ -352,8 +287,6 @@ impl Effect {
     }
 }
 impl Samus {
-    /// `PoseFollows`, `Jumping`, `TurningRound`, `Moonfall`, `ShrinkingLowersHer`: one of the
-    /// change's effects on her speeds, dash and position, after pose fit and the lowering.
     pub(crate) fn apply(&mut self, effect: Effect, start: &Self, t: &Tick<impl World>) {
         let pose = self.pose;
         match effect {

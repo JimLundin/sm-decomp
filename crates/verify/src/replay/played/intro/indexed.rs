@@ -1,7 +1,3 @@
-//! Indexed intro play shares the production frame adapter and its comparison projections.
-//! The input tape carries the encounter reply that production consumes between the stage
-//! and script steps.
-
 use super::{Controller, FrameEnd, Part, Scenes, finished, frame_input, polled};
 use crate::replay::compare::Observation;
 use crate::replay::index::{Case, Start};
@@ -77,7 +73,6 @@ pub(in crate::replay) fn initial(production: &Production) -> Result<Vec<Observat
     Ok(fields)
 }
 
-/// Read each pinned cut once. Only the input tape enters production.
 pub(in crate::replay) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let Start::CacheCut { frame: start } = case.start else {
         return Err(data_failure(None, "indexed intro seed"));

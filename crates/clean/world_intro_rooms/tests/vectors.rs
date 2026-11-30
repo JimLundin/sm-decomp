@@ -1,5 +1,3 @@
-//! Every vector of `scenarios/vectors/world-intro-rooms.toml`, run through the model.
-
 #![cfg(test)]
 
 use core::num::Wrapping;
@@ -30,7 +28,6 @@ struct Vector {
     after: Side,
 }
 
-/// A vector's state before or after: the room's fields or Samus's.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Side {
@@ -70,9 +67,6 @@ const fn size([columns, rows]: [u16; 2]) -> GridSize {
     GridSize { columns, rows }
 }
 
-/// A letter names a distinct block. Its look shows the picture of the letter's code, and
-/// its kind is the letter's code over a high byte of one, so different letters differ in
-/// both and a block's kind never equals its look's number.
 fn block(name: &str) -> RoomBlock {
     let [letter] = name.as_bytes() else {
         panic!("unknown cell {name}")
@@ -125,7 +119,6 @@ fn selection(name: &str) -> SelectedWeapon {
     }
 }
 
-/// The vectors name the pad's buttons. With the intro's bindings X fires and B runs.
 fn buttons(names: &[String]) -> Buttons {
     Buttons(names.iter().fold(0, |set, name| {
         let one = match name.as_str() {
@@ -162,7 +155,6 @@ fn content(vector: &Vector) -> Option<(RoomStart, IntroRoomContent)> {
     })
 }
 
-/// Runs a room vector's cue through `show` and gives the room it leaves.
 fn room_after(vector: &Vector, show: fn(&mut CollisionGrid, RoomCue<'_>)) -> CollisionGrid {
     let mut room = grid(&vector.before);
     let opening = content(vector);
@@ -177,7 +169,6 @@ fn room_after(vector: &Vector, show: fn(&mut CollisionGrid, RoomCue<'_>)) -> Col
     room
 }
 
-/// Checks every backed cell's kind, look and mark, and the grid's size.
 fn run_room(vector: &Vector) {
     let room = room_after(vector, show_intro_room);
     let expected = grid(&vector.after);
@@ -190,8 +181,6 @@ fn run_room(vector: &Vector) {
     }
 }
 
-/// A wrong model: it opens the room as `show_intro_room` does, then puts back the kinds the
-/// cells held before, so only the looks were copied.
 fn show_looks_only(room: &mut CollisionGrid, cue: RoomCue<'_>) {
     let kinds: Vec<BlockKind> = room.cells.iter().map(|cell| cell.block.kind).collect();
     show_intro_room(room, cue);

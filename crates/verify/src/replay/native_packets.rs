@@ -1,5 +1,3 @@
-//! Reviewed source declarations shared by cases that consume the same native capture.
-
 use super::audio::AudioPacket;
 use super::health_tail::HealthPacket;
 use super::index::{Case, InputProvider, Start};
@@ -9,13 +7,9 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
-/// A provider's typed recipe for authenticating its capture.
 pub enum NativePacket {
-    /// Sender ingress and its independent FIFO observations.
     Sender(SenderPacket),
-    /// Opening-room transport capture and its provenance.
     Audio(AudioPacket),
-    /// Health, HUD and actor evidence for a native tail window.
     Health(HealthPacket),
 }
 

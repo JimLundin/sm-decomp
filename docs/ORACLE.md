@@ -48,6 +48,15 @@ One record per video frame, lag or not. Record k covers (cut k-1, cut k] and the
 
 Given the ROM, the start and the pads, records are bit-identical on every host.
 
+The lean record cache stores each row as a chain. Its `SMFL` record header carries the version
+and a kind byte (0 for a whole image, 1 for changes). Next come the length and bytes of the frame
+record with empty memories and no watched hits, then the byte lengths of WRAM, VRAM, CGRAM, OAM
+and SRAM in order. Whole records append those memories. Change records append a run count and,
+for each run, the gap since the previous run, its length, and its bytes. Lengths and counts are
+little-endian `u32`. VRAM and CGRAM words are little-endian. The writer stores a whole image
+every 256 records and when memory lengths change. A decode error discards the base image, so
+reading can resume at a whole record. Watched hits live in `hits.txt`.
+
 ### lsnes streams
 
 `Lsnes::record_streams` adds the PPU registers, and the APU port log when asked; otherwise
@@ -66,6 +75,9 @@ record is sent ran in the next frame, so it goes to the next record; a resumed r
 before its first RTI, as the server's counts do. A hit carries a peek only when the run asks for
 one (`OH_TRACE_PEEK`, `measure` and `movie --trace`); otherwise `peek` is 0. Watch
 instruction starts only: lsnes's exec callback fires on operand fetches too.
+
+A replay that needs a watched address requires that address in the trace configuration. Only
+then can it interpret an empty hit list as evidence that execution did not reach the address.
 
 The lsnes cut is the interrupted instruction reached again with the stack restored. The server
 finds the NMI handler's one `PLY PLX PLA PLD PLB RTI` from the ROM (`$80:9601`), takes the cut when
@@ -383,3 +395,26 @@ longer runs, whose code git history keeps; the rest are lsnes's. Letters that le
 - **Trust per stream:** game content and the frame-exact lag pattern and CPU-SPC handshake are
   lsnes's; picture within a line and sound sample timing aren't trusted yet. The engine models
   upload slowdown with the SPC clock as a parameter, 32040.5 Hz by default.
+
+## Appendix C: cartridge decoder sources
+
+The importer reads the cartridge tables listed below. The bank logs give their source layout.
+The behaviour decode notes record when the game reads them and what the replay compares.
+
+| Decoder input | Cartridge source |
+| --- | --- |
+| Physical OAM and palette publication, HUD rows and BG1 block columns | [Bank 80](https://patrickjohnston.org/bank/80), NMI DMA at `$80:933A`, HUD publication at `$80:9CAD` and the block column DMA at `$80:8CD8`. |
+| Room states and tilesets | [Bank 8F](https://patrickjohnston.org/bank/8F), room headers, selected conditions and the tileset pointer table at `$8F:E7A7`. [Bank 82](https://patrickjohnston.org/bank/82), state header load at `$82:DEF2` and level decompression at `$82:E7D3`. |
+| Room layouts, collision and slope tables | [Bank 94](https://patrickjohnston.org/bank/94), block reaction tables, slope surface offsets at `$94:8B2B`, slope probes from `$94:8D2B` and slope quadrants at `$94:8E54`. |
+| Room FX, population and scroll tables | [Bank 83](https://patrickjohnston.org/bank/83) for FX, [bank A1](https://patrickjohnston.org/bank/A1) for enemy placements and [bank 8F](https://patrickjohnston.org/bank/8F) for the scroll, PLM and library background tables. |
+| Room enemy art and species headers | [Bank A0](https://patrickjohnston.org/bank/A0), enemy headers and the enemy graphics set reader at `$A0:8D64`. The room's set is in [bank B4](https://patrickjohnston.org/bank/B4). |
+| PLM placement and scroll arguments | [Bank 84](https://patrickjohnston.org/bank/84), room PLM spawn at `$84:846A`. |
+| Compressed content streams | [Bank 80](https://patrickjohnston.org/bank/80), memory decompression at `$80:B119` and VRAM decompression at `$80:B271`. |
+| Area maps and map station bitmaps | [Bank 90](https://patrickjohnston.org/bank/90), minimap update at `$90:A91B`, bitmap lookup at `$90:A9C8` and map lookup at `$90:AA7C`. |
+| New-game station and spawn | [Bank 80](https://patrickjohnston.org/bank/80), the area load station lists at `$80:C4B5`. |
+| Flight art and object lists | [Bank 8B](https://patrickjohnston.org/bank/8B), flight setup at `$8B:BCA0`, stars at `$8B:BE7E` and the turn at `$8B:BE09`. |
+| Intro text and sprite objects | [Bank 8B](https://patrickjohnston.org/bank/8B), page object definitions from `$8B:CF3F` and the eyes change at `$8B:B4BC`. |
+| Samus's pose traits and clip delays | [Bank 91](https://patrickjohnston.org/bank/91#fB629), pose definitions at `$91:B629`, and [delay lists](https://patrickjohnston.org/bank/91#fB010) at `$91:B010`. [Bank 90](https://patrickjohnston.org/bank/90), delay handler at `$90:82DC`. |
+| Samus's sprite maps | [Bank 90](https://patrickjohnston.org/bank/90), draw at `$90:85E2`. [Bank 81](https://patrickjohnston.org/bank/81), compose at `$81:89AE` and `$81:8A5F`. |
+| Samus's tile definitions and upload order | [Bank 92](https://patrickjohnston.org/bank/92), per-frame definitions at `$92:8000`. [Bank 80](https://patrickjohnston.org/bank/80), uploads at `$80:9376`. |
+| Samus's suit, visor and beam palettes | [Bank 91](https://patrickjohnston.org/bank/91), visor at `$91:D83F` and suit at `$91:DEE6`. [Bank 90](https://patrickjohnston.org/bank/90), beam at `$90:ACCD`. The suit and visor colours are in [bank 9B](https://patrickjohnston.org/bank/9B). |

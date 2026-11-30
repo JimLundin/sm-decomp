@@ -2,7 +2,6 @@ use super::*;
 use crate::rom::Rom;
 use data::assets::actors::SPECIES;
 
-/// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
 fn rom() -> Option<Rom> {
     let path = std::env::var_os("SM_ROM").map_or_else(
         || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
@@ -11,7 +10,6 @@ fn rom() -> Option<Rom> {
     Some(Rom::new(std::fs::read(path).ok()?).unwrap())
 }
 
-/// An invented image, large enough to hold the graphics sets' bank, with `bytes` at `at`.
 fn image(at: RomAddress, bytes: &[u8]) -> Vec<u8> {
     let mut image = vec![0; 0x20_0000];
     let offset = Lorom::new(&image).file_offset(at).unwrap();
@@ -19,7 +17,6 @@ fn image(at: RomAddress, bytes: &[u8]) -> Vec<u8> {
     image
 }
 
-/// The graphics sets' bank.
 const SETS: u8 = 0xb4;
 
 #[test]
@@ -85,10 +82,8 @@ fn every_registered_species_and_the_shared_palettes_import_from_the_rom() {
     let actors = import(rom.lorom()).unwrap();
     let elevator = actors.species(data::assets::actors::ELEVATOR).unwrap();
     assert_eq!(elevator.palette, None);
-    // Ceres Ridley's eye fades in over 64 steps, his body over 16 sets.
     assert_eq!(actors.ceres_ridley.eye_steps.len(), 64);
     assert_eq!(actors.ceres_ridley.body_sets.len(), 16);
-    // His tail's hit is worth 15, apart from his species' contact damage.
     assert_eq!(actors.ceres_tail_worth, 15);
     for id in SPECIES.ids() {
         let name = SPECIES.name(id.0).unwrap();
@@ -121,7 +116,6 @@ fn a_ceres_door_actor_is_named_by_its_first_parameter_and_no_other_value_imports
 
 #[test]
 fn the_beacon_takes_the_first_six_colours_of_each_sixteen_byte_row() {
-    // Invented words: row r's colour c is r × 100h + c, so a wrong stride or count shows.
     let words = (0..8u16).flat_map(|row| (0..8u16).map(move |colour| row * 0x100 + colour));
     let bytes: Vec<u8> = words.flat_map(u16::to_le_bytes).collect();
     assert_eq!(bytes.len(), 8 * 16);
@@ -137,7 +131,6 @@ fn the_beacon_takes_the_first_six_colours_of_each_sixteen_byte_row() {
 
 #[test]
 fn ridleys_eye_steps_hold_the_sets_they_name_and_his_body_its_sixteen_sets() {
-    // Invented words: set s's colour c is s × 100h + c, so a wrong stride or count shows.
     let sets = |colours: u16| -> Vec<u8> {
         (0..16u16)
             .flat_map(|set| (0..colours).map(move |colour| set * 0x100 + colour))
@@ -160,7 +153,6 @@ fn ridleys_eye_steps_hold_the_sets_they_name_and_his_body_its_sixteen_sets() {
     assert_eq!(ridley.body_sets.len(), 16);
     assert_eq!(ridley.body_sets[15].to_vec(), set(15, 11));
 
-    // A step naming a set past the sixteen, or no step at all, is refused.
     for steps in [[16, END_OF_STEPS], [END_OF_STEPS, 0]] {
         let offset = Lorom::new(&image).file_offset(EYE_STEPS).unwrap();
         image[offset..][..2].copy_from_slice(&steps);
@@ -169,8 +161,6 @@ fn ridleys_eye_steps_hold_the_sets_they_name_and_his_body_its_sixteen_sets() {
             Err(Refused::new("Ceres Ridley eye steps", Why::Layout))
         );
     }
-    // Steps naming sets with no end byte before the eye's sets are refused, though the
-    // sets' bytes would read as more steps and an end byte comes later.
     let offset = Lorom::new(&image).file_offset(EYE_STEPS).unwrap();
     let space = usize::from(EYE_SETS.offset - EYE_STEPS.offset);
     image[offset..][..space].fill(1);
@@ -184,13 +174,11 @@ fn ridleys_eye_steps_hold_the_sets_they_name_and_his_body_its_sixteen_sets() {
 
 #[test]
 fn ridleys_tail_worth_is_his_set_ups_load_and_other_code_there_is_refused() {
-    // An invented worth, loaded and stored where his tail's hit reads it.
     let mut code = vec![LOAD, 0x34, 0x12];
     code.extend_from_slice(&TAIL_WORTH_STORE);
     let rom = image(TAIL_WORTH_LOAD, &code);
     assert_eq!(ceres_tail_worth(Lorom::new(&rom)), Ok(0x1234));
 
-    // A load stored elsewhere, or no load at all, is not his tail's worth.
     for at in 3..7 {
         let mut other = code.clone();
         other[at] ^= 1;
@@ -208,7 +196,6 @@ fn ridleys_tail_worth_is_his_set_ups_load_and_other_code_there_is_refused() {
         Err(Refused::new("Ceres Ridley tail hit worth", Why::Unknown))
     );
 
-    // A worth up to the most whole energy is his tail's; one past it is refused.
     for (low, high, worth) in [
         (0xff, 0x7f, Ok(0x7fff)),
         (

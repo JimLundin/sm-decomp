@@ -1,5 +1,3 @@
-//! Her movement, her appearance and the figure she shows: their seed and compared fields.
-
 use crate::replay::compare::Observation;
 use crate::replay::result::Outcome;
 use crate::replay::{appearance, connected, movement};
@@ -8,7 +6,6 @@ use game::production::played;
 use samus_movement::{Phase, Push, Samus};
 use types::{Action, PushFrames, ZERO};
 
-/// Solid contact retained by the push's vertical move.
 const SOLID_CONTACT: WramWord = WramWord {
     name: "SAMUS_SOLID_CONTACT",
     offset: 0x0DD0,
@@ -21,7 +18,6 @@ pub(super) fn dust_art(
         .map_err(|_| crate::replay::data_failure(None, "wall-jump dust content"))
 }
 
-/// Her State as the seed holds it.
 pub(in crate::replay) fn seed(
     wram: &[u8],
     content: &appearance::Content,
@@ -57,7 +53,6 @@ pub(in crate::replay) fn last_draw_observation(jump: samus_movement::JumpButton)
     )
 }
 
-/// Her fields as the records hold them.
 pub(super) fn expected(
     previous: &[u8],
     wram: &[u8],
@@ -94,7 +89,6 @@ pub(super) fn expected(
     Ok(fields)
 }
 
-/// Her fields as the played State holds them.
 pub(super) fn actual(
     state: &played::samus::State,
     content: &appearance::Content,
@@ -115,10 +109,6 @@ pub(super) fn actual(
     fields
 }
 
-/// Her movement State by part, so a difference names the part that differs; the encoding is
-/// only compared, never logged. Her choices of her pose are compared as `movement.choices`:
-/// `movement::seed` reads the record's old and old-old poses. This witness checks the wall-jump classes, which the game
-/// shifts only on a frame that chooses.
 fn parts(samus: &samus_movement::Samus) -> Vec<Observation> {
     let part = |field: &str, value: String| Observation {
         field: field.into(),
@@ -147,7 +137,6 @@ fn parts(samus: &samus_movement::Samus) -> Vec<Observation> {
     ]
 }
 
-/// The recorded vertical direction leaves footing implicit at two push transitions.
 fn phase_after_push(before: &Samus, after: &Samus, stopped: bool) -> Phase {
     let phase = after.vertical.phase;
     if before.pose.action != Action::Recoiling || after.vertical.speed != ZERO {
@@ -161,8 +150,6 @@ fn phase_after_push(before: &Samus, after: &Samus, stopped: bool) -> Phase {
                 && (before.knockback.push == Some(Push::Up)
                     || before.knockback.push == Some(Push::Down) && !stopped) =>
         {
-            // A spent push clears speed and sets the falling direction in either footing.
-            // The preceding rise and the final push's solid contact distinguish them.
             Phase::Falling
         }
         (Action::Leaping, Some(Push::Down), Phase::Moonfall)
@@ -170,16 +157,12 @@ fn phase_after_push(before: &Samus, after: &Samus, stopped: bool) -> Phase {
                 && ((before.vertical.phase == Phase::Ground && before.vertical.speed == ZERO)
                     || (stopped && after.run.speed == ZERO)) =>
         {
-            // A stopped Down push can touch the floor on the cut that chooses the leap.
-            // The leap's first move begins the moonfall on the next cut.
             Phase::Ground
         }
         (_, _, phase) => phase,
     }
 }
 
-/// Her knockback as the record states it. The side a hit pushes her to is the hitter's last,
-/// kept while no push is under way, so it is compared only while one is.
 fn knockback(knockback: samus_movement::Knockback) -> String {
     let samus_movement::Knockback {
         time_left,
@@ -190,9 +173,6 @@ fn knockback(knockback: samus_movement::Knockback) -> String {
     format!("{time_left:?} {side:?} {push:?}")
 }
 
-/// Her run as the record states it. While she follows the pad the game keeps no way of its
-/// own, so the way her speed points is compared only while she carries on; a way that differs
-/// while she follows the pad reaches the compared position if it ever moves her.
 fn run(run: &samus_movement::Run) -> String {
     let samus_movement::Run {
         speed,

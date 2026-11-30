@@ -1,5 +1,3 @@
-//! The State a caller holds: set at any count, read back, saved and restored.
-
 use game_sprite_budget::{Rules, TableSize, begin_frame, draw};
 use serde::{Deserialize, Serialize};
 use types::sprite_budget::{Draw, Pieces, Placing, SlotsUsed};

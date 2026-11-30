@@ -1,5 +1,7 @@
 # Colour effects
 
+Mechanisms: types::colour_effects, types::palette
+
 A colour effect changes a run of the screen's colours through timed samples: each sample holds
 its colours for a number of frames, then the next one shows. An effect either ends after its
 last sample or starts over. In the flight to Zebes the gunship's engine flickers and the
@@ -176,3 +178,22 @@ The advance goes through the places in order, from place 1. Where two effects wr
 colour on one frame, the later place's colour shows [C-later-place-shows]. An effect that only
 holds this frame writes nothing, so an earlier place's write shows over it
 [C-earlier-shows-over-holding].
+
+## Source references
+
+- [clean/types/src/colour_effects.rs](../../crates/clean/types/src/colour_effects.rs)
+  - `AfterTheLastSample` (`EffectEnd`)
+- [src/advance.rs](../../crates/clean/world_palette_effects/src/advance.rs)
+  - `AfterTheLastSample` (module, `Step::End`, `Step::Show`)
+  - `SampleShows` (module, `Step::Hold`, `Step::Show`)
+- [src/lib.rs](../../crates/clean/world_palette_effects/src/lib.rs)
+  - `AfterTheLastSample`
+  - `EffectStarts`
+  - `RefusedInput` (module, `play_cut`)
+  - `SampleShows`
+- [src/refused.rs](../../crates/clean/world_palette_effects/src/refused.rs)
+  - `RefusedInput` (module, `Unsupported`, `check_state`)
+- [src/requests.rs](../../crates/clean/world_palette_effects/src/requests.rs)
+  - `EffectStarts` (module, `start`)
+- [src/rules.rs](../../crates/clean/world_palette_effects/src/rules.rs)
+  - `EffectStarts` (`REFERENCE_PLACES`, `Rules::places`)

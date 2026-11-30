@@ -1,23 +1,15 @@
-//! Taking another pose: where the clip of the pose she takes starts.
-
 use types::{Action, Aim, Body, LandedFrom, Pose};
 
 use crate::clip::{Clip, Slowdown, Step};
 use crate::inputs::{Figure, Inputs, MoveEvent};
 use crate::state::Playhead;
 
-/// The actions a side of a row names.
 enum Actions {
-    /// Any action.
     Any,
-    /// One of these.
     OneOf(&'static [Action]),
-    /// Any action but a turn: a turn aimed up doesn't shoot, so it doesn't count as aimed up.
     AnyButATurn,
 }
 
-/// One side of a row of `StartingClip`'s table: the poses it names. A part it leaves `None`
-/// is any.
 struct Poses {
     body: Option<Body>,
     actions: Actions,
@@ -25,7 +17,6 @@ struct Poses {
 }
 
 impl Poses {
-    /// Whether `pose` is one of these.
     fn names(&self, pose: Pose) -> bool {
         let action = match self.actions {
             Actions::Any => true,
@@ -38,47 +29,38 @@ impl Poses {
     }
 }
 
-/// Where the clip of the pose she takes starts.
 #[derive(Clone, Copy)]
 enum Start {
-    /// Her step and the time left stay as they are.
     Kept,
-    /// From this step.
     At(Step),
 }
 
-/// A row of `StartingClip`'s table: she takes a pose of `takes` from one of `from`.
 struct Row {
     takes: Poses,
     from: Poses,
     starts: Start,
 }
 
-/// The ball's actions whose clip goes on from one to another.
 const BALL_GOES_ON: &[Action] = &[Action::Still, Action::Rolling, Action::Falling];
 
-/// Her run, in any body and aim.
 const RUNNING: Poses = Poses {
     body: None,
     actions: Actions::OneOf(&[Action::Running]),
     aim: None,
 };
 
-/// The ball, still, rolling or falling.
 const BALL: Poses = Poses {
     body: Some(Body::Ball),
     actions: Actions::OneOf(BALL_GOES_ON),
     aim: None,
 };
 
-/// The spring ball, any action.
 const SPRING_BALL: Poses = Poses {
     body: Some(Body::SpringBall),
     actions: Actions::Any,
     aim: None,
 };
 
-/// Spec: `StartingClip`'s table. A pair in none of its rows starts from step 0.
 const TABLE: [Row; 7] = [
     Row {
         takes: RUNNING,
@@ -95,7 +77,6 @@ const TABLE: [Row; 7] = [
         from: SPRING_BALL,
         starts: Start::Kept,
     },
-    // The spin goes on past its first step, the jump from the floor.
     Row {
         takes: Poses {
             body: None,
@@ -109,7 +90,6 @@ const TABLE: [Row; 7] = [
         },
         starts: Start::At(Step::SECOND),
     },
-    // Her arm is already up.
     Row {
         takes: Poses {
             body: Some(Body::Upright),
@@ -155,11 +135,6 @@ const TABLE: [Row; 7] = [
     },
 ];
 
-/// Spec: `StartingClip`. When she takes another pose than `from`, the figure whose clip
-/// played this frame, and the table doesn't keep her clip going,
-/// `clip_after`, the clip of that pose, starts from the step the table says, with its hold plus
-/// the start slowdown (and `HandOverSlowdown`'s step slowdown). Otherwise `played`, the playhead
-/// her clip at the frame's start left as it played, stays as it is.
 #[must_use]
 pub fn start(played: Playhead, from: Figure, inputs: &Inputs, clip_after: &Clip) -> Playhead {
     let takes = &inputs.figure_after;
@@ -176,9 +151,6 @@ pub fn start(played: Playhead, from: Figure, inputs: &Inputs, clip_after: &Clip)
     Playhead::on(step, clip_after.hold(step), &slowdowns)
 }
 
-/// Spec: `HandOverSlowdown` (a quirk). The first step of a pose her clip's end handed over is
-/// slowed by the step slowdown as well as the start slowdown; any other pose by the start
-/// slowdown alone.
 fn hand_over_slowdown(inputs: &Inputs) -> Slowdown {
     if inputs.moves[MoveEvent::HandedOver] {
         inputs.liquid.step_slowdown

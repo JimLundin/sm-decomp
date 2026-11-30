@@ -1,5 +1,3 @@
-//! Metadata projections from the same readers the verifier uses for replay and progress.
-
 use std::path::Path;
 
 use serde::Serialize;

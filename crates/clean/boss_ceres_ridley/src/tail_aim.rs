@@ -1,5 +1,3 @@
-//! `TailWhips`: aiming for the ordinary Ceres loadout, without missiles.
-
 use types::{Pair, Px};
 
 use crate::ridley_phase::{FlightPhase, RidleyPhase};
@@ -17,7 +15,6 @@ const CHANCE_ARC: u16 = 16_384;
 const FORBIDDEN_START: u16 = 24;
 const FORBIDDEN_END: u16 = 232;
 
-/// The phase after steering and the random number for this run's aim.
 #[derive(Clone, Copy)]
 pub struct CeresAim {
     pub phase: RidleyPhase,
@@ -25,8 +22,6 @@ pub struct CeresAim {
 }
 
 impl CeresAim {
-    /// `TailWhips`: only hovering or the first run of an attack can choose a new mark.
-    /// The aim starts at the first link's position from the previous run.
     pub fn mark(self, ridley: Pair<Px>, previous_root: Pair<Px>, her: Pair<Px>) -> Option<u16> {
         if !matches!(
             self.phase,
@@ -57,7 +52,6 @@ impl CeresAim {
         Some(arc.wrapping_add(offset))
     }
 
-    /// A saved mark can lie in either arc, but not inside its clamped interval.
     pub fn valid_mark(mark: u16) -> bool {
         let bearing = mark % TURN;
         let arc = mark.wrapping_sub(bearing);
@@ -66,8 +60,6 @@ impl CeresAim {
     }
 }
 
-/// `TailWhips`: pick the octant using full magnitudes, then take the quotient of the low
-/// bytes only. A zero divisor supplies the saturated quotient before the second division.
 fn bearing(dx: i16, dy: i16) -> u16 {
     let x = dx.unsigned_abs();
     let y = dy.unsigned_abs();

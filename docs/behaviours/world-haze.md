@@ -1,5 +1,7 @@
 # Ceres haze
 
+Mechanisms: types::palette
+
 A single-colour haze brightens across the room, then holds the visible gradient.
 [Vectors](../../scenarios/vectors/world-haze.toml).
 
@@ -87,3 +89,15 @@ gradient. Settling preserves the gradient that brightening already made
 available. A restored result gives the same next state and display intent.
 Preparation of bands and retention of existing bands are separately
 observable effects. Retention keeps the current backing available to display.
+
+## Source references
+
+- [clean/types/src/haze.rs](../../crates/clean/types/src/haze.rs)
+  - `HazeBrightens` (`HazeColour`, `HazeFade`, `HazeLevel`, `HazeLevel::dimmed`,
+    `HazeLevel::following_peak`, `HazePeak`)
+  - `HazeHolds` (`HazeBands`, `HazeFade`)
+  - `HazeSettles` (`HazeBands`, `HazeFade`, `HazePeak`)
+- [src/lib.rs](../../crates/clean/world_haze/src/lib.rs)
+  - `HazeBrightens` (`BandIntent::Prepare`, `gradient`, `ordinary_opportunity`)
+  - `HazeHolds` (`BandIntent::Retain`, `ordinary_opportunity`)
+  - `HazeSettles` (`BandIntent::Retain`, `ordinary_opportunity`)

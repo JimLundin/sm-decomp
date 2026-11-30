@@ -6,7 +6,6 @@ use data::assets::samus::key::{
 };
 use data::assets::samus::map::{MAP, id_of, key_of};
 
-/// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
 fn rom() -> Option<Rom> {
     let path = std::env::var_os("SM_ROM").map_or_else(
         || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
@@ -16,7 +15,6 @@ fn rom() -> Option<Rom> {
     Some(Rom::new(image).unwrap())
 }
 
-/// Every dress she can wear.
 fn dresses() -> Vec<Dress> {
     [
         SpinSprite::Plain,
@@ -63,7 +61,6 @@ fn every_pose_of_hers_imports_with_its_frames() {
             entry.id
         );
     }
-    // A sprite list or an upload the frames share is kept once.
     let frames: usize = assets.clips.iter().map(|asset| asset.frames.len()).sum();
     assert!(frames > assets.sheet.sprites.len());
     assert!(frames > assets.sheet.uploads.len());
@@ -160,7 +157,6 @@ fn shown_steps_project_the_cartridge_picture_and_strip_rows() {
     );
 }
 
-/// The original's pose ids: `00h` to `FCh`.
 const IDS: u16 = 0xFD;
 
 const PLAIN: Dress = Dress {
@@ -168,7 +164,6 @@ const PLAIN: Dress = Dress {
     suit: Suit::First,
 };
 
-/// A pose facing `facing`, gun stowed and legs together.
 const fn pose(body: Body, action: Action, facing: Facing, aim: Aim) -> Pose {
     Pose {
         body,
@@ -185,7 +180,6 @@ fn the_ids_are_in_order_and_168_of_253_are_hers() {
     assert!(MAP.windows(2).all(|pair| pair[0].id.0 < pair[1].id.0));
     let mapped = (0..IDS).filter(|&id| key_of(PoseId(id)).is_some()).count();
     assert_eq!((mapped, usize::from(IDS) - mapped), (168, 85));
-    // Another domain's and the unused ids have no pose.
     for id in [0x0D, 0x20, 0x47, 0x5B, 0xA8, 0xBA, 0xC9, 0xD5, 0xE8, 0xF0] {
         assert_eq!(key_of(PoseId(id)), None, "{id:#04X}");
     }
@@ -256,7 +250,6 @@ fn a_pose_no_sprite_of_its_own_shows_is_shown_by_its_nearest() {
     assert_eq!(id_of(fall, PLAIN), Some(PoseId(0x95)));
     let crouched = turn(Body::Crouched, Turn::Ground, Aim::Down);
     assert_eq!(id_of(crouched, PLAIN), Some(PoseId(0x99)));
-    // No sprite aims a running pose down.
     let running = pose(Body::Upright, Action::Running, Facing::Left, Aim::Down);
     assert_eq!(id_of(running, PLAIN), None);
 }

@@ -1,5 +1,3 @@
-//! Play both departing cinematics from the single elevator blackout.
-
 pub(in crate::replay) mod carry;
 mod shaft;
 
@@ -60,7 +58,6 @@ pub(super) fn play(
     })
 }
 
-/// Admit complete live shaft owners and continue on the caller's row chain.
 pub(super) fn through_shaft(
     shaft: game::production::escape_departure::Shaft,
     assets: game::production::escape_departure::Content,
@@ -83,9 +80,6 @@ pub(super) fn through_shaft(
     )
 }
 
-/// Continue the selected shaft or cinematic on the caller's existing row chain.
-/// The preceding record supplies timing and observations. Production retains its
-/// owned state across row changes.
 fn through(
     mut production: Production,
     assets: &Content,
@@ -205,8 +199,6 @@ fn shaft_checkpoint(
     Ok(Some(restored))
 }
 
-/// What the station's witness carries from cut to cut: the record's observer and the plane the
-/// engine last handed over.
 #[derive(Default)]
 struct StationWitness {
     observed: explosion::Observed,
@@ -264,8 +256,6 @@ const SHAFT_SEED: &[&str] = &[
 
 pub(in crate::replay) use shaft::{interrupted as shaft_interrupted, starts as shaft_starts};
 
-// The external T1 receipt measures source-bus work. No destination memory or game
-// state from the receiving record is supplied to the simulation.
 pub(in crate::replay) fn receiving_work(
     record: &FrameRecord,
     graphics: &data::assets::landing_site::Graphics,
@@ -304,7 +294,6 @@ fn landing_work(
         landing_site::Phase::Sprites(transfer) => {
             let channel = crate::replay::landing_site::channel(record.ppu.dma[1]);
             if channel.source_bank != transfer.source.bank {
-                // Reprogramming the channel for a later transfer requires the old DMA to finish.
                 return Ok(Work::Transfer {
                     accepted: transfer.length,
                     selected: false,
@@ -348,7 +337,6 @@ pub(in crate::replay) fn admit_seed(
     ))
 }
 
-/// The departure's seed at the station's request cut, and its content.
 pub(in crate::replay) fn seed(
     path: &Path,
     record: &FrameRecord,

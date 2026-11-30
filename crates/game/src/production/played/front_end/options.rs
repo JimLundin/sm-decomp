@@ -1,13 +1,8 @@
-//! The options menu (screens-options), from file select's hand-on until it hands on.
-
 use super::{Answers, Fault, FileSelect, Options, Screen, Sound, Stepped, finished};
 use crate::production::played::intro;
 use screens_options::{FileStart, MenuBegins, NextPiece};
 use types::options::{Language, WayOut};
 
-/// A frame end while file select runs: the menu's first, where the model begins it there.
-///
-/// `None` where the menu doesn't begin, and file select plays the frame end.
 pub(super) fn begin(
     file_select: &FileSelect,
     work: types::FrameEnd,
@@ -34,15 +29,6 @@ pub(super) fn begin(
     }
 }
 
-/// One frame end of the options menu, each finished frame in turn. Each finished frame of work
-/// drew as it began.
-///
-/// How the chosen file begins is asked of save memory's owner at each frame end.
-///
-/// Once the menu has handed on to the intro, the next frame end is the hand-on's: the game
-/// turns to the intro, whose first frame is the one after (screens-intro `IntroBegins`). A frame
-/// end that finished two frames and hands on is refused as `Fault::TwoFinished`, with the State
-/// as before it: its second frame is the first of the piece that follows, which no spec states.
 pub(super) fn step(
     options: Options,
     work: types::FrameEnd,

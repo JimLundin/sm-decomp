@@ -1,4 +1,3 @@
-//! Spec: EffectResources. Complete release histories and echo membership across effect turns.
 use super::*;
 const GROUP: SoundGroup = SoundGroup::Contact;
 fn history(values: &[Value]) -> ReleaseHistory {
@@ -27,7 +26,6 @@ fn span(value: &Value) -> EffectSpan {
         }),
     }
 }
-/// A clip of one single-span part per span.
 fn clip(spans: Vec<EffectSpan>) -> EffectClip {
     EffectClip {
         parts: spans
@@ -39,7 +37,6 @@ fn clip(spans: Vec<EffectSpan>) -> EffectClip {
             .collect(),
     }
 }
-/// The first progress vector's song, with Contact's Footstep prepared and steady on its line.
 fn prepared_footstep(root: &Table, retained: ReleaseHistory) -> State {
     let (song, _) = song(table(&array(root, "progress")[0]), &root["fixture_mix"]);
     let mut state = fresh_state(song);
@@ -55,7 +52,6 @@ fn prepared_footstep(root: &Table, retained: ReleaseHistory) -> State {
     state.request_lines[GROUP] = Request::Cue(CueId::Footstep);
     state
 }
-/// A changed cue, presented and staged on earlier turns, for the next turn to handle.
 fn stage(state: &mut State, cue: CueId) {
     state.request_lines[GROUP] = Request::Cue(cue);
     state.groups[GROUP].staged = Request::Cue(cue);
@@ -144,8 +140,6 @@ pub fn echo_vector(row: &Table, root: &Table) {
     assert!(state.groups[GROUP].playback.owned_voices().is_empty());
     reselect_echo(row, &mut state, effects);
 }
-/// After playback finishes, a music turn's explicit echo selection restores the membership; it
-/// changes no effect ownership or reservation.
 fn reselect_echo(row: &Table, state: &mut State, effects: BTreeMap<CueId, EffectClip>) {
     let reservations = state.reservations.clone();
     let groups = state.groups.clone();

@@ -1,8 +1,3 @@
-//! The Landing Site load's adapter to the world-landing-load model.
-//!
-//! The model decides the load. This file supplies its receipts and content, and carries out its
-//! uploads and display settings in the console's layout.
-
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -24,144 +19,86 @@ use crate::exact::landing_load;
 use crate::state::video::{Registers, Video};
 use types::departure::CarriedDestination;
 
-/// Cells and map-station availability remembered for one area.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ExploredMap {
-    /// Explored map cells.
     pub cells: MapCells,
-    /// Map-station data is available.
     pub available: bool,
 }
 
-/// The active map and the stored map this entrance selects.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AreaMaps {
-    /// Active area's explored map.
     pub active: ExploredMap,
-    /// Crateria's stored explored map.
     pub crateria: ExploredMap,
 }
 
-/// Prepared gameplay tilemaps in work RAM, as tilemap words.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct ShadowTilemaps {
-    /// The first prepared map's 1,024 words, including the last carried word.
     pub bg1: Vec<u16>,
-    /// The second prepared map's 1,024 words, including the last carried word.
     pub bg2: Vec<u16>,
 }
 
-/// Selected entrance for an opened Landing Site load.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Entrance {
-    /// The prior entrance remains selected.
     Carried,
-    /// Crateria's cutscene entrance.
     LandingSite,
 }
 
-/// Where the load stands, with the sprite upload's byte pipeline.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
-    /// Flight may still be running, or its destination waiting for a work opening.
     Pending,
-    /// The HUD graphics have drained and the sprite upload is in progress.
     Sprites(Transfer),
-    /// The sprite upload drained and the next phase can begin.
     Ready,
 }
 
-/// CPU video I/O and its carried configuration while loading.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct VideoControl {
-    /// Automatic joypad polling enabled.
     pub auto_read: bool,
-    /// NMI, IRQ and HDMA disabled.
     pub interrupts_off: bool,
-    /// Fast ROM access enabled.
     pub fast_rom: bool,
 }
 
-/// The owners the load reads at its opening, as the departure carries them.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Carried {
-    /// The area of the current room.
     pub area: Area,
-    /// The active map and Crateria's stored one.
     pub maps: AreaMaps,
-    /// The prepared maps' buffers as the flight left them.
     pub shadow: ShadowTilemaps,
 }
 
-/// A load that has begun.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Begun {
-    /// The model's complete State.
     pub load: LandingLoadState,
-    /// Crateria's stored explored map, as its owner supplied it.
     pub crateria: ExploredMap,
-    /// The sprite upload's byte pipeline.
     pub transfer: Transfer,
 }
 
-/// Complete receiving state, carried across the unfinished work.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub enum State {
-    /// The load waits for its work opening.
     Pending(Box<Carried>),
-    /// The load has begun.
     Begun(Box<Begun>),
 }
 
-/// T1 work and transfer progress available before the cut.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Work {
-    /// No additional receiving work reached.
     Hold,
-    /// Open work, drain BG3 and advance to the supplied sprite progress.
-    Open {
-        /// Cumulative accepted sprite bytes.
-        accepted: u16,
-        /// Whether the read at that offset has already been selected.
-        selected: bool,
-    },
-    /// Advance an already-open sprite transfer.
-    Transfer {
-        /// Cumulative accepted sprite bytes.
-        accepted: u16,
-        /// Whether the read at that offset has already been selected. A selected read at the
-        /// readable length is past the readable source: the spec's Boundary, `Dma(Source)`.
-        selected: bool,
-    },
-    /// Complete the write still in the DMA pipeline.
+    Open { accepted: u16, selected: bool },
+    Transfer { accepted: u16, selected: bool },
     Drain,
 }
 
-/// Unavailable loader dependency or inconsistent work receipt.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
-    /// The model refused the receipt, or it is another destination's.
     Work,
-    /// Required video storage or graphics are invalid.
     Content,
-    /// The transfer cannot advance within the available source.
     Dma(direct_dma::Fault),
-    /// A carried value the model's State can't hold, or a result the console's layout can't.
     Carried,
 }
 
 impl State {
-    /// Carry the outgoing area, explored map storage and shadow tilemaps.
     #[must_use]
     pub fn new(area: Area, maps: AreaMaps, shadow: ShadowTilemaps) -> Self {
         Self::Pending(Box::new(Carried { area, maps, shadow }))
     }
 
-    /// Dispatch pending work once, or advance an in-flight byte sequence. No NMI commit occurs.
-    ///
-    /// # Errors
-    /// The model's refusals, other destinations and unsupported graphics source reads reject
-    /// the receipt; nothing changes.
     pub fn advance(
         &mut self,
         destination: CarriedDestination,
@@ -235,7 +172,6 @@ impl State {
         else {
             return Err(Fault::Work);
         };
-        // Only Crateria's stored map is supplied here.
         let LoadPhase::Sprites(upload) = load.phase else {
             return Err(Fault::Carried);
         };
@@ -259,7 +195,6 @@ impl State {
         landing_load::encode_display(&mut live, &load.display.live).ok_or(Fault::Carried)?;
         landing_load::encode_display(&mut next, &load.display.next).ok_or(Fault::Carried)?;
         live.colour_math.fixed = landing_load::fixed(load.colours.backdrop);
-        // The queued writes apply at the next publication, over the backdrop the model left.
         if landing_load::queued(live.colour_math.fixed, video.batch.fixed_colour)
             != Ok(load.colours.queued)
         {
@@ -289,7 +224,6 @@ impl State {
         Ok(())
     }
 
-    /// The selected area used by the live map.
     #[must_use]
     pub fn area(&self) -> Area {
         match self {
@@ -298,7 +232,6 @@ impl State {
         }
     }
 
-    /// The selection made for the pending room placement.
     #[must_use]
     pub const fn entrance(&self) -> Entrance {
         match self {
@@ -311,7 +244,6 @@ impl State {
         }
     }
 
-    /// The active map and Crateria's stored one; none if the active map has a cell past the map.
     #[must_use]
     pub fn maps(&self) -> Option<AreaMaps> {
         match self {
@@ -329,7 +261,6 @@ impl State {
         }
     }
 
-    /// The prepared maps as tilemap words.
     #[must_use]
     pub fn shadow(&self) -> ShadowTilemaps {
         match self {
@@ -341,8 +272,6 @@ impl State {
         }
     }
 
-    /// The prepared maps' buffers while the load waits; none once it has begun, when the model's
-    /// State owns the maps and the flight's drawing into them is refused.
     pub const fn pending_shadow(&mut self) -> Option<&mut ShadowTilemaps> {
         match self {
             Self::Pending(carried) => Some(&mut carried.shadow),
@@ -350,7 +279,6 @@ impl State {
         }
     }
 
-    /// Whether the waiting buffers have a prepared map's length; a begun load's always do.
     #[must_use]
     pub const fn holds_maps(&self) -> bool {
         match self {
@@ -361,7 +289,6 @@ impl State {
         }
     }
 
-    /// Where the load stands, with the sprite upload's pipeline.
     #[must_use]
     pub const fn phase(&self) -> Phase {
         match self {
@@ -374,7 +301,6 @@ impl State {
         }
     }
 
-    /// The CPU's video I/O: set when the load begins.
     #[must_use]
     pub const fn control(&self) -> VideoControl {
         match self {
@@ -392,7 +318,6 @@ impl State {
     }
 }
 
-/// The platform accepted `bytes` more of the sprite upload.
 fn progress(load: &mut LandingLoadState, content: &Graphics, bytes: u16) -> Result<(), Fault> {
     match world_landing_load::accept(load, &model_content(content)?, Bytes(u32::from(bytes))) {
         Ok(Progress::Accepted) => Ok(()),
@@ -401,7 +326,6 @@ fn progress(load: &mut LandingLoadState, content: &Graphics, bytes: u16) -> Resu
     }
 }
 
-/// The content the model reads: the uploads' lengths, the readable sprite source and the fills.
 fn model_content(content: &Graphics) -> Result<LandingContent, Fault> {
     let tile = |number| types::Picture::new(number).ok_or(Fault::Content);
     let fills = content.fills;
@@ -419,7 +343,6 @@ fn model_content(content: &Graphics) -> Result<LandingContent, Fault> {
     })
 }
 
-/// The model's State before its opening, from the owners the departure carries.
 fn pending(
     carried: &Carried,
     destination: CarriedDestination,
@@ -452,8 +375,6 @@ fn pending(
     })
 }
 
-/// The stored explored maps the model reads: Crateria's as its owner supplied it. No other
-/// area's is carried here, so each other area's reads as nothing explored and no map.
 fn stored(crateria: &ExploredMap) -> EnumMap<types::Area, ModelMap> {
     EnumMap::from_fn(|area| {
         if area == types::Area::Crateria {
@@ -512,41 +433,25 @@ fn project(video: &mut Video, transfer: &Transfer) {
     }
 }
 
-/// Carried values selected by the scoped receiving recipe.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Run {
-    /// The requested load context handed over by the flight.
     pub flow: Flow,
-    /// The receiving loader.
     pub loader: State,
-    /// Live PPU storage, register mirrors and queued display work.
     pub video: Video,
-    /// Most recent display publication from the preceding owner.
     pub publication: Registers,
-    /// Shared random sequence at the current work interval.
     pub random: u16,
-    /// Finished scheduler work carried from the flight.
     pub finished: u16,
-    /// Current whole energy and stored capacity.
     pub energy: [u16; 2],
-    /// Current room, camera and Samus placement.
     pub placement: Placement,
-    /// The door she entered the room she left through, or none, as the load opens with it.
     pub entry_door: Option<data::id::DoorwayId>,
-    /// The flight's affine scroll and matrix mirrors.
     pub affine: [u16; 8],
-    /// The entrance selected before the load opens.
     pub previous_entrance: u16,
 }
 
-/// Room and player placement that remains in force until later loading.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Placement {
-    /// Room whose state still supplies this placement.
     pub room: data::id::RoomId,
-    /// Camera whole coordinates.
     pub camera: [u16; 2],
-    /// Samus's whole coordinates.
     pub samus: [u16; 2],
 }
 

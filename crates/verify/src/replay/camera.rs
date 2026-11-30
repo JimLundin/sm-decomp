@@ -1,5 +1,3 @@
-//! Independent camera starts and a bounded unchanged upstream movement tape.
-//! Inputs come from the prior cut; expected quantities come only from the current cut.
 use super::{compare::Observation, data_failure, result::Outcome};
 use core::num::Wrapping;
 use types::{Facing, Pair, Parts, ScreenKind, VerticalFraction, fixed};
@@ -33,7 +31,6 @@ fn position(wram: &[u8], x: usize, y: usize) -> Result<types::Position, Outcome>
     })
 }
 
-/// The lead setting `0941` holds.
 fn lead(wram: &[u8]) -> Result<LeadSetting, Outcome> {
     Ok(match word(wram, 0x0941)? {
         0 => LeadSetting::Ahead,
@@ -44,8 +41,6 @@ fn lead(wram: &[u8]) -> Result<LeadSetting, Outcome> {
     })
 }
 
-/// Her motion's outputs as the scroll reads them. `0A1E` already holds the way she travels in her
-/// backward leap, and the facing read from it, so the leap's own turn is in that facing.
 fn outputs(wram: &[u8]) -> Result<MotionOutputs, Outcome> {
     Ok(MotionOutputs {
         placed: None,
@@ -59,7 +54,6 @@ fn outputs(wram: &[u8]) -> Result<MotionOutputs, Outcome> {
     })
 }
 
-/// How the scroll last read her, from the words it reads as they stand.
 fn reading(wram: &[u8]) -> Result<Reading, Outcome> {
     let outputs = outputs(wram)?;
     let turns = outputs.turns;
@@ -92,16 +86,12 @@ impl OwnedInput {
         Frame {
             room: &self.room,
             samus: self.samus,
-            // `validate_step` holds `0941` and the room unchanged across the step.
             lead: LeadChanges::NONE,
             time_stopped: self.time_stopped,
         }
     }
 }
 
-/// Borrowed upstream facts certify only the indexed unchanged producer interval.
-/// They do not establish movement, placement, scroll production or downstream pixels.
-/// The case's call metadata must separately establish one complete ordinary follow.
 pub fn validate_step(prior: &[u8], current: &[u8]) -> Result<(), Outcome> {
     for record in [prior, current] {
         if word(record, 0x0998)? != 8
@@ -115,7 +105,6 @@ pub fn validate_step(prior: &[u8], current: &[u8]) -> Result<(), Outcome> {
     if word(current, 0x05b6)?.wrapping_sub(word(prior, 0x05b6)?) != 1 {
         return Err(unsupported("camera exactly one gameplay tick"));
     }
-    // Camera-owned view, remembered centre and receipt are deliberately absent.
     for at in [
         0x079b, 0x0af6, 0x0af8, 0x0afa, 0x0afc, 0x0a1c, 0x0a1e, 0x0a52, 0x0b4a, 0x0b36, 0x0941,
         0x0a78, 0x07a9, 0x07ab, 0x07ad, 0x07af,

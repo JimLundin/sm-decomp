@@ -1,8 +1,9 @@
 name: CI
 
 # The only workflow. The checks job runs the standards' runners from the pinned standards
-# (docs/BUILDING.md): the Rust tier's format, lint and test units with the suites of checks.toml,
-# then the Python tier on the tools. Each pass is a note on refs/notes/checks, so the job first
+# (docs/BUILDING.md). The Rust tier runs format, lint, test and the checks.toml suites,
+# including rust-comments. The Python tier checks tools. Each pass gets a note on
+# refs/notes/checks, so the job first
 # verifies the head against the notes on origin and runs nothing more when every unit has one: a
 # head its landing checked passes here without a build. Otherwise it restores the build, fetches
 # the ROM only when a ROM suite (replay, content-tests or faults) lacks a pass, runs both runners,

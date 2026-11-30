@@ -11,7 +11,6 @@ const DARK: Brightness = Brightness {
     blanking: Blanking::Blanked,
 };
 
-/// The State as a new game's preparation begins: dark, the preparation's work not begun.
 fn preparing() -> crate::production::played::State {
     let mut start = state(Vec::new());
     start.arrival = State {
@@ -60,13 +59,11 @@ fn frame(
 fn the_preparation_draws_the_random_number_once_and_its_own_waits_count_as_finished_frames() {
     let mut dark = preparing();
     let before = dark.clone();
-    // The intro's last frame of work, overrunning: nothing begins.
     frame(&mut dark, false, true, Readiness::NotYet);
     assert_eq!(dark.frame.random, before.frame.random);
     frame(&mut dark, true, false, Readiness::NotYet);
     let drawn = dark.frame.random;
     assert_ne!(drawn, before.frame.random);
-    // Its own waits for the frame's end begin no frame of work.
     frame(&mut dark, true, true, Readiness::NotYet);
     assert_eq!(dark.frame.random, drawn);
     assert_eq!(dark.frame.finished_frames, 2);
@@ -219,7 +216,6 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     );
     assert_eq!(arriving.arrival.arrival.stage, ArrivalStage::FadingIn);
     assert_eq!(arriving.arrival.arrival.brightness, DARK);
-    // Each frame of the fade in is a frame of play, then the fade's step: a level every two.
     for _ in 0..29 {
         frame(&mut arriving, true, true, Readiness::NotYet);
     }
@@ -235,9 +231,6 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
 
 #[test]
 fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
-    // samus-movement `NewlyCreated`: her body is 0 by 0 until a frame's start gives her pose's.
-    // Every frame the pad holds her from her creation on plays with no pose's body to read, so
-    // none is read before her first stepped frame.
     let mut content = content();
     content.movement = crate::production::MovementContent::unread();
     let mut arriving = preparing();
@@ -279,7 +272,6 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
         assert_eq!(arriving.samus.movement.pose, created, "her moves don't run");
         held += 1;
     }
-    // Her first stepped frame is the first to read a body: her pose's, at its start.
     let before = arriving.clone();
     assert_eq!(
         step(&mut arriving, &passing),

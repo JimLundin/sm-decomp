@@ -1,5 +1,7 @@
 # The title: loading, the skipped opening and the title screen
 
+Mechanisms: types::button
+
 What the player sees from the end of the power-on sequence until file select begins: black
 while the title's pictures load, the opening lighting up and, when A, B or Start is pressed,
 fading out at once, black again while the title tune loads, the title screen fading in, and,
@@ -198,3 +200,22 @@ finished frame.
 
 A stage that is a way out (`OpeningPlays`, `DemoBegins`, `FileSelectBegins`) belongs to the
 piece that follows: a further frame end there is Unsupported here [C-after-file-select].
+
+## Source references
+
+- [src/lib.rs](../../crates/clean/screens_title/src/lib.rs)
+  - `OpeningSkipped` (`title::finish_load`, `title::skip_pressed`)
+  - `SkipDims` (`rules::FastStep`, `rules::LARGEST_FAST_STEP`, `rules::REFERENCE_FAST_STEP`,
+    `rules::Rules::fast_step`, `title::skip_dim`)
+  - `TitleBegins` (`title::finish_frame`)
+  - `TitleBrightens` (`rules::FastStep`, `rules::Rules::fast_step`, `title::brighten`)
+  - `TitleLeaves` (`rules::Rules::leave_pace`, `title::LEAVE_STEP`, `title::leave`)
+  - `TitleLoads` (`title::finish_load`, `title::still_working`)
+  - `TitlePrepared` (`title::finish_frame`)
+  - `TitleWaits` (`rules::Rules::demo_wait`, `title::skip_pressed`, `title::wait`)
+- [clean/types/src/lib.rs](../../crates/clean/types/src/lib.rs)
+  - `TitleBegins` (`title::TitleState::begun`)
+  - `TitleLeaves` (`title::DimDelay`, `title::LeavePace`, `title::REFERENCE_LEAVE_PACE`,
+    `title::SLOWEST_LEAVE_PACE`)
+  - `TitleWaits` (`title::DemoCountdown`, `title::DemoWait`, `title::LONGEST_DEMO_WAIT`,
+    `title::REFERENCE_DEMO_WAIT`)

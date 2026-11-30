@@ -9,7 +9,6 @@ fn signed_clamp_keeps_the_fractional_word() {
         minus_sixteen_and_a_quarter,
         num::Wrapping(15),
     );
-    // Whole word −15, fraction C000, i.e. −14.25 px (decimal).
     assert_eq!(by, num::Wrapping(0xFFF1_C000));
 }
 

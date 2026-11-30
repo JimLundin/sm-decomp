@@ -1,8 +1,3 @@
-//! Independent observations of Ceres Ridley and the baby he holds, from her entering his room
-//! to his take-off: decoded from his enemy slot, his words, his tail's and the baby's, compared
-//! by part. His tail's hit on her is compared where it lands, on her energy, her protection and
-//! her push.
-
 use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source::{self, SlotField, WramWord};
 use boss_ceres_ridley::{
@@ -16,12 +11,9 @@ use core::num::{NonZeroU16, Wrapping};
 use enum_map::Enum as _;
 use types::{Pair, Px};
 
-/// Ceres Ridley's species word.
 const SPECIES: u16 = 0xE13F;
-/// The enemy slots.
 const SLOTS: u16 = 32;
 
-/// The baby's list pointer, the runs its figure has shown, and its position.
 const BABY_LIST: WramWord = WramWord {
     name: "CERES_RIDLEY_BABY_LIST",
     offset: 0x7806,
@@ -38,36 +30,27 @@ const BABY_Y: WramWord = WramWord {
     name: "CERES_RIDLEY_BABY_Y",
     offset: 0x8808,
 };
-/// Whether his tail and wings move: 1 once they do.
 const MOVING: WramWord = WramWord {
     name: "CERES_RIDLEY_MOVING",
     offset: 0x7804,
 };
-/// His roar's word: not 0 while he roars.
 const ROARING: WramWord = WramWord {
     name: "CERES_RIDLEY_ROARING",
     offset: 0x781E,
 };
 
-/// His tail's curl, the ideal angle between its segments.
 const TAIL_CURL: WramWord = WramWord {
     name: "CERES_RIDLEY_TAIL_CURL",
     offset: 0x201E,
 };
-/// His tail's segments: the first's x, each next one's 14h bytes on, its y 2 bytes after its x;
-/// the seventh is the tip.
 const TAIL_SEGMENT_X: u16 = 0x202C;
 const TAIL_SEGMENT_STRIDE: u16 = 0x14;
 const TAIL_SEGMENTS: u16 = 7;
-/// Maximum segment lengths, in subpixels, in observation order.
 const FLIGHT_LENGTH_CAPS: [u16; 7] = [512, 6144, 6144, 5632, 5632, 4608, 1280];
 
-/// The properties bit that keeps her touch and her shots from meeting him.
 const INTANGIBLE: u16 = 0x0400;
-/// The bytes of one of the body's colour sets: 11 colours.
 const BODY_SET_BYTES: u16 = 22;
 
-/// The baby's list before its first run, its fidget's eight entries and its glow's first.
 const BABY_NEW: u16 = 0xBF31;
 const FIDGET: [u16; 8] = [
     0xBF35, 0xBF39, 0xBF3D, 0xBF41, 0xBF49, 0xBF4D, 0xBF51, 0xBF55,
@@ -76,7 +59,6 @@ const GLOW: u16 = 0xBF61;
 const GLOW_STRIDE: u16 = 8;
 const GLOW_FIGURES: usize = 12;
 
-/// His roar's list entries for its first four figures, and for its fifth.
 const ROAR_FIGURES: [(u16, TimedRoarFigure); 4] = [
     (0xE698, TimedRoarFigure::First),
     (0xE69E, TimedRoarFigure::Second),
@@ -85,8 +67,6 @@ const ROAR_FIGURES: [(u16, TimedRoarFigure); 4] = [
 ];
 const ROAR_FIFTH: u16 = 0xE6AC;
 
-/// His take-off's list entries for its first four figures, as the step leaves them, and for its
-/// fifth.
 const TAKEOFF_FIGURES: [(u16, TimedTakeOffFigure); 4] = [
     (0xE925, TimedTakeOffFigure::First),
     (0xE92F, TimedTakeOffFigure::Second),
@@ -95,7 +75,6 @@ const TAKEOFF_FIGURES: [(u16, TimedTakeOffFigure); 4] = [
 ];
 const TAKEOFF_FIFTH: u16 = 0xE943;
 
-/// His hover's runs without reaching his point.
 const HOVER_RUNS: WramWord = WramWord {
     name: "CERES_RIDLEY_HOVER_RUNS",
     offset: 0x7800,
@@ -120,7 +99,6 @@ fn slot_word(wram: &[u8], slot: u16, field: SlotField) -> Result<u16, Outcome> {
         .map_err(|_| data_failure(None, "Ceres Ridley observation"))
 }
 
-/// The slot that holds Ceres Ridley, if any.
 fn slot(wram: &[u8]) -> Result<Option<u16>, Outcome> {
     for slot in 0..SLOTS {
         if slot_word(wram, slot, source::ENEMY_SPECIES)? == SPECIES {
@@ -134,8 +112,6 @@ pub(super) fn placed(wram: &[u8]) -> Result<bool, Outcome> {
     Ok(slot(wram)?.is_some())
 }
 
-/// What his phase shows of him beyond his State: whether her touch meets him, whether his tail
-/// and wings move, and whether he roars.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Shows {
     tangible: bool,
@@ -144,7 +120,6 @@ pub(super) struct Shows {
 }
 
 impl Shows {
-    /// What the model's phase shows.
     pub(super) const fn of(phase: RidleyPhase) -> Self {
         Self {
             tangible: phase.tangible() || flyby_holds_body(phase),
@@ -154,7 +129,6 @@ impl Shows {
     }
 }
 
-/// The flyby takes over drawing without clearing the dormant slot flags.
 const fn flyby_holds_body(phase: RidleyPhase) -> bool {
     matches!(
         phase,
@@ -165,13 +139,10 @@ const fn flyby_holds_body(phase: RidleyPhase) -> bool {
     )
 }
 
-/// Ceres Ridley as the record holds him, or none outside his room.
 pub(super) fn seed(wram: &[u8]) -> Result<Option<CeresRidley>, Outcome> {
     Ok(observed(wram)?.map(|(ridley, _)| ridley))
 }
 
-/// Ridley's enemy framework clock as the record holds it: his frame counter and his shake
-/// timer. Outside his room, a fresh clock.
 pub(super) fn clock(wram: &[u8]) -> Result<enemy_interactions::actor::ActorClock, Outcome> {
     let Some(slot) = slot(wram)? else {
         return Ok(enemy_interactions::actor::ActorClock::default());
@@ -182,7 +153,6 @@ pub(super) fn clock(wram: &[u8]) -> Result<enemy_interactions::actor::ActorClock
     })
 }
 
-/// Ceres Ridley as the record holds him with what his phase shows, or none outside his room.
 pub(super) fn observed(wram: &[u8]) -> Result<Option<(CeresRidley, Shows)>, Outcome> {
     let Some(slot) = slot(wram)? else {
         return Ok(None);
@@ -198,8 +168,6 @@ pub(super) fn observed(wram: &[u8]) -> Result<Option<(CeresRidley, Shows)>, Outc
         _ => return Err(unsupported("Ceres Ridley look observation")),
     };
     let [_, speed_x, speed_y, ..] = source::ENEMY_AI_VARIABLES;
-    // His fractions are his subpositions' high bytes; their low bytes stay 0, and a record
-    // with either low byte set holds a fraction he doesn't keep.
     let fraction = |field| match slot_word(wram, slot, field)?.to_be_bytes() {
         [high, 0] => Ok(high),
         [_, _] => Err(unsupported("Ceres Ridley fraction observation")),
@@ -269,7 +237,6 @@ fn fight_wings(wram: &[u8]) -> Result<FightWings, Outcome> {
     })
 }
 
-/// Where his seven tail segments are, tip last, as the record holds them once he moves.
 pub(super) fn tail_segments(wram: &[u8], phase: RidleyPhase) -> Result<Vec<Tail>, Outcome> {
     (0..TAIL_SEGMENTS)
         .map(|segment| {
@@ -294,10 +261,8 @@ pub(super) fn tail_segments(wram: &[u8], phase: RidleyPhase) -> Result<Vec<Tail>
         .collect()
 }
 
-/// The observed place of a tail segment once he moves.
 pub(super) type Tail = Option<Pair<Px>>;
 
-/// The places each link carries in flight, or their common resting place.
 pub(super) fn modelled_tail_segments(ridley: &CeresRidley) -> Vec<Tail> {
     if let Some(tail) = ridley.flight_tail {
         return tail.places().map(Some).into();
@@ -305,7 +270,6 @@ pub(super) fn modelled_tail_segments(ridley: &CeresRidley) -> Vec<Tail> {
     (0..TAIL_SEGMENTS).map(|_| ridley.tail()).collect()
 }
 
-/// Decode the carried shape independently of the engine's flight step.
 fn flight_tail(wram: &[u8]) -> Result<FlightTail, Outcome> {
     let bad = || unsupported("Ceres Ridley flight tail observation");
     let word = |offset| {
@@ -391,7 +355,6 @@ fn flight_tail(wram: &[u8]) -> Result<FlightTail, Outcome> {
     })
 }
 
-/// His phase from his slot's function, with its count and wait words and, roaring, his list.
 fn phase(wram: &[u8], slot: u16) -> Result<RidleyPhase, Outcome> {
     let [function, .., count, wait] = source::ENEMY_AI_VARIABLES;
     let count = slot_word(wram, slot, count)?;
@@ -401,7 +364,6 @@ fn phase(wram: &[u8], slot: u16) -> Result<RidleyPhase, Outcome> {
         0xA377 => RidleyPhase::Waiting {
             wait: RidleyWait::new(wait).ok_or_else(wait_unsupported)?,
         },
-        // A negative count would end the eye's fade at once, which the game never does.
         0xA389 => match NonZeroU16::new(count) {
             None => RidleyPhase::Awake,
             Some(steps) if count < 0x8000 => RidleyPhase::EyeFading { steps },
@@ -486,18 +448,14 @@ fn getaway(wram: &[u8], code: u16) -> Result<RidleyPhase, Outcome> {
     Ok(RidleyPhase::Getaway(state))
 }
 
-/// A wait or a count of runs that is not one he holds.
 fn wait_unsupported() -> Outcome {
     unsupported("Ceres Ridley wait observation")
 }
 
-/// The runs his wait word holds, in the byte his waits from his waking on fit in.
 fn runs(wait: u16) -> Result<u8, Outcome> {
     u8::try_from(wait).map_err(|_| wait_unsupported())
 }
 
-/// The roar's figure from his list and its timer: a figure of length `n` with its timer at `t`
-/// has shown `n − t + 1` runs.
 fn roar_figure(wram: &[u8], slot: u16) -> Result<RoarFigure, Outcome> {
     let list = slot_word(wram, slot, source::ENEMY_INSTRUCTION)?;
     if list == ROAR_FIFTH {
@@ -519,7 +477,6 @@ fn roar_figure(wram: &[u8], slot: u16) -> Result<RoarFigure, Outcome> {
         .ok_or_else(bad)
 }
 
-/// The take-off's figure from his list and its timer, as for the roar's.
 fn takeoff_figure(wram: &[u8], slot: u16) -> Result<TakeOffFigure, Outcome> {
     let list = slot_word(wram, slot, source::ENEMY_INSTRUCTION)?;
     if list == TAKEOFF_FIFTH {
@@ -541,7 +498,6 @@ fn takeoff_figure(wram: &[u8], slot: u16) -> Result<TakeOffFigure, Outcome> {
         .ok_or_else(bad)
 }
 
-/// The baby as the record holds it: its routine from its list, and its position once it has run.
 fn baby(wram: &[u8]) -> Result<Baby, Outcome> {
     let list = read(wram, BABY_LIST)?;
     if list == BABY_NEW {
@@ -571,7 +527,6 @@ fn baby(wram: &[u8]) -> Result<Baby, Outcome> {
     })
 }
 
-/// Each phase's code, with its count, its runs and its wait where it has them.
 fn phase_code(phase: RidleyPhase) -> (i64, u16, u8, u16) {
     match phase {
         RidleyPhase::Holding => (0, 0, 0, 0),
@@ -597,7 +552,6 @@ fn phase_code(phase: RidleyPhase) -> (i64, u16, u8, u16) {
     }
 }
 
-/// The take-off's figure as a code, 1 to 5 (0 before he takes off), with its runs.
 const fn takeoff_code(takeoff: Option<TakeOffFigure>) -> (i64, u8) {
     match takeoff {
         None => (0, 0),
@@ -614,7 +568,6 @@ const fn takeoff_code(takeoff: Option<TakeOffFigure>) -> (i64, u8) {
     }
 }
 
-/// The held roaring figure and its number of elapsed runs.
 const fn roar_figure_code(phase: RidleyPhase) -> (i64, u8) {
     match phase {
         RidleyPhase::Roaring {
@@ -648,8 +601,6 @@ const fn roar_figure_code(phase: RidleyPhase) -> (i64, u8) {
     }
 }
 
-/// Ridley's State by part, so a difference names the part that differs, with what his phase
-/// shows and his tail's segments; whether he is in the room first.
 pub(super) fn observations(ridley: Option<(&CeresRidley, Shows, &[Tail])>) -> Vec<Observation> {
     let mut fields = vec![Observation::quantity(
         "ridley.placed",

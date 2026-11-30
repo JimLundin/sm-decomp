@@ -1,5 +1,3 @@
-//! Indexed Ceres windows through the ordinary played room runner.
-
 use super::{Run, Stop, contact, fight_picture, open_rows, read_lock, ridley, seed_controller};
 use crate::replay::{
     Sources, appearance,
@@ -12,7 +10,6 @@ use crate::replay::{
     runner,
 };
 
-/// Comparison fields for the indexed claim. Other played fields still gate every turn.
 fn flyby_selection(field: &str) -> Option<FieldRole> {
     if field.starts_with("ceres.") || field.starts_with("quake.") || field == "finished-frames" {
         return Some(FieldRole::Output);
@@ -135,7 +132,6 @@ fn run(
 }
 
 pub(in crate::replay) const RETREAT_BODY: &str = "ridley.retreat.body";
-/// The names a tail case declares, the retreat's included.
 pub(in crate::replay) const TAIL_NAMES: [&str; 10] = [
     "ridley.tail.state",
     "movement.tail-reaction",

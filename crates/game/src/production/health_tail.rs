@@ -1,6 +1,3 @@
-//! Current Health, Drawing's energy history and the ordinary HUD in the scoped Ceres tail, played
-//! one whole frame at a time.
-
 use super::{AdmissionFault, ProductionFault, Unsupported};
 use interface_hud::{
     Ammunition, CancelButton, Controls, CountdownInputs, Dropped, Energy, FrameCount, FrameInputs,
@@ -10,111 +7,68 @@ use interface_hud::{
 use samus_health::{Impact, ProtectionFrames, WarningSound};
 use serde::{Deserialize, Serialize};
 
-/// Checked HUD content for the scoped caller.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
-    /// Identity of the independently authenticated initial quantities.
     pub origin_identity: [u8; 32],
-    /// Imported HUD pictures.
     pub pictures: HudPictures,
-    /// Imported map for the current area.
     pub map: interface_hud::HerMap,
 }
 
-/// The independently observed clock and equipment that admit a frame to Health.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Context {
-    /// The current clock is stopped.
     pub time_stopped: bool,
-    /// Current Varia equipment flag.
     pub varia: bool,
-    /// Current Gravity equipment flag.
     pub gravity: bool,
 }
 
-/// The scope's one admitted rule set for each owner it plays.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
-    /// Health's.
     pub health: samus_health::Rules,
-    /// The HUD's.
     pub hud: interface_hud::Rules,
 }
 
-/// The current room facts the powered-off mini-map reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MapInput {
-    /// Whether the mini-map runs this frame.
     pub runs: bool,
-    /// Whether something turned the mini-map on this frame.
     pub turned_on: bool,
-    /// Her position after her moves.
     pub position: types::Pair<u16>,
-    /// Current room on the map, with its bounds.
     pub room: Room,
-    /// Current map collection fact.
     pub map_collected: bool,
 }
 
-/// The HUD's neighbours' facts for its whole frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HudFrame {
-    /// The frame count as the frame begins.
     pub frame: FrameCount,
-    /// Her stock as the frame begins.
     pub stock_at_start: StockAtStart,
-    /// Who moves her as the frame begins.
     pub moved_by: MovedBy,
-    /// The item controls; this scope admits them only released.
     pub controls: Controls,
-    /// What the powered-off mini-map reads.
     pub map: MapInput,
-    /// Her energy capacity as the frame ends.
     pub capacity: u16,
-    /// Her reserve as the frame ends.
     pub reserve: Reserve,
-    /// Her ammunition as the frame ends.
     pub ammunition: Ammunition,
-    /// Mother Brain's first form falls this frame.
     pub mother_brain_falls: bool,
-    /// The item whose pickup this frame draws its icon, or `None`.
     pub collected: Option<SelectableItem>,
-    /// Why a switch makes no click, or `None`.
     pub muted_by: Option<Mute>,
-    /// The selection dropped before the status bar is drawn.
     pub dropped_before_status_bar: Dropped,
-    /// The selection dropped after the status bar is drawn.
     pub dropped_after_status_bar: Dropped,
-    /// What the escape countdown reads this frame: whether the scene runs it, its start and the
-    /// count of finished frames.
     pub countdown: CountdownInputs,
 }
 
-/// One whole frame's independently observed inputs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Frame {
-    /// Frames played since admission, which must match the carried count.
     pub played: u64,
-    /// The clock and equipment that admit the frame.
     pub context: Context,
-    /// Ridley's tail impact this frame, with the worth the record observes.
     pub tail: Impact,
-    /// The HUD's neighbours this frame.
     pub hud: HudFrame,
 }
 
-/// One played frame's outputs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Output {
-    /// Health's request to the Warning receiver.
     pub warning_sound: WarningSound,
-    /// The protection Drawing reads for the flash after damage.
     pub protection_drawn: ProtectionFrames,
-    /// Whether the HUD redrew its energy gauge.
     pub gauge_redrawn: bool,
 }
 
-/// Complete carried owners from one authenticated origin.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     origin_identity: [u8; 32],
@@ -125,7 +79,6 @@ pub struct State {
 }
 
 impl State {
-    /// Admit one origin before any frame.
     #[must_use]
     pub const fn new(
         origin_identity: [u8; 32],
@@ -149,27 +102,21 @@ impl State {
         Ok(())
     }
 
-    /// Complete carried HUD including gauge publication and cache.
     #[must_use]
     pub const fn hud(&self) -> &HudState {
         &self.hud
     }
 
-    /// Complete carried Health including its current protection.
     #[must_use]
     pub const fn health(&self) -> samus_health::State {
         self.health
     }
 
-    /// The whole energy Drawing last drew, which it compares with the next frame's.
     #[must_use]
     pub const fn drawn_energy(&self) -> u16 {
         self.drawn_energy
     }
 
-    /// Plays one whole frame: Health, then Drawing's energy history, then the HUD's frame of
-    /// play reading the frame's Health. Nothing is committed unless the whole frame is
-    /// supported.
     pub(super) fn advance(
         &mut self,
         content: &Content,
@@ -200,8 +147,6 @@ impl State {
         })
     }
 
-    /// The HUD's whole frame. The scope holds a quiet HUD: nothing selected or highlighted,
-    /// the mini-map off, the item controls released and no event raised.
     fn hud_frame(
         &self,
         content: &Content,

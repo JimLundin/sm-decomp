@@ -4,7 +4,6 @@ use crate::rom::{Lorom, RomAddress};
 use data::assets::intro::{Cue, GridSize, Picture, Shows, Step, StepAt, TextPlace};
 use data::level::Block;
 
-/// An image holding an invented scene where the importer reads one.
 struct Image(Vec<u8>);
 
 impl Image {
@@ -20,11 +19,8 @@ impl Image {
     }
 }
 
-/// Every list one picture held and gone back to, but page 5's and the baby's, which the
-/// tests read; the letters' and the pictures' drawings.
 fn scene() -> Image {
     let mut image = Image(vec![0; 0x68000]);
-    // Each object's header names its list four bytes in.
     for (header, list) in [
         (0xcf43, 0x9200),
         (0xcf49, 0x9250),
@@ -39,7 +35,6 @@ fn scene() -> Image {
     ] {
         image.put(0x8b, header, &[list]);
     }
-    // Page 5: the Japanese page skipped, nothing, "B" at (3, 4), the wait, the end.
     image.put(
         0x8c,
         0x9000,
@@ -47,13 +42,11 @@ fn scene() -> Image {
     );
     image.put(0x8c, 0x9250, &[0xae79, 1, 0x0101, 0xd683, 0xae91, 0x9698]);
     image.put(0x8c, 0xd683, &[0x8849]);
-    // Page 1: its first instruction, nothing, the wait for the fight, the end.
     image.put(0x8c, 0x9200, &[0xae43, 1, 0x0101, 0xd683, 0xae5b, 0x9698]);
     image.put(0x8c, 0xd68b, &[0x884d, 0x0101, 0x2001]);
     image.put(0x8c, 0x9100, &[0x80, 0x0d11, 0xd781, 0x971e, 0x9100]);
     image.put(0x8c, 0xd613, &[0x40, 0x0d11, 0xd781, 0x971e, 0xd613]);
     image.put(0x8c, 0xd781, &[0x88fd]);
-    // The baby: a count of 3, two pictures repeated, page 5's cue, one picture forever.
     image.put(
         0x8b,
         0x9000,

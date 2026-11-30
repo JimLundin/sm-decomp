@@ -1,5 +1,3 @@
-//! Append the mounted vent's current puff to the shared room picture.
-
 use crate::exact::oam::HIDDEN_Y;
 use crate::intent::{ScreenPoint, SpriteDraw};
 use crate::production::sprite_budget::Refusal;
@@ -8,10 +6,6 @@ use boss_ceres_ridley::{PuffFigure, VentFacing};
 use data::assets::{actors::SpriteRow, shaft::VentPictures};
 use types::sprite_budget::Placing;
 
-/// Append a puff figure at its projected, shaken screen origin.
-///
-/// # Errors
-/// [`Refusal`] when the sprite budget can't place the figure.
 pub fn append(
     batch: &mut NmiBatch,
     pictures: &VentPictures,

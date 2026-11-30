@@ -1,6 +1,3 @@
-//! Strict adapter for supplied vectors. `update` compares complete state/events/contacts;
-//! other operations intentionally observe only the named isolated cut and expected fields.
-//! Invented content is valid even when a stage does not read all its clips.
 use super::*;
 use core::num;
 use enum_map::{Enum, EnumMap};
@@ -40,9 +37,6 @@ struct Overrides {
     acceleration: Option<i16>,
     trail_interval: Option<u16>,
 }
-// The header's two sources: "constructed", or a recorded row's name and the cut it leaves.
-// Recorded vectors are read from that row's lean record and hold no content; only the
-// `created` vectors are recorded.
 enum Source {
     Constructed,
     Recorded { row: String, cut: u32 },
@@ -284,7 +278,6 @@ fn content(v: Value) -> Result<PowerBeam, String> {
     validate_content(&result)?;
     Ok(result)
 }
-// Test importer validation only; no production validation interface is introduced.
 fn validate_content(content: &PowerBeam) -> Result<(), String> {
     for id in content
         .flying_clips
@@ -330,7 +323,6 @@ fn invented_content(r: Axes<Radius>) -> PowerBeam {
         .collect(),
     }
 }
-// Invented cinematic missile content, as the vector file's missile notes describe it.
 const MISSILE_DAMAGE: u16 = 37;
 const MISSILE_ORIGIN: [i64; 2] = [-9, -3];
 const SAMUS_X: u16 = 30;
@@ -469,7 +461,6 @@ fn intro_shot_value(slot: ShotSlot, shot: &ShotState) -> Option<Value> {
         object!("slot":slot_number(slot),"kind":kind,"phase":phase(shot),"x":b.position.x.0,"y":b.position.y.0,"speed":b.speed.x.0,"trail":b.trail.0,"damage":b.damage.value(),"hold":b.remaining_hold.0,"next_frame":b.next_frame.index(),"radius":pair(b.radius).map(|v|v.0),"picture":b.picture.as_ref().map_or("None",|p|p.0.as_str())),
     )
 }
-// A puff's fixture age counts visits since its first picture; -1 awaits that picture.
 fn exhaust_clip_position(
     age: i64,
     frames: &[ExhaustFrame],
@@ -583,7 +574,6 @@ fn intro_input(f: &mut Fields, mode: UpdateMode) -> Result<UpdateInput, String> 
         }),
     };
     let mut inheritance = Inheritance::stationary();
-    // The drift fixture is the launch's signed `low(left_whole) * 256 + high(fraction)`.
     inheritance.left.whole = drift.wrapping_shr(BYTE);
     inheritance.camera_vertical_fraction = PixelFraction((drift & BYTE_MASK).wrapping_shl(BYTE));
     Ok(UpdateInput {
@@ -598,7 +588,6 @@ fn intro_input(f: &mut Fields, mode: UpdateMode) -> Result<UpdateInput, String> 
 fn intro_update(f: &mut Fields) -> Result<Value, String> {
     let content = arsenal(invented_content(radius(TEST_RADIUS)));
     let mut s = intro_state(f, &content.missile)?;
-    // Hold is a hidden beat: the intro skips the whole weapons step.
     let mode = match f.or("mode", "CannonAndShots".to_owned())?.as_str() {
         "CannonAndShots" => Some(UpdateMode::CannonAndShots),
         "ShotsOnly" => Some(UpdateMode::ShotsOnly),
@@ -784,7 +773,6 @@ fn state(v: Value) -> Result<State, String> {
 fn empty_state() -> State {
     State::newly_created()
 }
-// The State a creation replaces: the update operations' state form plus occupied puffs.
 fn replaced_state(f: &mut Fields) -> Result<State, String> {
     let missile = missile_content();
     let mut s = state(f.required("state")?)?;
@@ -794,7 +782,6 @@ fn replaced_state(f: &mut Fields) -> Result<State, String> {
     }
     Ok(s)
 }
-// Spec: NewlyCreated. A creation replaces whatever State was held, and brings no requests.
 fn creation(f: &mut Fields) -> Result<Value, String> {
     let _replaced = replaced_state(f)?;
     let made = State::newly_created();
@@ -1009,7 +996,6 @@ fn spawning(f: &mut Fields) -> Result<Value, String> {
 }
 fn origin(f: &mut Fields) -> Result<Value, String> {
     let input = cannon(f)?;
-    // This isolated cut reports aim resolution, not a successful firing event.
     Ok(cannon_origin(&input).map_or_else(||object!("valid":false,"pending_used":false),|(h,c)|object!("valid":true,"pending_used":input.pending_aim.is_some(),"heading":heading_name(h),"centre":pair(c.0))))
 }
 fn drift(f: &mut Fields) -> Result<Value, String> {
@@ -1213,8 +1199,6 @@ fn ending(f: &mut Fields, consume: bool) -> Result<Value, String> {
     };
     Ok(object!("phase":phase(current),"consumed":spent,"count":s.count.0,"trail":actual_trail))
 }
-// Isolated clip cut: the fixture's `removed` means update_clip requested removal, not that
-// State has been freed. Complete updates assert the resulting Free slot and count as well.
 fn animation(f: &mut Fields) -> Result<Value, String> {
     let mut b = body(f)?;
     let c = clip(f)?;
@@ -1229,8 +1213,6 @@ fn animation(f: &mut Fields) -> Result<Value, String> {
     out.insert("removed".into(), value(removed));
     Ok(Value::Table(out))
 }
-// Intentionally partial mode observation, measured by an ordinary update of a live shot.
-// The fixture checks movement occurred and no firing request occurred, not full state.
 fn mode_observation(f: &mut Fields, rules: Rules) -> Result<Value, String> {
     let mut s = empty_state();
     s.cooldown = FrameWord(f.required("cooldown")?);
@@ -1307,7 +1289,6 @@ fn observe(case: &Case, rules: Rules) -> Result<Value, String> {
     f.finish()?;
     Ok(result)
 }
-// Partial comparison is only for explicitly isolated observations in the supplied fixtures.
 fn compare_partial(expected: &Value, actual: &Value, path: &str) -> Result<(), String> {
     match (expected, actual) {
         (Value::Table(e), Value::Table(a)) => {
@@ -1418,9 +1399,6 @@ fn draw(f: &mut Fields) -> Result<Value, String> {
         let phase = fields.required::<String>("phase")?;
         let b = body(&mut fields)?;
         let consumed = fields.or("consumed", false)?;
-        // Legacy draw observations describe a Free candidate with body/picture fields;
-        // those are parsed as known fixture keys, but no such body is installed in State.
-        // Impact likewise has no consumed flag; its fixture flag describes an ignored hit.
         s.slots[slot] = match phase.as_str() {
             "Free" => ShotState::Free {
                 trail: FrameWord(0),
@@ -1458,9 +1436,6 @@ fn draw(f: &mut Fields) -> Result<Value, String> {
         object!("flying":pictures.flying.into_iter().map(intent).collect::<Vec<_>>(),"impact":pictures.impact.into_iter().map(intent).collect::<Vec<_>>()),
     )
 }
-// One invented intro fight: the lock turn releases, ShotsOnly turns fly and drop exhaust, the
-// encounter hits the same missile, its impact plays, then the intro hides. Values follow
-// MissileRelease through CinematicMissilePictures by hand from the invented content.
 #[test]
 fn intro_fight_lock_shots_only_hit_and_hide() -> Result<(), String> {
     const LOCK_X: u16 = 20;
@@ -1479,7 +1454,6 @@ fn intro_fight_lock_shots_only_hit_and_hide() -> Result<(), String> {
         &mut Fields::new(object!("fresh":true,"width_screens":0))?,
         UpdateMode::CannonAndShots,
     )?;
-    // Shots-only turns keep reading a fresh press; the inactive cannon ignores it.
     let shots_only = intro_input(
         &mut Fields::new(object!("fresh":true,"width_screens":0))?,
         UpdateMode::ShotsOnly,
@@ -1541,8 +1515,6 @@ fn intro_fight_lock_shots_only_hit_and_hide() -> Result<(), String> {
         return Err("impact continues".into());
     };
     assert_eq!(body.picture, Some(PictureId("Star".into())));
-    // The intro hides after both updates and on later beats: no presentation, no ageing,
-    // and no implicit weapon reset.
     let hidden = s.clone();
     let ExhaustSlot::Puff(puff) = &hidden.exhaust[PUFF_POSITION] else {
         return Err("exhaust survives the hide".into());
@@ -1622,7 +1594,6 @@ fn unusual_restored_state_and_content() -> Result<(), String> {
     let mut events = vec![];
     let first = prepare_shot(&mut state, &cannon, &content, &mut events);
     assert_eq!(first, Some(ShotSlot::Slot0));
-    // Intentionally isolated preparation cuts: the occupied zero-damage slot is replaced.
     state.cooldown = FrameWord(0);
     let second = prepare_shot(&mut state, &cannon, &content, &mut events);
     assert_eq!(second, first);
@@ -1698,7 +1669,6 @@ fn ordinary_late_consumption_and_drawing() -> Result<(), String> {
     let mut world = ScriptedWorld::new(vec![]);
     let mut expected = s.clone();
     let events = update(&mut s, &i, &c, rules, &mut world);
-    // Expected retained quantities are constructed from the input, not from the result.
     let mut expected_body = initial.clone();
     expected_body.trail = FrameWord(INITIAL_TRAIL);
     expected_body.remaining_hold = FrameWord(1);
@@ -1783,8 +1753,6 @@ fn ordinary_failed_preparation_and_existing_impact() -> Result<(), String> {
         Rules::REFERENCE,
         &mut world,
     );
-    // Spacing 257 to 256 permits the low-byte availability test; invalid aim leaves 1.
-    // Existing impact outside lifetime view still advances its hold, with no trail/motion.
     assert_eq!(s, expected);
     assert_eq!(events, vec![]);
     assert_eq!(world.visits, vec![]);
@@ -1873,7 +1841,6 @@ fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
     b.remaining_hold = FrameWord(0);
     b.next_frame = ClipFrame::at(1);
     b.picture = Some(PictureId("Spark".into()));
-    // Inactive frame retains Dots, rather than clearing the body appearance.
     let mut world = ScriptedWorld::new(vec![]);
     let events = update(&mut s, &i, &c, rules, &mut world);
     assert_eq!(s, expected);
@@ -1899,8 +1866,6 @@ fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
     Ok(())
 }
 
-// The ordinary update runs from beam content alone: beams move as usual, while a missile the
-// caller supplied no content for is held exactly as it is, asking World nothing.
 #[test]
 fn beam_only_update_holds_a_missile() -> Result<(), String> {
     let mut s = empty_state();

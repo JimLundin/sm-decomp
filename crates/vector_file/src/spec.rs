@@ -1,67 +1,36 @@
-//! A behaviour spec's entries, read by a clean crate's spec test and held to its vectors.
-//!
-//! The spec is the catalogue: each `### <Id>` heading with a `- kind:` line is an entry, and its
-//! `- summary:`, `- kind:`, `- switch:` and `- checked:` bullets are its fields (MODEL §5). A
-//! `### ` heading with no `- kind:` line is a section. Lines in fenced code blocks don't count.
-
 use std::collections::{BTreeMap, BTreeSet};
 
-/// What kind of behaviour an entry is: its `kind:` line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// A deliberate game rule.
     Mechanic,
-    /// Unintended behaviour the game has and the model reproduces.
     Quirk,
-    /// When a rule acts: order within a frame, slowdown and loading time.
     Timing,
-    /// Something a step reports for its caller to show or act on.
     Output,
-    /// A quirk of an output's encoding.
     Encoding,
 }
 
-/// How an entry can be adjusted: its `switch:` line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Switch {
-    /// `none`: always as the spec gives it.
     Fixed,
-    /// A named rule of its own may stand in for it.
     Toggle,
-    /// Its `params` come from `Rules`.
     Parameter,
 }
 
-/// How the spec checks an entry: its `checked:` line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Checked {
-    /// By recorded or constructed vectors.
     ByVectors,
-    /// On the original alone.
     OriginalOnly,
 }
 
-/// One spec entry: its heading and its catalogue bullets.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
-    /// The heading's id.
     pub id: String,
-    /// The summary, its continued lines joined with single spaces.
     pub summary: String,
-    /// Its kinds, in the order the line gives them; at least one.
     pub kinds: Vec<Kind>,
-    /// Its switch.
     pub switch: Switch,
-    /// How it is checked.
     pub checked: Checked,
 }
 
-/// Every entry of `spec`, in its order.
-///
-/// # Errors
-///
-/// The entry and its line, where an entry lacks a summary, kind, switch or checked line, gives a
-/// word outside the schema, has an id that isn't `UpperCamelCase`, or repeats an id.
 pub fn entries(spec: &str) -> Result<Vec<Entry>, String> {
     let mut errors = Vec::new();
     let mut found = Vec::new();
@@ -81,12 +50,6 @@ pub fn entries(spec: &str) -> Result<Vec<Entry>, String> {
     joined(&errors).map(|()| found)
 }
 
-/// Holds `spec` to its vectors: every entry checked by vectors is among `cited`, and every name
-/// in `cited` is an entry.
-///
-/// # Errors
-///
-/// What [`entries`] refuses, else each entry no vector cites and each cited name the spec lacks.
 pub fn check(spec: &str, cited: &[impl AsRef<str>]) -> Result<(), String> {
     let entries = entries(spec)?;
     let cited: BTreeSet<&str> = cited.iter().map(AsRef::as_ref).collect();
@@ -101,12 +64,6 @@ pub fn check(spec: &str, cited: &[impl AsRef<str>]) -> Result<(), String> {
     joined(&uncited.chain(unknown).collect::<Vec<_>>())
 }
 
-/// The names in the `entries` of every table in `vectors`' arrays of tables, at any depth,
-/// sorted and each once.
-///
-/// # Errors
-///
-/// Why `vectors` isn't TOML, or that an `entries` value isn't an array of strings.
 pub fn cited(vectors: &str) -> Result<Vec<String>, String> {
     let file: toml::Value = toml::from_str(vectors).map_err(|e| e.to_string())?;
     let mut names = BTreeSet::new();

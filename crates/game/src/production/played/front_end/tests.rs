@@ -10,10 +10,8 @@ use types::options::{FileBegins, Settings};
 use types::title::TitleStage;
 use types::{ControllerButton, RandomNumber, RandomSequence, Set};
 
-/// No slot holds a file, so a chosen one is a new file beginning with the intro.
 struct NewGame;
 
-/// Save memory starting a chosen file that begins this way, or none.
 struct Begins(Option<FileBegins>);
 
 impl screens_file_select::SaveMemory for Begins {
@@ -138,7 +136,6 @@ fn finished() -> FrameInput {
     end(types::FrameEnd::OneFinished(Set::default()))
 }
 
-/// The intro's content with no script, colour or set: the hand-on reads none.
 fn content() -> Content {
     Content {
         actors: None,
@@ -186,7 +183,6 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
     let lit = power_on(&state);
     assert_eq!(lit.screen, ScreenLight::Lit(Level::new(1).unwrap()));
     assert_eq!(lit.frames, FinishedFrames(1));
-    // The logo brightens, holds and dims on finished frames, then the sound loads.
     while power_on(&state).stage != PowerOnStage::SoundLoading {
         step(&mut state, finished()).unwrap();
     }
@@ -198,7 +194,6 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
     step(&mut state, ended).unwrap();
     assert_eq!(power_on(&state).stage, PowerOnStage::Settling);
     assert_eq!(power_on(&state).frames, FinishedFrames::ZERO);
-    // The settled game's first finished frame is the title's, counted and drawn.
     step(&mut state, finished()).unwrap();
     let State::Screens(screens) = state.clone() else {
         panic!("the title has not begun");
@@ -312,7 +307,6 @@ fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
     );
 }
 
-/// The screens with file select handed on to the options menu, the first slot chosen.
 fn options_begin() -> State {
     use types::file_select::{
         CopyAndClear, FadeWait, FileSelectStage, FileSelectState, MenuItem, MenuPhase, MenuState,
@@ -533,7 +527,6 @@ fn two_frames_finished_as_the_options_begin_play_the_whole_load() {
     assert_eq!(screens.counts.finished_frames, 7);
 }
 
-/// The screens in the options menu at this State, the count at 5.
 fn in_options(menu: types::options::OptionsState) -> State {
     State::Screens(Screens {
         screen: Screen::Options(Options {
@@ -703,7 +696,6 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
     assert_eq!(fault, Some(Fault::HandedOn(WayOut::CeresBegins)));
 }
 
-/// A started new file's cartridge, and the options menu at `menu` with its actor.
 fn options_with_run(
     menu: types::options::OptionsState,
 ) -> (State, super::Cartridge, crate::exact::save_files::Format) {
@@ -727,7 +719,6 @@ fn options_with_run(
     (state, cartridge, format)
 }
 
-/// Play one finished frame end with `pressed` through save memory's owner.
 fn play_with_cartridge(
     state: &mut State,
     cartridge: &mut super::Cartridge,

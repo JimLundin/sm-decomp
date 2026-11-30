@@ -1,22 +1,11 @@
-//! Measurements for the architecture lane (docs/ORACLE.md, appendix A): busy
-//! spans, door transitions, decompression calls, the HDMA-object handler's
-//! line timing and the CPU's APU port accesses. Each reads a run's frame
-//! records; the few game addresses come from the bank logs
-//! (https://patrickjohnston.org/bank/).
-
 use crate::record::{ApuAccessKind, FrameRecord, NmiKind};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-/// `$88:84B9` HDMA object handler: its two RTLs.
 pub const HDMA_HANDLER_RETURNS: [u32; 2] = [0x88_8516, 0x88_851b];
-/// `$80:B119` decompression (variable destination) and `$80:B271` to VRAM.
 pub const DECOMPRESSION_ENTRIES: [u32; 2] = [0x80_b119, 0x80_b271];
-/// Their RTLs, `$80:B13F` and `$80:B296`.
 pub const DECOMPRESSION_RETURNS: [u32; 2] = [0x80_b13f, 0x80_b296];
-/// The WRAM the watches peek: the decompression source pointer $47-$49.
 pub const PEEK: u32 = 0x47;
-/// Every address the measurements watch.
 pub const WATCHED: [u32; 6] = [
     HDMA_HANDLER_RETURNS[0],
     HDMA_HANDLER_RETURNS[1],
@@ -30,23 +19,16 @@ fn word(wram: &[u8], address: usize) -> u16 {
     u16::from_le_bytes([wram[address], wram[address + 1]])
 }
 
-/// The game state ($0998) values of a door transition: 9 (hit a door), $A
-/// and $B (loading the next room).
 const DOOR_STATES: [u16; 3] = [0x09, 0x0a, 0x0b];
 
-/// One decompression call.
 #[derive(Clone, Copy, Debug)]
 struct Decompression {
     entry: u32,
-    /// The compressed stream's 24-bit address.
     source: u32,
-    /// The frame and line it started at.
     start: (usize, u16),
-    /// The frame and line it returned at.
     end: Option<(usize, u16)>,
 }
 
-/// What a frame contributes, kept so spans can be summarised afterwards.
 #[derive(Clone, Debug)]
 struct Frame {
     overrun: Option<u32>,
@@ -57,7 +39,6 @@ struct Frame {
     apu_writes: usize,
 }
 
-/// A run's measurements, accumulated one frame at a time.
 #[derive(Clone, Debug, Default)]
 pub struct Measurements {
     frames: Vec<Frame>,
@@ -68,13 +49,11 @@ pub struct Measurements {
 }
 
 impl Measurements {
-    /// Fold in one frame's record (with the APU log and the watches on).
     pub fn frame(&mut self, record: &FrameRecord) {
         let index = self.frames.len();
         for hit in &record.hits {
             let (pc, beam) = (hit.pc, hit.beam);
             if DECOMPRESSION_ENTRIES.contains(&pc) {
-                // The source pointer at entry: $47-$48 and the bank in $49.
                 let [low, high, bank, _] = hit.peek;
                 let source = u32::from_le_bytes([low, high, bank, 0]);
                 self.open_decompression = Some(self.decompressions.len());
@@ -121,7 +100,6 @@ impl Measurements {
         });
     }
 
-    /// The summary, as Markdown lines (ids, frames, counts and beam positions).
     pub fn report(&self, rom: &[u8]) -> String {
         let mut text = String::new();
         let frames = self.frames.len();
@@ -134,7 +112,6 @@ impl Measurements {
             text,
             "- frames {frames}, busy (overrun NMI) frames {overrun}"
         );
-        // Busy spans: runs of overrun frames.
         let mut spans: Vec<(usize, usize)> = Vec::new();
         for (index, frame) in self.frames.iter().enumerate() {
             if frame.overrun.is_none() {
@@ -170,7 +147,6 @@ impl Measurements {
                 histogram.join(" ")
             );
         }
-        // Door transitions: runs of the door game states.
         let mut doors: Vec<(usize, usize)> = Vec::new();
         for (index, frame) in self.frames.iter().enumerate() {
             if !DOOR_STATES.contains(&frame.state) {
@@ -247,8 +223,6 @@ impl Measurements {
     }
 }
 
-/// The output size and command mix (counts of commands 0-7) of the
-/// compressed stream at `source` in the LoROM cartridge `rom`.
 pub fn decompressed_size(rom: &[u8], source: u32) -> (usize, [usize; 8]) {
     let mut address = source;
     let mut next = || {

@@ -1,5 +1,3 @@
-//! Imports the opening Ceres arrangement and the cues admitted by resident audio.
-
 mod effect;
 mod music;
 mod source;
@@ -23,12 +21,6 @@ const OPENING_ROUTE: [RoomId; 4] = [
     DEAD_SCIENTIST_ROOM,
 ];
 
-/// Imports the resident arrangement for a room reached from the Ceres elevator in the opening
-/// route. The elevator's initial state selects the song. Each subsequent room must retain it.
-///
-/// # Errors
-///
-/// Returns an error if the room or one of the required audio assets cannot be admitted.
 pub fn resident_ceres(rom: &Rom, selected: RoomId) -> Result<ResidentAudio, Refused> {
     let image = rom.lorom();
     let selection = opening_selection(image, selected)?;
@@ -72,7 +64,6 @@ fn selection_fault(id: RoomId) -> Refused {
     Refused::new(&format!("room {} opening music", id.0), Why::Unknown)
 }
 
-// The data selector is already a byte offset in the table of long pointers.
 const MUSIC_UPLOADS: RomAddress = RomAddress::new(0x8f, 0xe7e1);
 
 fn decode(rom: Lorom<'_>, selection: Music) -> Result<ResidentAudio, Refused> {

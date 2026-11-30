@@ -1,8 +1,5 @@
-//! Health's compared fields.
-
 use crate::replay::compare::Observation;
 
-/// Health's State by part, so a difference names the part that differs.
 pub(super) fn parts(health: &samus_health::State) -> [Observation; 6] {
     [
         ("health.energy.whole", health.energy.whole.get()),

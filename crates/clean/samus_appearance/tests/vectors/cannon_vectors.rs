@@ -1,6 +1,3 @@
-//! The cannon readiness histories, played a frame at a time through the one update, with her
-//! appearance State saved and restored between frames.
-
 use samus_appearance::{
     AppearanceState, CannonDelay, ControlEligibility, Frame, FramePart, HurtCount,
     ItemControlAnswer, ItemControls, Rules, SelectedItem,
@@ -18,28 +15,20 @@ use super::{
 pub struct CannonHistory {
     id: String,
     source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
     initial_delay: u8,
     steps: Vec<HistoryStep>,
 }
 
-/// What a step of a history is, as the file's comment names it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Operation {
-    /// A frame whose item controls run.
     Controls,
-    /// A frame whose item controls don't run.
     Skip,
-    /// A frame in which Samus is initialized.
     Initialize,
-    /// A selection change outside item controls.
     OutsideSelection,
-    /// A change that is not her cannon's: a pose, a clip, or a passage without initialization.
     Unrelated,
-    /// The picture of her gun reading readiness as the frame leaves it.
     Draw,
 }
 
@@ -67,8 +56,6 @@ struct HistoryStep {
 }
 
 impl HistoryStep {
-    /// The item controls' answer: the identities they start from and leave, and whether they
-    /// may switch. The HUD's one-shot mode, its switch event and frozen time are not part of it.
     fn answer(&self) -> ItemControlAnswer {
         ItemControlAnswer {
             before: self
@@ -88,7 +75,6 @@ impl HistoryStep {
         }
     }
 
-    /// Each field belongs to the operations that give it, so none takes a meaning elsewhere.
     fn validate(&self) {
         let controls = self.kind == Operation::Controls;
         let identities = controls || self.kind == Operation::OutsideSelection;
@@ -118,7 +104,6 @@ impl HistoryStep {
     }
 }
 
-/// The inputs of an animation vector an unrelated frame borrows its movement from.
 fn borrowed<'a>(file: &'a VectorFile, id: &str) -> &'a VectorInputs {
     &file
         .vector
@@ -128,13 +113,6 @@ fn borrowed<'a>(file: &'a VectorFile, id: &str) -> &'a VectorInputs {
         .inputs
 }
 
-/// The frame a step plays, with the clips it reads, if the step is a frame of play.
-///
-/// A selection change outside item controls and a drawing are a history's own steps: it plays
-/// no frame for them, and checks the delay as it stands. A pose or clip change is a frame whose
-/// movement takes another pose or clip and whose controls don't run; a passage without
-/// initialization is a frame with a passage entry and no controls. A frame of her item controls
-/// or her initialization alone brings her standing still.
 fn frame_of<'a>(
     step: &HistoryStep,
     file: &VectorFile,
@@ -183,10 +161,6 @@ fn frame_of<'a>(
     Some((played, moving_content("a cannon frame", given, library)))
 }
 
-/// Plays a history frame by frame from its initial delay, checking the delay after each step,
-/// and at each drawing whether the frame left the cannon free to follow. Her kept action and
-/// colours stay as they were, until an initialization sets her whole State as at
-/// initialization.
 fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
     let id = &history.id;
     let mut appearance = AppearanceState {

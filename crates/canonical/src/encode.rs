@@ -1,37 +1,25 @@
-//! Writes a value's bytes through serde, by the rules of the crate docs.
-
 use serde::ser::{self, Serialize};
 
 use crate::Error;
 
-/// The bytes of `value`.
-///
-/// # Errors
-/// [`Error::Custom`] when the value's serde code refuses, or it skips a field.
 pub fn to_bytes<T: Serialize + ?Sized>(value: &T) -> Result<Vec<u8>, Error> {
     let mut out = Vec::new();
     value.serialize(&mut Encoder { out: &mut out })?;
     Ok(out)
 }
 
-/// A length as the format writes it: a `u32`, saturating. A State's sequences are bounded far
-/// below `u32::MAX` elements, so the saturation never changes a length.
 fn length(len: usize) -> [u8; 4] {
     u32::try_from(len).unwrap_or(u32::MAX).to_le_bytes()
 }
 
-/// An enum's tag as the format writes it: one byte, in declaration order.
 fn tag(index: u32) -> u8 {
     u8::try_from(index).unwrap_or(u8::MAX)
 }
 
-/// Writes a value's bytes.
 struct Encoder<'o> {
     out: &'o mut Vec<u8>,
 }
 
-/// A sequence or map being written: its length first, filled in at the end, since serde
-/// needn't know it in advance.
 struct Counted<'e, 'o> {
     encoder: &'e mut Encoder<'o>,
     at: usize,
@@ -282,7 +270,6 @@ impl ser::SerializeTupleVariant for &mut Encoder<'_> {
     }
 }
 
-/// A skipped field would leave the fields after it in the wrong places.
 fn skipped(key: &'static str) -> Error {
     Error::Custom(format!(
         "field {key} is skipped, which the format can't place"

@@ -1,5 +1,3 @@
-//! The recorded pad and control authority at the intro's actor opportunity.
-
 use data::assets::playback as asset;
 pub use screens_playback::{CrossfadeCount, DemoPad, Handoff, SceneStart, WholeX};
 use screens_playback::{PadHold, ScenePad, TurnReadings};
@@ -7,7 +5,6 @@ use types::playback::PadAction;
 pub use types::playback::ScenePhase;
 use types::{Buttons, Set, button};
 
-/// Imported holds in the model's input format.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content(ScenePad);
 
@@ -30,40 +27,28 @@ impl From<asset::ScenePad> for Content {
     }
 }
 
-/// Imported pad content and the sole live playback phase.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Playback {
     content: Content,
     phase: ScenePhase,
 }
 
-/// What work Samus and weapons can perform on this room actor turn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Authority {
-    /// The played scene does not own this opportunity.
     Outside,
-    /// Controlled pose, weapons and subsequent intro movement/appearance.
     Controlled,
-    /// Existing projectile work and subsequent intro movement/appearance.
     BattleLocked,
-    /// Controlled pose and weapons complete on the release turn, with no subsequent
-    /// movement/appearance.
     Releasing,
 }
 
-/// An actor turn's pad, immediate finish handoff and work authority.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TurnReport {
-    /// Current and previous samples for the controlled pose and weapons update.
     pub pad: Option<DemoPad>,
-    /// Immediate finish, applied before the turn's ordinary pose choice.
     pub handoff: Option<Handoff>,
-    /// The work admitted on this turn.
     pub authority: Authority,
 }
 
 impl Playback {
-    /// Admit imported content with no active scene.
     #[must_use]
     pub fn new(content: asset::ScenePad) -> Self {
         Self {
@@ -72,19 +57,16 @@ impl Playback {
         }
     }
 
-    /// Current scene memory, including the last issued pad.
     #[must_use]
     pub const fn phase(&self) -> ScenePhase {
         self.phase
     }
 
-    /// Begin a scene before its first room actor opportunity.
     #[must_use]
     pub fn start(&mut self, scene: SceneStart) -> Option<Handoff> {
         start(&mut self.phase, &self.content, scene)
     }
 
-    /// Supply controls after the intro stage and before Samus's motion.
     #[must_use]
     pub fn turn(&mut self, x: WholeX, fade: CrossfadeCount) -> TurnReport {
         actor_turn(&mut self.phase, &self.content, x, fade)
@@ -96,21 +78,15 @@ fn start(phase: &mut ScenePhase, content: &Content, scene: SceneStart) -> Option
     report.handoffs.first().copied()
 }
 
-/// Scene activity that reaches a display cut.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cut {
-    /// The intro may install a scene independently from its first actor opportunity.
     pub start: Option<SceneStart>,
-    /// The pre-motion X and updated crossfade at the actual actor pad opportunity.
     pub actor: Option<(WholeX, CrossfadeCount)>,
 }
 
-/// Fresh playback publications on a display cut.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CutReport {
-    /// The scene entry event.
     pub start: Option<Handoff>,
-    /// The work authority and pad at the reached actor opportunity.
     pub actor: Option<TurnReport>,
 }
 
@@ -174,7 +150,6 @@ impl TurnReadings for Readings {
     }
 }
 
-/// The standard intro bindings expressed as the gameplay owner's buttons.
 #[must_use]
 pub fn buttons(actions: Set<PadAction>) -> Buttons {
     let bindings = [

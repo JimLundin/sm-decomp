@@ -1,5 +1,7 @@
 # Ceres enemy interactions and drawing
 
+Mechanisms: none
+
 C1, enemy-interactions. Covers ordinary power shots at Ceres doors and the shaft's mounted
 vent and burst pictures.
 Vectors: [enemy-interactions.toml](../../scenarios/vectors/enemy-interactions.toml).
@@ -186,3 +188,27 @@ actors' turns can produce a burst. Accept it before advancing the effect pool. A
 use the scrolled view, the newly advanced actor counts and effect figures, and the quake
 offset for that draw. The room quake can refresh actors after drawing. A held turn
 that only publishes a pending picture takes no actor, effect, drawing or refresh turns.
+
+## Source references
+
+- [src/actor.rs](../../crates/clean/enemy_interactions/src/actor.rs)
+  - `ActorShake` (`ActorClock`, `ActorClock::advance`, `ActorClock::refresh`,
+    `ActorDrawVisit::draw`)
+  - `PictureWindow` (`ActorDrawVisit::draw`)
+  - `ShaftActorDraw` (`ActorDrawVisit`, `ActorDrawVisit::schedule`)
+- [src/effect.rs](../../crates/clean/enemy_interactions/src/effect.rs)
+  - `EffectClip` (`ActiveEffect::advance`, `ClipFrame`, `EffectClip`, `EffectPhase`,
+    `EffectSlots::advance`)
+  - `EffectSlots` (`Burst`, `BurstKind`, `EffectSlots`, `EffectSlots::accept`)
+  - `PictureWindow` (`EffectSlots::pictures`)
+  - `ShaftPictureOrder` (`EffectSlots::pictures`)
+- [src/lib.rs](../../crates/clean/enemy_interactions/src/lib.rs)
+  - `BoxOverlap` (`Centre`, `ContactBox`, `ContactBox::overlaps_door`, `Radii`, `SIGN_BIT`,
+    `axis_overlap`)
+  - `ContactAllowed` (`ContactConditions`, `ContactConditions::allowed_box`, `DoorContact`,
+    `ProtectionFrames`, `ShotCount`, `consumption`)
+  - `FirstPowerShot` (`SHOT_SLOTS`, `ShotBody`, `ShotSlot`, `Shots`, `consumption`)
+- [src/picture.rs](../../crates/clean/enemy_interactions/src/picture.rs)
+  - `EffectSlots` (`EffectSlot`)
+  - `PictureWindow` (`FigureRequest`, `ScreenPoint::in_picture_window`)
+  - `ShaftPictureOrder` (`FigureRequest`, `PlacementSlot`, `ShaftPictureOrder`)

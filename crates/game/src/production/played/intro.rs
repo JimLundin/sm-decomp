@@ -1,9 +1,3 @@
-//! The intro from the opening through the final fade.
-//!
-//! The intro starts each flashback room and resumes its scripts after the room's turn.
-//! The discovery return publishes the final fade palette. Delivery and examination
-//! also restore the caret colours. The opening loader supplies the first page's palette.
-
 use data::assets::intro::{self as asset, Cue, Picture, Scene, Shows, Step};
 use enum_map::enum_map;
 use screens_intro::{
@@ -19,81 +13,45 @@ use types::intro::{
 };
 use types::{Colour, Pair, Palette};
 
-/// How a frame ended: its work finished, with whether a button went down as it began and
-/// audio's reply, or the frame lagged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameEnd {
-    /// The frame's work finished; whether any button was pressed anew, and whether a tune asked
-    /// for still waits to load.
     Finished {
-        /// Any button pressed anew this frame.
         pressed: bool,
-        /// Audio's reply as the frame began.
         track: TrackReply,
-        /// The selected encounter producer for the work frame.
         fight: FightInput,
     },
-    /// The frame lagged: its work goes on into the next.
     Lagged,
 }
 
-/// The fight producer selected by the caller.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FightInput {
-    /// Integrated production requires a room and encounter to run the fight.
     Integrated,
-    /// An independent encounter reply for a scoped intro frame.
     Scoped(FightReply),
-    /// Independently observed encounter replies for this scope.
     ScopedScene(EncounterReplies),
 }
 
-/// Why a frame was not played. State is unchanged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
-    /// The intro is done and this frame is the flight's.
     FlightBegins,
-    /// A finished frame that requires the Zebes fight room, demo and encounter.
     ZebesFightRoom,
-    /// The discovery room and encounter are required.
     DiscoveryRoom,
-    /// The room and Samus refused the reached opportunity.
     IntroRoom(super::intro_rooms::Fault),
-    /// The chosen file did not yet supply Samus.
     ActorUnstarted,
-    /// Recorded controls could not supply the reached room turn.
     IntroControls,
-    /// No observed suit selection and grapple activity for the reached room turn's hurt colours.
     HurtNeighbours,
-    /// An interrupted room frame lacks a certified phase.
     IntroTiming,
-    /// An unsupported weapon or content relation.
     IntroWeapon(crate::weapons_projectiles_bridge::Fault),
-    /// Missile travel needs a terrain contact outside the flashback's admitted room extent.
     IntroShotContact,
-    /// The encounter requested an effect whose recipient cannot yet play it.
     IntroRoomTurn,
 }
 
-/// The intro's State and the colours the screen shows, which the intro sets when a frame takes
-/// them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct State {
-    /// The model's State.
     pub intro: IntroState,
-    /// The screen's 256 colours.
     pub colours: Palette,
 }
 
-/// The intro as the options hand on to it, before its first frame (`IntroBegins`).
-///
-/// The stage `Begins`, the screen black and blanked with the fade's count 0, as the front end
-/// leaves it, and the rest at rest; the screen's colours black. Only the English pages are
-/// played.
-///
-/// # Errors
-/// [`Unsupported`] for a Japanese setting.
 pub fn begins(language: Language) -> Result<State, Unsupported> {
     let intro = IntroState {
         stage: IntroStage::Begins,
@@ -119,10 +77,6 @@ pub fn begins(language: Language) -> Result<State, Unsupported> {
     )
 }
 
-/// The intro as admitted, in the options' language: only the English pages are played.
-///
-/// # Errors
-/// [`Unsupported`] for a Japanese setting.
 pub fn admit(
     language: Language,
     intro: IntroState,
@@ -132,12 +86,6 @@ pub fn admit(
     Ok(State { intro, colours })
 }
 
-/// Play one frame of the intro. A lagged frame changes nothing and reports nothing.
-///
-/// # Errors
-/// [`Fault::FlightBegins`] on a finished frame once the intro is done, and
-/// [`Fault::ZebesFightRoom`] when the frame needs the Zebes fight room, and
-/// [`Fault::DiscoveryRoom`] when the discovery needs its room. State is unchanged.
 pub fn played(
     state: &mut State,
     frame: FrameEnd,
@@ -164,27 +112,19 @@ pub fn played(
     .map(Some)
 }
 
-/// The encounter cues delivered after room play.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EncounterReplies {
-    /// The Zebes fight cue.
     pub fight: FightReply,
-    /// The discovery cue.
     pub discovery: DiscoveryReply,
 }
 
 impl EncounterReplies {
-    /// Neither encounter cues a page turn.
     pub const QUIET: Self = Self {
         fight: FightReply::Fighting,
         discovery: DiscoveryReply::Playing,
     };
 }
 
-/// Advance a finished intro work frame around the selected room-play callback.
-///
-/// # Errors
-/// A room refusal or a required flight handoff leaves the intro unchanged.
 pub fn play_scene_frame(
     state: &mut State,
     pressed: bool,
@@ -207,10 +147,6 @@ pub fn play_scene_frame(
     Ok(report)
 }
 
-/// Advance a finished frame around the Zebes fight callback.
-///
-/// # Errors
-/// A refusal leaves the intro unchanged.
 pub fn play_work_frame(
     state: &mut State,
     pressed: bool,
@@ -227,14 +163,12 @@ pub fn play_work_frame(
     })
 }
 
-/// A staged intro frame and its room turn. The stage's outputs have already been published.
 #[derive(Debug, PartialEq, Eq)]
 pub struct PendingRoom {
     state: State,
     turn: RoomTurnAwaited,
 }
 
-/// Complete saved intro work after the stage report was published.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PendingRoomCheckpoint {
@@ -243,13 +177,11 @@ pub struct PendingRoomCheckpoint {
 }
 
 impl PendingRoom {
-    /// The stage result, which the room reads before it advances.
     #[must_use]
     pub const fn state(&self) -> &State {
         &self.state
     }
 
-    /// Save the staged state and the remaining turn together.
     #[must_use]
     pub fn checkpoint(&self) -> PendingRoomCheckpoint {
         PendingRoomCheckpoint {
@@ -258,7 +190,6 @@ impl PendingRoom {
         }
     }
 
-    /// Restore the remaining turn from its saved staged state.
     #[must_use]
     pub fn restore(saved: PendingRoomCheckpoint) -> Self {
         let PendingRoomCheckpoint { state, turn } = saved;
@@ -268,7 +199,6 @@ impl PendingRoom {
         }
     }
 
-    /// Continue the same work frame after room play.
     #[must_use]
     pub fn resume(
         self,
@@ -291,10 +221,6 @@ impl PendingRoom {
     }
 }
 
-/// Stage an intro frame at a cut before its room turn.
-///
-/// # Errors
-/// Returns the required flight handoff after the intro ends.
 pub fn interrupt_work_frame(
     mut state: State,
     pressed: bool,
@@ -344,7 +270,6 @@ fn without_room(
     Ok(EncounterReplies::QUIET)
 }
 
-/// The model's content from the imported scene.
 #[must_use]
 pub fn content(scene: &Scene) -> IntroContent {
     let sets = |sets: &asset::DissolveSets| DissolveSets {
@@ -390,7 +315,6 @@ pub fn content(scene: &Scene) -> IntroContent {
     }
 }
 
-/// A script's steps in the model's terms.
 fn script(steps: &[Step]) -> screens_intro::Script {
     steps
         .iter()
@@ -421,7 +345,6 @@ fn script(steps: &[Step]) -> screens_intro::Script {
         .collect()
 }
 
-/// A picture's name, for the platform to draw.
 fn name(picture: Picture) -> PictureName {
     PictureName(format!("{picture:?}"))
 }

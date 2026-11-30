@@ -1,5 +1,3 @@
-//! Adapter for the WX rows of the shared vector file.
-
 use boss_ceres_ridley::{
     CountdownStart, EscapeTrack, HeadingHold, PositionedGlyph, Stage, StrokeBeat, SubtitleHold,
     TypingWait, WARNING_GLOW_LOOKS, WarningArtProgress, WarningArtUpdate, WarningColourPair,
@@ -178,7 +176,6 @@ pub struct WarningEffectsRow {
     countdown: Option<[u8; 2]>,
 }
 
-/// Each slot has a different colour, so the comparison can tell which slot was copied.
 pub const fn foreground() -> WarningForeground {
     WarningForeground {
         palette_zero: WarningColourPair {
@@ -197,8 +194,6 @@ fn look(index: usize) -> Look {
 }
 
 fn english_cells(rows: &[EnglishCellRow]) -> (Vec<WarningEnglishCell>, Vec<&str>) {
-    // When the vector has no text fixture, it names none of the glyphs. Use 58 blank cells
-    // so the recorded end-of-text progress remains valid.
     if rows.is_empty() {
         return (
             (0..58)
@@ -232,7 +227,6 @@ fn english_cells(rows: &[EnglishCellRow]) -> (Vec<WarningEnglishCell>, Vec<&str>
 }
 
 fn art_run(names: &[String]) -> Vec<WarningArtUpdate<'_, &str>> {
-    // Each marker stands for one whole test tile. The schedule can mix sheets in a run.
     names
         .iter()
         .enumerate()
@@ -449,7 +443,6 @@ pub fn escape_activation_survives_restore() {
     };
     let mut warning = WarningState::ready();
     let mut activations = Vec::new();
-    // A one-batch, one-letter warning finishes well within 150 ordinary runs.
     for frame in 0..150 {
         inputs.finished = types::GameFrames(frame);
         let effects = boss_ceres_ridley::step_warning(&mut warning, inputs, &content);
@@ -470,8 +463,6 @@ pub struct ScheduleAfter {
     schedule: Vec<Vec<String>>,
 }
 
-/// `[[warning_schedule]]`: the content's batches, by invented names, and the batches of each
-/// art run in order (`WarningSchedule`).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ScheduleVector {

@@ -1,5 +1,3 @@
-//! The power-beam asset importer. Original pointers and control words stay at this edge.
-
 use crate::frames::{Entry, FrameList, SheetBuilder};
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
@@ -13,43 +11,26 @@ use data::assets::samus::{FrameNumber, map};
 const SHOTS: u8 = 0x93;
 const TRAIL_CODE: u8 = 0x90;
 
-/// Original places of one clip, for record decoding and reconstruction only.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClipPlaces {
-    /// Its named identity.
     pub id: ClipId,
-    /// Original addresses of its frames.
     pub frames: Vec<u16>,
-    /// The place of its ending.
     pub end: u16,
 }
 
-/// Verification-only mapping; no engine record holds these pointers.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Places {
-    /// Original picture pointers, indexed by our sprite identifier.
     pub pictures: Vec<u16>,
-    /// The original places of each named clip.
     pub clips: Vec<ClipPlaces>,
 }
 
-/// Content beside the original-place map used by the verifier.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Imported {
-    /// The engine's content records.
     pub content: Content,
-    /// Mapping used only to decode and check original records.
     pub places: Places,
 }
 
-/// Import all ten flight headings, the common impact and every named pose's muzzle.
-///
-/// # Errors
-///
-/// Returns [`Refused`] for malformed content or inconsistent pose identities.
 pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
-    // These are the two ordinary family references, not the heading-offset table.
-    // A zero first duration terminates before either a picture or command is consumed.
     let read = Reader::new(rom, "power beam trail");
     for table in [0xb5bb, 0xb609] {
         let animation = read.word(Place::new(TRAIL_CODE, table))?;
@@ -75,7 +56,6 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
     }
     let stationary = offsets(read.record("stationary muzzle offsets"), 0xc204, 0xc218)?;
     let moving = offsets(read.record("moving muzzle offsets"), 0xc22c, 0xc240)?;
-    // Read complete records even though muzzle content uses only aim and unsigned lift.
     let read = read.record("power beam muzzle");
     let definitions = read.bytes(POSE_DEFINITIONS, POSE_COUNT.saturating_mul(8))?;
     let mut muzzles: Vec<Muzzle> = Vec::new();
@@ -127,11 +107,6 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
     Ok(imported)
 }
 
-/// Check relations between owned records, including identifiers and repeat targets.
-///
-/// # Errors
-///
-/// Returns [`Refused`] when clips or pose descriptors cannot name valid content.
 pub fn validate(content: &Content) -> Result<(), Refused> {
     let power = &content.power;
     headings(|heading| {
@@ -275,8 +250,6 @@ impl<'a> Pools<'a> {
         id: ClipId,
         selector: u16,
     ) -> Result<TrailAppearanceId, Refused> {
-        // The registered power family has one appearance per heading. A different selector
-        // is not a registered appearance and must not alias neighbouring content.
         let appearance = match id {
             ClipId::Impact => TrailAppearance::Inactive,
             ClipId::Flight(heading) => {

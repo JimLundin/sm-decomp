@@ -1,5 +1,7 @@
 # Samus's turns in the intro fight
 
+Mechanisms: none
+
 The recorded controls decide the handoff and supply pad samples. Movement and
 appearance decide the accepted pose and clip. This contract determines what the
 room publishes and what its visible actor continues to do after the controls end.
@@ -160,3 +162,15 @@ samus-appearance). Existing shots advance and the cannon cooldown carries
 
 The last visible room turn runs before the intro hides her and the shots. The previous
 centre stays at the room's placement through each room.
+
+## Source references
+
+- [src/control.rs](../../crates/clean/samus_intro_turns/src/control.rs)
+  - `FinishIntroControlTurn` (`Authority::of`, `ControlTurn`, module, `control_turn`)
+- [src/state.rs](../../crates/clean/samus_intro_turns/src/state.rs)
+  - `IntroSamusCreated` (`IntroTurnsState::created`)
+  - `RememberIntroPose` (`IntroTurnsState::poses`, `IntroTurnsState::previous_centre`,
+    `IntroTurnsState::start_room`, `PoseHistory`, `PoseHistory::remember`)
+  - `SampleIntroBody` (`IntroTurnsState::radius`, `IntroTurnsState::sample_body`)
+- [clean/types/src/item_controls.rs](../../crates/clean/types/src/item_controls.rs)
+  - `FinishIntroControlTurn` (`ItemControls`)

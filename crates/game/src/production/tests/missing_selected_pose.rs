@@ -35,7 +35,6 @@ fn missing_selected_body_refuses_after_an_actual_pose_transition() {
         }
     );
 
-    // Exercise a later lookup whose absence would normally be excluded by content admission.
     let ProductionContent::Movement(content) = &mut Arc::make_mut(&mut production.context).content
     else {
         panic!("movement content");

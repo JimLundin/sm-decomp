@@ -1,5 +1,3 @@
-//! Read the Ceres shaft's fixed overlay uploads and ordered rotation track.
-
 pub mod vent;
 
 use crate::reader::{Reader, Refused};
@@ -16,10 +14,6 @@ const FIGURE: RomAddress = RomAddress::new(0xa6, 0xf921);
 const PLATFORM: RomAddress = RomAddress::new(0xa6, 0xf918);
 const ROTATION: RomAddress = RomAddress::new(0x89, 0xad5f);
 
-/// Read the overlay strip, both platform looks and the signed rotation samples.
-///
-/// # Errors
-/// An incomplete asset is refused.
 pub fn import(rom: Lorom<'_>) -> Result<Shaft, Refused> {
     let read = Reader::new(rom, "shaft overlay strip");
     let overlay = read.array::<OVERLAY_BYTES>(OVERLAY)?;
@@ -61,10 +55,6 @@ pub fn import(rom: Lorom<'_>) -> Result<Shaft, Refused> {
     })
 }
 
-/// Read the stationary figure shown during the overlay's rumble.
-///
-/// # Errors
-/// An incomplete spritemap is refused.
 pub fn overlay_figure(rom: Lorom<'_>) -> Result<Spritemap, Refused> {
     Reader::new(rom, "shaft overlay figure").spritemap(FIGURE)
 }

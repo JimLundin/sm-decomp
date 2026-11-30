@@ -1,6 +1,3 @@
-//! Verify that a cached row can be reused: its pinned inputs, its requested watches, and that
-//! it was recorded by the lsnes executable the oracle would run and by the lock's server.
-
 use std::path::Path;
 
 use oracle::lsnes::{executable, executable_sha256};

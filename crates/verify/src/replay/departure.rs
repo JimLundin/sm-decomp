@@ -1,4 +1,3 @@
-//! The departure fields the played run compares as the Landing Site loader starts receiving.
 mod observations;
 pub(super) mod scoped;
 pub(super) use observations::actual;

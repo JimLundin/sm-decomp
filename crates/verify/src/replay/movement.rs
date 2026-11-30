@@ -1,5 +1,3 @@
-//! Once-only movement admission and preceding-cut causal neighbour observations.
-
 use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source::{self, WramWord};
 use core::num::Wrapping;
@@ -36,10 +34,8 @@ fn unsupported(dependency: &str) -> Outcome {
 pub struct Content {
     pub movement: MovementContent,
     pub clips: import::samus::clips::Clips,
-    /// Her clips as production plays them, for her clip's look ahead.
     appearance: game::production::AppearanceContent,
     slopes: Slopes,
-    /// The blocks' importer, which gives each reacting cell its mark.
     reactions: data::blocks::Reactions,
     pub(super) rom: Rom,
 }
@@ -105,7 +101,6 @@ const fn heading(shot: Shot) -> Option<types::FiringDirection> {
     }
 }
 
-/// The only record-to-selected-state conversion. Subsequent cuts decode neighbours only.
 pub fn seed(wram: &[u8]) -> Result<Samus, Outcome> {
     if getaway(wram)? != samus_movement::Getaway::Idle {
         return Err(unsupported("movement seed inside a getaway shove"));
@@ -113,7 +108,6 @@ pub fn seed(wram: &[u8]) -> Result<Samus, Outcome> {
     observed_state(wram)
 }
 
-/// Decode movement fields for comparison, including a live shove cut.
 pub(super) fn observed_state(wram: &[u8]) -> Result<Samus, Outcome> {
     let pose = map::key_of(PoseId(word(wram, source::SAMUS_POSE)?))
         .ok_or_else(|| unsupported("movement seed pose"))?;
@@ -124,7 +118,6 @@ pub(super) fn observed_state(wram: &[u8]) -> Result<Samus, Outcome> {
         _ => return Err(data_failure(None, "movement speed mode")),
     };
     let magnitude = fixed(wram, source::SAMUS_Y_SPEED, source::SAMUS_Y_SUBSPEED)?;
-    // The backward leap is a jump: she is in the air throughout it.
     let airborne = matches!(
         pose.action,
         Action::Jumping
@@ -234,8 +227,6 @@ pub(super) fn jump_held(wram: &[u8]) -> Result<JumpHeld, Outcome> {
     })
 }
 
-/// Her knockback: the push time left (`18AA`), the side a hit pushes her to (`0A54`) and the
-/// push under way (`0A52`, 1 to 3 up, 4 or 5 down).
 fn knockback(wram: &[u8]) -> Result<Knockback, Outcome> {
     let time_left = u8::try_from(word(wram, source::SAMUS_KNOCKBACK_TIMER)?)
         .ok()
@@ -347,7 +338,6 @@ pub(super) struct Borrowed {
     pub world: MovementWorld,
 }
 
-/// Decode unselected current stimuli without reading selected pose, playhead or Ahead.
 pub(super) fn borrowed(
     current: &[u8],
     geometry: &[u8],
@@ -372,7 +362,6 @@ pub fn input(wram: &[u8], actual_pose: Pose, content: &Content) -> Result<Input,
     input_at(wram, wram, actual_pose, content)
 }
 
-/// Frame and geometry can have separately qualified consumption opportunities.
 pub(super) fn input_at(
     wram: &[u8],
     world_wram: &[u8],
@@ -403,9 +392,6 @@ pub(super) fn input_at(
         .get(usize::from(stage))
         .copied()
         .ok_or_else(|| data_failure(None, "appearance observed boost stage"))?;
-    // A movement case borrows the read-ahead, which asks her State for her step and the time
-    // left (spec §1.1). It borrows her animation alone; the rest of her appearance State is no
-    // input of the case, so it stands at her initialization's, which the query doesn't read.
     let appearance = samus_appearance::AppearanceState {
         animation: samus_appearance::Animation {
             playhead: samus_appearance::Playhead {
@@ -500,8 +486,6 @@ pub(super) fn enemy_roster(wram: &[u8]) -> Result<Vec<types::Hitbox>, Outcome> {
     Ok(boxes)
 }
 
-/// The room's refusal of her motion's question (`TheRoomRefuses`), named as the typed
-/// Unsupported dependency: the cell or the touch no producer answers.
 pub(super) fn refused(
     refused: &samus_movement::Refused<game::production::world::Refusal>,
 ) -> String {
@@ -529,8 +513,6 @@ pub(super) fn level_world(
         .map_err(|_| data_failure(None, "admitted movement world relation"))
 }
 
-/// The current room's cells and its blocks content, decoded from the record's level and the
-/// importer, without inventing an actor provider.
 pub(super) fn level_cells(
     wram: &[u8],
     content: &Content,
@@ -638,7 +620,6 @@ pub(super) const TRAVELS: [&str; 4] = [
 pub(super) const LANDING_FLOOR: &str = "movement.landing.floor";
 const WALL_TEST: &str = "movement.wall_test";
 const REACHED: &str = "movement.reached";
-/// Every name a movement case declares.
 pub(super) const NAMES: [&str; 14] = [
     "movement.position.x",
     "movement.position.y",
@@ -698,7 +679,6 @@ pub(super) fn landing_pose(pose: Pose) -> Observation {
     pose_observation("movement.landing.pose", pose)
 }
 
-/// The held jump count and whether the frame before landed or ended a jump.
 pub(super) fn jump_part(held: JumpHeld) -> Observation {
     let mut bytes = held.frames.0.to_le_bytes().to_vec();
     bytes.push(u8::from(held.before == FrameBefore::LandedOrEnded));

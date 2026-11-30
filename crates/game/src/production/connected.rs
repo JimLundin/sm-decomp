@@ -1,11 +1,3 @@
-//! One carried ordinary running frame through movement, appearance and camera.
-//!
-//! Each model is stepped once per frame through its whole-frame entry, in the played owner's
-//! order: her clip's read-ahead, her moves, her appearance's frame of play (her work prepared,
-//! her stride, her clip, the pose she takes and her drawing), then the camera following her.
-//! With the early mini-map selected, the map reads her position after her moves from movement's
-//! outcome. The frame commits every owner together or none.
-
 pub mod early_map;
 pub mod inputs;
 mod world;
@@ -16,75 +8,48 @@ use samus_appearance::Figure;
 use serde::{Deserialize, Serialize};
 use types::{Action, Facing, Sprite};
 
-/// Complete content for the connected selected owners.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
-    /// Checked body/cannon content.
     pub movement: MovementContent,
-    /// Checked clips and running paces.
     pub appearance: AppearanceContent,
 }
 
-/// Complete selected tuning bound to the saved context.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
-    /// Movement parameters.
     pub movement: samus_movement::Rules,
-    /// Appearance parameters.
     pub appearance: samus_appearance::Rules,
-    /// Camera parameters.
     pub camera: CameraRules,
 }
 
-/// The selected owners, carried frame to frame.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    /// Her movement.
     pub movement: samus_movement::Samus,
-    /// Her whole appearance State.
     pub appearance: samus_appearance::AppearanceState,
-    /// The figure she is drawn in.
     pub playing: samus_appearance::Figure,
-    /// The camera.
     pub camera: world_camera::Camera,
     completed: u64,
     early_map: Option<Box<early_map::State>>,
 }
 
-/// What one frame published.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Outputs {
-    /// Her appearance's sounds, in the order asked.
     pub sounds: Vec<samus_appearance::SoundOffer>,
-    /// Her stride's graphical contact, even when its sound is quieted.
     pub contact: Option<samus_appearance::GraphicalContact>,
-    /// Movement's complete outcome.
     pub movement: samus_movement::Outcome,
-    /// The camera as the frame leaves it.
     pub camera: world_camera::Camera,
 }
 
-/// Why a frame was not played. State is unchanged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
-    /// The room's geometry is malformed.
     Inputs,
-    /// An action, activity, liquid, booster, terrain or reaction outside the running family.
     Family,
-    /// Movement has no situation or content for her pose.
     Movement,
-    /// A figure she shows is outside the running family or has no imported clip.
     Figure,
-    /// The camera's room is malformed, or it did not last see her where she was.
     Camera,
-    /// The early map owner is missing, unexpected or refused its inputs.
     HudMap,
 }
 
 impl State {
-    /// Admit the selected owners' first State.
-    /// # Errors
-    /// A figure or pose outside the running family.
     pub fn new(
         movement: samus_movement::Samus,
         appearance: samus_appearance::AppearanceState,
@@ -107,9 +72,6 @@ impl State {
         })
     }
 
-    /// Select the early map owner before the first frame.
-    /// # Errors
-    /// A frame already played, or an owner already selected.
     pub fn with_early_map(mut self, hud: interface_hud::HudState) -> Result<Self, Fault> {
         if self.completed != 0 || self.early_map.is_some() {
             return Err(Fault::HudMap);
@@ -121,22 +83,16 @@ impl State {
         Ok(self)
     }
 
-    /// The early map's HUD and the position it last read, once a frame has played.
     #[must_use]
     pub fn early_map(&self) -> Option<(&interface_hud::HudState, Option<[u32; 2]>)> {
         self.early_map.as_ref().map(|map| (&map.hud, map.position))
     }
 
-    /// The frames played.
     #[must_use]
     pub const fn completed(&self) -> u64 {
         self.completed
     }
 
-    /// Check the owners against the running family and each other.
-    /// # Errors
-    /// A figure or pose outside the family, or an early map whose reading disagrees with the
-    /// frames played.
     pub fn validate(&self, content: &Content) -> Result<(), Fault> {
         drawn(self.playing, &content.appearance)?;
         if let Some(map) = &self.early_map
@@ -147,9 +103,6 @@ impl State {
         Ok(())
     }
 
-    /// Play one frame from `input`.
-    /// # Errors
-    /// Inputs or results outside the running family leave State unchanged.
     pub fn advance(
         &mut self,
         input: &inputs::Inputs,
@@ -236,7 +189,6 @@ impl State {
             &mut appearance,
             &content.appearance,
             &rules.appearance,
-            // No Health plays in this loop, so her hurt colours are outside it.
             &animation::frame_of_play(
                 super::played::animation_inputs(playing, selected, &outcome, input, input.energy),
                 None,
@@ -269,7 +221,6 @@ impl State {
     }
 }
 
-/// A frame starts in the running family: a plain running figure, facing left or right.
 fn running(figure: Figure, content: &AppearanceContent) -> Result<(), Fault> {
     if figure.pose.action != Action::Running
         || !matches!(figure.pose.facing, Facing::Left | Facing::Right)
@@ -279,8 +230,6 @@ fn running(figure: Figure, content: &AppearanceContent) -> Result<(), Fault> {
     drawn(figure, content)
 }
 
-/// A figure she may end a frame in: plain, with an imported clip. The pose she takes may
-/// leave the running family; the next frame then refuses to start.
 fn drawn(figure: Figure, content: &AppearanceContent) -> Result<(), Fault> {
     if figure.sprite != Sprite::Plain || content.get(figure).is_none() {
         return Err(Fault::Figure);
@@ -288,7 +237,6 @@ fn drawn(figure: Figure, content: &AppearanceContent) -> Result<(), Fault> {
     Ok(())
 }
 
-/// connected's fault for the model's: any refusal is a cell outside the family's terrain.
 const fn unmoved<R>(unmoved: &samus_movement::Unmoved<R>) -> Fault {
     match unmoved {
         samus_movement::Unmoved::Refused(_) => Fault::Family,

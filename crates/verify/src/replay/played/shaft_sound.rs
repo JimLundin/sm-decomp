@@ -1,5 +1,3 @@
-//! Native CPU-side Ambient sender comparisons. Reply reads are borrowed at the service boundary.
-
 use super::{Run, word};
 use crate::replay::{
     compare::Observation,
@@ -17,8 +15,6 @@ use types::audio::{CueAllowance, CueId, OfferPermission, Request, SenderProgress
 
 const OUTPUTS: usize = 2;
 
-/// Reply reads reconstructed from the acknowledged native cue and clear edges. Between edges
-/// the last acknowledged value gives the same CPU comparison at the scheduled service.
 pub(super) fn reply(
     trace: Option<&super::witnesses::shaft::Sound>,
     cut: u64,
@@ -235,8 +231,6 @@ pub(in crate::replay::played) fn run(
                 result.resumed()?;
             }
         }
-        // The cut leaves two cues queued while the sender waits for a clear reply.
-        // Resume across both queued presentations and the final clear.
         if final_offer {
             let sender = &live.state.shaft_sound.sender;
             if sender.queue.cues().len() != 2 || sender.progress != SenderProgress::AwaitClear {

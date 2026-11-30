@@ -1,0 +1,39 @@
+[[exception]]
+path = "crates/clean/boss_ceres_ridley/src/flight_tail.rs"
+rule = "comment"
+reason = "the clean-room mirror scan reads GetawayBackdrop from the start of run"
+
+[[exception]]
+path = "crates/clean/interface_hud/src/status_bar.rs"
+rule = "comment"
+reason = "the clean-room mirror scan reads SwitchClick from the start of draw_status_bar"
+
+[[exception]]
+path = "crates/clean/run_progress/src/inventory.rs"
+rule = "comment"
+reason = "the clean-room mirror scan reads TakingItems from the start of take"
+
+[[exception]]
+path = "crates/clean/samus_movement/src/change.rs"
+rule = "comment"
+reason = "the clean-room mirror scan reads WallJump from the start of take_pose"
+
+[[exception]]
+path = "crates/clean/samus_movement/src/step.rs"
+rule = "comment"
+reason = "the clean-room mirror scan reads GetawayTravels from the start of react_after_draw"
+
+[[exception]]
+path = "crates/clean/world_camera/src/lib.rs"
+rule = "comment"
+reason = "the clean-room mirror scan reads TheLeadSetting from the start of step"
+
+[[exception]]
+path = "tools/cleanroom/rule_fixtures/**/*.rs"
+rule = "comment"
+reason = "the clean-room rules tests read these sources as data, including comments with denied API names and a prologue above the doctest guard"
+
+[[exception]]
+path = "tools/cleanroom/scan_fixtures/*.rs"
+rule = "comment"
+reason = "the clean-room vocabulary scanner tests read these sources as data and scan their comments"

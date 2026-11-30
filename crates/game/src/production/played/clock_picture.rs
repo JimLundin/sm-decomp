@@ -1,5 +1,3 @@
-//! Encode the countdown's part of each prepared and published sprite buffer.
-
 use data::assets::countdown::Figures;
 use interface_hud::CountdownPicture;
 use serde::{Deserialize, Serialize};
@@ -7,12 +5,9 @@ use serde::{Deserialize, Serialize};
 use crate::production::hud::CountdownFigures;
 use crate::state::video::NmiBatch;
 
-/// Timer sprites in OAM order. Each piece carries four low bytes and its two high bits.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct ClockPicture {
-    /// Timer sprites prepared by room or passage work.
     pub prepared: Vec<[u8; 5]>,
-    /// Timer sprites copied to physical OAM at publication.
     pub published: Vec<[u8; 5]>,
 }
 
@@ -31,9 +26,6 @@ impl ClockPicture {
         Some(drawn)
     }
 
-    /// Spec: `CountdownShown`, `CountdownLayout`. Prepare `picture`: a shown countdown is drawn
-    /// anew, an absent one leaves no timer sprites, and one kept leaves the prepared sprites as
-    /// they are.
     pub(super) fn prepare(&mut self, figures: &Figures, picture: CountdownPicture) -> Option<()> {
         if picture == CountdownPicture::Kept {
             return Some(());
@@ -62,7 +54,6 @@ impl ClockPicture {
         Some(())
     }
 
-    /// A step outside play: `picture` is the HUD's for the step, by what the doors draw.
     pub(super) fn passage(
         &self,
         figures: &Figures,

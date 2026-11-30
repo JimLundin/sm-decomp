@@ -1,18 +1,11 @@
-//! The follow-up brief a refused import writes beside the lane: each finding as the import
-//! reported it, for the same implementer's next session. A name scan finding keeps its file,
-//! line and class and drops what it found, so the brief never names a word the lexicon holds.
-
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-/// How a refusal's message ends; `import` refuses with it after its findings.
 pub const REFUSED: &str = "; nothing applied";
-/// The brief's file name in the lane folder.
 pub const BRIEF: &str = "refusal-brief.md";
 
 const SCAN: &str = "scan: ";
 
-/// A name scan line, `scan: PATH:LINE: CLASS: DETAIL`, without its detail.
 fn redacted(line: &str) -> Option<(String, String)> {
     let rest = line.strip_prefix(SCAN)?;
     let mut parts = rest.splitn(4, ": ");
@@ -22,7 +15,6 @@ fn redacted(line: &str) -> Option<(String, String)> {
     Some((path.to_owned(), format!("{SCAN}{path}:{number}: {class}")))
 }
 
-/// The brief for a refused import of `domain`, from the import's refusal message.
 pub fn brief(domain: &str, export_commit: &str, head: &str, refusal: &str) -> String {
     let mut out = format!(
         "# Follow-up for {domain}\n\nThe import of the export at `{export_commit}` (head \

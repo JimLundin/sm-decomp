@@ -47,7 +47,6 @@ fn body_and_line_are_kept() {
     assert!(body.contains("Rolling"));
 }
 
-/// A spec whose one entry cites one address, so its source is one routine.
 const SPEC: &str = "### Rolling\n\nShe rolls ($91:8000).\n";
 
 fn gate(model: &str) -> (usize, bool) {

@@ -9,7 +9,6 @@ use core::num::Wrapping;
 use types::{Pair, Parts as _, Side};
 use world_quake::{QuakeDirection, QuakeReach};
 
-/// Ceres Ridley in flight, `phase`, at `position`, moving by `speed`.
 fn flying(phase: FlightPhase, position: Pair<i16>, speed: Pair<i16>) -> CeresRidley {
     CeresRidley {
         phase: RidleyPhase::InFlight(phase),
@@ -26,7 +25,6 @@ fn flying(phase: FlightPhase, position: Pair<i16>, speed: Pair<i16>) -> CeresRid
     }
 }
 
-/// Her room with Ridley in it, her energy `energy` as the frame starts.
 fn his_room(ridley: CeresRidley, energy: u16, doors: Vec<CeresDoor>) -> State {
     let mut room = state(doors);
     room.station.ridley = Some(ridley);
@@ -35,8 +33,6 @@ fn his_room(ridley: CeresRidley, energy: u16, doors: Vec<CeresDoor>) -> State {
     room
 }
 
-/// Slowing at x 41 with 1,000/256 px a run leftward: his move meets the room's left side
-/// fast.
 fn into_the_left_side() -> CeresRidley {
     flying(
         FlightPhase::Slowing,
@@ -45,7 +41,6 @@ fn into_the_left_side() -> CeresRidley {
     )
 }
 
-/// A Ceres door open, far right of her.
 fn far_door() -> CeresDoor {
     let her = fixtures::samus().position;
     CeresDoor {
@@ -61,8 +56,6 @@ fn far_door() -> CeresDoor {
     }
 }
 
-/// Hovering far from his point, he reads her energy as the frame starts it: at 29 he gives
-/// up and starts retreating, at 30 he hovers on.
 #[test]
 fn her_energy_as_the_frame_starts_reaches_his_hover() {
     let hovering = flying(
@@ -84,8 +77,6 @@ fn her_energy_as_the_frame_starts_reaches_his_hover() {
     );
 }
 
-/// Meeting the room's left side fast, his shake reaches the room's quake: the back layers,
-/// sideways, 3 px, for 12 frames, of which the frame's update spends the first.
 #[test]
 fn his_sideways_shake_reaches_the_rooms_quake() {
     let mut room = his_room(into_the_left_side(), 99, Vec::new());
@@ -139,7 +130,6 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
         effects: super::shaft::ShaftEffects::default(),
         locked: false,
     });
-    // Zero would start a strong shake. The burst's shared draw crosses the door's threshold.
     let mut random = room.frame.random;
     let mut palette = room.palette;
     let mut content = content();
@@ -171,10 +161,6 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
     assert_eq!(shake.remaining.get(), 2);
 }
 
-/// Ridley runs before the doors: a door that would start the escape's shake on a steady
-/// room finds his under way and starts none, so his shake is the one that runs. The game
-/// never has both on one run (a door shakes only in the escape, he only in the fight), so
-/// this is the order of the room's enemies, unproved by any record.
 #[test]
 fn a_door_finds_his_shake_under_way_and_starts_none() {
     let mut steady = state(vec![far_door()]);

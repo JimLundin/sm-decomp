@@ -1,5 +1,3 @@
-//! Movement and consumer stimuli, admitted independently of the later touchdown observations.
-
 use std::{
     collections::VecDeque,
     path::{Path, PathBuf},

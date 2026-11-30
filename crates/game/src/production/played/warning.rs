@@ -1,5 +1,3 @@
-//! Connect the warning model to the room's art, actors and downstream owners.
-
 use super::{Fault, HudFrame, frame};
 use boss_ceres_ridley::{
     EscapeActivation, EscapeTrack, FadeSteps, PositionedGlyph, WarningArtUpdate, WarningColourPair,
@@ -16,7 +14,6 @@ use world_doors::{Doors, Palette};
 
 use crate::production::shaft::passage_fade;
 
-/// Checked warning art and text for the admitted file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
     art: Art,
@@ -26,9 +23,6 @@ pub struct Content {
 }
 
 impl Content {
-    /// Prepare the imported art for the language chosen by the file.
-    ///
-    /// Returns `None` for unsupported language or incompatible text art.
     #[must_use]
     pub fn new(art: Art, language: Language) -> Option<Self> {
         if language != Language::English || art.english.is_empty() {
@@ -57,27 +51,18 @@ impl Content {
     }
 }
 
-/// Warning effects ready for the room's distinct consumers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Output {
-    /// The warning phase and its progress after this turn.
     pub state: WarningState,
-    /// Tile replacements for the exact drawing consumer.
     pub art: Vec<SheetPatch>,
-    /// Positioned high-priority cell replacements.
     pub text: Vec<Letter>,
-    /// The warning's delayed track offer.
     pub music: Option<EscapeTrack>,
-    /// The warning's stroke offer for the second effects channel.
     pub stroke: Option<WarningStroke>,
-    /// The one-shot request to the station, progress and HUD.
     pub activation: Option<EscapeActivation>,
-    /// The glow's colours, each with its place on the screen's palette (`WarningGlow`).
     pub glow: Vec<(usize, Colour)>,
 }
 
 impl Output {
-    /// The warning's request to run-progress.
     #[must_use]
     pub const fn progress_report(&self) -> Option<run_progress::Report> {
         match self.activation {
@@ -226,7 +211,6 @@ pub(super) fn run(
     })
 }
 
-/// The glow's colours to the screen, on the warning's turn.
 pub(super) fn show_glow(output: &Output, palette: &mut Palette) -> Result<(), Fault> {
     for &(position, colour) in &output.glow {
         *palette

@@ -1,5 +1,3 @@
-//! One indexed acceptance runner over production-owned state and independent observations.
-
 mod admission;
 mod appearance;
 mod audio;
@@ -54,18 +52,12 @@ use index::{Case, Start};
 use result::{CaseResult, Outcome};
 use std::path::{Path, PathBuf};
 
-/// Local and CI supply the same paths; selected cases read only their required pinned data.
 #[derive(Clone, Debug, Default)]
 pub struct Sources {
-    /// Pinned record cache directory.
     pub cache: PathBuf,
-    /// Original input bundle directory.
     pub bundle: PathBuf,
-    /// Player ROM path, checked by its importer.
     pub rom: PathBuf,
-    /// Hash-pinned compact native fixture directory.
     pub native: PathBuf,
-    /// Oracle lock path used to validate selected records.
     pub lock: PathBuf,
 }
 
@@ -86,7 +78,6 @@ fn row_cache(sources: &Sources, row: &str, last: u64) -> Result<crate::cache::Ca
     crate::cache::Cache::open(&sources.cache, row).map_err(cache_failure(None))
 }
 
-/// Admit and replay one case through production with carried selected state.
 #[must_use]
 pub fn run(case: &Case, sources: &Sources) -> CaseResult {
     let mut receipt = runner::Receipt::default();
@@ -139,7 +130,6 @@ fn data_failure(cut: Option<u64>, source: &str) -> Outcome {
     }
 }
 
-/// A draw the sprite budget refuses at `cut`, a held boundary.
 fn sprite_refusal(
     cut: Option<u64>,
 ) -> impl FnOnce(game::production::sprite_budget::Refusal) -> Outcome {
@@ -149,7 +139,6 @@ fn sprite_refusal(
     }
 }
 
-/// A binding at `cut` the save format has no word for, a held boundary.
 fn unencodable(cut: Option<u64>) -> impl FnOnce(game::exact::save_files::Unencodable) -> Outcome {
     move |button| Outcome::Unsupported {
         cut,
@@ -157,7 +146,6 @@ fn unencodable(cut: Option<u64>) -> impl FnOnce(game::exact::save_files::Unencod
     }
 }
 
-/// A row's cache that can't be read at `cut`, as its [`CacheError`] says.
 fn cache_failure(cut: Option<u64>) -> impl FnOnce(CacheError) -> Outcome {
     move |error| data_failure(cut, &error.to_string())
 }
@@ -233,10 +221,6 @@ fn append_digest(bytes: &mut Vec<u8>, cut: u64, expected: &[Observation]) {
     }
 }
 
-/// Read a complete strict case index.
-///
-/// # Errors
-/// Missing, malformed and empty indices are rejected.
 pub fn read_index(path: &Path) -> Result<index::IndexSnapshot, index::IndexFault> {
     index::IndexSnapshot::read(path)
 }

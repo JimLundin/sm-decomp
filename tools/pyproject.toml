@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "The repository's tools: the lane, CI, oracle, clean-room and fault tools"
 requires-python = ">=3.15"
 dependencies = [
+    "checks",
     "ordered",
     "tree-sitter==0.27.0",
     "tree-sitter-rust==0.24.2",
@@ -23,6 +24,7 @@ record-caches = "sm_tools.oracle.shell.record_caches:main"
 relock = "sm_tools.oracle.shell.relock:main"
 replay = "sm_tools.ci.shell.replay:main"
 replay-data = "sm_tools.ci.shell.replay_data:main"
+rust-comments = "sm_tools.ci.shell.rust_comments:main"
 required-witnesses = "sm_tools.ci.shell.required_witnesses:main"
 volume = "sm_tools.ci.shell.volume:main"
 worktree = "sm_tools.lane.shell.worktree:main"
@@ -42,6 +44,7 @@ dev = [
 required-version = ">=0.13"
 
 [tool.uv.sources]
+checks = { git = "https://github.com/JimLundin/standards", subdirectory = "checks", rev = "055a7fa79763809581e7402bf783be0cb33b0391" }
 ordered = { git = "https://github.com/JimLundin/standards", subdirectory = "python/ordered", rev = "055a7fa79763809581e7402bf783be0cb33b0391" }
 
 [tool.importlinter]
@@ -53,6 +56,10 @@ type = "layers"
 containers = ["sm_tools.ci", "sm_tools.cleanroom", "sm_tools.faults", "sm_tools.lane", "sm_tools.oracle"]
 layers = ["(__main__)", "shell", "core"]
 exhaustive = true
+
+[tool.basedpyright]
+typeCheckingMode = "all"
+extraPaths = ["src", "."]
 
 [tool.pytest]
 strict = true

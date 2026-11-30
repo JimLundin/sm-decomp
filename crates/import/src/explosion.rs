@@ -1,5 +1,3 @@
-//! Resolve the station explosion's art, placements and finite animation tracks at the ROM edge.
-
 use crate::frames::{Entry, FrameList, SheetBuilder};
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
@@ -134,10 +132,6 @@ fn positive(read: Reader<'_>, word: u16) -> Result<NonZeroU8, Refused> {
         .ok_or_else(|| read.refused(Why::Layout))
 }
 
-/// Import the settled station drawing and its animation tracks.
-///
-/// # Errors
-/// Refuses unavailable art, unsupported lists, and values outside the model's types.
 pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
     let read = Reader::new(rom, "station explosion");
     let mut art = Drawings {

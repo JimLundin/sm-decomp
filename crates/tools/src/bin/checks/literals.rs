@@ -1,15 +1,3 @@
-//! Numeric literals a change adds to game outside its exact encoders and output state.
-//! The baseline records their counts by location. Each spelling's total can only shrink
-//! relative to the literals in scope at the merge base.
-//!
-//! A literal is keyed by its file, the items enclosing it (`impl Arrival::const MUSIC_WAITS`) and
-//! its spelling, so moving lines within an item keeps its entry. Two kinds are left out:
-//! - decimal `0` and `1`, with or without a type suffix: they start counts, index the first
-//!   element and step by one far more often than they carry a game value, and listing each would
-//!   bury the baseline. A behaviour value of 0 or 1 is still caught where it is copied from
-//!   verify, by the copy check.
-//! - test code: `#[cfg(test)]` or `#[test]` items and the `tests.rs` and `tests/` files.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
@@ -60,7 +48,6 @@ impl Lexer<'_> {
             .nth(1)
     }
 
-    /// Whether `#`s then `"` follow, opening a raw string, rather than a raw identifier.
     fn raw_string_ahead(&self) -> bool {
         self.chars.clone().map(|(_, c)| c).find(|&c| c != '#') == Some('"')
     }
@@ -135,7 +122,6 @@ impl Lexer<'_> {
         }
     }
 
-    /// After a `'`: a character literal, skipped, or a lifetime.
     fn quote(&mut self) {
         if self.peek() == Some('\\') {
             self.bump();
@@ -207,7 +193,6 @@ pub fn lex(text: &str) -> Vec<(usize, Token)> {
     lexer.tokens
 }
 
-/// Decimal 0 or 1, with or without a type suffix: left out, as the module says.
 fn left_out(literal: &str) -> bool {
     let digits: String = literal
         .chars()
@@ -218,7 +203,6 @@ fn left_out(literal: &str) -> bool {
         && matches!(digits.replace('_', "").as_str(), "0" | "1")
 }
 
-/// One literal: its line, the items enclosing it and its spelling.
 #[derive(Debug, PartialEq, Eq)]
 struct Literal {
     line: usize,
@@ -260,7 +244,6 @@ fn spoken(tokens: &[(usize, Token)]) -> String {
     name
 }
 
-/// The name an item keyword at `index` starts, if it starts an item.
 fn item_name(tokens: &[(usize, Token)], index: usize) -> Option<String> {
     let (_, Token::Word(keyword)) = tokens.get(index)? else {
         return None;
@@ -302,7 +285,6 @@ fn test_attribute(tokens: &[(usize, Token)], index: usize) -> bool {
     words(&["#", "[", "cfg", "(", "test", ")", "]"]) || words(&["#", "[", "test", "]"])
 }
 
-/// The literals outside test code in one file's text, each with its enclosing items.
 fn literals(text: &str) -> Vec<Literal> {
     let tokens = lex(text);
     let mut found = Vec::new();
@@ -369,10 +351,8 @@ fn literals(text: &str) -> Vec<Literal> {
     found
 }
 
-/// Game's checked literals by file, item and spelling, with their lines.
 type Found = BTreeMap<(String, String, String), Vec<usize>>;
 
-/// The baseline: file, then items, then each literal's spelling with its count.
 type Baseline = BTreeMap<String, BTreeMap<String, BTreeMap<String, usize>>>;
 
 pub fn test_file(path: &str) -> bool {

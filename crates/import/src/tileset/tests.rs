@@ -4,7 +4,6 @@ use data::assets::art::{Colour, PaletteRow, TileRef};
 use data::assets::art::{Tile, TileSheet};
 use data::assets::tilesets::{BRINSTAR, CERES, SHARED_BLOCKS};
 
-/// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
 fn rom() -> Option<Rom> {
     let path = std::env::var_os("SM_ROM").map_or_else(
         || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
@@ -37,7 +36,6 @@ fn an_entry_is_four_little_endian_words_in_reading_order_each_a_cell() {
 #[test]
 fn a_tile_takes_each_pixel_from_a_bit_of_each_of_four_planes() {
     let mut bytes = [0; 32];
-    // Row 0: pixel 0 has plane 0, pixel 1 plane 1; row 7: pixel 7 has planes 2 and 3.
     bytes[0] = 0x80;
     bytes[1] = 0x40;
     bytes[30] = 0x01;
@@ -74,11 +72,9 @@ fn every_registered_tileset_imports_from_the_rom() {
         assert!(tileset.palettes.rows().next().is_some(), "{id:?}");
         assert_eq!(tileset.uses_shared, id == BRINSTAR, "{id:?}");
     }
-    // Slice 0's Brinstar tileset draws every tile number; Ceres's draws from block 0.
     for number in 0..0x400 {
         assert!(tilesets.block(BRINSTAR, number).is_some());
     }
-    // Compared as a bool, so a failure shows no imported content.
     let first = tilesets.get(CERES).unwrap().looks.first().copied();
     let drawn_first = tilesets.block(CERES, 0) == first;
     assert!(drawn_first);

@@ -4,7 +4,6 @@ use crate::samus::rom_tables::records::animation::{SCREW_ATTACK_WALL_JUMP_FRAME,
 
 #[test]
 fn a_looping_list_decodes_every_offset() {
-    // $91:B222's shape: a delay, a delay, go back one byte.
     let list = decode_delays(&[0x02, 0x10, 0xFE, 0x01, 0x55]).unwrap();
     assert_eq!(list.at(AnimationFrame(0)), Some(DelayItem::Delay(2)));
     assert_eq!(list.at(AnimationFrame(1)), Some(DelayItem::Delay(0x10)));
@@ -12,7 +11,6 @@ fn a_looping_list_decodes_every_offset() {
         list.at(AnimationFrame(2)),
         Some(DelayItem::Instruction(Instruction::GoBack(1)))
     );
-    // The operand byte, read as the original would read it.
     assert_eq!(list.at(AnimationFrame(3)), Some(DelayItem::Delay(1)));
     assert_eq!(list.at(AnimationFrame(4)), None);
     assert_eq!(list.byte(AnimationFrame(2)), Some(0xFE));
@@ -51,7 +49,6 @@ fn a_wall_jump_reaches_past_its_first_end_and_a_list_without_one_fails() {
     let mut bytes = vec![0xFB, 0x05, 0xFF];
     bytes.resize(0x20, 0xFF);
     let list = decode_delays(&bytes).unwrap();
-    // Its screw attack sequence's first frame, $15 bytes on, is the last it decodes.
     assert_eq!(
         list.at(AnimationFrame(0x15)),
         Some(DelayItem::Instruction(Instruction::Loop))
@@ -61,7 +58,6 @@ fn a_wall_jump_reaches_past_its_first_end_and_a_list_without_one_fails() {
     assert_eq!(decode_delays(&[0x01, 0xFD]), None);
 }
 
-/// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
 fn rom() -> Option<Rom> {
     let path = std::env::var_os("SM_ROM").map_or_else(
         || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
@@ -79,7 +75,6 @@ fn the_delay_lists_decode_as_the_bank_log_says() {
     let poses = crate::samus::rom_tables::poses(cartridge.lorom()).unwrap();
     let delays = crate::samus::rom_tables::animation::delays(cartridge.lorom(), &poses).unwrap();
     let delay = |pose: u16, frame: u16| delays.of(PoseId(pose))?.at(AnimationFrame(frame));
-    // $91:B298, poses 1 and 2: four 10-frame breaths, health check, four 8-frame, back 4.
     assert_eq!(delay(2, 0), Some(DelayItem::Delay(0x0A)));
     assert_eq!(
         delay(2, 4),
@@ -89,8 +84,6 @@ fn the_delay_lists_decode_as_the_bank_log_says() {
         delay(2, 9),
         Some(DelayItem::Instruction(Instruction::GoBack(4)))
     );
-    // Pose $25, turning left to right on the ground: ends by "enable auto-jump hack and
-    // transition to pose 2" (bank $90 log, `$90:8370`).
     let turn = delays.of(PoseId(0x25)).unwrap();
     let last = (0..0x10)
         .filter_map(|frame| turn.at(AnimationFrame(frame)))
@@ -101,7 +94,6 @@ fn the_delay_lists_decode_as_the_bank_log_says() {
             PoseId(2)
         )))
     );
-    // $91:B5D3: ten 2-frame delays, then back to the start.
     assert_eq!(
         delays.running().at(AnimationFrame(9)),
         Some(DelayItem::Delay(2))
@@ -120,9 +112,6 @@ fn a_spin_jumps_list_runs_on_to_its_wall_jump_frame() {
     let poses = crate::samus::rom_tables::poses(cartridge.lorom()).unwrap();
     let delays = crate::samus::rom_tables::animation::delays(cartridge.lorom(), &poses).unwrap();
     let delay = |pose: u16, frame: u16| delays.of(PoseId(pose))?.at(AnimationFrame(frame));
-    // $91:B384, the spin jump's poses $19 and $1A, and $91:B391, the space jump's $1B and
-    // $1C: back 8 bytes at frame 9, then the wall jump eligible frame's 8-frame delay
-    // after the go-back's operand, which the wall jump check steps to.
     for pose in [0x19, 0x1A, 0x1B, 0x1C] {
         assert_eq!(
             delay(pose, 9),
@@ -130,8 +119,6 @@ fn a_spin_jumps_list_runs_on_to_its_wall_jump_frame() {
         );
         assert_eq!(delay(pose, 0x0B), Some(DelayItem::Delay(8)));
     }
-    // $91:B39E, the screw attack's $81 and $82: back $18 bytes at frame $19, then its wall
-    // jump eligible frame $1B.
     for pose in [0x81, 0x82] {
         assert_eq!(
             delay(pose, 0x19),

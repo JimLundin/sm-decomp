@@ -1,12 +1,3 @@
-//! The importer (MODEL §1 decision 13): her clips and the run's paces in the samus-appearance format.
-//!
-//! The format is the spec's (`docs/behaviours/samus-appearance.decode.md`, "The importer"), and the
-//! importer reads the decoded delay lists and paces. Each pose's delay list becomes a clip:
-//! a delay byte a shown step, each instruction a control,
-//! its operand bytes no step of their own. The steps are numbered without the operands, so each
-//! clip keeps its step map, the original's frame of each step: the RAM translation reads her step
-//! through it, and her sprite, drawn by the original's frame, looks her picture up through it.
-
 use super::pose_fault;
 use super::rom_tables::{animation as rom_animation, records::Poses};
 use crate::reader::{Refused, Why};
@@ -22,14 +13,10 @@ use enum_map::EnumMap;
 use samus_appearance::{Branch, Clip, Control, Figure, Hold, Instruction, Pace, Paces, Step};
 use types::Sprite;
 
-/// How far on from a wall jump's `branch` its three sequences start: the plain spin's, the space
-/// jump's and the screw attack's (bank $90 log, `$90:841D`).
 const BRANCH_SPIN: usize = 0x01;
 const BRANCH_SPACE_JUMP: usize = 0x0B;
 const BRANCH_SCREW_ATTACK: usize = 0x15;
 
-/// The spins whose kick step is their wall jump frame (`wall_jump_frame`): the plain spin, the
-/// space jump's, the screw attack's and the wall jump's, facing right and left.
 const KICKS: [PoseId; 8] = [
     PoseId(0x19),
     PoseId(0x1A),
@@ -41,22 +28,15 @@ const KICKS: [PoseId; 8] = [
     PoseId(0x84),
 ];
 
-/// One of her poses as the model sees it, with its clip and the clip's step map.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Imported {
-    /// The original's pose.
     pub id: PoseId,
-    /// Her figure: the pose and the sprite it is drawn in.
     pub figure: Figure,
-    /// Its clip.
     pub clip: Clip,
-    /// The original's frame of each step, by step.
     frames: Vec<AnimationFrame>,
 }
 
 impl Imported {
-    /// The step at the original's `frame`; `None` for a frame on an operand byte or past the
-    /// clip.
     #[must_use]
     pub fn step_of(&self, frame: AnimationFrame) -> Option<Step> {
         let at = self.frames.iter().position(|&each| each == frame)?;
@@ -64,7 +44,6 @@ impl Imported {
     }
 }
 
-/// Her clips by pose, and the run's paces: the model's content.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Clips {
     poses: Vec<Imported>,
@@ -72,12 +51,6 @@ pub struct Clips {
 }
 
 impl Clips {
-    /// The clips of every pose of hers and the run's paces.
-    ///
-    /// # Errors
-    ///
-    /// An [`Refused`] when the lists cannot be decoded, or when a delay, step or pace
-    /// has no valid representation.
     pub fn import(rom: Lorom<'_>, poses: &Poses) -> Result<Self, Refused> {
         let delays = rom_animation::delays(rom, poses)?;
         let paces = rom_animation::paces(rom)?;
@@ -94,7 +67,6 @@ impl Clips {
                 imported(entry.id, list, delays.contacts())
             })
             .collect::<Result<_, _>>()?;
-        // By stage, from the first, as `BoostStage` orders them.
         let [first, second, third, fourth, boosting] =
             paces.boosted.each_ref().map(|holds| pace(holds));
         let clips = Self {
@@ -124,26 +96,22 @@ impl Clips {
         Ok(clips)
     }
 
-    /// The pose the original's `id` is, with its clip; `None` outside her domain.
     #[must_use]
     pub fn of(&self, id: PoseId) -> Option<&Imported> {
         self.poses.iter().find(|imported| imported.id == id)
     }
 
-    /// Every pose of hers, in the pose map's order.
     #[must_use]
     pub fn poses(&self) -> &[Imported] {
         &self.poses
     }
 
-    /// The run's paces.
     #[must_use]
     pub const fn paces(&self) -> &Paces {
         &self.paces
     }
 }
 
-/// The sprite the pose map's dress draws her in.
 const fn sprite(dress: Dress) -> Sprite {
     match (dress.spin, dress.suit) {
         (SpinSprite::ScrewAttack, _) => Sprite::ScrewAttack,
@@ -153,7 +121,6 @@ const fn sprite(dress: Dress) -> Sprite {
     }
 }
 
-/// The model's figure of the original's pose `id`; `None` outside her domain.
 #[must_use]
 pub fn figure_of(id: PoseId) -> Option<Figure> {
     map::shown(id).map(|(pose, dress)| Figure {
@@ -162,12 +129,10 @@ pub fn figure_of(id: PoseId) -> Option<Figure> {
     })
 }
 
-/// A delay as the hold it is.
 fn hold(id: PoseId, delay: u8) -> Result<Hold, Refused> {
     Hold::new(delay).ok_or_else(|| pose_fault(id, "clip step", Why::Layout))
 }
 
-/// Pose `id`'s clip from its delay list.
 fn imported(
     id: PoseId,
     list: &DelayList,
@@ -242,7 +207,6 @@ fn imported(
     })
 }
 
-/// Imported targets must show a picture; clean total fallbacks never validate content.
 fn validate_instructions(id: PoseId, instructions: &[Instruction]) -> Result<(), Refused> {
     let shown = |step: Step| {
         matches!(
@@ -274,8 +238,6 @@ fn validate_instructions(id: PoseId, instructions: &[Instruction]) -> Result<(),
     Ok(())
 }
 
-/// The frames pose `id`'s clip marks: its kick step's, its fast fall step's (`FastFall`) and its
-/// rising step's (`RisingHold`), each a frame its list reaches (`data`'s `reached`).
 fn marks(id: PoseId) -> [Option<AnimationFrame>; 3] {
     let at = |poses: &[PoseId], frame| poses.contains(&id).then_some(frame);
     [
@@ -285,7 +247,6 @@ fn marks(id: PoseId) -> [Option<AnimationFrame>; 3] {
     ]
 }
 
-/// A pace from its delays.
 fn pace(delays: &[u8]) -> Result<Pace, Refused> {
     delays
         .iter()

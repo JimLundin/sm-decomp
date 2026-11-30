@@ -1,5 +1,3 @@
-//! Scoped intro playback. Cinematic work and motion are borrowed from the pinned records.
-
 use super::compare::Observation;
 use super::index::Case;
 use super::intro_sources::{self, Join};
@@ -18,7 +16,6 @@ use game::state::owned::OwnedState;
 use import::rom::{Lorom, Rom, RomAddress};
 use types::playback::{PadSample, TimelinePlace};
 
-// The intro's second Samus update calls the watched pose update after the pad step.
 const SAMUS_POSE_UPDATE: u32 = 0x91_eb88;
 
 pub(super) fn advance(
@@ -104,14 +101,11 @@ fn word(ram: &[u8], at: usize) -> Result<u16, Outcome> {
     Ok(u16::from_le_bytes(*bytes))
 }
 
-// On these rows the cinematic counter increment and the pad step lie on the same side of
-// every cut. The old gate includes each room's last actor step before its subsequent hide.
 fn actor_reached(before: &[u8], after: &[u8]) -> Result<bool, Outcome> {
     Ok(word(before, 0x1a57)? != 0 && word(before, 0x1a51)? != word(after, 0x1a51)?)
 }
 
 fn stimulus(before: &[u8], after: &[u8]) -> Result<Cut, Outcome> {
-    // The intro independently opens each room's actor gate and places Samus.
     let start = if word(before, 0x1a57)? == 0 && word(after, 0x1a57)? != 0 {
         match word(after, 0x0af6)? {
             155 => Some(SceneStart::Battle),
@@ -229,8 +223,6 @@ impl Phase {
     }
 }
 
-// The native pointer refers to the token after the current span. These maps use original
-// addresses and durations independently of the typed pad import and its production sampling.
 struct NativeTimeline {
     start: u16,
     holds: Vec<(u16, u32, u16)>,
@@ -342,8 +334,6 @@ impl NativeTimelines {
                 publication.finish = Some(Handoff::Release);
                 publication.authority = Some(Authority::Releasing);
             }
-            // Discovery's release disables the second update mid-turn. Its mode change
-            // above records that handoff even though the pose update did not run.
             _ if pose_updated => {
                 publication.authority = Some(match phase {
                     Phase::Battle | Phase::Approach | Phase::Watch => Authority::Controlled,

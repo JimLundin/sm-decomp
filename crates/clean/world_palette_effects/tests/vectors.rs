@@ -1,5 +1,3 @@
-//! Runs every vector of `scenarios/vectors/world-palette-effects.toml` through the model.
-
 #![cfg(test)]
 
 use core::num;
@@ -89,8 +87,6 @@ struct PlaceRow {
     left: Option<u16>,
 }
 
-/// The vectors' effects, each given a reference by its name; "Missing" gets one the content
-/// lacks.
 struct Effects {
     content: EffectContent,
     names: BTreeMap<String, ColourEffectRef>,
@@ -138,8 +134,6 @@ impl Effects {
         }
     }
 
-    /// The State a snapshot writes: its places from place 1, and free ones after a list that
-    /// stops early, up to the rules' `places`. A longer list stays longer.
     fn state(&self, snapshot: &Snapshot, rules: Rules) -> ColourEffectsState {
         let mut places: Vec<Place> = snapshot.places.iter().map(|row| self.place(row)).collect();
         let count = usize::from(rules.places.get());
@@ -171,7 +165,6 @@ fn read_file() -> VectorFile {
     toml::from_str(&text).unwrap()
 }
 
-/// Plays one vector, returning what it got wrong.
 fn run(effects: &Effects, vector: &Vector) -> Result<(), String> {
     let rules = vector
         .rules

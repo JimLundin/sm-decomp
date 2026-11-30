@@ -1,6 +1,3 @@
-//! `[[ridley_picture]]` vectors: one picture of his room, its early draws, his body's draw and
-//! its late draws (part 7), or where the colour sets his turns show go (`ColoursWhere`).
-
 use core::num::Wrapping;
 use std::collections::BTreeMap;
 
@@ -19,7 +16,6 @@ use types::{Pair, Px, Side};
 
 use super::source::Source;
 
-/// A piece as the vectors write it: `[x word, y offset, look]`, or with its own palette.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum PieceRow {
@@ -154,7 +150,6 @@ struct BodyShakeRow {
     runs: u16,
 }
 
-/// A draw as the vectors write it: each piece `[x, y, look, palette]` on the screen.
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct DrawRow {
@@ -252,7 +247,6 @@ fn point([x, y]: [u16; 2]) -> Pair<Px> {
     }
 }
 
-/// Every figure name the vectors may give, and the figure each names.
 fn figure_names() -> Vec<(String, PictureFigure)> {
     let tips = (0..TIP_LOOKS).map(|look| {
         let look = u8::try_from(look).unwrap();
@@ -287,7 +281,6 @@ fn figure_names() -> Vec<(String, PictureFigure)> {
         .collect()
 }
 
-/// A figure's name as the vectors write it.
 fn figure_name(figure: PictureFigure) -> String {
     match figure {
         PictureFigure::Tip(look) => format!("Tip{}", look.get()),
@@ -319,7 +312,6 @@ fn draw_row(draw: &PictureDraw<&str>) -> DrawRow {
 }
 
 impl PictureVector {
-    /// The vector's check: compares its colour sets' palettes, or its picture's draws.
     pub fn check(&self) -> Option<String> {
         let actual = self
             .colours
@@ -329,7 +321,6 @@ impl PictureVector {
             .then(|| format!("{}: expected {:?}, got {actual:?}", self.id, self.after))
     }
 
-    /// The content's figures, each by name, empty where the vector gives none.
     fn figure_pieces(&self) -> Vec<(PictureFigure, Vec<ArtPiece<&str>>)> {
         let names = figure_names();
         for name in self.figures.keys() {
@@ -410,7 +401,6 @@ impl PictureVector {
         }
     }
 
-    /// The door beside him as a draw finds it, before or after its turn.
     fn door(&self, after_its_turn: bool) -> Option<DoorBeside> {
         self.door.as_ref().map(|door| DoorBeside {
             position: point(door.position),
@@ -483,7 +473,6 @@ fn parts(row: &PartsRow) -> FightParts {
     }
 }
 
-/// The content from the vector's figures and bodies.
 fn art<'a>(
     figures: &'a [(PictureFigure, Vec<ArtPiece<&'a str>>)],
     bodies: &'a [(RidleyLook, Vec<BodyPart<'a, &'a str>>)],
@@ -524,7 +513,6 @@ fn art<'a>(
     }
 }
 
-/// `ColoursWhere`: where each set goes, in the order the sets are shown.
 fn colours_where(sets: &[SetName]) -> PictureAfter {
     let colours = sets
         .iter()

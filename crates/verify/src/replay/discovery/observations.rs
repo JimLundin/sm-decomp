@@ -1,5 +1,3 @@
-//! Independent native sprite-object, queue and visible OAM observations.
-
 use super::{DiscoveryOrder, DiscoveryState, ExpectedCut, FrameRecord, Observation, Pair, word};
 use game::{intent::SpriteDraw, state::video::NmiBatch};
 use types::discovery::{
@@ -7,7 +5,6 @@ use types::discovery::{
     Pulse, RoomPoint, Slime, SlimeDroplet, Speed,
 };
 
-/// Hatch age follows the native timer from its first frame; the release mark follows the actual sound queue.
 #[derive(Clone, Default)]
 pub(super) struct Native {
     hatch_start: Option<u16>,
@@ -353,7 +350,6 @@ fn visible(
     Some((order, pieces))
 }
 
-/// An invented room piece qualifies relative precedence. Its art is outside this scope.
 pub(super) fn draw(
     output: &super::Publication,
 ) -> Result<Option<(DiscoveryOrder, Vec<u8>)>, super::Outcome> {

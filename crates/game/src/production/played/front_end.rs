@@ -1,14 +1,3 @@
-//! The front end: which part of the game runs ahead of room play, one frame end at a time.
-//!
-//! From the console's power-on the boot runs (`power_on`, screens-boot's power-on) until the
-//! game settles. On the first frame that finishes then, the title begins (`title`), and each
-//! screen hands on to the next at its way out: file select (`file_select`), then the options
-//! menu (`options`), then the intro (`intro`). The intro asks for the Zebes encounter at the
-//! press after page 1. From the title on,
-//! the frame owner's [`Counts`] carry the count of finished frames and the random number, and
-//! owners outside the rungs answer through [`Answers`]. The intro installs the Zebes room during the interrupted press
-//! frame and completes the recorded pad, Samus and encounter turns when that frame finishes.
-
 mod cartridge;
 pub use cartridge::{Cartridge, CartridgeFrame, Platform};
 mod file_select;
@@ -34,78 +23,52 @@ use types::options::{FileBegins, OptionsState, Settings, WayOut};
 use types::title::TitleState;
 use types::{ControllerButton, RandomSequence, Set};
 
-/// Which part of the game runs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum State {
-    /// The console's power-on, until the game settles.
     PowerOn(Boot),
-    /// The screens from the title on.
     Screens(Screens),
 }
 
-/// Startup work and the physical OAM DMA channel it leaves for game play.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Boot {
-    /// The screen model.
     pub model: PowerOnState,
     oam_dma: DmaChannel,
 }
 
-/// The screens from the title on, with the frame owner's counts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Screens {
-    /// The screen that runs.
     pub screen: Screen,
-    /// The count of finished frames and the random number.
     pub counts: Counts,
     oam_dma: DmaChannel,
-    /// The startup clear has made the initial enemy sheet staging available.
     pub enemy_staging: super::room_video::EnemyStaging,
 }
 
-/// A screen from the title on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Screen {
-    /// The title, from the game's settling until file select begins.
     Title(TitleState),
-    /// File select, until the options menu begins.
     FileSelect(FileSelect),
-    /// The options menu, until it hands on.
     Options(Options),
-    /// The intro, from the frame end the options hand on to it at.
     Intro(Box<PlayingIntro>),
 }
 
-/// File select, with what it reported that its State doesn't keep.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FileSelect {
-    /// The menu.
     pub menu: FileSelectState,
-    /// Whether the frame of work went on past the last finished frame, which the frame owner
-    /// reads: then no frame of work begins, and none draws, at the next finished frame.
     pub frame: FrameOfWork,
 }
 
-/// The options menu, with the chosen file's actor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Options {
-    /// The menu.
     pub menu: OptionsState,
-    /// The chosen file's supplies, gear and controls for intro entry.
     pub actor: ActorFile,
 }
 
-/// What a frame end brings in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FrameInput {
-    /// The frames of work finished since the last frame end, each with the buttons just pressed
-    /// as it began.
     pub work: types::FrameEnd,
-    /// Whether the boot's sound driver upload ended in the frame.
     pub upload: DriverUpload,
 }
 
-/// How many frames of work finished.
 const fn finished(work: types::FrameEnd) -> u16 {
     match work {
         types::FrameEnd::NoneFinished => 0,
@@ -114,21 +77,15 @@ const fn finished(work: types::FrameEnd) -> u16 {
     }
 }
 
-/// The rules each screen plays.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
-    /// The power-on's.
     pub power_on: screens_boot::Rules,
-    /// The title's.
     pub title: screens_title::Rules,
-    /// File select's.
     pub file_select: screens_file_select::Rules,
-    /// The intro's.
     pub intro: screens_intro::Rules,
 }
 
 impl Rules {
-    /// The game as it ships.
     pub const REFERENCE: Self = Self {
         power_on: screens_boot::Rules::REFERENCE,
         title: screens_title::Rules::REFERENCE,
@@ -137,118 +94,69 @@ impl Rules {
     };
 }
 
-/// The screens' imported content: the intro's scenes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
-    /// The intro's scripts, colours and the caret's home.
     pub intro: IntroContent,
-    /// Cartridge content for the playable scenes, if selected.
     pub actors: Option<ActorsContent>,
 }
 
-/// Cartridge content and rules for the playable intro room.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ActorsContent {
-    /// Imported collision, Samus poses and her animation clips.
     pub room: super::intro_rooms::ScopedContent,
-    /// Movement and appearance parameters.
     pub rules: super::intro_rooms::ScopedRules,
-    /// Mother Brain’s flash palette and encounter pictures.
     pub encounter: data::assets::flashback::Scene,
-    /// Imported egg, hatchling and discovery particle content.
     pub discovery: Option<super::discovery::Discovery>,
-    /// Missile flight, impact, exhaust and pose descriptors.
     pub missiles: super::intro_missiles::Content,
-    /// Recorded intro controls.
     pub pad: data::assets::playback::ScenePad,
 }
 
-/// The answers of owners outside the rungs.
-///
-/// Save memory's (file select's questions about the slots, and the chosen file's start), the
-/// random number's seeding as the game settles, and audio's whether a tune asked for still
-/// waits to load.
 pub trait Answers: SaveMemory {
-    /// The platform timing phase when playable intro work overruns the cut.
     fn intro_timing(&self) -> IntroTiming;
-    /// Buttons latched before unfinished work.
     fn pending_buttons(&self) -> Set<ControllerButton>;
-    /// Audio's queue count read by a playable room actor.
     fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting;
-    /// The suit selection and grapple activity a playable room actor's hurt colours read, as
-    /// observed.
     fn hurt(&self) -> Option<samus_appearance::PulseObservations>;
-    /// The random number as the game settles.
     fn settled_random(&self) -> RandomSequence;
-    /// Audio's reply as the frame of work begins: whether a tune asked for still waits.
     fn track(&self) -> TrackReply;
-    /// How the chosen file starts: its settings and how it begins. None before a file is
-    /// chosen, or where save memory's owner can't start it.
     fn file(&self) -> Option<FileStart>;
 }
 
-/// How a chosen file starts: its settings, and how it begins after the options menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FileStart {
-    /// The language, weapon-reset and moonwalk.
     pub settings: Settings,
-    /// How it begins after the options menu, save memory's report.
     pub begins: FileBegins,
-    /// The chosen file's supplies, gear and controls for intro entry.
     pub actor: ActorFile,
 }
 
-/// A sound a screen asks the audio side for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sound {
-    /// The title's tunes.
     Title(screens_title::TuneRequest),
-    /// File select's sounds.
     FileSelect(screens_file_select::MenuSound),
-    /// The options menu's sounds.
     Options(screens_options::MenuSound),
-    /// The intro's music requests.
     IntroMusic(MusicRequest),
-    /// A letter of an intro page clicks.
     IntroClick,
-    /// Samus's appearance offers a sound during room play.
     Appearance(samus_appearance::SoundOffer),
-    /// Ordered shell and hatchling offers from the discovery encounter.
     Discovery(screens_discovery::scene::SoundOffer),
 }
 
-/// Why a frame end was not played. State is unchanged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
-    /// The current cartridge operation is refused.
     Cartridge(crate::production::save_files::Fault),
-    /// The cartridge did not report the expected result.
     CartridgeReceipt,
-    /// Two frames of work finished by one frame end where the part that runs doesn't state
-    /// them: the power-on, the intro, or the options menu as it hands on.
     TwoFinished,
-    /// The title went out to a later piece: the opening playing on, or the demos.
     TitleLeft,
-    /// File select went out to a later piece.
     FileSelectLeft(FileSelectWayOut),
-    /// Save memory's owner can't start the chosen file.
     FileUnstarted,
-    /// The options menu handed on to a later piece.
     HandedOn(WayOut),
-    /// The intro's pages in a language not played.
     IntroLanguage,
-    /// The intro went on to a later piece.
     Intro(super::intro::Fault),
 }
 
 impl State {
-    /// The console just switched on.
     pub const AT_POWER_ON: Self = Self::PowerOn(Boot {
         model: PowerOnState::AT_POWER_ON,
         oam_dma: DmaChannel::AT_POWER_ON,
     });
 
-    /// The OAM DMA channel to carry into the next scene.
     #[must_use]
     pub const fn oam_dma(&self) -> DmaChannel {
         match self {
@@ -257,10 +165,6 @@ impl State {
         }
     }
 
-    /// Play one frame end of the part that runs, giving the sounds asked for in it.
-    ///
-    /// # Errors
-    /// A [`Fault`] where the frame end belongs to a part that isn't played.
     pub fn step(
         &mut self,
         end: FrameInput,
@@ -280,8 +184,6 @@ impl State {
     }
 }
 
-/// One screen's frame end: the screen after it, the frames of work it finished and how many of
-/// them drew, and the sounds asked for.
 struct Stepped {
     screen: Screen,
     finished: u16,
@@ -290,8 +192,6 @@ struct Stepped {
 }
 
 impl Screens {
-    /// The game settled: the title begun on the power-on's screen, the count going on from the
-    /// power-on's, the random number as the game settles.
     fn settled(boot: Boot, answers: &impl Answers) -> Self {
         Self {
             screen: Screen::Title(TitleState::begun(boot.model.screen)),

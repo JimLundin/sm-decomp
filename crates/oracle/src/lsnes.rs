@@ -1,41 +1,3 @@
-//! The lsnes backend: lsnes rr2-beta23 (the bsnes v085 core that recorded the
-//! movies and seeds) as a separate process, driven by
-//! `tools/oracle/lsnes_server.lua` over its standard input and a record file.
-//! No emulator code is linked or copied (docs/ORACLE.md).
-//!
-//! The cut is the instruction the NMI interrupted, reached again with the
-//! stack back where the NMI found it: the RTI has just completed. A frame in
-//! which no NMI ran is cut at lsnes's frame boundary (line 241).
-//!
-//! An NMI that outlasts that boundary returns early in lsnes's next frame,
-//! whose input lsnes commits at its start. So that frame takes the pad given
-//! to [`Lsnes::preview`] before the step, and the next step must bring that
-//! pad. Without a preview such a step is cut at the boundary with its NMI
-//! still running ([`Cut::NmiStillRunning`]), before the NMI's counter writes
-//! and joypad read.
-//!
-//! With the streams on ([`Lsnes::record_streams`] before the first step), each
-//! record also carries the PPU registers (rebuilt from bsnes's decoded fields,
-//! with the DMA channels; `nmitimen`, `htime`, `vtime`, `hdmaen` and `memsel`
-//! stay at their defaults) and, when asked, the CPU's accesses to $2140-$2143
-//! (no DMA or SPC700 side, no APU cycle).
-//!
-//! Watched-PC hits come from the server's trace (`OH_TRACE`, asked for at
-//! start by [`Lsnes::open_watching`]): each with its beam position, split
-//! between records at the cut (the NMI handler's RTI, or the frame boundary).
-//! Measurement traces can also peek four bytes of WRAM at a watched instruction.
-//!
-//! Not recorded by this backend: the picture, the SPC state (lsnes exposes
-//! SPC700 and DSP only as raw core structs), the instruction profile, the PPU
-//! register write log and `overscan`.
-//!
-//! A saved state is lsnes's own, taken at the frame boundary that ends the
-//! step it was requested before: after that step's cut, or inside its NMI
-//! when the NMI outlasts the boundary. Either way it lies before the next
-//! step's NMI, so a resumed oracle's first step reproduces the next cut; its
-//! counts restart where the straight run's do (at the RTI of an NMI the
-//! state was saved inside).
-
 use crate::lock::Sha256;
 use crate::record::{Beam, Cut, FrameRecord, Hit, Pad};
 use crate::{OracleError, OracleId, Start, Streams};
@@ -45,28 +7,16 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-/// The server script, written next to the run's files at start.
 const SERVER: &str = include_str!("../../../tools/oracle/lsnes_server.lua");
-/// Work RAM's size, which bounds a seed's edits.
 const WRAM: usize = 0x2_0000;
-/// lsnes's standard error and the server's Lua error log, in the run's
-/// directory. lsnes runs there, so its own `lsnes.log` (where a Lua syntax
-/// error goes; lsnes then keeps running without a script) lands there too.
 const STDERR: &str = "stderr.txt";
 const LUA_LOG: &str = "lua.log";
-/// The server's watched-PC trace, in the run's directory.
 const TRACE_LOG: &str = "trace.log";
-/// lsnes's private home and configuration directory for this run.
 const CONFIG: &str = "config";
-/// How long the first record may take: lsnes starts, loads the ROM and the
-/// server, and runs a frame.
 const START_TIMEOUT: Duration = Duration::from_secs(60);
-/// How long any later record may take.
 const STEP_TIMEOUT: Duration = Duration::from_secs(30);
-/// How long lsnes may take to quit once asked.
 const QUIT_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// The `SM_LSNES` executable, or the first `lsnes` on PATH.
 #[must_use]
 pub fn executable() -> PathBuf {
     std::env::var_os("SM_LSNES").map_or_else(
@@ -83,27 +33,16 @@ pub fn executable() -> PathBuf {
     )
 }
 
-/// The SHA-256 of the lsnes executable the oracle runs, which the record cache pins.
-///
-/// # Errors
-///
-/// The file system's error reading the executable.
 pub fn executable_sha256() -> std::io::Result<Sha256> {
     std::fs::read(executable()).map(|bytes| Sha256::of(&bytes))
 }
 
-/// Why an lsnes process stopped serving.
 #[derive(Debug)]
 pub enum Cause {
-    /// It closed its standard output: it exited or crashed.
     Exited,
-    /// It sent no record within this long, and was killed.
     Silent(Duration),
-    /// A request could not be written to its standard input.
     Request(std::io::Error),
-    /// Its standard output could not be read.
     Reply(std::io::Error),
-    /// Its announcement or record file was malformed.
     Record(String),
 }
 
@@ -119,15 +58,11 @@ impl core::fmt::Display for Cause {
     }
 }
 
-/// An lsnes process that stopped serving, with the evidence it left.
 #[derive(Debug)]
 pub struct Failure {
     pub cause: Cause,
-    /// The step it was asked for.
     pub step: u64,
-    /// Its process id.
     pub pid: u32,
-    /// Its exit status and the tails of its logs; its directory is kept.
     pub report: String,
 }
 
@@ -141,54 +76,30 @@ impl core::fmt::Display for Failure {
     }
 }
 
-/// One lsnes process running the original game.
 pub struct Lsnes {
     child: Child,
     requests: ChildStdin,
-    /// Its standard output, a line at a time, from a reader thread, so that a
-    /// silent lsnes can be timed out. Disconnected once lsnes closes it.
     replies: Receiver<std::io::Result<String>>,
     directory: PathBuf,
     record: FrameRecord,
     steps: u64,
     saves: u32,
     raw: Vec<u8>,
-    /// Keep the run's directory at the end: lsnes exited early, or
-    /// `SM_LSNES_KEEP` is set.
     keep: bool,
-    /// Whether each record carries the memories (on by default; the streams
-    /// need them, and leaving them out roughly doubles the speed).
     pub memories: bool,
-    /// The pad of the step after the coming one, from [`Lsnes::preview`].
     next_pad: Option<Pad>,
-    /// The watched-PC trace, when the run watches any address.
     trace: Option<Trace>,
 }
 
-/// The server's trace of watched instruction addresses (`OH_TRACE_LOG`): a
-/// `pc ADDRESS LINE DOT [PEEK]` line per hit and a `cut FRAME` line when it
-/// sends each record. The trace watches the NMI handler's RTI too, which marks the cut:
-/// - an NMI that outlasts lsnes's frame boundary is cut and sent at its RTI,
-///   by the server's own callback, which runs before the trace's: that RTI's
-///   line opens the next record's lines;
-/// - an NMI that returns before the boundary is cut at its RTI and sent at
-///   the boundary: hits between them ran in the next frame.
 struct Trace {
     log: PathBuf,
-    /// How many bytes of the log the earlier steps read.
     read: usize,
-    /// The NMI handler's RTI.
     rti: u32,
-    /// Whether watched instructions must carry four WRAM bytes.
     peek: bool,
-    /// Hits after the last record's cut, carried into the next record.
     carried: Vec<Hit>,
-    /// A resumed run's first RTI returns from the NMI its state was saved
-    /// inside: the server's counts restart there, and so do the hits.
     dangling: bool,
 }
 
-/// One line of the trace.
 enum TraceLine {
     Hit(Hit),
     Cut,
@@ -220,10 +131,6 @@ impl Trace {
         }
     }
 
-    /// The hits of the record just announced, cut at `cut`: the log's new
-    /// lines up to its `cut` line, without the RTI that sent the record before
-    /// (past the boundary), and less those after an RTI before the boundary,
-    /// which ran in the next frame and are carried to it.
     fn take(&mut self, cut: Cut) -> Result<Vec<Hit>, Cause> {
         let text = std::fs::read(&self.log).map_err(|error| Cause::Record(error.to_string()))?;
         let text = String::from_utf8_lossy(text.get(self.read..).unwrap_or_default()).into_owned();
@@ -265,16 +172,10 @@ impl Trace {
     }
 }
 
-/// lsnes's frame boundary, where a frame without an NMI is cut and an NMI
-/// still running makes its record wait for the RTI.
 const BOUNDARY_LINE: u16 = 241;
 
-/// The handler's epilogue the server cuts at: `PLY PLX PLA PLD PLB RTI`.
 const EPILOGUE: [u8; 6] = [0x7A, 0xFA, 0x68, 0x2B, 0xAB, 0x40];
 
-/// The NMI handler's RTI in the unheadered LoROM `rom`, found as the server
-/// finds it: the native NMI vector's `REP #$30; JML` and the handler's one
-/// epilogue within 200h bytes.
 fn nmi_rti(rom: &[u8]) -> Option<u32> {
     let byte = |address: u32| {
         let offset = (((address >> 16) & 0x7F) << 15) | (address & 0x7FFF);
@@ -301,7 +202,6 @@ fn nmi_rti(rom: &[u8]) -> Option<u32> {
     found.next().is_none().then_some(at + last)
 }
 
-/// A little-endian word to write at a work-RAM offset (`$7E:0000` + offset).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WramWord {
     pub offset: u32,
@@ -311,7 +211,6 @@ pub struct WramWord {
 impl core::str::FromStr for WramWord {
     type Err = String;
 
-    /// `OFFSET=VALUE`, both hexadecimal: `09C2=0001`.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         let bad = || format!("{text}: expected OFFSET=VALUE in hexadecimal");
         let (offset, value) = text.split_once('=').ok_or_else(bad)?;
@@ -325,7 +224,6 @@ impl core::str::FromStr for WramWord {
 }
 
 impl WramWord {
-    /// The word at this offset in a work-RAM image.
     pub fn read(self, wram: &[u8]) -> u16 {
         let at = usize::try_from(self.offset).unwrap_or(usize::MAX);
         wram.get(at..)
@@ -334,11 +232,6 @@ impl WramWord {
     }
 }
 
-/// A harness-native seed: an lsnes state and the work-RAM words written right
-/// after it loads. A scenario seed is its base's state with the scenario's
-/// edits: lsnes saves before it loads at a frame boundary, and a save asked for
-/// after the load waits for the next boundary, so an edited state cannot be
-/// saved at the base's own boundary.
 #[derive(Clone, Debug, Default)]
 pub struct NativeSeed {
     pub state: Vec<u8>,
@@ -346,17 +239,14 @@ pub struct NativeSeed {
 }
 
 impl NativeSeed {
-    /// The edits beside a seed's state: `NNNN.words`, one `OFFSET=VALUE` a line.
     fn words_path(path: &Path) -> PathBuf {
         path.with_extension("words")
     }
 
-    /// The seed whose state is `path` (`NNNN.lss`), with its edits if it has any.
     pub fn read(path: &Path) -> Result<Self, String> {
         Self::read_checked(path, None)
     }
 
-    /// Read the native state and edits against the lock's pins before parsing them.
     pub(crate) fn read_pinned(
         path: &Path,
         state: Sha256,
@@ -400,7 +290,6 @@ impl NativeSeed {
         Ok(Self { state, words })
     }
 
-    /// Write the state to `path` and the edits beside it.
     pub fn write(&self, path: &Path) -> Result<(), String> {
         let words: String = self
             .words
@@ -420,7 +309,6 @@ impl NativeSeed {
             .map_err(|error| format!("{}: {error}", words_path.display()))
     }
 
-    /// Ask a just-opened oracle resumed from this seed's state for its edits.
     pub fn apply(&self, lsnes: &mut Lsnes) -> Result<(), OracleError> {
         self.words
             .iter()
@@ -428,7 +316,6 @@ impl NativeSeed {
     }
 }
 
-/// lsnes rr2-beta23 with the bsnes v085 core.
 pub const IDENTITY: OracleId = OracleId {
     emulator: "lsnes-bsnes",
     version: "rr2-beta23 (bsnes v085)",
@@ -437,20 +324,10 @@ pub const IDENTITY: OracleId = OracleId {
 };
 
 impl Lsnes {
-    /// [`Lsnes::open`], recording a hit whenever the CPU reaches one of
-    /// `addresses` (24-bit; instruction starts only, since lsnes's exec
-    /// callback fires on operand fetches too) in [`FrameRecord::hits`],
-    /// without the peek.
-    ///
-    /// # Errors
-    ///
-    /// As [`Lsnes::open`], and [`OracleError::Rom`] for a ROM whose NMI
-    /// handler has no single epilogue.
     pub fn open_watching(rom: &[u8], start: Start, addresses: &[u32]) -> Result<Self, OracleError> {
         Self::spawn(rom, start, addresses, None)
     }
 
-    /// Open a row with instruction watches and an optional four-byte WRAM peek.
     pub(crate) fn open_measuring(
         rom: &[u8],
         start: Start,
@@ -479,9 +356,6 @@ impl Lsnes {
             Start::State(state) => {
                 let path = directory.join("start.lss");
                 std::fs::write(&path, state).map_err(|_| OracleError::State)?;
-                // Given on the command line, a state's core type (snes_ntsc)
-                // mismatches the ROM's (SNES) and lsnes hangs; the server
-                // loads it before the first frame instead.
                 command.env("OH_START", &path);
             }
         }
@@ -535,7 +409,6 @@ impl Lsnes {
             return Err(OracleError::Rom);
         };
         let (sender, replies) = mpsc::channel();
-        // Ends when lsnes closes its standard output, or the oracle is gone.
         std::thread::spawn(move || {
             for line in BufReader::new(stdout).lines() {
                 if sender.send(line).is_err() {
@@ -576,22 +449,15 @@ impl Lsnes {
             .map_err(|error| self.fail(Cause::Request(error)))
     }
 
-    /// Announce the pad of the step after the coming one, so that the coming
-    /// step is cut at its NMI's RTI even when the NMI outlasts lsnes's frame.
-    /// The step after must then bring this pad.
     pub fn preview(&mut self, next: Pad) {
         self.next_pad = Some(next);
     }
 
-    /// Record `streams` from the next step on. Ask before the first step: the
-    /// server registers the port callbacks only then.
     pub fn record_streams(&mut self, streams: Streams) -> Result<(), OracleError> {
         let apu_log = u8::from(streams == Streams::PpuAndApuLog);
         self.send(&format!("T {apu_log} 1"))
     }
 
-    /// Ask for the state at the frame boundary that ends the coming step,
-    /// written to the returned file once the step after it has run.
     pub fn request_save(&mut self) -> Result<PathBuf, OracleError> {
         self.saves += 1;
         let path = self.directory.join(format!("state-{}.lss", self.saves));
@@ -599,16 +465,11 @@ impl Lsnes {
         Ok(path)
     }
 
-    /// Write `edit` to work RAM. Asked for before a resumed run's first step,
-    /// it lands right after the start state loads, at that state's boundary.
     pub fn write_wram(&mut self, edit: WramWord) -> Result<(), OracleError> {
         self.send(&format!("W {:x} {:x}", edit.offset, edit.value))
     }
 
-    /// End a process that stopped serving, and say why. One still alive
-    /// (silent, or refusing requests) is killed first, so none outlives its run.
     fn fail(&mut self, cause: Cause) -> OracleError {
-        // Killing a process that already exited fails harmlessly.
         let _ = self.child.kill();
         OracleError::Lsnes(Failure {
             cause,
@@ -618,15 +479,12 @@ impl Lsnes {
         })
     }
 
-    /// Why lsnes ended: its exit status, the Lua errors the server logged and
-    /// the end of its standard error. The run's directory is kept for a look.
     fn exit_report(&mut self) -> String {
         let status = self
             .child
             .wait()
             .map_or_else(|error| error.to_string(), |status| status.to_string());
         let tail = |name: &str| {
-            // lsnes.log holds device names that are not UTF-8.
             let bytes = std::fs::read(self.directory.join(name)).unwrap_or_default();
             let text = String::from_utf8_lossy(&bytes);
             let lines: Vec<&str> = text.lines().collect();
@@ -643,7 +501,6 @@ impl Lsnes {
         report
     }
 
-    /// The last record as the server wrote it.
     pub fn raw(&self) -> &[u8] {
         &self.raw
     }
@@ -653,21 +510,10 @@ impl Lsnes {
             .map_err(|error| Cause::Record(error.to_string()))
     }
 
-    /// Power on with `rom`, or resume `start`.
-    ///
-    /// # Errors
-    ///
-    /// [`OracleError::Rom`] or [`OracleError::State`] when lsnes cannot start
-    /// the game.
     pub fn open(rom: &[u8], start: Start) -> Result<Self, OracleError> {
         Self::spawn(rom, start, &[], None)
     }
 
-    /// Run one video frame with `pad` on controller 1, to the frame's cut.
-    ///
-    /// # Errors
-    ///
-    /// [`OracleError::Lsnes`] when lsnes stops serving.
     pub fn step(&mut self, pad: Pad) -> Result<&FrameRecord, OracleError> {
         let memories = u8::from(self.memories);
         let request = match self.next_pad.take() {
@@ -691,7 +537,6 @@ impl Lsnes {
                 Err(RecvTimeoutError::Disconnected) => return Err(self.fail(Cause::Exited)),
                 Err(RecvTimeoutError::Timeout) => return Err(self.fail(Cause::Silent(waited))),
             };
-            // Any other line is lsnes's own output.
             if let Some(size) = line
                 .strip_prefix("R ")
                 .and_then(|rest| rest.split(' ').next())
@@ -733,7 +578,6 @@ impl Drop for Lsnes {
         while matches!(self.child.try_wait(), Ok(None)) && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(20));
         }
-        // One that has not quit by now never will.
         let _ = self.child.kill();
         let _ = self.child.wait();
         if !self.keep {
@@ -742,8 +586,6 @@ impl Drop for Lsnes {
     }
 }
 
-/// The SHA-256 of the server script this build runs, which the lock pins
-/// (docs/ORACLE.md, the lock).
 pub fn server_sha256() -> Sha256 {
     Sha256::of(SERVER.as_bytes())
 }

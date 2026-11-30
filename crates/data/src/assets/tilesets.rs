@@ -1,65 +1,36 @@
-//! The tilesets a loaded room's version draws with, and their registry
-//! (docs/architecture/assets.md §1 point 1, §3.2).
-//!
-//! The ids are ours: the importers (`import::world`, `import::tileset`) map the original's
-//! tileset places to them, and the registry holds no ROM bytes. They are dense (D15): a
-//! tileset's id is its place in [`TILESETS`]. The names say where a tileset is seen, as labels
-//! for reading only.
-//!
-//! A [`Tileset`] is a 4bpp sheet, its block looks and its palette rows. One that uses the
-//! shared elements draws its first [`SHARED_BLOCKS`] blocks from them and its own looks after
-//! them; one that doesn't draws its own from block 0.
-
 use crate::assets::art::{BlockLook, PaletteSet, TileSheet};
 use crate::assets::registry::define_registry;
 use crate::id::TilesetId;
 use serde::{Deserialize, Serialize};
 
-/// The blocks the shared elements stand for in a tileset that uses them: its own looks start
-/// after them.
 pub const SHARED_BLOCKS: u16 = 0x100;
 
-/// The common room elements, which every tileset that uses them draws its first blocks from.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct SharedElements {
-    /// The looks of the first blocks, from block 0.
     pub looks: Vec<BlockLook>,
 }
 
-/// A tileset: the tiles, block looks and palette rows a room's level draws with.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tileset {
-    /// Its id.
     pub id: TilesetId,
-    /// Its tiles.
     pub sheet: TileSheet,
-    /// Its block looks, from its first block.
     pub looks: Vec<BlockLook>,
-    /// Its palette rows.
     pub palettes: PaletteSet,
-    /// Whether its first blocks are the shared elements'.
     pub uses_shared: bool,
 }
 
-/// The registered tilesets and the shared elements.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tilesets {
-    /// The shared elements.
     pub shared: SharedElements,
-    /// The tilesets, in id order.
     pub sets: Vec<Tileset>,
 }
 
 impl Tilesets {
-    /// Tileset `id`, if it is loaded.
     #[must_use]
     pub fn get(&self, id: TilesetId) -> Option<&Tileset> {
         self.sets.get(usize::from(id.0))
     }
 
-    /// The look of block `number` in tileset `id`; `None` past what the tileset and the shared
-    /// elements hold, where the original draws what an earlier room or the boot left
-    /// (docs/LEGACY.md).
     #[must_use]
     pub fn block(&self, id: TilesetId, number: u16) -> Option<BlockLook> {
         let tileset = self.get(id)?;
@@ -73,26 +44,17 @@ impl Tilesets {
 }
 
 define_registry! {
-    /// Stable tileset names in key order.
     TILESETS: TilesetId {
-        /// Brinstar's, as the Morph Ball Room shows it.
         BRINSTAR = 0 => "Brinstar",
-        /// Ceres's station, before Ridley flees.
         CERES = 1 => "Ceres",
-        /// Ceres's station during the escape.
         CERES_ESCAPE = 2 => "Ceres, escape",
-        /// Ceres's elevator shaft, before Ridley flees.
         CERES_ELEVATOR = 3 => "Ceres elevator",
-        /// Ceres's elevator shaft during the escape.
         CERES_ELEVATOR_ESCAPE = 4 => "Ceres elevator, escape",
-        /// Ceres Ridley's Room, before Ridley flees.
         CERES_RIDLEY = 5 => "Ceres Ridley",
-        /// Ceres Ridley's Room during the escape.
         CERES_RIDLEY_ESCAPE = 6 => "Ceres Ridley, escape",
     }
 }
 
-/// The name of tileset `id`, if it is registered.
 #[must_use]
 pub fn name(id: TilesetId) -> Option<&'static str> {
     TILESETS.name(id.0)

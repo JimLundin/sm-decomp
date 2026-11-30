@@ -1,7 +1,3 @@
-//! The spec's vectors (`scenarios/vectors/world-blocks.toml`) run through the model. The file's
-//! shape is declared once below; every table refuses a key it doesn't name, and every name is
-//! read by a table of the names the format allows.
-
 #![cfg(test)]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -30,10 +26,7 @@ use world_blocks::{
     SpanWay, Start, Starter, State, SurfaceDepth, TouchRule, Touched, View,
 };
 
-/// A look's picture is written in hex.
 const HEX: u32 = 16;
-
-// The file's shape.
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -42,8 +35,6 @@ struct VectorFile {
     vector: Vec<VectorRow>,
 }
 
-/// A vector of the blocks' frames, a drawing vector or a motion vector, told apart by the keys
-/// only each has (`before`, `frames`, `asks`).
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum VectorRow {
@@ -113,8 +104,6 @@ struct Vector {
     after: After,
 }
 
-/// The rows of the reference rules a vector overrides: a row it doesn't name is the reference
-/// one.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RulesRow {
@@ -131,7 +120,6 @@ struct RulesRow {
     buffer_blocks: Option<u16>,
 }
 
-/// The rows for the cells marked `Nothing` a vector overrides, by the family they are met as.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MarkedNothingRows {
@@ -140,8 +128,6 @@ struct MarkedNothingRows {
     shot: Option<RuleRow>,
 }
 
-/// One row's override: a field it doesn't give is the reference one, and one it gives replaces
-/// that field whole.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RuleRow {
@@ -166,9 +152,7 @@ struct RuleReacts {
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum RuleWhen {
-    /// `"Any"`, or a way.
     Named(String),
-    /// A list of motions.
     Motions(Vec<String>),
 }
 
@@ -215,7 +199,6 @@ struct After {
     sounds: Option<Vec<SoundRow>>,
 }
 
-/// A cell, in the main vectors (which give its look) and the motion vectors (which don't).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CellRow {
@@ -280,7 +263,6 @@ struct FrameRow {
     room_screens: Option<RoomScreensRow>,
 }
 
-/// A room's screens as it starts: a table of all 50, or a preset room's own.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RoomScreensRow {
@@ -358,7 +340,6 @@ struct StandInRow {
     cell: (u16, u16),
 }
 
-/// A drawing vector: frames of draws, each against its view, and the lines each frame draws.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DrawingVector {
@@ -371,8 +352,6 @@ struct DrawingVector {
     after: DrawnFrames,
 }
 
-/// A drawing frame: its draws in the run's order (`draws`), or by their places
-/// (`draws_by_place`, with the places `holding` another part's reaction).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DrawFrameRow {
@@ -383,7 +362,6 @@ struct DrawFrameRow {
     draws_by_place: Option<Vec<PlacedDrawRow>>,
 }
 
-/// A draw at a place: this domain's step there, or with `other`, another part's draw.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PlacedDrawRow {
@@ -393,7 +371,6 @@ struct PlacedDrawRow {
     lines: Option<Vec<LineRow>>,
 }
 
-/// One place's draw in the run: a step's lines, or another part's reaction at its place.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum DrawRow {
@@ -422,7 +399,6 @@ struct DrawnFrames {
     frames: Vec<DrawnRow>,
 }
 
-/// What a drawing frame draws, or that the model refuses it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DrawnRow {
@@ -430,7 +406,6 @@ struct DrawnRow {
     refused: Option<True>,
 }
 
-/// A motion vector: a room, her motion's questions, and what she meets of each.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MotionVector {
@@ -487,7 +462,6 @@ struct MeetsRow {
     meets: Vec<Vec<MetRow>>,
 }
 
-/// What her motion meets of one cell, as the file writes it.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum MetRow {
@@ -531,7 +505,6 @@ enum StandsForTarget {
     Word(String),
 }
 
-/// A key the format says is always `true`: a reader refuses `false`.
 struct True;
 
 impl<'de> Deserialize<'de> for True {
@@ -544,7 +517,6 @@ impl<'de> Deserialize<'de> for True {
     }
 }
 
-/// A touch that is always `"ByBody"`: a reader refuses any other word.
 struct ByBody;
 
 impl<'de> Deserialize<'de> for ByBody {
@@ -557,7 +529,6 @@ impl<'de> Deserialize<'de> for ByBody {
     }
 }
 
-/// The vector file, refusing a duplicate vector id.
 fn parse() -> VectorFile {
     let file: VectorFile = toml::from_str(&vector_file::read("world-blocks").unwrap())
         .expect("the vector file reads as the format its header gives");
@@ -595,8 +566,6 @@ impl VectorRow {
     }
 }
 
-// The names the format allows.
-
 fn family(name: &str) -> Family {
     match name {
         "Bomb" => Family::Bomb,
@@ -627,7 +596,6 @@ fn script(name: &str) -> Script {
     }
 }
 
-/// One of the six reacting kinds, by its name; none for another name.
 fn reacting_kind(name: &str) -> Option<ReactingKind> {
     let (reacts_to, body) = match name {
         "BombAir" => (ReactsTo::Bombs, ReactingBody::Air),
@@ -641,7 +609,6 @@ fn reacting_kind(name: &str) -> Option<ReactingKind> {
     Some(ReactingKind { reacts_to, body })
 }
 
-/// One of spec §9.1's kinds.
 fn kind(name: &str) -> CellKind {
     if let Some(reacting) = reacting_kind(name) {
         return CellKind::Reacting(reacting);
@@ -795,7 +762,6 @@ fn span_way(name: &str) -> SpanWay {
     }
 }
 
-/// A picture's index in hex; a flip is refused.
 fn picture(text: &str) -> Picture {
     let index = u16::from_str_radix(text, HEX).expect("a picture's index is hex, never flipped");
     Picture::new(index).expect("a picture of the tileset")
@@ -823,11 +789,8 @@ const fn cell((x, y): (u16, u16)) -> Cell {
     Pair { x, y }
 }
 
-/// The bound of the blocks' content on a wait, a first wait and a show's frames: 32,767 (spec
-/// §2, "The content's bound"; the file's header). The model takes any hold of 1 to 65,535.
 const CONTENT_MOST_FRAMES: u16 = 32_767;
 
-/// Frames within the content's bound, 1 to 32,767; any other count is refused.
 fn frames(count: u16) -> Frames {
     assert!(
         count <= CONTENT_MOST_FRAMES,
@@ -836,9 +799,6 @@ fn frames(count: u16) -> Frames {
     Frames::new(count).expect("frames within the content's bound, 1 to 32,767")
 }
 
-// The reactions.
-
-/// The room's reactions, by name.
 type Reactions = BTreeMap<ReactionName, Reaction>;
 
 fn sound(row: &SoundRow) -> SoundRequest {
@@ -851,8 +811,6 @@ fn sound(row: &SoundRow) -> SoundRequest {
 fn step(row: &StepRow) -> program::Step<Blocks> {
     match row {
         StepRow::Sound(row) => program::Step::Signal(sound(row)),
-        // A show here lists its cells in order; its split into lines is the drawing vectors'
-        // (the file's header), so each cell is a line of its own.
         StepRow::Show(row) => program::Step::Show {
             shows: row
                 .show
@@ -899,10 +857,8 @@ fn reactions(file: &VectorFile) -> Reactions {
         .collect()
 }
 
-/// A slope shape no vector names, filling the room's table where it names none: an open square.
 const NO_SHAPE: SlopeShape = SlopeShape::Square([[false; 2]; 2]);
 
-/// The content of a room with these reactions, no doors and no slope shapes but stand-ins.
 fn content(reactions: &Reactions) -> RoomContent {
     RoomContent {
         reactions: reactions.clone(),
@@ -911,10 +867,6 @@ fn content(reactions: &Reactions) -> RoomContent {
     }
 }
 
-// The rules.
-
-/// A family's act: the start its row gives, which every touch that reacts and every hit of the
-/// row names.
 fn family_act(start: Option<&RuleStart>) -> Start {
     let start = start.expect("a family's touch and hits each give a start");
     Start {
@@ -924,8 +876,6 @@ fn family_act(start: Option<&RuleStart>) -> Start {
     }
 }
 
-/// The act of a row for the cells marked `Nothing`, which is always a place held until the run:
-/// a start given there is refused.
 fn marked_nothing_act(start: Option<&RuleStart>) -> HoldUntilRun {
     assert!(start.is_none(), "a row of marked_nothing has no start");
     HoldUntilRun
@@ -951,7 +901,6 @@ fn touch_rule<A>(touch: &RuleTouch, act: impl Fn(Option<&RuleStart>) -> A) -> To
     }
 }
 
-/// `row` with the fields `given` gives replaced whole, each act read by `act`.
 fn adjust<K, A: Clone>(
     row: &mut Row<K, A>,
     given: Option<&RuleRow>,
@@ -975,7 +924,6 @@ fn adjust<K, A: Clone>(
     }
 }
 
-/// The rules a vector runs: the reference rows, with the rows its `rules` table gives changed.
 fn rules(given: Option<&RulesRow>) -> Rules {
     let mut rules = Rules::default();
     let Some(given) = given else {
@@ -1021,23 +969,17 @@ fn rules(given: Option<&RulesRow>) -> Rules {
     rules
 }
 
-// The cells.
-
-/// The reaction a mark or a place names: one of the room's, as the room's loading guarantees.
 fn named(reactions: &Reactions, name: &str) -> ReactionName {
     let name = ReactionName(name.to_owned());
     assert!(reactions.contains_key(&name), "unknown reaction {}", name.0);
     name
 }
 
-/// What the names a cell's mark is read with: the room's reactions, and its slope shapes'
-/// numbers by their names.
 struct Names<'a> {
     reactions: &'a Reactions,
     shapes: BTreeMap<String, ShapeNumber>,
 }
 
-/// A reacting cell's mark's meaning, if the row gives one: its reaction, or a mark that isn't one.
 fn meaning(names: &Names, row: &CellRow) -> Option<MarkMeaning> {
     let given = (
         row.reaction.as_deref(),
@@ -1064,7 +1006,6 @@ fn inside(name: Option<&str>) -> Inside {
     }
 }
 
-/// A slope cell's mark, if the row names a shape.
 fn slope_mark(names: &Names, row: &CellRow) -> Option<Mark> {
     let shape = row.shape.as_deref()?;
     Some(Mark::Slope(SlopeMark {
@@ -1074,8 +1015,6 @@ fn slope_mark(names: &Names, row: &CellRow) -> Option<Mark> {
     }))
 }
 
-/// A cell's mark, in the form the row gives: a reacting mark, a reach, a door, a slope or a
-/// number. A key of one form given beside another's is refused.
 fn mark(names: &Names, row: &CellRow) -> Mark {
     let number = row.number.unwrap_or(0);
     let meaning = meaning(names, row);
@@ -1112,8 +1051,6 @@ fn mark(names: &Names, row: &CellRow) -> Mark {
     }
 }
 
-/// A cell, refusing a scroll cell whose mark holds a place when she is inside it, which the format
-/// never gives (`RoomStart`). A motion vector's cell gives no look: it shows picture 000.
 fn room_cell(names: &Names, row: &CellRow) -> RoomCell {
     let cell = RoomCell {
         kind: kind(&row.kind),
@@ -1130,7 +1067,6 @@ fn room_cell(names: &Names, row: &CellRow) -> RoomCell {
     cell
 }
 
-/// A cell no vector lists: plain air, marked with the number 0.
 fn plain() -> RoomCell {
     RoomCell {
         kind: CellKind::Air,
@@ -1139,7 +1075,6 @@ fn plain() -> RoomCell {
     }
 }
 
-/// The room's cells, `size` cells across and down, the rows given and plain air elsewhere.
 fn room_cells(names: &Names, rows: &[CellRow], size: Pair<usize>) -> RoomCells {
     let width = u8::try_from(size.x).expect("a room 1 to 255 cells across");
     let count = size.x.checked_mul(size.y).expect("a room's count of cells");
@@ -1150,7 +1085,6 @@ fn room_cells(names: &Names, rows: &[CellRow], size: Pair<usize>) -> RoomCells {
     cells
 }
 
-/// A main vector's room: sized to reach every cell the vector lists.
 fn room_size(vector: &Vector) -> Pair<usize> {
     let cells = vector.before.cells.iter().chain(&vector.after.cells);
     let (x, y) = cells.fold((0, 0), |(x, y), row| (x.max(row.at.0), y.max(row.at.1)));
@@ -1159,8 +1093,6 @@ fn room_size(vector: &Vector) -> Pair<usize> {
         y: usize::from(y).saturating_add(1),
     }
 }
-
-// The places and the screens.
 
 fn changes(rows: &[ChangeRow]) -> Vec<ScreenChange> {
     rows.iter()
@@ -1171,8 +1103,6 @@ fn changes(rows: &[ChangeRow]) -> Vec<ScreenChange> {
         .collect()
 }
 
-/// A running reaction, refusing a `remembers` missing from one whose script has a `Regrow` step,
-/// or given on one whose script has none.
 fn running(reactions: &Reactions, row: &RunningRow) -> Place {
     let name = named(reactions, &row.reaction);
     let script = script(&row.script);
@@ -1200,9 +1130,6 @@ fn running(reactions: &Reactions, row: &RunningRow) -> Place {
     })
 }
 
-/// The cursor a place's `next` and `wait` give (spec §1.2, "The vectors' places"): on step
-/// `next − 1` when that step holds (a show, or a `Regrow`), and before step `next` otherwise;
-/// its hold is `wait`, and its count none, for the blocks' content repeats nothing.
 fn cursor(steps: &Program<Blocks>, next: usize, wait: Frames) -> Cursor {
     let on = next.checked_sub(1).filter(|&on| {
         matches!(
@@ -1217,8 +1144,6 @@ fn cursor(steps: &Program<Blocks>, next: usize, wait: Frames) -> Cursor {
     }
 }
 
-/// A cursor read back as a place's `next` and `wait`: on step `k` is `next = k + 1`, before step
-/// `k` is `next = k`; the wait is its hold.
 fn next_and_wait(cursor: Cursor) -> (usize, u16) {
     let next = match cursor.at {
         At::On(StepIndex(on)) => on.checked_add(1).expect("a step's number"),
@@ -1239,7 +1164,6 @@ fn scroll(row: &ScrollRow) -> Place {
     })
 }
 
-/// Puts `place` at `number`, refusing a place given twice.
 fn put(places: &mut Places, number: usize, place: Place) {
     let slot = &mut places.0[number];
     assert_eq!(*slot, Place::Free, "place {number} given twice");
@@ -1272,7 +1196,6 @@ fn screen_kinds(letters: &str) -> Vec<ScreenKind> {
     letters.chars().map(screen_kind).collect()
 }
 
-/// All 50 screens' kinds, refusing more or fewer.
 fn fifty(kinds: Vec<ScreenKind>) -> [ScreenKind; SCREEN_COUNT] {
     let count = kinds.len();
     kinds
@@ -1280,9 +1203,6 @@ fn fifty(kinds: Vec<ScreenKind>) -> [ScreenKind; SCREEN_COUNT] {
         .unwrap_or_else(|_| panic!("{count} screens, not 50"))
 }
 
-/// The room's screens: its own rows, refusing rows of unequal length, then the run after them to
-/// the 50th. A vector that gives no screens has one closed screen; one that gives no run after
-/// them has every screen of it closed.
 fn screens(rows: Option<&Vec<String>>, run_after: Option<&String>) -> Screens {
     let rows: Vec<Vec<ScreenKind>> = rows
         .into_iter()
@@ -1357,8 +1277,6 @@ fn after(reactions: &Reactions, vector: &Vector) -> (State, Report) {
     (state, report)
 }
 
-// The frame.
-
 fn request(row: &RequestRow) -> Request {
     let (at, meeting) = match row {
         RequestRow::Inside(row) => (row.inside, Meeting::Inside(point(&row.point))),
@@ -1387,7 +1305,6 @@ fn placement(row: &PlacementRow) -> Placement {
     }
 }
 
-/// A room's screens as it starts, from its `room_screens`: a table or a preset, never both.
 fn screens_at_start(row: &RoomScreensRow) -> ScreensAtStart {
     let size = ScreensSize::new(row.across, row.down).expect("a room's size in screens");
     match (&row.table, &row.preset) {
@@ -1413,10 +1330,8 @@ fn moving(she: Option<&SheRow>) -> Set<Motion> {
     moving
 }
 
-/// The view the blocks' vectors draw against, which none of them checks: the room's top-left.
 const BLOCKS_VIEW: View = View(Pair { x: 0, y: 0 });
 
-/// What the other parts queue and draw in the blocks' vectors: nothing.
 const fn no_others() -> OtherParts {
     OtherParts {
         transfers_before: 0,
@@ -1424,8 +1339,6 @@ const fn no_others() -> OtherParts {
     }
 }
 
-/// The room's start in a vector's frame, if it gives one: its screens (as they were, if it gives
-/// none: a preset room of the same own screens) and its placements.
 fn start_room(state: &mut State, frame: &FrameRow) {
     if frame.placements.is_none() && frame.room_screens.is_none() {
         return;
@@ -1443,8 +1356,6 @@ fn start_room(state: &mut State, frame: &FrameRow) {
         .expect("placements in the room");
 }
 
-/// Runs one vector's frame through the model: the room's start first if it gives one, then the
-/// frame's step. A vector without a frame is a frame with no requests, whose run isn't paused.
 fn run_frame(
     rules: &Rules,
     content: &RoomContent,
@@ -1474,15 +1385,8 @@ fn run_frame(
         .expect("requests in the room")
 }
 
-// The drawing frames.
-
-/// A drawing vector's looks, by their labels. The labels are invented ("A01", "E22") and lie past
-/// a picture's range, 000 to 3FF (a look, in the spec's Notation), so each label stands for a
-/// picture of its own, given in the order the vector first names it: the drawing entries only
-/// carry a line's looks, and tell two looks apart only by being equal or not, which this keeps.
 type Labels = BTreeMap<String, Look>;
 
-/// Every line a drawing frame gives, in either form.
 fn given_lines(frame: &DrawFrameRow) -> impl Iterator<Item = &LineRow> {
     let in_order = frame.draws.iter().flatten().flat_map(|draw| match draw {
         DrawRow::Step(rows) => rows.as_slice(),
@@ -1496,7 +1400,6 @@ fn given_lines(frame: &DrawFrameRow) -> impl Iterator<Item = &LineRow> {
     in_order.chain(by_place)
 }
 
-/// Every line a drawing frame's run draws, as this domain's step, in either form.
 fn step_lines(frame: &DrawFrameRow) -> impl Iterator<Item = &LineRow> {
     let in_order = frame.draws.iter().flatten().flat_map(|draw| match draw {
         DrawRow::Step(rows) => rows.as_slice(),
@@ -1548,10 +1451,6 @@ fn lines(labels: &Labels, rows: &[LineRow]) -> Vec<Line> {
     rows.iter().map(|row| line(labels, row)).collect()
 }
 
-/// A step's draw as a reaction runs it: a reaction on the room's top-left cell whose only step
-/// is a show of these lines, each from its cell as an offset from there, its cells becoming air;
-/// the reaction's wait runs out in this frame's run. Returns its name and the reaction, and its
-/// place.
 fn drawing_reaction(labels: &Labels, rows: &[LineRow], number: usize) -> (Reaction, Place) {
     let pattern: Vec<PatternLine> = rows
         .iter()
@@ -1597,7 +1496,6 @@ fn drawing_reaction(labels: &Labels, rows: &[LineRow], number: usize) -> (Reacti
     (reaction, place)
 }
 
-/// The room's size in cells, reaching every cell of every line a frame's steps draw.
 fn drawing_room_size(frame: &DrawFrameRow) -> Pair<usize> {
     step_lines(frame).fold(Pair { x: 1, y: 1 }, |size, row| {
         let length = row.looks.len();
@@ -1613,8 +1511,6 @@ fn drawing_room_size(frame: &DrawFrameRow) -> Pair<usize> {
     })
 }
 
-/// A drawing frame's places, the room's content and the other parts' draws, as the frame's run
-/// meets them.
 struct DrawingRun {
     places: Places,
     content: RoomContent,
@@ -1622,7 +1518,6 @@ struct DrawingRun {
 }
 
 impl DrawingRun {
-    /// This domain's step at place `number`, drawing `rows`.
     fn step_at(&mut self, labels: &Labels, number: usize, rows: &[LineRow]) {
         let (reaction, place) = drawing_reaction(labels, rows, number);
         if let Place::Running(running) = &place {
@@ -1633,7 +1528,6 @@ impl DrawingRun {
         put(&mut self.places, number, place);
     }
 
-    /// Another part's draw at place `number`.
     fn other_at(&mut self, labels: &Labels, number: usize, transfers: u32, rows: &[LineRow]) {
         self.others.draws.push(OtherDraw {
             place: PlaceNumber::new(number).expect("a place"),
@@ -1643,10 +1537,6 @@ impl DrawingRun {
     }
 }
 
-/// The places, content and other parts' draws of one drawing frame: its `draws` each at its place
-/// in the run's order, from place 39 down, a step's draw as a running reaction and another part's
-/// as its reaction's place with its draws; or its `draws_by_place` each at the place it names,
-/// with the places `holding` another part's reaction.
 fn drawing_run(labels: &Labels, frame: &DrawFrameRow) -> DrawingRun {
     let mut run = DrawingRun {
         places: Places::default(),
@@ -1684,8 +1574,6 @@ fn drawing_run(labels: &Labels, frame: &DrawFrameRow) -> DrawingRun {
     run
 }
 
-/// Runs one drawing frame through the model, with no requests, against its view. Returns the
-/// lines drawn; a frame the model refuses must leave every part of the model as it was.
 fn run_drawing_frame(
     rules: &Rules,
     labels: &Labels,
@@ -1741,8 +1629,6 @@ fn check_drawing(rules: &Rules, vector: &DrawingVector) -> Vec<String> {
     out
 }
 
-// The motion vectors.
-
 fn slope_shape(row: &SlopeRow) -> SlopeShape {
     match row {
         SlopeRow::Square(row) => {
@@ -1758,8 +1644,6 @@ fn slope_shape(row: &SlopeRow) -> SlopeShape {
     }
 }
 
-/// A motion vector's room content: its reactions, its doors, and its slope shapes, numbered from
-/// 0 in their names' order; with the numbers by the names.
 fn motion_content(
     reactions: &Reactions,
     room: &MotionRoomRow,
@@ -1859,8 +1743,6 @@ fn check_motion(reactions: &Reactions, vector: &MotionVector) -> Vec<String> {
     out
 }
 
-// The comparison.
-
 fn differ<T: PartialEq + Debug>(field: &str, actual: &T, expected: &T, out: &mut Vec<String>) {
     if actual != expected {
         out.push(format!(
@@ -1914,7 +1796,6 @@ fn check(rules: &Rules, reactions: &Reactions, vector: &Vector) -> Vec<String> {
     out
 }
 
-/// The state saved, as the game holds it, and loaded back.
 fn saved_and_loaded(state: &State) -> State {
     #[derive(serde::Serialize, Deserialize)]
     #[serde(deny_unknown_fields)]

@@ -1,7 +1,3 @@
-//! Independent oracle observations, record services, and one indexed production replay.
-//!
-//! No engine crate depends on it (ARCHITECTURE §4.1, §4.2).
-
 pub mod cache;
 pub mod decode;
 pub mod lock;

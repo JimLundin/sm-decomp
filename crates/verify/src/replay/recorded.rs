@@ -1,5 +1,3 @@
-//! Finite recorded recipes supply independent facts to the shared production runner.
-
 use super::compare::Observation;
 use super::index::{Case, ExpectedProvider, FixtureFile, InputProvider, Responsibility, Start};
 use super::readers::{
@@ -118,7 +116,6 @@ enum Context {
     },
     ConnectedObservations(Arc<super::connected::Content>),
     ColourEffects(Arc<data::assets::zebes::Zebes>),
-    /// The request cut the station's dark wait counts from.
     Explosion(u64),
     Departure,
 }
@@ -286,7 +283,6 @@ fn weapons_recipe(
     })
 }
 
-/// The departure from the station's request cut, on each cut's recorded completion.
 fn departure_recipe(case: &Case, sources: &Sources, cache: &Cache) -> Result<Recipe, Outcome> {
     if case.inputs != InputProvider::DepartureCuts {
         return Err(data_failure(None, "departure provider contract"));

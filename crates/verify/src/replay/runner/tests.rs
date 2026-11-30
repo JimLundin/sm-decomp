@@ -53,8 +53,6 @@ fn an_early_difference_keeps_the_matching_prefix_digest() {
     let super::InputReader::SenderOffer(offers) = &mut admitted.inputs else {
         panic!("sender offer input");
     };
-    // The first cut still accepts both offers. The higher allowance makes the second cut
-    // accept both again, so only the first cut's expectation matches.
     for offer in offers {
         offer.allowance = types::audio::CueAllowance::Nine;
     }

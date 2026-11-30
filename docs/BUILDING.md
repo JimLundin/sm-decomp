@@ -25,10 +25,16 @@ checks side by side.
 The repository root is a Rust project for the runner. It runs the format, lint and test units of
 each package, the tests with cargo-nextest at the standards' `NEXTEST` pin, and then the suites of
 [`checks.toml`](../checks.toml): the dependency rules (`cargo deny`), the crate, clone, copy,
-literal, game-boundary, mechanism and clean-room checks, doc links, the README, the planted faults'
-manifest and the adjusted vectors, then at `step` the adjusted vectors' probes, the engine's size,
+literal, game-boundary, mechanism and clean-room checks, the shared Rust comment check, doc
+links, the README, the planted faults' manifest and the adjusted vectors. The `step` tier adds the
+adjusted vectors' probes, the engine's size,
 replay, the content tests and the faults. `tools/` is a Python project of its own, held to the
-Python standard with its tests; only shell modules take entries in `tools/exceptions.toml`.
+Python standard with its tests. Only shell modules take entries in `tools/exceptions.toml`.
+
+Run the Rust comment check on its own with
+`$STANDARDS/rust/check.sh step --checks= --suite=rust-comments .`. The suite imports the shared
+rule from the `checks` Python package. Update that dependency when advancing the standards
+revision pinned by `ordered` in `tools/pyproject.toml`.
 
 Each unit is a check over a scope, keyed on the files it reads, the standards and the tools, and
 each pass is a note on `refs/notes/checks` that the runner pushes to origin. A unit whose key has

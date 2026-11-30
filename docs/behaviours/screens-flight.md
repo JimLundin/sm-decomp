@@ -1,5 +1,7 @@
 # The gunship's flight to Ceres: behaviour spec
 
+Mechanisms: types::brightness, types::palette, types::sprite_budget
+
 What the player sees after the intro's last page: the screen is dark while the flight is made
 ready and its music loads; then the gunship appears, seen from the front and turned, and rushes
 toward the camera past streaking stars; with a white flash the view cuts to the gunship from
@@ -497,3 +499,39 @@ of them in any value this spec allows, read them back, carry them and restore th
    (`OutOfRangeSpritesAreLeftOut`). They are specified here for the flight; a frame schedule and
    the platform's sprite drawing may lift them when a second scene needs them, as
    `PlaneTransforms` waits to be.
+
+## Source references
+
+- [src/drawing.rs](../../crates/clean/screens_flight/src/drawing.rs)
+  - `OutOfRangeSpritesAreLeftOut` (`ROWS_DRAWN`, `drawn`)
+  - `PiecesArePlaced` (`FARTHEST_DOWN_ROW`, `LOW_SPRITE_ROWS`, `ROWS_SHOWN`, `ROWS_WRAPPED`,
+    `WIDTH_ACROSS`, `land`, `low_piece_at_top`)
+  - `SpritesDrawFrontToBack` (`DRAW_ORDER`, `budget_draws`, `drawn`)
+- [src/frame.rs](../../crates/clean/screens_flight/src/frame.rs)
+  - `EachFrameDrawsOnce` (`FrameReport::random_draws`, `random_draws`)
+  - `FlightEnds` (`FrameReport::done`, `hands_on`)
+  - `FlightIsMadeReady` (`FrameReport::music`)
+  - `LabelIsTyped` (`FrameReport::typed`)
+  - `PlaneTransforms` (`FrameReport::scroll`, `FrameReport::transform`)
+  - `SpritesDrawFrontToBack` (`FrameReport::budget`, `FrameReport::sprites`)
+- [src/plane.rs](../../crates/clean/screens_flight/src/plane.rs)
+  - `PlaneTransforms` (module, `transform`)
+- [src/rules.rs](../../crates/clean/screens_flight/src/rules.rs)
+  - `PictureDarkens` (`Rules::rhythm`)
+- [src/sprites.rs](../../crates/clean/screens_flight/src/sprites.rs)
+  - `SpritesDrift` (`WRAP_WIDTH`, `drift`, `drift_one`)
+  - `StarsRushPast` (`STAR_SPEED_RISE`, `rush`)
+  - `VortexAlternates` (`alternate`)
+- [src/stages.rs](../../crates/clean/screens_flight/src/stages.rs)
+  - `FlashFades` (`faded`, `fly_away`)
+  - `FlightEnds` (`end`)
+  - `FlightIsMadeReady` (`CERES_FLIGHT_TUNE`, `StageEvents::music`, `make_ready`)
+  - `GunshipFliesAway` (`AWAY_BANDS`, `PLANE_DRIFT_LEFT`, `ZoomBand`, `fly_away`)
+  - `GunshipRushesIn` (`RUSH_ZOOM_STEP`, `TURN_ZOOM`, `rush_in`)
+  - `LabelIsTyped` (`StageEvents::typed`, `begin_step`, `type_label`)
+  - `PictureAppears` (`appear`)
+  - `PictureDarkens` (`darken`, `fade_out`)
+  - `StationComesIntoView` (`station_comes_into_view`)
+  - `ViewTurnsAway` (`FLASH_WHITE`, `turn_away`)
+- [clean/types/src/flight.rs](../../crates/clean/types/src/flight.rs)
+  - `FlightBegins` (`State::begins`)

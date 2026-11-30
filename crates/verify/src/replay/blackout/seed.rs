@@ -1,4 +1,3 @@
-//! Admit physical room and cartridge owners only once, including an in-flight Mode 7 write.
 use super::{Outcome, data_failure, digits, production, word};
 use crate::replay::{health_tail, hud, save_files::Capture};
 use game::exact::save_files::Format;
@@ -139,7 +138,6 @@ pub(in crate::replay) fn read(
     })
 }
 
-/// The colours the display shows, from live CGRAM.
 fn colours(r: &FrameRecord) -> Result<types::Palette, Outcome> {
     let bad = || data_failure(Some(r.index), "blackout published colours");
     let mut palette = types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]);
@@ -149,10 +147,6 @@ fn colours(r: &FrameRecord) -> Result<types::Palette, Outcome> {
     Ok(palette)
 }
 
-/// The two HUD inputs `OrdinaryHudInputs` lists that no owner produces: the stock word, read from
-/// `09A2`, and the room's name in the room content. They are observed only because the model's
-/// interface requires them; nothing reads them, `09A2`'s meaning as the stock is not
-/// established, and #1161 deletes them.
 pub(in crate::replay) fn unproduced(
     r: &FrameRecord,
 ) -> Result<(StatusBarStock, RoomName), Outcome> {
@@ -167,8 +161,6 @@ pub(in crate::replay) fn unproduced(
     ))
 }
 
-/// The HUD inputs the last ordinary frame left, as the record holds them: the elevator's hold
-/// changes none of them. The mini-map runs under the state handlers the HUD's decode names.
 pub(in crate::replay) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, Outcome> {
     let bad = || data_failure(Some(r.index), "blackout ordinary HUD inputs");
     let ram = &r.wram;
@@ -205,7 +197,6 @@ pub(in crate::replay) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, 
     })
 }
 
-/// Resolve every queued regular transfer from the admitted WRAM. This seed only has WRAM sources.
 fn uploads(record: &FrameRecord) -> Result<Vec<game::state::video::VramTransfer>, Outcome> {
     use crate::source::{VRAM_WRITE_QUEUE, VRAM_WRITE_QUEUE_TAIL};
     use game::state::video::{BusAddress, VramSource, VramStep, VramTransfer};

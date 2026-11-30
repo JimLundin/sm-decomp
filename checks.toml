@@ -1,6 +1,23 @@
 # The repository's own checks, run as suites of the standards' runner after the Rust tier's
-# format, lint and test units (docs/BUILDING.md). A suite without paths or packages reads the
+# format, lint and test units (docs/BUILDING.md). The Rust comment suite calls the shared
+# comment rule. A suite without paths or packages reads the
 # whole project. The ROM suites read their inputs from `replay-data run`.
+
+[[suite]]
+name = "rust-comments"
+command = "uv run --locked --project tools rust-comments"
+tools = ["PYTHON"]
+[[suite.when]]
+tier = "commit"
+paths = [
+    "**/*.rs",
+    "docs/behaviours/*.md",
+    "exceptions.toml",
+    "tools/pyproject.toml",
+    "tools/uv.lock",
+    "tools/src/sm_tools/ci/shell/rust_comments.py",
+    "tools/src/sm_tools/shell/process.py",
+]
 
 [[suite]]
 name = "deny"

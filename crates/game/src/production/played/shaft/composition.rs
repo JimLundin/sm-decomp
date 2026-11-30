@@ -1,5 +1,3 @@
-//! Assemble one pending room sprite picture from the actual shaft actors.
-
 use super::actor_picture::{ActorPictures, room_point};
 use crate::production::blackout::StandingFrame;
 use crate::production::connected::inputs::Inputs;

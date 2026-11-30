@@ -1,11 +1,3 @@
-//! The Landing Site load's values as the console holds them.
-//!
-//! The landed view's settings become PPU registers, a prepared map's cells tilemap words, the
-//! explored map's cells their bitmap words and the uploads' named pages VRAM word bases.
-//!
-//! Each conversion is the platform's layout, not a decision of the load. A value the console's
-//! layout can't hold, or a register byte the model's types can't name, is `None`.
-
 use data::map::MapCells;
 use types::Colour;
 use types::brightness::{Blanking, Brightness as Shown, Level};
@@ -21,12 +13,9 @@ use crate::state::video::{
     Layers, Mosaic, ObjectSelect, Registers, VramWord, Windows,
 };
 
-/// The gameplay layout's page of the HUD graphics.
 const HUD_PAGE: VramWord = VramWord(0x4000);
-/// The gameplay layout's page of the sprite graphics.
 const SPRITE_PAGE: VramWord = VramWord(0x6000);
 
-/// The VRAM word an upload's destination starts at.
 #[must_use]
 pub const fn page(destination: UploadDestination) -> VramWord {
     match destination {
@@ -35,7 +24,6 @@ pub const fn page(destination: UploadDestination) -> VramWord {
     }
 }
 
-/// The bytes a run of `words` VRAM words uploads.
 #[must_use]
 pub fn word_bytes(words: usize) -> Option<Bytes> {
     u32::try_from(words)
@@ -44,29 +32,18 @@ pub fn word_bytes(words: usize) -> Option<Bytes> {
         .map(Bytes)
 }
 
-/// BGMODE's mode bits.
 const MODE_BITS: u8 = 0x07;
-/// BGMODE's BG3 priority bit.
 const BG3_FRONT: u8 = 0x08;
-/// BGMODE's four tile size bits, one a background.
 const TILE_SIZES: u8 = 0xF0;
-/// INIDISP's brightness bits.
 const BRIGHTNESS_BITS: u8 = 0x0F;
-/// OBSEL's size selection starts at this bit.
 const OBJECT_SIZE_AT: u32 = 5;
-/// OBSEL's bits below the size selection: the object tile bases.
 const OBJECT_BASES: u8 = 0x1F;
-/// MOSAIC's block size starts at this bit.
 const MOSAIC_SIZE_AT: u32 = 4;
-/// MOSAIC's layer bits.
 const MOSAIC_LAYERS: u8 = 0x0F;
-/// SETINI's interlace bit.
 const INTERLACE: u8 = 0x01;
 
-/// OBSEL's size selections, by their number: the small and large object sides in px.
 const OBJECT_SIZES: [(u8, u8); 6] = [(8, 16), (8, 32), (8, 64), (16, 32), (16, 64), (32, 64)];
 
-/// The model's layers as the PPU's, in the bit order of TM, TS and MOSAIC.
 const LAYERS: [(ModelLayer, Layer); 4] = [
     (ModelLayer::Bg1, Layer::Bg1),
     (ModelLayer::Bg2, Layer::Bg2),
@@ -96,8 +73,6 @@ fn model_layers(layers: Layers) -> Option<Set<ModelLayer>> {
     )
 }
 
-/// Write `settings` to `registers`, with the gameplay layout's tile and map bases. The fixed
-/// colour, scroll and mode 7 registers keep what they held.
 #[must_use]
 pub fn encode_display(registers: &mut Registers, settings: &DisplaySettings) -> Option<()> {
     let ObjectSizes { small, large } = settings.object_sizes;
@@ -152,7 +127,6 @@ pub fn encode_display(registers: &mut Registers, settings: &DisplaySettings) -> 
     Some(())
 }
 
-/// The settings `registers` hold, if the model's types name them.
 #[must_use]
 pub fn decode_display(registers: &Registers) -> Option<DisplaySettings> {
     let (small, large) = *OBJECT_SIZES.get(usize::from(
@@ -207,29 +181,20 @@ pub fn decode_display(registers: &Registers) -> Option<DisplaySettings> {
     })
 }
 
-/// The fixed colour as the model's colour.
 #[must_use]
 pub fn colour(fixed: FixedColour) -> Colour {
     Colour::from_channels([fixed.red, fixed.green, fixed.blue].map(u16::from))
 }
 
-/// The model's colour as the fixed colour.
 #[must_use]
 pub fn fixed(colour: Colour) -> FixedColour {
     let [red, green, blue] = colour.channels().map(|channel| channel.to_le_bytes()[0]);
     FixedColour { red, green, blue }
 }
 
-/// COLDATA writes that set some components of the fixed colour and not others: the colour they
-/// leave depends on the one before, which the model's queued colour can't state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PartialWrite;
 
-/// The colour the next publication's COLDATA writes set over `base`: none when they select no
-/// component. Together they must select all three or none, so the result doesn't depend on `base`.
-///
-/// # Errors
-/// [`PartialWrite`] when they select some components but not all three.
 pub fn queued(base: FixedColour, writes: [ColourWrite; 3]) -> Result<Option<Colour>, PartialWrite> {
     let selects = writes
         .iter()
@@ -243,23 +208,15 @@ pub fn queued(base: FixedColour, writes: [ColourWrite; 3]) -> Result<Option<Colo
     }
 }
 
-/// COLDATA's intensity bits; the bits above them select red, green and blue.
 const INTENSITY: u8 = 0x1F;
-/// COLDATA's three component selects together.
 const ALL_COMPONENTS: u8 = !INTENSITY;
 
-/// A tilemap word's tile number.
 const TILE: u16 = 0x03FF;
-/// A tilemap word's colour row starts at this bit.
 const ROW_AT: u32 = 10;
-/// A tilemap word's colour row bits, once shifted down.
 const ROW: u16 = 0x07;
-/// A tilemap word's priority bit.
 const PRIORITY: u16 = 0x2000;
-/// A tilemap word's flip bits.
 const FLIPS: u16 = 0xC000;
 
-/// A prepared map's cell as its tilemap word, unflipped.
 #[must_use]
 pub fn cell_word(cell: MapCell) -> u16 {
     u16::from(cell.tile)
@@ -270,7 +227,6 @@ pub fn cell_word(cell: MapCell) -> u16 {
         }
 }
 
-/// The cell a tilemap word holds; none when it is flipped, which a prepared cell can't be.
 #[must_use]
 pub fn word_cell(word: u16) -> Option<MapCell> {
     if word & FLIPS != 0 {
@@ -287,7 +243,6 @@ pub fn word_cell(word: u16) -> Option<MapCell> {
     })
 }
 
-/// The explored cells as squares numbered along their rows.
 #[must_use]
 pub fn squares(cells: &MapCells) -> std::collections::BTreeSet<MapSquare> {
     let mut squares = std::collections::BTreeSet::new();
@@ -302,7 +257,6 @@ pub fn squares(cells: &MapCells) -> std::collections::BTreeSet<MapSquare> {
     squares
 }
 
-/// The explored cells of these squares; none for a square past the map.
 #[must_use]
 pub fn cells<'a>(squares: impl IntoIterator<Item = &'a MapSquare>) -> Option<MapCells> {
     let mut cells = MapCells::default();

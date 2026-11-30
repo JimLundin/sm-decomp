@@ -1,5 +1,7 @@
 # Recorded controls in the intro
 
+Mechanisms: none
+
 Samus fires, runs, jumps and fires again in the flashback to Zebes. She approaches the baby from the right,
 stops to look up, and runs again while the picture fades back to text. The two scenes
 supply their own pad to Samus and her weapons. The player's pad advances the intro's pages.
@@ -145,3 +147,19 @@ controls. The intro hides the scene later that turn, after counting down existin
 - The count is nonzero or the actor turn begins in Approach → there is no discovery release
   this turn [R-watch-keeps-left, C-look-on-zero].
 - checked: oracle (R-discovery-release, R-watch-keeps-left)
+
+## Source references
+
+- [src/content.rs](../../crates/clean/screens_playback/src/content.rs)
+  - `DemoPlaysPad` (`sample_at`)
+- [src/turn.rs](../../crates/clean/screens_playback/src/turn.rs)
+  - `BattleLocksOnLeft` (`battle_turn`, `finish`)
+  - `DemoPlaysPad` (`battle_turn`, `issue`, `walk`)
+  - `DemoReceivesScene` (`SceneStart::entered`, `SceneStart::handoff`, `play_turn`)
+  - `DiscoveryReleasesSamus` (`CrossfadeCount::ZERO`, `finish`, `watch_turn`)
+  - `SamusReachesEgg` (`STOPPING_LINE`, `approach_turn`)
+- [clean/types/src/intro_rooms.rs](../../crates/clean/types/src/intro_rooms.rs)
+  - `DemoPlaysPad` (`DemoPad`)
+- [clean/types/src/playback.rs](../../crates/clean/types/src/playback.rs)
+  - `DemoPlaysPad` (`PadSample::walking_left`, `TimelineProgress`)
+  - `DemoReceivesScene` (`TimelinePlace::at_start`)

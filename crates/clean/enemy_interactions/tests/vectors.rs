@@ -1,5 +1,3 @@
-//! Strict vector decoding and contact checks for every spec entry.
-
 use enemy_interactions::{
     Centre, ContactBox, ContactConditions, DoorContact, ProtectionFrames, Radii, SHOT_SLOTS,
     ShotBody, ShotCount, ShotSlot, Shots, consumption,
@@ -210,7 +208,6 @@ fn run_vector(vector: &Vector) {
             *consumed = true;
         }
     }
-    // These are provenance only, never permission or expected-future inputs.
     assert!(matches!(vector.source, Source::Constructed));
     if let Some(observation) = &vector.observation {
         assert_eq!(observation, "translated geometry");
@@ -255,7 +252,6 @@ fn full_word_domains_and_wrapped_large_radii() {
         .allowed_box(DoorContact::Box(door), ShotCount(u16::MAX)),
         None
     );
-    // Signed midpoint negation stays 0x8000, and subtraction wraps exactly.
     assert!(figure([0x8000, 0x8000], [0x8001, 0x8001]).overlaps_door(figure([0, 0], [0, 0])));
     assert!(!figure([0, 0], [0, 0]).overlaps_door(figure([0, 0], [0, 0])));
 }

@@ -1,5 +1,3 @@
-//! Independent semantic projection of native audio state.
-
 use audio_transport::{PitchOffset, SoundGroup, State, TrackPosition};
 use serde::Deserialize;
 
@@ -17,7 +15,6 @@ fn observation(out: &mut Vec<SemanticObservation>, field: String, value: impl In
     });
 }
 
-/// Admitted song projection. Inactive ramp target/increment has no retained semantic value.
 #[must_use]
 pub fn project(state: &State) -> Vec<SemanticObservation> {
     let mut out = Vec::new();

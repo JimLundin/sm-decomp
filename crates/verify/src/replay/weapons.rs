@@ -1,6 +1,3 @@
-//! Independent recorded weapons starts, upstream facts and semantic observations.
-//! Ordered door membership is the bounded watch recorded in enemy-interactions.decode.
-
 use super::{compare::Observation, data_failure, result::Outcome};
 use data::assets::projectile as asset;
 use enum_map::EnumMap;
@@ -77,7 +74,6 @@ impl Content {
     }
 }
 
-/// The admitted witness starts before firing; no retained appearance is invented.
 pub fn seed(wram: &[u8], content: &Content) -> Result<beam::State, Outcome> {
     let state = decode(wram, content)?;
     if state.slots.values().any(|shot| shot.body().is_some()) {
@@ -103,7 +99,6 @@ pub(super) fn ordinary_input(
     content: &Content,
     slots: impl Iterator<Item = u8>,
 ) -> Result<Input, Outcome> {
-    // These checks admit the observed ordinary producer; they do not choose a producer.
     if word(wram, 0x0998)? != 8
         || word(wram, 0x09a6)? != 0
         || word(wram, 0x0a42)? != 0xe695
@@ -252,7 +247,6 @@ fn opportunity(wram: &[u8], occurrence: usize, slot: usize) -> Result<DoorOpport
     })
 }
 
-/// Decode only observed fields. Retained trail appearance has no independent raw field here.
 fn decode(wram: &[u8], content: &Content) -> Result<beam::State, Outcome> {
     let mut state = beam::State::reset(EnumMap::from_fn(|_| beam::Axes {
         x: beam::PixelFraction(0),

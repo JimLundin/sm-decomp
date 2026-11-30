@@ -1,5 +1,3 @@
-//! Dispatch the flight from the station's blackout, carrying the running game's state.
-
 mod display;
 mod progress;
 pub use progress::Remembered;
@@ -20,17 +18,13 @@ use types::save_files::RunSnapshot;
 use types::zebes::SubtitleChoice;
 use types::{Parts, WholeEnergy};
 
-/// The shaft placement and map owners retained during the cinematics.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Room {
-    /// The shaft's current room, camera and Samus placement.
     pub placement: landing_site::Placement,
-    /// Station selected at the elevator origin, before the loader opens its destination.
     pub station: u16,
 }
 
 impl super::State {
-    /// Carry persistent progress with the whole energy reached by gameplay Health.
     #[must_use]
     pub fn departure_progress(&self) -> Remembered {
         let mut progress = Remembered::from(&self.progress);
@@ -38,8 +32,6 @@ impl super::State {
         progress
     }
 
-    /// Capture the current room, the door she entered it through and the exploration still
-    /// needed by the next scene.
     #[must_use]
     pub fn departure_room(
         &self,
@@ -83,7 +75,6 @@ impl super::State {
     }
 }
 
-/// The door she entered the room she left through, as the departure keeps it.
 #[must_use]
 pub fn entry_door(door: Option<DoorwayId>) -> EntryDoor {
     door.map_or(EntryDoor::NoDoor, |door| {
@@ -91,107 +82,67 @@ pub fn entry_door(door: Option<DoorwayId>) -> EntryDoor {
     })
 }
 
-/// The continuing game owners outside the selected cinematic.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Carry {
-    /// Physical display memory and committed registers.
     pub video: Video,
-    /// The shaft and saved map.
     pub room: Room,
-    /// Retained maps and shadow tilemaps, then the unfinished receiving loader.
     pub landing: landing_site::State,
-    /// Persistent inventory, map status and events, including whole energy.
     pub progress: Remembered,
-    /// Most recent finished display publication before an unfinished loader cut.
     pub publication: crate::state::video::Registers,
-    /// Current game-random sequence value, retained across both scenes.
     pub random: u16,
 }
 
-/// Static assets reached after the station publishes its blackout.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
-    /// Station artwork and the cinematic before the flight.
     pub station: data::assets::explosion::Station,
-    /// The flight and the artwork installed by its setup.
     pub flight: data::assets::zebes::Zebes,
-    /// Standard gameplay graphics at the start of the room load.
     pub landing: data::assets::landing_site::Graphics,
 }
 
-/// Selected rule settings for both cinematic owners.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
-    /// Station reveal, breakup and departure rules, and its colour effects'.
     pub station: explosion::Rules,
-    /// Flight, caption and departure rules.
     pub flight: zebes::Rules,
 }
 
 impl Rules {
-    /// The original game's settings.
     pub const REFERENCE: Self = Self {
         station: explosion::Rules::REFERENCE,
         flight: zebes::Rules::REFERENCE,
     };
 }
 
-/// A scheduler opportunity or a direct DMA receipt from the platform.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Input {
-    /// A shaft opportunity and the station's scheduler if the elevator dispatches this cut.
     Shaft {
-        /// Shaft work and requested publication.
         work: crate::production::blackout::Cut,
-        /// The receiving opportunity for the station.
         station: explosion::Cut,
     },
-    /// Borrowed work completion and post-service music occupancy.
     Scene(explosion::Cut),
-    /// Progress of an unfinished receiving loader.
     Loader(landing_site::Work),
 }
 
-/// The station or flight whose complete state is carried through the blackout.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub enum Scene {
-    /// The station and its scheduler, including a pending dispatch of the flight.
     Station(Box<explosion::State>),
-    /// The flight and its scheduler, including the pending Landing Site destination.
     Flight(Box<zebes::State>),
 }
 
-/// The complete continuation from an elevator blackout to the first room load.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Run {
-    /// The running or last completed cinematic.
     pub scene: Scene,
-    /// The departure model's State: which part takes the cuts, the entry door and the
-    /// destination.
     pub departure: DepartureState,
-    /// The shared owners and unfinished loader.
     pub carry: Carry,
 }
 
-/// A missing producer, invalid origin or unavailable drawing transfer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
-    /// One of the carried memories does not have its admitted size.
     Intake,
-    /// The station declined its state or inputs.
     Station(explosion::Fault),
-    /// The flight declined its state or inputs.
     Flight(zebes::Fault),
-    /// A drawing transfer extends outside the receiving page.
     Drawing,
-    /// Work or a transfer source is unavailable to the room loader.
     Landing(landing_site::Fault),
-    /// The departure refused the cut: it belongs to no part now (Spec: screens-departure
-    /// `SceneTakesTheCut`).
     Timing,
-    /// Health's start of play at the Landing Site (samus-health `PlayStarts`) is due once the
-    /// load has begun, at a moment within the load that no spec states: the record holds the
-    /// warning on at the cut the load begins and off at the next.
     LandingSiteStart,
 }
 
@@ -213,7 +164,6 @@ impl Run {
         }
     }
 
-    /// The flight has asked for the Landing Site load.
     #[must_use]
     pub const fn loading(&self) -> bool {
         matches!(self.departure.scene, DepartureScene::Loading { .. })
@@ -232,8 +182,6 @@ impl Run {
         }
     }
 
-    /// Spec: screens-departure `SceneTakesTheCut`. A loader's cut goes to the load once the
-    /// model accepts it.
     fn load(
         &mut self,
         content: &Content,
@@ -276,9 +224,6 @@ impl Run {
         Ok(ProductionOutputs::LandingSite)
     }
 
-    /// Spec: screens-departure `SceneTakesTheCut`, `CinematicRandomDraws`. The station or the
-    /// flight takes a scene cut as the model says, and the random sequence advances when it
-    /// draws.
     fn scene_cut(
         &mut self,
         content: &Content,
@@ -328,8 +273,6 @@ impl Run {
                         let out = self
                             .carry
                             .flight_cut(content, rules, &mut flight, finished)?;
-                        // The model starts the flight without reading a load request, so one on
-                        // its first cut belongs to no rule.
                         if out.scene.requests.handoff.is_some() {
                             return Err(Fault::Timing);
                         }
@@ -369,12 +312,9 @@ impl Run {
     }
 }
 
-/// The scene cuts' Health and sprites, as the station hands them on to the flight.
 type DepartureCut = screens_departure::Cut<samus_health::State, Oam>;
 type Taken = CutTaken<samus_health::State, Oam>;
 
-/// What the handed-off station hands on to the flight (Spec: screens-departure
-/// `SceneTakesTheCut`).
 fn hands_on(station: &explosion::State) -> Result<StationHandsOn<samus_health::State, Oam>, Fault> {
     let refused = Fault::Station(explosion::Fault::State);
     Ok(StationHandsOn {
@@ -398,7 +338,6 @@ fn hands_on(station: &explosion::State) -> Result<StationHandsOn<samus_health::S
     })
 }
 
-/// The flight, started with what the station handed on.
 fn flight(start: FlightStart<samus_health::State, Oam>) -> zebes::State {
     let FlightStart { run, destination } = start;
     zebes::State::start(

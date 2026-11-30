@@ -1,5 +1,7 @@
 # The station explosion
 
+Mechanisms: types::colour_effects, types::sprite_budget
+
 F4 owns the cinematic after the escape elevator blacks out and saves. It takes
 `BeginStationExplosion` from the scheduler and sends `BeginZebesFlight` on the cut
 that blanks. The scheduler carries the Landing Site destination through both scenes.
@@ -300,3 +302,48 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   picture either), and the refusal is reported. The shipped scene never reaches such a row
   [C-origin-refused, C-origin-below, C-origin-above, C-origin-stalled].
 - checked: oracle; constructed; replay sprite witness.
+
+## Source references
+
+- [src/bursts.rs](../../crates/clean/screens_explosion/src/bursts.rs)
+  - `SceneDrawOrder` (`shown_drawing`)
+  - `StationBreaks` (`FINAL_BURST`, `launch_final`, `screen_anchor`)
+  - `StationBursts` (`AT_ONCE`, `BURST_DRIFT`, `FIRST_GROUP`, `LAST_GROUP`, `LAST_GROUP_AGE`,
+    `MIDDLE_GROUP`, module, `WAVES`, `burst_frame`, `launch_scheduled`, `screen_anchor`, `update`)
+- [src/departure.rs](../../crates/clean/screens_explosion/src/departure.rs)
+  - `SceneBlacksOut` (`black_out`)
+  - `ShipDeparts` (`DEPARTURE_DRIFT`, `DEPARTURE_ZOOM_STEP`, `depart`)
+  - `SpaceHolds` (`hold`)
+- [src/draws.rs](../../crates/clean/screens_explosion/src/draws.rs)
+  - `SceneDrawOrder` (`DrawingAt<'_>::placed`, `FIRST_ROW_BELOW`, `HIGHEST_SHOWN_ROW`, module,
+    `OriginOutsideRows`, `SPRITE_PLANE_COLUMNS`, `SceneDraw::budget`, `draws`, `piece_place`)
+- [src/frame.rs](../../crates/clean/screens_explosion/src/frame.rs)
+  - `SceneDrawOrder` (`FrameReport::picture`, `PublishedPicture`, `pictures_run`, `step`)
+  - `SpaceDrifts` (`pictures_run`)
+- [src/opening.rs](../../crates/clean/screens_explosion/src/opening.rs)
+  - `NavigationLightStarts` (`start_navigation_light`)
+  - `SceneStartsDark` (`wait_in_dark`)
+  - `StationAwaitsMusic` (`await_music`)
+  - `StationBrightens` (`brighten`)
+  - `StationPictureArrives` (`INITIAL_POSE`, `SETUP_MUSIC`, `prepare`)
+- [src/owners.rs](../../crates/clean/screens_explosion/src/owners.rs)
+  - `StationAwaitsMusic` (`MusicBusy`)
+- [src/plane.rs](../../crates/clean/screens_explosion/src/plane.rs)
+  - `StationBreaks` (`STATION_DRIFT`, `drift`, `recede`)
+  - `StationBrightens` (`STATION_DRIFT`, `drift`, `recede`)
+- [src/rules.rs](../../crates/clean/screens_explosion/src/rules.rs)
+  - `SpaceHolds` (`REFERENCE_HOLD_FRAMES`, `Rules::hold_frames`)
+- [src/sky.rs](../../crates/clean/screens_explosion/src/sky.rs)
+  - `SpaceDrifts` (`BACKDROP_DRAWINGS`, module, `SKY_WIDTH`, `advance`, `backdrop_frame`, `place`)
+- [src/station.rs](../../crates/clean/screens_explosion/src/station.rs)
+  - `StationBreaks` (`DEPARTING_ZOOM`, module, `STATION_ZOOM_LIMIT`, `break_up`, `recede_or_break`)
+- [clean/types/src/explosion.rs](../../crates/clean/types/src/explosion.rs)
+  - `NavigationLightStarts` (`ExplosionScene::navigation_light`)
+  - `SceneBlacksOut` (`Light::dimmer`)
+  - `SceneDrawOrder` (`ColumnOffset`, `LEFTMOST_COLUMN_OFFSET`, `RIGHTMOST_COLUMN_OFFSET`)
+  - `SceneStartsDark` (`DarkFrames`, `ExplosionState::begun`, `OPENING_DARK_FRAMES`)
+  - `SpaceDrifts` (`PictureAge`)
+  - `SpaceHolds` (`HoldFrames`)
+  - `StationBrightens` (`BRIGHTEST`, `Light::brighter`)
+- [verify/src/replay/explosion.rs](../../crates/verify/src/replay/explosion.rs)
+  - `SceneStartsDark` (`DARK_FRAMES`)

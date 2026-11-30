@@ -1,6 +1,3 @@
-//! A single discovery encounter from the preceding text cut through the return to page three.
-//! The second cache row continues the first without admission or state replacement.
-
 mod observations;
 
 use super::{
@@ -137,7 +134,6 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     })
 }
 
-/// Native discovery state projected against the encounter playing inside the front end.
 #[derive(Clone, Default)]
 pub(super) struct Played(observations::Native);
 

@@ -74,9 +74,9 @@ Every role except the confined two (implementer, blind reviewer) also follows th
 
 The implementer can't configure its own environment, so the engineer maintains it. That
 includes making logic-free, mechanical edits to clean crates: manifests, lint configuration,
-test harness plumbing and crate attributes. Such edits land as an ordinary engineer lane. A
-change to a model's logic, State, Rules or behaviour, or to what a vector test asserts, goes
-through an implementer round.
+test harness plumbing, crate attributes and comment removal that preserves the mirror scan's
+entry links. Such edits land as an ordinary engineer lane. A change to a model's logic, State,
+Rules or behaviour, or to what a vector test asserts, goes through an implementer round.
 
 Use `gpt-6.2-sol` for lane sub-agents unless Jim selects another model for the task.
 
@@ -205,8 +205,11 @@ Each step names its owner, what it waits for, and its done-condition.
    file didn't hold at the export's start is refused; the trunk's own hits don't block), and the
    mirror scan on the model against the spec and decode notes on the lane branch (a non-private
    function the export's start didn't have that opens with an entry whose source is one routine is
-   refused). For a new crate it first commits the export's empty crates with their registration: the
-   crate's rows in `deny.toml` and its `[[model]]` entry in `domains.toml`. When the spec has
+   refused). The first matching entry can come from the code or an approved mirror marker at
+   the start of the function body. The root reviews markers under
+   [K10](../architecture/PRINCIPLES.md#coding-principles) and updates the spec's source references
+   from the implementer's report. For a new crate it first commits the export's empty crates with
+   their rows in `deny.toml` and the crate's `[[model]]` entry in `domains.toml`. When the spec has
    Parameter entries and the domain has no rule owners file, it names the file and the entries it
    must cover. It applies the commits to the lane branch, takes the branch back if the export's
    crates break the capability rule (clippy's forbidden lints), then lints every clean crate in the

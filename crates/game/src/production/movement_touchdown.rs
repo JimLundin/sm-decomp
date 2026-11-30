@@ -1,5 +1,3 @@
-//! An ordinary Movement opportunity with its reached Contact and graphics consumers.
-
 use super::audio::Content as AudioContent;
 use super::sender::OfferCurrent;
 use super::{AdmissionFault, MovementContent, MovementInputs, ProductionFault, Unsupported};
@@ -9,14 +7,10 @@ use samus_appearance::{Air, Figure, HerMoves, LandingAtmosphereCleared, Unsuppor
 use serde::{Deserialize, Serialize};
 use types::{Pair, Parts};
 
-/// Complete movement, the preceding selected figure and the audio transport its offer reaches.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    /// Actual carried movement state.
     pub movement: samus_movement::Samus,
-    /// Figure held before the next ordinary update.
     pub figure: samus_appearance::Figure,
-    /// The complete audio transport, whose Contact queue takes the touchdown offer.
     pub audio: Box<audio_transport::State>,
 }
 
@@ -37,40 +31,26 @@ impl State {
     }
 }
 
-/// Current inputs supplied by an ordinary caller at the producer and consumer opportunities.
 pub struct Input<'a> {
-    /// Current movement stimuli. The playing sprite must agree with the carried figure.
     pub movement: MovementInputs,
-    /// Terrain and current eligible solid actors in selection order.
     pub world: super::world::Admitted<'a>,
-    /// Transport suppression owners when Movement offers its sound.
     pub suppression: OfferCurrent,
-    /// The frame's audio cadence after Movement's offers, borrowed from the platform.
     pub audio: FrameCadence,
-    /// The room's air, independently admitted, which the touchdown's graphics opportunity reads.
     pub graphics_area: Air,
 }
 
-/// Actual ordered consumption of Movement's touchdown publications.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Publication {
-    /// A typed offer reached the Contact queue, even if transport suppressed it.
     Contact {
-        /// The cue offered to Contact.
         cue: CueId,
-        /// Actual producer allowance used by the sender.
         allowance: QueueAllowance,
     },
-    /// Appearance reported the landing atmosphere cleared, with the selected figure.
     Graphics(LandingAtmosphereCleared),
 }
 
-/// Complete Movement output and the ordered consumer calls.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Outputs {
-    /// Every ordinary Movement receipt.
     pub movement: samus_movement::Outcome,
-    /// Consumer calls in the order they were completed.
     pub publications: Vec<Publication>,
 }
 

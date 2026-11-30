@@ -79,7 +79,6 @@ fn without_ridley_only_her_picture_is_written() {
         .unwrap();
     assert_eq!(spans.samus, Some(0..1));
     assert_eq!(spans.door, None);
-    // The model draws nothing for a picture with no parts, look or baby.
     let figures = Figures::new(&art(0)).unwrap();
     let room = RoomAsDrawn {
         view: Pair {

@@ -1,6 +1,3 @@
-//! Runs every vector of `scenarios/vectors/world-doors.toml` through the model, refusing any key
-//! or name the file's header doesn't define.
-
 #![cfg(test)]
 
 use core::num::Wrapping;
@@ -16,7 +13,6 @@ use world_doors::{
     RoomSound, Rules, Scene, SlideScreen, WorkFrames,
 };
 
-/// The door a passage holds when its record gives none (the file's header).
 const UNNAMED_DOOR: Door = Door {
     doorway: DoorwayId(1),
     items_dark: false,
@@ -57,7 +53,6 @@ enum Source {
     Constructed,
 }
 
-/// The phase, its data, the arrival and the slide's frames, as `before` and `after` give them.
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone)]
 #[serde(deny_unknown_fields)]
 struct PhaseRecord {
@@ -73,7 +68,6 @@ struct PhaseRecord {
     door: Option<DoorRecord>,
 }
 
-/// The door she goes through, as `before` and `after` give it.
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
 #[serde(deny_unknown_fields)]
 struct DoorRecord {
@@ -97,7 +91,6 @@ impl PhaseRecord {
         }
     }
 
-    /// The record with the door a passage holds when it names none.
     fn with_door(&self) -> Self {
         let door = if self.phase == PhaseName::Play {
             self.door
@@ -447,7 +440,6 @@ fn phase(record: &PhaseRecord) -> Option<Phase> {
     })
 }
 
-/// The doors a record builds; the record must hold nothing its phase doesn't carry.
 fn doors(record: &PhaseRecord) -> Doors {
     let doors = phase(record).map_or(Doors::Play, |phase| {
         Doors::Passing(Passage {
@@ -564,7 +556,6 @@ const fn group(name: GroupName) -> ColourGroup {
     }
 }
 
-/// The vector's colours, first of the 256; the rest black and headed for black.
 fn palette(colours: &[ColourRecord]) -> Palette {
     assert!(colours.len() <= COLOURS, "more colours than the screen has");
     let mut palette = Palette {
@@ -578,7 +569,6 @@ fn palette(colours: &[ColourRecord]) -> Palette {
     palette
 }
 
-/// The cells she reached and the room's door cells, as the vector gives them.
 struct PlayRecords {
     reached: Vec<Touch>,
     door_cells: Vec<DoorCell>,
@@ -750,7 +740,6 @@ impl Vector {
     }
 }
 
-/// Each way the frame's answer differs from the vector's `after`.
 fn differences(vector: &Vector, doors_before: Doors, exports: &Exports) -> Vec<String> {
     let after = &vector.after;
     let expected_doors = doors(&after.phase_record());

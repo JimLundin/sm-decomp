@@ -1,7 +1,6 @@
 use super::*;
 use data::level::{BlockKind, Bts, Tile};
 
-/// Level data of `blocks` blocks, each word `word` and BTS `bts`, and layer 2's words.
 fn level(blocks: u16, word: u16, bts: u8, layer2: Option<u16>) -> Vec<u8> {
     let mut bytes = blocks.wrapping_mul(2).to_le_bytes().to_vec();
     for _ in 0..blocks {
@@ -76,7 +75,6 @@ fn scroll_tables_give_an_area_a_screen() {
             ScrollArea::Red
         ]
     );
-    // The table goes on past the room's screens, a byte no area has kept as it is.
     assert_eq!(table.len(), SCROLL_TABLE_BYTES);
     assert_eq!(run.first(), Some(&ScrollArea::Unknown(0x1f)));
     assert!(run.iter().skip(1).all(|&area| area == ScrollArea::Red));

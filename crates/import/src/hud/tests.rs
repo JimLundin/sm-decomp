@@ -2,12 +2,10 @@ use data::assets::start::{Flip, Look, Picture};
 
 use super::*;
 
-/// An image as big as the HUD's tables' banks reach, every byte 0.
 fn blank_image() -> Vec<u8> {
     vec![0; 0x9_0000]
 }
 
-/// Writes `words` at `address`.
 fn put(image: &mut [u8], address: RomAddress, words: &[u16]) {
     let offset = Lorom::new(image).file_offset(address).unwrap();
     for (bytes, word) in image[offset..].as_chunks_mut::<2>().0.iter_mut().zip(words) {
@@ -15,8 +13,6 @@ fn put(image: &mut [u8], address: RomAddress, words: &[u16]) {
     }
 }
 
-/// The look of an invented word: picture `number`, flipped across when `across`, in colours
-/// the importer drops.
 fn tilemap_word(number: u16, across: bool) -> u16 {
     number | 0x3C00 | if across { 0x4000 } else { 0 }
 }
@@ -28,7 +24,6 @@ fn look(number: u16, across: bool) -> Look {
     }
 }
 
-/// `count` invented words from `first`, every other one flipped across.
 fn run(first: u16, count: u16) -> Vec<u16> {
     (0..count)
         .map(|k| tilemap_word(first.wrapping_add(k), k % 2 == 1))

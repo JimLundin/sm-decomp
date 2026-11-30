@@ -1,7 +1,3 @@
-//! Spec: `HerMotionAsksSpans`. Asking a span costs only the cells she reads: the room answers
-//! the cells of a span one after another as she reads them, and nothing she doesn't read, a
-//! span of 4,096 cells included.
-
 #![cfg(test)]
 
 use core::cell::RefCell;
@@ -13,10 +9,7 @@ use types::{
     SpanLength, Sprite, Way, World,
 };
 
-/// A room solid everywhere, which keeps each span it is asked and how many of its cells it
-/// answered.
 struct Counting {
-    /// Each span asked, in order, with the cells of it answered.
     asked: RefCell<Vec<(Span, u16)>>,
 }
 
@@ -39,9 +32,6 @@ impl World for Counting {
     }
 }
 
-/// A body 0 px wide at a cell's left edge spans, by the count across her body, all 4,096 cells
-/// of its row: her ground pull asks that span, and the first cell, solid, stops her. The room
-/// answers that one cell alone, and no span answers more cells than it holds.
 #[test]
 fn a_span_of_4096_cells_costs_the_cells_she_reads() {
     let made = Samus::appears(

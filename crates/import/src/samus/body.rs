@@ -1,5 +1,3 @@
-//! Convert the loaded sprite maps to the appearance model's picture records.
-
 use data::assets::samus::body::BodyFrame;
 use data::assets::samus::{Chest, Frame, PoseArt, SamusAssets, SpriteId, SpriteSheet, map};
 use data::spritemap::{SpriteSize, SpritemapEntry};
@@ -59,7 +57,6 @@ pub(super) fn step_picture(
     chest: Chest,
     frame: &Frame,
 ) -> Option<StepPicture> {
-    // A frame that names a map the sheet lacks has no picture.
     let map = |id: Option<SpriteId>| {
         id.map_or(Some(None), |id| {
             sheet
@@ -90,7 +87,6 @@ fn chest_piece(chest: Chest) -> ChestPiece {
     }
 }
 
-/// An imported map entry as a body piece offset from the art origin.
 pub(super) fn body_piece(entry: &SpritemapEntry) -> BodyPiece {
     let attributes = entry.attributes;
     BodyPiece {

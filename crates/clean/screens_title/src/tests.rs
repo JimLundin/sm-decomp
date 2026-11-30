@@ -161,7 +161,6 @@ fn frame_end(vector: &Vector) -> FrameEnd {
     }
 }
 
-/// The differences between what the vector expects and what the model gives.
 fn mismatches(vector: &Vector) -> Vec<String> {
     let before = TitleState {
         stage: stage(&vector.before),

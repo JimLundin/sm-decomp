@@ -26,13 +26,9 @@ const fn test_random() -> types::RandomSequence {
 }
 
 const ROOM: RoomId = RoomId(1);
-/// The doorway the room's conditional version is entered by, and another into it.
 const CHOSEN: DoorwayId = DoorwayId(1);
 const OTHER: DoorwayId = DoorwayId(2);
 
-/// A version drawing from `tileset`: a level of air but for a solid block at (1, 0), a door
-/// block of the room's first door at (1, 1) and of a door it lacks at (2, 1); the first
-/// screen short.
 fn version(tileset: u16) -> Version {
     let block = |at: usize| match at {
         1 => Block::new(0x8000, 0),
@@ -59,7 +55,6 @@ fn version(tileset: u16) -> Version {
     }
 }
 
-/// A Ceres actor of `kind`, placed at an invented position.
 fn placed(kind: CeresDoorKind) -> data::assets::world::CeresDoorPlacement {
     data::assets::world::CeresDoorPlacement {
         slot: 0,
@@ -83,7 +78,6 @@ fn rooms() -> Rooms {
     rooms_of(version(1), version(0))
 }
 
-/// The rooms of one room whose version entered by [`CHOSEN`] is `chosen`.
 fn rooms_of(chosen: Version, default: Version) -> Rooms {
     let doorway = |id| Doorway {
         id,
@@ -222,7 +216,6 @@ fn loaded_from(
     .map(|()| palette)
 }
 
-/// Sprite row `row`'s colours.
 fn row(colours: &[types::Colour; COLOURS], row: usize) -> &[types::Colour] {
     &colours.as_chunks::<16>().0[8..][row]
 }
@@ -292,8 +285,6 @@ fn a_new_games_start_loads_its_default_version_over_the_goal_it_began_with() {
     .unwrap();
     let colours = |bits| [types::Colour::new(bits).unwrap(); 16];
     let goal = &started.goal;
-    // Entered by no door, the default version's tileset: colours 0 to 15, then the goal the
-    // new game began with.
     assert_eq!(goal[..16], lit(0x0011)[..16]);
     assert_eq!(goal[16..128], began[16..128]);
     assert_eq!(row(goal, 0), colours(0x0044));
@@ -394,7 +385,6 @@ fn building_the_room_gives_its_blocks_its_doors_by_cell_and_its_screens() {
     );
 }
 
-/// What the fixture's version places: its one door.
 fn no_actors() -> super::CeresActors {
     let door = |kind, facing| {
         boss_ceres_ridley::CeresDoor::place(
@@ -418,7 +408,6 @@ fn no_actors() -> super::CeresActors {
     }
 }
 
-/// Ridley's room: Ridley and the door of his room.
 fn ridleys_room() -> Version {
     let mut ridley = version(1);
     ridley.ceres_ridley = true;
@@ -454,7 +443,6 @@ fn ridleys_room_places_him_first_and_the_door_of_his_room_unless_he_is_beaten() 
     progress.defeated[types::Area::Ceres][types::BossKind::MainBoss] = true;
     let beaten = super::ceres_actors(CHOSEN, run(&progress), &rooms, &mut test_random()).unwrap();
     assert_eq!(beaten.ridley, None);
-    // Ridley's species, loaded where the version doesn't place him, is another actor.
     let mut unplaced = ridleys_room();
     unplaced.ceres_ridley = false;
     assert_eq!(
@@ -477,11 +465,9 @@ fn his_placing_sets_his_rooms_colours_and_the_door_of_his_room_takes_its_own_pal
         .goal;
     let colours = |bits| [types::Colour::new(bits).unwrap(); 16];
     assert_eq!(row(&goal, 1), colours(0x0100 | CERES_RIDLEY.0));
-    // The door's own palette: his room's content, then the doors' calm set over it.
     assert_eq!(row(&goal, 2)[0], colours(0x00c0)[0]);
     assert_eq!(row(&goal, 2)[1..], colours(0x0066)[1..]);
     assert_eq!(row(&goal, 3), colours(0x00c1));
-    // The palette he is drawn in, the doors', black but for its first colour.
     assert_eq!(row(&goal, 7)[0], colours(0x0033)[0]);
     assert_eq!(row(&goal, 7)[1..], colours(0)[1..]);
 }

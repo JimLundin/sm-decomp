@@ -1,10 +1,7 @@
-//! Check queued standing strips against the loaded art.
-
 use data::assets::samus::body::StandingArt;
 use data::dma::RomWords;
 use samus_appearance::ElevatorArt;
 
-/// The imported standing pictures and the strips their DMA descriptors name.
 pub type Art = StandingArt<ElevatorArt<RomWords>>;
 
 use crate::state::video::StandingStrips;

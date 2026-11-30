@@ -1,5 +1,3 @@
-//! Decode Samus's tile upload tables and the graphics they reference.
-
 use super::POSE_COUNT;
 use super::animation::reached;
 use super::records::Poses;
@@ -10,29 +8,18 @@ use crate::rom::{Lorom, RomAddress};
 use data::dma::{Graphics, GraphicsRef};
 use data::pose::PoseId;
 
-/// Bytes in a `LoROM` bank's ROM half.
 const BANK_BYTES: usize = 0x8000;
-/// Where a bank's ROM half starts.
 const ROM_HALF: u16 = 0x8000;
 
-/// Bank `$92`, which holds the tables and the definitions.
 const BANK: u8 = 0x92;
-/// Each pose's first animation definition.
 const ANIMATION_DEFINITIONS: RomAddress = RomAddress::new(BANK, 0xD94E);
-/// The top half's tiles definition lists.
 const TOP_LISTS: RomAddress = RomAddress::new(BANK, 0xD91E);
-/// The bottom half's tiles definition lists.
 const BOTTOM_LISTS: RomAddress = RomAddress::new(BANK, 0xD938);
-/// An animation definition's bytes: the top half's list and entry, then the bottom half's.
 const FRAME_BYTES: usize = 4;
-/// A tiles definition's bytes: the long source, then the two parts' sizes.
 const DEFINITION_BYTES: usize = 7;
-/// The bottom half's list byte for a frame without bottom tiles; vanilla has none.
 const NO_BOTTOM: u8 = 0xFF;
-/// The banks Samus's graphics are in.
 pub const GRAPHICS_BANKS: std::ops::RangeInclusive<u8> = 0x9B..=0x9F;
 
-/// A frame's top and bottom tiles definition pointers, as `$92:8000` computes them.
 fn frame_pointers(
     read: Reader<'_>,
     first: u16,
@@ -57,7 +44,6 @@ fn frame_pointers(
     Ok((top, bottom))
 }
 
-/// The definition from its seven bytes.
 #[must_use]
 const fn decode_definition(bytes: [u8; DEFINITION_BYTES]) -> TileDefinition {
     let [
@@ -79,15 +65,6 @@ const fn decode_definition(bytes: [u8; DEFINITION_BYTES]) -> TileDefinition {
     }
 }
 
-/// The tables from the ROM, for as many frames of each pose as its delay list has, and
-/// for a spin jump through the frame its wall jump check reaches past the list.
-///
-/// A pose's frames end early at the first whose definition isn't in the image: past
-/// the frames her animation reaches, the lists run into other data.
-///
-/// # Errors
-///
-/// [`Refused`] if the pose table isn't in the image.
 pub(in crate::samus) fn load(
     rom: Lorom<'_>,
     delays: &AnimationDelays,
@@ -150,11 +127,6 @@ pub(in crate::samus) fn load(
     Ok(SamusTiles::with_pointers(frames, pointers, definitions))
 }
 
-/// The banks `banks` from the ROM.
-///
-/// # Errors
-///
-/// [`Refused`] if a bank isn't in the image.
 pub fn graphics(rom: Lorom<'_>, banks: std::ops::RangeInclusive<u8>) -> Result<Graphics, Refused> {
     let read = Reader::new(rom, "Samus graphics");
     let banks = banks
@@ -168,15 +140,3 @@ pub fn graphics(rom: Lorom<'_>, banks: std::ops::RangeInclusive<u8>) -> Result<G
 
 #[cfg(test)]
 mod tests;
-
-// ROM sources for the data above, kept out of the public docs (the original's bank and
-// RAM addresses, as the decoders use them):
-// Bank `$92` log (<https://patrickjohnston.org/bank/92>), set Samus tiles definitions for
-// current animation `$92:8000`: the pose's first animation definition is
-// `[$92:D94E + pose * 2]`, four bytes a frame. Bytes 0 and 1 pick the top half's tiles
-// definition, `[$92:D91E + byte 0 * 2] + byte 1 * 7`; bytes 2 and 3 the bottom half's from
-// `$92:D938`, none when byte 2 is `FFh`. Bank `$80` log, transfer Samus tiles to VRAM
-// `$80:9376`: a tiles definition is a long source address, part 1's size and part 2's
-// The definition the original keeps at `pointer` in bank `$92`.
-// The bank `$92` pointer the original keeps for `id`.
-// Graphics from parts, for tests: each bank's ROM half, from `$8000`.

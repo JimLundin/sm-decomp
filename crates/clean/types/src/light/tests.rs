@@ -1,5 +1,3 @@
-//! Spec: `LightFades`, one test for each of its arms.
-
 use super::*;
 
 fn level(number: u8) -> Level {
@@ -192,7 +190,6 @@ fn a_step_at_black_leaves_the_count_one_less() {
     );
 }
 
-/// `number` loaded as a `T` from a saved byte.
 fn load_byte<T: for<'de> Deserialize<'de>>(number: u8) -> Option<T> {
     T::deserialize(
         serde::de::IntoDeserializer::<serde::de::value::Error>::into_deserializer(number),
@@ -200,7 +197,6 @@ fn load_byte<T: for<'de> Deserialize<'de>>(number: u8) -> Option<T> {
     .ok()
 }
 
-/// `number` loaded as a `T` from a saved word.
 fn load_word<T: for<'de> Deserialize<'de>>(number: u16) -> Option<T> {
     T::deserialize(
         serde::de::IntoDeserializer::<serde::de::value::Error>::into_deserializer(number),

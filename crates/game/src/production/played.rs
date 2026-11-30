@@ -1,50 +1,3 @@
-//! One whole frame of Samus, in any pose, or of a passage.
-//!
-//! A frame of play steps her health, the room's enemies (the station's actors), her clip's look
-//! ahead and her moves, her animation, the camera following her, the HUD, the room's quake, then
-//! the doors to other rooms. While a passage is under way, the doors to other rooms step alone,
-//! the station's actors run on the frames the passage runs the enemies, and the HUD takes its
-//! step outside play.
-//!
-//! This file holds only that order. Each owner's State, its step and what it reads of the others
-//! live in its own module: [`samus`] her moves and animation, `camera` the camera, `health`
-//! and `hud` her energy and the HUD, [`passage`] her room, its doors to other rooms and the
-//! passage through them, [`station`] the order of the Ceres station's actors and their State,
-//! with `ridley` Ridley and the baby, `ceres_doors` the Ceres doors and `shaft` the shaft's pad
-//! and lights, [`quake`] the room's quake, the shakes the doors start and the stops,
-//! [`frame`] the counts of frames and the random number, and [`arrival`] her
-//! arrival as a new game begins. The screen's colours are the doors model's [`Palette`], which
-//! the passage, the lights and the baby each set in turn. The fixture every owner's tests build
-//! State from is `tests`. Ahead of room play, [`front_end`] is which part of the game runs, from
-//! the console's power-on. Ahead of the new game, with no room, [`flight`] is the gunship's
-//! flight to Ceres, and [`intro`] the intro's last pages.
-//!
-//! Each model is stepped once through its own whole-frame entry. The frame commits every owner
-//! together or none.
-//!
-//! A frame whose moves reach a door to a room plays out whole, and the passage starts on the
-//! next. While it runs, her motion, her animation and the camera don't: the passage moves her
-//! position, the view and the colours, and nothing else of theirs changes. As each of the
-//! passage's calls is done, the room's loading loads its part of the next room; building it
-//! replaces her room: what her moves meet, its doors to other rooms and the camera's room.
-//!
-//! Her movement's frame is two steps: her moves, then her reaction to the frame's hit. The
-//! station's actors run before her moves, and Health between the two steps. Every hitter reads
-//! her position, body and protection as the frame starts. Health and her reaction read the
-//! same hit from the tail or the first touching vent. The Ceres doors read where she was at
-//! the end of the last frame, and her motion meets the boxes of the
-//! Ceres doors that were solid as the frame began. Her appearance reads the energy the frame
-//! starts with against the energy the hit leaves, and whether her reaction started a push, and
-//! sets her row of the screen's colours while her hurt colours pulse; the HUD plays after her
-//! moves, reading her position after them and the energy Health leaves.
-//! While the elevator's pad holds her, her moves and her animation don't run, and the pad sets
-//! her height after her frame. Each frame of work begins by drawing the game's random number
-//! once.
-//!
-//! While a new game's start is made ready no frame of play runs; on the frame it is ready she
-//! arrives. Each frame of the fade in after is a frame of play, and the fade takes its step
-//! after it.
-
 pub mod arrival;
 mod camera;
 mod ceres_doors;
@@ -100,173 +53,93 @@ use samus_appearance::Figure;
 use types::{Item, Pose};
 use world_doors::{Activity, COLOURS, ColourGroup, Doors, Palette, RoomCall, Scene};
 
-/// Imported pose bodies, cannon headings, clips, run paces and the HUD's colours.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
-    /// Imported timer sprite figures for room drawing.
     pub clock_figures: data::assets::countdown::Figures,
-    /// Imported body maps and graphics for the locked elevator pose.
     pub standing: Option<crate::samus_appearance_bridge::elevator::Art>,
-    /// Ordered tilt samples admitted with the escape shaft assets.
     pub shaft_track: Option<shaft::Track>,
-    /// Sprite graphics written when the escape shaft places its overlay.
     pub shaft_overlay_art: Option<data::assets::shaft::Shaft>,
-    /// The imported timing and lone-sprite attributes for wall-jump dust.
     pub wall_jump_dust_art: Option<data::assets::samus::WallJumpDustArt>,
-    /// Imported puff maps for the shaft's mounted vents.
     pub shaft_vent_art: Option<data::assets::shaft::VentPictures>,
-    /// Stationary smoke and explosion content for the shaft pool.
     pub shaft_burst_art: Option<shaft::BurstArt>,
-    /// The escape shaft effects tilemap selected by its room FX.
     pub shaft_effects: Vec<u16>,
-    /// The haze, mode split and HUD scroll selected in the escape shaft.
     pub shaft_raster: Option<[data::assets::countdown::IndirectHdmaProgram; 3]>,
-    /// The direct main-screen layer raster of Ridley's room.
     pub ridley_main_screen: Option<data::dma::DirectHdmaProgram>,
-    /// Standard background and object graphics for the Ceres start.
     pub arrival_graphics: Option<data::assets::landing_site::Graphics>,
-    /// The starting beam tiles and their cartridge source.
     pub arrival_beam_tiles: Option<(data::dma::BusAddress, Vec<u16>)>,
-    /// The starting Ceres door's overlay art, if the room uses that actor.
     pub arrival_overlay: Option<Box<[u8; data::assets::shaft::OVERLAY_BYTES]>>,
-    /// Pose bodies and cannon headings.
     pub movement: MovementContent,
-    /// Clips by figure, and the run's paces.
     pub appearance: AppearanceContent,
-    /// Imported body maps and tile uploads of the ordinary drawing.
     pub samus_body_art: Option<crate::samus_appearance_bridge::body::BodyArt>,
-    /// Which group each of the screen's colours is in, for the passage's fades.
     pub colour_groups: [ColourGroup; COLOURS],
-    /// The rooms, tilesets and sprite colours the passages load.
     pub rooms: Rooms,
-    /// The HUD's pictures.
     pub hud: HudPictures,
-    /// The checked opening HUD of a fresh Ceres start, when this run supports one.
     pub opening_hud: Option<(interface_hud::OpeningFrame, interface_hud::OpeningPreview)>,
-    /// Her map of the area she is in.
     pub map: HerMap,
-    /// The new game's start, as the arrival reads it.
     pub start: screens_arrival::Start,
-    /// Ceres Ridley's eye's steps and his body's colour sets.
     pub ridley: RidleyContent,
-    /// Imported object-strip pairs for Ridley's ordinary ribs looks.
     pub ridley_ribs_art: Option<data::assets::ridley_ribs::Art>,
-    /// The room warning artwork, when admitted for this file.
     pub warning: Option<warning::Content>,
-    /// Ordinary sprite maps for Ridley, the baby, and the attached door.
     pub ridley_picture: Option<data::assets::ridley_picture::Art>,
 }
 
-/// The tuning each model reads.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
-    /// Movement parameters.
     pub movement: samus_movement::Rules,
-    /// Animation parameters.
     pub appearance: samus_appearance::Rules,
-    /// Camera parameters.
     pub camera: CameraRules,
-    /// Passage parameters.
     pub doors: world_doors::Rules,
-    /// Health parameters.
     pub health: samus_health::Rules,
-    /// HUD parameters.
     pub hud: interface_hud::Rules,
-    /// The Ceres doors' and Ceres Ridley's parameters.
     pub ceres: boss_ceres_ridley::Rules,
-    /// The arrival's parameters.
     pub arrival: screens_arrival::Rules,
 }
 
-/// Each owner's State, carried frame to frame.
-///
-/// The doors' State and the colours are the doors model's own types, which have no saved form
-/// yet, so this State is carried but not checkpointed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    /// Physical room graphics with a qualified writer.
     pub room_video: room_video::RoomVideo,
-    /// Elapsed time carried from the selected file.
     pub play_time: types::PlayTime,
-    /// The timer sprites held in the prepared and published pictures.
     pub clock_picture: clock_picture::ClockPicture,
-    /// The completed room background writes.
     pub room_tiles: room_tiles::ShaftBackground,
-    /// Her movement, her appearance and the figure she is drawn in.
     pub samus: samus::State,
-    /// The camera.
     pub camera: world_camera::Camera,
-    /// Her energy, the warning and her protection.
     pub health: samus_health::State,
-    /// The HUD.
     pub hud: interface_hud::HudState,
-    /// The run's inventory and persistent progress, carried across rooms.
     pub progress: run_progress::Progress,
-    /// Her room, play or a passage under way, and the door she touched.
     pub passage: passage::State,
-    /// The shaft burst's CPU sender and passage sound permission.
     pub shaft_sound: shaft_sound::State,
-    /// The screen's colours and the colours they head for.
     pub palette: Palette,
-    /// The Ceres station's doors, pad and cover, lights, Ridley and steam vents.
     pub station: station::State,
-    /// The room's quake: the shake under way and the phase.
     pub quake: world_quake::State,
-    /// The counts of finished frames and the game's random number.
     pub frame: frame::State,
-    /// Her arrival as a new game begins: the preparation, the fade in, or play.
     pub arrival: arrival::State,
 }
 
-/// What one frame published.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Outputs {
-    /// Regular room VRAM transfers consumed by the requested display upload, in queue order.
     pub serviced_vram: Vec<crate::state::video::VramTransfer>,
-    /// Movement's complete outcome; none while a passage runs.
     pub movement: Option<samus_movement::Outcome>,
-    /// OAM slots appended by the ordinary body, empty when it was hidden.
     pub samus_body: Option<core::ops::Range<usize>>,
-    /// The slots appended by the attached door in the ordinary room picture.
     pub attached_ridley_door: Option<core::ops::Range<usize>>,
-    /// Her appearance's sounds, in the order asked; none while a passage runs.
     pub sounds: Vec<samus_appearance::SoundOffer>,
-    /// What the doors report.
     pub doors: world_doors::Report,
-    /// Health's frame; none while a passage runs.
     pub health: Option<samus_health::PlayedFrame>,
-    /// The HUD's frame of play; none while a passage runs.
     pub hud: Option<FrameOutputs>,
-    /// The fixed status-bar row published by new-file room setup.
     pub opening_hud: Option<interface_hud::UpperRow>,
-    /// Each Ceres door's run, in order; none on a frame the enemies don't run.
     pub ceres_doors: Vec<boss_ceres_ridley::Run>,
-    /// What the shaft's lights show; none on a frame its overlay doesn't run.
     pub lights: Option<Lights>,
-    /// Overlay tiles requested on successful actor placement.
     pub shaft_overlay_placement: Option<boss_ceres_ridley::OverlaySpriteUpload>,
-    /// The escape overlay's drawing, lights and burst requests from a fresh actor turn.
     pub shaft_actors: Option<boss_ceres_ridley::OverlayTurn>,
-    /// The offer carried from a fresh shaft burst to its CPU queue.
     pub shaft_sound_offer: Option<audio_transport::Offer>,
-    /// The elevator scene and standing lock requested once, after ordinary motion.
     pub elevator_reach: Option<boss_ceres_ridley::ElevatorLock>,
-    /// Ridley's run, with the baby's cry; none on a frame he doesn't run.
     pub ridley: Option<RidleyRun>,
-    /// The Ceres warning requests for drawing, audio and progress.
     pub warning: Option<warning::Output>,
-    /// The steam hit offered to her movement and health.
     pub steam_hit: Option<types::Hit>,
-    /// His placing, with the music's stop and the shake's stop it asks for; none on a frame
-    /// that doesn't place him.
     pub ridley_placed: Option<RidleyPlacing>,
-    /// The room quake's update: the layers' offsets and the actors' request; none while a
-    /// passage runs.
     pub quake: Option<world_quake::Effects>,
 }
 
 impl Outputs {
-    /// A frame that publishes the doors' report and nothing from any other owner.
     const fn quiet(doors: world_doors::Report) -> Self {
         Self {
             serviced_vram: Vec::new(),
@@ -293,99 +166,46 @@ impl Outputs {
     }
 }
 
-/// Why a frame was not played. State is unchanged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
-    /// Movement has no situation for her pose.
     Pose(Pose),
-    /// A pose she takes has no imported body.
     Body(Pose),
-    /// A figure she shows has no imported clip.
     Clip(Figure),
-    /// The room's camera settings are malformed.
     CameraRoom,
-    /// The room's geometry is malformed.
     Geometry,
-    /// The room refused a question her motion asked (`TheRoomRefuses`): a cell past the room's
-    /// cells, or a touch of a cell the blocks answer per touch.
     Refused(samus_movement::Refused<super::world::Refusal>),
-    /// The next room did not load from the content.
     Load(LoadFault),
-    /// She wears a suit, whose frames Health doesn't play.
     Suit,
-    /// The door she touched leads into another area.
     NewArea,
-    /// The HUD refused the frame: the escape countdown starts on a frame whose scene only shows
-    /// it.
     Hud,
-    /// The frame could carry a HUD input the loop has no producer for.
     HudInput(UnproducedInput),
-    /// The new file's room setup has no opening HUD provider, or she arrives before the
-    /// status bar is up (outside `ArrivesAtTheTop`'s rules).
     HudStartup,
-    /// The start's loading reports news on a frame the game doesn't finish: the arrival reads
-    /// finished frames only.
     ArrivalNews,
-    /// The return shaft has no imported raster programs.
     ShaftRaster,
-    /// Ridley's room has no imported main-screen raster.
     RidleyMainScreen,
-    /// The arrival graphics or its direct transfer could not be published.
     ArrivalGraphics,
-    /// The doorway’s selected enemy tile uploads could not be represented.
     DoorEnemyGraphics,
-    /// The fresh file's Samus, the new game's start or the flight's hand-on brightness could
-    /// not be constructed.
     NewGame,
-    /// The escape shaft lacks its installed actors or rotation track.
     Escape,
-    /// The shaft burst requested an unsupported sound queue limit.
     ShaftSoundAllowance,
-    /// The active shaft effect pool has no admitted clip content.
     ShaftEffectContent,
-    /// The locked standing picture could not be prepared.
     StandingPicture(super::blackout::Fault),
-    /// The room's quake can't take the frame: a door's shake of a strength it has no size for,
-    /// or an update it refuses.
     Quake,
-    /// The shaft's lights could not be shown.
     Lights(LightsFault),
-    /// Ridley starts a run in an attack: a later part's.
     RidleyAttacks,
-    /// Ridley begins or continues the fake retreat.
     RidleyGivesUp,
-    /// The getaway pass needs Samus’s shove.
     RidleyGetawayPush,
-    /// An actor of the station's list has no state here for its turn, or its hit no worth
-    /// health takes.
     StationActor,
-    /// The next run belongs to the evacuation warning.
     RidleyWarning,
-    /// The ordinary body figure or step has no imported art.
     SamusBody(Figure),
-    /// The shaft's ordinary picture needs its checked dust clip.
     WallJumpDustArt,
-    /// The ordinary fight requests a sprite map outside the imported looks.
     RidleyPicture,
-    /// A selected ordinary ribs look has no imported strip art.
     RidleyRibs,
-    /// The ordinary figure or animation step has no imported strip definition.
     SamusTiles(Figure),
-    /// The sprite budget can't place a draw.
     Sprites(crate::production::sprite_budget::Refusal),
 }
 
 impl State {
-    /// Play one frame from `inputs`. The candidate commits only when every owner completed.
-    /// Her room is State's own ([`passage::State::room`]); the geometry and camera room of
-    /// `inputs` are not read.
-    ///
-    /// # Errors
-    /// Every [`Fault`] leaves State unchanged: missing pose content, an unknown pose, malformed
-    /// room inputs, the escape with the shaft's overlay in the room ([`Fault::Escape`]), a shake
-    /// the room's quake can't take ([`Fault::Quake`]), Ridley at a later fight handoff,
-    /// and a next room that doesn't load, such as one placing an
-    /// actor no owner here places ([`LoadFault::OtherActors`]).
     pub fn step(
         &mut self,
         inputs: &Inputs,
@@ -497,7 +317,6 @@ impl State {
 
         self.prepare_play_tiles(uploads, content, camera.position());
 
-        // Her room and where it sits on her map stay as they are through a frame of play.
         self.samus
             .played(samus, &her, samus::jump_button(inputs.held));
         self.station.pad_and_cover = pad_and_cover;
@@ -596,7 +415,6 @@ impl State {
         palette: &mut Palette,
     ) -> Result<(samus::Her, (station::Enemies, samus_health::PlayedFrame)), Fault> {
         let locked = self.elevator_locked();
-        // Contact reads the room as it stood before movement.
         let at_start = if locked {
             None
         } else {
@@ -665,10 +483,6 @@ impl State {
         camera::room(&self.passage.room.camera)
     }
 
-    /// A frame of a passage: the doors alone, moving her position, the view, where the camera
-    /// last saw her and the colours, then the room's loading of what the doors' call names. The
-    /// doors' runs on its frames of work start shakes, and building the next room stops the
-    /// shake; the room's quake has no update.
     fn pass(
         &mut self,
         inputs: &Inputs,
@@ -746,7 +560,6 @@ impl State {
         self.prepare_room_palette(passing.publishes);
         self.frame = self.frame.after(exports.report.finishing, random);
         self.clock_picture = clock_picture;
-        // The step leaves the countdown as it stands, so its picture is the one drawn above.
         self.hud.out_of_play(&out_of_play);
         self.finish_passage(&exports, loaded, passing, content);
         Ok(Outputs {

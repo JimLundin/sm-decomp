@@ -47,8 +47,6 @@ pub fn lane_name(domain: &str, role: Role) -> String {
     }
 }
 
-/// The mechanisms the models share, which every implementer builds with. `cargo checks
-/// mechanisms` holds it to the modules of `types`, and the export refuses a commit without it.
 pub const MECHANISMS: &str = "docs/cleanroom/MECHANISMS.md";
 
 pub fn entries(domain: &str, role: Role) -> Vec<String> {
@@ -181,8 +179,6 @@ impl Export<'_> {
     }
 }
 
-/// Writes DEST's root manifest: a workspace of the clean crates MEMBERS with the repository's
-/// workspace settings at SHA and only the allow-listed registry dependencies.
 pub fn manifest(repo: &Path, sha: &str, members: &[String], dest: &Path) -> Result<(), String> {
     let show = |path: &str| output(host_git(repo).args(["show", &format!("{sha}:{path}")]));
     let root: Root = toml::from_str(&show("Cargo.toml")?).map_err(|e| e.to_string())?;
@@ -221,9 +217,6 @@ pub fn manifest(repo: &Path, sha: &str, members: &[String], dest: &Path) -> Resu
     )
 }
 
-/// Gives DEST, whose manifests are written, the repository's lock at SHA trimmed to its
-/// workspace, the registry crates it locks in `vendor/`, and a cargo configuration that builds
-/// offline from them alone. Cargo reads manifests here and runs nothing it builds.
 pub fn vendor(repo: &Path, sha: &str, dest: &Path) -> Result<(), String> {
     write(
         dest,
@@ -252,9 +245,6 @@ pub fn vendor(repo: &Path, sha: &str, dest: &Path) -> Result<(), String> {
     write(dest, ".cargo/config.toml", &config)
 }
 
-/// The export's git, with the `info` and `hooks` folders the box mounts read-only, and a
-/// configuration that never packs on its own: an automatic gc writes `packed-refs` and `gc.log`,
-/// which the import refuses.
 pub fn init(export: &Path) -> Result<(), String> {
     output(git(export).args(["init", "-q", "--template=", "-b", "main"]))?;
     for folder in ["info", "hooks"] {
@@ -265,8 +255,6 @@ pub fn init(export: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Copies the export's objects, just committed, to the lane's baseline, before any session
-/// can change them.
 pub fn baseline(lane: &Lane) -> Result<(), String> {
     output(
         git(Path::new("."))
@@ -306,8 +294,6 @@ fn scaffold(dest: &Path, name: &str, description: &str, deps: &str) -> Result<()
     )
 }
 
-/// Leaves every file that reads docs/ out of the review copy, and refuses when that would leave
-/// the reviewer no test target running the crate's vectors.
 fn leave_out_spec_readers(dest: &Path) -> Result<(), String> {
     let clean = dest.join("crates/clean");
     for krate in fs::read_dir(&clean).map_err(|e| e.to_string())? {
@@ -351,9 +337,6 @@ fn leave_out_spec_readers(dest: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether any test target in `tests` calls `vector_file::read`, and whether any target outside
-/// `left_out` does. A target is `tests/<name>.rs`, with the folders `tests/<name>/` and those of
-/// the modules it declares, or `tests/<name>/main.rs` with its folder.
 fn vector_targets(tests: &Path, left_out: &[PathBuf]) -> Result<(bool, bool), String> {
     let mut paths = Vec::new();
     rules::rust_files(tests, &mut paths)?;

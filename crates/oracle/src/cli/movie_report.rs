@@ -1,5 +1,3 @@
-//! Public diagnostics for movie comparisons.
-
 use super::lag_log::LagFrame;
 use super::{RoomSeed, differing, word};
 use crate::FrameRecord;
@@ -80,8 +78,6 @@ pub(super) fn seed_comparison(
     (matched, report)
 }
 
-/// The differing byte ranges of two images, as (first, last, differing
-/// bytes), with gaps under 16 bytes coalesced.
 fn ranges(left: &[u8], right: &[u8]) -> Vec<(usize, usize, usize)> {
     let mut ranges: Vec<(usize, usize, usize)> = Vec::new();
     for (address, _) in left

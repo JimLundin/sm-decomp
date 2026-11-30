@@ -1,13 +1,8 @@
-//! The countdown word and its ten digit drawings from bank 80.
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use data::assets::countdown::{Figures, IndirectHdmaStart};
 use data::spritemap::Spritemap;
 
-/// Load the drawings used by the countdown picture.
-///
-/// # Errors
-/// A map or pointer outside the player image is refused.
 pub fn import(rom: Lorom<'_>) -> Result<Figures, Refused> {
     let read = Reader::new(rom, "countdown frame");
     let frame = read.spritemap(RomAddress::new(0x80, 0xa060))?;
@@ -23,18 +18,10 @@ pub fn import(rom: Lorom<'_>) -> Result<Figures, Refused> {
     Ok(Figures { frame, digits })
 }
 
-/// Resolve a queued shaft platform map written to the low lane of Mode 7 VRAM.
-///
-/// # Errors
-/// A source crossing the supplied player ROM bounds is rejected.
 pub fn platform_tiles(rom: Lorom<'_>, source: RomAddress) -> Result<[u8; 4], Refused> {
     Reader::new(rom, "shaft platform tilemap").array(source)
 }
 
-/// Read the first indirect HDMA entry for a shaft channel.
-///
-/// # Errors
-/// A source crossing the supplied player ROM bounds is rejected.
 pub fn indirect_hdma_start(
     rom: Lorom<'_>,
     source: RomAddress,
@@ -51,10 +38,6 @@ fn indirect_start(read: Reader<'_>, source: RomAddress) -> Result<IndirectHdmaSt
     })
 }
 
-/// Import the haze, elevator mode split and HUD scroll programs of the return shaft.
-///
-/// # Errors
-/// A spawn descriptor or table is invalid, or a table does not terminate in the visible frame.
 pub fn shaft_raster(
     rom: Lorom<'_>,
 ) -> Result<[data::assets::countdown::IndirectHdmaProgram; 3], Refused> {
@@ -69,10 +52,6 @@ pub fn shaft_raster(
     ])
 }
 
-/// Import the direct main-screen layer table used in Ridley's room.
-///
-/// # Errors
-/// The table is invalid, names an unsupported transfer, or runs past the visible frame.
 pub fn ridley_main_screen(rom: Lorom<'_>) -> Result<data::dma::DirectHdmaProgram, Refused> {
     use data::dma::{BusAddress, DirectHdmaProgram};
 
@@ -132,7 +111,6 @@ fn raster_program(
 
     let mut cursor = table;
     let mut lines = 0u16;
-    // Fixed Ceres is a 224-line mode and these three tables all reach a terminator.
     while lines < 224 {
         let header = read.byte(cursor)?;
         if header == 0 {
@@ -158,10 +136,6 @@ fn raster_program(
     Err(read.refused(Why::Layout))
 }
 
-/// The tilemap selected by the escape shaft's room effects.
-///
-/// # Errors
-/// Returns a refusal if the selected graphics are outside the ROM.
 pub fn shaft_effects(rom: Lorom<'_>) -> Result<Vec<u16>, Refused> {
     Reader::new(rom, "escape shaft effects tilemap").words(RomAddress::new(0x8a, 0xb279), 0x420)
 }

@@ -37,7 +37,6 @@ fn sigma_fill_counts_up_and_wraps() {
 
 #[test]
 fn dictionary_copy_reads_from_the_output_start() {
-    // Write 1 2 3 4, then copy two bytes from offset 1.
     assert_eq!(
         decoded(&[0x03, 1, 2, 3, 4, 0x81, 0x01, 0x00, 0xff]),
         [1, 2, 3, 4, 2, 3]
@@ -54,13 +53,11 @@ fn inverted_dictionary_copy_inverts_each_byte() {
 
 #[test]
 fn sliding_copy_overlaps_its_own_output() {
-    // One byte, then copy five from one back: the run repeats the byte just written.
     assert_eq!(decoded(&[0x00, 7, 0xc4, 0x01, 0xff]), [7; 6]);
 }
 
 #[test]
 fn inverted_sliding_copy_inverts_from_a_distance() {
-    // Code 7 has only the extended header: a short header of 111 is the extended marker.
     assert_eq!(
         decoded(&[0x01, 0x12, 0x34, 0xfc, 0x01, 0x02, 0xff]),
         [0x12, 0x34, 0xed, 0xcb]
@@ -69,14 +66,12 @@ fn inverted_sliding_copy_inverts_from_a_distance() {
 
 #[test]
 fn the_extended_header_has_a_ten_bit_length() {
-    // 111 001 01, 0x00: byte fill, length 0x100 + 1.
     let bytes = decoded(&[0xe5, 0x00, 0x55, 0xff]);
     assert_eq!(bytes, vec![0x55; 0x101]);
 }
 
 #[test]
 fn the_extended_header_can_name_the_inverted_sliding_copy() {
-    // 111 111 00, 0x01: inverted sliding copy of two bytes from one back.
     assert_eq!(
         decoded(&[0x00, 0x0f, 0xfc, 0x01, 0x01, 0xff]),
         [0x0f, 0xf0, 0x0f]
@@ -122,7 +117,6 @@ fn a_copy_past_the_output_is_an_unwritten_reference() {
 
 #[test]
 fn output_past_a_bank_is_too_long() {
-    // 65 fills of 0x400 bytes pass 0x10000.
     let mut stream: Vec<u8> = core::iter::repeat_n([0xe7, 0xff, 0x00], 65)
         .flatten()
         .collect();

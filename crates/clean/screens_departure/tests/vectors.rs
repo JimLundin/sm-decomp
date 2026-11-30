@@ -1,6 +1,3 @@
-//! Runs every vector of the departure's vector file through the model. Each vector's keys are
-//! read strictly: a key the test doesn't know fails it.
-
 #[cfg(test)]
 mod vectors {
     use screens_departure::{
@@ -15,10 +12,8 @@ mod vectors {
     use types::zebes::SubtitleChoice;
     use types::{Colour, DoorwayId, PALETTE_SLOTS, Palette, WholeEnergy};
 
-    /// The test's stand-in for her Health: her whole energy alone.
     type Health = WholeEnergy;
 
-    /// Which scene a value comes from: the test names the sprites the station hands on by it.
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
     enum Origin {
         Station,
@@ -41,7 +36,6 @@ mod vectors {
             reason = "the source documents the vector; the test doesn't read it"
         )]
         source: String,
-        /// The entries it checks, which `tests/spec.rs` holds to the spec.
         #[serde(rename = "entries")]
         _entries: Vec<String>,
         before: Before,
@@ -163,11 +157,8 @@ mod vectors {
         opened_for: Option<OpenedFor>,
     }
 
-    /// The doorway the test invents for the door she entered by.
     const ENTERED_BY: DoorwayId = DoorwayId(7);
-    /// The colour the test invents for the station's last palette.
     const STATION_COLOUR: u16 = 0x1234;
-    /// The colour effect the test invents for the navigation light.
     const NAVIGATION_LIGHT: ColourEffectRef = ColourEffectRef(3);
 
     const fn door(name: DoorName) -> EntryDoor {
@@ -237,7 +228,6 @@ mod vectors {
         Palette([Colour::new(STATION_COLOUR).expect("a colour"); PALETTE_SLOTS])
     }
 
-    /// The places the departure's vectors carry: three, as the light's own case holds them.
     const THREE_PLACES: std::num::NonZeroU8 = std::num::NonZeroU8::new(3).expect("three places");
 
     fn places(name: Option<PlacesName>) -> ColourEffectsState {

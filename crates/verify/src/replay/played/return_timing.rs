@@ -1,11 +1,8 @@
-//! T1 timing observed at the Ceres return's darkening turn boundary.
-
 use data::assets::world::doorways::RIDLEY_TO_ESCAPE_58;
 use data::id::DoorwayId;
 use oracle_record::FrameRecord;
 use world_doors::{Doors, Passage, Phase};
 
-/// A fade turn can be ready before NMI publishes it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct ReturnTiming {
     awaiting_publication: bool,
@@ -33,9 +30,6 @@ impl ReturnTiming {
         CutTiming { ready, publishes }
     }
 
-    /// Read the native platform timing for this cut. The caller supplies the
-    /// carried doorway and phase. The interrupted site has reached downstream
-    /// actor, drawing or audio work on the admitted overruns after interpolation.
     pub(super) fn ready(
         &mut self,
         door: Option<DoorwayId>,

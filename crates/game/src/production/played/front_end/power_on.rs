@@ -1,10 +1,6 @@
-//! The power-on (screens-boot), until the game settles and the title begins.
-
 use super::{Answers, Boot, Content, Fault, FrameInput, Rules, Screens, Sound, State};
 use screens_boot::{FrameWork, Outcome};
 
-/// One frame end of the power-on. The first frame that finishes once the game has settled is
-/// the title's, which then plays it.
 pub(super) fn step(
     mut boot: Boot,
     end: FrameInput,

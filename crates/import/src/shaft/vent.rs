@@ -1,5 +1,3 @@
-//! Read the steam vent figures from the shared mounted and ordinary puff art.
-
 use crate::reader::{Reader, Refused};
 use crate::rom::{Lorom, RomAddress};
 use data::assets::shaft::VentPictures;
@@ -9,10 +7,6 @@ const BANK: u8 = 0xa6;
 const FIGURE_BYTES: usize = 10;
 const SPRITEMAP_POINTER: usize = 6;
 
-/// Read the sprite maps of the seven puff figures in all four directions.
-///
-/// # Errors
-/// A descriptor or its referenced sprite map is outside the image.
 pub fn import(rom: Lorom<'_>) -> Result<VentPictures, Refused> {
     let read = Reader::new(rom, "shaft vent figures");
     Ok(VentPictures {

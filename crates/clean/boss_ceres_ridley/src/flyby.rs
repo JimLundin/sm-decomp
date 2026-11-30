@@ -1,6 +1,3 @@
-//! `GetawayPass` and `GetawayPicture`: the flyby runs on a room path and the game clock,
-//! not on the airborne body or on Samus's movement.
-
 use core::num;
 
 use enum_map::{Enum, EnumMap};
@@ -23,7 +20,6 @@ const TURN_STEP: u16 = 48;
 const PIVOT: Pair<i16> = Pair { x: 64, y: 64 };
 const BABY_PERIOD: u16 = 4;
 const WING_PERIOD: u16 = 8;
-/// The pass acts on the run after 104 pictures, even if that run restores the room.
 const BEFORE_PASS: usize = 104;
 const PASS_QUAKE: QuakeRequest = QuakeRequest {
     kind: QuakeKind {
@@ -34,12 +30,10 @@ const PASS_QUAKE: QuakeRequest = QuakeRequest {
     duration: QuakeDuration(64),
 };
 
-/// `GetawayPicture`: zoom in 256ths, from zero through 2,048.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FlybyZoom(u16);
 
 impl FlybyZoom {
-    /// A zoom of this many 256ths, or none outside the supported range.
     #[must_use]
     pub const fn new(units: u16) -> Option<Self> {
         if units <= MAX_ZOOM {
@@ -49,58 +43,40 @@ impl FlybyZoom {
         }
     }
 
-    /// Zoom in 256ths.
     #[must_use]
     pub const fn units(self) -> u16 {
         self.0
     }
 }
 
-/// `GetawayPass`: a row of the room's flyby path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FlybyFrame {
-    /// How much to scroll the picture, in signed whole pixels.
     pub shift: Pair<i16>,
-    /// The zoom this frame is drawn at.
     pub zoom: FlybyZoom,
 }
 
-/// `GetawayPass`: the frames of the flyby, with a first picture and any following pictures.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FlybyPath {
-    /// The picture on the run that starts the flyby.
     pub first: FlybyFrame,
-    /// The remaining pictures in order.
     pub rest: Vec<FlybyFrame>,
 }
 
-/// `GetawayPicture`: the baby's looks in the flyby plane.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum FlybyBabyLook {
-    /// The first look, shown at beat zero.
     First,
-    /// The look between the first and third, shared by beats one and three.
     Middle,
-    /// The third look, shown at beat two.
     Third,
 }
 
-/// `GetawayPass`, `GetawayPicture`: the room's imported path, palettes and art.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FlybyContent {
-    /// At least one picture. The game's path has 112 pictures.
     pub path: FlybyPath,
-    /// The nine body palettes, from the smallest zoom to the largest.
     pub body_shades: [[Colour; COLOURS_PER_SHADE]; SHADES],
-    /// The art for each of the baby's three looks.
     pub baby_looks: EnumMap<FlybyBabyLook, Picture>,
-    /// The art for the wings' two looks.
     pub wing_looks: EnumMap<FlybyWingBeat, Picture>,
 }
 
 impl FlybyContent {
-    /// `GetawayPicture`: the baby's art at a saved beat, also used to restore a picture between
-    /// clock boundaries when no change of look is requested.
     #[must_use]
     pub fn baby_picture(&self, beat: FlybyBabyBeat) -> Picture {
         let look = match beat {
@@ -112,40 +88,26 @@ impl FlybyContent {
     }
 }
 
-/// `GetawayPicture`: the affine transform of the view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FlybyTransform {
-    /// Picture scroll, in signed whole pixels.
     pub scroll: Pair<i16>,
-    /// Pivot, in whole pixels.
     pub pivot: Pair<i16>,
-    /// Drawing coefficients in 256ths, in row order.
     pub matrix: [i32; 4],
 }
 
-/// `GetawayPicture`: the flyby plane is transparent outside its picture, and selects the
-/// body's colours and any changed art. `GetawayPass`: the return shows only the room.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GetawayView {
-    /// The flyby plane and the selections that go with this picture.
     Flyby {
-        /// Scroll, pivot and drawing coefficients.
         transform: FlybyTransform,
-        /// The frame's zoom.
         zoom: FlybyZoom,
-        /// The 15 colours of `BackgroundBody` after transparency.
         body_colours: [Colour; COLOURS_PER_SHADE],
-        /// A replacement look for the baby, only on a baby beat.
         baby_look: Option<Picture>,
-        /// A replacement look for the wings, only on a wing beat.
         wing_look: Option<Picture>,
     },
-    /// On return, the room is visible by itself and all flyby transform values are zero.
     Room,
 }
 
 impl GetawayView {
-    /// The active flyby transform. On return its scroll, pivot and matrix are zero.
     #[must_use]
     pub const fn transform(self) -> FlybyTransform {
         const ZERO: Pair<i16> = Pair { x: 0, y: 0 };
@@ -160,33 +122,23 @@ impl GetawayView {
     }
 }
 
-/// `GetawayPass`: the one-shot getaway sound.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GetawaySound;
 
 impl GetawaySound {
-    /// The second effects channel.
     pub const EFFECTS_CHANNEL: u8 = 2;
-    /// Audio's queue limit for the request.
     pub const QUEUE_LIMIT: u8 = 6;
 }
 
-/// `GetawayPass`, `GetawayPicture`: what a flyby run hands to the other domains.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GetawayEffects {
-    /// Publish the first run's new stage before the placed walls run.
     pub stage: Option<Stage>,
-    /// Audio's request on the first run.
     pub sound: Option<GetawaySound>,
-    /// A request to her movement, not a hit.
     pub push: Option<OutOfTheWay>,
-    /// The shake request for the room's quake update on this run.
     pub quake: Option<QuakeRequest>,
-    /// The picture to draw on this run.
     pub view: GetawayView,
 }
 
-/// `GetawayPass`: advance the path or restore the room. Return nothing once the warning owns it.
 pub fn step(
     state: GetawayState,
     finished: GameFrames,
@@ -235,7 +187,6 @@ pub fn step(
     ))
 }
 
-/// `GetawayPicture`: take the new beats and art only at their own clock boundaries.
 fn picture(
     mut progress: FlybyProgress,
     zoom: FlybyZoom,
@@ -285,7 +236,6 @@ const fn next_wings(beat: FlybyWingBeat) -> FlybyWingBeat {
     }
 }
 
-/// `GetawayPicture`: unlike the tail's projection, signed scaling truncates toward zero.
 fn matrix(turn: FlybyTurn, zoom: FlybyZoom) -> [i32; 4] {
     let angle = turn.0 / WHOLE_TURN;
     let scaled = |angle| sine(angle).saturating_mul(i32::from(zoom.units())) / COEFFICIENT_SCALE;

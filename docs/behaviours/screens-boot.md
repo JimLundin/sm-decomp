@@ -1,5 +1,7 @@
 # Power-on: the logo and the sound driver's load
 
+Mechanisms: types::light
+
 What the player sees from switching the console on until the title begins: a black screen, the
 Nintendo logo brightening, held and dimming, then black while the sound driver loads and the
 game settles. Vectors: [screens-boot.toml](../../scenarios/vectors/screens-boot.toml).
@@ -151,3 +153,21 @@ table allows, read it back, carry it forward and restore it. At power-on the Sta
 Within one frame end the count of finished frames moves first, then the stage's rule; the
 upload's end in a frame sets the count back to 0 after it [C-ended-finished]. A frame end that brings the logo
 dark shows `Blank(0)` at that frame end, and `Blank(15)` from the next.
+
+## Source references
+
+- [src/fade.rs](../../crates/clean/screens_boot/src/fade.rs)
+  - `LogoBrightens` (`LogoFade::Brightens`, module)
+  - `LogoDims` (`LogoFade::Dims`, module)
+  - `LogoHeld`
+- [src/frame.rs](../../crates/clean/screens_boot/src/frame.rs)
+  - `Settling` (`Outcome::TitleBegins`)
+- [src/power_on.rs](../../crates/clean/screens_boot/src/power_on.rs)
+  - `FramesCounted` (`frames_counted`)
+  - `LogoHeld` (`logo_held`)
+  - `QuietUntilTheLogo` (`quiet_until_the_logo`)
+  - `SoundLoads` (`sound_loads`)
+- [src/rules.rs](../../crates/clean/screens_boot/src/rules.rs)
+  - `LogoBrightens` (`Rules::fade_step`, `Rules::logo_brightens`)
+  - `LogoDims` (`Rules::fade_step`, `Rules::logo_dims`)
+  - `LogoHeld` (`REFERENCE_HOLD`, `Rules::hold`)

@@ -1,7 +1,4 @@
-//! Spec: FrameCadence and PublishedReplies. Successive frames of one sound group.
 use super::*;
-/// Progress written as `Ready`, `AwaitCue:<cue>`, `ClearDelay:<turns>`, `AwaitClear` or
-/// `ResetDelay:<turns>`.
 fn progress_named(name: &str) -> SenderProgress {
     let turns = |value: &str| nz(value.parse().expect("delay turns"));
     match name.split_once(':') {
@@ -47,7 +44,6 @@ fn frame_cadence(row: &Table) -> FrameCadence {
         music: turns(row, "music"),
     }
 }
-/// Each cue's clip: one invented part of one 20-turn span at pitch 24, timbre 0.
 fn every_cue_clip() -> BTreeMap<CueId, EffectClip> {
     let clip = EffectClip {
         parts: vec![EffectPartContent {
@@ -144,7 +140,6 @@ fn check_frame_cut(expect: &Table, state: &State, group: SoundGroup, label: &str
         );
     }
 }
-/// Successive frames from the declared group state; the state at each frame cut as expected.
 pub fn frame_vector(row: &Table, mix: &Value) {
     keys(
         row,

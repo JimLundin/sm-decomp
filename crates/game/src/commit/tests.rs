@@ -7,7 +7,6 @@ use crate::state::video::{
     VramWord,
 };
 
-/// Words from a synthetic source buffer.
 fn words(words: Vec<u16>) -> VramSource {
     VramSource::Words {
         from: data::dma::ENEMY_TILE_BUFFER,
@@ -23,7 +22,6 @@ fn transfer(to: u16, step: VramStep, source: VramSource) -> VramTransfer {
     }
 }
 
-/// Bank $9E's first eight bytes as graphics: words 0201h, 0403h, 0605h, 0807h.
 fn graphics() -> Graphics {
     Graphics::new(vec![(0x9E, vec![1, 2, 3, 4, 5, 6, 7, 8])])
 }
@@ -42,7 +40,6 @@ fn the_queue_writes_in_order_and_empties() {
     video.process_vram_writes(&Graphics::default());
     assert_eq!(video.memory.vram[0x10..0x13], [1, 9, 3]);
     assert_eq!(video.batch.vram, []);
-    // The last upload's registers: two bytes from $7E:2000.
     assert_eq!(
         video.dma[1],
         DmaChannel {
@@ -136,7 +133,6 @@ fn content_uploads_write_the_rom_graphics_the_content_holds() {
     ];
     video.process_vram_writes(&graphics());
     assert_eq!(video.memory.vram[0x20..0x22], [0x0403, 0x0605]);
-    // Past the bank's loaded bytes: nothing.
     assert_eq!(video.memory.vram[0x30..0x32], [0, 0]);
     assert_eq!(video.batch.vram, []);
 }
@@ -176,7 +172,6 @@ fn samus_halves_upload_both_parts_through_dma_1() {
             ..DmaChannel::default()
         }
     );
-    // The queue stays for the main loop to clear.
     assert!(video.batch.samus_tiles.top.is_some());
 }
 

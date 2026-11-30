@@ -1,5 +1,7 @@
 # Samus moving through the world: behaviour spec
 
+Mechanisms: types::button
+
 What the player sees Samus do when she runs, stops, turns, crouches, rolls, jumps, spins, falls,
 wall-jumps and lands, and how the world's blocks, slopes, solid enemies, floors, walls and
 ceilings stop her. Written behaviour first, from the oracle's records over time. Vectors:
@@ -2804,3 +2806,85 @@ uses the existing recoil pose and solid queries. It adds no damage, protection o
 
 The witnessed travel is dry, with no concurrent bomb jump, damage hit or active clock. The
 collision body and speed content come from the existing pose and room inputs.
+
+## Source references
+
+- [src/change.rs](../../crates/clean/samus_movement/src/change.rs)
+  - `WallJump` (`Samus::take_pose`)
+- [src/collide.rs](../../crates/clean/samus_movement/src/collide.rs)
+  - `TravelledDistances` (`Axis::signed_travel`, `Moved::accepted`)
+- [src/created.rs](../../crates/clean/samus_movement/src/created.rs)
+  - `NewlyCreated` (module, `NewSamus`, `SIDE_BEFORE_ANY_HIT`, `Samus::appears`, `standing_still`)
+  - `TheIntroStandsHerLeft` (module, `Samus::stand_still_facing_left`)
+- [src/lib.rs](../../crates/clean/samus_movement/src/lib.rs)
+  - `GetawayArms`
+  - `GetawayStarts`
+  - `GetawayTravels`
+  - `HerMotionAsksSpans`
+  - `Jumping`
+  - `NewlyCreated`
+  - `TheIntroStandsHerLeft`
+  - `TheRoomRefuses`
+  - `TransitionFiringAim`
+  - `TravelledDistances`
+  - `WallJump`
+- [src/refused.rs](../../crates/clean/samus_movement/src/refused.rs)
+  - `TheRoomRefuses` (module, `Question`, `Refused`)
+- [src/samus.rs](../../crates/clean/samus_movement/src/samus.rs)
+  - `AcceptedFloorResponse` (`Outcome::floor_response`)
+  - `TouchdownRequests` (`Outcome::touchdown_graphics`, `Outcome::touchdown_requests`)
+  - `TransitionFiringAim` (`Outcome::pending_aim`)
+  - `TravelledDistances` (`Outcome::travelled`)
+- [src/situation.rs](../../crates/clean/samus_movement/src/situation.rs)
+  - `PadChart` (`FALLING::Situation::Row`, `FALLING_LET_GO`)
+- [src/step.rs](../../crates/clean/samus_movement/src/step.rs)
+  - `GetawayTravels` (`Samus::react_after_draw`)
+- [src/tick.rs](../../crates/clean/samus_movement/src/tick.rs)
+  - `TouchdownRequests` (`Frame::cinematic_active`, `Frame::sprite_before_movement`)
+  - `TransitionFiringAim` (`Frame::cannon_heading`)
+- [src/touchdown.rs](../../crates/clean/samus_movement/src/touchdown.rs)
+  - `TouchdownRequests` (`HARD_SPEED`, `LANDING_ALLOWANCE`, `LIBRARY_3`, module, `opportunities`,
+    `request`)
+- [src/travel.rs](../../crates/clean/samus_movement/src/travel.rs)
+  - `TravelledDistances` (module, `TravelKind`, `TravelledDistances`, `TravelledDistances::default`,
+    `TravelledDistances::fresh`, `TravelledDistances::record`, `TravelledDistances::refresh`)
+- [tests/ordinary.rs](../../crates/clean/samus_movement/tests/ordinary.rs)
+  - `Jumping` (`a_passage_then_an_active_frame_keep_one_history`,
+    `an_active_frame_after_a_passage_counts_against_the_last_draw`)
+- [tests/spans.rs](../../crates/clean/samus_movement/tests/spans.rs)
+  - `HerMotionAsksSpans`
+- [tests/state.rs](../../crates/clean/samus_movement/tests/state.rs)
+  - `Dashing` (`complete_state_round_trip_and_retention`)
+  - `Jumping` (`complete_state_round_trip_and_retention`)
+  - `PushTime` (`knockback_round_trips_within_its_range`)
+  - `TravelledDistances` (`complete_state_round_trip_and_retention`, `default_is_exactly_fresh`)
+- [tests/vectors.rs](../../crates/clean/samus_movement/tests/vectors.rs)
+  - `AfterThePush` (`getaway_release_keeps_the_reduced_speed_through_limit_and_respects_seating`)
+  - `AnimationEnds` (`animation_handover_bypasses_fit_at_every_supplied_target_height`)
+  - `GetawayTravels` (`getaway_release_drops_the_command_when_fit_substitutes_a_pose`,
+    `getaway_release_keeps_the_reduced_speed_through_limit_and_respects_seating`,
+    `getaway_retains_non_leap_candidates_and_their_commands`)
+  - `Jumping` (`every_jump_history`)
+  - `MovesAsShePosed` (`position_after_moves_is_compared_apart_from_the_step`)
+  - `NewlyCreated` (`every_creation`)
+  - `PadChart` (`lowering_needs_down_pressed_not_merely_held`)
+  - `ShrinkingLowersHer` (`lowering_needs_down_pressed_not_merely_held`)
+  - `SlopesCarry` (`the_first_enemy_in_order_decides`)
+  - `SolidEnemies` (`the_first_enemy_in_order_decides`)
+  - `TheIntroStandsHerLeft` (`every_stand`)
+  - `TransitionFiringAim` (`every_firing_direction_is_published_and_checkpointed_unchanged`)
+  - `WallJump` (`recorded_choice_tells_a_same_pose_choice_from_none`)
+- [clean/types/src/lib.rs](../../crates/clean/types/src/lib.rs)
+  - `AcceptedFloorResponse` (`FloorResponse`, `FloorResponseKind`, `VerticalSpeed`)
+  - `HerMotionAsksSpans` (`GridCell`, `GridCell::holding`, `Span`, `Span::one`, `SpanLength`,
+    `SpanLength::across`, `SpanWay`, `World::span`)
+  - `Landing` (`Bounces`)
+  - `OtherBlockKinds` (`World::lets_through`)
+  - `PushTime` (`PushFrames`, `PushFrames::less_one`)
+  - `SlopesSlowTheWalk` (`SlopeFactor`)
+  - `SolidEnemies` (`World::solid_enemies`)
+  - `TheRoomRefuses` (`World::Reason`)
+  - `TouchdownRequests` (`QueueAllowance`, `SoundIdentity`, `SoundLibrary`, `SoundRequest`)
+  - `TransitionFiringAim` (`FiringDirection`)
+  - `TravelledDistances` (`Direction`, `DirectionalTravels`, `TravelDistance`,
+    `TravelDistance::ZERO`)

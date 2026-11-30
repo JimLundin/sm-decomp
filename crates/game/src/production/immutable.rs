@@ -1,13 +1,9 @@
-//! Immutable clean rule contexts whose model types do not yet expose comparison traits.
-
 use std::sync::Arc;
 
-/// Complete following-camera parameters bound to their immutable identity.
 #[derive(Clone, Debug)]
 pub struct CameraRules(Arc<world_camera::Rules>);
 
 impl CameraRules {
-    /// Bind the complete model rules once.
     #[must_use]
     pub fn new(rules: world_camera::Rules) -> Self {
         Self(Arc::new(rules))

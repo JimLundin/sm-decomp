@@ -66,8 +66,6 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
             );
         }
 
-        // Carry Samus and the rest of the room in ordinary play before crossing
-        // the handoff. The scoped flyby deliberately holds Samus in place.
         let seed = rows.record(1156).unwrap();
         let mut live = Run::admit(&seed, &content, &sources.rom).unwrap();
         let controller = seed_controller(&seed).unwrap();

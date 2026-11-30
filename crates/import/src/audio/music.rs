@@ -9,7 +9,6 @@ use super::source::{Reader, Region, Resources, Upload};
 use crate::reader::{Refused, Why};
 
 const ARTICULATION: usize = 0x5800;
-// The Ceres upload supplies four area tracks after the shared track entries.
 const FIRST_AREA_TRACK: u8 = 5;
 const AREA_TRACKS: usize = 0x5828;
 const AREA_DIRECTORY_END: usize = 0x5830;

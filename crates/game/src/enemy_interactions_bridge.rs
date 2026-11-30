@@ -1,11 +1,6 @@
-//! Ordered Ceres contact against the production weapons owner's current shots.
-//! Each supplied opportunity carries its current geometry and interaction permissions.
-
 use enemy_interactions as contact;
 use weapons_projectiles as beam;
 
-/// Apply one supported door opportunity immediately, retaining the body for
-/// later actors. Geometry and permissions must be read anew for each call.
 #[must_use]
 pub fn contact_door(
     state: &mut beam::State,

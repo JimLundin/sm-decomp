@@ -1,5 +1,3 @@
-//! The `cleanroom` binary cargo built for this run holds no route marker.
-
 mod routes;
 #[path = "../../src/bin/cleanroom/salted.rs"]
 mod salted;
@@ -18,8 +16,6 @@ fn the_binary_holds_no_route_in_plain_text() {
     }
 }
 
-/// Neither the lexicon's hash of a marker nor its hash under the salt the binary once held, in
-/// either byte order.
 #[test]
 fn the_binary_holds_no_route_hash() {
     let salt = std::fs::read_to_string(concat!(

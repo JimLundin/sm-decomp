@@ -1,15 +1,3 @@
-//! The hashed lexicon: what the original calls things and where it keeps them, stored so that
-//! the files name nothing.
-//!
-//! `DIR/salt` holds the salt. Each other file is plain text, one entry per line:
-//! - `addresses`: hashes of `w:OFFS` (work RAM), `o:OFFS` (a routine's offset in its bank) and
-//!   `r:BBOFFS` (a routine's full address).
-//! - `names`: hashes of `n:<2-4 word n-gram>` and `u:<word>` (distinctive single words).
-//! - `codes`: `TABLE CODE HASH`, a code table's value and the hash of its normalised name.
-//! - `fields`: hashes of `f:Struct.field`, a field the decoder fills from one word as is.
-//! - `routes`: `LENGTH HASH`, a route marker's length in bytes and the hash of its lower case,
-//!   text that points at the original or the observer's notes.
-
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Write as _;
 use std::fs;
@@ -20,16 +8,13 @@ use crate::text::{self, Tok};
 
 const FILES: [&str; 4] = ["addresses", "names", "codes", "fields"];
 
-/// The lexicon as the checks read it.
 #[derive(Default)]
 pub struct Lexicon {
     pub salt: String,
     pub addresses: HashSet<u64>,
     pub names: HashSet<u64>,
-    /// Per table, each value's name hash and its code.
     pub codes: BTreeMap<u32, BTreeMap<u64, u32>>,
     pub fields: HashSet<u64>,
-    /// Each route marker's length and hash, in the order the build was given them.
     pub routes: Vec<(usize, u64)>,
 }
 
@@ -86,14 +71,12 @@ impl Lexicon {
     }
 }
 
-/// The plain lexicon, before hashing; only the build holds it.
 #[derive(Default)]
 pub struct Plain {
     addresses: BTreeSet<String>,
     names: BTreeSet<String>,
     tables: BTreeMap<String, BTreeMap<String, u32>>,
     fields: BTreeSet<String>,
-    /// The WRAM source constants seen so far; feed `source.rs` first.
     sources: BTreeSet<String>,
     routes: Vec<String>,
 }
@@ -115,8 +98,6 @@ impl Plain {
         }
     }
 
-    /// A bank log (the `.txt` form of a bank page): routine headings, the RAM it names and
-    /// the codes its comments give names to.
     pub fn bank_log(&mut self, src: &str) {
         let bank = src.lines().find_map(bank_of_log_line).unwrap_or_default();
         let mut immediate: Option<u32> = None;
@@ -191,9 +172,6 @@ impl Plain {
         self.name(name.trim_end_matches([';', ' ']));
     }
 
-    /// Rust on the observer side: the WRAM sources and their names, every match arm from a
-    /// code to a variant, every enum's declared order, and every struct field filled from one
-    /// source as is.
     pub fn observer_rust(&mut self, src: &str) {
         let toks: Vec<Tok> = text::rust_tokens(src).into_iter().map(|(t, _)| t).collect();
         let ident = |i: usize| match toks.get(i) {
@@ -265,7 +243,6 @@ impl Plain {
         self.struct_literals(&toks, &sources);
     }
 
-    /// `Struct { field: <one source, as is> }` in a decoder.
     fn struct_literals(&mut self, toks: &[Tok], sources: &BTreeSet<String>) {
         let is_source = |s: &str| sources.contains(s);
         let mut lets: BTreeMap<String, String> = BTreeMap::new();
@@ -328,7 +305,6 @@ impl Plain {
         self.names.insert(format!("u:{}", text::normalise(word)));
     }
 
-    /// Writes the hashed files under `dir` with a fresh salt.
     pub fn write(&self, dir: &Path, salt: &str) -> Result<String, String> {
         fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let hashed = |set: &BTreeSet<String>| {
@@ -373,7 +349,6 @@ impl Plain {
     }
 }
 
-/// The bank a bank log line's instruction or heading sits in, from the nearest `$BB:` on it.
 fn bank_of_log_line(line: &str) -> Option<String> {
     let pos = line.find('$')?;
     let bank = line.get(pos.saturating_add(1)..pos.saturating_add(3))?;
@@ -381,8 +356,6 @@ fn bank_of_log_line(line: &str) -> Option<String> {
         .then(|| bank.to_uppercase())
 }
 
-/// An enum's variants after `name_at` (the token holding its name), each with its explicit
-/// discriminant.
 pub fn enum_variants(toks: &[Tok], name_at: usize) -> Vec<(String, Option<u32>)> {
     let mut i = name_at;
     while toks
@@ -423,8 +396,6 @@ pub fn enum_variants(toks: &[Tok], name_at: usize) -> Vec<(String, Option<u32>)>
     out
 }
 
-/// After a match arm's first literal: further `| literal`s, an optional guard, `=>` and
-/// `Type::Variant`.
 fn arm_target(toks: &[Tok], mut i: usize) -> Option<(&str, &str)> {
     loop {
         match (toks.get(i)?, toks.get(i.saturating_add(1))?) {
@@ -444,7 +415,6 @@ fn arm_target(toks: &[Tok], mut i: usize) -> Option<(&str, &str)> {
     }
 }
 
-/// The index past an expression that ends at a `,` or closing bracket of its own depth.
 fn skip_expr(toks: &[Tok], mut i: usize) -> usize {
     let mut depth = 0i32;
     while let Some(t) = toks.get(i) {
@@ -459,9 +429,6 @@ fn skip_expr(toks: &[Tok], mut i: usize) -> usize {
     i
 }
 
-/// The one source an expression reads as is: no arithmetic, at most `!= 0`, with a value and
-/// its sub-unit word (`X` and `X_SUB…`) counting as one. `matches` lets a `match` on the
-/// source count, for a `let` whose arms map codes.
 fn single_source(
     toks: &[Tok],
     start: usize,
@@ -492,8 +459,6 @@ fn single_source(
 }
 
 impl Plain {
-    /// Decode notes: every backticked 4-digit RAM word, and every `N Name, N Name` list (a code
-    /// table written out) on one line.
     pub fn decode_notes(&mut self, src: &str) {
         for (n, line) in src.lines().enumerate() {
             for quoted in line.split('`').skip(1).step_by(2) {

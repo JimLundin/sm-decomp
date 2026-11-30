@@ -1,7 +1,3 @@
-//! The ordinary dry palette histories and their refusal boundaries, each a frame with a palette
-//! opportunity played through the one update. The shared current and target palettes are the
-//! caller's, saved and restored with her appearance State.
-
 use std::collections::BTreeMap;
 
 use samus_appearance::{
@@ -16,11 +12,8 @@ use types::{Action, Colour, PALETTE_SLOTS, Palette, Palettes, Set};
 
 use super::{Library, VectorInputs, animation, frame, initialized, named, read_file};
 
-/// The levels of each colour channel, 0 to 31: the invented fixtures' slot pattern.
 const LEVELS: u16 = 32;
 
-/// The hurt count a frame starts from where the file gives the hit colour pulse active: one
-/// mid-pulse, past the counts that change her colours.
 const PULSING: u8 = 20;
 
 #[derive(Deserialize)]
@@ -33,8 +26,6 @@ pub struct ColourVectors {
 }
 
 impl ColourVectors {
-    /// An invented bank: slot `i` holds red at the fixture's level, green `i % 32` and blue
-    /// `i / 32`, so every slot and every fixture differs.
     fn palette(&self, name: &str) -> Palette {
         let red = *self
             .invented_palettes
@@ -50,9 +41,6 @@ impl ColourVectors {
         }))
     }
 
-    /// The frame's palette opportunity for `history`, and the hurt count the frame starts from:
-    /// the shared observations, then the history's own `observed` table, then `replacement`'s
-    /// observations, each replacing keys already present.
     fn opportunity(
         &self,
         history: &History,
@@ -73,8 +61,6 @@ impl ColourVectors {
     }
 }
 
-/// The frame's inputs a history reads: her pose as the frame ends, which is her pose as it
-/// starts too, since the frame has no movement, and the items switched on.
 fn frame_inputs(pose_after: &str, items: &[String]) -> VectorInputs {
     VectorInputs {
         pose: pose_after.to_owned(),
@@ -88,7 +74,6 @@ fn frame_inputs(pose_after: &str, items: &[String]) -> VectorInputs {
 struct History {
     id: String,
     source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     pose_after: String,
@@ -122,7 +107,6 @@ impl From<Sequences> for ColourSequences {
     }
 }
 
-/// A change another producer makes to one bank in the frame.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PaletteUpdate {
@@ -148,17 +132,13 @@ struct Boundary {
     replacements: Vec<toml::Table>,
 }
 
-/// A boundary's outcome, as the file names it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum Outcome {
-    /// The reset refused, an ordinary result of the frame.
     Refused,
-    /// A fact the rule can't read.
     Unrecognized,
 }
 
 impl Outcome {
-    /// The model's outcome of a frame's palette opportunity for this one.
     const fn expected(self) -> DryColourOutcome {
         match self {
             Self::Refused => Ok(DryColourReset::Refused),
@@ -167,8 +147,6 @@ impl Outcome {
     }
 }
 
-/// A boundary case: the frame's inputs, with the history's pose after and items where the case
-/// doesn't replace them, and its changed shared observations.
 fn boundary_case(history: &History, replacement: &toml::Table) -> (VectorInputs, toml::Table) {
     let mut observations = replacement.clone();
     let pose_after = observations.remove("pose_after").map_or_else(
@@ -209,11 +187,8 @@ struct Observations {
     hit_colour_pulse: bool,
 }
 
-/// An owner's fact the file gives as unavailable.
 const UNAVAILABLE: &str = "Unavailable";
 
-/// An owner's fact as the file names it: its member, or unreadable where the file gives it as
-/// unavailable.
 fn reading<T: DeserializeOwned>(name: &str) -> Reading<T> {
     if name == UNAVAILABLE {
         Reading::Unreadable
@@ -223,8 +198,6 @@ fn reading<T: DeserializeOwned>(name: &str) -> Reading<T> {
 }
 
 impl Observations {
-    /// The opportunity these observations make, each fact read, or unreadable where its owner
-    /// couldn't supply it.
     fn opportunity(&self) -> PaletteOpportunity {
         PaletteOpportunity::Observed(PaletteObservations {
             pulse: PulseObservations {
@@ -254,23 +227,18 @@ impl Observations {
         })
     }
 
-    /// Spec §11.2, §12: the hit colour pulse is her hurt count above 0, a part of her State. A
-    /// frame whose pulse is active starts mid-pulse; otherwise with no pulse.
     fn hurt_count(&self) -> HurtCount {
         let frames = if self.hit_colour_pulse { PULSING } else { 0 };
         HurtCount::new(frames).expect("expected a hurt count in range")
     }
 }
 
-/// What a caller keeps between frames for her colours: her whole appearance State and the
-/// shared current and target palettes, saved and restored together.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Kept {
     appearance: AppearanceState,
     palettes: Palettes,
 }
 
-/// `kept` saved whole with serde, and restored fresh from the saved text alone, the same.
 fn restored(kept: &Kept) -> Kept {
     let text = toml::to_string(kept).expect("expected the State and palettes to save");
     let fresh: Kept = toml::from_str(&text).expect("expected the State and palettes to restore");
@@ -282,8 +250,6 @@ fn restored(kept: &Kept) -> Kept {
     fresh
 }
 
-/// Where a palette history starts: its sequences, its banks, the hurt count `hurt`, and an
-/// animation and cannon its frame leaves alone.
 fn start(vectors: &ColourVectors, history: &History, hurt: HurtCount) -> Kept {
     let [current, target] = &history.palettes;
     restored(&Kept {
@@ -303,9 +269,6 @@ fn start(vectors: &ColourVectors, history: &History, hurt: HurtCount) -> Kept {
     })
 }
 
-/// Plays the frame of `opportunity`, with `inputs`, from `kept`: the frame's other producers
-/// write the banks they write, and the opportunity readies or leaves her sequences. Gives what
-/// the caller then keeps, restored, and the frame's outputs.
 fn play_frame(
     mut kept: Kept,
     inputs: &VectorInputs,
@@ -335,8 +298,6 @@ fn play_frame(
     (after, outputs)
 }
 
-/// The frame's applications of the reset: 1 where it applied, 0 where it was refused or a fact
-/// was unrecognized.
 fn applications(outputs: &FrameOutputs) -> usize {
     match outputs.dry_colours {
         Some(Ok(DryColourReset::Applied)) => 1,
@@ -344,9 +305,6 @@ fn applications(outputs: &FrameOutputs) -> usize {
     }
 }
 
-/// `kept` with her hurt count as the palette opportunity's pulse leaves it (`HurtColours`): a
-/// count mid-pulse, past the counts that change her colours or ask for a sound, goes up by 1,
-/// whatever the reset does; no pulse stays none.
 fn pulsed(kept: &Kept) -> Kept {
     let count = kept.appearance.hurt_count;
     let mut after = kept.clone();
@@ -357,7 +315,6 @@ fn pulsed(kept: &Kept) -> Kept {
     after
 }
 
-/// The frame asks for nothing and leaves her animation and cannon as they were.
 fn check_quiet(before: &Kept, after: &Kept, outputs: &FrameOutputs, id: &str) {
     assert!(outputs.sounds.is_empty(), "{id}: expected no requests");
     assert_eq!(outputs.contact, None, "{id}: expected no graphics");
@@ -520,7 +477,6 @@ fn palettes_restore_only_whole_and_representable() {
     );
 }
 
-/// Her colour sequences save as their numbers and restore only within their types' ranges.
 #[test]
 fn colour_sequences_restore_only_in_range() {
     let sequences = ColourSequences {

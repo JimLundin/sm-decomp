@@ -1,6 +1,3 @@
-//! Runs every vector of the spec's vector file through the model, refusing any key it doesn't
-//! know.
-
 #![cfg(test)]
 
 use core::num::Wrapping;
@@ -20,17 +17,11 @@ use types::options::Language;
 use types::save_files::{ExploredCells, ReserveMode, Supply};
 use types::{Colour, Facing, PALETTE_SLOTS, Pair, Palette, WholeEnergy};
 
-/// An invented escape time for fixtures that state none.
 const INVENTED_TIME: u32 = 4_321;
-/// An invented energy and capacity for fixtures that state none.
 const INVENTED_ENERGY: u16 = 99;
-/// The invented colours the fixture's last publication left, where it names none.
 const INVENTED_COLOURS: &str = "Colours-0";
-/// The invented colours each publication in a vector shows.
 const PUBLISHED_COLOURS: &str = "Colours-1";
-/// The prefix of a colours name; the number after it is every colour's bits.
 const COLOURS_PREFIX: &str = "Colours-";
-/// The vectors' level for forced blank.
 const BLANK: u8 = 0;
 
 #[derive(Deserialize)]
@@ -44,7 +35,6 @@ struct VectorFile {
 struct Vector {
     id: String,
     source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     before: Snapshot,
@@ -91,7 +81,6 @@ struct Snapshot {
     carried: Option<Carried>,
 }
 
-/// The HUD inputs the last ordinary frame left, as far as a vector lists them.
 #[derive(Deserialize, Default, Clone)]
 #[serde(deny_unknown_fields)]
 struct Ordinary {
@@ -103,7 +92,6 @@ struct Ordinary {
     room: Option<String>,
 }
 
-/// What the dispatch hands the explosion, as far as a vector lists it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Carried {
@@ -263,8 +251,6 @@ fn pieces(sprites: &[TimerSprite]) -> Vec<u16> {
     sprites.iter().map(|sprite| sprite.0).collect()
 }
 
-/// The pass a fixture stands in: the pieces it states, or the suspended phases' pending
-/// picture (every suspension follows room work), or a finished pass.
 fn pass(before: &Snapshot, phase: BlackoutPhase) -> WorkPass {
     let prepared = || {
         WorkPass::Prepared(PreparedPicture {
@@ -315,8 +301,6 @@ fn state(before: &Snapshot) -> BlackoutState {
     }
 }
 
-/// The vectors' name for a request, or none for those the vectors count apart: an ordinary
-/// room pass and the cartridge's finished write.
 const fn request_name(request: &Request) -> Option<&'static str> {
     Some(match request {
         Request::RoomPass(RoomPass {
@@ -365,7 +349,6 @@ fn surroundings(before: &Snapshot, input: Option<Input>) -> Surroundings {
     }
 }
 
-/// The State saved as text and read back, as a restored game would.
 fn restored(state: &BlackoutState) -> BlackoutState {
     let saved = toml::to_string(state).expect("the State saves");
     toml::from_str(&saved).expect("the State restores")
@@ -404,7 +387,6 @@ const fn sprite_name(sprite: PassSprite) -> &'static str {
     }
 }
 
-/// The fields read of the last room pass: its clock, its sprites and the locked bar it drew.
 fn check_last_pass(id: &str, after: &Snapshot, requests: &[Request]) {
     let passes: Vec<&RoomPass> = requests
         .iter()

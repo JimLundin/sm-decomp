@@ -1,5 +1,7 @@
 # Samus at the start of the intro
 
+Mechanisms: none
+
 The new file supplies Samus's supplies, energy, controls and settings. The intro's lend creates
 her for the played scenes, and this domain applies the equipment that
 [the intro](screens-intro.md) lends as it begins and takes back as it ends. This domain decides
@@ -149,3 +151,20 @@ fight room with her owners' States as the opening left them, where PlaceSamusInI
 her and selects her item, and RememberIntroPose records the standing-left pose. The weapons'
 shoot button in the played scenes is the Shoot button of the control map in use. The return
 arrives on the intro's last frame. The count it replaces is what the fight's missiles left.
+
+## Source references
+
+- [src/entry.rs](../../crates/clean/samus_intro_entry/src/entry.rs)
+  - `SamusEntersTheIntro`
+- [src/lending.rs](../../crates/clean/samus_intro_entry/src/lending.rs)
+  - `IntroLendsHerEquipment`
+- [src/lib.rs](../../crates/clean/samus_intro_entry/src/lib.rs)
+  - `IntroLendsHerEquipment` (`receive`)
+  - `SamusEntersTheIntro` (`receive`)
+- [src/rules.rs](../../crates/clean/samus_intro_entry/src/rules.rs)
+  - `IntroLendsHerEquipment` (`Rules::default_map`)
+- [clean/types/src/intro_entry.rs](../../crates/clean/types/src/intro_entry.rs)
+  - `SamusEntersTheIntro` (`Creation::CENTRE`, `Creation::FACING`, `Creation::RADIUS`,
+    `Creation::SELECTION`)
+- [clean/types/src/save_files.rs](../../crates/clean/types/src/save_files.rs)
+  - `IntroLendsHerEquipment` (`default_controls`)

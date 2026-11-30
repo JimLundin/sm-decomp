@@ -1,22 +1,14 @@
-//! The format's byte rules, seen from a crate whose types derive serde.
-
 use canonical::{DecodeError, from_bytes, to_bytes};
 use serde::{Deserialize, Serialize};
 
-/// A newtype, as for a slot index or a frame count.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Speed(u16);
 
-/// An enum with unit, tuple and struct variants.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 enum Vertical {
-    /// On the ground.
     Grounded,
     Rising(Speed),
-    Falling {
-        speed: Speed,
-        since: u8,
-    },
+    Falling { speed: Speed, since: u8 },
     Knocked(Speed, bool),
 }
 
@@ -35,7 +27,6 @@ struct Samus {
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Marker;
 
-/// A State-shaped root: a nested struct, a fixed array of records and a bounded `Vec`.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 struct State {
     samus: Samus,
@@ -143,7 +134,6 @@ fn decode_rejects_bad_bytes() {
     );
 }
 
-/// An invented State, with each form a State takes.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 struct Lift {
     floor: Floor,
@@ -210,12 +200,12 @@ fn busy() -> Lift {
 fn every_form_of_a_state_encodes_by_the_rules_and_decodes_back() {
     let encoding = to_bytes(&busy());
     let expected = [
-        vec![3],                            // floor
-        vec![2, 1, 0x34, 0x12],             // Doors, open, wait
-        vec![2, 0, 0, 0, 7, 0, 0xef, 0xbe], // riders: a length, then each
-        vec![1, 1, 9, 1],                   // Some, from, to, Fire
-        vec![1, 0, 1],                      // lights: an array has no length
-        vec![0xfe, 4, 3, 2, 1],             // load
+        vec![3],
+        vec![2, 1, 0x34, 0x12],
+        vec![2, 0, 0, 0, 7, 0, 0xef, 0xbe],
+        vec![1, 1, 9, 1],
+        vec![1, 0, 1],
+        vec![0xfe, 4, 3, 2, 1],
     ]
     .concat();
     assert_eq!(encoding, expected);
@@ -227,7 +217,6 @@ fn every_form_of_a_state_encodes_by_the_rules_and_decodes_back() {
 #[test]
 fn bytes_that_dont_hold_the_state_are_refused_by_the_codecs_errors() {
     let mut encoding = to_bytes(&busy());
-    // The phase's tag, past Doors and Stuck.
     encoding[1] = 7;
     assert_eq!(
         from_bytes::<Lift>(&encoding),
@@ -237,14 +226,12 @@ fn bytes_that_dont_hold_the_state_are_refused_by_the_codecs_errors() {
         })
     );
     encoding[1] = 2;
-    // Doors' open flag.
     encoding[2] = 2;
     assert_eq!(
         from_bytes::<Lift>(&encoding),
         Err(DecodeError::InvalidBool(2))
     );
     encoding[2] = 1;
-    // One byte short, or one byte long.
     let short = encoding.len() - 1;
     assert_eq!(
         from_bytes::<Lift>(&encoding[..short]),

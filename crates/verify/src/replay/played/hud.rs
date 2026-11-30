@@ -1,5 +1,3 @@
-//! The HUD's inputs held from the seed, the frame it is brought, and its compared fields.
-
 use super::platform::Controller;
 use crate::replay::compare::Observation;
 use crate::replay::hud;
@@ -8,7 +6,6 @@ use crate::source;
 use game::production::played;
 use interface_hud::{Countdown, CountdownExpiry, StartTime};
 
-/// The HUD's inputs that no owner in the loop produces.
 #[derive(Clone)]
 pub(in crate::replay) struct Held {
     bindings: hud::Bindings,
@@ -17,7 +14,6 @@ pub(in crate::replay) struct Held {
     map_collected: bool,
 }
 
-/// The HUD's inputs as the seed holds them.
 pub(in crate::replay) fn held(seed: &[u8]) -> Result<Held, Outcome> {
     Ok(Held {
         bindings: hud::bindings(seed)?,
@@ -27,7 +23,6 @@ pub(in crate::replay) fn held(seed: &[u8]) -> Result<Held, Outcome> {
     })
 }
 
-/// A new file inherits its bindings and starts with no reserve, ammunition or map.
 pub(super) fn fresh(
     bindings: hud::Bindings,
     progress: &run_progress::Progress,
@@ -56,7 +51,6 @@ pub(super) fn fresh(
     })
 }
 
-/// Checked adaptation of imported cell art into the opening HUD.
 pub(super) fn opening(
     asset: &data::assets::start::Hud,
 ) -> Result<(interface_hud::OpeningFrame, interface_hud::OpeningPreview), Outcome> {
@@ -94,7 +88,6 @@ pub(super) fn opening(
     ))
 }
 
-/// The full video publication in hardware order, one observation per owner.
 pub(super) fn video_observations(vram: &[u16]) -> Result<[Observation; 2], Outcome> {
     const TOP: usize = 0x5800;
     const LOWER: usize = TOP + 32;
@@ -116,8 +109,6 @@ pub(super) fn video_observations(vram: &[u16]) -> Result<[Observation; 2], Outco
     ])
 }
 
-/// What a frame of play brings the HUD: the held facts, with the item buttons `controller`
-/// reads and the countdown's start, borrowed from the records.
 pub(in crate::replay) const fn frame(
     held: &Held,
     controller: Controller,
@@ -131,17 +122,13 @@ pub(in crate::replay) const fn frame(
         reserve: status.reserve,
         ammunition: status.ammunition,
         map_collected: held.map_collected,
-        // The HUD's frame of play is a frame of main gameplay.
         countdown: hud::MAIN_GAMEPLAY_COUNTDOWN,
         countdown_starts,
     }
 }
 
-/// The game state in which the escape's time has run out (`$90:E0EC` sets it that frame).
 const TIME_UP: u16 = 0x23;
 
-/// The escape countdown's compared fields: whether it has begun, its time left in hundredths,
-/// its age, and its place in 1/256ths of a pixel; a dormant countdown's are 0.
 pub(super) fn countdown(countdown: Countdown) -> Vec<Observation> {
     let (begun, time, age, place) = match countdown {
         Countdown::Dormant => (false, 0, 0, interface_hud::Pair { x: 0, y: 0 }),
@@ -161,14 +148,11 @@ pub(super) fn countdown(countdown: Countdown) -> Vec<Observation> {
     ]
 }
 
-/// The expiry answer the record shows at the end of a frame of play: the game state turns to
-/// the time-up's that frame.
 pub(super) fn expiry_expected(wram: &[u8]) -> Result<Observation, Outcome> {
     let state = super::word(wram, source::GAME_STATE)?;
     Ok(expiry(state == TIME_UP))
 }
 
-/// The expiry answer the HUD's frame of play gave.
 pub(super) fn expiry_actual(answer: CountdownExpiry) -> Observation {
     expiry(answer == CountdownExpiry::Expired)
 }
@@ -177,12 +161,9 @@ fn expiry(expired: bool) -> Observation {
     Observation::quantity("hud.countdown.expiry", i64::from(expired))
 }
 
-/// The mini-map's window: rows 0 to 2, columns 26 to 30 of the HUD's 32 columns.
 const MAP_WINDOW: core::ops::RangeInclusive<usize> = 26..=30;
 const HUD_COLUMNS: usize = 32;
 
-/// The HUD's observations with its cells split into the mini-map's window and the status bar,
-/// so a difference names the one that differs.
 pub(super) fn parts(fields: Vec<Observation>) -> Vec<Observation> {
     let mut parts = Vec::with_capacity(fields.len().saturating_add(1));
     for field in fields {

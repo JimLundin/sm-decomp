@@ -1,5 +1,3 @@
-//! Read the flight's art, placements and palette samples at the ROM boundary.
-
 use std::num::NonZeroU16;
 
 use crate::frames::SheetBuilder;
@@ -25,10 +23,6 @@ const DRAW_ORDER: [(u16, u16); 7] = [
     (0xc9e6, 0xccd7),
 ];
 
-/// Import the gunship and planet art, the placed pictures, and their colour effects.
-///
-/// # Errors
-/// Fails if the original's art and tables cannot supply the declared scene content.
 pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
     let read = Reader::new(rom, "Zebes flight");
     let mut sheet = SheetBuilder::new(read);
@@ -125,11 +119,6 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
     })
 }
 
-/// The station's navigation light and the reference both cinematics name it by: the station
-/// starts it, and the flight carries it running until its own setup replaces it.
-///
-/// # Errors
-/// Fails if the original's effect cannot supply the light's samples.
 pub fn navigation_light(rom: Lorom<'_>) -> Result<(ColourEffectRef, ColourEffect), Refused> {
     Ok((
         ColourEffectRef(4),
@@ -179,9 +168,6 @@ fn picture(
     ))
 }
 
-/// Read one palette effect's list: the colour-index instruction, an optional go-to into a
-/// shared run of samples, `count` samples of `width` colours, then a go-to back to the first
-/// sample (`StartsOver`) or the delete instruction (`Ends`).
 fn effect(
     read: Reader<'_>,
     definition: u16,

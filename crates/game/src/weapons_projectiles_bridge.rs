@@ -1,6 +1,3 @@
-//! Immutable ordinary power content conversion and sprite presentation.
-//! Original content-place associations remain in the verifier's importer edge.
-
 use data::assets::projectile as asset;
 use data::assets::samus::map;
 use data::pose::PoseId;
@@ -8,24 +5,16 @@ use enum_map::EnumMap;
 use std::collections::BTreeMap;
 use weapons_projectiles as beam;
 
-/// A unsupported content or production capability, without original bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
-    /// Invalid imported or restored content relationship.
     Content,
-    /// Unavailable named pose muzzle.
     Muzzle,
-    /// Unrecognized picture identity.
     Picture,
-    /// Unsupported trail appearance or undelivered request.
     Trail,
-    /// Unavailable or unsupported typed collision cell.
     World,
-    /// A neighbouring producer or caller lies outside ordinary ownership.
     Applicability,
 }
 
-/// Immutable production content; construction establishes the model conversion invariant.
 #[derive(Clone, Debug)]
 pub struct PowerContent {
     assets: asset::Content,
@@ -38,7 +27,6 @@ impl PartialEq for PowerContent {
 }
 impl Eq for PowerContent {}
 
-/// Convert a typed asset heading into the clean model heading.
 #[must_use]
 pub const fn heading(value: asset::Heading) -> beam::Heading {
     match value {
@@ -55,7 +43,6 @@ pub const fn heading(value: asset::Heading) -> beam::Heading {
     }
 }
 
-/// Convert a clean model heading into the typed asset heading.
 #[must_use]
 pub const fn asset_heading(value: beam::Heading) -> asset::Heading {
     match value {
@@ -72,26 +59,20 @@ pub const fn asset_heading(value: beam::Heading) -> asset::Heading {
     }
 }
 
-/// The stable content identity of a named asset clip.
 #[must_use]
 pub fn clip_id(id: asset::ClipId) -> beam::ClipId {
     beam::ClipId(format!("{id:?}"))
 }
-/// The stable content identity of an imported sprite.
 #[must_use]
 pub fn picture(id: u16) -> beam::PictureId {
     beam::PictureId(id.to_string())
 }
-/// The stable content identity of an imported trail appearance.
 #[must_use]
 pub fn appearance(id: u16) -> beam::TrailAppearanceId {
     beam::TrailAppearanceId(id.to_string())
 }
 
 impl PowerContent {
-    /// Convert checked AF3 assets into the clean model's content.
-    /// # Errors
-    /// Invalid frame, picture, trail or repetition references.
     pub fn new(assets: asset::Content) -> Result<Self, Fault> {
         let source = &assets.power;
         let mut clips = BTreeMap::new();
@@ -149,9 +130,6 @@ impl PowerContent {
         };
         Ok(Self { assets, model })
     }
-    /// Validate complete restored model references before a State becomes an owner.
-    /// # Errors
-    /// Unknown clips/pictures/trails, invalid frame cursors or zero-count flying occupants.
     pub fn validate_state(&self, state: &beam::State) -> Result<(), Fault> {
         if state
             .exhaust
@@ -215,9 +193,6 @@ impl PowerContent {
         }
     }
 
-    /// Resolve one model picture producer into the shared sprite draw order.
-    /// # Errors
-    /// An unrecognized restored picture identity.
     pub fn draw(
         &self,
         pictures: &[beam::PictureIntent],
@@ -235,15 +210,11 @@ impl PowerContent {
         Ok(draw)
     }
 
-    /// The immutable converted clean-model content.
     #[must_use]
     pub const fn model(&self) -> &beam::PowerBeam {
         &self.model
     }
 
-    /// The typed muzzle of this pose, with all heading offsets already imported.
-    /// # Errors
-    /// No declared muzzle for the named pose.
     pub fn muzzle(&self, pose: PoseId) -> Result<beam::Muzzle, Fault> {
         let key = map::MAP
             .iter()
@@ -253,10 +224,6 @@ impl PowerContent {
         self.muzzle_for(key)
     }
 
-    /// Resolve a semantic pose's cannon descriptor.
-    ///
-    /// # Errors
-    /// The pose has no supported imported muzzle.
     pub fn muzzle_for(&self, pose: types::Pose) -> Result<beam::Muzzle, Fault> {
         let muzzle = self.assets.muzzle(pose).ok_or(Fault::Muzzle)?;
         let aim = match muzzle.aim {

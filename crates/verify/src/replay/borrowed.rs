@@ -1,5 +1,3 @@
-//! Borrowed source operations belong to the input adapters that consume them.
-
 pub(super) mod escape;
 
 use super::index::{Borrowed, Case, InputProvider, Responsibility, Start};
@@ -104,7 +102,6 @@ struct Reference {
     claim: String,
 }
 
-/// Expand the selected adapter operation into its public source declaration.
 pub(super) fn resolve(
     operation: &str,
     provider: Option<String>,
@@ -132,7 +129,6 @@ enum Declaration {
     Published(Borrowed),
 }
 
-/// Keep the expanded source visible in replay map.
 pub(super) fn read<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Borrowed>, D::Error> {
     Vec::<Declaration>::deserialize(deserializer)?
         .into_iter()

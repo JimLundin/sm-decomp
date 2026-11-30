@@ -1,5 +1,3 @@
-//! The scoped W1 cinematic replay through the same weapon update, hit and draw entries as play.
-
 mod expected;
 mod inputs;
 mod observe;
@@ -62,7 +60,6 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let observations = Expected::load(rom)?;
     let mut expected = Vec::with_capacity(schedule.len());
     let mut previous = None;
-    // The witness ends by the first held cut after the intro has hidden its actors.
     let mut ended = false;
     for record in std::iter::once(Ok(origin)).chain(schedule.iter().skip(1).copied().map(read)) {
         let frame = record?;

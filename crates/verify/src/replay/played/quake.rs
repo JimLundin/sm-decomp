@@ -1,17 +1,3 @@
-//! The room's quake: its seed and compared fields.
-//!
-//! The quake's State is decoded once from the seed record and carried. At every cut whose frame
-//! of work finished the run compares the shake's frames left, the phase and, while a shake is
-//! under way, its kind. On a frame of play with the room's update (the last cut in main
-//! gameplay or its fade in, and both cuts finished) it compares the layers' offsets and, where
-//! the record shows the update asked the actors to shake, that every Ceres door was asked.
-//!
-//! The record has no offset of its own: an offset is what the frame added to a layer's scroll
-//! past where its owner placed the layer. On an axis whose back layer the room holds still, the
-//! game writes no place, so the offset is the scroll's change since the last cut. A slot's shake
-//! timer reads 2 for a frame after its request too, so where the record shows no request none
-//! is compared.
-
 use super::platform::finished;
 use super::word;
 use crate::replay::compare::Observation;
@@ -23,37 +9,29 @@ use world_quake::{
     Effects, Offset, QuakeDirection, QuakeKind, QuakeReach, QuakeSize, Shake, State,
 };
 
-/// The shake's kind, read while frames of it are left.
 const KIND: WramWord = WramWord {
     name: "earthquake_type",
     offset: 0x183E,
 };
-/// The frames of shake left.
 const REMAINING: WramWord = WramWord {
     name: "earthquake_timer",
     offset: 0x1840,
 };
-/// The room's updates, counted round.
 const PHASE: WramWord = WramWord {
     name: "earthquake_phase",
     offset: 0x1842,
 };
 
-/// Kind codes count the reaches by 9, the sizes by 3 and the directions by 1; 36 kinds in all.
 const REACH_STEP: u16 = 9;
 const SIZE_STEP: u16 = 3;
 const KINDS: u16 = 36;
-/// The first kind code whose shake reaches the actors.
 const REACHES_ACTORS: u16 = 0x12;
 
-/// The game states whose frames run the room's update: main gameplay, and its fade in.
 const PLAY_FADING_IN: u16 = 7;
 const PLAY: u16 = 8;
 
-/// An enemy's shake timer as the update's request leaves it.
 const ASKED: u16 = 2;
 
-/// The scroll rate at which the room holds its back layer still on an axis.
 const HELD: u8 = 1;
 
 fn unsupported(dependency: &str) -> Outcome {
@@ -72,7 +50,6 @@ fn byte(wram: &[u8], at: WramByte) -> Result<u8, Outcome> {
         .map_err(|_| crate::replay::data_failure(None, at.name))
 }
 
-/// The quake as the record holds it. A kind code past the 36 is no kind the quake has: refused.
 pub(super) fn seed(wram: &[u8]) -> Result<State, Outcome> {
     let phase = world_quake::QuakePhase(word(wram, PHASE)?);
     let shake = match core::num::NonZeroU16::new(word(wram, REMAINING)?) {
@@ -85,8 +62,6 @@ pub(super) fn seed(wram: &[u8]) -> Result<State, Outcome> {
     Ok(State { phase, shake })
 }
 
-/// The kind a code names: `9 × reach + 3 × (size − 1) + direction`, the reaches in the order
-/// front, scenery, whole, back and the directions sideways, up and down, diagonal.
 fn kind(code: u16) -> Result<QuakeKind, Outcome> {
     if code >= KINDS {
         return Err(unsupported("played quake kind outside the 36"));
@@ -116,15 +91,11 @@ fn kind(code: u16) -> Result<QuakeKind, Outcome> {
     })
 }
 
-/// Whether the frame from `previous` to `current` ran the room's update: the last cut was in
-/// main gameplay or its fade in, and both found their frame of work finished.
 fn updated(previous: &FrameRecord, current: &FrameRecord) -> Result<bool, Outcome> {
     let state = word(&previous.wram, source::GAME_STATE)?;
     Ok(finished(previous) && finished(current) && matches!(state, PLAY_FADING_IN | PLAY))
 }
 
-/// The quake's fields as the record at `current` holds them, after `previous`, at a cut whose
-/// frame of work finished; the front offset not while the getaway draws its picture there.
 pub(super) fn expected(
     previous: &FrameRecord,
     current: &FrameRecord,
@@ -149,8 +120,6 @@ pub(super) fn expected(
         "quake.back",
         Some(back(&previous.wram, wram)?),
     ));
-    // The update asks the actors while a shake reaching them was under way as it began: its
-    // frames left at the last cut, or a start this frame left some.
     let before = word(&previous.wram, REMAINING)?;
     if (remaining != 0 || before != 0) && word(wram, KIND)? >= REACHES_ACTORS {
         fields.push(actors_observation(Some(every_door_asked(wram)?)));
@@ -158,7 +127,6 @@ pub(super) fn expected(
     Ok(fields)
 }
 
-/// The front layer's offset: its scroll past layer 1's place and BG1's offset.
 fn front(wram: &[u8]) -> Result<Offset, Outcome> {
     Ok(Offset {
         x: past(
@@ -176,8 +144,6 @@ fn front(wram: &[u8]) -> Result<Offset, Outcome> {
     })
 }
 
-/// The back layer's offset: its scroll past layer 2's place and BG2's offset, or, on an axis the
-/// room holds it still, its scroll's change since `previous`.
 fn back(previous: &[u8], wram: &[u8]) -> Result<Offset, Outcome> {
     let axis = |scroll: WramWord, rate: WramByte, place: WramWord, offset: WramWord| {
         if byte(wram, rate)? == HELD {
@@ -202,7 +168,6 @@ fn back(previous: &[u8], wram: &[u8]) -> Result<Offset, Outcome> {
     })
 }
 
-/// Layer 1's place, in whole pixels.
 const LAYER1_X: WramWord = WramWord {
     name: "layer1_x_pos",
     offset: 0x0911,
@@ -212,13 +177,11 @@ const LAYER1_Y: WramWord = WramWord {
     offset: 0x0915,
 };
 
-/// How far `scroll` lies past `place` and `offset`, signed.
 fn past(wram: &[u8], scroll: WramWord, place: WramWord, offset: WramWord) -> Result<i16, Outcome> {
     let placed = word(wram, place)?.wrapping_add(word(wram, offset)?);
     Ok(word(wram, scroll)?.wrapping_sub(placed).cast_signed())
 }
 
-/// Whether every Ceres door's slot holds the shake the update's request gives it.
 fn every_door_asked(wram: &[u8]) -> Result<bool, Outcome> {
     for slot in crate::replay::ceres::doors(wram)? {
         let timer = source::ENEMY_DATA
@@ -232,8 +195,6 @@ fn every_door_asked(wram: &[u8]) -> Result<bool, Outcome> {
     Ok(true)
 }
 
-/// The quake's fields as the played State and the frame's update hold them: a frame without an
-/// update has no offsets and asks nothing.
 pub(super) fn actual(state: &played::State, update: Option<Effects>) -> Vec<Observation> {
     let quake = state.quake;
     vec![
@@ -254,7 +215,6 @@ fn phase_observation(phase: u16) -> Observation {
     Observation::quantity("quake.phase", i64::from(phase))
 }
 
-/// A kind as its reach, size and direction; none as nothing.
 fn kind_observation(kind: Option<QuakeKind>) -> Observation {
     let bytes = kind.map_or_else(Vec::new, |kind| {
         let reach = match kind.reach {
@@ -276,7 +236,6 @@ fn kind_observation(kind: Option<QuakeKind>) -> Observation {
     }
 }
 
-/// An offset as x then y; none, from a frame without an update, as nothing.
 fn offset_observation(field: &str, offset: Option<Offset>) -> Observation {
     Observation {
         field: field.into(),
@@ -286,7 +245,6 @@ fn offset_observation(field: &str, offset: Option<Offset>) -> Observation {
     }
 }
 
-/// Whether the actors were asked to shake; none, from a frame without an update, as nothing.
 fn actors_observation(asked: Option<bool>) -> Observation {
     Observation {
         field: "quake.actors".into(),

@@ -1,5 +1,3 @@
-//! Runs what her moves bring the dust and the landing atmosphere.
-
 use samus_appearance::{
     Air, DustArrival, DustClip, DustDrawing, HerMoves, LandingAtmosphereCleared, UnsupportedAir,
 };
@@ -38,7 +36,6 @@ enum Arrival {
 pub struct ArrivalVector {
     id: String,
     source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
     moves: Option<Moves>,
@@ -46,7 +43,6 @@ pub struct ArrivalVector {
     arrival: Arrival,
 }
 
-/// The invented scrolled view of every arrival vector.
 const VIEW: [u16; 2] = [0, 0];
 
 impl ArrivalVector {
@@ -118,7 +114,6 @@ enum Report {
 pub struct AtmosphereVector {
     id: String,
     source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
     touchdown: bool,

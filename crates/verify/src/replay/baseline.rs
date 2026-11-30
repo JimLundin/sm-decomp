@@ -1,110 +1,67 @@
-//! Reviewed replay floors distinguish exact behaviour from explicitly held capability boundaries.
-
 use super::index::{Case, CaseId, IndexSnapshot, Start, valid_hash};
 use super::result::{CaseResult, Counts, Outcome};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, btree_map::Entry};
 use std::path::Path;
 
-/// The kind of claim held by a committed baseline row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Claim {
-    /// The case must complete every declared comparison exactly.
     Behaviour,
-    /// The case must reach the exact named missing capability; it remains unsupported.
     Boundary,
 }
 
-/// One reviewed expected result and its measured counters.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Floor {
-    /// Committed case identity.
     pub id: CaseId,
-    /// Behaviour proof or explicitly held capability boundary.
     pub claim: Claim,
-    /// Exact result identity; boundary expectations are never Pass.
     pub expected: Outcome,
-    /// Exact measured counts for the declared comparison scope.
     pub counts: Counts,
-    /// Exact compared-observation digest, empty only when no comparison completed.
     pub observation_sha256: String,
 }
 
-/// The reviewed baseline for one complete exact index.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Baseline {
-    /// Baseline format version.
     pub format: u16,
-    /// SHA-256 of the exact index bytes.
     pub index_sha256: String,
-    /// Exactly one floor for every indexed case.
     #[serde(rename = "case")]
     pub cases: Vec<Floor>,
 }
 
-/// Safe baseline failure identities, without expected values.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BaselineFault {
-    /// Baseline file is unavailable.
     Missing,
-    /// Strict TOML decoding failed.
     Syntax,
-    /// Baseline format or exact index pin differs.
     IndexPin,
-    /// A case is absent from the baseline or measured selection.
     MissingCase(CaseId),
-    /// A case appears more than once.
     DuplicateCase(CaseId),
-    /// Case claim and expected result disagree.
     InvalidClaim(CaseId),
-    /// Receipt scope, source, horizon or limits differ from the exact indexed case.
     Metadata(CaseId),
-    /// Measured case result differs from its exact expected result.
     Result(CaseId),
-    /// Measured counters differ from the committed counts.
     Counts(CaseId),
-    /// Compared observation digest differs.
     Digest(CaseId),
-    /// A required selection is empty.
     Empty,
 }
 
-/// A boundary held is counted separately from a completed behaviour proof.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Summary {
-    /// Exact completed behaviour cases.
     pub passed_cases: usize,
-    /// Exact expected missing-capability boundaries.
     pub held_boundary_cases: usize,
-    /// Measured unsupported cases, including held boundaries.
     pub unsupported_cases: usize,
 }
 
 impl Baseline {
-    /// Read strict reviewed baseline metadata.
-    ///
-    /// # Errors
-    /// Missing or malformed baseline files are rejected.
     pub fn read(path: &Path) -> Result<Self, BaselineFault> {
         let text = std::fs::read_to_string(path).map_err(|_| BaselineFault::Missing)?;
         toml::from_str(&text).map_err(|_| BaselineFault::Syntax)
     }
 
-    /// Validate complete case coverage and the exact index identity.
-    ///
-    /// # Errors
-    /// Missing, extra, duplicate, malformed or incompatible floor rows are rejected.
     pub fn validate_index(&self, snapshot: &IndexSnapshot) -> Result<(), BaselineFault> {
         self.validated(snapshot).map(|_| ())
     }
 
-    /// Bind a reviewed baseline to the exact index it covers before checking results.
-    ///
-    /// # Errors
-    /// Missing, extra, duplicate, malformed or incompatible floor rows are rejected.
     pub fn validated<'a>(
         &'a self,
         snapshot: &'a IndexSnapshot,
@@ -151,10 +108,6 @@ impl Baseline {
         Ok(ValidatedBaseline { floors })
     }
 
-    /// Hold exact outcomes, counts and observation digests for the complete index.
-    ///
-    /// # Errors
-    /// Any missing receipt or changed proof atom fails the check.
     pub fn check(
         &self,
         snapshot: &IndexSnapshot,
@@ -169,10 +122,6 @@ impl Baseline {
         self.check_selected(snapshot, &ids, results)
     }
 
-    /// Check a nonempty explicit shard against the same complete reviewed baseline.
-    ///
-    /// # Errors
-    /// Empty, duplicate, missing, extra or changed receipts are rejected.
     pub fn check_selected(
         &self,
         snapshot: &IndexSnapshot,
@@ -183,17 +132,11 @@ impl Baseline {
     }
 }
 
-/// A reviewed floor for every case in one validated index. The borrowed declarations
-/// remain fixed between admission and checking the measured results.
 pub struct ValidatedBaseline<'a> {
     floors: BTreeMap<&'a CaseId, (&'a Case, &'a Floor)>,
 }
 
 impl ValidatedBaseline<'_> {
-    /// Check a nonempty explicit selection against the reviewed floors.
-    ///
-    /// # Errors
-    /// Empty, duplicate, missing, extra or changed receipts are rejected.
     pub fn check_selected(
         &self,
         selected: &[CaseId],

@@ -1,20 +1,3 @@
-//! The lines of blocks coming into view, as the original streams them into the tilemaps.
-//!
-//! A background's tilemap is two 32x32 screens side by side: a ring of 32 block columns and 16
-//! block rows around the camera. BG1's starts at [`BG1_TILEMAP`]; BG2's lies the room's tilemap
-//! gap before it. A line lands where its background's block falls on the ring:
-//!
-//! - A column goes down one screen. The part of it past the screen's last block row wraps to the
-//!   same column at the screen's top.
-//! - A row goes across from its block to the end of that screen, and its rest wraps to the start
-//!   of the same row on the other screen.
-//!
-//! Each line is built into its layer's column or row buffer (`video.batch.level`), State the
-//! original keeps in work RAM, and counted as a request. The NMI makes each requested upload
-//! (`commit_exposures`): two DMAs per part on channel 1, one for each half, the first part and
-//! then the wrapped part unless its size is 0. A lag frame makes no upload, so the buffers and
-//! their requests carry to the next NMI.
-
 use data::assets::art::Cell;
 use data::dma::{BG1_COLUMN_BUFFER, BG1_ROW_BUFFER, BG2_BUFFER_OFFSET};
 
@@ -27,29 +10,19 @@ use crate::state::video::{
     TilemapPart, Video, VramStep, VramWord,
 };
 
-/// A 32x32 tilemap screen's words.
 const SCREEN_WORDS: u16 = 0x0400;
-/// A block row's words in a tilemap screen: two rows of 32.
 const BLOCK_ROW_WORDS: u16 = 0x0040;
-/// The block columns or rows of a tilemap screen.
 const SCREEN_BLOCKS: u16 = 0x10;
-/// The bytes a block adds to a line's part: two words.
 const BLOCK_BYTES: u16 = 4;
-/// The words between a tilemap row's two 8x8 rows: a row's bottom half lands this far after
-/// its top.
 const ROW_HALF_OFFSET: u16 = 0x0020;
-/// Bytes in a word.
 const WORD_BYTES: u16 = 2;
 
-/// Where a background's tilemap screens start and where in them a block lands.
 #[derive(Clone, Copy, Debug)]
 struct Tilemap {
-    /// The background's first screen.
     base: VramWord,
 }
 
 impl Tilemap {
-    /// `layer`'s background's tilemap: BG2's lies `gap` words before BG1's.
     const fn of(layer: LevelLayer, gap: VramWord) -> Self {
         let base = match layer {
             LevelLayer::One => BG1_TILEMAP,
@@ -58,7 +31,6 @@ impl Tilemap {
         Self { base }
     }
 
-    /// The screen block column `column` is in, and the other one.
     const fn screens(self, column: u16) -> (VramWord, VramWord) {
         let left = self.base;
         let right = VramWord(self.base.0.wrapping_add(SCREEN_WORDS));
@@ -69,8 +41,6 @@ impl Tilemap {
         }
     }
 
-    /// The word `row` block rows down and `column` block columns across a screen, each
-    /// counted around the screen.
     const fn at(screen: VramWord, row: u16, column: u16) -> VramWord {
         let row = row % SCREEN_BLOCKS;
         let column = column % SCREEN_BLOCKS;
@@ -83,8 +53,6 @@ impl Tilemap {
     }
 }
 
-/// Build `exposure`'s line, its blocks `looks`, into its layer's column or row buffer, placed on
-/// its background's tilemap; BG2's lies `gap` words before BG1's.
 pub fn expose(
     uploads: &mut LevelUploads,
     exposure: &LayerExposure,
@@ -102,14 +70,12 @@ pub fn expose(
     }
 }
 
-/// A column landing at the background's block `at`: down its screen, wrapping to the top.
 fn column(
     upload: &mut ColumnUpload,
     tilemap: Tilemap,
     at: BlockPoint,
     looks: impl IntoIterator<Item = BlockLook>,
 ) {
-    // The blocks from the screen's top to the column's start are the ones past its last row.
     let wrapped = (at.y % SCREEN_BLOCKS).wrapping_mul(BLOCK_BYTES);
     let (screen, _) = tilemap.screens(at.x);
     upload.first = TilemapPart {
@@ -136,8 +102,6 @@ fn column(
     upload.requests = upload.requests.requested();
 }
 
-/// A row landing at the background's block `at`: across to its screen's end, the rest from the
-/// other screen's start.
 fn row(
     upload: &mut RowUpload,
     tilemap: Tilemap,
@@ -167,17 +131,13 @@ fn row(
     upload.requests = upload.requests.requested();
 }
 
-/// Which way an upload runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Shape {
-    /// A block column: its right half goes one word after the left, down the tilemap.
     Column,
-    /// A block row: its bottom half goes `ROW_HALF_OFFSET` after the top, along the tilemap.
     Row,
 }
 
 impl Shape {
-    /// How VRAM's address moves for this shape.
     const fn step(self) -> VramStep {
         match self {
             Self::Column => VramStep::Column,
@@ -185,7 +145,6 @@ impl Shape {
         }
     }
 
-    /// Where the second half of a part lands, given where the first does.
     const fn second_half(self, to: VramWord) -> VramWord {
         match self {
             Self::Column => VramWord(to.0.wrapping_add(1)),
@@ -193,7 +152,6 @@ impl Shape {
         }
     }
 
-    /// BG1's first half's buffer.
     const fn buffer(self) -> BusAddress {
         match self {
             Self::Column => BG1_COLUMN_BUFFER,
@@ -202,18 +160,15 @@ impl Shape {
     }
 }
 
-/// One upload as the DMAs see it: its two halves, where its buffer is and its two parts.
 struct Upload<'a> {
     shape: Shape,
     halves: [&'a [Cell]; 2],
-    /// The first half's buffer, which the wrapped part's sources lie on from.
     buffer: BusAddress,
     first: TilemapPart,
     wrapped: TilemapPart,
 }
 
 impl<'a> Upload<'a> {
-    /// A BG's column upload; BG2's buffers lie `layer_offset` bytes after BG1's.
     const fn column(upload: &'a ColumnUpload, layer_offset: u16) -> Self {
         Self {
             shape: Shape::Column,
@@ -224,7 +179,6 @@ impl<'a> Upload<'a> {
         }
     }
 
-    /// A BG's row upload; BG2's buffers lie `layer_offset` bytes after BG1's.
     const fn row(upload: &'a RowUpload, layer_offset: u16) -> Self {
         Self {
             shape: Shape::Row,
@@ -235,9 +189,6 @@ impl<'a> Upload<'a> {
         }
     }
 
-    /// The DMAs: the first part's two halves, then the wrapped part's. The channel's source is
-    /// written to the wrapped part's first half before its size is tested, so a wrapped size of
-    /// 0 leaves it holding that source.
     fn execute(&self, vram: &mut [u16], channel: &mut DmaChannel) {
         channel.control = DmaControl::TO_TWO_REGISTERS;
         channel.destination = BBusRegister::VramData;
@@ -248,13 +199,11 @@ impl<'a> Upload<'a> {
         }
     }
 
-    /// The bytes in one half's buffer.
     fn half_bytes(&self) -> u16 {
         let [half, _] = self.halves;
         u16::try_from(half.len()).map_or(0, |words| words.wrapping_mul(WORD_BYTES))
     }
 
-    /// One part's two halves, from `skip` bytes into each half's buffer.
     fn part(&self, vram: &mut [u16], channel: &mut DmaChannel, skip: u16, part: TilemapPart) {
         let words = |bytes: u16| usize::from(bytes / WORD_BYTES);
         for (index, half) in self.halves.iter().enumerate() {
@@ -280,11 +229,6 @@ impl<'a> Upload<'a> {
     }
 }
 
-/// The NMI's scrolling DMAs (bank `$80` log, `$80:8CD8` then `$80:8DAC`): each requested line
-/// goes to VRAM, and its request clears.
-///
-/// They run through channel 1, BG1's column, BG2's, BG1's row, then BG2's. A request counts
-/// only by its low byte. Channel 1 keeps what the last DMA left.
 pub fn commit_exposures(video: &mut Video) {
     let Some(channel) = video.dma.get_mut(VRAM_CHANNEL) else {
         return;

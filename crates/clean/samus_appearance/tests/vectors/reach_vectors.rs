@@ -1,6 +1,3 @@
-//! Runs her clip at a forced recoil, at the elevator's reach and at the intro's standing
-//! placements, and the dash her clip reads.
-
 use samus_appearance::{
     AppearanceState, Clip, Control, Dash, DashReport, ElevatorReach, FramePart, Frames,
     Instruction, MoveEvent, Playhead, Rules, Sound, StandingClip, StandingPlacement, Step,
@@ -13,7 +10,6 @@ use super::{
     slowdown, untouched,
 };
 
-/// An invented clip: step 0 shown for `frames`, then back to it.
 fn held_clip(frames: u8) -> Clip {
     Clip {
         instructions: vec![
@@ -40,7 +36,6 @@ struct RecoilState {
 pub struct RecoilVector {
     id: String,
     source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
     figure: String,
@@ -89,7 +84,6 @@ impl RecoilVector {
     }
 }
 
-/// Her State with her clip on `playhead`.
 trait WithPlayhead {
     fn with_playhead(self, playhead: Playhead) -> Self;
 }
@@ -150,7 +144,6 @@ struct Reach {
 pub struct ReachVector {
     id: String,
     source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
     figure: String,
@@ -212,7 +205,6 @@ fn elevator_reach_vectors() {
     );
 }
 
-/// A placement as the file names it: a room start, the handoff, or none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum Placement {
     RoomStart,
@@ -220,13 +212,11 @@ enum Placement {
     None,
 }
 
-/// One placement standing her facing left in the intro, as the file's header gives it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PlacementVector {
     id: String,
     source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
     placement: Placement,
@@ -241,8 +231,6 @@ pub struct PlacementVector {
 }
 
 impl PlacementVector {
-    /// The placement the vector gives: none for "None", else its placed figure, her last
-    /// remembered pose and the start slowdown. Room starts and the handoff place alike.
     fn placement(&self) -> Option<StandingPlacement> {
         let placed = self.placed.as_deref();
         match self.placement {
@@ -260,9 +248,6 @@ impl PlacementVector {
         }
     }
 
-    /// Answers the placement from her State with her clip on `before`: her clip on `after`, the
-    /// rest of her State as it was, and the figure she is drawn in the placed one, or hers
-    /// where there is no placement.
     fn run(&self, library: &Library) {
         let placement = self.placement();
         let standing = held_clip(self.hold);
@@ -316,7 +301,6 @@ fn intro_placement_vectors() {
 pub struct DashVector {
     id: String,
     source: String,
-    /// The entries it checks, which `tests/spec.rs` holds to the spec.
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
     dashing_after_moves: bool,

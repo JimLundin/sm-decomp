@@ -1,5 +1,3 @@
-//! Decode encounter state from the original's sprite columns and consumers from their outputs.
-
 use super::{data_failure, word};
 use crate::replay::{compare::Observation, readers::ExpectedCut, result::Outcome};
 use core::num::Wrapping;
@@ -127,8 +125,6 @@ impl Expectations {
         let pending = word(current, SCRIPT) == 0xcb05 && word(current, PICTURE) == 0;
         let observed = decode(current, pending).ok_or_else(bad)?;
         let finished = word(current, 0x05b6) != word(previous, 0x05b6);
-        // A live brain advances its script, picture, hold or elapsed count on each turn.
-        // After it retires, a completed empty frame still reports an encounter turn.
         let acted = !pending
             && if word(previous, SCRIPT) != 0 || word(current, SCRIPT) != 0 {
                 [SCRIPT, PICTURE, HOLD, 0x1b7d]
@@ -497,7 +493,6 @@ pub(super) fn effects(events: Option<Effects>) -> Vec<Observation> {
 
 pub(super) fn palette(row: Option<[u16; 16]>) -> [Observation; 2] {
     let bytes = row.map_or_else(Vec::new, words);
-    // A single write goes into the palette producer's mirror and to CGRAM at the publication.
     [
         field("flashback.palette-mirror", bytes.clone()),
         field("flashback.cgram", bytes),
@@ -505,7 +500,6 @@ pub(super) fn palette(row: Option<[u16; 16]>) -> [Observation; 2] {
 }
 
 pub(super) fn oam(drawn: Option<Vec<u8>>) -> Observation {
-    // An empty encounter list at a completed publication still differs from no publication.
     let bytes = drawn.map_or_else(Vec::new, |pieces| {
         let mut bytes = vec![1];
         bytes.extend(pieces);

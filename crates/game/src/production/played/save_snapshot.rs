@@ -1,12 +1,9 @@
-//! Capture the running Ceres file from its current gameplay owners.
-
 use data::map::MapCells;
 use interface_hud::{Ammo, HudState, SelectableItem, Selection};
 use run_progress::Supply as Stock;
 use types::save_files::{Ammunition, ExploredCells, Gear, RunSnapshot, SelectedWeapon, Supply};
 use types::{Area, Pair, StationId};
 
-/// The selected item, in the save format's type.
 pub(super) const fn selected_weapon(selection: Selection) -> SelectedWeapon {
     match selection.item() {
         None => SelectedWeapon::Nothing,
@@ -18,20 +15,13 @@ pub(super) const fn selected_weapon(selection: Selection) -> SelectedWeapon {
     }
 }
 
-/// The current run and the active map that the staged save receives.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Capture {
-    /// Live save payload before the writer sets its restart route.
     pub run: RunSnapshot,
-    /// Exploration in the active area.
     pub live_map: ExploredCells,
-    /// Area and station reached by gameplay.
     pub location: (Area, StationId),
 }
 
-/// Combine retained file values with the live owners' save fields.
-///
-/// The saved map history and active map stay separate until the cartridge writer captures them.
 #[must_use]
 pub fn capture(
     selected: &RunSnapshot,

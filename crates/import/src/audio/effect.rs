@@ -16,9 +16,6 @@ struct CueSource {
     parts: usize,
 }
 
-// Physical voice allocations come from each cue's definition. The pointer set's
-// extent independently delimits the admitted parts for these contiguous lists.
-// Order defines dense timbre identity after the song's instruments.
 const CUES: [CueSource; 8] = [
     cue(SoundGroup::Contact, 6, CueId::Footstep, 1),
     cue(SoundGroup::Action, 49, CueId::Spin, 1),

@@ -1,5 +1,3 @@
-//! The bounded quiet-world weapons update and its ordered late door contacts.
-
 use super::{ProductionFault, Unsupported};
 use crate::{
     state::video::{NmiBatch, OAM_SPRITES},
@@ -17,82 +15,54 @@ const MAX_SAFE_RADIUS: u8 = 120;
 const SPEED_UNITS_PER_PIXEL: u32 = 256;
 const MAX_SPEED_MAGNITUDE: u32 = 32768;
 
-/// Physical raw actor slot identity, independent of list position or geometry.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ActorSlotIdentity(pub u8);
 
-/// One causal opportunity in the actual actor processing order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DoorOpportunity {
-    /// Occurrence in the supplied processing receipt, including repeated actors.
     pub occurrence: ActorOccurrence,
-    /// Physical identity of the current receiver.
     pub actor: ActorSlotIdentity,
-    /// Current independently admitted actor and interaction permissions.
     pub conditions: enemy_interactions::ContactConditions,
-    /// Current single door figure; no door response is executed by this scope.
     pub door: enemy_interactions::DoorContact,
 }
 
-/// An occurrence is distinct from a reusable actor slot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ActorOccurrence(pub usize);
 
-/// The complete returned consumption receipt for one supplied opportunity.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DoorReceipt {
-    /// The exact opportunity consumed, in supplied order.
     pub opportunity: DoorOpportunity,
-    /// The selected shot, retaining its body after marking consumption.
     pub consumed: Option<beam::ShotSlot>,
 }
 
-/// Complete publications from one weapons/contact advance.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WeaponsOutputs {
-    /// All sound, protection, pending-aim and trail requests, in returned order.
     pub events: Vec<beam::Event>,
-    /// Every supplied actor opportunity, including misses and refused contacts.
     pub contacts: Vec<DoorReceipt>,
 }
 
-/// Actual inputs at one bounded weapon update and contact opportunity.
 #[derive(Clone, Copy)]
 pub struct Opportunity<'a> {
-    /// Current cannon, motion, camera and room inputs.
     pub input: &'a beam::UpdateInput,
-    /// Complete checked terrain.
     pub world: &'a QuietBeamWorld,
-    /// Current contact opportunities in processing order.
     pub contacts: &'a [DoorOpportunity],
 }
 
-/// Inputs at the flying-picture insertion point.
 #[derive(Clone, Copy)]
 pub struct FlyingDraw<'a> {
-    /// Current presentation phase from the drawing caller.
     pub phase: beam::FlickerPhase,
-    /// Current drawing coordinates.
     pub view: &'a beam::DrawView,
-    /// The batch already populated by earlier drawing producers.
     pub batch: &'a NmiBatch,
 }
 
-/// Publications from the selected weapon, contact and drawing owners.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ShotDrawingOutputs {
-    /// All update and contact publications.
     pub weapons: WeaponsOutputs,
-    /// Reached flying intents in production order.
     pub pictures: Vec<beam::PictureIntent>,
-    /// Incoming index of the exact insertion.
     pub first_sprite: u16,
-    /// Batch after exact flight-picture insertion.
     pub batch: NmiBatch,
 }
 
-/// A checked complete immutable rectangle of independently admitted terrain.
-/// Ordinary air and solid callbacks are supported; a reached other kind is refused.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct QuietBeamWorld {
     width: u16,
@@ -101,10 +71,6 @@ pub struct QuietBeamWorld {
 }
 
 impl QuietBeamWorld {
-    /// Admit complete independently imported terrain for the bounded quiet recipe.
-    ///
-    /// # Errors
-    /// Missing geometry and dimensions outside the supported rectangle.
     pub fn new(
         width: u16,
         height: u16,
@@ -126,10 +92,6 @@ impl QuietBeamWorld {
         })
     }
 
-    /// Answer a missile's whole-centre contact within this grid.
-    ///
-    /// # Errors
-    /// The centre lies outside the grid or the cell requires a reaction.
     pub fn missile_point(
         &self,
         centre: beam::Axes<u16>,
@@ -186,7 +148,6 @@ impl QuietBeamWorld {
         speed: beam::Axes<beam::BeamSpeed>,
         rules: beam::Rules,
     ) -> Result<(), ProductionFault> {
-        // With arbitrary cell alignment, half-size <=120 touches at most sixteen cells.
         if radius.x.0 > MAX_SAFE_RADIUS || radius.y.0 > MAX_SAFE_RADIUS {
             return Err(unsupported(Unsupported::BeamSpan));
         }
@@ -194,8 +155,6 @@ impl QuietBeamWorld {
             (centre.x, radius.x, speed.x, self.width),
             (centre.y, radius.y, speed.y, self.height),
         ] {
-            // Signed speed units are 1/256 pixel. The envelope bounds a possible acceleration
-            // and fractional carry, including wrapping acceleration; it never predicts motion.
             let magnitude = u32::from(speed.0.unsigned_abs())
                 .saturating_add(u32::from(rules.acceleration.0.unsigned_abs()));
             let displacement = magnitude
@@ -322,7 +281,6 @@ impl beam::World for CandidateWorld<'_> {
             Ok(response) => response,
             Err(fault) => {
                 self.fault.get_or_insert(fault);
-                // The model finishes only the discarded candidate; no unsupported response escapes.
                 beam::ContactResponse::Passes
             }
         }
@@ -364,7 +322,6 @@ pub(super) fn update(
     if let Some(fault) = candidate_world.fault {
         return Err(fault);
     }
-    // Check every retained body even when a span/room guard suppressed all callbacks.
     content
         .validate_state(state)
         .map_err(ProductionFault::Weapons)?;

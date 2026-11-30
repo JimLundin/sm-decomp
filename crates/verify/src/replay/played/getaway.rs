@@ -1,5 +1,3 @@
-//! Independently recorded movement and appearance during the flyby shove.
-
 use super::{ceres_doors, open_rows, read_lock, samus, word};
 use crate::replay::{
     Sources, appearance,
@@ -38,8 +36,6 @@ fn input(wram: &[u8], content: &movement::Content) -> Result<Opportunity, Outcom
     inputs.held = borrowed.held;
     inputs.pressed = borrowed.pressed;
     inputs.parity = borrowed.parity;
-    // The completed picture cursor is a boss fact. The pass precedes path selection in
-    // the next room turn, so it is independent of Samus's handler and that turn's result.
     let flying = field(wram, "Ridley flyby mode", 0x0fa8)? == 0xaa4f;
     let picture_cursor = field(wram, "Ridley flyby picture cursor", 0x8026)?;
     let slowdown = u8::try_from(field(wram, "Samus horizontal slowdown", 0x0a66)?)

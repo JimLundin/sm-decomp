@@ -1,6 +1,3 @@
-//! Her appearance State saved and restored, the ranges its parts keep, and whole frames whose
-//! sound rules have no hidden guards and ask in the frame's order.
-
 #![cfg(test)]
 
 use enum_map::EnumMap;
@@ -18,7 +15,6 @@ use types::{
     RowColours, Set, Sprite, WholeEnergy, ZERO, set_of,
 };
 
-/// Her figure upright, facing right, unaimed, doing `action`.
 const fn upright(action: Action) -> Figure {
     Figure {
         pose: Pose {
@@ -37,7 +33,6 @@ fn hold(frames: u8) -> Hold {
     Hold::new(frames).expect("expected a hold of 1 to 127 frames")
 }
 
-/// A running clip: step 0, a contact held 3 frames, then back to it.
 fn stride_clip() -> Clip {
     Clip {
         instructions: vec![
@@ -51,7 +46,6 @@ fn stride_clip() -> Clip {
     }
 }
 
-/// One clip for every figure, every pace holding 3 frames a step, and black pulse colours.
 struct OneClip {
     clip: Clip,
     paces: Paces,
@@ -97,13 +91,10 @@ const COLOURS: ColourSequences = ColourSequences {
     charge_glow_position: ChargeGlowPosition::new(2),
 };
 
-/// Her energy in these frames, which her drawing keeps: 99.
 fn energy() -> WholeEnergy {
     WholeEnergy::new(99).expect("expected an energy of 99 in range")
 }
 
-/// Her appearance State with `animation`, a kept spin, her cannon waiting a frame, some
-/// colours and a hurt pulse under way.
 fn appearance(animation: Animation) -> AppearanceState {
     AppearanceState {
         animation,
@@ -116,8 +107,6 @@ fn appearance(animation: Animation) -> AppearanceState {
     }
 }
 
-/// A frame's inputs: she starts in `figure` and ends in `figure_after`, out of a liquid,
-/// with nothing else happening.
 fn inputs(figure: Figure, figure_after: Figure) -> Inputs {
     Inputs {
         figure,
@@ -137,7 +126,6 @@ fn inputs(figure: Figure, figure_after: Figure) -> Inputs {
     }
 }
 
-/// A frame of `inputs` with `parts`, with no item controls and no palette opportunity.
 fn frame<const N: usize>(inputs: Inputs, parts: [FramePart; N]) -> Frame {
     Frame {
         inputs,
@@ -158,13 +146,11 @@ fn on_contact(stage: BoostStage, laps_left: LapsLeft) -> Animation {
     }
 }
 
-/// Plays `frame` from `state` with the stride clip for every figure.
 fn play(state: AppearanceState, frame: &Frame) -> (AppearanceState, FrameOutputs) {
     update(state, frame, &OneClip::of(stride_clip()), &Rules::VANILLA)
         .expect("expected a clip for every figure")
 }
 
-/// The sounds of a frame's requests, in order.
 fn asked(outputs: &FrameOutputs) -> Vec<Sound> {
     outputs.sounds.iter().map(|offer| offer.sound).collect()
 }
@@ -249,8 +235,6 @@ fn restored_laps_cannot_bypass_the_positive_range() {
     );
 }
 
-/// A tuner's frames shown are 1 to 126, built and restored alike, and the vanilla tuning's
-/// are the frames she shows: 15, 7 and 3.
 #[test]
 fn frames_shown_are_checked_and_counted_as_shown() {
     assert_eq!(ShownFrames::new(0), None, "expected 0 frames refused");
@@ -317,7 +301,6 @@ fn contact_suppressor_combinations_keep_graphics() {
 
 #[test]
 fn a_contact_on_a_control_is_none() {
-    // Shape relations are the importer's: the model answers on a mark it can't show.
     let mut clip = stride_clip();
     clip.contacts = std::iter::once(Step::SECOND).collect();
     let animation = Animation {
@@ -385,9 +368,6 @@ fn drawing_and_passage_have_no_hidden_engine_admission_guards() {
     }
 }
 
-/// A frozen frame at a passage's door, with its work unprepared: no animation update, the
-/// door's request and then normal drawing's, from the spin her State kept, the State as it
-/// was.
 #[test]
 fn a_frozen_passage_frame_asks_at_the_door_then_draws() {
     let running = upright(Action::Running);
@@ -405,9 +385,6 @@ fn a_frozen_passage_frame_asks_at_the_door_then_draws() {
     );
 }
 
-/// Her initialization is a part of its own, first in its frame, and the frame plays on from
-/// it: drawing reads the kept action initialization leaves, `Still`, and the frame leaves
-/// her State as at initialization, whatever State it was given.
 #[test]
 fn a_frame_plays_on_from_her_initialization() {
     let falling = upright(Action::Falling);
@@ -429,8 +406,6 @@ fn a_frame_plays_on_from_her_initialization() {
     );
 }
 
-/// Her initialization with her item controls in the same frame: initialization sets the
-/// delay to 2 first, and the controls then bring it down.
 #[test]
 fn item_controls_play_on_from_her_initialization() {
     let standing = upright(Action::Still);
@@ -454,8 +429,6 @@ fn item_controls_play_on_from_her_initialization() {
     );
 }
 
-/// Drawing repeated on frames whose work is not prepared reads the same kept action each
-/// time; a prepared frame keeps her action as it starts, before drawing reads it.
 #[test]
 fn drawing_reads_the_action_her_last_prepared_frame_kept() {
     let (running, falling) = (upright(Action::Running), upright(Action::Falling));
@@ -490,8 +463,6 @@ fn drawing_reads_the_action_her_last_prepared_frame_kept() {
     );
 }
 
-/// One frame whose stride, animation update, spin start and passage entry each ask for a
-/// sound: all four, in the frame's order, with the one animation update's State.
 #[test]
 fn the_frames_sounds_come_in_the_frames_order() {
     let (running, spinning) = (upright(Action::Running), upright(Action::Spinning));
@@ -536,9 +507,6 @@ fn the_frames_sounds_come_in_the_frames_order() {
     assert_eq!(after.colours, COLOURS, "expected her colours unchanged");
 }
 
-/// The push's two poses are ordinary figures whose clips are content: taking `Recoiling` as a
-/// push starts, then `Leaping`, each clip starts at its first step as any pose's does, while
-/// her hurt colours pulse in the same frames, after her movement's sounds.
 #[test]
 fn the_pushs_poses_start_their_clips_as_any_pose_does() {
     let palette = PaletteOpportunity::Observed(PaletteObservations {
@@ -594,8 +562,6 @@ fn the_pushs_poses_start_their_clips_as_any_pose_does() {
     assert_eq!(asked(&outputs), [Sound::Hurt], "expected the hurt sound");
 }
 
-/// Each request the frame reports carries its sound's queue and allowance, as the sound
-/// table gives them.
 #[test]
 fn each_request_carries_its_queue_and_allowance() {
     let rows = [

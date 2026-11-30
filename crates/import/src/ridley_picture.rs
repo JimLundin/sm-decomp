@@ -1,5 +1,3 @@
-//! Import Ceres Ridley's ordinary sprite maps from the player's cartridge.
-
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use data::assets::ridley_picture::{Art, BodyLooks};
@@ -10,10 +8,6 @@ const BANK: u8 = 0xa6;
 const WINGS: u16 = 0xdb02;
 const TIPS: u16 = 0xdcba;
 
-/// Read the ordinary fight's art and validate its maps.
-///
-/// # Errors
-/// Returns the source or shape fault for malformed art.
 pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     let read = Reader::new(rom, "Ceres Ridley art");
     let wings = |side: usize| {

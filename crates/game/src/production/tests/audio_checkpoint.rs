@@ -63,7 +63,6 @@ fn check_rejected_pitch(
     let mut saved = admit(state, content.clone()).save().unwrap();
     let alternate = admit(alternate, content.clone()).save().unwrap();
     assert_eq!(saved.state.len(), alternate.state.len());
-    // Find the field through the encoder so this test does not depend on a hard-coded offset.
     let changes: Vec<_> = saved
         .state
         .iter()

@@ -1,5 +1,3 @@
-//! Admit the interrupted shaft publication and compare its outputs before station dispatch.
-
 use super::{carry, load_content};
 use crate::replay::{blackout, compared, data_failure, explosion, result::Outcome};
 use data::assets::countdown::IndirectHdmaStart;
@@ -68,7 +66,6 @@ pub(super) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content)
     Ok((shaft, assets))
 }
 
-/// Admit the shaft owners already carried by the caller. No record is needed by production.
 pub(super) fn admit_owned(
     shaft: Shaft,
     assets: Content,
@@ -121,7 +118,6 @@ pub(super) fn check(
     current: &FrameRecord,
     cut: u64,
 ) -> Result<(), Outcome> {
-    // The committed save and its following dispatch retain the shaft scroll.
     if explosion::pending(current)? || explosion::pending(previous)? {
         let shaft = production
             .blackout()
@@ -143,7 +139,6 @@ pub(super) fn check(
     if let Some(shaft) = shaft {
         let actual = shaft.video.memory.vram.as_slice();
         let native = current.vram.as_ref();
-        // The standing draw leaves these parts of the ordinary body strips in place.
         let mut words = (0x6060..0x6080).chain(0x60e0..0x6100).chain(0x6140..0x6180);
         if let Some(word) = words.find(|&word| actual.get(word) != native.get(word)) {
             return Err(Outcome::Difference {

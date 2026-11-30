@@ -1,6 +1,3 @@
-//! `[[fade_steps]]` vectors: the steps a door's fade has taken when the shaft's actors run,
-//! from the passage's fade (`FadeStepsTaken`).
-
 use boss_ceres_ridley::FadeSteps;
 use serde::Deserialize;
 use types::passage_fade::PassageFade;
@@ -18,7 +15,6 @@ enum OutsideName {
     None,
 }
 
-/// The passage's fade as the vectors write it: a phase with its `t`, or `"None"`.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum PassageRow {

@@ -1,6 +1,3 @@
-//! Commands for indexed production replay, record caches, and project reports.
-//! Comparison and execution live in `verify::replay`.
-
 mod cache_check;
 mod engine_size;
 mod manifests;
@@ -43,7 +40,6 @@ fn main() -> ExitCode {
             }
         }
         Err(message) => {
-            // Nothing to report the failure to if stderr itself fails.
             let _ = writeln!(std::io::stderr().lock(), "tools: {message}");
             ExitCode::FAILURE
         }

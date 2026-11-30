@@ -1,46 +1,19 @@
-//! The record cache's encoding: each record with its memories kept as the bytes that changed
-//! since the record before.
-//!
-//! From one frame to the next the five memories (WRAM, VRAM, CGRAM, OAM, SRAM) change in a
-//! few hundred bytes, so a row's records form a chain: a record holds its other parts in
-//! [`codec`]'s encoding, then its memories as runs of changed bytes over the record before's.
-//! Every [`KEY_INTERVAL`]th record holds them whole, so a reader can start part way.
-//!
-//! The hits stay out: the cache keeps them in `hits.txt`.
-//!
-//! A record is the magic, the version, a kind byte (0 whole, 1 changes), the length and
-//! bytes of the rest of the record in [`codec`]'s encoding without the hits and
-//! with empty memories, the five memories' lengths in bytes, then either the memories' bytes or
-//! the number of runs and each run's unchanged bytes before it, its length and its bytes.
-//! VRAM and CGRAM are little-endian words, as [`codec`] writes them.
-
 use crate::FrameRecord;
 use crate::codec::{self, CodecError};
 
-/// The first line of a row's index, `lean.txt`: the cache layout's name and version.
 pub const LEAN_HEAD: &str = "# sm-decomp record cache lean 2";
-/// The bytes every lean record starts with.
 pub const MAGIC: [u8; 4] = *b"SMFL";
-/// The encoding's version, after the magic.
 pub const VERSION: u8 = 1;
-/// The chain's record at every multiple of this position holds its memories whole.
 pub const KEY_INTERVAL: usize = 256;
 
-/// Unchanged bytes fewer than a run's header between two changes stay inside one run.
 const RUN_HEADER: usize = 8;
 
-/// The memories of the chain's last record, which the next record's changes apply to.
 #[derive(Clone, Debug, Default)]
 pub struct Memories {
-    /// WRAM, VRAM, CGRAM, OAM and SRAM, one after another.
     image: Vec<u8>,
-    /// Their lengths in bytes; none before a chain's first record or after a failed one.
     lengths: Option<[usize; 5]>,
 }
 
-/// `record` as a lean record appended to `out`: its memories whole when `whole` asks or
-/// they differ in size from `memories`, its changes over `memories` otherwise. `memories`
-/// becomes the record's.
 pub fn encode(record: &FrameRecord, memories: &mut Memories, whole: bool, out: &mut Vec<u8>) {
     let lengths = [
         record.wram.len(),
@@ -92,13 +65,10 @@ pub fn encode(record: &FrameRecord, memories: &mut Memories, whole: bool, out: &
     };
 }
 
-/// A length as a u32; the machine's memories are far below 4 GiB.
 fn push_len(out: &mut Vec<u8>, len: usize) {
     out.extend_from_slice(&u32::try_from(len).unwrap_or(u32::MAX).to_le_bytes());
 }
 
-/// The ranges where `new` differs from `old`, of the same length, with short unchanged gaps
-/// inside them.
 fn runs(old: &[u8], new: &[u8]) -> Vec<core::ops::Range<usize>> {
     let mut runs: Vec<core::ops::Range<usize>> = Vec::new();
     let changed = old
@@ -115,13 +85,6 @@ fn runs(old: &[u8], new: &[u8]) -> Vec<core::ops::Range<usize>> {
     runs
 }
 
-/// The record lean `bytes` encode, its changes applied to `memories`, which becomes the
-/// record's. On an error `memories` is emptied, so the chain must restart at a whole record.
-///
-/// # Errors
-///
-/// A [`CodecError`] when the bytes are not one lean record, or [`CodecError::NoBase`] when
-/// they hold changes and `memories` isn't the previous record's.
 pub fn decode(bytes: &[u8], memories: &mut Memories) -> Result<FrameRecord, CodecError> {
     let decoded = decode_into(bytes, memories);
     if decoded.is_err() {
@@ -195,7 +158,6 @@ fn decode_into(bytes: &[u8], memories: &mut Memories) -> Result<FrameRecord, Cod
     Ok(record)
 }
 
-/// Little-endian `bytes` as words.
 fn words(bytes: &[u8], field: &'static str) -> Result<Box<[u16]>, CodecError> {
     let (pairs, odd) = bytes.as_chunks::<2>();
     if !odd.is_empty() {

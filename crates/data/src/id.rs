@@ -1,43 +1,30 @@
-//! Dense content IDs and the engine-wide quantities the portable records share (D15).
-//!
-//! An ID is a dense index into the loaded content, fast to compare and compact in the State.
-//! It is only meaningful against the content it was made with. Use stable keys for persisted
-//! and exchanged data.
-
 use serde::{Deserialize, Serialize};
 
-/// A room in the loaded content.
 #[derive(
     Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
 )]
 pub struct RoomId(pub u16);
 
-/// A doorway: one side of a door, the place a room is entered by.
 #[derive(
     Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
 )]
 pub struct DoorwayId(pub u16);
 
-/// A tileset: the pictures a room's blocks draw from, and their palettes.
 #[derive(
     Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
 )]
 pub struct TilesetId(pub u16);
 
-/// An enemy species.
 #[derive(
     Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
 )]
 pub struct SpeciesId(pub u16);
 
-/// An instruction list in one family's program table. The family is the label's type
-/// parameter in `game`, so one family's ID can't name another's program.
 #[derive(
     Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
 )]
 pub struct ProgramId(pub u16);
 
-/// A scanline of the picture, 0 at the top.
 #[derive(
     Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
 )]

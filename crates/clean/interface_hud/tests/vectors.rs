@@ -1,16 +1,6 @@
-//! The HUD's vectors (`scenarios/vectors/interface-hud.toml`) run through the model.
-//!
-//! The file is read with `toml` and `serde` into the shape declared once below, every table of
-//! it closed to keys the file's header doesn't define, every name an enum of the names it does,
-//! and every "column,row" key a place on the grid it names; that shape is then turned into the
-//! model's own types. Each vector runs under its rules (the game's, with each value the vector
-//! gives in its place), as the step it names, which refuses an input the header allows only in
-//! another step.
-
 #![cfg(test)]
 
 mod shape {
-    //! The vector file's shape, as its header defines it.
 
     use std::collections::BTreeMap;
 
@@ -19,14 +9,10 @@ mod shape {
     };
     use serde::Deserialize;
 
-    /// The HUD's columns and rows (Notation).
     pub type HudPlaceIn = PlaceIn<32, 3>;
-    /// Her map's columns and rows (Notation).
     pub type MapPlaceIn = PlaceIn<64, 32>;
-    /// The beyond pictures' columns and her map's rows (spec: `LastColumnsShift`).
     pub type BeyondPlaceIn = PlaceIn<2, 32>;
 
-    /// The whole file.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct VectorFile {
@@ -39,20 +25,15 @@ mod shape {
         pub startup: Vec<StartupIn>,
     }
 
-    /// The opening frame's columns and rows: the upper row, then the HUD's three.
     pub type OpeningPlaceIn = PlaceIn<32, 4>;
-    /// The opening map preview's columns and rows, the mini-map's window.
     pub type PreviewPlaceIn = PlaceIn<5, 3>;
 
-    /// One `[[startup]]`: a new file's setup, from its opening art, preview, frame count and
-    /// fresh energy to the HUD it puts up.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct StartupIn {
         pub id: String,
         #[serde(rename = "source")]
         pub _source: Source,
-        /// The entries it checks, which `tests/spec.rs` holds to the spec.
         #[serde(rename = "entries")]
         pub _entries: Vec<String>,
         pub rules: Option<RulesIn>,
@@ -64,8 +45,6 @@ mod shape {
         pub after: StartupAfterIn,
     }
 
-    /// A startup's after: the lower-row cells drawn over the opening art, whether the upper row
-    /// published is the one supplied, and the HUD's State.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct StartupAfterIn {
@@ -79,13 +58,10 @@ mod shape {
         pub replaced: BTreeMap<HudPlaceIn, TileIn>,
     }
 
-    /// One `[[startup_observed]]`: the HUD's State the oracle recorded at a cut of a new file's
-    /// start, and the colour sets of the mini-map's window, the top row first.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct StartupObservedIn {
         pub id: String,
-        /// The recordings whose cuts it names, which the independent replay reads.
         #[serde(rename = "row")]
         pub _row: String,
         pub before: u32,
@@ -100,15 +76,12 @@ mod shape {
         pub preview_colours: [[ColourSet; 5]; 3],
     }
 
-    /// Whether a countdown case runs the model, or checks only the HUD's refusal of what the
-    /// spec leaves out.
     #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
     pub enum CountdownScope {
         Model,
         IntegrationAdmission,
     }
 
-    /// A current countdown: `"Dormant"`, or a begun one's table.
     #[derive(Deserialize)]
     #[serde(untagged)]
     pub enum CurrentCountdownIn {
@@ -116,14 +89,11 @@ mod shape {
         Begun(BegunIn),
     }
 
-    /// `"Dormant"`: no countdown has begun.
     #[derive(Deserialize)]
     pub enum DormantIn {
         Dormant,
     }
 
-    /// A begun countdown: its time left `[minutes, seconds, hundredths]`, its age, and its
-    /// place, each axis `[whole pixels, 1/256ths]`.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct BegunIn {
@@ -132,8 +102,6 @@ mod shape {
         pub place: [[u8; 2]; 2],
     }
 
-    /// A step's countdown picture: `"Absent"`, `"Kept"`, or its place in whole pixels and its
-    /// time.
     #[derive(Deserialize)]
     #[serde(untagged)]
     pub enum CountdownPictureIn {
@@ -141,16 +109,12 @@ mod shape {
         Shown(ShownPictureIn),
     }
 
-    /// A picture with nothing shown: `"Absent"`, no countdown picture; `"Kept"`, nothing drawn
-    /// anew.
     #[derive(Deserialize, Clone, Copy)]
     pub enum UnshownIn {
         Absent,
         Kept,
     }
 
-    /// `[countdown_figures]` and a layout case's `figure_pieces`: how many pieces the word TIME
-    /// has, and each digit 0 to 9.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct FiguresIn {
@@ -158,14 +122,12 @@ mod shape {
         pub digits: [u16; 10],
     }
 
-    /// One `[[countdown_layout]]`: a countdown picture and the figures it is laid out as.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct LayoutIn {
         pub id: String,
         #[serde(rename = "source")]
         pub _source: CountdownSource,
-        /// The entries it checks, which `tests/spec.rs` holds to the spec.
         #[serde(rename = "entries")]
         pub _entries: Vec<String>,
         pub picture: CountdownPictureIn,
@@ -176,7 +138,6 @@ mod shape {
         pub figures: Vec<PlacedFigureIn>,
     }
 
-    /// A layout's draw, for the budget of sprites.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct DrawIn {
@@ -184,13 +145,11 @@ mod shape {
         pub count: u16,
     }
 
-    /// How a draw is placed: the countdown's is capped.
     #[derive(Deserialize, Clone, Copy)]
     pub enum PlacingIn {
         Capped,
     }
 
-    /// A figure at its place in whole screen pixels.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct PlacedFigureIn {
@@ -198,7 +157,6 @@ mod shape {
         pub at: [u16; 2],
     }
 
-    /// A figure's name: the word TIME or a digit.
     #[derive(Deserialize, Clone, Copy)]
     pub enum FigureName {
         Time,
@@ -214,13 +172,11 @@ mod shape {
         Digit9,
     }
 
-    /// The step a countdown case's frame takes: a frame of play unless it says otherwise.
     #[derive(Deserialize, Clone, Copy)]
     pub enum CountdownStepIn {
         OutOfPlay,
     }
 
-    /// Who moves her, as the file names it.
     #[derive(Deserialize, Clone, Copy)]
     pub enum MovedByIn {
         Player,
@@ -229,7 +185,6 @@ mod shape {
         Elevator,
     }
 
-    /// A countdown picture shown: `place = [x, y]`, `time = [minutes, seconds, hundredths]`.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct ShownPictureIn {
@@ -237,7 +192,6 @@ mod shape {
         pub time: [u8; 3],
     }
 
-    /// The scene's choice for the countdown, as the file names it.
     #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
     pub enum SceneIn {
         MaintainCountdown,
@@ -245,14 +199,12 @@ mod shape {
         Unknown,
     }
 
-    /// What a countdown case expects of the frames.
     #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
     pub enum CountdownExpected {
         Pass,
         Unsupported,
     }
 
-    /// Where a countdown case comes from.
     #[derive(Deserialize)]
     pub enum CountdownSource {
         #[serde(rename = "recorded")]
@@ -261,32 +213,25 @@ mod shape {
         Constructed,
     }
 
-    /// One `[[countdown]]`: frames of play, in order, from the current countdown before them
-    /// to the one after them.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct CountdownIn {
         pub id: String,
-        /// Read only to refuse a scope the file doesn't name.
         #[serde(rename = "scope")]
         pub _scope: CountdownScope,
         #[serde(rename = "source")]
         pub _source: CountdownSource,
-        /// The entries it checks, which `tests/spec.rs` holds to the spec.
         #[serde(rename = "entries")]
         pub _entries: Vec<String>,
         pub before: CurrentCountdownIn,
         pub expected: CountdownExpected,
         pub after: CurrentCountdownIn,
         pub energy: Option<u16>,
-        /// Her protection from hits, which no rule of the HUD reads: not an input of the model.
         #[serde(rename = "protection_frames")]
         pub _protection_frames: Option<u16>,
         pub frames: Vec<CountdownFrameIn>,
     }
 
-    /// One `[[countdown.frames]]`: a frame of play's countdown inputs and, unless it is
-    /// refused, its outputs; or a step outside play's, what the doors draw and its picture.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct CountdownFrameIn {
@@ -301,7 +246,6 @@ mod shape {
         pub picture: Option<CountdownPictureIn>,
     }
 
-    /// `[pictures]`: the HUD's pictures by name.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct PicturesIn {
@@ -315,7 +259,6 @@ mod shape {
         pub diagonal: PictureIn,
     }
 
-    /// `[pictures.icons]`: each item's two rows.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields, rename_all = "PascalCase")]
     pub struct IconsIn {
@@ -326,15 +269,12 @@ mod shape {
         pub x_ray_scope: [[PictureIn; 2]; 2],
     }
 
-    /// One `[[vector]]`.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct VectorIn {
         pub id: String,
-        /// Read only to refuse a source the header doesn't name.
         #[serde(rename = "source")]
         pub _source: Source,
-        /// The entries it checks, which `tests/spec.rs` holds to the spec.
         #[serde(rename = "entries")]
         pub _entries: Vec<String>,
         pub rules: Option<RulesIn>,
@@ -348,14 +288,12 @@ mod shape {
         pub after: AfterIn,
     }
 
-    /// Where a vector comes from.
     #[derive(Deserialize)]
     pub enum Source {
         #[serde(rename = "constructed")]
         Constructed,
     }
 
-    /// The step a vector takes.
     #[derive(Deserialize, Default, Clone, Copy)]
     pub enum StepIn {
         #[default]
@@ -364,7 +302,6 @@ mod shape {
         OutOfPlay,
     }
 
-    /// `rules`: the adjustable rules a vector runs under; a key left out is the game's.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct RulesIn {
@@ -373,7 +310,6 @@ mod shape {
         pub boss_screens: Option<BossScreensIn>,
     }
 
-    /// `boss_screens`: the screens each boss named explores, `[across, down]`.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields, rename_all = "PascalCase")]
     pub struct BossScreensIn {
@@ -386,7 +322,6 @@ mod shape {
         pub ridley_in_ceres: Option<Vec<[u16; 2]>>,
     }
 
-    /// A vector's before.
     #[derive(Deserialize, Default)]
     #[serde(deny_unknown_fields)]
     pub struct BeforeIn {
@@ -403,7 +338,6 @@ mod shape {
         pub explored: Vec<[i32; 2]>,
     }
 
-    /// A vector's after: a field left out is as before.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct AfterIn {
@@ -419,7 +353,6 @@ mod shape {
         pub controls: Option<ControlsAfterIn>,
     }
 
-    /// `controls`: the selection after the controls, before any drop (a `Frame` step only).
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct ControlsAfterIn {
@@ -427,7 +360,6 @@ mod shape {
         pub one_shot: bool,
     }
 
-    /// `shown`: each value left out is 0 or none.
     #[derive(Deserialize, Default)]
     #[serde(deny_unknown_fields, default)]
     pub struct ShownIn {
@@ -438,7 +370,6 @@ mod shape {
         pub selection: ItemName,
     }
 
-    /// An after's `shown`: each value left out is as before.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct ShownAfterIn {
@@ -449,7 +380,6 @@ mod shape {
         pub selection: Option<ItemName>,
     }
 
-    /// A vector's inputs; which are allowed depends on the step.
     #[derive(Deserialize, Default)]
     #[serde(deny_unknown_fields)]
     pub struct InputsIn {
@@ -472,8 +402,6 @@ mod shape {
         pub mini_map: Option<MiniMapIn>,
     }
 
-    /// `at_start`: her stock as the frame begins, each `[count, capacity]`; a key left out is
-    /// the same as at the frame's end.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct AtStartIn {
@@ -482,7 +410,6 @@ mod shape {
         pub power_bombs: Option<[u16; 2]>,
     }
 
-    /// `dropped`: what another domain drops, and (a `Frame` step only) when.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct DroppedIn {
@@ -490,28 +417,24 @@ mod shape {
         pub when: Option<DropWhenIn>,
     }
 
-    /// What a drop takes.
     #[derive(Deserialize, Clone, Copy)]
     pub enum DropWhatIn {
         Selection,
         OneShot,
     }
 
-    /// When a drop lands in a frame of play.
     #[derive(Deserialize, Clone, Copy)]
     pub enum DropWhenIn {
         BeforeStatusBar,
         AfterStatusBar,
     }
 
-    /// `new_area`: the explored cells Progress keeps for the area the step leads into.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct NewAreaIn {
         pub explored: Vec<[i32; 2]>,
     }
 
-    /// `mini_map`; which keys are allowed depends on the step.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct MiniMapIn {
@@ -524,7 +447,6 @@ mod shape {
         pub boss: Option<BossName>,
     }
 
-    /// `room`.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct RoomIn {
@@ -532,7 +454,6 @@ mod shape {
         pub blocks: Option<[u16; 2]>,
     }
 
-    /// `map`.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct MapIn {
@@ -546,7 +467,6 @@ mod shape {
         pub beyond: BTreeMap<BeyondPlaceIn, PictureIn>,
     }
 
-    /// An item's name, or `"None"`.
     #[derive(Deserialize, Default, Clone, Copy)]
     pub enum ItemName {
         #[default]
@@ -558,27 +478,23 @@ mod shape {
         XRayScope,
     }
 
-    /// What `equipped` names.
     #[derive(Deserialize, Clone, Copy)]
     pub enum Equipment {
         GrappleBeam,
         XRayScope,
     }
 
-    /// Item select this frame.
     #[derive(Deserialize, Clone, Copy)]
     pub enum SelectIn {
         Pressed,
     }
 
-    /// Item cancel this frame.
     #[derive(Deserialize, Clone, Copy)]
     pub enum CancelIn {
         Pressed,
         Held,
     }
 
-    /// Why a switch makes no click.
     #[derive(Deserialize, Clone, Copy)]
     pub enum MuteIn {
         None,
@@ -588,7 +504,6 @@ mod shape {
         WallJump,
     }
 
-    /// The boss whose room a `BossEvent` enters.
     #[derive(Deserialize, Clone, Copy)]
     pub enum BossName {
         Kraid,
@@ -599,7 +514,6 @@ mod shape {
         RidleyInCeres,
     }
 
-    /// A `"column,row"` key: a place, column first, on a grid `COLUMNS` across by `ROWS` down.
     #[derive(Deserialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
     #[serde(try_from = "String")]
     pub struct PlaceIn<const COLUMNS: i32, const ROWS: i32> {
@@ -608,7 +522,6 @@ mod shape {
     }
 
     impl<const COLUMNS: i32, const ROWS: i32> PlaceIn<COLUMNS, ROWS> {
-        /// The place it names.
         pub const fn place(self) -> Place {
             Pair {
                 x: self.column,
@@ -631,7 +544,6 @@ mod shape {
         }
     }
 
-    /// A picture, `PPP` then `h` and `v` for its flips.
     #[derive(Deserialize, Clone, Copy)]
     #[serde(try_from = "String")]
     pub struct PictureIn(pub Look);
@@ -647,7 +559,6 @@ mod shape {
         }
     }
 
-    /// A HUD cell, `PPP:c` then `h` and `v` for its flips.
     #[derive(Deserialize, Clone, Copy)]
     #[serde(try_from = "String")]
     pub struct TileIn(pub Tile);
@@ -668,7 +579,6 @@ mod shape {
         }
     }
 
-    /// A picture's three hex digits and its flip letters.
     fn look(number: &str, flips: &str) -> Result<Look, String> {
         let picture = u16::from_str_radix(number, 16)
             .ok()
@@ -680,7 +590,6 @@ mod shape {
         })
     }
 
-    /// A HUD row: its 32 cells, left to right, separated by spaces.
     #[derive(Deserialize, Clone, Copy)]
     #[serde(try_from = "String")]
     pub struct HudRowIn(pub [Tile; 32]);
@@ -700,7 +609,6 @@ mod shape {
         }
     }
 
-    /// An event, `Switched:<item>` or `Click`.
     #[derive(Deserialize, Clone, Copy)]
     #[serde(try_from = "String")]
     pub struct EventIn(pub HudEvent);
@@ -722,7 +630,6 @@ mod shape {
     }
 
     impl ItemName {
-        /// The item it names, or none.
         pub const fn item(self) -> Option<SelectableItem> {
             use interface_hud::Ammo;
             match self {
@@ -736,7 +643,6 @@ mod shape {
         }
     }
 
-    /// The flip letters.
     fn flip(letters: &str) -> Result<Flip, String> {
         match letters {
             "" => Ok(Flip::None),
@@ -749,7 +655,6 @@ mod shape {
 }
 
 mod convert {
-    //! The vector file's shape turned into the model's types, and a vector run.
 
     use std::collections::BTreeMap;
 
@@ -777,29 +682,18 @@ mod convert {
         VectorFile, VectorIn,
     };
 
-    /// The HUD's rows (Notation).
     const HUD_ROWS: i32 = 3;
-    /// The HUD's columns.
     const HUD_COLUMNS: i32 = 32;
-    /// Her map's columns: a beyond picture's column counts on from the last (Notation).
     const MAP_COLUMNS: i32 = 64;
-    /// Her map's rows.
     const MAP_ROWS: i32 = 32;
 
-    /// The step a vector takes, with its inputs: the one entry point the vectors run through,
-    /// built here as the main loop would choose among the model's three.
     enum Step<'a> {
-        /// A frame of play.
         FrameOfPlay(FrameInputs<'a>),
-        /// A step outside play.
         OutOfPlay(OutOfPlayInputs<'a>),
-        /// A boss met on entering its room, from her room's top-left cell.
         BossEncountered(Boss, Place),
     }
 
     impl Step<'_> {
-        /// Takes the step on `state`, returning its events and, for a frame of play, the
-        /// selection after the controls.
         fn take(
             &self,
             state: &mut HudState,
@@ -829,25 +723,20 @@ mod convert {
         }
     }
 
-    /// The file, read.
     pub fn load() -> Result<VectorFile, String> {
         load_text(&vector_file::read("interface-hud")?)
     }
 
-    /// The file's text with its first `from` replaced by `to`, read.
     pub fn load_changed(from: &str, to: &str) -> Result<VectorFile, String> {
         let text = vector_file::read("interface-hud")?;
         assert!(text.contains(from), "the file holds no {from}");
         load_text(&text.replacen(from, to, 1))
     }
 
-    /// A vector file's text, read.
     fn load_text(text: &str) -> Result<VectorFile, String> {
         toml::from_str(text).map_err(|error| error.to_string())
     }
 
-    /// The HUD's pictures. The blank's flips and the diagonal's are read by no rule (§1.4), so
-    /// each is held as its picture alone.
     pub fn pictures(pictures: &PicturesIn) -> HudPictures {
         let IconsIn {
             missiles,
@@ -874,7 +763,6 @@ mod convert {
         }
     }
 
-    /// Rows of pictures, as the model holds them.
     fn rows<const ACROSS: usize, const DOWN: usize>(
         rows: &[[PictureIn; ACROSS]; DOWN],
     ) -> [[Look; ACROSS]; DOWN] {
@@ -882,10 +770,6 @@ mod convert {
     }
 
     impl VectorIn {
-        /// Runs the vector: `Ok` with each way the model's after differs from the vector's, or
-        /// `Err` when the vector breaks the file's format.
-        ///
-        /// A `Frame` step that gives no frame count must hold at every one, so it runs at each.
         pub fn run(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
             match (self.step, self.frame) {
                 (StepIn::Frame, None) => self.run_at_every_frame(pictures),
@@ -893,8 +777,6 @@ mod convert {
             }
         }
 
-        /// Runs a `Frame` step that gives no frame count at each count, reporting the first at
-        /// which it fails.
         fn run_at_every_frame(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
             for frame in 0..=u8::MAX {
                 let problems = self.run_at(Some(FrameCount(frame)), pictures)?;
@@ -908,7 +790,6 @@ mod convert {
             Ok(Vec::new())
         }
 
-        /// Runs the vector's step at the frame count `frame`, none outside a frame of play.
         fn run_at(
             &self,
             frame: Option<FrameCount>,
@@ -944,7 +825,6 @@ mod convert {
             Ok(problems)
         }
 
-        /// The step the vector takes, with its inputs; only a `Frame` step has a frame count.
         fn step<'a>(
             &self,
             frame: Option<FrameCount>,
@@ -968,14 +848,6 @@ mod convert {
     }
 
     impl CountdownIn {
-        /// Runs the case's frames of play, in order, through the model: `Ok` with each way the
-        /// model differs from the case, or `Err` when the case breaks the file's format.
-        ///
-        /// Each frame's scene is read into the frame's input through the model's own serde: a
-        /// scene the spec leaves out has no value there, and the frame is refused before any
-        /// effect, as is a frame the model refuses. A refused frame must leave the State as it
-        /// was, give no outputs, and be the case's last. A step outside play must leave the
-        /// whole State as it was.
         pub fn run(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
             let map = HerMap {
                 pictures: MapPictures::filled(pictures.map_blank),
@@ -1022,8 +894,6 @@ mod convert {
     }
 
     impl StartupIn {
-        /// Runs the new file's setup through the model: `Ok` with each way the model's HUD
-        /// differs from the case's, or `Err` when the case breaks the file's format.
         pub fn run(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
             let rules = self.rules.as_ref().map_or_else(Rules::reference, rules);
             let opening = opening_frame(self.opening_fill.0, &self.opening)?;
@@ -1061,9 +931,6 @@ mod convert {
         }
     }
 
-    /// A new file's setup, then its first frame of play with her energy as setup drew it and
-    /// nothing else to do (no buttons, the mini-map not running): the State setup hands on, and
-    /// the State that frame leaves.
     pub fn setup_then_quiet_frame(
         case: &StartupIn,
         pictures: &HudPictures,
@@ -1100,8 +967,6 @@ mod convert {
         Ok((setup, played))
     }
 
-    /// The opening frame: every cell of its four rows the fill, but those the case gives; row 0
-    /// is the upper row, rows 1 to 3 the HUD's.
     fn opening_frame(
         fill: Tile,
         cells: &BTreeMap<OpeningPlaceIn, TileIn>,
@@ -1126,8 +991,6 @@ mod convert {
         Ok(opening)
     }
 
-    /// The opening map preview: each cell the case gives shows its picture, every other is
-    /// empty.
     fn opening_preview(
         cells: &BTreeMap<PreviewPlaceIn, PictureIn>,
     ) -> Result<OpeningPreview, String> {
@@ -1141,8 +1004,6 @@ mod convert {
     }
 
     impl StartupObservedIn {
-        /// The HUD's State it records, all but the grid, which the record gives only as the
-        /// window's colour sets.
         fn recorded(&self, grid: &HudGrid) -> Result<HudState, String> {
             Ok(HudState {
                 grid: *grid,
@@ -1154,7 +1015,6 @@ mod convert {
             })
         }
 
-        /// The window's colour sets on `grid`, the top row first.
         fn window_colours(grid: &HudGrid) -> [[Option<ColourSet>; 5]; 3] {
             std::array::from_fn(|row| {
                 std::array::from_fn(|column| {
@@ -1170,23 +1030,11 @@ mod convert {
         }
     }
 
-    /// The window's first column on the HUD (§1.2).
     const WINDOW_LEFT: i32 = 26;
-    /// The colour sets the mini-map draws in (§1.4): explored, charted, her blink.
     const EXPLORED_COLOURS: u8 = 2;
     const CHARTED_COLOURS: u8 = 3;
     const BLINK_COLOURS: u8 = 7;
 
-    /// Checks the oracle's records of a new file's start, which the independent replay compares
-    /// with the original content: here, without that content, each record is read in the
-    /// file's format, and what the model says without it is checked.
-    ///
-    /// - The setup's record (the one held through to the first frame of play): the model's new
-    ///   file, with her fresh energy the one recorded, leaves the State recorded; and a preview
-    ///   whose pictures stand where the record shows the explored colours, at a frame count in
-    ///   the blink's lit or unlit half as her cell shows, draws the window's colours recorded.
-    /// - The first frame of play's record, which begins where the setup's is held to: the setup's
-    ///   values carry into play unchanged but for the cells she explores.
     pub fn check_startup_observed(
         observed: &[StartupObservedIn],
         pictures: &HudPictures,
@@ -1242,10 +1090,6 @@ mod convert {
         Ok(problems)
     }
 
-    /// The model's new file for the setup's record: invented opening art (every cell the blank
-    /// cell), a preview picture wherever the record shows the explored colours, and a frame
-    /// count in the blink's lit half where her cell shows the blink colours, its unlit half
-    /// where it doesn't.
     fn setup_from_record(
         setup: &StartupObservedIn,
         pictures: &HudPictures,
@@ -1288,11 +1132,8 @@ mod convert {
         Ok(hud.state)
     }
 
-    /// A step's countdown outputs: its expiry answer (none outside play) and its picture.
     type StepOutputs = (Option<CountdownExpiry>, CountdownPicture);
 
-    /// Plays one frame of play of a countdown case on `hud`: its countdown's answer, or `None`
-    /// when the frame is refused, which must leave the State as it was.
     fn play_frame(
         hud: &mut HudState,
         frame: &CountdownFrameIn,
@@ -1329,8 +1170,6 @@ mod convert {
             .map(|outputs| (Some(outputs.countdown.expiry), outputs.countdown.picture)))
     }
 
-    /// Takes one step outside play of a countdown case on `hud`, with nothing but what the
-    /// doors draw: its picture, the State left as it was.
     fn passage_step(hud: &mut HudState, frame: &CountdownFrameIn) -> Result<StepOutputs, String> {
         let CountdownFrameIn {
             step: Some(CountdownStepIn::OutOfPlay),
@@ -1361,8 +1200,6 @@ mod convert {
         Ok((None, picture))
     }
 
-    /// What the doors draw: the passage's sprites unless the step says not, the countdown only
-    /// where it says so.
     fn doors_draw(sprites: Option<bool>, drawn: Option<bool>) -> PassageDraws {
         PassageDraws {
             sprites: sprites.unwrap_or(true),
@@ -1370,7 +1207,6 @@ mod convert {
         }
     }
 
-    /// Who moves her; left out, the player.
     const fn moved_by(given: Option<MovedByIn>) -> MovedBy {
         match given {
             None | Some(MovedByIn::Player) => MovedBy::Player,
@@ -1380,8 +1216,6 @@ mod convert {
         }
     }
 
-    /// The outputs a countdown case's step expects: a frame of play's both, or neither on a
-    /// refused frame; a step outside play's picture alone.
     fn frame_outputs(frame: &CountdownFrameIn) -> Result<Option<StepOutputs>, String> {
         match (frame.step, frame.answer, frame.picture.as_ref()) {
             (None, None, None) => Ok(None),
@@ -1400,12 +1234,10 @@ mod convert {
         }
     }
 
-    /// A countdown picture, its place one a countdown can be shown at.
     fn countdown_picture(given: &CountdownPictureIn) -> Result<CountdownPicture, String> {
         picture_if_placed(given)?.ok_or_else(|| "a picture outside the countdown's places".into())
     }
 
-    /// A countdown picture, or `None` when it is shown at a place no countdown takes.
     fn picture_if_placed(given: &CountdownPictureIn) -> Result<Option<CountdownPicture>, String> {
         match given {
             CountdownPictureIn::Unshown(UnshownIn::Absent) => Ok(Some(CountdownPicture::Absent)),
@@ -1421,7 +1253,6 @@ mod convert {
         }
     }
 
-    /// How many pieces each figure has.
     pub fn figure_pieces(given: &FiguresIn) -> FigurePieces {
         FigurePieces {
             time: Pieces(given.time),
@@ -1429,7 +1260,6 @@ mod convert {
         }
     }
 
-    /// The figure a name names.
     fn figure(name: FigureName) -> Result<Figure, String> {
         let digit = match name {
             FigureName::Time => return Ok(Figure::Time),
@@ -1449,15 +1279,9 @@ mod convert {
             .ok_or_else(|| format!("no digit {digit}"))
     }
 
-    /// A laid-out countdown as the comparison reads it: its figures, its colour set's number
-    /// and its draw; or none.
     type Laid = Option<(Vec<PlacedFigure>, u8, Draw)>;
 
     impl LayoutIn {
-        /// Lays the case's picture out through the model, with the file's piece counts unless
-        /// the case gives its own: `Ok` with each way the model differs from the case, or `Err`
-        /// when the case breaks the file's format. A picture shown outside the countdown's
-        /// places is refused, with no figures.
         pub fn run(&self, file_pieces: &FigurePieces) -> Result<Vec<String>, String> {
             let pieces = self
                 .figure_pieces
@@ -1486,7 +1310,6 @@ mod convert {
             Ok(problems)
         }
 
-        /// The layout the case expects: its figures, colours and draw, all or none.
         fn expected_layout(&self) -> Result<Laid, String> {
             match (self.figures.as_slice(), self.colours, self.draw.as_ref()) {
                 ([], None, None) => Ok(None),
@@ -1520,7 +1343,6 @@ mod convert {
         }
     }
 
-    /// A current countdown, each part within the range the spec gives it.
     fn current_countdown(given: &CurrentCountdownIn) -> Result<Countdown, String> {
         let BegunIn { time, age, place } = match given {
             CurrentCountdownIn::Dormant(DormantIn::Dormant) => return Ok(Countdown::Dormant),
@@ -1535,22 +1357,17 @@ mod convert {
         }))
     }
 
-    /// A time left, `[minutes, seconds, hundredths]`.
     fn time_left([minutes, seconds, hundredths]: [u8; 3]) -> Result<TimeLeft, String> {
         TimeLeft::new(minutes, seconds, hundredths)
             .ok_or_else(|| format!("no time left {minutes}'{seconds}\"{hundredths}"))
     }
 
-    /// The energy capacity of the countdown cases' frames, which no countdown rule reads.
     const COUNTDOWN_CAPACITY: u16 = 1499;
 
-    /// A value of the model's, read by its serde from `value`, or `None` if it has no such value.
     fn model_value<T: DeserializeOwned>(value: toml::Value) -> Option<T> {
         value.try_into().ok()
     }
 
-    /// A State with every part set apart from the defaults: varied cells, values last shown,
-    /// a one-shot selection, explored cells and the mini-map off.
     #[expect(
         clippy::arithmetic_side_effects,
         reason = "invented grid numbers and palettes have known bounded ranges"
@@ -1585,7 +1402,6 @@ mod convert {
         Ok(hud)
     }
 
-    /// The rules a vector runs under: the game's, with each value the vector gives in its place.
     fn rules(given: &RulesIn) -> Rules {
         let mut rules = Rules::reference();
         if let Some(frames_each_way) = given.one_shot_flash {
@@ -1600,7 +1416,6 @@ mod convert {
         rules
     }
 
-    /// Each boss `boss_screens` names, with its screens.
     fn boss_screens(given: &BossScreensIn) -> impl Iterator<Item = (Boss, Vec<Screen>)> + '_ {
         let BossScreensIn {
             kraid,
@@ -1627,7 +1442,6 @@ mod convert {
         })
     }
 
-    /// A `BossEvent`'s inputs: her room's cell and the boss, and nothing else.
     fn boss_event(inputs: &InputsIn) -> Result<Step<'static>, String> {
         let InputsIn {
             energy: None,
@@ -1671,8 +1485,6 @@ mod convert {
         Ok(Step::BossEncountered(boss, point(*cell)))
     }
 
-    /// An `OutOfPlay` step's inputs: `mini_map`'s `turned_on`, `new_area` and `dropped`
-    /// without its `when`, and nothing else.
     fn out_of_play<'a>(
         inputs: &InputsIn,
         new_area: Option<&'a MapCellSet>,
@@ -1730,7 +1542,6 @@ mod convert {
         })
     }
 
-    /// The drop of what a `dropped` takes.
     const fn drop_of(what: DropWhatIn) -> Dropped {
         match what {
             DropWhatIn::Selection => Dropped::Selection,
@@ -1738,8 +1549,6 @@ mod convert {
         }
     }
 
-    /// A `Frame` step's two drops, before the status bar and after it: its `dropped` lands at
-    /// its `when`, before the status bar if the vector doesn't say, and nothing at the other.
     fn frame_drops(dropped: Option<&DroppedIn>) -> (Dropped, Dropped) {
         match dropped {
             None => (Dropped::Nothing, Dropped::Nothing),
@@ -1754,7 +1563,6 @@ mod convert {
         }
     }
 
-    /// A `Frame` step's inputs.
     fn frame_inputs<'map>(
         frame: FrameCount,
         inputs: &InputsIn,
@@ -1815,8 +1623,6 @@ mod convert {
         })
     }
 
-    /// Her stock as the frame begins: `at_start`'s counts, each left out the same as at the
-    /// frame's end, and the items she has on.
     fn stock_at_start(inputs: &InputsIn, at_end: &Ammunition) -> StockAtStart {
         let given = inputs.at_start.as_ref();
         let count = |ammo: Ammo, at_start: Option<[u16; 2]>| {
@@ -1841,7 +1647,6 @@ mod convert {
         }
     }
 
-    /// The buttons.
     fn controls(inputs: &InputsIn) -> Controls {
         Controls {
             select: match inputs.select {
@@ -1861,13 +1666,6 @@ mod convert {
         }
     }
 
-    /// The mini-map's inputs and whether Mother Brain falls; with no `mini_map`, it has nothing
-    /// to do: it doesn't run.
-    ///
-    /// A mini-map that runs reads where she is and her room's cell and blocks; her map left out
-    /// is one whose every cell shows the map's blank, charted by none and not collected. Her
-    /// fall reads her room's cell. An input no rule reads this step may be left out, and stands
-    /// at 0.
     fn mini_map_inputs<'map>(
         mini_map: Option<&MiniMapIn>,
         map: &'map HerMap,
@@ -1911,8 +1709,6 @@ mod convert {
         Ok((inputs, falls))
     }
 
-    /// Her map: a cell not listed shows the map's blank, as does a beyond picture not listed;
-    /// with no map given, every cell does.
     fn her_map(mini_map: Option<&MiniMapIn>, pictures: &HudPictures) -> Result<HerMap, String> {
         let mut map = HerMap {
             pictures: MapPictures::filled(pictures.map_blank),
@@ -1933,8 +1729,6 @@ mod convert {
         Ok(map)
     }
 
-    /// Lays `"column,row" = picture` pictures into her map's pictures `shift` columns along: the
-    /// beyond pictures' columns 0 and 1 are its columns 64 and 65.
     fn lay_pictures<const COLUMNS: i32, const ROWS: i32>(
         grid: &mut MapPictures,
         pictures: &BTreeMap<PlaceIn<COLUMNS, ROWS>, PictureIn>,
@@ -1952,7 +1746,6 @@ mod convert {
         }
     }
 
-    /// The state from a before; its HUD left out, every cell is the blank in its colours.
     fn state(before: &BeforeIn, pictures: &HudPictures) -> Result<HudState, String> {
         let mut grid = HudGrid::filled(pictures.blank_cell());
         for (y, row) in (0..).zip(before.hud.iter().flatten()) {
@@ -1970,7 +1763,6 @@ mod convert {
         })
     }
 
-    /// The state an after expects: the before's, with the after's changes.
     fn expected_state(after: &AfterIn, before: &HudState) -> Result<HudState, String> {
         let mut grid = before.grid;
         for (place, tile) in &after.changed {
@@ -1998,7 +1790,6 @@ mod convert {
         })
     }
 
-    /// The selection from the selected item and whether it is the one-shot item.
     fn selection(item: Option<SelectableItem>, one_shot: bool) -> Result<Selection, String> {
         match (item, one_shot) {
             (None, false) => Ok(Selection::None),
@@ -2008,7 +1799,6 @@ mod convert {
         }
     }
 
-    /// Whether the mini-map is off.
     const fn power(off: bool) -> MiniMapPower {
         if off {
             MiniMapPower::Off
@@ -2017,7 +1807,6 @@ mod convert {
         }
     }
 
-    /// The values last shown.
     fn shown(shown: &ShownIn) -> Shown {
         Shown {
             energy: shown.energy,
@@ -2030,7 +1819,6 @@ mod convert {
         }
     }
 
-    /// The values last shown an after expects: each it gives, and every other as before.
     fn shown_after(given: &super::shape::ShownAfterIn, before: Shown) -> Shown {
         Shown {
             energy: given.energy.unwrap_or(before.energy),
@@ -2044,7 +1832,6 @@ mod convert {
         }
     }
 
-    /// A set of `[column, row]` cells, each on her map.
     fn cell_set(cells: &[[i32; 2]]) -> Result<MapCellSet, String> {
         let mut set = MapCellSet::default();
         for &cell in cells {
@@ -2057,12 +1844,10 @@ mod convert {
         Ok(set)
     }
 
-    /// A `[column, row]` pair as a place.
     const fn point([x, y]: [i32; 2]) -> Place {
         Pair { x, y }
     }
 
-    /// Every way the model's after differs from the vector's.
     fn differences(
         expected: &HudState,
         actual: &HudState,
@@ -2109,7 +1894,6 @@ mod convert {
         problems
     }
 
-    /// The cells that differ, each named "column,row" as the vector file names them.
     fn grid_differences(expected: &HudGrid, actual: &HudGrid) -> Vec<String> {
         let mut problems = Vec::new();
         for y in 0..HUD_ROWS {
@@ -2127,7 +1911,6 @@ mod convert {
         problems
     }
 
-    /// A set's cells as `[column, row]` pairs.
     fn cell_list(cells: &MapCellSet) -> Vec<[i32; 2]> {
         (0..MAP_ROWS)
             .flat_map(|y| (0..MAP_COLUMNS).map(move |x| [x, y]))
@@ -2171,9 +1954,6 @@ fn the_recorded_startup_agrees_with_the_model() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// Spec: `NewFileStatusBar`, `NewFileMiniMap`. The State setup hands on is the one ordinary
-/// play reads: a first frame with her energy as setup drew it and nothing else to do
-/// redraws nothing.
 #[test]
 fn the_setup_state_carries_into_play() {
     let file = load().unwrap();
@@ -2184,12 +1964,7 @@ fn the_setup_state_carries_into_play() {
     }
 }
 
-/// Changes to the file that each add a key or a name its header doesn't define: a key in
-/// each table, a place off its grid or not written "column,row" in each table keyed by
-/// places, and each kind of name.
 const UNKNOWN: [(&str, &str); 50] = [
-    // The new file's tables: a key in each, a place off its grid in each keyed by places,
-    // and a colour set the format lacks.
     (
         "id = \"C-new-file-energy\"",
         "id = \"C-new-file-energy\"\nspeed = 1",
@@ -2210,7 +1985,6 @@ const UNKNOWN: [(&str, &str); 50] = [
         "preview_colours = [[2, 3, 3, 3, 8]",
     ),
     ("opening_fill = \"300:6v\"", "opening_fill = \"300:6x\""),
-    // A key in each table.
     ("[pictures]", "speed = 1\n[pictures]"),
     (
         "[vector.inputs.at_start]\nmissiles = [2, 10]",
@@ -2249,12 +2023,10 @@ const UNKNOWN: [(&str, &str); 50] = [
         "shown = { speed = 1, energy = 333,",
     ),
     ("faces_screen = true", "faces_screen = true\nspeed = 1"),
-    // The shot's cancel is no input of its own: it is the drop before the status bar.
     (
         "faces_screen = true",
         "faces_screen = true\nshot_cancels = true",
     ),
-    // Whether she can switch is no input of its own: who moves her and her pose decide it.
     ("faces_screen = true", "can_switch = true"),
     ("runs = true", "runs = true\nspeed = 1"),
     ("blocks = [128, 32] }", "blocks = [128, 32], speed = 1 }"),
@@ -2267,14 +2039,11 @@ const UNKNOWN: [(&str, &str); 50] = [
         "shown = { energy = 338,",
         "shown = { speed = 1, energy = 338,",
     ),
-    // A place off its grid, or not a place, in each table keyed by places. Column 7, row 2
-    // written row first is row 7, which the HUD lacks.
     ("\"7,2\" = \"055:3\"", "\"2,7\" = \"055:3\""),
     ("\"7,2\" = \"055:3\"", "\"speed\" = \"055:3\""),
     ("\"30,20\" = \"06Av\"", "\"64,20\" = \"06Av\""),
     ("\"30,20\" = \"06Av\"", "\"30\" = \"06Av\""),
     ("beyond = { \"0,9\"", "beyond = { \"2,9\""),
-    // Each kind of name.
     ("boss = \"Kraid\"", "boss = \"Mario\""),
     ("muted_by = \"SpinJump\"", "muted_by = \"Somersault\""),
     ("source = \"constructed\"", "source = \"recorded\""),
@@ -2294,7 +2063,6 @@ const UNKNOWN: [(&str, &str); 50] = [
     ("collected = \"Missiles\"", "collected = \"Bombs\""),
     ("what = \"OneShot\"", "what = \"Everything\""),
     ("when = \"AfterStatusBar\"", "when = \"Later\""),
-    // A picture, a flip or a colour set the format lacks.
     ("full_tank = \"0A1\"", "full_tank = \"4A1\""),
     ("full_tank = \"0A1\"", "full_tank = \"0A1x\""),
     ("\"7,2\" = \"055:3\"", "\"7,2\" = \"055:8\""),
@@ -2307,9 +2075,6 @@ fn an_unknown_key_or_name_fails_the_file() {
     }
 }
 
-/// Changes to the file that each give a step an input its header allows only in another
-/// step: a drop's when outside play, an input of a frame outside play, a mini-map that runs
-/// outside play, and a new area in a frame.
 const MISPLACED: [(&str, &str); 6] = [
     (
         "[vector.inputs]\ndropped = { what = \"Selection\" }",
@@ -2434,7 +2199,6 @@ fn countdown_unknown_fields_and_names_are_rejected() {
         ("step = \"OutOfPlay\"", "step = \"Pause\""),
         ("picture = \"Kept\"", "picture = \"Held\""),
         ("sprites = false", "sprites = \"no\""),
-        // The layout's tables: a key in each, and each kind of name.
         ("[countdown_figures]", "[countdown_figures]\nspeed = 1"),
         (
             "id = \"R-layout-start\"",
@@ -2473,10 +2237,6 @@ fn countdown_unknown_fields_and_names_are_rejected() {
     }
 }
 
-/// Changes that each give a countdown case a value outside the range the spec gives it: an
-/// age past 96, seconds past 59, a place past the corner, a start past 59 seconds; a
-/// refused frame that gives outputs; and a step outside play with a scene, an answer or who
-/// moves her, or a frame of play with what the doors draw.
 const OUT_OF_RANGE: [(&str, &str); 9] = [
     ("age = 4,", "age = 97,"),
     ("time = [1, 0, 0], age = 4", "time = [1, 60, 0], age = 4"),
@@ -2544,8 +2304,6 @@ fn every_countdown_layout_case_passes() {
     );
 }
 
-/// Changes that each make a layout case wrong: a figure at another place, a refused
-/// picture expected to pass, a draw count off by one, and the sprites' other colours.
 const WRONG_LAYOUT: [(&str, &str); 4] = [
     (
         "{ figure = \"Digit1\", at = [108, 128] }",

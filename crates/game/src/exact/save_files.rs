@@ -1,5 +1,3 @@
-//! The cartridge's image layout and the ROM-supplied save format.
-
 mod run;
 
 use data::save_files::Layout;
@@ -13,7 +11,6 @@ use types::save_files::{
 
 use crate::state::sram::{Check, Checks, SaveFile, SaveRam, Unused};
 
-/// The original cartridge format, including map projection order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Format(pub Layout);
 
@@ -154,21 +151,15 @@ pub use run::{
     writable,
 };
 
-/// The platform's progress through the SRAM diagnostic before startup finishes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BootProgress {
-    /// The descending clear sweep has reached this word.
     Clearing(u16),
-    /// The descending mirror test has reached this word.
     Testing(u16),
-    /// The descending backup restore has reached this word.
     Restoring(u16),
-    /// Startup has cleared this many payload words in the consecutive invalid slots.
     ClearingFiles(u16),
 }
 
 impl BootProgress {
-    /// Project the physical battery during the platform's in-progress operations.
     #[must_use]
     pub fn image(self, mut initial: BatteryImage) -> BatteryImage {
         let words = initial.as_mut_slice().as_chunks_mut::<2>().0;

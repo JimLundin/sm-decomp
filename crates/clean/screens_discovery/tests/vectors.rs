@@ -1,10 +1,3 @@
-//! Every vector of the discovery's vector file, run through the model.
-//!
-//! A constructed vector restores its `before`, applies its inputs and compares the `after` fields
-//! it supplies. A recorded vector is an observation of the shipped scene at the end of a cut, with
-//! no `before`, no inputs and none of the shipped content; it is restored as a snapshot, read back
-//! and carried through the saved form, so each of its fields must be one the model holds.
-
 #![cfg(test)]
 
 use core::num;
@@ -21,11 +14,8 @@ use types::discovery::{
 };
 use types::{Pair, QueueAllowance};
 
-/// 65,536ths of a pixel in an eighth, the vectors' unit of position.
 const EIGHTH: i32 = 8_192;
-/// Samus's whole-pixel centre where a vector names none.
 const DEFAULT_CENTRE: [i32; 2] = [180, 147];
-/// The sample's sound offers wait behind at most six sounds.
 const SAMPLE_ALLOWANCE: u16 = 6;
 
 #[derive(Deserialize)]
@@ -116,7 +106,6 @@ struct Inputs {
     centre: Option<[i32; 2]>,
 }
 
-/// The sample's names for pictures and sounds, numbered as the scene refers to them.
 #[derive(Default)]
 struct Names {
     sprites: Vec<String>,
@@ -336,7 +325,6 @@ const fn baby_phase(baby: Option<&Hatchling>) -> &'static str {
     }
 }
 
-/// The baby's speeds as the vectors read them: zero on an axis it isn't moving along.
 const fn speeds(motion: BabyMotion) -> (i8, i8) {
     match motion {
         BabyMotion::Inside | BabyMotion::Hovering { .. } => (0, 0),
@@ -418,7 +406,6 @@ fn observe(state: &DiscoveryState, report: &Report, drawings: &[Drawing], names:
     }
 }
 
-/// The supplied fields of `expected` that `observed` doesn't match.
 fn mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
     let mut found = Vec::new();
     macro_rules! compare {
@@ -470,7 +457,6 @@ fn quiet() -> Report {
     }
 }
 
-/// A constructed vector: restore `before`, apply the inputs, compare the supplied `after`.
 fn run_constructed(vector: &Vector, encounter: &Encounter, names: &Names) -> Vec<String> {
     let mut state = restore(&vector.before, encounter.scene.home);
     let mut found = Vec::new();
@@ -489,8 +475,6 @@ fn run_constructed(vector: &Vector, encounter: &Encounter, names: &Names) -> Vec
     found
 }
 
-/// A recorded vector: its observation restored as a snapshot, carried through the saved form and
-/// read back. Its sound offers and cue are events of the recorded cut, not snapshot fields.
 fn run_recorded(vector: &Vector, encounter: &Encounter, names: &Names) -> Vec<String> {
     assert!(
         vector.row.is_some() && vector.cut.is_some(),
@@ -526,10 +510,6 @@ fn run_recorded(vector: &Vector, encounter: &Encounter, names: &Names) -> Vec<St
     found
 }
 
-/// The baby's phase a recorded observation implies without naming it: following where it
-/// observes a cry age or a horizontal speed, rising where it observes the droplets' release or
-/// a vertical speed, otherwise inside where it observes the baby at all. Only the snapshot
-/// check reads it; any phase carries the place and pulse it observes.
 fn implied_baby_phase(observed: &Fields) -> Option<String> {
     let phase = if observed.cry.is_some() || observed.vx.is_some() {
         "following"

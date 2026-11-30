@@ -1,5 +1,3 @@
-//! Independently read the complete elapsed play clock.
-
 use crate::replay::{data_failure, result::Outcome};
 use types::{PlayFrames, PlayHours, PlayMinutes, PlaySeconds, PlayTime};
 

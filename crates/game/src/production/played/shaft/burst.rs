@@ -1,5 +1,3 @@
-//! Connect the shaft's burst requests and AF3 clips to the stationary effect pool.
-
 use super::EscapeShaft;
 use crate::production::played::Fault;
 use crate::state::video::NmiBatch;
@@ -22,7 +20,6 @@ use enemy_interactions::{
 use serde::{Deserialize, Serialize};
 use types::{Pair, Px};
 
-/// Authenticated sprite pictures and their figure identities for the effect player.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BurstArt {
     art: ShaftBurst,
@@ -32,7 +29,6 @@ pub struct BurstArt {
 }
 
 impl BurstArt {
-    /// Assign each imported picture a figure identity in its clip's order.
     #[must_use]
     pub fn new(art: ShaftBurst) -> Self {
         let mut next = 0_u16;
@@ -77,11 +73,6 @@ impl BurstArt {
             .is_some_and(|frame| remaining <= frame.duration)
     }
 
-    /// Append one requested figure to the shared batch.
-    ///
-    /// # Errors
-    /// [`Fault::Escape`] for a foreign figure, and [`Fault::Sprites`] when the sprite budget
-    /// can't place it.
     pub fn draw(&self, batch: &mut NmiBatch, figure: FigureRequest) -> Result<(), Fault> {
         if !matches!(figure.order, ShaftPictureOrder::Effect(_)) {
             return Err(Fault::Escape);
@@ -130,7 +121,6 @@ fn fingerprint(art: &ShaftBurst) -> ContentFingerprint {
     ContentFingerprint::of(&bytes)
 }
 
-/// The stationary effect pool and the clip content it was admitted against.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct ShaftEffects {
     slots: EffectSlots,
@@ -138,7 +128,6 @@ pub struct ShaftEffects {
 }
 
 impl ShaftEffects {
-    /// All stable slots, as the clean model carries them.
     #[must_use]
     pub const fn slots(&self) -> &EffectSlots {
         &self.slots
@@ -193,10 +182,6 @@ impl EscapeShaft {
         Ok(())
     }
 
-    /// Request effect figures in draw order without changing the pool.
-    ///
-    /// # Errors
-    /// Returns a fault when the pool or its admitted clip content is inconsistent.
     pub fn effect_pictures(
         &self,
         art: &BurstArt,
@@ -218,10 +203,6 @@ impl EscapeShaft {
             .collect())
     }
 
-    /// Restore the complete pool checkpoint against the clip art it was admitted with.
-    ///
-    /// # Errors
-    /// Returns a fault for an invalid checkpoint or mismatched clip content.
     pub fn restore_effects(&mut self, bytes: &[u8], art: Option<&BurstArt>) -> Result<(), Fault> {
         let restored: ShaftEffects =
             canonical::from_bytes(bytes).map_err(|_| Fault::ShaftEffectContent)?;

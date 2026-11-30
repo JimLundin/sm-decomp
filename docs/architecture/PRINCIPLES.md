@@ -177,18 +177,17 @@ churn. *How we know:* `Cargo.toml`, `rust-toolchain.toml` and `cargo checks crat
 **K9. A modern reader can understand the code without the original.** Names come from the domain:
 official names for enemies, bosses, items, rooms and mechanics, never addresses, routine labels or
 decompiler names. A reader understands a module from its names and types without opening the bank
-logs. A bank reference lives only in the observer's decode notes (`docs/behaviours/<domain>.decode.md`),
-never in a rebuilt domain's code, spec or catalogue; module docs describe the domain, never the
-original's call order. Engine code not yet rebuilt still cites the bank logs in comments, which
-leave with it.
+logs. The observer's decode notes (`docs/behaviours/<domain>.decode.md`) hold bank references
+for behaviour. Behaviour specs describe the domain in the player's terms.
 *Jim (2026-11-05):* asked for this. *How we know:* review question: "could someone who has never
 seen the original follow this module?" A source check rejects routine-label names (`func_80_8343`).
 
-**K10. The code explains itself; comments say why, never what.** A comment justifies the unexpected:
-an original quirk being reproduced, an order that matters, a value that looks wrong but is the game's
-own, an oracle difference with its LEGACY row. Doc comments on public items say what the item is for
-and its contract.
-*Jim (2026-11-05):* his own principle. *How we know:* "does this comment say anything the code doesn't?"
+**K10. The code explains itself.** Rust follows the shared comment check. It accepts the shared
+keep-list and reviewed `comment` entries in [exceptions.toml](../../exceptions.toml). In Rust
+code, each exception names one file and permits only mirror markers at the start of visible
+clean functions. Fixture exceptions preserve the clean-room checkers' source text inputs.
+Contracts belong in the relevant design or behaviour spec. Record differences from
+the original in [LEGACY](../LEGACY.md). The `rust-comments` suite runs locally and in CI.
 
 ## Rust style
 

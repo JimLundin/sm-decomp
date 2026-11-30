@@ -1,44 +1,30 @@
-//! The milestone's movie in the stretches being worked, from [`STRETCHES`]: each drawn where it
-//! lies in the whole movie, with a bar of its frames held from power-on, a tick when those frames
-//! cover the whole stretch.
-
 use std::fmt::{self, Display, Write as _};
 
 use serde::Deserialize;
 
 use super::{MOVIE, cell_frames, power_on_bar};
 
-/// The stretches, from the repository root.
 pub(super) const STRETCHES: &str = "scenarios/replay/stretches.toml";
 
-/// Where the README links a work issue.
 const ISSUES: &str = "https://github.com/JimLundin/sm-decomp/issues";
 
-/// The cells of a stretch's power-on bar, half the movie's, so the table stays narrow.
 const CELLS: u64 = 20;
 
-/// The stretches file.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Listed {
-    /// The movie they divide, the milestone's.
     movie: String,
     stretch: Vec<Stretch>,
 }
 
-/// A piece of the movie being worked.
 #[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Stretch {
-    /// What the player sees.
     name: String,
-    /// The first and last movie frame.
     frames: [u64; 2],
-    /// The work issue that plays it.
     issue: Issue,
 }
 
-/// A work issue's number.
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(transparent)]
 struct Issue(u32);
@@ -50,26 +36,17 @@ impl Display for Issue {
 }
 
 impl Stretch {
-    /// How many frames it has.
     const fn len(&self) -> u64 {
         let [first, last] = self.frames;
         last.saturating_sub(first).saturating_add(1)
     }
 
-    /// The frames of it among the first `started` held continuously from power-on.
     fn started(&self, started: u64) -> u64 {
         let [first, last] = self.frames;
         started.min(last).saturating_add(1).saturating_sub(first)
     }
 }
 
-/// The stretches `text` divides `movie` into, when they cover its frames 1 to `total` back to
-/// back.
-///
-/// # Errors
-///
-/// Why the file can't be read as stretches of `movie`, or the first frame a stretch leaves
-/// uncovered or covers twice.
 pub(super) fn stretches(text: &str, movie: &str, total: u64) -> Result<Vec<Stretch>, String> {
     let listed: Listed = toml::from_str(text).map_err(|e| format!("{STRETCHES}: {e}"))?;
     if listed.movie != movie {
@@ -100,8 +77,6 @@ pub(super) fn stretches(text: &str, movie: &str, total: u64) -> Result<Vec<Stret
 }
 
 impl Stretch {
-    /// Where it lies in the movie of `total` frames: the cells of [`MOVIE`] that draw any of its
-    /// frames, `━`, among the others, `·`.
     fn place(&self, total: u64) -> String {
         let [first, last] = self.frames;
         (0..MOVIE)
@@ -117,7 +92,6 @@ impl Stretch {
     }
 }
 
-/// The table of `stretches` plotted in the movie, whose first `started` frames pass from power-on.
 pub(super) fn table(stretches: &[Stretch], started: u64) -> String {
     let total = stretches.last().map_or(0, |stretch| stretch.frames[1]);
     let mut out = String::from(

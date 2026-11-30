@@ -1,4 +1,3 @@
-//! Assemble the HUD owner's timer output and keep its queued room picture until NMI.
 use super::Fault;
 use crate::production::hud::CountdownFigures;
 use crate::state::video::{
@@ -9,12 +8,9 @@ use interface_hud::CountdownPicture;
 use serde::{Deserialize, Serialize};
 use types::ceres_blackout::{BlackoutLight, TimerSprite};
 
-/// The rotating overlay's queued low-byte writes. E2 preserves the tile graphics in the high lane.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Platform {
-    /// First tilemap word.
     pub start: VramWord,
-    /// Four tilemap entries.
     pub tiles: [u8; 4],
 }
 
@@ -56,7 +52,6 @@ pub(super) fn draw(
         .collect())
 }
 
-/// The colours a requested NMI shows: the palette buffer it uploads whole.
 pub(super) fn colours(cgram: &[Colour; CGRAM_COLOURS]) -> Result<types::Palette, Fault> {
     let mut palette = types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]);
     for (slot, word) in palette.0.iter_mut().zip(cgram) {

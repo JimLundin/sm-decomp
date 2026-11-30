@@ -1,5 +1,3 @@
-//! Native standing-body comparisons at the locked room's preparation and NMI cuts.
-
 use super::{ExpectedCut, Outcome, data_failure, word};
 use crate::replay::compare::Observation;
 use data::dma::GraphicsRef;
@@ -113,7 +111,6 @@ fn pending(record: &FrameRecord, rom: Lorom<'_>) -> Result<StandingStrips, Outco
         if super::byte(ram, flag)? == 0 {
             return Ok((None, None));
         }
-        // The pending strip follows the recorded descriptor pointer directly.
         let descriptor = RomAddress::new(0x92, word(ram, pointer)?);
         let bytes = rom
             .read(descriptor, 7)

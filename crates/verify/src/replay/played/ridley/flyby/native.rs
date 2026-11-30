@@ -1,5 +1,3 @@
-//! Expectations decoded from the two native Ceres flyby streams.
-
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use oracle_record::FrameRecord;
 
@@ -50,7 +48,6 @@ pub(super) fn state(record: &FrameRecord) -> Result<Option<State>, Outcome> {
             baby: read(0x802c)?,
             wings: read(0x802e)?,
         }),
-        // Only the room return belongs to the flyby. Warning art keeps the same routine.
         WARNING if read(WARNING_PHASE)? == 0 => Some(State::Warning),
         _ => None,
     })

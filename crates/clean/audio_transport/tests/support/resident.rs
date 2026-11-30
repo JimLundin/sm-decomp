@@ -1,8 +1,4 @@
-//! Spec: PublishedReplies. Each music turn publishes the resident reply, taken from its input
-//! identity, never from the expected aliases.
 use super::*;
-/// Whether this turn restarts the fixture's arrangement: its first track ends its note at the
-/// root's completion.
 fn restarts(before: &SongState) -> bool {
     before.tracks[0].note.0.get() == 1
         && before.tracks[0].position == TrackPosition::Root { cursor: 1 }

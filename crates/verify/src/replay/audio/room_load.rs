@@ -1,5 +1,3 @@
-//! The opening room's ROM-imported audio and its loaded senders, joined to the native capture.
-
 use super::{AudioPacket, InputTape, encode, group};
 use crate::lock::{Lock, RowId, Sha256};
 use crate::replay::{Outcome, Sources, data_failure, read_lock};
@@ -15,8 +13,6 @@ struct Groups<T> {
     contact: T,
 }
 
-/// The room-load packet. It also records the measured clock relation and the driver's timer
-/// phase at the load; those are T1's and the frame form reads none of them.
 #[derive(Deserialize)]
 struct Packet {
     schema: String,
@@ -58,13 +54,10 @@ impl Packet {
     }
 }
 
-/// The three groups in their enum order: Action, Ambient, Contact.
 fn by_group<T>(groups: Groups<T>) -> enum_map::EnumMap<SoundGroup, T> {
     enum_map::EnumMap::from_array([groups.action, groups.ambient, groups.contact])
 }
 
-/// Admit the opening room's load: the ROM's resident bank, the capture's loaded audio side and
-/// the load packet's senders, all three Ready with empty queues.
 pub(in crate::replay) fn admit(
     sources: &Sources,
     declaration: &AudioPacket,

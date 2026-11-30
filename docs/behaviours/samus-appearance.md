@@ -1,5 +1,7 @@
 # How Samus looks: behaviour spec
 
+Mechanisms: types::palette, types::sprite_budget, types::whole_energy
+
 What the player sees of Samus's animation from one frame to the next: which step of her pose's
 clip shows and for how long, how a clip loops, branches and ends, where the clip of the pose she
 takes starts, what her moves do to it (a shot from standing, readying a wall jump, a fast fall, a
@@ -1484,3 +1486,101 @@ time left it gives is the cut's [R-place-room-start, R-place-discovery-start]. T
 comes inside her turn, before her animation: her clip then moves on as §2 says, so the turn
 leaves the time left one lower [R-place-handoff]. samus-intro-turns records the placement in her
 pose history after this comparison.
+
+## Source references
+
+- [src/ahead.rs](../../crates/clean/samus_appearance/src/ahead.rs)
+  - `ClipEnds` (`Ahead::of`)
+  - `SpinTurnedFar` (`Ahead::of`)
+- [src/body.rs](../../crates/clean/samus_appearance/src/body.rs)
+  - `OrdinaryBodyPicture` (`BodyDraw`, `BodyDrawing`, `BodyDrawing::picture`, `BodyLook`,
+    `ChestPiece`, `MissingLook`, `RotatingView`, `StepPicture`)
+- [src/cannon.rs](../../crates/clean/samus_appearance/src/cannon.rs)
+  - `CannonItemDelay` (`CannonDelay`, `CannonDelay::after`, `ControlEligibility`,
+    `ItemControlAnswer`, `ItemControls`, `SelectedItem`)
+  - `CannonReadinessReset` (`CannonDelay`, `CannonDelay::INITIAL`, `INITIAL_FRAMES`)
+- [src/clip.rs](../../crates/clean/samus_appearance/src/clip.rs)
+  - `FootContact` (`Clip::contacts`)
+- [src/colours.rs](../../crates/clean/samus_appearance/src/colours.rs)
+  - `HurtColours` (`HurtCount`, `HurtCount::next`, `PulseObservations`)
+  - `OrdinaryDryColours` (`ADMITTED_BODY`, `ColourSequences`, `DryColourReset`, `ORDINARY_READY`,
+    `PaletteObservations`, `Unrecognized`, `ordinary_dry_colours`)
+- [src/dust.rs](../../crates/clean/samus_appearance/src/dust.rs)
+  - `WallJumpDust` (`Dust`, `Dust::visit`, `DustArrival`, `DustClip`, `DustDrawing`, `DustLook`)
+  - `WallJumpDustPicture` (`Dust::placement`, `DustDrawing`, `DustPlacement`)
+- [src/elevator.rs](../../crates/clean/samus_appearance/src/elevator.rs)
+  - `ElevatorStandingPicture` (`ElevatorProjection::origin`, `ShaftView::project`,
+    `StandingLook::from_pose`, `elevator_standing_picture`)
+  - `OrdinaryBodyPicture` (`ShaftView::project`)
+- [src/flicker.rs](../../crates/clean/samus_appearance/src/flicker.rs)
+  - `ProtectionFlicker` (`OrdinaryBodyDraw::body_drawn`)
+  - `PushAtTheDraw` (`PushTime::at_the_draw`)
+- [src/hurt.rs](../../crates/clean/samus_appearance/src/hurt.rs)
+  - `HurtColours` (`HURT_SOUND_COUNT`, module, `PULSE`, `Pulsed`, `SPIN_AGAIN_COUNT`, `drawn`,
+    `pulse`, `pushed`, `spin_again`)
+- [src/inputs.rs](../../crates/clean/samus_appearance/src/inputs.rs)
+  - `AtTheDoor` (`Charge::QUIET_BELOW`)
+  - `BoostStages` (`Dash`)
+  - `DashFromMoves` (`DashReport`, `DashReport::dash`)
+  - `HurtColours` (`PulseColours`)
+  - `RunPace` (`Dash`)
+- [src/moves.rs](../../crates/clean/samus_appearance/src/moves.rs)
+  - `FastFall` (`fast_fall`)
+  - `RecoilRestart` (`recoil_restart`)
+  - `RisingHold` (`rising_hold`)
+  - `StandingRestart` (`standing_restart`)
+  - `WallJumpReady` (`wall_jump_ready`)
+- [src/passage.rs](../../crates/clean/samus_appearance/src/passage.rs)
+  - `PassageBody` (`PassageBodies`, `PassageDrawing`, `PassageDrawing::bodies`)
+- [src/placement.rs](../../crates/clean/samus_appearance/src/placement.rs)
+  - `PlacedStandingLeft` (`AppearanceState::place_standing`, module, `StandingPlacement`,
+    `StandingPlacement::standing_clip`)
+- [src/play.rs](../../crates/clean/samus_appearance/src/play.rs)
+  - `BoostStages` (`ClipPlay<'_>::lap_end`)
+  - `Breathing` (`ClipPlay<'_>::breath`, `ClipPlay<'_>::follow`)
+  - `ClipControls` (`ClipPlay<'_>::follow`)
+  - `ClipEnds` (`ClipPlay<'_>::follow`)
+  - `ClipPlays` (`ClipPlay<'_>::play`)
+  - `CountedLapHold` (`ClipPlay<'_>::counted_lap`)
+  - `RunPace` (`ClipPlay<'_>::lap_end`, `ClipPlay<'_>::lap_start`)
+  - `WallJumpBranch` (`ClipPlay<'_>::follow`, `ClipPlay<'_>::wall_jump`)
+- [src/reach.rs](../../crates/clean/samus_appearance/src/reach.rs)
+  - `ElevatorReachStance` (`AppearanceState::reach_elevator`, `AppearanceState::stand`,
+    `ElevatorReach`, `ElevatorReach::figure`, `StandingClip`)
+  - `PlacedStandingLeft` (`AppearanceState::stand`, `StandingClip`)
+- [src/run.rs](../../crates/clean/samus_appearance/src/run.rs)
+  - `BoostStages` (`dash_began`, `dash_lost`, `next_stage`)
+  - `BoostingLap` (`BOOSTING_LAP_STAGE_MANY_WAITING`, `boosting_lap_stage`)
+  - `RunPace` (`hold_on`, `stride`)
+- [src/sounds.rs](../../crates/clean/samus_appearance/src/sounds.rs)
+  - `AtTheDoor` (module, `at_the_door`)
+  - `FootContact` (`GraphicalContact`, module, `foot_contact`)
+  - `HurtColours` (`Spin::of`)
+  - `SpinEnds` (module, `spin_end`)
+  - `SpinStarts` (module, `Spin::of`, `spin_start`)
+  - `WallJumpBranch` (`Spin::of`)
+- [src/starting.rs](../../crates/clean/samus_appearance/src/starting.rs)
+  - `HandOverSlowdown` (`hand_over_slowdown`)
+  - `StartingClip` (`TABLE`, `start`)
+- [src/state.rs](../../crates/clean/samus_appearance/src/state.rs)
+  - `BoostStages` (`Animation`, `Laps::ONE`, `Laps::TWO`, `LapsLeft::after_lap`, `less_one`)
+  - `CannonItemDelay` (`AppearanceState`)
+  - `ClipPlays` (`Animation`, `Playhead::run_down`, `less_one`)
+  - `HurtColours` (`AppearanceState`)
+  - `OrdinaryDryColours` (`AppearanceState`)
+  - `SpinEnds` (`AppearanceState`)
+  - `WallJumpDust` (`AppearanceState`, `AppearanceState::draw_wall_jump_dust`)
+  - `WallJumpDustPicture` (`AppearanceState::draw_wall_jump_dust`)
+- [src/touchdown.rs](../../crates/clean/samus_appearance/src/touchdown.rs)
+  - `DustArrives` (`HerMoves`, `HerMoves::dust_drawing`, `MissingHalfHeight`)
+  - `TouchdownAtmosphere` (`Air`, `HerMoves`, `HerMoves::landing_atmosphere`,
+    `LandingAtmosphereCleared`, `UnsupportedAir`)
+- [src/update.rs](../../crates/clean/samus_appearance/src/update.rs)
+  - `AtTheDoor` (`update`)
+  - `CannonItemDelay` (`update`)
+  - `CannonReadinessReset` (`update`)
+  - `FootContact` (`update`)
+  - `HurtColours` (`palette_pulse`, `update`)
+  - `OrdinaryDryColours` (`update`)
+  - `SpinEnds` (`update`)
+  - `SpinStarts` (`update`)

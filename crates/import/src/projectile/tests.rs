@@ -38,7 +38,6 @@ fn put_word(image: &mut [u8], bank: u8, address: u16, value: u16) {
 
 fn fixture() -> Vec<u8> {
     let mut image = vec![0; Rom::SIZE];
-    // Each ordinary trail family terminates at its own invented animation.
     put_word(&mut image, 0x90, 0xb5bb, 0x9000);
     put_word(&mut image, 0x90, 0xb609, 0x9002);
     put_word(&mut image, 0x90, 0x9000, 0);
@@ -103,7 +102,6 @@ fn fixture() -> Vec<u8> {
             );
         }
     }
-    // Two distinct pictures, including a maximum legal hold and an unsigned radius edge.
     put(
         &mut image,
         0x93,

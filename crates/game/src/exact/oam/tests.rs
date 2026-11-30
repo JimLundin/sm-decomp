@@ -123,7 +123,6 @@ fn mapped_pieces_write_from_the_count_with_their_high_bits() {
     let large = Placing::Mapped(SpriteSize::Large);
     let small = Placing::Mapped(SpriteSize::Small);
     let drawn = drawn(vec![piece(-4, 0x78, large), piece(13, 0x185, small)], 3);
-    // -4 is $1FC in nine bits: low byte $FC with the ninth bit set; Y keeps its low byte.
     assert_eq!(
         [drawn.oam.low[3], drawn.oam.low[4]],
         [
@@ -141,7 +140,6 @@ fn mapped_pieces_write_from_the_count_with_their_high_bits() {
             }
         ]
     );
-    // Entry 3: X high and large (0b11) at bits 6-7; entry 4: nothing.
     assert_eq!(drawn.oam.high[0], 0b1100_0000);
     assert_eq!(drawn.oam.high[1], 0);
     assert_eq!(drawn.sprites, SlotsUsed(5));

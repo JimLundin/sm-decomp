@@ -1,8 +1,3 @@
-//! Runs every vector of `scenarios/vectors/boss-ceres-ridley.toml` through the model, the doors',
-//! the shaft's, Ridley's (his tail's and his flight's among them) and the steam's, and checks that
-//! each labelled vector names a behaviour. Every table refuses a key it doesn't know, and every
-//! name must be one the spec gives.
-
 #![cfg(test)]
 
 #[cfg(test)]
@@ -152,7 +147,6 @@ impl VectorFile {
             )
     }
 
-    /// The failures of the part-7 pictures, the fade's steps and the warning's schedule.
     fn later_failures(&self) -> Vec<String> {
         assert_eq!(self.ridley_picture.len(), 38);
         assert_eq!(self.fade_steps.len(), 7);
@@ -174,10 +168,6 @@ impl VectorFile {
     }
 }
 
-/// A vector of any part: the doors' fields (the door of Ridley's room and the getaway's walls
-/// among them), the shaft's (the pad and the cover, or the lights), Ridley's, or the
-/// steam's. The fields select what to run and compare; `entries` names the rules checked.
-/// The id is only a label for reporting.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Vector {
@@ -188,17 +178,14 @@ struct Vector {
     entries: Vec<String>,
     #[serde(default)]
     rules: RulesRow,
-    // The doors' and Ridley's alike.
     random: Option<String>,
     beaten: Option<bool>,
-    // The doors.
     door: Option<DoorRow>,
     before: Option<PhaseRow>,
     her: Option<HerField>,
     stage: Option<StageName>,
     shaking: Option<u16>,
     after: Option<After>,
-    // Ridley.
     #[serde(default)]
     ridley_placing: bool,
     ridley: Option<RidleyRow>,
@@ -210,14 +197,12 @@ struct Vector {
     ridley_after: Option<RidleyAfter>,
     flight_tail: Option<FlightTailRow>,
     flight_tail_after: Option<FlightTailRow>,
-    // The flyby.
     getaway: Option<GetawayRow>,
     finished: Option<u16>,
     picture: Option<PictureRow>,
     length: Option<usize>,
     getaway_after: Option<GetawayRow>,
     effects: Option<GetawayEffectsRow>,
-    // The warning.
     warning: Option<WarningRow>,
     warning_after: Option<WarningRow>,
     warning_effects: Option<WarningEffectsRow>,
@@ -227,17 +212,14 @@ struct Vector {
     passage: Option<bool>,
     art: Option<Vec<Vec<String>>>,
     text: Option<Vec<EnglishCellRow>>,
-    // The pad and the cover.
     arrival: Option<[u16; 2]>,
     pad: Option<PadRow>,
     cover: Option<[u16; 2]>,
     her_y: Option<u16>,
     her_fraction: Option<u16>,
     shaft_after: Option<ShaftAfter>,
-    // The lights.
     lights: Option<LightsRow>,
     lights_after: Option<LightsAfter>,
-    // The steam.
     #[serde(default)]
     steam_placing: bool,
     vent: Option<VentPlaceRow>,
@@ -247,8 +229,6 @@ struct Vector {
     hit: Option<HitRow>,
 }
 
-/// A vector's `her`: where she was, as a door reads her, or her as a hitter, his tail or
-/// the steam, reads her.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum HerField {
@@ -256,8 +236,6 @@ enum HerField {
     Hitter(HerRow),
 }
 
-/// Her as a hitter reads her: her position in decimal, her body's half-sizes and her
-/// protection.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HerRow {
@@ -267,7 +245,6 @@ struct HerRow {
 }
 
 impl Vector {
-    /// Whether the vector names any of the doors' own fields.
     const fn names_doors(&self) -> bool {
         self.door.is_some()
             || self.before.is_some()
@@ -277,12 +254,10 @@ impl Vector {
             || self.after.is_some()
     }
 
-    /// Whether the vector names any of Ridley's fields, her as his tail reads her among them.
     const fn names_ridley(&self) -> bool {
         self.names_ridley_own() || matches!(self.her, Some(HerField::Hitter(_)))
     }
 
-    /// Whether the vector names any of the fields Ridley alone reads.
     const fn names_ridley_own(&self) -> bool {
         self.ridley_placing
             || self.ridley.is_some()
@@ -296,7 +271,6 @@ impl Vector {
             || self.flight_tail_after.is_some()
     }
 
-    /// Whether the vector names any of the steam's own fields.
     const fn names_steam(&self) -> bool {
         self.steam_placing
             || self.vent.is_some()
@@ -306,20 +280,16 @@ impl Vector {
             || self.hit.is_some()
     }
 
-    /// The curl output distinguishes the resting-tail form from the waking form.
     fn names_tail(&self) -> bool {
         self.ridley_after
             .as_ref()
             .is_some_and(|after| after.curl.is_some())
     }
 
-    /// Flight reads both energy and hits taken.
     const fn names_flight(&self) -> bool {
         self.energy.is_some() || self.hits_taken.is_some()
     }
 
-    /// How the fight stands, as a flight vector names it; the other forms name none, and
-    /// run with a stand-in their phases never read.
     fn fight(&self) -> Fight {
         assert_eq!(
             self.names_flight(),
@@ -333,7 +303,6 @@ impl Vector {
         }
     }
 
-    /// Where she was, as a door reads her.
     fn door_her(&self) -> Option<&[String; 2]> {
         match &self.her {
             Some(HerField::Door(her)) => Some(her),
@@ -341,7 +310,6 @@ impl Vector {
         }
     }
 
-    /// Her as a hitter reads her; none where the vector has no her to reach.
     fn hitter_her(&self) -> Option<Her> {
         match &self.her {
             Some(HerField::Hitter(row)) => Some(Her {
@@ -353,17 +321,14 @@ impl Vector {
         }
     }
 
-    /// Whether the vector names a field the doors and Ridley share.
     const fn names_shared(&self) -> bool {
         self.random.is_some() || self.beaten.is_some()
     }
 
-    /// The random number it gives, 0 by default.
     fn random(&self) -> u16 {
         self.random.as_deref().map_or(0, hex)
     }
 
-    /// Whether the vector names any of the pad's and the cover's own fields.
     const fn names_pad(&self) -> bool {
         self.arrival.is_some()
             || self.pad.is_some()
@@ -373,7 +338,6 @@ impl Vector {
             || self.shaft_after.is_some()
     }
 
-    /// Whether the vector names any of the lights' own fields.
     const fn names_lights(&self) -> bool {
         self.lights.is_some() || self.lights_after.is_some()
     }
@@ -399,7 +363,6 @@ struct ShaftAfter {
     drawn: Option<DrawnRow>,
 }
 
-/// The figures a step of the pad and the cover reports, each absent for none.
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct DrawnRow {
@@ -429,7 +392,6 @@ struct LightsAfter {
     platform: Option<TurnName>,
 }
 
-/// The pad's look and the platform's look alike.
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
 enum TurnName {
     First,
@@ -499,7 +461,6 @@ struct FigureRow {
     facing: SideName,
 }
 
-/// A rule's shake: how strong and how long.
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct SizeRow {
@@ -507,7 +468,6 @@ struct SizeRow {
     frames: u16,
 }
 
-/// A shake a door's run starts.
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
 #[serde(deny_unknown_fields)]
 struct ShakeRow {
@@ -594,7 +554,6 @@ fn vectors() -> Vec<Vector> {
     vector_file().vector
 }
 
-/// The vectors write positions and random numbers in hex.
 const HEX: u32 = 16;
 
 fn hex(text: &str) -> u16 {
@@ -634,7 +593,6 @@ const fn stage(name: StageName) -> Stage {
     }
 }
 
-/// The quarters of an opening or a closing, in their order.
 const QUARTERS: [Quarter; 4] = [
     Quarter::First,
     Quarter::Second,
@@ -642,7 +600,6 @@ const QUARTERS: [Quarter; 4] = [
     Quarter::Fourth,
 ];
 
-/// The quarter a vector's step, 1 to 4, names.
 fn quarter(n: Option<u8>) -> Quarter {
     let n = n.expect("an opening or a closing names its step");
     QUARTERS
@@ -660,7 +617,6 @@ const fn step(quarter: Quarter) -> u8 {
     }
 }
 
-/// Builds the phase a vector's `before` names, with its wait.
 fn phase(row: &PhaseRow) -> Phase {
     let carries_step = matches!(
         row.phase,
@@ -698,8 +654,6 @@ fn phase(row: &PhaseRow) -> Phase {
     }
 }
 
-/// Reads a phase back as a vector names it: its name, its step and its wait, 1 for the phases
-/// that carry none.
 fn phase_row(phase: Phase) -> (PhaseName, Option<u8>, u16) {
     match phase {
         Phase::Closed { wait } => (PhaseName::Closed, None, wait.frames()),
@@ -816,8 +770,6 @@ fn door(row: &DoorRow, phase: Phase) -> CeresDoor {
     }
 }
 
-/// The door as a vector's `after` reads it, with what its run answered; a placing adds its
-/// colours.
 fn after(door: CeresDoor, sound: bool, shake: Option<ShakeStart>) -> After {
     let (phase, step, wait) = phase_row(door.phase);
     After {
@@ -846,8 +798,6 @@ fn door_stage(vector: &Vector) -> Stage {
     stage(vector.stage.unwrap_or_default())
 }
 
-/// `RoomStart`, `TheDoorsColours`: the room places the door; it reads nothing of her, of the
-/// random number or of Ridley.
 fn placed(vector: &Vector) -> After {
     assert!(vector.before.is_none() && vector.her.is_none() && !vector.names_shared());
     let model = door(door_row(vector), Phase::Placed { wait: Wait::ONE });
@@ -859,7 +809,6 @@ fn placed(vector: &Vector) -> After {
     }
 }
 
-/// One run of the door from its `before`, reading what the vector gives.
 fn run(vector: &Vector) -> After {
     let before = vector.before.as_ref().expect("a run starts from a before");
     let her = vector.door_her().expect("a run reads where she was");
@@ -874,8 +823,6 @@ fn run(vector: &Vector) -> After {
     after(answer.door, answer.sound.is_some(), answer.shake)
 }
 
-/// The doors' vector's check: what the model answers against its `after`. A placing's
-/// palette is the doors' where the vector doesn't name one.
 fn check_door(vector: &Vector, expected: &After) -> Option<String> {
     assert!(
         !vector.names_pad()
@@ -895,9 +842,6 @@ fn check_door(vector: &Vector, expected: &After) -> Option<String> {
     (actual != expected).then(|| format!("{}: expected {expected:?}, got {actual:?}", vector.id))
 }
 
-// ------------------------------------------------------------ the pad and the cover
-
-/// Part 2 writes its positions in decimal.
 const fn point([x, y]: [u16; 2]) -> Pair<Px> {
     Pair {
         x: Wrapping(x),
@@ -950,7 +894,6 @@ const fn pad_figure_row(figure: PadFigure) -> PadFigureRow {
     }
 }
 
-/// The pad and the cover a vector's `pad` and `cover` build.
 fn pad_and_cover(vector: &Vector) -> PadAndCover {
     PadAndCover {
         pad: vector.pad.map(pad),
@@ -960,8 +903,6 @@ fn pad_and_cover(vector: &Vector) -> PadAndCover {
     }
 }
 
-/// The step a pad's and cover's vector names: the placing, or one run of the pad and then
-/// the cover.
 fn pad_step(vector: &Vector) -> PadAndCoverStep {
     let rules = rules(&vector.rules);
     if vector.placing {
@@ -977,8 +918,6 @@ fn pad_step(vector: &Vector) -> PadAndCoverStep {
     }
 }
 
-/// The pad's and the cover's vector's check: its step against its `shaft_after`, the
-/// figures drawn compared where it names them.
 fn check_pad(vector: &Vector, expected: &ShaftAfter) -> Option<String> {
     assert!(
         !vector.names_doors()
@@ -1003,9 +942,6 @@ fn check_pad(vector: &Vector, expected: &ShaftAfter) -> Option<String> {
     (actual != *expected).then(|| format!("{}: expected {expected:?}, got {actual:?}", vector.id))
 }
 
-// ------------------------------------------------------------ the lights
-
-/// What a vector's `lights` give a step of the lights.
 fn lights_inputs(row: &LightsRow) -> LightsInputs {
     LightsInputs {
         finished_frames: row.count,
@@ -1015,7 +951,6 @@ fn lights_inputs(row: &LightsRow) -> LightsInputs {
     }
 }
 
-/// The lights' vector's check: one step of the lights against its `lights_after`.
 fn check_lights(vector: &Vector, expected: &LightsAfter) -> Option<String> {
     assert!(
         !vector.names_doors()
@@ -1036,8 +971,6 @@ fn check_lights(vector: &Vector, expected: &LightsAfter) -> Option<String> {
     };
     (actual != *expected).then(|| format!("{}: expected {expected:?}, got {actual:?}", vector.id))
 }
-
-// ------------------------------------------------------------ Ridley
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1061,7 +994,6 @@ struct RidleyRow {
 }
 
 impl RidleyRow {
-    /// What its phase carries, as the vector names it.
     const fn cells(&self) -> PhaseCells {
         PhaseCells {
             wait: self.wait,
@@ -1075,7 +1007,6 @@ impl RidleyRow {
     }
 }
 
-/// What a phase of Ridley carries, each absent where the phase carries none.
 #[derive(Debug, PartialEq, Eq, Default, Clone, Copy)]
 struct PhaseCells {
     wait: Option<u16>,
@@ -1087,8 +1018,6 @@ struct PhaseCells {
     coast_runs: Option<u8>,
 }
 
-/// The invented content of a part-4a vector: the eye's steps, each the number of the set it
-/// names, and how many sets the body's fade has.
 #[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct ContentRow {
@@ -1114,8 +1043,6 @@ struct BabyAfter {
     position: Option<[u16; 2]>,
 }
 
-/// Ridley as a placing or a run leaves him, and what it hands on; each field absent where
-/// the vector's form leaves it out.
 #[derive(Deserialize, Debug, PartialEq, Eq, Default)]
 #[serde(deny_unknown_fields)]
 struct RidleyAfter {
@@ -1179,7 +1106,6 @@ const fn bound_name(bound: Bound) -> BoundName {
     }
 }
 
-/// The shake he starts in flight: the back layers, moving sideways, so strong for so long.
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct FlightShakeRow {
@@ -1187,8 +1113,6 @@ struct FlightShakeRow {
     frames: u16,
 }
 
-/// His flight's shake as the vector names it; the form gives only the back layers moving
-/// sideways, so the shake must be of them.
 fn flight_shake_row(start: ShakeStart) -> FlightShakeRow {
     assert_eq!(
         (start.layers, start.motion),
@@ -1201,7 +1125,6 @@ fn flight_shake_row(start: ShakeStart) -> FlightShakeRow {
     }
 }
 
-/// The frame's `Hit`, named `hit` in the vectors: its side and push time.
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct HitRow {
@@ -1285,7 +1208,6 @@ enum BackdropPalette {
     SpriteWalls,
 }
 
-/// The roar's first four figures, in their order, numbered 1 to 4.
 const TIMED_ROAR_FIGURES: [TimedRoarFigure; 4] = [
     TimedRoarFigure::First,
     TimedRoarFigure::Second,
@@ -1293,7 +1215,6 @@ const TIMED_ROAR_FIGURES: [TimedRoarFigure; 4] = [
     TimedRoarFigure::Fourth,
 ];
 
-/// The take-off's first four figures, in their order, numbered 1 to 4.
 const TIMED_TAKEOFF_FIGURES: [TimedTakeOffFigure; 4] = [
     TimedTakeOffFigure::First,
     TimedTakeOffFigure::Second,
@@ -1301,10 +1222,8 @@ const TIMED_TAKEOFF_FIGURES: [TimedTakeOffFigure; 4] = [
     TimedTakeOffFigure::Fourth,
 ];
 
-/// The fifth figure of the roar or the take-off, held, with no runs.
 const FIFTH_FIGURE: u8 = 5;
 
-/// The figure a vector's number, 1 to 5, and runs name, of the four timed figures given.
 fn figure_sequence<F: FigureLength + PartialEq>(
     timed: [F; 4],
     number: u8,
@@ -1325,7 +1244,6 @@ fn figure_sequence<F: FigureLength + PartialEq>(
     )
 }
 
-/// A figure of the roar or the take-off as a vector names it: its number and its runs.
 fn figure_sequence_cells<F: FigureLength + PartialEq>(
     timed: [F; 4],
     figure: FigureSequence<F>,
@@ -1342,14 +1260,11 @@ fn figure_sequence_cells<F: FigureLength + PartialEq>(
     }
 }
 
-/// A wait of `ReadyToRoar` or `Roaring`, as the vector names it.
 fn runs_left(wait: Option<u16>) -> u8 {
     wait.and_then(|runs| u8::try_from(runs).ok())
         .expect("his wait is named, in runs, 0 to 255")
 }
 
-/// Builds the phase a vector's `ridley` names; reading it back must give the same cells, so
-/// each phase names only what it carries.
 fn ridley_phase(row: &RidleyRow) -> RidleyPhase {
     let cells = row.cells();
     let phase = match row.phase {
@@ -1496,8 +1411,6 @@ const fn ridley_look_name(look: RidleyLook) -> RidleyLookName {
     }
 }
 
-/// Whether he has taken off: the part-3 to part-4b forms name no look from then on, as it
-/// is part 4c's.
 const fn taken_off(phase: RidleyPhase) -> bool {
     matches!(
         phase,
@@ -1510,16 +1423,10 @@ const fn taken_off(phase: RidleyPhase) -> bool {
     )
 }
 
-// ------------------------------------------------------------ Ridley's content
-
-/// The colour a vector's invented content gives the set of this number: every colour of
-/// the set is it, so the set shown reads back as its number.
 fn numbered_colour(number: u16) -> Colour {
     Colour::new(number).expect("a set's number is a colour")
 }
 
-/// The content a vector's `content` names: each eye step holds the set it names, and the
-/// body's sets are numbered from 1.
 fn ridley_content(row: &ContentRow) -> RidleyContent {
     let eye_steps = row
         .eye_steps
@@ -1546,8 +1453,6 @@ fn ridley_content(row: &ContentRow) -> RidleyContent {
     }
 }
 
-/// The content part 3's vectors run with, which name none: a stand-in of one eye step and
-/// one body set, which part 3's phases never read.
 fn stand_in_content() -> ContentRow {
     ContentRow {
         eye_steps: vec![0],
@@ -1555,7 +1460,6 @@ fn stand_in_content() -> ContentRow {
     }
 }
 
-/// The baby's routine a vector's `baby` names.
 fn routine(row: &BabyRow) -> BabyRoutine {
     let figure = match row.routine {
         RoutineName::New => {
@@ -1593,7 +1497,6 @@ const fn baby_colours_name(colours: BabyColours) -> BabyColoursName {
     }
 }
 
-/// The baby as a vector's `ridley_after` reads it.
 fn baby_after(baby: Baby) -> BabyAfter {
     let (routine, step, runs) = match baby.routine {
         BabyRoutine::New => (RoutineName::New, None, None),
@@ -1614,7 +1517,6 @@ fn baby_after(baby: Baby) -> BabyAfter {
     }
 }
 
-/// Ridley's state as a vector's `ridley_after` reads it, and that he is shown and passable.
 fn ridley_after(ridley: CeresRidley) -> RidleyAfter {
     let (phase, cells) = ridley_phase_row(ridley.phase);
     RidleyAfter {
@@ -1637,8 +1539,6 @@ fn ridley_after(ridley: CeresRidley) -> RidleyAfter {
     }
 }
 
-/// `RidleyPlaced`: the room places him, or doesn't once he is beaten; either way the vector
-/// reads each of the placing's outputs.
 fn ridley_placed(vector: &Vector) -> RidleyAfter {
     assert!(
         vector.ridley.is_none()
@@ -1673,8 +1573,6 @@ fn ridley_placed(vector: &Vector) -> RidleyAfter {
     }
 }
 
-/// The curl a vector's `ridley` names: a part-4b or part-4c-1a vector names it; the others
-/// name none and run with the curl he is placed with, which their checks don't read.
 fn curl(vector: &Vector, row: &RidleyRow) -> TailCurl {
     assert_eq!(
         vector.names_tail() || vector.names_flight(),
@@ -1687,8 +1585,6 @@ fn curl(vector: &Vector, row: &RidleyRow) -> TailCurl {
     })
 }
 
-/// The baby a vector's `baby` names; a flight vector names none, and runs with the baby as
-/// he is placed, whose routine its check doesn't read.
 fn baby(vector: &Vector) -> Baby {
     assert_eq!(
         vector.names_flight(),
@@ -1702,8 +1598,6 @@ fn baby(vector: &Vector) -> Baby {
     })
 }
 
-/// Ridley as a vector's `ridley` names him. The fields from his flight on are 0, or none,
-/// where it doesn't name them: as he is placed.
 fn ridley(vector: &Vector) -> CeresRidley {
     let row = vector.ridley.as_ref().expect("a run starts from his state");
     let [fraction_x, fraction_y] = row.fraction.unwrap_or_default();
@@ -1733,7 +1627,6 @@ fn ridley(vector: &Vector) -> CeresRidley {
     }
 }
 
-/// Flight and retreat outputs. Older Hovers vectors check only the handoff phase.
 fn flight_after(run: &RidleyRun, vector: &Vector) -> RidleyAfter {
     let ridley = run.ridley;
     let (phase, cells) = ridley_phase_row(ridley.phase);
@@ -1803,7 +1696,6 @@ fn flight_after(run: &RidleyRun, vector: &Vector) -> RidleyAfter {
     }
 }
 
-/// Vectors name the wall sides and destinations; verify the payloads against the content too.
 fn check_backdrop(backdrop: boss_ceres_ridley::GetawayBackdrop, content: &GetawayContent) {
     for (placement, position) in [
         (backdrop.left_wall, content.left_wall),
@@ -1821,9 +1713,6 @@ fn check_backdrop(backdrop: boss_ceres_ridley::GetawayBackdrop, content: &Getawa
     assert_eq!(backdrop.colours.sprite_walls, content.wall_colours);
 }
 
-/// One run of him and the baby from the vector's `ridley` and `baby`, with its content. A
-/// part-4a vector, which names its content, reads his waking's outputs too; a part-4c-1a
-/// vector reads his flight's.
 fn ridley_run(vector: &Vector) -> RidleyAfter {
     assert!(
         vector.beaten.is_none(),
@@ -1888,7 +1777,6 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
     }
 }
 
-/// Ridley's vector's check: his placing or his run against its `ridley_after`.
 fn check_ridley(vector: &Vector, expected: &RidleyAfter) -> Option<String> {
     assert!(
         !vector.names_doors()
@@ -2007,8 +1895,6 @@ fn check_tail_run(vector: &Vector, run: &RidleyRun, expected: &FlightTailRow) {
     );
 }
 
-// ------------------------------------------------------------ the steam
-
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
 enum VentFacingName {
     Down,
@@ -2026,8 +1912,6 @@ const fn vent_facing(name: VentFacingName) -> VentFacing {
     }
 }
 
-/// A vent's phase as the vectors name it; the vector file spells the phase before the
-/// first puff `Waiting`.
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
 enum VentPhaseName {
     #[serde(rename = "Waiting")]
@@ -2037,7 +1921,6 @@ enum VentPhaseName {
     Resting,
 }
 
-/// A vent a placing places: its facing and position.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VentPlaceRow {
@@ -2045,7 +1928,6 @@ struct VentPlaceRow {
     position: [u16; 2],
 }
 
-/// A vent as a run's `vents` names it: its facing, position, phase and the phase's count.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VentRow {
@@ -2057,7 +1939,6 @@ struct VentRow {
     runs: Option<u8>,
 }
 
-/// A vent as `vents_after` reads it: its phase with its count, and whether its puff is shown.
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
 #[serde(deny_unknown_fields)]
 struct VentAfter {
@@ -2068,14 +1949,11 @@ struct VentAfter {
     shown: bool,
 }
 
-/// A vent's wait for its first puff, as a vent row's `wait` names it.
 fn first_puff_wait(runs: Option<u8>) -> FirstPuffWait {
     runs.and_then(FirstPuffWait::new)
         .expect("a vent's first puff's wait is named, 1 to 32")
 }
 
-/// The phase a vent row names; reading it back must give the same cells, so each phase
-/// names only what it carries.
 fn vent_phase(row: &VentRow) -> VentPhase {
     let phase = match row.phase {
         VentPhaseName::AwaitingFirstPuff => VentPhase::AwaitingFirstPuff(first_puff_wait(row.wait)),
@@ -2101,8 +1979,6 @@ fn vent_phase(row: &VentRow) -> VentPhase {
     phase
 }
 
-/// A vent's phase as the vectors name it: its name, wait, figure and runs (a puff's runs are
-/// its figure's remaining hold).
 const fn vent_phase_cells(phase: VentPhase) -> (VentPhaseName, Option<u8>, Option<u8>, Option<u8>) {
     match phase {
         VentPhase::AwaitingFirstPuff(wait) => (
@@ -2130,8 +2006,6 @@ fn vent(row: &VentRow) -> Vent {
     }
 }
 
-/// A vent as `vents_after` reads it; the puff figure it shows, its `VentPuffs` output, must
-/// be its phase's.
 fn vent_after(vent: Vent) -> VentAfter {
     let (phase, wait, figure, runs) = vent_phase_cells(vent.phase);
     assert_eq!(vent.shown_puff_figure().map(PuffFigure::get), figure);
@@ -2144,8 +2018,6 @@ fn vent_after(vent: Vent) -> VentAfter {
     }
 }
 
-/// The vents a steam vector's step leaves, and the frame's hit: a vent's placing, or one run
-/// of the room's vents.
 fn steam_step(vector: &Vector) -> (Vec<Vent>, Option<Hit>) {
     if vector.steam_placing {
         assert!(
@@ -2183,7 +2055,6 @@ fn steam_step(vector: &Vector) -> (Vec<Vent>, Option<Hit>) {
     (vents, hit)
 }
 
-/// The steam's vector's check: its step against its `vents_after` and its `hit`.
 fn check_steam(vector: &Vector, expected: &[VentAfter]) -> Option<String> {
     assert!(
         !vector.names_doors()
@@ -2528,7 +2399,6 @@ fn check_warning(vector: &Vector, expected: &WarningRow) -> Option<String> {
     })
 }
 
-/// The vector's check, by the result it names; exactly one.
 fn check(vector: &Vector) -> Option<String> {
     match (
         &vector.after,
@@ -2550,8 +2420,6 @@ fn check(vector: &Vector) -> Option<String> {
     }
 }
 
-/// Take-off can hit on the same run the tail comes loose. This position is just inside
-/// the swung tip's reach, and outside the reach of the old resting tip.
 #[test]
 fn takeoff_hit_reads_the_new_tip() {
     let mut ridley = CeresRidley::place(false)
@@ -3271,9 +3139,6 @@ fn every_labelled_vector_names_a_behaviour() {
     }
 }
 
-// ------------------------------------------------ part 6: the station's actors together
-
-/// A part-6 actor's kind, as the vectors name it.
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
 enum ActorName {
     Door,
@@ -3283,7 +3148,6 @@ enum ActorName {
     Warning,
 }
 
-/// A colour set a turn shows, as the vectors name it.
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
 enum ShownName {
     Baby,
@@ -3302,7 +3166,6 @@ enum MotionName {
     Sideways,
 }
 
-/// `[[station]]`: one frame of the room's actors.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct StationVector {
@@ -3326,7 +3189,6 @@ struct StationVector {
     after: StationAfter,
 }
 
-/// An actor of a `[[station]]` vector: a door in full, or the result its own turn gives.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ActorRow {
@@ -3337,7 +3199,6 @@ struct ActorRow {
     before: Option<PhaseRow>,
 }
 
-/// The result an actor's own turn gives, every key absent for none.
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct OwnTurnRow {
@@ -3351,8 +3212,6 @@ struct OwnTurnRow {
     burst: Option<bool>,
 }
 
-/// A shake in full: started by a turn, under way after the turns (with `by`), or a
-/// flyby's.
 #[derive(Deserialize, Clone, Copy)]
 #[serde(deny_unknown_fields)]
 struct ShakeStartRow {
@@ -3389,7 +3248,6 @@ struct StationAfter {
     flyby: Option<FlybyRow>,
 }
 
-/// A turn's result, every key absent for none.
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct TurnRow {
@@ -3422,7 +3280,6 @@ struct FrameHitRow {
     by: usize,
 }
 
-/// `[[station_rooms]]`: one step of a door's passage.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RoomsVector {
@@ -3465,7 +3322,6 @@ struct RoomsAfter {
     beaten: Option<bool>,
 }
 
-/// Records a mismatch of one field.
 fn compare<T: PartialEq + core::fmt::Debug>(
     failures: &mut Vec<String>,
     id: &str,
@@ -3556,8 +3412,6 @@ fn flyby_requests(row: FlybyRow) -> FlybyRequests {
     }
 }
 
-/// The walls his getaway places, at invented positions: the vectors compare only their
-/// phases and waits.
 fn placed_walls() -> PlacedWalls {
     let wall = |facing, x| {
         CeresDoor::place(DoorKind::GetawayWall, facing, point([x, 0x80]), Stage::Calm).door
@@ -3616,7 +3470,6 @@ fn overlay_turn(row: &OwnTurnRow) -> OverlayTurn {
     }
 }
 
-/// The other actors' turns, as the vector states the result of each.
 struct VectorTurns<'a> {
     actors: &'a [ActorRow],
 }
@@ -3669,12 +3522,10 @@ const fn head_actor(name: ActorName) -> Option<HeadActor> {
     }
 }
 
-/// A door the rooms' vectors name only by its kind.
 fn any_door() -> RoomActor {
     RoomActor::Door(CeresDoor::place(DoorKind::Door, Side::Right, point([0, 0]), Stage::Calm).door)
 }
 
-/// An actor the rooms' vectors name only by its kind.
 fn named_actor(name: ActorName) -> (ActorName, RoomActor) {
     let actor = match name {
         ActorName::Vent => RoomActor::Vent,
@@ -3683,7 +3534,6 @@ fn named_actor(name: ActorName) -> (ActorName, RoomActor) {
     (name, actor)
 }
 
-/// Builds the list from its actors in order: a Ridley, a warning or an overlay heads it.
 fn station_actors<T>(rows: &[T], build: impl Fn(&T) -> (ActorName, RoomActor)) -> StationActors {
     let mut actors = StationActors::empty();
     for (index, row) in rows.iter().enumerate() {
@@ -3797,10 +3647,6 @@ impl StationVector {
         })
     }
 
-    /// The frame, if the actors run: the random sequence's step is not this spec's (G2),
-    /// so a burst's draw returns the number the vector states after the turns. The step
-    /// must be given the vector's starting number, so a model that draws from any other
-    /// number fails.
     fn run(&self, actors: &mut StationActors, start: &FrameStart) -> Option<ActorsFrame> {
         if self.runs == Some(false) {
             return None;

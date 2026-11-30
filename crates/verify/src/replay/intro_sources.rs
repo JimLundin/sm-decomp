@@ -1,5 +1,3 @@
-//! Recorded successors of an intro seed, in the movie's continuous coordinates.
-
 use super::{
     Sources, data_failure,
     index::{Case, InputProvider, Start},
@@ -167,7 +165,6 @@ impl RecordCut {
     }
 }
 
-/// The case's comparison coordinates may start in the row after its handoff record.
 pub(super) fn visit(
     mut rows: Rows<'_>,
     mut previous: FrameRecord,

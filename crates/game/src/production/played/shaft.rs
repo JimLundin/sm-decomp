@@ -1,9 +1,3 @@
-//! The Ceres shaft: the elevator's pad and the cover below it, and the overlay's lights.
-//!
-//! In the shaft as she arrives, the elevator's pad holds her: while it does, her moves and her
-//! animation don't run, and the pad sets her height after her frame. The shaft's overlay, run
-//! with the room's enemies, steps the lights, whose beacon sets screen colours.
-
 pub(super) mod actor_picture;
 pub mod vent;
 
@@ -25,27 +19,18 @@ pub(super) mod dust;
 
 pub use burst::{BurstArt, ShaftEffects};
 
-/// Complete B8 state for the escape room's overlay, rotation and mounted vents.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EscapeShaft {
-    /// The overlay and its current rumble.
     pub overlay: ShaftOverlay,
-    /// The room's complete stationary effect pool.
     pub effects: ShaftEffects,
-    /// The late view and the next sample.
     pub rotation: ShaftRotation,
-    /// Mounted vents in population order.
     pub vents: Vec<MountedVent>,
-    /// Drawing clocks of the overlay and mounted vents.
     pub actor_clocks: actor_picture::Clocks,
-    /// The elevator has taken ordinary control.
     pub locked: bool,
 }
 
-/// Imported samples in playback order.
 pub type Track = [TiltSample; data::assets::shaft::ROTATION_SAMPLES];
 
-/// Convert the asset order to the clean rotation content.
 #[must_use]
 pub fn track(shaft: &data::assets::shaft::Shaft) -> Track {
     shaft.rotation.map(|sample| TiltSample {
@@ -105,7 +90,6 @@ impl EscapeShaft {
         ))
     }
 
-    /// The overlay's turn. A burst reads `drawn`, the number the station's draw returns.
     pub(super) fn overlay_turn(
         &mut self,
         state: &super::State,
@@ -123,8 +107,6 @@ impl EscapeShaft {
         Ok(turn)
     }
 
-    /// The turn of the mounted vent at `index`, with its drawing's participation; none for a
-    /// vent the shaft doesn't hold.
     pub(super) fn run_vent(
         &mut self,
         index: usize,
@@ -197,14 +179,12 @@ impl EscapeShaft {
 }
 
 impl station::State {
-    /// The pad's run, which sets `samus`'s height while it holds her.
     pub(super) fn pad(&self, samus: &mut samus_movement::Samus, rules: &Rules) -> PadAndCover {
         shaft::run_pad(self.pad_and_cover, samus, &rules.ceres)
     }
 }
 
 impl super::State {
-    /// The calm shaft's overlay's turn: its lights' step.
     pub(super) fn calm_overlay(&self, rules: &Rules) -> Result<OverlayTurn, Fault> {
         if self.station.stage == boss_ceres_ridley::Stage::Escape {
             return Err(Fault::Escape);

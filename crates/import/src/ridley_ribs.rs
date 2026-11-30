@@ -1,5 +1,3 @@
-//! Read the object strips for Ridley's ordinary ribs animation.
-
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use data::assets::ridley_ribs::{Art, STRIP_WORDS, Strip, Strips};
@@ -11,10 +9,6 @@ const ENTRY_BYTES: usize = 6;
 const TABLE_BYTES: usize = 4 * ENTRY_BYTES + 2;
 const STRIP_BYTES: usize = 2 * STRIP_WORDS;
 
-/// Read all three ribs looks and validate the reference cycle.
-///
-/// # Errors
-/// A missing or malformed cycle, or unreadable strip, returns its fault.
 pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     let read = Reader::new(rom, "Ceres Ridley ribs cycle");
     let (entries, terminator) = read.bytes(TABLE, TABLE_BYTES)?.as_chunks::<ENTRY_BYTES>();

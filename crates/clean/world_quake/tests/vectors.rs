@@ -1,5 +1,3 @@
-//! Run the supplied world-quake vectors against the public model.
-
 use core::num;
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
@@ -26,7 +24,6 @@ enum Source {
     Constructed,
 }
 
-/// The vector file's State: remaining, phase, and the kind exactly while remaining is over 0.
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Record {
@@ -107,7 +104,6 @@ struct Vector {
 }
 
 impl Vector {
-    /// The frame's starts and stops, in the order the file states them.
     fn orders(&self) -> Vec<ShakeOrder> {
         let start = self.start.map(|start| ShakeOrder::Start {
             kind: start.kind,
@@ -134,7 +130,6 @@ impl Vector {
         })
     }
 
-    /// Run the vector's frame on `state`: its starts and stops, Drawing's query, the update.
     fn run(&self, state: &mut State) -> TestResult {
         let id = &self.id;
         assert_eq!(*state, self.before.state()?, "{id}: before");
@@ -190,8 +185,6 @@ fn check_admission(admission: &Admission) -> TestResult {
     Ok(())
 }
 
-/// The State a vector starts from: its own, restored, or the full result of the vector it
-/// continues, restored; a continuation also runs on the uninterrupted result.
 fn starting_state(
     vector: &Vector,
     completed: &BTreeMap<String, State>,
@@ -210,7 +203,6 @@ fn starting_state(
     restore(*prior)
 }
 
-/// The spec's entries, each checked by recorded vectors and by constructed ones.
 const ENTRIES: [&str; 5] = [
     "QuietQuakePhase",
     "ShakeStarts",

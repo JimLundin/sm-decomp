@@ -1,6 +1,3 @@
-//! Runs every vector of `scenarios/vectors/screens-arrival.toml` through the model. The file's
-//! header gives its format; any key it doesn't name fails the read.
-
 use core::num::Wrapping;
 
 use crate::{
@@ -47,7 +44,6 @@ struct RulesRow {
     rhythm: FadeFrames,
 }
 
-/// The status bar's wait as the vectors write it; its frames are in `paused`.
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 enum BarRow {
     NotBegun,
@@ -182,10 +178,8 @@ struct IndexedNow {
     now: String,
 }
 
-/// The base the vector file writes its numbers in: hexadecimal.
 const VECTOR_NUMBER_BASE: u32 = 16;
 
-/// A number as the vector file writes it, in hexadecimal.
 fn hex(text: &str) -> u16 {
     u16::from_str_radix(text, VECTOR_NUMBER_BASE).unwrap()
 }
@@ -201,8 +195,6 @@ fn place([x, y]: &[String; 2]) -> Pair<Wrapping<u16>> {
     }
 }
 
-/// Sixteen colours in order. Black stands in for any colour a vector doesn't give: such a
-/// vector checks no colour.
 fn row_colours(row: Option<&Vec<String>>) -> RowColours {
     let mut colours = RowColours([Colour::BLACK; ROW_COLOURS]);
     for (slot, text) in colours.0.iter_mut().zip(row.into_iter().flatten()) {
@@ -211,7 +203,6 @@ fn row_colours(row: Option<&Vec<String>>) -> RowColours {
     colours
 }
 
-/// The goal colours a vector gives, all black where it gives none.
 fn goal(row: Option<&GoalColoursRow>) -> Palette {
     let Some(row) = row else {
         return Palette([Colour::BLACK; PALETTE_SLOTS]);
@@ -223,7 +214,6 @@ fn goal(row: Option<&GoalColoursRow>) -> Palette {
     goal
 }
 
-/// The goal colours a vector expects after its frame: those before, with the listed ones.
 fn goal_after(before: &Palette, listed: Option<&Vec<IndexedGoal>>) -> Palette {
     let mut goal = before.clone();
     for listed in listed.into_iter().flatten() {
@@ -232,8 +222,6 @@ fn goal_after(before: &Palette, listed: Option<&Vec<IndexedGoal>>) -> Palette {
     goal
 }
 
-/// The start the vector gives. Where it gives no start, her place is `arrival_x` at the top
-/// and the view and station stand-ins: such a vector reads only her x and the own colours.
 fn start(inputs: Option<&InputsRow>) -> Start {
     let arrival_x = inputs.map_or(Wrapping(0), |row| Wrapping(hex(&row.arrival_x)));
     let given = inputs.and_then(|row| row.start.as_ref());
@@ -257,7 +245,6 @@ fn start(inputs: Option<&InputsRow>) -> Start {
     }
 }
 
-/// What the start's loading reports this frame, by the vector.
 fn news(inputs: Option<&InputsRow>) -> Set<LoadingNews> {
     let mut news = Set::default();
     if let Some(row) = inputs {
@@ -267,7 +254,6 @@ fn news(inputs: Option<&InputsRow>) -> Set<LoadingNews> {
     news
 }
 
-/// What differs between the vector's output and the report, one line each.
 fn output_mismatches(output: Option<&OutputRow>, report: &Report, goal: &Palette) -> Vec<String> {
     let mut wrong = Vec::new();
     let arrives = output.and_then(|o| o.arrives.as_ref()).map(place);
@@ -304,7 +290,6 @@ fn output_mismatches(output: Option<&OutputRow>, report: &Report, goal: &Palette
     wrong
 }
 
-/// The screen's colours the vector lists, then every other one against its goal.
 fn colour_mismatches(row: &OutputRow, report: &Report, goal: &Palette) -> Vec<String> {
     let Some(now) = &row.now else {
         return Vec::new();
@@ -320,7 +305,6 @@ fn colour_mismatches(row: &OutputRow, report: &Report, goal: &Palette) -> Vec<St
     palette_mismatches("colour", &expected, &arrival.colours)
 }
 
-/// Each colour that differs between two palettes, one line each.
 fn palette_mismatches(what: &str, expected: &Palette, got: &Palette) -> Vec<String> {
     (0..PALETTE_SLOTS)
         .filter(|&i| expected.0[i] != got.0[i])
@@ -334,7 +318,6 @@ fn palette_mismatches(what: &str, expected: &Palette, got: &Palette) -> Vec<Stri
         .collect()
 }
 
-/// What differs between the new game's start the vector expects and the one handed on.
 fn start_mismatches(row: &StartOutRow, handed: &NewGameStart, goal: &Palette) -> Vec<String> {
     let GoalAfter::Kept = row.goal;
     let expected = NewGameStart {
@@ -353,7 +336,6 @@ fn start_mismatches(row: &StartOutRow, handed: &NewGameStart, goal: &Palette) ->
     }
 }
 
-/// Runs a vector in which the new game begins; what it gets wrong, one line each.
 fn run_begins(vector: &Vector, begins: &BeginsRow) -> Vec<String> {
     let inputs = vector.inputs.as_ref();
     let handed_goal = goal(inputs.and_then(|row| row.colours.as_ref()));
@@ -381,7 +363,6 @@ fn run_begins(vector: &Vector, begins: &BeginsRow) -> Vec<String> {
     wrong
 }
 
-/// Runs a vector of one frame from a State; what it gets wrong, one line each.
 fn run_frame(vector: &Vector, before: StateRow) -> Vec<String> {
     let rules = vector
         .rules
@@ -426,7 +407,6 @@ fn run_frame(vector: &Vector, before: StateRow) -> Vec<String> {
     wrong
 }
 
-/// Runs one vector; what it gets wrong, one line each.
 fn run(vector: &Vector) -> Vec<String> {
     match (&vector.begins, vector.before) {
         (Some(begins), None) => run_begins(vector, begins),

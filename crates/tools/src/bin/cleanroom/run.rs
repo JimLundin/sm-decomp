@@ -30,14 +30,9 @@ const PROXIES: &[&str] = &[
     "rustup",
 ];
 const TRUSTED: &[&str] = &["Cargo.toml", "tools/cleanroom/allowed_deps.txt"];
-/// The box's first process, which the host's `/usr/bin/python3` runs inside the box: it imports
-/// only the standard library and runs on Python 3.12.
 const BOX: &str = "tools/src/sm_tools/cleanroom/shell/box.py";
-/// The relay outside the box, a module of the tools project.
 const RELAY: &str = "sm_tools.cleanroom.shell.box_relay";
 const RELAY_ENVIRONMENT: &str = "target/cleanroom-relay";
-/// The relay's socket in the box. The name scan is served there, from outside, so the
-/// lexicon never enters the box.
 const SOCKET: &str = "/opt/cleanroom/api.sock";
 
 pub struct Sandbox {
@@ -52,8 +47,6 @@ fn which(name: &str) -> Result<PathBuf, String> {
 }
 
 impl Sandbox {
-    /// The box on an export: the export writable at its own path, but for the parts of its
-    /// `.git` a session may not change.
     pub fn new(export: &Path, repo: &Path, lane: &Path) -> Result<Self, String> {
         let mut cell = Self::bare(export, repo, lane)?;
         cell.mount(export, export, true)?;
@@ -69,10 +62,6 @@ impl Sandbox {
         Ok(cell)
     }
 
-    /// The box with no network, no capabilities and a read-only root, holding the system, the
-    /// toolchain, this binary and the trusted files read-only, a fresh `/tmp` as `HOME` and
-    /// `CARGO_HOME`, and nothing of the host's beyond what the caller mounts. It starts in
-    /// WORKDIR; LANE holds the box's passwd and group files.
     pub fn bare(workdir: &Path, repo: &Path, lane: &Path) -> Result<Self, String> {
         let uid = output(Command::new("id").arg("-u"))?;
         let gid = output(Command::new("id").arg("-g"))?;
@@ -194,10 +183,6 @@ impl Sandbox {
     }
 }
 
-/// The tools project's Python, in an environment of its own that uv syncs to the project's
-/// lock without the dev group, so no test or coverage tool's start-up hook runs in the relay.
-/// The relay runs on it directly rather than under `uv run`, whose Python is uv's child:
-/// `serve` exits when its parent is not this process.
 fn tools_python(repo: &Path) -> Result<PathBuf, String> {
     let path = output(
         Command::new("uv")
@@ -213,8 +198,6 @@ fn tools_python(repo: &Path) -> Result<PathBuf, String> {
     Ok(PathBuf::from(path.trim()))
 }
 
-/// The relay's command on PYTHON. `-I` keeps the working directory and the `PYTHON*`
-/// environment off its import path.
 fn box_relay(python: &Path) -> Command {
     let mut cmd = Command::new(python);
     cmd.args(["-I", "-m", RELAY]);
@@ -282,22 +265,16 @@ fn cli() -> Result<PathBuf, String> {
     std::env::var_os("CLAUDE_BIN").map_or_else(|| which("claude"), |p| Ok(PathBuf::from(p)))
 }
 
-/// The CLI's version as it prints it.
 fn version(cli: &Path) -> Result<String, String> {
     Ok(output(Command::new(cli).arg("--version"))?
         .trim()
         .to_owned())
 }
 
-/// Where the last passing probe records the CLI's version: beside the lane folders, since each
-/// export makes a fresh one.
 fn probed() -> Result<PathBuf, String> {
     Ok(exports_root()?.join("cli-version"))
 }
 
-/// `cleanroom run --probe NAME`: the box on NAME's export with a probe that writes there and
-/// tries to read outside, then the mounted CLI's `--version`. It passes when the probe is
-/// confined and the CLI is the one the last passing probe ran, and records that version.
 pub fn probe(name: &str) -> Result<(String, bool), String> {
     probe_at(&Lane::of(name)?, &repo()?, &cli()?, &probed()?)
 }
@@ -366,7 +343,6 @@ fn probe_at(lane: &Lane, repo: &Path, cli: &Path, record: &Path) -> Result<(Stri
     Ok((out, false))
 }
 
-/// Refuses a session whose CLI is not the one the last passing probe ran.
 fn check_probed(cli: &Path, record: &Path) -> Result<(), String> {
     let now = version(cli)?;
     let last = fs::read_to_string(record).unwrap_or_default();
@@ -467,8 +443,6 @@ pub fn run(name: &str, brief: Option<&Path>) -> Result<(String, bool), String> {
     }
 }
 
-/// The CLI's command line. Besides the box, the CLI loads no settings file, MCP server, skill,
-/// command, hook, plugin sync or CLAUDE.md of its own accord.
 fn session_argv(model: &str) -> Vec<String> {
     [
         &format!("{TOOLS}/claude"),
@@ -561,10 +535,6 @@ struct ScanRequest {
     file: Vec<ScanFile>,
 }
 
-/// The host side of the box's name scan: per file of a request, its new hits' count and lines
-/// and the bytes of its lines the export's first commit doesn't hold, a tab between each, and
-/// never the words that hit. Each file's start is read from LANE's baseline, which the box
-/// can't reach, so a request can't name what a file started as.
 pub fn names(request: &str, trusted: &Path, lane: &Path) -> Result<(String, bool), String> {
     let (lex, allow) = vocabulary(trusted)?;
     let lane = Lane {
@@ -623,7 +593,6 @@ fn names_in(
     Ok((out, total > 0))
 }
 
-/// Sends the files to the relay's scan and returns its answer.
 fn scan_remote(socket: &Path, files: Vec<ScanFile>) -> Result<String, String> {
     let body = toml::to_string(&ScanRequest { file: files }).map_err(|e| e.to_string())?;
     let mut stream = UnixStream::connect(socket)

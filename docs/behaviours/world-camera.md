@@ -1,5 +1,7 @@
 # The camera following Samus: behaviour spec
 
+Mechanisms: none
+
 What the player sees the screen do as Samus moves through a room: how the view follows her across
 and down, how far ahead of her it looks, how fast it moves, and how the room keeps it from showing
 what it may not. Written behaviour first, from the oracle's records over time. Vectors:
@@ -633,3 +635,83 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
    room's table").
 2. The lead settings other than `Ahead` have constructed vectors only: no recorded row meets the
    bosses that set them; a Crocomire or Kraid segment would promote them.
+
+## Source references
+
+- [clean/types/src/lib.rs](../../crates/clean/types/src/lib.rs)
+  - `RememberedHeightFraction` (`VerticalFraction`, `VerticalFraction::ZERO`)
+  - `Remembering` (`PlacementY`)
+- [src/axis.rs](../../crates/clean/world_camera/src/axis.rs)
+  - `ClosedScreens` (`Axis`, `Line::whole`, `Line<'a>::held_back`, `Line<'a>::limit_back`,
+    `Line<'a>::limit_forward`, `Line<'a>::past_floor`, `Line<'a>::push_ahead`,
+    `Line<'a>::push_back`, `edge`)
+  - `CreepReadsRightward` (`Line<'a>::ease_out`)
+  - `DownwardLooksAhead` (`Axis`, `Line<'a>::looks_from`)
+  - `FollowingHer` (`Line::moved`, `Line::speed`, `Line<'a>::follow`)
+  - `PushCarries` (`Line<'a>::push_ahead`, `Line<'a>::push_back`)
+  - `RoomEdges` (`Axis`, `Line::far`, `Line<'a>::limit_back`, `Line<'a>::limit_forward`,
+    `Line<'a>::stop_past`, `ROOM_START`)
+  - `Settling` (`Axis`, `Line<'a>::ease_back`, `Line<'a>::ease_out`, `Line<'a>::follow`,
+    `Line<'a>::held_back`, `Line<'a>::past_floor`, `Line<'a>::settle`)
+  - `ShortScreens` (`Line::margin`, `Line<'a>::margin_at`, `Line<'a>::settle`, `NO_MARGIN`)
+  - `TimeStopped` (`Line<'a>::follow`)
+  - 1.3 What it reads (Inputs) (`Axis`, `READ_POINT`)
+  - 2. Following her
+  - 3. Keeping the view in the room (`Axis`, `Line<'a>::follow`, `Line<'a>::limit`, module)
+  - 4. Order that matters (`Line<'a>::new`)
+- [src/follow.rs](../../crates/clean/world_camera/src/follow.rs)
+  - `AimingHeight` (`aim`)
+  - `CreepReadsRightward` (`speed`)
+  - `FollowingHer` (`Going`, `Move`, `before`, `chase`, `distance`, `exceeds`, `speed`)
+  - `HeldFrames` (`aim`)
+  - `LeadingHer` (`aim`)
+  - `RememberedHeightFraction` (`distance`)
+  - 2. Following her
+  - 3. Keeping the view in the room (`Move`)
+- [src/input.rs](../../crates/clean/world_camera/src/input.rs)
+  - `AimingHeight` (`MotionOutputs::rising`, `Reading`, `Reading::rising`)
+  - `GoingBackwards` (module, `MotionOutputs::leap`, `MotionOutputs::reading`,
+    `MotionOutputs::turns`, `Reading`, `TurnsRound`)
+  - `HeldFrames` (module, `Motion`, `Motion::placed`, `Motion::reading`, `MotionOutputs`, `Reading`,
+    `Samus::motion`)
+  - `LeadingHer` (`LeadSetting`, `Reading::backwards`, `Samus::facing`)
+  - `RememberedHeightFraction` (`MotionOutputs::placed`)
+  - `Remembering` (`Motion::placed`, `MotionOutputs::placed`)
+  - `TheLeadSetting` (`Frame::lead`, `LeadChanges`, `LeadChanges::applied`, `LeadSetting`)
+  - `TimeStopped` (`Frame::time_stopped`)
+  - 1.3 What it reads (Inputs) (`Frame`, module, `Samus`)
+- [src/lib.rs](../../crates/clean/world_camera/src/lib.rs)
+  - `AimingHeight`
+  - `ClosedScreens`
+  - `FollowingHer`
+  - `HeldFrames` (`Camera`, `Camera::initialise`, `Camera::last_read`, `Camera::restore`,
+    `Camera::step`, `Camera::step::Self`, `Camera::with_view`)
+  - `LeadingHer` (`Camera::lead`, module)
+  - `RememberedHeightFraction` (`Camera`, `Camera::initialise`, `Camera::restore`,
+    `Camera::vertical_fraction`, `Camera::with_remembered`, `Camera::with_view`)
+  - `Remembering` (`Camera`, `Camera::restore`, `Camera::seen`, `Camera::step`,
+    `Camera::step::Self`, `Camera::with_remembered`, `RememberedPosition`)
+  - `RoomEdges` (module, `ViewPosition`)
+  - `Settling`
+  - `TheLeadSetting` (`Camera`, `Camera::change_lead`, `Camera::initialise`, `Camera::lead`,
+    `Camera::restore`, `Camera::step`)
+  - `TimeStopped`
+  - 1.3 What it reads (Inputs) (`Camera`)
+  - 4. Order that matters (`Camera::step`)
+- [src/room.rs](../../crates/clean/world_camera/src/room.rs)
+  - `AimingHeight` (`Heights`)
+  - `BelowTheRoom` (`Room::new`, `Room::run`, `Room::screen`)
+  - `ClosedScreens`
+  - 6. Open questions (`Room::screen`)
+  - `RoomEdges` (`Room::last`)
+  - `ScreensRunOn` (`Room::run`, `Room::screen`)
+  - `ShortScreens`
+  - 1.3 What it reads (Inputs) (module, `Room`, `Room::screen`)
+  - 5. Out of scope, and who supplies it (`Room`)
+- [src/rules.rs](../../crates/clean/world_camera/src/rules.rs)
+  - `ClosedScreens` (`Rules::push`)
+  - `FollowingHer` (`Rules::extra`)
+  - `LeadingHer` (`Leads`, `Rules::ahead`, `Rules::keep_left`, `Rules::keep_right`, `Rules::lead`,
+    `Rules::near`)
+  - `RememberedHeightFraction` (`Rules::extra`)
+  - `ShortScreens` (`Rules::margin`)

@@ -1,5 +1,3 @@
-//! Exercise the supplied recorded and constructed draws through the public model.
-
 use std::collections::BTreeMap;
 
 use game_random::{RandomNumber, RandomSequence, advance_random};
@@ -44,7 +42,6 @@ fn supplied_draws() -> Result<(), Box<dyn std::error::Error>> {
                 let saved = *completed.get(previous).ok_or_else(|| {
                     format!("{}: continuation {previous} has not completed", vector.id)
                 })?;
-                // Draw both on the carried state and after a save and restore.
                 let mut carried = saved;
                 assert_draw(&vector, &mut carried);
                 saved

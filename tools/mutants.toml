@@ -2071,7 +2071,6 @@ name = "shaft-sound-service-before-offer"
 responsibility = "audio-sender"
 file = "crates/game/src/production/played/shaft_sound.rs"
 before = '''        let offer = next.offer(turn)?;
-        // Brightening can run the actor on the same cut that releases the hold.
         if doors.room_sounds[RoomSound::LetThrough] {
             next.permission = Sounds::Enabled;
         }

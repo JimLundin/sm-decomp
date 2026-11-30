@@ -1,6 +1,3 @@
-//! Finite production recipes shared by the application and indexed replay.
-//! Each advance carries complete clean state and publishes the complete model output.
-
 use self::played::discovery;
 use self::played::explosion;
 use self::played::flashback;
@@ -43,348 +40,192 @@ pub use immutable::CameraRules;
 pub use movement::MovementInputs;
 use played::{departure, landing_site};
 
-/// A concrete clean entry supported by this engine.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope {
-    /// The live shaft dispatch through the Landing Site loader.
     Escape,
-    /// The shaft blackout and its suspended departure.
     Blackout,
-    /// The complete intro with a selected encounter input.
     Intro,
-    /// The intro room start and its ordinary first turn.
     IntroRooms,
-    /// Recorded intro pad and Samus update authority.
     Playback,
-    /// Cartridge persistence.
     SaveFiles,
-    /// The continuous station, flight and Landing Site loader.
     Departure,
-    /// The first Landing Site work interval.
     LandingSite,
-    /// Scheduled flight to Zebes and its drawing and health outputs.
     Zebes,
-    /// Carried movement, appearance and camera through an ordinary opportunity.
     Connected,
-    /// The Zebes flashback encounter at its cinematic actor turn.
     Flashback,
-    /// The intro discovery encounter at its room turn.
     Discovery,
-    /// Scoped Health and its late Drawing and HUD consumers.
     HealthTail,
-    /// Movement and semantic pose.
     Movement,
-    /// Ordinary Movement carried through Contact and touchdown graphics.
     MovementTouchdown,
-    /// Audio transport, one frame at a time.
     Audio,
-    /// Quiet ordinary power flight with ordered single-box Ceres-door contact.
     WeaponsContact,
-    /// Ordinary missiles in the intro fight.
     IntroMissiles,
-    /// Following camera and retained receipts.
     Camera,
-    /// Semantic animation and sound requests.
     Appearance,
-    /// Run inventory, events and remembered places.
     Progress,
 }
 
-/// Complete initial state, admitted once rather than reconstructed each cut.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProductionSeed {
-    /// The shaft or its continuing cinematics and saved cartridge.
     Escape(Box<escape_departure::State>),
-    /// The shaft blackout and its suspended departure.
     Blackout(Box<blackout::State>),
-    /// The complete intro and its displayed palette.
     Intro(Box<played::intro::State>),
-    /// The intro room join from one complete origin.
     IntroRooms(Box<intro_rooms::Scoped>),
-    /// Complete recorded pad phase.
     Playback(playback::ScenePhase),
-    /// Complete cartridge, working profile and pending work.
     SaveFiles(Box<save_files::State>),
-    /// The continuous station, flight and Landing Site loader.
     Departure(Box<departure::Run>),
-    /// Complete state carried into or through the receiving load.
     LandingSite(Box<landing_site::Run>),
-    /// Complete flight, palette, sprite buffer and retained destination.
     Zebes(Box<zebes::State>),
-    /// Complete coupled owners and any actual pending semantic work.
     Connected(Box<connected::State>),
-    /// Complete flashback encounter State, including any pending start.
     Flashback(Box<flashback::EncounterState>),
-    /// Complete discovery encounter State, including every particle and the baby.
     Discovery(Box<discovery::DiscoveryState>),
-    /// Complete current Health, Drawing history and gauge from a single origin.
     HealthTail(Box<health_tail::State>),
-    /// Full movement memory.
     Movement(samus_movement::Samus),
-    /// Movement, preceding Figure and the current audio transport.
     MovementTouchdown(Box<movement_touchdown::State>),
-    /// Complete audio transport State; restoration never initializes it.
     Audio(Box<audio_transport::State>),
-    /// Full ordinary power shot/trail/spacing state.
     WeaponsContact(Box<weapons_projectiles::State>),
-    /// Complete cinematic weapon State and pending sprite publication.
     IntroMissiles(Box<intro_missile_scope::State>),
-    /// Full camera memory and receipt.
     Camera(world_camera::Camera),
-    /// Her whole appearance State.
     Appearance(samus_appearance::AppearanceState),
-    /// Full run progress.
     Progress(Box<run_progress::Progress>),
 }
 
-/// Independent stimuli for one selected entry.
 pub enum AdvanceInput<'a> {
-    /// The shaft blackout and its suspended departure.
     Blackout(blackout::Cut),
-    /// An intro work-frame boundary.
     Intro(played::intro::FrameEnd),
-    /// A causal intro room opportunity.
     IntroRooms(intro_rooms::Opportunity),
-    /// The next authorized scene phase and any completed drawing opportunity.
     Flashback(flashback::Cut<'a>),
-    /// Scene start and/or the actual room actor opportunity at this cut.
     Playback(playback::Cut),
-    /// The current cartridge operation.
     SaveFiles(save_files::Input<'a>),
-    /// Cinematic weapon work, encounter and presentation opportunities.
     IntroMissiles(intro_missile_scope::Input<'a>),
-    /// The next authorized scene phase and any completed drawing opportunity.
     Discovery(discovery::Frame),
-    /// The continuous station, flight and Landing Site loader.
     Departure(departure::Input),
-    /// T1 work and transfer receipts for the receiving load.
     LandingSite(landing_site::Work),
-    /// A scheduled flight cut.
     Zebes(screens_zebes::FrameAdvance),
-    /// One whole scoped Health frame and its Drawing and HUD consumers.
     HealthTail(&'a health_tail::Frame),
-    /// Independently admitted unselected stimuli for one connected ordinary frame.
     Connected {
-        /// Complete current inputs; selected feedback is derived internally.
         inputs: &'a connected::inputs::Inputs,
     },
-    /// A scoped ordinary frame with the current early map inputs.
     ConnectedMap {
-        /// Complete current ordinary Movement and Appearance inputs.
         inputs: &'a connected::inputs::Inputs,
-        /// Current early map premises.
         map: connected::early_map::Inputs<'a>,
     },
-    /// Every changing movement dependency must be supplied by its producer or admitted source.
     Movement {
-        /// Current admitted movement stimuli.
         inputs: MovementInputs,
-        /// Read-only admitted collision geometry and reaction permissions.
-        /// Queries must not mutate an external gameplay owner or publish outputs.
         world: world::Admitted<'a>,
     },
-    /// Ordinary Movement with its admitted Contact and graphics opportunities.
     MovementTouchdown(movement_touchdown::Input<'a>),
-    /// One frame of audio transport: its queue offers and its borrowed cadence.
     Audio {
-        /// The frame's offers, in the order their producers made them.
         offers: &'a [audio_transport::Offer],
-        /// The frame's effect turns around its sender service, and its music turns.
         cadence: audio_transport::frame::FrameCadence,
     },
-    /// Independently admitted ordinary power inputs and current actor opportunities.
     WeaponsContact {
-        /// Actual controller, cannon, timing, inherited motion, camera and room inputs.
         input: &'a weapons_projectiles::UpdateInput,
-        /// Complete checked immutable terrain; reached unsupported cells reject the candidate.
         world: &'a weapons::QuietBeamWorld,
-        /// Every current door opportunity in the actual processing order.
         contacts: &'a [weapons::DoorOpportunity],
     },
-    /// Scoped ordinary power update, ordered contact and reached flying-picture insertion.
     WeaponsContactDrawing {
-        /// The bounded update and contact opportunity.
         shot: weapons::Opportunity<'a>,
-        /// Independently admitted inputs at the flying-picture insertion point.
         drawing: weapons::FlyingDraw<'a>,
     },
-    /// Actual movement placement, lead, room screens and time permission.
     Camera(&'a world_camera::Frame<'a>),
-    /// One frame of her appearance: its facts, once each, and its parts.
     Appearance(&'a samus_appearance::Frame),
-    /// Actual ordered world/inventory reports.
     Progress(&'a [run_progress::Report]),
-    /// A required producer has no admitted value at this boundary.
     Missing(Scope),
 }
 
-/// Fresh complete outputs from the selected entry.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProductionOutputs {
-    /// The cinematic and its consumers on this cut.
     Explosion(Box<explosion::Output>),
-    /// The shaft blackout and its suspended departure.
     Blackout(Box<blackout::Output>),
-    /// The intro's completed frame publications, if work finished.
     Intro(Option<Box<screens_intro::Report>>),
-    /// The first turn when it completed.
     IntroRooms(Option<Box<intro_rooms::FirstTurn>>),
-    /// Requests to the surrounding owners and the completed sprite publication.
     Flashback(flashback::Publication),
-    /// Recorded pad and immediate update authority publications.
     Playback(playback::CutReport),
-    /// The full battery image and operation receipt.
     SaveFiles(Box<save_files::Output>),
-    /// Complete scoped cinematic weapon requests and publication.
     IntroMissiles(Box<intro_missile_scope::Output>),
-    /// Requests to the surrounding owners and the completed sprite publication.
     Discovery(discovery::Publication),
-    /// The receiving load publishes its progress and live writes in State.
     LandingSite,
-    /// The flight and its consumers on this cut.
     Zebes(Box<zebes::Output>),
-    /// One scoped Health frame's requests and gauge redraw.
     HealthTail(health_tail::Output),
-    /// Complete new selected outputs and actual semantic progress.
     Connected(Box<connected::Outputs>),
-    /// Every movement receipt, including requests and placements.
     Movement(samus_movement::Outcome),
-    /// Movement and completed touchdown consumer publications.
     MovementTouchdown(Box<movement_touchdown::Outputs>),
-    /// The frame played; its published replies are read back from the held State.
     Audio,
-    /// Every weapons request and supplied contact receipt.
     WeaponsContact(weapons::WeaponsOutputs),
-    /// Scoped weapons requests, ordered contact and exact flying-picture insertion.
     WeaponsContactDrawing(Box<weapons::ShotDrawingOutputs>),
-    /// Complete resulting camera and retained receipt.
     Camera(world_camera::Camera),
-    /// Her appearance frame's complete outputs: sounds, contact, cannon and dry colours.
     Appearance(samus_appearance::FrameOutputs),
-    /// Progress changed only its held complete State and emits no requests.
     Progress,
 }
 
-/// Why a selected start or checkpoint cannot be admitted.
 #[derive(Debug, PartialEq, Eq)]
 pub enum AdmissionFault {
-    /// The continuous station, flight and Landing Site loader.
     Departure(departure::Fault),
-    /// The shaft blackout and its suspended departure.
     Blackout(blackout::Fault),
-    /// The saved playback progress or pad is outside its content.
     Playback,
-    /// Inconsistent flight owners or missing content.
     Zebes(zebes::Fault),
-    /// Complete connected owner/content relation is invalid.
     Connected(connected::Fault),
-    /// State, content and rules must select the same entry.
     WrongScope,
-    /// A selectable semantic pose has no body content.
     MissingPose(types::Pose),
-    /// Duplicate keys disagree about their data.
     ConflictingPose(types::Pose),
-    /// Carried touchdown Figure belongs to another movement pose.
     MovementTouchdownFigure,
-    /// Carried scoped Health belongs to a different authenticated origin.
     HealthTailOrigin,
-    /// Audio content or a saved transport State violates an admission invariant.
     Audio(audio::Fault),
-    /// Invalid restored shot or content references.
     Weapons(crate::weapons_projectiles_bridge::Fault),
-    /// A semantic figure has conflicting or missing clip content.
     Appearance(ClipFault),
-    /// A checkpoint belongs to other content.
     ContentChanged,
-    /// A checkpoint belongs to other rules.
     RulesChanged,
-    /// The checkpoint's bytes don't decode as the State.
     Checkpoint(canonical::DecodeError),
 }
 
-/// Missing selected production behaviour remains visible.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unsupported {
-    /// The shaft blackout and its suspended departure.
     Blackout(blackout::Fault),
-    /// A required continuation beyond the intro scene provided here.
     Intro(played::intro::Fault),
-    /// The intro room join requires a producer or content outside its scope.
     IntroRooms(intro_rooms::Fault),
-    /// The cartridge cannot accept this request in its current state.
     SaveFiles(save_files::Fault),
-    /// The continuous station, flight and Landing Site loader.
     Departure(departure::Fault),
-    /// The receiving load needs an unavailable source or work opportunity.
     LandingSite(landing_site::Fault),
-    /// A required Zebes flight consumer or continuation is unavailable.
     Zebes(zebes::Fault),
-    /// A weapon impact cue needs its qualified sender mapping.
     WeaponImpactSound,
-    /// The scoped Health frame is outside the admitted clock, equipment or quiet HUD.
     HealthTailFrame,
-    /// No independent value or producer for the selected entry.
     MissingInput(Scope),
-    /// A selected pose requires unavailable semantic content.
     PoseContent(types::Pose),
-    /// Screen-facing moving elevator requires the retained ride body producer.
     ElevatorBody,
-    /// Geometry or room/screens does not describe a complete supported rectangle.
     BeamWorld,
-    /// A reached terrain cell requires geometry or a reaction outside this quiet recipe.
     ReactiveBeamWorld,
-    /// The supplied touchdown opportunity is stale or disagrees with the carried figure.
     MovementTouchdownCurrent,
-    /// The touchdown's graphics opportunity is in air other than dry.
     MovementTouchdownAir,
-    /// The reached Movement sound has no admitted Contact mapping.
     MovementTouchdownSound(types::SoundRequest),
-    /// A live, produced or muzzle envelope reaches an unsupported continuation.
     BeamContinuation,
-    /// A possible clip radius can create an unsupported contact span.
     BeamSpan,
-    /// The flying-picture insertion cannot consume the supplied drawing state.
     BeamDrawing,
-    /// The sprite budget can't place a draw.
     Sprites(crate::production::sprite_budget::Refusal),
 }
 
-/// A failed advance leaves state and publications unchanged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProductionFault {
-    /// Room content does not admit this entry.
     RoomLoad(room_loading::LoadFault),
-    /// A connected opportunity lacks actual current owners or supported inputs.
     Connected(connected::Fault),
-    /// Input belongs to another admitted entry.
     WrongScope,
-    /// Required production behaviour is unavailable.
     Unsupported(Unsupported),
-    /// The clean movement model does not name this pose, or the room refused her motion's
-    /// question (`TheRoomRefuses`).
     Movement(samus_movement::Unmoved<world::Refusal>),
-    /// Ordinary shot/content references do not support this update.
     Weapons(crate::weapons_projectiles_bridge::Fault),
-    /// A required animation figure has no imported clip.
     Appearance(ClipFault),
 }
 
-/// Complete selected State lacks an approved durable codec.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SaveFault {
-    /// Live behaviour is available, but this complete clean State cannot yet be encoded.
     Unsupported(Scope),
 }
 
-/// Canonical state bytes bound to an exact in-memory context.
-/// Durable context encoding requires clean rule serialization support.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SavedProduction {
     state: Vec<u8>,
     context: Arc<Context>,
 }
 
-/// One admitted entry with immutable context and one writable clean state owner.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Production {
     state: OwnedState,
@@ -392,11 +233,6 @@ pub struct Production {
 }
 
 impl Production {
-    /// Admit a complete initial state and its matching imported context.
-    ///
-    /// # Errors
-    /// Scope mismatches and invalid state or content are refused.
-    /// Owner-specific faults identify the rejected continuation or content relation.
     pub fn admit(
         seed: ProductionSeed,
         content: ProductionContent,
@@ -474,7 +310,6 @@ impl Production {
         })
     }
 
-    /// The active shaft blackout, before the running station receives dispatch.
     #[must_use]
     pub fn blackout(&self) -> Option<&blackout::State> {
         if let OwnedState::Blackout(state) = &self.state {
@@ -488,7 +323,6 @@ impl Production {
         }
     }
 
-    /// The active cinematic continuation, from a direct seed or its shaft dispatch.
     #[must_use]
     pub fn departure(&self) -> Option<&departure::Run> {
         if let OwnedState::Departure(run) = &self.state {
@@ -502,7 +336,6 @@ impl Production {
         }
     }
 
-    /// The exact battery image held by a cartridge scope.
     #[must_use]
     pub fn battery(&self) -> Option<types::save_files::BatteryImage> {
         match (&self.state, &self.context.content) {
@@ -519,13 +352,11 @@ impl Production {
         }
     }
 
-    /// The complete held state, including any scheduled controller changes.
     #[must_use]
     pub const fn state(&self) -> &OwnedState {
         &self.state
     }
 
-    /// Which concrete production entry was admitted.
     #[must_use]
     pub const fn scope(&self) -> Scope {
         match self.state {
@@ -553,10 +384,6 @@ impl Production {
         }
     }
 
-    /// Advance a candidate value and commit its state and complete outputs together.
-    ///
-    /// # Errors
-    /// Wrong scope and missing inputs do not advance state.
     pub fn advance(
         &mut self,
         input: AdvanceInput<'_>,
@@ -664,7 +491,6 @@ impl Production {
         Ok((state, outputs))
     }
 
-    /// Read the admitted audio transport, alone or carried with Movement's touchdown.
     #[must_use]
     pub fn transport(&self) -> Option<&audio_transport::State> {
         match &self.state {
@@ -692,10 +518,6 @@ impl Production {
         }
     }
 
-    /// Save the selected state and pending work with its immutable context in memory.
-    ///
-    /// # Errors
-    /// A model without a complete codec reports its selected scope explicitly.
     pub fn save(&self) -> Result<SavedProduction, SaveFault> {
         Ok(match &self.state {
             OwnedState::Playback(phase) => self.encode_save(*phase),
@@ -730,10 +552,6 @@ impl Production {
         }
     }
 
-    /// Restore directly; no initialization, model step or input replay occurs.
-    ///
-    /// # Errors
-    /// Checkpoint decoding, content and rule equality, and admission must all succeed.
     pub fn restore(
         saved: &SavedProduction,
         content: ProductionContent,

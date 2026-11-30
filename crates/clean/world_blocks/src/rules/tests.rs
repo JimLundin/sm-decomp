@@ -2,7 +2,6 @@ use core::fmt::Debug;
 
 use super::*;
 
-/// Each member of `K` is named by exactly one of `rows`; a failure names the member.
 fn names_every_member_once<K: Enum + Debug + PartialEq, A: Clone>(table: &str, rows: &[Row<K, A>]) {
     for (member, ()) in EnumMap::<K, ()>::from_fn(|_| ()) {
         let count = rows.iter().filter(|row| row.member == member).count();

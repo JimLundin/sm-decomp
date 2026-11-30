@@ -1,25 +1,14 @@
-//! Check 4: whether a spec, through its decode notes, mirrors the original's routines.
-//!
-//! Each spec entry (`### Id`) collects the addresses its section and the decode notes give it.
-//! An address belongs to the routine whose entry is the nearest known one at or below it, found
-//! by walking down the hashed routine set. An entry is single-routine when every address it
-//! cites is in one routine; a non-private model function (`pub`, `pub(crate)`, `pub(super)`)
-//! maps onto a routine when the first entry it names is single-routine.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::lexicon::Lexicon;
 use crate::scan::{Class, Finding};
 
-/// The gate: at most this share (in percent) of entries may come from a single routine.
 pub const SINGLE_ROUTINE_LIMIT: usize = 30;
 
-/// How far below an address the containing routine's entry may be.
 const ROUTINE_REACH: u32 = 0x2000;
 
 type Address = (String, u32);
 
-/// `$BB:OOOO`, and `$OOOO` in the bank last named on the same text.
 fn cited(text: &str) -> Vec<Address> {
     let mut out = Vec::new();
     let mut bank: Option<String> = None;
@@ -53,7 +42,6 @@ fn routine(lex: &Lexicon, (bank, offset): &Address) -> Address {
         .map_or_else(|| (bank.clone(), *offset), |o| (bank.clone(), o))
 }
 
-/// Spec entries in order, with their line and the text that cites their sources.
 fn entries(spec: &str) -> Vec<(String, usize, String)> {
     let mut out: Vec<(String, usize, String)> = Vec::new();
     let mut open = false;
@@ -73,13 +61,11 @@ fn entries(spec: &str) -> Vec<(String, usize, String)> {
     out
 }
 
-/// The identifiers of a text, in order.
 fn idents(text: &str) -> impl Iterator<Item = &str> {
     text.split(|c: char| !c.is_alphanumeric() && c != '_')
         .filter(|w| !w.is_empty())
 }
 
-/// Visibility immediately before a function, allowing qualifiers and restricted paths.
 fn is_visible(before: &[crate::text::SpannedToken]) -> bool {
     use crate::text::Tok;
     let mut end = before.len();
@@ -120,7 +106,6 @@ fn is_visible(before: &[crate::text::SpannedToken]) -> bool {
             .is_some_and(|t| t.token == Tok::Ident("pub".to_owned()))
 }
 
-/// Match code braces using lexical spans, then slice the original text to retain entry tags.
 fn public_fns(src: &str) -> Vec<(String, usize, String)> {
     use crate::text::{Tok, rust_spans};
     let tokens = rust_spans(src);
@@ -167,7 +152,6 @@ fn public_fns(src: &str) -> Vec<(String, usize, String)> {
                     Tok::Punct(')') => parens = parens.saturating_sub(1),
                     Tok::Punct('[') => brackets = brackets.saturating_add(1),
                     Tok::Punct(']') => brackets = brackets.saturating_sub(1),
-                    // Comparisons in const expressions and arrows in bounds are not generic delimiters.
                     Tok::Punct('<') if parens == 0 && brackets == 0 && depth == 0 => {
                         angles = angles.saturating_add(1);
                     }
@@ -197,7 +181,6 @@ fn public_fns(src: &str) -> Vec<(String, usize, String)> {
     out
 }
 
-/// Check 4. Returns the findings and a summary line; `failed` is set when a gate is crossed.
 pub fn check(
     lex: &Lexicon,
     spec_path: &str,

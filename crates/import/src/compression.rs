@@ -1,43 +1,20 @@
-//! The original's compression format, used for level data, tiles and tilemaps.
-//!
-//! The stream is a list of commands, each a header byte and its operands, ended by the byte
-//! 0xFF:
-//!
-//! - `cccLLLLL`: command `ccc`, length `LLLLL + 1`;
-//! - `111cccLL LLLLLLLL`: the extended header, command `ccc`, a 10-bit length plus one.
-//!
-//! Copies read the output byte by byte, so an overlapping copy repeats the bytes it has just
-//! written.
-
-/// The most bytes a stream may produce: one bank of work RAM, the largest destination.
 pub const OUTPUT_LIMIT: usize = 0x1_0000;
 
-/// The stream's terminator.
 const END: u8 = 0xff;
 
-/// The eight commands, by their 3-bit code.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Command {
-    /// 0: the next `length` bytes of the stream.
     DirectCopy,
-    /// 1: one operand byte, `length` times.
     ByteFill,
-    /// 2: two operand bytes, alternating, `length` bytes in all.
     WordFill,
-    /// 3: an operand byte, incremented after each output byte.
     SigmaFill,
-    /// 4: a copy from a 16-bit offset into the output.
     DictionaryCopy,
-    /// 5: the same, each byte inverted.
     InvertedDictionaryCopy,
-    /// 6: a copy from a byte's distance back from the output's end.
     SlidingCopy,
-    /// 7: the same, each byte inverted.
     InvertedSlidingCopy,
 }
 
 impl Command {
-    /// The command with code `code`'s low three bits.
     const fn from_code(code: u8) -> Self {
         match code & 7 {
             0 => Self::DirectCopy,
@@ -52,35 +29,24 @@ impl Command {
     }
 }
 
-/// Why a stream doesn't decode.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DecompressError {
-    /// The source ended before the terminator, `consumed` bytes in.
     Truncated {
-        /// Source bytes read.
         consumed: usize,
     },
-    /// A copy read output that hasn't been written: the original would read stale memory.
     UnwrittenReference {
-        /// The output position of the byte being written.
         position: usize,
-        /// The output position the copy reads, or `None` if before the output's start.
         source: Option<usize>,
     },
-    /// The output passed [`OUTPUT_LIMIT`].
     TooLong,
 }
 
-/// A decoded stream.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Decompressed {
-    /// The output.
     pub bytes: Vec<u8>,
-    /// Source bytes read, the terminator included.
     pub consumed: usize,
 }
 
-/// The source cursor.
 struct Source<'a> {
     bytes: core::slice::Iter<'a, u8>,
     length: usize,
@@ -100,12 +66,6 @@ impl Source<'_> {
     }
 }
 
-/// Decode the stream at the start of `source`, which may run on past the terminator.
-///
-/// # Errors
-///
-/// [`DecompressError`] if the source ends early, a copy reads unwritten output, or the
-/// output is too long.
 pub fn decompress(source: &[u8]) -> Result<Decompressed, DecompressError> {
     let mut input = Source {
         bytes: source.iter(),
@@ -139,7 +99,6 @@ pub fn decompress(source: &[u8]) -> Result<Decompressed, DecompressError> {
     }
 }
 
-/// One command: read its operands, then write its `length` bytes.
 fn run(
     command: Command,
     length: usize,
@@ -179,7 +138,6 @@ fn run(
     Ok(())
 }
 
-/// A copy of `length` bytes from output position `from`, one byte at a time.
 fn copy(
     command: Command,
     from: Option<usize>,
@@ -210,8 +168,3 @@ fn copy(
 
 #[cfg(test)]
 mod tests;
-
-// ROM sources for the data above, kept out of the public docs (the original's bank and
-// RAM addresses, as the decoders use them):
-// Decoded as bank `$80`'s decompression routines do (`$80:B0FF` with a 24-bit source,
-// `$80:B119` to memory; `$80:B271` writes the same stream to VRAM). The stream is a list

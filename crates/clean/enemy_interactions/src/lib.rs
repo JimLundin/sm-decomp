@@ -1,18 +1,4 @@
 #![cfg(not(doctest))]
-//! Ceres-door beam contact and shaft actor and effect pictures.
-//!
-//! The producer must establish this supported contract: ordinary left/right or
-//! shaft Ceres doors, one contact figure, and the five current ordinary-power
-//! shot slots after movement. Other actors, multiple figures and other weapons
-//! are unsupported capabilities to report at the producer's edge, not misses.
-//! Door contact retains no state. The caller applies consumption immediately,
-//! retaining the power body for later actors this frame. Scheduling, protection
-//! countdown, door responses and shot movement belong to callers.
-//!
-//! For shaft pictures, advance participating actor clocks and schedule their
-//! visits, then accept bursts before advancing effects. Draw using the scrolled
-//! view and refresh participating actors after drawing. A turn that only
-//! publishes a pending picture performs none of these operations.
 
 use enum_map::{Enum, EnumMap};
 
@@ -20,76 +6,52 @@ pub mod actor;
 pub mod effect;
 pub mod picture;
 
-/// Spec: `ContactAllowed`. Protection at the start of this opportunity, in frames.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ProtectionFrames(pub u16);
 
-/// Spec: `ContactAllowed`. Owned-shot count, over the full unsigned word domain.
-/// This is a nonzero gate, not a bound on which stable slots are searched.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ShotCount(pub u16);
 
-/// Spec: `BoxOverlap`. Whole-pixel centre coordinates, wrapping as unsigned words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Centre {
-    /// Horizontal whole-pixel coordinate.
     pub x: u16,
-    /// Vertical whole-pixel coordinate.
     pub y: u16,
 }
 
-/// Spec: `BoxOverlap`. Unsigned word radii, including zero and large radii.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Radii {
-    /// Horizontal radius.
     pub x: u16,
-    /// Vertical radius.
     pub y: u16,
 }
 
-/// Spec: `BoxOverlap`. A single contact figure, with no fractional coordinates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ContactBox {
-    /// Whole-pixel centre.
     pub centre: Centre,
-    /// Whole-pixel radii.
     pub radii: Radii,
 }
 
-/// Spec: `ContactAllowed`. Drawing visibility alone does not determine contact.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DoorContact {
-    /// The door is passable.
     Passable,
-    /// The door has no contact figure.
     WithoutFigure,
-    /// A tangible door, even when hidden from drawing.
     Box(ContactBox),
 }
 
-/// Spec: `ContactAllowed`. Independent current facts, not an opaque permission.
 #[expect(
     clippy::struct_excessive_bools,
     reason = "The spec declares five independent boolean facts"
 )]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ContactConditions {
-    /// The frame processes actor updates.
     pub actor_updates_enabled: bool,
-    /// Contact is not globally suppressed.
     pub interactions_enabled: bool,
-    /// Samus is stopped in time.
     pub samus_time_stopped: bool,
-    /// Enemies are stopped in time.
     pub enemies_stopped_in_time: bool,
-    /// Membership in the actual processing receipt, not solid membership.
     pub processing_membership: bool,
-    /// Protection before this opportunity's countdown.
     pub protection_remaining: ProtectionFrames,
 }
 
 impl ContactConditions {
-    /// Spec: `ContactAllowed`. Return the figure only when all contact gates allow it.
     #[must_use]
     pub const fn allowed_box(self, door: DoorContact, count: ShotCount) -> Option<ContactBox> {
         if !self.actor_updates_enabled
@@ -109,22 +71,15 @@ impl ContactConditions {
     }
 }
 
-/// Spec: `FirstPowerShot`. Five stable slots in ascending contact priority.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum ShotSlot {
-    /// First slot.
     Slot0,
-    /// Second slot.
     Slot1,
-    /// Third slot.
     Slot2,
-    /// Fourth slot.
     Slot3,
-    /// Fifth slot.
     Slot4,
 }
 
-/// Spec: `FirstPowerShot`. Stable ascending search order.
 pub const SHOT_SLOTS: [ShotSlot; 5] = [
     ShotSlot::Slot0,
     ShotSlot::Slot1,
@@ -133,29 +88,17 @@ pub const SHOT_SLOTS: [ShotSlot; 5] = [
     ShotSlot::Slot4,
 ];
 
-/// Spec: `FirstPowerShot`. Only ordinary uncharged power bodies are supported.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShotBody {
-    /// An unowned slot.
     Free,
-    /// An impact appearance, not an eligible power body.
     Impact,
-    /// A current ordinary power body, retained even after consumption this frame.
-    Power {
-        /// Current geometry after shot movement and appearance update.
-        figure: ContactBox,
-        /// Consumption marker; deliberately does not affect contact eligibility.
-        consumed: bool,
-    },
+    Power { figure: ContactBox, consumed: bool },
 }
 
-/// Spec: `FirstPowerShot`. Exactly five stable current shot bodies.
 pub type Shots = EnumMap<ShotSlot, ShotBody>;
 
-/// Spec: `BoxOverlap`. The signed-word midpoint must negate with word wrapping too.
 const SIGN_BIT: u16 = 0x8000;
 
-/// Spec: `BoxOverlap`. Strict, wrapped radius subtraction, not a radius sum.
 const fn axis_overlap(
     shot_centre: u16,
     door_centre: u16,
@@ -172,8 +115,6 @@ const fn axis_overlap(
 }
 
 impl ContactBox {
-    /// Spec: `BoxOverlap`. Both axes must cross the edge using exact word arithmetic.
-    /// `self` is the shot figure and `door` is the door figure.
     #[must_use]
     pub const fn overlaps_door(self, door: Self) -> bool {
         axis_overlap(self.centre.x, door.centre.x, self.radii.x, door.radii.x)
@@ -181,8 +122,6 @@ impl ContactBox {
     }
 }
 
-/// Spec: `ContactAllowed`, `FirstPowerShot`. Report only the first consumed slot.
-/// Inputs are unchanged; an already-consumed Power remains eligible this frame.
 #[must_use]
 pub fn consumption(
     conditions: ContactConditions,

@@ -1,6 +1,3 @@
-//! Scoped replay of the production encounter. The room, intro, platform and weapons are
-//! admitted at their encounter boundaries. Expected encounter State never seeds a later cut.
-
 mod expected;
 mod inputs;
 
@@ -115,8 +112,6 @@ fn word(record: &FrameRecord, address: usize) -> u16 {
         .map_or(0, u16::from_le_bytes)
 }
 
-/// State the encounter publishes at a joined intro cut. A pending native start still has
-/// its first scripts installed without pictures.
 pub(super) fn played_state(
     record: &FrameRecord,
     shown: bool,

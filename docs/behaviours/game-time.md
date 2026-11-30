@@ -1,5 +1,7 @@
 # Play time
 
+Mechanisms: types::play_time
+
 The elapsed play time the player can see and keep with a run. Vectors:
 [game-time.toml](../../scenarios/vectors/game-time.toml) and
 [recorded Ceres cases](../../scenarios/vectors/game-time-ceres.toml).
@@ -99,3 +101,10 @@ complete result. Other counters and hardware refreshes supply no opportunities.
   second advance [R-ceres-last-room-work].
 - Restore the whole clock with the scheduler's work state. A resumed turn
   keeps the advance it already earned [R-ceres-last-room-work].
+
+## Source references
+
+- [src/lib.rs](../../crates/clean/game_time/src/lib.rs)
+  - `PlayTimeAdvance` (`Clock`, `Clock::advance`, `QualifiedOpportunity`)
+- [clean/types/src/play_time.rs](../../crates/clean/types/src/play_time.rs)
+  - `PlayTimeAdvance` (`LAST_HOUR`, `LAST_SUBDIVISION`, `PlayTime`)

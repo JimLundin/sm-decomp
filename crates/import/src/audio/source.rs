@@ -56,7 +56,6 @@ impl Reader<'_> {
     }
 }
 
-/// Borrow the block ranges in ROM. No writable audio memory or driver image is built.
 pub(super) struct Upload<'rom>(Vec<Region<'rom>>);
 
 impl<'rom> Upload<'rom> {
@@ -224,7 +223,6 @@ impl<'rom, 'source> Resources<'rom, 'source> {
     }
 
     fn source(&self, range: Range<usize>) -> Result<Region<'rom>, Refused> {
-        // A record must come wholly from one upload, with area data taking precedence.
         let at = range.start;
         if let Some(block) = self
             .area

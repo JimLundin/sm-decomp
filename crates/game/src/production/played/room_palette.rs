@@ -1,5 +1,3 @@
-//! Prepare the room's working colours and publish them when NMI accepts the frame.
-
 use crate::state::video::Colour;
 
 impl super::State {

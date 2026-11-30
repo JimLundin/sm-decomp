@@ -62,7 +62,6 @@ fn committed_inventory_has_valid_targets_and_every_required_case() {
     }
 }
 
-/// Every indexed case that reaches the travelled-distance rule, in index order.
 const TRAVEL_CASES: [&str; 4] = [
     "movement/D-inherited-cut",
     "integrated/missing-dependency-closure",
@@ -70,7 +69,6 @@ const TRAVEL_CASES: [&str; 4] = [
     "movement/getaway-shove-floor-and-wall",
 ];
 
-/// The travel cases whose reviewed requirement is a pass; the others are held boundaries.
 const PASSING_TRAVEL_CASES: [&str; 3] = [
     "movement/D-inherited-cut",
     "movement/getaway-shove-door",

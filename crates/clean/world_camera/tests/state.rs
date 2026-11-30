@@ -1,6 +1,3 @@
-//! Checkpoint and placement contracts for the camera State: `RememberedHeightFraction`,
-//! Remembering, `TheLeadSetting` and `HeldFrames`.
-
 use core::num;
 use types::{Pair, VerticalFraction};
 use world_camera::{Camera, LeadSetting, Reading, RememberedPosition, ViewPosition};

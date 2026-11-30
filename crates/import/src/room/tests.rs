@@ -2,7 +2,6 @@ use super::*;
 use crate::rom::Rom;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// The file offset of `$8F:offset`.
 fn room_bank(offset: u16) -> usize {
     usize::from(offset & 0x7fff) | 0x78000
 }
@@ -11,7 +10,6 @@ fn put(image: &mut [u8], at: usize, bytes: &[u8]) {
     image[at..][..bytes.len()].copy_from_slice(bytes);
 }
 
-/// A state header whose level data is at `$8F:level`, its other pointers counting up.
 fn state_bytes(level: u16, tileset: u8) -> Vec<u8> {
     let [low, high] = level.to_le_bytes();
     let mut bytes = vec![low, high, 0x8f, tileset, 0x06, 0x07];
@@ -25,15 +23,12 @@ fn state_bytes(level: u16, tileset: u8) -> Vec<u8> {
     bytes
 }
 
-/// A one-bank image with a two-state room at `$8F:8000`: event 0 selects `$8F:8100`, else
-/// the default state follows the list.
 fn synthetic() -> Vec<u8> {
     let mut image = vec![0; 0x80000];
     let header = [
         0x13, 0x01, 0x2b, 0x02, 0x08, 0x03, 0x70, 0xa0, 0x00, 0x91, 0x9e,
     ];
     put(&mut image, room_bank(0x8000), &header);
-    // Event 0 -> $8100, then the default condition.
     put(
         &mut image,
         room_bank(0x800b),
@@ -41,8 +36,6 @@ fn synthetic() -> Vec<u8> {
     );
     put(&mut image, room_bank(0x8012), &state_bytes(0x9000, 6));
     put(&mut image, room_bank(0x8100), &state_bytes(0x9010, 7));
-    // Level data: a layer 1 size word of 4, then 6 fill bytes; and a one-block level of
-    // five direct bytes.
     put(
         &mut image,
         room_bank(0x9000),
@@ -80,7 +73,6 @@ fn a_header_and_its_states_decode() {
         }
     );
     assert_eq!(room.doors.at, RomAddress::new(0x8f, 0x9e91));
-    // No state's level has a door block, so the list names no door.
     assert_eq!(room.doors.doors, []);
     assert_eq!(room.conditional.len(), 1);
     assert_eq!(
@@ -114,7 +106,6 @@ fn a_header_and_its_states_decode() {
     assert_eq!(default.level.at, RomAddress::new(0x8f, 0x9000));
     assert_eq!(default.level.layer1_bytes(), Some(4));
     assert_eq!(default.level.bytes.len(), 8);
-    // Two blocks of 0x0A0A: air, tile 0x20A flipped top to bottom, BTS 0x0A.
     let air = data::level::Block::new(0x0a0a, 0x0a);
     assert_eq!(
         air.kind,
@@ -123,14 +114,12 @@ fn a_header_and_its_states_decode() {
     assert!(air.tile.y_flip && !air.tile.x_flip);
     assert_eq!(default.layers.layer1, [air, air]);
     assert_eq!(default.layers.layer2, None);
-    // The image holds zeros at the scroll table: every screen red, and the run after them.
     assert_eq!(
         default.scroll_areas,
         vec![ScrollArea::Red; data::level::SCROLL_TABLE_BYTES]
     );
 }
 
-/// The file offset of `$83:offset`.
 fn door_bank(offset: u16) -> usize {
     usize::from(offset & 0x7fff) | 0x18000
 }
@@ -138,8 +127,6 @@ fn door_bank(offset: u16) -> usize {
 #[test]
 fn the_door_list_holds_each_place_a_door_block_names() {
     let mut image = synthetic();
-    // The event state's one block is a door naming place 1, its top bit set; the list's
-    // first header leads nowhere, its second to the room at `$8F:91F8`.
     put(
         &mut image,
         room_bank(0x9010),
@@ -186,7 +173,6 @@ fn unknown_areas_conditions_and_events_are_errors() {
         decode(Lorom::new(&image), SYNTHETIC),
         Err(Refused::new("state condition", Why::Unknown).in_record(&format!("room {SYNTHETIC:?}")))
     );
-    // Event 16h names nothing.
     let mut image = synthetic();
     image[room_bank(0x800d)] = 0x16;
     assert_eq!(
@@ -224,8 +210,6 @@ fn loading_records_each_location() {
     );
 }
 
-/// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
-/// CI's Verify job has it; Quality runs only the synthetic tests above.
 fn rom() -> Option<Rom> {
     let path = std::env::var_os("SM_ROM").map_or_else(
         || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
@@ -258,7 +242,6 @@ fn the_morph_ball_room_decodes_as_the_bank_log_says() {
     );
     assert_eq!(room.conditional[0].state.at, RomAddress::new(0x8f, 0x9ecb));
 
-    // The default state, which slice 0's seed loads before the planet wakes.
     let index = StateIndex(1);
     let state = room.state(index).unwrap();
     assert_eq!(state.at, RomAddress::new(0x8f, 0x9eb1));
@@ -273,7 +256,6 @@ fn the_morph_ball_room_decodes_as_the_bank_log_says() {
     assert_eq!(state.library_background, RomAddress::new(0x8f, 0xbaf4));
     assert_eq!(state.setup_code, RomAddress::new(0x8f, 0x91d5));
 
-    // Layer 1 is two bytes a block, BTS one; this room's level data has no layer 2.
     let layer1 = room.size.blocks().wrapping_mul(2);
     assert_eq!(state.level.layer1_bytes().map(usize::from), Some(layer1));
     let bts = room.size.blocks();
@@ -282,7 +264,6 @@ fn the_morph_ball_room_decodes_as_the_bank_log_says() {
         layer1.wrapping_add(bts).wrapping_add(2)
     );
 
-    // 6,144 blocks, which go back out as the level data's own bytes.
     let blocks = &state.layers.layer1;
     assert_eq!(blocks.len(), room.size.blocks());
     assert_eq!(state.layers.layer2, None);
@@ -291,15 +272,11 @@ fn the_morph_ball_room_decodes_as_the_bank_log_says() {
         assert_eq!(&block.word().to_le_bytes(), word);
         assert_eq!(block.kind.bts(), *bts);
     }
-    // The scroll table at $8F:9EED gives each of the 24 screens an area, then the run after them.
     assert_eq!(state.scroll_areas.len(), data::level::SCROLL_TABLE_BYTES);
     let mut kinds: Vec<u8> = blocks.iter().map(|block| block.kind.nybble()).collect();
     kinds.sort_unstable();
     kinds.dedup();
-    // Air, slopes, solid, doors, shot blocks, vertical extensions and bomb blocks.
     assert_eq!(kinds, [0x0, 0x1, 0x8, 0x9, 0xc, 0xd, 0xf]);
-    // Its door blocks name four doors: three lead to rooms, and the last is the doorway of the
-    // elevator that brings her down into the room.
     let leads: Vec<bool> = room
         .doors
         .doors
@@ -319,14 +296,11 @@ fn the_morph_ball_room_decodes_as_the_bank_log_says() {
     );
 }
 
-/// The word at `address`.
 fn source_word(rom: Lorom<'_>, address: RomAddress) -> u16 {
     let bytes = rom.read(address, 2).unwrap();
     u16::from_le_bytes([bytes[0], bytes[1]])
 }
 
-/// A room header's door list and its state conditions, read as `decode` reads them, without
-/// the states (a few rooms' scroll data is outside what the importer decodes yet).
 fn conditions(image: Lorom<'_>, pointer: u16) -> Result<(RomAddress, Vec<Condition>), Refused> {
     let mut reader = Cursor {
         read: Reader::new(image, "test room header"),
@@ -342,11 +316,6 @@ fn conditions(image: Lorom<'_>, pointer: u16) -> Result<(RomAddress, Vec<Conditi
     Ok((doors, conditions))
 }
 
-/// The state conditions of every room a door can lead to, by room pointer: from each area's
-/// first load station (`$80:C4B5`'s lists of 14-byte entries, the room pointer first), through
-/// the door lists. Each list entry points at a door in bank $83 whose first word is the room it
-/// leads to (none for an elevator's stand-in), and a list ends at the first word that isn't a
-/// door's.
 fn every_room(image: Lorom<'_>) -> BTreeMap<u16, Vec<Condition>> {
     let room_headers = 0x91f8..0xe900;
     let mut todo: Vec<u16> = (0..8_u16)
@@ -384,9 +353,6 @@ fn every_room(image: Lorom<'_>) -> BTreeMap<u16, Vec<Condition>> {
     rooms
 }
 
-/// No room of the release names an event number the clean room has no event for, so the
-/// importer never encounters an unknown event on it: the conditions of every room a load
-/// station or a door reaches decode, and its events are these.
 #[test]
 fn every_rooms_conditions_name_only_known_events() {
     let Some(cartridge) = rom() else {

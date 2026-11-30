@@ -1,5 +1,7 @@
 # Receiving the Landing Site load
 
+Mechanisms: types::brightness, types::palette
+
 Vectors: [world-landing-load.toml](../../scenarios/vectors/world-landing-load.toml).
 
 ## Header
@@ -131,3 +133,18 @@ can save and restore it.
 At any cut where the sprite graphics have accepted a byte, the selection, the display settings,
 the prepared maps and the whole HUD graphics upload have already happened [L-no-finish,
 L-recorded]. No tilemap has uploaded before the phase is `Ready` [L-drain].
+
+## Source references
+
+- [src/content.rs](../../crates/clean/world_landing_load/src/content.rs)
+  - `LoadProgresses` (`LandingContent::readable_sprites`)
+- [src/load.rs](../../crates/clean/world_landing_load/src/load.rs)
+  - `LandedViewPrepared` (`fill`, `open`)
+  - `LoadProgresses` (module, `Unsupported`, `accept`, `destination`, `drain`, `open`)
+  - `LoadSelectsCrateria` (`Opening::Began`, `Opening::OtherLoad`, `open`)
+  - `LoadingStaysBlank` (`Opening::Began`, `open`)
+- [src/rules.rs](../../crates/clean/world_landing_load/src/rules.rs)
+  - `LandedViewPrepared` (`FIRST_BLANK`, `LANDED_MODE`, `LANDED_OBJECTS`, `Rules::first_map`,
+    `Rules::landed_view`, `Rules::second_map`, `SECOND_BLANK`, `TOP_BAND`)
+  - `LoadSelectsCrateria` (`Rules::arrival`)
+  - `LoadingStaysBlank` (`Rules::backdrop`)

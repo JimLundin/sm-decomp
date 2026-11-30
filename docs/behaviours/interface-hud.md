@@ -1,5 +1,7 @@
 # The HUD, and the mini-map: behaviour spec
 
+Mechanisms: types::palette, types::sprite_budget
+
 What the player sees in the status bar at the top of the screen while playing: the energy, its
 tanks, the ammunition counts, the sign that says the reserve tanks refill on their own, which item
 is selected and how Select moves the choice, and the small map of the cells around Samus, the ones
@@ -944,3 +946,81 @@ countdown as the frame leaves it.
    in the black-out that follows when the countdown has run out, and as a game starts or
    loads; those are the explosion's beginning, the escape's scene's (after Expired) and the load
    flow's, which would raise a clear the way the scene raises a start.
+
+## Source references
+
+- [src/countdown.rs](../../crates/clean/interface_hud/src/countdown.rs)
+  - `CountdownBegins` (`BegunCountdown::begun_at`, `Countdown::play`, `MIDDLE`, `StartTime`)
+  - `CountdownLayout` (`PicturePlace`)
+  - `CountdownRunsOut` (`CountdownExpiry::Expired`, `TimeLeft::tick`)
+  - `CountdownShown` (`Countdown::passage_picture`, `Countdown::picture`, `Countdown::play`,
+    `CountdownPicture`, `CountdownPlace::whole_pixels`, `frame_runs`)
+  - `CountdownSlides` (`BegunCountdown::run`, `CORNER`, `CountdownPlace::slid`, `SLIDE_AGE`,
+    `SLIDE_STEP`, `Stage::Sliding`)
+  - `CountdownTicks` (`BEATS`, `Beat`, `BegunCountdown::run`, `FinishedFrames`, `RHYTHM`,
+    `Stage::InTheMiddle`, `TimeLeft::tick`, `hundredths_taken`)
+  - `CountdownWaits` (`BegunCountdown::run`, `STILL_FRAMES`, `Stage::Waiting`)
+  - `EscapeCountdown` (`Countdown::Dormant`, `Countdown::play`)
+- [src/events.rs](../../crates/clean/interface_hud/src/events.rs)
+  - `SwitchClick` (`HudEvent::Click`)
+  - `Switching` (`HudEvent::Switched`)
+- [src/figures.rs](../../crates/clean/interface_hud/src/figures.rs)
+  - `CountdownLayout` (`COUNTDOWN_COLOURS`, `CountdownFigures`, `CountdownPicture::layout`, module,
+    `ROW`, `laid_out`)
+- [src/her_control.rs](../../crates/clean/interface_hud/src/her_control.rs)
+  - `CancellingTheItem` (`she_can_switch`)
+  - `CyclingItems` (`she_can_switch`)
+- [src/inputs.rs](../../crates/clean/interface_hud/src/inputs.rs)
+  - `CyclingItems` (`StockAtStart::has`)
+- [src/item.rs](../../crates/clean/interface_hud/src/item.rs)
+  - `CyclingItems` (`SelectableItem`, `SelectableItem::ORDER`)
+- [src/mini_map.rs](../../crates/clean/interface_hud/src/mini_map.rs)
+  - `BossBlanksTheMap` (`HudState::boss_blanks_the_map`)
+  - `DiagonalPicture` (`ABOVE`, `HudState::explore_and_draw_mini_map`, `PICTURE_NUMBER_MODULUS`,
+    `is_diagonal`)
+  - `Exploring` (`HudState::explore_and_draw_mini_map`, `SCREEN_PX`, `her_screen`)
+  - `FirstColumnsShift` (`ALONG_AND_UP`, `FIRST_COLUMNS_SHIFT`, `LAST_OF_FIRST_COLUMNS`)
+  - `HerBlink` (`HudState::her_blink`)
+  - `LastColumnsShift` (`BACK_AND_DOWN`, `FIRST_OF_LAST_COLUMNS`, `LAST_COLUMNS_SHIFT`)
+  - `MiniMapStill` (`BLOCK_PX`, `HudState::mini_map_turned_on`, `HudState::mini_map_updates`)
+  - `MiniMapWindow` (`DIRECT`, `HudState::window_cell`)
+  - `NewFileMiniMap` (`HudState::draw_opening_preview`)
+  - `OutOfPlay` (`HudState::mini_map_turned_on`)
+- [src/new_file.rs](../../crates/clean/interface_hud/src/new_file.rs)
+  - `NewFileMiniMap` (`HudState::new_file`)
+  - `NewFileStatusBar` (`HudState::new_file`)
+- [src/pictures.rs](../../crates/clean/interface_hud/src/pictures.rs)
+  - `SelectionHighlight` (`HudPictures::blank_cell`)
+- [src/rules.rs](../../crates/clean/interface_hud/src/rules.rs)
+  - `BossBlanksTheMap` (`Rules::boss_screens`, `reference_screens`)
+  - `HerBlink` (`REFERENCE_HER_BLINK_FRAMES`, `Rules::her_blink`)
+  - `OneShotFlash` (`REFERENCE_ONE_SHOT_FLASH_FRAMES`, `Rules::one_shot_flash`)
+- [src/selection.rs](../../crates/clean/interface_hud/src/selection.rs)
+  - `CancellingTheItem` (`Selection::apply_drop`, `Selection::respond_to_controls`)
+  - `CyclingItems` (`Selection::cycle`, `Selection::respond_to_controls`)
+  - `OneShotItem` (`Selection::cycle`)
+  - `Switching` (`Selection::respond_to_controls`)
+- [src/state.rs](../../crates/clean/interface_hud/src/state.rs)
+  - `AmmoCounts` (`Shown`)
+  - `EnergyGauge` (`Shown`)
+  - `SelectionHighlight` (`Shown`)
+- [src/status_bar.rs](../../crates/clean/interface_hud/src/status_bar.rs)
+  - `AmmoCounts` (`HudState::ammo_counts`, `HudState::draw_number`)
+  - `AutoReserveSign` (`HudState::reserve_sign`)
+  - `EnergyGauge` (`ENERGY_PER_TANK`, `HudState::draw_number`, `HudState::energy_gauge`)
+  - `IconsAppear` (`HudState::icon_appears`)
+  - `OneShotFlash` (`HudState::one_shot_flash`)
+  - `SelectionHighlight` (`HudState::colour_icon`, `HudState::highlight`)
+  - `SwitchClick` (`HudState::draw_status_bar`)
+- [src/step.rs](../../crates/clean/interface_hud/src/step.rs)
+  - `CountdownShown` (`HudState::out_of_play`)
+  - `OutOfPlay` (`HudState::out_of_play`)
+  - `Switching` (`FrameOutputs::selection_after_controls`)
+- [tests/vectors.rs](../../crates/clean/interface_hud/tests/vectors.rs)
+  - `NewFileMiniMap` (`the_setup_state_carries_into_play`)
+  - `NewFileStatusBar` (`the_setup_state_carries_into_play`)
+- [game/src/production/hud.rs](../../crates/game/src/production/hud.rs)
+  - `CountdownLayout` (`CountdownFigures<'a>::sprites`)
+- [game/src/production/played/clock_picture.rs](../../crates/game/src/production/played/clock_picture.rs)
+  - `CountdownLayout` (`ClockPicture::prepare`)
+  - `CountdownShown` (`ClockPicture::prepare`)

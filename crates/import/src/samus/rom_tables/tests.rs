@@ -35,11 +35,9 @@ fn every_facing_byte_round_trips() {
 
 #[test]
 fn an_entry_decodes_field_by_field() {
-    // Pose 2 and pose $A6's layout: left, movement, next, shot, y offset, -, radius, -.
     let poses = decode_poses(&[
-        0x04, 0x00, 0xFF, 0x07, 0x06, 0x00, 0x15, 0x00, // facing left, normal
-        0x08, 0x0F, 0x01, 0xFA, 0xFC, 0x00, 0x15, 0x00, // a transition
-        0x00, // a partial entry
+        0x04, 0x00, 0xFF, 0x07, 0x06, 0x00, 0x15, 0x00, 0x08, 0x0F, 0x01, 0xFA, 0xFC, 0x00, 0x15,
+        0x00, 0x00,
     ])
     .unwrap();
     assert_eq!(poses.len(), 2);
@@ -92,7 +90,6 @@ fn a_bad_movement_type_or_shot_names_its_pose() {
     );
 }
 
-/// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
 fn rom() -> Option<Rom> {
     let path = std::env::var_os("SM_ROM").map_or_else(
         || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
@@ -109,7 +106,6 @@ fn the_pose_table_decodes_as_the_bank_log_says() {
     };
     let poses = crate::samus::rom_tables::poses(cartridge.lorom()).unwrap();
     assert_eq!(poses.len(), POSE_COUNT);
-    // $91:B629, pose 0: facing forward, power suit.
     assert_eq!(
         poses.get(PoseId(0)),
         Some(&PoseDefinition {
@@ -121,7 +117,6 @@ fn the_pose_table_decodes_as_the_bank_log_says() {
             y_radius: 0x18,
         })
     );
-    // $91:B641, pose 3: facing right, aiming up; becomes pose 1 without the button.
     assert_eq!(
         poses.get(PoseId(3)),
         Some(&PoseDefinition {
@@ -133,12 +128,10 @@ fn the_pose_table_decodes_as_the_bank_log_says() {
             y_radius: 0x15,
         })
     );
-    // $91:B739, pose $22: unused, X direction 2.
     assert_eq!(
         poses.get(PoseId(0x22)).map(|pose| pose.facing),
         Some(PoseFacing::Unknown(2))
     );
-    // $91:BE09, pose $FC: facing left, standing transition, aiming down-left.
     assert_eq!(
         poses.get(PoseId(0xFC)),
         Some(&PoseDefinition {

@@ -1,4 +1,3 @@
-//! Effect fixtures and the families that play one sound group's effect turns.
 mod frames;
 mod identity;
 mod resident;
@@ -7,7 +6,6 @@ use super::*;
 pub use frames::frame_vector;
 pub use resident::resident_vector;
 pub use retention::{echo_vector, history_vector};
-/// A group's effect playback and its content, as an effect vector declares them.
 struct EffectFixture {
     group: SoundGroup,
     cue: CueId,
@@ -123,8 +121,6 @@ fn release_fixture(row: &Table, count: usize) -> ReleaseHistory {
         .take(count)
         .collect()
 }
-/// A State holding the fixture's group, its cue steady on the group's request line, and the
-/// fixture's occupied voices as external reservations.
 fn effect_state(fixture: &EffectFixture, mix: &Value) -> State {
     let mut state = fresh_state(silent_song(mix));
     state.groups[fixture.group] = fixture.audio.clone();
@@ -145,7 +141,6 @@ fn live_parts(playback: &Playback) -> Vec<(usize, &LivePart)> {
         })
         .collect()
 }
-/// `turns` frames of one effect turn each.
 pub fn effect_vector(row: &Table, mix: &Value) {
     keys(
         row,
@@ -234,7 +229,6 @@ fn shaft_explosion_plays_one_finite_ambient_part() {
         state.groups[group].playback.owned_voices(),
         BTreeSet::from([EffectVoiceId::V7])
     );
-    // The next three turns start the span, enter ordinary release, then finish the clip.
     for _ in 0..3 {
         play(&mut state, &content, &[], ONE_EFFECT_TURN);
     }
@@ -246,8 +240,6 @@ fn shaft_explosion_plays_one_finite_ambient_part() {
         }
     );
 }
-/// One Contact effect turn: it handles the staged request, publishes the request it handled, and
-/// stages the request line.
 pub fn staged_vector(row: &Table, mix: &Value) {
     keys(
         row,
@@ -293,7 +285,6 @@ pub fn staged_vector(row: &Table, mix: &Value) {
             })],
         },
     };
-    // The line still carries the staged request.
     state.request_lines[group] = staged;
     play(&mut state, &content, &[], ONE_EFFECT_TURN);
     let audio = &state.groups[group];

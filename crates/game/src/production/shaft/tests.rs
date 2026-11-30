@@ -28,7 +28,6 @@ fn the_passage_fade_is_the_doors_phase_and_none_outside_a_fade() {
         Ok(None)
     );
     assert_eq!(passage_fade(Doors::Play), Ok(None));
-    // A frame of work past the passage's fade is refused.
     assert_eq!(
         passage_fade(passing(Phase::Darkening(FadeTime(14)))),
         Err(LightsFault::FadeSteps)

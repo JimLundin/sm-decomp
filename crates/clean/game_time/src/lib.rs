@@ -1,43 +1,30 @@
 #![cfg(not(doctest))]
-//! The game-time model, built from its behaviour spec alone.
 
 pub use types::{PlayFrames, PlayHours, PlayMinutes, PlaySeconds, PlayTime};
 
-/// Spec: `PlayTimeAdvance`. One ordinary opportunity already qualified by the caller.
-///
-/// The gameplay scheduler supplies this input, not the clock or a hardware refresh.
-/// In the supported production scope the scheduler admits only an established ordinary
-/// opportunity with positive same-frame whole Health and a clock below frame 59.
-/// The total clock rule also accepts qualified opportunities at carry and saturation boundaries.
 #[derive(Debug)]
 pub struct QualifiedOpportunity;
 
-/// Spec: `PlayTimeAdvance`. Owns the elapsed play time and the result of each advance.
 #[derive(Debug)]
 pub struct Clock {
     time: PlayTime,
 }
 
 impl Clock {
-    /// Starts a fresh clock from the given complete state, with no implicit initial time.
     #[must_use]
     pub const fn restore(time: PlayTime) -> Self {
         Self { time }
     }
 
-    /// Reads the complete state, including any earned fraction of a second.
     #[must_use]
     pub const fn time(&self) -> PlayTime {
         self.time
     }
 
-    /// Sets the clock to any legal complete state.
     pub const fn set(&mut self, time: PlayTime) {
         self.time = time;
     }
 
-    /// Spec: `PlayTimeAdvance`. Earns one frame, carrying into seconds, minutes and hours
-    /// as needed. At the maximum the clock stays unchanged. Returns the retained result.
     pub const fn advance(&mut self, _opportunity: QualifiedOpportunity) -> PlayTime {
         let mut next = self.time;
         if let Some(frames) = PlayFrames::new(next.frames.get().wrapping_add(1)) {

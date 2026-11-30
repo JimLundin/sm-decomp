@@ -1,5 +1,3 @@
-//! Independent door observations; framework scheduling and Samus are borrowed inputs.
-
 use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source::{self, SlotField};
 use boss_ceres_ridley::{CeresDoor, DoorKind, Figure, FigureLook, Phase, Quarter, Wait};
@@ -10,7 +8,6 @@ use types::{Pair, Side};
 pub(super) struct Slot(pub(super) u16);
 
 impl Slot {
-    /// Its place among the enemy slots.
     pub(super) const fn index(self) -> u16 {
         self.0
     }
@@ -42,19 +39,13 @@ fn unsupported(dependency: &str) -> Outcome {
     }
 }
 
-/// The species word a Ceres door's slot holds.
 const SPECIES: u16 = 0xE23F;
-/// The enemy slots.
 const SLOTS: u16 = 32;
 
-/// The first parameter that makes an actor of the doors' species the shaft's overlay.
 const SHAFT_OVERLAY: u16 = 2;
-/// The properties' bits for a hidden and an intangible actor.
 const HIDDEN: u16 = 0x0100;
 const INTANGIBLE: u16 = 0x0400;
 
-/// The slots that hold a Ceres door, in the room's order of its enemies: the actors of the
-/// doors' species but the shaft's overlay.
 pub(super) fn doors(wram: &[u8]) -> Result<Vec<Slot>, Outcome> {
     let mut doors = Vec::new();
     for slot in (0..SLOTS).map(Slot) {
@@ -67,7 +58,6 @@ pub(super) fn doors(wram: &[u8]) -> Result<Vec<Slot>, Outcome> {
     Ok(doors)
 }
 
-/// Whether a slot holds the shaft's overlay, which shows the shaft's lights.
 pub(super) fn shaft_overlay(wram: &[u8]) -> Result<bool, Outcome> {
     for slot in (0..SLOTS).map(Slot) {
         if word(wram, slot, source::ENEMY_SPECIES)? == SPECIES
@@ -107,7 +97,6 @@ fn phase(wram: &[u8], slot: Slot) -> Result<Phase, Outcome> {
         0xF556 => slam(Quarter::Fourth),
         0xF55C => Phase::Slammed { wait },
         0xF562 => Phase::Locked { wait },
-        // A getaway wall shows by its properties alone, whichever of its two steps it is at.
         0xF630 | 0xF63A if word(wram, slot, source::ENEMY_PROPERTIES)? & HIDDEN == 0 => {
             Phase::Standing { wait }
         }
@@ -258,14 +247,11 @@ pub(super) fn expected(wram: &[u8], slot: Slot) -> Result<Vec<Observation>, Outc
     ))
 }
 
-/// Whether the door is drawn with Ridley, as the record holds it: his drawing reads the door's
-/// own flag.
 pub(super) fn drawn_with_ridley(wram: &[u8], slot: Slot) -> Result<Observation, Outcome> {
     let [_, flag, ..] = source::ENEMY_AI_VARIABLES;
     Ok(drawn_with_ridley_observation(word(wram, slot, flag)? != 0))
 }
 
-/// Whether the door is drawn with Ridley, as the model leaves it (`DrawnWithRidley`).
 pub(super) const fn drawn_with_ridley_of(state: &CeresDoor) -> bool {
     state.phase.drawn_with_ridley()
 }

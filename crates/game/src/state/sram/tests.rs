@@ -18,8 +18,6 @@ fn the_image_round_trips() {
 fn the_layout_is_checks_files_unused_mirror() {
     assert_eq!(UNUSED_WORDS, 1638);
     let mut bytes = [0; SAVE_RAM_BYTES];
-    // The sums column's first word, the complements column's (four words on), the first
-    // file's first word (eight words on) and the second file's.
     bytes[0] = 1;
     bytes[8] = 2;
     bytes[16] = 3;

@@ -5,8 +5,6 @@ use boss_ceres_ridley::{CeresDoor, DoorKind, Phase, Quarter, Stage, Wait};
 use core::num::Wrapping;
 use types::{Pair, Parts, Side};
 
-/// A Ceres door touching her right side: her box reaches 5 px right of her, the door's 8 px
-/// left of its centre.
 fn door(phase: Phase) -> CeresDoor {
     let her = fixtures::samus().position;
     CeresDoor {
@@ -20,7 +18,6 @@ fn door(phase: Phase) -> CeresDoor {
     }
 }
 
-/// A door on the last frame of its opening, which its run this frame leaves open.
 fn opening_ends() -> Phase {
     Phase::Opening {
         quarter: Quarter::Fourth,
@@ -42,8 +39,6 @@ fn a_door_that_opens_this_frame_still_blocks_her_moves() {
     assert!(blocked.samus.movement.position.x.0 < open.samus.movement.position.x.0);
 }
 
-/// In the escape the first door finds the room steady and starts a shake; the second finds
-/// it under way and starts none. The frame's update then spends the shake's first frame.
 #[test]
 fn in_the_escape_the_first_door_starts_a_shake_and_the_next_finds_it_under_way() {
     let mut far = door(opening_ends());

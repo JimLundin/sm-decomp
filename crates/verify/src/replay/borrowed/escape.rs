@@ -1,5 +1,3 @@
-//! The native origin, qualified by the blackout or departure adapter when opening its source.
-
 use crate::replay::{
     data_failure,
     index::{Case, InputProvider, Responsibility},
@@ -18,7 +16,6 @@ pub(in crate::replay) enum Origin {
 }
 
 impl Origin {
-    /// Index admission can check the reader and scope before opening the pinned native record.
     pub(super) fn candidates(case: &Case) -> &'static [Self] {
         use Origin::{Locked, Reach, Standing, Suspended, SuspendedStanding};
         if case.inputs != InputProvider::Blackout {

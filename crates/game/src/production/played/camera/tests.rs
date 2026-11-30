@@ -4,7 +4,6 @@ use crate::production::connected::inputs::{CameraFrame, Lead};
 use world_camera::{Camera, LeadSetting, Reading, RememberedPosition, ViewPosition};
 use world_doors::RoomCall;
 
-/// A camera at `camera`'s view and centre, with `lead` and `last_read` its State.
 fn restored(camera: Camera, lead: LeadSetting, last_read: Reading) -> Camera {
     Camera::restore(
         ViewPosition(camera.position()),
@@ -15,14 +14,11 @@ fn restored(camera: Camera, lead: LeadSetting, last_read: Reading) -> Camera {
     )
 }
 
-/// A frame no boss sets a lead in, with time running.
 const NO_BOSS: CameraFrame = CameraFrame {
     time_stopped: false,
     lead_set: None,
 };
 
-/// Building the next room turns the lead back to ahead; any other call keeps it, and a
-/// boss's lead wins over the building (world-camera, `TheLeadSetting`).
 #[test]
 fn a_passage_building_the_room_turns_the_lead_back_to_ahead() {
     let keep_left = restored(
@@ -55,8 +51,6 @@ fn a_passage_building_the_room_turns_the_lead_back_to_ahead() {
     );
 }
 
-/// A frame the pad holds her, the camera reads her as her motion last left her, going
-/// backwards and rising, not as standing (world-camera, `HeldFrames`).
 #[test]
 fn a_held_frame_reads_her_as_her_motion_last_left_her() {
     let mut state = state(Vec::new());

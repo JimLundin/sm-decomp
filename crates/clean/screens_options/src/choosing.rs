@@ -1,6 +1,3 @@
-//! Spec: `OptionsCursor`, `OptionsChoice`. The lit menu: the cursor moves first, then B goes back
-//! to file select, or A or Start acts on the item the cursor is now on.
-
 use types::options::{
     DissolveCursor, FileBegins, Language, OptionsItem, OptionsStage, Settings, WayOut,
 };
@@ -10,8 +7,6 @@ use crate::cursor;
 use crate::dissolve;
 use crate::frame::MenuSound;
 
-/// Spec: `OptionsCursor`, `OptionsChoice`. One finished frame of the lit menu. B wins over A and
-/// Start; a choice asks for `Selected`.
 pub fn choose(
     cursor: OptionsItem,
     actions: Actions,
@@ -35,9 +30,6 @@ pub fn choose(
     }
 }
 
-/// Spec: `OptionsChoice`. Start game: a file that begins with the intro, the escape or the
-/// arrival at Ceres leaves through the dark, keeping how it begins, the cursor still on start
-/// game; one that goes straight on in play hands on at once.
 const fn start_game(begins: FileBegins) -> OptionsStage {
     match begins {
         FileBegins::Intro | FileBegins::Escape | FileBegins::CeresArrival => {
@@ -50,8 +42,6 @@ const fn start_game(begins: FileBegins) -> OptionsStage {
     }
 }
 
-/// Spec: `OptionsChoice`. English or Japanese text: the language switched to the other one,
-/// whichever of the two items is chosen, and the cursor back on start game.
 const fn switch_language(settings: &mut Settings) -> OptionsStage {
     settings.language = match settings.language {
         Language::English => Language::Japanese,

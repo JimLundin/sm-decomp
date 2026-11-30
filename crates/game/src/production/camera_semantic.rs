@@ -1,5 +1,3 @@
-//! Following from actual completed movement and the retained prior centre.
-
 use super::connected::{
     Fault,
     inputs::{CameraFrame, CameraInputs, Lead, Screen},
@@ -7,7 +5,6 @@ use super::connected::{
 use core::num::Wrapping;
 use types::Parts;
 
-/// The shared clean Camera entry; callers qualify their own semantic or physical opportunity.
 pub(super) fn step(
     camera: &mut world_camera::Camera,
     rules: &world_camera::Rules,
@@ -54,7 +51,6 @@ pub(super) fn follow(
     let frame = world_camera::Frame {
         samus: completed_samus(current, outputs),
         room: &room,
-        // The connected loop's frames build no room: its inputs hold one room throughout.
         lead: lead_changes(false, input_frame),
         time_stopped: input_frame.time_stopped,
     };
@@ -62,8 +58,6 @@ pub(super) fn follow(
     Ok(())
 }
 
-/// What changes the camera's lead setting on a frame: `room_built` when the frame builds a room,
-/// and the lead the scoped case observes a boss set.
 pub(super) fn lead_changes(room_built: bool, frame: CameraFrame) -> world_camera::LeadChanges {
     world_camera::LeadChanges {
         room_built,
@@ -76,8 +70,6 @@ pub(super) fn lead_changes(room_built: bool, frame: CameraFrame) -> world_camera
     }
 }
 
-/// What the camera reads of her on a frame her motion runs: `current` as the frame leaves her,
-/// and her motion's `outputs`.
 pub(super) fn completed_samus(
     current: &samus_movement::Samus,
     outputs: &samus_movement::Outcome,

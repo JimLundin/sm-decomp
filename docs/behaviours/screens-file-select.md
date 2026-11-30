@@ -1,5 +1,7 @@
 # File select: the three files, the cursor and the choice
 
+Mechanisms: types::button
+
 What the player sees from the dark frame that ends the title until the options menu begins:
 black while file select loads, the menu (three files, copy, clear and exit) fading in, the
 cursor moved with Up and Down, a file chosen with A or Start, its helmet turning, and the menu
@@ -261,3 +263,39 @@ select's [C-two-dark-second].
 ## Open gaps
 
 The [gap list](screens-file-select.gaps.md) names what this spec does not yet state.
+
+## Source references
+
+- [src/begin.rs](../../crates/clean/screens_file_select/src/begin.rs)
+  - `MenuBegins` (module, `begin_after_title`)
+- [src/choosing.rs](../../crates/clean/screens_file_select/src/choosing.rs)
+  - `CursorMoves` (`BACK_SOUNDS`, `move_cursor`)
+  - `ItemPressed` (`choose_file`, `press_item`)
+- [src/confirming.rs](../../crates/clean/screens_file_select/src/confirming.rs)
+  - `HelmetTurns` (module, `turn`)
+- [src/cursor.rs](../../crates/clean/screens_file_select/src/cursor.rs)
+  - `CursorMoves` (`Skip`, `skips`, `stepped`)
+  - `CursorStarts` (`offer`, `starting_item`)
+- [src/fade.rs](../../crates/clean/screens_file_select/src/fade.rs)
+  - `MenuBrightens` (`brighten`, `level_due`)
+  - `MenuDims` (`dim`, `level_due`)
+- [src/frame.rs](../../crates/clean/screens_file_select/src/frame.rs)
+  - Order that matters (`frame_end`)
+- [src/input.rs](../../crates/clean/screens_file_select/src/input.rs)
+  - `MenuButtons` (`action_of`, `actions`)
+- [src/load.rs](../../crates/clean/screens_file_select/src/load.rs)
+  - `CursorStarts` (`load_frame`)
+  - `MenuLoads` (module, `end_load`, `load_frame`, `load_work`)
+- [src/rules.rs](../../crates/clean/screens_file_select/src/rules.rs)
+  - `HelmetTurns` (`Rules::helmet_turn`)
+  - `MenuBrightens` (`Rules::menu_pace`)
+  - `MenuDims` (`Rules::menu_pace`)
+- [clean/types/src/file_select.rs](../../crates/clean/types/src/file_select.rs)
+  - `CursorMoves` (`MenuItem::TOP_TO_BOTTOM`, `MenuPhase::Choosing`, `WayOut`)
+  - `CursorStarts` (`CopyAndClear`)
+  - `HelmetTurns` (`HelmetTurn`, `MenuPhase::Confirming`, `REFERENCE_HELMET_TURN`, `TurnLeft`)
+  - `ItemPressed` (`MenuPhase::Choosing`, `WayOut`)
+  - `MenuBrightens` (`FadeWait`, `MENU_PACE_FEWEST`, `MENU_PACE_MOST`, `MenuPace`,
+    `MenuPhase::Brightening`, `REFERENCE_MENU_PACE`)
+  - `MenuDims` (`FadeWait`, `MenuPhase::Leaving`, `WayOut`)
+  - `MenuLoads` (`FileSelectStage::Loading`, `LoadStep`, `MenuPhase::LoadEnding`)

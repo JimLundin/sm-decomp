@@ -1,5 +1,7 @@
 # Shared random sequence
 
+Mechanisms: types::random
+
 Each completed random draw advances one shared sequence and returns its new
 number. [Vectors](../../scenarios/vectors/game-random.toml).
 
@@ -55,3 +57,10 @@ Here `div` is whole-number division and `mod` is the nonnegative remainder.
 The result becomes available when a draw completes. The next opportunity uses that result, including after a restore. Multiple consumers draw from
 the same state in the order their caller establishes. A current-number
 read observes the most recent completed draw and leaves the state intact.
+
+## Source references
+
+- [src/lib.rs](../../crates/clean/game_random/src/lib.rs)
+  - `AdvanceRandom` (`DIGIT_BASE`, `advance_random`)
+- [clean/types/src/random.rs](../../crates/clean/types/src/random.rs)
+  - `AdvanceRandom` (`RandomNumber`, `RandomSequence`)

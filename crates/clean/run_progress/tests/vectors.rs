@@ -1,6 +1,3 @@
-//! Runs every vector of `scenarios/vectors/run-progress.toml` through the model. The file is read
-//! with `toml` into the shape `support` declares, which refuses any key or name this test doesn't
-//! know.
 #![cfg(test)]
 
 mod support;
@@ -11,7 +8,6 @@ use run_progress::{Condition, EnteredRoom, Progress, RoomStates, Rules, Version}
 use support::{Answers, Asks, Check, Named, State, Vector, VectorFile};
 use types::{Area, Entrance};
 
-/// The file's text, read into its shape.
 fn read(text: &str) -> Result<VectorFile, toml::de::Error> {
     toml::from_str(text)
 }
@@ -22,13 +18,11 @@ fn vectors() -> Vec<Vector> {
         .vector
 }
 
-/// The model's answers to `asks`, about `progress` in a room of `area`, under `rules`.
 fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answers {
     let room = EnteredRoom {
         area,
         entered_by: asks.entered_by.map(Entrance),
     };
-    // The file numbers the default version after the conditional ones.
     let room_state = |conditional: Vec<Condition>| {
         let states = RoomStates {
             conditional: &conditional,
@@ -66,7 +60,6 @@ fn differ<T: PartialEq + Debug>(out: &mut Vec<String>, field: &str, actual: &T, 
     }
 }
 
-/// Each field of the progress that differs, named.
 fn differences(actual: &Progress, expected: &Progress) -> Vec<String> {
     let mut out = Vec::new();
     let (a, e) = (&actual.inventory, &expected.inventory);
@@ -98,7 +91,6 @@ fn differences(actual: &Progress, expected: &Progress) -> Vec<String> {
     out
 }
 
-/// What fails of one vector; nothing when it passes.
 fn run(vector: &Vector) -> Vec<String> {
     let (before, rules) = (vector.before.progress(), vector.rules());
     match vector.check() {
@@ -137,8 +129,6 @@ fn every_vector_passes() {
     );
 }
 
-/// Spec §1.1, The start of a run: the model's new file is the start the vector file's header
-/// lists, which fills every field a vector leaves out.
 #[test]
 fn a_new_file_is_the_headers_start() {
     let header = State::default().progress();
@@ -146,7 +136,6 @@ fn a_new_file_is_the_headers_start() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// A vector of one frame whose `before` and reports are given, the rest the least the file allows.
 fn frame(before: &str, reports: &str) -> String {
     format!(
         "[[vector]]\nid = \"x\"\nsource = \"constructed\"\nentries = []\narea = \"Crateria\"\n\
@@ -154,7 +143,6 @@ fn frame(before: &str, reports: &str) -> String {
     )
 }
 
-/// A vector of one frame, with no reports, run under the `rules` given.
 fn ruled(rules: &str) -> String {
     format!(
         "[[vector]]\nid = \"x\"\nsource = \"constructed\"\nentries = []\nrules = {rules}\n\
@@ -162,11 +150,9 @@ fn ruled(rules: &str) -> String {
     )
 }
 
-/// Divisors with every key, the game's own.
 const DIVISORS: &str =
     "divisors = { energy = 100, reserve = 100, missiles = 5, super_missiles = 5, power_bombs = 5 }";
 
-/// A vector of questions whose asks and answers are given.
 fn questions(asks: &str, answers: &str) -> String {
     format!(
         "[[vector]]\nid = \"x\"\nsource = \"constructed\"\nentries = []\narea = \"Crateria\"\n\

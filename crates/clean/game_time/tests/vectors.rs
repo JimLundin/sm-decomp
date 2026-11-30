@@ -1,5 +1,3 @@
-//! Runs the game-time vectors through the public clock model.
-
 use std::collections::HashMap;
 use std::error::Error;
 
@@ -78,7 +76,6 @@ fn start_clock(
         return Ok(Clock::restore(toml::from_str(&saved)?));
     }
 
-    // Set independent times explicitly, starting from a different time in these vectors.
     let mut clock = Clock::restore(vector.after);
     clock.set(vector.before);
     Ok(clock)

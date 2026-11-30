@@ -1,4 +1,3 @@
-//! Runs every vector of the options menu's file through the model.
 #![cfg(test)]
 
 use screens_options::{FileStart, MenuBegins, MenuSound, begin, step};
@@ -14,7 +13,6 @@ use types::options::{
 };
 use types::{ControllerButton, FrameEnd, Set};
 
-/// The keys `after` may check, besides `requests`, `unsupported` and `begun`.
 const STATE_KEYS: [&str; 9] = [
     "stage",
     "load_step",
@@ -191,7 +189,6 @@ const fn way_out_name(way_out: WayOut) -> &'static str {
     }
 }
 
-/// Save memory's report of how the chosen file begins: a new file when absent.
 fn reported_begins(input: &Input) -> FileBegins {
     input
         .begins
@@ -199,7 +196,6 @@ fn reported_begins(input: &Input) -> FileBegins {
         .map_or(FileBegins::Intro, file_begins)
 }
 
-/// Save memory's start for the chosen file as the menu begins.
 fn file_start(input: &Input) -> FileStart {
     if input.start == Some(false) {
         return FileStart::NoWay;
@@ -219,7 +215,6 @@ const fn language(japanese: bool) -> Language {
     }
 }
 
-/// File select's stage by its name; the menu's other fields are any it may hold.
 fn file_select_stage(name: &str) -> FileSelectStage {
     let phase = match name {
         "options-begin" => MenuPhase::Out(file_select::WayOut::OptionsBegin),
@@ -235,7 +230,6 @@ fn file_select_stage(name: &str) -> FileSelectStage {
     })
 }
 
-/// The buttons just pressed as a finished frame began, by their names in the vector file.
 fn pressed(names: Option<&Vec<String>>) -> Set<ControllerButton> {
     names
         .into_iter()
@@ -311,7 +305,6 @@ fn number(value: u8) -> Value {
     Value::Integer(i64::from(value))
 }
 
-/// The State as the vector file writes it.
 fn observed(state: OptionsState) -> Table {
     let mut table = Table::new();
     let (light, shown) = match state.screen {
@@ -383,13 +376,9 @@ fn sound_names(sounds: &[MenuSound]) -> Value {
     )
 }
 
-/// What the frame end did, as the vector's `after` reads it.
 enum Outcome {
-    /// The menu played it: the State after it and the sounds asked for.
     Played(OptionsState, Vec<MenuSound>),
-    /// The run refuses it as Unsupported.
     Unsupported,
-    /// The menu did not begin.
     NotBegun,
 }
 
@@ -418,7 +407,6 @@ fn outcome(vector: &Vector) -> Outcome {
     }
 }
 
-/// What differs between the vector's `after` and the model's, one line each.
 fn differences(vector: &Vector) -> Vec<String> {
     let unsupported = vector.after.get("unsupported") == Some(&Value::Boolean(true));
     let not_begun = vector.after.get("begun") == Some(&Value::Boolean(false));

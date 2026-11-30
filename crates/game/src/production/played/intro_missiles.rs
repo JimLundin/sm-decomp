@@ -1,6 +1,3 @@
-//! Ordinary missiles in the Zebes flashback. The scene orders work, encounter contact and
-//! drawing, and retains the prepared draws until the frame is published.
-
 use crate::intent::SpriteDraw;
 use crate::weapons_projectiles_bridge::{Fault, PowerContent, picture};
 use data::assets::projectile as asset;
@@ -13,7 +10,6 @@ const FLIGHT: &str = "cinematic-missile-flight";
 const IMPACT: &str = "cinematic-missile-impact";
 const EXHAUST: &str = "cinematic-missile-exhaust";
 
-/// Immutable model content and the corresponding renderer's assets.
 #[derive(Clone, Debug)]
 pub struct Content {
     art: asset::IntroMissile,
@@ -30,10 +26,6 @@ impl PartialEq for Content {
 impl Eq for Content {}
 
 impl Content {
-    /// Bind the imported assets to the clip and picture identities the model carries.
-    ///
-    /// # Errors
-    /// An animation, picture or exhaust reference is outside the imported assets.
     pub fn new(art: asset::IntroMissile, power: PowerContent) -> Result<Self, Fault> {
         if !matches!(art.flight.end, asset::ClipEnd::RepeatFrom(_))
             || art.impact.end != asset::ClipEnd::Remove
@@ -82,10 +74,6 @@ impl Content {
         Ok(Self { art, power, model })
     }
 
-    /// The muzzle of the pose selected by the cannon caller.
-    ///
-    /// # Errors
-    /// No imported descriptor for the pose.
     pub fn muzzle_for(&self, pose: types::Pose) -> Result<w1::Muzzle, Fault> {
         self.power.muzzle_for(pose)
     }
@@ -124,26 +112,14 @@ fn clip(
     Ok(w1::Clip { frames, ending })
 }
 
-/// Inventory and incoming-shot protection carried by the cinematic caller.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Supplies {
-    /// Remaining missile ammo.
     pub ammo: u16,
-    /// Ordinary missiles selected.
     pub selected: bool,
-    /// Whether a release cancels selection.
     pub cancel_after_shot: bool,
-    /// Incoming-shot protection, held by this scene between releases.
     pub protection: u16,
 }
 
-/// Apply the authorized cannon and shot turn and deliver its inventory reports.
-///
-/// The caller applies `PendingAimConsumed` to the same candidate Samus State. Supply
-/// the demo's fresh input and the preceding movie fresh input through the cannon fields.
-///
-/// # Errors
-/// An inventory report would debit unavailable ammunition.
 pub fn update(
     state: &mut w1::State,
     input: &w1::UpdateInput,
@@ -184,12 +160,10 @@ pub fn update(
     Ok(result)
 }
 
-/// Apply the encounter's chosen slot after flight and before either drawing visit.
 pub fn hit(state: &mut w1::State, slot: w1::ShotSlot, content: &Content) -> bool {
     w1::encounter_hit(state, slot, &content.model.missile)
 }
 
-/// The encounter's logical slot index.
 #[must_use]
 pub const fn slot_id(slot: w1::ShotSlot) -> u8 {
     match slot {
@@ -201,7 +175,6 @@ pub const fn slot_id(slot: w1::ShotSlot) -> u8 {
     }
 }
 
-/// Recover the weapons identity in an encounter reply.
 #[must_use]
 pub const fn slot_from_id(slot: u8) -> Option<w1::ShotSlot> {
     match slot {
@@ -214,10 +187,6 @@ pub const fn slot_from_id(slot: u8) -> Option<w1::ShotSlot> {
     }
 }
 
-/// Prepare both distinct drawing visits, only after the encounter's visibility gate.
-///
-/// # Errors
-/// A carried picture cannot be resolved in the imported assets.
 pub fn draw_twice(
     state: &mut w1::State,
     view: w1::ScreenOrigin,

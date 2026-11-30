@@ -1,6 +1,3 @@
-//! Projections for her landing body, her downward travel and position after her moves, the
-//! accepted floor response and the ordered touchdown consumers.
-
 use audio_transport::{CueId, QueueAllowance, SenderProgress, SoundGroup};
 use game::production::{
     Production,

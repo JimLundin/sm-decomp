@@ -1,5 +1,3 @@
-//! Disjoint original inputs and observations for the connected ordinary recipe.
-
 use super::compare::{Observation, framed};
 use super::{appearance, camera, data_failure, movement, result::Outcome};
 use crate::lock::Sha256;
@@ -38,7 +36,6 @@ struct Manifest {
     row: String,
     initial_cut: u64,
     last_cut: u64,
-    // The manifest hash authenticates these provenance fields along with all member pins.
     #[serde(rename = "source_v1")]
     _source_v1: String,
     #[serde(rename = "source_v2")]
@@ -99,9 +96,6 @@ fn lead(bytes: &[u8]) -> Result<Lead, Outcome> {
     })
 }
 
-/// The camera's inputs whose producers aren't integrated, as the records show them between
-/// `before` and `after`, two images of one frame, with their owners and timing unproved: time
-/// stopped at `after`, and a lead set where `0941` changed between them.
 pub(super) fn camera_frame(before: &[u8], after: &[u8]) -> Result<CameraFrame, Outcome> {
     let changed = word(before, 0x0941)? != word(after, 0x0941)?;
     Ok(CameraFrame {
@@ -171,15 +165,12 @@ fn step(
     {
         return Err(data_failure(None, "qualified ordinary current family"));
     }
-    // These unchanged unselected quantities are read at their actual source opportunities.
     if word(motion, 0x09a2)? != word(animation, 0x09a2)?
         || word(motion, 0x09a2)? != word(late, 0x09a2)?
         || word(motion, 0x079b)? != word(cam, 0x079b)?
     {
         return Err(data_failure(None, "connected unselected input lifetime"));
     }
-    // Her stride reads the activities at the contact opportunity and her pose selection reads
-    // the cinematic later in the frame: the frame's one input holds both readings when they agree.
     let activities = appearance::activities(contact)?;
     let (suit, grapple) = appearance::suit_and_grapple(animation)?;
     if activities[samus_appearance::Activity::Cinematic] != (word(late, 0x1f51)? != 0) {
@@ -199,14 +190,11 @@ fn step(
         grapple,
         geometry: borrowed.world,
         camera: camera_input(cam)?,
-        // Her motion's opportunity comes before the enemies run, and the camera's after.
         camera_frame: camera_frame(motion, cam)?,
         activity: Activity::Inactive,
     })
 }
 
-/// Room facts read once from one image and held: the played run's seed-held inputs.
-/// Controls and parity are the caller's per cut; they start released and even.
 pub(super) fn seed_inputs(
     seed: &[u8],
     items: types::Set<types::Item>,
@@ -222,8 +210,6 @@ pub(super) fn seed_inputs(
     )
 }
 
-/// The seed-held inputs with the run's `activities`, `geometry` and `camera`: the rest read
-/// from `seed`, its sound queue, her energy and her shot's charge.
 pub(super) fn held_inputs(
     seed: &[u8],
     items: types::Set<types::Item>,
@@ -241,7 +227,6 @@ pub(super) fn held_inputs(
     ))
 }
 
-/// Sound queue occupancy and shot charge read by appearance.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct AppearanceInputs {
     pub(super) waiting: samus_appearance::SoundsWaiting,
@@ -279,8 +264,6 @@ impl AppearanceInputs {
             liquid: samus_appearance::Liquid::NONE,
             sounds_waiting: self.waiting,
             activities,
-            // Held from the seed like the room's facts: only a passage's first entry reads it, and
-            // no frame these inputs play has one.
             charge: self.charge,
             suit: self.suit,
             grapple: self.grapple,
@@ -385,7 +368,6 @@ impl Inputs {
     }
 }
 
-// The ordinary witnesses compare the two pose classes read by the wall-jump rule.
 #[derive(Debug, Deserialize, serde::Serialize)]
 pub(super) enum Chosen {
     Spin,
@@ -414,8 +396,6 @@ impl From<samus_movement::Choices> for Choices {
     }
 }
 
-// This observation's wire tuple is independent of the complete checkpoint schema.
-// A non-idle shove uses the complete encoding and therefore cannot match an ordinary cut.
 #[derive(Deserialize, serde::Serialize)]
 struct OrdinaryMovement {
     position: types::Position,

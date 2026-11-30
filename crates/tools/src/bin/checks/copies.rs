@@ -1,6 +1,3 @@
-//! Lines a change adds to the engine that match a line of verify or import, the crates that see
-//! the original. Production behaviour comes from a clean round, never from the original's side.
-
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
@@ -10,11 +7,8 @@ use crate::changes;
 const ENGINE: [&str; 3] = ["crates/game", "crates/data", "crates/app"];
 const ORIGINAL: [&str; 2] = ["crates/verify", "crates/import"];
 
-/// Normalised lines shorter than this say too little to be a copy: `Ok(())`, `None => {}`.
 const SHORTEST: usize = 24;
 
-/// A line with its whitespace runs collapsed, or `None` for a line too plain to name a copy:
-/// short ones, comments, `use` lines, attributes and lines of brackets alone.
 fn normal(line: &str) -> Option<String> {
     let text = line.split_whitespace().collect::<Vec<_>>().join(" ");
     let plain = text.len() < SHORTEST
@@ -30,7 +24,6 @@ fn normal(line: &str) -> Option<String> {
     (!plain).then_some(text)
 }
 
-/// Where a line of the original's side first appears.
 #[derive(Clone)]
 struct Origin {
     path: String,
@@ -50,8 +43,6 @@ fn learn(origins: &mut HashMap<String, Origin>, path: &str, text: &str, at: Opti
     }
 }
 
-/// Drops the lines the engine already held at the base: an idiom both sides share, such as
-/// `let mut video = Video::default();`, names no copy.
 fn forget(origins: &mut HashMap<String, Origin>, text: &str) {
     for line in text.lines() {
         if let Some(key) = normal(line) {
@@ -78,12 +69,8 @@ fn finding(added: &changes::Added, origin: &Origin) -> String {
     )
 }
 
-/// Matched lines this close in the added file make a copied block.
 const BLOCK_GAP: usize = 3;
 
-/// Each added line that matches the original's side next to another one that does. A lone
-/// match is an idiom both sides happen to write, such as `if let Some(step) = step {`; a copy
-/// brings its neighbours.
 fn findings(added: &[changes::Added], origins: &HashMap<String, Origin>) -> Vec<String> {
     let matched: Vec<_> = added
         .iter()

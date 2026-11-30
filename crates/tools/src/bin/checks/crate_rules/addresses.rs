@@ -1,5 +1,3 @@
-//! Rule 5 forms that span Rust tokens.
-
 use std::{fs, path::Path};
 
 use crate::literals::{Token, lex};

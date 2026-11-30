@@ -1,5 +1,3 @@
-//! The production flight to Zebes, from the station blackout to the Landing Site load request.
-
 use data::assets::zebes::Zebes;
 use screens_zebes::{ColourEffectRequest, FrameAdvance, FrameReport, Handoff, RestoreFullEnergy};
 use serde::{Deserialize, Serialize};
@@ -12,26 +10,19 @@ use crate::state::video::{Colour, NmiBatch, Oam};
 use types::Pair;
 use types::sprite_budget::Placing;
 
-/// Destination held by the scheduler before the room loader selects an entrance.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoadDestination {
-    /// The Landing Site cutscene station on Zebes.
     LandingSite,
-    /// The station where a new game starts on Ceres.
     CeresStart,
 }
 
-/// Pending scheduler work and its carried destination.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Flow {
-    /// The flight is still running.
     Flight(LoadDestination),
-    /// The scene has published its load request.
     Loading(LoadDestination),
 }
 
 impl Flow {
-    /// The context the room loader will read.
     #[must_use]
     pub const fn destination(self) -> LoadDestination {
         match self {
@@ -40,105 +31,70 @@ impl Flow {
     }
 }
 
-/// The rules of the flight's scene and of the colour effects it requests.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
-    /// The flight's scene.
     pub scene: screens_zebes::Rules,
-    /// The colour effects.
     pub effects: world_palette_effects::Rules,
 }
 
 impl Rules {
-    /// The original game's settings.
     pub const REFERENCE: Self = Self {
         scene: screens_zebes::Rules::REFERENCE,
         effects: world_palette_effects::Rules::REFERENCE,
     };
 }
 
-/// The screen's palette and the colour effects running on it, in the form the colour effects
-/// write; the display converts the palette to CGRAM's words as it publishes it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Colours {
-    /// The published palette.
     pub palette: types::Palette,
-    /// The colour effects' places.
     pub effects: ColourEffectsState,
 }
 
 impl Colours {
-    /// The palette as CGRAM's words, as the display publishes it.
     #[must_use]
     pub fn cgram(&self) -> [Colour; types::PALETTE_SLOTS] {
         self.palette.0.map(|colour| Colour(colour.bits()))
     }
 }
 
-/// Complete carried scene, colour effects, drawing and receiving owners through the hand-off.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    /// The complete F4 model state.
     pub scene: ZebesState,
-    /// What the scheduler will dispatch.
     pub flow: Flow,
-    /// The scheduler's carried count of finished work.
     pub finished: u16,
-    /// Complete carried Health, including its energy and protection.
     pub health: samus_health::State,
-    /// The stored energy capacity.
     pub maximum: u16,
-    /// The current sprite buffer.
     pub oam: Oam,
     japanese_subtitles: bool,
-    /// The published palette and the colour effects' complete State, which writes it.
     pub colours: crate::production::played::zebes::Colours,
 }
 
-/// Fresh scene and consumer outputs for one cut.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Output {
-    /// F4's complete publication and owner requests.
     pub scene: FrameReport,
-    /// The three ordered writes installed by the drawing owner on setup.
     pub pages: Option<Box<Pages>>,
 }
 
-/// Resolved drawing writes. The affine map writes only the low byte of each cell word.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pages {
-    /// Rear ship map, addressed in Mode 7 map-cell order.
     pub ship_map: Vec<u8>,
-    /// Mode 7 graphics shared with the preceding scene and kept installed.
     pub inherited_ship_tiles: Vec<u8>,
-    /// The flat page's tile words.
     pub flat_map: Vec<u16>,
-    /// Graphics words used by the flat page and sprites.
     pub zebes_tiles: Vec<u16>,
 }
 
-/// The dependencies that can stop the flight recipe.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
-    /// The requested drawing pages are absent or differ from the imported references.
     Pages,
-    /// The requested picture or its palette is absent.
     Sprite,
-    /// The sprite budget can't place a picture.
     Sprites(crate::production::sprite_budget::Refusal),
-    /// The colour effects refused the cut's requests or their State.
     ColourEffect(world_palette_effects::Unsupported),
-    /// The flight cannot start with this loading context.
     Destination(LoadDestination),
-    /// The scene's references or inherited state do not match the admitted recipe.
     State,
-    /// The next scheduled frame needs the Landing Site loader.
     LandingSiteLoader,
 }
 
 impl State {
-    /// Accept the station's blank hand-off, carrying energy, colours and the running colour
-    /// effects unchanged.
     #[must_use]
     pub fn start(
         finished: u16,
@@ -161,7 +117,6 @@ impl State {
         }
     }
 
-    /// The carried caption option used by the flight.
     #[must_use]
     pub const fn subtitles_enabled(&self) -> bool {
         self.japanese_subtitles
@@ -184,10 +139,6 @@ impl State {
         .map_err(Fault::ColourEffect)
     }
 
-    /// Advance the scheduled flight and publish the model, palette, sprite and hand-off outputs.
-    ///
-    /// # Errors
-    /// The loader is outside this recipe. Missing consumer content rejects the frame.
     pub(crate) fn advance(
         &mut self,
         content: &Zebes,
@@ -239,8 +190,6 @@ impl State {
         Ok(Output { scene, pages })
     }
 
-    /// Hands the cut's colour effect request and finished frame to the colour effects, which
-    /// write the carried palette.
     fn play_colours(
         &mut self,
         content: &Zebes,
@@ -260,7 +209,6 @@ impl State {
         };
         let frames = u8::from(cut == FrameAdvance::Finished);
         let Colours { palette, effects } = &mut self.colours;
-        // The current palette, which each publish uploads: the colours as the frame finds them.
         world_palette_effects::play_cut(
             effects,
             &content.effects,
@@ -298,7 +246,6 @@ impl State {
                 .ok_or(Fault::Sprite)?;
             for piece in &mut drawn.pieces {
                 piece.look.palette = palette;
-                // Preserve OAM slots and move out-of-range pieces outside the visible picture.
                 if !(-32..224).contains(&piece.at.y) {
                     piece.at = Pair { x: 384, y: 224 };
                 }
@@ -314,7 +261,6 @@ impl State {
 }
 
 impl Pages {
-    /// Install the flight's three drawing writes in live VRAM. Shared ship graphics are inherited.
     pub fn install(&self, vram: &mut [u16]) {
         use crate::commit::write_words;
         use crate::state::video::VramWord;
