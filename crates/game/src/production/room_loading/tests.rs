@@ -479,16 +479,20 @@ fn an_authored_footprint_routes_its_active_cells_through_one_exit() {
 
     after.geometry.close(cells[1]).unwrap();
     let checkpoint = canonical::to_bytes(&after.geometry);
-    let restored: super::MovementWorld = canonical::from_bytes(&checkpoint).unwrap();
-    assert_eq!(
-        reached(&rooms.world, restored.cells(), cells[0]),
-        Some(OTHER)
-    );
-    assert_eq!(reached(&rooms.world, restored.cells(), cells[1]), None);
-    assert_eq!(
-        reached(&rooms.world, restored.cells(), cells[2]),
-        Some(OTHER)
-    );
+    let mut fresh = built(&rooms).unwrap();
+    assert_eq!(fresh.geometry.one(cells[1]), Ok(types::Block::Air));
+    fresh.geometry = canonical::from_bytes(&checkpoint).unwrap();
+    for (cell, expected) in [
+        (cells[0], Some(OTHER)),
+        (cells[1], None),
+        (cells[2], Some(OTHER)),
+    ] {
+        assert_eq!(
+            reached(&rooms.world, fresh.geometry.cells(), cell),
+            expected
+        );
+        assert_eq!(fresh.geometry.one(cell), after.geometry.one(cell));
+    }
 }
 
 fn no_actors() -> super::CeresActors {
