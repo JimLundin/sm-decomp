@@ -56,6 +56,10 @@ jobs:
       - uses: ./.github/actions/tools
       - name: Install the repository toolchain
         run: rustup toolchain install
+      # The Rust runner keys test passes by the test command it discovers on PATH.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest@${{ env.NEXTEST }}
       - name: Find the units without a recorded pass
         id: verify
         run: |
@@ -85,7 +89,7 @@ jobs:
       - if: steps.verify.outputs.missing != '0'
         uses: taiki-e/install-action@v2
         with:
-          tool: cargo-nextest@${{ env.NEXTEST }},cargo-deny@0.22.0
+          tool: cargo-deny@0.22.0
       - name: Fetch the encrypted ROM
         if: steps.verify.outputs.rom == 'true'
         uses: actions/checkout@v7
