@@ -120,7 +120,7 @@ impl Wave {
 }
 
 #[must_use]
-pub fn screen_anchor(pivot: Pair<i16>, scroll: Pair<i16>) -> Pair<Fixed> {
+pub const fn screen_anchor(pivot: Pair<i16>, scroll: Pair<i16>) -> Pair<Fixed> {
     Pair {
         x: fixed_at(pivot.x.wrapping_sub(scroll.x)),
         y: fixed_at(pivot.y.wrapping_sub(scroll.y)),
