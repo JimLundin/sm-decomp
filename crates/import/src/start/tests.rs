@@ -25,6 +25,6 @@ fn the_start_is_ceres_first_with_her_in_the_middle_of_the_view_offset_by_its_own
     assert_eq!(start.room, data::room::RoomKey::from_room_pointer(0xdf45));
     assert_eq!(start.view, (0x0100, 0x0200));
     assert_eq!(start.her, (0x0100 + 0x80 + 0x10, 0x0200 + 0x48));
-    assert_eq!(start.her_row[3].0, 0x0103);
+    assert_eq!(start.her_row.0[3].bits(), 0x0103);
     assert!(super::import(Lorom::new(&image[..0x4000])).is_err());
 }

@@ -1,8 +1,9 @@
 //! Import the Ceres warning's pictures without exposing transfer descriptors to the engine.
 
+use crate::art::cell;
 use crate::rom::{AddressError, Lorom, RomAddress};
-use crate::tileset::{cell_of, sheet};
-use data::assets::art::{Colour, TileRef};
+use crate::tileset::sheet;
+use data::assets::art::TileRef;
 use data::assets::ridley_warning::{
     Art, ForegroundArt, ForegroundPatch, Letter, Line, Place, SheetPatch,
 };
@@ -57,6 +58,8 @@ pub enum ImportError {
     Caption,
     /// The English slots, positions or timing differ from the supported text format.
     EnglishText,
+    /// A glow colour has more than 15 bits.
+    Glow,
 }
 
 impl From<AddressError> for ImportError {
@@ -119,12 +122,10 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, ImportError> {
     }) {
         return Err(ImportError::Caption);
     }
-    let mut glow = [[Colour(0); 3]; 16];
+    let mut glow = [[data::assets::art::Colour::BLACK; 3]; 16];
     let source = bank(rom, GLOW, 96)?;
     for (step, bytes) in glow.iter_mut().zip(source.as_chunks::<6>().0) {
-        for (colour, &word) in step.iter_mut().zip(bytes.as_chunks::<2>().0) {
-            *colour = Colour(u16::from_le_bytes(word));
-        }
+        *step = crate::art::colours(bytes).ok_or(ImportError::Glow)?;
     }
     Ok(Art {
         sprites,
@@ -230,7 +231,7 @@ fn caption(dest: u16, bytes: &[u8], palette: u8) -> Result<Line, ImportError> {
     }
     let cells: Vec<_> = words
         .iter()
-        .map(|&word| cell_of(u16::from_le_bytes(word)))
+        .map(|&word| cell(u16::from_le_bytes(word)))
         .collect();
     if !cells
         .iter()
@@ -255,7 +256,7 @@ fn english(rom: Lorom<'_>) -> Result<Vec<Letter>, ImportError> {
         for (column, &letter) in (0..count).zip(bank(rom, cursor, usize::from(count))?) {
             let glyph = match letter {
                 b' ' => None,
-                b'A'..=b'Z' => Some(cell_of(
+                b'A'..=b'Z' => Some(cell(
                     0x3582u16.wrapping_add(u16::from(letter.wrapping_sub(b'A'))),
                 )),
                 _ => return Err(ImportError::EnglishText),

@@ -66,7 +66,11 @@ impl<'a> TileQueue<'a> {
                 .wrapping_mul(ROW_WORDS)
                 .wrapping_mul(WORD_BYTES),
         );
-        self.queue(to, source, cells.iter().map(|cell| cell.word()));
+        self.queue(
+            to,
+            source,
+            cells.iter().copied().map(crate::exact::art::cell_word),
+        );
     }
 }
 

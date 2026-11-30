@@ -1,5 +1,6 @@
 use super::*;
 use crate::rom::Rom;
+use data::assets::art::{Colour, PaletteRow, TileRef};
 use data::assets::tilesets::{BRINSTAR, CERES, SHARED_BLOCKS};
 
 /// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
@@ -51,8 +52,6 @@ fn a_tile_takes_each_pixel_from_a_bit_of_each_of_four_planes() {
 fn tiles_and_palettes_that_end_partway_are_refused() {
     assert_eq!(sheet(&[0; TILE_BYTES]).map(|sheet| sheet.0.len()), Some(1));
     assert_eq!(sheet(&[0; TILE_BYTES + 1]), None);
-    let palette = palettes(&[0x1f, 0x80].repeat(ROW_COLOURS)).unwrap();
-    assert_eq!(palette.0[0].0[ROW_COLOURS - 1], Colour(0x801f));
     assert_eq!(palettes(&[0; ROW_BYTES - 2]), None);
 }
 
@@ -64,12 +63,12 @@ fn every_registered_tileset_imports_from_the_rom() {
     let world = crate::world::import(cartridge.lorom(), &crate::world::LOADED).unwrap();
     let tilesets = import(cartridge.lorom(), &world).unwrap();
     assert_eq!(tilesets.shared.looks.len(), usize::from(SHARED_BLOCKS));
-    assert_eq!(tilesets.sets.len(), TILESETS.len());
-    for (entry, tileset) in TILESETS.iter().zip(&tilesets.sets) {
-        assert_eq!(tileset.id, entry.id);
-        assert!(!tileset.sheet.0.is_empty(), "{}", entry.name);
-        assert!(!tileset.palettes.0.is_empty(), "{}", entry.name);
-        assert_eq!(tileset.uses_shared, entry.id == BRINSTAR, "{}", entry.name);
+    assert_eq!(tilesets.sets.len(), TILESETS.names().len());
+    for (id, tileset) in TILESETS.ids().zip(&tilesets.sets) {
+        assert_eq!(tileset.id, id);
+        assert!(!tileset.sheet.0.is_empty(), "{id:?}");
+        assert!(tileset.palettes.rows().next().is_some(), "{id:?}");
+        assert_eq!(tileset.uses_shared, id == BRINSTAR, "{id:?}");
     }
     // Slice 0's Brinstar tileset draws every tile number; Ceres's draws from block 0.
     for number in 0..0x400 {
@@ -94,8 +93,8 @@ fn tilesets_come_back_from_the_content_codec_as_they_went_in() {
             flip_y: true,
         }; 4],
     );
-    let mut palette = Palette::default();
-    palette.0[ROW_COLOURS - 1] = Colour(0x801f);
+    let mut palette = [0; ROW_COLOURS];
+    palette[ROW_COLOURS - 1] = 0x801f;
     let tilesets = Tilesets {
         shared: SharedElements { looks: vec![look] },
         sets: vec![
@@ -104,11 +103,28 @@ fn tilesets_come_back_from_the_content_codec_as_they_went_in() {
                 id: CERES,
                 sheet: TileSheet(vec![tile, Tile::default()]),
                 looks: vec![BlockLook::default(), look],
-                palettes: PaletteSet(vec![palette]),
+                palettes: PaletteSet::from(vec![palette]),
                 uses_shared: true,
             },
         ],
     };
     let encoding = canonical::to_bytes(&tilesets);
     assert_eq!(canonical::from_bytes(&encoding), Ok(tilesets));
+}
+
+#[test]
+fn a_tileset_palette_keeps_the_ignored_bits_in_its_exact_words_and_codec() {
+    let mut words = [0x001f; ROW_COLOURS];
+    words[2] = 0xda93;
+    words[ROW_COLOURS - 1] |= 0x8000;
+    let bytes: Vec<_> = words.into_iter().flat_map(u16::to_le_bytes).collect();
+    let palette = palettes(&bytes).unwrap();
+    let mut expected = [Colour::new(0x001f).unwrap(); ROW_COLOURS];
+    expected[2] = Colour::new(0x5a93).unwrap();
+    assert_eq!(palette.rows().next().unwrap().0, expected);
+    assert_eq!(palette.words().collect::<Vec<_>>(), [words]);
+    let legacy_encoding = canonical::to_bytes(&vec![words]);
+    assert_eq!(canonical::to_bytes(&palette), legacy_encoding);
+    let restored: PaletteSet = canonical::from_bytes(&legacy_encoding).unwrap();
+    assert_eq!(restored.words().collect::<Vec<_>>(), [words]);
 }

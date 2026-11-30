@@ -1,6 +1,6 @@
 use super::{Between, Contact};
 use crate::production::played::tests::{content_with, inputs, rules, state};
-use data::assets::art::{Colour, Palette};
+use data::assets::art::{Colour, RowColours};
 use data::assets::samus::palettes::SamusPalettes;
 use samus_movement::Hit;
 use types::{Action, PushFrames, Side};
@@ -10,13 +10,13 @@ use types::{Action, PushFrames, Side};
 #[test]
 fn a_hit_throws_her_back_in_her_hurt_colours() {
     let palettes = SamusPalettes {
-        hurt: Palette(core::array::from_fn(|place| {
-            Colour(0x1000 + u16::try_from(place).unwrap())
+        hurt: RowColours(core::array::from_fn(|place| {
+            Colour::new(0x1000 + u16::try_from(place).unwrap()).unwrap()
         })),
         ..SamusPalettes::default()
     };
     let content = content_with(&palettes);
-    let hurt = crate::production::pulse_colours(&palettes).unwrap().hurt;
+    let hurt = crate::production::pulse_colours(&palettes).hurt;
     let mut state = state(Vec::new());
     let frame_inputs = inputs(types::Buttons::default());
     let hit = Hit {

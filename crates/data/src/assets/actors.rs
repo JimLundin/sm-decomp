@@ -7,46 +7,38 @@
 //! registry holds no ROM bytes. They are dense (D15): a species' id is its place in
 //! [`SPECIES`]. The names are labels for reading only.
 
-use crate::assets::art::{Colour, Palette, ROW_COLOURS};
+use crate::assets::art::{BLACK_ROW, Colour, ROW_COLOURS, RowColours};
+use crate::assets::registry::define_registry;
 use crate::id::SpeciesId;
 
-/// The Morph Ball Room's eye.
-pub const MORPH_BALL_EYE: SpeciesId = SpeciesId(0);
-/// The elevator platform.
-pub const ELEVATOR: SpeciesId = SpeciesId(1);
-/// A Blue Brinstar face block.
-pub const BLUE_BRINSTAR_FACE_BLOCK: SpeciesId = SpeciesId(2);
-/// The super sidehopper, in the Morph Ball Room once the planet is awake.
-pub const SUPER_SIDEHOPPER: SpeciesId = SpeciesId(3);
-/// A door of the Ceres station.
-pub const CERES_DOOR: SpeciesId = SpeciesId(4);
-/// Ridley, in Ceres.
-pub const CERES_RIDLEY: SpeciesId = SpeciesId(5);
-/// The sidehopper, in Green Hill Zone.
-pub const SIDEHOPPER: SpeciesId = SpeciesId(6);
-/// The geega, in Green Hill Zone.
-pub const GEEGA: SpeciesId = SpeciesId(7);
-/// The zoomer, in Construction Zone once the planet is awake.
-pub const ZOOMER: SpeciesId = SpeciesId(8);
-/// The roach, in Construction Zone before the planet is awake.
-pub const ROACH: SpeciesId = SpeciesId(9);
-
-/// Registered species names in ID order.
-///
-/// Slice 0 follows the importer's species map. The remaining IDs cover species
-/// loaded by the registered rooms' versions.
-pub const SPECIES: [(SpeciesId, &str); 10] = [
-    (MORPH_BALL_EYE, "Morph Ball Eye"),
-    (ELEVATOR, "Elevator"),
-    (BLUE_BRINSTAR_FACE_BLOCK, "Blue Brinstar Face Block"),
-    (SUPER_SIDEHOPPER, "Super Sidehopper"),
-    (CERES_DOOR, "Ceres Door"),
-    (CERES_RIDLEY, "Ceres Ridley"),
-    (SIDEHOPPER, "Sidehopper"),
-    (GEEGA, "Geega"),
-    (ZOOMER, "Zoomer"),
-    (ROACH, "Roach"),
-];
+define_registry! {
+    /// Registered species names in ID order.
+    ///
+    /// Slice 0 follows the importer's species map. The remaining IDs cover species
+    /// loaded by the registered rooms' versions.
+    SPECIES: SpeciesId {
+        /// The Morph Ball Room's eye.
+        MORPH_BALL_EYE = 0 => "Morph Ball Eye",
+        /// The elevator platform.
+        ELEVATOR = 1 => "Elevator",
+        /// A Blue Brinstar face block.
+        BLUE_BRINSTAR_FACE_BLOCK = 2 => "Blue Brinstar Face Block",
+        /// The super sidehopper, in the Morph Ball Room once the planet is awake.
+        SUPER_SIDEHOPPER = 3 => "Super Sidehopper",
+        /// A door of the Ceres station.
+        CERES_DOOR = 4 => "Ceres Door",
+        /// Ridley, in Ceres.
+        CERES_RIDLEY = 5 => "Ceres Ridley",
+        /// The sidehopper, in Green Hill Zone.
+        SIDEHOPPER = 6 => "Sidehopper",
+        /// The geega, in Green Hill Zone.
+        GEEGA = 7 => "Geega",
+        /// The zoomer, in Construction Zone once the planet is awake.
+        ZOOMER = 8 => "Zoomer",
+        /// The roach, in Construction Zone before the planet is awake.
+        ROACH = 9 => "Roach",
+    }
+}
 
 /// One of the eight sprite palette rows, 0 to 7: a sprite's palette field picks one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -123,14 +115,14 @@ pub struct Species {
     pub id: SpeciesId,
     /// The palette it draws with, which its room's loading sets in its row; none for a
     /// species that is drawn with the palette of what carries it, such as the elevator.
-    pub palette: Option<Palette>,
+    pub palette: Option<RowColours>,
 }
 
 /// A Ceres door colour set: colours 1 to 15 of the doors' palette; colour 0 is transparent.
 pub type DoorShades = [Colour; ROW_COLOURS - 1];
 
 /// The two colour sets the Ceres doors' palette takes when a room places them.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CeresDoorColours {
     /// Before Ridley's getaway.
     pub calm: DoorShades,
@@ -138,15 +130,32 @@ pub struct CeresDoorColours {
     pub escape: DoorShades,
 }
 
+impl Default for CeresDoorColours {
+    fn default() -> Self {
+        Self {
+            calm: [Colour::BLACK; ROW_COLOURS - 1],
+            escape: [Colour::BLACK; ROW_COLOURS - 1],
+        }
+    }
+}
+
 /// A set of the beacon's colours, in the order the screen holds them.
 pub type BeaconShades = [Colour; BeaconColours::SHADES];
 
 /// The Ceres shaft's beacon: the colour set of each step of its cycle, and where on the screen
 /// they go. The shaft's overlay, an actor of the doors' species, steps it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BeaconColours {
     /// Each step's colour set, by its place in the cycle.
     pub sets: [BeaconShades; Self::STEPS],
+}
+
+impl Default for BeaconColours {
+    fn default() -> Self {
+        Self {
+            sets: [[Colour::BLACK; Self::SHADES]; Self::STEPS],
+        }
+    }
 }
 
 impl BeaconColours {
@@ -169,12 +178,12 @@ pub type BodyShades = [Colour; 11];
 
 /// The colours of Ridley's room in Ceres as he is placed, the baby's colour sets, and the sets
 /// his eye and his body fade in through as he wakes.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CeresRidleyColours {
     /// The goal colours of the door's own palette, row [`SpriteRow::RIDLEY_DOOR`].
-    pub door: Palette,
+    pub door: RowColours,
     /// The goal colours of the baby's palette, row [`SpriteRow::BABY`].
-    pub baby: Palette,
+    pub baby: RowColours,
     /// The baby's colours at rest.
     pub rest: BabyShades,
     /// The glow's first colour set.
@@ -189,6 +198,22 @@ pub struct CeresRidleyColours {
     pub body_sets: Vec<BodyShades>,
     /// Getaway backdrop assets.
     pub getaway: Getaway,
+}
+
+impl Default for CeresRidleyColours {
+    fn default() -> Self {
+        Self {
+            door: BLACK_ROW,
+            baby: BLACK_ROW,
+            rest: [Colour::BLACK; ROW_COLOURS - 1],
+            glow1: [Colour::BLACK; ROW_COLOURS - 1],
+            glow2: [Colour::BLACK; ROW_COLOURS - 1],
+            glow3: [Colour::BLACK; ROW_COLOURS - 1],
+            eye_steps: Vec::new(),
+            body_sets: Vec::new(),
+            getaway: Getaway::default(),
+        }
+    }
 }
 
 /// Positions and palette spans used when Ridley stops coasting.
@@ -213,21 +238,21 @@ impl Default for Getaway {
         Self {
             left_wall: unset,
             right_wall: unset,
-            body_colours: [Colour::default(); 15],
-            wall_colours: [Colour::default(); 8],
+            body_colours: [Colour::BLACK; 15],
+            wall_colours: [Colour::BLACK; 8],
         }
     }
 }
 
 /// The colours of the sprites other than hers, and the worth of Ceres Ridley's tail's hit.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Actors {
     /// Every registered species, in id order.
     pub species: Vec<Species>,
     /// The palette the common sprites (drops, explosions, smoke) share.
-    pub common: Palette,
+    pub common: RowColours,
     /// The white palette an enemy flashes with when hit.
-    pub flash: Palette,
+    pub flash: RowColours,
     /// The Ceres doors' colour sets.
     pub ceres_doors: CeresDoorColours,
     /// The colour sets the Ceres shaft's beacon steps through.
@@ -237,6 +262,20 @@ pub struct Actors {
     /// The whole energy Ceres Ridley's tail's hit takes from her: his tail's own, set apart from
     /// the amount his body's touch takes.
     pub ceres_tail_worth: u16,
+}
+
+impl Default for Actors {
+    fn default() -> Self {
+        Self {
+            species: Vec::new(),
+            common: BLACK_ROW,
+            flash: BLACK_ROW,
+            ceres_doors: CeresDoorColours::default(),
+            beacon: BeaconColours::default(),
+            ceres_ridley: CeresRidleyColours::default(),
+            ceres_tail_worth: 0,
+        }
+    }
 }
 
 impl Actors {

@@ -6,15 +6,16 @@
 //! the flashing enemies' palettes sit at fixed places, and the Ceres doors' two colour sets
 //! beside their species' code. A room state's enemy population places the Ceres doors.
 
+use crate::ColourError;
+use crate::art::{colours, palette, read_colours};
 use crate::enemy::{EnemyError, SpeciesKey};
 use crate::rom::{AddressError, Lorom, RomAddress};
 use data::assets::actors::{
-    Actors, BLUE_BRINSTAR_FACE_BLOCK, BeaconColours, CERES_DOOR, CERES_RIDLEY, CeresDoorColours,
-    CeresRidleyColours, DoorEnemyTiles, DoorShades, ELEVATOR, EnemyGraphics, EnemyTilePatch,
-    EyeShades, GEEGA, Getaway, MORPH_BALL_EYE, ROACH, SIDEHOPPER, SUPER_SIDEHOPPER, Species,
-    SpriteRow, ZOOMER,
+    Actors, BLUE_BRINSTAR_FACE_BLOCK, BeaconColours, CERES_DOOR, CERES_RIDLEY, CeresRidleyColours,
+    DoorEnemyTiles, ELEVATOR, EnemyGraphics, EnemyTilePatch, EyeShades, GEEGA, Getaway,
+    MORPH_BALL_EYE, ROACH, SIDEHOPPER, SUPER_SIDEHOPPER, Species, SpriteRow, ZOOMER,
 };
-use data::assets::art::{Colour, Palette, ROW_COLOURS};
+use data::assets::art::ROW_COLOURS;
 use data::assets::world::{
     CeresDoorKind, CeresDoorPlacement, CeresVentFacing, CeresVentPlacement, Pair, Side,
 };
@@ -97,6 +98,8 @@ const ROW_BYTES: usize = 2 * ROW_COLOURS;
 pub enum ActorsError {
     /// A table is outside the image.
     Address(AddressError),
+    /// A colour table contains a word wider than 15 bits.
+    Colours(RomAddress),
     /// A graphics set names a species the registry has no id for.
     Unregistered(RomAddress),
     /// A graphics set gives a species a palette row past the eight.
@@ -111,6 +114,15 @@ pub enum ActorsError {
     TailWorth,
 }
 
+impl From<ColourError> for ActorsError {
+    fn from(error: ColourError) -> Self {
+        match error {
+            ColourError::Address(error) => Self::Address(error),
+            ColourError::Bits(at) => Self::Colours(at),
+        }
+    }
+}
+
 impl From<AddressError> for ActorsError {
     fn from(error: AddressError) -> Self {
         Self::Address(error)
@@ -122,9 +134,9 @@ impl From<AddressError> for ActorsError {
 ///
 /// # Errors
 ///
-/// [`ActorsError::Address`] when a table is outside the image, [`ActorsError::EyeSteps`] when
-/// Ridley's eye's steps don't each name one of its sets, [`ActorsError::TailWorth`] when his
-/// tail's hit worth isn't set by the code expected or is more than 32767.
+/// [`ActorsError::Colours`] for a word wider than 15 bits, [`ActorsError::Address`] for a
+/// table outside the image, [`ActorsError::EyeSteps`] for an eye step with no corresponding
+/// colour set, or [`ActorsError::TailWorth`] for an invalid tail hit instruction or amount.
 pub fn import(rom: Lorom<'_>) -> Result<Actors, ActorsError> {
     let species = PLACES
         .iter()
@@ -138,16 +150,12 @@ pub fn import(rom: Lorom<'_>) -> Result<Actors, ActorsError> {
                 .transpose()?;
             Ok(Species { id, palette })
         })
-        .collect::<Result<_, AddressError>>()?;
-    let doors = crate::palette::CeresDoorColours::load(rom)?;
+        .collect::<Result<_, ActorsError>>()?;
     Ok(Actors {
         species,
         common: palette(rom, COMMON)?,
         flash: palette(rom, FLASH)?,
-        ceres_doors: CeresDoorColours {
-            calm: shades(doors.calm),
-            escape: shades(doors.escape),
-        },
+        ceres_doors: crate::palette::ceres_doors(rom)?,
         beacon: beacon(rom)?,
         ceres_ridley: ceres_ridley_colours(rom)?,
         ceres_tail_worth: ceres_tail_worth(rom)?,
@@ -182,14 +190,19 @@ const MOST_WORTH: u16 = 0x7fff;
 
 /// The shaft beacon's colour sets: its table holds a row of eight colours for each step, whose
 /// first six are the step's set.
-fn beacon(rom: Lorom<'_>) -> Result<BeaconColours, AddressError> {
-    const ROW: usize = 8;
-    let bytes = rom.read(BEACON, 2 * ROW * BeaconColours::STEPS)?;
-    let mut sets = [[Colour::default(); BeaconColours::SHADES]; BeaconColours::STEPS];
-    for (set, row) in sets.iter_mut().zip(bytes.as_chunks::<2>().0.chunks(ROW)) {
-        for (colour, &word) in set.iter_mut().zip(row) {
-            *colour = Colour(u16::from_le_bytes(word));
-        }
+fn beacon(rom: Lorom<'_>) -> Result<BeaconColours, ColourError> {
+    const ROW_BYTES: usize = 16;
+    let mut sets =
+        [[data::assets::art::Colour::BLACK; BeaconColours::SHADES]; BeaconColours::STEPS];
+    for (step, set) in sets.iter_mut().enumerate() {
+        let at = BEACON
+            .advance(step.saturating_mul(ROW_BYTES))
+            .ok_or(AddressError::PastEnd(BEACON))?;
+        let row = rom.read(at, ROW_BYTES)?;
+        let shades = row
+            .first_chunk::<{ 2 * BeaconColours::SHADES }>()
+            .ok_or(AddressError::PastEnd(at))?;
+        *set = colours(shades).ok_or(ColourError::Bits(at))?;
     }
     Ok(BeaconColours { sets })
 }
@@ -441,8 +454,8 @@ fn ceres_ridley_colours(rom: Lorom<'_>) -> Result<CeresRidleyColours, ActorsErro
         getaway: Getaway {
             left_wall: wall_position(GETAWAY_LEFT)?,
             right_wall: wall_position(GETAWAY_RIGHT)?,
-            body_colours: colour_set(rom, GETAWAY_BODY)?,
-            wall_colours: colour_set(rom, GETAWAY_WALLS)?,
+            body_colours: read_colours(rom, GETAWAY_BODY)?,
+            wall_colours: read_colours(rom, GETAWAY_WALLS)?,
         },
         eye_steps,
         body_sets: colour_sets(rom, BODY_SETS)?,
@@ -453,57 +466,24 @@ fn ceres_ridley_colours(rom: Lorom<'_>) -> Result<CeresRidleyColours, ActorsErro
                 .advance(ROW_BYTES)
                 .ok_or(AddressError::PastEnd(RIDLEY_ROOM))?,
         )?,
-        rest: colour_set(rom, rest)?,
-        glow1: colour_set(rom, glow1)?,
-        glow2: colour_set(rom, glow2)?,
-        glow3: colour_set(rom, glow3)?,
+        rest: read_colours(rom, rest)?,
+        glow1: read_colours(rom, glow1)?,
+        glow2: read_colours(rom, glow2)?,
+        glow3: read_colours(rom, glow3)?,
     })
-}
-
-/// The colour set at `at`: `N` little-endian colour words.
-fn colour_set<const N: usize>(rom: Lorom<'_>, at: RomAddress) -> Result<[Colour; N], AddressError> {
-    let bytes = rom.read(at, N.saturating_mul(2))?;
-    let mut shades = [Colour::default(); N];
-    for (shade, &word) in shades.iter_mut().zip(bytes.as_chunks::<2>().0) {
-        *shade = Colour(u16::from_le_bytes(word));
-    }
-    Ok(shades)
 }
 
 /// The fade's [`FADE_SETS`] colour sets of `N` colours each, one after another from `at`.
 fn colour_sets<const N: usize>(
     rom: Lorom<'_>,
     at: RomAddress,
-) -> Result<Vec<[Colour; N]>, AddressError> {
+) -> Result<Vec<[data::assets::art::Colour; N]>, ColourError> {
     (0..FADE_SETS)
         .map(|set| {
             let place = at.advance(N.saturating_mul(2).saturating_mul(set));
-            colour_set(rom, place.ok_or(AddressError::PastEnd(at))?)
+            read_colours(rom, place.ok_or(AddressError::PastEnd(at))?)
         })
         .collect()
-}
-
-/// The palette row at `at`: 16 little-endian colour words.
-pub(crate) fn palette(rom: Lorom<'_>, at: RomAddress) -> Result<Palette, AddressError> {
-    let bytes: &[u8; ROW_BYTES] = rom
-        .read(at, ROW_BYTES)?
-        .try_into()
-        .map_err(|_| AddressError::PastEnd(at))?;
-    Ok(palette_of(bytes))
-}
-
-/// The colours of a row's 32 bytes.
-fn palette_of(bytes: &[u8; ROW_BYTES]) -> Palette {
-    let mut colours = [Colour::default(); ROW_COLOURS];
-    for (colour, &word) in colours.iter_mut().zip(bytes.as_chunks::<2>().0) {
-        *colour = Colour(u16::from_le_bytes(word));
-    }
-    Palette(colours)
-}
-
-/// A door colour set's words as colours.
-fn shades(words: crate::palette::DoorShades) -> DoorShades {
-    words.map(Colour)
 }
 
 /// The little-endian word `offset` bytes past `at`.

@@ -424,8 +424,7 @@ impl super::State {
         }
         show_colours(&frame, &turns, content, palette)?;
         if let Some(colours) = frame.goal {
-            room_loading::door_goal(colours, &content.rooms.actors, &mut palette.goal)
-                .map_err(Fault::Load)?;
+            room_loading::door_goal(colours, &content.rooms.actors, &mut palette.goal);
         }
         let ridley_clock = turns.ridley.map(|_| {
             let mut clock = station.ridley_clock;

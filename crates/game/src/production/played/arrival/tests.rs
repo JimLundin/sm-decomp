@@ -165,8 +165,8 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
 #[test]
 fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_fade_follows() {
     let mut content = content();
-    content.rooms.samus.suits.power = data::assets::art::Palette(
-        [data::assets::art::Colour(0x0123); data::assets::art::ROW_COLOURS],
+    content.rooms.samus.suits.power = data::assets::art::RowColours(
+        [data::assets::art::Colour::new(0x0123).unwrap(); data::assets::art::ROW_COLOURS],
     );
     let mut arriving = preparing();
     arriving.palette.goal = [types::Colour::new(0x7fff).unwrap(); world_doors::COLOURS];

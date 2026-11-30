@@ -1,6 +1,5 @@
 //! Checked immutable animation content and the clean appearance entry.
 
-use data::assets::art::Palette;
 use data::assets::samus::palettes::SamusPalettes;
 use enum_map::enum_map;
 use samus_appearance::{
@@ -8,7 +7,7 @@ use samus_appearance::{
     MissingClip, Paces, PaletteObservations, PaletteOpportunity, PulseColours, PulseObservations,
     Reading, Rules, Suit,
 };
-use types::{RowColours, Set};
+use types::Set;
 
 /// One imported semantic figure and its complete clip.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -86,29 +85,19 @@ impl samus_appearance::AppearanceContent for AppearanceContent {
     }
 }
 
-/// Her hurt pulse's colours from her imported palettes; none where a colour has more than 15
-/// bits.
+/// Her hurt pulse's colours from her imported palettes.
 #[must_use]
-pub fn pulse_colours(palettes: &SamusPalettes) -> Option<PulseColours> {
+pub fn pulse_colours(palettes: &SamusPalettes) -> PulseColours {
     let suits = &palettes.suits;
-    Some(PulseColours {
-        hurt: row(&palettes.hurt)?,
+    PulseColours {
+        hurt: palettes.hurt,
         suits: enum_map! {
-            Suit::Power => row(&suits.power)?,
-            Suit::Varia => row(&suits.varia)?,
-            Suit::Gravity => row(&suits.gravity)?,
+            Suit::Power => suits.power,
+            Suit::Varia => suits.varia,
+            Suit::Gravity => suits.gravity,
         },
-        cinematic_grey: row(&palettes.cinematic_grey)?,
-    })
-}
-
-/// A palette's colours as a row of 15-bit colours.
-fn row(palette: &Palette) -> Option<RowColours> {
-    let mut colours = [types::Colour::BLACK; types::ROW_COLOURS];
-    for (colour, imported) in colours.iter_mut().zip(palette.0) {
-        *colour = types::Colour::new(imported.0)?;
+        cinematic_grey: palettes.cinematic_grey,
     }
-    Some(RowColours(colours))
 }
 
 /// The parts of a frame of play in these loops: her work is prepared, she moves, and she is

@@ -109,8 +109,7 @@ fn animation() -> (
             },
             crate::production::pulse_colours(
                 &data::assets::samus::palettes::SamusPalettes::default(),
-            )
-            .unwrap(),
+            ),
         )
         .unwrap(),
     ));

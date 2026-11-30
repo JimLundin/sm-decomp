@@ -14,8 +14,7 @@ use world_doors::Palette;
 
 use super::room_loading::SPRITE_ROW;
 
-/// A colour of his content or the baby's has more than 15 bits, or one of his fades has no
-/// colour set.
+/// His flyby path lacks a frame or a valid zoom, or one of his fades has no colour set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ColourFault;
 
@@ -30,7 +29,7 @@ pub const fn encountered(boss: Boss) -> interface_hud::Boss {
 /// His content as the model reads it: the eye's steps and the body's colour sets, imported.
 ///
 /// # Errors
-/// [`ColourFault`] for a colour past 15 bits, or a fade with no set.
+/// [`ColourFault`] for an incomplete flyby path or a fade with no set.
 pub fn content(
     colours: &CeresRidleyColours,
     art: &data::assets::ridley_flyby::Flyby,
@@ -42,8 +41,8 @@ pub fn content(
         getaway: GetawayContent {
             left_wall: colours.getaway.left_wall,
             right_wall: colours.getaway.right_wall,
-            body_colours: checked(&colours.getaway.body_colours)?,
-            wall_colours: checked(&colours.getaway.wall_colours)?,
+            body_colours: colours.getaway.body_colours,
+            wall_colours: colours.getaway.wall_colours,
         },
     })
 }
@@ -59,10 +58,6 @@ fn flyby_content(
         })
     };
     let (first, rest) = art.path.split_first().ok_or(ColourFault)?;
-    let mut body_shades = [[types::Colour::BLACK; 15]; 9];
-    for (palette, source) in body_shades.iter_mut().zip(&art.body) {
-        *palette = checked(source)?;
-    }
     let second = types::Picture::new(1).ok_or(ColourFault)?;
     let third = types::Picture::new(2).ok_or(ColourFault)?;
     Ok(FlybyContent {
@@ -70,7 +65,7 @@ fn flyby_content(
             first: frame(first)?,
             rest: rest.iter().map(frame).collect::<Result<_, _>>()?,
         },
-        body_shades,
+        body_shades: art.body,
         baby_looks: enum_map::enum_map! {
             boss_ceres_ridley::FlybyBabyLook::First => types::Picture::default(),
             boss_ceres_ridley::FlybyBabyLook::Middle => second,
@@ -93,20 +88,8 @@ fn fade<const N: usize, T: Copy>(
     sets: &[[Colour; N]],
     set: fn([types::Colour; N]) -> T,
 ) -> Result<FadeSets<T>, ColourFault> {
-    let sets = sets
-        .iter()
-        .map(|shades| checked(shades).map(set))
-        .collect::<Result<Vec<_>, _>>()?;
+    let sets = sets.iter().copied().map(set).collect();
     FadeSets::new(sets).ok_or(ColourFault)
-}
-
-/// These content colours as the screen's, each within 15 bits.
-fn checked<const N: usize>(shades: &[Colour; N]) -> Result<[types::Colour; N], ColourFault> {
-    let mut colours = [types::Colour::BLACK; N];
-    for (colour, shade) in colours.iter_mut().zip(shades) {
-        *colour = types::Colour::new(shade.0).ok_or(ColourFault)?;
-    }
-    Ok(colours)
 }
 
 /// `ColoursWhere`: the screen shows `colours` at once in each palette the set goes to, from
@@ -129,22 +112,14 @@ fn show(which: RidleyColours, colours: &[types::Colour], palette: &mut Palette) 
 
 /// `BabyCries`: the screen shows the baby's colour set at once; the colours the fade heads
 /// for are left as they are.
-///
-/// # Errors
-/// [`ColourFault`] for a content colour past 15 bits, leaving the screen as it was.
-pub fn show_baby(
-    colours: BabyColours,
-    content: &CeresRidleyColours,
-    palette: &mut Palette,
-) -> Result<(), ColourFault> {
+pub fn show_baby(colours: BabyColours, content: &CeresRidleyColours, palette: &mut Palette) {
     let shades: &BabyShades = match colours {
         BabyColours::Glow1 => &content.glow1,
         BabyColours::Glow2 => &content.glow2,
         BabyColours::Glow3 => &content.glow3,
         BabyColours::Rest => &content.rest,
     };
-    show(RidleyColours::Baby, &checked(shades)?, palette);
-    Ok(())
+    show(RidleyColours::Baby, shades, palette);
 }
 
 /// `EyeFadesIn`: the screen shows the eye's set at once.

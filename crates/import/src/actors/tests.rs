@@ -1,6 +1,7 @@
 use super::*;
 use crate::rom::Rom;
 use data::assets::actors::SPECIES;
+use data::assets::art::{Colour, ROW_COLOURS, RowColours};
 
 /// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
 fn rom() -> Option<Rom> {
@@ -25,7 +26,7 @@ const SETS: u8 = 0xb4;
 #[test]
 fn every_registered_species_has_one_place_in_id_order() {
     let ids: Vec<_> = PLACES.iter().map(|&(id, _)| id).collect();
-    let registered: Vec<_> = SPECIES.iter().map(|&(id, _)| id).collect();
+    let registered: Vec<_> = SPECIES.ids().collect();
     assert_eq!(ids, registered);
     for (place, &(_, pointer)) in PLACES.iter().enumerate() {
         assert!(PLACES[..place].iter().all(|&(_, other)| other != pointer));
@@ -73,12 +74,12 @@ fn a_graphics_set_with_an_unknown_species_or_a_row_past_the_eight_is_refused() {
 
 #[test]
 fn a_palette_row_is_sixteen_little_endian_words() {
-    let mut bytes = [0; ROW_BYTES];
+    let mut bytes = [0; 2 * ROW_COLOURS];
     bytes[2] = 0x1f;
-    bytes[ROW_BYTES - 1] = 0x7c;
-    let palette = palette_of(&bytes);
-    assert_eq!(palette.0[1], Colour(0x001f));
-    assert_eq!(palette.0[ROW_COLOURS - 1], Colour(0x7c00));
+    bytes[2 * ROW_COLOURS - 1] = 0x7c;
+    let palette = RowColours(crate::art::colours(&bytes).unwrap());
+    assert_eq!(palette.0[1], Colour::new(0x001f).unwrap());
+    assert_eq!(palette.0[ROW_COLOURS - 1], Colour::new(0x7c00).unwrap());
 }
 
 #[test]
@@ -92,7 +93,8 @@ fn every_registered_species_and_the_shared_palettes_import_from_the_rom() {
     assert_eq!(actors.ceres_ridley.body_sets.len(), 16);
     // His tail's hit is worth 15, apart from his species' contact damage.
     assert_eq!(actors.ceres_tail_worth, 15);
-    for &(id, name) in &SPECIES {
+    for id in SPECIES.ids() {
+        let name = SPECIES.name(id.0).unwrap();
         assert_eq!(
             actors.species(id).map(|species| species.id),
             Some(id),
@@ -129,7 +131,9 @@ fn the_beacon_takes_the_first_six_colours_of_each_sixteen_byte_row() {
     let image = image(BEACON, &bytes);
     let sets = beacon(Lorom::new(&image)).unwrap().sets;
     for (row, set) in (0..).zip(sets) {
-        let expected: Vec<_> = (0..6).map(|colour| Colour(row * 0x100 + colour)).collect();
+        let expected: Vec<_> = (0..6)
+            .map(|colour| Colour::new(row * 0x100 + colour).unwrap())
+            .collect();
         assert_eq!(set.to_vec(), expected, "row {row}");
     }
 }
@@ -150,7 +154,7 @@ fn ridleys_eye_steps_hold_the_sets_they_name_and_his_body_its_sixteen_sets() {
     }
     let set = |set: u16, colours: u16| -> Vec<_> {
         (0..colours)
-            .map(|colour| Colour(set * 0x100 + colour))
+            .map(|colour| Colour::new(set * 0x100 + colour).unwrap())
             .collect()
     };
     let ridley = ceres_ridley_colours(Lorom::new(&image)).unwrap();

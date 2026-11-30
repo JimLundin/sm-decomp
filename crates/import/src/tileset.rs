@@ -11,10 +11,7 @@
 
 use crate::compression::{DecompressError, decompress};
 use crate::rom::{AddressError, Lorom, RomAddress};
-use data::assets::art::{
-    BlockLook, Cell, Colour, Palette, PaletteRow, PaletteSet, ROW_COLOURS, TILE_SIDE, Tile,
-    TileRef, TileSheet,
-};
+use data::assets::art::{BlockLook, Cell, PaletteSet, ROW_COLOURS, TILE_SIDE, Tile, TileSheet};
 use data::assets::tilesets::{SharedElements, TILESETS, Tileset, Tilesets};
 use data::assets::world::World;
 use data::id::TilesetId;
@@ -28,21 +25,13 @@ const TILESET_POINTERS: RomAddress = RomAddress::new(0x8f, 0xe7a7);
 const CRE_TILE_TABLE: RomAddress = RomAddress::new(0xb9, 0xa09d);
 /// The bytes of a tile table entry: four words.
 const ENTRY_BYTES: usize = 8;
-/// A tilemap word's fields: the tile number's bits, the palette row's shift and width, and
-/// the priority and flip bits.
-const TILE_BITS: u16 = 0x03ff;
-const PALETTE_SHIFT: u16 = 10;
-const PALETTE_BITS: u16 = 0x07;
-const PRIORITY_BIT: u16 = 0x2000;
-const FLIP_X_BIT: u16 = 0x4000;
-const FLIP_Y_BIT: u16 = 0x8000;
 /// The bytes of a 4bpp tile: two bytes a row for the first two bit planes, then two a row for
 /// the last two.
 const TILE_BYTES: usize = 32;
 /// The bytes of the last two bit planes' rows into a tile.
 const HIGH_PLANES: usize = 16;
 /// The bytes of a palette row: a word a colour.
-const ROW_BYTES: usize = 32;
+const ROW_BYTES: usize = 2 * ROW_COLOURS;
 
 /// A tileset's place in the original's tileset table: the room state's tileset byte.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -121,15 +110,15 @@ pub fn import(rom: Lorom<'_>, world: &World) -> Result<Tilesets, TilesetError> {
         looks: looks(&raw_shared(rom)?),
     };
     let sets = TILESETS
-        .iter()
-        .map(|entry| {
-            let raw = raw(rom, entry.id)?;
+        .ids()
+        .map(|id| {
+            let raw = raw(rom, id)?;
             Ok(Tileset {
-                id: entry.id,
-                sheet: sheet(&raw.tiles).ok_or(TilesetError::Partial(entry.id))?,
+                id,
+                sheet: sheet(&raw.tiles).ok_or(TilesetError::Partial(id))?,
                 looks: looks(&raw.tile_table),
-                palettes: palettes(&raw.palette).ok_or(TilesetError::Partial(entry.id))?,
-                uses_shared: uses_shared(world, entry.id)?,
+                palettes: palettes(&raw.palette).ok_or(TilesetError::Partial(id))?,
+                uses_shared: uses_shared(world, id)?,
             })
         })
         .collect::<Result<_, _>>()?;
@@ -164,24 +153,11 @@ fn looks(table: &[u8]) -> Vec<BlockLook> {
             let (words, _) = entry.as_chunks::<2>();
             let mut cells = [Cell::default(); 4];
             for (cell, &word) in cells.iter_mut().zip(words) {
-                *cell = cell_of(u16::from_le_bytes(word));
+                *cell = crate::art::cell(u16::from_le_bytes(word));
             }
             BlockLook::from_cells(cells)
         })
         .collect()
-}
-
-/// The cell a tilemap word places: ten bits of tile, three of palette row, then priority and
-/// the two flips.
-pub(crate) const fn cell_of(word: u16) -> Cell {
-    let [palette, _] = ((word >> PALETTE_SHIFT) & PALETTE_BITS).to_le_bytes();
-    Cell {
-        tile: TileRef(word & TILE_BITS),
-        palette: PaletteRow(palette),
-        priority: word & PRIORITY_BIT != 0,
-        flip_x: word & FLIP_X_BIT != 0,
-        flip_y: word & FLIP_Y_BIT != 0,
-    }
 }
 
 /// The tiles of 4bpp planar bytes, or `None` if they end partway through a tile.
@@ -216,19 +192,13 @@ fn tile_of(bytes: &[u8; TILE_BYTES]) -> Tile {
 /// The palette rows of colour words, or `None` if they end partway through a row.
 fn palettes(bytes: &[u8]) -> Option<PaletteSet> {
     let (rows, rest) = bytes.as_chunks::<ROW_BYTES>();
-    rest.is_empty().then(|| {
-        PaletteSet(
-            rows.iter()
-                .map(|row| {
-                    let mut colours = [Colour::default(); ROW_COLOURS];
-                    for (colour, &word) in colours.iter_mut().zip(row.as_chunks::<2>().0) {
-                        *colour = Colour(u16::from_le_bytes(word));
-                    }
-                    Palette(colours)
-                })
-                .collect(),
-        )
-    })
+    if !rest.is_empty() {
+        return None;
+    }
+    rows.iter()
+        .map(|row| crate::art::words::<ROW_COLOURS>(row))
+        .collect::<Option<Vec<_>>>()
+        .map(PaletteSet::from)
 }
 
 /// The decompressed table at `at`.

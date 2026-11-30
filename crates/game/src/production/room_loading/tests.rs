@@ -5,7 +5,7 @@ use data::assets::actors::{
     Actors, CERES_DOOR, CERES_RIDLEY, CeresDoorColours, CeresRidleyColours, EnemyGraphics, Species,
     SpriteRow,
 };
-use data::assets::art::{Colour, Palette as Row, PaletteSet};
+use data::assets::art::{Colour, PaletteSet, RowColours as Row};
 use data::assets::samus::palettes::{BeamPalette, SamusPalettes, Suits};
 use data::assets::tilesets::{Tileset, Tilesets};
 use data::assets::world::{
@@ -74,7 +74,7 @@ fn placed(kind: CeresDoorKind) -> data::assets::world::CeresDoorPlacement {
 fn tileset(id: u16, bits: u16) -> Tileset {
     Tileset {
         id: TilesetId(id),
-        palettes: PaletteSet(vec![Row([Colour(bits); 16])]),
+        palettes: PaletteSet::from(vec![Row([Colour::new(bits).unwrap(); 16])]),
         ..Tileset::default()
     }
 }
@@ -131,22 +131,22 @@ fn rooms_of(chosen: Version, default: Version) -> Rooms {
             species: (0..=CERES_RIDLEY.0)
                 .map(|id| Species {
                     id: SpeciesId(id),
-                    palette: Some(Row([Colour(0x0100 | id); 16])),
+                    palette: Some(Row([Colour::new(0x0100 | id).unwrap(); 16])),
                 })
                 .collect(),
-            common: Row([Colour(0x0055); 16]),
-            flash: Row([Colour(0x0044); 16]),
+            common: Row([Colour::new(0x0055).unwrap(); 16]),
+            flash: Row([Colour::new(0x0044).unwrap(); 16]),
             ceres_doors: CeresDoorColours {
-                calm: [Colour(0x0066); 15],
-                escape: [Colour(0x0077); 15],
+                calm: [Colour::new(0x0066).unwrap(); 15],
+                escape: [Colour::new(0x0077).unwrap(); 15],
             },
             ceres_ridley: CeresRidleyColours {
-                door: Row([Colour(0x00c0); 16]),
-                baby: Row([Colour(0x00c1); 16]),
-                rest: [Colour(0x00c2); 15],
-                glow1: [Colour(0x00c3); 15],
-                glow2: [Colour(0x00c4); 15],
-                glow3: [Colour(0x00c5); 15],
+                door: Row([Colour::new(0x00c0).unwrap(); 16]),
+                baby: Row([Colour::new(0x00c1).unwrap(); 16]),
+                rest: [Colour::new(0x00c2).unwrap(); 15],
+                glow1: [Colour::new(0x00c3).unwrap(); 15],
+                glow2: [Colour::new(0x00c4).unwrap(); 15],
+                glow3: [Colour::new(0x00c5).unwrap(); 15],
                 ..CeresRidleyColours::default()
             },
             ..Actors::default()
@@ -169,15 +169,15 @@ fn rooms_of(chosen: Version, default: Version) -> Rooms {
         reactions: data::blocks::Reactions::default(),
         samus: SamusPalettes {
             suits: Suits {
-                power: Row([Colour(0x0088); 16]),
-                varia: Row([Colour(0x0099); 16]),
-                gravity: Row([Colour(0x00aa); 16]),
+                power: Row([Colour::new(0x0088).unwrap(); 16]),
+                varia: Row([Colour::new(0x0099).unwrap(); 16]),
+                gravity: Row([Colour::new(0x00aa).unwrap(); 16]),
             },
-            hurt: Row([Colour(0x00ab); 16]),
-            cinematic_grey: Row([Colour(0x00ac); 16]),
+            hurt: Row([Colour::new(0x00ab).unwrap(); 16]),
+            cinematic_grey: Row([Colour::new(0x00ac).unwrap(); 16]),
             beams: vec![BeamPalette {
                 beams: types::Set::default(),
-                palette: Row([Colour(0x00bb); 16]),
+                palette: Row([Colour::new(0x00bb).unwrap(); 16]),
             }],
         },
     }

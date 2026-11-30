@@ -11,7 +11,7 @@ use data::assets::ridley_warning::{Art, Letter, Line, Place, SheetPatch};
 use types::ceres_progress::CeresDefeat;
 use types::ceres_warning::WarningState;
 use types::options::Language;
-use types::{Area, BossKind, Colour, Flip, GameFrames, Look, Pair, Picture};
+use types::{Area, BossKind, Colour, Flip, GameFrames, Look, Pair};
 use world_doors::{Doors, Palette};
 
 use crate::production::shaft::passage_fade;
@@ -23,7 +23,6 @@ pub struct Content {
     heading: Vec<PositionedGlyph>,
     english: Vec<WarningEnglishCell>,
     language: Language,
-    glow: [[Colour; 3]; 16],
 }
 
 impl Content {
@@ -43,24 +42,17 @@ impl Content {
                 Some(WarningEnglishCell {
                     cell: position(letter.place),
                     glyph: match letter.glyph {
-                        Some(cell) => Some(look(cell)?),
+                        Some(cell) => Some(cell.look()?),
                         None => None,
                     },
                 })
             })
             .collect::<Option<_>>()?;
-        let mut glow = [[Colour::BLACK; 3]; 16];
-        for (target, source) in glow.iter_mut().zip(art.glow) {
-            for (slot, colour) in target.iter_mut().zip(source) {
-                *slot = Colour::new(colour.0)?;
-            }
-        }
         Some(Self {
             art,
             heading,
             english,
             language,
-            glow,
         })
     }
 }
@@ -169,7 +161,7 @@ pub(super) fn run(
         heading: &content.heading,
         subtitle: &[],
         english: &content.english,
-        glow_palettes: &content.glow,
+        glow_palettes: &content.art.glow,
     };
     let effects = step_warning(
         &mut state,
@@ -262,22 +254,10 @@ fn positioned_line(line: &Line) -> Option<Vec<PositionedGlyph>> {
             cell.x = cell.x.checked_add(u16::try_from(offset).ok()?)?;
             Some(PositionedGlyph {
                 cell,
-                glyph: look(glyph)?,
+                glyph: glyph.look()?,
             })
         })
         .collect()
-}
-
-fn look(cell: Cell) -> Option<Look> {
-    Some(Look {
-        picture: Picture::new(cell.tile.0)?,
-        flip: match (cell.flip_x, cell.flip_y) {
-            (false, false) => Flip::None,
-            (true, false) => Flip::Across,
-            (false, true) => Flip::Down,
-            (true, true) => Flip::Both,
-        },
-    })
 }
 
 const fn cell(look: Look, palette: u8) -> Cell {

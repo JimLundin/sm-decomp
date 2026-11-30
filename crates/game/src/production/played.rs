@@ -364,10 +364,6 @@ pub enum Fault {
     StationActor,
     /// The next run belongs to the evacuation warning.
     RidleyWarning,
-    /// A colour of the baby's content has more than 15 bits.
-    BabyColours,
-    /// Her suit's content is not sixteen colours of 15 bits.
-    SuitColours,
     /// The ordinary body figure or step has no imported art.
     SamusBody(Figure),
     /// The shaft's ordinary picture needs its checked dust clip.
@@ -520,7 +516,7 @@ impl State {
         self.quake = quake;
         self.finish_room_frame(doors.report.finishing, passing.publishes, random);
         self.play_time = play_time::after_work(self.play_time, health.state, passing.work_begun);
-        self.after_play(content, rules)?;
+        self.after_play(content, rules);
         Ok(Outputs {
             movement: her.outcome,
             samus_body: sprites.samus,

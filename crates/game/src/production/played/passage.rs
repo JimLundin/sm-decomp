@@ -497,8 +497,7 @@ impl Loaded {
                 placement.door_colours,
                 &content.rooms.actors,
                 &mut palette.goal,
-            )
-            .map_err(Fault::Load)?;
+            );
             self.shaft = Some(shaft);
             self.shaft_placement = Some(placement);
         }

@@ -3,7 +3,7 @@
 //! The game reads this memory back and shows its stale contents, so the State holds the
 //! image itself; meaning for widescreen and HD art travels in the intent output instead.
 
-use data::assets::art::{Cell, PaletteRow, TileRef};
+use data::assets::art::Cell;
 pub use data::dma::BusAddress;
 pub use data::pose::tiles::{GraphicsRef, TileDefinitionId};
 use serde::{Deserialize, Serialize};
@@ -27,101 +27,6 @@ pub struct Colour(pub u16);
 /// A word address within VRAM.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct VramWord(pub u16);
-
-/// One of a background's eight palettes.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct BgPalette(pub u8);
-
-/// A background tile's number, ten bits.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct TileNumber(pub u16);
-
-/// One background tilemap cell: the tile and how it's drawn. The PPU's word is
-/// [`TilemapEntry::word`], and [`TilemapEntry::from_word`] gives every word back exactly.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct TilemapEntry {
-    /// The tile.
-    pub tile: TileNumber,
-    /// Its palette.
-    pub palette: BgPalette,
-    /// Whether it draws above the background's low-priority tiles.
-    pub priority: bool,
-    /// Mirrored left to right.
-    pub flip_x: bool,
-    /// Mirrored top to bottom.
-    pub flip_y: bool,
-}
-
-/// A tilemap word's tile number bits.
-const TILE_BITS: u16 = 0x03FF;
-/// A tilemap word's palette field: its shift and width.
-const PALETTE_SHIFT: u16 = 10;
-const PALETTE_BITS: u16 = 0x07;
-const PRIORITY_BIT: u16 = 0x2000;
-const FLIP_X_BIT: u16 = 0x4000;
-const FLIP_Y_BIT: u16 = 0x8000;
-
-/// `bit` when `set`, else nothing.
-const fn bit_if(set: bool, bit: u16) -> u16 {
-    if set { bit } else { 0 }
-}
-
-impl TilemapEntry {
-    /// The entry the PPU reads from `word`.
-    #[must_use]
-    pub const fn from_word(word: u16) -> Self {
-        let [palette, _] = ((word >> PALETTE_SHIFT) & PALETTE_BITS).to_le_bytes();
-        Self {
-            tile: TileNumber(word & TILE_BITS),
-            palette: BgPalette(palette),
-            priority: word & PRIORITY_BIT != 0,
-            flip_x: word & FLIP_X_BIT != 0,
-            flip_y: word & FLIP_Y_BIT != 0,
-        }
-    }
-
-    /// The word the PPU reads.
-    #[must_use]
-    pub const fn word(self) -> u16 {
-        let palette = u16::from_le_bytes([self.palette.0, 0]) & PALETTE_BITS;
-        (self.tile.0 & TILE_BITS)
-            | (palette << PALETTE_SHIFT)
-            | bit_if(self.priority, PRIORITY_BIT)
-            | bit_if(self.flip_x, FLIP_X_BIT)
-            | bit_if(self.flip_y, FLIP_Y_BIT)
-    }
-
-    /// The same tile in `palette`.
-    #[must_use]
-    pub const fn in_palette(self, palette: BgPalette) -> Self {
-        Self { palette, ..self }
-    }
-}
-
-/// A content cell is the entry it places: the tilemap word is the cell's encoding.
-impl From<Cell> for TilemapEntry {
-    fn from(cell: Cell) -> Self {
-        Self {
-            tile: TileNumber(cell.tile.0),
-            palette: BgPalette(cell.palette.0),
-            priority: cell.priority,
-            flip_x: cell.flip_x,
-            flip_y: cell.flip_y,
-        }
-    }
-}
-
-impl From<TilemapEntry> for Cell {
-    fn from(entry: TilemapEntry) -> Self {
-        Self {
-            tile: TileRef(entry.tile.0),
-            palette: PaletteRow(entry.palette.0),
-            priority: entry.priority,
-            flip_x: entry.flip_x,
-            flip_y: entry.flip_y,
-        }
-    }
-}
 
 /// One OAM low-table entry, in the PPU's byte order.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -842,9 +747,9 @@ pub const ROW_WORDS: usize = 34;
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ColumnUpload {
     /// The left 8x8 column.
-    pub left: [TilemapEntry; COLUMN_WORDS],
+    pub left: [Cell; COLUMN_WORDS],
     /// The right one.
-    pub right: [TilemapEntry; COLUMN_WORDS],
+    pub right: [Cell; COLUMN_WORDS],
     /// The part to the tilemap's bottom.
     pub first: TilemapPart,
     /// The part wrapped to its top.
@@ -860,10 +765,10 @@ pub struct ColumnUpload {
 pub struct RowUpload {
     /// The top 8x8 row.
     #[serde(with = "serde_big_array::BigArray")]
-    pub top: [TilemapEntry; ROW_WORDS],
+    pub top: [Cell; ROW_WORDS],
     /// The bottom one.
     #[serde(with = "serde_big_array::BigArray")]
-    pub bottom: [TilemapEntry; ROW_WORDS],
+    pub bottom: [Cell; ROW_WORDS],
     /// The part to the screen's right edge.
     pub first: TilemapPart,
     /// The part wrapped to the other screen.
@@ -875,8 +780,8 @@ pub struct RowUpload {
 impl Default for RowUpload {
     fn default() -> Self {
         Self {
-            top: [TilemapEntry::default(); ROW_WORDS],
-            bottom: [TilemapEntry::default(); ROW_WORDS],
+            top: [Cell::default(); ROW_WORDS],
+            bottom: [Cell::default(); ROW_WORDS],
             first: TilemapPart::default(),
             wrapped: TilemapPart::default(),
             requests: UploadRequests::default(),

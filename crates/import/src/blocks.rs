@@ -39,9 +39,6 @@ const PLM_BANK: u8 = 0x84;
 const COLLISION_BANK: u8 = 0x94;
 
 /// A cell's ten bits of picture, then its two flips, then its block type.
-const PICTURE: u16 = 0x03ff;
-const FLIP_ACROSS: u16 = 0x0400;
-const FLIP_DOWN: u16 = 0x0800;
 const TYPE_SHIFT: u16 = 12;
 /// A draw instruction's header: bit 15 a column, else a row; the low byte its count.
 const COLUMN: u16 = 0x8000;
@@ -392,16 +389,7 @@ fn byte(rom: Lorom<'_>, bank: u8, offset: u16) -> Result<u8, Refused> {
 
 /// The look of a cell's word: its ten bits of picture, which always name one, and its flips.
 fn look(word: u16) -> Option<Look> {
-    let flip = match (word & FLIP_ACROSS != 0, word & FLIP_DOWN != 0) {
-        (false, false) => Flip::None,
-        (true, false) => Flip::Across,
-        (false, true) => Flip::Down,
-        (true, true) => Flip::Both,
-    };
-    Some(Look {
-        picture: Picture::new(word & PICTURE)?,
-        flip,
-    })
+    data::level::cell::look(data::level::Tile::from_word(word))
 }
 
 /// The whole look of a setup's respawn word: its picture, which no setup flips.

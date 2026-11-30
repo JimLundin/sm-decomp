@@ -14,6 +14,8 @@ pub mod intro;
 pub mod landing_site;
 pub mod playback;
 pub mod projectile;
+pub mod registry;
+pub use registry::Registry;
 pub mod ridley_flyby;
 pub mod ridley_picture;
 pub mod ridley_ribs;

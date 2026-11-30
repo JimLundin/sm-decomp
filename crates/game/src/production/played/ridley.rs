@@ -103,8 +103,7 @@ pub(super) fn show(
             run.colours.ok_or_else(missing)?,
             &content.rooms.actors.ceres_ridley,
             palette,
-        )
-        .map_err(|ridley::ColourFault| Fault::BabyColours)?,
+        ),
         RidleyColours::Eye => ridley::show_eye(run.eye_colours.ok_or_else(missing)?, palette),
         RidleyColours::Body => ridley::show_body(run.body_colours.ok_or_else(missing)?, palette),
         RidleyColours::GetawayBody

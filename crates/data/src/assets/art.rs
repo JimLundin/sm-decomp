@@ -9,22 +9,72 @@ use serde::{Deserialize, Serialize};
 /// A tile's side in pixels.
 pub const TILE_SIDE: usize = 8;
 
-/// A colour as the console shows it: five bits each of red, green and blue, blue highest
-/// (BGR555). The top bit is kept as the content holds it, so the colour round-trips; the
-/// console ignores it.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Colour(pub u16);
+pub use types::{Colour, ROW_COLOURS, RowColours};
 
-/// The colours a palette row holds.
-pub const ROW_COLOURS: usize = 16;
+/// A row with every colour set to black.
+pub const BLACK_ROW: RowColours = RowColours([Colour::BLACK; ROW_COLOURS]);
 
-/// A row of 16 colours, which a 4bpp tile's pixels index; colour 0 is transparent.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Palette(pub [Colour; ROW_COLOURS]);
+/// Palette rows in order, with the unused high bit of each imported word retained for exact
+/// output and existing encoded content. Gameplay reads the checked RGB colours.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(from = "Vec<ColourWords>", into = "Vec<ColourWords>")]
+pub struct PaletteSet(Vec<(RowColours, u16)>);
 
-/// Palette rows in order: a cell's palette row picks one.
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq, Hash)]
-pub struct PaletteSet(pub Vec<Palette>);
+type ColourWords = [u16; ROW_COLOURS];
+const HIGH_BIT: u16 = 0x8000;
+
+impl PaletteSet {
+    /// The RGB colours of each row.
+    pub fn rows(&self) -> impl ExactSizeIterator<Item = &RowColours> {
+        self.0.iter().map(|(row, _)| row)
+    }
+
+    /// The original words in each row, including the unused high bits.
+    pub fn words(&self) -> impl Iterator<Item = ColourWords> {
+        self.0.iter().map(|(row, high_bits)| {
+            let mut words = row.0.map(Colour::bits);
+            for (slot, word) in words.iter_mut().enumerate() {
+                if high_bits & (1 << slot) != 0 {
+                    *word |= HIGH_BIT;
+                }
+            }
+            words
+        })
+    }
+}
+
+impl From<Vec<RowColours>> for PaletteSet {
+    fn from(rows: Vec<RowColours>) -> Self {
+        Self(rows.into_iter().map(|row| (row, 0)).collect())
+    }
+}
+
+impl From<Vec<ColourWords>> for PaletteSet {
+    fn from(words: Vec<ColourWords>) -> Self {
+        Self(
+            words
+                .into_iter()
+                .map(|row| {
+                    let mut high_bits = 0;
+                    for (slot, word) in row.iter().enumerate() {
+                        if word & HIGH_BIT != 0 {
+                            high_bits |= 1 << slot;
+                        }
+                    }
+                    let colours =
+                        row.map(|word| Colour::from_channels([word, word >> 5, word >> 10]));
+                    (RowColours(colours), high_bits)
+                })
+                .collect(),
+        )
+    }
+}
+
+impl From<PaletteSet> for Vec<ColourWords> {
+    fn from(palettes: PaletteSet) -> Self {
+        palettes.words().collect()
+    }
+}
 
 /// An 8x8 tile of indexed pixels, row by row from the top, each a colour's place in a palette
 /// row: 0 to 15 in a 4bpp sheet.
@@ -57,6 +107,23 @@ pub struct Cell {
     pub flip_x: bool,
     /// Mirrored top to bottom.
     pub flip_y: bool,
+}
+
+impl Cell {
+    /// The shared model-facing picture and flips.
+    #[must_use]
+    pub fn look(self) -> Option<types::Look> {
+        let flip = match (self.flip_x, self.flip_y) {
+            (false, false) => types::Flip::None,
+            (true, false) => types::Flip::Across,
+            (false, true) => types::Flip::Down,
+            (true, true) => types::Flip::Both,
+        };
+        Some(types::Look {
+            picture: types::Picture::new(self.tile.0)?,
+            flip,
+        })
+    }
 }
 
 /// A 16x16 block's picture: four cells, as Tiled builds a 16x16 tile of 8x8s.
