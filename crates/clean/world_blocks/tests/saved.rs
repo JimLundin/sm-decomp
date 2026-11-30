@@ -1,6 +1,6 @@
 //! The room's cells, its content and the state's parts saved and loaded: what loads is what was
 //! saved, and a saved form the constructors would refuse (cells that are no whole rows, a depth
-//! past 31, a count of frames outside 1 to 32,767, a room of no screens or more than 50, a place
+//! past 31, a hold of 0 frames, a room of no screens or more than 50, a place
 //! past 39, places other than 40, screens' kinds other than 50) fails to load. A state reached by
 //! each of the spec's vectors round-trips in `tests/vectors.rs`.
 
@@ -12,6 +12,7 @@ use std::fmt::Debug;
 use enum_map::enum_map;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
 use types::room_cell::{
     CellKind, DoorMark, DoorPlace, Inside, Mark, MarkMeaning, ReactingBody, ReactingKind,
     ReactingMark, ReactionName, ReactsTo, RoomCell, SHAPE_COUNT, StandInWay,
@@ -19,10 +20,10 @@ use types::room_cell::{
 use types::{Cell, ScreenKind, Script};
 use types::{Family, Look, Pair, Picture, SlopeFactor};
 use world_blocks::{
-    Becomes, Direction, DoorLeads, Frames, MOST_FRAMES, PLACE_COUNT, PatternCell, PatternLine,
-    Place, PlaceNumber, Places, Reaction, RoomCells, RoomContent, Running, SCREEN_COUNT,
-    ScreenChange, Screens, ScreensSize, ScrollReaction, SlopeShape, SlopeShapes, SoundRequest,
-    State, Step, SurfaceDepth, Touched,
+    Becomes, Blocks, Direction, DoorLeads, OwnStep, PLACE_COUNT, PatternCell, PatternLine, Place,
+    PlaceNumber, Places, Reaction, RoomCells, RoomContent, Running, SCREEN_COUNT, ScreenChange,
+    Screens, ScreensSize, ScrollReaction, SlopeShape, SlopeShapes, SoundRequest, State,
+    SurfaceDepth, Touched,
 };
 
 /// A saved value, held in a table as a saved file holds it.
@@ -87,8 +88,8 @@ fn room_cells() -> RoomCells {
 /// A reaction whose scripts hold each kind of step.
 fn reaction() -> Reaction {
     let frames = |count| Frames::new(count).expect("frames the spec allows");
-    let show = Step::Show {
-        pattern: vec![PatternLine {
+    let show: Step<Blocks> = Step::Show {
+        shows: vec![PatternLine {
             offset: Pair { x: -1, y: 0 },
             direction: Direction::Across,
             cells: vec![
@@ -106,9 +107,9 @@ fn reaction() -> Reaction {
                 },
             ],
         }],
-        frames: frames(MOST_FRAMES),
+        hold: frames(u16::MAX),
     };
-    let sound = Step::Sound(SoundRequest {
+    let sound = Step::Signal(SoundRequest {
         sound: "crumble".into(),
         queue_limit: 6,
     });
@@ -117,9 +118,14 @@ fn reaction() -> Reaction {
         whole_look: Picture::new(0x052),
         first_wait: frames(4),
         scripts: enum_map! {
-            types::Script::Broken => vec![sound.clone(), show.clone(), Step::Regrow, Step::End],
-            types::Script::Revealed => vec![show.clone(), Step::End],
-            types::Script::Touched => Vec::new(),
+            types::Script::Broken => Program(vec![
+                sound.clone(),
+                show.clone(),
+                Step::Family(OwnStep::Regrow),
+                Step::End,
+            ]),
+            types::Script::Revealed => Program(vec![show.clone(), Step::End]),
+            types::Script::Touched => Program(Vec::new()),
         },
     }
 }
@@ -181,12 +187,21 @@ fn a_surface_depth_loads_only_through_its_check() {
 }
 
 #[test]
-fn a_count_of_frames_loads_only_through_its_check() {
-    let most = Frames::new(MOST_FRAMES).expect("the most frames");
+fn a_hold_loads_only_as_1_to_65535_frames() {
+    let most = Frames::new(u16::MAX).expect("the longest hold");
     assert_eq!(round_trip(most), most);
     assert_eq!(round_trip(Frames::ONE), Frames::ONE);
+    assert!(loads::<Frames>("value = 32768"), "past the content's bound");
     assert!(!loads::<Frames>("value = 0"));
-    assert!(!loads::<Frames>("value = 32768"));
+    assert!(!loads::<Frames>("value = 65536"));
+}
+
+#[test]
+fn a_repeat_count_loads_only_as_1_to_65535_times() {
+    let most = Times::new(u16::MAX).expect("the most times");
+    assert_eq!(round_trip(most), most);
+    assert!(!loads::<Times>("value = 0"));
+    assert!(!loads::<Times>("value = 65536"));
 }
 
 /// Places of every kind: a running reaction, a touched scroll reaction, another part's reaction
@@ -201,8 +216,11 @@ fn places() -> Places {
             body: ReactingBody::Block,
         }),
         cell: Cell { x: 0, y: 0 },
-        next: 2,
-        wait: Frames::new(4).expect("frames the spec allows"),
+        cursor: Cursor {
+            at: At::On(StepIndex(1)),
+            hold: Frames::new(4).expect("frames the spec allows"),
+            counter: Times::new(2),
+        },
     });
     places.0[38] = Place::Scroll(ScrollReaction {
         cell: Cell { x: 1, y: 1 },

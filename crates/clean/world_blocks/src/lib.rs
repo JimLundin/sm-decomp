@@ -8,7 +8,9 @@
 //! (`Reaction`, game content, in the room's `RoomContent`); the rules (`Rules`) say, by the
 //! reaction's family, what her touches and the hits ask of its cell, and by the family a cell
 //! marked `Nothing` is met as, what they ask of that. A started reaction takes one of 40 places
-//! (`Places`), and the run steps its script each frame (`TheScriptsRun`). A step's show draws its
+//! (`Places`), and each frame the run moves its script, a program of the shared kind
+//! (`types::program`) of the blocks' family (`Blocks`), on by one frame (`TheScriptsRun`). A
+//! step's show draws its
 //! pattern's lines, and which of them reach the screen is the view's, the queue's and the
 //! buffer's (`LinesInView`, `QueueLimits`, `DrawBuffer`).
 //!
@@ -50,7 +52,7 @@ pub use places::{
     Touched,
 };
 pub use reactions::{
-    Becomes, Frames, MOST_FRAMES, PatternCell, PatternLine, Reaction, SoundRequest, Step,
+    Becomes, Blocks, NoSpawn, OwnStep, PatternCell, PatternLine, Reaction, SoundRequest,
 };
 pub use report::{Answer, Report};
 pub use rules::{

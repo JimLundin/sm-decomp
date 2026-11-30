@@ -1,61 +1,48 @@
 //! Reactions and their scripts: the imported assets (spec §2). What a script shows, for how long
 //! and with which sound is game content; the model only runs it.
+//!
+//! A script is a program of the shared kind (`types::program`) of the blocks' family (`Blocks`):
+//! a show of a pattern held for its frames, a signal that asks for a sound, the family's own
+//! `Regrow` step, and an end. The model takes any hold of 1 to 65,535 frames; 1 to 32,767 is the
+//! bound of the blocks' content, which the model doesn't keep.
 
 use enum_map::EnumMap;
+use types::program::{self, Frames, Program};
 use types::room_cell::{ReactsTo, StandInWay};
 use types::serde::{Deserialize, Serialize};
 use types::{Family, Look, Pair, Picture, Script};
 
 use crate::drawing::Direction;
 
-/// The most frames a wait or a show may last: 32,767 (spec §1, §2).
-pub const MOST_FRAMES: u16 = 0x7FFF;
-
-/// A count of frames as it is saved, which loads only through `Frames::new`.
-#[derive(Deserialize)]
-#[serde(crate = "types::serde", rename = "Frames")]
-struct SavedFrames(u16);
-
-/// A count of frames, 1 to 32,767: a reaction's wait, a show's length, a first wait. No frame ends
-/// with a wait of 0, so none is held.
+/// The blocks' family of programs (spec §2).
+///
+/// A show is a pattern, held for its frames as they are; a signal is a sound asked for; there is
+/// no spawn; and growing back is the family's own step. It holds nothing; it saves and loads only
+/// so that its programs do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde", try_from = "SavedFrames")]
-pub struct Frames(u16);
+#[serde(crate = "types::serde")]
+pub struct Blocks;
 
-impl Frames {
-    /// One frame: what a `Regrow` step waits, and a `revealed` script's first wait.
-    pub const ONE: Self = Self(1);
-
-    /// This many frames, if the spec allows it (1 to 32,767).
-    #[must_use]
-    pub const fn new(count: u16) -> Option<Self> {
-        if count != 0 && count <= MOST_FRAMES {
-            Some(Self(count))
-        } else {
-            None
-        }
-    }
-
-    /// How many frames.
-    #[must_use]
-    pub const fn count(self) -> u16 {
-        self.0
-    }
-
-    /// `TheScriptsRun`: a frame's countdown: the frames still to wait, or none when the wait has
-    /// run out.
-    #[must_use]
-    pub const fn less_one(self) -> Option<Self> {
-        Self::new(self.0.saturating_sub(1))
-    }
+impl program::Family for Blocks {
+    type Show = Vec<PatternLine>;
+    type Hold = Frames;
+    type Signal = SoundRequest;
+    type Spawn = NoSpawn;
+    type Own = OwnStep;
 }
 
-impl TryFrom<SavedFrames> for Frames {
-    type Error = &'static str;
+/// The blocks have no spawn: no value of this exists.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
+pub enum NoSpawn {}
 
-    fn try_from(saved: SavedFrames) -> Result<Self, Self::Error> {
-        Self::new(saved.0).ok_or("a count of frames is 1 to 32,767")
-    }
+/// The blocks' own step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
+pub enum OwnStep {
+    /// `Regrowing`: the cell grows back as it was, with the whole look; its owner answers a hold
+    /// of one frame.
+    Regrow,
 }
 
 /// A reaction: what a reacting cell does, as the game's content gives it (spec §2).
@@ -70,7 +57,7 @@ pub struct Reaction {
     /// The frames from a start of its `broken` or `touched` script to its first step.
     pub first_wait: Frames,
     /// Its scripts; one it doesn't have is empty.
-    pub scripts: EnumMap<Script, Vec<Step>>,
+    pub scripts: EnumMap<Script, Program<Blocks>>,
 }
 
 impl Reaction {
@@ -88,28 +75,10 @@ impl Reaction {
     /// what it grows back as for as long as it runs.
     #[must_use]
     pub fn regrows(&self, script: Script) -> bool {
-        self.scripts[script].contains(&Step::Regrow)
+        self.scripts[script]
+            .0
+            .contains(&program::Step::Family(OwnStep::Regrow))
     }
-}
-
-/// A script's step (spec §2).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
-pub enum Step {
-    /// Asks for a sound and goes straight on to the next step.
-    Sound(SoundRequest),
-    /// The pattern's cells take their kinds and looks, and its lines are drawn; the reaction
-    /// waits `frames`.
-    Show {
-        /// Its lines, in order; its cells are theirs, in order.
-        pattern: Vec<PatternLine>,
-        /// How long the reaction then waits, 1 to 32,767.
-        frames: Frames,
-    },
-    /// The cell grows back as it was, with the whole look; the reaction waits one frame.
-    Regrow,
-    /// The reaction ends and its place is free.
-    End,
 }
 
 /// A sound a script asks for (`Sounds`).
