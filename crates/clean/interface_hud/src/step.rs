@@ -1,3 +1,5 @@
+use types::item_controls::{ItemControlOutcome, ItemControls};
+
 use crate::countdown::{CountdownAnswer, CountdownPicture, UnsupportedFrame};
 use crate::events::HudEvent;
 use crate::inputs::{FrameInputs, NewArea, OutOfPlayInputs};
@@ -8,6 +10,7 @@ use crate::state::{HudState, Selection};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameOutputs {
     pub selection_after_controls: Selection,
+    pub item_control_outcome: ItemControlOutcome,
     pub events: Vec<HudEvent>,
     pub countdown: CountdownAnswer,
 }
@@ -20,7 +23,8 @@ impl HudState {
         inputs: &FrameInputs<'_>,
     ) -> Result<FrameOutputs, UnsupportedFrame> {
         let countdown = self.countdown.play(inputs.countdown, inputs.moved_by)?;
-        let switched = self.selection.respond_to_controls(
+        let (item_control_outcome, switched) = self.selection.run_item_controls(
+            ItemControls::Ran,
             inputs.controls,
             inputs.moved_by,
             inputs.stock_at_start,
@@ -32,6 +36,7 @@ impl HudState {
         self.selection.apply_drop(inputs.dropped_after_status_bar);
         Ok(FrameOutputs {
             selection_after_controls,
+            item_control_outcome,
             events: switched.into_iter().chain(click).collect(),
             countdown,
         })

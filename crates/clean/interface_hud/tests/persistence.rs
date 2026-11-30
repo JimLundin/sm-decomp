@@ -90,7 +90,8 @@ fn restore(original: HudState) -> HudState {
 #[test]
 fn complete_state_round_trips_all_selection_and_power_cases() {
     let mut cases = vec![Selection::None];
-    for item in SelectableItem::ORDER {
+    let items = enum_map! { _ => () };
+    for (item, ()) in items {
         cases.push(Selection::Item(item));
         cases.push(Selection::OneShot(item));
     }
@@ -213,6 +214,7 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
         outputs.selection_after_controls,
         Selection::OneShot(super_missiles)
     );
+    check_switch_outcome(outputs.item_control_outcome, super_missiles);
     assert_eq!(restored, control);
     assert_ne!(control.countdown, begun(), "the countdown ran");
     inputs.frame = FrameCount(0);
@@ -224,6 +226,17 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
         control.frame_of_play(&rules, &pictures, &inputs)
     );
     assert_eq!(*restored, control);
+}
+
+fn check_switch_outcome(outcome: interface_hud::ItemControlOutcome, after: SelectableItem) {
+    assert_eq!(
+        outcome,
+        interface_hud::ItemControlOutcome::Ran(interface_hud::ItemControlAnswer {
+            eligible: true,
+            before: Some(SelectableItem::Ammo(Ammo::Missiles)),
+            after: Some(after),
+        })
+    );
 }
 
 #[test]

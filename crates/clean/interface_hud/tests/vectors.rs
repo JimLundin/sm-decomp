@@ -23,6 +23,59 @@ mod shape {
         pub countdown_layout: Vec<LayoutIn>,
         pub startup_observed: Vec<StartupObservedIn>,
         pub startup: Vec<StartupIn>,
+        pub item_controls: Vec<ItemControlsIn>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    pub struct ItemControlsIn {
+        pub id: String,
+        #[serde(rename = "source")]
+        pub _source: Source,
+        #[serde(rename = "entries")]
+        pub _entries: Vec<String>,
+        pub decision: interface_hud::ItemControls,
+        pub moved_by: MovedByIn,
+        pub facing: FacingIn,
+        pub select: Option<SelectIn>,
+        pub cancel: Option<CancelIn>,
+        pub stock: BTreeMap<interface_hud::Ammo, u16>,
+        pub before: SelectionIn,
+        pub after: SelectionIn,
+        pub later_drop: Option<DropWhatIn>,
+        pub end_selection: Option<SelectionIn>,
+        pub outcome: ItemOutcomeIn,
+        pub switched: bool,
+    }
+
+    #[derive(Deserialize, Clone, Copy)]
+    pub enum FacingIn {
+        Away,
+        Screen,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    pub struct SelectionIn {
+        pub item: Option<ItemName>,
+        pub mode: Option<SelectionModeIn>,
+    }
+
+    #[derive(Deserialize)]
+    pub enum SelectionModeIn {
+        Ordinary,
+        OneShot,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(tag = "kind", deny_unknown_fields)]
+    pub enum ItemOutcomeIn {
+        Skipped,
+        Ran {
+            eligible: bool,
+            before: Option<ItemName>,
+            after: Option<ItemName>,
+        },
     }
 
     pub type OpeningPlaceIn = PlaceIn<32, 4>;
@@ -670,7 +723,10 @@ mod convert {
         PreviewCell, Reserve, ReserveMode, Room, Rules, Screen, SelectButton, SelectableItem,
         Selection, Shown, StartTime, Status, Stock, StockAtStart, Tile, TimeLeft,
     };
+    use interface_hud::{ItemControlAnswer, ItemControlOutcome};
     use serde::de::DeserializeOwned;
+
+    use super::shape::{FacingIn, ItemControlsIn, ItemOutcomeIn, SelectionIn, SelectionModeIn};
 
     use super::shape::{
         AfterIn, BeforeIn, BegunIn, BossName, BossScreensIn, CancelIn, CountdownExpected,
@@ -705,7 +761,7 @@ mod convert {
                     let FrameOutputs {
                         selection_after_controls,
                         events,
-                        countdown: _,
+                        ..
                     } = state
                         .frame_of_play(rules, pictures, inputs)
                         .map_err(|refused| format!("frame refused: {refused:?}"))?;
@@ -1648,21 +1704,30 @@ mod convert {
     }
 
     fn controls(inputs: &InputsIn) -> Controls {
+        let facing = if inputs.faces_screen.unwrap_or(false) {
+            Facing::Screen
+        } else {
+            Facing::Away
+        };
+        buttons_at_entry(inputs.select, inputs.cancel, facing)
+    }
+
+    const fn buttons_at_entry(
+        select: Option<SelectIn>,
+        cancel: Option<CancelIn>,
+        facing: Facing,
+    ) -> Controls {
         Controls {
-            select: match inputs.select {
+            select: match select {
                 None => SelectButton::NotPressed,
                 Some(SelectIn::Pressed) => SelectButton::Pressed,
             },
-            cancel: match inputs.cancel {
+            cancel: match cancel {
                 None => CancelButton::NotPressed,
                 Some(CancelIn::Pressed) => CancelButton::Pressed,
                 Some(CancelIn::Held) => CancelButton::Held,
             },
-            facing: if inputs.faces_screen.unwrap_or(false) {
-                Facing::Screen
-            } else {
-                Facing::Away
-            },
+            facing,
         }
     }
 
@@ -1788,6 +1853,78 @@ mod convert {
             mini_map: after.mini_map_off.map_or(before.mini_map, power),
             countdown: before.countdown,
         })
+    }
+
+    impl ItemControlsIn {
+        pub fn check(&self) -> Result<(), String> {
+            let mut selected = self.before.selection()?;
+            let facing = match self.facing {
+                FacingIn::Away => Facing::Away,
+                FacingIn::Screen => Facing::Screen,
+            };
+            let stock = StockAtStart {
+                counts: EnumMap::from_fn(|ammo| self.stock.get(&ammo).copied().unwrap_or_default()),
+                equipped: Equipped::default(),
+            };
+            let (outcome, event) = selected.run_item_controls(
+                self.decision,
+                buttons_at_entry(self.select, self.cancel, facing),
+                moved_by(Some(self.moved_by)),
+                stock,
+            );
+            let after = self.after.selection()?;
+            let expected_event = self
+                .switched
+                .then(|| HudEvent::Switched { item: after.item() });
+            assert_eq!(selected, after, "{}: selection after controls", self.id);
+            assert_eq!(event, expected_event, "{}: switch event", self.id);
+            self.check_later_drop(&mut selected)?;
+            assert_eq!(outcome, self.outcome.expected(), "{}: outcome", self.id);
+            Ok(())
+        }
+
+        fn check_later_drop(&self, selected: &mut Selection) -> Result<(), String> {
+            match (self.later_drop, &self.end_selection) {
+                (Some(drop), Some(end)) => {
+                    selected.apply_drop(drop_of(drop));
+                    assert_eq!(
+                        *selected,
+                        end.selection()?,
+                        "{}: selection after drop",
+                        self.id
+                    );
+                    Ok(())
+                }
+                (None, None) => Ok(()),
+                _ => Err("a later drop and its end selection must be given together".to_owned()),
+            }
+        }
+    }
+
+    impl SelectionIn {
+        fn selection(&self) -> Result<Selection, String> {
+            selection(
+                self.item.and_then(ItemName::item),
+                matches!(self.mode, Some(SelectionModeIn::OneShot)),
+            )
+        }
+    }
+
+    impl ItemOutcomeIn {
+        fn expected(&self) -> ItemControlOutcome {
+            match *self {
+                Self::Skipped => ItemControlOutcome::Skipped,
+                Self::Ran {
+                    eligible,
+                    before,
+                    after,
+                } => ItemControlOutcome::Ran(ItemControlAnswer {
+                    eligible,
+                    before: before.and_then(ItemName::item),
+                    after: after.and_then(ItemName::item),
+                }),
+            }
+        }
     }
 
     fn selection(item: Option<SelectableItem>, one_shot: bool) -> Result<Selection, String> {
@@ -2338,6 +2475,15 @@ fn a_wrong_layout_fails_its_case() {
 }
 
 #[test]
+fn every_item_controls_case_passes() {
+    let file = load().unwrap();
+    assert_eq!(file.item_controls.len(), 6);
+    for case in &file.item_controls {
+        assert_eq!(case.check(), Ok(()), "{}", case.id);
+    }
+}
+
+#[test]
 fn ids_are_unique() {
     let file = load().unwrap();
     let mut ids = std::collections::BTreeSet::new();
@@ -2347,7 +2493,8 @@ fn ids_are_unique() {
         .map(|v| &v.id)
         .chain(file.countdown.iter().map(|v| &v.id))
         .chain(file.countdown_layout.iter().map(|v| &v.id))
-        .chain(file.startup.iter().map(|v| &v.id));
+        .chain(file.startup.iter().map(|v| &v.id))
+        .chain(file.item_controls.iter().map(|v| &v.id));
     for record in &file.startup_observed {
         assert!(ids.insert(&record.id), "{} appears twice", record.id);
     }
