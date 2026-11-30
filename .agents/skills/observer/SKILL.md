@@ -22,9 +22,12 @@ design doc in `docs/architecture` and the engine's current code for your domain.
    round gate can read the integration's net change against them. Where the domain's inputs or
    outputs are a kind another domain already names (the pad's buttons, a room cell, the room's
    answers to Samus), the header names that shared type, so the integration needn't convert
-   (MODEL §1 decision 38). The header also names each mechanism of MECHANISMS whose rows the
-   spec states. A frame's order and a scene's hand-on are rules too: the spec states each one it
-   needs, or names the spec that does, so game runs only what a model gives.
+   (MODEL §1 decision 38). Add one standalone declaration under `## Header` or in the preamble
+   before the first section. Use the names from the Shared mechanisms table whose rows the spec
+   states. Separate them with commas, as in `Mechanisms: types::brightness, types::palette`.
+   Write `Mechanisms: none` when the spec states no rows of a shared mechanism.
+   A frame's order and a scene's hand-on are rules too. The spec states each one it needs, or
+   names the spec that does, so game runs only what a model gives.
 2. **Watch first.** Find the behaviour in the records before you read any routine: what changes
    on screen and in her numbers, frame by frame, as each input changes it. Read the original's code
    only to pin down exact arithmetic and edge cases the records can't settle. Done when you can
@@ -62,8 +65,8 @@ design doc in `docs/architecture` and the engine's current code for your domain.
 7. **Read it as the adversary will.** Look for routine-named headings, a step list that follows
    a routine, an enum ordered like a RAM code, a word the lexicon flags, and a rule or a shape
    another landed spec already states. Run
-   `cargo cleanroom scan` on the spec and vectors, and `cargo checks doc-links`.
-   Done when both report 0.
+   `cargo cleanroom scan` on the spec and vectors, `cargo checks doc-links` and
+   `cargo checks mechanisms BASE` against the spec's base. Done when all three pass.
 8. **Commit** and push your branch. Report: scope, units, the mechanisms the spec states rows of and
    any mechanism item for the root, the vectors (recorded and constructed), the reference model's
    agreement, the scan, open questions, and the head. Link the receipts and state which assigned

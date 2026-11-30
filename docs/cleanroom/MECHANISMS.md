@@ -8,9 +8,12 @@ it, and `cargo checks mechanisms` holds it to the modules of `types`.
 
 ## Building with a mechanism
 
-1. **The spec states rows of a mechanism.** Its header or an entry names the mechanism, and the
-   entry gives the rows: a fade's pace and its levels, a colour effect's samples. Your model
-   passes those rows to the mechanism and keeps only what the mechanism doesn't hold.
+1. **The spec states rows of a mechanism.** Name it on the header's `Mechanisms:` line.
+   Separate catalogue names with commas, as in `Mechanisms: types::brightness, types::palette`.
+   The entry gives the rows, such as a fade's pace and its levels. Your model passes those rows
+   to the mechanism and keeps only what the mechanism doesn't hold. For a spec with no shared
+   mechanism rows, write `Mechanisms: none`. The check reads the headers of added and modified
+   specs.
 2. **Your model needs a shape that a mechanism below has.** A level that a fade steps, a count
    that restarts at a pace, colours stepped through timed samples, an ordered list of draws: use
    the mechanism. Where it can't say what the spec needs, use it as far as it goes, and name the

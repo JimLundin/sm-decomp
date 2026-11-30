@@ -3,7 +3,10 @@
 //! models already share. This check holds the list to the code: it names every module that
 //! `crates/clean/types` declares, as a shared mechanism or as a domain module, and every module
 //! it names exists. The domain modules only shrink: a new module of `types` is a shared
-//! mechanism, listed with the rows it holds and the specs that state them.
+//! mechanism, listed with the rows it holds and the specs that state them. Changed behaviour
+//! specs declare which shared mechanisms supply the form of their rows.
+
+mod spec_headers;
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -76,6 +79,7 @@ pub fn findings(
     declared: &BTreeSet<String>,
     list: Option<&str>,
     at_base: Option<&str>,
+    specs: &[(String, String)],
 ) -> Vec<String> {
     let Some(list) = list else {
         return vec![format!(
@@ -116,6 +120,9 @@ pub fn findings(
             ));
         }
     }
+    for (path, spec) in specs {
+        out.extend(spec_headers::findings(path, spec, &shared));
+    }
     out
 }
 
@@ -128,6 +135,7 @@ pub fn run(root: &Path, base: &str) -> Result<Vec<String>, String> {
         &declared(&lib),
         list.as_deref(),
         at_base.as_deref(),
+        &spec_headers::changed(root, &base)?,
     ))
 }
 

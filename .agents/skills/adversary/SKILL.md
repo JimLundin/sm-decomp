@@ -40,7 +40,8 @@ the delta, and check each earlier finding as resolved.
    Re-derive a sample of the adjusted vectors' values as you would a constructed vector's.
 5. **The brief** asks for what the spec supports and nothing more. It names spec entries and
    shape. Done when each brief item is checked against the spec.
-6. **Design fit.** Read the spec against the mechanisms that have landed
+6. **Design fit.** Run `cargo checks mechanisms BASE` against the spec's base to check the
+   header's declaration. Read the spec against the mechanisms that have landed
    ([MECHANISMS](../../../docs/cleanroom/MECHANISMS.md)), the planned ones of the
    [engine design doc](../../../docs/architecture/engine.md#2-the-mechanisms), each with the
    shapes a spec has when it needs it, and the specs already landed. Answer
