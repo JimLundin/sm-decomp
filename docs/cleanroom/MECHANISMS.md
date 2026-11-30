@@ -44,6 +44,12 @@ word. Loading checks the same bounds as construction. Positive word counts use
 | `light::Levels` | levels per step, 1 to 15 | byte | [The fade table][fade-table] |
 | `light::FadeCount` | frames, 0 to 32,768 | word | [LightFades][light] |
 | `options::BlockSize` | pixels per side minus 1, 0 to 15 | byte | [Dissolve][dissolve] |
+| `room_cell::DoorPlace` | door index, 0 to 127 | byte | [DoorCells][door-cells] |
+| `room_cell::ShapeNumber` | slope shape index, 0 to 31 | byte | [SlopeCells][slope-cells] |
+
+The room-cell indices use the same checked byte declaration. Each has its own type, constant
+constructor and getter, and numeric conversions. `TryFrom<u8>` returns the shared `OutOfRange`
+error for a byte above the index's maximum.
 
 `light::Levels` is a checked fade row input. The saved light has a `Level` and the saved fade
 count has a `FadeCount`. The `CountLeftAtBlack` row still leaves 255 when it reads a count of 0.
@@ -52,6 +58,8 @@ count has a `FadeCount`. The `CountLeftAtBlack` row still leaves 255 when it rea
 [light]: ../behaviours/screen-light.md#lightfades
 [fade-table]: ../behaviours/screen-light.md#the-fade-table
 [dissolve]: ../behaviours/screens-options.md#dissolve
+[door-cells]: ../behaviours/world-blocks.md#doorcells
+[slope-cells]: ../behaviours/world-blocks.md#slopecells
 
 ## Shared mechanisms
 

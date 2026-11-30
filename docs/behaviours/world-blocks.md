@@ -40,6 +40,10 @@ replaces world_blocks' own script runner: the walk in `Running::advance` (`place
 script's step `Step` and the wait `Frames` with its bound `MOST_FRAMES` (`reactions.rs`), and the
 first step's index `FirstStep::index` (`rules.rs`). Nothing in `game`, `verify` or `data` changes.
 
+**Shared checked ranges.** The program counts and the room-cell indices `DoorPlace` and
+`ShapeNumber` use [checked ranges](../cleanroom/MECHANISMS.md#checked-ranges).
+`DoorCells` and `SlopeCells` state how the room reads each index.
+
 **What samus-movement must add.** One output: each cell she is inside (`TouchedCells`) comes with
 its point, her top edge, her centre or her bottom edge, a stand-in already resolved to the cell it
 stands for. Every point is read: a scroll cell reacts only to her centre (`ScrollCells`), and a cell
@@ -132,9 +136,9 @@ reads them back gets every mark as it gave it. By the kind (§9.1):
 - `Air`, `PlainAir`, `Solid`: a number, 0 to 255, that nothing in this spec reads; kept.
 - `AirWithSpikes`, `GrappleBlock`, `Spikes`: a number, 0 to 255, that their part reads (part 3);
   kept.
-- `Door`: its door's place in the room's doors, 0 to 127 (`DoorCells`), and a flag, `bool`, that
+- `Door`: its `DoorPlace` (`DoorCells`), and a flag, `bool`, that
   this spec doesn't read; kept.
-- `Slope`: its shape, 0 to 31; whether it is flipped across and whether down, two `bool`s
+- `Slope`: its `ShapeNumber`; whether it is flipped across and whether down, two `bool`s
   (`SlopeCells`); and a flag, `bool`, that nothing reads; kept.
 - `StandInAcross`, `StandInDown`: its reach, −128 to 127 cells (`StandIns`).
 - The six reacting kinds: the room's number for the mark, 0 to 255, kept, and what the mark is,
@@ -1079,8 +1083,9 @@ the rule below, and the gaps record that no observation tells it from `Air`.
   and the signal it gives the elevator as she meets it is R1's (§8)
 - A `Door` cell whose mark names a place past the room's doors → it stops her, a difference
   [LEGACY](../LEGACY.md) names [C-door-past-the-list]
-- Which door leads where is the room's doors' (R1); this domain reads, for each place in the room's
-  doors, whether its door leads to another room.
+- `DoorPlace` is a zero-based door index from 0 to 127. The room's door lookup (R1) reads it.
+  Place 127 selects the 128th door when present. A shorter list has no door at that place
+  [C-door-past-the-list].
 - checked: oracle (the harness's cases); constructed.
 
 ### SlopeCells
@@ -1091,7 +1096,9 @@ the rule below, and the gaps record that no observation tells it from `Air`.
   open; or a **surface**: for each of its 16 pixel columns, the first at its left edge, its depth
   from the open side in pixels, 0 to 31, and a walk factor in 1/256ths.
 - switch: none.
-- A slope cell's mark names its shape, and whether it is flipped across, down, both or neither.
+- `ShapeNumber` is a zero-based slope shape index from 0 to 31. The room's slope shape lookup
+  reads it. The 32 shapes follow numeric order. Shape 31 selects the last shape.
+- A slope cell's mark gives whether it is flipped across, down, both or neither.
 - A square shape → a stepped cell: each quarter solid as the shape's quarter at the mirrored
   place, flipped across swapping left and right and flipped down swapping upper and lower
   [C-slope-stepped, C-slope-stepped-flipped]
