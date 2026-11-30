@@ -17,7 +17,7 @@ use crate::commit::{VRAM_CHANNEL, write_words};
 use crate::exact::direct_dma::{self, Transfer};
 use crate::exact::landing_load;
 use crate::state::video::{Registers, Video};
-use types::departure::CarriedDestination;
+use screens_departure::CarriedDestination;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ExploredMap {

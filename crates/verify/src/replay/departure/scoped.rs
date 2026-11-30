@@ -1,7 +1,7 @@
 use crate::replay::{compare::Observation, data_failure, explosion::word, result::Outcome};
 use game::production::Production;
 use oracle_record::FrameRecord;
-use types::departure::EntryDoor;
+use screens_departure::EntryDoor;
 
 const RANDOM: usize = 0x05e5;
 const ENTRY_DOOR: usize = 0x078d;
