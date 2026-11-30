@@ -7,7 +7,8 @@ pub(super) use schedule::SaveSource;
 use game::exact::save_files::{Format, profile_from_bytes, progress_from_bytes};
 use game::production::save_files::{self, Input};
 use game::production::{
-    AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules, ProductionSeed,
+    AdvanceInput, Borrowed, Content, FrameInput, Production, ProductionContent, ProductionOutputs,
+    ProductionRules, ProductionSeed, Selection, System,
 };
 use save_files_model::{ChoiceStage, SaveCut, WriteStage};
 use types::save_files::{
@@ -20,7 +21,6 @@ use super::index::Case;
 use super::readers::{ActualReader, AdmittedCase, ExpectedCut, ExpectedReader, InputReader};
 use super::{Sources, data_failure, result::Outcome};
 use ::save_files as save_files_model;
-use game::state::owned::OwnedState;
 
 pub(super) struct Inputs(Vec<(Request, Option<Box<Capture>>)>);
 
@@ -114,7 +114,10 @@ impl Inputs {
             Boot => Input::Boot,
             Menu => Input::Menu,
             Choose => {
-                let OwnedState::SaveFiles(state) = production.state() else {
+                let Some(state) = production
+                    .world()
+                    .and_then(|world| world.cartridge.as_deref())
+                else {
                     return Err(data_failure(Some(cut), "cartridge selection scope"));
                 };
                 let slot = state
@@ -140,7 +143,10 @@ impl Inputs {
         arrival: bool,
         cut: u64,
     ) -> Result<ProductionOutputs, Outcome> {
-        let OwnedState::SaveFiles(state) = production.state() else {
+        let Some(state) = production
+            .world()
+            .and_then(|world| world.cartridge.as_deref())
+        else {
             return Err(data_failure(Some(cut), "cartridge save scope"));
         };
         let start = state
@@ -180,7 +186,12 @@ fn advance(
     cut: u64,
 ) -> Result<ProductionOutputs, Outcome> {
     production
-        .advance(AdvanceInput::SaveFiles(input))
+        .advance(AdvanceInput::Systems(FrameInput {
+            borrowed: Borrowed {
+                save_files: Some(input),
+                ..Borrowed::default()
+            },
+        }))
         .map_err(|fault| Outcome::Unsupported {
             cut: Some(cut),
             dependency: format!("cartridge production {fault:?}"),
@@ -226,10 +237,19 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         .ok_or_else(|| data_failure(None, "save schedule"))?;
     let (input_image, inputs, expected) = schedule.read(case, sources)?;
     let state = save_files::State::new(save_files::power_on(&format, &input_image));
-    let rules = ProductionRules::SaveFiles;
-    let content = ProductionContent::SaveFiles(Box::new(format));
+    let rules = ProductionRules::Systems(Box::default());
+    let content = ProductionContent::Systems(Box::new(Content {
+        save_files: Some(Box::new(format)),
+        ..Content::default()
+    }));
     let production = Production::admit(
-        ProductionSeed::SaveFiles(Box::new(state)),
+        ProductionSeed::Systems(
+            Box::new(game::World {
+                cartridge: Some(Box::new(state)),
+                ..game::World::default()
+            }),
+            Selection::from_fn(|system| system == System::Cartridge),
+        ),
         content.clone(),
         rules.clone(),
     )

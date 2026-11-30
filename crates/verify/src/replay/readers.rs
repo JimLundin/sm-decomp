@@ -290,7 +290,10 @@ impl ActualReader {
             (Self::Playback, InputReader::Playback(_), ProductionOutputs::Playback(outputs)) => {
                 super::playback::actual(production, outputs)
             }
-            (Self::SaveFiles, InputReader::SaveFiles(_), ProductionOutputs::SaveFiles(output)) => {
+            (Self::SaveFiles, InputReader::SaveFiles(_), ProductionOutputs::Systems(bus)) => {
+                let output = bus
+                    .save_files
+                    .ok_or_else(|| data_failure(Some(cut), "cartridge output"))?;
                 Ok(vec![super::save_files::observed(output.image)])
             }
             (

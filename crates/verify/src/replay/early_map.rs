@@ -341,6 +341,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let content = ProductionContent::Systems(Box::new(WorldContent {
         movement: Some(Box::new(content.movement.movement)),
         appearance: Some(Box::new(content.appearance.appearance)),
+        ..WorldContent::default()
     }));
     let rules = ProductionRules::Systems(Box::default());
     let production = Production::admit(

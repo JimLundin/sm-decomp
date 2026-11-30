@@ -5,7 +5,6 @@ pub enum OwnedState {
     Intro(Box<crate::production::played::intro::State>),
     IntroRooms(Box<crate::production::played::intro_rooms::Scoped>),
     Playback(types::playback::ScenePhase),
-    SaveFiles(Box<crate::production::save_files::State>),
     Departure(Box<crate::production::played::departure::Run>),
     LandingSite(Box<crate::production::played::landing_site::Run>),
     Zebes(Box<crate::production::played::zebes::State>),

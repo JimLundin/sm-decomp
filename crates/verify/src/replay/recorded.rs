@@ -221,6 +221,7 @@ fn ordinary_recipe(
         content: ProductionContent::Systems(Box::new(WorldContent {
             movement: Some(Box::new(content.movement.movement.clone())),
             appearance: Some(Box::new(content.appearance.appearance.clone())),
+            ..WorldContent::default()
         })),
         rules: ProductionRules::Systems(Box::default()),
     })
@@ -307,8 +308,8 @@ fn appearance_recipe(wram: &[u8], sources: &Sources) -> Result<Recipe, Outcome> 
         ..game::World::default()
     };
     let clips = WorldContent {
-        movement: None,
         appearance: Some(Box::new(content.appearance.clone())),
+        ..WorldContent::default()
     };
     Ok(Recipe {
         source: Context::Appearance(content.clone()),
