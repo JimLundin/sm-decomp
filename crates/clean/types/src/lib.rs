@@ -1321,43 +1321,6 @@ pub trait World {
     fn solid_enemies(&self) -> &[Hitbox];
 }
 
-/// What kind of behaviour a catalogue entry is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    /// A deliberate game rule.
-    Mechanic,
-    /// Unintended behaviour the game has and the model reproduces.
-    Quirk,
-    /// When a rule acts: the order of the steps within a frame and which state each step reads,
-    /// slowdown and loading time.
-    Timing,
-    /// Something the step reports for the caller to show or act on (which sprite, which cells she
-    /// reached), not a rule of her motion.
-    Output,
-    /// A quirk of an output: what is reported departs from what the game means to show.
-    Encoding,
-}
-
-/// How a catalogue entry can be adjusted: its spec entry's `switch:` line.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Switch {
-    /// `none`: always as the spec gives it, its numbers included.
-    Fixed,
-    /// A named rule of its own may stand in for it.
-    Toggle,
-    /// The numbers its `params` give come from `Rules`, and may be set to other values.
-    Parameter,
-}
-
-/// How the spec checks a catalogue entry: its `checked:` line.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Checked {
-    /// By vectors: the oracle's records, constructed vectors, or both.
-    ByVectors,
-    /// On the original alone: no vector exercises it.
-    OriginalOnly,
-}
-
 /// A set of members of the enum `K`: a table of whether each member is in it, read and changed
 /// as `set[member]`. Its default is the empty set.
 pub type Set<K> = EnumMap<K, bool>;
