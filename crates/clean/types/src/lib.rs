@@ -17,6 +17,7 @@ pub mod ceres_progress;
 pub mod ceres_shaft;
 pub mod ceres_warning;
 pub mod colour_effects;
+pub mod cut;
 pub mod departure;
 pub mod discovery;
 pub mod explosion;
@@ -24,6 +25,7 @@ pub mod file_select;
 pub mod flashback;
 pub mod flight;
 pub mod haze;
+pub mod hud;
 pub mod intro;
 pub mod intro_entry;
 pub mod intro_rooms;
@@ -42,9 +44,14 @@ pub mod quake;
 pub mod room_cell;
 pub mod save_files;
 pub mod shaft_entry;
+pub mod sprite;
 pub mod sprite_budget;
+pub mod wait;
 pub mod weapons;
 pub mod zebes;
+
+pub use cut::{Cut, FinishedFrames, NextCut};
+pub use wait::Frames;
 
 /// The title sequence's State: its stage and the screen, from the power-on's hand-over until
 /// file select begins. The game carries it from one frame end to the next and may save and
@@ -1035,6 +1042,19 @@ pub enum FrameEnd {
     OneFinished(Set<ControllerButton>),
     /// Two frames of work finished, the first before the second.
     TwoFinished([Set<ControllerButton>; 2]),
+}
+
+impl FrameEnd {
+    /// The passes that finished, oldest first, each with its buttons just pressed: none, one or
+    /// two.
+    #[must_use]
+    pub const fn passes(&self) -> &[Set<ControllerButton>] {
+        match self {
+            Self::NoneFinished => &[],
+            Self::OneFinished(pressed) => core::slice::from_ref(pressed),
+            Self::TwoFinished(pressed) => pressed,
+        }
+    }
 }
 
 /// A 16 px cell of the room: x its column, y its row.

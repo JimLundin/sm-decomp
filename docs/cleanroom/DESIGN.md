@@ -147,7 +147,9 @@ behaviour fits them:
   collision shape (solid, a slope with its surface heights, air of a kind); actors against actors
   as axis-aligned boxes.
 - **Animation as clips:** named sequences of frames, with the durations a spec gives, and what
-  happens at a clip's end; where a spec leaves timing out, so does the model. Drawing is someone else's: the model says which clip and pose, never which sprite.
+  happens at a clip's end; where a spec leaves timing out, so does the model. The animation
+  model says which clip and pose. A drawing model lands a figure's pieces through
+  `types::sprite` ([domains E1](../architecture/domains.md#e1-sprite-drawing)).
 - **Events out, not side effects:** what she touched or met is returned for the caller to act on.
 
 Where the spec's exact behaviour departs from what these shapes would do on their own (a quirk),

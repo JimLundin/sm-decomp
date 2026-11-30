@@ -180,15 +180,23 @@ bits and Y to eight, the high table's bits, the lone sprite's low table only, an
 clear and hide. The order of the draws is behaviour: each drawing domain's spec gives it, and
 game writes the draws in that order. Which slot each piece takes, the 128-entry budget's wrap
 and end included, is G3's ([game-sprite-budget](../behaviours/game-sprite-budget.md)), and the
-encoder writes the bytes at the slot it gives. What is left, in this order:
+encoder writes the bytes at the slot it gives.
+
+A drawing model works on the sprite plane's shapes in `types::sprite` (Jim, 2026-11-30, #1161).
+It may carry a figure's piece geometry (each piece's offset and size) and a palette it chooses,
+and it lands each piece through a clip rule. Each piece's look `L` (picture, palette, priority
+and flips) is the engine's: the model carries it and never reads it. The look and the piece
+geometry are pack content (ARCHITECTURE D15), so a model takes its figures from the content,
+never as constants.
+
+What is left, in this order:
 
 1. **The intent view (D16).** A frame's draws go out with it, and a check holds that the kept
    draws, encoded again from an empty buffer, give the frame's OAM. Draws are made per main-loop
    pass, not per frame: a lag frame has none and shows the previous, so the view says which pass
    a picture is from.
 2. **Samus's body (S5).** samus-appearance says which clip frame shows and where (and the
-   flicker); its bridge turns that into the draw through the assets. No sprite type joins
-   `types`: a model names clips and frames, never sprites ([DESIGN](../cleanroom/DESIGN.md)).
+   flicker); its bridge turns that into the draw through the assets.
    The chest sprite is her body's one `Lone` piece (`SamusAssets::chest`), between the top half
    and the bottom half, where the `oam` stream sees its entry.
 3. **The other writers**, each with its domain: the arm cannon, the charge flare and the echoes,
