@@ -1,8 +1,8 @@
 //! The repository's source checks that no standard tool holds: the crate plan's rules, the
 //! documents' relative links, code the engine holds twice, and the game behaviour a change adds
-//! outside a clean round: lines copied from verify or import, new literals in game's production
-//! code, and new modules or decisions in game outside its platform. `mechanisms` holds the
-//! shared-mechanism list the implementer's export carries to every module of the clean types.
+//! outside a clean round. It checks lines copied from verify or import, new literals in game
+//! outside `exact` and `state`, and game modules or decisions outside its platform.
+//! `mechanisms` lists the shared mechanisms the implementer's export requires of clean types.
 
 mod changes;
 mod clones;

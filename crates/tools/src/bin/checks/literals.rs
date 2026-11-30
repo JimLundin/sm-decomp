@@ -1,6 +1,6 @@
-//! Numeric literals a change adds to the game's production code. A literal there decides
-//! behaviour that belongs to a clean model's Rules or data, so a new one fails unless the
-//! committed baseline of the literals already there lists it. The baseline only shrinks.
+//! Numeric literals a change adds to game outside its exact encoders and output state.
+//! The baseline records their counts by location. Each spelling's total can only shrink
+//! relative to the literals in scope at the merge base.
 //!
 //! A literal is keyed by its file, the items enclosing it (`impl Arrival::const MUSIC_WAITS`) and
 //! its spelling, so moving lines within an item keeps its entry. Two kinds are left out:
@@ -8,9 +8,7 @@
 //!   element and step by one far more often than they carry a game value, and listing each would
 //!   bury the baseline. A behaviour value of 0 or 1 is still caught where it is copied from
 //!   verify, by the copy check.
-//! - test code: `#[cfg(test)]` or `#[test]` items and the `tests.rs` and `tests/` files of
-//!   production, which hold only `#[cfg(test)]` modules. Tests state expected values; they never
-//!   reach the shipped game.
+//! - test code: `#[cfg(test)]` or `#[test]` items and the `tests.rs` and `tests/` files.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -19,7 +17,7 @@ use std::path::Path;
 
 use crate::changes;
 
-const PRODUCTION: &str = "crates/game/src/production";
+const GAME: &str = "crates/game/src/";
 pub const BASELINE: &str = "crates/tools/src/bin/checks/literals.toml";
 
 const ITEMS: [&str; 9] = [
@@ -371,7 +369,7 @@ fn literals(text: &str) -> Vec<Literal> {
     found
 }
 
-/// Production's literals by file, item and spelling, with their lines.
+/// Game's checked literals by file, item and spelling, with their lines.
 type Found = BTreeMap<(String, String, String), Vec<usize>>;
 
 /// The baseline: file, then items, then each literal's spelling with its count.
@@ -381,10 +379,27 @@ pub fn test_file(path: &str) -> bool {
     path.ends_with("/tests.rs") || path.contains("/tests/")
 }
 
-/// Every production literal in the working tree, by file, item and spelling, with its lines.
+fn covered(path: &str) -> bool {
+    path.strip_prefix(GAME).is_some_and(|local| {
+        !matches!(
+            local.split('/').next(),
+            Some("exact" | "exact.rs" | "state" | "state.rs")
+        ) && !test_file(path)
+    })
+}
+
+fn collect_file(found: &mut Found, path: &str, text: &str) {
+    for literal in literals(text) {
+        found
+            .entry((path.to_owned(), literal.item, literal.spelling))
+            .or_default()
+            .push(literal.line);
+    }
+}
+
 fn scan(root: &Path) -> Result<Found, String> {
     let mut files = Vec::new();
-    crate::crate_rules::rust_files(&root.join(PRODUCTION), &mut files)?;
+    crate::crate_rules::rust_files(&root.join(GAME), &mut files)?;
     let mut found: BTreeMap<_, Vec<usize>> = BTreeMap::new();
     for file in files {
         let path = file
@@ -392,15 +407,9 @@ fn scan(root: &Path) -> Result<Found, String> {
             .unwrap_or(&file)
             .display()
             .to_string();
-        if test_file(&path) {
-            continue;
-        }
-        let text = fs::read_to_string(&file).map_err(|e| format!("{path}: {e}"))?;
-        for literal in literals(&text) {
-            found
-                .entry((path.clone(), literal.item, literal.spelling))
-                .or_default()
-                .push(literal.line);
+        if covered(&path) {
+            let text = fs::read_to_string(&file).map_err(|e| format!("{path}: {e}"))?;
+            collect_file(&mut found, &path, &text);
         }
     }
     Ok(found)
@@ -417,7 +426,7 @@ fn quoted(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-fn written(found: &Found) -> String {
+fn baseline_for(found: &Found) -> Baseline {
     let mut baseline = Baseline::new();
     for ((path, item, spelling), lines) in found {
         baseline
@@ -427,20 +436,24 @@ fn written(found: &Found) -> String {
             .or_default()
             .insert(spelling.clone(), lines.len());
     }
+    baseline
+}
+
+fn written(found: &Found) -> String {
     let mut out = String::from(
-        "# The numeric literals in game's production code that predate `cargo checks literals`,\n\
-         # by file, then item, then spelling with its count. Each one is behaviour to move into a\n\
-         # clean model's Rules or data through an observer round; the list only shrinks.\n\
+        "# Game's numeric literals outside exact, state and tests,\n\
+         # by file, then item, then spelling with its count. Counts by spelling cannot grow\n\
+         # relative to the same scope at the merge base.\n\
          # `cargo checks literals --write` rewrites it from the working tree.\n",
     );
-    for (path, items) in &baseline {
-        let _ = write!(out, "\n[{}]\n", quoted(path));
+    for (path, items) in baseline_for(found) {
+        let _ = write!(out, "\n[{}]\n", quoted(&path));
         for (item, spellings) in items {
             let counts: Vec<String> = spellings
                 .iter()
                 .map(|(spelling, count)| format!("{} = {count}", quoted(spelling)))
                 .collect();
-            let _ = writeln!(out, "{} = {{ {} }}", quoted(item), counts.join(", "));
+            let _ = writeln!(out, "{} = {{ {} }}", quoted(&item), counts.join(", "));
         }
     }
     out
@@ -471,7 +484,7 @@ fn findings(
     found: &Found,
     added: &BTreeSet<(&str, usize)>,
     baseline: &Baseline,
-    at_base: Option<&Baseline>,
+    at_base: &Baseline,
 ) -> Vec<String> {
     let mut out = Vec::new();
     for ((path, item, spelling), lines) in found {
@@ -512,16 +525,14 @@ fn findings(
             }
         }
     }
-    if let Some(at_base) = at_base {
-        let before = totals(at_base);
-        for (spelling, count) in totals(baseline) {
-            let was = before.get(spelling).copied().unwrap_or(0);
-            if count > was {
-                out.push(format!(
-                    "literal baseline: lists `{spelling}` {count} times, {was} at the base: the \
-                     baseline only shrinks; {MOVE}"
-                ));
-            }
+    let before = totals(at_base);
+    for (spelling, count) in totals(baseline) {
+        let was = before.get(spelling).copied().unwrap_or(0);
+        if count > was {
+            out.push(format!(
+                "literal baseline: lists `{spelling}` {count} times, {was} at the base: the \
+                 baseline only shrinks; {MOVE}"
+            ));
         }
     }
     out
@@ -529,18 +540,21 @@ fn findings(
 
 pub fn run(root: &Path, base: &str) -> Result<Vec<String>, String> {
     let base = changes::merge_base(root, base)?;
-    let added = changes::added(root, &base, &[PRODUCTION])?;
+    let added = changes::added(root, &base, &[GAME])?;
     let found = scan(root)?;
     let current = fs::read_to_string(root.join(BASELINE)).ok();
     let baseline = read_baseline(current.as_deref())?;
-    let at_base = changes::file_at(root, &base, BASELINE)?
-        .map(|text| read_baseline(Some(&text)))
-        .transpose()?;
+    let mut at_base = Found::new();
+    for (path, text) in changes::files_at(root, &base, &[GAME])? {
+        if covered(&path) {
+            collect_file(&mut at_base, &path, &text);
+        }
+    }
     Ok(findings(
         &found,
         &changes::places(&added),
         &baseline,
-        at_base.as_ref(),
+        &baseline_for(&at_base),
     ))
 }
 
