@@ -36,6 +36,8 @@ unexpected_cfgs = "forbid"
 [workspace.lints.clippy]
 pedantic = { level = "deny", priority = -1 }
 nursery = { level = "deny", priority = -1 }
+# Error contracts belong in the design or behaviour docs under K10.
+missing_errors_doc = "allow"
 unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"

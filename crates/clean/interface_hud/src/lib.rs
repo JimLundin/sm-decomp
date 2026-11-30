@@ -1,9 +1,4 @@
 #![cfg(not(doctest))]
-#![expect(
-    clippy::doc_markdown,
-    reason = "docs name a spec entry as the spec writes it, Spec: Name, keeping backticks for Rust items"
-)]
-
 mod countdown;
 mod events;
 mod figures;

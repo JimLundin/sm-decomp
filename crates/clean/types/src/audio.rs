@@ -1,7 +1,3 @@
-#![expect(
-    clippy::doc_markdown,
-    reason = "Spec entry identifiers are consistently written as plain catalogue labels"
-)]
 pub use crate::pitch::{EffectPitch, MusicalPitch};
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
