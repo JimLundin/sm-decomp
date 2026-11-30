@@ -3,7 +3,7 @@ use types::room_cell::{
 };
 use types::{Flip, Look, Picture};
 
-use super::{Block, BlockKind, Tile, TileNumber, door_bts};
+use super::{Block, BlockKind, Slope, Tile, TileNumber, door_bts};
 
 #[must_use]
 pub fn cell_kind(kind: BlockKind) -> CellKind {
@@ -97,19 +97,6 @@ pub fn room_cell(block: Block, supplied: Option<Mark>) -> Option<RoomCell> {
 }
 
 #[must_use]
-pub fn block(cell: &RoomCell, source: BlockKind) -> Block {
-    let kind = match (cell.kind, &cell.mark, source) {
-        (CellKind::Door, Mark::Door(door), _) => BlockKind::Door(*door),
-        (CellKind::Slope, Mark::Slope(_), source @ BlockKind::Slope(_)) => source,
-        (kind, mark, source) => BlockKind::new(nybble(kind), packed_mark(mark, source)),
-    };
-    Block {
-        kind,
-        tile: tile(cell.look),
-    }
-}
-
-#[must_use]
 pub fn word(kind: CellKind, look: Look) -> u16 {
     Block {
         kind: BlockKind::new(nybble(kind), 0),
@@ -128,14 +115,15 @@ pub const fn tile(look: Look) -> Tile {
     }
 }
 
-pub fn packed_mark(mark: &Mark, source: BlockKind) -> u8 {
+#[must_use]
+pub fn packed_mark(mark: &Mark, source: Option<Slope>) -> Option<u8> {
     match mark {
-        Mark::Number(number) | Mark::Reacting(ReactingMark { number, .. }) => *number,
-        Mark::Door(door) => door_bts(*door).unwrap_or_default(),
-        Mark::Slope(_) => source.cartridge_bts().unwrap_or_default(),
+        Mark::Number(number) | Mark::Reacting(ReactingMark { number, .. }) => Some(*number),
+        Mark::Door(door) => door_bts(*door),
+        Mark::Slope(_) => source?.cartridge_bts(),
         Mark::Reach(reach) => {
             let [byte] = reach.to_le_bytes();
-            byte
+            Some(byte)
         }
     }
 }

@@ -302,16 +302,17 @@ fn backed_grid(wram: &[u8]) -> Result<CollisionGrid, Outcome> {
     Ok(CollisionGrid { size, cells })
 }
 
-fn grid(grid: &CollisionGrid) -> Vec<Observation> {
-    grid_fields(
-        grid.size,
-        grid.cells.iter().map(|cell| {
-            (
-                cell::word(cell.kind, cell.look),
-                cell::packed_mark(&cell.mark, data::level::BlockKind::default()),
-            )
-        }),
-    )
+fn grid(grid: &CollisionGrid) -> Result<Vec<Observation>, Outcome> {
+    let cells = grid
+        .cells
+        .iter()
+        .map(|cell| {
+            let mark = cell::packed_mark(&cell.mark, None)
+                .ok_or_else(|| data_failure(None, "intro room cell mark"))?;
+            Ok((cell::word(cell.kind, cell.look), mark))
+        })
+        .collect::<Result<Vec<_>, Outcome>>()?;
+    Ok(grid_fields(grid.size, cells))
 }
 
 fn grid_fields(size: GridSize, cells: impl IntoIterator<Item = (u16, u8)>) -> Vec<Observation> {
@@ -420,7 +421,7 @@ pub(super) fn actual(production: &Production, missiles: u16) -> Result<Vec<Obser
         .grid
         .as_ref()
         .ok_or_else(|| data_failure(None, "intro room mirror scope"))?;
-    let mut fields = grid(backed);
+    let mut fields = grid(backed)?;
     fields.extend(actor_fields(&state.rooms.actor, missiles)?);
     fields.push(clock(state.finished_frames));
     Ok(fields)

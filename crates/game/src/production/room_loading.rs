@@ -432,7 +432,7 @@ pub fn content(
     }
 }
 
-pub(super) fn slope_shapes(slopes: &Slopes) -> Result<world_blocks::SlopeShapes, LoadFault> {
+pub fn slope_shapes(slopes: &Slopes) -> Result<world_blocks::SlopeShapes, LoadFault> {
     let shapes = slopes.shapes().enumerate().map(|(number, shape)| {
         let number = u16::try_from(number).map_err(|_| LoadFault::Slope)?;
         let resolved = match shape {
