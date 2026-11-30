@@ -36,6 +36,8 @@ ENVIRONMENT = FrozenOrderedDict({
     "GIT_CONFIG_NOSYSTEM": "1",
 })
 STALE_HEAD = "0" * 40
+SHRINKS = "engine total 40 of 60000 (59960 under), -2 since 0123456789\n"
+GROWS = "engine total 44 of 60000 (59956 under), +2 since 0123456789\n"
 
 
 class FakeGitHub:
@@ -103,6 +105,8 @@ class Options:
     after: str | None = None
     dry_run: bool = False
     checks: Sequence[Sequence[str]] = RECORDING
+    volume: str = SHRINKS
+    body: str = "The body.\n"
 
 
 def commit(path: Path, name: str) -> str:
@@ -138,6 +142,7 @@ class Fixture:
     ) -> tuple[int, str]:
         chosen = options or Options()
         title = None if chosen.dry_run else "Title"
+        _ = (self.root / "body.md").write_text(chosen.body, encoding="utf-8")
         landing = Landing(
             self.repo,
             name,
@@ -152,6 +157,7 @@ class Fixture:
                 github.github(),
                 lambda _worktree, _base: chosen.checks,
                 lambda: None,
+                lambda _worktree, _base: chosen.volume,
             )
         except LandingError as error:
             return error.code, f"{self.capsys.readouterr().out}{error}\n"
@@ -342,6 +348,57 @@ def test_a_dry_run_pushes_nothing_and_names_what_landing_would_remove(
     assert git(fixture.origin, "for-each-ref") == before
     assert "would remove origin/lane/a" in out
     assert (fixture.root / "lane-a").exists()
+
+
+def test_an_engine_that_grows_lands_only_with_a_growth_line(
+    fixture: Fixture,
+) -> None:
+    _ = fixture.lane("lane/a", "main", "a.txt")
+    before = git(fixture.origin, "for-each-ref")
+    code, out = fixture.run_land(
+        "grows", ("lane/a",), FakeGitHub(fixture.repo), Options(volume=GROWS)
+    )
+    assert code == 1, out
+    assert "engine total 44 of 60000" in out
+    assert "the engine grows by 2 code lines" in out
+    assert "Engine growth: " in out
+    assert git(fixture.origin, "for-each-ref") == before
+    code, out = fixture.run_land(
+        "grows",
+        ("lane/a",),
+        FakeGitHub(fixture.repo),
+        Options(volume=GROWS, body="Engine growth: the fade table's rows.\n"),
+    )
+    assert code == 0, out
+    assert git(fixture.origin, "log", "-1", "--format=%s", "main") == "a.txt"
+
+
+def test_a_dry_run_names_the_growth_line_the_body_needs(
+    fixture: Fixture,
+) -> None:
+    _ = fixture.lane("lane/a", "main", "a.txt")
+    code, out = fixture.run_land(
+        "dry",
+        ("lane/a",),
+        FakeGitHub(fixture.repo),
+        Options(dry_run=True, volume=GROWS),
+    )
+    assert code == 0, out
+    assert "the body needs a line 'Engine growth: " in out
+
+
+def test_a_volume_without_its_change_line_stops_the_landing(
+    fixture: Fixture,
+) -> None:
+    _ = fixture.lane("lane/a", "main", "a.txt")
+    code, out = fixture.run_land(
+        "blind",
+        ("lane/a",),
+        FakeGitHub(fixture.repo),
+        Options(volume="no total\n"),
+    )
+    assert code == 1, out
+    assert "volume named no engine change" in out
 
 
 def test_ci_state_reads_only_the_pull_request_run_on_the_head() -> None:

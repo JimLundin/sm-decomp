@@ -31,6 +31,8 @@ PREREVIEW = FrozenList((
     "tools",
     "prereview",
 ))
+VOLUME = FrozenList(("uv", "run", "--locked", "--project", "tools", "volume"))
+ENGINE_GROWTH = "Engine growth: "
 NOTES = "refs/notes/checks"
 NOTES_FETCHED = "refs/notes/origin/checks"
 NOTES_UNION = "cat_sort_uniq"
@@ -158,4 +160,37 @@ def landed_comment(head: str) -> str:
     return (
         f"Landed on main as a fast-forward to `{head[:9]}`, its checks recorded"
         f" in `{NOTES}`."
+    )
+
+
+def justified(body: str) -> bool:
+    return any(
+        line.startswith(ENGINE_GROWTH)
+        and line.removeprefix(ENGINE_GROWTH).strip()
+        for line in body.splitlines()
+    )
+
+
+def growth_refused(
+    grown: int | None, body: str, base: str
+) -> LandingError | None:
+    if grown is None:
+        return LandingError(
+            f"volume named no engine change since {base[:9]}; read its output above"
+        )
+    if grown <= 0 or justified(body):
+        return None
+    message = (
+        f"the engine grows by {grown} code lines since {base[:9]}: add a line"
+        f" '{ENGINE_GROWTH}<what the growth buys>' to the body, then run this again"
+    )
+    return LandingError(message)
+
+
+def growth_hint(grown: int | None) -> str | None:
+    if grown is None or grown <= 0:
+        return None
+    return (
+        f"dry run: the engine grows by {grown} code lines, so the body needs a line"
+        f" '{ENGINE_GROWTH}<what the growth buys>'"
     )

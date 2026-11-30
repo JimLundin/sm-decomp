@@ -15,6 +15,9 @@ CEILING = 60_000
 APP = "crates/app"
 PIN = re.compile(r"^SCC=(\S+)$", re.MULTILINE)
 PATH = re.compile(r"\((/[^)]+)\)")
+CHANGE = re.compile(
+    r"^engine total \d+ of \d+ \([^)]*\), ([+-]\d+) since \S+$", re.MULTILINE
+)
 CLEAN = "crates/clean/"
 BINARY = FrozenList((
     "cargo",
@@ -159,3 +162,8 @@ def report(
         ))
         + "\n"
     )
+
+
+def change(text: str) -> int | None:
+    found = CHANGE.search(text)
+    return int(found.group(1)) if found else None
