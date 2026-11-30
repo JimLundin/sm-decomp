@@ -128,7 +128,7 @@ pub const fn tile(look: Look) -> Tile {
     }
 }
 
-fn packed_mark(mark: &Mark, source: BlockKind) -> u8 {
+pub fn packed_mark(mark: &Mark, source: BlockKind) -> u8 {
     match mark {
         Mark::Number(number) | Mark::Reacting(ReactingMark { number, .. }) => *number,
         Mark::Door(door) => door_bts(*door).unwrap_or_default(),

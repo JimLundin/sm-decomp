@@ -308,7 +308,7 @@ fn grid(grid: &CollisionGrid) -> Vec<Observation> {
         grid.cells.iter().map(|cell| {
             (
                 cell::word(cell.kind, cell.look),
-                cell::block(cell).kind.bts(),
+                cell::packed_mark(&cell.mark, data::level::BlockKind::default()),
             )
         }),
     )
