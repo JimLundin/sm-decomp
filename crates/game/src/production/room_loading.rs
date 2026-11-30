@@ -282,26 +282,7 @@ fn built(
     blocks
         .start_room(&at_start, &placements)
         .map_err(LoadFault::Placement)?;
-    let doors =
-        room.doors
-            .iter()
-            .zip(0_u16..=u16::MAX)
-            .map(|(door, key)| world_blocks::PlacedDoor {
-                key: types::room_cell::DoorPlace(key),
-                footprint: door
-                    .footprint
-                    .iter()
-                    .filter(|placement| placement.version == version_place)
-                    .map(|placement| placement.cell)
-                    .collect(),
-                exit: match door.exit {
-                    Door::To(through) => {
-                        world_blocks::DoorLeads::ToAnotherRoom(types::DoorwayId(through.0))
-                    }
-                    Door::Nowhere => world_blocks::DoorLeads::Nowhere,
-                },
-            });
-    let content = content(doors);
+    let content = imported_exits(room);
     let level = blocks
         .cells
         .cells()
@@ -429,6 +410,24 @@ pub fn cells(
         .collect::<Result<Vec<_>, _>>()?;
     world_blocks::RoomCells::new(u8::try_from(width).map_err(|_| LoadFault::Geometry)?, cells)
         .ok_or(LoadFault::Geometry)
+}
+
+pub fn imported_exits(room: &world::Room) -> world_blocks::RoomContent {
+    content(
+        room.doors
+            .iter()
+            .zip(0_u16..=u16::MAX)
+            .map(|(door, key)| world_blocks::PlacedDoor {
+                key: types::room_cell::DoorPlace(key),
+                footprint: Vec::new(),
+                exit: match door.exit {
+                    Door::To(through) => {
+                        world_blocks::DoorLeads::ToAnotherRoom(types::DoorwayId(through.0))
+                    }
+                    Door::Nowhere => world_blocks::DoorLeads::Nowhere,
+                },
+            }),
+    )
 }
 
 pub fn content(

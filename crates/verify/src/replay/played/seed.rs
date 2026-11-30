@@ -113,8 +113,14 @@ pub(super) fn room(
     } else {
         movement::borrowed(seed, seed, &content.movement)?.world
     };
-    let inputs = connected::seed_inputs(seed, items, geometry)?;
     let room = imported_room(seed, world)?;
+    let geometry = game::production::world::MovementWorld::new(
+        geometry.cells().clone(),
+        room_loading::imported_exits(room),
+        geometry.enemies().to_vec(),
+    )
+    .map_err(|_| data_failure(None, "played room geometry"))?;
+    let inputs = connected::seed_inputs(seed, items, geometry)?;
     let map = (room_loading::map_room(room), room.place.area);
     let progress = progress::decode(seed)?;
     let entrance = word(
