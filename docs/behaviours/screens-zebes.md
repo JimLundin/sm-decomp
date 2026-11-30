@@ -142,7 +142,7 @@ picture and colour references before play. Language choice changes the subtitle'
 ## Still picture, slide and hand-off
 
 ### PlanetHolds
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: after the ship disappears, the planet and stars stay still before sliding away.
 - params: `hold_frames` from 1 through 65,535, reference 64 finished frames.
 - switch: **Parameter**, `hold_frames`.

@@ -95,7 +95,7 @@ domain's State: colours no effect writes this frame keep the value the frame fou
 
 ### EffectStarts
 
-- kind: mechanic and parameter
+- kind: mechanic
 - summary: a requested effect starts in the first free place, and waits for no frame to show.
 - params: `places`, from 1 through 255, reference 8.
 - switch: **Parameter**, `places`.

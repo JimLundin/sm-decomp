@@ -448,8 +448,8 @@ names; "the whole look" is that reaction's (§2).
 - kind: mechanic.
 - summary: a crumble block falls away a few frames after she lands on it.
 - params: the first wait (the reaction's).
-- switch: parameter (the crumble blocks' row of §2: its touches, a move down that breaks one, and
-  its hits, which never break one; the reference rules hold the row this entry states)
+- switch: parameter, the crumble blocks' row of §2: its touches, a move down that breaks one, and
+  its hits, which never break one; the reference rules hold the row this entry states
   [C-adj-crumble-side].
 - A crumble block reached by a move down → it starts: it becomes `Solid` (`Air` if it was air to
   her) with the whole look, remembering what it was, and its `broken` script waits its first wait
@@ -465,9 +465,9 @@ names; "the whole look" is that reaction's (§2).
 - kind: mechanic.
 - summary: a speed block shatters as she dashes or shinesparks into it, and stops her otherwise.
 - params: none.
-- switch: parameter (the speed blocks' row of §2: its touches, while she dashes or shinesparks,
+- switch: parameter, the speed blocks' row of §2: its touches, while she dashes or shinesparks,
   that shatter one, and its hits, which never shatter one; the reference rules hold the row this
-  entry states) [C-adj-speed-screw].
+  entry states [C-adj-speed-screw].
 - A speed block reached while she is dashing or shinesparking, by any way → it starts: it
   becomes `Air` with the whole look, remembering what it was [C-speed-dash, C-speed-spark,
   C-speed-look]
@@ -479,9 +479,9 @@ names; "the whole look" is that reaction's (§2).
 - summary: a bomb block breaks under a bomb's or a power bomb's blast, or as she dashes,
   shinesparks or screw attacks into it.
 - params: none.
-- switch: parameter (the bomb blocks' row of §2: its touches, while she dashes, shinesparks or
+- switch: parameter, the bomb blocks' row of §2: its touches, while she dashes, shinesparks or
   screw attacks, that burst one, and its hits, a bomb's blast that breaks one quietly and a power
-  bomb's that breaks one; the reference rules hold the row this entry states)
+  bomb's that breaks one; the reference rules hold the row this entry states
   [C-adj-bomb-by-missile].
 - A bomb block reached while she is dashing, shinesparking or screw attacking, by any way →
   its `touched` script starts: it becomes `Air` with the whole look, remembering what it was
@@ -506,8 +506,8 @@ names; "the whole look" is that reaction's (§2).
 - kind: mechanic.
 - summary: a shot block breaks under any of her weapons and under the grapple.
 - params: none.
-- switch: parameter (the shot blocks' row of §2: its touches, which meet one by its body, and its
-  hits, every hit, which breaks one; the reference rules hold the row this entry states)
+- switch: parameter, the shot blocks' row of §2: its touches, which meet one by its body, and its
+  hits, every hit, which breaks one; the reference rules hold the row this entry states
   [C-adj-shot-touch].
 - Any weapon or the grapple reaches a shot block → it starts: it becomes `Solid` (`Air` if it
   was air to her), with the whole look if its reaction has one and its own look otherwise, and one
@@ -521,9 +521,9 @@ names; "the whole look" is that reaction's (§2).
 - kind: mechanic.
 - summary: a super missile breaks a super missile block; a bomb shows it for what it is.
 - params: none.
-- switch: parameter (the super missile blocks' row of §2: its touches, which meet one by its body,
+- switch: parameter, the super missile blocks' row of §2: its touches, which meet one by its body,
   and its hits, a super missile that breaks one and a bomb's blast that reveals it; the reference
-  rules hold the row this entry states) [C-adj-super-by-missile].
+  rules hold the row this entry states [C-adj-super-by-missile].
 - A super missile reaches a super missile block → it starts: it becomes `Solid` (`Air` if it was
   air to her) with the whole look, remembering what it was [C-super-by-super, C-super-regrows]
 - A bomb's blast reaches it, a block or air to her → its `revealed` script starts, leaving the cell
@@ -538,9 +538,9 @@ names; "the whole look" is that reaction's (§2).
 - kind: mechanic.
 - summary: a power bomb's blast breaks a power bomb block; a bomb shows it for what it is.
 - params: none.
-- switch: parameter (the power bomb blocks' row of §2: its touches, which meet one by its body,
+- switch: parameter, the power bomb blocks' row of §2: its touches, which meet one by its body,
   and its hits, a power bomb's blast that breaks one and a bomb's blast that reveals it; the
-  reference rules hold the row this entry states) [C-adj-pb-by-bomb].
+  reference rules hold the row this entry states [C-adj-pb-by-bomb].
 - A power bomb's blast reaches a power bomb block → it starts: it becomes `Solid` (`Air` if it was
   air to her) with the whole look, remembering what it was [C-pb-first-wait]
 - A bomb's blast reaches it, a block or air to her → its `revealed` script starts, leaving the cell
@@ -556,9 +556,9 @@ names; "the whole look" is that reaction's (§2).
 - kind: mechanic.
 - summary: a bomb's blast shows a hidden crumble or speed block for what it is.
 - params: none.
-- switch: parameter (the hits in two rows of §2, the crumble row and the speed row: a bomb's blast
+- switch: parameter, the hits in two rows of §2, the crumble row and the speed row: a bomb's blast
   reveals the cell where it is a block to her, and no other hit acts; the reference rules hold the
-  rows this entry states) [C-adj-reveal-power-bomb].
+  rows this entry states [C-adj-reveal-power-bomb].
 - A bomb's blast reaches a crumble or speed block that is a block to her → its `revealed` script
   starts, leaving the cell as it is until the script's show [C-reveal-crumble, C-reveal-crumble-2x1,
   C-reveal-speed]
@@ -596,9 +596,9 @@ names; "the whole look" is that reaction's (§2).
   when she is inside it, and for the hits of the row for cells marked `Nothing` met as crumble
   blocks, which govern one met as them (at the reference rows, a blast on a block).
 - params: none.
-- switch: parameter (the three rows of §2 for the cells marked `Nothing`, one for each family they
+- switch: parameter, the three rows of §2 for the cells marked `Nothing`, one for each family they
   are met as: the touches and the hits that take a place; the crumble row's hits also govern a
-  cell marked `Other` met as crumble blocks; the reference rules hold the rows this entry states)
+  cell marked `Other` met as crumble blocks; the reference rules hold the rows this entry states
   [C-adj-nothing-shot-touch, C-adj-other-crumble-by-beam].
 - A touch of a cell marked `Nothing`, met as crumble or bomb blocks, by any way → `Air`, and the
   touch takes the highest free place until this frame's run [C-nothing-touch,

@@ -300,7 +300,7 @@ this spec chooses instead (stated simplifications, docs/LEGACY.md):
 - kind: mechanic.
 - summary: the icon of the one-shot item flashes, `n` frames plain, then `n` highlighted.
 - params: `n`, the frames each way: 16.
-- switch: **Parameter** (the frames each way; the reference rules hold 16).
+- switch: **Parameter**, the frames each way; the reference rules hold 16.
 - Every frame, after the highlight, the selection the one-shot item, `frame mod 2n ≥ n` →
   its icon takes the highlighted colours [C-flash-on, C-one-shot-set]
 - Every frame, after the highlight, the selection the one-shot item, `frame mod 2n < n` →
@@ -451,7 +451,7 @@ this spec chooses instead (stated simplifications, docs/LEGACY.md):
 - kind: mechanic.
 - summary: her cell blinks, `n` frames in the blink colours and `n` as drawn.
 - params: `n`, the frames each way: 8.
-- switch: **Parameter** (the frames each way; the reference rules hold 8).
+- switch: **Parameter**, the frames each way; the reference rules hold 8.
 - After the window is drawn in play or at new-file setup, `frame mod 2n < n` → her window cell takes the blink colours [C-R1,
   C-R2, C-mm-charted, C-blink-adjusted]
 - So with `frame mod 2n ≥ n` it shows as `MiniMapWindow` drew it (C-R3, C-R16).
@@ -521,8 +521,8 @@ this spec chooses instead (stated simplifications, docs/LEGACY.md):
   | Ridley, in Norfair | (0, 0), (0, 1) |
   | Ridley, in Ceres | none |
 
-- switch: **Parameter** (each boss's screens; the reference rules hold the table;
-  C-mm-boss-adjusted gives Kraid others).
+- switch: **Parameter**, each boss's screens; the reference rules hold the table;
+  C-mm-boss-adjusted gives Kraid others.
 - A boss encountered, or Mother Brain falls → every cell of the window shows the map's blank
   in the charted colours, and the mini-map is off [C-mm-boss, C-mm-boss-across, C-mm-boss-alone,
   C-mm-turned-on-and-fall, C-mm-boss-not-running, C-mm-boss-while-off]
@@ -758,8 +758,9 @@ countdown as the frame leaves it.
   C-countdown-wait-at-zero].
 - So a countdown already at 0'00"00 that runs again reports Expired again
   (C-countdown-expired-again). What the escape does when it runs out is the scene's (§6).
-- checked: original only (no record runs out); constructed (C-countdown-expire-exact,
-  C-countdown-expire-past, C-countdown-expired-again, C-countdown-last-second).
+- checked: constructed (C-countdown-wait-at-zero, C-countdown-expire-exact, C-countdown-expire-past,
+  C-countdown-expired-again, C-countdown-last-second); original only for running out (no record runs
+  out).
 
 ### CountdownSlides
 - kind: mechanic.

@@ -167,7 +167,7 @@ of the room is in a column past the row's last (`ScreensRunOn`).
 - checked: oracle (every harness case); constructed (every vector).
 
 ### LeadingHer
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: across, the view aims to keep her a set distance from its left edge, by the lead
   setting and the way she travels: she travels the way she faces, facing the screen as facing
   right, or the other way while she goes backwards.
@@ -267,12 +267,12 @@ of the room is in a column past the row's last (`ScreensRunOn`).
   the first frame after a hold).
 
 ### AimingHeight
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: down, the view aims to keep her a set height below its top edge, and lower while she
   rises, so it shows more above her.
 - params: the room's two heights, `hn` while she isn't rising and `hr` while she rises: 112 and
   160, or 144 and 160, in the game's recorded rooms; the vectors use heights of their own.
-- switch: none (the heights are the room's, an input).
+- switch: none, the heights are the room's, an input.
 - Rising, a rise at 0 and the frame that spends it included → the aim down is `sy − hr`
   [C-rise-into-corner, C-skid-rising-down-to-bottom, C-rise-up-to-closed-edge,
   C-knockback-rising-down-closed, C-rise-up-to-closed-edge-moving-left, C-rise-at-0-to-aim,
@@ -462,8 +462,8 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
 - params: the ease is the speed's pixel part, `FollowingHer`'s extra when she didn't move (0
   after a creep, `CreepReadsRightward`), plus `ClosedScreens`' push: 3 px in the reference
   profile, 2 after a creep.
-- switch: none of its own: the ease follows `FollowingHer`'s extra and `ClosedScreens`' push, the
-  two Parameters it is made of.
+- switch: none, it has none of its own: the ease follows `FollowingHer`'s extra and
+  `ClosedScreens`' push, the two Parameters it is made of.
 - `c0` is the camera's pixel part as the frame found it, and `a` its ease forward, `ahead(c0)`;
   the rules below read `c` after the first.
 - Settling → it is first brought into the room: `c = min(max(c0, 0), cr)`, the `min` by

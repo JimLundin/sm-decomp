@@ -218,7 +218,7 @@ reads them back.
 ## 3. The fade in
 
 ### PictureBrightens
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: each frame of the fade in counts down; when the count runs out the picture comes up
   one level and the count starts again, so each level holds `d + 1` frames.
 - params: the rhythm, `d` = 1 frame; a rule from 0 to 32,768 frames.

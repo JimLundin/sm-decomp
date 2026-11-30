@@ -79,7 +79,7 @@ controls. The intro hides the scene later that turn, after counting down existin
 
 ### DemoReceivesScene
 
-- kind: state transition
+- kind: mechanic
 - summary: Start the selected demo without spending its first room actor turn.
 - params: none
 - switch: Fixed
@@ -93,7 +93,7 @@ controls. The intro hides the scene later that turn, after counting down existin
 
 ### DemoPlaysPad
 
-- kind: input source
+- kind: output
 - summary: Supply the timed pad and the preceding sample to the room actors.
 - params: three timelines of typed pad holds
 - switch: Fixed
@@ -111,7 +111,7 @@ controls. The intro hides the scene later that turn, after counting down existin
 
 ### SamusReachesEgg
 
-- kind: scene cue
+- kind: mechanic
 - summary: Trade the walk for the watch when Samus reaches the baby.
 - params: stopping line 178 px
 - switch: Fixed
@@ -124,7 +124,7 @@ controls. The intro hides the scene later that turn, after counting down existin
 
 ### BattleLocksOnLeft
 
-- kind: handoff
+- kind: mechanic
 - summary: Finish the battle's controls with Samus standing left.
 - params: none
 - switch: Fixed
@@ -135,7 +135,7 @@ controls. The intro hides the scene later that turn, after counting down existin
 
 ### DiscoveryReleasesSamus
 
-- kind: handoff
+- kind: mechanic
 - summary: End the discovery's control as the return crosses zero.
 - params: none
 - switch: Fixed

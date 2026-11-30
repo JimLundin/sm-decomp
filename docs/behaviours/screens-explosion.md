@@ -236,7 +236,7 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
 
 ### SpaceHolds
 
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: after the ship disappears, space holds before the final fade.
 - params: `hold_frames` 1 through 65,535, reference 192.
 - switch: **Parameter**, `hold_frames`.

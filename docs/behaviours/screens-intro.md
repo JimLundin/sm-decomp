@@ -324,7 +324,7 @@ and its `after` reads them back.
 ## 6. The fade out and the end
 
 ### PictureDarkens
-- kind: mechanic and parameter.
+- kind: mechanic.
 - summary: the picture darkens one level every `d + 1` frames; at level 1 the next step blanks
   it.
 - params: the rhythm, `d` = 1 frame; a rule from 0 to 32,768 frames.

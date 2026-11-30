@@ -291,7 +291,7 @@ play on from this State. The vector file's `[initialization]` table holds it.
 - summary: standing or crouched still, she breathes in a loop while her energy is high, and goes
   on to breathe hard once it is low.
 - params: the threshold, 30 energy.
-- switch: parameter (the threshold).
+- switch: parameter, the threshold.
 - The clip moving on to `breathe`, her energy at the threshold or more → back to step 0, with
   its hold plus the step slowdown [C-breathe-loop]
 - The clip moving on to `breathe`, her energy below the threshold → on to the next step, with its
@@ -400,7 +400,7 @@ Cells: kept, step 1
 - summary: holding shoot while she stands unaimed starts her standing clip over.
 - params: the restart's frames, 15: the frames step 0 shows after a restart, the restart's own
   frame the first of them; no liquid slows it.
-- switch: parameter (the restart's frames).
+- switch: parameter, the restart's frames.
 - Standing restarts → step 0, and the frame ends with the restart's frames left, whatever time
   was left: the time left is the restart's frames plus 1 before the time runs down this frame
   [C-restart, R-restart-a, R-restart-b, C-restart-adjusted]
@@ -444,7 +444,7 @@ Cells: kept, step 1
   she moves.
 - params: the speed, 5 pixels a frame; the fast fall's frames, 7: the frames the fast fall step
   shows, the frame she reaches it the first of them; no liquid slows it.
-- switch: parameter (the speed and the fast fall's frames).
+- switch: parameter, the speed and the fast fall's frames.
 - Her clip with a fast fall step, her step on any step before it, whatever the time left, her
   vertical speed at the speed or more either way (its size, rising or falling) → the fast fall
   step, and the frame ends with the fast fall's frames left: the time left is those frames plus 1
@@ -465,7 +465,7 @@ Cells: kept, step 1
 - summary: a straight jump holds its rising picture for as long as she rises.
 - params: the rising frames, 3: the frames the rising step shows again each time she still
   rises on its last frame, that frame the first of them; no liquid slows it.
-- switch: parameter (the rising frames).
+- switch: parameter, the rising frames.
 - Her clip with a rising step, on it with 1 frame left, not heading down → the frame ends on it
   with the rising frames left: the time left is those frames plus 1 before the time runs down
   this frame [C-rising, C-rising-adjusted]
@@ -510,7 +510,7 @@ Cells: kept, step 1
   four stages on she is boosting, and laps go on at the boosting pace.
 - params: the laps each stage lasts, 1 at stages 0 to 3 and 2 at stage 4; an adjusted game may
   give each stage 1 lap or more.
-- switch: parameter (the laps per stage).
+- switch: parameter, the laps per stage.
 - A dash began (began, or began and lost) → stage 0, with stage 0's laps left with the speed
   booster, 0 without it, before the clip moves on [C-began-booster, C-began-plain, R-began,
   C-laps-adjusted-began, C-dash-began-and-lost]
@@ -830,7 +830,9 @@ including facing the screen or being controlled by another domain, leaves it alo
 - switch: none.
 - Her initialization (§1.3's part of its own, §1.6, which sets her whole State) → the delay becomes 2 [C-cannon-initialize, C-cannon-reset-during-wait, C-initialize].
 - A pose or clip changes, drawing repeats, the game lags or a passage only moves her to another room without reinitializing Samus → keep this delay; only `CannonItemDelay` and actual initialization change it [C-cannon-unrelated, C-cannon-skipped, R-cannon-lag].
-- checked: original only (initialization); constructed (the C cases). No recorded initialization-delay history is claimed.
+- checked: constructed (C-initialize, C-cannon-skipped, C-cannon-initialize,
+  C-cannon-reset-during-wait, C-cannon-unrelated); original only for initialization. No recorded
+  initialization-delay history is claimed.
 
 **Order that matters.** A frame's eligible item controls change the delay before her gun's
 picture reads it that frame. A changed selection has delay 1 in the frame of those controls. At
@@ -1155,7 +1157,7 @@ A restored puff keeps its room centre, current look and visits left.
 
 ### WallJumpDust
 
-- kind: state and timing.
+- kind: timing.
 - summary: A new wall-jumping pose raises a puff that rises for four looks or
   disappears at a dry touchdown.
 - params: none. The clip supplies its four look lengths.
