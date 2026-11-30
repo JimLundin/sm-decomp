@@ -11,7 +11,6 @@
 //! frame, the sounds asked for and whether its frame of work goes on.
 
 mod begin;
-mod catalogue;
 mod choosing;
 mod confirming;
 mod cursor;
@@ -23,7 +22,6 @@ mod report;
 mod rules;
 
 pub use begin::{Beginning, begin_after_title};
-pub use catalogue::{Behaviour, BehaviourId, behaviour, catalogue};
 pub use frame::frame_end;
 pub use input::SaveMemory;
 pub use report::{FrameOfWork, FrameReport, MenuSound, Unsupported};

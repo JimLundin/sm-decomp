@@ -3,19 +3,17 @@
 
 #[cfg(test)]
 mod vectors {
-    use enum_map::Enum;
     use screens_departure::{
-        BehaviourId, CarriedDestination, Cut, CutEnd, CutTaken, DepartureScene, DepartureState,
-        EntryDoor, FlightDestination, FlightStart, InheritedRun, LoadAsk, LoadOpening, LoadStage,
-        LoaderWork, NextCut, RandomDraw, SceneReport, StationCuts, StationHandsOn, StationStage,
-        behaviour, take_cut,
+        CarriedDestination, Cut, CutEnd, CutTaken, DepartureScene, DepartureState, EntryDoor,
+        FlightDestination, FlightStart, InheritedRun, LoadAsk, LoadOpening, LoadStage, LoaderWork,
+        NextCut, RandomDraw, SceneReport, StationCuts, StationHandsOn, StationStage, take_cut,
     };
     use serde::Deserialize;
     use types::ceres_blackout::FinishedPasses;
     use types::colour_effects::ColourEffectRef;
     use types::colour_effects::{ColourEffectsState, Place, RunningEffect};
     use types::zebes::SubtitleChoice;
-    use types::{Checked, Colour, DoorwayId, PALETTE_SLOTS, Palette, WholeEnergy};
+    use types::{Colour, DoorwayId, PALETTE_SLOTS, Palette, WholeEnergy};
 
     /// The test's stand-in for her Health: her whole energy alone.
     type Health = WholeEnergy;
@@ -43,27 +41,12 @@ mod vectors {
             reason = "the source documents the vector; the test doesn't read it"
         )]
         source: String,
-        entries: Vec<BehaviourName>,
+        /// The entries it checks, which `tests/spec.rs` holds to the spec.
+        #[serde(rename = "entries")]
+        _entries: Vec<String>,
         before: Before,
         takes: Vec<Take>,
         after: After,
-    }
-
-    #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Enum)]
-    enum BehaviourName {
-        SceneTakesTheCut,
-        CinematicRandomDraws,
-        EntryDoorForgotten,
-    }
-
-    impl BehaviourName {
-        const fn id(self) -> BehaviourId {
-            match self {
-                Self::SceneTakesTheCut => BehaviourId::SceneTakesTheCut,
-                Self::CinematicRandomDraws => BehaviourId::CinematicRandomDraws,
-                Self::EntryDoorForgotten => BehaviourId::EntryDoorForgotten,
-            }
-        }
     }
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -493,30 +476,5 @@ mod vectors {
             check_state(&vector.id, &vector.after, state);
             check_outcomes(&vector.id, &vector.after, &taken);
         }
-    }
-
-    #[test]
-    fn every_behaviour_checked_by_vectors_has_a_vector() {
-        let vectors = vectors();
-        for index in 0..enum_map::enum_len::<BehaviourName>() {
-            let name = BehaviourName::from_usize(index);
-            let entry = behaviour(name.id());
-            assert_eq!(entry.id, name.id(), "the catalogue's row names its entry");
-            if entry.checked == Checked::ByVectors {
-                assert!(
-                    vectors.iter().any(|vector| vector.entries.contains(&name)),
-                    "{:?} has a vector",
-                    entry.id
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn the_catalogue_matches_the_spec_one_for_one() {
-        assert_eq!(
-            enum_map::enum_len::<BehaviourName>(),
-            enum_map::enum_len::<BehaviourId>()
-        );
     }
 }

@@ -1,9 +1,7 @@
-//! Runs every vector of the options menu's file through the model, and checks the catalogue
-//! against the spec's entries.
+//! Runs every vector of the options menu's file through the model.
 #![cfg(test)]
 
-use enum_map::EnumMap;
-use screens_options::{BehaviourId, FileStart, MenuBegins, MenuSound, begin, behaviour, step};
+use screens_options::{FileStart, MenuBegins, MenuSound, begin, step};
 use serde::Deserialize;
 use toml::{Table, Value};
 use types::file_select::{
@@ -14,7 +12,7 @@ use types::options::{
     OptionsStage, OptionsState, Settings, SpecialItem, WayOut,
 };
 use types::power_on::{Level, ScreenLight};
-use types::{Checked, ControllerButton, FrameEnd, Set};
+use types::{ControllerButton, FrameEnd, Set};
 
 /// The keys `after` may check, besides `requests`, `unsupported` and `begun`.
 const STATE_KEYS: [&str; 9] = [
@@ -491,48 +489,13 @@ fn every_vector_passes() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-fn every_id() -> Vec<BehaviourId> {
-    EnumMap::<BehaviourId, ()>::default()
-        .into_iter()
-        .map(|(id, ())| id)
-        .collect()
-}
-
-fn id_named(name: &str) -> BehaviourId {
-    every_id()
-        .into_iter()
-        .find(|id| format!("{id:?}") == name)
-        .unwrap_or_else(|| panic!("no catalogue entry {name}"))
-}
-
 #[test]
-fn every_vector_entry_is_in_the_catalogue() {
+fn every_vector_names_its_entries() {
     for vector in vectors() {
         assert!(
             !vector.entries.is_empty(),
             "{}: names its entries",
             vector.id
-        );
-        for entry in &vector.entries {
-            id_named(entry);
-        }
-    }
-}
-
-#[test]
-fn every_entry_checked_by_vectors_has_one() {
-    let vectors = vectors();
-    for id in every_id() {
-        let entry = behaviour(id);
-        assert_eq!(entry.id, id, "the catalogue's row for {id:?} names it");
-        let exercised = vectors
-            .iter()
-            .flat_map(|vector| &vector.entries)
-            .any(|name| id_named(name) == id);
-        assert_eq!(
-            exercised,
-            entry.checked == Checked::ByVectors,
-            "{id:?}: checked by vectors exactly when a vector exercises it"
         );
     }
 }

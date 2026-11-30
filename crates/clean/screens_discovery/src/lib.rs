@@ -13,7 +13,6 @@
 //! [`Encounter::drawings`] gives the pictures to draw, front first.
 
 mod baby;
-pub mod catalogue;
 mod drawing;
 mod egg;
 mod encounter;

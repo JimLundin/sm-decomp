@@ -7,7 +7,6 @@
 //! as the flight hands on; `step` runs one frame of it.
 
 mod arrive;
-pub mod catalogue;
 mod fade;
 mod her_block;
 mod new_game;

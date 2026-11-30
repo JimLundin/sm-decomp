@@ -1,11 +1,10 @@
-//! Every vector of `screens-file-select.toml` run through the model, and the catalogue checked
-//! against the vectors' entries.
+//! Every vector of `screens-file-select.toml` run through the model.
 
 #![cfg(test)]
 
 use screens_file_select::{
-    Beginning, BehaviourId, FrameOfWork, FrameReport, MenuSound, Rules, SaveMemory, Unsupported,
-    begin_after_title, behaviour, catalogue, frame_end,
+    Beginning, FrameOfWork, FrameReport, MenuSound, Rules, SaveMemory, Unsupported,
+    begin_after_title, frame_end,
 };
 use serde::Deserialize;
 use types::file_select::{
@@ -14,7 +13,7 @@ use types::file_select::{
 };
 use types::power_on::{Level, ScreenLight};
 use types::title::{DemoCountdown, DimDelay, TitleStage, TitleState};
-use types::{ControllerButton, FrameEnd, Set, set_of};
+use types::{ControllerButton, FrameEnd, Set};
 
 /// The load step the menu's `LoadEnding` phase stands for.
 const LOAD_ENDING_STEP: u8 = 4;
@@ -520,14 +519,6 @@ fn vectors() -> Vec<Vector> {
         .vector
 }
 
-fn behaviour_id(name: &str) -> BehaviourId {
-    catalogue()
-        .values()
-        .map(|entry| entry.id)
-        .find(|id| format!("{id:?}") == name)
-        .unwrap_or_else(|| panic!("no catalogue entry {name}"))
-}
-
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
@@ -549,20 +540,11 @@ fn every_vector_passes() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// The spec checks its cursor entry on the original alone, but the vectors exercise it too.
 #[test]
-fn every_entry_is_exercised_and_known() {
-    let exercised: Set<BehaviourId> = set_of([]);
+fn the_cursor_entry_has_a_vector() {
     let exercised = vectors()
         .iter()
-        .flat_map(|vector| vector.entries.iter())
-        .fold(exercised, |mut set, name| {
-            set[behaviour_id(name)] = true;
-            set
-        });
-    for (id, entry) in catalogue() {
-        assert_eq!(entry.id, id, "the catalogue files {id:?} under its own id");
-        assert_eq!(behaviour(id), entry);
-        // Every entry has a vector, those the spec checks by vectors among them.
-        assert!(exercised[id], "{id:?} ({:?}) has no vector", entry.checked);
-    }
+        .any(|vector| vector.entries.iter().any(|name| name == "CursorMoves"));
+    assert!(exercised, "CursorMoves has no vector");
 }

@@ -3,7 +3,6 @@
 
 use core::num::Wrapping;
 
-use crate::catalogue::{BehaviourId, catalogue};
 use crate::{
     LoadingNews, NewGameStart, Report, Rules, Start, SuitColours, a_new_game_begins, step,
 };
@@ -11,7 +10,7 @@ use serde::Deserialize;
 use types::arrival::{ArrivalStage, ArrivalState, FadeFrames, PauseFrames, StatusBarWait};
 use types::brightness::{Blanking, Brightness, Level};
 use types::{
-    Checked, Colour, Facing, PALETTE_SLOTS, Pair, Palette, ROW_COLOURS, RowColours, Set, StationId,
+    Colour, Facing, PALETTE_SLOTS, Pair, Palette, ROW_COLOURS, RowColours, Set, StationId,
 };
 
 #[derive(Deserialize)]
@@ -25,7 +24,7 @@ struct VectorFile {
 struct Vector {
     id: String,
     source: Source,
-    entries: Vec<BehaviourName>,
+    entries: Vec<String>,
     rules: Option<RulesRow>,
     before: Option<StateRow>,
     begins: Option<BeginsRow>,
@@ -40,30 +39,6 @@ struct Vector {
 enum Source {
     Recorded,
     Constructed,
-}
-
-/// A behaviour's name as the vectors write it: each the name of a `BehaviourId`.
-#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
-enum BehaviourName {
-    ANewGameBegins,
-    StartsInTheDark,
-    TheStatusBarGoesUp,
-    ArrivesAtTheTop,
-    PictureBrightens,
-    PlayBegins,
-}
-
-impl BehaviourName {
-    const fn id(self) -> BehaviourId {
-        match self {
-            Self::ANewGameBegins => BehaviourId::ANewGameBegins,
-            Self::StartsInTheDark => BehaviourId::StartsInTheDark,
-            Self::TheStatusBarGoesUp => BehaviourId::TheStatusBarGoesUp,
-            Self::ArrivesAtTheTop => BehaviourId::ArrivesAtTheTop,
-            Self::PictureBrightens => BehaviourId::PictureBrightens,
-            Self::PlayBegins => BehaviourId::PlayBegins,
-        }
-    }
 }
 
 #[derive(Deserialize)]
@@ -512,20 +487,6 @@ fn every_vector_has_a_source_and_an_entry() {
             vector.source,
             Source::Recorded | Source::Constructed
         ));
-    }
-}
-
-#[test]
-fn every_behaviour_checked_by_vectors_has_one() {
-    let vectors = vectors();
-    for (id, behaviour) in catalogue() {
-        assert_eq!(behaviour.id, id);
-        if behaviour.checked == Checked::ByVectors {
-            let exercised = vectors
-                .iter()
-                .any(|v| v.entries.iter().any(|name| name.id() == id));
-            assert!(exercised, "{id:?} has no vector");
-        }
     }
 }
 

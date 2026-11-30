@@ -3,15 +3,11 @@
 
 #![cfg(test)]
 
-use std::collections::BTreeSet;
-
-use enum_map::Enum;
 use screens_boot::{
-    BehaviourId, DriverUpload, FadeStep, FinishedFrames, FrameEnd, FrameWork, HoldFrames, Level,
-    Outcome, PowerOnStage, PowerOnState, Rules, ScreenLight, catalogue, step,
+    DriverUpload, FadeStep, FinishedFrames, FrameEnd, FrameWork, HoldFrames, Level, Outcome,
+    PowerOnStage, PowerOnState, Rules, ScreenLight, step,
 };
 use serde::Deserialize;
-use types::Checked;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -31,7 +27,9 @@ enum Source {
 struct Vector {
     id: String,
     source: Source,
-    entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     #[serde(default)]
     rules: RulesRecord,
     before: StateRecord,
@@ -143,14 +141,6 @@ fn frame_end(vector: &Vector) -> FrameEnd {
     }
 }
 
-fn behaviour_id(name: &str) -> BehaviourId {
-    catalogue()
-        .into_iter()
-        .map(|(id, _)| id)
-        .find(|id| format!("{id:?}") == name)
-        .unwrap_or_else(|| panic!("no spec entry {name}"))
-}
-
 fn vectors() -> Vec<Vector> {
     toml::from_str::<VectorFile>(&vector_file::read("screens-boot").unwrap())
         .expect("the vector file reads")
@@ -177,20 +167,6 @@ fn every_vector_passes() {
         })
         .collect();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
-}
-
-#[test]
-fn every_entry_checked_by_vectors_has_one() {
-    let exercised: BTreeSet<usize> = vectors()
-        .iter()
-        .flat_map(|vector| vector.entries.iter())
-        .map(|name| behaviour_id(name).into_usize())
-        .collect();
-    for (id, behaviour) in catalogue() {
-        if behaviour.checked == Checked::ByVectors {
-            assert!(exercised.contains(&id.into_usize()), "no vector for {id:?}");
-        }
-    }
 }
 
 #[test]

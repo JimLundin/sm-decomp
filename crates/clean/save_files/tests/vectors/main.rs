@@ -6,9 +6,9 @@ mod sha256;
 
 use enum_map::EnumMap;
 use save_files::{
-    BehaviourId, CATALOGUE, ChoiceProgress, ChoiceStage, FileSelectFrame, FlightFrame, FrameOfWork,
-    ReadOutcome, ReadReceipt, Refusal, SaveCut, SaveFiles, SaveFormat, SaveWork, StartData,
-    WriteStage, selection_of,
+    ChoiceProgress, ChoiceStage, FileSelectFrame, FlightFrame, FrameOfWork, ReadOutcome,
+    ReadReceipt, Refusal, SaveCut, SaveFiles, SaveFormat, SaveWork, StartData, WriteStage,
+    selection_of,
 };
 use serde::Deserialize;
 use types::file_select::{LoadStep, Slot};
@@ -19,7 +19,7 @@ use types::save_files::{
     RETAINED_BYTES, RememberedSelection, ReserveMode, RetainedBytes, RetainedCartridgeData,
     RunSnapshot, SPARE_WORDS, SaveFilesState, SlotRecord, StoredArea, UnnamedParts, WorkingRun,
 };
-use types::{Area, Checked, ControllerButton, StationId};
+use types::{Area, ControllerButton, StationId};
 
 use fixture::{Fixture, mark_of};
 
@@ -1036,54 +1036,6 @@ fn every_vector_passes() {
         let observed = run_vector(&vector);
         if let Some(want) = &vector.want {
             want.check(&vector.id, &observed);
-        }
-    }
-}
-
-fn id_name(id: BehaviourId) -> String {
-    format!("{id:?}")
-}
-
-#[test]
-fn the_catalogue_names_each_spec_entry_once() {
-    let names: Vec<String> = CATALOGUE.iter().map(|b| id_name(b.id)).collect();
-    assert_eq!(
-        names,
-        [
-            "ReadSlot",
-            "BootFiles",
-            "MenuFiles",
-            "ChooseFile",
-            "WriteFile",
-            "MenuInspectsFiles",
-            "ChoiceRecorded",
-            "SettingsFollowMenu",
-            "ArrivalSaves",
-            "StartRoute",
-        ]
-    );
-}
-
-#[test]
-fn every_entry_checked_by_vectors_has_a_vector() {
-    let vectors = vectors();
-    for behaviour in CATALOGUE {
-        let named = vectors
-            .iter()
-            .any(|v| v.entries.contains(&id_name(behaviour.id)));
-        assert!(
-            named || behaviour.checked == Checked::OriginalOnly,
-            "{:?} has no vector",
-            behaviour.id
-        );
-    }
-    for vector in &vectors {
-        for entry in &vector.entries {
-            assert!(
-                CATALOGUE.iter().any(|b| &id_name(b.id) == entry),
-                "{}: unknown entry {entry}",
-                vector.id
-            );
         }
     }
 }

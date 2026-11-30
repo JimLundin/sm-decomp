@@ -10,7 +10,6 @@
 //! of the game (`Request`), in order. The State it carries is
 //! `types::ceres_blackout::BlackoutState`.
 
-pub mod catalogue;
 mod scene;
 
 pub use scene::{

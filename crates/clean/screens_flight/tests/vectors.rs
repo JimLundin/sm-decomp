@@ -7,8 +7,8 @@ use std::num::NonZeroU16;
 
 use enum_map::{EnumMap, enum_map};
 use screens_flight::{
-    Appearance, BehaviourId, DrawnSprite, FrameReport, Landing, MusicQueue, RandomDraws, Rules,
-    State, catalogue, hands_on, step,
+    Appearance, DrawnSprite, FrameReport, Landing, MusicQueue, RandomDraws, Rules, State, hands_on,
+    step,
 };
 use serde::Deserialize;
 use types::brightness::{Blanking, Brightness, Level};
@@ -19,7 +19,7 @@ use types::flight::{
     TypedLetter, VortexLook, VortexSprite, Zoom,
 };
 use types::sprite_budget::{Draw, Pieces, Placing};
-use types::{Checked, Colour, Fixed, Pair, fixed};
+use types::{Colour, Fixed, Pair, fixed};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -43,7 +43,9 @@ struct Vector {
         reason = "read so the format is checked; the run is the same for both"
     )]
     source: Source,
-    entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     begins: Option<bool>,
     rules: Option<RulesRow>,
     before: Option<StateRow>,
@@ -519,31 +521,6 @@ fn scene(row: Option<&SceneRow>) -> Scene {
     }
 }
 
-fn entry(name: &str) -> BehaviourId {
-    match name {
-        "FlightBegins" => BehaviourId::FlightBegins,
-        "VortexAlternates" => BehaviourId::VortexAlternates,
-        "OutOfRangeSpritesAreLeftOut" => BehaviourId::OutOfRangeSpritesAreLeftOut,
-        "SpritesDrawFrontToBack" => BehaviourId::SpritesDrawFrontToBack,
-        "PiecesArePlaced" => BehaviourId::PiecesArePlaced,
-        "EachFrameDrawsOnce" => BehaviourId::EachFrameDrawsOnce,
-        "FlightIsMadeReady" => BehaviourId::FlightIsMadeReady,
-        "PictureAppears" => BehaviourId::PictureAppears,
-        "GunshipRushesIn" => BehaviourId::GunshipRushesIn,
-        "StarsRushPast" => BehaviourId::StarsRushPast,
-        "ViewTurnsAway" => BehaviourId::ViewTurnsAway,
-        "GunshipFliesAway" => BehaviourId::GunshipFliesAway,
-        "FlashFades" => BehaviourId::FlashFades,
-        "SpritesDrift" => BehaviourId::SpritesDrift,
-        "StationComesIntoView" => BehaviourId::StationComesIntoView,
-        "LabelIsTyped" => BehaviourId::LabelIsTyped,
-        "PictureDarkens" => BehaviourId::PictureDarkens,
-        "FlightEnds" => BehaviourId::FlightEnds,
-        "PlaneTransforms" => BehaviourId::PlaneTransforms,
-        other => panic!("unknown entry {other}"),
-    }
-}
-
 fn vectors() -> Vec<Vector> {
     toml::from_str::<VectorFile>(&vector_file::read("screens-flight").unwrap())
         .expect("the vector file reads in its format")
@@ -749,27 +726,4 @@ fn every_vector_passes() {
         })
         .collect();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
-}
-
-#[test]
-fn every_entry_checked_by_vectors_has_one() {
-    let vectors = vectors();
-    for (id, behaviour) in catalogue() {
-        let exercised = vectors
-            .iter()
-            .any(|vector| vector.entries.iter().any(|name| entry(name) == id));
-        assert!(
-            exercised || behaviour.checked != Checked::ByVectors,
-            "{id:?} has no vector"
-        );
-    }
-}
-
-#[test]
-fn every_vector_names_known_entries() {
-    for vector in vectors() {
-        for name in &vector.entries {
-            entry(name);
-        }
-    }
 }
