@@ -7,7 +7,8 @@ use super::result::Outcome;
 use super::{Sources, appearance, camera, data_failure, production_failure, progress, weapons};
 use crate::cache::Cache;
 use game::production::{
-    AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules, ProductionSeed,
+    AdvanceInput, Borrowed, Content as WorldContent, FrameInput, Production, ProductionContent,
+    ProductionOutputs, ProductionRules, ProductionSeed, Rules as WorldRules, Selection, System,
 };
 use game::state::owned::OwnedState;
 use serde::{Deserialize, Serialize};
@@ -300,6 +301,31 @@ fn departure_recipe(case: &Case, sources: &Sources, cache: &Cache) -> Result<Rec
     })
 }
 
+fn appearance_recipe(wram: &[u8], sources: &Sources) -> Result<Recipe, Outcome> {
+    let content = Arc::new(appearance::Content::load(&sources.rom)?);
+    let world = game::World {
+        appearance: Some(appearance::seed(wram, &content)?),
+        ..game::World::default()
+    };
+    let clips = WorldContent {
+        appearance: Some(Box::new(content.appearance.clone())),
+    };
+    let rules = WorldRules {
+        appearance: Some(samus_appearance::Rules::VANILLA),
+        ..WorldRules::default()
+    };
+    Ok(Recipe {
+        source: Context::Appearance(content.clone()),
+        actual: Actual::Appearance(content),
+        seed: ProductionSeed::Systems(
+            Box::new(world),
+            Selection::from_fn(|system| system == System::Appearance),
+        ),
+        content: ProductionContent::Systems(Box::new(clips)),
+        rules: ProductionRules::Systems(Box::new(rules)),
+    })
+}
+
 fn recipe(case: &Case, wram: &[u8], sources: &Sources, cache: &Cache) -> Result<Recipe, Outcome> {
     if case.responsibilities
         == [
@@ -315,27 +341,29 @@ fn recipe(case: &Case, wram: &[u8], sources: &Sources, cache: &Cache) -> Result<
         [Responsibility::Weapons, Responsibility::Contact] => {
             return weapons_recipe(wram, sources, case, cache);
         }
-        [Responsibility::Camera] => (
-            Context::Camera,
-            Actual::Camera,
-            ProductionSeed::Camera(camera::seed(wram, &camera::Content)?),
-            ProductionContent::Camera,
-            ProductionRules::Camera(game::production::CameraRules::new(
-                world_camera::Rules::REFERENCE,
-            )),
-        ),
-        [Responsibility::Appearance] => {
-            let content = Arc::new(appearance::Content::load(&sources.rom)?);
-            let seed = ProductionSeed::Appearance(appearance::seed(wram, &content)?);
-            let clips = ProductionContent::Appearance(Box::new(content.appearance.clone()));
+        [Responsibility::Camera] => {
+            let world = game::World {
+                camera: Some(camera::seed(wram, &camera::Content)?),
+                ..game::World::default()
+            };
+            let rules = WorldRules {
+                camera: Some(game::production::CameraRules::new(
+                    world_camera::Rules::REFERENCE,
+                )),
+                ..WorldRules::default()
+            };
             (
-                Context::Appearance(content.clone()),
-                Actual::Appearance(content),
-                seed,
-                clips,
-                ProductionRules::Appearance(samus_appearance::Rules::VANILLA),
+                Context::Camera,
+                Actual::Camera,
+                ProductionSeed::Systems(
+                    Box::new(world),
+                    Selection::from_fn(|system| system == System::Camera),
+                ),
+                ProductionContent::Systems(Box::default()),
+                ProductionRules::Systems(Box::new(rules)),
             )
         }
+        [Responsibility::Appearance] => return appearance_recipe(wram, sources),
         [Responsibility::ColourEffects] => {
             if case.inputs != InputProvider::FlightFinishedFrames {
                 return Err(data_failure(None, "colour effects provider contract"));
@@ -528,12 +556,22 @@ impl Inputs {
             Context::Camera => {
                 camera::validate_step(&prior.wram, &record(&self.cache, cut)?.wram)?;
                 let input = camera::input(&prior.wram, &camera::Content)?;
-                production.advance(AdvanceInput::Camera(&input.frame()))
+                production.advance(AdvanceInput::Systems(FrameInput {
+                    borrowed: Borrowed {
+                        camera: Some(&input.frame()),
+                        ..Borrowed::default()
+                    },
+                }))
             }
             Context::Appearance(content) => {
                 appearance::validate_step(&prior.wram, &record(&self.cache, cut)?.wram)?;
                 let input = appearance::input(&prior.wram, content)?;
-                production.advance(AdvanceInput::Appearance(&input))
+                production.advance(AdvanceInput::Systems(FrameInput {
+                    borrowed: Borrowed {
+                        appearance: Some(&input),
+                        ..Borrowed::default()
+                    },
+                }))
             }
             Context::Progress => {
                 let input = progress::input(&record(&self.cache, cut)?);
@@ -620,14 +658,11 @@ impl Actual {
                 OwnedState::WeaponsContact(state),
                 ProductionOutputs::WeaponsContactDrawing(outputs),
             ) => super::shot_drawing::actual(state, outputs, cut),
-            (Self::Camera, OwnedState::Camera(state), ProductionOutputs::Camera(outputs)) => {
-                Ok(camera::actual(state, outputs))
-            }
             (
-                Self::Appearance(content),
-                OwnedState::Appearance(state),
-                ProductionOutputs::Appearance(_),
-            ) => Ok(appearance::actual(state, content)),
+                actual @ (Self::Camera | Self::Appearance(_)),
+                OwnedState::Systems { .. },
+                ProductionOutputs::Systems(_),
+            ) => actual.initial(production),
             (Self::Progress, OwnedState::Progress(state), ProductionOutputs::Progress) => {
                 Ok(progress::actual(state))
             }
@@ -657,10 +692,16 @@ impl Actual {
             (Self::ShotDrawing, OwnedState::WeaponsContact(state)) => {
                 Ok(super::shot_drawing::held(state))
             }
-            (Self::Camera, OwnedState::Camera(state)) => Ok(camera::initial(state)),
-            (Self::Appearance(content), OwnedState::Appearance(state)) => {
-                Ok(appearance::actual(state, content))
-            }
+            (Self::Camera, OwnedState::Systems { world, .. }) => world
+                .camera
+                .as_ref()
+                .map(camera::initial)
+                .ok_or_else(|| data_failure(None, "recorded camera state")),
+            (Self::Appearance(content), OwnedState::Systems { world, .. }) => world
+                .appearance
+                .as_ref()
+                .map(|state| appearance::actual(state, content))
+                .ok_or_else(|| data_failure(None, "recorded appearance state")),
             (Self::Progress, OwnedState::Progress(state)) => Ok(progress::actual(state)),
             (Self::ColourEffects, OwnedState::Zebes(state)) => {
                 Ok(super::colour_effects::actual(state))

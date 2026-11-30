@@ -3,7 +3,7 @@ use self::played::explosion;
 use self::played::flashback;
 use self::played::intro_rooms;
 use self::played::zebes;
-use crate::state::owned::OwnedState;
+use crate::{World, state::owned::OwnedState};
 use std::sync::Arc;
 
 mod animation;
@@ -29,6 +29,8 @@ pub mod sender;
 pub mod shaft;
 pub mod shaft_entry;
 pub mod sprite_budget;
+#[path = "frame.rs"]
+mod systems;
 #[cfg(test)]
 mod tests;
 pub mod weapons;
@@ -39,6 +41,7 @@ pub use content::{MovementContent, PoseContent, ProductionContent, ProductionRul
 pub use immutable::CameraRules;
 pub use movement::MovementInputs;
 use played::{departure, landing_site};
+pub use systems::{Borrowed, Bus, Content, FrameInput, Rules, Selection, System};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope {
@@ -60,8 +63,7 @@ pub enum Scope {
     Audio,
     WeaponsContact,
     IntroMissiles,
-    Camera,
-    Appearance,
+    Systems,
     Progress,
 }
 
@@ -85,8 +87,7 @@ pub enum ProductionSeed {
     Audio(Box<audio_transport::State>),
     WeaponsContact(Box<weapons_projectiles::State>),
     IntroMissiles(Box<intro_missile_scope::State>),
-    Camera(world_camera::Camera),
-    Appearance(samus_appearance::AppearanceState),
+    Systems(Box<World>, Selection),
     Progress(Box<run_progress::Progress>),
 }
 
@@ -128,8 +129,7 @@ pub enum AdvanceInput<'a> {
         shot: weapons::Opportunity<'a>,
         drawing: weapons::FlyingDraw<'a>,
     },
-    Camera(&'a world_camera::Frame<'a>),
-    Appearance(&'a samus_appearance::Frame),
+    Systems(FrameInput<'a>),
     Progress(&'a [run_progress::Report]),
     Missing(Scope),
 }
@@ -154,8 +154,7 @@ pub enum ProductionOutputs {
     Audio,
     WeaponsContact(weapons::WeaponsOutputs),
     WeaponsContactDrawing(Box<weapons::ShotDrawingOutputs>),
-    Camera(world_camera::Camera),
-    Appearance(samus_appearance::FrameOutputs),
+    Systems(Box<Bus>),
     Progress,
 }
 
@@ -167,6 +166,9 @@ pub enum AdmissionFault {
     Zebes(zebes::Fault),
     Connected(connected::Fault),
     WrongScope,
+    EmptySelection,
+    MissingSystemState(System),
+    MissingSystemContext(System),
     MissingPose(types::Pose),
     ConflictingPose(types::Pose),
     MovementTouchdownFigure,
@@ -191,6 +193,7 @@ pub enum Unsupported {
     WeaponImpactSound,
     HealthTailFrame,
     MissingInput(Scope),
+    MissingSystemInput(System),
     PoseContent(types::Pose),
     ElevatorBody,
     BeamWorld,
@@ -223,6 +226,7 @@ pub enum SaveFault {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SavedProduction {
     state: Vec<u8>,
+    selection: Option<Selection>,
     context: Arc<Context>,
 }
 
@@ -239,6 +243,14 @@ impl Production {
         rules: ProductionRules,
     ) -> Result<Self, AdmissionFault> {
         let state = match (seed, &content, &rules) {
+            (
+                ProductionSeed::Systems(world, selection),
+                ProductionContent::Systems(content),
+                ProductionRules::Systems(rules),
+            ) => {
+                systems::validate(&world, selection, content, rules)?;
+                OwnedState::Systems { world, selection }
+            }
             (
                 ProductionSeed::Flashback(state),
                 ProductionContent::Flashback(_),
@@ -378,8 +390,7 @@ impl Production {
             OwnedState::Audio(_) => Scope::Audio,
             OwnedState::WeaponsContact(_) => Scope::WeaponsContact,
             OwnedState::IntroMissiles(_) => Scope::IntroMissiles,
-            OwnedState::Camera(_) => Scope::Camera,
-            OwnedState::Appearance(_) => Scope::Appearance,
+            OwnedState::Systems { .. } => Scope::Systems,
             OwnedState::Progress(_) => Scope::Progress,
         }
     }
@@ -400,6 +411,14 @@ impl Production {
     ) -> Result<(OwnedState, ProductionOutputs), ProductionFault> {
         let Context { content, rules } = self.context.as_ref();
         let outputs = match (&mut state, content, rules, input) {
+            (
+                OwnedState::Systems { world, selection },
+                ProductionContent::Systems(content),
+                ProductionRules::Systems(rules),
+                AdvanceInput::Systems(input),
+            ) => ProductionOutputs::Systems(Box::new(systems::advance(
+                world, *selection, content, rules, input,
+            )?)),
             (
                 OwnedState::IntroRooms(state),
                 ProductionContent::IntroRooms(content),
@@ -512,8 +531,7 @@ impl Production {
             | OwnedState::Movement(_)
             | OwnedState::WeaponsContact(_)
             | OwnedState::IntroMissiles(_)
-            | OwnedState::Camera(_)
-            | OwnedState::Appearance(_)
+            | OwnedState::Systems { .. }
             | OwnedState::Progress(_) => None,
         }
     }
@@ -537,8 +555,11 @@ impl Production {
             OwnedState::MovementTouchdown(state) => self.encode_save(state.clone()),
             OwnedState::WeaponsContact(state) => self.encode_save(state.clone()),
             OwnedState::IntroMissiles(state) => self.encode_save(state.clone()),
-            OwnedState::Camera(state) => self.encode_save(*state),
-            OwnedState::Appearance(state) => self.encode_save(*state),
+            OwnedState::Systems { world, selection } => SavedProduction {
+                state: canonical::to_bytes(world),
+                selection: Some(*selection),
+                context: Arc::clone(&self.context),
+            },
             OwnedState::Intro(_) | OwnedState::Progress(_) => {
                 return Err(SaveFault::Unsupported(self.scope()));
             }
@@ -548,6 +569,7 @@ impl Production {
     fn encode_save<S: serde::Serialize>(&self, state: S) -> SavedProduction {
         SavedProduction {
             state: canonical::to_bytes(&state),
+            selection: None,
             context: self.context.clone(),
         }
     }
@@ -583,8 +605,10 @@ impl Production {
             }
             ProductionContent::Audio(_) => ProductionSeed::Audio(decode(saved)?),
             ProductionContent::WeaponsContact(_) => ProductionSeed::WeaponsContact(decode(saved)?),
-            ProductionContent::Camera => ProductionSeed::Camera(decode(saved)?),
-            ProductionContent::Appearance(_) => ProductionSeed::Appearance(decode(saved)?),
+            ProductionContent::Systems(_) => ProductionSeed::Systems(
+                decode(saved)?,
+                saved.selection.ok_or(AdmissionFault::WrongScope)?,
+            ),
             ProductionContent::Intro(_) | ProductionContent::Progress => {
                 return Err(AdmissionFault::WrongScope);
             }

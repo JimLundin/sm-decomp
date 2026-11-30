@@ -83,8 +83,7 @@ pub enum ProductionContent {
     MovementTouchdown(MovementContent, Box<super::audio::Content>),
     Audio(Box<super::audio::Content>),
     WeaponsContact(Box<crate::weapons_projectiles_bridge::PowerContent>),
-    Camera,
-    Appearance(Box<super::AppearanceContent>),
+    Systems(Box<super::Content>),
     Progress,
 }
 
@@ -107,8 +106,7 @@ pub enum ProductionRules {
     MovementTouchdown(samus_movement::Rules),
     Audio,
     WeaponsContact(weapons_projectiles::Rules),
-    Camera(super::CameraRules),
-    Appearance(samus_appearance::Rules),
+    Systems(Box<super::Rules>),
     Progress(run_progress::Rules),
 }
 

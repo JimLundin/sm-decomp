@@ -89,14 +89,6 @@ fn admit_standalone(
             super::audio::validate(&state, content)?;
             OwnedState::Audio(state)
         }
-        (ProductionSeed::Camera(state), ProductionContent::Camera, ProductionRules::Camera(_)) => {
-            OwnedState::Camera(state)
-        }
-        (
-            ProductionSeed::Appearance(state),
-            ProductionContent::Appearance(_),
-            ProductionRules::Appearance(_),
-        ) => OwnedState::Appearance(state),
         (
             ProductionSeed::Progress(state),
             ProductionContent::Progress,
@@ -203,24 +195,6 @@ fn advance(
         ) => ProductionOutputs::WeaponsContactDrawing(Box::new(
             super::weapons::advance_with_drawing(state, shot, content, *rules, drawing)?,
         )),
-        (
-            OwnedState::Camera(state),
-            ProductionContent::Camera,
-            ProductionRules::Camera(rules),
-            AdvanceInput::Camera(frame),
-        ) => {
-            super::camera_semantic::step(state, rules.get(), frame);
-            ProductionOutputs::Camera(*state)
-        }
-        (
-            OwnedState::Appearance(state),
-            ProductionContent::Appearance(content),
-            ProductionRules::Appearance(rules),
-            AdvanceInput::Appearance(frame),
-        ) => ProductionOutputs::Appearance(
-            super::animation::play(state, content, rules, frame)
-                .map_err(ProductionFault::Appearance)?,
-        ),
         (
             OwnedState::Progress(state),
             ProductionContent::Progress,
