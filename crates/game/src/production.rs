@@ -338,6 +338,20 @@ impl Production {
     }
 
     #[must_use]
+    pub fn blackout_supplies(&self) -> Option<types::supplies::Supplies> {
+        match (&self.state, &self.context.content) {
+            (OwnedState::Blackout(_), ProductionContent::Blackout(content)) => {
+                content.scoped_supplies
+            }
+            (OwnedState::Escape(state), ProductionContent::Escape(_)) => match state.as_ref() {
+                escape_departure::State::Shaft(shaft) => Some(shaft.progress.inventory.supplies),
+                escape_departure::State::Cinematics(_) => None,
+            },
+            _ => None,
+        }
+    }
+
+    #[must_use]
     pub fn departure(&self) -> Option<&departure::Run> {
         if let OwnedState::Departure(run) = &self.state {
             Some(run)

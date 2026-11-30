@@ -1,23 +1,15 @@
 use super::*;
 use ::save_files::SaveFormat;
-use types::Palette;
-use types::ceres_blackout::{
+use screens_blackout::{
     BlackoutTimer, FinishedPasses, PreparedPicture, PublishedPicture, RoomName, StatusBarFrames,
     StatusBarStock, TimerSprite, WaitPasses,
 };
+use types::Palette;
 use types::save_files::{BatteryImage, EncodedRun};
-use types::supplies::{ReserveMode, Stock};
+use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
 
 pub(in crate::production) fn ordinary() -> OrdinaryHudInputs {
-    let energy = types::WholeEnergy::new(99).unwrap();
     OrdinaryHudInputs {
-        capacity: energy,
-        reserve: types::WholeEnergy::ZERO,
-        reserve_mode: ReserveMode::Manual,
-        ammunition: enum_map::EnumMap::from_fn(|_| Stock {
-            count: 0,
-            capacity: 0,
-        }),
         stock: StatusBarStock(0),
         facing: types::Facing::Screen,
         position: types::Pair {
@@ -28,6 +20,18 @@ pub(in crate::production) fn ordinary() -> OrdinaryHudInputs {
         map: ExploredCells::zeroed(),
         mini_map_runs: true,
         mini_map_off: false,
+    }
+}
+
+pub(in crate::production) fn supplies() -> Supplies {
+    Supplies {
+        energy_capacity: types::WholeEnergy::new(99).unwrap(),
+        reserve: Reserve {
+            energy: types::WholeEnergy::ZERO,
+            capacity: types::WholeEnergy::ZERO,
+            mode: ReserveMode::Manual,
+        },
+        ammunition: enum_map::EnumMap::from_fn(|_| Stock::EMPTY),
     }
 }
 
@@ -91,6 +95,7 @@ fn pending() -> (State, Content) {
             standing: None,
             hud: None,
             ordinary: Some(ordinary()),
+            scoped_supplies: Some(supplies()),
             figures: Figures {
                 frame: data::spritemap::Spritemap::default(),
                 digits: std::array::from_fn(|_| data::spritemap::Spritemap::default()),

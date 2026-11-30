@@ -363,7 +363,7 @@ pub(super) fn live_content(
     format: game::exact::save_files::Format,
     (hud, ordinary): (
         game::production::blackout::HudContent,
-        types::ceres_blackout::OrdinaryHudInputs,
+        screens_blackout::OrdinaryHudInputs,
     ),
 ) -> Result<game::production::escape_departure::Content, Outcome> {
     use data::assets::countdown::shaft_opening;
@@ -385,6 +385,7 @@ pub(super) fn live_content(
             standing: content.standing.clone(),
             hud: Some(hud),
             ordinary: Some(ordinary),
+            scoped_supplies: None,
         },
         raster_opening: shaft_opening(programs),
         departure: departure_content(assets),

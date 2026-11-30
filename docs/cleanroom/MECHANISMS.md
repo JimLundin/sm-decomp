@@ -154,7 +154,7 @@ mechanism and removes the copy.
 | --- | --- | --- | --- |
 | `types::arrival` | screens-arrival | the engine | its fade's count repeats the flight's and the intro's |
 | `types::audio` | audio-transport | the engine | |
-| `types::ceres_blackout` | screens-blackout | screens-departure | its light repeats `types::brightness` |
+| `types::ceres_blackout` | screens-blackout | screens-departure | finished work pass count |
 | `types::ceres_fight` | boss-ceres-ridley | the engine | |
 | `types::ceres_getaway` | boss-ceres-ridley | the engine | |
 | `types::ceres_progress` | boss-ceres-ridley | run-progress, the engine | |

@@ -9,7 +9,7 @@
 decisions = 8
 
 ["crates/game/src/production.rs"]
-decisions = 61
+decisions = 66
 
 ["crates/game/src/production/animation.rs"]
 decisions = 9
@@ -36,7 +36,7 @@ leaks = [
 ]
 
 ["crates/game/src/production/blackout/hud.rs"]
-decisions = 12
+decisions = 7
 leaks = [
     "4.1, #1000 decision 4: fixed model inputs",
 ]

@@ -85,13 +85,14 @@ fn first_owners(
             format,
             standing: Some(standing),
             hud: Some(hud),
-            ordinary: Some(types::ceres_blackout::OrdinaryHudInputs {
+            ordinary: Some(screens_blackout::OrdinaryHudInputs {
                 position: types::Pair {
                     x: position.x.pixel(),
                     y: position.y.pixel(),
                 },
                 ..seed::ordinary(prior)?
             }),
+            scoped_supplies: Some(seed::supplies(prior)?),
         },
     ))
 }

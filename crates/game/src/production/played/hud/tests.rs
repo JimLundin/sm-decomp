@@ -84,7 +84,11 @@ fn inputs_after<'a>(
         played,
         after,
         after.position,
-        super::status(played.health, &played.progress.inventory.supplies).unwrap(),
+        super::status(
+            played.health.energy.whole,
+            &played.progress.inventory.supplies,
+        )
+        .unwrap(),
         content,
     )
 }
@@ -210,18 +214,20 @@ fn the_locked_hud_refuses_a_frame_with_a_selection() {
     );
 }
 
-fn locked_bar() -> types::ceres_blackout::StatusBarInputs {
-    use types::ceres_blackout::{
-        CountdownRuns, FinishedPasses, Mover, StatusBarFrames, StatusBarInputs,
+fn locked_bar() -> screens_blackout::LockedStatusBar {
+    use screens_blackout::{
+        CountdownRuns, FinishedPasses, LockedStatusBar, Mover, StatusBarFrames,
     };
     let ordinary = crate::production::blackout::tests::ordinary();
-    StatusBarInputs {
+    let supplies = crate::production::blackout::tests::supplies();
+    LockedStatusBar {
         mover: Mover::StationElevator,
-        energy: ordinary.capacity,
+        energy: supplies.energy_capacity,
         frame: StatusBarFrames(0),
         finished: FinishedPasses(0),
         countdown: CountdownRuns::OnlyShows,
         ordinary,
+        supplies,
         events: Vec::new(),
     }
 }

@@ -6,14 +6,15 @@ use game::state::video::{Colour, Oam, OamEntry, Video, VramWord};
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
 use save_files::SaveFormat;
+use screens_blackout::{
+    BlackoutLevel, BlackoutLight, BlackoutPhase, BlackoutState, BlackoutTimer, FinishedPasses,
+    OrdinaryHudInputs, PreparedPicture, PublishedPicture, RoomName, ShaftStage, StatusBarFrames,
+    StatusBarStock, TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
+};
 use std::num::Wrapping;
+use types::supplies::{Reserve, Supplies};
 use types::{
     Facing, Pair, RandomNumber, RandomSequence, WholeEnergy,
-    ceres_blackout::{
-        BlackoutLevel, BlackoutLight, BlackoutPhase, BlackoutState, BlackoutTimer, FinishedPasses,
-        OrdinaryHudInputs, PreparedPicture, PublishedPicture, RoomName, ShaftStage,
-        StatusBarFrames, StatusBarStock, TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
-    },
     file_select::Slot,
     save_files::{BatteryImage, PendingAction, Stored},
 };
@@ -89,7 +90,7 @@ pub(in crate::replay) fn read(
             match word(ram, 0x998)? {
                 8 => BlackoutPhase::Shaft,
                 32 => BlackoutPhase::Hold(
-                    types::ceres_blackout::WaitPasses::new(
+                    screens_blackout::WaitPasses::new(
                         u8::try_from(word(ram, 0xaa0)?).map_err(|_| bad())?,
                     )
                     .ok_or_else(bad)?,
@@ -165,7 +166,6 @@ pub(in crate::replay) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, 
     let bad = || data_failure(Some(r.index), "blackout ordinary HUD inputs");
     let ram = &r.wram;
     let capture = Capture::from_record(r).ok_or_else(bad)?;
-    let whole = |count| WholeEnergy::new(count).ok_or_else(bad);
     let facing = if hud::facing(ram)? == interface_hud::Facing::Screen {
         Facing::Screen
     } else {
@@ -176,19 +176,7 @@ pub(in crate::replay) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, 
         }
     };
     let (stock, room) = unproduced(r)?;
-    let Stored::Known(reserve_mode) = capture.profile.reserve_mode else {
-        return Err(super::production_failure(
-            r.index,
-            production::ProductionFault::Unsupported(production::Unsupported::Blackout(
-                production::blackout::Fault::Hud,
-            )),
-        ));
-    };
     Ok(OrdinaryHudInputs {
-        capacity: whole(capture.profile.energy.capacity)?,
-        reserve: whole(capture.profile.reserves.count)?,
-        reserve_mode,
-        ammunition: capture.profile.ammunition,
         stock,
         facing,
         position: Pair {
@@ -281,4 +269,27 @@ fn display(r: &FrameRecord) -> Result<Box<Video>, Outcome> {
     }
 
     Ok(video)
+}
+
+pub(in crate::replay) fn supplies(r: &FrameRecord) -> Result<Supplies, Outcome> {
+    let bad = || data_failure(Some(r.index), "blackout supplies");
+    let capture = Capture::from_record(r).ok_or_else(bad)?;
+    let whole = |count| WholeEnergy::new(count).ok_or_else(bad);
+    let Stored::Known(mode) = capture.profile.reserve_mode else {
+        return Err(super::production_failure(
+            r.index,
+            production::ProductionFault::Unsupported(production::Unsupported::Blackout(
+                production::blackout::Fault::Hud,
+            )),
+        ));
+    };
+    Ok(Supplies {
+        energy_capacity: whole(capture.profile.energy.capacity)?,
+        reserve: Reserve {
+            energy: whole(capture.profile.reserves.count)?,
+            capacity: whole(capture.profile.reserves.capacity)?,
+            mode,
+        },
+        ammunition: capture.profile.ammunition,
+    })
 }

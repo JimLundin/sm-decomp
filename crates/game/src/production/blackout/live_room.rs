@@ -6,7 +6,7 @@ use super::{
 use crate::production::played::{self, front_end};
 use crate::state::video::Video;
 use boss_ceres_ridley::ElevatorLock;
-use types::ceres_blackout::{
+use screens_blackout::{
     BlackoutLevel, BlackoutTimer, FinishedPasses, PublishedPicture, StatusBarFrames, TimerSprite,
 };
 use types::options::Language;
@@ -165,8 +165,8 @@ impl LiveRoom {
             timer_sprites: sprites(&room.clock_picture.prepared),
             health: Health {
                 energy: room.health.energy.whole,
-                capacity: self.ordinary.capacity,
             },
+            supplies: room.progress.inventory.supplies,
             ordinary_hud: self.ordinary.clone(),
             language: self.language,
         })
