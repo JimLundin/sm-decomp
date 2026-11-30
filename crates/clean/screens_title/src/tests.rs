@@ -38,7 +38,7 @@ struct Before {
     stage: String,
     screen: (String, u8),
     countdown: Option<u16>,
-    next_dim: Option<u8>,
+    next_dim: Option<FadeCount>,
 }
 
 #[derive(Deserialize)]
@@ -47,7 +47,7 @@ struct After {
     stage: Option<String>,
     screen: Option<(String, u8)>,
     countdown: Option<u16>,
-    next_dim: Option<u8>,
+    next_dim: Option<FadeCount>,
     #[serde(default)]
     requests: Vec<String>,
     #[serde(default)]
@@ -65,7 +65,7 @@ fn rules(overrides: &RuleOverrides) -> Rules {
     Rules {
         fast_step: overrides
             .fast_step
-            .map_or(reference.fast_step, |k| FastStep::new(k).unwrap()),
+            .map_or(reference.fast_step, |k| Levels::new(k).unwrap()),
         demo_wait: overrides
             .demo_wait
             .map_or(reference.demo_wait, |w| DemoWait::new(w).unwrap()),
@@ -86,7 +86,6 @@ fn screen((light, level): &(String, u8)) -> ScreenLight {
 
 fn stage(before: &Before) -> TitleStage {
     let countdown = || DemoCountdown::new(before.countdown.unwrap()).unwrap();
-    let next_dim = || DimDelay::new(before.next_dim.unwrap()).unwrap();
     match before.stage.as_str() {
         "begun" => TitleStage::Begun,
         "loading" => TitleStage::Loading,
@@ -98,7 +97,7 @@ fn stage(before: &Before) -> TitleStage {
         },
         "leaving" => TitleStage::Leaving {
             countdown: countdown(),
-            next_dim: next_dim(),
+            next_dim: before.next_dim.unwrap(),
         },
         "opening-plays" => TitleStage::OpeningPlays,
         "demo-begins" => TitleStage::DemoBegins,
@@ -196,8 +195,8 @@ fn mismatches(vector: &Vector) -> Vec<String> {
         } else {
             None
         };
-        if Some(expected) != next_dim {
-            found.push(format!("next_dim {expected} != {next_dim:?}"));
+        if Some(expected.get()) != next_dim {
+            found.push(format!("next_dim {} != {next_dim:?}", expected.get()));
         }
     }
     let tunes: Vec<TuneRequest> = after.requests.iter().map(|name| tune(name)).collect();
@@ -205,6 +204,25 @@ fn mismatches(vector: &Vector) -> Vec<String> {
         found.push(format!("requests {tunes:?} != {:?}", report.tunes));
     }
     found
+}
+
+#[test]
+fn leaving_snapshots_keep_their_numeric_count() {
+    for count in (0..=128).chain([32_768]) {
+        let snapshot = format!(
+            "stage = {{ Leaving = {{ countdown = 899, next_dim = {count} }} }}\nscreen = {{ Lit = 15 }}"
+        );
+        let state: TitleState = toml::from_str(&snapshot).unwrap();
+        assert_eq!(
+            state.stage,
+            TitleStage::Leaving {
+                countdown: DemoCountdown::new(899).unwrap(),
+                next_dim: FadeCount::new(count).unwrap(),
+            }
+        );
+        let saved: toml::Table = toml::from_str(&toml::to_string(&state).unwrap()).unwrap();
+        assert_eq!(saved, toml::from_str::<toml::Table>(&snapshot).unwrap());
+    }
 }
 
 #[test]
