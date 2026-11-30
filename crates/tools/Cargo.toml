@@ -19,6 +19,7 @@ required-features = ["engine-cli"]
 verify = { path = "../verify", optional = true }
 oracle = { path = "../oracle", optional = true }
 serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
 toml = { workspace = true }
 rustc-demangle = { workspace = true, optional = true }
 

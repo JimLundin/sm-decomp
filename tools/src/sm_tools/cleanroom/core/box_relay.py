@@ -3,11 +3,13 @@ import json
 import re
 import tomllib
 import urllib.parse
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import TypeIs, cast
+from typing import cast
+lazy from collections.abc import Mapping, Sequence
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+
+from sm_tools.core.decoded import is_list, is_table, toml
 
 USAGE = """The API path out of `cleanroom run`'s box.
 
@@ -144,16 +146,6 @@ TOO_LARGE = 413
 TOO_MANY = 429
 FAILED = 500
 
-type Table = Mapping[str, object]
-
-
-def is_table(value: object) -> TypeIs[Table]:
-    return isinstance(value, Mapping)
-
-
-def is_list(value: object) -> TypeIs[list[object]]:
-    return isinstance(value, list)
-
 
 @dataclass(frozen=True, slots=True)
 class ScanFile:
@@ -224,6 +216,18 @@ class Forwarded:
     dropped: FrozenList[str]
 
 
+type JsonValue = (
+    bool | int | float | str | list[JsonValue] | dict[str, JsonValue] | None
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Request:
+    tools: JsonValue
+    system: JsonValue
+    messages: JsonValue
+
+
 class RepeatedMemberError(ValueError):
     def __init__(self, member: str) -> None:
         super().__init__(member)
@@ -244,7 +248,7 @@ def scan_file(value: object) -> ScanFile | None:
 
 def scan_files(body: bytes) -> FrozenList[ScanFile] | None:
     try:
-        request = tomllib.loads(body.decode("utf-8"))
+        request = toml(body.decode("utf-8"))
     except UnicodeDecodeError, tomllib.TOMLDecodeError:
         return None
     files = request.get("file")
@@ -442,15 +446,11 @@ def blocks_refusal(
     return None
 
 
-def unique(pairs: Sequence[tuple[str, object]]) -> dict[str, object]:
+def unique(pairs: Sequence[tuple[str, JsonValue]]) -> dict[str, JsonValue]:
     keys = FrozenList(key for key, _ in pairs)
     if len(FrozenOrderedSet(keys)) != len(keys):
         raise RepeatedMemberError(next(k for k in keys if keys.count(k) > 1))
     return dict(pairs)
-
-
-def decoded_body(body: bytes) -> object:
-    return cast("object", json.loads(body, object_pairs_hook=unique))
 
 
 def tools_refusal(tools: object) -> str | None:
@@ -475,32 +475,38 @@ def messages_refusal(messages: object) -> str | None:
     return None
 
 
-def request_object(body: bytes) -> Table | str:
+def request_of(body: bytes) -> Request | str:
     try:
-        request = decoded_body(body)
+        request = cast("JsonValue", json.loads(body, object_pairs_hook=unique))
     except RepeatedMemberError as repeated:
         return f"the repeated member {repeated.member!r}"
     except ValueError:
         return "a body that is not JSON"
-    return request if is_table(request) else "a body that is not a JSON object"
+    if not isinstance(request, dict):
+        return "a body that is not a JSON object"
+    if extra := sorted(key for key in request if key not in MEMBERS):
+        return f"the request member {extra[0]!r}"
+    return Request(
+        request.get("tools", []),
+        request.get("system"),
+        request.get("messages", []),
+    )
 
 
 def refusal(body: bytes) -> str | None:
-    request = request_object(body)
+    request = request_of(body)
     if isinstance(request, str):
         return request
-    if extra := sorted(key for key in request if key not in MEMBERS):
-        return f"the request member {extra[0]!r}"
-    if why := tools_refusal(request.get("tools", [])):
+    if why := tools_refusal(request.tools):
         return why
-    system = request.get("system")
+    system = request.system
     if (
         not isinstance(system, str)
         and system is not None
         and (why := blocks_refusal(system, SYSTEM_BLOCKS))
     ):
         return why
-    return messages_refusal(request.get("messages", []))
+    return messages_refusal(request.messages)
 
 
 def auth_of(settings: object, process_key: str | None) -> Auth | str:
@@ -677,6 +683,11 @@ def layer_id(tar: bytes) -> str:
 
 def root_image_matches(inspected: str, layer: str) -> bool:
     layers, _, config = inspected.partition("\n")
-    settings = cast("object", json.loads(config or "null"))
-    empty = not settings or (is_table(settings) and not any(settings.values()))
-    return cast("object", json.loads(layers or "null")) == [layer] and empty
+    settings = cast("JsonValue", json.loads(config or "null"))
+    root_layers = cast("JsonValue", json.loads(layers or "null"))
+    if not isinstance(root_layers, list) or len(root_layers) != 1:
+        return False
+    empty = not settings or (
+        isinstance(settings, dict) and not any(settings.values())
+    )
+    return root_layers[0] == layer and empty

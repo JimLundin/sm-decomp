@@ -10,7 +10,7 @@ use verify::lock::{Lock, RowId, Sha256, Start};
 
 pub const USAGE: &str = "tools cache-check LOCK [BUNDLE CACHE ROW [[--carry-watches] WATCH_PCS]]";
 
-fn read_lock(path: &str) -> Result<Lock, String> {
+pub fn read_lock(path: &str) -> Result<Lock, String> {
     let text = std::fs::read_to_string(path).map_err(|error| format!("{path}: {error}"))?;
     Lock::parse(&text).map_err(|error| format!("{path}: {error:?}"))
 }

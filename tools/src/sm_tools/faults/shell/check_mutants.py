@@ -32,7 +32,6 @@ from sm_tools.faults.core.check_mutants import (
     Replay,
     baseline_verdict,
     build_errors,
-    catalogue_domains,
     catalogue_rules,
     check_inputs,
     coverage,
@@ -55,7 +54,7 @@ from sm_tools.faults.core.selectable_faults import (
     selectable_sources,
 )
 from sm_tools.faults.shell import rust_syntax
-from sm_tools.shell import process
+from sm_tools.shell import manifests, process
 
 ROOT = Path(__file__).resolve().parents[5]
 REPLAY_CRASH_SIGNALS = (
@@ -197,14 +196,14 @@ def replay_dependencies(tree: Path, *, locked: bool) -> FrozenOrderedSet[str]:
 
 def coverage_inputs(root: Path) -> Coverage:
     return coverage(
-        (root / INDEX).read_text(encoding="utf-8"),
-        (root / BASELINE).read_text(encoding="utf-8"),
+        manifests.index(root, Path(INDEX)),
+        manifests.baseline(root, Path(BASELINE)),
         catalogue_rules(catalogue_specs(root)),
     )
 
 
 def catalogue_specs(root: Path) -> FrozenOrderedDict[str, str]:
-    domains = catalogue_domains((root / DOMAINS).read_text(encoding="utf-8"))
+    domains = manifests.domains(root, Path(DOMAINS))
     specs = (root / BEHAVIOURS / f"{domain}.md" for domain in domains)
     return FrozenOrderedDict(
         (str(spec), spec.read_text(encoding="utf-8")) for spec in specs
@@ -432,8 +431,7 @@ def parser() -> argparse.ArgumentParser:
         help="build the selectable replay binary without running replay",
     )
     _ = commands.add_parser(
-        "validate",
-        help="validate the manifest without building or running replay",
+        "validate", help="validate the manifest without running replay"
     )
     rules = commands.add_parser(
         "rule-coverage",

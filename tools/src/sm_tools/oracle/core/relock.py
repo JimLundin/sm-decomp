@@ -5,8 +5,9 @@ lazy from collections.abc import Mapping, Sequence
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from ordered import OrderedSet
 
-from sm_tools.ci.core.decoded import field, tables, text, toml
+from sm_tools.core.decoded import integer, tables, text, toml
 from sm_tools.oracle.core.scenario_seeds import SCENARIOS, planned_words
+lazy from sm_tools.core.manifests import LockRow
 
 USAGE = """usage: relock plan NATIVE LADDERS
        relock cut PLAN OUT LOGS [cut|realign|derive|check|all] [MOVIE-RUNG...]
@@ -49,12 +50,9 @@ PPU_PART = 4 + 1 + 58 + 88
 PPU_PART_START = b"OHS1\x04"
 BUNDLE = "relock-v2-lsnes"
 CUT_INDEX_FIELDS = 5
-LOCK_FORMAT = 2
 PHASES = FrozenList(("cut", "realign", "derive", "check"))
 ALL_PHASES = "all"
 RERECORD_HISTORY = FrozenOrderedSet(("rrdata", "rerecords"))
-NO_START = FrozenOrderedSet(("power-on",))
-SEED_START = re.compile(r"[^:]+:\d+")
 
 type Seed = tuple[str, int]
 type Member = tuple[str, bytes]
@@ -125,13 +123,6 @@ def seed_name(index: int) -> str:
     return f"{index:04d}"
 
 
-def integer(value: object) -> int:
-    if not isinstance(value, int) or isinstance(value, bool):
-        message = f"expected an integer, found {type(value).__name__}"
-        raise TypeError(message)
-    return value
-
-
 def table_seeds(source: str) -> FrozenOrderedDict[int, TableSeed]:
     return FrozenOrderedDict(
         (
@@ -195,37 +186,23 @@ def plan_order(line: str) -> tuple[str, str, int, int, str, int, str]:
     )
 
 
-def lock_document(lock: str) -> Mapping[str, object]:
-    document = toml(lock)
-    if document["format"] != LOCK_FORMAT:
-        message = "expected format-2 lock"
-        raise RefusedError(message)
-    return document
-
-
-def split_start(start: str) -> tuple[str, str]:
-    capture, index = start.rsplit(":", 1)
-    return capture, index
-
-
 def plan_line(
-    start: str,
+    start: Seed,
     held: OrderedSet[Seed],
     seeds: Mapping[str, Mapping[int, TableSeed]],
     ladders: Mapping[str, str],
 ) -> str | None:
-    capture, raw_index = split_start(start)
-    index = int(raw_index)
+    capture, index = start
     if (capture, index) in held:
         return None
     if capture.startswith("scenario-"):
         derivation = scenario_derivation(capture)
         if derivation is None:
-            return f"skip {capture} {raw_index} no-scenario-definition"
+            return f"skip {capture} {index} no-scenario-definition"
         return " ".join((
             "derive",
             capture,
-            raw_index,
+            str(index),
             derivation.base,
             str(derivation.base_index),
             *derivation.words,
@@ -239,33 +216,27 @@ def plan_line(
         None,
     )
     if movie is None:
-        return f"skip {capture} {raw_index} no-lsnes-movie"
+        return f"skip {capture} {index} no-lsnes-movie"
     seed = seeds.get(capture, FrozenOrderedDict[int, TableSeed]()).get(index)
     if seed is None:
-        return f"skip {capture} {raw_index} no-table-seed"
+        return f"skip {capture} {index} no-table-seed"
     frame = seed.movie_frame
     rung = rung_for(ladders.get(movie), frame - 1)
-    return f"cut {movie} {rung} {capture} {raw_index} {seed.room} {frame}"
+    return f"cut {movie} {rung} {capture} {index} {seed.room} {frame}"
 
 
 def plan(
-    lock: str,
+    rows: Sequence[LockRow],
     held: OrderedSet[Seed],
     seeds: Mapping[str, Mapping[int, TableSeed]],
     ladders: Mapping[str, str],
 ) -> FrozenList[str]:
-    document = lock_document(lock)
-    starts = (
-        FrozenOrderedSet(
-            text(field(row, "start")) for row in tables(document, "row")
-        )
-        - NO_START
-    )
+    starts = FrozenOrderedSet(row.seed for row in rows if row.seed is not None)
     bases = FrozenOrderedSet(
-        f"{derivation.base}:{derivation.base_index}"
-        for capture, number in map(split_start, starts)
+        (derivation.base, derivation.base_index)
+        for capture, number in starts
         if (derivation := scenario_derivation(capture))
-        and (capture, int(number)) not in held
+        and (capture, number) not in held
     )
     lines = FrozenList(
         line
@@ -525,16 +496,12 @@ def check_summary(seeds: int, compared: int, failures: int) -> str:
     )
 
 
-def lock_start(lock: str, row: str, lock_path: str) -> Seed:
-    rows = FrozenList(
-        found for found in tables(toml(lock), "row") if found["id"] == row
-    )
-    start = text(rows[0].get("start", "")) if rows else ""
-    if not SEED_START.fullmatch(start):
-        message = f"{row}: no seed start in {lock_path}"
-        raise RefusedError(message)
-    capture, index = split_start(start)
-    return capture, int(index)
+def lock_start(rows: Sequence[LockRow], row: str, lock_path: str) -> Seed:
+    for found in rows:
+        if found.id == row and found.seed is not None:
+            return found.seed
+    message = f"{row}: no seed start in {lock_path}"
+    raise RefusedError(message)
 
 
 def recut_targets(

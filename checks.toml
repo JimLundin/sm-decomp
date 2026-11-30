@@ -68,9 +68,12 @@ name = "faults-manifest"
 command = "uv run -q --locked --project tools check-mutants validate"
 [[suite.when]]
 tier = "commit"
+packages = ["tools", "verify"]
 paths = [
     "tools/mutants.toml",
     "tools/src/sm_tools/faults/**",
+    "tools/src/sm_tools/core/**",
+    "tools/src/sm_tools/shell/manifests.py",
     "tools/src/sm_tools/shell/process.py",
     "tools/pyproject.toml",
     "tools/uv.lock",
@@ -94,6 +97,8 @@ paths = [
     "crates/clean/**",
     "tools/cleanroom/**",
     "tools/src/sm_tools/cleanroom/**",
+    "tools/src/sm_tools/core/cargo_messages.py",
+    "tools/src/sm_tools/core/decoded.py",
     "tools/pyproject.toml",
     "tools/uv.lock",
 ]
@@ -113,6 +118,8 @@ paths = [
     "rust-toolchain.toml",
     "tools/cleanroom/**",
     "tools/src/sm_tools/cleanroom/**",
+    "tools/src/sm_tools/core/cargo_messages.py",
+    "tools/src/sm_tools/core/decoded.py",
     "tools/pyproject.toml",
     "tools/uv.lock",
 ]
@@ -134,6 +141,8 @@ paths = [
     "tools/src/sm_tools/ci/*/replay.py",
     "tools/src/sm_tools/ci/*/check_replay_transition.py",
     "tools/src/sm_tools/ci/*/required_witnesses.py",
+    "tools/src/sm_tools/core/**",
+    "tools/src/sm_tools/shell/manifests.py",
     "scenarios/replay/**",
     "scenarios/locks/lsnes.toml",
     "tools/src/sm_tools/ci/*/replay_data.py",
@@ -168,6 +177,8 @@ paths = [
     "scenarios/locks/lsnes.toml",
     "tools/mutants.toml",
     "tools/src/sm_tools/faults/**",
+    "tools/src/sm_tools/core/**",
+    "tools/src/sm_tools/shell/manifests.py",
     "tools/src/sm_tools/shell/process.py",
     "tools/src/sm_tools/ci/*/replay_data.py",
     "tools/src/sm_tools/lane/shell/scratch.py",

@@ -2,12 +2,22 @@ import hashlib
 import json
 import re
 import tomllib
-from collections.abc import Container, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import PurePath, PurePosixPath
-from typing import TypeIs, cast
+lazy from collections.abc import Container, Mapping, Sequence
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+
+from sm_tools.core.cargo_messages import Artifact, BuildError, messages
+from sm_tools.core.decoded import (
+    is_list,
+    is_table,
+    optional_tables,
+    text,
+    texts,
+    toml,
+)
+lazy from sm_tools.core.manifests import BaselineCase, IndexCase
 
 PLAYED = "played "
 PLAYED_LOCK = "scenarios/locks/lsnes.toml"
@@ -31,7 +41,6 @@ INDEX = "scenarios/replay/index.toml"
 BASELINE = "scenarios/replay/baseline.toml"
 DOMAINS = "docs/architecture/domains.toml"
 BEHAVIOURS = "docs/behaviours"
-PRODUCTION_ROOM_CATALOGUES = FrozenList[str](())
 FAULT_FIELDS = FrozenList((
     "name",
     "responsibility",
@@ -107,40 +116,6 @@ class Logged[V]:
     lines: FrozenList[str]
 
 
-def is_table(value: object) -> TypeIs[Mapping[str, object]]:
-    return isinstance(value, Mapping)
-
-
-def is_list(value: object) -> TypeIs[list[object]]:
-    return isinstance(value, list)
-
-
-def parse_toml(text: str) -> Mapping[str, object]:
-    return tomllib.loads(text)
-
-
-def tables(value: object) -> FrozenList[Mapping[str, object]]:
-    if not is_list(value) or not all(is_table(item) for item in value):
-        message = "expected an array of tables"
-        raise ValueError(message)
-    return FrozenList(item for item in value if is_table(item))
-
-
-def strings(value: object) -> FrozenList[str]:
-    if not is_list(value) or not all(isinstance(item, str) for item in value):
-        message = "expected an array of strings"
-        raise ValueError(message)
-    return FrozenList(item for item in value if isinstance(item, str))
-
-
-def text(row: Mapping[str, object], key: str) -> str:
-    value = row.get(key)
-    if not isinstance(value, str):
-        message = f"expected a string {key}"
-        raise TypeError(message)
-    return value
-
-
 def timing(subject: str, seconds: float) -> str:
     return f"TIMING {subject} seconds={seconds:.6f}"
 
@@ -175,7 +150,7 @@ def fault(row: Mapping[str, object]) -> Fault:
         message = "a fault's rule must be a string"
         raise ValueError(message)
     name, responsibility, file, before, after, case = (
-        text(row, key) for key in FAULT_FIELDS
+        text(row.get(key)) for key in FAULT_FIELDS
     )
     return Fault(name, responsibility, file, before, after, case, rule)
 
@@ -194,27 +169,17 @@ def runtime_callers(raw: object) -> FrozenOrderedDict[str, FrozenList[str]]:
             message = "runtime_callers must list distinct function names per Rust file"
             raise ValueError(message)
         _ = source_path(file)
-    return FrozenOrderedDict(
-        (file, strings(names)) for file, names in raw.items()
-    )
+    return FrozenOrderedDict((file, texts(raw, file)) for file in raw)
 
 
 def manifest(source: str) -> Manifest:
-    data = parse_toml(source)
-    roster = FrozenList(fault(row) for row in tables(data.get("fault", [])))
+    data = toml(source)
+    roster = FrozenList(fault(row) for row in optional_tables(data, "fault"))
     names = FrozenOrderedSet(entry.name for entry in roster)
     if not roster or "" in names or len(names) != len(roster):
         message = "fault names must be nonempty and unique"
         raise ValueError(message)
     return Manifest(roster, runtime_callers(data.get("runtime_callers", {})))
-
-
-def catalogue_domains(domains: str) -> FrozenList[str]:
-    models = tables(parse_toml(domains).get("model"))
-    return FrozenList((
-        *(text(model, "name") for model in models),
-        *PRODUCTION_ROOM_CATALOGUES,
-    ))
 
 
 def catalogue_rules(specs: Mapping[str, str]) -> FrozenList[str]:
@@ -233,30 +198,17 @@ def catalogue_rules(specs: Mapping[str, str]) -> FrozenList[str]:
     return FrozenList(sorted(rules))
 
 
-def coverage(index: str, baseline: str, rules: FrozenList[str]) -> Coverage:
+def coverage(
+    index: FrozenList[IndexCase],
+    baseline: FrozenList[BaselineCase],
+    rules: FrozenList[str],
+) -> Coverage:
     cases = FrozenOrderedDict(
-        (
-            text(case, "id"),
-            ReplayCase(
-                strings(case.get("responsibilities")),
-                strings(case.get("rules")),
-            ),
-        )
-        for case in tables(parse_toml(index).get("case"))
+        (case.id, ReplayCase(case.responsibilities, case.rules))
+        for case in index
     )
-    supported = FrozenOrderedSet(
-        text(case, "id")
-        for case in tables(parse_toml(baseline).get("case"))
-        if expected(case) == {"status": "pass"}
-    )
+    supported = FrozenOrderedSet(case.id for case in baseline if case.passing)
     return Coverage(cases, supported, rules)
-
-
-def expected(case: Mapping[str, object]) -> object:
-    if "expected" not in case:
-        message = f"baseline case {case.get('id')!r} has no expected outcome"
-        raise ValueError(message)
-    return case["expected"]
 
 
 def required_owners(known: Coverage) -> FrozenOrderedSet[str]:
@@ -352,72 +304,19 @@ def check_inputs[P](
         raise ValueError(CHANGED_INPUTS)
 
 
-def json_rows(output: str) -> FrozenList[Mapping[str, object]]:
-    decoded = FrozenList(
-        cast("object", json.loads(line)) for line in output.splitlines()
-    )
-    return FrozenList(row for row in decoded if is_table(row))
-
-
-@dataclass(frozen=True, slots=True)
-class BuildError:
-    message: str
-    file: str | None = None
-    start: int | None = None
-    line: int | None = None
-
-
-def primary_span(message: Mapping[str, object]) -> Mapping[str, object]:
-    spans = message.get("spans")
-    listed = cast("list[object]", spans) if isinstance(spans, list) else []
-    found = (
-        span
-        for span in listed
-        if is_table(span) and span.get("is_primary") is True
-    )
-    return next(found, FrozenOrderedDict[str, object]())
-
-
-def build_error(message: Mapping[str, object]) -> BuildError:
-    span = primary_span(message)
-    file, start, line = (
-        span.get("file_name"),
-        span.get("byte_start"),
-        span.get("line_start"),
-    )
-    return BuildError(
-        str(message.get("message")),
-        file if isinstance(file, str) else None,
-        start if isinstance(start, int) else None,
-        line if isinstance(line, int) else None,
-    )
-
-
 def build_errors(output: str) -> FrozenList[BuildError]:
-    messages = FrozenList(row.get("message") for row in json_rows(output))
     return FrozenList(
-        build_error(message)
-        for message in messages
-        if is_table(message) and message.get("level") == "error"
-    )
-
-
-def is_tools_binary(artifact: Mapping[str, object]) -> bool:
-    target = artifact.get("target")
-    return (
-        artifact.get("reason") == "compiler-artifact"
-        and is_table(target)
-        and target.get("name") == "tools"
-        and target.get("kind") == ["bin"]
+        row for row in messages(output) if isinstance(row, BuildError)
     )
 
 
 def reported_executable(output: str) -> str:
     executables = FrozenList(
-        executable
-        for artifact in json_rows(output)
-        if is_tools_binary(artifact)
-        and isinstance(executable := artifact.get("executable"), str)
+        row.executable
+        for row in messages(output)
+        if isinstance(row, Artifact)
+        and row.name == "tools"
+        and row.kind == ("bin",)
     )
     if len(executables) != 1:
         message = "build must report exactly one tools executable"
@@ -492,7 +391,7 @@ def receipt(output: str, case: str) -> Receipt | None:
         if start < 0:
             continue
         try:
-            parsed = parse_toml(output[start:].removeprefix("tools: "))
+            parsed = toml(output[start:].removeprefix("tools: "))
         except tomllib.TOMLDecodeError:
             continue
         cases = parsed.get("cases")

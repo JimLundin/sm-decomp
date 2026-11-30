@@ -4,10 +4,14 @@ import re
 import tomllib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date, datetime, time
 from pathlib import PurePosixPath
-from typing import TypeIs, cast
+from typing import cast
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+
+from sm_tools.core.cargo_messages import Artifact as CargoArtifact
+from sm_tools.core.cargo_messages import messages
 
 USAGE = """Require each Parameter entry's adjusted vector to depend on the value it adjusts.
 
@@ -81,7 +85,18 @@ VECTOR_TABLE = "[[vector]]"
 INLINE_RULES = re.compile(r"rules\s*=")
 VECTOR_ID = re.compile(r'^(id\s*=\s*)"[^"]*"')
 
-type Table = Mapping[str, object]
+type TomlValue = (
+    str
+    | bool
+    | int
+    | float
+    | datetime
+    | date
+    | time
+    | TomlTable
+    | list[TomlValue]
+)
+type TomlTable = dict[str, TomlValue]
 type Owners = Mapping[str, FrozenOrderedSet[str]]
 
 
@@ -153,14 +168,6 @@ class UnansweredProbeError(Exception):
         self.text: str = text
 
 
-def is_table(value: object) -> TypeIs[Table]:
-    return isinstance(value, Mapping)
-
-
-def is_list(value: object) -> TypeIs[list[object]]:
-    return isinstance(value, list)
-
-
 def crate_of(domain: str) -> str:
     return domain.replace("-", "_")
 
@@ -178,30 +185,32 @@ def parameter_entries(spec: str) -> FrozenList[str]:
 
 
 @functools.lru_cache(maxsize=2)
-def parsed(text: str, what: str) -> Table:
+def parsed(text: str, what: str) -> TomlTable:
     try:
-        return tomllib.loads(text)
+        return cast("TomlTable", tomllib.loads(text))
     except tomllib.TOMLDecodeError as error:
         message = f"{what} is not TOML: {error}"
         raise CannotProbeError(message) from None
 
 
-def vectors(text: str) -> FrozenList[Table]:
+def vectors(text: str) -> FrozenList[TomlTable]:
     rows = parsed(text, "the vector file").get("vector", [])
-    if not is_list(rows) or not all(is_table(row) for row in rows):
+    if not isinstance(rows, list) or not all(
+        isinstance(row, dict) for row in rows
+    ):
         message = "`vector` is not an array of tables"
         raise CannotProbeError(message)
-    return FrozenList(row for row in rows if is_table(row))
+    return FrozenList(row for row in rows if isinstance(row, dict))
 
 
-def strings(value: object) -> FrozenOrderedSet[str]:
-    items = value if is_list(value) else []
+def strings(value: TomlValue) -> FrozenOrderedSet[str]:
+    items = value if isinstance(value, list) else []
     return FrozenOrderedSet(item for item in items if isinstance(item, str))
 
 
-def rule_names(row: Table) -> FrozenOrderedSet[str]:
+def rule_names(row: TomlTable) -> FrozenOrderedSet[str]:
     rules = row["rules"]
-    if not is_table(rules):
+    if not isinstance(rules, dict):
         message = f"{row.get('id', '')}: rules is not a table"
         raise CannotProbeError(message)
     return FrozenOrderedSet(rules)
@@ -253,14 +262,14 @@ def without_rules(lines: Sequence[str]) -> FrozenList[str]:
     return FrozenList(kept)
 
 
-def inline_toml(value: object) -> str:
-    if is_table(value):
+def inline_toml(value: TomlValue) -> str:
+    if isinstance(value, dict):
         members = ", ".join(
             json.dumps(key) + " = " + inline_toml(item)
             for key, item in value.items()
         )
         return "{ " + members + " }"
-    if is_list(value):
+    if isinstance(value, list):
         return "[" + ", ".join(inline_toml(item) for item in value) + "]"
     if isinstance(value, str):
         return json.dumps(value, ensure_ascii=False)
@@ -286,14 +295,14 @@ def renamed(lines: Sequence[str], probe_id: str) -> FrozenList[str]:
     return FrozenList(out)
 
 
-def rules_of(row: Table) -> dict[str, object]:
+def rules_of(row: TomlTable) -> TomlTable:
     rules = row.get("rules", {})
-    return dict(rules) if is_table(rules) else {}
+    return dict(rules) if isinstance(rules, dict) else {}
 
 
 def remaining_rules(
-    candidate: Candidate, row: Table, removed: FrozenOrderedSet[str] | None
-) -> dict[str, object]:
+    candidate: Candidate, row: TomlTable, removed: FrozenOrderedSet[str] | None
+) -> TomlTable:
     rules = rules_of(row)
     for rule in removed if removed is not None else FrozenList(rules):
         if rule not in rules:
@@ -352,9 +361,12 @@ def probe(
             expected["rules"] = rules
         else:
             del expected["rules"]
-    expected_rows = [*rows]
+    expected_rows: list[TomlValue] = [*rows]
     expected_rows[candidate.index] = expected
-    if tomllib.loads(probed) != {**original, "vector": expected_rows}:
+    if cast("TomlTable", tomllib.loads(probed)) != {
+        **original,
+        "vector": expected_rows,
+    }:
         message = (
             f"{candidate.id}: replacement changes the case or unrelated content"
         )
@@ -511,26 +523,14 @@ def test_target(*, dedicated: bool) -> FrozenList[str]:
     return DEDICATED_TARGET if dedicated else LIBRARY_TARGET
 
 
-def decoded(line: str) -> object:
-    return cast("object", json.loads(line))
-
-
 def artifacts(output: bytes) -> FrozenList[Artifact]:
-    found: list[Artifact] = []
-    for line in output.decode("utf-8").splitlines():
-        message = decoded(line)
-        if (
-            not is_table(message)
-            or message.get("reason") != "compiler-artifact"
-        ):
-            continue
-        manifest = message.get("manifest_path")
-        executable = message.get("executable")
-        if isinstance(manifest, str) and isinstance(executable, str):
-            found.append(
-                Artifact(PurePosixPath(manifest), PurePosixPath(executable))
-            )
-    return FrozenList(found)
+    return FrozenList(
+        Artifact(
+            PurePosixPath(row.manifest_path), PurePosixPath(row.executable)
+        )
+        for row in messages(output.decode("utf-8"))
+        if isinstance(row, CargoArtifact) and row.manifest_path is not None
+    )
 
 
 def build_groups(
@@ -596,8 +596,8 @@ def rule_owners(text: str | None, domain: str, *, required: bool) -> Owners:
         message = f"{domain}: missing reviewed rule ownership"
         raise CannotProbeError(message)
     raw = parsed(text, f"{domain}: {domain}.toml").get("owners")
-    if not is_table(raw) or not all(
-        is_list(names) and all(isinstance(name, str) for name in names)
+    if not isinstance(raw, dict) or not all(
+        isinstance(names, list) and all(isinstance(name, str) for name in names)
         for names in raw.values()
     ):
         message = (
@@ -611,15 +611,16 @@ def rule_owners(text: str | None, domain: str, *, required: bool) -> Owners:
 
 def selections(metadata: bytes | None) -> Mapping[str, str]:
     try:
-        tests: object = (
-            tomllib.loads(metadata.decode()).get("tests", {})
+        document: TomlTable = (
+            cast("TomlTable", tomllib.loads(metadata.decode()))
             if metadata is not None
-            else FrozenOrderedDict[str, object]()
+            else {}
         )
+        tests = document.get("tests", {})
     except ValueError:
         message = "invalid direct-vector test selection metadata"
         raise CannotProbeError(message) from None
-    if not is_table(tests) or not all(
+    if not isinstance(tests, dict) or not all(
         isinstance(value, str) and SELECTION.fullmatch(value)
         for value in tests.values()
     ):
@@ -634,7 +635,8 @@ def selections(metadata: bytes | None) -> Mapping[str, str]:
 
 def linked(text: str, domain: str) -> bool:
     return any(
-        is_list(rows) and any(is_table(row) and "base" in row for row in rows)
+        isinstance(rows, list)
+        and any(isinstance(row, dict) and "base" in row for row in rows)
         for rows in parsed(text, f"{domain}: the vector file").values()
     )
 

@@ -1,13 +1,12 @@
 import hashlib
 from dataclasses import dataclass
 from string import hexdigits
-lazy from collections.abc import Mapping
+lazy from collections.abc import Iterator, Mapping
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-from sm_tools.ci.core.decoded import (
+from sm_tools.core.decoded import (
     array,
-    field,
     is_table,
     optional_tables,
     optional_texts,
@@ -17,11 +16,11 @@ from sm_tools.ci.core.decoded import (
     texts,
     toml,
 )
+from sm_tools.core.manifests import BaselineCase
 
 DESCRIPTION = (
     "Check the historical claim ledger, without executing any game or replay."
 )
-LEDGER = FrozenList(("prior-claims.toml", "transition.toml", "baseline.toml"))
 DISPOSITIONS = FrozenOrderedSet((
     "preserved",
     "replaced",
@@ -35,8 +34,8 @@ LOWER_HEX = FrozenOrderedSet(hexdigits.lower())
 SHA256_DIGITS = 64
 
 type Key = tuple[str, str]
-type Atom = tuple[object, FrozenList[object]]
-type Entry = tuple[str, FrozenList[object]]
+type Atom = tuple[str, FrozenList[int]]
+type Entry = tuple[str, FrozenList[int]]
 
 
 class InvalidTransitionError(ValueError):
@@ -49,50 +48,163 @@ class Outcome:
     line: str
 
 
+@dataclass(frozen=True, slots=True)
+class Snapshot:
+    path: str
+    source: str
+    digest: str
+    noncomment_lines: int
+
+
+@dataclass(frozen=True, slots=True)
+class HistoricalClaim:
+    key: Key
+    digest: str
+    counts: FrozenList[int]
+
+
+@dataclass(frozen=True, slots=True)
+class Requirement:
+    claim: HistoricalClaim
+    meaning: str
+
+
+@dataclass(frozen=True, slots=True)
+class PriorClaims:
+    source: str
+    snapshots: FrozenList[Snapshot]
+    requirements: FrozenList[Requirement]
+
+
+@dataclass(frozen=True, slots=True)
+class Disposition:
+    claim: HistoricalClaim
+    kind: str
+    reason: str
+    witnesses: FrozenList[str]
+    losses: FrozenList[str]
+    checks: FrozenList[str]
+
+
+@dataclass(frozen=True, slots=True)
+class DevelopmentCheck:
+    id: str
+    status: str
+    receipt_sha256: str
+
+
+@dataclass(frozen=True, slots=True)
+class Transition:
+    format: int
+    source: str
+    status: str
+    review_sha256: str
+    claims: FrozenList[Disposition]
+    checks: FrozenList[DevelopmentCheck]
+
+
+def integer(value: object, label: str = "expected an integer") -> int:
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise InvalidTransitionError(label)
+    return value
+
+
+def historical_claim(row: Mapping[str, object]) -> HistoricalClaim:
+    return HistoricalClaim(
+        (text(row["source_path"]), text(row["identity"])),
+        text(row["source_sha256"]),
+        FrozenList(integer(value) for value in array(row["before_values"])),
+    )
+
+
+def decode_prior(values: Mapping[str, object]) -> PriorClaims:
+    return PriorClaims(
+        text(values["source"]),
+        FrozenList(
+            Snapshot(
+                text(row["path"]),
+                text(row["text"]),
+                text(row["sha256"]),
+                integer(row["noncomment_lines"]),
+            )
+            for row in tables(values, "snapshot")
+        ),
+        FrozenList(
+            Requirement(historical_claim(row), text(row["meaning"]))
+            for row in optional_tables(values, "requirement")
+        ),
+    )
+
+
+def decode_transition(values: Mapping[str, object]) -> Transition:
+    return Transition(
+        integer(values["format"]),
+        text(values["source"]),
+        text(values["status"]),
+        text(values["review_sha256"]),
+        FrozenList(
+            Disposition(
+                historical_claim(row),
+                text(row["disposition"]),
+                text(row["reason"]),
+                texts(row, "witness_case_ids"),
+                texts(row, "lost_observations"),
+                optional_texts(row, "test_ids"),
+            )
+            for row in tables(values, "claim")
+        ),
+        FrozenList(
+            DevelopmentCheck(
+                text(row["id"]),
+                text(row["status"]),
+                text(row["receipt_sha256"]),
+            )
+            for row in optional_tables(values, "development_check")
+        ),
+    )
+
+
 def require(identity: str, *, holds: bool) -> None:
     if not holds:
         raise InvalidTransitionError(identity)
 
 
-def valid_sha256(value: object) -> bool:
-    return (
-        isinstance(value, str)
-        and len(value) == SHA256_DIGITS
-        and all(character in LOWER_HEX for character in value)
+def valid_sha256(value: str) -> bool:
+    return len(value) == SHA256_DIGITS and all(
+        character in LOWER_HEX for character in value
     )
 
 
-def flattened(
-    values: Mapping[str, object], prefix: str = ""
-) -> FrozenList[tuple[str, object]]:
-    return FrozenList(
-        pair
-        for key, value in values.items()
-        for pair in (
-            flattened(table(value), f"{prefix}.{key}" if prefix else key)
-            if is_table(value)
-            else ((f"{prefix}.{key}" if prefix else key, value),)
-        )
-    )
+def snapshot_entries(
+    path: str, values: Mapping[str, object], prefix: str
+) -> Iterator[Entry]:
+    for name, value in values.items():
+        identity = f"{prefix}{name}"
+        if is_table(value):
+            yield from snapshot_entries(path, table(value), f"{identity}.")
+        else:
+            count = integer(value, f"snapshot field: {path}/{identity}")
+            yield (identity, FrozenList((count,)))
 
 
 def toml_entries(path: str, source: str) -> FrozenList[Entry]:
     values = toml(source)
-    groups = (
-        FrozenList((field(row, "row"), row) for row in tables(values, "row"))
-        if "row" in values
-        else FrozenList(values.items())
+    groups: Iterator[tuple[str, Mapping[str, object]]]
+    if "row" in values:
+        groups = (
+            (
+                text(row["row"]),
+                {key: value for key, value in row.items() if key != "row"},
+            )
+            for row in tables(values, "row")
+        )
+    else:
+        groups = ((key, table(value)) for key, value in values.items())
+    return FrozenList(
+        entry
+        for group, fields in groups
+        for entry in snapshot_entries(path, fields, f"{group}/")
     )
-    entries: list[Entry] = []
-    for group, fields in groups:
-        for name, value in flattened(table(fields)):
-            if name != "row":
-                require(
-                    f"snapshot field: {path}/{group}/{name}",
-                    holds=type(value) is int,
-                )
-                entries.append((f"{group}/{name}", FrozenList((value,))))
-    return FrozenList(entries)
 
 
 def line_identity(path: str, parts: FrozenList[str]) -> str:
@@ -111,19 +223,17 @@ def line_identity(path: str, parts: FrozenList[str]) -> str:
 
 
 def line_entry(path: str, parts: FrozenList[str]) -> Entry:
-    counts = FrozenList[object](
-        int(part) for part in parts[2:] if part.isdecimal()
-    )
+    counts = FrozenList(int(part) for part in parts[2:] if part.isdecimal())
     return (line_identity(path, parts), counts)
 
 
-def prior_atoms(prior: Mapping[str, object]) -> FrozenOrderedDict[Key, Atom]:
+def prior_atoms(prior: PriorClaims) -> FrozenOrderedDict[Key, Atom]:
     atoms: dict[Key, Atom] = {}
-    for snapshot in tables(prior, "snapshot"):
-        path = text(snapshot["path"])
-        source = text(snapshot["text"])
+    for snapshot in prior.snapshots:
+        path = snapshot.path
+        source = snapshot.source
         digest = hashlib.sha256(source.encode("utf-8")).hexdigest()
-        require(f"snapshot pin: {path}", holds=digest == snapshot["sha256"])
+        require(f"snapshot pin: {path}", holds=digest == snapshot.digest)
         lines = FrozenList(
             line
             for line in source.splitlines()
@@ -131,7 +241,7 @@ def prior_atoms(prior: Mapping[str, object]) -> FrozenOrderedDict[Key, Atom]:
         )
         require(
             f"snapshot count: {path}",
-            holds=len(lines) == snapshot["noncomment_lines"],
+            holds=len(lines) == snapshot.noncomment_lines,
         )
         entries = (
             toml_entries(path, source)
@@ -147,38 +257,34 @@ def prior_atoms(prior: Mapping[str, object]) -> FrozenOrderedDict[Key, Atom]:
                 holds=key not in atoms,
             )
             atoms[key] = (digest, counts)
-    for requirement in optional_tables(prior, "requirement"):
-        key = (text(requirement["source_path"]), text(requirement["identity"]))
+    for requirement in prior.requirements:
+        claim = requirement.claim
+        key = claim.key
         require(
             f"duplicate explicit requirement: {'/'.join(key)}",
             holds=key not in atoms,
         )
         require(
             "explicit requirement meaning",
-            holds=bool(text(requirement["meaning"]).strip()),
+            holds=bool(requirement.meaning.strip()),
         )
-        atoms[key] = (
-            requirement["source_sha256"],
-            array(requirement["before_values"]),
-        )
+        atoms[key] = (claim.digest, claim.counts)
     require("empty historical claims", holds=bool(atoms))
     return FrozenOrderedDict(atoms)
 
 
 def check_claim(
-    claim: Mapping[str, object],
+    claim: Disposition,
     label: str,
-    floors: Mapping[str, Mapping[str, object]],
-    internal: Mapping[str, Mapping[str, object]],
+    floors: Mapping[str, BaselineCase],
+    internal: Mapping[str, DevelopmentCheck],
 ) -> None:
-    disposition = claim["disposition"]
+    disposition = claim.kind
     require(
         f"unresolved disposition: {label}", holds=disposition in DISPOSITIONS
     )
-    require(
-        f"missing reason: {label}", holds=bool(text(claim["reason"]).strip())
-    )
-    witnesses = texts(claim, "witness_case_ids")
+    require(f"missing reason: {label}", holds=bool(claim.reason.strip()))
+    witnesses = claim.witnesses
     require(
         f"duplicate witness: {label}",
         holds=len(FrozenOrderedSet(witnesses)) == len(witnesses),
@@ -188,14 +294,13 @@ def check_claim(
             f"missing replacement case: {label}/{witness}",
             holds=witness in floors,
         )
-    lost = bool(claim["lost_observations"])
+    lost = bool(claim.losses)
     if disposition in WITNESSED:
         require(f"replacement without witness: {label}", holds=bool(witnesses))
         require(
             f"replacement without passing behaviour: {label}",
             holds=any(
-                floors[witness]["claim"] == "behaviour"
-                and field(floors[witness]["expected"], "status") == "pass"
+                floors[witness].claim == "behaviour" and floors[witness].passing
                 for witness in witnesses
             ),
         )
@@ -206,10 +311,9 @@ def check_claim(
     if disposition == "internal":
         require(
             f"gameplay claim cannot become a content check: {label}",
-            holds=text(claim["identity"]).startswith("content/")
-            and not witnesses,
+            holds=claim.claim.key[1].startswith("content/") and not witnesses,
         )
-        checks = optional_texts(claim, "test_ids")
+        checks = claim.checks
         require(
             f"missing content proof: {label}", holds=bool(checks) and not lost
         )
@@ -217,42 +321,37 @@ def check_claim(
             require(
                 f"unmeasured content check: {label}/{check}",
                 holds=check in internal
-                and internal[check]["status"] == "pass"
-                and valid_sha256(internal[check]["receipt_sha256"]),
+                and internal[check].status == "pass"
+                and valid_sha256(internal[check].receipt_sha256),
             )
 
 
-def by_id(
-    rows: FrozenList[Mapping[str, object]], identity: str
-) -> FrozenOrderedDict[str, Mapping[str, object]]:
-    keyed = FrozenOrderedDict((text(row["id"]), row) for row in rows)
+def by_id[Row: (BaselineCase, DevelopmentCheck)](
+    rows: FrozenList[Row], identity: str
+) -> FrozenOrderedDict[str, Row]:
+    keyed = FrozenOrderedDict((row.id, row) for row in rows)
     require(identity, holds=len(keyed) == len(rows))
     return keyed
 
 
 def validate(
-    prior: Mapping[str, object],
-    transition: Mapping[str, object],
-    baseline: Mapping[str, object],
+    prior: PriorClaims,
+    transition: Transition,
+    baseline: FrozenList[BaselineCase],
 ) -> int:
-    require("transition format", holds=transition["format"] == 1)
-    require("historical source", holds=transition["source"] == prior["source"])
+    require("transition format", holds=transition.format == 1)
+    require("historical source", holds=transition.source == prior.source)
     require(
         "transition independent review pending",
-        holds=transition["status"] == "reviewed",
+        holds=transition.status == "reviewed",
     )
-    require(
-        "review receipt pin", holds=valid_sha256(transition["review_sha256"])
-    )
+    require("review receipt pin", holds=valid_sha256(transition.review_sha256))
     atoms = prior_atoms(prior)
-    floors = by_id(tables(baseline, "case"), "duplicate replacement case")
-    internal = by_id(
-        optional_tables(transition, "development_check"),
-        "duplicate content check",
-    )
+    floors = by_id(baseline, "duplicate replacement case")
+    internal = by_id(transition.checks, "duplicate content check")
     seen: dict[Key, None] = {}
-    for claim in tables(transition, "claim"):
-        key = (text(claim["source_path"]), text(claim["identity"]))
+    for claim in transition.claims:
+        key = claim.claim.key
         label = "/".join(key)
         require(
             f"unknown or duplicate claim: {label}",
@@ -261,18 +360,22 @@ def validate(
         seen[key] = None
         require(
             f"changed historical claim: {label}",
-            holds=(claim["source_sha256"], array(claim["before_values"]))
-            == atoms[key],
+            holds=(claim.claim.digest, claim.claim.counts) == atoms[key],
         )
         check_claim(claim, label, floors, internal)
     require("unclassified historical claims", holds=seen.keys() == atoms.keys())
     return len(seen)
 
 
-def checked(sources: FrozenList[str]) -> Outcome:
+def checked(
+    prior: str, transition: str, baseline: FrozenList[BaselineCase]
+) -> Outcome:
     try:
-        prior, transition, baseline = (toml(source) for source in sources)
-        count = validate(prior, transition, baseline)
+        count = validate(
+            decode_prior(toml(prior)),
+            decode_transition(toml(transition)),
+            baseline,
+        )
     except (ValueError, KeyError, TypeError, IndexError) as error:
         return failed(error)
     return Outcome(

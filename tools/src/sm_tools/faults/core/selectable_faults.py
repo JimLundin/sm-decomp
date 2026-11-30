@@ -6,12 +6,12 @@ lazy from collections.abc import Mapping, Sequence
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.faults.core.check_mutants import (
-    BuildError,
     Fault,
     Manifest,
     require_unique_anchor,
     source_path,
 )
+lazy from sm_tools.core.cargo_messages import BuildError
 
 SELECTOR_VERSION = "0.8.0"
 SELECTOR = f"cargo-gamma-rt v{SELECTOR_VERSION} []"
