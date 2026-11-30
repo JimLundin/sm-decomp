@@ -334,12 +334,15 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Vec<Step>, List
                     if times == 0 {
                         return Err(read.refused(Why::Range));
                     }
+                    if count.is_some() {
+                        return Err(read.refused(Why::Layout));
+                    }
                     count = Some((here.offset, times));
                     (None, 4)
                 }
                 (List::Sprite, COUNT_DOWN_AND_GO_TO) => {
                     let target = read.word(read.advance(here, 2)?)?;
-                    let times = match count {
+                    let times = match count.take() {
                         Some((set_at, times)) if set_at < target => times,
                         _ => return Err(read.refused(Why::Layout)),
                     };
@@ -352,11 +355,19 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Vec<Step>, List
             }
         };
         let ends = matches!(step, Some(Step::End | Step::Back(_)));
+        if let Some(Step::Back(to)) = step
+            && !loop_holds(&steps, to)
+        {
+            return Err(read.refused(Why::Layout));
+        }
         if let Some(step) = step {
             addresses.push(here.offset);
             steps.push(step);
         }
         if ends {
+            if count.is_some() {
+                return Err(read.refused(Why::Layout));
+            }
             let places = ListPlaces {
                 start: start.offset,
                 after,
@@ -366,6 +377,24 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Vec<Step>, List
         here = read.advance(here, length)?;
     }
     Err(read.refused(Why::Layout))
+}
+
+// The final jump is the only unbounded edge. A repeat in its loop can show a row
+// before the jump's target when it has more than one pass.
+fn loop_holds(steps: &[Step], to: usize) -> bool {
+    steps
+        .iter()
+        .enumerate()
+        .skip(to)
+        .any(|(at, step)| match *step {
+            Step::Show { .. } => true,
+            Step::Repeat { from, times } if times > 1 => {
+                steps.get(from..at).is_some_and(|stretch| {
+                    stretch.iter().any(|step| matches!(step, Step::Show { .. }))
+                })
+            }
+            Step::Repeat { .. } | Step::Back(_) | Step::Cue(_) | Step::End => false,
+        })
 }
 
 fn text_drawing(read: Reader<'_>, step: Place) -> Result<Shows, Refused> {
