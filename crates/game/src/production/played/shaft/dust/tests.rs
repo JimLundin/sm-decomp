@@ -1,14 +1,6 @@
 use super::*;
 
 #[test]
-fn dust_state_has_the_pinned_canonical_shape() {
-    assert_eq!(
-        canonical::model::pin_holds::<crate::state::owned::AppearancePin>(),
-        Ok(())
-    );
-}
-
-#[test]
 fn clipped_and_held_dust_preserve_the_next_slot_until_a_whole_sprite_uses_it() {
     use core::num::NonZeroU16;
     use data::spritemap::SpriteAttributes;
@@ -46,5 +38,5 @@ fn clipped_and_held_dust_preserve_the_next_slot_until_a_whole_sprite_uses_it() {
         [sprite.x, sprite.y, sprite.tile, sprite.attributes],
         [19, 23, 0xad, 0x24]
     );
-    assert_eq!(batch.sprites.0.0, 1);
+    assert_eq!(batch.sprites.0, 1);
 }

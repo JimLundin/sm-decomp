@@ -5,10 +5,9 @@
 //! a word a block, when the room has one. A block word is the tile number in bits 0-9, the
 //! flips in bits 10 and 11 and the block type in bits 12-15; the BTS is the type's argument.
 
-use canonical::Canonical;
-
 use crate::rom::{AddressError, Lorom, RomAddress};
 use crate::room::Screens;
+use serde::{Deserialize, Serialize};
 
 pub mod cell;
 pub mod slope;
@@ -23,11 +22,11 @@ const Y_FLIP: u16 = 0x0800;
 const TYPE_SHIFT: u16 = 12;
 
 /// The tilemap block a level block draws: an index into the tileset's tile table.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct TileNumber(pub u16);
 
 /// The tilemap block a level block draws and how it's flipped.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Tile {
     /// The tile table entry, ten bits.
     pub number: TileNumber,
@@ -59,11 +58,11 @@ impl Tile {
 
 /// A BTS whose meaning for its block type the engine doesn't name yet, as the original
 /// stores it.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Bts(pub u8);
 
 /// A slope's shape and flips.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Slope {
     /// The slope definition, BTS bits 0-4: shapes below 5 are the square slopes.
     pub shape: u8,
@@ -102,11 +101,11 @@ impl Slope {
 
 /// The block an extension block stands for: this many blocks on, signed, along its axis.
 /// Zero acts as air.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Offset(pub i8);
 
 /// A door block's door: its index in the room's door list.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct DoorIndex(pub u8);
 
 impl DoorIndex {
@@ -121,7 +120,7 @@ impl DoorIndex {
 }
 
 /// The PLM a shootable or special block spawns when it reacts.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PlmChoice {
     /// BTS bit 7 clear: entry `n` of the block type's PLM table (one for shootable
     /// blocks, one for special).
@@ -131,7 +130,7 @@ pub enum PlmChoice {
 }
 
 /// What a bombable block does when bombed.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BombableBts {
     /// BTS bit 7 clear: spawns entry `n` of the bombable blocks' PLM table.
     Plm(u8),
@@ -180,7 +179,7 @@ impl BombableBts {
 // open: the BTS of air, spike air, special air, unused air, solid, spike, and grapple
 // blocks stays raw until the reactions that read it are built (C4 on): spike BTS 0 is the
 // generic spike, 1 Kraid's, 3 Draygon's broken turret; special air 8-B are treadmills.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BlockKind {
     /// Type 0.
     Air(Bts),
@@ -297,7 +296,7 @@ impl BlockKind {
 }
 
 /// A layer 1 block: what it draws and what it does.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Block {
     /// Its type and BTS.
     pub kind: BlockKind,
@@ -324,7 +323,7 @@ impl Block {
 }
 
 /// A layer 2 block: only its tile is drawn.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Layer2Block {
     /// The tile it draws.
     pub tile: Tile,
@@ -422,7 +421,7 @@ impl Level {
 }
 
 /// A screen's scroll permission.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ScrollArea {
     /// 0: the camera may not enter.
     #[default]

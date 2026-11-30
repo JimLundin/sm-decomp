@@ -1,25 +1,14 @@
 //! Current Health, Drawing's energy history and the ordinary HUD in the scoped Ceres tail, played
 //! one whole frame at a time.
 
-use super::{AdmissionFault, ProductionFault, Unsupported, hud::HudPin};
-use canonical::{
-    Canonical,
-    model::{Model, Pinned},
-};
+use super::{AdmissionFault, ProductionFault, Unsupported};
 use interface_hud::{
     Ammunition, CancelButton, Controls, CountdownInputs, Dropped, Energy, FrameCount, FrameInputs,
     HudPictures, HudState, MiniMapInputs, MiniMapPower, MovedBy, Mute, Reserve, Room, SelectButton,
     SelectableItem, Selection, Status, StockAtStart,
 };
 use samus_health::{Impact, ProtectionFrames, WarningSound};
-
-/// Complete health quantities; neighbouring qualification stays outside this pin.
-pub struct HealthPin;
-impl Pinned for HealthPin {
-    type State = samus_health::State;
-    const NAME: &'static str = "production-current-samus-health";
-    const SHAPE: u64 = 0x2FD6_C95A_B0A2_9544;
-}
+use serde::{Deserialize, Serialize};
 
 /// Checked HUD content for the scoped caller.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -126,11 +115,11 @@ pub struct Output {
 }
 
 /// Complete carried owners from one authenticated origin.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     origin_identity: [u8; 32],
-    health: Model<HealthPin>,
-    hud: Model<HudPin>,
+    health: samus_health::State,
+    hud: interface_hud::HudState,
     drawn_energy: u16,
     played: u64,
 }
@@ -146,8 +135,8 @@ impl State {
     ) -> Self {
         Self {
             origin_identity,
-            health: Model(health),
-            hud: Model(hud),
+            health,
+            hud,
             drawn_energy,
             played: 0,
         }
@@ -163,13 +152,13 @@ impl State {
     /// Complete carried HUD including gauge publication and cache.
     #[must_use]
     pub const fn hud(&self) -> &HudState {
-        &self.hud.0
+        &self.hud
     }
 
     /// Complete carried Health including its current protection.
     #[must_use]
     pub const fn health(&self) -> samus_health::State {
-        self.health.0
+        self.health
     }
 
     /// The whole energy Drawing last drew, which it compares with the next frame's.
@@ -195,13 +184,13 @@ impl State {
         if frame.played != self.played || time_stopped || varia || gravity {
             return Err(missing());
         }
-        let health = self.health.0.play_frame(frame.tail, &rules.health);
+        let health = self.health.play_frame(frame.tail, &rules.health);
         let energy = health.state.energy.whole.get();
         let hud = self.hud_frame(content, &rules.hud, &frame.hud, energy)?;
         let played = self.played.checked_add(1).ok_or_else(missing)?;
-        let gauge_redrawn = hud.shown.energy != self.hud.0.shown.energy;
-        self.health = Model(health.state);
-        self.hud = Model(hud);
+        let gauge_redrawn = hud.shown.energy != self.hud.shown.energy;
+        self.health = health.state;
+        self.hud = hud;
         self.drawn_energy = energy;
         self.played = played;
         Ok(Output {
@@ -220,7 +209,7 @@ impl State {
         input: &HudFrame,
         energy: u16,
     ) -> Result<HudState, ProductionFault> {
-        let prior = &self.hud.0;
+        let prior = &self.hud;
         if prior.selection != Selection::None
             || prior.shown.highlighted.is_some()
             || prior.mini_map != MiniMapPower::Off

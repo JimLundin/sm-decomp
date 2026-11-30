@@ -6,7 +6,6 @@
 //! is validated whole before it commits: the model steps a copy of that State, the encoder checks
 //! every placement, and only then are the bytes written and the State moved on.
 
-use canonical::model::{Model, Pinned};
 use game_sprite_budget::{PastTheReach, Placement, Rules};
 use types::sprite_budget::{Draw, Pieces, Placing, SlotsUsed};
 
@@ -14,16 +13,8 @@ use crate::exact::oam::Unencodable;
 use crate::intent::{self, SpriteDraw, SpritePiece};
 use crate::state::video::{NmiBatch, Oam};
 
-/// The model's State, the slots used so far this frame, held whole.
-pub struct SlotsPin;
-impl Pinned for SlotsPin {
-    type State = SlotsUsed;
-    const NAME: &'static str = "game-sprite-budget";
-    const SHAPE: u64 = 0x58D1_DABA_6EC0_2AF7;
-}
-
 /// The State before any frame begins: every slot free.
-pub const NO_SLOTS: Model<SlotsPin> = Model(SlotsUsed::NONE);
+pub const NO_SLOTS: SlotsUsed = SlotsUsed::NONE;
 
 /// Why a draw can't be placed. The draw leaves the frame's sprites as they were.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,7 +33,7 @@ pub enum Refusal {
 impl NmiBatch {
     /// Spec: `FrameBeginsEmpty`. The frame's drawing starts again from the first slot.
     pub const fn restart_sprites(&mut self) {
-        game_sprite_budget::begin_frame(&mut self.sprites.0);
+        game_sprite_budget::begin_frame(&mut self.sprites);
     }
 
     /// Place `draw`'s pieces by `placing`, in order, and write each where the model places it.
@@ -75,7 +66,7 @@ impl NmiBatch {
 
     /// Place each of `requests`, in order, and write each piece where the model places it.
     fn place_draws(&mut self, requests: &[(Draw, &[SpritePiece])]) -> Result<(), Refusal> {
-        let mut used = self.sprites.0;
+        let mut used = self.sprites;
         let mut placed = Vec::new();
         for &(run, pieces) in requests {
             let drawn = game_sprite_budget::draw(Rules::REFERENCE, &mut used, run)
@@ -88,15 +79,14 @@ impl NmiBatch {
         for (piece, placement) in placed {
             self.oam.write(piece, placement);
         }
-        self.sprites.0 = used;
+        self.sprites = used;
         Ok(())
     }
 
     /// Spec: `LeftoverSlotsShowNothing`. The frame's drawing ends: the slots the model names
     /// show nothing, and the next frame starts from the first slot.
     pub fn finalise_oam(&mut self) {
-        if let Some(hidden) =
-            game_sprite_budget::finish_frame(Rules::REFERENCE, &mut self.sprites.0)
+        if let Some(hidden) = game_sprite_budget::finish_frame(Rules::REFERENCE, &mut self.sprites)
         {
             self.oam.hide(hidden.first.get()..=hidden.last.get());
         }
@@ -109,7 +99,7 @@ impl NmiBatch {
     /// [`Refusal::LeftoverPastTheEnd`] once the table is full, where the write lands in the
     /// table's size settings; [`Refusal::PastTheReach`] past the table's reach.
     pub fn write_clipped_puff_x(&mut self, x: u8) -> Result<(), Refusal> {
-        let mut next = self.sprites.0;
+        let mut next = self.sprites;
         let drawn = game_sprite_budget::draw(Rules::REFERENCE, &mut next, Draw::Lone)
             .map_err(|PastTheReach| Refusal::PastTheReach)?;
         match drawn.placements.first() {

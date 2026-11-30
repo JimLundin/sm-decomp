@@ -82,7 +82,7 @@ impl super::State {
         content: &Content,
         rules: &Rules,
     ) -> Result<(interface_hud::HudState, FrameOutputs), Fault> {
-        let mut hud_state = self.hud.0.clone();
+        let mut hud_state = self.hud.clone();
         let outputs = hud_state
             .frame_of_play(
                 &rules.hud,
@@ -137,7 +137,7 @@ impl super::State {
                 maximum: stock.capacity,
             }
         };
-        let at = self.samus.movement.0.position;
+        let at = self.samus.movement.position;
         Some(types::ceres_blackout::OrdinaryHudInputs {
             capacity: types::WholeEnergy::new(frame.capacity)?,
             reserve: types::WholeEnergy::new(frame.reserve.energy)?,
@@ -151,19 +151,19 @@ impl super::State {
                 Ammunition::PowerBombs => supply(interface_hud::Ammo::PowerBombs),
             },
             stock,
-            facing: self.samus.movement.0.pose.facing,
+            facing: self.samus.movement.pose.facing,
             position: Pair {
                 x: at.x.pixel(),
                 y: at.y.pixel(),
             },
             room,
             map: types::save_files::ExploredCells::new(
-                super::save_snapshot::explored(&self.hud.0)
+                super::save_snapshot::explored(&self.hud)
                     .to_bitmap()
                     .to_vec(),
             )?,
             mini_map_runs: MINI_MAP_RUNS,
-            mini_map_off: self.hud.0.mini_map == interface_hud::MiniMapPower::Off,
+            mini_map_off: self.hud.mini_map == interface_hud::MiniMapPower::Off,
         })
     }
 
@@ -179,7 +179,7 @@ impl super::State {
             .passage
             .held()
             .and_then(|through| super::passage::map_room(content, through));
-        self.hud.0.boss_blanks_the_map(
+        self.hud.boss_blanks_the_map(
             &rules.hud,
             &content.hud,
             ridley::encountered(placing.boss),
@@ -223,7 +223,7 @@ fn hud_inputs<'a>(
         controls: Controls {
             select,
             cancel,
-            facing: facing(state.samus.movement.0.pose.facing),
+            facing: facing(state.samus.movement.pose.facing),
         },
         mini_map: MiniMapInputs {
             runs: MINI_MAP_RUNS,

@@ -21,7 +21,6 @@ impl Arrival {
     }
 }
 const LAYOUT: [[u8; 2]; 2] = [[3, 4], [5, 6]];
-impl Pinned for P { const SHAPE: u64 = 0x9BB6_E1C1_0FE4_AE6A; }
 #[cfg(test)]
 mod tests {
     #[test]
@@ -46,7 +45,7 @@ fn after() { let x = 77; }
             (12, item("const LAYOUT"), item("4")),
             (12, item("const LAYOUT"), item("5")),
             (12, item("const LAYOUT"), item("6")),
-            (21, item("fn after"), item("77")),
+            (20, item("fn after"), item("77")),
         ]
     );
 }

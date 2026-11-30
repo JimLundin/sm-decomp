@@ -199,11 +199,11 @@ fn checked_discovery_room<'a>(
     if discovery.encounter().order != DiscoveryOrder::Hidden || was_shown {
         let (centre, pad) = intro_rooms::discovery_actor(&current.wram).unwrap();
         assert!(
-            room.actor.samus.movement.0.position == centre,
+            room.actor.samus.movement.position == centre,
             "discovery room position at {cut}"
         );
         assert!(
-            room.actor.carry.0.demo == pad,
+            room.actor.carry.demo == pad,
             "discovery demo controls at {cut}"
         );
     }

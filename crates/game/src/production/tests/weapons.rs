@@ -1,7 +1,7 @@
 use super::super::*;
 use crate::production::weapons::ActorSlotIdentity;
 use crate::production::weapons::{ActorOccurrence, DoorOpportunity, QuietBeamWorld};
-use crate::state::owned::{OwnedState, PowerPin};
+use crate::state::owned::OwnedState;
 use crate::weapons_projectiles_bridge::PowerContent;
 use data::assets::{projectile as asset, samus};
 use weapons_projectiles as beam;
@@ -154,7 +154,7 @@ fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
         };
         assert_eq!(
             matches!(
-                held.0.slots[beam::ShotSlot::Slot0],
+                held.slots[beam::ShotSlot::Slot0],
                 beam::ShotState::Impact { .. }
             ),
             impact
@@ -230,11 +230,6 @@ fn opportunity(occurrence: usize, x: Option<u16>) -> DoorOpportunity {
 }
 
 #[test]
-fn power_state_shape_remains_pinned() {
-    assert_eq!(canonical::model::pin_holds::<PowerPin>(), Ok(()));
-}
-
-#[test]
 fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
     let (mut production, content, rules) = admit(state(128, 2));
     let input = input();
@@ -291,7 +286,7 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
     let OwnedState::WeaponsContact(held) = production.state() else {
         panic!("weapons scope");
     };
-    let beam::ShotState::Flying { body, consumed } = &held.0.slots[beam::ShotSlot::Slot0] else {
+    let beam::ShotState::Flying { body, consumed } = &held.slots[beam::ShotSlot::Slot0] else {
         panic!("retained shot");
     };
     assert!(*consumed);
@@ -317,10 +312,10 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
         panic!("weapons scope");
     };
     assert!(matches!(
-        held.0.slots[beam::ShotSlot::Slot0],
+        held.slots[beam::ShotSlot::Slot0],
         beam::ShotState::Free { .. }
     ));
-    assert_eq!(held.0.count.0, 0);
+    assert_eq!(held.count.0, 0);
 }
 
 #[test]
@@ -411,13 +406,12 @@ fn room_mismatch_and_outside_muzzle_cannot_create_shots_or_requests() {
 fn wrapping_flying_picture_refuses_the_entire_opportunity() {
     use crate::production::weapons::{FlyingDraw, Opportunity};
     use crate::state::video::NmiBatch;
-    use canonical::model::Model;
     use types::sprite_budget::SlotsUsed;
 
     let (mut production, _, _) = admit(state(128, 2));
     let previous = production.save().unwrap();
     let batch = NmiBatch {
-        sprites: Model(SlotsUsed(127)),
+        sprites: SlotsUsed(127),
         ..NmiBatch::default()
     };
     let result = production.advance(AdvanceInput::WeaponsContactDrawing {

@@ -45,14 +45,10 @@ dependencies = [
 name = "canonical"
 version = "0.1.0"
 dependencies = [
- "canonical_derive",
  "enum-map",
  "serde",
+ "serde-big-array",
 ]
-
-[[package]]
-name = "canonical_derive"
-version = "0.1.0"
 
 [[package]]
 name = "cfg-if"
@@ -171,7 +167,7 @@ dependencies = [
  "screens_title",
  "screens_zebes",
  "serde",
- "sha2",
+ "serde-big-array",
  "types",
  "weapons_projectiles",
  "world_blocks",

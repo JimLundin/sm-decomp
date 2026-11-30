@@ -92,16 +92,11 @@ use crate::production::CameraRules;
 use crate::production::animation::AppearanceContent;
 use crate::production::connected::inputs::Inputs;
 use crate::production::content::MovementContent;
-use crate::production::health_tail::HealthPin;
-use crate::production::hud::HudPin;
 use crate::production::room_loading::{self, LoadFault, Rooms};
 use crate::production::shaft::LightsFault;
-use crate::state::owned::CameraPin;
 use boss_ceres_ridley::{Lights, RidleyContent, RidleyPlacing, RidleyRun};
-use canonical::model::Model;
 use interface_hud::{FrameOutputs, HerMap, HudPictures};
 use passage::Passing;
-use quake::QuakePin;
 use samus_appearance::Figure;
 use types::{Item, Pose};
 use world_doors::{Activity, COLOURS, ColourGroup, Doors, Palette, RoomCall, Scene};
@@ -203,11 +198,11 @@ pub struct State {
     /// Her movement, her appearance and the figure she is drawn in.
     pub samus: samus::State,
     /// The camera.
-    pub camera: Model<CameraPin>,
+    pub camera: world_camera::Camera,
     /// Her energy, the warning and her protection.
-    pub health: Model<HealthPin>,
+    pub health: samus_health::State,
     /// The HUD.
-    pub hud: Model<HudPin>,
+    pub hud: interface_hud::HudState,
     /// The run's inventory and persistent progress, carried across rooms.
     pub progress: run_progress::Progress,
     /// Her room, play or a passage under way, and the door she touched.
@@ -219,7 +214,7 @@ pub struct State {
     /// The Ceres station's doors, pad and cover, lights, Ridley and steam vents.
     pub station: station::State,
     /// The room's quake: the shake under way and the phase.
-    pub quake: Model<QuakePin>,
+    pub quake: world_quake::State,
     /// The counts of finished frames and the game's random number.
     pub frame: frame::State,
     /// Her arrival as a new game begins: the preparation, the fade in, or play.
@@ -427,7 +422,7 @@ impl State {
             video.committed.mode7.centre = entry.displayed.centre;
             if let Some(quake) = output.quake {
                 self.room_video
-                    .prepare_shaft_bg2_scroll(self.camera.0.position(), quake.back);
+                    .prepare_shaft_bg2_scroll(self.camera.position(), quake.back);
             }
         }
         if passing.publishes {
@@ -513,16 +508,16 @@ impl State {
         self.samus
             .played(samus, &her, samus::jump_button(inputs.held));
         self.station.pad_and_cover = pad_and_cover;
-        self.camera = Model(camera);
+        self.camera = camera;
         warning::record_progress(&mut self.progress, enemies.warning.as_ref());
         self.passage.doors = doors.doors;
         self.palette = doors.scene.palette;
         self.prepare_room_palette(passing.publishes);
-        self.health = Model(health.state);
-        self.hud = Model(hud_state);
+        self.health = health.state;
+        self.hud = hud_state;
         self.clock_picture = clock_picture;
         self.finish_room_actors(&mut enemies, passing.publishes);
-        self.quake = Model(quake);
+        self.quake = quake;
         self.finish_room_frame(doors.report.finishing, passing.publishes, random);
         self.play_time = play_time::after_work(self.play_time, health.state, passing.work_begun);
         self.after_play(content, rules)?;
@@ -649,7 +644,7 @@ impl State {
         };
         let track = content.shaft_track.as_ref().ok_or(Fault::Escape)?;
         let start = enemies.shaft_actors.and_then(|turn| turn.start_rotation);
-        let reach = shaft.late_turn(start, track, samus, self.samus.movement.0.choices.latest)?;
+        let reach = shaft.late_turn(start, track, samus, self.samus.movement.choices.latest)?;
         if let Some(reach) = reach {
             let clip = match reach.animation {
                 boss_ceres_ridley::ElevatorAnimation::StartStanding => {
@@ -717,14 +712,14 @@ impl State {
                 rules,
                 &mut palette,
             )?,
-            None => station::Enemies::none(self.quake.0),
+            None => station::Enemies::none(self.quake),
         };
-        let mut moved = self.samus.movement.0;
+        let mut moved = self.samus.movement;
         moved.position = her;
         let last_draw_jump = self.passage_jump(&mut moved, inputs, passing, &exports.report);
         let pad_and_cover = self.passage_pad(&mut moved, &exports.report, rules);
         let out_of_play = hud::out_of_play(&exports.report);
-        let countdown = self.hud.0.countdown.passage_picture(out_of_play.doors_draw);
+        let countdown = self.hud.countdown.passage_picture(out_of_play.doors_draw);
         let clock_picture = self
             .clock_picture
             .passage(&content.clock_figures, countdown, passing)
@@ -742,25 +737,24 @@ impl State {
             self.shaft_outputs(enemies.shaft_actors, &exports.report, passing)?;
         let ridley_placed = loaded.actors.as_ref().and_then(|placed| placed.ridley);
         let shaft_overlay_placement = loaded.shaft_placement.map(|placement| placement.upload);
-        self.quake = Model(self.passage_quake(
+        self.quake = self.passage_quake(
             enemies.quake,
             exports.report.call,
             ridley_placed,
             content,
             rules,
-        ));
+        );
         self.pass_station(&mut enemies, &mut loaded, pad_and_cover);
-        self.samus.movement.0 = moved;
-        self.samus.last_draw_jump.0 = last_draw_jump;
+        self.samus.movement = moved;
+        self.samus.last_draw_jump = last_draw_jump;
         self.apply_passage_view(content, view, seen, exports.report.layer_2);
-        self.camera.0 =
-            camera::passage_lead(self.camera.0, exports.report.call, inputs.camera_frame);
+        self.camera = camera::passage_lead(self.camera, exports.report.call, inputs.camera_frame);
         self.palette = palette;
         self.prepare_room_palette(passing.publishes);
         self.frame = self.frame.after(exports.report.finishing, random);
         self.clock_picture = clock_picture;
         // The step leaves the countdown as it stands, so its picture is the one drawn above.
-        self.hud.0.out_of_play(&out_of_play);
+        self.hud.out_of_play(&out_of_play);
         self.finish_passage(&exports, loaded, passing, content);
         Ok(Outputs {
             ceres_doors: enemies.doors,
@@ -802,10 +796,10 @@ impl State {
             .transpose()
             .map_err(Fault::Load)?;
         Ok(self.passage.doors.step(
-            passage::scene(&self.samus.movement.0, &self.camera.0, before),
+            passage::scene(&self.samus.movement, &self.camera, before),
             &passage::doors_inputs(
                 passage::OUT_OF_PLAY,
-                hud::countdown_begun(&self.hud.0),
+                hud::countdown_begun(&self.hud),
                 arrival,
                 passing,
                 content,
@@ -867,7 +861,7 @@ impl State {
         passing: &Passing,
         report: &world_doors::Report,
     ) -> samus_movement::JumpButton {
-        let mut last_draw_jump = self.samus.last_draw_jump.0;
+        let mut last_draw_jump = self.samus.last_draw_jump;
         if passage::draws_jump(self.passage.doors, passing, report) {
             samus::passage_jump_draw(
                 &mut moved.jump_held,

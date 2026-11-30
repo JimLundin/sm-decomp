@@ -1,7 +1,6 @@
 //! Admit physical room and cartridge owners only once, including an in-flight Mode 7 write.
 use super::{Outcome, data_failure, digits, production, word};
 use crate::replay::{health_tail, hud, save_files::Capture};
-use canonical::model::Model;
 use data::rom::{Lorom, RomAddress};
 use game::exact::save_files::Format;
 use game::production::blackout::{Owners, Platform, State};
@@ -122,7 +121,7 @@ pub(in crate::replay) fn read(
         status_bar_frames: StatusBarFrames(super::byte(ram, 0x5b5)?),
     };
     Ok(State {
-        owners: Model(Owners {
+        owners: Owners {
             scene,
             countdown: hud::countdown_origin(ram)?,
             files: production::save_files::State::new(files),
@@ -133,7 +132,7 @@ pub(in crate::replay) fn read(
             random: RandomSequence {
                 number: RandomNumber(word(ram, 0x5e5)?),
             },
-        }),
+        },
         video,
         platform,
         hud: None,

@@ -180,7 +180,7 @@ pub(super) fn actual(
     let OwnedState::Discovery(state) = prod.state() else {
         return Err(data_failure(None, "discovery owned state"));
     };
-    actual_fields(&state.0, output)
+    actual_fields(state, output)
 }
 
 fn actual_fields(

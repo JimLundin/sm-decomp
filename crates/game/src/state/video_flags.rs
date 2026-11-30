@@ -1,6 +1,6 @@
 //! Typed flag sets used by exact video encoding.
 
-use canonical::Canonical;
+use serde::{Deserialize, Serialize};
 use std::marker::PhantomData;
 
 /// A member of a [`FlagSet`]: its bit is its place in declaration order.
@@ -10,7 +10,7 @@ pub trait Flag: Copy {
 }
 
 /// A set of `E`s: bit `n` holds `E`'s `n`th variant in declaration order.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FlagSet<E> {
     /// The members, one bit per variant.
     pub bits: u32,

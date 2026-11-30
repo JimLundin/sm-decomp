@@ -74,7 +74,7 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
     let OwnedState::Camera(held) = restored.state() else {
         panic!("camera scope")
     };
-    assert_eq!(held.0.vertical_fraction(), types::VerticalFraction(0x4000));
+    assert_eq!(held.vertical_fraction(), types::VerticalFraction(0x4000));
 }
 
 fn animation() -> (
@@ -174,7 +174,7 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
         panic!("appearance scope")
     };
     assert_eq!(
-        held.0.animation.playhead.time_left,
+        held.animation.playhead.time_left,
         samus_appearance::Frames(2)
     );
     let mut absent = frame.clone();
@@ -200,14 +200,11 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
     let OwnedState::Appearance(held) = restored.state() else {
         panic!("appearance scope")
     };
+    assert_eq!(held.animation.playhead.step, samus_appearance::Step::SECOND);
     assert_eq!(
-        held.0.animation.playhead.step,
-        samus_appearance::Step::SECOND
-    );
-    assert_eq!(
-        held.0.animation.playhead.time_left,
+        held.animation.playhead.time_left,
         samus_appearance::Frames(6)
     );
     // The frame has no preparation, so her kept action carries through the checkpoint.
-    assert_eq!(held.0.kept_action, types::Action::Spinning);
+    assert_eq!(held.kept_action, types::Action::Spinning);
 }

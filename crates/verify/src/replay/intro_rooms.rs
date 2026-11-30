@@ -10,7 +10,6 @@ use super::readers::{
 use super::result::Outcome;
 use super::{Sources, appearance, data_failure, health_tail, movement, production_failure};
 use crate::source::{self, WramWord};
-use canonical::model::Model;
 use core::num::Wrapping;
 use data::assets::intro::{self, BACKED_CELLS};
 use data::assets::samus::{
@@ -124,7 +123,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         appearance: samus_appearance::Rules::VANILLA,
     }));
     let state = rooms::Scoped {
-        rooms: rooms::State::new(actor, Some(Model(backed_grid(previous)?))),
+        rooms: rooms::State::new(actor, Some(backed_grid(previous)?)),
         finished_frames: clock,
     };
     let seeded = ProductionSeed::IntroRooms(Box::new(state));
@@ -220,24 +219,24 @@ pub(super) fn actor(wram: &[u8], content: &appearance::Content) -> Result<rooms:
     }
     Ok(rooms::Actor {
         samus,
-        health: Model(health_tail::decode(wram, None)?),
-        shots: Model(Box::new(shots)),
-        carry: Model(rooms::ActorCarry {
+        health: health_tail::decode(wram, None)?,
+        shots: Box::new(shots),
+        carry: rooms::ActorCarry {
             selection: match observed.selected {
                 0 => Selection::None,
                 1 => Selection::Item(SelectableItem::Ammo(Ammo::Missiles)),
                 _ => return Err(data_failure(None, "intro room prior item selection")),
             },
             demo: observed.demo,
-        }),
-        turns: Model(samus_intro_turns::IntroTurnsState {
+        },
+        turns: samus_intro_turns::IntroTurnsState {
             radius: observed.radius,
             poses: samus_intro_turns::PoseHistory {
                 last: pose(observed.prior_pose)?,
                 older: pose(observed.older_pose)?,
             },
             previous_centre: observed.previous,
-        }),
+        },
     })
 }
 
@@ -418,7 +417,7 @@ pub(super) fn actual(production: &Production, missiles: u16) -> Result<Vec<Obser
         .grid
         .as_ref()
         .ok_or_else(|| data_failure(None, "intro room mirror scope"))?;
-    let mut fields = grid(&backed.0)?;
+    let mut fields = grid(backed)?;
     fields.extend(actor_fields(&state.rooms.actor, missiles)?);
     fields.push(clock(state.finished_frames));
     Ok(fields)
@@ -434,9 +433,9 @@ fn actor_fields(
     actor: &rooms::Actor,
     missiles: u16,
 ) -> Result<[Observation; ACTOR_FIELDS], Outcome> {
-    let carry = &actor.carry.0;
-    let turns = &actor.turns.0;
-    let playhead = actor.samus.appearance.0.animation.playhead;
+    let carry = &actor.carry;
+    let turns = &actor.turns;
+    let playhead = actor.samus.appearance.animation.playhead;
     let selected = match carry.selection {
         Selection::None => 0,
         Selection::Item(SelectableItem::Ammo(Ammo::Missiles)) => 1,
@@ -445,9 +444,9 @@ fn actor_fields(
         }
     };
     Ok(ActorView {
-        centre: actor.samus.movement.0.position,
+        centre: actor.samus.movement.position,
         previous: turns.previous_centre,
-        pose: pose_id(actor.samus.movement.0.pose)?,
+        pose: pose_id(actor.samus.movement.pose)?,
         prior_pose: pose_id(turns.poses.last)?,
         older_pose: pose_id(turns.poses.older)?,
         radius: turns.radius,
@@ -455,10 +454,10 @@ fn actor_fields(
         hold: u16::from(playhead.time_left.0),
         selected,
         missiles,
-        energy: actor.health.0.energy.whole.get(),
+        energy: actor.health.energy.whole.get(),
         demo: carry.demo,
-        cooldown: actor.shots.0.cooldown.0,
-        shots: actor.shots.0.count.0,
+        cooldown: actor.shots.cooldown.0,
+        shots: actor.shots.count.0,
     }
     .observations())
 }
@@ -495,11 +494,11 @@ pub(super) fn opening_fields(
     if let Some(room) = &actors.rooms {
         actual.push(quantity(
             "intro-actor.protection",
-            i64::from(room.actor.health.0.protection.get()),
+            i64::from(room.actor.health.protection.get()),
         ));
         actual.push(quantity(
             "intro-actor.push-hold",
-            i64::from(room.actor.samus.movement.0.knockback.time_left.frames()),
+            i64::from(room.actor.samus.movement.knockback.time_left.frames()),
         ));
         actual.extend(actor_fields(
             &room.actor,
@@ -507,7 +506,7 @@ pub(super) fn opening_fields(
         )?);
         actual.push(quantity(
             "intro-actor.cannon-delay",
-            i64::from(room.actor.samus.appearance.0.cannon.remaining()),
+            i64::from(room.actor.samus.appearance.cannon.remaining()),
         ));
         let kept = actors
             .players_map()

@@ -9,22 +9,23 @@
 //! The animation frame is a byte offset into the list, and the original reads whatever byte
 //! it points at, an operand included, so every offset of a list decodes as an item.
 
-use canonical::Canonical;
-
 use super::{MovementType, POSE_COUNT, PoseId, Poses};
 use crate::rom::{AddressError, Lorom, RomAddress};
+use serde::{Deserialize, Serialize};
 
 /// An animation frame: the byte offset into the pose's delay list the original keeps.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
+)]
 pub struct AnimationFrame(pub u16);
 
 /// Equipment bits as the original's equipped items word holds them, an operand of the
 /// item-dependent instructions.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct ItemBits(pub u16);
 
 /// The poses a transition picks between by Samus's Y speed.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct BySpeed {
     /// When her Y speed is zero.
     pub still: PoseId,
@@ -33,7 +34,7 @@ pub struct BySpeed {
 }
 
 /// A delay list instruction, by the low nybble of its byte.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Instruction {
     /// Nybbles 0 to 5: nothing, the frame stays; the byte is kept.
     NoOp(u8),
@@ -75,7 +76,7 @@ pub enum Instruction {
 }
 
 /// What a delay list holds at a frame.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DelayItem {
     /// Show the frame this many frames.
     Delay(u8),

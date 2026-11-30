@@ -618,20 +618,20 @@ impl Actual {
                 Self::Weapons,
                 OwnedState::WeaponsContact(state),
                 ProductionOutputs::WeaponsContact(outputs),
-            ) => Ok(weapons::actual(&state.0, outputs)),
+            ) => Ok(weapons::actual(state, outputs)),
             (
                 Self::ShotDrawing,
                 OwnedState::WeaponsContact(state),
                 ProductionOutputs::WeaponsContactDrawing(outputs),
-            ) => super::shot_drawing::actual(&state.0, outputs, cut),
+            ) => super::shot_drawing::actual(state, outputs, cut),
             (Self::Camera, OwnedState::Camera(state), ProductionOutputs::Camera(outputs)) => {
-                Ok(camera::actual(&state.0, outputs))
+                Ok(camera::actual(state, outputs))
             }
             (
                 Self::Appearance(content),
                 OwnedState::Appearance(state),
                 ProductionOutputs::Appearance(_),
-            ) => Ok(appearance::actual(&state.0, content)),
+            ) => Ok(appearance::actual(state, content)),
             (Self::Progress, OwnedState::Progress(state), ProductionOutputs::Progress) => {
                 Ok(progress::actual(state))
             }
@@ -657,13 +657,13 @@ impl Actual {
             (Self::Connected { content, .. }, OwnedState::Connected(state)) => {
                 Ok(super::connected::actual(state, &content.appearance, None))
             }
-            (Self::Weapons, OwnedState::WeaponsContact(state)) => Ok(weapons::initial(&state.0)),
+            (Self::Weapons, OwnedState::WeaponsContact(state)) => Ok(weapons::initial(state)),
             (Self::ShotDrawing, OwnedState::WeaponsContact(state)) => {
-                Ok(super::shot_drawing::held(&state.0))
+                Ok(super::shot_drawing::held(state))
             }
-            (Self::Camera, OwnedState::Camera(state)) => Ok(camera::initial(&state.0)),
+            (Self::Camera, OwnedState::Camera(state)) => Ok(camera::initial(state)),
             (Self::Appearance(content), OwnedState::Appearance(state)) => {
-                Ok(appearance::actual(&state.0, content))
+                Ok(appearance::actual(state, content))
             }
             (Self::Progress, OwnedState::Progress(state)) => Ok(progress::actual(state)),
             (Self::ColourEffects, OwnedState::Zebes(state)) => {

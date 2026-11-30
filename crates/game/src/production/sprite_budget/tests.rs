@@ -1,9 +1,8 @@
-use canonical::model::{Model, pin_holds};
 use data::spritemap::{SpriteAttributes, SpriteSize};
 use types::Pair;
 use types::sprite_budget::{Placing, SlotsUsed};
 
-use super::{Refusal, SlotsPin};
+use super::Refusal;
 use crate::exact::oam::{HIDDEN_Y, Unencodable};
 use crate::intent::{self, SpriteDraw, SpritePiece};
 use crate::state::video::{NmiBatch, OamEntry};
@@ -23,7 +22,7 @@ const SMALL: intent::Placing = intent::Placing::Mapped(SpriteSize::Small);
 
 fn from(used: u16) -> NmiBatch {
     NmiBatch {
-        sprites: Model(SlotsUsed(used)),
+        sprites: SlotsUsed(used),
         ..NmiBatch::default()
     }
 }
@@ -35,11 +34,6 @@ fn pieces(count: u16, placing: intent::Placing) -> SpriteDraw {
 }
 
 #[test]
-fn the_slots_used_have_the_pinned_shape() {
-    assert_eq!(pin_holds::<SlotsPin>(), Ok(()));
-}
-
-#[test]
 fn a_capped_picture_loses_the_pieces_past_a_full_table() {
     let mut batch = from(126);
     batch
@@ -47,7 +41,7 @@ fn a_capped_picture_loses_the_pieces_past_a_full_table() {
         .unwrap();
     assert_eq!(batch.oam.low[127].tile, 1);
     assert_eq!(batch.oam.low[0], OamEntry::default());
-    assert_eq!(batch.sprites, Model(SlotsUsed(128)));
+    assert_eq!(batch.sprites, SlotsUsed(128));
 }
 
 #[test]
@@ -57,7 +51,7 @@ fn a_wrapping_picture_runs_on_from_the_first_slot() {
         .draw_sprites(Placing::Wrapping, &pieces(2, SMALL))
         .unwrap();
     assert_eq!([batch.oam.low[127].tile, batch.oam.low[0].tile], [0, 1]);
-    assert_eq!(batch.sprites, Model(SlotsUsed(1)));
+    assert_eq!(batch.sprites, SlotsUsed(1));
 }
 
 #[test]
@@ -67,7 +61,7 @@ fn a_lone_piece_past_a_full_table_lands_in_the_size_settings() {
         .draw_sprites(Placing::Wrapping, &pieces(1, intent::Placing::Lone))
         .unwrap();
     assert_eq!(batch.oam.high[4..8], [5, 9, 0, 0]);
-    assert_eq!(batch.sprites, Model(SlotsUsed(130)));
+    assert_eq!(batch.sprites, SlotsUsed(130));
 }
 
 #[test]
@@ -88,7 +82,7 @@ fn a_wrapping_picture_on_a_full_table_with_high_bits_is_refused_whole() {
         .unwrap();
     assert_eq!(batch.oam.high[0..4], [5, 9, 0, 0]);
     assert_eq!(batch.oam.low[1].tile, 1);
-    assert_eq!(batch.sprites, Model(SlotsUsed(2)));
+    assert_eq!(batch.sprites, SlotsUsed(2));
 }
 
 #[test]
@@ -98,7 +92,7 @@ fn a_draw_at_the_reach_is_refused() {
         batch.draw_sprites(Placing::Wrapping, &pieces(1, intent::Placing::Lone)),
         Err(Refusal::PastTheReach)
     );
-    assert_eq!(batch.sprites, Model(SlotsUsed(136)));
+    assert_eq!(batch.sprites, SlotsUsed(136));
 }
 
 #[test]
@@ -107,7 +101,7 @@ fn the_finish_hides_the_slots_no_draw_reached() {
     batch.finalise_oam();
     assert!(batch.oam.low[..3].iter().all(|entry| entry.y == 0));
     assert!(batch.oam.low[3..].iter().all(|entry| entry.y == HIDDEN_Y));
-    assert_eq!(batch.sprites, Model(SlotsUsed(0)));
+    assert_eq!(batch.sprites, SlotsUsed(0));
 
     let mut full = from(128);
     full.finalise_oam();
@@ -123,8 +117,5 @@ fn a_leftover_write_past_a_full_table_is_refused() {
     );
     let mut batch = from(4);
     batch.write_clipped_puff_x(7).unwrap();
-    assert_eq!(
-        (batch.oam.low[4].x, batch.sprites),
-        (7, Model(SlotsUsed(4)))
-    );
+    assert_eq!((batch.oam.low[4].x, batch.sprites), (7, SlotsUsed(4)));
 }

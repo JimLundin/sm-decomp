@@ -162,7 +162,7 @@ pub(in crate::replay) fn actual(
     let state = prod
         .blackout()
         .ok_or_else(|| data_failure(None, "blackout projection"))?;
-    let o = &state.owners.0;
+    let o = &state.owners;
     let scene = &o.scene;
     let (phase, wait) = phase_and_wait(scene.phase);
     let regs = &state.video.committed;

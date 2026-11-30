@@ -2,7 +2,6 @@
 
 use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source;
-use canonical::model::Model;
 use core::num::Wrapping;
 use data::level::Block;
 use game::{
@@ -118,7 +117,7 @@ pub(super) fn observed(record: &FrameRecord) -> Result<State, Outcome> {
     Ok(State {
         width,
         cells,
-        placement: Model(placement),
+        placement,
         displayed: Mode7 {
             select: Mode7Select(record.ppu.m7sel),
             matrix: [scale_x, shear_x, shear_y, scale_y],
@@ -134,7 +133,7 @@ pub(super) fn observed(record: &FrameRecord) -> Result<State, Outcome> {
         view: View {
             hud: view.hud,
             select: view.transform.select,
-            room: Model(RoomView {
+            room: RoomView {
                 mode: if view.room.is_mode7() {
                     ScreenMode::Affine
                 } else {
@@ -170,7 +169,7 @@ pub(super) fn observed(record: &FrameRecord) -> Result<State, Outcome> {
                     },
                     hold: HoldTurns(view.rotation.hold),
                 },
-            }),
+            },
             rotation: view.rotation,
         },
     })
@@ -214,7 +213,7 @@ pub(super) fn fields(state: &State) -> Vec<Observation> {
             view_bytes(
                 view.hud,
                 view.mode(),
-                match view.room.0.split {
+                match view.room.split {
                     ViewSplit::HudAbove(ScreenLines(lines)) => {
                         u8::try_from(lines).unwrap_or(u8::MAX)
                     }
@@ -229,7 +228,7 @@ pub(super) fn fields(state: &State) -> Vec<Observation> {
         part("cells", grid(state.width, &state.cells)),
         part(
             "placement",
-            canonical::to_bytes(&placement(state.placement.0)),
+            canonical::to_bytes(&placement(state.placement)),
         ),
         part("haze", canonical::to_bytes(&state.haze)),
     ]
@@ -255,7 +254,7 @@ pub(super) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome
         part("cells", grid(state.width, &state.cells)),
         part(
             "placement",
-            canonical::to_bytes(&placement(state.placement.0)),
+            canonical::to_bytes(&placement(state.placement)),
         ),
         part("haze", canonical::to_bytes(&state.haze)),
     ])

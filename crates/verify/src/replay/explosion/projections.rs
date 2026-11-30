@@ -1,9 +1,9 @@
 //! Native cinematic object and event projection. All observations are read after the cut.
 
-use super::super::{compare::Observation, data_failure, readers::ExpectedCut, result::Outcome};
+use super::super::compare::{Observation, framed};
+use super::super::{data_failure, readers::ExpectedCut, result::Outcome};
 use super::drawing::{bytes, quantity, visible, words};
 use super::{DESTINATION, FINISHED, FLOW, PENDING, STAGE, byte, word};
-use canonical::model::Model;
 use oracle_record::FrameRecord;
 
 /// The native drawing slots retain their launch identity until the track ends.
@@ -156,9 +156,10 @@ impl Observed {
             ),
             bytes(
                 "health",
-                canonical::to_bytes(&Model::<game::production::health_tail::HealthPin>(
-                    super::super::health_tail::decode(&now.wram, Some(now.index))?,
-                )),
+                framed(&super::super::health_tail::decode(
+                    &now.wram,
+                    Some(now.index),
+                )?),
             ),
         ];
         if stage == 0 {

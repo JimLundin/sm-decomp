@@ -2,11 +2,6 @@ use super::*;
 use crate::state::video::{ColourWrite, FixedColour};
 
 #[test]
-fn the_load_pin_holds_the_traced_shape() {
-    assert_eq!(validate_pin(), Ok(()));
-}
-
-#[test]
 fn direct_black_preserves_the_next_nmi_colour_writes() {
     let queued = [ColourWrite(0x25), ColourWrite(0x4c), ColourWrite(0x91)];
     let mut video = Video::default();

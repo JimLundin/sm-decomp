@@ -19,7 +19,7 @@ impl super::State {
         inputs: CameraFrame,
         rules: &Rules,
     ) -> Camera {
-        let mut camera = self.camera.0;
+        let mut camera = self.camera;
         camera_semantic::step(
             &mut camera,
             rules.camera.get(),

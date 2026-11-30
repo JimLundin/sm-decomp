@@ -1,11 +1,6 @@
 use super::*;
 
 #[test]
-fn the_compared_animation_keeps_its_shape() {
-    assert_eq!(canonical::model::pin_holds::<AnimationPin>(), Ok(()));
-}
-
-#[test]
 #[ignore = "requires the pinned record cache, ROM and early Map fixture"]
 fn early_map_restores_between_frames_and_refuses_a_missing_map() {
     let sources = Sources {

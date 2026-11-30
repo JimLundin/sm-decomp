@@ -31,7 +31,7 @@ impl Cannon {
         mode: types::weapons::UpdateMode,
         content: &missiles::Content,
     ) -> Result<(w1::UpdateInput, bool), Fault> {
-        let body = &actor.samus.movement.0;
+        let body = &actor.samus.movement;
         let muzzle = |pose| content.muzzle_for(pose).map_err(Fault::IntroWeapon);
         let distance = |direction: Direction| {
             let (whole, fraction) = self.travels[direction].0.words();
@@ -52,7 +52,7 @@ impl Cannon {
                     new_press: pad.pressed.any(button::SHOOT),
                     previous_new_press: self.previous_movie[binding],
                     muzzle: muzzle(body.pose)?,
-                    previous_muzzle: muzzle(actor.turns.0.poses.older)?.aim,
+                    previous_muzzle: muzzle(actor.turns.poses.older)?.aim,
                     moving_muzzle: body.pose.action == Action::Running,
                     pending_aim: self.pending.map(heading),
                     centre: w1::SamusCentre(w1::Axes {
@@ -77,7 +77,7 @@ impl Cannon {
 
     /// The weapons' supplies, with her missile count from samus-intro-entry's State.
     pub(super) fn supplies(&self, actor: &rooms::Actor, missiles: u16) -> missiles::Supplies {
-        let selection = actor.carry.0.selection;
+        let selection = actor.carry.selection;
         missiles::Supplies {
             ammo: missiles,
             selected: selection.item() == Some(SelectableItem::Ammo(Ammo::Missiles)),
@@ -94,11 +94,11 @@ impl Cannon {
         eligible: bool,
         content: &missiles::Content,
     ) -> Result<Vec<w1::MissileCandidate>, Fault> {
-        let selection = actor.carry.0.selection;
+        let selection = actor.carry.selection;
         let mut supplies = self.supplies(actor, *missiles);
         let mut world = Contacts::default();
         let result = missiles::update(
-            &mut actor.shots.0,
+            &mut actor.shots,
             input,
             &mut supplies,
             eligible,
@@ -115,7 +115,7 @@ impl Cannon {
         }
         *missiles = supplies.ammo;
         if !supplies.selected && selection.item() == Some(SelectableItem::Ammo(Ammo::Missiles)) {
-            actor.carry.0.selection = Selection::None;
+            actor.carry.selection = Selection::None;
         }
         self.protection = supplies.protection;
         Ok(result.candidates)

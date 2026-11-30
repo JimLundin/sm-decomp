@@ -13,7 +13,7 @@ impl super::State {
         hit: Option<Contact>,
         rules: &Rules,
     ) -> samus_health::PlayedFrame {
-        self.health.0.play_frame(impact(hit), &rules.health)
+        self.health.play_frame(impact(hit), &rules.health)
     }
 
     /// The whole energy the frame's hit leaves her, before the frame's loss: what her hurt
@@ -26,7 +26,7 @@ impl super::State {
     ) -> types::WholeEnergy {
         samus_health::State {
             pending_loss: samus_health::EnergyLoss::ZERO,
-            ..self.health.0
+            ..self.health
         }
         .play_frame(impact(hit), &rules.health)
         .state

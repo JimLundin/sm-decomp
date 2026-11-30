@@ -1,31 +1,18 @@
 //! The station cinematic after the elevator's blackout, including its settled drawing outputs.
 
-use canonical::{
-    Canonical,
-    model::{Model, Pinned},
-};
 use data::assets::explosion::Station;
 use screens_explosion::{
     FrameCompletion, MapRegion, MusicBusy, OriginOutsideRows, PiecePlace, PublishedPicture,
     SceneDraw, SceneEvent,
 };
+use serde::{Deserialize, Serialize};
 use types::Pair;
 use types::explosion::{ExplosionStage, ExplosionState};
 use types::sprite_budget::{Draw, Placing};
 use world_palette_effects::Request;
 
 use crate::intent::{self, SpriteDraw, SpritePiece};
-use crate::state::owned::ColoursPin;
 use crate::state::video::{NmiBatch, Oam};
-
-/// The complete clean scene's checkpoint representation.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ScenePin;
-impl Pinned for ScenePin {
-    type State = ExplosionState;
-    const NAME: &'static str = "production-station-explosion";
-    const SHAPE: u64 = 0x0378_5035_0A22_E6BB;
-}
 
 /// Independently scheduled completion and the post-service music reply.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,7 +47,7 @@ impl Rules {
 }
 
 /// Destination carried from the elevator through both cinematics.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Destination {
     /// The marked station at the Landing Site.
     LandingSite,
@@ -69,16 +56,16 @@ pub enum Destination {
 }
 
 /// The complete scene and the receiving owners carried from the elevator.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     /// The clean model's whole state.
-    pub scene: Model<ScenePin>,
+    pub scene: ExplosionState,
     /// Destination selected by the incoming scheduler.
     pub destination: Destination,
     /// Number of completed frames.
     pub finished: u16,
     /// Health crossing the station and flight.
-    pub health: Model<crate::production::health_tail::HealthPin>,
+    pub health: samus_health::State,
     /// Energy capacity.
     pub maximum: u16,
     /// Options selecting the flight's caption.
@@ -87,7 +74,7 @@ pub struct State {
     pub oam: Oam,
     /// The display's palette, including the navigation lights, and the colour effects'
     /// complete State, which writes it.
-    pub colours: Model<ColoursPin>,
+    pub colours: crate::production::played::zebes::Colours,
 }
 
 /// The affine matrix, integer scroll and pivot of the station's plane.
@@ -153,14 +140,14 @@ impl State {
         oam: Oam,
     ) -> Self {
         Self {
-            scene: Model(ExplosionState::begun()),
+            scene: ExplosionState::begun(),
             finished,
-            health: Model(health),
+            health,
             maximum,
             destination,
             japanese_subtitles,
             oam,
-            colours: Model(colours),
+            colours,
         }
     }
 
@@ -169,7 +156,7 @@ impl State {
             return Err(Fault::State);
         }
         world_palette_effects::check_state(
-            &self.colours.0.effects,
+            &self.colours.effects,
             &content.effects,
             world_palette_effects::Rules::REFERENCE,
         )
@@ -182,7 +169,7 @@ impl State {
         rules: Rules,
         cut: Cut,
     ) -> Result<Output, Fault> {
-        if self.scene.0.stage == ExplosionStage::Complete {
+        if self.scene.stage == ExplosionStage::Complete {
             return Err(Fault::ZebesFlight);
         }
         let (completion, music, frames) = match cut {
@@ -194,7 +181,7 @@ impl State {
         };
         let mut next = self.clone();
         let report = screens_explosion::step(
-            &mut next.scene.0,
+            &mut next.scene,
             completion,
             music,
             &content.scene,
@@ -227,7 +214,7 @@ impl State {
     /// The affine plane the scene's pose describes.
     fn plane(&self, content: &Station) -> Result<AffinePlane, Fault> {
         use types::flight::{Angle, Plane, Zoom, whole_pixels};
-        let pose = self.scene.0.pose;
+        let pose = self.scene.pose;
         let plane = Plane {
             angle: Angle(pose.angle.0),
             zoom: Zoom::new(pose.zoom.0).ok_or(Fault::State)?,
@@ -259,7 +246,7 @@ impl State {
                 });
             }
             SceneEvent::ReplaceSpacePalette(id) if id == &content.scene.space_palette => {
-                self.colours.0.palette = content.palette.clone();
+                self.colours.palette = content.palette.clone();
             }
             SceneEvent::StopColourEffects => requests.push(Request::StopAll),
             SceneEvent::StartColourEffect(effect) => requests.push(Request::Start(*effect)),
@@ -294,7 +281,7 @@ impl State {
         requests: &[Request],
         frames: u8,
     ) -> Result<(), Fault> {
-        let super::zebes::Colours { palette, effects } = &mut self.colours.0;
+        let super::zebes::Colours { palette, effects } = &mut self.colours;
         // The current palette, which each publish uploads: the colours as the frame finds them.
         world_palette_effects::play_cut(effects, &content.effects, rules, requests, frames, palette)
             .map_err(Fault::ColourEffect)

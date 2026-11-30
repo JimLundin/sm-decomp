@@ -89,7 +89,7 @@ pub(super) fn actual(
     let OwnedState::Flashback(state) = production.state() else {
         return Err(data_failure(cut, "flashback owned scope"));
     };
-    let mut observations = expected::state(&state.0);
+    let mut observations = expected::state(state);
     observations.extend(expected::effects(output.effects));
     let colours = if let Some(colours) = output.colours {
         let mut palette = Palette([Colour::BLACK; PALETTE_SLOTS]);

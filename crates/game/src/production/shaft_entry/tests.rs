@@ -28,12 +28,9 @@ fn the_escape_setup_closes_four_cells_and_keeps_the_display_settings() {
     assert_eq!(entry.view.transform().select, Mode7Select(65));
     assert_eq!(entry.view.mode(), BgMode::AFFINE);
     assert_eq!(entry.haze, Haze::Red);
-    assert_eq!(
-        entry.placement.0,
-        DoorPlacement::Pending(Pair { x: 2, y: 1 })
-    );
+    assert_eq!(entry.placement, DoorPlacement::Pending(Pair { x: 2, y: 1 }));
     entry.run_blocks();
-    assert_eq!(entry.placement.0, DoorPlacement::Absent);
+    assert_eq!(entry.placement, DoorPlacement::Absent);
     for (index, actual) in entry.cells.iter().enumerate() {
         assert_eq!(actual.tile, block.tile);
         let sealed = [5, 8, 11, 14].contains(&index);
@@ -46,10 +43,4 @@ fn the_escape_setup_closes_four_cells_and_keeps_the_display_settings() {
             }
         );
     }
-}
-
-#[test]
-fn the_pins_hold() {
-    assert_eq!(canonical::model::pin_holds::<ViewPin>(), Ok(()));
-    assert_eq!(canonical::model::pin_holds::<PlacementPin>(), Ok(()));
 }

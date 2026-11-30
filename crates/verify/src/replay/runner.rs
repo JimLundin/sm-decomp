@@ -333,7 +333,7 @@ fn pending_write(production: &Production) -> bool {
     let cartridge = if let OwnedState::SaveFiles(state) = production.state() {
         &state.cartridge
     } else if let OwnedState::Blackout(state) = production.state() {
-        &state.owners.0.files.cartridge
+        &state.owners.files.cartridge
     } else {
         return false;
     };

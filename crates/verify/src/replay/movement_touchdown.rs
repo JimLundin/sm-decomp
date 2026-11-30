@@ -6,7 +6,6 @@ use std::{
 };
 
 use audio_transport::{CueId, OfferPermission, SenderProgress};
-use canonical::model::Model;
 use game::production::{
     AdvanceInput, MovementInputs, Production, ProductionContent, ProductionOutputs,
     ProductionRules, ProductionSeed,
@@ -258,15 +257,15 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         air: super::appearance::air(wram)?,
     };
     let state = State {
-        movement: Model(samus),
-        figure: Model(Figure {
+        movement: samus,
+        figure: Figure {
             pose: samus.pose,
             sprite: preceding.sprite,
-        }),
-        audio: Model(Box::new(sender_offer::silent_transport(
+        },
+        audio: Box::new(sender_offer::silent_transport(
             audio_transport::SoundGroup::Contact,
             owned_contact.seed,
-        ))),
+        )),
     };
     let content = ProductionContent::MovementTouchdown(
         content.movement,

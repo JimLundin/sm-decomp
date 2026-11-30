@@ -68,7 +68,7 @@ impl DiscoveryRoom {
         let art = content.discovery.as_ref().ok_or(Fault::DiscoveryRoom)?;
         let phase = self.playback.phase();
         let turn = self.playback.turn(
-            playback::WholeX(room.actor.samus.movement.0.position.x.pixel().0),
+            playback::WholeX(room.actor.samus.movement.position.x.pixel().0),
             playback::CrossfadeCount(dissolve),
         );
         let request = if closes {
@@ -106,11 +106,11 @@ impl DiscoveryRoom {
                     {
                         // Residual (#1188): samus-intro-turns runs this release turn under
                         // recorded control (it begins in Watch); game runs none of its turn here.
-                        room.actor.carry.0.demo = rooms::DemoPad::default();
+                        room.actor.carry.demo = rooms::DemoPad::default();
                     }
                     _ => return Err(Fault::IntroControls),
                 }
-                let position = room.actor.samus.movement.0.position;
+                let position = room.actor.samus.movement.position;
                 Ok(discovery::RoomView {
                     centre: Pair {
                         x: i32::from(position.x.pixel().0),

@@ -3,14 +3,13 @@
 //! The game reads this memory back and shows its stale contents, so the State holds the
 //! image itself; meaning for widescreen and HD art travels in the intent output instead.
 
-use canonical::Canonical;
-use canonical::model::Model;
 use data::assets::art::{Cell, PaletteRow, TileRef};
 pub use data::dma::BusAddress;
 pub use data::pose::tiles::{GraphicsRef, TileDefinitionId};
+use serde::{Deserialize, Serialize};
 
 use super::video_flags::{Flag, FlagSet};
-use crate::production::sprite_budget::{NO_SLOTS, SlotsPin};
+use crate::production::sprite_budget::NO_SLOTS;
 
 /// VRAM's size in 16-bit words: 64 KiB.
 pub const VRAM_WORDS: usize = 0x8000;
@@ -22,24 +21,24 @@ pub const OAM_SPRITES: usize = 128;
 pub const OAM_HIGH_BYTES: usize = OAM_SPRITES / 4;
 
 /// A BGR555 colour as CGRAM holds it.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Colour(pub u16);
 
 /// A word address within VRAM.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct VramWord(pub u16);
 
 /// One of a background's eight palettes.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BgPalette(pub u8);
 
 /// A background tile's number, ten bits.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TileNumber(pub u16);
 
 /// One background tilemap cell: the tile and how it's drawn. The PPU's word is
 /// [`TilemapEntry::word`], and [`TilemapEntry::from_word`] gives every word back exactly.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TilemapEntry {
     /// The tile.
     pub tile: TileNumber,
@@ -125,7 +124,7 @@ impl From<TilemapEntry> for Cell {
 }
 
 /// One OAM low-table entry, in the PPU's byte order.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct OamEntry {
     /// X, low eight bits; the ninth is in the high table.
     pub x: u8,
@@ -138,9 +137,10 @@ pub struct OamEntry {
 }
 
 /// OAM: the low table and the high table of X ninth bits and size bits.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Oam {
     /// One entry per sprite.
+    #[serde(with = "serde_big_array::BigArray")]
     pub low: [OamEntry; OAM_SPRITES],
     /// Two bits per sprite.
     pub high: [u8; OAM_HIGH_BYTES],
@@ -156,11 +156,12 @@ impl Default for Oam {
 }
 
 /// The PPU's memories.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct VideoMemory {
     /// VRAM, exactly `VRAM_WORDS` words; the encoding consumer checks its admitted size.
     pub vram: Vec<u16>,
     /// CGRAM.
+    #[serde(with = "serde_big_array::BigArray")]
     pub cgram: [Colour; CGRAM_COLOURS],
     /// OAM.
     pub oam: Oam,
@@ -177,7 +178,7 @@ impl Default for VideoMemory {
 }
 
 /// A background or the sprite layer.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layer {
     /// Background 1.
     Bg1,
@@ -209,7 +210,7 @@ impl Flag for Layer {
 pub type Layers = FlagSet<Layer>;
 
 /// A background's scroll.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Scroll {
     /// Horizontal.
     pub x: u16,
@@ -228,7 +229,7 @@ impl Scroll {
 }
 
 /// The screen's brightness, from black up to full.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Brightness(pub u8);
 
 /// The PPU register mirrors the NMI commits, and the registers the PPU holds.
@@ -236,7 +237,7 @@ pub struct Brightness(pub u8);
 /// One field per architectural register the game writes. A packed register keeps the PPU's
 /// bit layout in its newtype, the byte the game writes, so it goes back out unchanged.
 // open: the packed registers split into their parts as the line program (D11) reads them.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Registers {
     /// Whether the screen is blanked.
     pub forced_blank: bool,
@@ -290,11 +291,11 @@ impl Registers {
 pub const BACKGROUNDS: usize = 4;
 
 /// OBSEL: the sprite sizes, the tile base and the second table's gap.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ObjectSelect(pub u8);
 
 /// BGMODE: the mode in the low three bits, BG3's priority, then each background's tile size.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BgMode(pub u8);
 
 impl BgMode {
@@ -311,23 +312,23 @@ impl BgMode {
 }
 
 /// MOSAIC: the block size and the backgrounds it applies to.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Mosaic(pub u8);
 
 /// `BGnSC`: a tilemap's VRAM base and its size in screens.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TilemapBase(pub u8);
 
 /// BG12NBA or BG34NBA: two backgrounds' tile bases, a nibble each.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TileBases(pub u8);
 
 /// SETINI: interlace, overscan, pseudo-hires and external sync.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DisplaySettings(pub u8);
 
 /// Mode 7's registers.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Mode7 {
     /// M7SEL: the screen-over behaviour and the flips.
     pub select: Mode7Select,
@@ -338,16 +339,16 @@ pub struct Mode7 {
 }
 
 /// M7SEL.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Mode7Select(pub u8);
 
 /// A window register byte in the PPU's layout: W12SEL, W34SEL or WOBJSEL's enables and
 /// inversions, or WBGLOG and WOBJLOG's combining logic.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WindowSettings(pub u8);
 
 /// The two windows' settings and edges.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Windows {
     /// W12SEL, W34SEL, WOBJSEL.
     pub select: [WindowSettings; 3],
@@ -360,7 +361,7 @@ pub struct Windows {
 }
 
 /// Colour math's registers.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ColourMath {
     /// CGWSEL: where colour math applies and what it adds.
     pub select: ColourMathSelect,
@@ -371,15 +372,15 @@ pub struct ColourMath {
 }
 
 /// CGWSEL.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ColourMathSelect(pub u8);
 
 /// CGADSUB.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ColourMathLayers(pub u8);
 
 /// The fixed colour's three 5-bit components.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FixedColour {
     /// Red.
     pub red: u8,
@@ -390,7 +391,7 @@ pub struct FixedColour {
 }
 
 /// A COLDATA write: an intensity and the components it sets.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ColourWrite(pub u8);
 
 /// COLDATA's intensity bits.
@@ -426,7 +427,7 @@ impl FixedColour {
 pub const SCROLL_BITS: u16 = 0x03FF;
 
 /// Which way a DMA moves its bytes (DMAP bit 7).
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DmaDirection {
     /// A bus to B bus: memory to a PPU register.
     #[default]
@@ -437,7 +438,7 @@ pub enum DmaDirection {
 
 /// How a DMA steps its A-bus address (DMAP bits 3-4). Both fixed encodings are kept: the
 /// hardware treats them alike and the registers hold whichever was written.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DmaAddressStep {
     /// Up by one a byte.
     #[default]
@@ -452,7 +453,7 @@ pub enum DmaAddressStep {
 
 /// Which B-bus registers a DMA writes and in what order (DMAP bits 0-2). Encodings 5 to 7
 /// repeat 1 to 3 on the hardware and are kept as written.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DmaPattern {
     /// One register a byte.
     #[default]
@@ -474,7 +475,7 @@ pub enum DmaPattern {
 }
 
 /// A DMA channel's control register, DMAP ($43x0).
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DmaControl {
     /// Bit 7.
     pub direction: DmaDirection,
@@ -581,7 +582,7 @@ impl From<DmaControl> for u8 {
 }
 
 /// A DMA channel's B-bus register, BBAD ($43x1): the PPU register the transfer addresses.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BBusRegister {
     /// OAMDATA, $2104.
     OamData,
@@ -645,7 +646,7 @@ impl From<BBusRegister> for u8 {
 }
 
 /// One DMA channel's registers as the last transfer left them ($43x0 to $43xA).
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DmaChannel {
     /// DMAP: the direction, the addressing and the transfer pattern.
     pub control: DmaControl,
@@ -750,7 +751,7 @@ impl Video {
 pub const DMA_CHANNELS: usize = 8;
 
 /// Where a queued VRAM upload's words come from.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub enum VramSource {
     /// Words from a State buffer, as the NMI's DMA reads them.
     Words {
@@ -764,7 +765,7 @@ pub enum VramSource {
 }
 
 /// Words of ROM graphics: where they start and how many.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RomWords {
     /// The first word.
     pub from: GraphicsRef,
@@ -773,7 +774,7 @@ pub struct RomWords {
 }
 
 /// Samus's reserved tile transfers, latched until the next room turn prepares a picture.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StandingStrips {
     /// First upper-body row.
     pub upper_first: Option<RomWords>,
@@ -787,7 +788,7 @@ pub struct StandingStrips {
 
 /// Samus's tile uploads the next requested NMI makes: the tiles definition of each half her
 /// drawing queued this frame (bank `$92` log, `$92:8000`; bank `$80` log, `$80:9376`).
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SamusTileUploads {
     /// The top half's.
     pub top: Option<TileDefinitionId>,
@@ -796,7 +797,7 @@ pub struct SamusTileUploads {
 }
 
 /// A level tilemap upload's part: where it lands and how many bytes it writes.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TilemapPart {
     /// Its first word in VRAM.
     pub to: VramWord,
@@ -806,7 +807,7 @@ pub struct TilemapPart {
 
 /// Upload requests since the last NMI commit: the transfer consumer makes the upload while
 /// the low byte is nonzero, then clears it.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct UploadRequests(pub u16);
 
 impl UploadRequests {
@@ -838,7 +839,7 @@ pub const ROW_WORDS: usize = 34;
 /// A block column's tilemap upload (bank `$80` log, `$80:A9DE`): its two 8x8 columns go
 /// down the tilemap from the column's row, the part past the tilemap's bottom wrapping to its
 /// top.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ColumnUpload {
     /// The left 8x8 column.
     pub left: [TilemapEntry; COLUMN_WORDS],
@@ -855,11 +856,13 @@ pub struct ColumnUpload {
 /// A block row's tilemap upload (bank `$80` log, `$80:AB78`): its two 8x8 rows go along the
 /// tilemap from the row's column, the part past the screen's right edge wrapping to the other
 /// screen.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RowUpload {
     /// The top 8x8 row.
+    #[serde(with = "serde_big_array::BigArray")]
     pub top: [TilemapEntry; ROW_WORDS],
     /// The bottom one.
+    #[serde(with = "serde_big_array::BigArray")]
     pub bottom: [TilemapEntry; ROW_WORDS],
     /// The part to the screen's right edge.
     pub first: TilemapPart,
@@ -882,7 +885,7 @@ impl Default for RowUpload {
 }
 
 /// One background's level uploads.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LayerUploads {
     /// The block column scrolling across last built.
     pub column: ColumnUpload,
@@ -895,7 +898,7 @@ pub struct LayerUploads {
 ///
 /// `exact::tilemap::expose` builds them (bank `$80` log, `$80:A3DF`) and the NMI's scrolling
 /// DMAs upload them (`exact::tilemap::commit_exposures`, `$80:8CD8`, `$80:8DAC`).
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LevelUploads {
     /// BG1's, from layer 1.
     pub bg1: LayerUploads,
@@ -913,7 +916,7 @@ impl Default for VramSource {
 }
 
 /// How VRAM's address moves after each word an upload writes.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum VramStep {
     /// To the next word: along a tilemap row.
     #[default]
@@ -934,7 +937,7 @@ impl VramStep {
 }
 
 /// A queued VRAM upload.
-#[derive(Canonical, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct VramTransfer {
     /// Where it lands.
     pub to: VramWord,
@@ -946,7 +949,7 @@ pub struct VramTransfer {
 
 /// What the next requested NMI commits.
 // open: the HDMA channel table joins with HDMA objects (B6).
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct NmiBatch {
     /// The register mirrors. Their fixed colour is unused: the NMI writes COLDATA from
     /// `fixed_colour`.
@@ -956,8 +959,9 @@ pub struct NmiBatch {
     /// The OAM buffer.
     pub oam: Oam,
     /// The sprite budget's State: the slots its draws took so far this frame.
-    pub sprites: Model<SlotsPin>,
+    pub sprites: types::sprite_budget::SlotsUsed,
     /// The palette buffer, which every requested NMI uploads to CGRAM whole.
+    #[serde(with = "serde_big_array::BigArray")]
     pub cgram: [Colour; CGRAM_COLOURS],
     /// The VRAM uploads, in queue order.
     pub vram: Vec<VramTransfer>,
@@ -986,7 +990,7 @@ impl Default for NmiBatch {
 }
 
 /// Video: the memories, what's committed and what's queued.
-#[derive(Canonical, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Video {
     /// The PPU's memories.
     pub memory: VideoMemory,

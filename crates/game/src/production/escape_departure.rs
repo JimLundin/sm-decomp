@@ -5,8 +5,8 @@ use super::{
     AdmissionFault, ProductionFault, ProductionOutputs, Unsupported, blackout, save_files,
 };
 use crate::state::video::{DMA_CHANNELS, Video};
-use canonical::{Canonical, model::Model};
 use data::assets::countdown::IndirectHdmaStart;
+use serde::{Deserialize, Serialize};
 use types::landing_load::Destination;
 use types::zebes::SubtitleChoice;
 
@@ -22,7 +22,7 @@ pub struct Content {
 }
 
 /// Remaining room owners at the elevator.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Shaft {
     /// The scene, live room picture, profile and cartridge.
     pub blackout: blackout::State,
@@ -37,15 +37,15 @@ pub struct Shaft {
 }
 
 /// The running cinematics retain the cartridge completed at the elevator.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Cinematics {
     /// Station, flight and receiving loader.
     pub run: departure::Run,
-    files: Model<save_files::SaveFilesPin>,
+    files: Box<crate::production::save_files::State>,
 }
 
 /// The single selected continuation from the shaft to the Landing Site.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub enum State {
     /// The room, including its interrupted write and queued picture.
     Shaft(Box<Shaft>),
@@ -72,8 +72,8 @@ impl State {
 
     pub(super) const fn files(&self) -> &save_files::State {
         match self {
-            Self::Shaft(s) => &s.blackout.owners.0.files,
-            Self::Cinematics(c) => &c.files.0,
+            Self::Shaft(s) => &s.blackout.owners.files,
+            Self::Cinematics(c) => &c.files,
         }
     }
 
@@ -172,17 +172,17 @@ impl Shaft {
             progress: self.progress.clone(),
             publication: video.committed,
             video: *video,
-            random: self.blackout.owners.0.random.number.0,
+            random: self.blackout.owners.random.number.0,
         };
         Ok(Cinematics {
             run: departure::Run {
                 scene: departure::Scene::Station(Box::new(station)),
-                departure: Model(types::departure::DepartureState::dispatched(
-                    departure::entry_door(self.entry_door),
+                departure: types::departure::DepartureState::dispatched(departure::entry_door(
+                    self.entry_door,
                 )),
                 carry,
             },
-            files: Model(Box::new(self.blackout.owners.0.files.clone())),
+            files: Box::new(self.blackout.owners.files.clone()),
         })
     }
 }

@@ -28,16 +28,16 @@ fn while_the_pad_holds_her_her_moves_and_animation_dont_run_and_it_sets_her_heig
     let mut held = state(Vec::new());
     held.station.pad_and_cover = on_the_pad(1);
     // A pixel above the floor, so the pad's run lowers her to it.
-    held.samus.movement.0.position.y = types::fixed(Wrapping(71), 0);
+    held.samus.movement.position.y = types::fixed(Wrapping(71), 0);
     let before = held.clone();
     let outputs = play(&mut held, types::button::RIGHT, Stage::Calm).unwrap();
     assert_eq!(outputs.movement, None);
     assert_eq!(
-        held.samus.movement.0.position.x,
-        before.samus.movement.0.position.x
+        held.samus.movement.position.x,
+        before.samus.movement.position.x
     );
     assert_eq!(
-        held.samus.movement.0.position.y,
+        held.samus.movement.position.y,
         types::fixed(Wrapping(72), 0)
     );
     assert_eq!(held.samus.appearance, before.samus.appearance);
@@ -49,11 +49,11 @@ fn while_the_pad_holds_her_her_moves_and_animation_dont_run_and_it_sets_her_heig
     play(&mut held, types::button::RIGHT, Stage::Calm).unwrap();
     assert!(!held.station.pad_and_cover.holds_her());
     assert_eq!(
-        held.samus.movement.0.position.x,
-        before.samus.movement.0.position.x
+        held.samus.movement.position.x,
+        before.samus.movement.position.x
     );
     play(&mut held, types::button::RIGHT, Stage::Calm).unwrap();
-    assert!(held.samus.movement.0.position.x.0 > before.samus.movement.0.position.x.0);
+    assert!(held.samus.movement.position.x.0 > before.samus.movement.position.x.0);
 }
 
 #[test]

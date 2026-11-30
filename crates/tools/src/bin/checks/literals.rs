@@ -8,7 +8,6 @@
 //!   element and step by one far more often than they carry a game value, and listing each would
 //!   bury the baseline. A behaviour value of 0 or 1 is still caught where it is copied from
 //!   verify, by the copy check.
-//! - the schema pins (`const SCHEMA`, `const SHAPE`): hashes of a type's layout, not values.
 //! - test code: `#[cfg(test)]` or `#[test]` items and the `tests.rs` and `tests/` files of
 //!   production, which hold only `#[cfg(test)]` modules. Tests state expected values; they never
 //!   reach the shipped game.
@@ -22,10 +21,6 @@ use crate::changes;
 
 const PRODUCTION: &str = "crates/game/src/production";
 pub const BASELINE: &str = "crates/tools/src/bin/checks/literals.toml";
-
-/// The canonical crate's schema pins: hashes of a type's layout that its pin test recomputes,
-/// changed with every field and never a game value.
-const PINS: [&str; 2] = ["const SCHEMA", "const SHAPE"];
 
 const ITEMS: [&str; 9] = [
     "fn", "const", "static", "struct", "enum", "union", "trait", "mod", "type",
@@ -360,9 +355,6 @@ fn literals(text: &str) -> Vec<Literal> {
                     .chain(pending.as_ref().map(|p| p.name.as_str()))
                     .collect::<Vec<_>>()
                     .join("::");
-                if PINS.iter().any(|pin| item.ends_with(pin)) {
-                    continue;
-                }
                 found.push(Literal {
                     line: *line,
                     item,

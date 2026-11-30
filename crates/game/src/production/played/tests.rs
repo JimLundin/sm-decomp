@@ -51,21 +51,21 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
         clock_picture: super::clock_picture::ClockPicture::default(),
         room_tiles: super::room_tiles::ShaftBackground::Pending,
         samus: samus::State {
-            last_draw_jump: Model(samus_movement::JumpButton::Up),
-            travelled: Model(samus_movement::TravelledDistances::default()),
-            movement: Model(fixtures::samus()),
-            appearance: Model(samus_appearance::AppearanceState::initialized(
+            last_draw_jump: samus_movement::JumpButton::Up,
+            travelled: samus_movement::TravelledDistances::default(),
+            movement: fixtures::samus(),
+            appearance: samus_appearance::AppearanceState::initialized(
                 types::WholeEnergy::new(99).unwrap(),
-            )),
-            figure: Model(figure()),
+            ),
+            figure: figure(),
         },
-        camera: Model(world_camera::Camera::initialise(
+        camera: world_camera::Camera::initialise(
             ViewPosition(Pair {
                 x: Wrapping(0),
                 y: Wrapping(0),
             }),
             RememberedPosition(her),
-        )),
+        ),
         progress: run_progress::Progress::default(),
         passage: passage::State {
             doors: Doors::Play,
@@ -82,7 +82,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             screen: [types::Colour::BLACK; COLOURS],
             goal: [types::Colour::BLACK; COLOURS],
         },
-        health: Model(samus_health::State {
+        health: samus_health::State {
             energy: samus_health::EnergyAmount {
                 whole: types::WholeEnergy::new(99).unwrap(),
                 fraction: 0,
@@ -93,8 +93,8 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             },
             warning: samus_health::Warning::Off,
             protection: samus_health::ProtectionFrames::ZERO,
-        }),
-        hud: Model(hud::HudState {
+        },
+        hud: hud::HudState {
             countdown: hud::Countdown::Dormant,
             grid: hud::HudGrid::filled(hud::Tile::new(
                 types::Look::default(),
@@ -104,7 +104,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             selection: hud::Selection::None,
             explored: hud::MapCellSet::default(),
             mini_map: hud::MiniMapPower::On,
-        }),
+        },
         station: station::State {
             actors: boss_ceres_ridley::StationActors {
                 head: None,
@@ -122,10 +122,10 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             warning: None,
             stage: Stage::Calm,
         },
-        quake: Model(world_quake::State {
+        quake: world_quake::State {
             phase: world_quake::QuakePhase(0),
             shake: None,
-        }),
+        },
         frame: frame::State {
             count: FrameCount(0),
             finished_frames: 0,
@@ -469,18 +469,18 @@ pub(super) fn passing() -> Passing {
 #[test]
 fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
     let mut state = state(Vec::new());
-    state.samus.movement.0.vertical.speed = Wrapping(0x1_4000);
+    state.samus.movement.vertical.speed = Wrapping(0x1_4000);
     let content = content();
     let input = inputs(types::Buttons::default());
     for _ in 0..2 {
-        let before = state.samus.movement.0.position;
-        assert_eq!(state.camera.0.seen(), before);
+        let before = state.samus.movement.position;
+        assert_eq!(state.camera.seen(), before);
         state
             .step(&input, &passing(), &hud_frame(), &content, &rules())
             .unwrap();
-        let after = state.samus.movement.0.position;
+        let after = state.samus.movement.position;
         assert!(after.y > before.y);
-        assert_eq!(state.camera.0.seen(), after);
+        assert_eq!(state.camera.seen(), after);
     }
 }
 
@@ -534,7 +534,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
         )
         .unwrap();
     assert!(matches!(state.passage.doors, Doors::Passing(_)));
-    assert_eq!(state.samus.last_draw_jump.0, JumpButton::Up);
+    assert_eq!(state.samus.last_draw_jump, JumpButton::Up);
 
     passing.work_done = true;
     passing.publishes = true;
@@ -543,8 +543,8 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
         .step(&inputs(JUMP), &passing, &hud_frame(), &content, &rules)
         .unwrap();
     assert_eq!(state.passage.doors, Doors::Play);
-    assert_eq!(state.samus.last_draw_jump.0, JumpButton::Up);
-    assert_eq!(state.samus.movement.0.jump_held.frames.0, 0);
+    assert_eq!(state.samus.last_draw_jump, JumpButton::Up);
+    assert_eq!(state.samus.movement.jump_held.frames.0, 0);
 
     passing.work_begun = true;
     let mut input = inputs(JUMP);
@@ -552,8 +552,8 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     state
         .step(&input, &passing, &hud_frame(), &content, &rules)
         .unwrap();
-    assert_eq!(state.samus.last_draw_jump.0, JumpButton::Held);
-    assert_eq!(state.samus.movement.0.jump_held.frames.0, 0);
+    assert_eq!(state.samus.last_draw_jump, JumpButton::Held);
+    assert_eq!(state.samus.movement.jump_held.frames.0, 0);
 }
 
 fn grounded() -> State {
@@ -561,13 +561,13 @@ fn grounded() -> State {
     use types::Action;
 
     let mut state = state(Vec::new());
-    let samus = &mut state.samus.movement.0;
+    let samus = &mut state.samus.movement;
     samus.pose.action = Action::Still;
     samus.vertical.phase = Phase::Ground;
     samus.position.y = Wrapping(108 * 65536 - 1);
     samus.choices = Choices::starting_in(samus.pose);
-    state.samus.figure.0.pose = samus.pose;
-    state.samus.last_draw_jump.0 = JumpButton::Held;
+    state.samus.figure.pose = samus.pose;
+    state.samus.last_draw_jump = JumpButton::Held;
     let room = &mut state.passage.room;
     room.geometry = crate::production::tests::terrain(
         16,
@@ -597,7 +597,7 @@ fn fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump() {
             &rules(),
         )
         .unwrap();
-    let samus = &state.samus.movement.0;
+    let samus = &state.samus.movement;
     assert_eq!(samus.pose.action, Action::TakingOff);
     assert_eq!(samus.jump_held.frames.0, 1);
 }
@@ -608,7 +608,7 @@ fn armed_jump_is_spent_before_the_active_draw_counts() {
     use types::{Action, Buttons, button::JUMP};
 
     let mut state = grounded();
-    state.samus.movement.0.jump_held = JumpHeld {
+    state.samus.movement.jump_held = JumpHeld {
         frames: Wrapping(5),
         before: FrameBefore::LandedOrEnded,
     };
@@ -618,7 +618,7 @@ fn armed_jump_is_spent_before_the_active_draw_counts() {
         .step(&input, &passing(), &hud_frame(), &content(), &rules())
         .unwrap();
 
-    let samus = &state.samus.movement.0;
+    let samus = &state.samus.movement;
     assert_eq!(samus.pose.action, Action::TakingOff);
     assert_eq!(
         samus.jump_held,

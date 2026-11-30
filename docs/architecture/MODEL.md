@@ -168,12 +168,10 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     independently reviewed changes, each kept as its own commits, on one CI run (Jim,
     2026-11-25).
 29. **A model's State is serialisable, and the engine holds it through serde** (Jim,
-    2026-11-13). A clean crate can't derive the engine's codec, so each model's State derives
-    serde's `Serialize` and `Deserialize` ([DESIGN](../cleanroom/DESIGN.md), "State a caller can
-    hold"), and the engine holds it as `canonical::model::Model`, which encodes, decodes and
-    diffs it by the codec's own rules. serde shows a type's shape only by reading a value, so
-    the engine pins each State's shape and a test holds the pin to the shape traced from the
-    type: a State that changes shape fails it until the pin moves. This is how decision 21 is
+    2026-11-13). Each model's State derives serde's `Serialize` and `Deserialize`
+    ([DESIGN](../cleanroom/DESIGN.md), "State a caller can hold"), and the engine holds it as a
+    plain value. The engine's and `data`'s types derive serde too, and `canonical` writes and
+    reads every one of them in one binary format (Jim, 2026-11-30). This is how decision 21 is
     done.
 30. *Retired.*
 31. **Track bounded work beneath the milestone** (Jim, 2026-11-16). The milestone issue

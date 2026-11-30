@@ -151,7 +151,7 @@ fn actual(
     content: &appearance::Content,
     radius: types::Radius,
 ) -> Vec<Observation> {
-    let her = &state.movement.0;
+    let her = &state.movement;
     let speed = her
         .getaway
         .downward_speed()
@@ -174,22 +174,15 @@ fn actual(
     ));
     fields.extend(body_fields(radius.x.0, radius.y.0));
     fields.extend(appearance_fields(appearance::actual(
-        &state.appearance.0,
+        &state.appearance,
         content,
     )));
-    fields.extend(
-        state
-            .travelled
-            .0
-            .travels
-            .iter()
-            .map(|(direction, distance)| {
-                Observation::quantity(
-                    format!("movement.travel.{direction:?}"),
-                    i64::from(distance.0.0),
-                )
-            }),
-    );
+    fields.extend(state.travelled.travels.iter().map(|(direction, distance)| {
+        Observation::quantity(
+            format!("movement.travel.{direction:?}"),
+            i64::from(distance.0.0),
+        )
+    }));
     fields
 }
 
@@ -233,13 +226,10 @@ pub(in crate::replay) fn run(
     if movement::getaway(&seed.wram)? != Getaway::Idle {
         return Err(data_failure(Some(start), "getaway seed before arming"));
     }
-    canonical::model::pin_holds::<game::state::owned::MovementPin>()
-        .and_then(|()| canonical::model::pin_holds::<played::samus::TravelPin>())
-        .map_err(|_| Outcome::CheckpointFailure { cut: start })?;
     let radius = |state: &played::samus::State| {
         movement
             .movement
-            .radius(state.movement.0.pose)
+            .radius(state.movement.pose)
             .ok_or_else(|| data_failure(None, "getaway pose body"))
     };
     let mut restored = runner::Continuations::new();

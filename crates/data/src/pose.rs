@@ -5,9 +5,8 @@
 //! direction shots are fired in, the Y offset of the graphics and projectile origin, an
 //! unused byte, the Y radius and another unused byte.
 
-use canonical::Canonical;
-
 use crate::rom::{AddressError, Lorom, RomAddress};
+use serde::{Deserialize, Serialize};
 
 pub mod animation;
 pub mod spritemap;
@@ -15,13 +14,15 @@ pub mod tiles;
 
 /// A pose: the index into the pose definitions, the number the original keeps in its pose
 /// word, so it goes back out unchanged.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
+)]
 pub struct PoseId(pub u16);
 
 /// How a pose moves Samus: the movement type the movement handler dispatches on.
 ///
 /// The names follow the original's movement type list.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum MovementType {
     /// Standing.
     #[default]
@@ -160,7 +161,7 @@ impl From<MovementType> for u8 {
 }
 
 /// Which way a pose faces: the pose X direction byte.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum PoseFacing {
     /// Toward the screen: the two facing-forward poses (0 and 0x9B), byte 0.
     Forward,
@@ -198,7 +199,7 @@ impl From<PoseFacing> for u8 {
 
 /// A direction shots leave in, numbered clockwise from up as the original does (0 to 9).
 /// Up and down each have two, one per facing.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ShotDirection {
     /// Up, facing right (0).
     UpFacingRight,
@@ -238,7 +239,7 @@ const SHOT_DIRECTIONS: [ShotDirection; 10] = [
 ];
 
 /// Whether a pose can fire, and where.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Shot {
     /// Shots leave in this direction.
     Fires(ShotDirection),
@@ -290,7 +291,7 @@ impl From<Shot> for u8 {
 }
 
 /// One pose's definition.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct PoseDefinition {
     /// Which way it faces.
     pub facing: PoseFacing,

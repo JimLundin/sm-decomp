@@ -8,7 +8,6 @@ use super::readers::{
 };
 use super::result::Outcome;
 use super::{Sources, data_failure, production_failure};
-use canonical::model::Model;
 use data::assets::landing_site::Graphics;
 use data::map::MapCells;
 use data::rom::Rom;
@@ -234,7 +233,7 @@ fn carry_flight(
         flow: state.flow,
         random: random.number.0,
         finished: state.finished,
-        energy: [state.health.0.energy.whole.get(), state.maximum],
+        energy: [state.health.energy.whole.get(), state.maximum],
         affine: words(&last, AFFINE)?,
         previous_entrance: word(&last, 0x078b)?,
         placement,
@@ -255,14 +254,14 @@ fn carry_flight(
             committed: publication,
             memory: VideoMemory {
                 vram,
-                cgram: state.colours.0.cgram(),
+                cgram: state.colours.cgram(),
                 oam: oam(&last)?,
             },
             dma: last.ppu.dma.map(channel),
             batch: NmiBatch {
                 registers: publication,
                 fixed_colour: queued_colour(&last)?.map(ColourWrite),
-                sprites: Model(SlotsUsed(word(&last, 0x0590)?)),
+                sprites: SlotsUsed(word(&last, 0x0590)?),
                 ..NmiBatch::default()
             },
             ..Video::default()
@@ -445,7 +444,7 @@ pub(super) fn display_mirrors(batch: &NmiBatch, control: VideoControl) -> Vec<u8
             u8::from(!control.interrupts_off),
             u8::from(control.fast_rom),
         ])
-        .chain(batch.sprites.0.0.to_le_bytes())
+        .chain(batch.sprites.0.to_le_bytes())
         .chain(batch.fixed_colour.map(|write| write.0))
         .collect()
 }

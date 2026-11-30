@@ -39,7 +39,7 @@ fn id(picture: Option<&w1::PictureId>) -> u16 {
 }
 
 pub(super) fn actual_state(state: &State) -> Vec<Observation> {
-    weapon_state(&state.weapons.0, state.supplies)
+    weapon_state(&state.weapons, state.supplies)
 }
 
 pub(super) fn weapon_state(

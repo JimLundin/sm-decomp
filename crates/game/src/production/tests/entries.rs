@@ -3,18 +3,6 @@ use crate::state::owned::OwnedState;
 use core::num::Wrapping;
 
 #[test]
-fn camera_and_appearance_complete_state_pins_hold() {
-    assert_eq!(
-        canonical::model::pin_holds::<crate::state::owned::CameraPin>(),
-        Ok(())
-    );
-    assert_eq!(
-        canonical::model::pin_holds::<crate::state::owned::AppearancePin>(),
-        Ok(())
-    );
-}
-
-#[test]
 fn progress_carries_ordered_world_reports_without_a_partial_save() {
     let mut production = Production::admit(
         ProductionSeed::Progress(Box::default()),

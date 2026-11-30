@@ -1,97 +1,5 @@
 //! Complete clean model values carried by the production entries.
 
-use canonical::model::{Model, Pinned};
-
-/// The complete movement state schema.
-pub struct MovementPin;
-impl Pinned for MovementPin {
-    type State = samus_movement::Samus;
-    const NAME: &'static str = "production-movement";
-    const SHAPE: u64 = 0x826F_F180_CE4E_27EF;
-}
-
-/// The complete transport state schema: senders, request lines, groups and song.
-pub struct AudioPin;
-impl Pinned for AudioPin {
-    type State = Box<audio_transport::State>;
-    const NAME: &'static str = "production-audio";
-    const SHAPE: u64 = 0x8388_ABDA_7254_3060;
-    const TRACE_U8_SAMPLES: &'static [(&'static str, u8)] = &[("MusicalPitch", 19)];
-}
-
-/// The full ordinary power state, including fractions, trails and spacing.
-pub struct PowerPin;
-impl Pinned for PowerPin {
-    type State = Box<weapons_projectiles::State>;
-    const NAME: &'static str = "weapons-projectiles";
-    const SHAPE: u64 = 0x04F9_034D_ACF0_8659;
-}
-
-/// The complete clean following-camera state and retained height receipt.
-pub struct CameraPin;
-impl Pinned for CameraPin {
-    type State = world_camera::Camera;
-    const NAME: &'static str = "world-camera";
-    const SHAPE: u64 = 0xCDE3_DFE3_A549_E46B;
-}
-
-/// The ordinary Ridley picture's carried wing clock.
-pub struct FightWingsPin;
-impl Pinned for FightWingsPin {
-    type State = boss_ceres_ridley::FightWings;
-    const NAME: &'static str = "ceres-fight-wings";
-    const SHAPE: u64 = 0x837B_0847_748A_7CC3;
-}
-
-/// The ordinary Ridley picture's carried ribs clock.
-pub struct FightRibsPin;
-impl Pinned for FightRibsPin {
-    type State = boss_ceres_ridley::FightRibs;
-    const NAME: &'static str = "ceres-fight-ribs";
-    const SHAPE: u64 = 0xCBBB_2605_6F83_E109;
-}
-
-/// Her complete appearance State, including her wall-jump dust.
-pub struct AppearancePin;
-impl Pinned for AppearancePin {
-    type State = samus_appearance::AppearanceState;
-    const NAME: &'static str = "samus-appearance";
-    const SHAPE: u64 = 0x07C4_121C_EE16_3729;
-}
-
-/// Complete Zebes flashback encounter State.
-pub struct FlashbackPin;
-impl Pinned for FlashbackPin {
-    type State = Box<types::flashback::EncounterState>;
-    const NAME: &'static str = "screens-flashback";
-    const SHAPE: u64 = 0x384F_FECC_395A_C5CA;
-}
-
-/// The complete carried phase and last sample of the recorded pad.
-pub struct PlaybackPin;
-impl Pinned for PlaybackPin {
-    type State = types::playback::ScenePhase;
-    const NAME: &'static str = "screens-playback";
-    const SHAPE: u64 = 0x8098_1B49_53DC_58B7;
-}
-/// Complete discovery encounter State.
-pub struct DiscoveryPin;
-impl Pinned for DiscoveryPin {
-    type State = Box<types::discovery::DiscoveryState>;
-    const NAME: &'static str = "screens-discovery";
-    const SHAPE: u64 = 0x8358_6614_AD5D_8D3A;
-}
-
-/// The screen's palette and the colour effects' places, which write it.
-pub struct ColoursPin;
-impl Pinned for ColoursPin {
-    type State = crate::production::played::zebes::Colours;
-    const NAME: &'static str = "production-colours";
-    const SHAPE: u64 = 0x34ED_1BDC_6535_A5CF;
-    const TRACE_SEQ_LENGTHS: &'static [(&'static str, usize)] =
-        &[("Colours", types::PALETTE_SLOTS)];
-}
-
 /// One writable owner for every selected model quantity.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OwnedState {
@@ -104,7 +12,7 @@ pub enum OwnedState {
     /// The intro room join and its first-turn actors.
     IntroRooms(Box<crate::production::played::intro_rooms::Scoped>),
     /// The recorded pad and its current position in the scene.
-    Playback(Model<PlaybackPin>),
+    Playback(types::playback::ScenePhase),
     /// The whole cartridge and its pending operation.
     SaveFiles(Box<crate::production::save_files::State>),
     /// Both departing cinematics and their common game and loader owners.
@@ -116,25 +24,25 @@ pub enum OwnedState {
     /// Complete connected current owners and semantic continuation.
     Connected(Box<crate::production::connected::State>),
     /// Every actor, pending timer and background offset of the flashback encounter.
-    Flashback(Model<FlashbackPin>),
+    Flashback(Box<types::flashback::EncounterState>),
     /// The egg, baby, particles and draw order of the discovery encounter.
-    Discovery(Model<DiscoveryPin>),
+    Discovery(Box<types::discovery::DiscoveryState>),
     /// Complete Health and qualified late consumer continuation.
     HealthTail(Box<crate::production::health_tail::State>),
     /// Motion, semantic pose and movement memory.
-    Movement(Model<MovementPin>),
+    Movement(samus_movement::Samus),
     /// Current Movement, Figure and audio transport at an ordinary opportunity.
     MovementTouchdown(Box<crate::production::movement_touchdown::State>),
     /// The complete audio transport between frames.
-    Audio(Model<AudioPin>),
+    Audio(Box<audio_transport::State>),
     /// Current power shots and late contact consumption.
-    WeaponsContact(Model<PowerPin>),
+    WeaponsContact(Box<weapons_projectiles::State>),
     /// Complete cinematic weapon State and pending drawing.
     IntroMissiles(Box<crate::production::intro_missile_scope::State>),
     /// Following view, remembered centre and height receipt.
-    Camera(Model<CameraPin>),
+    Camera(world_camera::Camera),
     /// Her animation, kept action, cannon delay and colour sequences.
-    Appearance(Model<AppearancePin>),
+    Appearance(samus_appearance::AppearanceState),
     /// Complete inventory, events and remembered locations/maps/stations.
     Progress(Box<run_progress::Progress>),
 }

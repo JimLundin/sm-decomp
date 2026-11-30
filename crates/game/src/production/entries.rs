@@ -5,7 +5,6 @@ use super::{
     ProductionRules, ProductionSeed, Unsupported,
 };
 use crate::state::owned::OwnedState;
-use canonical::model::Model;
 
 pub(super) fn admit(
     seed: ProductionSeed,
@@ -62,7 +61,7 @@ fn admit_standalone(
             ProductionSeed::Discovery(state),
             ProductionContent::Discovery(_),
             ProductionRules::Discovery,
-        ) => OwnedState::Discovery(Model(state)),
+        ) => OwnedState::Discovery(state),
         (
             ProductionSeed::LandingSite(state),
             ProductionContent::LandingSite(_),
@@ -90,16 +89,16 @@ fn admit_standalone(
             ProductionRules::Audio,
         ) => {
             super::audio::validate(&state, content)?;
-            OwnedState::Audio(Model(state))
+            OwnedState::Audio(state)
         }
         (ProductionSeed::Camera(state), ProductionContent::Camera, ProductionRules::Camera(_)) => {
-            OwnedState::Camera(Model(state))
+            OwnedState::Camera(state)
         }
         (
             ProductionSeed::Appearance(state),
             ProductionContent::Appearance(_),
             ProductionRules::Appearance(_),
-        ) => OwnedState::Appearance(Model(state)),
+        ) => OwnedState::Appearance(state),
         (
             ProductionSeed::Progress(state),
             ProductionContent::Progress,
@@ -145,7 +144,7 @@ pub(super) fn advance_scene(
             ProductionContent::Discovery(art),
             ProductionRules::Discovery,
             AdvanceInput::Discovery(cut),
-        ) => ProductionOutputs::Discovery(art.scoped(&mut state.0, cut)),
+        ) => ProductionOutputs::Discovery(art.scoped(state, cut)),
         (
             OwnedState::Zebes(state),
             ProductionContent::Zebes(content),
@@ -204,7 +203,7 @@ fn advance(
             ProductionRules::WeaponsContact(rules),
             AdvanceInput::WeaponsContactDrawing { shot, drawing },
         ) => ProductionOutputs::WeaponsContactDrawing(Box::new(
-            super::weapons::advance_with_drawing(&mut state.0, shot, content, *rules, drawing)?,
+            super::weapons::advance_with_drawing(state, shot, content, *rules, drawing)?,
         )),
         (
             OwnedState::Camera(state),
@@ -212,8 +211,8 @@ fn advance(
             ProductionRules::Camera(rules),
             AdvanceInput::Camera(frame),
         ) => {
-            super::camera_semantic::step(&mut state.0, rules.get(), frame);
-            ProductionOutputs::Camera(state.0)
+            super::camera_semantic::step(state, rules.get(), frame);
+            ProductionOutputs::Camera(*state)
         }
         (
             OwnedState::Appearance(state),
@@ -221,7 +220,7 @@ fn advance(
             ProductionRules::Appearance(rules),
             AdvanceInput::Appearance(frame),
         ) => ProductionOutputs::Appearance(
-            super::animation::play(&mut state.0, content, rules, frame)
+            super::animation::play(state, content, rules, frame)
                 .map_err(ProductionFault::Appearance)?,
         ),
         (
@@ -239,7 +238,7 @@ fn advance(
             ProductionRules::Audio,
             AdvanceInput::Audio { offers, cadence },
         ) => {
-            super::audio::play(&mut state.0, content, offers, cadence);
+            super::audio::play(state, content, offers, cadence);
             ProductionOutputs::Audio
         }
         _ => return Err(ProductionFault::WrongScope),

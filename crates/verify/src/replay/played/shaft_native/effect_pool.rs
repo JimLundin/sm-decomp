@@ -188,7 +188,7 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
     *video = canonical::from_bytes(&canonical::to_bytes(video)).unwrap();
     if cut == 241 {
         assert!(
-            video.batch.sprites.0.0 != 0,
+            video.batch.sprites.0 != 0,
             "effect picture still waiting for publication"
         );
     }

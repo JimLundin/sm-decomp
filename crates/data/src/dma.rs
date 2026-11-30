@@ -4,12 +4,11 @@
 //! next frame's state holds those registers. The engine keeps its buffers as values, so these
 //! are the one place their addresses in the original's memory are named.
 
-use canonical::Canonical;
-
 use crate::pose::tiles::GraphicsRef;
+use serde::{Deserialize, Serialize};
 
 /// An A-bus address: a bank and the offset in it.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct BusAddress {
     /// The bank.
     pub bank: u8,

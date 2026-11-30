@@ -4,13 +4,13 @@ use crate::production::hud::CountdownFigures;
 use crate::state::video::{
     BgMode, Brightness, CGRAM_COLOURS, Colour, Layer, NmiBatch, Registers, Video, VramWord,
 };
-use canonical::Canonical;
 use data::assets::countdown::Figures;
 use interface_hud::CountdownPicture;
+use serde::{Deserialize, Serialize};
 use types::ceres_blackout::{BlackoutLight, TimerSprite};
 
 /// The rotating overlay's queued low-byte writes. E2 preserves the tile graphics in the high lane.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Platform {
     /// First tilemap word.
     pub start: VramWord,

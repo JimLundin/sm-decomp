@@ -205,11 +205,11 @@ fn write(batch: &mut NmiBatch, draw: &PictureDraw<Look>) -> Result<Range<usize>,
             }),
         })
         .collect();
-    let start = usize::from(batch.sprites.0.0);
+    let start = usize::from(batch.sprites.0);
     batch
         .draw_sprites(draw.placing, &SpriteDraw { pieces })
         .map_err(Fault::Sprites)?;
-    Ok(start..usize::from(batch.sprites.0.0))
+    Ok(start..usize::from(batch.sprites.0))
 }
 
 /// Each draw written in order; the slots the door's took, if it was drawn.
@@ -269,7 +269,7 @@ impl State {
         let early = RoomAsDrawn {
             view: self.vent_camera(),
             door: door_beside(&self.station.actors),
-            shaking: self.quake.0.remaining().0,
+            shaking: self.quake.remaining().0,
         };
         let late = RoomAsDrawn {
             view: pixels(view),

@@ -67,7 +67,7 @@ fn expected(
 }
 
 fn actual(run: &Run<'_>, looks: &[SpriteAttributes; 4]) -> Result<[Observation; 3], Outcome> {
-    let state = run.state.samus.appearance.0.dust.map(|dust| {
+    let state = run.state.samus.appearance.dust.map(|dust| {
         (
             dust.centre.x.0,
             dust.centre.y.0,

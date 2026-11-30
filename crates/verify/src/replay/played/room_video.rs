@@ -953,8 +953,8 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
         .clone();
     let interrupted = rows.record(239).unwrap();
     let native_count = super::super::blackout::word(&interrupted.wram, 0x0590).unwrap();
-    assert_eq!(pending.sprites.0.0 * 4, native_count);
-    let owned = 0..usize::from(pending.sprites.0.0);
+    assert_eq!(pending.sprites.0 * 4, native_count);
+    let owned = 0..usize::from(pending.sprites.0);
     let sprites = super::super::blackout::standing::packed_oam;
     let oam = super::super::blackout::observe::oam_bytes;
     let native = interrupted
@@ -985,7 +985,7 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
         video.memory.oam == finished.oam,
         "publish the interrupted OAM once"
     );
-    assert_eq!(video.batch.sprites.0.0, 0);
+    assert_eq!(video.batch.sprites.0, 0);
     let native = rows.record(240).unwrap();
     assert!(
         sprites(&oam(&video.memory.oam), owned.clone()) == sprites(&native.oam, owned),

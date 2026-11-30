@@ -360,7 +360,7 @@ pub(in crate::replay) fn seed(
     let (carry, departure) = carry::origin(&station, record)?;
     let run = Run {
         scene: Scene::Station(Box::new(station)),
-        departure: canonical::model::Model(departure),
+        departure,
         carry,
     };
     Ok((ProductionSeed::Departure(Box::new(run)), content))

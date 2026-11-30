@@ -6,7 +6,7 @@
 //! checks, the three files, a stretch the save code never touches, and the checks' mirror.
 //! A file's contents stay opaque words at this encoding boundary.
 
-use canonical::Canonical;
+use serde::{Deserialize, Serialize};
 
 /// The save RAM's size in bytes.
 pub const SAVE_RAM_BYTES: usize = 0x2000;
@@ -28,8 +28,8 @@ const CHECKS_WORDS: usize = 2 * (SAVE_FILES + 1);
 pub const UNUSED_WORDS: usize = SAVE_RAM_WORDS - 2 * CHECKS_WORDS - SAVE_FILES * SAVE_FILE_WORDS;
 
 /// One save file's words, as the save code copies them out of work RAM.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SaveFile(pub [u16; SAVE_FILE_WORDS]);
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SaveFile(#[serde(with = "serde_big_array::BigArray")] pub [u16; SAVE_FILE_WORDS]);
 
 impl Default for SaveFile {
     fn default() -> Self {
@@ -38,7 +38,7 @@ impl Default for SaveFile {
 }
 
 /// A file's check: its checksum and the checksum's complement.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Check {
     /// The checksum the save stored.
     pub sum: u16,
@@ -47,7 +47,7 @@ pub struct Check {
 }
 
 /// One copy of the checks.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Checks {
     /// Each file's check.
     pub files: [Check; SAVE_FILES],
@@ -79,8 +79,8 @@ impl Checks {
 }
 
 /// The words no save or load touches.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Unused(pub [u16; UNUSED_WORDS]);
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unused(#[serde(with = "serde_big_array::BigArray")] pub [u16; UNUSED_WORDS]);
 
 impl Default for Unused {
     fn default() -> Self {
@@ -89,7 +89,7 @@ impl Default for Unused {
 }
 
 /// The save RAM.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SaveRam {
     /// The checks.
     pub checks: Checks,

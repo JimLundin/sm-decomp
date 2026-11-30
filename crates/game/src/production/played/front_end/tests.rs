@@ -291,7 +291,7 @@ fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
     assert!(actors.rooms.is_none());
     actors.equip(Equipment::LENT).unwrap();
     let room = actors.rooms.as_ref().unwrap();
-    assert_eq!(room.actor.health.0.energy.whole.get(), file.energy.current);
+    assert_eq!(room.actor.health.energy.whole.get(), file.energy.current);
     assert_eq!(actors.players_map(), Some(&file.buttons));
     assert_eq!(
         actors.ammunition(Ammunition::Missiles),

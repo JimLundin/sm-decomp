@@ -8,7 +8,6 @@ use super::{
     Sources, cache_failure, compare::Observation, data_failure, index::Case, readers,
     result::Outcome,
 };
-use canonical::model::Model;
 use data::rom::Rom;
 use game::{
     production::{
@@ -120,7 +119,7 @@ fn seed(frame: &FrameRecord) -> Result<ProductionSeed, Outcome> {
         fraction.y = w1::PixelFraction(w(0x0ba0)?);
     }
     Ok(ProductionSeed::IntroMissiles(Box::new(State {
-        weapons: Model(Box::new(w1::State::reset(fractions))),
+        weapons: Box::new(w1::State::reset(fractions)),
         supplies: Supplies {
             ammo: word(frame, 0x09c6)?,
             selected: word(frame, 0x09d2)? == 1,

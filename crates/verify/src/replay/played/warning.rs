@@ -145,11 +145,11 @@ impl Picture {
         fields.extend(super::ceres_doors::actual(&room.station));
         fields.extend(super::quake::actual(room, None));
         fields.extend(super::frame::actual(room.frame));
-        fields.extend(super::hud::countdown(room.hud.0.countdown));
+        fields.extend(super::hud::countdown(room.hud.countdown));
         fields.push(super::hud::expiry_actual(
             interface_hud::CountdownExpiry::NoExpiry,
         ));
-        if let interface_hud::Countdown::Begun(clock) = room.hud.0.countdown {
+        if let interface_hud::Countdown::Begun(clock) = room.hud.countdown {
             let (batch, pieces_drawn) = crate::replay::hud::countdown_drawn(&self.timer, clock)
                 .ok_or_else(|| data_failure(None, "held countdown drawing"))?;
             let expected = crate::replay::blackout::observe::oam_bytes(&batch.oam);

@@ -45,7 +45,7 @@ fn first_smoke_picture_matches_the_prepared_and_published_oam_prefix() {
         .unwrap();
     let first = batch.oam.low[0];
     let prefix = [first.x, first.y, first.tile, first.attributes];
-    assert_eq!(batch.sprites.0.0, 1);
+    assert_eq!(batch.sprites.0, 1);
     assert!(prefix == actor.wram[0x0370..0x0374], "prepared OAM");
     assert!(prefix != actor.oam[..4], "publication is still waiting");
     assert!(prefix == published.oam[..4], "published OAM");

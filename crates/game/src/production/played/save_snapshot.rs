@@ -56,7 +56,7 @@ pub fn capture(
         unnamed: selected.profile.in_use.unnamed,
     };
     run.profile.energy = Supply {
-        current: room.health.0.energy.whole.get(),
+        current: room.health.energy.whole.get(),
         ..stock(Stock::Energy)
     };
     run.profile.reserves = stock(Stock::Reserve);
@@ -67,7 +67,7 @@ pub fn capture(
     ] {
         run.profile.ammunition[ammo] = stock(kind);
     }
-    run.profile.weapon = selected_weapon(room.hud.0.selection);
+    run.profile.weapon = selected_weapon(room.hud.selection);
     run.profile.play_time = room.play_time;
     run.progress.events = progress.events;
     run.progress.bosses = progress.defeated;
@@ -76,7 +76,7 @@ pub fn capture(
     run.progress.doors.0 = progress.opened.0.iter().map(|door| door.0).collect();
     run.progress.maps_collected = enum_map::EnumMap::from_fn(|area| progress.maps[area].is_known());
 
-    let live_map = explored(&room.hud.0).to_bitmap().to_vec();
+    let live_map = explored(&room.hud).to_bitmap().to_vec();
     Some(Capture {
         run,
         live_map: ExploredCells::new(live_map)?,

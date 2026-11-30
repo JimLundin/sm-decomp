@@ -3,21 +3,18 @@
 
 use super::{ProductionFault, Scope, Unsupported, played::intro_missiles, weapons::QuietBeamWorld};
 use crate::{
-    state::{
-        owned::PowerPin,
-        video::{NmiBatch, Oam},
-    },
+    state::video::{NmiBatch, Oam},
     weapons_projectiles_bridge::Fault,
 };
-use canonical::{Canonical, model::Model};
+use serde::{Deserialize, Serialize};
 use types::sprite_budget::Placing;
 use weapons_projectiles as w1;
 
 /// Complete cinematic weapon State and any sprite batch waiting for a completed cut.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     /// The five weapon slots and exhaust pool.
-    pub weapons: Model<PowerPin>,
+    pub weapons: Box<weapons_projectiles::State>,
     /// Missile supply, selection and incoming-shot protection.
     pub supplies: intro_missiles::Supplies,
     /// The exact local OAM produced by both visits, while publication is awaited.
@@ -116,7 +113,7 @@ pub(super) fn advance(
             point_contacts: 0,
         };
         let result = intro_missiles::update(
-            &mut state.weapons.0,
+            &mut state.weapons,
             turn.update,
             &mut state.supplies,
             turn.eligible,
@@ -130,7 +127,7 @@ pub(super) fn advance(
         }
         output.impact = (turn.contact)(&result.candidates);
         if let Some(slot) = output.impact
-            && !intro_missiles::hit(&mut state.weapons.0, slot, content)
+            && !intro_missiles::hit(&mut state.weapons, slot, content)
         {
             return Err(ProductionFault::Weapons(Fault::Applicability));
         }
@@ -165,7 +162,7 @@ fn prepare(
     view: w1::ScreenOrigin,
     content: &intro_missiles::Content,
 ) -> Result<Oam, ProductionFault> {
-    let visits = intro_missiles::draw_twice(&mut state.weapons.0, view, content)
+    let visits = intro_missiles::draw_twice(&mut state.weapons, view, content)
         .map_err(ProductionFault::Weapons)?;
     let mut batch = NmiBatch::default();
     for visit in &visits {

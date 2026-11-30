@@ -10,7 +10,6 @@ use crate::replay::{Outcome, data_failure};
 use crate::source::{ENEMY_DATA, ENEMY_FRAME_COUNTER, ENEMY_SHAKE_TIMER, SlotField};
 use boss_ceres_ridley::{PuffFigure, VentFacing};
 #[cfg(test)]
-use canonical::model::Model;
 #[cfg(test)]
 use data::rom::Rom;
 #[cfg(test)]
@@ -47,7 +46,7 @@ fn mounted_vents_preserve_the_hidden_sprite_suffix() -> Result<(), Outcome> {
     for cut in 165..=241 {
         let current = rows.record(cut)?;
         if cut <= 239 {
-            video.batch.sprites = Model(SlotsUsed(PREFIX_SLOTS));
+            video.batch.sprites = SlotsUsed(PREFIX_SLOTS);
             video.batch.clear_high_oam();
             for (facing, figure, origin) in observed_draws(&previous, &current)? {
                 vent::append(&mut video.batch, &art, facing, figure, origin).unwrap();

@@ -175,7 +175,7 @@ impl Inputs {
         let OwnedState::Movement(state) = production.state() else {
             return Err(data_failure(Some(cut), "native search owned scope"));
         };
-        let initial_pose = state.0.pose;
+        let initial_pose = state.pose;
         let inputs = &self.input;
         // The candidate commits only when every actual query is admitted, state and complete
         // outputs together.

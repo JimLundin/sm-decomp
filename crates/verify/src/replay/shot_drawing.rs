@@ -3,7 +3,6 @@
 use super::index::{Case, FixtureFile, InputProvider};
 use super::readers::Tape;
 use super::{compare::Observation, data_failure, result::Outcome, weapons};
-use canonical::model::Model;
 use enemy_interactions::{
     Centre, ContactBox, ContactConditions, DoorContact, ProtectionFrames, Radii,
 };
@@ -184,7 +183,7 @@ impl InputCut {
         }
         let [x, y] = observed.draw_camera;
         let batch = NmiBatch {
-            sprites: Model(SlotsUsed(observed.scoped_insertion_cursor_bytes / 4)),
+            sprites: SlotsUsed(observed.scoped_insertion_cursor_bytes / 4),
             ..NmiBatch::default()
         };
         production
@@ -344,7 +343,7 @@ pub(super) fn actual(
     let mut fields = weapons::actual(state, &output.weapons);
     let mut sprites = Vec::new();
     let first = usize::from(output.first_sprite);
-    let end = usize::from(output.batch.sprites.0.0);
+    let end = usize::from(output.batch.sprites.0);
     if end < first {
         return Err(data_failure(Some(cut), "scoped sprite insertion wraps"));
     }

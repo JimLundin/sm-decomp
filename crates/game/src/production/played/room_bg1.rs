@@ -21,7 +21,7 @@ impl super::State {
         seen: Pair<Px>,
         step: Option<Position>,
     ) {
-        let before = self.camera.0.position();
+        let before = self.camera.position();
         if let Some(step) = step {
             let setting_off = matches!(
                 self.passage.doors,
@@ -38,7 +38,7 @@ impl super::State {
             // The slide's raster interrupts request the upload independently of the main loop.
             commit_exposures(&mut self.room_video.video);
         }
-        self.camera.0 = super::camera::passed(self.camera.0, view, seen);
+        self.camera = super::camera::passed(self.camera, view, seen);
     }
 
     fn start_horizontal_bg1(
@@ -79,7 +79,7 @@ impl super::State {
     }
 
     pub(super) fn prepare_bg1(&mut self, content: &super::Content, view: Position) {
-        let before = block_at(self.camera.0.position(), Scroll::default());
+        let before = block_at(self.camera.position(), Scroll::default());
         let layer = block_at(view, Scroll::default());
         let background = block_at(view, self.room_video.bg1_offset);
         if before.x != layer.x {

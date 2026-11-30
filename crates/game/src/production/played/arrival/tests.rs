@@ -124,7 +124,6 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
 
     let tile = state
         .hud
-        .0
         .grid
         .get(interface_hud::Place { x: 0, y: 0 })
         .unwrap();
@@ -135,7 +134,7 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
     content.opening_hud = Some((opening, [[interface_hud::PreviewCell::Empty; 5]; 3]));
     let output = state.prepare(&passing, &content, &rules).unwrap();
     assert_eq!(output.opening_hud, Some(opening.upper_row));
-    assert_eq!(state.hud.0.shown.energy, 81);
+    assert_eq!(state.hud.shown.energy, 81);
     assert_eq!(state.arrival.arrival.status_bar, StatusBarWait::Up);
     assert!(
         state.palette.goal[192..208]
@@ -144,7 +143,7 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
             .all(|(goal, own)| *goal == own),
         "her block's goal takes the start's own as the status bar goes up"
     );
-    let published = state.hud.0.clone();
+    let published = state.hud.clone();
     assert!(
         state
             .prepare(&passing, &content, &rules)
@@ -160,7 +159,7 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
             .opening_hud
             .is_none()
     );
-    assert_eq!(state.hud.0, published);
+    assert_eq!(state.hud, published);
 }
 
 #[test]
@@ -198,12 +197,12 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
             &rules(),
         )
         .unwrap();
-    let her = arriving.samus.movement.0.position;
+    let her = arriving.samus.movement.position;
     assert_eq!(
         (her.x.pixel(), her.y.pixel()),
         (Wrapping(0x80), Wrapping(0))
     );
-    assert_eq!(arriving.samus.movement.0.pose.facing, types::Facing::Screen);
+    assert_eq!(arriving.samus.movement.pose.facing, types::Facing::Screen);
     assert!(arriving.station.pad_and_cover.holds_her());
     let screen = arriving.palette.screen;
     assert_eq!(screen[191].bits(), 0x7fff);
@@ -271,16 +270,13 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
     };
     step(&mut arriving, &passing).unwrap();
     assert!(arriving.station.pad_and_cover.holds_her());
-    let created = arriving.samus.movement.0.pose;
+    let created = arriving.samus.movement.pose;
     passing.start = Readiness::NotYet;
     let mut held = 1;
     while arriving.station.pad_and_cover.holds_her() {
         assert!(held < 600, "the pad lets her go");
         step(&mut arriving, &passing).unwrap();
-        assert_eq!(
-            arriving.samus.movement.0.pose, created,
-            "her moves don't run"
-        );
+        assert_eq!(arriving.samus.movement.pose, created, "her moves don't run");
         held += 1;
     }
     // Her first stepped frame is the first to read a body: her pose's, at its start.

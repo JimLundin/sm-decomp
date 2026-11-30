@@ -464,7 +464,7 @@ pub(super) fn actual(
     let OwnedState::Playback(phase) = production.state() else {
         return Err(data_failure(None, "playback owned scope"));
     };
-    let result = match phase.0 {
+    let result = match *phase {
         ScenePhase::Off => (Phase::Off, None),
         ScenePhase::Battle(place) => (Phase::Battle, Some(place)),
         ScenePhase::Approach(place) => (Phase::Approach, Some(place)),

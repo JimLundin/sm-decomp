@@ -192,7 +192,7 @@ impl InputReader {
                 let OwnedState::Movement(samus) = production.state() else {
                     return Err(data_failure(Some(cut), "movement owned scope"));
                 };
-                let initial_pose = samus.0.pose;
+                let initial_pose = samus.pose;
                 let inputs = movement::input(
                     &record(
                         cache,
@@ -246,7 +246,7 @@ fn movement_actual(
     let OwnedState::Movement(state) = production.state() else {
         return Err(data_failure(Some(cut), "movement owned scope"));
     };
-    let mut actual = movement_state_fields(&state.0);
+    let mut actual = movement_state_fields(state);
     actual.extend(outputs.travelled.iter().map(|(direction, travel)| {
         Observation::quantity(
             format!("movement.travel.{direction:?}"),
@@ -396,7 +396,7 @@ impl ActualReader {
                 let OwnedState::Movement(state) = production.state() else {
                     return Err(data_failure(None, "movement null scope"));
                 };
-                let mut null = movement_state_fields(&state.0);
+                let mut null = movement_state_fields(state);
                 null.extend(
                     ["Left", "Right", "Up", "Down"]
                         .into_iter()

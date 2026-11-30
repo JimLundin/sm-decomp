@@ -1,9 +1,10 @@
 //! Reviewed external Movement inputs for the early mini-map opportunities.
 
+use super::compare::{Observation, framed};
 use super::readers::{
     ActualReader, AdmittedCase, ExpectedCut, ExpectedReader, InputReader, record,
 };
-use super::{appearance, camera, compare::Observation, hud};
+use super::{appearance, camera, hud};
 use crate::cache::Cache;
 use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules,
@@ -547,18 +548,12 @@ fn map_observations(
     ]
 }
 
-/// Her animation's four quantities, which the completed carry compares. The cannon delay and
-/// the colour sequences have no producer in this loop, and her kept action can be decoded only
-/// from its movement type, so the rest of her appearance State is carried, not compared.
-struct AnimationPin;
-impl canonical::model::Pinned for AnimationPin {
-    type State = samus_appearance::Animation;
-    const NAME: &'static str = "samus-appearance-animation";
-    const SHAPE: u64 = 0xF21C_717E_58BA_7D4D;
-}
-
 struct CompletedOwners<'a> {
     movement: &'a samus_movement::Samus,
+    /// Her animation's four quantities, which the completed carry compares. The cannon delay
+    /// and the colour sequences have no producer in this loop, and her kept action can be
+    /// decoded only from its movement type, so the rest of her appearance State is carried, not
+    /// compared.
     appearance: samus_appearance::Animation,
     playing: samus_appearance::Figure,
     camera: world_camera::Camera,
@@ -572,13 +567,9 @@ fn carry(
         camera,
     }: CompletedOwners<'_>,
 ) -> Vec<Observation> {
-    use canonical::{model::Model, to_bytes};
     let movement = connected::state_observation(movement).bytes;
-    let appearance = to_bytes(&vec![
-        to_bytes(&Model::<AnimationPin>(appearance)),
-        to_bytes(&Model::<production::PlayingPin>(playing)),
-    ]);
-    let camera = to_bytes(&Model::<game::state::owned::CameraPin>(camera));
+    let appearance = canonical::to_bytes(&vec![framed(&appearance), framed(&playing)]);
+    let camera = framed(&camera);
     [
         ("movement.ordinary-completion", movement),
         ("appearance.ordinary-completion", appearance),
@@ -605,7 +596,7 @@ pub(super) fn actual(
         .ok_or_else(|| data_failure(None, "early Map owner"))?;
     let position = match (position, cut) {
         (Some(position), _) => position,
-        (None, None) => [state.movement.0.position.x.0, state.movement.0.position.y.0],
+        (None, None) => [state.movement.position.x.0, state.movement.position.y.0],
         (None, Some(cut)) => return Err(data_failure(Some(cut), "early Map publication")),
     };
     let grid = game::production::hud::tilemap(hud)
@@ -624,10 +615,10 @@ pub(super) fn actual(
     // The second map frame's owners have no independent capture, so only its map is compared.
     if compare_carry {
         fields.extend(carry(CompletedOwners {
-            movement: &state.movement.0,
-            appearance: state.appearance.0.animation,
-            playing: state.playing.0,
-            camera: state.camera.0,
+            movement: &state.movement,
+            appearance: state.appearance.animation,
+            playing: state.playing,
+            camera: state.camera,
         }));
     }
     Ok(fields)

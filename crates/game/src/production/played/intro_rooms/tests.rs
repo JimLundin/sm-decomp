@@ -1,9 +1,4 @@
 #[test]
-fn intro_room_state_pins_hold() {
-    assert_eq!(super::validate_pins(), Ok(()));
-}
-
-#[test]
 fn a_cell_outside_the_populated_rectangle_is_the_intros_refusal_and_a_touch_is_her_turns() {
     use crate::production::world::Refusal;
     let refused = |reason| {

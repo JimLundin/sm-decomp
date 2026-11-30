@@ -79,7 +79,6 @@ use super::{
     Sources, appearance, camera, connected, data_failure, health_tail, movement, read_lock,
 };
 use crate::source;
-use canonical::model::Model;
 use game::production::played;
 use oracle_record::FrameRecord;
 use platform::{
@@ -226,7 +225,7 @@ fn actual(
     retiring_return: bool,
 ) -> Result<Vec<Observation>, Outcome> {
     let mut fields = samus::actual(&state.samus, content);
-    fields.extend(camera::initial(&state.camera.0));
+    fields.extend(camera::initial(&state.camera));
     fields.push(passage::observation(matches!(
         state.passage.doors,
         Doors::Passing(_)
@@ -241,10 +240,10 @@ fn actual(
         fields.push(steam::station(&state.station));
     }
     fields.extend(shaft::actual(&state.station));
-    fields.extend(health::parts(&state.health.0));
+    fields.extend(health::parts(&state.health));
     if hud_settled {
-        fields.extend(hud::parts(super::hud::initial(&state.hud.0, hud)?));
-        fields.extend(hud::countdown(state.hud.0.countdown));
+        fields.extend(hud::parts(super::hud::initial(&state.hud, hud)?));
+        fields.extend(hud::countdown(state.hud.countdown));
     }
     fields.extend(frame::actual(state.frame));
     fields.extend(arrival::actual(state.arrival));
@@ -630,7 +629,7 @@ impl<'a> Run<'a> {
             clock_picture: played::clock_picture::ClockPicture::default(),
             room_tiles: played::room_tiles::ShaftBackground::Pending,
             samus: samus::seed(&seed.wram, &content.appearance)?,
-            camera: Model(camera::seed(&seed.wram, &camera::Content)?),
+            camera: camera::seed(&seed.wram, &camera::Content)?,
             progress,
             passage: played::passage::State {
                 doors: pending.map_or(Doors::Play, |seed| Doors::Passing(seed.passage)),
@@ -640,11 +639,11 @@ impl<'a> Run<'a> {
                 map_room,
             },
             palette: colours::palette(&seed.wram)?,
-            health: Model(health_tail::decode(&seed.wram, None)?),
-            hud: Model(super::hud::decode_state(&seed.wram)?),
+            health: health_tail::decode(&seed.wram, None)?,
+            hud: super::hud::decode_state(&seed.wram)?,
             frame: frame::seed(&seed.wram)?,
             station,
-            quake: Model(quake::seed(&seed.wram)?),
+            quake: quake::seed(&seed.wram)?,
             arrival: arrival::seed(&seed.wram)?,
         };
         Ok((room, state))
@@ -1111,7 +1110,7 @@ impl<'a> Run<'a> {
             (Some(scene), None) if worked => {
                 let standing = game::production::blackout::StandingFrame::from_locked(
                     &self.state.samus,
-                    self.state.camera.0.position(),
+                    self.state.camera.position(),
                     view,
                 );
                 scene
@@ -1139,11 +1138,8 @@ impl<'a> Run<'a> {
         if self.witnesses.front_end()?.hud_visible(place) {
             expected.extend(hud::parts(super::hud::expected(&current.wram, &self.hud)?));
             expected.extend(hud::countdown(super::hud::countdown_origin(&current.wram)?));
-            actual.extend(hud::parts(super::hud::initial(
-                &self.state.hud.0,
-                &self.hud,
-            )?));
-            actual.extend(hud::countdown(self.state.hud.0.countdown));
+            actual.extend(hud::parts(super::hud::initial(&self.state.hud, &self.hud)?));
+            actual.extend(hud::countdown(self.state.hud.countdown));
         }
         Ok((expected, actual))
     }

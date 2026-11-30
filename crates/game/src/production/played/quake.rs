@@ -11,16 +11,7 @@
 //! Drawing's query for the actors' projectiles is not asked.
 
 use super::Fault;
-use canonical::model::Pinned;
 use world_quake::{Effects, Opportunity, Outcome, ShakeOrder, State, Time};
-
-/// The room quake's complete State, carried between whole frames.
-pub struct QuakePin;
-impl Pinned for QuakePin {
-    type State = State;
-    const NAME: &'static str = "production-frame-quake";
-    const SHAPE: u64 = 0x6086_4A64_538D_FAF9;
-}
 
 /// The shake under way ended: the next room's building, or Ridley's placing.
 pub(super) const fn stop(quake: &mut State) {

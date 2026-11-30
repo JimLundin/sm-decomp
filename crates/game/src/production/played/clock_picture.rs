@@ -1,14 +1,14 @@
 //! Encode the countdown's part of each prepared and published sprite buffer.
 
-use canonical::Canonical;
 use data::assets::countdown::Figures;
 use interface_hud::CountdownPicture;
+use serde::{Deserialize, Serialize};
 
 use crate::production::hud::CountdownFigures;
 use crate::state::video::NmiBatch;
 
 /// Timer sprites in OAM order. Each piece carries four low bytes and its two high bits.
-#[derive(Canonical, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct ClockPicture {
     /// Timer sprites prepared by room or passage work.
     pub prepared: Vec<[u8; 5]>,

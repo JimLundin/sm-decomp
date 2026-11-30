@@ -1,7 +1,6 @@
 //! Movement adaptation uses imported content and preserves every clean output.
 
 use super::{MovementContent, ProductionFault, Unsupported};
-use canonical::model::Pinned;
 use core::cell::Cell;
 use serde::{Deserialize, Serialize};
 use types::{Buttons, ClipEnd, FiringDirection, Item, Parity, Pose, Radius, Set, Sprite};
@@ -56,14 +55,6 @@ impl MovementInputs {
             cannon_heading,
         }
     }
-}
-
-/// Actual playing pose and sprite, independently retained before later pose selection.
-pub struct FigurePin;
-impl Pinned for FigurePin {
-    type State = samus_appearance::Figure;
-    const NAME: &'static str = "production-frame-playing-figure";
-    const SHAPE: u64 = 0xF3F7_3BDB_5E58_D1C0;
 }
 
 fn check_elevator(pose: Pose, elevator_moving: bool) -> Result<(), ProductionFault> {

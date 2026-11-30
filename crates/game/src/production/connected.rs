@@ -12,12 +12,8 @@ mod world;
 
 use super::animation;
 use crate::production::{AppearanceContent, CameraRules, MovementContent, MovementInputs};
-use crate::state::owned::{AppearancePin, CameraPin, MovementPin};
-use canonical::{
-    Canonical,
-    model::{Model, Pinned},
-};
 use samus_appearance::Figure;
+use serde::{Deserialize, Serialize};
 use types::{Action, Facing, Sprite};
 
 /// Complete content for the connected selected owners.
@@ -40,25 +36,17 @@ pub struct Rules {
     pub camera: CameraRules,
 }
 
-/// The figure she is drawn in as the frame starts.
-pub struct PlayingPin;
-impl Pinned for PlayingPin {
-    type State = Figure;
-    const NAME: &'static str = "production-connected-playing";
-    const SHAPE: u64 = 0xF3F7_3BDB_5E58_D1C0;
-}
-
 /// The selected owners, carried frame to frame.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     /// Her movement.
-    pub movement: Model<MovementPin>,
+    pub movement: samus_movement::Samus,
     /// Her whole appearance State.
-    pub appearance: Model<AppearancePin>,
+    pub appearance: samus_appearance::AppearanceState,
     /// The figure she is drawn in.
-    pub playing: Model<PlayingPin>,
+    pub playing: samus_appearance::Figure,
     /// The camera.
-    pub camera: Model<CameraPin>,
+    pub camera: world_camera::Camera,
     completed: u64,
     early_map: Option<Box<early_map::State>>,
 }
@@ -110,10 +98,10 @@ impl State {
             return Err(Fault::Figure);
         }
         Ok(Self {
-            movement: Model(movement),
-            appearance: Model(appearance),
-            playing: Model(playing),
-            camera: Model(camera),
+            movement,
+            appearance,
+            playing,
+            camera,
             completed: 0,
             early_map: None,
         })
@@ -127,7 +115,7 @@ impl State {
             return Err(Fault::HudMap);
         }
         self.early_map = Some(Box::new(early_map::State {
-            hud: Model(hud),
+            hud,
             position: None,
         }));
         Ok(self)
@@ -136,9 +124,7 @@ impl State {
     /// The early map's HUD and the position it last read, once a frame has played.
     #[must_use]
     pub fn early_map(&self) -> Option<(&interface_hud::HudState, Option<[u32; 2]>)> {
-        self.early_map
-            .as_ref()
-            .map(|map| (&map.hud.0, map.position))
+        self.early_map.as_ref().map(|map| (&map.hud, map.position))
     }
 
     /// The frames played.
@@ -152,7 +138,7 @@ impl State {
     /// A figure or pose outside the family, or an early map whose reading disagrees with the
     /// frames played.
     pub fn validate(&self, content: &Content) -> Result<(), Fault> {
-        drawn(self.playing.0, &content.appearance)?;
+        drawn(self.playing, &content.appearance)?;
         if let Some(map) = &self.early_map
             && map.position.is_some() != (self.completed > 0)
         {
@@ -204,13 +190,13 @@ impl State {
         {
             return Err(Fault::Family);
         }
-        running(self.playing.0, &content.appearance)?;
-        if self.playing.0.pose != self.movement.0.pose {
+        running(self.playing, &content.appearance)?;
+        if self.playing.pose != self.movement.pose {
             return Err(Fault::Figure);
         }
-        let playing = self.playing.0;
-        let previous = self.movement.0;
-        let ahead = samus_appearance::Ahead::of(&self.appearance.0, playing, &content.appearance)
+        let playing = self.playing;
+        let previous = self.movement;
+        let ahead = samus_appearance::Ahead::of(&self.appearance, playing, &content.appearance)
             .map_err(|_| Fault::Figure)?;
 
         let guard = world::Guard {
@@ -245,7 +231,7 @@ impl State {
             sprite: outcome.sprite,
         };
         drawn(selected, &content.appearance)?;
-        let mut appearance = self.appearance.0;
+        let mut appearance = self.appearance;
         let shown = animation::play(
             &mut appearance,
             &content.appearance,
@@ -258,7 +244,7 @@ impl State {
         )
         .map_err(|_| Fault::Figure)?;
 
-        let mut camera = self.camera.0;
+        let mut camera = self.camera;
         super::camera_semantic::follow(
             &mut camera,
             &previous,
@@ -269,10 +255,10 @@ impl State {
             rules.camera.get(),
         )?;
 
-        self.movement = Model(samus);
-        self.appearance = Model(appearance);
-        self.playing = Model(selected);
-        self.camera = Model(camera);
+        self.movement = samus;
+        self.appearance = appearance;
+        self.playing = selected;
+        self.camera = camera;
         self.completed = self.completed.saturating_add(1);
         Ok(Outputs {
             sounds: shown.sounds,

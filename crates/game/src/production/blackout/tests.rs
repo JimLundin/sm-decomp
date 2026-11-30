@@ -80,7 +80,7 @@ fn pending() -> (State, Content) {
     };
     (
         State {
-            owners: Model(o),
+            owners: o,
             video: Box::default(),
             platform: None,
             hud: None,
@@ -129,7 +129,7 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
         assert_eq!(canonical::from_bytes::<State>(&bytes).unwrap(), state);
     }
     assert_eq!(
-        state.owners.0.scene.published.timer_sprites,
+        state.owners.scene.published.timer_sprites,
         [TimerSprite(31)]
     );
     assert!(
@@ -151,26 +151,16 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
 }
 
 fn lit_room(state: &mut State, phase: BlackoutPhase) {
-    let scene = &mut state.owners.0.scene;
+    let scene = &mut state.owners.scene;
     scene.phase = phase;
     scene.light = BlackoutLight::FULL;
     scene.pass = WorkPass::Finished;
 }
 
 #[test]
-fn checkpoint_shape_covers_the_scene_and_the_carried_owners() {
-    // The scene's published colours are a palette, whose constructor fixes its length.
-    struct ScenePin;
-    impl Pinned for ScenePin {
-        type State = BlackoutState;
-        const NAME: &'static str = "ceres-elevator-blackout-scene";
-        const SHAPE: u64 = 0;
-        const TRACE_SEQ_LENGTHS: &'static [(&'static str, usize)] =
-            &[("PublishedPicture", types::PALETTE_SLOTS)];
-    }
+fn a_checkpoint_restores_the_scene_and_the_carried_owners() {
     let (mut state, content) = pending();
-    let blank = state.owners.0.scene.clone();
-    let mut wire = Vec::new();
+    let blank = state.owners.scene.clone();
     for phase in [
         BlackoutPhase::Shaft,
         BlackoutPhase::Hold(WaitPasses::new(37).unwrap()),
@@ -178,10 +168,10 @@ fn checkpoint_shape_covers_the_scene_and_the_carried_owners() {
     ] {
         lit_room(&mut state, phase);
         assert_eq!(state.validate(&content), Ok(()));
-        wire.extend(canonical::to_bytes(&state.owners));
+        assert_restores(&state.owners);
     }
-    state.owners.0.scene = blank;
-    wire.extend(canonical::to_bytes(&state.owners));
+    state.owners.scene = blank;
+    assert_restores(&state.owners);
     for (work, publish) in [
         (Work::VerticalEnded, false),
         (Work::SaveCompleted, false),
@@ -199,14 +189,15 @@ fn checkpoint_shape_covers_the_scene_and_the_carried_owners() {
             )
             .unwrap();
         assert_eq!(state.validate(&content), Ok(()));
-        wire.extend(canonical::to_bytes(&state.owners));
+        assert_restores(&state.owners);
     }
-    let digest: [u8; 32] = <sha2::Sha256 as sha2::Digest>::digest(&wire).into();
-    let shape = canonical::SchemaHasher::new()
-        .schema(canonical::model::trace_shape::<ScenePin>().unwrap())
-        .schema(u64::from_le_bytes(*digest.first_chunk().unwrap()))
-        .finish();
-    assert_eq!(shape, OwnersPin::SHAPE, "{shape:#018X}");
+}
+
+fn assert_restores(owners: &crate::production::blackout::Owners) {
+    assert_eq!(
+        canonical::from_bytes(&canonical::to_bytes(owners)).as_ref(),
+        Ok(owners)
+    );
 }
 
 #[test]
@@ -214,18 +205,18 @@ fn stored_shaft_and_fade_tags_restore_distinct_room_phases() {
     let (mut state, _) = pending();
     lit_room(&mut state, BlackoutPhase::Shaft);
     let mut wire = canonical::to_bytes(&state.owners);
-    // The four-byte model length precedes the scene's one-byte phase tag.
+    // The scene's one-byte phase tag comes first.
     for (stored_tag, phase) in [(0, BlackoutPhase::Shaft), (2, BlackoutPhase::Fade)] {
-        wire[size_of::<u32>()] = stored_tag;
-        let restored = canonical::from_bytes::<Model<OwnersPin>>(&wire).unwrap();
-        assert_eq!(restored.0.scene.phase, phase);
+        wire[0] = stored_tag;
+        let restored = canonical::from_bytes::<crate::production::blackout::Owners>(&wire).unwrap();
+        assert_eq!(restored.scene.phase, phase);
     }
 }
 
 #[test]
 fn an_unpublished_departure_cannot_be_admitted_as_finished() {
     let (mut state, content) = pending();
-    state.owners.0.scene.pass = WorkPass::Finished;
+    state.owners.scene.pass = WorkPass::Finished;
     assert_eq!(state.validate(&content), Err(Fault::State));
 }
 
@@ -311,7 +302,6 @@ fn standing_frame() -> StandingFrame {
 #[test]
 fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     use crate::state::video::OamEntry;
-    use canonical::model::Model;
     use types::sprite_budget::SlotsUsed;
 
     let (mut state, mut content) = pending();
@@ -347,7 +337,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     let strips = state.video.batch.standing_strips;
     assert_eq!(strips.upper_second, None);
     let pending_oam = state.video.batch.oam;
-    assert_eq!(state.video.batch.sprites, Model(SlotsUsed(2)));
+    assert_eq!(state.video.batch.sprites, SlotsUsed(2));
     assert_ne!(pending_oam, live.oam);
 
     let suspended = Cut {
@@ -358,7 +348,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     let held = state.advance(suspended, &content).unwrap();
     assert_eq!(state.video.memory, live);
     assert_eq!(state.video.batch.oam, pending_oam);
-    assert_eq!(state.video.batch.sprites, Model(SlotsUsed(2)));
+    assert_eq!(state.video.batch.sprites, SlotsUsed(2));
     assert_eq!(state.video.batch.standing_strips, strips);
     assert_eq!(held.standing_publication, StandingStrips::default());
 
@@ -376,7 +366,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
         unused.y = 240;
     }
     assert_eq!(state.video.memory.oam, expected_oam);
-    assert_eq!(state.video.batch.sprites, Model(SlotsUsed(0)));
+    assert_eq!(state.video.batch.sprites, SlotsUsed(0));
     assert_eq!(published.standing_publication, strips);
     for (word, expected) in [(0x6000, 1), (0x6100, 0x55), (0x6080, 2), (0x6180, 3)] {
         assert_eq!(state.video.memory.vram[word], expected);

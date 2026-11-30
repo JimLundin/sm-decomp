@@ -92,7 +92,7 @@ fn advance_without_enqueue(owner: &mut Production, input: Input<'_>) -> Box<Outp
     let OwnedState::MovementTouchdown(before) = owner.state() else {
         panic!("touchdown owned state");
     };
-    let contact = &before.audio.0.senders[audio_transport::SoundGroup::Contact];
+    let contact = &before.audio.senders[audio_transport::SoundGroup::Contact];
     let queue = contact.queue.clone();
     let progress = contact.progress.clone();
     let ProductionOutputs::MovementTouchdown(outputs) = owner
@@ -104,7 +104,7 @@ fn advance_without_enqueue(owner: &mut Production, input: Input<'_>) -> Box<Outp
     let OwnedState::MovementTouchdown(state) = owner.state() else {
         panic!("touchdown owned state");
     };
-    let contact = &state.audio.0.senders[audio_transport::SoundGroup::Contact];
+    let contact = &state.audio.senders[audio_transport::SoundGroup::Contact];
     assert_eq!(contact.queue, queue);
     assert_eq!(contact.progress, progress);
     outputs

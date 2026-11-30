@@ -41,10 +41,10 @@ impl StandingFrame {
         let [diagonal, cross, ..] = view.matrix;
         let [pivot_x, pivot_y] = view.centre;
         Self {
-            pose: samus.movement.0.pose,
-            step: samus.appearance.0.animation.playhead.step,
+            pose: samus.movement.pose,
+            step: samus.appearance.animation.playhead.step,
             projection: ElevatorProjection {
-                centre: point(samus.movement.0.position),
+                centre: point(samus.movement.position),
                 pivot: Pair {
                     x: i32::from(pivot_x),
                     y: i32::from(pivot_y),
@@ -74,7 +74,7 @@ pub(in crate::production) fn prepare(
         ElevatorPictureError::MissingArt(_) => Fault::StandingArt,
     })?
     .ok_or(Fault::StandingPicture)?;
-    let start = usize::from(batch.sprites.0.0);
+    let start = usize::from(batch.sprites.0);
     let end = start.saturating_add(body.placements.len());
     if end > OAM_SPRITES {
         return Err(Fault::StandingPicture);

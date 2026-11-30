@@ -1,11 +1,6 @@
-use super::{QuakePin, stop, update};
+use super::{stop, update};
 use core::num::NonZeroU16;
 use world_quake::{QuakeDirection, QuakeKind, QuakePhase, QuakeReach, QuakeSize, Shake, State};
-
-#[test]
-fn quake_shape_remains_pinned() {
-    assert_eq!(canonical::model::pin_holds::<QuakePin>(), Ok(()));
-}
 
 #[test]
 fn a_frame_of_plays_update_moves_what_the_shake_reaches_and_a_stop_ends_it() {

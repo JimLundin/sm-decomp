@@ -31,7 +31,7 @@ fn his_room(ridley: CeresRidley, energy: u16, doors: Vec<CeresDoor>) -> State {
     let mut room = state(doors);
     room.station.ridley = Some(ridley);
     room.station.actors.head = Some(boss_ceres_ridley::HeadActor::Ridley);
-    room.health.0.energy.whole = types::WholeEnergy::new(energy).unwrap();
+    room.health.energy.whole = types::WholeEnergy::new(energy).unwrap();
     room
 }
 
@@ -93,7 +93,7 @@ fn his_sideways_shake_reaches_the_rooms_quake() {
     let ridley = room.station.ridley.unwrap();
     assert_eq!(ridley.position.x, Wrapping(40));
     assert_eq!(ridley.speed.x, Wrapping(0));
-    let shake = room.quake.0.shake.expect("his shake runs");
+    let shake = room.quake.shake.expect("his shake runs");
     assert_eq!(shake.kind.reach, QuakeReach::Back);
     assert_eq!(shake.kind.direction, QuakeDirection::Sideways);
     assert_eq!(shake.kind.size.pixels(), 3);
@@ -184,7 +184,7 @@ fn a_door_finds_his_shake_under_way_and_starts_none() {
     let mut room = his_room(into_the_left_side(), 99, vec![far_door()]);
     let outputs = play(&mut room, types::Buttons::default(), Stage::Escape).unwrap();
     assert_eq!(outputs.ceres_doors[0].shake, None);
-    let shake = room.quake.0.shake.expect("his shake runs");
+    let shake = room.quake.shake.expect("his shake runs");
     assert_eq!(shake.kind.direction, QuakeDirection::Sideways);
     assert_eq!(shake.remaining.get(), 11);
 }

@@ -4,10 +4,6 @@ use super::EscapeShaft;
 use crate::production::played::Fault;
 use crate::state::video::NmiBatch;
 use boss_ceres_ridley::{RumbleBurst, RumbleParticle};
-use canonical::{
-    Canonical,
-    model::{Model, Pinned},
-};
 use data::assets::{
     fingerprint::ContentFingerprint,
     room_effects::{Picture, ShaftBurst},
@@ -23,6 +19,7 @@ use enemy_interactions::{
         ShaftPictureOrder,
     },
 };
+use serde::{Deserialize, Serialize};
 use types::{Pair, Px};
 
 /// Authenticated sprite pictures and their figure identities for the effect player.
@@ -133,34 +130,18 @@ fn fingerprint(art: &ShaftBurst) -> ContentFingerprint {
     ContentFingerprint::of(&bytes)
 }
 
-struct EffectPoolPin;
-impl Pinned for EffectPoolPin {
-    type State = EffectSlots;
-    const NAME: &'static str = "ceres-shaft-effect-slots";
-    const SHAPE: u64 = 0xccae_9725_0e45_82dd;
-}
-
 /// The stationary effect pool and the clip content it was admitted against.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct ShaftEffects {
-    slots: Model<EffectPoolPin>,
+    slots: EffectSlots,
     art: Option<ContentFingerprint>,
-}
-
-impl Default for ShaftEffects {
-    fn default() -> Self {
-        Self {
-            slots: Model(EffectSlots::default()),
-            art: None,
-        }
-    }
 }
 
 impl ShaftEffects {
     /// All stable slots, as the clean model carries them.
     #[must_use]
     pub const fn slots(&self) -> &EffectSlots {
-        &self.slots.0
+        &self.slots
     }
 
     fn empty(&self) -> bool {
@@ -199,7 +180,7 @@ impl EscapeShaft {
         }
         let art = art.ok_or(Fault::ShaftEffectContent)?;
         self.effects.art = Some(art.fingerprint);
-        self.effects.slots.0.accept(arrival.map(|burst| Burst {
+        self.effects.slots.accept(arrival.map(|burst| Burst {
             kind: match burst.particle {
                 RumbleParticle::Smoke => BurstKind::Smoke,
                 RumbleParticle::SmallExplosion => BurstKind::SmallExplosion,
@@ -208,7 +189,6 @@ impl EscapeShaft {
         }));
         self.effects
             .slots
-            .0
             .advance(PreScrollView(room_point(view)), &art.clips());
         Ok(())
     }

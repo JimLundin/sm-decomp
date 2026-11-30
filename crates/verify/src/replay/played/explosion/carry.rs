@@ -141,14 +141,14 @@ pub(in crate::replay) fn origin(
             memory: VideoMemory {
                 vram: record.vram.to_vec(),
                 oam: station.oam,
-                cgram: station.colours.0.cgram(),
+                cgram: station.colours.cgram(),
             },
             committed: crate::ppu::registers(&record.ppu),
             dma: record.ppu.dma.map(crate::replay::landing_site::channel),
             batch: game::state::video::NmiBatch {
                 fixed_colour: crate::replay::landing_site::queued_colour(record)?
                     .map(game::state::video::ColourWrite),
-                cgram: station.colours.0.cgram(),
+                cgram: station.colours.cgram(),
                 oam: station.oam,
                 registers: crate::ppu::registers(&record.ppu),
                 ..game::state::video::NmiBatch::default()
@@ -170,7 +170,7 @@ pub(super) fn check(run: &Run, record: &FrameRecord, timing: Cut, cut: u64) -> R
         return Err(differs("random"));
     }
     let (observed_room, door, area, maps, shadow) = room(record)?;
-    if run.departure.0.entry_door != departure::entry_door(door) {
+    if run.departure.entry_door != departure::entry_door(door) {
         return Err(differs("entry-door"));
     }
     let mut actual_room = carry.room.clone();
@@ -189,12 +189,12 @@ pub(super) fn check(run: &Run, record: &FrameRecord, timing: Cut, cut: u64) -> R
     }
     let (health, settled) = match &run.scene {
         Scene::Station(state) => (
-            &state.health.0,
-            !matches!(state.scene.0.stage, ExplosionStage::Pending(_)),
+            &state.health,
+            !matches!(state.scene.stage, ExplosionStage::Pending(_)),
         ),
         Scene::Flight(state) => (
-            &state.health.0,
-            state.scene.0.stage != types::zebes::ZebesStage::Pending,
+            &state.health,
+            state.scene.stage != types::zebes::ZebesStage::Pending,
         ),
     };
     if *health != crate::replay::health_tail::decode(&record.wram, Some(cut))? {

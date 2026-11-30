@@ -39,7 +39,7 @@ fn frame_of_play(state: &mut State, hud: &HudFrame) -> FrameOutputs {
 #[test]
 fn the_scenes_start_begins_the_countdown_the_doors_then_read() {
     let mut played = state(Vec::new());
-    assert!(!countdown_begun(&played.hud.0));
+    assert!(!countdown_begun(&played.hud));
     let start = StartTime::new(1, 0);
     frame_of_play(
         &mut played,
@@ -48,7 +48,7 @@ fn the_scenes_start_begins_the_countdown_the_doors_then_read() {
             ..hud_frame()
         },
     );
-    assert!(countdown_begun(&played.hud.0));
+    assert!(countdown_begun(&played.hud));
 }
 
 #[test]
@@ -65,10 +65,10 @@ fn a_running_countdown_takes_the_rhythm_of_the_count_of_finished_frames_state_ca
     // The rhythm's first cell takes one hundredth and its second two.
     for (finished, left) in [(0, 5999), (1, 5998)] {
         let mut played = state(Vec::new());
-        played.hud.0.countdown = Countdown::Begun(begun);
+        played.hud.countdown = Countdown::Begun(begun);
         played.frame.finished_frames = finished;
         frame_of_play(&mut played, &hud_frame());
-        let Countdown::Begun(after) = played.hud.0.countdown else {
+        let Countdown::Begun(after) = played.hud.countdown else {
             panic!("the countdown stays begun");
         };
         assert_eq!(after.time_left.hundredths(), left);
@@ -86,7 +86,7 @@ fn inputs_after<'a>(
         played,
         after,
         after.position,
-        played.health.0,
+        played.health,
         content,
     )
 }
@@ -94,8 +94,8 @@ fn inputs_after<'a>(
 #[test]
 fn the_switch_reads_her_facing_as_the_frame_begins() {
     let mut played = state(Vec::new());
-    played.samus.movement.0.pose.facing = types::Facing::Screen;
-    let mut after = played.samus.movement.0;
+    played.samus.movement.pose.facing = types::Facing::Screen;
+    let mut after = played.samus.movement;
     after.pose.facing = types::Facing::Left;
     let content = content();
     let inputs = inputs_after(&played, &after, &content);
@@ -108,7 +108,7 @@ fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
     use types::ceres_shaft::{ShaftOverlay, ShaftRotation, ShaftView, TiltDirection};
 
     let mut played = state(Vec::new());
-    let after = played.samus.movement.0;
+    let after = played.samus.movement;
     let anchor = Pair {
         x: std::num::Wrapping(0),
         y: std::num::Wrapping(0),
@@ -149,13 +149,13 @@ fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
 
 /// The played loop's HUD frame of `played` under `hud`, as its moves leave her where she is.
 fn hud_frame_of(played: &State, hud: &HudFrame) -> Result<(), super::super::Fault> {
-    let samus = played.samus.movement.0;
+    let samus = played.samus.movement;
     played
         .hud_frame(
             hud,
             &samus,
             samus.position,
-            played.health.0,
+            played.health,
             &content(),
             &rules(),
         )
@@ -172,7 +172,7 @@ fn selected() -> interface_hud::Selection {
 fn a_frame_with_a_selection_a_drop_could_clear_is_refused() {
     let mut played = state(Vec::new());
     assert_eq!(hud_frame_of(&played, &hud_frame()), Ok(()));
-    played.hud.0.selection = selected();
+    played.hud.selection = selected();
     assert_eq!(
         hud_frame_of(&played, &hud_frame()),
         Err(super::super::Fault::HudInput(UnproducedInput::Drop))
@@ -206,7 +206,7 @@ fn the_locked_hud_refuses_a_frame_with_a_selection() {
     };
     let mut played = state(Vec::new());
     assert_eq!(prepare(&played), Ok(()));
-    played.hud.0.selection = selected();
+    played.hud.selection = selected();
     assert_eq!(
         prepare(&played),
         Err(Fault::HudInput(UnproducedInput::Drop))

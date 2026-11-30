@@ -115,21 +115,6 @@ fn restore_refuses_effect_pitch_above_maximum() {
 }
 
 #[test]
-fn audio_restore_refuses_another_scopes_schema() {
-    let state = music_history(24);
-    let content = music_content();
-    let mut saved = admit(state, content.clone()).save().unwrap();
-    let (movement, _, _) = super::movement();
-    saved.state = movement.save().unwrap().state;
-    assert!(matches!(
-        Production::restore(&saved, content, ProductionRules::Audio),
-        Err(AdmissionFault::Checkpoint(
-            canonical::DecodeError::SchemaMismatch { .. }
-        )),
-    ));
-}
-
-#[test]
 fn audio_admits_the_appended_cue_with_its_checked_clip() {
     let mut state = fixtures::transport();
     state.senders[SoundGroup::Ambient].progress =

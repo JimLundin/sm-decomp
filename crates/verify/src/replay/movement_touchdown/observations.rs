@@ -194,7 +194,7 @@ pub(in crate::replay) fn actual(
             i64::from(movement.position_after_moves.y.0),
         ],
     ));
-    let landing = matches!(state.figure.0.pose.action, Action::Landing(_));
+    let landing = matches!(state.figure.pose.action, Action::Landing(_));
     fields.push(sequence(
         RESPONSE,
         outputs
@@ -222,7 +222,7 @@ pub(in crate::replay) fn actual(
                 allowance(issued),
             ]),
             Publication::Graphics(samus_appearance::LandingAtmosphereCleared(figure)) => {
-                graphics_calls.extend([index, i64::from(figure == state.figure.0), 1]);
+                graphics_calls.extend([index, i64::from(figure == state.figure), 1]);
             }
         }
     }
@@ -245,11 +245,11 @@ pub(in crate::replay) fn initial(owner: &Production) -> Result<Vec<Observation>,
 
 fn state_fields(state: &State) -> Vec<Observation> {
     let mut fields = body(
-        i64::from(state.movement.0.position.x.0),
-        i64::from(state.movement.0.position.y.0),
-        i64::from(state.movement.0.vertical.speed.0),
+        i64::from(state.movement.position.x.0),
+        i64::from(state.movement.position.y.0),
+        i64::from(state.movement.vertical.speed.0),
     );
-    let contact = &state.audio.0.senders[SoundGroup::Contact];
+    let contact = &state.audio.senders[SoundGroup::Contact];
     fields.extend(sender_offer::observations(
         contact.queue.cues(),
         &contact.progress,
