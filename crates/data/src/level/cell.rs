@@ -61,7 +61,7 @@ pub fn look(tile: Tile) -> Option<Look> {
 }
 
 #[must_use]
-pub fn layout_mark(kind: BlockKind) -> Option<Mark> {
+pub const fn layout_mark(kind: BlockKind) -> Option<Mark> {
     Some(match kind {
         BlockKind::Air(raw)
         | BlockKind::UnusedAir(raw)
