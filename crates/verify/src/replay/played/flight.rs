@@ -15,12 +15,14 @@ use types::Fixed;
 use types::brightness::Blanking;
 use types::flight::{Drifter, FlightStage, MusicRequest, Scene, State, TypedLetter, VortexLook};
 
+mod displayed_plane;
+
 pub const MASKED: &[&str] = &[
     "CGRAM: the flight's colours as the setup loads them at cut 32 (T1), and the colours that cycle from the turn on (R4)",
     "before the turn, the low OAM lanes past those the frame drew, which keep what earlier frames left (E1)",
     "VRAM's mode 7 tilemap and tiles, with the picture's swap at the turn (E4)",
     "the BG1 tilemap but for the letters the label types: its emptying at the station, and each letter's palette, priority and flips (E2)",
-    "the PPU mirrors the stages write: the layers and colour math at the turn, the layers, mode and bases at the station (E4)",
+    "the layers beyond main-screen selection and colour math at the turn (E4)",
     "the random number at lag cuts during flight, where the draw depends on timing (T1)",
     "the save to cartridge memory as the new game begins (P2)",
     "the preparation's transient room, palettes and actors before their publication (R2, C1)",
@@ -535,6 +537,14 @@ impl Run {
                 )
             },
         );
+        if recorded.stage.is_some_and(|stage| stage != Stage::Starting) {
+            displayed_plane::observe(
+                &mut expected,
+                &mut actual,
+                &current.ppu,
+                &self.video.committed,
+            );
+        }
         let display = |value| Observation::quantity("flight.display", i64::from(value));
         expected.push(display(current.ppu.inidisp & (BLANK | LEVEL)));
         actual.push(display(
@@ -767,17 +777,17 @@ fn played(state: &State, report: &FrameReport, typed: Option<TypedLetter>) -> Fi
     };
     Fields {
         stage: Some(Stage::of(state.stage)),
-        angle: i64::from(state.plane.angle.0),
-        zoom: i64::from(state.plane.zoom.get()),
-        position: [fixed(state.plane.position.x), fixed(state.plane.position.y)],
+        angle: i64::from(state.pose.angle.0),
+        zoom: i64::from(state.pose.zoom.get()),
+        position: [fixed(state.pose.scroll.x), fixed(state.pose.scroll.y)],
         transform: [
-            report.transform.a,
-            report.transform.b,
-            report.transform.c,
-            report.transform.d,
+            report.plane.matrix.a,
+            report.plane.matrix.b,
+            report.plane.matrix.c,
+            report.plane.matrix.d,
         ]
         .map(i64::from),
-        scroll: [report.scroll.x, report.scroll.y].map(i64::from),
+        scroll: [report.plane.scroll.x, report.plane.scroll.y].map(i64::from),
         flash: report.flash.channels().map(i64::from),
         fade_count: i64::from(state.fade_count.get()),
         label,

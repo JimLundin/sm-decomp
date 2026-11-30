@@ -14,6 +14,7 @@ fn the_flight_to_ceres_played_alone() {
         ..Default::default()
     };
     let report = super::super::play(&sources, "any-fly-to-ceres", 0, 802).unwrap();
+    an_adjusted_origin_reaches_the_station_tiles(&sources.rom);
     assert_eq!(report.stop, super::Stop::End);
     assert_eq!(report.held, 802);
     for start in 1..32 {
@@ -29,4 +30,54 @@ fn the_flight_to_ceres_played_alone() {
         "PLAYED_ALONE row={} start={} held={} stop={:?}",
         report.row, report.start, report.held, report.stop
     ));
+}
+
+#[derive(serde::Deserialize)]
+struct DisplayVectors {
+    vector: Vec<DisplayVector>,
+}
+
+#[derive(serde::Deserialize)]
+struct DisplayVector {
+    scene_origin: Option<[i16; 2]>,
+    origin: [i16; 2],
+    blank: bool,
+}
+
+fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
+    use game::production::played::flight;
+    use game::state::video::{BgMode, Mode7Select, Video};
+    use import::rom::Rom;
+    use screens_flight::{FlightView, MusicQueue, Rules, State, step};
+    use types::Pair;
+
+    let vectors: DisplayVectors = toml::from_str(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../scenarios/vectors/screens-flight-display.toml"
+    )))
+    .unwrap();
+    let (case, [x, y]) = vectors
+        .vector
+        .into_iter()
+        .find_map(|case| case.scene_origin.map(|origin| (case, origin)))
+        .unwrap();
+    let image = Rom::new(std::fs::read(rom).unwrap()).unwrap();
+    let mut scene = import::flight::import(image.lorom()).unwrap();
+    scene.origin = Pair { x, y };
+    let pictures = import::flight::sprite_pictures(image.lorom()).unwrap();
+    let mut state = State::begins();
+    let mut video = Video::default();
+    let report = (0..802)
+        .find_map(|_| {
+            let report = step(&mut state, &scene, MusicQueue::Clear, Rules::REFERENCE);
+            flight::publish(&mut video, &report, &pictures).unwrap();
+            (report.view == FlightView::StationTiles).then_some(report)
+        })
+        .unwrap();
+
+    assert_eq!([report.origin.x, report.origin.y], case.origin);
+    assert_eq!(video.committed.mode7.centre, case.origin);
+    assert_eq!(video.committed.mode, BgMode(1));
+    assert_eq!(video.committed.mode7.select, Mode7Select(0));
+    assert_eq!(video.committed.forced_blank, case.blank);
 }

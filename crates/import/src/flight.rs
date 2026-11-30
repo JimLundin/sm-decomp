@@ -3,9 +3,9 @@ use std::num::NonZeroU16;
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use data::assets::flight::{
-    Angle, Drift, Drifter, Keystroke, LabelPlace, LabelStep, Look, PieceOffset, RushSpeed, Scene,
-    SceneSetup, SceneTurn, SpriteArt, SpriteLooks, SpritePictures, SpritePlacement, SpriteWrap,
-    TypedLetter, WholePlace, Zoom,
+    Drift, Drifter, Keystroke, LabelPlace, LabelStep, Look, PieceOffset, PlaneAngle, PlaneZoom,
+    RushSpeed, Scene, SceneSetup, SceneTurn, SpriteArt, SpriteLooks, SpritePictures,
+    SpritePlacement, SpriteWrap, TypedLetter, WholePlace,
 };
 use data::spritemap::Spritemap;
 use enum_map::EnumMap;
@@ -20,6 +20,7 @@ const MASK: u8 = 0x29;
 const WRAP_MASK: u16 = 0x01ff;
 const STORE: u8 = 0x9d;
 
+const SETUP_ORIGIN: [u16; 2] = [0xbd82, 0xbd8a];
 const SETUP_PLANE: [u16; 2] = [0xbd92, 0xbd98];
 const SETUP_ANGLE: u16 = 0xbd9e;
 const SETUP_ZOOM: u16 = 0xbda4;
@@ -92,7 +93,8 @@ pub fn letter(word: u16) -> Option<char> {
 
 pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
     let read = Reader::new(rom, "Ceres flight setup");
-    let zoom = Zoom::new(load(read, SETUP_ZOOM)?).ok_or_else(|| read.refused(Why::Range))?;
+    let origin = place(read, SETUP_ORIGIN)?;
+    let zoom = PlaneZoom::new(load(read, SETUP_ZOOM)?).ok_or_else(|| read.refused(Why::Range))?;
     let setup = SceneSetup {
         angle: angle(read, SETUP_ANGLE)?,
         zoom,
@@ -118,6 +120,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
         }
     }
     Ok(Scene {
+        origin,
         setup,
         turn,
         label: label(read.record("Ceres flight label"))?,
@@ -242,9 +245,9 @@ fn load(read: Reader<'_>, offset: u16) -> Result<u16, Refused> {
     read.operand(Place::new(CODE, offset), LOAD)
 }
 
-fn angle(read: Reader<'_>, offset: u16) -> Result<Angle, Refused> {
+fn angle(read: Reader<'_>, offset: u16) -> Result<PlaneAngle, Refused> {
     let [low, _] = load(read, offset)?.to_le_bytes();
-    Ok(Angle(low))
+    Ok(PlaneAngle(low))
 }
 
 fn place(read: Reader<'_>, [x, y]: [u16; 2]) -> Result<WholePlace, Refused> {

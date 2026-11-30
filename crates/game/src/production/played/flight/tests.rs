@@ -3,24 +3,29 @@ use screens_flight::{MusicQueue, Rules};
 use std::num::NonZeroU16;
 use types::brightness::Brightness;
 use types::flight::{
-    Angle, FlightStage, Keystroke, LabelStep, MusicRequest, RushSpeed, Scene, SceneSetup,
-    SceneTurn, SpriteLooks, TuneDelay, Zoom,
+    FlightStage, Keystroke, LabelStep, MusicRequest, RushSpeed, Scene, SceneSetup, SceneTurn,
+    SpriteLooks, TuneDelay,
 };
-use types::{Pair, flight::WholePlace};
+use types::{
+    Pair,
+    flight::WholePlace,
+    plane::{PlaneAngle, PlaneZoom},
+};
 
 const AT: WholePlace = Pair { x: 0, y: 0 };
 
 fn scene() -> Scene {
     Scene {
+        origin: AT,
         setup: SceneSetup {
-            angle: Angle(0x20),
-            zoom: Zoom::new(48).unwrap(),
+            angle: PlaneAngle(0x20),
+            zoom: PlaneZoom::new(48).unwrap(),
             plane: AT,
             stars: AT,
             speed: RushSpeed(0),
         },
         turn: SceneTurn {
-            angle: Angle(0),
+            angle: PlaneAngle(0),
             plane: AT,
             sprites: enum_map::EnumMap::default(),
             vortex: None,
