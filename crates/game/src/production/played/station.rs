@@ -56,7 +56,6 @@ pub(super) struct Enemies {
     pub(super) lights: Option<Lights>,
     pub(super) shaft: Option<shaft::EscapeShaft>,
     pub(super) shaft_actors: Option<OverlayTurn>,
-    pub(super) shaft_vent_turns: Vec<enemy_interactions::actor::Participation>,
     pub(super) blocking: Vec<types::Hitbox>,
     pub(super) quake: world_quake::State,
 }
@@ -90,7 +89,6 @@ impl Enemies {
             lights: None,
             shaft: None,
             shaft_actors: None,
-            shaft_vent_turns: Vec::new(),
             blocking: Vec::new(),
             quake,
         }
@@ -333,7 +331,6 @@ impl super::State {
             overlay: None,
             lights: None,
             vents: station.vents.clone(),
-            mounted: Vec::new(),
             fault: None,
         };
         let before = actors.clone();
@@ -370,7 +367,6 @@ impl super::State {
             lights: turns.lights,
             shaft: turns.shaft,
             shaft_actors: turns.overlay.filter(|_| station.escape_shaft.is_some()),
-            shaft_vent_turns: turns.mounted,
             ..answered(&before, actors, frame, quake)?
         })
     }
@@ -501,7 +497,6 @@ struct Turns<'a> {
     overlay: Option<OverlayTurn>,
     lights: Option<Lights>,
     vents: Vec<Vent>,
-    mounted: Vec<enemy_interactions::actor::Participation>,
     fault: Option<Fault>,
 }
 
@@ -618,25 +613,28 @@ impl OwnTurns for Turns<'_> {
             .flatten()
         else {
             self.refuse(Fault::StationActor);
-            return VentTurn { touch: None };
+            return VentTurn::Unmounted { touch: None };
         };
         let camera = self.state.vent_camera();
         let her = self.her().copied();
-        let touch = if let Some(shaft) = &mut self.shaft {
-            if let Some((touch, turn)) = shaft.run_vent(index, camera, her.as_ref(), self.rules) {
-                self.mounted.push(turn);
-                touch
-            } else {
-                self.refuse(Fault::StationActor);
-                None
-            }
-        } else if let Some(vent) = self.vents.get_mut(index..=index) {
+        if let Some(shaft) = &mut self.shaft {
+            return shaft
+                .run_vent(index, camera, her.as_ref(), self.rules)
+                .map_or_else(
+                    || {
+                        self.refuse(Fault::StationActor);
+                        VentTurn::Unmounted { touch: None }
+                    },
+                    VentTurn::Mounted,
+                );
+        }
+        let touch = if let Some(vent) = self.vents.get_mut(index..=index) {
             boss_ceres_ridley::run_vents(vent, camera, her.as_ref(), &self.rules.ceres)
         } else {
             self.refuse(Fault::StationActor);
             None
         };
-        VentTurn { touch }
+        VentTurn::Unmounted { touch }
     }
 }
 

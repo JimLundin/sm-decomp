@@ -4,9 +4,9 @@ pub mod vent;
 use super::{Fault, Rules, station};
 use crate::production::shaft;
 use boss_ceres_ridley::{
-    EarlierShaftPose, ElevatorLock, MountedVent, OverlayPlacement, OverlayTurn, PadAndCover,
-    ShaftOverlay, ShaftPlacement, ShaftRotation, ShaftView, StartShaftRotation, TiltSample,
-    TiltTrack, place_shaft_overlay, turn_shaft, turn_shaft_overlay,
+    EarlierShaftPose, ElevatorLock, MountedVent, MountedVentParticipation, OverlayPlacement,
+    OverlayTurn, PadAndCover, ShaftOverlay, ShaftPlacement, ShaftRotation, ShaftView,
+    StartShaftRotation, TiltSample, TiltTrack, place_shaft_overlay, turn_shaft, turn_shaft_overlay,
 };
 use core::num::Wrapping;
 use enemy_interactions::actor::Participation;
@@ -113,15 +113,13 @@ impl EscapeShaft {
         camera: Pair<types::Px>,
         her: Option<&boss_ceres_ridley::Her>,
         rules: &Rules,
-    ) -> Option<(Option<types::Hit>, Participation)> {
+    ) -> Option<MountedVentParticipation> {
         let view = self.rotation.view;
         let vent = self.vents.get_mut(index)?;
         let clock = self.actor_clocks.vents.get_mut(index)?;
-        let before = vent.vent.phase;
-        let touch = vent.run(camera, view, her, &rules.ceres);
-        let turn = actor_picture::participation(before, vent.vent.phase);
-        clock.clock.advance(turn);
-        Some((touch, turn))
+        let turn = vent.run(camera, view, her, &rules.ceres);
+        clock.clock.advance(actor_picture::participation(turn));
+        Some(turn)
     }
 
     pub(super) fn late_turn(

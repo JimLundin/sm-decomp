@@ -1,4 +1,4 @@
-use super::actor_picture::{ActorPictures, room_point};
+use super::actor_picture::{ActorPictures, participation, room_point};
 use crate::production::blackout::StandingFrame;
 use crate::production::connected::inputs::Inputs;
 use crate::production::played::{
@@ -9,6 +9,7 @@ use crate::production::played::{
     samus_picture::{self, BodyDraws},
     station::Enemies,
 };
+use boss_ceres_ridley::VentTurn;
 use enemy_interactions::picture::{DrawView, PreScrollView};
 use interface_hud::CountdownPicture;
 use types::{Pair, Parts, Position};
@@ -105,15 +106,19 @@ impl State {
             x: frame.view.x.pixel(),
             y: frame.view.y.pixel(),
         };
+        let vent_turns = enemies
+            .frame
+            .iter()
+            .flat_map(|frame| &frame.turns)
+            .filter_map(|turn| match turn.vent {
+                Some(VentTurn::Mounted(result)) => Some(participation(result)),
+                _ => None,
+            });
         let pictures = ActorPictures::resolve(
             &mut shaft.actor_clocks,
             turn,
             art.overlay_radius,
-            shaft
-                .vents
-                .iter()
-                .copied()
-                .zip(enemies.shaft_vent_turns.iter().copied()),
+            shaft.vents.iter().copied().zip(vent_turns),
             (
                 PreScrollView(room_point(self.vent_camera())),
                 DrawView(room_point(view)),

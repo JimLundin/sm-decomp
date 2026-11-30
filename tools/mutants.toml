@@ -2131,6 +2131,15 @@ after = "self.actor_clocks.overlay.advance(Participation::Skipped);"
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]
+name = "shaft-mounted-vent-participation-skipped"
+rule = "boss-ceres-ridley/MountedVentParticipation"
+responsibility = "shaft-picture"
+file = "crates/game/src/production/played/shaft/actor_picture.rs"
+before = "MountedVentParticipation::Ran { .. } => Participation::Ran,"
+after = "MountedVentParticipation::Ran { .. } => Participation::Skipped,"
+case = "enemy-interactions/shaft-actor-picture"
+
+[[fault]]
 name = "shaft-effect-arrival-withheld"
 rule = "enemy-interactions/EffectSlots"
 responsibility = "shaft-picture"

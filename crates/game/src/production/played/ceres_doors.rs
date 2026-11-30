@@ -67,7 +67,7 @@ impl OwnTurns for NoOtherTurns {
     }
 
     fn vent(&mut self, _: ActorPosition) -> VentTurn {
-        VentTurn { touch: None }
+        VentTurn::Unmounted { touch: None }
     }
 }
 
