@@ -1,6 +1,5 @@
 use data::map::MapCells;
 use interface_hud::{self as hud, HudState, SelectableItem, Selection};
-use run_progress::Supply;
 use types::save_files::{ExploredCells, Gear, RunSnapshot, Stored};
 use types::supplies::{Ammo, Selectable, Stock};
 use types::{Area, Pair, StationId};
@@ -36,10 +35,7 @@ pub fn capture(
     let mut run = selected.clone();
     let progress = &room.progress;
     let inventory = &progress.inventory;
-    let stock = |kind| Stock {
-        count: inventory.held.0[kind].0,
-        capacity: inventory.capacity.0[kind].0,
-    };
+    let supplies = &inventory.supplies;
     run.profile.owned = Gear {
         items: inventory.items,
         beams: inventory.beams,
@@ -52,16 +48,14 @@ pub fn capture(
     };
     run.profile.energy = Stock {
         count: room.health.energy.whole.get(),
-        ..stock(Supply::Energy)
+        capacity: supplies.energy_capacity.get(),
     };
-    run.profile.reserves = stock(Supply::Reserve);
-    for (ammo, kind) in [
-        (Ammo::Missiles, Supply::Missiles),
-        (Ammo::SuperMissiles, Supply::SuperMissiles),
-        (Ammo::PowerBombs, Supply::PowerBombs),
-    ] {
-        run.profile.ammunition[ammo] = stock(kind);
-    }
+    run.profile.reserves = Stock {
+        count: supplies.reserve.energy.get(),
+        capacity: supplies.reserve.capacity.get(),
+    };
+    run.profile.reserve_mode = Stored::Known(supplies.reserve.mode);
+    run.profile.ammunition = supplies.ammunition;
     run.profile.weapon = Stored::Known(selected_item(room.hud.selection));
     run.profile.play_time = room.play_time;
     run.progress.events = progress.events;

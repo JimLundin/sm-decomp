@@ -100,7 +100,7 @@ pub(super) fn admit(
     Ok((
         seed::Room {
             inputs,
-            hud: super::hud::fresh(carried.bindings, &progress)?,
+            hud: super::hud::fresh(carried.bindings),
             ceres,
             map,
         },

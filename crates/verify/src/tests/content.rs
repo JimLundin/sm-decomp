@@ -1,10 +1,10 @@
-use core::num::Wrapping;
 use data::plm::PlmKind;
 use data::room::RoomKey;
 use import::rom::{Lorom, Rom, RomAddress};
 use import::room::decode;
-use run_progress::{Pickup, Supply};
+use run_progress::Pickup;
 use std::collections::{BTreeMap, BTreeSet};
+use types::supplies::{Ammo, Supply};
 use types::{Beam, Item, LocationId};
 
 fn player_rom() -> Rom {
@@ -80,7 +80,7 @@ fn pickup(rom: Lorom<'_>, header: u16) -> Pickup {
     let argument = u16::from_le_bytes([argument_lo, argument_hi]);
     let tank = |supply| Pickup::Tank {
         supply,
-        amount: Wrapping(argument),
+        amount: argument,
     };
     match u16::from_le_bytes([code_lo, code_hi]) {
         0x88B0 => Pickup::Beam(match argument {
@@ -107,9 +107,9 @@ fn pickup(rom: Lorom<'_>, header: u16) -> Pickup {
         }),
         0x8968 => tank(Supply::Energy),
         0x8986 => tank(Supply::Reserve),
-        0x89A9 => tank(Supply::Missiles),
-        0x89D2 => tank(Supply::SuperMissiles),
-        0x89FB => tank(Supply::PowerBombs),
+        0x89A9 => tank(Supply::Ammo(Ammo::Missiles)),
+        0x89D2 => tank(Supply::Ammo(Ammo::SuperMissiles)),
+        0x89FB => tank(Supply::Ammo(Ammo::PowerBombs)),
         _ => panic!("known pickup content"),
     }
 }
@@ -203,7 +203,7 @@ fn all_placed_items_count_a_hundred_percent() {
             Pickup::Tank { supply, amount } => {
                 let (count, amounts) = tanks.entry(format!("{supply:?}")).or_default();
                 *count = count.saturating_add(1);
-                amounts.insert(amount.0);
+                amounts.insert(amount);
             }
             Pickup::Item(_) | Pickup::Beam(_) => one_off = one_off.saturating_add(1),
         }
@@ -217,9 +217,9 @@ fn all_placed_items_count_a_hundred_percent() {
         BTreeMap::from([
             tank(Supply::Energy, 14, 100),
             tank(Supply::Reserve, 4, 100),
-            tank(Supply::Missiles, 46, 5),
-            tank(Supply::SuperMissiles, 10, 5),
-            tank(Supply::PowerBombs, 10, 5)
+            tank(Supply::Ammo(Ammo::Missiles), 46, 5),
+            tank(Supply::Ammo(Ammo::SuperMissiles), 10, 5),
+            tank(Supply::Ammo(Ammo::PowerBombs), 10, 5)
         ])
     );
     let rules = Rules::reference();
@@ -243,9 +243,6 @@ fn all_placed_items_count_a_hundred_percent() {
     let OwnedState::Progress(progress) = production.state() else {
         panic!("progress owner")
     };
-    assert_eq!(
-        progress.inventory.item_percentage(&Rules::reference()),
-        Wrapping(100)
-    );
+    assert_eq!(progress.inventory.item_percentage(&Rules::reference()), 100);
     assert_ne!(**progress, Progress::default());
 }

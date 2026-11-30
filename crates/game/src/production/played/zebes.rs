@@ -64,10 +64,15 @@ pub struct State {
     pub flow: Flow,
     pub finished: u16,
     pub health: samus_health::State,
-    pub maximum: u16,
     pub oam: Oam,
     japanese_subtitles: bool,
     pub colours: crate::production::played::zebes::Colours,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Alone {
+    pub flight: State,
+    pub capacity: types::WholeEnergy,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -100,7 +105,6 @@ impl State {
     pub fn start(
         finished: u16,
         health: samus_health::State,
-        capacity: types::WholeEnergy,
         colours: Colours,
         oam: Oam,
         subtitles: SubtitleChoice,
@@ -111,7 +115,6 @@ impl State {
             flow: Flow::Flight(destination),
             finished,
             health,
-            maximum: capacity.get(),
             oam,
             japanese_subtitles: subtitles == SubtitleChoice::WithJapanese,
             colours,
@@ -127,9 +130,7 @@ impl State {
         if self.flow.destination() != LoadDestination::LandingSite {
             return Err(Fault::Destination(self.flow.destination()));
         }
-        if matches!(self.flow, Flow::Loading(_)) != (self.scene.stage == ZebesStage::Complete)
-            || types::WholeEnergy::new(self.maximum).is_none()
-        {
+        if matches!(self.flow, Flow::Loading(_)) != (self.scene.stage == ZebesStage::Complete) {
             return Err(Fault::State);
         }
         world_palette_effects::check_state(
@@ -145,6 +146,7 @@ impl State {
         content: &Zebes,
         rules: Rules,
         cut: Cut,
+        capacity: types::WholeEnergy,
     ) -> Result<Output, Fault> {
         if let Flow::Loading(destination) = self.flow {
             return Err(match destination {
@@ -174,7 +176,6 @@ impl State {
             ..
         }) = scene.requests.handoff
         {
-            let capacity = types::WholeEnergy::new(self.maximum).ok_or(Fault::State)?;
             self.health = self.health.refilled(capacity);
             self.flow = Flow::Loading(self.flow.destination());
         }
