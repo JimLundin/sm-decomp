@@ -78,6 +78,10 @@ Two more suites read only what a change adds since `origin/main`.
 [`cargo checks literals BASE`](tools/src/bin/checks/literals.rs) refuses a numeric literal added
 to `game`'s production code unless [its baseline](tools/src/bin/checks/literals.toml) lists it.
 The baseline only shrinks. Production behaviour comes from a clean round through the observer.
+[`cargo checks game-boundary BASE`](tools/src/bin/checks/game_boundary.rs) refuses a module
+added to `game` outside its platform (the content loader, the loop runner, the encoders and the
+outputs) and a decision added to a module outside it, against
+[its baseline](tools/src/bin/checks/game_boundary.toml), which only shrinks.
 
 Cargo checks registry downloads against the checksums in `Cargo.lock`.
 [`deny.toml`](../deny.toml) lists the versions permitted to run a build script.

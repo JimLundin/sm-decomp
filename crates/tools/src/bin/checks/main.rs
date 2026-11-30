@@ -1,11 +1,13 @@
 //! The repository's source checks that no standard tool holds: the crate plan's rules, the
 //! documents' relative links, and the game behaviour a change adds outside a clean round: lines
-//! copied from verify or import, and new literals in game's production code.
+//! copied from verify or import, new literals in game's production code, and new modules or
+//! decisions in game outside its platform.
 
 mod changes;
 mod copies;
 mod crate_rules;
 mod doc_links;
+mod game_boundary;
 mod literals;
 
 use std::io::Write as _;
@@ -13,7 +15,8 @@ use std::path::Path;
 use std::process::ExitCode;
 
 const USAGE: &str = "usage: checks crate-rules\n       checks doc-links [FILE.md...]\n       \
-                     checks copies BASE\n       checks literals BASE|--write";
+                     checks copies BASE\n       checks literals BASE|--write\n       \
+                     checks game-boundary BASE|--write";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -25,6 +28,10 @@ fn main() -> ExitCode {
             literals::write(Path::new("."))
         }
         [command, base] if command == "literals" => literals::run(Path::new("."), base),
+        [command, flag] if command == "game-boundary" && flag == "--write" => {
+            game_boundary::write(Path::new("."))
+        }
+        [command, base] if command == "game-boundary" => game_boundary::run(Path::new("."), base),
         _ => Err(USAGE.to_owned()),
     };
     match result {

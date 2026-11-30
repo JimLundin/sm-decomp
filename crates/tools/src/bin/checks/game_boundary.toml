@@ -1,0 +1,421 @@
+# The modules of game outside its platform, with the decisions each holds, as
+# `cargo checks game-boundary` counts them, and the behaviour the design review of
+# 2026-11-30 found in each (design-review-game.md, section 4). Each decision is either
+# behaviour for a clean round or dispatch for the loop runner; the list only shrinks.
+# `cargo checks game-boundary --write` rewrites it from the working tree and keeps the
+# leaks of each module it still lists.
+
+["crates/game/src/enemy_interactions_bridge.rs"]
+decisions = 8
+
+["crates/game/src/production.rs"]
+decisions = 137
+
+["crates/game/src/production/animation.rs"]
+decisions = 10
+
+["crates/game/src/production/audio.rs"]
+decisions = 2
+
+["crates/game/src/production/audio/admission.rs"]
+decisions = 99
+leaks = [
+    "4.2, audio_transport: the transport's content and saved-state invariants",
+]
+
+["crates/game/src/production/blackout.rs"]
+decisions = 60
+leaks = [
+    "4.2, screens_blackout: the blackout runs its model twice, a plan then the real step",
+]
+
+["crates/game/src/production/blackout/body.rs"]
+decisions = 8
+leaks = [
+    "4.2, game_sprite_budget: two sprite slot caps that disagree at 128",
+]
+
+["crates/game/src/production/blackout/hud.rs"]
+decisions = 13
+leaks = [
+    "4.1, #1000 decision 4: fixed model inputs",
+]
+
+["crates/game/src/production/blackout/live_room.rs"]
+decisions = 22
+leaks = [
+    "4.2, screens_blackout: the blackout's entry State and the requests it expects first",
+]
+
+["crates/game/src/production/blackout/picture.rs"]
+decisions = 7
+
+["crates/game/src/production/camera_semantic.rs"]
+decisions = 11
+
+["crates/game/src/production/connected.rs"]
+decisions = 24
+
+["crates/game/src/production/connected/early_map.rs"]
+decisions = 6
+
+["crates/game/src/production/connected/inputs.rs"]
+decisions = 0
+
+["crates/game/src/production/connected/world.rs"]
+decisions = 5
+
+["crates/game/src/production/content.rs"]
+decisions = 8
+
+["crates/game/src/production/entries.rs"]
+decisions = 31
+
+["crates/game/src/production/escape_departure.rs"]
+decisions = 14
+leaks = [
+    "4.2, screens_departure: the explosion's entry State, built from the shaft",
+]
+
+["crates/game/src/production/health_tail.rs"]
+decisions = 11
+
+["crates/game/src/production/hud.rs"]
+decisions = 9
+
+["crates/game/src/production/immutable.rs"]
+decisions = 0
+
+["crates/game/src/production/intro_missile_scope.rs"]
+decisions = 11
+
+["crates/game/src/production/movement.rs"]
+decisions = 3
+
+["crates/game/src/production/movement_touchdown.rs"]
+decisions = 5
+
+["crates/game/src/production/playback.rs"]
+decisions = 9
+leaks = [
+    "4.2, screens_playback: the recorded pad's phase validity and who has control",
+]
+
+["crates/game/src/production/played.rs"]
+decisions = 26
+leaks = [
+    "4.1, #1025: the room-play and passage orders, and the actors before or after the doors",
+    "4.1, #1025: Overrun when the escape shaft doesn't publish",
+]
+
+["crates/game/src/production/played/arrival.rs"]
+decisions = 27
+
+["crates/game/src/production/played/camera.rs"]
+decisions = 4
+leaks = [
+    "4.1, #1000: play time's qualification, and the camera's remembered subpixel and lead",
+]
+
+["crates/game/src/production/played/ceres_doors.rs"]
+decisions = 4
+
+["crates/game/src/production/played/clock_picture.rs"]
+decisions = 6
+
+["crates/game/src/production/played/departure.rs"]
+decisions = 57
+leaks = [
+    "4.2, screens_departure: which station cut is dark, set-up or running; its display",
+]
+
+["crates/game/src/production/played/departure/display.rs"]
+decisions = 13
+leaks = [
+    "4.2, screens_zebes: the flight's display settings",
+]
+
+["crates/game/src/production/played/departure/progress.rs"]
+decisions = 7
+
+["crates/game/src/production/played/discovery.rs"]
+decisions = 15
+leaks = [
+    "4.1, #1016: the discovery's order, and the flashback's art and white flash",
+]
+
+["crates/game/src/production/played/explosion.rs"]
+decisions = 38
+
+["crates/game/src/production/played/flashback.rs"]
+decisions = 13
+leaks = [
+    "4.1, #1016: the discovery's order, and the flashback's art and white flash",
+]
+
+["crates/game/src/production/played/flight.rs"]
+decisions = 10
+
+["crates/game/src/production/played/flight/picture.rs"]
+decisions = 14
+
+["crates/game/src/production/played/frame.rs"]
+decisions = 11
+leaks = [
+    "4.1, #1025: the counts and the random draw per frame of work",
+]
+
+["crates/game/src/production/played/front_end.rs"]
+decisions = 15
+
+["crates/game/src/production/played/front_end/cartridge.rs"]
+decisions = 28
+leaks = [
+    "4.2, save_files and screens_file_select: when save memory runs; save milestones",
+]
+
+["crates/game/src/production/played/front_end/file_select.rs"]
+decisions = 5
+
+["crates/game/src/production/played/front_end/intro.rs"]
+decisions = 46
+leaks = [
+    "4.1, #1017: the intro's interrupted frames and pending work",
+]
+
+["crates/game/src/production/played/front_end/intro_actor.rs"]
+decisions = 34
+leaks = [
+    "4.1, #1017 and #1188: the intro fight's turn order",
+    "4.1, #1184: the ring's protection and push",
+]
+
+["crates/game/src/production/played/front_end/intro_cannon.rs"]
+decisions = 19
+
+["crates/game/src/production/played/front_end/intro_discovery.rs"]
+decisions = 8
+
+["crates/game/src/production/played/front_end/options.rs"]
+decisions = 11
+
+["crates/game/src/production/played/front_end/power_on.rs"]
+decisions = 7
+
+["crates/game/src/production/played/front_end/title.rs"]
+decisions = 0
+
+["crates/game/src/production/played/health.rs"]
+decisions = 2
+leaks = [
+    "4.1, extends #1138: the energy the hit leaves before the periodic loss",
+]
+
+["crates/game/src/production/played/hud.rs"]
+decisions = 17
+leaks = [
+    "4.1, #1000 decision 4: fixed model inputs",
+]
+
+["crates/game/src/production/played/intro.rs"]
+decisions = 50
+leaks = [
+    "4.2, screens_intro: the intro's first State and which stages need a room",
+]
+
+["crates/game/src/production/played/intro_missiles.rs"]
+decisions = 26
+
+["crates/game/src/production/played/intro_rooms.rs"]
+decisions = 29
+
+["crates/game/src/production/played/landing_site.rs"]
+decisions = 55
+leaks = [
+    "4.2, world_landing_load: auto-read, interrupts and fast ROM; the unexplored areas",
+]
+
+["crates/game/src/production/played/passage.rs"]
+decisions = 51
+
+["crates/game/src/production/played/play_time.rs"]
+decisions = 1
+leaks = [
+    "4.1, #1000: play time's qualification, and the camera's remembered subpixel and lead",
+]
+
+["crates/game/src/production/played/quake.rs"]
+decisions = 2
+
+["crates/game/src/production/played/ridley.rs"]
+decisions = 20
+leaks = [
+    "4.1, #1177: the station's leave and arrive resets, Ridley's colours, the vents' participation",
+]
+
+["crates/game/src/production/played/ridley_picture.rs"]
+decisions = 23
+leaks = [
+    "4.2, boss_ceres_ridley: Samus drawn between Ridley's early parts and his body; the door first",
+]
+
+["crates/game/src/production/played/ridley_ribs.rs"]
+decisions = 3
+
+["crates/game/src/production/played/room_bg1.rs"]
+decisions = 26
+leaks = [
+    "4.1, #1024: the background exposure's lead",
+]
+
+["crates/game/src/production/played/room_palette.rs"]
+decisions = 1
+
+["crates/game/src/production/played/room_tiles.rs"]
+decisions = 13
+
+["crates/game/src/production/played/room_video.rs"]
+decisions = 43
+leaks = [
+    "4.1, #1013: the shaft's draw order",
+]
+
+["crates/game/src/production/played/samus.rs"]
+decisions = 12
+leaks = [
+    "4.1, #1000 decision 4: fixed model inputs",
+]
+
+["crates/game/src/production/played/samus/getaway_tests.rs"]
+decisions = 3
+
+["crates/game/src/production/played/samus_picture.rs"]
+decisions = 7
+leaks = [
+    "4.2, samus_appearance and boss_ceres_ridley: when her body is drawn",
+]
+
+["crates/game/src/production/played/samus_tiles.rs"]
+decisions = 0
+
+["crates/game/src/production/played/save_snapshot.rs"]
+decisions = 7
+
+["crates/game/src/production/played/shaft.rs"]
+decisions = 12
+leaks = [
+    "4.2, samus_appearance: the shaft's earlier pose by figure match",
+]
+
+["crates/game/src/production/played/shaft/actor_picture.rs"]
+decisions = 8
+
+["crates/game/src/production/played/shaft/burst.rs"]
+decisions = 19
+
+["crates/game/src/production/played/shaft/composition.rs"]
+decisions = 3
+leaks = [
+    "4.1, #1013: the shaft's draw order",
+]
+
+["crates/game/src/production/played/shaft/dust.rs"]
+decisions = 7
+
+["crates/game/src/production/played/shaft/vent.rs"]
+decisions = 6
+
+["crates/game/src/production/played/shaft_sound.rs"]
+decisions = 7
+leaks = [
+    "4.1, #1173 and #1025: the hold-or-let-through order of the sound gates",
+]
+
+["crates/game/src/production/played/start.rs"]
+decisions = 0
+
+["crates/game/src/production/played/station.rs"]
+decisions = 57
+leaks = [
+    "4.1, #1177: the station's leave and arrive resets, Ridley's colours, the vents' participation",
+]
+
+["crates/game/src/production/played/warning.rs"]
+decisions = 18
+leaks = [
+    "4.2, boss_ceres_ridley: the warning's palette origins, glow index and text colours",
+]
+
+["crates/game/src/production/played/warning_drawing.rs"]
+decisions = 3
+leaks = [
+    "4.2, boss_ceres_ridley: the warning's palette origins, glow index and text colours",
+]
+
+["crates/game/src/production/played/zebes.rs"]
+decisions = 27
+leaks = [
+    "4.2, screens_zebes: ReplaceActive becomes stop-all, then start",
+]
+
+["crates/game/src/production/ridley.rs"]
+decisions = 20
+leaks = [
+    "4.2, boss_ceres_ridley: the flyby look's picture table, 15 by 9 shades",
+]
+
+["crates/game/src/production/room_loading.rs"]
+decisions = 80
+leaks = [
+    "4.1, #1023: room loading's rule tables: door kinds, vent mounting, palette order",
+    "4.2, world_blocks and interface_hud: scroll table, screen fallback, map row and height",
+]
+
+["crates/game/src/production/save_files.rs"]
+decisions = 12
+
+["crates/game/src/production/sender.rs"]
+decisions = 10
+leaks = [
+    "4.1, #1173 and #1025: the hold-or-let-through order of the sound gates",
+]
+
+["crates/game/src/production/shaft.rs"]
+decisions = 4
+
+["crates/game/src/production/shaft_entry.rs"]
+decisions = 35
+
+["crates/game/src/production/sprite_budget.rs"]
+decisions = 17
+
+["crates/game/src/production/weapons.rs"]
+decisions = 38
+leaks = [
+    "4.2, game_sprite_budget: two sprite slot caps that disagree at 128",
+    "4.2, world_blocks: the beam's block response table and cell maths",
+]
+
+["crates/game/src/production/world.rs"]
+decisions = 16
+leaks = [
+    "4.2, world_blocks: the stand-in loop check on the room's cells",
+]
+
+["crates/game/src/samus_appearance_bridge.rs"]
+decisions = 0
+
+["crates/game/src/samus_appearance_bridge/body.rs"]
+decisions = 5
+
+["crates/game/src/samus_appearance_bridge/elevator.rs"]
+decisions = 9
+
+["crates/game/src/samus_appearance_bridge/import.rs"]
+decisions = 36
+
+["crates/game/src/state/owned.rs"]
+decisions = 0
+
+["crates/game/src/weapons_projectiles_bridge.rs"]
+decisions = 53
