@@ -111,7 +111,7 @@ fn mark(name: &str) -> Mark {
         "two" => Mark::Number(2),
         "reach-mark" => Mark::Reach(-2),
         "door-mark" => Mark::Door(DoorMark {
-            door: DoorPlace::new(5).unwrap(),
+            door: DoorPlace(5),
             flag: true,
         }),
         other => panic!("unknown mark {other}"),
