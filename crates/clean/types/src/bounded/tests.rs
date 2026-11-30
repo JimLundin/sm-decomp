@@ -1,0 +1,187 @@
+//! Checked ranges: each storage form's limits, the numbers a range refuses, ranges that hold no
+//! value, the checked steps at the bounds, and loading through the same check.
+
+use serde::de::IntoDeserializer;
+use serde::de::value::Error;
+
+use super::*;
+
+/// The whole byte.
+type Byte = Bounded<u8, 0, 255>;
+/// The whole word.
+type Word = Bounded<u16, 0, 65_535>;
+/// The whole positive word.
+type PositiveWord = Bounded<num::NonZeroU16, 1, 65_535>;
+/// A range inside the byte, from 3 to 9.
+type ThreeToNine = Bounded<u8, 3, 9>;
+
+/// `number` loaded as a `T` from a saved byte.
+fn load_byte<T: for<'de> Deserialize<'de>>(number: u8) -> Result<T, Error> {
+    T::deserialize(number.into_deserializer())
+}
+
+/// `number` loaded as a `T` from a saved word.
+fn load_word<T: for<'de> Deserialize<'de>>(number: u16) -> Result<T, Error> {
+    T::deserialize(number.into_deserializer())
+}
+
+#[test]
+fn a_byte_holds_0_to_255() {
+    assert_eq!(Byte::new(0).map(Byte::get), Some(0));
+    assert_eq!(Byte::new(255).map(Byte::get), Some(255));
+    assert_eq!(Byte::LOWEST.get(), 0);
+    assert_eq!(Byte::HIGHEST.get(), 255);
+}
+
+#[test]
+fn a_word_holds_0_to_65535() {
+    assert_eq!(Word::new(0).map(Word::get), Some(0));
+    assert_eq!(Word::new(u16::MAX).map(Word::get), Some(u16::MAX));
+    assert_eq!(Word::HIGHEST.get(), u16::MAX);
+}
+
+#[test]
+fn a_positive_word_holds_1_to_65535_and_never_0() {
+    assert_eq!(PositiveWord::new(1).map(PositiveWord::get), Some(1));
+    assert_eq!(
+        PositiveWord::new(u16::MAX).map(PositiveWord::get),
+        Some(u16::MAX)
+    );
+    assert_eq!(PositiveWord::new(0), None);
+    assert_eq!(PositiveWord::LOWEST.get(), 1);
+    assert_eq!(
+        size_of::<Option<PositiveWord>>(),
+        size_of::<u16>(),
+        "none is the 0 a positive word never holds"
+    );
+}
+
+#[test]
+fn a_range_refuses_the_numbers_outside_it() {
+    assert_eq!(ThreeToNine::new(2), None);
+    assert_eq!(ThreeToNine::new(3).map(ThreeToNine::get), Some(3));
+    assert_eq!(ThreeToNine::new(9).map(ThreeToNine::get), Some(9));
+    assert_eq!(ThreeToNine::new(10), None);
+    assert_eq!(Bounded::<u16, 0, 32_768>::new(32_769), None);
+}
+
+#[test]
+fn a_range_of_inverted_bounds_holds_no_value() {
+    type Inverted = Bounded<u8, 9, 3>;
+    const { assert!(!Inverted::HOLDS_VALUES) };
+    for number in [0, 3, 6, 9, 255] {
+        assert_eq!(Inverted::new(number), None);
+    }
+}
+
+#[test]
+fn a_range_past_its_storage_holds_no_value() {
+    type PastTheByte = Bounded<u8, 0, 256>;
+    type ZeroInAPositiveWord = Bounded<num::NonZeroU16, 0, 5>;
+    const { assert!(!PastTheByte::HOLDS_VALUES) };
+    const { assert!(!ZeroInAPositiveWord::HOLDS_VALUES) };
+    assert_eq!(PastTheByte::new(0), None);
+    assert_eq!(PastTheByte::new(255), None);
+    assert_eq!(ZeroInAPositiveWord::new(1), None);
+    assert_eq!(ZeroInAPositiveWord::new(5), None);
+    assert!(load_byte::<PastTheByte>(0).is_err());
+}
+
+#[test]
+fn the_minimum_has_no_predecessor() {
+    assert_eq!(Byte::LOWEST.predecessor(), None);
+    assert_eq!(Word::LOWEST.predecessor(), None);
+    assert_eq!(PositiveWord::LOWEST.predecessor(), None);
+    assert_eq!(ThreeToNine::LOWEST.predecessor(), None);
+    let four = ThreeToNine::new(4).unwrap();
+    assert_eq!(four.predecessor(), Some(ThreeToNine::LOWEST));
+    assert_eq!(
+        PositiveWord::HIGHEST.predecessor().map(PositiveWord::get),
+        Some(65_534)
+    );
+}
+
+#[test]
+fn the_saturating_steps_stay_at_either_end() {
+    assert_eq!(Byte::HIGHEST.saturating_successor(), Byte::HIGHEST);
+    assert_eq!(Word::HIGHEST.saturating_successor(), Word::HIGHEST);
+    assert_eq!(
+        PositiveWord::HIGHEST.saturating_successor(),
+        PositiveWord::HIGHEST
+    );
+    assert_eq!(
+        ThreeToNine::HIGHEST.saturating_successor(),
+        ThreeToNine::HIGHEST
+    );
+    assert_eq!(ThreeToNine::LOWEST.saturating_successor().get(), 4);
+    assert_eq!(
+        ThreeToNine::LOWEST.saturating_predecessor(),
+        ThreeToNine::LOWEST
+    );
+    assert_eq!(
+        PositiveWord::LOWEST.saturating_predecessor(),
+        PositiveWord::LOWEST
+    );
+    assert_eq!(ThreeToNine::HIGHEST.saturating_predecessor().get(), 8);
+}
+
+#[test]
+fn a_named_constant_is_its_number() {
+    assert_eq!(Word::constant::<32_768>().get(), 32_768);
+    assert_eq!(ThreeToNine::constant::<5>().get(), 5);
+    assert_eq!(PositiveWord::constant::<300>().get(), 300);
+}
+
+#[test]
+fn loading_admits_the_range_and_refuses_the_rest() {
+    assert_eq!(load_byte::<Byte>(255).unwrap(), Byte::HIGHEST);
+    assert_eq!(load_byte::<ThreeToNine>(9).unwrap(), ThreeToNine::HIGHEST);
+    assert!(load_byte::<ThreeToNine>(2).is_err());
+    assert!(load_byte::<ThreeToNine>(10).is_err());
+    assert!(
+        load_word::<Byte>(256).is_err(),
+        "a byte loads no word past 255"
+    );
+    assert_eq!(load_word::<Word>(u16::MAX).unwrap(), Word::HIGHEST);
+    assert!(load_word::<Bounded<u16, 0, 32_768>>(32_769).is_err());
+    assert_eq!(load_word::<PositiveWord>(1).unwrap(), PositiveWord::LOWEST);
+    assert!(load_word::<PositiveWord>(0).is_err());
+}
+
+#[test]
+fn a_conversion_admits_the_range_and_names_what_it_refuses() {
+    assert_eq!(ThreeToNine::try_from(9), Ok(ThreeToNine::HIGHEST));
+    assert_eq!(u8::from(ThreeToNine::HIGHEST), 9);
+    assert_eq!(
+        PositiveWord::try_from(0),
+        Err(OutOfRange {
+            number: 0,
+            min: 1,
+            max: u16::MAX
+        })
+    );
+    assert_eq!(
+        ThreeToNine::try_from(10).map_err(|refused| refused.to_string()),
+        Err("10 lies outside its range, 3 to 9".to_owned())
+    );
+}
+
+bounded_quantity! {
+    /// A quantity declared for the test: 3 to 9, held as a byte.
+    struct Declared(Bounded<u8, 3, 9>) as u8;
+}
+
+#[test]
+fn a_declared_quantity_checks_converts_and_saves_as_its_range() {
+    assert_eq!(Declared::new(2), None);
+    assert_eq!(Declared::new(9).map(Declared::get), Some(9));
+    assert_eq!(Declared::try_from(10).map(Declared::get).ok(), None);
+    assert_eq!(Declared::try_from(3).map(u8::from), Ok(3));
+    assert_eq!(load_byte::<Declared>(4).map(Declared::get).ok(), Some(4));
+    assert!(load_byte::<Declared>(10).is_err());
+    assert!(
+        load_word::<Declared>(4).is_ok(),
+        "a saved word within the byte loads"
+    );
+    assert!(load_word::<Declared>(260).is_err());
+}

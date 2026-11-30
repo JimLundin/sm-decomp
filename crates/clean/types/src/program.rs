@@ -25,58 +25,39 @@ use std::collections::BTreeSet;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-/// Frames of a hold, 1 to 65,535: no hold of 0 exists, so no frame ends with one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct Frames(num::NonZeroU16);
+use crate::bounded::Bounded;
+
+/// Spec: `TheScriptsRun`. The longest hold, 65,535 frames.
+const LONGEST_HOLD: u16 = 65_535;
+/// Spec: `TheScriptsRun`. The most times a repeat plays, 65,535.
+const MOST_TIMES: u16 = 65_535;
+
+bounded_quantity! {
+    /// Frames of a hold, 1 to 65,535, held as a positive word: no hold of 0 exists, so no frame
+    /// ends with one.
+    pub struct Frames(Bounded<num::NonZeroU16, 1, LONGEST_HOLD>) as u16;
+}
 
 impl Frames {
     /// One frame, as a cursor that stays before a step holds (`Flow::Stay`).
-    pub const ONE: Self = Self(num::NonZeroU16::MIN);
-
-    /// This many frames, if there are 1 to 65,535.
-    #[must_use]
-    pub const fn new(frames: u16) -> Option<Self> {
-        match num::NonZeroU16::new(frames) {
-            Some(frames) => Some(Self(frames)),
-            None => None,
-        }
-    }
-
-    /// How many frames.
-    #[must_use]
-    pub const fn get(self) -> u16 {
-        self.0.get()
-    }
+    pub const ONE: Self = Self(Bounded::LOWEST);
 
     /// One frame fewer, or none when this was the last.
     const fn less_one(self) -> Option<Self> {
-        Self::new(self.get().saturating_sub(1))
+        Self::admitted(self.0.predecessor())
     }
 }
 
-/// How many times a repeat plays its stretch in all, or how many are left: 1 to 65,535.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct Times(num::NonZeroU16);
+bounded_quantity! {
+    /// How many times a repeat plays its stretch in all, or how many are left: 1 to 65,535, held
+    /// as a positive word.
+    pub struct Times(Bounded<num::NonZeroU16, 1, MOST_TIMES>) as u16;
+}
 
 impl Times {
-    /// This many times, if there are 1 to 65,535.
-    #[must_use]
-    pub const fn new(times: u16) -> Option<Self> {
-        match num::NonZeroU16::new(times) {
-            Some(times) => Some(Self(times)),
-            None => None,
-        }
-    }
-
-    /// How many times.
-    #[must_use]
-    pub const fn get(self) -> u16 {
-        self.0.get()
-    }
-
     /// One time fewer, or none when this was the last.
     const fn less_one(self) -> Option<Self> {
-        Self::new(self.get().saturating_sub(1))
+        Self::admitted(self.0.predecessor())
     }
 }
 

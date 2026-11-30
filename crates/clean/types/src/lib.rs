@@ -9,6 +9,8 @@ use enum_map::{Enum, EnumMap};
 pub use serde;
 
 pub mod arrival;
+#[macro_use]
+pub mod bounded;
 pub mod brightness;
 pub mod ceres_blackout;
 pub mod ceres_fight;

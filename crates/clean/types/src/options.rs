@@ -5,62 +5,34 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::bounded::Bounded;
 use crate::light::ScreenLight;
 
 /// Spec: `Dissolve`. The largest block size, 15.
-const LARGEST_BLOCK_SIZE: u8 = 15;
+const LARGEST_BLOCK_SIZE: u16 = 15;
 
-/// Spec: `Dissolve`. The dissolve's block size, 0 to 15: blocks of `n + 1` pixels each side.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u8", into = "u8")]
-pub struct BlockSize(u8);
+bounded_quantity! {
+    /// Spec: `Dissolve`. The dissolve's block size, 0 to 15, held as a byte: blocks of `n + 1`
+    /// pixels each side. It is read from and written as its number.
+    pub struct BlockSize(Bounded<u8, 0, LARGEST_BLOCK_SIZE>) as u8;
+}
 
 impl BlockSize {
     /// Blocks of one pixel: where every dissolve starts.
-    pub const SMALLEST: Self = Self(0);
+    pub const SMALLEST: Self = Self(Bounded::LOWEST);
     /// Blocks of sixteen pixels: the size 15.
-    pub const LARGEST: Self = Self(LARGEST_BLOCK_SIZE);
-
-    /// The block size of this number, if it is one (0 to 15).
-    #[must_use]
-    pub const fn new(size: u8) -> Option<Self> {
-        if size <= LARGEST_BLOCK_SIZE {
-            Some(Self(size))
-        } else {
-            None
-        }
-    }
-
-    /// Its number, 0 to 15.
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
+    pub const LARGEST: Self = Self(Bounded::HIGHEST);
 
     /// Spec: `Dissolve`. One size larger as the screen darkens, `min(15, n + 1)`.
     #[must_use]
-    pub fn grown(self) -> Self {
-        Self::new(self.0.saturating_add(1)).unwrap_or(Self::LARGEST)
+    pub const fn grown(self) -> Self {
+        Self(self.0.saturating_successor())
     }
 
     /// Spec: `Dissolve`. One size smaller as the screen brightens, `max(0, n - 1)`.
     #[must_use]
     pub const fn shrunk(self) -> Self {
-        Self(self.0.saturating_sub(1))
-    }
-}
-
-impl TryFrom<u8> for BlockSize {
-    type Error = &'static str;
-
-    fn try_from(size: u8) -> Result<Self, Self::Error> {
-        Self::new(size).ok_or("a block size must be 0 to 15")
-    }
-}
-
-impl From<BlockSize> for u8 {
-    fn from(size: BlockSize) -> Self {
-        size.get()
+        Self(self.0.saturating_predecessor())
     }
 }
 
@@ -228,3 +200,6 @@ impl OptionsState {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

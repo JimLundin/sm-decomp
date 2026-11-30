@@ -426,3 +426,13 @@ fn pr_showing_before() {
 fn pr_showing_own() {
     assert_eq!(Program(program_o()).showing(on(1, 5, Some(1))), None);
 }
+
+#[test]
+fn a_hold_and_a_count_are_1_to_65535_and_the_last_has_none_after_it() {
+    assert_eq!(Frames::new(0), None);
+    assert_eq!(Times::new(0), None);
+    assert_eq!(Frames::ONE.less_one(), None);
+    assert_eq!(times(1).less_one(), None);
+    assert_eq!(frames(u16::MAX).less_one(), Some(frames(65_534)));
+    assert_eq!(times(2).less_one(), Some(times(1)));
+}
