@@ -8,7 +8,6 @@ use super::{
 use crate::production::played::{self, front_end};
 use crate::state::video::Video;
 use boss_ceres_ridley::ElevatorLock;
-use canonical::model::Model;
 use types::ceres_blackout::{
     BlackoutLevel, BlackoutTimer, FinishedPasses, PublishedPicture, StatusBarFrames, TimerSprite,
 };
@@ -51,7 +50,7 @@ impl LiveRoom {
         publishes: bool,
         (ordinary, language): (OrdinaryHudInputs, Language),
     ) -> Result<Self, Fault> {
-        let Countdown::Begun(timer) = room.hud.0.countdown else {
+        let Countdown::Begun(timer) = room.hud.countdown else {
             return Err(Fault::Timer);
         };
         let time = TimerCentiseconds(timer.time_left.hundredths());
@@ -161,16 +160,16 @@ impl LiveRoom {
             .into_shaft_save(room, location)
             .map_err(TransferFault::Cartridge)?;
         Ok(State {
-            owners: Model(Owners {
+            owners: Owners {
                 scene: self.scene,
                 countdown: Countdown::Dormant,
                 files: save_files::State::new(files),
                 run: capture.run,
                 live_map: capture.live_map,
                 location: capture.location,
-                health: room.health.0,
+                health: room.health,
                 random: room.frame.random,
-            }),
+            },
             video,
             platform,
             hud: Some(hud),
@@ -186,7 +185,7 @@ impl LiveRoom {
             reach,
             timer_sprites: sprites(&room.clock_picture.prepared),
             health: Health {
-                energy: room.health.0.energy.whole,
+                energy: room.health.energy.whole,
                 capacity: self.ordinary.capacity,
             },
             ordinary_hud: self.ordinary.clone(),

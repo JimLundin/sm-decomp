@@ -4,6 +4,7 @@
 use crate::intent::SpriteDraw;
 use crate::weapons_projectiles_bridge::{Fault, PowerContent, picture};
 use data::assets::projectile as asset;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use types::Pair;
 use weapons_projectiles as w1;
@@ -124,7 +125,7 @@ fn clip(
 }
 
 /// Inventory and incoming-shot protection carried by the cinematic caller.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, canonical::Canonical)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Supplies {
     /// Remaining missile ammo.
     pub ammo: u16,

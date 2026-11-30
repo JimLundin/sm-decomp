@@ -12,11 +12,12 @@ use super::passage::Passing;
 use super::{Content, Fault, Outputs, Rules, frame};
 use boss_ceres_ridley::PadAndCover;
 use screens_arrival::{LoadingNews, Start, SuitColours};
+use serde::{Deserialize, Serialize};
 use types::arrival::{ArrivalStage, ArrivalState, StatusBarWait};
 use world_doors::Finishing;
 
 /// The arrival, carried frame to frame.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
     /// The arrival's own State: its stage, the screen's brightness, the fade's count and the
     /// status bar's wait.
@@ -53,7 +54,7 @@ pub enum Readiness {
 }
 
 /// Whether the one frame of work that makes the start ready has begun.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Begun {
     /// It begins as the next frame of work does.
     Not,
@@ -161,11 +162,11 @@ impl super::State {
             self.palette.goal = up.goal.0;
         }
         let upper_row = opening.map(|opening| {
-            self.hud.0 = opening.state;
+            self.hud = opening.state;
             opening.upper_row
         });
         if let Some(arrived) = report.and_then(|report| report.arrival) {
-            let samus = &mut self.samus.movement.0;
+            let samus = &mut self.samus.movement;
             samus.position.x = types::fixed(arrived.place.x, 0);
             samus.position.y = types::fixed(arrived.place.y, 0);
             samus.pose.facing = arrived.facing;

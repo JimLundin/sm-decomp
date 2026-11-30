@@ -204,7 +204,7 @@ pub(super) fn actual(
     output: &Output,
 ) -> Result<Vec<Observation>, Outcome> {
     let state = state(production)?;
-    let owned = &state.scene.0;
+    let owned = &state.scene;
     let picture = &output.scene.picture;
     let (phase, counter, beat) = match owned.stage {
         ZebesStage::Pending => (0, 0, 0),
@@ -270,7 +270,7 @@ pub(super) fn actual(
             .into_iter()
             .map(plane_word),
         ),
-        quantity("energy", state.health.0.energy.whole.get()),
+        quantity("energy", state.health.energy.whole.get()),
         quantity("maximum", state.maximum),
         quantity("finished", state.finished),
         quantity("flow", flow_word(state.flow)),
@@ -318,12 +318,12 @@ fn actual_outputs(state: &State, output: &Output) -> Vec<Observation> {
         fields.push(packed("pages.tiles", pages.zebes_tiles.iter().copied()));
         fields.push(packed(
             "palette.setup",
-            state.colours.0.palette.0.iter().map(|colour| colour.bits()),
+            state.colours.palette.0.iter().map(|colour| colour.bits()),
         ));
     }
     fields.push(packed(
         "palette",
-        state.colours.0.palette.0.iter().map(|colour| colour.bits()),
+        state.colours.palette.0.iter().map(|colour| colour.bits()),
     ));
     fields.push(bytes(
         "oam",

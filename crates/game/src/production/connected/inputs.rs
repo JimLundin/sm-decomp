@@ -1,6 +1,5 @@
 //! Complete unselected stimuli retained at an ordinary opportunity.
 
-use canonical::model::Pinned;
 use serde::{Deserialize, Serialize};
 use types::{Buttons, Item, Parity, Set};
 
@@ -92,12 +91,4 @@ pub struct Inputs {
     pub camera_frame: CameraFrame,
     /// Unsupported clock, interruption, AI/script or foreign writer activity.
     pub activity: Activity,
-}
-
-/// Complete captured external-input schema, including geometry and constructor fields.
-pub struct InputsPin;
-impl Pinned for InputsPin {
-    type State = Inputs;
-    const NAME: &'static str = "production-connected-inputs";
-    const SHAPE: u64 = 0x79be_7daf_80d2_9f8d;
 }

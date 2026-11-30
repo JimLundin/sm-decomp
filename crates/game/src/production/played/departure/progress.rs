@@ -1,17 +1,17 @@
 //! Canonical form of the run progress that crosses the two cinematics.
 
-use canonical::Canonical;
 use enum_map::Enum;
 use run_progress::{MapStatus, Progress, ReserveMode, Supply};
+use serde::{Deserialize, Serialize};
 
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 enum Map {
     Unmapped,
     Downloaded,
     OnArrival,
 }
 
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 enum Reserve {
     NoTank,
     Automatic,
@@ -19,7 +19,7 @@ enum Reserve {
 }
 
 /// The complete inventory, events, remembered places and map status of a run.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Remembered {
     items: [bool; 11],
     items_on: [bool; 11],

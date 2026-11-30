@@ -1,6 +1,5 @@
 use super::*;
 use crate::replay::{appearance, camera, compared, played};
-use canonical::model::Model;
 use game::production::blackout::StandingFrame;
 use game::state::video::Mode7;
 use types::Parts as _;
@@ -16,7 +15,7 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
     let rom = image.lorom();
     let format = game::exact::save_files::Format::load(rom).unwrap();
     let samus = played::samus::seed(&prior.wram, &appearance::Content::load(&sources.rom)?)?;
-    let (state, content) = first_owners(&prior, rom, format, samus.movement.0.position)?;
+    let (state, content) = first_owners(&prior, rom, format, samus.movement.position)?;
     let mut production = Production::admit(
         ProductionSeed::Blackout(Box::new(state)),
         ProductionContent::Blackout(Box::new(content)),
@@ -110,12 +109,12 @@ fn carried_hud(
         None,
     );
     let (model, assets) = blackout::LockedHud::from_ordinary(
-        &Model(crate::replay::hud::decode_state(wram)?),
+        &crate::replay::hud::decode_state(wram)?,
         (assets.pictures, map, map_room),
         interface_hud::Rules::reference(),
         &ordinary,
     );
     state.hud = Some(model);
-    state.owners.0.countdown = interface_hud::Countdown::Dormant;
+    state.owners.countdown = interface_hud::Countdown::Dormant;
     Ok(assets)
 }

@@ -173,7 +173,7 @@ pub(super) fn expected(wram: &[u8], content: &Zebes) -> Result<Vec<Observation>,
 
 /// The production flight's places and palette.
 pub(super) fn actual(state: &game::production::played::zebes::State) -> Vec<Observation> {
-    let colours = &state.colours.0;
+    let colours = &state.colours;
     observations(
         &colours.effects,
         colours

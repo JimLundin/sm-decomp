@@ -260,7 +260,7 @@ impl super::State {
         }
         let raster = (passing.shaft_raster == ShaftRaster::Finished
             && destination.entry.haze == shaft_entry::Haze::Red
-            && destination.entry.view.room.0.split != types::shaft_entry::ViewSplit::Unsplit)
+            && destination.entry.view.room.split != types::shaft_entry::ViewSplit::Unsplit)
             .then(|| content.shaft_raster.as_ref().ok_or(Fault::ShaftRaster))
             .transpose()?;
         if report.call == Some(RoomCall::FetchTiles) {

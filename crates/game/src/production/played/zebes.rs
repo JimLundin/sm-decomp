@@ -1,9 +1,5 @@
 //! The production flight to Zebes, from the station blackout to the Landing Site load request.
 
-use canonical::{
-    Canonical,
-    model::{Model, Pinned},
-};
 use data::assets::zebes::Zebes;
 use screens_zebes::{ColourEffectRequest, FrameAdvance, FrameReport, Handoff, RestoreFullEnergy};
 use serde::{Deserialize, Serialize};
@@ -12,23 +8,12 @@ use types::zebes::{SubtitleChoice, ZebesStage, ZebesState};
 use world_palette_effects::Request;
 
 use crate::intent::SpriteDraw;
-use crate::state::owned::ColoursPin;
 use crate::state::video::{Colour, NmiBatch, Oam};
 use types::Pair;
 use types::sprite_budget::Placing;
 
-/// Canonical representation of the complete clean flight owner.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ScenePin;
-
-impl Pinned for ScenePin {
-    type State = ZebesState;
-    const NAME: &'static str = "production-zebes-scene";
-    const SHAPE: u64 = 0x9197_892A_716D_DFAC;
-}
-
 /// Destination held by the scheduler before the room loader selects an entrance.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoadDestination {
     /// The Landing Site cutscene station on Zebes.
     LandingSite,
@@ -37,7 +22,7 @@ pub enum LoadDestination {
 }
 
 /// Pending scheduler work and its carried destination.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Flow {
     /// The flight is still running.
     Flight(LoadDestination),
@@ -91,23 +76,23 @@ impl Colours {
 }
 
 /// Complete carried scene, colour effects, drawing and receiving owners through the hand-off.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     /// The complete F4 model state.
-    pub scene: Model<ScenePin>,
+    pub scene: ZebesState,
     /// What the scheduler will dispatch.
     pub flow: Flow,
     /// The scheduler's carried count of finished work.
     pub finished: u16,
     /// Complete carried Health, including its energy and protection.
-    pub health: Model<crate::production::health_tail::HealthPin>,
+    pub health: samus_health::State,
     /// The stored energy capacity.
     pub maximum: u16,
     /// The current sprite buffer.
     pub oam: Oam,
     japanese_subtitles: bool,
     /// The published palette and the colour effects' complete State, which writes it.
-    pub colours: Model<ColoursPin>,
+    pub colours: crate::production::played::zebes::Colours,
 }
 
 /// Fresh scene and consumer outputs for one cut.
@@ -165,14 +150,14 @@ impl State {
         destination: LoadDestination,
     ) -> Self {
         Self {
-            scene: Model(ZebesState::pending()),
+            scene: ZebesState::pending(),
             flow: Flow::Flight(destination),
             finished,
-            health: Model(health),
+            health,
             maximum: capacity.get(),
             oam,
             japanese_subtitles: subtitles == SubtitleChoice::WithJapanese,
-            colours: Model(colours),
+            colours,
         }
     }
 
@@ -186,13 +171,13 @@ impl State {
         if self.flow.destination() != LoadDestination::LandingSite {
             return Err(Fault::Destination(self.flow.destination()));
         }
-        if matches!(self.flow, Flow::Loading(_)) != (self.scene.0.stage == ZebesStage::Complete)
+        if matches!(self.flow, Flow::Loading(_)) != (self.scene.stage == ZebesStage::Complete)
             || types::WholeEnergy::new(self.maximum).is_none()
         {
             return Err(Fault::State);
         }
         world_palette_effects::check_state(
-            &self.colours.0.effects,
+            &self.colours.effects,
             &content.effects,
             world_palette_effects::Rules::REFERENCE,
         )
@@ -220,13 +205,8 @@ impl State {
         } else {
             SubtitleChoice::EnglishOnly
         };
-        let scene = screens_zebes::step(
-            &mut self.scene.0,
-            &content.scene,
-            rules.scene,
-            subtitles,
-            cut,
-        );
+        let scene =
+            screens_zebes::step(&mut self.scene, &content.scene, rules.scene, subtitles, cut);
         self.play_colours(content, rules.effects, scene.requests.colour_effect, cut)?;
         if cut == FrameAdvance::Finished {
             self.finished = self.finished.wrapping_add(1);
@@ -238,7 +218,7 @@ impl State {
         }) = scene.requests.handoff
         {
             let capacity = types::WholeEnergy::new(self.maximum).ok_or(Fault::State)?;
-            self.health.0 = self.health.0.refilled(capacity);
+            self.health = self.health.refilled(capacity);
             self.flow = Flow::Loading(self.flow.destination());
         }
         let pages = scene
@@ -279,7 +259,7 @@ impl State {
             None => Vec::new(),
         };
         let frames = u8::from(cut == FrameAdvance::Finished);
-        let Colours { palette, effects } = &mut self.colours.0;
+        let Colours { palette, effects } = &mut self.colours;
         // The current palette, which each publish uploads: the colours as the frame finds them.
         world_palette_effects::play_cut(
             effects,

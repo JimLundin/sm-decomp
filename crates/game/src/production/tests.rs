@@ -1,34 +1,3 @@
-#[test]
-fn movement_state_shape_remains_pinned() {
-    assert_eq!(
-        canonical::model::pin_holds::<crate::state::owned::MovementPin>(),
-        Ok(())
-    );
-}
-
-#[test]
-fn colours_state_shape_remains_pinned() {
-    assert_eq!(
-        canonical::model::pin_holds::<crate::state::owned::ColoursPin>(),
-        Ok(())
-    );
-}
-
-#[test]
-fn station_explosion_state_shape_remains_pinned() {
-    assert_eq!(
-        canonical::model::pin_holds::<crate::production::played::explosion::ScenePin>(),
-        Ok(())
-    );
-}
-
-#[test]
-fn audio_state_shape_remains_pinned() {
-    assert_eq!(
-        canonical::model::pin_holds::<crate::state::owned::AudioPin>(),
-        Ok(())
-    );
-}
 use super::*;
 use crate::state::owned::OwnedState;
 use core::num::Wrapping;
@@ -159,9 +128,9 @@ fn carried_movement_and_restored_continuation_preserve_accumulated_fall() {
     let OwnedState::Movement(after_first) = carried.state() else {
         panic!("movement scope");
     };
-    let first_y = after_first.0.position.y;
+    let first_y = after_first.position.y;
     assert_eq!(first_y, fixtures::samus().position.y);
-    assert!(after_first.0.vertical.speed.0 > 0);
+    assert!(after_first.vertical.speed.0 > 0);
     let mut restored = Production::restore(&carried.save().unwrap(), content, rules).unwrap();
     assert_eq!(restored.state(), carried.state());
     let second = carried
@@ -181,7 +150,7 @@ fn carried_movement_and_restored_continuation_preserve_accumulated_fall() {
     let OwnedState::Movement(after_second) = carried.state() else {
         panic!("movement scope");
     };
-    assert!(after_second.0.position.y.0 > first_y.0);
+    assert!(after_second.position.y.0 > first_y.0);
     assert_ne!(first, second);
 }
 
@@ -192,8 +161,8 @@ fn unknown_movement_pose_refuses_without_committing() {
         panic!("movement scope");
     };
     // Model a running owner reaching a pose with no corresponding imported body.
-    samus.0.pose.facing = types::Facing::Screen;
-    let missing = samus.0.pose;
+    samus.pose.facing = types::Facing::Screen;
+    let missing = samus.pose;
     let ProductionContent::Movement(content) = content else {
         panic!("movement content");
     };
@@ -264,7 +233,7 @@ fn wrong_scope_and_missing_input_leave_movement_and_checkpoint_unchanged() {
 }
 
 #[test]
-fn restore_refuses_other_rules_content_and_previous_state_schema() {
+fn restore_refuses_other_rules_content_and_incomplete_state() {
     let (production, content, rules) = movement();
     assert_eq!(
         Production::restore(
@@ -283,20 +252,12 @@ fn restore_refuses_other_rules_content_and_previous_state_schema() {
         Err(AdmissionFault::RulesChanged)
     );
     let mut corrupted = production.save().unwrap();
-    corrupted.state[0] ^= 1;
-    assert!(matches!(
+    corrupted.state.pop();
+    assert_eq!(
         Production::restore(&corrupted, content, rules),
         Err(AdmissionFault::Checkpoint(
-            canonical::DecodeError::SchemaMismatch { .. }
+            canonical::DecodeError::UnexpectedEnd
         ))
-    ));
-}
-
-#[test]
-fn playback_shape() {
-    assert_eq!(
-        canonical::model::pin_holds::<crate::state::owned::PlaybackPin>(),
-        Ok(())
     );
 }
 
@@ -346,9 +307,9 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
         let ProductionOutputs::Movement(outputs) = outputs else {
             panic!("movement outputs");
         };
-        assert_eq!(after.0.pose, types::Pose { aim, ..seed.pose });
-        assert_eq!(after.0.run.dash, dash);
-        assert_eq!(after.0.run.dashing, dashing);
+        assert_eq!(after.pose, types::Pose { aim, ..seed.pose });
+        assert_eq!(after.run.dash, dash);
+        assert_eq!(after.run.dashing, dashing);
         assert_eq!(outputs.dash_lost, dashing == samus_movement::Dashing::Off);
     }
 }

@@ -63,7 +63,7 @@ pub(super) fn station(video: &mut Video, state: &explosion::State, out: &explosi
     let regs = &mut video.batch.registers;
     light(
         regs,
-        match state.scene.0.light {
+        match state.scene.light {
             types::explosion::Light::Blanked => None,
             types::explosion::Light::Shown(level) => Some(level.get()),
         },
@@ -74,7 +74,7 @@ pub(super) fn station(video: &mut Video, state: &explosion::State, out: &explosi
         [scroll.x, scroll.y],
         [pivot.x, pivot.y],
     );
-    publish(video, &state.colours.0, &state.oam);
+    publish(video, &state.colours, &state.oam);
 }
 
 pub(super) fn flight(video: &mut Video, state: &zebes::State, out: &zebes::Output) {
@@ -114,5 +114,5 @@ pub(super) fn flight(video: &mut Video, state: &zebes::State, out: &zebes::Outpu
         // Setup writes the affine registers directly, even as the flat page is selected.
         video.committed.mode7 = regs.mode7;
     }
-    publish(video, &state.colours.0, &state.oam);
+    publish(video, &state.colours, &state.oam);
 }

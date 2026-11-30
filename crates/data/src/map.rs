@@ -5,10 +5,9 @@
 //! bit per cell, four bytes per row and 80h bytes per page, the most significant bit leftmost; the
 //! map tilemap keeps one tilemap word per cell, 20h words per row and 400h words per page.
 
-use canonical::Canonical;
-
 use crate::rom::{AddressError, Lorom, RomAddress};
 use crate::room::Area;
+use serde::{Deserialize, Serialize};
 
 /// The map tilemaps' long pointers, one per area.
 const MAP_TILEMAP_POINTERS: RomAddress = RomAddress::new(0x82, 0x964a);
@@ -45,7 +44,7 @@ const ROW_BYTES: usize = 4;
 
 /// A set of a map's cells: the cells explored, or the cells a map station reveals. Row `y`'s
 /// word holds the cell in column `x` at bit `x`.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MapCells(pub [u64; 32]);
 
 /// The row and the bit in its word of the cell that bit `bit` (0 the most significant) of bitmap

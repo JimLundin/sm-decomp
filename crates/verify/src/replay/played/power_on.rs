@@ -489,7 +489,7 @@ impl Run {
                 .profile
                 .play_time,
             language: intro.actors.entry.settings.language,
-            health: room.actor.health.0,
+            health: room.actor.health,
             bindings: crate::replay::hud::Bindings::new(select, cancel),
             appearance: crate::replay::connected::AppearanceInputs {
                 waiting: crate::replay::appearance::sounds_waiting(&record.wram)?,
@@ -706,7 +706,7 @@ impl Run {
                 .ok_or_else(|| data_failure(Some(cut), "played battle room"))?;
             let (expected, actual) = self.missile_observations.played(
                 record,
-                &room.actor.shots.0,
+                &room.actor.shots,
                 battle.supplies(&room.actor, &intro.actors.entry),
                 finished.then_some(&battle.weapon_draws),
             )?;
@@ -715,9 +715,7 @@ impl Run {
         } else if intro.actors.discovery.is_none()
             && let Some(room) = &intro.actors.rooms
         {
-            let (expected, actual) = self
-                .missile_observations
-                .made(record, &room.actor.shots.0)?;
+            let (expected, actual) = self.missile_observations.made(record, &room.actor.shots)?;
             pairs.expected.extend(expected);
             pairs.actual.extend(actual);
         }

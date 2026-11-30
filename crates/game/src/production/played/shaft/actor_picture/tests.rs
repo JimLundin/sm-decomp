@@ -1,9 +1,5 @@
-use super::{ActorClockPin, participation};
+use super::participation;
 
-#[test]
-fn shaft_actor_clock_shape_stays_pinned() {
-    assert_eq!(canonical::model::pin_holds::<ActorClockPin>(), Ok(()));
-}
 use boss_ceres_ridley::{
     FirstPuffWait, MountedVent, Puff, PuffFigure, Rules, ShaftView, Vent, VentFacing, VentPhase,
 };

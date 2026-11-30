@@ -3,12 +3,11 @@
 mod display;
 mod progress;
 pub use progress::Remembered;
+use serde::{Deserialize, Serialize};
 
 use super::{explosion, landing_site, zebes};
 use crate::production::ProductionOutputs;
 use crate::state::video::{Oam, VRAM_WORDS, Video};
-use canonical::Canonical;
-use canonical::model::{Model, Pinned};
 use data::id::DoorwayId;
 use screens_departure::{
     CarriedDestination, CutEnd, CutTaken, DepartureScene, DepartureState, EntryDoor,
@@ -21,18 +20,8 @@ use types::save_files::RunSnapshot;
 use types::zebes::SubtitleChoice;
 use types::{Parts, WholeEnergy};
 
-/// The departure model's State in the engine's.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DeparturePin;
-
-impl Pinned for DeparturePin {
-    type State = DepartureState;
-    const NAME: &'static str = "production-screens-departure";
-    const SHAPE: u64 = 0xBE55_C76A_7C71_C117;
-}
-
 /// The shaft placement and map owners retained during the cinematics.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Room {
     /// The shaft's current room, camera and Samus placement.
     pub placement: landing_site::Placement,
@@ -45,7 +34,7 @@ impl super::State {
     #[must_use]
     pub fn departure_progress(&self) -> Remembered {
         let mut progress = Remembered::from(&self.progress);
-        progress.restore_energy(self.health.0.energy.whole.get());
+        progress.restore_energy(self.health.energy.whole.get());
         progress
     }
 
@@ -63,8 +52,8 @@ impl super::State {
     )> {
         let room = &self.passage.room;
         let area = crate::production::room_loading::area(room.area).ok()?;
-        let camera = self.camera.0.position();
-        let samus = self.samus.movement.0.position;
+        let camera = self.camera.position();
+        let samus = self.samus.movement.position;
         let stored = selected.maps[types::Area::Crateria]
             .as_slice()
             .try_into()
@@ -82,7 +71,7 @@ impl super::State {
             room.area,
             landing_site::AreaMaps {
                 active: landing_site::ExploredMap {
-                    cells: super::save_snapshot::explored(&self.hud.0),
+                    cells: super::save_snapshot::explored(&self.hud),
                     available: self.progress.maps[area].is_known(),
                 },
                 crateria: landing_site::ExploredMap {
@@ -103,7 +92,7 @@ pub fn entry_door(door: Option<DoorwayId>) -> EntryDoor {
 }
 
 /// The continuing game owners outside the selected cinematic.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Carry {
     /// Physical display memory and committed registers.
     pub video: Video,
@@ -164,7 +153,7 @@ pub enum Input {
 }
 
 /// The station or flight whose complete state is carried through the blackout.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub enum Scene {
     /// The station and its scheduler, including a pending dispatch of the flight.
     Station(Box<explosion::State>),
@@ -173,13 +162,13 @@ pub enum Scene {
 }
 
 /// The complete continuation from an elevator blackout to the first room load.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Run {
     /// The running or last completed cinematic.
     pub scene: Scene,
     /// The departure model's State: which part takes the cuts, the entry door and the
     /// destination.
-    pub departure: Model<DeparturePin>,
+    pub departure: DepartureState,
     /// The shared owners and unfinished loader.
     pub carry: Carry,
 }
@@ -211,7 +200,7 @@ impl Run {
         if self.carry.video.memory.vram.len() != VRAM_WORDS || !self.carry.landing.holds_maps() {
             return Err(Fault::Intake);
         }
-        match (&self.scene, self.departure.0.scene) {
+        match (&self.scene, self.departure.scene) {
             (Scene::Station(state), DepartureScene::Station(_)) => {
                 state.validate(&content.station).map_err(Fault::Station)
             }
@@ -227,7 +216,7 @@ impl Run {
     /// The flight has asked for the Landing Site load.
     #[must_use]
     pub const fn loading(&self) -> bool {
-        matches!(self.departure.0.scene, DepartureScene::Loading { .. })
+        matches!(self.departure.scene, DepartureScene::Loading { .. })
     }
 
     pub(in crate::production) fn advance(
@@ -256,7 +245,7 @@ impl Run {
             | landing_site::Work::Transfer { .. }
             | landing_site::Work::Drain => LoaderWork::Continue,
         };
-        let mut departure = self.departure.0;
+        let mut departure = self.departure;
         let taken: Taken = take_cut(&mut departure, DepartureCut::Loader(offered));
         let (
             CutTaken::LoaderOpens(_) | CutTaken::LoaderContinues,
@@ -283,7 +272,7 @@ impl Run {
             return Err(Fault::LandingSiteStart);
         }
         self.carry.random = sequence.number.0;
-        self.departure.0 = departure;
+        self.departure = departure;
         Ok(ProductionOutputs::LandingSite)
     }
 
@@ -302,10 +291,10 @@ impl Run {
         } else {
             CutEnd::Unfinished
         };
-        let mut departure = self.departure.0;
+        let mut departure = self.departure;
         let (output, draw) = match &mut self.scene {
             Scene::Station(station) => {
-                let report = match station.scene.0.stage {
+                let report = match station.scene.stage {
                     ExplosionStage::Complete => SceneReport::HandedOff(hands_on(station)?),
                     ExplosionStage::Pending(dark) if dark.one_fewer().is_some() => {
                         SceneReport::Station(StationStage::Dark)
@@ -372,7 +361,7 @@ impl Run {
         if draw == RandomDraw::Drawn {
             self.carry.draw();
         }
-        self.departure.0 = departure;
+        self.departure = departure;
         if finished {
             self.carry.publication = self.carry.video.committed;
         }
@@ -391,16 +380,16 @@ fn hands_on(station: &explosion::State) -> Result<StationHandsOn<samus_health::S
     Ok(StationHandsOn {
         run: InheritedRun {
             finished: FinishedPasses(station.finished),
-            health: station.health.0,
+            health: station.health,
             capacity: WholeEnergy::new(station.maximum).ok_or(refused)?,
             subtitles: if station.japanese_subtitles {
                 SubtitleChoice::WithJapanese
             } else {
                 SubtitleChoice::EnglishOnly
             },
-            palette: Box::new(station.colours.0.palette.clone()),
+            palette: Box::new(station.colours.palette.clone()),
             sprites: station.oam,
-            places: station.colours.0.effects.clone(),
+            places: station.colours.effects.clone(),
         },
         destination: match station.destination {
             explosion::Destination::LandingSite => FlightDestination::LandingSite,
@@ -468,7 +457,7 @@ impl Carry {
         }
         if out.scene.requests.handoff.is_some() {
             self.progress
-                .restore_energy(flight.health.0.energy.whole.get());
+                .restore_energy(flight.health.energy.whole.get());
         }
         if finished {
             display::flight(&mut self.video, flight, &out);

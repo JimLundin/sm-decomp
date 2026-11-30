@@ -9,7 +9,7 @@
 decisions = 8
 
 ["crates/game/src/production.rs"]
-decisions = 137
+decisions = 100
 
 ["crates/game/src/production/animation.rs"]
 decisions = 10

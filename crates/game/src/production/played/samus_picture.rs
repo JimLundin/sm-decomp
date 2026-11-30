@@ -113,7 +113,7 @@ impl State {
         her.samus = samus;
         let drawing = PassageDrawing {
             body: her.body_drawing(camera, self.rotating_view()),
-            protection: ProtectionTime(u16::from(self.health.0.protection.get())),
+            protection: ProtectionTime(u16::from(self.health.protection.get())),
             push: PushTime(samus.knockback.time_left.frames()),
             timed_special_colour,
             finished_frame_parity: parity,

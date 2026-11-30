@@ -235,7 +235,7 @@ fn every_door_asked(wram: &[u8]) -> Result<bool, Outcome> {
 /// The quake's fields as the played State and the frame's update hold them: a frame without an
 /// update has no offsets and asks nothing.
 pub(super) fn actual(state: &played::State, update: Option<Effects>) -> Vec<Observation> {
-    let quake = state.quake.0;
+    let quake = state.quake;
     vec![
         remaining_observation(quake.remaining().0),
         phase_observation(quake.phase.0),

@@ -86,9 +86,9 @@ fn connected_marked_contact_and_first_wrap_have_complete_publications() {
         let OwnedState::Connected(before) = admitted.production.state() else {
             panic!()
         };
-        let playhead = before.appearance.0.animation.playhead;
+        let playhead = before.appearance.animation.playhead;
         let contact = GraphicalContact {
-            figure: before.playing.0,
+            figure: before.playing,
             playhead,
         };
         let ProductionOutputs::Connected(output) = admitted
@@ -117,7 +117,7 @@ fn connected_marked_contact_and_first_wrap_have_complete_publications() {
         let OwnedState::Connected(after) = admitted.production.state() else {
             panic!()
         };
-        let step = after.appearance.0.animation.playhead.step;
+        let step = after.appearance.animation.playhead.step;
         if step == playhead.step {
             holds += 1;
         } else {

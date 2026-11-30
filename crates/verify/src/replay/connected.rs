@@ -1,6 +1,7 @@
 //! Disjoint original inputs and observations for the connected ordinary recipe.
 
-use super::{appearance, camera, compare::Observation, data_failure, movement, result::Outcome};
+use super::compare::{Observation, framed};
+use super::{appearance, camera, data_failure, movement, result::Outcome};
 use crate::lock::Sha256;
 use game::production::connected::{
     self,
@@ -427,20 +428,11 @@ struct OrdinaryMovement {
     knockback: samus_movement::Knockback,
 }
 
-struct OrdinaryMovementPin;
-
-impl canonical::model::Pinned for OrdinaryMovementPin {
-    type State = OrdinaryMovement;
-    const NAME: &'static str = "ordinary-movement-observation";
-    const SHAPE: u64 = 0xCB92_9AE7_D54A_32B2;
-}
-
 pub(super) fn state_observation(state: &samus_movement::Samus) -> Observation {
-    use canonical::{model::Model, to_bytes};
     let bytes = if state.getaway == samus_movement::Getaway::Idle
         && state.getaway_release_speed.is_none()
     {
-        to_bytes(&Model::<OrdinaryMovementPin>(OrdinaryMovement {
+        framed(&OrdinaryMovement {
             position: state.position,
             run: state.run,
             vertical: state.vertical,
@@ -449,9 +441,9 @@ pub(super) fn state_observation(state: &samus_movement::Samus) -> Observation {
             seat: state.seat,
             jump_held: state.jump_held,
             knockback: state.knockback,
-        }))
+        })
     } else {
-        to_bytes(&Model::<game::state::owned::MovementPin>(*state))
+        framed(state)
     };
     Observation {
         field: "movement.state.complete".into(),
@@ -462,7 +454,7 @@ pub(super) fn state_observation(state: &samus_movement::Samus) -> Observation {
 pub(super) fn playing_observation(figure: samus_appearance::Figure) -> Observation {
     Observation {
         field: "appearance.playing".into(),
-        bytes: canonical::to_bytes(&canonical::model::Model::<connected::PlayingPin>(figure)),
+        bytes: framed(&figure),
     }
 }
 
@@ -486,19 +478,19 @@ pub(super) fn actual(
     outputs: Option<&connected::Outputs>,
 ) -> Vec<Observation> {
     let mut fields = vec![
-        state_observation(&state.movement.0),
+        state_observation(&state.movement),
         Observation::quantity(
             "movement.position.x",
-            i64::from(state.movement.0.position.x.0),
+            i64::from(state.movement.position.x.0),
         ),
         Observation::quantity(
             "movement.position.y",
-            i64::from(state.movement.0.position.y.0),
+            i64::from(state.movement.position.y.0),
         ),
     ];
-    fields.extend(appearance::actual(&state.appearance.0, content));
-    fields.push(playing_observation(state.playing.0));
-    fields.extend(camera::initial(&state.camera.0));
+    fields.extend(appearance::actual(&state.appearance, content));
+    fields.push(playing_observation(state.playing));
+    fields.extend(camera::initial(&state.camera));
     for (direction, name) in [
         (types::Direction::Left, "movement.travel.Left"),
         (types::Direction::Right, "movement.travel.Right"),

@@ -1,17 +1,14 @@
 //! Install collision and Samus's entry state before the intro's first room turn.
 
 use super::samus::{self, Between, TurnContent, TurnInputs};
-use crate::production::health_tail::HealthPin;
 use crate::production::room_loading;
 use crate::production::world::{MovementWorld, Refusal};
-use crate::state::owned::PowerPin;
-use canonical::Canonical;
-use canonical::model::{Model, Pinned};
 use data::assets::intro::{IntroRoom, RoomCells};
 use data::level::slope::Slopes;
 use interface_hud::{Ammo, SelectableItem, Selection};
 use samus_appearance::Figure;
 use samus_intro_turns::{IntroTurnsState, PoseBodies, control_turn};
+use serde::{Deserialize, Serialize};
 use types::intro_rooms::{self, CollisionGrid, IntroActor, IntroRoomContent, RoomStart};
 use types::item_controls::ItemControls;
 use types::playback::{ScenePhase, TimelinePlace};
@@ -23,7 +20,7 @@ use world_intro_rooms::RoomCue;
 pub const RULE: &str = "world-intro-rooms/ShowIntroRoom";
 
 /// The intro's causal request to open a flashback room.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Start {
     /// Samus's fight on Zebes.
     Fight,
@@ -111,15 +108,6 @@ impl Content {
     }
 }
 
-/// The saved representation of the room's collision grid.
-pub struct GridPin;
-
-impl Pinned for GridPin {
-    type State = CollisionGrid;
-    const NAME: &'static str = "intro-room-grid";
-    const SHAPE: u64 = 0x33cb_5c44_fee6_49b6;
-}
-
 const STANDING_LEFT: Pose = Pose {
     body: types::Body::Upright,
     action: types::Action::Still,
@@ -130,18 +118,18 @@ const STANDING_LEFT: Pose = Pose {
 };
 
 /// The existing actor owners and the platform mirrors read at room entry.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Actor {
     /// Movement, figure and appearance.
     pub samus: samus::State,
     /// Health and protection.
-    pub health: Model<HealthPin>,
+    pub health: samus_health::State,
     /// The existing shot slots.
-    pub shots: Model<PowerPin>,
+    pub shots: Box<weapons_projectiles::State>,
     /// Selection and the demo pad.
-    pub carry: Model<CarryPin>,
+    pub carry: crate::production::played::intro_rooms::ActorCarry,
     /// samus-intro-turns' State: her sampled radius, pose history and previous centre.
-    pub turns: Model<TurnsPin>,
+    pub turns: samus_intro_turns::IntroTurnsState,
 }
 
 impl Actor {
@@ -160,11 +148,11 @@ impl Actor {
         phase: ScenePhase,
         content: &super::MovementContent,
     ) -> Result<(), Fault> {
-        let pose = self.samus.movement.0.pose;
+        let pose = self.samus.movement.pose;
         let radius = content
             .radius(pose)
             .ok_or(Fault::Samus(super::Fault::Body(pose)))?;
-        self.turns.0.sample_body(phase, pose, &Checked(radius));
+        self.turns.sample_body(phase, pose, &Checked(radius));
         Ok(())
     }
 
@@ -186,21 +174,20 @@ impl Actor {
         let figure = self
             .samus
             .appearance
-            .0
             .place_standing(
                 Some(samus_appearance::StandingPlacement {
                     figure: placed,
-                    remembered: self.turns.0.poses.last,
+                    remembered: self.turns.poses.last,
                     start_slowdown: samus_appearance::Slowdown::NONE,
                 }),
-                self.samus.figure.0,
+                self.samus.figure,
                 appearance,
             )
             .map_err(|samus_appearance::MissingClip(figure)| {
                 Fault::Samus(super::Fault::Clip(figure))
             })?;
-        self.samus.movement.0.stand_still_facing_left();
-        self.samus.figure = Model(figure);
+        self.samus.movement.stand_still_facing_left();
+        self.samus.figure = figure;
         Ok(figure.pose)
     }
 
@@ -218,40 +205,18 @@ impl Actor {
         use samus_intro_entry::Creation;
         let health = super::start::new_file_health(creation.energy).map_err(Fault::Samus)?;
         let samus = super::start::fresh(Creation::CENTRE, Creation::FACING, health.energy.whole);
-        let made = samus.movement.0.pose;
+        let made = samus.movement.pose;
         Ok(Self {
             samus,
-            health: Model(health),
-            shots: Model(Box::new(weapons_projectiles::State::newly_created())),
-            carry: Model(ActorCarry {
+            health,
+            shots: Box::new(weapons_projectiles::State::newly_created()),
+            carry: ActorCarry {
                 selection: selection(Creation::SELECTION).ok_or(Fault::Selection)?,
                 demo: DemoPad::default(),
-            }),
-            turns: Model(IntroTurnsState::created(
-                Creation::CENTRE,
-                made,
-                Creation::RADIUS,
-            )),
+            },
+            turns: IntroTurnsState::created(Creation::CENTRE, made, Creation::RADIUS),
         })
     }
-}
-
-/// The saved representation of the actor's platform carry.
-pub struct CarryPin;
-
-impl Pinned for CarryPin {
-    type State = ActorCarry;
-    const NAME: &'static str = "intro-room-actor-carry";
-    const SHAPE: u64 = 0x971b_196c_6027_3cab;
-}
-
-/// The saved representation of samus-intro-turns' State.
-pub struct TurnsPin;
-
-impl Pinned for TurnsPin {
-    type State = IntroTurnsState;
-    const NAME: &'static str = "samus-intro-turns";
-    const SHAPE: u64 = 0xc139_b35b_3997_4433;
 }
 
 /// One pose body, read from the content and checked before the model samples it.
@@ -284,16 +249,16 @@ pub struct DemoPad {
 }
 
 /// The intro's installed room and the independently owned state it carries to its turn.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     /// State from the opening or from the previous room.
     pub actor: Actor,
     /// If provided by the platform, the complete backed grid.
-    pub grid: Option<Model<GridPin>>,
+    pub grid: Option<CollisionGrid>,
     phase: Option<Phase>,
 }
 
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 enum Phase {
     Pending(Start),
     Played(Start),
@@ -319,7 +284,7 @@ pub enum Fault {
 impl State {
     /// Carry the actor owners into the intro's room scheduler.
     #[must_use]
-    pub const fn new(actor: Actor, grid: Option<Model<GridPin>>) -> Self {
+    pub const fn new(actor: Actor, grid: Option<CollisionGrid>) -> Self {
         Self {
             actor,
             grid,
@@ -359,27 +324,27 @@ impl State {
         let room_start = start.room_start();
         let actor = &mut self.actor;
         let mut placed = IntroActor {
-            centre: actor.samus.movement.0.position,
-            previous: actor.turns.0.previous_centre,
-            selection: super::save_snapshot::selected_weapon(actor.carry.0.selection),
+            centre: actor.samus.movement.position,
+            previous: actor.turns.previous_centre,
+            selection: super::save_snapshot::selected_weapon(actor.carry.selection),
             pad: intro_rooms::DemoPad {
-                held: actor.carry.0.demo.held,
-                pressed: actor.carry.0.demo.pressed,
+                held: actor.carry.demo.held,
+                pressed: actor.carry.demo.pressed,
             },
         };
         world_intro_rooms::place_samus_in_intro_room(&mut placed, room_start);
         let selection = selection(placed.selection).ok_or(Fault::Selection)?;
         let standing = actor.stand_left(appearance)?;
-        actor.samus.movement.0.position = placed.centre;
-        actor.turns.0.start_room(standing, placed.previous);
-        actor.carry.0.selection = selection;
-        actor.carry.0.demo = DemoPad {
+        actor.samus.movement.position = placed.centre;
+        actor.turns.start_room(standing, placed.previous);
+        actor.carry.selection = selection;
+        actor.carry.demo = DemoPad {
             held: placed.pad.held,
             pressed: placed.pad.pressed,
         };
         if let Some(grid) = &mut self.grid {
             world_intro_rooms::show_intro_room(
-                &mut grid.0,
+                grid,
                 RoomCue::Opens {
                     start: room_start,
                     content: &content.room(start).opened,
@@ -393,7 +358,7 @@ impl State {
     /// Keep the room as it is on a room turn or a cut without a start.
     fn continues(&mut self) {
         if let Some(grid) = &mut self.grid {
-            world_intro_rooms::show_intro_room(&mut grid.0, RoomCue::Continues);
+            world_intro_rooms::show_intro_room(grid, RoomCue::Continues);
         }
     }
 
@@ -444,8 +409,8 @@ impl State {
         let world = content.room(active).world.within_rows();
         let mut activities = types::Set::default();
         activities[samus_appearance::Activity::Cinematic] = true;
-        let energy = actor.health.0.energy.whole;
-        let selected = match actor.carry.0.selection.item() {
+        let energy = actor.health.energy.whole;
+        let selected = match actor.carry.selection.item() {
             Some(SelectableItem::Ammo(Ammo::Missiles)) => samus_appearance::SelectedItem::Missiles,
             None => samus_appearance::SelectedItem::None,
             Some(_) => return Err(Fault::ActiveEncounter),
@@ -500,12 +465,12 @@ impl State {
             .as_ref()
             .is_some_and(|outcome| outcome.recorded_choice.is_some())
         {
-            actor.turns.0.poses.remember(her.samus.pose);
+            actor.turns.poses.remember(her.samus.pose);
         }
         actor
             .samus
             .played(her.samus, &her, samus::jump_button(pad.held));
-        actor.carry.0.demo = pad;
+        actor.carry.demo = pad;
         self.phase = Some(Phase::Played(active));
         Ok(FirstTurn {
             movement: her.outcome,
@@ -578,7 +543,7 @@ const fn outside_room(fault: super::Fault) -> Fault {
 }
 
 /// A room join with the live finished-work count carried across both cuts.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Scoped {
     /// The room and her actor owners.
     pub rooms: State,
@@ -623,21 +588,6 @@ pub struct Opportunity {
     pub charge: samus_appearance::Charge,
     /// The suit selection and grapple activity her hurt colours read, as observed.
     pub hurt: samus_appearance::PulseObservations,
-}
-
-pub(crate) fn validate_pins() -> Result<(), canonical::model::Unpinned> {
-    use crate::state::owned::{AppearancePin, MovementPin};
-    use canonical::model::pin_holds;
-    pin_holds::<CarryPin>()
-        .and_then(|()| pin_holds::<TurnsPin>())
-        .and_then(|()| pin_holds::<GridPin>())
-        .and_then(|()| pin_holds::<HealthPin>())
-        .and_then(|()| pin_holds::<PowerPin>())
-        .and_then(|()| pin_holds::<MovementPin>())
-        .and_then(|()| pin_holds::<AppearancePin>())
-        .and_then(|()| pin_holds::<samus::FigurePin>())
-        .and_then(|()| pin_holds::<samus::JumpButtonPin>())
-        .and_then(|()| pin_holds::<samus::TravelPin>())
 }
 
 impl Scoped {

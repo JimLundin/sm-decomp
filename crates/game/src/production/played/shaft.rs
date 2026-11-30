@@ -119,7 +119,7 @@ impl EscapeShaft {
         )
         .map_err(Fault::Lights)?;
         let turn = turn_shaft_overlay(&mut self.overlay, inputs, || drawn, &rules.ceres);
-        self.actor_clocks.overlay.0.advance(Participation::Ran);
+        self.actor_clocks.overlay.advance(Participation::Ran);
         Ok(turn)
     }
 
@@ -138,7 +138,7 @@ impl EscapeShaft {
         let before = vent.vent.phase;
         let touch = vent.run(camera, view, her, &rules.ceres);
         let turn = actor_picture::participation(before, vent.vent.phase);
-        clock.clock.0.advance(turn);
+        clock.clock.advance(turn);
         Some((touch, turn))
     }
 
@@ -184,7 +184,7 @@ impl EscapeShaft {
         entry: &mut crate::production::shaft_entry::State,
         publishes: bool,
     ) {
-        entry.view.room.0.transform.matrix = self.rotation.view.matrix;
+        entry.view.room.transform.matrix = self.rotation.view.matrix;
         entry.view.rotation.sample = i16::try_from(self.rotation.next)
             .unwrap_or_default()
             .saturating_sub(i16::try_from(Self::CENTRE_SAMPLE).unwrap_or_default());

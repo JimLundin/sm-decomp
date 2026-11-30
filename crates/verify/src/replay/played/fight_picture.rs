@@ -82,17 +82,12 @@ pub(super) fn append_observations(
 }
 
 fn restored<'a>(run: &super::Run<'a>, cut: u64) -> Result<super::Run<'a>, Outcome> {
-    use canonical::model::Model;
-    use game::state::owned::FightWingsPin;
-
     let failed = || Outcome::CheckpointFailure { cut };
     let mut restored = run.clone();
     let state = &mut restored.state;
     let ridley = state.station.ridley.as_mut().ok_or_else(failed)?;
-    let clock = canonical::to_bytes(&Model::<FightWingsPin>(ridley.wings));
-    ridley.wings = canonical::from_bytes::<Model<FightWingsPin>>(&clock)
-        .map_err(|_| failed())?
-        .0;
+    let clock = canonical::to_bytes(&ridley.wings);
+    ridley.wings = canonical::from_bytes(&clock).map_err(|_| failed())?;
     let camera = canonical::to_bytes(&state.camera);
     state.camera = canonical::from_bytes(&camera).map_err(|_| failed())?;
     let view = &mut state.passage.room.entry.view;

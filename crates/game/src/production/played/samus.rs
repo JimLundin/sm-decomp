@@ -10,61 +10,39 @@ use super::{Content, Fault, Rules};
 use crate::production::animation;
 use crate::production::connected::inputs::Inputs;
 use crate::production::world::Refusal;
-use crate::state::owned::{AppearancePin, MovementPin};
-use canonical::Canonical;
-use canonical::model::{Model, Pinned};
 use core::cell::Cell;
 use core::num::Wrapping;
 use samus_appearance::{Ahead, DashReport, Figure, MissingClip, MoveEvent};
 use samus_movement::{
     Dashing, DrawnJumpHistory, JumpButton, JumpHeld, StandingAnimation, Unmoved, WallTest,
 };
+use serde::{Deserialize, Serialize};
 use types::{Parts, Pose, Px, Set};
 
-pub use crate::production::movement::FigurePin;
-
-/// The previous draw button stored in a checkpoint.
-pub struct JumpButtonPin;
-
-impl Pinned for JumpButtonPin {
-    type State = JumpButton;
-    const NAME: &'static str = "played-samus-jump-button";
-    const SHAPE: u64 = 0x2A2A_0720_FF8D_F79B;
-}
-
-/// The complete accepted travel interval that the next firing opportunity reads.
-pub struct TravelPin;
-
-impl Pinned for TravelPin {
-    type State = samus_movement::TravelledDistances;
-    const NAME: &'static str = "played-samus-travelled-distances";
-    const SHAPE: u64 = 0x614F_299D_A431_20A0;
-}
-
 /// Her movement, her animation and the figure she shows, carried frame to frame.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     /// Her movement.
-    pub movement: Model<MovementPin>,
+    pub movement: samus_movement::Samus,
     /// Her whole appearance State.
-    pub appearance: Model<AppearancePin>,
+    pub appearance: samus_appearance::AppearanceState,
     /// The figure she is drawn in.
-    pub figure: Model<FigurePin>,
+    pub figure: samus_appearance::Figure,
     /// The jump button sampled on the last draw that wrote her jump history.
-    pub last_draw_jump: Model<JumpButtonPin>,
+    pub last_draw_jump: samus_movement::JumpButton,
     /// Her latest completed movement interval, preserved on frames without movement.
-    pub travelled: Model<TravelPin>,
+    pub travelled: samus_movement::TravelledDistances,
 }
 
 impl State {
     /// While the pad holds her, her frame changes nothing of her.
     pub(super) const fn held(&self) -> Her {
         Her {
-            samus: self.movement.0,
+            samus: self.movement,
             outcome: None,
-            push_at_draw: samus_appearance::PushTime(self.movement.0.knockback.time_left.frames()),
-            appearance: self.appearance.0,
-            figure: self.figure.0,
+            push_at_draw: samus_appearance::PushTime(self.movement.knockback.time_left.frames()),
+            appearance: self.appearance,
+            figure: self.figure,
             colours: None,
             sounds: Vec::new(),
         }
@@ -78,12 +56,12 @@ impl State {
         her: &Her,
         jump: JumpButton,
     ) {
-        self.movement = Model(samus);
-        self.appearance = Model(her.appearance);
-        self.figure = Model(her.figure);
+        self.movement = samus;
+        self.appearance = her.appearance;
+        self.figure = her.figure;
         if let Some(outcome) = &her.outcome {
-            self.last_draw_jump.0 = jump;
-            self.travelled.0.travels = outcome.travelled;
+            self.last_draw_jump = jump;
+            self.travelled.travels = outcome.travelled;
         }
     }
 }
@@ -200,7 +178,7 @@ impl super::State {
         let world = super::ceres_doors::WithDoors::new(&self.passage.room.geometry, blocking);
         self.samus.turn(
             TurnInputs {
-                view_left: self.camera.0.position().x.pixel(),
+                view_left: self.camera.position().x.pixel(),
                 ..inputs.into()
             },
             &world,
@@ -263,9 +241,9 @@ impl State {
         content: TurnContent<'_>,
         between: impl FnOnce(types::Position) -> Result<Between<T>, Fault>,
     ) -> Result<(Her, T), Fault> {
-        let start = self.figure.0;
+        let start = self.figure;
         let (samus, outcome, between) = self.movement(inputs, world, &content, between)?;
-        let push_at_draw = samus_appearance::PushTime(self.movement.0.knockback.time_left.frames())
+        let push_at_draw = samus_appearance::PushTime(self.movement.knockback.time_left.frames())
             .at_the_draw(
                 between
                     .hit
@@ -275,7 +253,7 @@ impl State {
             pose: samus.pose,
             sprite: outcome.sprite,
         };
-        let mut appearance = self.appearance.0;
+        let mut appearance = self.appearance;
         // Hurt colours read the hit's energy change before the frame's periodic loss.
         let seen = turn_animation_inputs(start, after, &outcome, inputs, between.energy);
 
@@ -317,10 +295,10 @@ impl State {
         content: &TurnContent<'_>,
         between: impl FnOnce(types::Position) -> Result<Between<T>, Fault>,
     ) -> Result<(samus_movement::Samus, samus_movement::Outcome, Between<T>), Fault> {
-        let start = self.figure.0;
-        let ahead = Ahead::of(&self.appearance.0, start, content.appearance)
+        let start = self.figure;
+        let ahead = Ahead::of(&self.appearance, start, content.appearance)
             .map_err(|MissingClip(figure)| Fault::Clip(figure))?;
-        let mut samus = self.movement.0;
+        let mut samus = self.movement;
         let missing_body = Cell::new(None);
         let body = |pose: Pose| {
             content.movement.radius(pose).unwrap_or_else(|| {
@@ -356,7 +334,7 @@ impl State {
             })?;
         let between = between(moves.position_after_moves())?;
         let outcome = samus
-            .react_after_draw(moves, between.hit.map(Contact::push), self.last_draw_jump.0)
+            .react_after_draw(moves, between.hit.map(Contact::push), self.last_draw_jump)
             .map_err(Fault::Refused)?;
         if let Some(pose) = outcome.pose_change
             && samus.getaway != samus_movement::Getaway::Idle

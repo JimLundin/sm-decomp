@@ -184,7 +184,7 @@ fn tail(
 
 fn tail_held(run: &Run<'_>, retreat: bool) -> Vec<Observation> {
     let mut held = super::samus::actual(&run.state.samus, &run.content.appearance);
-    held.extend(super::health::parts(&run.state.health.0));
+    held.extend(super::health::parts(&run.state.health));
     held.extend(ridley::actual(&run.state.station));
     held.push(contact::actual("ridley.tail.hit", None));
     held.push(ridley::swish(false));

@@ -278,7 +278,7 @@ pub(in crate::replay) fn compare_live(
             }
         }
     }
-    if super::word(&record.wram, 0x0590)? != video.batch.sprites.0.0.saturating_mul(4) {
+    if super::word(&record.wram, 0x0590)? != video.batch.sprites.0.saturating_mul(4) {
         return Err(different("live-shaft.oam-cursor"));
     }
     let strips = pending(record, rom)?;

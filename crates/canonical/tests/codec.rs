@@ -1,13 +1,14 @@
-//! The codec, diff and schema of derived types, seen from a crate that derives them.
+//! The format's byte rules, seen from a crate whose types derive serde.
 
-use canonical::{Canonical, DecodeError, Schema, Segment, from_bytes, to_bytes};
+use canonical::{DecodeError, from_bytes, to_bytes};
+use serde::{Deserialize, Serialize};
 
 /// A newtype, as for a slot index or a frame count.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Speed(u16);
 
 /// An enum with unit, tuple and struct variants.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 enum Vertical {
     /// On the ground.
     Grounded,
@@ -19,24 +20,23 @@ enum Vertical {
     Knocked(Speed, bool),
 }
 
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Enemy {
-    /// Attributes and visibility on a field are skipped.
-    pub(crate) health: u16,
+    health: u16,
     frozen: Option<u8>,
 }
 
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Samus {
     x: i16,
     vertical: Vertical,
 }
 
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Marker;
 
 /// A State-shaped root: a nested struct, a fixed array of records and a bounded `Vec`.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 struct State {
     samus: Samus,
     enemies: [Enemy; 3],
@@ -83,37 +83,15 @@ fn round_trip_is_identity() {
 }
 
 #[test]
-fn boxed_whole_state_keeps_checkpoint_schema_payload_and_nested_diff() {
+fn a_box_is_transparent() {
     let state = sample();
-    let schema = to_bytes(&Schema::<State>::new());
-    assert_eq!(
-        from_bytes::<Schema<Box<State>>>(&schema).unwrap().value(),
-        State::SCHEMA
-    );
     let restored: Box<State> = from_bytes(&to_bytes(&state)).unwrap();
     assert_eq!(to_bytes(&restored), to_bytes(&state));
     assert_eq!(*restored, state);
-    let mut changed = sample();
-    changed.samus.vertical = Vertical::Falling {
-        speed: Speed(0x0124),
-        since: 4,
-    };
-    let difference = restored.diff(&Box::new(changed)).unwrap();
-    assert_eq!(
-        difference.path(),
-        [
-            Segment::Field("samus"),
-            Segment::Field("vertical"),
-            Segment::Variant("Falling"),
-            Segment::Field("speed")
-        ]
-    );
-    assert_eq!(difference.left(), 0x0123u16.to_le_bytes());
-    assert_eq!(difference.right(), 0x0124u16.to_le_bytes());
 }
 
 #[test]
-fn boxed_nested_state_rejects_invalid_or_incomplete_payload() {
+fn a_boxed_state_rejects_invalid_or_incomplete_bytes() {
     let mut bytes = to_bytes(&sample());
     bytes.pop();
     assert_eq!(
@@ -164,237 +142,182 @@ fn decode_rejects_bad_bytes() {
     );
 }
 
-#[test]
-fn equal_values_have_no_difference() {
-    assert_eq!(sample().diff(&sample()), None);
+/// An invented State, with each form a State takes.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+struct Lift {
+    floor: Floor,
+    phase: Phase,
+    riders: Vec<u16>,
+    waiting: Option<Call>,
+    lights: [bool; 3],
+    load: (i8, u32),
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Floor(u8);
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+enum Phase {
+    #[default]
+    Parked,
+    Moving(Direction),
+    Doors {
+        open: bool,
+        wait: u16,
+    },
+    Stuck(Floor, Option<Call>),
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum Direction {
+    Up,
+    Down,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+struct Call {
+    from: Floor,
+    to: Floor,
+    urgent: Urgency,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum Urgency {
+    Routine,
+    Fire,
+}
+
+fn busy() -> Lift {
+    Lift {
+        floor: Floor(3),
+        phase: Phase::Doors {
+            open: true,
+            wait: 0x1234,
+        },
+        riders: vec![7, 0xbeef],
+        waiting: Some(Call {
+            from: Floor(1),
+            to: Floor(9),
+            urgent: Urgency::Fire,
+        }),
+        lights: [true, false, true],
+        load: (-2, 0x0102_0304),
+    }
 }
 
 #[test]
-fn diff_names_a_field_inside_a_variant() {
-    let mut changed = sample();
-    changed.samus.vertical = Vertical::Falling {
-        speed: Speed(0x0124),
-        since: 4,
-    };
-    let difference = sample().diff(&changed).unwrap();
+fn every_form_of_a_state_encodes_by_the_rules_and_decodes_back() {
+    let encoding = to_bytes(&busy());
+    let expected = [
+        vec![3],                            // floor
+        vec![2, 1, 0x34, 0x12],             // Doors, open, wait
+        vec![2, 0, 0, 0, 7, 0, 0xef, 0xbe], // riders: a length, then each
+        vec![1, 1, 9, 1],                   // Some, from, to, Fire
+        vec![1, 0, 1],                      // lights: an array has no length
+        vec![0xfe, 4, 3, 2, 1],             // load
+    ]
+    .concat();
+    assert_eq!(encoding, expected);
+    assert_eq!(from_bytes::<Lift>(&encoding), Ok(busy()));
+    let parked = Lift::default();
+    assert_eq!(from_bytes(&to_bytes(&parked)), Ok(parked));
+}
+
+#[test]
+fn bytes_that_dont_hold_the_state_are_refused_by_the_codecs_errors() {
+    let mut encoding = to_bytes(&busy());
+    // The phase's tag, past Doors and Stuck.
+    encoding[1] = 7;
     assert_eq!(
-        difference.path(),
-        [
-            Segment::Field("samus"),
-            Segment::Field("vertical"),
-            Segment::Variant("Falling"),
-            Segment::Field("speed")
-        ]
-    );
-    assert_eq!(
-        (difference.left(), difference.right()),
-        (&[0x23, 0x01][..], &[0x24, 0x01][..])
-    );
-    assert_eq!(difference.to_string(), "samus.vertical.Falling.speed");
-}
-
-#[test]
-fn diff_stops_at_a_different_variant() {
-    let mut changed = sample();
-    changed.samus.vertical = Vertical::Grounded;
-    let difference = sample().diff(&changed).unwrap();
-    assert_eq!(difference.to_string(), "samus.vertical");
-}
-
-#[test]
-fn diff_indexes_arrays_and_reports_the_first_field() {
-    let mut changed = sample();
-    changed.enemies[2].health = 1;
-    changed.enemies[1].frozen = Some(8);
-    assert_eq!(
-        sample().diff(&changed).unwrap().to_string(),
-        "enemies[1].frozen.Some"
-    );
-}
-
-#[test]
-fn diff_reports_a_vec_length_then_elements() {
-    let mut changed = sample();
-    changed.frames.push(Vertical::Grounded);
-    assert_eq!(sample().diff(&changed).unwrap().to_string(), "frames.len");
-    let mut changed = sample();
-    changed.frames[2] = Vertical::Knocked(Speed(9), false);
-    assert_eq!(
-        sample().diff(&changed).unwrap().path(),
-        [
-            Segment::Field("frames"),
-            Segment::Index(2),
-            Segment::Variant("Knocked"),
-            Segment::Field("1")
-        ]
-    );
-}
-
-#[test]
-fn a_newtype_is_transparent_in_paths() {
-    let difference = Vertical::Rising(Speed(1))
-        .diff(&Vertical::Rising(Speed(2)))
-        .unwrap();
-    assert_eq!(difference.path(), [Segment::Variant("Rising")]);
-    assert_eq!(Speed(1).diff(&Speed(2)).unwrap().path(), []);
-}
-
-/// One shape of a type per module, so each can keep the type's name.
-mod shapes {
-    pub mod original {
-        #[derive(canonical::Canonical, Debug, PartialEq, Eq)]
-        pub struct Point {
-            pub x: u16,
-            pub y: i16,
-        }
-    }
-
-    pub mod same {
-        #[derive(canonical::Canonical, Debug, PartialEq, Eq)]
-        pub struct Point {
-            pub x: u16,
-            pub y: i16,
-        }
-    }
-
-    pub mod renamed {
-        #[derive(canonical::Canonical, Debug, PartialEq, Eq)]
-        pub struct Point {
-            pub x: u16,
-            pub z: i16,
-        }
-    }
-
-    pub mod reordered {
-        #[derive(canonical::Canonical, Debug, PartialEq, Eq)]
-        pub struct Point {
-            pub y: i16,
-            pub x: u16,
-        }
-    }
-
-    pub mod retyped {
-        #[derive(canonical::Canonical, Debug, PartialEq, Eq)]
-        pub struct Point {
-            pub x: u16,
-            pub y: u16,
-        }
-    }
-
-    /// Holds a `Point`, so a change below it shows in its own schema.
-    #[derive(canonical::Canonical, Debug, PartialEq, Eq)]
-    pub struct Outer<P> {
-        pub point: P,
-    }
-
-    /// A family marker, as a slot store's type parameter.
-    #[derive(canonical::Canonical, Debug, PartialEq, Eq)]
-    pub struct Plm;
-
-    /// Another family marker.
-    #[derive(canonical::Canonical, Debug, PartialEq, Eq)]
-    pub struct Enemy;
-
-    /// A label that carries its family only as a type.
-    #[derive(canonical::Canonical, Debug, PartialEq, Eq)]
-    pub struct Label<F> {
-        pub at: u16,
-        pub family: std::marker::PhantomData<F>,
-    }
-}
-
-#[test]
-fn identical_shapes_have_equal_schemas() {
-    use shapes::{original, same};
-    assert_eq!(original::Point::SCHEMA, same::Point::SCHEMA);
-    let point = original::Point { x: 1, y: -1 };
-    let copy = same::Point { x: 1, y: -1 };
-    assert_eq!(to_bytes(&point), to_bytes(&copy));
-}
-
-#[test]
-fn a_rename_reorder_or_retype_changes_the_schema() {
-    use shapes::{original, renamed, reordered, retyped};
-    let schemas = [
-        original::Point::SCHEMA,
-        renamed::Point::SCHEMA,
-        reordered::Point::SCHEMA,
-        retyped::Point::SCHEMA,
-    ];
-    for (position, schema) in schemas.iter().enumerate() {
-        assert!(!schemas[position + 1..].contains(schema), "{position}");
-    }
-    // Every shape still encodes; only its schema tells them apart.
-    let bytes = [
-        to_bytes(&original::Point { x: 1, y: 2 }),
-        to_bytes(&renamed::Point { x: 1, z: 2 }),
-        to_bytes(&reordered::Point { y: 2, x: 1 }),
-        to_bytes(&retyped::Point { x: 1, y: 2 }),
-    ];
-    assert_eq!(bytes[0], [1, 0, 2, 0]);
-    assert_eq!(bytes[1], bytes[3]);
-}
-
-#[test]
-fn a_change_below_a_type_changes_its_schema() {
-    use shapes::{Outer, original, retyped};
-    assert_ne!(
-        Outer::<original::Point>::SCHEMA,
-        Outer::<retyped::Point>::SCHEMA
-    );
-    assert_ne!(<[u8; 3]>::SCHEMA, <[u8; 4]>::SCHEMA);
-    assert_ne!(<Vec<u8>>::SCHEMA, <Vec<u16>>::SCHEMA);
-    assert_ne!(<Option<u8>>::SCHEMA, u8::SCHEMA);
-}
-
-#[test]
-fn a_type_parameter_changes_the_schema_even_as_a_marker() {
-    use shapes::{Enemy, Label, Plm};
-    assert_ne!(Label::<Plm>::SCHEMA, Label::<Enemy>::SCHEMA);
-    let plm = Label::<Plm> {
-        at: 3,
-        family: std::marker::PhantomData,
-    };
-    let enemy = Label::<Enemy> {
-        at: 3,
-        family: std::marker::PhantomData,
-    };
-    assert_eq!(to_bytes(&plm), to_bytes(&enemy));
-    assert_eq!(to_bytes(&Plm), to_bytes(&Enemy));
-}
-
-#[test]
-fn a_schema_decodes_only_its_own_value() {
-    use shapes::{original, retyped};
-    let written = to_bytes(&Schema::<original::Point>::new());
-    assert_eq!(written, original::Point::SCHEMA.to_le_bytes());
-    assert_eq!(
-        from_bytes::<Schema<original::Point>>(&written),
-        Ok(Schema::new())
-    );
-    assert_eq!(
-        from_bytes::<Schema<retyped::Point>>(&written),
-        Err(DecodeError::SchemaMismatch {
-            expected: retyped::Point::SCHEMA,
-            found: original::Point::SCHEMA,
+        from_bytes::<Lift>(&encoding),
+        Err(DecodeError::UnknownVariant {
+            type_name: "Phase",
+            tag: 7
         })
     );
+    encoding[1] = 2;
+    // Doors' open flag.
+    encoding[2] = 2;
+    assert_eq!(
+        from_bytes::<Lift>(&encoding),
+        Err(DecodeError::InvalidBool(2))
+    );
+    encoding[2] = 1;
+    // One byte short, or one byte long.
+    let short = encoding.len() - 1;
+    assert_eq!(
+        from_bytes::<Lift>(&encoding[..short]),
+        Err(DecodeError::UnexpectedEnd)
+    );
+    encoding.push(0);
+    assert_eq!(
+        from_bytes::<Lift>(&encoding),
+        Err(DecodeError::TrailingBytes(1))
+    );
 }
 
 #[test]
-fn video_memory_difference_reports_only_its_location() {
-    let left = 0xa1b2_c3d4_u32;
-    let right = 0xe5f6_789a_u32;
-    let difference = canonical::Difference::here(&left, &right)
-        .within(Segment::Index(23))
-        .within(Segment::Field("vram"));
-    assert_eq!(difference.to_string(), "vram[23]");
-    let debug = format!("{difference:?}");
-    assert!(debug.contains("vram"));
-    for payload in [&left.to_le_bytes(), &right.to_le_bytes()] {
-        assert!(!debug.contains(&format!("{payload:?}")));
-        assert!(!debug.contains(&format!("{payload:02x?}")));
+fn a_state_the_codec_cant_place_is_written_as_no_bytes() {
+    #[derive(Serialize, Deserialize, Default)]
+    struct Skips {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        note: Option<u8>,
+        after: u16,
     }
-    assert_eq!(difference.left(), left.to_le_bytes());
-    assert_eq!(difference.right(), right.to_le_bytes());
+    let encoding = to_bytes(&Skips::default());
+    assert_eq!(encoding, [0u8; 0]);
+    assert!(matches!(
+        from_bytes::<Skips>(&encoding),
+        Err(DecodeError::UnexpectedEnd)
+    ));
+}
+
+#[test]
+fn a_table_by_enum_is_its_entries_in_variant_order() {
+    use enum_map::{Enum, EnumMap, enum_map};
+
+    #[derive(Serialize, Deserialize, Enum, Clone, Copy, Debug, PartialEq, Eq)]
+    enum Shaft {
+        East,
+        West,
+    }
+    #[derive(Serialize, Deserialize, Debug, Default, PartialEq, Eq)]
+    struct Shafts(EnumMap<Shaft, u16>);
+    let shafts = Shafts(enum_map! { Shaft::East => 0x0102, Shaft::West => 0x0304 });
+    let encoding = to_bytes(&shafts);
+    assert_eq!(encoding, [2, 1, 4, 3]);
+    assert_eq!(
+        from_bytes::<Shafts>(&encoding),
+        Ok(Shafts(
+            enum_map! { Shaft::East => 0x0102, Shaft::West => 0x0304 }
+        ))
+    );
+}
+
+#[test]
+fn a_constrained_integer_keeps_its_encoding_and_refuses_what_it_cant_hold() {
+    use core::num::{NonZeroI16, NonZeroU8};
+    let value = (NonZeroU8::new(7).unwrap(), NonZeroI16::new(-3).unwrap());
+    assert_eq!(to_bytes(&value), [7, 0xfd, 0xff]);
+    assert_eq!(from_bytes(&to_bytes(&value)), Ok(value));
+    assert_eq!(
+        from_bytes::<(NonZeroU8, NonZeroI16)>(&[0, 0xfd, 0xff]),
+        Err(DecodeError::Refused)
+    );
+}
+
+#[test]
+fn a_big_array_is_its_elements_with_no_length() {
+    #[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+    struct Wide<const N: usize> {
+        #[serde(with = "serde_big_array::BigArray")]
+        cells: [u8; N],
+    }
+    let wide = Wide { cells: [5; 40] };
+    assert_eq!(to_bytes(&wide), [5; 40]);
+    assert_eq!(from_bytes(&[5; 40]), Ok(wide));
+    assert_eq!(
+        from_bytes::<Wide<40>>(&[5; 39]),
+        Err(DecodeError::UnexpectedEnd)
+    );
 }

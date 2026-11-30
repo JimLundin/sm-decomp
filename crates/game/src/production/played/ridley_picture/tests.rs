@@ -68,12 +68,12 @@ fn without_ridley_only_her_picture_is_written() {
         types::sprite_budget::Placing::Lone,
         lone,
     )]);
-    let mut enemies = Enemies::none(room.quake.0);
+    let mut enemies = Enemies::none(room.quake);
     let spans = room
         .write_ordinary_sprites(
             Some(&samus),
             &mut enemies,
-            room.camera.0.position(),
+            room.camera.position(),
             &content(),
         )
         .unwrap();

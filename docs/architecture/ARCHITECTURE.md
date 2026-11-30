@@ -33,7 +33,7 @@ A scoped entry does not imply boot, general actor dispatch, room loading or CPU 
 | # | Decision | Principles | Section |
 | --- | --- | --- | --- |
 | D1 | Crates with plain names | P3, P5, P15 | 4 |
-| D2 | Two public engine traits (`Family`, `Canonical`) and concrete context types | K3, P16 | 4.3 |
+| D2 | One public engine trait (`Family`), serde for the codec, and concrete context types | K3, P16 | 4.3 |
 | D3 | State is a public plain-data schema with private behaviour; one authority | P5, P6, P8 | 5 |
 | D4 | `RoomScoped` is one struct, so the door's reset list is a type | P8, K2 | 5 |
 | D5 | Video memory is a SNES-layout image, justified by readbacks and stale display | P1, P6 | 5 |
@@ -66,15 +66,14 @@ admission, observations and comparison; `tools` owns CLI selection. Independent 
 in `oracle`/`oracle_record`. [The crate table](../../crates/README.md) lists dependencies.
 Concrete production recipes call existing clean entries in the order a clean schedule gives.
 Domain traits answer environment queries; they cannot supply a second gameplay dispatcher.
-`Canonical` supplies codecs.
+`canonical` is the one codec.
 
 ### 4.1 Crates
 
 Production, observation and CLI have separate crate owners. No engine crate depends on
-verification. `game` and `runtime` do not depend on each other or reach ROM import. Clean State
-uses serde for its representation. The engine's `Canonical` envelope embeds shape-pinned
-`Model<P>` values and owns the schema check, byte encoding and field diff. `canonical_derive`
-uses only `proc_macro` and the standard library.
+verification. `game` and `runtime` do not depend on each other or reach ROM import. Every State,
+clean or engine, and every `data` type derives serde's traits. `canonical` writes and reads them
+all in one binary format, through `to_bytes`, `from_bytes` and `DecodeError` alone.
 
 ### 4.2 Dependency rules (checked in CI)
 
@@ -93,9 +92,9 @@ change.
 
 ## 5. State
 
-`game::state::owned::OwnedState` holds complete clean model values. Available serializable
-States use `canonical::model::Model<P>` with checked shape pins. Each quantity has one writable
-owner. Admission checks state, content and rules before advancing.
+`game::state::owned::OwnedState` holds complete clean model values, each as a plain value.
+Each quantity has one writable owner. Admission checks state, content and rules before
+advancing.
 
 `Production` admits one `Scope`. The played and connected owners step their parts in the order
 the original runs them, and a stand-alone scope exists only while a required replay witness
@@ -202,13 +201,12 @@ offers its Contact cue to the same transport, carried with Movement in
 separate, and audio waveforms are not compared.
 
 **Saves.** `Production::save` captures the state after a successful advance. `SavedProduction`
-holds canonical bytes containing the State schema and selected State, plus the immutable
-context in memory. `Production::restore` checks content and rules by value equality, decodes
-the selected schema and revalidates the joined State. Each scope's checkpoint is its own
-State's schema and value, with no shared envelope, so changing a State changes its stored bytes in
-place. The resident envelope also checks its stored origin and bank identities. Scopes lacking a
-codec return `SaveFault::Unsupported`. Checkpoints are in-memory
-values.
+holds the selected State's bytes, plus the immutable context in memory. `Production::restore`
+checks content and rules by value equality, decodes the State and revalidates it. Each scope's
+checkpoint is its own State's bytes, with no shared envelope and no shape check, so changing a
+State changes its stored bytes in place. The resident envelope also checks its stored origin
+and bank identities. Scopes lacking a codec return `SaveFault::Unsupported`. Checkpoints are
+in-memory values, so a checkpoint never meets a build with another shape of its State.
 
 ## 10. Options and profiles
 

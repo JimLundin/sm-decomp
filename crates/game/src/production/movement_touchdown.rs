@@ -1,25 +1,23 @@
 //! An ordinary Movement opportunity with its reached Contact and graphics consumers.
 
 use super::audio::Content as AudioContent;
-use super::movement::FigurePin;
 use super::sender::OfferCurrent;
 use super::{AdmissionFault, MovementContent, MovementInputs, ProductionFault, Unsupported};
-use crate::state::owned::{AudioPin, MovementPin};
 use audio_transport::frame::FrameCadence;
 use audio_transport::{CueId, QueueAllowance};
-use canonical::{Canonical, model::Model};
 use samus_appearance::{Air, Figure, HerMoves, LandingAtmosphereCleared, UnsupportedAir};
+use serde::{Deserialize, Serialize};
 use types::{Pair, Parts};
 
 /// Complete movement, the preceding selected figure and the audio transport its offer reaches.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     /// Actual carried movement state.
-    pub movement: Model<MovementPin>,
+    pub movement: samus_movement::Samus,
     /// Figure held before the next ordinary update.
-    pub figure: Model<FigurePin>,
+    pub figure: samus_appearance::Figure,
     /// The complete audio transport, whose Contact queue takes the touchdown offer.
-    pub audio: Model<AudioPin>,
+    pub audio: Box<audio_transport::State>,
 }
 
 impl State {
@@ -29,13 +27,13 @@ impl State {
         audio: &AudioContent,
     ) -> Result<(), AdmissionFault> {
         content.validate()?;
-        if self.figure.0.pose != self.movement.0.pose {
+        if self.figure.pose != self.movement.pose {
             return Err(AdmissionFault::MovementTouchdownFigure);
         }
-        if content.radius(self.movement.0.pose).is_none() {
-            return Err(AdmissionFault::MissingPose(self.movement.0.pose));
+        if content.radius(self.movement.pose).is_none() {
+            return Err(AdmissionFault::MissingPose(self.movement.pose));
         }
-        super::audio::validate(&self.audio.0, audio)
+        super::audio::validate(&self.audio, audio)
     }
 }
 
@@ -83,13 +81,13 @@ pub(super) fn advance(
     rules: &samus_movement::Rules,
     input: &Input<'_>,
 ) -> Result<Outputs, ProductionFault> {
-    if input.movement.sprite_before_movement != state.figure.0.sprite {
+    if input.movement.sprite_before_movement != state.figure.sprite {
         return Err(ProductionFault::Unsupported(
             Unsupported::MovementTouchdownCurrent,
         ));
     }
     let movement = super::movement::advance_scoped(
-        &mut state.movement.0,
+        &mut state.movement,
         content,
         rules,
         &input.movement,
@@ -97,7 +95,7 @@ pub(super) fn advance(
     )?
     .map_err(ProductionFault::Movement)?;
     let figure = Figure {
-        pose: state.movement.0.pose,
+        pose: state.movement.pose,
         sprite: movement.sprite,
     };
     let offers = movement
@@ -105,7 +103,7 @@ pub(super) fn advance(
         .iter()
         .map(|request| super::sender::offer_touchdown(*request, input.suppression))
         .collect::<Result<Vec<_>, _>>()?;
-    super::audio::play(&mut state.audio.0, audio, &offers, input.audio);
+    super::audio::play(&mut state.audio, audio, &offers, input.audio);
     let mut publications: Vec<_> = offers
         .iter()
         .map(|offer| Publication::Contact {
@@ -119,8 +117,8 @@ pub(super) fn advance(
             sprite: movement.sprite,
         }),
         centre: Pair {
-            x: state.movement.0.position.x.pixel(),
-            y: state.movement.0.position.y.pixel(),
+            x: state.movement.position.x.pixel(),
+            y: state.movement.position.y.pixel(),
         },
         touchdown: movement.touchdown_graphics,
     };
@@ -130,7 +128,7 @@ pub(super) fn advance(
             ProductionFault::Unsupported(Unsupported::MovementTouchdownAir)
         })?;
     publications.extend(cleared.map(Publication::Graphics));
-    state.figure = Model(figure);
+    state.figure = figure;
     Ok(Outputs {
         movement,
         publications,

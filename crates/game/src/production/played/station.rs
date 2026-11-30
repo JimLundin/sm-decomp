@@ -322,7 +322,7 @@ impl super::State {
         {
             return Ok(None);
         }
-        let samus = &self.samus.movement.0;
+        let samus = &self.samus.movement;
         let body = content
             .movement
             .radius(samus.pose)
@@ -333,12 +333,12 @@ impl super::State {
                 y: samus.position.y.pixel(),
             },
             body,
-            protection: u16::from(self.health.0.protection.get()),
+            protection: u16::from(self.health.protection.get()),
         }))
     }
 
     pub(super) fn vent_camera(&self) -> Pair<types::Px> {
-        let view = self.camera.0.position();
+        let view = self.camera.position();
         Pair {
             x: view.x.pixel(),
             y: view.y.pixel(),
@@ -369,8 +369,8 @@ impl super::State {
         });
         let start = FrameStart {
             her: Pair {
-                x: self.samus.movement.0.position.x.pixel(),
-                y: self.samus.movement.0.position.y.pixel(),
+                x: self.samus.movement.position.x.pixel(),
+                y: self.samus.movement.position.y.pixel(),
             },
             presence: match running {
                 Running::Play(_) => HerPresence::InTheRoom,
@@ -380,7 +380,7 @@ impl super::State {
                 stage: station.stage,
                 ridley_beaten: room_loading::ridley_beaten(&self.progress),
             },
-            shake_frames_left: self.quake.0.remaining().0,
+            shake_frames_left: self.quake.remaining().0,
             random: random.number.0,
             warning_ready,
         };
@@ -411,7 +411,7 @@ impl super::State {
             return Err(fault);
         }
         random.number = types::RandomNumber(frame.random);
-        let mut quake = self.quake.0;
+        let mut quake = self.quake;
         if let Some(under_way) = frame.shake {
             world_quake::start_or_stop(&mut quake, ceres_doors::order(under_way.start)?);
         }
@@ -624,7 +624,7 @@ impl OwnTurns for Turns<'_> {
                 self.random,
                 types::GameFrames(self.state.frame.finished_frames),
             ),
-            self.state.health.0.energy.whole.get(),
+            self.state.health.energy.whole.get(),
             self.content,
             self.rules,
         ) {
@@ -775,7 +775,7 @@ impl super::State {
         enemies.shake_ridley(offsets.actors_asked);
         self.station.ran(&mut enemies);
         self.palette = palette;
-        self.quake = canonical::model::Model(quake);
+        self.quake = quake;
         self.frame = self.frame.after(world_doors::Finishing::Finished, random);
         Ok(FlybyOutput {
             picture,

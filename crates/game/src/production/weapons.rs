@@ -5,7 +5,6 @@ use crate::{
     state::video::{NmiBatch, OAM_SPRITES},
     weapons_projectiles_bridge::PowerContent,
 };
-use canonical::Canonical;
 use serde::{Deserialize, Serialize};
 use types::sprite_budget::Placing;
 use weapons_projectiles as beam;
@@ -19,7 +18,7 @@ const SPEED_UNITS_PER_PIXEL: u32 = 256;
 const MAX_SPEED_MAGNITUDE: u32 = 32768;
 
 /// Physical raw actor slot identity, independent of list position or geometry.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ActorSlotIdentity(pub u8);
 
 /// One causal opportunity in the actual actor processing order.
@@ -408,7 +407,7 @@ pub(super) fn draw_flying(
     }
     let draw = content.draw(&flying).map_err(ProductionFault::Weapons)?;
     let mut batch = drawing.batch.clone();
-    let first_sprite = batch.sprites.0.0;
+    let first_sprite = batch.sprites.0;
     if usize::from(first_sprite)
         .checked_add(draw.pieces.len())
         .is_none_or(|end| end >= OAM_SPRITES)

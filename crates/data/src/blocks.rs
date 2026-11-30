@@ -7,7 +7,7 @@
 //! The decoder's maps, which PLM runs which reaction's script and where in its list each step
 //! is, are kept beside the reactions for the verification's record decoder.
 
-use canonical::Canonical;
+use serde::{Deserialize, Serialize};
 use types::{Family, Flip, Look, MetAs, Pair, Picture, Script};
 
 use crate::level::BlockKind;
@@ -274,7 +274,9 @@ mod table {
 }
 
 /// A reaction, by its place in [`Reactions::all`].
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
+)]
 pub struct ReactionId(pub u16);
 
 /// A sound a script asks for: its library and number, and its queue limit.

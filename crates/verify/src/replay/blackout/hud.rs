@@ -3,7 +3,6 @@
 use super::{Outcome, data_failure, word};
 use crate::replay::{compare::Observation, hud};
 use crate::source::{VRAM_WRITE_QUEUE, VRAM_WRITE_QUEUE_TAIL};
-use canonical::model::Model;
 use data::rom::Lorom;
 use game::production::Production;
 use game::production::blackout::{HudContent, LockedHud, State};
@@ -23,9 +22,9 @@ pub(in crate::replay) fn admit(
     let content = hud::Content::from_rom(rom)?;
     let map = content.map(ram)?.clone();
     state.hud = Some(LockedHud {
-        model: Model(hud::decode_state(ram)?),
+        model: hud::decode_state(ram)?,
     });
-    state.owners.0.countdown = Countdown::Dormant;
+    state.owners.countdown = Countdown::Dormant;
     Ok(HudContent {
         rules: interface_hud::Rules::reference(),
         pictures: content.pictures,
@@ -141,8 +140,8 @@ pub(in crate::replay) fn actual(
     let state = production.blackout().ok_or_else(bad)?;
     let hud = state.hud.as_ref().ok_or_else(bad)?;
     fields(
-        hud::state_fields(&hud.model.0)?,
-        state.owners.0.scene.status_bar_frames.0,
+        hud::state_fields(&hud.model)?,
+        state.owners.scene.status_bar_frames.0,
         queue_bytes(&state.video.batch.vram)?,
         queue_bytes(serviced)?,
         &state.video.memory.vram,

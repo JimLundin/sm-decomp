@@ -4,8 +4,7 @@ use super::Run;
 use super::{appearance, connected, movement, open_rows, polled, read_lock, seed_controller};
 use crate::replay::result::Outcome;
 use boss_ceres_ridley::{MountedVent, ShaftOverlay, ShaftRotation, TiltTrack, VentDrawOffset};
-use canonical::model::{Model, Pinned};
-use canonical::{Canonical, from_bytes, to_bytes};
+use canonical::{from_bytes, to_bytes};
 use game::production::played::Outputs;
 use game::production::played::{Content, shaft};
 use serde::{Deserialize, Serialize};
@@ -22,14 +21,6 @@ struct ShaftOwner {
     rotation: ShaftRotation,
     offsets: Vec<VentDrawOffset>,
     locked: bool,
-}
-
-struct ShaftOwnerPin;
-
-impl Pinned for ShaftOwnerPin {
-    type State = ShaftOwner;
-    const NAME: &'static str = "shaft actors witness";
-    const SHAPE: u64 = 0xbd95_220a_f496_51f0;
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -49,12 +40,12 @@ pub(super) struct Checkpoint {
 impl Checkpoint {
     pub(super) fn capture(run: &Run<'_>) -> Result<Self, Refused> {
         let actors = run.state.station.escape_shaft.as_ref().map(|shaft| {
-            to_bytes(&Model::<ShaftOwnerPin>(ShaftOwner {
+            to_bytes(&ShaftOwner {
                 overlay: shaft.overlay,
                 rotation: shaft.rotation,
                 offsets: shaft.vents.iter().map(|vent| vent.offset).collect(),
                 locked: shaft.locked,
-            }))
+            })
         });
         Ok(Self {
             art: run
@@ -89,7 +80,7 @@ impl Checkpoint {
         restored.state.station.escape_shaft =
             match (&self.actors, restored.state.station.escape_shaft.take()) {
                 (Some(bytes), Some(carried)) => {
-                    let Model(owner) = decode::<Model<ShaftOwnerPin>>(bytes)?;
+                    let owner: ShaftOwner = decode(bytes)?;
                     if self.art.rotation.get(owner.rotation.next).is_none() {
                         return Err(Refused::Cursor);
                     }
@@ -120,7 +111,7 @@ impl Checkpoint {
     }
 }
 
-fn decode<T: Canonical>(bytes: &[u8]) -> Result<T, Refused> {
+fn decode<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, Refused> {
     from_bytes(bytes).map_err(|_| Refused::Encoding)
 }
 
@@ -134,10 +125,6 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
         appearance: appearance::Content::load(&sources.rom)?,
     };
     let mut rows = open_rows(&sources, &lock, RETURN)?;
-    assert_eq!(
-        canonical::model::trace_shape::<ShaftOwnerPin>().unwrap(),
-        ShaftOwnerPin::SHAPE
-    );
     let start = 1690_u64;
     let mut previous = rows.record(start)?;
     let mut live = Run::admit(&previous, &content, &sources.rom)?;
@@ -238,10 +225,9 @@ fn check_admission(live: &Run<'_>) {
     *art.overlay.first_mut().unwrap() ^= 1;
     assert!(matches!(saved.restore(&mismatched), Err(Refused::Content)));
 
-    let Model(mut owner) =
-        decode::<Model<ShaftOwnerPin>>(saved.actors.as_deref().unwrap()).unwrap();
+    let mut owner: ShaftOwner = decode(saved.actors.as_deref().unwrap()).unwrap();
     owner.rotation.next = saved.art.rotation.len();
-    saved.actors = Some(to_bytes(&Model::<ShaftOwnerPin>(owner)));
+    saved.actors = Some(to_bytes(&owner));
     assert!(matches!(saved.restore(live), Err(Refused::Cursor)));
 }
 

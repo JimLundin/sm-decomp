@@ -1,12 +1,12 @@
 //! The byte pipeline of an increasing direct transfer to the two VRAM ports.
 
-use canonical::Canonical;
 use data::dma::BusAddress;
+use serde::{Deserialize, Serialize};
 
 use crate::state::video::{BBusRegister, DmaChannel, DmaControl, VramWord};
 
 /// A write in the bus pipeline. The offset fixes both the word and its byte lane.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PendingWrite {
     /// Byte offset within the transfer destination.
     pub offset: u16,
@@ -15,7 +15,7 @@ pub struct PendingWrite {
 }
 
 /// A direct transfer suspended at a display cut.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Transfer {
     /// First address on the source bus.
     pub source: BusAddress,

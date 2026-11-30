@@ -3,10 +3,9 @@
 //! The model decides the load. This file supplies its receipts and content, and carries out its
 //! uploads and display settings in the console's layout.
 
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
-use canonical::Canonical;
-use canonical::model::{Model, Pinned, Unpinned};
 use data::assets::landing_site::Graphics;
 use data::map::MapCells;
 pub use data::room::Area;
@@ -25,28 +24,8 @@ use crate::exact::landing_load;
 use crate::state::video::{Registers, Video};
 use types::departure::CarriedDestination;
 
-/// The world-landing-load model's State in the engine's.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LoadPin;
-
-impl Pinned for LoadPin {
-    type State = LandingLoadState;
-    const NAME: &'static str = "production-world-landing-load";
-    const SHAPE: u64 = 0xBEB2_6881_407D_C15C;
-    /// A prepared map holds exactly 1,024 cells.
-    const TRACE_SEQ_LENGTHS: &'static [(&'static str, usize)] = &[("LandingLoadState", MAP_CELLS)];
-}
-
-/// Hold [`LoadPin`] to the shape traced from its State.
-///
-/// # Errors
-/// [`Unpinned`] when the State traces to another shape, or can't be traced.
-pub fn validate_pin() -> Result<(), Unpinned> {
-    canonical::model::pin_holds::<LoadPin>()
-}
-
 /// Cells and map-station availability remembered for one area.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ExploredMap {
     /// Explored map cells.
     pub cells: MapCells,
@@ -55,7 +34,7 @@ pub struct ExploredMap {
 }
 
 /// The active map and the stored map this entrance selects.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AreaMaps {
     /// Active area's explored map.
     pub active: ExploredMap,
@@ -64,7 +43,7 @@ pub struct AreaMaps {
 }
 
 /// Prepared gameplay tilemaps in work RAM, as tilemap words.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct ShadowTilemaps {
     /// The first prepared map's 1,024 words, including the last carried word.
     pub bg1: Vec<u16>,
@@ -73,7 +52,7 @@ pub struct ShadowTilemaps {
 }
 
 /// Selected entrance for an opened Landing Site load.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Entrance {
     /// The prior entrance remains selected.
     Carried,
@@ -82,7 +61,7 @@ pub enum Entrance {
 }
 
 /// Where the load stands, with the sprite upload's byte pipeline.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
     /// Flight may still be running, or its destination waiting for a work opening.
     Pending,
@@ -93,7 +72,7 @@ pub enum Phase {
 }
 
 /// CPU video I/O and its carried configuration while loading.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct VideoControl {
     /// Automatic joypad polling enabled.
     pub auto_read: bool,
@@ -104,7 +83,7 @@ pub struct VideoControl {
 }
 
 /// The owners the load reads at its opening, as the departure carries them.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Carried {
     /// The area of the current room.
     pub area: Area,
@@ -115,10 +94,10 @@ pub struct Carried {
 }
 
 /// A load that has begun.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Begun {
     /// The model's complete State.
-    pub load: Model<LoadPin>,
+    pub load: LandingLoadState,
     /// Crateria's stored explored map, as its owner supplied it.
     pub crateria: ExploredMap,
     /// The sprite upload's byte pipeline.
@@ -126,7 +105,7 @@ pub struct Begun {
 }
 
 /// Complete receiving state, carried across the unfinished work.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub enum State {
     /// The load waits for its work opening.
     Pending(Box<Carried>),
@@ -200,7 +179,7 @@ impl State {
                 let Self::Begun(begun) = self else {
                     return Err(Fault::Work);
                 };
-                let mut load = begun.load.0.clone();
+                let mut load = begun.load.clone();
                 let mut transfer = begun.transfer;
                 let bytes = accepted
                     .checked_sub(transfer.accepted)
@@ -210,7 +189,7 @@ impl State {
                     .advance(&mut video.memory.vram, &content.sprites, accepted, selected)
                     .map_err(Fault::Dma)?;
                 project(video, &transfer);
-                begun.load = Model(load);
+                begun.load = load;
                 begun.transfer = transfer;
                 Ok(())
             }
@@ -218,14 +197,14 @@ impl State {
                 let Self::Begun(begun) = self else {
                     return Err(Fault::Work);
                 };
-                let mut load = begun.load.0.clone();
+                let mut load = begun.load.clone();
                 if world_landing_load::drain(&mut load) != Progress::Ready {
                     return Err(Fault::Work);
                 }
                 let mut transfer = begun.transfer;
                 transfer.drain(&mut video.memory.vram).map_err(Fault::Dma)?;
                 project(video, &transfer);
-                begun.load = Model(load);
+                begun.load = load;
                 begun.transfer = transfer;
                 Ok(())
             }
@@ -248,7 +227,7 @@ impl State {
             Self::Pending(carried) => {
                 (pending(carried, destination, video)?, carried.maps.crateria)
             }
-            Self::Begun(begun) => (begun.load.0.clone(), begun.crateria),
+            Self::Begun(begun) => (begun.load.clone(), begun.crateria),
         };
         let stored = stored(&crateria);
         let Opening::Began { hud } =
@@ -303,7 +282,7 @@ impl State {
             .map_err(Fault::Dma)?;
         project(video, &transfer);
         *self = Self::Begun(Box::new(Begun {
-            load: Model(load),
+            load,
             crateria,
             transfer,
         }));
@@ -315,7 +294,7 @@ impl State {
     pub fn area(&self) -> Area {
         match self {
             Self::Pending(carried) => carried.area,
-            Self::Begun(begun) => area(begun.load.0.selection.area),
+            Self::Begun(begun) => area(begun.load.selection.area),
         }
     }
 
@@ -324,7 +303,7 @@ impl State {
     pub const fn entrance(&self) -> Entrance {
         match self {
             Self::Begun(begun)
-                if matches!(begun.load.0.selection.entrance, RoomEntrance::LandingSite) =>
+                if matches!(begun.load.selection.entrance, RoomEntrance::LandingSite) =>
             {
                 Entrance::LandingSite
             }
@@ -338,7 +317,7 @@ impl State {
         match self {
             Self::Pending(carried) => Some(carried.maps),
             Self::Begun(begun) => {
-                let explored = &begun.load.0.explored;
+                let explored = &begun.load.explored;
                 Some(AreaMaps {
                     active: ExploredMap {
                         cells: landing_load::cells(&explored.explored)?,
@@ -356,8 +335,8 @@ impl State {
         match self {
             Self::Pending(carried) => carried.shadow.clone(),
             Self::Begun(begun) => ShadowTilemaps {
-                bg1: words(&begun.load.0.first_map),
-                bg2: words(&begun.load.0.second_map),
+                bg1: words(&begun.load.first_map),
+                bg2: words(&begun.load.second_map),
             },
         }
     }
@@ -387,7 +366,7 @@ impl State {
     pub const fn phase(&self) -> Phase {
         match self {
             Self::Pending(_) => Phase::Pending,
-            Self::Begun(begun) => match begun.load.0.phase {
+            Self::Begun(begun) => match begun.load.phase {
                 LoadPhase::Pending => Phase::Pending,
                 LoadPhase::Sprites(_) => Phase::Sprites(begun.transfer),
                 LoadPhase::Ready => Phase::Ready,
@@ -534,7 +513,7 @@ fn project(video: &mut Video, transfer: &Transfer) {
 }
 
 /// Carried values selected by the scoped receiving recipe.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Run {
     /// The requested load context handed over by the flight.
     pub flow: Flow,
@@ -561,7 +540,7 @@ pub struct Run {
 }
 
 /// Room and player placement that remains in force until later loading.
-#[derive(Canonical, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Placement {
     /// Room whose state still supplies this placement.
     pub room: data::id::RoomId,

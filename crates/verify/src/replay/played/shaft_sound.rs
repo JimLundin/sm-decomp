@@ -10,8 +10,8 @@ use crate::replay::{
     runner, sender_offer,
 };
 use crate::source::WramWord;
-use canonical::model::{Model, Pinned};
 use game::production::{played, sender::Sounds};
+use serde::{Deserialize, Serialize};
 use std::{collections::VecDeque, num::NonZeroU8};
 use types::audio::{CueAllowance, CueId, OfferPermission, Request, SenderProgress, SenderState};
 
@@ -159,28 +159,21 @@ fn actual(run: &Run<'_>, offer: Option<audio_transport::Offer>) -> ExpectedCut {
     )
 }
 
-struct SenderPin;
-impl Pinned for SenderPin {
-    type State = (SenderState, Request);
-    const NAME: &'static str = "shaft-sound-sender";
-    const SHAPE: u64 = 0x696c_9db4_00a1_599f;
-}
-
-#[derive(canonical::Canonical)]
+#[derive(Serialize, Deserialize)]
 struct SavedSender {
     permission: Sounds,
-    transport: Model<SenderPin>,
+    transport: (SenderState, Request),
 }
 
 fn restore<'a>(run: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
     let state = &run.state.shaft_sound;
     let bytes = canonical::to_bytes(&SavedSender {
         permission: state.permission,
-        transport: Model((state.sender.clone(), state.request)),
+        transport: (state.sender.clone(), state.request),
     });
     let SavedSender {
         permission,
-        transport: Model((sender, request)),
+        transport: (sender, request),
     } = canonical::from_bytes(&bytes).map_err(|_| Outcome::CheckpointFailure { cut })?;
     let mut restored = run.clone();
     restored.state.shaft_sound = played::shaft_sound::State {
@@ -264,13 +257,4 @@ pub(in crate::replay::played) fn run(
         }
         Ok(())
     })
-}
-
-#[cfg(test)]
-#[test]
-fn shaft_sender_checkpoint_pin_holds() {
-    assert_eq!(
-        canonical::model::trace_shape::<SenderPin>().unwrap(),
-        SenderPin::SHAPE
-    );
 }

@@ -130,7 +130,7 @@ impl Battle {
         ),
         Fault,
     > {
-        let x = room.actor.samus.movement.0.position.x.pixel();
+        let x = room.actor.samus.movement.position.x.pixel();
         let phase = self.playback.phase();
         let turn = self
             .playback
@@ -147,7 +147,7 @@ impl Battle {
                 .actor
                 .stand_left(&content.room.appearance)
                 .map_err(Fault::IntroRoom)?;
-            room.actor.turns.0.poses.remember(standing);
+            room.actor.turns.poses.remember(standing);
         }
         let pad = match (control.item_controls, turn.pad) {
             (ItemControls::Ran, Some(pad)) => rooms::DemoPad {
@@ -202,7 +202,7 @@ impl Battle {
         candidates: Vec<weapons_projectiles::MissileCandidate>,
     ) -> flashback::Effects {
         let play = flashback::RoomPlay {
-            samus_x: room.actor.samus.movement.0.position.x.pixel(),
+            samus_x: room.actor.samus.movement.position.x.pixel(),
             shots: candidates
                 .into_iter()
                 .map(|candidate| flashback::ShotCandidate {
@@ -282,7 +282,7 @@ impl Actors {
     #[must_use]
     pub const fn energy(&self) -> Option<Supply> {
         let current = match (&self.rooms, self.entry.samus) {
-            (Some(room), _) => room.actor.health.0.energy.whole.get(),
+            (Some(room), _) => room.actor.health.energy.whole.get(),
             (None, Presence::Waiting { energy }) => energy,
             (None, Presence::Created { .. }) => return None,
         };
@@ -433,15 +433,14 @@ impl Actors {
         let effects = battle.encounter_turn(frame, parity, room, candidates);
         if let Some(hit) = effects.missile_impact {
             let slot = missiles::slot_from_id(hit.0).ok_or(Fault::IntroRoomTurn)?;
-            if !missiles::hit(&mut room.actor.shots.0, slot, &content.missiles) {
+            if !missiles::hit(&mut room.actor.shots, slot, &content.missiles) {
                 return Err(Fault::IntroRoomTurn);
             }
         }
         if visible {
-            room.actor.health.0.protection = room
+            room.actor.health.protection = room
                 .actor
                 .health
-                .0
                 .play_frame(
                     samus_health::Impact::Absent,
                     &samus_health::Rules::REFERENCE,
@@ -451,10 +450,10 @@ impl Actors {
         }
         // Residual (#1184): the ring's protection and push are written here.
         if let Some(ring) = effects.ring_knockback {
-            room.actor.health.0.protection =
+            room.actor.health.protection =
                 samus_health::ProtectionFrames::new(ring.invincible_beats)
                     .ok_or(Fault::IntroRoomTurn)?;
-            let push = &mut room.actor.samus.movement.0.knockback;
+            let push = &mut room.actor.samus.movement.knockback;
             push.side = ring.direction;
             push.time_left =
                 types::PushFrames::new(ring.knockback_beats).ok_or(Fault::IntroRoomTurn)?;
@@ -462,7 +461,7 @@ impl Actors {
         let hiding = effects.intro == Some(flashback::IntroRequest::HideSamus);
         battle.weapon_draws = if visible && !hiding {
             battle.cannon.drawn(movie);
-            missiles::draw_twice(&mut room.actor.shots.0, VIEW, &content.missiles)
+            missiles::draw_twice(&mut room.actor.shots, VIEW, &content.missiles)
                 .map_err(Fault::IntroWeapon)?
         } else {
             Default::default()

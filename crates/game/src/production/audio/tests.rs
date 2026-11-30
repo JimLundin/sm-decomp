@@ -18,7 +18,7 @@ fn transport(production: &Production) -> &State {
     let OwnedState::Audio(state) = production.state() else {
         panic!("audio scope");
     };
-    &state.0
+    state
 }
 
 fn offer(cue: CueId) -> audio_transport::Offer {

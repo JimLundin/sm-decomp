@@ -91,7 +91,7 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
         SubtitleChoice::EnglishOnly,
         LoadDestination::LandingSite,
     );
-    flight.scene.0.stage = ZebesStage::Leaving;
+    flight.scene.stage = ZebesStage::Leaving;
     let content = bare_content();
     assert_eq!(flight.validate(&content), Ok(()));
 
@@ -101,7 +101,7 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
     assert!(out.scene.requests.handoff.is_some());
     assert_eq!(flight.flow, Flow::Loading(LoadDestination::LandingSite));
     assert_eq!(
-        flight.health.0,
+        flight.health,
         samus_health::State {
             energy: EnergyAmount {
                 whole: WholeEnergy::new(99).unwrap(),

@@ -21,6 +21,7 @@ use data::assets::shaft::{OVERLAY_BYTES, Shaft};
 use data::dma::BusAddress;
 use data::pose::tiles::Graphics;
 use interface_hud::{CountdownPicture, HudState};
+use serde::{Deserialize, Serialize};
 use types::sprite_budget::Placing;
 use types::{Pair, Parts, Position};
 
@@ -158,7 +159,7 @@ pub struct RoomVideo {
 }
 
 /// Physical video and the room publication still waiting for NMI.
-#[derive(canonical::Canonical)]
+#[derive(Serialize, Deserialize)]
 struct SavedRoomPicture {
     video: Box<Video>,
     pending_platform: Option<Platform>,
@@ -544,9 +545,9 @@ impl RoomVideo {
         &mut self,
         body: &super::samus_picture::BodyDraws,
     ) -> Result<core::ops::Range<usize>, Fault> {
-        let start = usize::from(self.video.batch.sprites.0.0);
+        let start = usize::from(self.video.batch.sprites.0);
         body.write(&mut self.video.batch)?;
-        Ok(start..usize::from(self.video.batch.sprites.0.0))
+        Ok(start..usize::from(self.video.batch.sprites.0))
     }
 
     pub(super) fn publish_sprites(&mut self) {

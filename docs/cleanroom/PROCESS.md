@@ -237,8 +237,8 @@ Each step names its owner, what it waits for, and its done-condition.
    does" with the spec: where the reviewer misread the code, the code doesn't explain itself.
 9. **Integrate** (integrator), after 7. Done when:
    - the engine runs the model through an adapter, which holds the model's State as the
-     engine's (MODEL §1 decision 21). Complete canonical model pins have a shape check
-     (decision 29); unavailable durable codecs are explicit, never partial saved state;
+     engine's, a plain value the one codec writes (MODEL §1 decisions 21 and 29); unavailable
+     durable codecs are explicit, never partial saved state;
    - indexed cases compare the actual production entry with independent records, with carried
      State, declared observations and inputs, null evidence and available complete continuations;
    - the old code it replaces is deleted;

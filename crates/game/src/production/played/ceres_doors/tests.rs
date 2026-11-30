@@ -38,8 +38,8 @@ fn a_door_that_opens_this_frame_still_blocks_her_moves() {
     })]);
     play(&mut open, types::button::RIGHT, Stage::Calm).unwrap();
     let start = fixtures::samus().position.x;
-    assert!(open.samus.movement.0.position.x.0 > start.0);
-    assert!(blocked.samus.movement.0.position.x.0 < open.samus.movement.0.position.x.0);
+    assert!(open.samus.movement.position.x.0 > start.0);
+    assert!(blocked.samus.movement.position.x.0 < open.samus.movement.position.x.0);
 }
 
 /// In the escape the first door finds the room steady and starts a shake; the second finds
@@ -55,7 +55,7 @@ fn in_the_escape_the_first_door_starts_a_shake_and_the_next_finds_it_under_way()
     assert!(shakes[0].is_some());
     assert_eq!(shakes[1], None);
     let length = shakes[0].unwrap().shake.length;
-    assert_eq!(escaping.quake.0.remaining().0, length - 1);
+    assert_eq!(escaping.quake.remaining().0, length - 1);
     assert!(outputs.quake.unwrap().actors_asked);
 }
 

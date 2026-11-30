@@ -4,7 +4,6 @@ use types::Pair;
 use super::HIDDEN_Y;
 use crate::intent::{Placing, SpriteDraw, SpritePiece};
 use crate::state::video::{NmiBatch, OamEntry};
-use canonical::model::Model;
 use types::sprite_budget::{Placing as Budget, SlotsUsed};
 
 fn batch(sprites: u16) -> NmiBatch {
@@ -19,7 +18,7 @@ fn batch(sprites: u16) -> NmiBatch {
         };
     }
     batch.oam.high = [0xFF; _];
-    batch.sprites = Model(SlotsUsed(sprites));
+    batch.sprites = SlotsUsed(sprites);
     batch
 }
 
@@ -43,7 +42,7 @@ fn piece(x: i32, y: i32, placing: Placing) -> SpritePiece {
 
 fn drawn(pieces: Vec<SpritePiece>, from: u16) -> NmiBatch {
     let mut batch = NmiBatch {
-        sprites: Model(SlotsUsed(from)),
+        sprites: SlotsUsed(from),
         ..NmiBatch::default()
     };
     batch
@@ -96,7 +95,7 @@ fn room_effects_hide_vertical_overruns_without_reordering_pieces() {
         ],
     };
     let mut batch = NmiBatch {
-        sprites: Model(SlotsUsed(1)),
+        sprites: SlotsUsed(1),
         ..NmiBatch::default()
     };
     batch
@@ -115,7 +114,7 @@ fn room_effects_hide_vertical_overruns_without_reordering_pieces() {
             (4, HIDDEN_Y, 0x45)
         ]
     );
-    assert_eq!(batch.sprites, Model(SlotsUsed(5)));
+    assert_eq!(batch.sprites, SlotsUsed(5));
     assert_eq!(batch.oam.high[0], 0b1100_1100);
 }
 
@@ -145,7 +144,7 @@ fn mapped_pieces_write_from_the_count_with_their_high_bits() {
     // Entry 3: X high and large (0b11) at bits 6-7; entry 4: nothing.
     assert_eq!(drawn.oam.high[0], 0b1100_0000);
     assert_eq!(drawn.oam.high[1], 0);
-    assert_eq!(drawn.sprites, Model(SlotsUsed(5)));
+    assert_eq!(drawn.sprites, SlotsUsed(5));
 }
 
 #[test]
@@ -177,7 +176,7 @@ fn clipping_a_puff_leaves_the_sprite_slot_available() {
         }
     );
     assert_eq!(written.oam.high, [0xff; _]);
-    assert_eq!(written.sprites, Model(SlotsUsed(3)));
+    assert_eq!(written.sprites, SlotsUsed(3));
 
     written.finalise_oam();
     assert_eq!((written.oam.low[3].x, written.oam.low[3].y), (29, HIDDEN_Y));

@@ -131,8 +131,8 @@ fn picture(
             held(
                 cut,
                 "shaft-picture.pending-cursor",
-                word(current, 0x0590)? == video.batch.sprites.0.0.saturating_mul(4)
-                    && video.batch.sprites.0.0 == u16::from(selected.prepared_prefix),
+                word(current, 0x0590)? == video.batch.sprites.0.saturating_mul(4)
+                    && video.batch.sprites.0 == u16::from(selected.prepared_prefix),
             )?;
             vec![pending("shaft-picture.prepared-prefix", 0..prefix)?]
         }
@@ -140,7 +140,7 @@ fn picture(
             held(
                 cut,
                 "shaft-picture.consumed-cursor",
-                video.batch.sprites.0.0 == 0,
+                video.batch.sprites.0 == 0,
             )?;
             vec![published("shaft-picture.published-prefix", 0..prefix)?]
         }
@@ -183,7 +183,7 @@ fn picture(
                 held(
                     cut,
                     "shaft-picture.suspended-cursor",
-                    word(current, 0x0590)? == video.batch.sprites.0.0.saturating_mul(4),
+                    word(current, 0x0590)? == video.batch.sprites.0.saturating_mul(4),
                 )?;
             }
             observations

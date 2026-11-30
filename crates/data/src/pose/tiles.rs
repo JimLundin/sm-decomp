@@ -6,11 +6,10 @@
 //! half's, none when byte 2 is 0xFF. A tiles definition is a long source address, part 1's
 //! size and part 2's size; part 2 follows part 1 in the source.
 
-use canonical::Canonical;
-
 use super::animation::{AnimationDelays, AnimationFrame, reached};
 use super::{POSE_COUNT, PoseId, Poses};
 use crate::rom::{AddressError, Lorom, RomAddress};
+use serde::{Deserialize, Serialize};
 
 /// Bank `$92`, which holds the tables and the definitions.
 const BANK: u8 = 0x92;
@@ -31,11 +30,13 @@ pub const GRAPHICS_BANKS: std::ops::RangeInclusive<u8> = 0x9B..=0x9F;
 
 /// A tiles definition, by its place among the ones the animation definitions name, in ROM
 /// order.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
+)]
 pub struct TileDefinitionId(pub u16);
 
 /// Where in ROM an upload's graphics start: a reference [`Graphics`] resolves.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct GraphicsRef {
     /// The bank.
     pub bank: u8,

@@ -4,7 +4,6 @@ use crate::replay::compare::Observation;
 use crate::replay::result::Outcome;
 use crate::replay::{appearance, connected, movement};
 use crate::source::WramWord;
-use canonical::model::Model;
 use game::production::played;
 use samus_movement::{Phase, Push, Samus};
 use types::{Action, PushFrames, ZERO};
@@ -36,14 +35,14 @@ pub(in crate::replay) fn seed(
 ) -> Result<played::samus::State, Outcome> {
     let (appearance, figure) = appearance::owner(wram, content)?;
     Ok(played::samus::State {
-        movement: Model(movement::seed(wram)?),
-        last_draw_jump: Model(last_draw(wram)?),
-        travelled: Model(samus_movement::TravelledDistances {
+        movement: movement::seed(wram)?,
+        last_draw_jump: last_draw(wram)?,
+        travelled: samus_movement::TravelledDistances {
             travels: crate::decode::directional_travel(wram)
                 .map_err(|_| crate::replay::data_failure(None, "seed travel observation"))?,
-        }),
-        appearance: Model(appearance),
-        figure: Model(figure),
+        },
+        appearance,
+        figure,
     })
 }
 
@@ -107,19 +106,19 @@ pub(super) fn actual(
     state: &played::samus::State,
     content: &appearance::Content,
 ) -> Vec<Observation> {
-    let samus = &state.movement.0;
+    let samus = &state.movement;
     let mut fields = parts(samus);
-    fields.push(last_draw_observation(state.last_draw_jump.0));
+    fields.push(last_draw_observation(state.last_draw_jump));
     fields.extend([
         Observation::quantity("movement.position.x", i64::from(samus.position.x.0)),
         Observation::quantity("movement.position.y", i64::from(samus.position.y.0)),
     ]);
-    fields.extend(appearance::actual(&state.appearance.0, content));
-    fields.push(appearance::hurt_observation(state.appearance.0.hurt_count));
+    fields.extend(appearance::actual(&state.appearance, content));
+    fields.push(appearance::hurt_observation(state.appearance.hurt_count));
     fields.push(appearance::drawn_energy_observation(
-        state.appearance.0.drawn_energy,
+        state.appearance.drawn_energy,
     ));
-    fields.push(connected::playing_observation(state.figure.0));
+    fields.push(connected::playing_observation(state.figure));
     fields
 }
 

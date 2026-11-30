@@ -8,10 +8,6 @@ use crate::exact::save_files::Format;
 use crate::samus_appearance_bridge::elevator::Art as StandingArt;
 use crate::state::video::{Oam, StandingStrips, Video, VramTransfer};
 pub use body::StandingFrame;
-use canonical::{
-    Canonical,
-    model::{Model, Pinned},
-};
 use data::assets::countdown::Figures;
 pub use hud::{HudContent, LockedHud};
 use interface_hud::{Countdown, CountdownInputs, CountdownPicture, FinishedFrames};
@@ -66,21 +62,11 @@ pub struct Owners {
     pub random: types::RandomSequence,
 }
 
-/// Wire representation of the variable-length cartridge and run owners.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct OwnersPin;
-impl Pinned for OwnersPin {
-    type State = Owners;
-    const NAME: &'static str = "ceres-elevator-blackout-v1";
-    // The wire test combines the traced scene with actual fixed-length cartridge owners.
-    const SHAPE: u64 = 0x5033_9CA9_0162_A71D;
-}
-
 /// The production continuation, including the prepared and published pictures.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     /// Current collection of semantic owners.
-    pub owners: Model<OwnersPin>,
+    pub owners: crate::production::blackout::Owners,
     /// E2's pending batch and its live display.
     pub video: Box<Video>,
     /// A platform write to drain with the prepared room batch.
@@ -181,7 +167,7 @@ impl State {
     }
 
     pub(super) fn validate(&self, content: &Content) -> Result<(), Fault> {
-        let o = &self.owners.0;
+        let o = &self.owners;
         let s = &o.scene;
         let prepared = matches!(s.pass, WorkPass::Prepared(_));
         let retired = matches!(
@@ -196,7 +182,7 @@ impl State {
         let countdown = self
             .hud
             .as_ref()
-            .map_or(o.countdown, |hud| hud.model.0.countdown);
+            .map_or(o.countdown, |hud| hud.model.countdown);
         if self.hud.is_some() != content.hud.is_some()
             || self.hud.is_some() && o.countdown != Countdown::Dormant
         {
@@ -235,7 +221,7 @@ impl State {
             Work::VerticalEnded => self.part(Part::VerticalIntervalEnded, cut)?,
             Work::SaveCompleted => self.part(Part::SaveCompleted, cut)?,
         };
-        let o = &mut self.owners.0;
+        let o = &mut self.owners;
         let mut dispatch = None;
         for request in &requests {
             match request {
@@ -267,7 +253,7 @@ impl State {
                 }
                 Request::PrepareStationExplosion(_) => {
                     if let Some(hud) = &mut self.hud {
-                        hud.model.0.countdown = Countdown::Dormant;
+                        hud.model.countdown = Countdown::Dormant;
                     } else {
                         o.countdown = Countdown::Dormant;
                     }
@@ -301,7 +287,7 @@ impl State {
         if cut.standing.is_some() {
             return Err(Fault::StandingPicture);
         }
-        Ok(screens_blackout::advance(&mut self.owners.0.scene, part))
+        Ok(screens_blackout::advance(&mut self.owners.scene, part))
     }
 
     /// Spec: `CutsMakeWork`. A cut that begins new work goes to the scene, which says what it
@@ -318,7 +304,7 @@ impl State {
         content: &Content,
     ) -> Result<Vec<Request>, Fault> {
         let ordinary = content.ordinary.as_ref().ok_or(Fault::OrdinaryHud)?;
-        let o = &self.owners.0;
+        let o = &self.owners;
         let health = Health {
             energy: o.health.energy.whole,
             capacity: ordinary.capacity,
@@ -340,12 +326,12 @@ impl State {
             if standing.is_some() {
                 return Err(Fault::StandingPicture);
             }
-            self.owners.0.scene = asked;
+            self.owners.scene = asked;
             return Ok(plan);
         };
         let (reach, timer_sprites) = self.room(pass, reached, standing, content)?;
         let requests = screens_blackout::advance(
-            &mut self.owners.0.scene,
+            &mut self.owners.scene,
             Part::Begin(surroundings(reach, timer_sprites)),
         );
         if requests.first() != plan.first() {
@@ -368,7 +354,7 @@ impl State {
         let Self {
             owners, video, hud, ..
         } = self;
-        let o = &mut owners.0;
+        let o = owners;
         let timer = match (&pass.work, hud.as_mut(), &content.hud) {
             (RoomWork::Locked(bar), Some(hud), Some(assets)) => {
                 hud.prepare(assets, bar, &mut video.batch)?
@@ -439,13 +425,13 @@ impl State {
         let mut serviced = StandingStrips::default();
         let mut regular = Vec::new();
         let queued = self.video.batch.standing_strips;
-        let scene = &mut self.owners.0.scene;
+        let scene = &mut self.owners.scene;
         let unpublished = matches!(scene.pass, WorkPass::Prepared(_));
         if cut.publish {
             let colours = picture::colours(&self.video.batch.cgram)?;
             screens_blackout::advance(scene, Part::Published(Box::new(colours)));
             if unpublished && matches!(scene.pass, WorkPass::Finished) {
-                if self.video.batch.sprites.0.0 != 0 {
+                if self.video.batch.sprites.0 != 0 {
                     self.video.batch.finalise_oam();
                 }
                 self.video.commit_registers();

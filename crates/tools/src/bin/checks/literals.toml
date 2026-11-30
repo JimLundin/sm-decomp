@@ -44,7 +44,6 @@
 
 ["crates/game/src/production/hud.rs"]
 "fn entries" = { "3" = 1, "32" = 1 }
-"impl Pinned for HudPin::const TRACE_U16_SAMPLES" = { "128" = 1, "256" = 1 }
 
 ["crates/game/src/production/played.rs"]
 "struct Content" = { "3" = 1 }

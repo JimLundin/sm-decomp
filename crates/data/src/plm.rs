@@ -7,10 +7,9 @@
 //! The scroll PLM's room argument points at its scroll changes: byte pairs,
 //! a screen and its new scroll area, ended by a byte with bit 7 set.
 
-use canonical::Canonical;
-
 use crate::level::{BlockKind, Offset, ScrollArea};
 use crate::rom::{AddressError, Lorom, RomAddress};
+use serde::{Deserialize, Serialize};
 
 /// Populations and scroll changes.
 const ROOM_BANK: u8 = 0x8f;
@@ -32,7 +31,7 @@ const MORPH_BALL: u16 = 0xef23;
 
 /// Which way an extension block points to the block it extends, and the BTS its setup
 /// writes: a horizontal extension (`$5`) or a vertical one (`$D`), offset 1 or -1.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Extension {
     /// Horizontal, BTS 0xFF, the block to the left.
     #[default]
@@ -47,7 +46,7 @@ pub enum Extension {
 
 /// An item PLM.
 // open: the other items join with the rooms that place them; the Morph Ball's pickup is C12.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ItemPlm {
     /// The Morph Ball's pickup.
     #[default]
@@ -55,7 +54,9 @@ pub enum ItemPlm {
 }
 
 /// A scroll change list in a room state's [`PlmPopulation`]: its place in `scroll_changes`.
-#[derive(Canonical, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
+)]
 pub struct ScrollChangesId(pub u16);
 
 /// One scroll change: screen `screen`'s scroll area becomes `area`.

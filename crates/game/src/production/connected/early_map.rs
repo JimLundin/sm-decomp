@@ -1,13 +1,12 @@
 //! The quiet early HUD frame, its mini-map read at her position after her moves.
 
 use super::Fault;
-use crate::production::hud::HudPin;
-use canonical::{Canonical, model::Model};
 use interface_hud::{
     CancelButton, Controls, CountdownInputs, Dropped, Facing, FrameCount, FrameInputs, HerMap,
     HudPictures, MiniMapInputs, MiniMapPower, MovedBy, Mute, Room, Rules, SelectButton, Selection,
     Status, StockAtStart,
 };
+use serde::{Deserialize, Serialize};
 use types::Parts;
 
 /// The frame's facts from the HUD's neighbours, beside the position Movement supplies.
@@ -44,9 +43,9 @@ pub struct Inputs<'a> {
     pub rules: &'a Rules,
 }
 
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub(super) struct State {
-    pub(super) hud: Model<HudPin>,
+    pub(super) hud: interface_hud::HudState,
     pub(super) position: Option<[u32; 2]>,
 }
 
@@ -59,7 +58,7 @@ impl State {
         position: types::Position,
         input: Inputs<'_>,
     ) -> Result<(), Fault> {
-        let state = &self.hud.0;
+        let state = &self.hud;
         if input.controls != (SelectButton::NotPressed, CancelButton::NotPressed)
             || state.selection != Selection::None
             || (state.mini_map == MiniMapPower::On) != input.enabled
@@ -104,7 +103,7 @@ impl State {
         if !outputs.events.is_empty() {
             return Err(Fault::HudMap);
         }
-        self.hud = Model(hud);
+        self.hud = hud;
         self.position = Some([position.x.0, position.y.0]);
         Ok(())
     }

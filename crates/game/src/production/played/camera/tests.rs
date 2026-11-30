@@ -26,7 +26,7 @@ const NO_BOSS: CameraFrame = CameraFrame {
 #[test]
 fn a_passage_building_the_room_turns_the_lead_back_to_ahead() {
     let keep_left = restored(
-        state(Vec::new()).camera.0,
+        state(Vec::new()).camera,
         LeadSetting::KeepLeft,
         Reading::default(),
     );
@@ -64,7 +64,7 @@ fn a_held_frame_reads_her_as_her_motion_last_left_her() {
         backwards: true,
         rising: true,
     };
-    state.camera.0 = restored(state.camera.0, LeadSetting::Ahead, last_read);
+    state.camera = restored(state.camera, LeadSetting::Ahead, last_read);
     let her = state.samus.held();
     let room = super::room(&state.passage.room.camera).unwrap();
     let camera = state.followed(&room, &her, &her.samus, NO_BOSS, &rules());

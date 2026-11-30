@@ -1,5 +1,5 @@
 //! Independent record projections of the continuing game and its physical drawing state.
-use crate::replay::compare::Observation;
+use crate::replay::compare::{Observation, framed};
 use crate::replay::{
     data_failure,
     explosion::word,
@@ -13,7 +13,6 @@ use data::id::DoorwayId;
 use game::exact::direct_dma::{PendingWrite, Transfer};
 use game::production::{
     Production,
-    health_tail::HealthPin,
     played::{
         departure::{Remembered, Room, Scene},
         explosion,
@@ -195,16 +194,13 @@ pub(super) fn native(
         }
     };
     let remembered = Remembered::from(&crate::replay::progress::decode(&record.wram)?);
-    let health = canonical::model::Model::<HealthPin>(crate::replay::health_tail::decode(
-        &record.wram,
-        Some(record.index),
-    )?);
+    let health = crate::replay::health_tail::decode(&record.wram, Some(record.index))?;
     let fields = vec![
         words(
             "schedule",
             [phase, w(0x05b6)?, w(0xd914)?, w(0x09c4)?, w(0x09e2)?],
         ),
-        bytes("health", canonical::to_bytes(&health)),
+        bytes("health", framed(&health)),
         words("random", [w(0x05e5)?]),
         bytes("progress", canonical::to_bytes(&remembered)),
         room(placement, door, area, &maps, &shadow, Entrance::Carried)?,
@@ -259,7 +255,7 @@ pub(in crate::replay) fn actual(
     let carry = &run.carry;
     let (phase, finished, destination, maximum, japanese, health) = match &run.scene {
         Scene::Station(s) => (
-            u16::from(s.scene.0.stage == types::explosion::ExplosionStage::Complete),
+            u16::from(s.scene.stage == types::explosion::ExplosionStage::Complete),
             s.finished,
             match s.destination {
                 explosion::Destination::LandingSite => 0x22,
@@ -274,7 +270,7 @@ pub(in crate::replay) fn actual(
                 4
             } else if matches!(s.flow, zebes::Flow::Loading(_)) {
                 3
-            } else if s.scene.0.stage == types::zebes::ZebesStage::Pending {
+            } else if s.scene.stage == types::zebes::ZebesStage::Pending {
                 1
             } else {
                 2
@@ -295,12 +291,12 @@ pub(in crate::replay) fn actual(
             "schedule",
             [phase, finished, destination, maximum, u16::from(japanese)],
         ),
-        bytes("health", canonical::to_bytes(health)),
+        bytes("health", framed(health)),
         words("random", [carry.random]),
         bytes("progress", canonical::to_bytes(&carry.progress)),
         room(
             carry.room.clone(),
-            match run.departure.0.entry_door {
+            match run.departure.entry_door {
                 EntryDoor::Entered(door) => Some(DoorwayId(door.0)),
                 EntryDoor::NoDoor => None,
             },

@@ -72,11 +72,11 @@ format ahead of the domain that consumes it.
 | `SoundBank` | samples, instruments, sequences (§3.7) | a tracker module | music and sound effects |
 | `Registry<K>` | our typed ids for one content type, with their labels | asset names in an editor | every keyed record |
 
-`ContentSet` is the whole: every record set, its fingerprint (the `Canonical` digest of its
-encoding) and overlays by stable key (D15's packs). A record set's fingerprint is
-`data::assets::fingerprint::ContentFingerprint`, which mixes the format's schema hash into the
-digest. The picture shapes and the tileset records derive `Canonical` today; a record set
-joins `ContentSet` as its format gains the codec.
+`ContentSet` is the whole: every record set, its fingerprint (the digest of its bytes in the
+`canonical` codec) and overlays by stable key (D15's packs). A record set's fingerprint is
+`data::assets::fingerprint::ContentFingerprint`, which digests the bytes alone. The picture
+shapes and the tileset records derive serde's traits today; a record set joins `ContentSet` as
+its format gains them.
 
 ## 3. The formats
 

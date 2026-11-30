@@ -1,7 +1,6 @@
 //! The first room of a fresh Ceres file, assembled by the same room owner used in play.
 
 use super::{Fault, State, arrival, frame, samus};
-use canonical::model::Model;
 use data::assets::start::NewGame;
 use types::{Pair, fixed};
 use world_camera::{Camera, RememberedPosition, ViewPosition};
@@ -68,12 +67,12 @@ impl State {
                 shaft_sound: super::shaft_sound::State::default(),
                 room_tiles: super::room_tiles::ShaftBackground::Pending,
                 samus,
-                camera: Model(Camera::initialise(
+                camera: Camera::initialise(
                     ViewPosition(whole(handed_on.view)),
                     RememberedPosition(whole(handed_on.remembered)),
-                )),
-                health: Model(samus_health::State::start_of_play(energy)),
-                hud: Model(hud),
+                ),
+                health: samus_health::State::start_of_play(energy),
+                hud,
                 progress: run_progress::Progress::default(),
                 passage: super::passage::State {
                     doors: Doors::Play,
@@ -97,7 +96,7 @@ impl State {
                     warning: None,
                     stage: boss_ceres_ridley::Stage::Calm,
                 },
-                quake: Model(quake),
+                quake,
                 frame,
                 arrival: arrival::State::after_flight(arrival_state),
             },
@@ -144,14 +143,14 @@ pub(super) fn fresh(
 ) -> samus::State {
     let made = samus_movement::Samus::appears(her, facing);
     samus::State {
-        figure: Model(samus_appearance::Figure {
+        figure: samus_appearance::Figure {
             pose: made.samus.pose,
             sprite: types::Sprite::Plain,
-        }),
-        last_draw_jump: Model(made.last_draw),
-        travelled: Model(made.travelled),
-        movement: Model(made.samus),
-        appearance: Model(samus_appearance::AppearanceState::initialized(energy)),
+        },
+        last_draw_jump: made.last_draw,
+        travelled: made.travelled,
+        movement: made.samus,
+        appearance: samus_appearance::AppearanceState::initialized(energy),
     }
 }
 

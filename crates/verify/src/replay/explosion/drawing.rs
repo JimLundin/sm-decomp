@@ -1,6 +1,7 @@
 //! Compare the scene, its published drawing and the receiver's carry in player terms.
 
-use super::super::{compare::Observation, data_failure, result::Outcome};
+use super::super::compare::{Observation, framed};
+use super::super::{data_failure, result::Outcome};
 use data::assets::explosion::Station;
 use game::production::Production;
 use game::production::played::explosion::{AffinePlane, Output, Pages};
@@ -78,7 +79,7 @@ pub(in crate::replay) fn actual(
     let game::production::played::departure::Scene::Station(state) = &run.scene else {
         return Err(data_failure(None, "station actual scope"));
     };
-    let scene = &state.scene.0;
+    let scene = &state.scene;
     let (phase, hold) = match scene.stage {
         ExplosionStage::Pending(_) => (0, 0),
         ExplosionStage::WaitingForMusic => (1, 0),
@@ -111,7 +112,7 @@ pub(in crate::replay) fn actual(
                 u16::from(scene.stage == ExplosionStage::Complete),
             ],
         ),
-        bytes("health", canonical::to_bytes(&state.health)),
+        bytes("health", framed(&state.health)),
     ];
     if let ExplosionStage::Pending(dark) = scene.stage {
         fields.push(quantity("dark", dark.get()));
@@ -199,7 +200,7 @@ fn drawn(
     content: &Station,
 ) -> Result<Vec<Observation>, Outcome> {
     let mut fields = Vec::new();
-    let scene = &state.scene.0;
+    let scene = &state.scene;
     let mut pose = vec![u16::from(scene.pose.angle.0), scene.pose.zoom.0];
     fixed(&mut pose, scene.pose.scroll.x.0);
     fixed(&mut pose, scene.pose.scroll.y.0);
@@ -273,7 +274,7 @@ fn drawn(
     ));
     fields.push(words(
         "palette",
-        state.colours.0.palette.0.iter().map(|colour| colour.bits()),
+        state.colours.palette.0.iter().map(|colour| colour.bits()),
     ));
     Ok(fields)
 }

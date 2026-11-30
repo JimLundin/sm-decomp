@@ -25,8 +25,8 @@ fn missing_selected_body_refuses_after_an_actual_pose_transition() {
     let OwnedState::Movement(after) = control.state() else {
         panic!("movement scope");
     };
-    let initial = before.0.pose;
-    let selected = after.0.pose;
+    let initial = before.pose;
+    let selected = after.pose;
     assert_eq!(
         selected,
         types::Pose {

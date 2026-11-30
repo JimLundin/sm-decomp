@@ -3,24 +3,24 @@
 use super::Fault;
 use crate::exact::tilemap::TileQueue;
 use crate::intent::{OverlayRows, TileWrite};
-use crate::production::hud::{HudPin, entries};
+use crate::production::hud::entries;
 use crate::state::video::NmiBatch;
-use canonical::{Canonical, model::Model};
 use enum_map::EnumMap;
 use interface_hud::{
     Ammo, Ammunition, CancelButton, Controls, CountdownInputs, CountdownPicture, Dropped, Energy,
     FinishedFrames, FrameCount, FrameInputs, HerMap, HudPictures, MiniMapInputs, MovedBy, Reserve,
     Room, Rules, SelectButton, Status, Stock, StockAtStart,
 };
+use serde::{Deserialize, Serialize};
 use types::Pair;
 use types::ceres_blackout::{CountdownRuns, Mover, StatusBarInputs};
 use types::save_files::{self, ReserveMode, Supply};
 
 /// The carried HUD.
-#[derive(Canonical, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct LockedHud {
     /// The grid, mini-map and countdown.
-    pub model: Model<HudPin>,
+    pub model: interface_hud::HudState,
 }
 
 /// HUD art and the held inputs the scene's status bar inputs can't carry.
@@ -48,7 +48,7 @@ impl LockedHud {
     /// Carry the ordinary HUD and its held inputs into the locked room.
     #[must_use]
     pub fn from_ordinary(
-        model: &Model<HudPin>,
+        model: &interface_hud::HudState,
         (pictures, map, room): (HudPictures, HerMap, Room),
         rules: Rules,
         frame: &crate::production::played::HudFrame,
@@ -124,7 +124,6 @@ impl LockedHud {
         };
         let out = self
             .model
-            .0
             .frame_of_play(&content.rules, &content.pictures, &frame)
             .map_err(|_| Fault::Timer)?;
         if let Some(input) = crate::production::played::hud::unproduced(content.stock, &out) {
@@ -133,7 +132,7 @@ impl LockedHud {
         if !out.events.is_empty() {
             return Err(Fault::Hud);
         }
-        let cells = entries(&self.model.0).map_err(|_| Fault::Hud)?;
+        let cells = entries(&self.model).map_err(|_| Fault::Hud)?;
         TileQueue::new(batch).write(&TileWrite::Overlay(OverlayRows { row: 1, cells }));
         Ok(out.countdown.picture)
     }

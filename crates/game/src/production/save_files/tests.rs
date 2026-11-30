@@ -1,6 +1,5 @@
-use super::{Fault, Input, SaveFilesPin, State, advance, power_on};
+use super::{Fault, Input, State, advance, power_on};
 use crate::exact::save_files::{Format, Unencodable};
-use canonical::model::{Model, Pinned};
 use save_files::{SaveCut, SaveFormat, WriteStage};
 use types::file_select::Slot;
 use types::save_files::{
@@ -43,7 +42,7 @@ fn a_save_of_a_run_binding_start_is_refused_and_changes_nothing() {
 }
 
 #[test]
-fn checkpoint_wire_preserves_the_save_state_and_holds_its_pin() {
+fn checkpoint_wire_preserves_the_save_state() {
     let format = Format::test_format();
     let image = BatteryImage::new(
         (0..IMAGE_BYTES)
@@ -59,7 +58,6 @@ fn checkpoint_wire_preserves_the_save_state_and_holds_its_pin() {
     run.restart.destination = Destination::Unrecognized(OpaqueValue::Word(0x9234));
     run.restart.area = StoredArea::Unrecognized(OpaqueValue::Byte(0xcd));
     state.cartridge.run = Some(run);
-    let mut fixture = Vec::new();
     for pending in [
         PendingAction::Idle,
         PendingAction::Choice(Slot::Second),
@@ -72,17 +70,11 @@ fn checkpoint_wire_preserves_the_save_state_and_holds_its_pin() {
         },
     ] {
         state.cartridge.pending = pending;
-        let model = Model::<SaveFilesPin>(Box::new(state.clone()));
+        let model = Box::new(state.clone());
         let bytes = canonical::to_bytes(&model);
         assert_eq!(
-            canonical::from_bytes::<Model<SaveFilesPin>>(&bytes).unwrap(),
+            canonical::from_bytes::<Box<crate::production::save_files::State>>(&bytes).unwrap(),
             model
         );
-        fixture.extend(bytes);
     }
-    let digest: [u8; 32] = <sha2::Sha256 as sha2::Digest>::digest(&fixture).into();
-    assert_eq!(
-        u64::from_le_bytes(*digest.first_chunk().unwrap()),
-        SaveFilesPin::SHAPE
-    );
 }

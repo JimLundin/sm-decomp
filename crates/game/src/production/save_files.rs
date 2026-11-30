@@ -1,6 +1,5 @@
 //! Production owns the cartridge and publishes its full image at each boundary.
 
-use canonical::model::Pinned;
 use save_files::{
     BootReport, ChoiceProgress, ChoiceStage, MenuReport, ReadReceipt, Refusal, SaveCut, SaveFiles,
     SaveFormat, StartData, WriteStage,
@@ -183,16 +182,6 @@ impl State {
         }
         Ok(output)
     }
-}
-
-pub(super) struct SaveFilesPin;
-
-impl Pinned for SaveFilesPin {
-    type State = Box<State>;
-    const NAME: &'static str = "save-files-checkpoint-v1";
-    // The declared-length vectors reject the shape tracer's one-element probe. The checkpoint
-    // wire test pins the hash of representative encoded states, including both pending actions.
-    const SHAPE: u64 = 0xE48E_89E0_9354_80F6;
 }
 
 #[cfg(test)]
