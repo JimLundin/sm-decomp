@@ -74,7 +74,6 @@ pub mod room_tiles;
 pub mod room_video;
 pub mod samus;
 mod samus_picture;
-mod samus_tiles;
 pub mod save_snapshot;
 pub mod shaft;
 pub mod shaft_sound;
@@ -134,10 +133,8 @@ pub struct Content {
     pub movement: MovementContent,
     /// Clips by figure, and the run's paces.
     pub appearance: AppearanceContent,
-    /// Imported body maps of the ordinary drawing.
+    /// Imported body maps and tile uploads of the ordinary drawing.
     pub samus_body_art: Option<crate::samus_appearance_bridge::body::BodyArt>,
-    /// The pose tiles and graphics read by the room NMI.
-    pub samus_tiles: Option<(data::pose::tiles::SamusTiles, data::pose::tiles::Graphics)>,
     /// Which group each of the screen's colours is in, for the passage's fades.
     pub colour_groups: [ColourGroup; COLOURS],
     /// The rooms, tilesets and sprite colours the passages load.
@@ -423,8 +420,8 @@ impl State {
         }
         if passing.publishes {
             self.room_video.publish_sprites();
-            if let Some((tiles, graphics)) = &content.samus_tiles {
-                self.room_video.video.transfer_samus_tiles(tiles, graphics);
+            if let Some(art) = &content.samus_body_art {
+                art.publish_tiles(&mut self.room_video.video);
                 self.room_video.video.batch.samus_tiles =
                     crate::state::video::SamusTileUploads::default();
             }

@@ -181,6 +181,10 @@ the end follows from the frame's start; checked in the scratch, 0 of 78 break it
 and `branch` in the 253 lists lands on a delay byte (checked in
 `importer.py`). The laps per stage, `$91:B61F`, are the spec's parameter, not content.
 
+The picture importer uses that same map for sprite and strip rows. In the plain spin pose
+19h, shown step 10 follows an operand byte, so indexing the picture rows by step number
+would select the operand's row.
+
 ## Findings behind the spec's choices
 
 - **Two slowdowns** (adversary 89, finding 1). The clip moving on adds `0A9C`, which water sets to

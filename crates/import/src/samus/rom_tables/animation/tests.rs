@@ -1,6 +1,6 @@
 use super::*;
 use crate::rom::Rom;
-use data::pose::animation::{SCREW_ATTACK_WALL_JUMP_FRAME, WALL_JUMP_FRAME};
+use crate::samus::rom_tables::records::animation::{SCREW_ATTACK_WALL_JUMP_FRAME, WALL_JUMP_FRAME};
 
 #[test]
 fn a_looping_list_decodes_every_offset() {

@@ -1,13 +1,14 @@
 //! Decode the pose delay lists and running paces.
 
 use super::POSE_COUNT;
-use crate::reader::{Reader, Refused, Why};
-use crate::rom::{Lorom, RomAddress};
-use data::pose::animation::{
+use super::records::animation::{
     AnimationDelays, AnimationFrame, BOOST_STAGES, BySpeed, DelayItem, DelayList, FAST_FALL_FRAME,
     FAST_FALLS, Instruction, ItemBits, RISING_FRAME, RISINGS, RunPaces, wall_jump_frame,
 };
-use data::pose::{MovementType, PoseId, Poses};
+use super::records::{MovementType, Poses};
+use crate::reader::{Reader, Refused, Why};
+use crate::rom::{Lorom, RomAddress};
+use data::pose::PoseId;
 
 /// The bytes a wall jump's sequence reaches past its instruction: its screw attack
 /// sequence starts $15 bytes on (`$90:8477`).

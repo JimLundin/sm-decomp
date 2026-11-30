@@ -2,11 +2,12 @@
 //! borrowed inputs.
 
 use super::{compare::Observation, data_failure, result::Outcome};
-use data::pose::animation::AnimationFrame;
-use data::pose::{MovementType, PoseId, Poses};
+use data::pose::PoseId;
 use game::production::{AppearanceContent, FigureClip};
-use game::samus_appearance_bridge::{Clips, Imported};
 use import::rom::Rom;
+use import::samus::clips::{Clips, Imported};
+use import::samus::rom_tables::records::animation::AnimationFrame;
+use import::samus::rom_tables::records::{MovementType, Poses};
 use samus_appearance::{
     Activity, Animation, AppearanceState, CannonDelay, Charge, ChargeGlowPosition, ColourSequences,
     Dash, Frame, FramePart, Frames, GrappleActivity, HurtCount, Inputs, ItemControls, Laps,
@@ -32,11 +33,7 @@ impl Content {
     pub(super) fn from_rom(rom: &Rom) -> Result<Self, Outcome> {
         let poses = import::samus::rom_tables::poses(rom.lorom())
             .map_err(|_| data_failure(None, "pose content"))?;
-        let delays = import::samus::rom_tables::animation::delays(rom.lorom(), &poses)
-            .map_err(|_| data_failure(None, "animation clip content"))?;
-        let paces = import::samus::rom_tables::animation::paces(rom.lorom())
-            .map_err(|_| data_failure(None, "animation pace content"))?;
-        let clips = Clips::import(&delays, &paces)
+        let clips = Clips::import(rom.lorom(), &poses)
             .map_err(|_| data_failure(None, "semantic animation content"))?;
         Ok(Self {
             appearance: production_content(rom, &clips)?,

@@ -4,8 +4,9 @@
 //! image itself; meaning for widescreen and HD art travels in the intent output instead.
 
 use data::assets::art::Cell;
+use data::assets::samus::TilesId;
 pub use data::dma::BusAddress;
-pub use data::pose::tiles::{GraphicsRef, TileDefinitionId};
+pub use data::dma::{GraphicsRef, RomWords};
 use serde::{Deserialize, Serialize};
 
 use super::video_flags::{Flag, FlagSet};
@@ -669,15 +670,6 @@ pub enum VramSource {
     Content(RomWords),
 }
 
-/// Words of ROM graphics: where they start and how many.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct RomWords {
-    /// The first word.
-    pub from: GraphicsRef,
-    /// How many.
-    pub words: u16,
-}
-
 /// Samus's reserved tile transfers, latched until the next room turn prepares a picture.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StandingStrips {
@@ -696,9 +688,9 @@ pub struct StandingStrips {
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SamusTileUploads {
     /// The top half's.
-    pub top: Option<TileDefinitionId>,
+    pub top: Option<TilesId>,
     /// The bottom half's.
-    pub bottom: Option<TileDefinitionId>,
+    pub bottom: Option<TilesId>,
 }
 
 /// A level tilemap upload's part: where it lands and how many bytes it writes.

@@ -21,9 +21,7 @@ fn every_selectable_pose_has_a_unique_valid_clip() {
     use samus_appearance::{Control, Instruction};
     let rom = player_rom();
     let poses = import::samus::rom_tables::poses(rom.lorom()).unwrap();
-    let delays = import::samus::rom_tables::animation::delays(rom.lorom(), &poses).unwrap();
-    let paces = import::samus::rom_tables::animation::paces(rom.lorom()).unwrap();
-    let clips = game::samus_appearance_bridge::Clips::import(&delays, &paces).unwrap();
+    let clips = import::samus::clips::Clips::import(rom.lorom(), &poses).unwrap();
     let poses = clips.poses();
     assert_eq!(poses.len(), data::assets::samus::map::MAP.len());
     for (at, imported) in poses.iter().enumerate() {

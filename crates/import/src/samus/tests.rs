@@ -1,6 +1,6 @@
+use super::rom_tables::records::tiles::TileDefinitionId;
 use super::*;
 use crate::rom::Rom;
-use data::assets::samus::ClipEnd;
 use data::assets::samus::key::{
     Action, Aim, Body, Dress, Facing, Gun, LandedFrom, Legs, Pose, SpinSprite, Suit, Turn,
 };
@@ -63,22 +63,101 @@ fn every_pose_of_hers_imports_with_its_frames() {
             entry.id
         );
     }
-    assert!(matches!(assets.running.first(), Some(Hold::Shows(_))));
     // A sprite list or an upload the frames share is kept once.
     let frames: usize = assets.clips.iter().map(|asset| asset.frames.len()).sum();
     assert!(frames > assets.sheet.sprites.len());
     assert!(frames > assets.sheet.uploads.len());
-    // A loop plays on from one of its frames; a landing hands over to standing.
-    for clip in &assets.clips {
-        if let ClipEnd::Loop { from } = clip.end {
-            assert!(usize::from(from.0) < clip.frames.len(), "{:?}", clip.key);
+    assert_eq!(assets.sheet.uploads.len(), assets.upload_sources.len());
+}
+
+#[test]
+#[ignore = "requires the player's ROM"]
+fn sheet_uploads_preserve_the_queued_ids_and_tile_bytes() {
+    let cartridge = rom().expect("player ROM required");
+    let tables = read_tables(cartridge.lorom()).unwrap();
+    let body = from_tables(&tables).unwrap();
+    for (entry, pictures) in MAP.iter().zip(&body.clips) {
+        for (index, picture) in pictures.frames.iter().enumerate() {
+            let frame = AnimationFrame(u16::try_from(index).unwrap());
+            let original = tables.tiles.frame(entry.id, frame);
+            let Some(tiles) = picture.tiles else {
+                assert!(original.is_none(), "{:?} {frame:?}", entry.id);
+                continue;
+            };
+            let original = original.unwrap();
+            let source = |id: TileDefinitionId, tiles: TilesId| {
+                assert_eq!(canonical::to_bytes(&id), canonical::to_bytes(&tiles));
+                let definition = tables.tiles.definition(id).unwrap();
+                let upload = body.sheet.upload(tiles).unwrap();
+                assert_eq!(
+                    body.upload_sources[usize::from(tiles.0)],
+                    definition.source.into()
+                );
+                let first = if definition.first == 0 {
+                    0x1_0000
+                } else {
+                    usize::from(definition.first)
+                };
+                let first_matches = tables.graphics.bytes(definition.source, first)
+                    == Some(upload.first.as_slice());
+                assert!(first_matches, "first upload bytes differ for {id:?}");
+                if definition.second == 0 {
+                    assert_eq!(upload.second.len(), 0);
+                } else {
+                    let second = usize::from(definition.second);
+                    let second_matches = tables.graphics.bytes(definition.second_source(), second)
+                        == Some(upload.second.as_slice());
+                    assert!(second_matches, "second upload bytes differ for {id:?}");
+                }
+            };
+            source(original.top, tiles.top);
+            assert_eq!(original.bottom.is_some(), tiles.bottom.is_some());
+            if let Some((id, tiles)) = original.bottom.zip(tiles.bottom) {
+                source(id, tiles);
+            }
         }
     }
-    let landing = MAP
+}
+
+#[test]
+#[ignore = "requires the player's ROM"]
+fn shown_steps_project_the_cartridge_picture_and_strip_rows() {
+    let cartridge = rom().expect("player ROM required");
+    let rom = cartridge.lorom();
+    let tables = read_tables(rom).unwrap();
+    let raw = from_tables(&tables).unwrap();
+    let imported = art(rom).unwrap();
+    let appearance = clips::Clips::import(rom, &tables.poses).unwrap();
+    let mut shifted = 0_usize;
+    for ((pose, source), target) in appearance
+        .poses()
         .iter()
-        .position(|entry| entry.id == PoseId(0xA4))
-        .unwrap();
-    assert_eq!(assets.clips[landing].end, ClipEnd::HandOver);
+        .zip(&raw.clips)
+        .zip(&imported.body.clips)
+    {
+        for (index, original) in source.frames.iter().enumerate() {
+            let Some(step) = pose.step_of(AnimationFrame(u16::try_from(index).unwrap())) else {
+                continue;
+            };
+            if matches!(
+                pose.clip.at(step),
+                Some(samus_appearance::Instruction::Show(_))
+            ) {
+                let actual = &target.frames[usize::from(step.0)];
+                let expected = body::step_picture(&raw.sheet, raw.chest, original);
+                let matching_picture = actual.picture == expected;
+                assert!(matching_picture, "{:?} {step:?}", pose.id);
+                assert_eq!(actual.tiles, original.tiles, "{:?} {step:?}", pose.id);
+                if usize::from(step.0) != index {
+                    shifted = shifted.saturating_add(1);
+                }
+            }
+        }
+    }
+    assert!(
+        shifted > 0,
+        "wall jump reaches picture rows after an instruction operand"
+    );
 }
 
 /// The original's pose ids: `00h` to `FCh`.

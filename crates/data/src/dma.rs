@@ -4,7 +4,7 @@
 //! next frame's state holds those registers. The engine keeps its buffers as values, so these
 //! are the one place their addresses in the original's memory are named.
 
-use crate::pose::tiles::GraphicsRef;
+use crate::address::RomAddress;
 use serde::{Deserialize, Serialize};
 
 /// An A-bus address: a bank and the offset in it.
@@ -105,3 +105,58 @@ mod tests;
 // row builder `$80:AB78`).
 // the bottom row, which the draw (`$84:8DAA`) queues for the VRAM write table.
 // The message box's BG3 Y scroll HDMA table, which `$85:8363` points HDMA channel 6 at.
+
+/// Where in ROM an upload's graphics start: a reference [`Graphics`] resolves.
+#[derive(
+    Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
+)]
+pub struct GraphicsRef {
+    /// The bank.
+    pub bank: u8,
+    /// The offset in it.
+    pub offset: u16,
+}
+
+impl From<RomAddress> for GraphicsRef {
+    fn from(address: RomAddress) -> Self {
+        Self {
+            bank: address.bank,
+            offset: address.offset,
+        }
+    }
+}
+
+/// ROM graphics by bank: the ROM halves of the banks they were loaded from.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Graphics {
+    banks: Vec<(u8, Vec<u8>)>,
+}
+
+/// Where a bank's ROM half starts.
+const ROM_HALF: u16 = 0x8000;
+
+impl Graphics {
+    /// Graphics by bank, with each bank starting at offset 0x8000.
+    #[must_use]
+    pub const fn new(banks: Vec<(u8, Vec<u8>)>) -> Self {
+        Self { banks }
+    }
+
+    /// The `count` bytes at `from`, or `None` if they aren't all in one loaded bank's ROM
+    /// half.
+    #[must_use]
+    pub fn bytes(&self, from: GraphicsRef, count: usize) -> Option<&[u8]> {
+        let (_, bytes) = self.banks.iter().find(|(bank, _)| *bank == from.bank)?;
+        let start = usize::from(from.offset.checked_sub(ROM_HALF)?);
+        bytes.get(start..start.checked_add(count)?)
+    }
+}
+
+/// Words of ROM graphics: where they start and how many.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct RomWords {
+    /// The first word.
+    pub from: GraphicsRef,
+    /// How many.
+    pub words: u16,
+}

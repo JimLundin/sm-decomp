@@ -1,6 +1,7 @@
 use super::*;
 use crate::rom::Rom;
-use data::pose::animation::AnimationFrame;
+use crate::samus::rom_tables::records::animation::AnimationFrame;
+use data::dma::{Graphics, GraphicsRef};
 
 /// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
 fn rom() -> Option<Rom> {

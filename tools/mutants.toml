@@ -2006,7 +2006,7 @@ file = "crates/game/src/production/blackout.rs"
 before = '''        let queued = self.video.batch.standing_strips;'''
 after = '''        let queued = self.video.batch.standing_strips;
         if !cut.publish && let Some(art) = &content.standing {
-            serviced = self.video.publish_standing_strips(&art.graphics);
+            serviced = self.video.publish_standing_strips(art);
         }'''
 case = "appearance/elevator-standing-picture"
 
@@ -2015,9 +2015,9 @@ name = "appearance-elevator-body-drops-resumed-publication"
 rule = "samus-appearance/ElevatorStandingPicture"
 responsibility = "appearance"
 file = "crates/game/src/production/blackout.rs"
-before = '''                    serviced = self.video.publish_standing_strips(&art.graphics);'''
+before = '''                    serviced = self.video.publish_standing_strips(art);'''
 after = '''                    if !matches!(cut.work, Work::SaveCompleted) {
-                        serviced = self.video.publish_standing_strips(&art.graphics);
+                        serviced = self.video.publish_standing_strips(art);
                     }'''
 case = "appearance/elevator-standing-suspended"
 
@@ -2026,9 +2026,9 @@ name = "appearance-elevator-body-loses-lower-second-row"
 rule = "samus-appearance/ElevatorStandingPicture"
 responsibility = "appearance"
 file = "crates/game/src/production/blackout.rs"
-before = '''                    serviced = self.video.publish_standing_strips(&art.graphics);'''
+before = '''                    serviced = self.video.publish_standing_strips(art);'''
 after = '''                    self.video.batch.standing_strips.lower_second = None;
-                    self.video.publish_standing_strips(&art.graphics);
+                    self.video.publish_standing_strips(art);
                     self.video.batch.standing_strips = queued;
                     serviced = queued;'''
 case = "appearance/elevator-standing-picture"

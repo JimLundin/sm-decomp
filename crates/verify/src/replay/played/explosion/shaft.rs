@@ -57,7 +57,7 @@ pub(super) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content)
         shaft: owner::Content {
             figures,
             format,
-            graphics: data::pose::tiles::Graphics::default(),
+            graphics: data::dma::Graphics::default(),
             standing: Some(standing),
             hud: Some(hud),
             ordinary: Some(blackout::seed::ordinary(record)?),

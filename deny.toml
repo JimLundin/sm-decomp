@@ -29,15 +29,15 @@ deny = [
   { crate = "oracle_record", wrappers = ["oracle", "verify"], reason = "rule 3: the record types are the oracle's and the verifier's" },
   { crate = "verify", wrappers = ["tools"], reason = "rule 1: engine crates don't depend on verify" },
   { crate = "canonical", wrappers = ["data", "import", "game", "verify"], reason = "crates/README.md: the codec's users" },
-  # The clean room (MODEL §5): the models depend only on `types`, and only the engine's `game`,
-  # `data` and the verifier take them.
-  { crate = "types", wrappers = ["data", "game", "verify", "samus_movement", "world_blocks", "world_camera", "interface_hud", "run_progress", "samus_appearance", "boss_ceres_ridley", "world_doors", "weapons_projectiles", "audio_transport", "game_time", "samus_health", "samus_intro_entry", "world_quake", "world_haze", "world_intro_rooms", "world_shaft_entry", "world_palette_effects", "game_random", "screens_boot", "screens_arrival", "screens_blackout", "screens_zebes", "screens_explosion", "screens_flight", "screens_intro", "screens_discovery", "screens_flashback", "screens_playback", "screens_title", "screens_file_select", "screens_options", "save_files", "world_landing_load", "game_sprite_budget", "screens_departure", "samus_intro_turns"], reason = "MODEL §5: the clean room's shared types" },
+  # The clean room (MODEL §5): the models depend only on `types`, and their callers are listed
+  # below.
+  { crate = "types", wrappers = ["data", "game", "import", "verify", "samus_movement", "world_blocks", "world_camera", "interface_hud", "run_progress", "samus_appearance", "boss_ceres_ridley", "world_doors", "weapons_projectiles", "audio_transport", "game_time", "samus_health", "samus_intro_entry", "world_quake", "world_haze", "world_intro_rooms", "world_shaft_entry", "world_palette_effects", "game_random", "screens_boot", "screens_arrival", "screens_blackout", "screens_zebes", "screens_explosion", "screens_flight", "screens_intro", "screens_discovery", "screens_flashback", "screens_playback", "screens_title", "screens_file_select", "screens_options", "save_files", "world_landing_load", "game_sprite_budget", "screens_departure", "samus_intro_turns"], reason = "MODEL §5: the clean room's shared types" },
   { crate = "samus_movement", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "world_blocks", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "world_camera", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "interface_hud", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "run_progress", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
-  { crate = "samus_appearance", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
+  { crate = "samus_appearance", wrappers = ["game", "import", "verify"], reason = "the importer writes the appearance model's clip and picture inputs" },
   { crate = "boss_ceres_ridley", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "world_doors", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "weapons_projectiles", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },

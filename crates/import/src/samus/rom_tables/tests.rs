@@ -1,6 +1,6 @@
 use super::*;
 use crate::rom::Rom;
-use data::pose::{PoseFacing, Shot, ShotDirection};
+use crate::samus::rom_tables::records::{PoseFacing, Shot, ShotDirection};
 
 #[test]
 fn every_movement_type_round_trips_and_1c_is_an_error() {

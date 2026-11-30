@@ -5,25 +5,31 @@
 //! spritemap tables and tile uploads) and bakes, frame by frame, what each of her poses
 //! draws.
 
+mod body;
+pub mod clips;
 pub mod dust;
+mod elevator;
 pub mod rom_tables;
 
-use std::collections::BTreeMap;
 use std::collections::HashMap;
 
 use self::rom_tables::POSE_COUNT;
 use crate::reader::{Refused, Why};
 use crate::rom::Lorom;
+use crate::samus::rom_tables::records::animation::{AnimationDelays, AnimationFrame};
+use crate::samus::rom_tables::records::spritemap::{Half, PositionOffsets, SamusSpritemaps};
+use crate::samus::rom_tables::records::tiles::{SamusTiles, TileDefinition};
+use crate::samus::rom_tables::records::{MovementType, Poses};
+use data::assets::samus::body::{BodyFrame, StandingArt};
 use data::assets::samus::map;
 use data::assets::samus::{
-    Chest, Clip, ClipEnd, Frame, FrameNumber, FrameTiles, Hold, SamusAssets, SpriteId, SpriteSheet,
-    TileUpload, TilesId, Unkeyed,
+    Chest, Frame, FrameTiles, PoseArt, SamusAssets, SpriteId, SpriteSheet, TileUpload, TilesId,
+    Unkeyed,
 };
-use data::pose::animation::{AnimationDelays, AnimationFrame, DelayItem, DelayList, Instruction};
-use data::pose::spritemap::{Half, PositionOffsets, SamusSpritemaps};
-use data::pose::tiles::{Graphics, SamusTiles, TileDefinitionId};
-use data::pose::{MovementType, PoseId, Poses};
+use data::dma::{Graphics, RomWords};
+use data::pose::PoseId;
 use data::spritemap::{SpriteAttributes, Spritemap};
+use samus_appearance::{ElevatorArt, StepPicture};
 
 /// The decoded tables the importer reads.
 #[derive(Debug)]
@@ -66,6 +72,29 @@ pub fn import(rom: Lorom<'_>) -> Result<SamusAssets, Refused> {
     from_tables(&read_tables(rom)?)
 }
 
+/// The ordinary and locked standing pictures, using one import of the shared sheet.
+pub struct Art {
+    /// Ordinary body pictures and their upload sheet.
+    pub body: SamusAssets<BodyFrame<StepPicture>>,
+    /// Standing pictures while the room carries her animation pose.
+    pub standing: StandingArt<ElevatorArt<RomWords>>,
+}
+
+/// Import the ordinary and locked standing pictures from the same graphics tables.
+///
+/// # Errors
+///
+/// [`Refused`] if a required table, picture or upload cannot be decoded.
+pub fn art(rom: Lorom<'_>) -> Result<Art, Refused> {
+    let tables = read_tables(rom)?;
+    let body = from_tables(&tables)?;
+    let standing = elevator::from_tables(&tables, &body)?;
+    Ok(Art {
+        body: body::project(body, &tables)?,
+        standing,
+    })
+}
+
 /// Read the pose, animation, spritemap and graphics tables used to build Samus's art.
 ///
 /// # Errors
@@ -83,16 +112,6 @@ pub fn read_tables(rom: Lorom<'_>) -> Result<Tables, Refused> {
         tiles,
         graphics,
     })
-}
-
-/// Import the animation frame definitions and the ROM sources read by the strip DMA.
-///
-/// # Errors
-/// [`Refused`] if a pose, animation or source table is malformed.
-pub fn tile_uploads(rom: Lorom<'_>) -> Result<(SamusTiles, Graphics), Refused> {
-    let poses = rom_tables::poses(rom)?;
-    let delays = rom_tables::animation::delays(rom, &poses)?;
-    tile_uploads_from_tables(rom, &poses, &delays)
 }
 
 fn tile_uploads_from_tables(
@@ -113,20 +132,24 @@ fn tile_uploads_from_tables(
 /// graphics aren't there.
 pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
     let mut pools = Pools::default();
+    let uploads = tables
+        .tiles
+        .definitions()
+        .iter()
+        .enumerate()
+        .map(|(index, definition)| {
+            upload(&tables.graphics, *definition)
+                .ok_or_else(|| Refused::new(&format!("Samus tile upload {index}"), Why::Outside))
+        })
+        .collect::<Result<_, _>>()?;
     let clips = map::MAP
         .iter()
         .map(|entry| {
             let frames = frames(tables, entry.id, &mut pools)?;
-            Ok(Clip {
+            Ok(PoseArt {
                 key: entry.key,
                 worn: entry.worn,
                 frames,
-                end: end(
-                    tables.delays.of(entry.id).ok_or_else(|| {
-                        pose_fault(entry.id, "definition or delays", Why::Unknown)
-                    })?,
-                    entry.id,
-                )?,
             })
         })
         .collect::<Result<_, Refused>>()?;
@@ -148,11 +171,16 @@ pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
     Ok(SamusAssets {
         sheet: SpriteSheet {
             sprites: pools.sprites,
-            uploads: pools.uploads,
+            uploads,
         },
         clips,
         unkeyed,
-        running: holds(tables.delays.running()).collect(),
+        upload_sources: tables
+            .tiles
+            .definitions()
+            .iter()
+            .map(|definition| definition.source.into())
+            .collect(),
         chest: CHEST,
     })
 }
@@ -162,8 +190,6 @@ pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
 struct Pools {
     sprites: Vec<Spritemap>,
     sprite_ids: HashMap<Spritemap, SpriteId>,
-    uploads: Vec<TileUpload>,
-    upload_ids: BTreeMap<TileDefinitionId, TilesId>,
 }
 
 impl Pools {
@@ -176,100 +202,24 @@ impl Pools {
         self.sprite_ids.insert(map.clone(), id);
         id
     }
-
-    fn upload(
-        &mut self,
-        tables: &Tables,
-        definition: TileDefinitionId,
-    ) -> Result<TilesId, Refused> {
-        if let Some(&id) = self.upload_ids.get(&definition) {
-            return Ok(id);
-        }
-        let upload = upload(tables, definition).ok_or_else(|| {
-            Refused::new(&format!("Samus tile upload {}", definition.0), Why::Outside)
-        })?;
-        let id = TilesId(u16::try_from(self.uploads.len()).unwrap_or(u16::MAX));
-        self.uploads.push(upload);
-        self.upload_ids.insert(definition, id);
-        Ok(id)
-    }
 }
 
 /// The bytes a tiles definition uploads: part 1's, a size of 0 being the DMA's whole
 /// 10000h, then part 2's.
-fn upload(tables: &Tables, definition: TileDefinitionId) -> Option<TileUpload> {
-    let definition = tables.tiles.definition(definition)?;
+fn upload(graphics: &Graphics, definition: TileDefinition) -> Option<TileUpload> {
     let first = match definition.first {
         0 => 0x1_0000,
         size => usize::from(size),
     };
     let second = usize::from(definition.second);
     Some(TileUpload {
-        first: tables.graphics.bytes(definition.source, first)?.to_vec(),
+        first: graphics.bytes(definition.source, first)?.to_vec(),
         second: if second == 0 {
             Vec::new()
         } else {
-            tables
-                .graphics
-                .bytes(definition.second_source(), second)?
-                .to_vec()
+            graphics.bytes(definition.second_source(), second)?.to_vec()
         },
     })
-}
-
-/// A delay list's holds, one per byte.
-fn holds(list: &DelayList) -> impl Iterator<Item = Hold> + '_ {
-    (0..list.len()).filter_map(|at| {
-        let frame = AnimationFrame(u16::try_from(at).ok()?);
-        Some(match list.at(frame)? {
-            DelayItem::Delay(frames) => Hold::Shows(frames),
-            DelayItem::Instruction(_) => Hold::Control(list.byte(frame)?),
-        })
-    })
-}
-
-/// What a clip does after its last shown frame: the instruction that ends its delay list,
-/// walked from the start as the list is laid out, an instruction and its operands at a time.
-fn end(list: &DelayList, id: PoseId) -> Result<ClipEnd, Refused> {
-    let mut at = 0_u16;
-    while let Some(item) = list.at(AnimationFrame(at)) {
-        let (size, end) = match item {
-            DelayItem::Delay(_)
-            | DelayItem::Instruction(
-                Instruction::NoOp(_)
-                | Instruction::LoopIfHealthy
-                | Instruction::DrainedFalling
-                | Instruction::WallJump,
-            ) => (1, None),
-            DelayItem::Instruction(Instruction::Loop) => (
-                1,
-                Some(ClipEnd::Loop {
-                    from: FrameNumber(0),
-                }),
-            ),
-            DelayItem::Instruction(Instruction::GoBack(back)) => (
-                2,
-                Some(ClipEnd::Loop {
-                    from: FrameNumber(at.wrapping_sub(u16::from(back))),
-                }),
-            ),
-            DelayItem::Instruction(
-                Instruction::Transition(_) | Instruction::AutoJumpTransition(_),
-            ) => (2, Some(ClipEnd::HandOver)),
-            DelayItem::Instruction(Instruction::BySpeed(_)) => (3, Some(ClipEnd::HandOver)),
-            DelayItem::Instruction(Instruction::ByItems { .. }) => (5, Some(ClipEnd::HandOver)),
-            DelayItem::Instruction(Instruction::ByItemsAndSpeed { .. }) => {
-                (7, Some(ClipEnd::HandOver))
-            }
-        };
-        at = at.wrapping_add(size);
-        if let Some(end) = end
-            && usize::from(at) == list.len()
-        {
-            return Ok(end);
-        }
-    }
-    Err(pose_fault(id, "clip ending", Why::Layout))
 }
 
 /// Pose `id`'s frames, one per byte of its delay list.
@@ -282,9 +232,8 @@ fn frames(tables: &Tables, id: PoseId, pools: &mut Pools) -> Result<Vec<Frame>, 
         .delays
         .of(id)
         .ok_or_else(|| pose_fault(id, "definition or delays", Why::Unknown))?;
-    holds(list)
-        .enumerate()
-        .map(|(at, hold)| {
+    (0..list.len())
+        .map(|at| {
             let frame = AnimationFrame(u16::try_from(at).unwrap_or(u16::MAX));
             let mut sprite = |half| {
                 tables
@@ -299,18 +248,11 @@ fn frames(tables: &Tables, id: PoseId, pools: &mut Pools) -> Result<Vec<Frame>, 
                 BottomHalf::Drawn | BottomHalf::WithChest => sprite(Half::Bottom),
                 BottomHalf::Hidden => None,
             };
-            let tiles = match tables.tiles.frame(id, frame) {
-                Some(uploads) => Some(FrameTiles {
-                    top: pools.upload(tables, uploads.top)?,
-                    bottom: uploads
-                        .bottom
-                        .map(|bottom| pools.upload(tables, bottom))
-                        .transpose()?,
-                }),
-                None => None,
-            };
+            let tiles = tables.tiles.frame(id, frame).map(|uploads| FrameTiles {
+                top: TilesId(uploads.top.0),
+                bottom: uploads.bottom.map(|id| TilesId(id.0)),
+            });
             Ok(Frame {
-                hold,
                 top,
                 bottom,
                 chest: lower == BottomHalf::WithChest,
@@ -325,10 +267,6 @@ fn frames(tables: &Tables, id: PoseId, pools: &mut Pools) -> Result<Vec<Frame>, 
             })
         })
         .collect()
-}
-
-fn pose_fault(id: PoseId, part: &str, why: Why) -> Refused {
-    Refused::new(&format!("Samus pose {} {part}", id.0), why)
 }
 
 /// A frame number the original compares as a signed word.
@@ -488,3 +426,7 @@ pub mod palettes;
 
 #[cfg(test)]
 mod tests;
+
+fn pose_fault(id: PoseId, record: &str, why: Why) -> Refused {
+    Refused::new(&format!("Samus pose {} {record}", id.0), why)
+}

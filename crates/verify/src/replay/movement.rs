@@ -6,11 +6,12 @@ use core::num::Wrapping;
 use data::assets::samus::map;
 
 use data::level::slope::Slopes;
-use data::pose::animation::AnimationFrame;
-use data::pose::{PoseId, Shot, ShotDirection};
+use data::pose::PoseId;
 use game::production::world::MovementWorld;
 use game::production::{MovementContent, PoseContent};
 use import::rom::Rom;
+use import::samus::rom_tables::records::animation::AnimationFrame;
+use import::samus::rom_tables::records::{Shot, ShotDirection};
 use samus_movement::{
     Bounces, Carry, Choices, Dashing, FrameBefore, JumpHeld, Knockback, Phase, Push, PushFrames,
     Run, Samus, Seat, Vertical,
@@ -34,7 +35,7 @@ fn unsupported(dependency: &str) -> Outcome {
 
 pub struct Content {
     pub movement: MovementContent,
-    pub clips: game::samus_appearance_bridge::Clips,
+    pub clips: import::samus::clips::Clips,
     /// Her clips as production plays them, for her clip's look ahead.
     appearance: game::production::AppearanceContent,
     slopes: Slopes,
@@ -49,11 +50,7 @@ impl Content {
         let rom = Rom::new(image).map_err(|_| data_failure(None, "player ROM pin"))?;
         let poses = import::samus::rom_tables::poses(rom.lorom())
             .map_err(|_| data_failure(None, "pose content"))?;
-        let delays = import::samus::rom_tables::animation::delays(rom.lorom(), &poses)
-            .map_err(|_| data_failure(None, "animation clip content"))?;
-        let paces = import::samus::rom_tables::animation::paces(rom.lorom())
-            .map_err(|_| data_failure(None, "animation pace content"))?;
-        let clips = game::samus_appearance_bridge::Clips::import(&delays, &paces)
+        let clips = import::samus::clips::Clips::import(rom.lorom(), &poses)
             .map_err(|_| data_failure(None, "semantic animation content"))?;
         let entries = map::MAP
             .iter()

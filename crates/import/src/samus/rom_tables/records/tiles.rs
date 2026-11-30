@@ -2,7 +2,7 @@
 
 use super::PoseId;
 use super::animation::AnimationFrame;
-use crate::address::RomAddress;
+use data::dma::GraphicsRef;
 use serde::{Deserialize, Serialize};
 
 /// A tiles definition, by its place among the ones the animation definitions name, in ROM
@@ -11,24 +11,6 @@ use serde::{Deserialize, Serialize};
     Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
 )]
 pub struct TileDefinitionId(pub u16);
-
-/// Where in ROM an upload's graphics start: a reference [`Graphics`] resolves.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct GraphicsRef {
-    /// The bank.
-    pub bank: u8,
-    /// The offset in it.
-    pub offset: u16,
-}
-
-impl From<RomAddress> for GraphicsRef {
-    fn from(address: RomAddress) -> Self {
-        Self {
-            bank: address.bank,
-            offset: address.offset,
-        }
-    }
-}
 
 /// One half's tile upload: two DMAs from consecutive graphics.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -126,35 +108,14 @@ impl SamusTiles {
         self.pointers.get(usize::from(id.0)).copied()
     }
 
+    /// The definitions in their original ID order, which keeps queued IDs stable.
+    pub(crate) fn definitions(&self) -> &[TileDefinition] {
+        &self.definitions
+    }
+
     /// How many definitions the frames name.
     #[must_use]
     pub const fn definition_count(&self) -> usize {
         self.definitions.len()
-    }
-}
-
-/// ROM graphics by bank: the ROM halves of the banks they were loaded from.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Graphics {
-    banks: Vec<(u8, Vec<u8>)>,
-}
-
-/// Where a bank's ROM half starts.
-const ROM_HALF: u16 = 0x8000;
-
-impl Graphics {
-    /// Graphics by bank, with each bank starting at offset 0x8000.
-    #[must_use]
-    pub const fn new(banks: Vec<(u8, Vec<u8>)>) -> Self {
-        Self { banks }
-    }
-
-    /// The `count` bytes at `from`, or `None` if they aren't all in one loaded bank's ROM
-    /// half.
-    #[must_use]
-    pub fn bytes(&self, from: GraphicsRef, count: usize) -> Option<&[u8]> {
-        let (_, bytes) = self.banks.iter().find(|(bank, _)| *bank == from.bank)?;
-        let start = usize::from(from.offset.checked_sub(ROM_HALF)?);
-        bytes.get(start..start.checked_add(count)?)
     }
 }

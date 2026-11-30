@@ -7,29 +7,20 @@
 //! clip keeps its step map, the original's frame of each step: the RAM translation reads her step
 //! through it, and her sprite, drawn by the original's frame, looks her picture up through it.
 
-use data::assets::samus::key::{Dress, SpinSprite, Suit};
-use data::assets::samus::map;
-use data::pose::PoseId;
-use data::pose::animation::{
+use super::pose_fault;
+use super::rom_tables::{animation as rom_animation, records::Poses};
+use crate::reader::{Refused, Why};
+use crate::rom::Lorom;
+use crate::samus::rom_tables::records::animation::{
     self, AnimationDelays, AnimationFrame, DelayItem, DelayList, FAST_FALL_FRAME, FAST_FALLS,
     RISING_FRAME, RISINGS, RunPaces, wall_jump_frame,
 };
+use data::assets::samus::key::{Dress, SpinSprite, Suit};
+use data::assets::samus::map;
+use data::pose::PoseId;
 use enum_map::EnumMap;
 use samus_appearance::{Branch, Clip, Control, Figure, Hold, Instruction, Pace, Paces, Step};
 use types::Sprite;
-
-/// Why the decoded lists give no clips.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ImportError {
-    /// A pose of hers has no delay list.
-    NoList(PoseId),
-    /// A list of one of her poses holds what the spec's format has no cell for: the drained fall,
-    /// a delay of 0 or past the longest hold, or an `again`, a `branch` or a mark on an operand
-    /// byte or past the list.
-    Unwritten(PoseId),
-    /// A pace holds a delay of 0 or past the longest hold.
-    Pace,
-}
 
 /// How far on from a wall jump's `branch` its three sequences start: the plain spin's, the space
 /// jump's and the screw attack's (bank $90 log, `$90:841D`).
@@ -80,31 +71,26 @@ pub struct Clips {
     paces: Paces,
 }
 
-/// No clips and no paces: content with nothing imported.
-impl Default for Clips {
-    fn default() -> Self {
-        Self {
-            poses: Vec::new(),
-            paces: Paces {
-                plain: Pace(Vec::new()),
-                boosted: EnumMap::from_fn(|_| Pace(Vec::new())),
-            },
-        }
-    }
-}
-
 impl Clips {
-    /// The clips of every pose of hers from `delays`, and the paces from `paces`.
+    /// The clips of every pose of hers and the run's paces.
     ///
     /// # Errors
     ///
-    /// An [`ImportError`] when a pose has no list, or a list or a pace has no cell in the
-    /// format.
-    pub fn import(delays: &AnimationDelays, paces: &RunPaces) -> Result<Self, ImportError> {
+    /// An [`Refused`] when the lists cannot be decoded, or when a delay, step or pace
+    /// has no valid representation.
+    pub fn import(rom: Lorom<'_>, poses: &Poses) -> Result<Self, Refused> {
+        let delays = rom_animation::delays(rom, poses)?;
+        let paces = rom_animation::paces(rom)?;
+        Self::from_lists(&delays, &paces)
+    }
+
+    fn from_lists(delays: &AnimationDelays, paces: &RunPaces) -> Result<Self, Refused> {
         let poses = map::MAP
             .iter()
             .map(|entry| {
-                let list = delays.of(entry.id).ok_or(ImportError::NoList(entry.id))?;
+                let list = delays
+                    .of(entry.id)
+                    .ok_or_else(|| pose_fault(entry.id, "clip", Why::Unknown))?;
                 imported(entry.id, list, delays.contacts())
             })
             .collect::<Result<_, _>>()?;
@@ -131,7 +117,7 @@ impl Clips {
                             .values()
                             .any(|pace| pace.0.get(index).is_none()))
                 {
-                    return Err(ImportError::Pace);
+                    return Err(Refused::new("Samus running pace", Why::Layout));
                 }
             }
         }
@@ -148,17 +134,6 @@ impl Clips {
     #[must_use]
     pub fn poses(&self) -> &[Imported] {
         &self.poses
-    }
-}
-
-impl Clips {
-    /// The clip of `figure`, or none where the content holds no clip for it.
-    #[must_use]
-    pub fn clip(&self, figure: &Figure) -> Option<&Clip> {
-        self.poses
-            .iter()
-            .find(|imported| imported.figure == *figure)
-            .map(|imported| &imported.clip)
     }
 
     /// The run's paces.
@@ -188,8 +163,8 @@ pub fn figure_of(id: PoseId) -> Option<Figure> {
 }
 
 /// A delay as the hold it is.
-fn hold(id: PoseId, delay: u8) -> Result<Hold, ImportError> {
-    Hold::new(delay).ok_or(ImportError::Unwritten(id))
+fn hold(id: PoseId, delay: u8) -> Result<Hold, Refused> {
+    Hold::new(delay).ok_or_else(|| pose_fault(id, "clip step", Why::Layout))
 }
 
 /// Pose `id`'s clip from its delay list.
@@ -197,15 +172,15 @@ fn imported(
     id: PoseId,
     list: &DelayList,
     contacts: &[AnimationFrame],
-) -> Result<Imported, ImportError> {
+) -> Result<Imported, Refused> {
     use animation::Instruction as I;
     let (frames, items): (Vec<AnimationFrame>, Vec<DelayItem>) = list.steps().unzip();
-    let step_at = |at: Option<usize>| -> Result<Step, ImportError> {
+    let step_at = |at: Option<usize>| -> Result<Step, Refused> {
         let frame = at.and_then(|at| u16::try_from(at).ok());
         let step = frames.iter().position(|each| Some(each.0) == frame);
         step.and_then(|step| u8::try_from(step).ok())
             .map(Step)
-            .ok_or(ImportError::Unwritten(id))
+            .ok_or_else(|| pose_fault(id, "clip step", Why::Layout))
     };
     let instructions = frames
         .iter()
@@ -231,7 +206,7 @@ fn imported(
                 }),
                 I::GoBack(back) => Control::Again(step_at(at.checked_sub(usize::from(back)))?),
                 I::Loop => Control::Again(Step::FIRST),
-                I::DrainedFalling => return Err(ImportError::Unwritten(id)),
+                I::DrainedFalling => return Err(pose_fault(id, "clip step", Why::Layout)),
             }))
         })
         .collect::<Result<Vec<_>, _>>()?;
@@ -242,7 +217,7 @@ fn imported(
             .map(|frame| step_at(Some(usize::from(frame.0))))
             .transpose()
     };
-    let figure = figure_of(id).ok_or(ImportError::NoList(id))?;
+    let figure = figure_of(id).ok_or_else(|| pose_fault(id, "clip", Why::Unknown))?;
     Ok(Imported {
         id,
         figure,
@@ -268,7 +243,7 @@ fn imported(
 }
 
 /// Imported targets must show a picture; clean total fallbacks never validate content.
-fn validate_instructions(id: PoseId, instructions: &[Instruction]) -> Result<(), ImportError> {
+fn validate_instructions(id: PoseId, instructions: &[Instruction]) -> Result<(), Refused> {
     let shown = |step: Step| {
         matches!(
             instructions.get(usize::from(step.0)),
@@ -293,7 +268,7 @@ fn validate_instructions(id: PoseId, instructions: &[Instruction]) -> Result<(),
             Instruction::Control(Control::End | Control::EndUnlessJump) => true,
         };
         if !valid {
-            return Err(ImportError::Unwritten(id));
+            return Err(pose_fault(id, "clip step", Why::Layout));
         }
     }
     Ok(())
@@ -311,10 +286,12 @@ fn marks(id: PoseId) -> [Option<AnimationFrame>; 3] {
 }
 
 /// A pace from its delays.
-fn pace(delays: &[u8]) -> Result<Pace, ImportError> {
+fn pace(delays: &[u8]) -> Result<Pace, Refused> {
     delays
         .iter()
-        .map(|&delay| Hold::new(delay).ok_or(ImportError::Pace))
+        .map(|&delay| {
+            Hold::new(delay).ok_or_else(|| Refused::new("Samus running pace", Why::Range))
+        })
         .collect::<Result<_, _>>()
         .map(Pace)
 }

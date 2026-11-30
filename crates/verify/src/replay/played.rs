@@ -493,6 +493,8 @@ impl<'a> Run<'a> {
             Start::Room(seed) => Self::seeded(seed, content, &rooms)?,
         };
         let hud = super::hud::Content::from_rom(image.lorom())?;
+        let samus_art = import::samus::art(image.lorom())
+            .map_err(|_| data_failure(None, "Samus body and standing art"))?;
         let language = match origin {
             Start::Preparing(_, _, carried, _) => carried.language,
             Start::Room(seed) => seed::language(&seed.wram)?,
@@ -525,7 +527,7 @@ impl<'a> Run<'a> {
             state,
             played: played::Content {
                 clock_figures: timer,
-                standing: super::blackout::standing::load_art(image.lorom()).ok(),
+                standing: Some(samus_art.standing),
                 shaft_track: shaft.as_ref().map(played::shaft::track),
                 shaft_overlay_art: shaft,
                 wall_jump_dust_art: Some(samus::dust_art(image.lorom())?),
@@ -544,12 +546,8 @@ impl<'a> Run<'a> {
                 movement: content.movement.movement.clone(),
                 appearance: content.appearance.appearance.clone(),
                 samus_body_art: Some(game::samus_appearance_bridge::body::BodyArt::new(
-                    samus::body_art(image.lorom())?,
+                    samus_art.body,
                 )),
-                samus_tiles: Some(
-                    import::samus::tile_uploads(image.lorom())
-                        .map_err(|_| data_failure(None, "ordinary Samus tile uploads"))?,
-                ),
                 ridley_picture: Some(
                     import::ridley_picture::import(image.lorom())
                         .map_err(|_| data_failure(None, "Ridley ordinary sprite art"))?,

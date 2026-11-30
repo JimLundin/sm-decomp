@@ -101,7 +101,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let content = ProductionContent::Blackout(Box::new(blackout::Content {
         figures,
         format,
-        graphics: data::pose::tiles::Graphics::default(),
+        graphics: data::dma::Graphics::default(),
         standing: art,
         hud: None,
         ordinary: Some(seed::ordinary(&previous)?),

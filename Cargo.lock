@@ -231,7 +231,10 @@ dependencies = [
  "canonical",
  "data",
  "enum-map",
+ "samus_appearance",
+ "serde",
  "sha2",
+ "types",
 ]
 
 [[package]]

@@ -1,34 +1,29 @@
 //! Samus's sprite sheet and animation clips, a clip for each pose as the player sees it.
 //!
-//! A clip's frames each hold for a time and draw sprites of the sheet: her top and bottom
+//! Each frame draws sprites of the sheet: her top and bottom
 //! halves, placed from her position, and the graphics they upload (docs/architecture/assets.md).
 
+pub mod body;
 pub mod key;
 pub mod map;
 pub mod palettes;
 
+use crate::dma::BusAddress;
 use crate::pose::PoseId;
 use crate::spritemap::{SpriteAttributes, Spritemap};
 use core::num::NonZeroU16;
 use key::{Dress, Pose, Worn, shown_as};
+use serde::{Deserialize, Serialize};
 
 /// A sprite list in [`SamusAssets`]'s pool.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SpriteId(pub u16);
 
 /// A tile upload in [`SamusAssets`]'s pool.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
+)]
 pub struct TilesId(pub u16);
-
-/// How long a frame holds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Hold {
-    /// Shown this many frames.
-    Shows(u8),
-    /// A step of the animation's control, which motion runs; the byte is what the timer is
-    /// set from if the animation stays on it.
-    Control(u8),
-}
 
 /// The graphics a frame's half uploads before it is drawn: two parts, each to its own place.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
@@ -51,8 +46,6 @@ pub struct FrameTiles {
 /// One frame of a pose's animation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Frame {
-    /// How long it holds.
-    pub hold: Hold,
     /// Her top half's sprites, drawn first; `None` draws nothing.
     pub top: Option<SpriteId>,
     /// Her bottom half's sprites, when the frame draws that half.
@@ -69,29 +62,15 @@ pub struct Frame {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FrameNumber(pub u16);
 
-/// What a clip does after its last shown frame.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum ClipEnd {
-    /// Plays on from this frame.
-    Loop {
-        /// The frame it plays on from; the first is a whole loop.
-        from: FrameNumber,
-    },
-    /// Hands over to another pose, which her motion picks.
-    HandOver,
-}
-
-/// A pose's animation clip, shown in a dress.
+/// A pose's picture sequence, shown in a dress.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Clip {
+pub struct PoseArt<Shown = Frame> {
     /// The pose it shows.
     pub key: Pose,
     /// The dress variant it is.
     pub worn: Worn,
     /// Its frames, in order; the animation's frame number indexes them.
-    pub frames: Vec<Frame>,
-    /// What it does after its last shown frame.
-    pub end: ClipEnd,
+    pub frames: Vec<Shown>,
 }
 
 /// The single sprite her first suit's facing-the-screen pose adds before her bottom half.
@@ -150,24 +129,24 @@ pub struct Unkeyed {
 
 /// Samus's sprite sheet and animation clips.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct SamusAssets {
+pub struct SamusAssets<Shown = Frame> {
     /// The sheet the clips draw from.
     pub sheet: SpriteSheet,
     /// One clip per pose and dress that has its own sprites.
-    pub clips: Vec<Clip>,
+    pub clips: Vec<PoseArt<Shown>>,
     /// The poses outside her domain.
     pub unkeyed: Vec<Unkeyed>,
-    /// The holds a run uses instead of its clip's while she has running momentum.
-    pub running: Vec<Hold>,
+    /// The DMA source for each upload in the sheet, in `TilesId` order.
+    pub upload_sources: Vec<BusAddress>,
     /// The chest sprite.
     pub chest: Chest,
 }
 
-impl SamusAssets {
+impl<Shown> SamusAssets<Shown> {
     /// The clip that shows `key` in `dress`, by its nearest pose's where it has none of its
     /// own; `None` for a pose no sprite shows.
     #[must_use]
-    pub fn clip(&self, key: Pose, dress: Dress) -> Option<&Clip> {
+    pub fn clip(&self, key: Pose, dress: Dress) -> Option<&PoseArt<Shown>> {
         self.clips.get(self.clip_index(key, dress)?)
     }
 
