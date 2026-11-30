@@ -15,6 +15,7 @@ import pytest
 
 from sm_tools.ci.core.replay_data import (
     CACHE_FORMAT,
+    INSTALLED,
     ROM_CIPHER,
     ROW_INDEX,
     Pins,
@@ -322,3 +323,40 @@ def test_run_gives_the_command_the_witness_environment(
     assert replay_data.run_witnessed(shown, PINS) == 3
     (files.destination / "sm.smc").unlink()
     assert replay_data.run_witnessed(shown, pins) == 3
+
+
+def test_run_uses_the_same_install_it_checked(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    files = layout(tmp_path)
+    asset = files.packed()
+    files.fetch(asset)
+    checked = files.destination.resolve()
+    next_install = checked.with_name("another-install")
+    next_install.mkdir()
+    monkeypatch.setenv("SM_REPLAY_DATA", str(files.destination))
+    original = replay_data.stamped
+
+    def switch_after_reading(destination: Path) -> str | None:
+        value = original(destination)
+        link = files.destination.with_suffix(".new")
+        link.symlink_to(next_install.name)
+        _ = link.replace(files.destination)
+        return value
+
+    monkeypatch.setattr(replay_data, "stamped", switch_after_reading)
+    _ = capfd.readouterr()
+    command = (sys.executable, "-c", "import os; print(os.environ['SM_CACHE'])")
+    pins = Pins(PINS.rom, sha256(asset))
+    assert replay_data.run_witnessed(command, pins) == 0
+    assert capfd.readouterr().out.strip() == str(checked / "cache")
+    assert files.destination.resolve() == next_install
+
+
+def test_an_unreadable_stamp_is_stale(tmp_path: Path) -> None:
+    files = layout(tmp_path)
+    files.destination.mkdir(parents=True)
+    _ = (files.destination / INSTALLED).write_bytes(b"\xff")
+    assert replay_data.check(files.destination, PINS) == 3

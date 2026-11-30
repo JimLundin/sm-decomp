@@ -8,6 +8,7 @@ lazy from collections.abc import Callable, Iterator, Mapping, Sequence
 import pytest
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
+from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
 from sm_tools.faults.core.check_mutants import (
     MANIFEST,
     PLAYED_RUNNER,
@@ -145,9 +146,35 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
     )
 
 
-def test_full_manifest_uses_the_selectable_runner(
+def use_current_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    write(tmp_path / INSTALLED, stamp(PINS))
+    monkeypatch.setenv("SM_CACHE", str(tmp_path / "cache"))
+
+
+@pytest.mark.parametrize(
+    ("cached", "stamped", "status"),
+    [(False, None, 2), (True, None, 3), (True, "asset_sha256 = 'old'\n", 3)],
+)
+def test_selectable_refuses_missing_or_stale_cache_before_loading_manifest(
+    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    *,
+    cached: bool,
+    stamped: str | None,
+    status: int,
 ) -> None:
+    monkeypatch.delenv("SM_CACHE", raising=False)
+    if cached:
+        monkeypatch.setenv("SM_CACHE", "cache")
+    if stamped is not None:
+        write(tmp_path / INSTALLED, stamped)
+    assert check_mutants.run(("selectable",), tmp_path) == status
+
+
+def test_full_manifest_uses_the_selectable_runner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    use_current_cache(tmp_path, monkeypatch)
     raw = (ROOT / MANIFEST).read_bytes()
     loaded = manifest(raw.decode())
     frozen = FrozenInputs(FrozenOrderedDict({ROOT / MANIFEST: raw}))
@@ -174,8 +201,9 @@ def test_full_manifest_uses_the_selectable_runner(
 
 
 def test_build_shares_the_selectable_build_and_replays_nothing(
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.delenv("SM_CACHE", raising=False)
     raw = (ROOT / MANIFEST).read_bytes()
     frozen = FrozenInputs(FrozenOrderedDict({ROOT / MANIFEST: raw}))
     made = Build(ROOT, ROOT / "tools", {})
@@ -209,6 +237,7 @@ def test_build_shares_the_selectable_build_and_replays_nothing(
     monkeypatch.setattr(check_mutants, "replay_selectable", replaying)
     assert check_mutants.run(("build",), ROOT) == 0
     assert (builds, replays) == ([ROOT], [])
+    use_current_cache(tmp_path, monkeypatch)
     assert check_mutants.run(("selectable",), ROOT) == 0
     assert builds == [ROOT, ROOT]
     assert len(replays) == 1
@@ -607,10 +636,7 @@ def test_a_baseline_case_without_an_expected_outcome_stops_validation(
 
 
 def played_report(stop: str, row: str = "row-1") -> str:
-    return (
-        f"PLAYED_ALONE row={row} start=0 held=4 stop={stop}"
-        ' seed_held=["energy"]\n'
-    )
+    return f'PLAYED_ALONE row={row} start=0 held=4 stop={stop} seed_held=["energy"]\n'
 
 
 def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
