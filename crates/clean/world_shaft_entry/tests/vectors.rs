@@ -279,7 +279,7 @@ fn run_door(vector: &Vector) {
                 placement: next,
                 haze: _,
             } => {
-                grid.change(cells);
+                grid.change(*cells);
                 placement = next;
                 haze = Some(HazeRecord::Placed);
             }
@@ -438,7 +438,7 @@ fn every_observation_holds() {
                 else {
                     panic!("the escape version seals the door");
                 };
-                shaft.grid.change(cells);
+                shaft.grid.change(*cells);
                 placement = next;
                 haze = HazeRecord::Placed;
             }

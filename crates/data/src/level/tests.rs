@@ -82,9 +82,10 @@ fn every_block_type_is_its_room_cell_and_back() {
                 }),
             );
             let cell = cell::room_cell(block, resolved).unwrap();
-            let slope = match block.kind {
-                BlockKind::Slope(slope) => Some(slope),
-                _ => None,
+            let slope = if let BlockKind::Slope(slope) = block.kind {
+                Some(slope)
+            } else {
+                None
             };
             assert_eq!(cell::word(cell.kind, cell.look), word);
             assert_eq!(cell::packed_mark(&cell.mark, slope), Some(bts));

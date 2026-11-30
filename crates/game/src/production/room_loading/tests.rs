@@ -514,12 +514,16 @@ fn an_authored_footprint_routes_its_active_cells_through_one_exit() {
         );
     }
 
+    check_restored_seal(&rooms, &mut after, cells);
+}
+
+fn check_restored_seal(rooms: &Rooms, after: &mut super::Room, cells: [types::Cell; 3]) {
     let open = after.geometry.cells().get(cells[1]).unwrap().clone();
     let mut sealed = open.clone();
     sealed.kind = types::room_cell::CellKind::Solid;
     *after.geometry.cells_mut().get_mut(cells[1]).unwrap() = sealed.clone();
     let checkpoint = after.checkpoint();
-    let mut fresh = built(&rooms).unwrap();
+    let mut fresh = built(rooms).unwrap();
     assert_eq!(fresh.geometry.one(cells[1]), Ok(types::Block::Air));
     assert_eq!(fresh.geometry.cells().get(cells[1]), Some(&open));
     fresh.restore(&checkpoint).unwrap();

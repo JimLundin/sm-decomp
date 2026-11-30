@@ -139,9 +139,11 @@ pub fn packed_slopes(kinds: impl IntoIterator<Item = BlockKind>) -> BTreeMap<usi
     kinds
         .into_iter()
         .enumerate()
-        .filter_map(|(index, kind)| match kind {
-            BlockKind::Slope(slope) => Some((index, slope)),
-            _ => None,
+        .filter_map(|(index, kind)| {
+            let BlockKind::Slope(slope) = kind else {
+                return None;
+            };
+            Some((index, slope))
         })
         .collect()
 }
@@ -168,7 +170,7 @@ impl State {
                     cells,
                     placement,
                     haze: PlaceHaze,
-                } => Some((cells, placement)),
+                } => Some((*cells, placement)),
                 door::RoomSetup::Unchanged => None,
             },
             RoomSetup::Nothing | RoomSetup::CeresHaze | RoomSetup::CeresRidleyHaze => None,
