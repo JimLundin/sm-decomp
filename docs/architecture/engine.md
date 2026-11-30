@@ -111,7 +111,11 @@ protection frames. It takes the range check from the wait design in #1161. The o
 modules and the title fade have separate rounds.
 The room-cell indices in scope are `room_cell::DoorPlace` and `room_cell::ShapeNumber`.
 Both use the [checked byte rows](../cleanroom/MECHANISMS.md#checked-ranges) and the shared
-`OutOfRange` conversion error. The saved scalar for each index is one byte.
+`OutOfRange` conversion error. The saved scalar for each index is one byte. These types
+currently carry the cartridge's 128 addressable door places and 32 slope shapes into room content.
+In the [world asset design](assets.md#31-the-world-rooms-versions-levels-doors-af1), a door cell
+names its placed door and a slope cell supplies oriented collision geometry. The cartridge mark
+determines which entries vanilla can address.
 
 ### Actor slots and the actor turn: `Slots<P>` and `ActorTurn` (#1177)
 
