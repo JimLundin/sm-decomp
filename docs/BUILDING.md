@@ -247,8 +247,7 @@ the file. The `readme` suite runs `cargo run --locked -q -p tools --bin tools --
 ## Credits and licence
 
 [lsnes](https://tasvideos.org/EmulatorResources/Lsnes) runs as a separate process; none of its
-code is linked or copied. The line compositor follows the PPU rules of
-[LakeSnes](https://github.com/angelo-wf/LakeSnes) (MIT). Registry dependencies carry their own licences.
+code is linked or copied. Registry dependencies carry their own licences.
 Patrick Johnston's [bank logs](https://patrickjohnston.org/bank/) inform names
 and behaviour. Original contributions are MIT ([LICENSE](../LICENSE)). Super Metroid is a trademark
 of Nintendo; no ROM or game data is included.

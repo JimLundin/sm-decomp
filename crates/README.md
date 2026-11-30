@@ -5,15 +5,14 @@ The rebuild's crates, as planned in
 
 | Crate | Owns | May depend on (workspace) |
 | --- | --- | --- |
-| `data` | IDs and stable keys, the ROM decoder and its tables, typed content, profiles, the portable records, the address map, the shared digest. No mutable state or rules. | `canonical`, `types` (the asset key is the clean room's pose) |
+| `data` | IDs and stable keys, the ROM decoder and its tables, typed content, profiles, the address map, the shared digest. No mutable state or rules. | `canonical`, `types` (the asset key is the clean room's pose) |
 | `game` | production admission, complete owned clean State, concrete selected recipes and their adapters. No pixels, samples, files, devices or addresses. | `data`, `canonical`, `types`, `samus_movement`, `samus_appearance`, `world_blocks`, `world_camera`, `interface_hud`, `run_progress`, `boss_ceres_ridley`, `weapons_projectiles`, `enemy_interactions`, `world_doors`, `audio_transport`, `game_time`, `samus_health`, `world_quake`, `world_haze`, `game_random`, `screens_boot`, `screens_arrival`, `screens_title`, `screens_file_select`, `screens_options`, `screens_playback`, `world_landing_load`, `game_sprite_budget` |
-| `runtime` | the line compositor. Presentation, sound backends and storage are planned; compositor output feeds nothing back into production State. | `data` |
-| `app` | `super-metroid` currently returns `UnsupportedPowerOn`. Application admission and effect delivery are the target. | `data`, `import`, `game`, `runtime` |
-| `import` | the importers ([assets.md §5](../docs/architecture/assets.md#5-the-importers)): the only code that knows the ROM's layout of the content it writes, into `data`'s formats, and the content cache ([assets.md §6](../docs/architecture/assets.md#6-loading-at-runtime)). `game` and `runtime` never reach it. | `data`, `canonical` (the cache is written with the codec) |
+| `app` | `super-metroid` currently returns `UnsupportedPowerOn`. Application admission and effect delivery are the target. | `data`, `import`, `game` |
+| `import` | the importers ([assets.md §5](../docs/architecture/assets.md#5-the-importers)): the only code that knows the ROM's layout of the content it writes, into `data`'s formats, and the content cache ([assets.md §6](../docs/architecture/assets.md#6-loading-at-runtime)). `game` never reaches it. | `data`, `canonical` (the cache is written with the codec) |
 | `oracle` | the lsnes adapter, seeds, the record cache writer; re-exports `oracle_record` as `oracle::record`. | `data`, `oracle_record` |
 | `oracle_record` | `FrameRecord` and the types in it, the lsnes raw record decoder, the wait sites, the pad file reader and the movies' room-seed tables, with no emulator, so `verify` reads records without `oracle`. | none |
-| `verify` | independent record/input admission, observation projections, the indexed production replay runner and its baseline. No engine crate depends on it. | `data`, `import` (it builds the content from the ROM), `game`, `runtime`, `oracle_record`, `canonical` (state codecs), `types` and the clean models (typed input/state observation edges) |
-| `tools` | `tools replay` delegates to `verify::replay`. Oracle capture has its own `oracle` binary. | `verify`, `oracle`, `runtime`, `import` |
+| `verify` | independent record/input admission, observation projections, the indexed production replay runner and its baseline. No engine crate depends on it. | `data`, `import` (it builds the content from the ROM), `game`, `oracle_record`, `canonical` (state codecs), `types` and the clean models (typed input/state observation edges) |
+| `tools` | `tools replay` delegates to `verify::replay`. Oracle capture has its own `oracle` binary. | `verify`, `oracle`, `import` |
 | `canonical` | the `Canonical` trait, its codec, diff and schema hash, and the primitive impls; re-exports the derive. Its own crate so `data` can derive it without depending on `game`. `canonical::model` holds a clean model's State, which derives serde's traits, by the same codec (MODEL §1 decision 29). | `canonical_derive` |
 | `canonical_derive` | the `Canonical` derive macro, dependency-free. | none |
 | `vector_file` | a clean model's vector file, which its vector test reads when it runs: the file `SM_VECTOR_FILE` names, or else `scenarios/vectors/<domain>.toml` (MODEL §4). Only the clean models' tests depend on it. | none |
@@ -49,31 +48,33 @@ The clean crates are the folders of `crates/clean/`, one level deep, each a work
 name starts with the domain's area (`docs/architecture/domains.toml`): samus, weapons, world,
 enemy, boss, interface, run, screens or audio. The shared types are `types`.
 
-The dependency column lists permitted workspace packages. The `app` manifest currently lists `data`,
-`game` and `runtime`; [startup import](../docs/architecture/assets.md#6-loading-at-runtime) is planned through `import`. The `tools` binary requires
-`engine-cli`, which enables `verify` and `runtime` among workspace packages. The `oracle`
-binary dispatches independently through `oracle::cli`. See D17 and the [post-M0 window work](https://github.com/JimLundin/sm-decomp/issues/495) for presentation.
+The dependency column lists permitted workspace packages. The `app` manifest currently lists
+`data` and `game`; [startup import](../docs/architecture/assets.md#6-loading-at-runtime) is
+planned through `import`. The `tools` binary requires `engine-cli`, which enables `verify` and
+`oracle` among workspace packages. The `oracle` binary dispatches independently through
+`oracle::cli`. The line compositor returns with D17's window; see the
+[post-M0 window work](https://github.com/JimLundin/sm-decomp/issues/495) for presentation.
 
 The table lists workspace packages only. A clean crate may also take the registry crates of
 `tools/cleanroom/allowed_deps.txt` (MODEL §1 decision 12), and an engine or verification crate
 inherits the same exact version from the root `[workspace.dependencies]` where its types cross the bridge: `game` and `verify` depend
 on `enum-map` because the progress model's tables are `EnumMap`s.
 
-`data`, `game`, `runtime` and `app` are the engine. Every new crate takes the workspace lint
+`data`, `game` and `app` are the engine. Every new crate takes the workspace lint
 set in the root `Cargo.toml` (PRINCIPLES K5, K7, K8); `game` also denies float arithmetic.
 
 `deny.toml` holds the table's last column: `cargo deny check bans` refuses any other edge
-between workspace crates, so `data`, `game` and `runtime` reach no `import` by any path. A new
+between workspace crates, so `data` and `game` reach no `import` by any path. A new
 crate takes its line there. The source rules of
 [§4.2](../docs/architecture/ARCHITECTURE.md#42-dependency-rules-checked-in-ci) are the workspace
 lints (no `cfg(verify)`, `#![feature]` or `allow`) and `cargo checks crate-rules` (no probe or
-observer in the engine, no SNES address literal in `game`, `runtime` or `app`, no `expect` in
+observer in the engine, no SNES address literal in `game` or `app`, no `expect` in
 the engine, and no routine-label names). The Rust runner's lint unit runs the lints, and the
 `crate-rules` suite the crate rules.
 
 Two more suites read only what a change adds since `origin/main`.
 [`cargo checks copies BASE`](tools/src/bin/checks/copies.rs) refuses a block of lines added to
-`game`, `runtime`, `data` or `app` that `verify` or `import` holds.
+`game`, `data` or `app` that `verify` or `import` holds.
 [`cargo checks literals BASE`](tools/src/bin/checks/literals.rs) refuses a numeric literal added
 to `game`'s production code unless [its baseline](tools/src/bin/checks/literals.toml) lists it.
 The baseline only shrinks. Production behaviour comes from a clean round through the observer.

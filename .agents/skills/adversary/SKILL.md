@@ -65,8 +65,8 @@ landing.
 2. **Fitting.** Every literal and branch traces to a spec entry, with its values from `Rules` or
    data. A condition on a frame, position or room that no entry names is a finding. Every field of
    state is read by a spec entry, and none exists only because the decoder has one. Apply the
-   same check to the integration diff in `crates/game`, `crates/runtime` and `crates/data`,
-   including the order of calls and draws. There an order, wait, count or value that no spec
+   same check to the integration diff in `crates/game` and `crates/data`, including the order
+   of calls and draws. There an order, wait, count or value that no spec
    entry names is a finding.
 3. **The catalogue** holds the spec's entries one for one, and its switches agree with what
    `Rules` lets a caller adjust.

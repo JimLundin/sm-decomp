@@ -45,7 +45,6 @@ import = { path = "../import" }
 enum-map.workspace = true
 game = { path = "../game" }
 oracle_record = { path = "../oracle_record" }
-runtime = { path = "../runtime" }
 serde = { workspace = true, features = ["derive"] }
 toml.workspace = true
 

@@ -7,7 +7,7 @@ use std::path::Path;
 
 use crate::changes;
 
-const ENGINE: [&str; 4] = ["crates/game", "crates/runtime", "crates/data", "crates/app"];
+const ENGINE: [&str; 3] = ["crates/game", "crates/data", "crates/app"];
 const ORIGINAL: [&str; 2] = ["crates/verify", "crates/import"];
 
 /// Normalised lines shorter than this say too little to be a copy: `Ok(())`, `None => {}`.
