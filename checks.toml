@@ -28,6 +28,12 @@ command = "cargo checks literals origin/main"
 tier = "commit"
 
 [[suite]]
+name = "game-boundary"
+command = "cargo checks game-boundary origin/main"
+[[suite.when]]
+tier = "commit"
+
+[[suite]]
 name = "clean-room"
 command = "cargo cleanroom check"
 [[suite.when]]

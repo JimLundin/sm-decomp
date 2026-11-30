@@ -32,7 +32,7 @@ const ITEMS: [&str; 9] = [
 ];
 
 #[derive(Debug, PartialEq, Eq)]
-enum Token {
+pub enum Token {
     Word(String),
     Number(String),
     TupleIndex,
@@ -176,7 +176,7 @@ impl Lexer<'_> {
     }
 }
 
-fn lex(text: &str) -> Vec<(usize, Token)> {
+pub fn lex(text: &str) -> Vec<(usize, Token)> {
     let mut lexer = Lexer {
         chars: text.char_indices().peekable(),
         text,
@@ -385,7 +385,7 @@ type Found = BTreeMap<(String, String, String), Vec<usize>>;
 /// The baseline: file, then items, then each literal's spelling with its count.
 type Baseline = BTreeMap<String, BTreeMap<String, BTreeMap<String, usize>>>;
 
-fn test_file(path: &str) -> bool {
+pub fn test_file(path: &str) -> bool {
     path.ends_with("/tests.rs") || path.contains("/tests/")
 }
 
