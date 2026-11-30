@@ -49,7 +49,7 @@ pub struct State {
     pub colours: crate::production::played::zebes::Colours,
 }
 
-pub type AffinePlane = (screens_flight::PlaneTransform, Pair<i16>, Pair<i16>);
+pub type AffinePlane = (types::plane::PlaneMatrix, Pair<i16>, Pair<i16>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Pages {
@@ -163,21 +163,17 @@ impl State {
     }
 
     fn plane(&self, content: &Station) -> Result<AffinePlane, Fault> {
-        use types::flight::{Angle, Plane, Zoom, whole_pixels};
+        use types::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
         let pose = self.scene.pose;
-        let plane = Plane {
-            angle: Angle(pose.angle.0),
-            zoom: Zoom::new(pose.zoom.0).ok_or(Fault::State)?,
-            position: Pair {
+        let plane = transform(PlanePose {
+            angle: PlaneAngle(pose.angle.0),
+            zoom: PlaneZoom::new(pose.zoom.0).ok_or(Fault::State)?,
+            scroll: Pair {
                 x: std::num::Wrapping(pose.scroll.x.0.cast_unsigned()),
                 y: std::num::Wrapping(pose.scroll.y.0.cast_unsigned()),
             },
-        };
-        Ok((
-            screens_flight::transform(&plane),
-            whole_pixels(plane.position),
-            content.scene.pivot,
-        ))
+        });
+        Ok((plane.matrix, plane.scroll, content.scene.pivot))
     }
 
     fn receive(
