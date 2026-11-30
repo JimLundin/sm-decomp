@@ -1,6 +1,6 @@
 # Audio transport: bounded behaviour spec
 
-Mechanisms: none
+Mechanisms: types::bounded
 
 ## Header
 
@@ -124,17 +124,24 @@ typed reply input.
 - summary: admit a sound offer only while its producer permits sound and its queue allowance has space.
 - params: none.
 - switch: Fixed.
-- checked: oracle (constructed/source-expected Q-accept, Q-full, Q-disabled, Q-demo, Q-explosion, Q-shaft-accept, Q-shaft-full, Q-shaft-disabled, B-missing, B-route, B-allowance, B-ordered).
+- checked: oracle (constructed/source-expected Q-accept, Q-full, Q-disabled, Q-demo, Q-explosion,
+  Q-shaft-accept, Q-shaft-full, Q-shaft-disabled, B-missing, B-route, B-allowance-full,
+  B-allowance-room, B-ordered, B-allowance-range).
 
 **Rule.**
 
-An `Allowance` is a checked count from one through fifteen cues. The opening producers use
+An `Allowance` is a `types::bounded` count from one through fifteen cues. Construction and
+deserialization reject counts outside that range [B-allowance-range]. The opening producers use
 one, three, six, nine and fifteen. The limit is exclusive before append and inclusive
 after append. The saved queue holds at most fifteen cues. Offers are applied in input order.
 
 - The bank has no row for the key → leave all queues unchanged [B-missing].
-- The bank has a row, sound is enabled, and the row's group has fewer queued cues than the offered allowance → append the key to that group's queue [Q-accept, F-offer, Q-shaft-accept, B-route, B-allowance].
-- Sound is disabled, demo playback or explosion suppression applies, or the selected queue has at least as many cues as the allowance → leave the queues unchanged [Q-full, Q-disabled, Q-demo, Q-explosion, Q-shaft-full, Q-shaft-disabled, B-allowance, B-ordered].
+- The bank has a row, sound is enabled, and the row's group has fewer queued cues than the offered
+  allowance → append the key to that group's queue [Q-accept, F-offer, Q-shaft-accept, B-route,
+  B-allowance-room].
+- Sound is disabled, demo playback or explosion suppression applies, or the selected queue has at
+  least as many cues as the allowance → leave the queues unchanged [Q-full, Q-disabled, Q-demo,
+  Q-explosion, Q-shaft-full, Q-shaft-disabled, B-allowance-full, B-ordered].
 
 ## Request delivery
 
@@ -240,7 +247,9 @@ absence [R-resident-alpha, R-resident-beta].
 - summary: handle the staged sound request before publishing its reply, then stage the request line for the group's next turn.
 - params: none.
 - switch: Fixed.
-- checked: oracle (constructed/source-expected D-new, D-same, D-absence, D-protected, D-after-absence, F-two-frames, F-no-turn, B-clipless, B-ordinary, B-protected-prepared, B-protected-live).
+- checked: oracle (constructed/source-expected D-new, D-same, D-absence, D-protected,
+  D-after-absence, F-two-frames, F-no-turn, B-clipless, B-ordinary, B-protected-prepared,
+  B-protected-live).
 
 **Rule.**
 
@@ -249,10 +258,14 @@ releases the request line. Silence is a cue and can have a clip with its own voi
 Protection comes from the current playback's row. Playback with a Protected row holds its
 group while prepared or while any of its parts is live at the start of the group's turn.
 
-- A changed present request reaches a group whose playback is unprotected → release the group's previous voice ownership, replace its playback with a prepared key and mark the request handled [D-new, D-after-absence, B-clipless, B-ordinary].
+- A changed present request reaches a group whose playback is unprotected → release the group's
+  previous voice ownership, replace its playback with a prepared key and mark the request handled
+  [D-new, D-after-absence, B-clipless, B-ordinary].
 - A staged request equals the handled request → continue playback without restarting it [D-same].
 - A changed request is absence → mark absence handled and continue playback [D-absence].
-- A changed present request reaches a group held by protected playback → retain and advance that playback, mark the incoming request handled and drop its start [D-protected, B-protected-prepared, B-protected-live].
+- A changed present request reaches a group held by protected playback → retain and advance that
+  playback, mark the incoming request handled and drop its start [D-protected,
+  B-protected-prepared, B-protected-live].
 - A group's effect turn has published its reply → stage the request line's current value for the group's next turn [F-two-frames, F-no-turn].
 
 ## Musical progress
@@ -371,13 +384,18 @@ membership describes semantic selection.
 - summary: prepared sounds acquire free voices and keep them until playback finishes.
 - params: none.
 - switch: Fixed.
-- checked: oracle (constructed/source-expected E-door-deferred, E-door-direct, E-door-wrap, E-door-prenote, E-second-part, E-loop, E-door-occupied, E-action-occupied, E-contact-occupied, E-ambient-occupied, E-finish, E-door-finish, E-door-nonterminal, H-two-one-two-replacement, H-one-finished-two, H-dormant-two-release-count, J-one-allocation-release, J-two-subset-reserved, J-nonmember-allocation, B-clipless).
+- checked: oracle (constructed/source-expected E-door-deferred, E-door-direct, E-door-wrap,
+  E-door-prenote, E-second-part, E-loop, E-door-occupied, E-action-occupied, E-contact-occupied,
+  E-ambient-occupied, E-finish, E-door-finish, E-door-nonterminal, H-two-one-two-replacement,
+  H-one-finished-two, H-dormant-two-release-count, J-one-allocation-release,
+  J-two-subset-reserved, J-nonmember-allocation, B-clipless).
 
 **Rule.**
 
 - A group is initialized from admitted history → retain every ordered entry, including entries absent from current playback [H-two-one-two-replacement, H-one-finished-two, H-dormant-two-release-count].
 - A changed cue is prepared or replaces old playback → retain the entire group's history, including entries absent from the new cue; ownership release does not erase it [H-two-one-two-replacement, H-dormant-two-release-count].
-- A prepared key's row has no clip → retain the prepared key without allocating voices or changing release history [B-clipless].
+- A prepared key's row has no clip → retain the prepared key without allocating voices or changing
+  release history [B-clipless].
 - A prepared clip reaches its allocation turn → give its ordered parts the highest available voices, read inherited release history by part order and advance each allocated part once; remove exactly the acquired voices from echo membership, preserving unrelated members, echo gains and echo-write enable [E-door-direct, E-door-deferred, E-door-wrap, E-door-occupied, E-action-occupied, E-contact-occupied, E-ambient-occupied, H-two-one-two-replacement, H-one-finished-two, H-dormant-two-release-count, J-one-allocation-release, J-two-subset-reserved, J-nonmember-allocation].
 - A part is visited in an effect turn → update only its own history entry to the resulting release state; an unvisited or already finished part leaves its entry unchanged [H-two-one-two-replacement, H-one-finished-two, H-dormant-two-release-count].
 - A part or the last voice finishes → retain the complete resulting history and leave echo membership unchanged; releasing ownership does not restore echo selection [H-one-finished-two, J-one-allocation-release, J-two-subset-reserved, J-nonmember-allocation].

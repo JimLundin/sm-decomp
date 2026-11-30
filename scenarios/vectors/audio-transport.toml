@@ -1058,11 +1058,24 @@ offers = [{ key = 0, allowance = 15 }]
 after_queues = {}
 
 [[bank_offer]]
-id = "B-allowance"
-rows = [{ key = 257, group = "Contact", protection = "Ordinary" }]
-queues = { Contact = [257] }
-offers = [{ key = 257, allowance = 1 }, { key = 257, allowance = 2 }]
-after_queues = { Contact = [257, 257] }
+id = "B-allowance-full"
+rows = [
+  { key = 257, group = "Contact", protection = "Ordinary" },
+  { key = 513, group = "Contact", protection = "Ordinary" },
+]
+queues = { Contact = [513] }
+offers = [{ key = 257, allowance = 1 }]
+after_queues = { Contact = [513] }
+
+[[bank_offer]]
+id = "B-allowance-room"
+rows = [
+  { key = 257, group = "Contact", protection = "Ordinary" },
+  { key = 513, group = "Contact", protection = "Ordinary" },
+]
+queues = { Contact = [513] }
+offers = [{ key = 257, allowance = 2 }]
+after_queues = { Contact = [513, 257] }
 
 [[bank_offer]]
 id = "B-ordered"
@@ -1078,6 +1091,12 @@ offers = [
   { key = 257, allowance = 3 },
 ]
 after_queues = { Ambient = [257, 513, 257] }
+
+# Check each numeric allowance at construction and deserialization.
+[[bank_allowance]]
+id = "B-allowance-range"
+accepted = [1, 2, 15]
+rejected = [0, 16]
 
 # Bank effects run successive effect turns in Contact starting with the declared
 # staged cue. The request line carries that same cue throughout. A clip is one
