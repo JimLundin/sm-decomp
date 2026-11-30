@@ -1,0 +1,135 @@
+# Each take gives the scene and its end report. NoReport represents an absent report.
+# next is the incoming scene, or Unchanged when hand_on returns no scene.
+# Consecutive takes in C-flight-once share the active scene.
+
+[[vector]]
+id = "R-title"
+source = "recorded: any-power-on cut 271"
+entries = ["TitleAfterBoot"]
+takes = [
+    { mode = "PowerOn", report = "BootSettled", next = "Title" },
+]
+
+[[vector]]
+id = "R-file-select"
+source = "recorded: any-power-on cut 392"
+entries = ["FileSelectAfterTitle"]
+takes = [
+    { mode = "Title", report = "FileSelectReady", next = "FileSelect" },
+]
+
+[[vector]]
+id = "R-options"
+source = "recorded: any-power-on cut 464"
+entries = ["OptionsAfterFileSelect"]
+takes = [
+    { mode = "FileSelect", report = "OptionsReady", next = "Options" },
+]
+
+[[vector]]
+id = "R-intro"
+source = "recorded: any-intro-0568 cut 0"
+entries = ["IntroAfterOptions"]
+takes = [
+    { mode = "Options", report = "NewFileReady", next = "Intro" },
+]
+
+[[vector]]
+id = "R-flight-to-ceres"
+source = "recorded: any-fly-to-ceres cut 0"
+entries = ["FlightAfterIntro"]
+takes = [
+    { mode = "Intro", report = "IntroFinished", next = "FlightToCeres" },
+]
+
+[[vector]]
+id = "R-arrival"
+source = "recorded: any-ceres-arrival cut 0"
+entries = ["ArrivalAfterFlight"]
+takes = [
+    { mode = "FlightToCeres", report = "CeresFlightFinished", next = "Arrival" },
+]
+
+[[vector]]
+id = "R-rooms"
+source = "recorded: any-ceres-arrival cut 222"
+entries = ["RoomsAfterArrival"]
+takes = [
+    { mode = "Arrival", report = "ArrivalFinished", next = "Rooms" },
+]
+
+[[vector]]
+id = "R-blackout"
+source = "recorded: chain-any-0011-DF45 cut 164"
+entries = ["BlackoutAfterElevatorLock"]
+takes = [
+    { mode = "Rooms", report = "ElevatorLocked", next = "Blackout" },
+]
+
+[[vector]]
+id = "R-station"
+source = "recorded: chain-any-0011-DF45 cut 242"
+entries = ["StationAfterBlackout"]
+takes = [
+    { mode = "Blackout", report = "StationDispatched", next = "Station" },
+]
+
+[[vector]]
+id = "R-flight-to-zebes"
+source = "recorded: chain-any-0011-DF45 cut 1004"
+entries = ["FlightAfterStation"]
+takes = [
+    { mode = "Station", report = "ZebesFlightReady", next = "FlightToZebes" },
+]
+
+[[vector]]
+id = "R-landing-load"
+source = "recorded: chain-any-0011-DF45 cut 2123"
+entries = ["LoadAfterFlight"]
+takes = [
+    { mode = "FlightToZebes", report = "LandingLoadReady", next = "LandingLoad" },
+]
+
+[[vector]]
+id = "R-continues"
+source = "recorded: chain-any-0011-DF45 cut 241"
+entries = ["SceneContinues"]
+takes = [
+    { mode = "Blackout", report = "NoReport", next = "Unchanged" },
+]
+
+[[vector]]
+id = "C-no-end"
+source = "constructed: no scene reports an end"
+entries = ["SceneContinues"]
+takes = [
+    { mode = "PowerOn", report = "NoReport", next = "Unchanged" },
+    { mode = "Title", report = "NoReport", next = "Unchanged" },
+    { mode = "FileSelect", report = "NoReport", next = "Unchanged" },
+    { mode = "Options", report = "NoReport", next = "Unchanged" },
+    { mode = "Intro", report = "NoReport", next = "Unchanged" },
+    { mode = "FlightToCeres", report = "NoReport", next = "Unchanged" },
+    { mode = "Arrival", report = "NoReport", next = "Unchanged" },
+    { mode = "Rooms", report = "NoReport", next = "Unchanged" },
+    { mode = "Blackout", report = "NoReport", next = "Unchanged" },
+    { mode = "Station", report = "NoReport", next = "Unchanged" },
+    { mode = "FlightToZebes", report = "NoReport", next = "Unchanged" },
+    { mode = "LandingLoad", report = "NoReport", next = "Unchanged" },
+]
+
+[[vector]]
+id = "C-flight-once"
+source = "constructed: the intro report cannot start another flight"
+entries = ["FlightAfterIntro", "SceneContinues"]
+takes = [
+    { mode = "Intro", report = "IntroFinished", next = "FlightToCeres" },
+    { mode = "FlightToCeres", report = "IntroFinished", next = "Unchanged" },
+]
+
+[[vector]]
+id = "C-wrong-owner"
+source = "constructed: the station scene cannot end the Landing Site load"
+entries = ["SceneContinues"]
+takes = [
+    { mode = "LandingLoad", report = "ZebesFlightReady", next = "Unchanged" },
+]
