@@ -120,6 +120,26 @@ fn cell([x, y]: [u16; 2]) -> Cell {
     Cell { x, y }
 }
 
+fn check_reversed_contacts(
+    scene: world_doors::Scene,
+    input: &world_doors::Inputs<'_>,
+    rules: &world_doors::Rules,
+) {
+    let reached: Vec<_> = input.play.reached.iter().copied().rev().collect();
+    let input = world_doors::Inputs {
+        play: world_doors::FrameOfPlay {
+            reached: &reached,
+            ..input.play
+        },
+        ..*input
+    };
+    let output = world_doors::Doors::Play.step(scene, &input, rules);
+    let world_doors::Doors::Passing(passage) = output.doors else {
+        panic!("reversed reaches must still start a passage");
+    };
+    assert_eq!(passage.door.doorway, types::DoorwayId(73));
+}
+
 impl DoorCase {
     fn rooms(&self, redirect: Option<&Redirect>) -> Rooms {
         let [w, h] = self.size;
@@ -182,8 +202,7 @@ impl DoorCase {
 
     fn check_contacts(&self, rooms: &Rooms, live: &passage::Room, expected: &[Contact]) {
         use types::{Block, GridCell, Span, World};
-        let marked =
-            room_loading::door_cells(&rooms.world, live.id, &live.geometry).unwrap();
+        let marked = room_loading::door_cells(&rooms.world, live.id, &live.geometry).unwrap();
         assert_eq!(self.asks.len(), expected.len());
         for (&[x, y], expected) in self.asks.iter().zip(expected) {
             let at = GridCell::new(x, y).unwrap();
@@ -241,8 +260,7 @@ impl DoorCase {
                 .iter()
                 .all(|touch| touch.way == types::Way::Move(Heading::Right))
         );
-        let marked =
-            room_loading::door_cells(&rooms.world, live.id, &live.geometry).unwrap();
+        let marked = room_loading::door_cells(&rooms.world, live.id, &live.geometry).unwrap();
         let play = world_doors::FrameOfPlay {
             reached: &reached,
             door_cells: &marked,
@@ -282,6 +300,9 @@ impl DoorCase {
             panic!("no passage")
         };
         assert_eq!(going.door.doorway, types::DoorwayId(id));
+        if approach.name == "Both" {
+            check_reversed_contacts(scene, &inputs, &rules);
+        }
         let through = DoorwayId(going.door.doorway.0);
         let arrival = room_loading::arrival(&rooms.world, through).unwrap();
         assert_eq!(Some(arrival.way), expected.travel);
