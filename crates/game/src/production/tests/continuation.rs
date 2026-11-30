@@ -276,7 +276,7 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
             camera: Some(camera),
             ..appearance.world().unwrap().clone()
         },
-        Selection::from_fn(|_| true),
+        Selection::from_fn(|system| matches!(system, System::Appearance | System::Camera)),
         *content,
         Rules::default(),
     )
