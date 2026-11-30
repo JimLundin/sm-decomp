@@ -977,25 +977,35 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
 
     let completed = rows.record(240).unwrap();
     let controller = seed_controller(&completed).unwrap();
-    assert_eq!(
-        run.through(&mut rows, completed, controller, 241..=278)
-            .unwrap(),
-        (38, Stop::End)
-    );
     let passage = rows.record(278).unwrap();
-    let passage_sprites = sprites(&passage.oam, 0..22);
-    assert!(
-        sprites(&oam(&run.state.room_video.video.memory.oam), 0..22) == passage_sprites,
-        "effects, overlay, ordinary Samus, mounted vent and held Samus at hall 278"
+    let reached = run.witness_through(
+        &mut rows,
+        completed,
+        controller,
+        241..=440,
+        |run, cut, _| compare_published_passage_prefix(&run.state.room_video, &passage, cut),
     );
-
-    let controller = seed_controller(&passage).unwrap();
-    assert_eq!(
-        run.through(&mut rows, passage, controller, 279..=440)
-            .unwrap(),
-        (162, Stop::End)
-    );
+    assert_eq!(reached.unwrap(), (200, Stop::End));
 }
+
+#[cfg(test)]
+fn compare_published_passage_prefix(
+    room: &RoomVideo,
+    record: &oracle_record::FrameRecord,
+    cut: u64,
+) -> Result<(), super::Outcome> {
+    if cut == 278 {
+        let published = oam_bytes(&room.video.memory.oam);
+        if packed_oam(&published, 0..22) != packed_oam(&record.oam, 0..22) {
+            return Err(super::Outcome::Difference {
+                cut,
+                field: "room-video.shaft-passage-prefix".into(),
+            });
+        }
+    }
+    Ok(())
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
