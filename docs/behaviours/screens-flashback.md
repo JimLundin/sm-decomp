@@ -1,6 +1,6 @@
 # Mother Brain in the Zebes flashback
 
-Mechanisms: types::palette
+Mechanisms: types::palette, types::program
 
 ## Header
 
@@ -105,11 +105,12 @@ resumes after an intervening video cut keeps whatever encounter step already ran
 
 - kind: output
 - summary: Mother Brain cycles three pictures while she is present.
-- params: the repeating breath pictures are 1, 2, 3, 2, held 16 beats each.
+- params: the breath program shows pictures 1, 2, 3, 2 for 16 beats apiece, then goes back to
+  the first. Each advancing encounter beat runs this program once under the shared
+  [program rules](world-blocks.md#thescriptsrun).
 - switch: fixed
-- Mother Brain stays present for another beat, and the cue did not restart the clip →
-  use up one beat of the hold. On expiry show the next picture for its full hold, or
-  wrap to the first picture at the end of the clip [R-breathe-next, R-breathe-wrap,
+- Mother Brain stays present for another beat, and the cue did not restart the program →
+  run the program once and show its current picture [R-breathe-next, R-breathe-wrap,
   R-return-first].
 - checked: oracle (R-breathe-next, R-breathe-wrap, R-return-first).
 
@@ -168,9 +169,10 @@ resumes after an intervening video cut keeps whatever encounter step already ran
   pair's hold to 128 [R-first-pair].
 - Second pair due → show its two rings and clear the schedule [R-second-pair,
   C-rings-after-hide].
-- A ring is forming → show images 1, 2, 3 for 10 beats each. At the next picture change
-  show image 2 and make it ready to move. Movement starts one beat later [R-ring-ready,
-  R-ring-moves].
+- A ring is forming → play the first three shows in its picture program, images 1, 2, 3
+  for 10 beats each. At the next picture change the program enters its moving section.
+  On that beat show image 2 and make the ring ready to move. Movement starts one beat later
+  [R-ring-ready, R-ring-moves].
 - checked: oracle (R-before-pair, R-first-pair, R-second-pair, R-ring-ready, R-ring-moves).
 
 Ring starts and travel:
@@ -190,8 +192,8 @@ Cells: path, spawn X and Y in pixels, X and Y travel in pixels per beat, can hit
 - summary: the moving rings slide diagonally, with one ring able to hit Samus.
 - params: the ring that can hit reaches 8 px right from its centre and tests against
   5 px left of Samus's whole X. Both hit timers are 11 beats. The other rings stay
-  within whole room Y 16 inclusive to 208 exclusive. The moving clip repeats images
-  2, 1, 2, 3, in 10-beat holds.
+  within whole room Y 16 inclusive to 208 exclusive. The moving section shows images
+  2, 1, 2, 3 in 10-beat holds and goes back to the first moving show.
 - switch: fixed
 - A moving ring → add its travel to both precise coordinates. Read the whole coordinates
   of the result for the contact or exit check. Keep the clip moving for a surviving ring
@@ -212,15 +214,14 @@ Cells: path, spawn X and Y in pixels, X and Y travel in pixels per beat, can hit
 - kind: output
 - summary: flashes of different sizes start at different times around the boss.
 - params: eight burst places and delays are scene content. Each small picture holds
-  3 beats and each large picture holds 6 beats. Each clip has six pictures, then
-  16 blank beats, and repeats.
+  3 beats and each large picture holds 6 beats. Each size's program has six picture
+  shows and a blank show of 16 beats. Then it goes back to its first show.
 - switch: fixed
 - A defeat begins → reserve all the burst places with their initial delays and no
   pictures yet [R-last-contact, A-one-impact].
-- A burst waiting for its first picture reaches its delay → show its first picture
-  for a full hold. Between changes spend one beat of the current hold. When the hold
-  expires, show the next picture, begin the blank interval, or begin the clip again
-  after the blank interval [R-first-bursts, R-later-burst, R-burst-blank, R-burst-repeat].
+- A burst waiting for its first picture reaches its delay → begin its program. Run the
+  program once on each subsequent beat. Draw its current picture while the program shows one
+  [R-first-bursts, R-later-burst, R-burst-blank, R-burst-repeat].
 - The return dissolve reaches zero → remove all bursts before drawing
   [R-hide, C-hide-with-ring].
 - checked: oracle (R-last-contact, R-first-bursts, R-later-burst, R-burst-blank,
