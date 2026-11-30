@@ -8,6 +8,7 @@ use crate::inputs::Inputs;
 use crate::rules::Rules;
 use crate::shaft_overlay::OverlayTurn;
 use crate::station::{DoorColours, ShakeStart, Stage};
+use crate::steam::VentTurn;
 use crate::tail::TAIL_DAMAGE;
 
 const PUFF_WORTH: u16 = 0;
@@ -109,11 +110,6 @@ pub struct WarningTurn {
     pub glow: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct VentTurn {
-    pub touch: Option<Hit>,
-}
-
 pub trait OwnTurns {
     fn ridley(&mut self) -> RidleyTurn;
     fn warning(&mut self) -> WarningTurn;
@@ -138,6 +134,7 @@ pub struct TurnResult {
     pub placed: Option<PlacedWalls>,
     pub colours: Vec<ShownColours>,
     pub door: Option<DoorTurn>,
+    pub vent: Option<VentTurn>,
 }
 
 impl TurnResult {
@@ -152,6 +149,7 @@ impl TurnResult {
             placed: None,
             colours: Vec::new(),
             door: None,
+            vent: None,
         }
     }
 }
@@ -259,9 +257,10 @@ impl<D: FnOnce(u16) -> u16> TurnsSoFar<D> {
     }
 
     fn vent(&mut self, at: ActorPosition, turn: VentTurn, start: &FrameStart) {
-        let hit = self.touched(at, turn.touch, PUFF_WORTH, start);
+        let hit = self.touched(at, turn.touch(), PUFF_WORTH, start);
         self.turns.push(TurnResult {
             hit,
+            vent: Some(turn),
             ..TurnResult::quiet(at)
         });
     }

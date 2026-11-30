@@ -5,7 +5,9 @@ mod support;
 
 use crate::support::fade::FadeStepsVector;
 use crate::support::picture::PictureVector;
-use crate::support::shaft::{OverlayVector, ProjectionVector, ReachVector, RotationVector};
+use crate::support::shaft::{
+    MountedVentVector, OverlayVector, ProjectionVector, ReachVector, RotationVector,
+};
 use crate::support::source::Source;
 use crate::support::warning::{
     self as warning_vectors, EnglishCellRow, ScheduleVector, WarningEffectsRow, WarningLanguage,
@@ -57,6 +59,7 @@ struct VectorFile {
     shaft_rotation: Vec<RotationVector>,
     shaft_reach: Vec<ReachVector>,
     shaft_vent_projection: Vec<ProjectionVector>,
+    mounted_vent_turn: Vec<MountedVentVector>,
     fight_picture: Vec<FightPictureVector>,
     fight_ribs: Vec<FightRibsVector>,
     station: Vec<StationVector>,
@@ -72,6 +75,7 @@ impl VectorFile {
         assert_eq!(self.shaft_rotation.len(), 6);
         assert_eq!(self.shaft_reach.len(), 10);
         assert_eq!(self.shaft_vent_projection.len(), 3);
+        assert_eq!(self.mounted_vent_turn.len(), 6);
         for vector in &self.shaft_overlay {
             vector.source.check(|| vector.check());
         }
@@ -82,6 +86,9 @@ impl VectorFile {
             vector.source.check(|| vector.check());
         }
         for vector in &self.shaft_vent_projection {
+            vector.source.check(|| vector.check());
+        }
+        for vector in &self.mounted_vent_turn {
             vector.source.check(|| vector.check());
         }
     }
@@ -107,6 +114,11 @@ impl VectorFile {
             )
             .chain(
                 self.shaft_vent_projection
+                    .iter()
+                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
+            )
+            .chain(
+                self.mounted_vent_turn
                     .iter()
                     .map(|v| (v.id.as_str(), v.entries.as_slice())),
             )
@@ -3507,7 +3519,7 @@ impl OwnTurns for VectorTurns<'_> {
     }
 
     fn vent(&mut self, at: ActorPosition) -> VentTurn {
-        VentTurn {
+        VentTurn::Unmounted {
             touch: self.turn_at(at).hit.as_ref().map(touch),
         }
     }

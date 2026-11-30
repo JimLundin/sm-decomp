@@ -145,6 +145,31 @@ impl Vent {
     }
 }
 
+/// The result of an offered turn, independent of whether a puff is shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MountedVentParticipation {
+    Ran { touch: Option<Hit> },
+    Skipped,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VentTurn {
+    Unmounted { touch: Option<Hit> },
+    Mounted(MountedVentParticipation),
+}
+
+impl VentTurn {
+    #[must_use]
+    pub const fn touch(self) -> Option<Hit> {
+        match self {
+            Self::Unmounted { touch } | Self::Mounted(MountedVentParticipation::Ran { touch }) => {
+                touch
+            }
+            Self::Mounted(MountedVentParticipation::Skipped) => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MountedVent {
     pub vent: Vent,
@@ -160,18 +185,21 @@ impl MountedVent {
         }
     }
 
+    /// Call only when the room offers this vent an actor turn.
     pub fn run(
         &mut self,
         camera: Pair<Px>,
         view: ShaftView,
         her: Option<&Her>,
         rules: &Rules,
-    ) -> Option<Hit> {
+    ) -> MountedVentParticipation {
         if !self.vent.in_view(camera) {
-            return None;
+            return MountedVentParticipation::Skipped;
         }
         self.offset = projected_vent_offset(self.vent.position, view);
-        self.vent.run_in_view(her, rules)
+        MountedVentParticipation::Ran {
+            touch: self.vent.run_in_view(her, rules),
+        }
     }
 }
 

@@ -46,7 +46,7 @@ mod warning_schedule;
 pub use actors::{
     ActorPosition, ActorsFrame, Clearing, DoorTurn, FlybyRequests, FrameHit, FrameStart, HeadActor,
     HerPresence, OwnTurns, PlacedWalls, RidleyColours, RidleyTurn, RoomActor, ShakeUnderWay,
-    ShownColours, StationActors, StationProgress, TurnResult, VentTurn, WarningTurn,
+    ShownColours, StationActors, StationProgress, TurnResult, WarningTurn,
 };
 pub use baby::{
     Baby, BabyColours, BabyCry, BabyFigure, BabyLook, BabyRoutine, BabyRun, FidgetFigure,
@@ -108,7 +108,9 @@ pub use shown::{FigureLength, FigureSequence, NextFigure, ShownFigure};
 pub use station::{
     ColourSet, DoorColours, DoorPalette, Shake, ShakeLayers, ShakeMotion, ShakeStart, Stage,
 };
-pub use steam::{FirstPuffWait, MountedVent, Vent, VentPhase, run_vents};
+pub use steam::{
+    FirstPuffWait, MountedVent, MountedVentParticipation, Vent, VentPhase, VentTurn, run_vents,
+};
 pub use tail::{TAIL_DAMAGE, TailCurl};
 pub use takeoff::{TakeOffFigure, TimedTakeOffFigure};
 pub use types::ceres_fight::{RibLook, WingBeat};
