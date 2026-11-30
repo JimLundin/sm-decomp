@@ -10,9 +10,7 @@ game settles. Vectors: [screens-boot.toml](../../scenarios/vectors/screens-boot.
 
 **Scope.** The power-on sequence, one frame end at a time, from the console's power-on until
 the first frame of the title finishes: its stage, the screen's brightness and whether it shows
-at all, the count of finished frames, and the restart of that count as the game settles. This
-introduces the power-on owner. There is no old production owner to replace: the engine
-refuses power-on today.
+at all, the count of finished frames, and the restart of that count as the game settles.
 
 **Reads.** Whether each frame's work finished, from the platform (borrowed until its timing
 is modelled). Whether the boot's driver upload ended within the frame (borrowed: how long the
@@ -44,9 +42,11 @@ level) or lit at its level. The logo's fades are rows of that spec's fade table,
 | screen | `ScreenLight`, the [screen-light spec](screen-light.md)'s: `Blank(Level)` or `Lit(Level)`; `Level` 0 to 15 | `LogoBrightens`, `LogoHeld`, `LogoDims`, output |
 | finished frames | `FinishedFrames`, frames, 16 bits, wrapping | `FramesCounted`, output |
 
-These four quantities are the owner's complete State: a caller can set any combination the
-table allows, read it back, carry it forward and restore it. At power-on the State is
-`BeforeLogo`, `Blank(15)` and 0 finished frames.
+These four quantities are the boot model's complete `PowerOnState`. The model also owns
+`PowerOnStage`, `HoldFrames`, and `FinishedFrames`. The screen uses the shared
+`ScreenLight`. A caller can set any combination the table allows, read it back, carry it
+forward and restore it. At power-on the State is `BeforeLogo`, `Blank(15)` and 0 finished
+frames.
 
 ## Rules
 
