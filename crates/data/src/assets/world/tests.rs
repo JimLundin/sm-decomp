@@ -175,3 +175,22 @@ fn doors_can_share_cells_across_versions_but_footprints_cannot_overlap() {
         assert_eq!(World::new(vec![source], vec![INTO_FALLING_TILE]), refused);
     }
 }
+
+#[test]
+fn door_lists_admit_every_word_key_and_refuse_the_next() {
+    let mut source = room(rooms::MORPH_BALL_ROOM);
+    source.doors = vec![
+        PlacedDoor {
+            exit: Door::Nowhere,
+            footprint: Vec::new()
+        };
+        usize::from(u16::MAX) + 1
+    ];
+    assert!(World::new(vec![source.clone()], Vec::new()).is_ok());
+    source.doors.push(source.doors[0].clone());
+    let id = source.id;
+    assert_eq!(
+        World::new(vec![source], Vec::new()),
+        Err(Inconsistent::DoorCapacity(id))
+    );
+}

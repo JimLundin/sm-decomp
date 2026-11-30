@@ -232,6 +232,7 @@ pub enum Inconsistent {
     RepeatedDoorway(DoorwayId),
     MissingDoorway(RoomId),
     DoorFootprint(RoomId),
+    DoorCapacity(RoomId),
 }
 
 fn repeated<T, K: PartialEq>(items: &[T], key: impl Fn(&T) -> K) -> Option<K> {
@@ -252,6 +253,12 @@ impl World {
         }
         if let Some(id) = repeated(&doorways, |doorway| doorway.id) {
             return Err(Inconsistent::RepeatedDoorway(id));
+        }
+        if let Some(room) = rooms
+            .iter()
+            .find(|room| u16::try_from(room.doors.len().saturating_sub(1)).is_err())
+        {
+            return Err(Inconsistent::DoorCapacity(room.id));
         }
         let held = |id: DoorwayId| doorways.iter().any(|doorway| doorway.id == id);
         let missing = rooms.iter().find(|room| {
