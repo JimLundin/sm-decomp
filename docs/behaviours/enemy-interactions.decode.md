@@ -315,7 +315,7 @@ ordering and standing choice in `RoomVideo::prepare_shaft_picture`.
 
 | Entry | Native source and comparison |
 | --- | --- |
-| ShaftPictureOpportunity | The arrival brightening work at $82:E737..E76A prepares a picture before its next requested NMI. Read the preceding cut's NMI kind as the new-work input and the room's admitted brightening or play opportunity. At hall 239 the prepared prefix changes while physical OAM holds. Hall 240 publishes that prefix, clears the cursor and preserves every actor clock. Hall 241 starts new work again. |
+| ShaftPictureOpportunity | The arrival brightening work at $82:E737..E76A and the ordinary room entry at $82:8B44 prepare pictures before their next requested NMI. Read the preceding cut's NMI kind as the new-work input and the room's admitted brightening or play opportunity. At hall 239 the prepared prefix changes while physical OAM holds. Hall 240 publishes that prefix, clears the cursor and preserves every actor clock. Hall 241 starts new work again. |
 | ShaftPictureOrder | Ordinary and locked play use the timer draw at $82:836F or $82:8390 before the common room picture at $82:8B98. At $A0:885D high-priority effects precede the overlay's layer. $A0:884D..88CE draws Samus between the overlay and the mounted vent layers. Samus's appearance owns the dust placement and the ordinary body flicker. Passage calls the common room picture at $82:E747 and draws the held body afterward at $82:E74B via $82:DFC7 and $90:8A00. |
 
 Use the native prepared sprite table at $7E:0370..058F and the cursor in bytes at $7E:0590.
