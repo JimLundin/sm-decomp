@@ -96,15 +96,18 @@ change.
 Each quantity has one writable owner. Admission checks state, content and rules before
 advancing.
 
-`Production` admits one `Scope`. The played and connected owners step their parts in the order
-the original runs them, and a stand-alone scope exists only while a required replay witness
-admits that part alone. The blocks and the doors have no such witness and no scope: room loading
-starts the blocks, the played owner steps the doors, and the return-fade witness steps
-`world_doors` directly. The blocks' frame step has no production caller yet. Movement, Camera
-and Appearance keep their scopes for their recorded witnesses, which supply none of the inputs
-of the parts the connected owner steps with them. Progress keeps its scope for its recorded
-events witness. Escape keeps its scope for the shaft's dispatch into the cinematics, which
-neither Blackout nor Departure admits alone.
+The scoped Camera and Appearance witnesses admit a `World` and a `Selection`. Each selected
+system needs its state and context at admission. Each frame supplies the inputs that those
+systems normally read from other producers. They run in their ordinary room order and
+checkpoints encode their complete `World`.
+
+The played and connected owners still step their parts in the order the original runs them.
+A stand-alone `Scope` exists where a required replay witness admits that part alone. The blocks
+and the doors have no scope. Room loading starts the blocks, the played owner steps the doors,
+and the return-fade witness steps `world_doors` directly. The blocks' frame step has no production
+caller yet. Movement and Progress keep their scopes for the recorded witnesses. Escape keeps its
+scope for the shaft's dispatch into the cinematics, which neither Blackout nor Departure admits
+alone.
 
 Clean models own their typed populations. Independently admitted collision geometry is a
 borrowed dependency, not proof of actor lifecycle; missing actor or PLM lifecycle is

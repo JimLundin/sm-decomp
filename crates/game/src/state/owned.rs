@@ -18,7 +18,9 @@ pub enum OwnedState {
     Audio(Box<audio_transport::State>),
     WeaponsContact(Box<weapons_projectiles::State>),
     IntroMissiles(Box<crate::production::intro_missile_scope::State>),
-    Camera(world_camera::Camera),
-    Appearance(samus_appearance::AppearanceState),
+    Systems {
+        world: Box<crate::World>,
+        selection: crate::production::Selection,
+    },
     Progress(Box<run_progress::Progress>),
 }

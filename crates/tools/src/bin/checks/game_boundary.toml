@@ -9,7 +9,7 @@
 decisions = 8
 
 ["crates/game/src/production.rs"]
-decisions = 100
+decisions = 99
 
 ["crates/game/src/production/animation.rs"]
 decisions = 9
@@ -69,7 +69,7 @@ decisions = 5
 decisions = 8
 
 ["crates/game/src/production/entries.rs"]
-decisions = 31
+decisions = 27
 
 ["crates/game/src/production/escape_departure.rs"]
 decisions = 14

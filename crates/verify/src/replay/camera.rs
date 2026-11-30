@@ -180,9 +180,6 @@ pub fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
         .map(|(field, at)| Ok(Observation::quantity(field, i64::from(word(wram, at)?))))
         .collect()
 }
-pub fn actual(state: &Camera, _outputs: &Camera) -> Vec<Observation> {
-    initial(state)
-}
 pub fn initial(state: &Camera) -> Vec<Observation> {
     let view = state.position();
     let remembered = state.seen();
