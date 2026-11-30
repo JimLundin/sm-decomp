@@ -1,18 +1,15 @@
-//! Runs every vector of `scenarios/vectors/samus-intro-turns.toml` through the model, and
-//! checks the catalogue against the spec entries the vectors name.
+//! Runs every vector of `scenarios/vectors/samus-intro-turns.toml` through the model.
 
 #![cfg(test)]
 
 use core::num::Wrapping;
 
-use samus_intro_turns::{
-    Behaviour, CATALOGUE, IntroTurnsState, PoseBodies, PoseHistory, control_turn,
-};
+use samus_intro_turns::{IntroTurnsState, PoseBodies, PoseHistory, control_turn};
 use serde::Deserialize;
 use types::item_controls::ItemControls;
 use types::playback::{ScenePhase, TimelinePlace};
 use types::weapons::UpdateMode;
-use types::{Action, Aim, Body, Checked, Facing, Gun, Legs, Pair, Pose, Position, Radius, fixed};
+use types::{Action, Aim, Body, Facing, Gun, Legs, Pair, Pose, Position, Radius, fixed};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -26,7 +23,9 @@ struct Vector {
     id: String,
     #[expect(dead_code, reason = "the vector's provenance, read by no check")]
     source: String,
-    entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     before: Fields,
     inputs: Inputs,
     after: Fields,
@@ -247,42 +246,11 @@ fn vectors() -> Vec<Vector> {
     toml::from_str::<VectorFile>(&text).unwrap().vector
 }
 
-/// The catalogue entry a vector names, by its id.
-fn entry(name: &str) -> Option<&'static Behaviour> {
-    CATALOGUE
-        .iter()
-        .find(|behaviour| format!("{:?}", behaviour.id) == name)
-}
-
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
     assert!(!vectors.is_empty());
     for vector in &vectors {
         check_after(&run(vector), vector);
-    }
-}
-
-#[test]
-fn every_vector_names_catalogue_entries() {
-    for vector in vectors() {
-        for name in &vector.entries {
-            assert!(entry(name).is_some(), "{}: unknown entry {name}", vector.id);
-        }
-    }
-}
-
-#[test]
-fn every_entry_checked_by_vectors_has_one() {
-    let vectors = vectors();
-    for behaviour in CATALOGUE
-        .iter()
-        .filter(|behaviour| behaviour.checked == Checked::ByVectors)
-    {
-        let name = format!("{:?}", behaviour.id);
-        assert!(
-            vectors.iter().any(|vector| vector.entries.contains(&name)),
-            "{name} has no vector"
-        );
     }
 }

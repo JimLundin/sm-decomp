@@ -19,18 +19,15 @@ use std::collections::BTreeMap;
 
 use enum_map::EnumMap;
 use samus_appearance::{
-    Activity, Ahead, Animation, AppearanceContent, AppearanceState, BehaviourId, Branch,
-    CannonDelay, Charge, ChargeGlowPosition, Clip, ColourSequences, Control, Dash, Figure, Frame,
-    FrameOutputs, FramePart, Frames, Hold, HurtCount, Inputs, Instruction, ItemControls, Laps,
-    LapsLeft, Liquid, MissingClip, MoveEvent, Pace, Paces, PaletteOpportunity, Playhead,
-    PulseColours, Rules, ShownFrames, Slowdown, Sound, SoundsWaiting, Step, VisorDelay, VisorStep,
-    catalogue, update,
+    Activity, Ahead, Animation, AppearanceContent, AppearanceState, Branch, CannonDelay, Charge,
+    ChargeGlowPosition, Clip, ColourSequences, Control, Dash, Figure, Frame, FrameOutputs,
+    FramePart, Frames, Hold, HurtCount, Inputs, Instruction, ItemControls, Laps, LapsLeft, Liquid,
+    MissingClip, MoveEvent, Pace, Paces, PaletteOpportunity, Playhead, PulseColours, Rules,
+    ShownFrames, Slowdown, Sound, SoundsWaiting, Step, VisorDelay, VisorStep, update,
 };
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use types::{
-    Action, BoostStage, Checked, ClipEnd, Fixed, Gun, Item, Legs, Set, Sprite, Switch, WholeEnergy,
-};
+use types::{Action, BoostStage, ClipEnd, Fixed, Gun, Item, Legs, Set, Sprite, WholeEnergy};
 use types::{fixed, set_of};
 
 /// The vector file: her State at initialization, the paces, the clips by name, the animation
@@ -321,7 +318,9 @@ struct OpportunityVector {
     id: String,
     source: String,
     kind: OpportunityKind,
-    entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     before: Before,
     after: After,
     inputs: VectorInputs,
@@ -359,7 +358,9 @@ enum PartName {
 struct AppearanceWork {
     id: String,
     source: String,
-    entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     parts: Vec<PartName>,
     before: Before,
     inputs: VectorInputs,
@@ -729,14 +730,14 @@ fn read_file() -> (VectorFile, Library) {
     (file, library)
 }
 
-/// The behaviour the file names `name`, among the catalogue's own ids.
-fn behaviour(name: &str) -> BehaviourId {
-    catalogue()
-        .into_values()
-        .map(|behaviour| behaviour.id)
-        .find(|id| format!("{id:?}") == name)
-        .unwrap_or_else(|| panic!("expected a behaviour of the catalogue, found {name:?}"))
-}
+/// The spec's entries whose switch is a Parameter: the only ones an adjusted vector may name.
+const PARAMETERS: [&str; 5] = [
+    "Breathing",
+    "StandingRestart",
+    "FastFall",
+    "RisingHold",
+    "BoostStages",
+];
 
 fn inputs(given: &VectorInputs) -> Inputs {
     let start = figure(&given.pose);
@@ -884,11 +885,6 @@ fn run(vector: &Vector, library: &Library) -> Option<String> {
 )]
 fn every_vector_passes() {
     let (file, library) = read_file();
-    for vector in &file.vector {
-        for entry in &vector.entries {
-            behaviour(entry);
-        }
-    }
     let failures: Vec<String> = file
         .vector
         .iter()
@@ -908,7 +904,6 @@ fn every_vector_passes() {
 #[test]
 fn every_adjusted_vector_exercises_parameters() {
     let (file, _) = read_file();
-    let catalogue = catalogue();
     let fixed: Vec<String> = file
         .vector
         .iter()
@@ -917,7 +912,7 @@ fn every_adjusted_vector_exercises_parameters() {
             vector
                 .entries
                 .iter()
-                .filter(|entry| catalogue[behaviour(entry)].switch != Switch::Parameter)
+                .filter(|entry| !PARAMETERS.contains(&entry.as_str()))
                 .map(|entry| format!("{}: {entry}", vector.id))
         })
         .collect();
@@ -1032,9 +1027,6 @@ fn run_opportunity(vector: &OpportunityVector, library: &Library) {
 fn every_sound_opportunity_passes() {
     let (file, library) = read_file();
     for vector in &file.opportunity {
-        for entry in &vector.entries {
-            behaviour(entry);
-        }
         assert!(
             vector.after.sounds.is_empty(),
             "{}: expected the sounds under `expected`",
@@ -1147,65 +1139,7 @@ fn her_state_at_initialization_is_the_files() {
 fn every_combined_frame_passes() {
     let (file, library) = read_file();
     for work in &file.appearance_work {
-        for entry in &work.entries {
-            behaviour(entry);
-        }
         run_work(work, &library);
     }
     println!("{} combined frames passed", file.appearance_work.len());
-}
-
-#[test]
-fn every_behaviour_checked_by_vectors_has_one() {
-    let (file, _) = read_file();
-    let exercised: Vec<BehaviourId> = file
-        .vector
-        .iter()
-        .flat_map(|vector| &vector.entries)
-        .chain(file.opportunity.iter().flat_map(|vector| &vector.entries))
-        .chain(file.appearance_work.iter().flat_map(|work| &work.entries))
-        .chain(
-            file.cannon_readiness
-                .iter()
-                .flat_map(|history| &history.entries),
-        )
-        .chain(file.hurt_colours.iter().flat_map(|frame| &frame.entries))
-        .chain(file.drawn_energy.iter().flat_map(|frame| &frame.entries))
-        .chain(file.elevator_body.iter().flat_map(|body| &body.entries))
-        .chain(
-            file.protection_flicker
-                .iter()
-                .flat_map(|draw| &draw.entries),
-        )
-        .chain(file.wall_jump_dust.iter().flat_map(|draw| &draw.entries))
-        .chain(file.body_picture.iter().flat_map(|draw| &draw.entries))
-        .chain(file.push_at_draw.iter().flat_map(|draw| &draw.entries))
-        .chain(file.passage_body.iter().flat_map(|draw| &draw.entries))
-        .chain(file.recoil_restart.iter().flat_map(|frame| &frame.entries))
-        .chain(file.elevator_reach.iter().flat_map(|frame| &frame.entries))
-        .chain(file.dash_from_moves.iter().flat_map(|dash| &dash.entries))
-        .chain(file.dust_arrival.iter().flat_map(|draw| &draw.entries))
-        .chain(
-            file.touchdown_atmosphere
-                .iter()
-                .flat_map(|touchdown| &touchdown.entries),
-        )
-        .chain(
-            file.intro_placement
-                .iter()
-                .flat_map(|placement| &placement.entries),
-        )
-        .map(|entry| behaviour(entry))
-        .chain(file.ordinary_dry_colours.entries().map(behaviour))
-        .collect();
-    let missing: Vec<BehaviourId> = catalogue()
-        .into_values()
-        .filter(|behaviour| behaviour.checked == Checked::ByVectors)
-        .map(|behaviour| behaviour.id)
-        .filter(|id| !exercised.contains(id))
-        .collect();
-    assert!(
-        missing.is_empty(),
-        "expected a vector for every behaviour checked by vectors; none exercises {missing:?}"
-    );
 }

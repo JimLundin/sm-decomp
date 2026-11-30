@@ -14,8 +14,8 @@ use types::{
 };
 
 use super::{
-    Library, VectorContent, VectorInputs, action, asked, behaviour, frame, named, play, read_file,
-    sounds, untouched, whole_energy,
+    Library, VectorContent, VectorInputs, action, asked, frame, named, play, read_file, sounds,
+    untouched, whole_energy,
 };
 
 /// A part of a hurt frame, as the file names it: of the frame's parts, those her hurt colours
@@ -39,7 +39,9 @@ enum HurtPart {
 pub struct HurtVector {
     id: String,
     source: String,
-    pub(super) entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    pub(super) _entries: Vec<String>,
     parts: Vec<HurtPart>,
     before: Before,
     energy_fell: bool,
@@ -122,7 +124,9 @@ struct After {
 pub struct DrawnEnergyVector {
     id: String,
     source: String,
-    pub(super) entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    pub(super) _entries: Vec<String>,
     parts: Vec<HurtPart>,
     before: Drawn,
     energy: u16,
@@ -459,9 +463,6 @@ fn every_hurt_colours_frame_passes() {
     );
     for vector in &file.hurt_colours {
         assert_ne!(vector.source, "", "{}: expected a source", vector.id);
-        for entry in &vector.entries {
-            behaviour(entry);
-        }
         run(vector, &library);
     }
     println!("{} hurt colours frames passed", file.hurt_colours.len());
@@ -480,9 +481,6 @@ fn every_drawn_energy_frame_passes() {
     );
     for vector in &file.drawn_energy {
         assert_ne!(vector.source, "", "{}: expected a source", vector.id);
-        for entry in &vector.entries {
-            behaviour(entry);
-        }
         run_drawn(vector, &library);
     }
     println!("{} drawn energy frames passed", file.drawn_energy.len());

@@ -1,11 +1,8 @@
 //! Exercise the supplied recorded and constructed draws through the public model.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
-use enum_map::EnumMap;
-use game_random::{
-    BehaviourId, CATALOGUE, Check, Kind, RandomNumber, RandomSequence, Switch, advance_random,
-};
+use game_random::{RandomNumber, RandomSequence, advance_random};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -72,51 +69,24 @@ fn assert_draw(vector: &Vector, sequence: &mut RandomSequence) {
     assert_eq!(drawn, vector.drawn, "{id}: drawn");
 }
 
-const fn entry_name(id: BehaviourId) -> &'static str {
-    match id {
-        BehaviourId::AdvanceRandom => "AdvanceRandom",
-    }
-}
-
 #[test]
-fn catalogue_matches_vector_coverage() -> Result<(), Box<dyn std::error::Error>> {
+fn recorded_vectors_check_advance_random() -> Result<(), Box<dyn std::error::Error>> {
     let vectors = vectors()?;
-    let mut catalogued = EnumMap::<BehaviourId, bool>::default();
-    let mut entries = BTreeSet::new();
-    for behaviour in CATALOGUE {
-        let name = entry_name(behaviour.id);
-        assert!(
-            !catalogued[behaviour.id],
-            "duplicate catalogue entry: {name}"
-        );
-        catalogued[behaviour.id] = true;
-        entries.insert(name);
-        assert_eq!(behaviour.kind, Kind::Mechanic);
-        assert_eq!(behaviour.switch, Switch::Fixed);
-        let Check::Oracle { recorded } = behaviour.checked;
-        let oracle_ids: Vec<_> = vectors
-            .iter()
-            .filter(|vector| {
-                vector.source == Source::Recorded
-                    && vector.entries.iter().any(|entry| entry == name)
-            })
-            .map(|vector| vector.id.as_str())
-            .collect();
-        assert!(!oracle_ids.is_empty(), "{name} has no recorded vectors");
-        assert_eq!(oracle_ids, recorded, "{name}: recorded oracle vectors");
-    }
-    for (id, present) in catalogued {
-        assert!(present, "missing catalogue entry: {id:?}");
-    }
+    let name = "AdvanceRandom";
+    let oracle_ids: Vec<_> = vectors
+        .iter()
+        .filter(|vector| {
+            vector.source == Source::Recorded && vector.entries.iter().any(|entry| entry == name)
+        })
+        .map(|vector| vector.id.as_str())
+        .collect();
+    assert_eq!(
+        oracle_ids,
+        ["R-first", "R-adjacent"],
+        "{name}: recorded oracle vectors"
+    );
     for vector in &vectors {
         assert!(!vector.entries.is_empty(), "{} has no entries", vector.id);
-        for entry in &vector.entries {
-            assert!(
-                entries.contains(entry.as_str()),
-                "{}: unknown entry {entry}",
-                vector.id
-            );
-        }
     }
     Ok(())
 }

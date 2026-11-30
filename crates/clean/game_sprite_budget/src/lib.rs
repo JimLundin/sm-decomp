@@ -8,10 +8,8 @@
 //! end once it is full. The frame's end hides the slots no draw reached ([`finish_frame`]). The
 //! slots used so far, [`types::sprite_budget::SlotsUsed`], are the only State.
 
-mod catalogue;
 mod frame;
 mod table;
 
-pub use catalogue::{Behaviour, BehaviourId, catalogue};
 pub use frame::{Drawn, HiddenSlots, PastTheReach, begin_frame, draw, finish_frame};
 pub use table::{Placement, Rules, SettingIndex, SlotIndex, TableSize};

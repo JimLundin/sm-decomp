@@ -1,10 +1,9 @@
-//! Strict vector decoding and contact checks for every catalogue entry.
+//! Strict vector decoding and contact checks for every spec entry.
 
 use enemy_interactions::{
-    BehaviourId, Centre, ContactBox, ContactConditions, DoorContact, Kind, ProtectionFrames, Radii,
-    SHOT_SLOTS, ShotBody, ShotCount, ShotSlot, Shots, Switch, behaviour, consumption,
+    Centre, ContactBox, ContactConditions, DoorContact, ProtectionFrames, Radii, SHOT_SLOTS,
+    ShotBody, ShotCount, ShotSlot, Shots, consumption,
 };
-use enum_map::EnumMap;
 use serde::Deserialize;
 
 mod support {
@@ -69,22 +68,6 @@ enum Entry {
     EffectClip,
     PictureWindow,
     ShaftPictureOrder,
-}
-
-impl Entry {
-    const fn id(&self) -> BehaviourId {
-        match self {
-            Self::ContactAllowed => BehaviourId::ContactAllowed,
-            Self::BoxOverlap => BehaviourId::BoxOverlap,
-            Self::FirstPowerShot => BehaviourId::FirstPowerShot,
-            Self::ShaftActorDraw => BehaviourId::ShaftActorDraw,
-            Self::ActorShake => BehaviourId::ActorShake,
-            Self::EffectSlots => BehaviourId::EffectSlots,
-            Self::EffectClip => BehaviourId::EffectClip,
-            Self::PictureWindow => BehaviourId::PictureWindow,
-            Self::ShaftPictureOrder => BehaviourId::ShaftPictureOrder,
-        }
-    }
 }
 
 #[derive(Deserialize)]
@@ -237,29 +220,11 @@ fn run_vector(vector: &Vector) {
 }
 
 #[test]
-fn every_vector_and_catalogue_entry() -> Result<(), Box<dyn std::error::Error>> {
+fn every_vector_runs() -> Result<(), Box<dyn std::error::Error>> {
     let suite: Suite = toml::from_str(&vector_file::read("enemy-interactions")?)?;
     assert_eq!(suite.vector.len(), 64);
-    let mut covered: EnumMap<BehaviourId, bool> = EnumMap::default();
     for vector in &suite.vector {
-        for entry in vector.run() {
-            covered[entry.id()] = true;
-        }
-    }
-    for (id, checked) in covered {
-        assert!(checked, "{id:?} must have a vector");
-        let record = behaviour(id);
-        assert_eq!(record.id, id);
-        assert_eq!(record.switch, Switch::Fixed);
-        assert_eq!(
-            record.kind,
-            if id == BehaviourId::BoxOverlap {
-                Kind::Quirk
-            } else {
-                Kind::Mechanic
-            }
-        );
-        assert_ne!(record.checked, "");
+        vector.run();
     }
     assert_eq!(SHOT_SLOTS.len(), 5);
     Ok(())

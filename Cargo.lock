@@ -188,7 +188,6 @@ dependencies = [
 name = "game_random"
 version = "0.1.0"
 dependencies = [
- "enum-map",
  "serde",
  "toml",
  "types",
@@ -199,7 +198,6 @@ dependencies = [
 name = "game_sprite_budget"
 version = "0.1.0"
 dependencies = [
- "enum-map",
  "serde",
  "toml",
  "types",
@@ -210,7 +208,6 @@ dependencies = [
 name = "game_time"
 version = "0.1.0"
 dependencies = [
- "enum-map",
  "serde",
  "toml",
  "types",
@@ -338,7 +335,6 @@ dependencies = [
 name = "samus_health"
 version = "0.1.0"
 dependencies = [
- "enum-map",
  "serde",
  "toml",
  "types",

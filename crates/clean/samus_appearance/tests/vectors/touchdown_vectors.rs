@@ -7,7 +7,7 @@ use serde::Deserialize;
 use types::Side;
 
 use super::body_vectors::{ArtContent, point};
-use super::{behaviour, figure, read_file};
+use super::{figure, read_file};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -38,7 +38,9 @@ enum Arrival {
 pub struct ArrivalVector {
     id: String,
     source: String,
-    pub(super) entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    pub(super) _entries: Vec<String>,
     moves: Option<Moves>,
     half_heights: Vec<(String, u16)>,
     arrival: Arrival,
@@ -99,9 +101,6 @@ impl ArrivalVector {
 fn dust_arrival_vectors() {
     let (file, _) = read_file();
     for vector in &file.dust_arrival {
-        for entry in &vector.entries {
-            behaviour(entry);
-        }
         vector.run();
     }
     println!("{} dust arrival vectors passed", file.dust_arrival.len());
@@ -119,7 +118,9 @@ enum Report {
 pub struct AtmosphereVector {
     id: String,
     source: String,
-    pub(super) entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    pub(super) _entries: Vec<String>,
     touchdown: bool,
     air: AirName,
     figure: String,
@@ -140,9 +141,6 @@ enum AirName {
 fn touchdown_atmosphere_vectors() {
     let (file, _) = read_file();
     for vector in &file.touchdown_atmosphere {
-        for entry in &vector.entries {
-            behaviour(entry);
-        }
         let moves = HerMoves::Moved {
             pose_change: None,
             centre: point(VIEW),

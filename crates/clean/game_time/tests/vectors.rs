@@ -1,12 +1,10 @@
 //! Runs the game-time vectors through the public clock model.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::error::Error;
 
-use enum_map::enum_len;
-use game_time::{BEHAVIOURS, BehaviourId, Clock, PlayTime, QualifiedOpportunity};
+use game_time::{Clock, PlayTime, QualifiedOpportunity};
 use serde::Deserialize;
-use types::{Checked, Kind, Switch};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -36,7 +34,6 @@ enum Source {
 fn play_time_vectors() -> Result<(), Box<dyn Error>> {
     let vectors: Vectors = toml::from_str(&vector_file::read("game-time")?)?;
     let mut completed = HashMap::new();
-    let mut covered = HashSet::new();
 
     for vector in vectors.vector {
         let id = &vector.id;
@@ -58,7 +55,6 @@ fn play_time_vectors() -> Result<(), Box<dyn Error>> {
             completed.insert(vector.id, clock.time()).is_none(),
             "duplicate vector id"
         );
-        covered.insert(BehaviourId::PlayTimeAdvance);
         if vector.source == Source::Recorded {
             assert_eq!(
                 vector.before.frames.get().saturating_add(1),
@@ -67,7 +63,6 @@ fn play_time_vectors() -> Result<(), Box<dyn Error>> {
         }
     }
 
-    assert_catalogue(&covered);
     Ok(())
 }
 
@@ -87,16 +82,4 @@ fn start_clock(
     let mut clock = Clock::restore(vector.after);
     clock.set(vector.before);
     Ok(clock)
-}
-
-fn assert_catalogue(covered: &HashSet<BehaviourId>) {
-    assert_eq!(BEHAVIOURS.len(), enum_len::<BehaviourId>());
-    let catalogued: HashSet<_> = BEHAVIOURS.iter().map(|entry| entry.id).collect();
-    assert_eq!(catalogued.len(), BEHAVIOURS.len());
-    assert_eq!(&catalogued, covered);
-    for behaviour in BEHAVIOURS {
-        assert_eq!(behaviour.kind, Kind::Mechanic);
-        assert_eq!(behaviour.switch, Switch::Fixed);
-        assert_eq!(behaviour.checked, Checked::ByVectors);
-    }
 }

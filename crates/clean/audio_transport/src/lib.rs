@@ -19,7 +19,6 @@
 /// Producer's admitted cue queue allowance, distinct from movement request metadata.
 pub use types::audio::CueAllowance as QueueAllowance;
 pub use types::audio::*;
-pub mod catalogue;
 mod effects;
 pub mod frame;
 mod music;

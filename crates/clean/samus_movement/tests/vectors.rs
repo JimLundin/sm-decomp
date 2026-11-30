@@ -12,16 +12,16 @@
 use core::cell::RefCell;
 use core::num::Wrapping;
 use samus_movement::{
-    Bounces, CATALOGUE, Carry, Choices, Dashing, Direction, DirectionalTravels, DrawnJumpHistory,
-    Frame, FrameBefore, Getaway, Hit, JumpButton, JumpHeld, Knockback, Met, Moment, Outcome, Phase,
-    Push, PushFrames, Question, Refused, Rules, Run, Samus, Seat, SpeedCap, TravelDistance,
-    TravelKind, TravelledDistances, Unmoved, Vertical, WallTest,
+    Bounces, Carry, Choices, Dashing, Direction, DirectionalTravels, DrawnJumpHistory, Frame,
+    FrameBefore, Getaway, Hit, JumpButton, JumpHeld, Knockback, Met, Moment, Outcome, Phase, Push,
+    PushFrames, Question, Refused, Rules, Run, Samus, Seat, SpeedCap, TravelDistance, TravelKind,
+    TravelledDistances, Unmoved, Vertical, WallTest,
 };
 use serde::Deserialize;
 use types::{
-    Action, Aim, Block, Body, Buttons, Cell, Checked, ClipEnd, Facing, Fixed, GridCell, Gun,
-    Heading, Hitbox, Item, LandedFrom, Legs, Pair, Parity, Parts, Pose, Position, Px, Radius, Set,
-    Side, Slope, SlopeFaces, Span, SpanWay, Touch, Turn, Way, World, ZERO, button, fixed,
+    Action, Aim, Block, Body, Buttons, Cell, ClipEnd, Facing, Fixed, GridCell, Gun, Heading,
+    Hitbox, Item, LandedFrom, Legs, Pair, Parity, Parts, Pose, Position, Px, Radius, Set, Side,
+    Slope, SlopeFaces, Span, SpanWay, Touch, Turn, Way, World, ZERO, button, fixed,
 };
 
 /// One vector without a lead-in, played through the single step: her State and the frame's
@@ -180,8 +180,9 @@ struct JumpHistory {
     id: String,
     /// The record it comes from, or "constructed".
     source: String,
-    /// The spec's behaviours it exercises.
-    entries: Vec<String>,
+    /// The spec's behaviours it exercises, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     /// The history at the cut's start.
     before: HistoryTable,
     /// What the cut brings.
@@ -250,8 +251,9 @@ struct Vector {
     id: String,
     /// The record holding the checked frame's result, or "constructed".
     source: String,
-    /// The spec's behaviours it exercises.
-    entries: Vec<String>,
+    /// The spec's behaviours it exercises, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     /// The rules, where they aren't the reference's.
     rules: Option<RulesTable>,
     /// The items switched on.
@@ -409,8 +411,9 @@ struct PoseStep {
     id: String,
     /// The record it comes from, or "constructed".
     source: String,
-    /// The spec's behaviours it exercises.
-    entries: Vec<String>,
+    /// The spec's behaviours it exercises, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     /// The items switched on.
     #[serde(default)]
     items: Vec<ItemName>,
@@ -1059,7 +1062,9 @@ impl DistanceMap {
 struct DistanceHistory {
     id: String,
     source: String,
-    entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     before: DistanceMap,
     refresh: bool,
     travels: Vec<MeasuredTravel>,
@@ -3398,7 +3403,9 @@ fn recorded_choice_tells_a_same_pose_choice_from_none() {
 struct GetawayVector {
     id: String,
     source: String,
-    entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     #[serde(default)]
     request: bool,
     #[serde(default)]
@@ -3885,7 +3892,9 @@ fn every_getaway_vector() {
 struct GetawayHistory {
     id: String,
     source: String,
-    entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     start_pose: Option<HistoryPose>,
     prior: HistoryPose,
     older: HistoryPose,
@@ -4309,46 +4318,6 @@ fn every_getaway_history_vector() {
     }
 }
 
-#[test]
-fn catalogue_matches_the_vectors() {
-    let ids: Vec<String> = CATALOGUE.iter().map(|b| format!("{:?}", b.id)).collect();
-    for (n, id) in ids.iter().enumerate() {
-        assert!(!ids[..n].contains(id), "{id} twice in the catalogue");
-    }
-    let file = file();
-    let exercised: Vec<&str> = file
-        .vector
-        .iter()
-        .flat_map(|v| &v.entries)
-        .chain(file.pose_step.iter().flat_map(|s| &s.entries))
-        .chain(file.distance_history.iter().flat_map(|h| &h.entries))
-        .chain(file.jump_history.iter().flat_map(|h| &h.entries))
-        .chain(file.getaway.iter().flat_map(|g| &g.entries))
-        .chain(file.getaway_history.iter().flat_map(|g| &g.entries))
-        .chain(file.created.iter().flat_map(|c| &c.entries))
-        .chain(file.stood.iter().flat_map(|s| &s.entries))
-        .map(String::as_str)
-        .collect();
-    for entry in &exercised {
-        assert!(
-            ids.iter().any(|id| id == entry),
-            "{entry} is not in the catalogue"
-        );
-    }
-    // An entry the spec checks on the original alone needs no vector; one it checks by vectors
-    // needs one.
-    let unexercised: Vec<String> = CATALOGUE
-        .iter()
-        .filter(|b| b.checked == Checked::ByVectors)
-        .map(|b| format!("{:?}", b.id))
-        .filter(|id| !exercised.contains(&id.as_str()))
-        .collect();
-    assert!(
-        unexercised.is_empty(),
-        "entries no vector exercises: {unexercised:?}"
-    );
-}
-
 // ---- Newly created Samuses and the intro's stands (spec `NewlyCreated`,
 // `TheIntroStandsHerLeft`): the file's `[[created]]` and `[[stood]]` tables.
 
@@ -4360,8 +4329,9 @@ struct CreatedVector {
     id: String,
     /// The record whose State the creation leaves, or "constructed".
     source: String,
-    /// The spec's behaviours it exercises.
-    entries: Vec<String>,
+    /// The spec's behaviours it exercises, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     /// What the creator hands in.
     creation: Creation,
     /// Her whole State as she is made, every part compared.
@@ -4377,8 +4347,9 @@ struct StoodVector {
     id: String,
     /// The record whose State the stand leaves, or "constructed".
     source: String,
-    /// The spec's behaviours it exercises.
-    entries: Vec<String>,
+    /// The spec's behaviours it exercises, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     /// Her whole State before the stand.
     before: WholeState,
     /// Her whole State after it, every part compared.

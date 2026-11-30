@@ -1,5 +1,4 @@
-//! The HUD's vectors (`scenarios/vectors/interface-hud.toml`) run through the model, and the catalogue
-//! checked against them.
+//! The HUD's vectors (`scenarios/vectors/interface-hud.toml`) run through the model.
 //!
 //! The file is read with `toml` and `serde` into the shape declared once below, every table of
 //! it closed to keys the file's header doesn't define, every name an enum of the names it does,
@@ -53,7 +52,9 @@ mod shape {
         pub id: String,
         #[serde(rename = "source")]
         pub _source: Source,
-        pub entries: Vec<String>,
+        /// The entries it checks, which `tests/spec.rs` holds to the spec.
+        #[serde(rename = "entries")]
+        pub _entries: Vec<String>,
         pub rules: Option<RulesIn>,
         pub frame: u8,
         pub energy: [u16; 2],
@@ -164,7 +165,9 @@ mod shape {
         pub id: String,
         #[serde(rename = "source")]
         pub _source: CountdownSource,
-        pub entries: Vec<String>,
+        /// The entries it checks, which `tests/spec.rs` holds to the spec.
+        #[serde(rename = "entries")]
+        pub _entries: Vec<String>,
         pub picture: CountdownPictureIn,
         pub figure_pieces: Option<FiguresIn>,
         pub expected: Option<CountdownExpected>,
@@ -264,10 +267,14 @@ mod shape {
     #[serde(deny_unknown_fields)]
     pub struct CountdownIn {
         pub id: String,
-        pub scope: CountdownScope,
+        /// Read only to refuse a scope the file doesn't name.
+        #[serde(rename = "scope")]
+        pub _scope: CountdownScope,
         #[serde(rename = "source")]
         pub _source: CountdownSource,
-        pub entries: Vec<String>,
+        /// The entries it checks, which `tests/spec.rs` holds to the spec.
+        #[serde(rename = "entries")]
+        pub _entries: Vec<String>,
         pub before: CurrentCountdownIn,
         pub expected: CountdownExpected,
         pub after: CurrentCountdownIn,
@@ -327,7 +334,9 @@ mod shape {
         /// Read only to refuse a source the header doesn't name.
         #[serde(rename = "source")]
         pub _source: Source,
-        pub entries: Vec<String>,
+        /// The entries it checks, which `tests/spec.rs` holds to the spec.
+        #[serde(rename = "entries")]
+        pub _entries: Vec<String>,
         pub rules: Option<RulesIn>,
         #[serde(default)]
         pub step: StepIn,
@@ -760,12 +769,12 @@ mod convert {
 
     use super::shape::{
         AfterIn, BeforeIn, BegunIn, BossName, BossScreensIn, CancelIn, CountdownExpected,
-        CountdownFrameIn, CountdownIn, CountdownPictureIn, CountdownScope, CountdownStepIn,
-        CurrentCountdownIn, DormantIn, DrawIn, DropWhatIn, DropWhenIn, DroppedIn, Equipment,
-        FigureName, FiguresIn, IconsIn, InputsIn, ItemName, LayoutIn, MapIn, MiniMapIn, MovedByIn,
-        MuteIn, OpeningPlaceIn, PictureIn, PicturesIn, PlaceIn, PlacedFigureIn, PlacingIn,
-        PreviewPlaceIn, RoomIn, RulesIn, SelectIn, ShownIn, ShownPictureIn, StartupIn,
-        StartupObservedIn, StepIn, TileIn, UnshownIn, VectorFile, VectorIn,
+        CountdownFrameIn, CountdownIn, CountdownPictureIn, CountdownStepIn, CurrentCountdownIn,
+        DormantIn, DrawIn, DropWhatIn, DropWhenIn, DroppedIn, Equipment, FigureName, FiguresIn,
+        IconsIn, InputsIn, ItemName, LayoutIn, MapIn, MiniMapIn, MovedByIn, MuteIn, OpeningPlaceIn,
+        PictureIn, PicturesIn, PlaceIn, PlacedFigureIn, PlacingIn, PreviewPlaceIn, RoomIn, RulesIn,
+        SelectIn, ShownIn, ShownPictureIn, StartupIn, StartupObservedIn, StepIn, TileIn, UnshownIn,
+        VectorFile, VectorIn,
     };
 
     /// The HUD's rows (Notation).
@@ -1540,11 +1549,6 @@ mod convert {
         value.try_into().ok()
     }
 
-    /// Whether a countdown case runs the model, rather than checking only the HUD's refusal.
-    pub fn runs_the_model(case: &CountdownIn) -> bool {
-        case.scope == CountdownScope::Model
-    }
-
     /// A State with every part set apart from the defaults: varied cells, values last shown,
     /// a one-shot selection, explored cells and the mini-map off.
     #[expect(
@@ -2132,13 +2136,9 @@ mod convert {
     }
 }
 
-use interface_hud::{BehaviourId, CATALOGUE, Checked, HudEvent};
-
 use crate::convert::{
-    check_startup_observed, figure_pieces, load, load_changed, pictures, runs_the_model,
-    setup_then_quiet_frame,
+    check_startup_observed, figure_pieces, load, load_changed, pictures, setup_then_quiet_frame,
 };
-use crate::shape::VectorIn;
 
 #[test]
 fn every_startup_passes() {
@@ -2348,21 +2348,6 @@ fn an_input_outside_its_step_fails_a_vector() {
             "{to} was run"
         );
     }
-}
-
-/// The entry's name in the spec: its variant's.
-fn name(id: BehaviourId) -> String {
-    format!("{id:?}")
-}
-
-/// The entries a vector exercises: those it lists, and the outputs whose events it expects
-/// (spec: `Switching`, `SwitchClick`).
-fn exercised(vector: &VectorIn) -> impl Iterator<Item = String> + '_ {
-    let outputs = vector.after.events.iter().map(|event| match event.0 {
-        HudEvent::Switched { .. } => "Switching".to_owned(),
-        HudEvent::Click => "SwitchClick".to_owned(),
-    });
-    vector.entries.iter().cloned().chain(outputs)
 }
 
 #[test]
@@ -2595,53 +2580,20 @@ fn a_wrong_layout_fails_its_case() {
 }
 
 #[test]
-fn ids_are_unique_and_entries_are_in_the_catalogue() {
+fn ids_are_unique() {
     let file = load().unwrap();
     let mut ids = std::collections::BTreeSet::new();
     let rows = file
         .vector
         .iter()
-        .map(|v| (&v.id, &v.entries))
-        .chain(file.countdown.iter().map(|v| (&v.id, &v.entries)))
-        .chain(file.countdown_layout.iter().map(|v| (&v.id, &v.entries)))
-        .chain(file.startup.iter().map(|v| (&v.id, &v.entries)));
+        .map(|v| &v.id)
+        .chain(file.countdown.iter().map(|v| &v.id))
+        .chain(file.countdown_layout.iter().map(|v| &v.id))
+        .chain(file.startup.iter().map(|v| &v.id));
     for record in &file.startup_observed {
         assert!(ids.insert(&record.id), "{} appears twice", record.id);
     }
-    for (id, entries) in rows {
+    for id in rows {
         assert!(ids.insert(id), "{id} appears twice");
-        for entry in entries {
-            assert!(
-                CATALOGUE.iter().any(|b| name(b.id) == *entry),
-                "{id} lists {entry}, which the catalogue lacks"
-            );
-        }
-    }
-}
-
-#[test]
-fn the_catalogue_lists_the_specs_30_entries() {
-    assert_eq!(CATALOGUE.len(), 30);
-}
-
-#[test]
-fn every_entry_checked_by_vectors_has_one() {
-    let file = load().unwrap();
-    let checked = CATALOGUE.iter().filter(|b| b.checked == Checked::ByVectors);
-    for behaviour in checked {
-        let name = name(behaviour.id);
-        assert!(
-            file.vector.iter().any(|v| exercised(v).any(|e| e == name))
-                || file
-                    .countdown
-                    .iter()
-                    .any(|case| runs_the_model(case) && case.entries.contains(&name))
-                || file
-                    .countdown_layout
-                    .iter()
-                    .any(|case| case.entries.contains(&name))
-                || file.startup.iter().any(|case| case.entries.contains(&name)),
-            "no vector exercises {name}"
-        );
     }
 }

@@ -10,14 +10,16 @@ use samus_appearance::{
 use serde::Deserialize;
 use types::{Pair, Side, set_of};
 
-use super::{behaviour, frame, kept, moving_content, play, read_file, untouched};
+use super::{frame, kept, moving_content, play, read_file, untouched};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DustVector {
     id: String,
     source: String,
-    pub(super) entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    pub(super) _entries: Vec<String>,
     before: Puff,
     inputs: DrawInputs,
     after: Puff,
@@ -178,9 +180,6 @@ impl DustVector {
 fn wall_jump_dust_vectors() {
     let (file, _) = read_file();
     for vector in &file.wall_jump_dust {
-        for entry in &vector.entries {
-            behaviour(entry);
-        }
         vector.run();
     }
     println!(

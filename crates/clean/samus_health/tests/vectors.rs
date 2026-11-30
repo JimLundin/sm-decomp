@@ -2,11 +2,11 @@
 //! a start of play), and save-and-restore checks.
 
 use samus_health::{
-    BehaviourId, EnergyAmount, EnergyLoss, Impact, PlayedFrame, ProtectionFrames, Rules, State,
-    Warning, WarningSound, behaviour,
+    EnergyAmount, EnergyLoss, Impact, PlayedFrame, ProtectionFrames, Rules, State, Warning,
+    WarningSound,
 };
 use serde::Deserialize;
-use types::{Checked, Kind, Switch, WholeEnergy};
+use types::WholeEnergy;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -21,7 +21,7 @@ struct Vectors {
 struct Vector {
     id: String,
     source: Source,
-    entries: Vec<BehaviourId>,
+    entries: Vec<String>,
     before: Snapshot,
     after: Option<Snapshot>,
     sound: Option<WarningSound>,
@@ -278,10 +278,6 @@ fn samus_health_vectors() -> TestResult {
             assert_eq!(verify(vector, carried)?, verify(vector, fresh)?);
         }
     }
-    for id in BehaviourId::ALL {
-        assert!(modelled.iter().any(|v| v.entries.contains(&id)));
-        assert_eq!(behaviour(id).id, id);
-    }
     let witness = modelled
         .iter()
         .find(|v| v.source == Source::Recorded)
@@ -305,7 +301,7 @@ fn integration_admission_metadata_is_not_model_coverage() -> TestResult {
             Some(EvidenceKind::IntegrationAdmission)
         );
         assert_eq!(vector.unsupported, Some(true));
-        assert_eq!(vector.entries, Vec::<BehaviourId>::new());
+        assert_eq!(vector.entries, Vec::<String>::new());
         assert!(vector.after.is_none());
         assert!(vector.sound.is_none());
         assert!(vector.rules.is_none());
@@ -417,37 +413,7 @@ fn excess_fractional_loss_clears_nonzero_starting_fraction() -> TestResult {
 }
 
 #[test]
-fn catalogue_metadata_and_checked_ranges() -> TestResult {
-    let loss = behaviour(BehaviourId::PeriodicLoss);
-    assert_eq!(
-        (loss.kind, loss.switch, loss.checked),
-        (Kind::Mechanic, Switch::Fixed, Checked::ByVectors)
-    );
-    let warning = behaviour(BehaviourId::LowEnergyWarning);
-    assert_eq!(
-        (warning.kind, warning.switch, warning.checked),
-        (Kind::Output, Switch::Parameter, Checked::ByVectors)
-    );
-    let tail = behaviour(BehaviourId::TailHit);
-    assert_eq!(
-        (tail.kind, tail.switch, tail.checked),
-        (Kind::Mechanic, Switch::Fixed, Checked::ByVectors)
-    );
-    let timing = behaviour(BehaviourId::ProtectionTime);
-    assert_eq!(
-        (timing.kind, timing.switch, timing.checked),
-        (Kind::Timing, Switch::Fixed, Checked::ByVectors)
-    );
-    let refill = behaviour(BehaviourId::EnergyRefilled);
-    assert_eq!(
-        (refill.kind, refill.switch, refill.checked),
-        (Kind::Mechanic, Switch::Fixed, Checked::ByVectors)
-    );
-    let start = behaviour(BehaviourId::PlayStarts);
-    assert_eq!(
-        (start.kind, start.switch, start.checked),
-        (Kind::Mechanic, Switch::Fixed, Checked::ByVectors)
-    );
+fn checked_ranges() -> TestResult {
     assert_eq!(Rules::REFERENCE.warning_threshold.get(), 30);
     assert_eq!(WholeEnergy::MAX.get(), 32767);
     assert!(WholeEnergy::new(32768).is_none());

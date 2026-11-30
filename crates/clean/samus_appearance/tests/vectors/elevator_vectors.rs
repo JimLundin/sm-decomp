@@ -11,13 +11,15 @@ use samus_appearance::{
 use serde::Deserialize;
 use types::{Action, Aim, Body, Facing, Gun, Legs, Pair, Pose, Side};
 
-use super::{behaviour, read_file};
+use super::read_file;
 
 #[derive(Deserialize)]
 pub struct ElevatorVector {
     id: String,
     source: String,
-    pub(super) entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    pub(super) _entries: Vec<String>,
     #[serde(flatten)]
     case: Case,
 }
@@ -442,9 +444,6 @@ fn elevator_body_vectors() {
     let mut observation_only = 0;
     for vector in &file.elevator_body {
         let id = format!("{} ({})", vector.id, vector.source);
-        for entry in &vector.entries {
-            behaviour(entry);
-        }
         match &vector.case {
             Case::Drawing(case) => case.check(&id, &art),
             Case::OutsidePose(case) => case.check(&id, &art),

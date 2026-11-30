@@ -44,13 +44,12 @@
 //! sound request, not a promise that a sound is heard.
 //!
 //! The values the rules read, every Parameter the spec lists, are in `Rules`, which has no
-//! default: each entry takes the caller's, and `Rules::reference` holds the spec's. `CATALOGUE` lists one behaviour per spec entry.
+//! default: each entry takes the caller's, and `Rules::reference` holds the spec's.
 #![expect(
     clippy::doc_markdown,
     reason = "docs name a spec entry as the spec writes it, Spec: Name, keeping backticks for Rust items"
 )]
 
-mod catalogue;
 mod countdown;
 mod events;
 mod figures;
@@ -70,7 +69,6 @@ mod status_bar;
 mod step;
 mod tile;
 
-pub use catalogue::{Behaviour, BehaviourId, CATALOGUE};
 pub use countdown::{
     BegunCountdown, Countdown, CountdownAge, CountdownAnswer, CountdownExpiry, CountdownInputs,
     CountdownPicture, CountdownPlace, CountdownRuns, FinishedFrames, PassageDraws, PicturePlace,
@@ -97,7 +95,4 @@ pub use state::{HudState, MiniMapPower, Selection, Shown};
 pub use step::FrameOutputs;
 pub use tile::{ColourSet, HudGrid, Tile};
 pub use types::sprite_budget::{Draw, Pieces};
-pub use types::{Checked, Flip, Kind, Look, Pair, Picture, Screen, Switch};
-
-#[cfg(test)]
-mod tests;
+pub use types::{Flip, Look, Pair, Picture, Screen};

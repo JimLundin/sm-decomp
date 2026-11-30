@@ -15,10 +15,8 @@
 //!    resolved choice, and [`control_turn`] for what runs;
 //! 4. movement and animation, which are samus-movement's and samus-appearance's.
 
-mod catalogue;
 mod control;
 mod state;
 
-pub use catalogue::{Behaviour, BehaviourId, CATALOGUE};
 pub use control::{ControlTurn, control_turn};
 pub use state::{IntroTurnsState, PoseBodies, PoseHistory};

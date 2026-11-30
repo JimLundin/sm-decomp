@@ -11,7 +11,7 @@ use serde::Deserialize;
 use types::sprite_budget::Placing;
 use types::{Pair, Parity};
 
-use super::{behaviour, figure, read_file};
+use super::{figure, read_file};
 
 /// A look as the file writes it: a figure and its displayed step.
 #[derive(Clone, Deserialize)]
@@ -164,7 +164,9 @@ struct Draw {
 pub struct BodyPictureVector {
     id: String,
     source: String,
-    pub(super) entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    pub(super) _entries: Vec<String>,
     look: Look,
     centre: [u16; 2],
     camera: [u16; 2],
@@ -239,9 +241,6 @@ impl BodyPictureVector {
 fn body_picture_vectors() {
     let (file, _) = read_file();
     for vector in &file.body_picture {
-        for entry in &vector.entries {
-            behaviour(entry);
-        }
         vector.run();
     }
     println!("{} body picture vectors passed", file.body_picture.len());
@@ -252,7 +251,9 @@ fn body_picture_vectors() {
 pub struct PushVector {
     id: String,
     source: String,
-    pub(super) entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    pub(super) _entries: Vec<String>,
     start: u8,
     hit: Option<num::NonZeroU8>,
     at_draw: u8,
@@ -266,9 +267,6 @@ pub struct PushVector {
 fn push_at_the_draw_vectors() {
     let (file, _) = read_file();
     for vector in &file.push_at_draw {
-        for entry in &vector.entries {
-            behaviour(entry);
-        }
         assert_eq!(
             PushTime(vector.start).at_the_draw(vector.hit),
             PushTime(vector.at_draw),
@@ -285,7 +283,9 @@ fn push_at_the_draw_vectors() {
 pub struct PassageVector {
     id: String,
     source: String,
-    pub(super) entries: Vec<String>,
+    /// The entries it checks, which `tests/spec.rs` holds to the spec.
+    #[serde(rename = "entries")]
+    pub(super) _entries: Vec<String>,
     protection: u16,
     push: u8,
     parity: Parity,
@@ -318,9 +318,6 @@ fn passage_body_vectors() {
         half_heights: Vec::new(),
     };
     for vector in &file.passage_body {
-        for entry in &vector.entries {
-            behaviour(entry);
-        }
         let drawing = PassageDrawing {
             body: BodyDrawing {
                 look,
