@@ -7,7 +7,7 @@ use crate::state::video::{
 use screens_flight::{FlightView, FrameReport, PlaneOverflow};
 use types::brightness::Blanking;
 
-pub(crate) fn write(registers: &mut Registers, report: &FrameReport) {
+pub fn write(registers: &mut Registers, report: &FrameReport) {
     let (mode, tilemap, tiles) = match report.view {
         FlightView::GunshipPlane => (BgMode::AFFINE, TilemapBase(0), TileBases(0)),
         FlightView::StationTiles => (BgMode(1), TilemapBase(0x5c), TileBases(6)),

@@ -15,7 +15,7 @@ impl Cut {
     }
 }
 
-pub(crate) fn step(
+pub fn step(
     state: &mut ZebesState,
     scene: &ZebesScene,
     rules: Rules,
