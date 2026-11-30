@@ -39,4 +39,4 @@ pub mod tileset;
 pub mod world;
 pub mod zebes;
 
-pub use content::{Places, content};
+pub use content::{Census, Places, content};

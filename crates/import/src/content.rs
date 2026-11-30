@@ -1,3 +1,7 @@
+mod census;
+
+pub use census::Census;
+
 use data::assets::{
     Ceres, Content, Looks, RoomGraphics, Rooms, Scenes, Screens, world::rooms::MAGNET_STAIRS_ROOM,
 };
@@ -31,6 +35,7 @@ fn rooms(rom: Lorom<'_>) -> Result<Rooms, Refused> {
 }
 
 pub struct Places {
+    pub census: Census,
     pub intro: intro::Places,
     pub projectile: projectile::Places,
     pub samus_poses: samus::rom_tables::records::Poses,
@@ -178,6 +183,7 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
     Ok((
         content,
         Places {
+            census: census::read(rom)?,
             intro: intro_places,
             projectile,
             samus_poses: samus.poses,

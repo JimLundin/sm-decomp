@@ -233,6 +233,7 @@ dependencies = [
  "canonical",
  "data",
  "enum-map",
+ "run_progress",
  "samus_appearance",
  "serde",
  "serde-big-array",

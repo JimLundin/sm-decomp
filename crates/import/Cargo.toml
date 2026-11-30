@@ -8,6 +8,7 @@ description = "The importers: the player's ROM, read once at the edge, into our 
 
 [dependencies]
 data = { path = "../data" }
+run_progress = { path = "../clean/run_progress" }
 samus_appearance = { path = "../clean/samus_appearance" }
 types = { path = "../clean/types" }
 enum-map.workspace = true
