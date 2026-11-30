@@ -99,7 +99,6 @@ pub enum ShaftRoute {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShaftPictureOpportunity {
-    /// No new drawing, draw-time shake spend or refresh. Publication stays with the scheduler.
     Hold,
     Prepare(ShaftPreparation),
 }
@@ -111,7 +110,6 @@ pub struct ShaftPreparation {
 }
 
 impl ShaftPictureOpportunity {
-    /// Use the room schedule, not the visibility of the overlay or the publication timing.
     #[must_use]
     pub const fn for_turn(
         route: ShaftRoute,
@@ -138,8 +136,6 @@ impl ShaftPictureOpportunity {
         })
     }
 
-    /// A held picture does not consume the contributions. For a new picture,
-    /// supply contributions in their owner's order within each drawing key.
     #[must_use]
     pub fn compose<T, H>(
         self,
@@ -158,19 +154,16 @@ impl ShaftPictureOpportunity {
 }
 
 impl ShaftPreparation {
-    /// Offer one dust visit even if the ordinary body is hidden by flicker.
     #[must_use]
     pub const fn dust_visit(self) -> bool {
         self.ordinary_play
     }
 
-    /// The turn that reaches and locks the elevator still uses the ordinary body.
     #[must_use]
     pub const fn body_choice(self) -> BodyChoice {
         self.body
     }
 
-    /// Whether to request this row on the new picture. Its owner may still omit the draw.
     #[must_use]
     pub fn includes(self, order: ShaftPictureOrder) -> bool {
         match order {
@@ -184,7 +177,6 @@ impl ShaftPreparation {
     }
 }
 
-/// Earlier rows sort first. Slot keys rank effects and vents within their own rows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ShaftPictureOrder {
     Countdown,
@@ -203,14 +195,12 @@ pub struct FigureRequest {
     pub order: ShaftPictureOrder,
 }
 
-/// A sprite carries the owner's complete draw payload, including its sprite-budget draw.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShaftContribution<T, H = T> {
     Sprite {
         order: ShaftPictureOrder,
         draw: T,
     },
-    /// Appearance supplies a horizontal position but uses no sprite slot.
     HorizontalDust(H),
 }
 
