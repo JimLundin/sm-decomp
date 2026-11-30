@@ -30,4 +30,17 @@ A ✓ marks a stretch completed in a single run from power-on. The first stretch
 | The escape | `······························━━━━━·····` | `████████████████████`&nbsp;✓ | [#757](https://github.com/JimLundin/sm-decomp/issues/757) |
 | The explosion and the flight to Zebes | `··································━━━━━━` | `████████████████████`&nbsp;✓ | [#757](https://github.com/JimLundin/sm-decomp/issues/757) |
 
+## Lines by language
+
+![Line counts and share of repository lines by language and file format][lines]
+
+CI counts tracked text on `main`, including tests, documentation and configuration.
+Each share uses physical lines.
+
+[Browse the code map][map] · [Download the per-file CSV][csv]
+
+[lines]: https://raw.githubusercontent.com/JimLundin/sm-decomp/codebase-report/languages.svg
+[map]: https://github.com/JimLundin/sm-decomp/tree/codebase-report
+[csv]: https://raw.githubusercontent.com/JimLundin/sm-decomp/codebase-report/files.csv
+
 Building and checking it are in [BUILDING](docs/BUILDING.md).

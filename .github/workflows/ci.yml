@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: Indexed case ID, exact verify library test name, played for the M0 room alone, or replay::played::tests::reviewed_runs_hold to hold every reviewed played run (empty runs full CI)
+        description: codebase-report for repository line counts, indexed case ID, exact verify library test name, played for the M0 room alone, or replay::played::tests::reviewed_runs_hold to hold every reviewed played run (empty runs full CI)
         type: string
         required: false
 
@@ -135,8 +135,63 @@ jobs:
         with:
           cache: checks
 
+  codebase-report:
+    if: inputs.target == '' || inputs.target == 'codebase-report'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/tools
+      - name: Install the pinned line counter
+        working-directory: ${{ runner.temp }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "v$SCC" -R boyter/scc -p scc_Linux_x86_64.tar.gz -p checksums.txt
+          sha256sum --check --ignore-missing checksums.txt
+          mkdir -p bin
+          tar -xzf scc_Linux_x86_64.tar.gz -C bin scc
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+      - name: Generate the language dashboard, directory map and file counts
+        run: uv run --project tools --locked codebase-report "$RUNNER_TEMP/codebase-report"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: codebase-report
+          path: ${{ runner.temp }}/codebase-report/
+          if-no-files-found: error
+
+  publish-codebase-report:
+    needs: codebase-report
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    concurrency: publish-codebase-report
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: codebase-report
+          path: report
+      - name: Check that the report still describes main
+        id: snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$GITHUB_SHA" = "$latest" ]]; then echo 'current=true' >>"$GITHUB_OUTPUT"; fi
+      - uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453
+        if: steps.snapshot.outputs.current == 'true'
+        with:
+          github_token: ${{ github.token }}
+          publish_branch: codebase-report
+          publish_dir: ./report
+          enable_jekyll: true
+
   target:
-    if: inputs.target != ''
+    if: inputs.target != '' && inputs.target != 'codebase-report'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:

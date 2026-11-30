@@ -6,8 +6,9 @@ import tempfile
 from pathlib import Path
 lazy from collections.abc import Sequence
 
-from ordered import FrozenOrderedDict
+from ordered import FrozenList, FrozenOrderedDict
 
+from sm_tools.ci.core.codebase import FileLines
 from sm_tools.ci.core.volume import (
     BINARY,
     SCC,
@@ -34,17 +35,32 @@ def output(command: Sequence[str], root: Path) -> str:
     return done.output()
 
 
+def scc_files(
+    scc: str, root: Path, options: Sequence[str]
+) -> FrozenList[FileLines]:
+    table = output(
+        (scc, "--no-cocomo", "--by-file", "--format", "csv", *options), root
+    )
+    return FrozenList(
+        FileLines(
+            row["Provider"],
+            "Other text" if row["Language"] == "Unknown" else row["Language"],
+            int(row["Lines"]),
+            int(row["Code"]),
+            int(row["Comments"]),
+            int(row["Blanks"]),
+        )
+        for row in csv.DictReader(io.StringIO(table))
+    )
+
+
 def counts(checkout: Path, scc: str) -> Counts:
     root = checkout.resolve()
     binary = crates(output(BINARY, root), str(root))
     if refused := no_app(binary, str(root)):
         raise SystemExit(refused)
-    table = output((scc, *SCC, *(f"{name}/src" for name in binary)), root)
-    files = tuple(
-        (row.get("Provider", ""), int(row.get("Code") or 0))
-        for row in csv.DictReader(io.StringIO(table))
-    )
-    return counted(files, binary)
+    files = scc_files(scc, root, (*SCC, *(f"{name}/src" for name in binary)))
+    return counted(tuple((f.path, f.code) for f in files), binary)
 
 
 def at(revision: str, root: Path, scc: str) -> Counts:
