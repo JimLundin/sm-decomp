@@ -368,7 +368,7 @@ leaks = [
 decisions = 4
 
 ["crates/game/src/production/shaft_entry.rs"]
-decisions = 22
+decisions = 20
 
 ["crates/game/src/production/sprite_budget.rs"]
 decisions = 17
