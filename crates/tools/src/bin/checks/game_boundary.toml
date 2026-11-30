@@ -130,7 +130,7 @@ leaks = [
 ]
 
 ["crates/game/src/production/played/departure/display.rs"]
-decisions = 13
+decisions = 12
 leaks = [
     "4.2, screens_zebes: the flight's display settings",
 ]
@@ -337,7 +337,7 @@ leaks = [
 ]
 
 ["crates/game/src/production/played/zebes.rs"]
-decisions = 27
+decisions = 25
 leaks = [
     "4.2, screens_zebes: ReplaceActive becomes stop-all, then start",
 ]

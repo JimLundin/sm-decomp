@@ -46,6 +46,7 @@ word. Loading checks the same bounds as construction. Positive word counts use
 | `light::Level` | brightness level, 0 to 15 | byte | [LightFades][light] |
 | `light::Levels` | levels per step, 1 to 15 | byte | [The fade table][fade-table] |
 | `light::FadeCount` | frames, 0 to 32,768 | word | [LightFades][light] |
+| `plane::PlaneZoom` | zoom in 256ths, 0 to 32,767 | word | [PlaneZoomStaysInRange][plane-zoom] |
 | `options::BlockSize` | pixels per side minus 1, 0 to 15 | byte | [Dissolve][dissolve] |
 | `room_cell::DoorPlace` | door index, 0 to 127 | byte | [DoorCells][door-cells] |
 | `room_cell::ShapeNumber` | slope shape index, 0 to 31 | byte | [SlopeCells][slope-cells] |
@@ -90,6 +91,7 @@ bounded_end_steps! {
 [light]: ../behaviours/screen-light.md#lightfades
 [fade-table]: ../behaviours/screen-light.md#the-fade-table
 [dissolve]: ../behaviours/screens-options.md#dissolve
+[plane-zoom]: ../behaviours/plane.md#planezoomstaysinrange
 [door-cells]: ../behaviours/world-blocks.md#doorcells
 [slope-cells]: ../behaviours/world-blocks.md#slopecells
 
@@ -102,7 +104,7 @@ bounded_end_steps! {
 | `types::light` | the screen's light, blank or lit at a level from 0 to 15, a fade's count, and one rule that fades the light by a row | a fade row: which way, how many levels a step, its pace and count convention, how it ends | screens-boot, screen-light |
 | `types::colour_effects` | runs of colours stepped through timed samples, and the places that hold the running ones | a colour effect: its colours, each sample's hold, what happens at its end | screens-departure, screens-explosion, screens-zebes, world-palette-effects |
 | `types::palette` (root) | `Colour`, `Palette`, `RowColours`: a colour, a palette of colours, a row of a palette | the colours as values; a change of colour is a colour effect | boss-ceres-ridley, interface-hud, samus-appearance, screens-arrival, screens-blackout, screens-departure, screens-flight, screens-intro, world-doors, world-haze, world-landing-load, world-palette-effects |
-| `types::plane` | a turning plane pose and its transform | an angle, zoom and signed scroll give a matrix and whole-pixel scroll | plane, screens-zebes, screens-flight, screens-explosion |
+| `types::plane` | a turning plane pose and its transform | an angle, checked zoom and signed `Pair<Fixed>` scroll give a matrix and whole-pixel scroll | plane, screens-zebes, screens-flight, screens-explosion |
 | `types::room_cell` | the room's cell: its kind, its mark and its look, as the room gives them | what a kind or a mark does, as each domain's own rule | world-blocks |
 | `types::sprite_budget` | the draws a frame hands the sprite budget, in the order the frame makes them, and the slots used so far | the draws a domain makes each frame, in its order | boss-ceres-ridley, game-sprite-budget, interface-hud, samus-appearance, screens-explosion, screens-flight |
 | `types::program` | a list of steps and a cursor that walks it: shows with their holds, go-tos, counted repeats, signals and spawns, and each family's own steps, which its owner answers | a script: its steps in order, each show's hold, where a go-to or a repeat leads, what a signal or a family step hands its owner | world-blocks |

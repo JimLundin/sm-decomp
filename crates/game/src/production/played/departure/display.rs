@@ -1,9 +1,9 @@
 use super::{explosion, zebes};
 use crate::state::video::{
     BgMode, Brightness, ColourMath, ColourWrite, Layer, Layers, Mode7Select, Mosaic, Oam,
-    Registers, Scroll, TileBases, TilemapBase, Video, Windows,
+    Registers, TileBases, TilemapBase, Video, Windows,
 };
-use types::zebes::FlightView;
+use types::{Pair, zebes::FlightView};
 
 pub(super) fn select(registers: &mut Registers, view: FlightView) {
     let flat = view == FlightView::MosaicPage;
@@ -33,17 +33,6 @@ pub(super) fn opening(video: &mut Video, view: FlightView) {
 fn light(registers: &mut Registers, shown: Option<u8>) {
     registers.forced_blank = shown.is_none();
     registers.brightness = Brightness(shown.unwrap_or(0));
-}
-
-const fn affine(registers: &mut Registers, matrix: [i16; 4], scroll: [i16; 2], pivot: [i16; 2]) {
-    registers.mode7.matrix = matrix;
-    registers.mode7.centre = pivot;
-    if let Some(layer) = registers.scroll.first_mut() {
-        *layer = Scroll {
-            x: scroll[0].cast_unsigned(),
-            y: scroll[1].cast_unsigned(),
-        };
-    }
 }
 
 fn publish(video: &mut Video, colours: &zebes::Colours, oam: &Oam) {
@@ -80,22 +69,13 @@ pub(super) fn flight(video: &mut Video, state: &zebes::State, out: &zebes::Outpu
             types::zebes::Brightness::Shown(level) => Some(level.get()),
         },
     );
-    let plane = picture.plane;
-    let word = |value: i32| {
-        let [low, high, ..] = value.to_le_bytes();
-        i16::from_le_bytes([low, high])
-    };
-    affine(
+    crate::exact::plane::write(
         regs,
-        [
-            plane.matrix.a,
-            plane.matrix.b,
-            plane.matrix.c,
-            plane.matrix.d,
-        ]
-        .map(word),
-        [plane.scroll.x, plane.scroll.y],
-        [plane.origin.x, plane.origin.y],
+        picture.plane,
+        Pair {
+            x: picture.origin.x,
+            y: picture.origin.y,
+        },
     );
     regs.mosaic = Mosaic(picture.mosaic.get().saturating_sub(1) << 4 | 1);
     if out.pages.is_some() {

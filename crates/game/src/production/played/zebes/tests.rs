@@ -1,10 +1,9 @@
 use super::Rules;
-use super::{Colours, Flow, LoadDestination, State};
+use super::{Colours, Cut, Flow, LoadDestination, State};
 use crate::state::video::Oam;
 use data::assets::zebes::{EffectContent, Zebes};
 use enum_map::EnumMap;
 use samus_health::{EnergyAmount, EnergyLoss, ProtectionFrames, Warning};
-use screens_zebes::FrameAdvance;
 use types::WholeEnergy;
 use types::colour_effects::{ColourEffectRef, ColourEffectsState};
 use types::zebes::{
@@ -95,7 +94,7 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
     assert_eq!(flight.validate(&content), Ok(()));
 
     let out = flight
-        .advance(&content, Rules::REFERENCE, FrameAdvance::Finished)
+        .advance(&content, Rules::REFERENCE, Cut::Finished)
         .unwrap();
     assert!(out.scene.requests.handoff.is_some());
     assert_eq!(flight.flow, Flow::Loading(LoadDestination::LandingSite));

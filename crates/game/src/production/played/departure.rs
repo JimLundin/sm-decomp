@@ -384,9 +384,9 @@ impl Carry {
         finished: bool,
     ) -> Result<zebes::Output, Fault> {
         let advance = if finished {
-            screens_zebes::FrameAdvance::Finished
+            zebes::Cut::Finished
         } else {
-            screens_zebes::FrameAdvance::BorrowedLag
+            zebes::Cut::BorrowedLag
         };
         let out = flight
             .advance(&content.flight, rules.flight, advance)
