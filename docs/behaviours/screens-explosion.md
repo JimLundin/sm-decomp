@@ -16,13 +16,16 @@ its start of the navigation light and its choice of sprite order and hidden piec
 T1 supplies completed scene frames. How many frames a cut takes, the setup's two
 included, is T1's. U1 receives song requests. Each cut is given U1's reply, whether music is
 still busy (`MusicBusy`), as a value with the cut. E2 installs the
-art, E4 transforms the affine plane, E1 encodes the scene's ordered draws, the sprite
+art. E4 draws the plane using the scene's [shared transform](plane.md#planetransforms),
+and E1 encodes the scene's ordered draws. The sprite
 budget places them, and the integrator loads the space palette on the scene's
 `ReplaceSpacePalette` edge. world-palette-effects stops the running colour effects and
 runs the navigation light when the scene asks. The scene names the light by world-palette-effects'
 own `ColourEffectRef`, so its start request carries that effect.
 E3 owns the line-window presentation and draws the station flash on request. State
 and outputs use imported `ExplosionScene` content.
+
+Mechanisms: types::colour_effects, types::plane, types::sprite_budget
 
 ## Values
 
@@ -32,7 +35,7 @@ and outputs use imported `ExplosionScene` content.
 | Dark wait | `DarkFrames`, finished frames left in the dark, 0 through 9, while Pending | SceneStartsDark, StationPictureArrives, the scheduler |
 | Light | `Brightness`, Blanked or Shown(level) with level 1 through 15 | StationBrightens, SceneBlacksOut, output |
 | Fade wait | 0 or 1 completed frame | StationBrightens, SceneBlacksOut |
-| Pose | `PlanePose`, angle in 256ths of a clockwise turn, zoom in 256ths of actual size, signed scroll in 65,536ths of a pixel | StationBrightens, StationBreaks, ShipDeparts, E4 |
+| Pose | `PlanePose`, the [shared pose](plane.md#values) | StationBrightens, StationBreaks, ShipDeparts, E4 |
 | Plane drawing | `Station` or `Gunship` and the imported pivot in whole pixels | StationBreaks, E2, E4 |
 | Picture age | Count of scene frames since pictures were placed, including the placement frame | SpaceDrifts, StationBursts, SceneDrawOrder |
 | Picture | The cut's published picture: its draws, or none when the cut publishes no picture and the sprite table keeps what it holds | output (E1 and the sprite budget), SceneDrawOrder |
@@ -47,9 +50,9 @@ and emit no new F4 event [C-lag]. Audio and transfers can progress separately. A
 restorable departure snapshot has already passed the last burst group's start. After
 placement advance the sky and live bursts on every finished scene frame through
 the handoff cut.
-Each cut's output says whether it publishes a picture: its draws, or none
-(`SceneDrawOrder`). Page installs, effect starts, audio requests
-and the flow handoff are edges.
+A cut that publishes a picture also publishes a `PlaneTransform` from its resulting pose
+(`SceneDrawOrder`). The imported pivot stays with the scene's drawing content.
+Page installs, effect starts, audio requests and the flow handoff are edges.
 
 ## Imported content
 
@@ -127,7 +130,8 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
 - summary: the station drifts into view and brightens.
 - params: drift (−1/4, +1/16) px, zoom increase 1, one level every two frames.
 - switch: Fixed.
-- `Revealing` → apply drift and add 1 to zoom before advancing the light [R-reveal-wait].
+- `Revealing` → apply drift and add 1 to zoom, held at 32,767, before advancing the light
+  [R-reveal-wait].
 - `Revealing`, wait 1 → set wait to 0 and keep the same light [R-reveal-wait].
 - `Revealing`, wait 0 → raise the light one level, counting blank as zero,
   and set wait to 1 [R-first-light].
@@ -273,7 +277,9 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
 - `Pending` → no draws, and the cut publishes no picture, finished or stalled
   [R-dark-first, C-dark-waits, C-dark-stall, C-setup-waits, C-begin].
 - The setup cut, and every later finished cut through the handoff cut → the cut publishes
-  the picture its draws describe [R-setup, R-sky, R-first-picture, R-flash, R-handoff].
+  the picture its draws describe and the transform of its pose after the scene update.
+  Draw the plane with the scene's imported pivot [R-setup, R-sky, R-first-picture, R-flash,
+  R-handoff].
 - Pictures placed → draw, first in front: the large asteroids, then each live burst showing a
   picture in the front-to-back order `StationBursts` gives, then the small asteroids, then the
   purple background's current drawing. A burst hidden by its first-picture delay or a blank
@@ -282,9 +288,10 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   imported rows and the background at its imported place. Sky draws use the sky colours.
   Burst draws use their track's colours [R-first-picture, C-draws, C-draw-colours].
 - The handoff cut draws its advanced picture. A `Complete` scene keeps its last draws
-  under the blanked view and publishes no picture [R-handoff, C-complete, C-complete-holds].
-- A stalled frame keeps the last draws and publishes no picture, so the sprite table keeps
-  the last picture it was given [R-audio-stall, C-lag].
+  under the blanked view and publishes neither a picture nor a transform
+  [R-handoff, C-complete, C-complete-holds].
+- A stalled frame publishes neither a picture nor a transform. The renderer keeps the
+  last picture and transform it was given [R-audio-stall, C-lag].
 - A piece's top row is the draw's origin row plus the piece's row offset. A piece whose top
   row is above −32 px or at 224 px or below is hidden: it shows nothing and still counts.
   Rows −32 through 223 show at their row. No shipped cut hides a piece [C-hidden-pieces].

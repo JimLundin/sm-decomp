@@ -21,10 +21,11 @@ and what it hands the renderer each frame (the plane's transformation, the scrol
 the sprites it draws in their order, the label's letters), the music requests it hands to audio
 (U1) and the random draw each of its frames makes.
 
-**The plane's transformation** (`PlaneTransforms`) is the rule every cinematic plane shares
-(this flight, the flight to Zebes and the station's explosion use the same one): it is
-specified here for its first use and is to be lifted to the platform's plane drawing (E4) when
-the second scene needs it.
+Mechanisms: types::brightness, types::palette, types::plane, types::sprite_budget
+
+The flight holds the [shared plane pose](plane.md#values). Its frame report gives the
+matrix and whole-pixel scroll together as `PlaneTransform`, from the pose after the
+stage and sprite motion. The flight has no plane origin input.
 
 **What it reads.**
 - **Whether a track waits to play in audio's queue of tracks** (U1, borrowed): the flight waits in the dark
@@ -177,7 +178,7 @@ of them in any value this spec allows, read them back, carry them and restore th
 - While a track waits, nothing of the flight changes and the screen stays dark (R-wait).
 - `WaitingForMusic`, no track waits → the stage `RushingIn`, the brightness level 15, `Shown`
   [R-appear, C-appear-from-lit]
-- So the stars take their first rush on that same frame (§7): the picture appears with them
+- So the stars take their first rush on that same frame (`StarsRushPast`): the picture appears with them
   already moving (R-appear).
 - checked: oracle (recorded cases S2, S3); constructed.
 
@@ -342,22 +343,9 @@ of them in any value this spec allows, read them back, carry them and restore th
 
 ## 7. The plane's transformation
 
-### PlaneTransforms
-- kind: mechanic.
-- summary: every frame the plane is drawn turned by its angle and scaled by its zoom, scrolled to
-  its position.
-- params: the sine `sin(a)`, for an angle `a` in 256ths of a turn: `trunc(256 × sin(2π a / 256))`,
-  a whole number from −256 to 256 (truncated toward 0); `cos(a)` is `sin(a + 64)`. The quarter
-  turns are exact: `sin(0) = 0`, `sin(64) = 256`, `sin(128) = 0`, `sin(192) = −256`. These are the
-  game's own values for all 256 angles; an implementation may compute them once.
-- switch: Fixed.
-- Any stage, the angle `a`, the zoom `z`, the position `(x, y)` → the transformation
-  `a = d = floor(cos(a) × z / 256)`, `b = floor(sin(a) × z / 256)`, `c = −b`, each within
-  −32,767 to 32,767 for a zoom in its range; the scroll, the whole pixels of `(x, y)` [R-setup,
-  R-rush-mid, R-turn, R-away-fast, R-station, C-done]
-- So at the angle `E0` the cosine is 181 and the sine −181, and at `20` both are 181: a zoom of
-  496 gives `(350, −351, 351, 350)` at `E0` (R-rush-first).
-- checked: oracle (recorded cases at every cut of the row); constructed.
+Every finished frame reports [`PlaneTransforms`](plane.md#planetransforms) from the
+resulting pose. This applies to every stage, including the cleared pose on the final cut
+[R-setup, R-rush-mid, R-turn, R-away-fast, R-station, C-done].
 
 ## 8. The sprites drawn
 
@@ -466,8 +454,8 @@ of them in any value this spec allows, read them back, carry them and restore th
 - **Audio (U1)** handles the requests, loads and plays the tune and supplies the borrowed reply
   about whether a track waits.
 - **The plane's drawing (E4, the platform):** the picture on the plane and its swap at the turn,
-  how the picture's layers mix as each stage sets them; the transformation rule (§7) is to be
-  lifted there when a second scene uses it.
+  and how the picture's layers mix as each stage sets them. E4 receives the scene's
+  [shared transform](plane.md#planetransforms).
 - **The colours that cycle (R4):** the gunship engine's flicker and the station's lights, from
   the turn on.
 - **The pictures (content, drawn by the platform):** the gunship from the front and from behind
@@ -497,8 +485,7 @@ of them in any value this spec allows, read them back, carry them and restore th
 4. Every screen's frames draw the random number once each (`EachFrameDrawsOnce`), and every
    cinematic scene shows its sprites with the same range of rows
    (`OutOfRangeSpritesAreLeftOut`). They are specified here for the flight; a frame schedule and
-   the platform's sprite drawing may lift them when a second scene needs them, as
-   `PlaneTransforms` waits to be.
+   the platform's sprite drawing may lift them when a second scene needs them.
 
 ## Source references
 
