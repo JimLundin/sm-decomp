@@ -7,7 +7,7 @@ use types::{Pair, Parts};
 use world_doors::{Arrival, Doors, Exports, FrameOfPlay, Palette, Passage, Phase, RoomCall, Scene};
 use world_shaft_entry::view::ViewStep;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Room {
     pub id: data::id::RoomId,
     pub area: data::room::Area,
@@ -18,6 +18,20 @@ pub struct Room {
     pub places: world_blocks::Places,
     pub screens: world_blocks::Screens,
     pub camera: CameraInputs,
+}
+
+pub struct RoomCheckpoint(Vec<u8>);
+
+impl Room {
+    #[must_use]
+    pub fn checkpoint(&self) -> RoomCheckpoint {
+        RoomCheckpoint(canonical::to_bytes(self))
+    }
+
+    pub fn restore(&mut self, checkpoint: &RoomCheckpoint) -> Result<(), canonical::DecodeError> {
+        *self = canonical::from_bytes(&checkpoint.0)?;
+        Ok(())
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,6 +89,49 @@ pub struct State {
     pub room: Room,
     pub station: types::StationId,
     pub map_room: interface_hud::Room,
+}
+
+pub struct PassageCheckpoint {
+    room: RoomCheckpoint,
+    doors: Doors,
+    awaiting_actors: bool,
+    station: types::StationId,
+    map_room: interface_hud::Room,
+    samus: super::samus::State,
+    camera: world_camera::Camera,
+    palette: Palette,
+}
+
+impl super::State {
+    #[must_use]
+    pub fn passage_checkpoint(&self) -> PassageCheckpoint {
+        let passage = &self.passage;
+        PassageCheckpoint {
+            room: passage.room.checkpoint(),
+            doors: passage.doors,
+            awaiting_actors: passage.awaiting_actors,
+            station: passage.station,
+            map_room: passage.map_room,
+            samus: self.samus.clone(),
+            camera: self.camera,
+            palette: self.palette,
+        }
+    }
+
+    pub fn restore_passage(
+        &mut self,
+        checkpoint: &PassageCheckpoint,
+    ) -> Result<(), canonical::DecodeError> {
+        self.passage.room.restore(&checkpoint.room)?;
+        self.passage.doors = checkpoint.doors;
+        self.passage.awaiting_actors = checkpoint.awaiting_actors;
+        self.passage.station = checkpoint.station;
+        self.passage.map_room = checkpoint.map_room;
+        self.samus = checkpoint.samus.clone();
+        self.camera = checkpoint.camera;
+        self.palette = checkpoint.palette;
+        Ok(())
+    }
 }
 
 impl State {

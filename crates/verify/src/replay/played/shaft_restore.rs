@@ -30,7 +30,7 @@ pub(super) enum Refused {
 
 pub(super) struct Checkpoint {
     art: data::assets::shaft::Shaft,
-    entry: Vec<u8>,
+    passage: game::production::played::passage::PassageCheckpoint,
     clock_picture: Vec<u8>,
     actors: Option<Vec<u8>>,
 }
@@ -53,7 +53,7 @@ impl Checkpoint {
                 .ok_or(Refused::Content)?
                 .shaft
                 .clone(),
-            entry: to_bytes(&run.state.passage.room.entry),
+            passage: run.state.passage_checkpoint(),
             clock_picture: to_bytes(&run.state.clock_picture),
             actors,
         })
@@ -73,7 +73,10 @@ impl Checkpoint {
     pub(super) fn restore<'a>(&self, live: &Run<'a>) -> Result<Run<'a>, Refused> {
         self.check_content(&live.played)?;
         let mut restored = live.clone();
-        restored.state.passage.room.entry = decode(&self.entry)?;
+        restored
+            .state
+            .restore_passage(&self.passage)
+            .map_err(|_| Refused::Encoding)?;
         restored.state.clock_picture = decode(&self.clock_picture)?;
         restored.state.station.escape_shaft =
             match (&self.actors, restored.state.station.escape_shaft.take()) {
