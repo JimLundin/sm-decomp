@@ -41,6 +41,7 @@ pub mod room_cell;
 pub mod save_files;
 pub mod shaft_entry;
 pub mod sprite_budget;
+pub mod supplies;
 pub mod weapons;
 pub mod zebes;
 

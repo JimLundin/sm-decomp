@@ -5,10 +5,11 @@ use types::options::{Language, Settings};
 use types::save_files::{
     BatteryImage, Binding, Cartridge, CheckPair, CompletionMark, ContentFlags, Destination,
     EncodedRun, ExploredCells, Gear, MARK_BYTES, NO_PLAY_TIME, OpaqueValue, PlayerProfile,
-    Progress, RememberedSelection, ReserveMode, RestartPoint, RetainedBytes, RetainedCartridgeData,
-    RetainedWords, RunSnapshot, SPARE_WORDS, SelectedWeapon, SlotRecord, StoredArea, Supply,
-    UnnamedParts, blank_maps,
+    Progress, RememberedSelection, RestartPoint, RetainedBytes, RetainedCartridgeData,
+    RetainedWords, RunSnapshot, SPARE_WORDS, SlotRecord, Stored, StoredArea, UnnamedParts,
+    blank_maps,
 };
+use types::supplies::{Selectable, Stock};
 use types::{Area, BossKind, Event, Set, StationId};
 
 pub const COMPLETED: u8 = 3;
@@ -172,9 +173,9 @@ fn settings_of(word: u16) -> Settings {
     }
 }
 
-const NO_SUPPLY: Supply = Supply {
-    current: 0,
-    maximum: 0,
+const NO_SUPPLY: Stock = Stock {
+    count: 0,
+    capacity: 0,
 };
 
 fn profile_of(words: &[u16]) -> PlayerProfile {
@@ -184,15 +185,15 @@ fn profile_of(words: &[u16]) -> PlayerProfile {
         controls: EnumMap::from_fn(|_| Binding::Unrecognized(OpaqueValue::Word(0))),
         directions: EnumMap::from_fn(|_| Binding::Unrecognized(OpaqueValue::Word(0))),
         settings: settings_of(words[SETTINGS]),
-        energy: Supply {
-            current: words[ENERGY],
-            maximum: words[CAPACITY],
+        energy: Stock {
+            count: words[ENERGY],
+            capacity: words[CAPACITY],
         },
         reserves: NO_SUPPLY,
-        reserve_mode: ReserveMode::Unrecognized(OpaqueValue::Word(0)),
+        reserve_mode: Stored::Unrecognized(OpaqueValue::Word(0)),
         spare_supply_word: 0,
         ammunition: EnumMap::from_fn(|_| NO_SUPPLY),
-        weapon: SelectedWeapon::Nothing,
+        weapon: Stored::Known(Some(Selectable::GrappleBeam)),
         play_time: NO_PLAY_TIME,
         placement_disabled: words[PLACEMENT_DISABLED],
         startup_word: words[STARTUP_WORD],
@@ -237,8 +238,8 @@ impl SaveFormat for Fixture {
     fn encode(&self, run: &RunSnapshot) -> EncodedRun {
         let mut payload = EncodedRun::zeroed();
         let words = payload.as_mut_slice();
-        words[ENERGY] = run.profile.energy.current;
-        words[CAPACITY] = run.profile.energy.maximum;
+        words[ENERGY] = run.profile.energy.count;
+        words[CAPACITY] = run.profile.energy.capacity;
         words[DESTINATION] = destination_code(run.restart.destination);
         words[AREA] = area_code(run.restart.area);
         words[STATION] = run.restart.station.0;
