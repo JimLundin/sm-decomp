@@ -1,7 +1,14 @@
 use data::blocks::{
-    Becomes, Family, Flip, Look, Mark, MetAs, OtherMetAs, Pair, PatternCell, Picture, Reaction,
-    ReactionId, Reactions, Script, Sound, Step, Tables,
+    Family, Flip, Look, Mark, MetAs, OtherMetAs, Pair, Picture, Reaction, ReactionId, Reactions,
+    Script, Tables,
 };
+use enum_map::EnumMap;
+use types::block_program::{
+    Becomes, Blocks, Direction, OwnStep, PatternCell, PatternLine, Reaction as Rows, SoundRequest,
+    content_frames,
+};
+use types::program::{Frames, Program, Step};
+use types::room_cell::{ReactsTo, StandInWay};
 
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
@@ -14,8 +21,6 @@ const COLUMN: u16 = 0x8000;
 const AREA_TABLE: u8 = 0x80;
 const DRAW_END: u16 = 0;
 const INSTRUCTION: u16 = 0x8000;
-const MOST_FRAMES: u16 = 0x7fff;
-const SPAWN_WAIT: u16 = 1;
 
 mod op {
     pub const GO_TO: u16 = 0x8724;
@@ -288,75 +293,73 @@ fn whole_look(word: u16) -> Option<Picture> {
         .map(|look| look.picture)
 }
 
-fn pattern(read: Reader<'_>, at: u16) -> Result<Vec<PatternCell>, Refused> {
-    let mut cells = Vec::new();
-    let mut origin = Pair { x: 0_i16, y: 0_i16 };
+fn pattern(read: Reader<'_>, at: u16) -> Result<Vec<PatternLine>, Refused> {
+    let mut lines = Vec::new();
+    let mut offset = Pair { x: 0, y: 0 };
     let mut cursor = at;
     loop {
         let header = read.word(Place::new(PLM_BANK, cursor))?;
-        let column = header & COLUMN != 0;
+        let direction = if header & COLUMN == 0 {
+            Direction::Across
+        } else {
+            Direction::Down
+        };
         let [count, _] = header.to_le_bytes();
         if count == 0 {
             return Err(read.refused(Why::Layout));
         }
         cursor = cursor.wrapping_add(2);
-        for index in 0..i16::from(count) {
+        let mut cells = Vec::with_capacity(usize::from(count));
+        for _ in 0..count {
             let block = read.word(Place::new(PLM_BANK, cursor))?;
             let becomes = match block >> TYPE_SHIFT {
                 0x0 => Becomes::Air,
-                0xb | 0xc | 0xf => Becomes::Block,
-                0x5 => Becomes::StandInAcross,
-                0xd => Becomes::StandInDown,
+                0xb => Becomes::Block(ReactsTo::Touches),
+                0xc => Becomes::Block(ReactsTo::Shots),
+                0xf => Becomes::Block(ReactsTo::Bombs),
+                0x5 => Becomes::StandIn(StandInWay::Across),
+                0xd => Becomes::StandIn(StandInWay::Down),
                 _ => return Err(read.refused(Why::Unknown)),
             };
-            let offset = if column {
-                Pair {
-                    x: origin.x,
-                    y: origin.y.wrapping_add(index),
-                }
-            } else {
-                Pair {
-                    x: origin.x.wrapping_add(index),
-                    y: origin.y,
-                }
-            };
             let look = look(block).ok_or_else(|| read.refused(Why::Unknown))?;
-            cells.push(PatternCell {
-                offset,
-                becomes,
-                look,
-            });
+            cells.push(PatternCell { becomes, look });
             cursor = cursor.wrapping_add(2);
         }
-        if read.word(Place::new(PLM_BANK, cursor))? == DRAW_END {
-            return Ok(cells);
+        lines.push(PatternLine {
+            offset,
+            direction,
+            cells,
+        });
+        let next = read.word(Place::new(PLM_BANK, cursor))?;
+        if next == DRAW_END {
+            return Ok(lines);
         }
-        let [x, y] = read.word(Place::new(PLM_BANK, cursor))?.to_le_bytes();
-        origin = Pair {
-            x: i16::from(i8::from_le_bytes([x])),
-            y: i16::from(i8::from_le_bytes([y])),
-        };
+        let [x, y] = next
+            .to_le_bytes()
+            .map(|byte| i16::from(i8::from_le_bytes([byte])));
+        offset = Pair { x, y };
         cursor = cursor.wrapping_add(2);
     }
 }
 
-fn checked_wait(read: Reader<'_>, wait: u16) -> Result<u16, Refused> {
-    if (1..=MOST_FRAMES).contains(&wait) {
-        Ok(wait)
-    } else {
-        Err(read.refused(Why::Range))
+fn first_wait(read: Reader<'_>, source: Option<u16>) -> Result<Frames, Refused> {
+    match source {
+        Some(at) => content_frames(read.word(Place::new(PLM_BANK, at))?)
+            .ok_or_else(|| read.refused(Why::Range)),
+        None => Ok(Frames::ONE),
     }
 }
 
-fn first_wait(read: Reader<'_>, source: Option<u16>) -> Result<u16, Refused> {
-    let wait = match source {
-        Some(at) => read.word(Place::new(PLM_BANK, at))?,
-        None => SPAWN_WAIT,
+fn sound(library: u8, number: u8, queue_limit: u16) -> SoundRequest {
+    let sound = match (library, number) {
+        (2, 0x0a) => "BlockCrumbles".to_owned(),
+        (2, 0x06) => "BlockBreaksOnContact".to_owned(),
+        _ => format!("library {library} sound {number:02X}"),
     };
-    checked_wait(read, wait)
+    SoundRequest { sound, queue_limit }
 }
 
-fn script(read: Reader<'_>, at: u16) -> Result<(Vec<Step>, Vec<Vec<u16>>), Refused> {
+fn script(read: Reader<'_>, at: u16) -> Result<(Program<Blocks>, Vec<Vec<u16>>), Refused> {
     let mut steps = Vec::new();
     let mut positions = Vec::new();
     let mut leading = Vec::new();
@@ -377,22 +380,17 @@ fn script(read: Reader<'_>, at: u16) -> Result<(Vec<Step>, Vec<Vec<u16>>), Refus
             .find(|&&(sound, _, _)| sound == instruction)
         {
             let number = read.byte(Place::new(PLM_BANK, cursor.wrapping_add(2)))?;
-            let sound = Sound {
-                library,
-                number,
-                queue_limit,
-            };
-            (Step::Sound(sound), 3)
+            (Step::Signal(sound(library, number, queue_limit)), 3)
         } else if op::REGROW.contains(&instruction) {
-            (Step::Regrow, 2)
+            (Step::Family(OwnStep::Regrow), 2)
         } else if instruction == op::END {
             (Step::End, 2)
         } else if instruction < INSTRUCTION {
-            let frames = checked_wait(read, instruction)?;
+            let hold = content_frames(instruction).ok_or_else(|| read.refused(Why::Range))?;
             let draw = read.word(Place::new(PLM_BANK, cursor.wrapping_add(2)))?;
             let step = Step::Show {
-                pattern: pattern(read, draw)?,
-                frames,
+                shows: pattern(read, draw)?,
+                hold,
             };
             (step, 4)
         } else {
@@ -402,7 +400,7 @@ fn script(read: Reader<'_>, at: u16) -> Result<(Vec<Step>, Vec<Vec<u16>>), Refus
         steps.push(step);
         positions.push(core::mem::take(&mut leading));
         if end {
-            return Ok((steps, positions));
+            return Ok((Program(steps), positions));
         }
         cursor = cursor.wrapping_add(length);
     }
@@ -531,17 +529,18 @@ pub fn load_with_places(rom: Lorom<'_>) -> Result<(Reactions, Places), Refused> 
         let (broken, broken_at) = read_script("broken", entry.plm)?;
         let (touched, touched_at) = match entry.touched {
             Some(plm) => read_script("touched", plm)?,
-            None => (Vec::new(), Vec::new()),
+            None => (Program(Vec::new()), Vec::new()),
         };
         let (revealed, revealed_at) = match entry.revealed {
-            Revealed::None => (Vec::new(), Vec::new()),
+            Revealed::None => (Program(Vec::new()), Vec::new()),
             Revealed::Plm(plm) => read_script("revealed", plm)?,
             Revealed::List(at) => {
                 let name = format!("{} revealed", entry.name);
                 script(read.record(&name), at)?
             }
         };
-        if entry.setup.family == Family::Bomb && !matches!(broken.first(), Some(Step::Sound(_))) {
+        if entry.setup.family == Family::Bomb && !matches!(broken.0.first(), Some(Step::Signal(_)))
+        {
             return Err(read.refused(Why::Layout));
         }
         let whole_look = match entry.setup.whole_look {
@@ -551,22 +550,27 @@ pub fn load_with_places(rom: Lorom<'_>) -> Result<(Reactions, Places), Refused> 
             ),
             None => None,
         };
-        let first_wait = first_wait(read, entry.setup.first_wait)?;
+        let mut scripts = EnumMap::from_fn(|_| Program(Vec::new()));
+        scripts[Script::Broken] = broken;
+        scripts[Script::Revealed] = revealed;
+        scripts[Script::Touched] = touched;
+        let rows = Rows {
+            family: entry.setup.family,
+            whole_look,
+            first_wait: first_wait(read, entry.setup.first_wait)?,
+            scripts,
+        };
         if whole_look.is_none()
-            && [&broken, &touched, &revealed]
+            && [Script::Broken, Script::Revealed, Script::Touched]
                 .into_iter()
-                .any(|steps| steps.contains(&Step::Regrow))
+                .any(|script| rows.regrows(script))
         {
             return Err(read.refused(Why::Layout));
         }
+        let rows = rows.admit([]).map_err(|_| read.refused(Why::Range))?;
         all.push(Reaction {
             name: entry.name,
-            family: entry.setup.family,
-            whole_look,
-            first_wait,
-            broken,
-            touched,
-            revealed,
+            rows,
         });
         places.positions.push([broken_at, revealed_at, touched_at]);
     }

@@ -17,6 +17,7 @@ connected = [
 ]
 
 content = [
+    "replay::block_program::native_block_import_runs_to_retirement",
     "replay::authored_rooms::redirection_and_sealing_follow_the_reached_door_cells",
     "replay::authored_rooms::played_passage_preserves_sealed_doors_and_samus_placement_across_restore",
     "replay::authored_rooms::movement_uses_the_loaded_and_restored_terrain",
