@@ -179,12 +179,13 @@ power-on owner's screen (`Blank(15)`).
 - The same, `d` at 1 or 0, `l - 1` at 0 → the fade done at `Blank(0)`, and the stage
   `FileSelectBegins` [R-leave-dark].
 - The count is the shared fade count, so `Leaving` may hold 0 frames to the next dim, or more
-  than 128: those take the shared rule as the arms above say. At 0 the frame steps as at 1; above
-  128 the count goes down one a finished frame until it reaches 1.
+  than 128: those take the shared rule as the arms above say. At 0 the frame steps as at 1. Above
+  128, a count the game never holds, the count goes down one a finished frame until it reaches
+  1, as the shared rule says.
 - `Leaving`, a frame end with no frame finished → no change [C-unfinished-leaving].
 - The countdown stays as it was while `Leaving` [R-leave-waits].
-- checked: oracle (R-leave-waits, R-leave-dims, R-leave-dark); original only for other paces,
-  and for a count of 0 or above 128.
+- checked: oracle (R-leave-waits, R-leave-dims, R-leave-dark); original only for other paces
+  and a count of 0. A count above 128 is beyond the game's reach and follows the shared rule.
 
 ## Order that matters
 
