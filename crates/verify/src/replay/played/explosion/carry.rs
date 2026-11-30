@@ -129,7 +129,7 @@ pub(in crate::replay) fn origin(
     let carry = Carry {
         room,
         landing: landing_site::State::new(area, maps, shadow),
-        progress: (&crate::replay::progress::decode(&record.wram)?).into(),
+        progress: crate::replay::progress::decode(&record.wram)?,
         publication: crate::ppu::registers(&record.ppu),
         random: word(record, 0x05e5)?,
         video: Video {
@@ -179,7 +179,7 @@ pub(super) fn check(run: &Run, record: &FrameRecord, timing: Cut, cut: u64) -> R
     {
         return Err(differs("room-map"));
     }
-    if carry.progress != (&crate::replay::progress::decode(&record.wram)?).into() {
+    if carry.progress != crate::replay::progress::decode(&record.wram)? {
         return Err(differs("progress"));
     }
     let (health, settled) = match &run.scene {

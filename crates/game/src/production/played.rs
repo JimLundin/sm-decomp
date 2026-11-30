@@ -323,11 +323,11 @@ impl State {
             .played(samus, &her, samus::jump_button(inputs.held));
         self.station.pad_and_cover = pad_and_cover;
         self.camera = camera;
-        warning::record_progress(&mut self.progress, enemies.warning.as_ref());
         self.passage.doors = doors.doors;
         self.palette = doors.scene.palette;
         self.prepare_room_palette(passing.publishes);
         self.health = health.state;
+        self.record_warning_progress(enemies.warning.as_ref());
         self.hud = hud_state;
         self.clock_picture = clock_picture;
         self.finish_room_actors(&mut enemies, passing.publishes);

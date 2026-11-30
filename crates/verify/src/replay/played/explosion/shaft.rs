@@ -53,7 +53,7 @@ pub(super) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content)
         room: placement,
         entry_door,
         landing: landing_site::State::new(area, maps, shadow),
-        progress: (&crate::replay::progress::decode(&record.wram)?).into(),
+        progress: crate::replay::progress::decode(&record.wram)?,
     };
     let assets = Content {
         shaft: owner::Content {

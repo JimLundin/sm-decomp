@@ -216,8 +216,7 @@ pub(super) fn restored<T: serde::Serialize + serde::de::DeserializeOwned + Parti
     owner: &'static str,
 ) -> Result<T, Outcome> {
     let failure = || data_failure(Some(cut), owner);
-    let wire = toml::to_string(original).map_err(|_| failure())?;
-    let restored = toml::from_str(&wire).map_err(|_| failure())?;
+    let restored = canonical::from_bytes(&canonical::to_bytes(original)).map_err(|_| failure())?;
     if original != &restored {
         return Err(failure());
     }

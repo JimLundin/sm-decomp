@@ -1,6 +1,4 @@
 mod display;
-mod progress;
-pub use progress::Remembered;
 use serde::{Deserialize, Serialize};
 
 use super::{explosion, landing_site, zebes};
@@ -25,13 +23,6 @@ pub struct Room {
 }
 
 impl super::State {
-    #[must_use]
-    pub fn departure_progress(&self) -> Remembered {
-        let mut progress = Remembered::from(&self.progress);
-        progress.restore_energy(self.health.energy.whole.get());
-        progress
-    }
-
     #[must_use]
     pub fn departure_room(
         &self,
@@ -87,7 +78,7 @@ pub struct Carry {
     pub video: Video,
     pub room: Room,
     pub landing: landing_site::State,
-    pub progress: Remembered,
+    pub progress: run_progress::Progress,
     pub publication: crate::state::video::Registers,
     pub random: u16,
 }
@@ -259,9 +250,12 @@ impl Run {
         let mut departure = self.departure;
         let (output, draw) = match &mut self.scene {
             Scene::Station(station) => {
-                let report = scene_mode::station_work(station, self.station_handed_on, || {
-                    station_stage(station.scene.stage)
-                })?;
+                let report = scene_mode::station_work(
+                    station,
+                    self.carry.progress.inventory.supplies.energy_capacity,
+                    self.station_handed_on,
+                    || station_stage(station.scene.stage),
+                )?;
                 let setup = report == SceneReport::Station(StationStage::Setup);
                 match take_cut(&mut departure, DepartureCut::Scene(end, report)) {
                     CutTaken::Station(draw) => {
@@ -340,13 +334,13 @@ const fn station_stage(stage: ExplosionStage) -> Result<StationStage, Fault> {
 
 pub(in crate::production) fn hands_on(
     station: &explosion::State,
-) -> Result<StationHandsOn<samus_health::State, Oam>, Fault> {
-    let refused = Fault::Station(explosion::Fault::State);
-    Ok(StationHandsOn {
+    capacity: WholeEnergy,
+) -> StationHandsOn<samus_health::State, Oam> {
+    StationHandsOn {
         run: InheritedRun {
             finished: FinishedPasses(station.finished),
             health: station.health,
-            capacity: WholeEnergy::new(station.maximum).ok_or(refused)?,
+            capacity,
             subtitles: if station.japanese_subtitles {
                 SubtitleChoice::WithJapanese
             } else {
@@ -360,7 +354,7 @@ pub(in crate::production) fn hands_on(
             explosion::Destination::LandingSite => FlightDestination::LandingSite,
             explosion::Destination::CeresStart => FlightDestination::BackToCeres,
         },
-    })
+    }
 }
 
 fn flight(start: FlightStart<samus_health::State, Oam>) -> zebes::State {
@@ -368,7 +362,6 @@ fn flight(start: FlightStart<samus_health::State, Oam>) -> zebes::State {
     zebes::State::start(
         run.finished.0,
         run.health,
-        run.capacity,
         zebes::Colours {
             palette: *run.palette,
             effects: run.places,
@@ -414,14 +407,15 @@ impl Carry {
             zebes::Cut::BorrowedLag
         };
         let out = flight
-            .advance(&content.flight, rules.flight, advance)
+            .advance(
+                &content.flight,
+                rules.flight,
+                advance,
+                self.progress.inventory.supplies.energy_capacity,
+            )
             .map_err(Fault::Flight)?;
         if let Some(pages) = &out.pages {
             pages.install(&mut self.video.memory.vram);
-        }
-        if out.scene.requests.handoff.is_some() {
-            self.progress
-                .restore_energy(flight.health.energy.whole.get());
         }
         if finished {
             display::flight(&mut self.video, flight, &out);

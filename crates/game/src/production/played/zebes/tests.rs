@@ -1,5 +1,5 @@
 use super::Rules;
-use super::{Colours, Cut, Flow, LoadDestination, State};
+use super::{Alone, Colours, Cut, Flow, LoadDestination, State};
 use crate::state::video::Oam;
 use data::assets::zebes::{EffectContent, Zebes};
 use enum_map::EnumMap;
@@ -80,7 +80,6 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
     let mut flight = State::start(
         0,
         health,
-        WholeEnergy::new(99).unwrap(),
         Colours {
             palette: types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]),
             effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),
@@ -91,24 +90,18 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
     );
     flight.scene.stage = ZebesStage::Leaving;
     let content = bare_content();
-    assert_eq!(flight.validate(&content), Ok(()));
-
-    let out = flight
-        .advance(&content, Rules::REFERENCE, Cut::Finished)
-        .unwrap();
-    assert!(out.scene.requests.handoff.is_some());
-    assert_eq!(flight.flow, Flow::Loading(LoadDestination::LandingSite));
-    assert_eq!(
-        flight.health,
-        samus_health::State {
-            energy: EnergyAmount {
-                whole: WholeEnergy::new(99).unwrap(),
-                ..health.energy
-            },
-            ..health
-        }
-    );
-    assert_eq!(flight.validate(&content), Ok(()));
+    let capacity = WholeEnergy::new(99).unwrap();
+    let restored: State = canonical::from_bytes(&canonical::to_bytes(&flight)).unwrap();
+    for mut live in [flight, restored] {
+        assert_eq!(live.validate(&content), Ok(()));
+        let out = live
+            .advance(&content, Rules::REFERENCE, Cut::Finished, capacity)
+            .unwrap();
+        assert!(out.scene.requests.handoff.is_some());
+        assert_eq!(live.flow, Flow::Loading(LoadDestination::LandingSite));
+        assert_eq!(live.health, health.refilled(capacity));
+        assert_eq!(live.validate(&content), Ok(()));
+    }
 }
 
 #[test]
@@ -123,7 +116,6 @@ fn distinct_seed_contexts_survive_checkpoint_encoding() {
         let seeded = State::start(
             0,
             health,
-            WholeEnergy::new(99).unwrap(),
             Colours {
                 palette: types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]),
                 effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),
@@ -132,8 +124,13 @@ fn distinct_seed_contexts_survive_checkpoint_encoding() {
             SubtitleChoice::EnglishOnly,
             destination,
         );
-        let encoded = canonical::to_bytes(&seeded);
-        let restored: State = canonical::from_bytes(&encoded).unwrap();
-        assert_eq!(restored.flow, Flow::Flight(destination));
+        let alone = Alone {
+            flight: seeded,
+            capacity: WholeEnergy::new(99).unwrap(),
+        };
+        let encoded = canonical::to_bytes(&alone);
+        let restored: Alone = canonical::from_bytes(&encoded).unwrap();
+        assert_eq!(restored, alone);
+        assert_eq!(restored.flight.flow, Flow::Flight(destination));
     }
 }

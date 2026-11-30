@@ -1,0 +1,64 @@
+use crate::production::{AdmissionFault, ProductionContent, ProductionSeed, Selection};
+use crate::state::owned::OwnedState;
+
+pub fn save_state(state: &OwnedState) -> Option<(Vec<u8>, Option<Selection>)> {
+    Some(match state {
+        OwnedState::Playback(phase) => (canonical::to_bytes(phase), None),
+        OwnedState::SaveFiles(state) => (canonical::to_bytes(state), None),
+        OwnedState::Escape(state) => (canonical::to_bytes(state), None),
+        OwnedState::Blackout(state) => (canonical::to_bytes(state), None),
+        OwnedState::Departure(state) => (canonical::to_bytes(state), None),
+        OwnedState::LandingSite(state) => (canonical::to_bytes(state), None),
+        OwnedState::Connected(state) => (canonical::to_bytes(state), None),
+        OwnedState::IntroRooms(state) => (canonical::to_bytes(state), None),
+        OwnedState::Flashback(state) => (canonical::to_bytes(state), None),
+        OwnedState::Discovery(state) => (canonical::to_bytes(state), None),
+        OwnedState::HealthTail(state) => (canonical::to_bytes(state), None),
+        OwnedState::Zebes(state) => (canonical::to_bytes(state), None),
+        OwnedState::Movement(state) => (canonical::to_bytes(state), None),
+        OwnedState::Audio(state) => (canonical::to_bytes(state), None),
+        OwnedState::MovementTouchdown(state) => (canonical::to_bytes(state), None),
+        OwnedState::WeaponsContact(state) => (canonical::to_bytes(state), None),
+        OwnedState::IntroMissiles(state) => (canonical::to_bytes(state), None),
+        OwnedState::Systems { world, selection } => (canonical::to_bytes(world), Some(*selection)),
+        OwnedState::Progress(state) => (canonical::to_bytes(state), None),
+        OwnedState::Intro(_) => return None,
+    })
+}
+
+pub fn restore_seed(
+    content: &ProductionContent,
+    state: &[u8],
+    selection: Option<Selection>,
+) -> Result<ProductionSeed, AdmissionFault> {
+    Ok(match content {
+        ProductionContent::Escape(_) => ProductionSeed::Escape(decode(state)?),
+        ProductionContent::Blackout(_) => ProductionSeed::Blackout(decode(state)?),
+        ProductionContent::IntroRooms(_) => ProductionSeed::IntroRooms(decode(state)?),
+        ProductionContent::Flashback(_) => ProductionSeed::Flashback(decode(state)?),
+        ProductionContent::Playback(_) => ProductionSeed::Playback(decode(state)?),
+        ProductionContent::SaveFiles(_) => ProductionSeed::SaveFiles(decode(state)?),
+        ProductionContent::IntroMissiles(_) => ProductionSeed::IntroMissiles(decode(state)?),
+        ProductionContent::Discovery(_) => ProductionSeed::Discovery(decode(state)?),
+        ProductionContent::Departure(_) => ProductionSeed::Departure(decode(state)?),
+        ProductionContent::LandingSite(_) => ProductionSeed::LandingSite(decode(state)?),
+        ProductionContent::Zebes(_) => ProductionSeed::Zebes(decode(state)?),
+        ProductionContent::Connected(_) => ProductionSeed::Connected(decode(state)?),
+        ProductionContent::HealthTail(_) => ProductionSeed::HealthTail(decode(state)?),
+        ProductionContent::Movement(_) => ProductionSeed::Movement(decode(state)?),
+        ProductionContent::MovementTouchdown(..) => {
+            ProductionSeed::MovementTouchdown(decode(state)?)
+        }
+        ProductionContent::Audio(_) => ProductionSeed::Audio(decode(state)?),
+        ProductionContent::WeaponsContact(_) => ProductionSeed::WeaponsContact(decode(state)?),
+        ProductionContent::Systems(_) => {
+            ProductionSeed::Systems(decode(state)?, selection.ok_or(AdmissionFault::WrongScope)?)
+        }
+        ProductionContent::Progress => ProductionSeed::Progress(decode(state)?),
+        ProductionContent::Intro(_) => return Err(AdmissionFault::WrongScope),
+    })
+}
+
+fn decode<S: serde::de::DeserializeOwned>(state: &[u8]) -> Result<S, AdmissionFault> {
+    canonical::from_bytes(state).map_err(AdmissionFault::Checkpoint)
+}

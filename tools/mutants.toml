@@ -1897,8 +1897,8 @@ rule = "samus-movement/GetawayTravels"
 name = "departure-loses-flight-capacity"
 responsibility = "played"
 file = "crates/game/src/production/played/departure.rs"
-before = "WholeEnergy::new(station.maximum)"
-after = "WholeEnergy::new(station.health.energy.whole.get())"
+before = "self.progress.inventory.supplies.energy_capacity,"
+after = "flight.health.energy.whole,"
 case = "played chain-any-0011-DF45 239 2124"
 
 
@@ -2294,3 +2294,12 @@ file = "crates/game/src/production/blackout.rs"
 before = "capture.profile.energy.count = o.health.energy.whole.get();"
 after = "capture.profile.energy.count = o.health.energy.whole.get().wrapping_sub(1);"
 case = "played any-power-on 0 15196"
+
+[[fault]]
+name = "played-hud-capacity-not-inventory"
+rule = "interface-hud/EnergyGauge"
+responsibility = "played"
+file = "crates/game/src/production/played/arrival.rs"
+before = "capacity: inventory.supplies.energy_capacity.get(),"
+after = "capacity: inventory.supplies.energy_capacity.get().wrapping_add(1),"
+case = "played any-power-on 0 9000"

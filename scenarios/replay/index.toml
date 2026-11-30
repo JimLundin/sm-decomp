@@ -342,7 +342,7 @@ content = "player-rom-import"
 inputs = "observed-fixed-progress-events"
 expectations = { provider = "pinned-record-cache", fields = ["progress.events.PlanetAwake", "progress.events.MotherBrainTankBroken", "progress.events.PhantoonStatueGrey", "progress.events.RidleyStatueGrey", "progress.events.DraygonStatueGrey", "progress.events.KraidStatueGrey", "progress.events.TourianOpen", "progress.events.GlassTunnelBroken", "progress.events.AcidReceded", "progress.events.ShaktoolPath", "progress.events.TimeBombSet", "progress.events.AnimalsFreed", "progress.events.MetroidRoom1Empty", "progress.events.MetroidRoom2Empty", "progress.events.MetroidRoom3Empty", "progress.events.MetroidRoom4Empty", "progress.events.TourianRoomsUnset", "progress.events.LavaQuakeOutrun", "progress.zebetites"], outputs = [] }
 checkpoints = false
-limits = ["event-store comparison only; inventory, places and other Progress fields retained but unselected", "other report producers are outside this witness", "two observed fixed PlanetAwake setter visits; generic event arguments unavailable", "upstream trigger timing is externally observed", "checkpoint codec unavailable"]
+limits = ["event-store comparison only; inventory, places and other Progress fields retained but unselected", "other report producers are outside this witness", "two observed fixed PlanetAwake setter visits; generic event arguments unavailable", "upstream trigger timing is externally observed", "checkpoint restoration is outside this event witness"]
 
 [[case.borrowed]]
 operation = "watched-progress-reports"

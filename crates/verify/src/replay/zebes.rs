@@ -1,5 +1,7 @@
 use game::production::played::zebes::Cut;
-use game::production::played::zebes::{Colours, Flow, LoadDestination, Output, Rules, State};
+use game::production::played::zebes::{
+    Alone, Colours, Flow, LoadDestination, Output, Rules, State,
+};
 use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionFault, ProductionOutputs,
     ProductionRules, ProductionSeed, Unsupported,
@@ -51,7 +53,7 @@ pub(super) fn content(rom: &std::path::Path) -> Result<data::assets::zebes::Zebe
 pub(super) fn seed_state(
     rom: &std::path::Path,
     seed: &FrameRecord,
-) -> Result<(State, data::assets::zebes::Zebes), Outcome> {
+) -> Result<(Alone, data::assets::zebes::Zebes), Outcome> {
     if !starts(seed)? {
         return Err(data_failure(
             Some(seed.index),
@@ -83,11 +85,9 @@ pub(super) fn seed_state(
         .get(512..544)
         .ok_or_else(|| data_failure(Some(seed.index), "flight seed high OAM"))?;
     oam.high.copy_from_slice(high);
-    let state = State::start(
+    let flight = State::start(
         word(seed, FINISHED)?,
         super::health_tail::decode(&seed.wram, Some(seed.index))?,
-        types::WholeEnergy::new(word(seed, ENERGY_CAPACITY)?)
-            .ok_or_else(|| data_failure(Some(seed.index), "flight seed energy capacity"))?,
         Colours {
             palette,
             effects: super::colour_effects::places(&seed.wram, &content)?,
@@ -100,7 +100,9 @@ pub(super) fn seed_state(
         },
         destination,
     );
-    Ok((state, content))
+    let capacity = types::WholeEnergy::new(word(seed, ENERGY_CAPACITY)?)
+        .ok_or_else(|| data_failure(Some(seed.index), "flight seed energy capacity"))?;
+    Ok((Alone { flight, capacity }, content))
 }
 
 pub(super) fn admit_seed(
@@ -180,13 +182,13 @@ fn bytes(field: &str, bytes: Vec<u8>) -> Observation {
     }
 }
 
-fn state(production: &Production) -> Result<&State, Outcome> {
+fn state(production: &Production) -> Result<(&State, types::WholeEnergy), Outcome> {
     if let OwnedState::Zebes(state) = production.state() {
-        Ok(state)
+        Ok((&state.flight, state.capacity))
     } else if let Some(run) = production.departure()
         && let game::production::played::departure::Scene::Flight(state) = &run.scene
     {
-        Ok(state)
+        Ok((state, run.carry.progress.inventory.supplies.energy_capacity))
     } else {
         Err(data_failure(None, "flight actual state"))
     }
@@ -196,7 +198,7 @@ pub(super) fn actual(
     production: &Production,
     output: &Output,
 ) -> Result<Vec<Observation>, Outcome> {
-    let state = state(production)?;
+    let (state, capacity) = state(production)?;
     let owned = &state.scene;
     let picture = &output.scene.picture;
     let (phase, counter, beat) = match owned.stage {
@@ -265,7 +267,7 @@ pub(super) fn actual(
             .map(i16::cast_unsigned),
         ),
         quantity("energy", state.health.energy.whole.get()),
-        quantity("maximum", state.maximum),
+        quantity("maximum", capacity.get()),
         quantity("finished", state.finished),
         quantity("flow", flow_word(state.flow)),
         quantity("destination", destination_word(state.flow.destination())),
