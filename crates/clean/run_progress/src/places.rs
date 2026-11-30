@@ -1,7 +1,9 @@
 use std::collections::BTreeSet;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Remembered<Id>(pub BTreeSet<Id>);
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Remembered<Id: Ord>(pub BTreeSet<Id>);
 
 impl<Id: Ord + Copy> Remembered<Id> {
     pub(crate) fn remember(&mut self, id: Option<Id>) {
@@ -14,17 +16,18 @@ impl<Id: Ord + Copy> Remembered<Id> {
     }
 }
 
-impl<Id> Default for Remembered<Id> {
+impl<Id: Ord> Default for Remembered<Id> {
     fn default() -> Self {
         Self(BTreeSet::new())
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MapStatus {
     #[default]
     Unmapped,
     Downloaded,
+    /// Known in play, but recorded as downloaded only after leaving the area.
     OnArrival,
 }
 

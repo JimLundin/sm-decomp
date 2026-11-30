@@ -1,13 +1,16 @@
+use core::num;
 use std::collections::BTreeMap;
-use std::num::{NonZeroU16, Wrapping};
 
 use enum_map::{Enum, EnumMap};
 use run_progress::{
-    Condition, Inventory, MapStatus, Pickup, Progress, Remembered, Report, ReserveMode, Rules,
-    Supplies, Supply,
+    Asked, Condition, Inventory, MapStatus, Pickup, Progress, Remembered, Report, Rules,
+    ZebetiteCount,
 };
 use serde::{Deserialize, Deserializer};
-use types::{Area, Beam, BossKind, DoorId, Entrance, Event, Item, LocationId, Set, StationId};
+use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies, Supply};
+use types::{
+    Area, Beam, BossKind, DoorId, Entrance, Event, Item, LocationId, Set, StationId, WholeEnergy,
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -28,6 +31,7 @@ pub struct Vector {
     pub before: State,
     reports: Option<Vec<ReportRow>>,
     after: Option<State>,
+    fill_energy: Option<WholeEnergy>,
     asks: Option<Asks>,
     answers: Option<Answers>,
 }
@@ -36,6 +40,7 @@ pub enum Check<'a> {
     Frame {
         reports: Vec<Report>,
         after: Box<Progress>,
+        asked: Asked,
     },
     Asks {
         asks: &'a Asks,
@@ -46,12 +51,19 @@ pub enum Check<'a> {
 impl Vector {
     pub fn check(&self) -> Check<'_> {
         let Named(area) = self.area;
-        match (&self.reports, &self.after, &self.asks, &self.answers) {
-            (Some(reports), Some(after), None, None) => Check::Frame {
+        match (
+            &self.reports,
+            &self.after,
+            &self.asks,
+            &self.answers,
+            self.fill_energy,
+        ) {
+            (Some(reports), Some(after), None, None, fill_energy) => Check::Frame {
                 reports: reports.iter().map(|r| r.report(area)).collect(),
                 after: Box::new(after.progress()),
+                asked: fill_energy.map_or(Asked::Nothing, Asked::FillEnergy),
             },
-            (None, None, Some(asks), Some(answers)) => Check::Asks { asks, answers },
+            (None, None, Some(asks), Some(answers), None) => Check::Asks { asks, answers },
             _ => panic!(
                 "{}: a vector is reports and after, or asks and answers",
                 self.id
@@ -90,21 +102,21 @@ struct RulesRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Divisors {
-    energy: NonZeroU16,
-    reserve: NonZeroU16,
-    missiles: NonZeroU16,
-    super_missiles: NonZeroU16,
-    power_bombs: NonZeroU16,
+    energy: num::NonZeroU16,
+    reserve: num::NonZeroU16,
+    missiles: num::NonZeroU16,
+    super_missiles: num::NonZeroU16,
+    power_bombs: num::NonZeroU16,
 }
 
 impl Divisors {
-    fn table(&self) -> EnumMap<Supply, NonZeroU16> {
+    fn table(&self) -> EnumMap<Supply, num::NonZeroU16> {
         EnumMap::from_fn(|supply| match supply {
             Supply::Energy => self.energy,
             Supply::Reserve => self.reserve,
-            Supply::Missiles => self.missiles,
-            Supply::SuperMissiles => self.super_missiles,
-            Supply::PowerBombs => self.power_bombs,
+            Supply::Ammo(Ammo::Missiles) => self.missiles,
+            Supply::Ammo(Ammo::SuperMissiles) => self.super_missiles,
+            Supply::Ammo(Ammo::PowerBombs) => self.power_bombs,
         })
     }
 }
@@ -217,21 +229,31 @@ named_by!(
     }
 );
 
-named_by!(
-    Supply,
-    TankNames {
-        #[serde(rename = "EnergyTank")]
-        Energy,
-        #[serde(rename = "ReserveTank")]
-        Reserve,
-        #[serde(rename = "MissileTank")]
-        Missiles,
-        #[serde(rename = "SuperMissileTank")]
-        SuperMissiles,
-        #[serde(rename = "PowerBombTank")]
-        PowerBombs,
+#[derive(Clone, Copy, Deserialize)]
+enum TankNames {
+    #[serde(rename = "EnergyTank")]
+    Energy,
+    #[serde(rename = "ReserveTank")]
+    Reserve,
+    #[serde(rename = "MissileTank")]
+    Missiles,
+    #[serde(rename = "SuperMissileTank")]
+    SuperMissiles,
+    #[serde(rename = "PowerBombTank")]
+    PowerBombs,
+}
+
+impl From<TankNames> for Supply {
+    fn from(name: TankNames) -> Self {
+        match name {
+            TankNames::Energy => Self::Energy,
+            TankNames::Reserve => Self::Reserve,
+            TankNames::Missiles => Self::Ammo(Ammo::Missiles),
+            TankNames::SuperMissiles => Self::Ammo(Ammo::SuperMissiles),
+            TankNames::PowerBombs => Self::Ammo(Ammo::PowerBombs),
+        }
     }
-);
+}
 
 named_by!(
     ReserveMode,
@@ -266,7 +288,7 @@ fn per_member<K: Enum + Copy, T, V: Default>(
         .collect()
 }
 
-const HEADER_ENERGY: u16 = 99;
+const HEADER_ENERGY: WholeEnergy = WholeEnergy::new(99).unwrap();
 
 #[derive(Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -276,14 +298,13 @@ pub struct State {
     beams: Vec<Named<Beam>>,
     beams_equipped: Vec<Named<Beam>>,
     capacity: Capacity,
-    energy: u16,
-    reserve_energy: u16,
+    reserve_energy: WholeEnergy,
     missiles: u16,
     super_missiles: u16,
     power_bombs: u16,
     reserve_mode: Named<ReserveMode>,
     events: Vec<Named<Event>>,
-    zebetites: u16,
+    zebetites: ZebetiteCount,
     defeated: BTreeMap<Named<Area>, Vec<Named<BossKind>>>,
     emptied: Vec<u16>,
     opened: Vec<u16>,
@@ -300,14 +321,13 @@ impl Default for State {
             beams: Vec::new(),
             beams_equipped: Vec::new(),
             capacity: Capacity::default(),
-            energy: HEADER_ENERGY,
-            reserve_energy: 0,
+            reserve_energy: WholeEnergy::ZERO,
             missiles: 0,
             super_missiles: 0,
             power_bombs: 0,
             reserve_mode: Named(ReserveMode::NoTank),
             events: Vec::new(),
-            zebetites: 0,
+            zebetites: ZebetiteCount::NONE,
             defeated: BTreeMap::new(),
             emptied: Vec::new(),
             opened: Vec::new(),
@@ -321,8 +341,8 @@ impl Default for State {
 #[derive(Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Capacity {
-    energy: u16,
-    reserve: u16,
+    energy: WholeEnergy,
+    reserve: WholeEnergy,
     missiles: u16,
     super_missiles: u16,
     power_bombs: u16,
@@ -332,7 +352,7 @@ impl Default for Capacity {
     fn default() -> Self {
         Self {
             energy: HEADER_ENERGY,
-            reserve: 0,
+            reserve: WholeEnergy::ZERO,
             missiles: 0,
             super_missiles: 0,
             power_bombs: 0,
@@ -343,37 +363,38 @@ impl Default for Capacity {
 impl State {
     pub fn progress(&self) -> Progress {
         let capacity = &self.capacity;
-        let capacity = Supplies(EnumMap::from_fn(|supply| {
-            Wrapping(match supply {
-                Supply::Energy => capacity.energy,
-                Supply::Reserve => capacity.reserve,
-                Supply::Missiles => capacity.missiles,
-                Supply::SuperMissiles => capacity.super_missiles,
-                Supply::PowerBombs => capacity.power_bombs,
-            })
-        }));
-        let held = Supplies(EnumMap::from_fn(|supply| {
-            Wrapping(match supply {
-                Supply::Energy => self.energy,
-                Supply::Reserve => self.reserve_energy,
-                Supply::Missiles => self.missiles,
-                Supply::SuperMissiles => self.super_missiles,
-                Supply::PowerBombs => self.power_bombs,
-            })
-        }));
-        let Named(reserve_mode) = self.reserve_mode;
+        let ammunition = EnumMap::from_fn(|ammo| match ammo {
+            Ammo::Missiles => Stock {
+                count: self.missiles,
+                capacity: capacity.missiles,
+            },
+            Ammo::SuperMissiles => Stock {
+                count: self.super_missiles,
+                capacity: capacity.super_missiles,
+            },
+            Ammo::PowerBombs => Stock {
+                count: self.power_bombs,
+                capacity: capacity.power_bombs,
+            },
+        });
         Progress {
             inventory: Inventory {
                 items: set(&self.items),
                 items_switched_on: set(&self.equipped),
                 beams: set(&self.beams),
                 beams_switched_on: set(&self.beams_equipped),
-                capacity,
-                held,
-                reserve_mode,
+                supplies: Supplies {
+                    energy_capacity: capacity.energy,
+                    reserve: Reserve {
+                        energy: self.reserve_energy,
+                        capacity: capacity.reserve,
+                        mode: self.reserve_mode.0,
+                    },
+                    ammunition,
+                },
             },
             events: set(&self.events),
-            zebetites: Wrapping(self.zebetites),
+            zebetites: self.zebetites,
             defeated: per_member(&self.defeated, |kinds| set(kinds)),
             emptied: Remembered(self.emptied.iter().map(|&id| LocationId(id)).collect()),
             opened: Remembered(self.opened.iter().map(|&id| DoorId(id)).collect()),
@@ -381,7 +402,7 @@ impl State {
             stations: per_member(&self.stations, |ids| {
                 ids.iter().map(|&id| StationId(id)).collect()
             }),
-            items_placed: Wrapping(self.items_placed),
+            items_placed: num::Wrapping(self.items_placed),
         }
     }
 }
@@ -428,16 +449,16 @@ enum ReportRow {
 enum Taken {
     Item(Named<Item>),
     Beam(Named<Beam>),
-    Tank(Named<Supply>),
+    Tank(TankNames),
 }
 
 fn pickup(taken: Taken, amount: Option<u16>) -> Pickup {
     match (taken, amount) {
         (Taken::Item(Named(item)), None) => Pickup::Item(item),
         (Taken::Beam(Named(beam)), None) => Pickup::Beam(beam),
-        (Taken::Tank(Named(supply)), Some(n)) => Pickup::Tank {
-            supply,
-            amount: Wrapping(n),
+        (Taken::Tank(tank), Some(amount)) => Pickup::Tank {
+            supply: tank.into(),
+            amount,
         },
         (Taken::Item(_) | Taken::Beam(_), Some(_)) | (Taken::Tank(_), None) => {
             panic!("a tank, and only a tank, carries an amount")
@@ -479,7 +500,7 @@ impl ReportRow {
                 area: area(named),
                 station: StationId(station),
             },
-            Self::ItemsPlaced { count } => Report::ItemsPlaced(Wrapping(count)),
+            Self::ItemsPlaced { count } => Report::ItemsPlaced(num::Wrapping(count)),
         }
     }
 }
@@ -551,7 +572,7 @@ impl Asks {
 #[serde(default, deny_unknown_fields)]
 pub struct Answers {
     pub room_state: Option<usize>,
-    pub percentage: Option<u16>,
+    pub percentage: Option<u32>,
     pub emptied: Option<Vec<bool>>,
     pub opened: Option<Vec<bool>>,
     pub map_known: Option<Vec<bool>>,
