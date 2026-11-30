@@ -124,7 +124,7 @@ cut is refused [D-loader-waits], is a state a caller can set but a run never rea
   - `EntryDoorForgotten` (module, `entry_door_kept`)
   - `SceneTakesTheCut` (module, `flight_starts`, `flight_takes`, `loader_accepted`, `loader_cut`,
     `next_cut_after`, `scene_cut`, `station_takes`, `take_cut`)
-- [clean/types/src/departure.rs](../../crates/clean/types/src/departure.rs)
+- [clean/screens_departure/src/state.rs](../../crates/clean/screens_departure/src/state.rs)
   - `EntryDoorForgotten` (`EntryDoor`)
   - `SceneTakesTheCut` (`DepartureScene`, `DepartureState::dispatched`,
     `FlightDestination::BackToCeres`)
