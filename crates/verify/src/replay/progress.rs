@@ -1,8 +1,9 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use core::num::Wrapping;
 use oracle_record::FrameRecord;
-use run_progress::{MapStatus, Progress, Report, ReserveMode, Supply};
-use types::{Area, Beam, BossKind, DoorId, Event, Item, LocationId, Set, StationId};
+use run_progress::{MapStatus, Progress, Report, ZebetiteCount};
+use types::supplies::{Ammo, ReserveMode, Stock};
+use types::{Area, Beam, BossKind, DoorId, Event, Item, LocationId, Set, StationId, WholeEnergy};
 
 const PLANET_AWAKE_SETTER: u32 = 0x84_BE0B;
 const EVENTS: [(u16, Event); 18] = [
@@ -54,12 +55,10 @@ const AREAS: [Area; 7] = [
     Area::Tourian,
     Area::Ceres,
 ];
-const SUPPLIES: [(Supply, usize, usize); 5] = [
-    (Supply::Energy, 0x09C4, 0x09C2),
-    (Supply::Reserve, 0x09D4, 0x09D6),
-    (Supply::Missiles, 0x09C8, 0x09C6),
-    (Supply::SuperMissiles, 0x09CC, 0x09CA),
-    (Supply::PowerBombs, 0x09D0, 0x09CE),
+const AMMUNITION: [(Ammo, usize, usize); 3] = [
+    (Ammo::Missiles, 0x09C8, 0x09C6),
+    (Ammo::SuperMissiles, 0x09CC, 0x09CA),
+    (Ammo::PowerBombs, 0x09D0, 0x09CE),
 ];
 
 fn byte(wram: &[u8], at: usize) -> Result<u8, Outcome> {
@@ -94,20 +93,31 @@ pub(super) fn decode(wram: &[u8]) -> Result<Progress, Outcome> {
     progress.inventory.items_switched_on = flags(word(wram, 0x09A2)?, &ITEMS)?;
     progress.inventory.beams = flags(word(wram, 0x09A8)?, &BEAMS)?;
     progress.inventory.beams_switched_on = flags(word(wram, 0x09A6)?, &BEAMS)?;
-    progress.inventory.reserve_mode = match word(wram, 0x09C0)? {
+    let whole = |at| {
+        WholeEnergy::new(word(wram, at)?)
+            .ok_or_else(|| data_failure(None, "progress energy capacity or reserve"))
+    };
+    let supplies = &mut progress.inventory.supplies;
+    supplies.energy_capacity = whole(0x09C4)?;
+    supplies.reserve.energy = whole(0x09D6)?;
+    supplies.reserve.capacity = whole(0x09D4)?;
+    supplies.reserve.mode = match word(wram, 0x09C0)? {
         0 => ReserveMode::NoTank,
         1 => ReserveMode::Automatic,
         2 => ReserveMode::Manual,
         _ => return Err(data_failure(None, "progress reserve mode")),
     };
-    for (supply, capacity, held) in SUPPLIES {
-        progress.inventory.capacity.0[supply] = Wrapping(word(wram, capacity)?);
-        progress.inventory.held.0[supply] = Wrapping(word(wram, held)?);
+    for (ammo, capacity, count) in AMMUNITION {
+        supplies.ammunition[ammo] = Stock {
+            count: word(wram, count)?,
+            capacity: word(wram, capacity)?,
+        };
     }
     for (index, event) in EVENTS {
         progress.events[event] = bit(wram, 0xD820, index)?;
     }
-    progress.zebetites = Wrapping(u16::from((byte(wram, 0xD820)? >> 3) & 7));
+    progress.zebetites = ZebetiteCount::new(u16::from((byte(wram, 0xD820)? >> 3) & 7))
+        .ok_or_else(|| data_failure(None, "progress zebetite count"))?;
     for (index, area) in AREAS.into_iter().enumerate() {
         progress.defeated[area] = flags(
             u16::from(byte(wram, 0xD828_usize.saturating_add(index))?),
@@ -188,7 +198,7 @@ pub(super) fn actual(progress: &Progress) -> Vec<Observation> {
         .collect();
     observations.push(Observation::quantity(
         "progress.zebetites",
-        i64::from(progress.zebetites.0),
+        i64::from(progress.zebetites.get()),
     ));
     observations
 }

@@ -11,8 +11,7 @@ use data::assets::ridley_ribs::{Art as RibsArt, STRIP_WORDS, Strip};
 use data::dma::BusAddress;
 use interface_hud as hud;
 use interface_hud::{
-    Ammunition, CancelButton, CountdownRuns, FrameCount, HerMap, HudPictures, Reserve,
-    SelectButton, StockAtStart,
+    CancelButton, CountdownRuns, FrameCount, HerMap, HudPictures, SelectButton, StockAtStart,
 };
 use types::{Pair, Set};
 use world_camera::{RememberedPosition, ViewPosition};
@@ -166,12 +165,6 @@ pub(super) fn hud_frame() -> HudFrame {
             counts: enum_map::EnumMap::from_fn(|_| 0),
             equipped: hud::Equipped::default(),
         },
-        capacity: 99,
-        reserve: Reserve {
-            energy: 0,
-            mode: hud::ReserveMode::Manual,
-        },
-        ammunition: Ammunition::new(enum_map::EnumMap::from_fn(|_| hud::Stock::default())).unwrap(),
         map_collected: false,
         countdown: CountdownRuns::MaintainCountdown,
         countdown_starts: None,

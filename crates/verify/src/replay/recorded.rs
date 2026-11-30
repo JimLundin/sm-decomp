@@ -653,11 +653,11 @@ impl Actual {
                 OwnedState::Systems { .. },
                 ProductionOutputs::Systems(_),
             ) => actual.initial(production),
-            (Self::Progress, OwnedState::Progress(state), ProductionOutputs::Progress) => {
+            (Self::Progress, OwnedState::Progress(state), ProductionOutputs::Progress(_)) => {
                 Ok(progress::actual(state))
             }
             (Self::ColourEffects, OwnedState::Zebes(state), ProductionOutputs::Zebes(_)) => {
-                Ok(super::colour_effects::actual(state))
+                Ok(super::colour_effects::actual(&state.flight))
             }
             (
                 Self::Explosion(content),
@@ -694,7 +694,7 @@ impl Actual {
                 .ok_or_else(|| data_failure(None, "recorded appearance state")),
             (Self::Progress, OwnedState::Progress(state)) => Ok(progress::actual(state)),
             (Self::ColourEffects, OwnedState::Zebes(state)) => {
-                Ok(super::colour_effects::actual(state))
+                Ok(super::colour_effects::actual(&state.flight))
             }
             (Self::Explosion(content), OwnedState::Departure(_)) => {
                 super::explosion::scoped::actual(production, None, content)

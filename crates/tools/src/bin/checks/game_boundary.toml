@@ -9,7 +9,7 @@
 decisions = 8
 
 ["crates/game/src/production.rs"]
-decisions = 99
+decisions = 61
 
 ["crates/game/src/production/animation.rs"]
 decisions = 9
@@ -124,7 +124,7 @@ decisions = 4
 decisions = 6
 
 ["crates/game/src/production/played/departure.rs"]
-decisions = 57
+decisions = 56
 leaks = [
     "4.2, screens_departure: which station cut is dark, set-up or running; its display",
 ]
@@ -135,14 +135,11 @@ leaks = [
     "4.2, screens_zebes: the flight's display settings",
 ]
 
-["crates/game/src/production/played/departure/progress.rs"]
-decisions = 7
-
 ["crates/game/src/production/played/discovery.rs"]
 decisions = 11
 
 ["crates/game/src/production/played/explosion.rs"]
-decisions = 37
+decisions = 36
 
 ["crates/game/src/production/played/flashback.rs"]
 decisions = 12
@@ -286,7 +283,7 @@ leaks = [
 ]
 
 ["crates/game/src/production/played/save_snapshot.rs"]
-decisions = 7
+decisions = 6
 
 ["crates/game/src/production/played/shaft.rs"]
 decisions = 12

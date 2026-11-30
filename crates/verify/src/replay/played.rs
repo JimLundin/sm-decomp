@@ -709,7 +709,7 @@ impl<'a> Run<'a> {
                 room,
                 entry_door,
                 landing,
-                progress: self.state.departure_progress(),
+                progress: self.state.progress.clone(),
             },
             assets,
         ))
@@ -835,7 +835,7 @@ impl<'a> Run<'a> {
             passing.work_begun,
             standing_view,
             passing.publishes,
-            (previous, &hud_frame, cut),
+            (previous, cut),
         )?;
         let frame = Frame {
             witnesses: self.witnesses,
@@ -940,7 +940,7 @@ impl<'a> Run<'a> {
         worked: bool,
         view: game::state::video::Mode7,
         publishes: bool,
-        (previous, hud_frame, cut): (&FrameRecord, &played::HudFrame, u64),
+        (previous, cut): (&FrameRecord, u64),
     ) -> Result<(), Outcome> {
         use game::production::blackout::LiveRoom;
         let unsupported = |fault| Outcome::Unsupported {
@@ -951,7 +951,7 @@ impl<'a> Run<'a> {
             (None, Some(reach)) => {
                 let ordinary = self
                     .state
-                    .ordinary_hud(hud_frame, super::blackout::seed::unproduced(previous)?)
+                    .ordinary_hud(super::blackout::seed::unproduced(previous)?)
                     .ok_or_else(|| data_failure(Some(cut), "live shaft blackout HUD inputs"))?;
                 let held = (ordinary, self.language);
                 self.blackout = Some(

@@ -157,7 +157,6 @@ impl super::State {
     ) -> Result<interface_hud::NewFileHud, Fault> {
         let (opening, preview) = content.opening_hud.as_ref().ok_or(Fault::HudStartup)?;
         let inventory = &self.progress.inventory;
-        let energy = run_progress::Supply::Energy;
         Ok(interface_hud::HudState::new_file(
             &rules.hud,
             &content.hud,
@@ -166,7 +165,7 @@ impl super::State {
             self.frame.count,
             interface_hud::Energy {
                 now: self.health.energy.whole.get(),
-                capacity: inventory.capacity.0[energy].0,
+                capacity: inventory.supplies.energy_capacity.get(),
             },
         ))
     }

@@ -13,7 +13,7 @@ use game::exact::direct_dma::{PendingWrite, Transfer};
 use game::production::{
     Production,
     played::{
-        departure::{Remembered, Room, Scene},
+        departure::{Room, Scene},
         explosion,
         landing_site::{Area, AreaMaps, Entrance, Phase, ShadowTilemaps},
         zebes,
@@ -22,6 +22,7 @@ use game::production::{
 use game::state::video::{DmaChannel, Registers, VramWord};
 use oracle_record::FrameRecord;
 use types::departure::EntryDoor;
+use types::supplies::{Ammo, ReserveMode};
 
 fn bytes(field: &str, bytes: Vec<u8>) -> Observation {
     Observation {
@@ -56,6 +57,67 @@ fn room(
     data.extend(canonical::to_bytes(shadow));
     Ok(bytes("room", data))
 }
+fn progress_fields(progress: &run_progress::Progress, energy: u16) -> Observation {
+    let inventory = &progress.inventory;
+    let supplies = &inventory.supplies;
+    let reserve = supplies.reserve;
+    let ammo = supplies.ammunition;
+    let capacities = [
+        supplies.energy_capacity.get(),
+        reserve.capacity.get(),
+        ammo[Ammo::Missiles].capacity,
+        ammo[Ammo::SuperMissiles].capacity,
+        ammo[Ammo::PowerBombs].capacity,
+    ];
+    let held = [
+        energy,
+        reserve.energy.get(),
+        ammo[Ammo::Missiles].count,
+        ammo[Ammo::SuperMissiles].count,
+        ammo[Ammo::PowerBombs].count,
+    ];
+    let mode = match reserve.mode {
+        ReserveMode::NoTank => 0_u8,
+        ReserveMode::Automatic => 1,
+        ReserveMode::Manual => 2,
+    };
+    let maps = progress.maps.into_array().map(|status| match status {
+        run_progress::MapStatus::Unmapped => 0_u8,
+        run_progress::MapStatus::Downloaded => 1,
+        run_progress::MapStatus::OnArrival => 2,
+    });
+    let stations = progress
+        .stations
+        .as_array()
+        .each_ref()
+        .map(|found| found.iter().map(|station| station.0).collect::<Vec<_>>());
+    let emptied: Vec<_> = progress.emptied.0.iter().map(|place| place.0).collect();
+    let opened: Vec<_> = progress.opened.0.iter().map(|door| door.0).collect();
+    bytes(
+        "progress",
+        canonical::to_bytes(&(
+            inventory.items.into_array(),
+            inventory.items_switched_on.into_array(),
+            inventory.beams.into_array(),
+            inventory.beams_switched_on.into_array(),
+            capacities,
+            held,
+            mode,
+            progress.events.into_array(),
+            progress.zebetites.get(),
+            progress
+                .defeated
+                .into_array()
+                .map(enum_map::EnumMap::into_array),
+            emptied,
+            opened,
+            maps,
+            stations,
+            progress.items_placed.0,
+        )),
+    )
+}
+
 fn plane(r: &Registers) -> Observation {
     words(
         "plane",
@@ -186,7 +248,7 @@ pub(super) fn native(
             _ => 0,
         }
     };
-    let remembered = Remembered::from(&crate::replay::progress::decode(&record.wram)?);
+    let progress = crate::replay::progress::decode(&record.wram)?;
     let health = crate::replay::health_tail::decode(&record.wram, Some(record.index))?;
     let fields = vec![
         words(
@@ -195,7 +257,7 @@ pub(super) fn native(
         ),
         bytes("health", framed(&health)),
         words("random", [w(0x05e5)?]),
-        bytes("progress", canonical::to_bytes(&remembered)),
+        progress_fields(&progress, health.energy.whole.get()),
         room(placement, door, area, &maps, &shadow, Entrance::Carried)?,
     ];
     let mut outputs = Vec::new();
@@ -246,7 +308,8 @@ pub(in crate::replay) fn actual(
 ) -> Result<Vec<Observation>, Outcome> {
     let run = joined::state(production, cut)?;
     let carry = &run.carry;
-    let (phase, finished, destination, maximum, japanese, health) = match &run.scene {
+    let maximum = carry.progress.inventory.supplies.energy_capacity.get();
+    let (phase, finished, destination, japanese, health) = match &run.scene {
         Scene::Station(s) => (
             u16::from(s.scene.stage == types::explosion::ExplosionStage::Complete),
             s.finished,
@@ -254,7 +317,6 @@ pub(in crate::replay) fn actual(
                 explosion::Destination::LandingSite => 0x22,
                 explosion::Destination::CeresStart => 0x1f,
             },
-            s.maximum,
             s.japanese_subtitles,
             &s.health,
         ),
@@ -272,7 +334,6 @@ pub(in crate::replay) fn actual(
                 phase,
                 s.finished,
                 crate::replay::zebes::destination_word(s.flow.destination()),
-                s.maximum,
                 s.subtitles_enabled(),
                 &s.health,
             )
@@ -286,7 +347,7 @@ pub(in crate::replay) fn actual(
         ),
         bytes("health", framed(health)),
         words("random", [carry.random]),
-        bytes("progress", canonical::to_bytes(&carry.progress)),
+        progress_fields(&carry.progress, health.energy.whole.get()),
         room(
             carry.room.clone(),
             match run.departure.entry_door {

@@ -21,7 +21,7 @@ pub struct Shaft {
     pub room: departure::Room,
     pub entry_door: Option<data::id::DoorwayId>,
     pub landing: landing_site::State,
-    pub progress: departure::Remembered,
+    pub progress: run_progress::Progress,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -134,7 +134,6 @@ impl Shaft {
         let station = explosion::State::start(
             run.finished.0,
             receipt.health,
-            run.health.capacity.get(),
             destination,
             run.subtitles == SubtitleChoice::WithJapanese,
             super::played::zebes::Colours {

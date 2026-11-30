@@ -105,7 +105,7 @@ pub(in crate::replay) fn actual(
                     state.destination
                         == game::production::played::explosion::Destination::LandingSite,
                 ),
-                state.maximum,
+                run.carry.progress.inventory.supplies.energy_capacity.get(),
                 u16::from(state.japanese_subtitles),
                 u16::from(scene.stage == ExplosionStage::Complete),
             ],

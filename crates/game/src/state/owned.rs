@@ -8,7 +8,7 @@ pub enum OwnedState {
     SaveFiles(Box<crate::production::save_files::State>),
     Departure(Box<crate::production::played::departure::Run>),
     LandingSite(Box<crate::production::played::landing_site::Run>),
-    Zebes(Box<crate::production::played::zebes::State>),
+    Zebes(Box<crate::production::played::zebes::Alone>),
     Connected(Box<crate::production::connected::State>),
     Flashback(Box<types::flashback::EncounterState>),
     Discovery(Box<types::discovery::DiscoveryState>),
