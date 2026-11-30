@@ -2221,7 +2221,7 @@ subpixel `0AFC` is not written, so it stays as her own frame left it. Game alrea
 `any-ceres-arrival` 193 to 222, `0AFC` is 0 on every frame, so the records can't tell keeping
 from clearing. E-carry-fraction and E-floor-fraction are constructed from the routine.
 
-## Mounted vent participation
+### MountedVentParticipation
 
 `MountedVentParticipation` is the selection result at $A0:8EB6..8FD3 for an offered
 mounted vent. The station's own turn request supplies the opportunity. The test uses the
