@@ -9,9 +9,9 @@ description = "The screens-blackout model, built from its behaviour spec"
 [dependencies]
 types = { path = "../types" }
 enum-map.workspace = true
+serde = { workspace = true, features = ["derive"] }
 
 [dev-dependencies]
-serde = { workspace = true, features = ["derive"] }
 toml.workspace = true
 vector_file = { path = "../../vector_file" }
 
