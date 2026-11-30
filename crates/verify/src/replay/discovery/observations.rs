@@ -358,7 +358,7 @@ pub(super) fn draw(
         Pair { x: 0, y: 0 },
         data::spritemap::SpriteAttributes::default(),
     );
-    let Some(draw) = output.sprites(room) else {
+    let Some(draw) = output.sprites(&room) else {
         return Ok(None);
     };
     let mut batch = NmiBatch::default();

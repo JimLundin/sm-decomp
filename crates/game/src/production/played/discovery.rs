@@ -154,7 +154,7 @@ impl Discovery {
     }
 }
 
-pub(crate) fn room_continues(state: &DiscoveryState) -> bool {
+pub(crate) const fn room_continues(state: &DiscoveryState) -> bool {
     Encounter::room_turn_pending(state)
 }
 
@@ -198,12 +198,12 @@ pub struct Publication {
 
 impl Publication {
     #[must_use]
-    pub fn sprites(&self, room: SpriteDraw) -> Option<SpriteDraw> {
+    pub fn sprites(&self, room: &SpriteDraw) -> Option<SpriteDraw> {
         let mut draw = SpriteDraw::default();
         for group in self.groups.as_ref()? {
             let figures = match group {
                 DrawGroup::Encounter(figures) => figures,
-                DrawGroup::Room => &room,
+                DrawGroup::Room => room,
             };
             draw.pieces.extend_from_slice(&figures.pieces);
         }
