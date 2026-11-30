@@ -7,6 +7,9 @@
 # samus_x 155 px and shots empty. Shots are listed highest precedence first.
 # expect.state and expect.output name the fields the case checks. "none" denotes absence.
 # A ring's x and y count 1/65536 px. Draw entries are [name, x, y, picture, palette].
+# burst_art lists [place, family, picture] in foreground order and excludes other actors.
+# flash_row names the row of image colours and either RGB channels for a fill or the complete
+# imported normal row. Every replacement covers all 16 colours. An empty table means no write.
 # Rank 0 is foremost. Clip step -1 denotes a burst waiting to show its first image.
 # Rules override contact.limit (84 px), contact.hits (4), shake_travel (4 px)
 # or shake_hold (128 beats). The other values retain their reference settings.
@@ -244,6 +247,7 @@ brain = { phase = "endures", progress = 1, flash = 8, step = 2, hold = 5 }
 [vector.expect.output]
 impact = 0
 palette = "none"
+flash_row = {}
 
 [[vector]]
 id = "R-flash-white"
@@ -259,6 +263,7 @@ brain = { phase = "endures", progress = 1, flash = 7, step = 2, hold = 4 }
 
 [vector.expect.output]
 palette = "white"
+flash_row = { sprite = 7, fill = [31, 31, 31], colours = 16 }
 
 [[vector]]
 id = "R-flash-normal"
@@ -274,6 +279,7 @@ brain = { phase = "endures", progress = 1, flash = 6, step = 2, hold = 3 }
 
 [vector.expect.output]
 palette = "base"
+flash_row = { sprite = 7, source = "normal", colours = 16 }
 
 [[vector]]
 id = "R-flash-ends"
@@ -289,6 +295,7 @@ brain = { phase = "endures", progress = 1, flash = 0, step = 3, hold = 13 }
 
 [vector.expect.output]
 palette = "base"
+flash_row = { sprite = 7, source = "normal", colours = 16 }
 
 [[vector]]
 id = "R-long-before"
@@ -473,6 +480,7 @@ small_near = { x = 72, y = 111, step = -1, hold = 1, rank = 0 }
 [vector.expect.output]
 impact = 0
 palette = "none"
+flash_row = {}
 draw = [["second_toward", 205, 125, 3, 7], ["first_across", 50, 197, 2, 7], ["second_across", 154, 157, 3, 7], ["brain", 56, 111, 1, 7]]
 
 [[vector]]
@@ -521,7 +529,9 @@ small_near = { x = 72, y = 111, step = 0, hold = 3, rank = 0 }
 
 [vector.expect.output]
 palette = "white"
+flash_row = { sprite = 7, fill = [31, 31, 31], colours = 16 }
 draw = [["small_near", 72, 111, 1, 5], ["large_center", 56, 111, 1, 5], ["brain", 56, 111, 1, 7]]
+burst_art = [["small_near", "Small", 1], ["large_center", "Large", 1]]
 
 [[vector]]
 id = "R-rings-clear"
@@ -612,6 +622,12 @@ small_near = { x = 72, y = 111, step = 6, hold = 16, rank = 0 }
 
 [vector.expect.output]
 draw = [["small_low", 40, 115, 4, 5], ["small_high", 40, 103, 2, 5], ["large_center", 56, 111, 4, 5], ["large_upper_right", 72, 95, 1, 5], ["brain", 56, 111, 2, 7]]
+burst_art = [
+  ["small_low", "Small", 4],
+  ["small_high", "Small", 2],
+  ["large_center", "Large", 4],
+  ["large_upper_right", "Large", 1],
+]
 
 [[vector]]
 id = "R-burst-repeat"
@@ -721,6 +737,7 @@ offset = 4
 [vector.expect.output]
 cue = false
 palette = "none"
+flash_row = {}
 
 [[vector]]
 id = "R-hide"
@@ -792,6 +809,7 @@ offset = 12
 [vector.expect.output]
 impact = 0
 palette = "none"
+flash_row = {}
 
 [[vector]]
 id = "C-start-resume"
@@ -808,6 +826,7 @@ pair = { which = "first", hold = 74 }
 [vector.expect.output]
 impact = 0
 palette = "none"
+flash_row = {}
 
 [[vector]]
 id = "C-screened-shot"
@@ -877,6 +896,7 @@ brain = { phase = "endures", flash = 8, step = 0, hold = 4, progress = 2 }
 [vector.expect.output]
 impact = 0
 palette = "base"
+flash_row = { sprite = 7, source = "normal", colours = 16 }
 
 [[vector]]
 id = "C-short-return"
@@ -892,6 +912,7 @@ brain = { phase = "returning", flash = 6, step = 0, hold = 4 }
 [vector.expect.output]
 cue = false
 palette = "none"
+flash_row = {}
 
 [[vector]]
 id = "C-pass-no-contact"
@@ -1133,3 +1154,54 @@ brain = { phase = "returning", flash = 0, step = 0, hold = 16 }
 [vector.expect.output]
 cue = true
 palette = "base"
+flash_row = { sprite = 7, source = "normal", colours = 16 }
+
+
+[[vector]]
+id = "C-full-white-row"
+source = "constructed"
+entries = ["BrainFlashes"]
+
+[vector.before]
+brain = { phase = "endures", flash = 2, step = 0, hold = 5 }
+
+[vector.expect.state]
+brain = { phase = "endures", flash = 1, step = 0, hold = 4 }
+
+[vector.expect.output]
+flash_row = { sprite = 7, fill = [31, 31, 31], colours = 16 }
+
+[[vector]]
+id = "C-no-flash-row"
+source = "constructed"
+entries = ["BrainFlashes"]
+
+[vector.expect.output]
+flash_row = {}
+
+[[vector]]
+id = "C-burst-art"
+source = "constructed"
+entries = ["BurstsPulse", "FightPictures"]
+
+[vector.before.bursts]
+small_near = { x = 32, y = 64, step = 1, hold = 2, rank = 6 }
+small_low = { x = 48, y = 64, step = 1, hold = 2, rank = 5 }
+small_high = { x = 64, y = 64, step = 1, hold = 2, rank = 4 }
+large_center = { x = 80, y = 64, step = 1, hold = 2, rank = 3 }
+large_upper_right = { x = 96, y = 64, step = 1, hold = 2, rank = 2 }
+large_lower_left = { x = 112, y = 64, step = 1, hold = 2, rank = 1 }
+large_upper_left = { x = 128, y = 64, step = 1, hold = 2, rank = 0 }
+large_lower_right = { x = 144, y = 64, step = 1, hold = 2, rank = 7 }
+
+[vector.expect.output]
+burst_art = [
+  ["large_upper_left", "Large", 2],
+  ["large_lower_left", "Large", 2],
+  ["large_upper_right", "Large", 2],
+  ["large_center", "Large", 2],
+  ["small_high", "Small", 2],
+  ["small_low", "Small", 2],
+  ["small_near", "Small", 2],
+  ["large_lower_right", "Large", 2],
+]
