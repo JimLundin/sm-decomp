@@ -57,6 +57,7 @@ count has a `FadeCount`. The `CountLeftAtBlack` row still leaves 255 when it rea
 
 | Mechanism | What it holds | How a spec states its rows | Specs that use it |
 | --- | --- | --- | --- |
+| `types::bounded` | a number within a fixed inclusive range | the units, bounds and rule at a limit, as in [checked ranges](#checked-ranges) | world-blocks, screen-light, screens-options, boss-ceres-ridley, samus-health |
 | `types::brightness` | the screen's light: its level, 0 to 15, and whether the screen is blanked | a fade: the level it starts from, the level it ends at, its pace | screens-arrival, screens-flight, world-landing-load |
 | `types::light` | the screen's light, blank or lit at a level from 0 to 15, a fade's count, and one rule that fades the light by a row | a fade row: which way, how many levels a step, its pace and count convention, how it ends | screens-boot, screen-light |
 | `types::colour_effects` | runs of colours stepped through timed samples, and the places that hold the running ones | a colour effect: its colours, each sample's hold, what happens at its end | screens-departure, screens-explosion, screens-zebes, world-palette-effects |
