@@ -5,7 +5,7 @@ use data::{assets::world, room::RoomKey};
 use game::production::connected::inputs::Inputs;
 use game::production::{played, room_loading};
 use game::{exact::save_files::Format, production::save_files};
-use import::rom::{Lorom, Rom, RomAddress};
+use import::rom::RomAddress;
 use types::save_files::{BatteryImage, SaveFilesState};
 
 pub(super) struct Battery {
@@ -16,12 +16,10 @@ pub(super) struct Battery {
 impl Battery {
     pub(super) fn load(
         record: &oracle_record::FrameRecord,
-        rom: Lorom<'_>,
+        layout: data::save_files::Layout,
     ) -> Result<Self, Outcome> {
         let bad = || data_failure(None, "played cartridge seed");
-        let format = import::save_files::load(rom)
-            .map(Format)
-            .map_err(|_| bad())?;
+        let format = Format(layout);
         let image = BatteryImage::new(record.sram.to_vec()).ok_or_else(bad)?;
         let state = save_files::power_on(&format, &image);
         Ok(Self { format, state })
@@ -191,20 +189,6 @@ pub(super) fn screen_kinds(wram: &[u8]) -> Result<Vec<types::ScreenKind>, Outcom
         .iter()
         .map(|byte| data::level::ScrollArea::from(*byte).screen())
         .collect())
-}
-
-pub(in crate::replay) fn rooms(image: &Rom) -> Result<room_loading::Rooms, Outcome> {
-    let bad = || data_failure(None, "played rooms import");
-    let world = import::world::import(image.lorom(), &import::world::LOADED).map_err(|_| bad())?;
-    let tilesets = import::tileset::import(image.lorom(), &world).map_err(|_| bad())?;
-    Ok(room_loading::Rooms {
-        world,
-        tilesets,
-        actors: import::actors::import(image.lorom()).map_err(|_| bad())?,
-        samus: import::samus::palettes::import(image.lorom()).map_err(|_| bad())?,
-        slopes: import::slope::load(image.lorom()).map_err(|_| bad())?,
-        reactions: import::blocks::load(image.lorom()).map_err(|_| bad())?,
-    })
 }
 
 #[derive(Clone, Copy)]

@@ -2,20 +2,11 @@ pub(super) mod flyby;
 pub(super) mod retreat;
 use crate::replay::compare::Observation;
 use crate::replay::result::Outcome;
-use crate::replay::{data_failure, ridley};
-use boss_ceres_ridley::{RidleyContent, TAIL_SEGMENTS};
-use data::assets::actors::CeresRidleyColours;
-use game::production::{played, ridley as production};
+use crate::replay::ridley;
+use boss_ceres_ridley::TAIL_SEGMENTS;
+use game::production::played;
 use oracle_record::FrameRecord;
 use types::{Pair, Px};
-
-pub(super) fn content(
-    colours: &CeresRidleyColours,
-    art: &data::assets::ridley_flyby::Flyby,
-) -> Result<RidleyContent, Outcome> {
-    production::content(colours, art)
-        .map_err(|production::ColourFault| data_failure(None, "Ceres Ridley content"))
-}
 
 pub(super) fn placement(wram: &[u8]) -> Result<Observation, Outcome> {
     Ok(placed(ridley::placed(wram)?))

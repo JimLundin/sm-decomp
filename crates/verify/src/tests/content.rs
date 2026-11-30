@@ -15,6 +15,12 @@ fn player_rom() -> Rom {
 
 #[test]
 #[ignore = "requires the player's ROM"]
+fn the_pinned_cartridge_supplies_the_required_content() {
+    assert_eq!(import::content(&player_rom()).err(), None);
+}
+
+#[test]
+#[ignore = "requires the player's ROM"]
 fn every_selectable_pose_has_a_unique_valid_clip() {
     use samus_appearance::{Control, Instruction};
     let rom = player_rom();

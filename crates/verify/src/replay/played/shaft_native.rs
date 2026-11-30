@@ -322,7 +322,7 @@ fn check_placement(
     let mut placed_random = random;
     let image = Rom::new(std::fs::read(&sources.rom).map_err(|_| data_failure(None, "shaft ROM"))?)
         .map_err(|_| data_failure(None, "shaft ROM"))?;
-    let rooms = super::seed::rooms(&image)?;
+    let rooms = &crate::replay::cartridge::from_rom(&image)?.rooms;
     let progress = crate::replay::progress::decode(&before.wram)?;
     let view = crate::replay::shaft_entry::observed(before)?.view;
     let actors = room_loading::ceres_shaft_actors(
@@ -331,7 +331,7 @@ fn check_placement(
             progress: &progress,
             ceres: Stage::Escape,
         },
-        &rooms,
+        rooms,
         &view,
         &mut placed_random,
     )

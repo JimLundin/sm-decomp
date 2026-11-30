@@ -5,7 +5,6 @@ use game::production::{
 };
 use game::state::owned::OwnedState;
 use game::state::video::Oam;
-use import::rom::Rom;
 use oracle_record::FrameRecord;
 use screens_zebes::{ColourEffectRequest, FrameAdvance};
 use types::zebes::{Brightness, FlightView, ScenePicture, StarField, SubtitleChoice, ZebesStage};
@@ -44,10 +43,7 @@ pub(super) fn starts(seed: &FrameRecord) -> Result<bool, Outcome> {
 }
 
 pub(super) fn content(rom: &std::path::Path) -> Result<data::assets::zebes::Zebes, Outcome> {
-    let image = std::fs::read(rom).map_err(|_| data_failure(None, "flight ROM file"))?;
-    let rom = Rom::new(image).map_err(|_| data_failure(None, "flight ROM pin"))?;
-    import::zebes::import(rom.lorom())
-        .map_err(|fault| data_failure(None, &format!("flight content {fault:?}")))
+    Ok(super::cartridge::load(rom)?.scenes.zebes.clone())
 }
 
 pub(super) fn seed_state(

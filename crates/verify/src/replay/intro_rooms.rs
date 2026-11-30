@@ -164,14 +164,11 @@ pub(super) fn room_content(
     path: &std::path::Path,
     rom: &Rom,
 ) -> Result<(rooms::ScopedContent, appearance::Content), Outcome> {
-    let raw = import::intro::room_cells(rom.lorom())
-        .map_err(|_| data_failure(None, "intro room cell import"))?;
-    let slopes =
-        import::slope::load(rom.lorom()).map_err(|_| data_failure(None, "slope content"))?;
-    let rooms = rooms::Content::new(raw, &slopes)
+    let assets = super::cartridge::from_rom(rom)?;
+    let rooms = rooms::Content::new(assets.scenes.intro_rooms.clone(), &assets.rooms.slopes)
         .map_err(|_| data_failure(None, "intro room collision content"))?;
     let movement = movement::Content::load(path)?;
-    let appearance = appearance::Content::load(path)?;
+    let appearance = appearance::Content::from_rom(rom)?;
     Ok((
         rooms::ScopedContent {
             rooms,

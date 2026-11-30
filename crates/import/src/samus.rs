@@ -13,16 +13,15 @@ use crate::samus::rom_tables::records::animation::{AnimationDelays, AnimationFra
 use crate::samus::rom_tables::records::spritemap::{Half, PositionOffsets, SamusSpritemaps};
 use crate::samus::rom_tables::records::tiles::{SamusTiles, TileDefinition};
 use crate::samus::rom_tables::records::{MovementType, Poses};
-use data::assets::samus::body::{BodyFrame, StandingArt};
+use data::assets::samus::body::Art;
 use data::assets::samus::map;
 use data::assets::samus::{
     Chest, Frame, FrameTiles, PoseArt, SamusAssets, SpriteId, SpriteSheet, TileUpload, TilesId,
     Unkeyed,
 };
-use data::dma::{Graphics, RomWords};
+use data::dma::Graphics;
 use data::pose::PoseId;
 use data::spritemap::{SpriteAttributes, Spritemap};
-use samus_appearance::{ElevatorArt, StepPicture};
 
 #[derive(Debug)]
 pub struct Tables {
@@ -47,17 +46,15 @@ pub fn import(rom: Lorom<'_>) -> Result<SamusAssets, Refused> {
     from_tables(&read_tables(rom)?)
 }
 
-pub struct Art {
-    pub body: SamusAssets<BodyFrame<StepPicture>>,
-    pub standing: StandingArt<ElevatorArt<RomWords>>,
+pub fn art(rom: Lorom<'_>) -> Result<Art, Refused> {
+    art_from_tables(&read_tables(rom)?)
 }
 
-pub fn art(rom: Lorom<'_>) -> Result<Art, Refused> {
-    let tables = read_tables(rom)?;
-    let body = from_tables(&tables)?;
-    let standing = elevator::from_tables(&tables, &body)?;
+pub(super) fn art_from_tables(tables: &Tables) -> Result<Art, Refused> {
+    let body = from_tables(tables)?;
+    let standing = elevator::from_tables(tables, &body)?;
     Ok(Art {
-        body: body::project(body, &tables)?,
+        body: body::project(body, tables)?,
         standing,
     })
 }

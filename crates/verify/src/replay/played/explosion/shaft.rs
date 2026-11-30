@@ -1,4 +1,4 @@
-use super::{carry, load_content};
+use super::{carry, departure_content};
 use crate::replay::{blackout, compared, data_failure, explosion, result::Outcome};
 use data::assets::countdown::IndirectHdmaStart;
 use game::exact::save_files::Format;
@@ -8,7 +8,7 @@ use game::production::{
     escape_departure::{Content, Shaft, State},
 };
 use game::state::video::{DMA_CHANNELS, DmaChannel, Scroll};
-use import::rom::{Lorom, Rom, RomAddress};
+use import::rom::{Lorom, RomAddress};
 use oracle_record::{Cut, FrameRecord, NmiKind};
 use std::path::Path;
 
@@ -27,17 +27,21 @@ pub(in crate::replay) fn interrupted(record: &FrameRecord) -> Result<bool, Outco
 }
 
 pub(super) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content), Outcome> {
-    let image = std::fs::read(path).map_err(|_| data_failure(None, "shaft ROM file"))?;
-    let rom = Rom::new(image).map_err(|_| data_failure(None, "shaft ROM pin"))?;
-    let rom = rom.lorom();
-    let format = import::save_files::load(rom)
-        .map(Format)
-        .map_err(|_| data_failure(None, "cartridge format"))?;
-    let figures = import::countdown::import(rom).map_err(|_| data_failure(None, "timer art"))?;
+    let image = crate::replay::cartridge::open(path)?;
+    let assets = crate::replay::cartridge::from_rom(&image)?;
+    let rom = image.lorom();
+    let format = Format(assets.save.clone());
+    let figures = assets.looks.clock.clone();
     let late = interrupted(record)?;
     let mut blackout = blackout::seed::read(record, rom, &format, late)?;
-    let hud = blackout::hud::admit(record, rom, &mut blackout)?;
-    let standing = blackout::standing::admit_art(record, &mut blackout, rom, late)?;
+    let hud = blackout::hud::admit(record, &assets.screens, &mut blackout)?;
+    let standing = blackout::standing::admit_art(
+        record,
+        &mut blackout,
+        rom,
+        assets.samus.standing.clone(),
+        late,
+    )?;
     blackout.video.dma = record.ppu.dma.map(crate::replay::landing_site::channel);
     blackout.video.batch.fixed_colour =
         crate::replay::landing_site::queued_colour(record)?.map(game::state::video::ColourWrite);
@@ -61,7 +65,7 @@ pub(super) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content)
             ordinary: Some(blackout::seed::ordinary(record)?),
         },
         raster_opening,
-        departure: load_content(rom)?,
+        departure: departure_content(&assets.scenes),
     };
     Ok((shaft, assets))
 }

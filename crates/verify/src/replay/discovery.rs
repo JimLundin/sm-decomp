@@ -16,7 +16,6 @@ use game::production::{
     },
 };
 use game::state::owned::OwnedState;
-use import::rom::Rom;
 use oracle_record::FrameRecord;
 use types::Pair;
 
@@ -66,10 +65,10 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let window = case.cache_window()?;
     let first = *window.cuts.start();
     let lock = super::read_lock(sources)?;
-    let bad = || data_failure(None, "discovery player ROM");
-    let rom = Rom::new(std::fs::read(&sources.rom).map_err(|_| bad())?).map_err(|_| bad())?;
-    let assets = import::discovery::load(rom.lorom())
-        .map_err(|_| data_failure(None, "discovery scene import"))?;
+    let assets = super::cartridge::load(&sources.rom)?
+        .scenes
+        .discovery
+        .clone();
     let scene =
         Discovery::new(assets).map_err(|_| data_failure(None, "discovery scene admission"))?;
     let (rows, seed) = intro_sources::origin(case, sources, &lock)?;

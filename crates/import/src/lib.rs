@@ -4,6 +4,7 @@ mod art;
 pub mod audio;
 pub mod blocks;
 mod compression;
+mod content;
 pub mod countdown;
 pub mod discovery;
 pub mod enemy;
@@ -37,3 +38,5 @@ pub mod start;
 pub mod tileset;
 pub mod world;
 pub mod zebes;
+
+pub use content::{Places, content};

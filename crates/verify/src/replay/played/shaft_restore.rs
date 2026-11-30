@@ -123,7 +123,7 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
     let mut rows = open_rows(&sources, &lock, RETURN)?;
     let start = 1690_u64;
     let mut previous = rows.record(start)?;
-    let mut live = Run::admit(&previous, &content, &sources.rom)?;
+    let mut live = Run::admit(&previous, &content)?;
     let mut controller = seed_controller(&previous)?;
     let mut restored: Vec<((&str, u64), Run<'_>)> = Vec::new();
     let mut placement = Vec::new();

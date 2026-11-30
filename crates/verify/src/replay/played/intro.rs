@@ -218,13 +218,14 @@ pub(super) struct Scenes {
 
 impl Scenes {
     pub(super) fn import(rom: &Path, part: Part) -> Result<Self, Outcome> {
-        let bad = || data_failure(None, "played ROM image");
-        let image = Rom::new(std::fs::read(rom).map_err(|_| bad())?).map_err(|_| bad())?;
-        let scene = import::intro::import(image.lorom())
-            .map_err(|_| data_failure(None, "played intro scene"))?;
-        let places = import::intro::list_places(image.lorom())
-            .map_err(|_| data_failure(None, "played intro lists"))?;
-        let content = intro::content(&scene);
+        let image = crate::replay::cartridge::open(rom)?;
+        Self::from_rom(&image, part)
+    }
+
+    pub(super) fn from_rom(image: &Rom, part: Part) -> Result<Self, Outcome> {
+        let (assets, places) = crate::replay::cartridge::with_places(image)?;
+        let places = places.intro.clone();
+        let content = intro::content(&assets.scenes.intro);
         Ok(Self {
             reading: Reading {
                 places,

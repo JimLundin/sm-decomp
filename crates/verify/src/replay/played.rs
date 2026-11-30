@@ -285,7 +285,7 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
         masked: &[],
     };
     let witnesses = rows.witnesses()?;
-    let mut run = match Run::from_record(&seed, &content, &sources.rom, &witnesses) {
+    let mut run = match Run::from_record(&seed, &content, &witnesses) {
         Ok(run) => run,
         Err(outcome) => return Ok(report(0, Stop::At(at(start, outcome)))),
     };
@@ -294,7 +294,7 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
         Err(outcome) => return Ok(report(0, Stop::At(at(start, outcome)))),
     };
     let mut battery = match (!run.state.arrival.preparing())
-        .then(|| seed::Battery::load(&seed, content.movement.rom.lorom()))
+        .then(|| seed::Battery::load(&seed, content.movement.assets.save.clone()))
         .transpose()
     {
         Ok(battery) => battery,
@@ -340,7 +340,6 @@ struct Run<'a> {
     rules: played::Rules,
     room: seed::Room,
     content: &'a connected::Content,
-    rom: &'a Path,
     hud: super::hud::Content,
     drawing: ridley::flyby::Drawing,
     warning_picture: warning::Picture,
@@ -374,25 +373,19 @@ impl<'a> Run<'a> {
     fn for_case(
         seed: &FrameRecord,
         content: &'a connected::Content,
-        sources: &'a Sources,
         case: &'a super::index::Case,
     ) -> Result<Self, Outcome> {
-        Self::from_record(seed, content, &sources.rom, witnesses::selected(case)?)
+        Self::from_record(seed, content, witnesses::selected(case)?)
     }
 
     #[cfg(test)]
-    fn admit(
-        seed: &FrameRecord,
-        content: &'a connected::Content,
-        path: &'a Path,
-    ) -> Result<Self, Outcome> {
-        Self::from_record(seed, content, path, witnesses::indexed()?)
+    fn admit(seed: &FrameRecord, content: &'a connected::Content) -> Result<Self, Outcome> {
+        Self::from_record(seed, content, witnesses::indexed()?)
     }
 
     fn from_record(
         seed: &FrameRecord,
         content: &'a connected::Content,
-        path: &'a Path,
         witnesses: &'a witnesses::Witnesses,
     ) -> Result<Self, Outcome> {
         let arrival = arrival::seed(&seed.wram)?;
@@ -406,45 +399,35 @@ impl<'a> Run<'a> {
         } else {
             Start::Room(seed)
         };
-        Self::load(origin, content, path, witnesses)
+        Self::load(origin, content, witnesses)
     }
 
     fn load(
         origin: Start<'_>,
         content: &'a connected::Content,
-        path: &'a Path,
         witnesses: &'a witnesses::Witnesses,
     ) -> Result<Self, Outcome> {
-        let image = &content.movement.rom;
-        let start = import::start::import(image.lorom())
-            .map_err(|_| data_failure(None, "played new game's start"))?;
-        let rooms = seed::rooms(image)?;
-        let flyby = import::ridley_flyby::import(image.lorom())
-            .map_err(|_| data_failure(None, "Ridley flyby assets"))?;
-        let ridley = ridley::content(&rooms.actors.ceres_ridley, &flyby)?;
+        let assets = content.movement.assets;
+        let start = &assets.start;
+        let rooms = &assets.rooms;
+        let flyby = assets.ceres.flyby.clone();
         let (room, mut state) = match origin {
             Start::Preparing(brightness, frame, carried, admitting) => {
-                start::admit(carried, admitting, &start, &rooms, brightness, frame)?
+                start::admit(carried, admitting, start, rooms, brightness, frame)?
             }
-            Start::Room(seed) => Self::seeded(seed, content, &rooms)?,
+            Start::Room(seed) => Self::seeded(seed, content, rooms)?,
         };
-        let hud = super::hud::Content::from_rom(image.lorom())?;
-        let samus_art = import::samus::art(image.lorom())
-            .map_err(|_| data_failure(None, "Samus body and standing art"))?;
+        let hud = super::hud::Content::from_screens(&assets.screens)?;
         let language = match origin {
             Start::Preparing(_, _, carried, _) => carried.language,
             Start::Room(seed) => seed::language(&seed.wram)?,
         };
-        let warning_art = import::ridley_warning::import(image.lorom()).ok();
-        let warning = warning_art
-            .clone()
-            .and_then(|art| played::warning::Content::new(art, language));
+        let warning_art = &assets.ceres.warning;
         let drawing = match origin {
             Start::Preparing(..) => ridley::flyby::Drawing::unpublished(flyby),
             Start::Room(seed) => ridley::flyby::Drawing::new(flyby, seed),
         };
-        let timer = import::countdown::import(image.lorom())
-            .map_err(|_| data_failure(None, "warning countdown content"))?;
+        let timer = assets.looks.clock.clone();
         let warning_seed = match origin {
             Start::Room(seed) if super::ridley_warning_native::is_warning_room(seed) => Some(seed),
             Start::Room(_) | Start::Preparing(..) => None,
@@ -456,52 +439,26 @@ impl<'a> Run<'a> {
             state.room_video.video.memory.vram = seed.vram.to_vec();
         }
         let warning_picture =
-            warning::Picture::new(timer.clone(), warning_art.as_ref(), warning_seed.is_some());
-        let shaft = import::shaft::import(image.lorom()).ok();
-        let art = room_video::ArrivalArt::load(image.lorom())?;
-        Ok(Self {
-            state,
-            played: played::Content {
-                clock_figures: timer,
-                standing: Some(samus_art.standing),
-                shaft_track: shaft.as_ref().map(played::shaft::track),
-                shaft_overlay_art: shaft,
-                wall_jump_dust_art: Some(samus::dust_art(image.lorom())?),
-                shaft_vent_art: import::shaft::vent::import(image.lorom()).ok(),
-                shaft_burst_art: Some(shaft::burst_art(image.lorom())?),
-                shaft_effects: import::countdown::shaft_effects(image.lorom())
-                    .map_err(|_| data_failure(None, "shaft effects tilemap"))?,
-                arrival_beam_tiles: Some(art.beam),
-                arrival_overlay: Some(art.overlay),
-                arrival_graphics: Some(art.graphics),
-                shaft_raster: Some(
-                    import::countdown::shaft_raster(image.lorom())
-                        .map_err(|_| data_failure(None, "shaft raster content"))?,
-                ),
-                ridley_main_screen: import::countdown::ridley_main_screen(image.lorom()).ok(),
+            warning::Picture::new(timer, Some(warning_art), warning_seed.is_some());
+        let played = played::Content::from_cartridge(
+            assets,
+            played::RoomIntake {
                 movement: content.movement.movement.clone(),
                 appearance: content.appearance.appearance.clone(),
-                samus_body_art: Some(game::samus_appearance_bridge::body::BodyArt::new(
-                    samus_art.body,
-                )),
-                ridley_picture: Some(
-                    import::ridley_picture::import(image.lorom())
-                        .map_err(|_| data_failure(None, "Ridley ordinary sprite art"))?,
-                ),
                 colour_groups: colours::groups(),
-                rooms,
                 hud: hud.pictures,
-                opening_hud: Self::opening_hud(origin, image.lorom(), &start)?,
                 map: hud.map_of(room.map.1)?.clone(),
-                start: played::arrival::start(&start),
-                ridley,
-                ridley_ribs_art: import::ridley_ribs::import(image.lorom()).ok(),
-                warning,
+                language,
+                preparing: matches!(origin, Start::Preparing(..)),
             },
+        )
+        .map_err(|fault| data_failure(None, &format!("room content {fault:?}")))?;
+        Ok(Self {
+            state,
+            played,
             rules: reference_rules(),
             room,
             content,
-            rom: path,
             hud,
             drawing,
             warning_picture,
@@ -512,21 +469,6 @@ impl<'a> Run<'a> {
             blackout: None,
             language,
         })
-    }
-
-    fn opening_hud(
-        origin: Start<'_>,
-        rom: import::rom::Lorom<'_>,
-        start: &data::assets::start::NewGame,
-    ) -> Result<Option<(interface_hud::OpeningFrame, interface_hud::OpeningPreview)>, Outcome> {
-        if !matches!(origin, Start::Preparing(..)) {
-            return Ok(None);
-        }
-        match import::start::hud(rom, start) {
-            Ok(Some(asset)) => hud::opening(&asset).map(Some),
-            Ok(None) => Ok(None),
-            Err(_) => Err(data_failure(None, "played opening HUD import")),
-        }
     }
 
     fn seeded(
@@ -738,7 +680,8 @@ impl<'a> Run<'a> {
             data_failure(Some(next), "live shaft departure lost the pending blackout")
         })?;
         let assets = explosion::live_content(
-            self.rom,
+            &self.content.movement.rom,
+            self.content.movement.assets,
             &self.played,
             live.format.clone(),
             (hud_content, scene.ordinary().clone()),

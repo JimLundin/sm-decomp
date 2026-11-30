@@ -1,4 +1,5 @@
-use data::assets::start::{Look, Picture};
+use data::assets::hud::{HudPictures, ItemIcons};
+use data::assets::start::Look;
 
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
@@ -15,29 +16,6 @@ const GRAPPLE_BEAM_ICON: RomAddress = RomAddress::new(0x80, 0x99BF);
 const X_RAY_SCOPE_ICON: RomAddress = RomAddress::new(0x80, 0x99C7);
 const MAP_BLANK: RomAddress = RomAddress::new(0x90, 0xAAAF);
 const DIAGONAL: RomAddress = RomAddress::new(0x90, 0xAB01);
-
-pub type Icon<const ACROSS: usize> = [[Look; ACROSS]; 2];
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ItemIcons {
-    pub missiles: Icon<3>,
-    pub super_missiles: Icon<2>,
-    pub power_bombs: Icon<2>,
-    pub grapple_beam: Icon<2>,
-    pub x_ray_scope: Icon<2>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct HudPictures {
-    pub blank: Picture,
-    pub digits: [Look; 10],
-    pub full_tank: Look,
-    pub empty_tank: Look,
-    pub reserve_sign: [[Look; 2]; 3],
-    pub icons: ItemIcons,
-    pub map_blank: Look,
-    pub diagonal: Picture,
-}
 
 #[must_use]
 pub fn look(word: u16) -> Option<Look> {
@@ -72,26 +50,24 @@ fn one(read: Reader<'_>, at: RomAddress) -> Result<Look, Refused> {
     Ok(single)
 }
 
-impl HudPictures {
-    pub fn load(rom: Lorom<'_>) -> Result<Self, Refused> {
-        let read = Reader::new(rom, "HUD pictures");
-        Ok(Self {
-            blank: one(read.record("HUD blank"), BLANK)?.picture,
-            digits: looks(read.record("HUD digits"), DIGITS)?,
-            full_tank: one(read.record("HUD full tank"), FULL_TANK)?,
-            empty_tank: one(read.record("HUD empty tank"), EMPTY_TANK)?,
-            reserve_sign: rows(read.record("HUD reserve sign"), RESERVE_SIGN)?,
-            icons: ItemIcons {
-                missiles: rows(read.record("HUD missiles icon"), MISSILES_ICON)?,
-                super_missiles: rows(read.record("HUD super missiles icon"), SUPER_MISSILES_ICON)?,
-                power_bombs: rows(read.record("HUD power bombs icon"), POWER_BOMBS_ICON)?,
-                grapple_beam: rows(read.record("HUD grapple beam icon"), GRAPPLE_BEAM_ICON)?,
-                x_ray_scope: rows(read.record("HUD x-ray scope icon"), X_RAY_SCOPE_ICON)?,
-            },
-            map_blank: one(read.record("HUD map blank"), MAP_BLANK)?,
-            diagonal: one(read.record("HUD diagonal"), DIAGONAL)?.picture,
-        })
-    }
+pub fn load(rom: Lorom<'_>) -> Result<HudPictures, Refused> {
+    let read = Reader::new(rom, "HUD pictures");
+    Ok(HudPictures {
+        blank: one(read.record("HUD blank"), BLANK)?.picture,
+        digits: looks(read.record("HUD digits"), DIGITS)?,
+        full_tank: one(read.record("HUD full tank"), FULL_TANK)?,
+        empty_tank: one(read.record("HUD empty tank"), EMPTY_TANK)?,
+        reserve_sign: rows(read.record("HUD reserve sign"), RESERVE_SIGN)?,
+        icons: ItemIcons {
+            missiles: rows(read.record("HUD missiles icon"), MISSILES_ICON)?,
+            super_missiles: rows(read.record("HUD super missiles icon"), SUPER_MISSILES_ICON)?,
+            power_bombs: rows(read.record("HUD power bombs icon"), POWER_BOMBS_ICON)?,
+            grapple_beam: rows(read.record("HUD grapple beam icon"), GRAPPLE_BEAM_ICON)?,
+            x_ray_scope: rows(read.record("HUD x-ray scope icon"), X_RAY_SCOPE_ICON)?,
+        },
+        map_blank: one(read.record("HUD map blank"), MAP_BLANK)?,
+        diagonal: one(read.record("HUD diagonal"), DIAGONAL)?.picture,
+    })
 }
 
 #[cfg(test)]

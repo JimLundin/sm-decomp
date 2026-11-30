@@ -4,7 +4,6 @@ use crate::source::{VRAM_WRITE_QUEUE, VRAM_WRITE_QUEUE_TAIL};
 use game::production::Production;
 use game::production::blackout::{HudContent, LockedHud, State};
 use game::state::video::{VramSource, VramStep, VramTransfer};
-use import::rom::Lorom;
 use interface_hud::Countdown;
 use oracle_record::{Cut, FrameRecord, NmiKind};
 
@@ -12,11 +11,11 @@ const DESCRIPTOR: [u8; 7] = [0xc0, 0, 0x08, 0xc6, 0x7e, 0x20, 0x58];
 
 pub(in crate::replay) fn admit(
     record: &FrameRecord,
-    rom: Lorom<'_>,
+    screens: &data::assets::Screens,
     state: &mut State,
 ) -> Result<HudContent, Outcome> {
     let ram = &record.wram;
-    let content = hud::Content::from_rom(rom)?;
+    let content = hud::Content::from_screens(screens)?;
     let map = content.map(ram)?.clone();
     state.hud = Some(LockedHud {
         model: hud::decode_state(ram)?,

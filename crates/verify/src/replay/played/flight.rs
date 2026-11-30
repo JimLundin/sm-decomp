@@ -257,12 +257,10 @@ impl Continuation {
         cuts: core::ops::RangeInclusive<u64>,
         mut cartridge: Option<super::power_on::LiveCartridge>,
     ) -> Result<(u64, Stop), Outcome> {
-        let bad = || data_failure(None, "played ROM image");
-        let image = Rom::new(std::fs::read(rom).map_err(|_| bad())?).map_err(|_| bad())?;
-        let scene = import::flight::import(image.lorom())
-            .map_err(|_| data_failure(None, "played flight scene"))?;
-        let pictures = import::flight::sprite_pictures(image.lorom())
-            .map_err(|_| data_failure(None, "flight sprite art"))?;
+        let image = crate::replay::cartridge::open(rom)?;
+        let assets = crate::replay::cartridge::from_rom(&image)?;
+        let scene = assets.scenes.flight.clone();
+        let pictures = assets.looks.flight.clone();
         let Self {
             journey,
             mut controller,
@@ -357,7 +355,7 @@ fn new_game(
     let entry = restored(entry, cut, "Ceres entry checkpoint")?;
     let start = super::Start::Preparing(entry.brightness, entry.frame, entry.carry, &current);
     let witnesses = rows.witnesses()?;
-    let mut play = super::Run::load(start, &content, rom, &witnesses)?;
+    let mut play = super::Run::load(start, &content, &witnesses)?;
     let built = arrival::expected(&current.wram, false)
         .and_then(|expected| flight_compared(&expected, &arrival::actual(play.state.arrival), cut));
     if let Err(outcome) = built {

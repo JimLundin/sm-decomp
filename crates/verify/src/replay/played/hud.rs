@@ -51,43 +51,6 @@ pub(super) fn fresh(
     })
 }
 
-pub(super) fn opening(
-    asset: &data::assets::start::Hud,
-) -> Result<(interface_hud::OpeningFrame, interface_hud::OpeningPreview), Outcome> {
-    use interface_hud::{ColourSet, HudGrid, OpeningFrame, Place, PreviewCell, Tile};
-    let bad = || crate::replay::data_failure(None, "played opening HUD art");
-    let tile = |cell: data::assets::art::Cell| -> Result<Tile, Outcome> {
-        Ok(Tile::new(
-            cell.look().ok_or_else(bad)?,
-            ColourSet::new(cell.palette.0).ok_or_else(bad)?,
-        ))
-    };
-    let [upper, lower @ ..] = &asset.frame;
-    let upper_row = upper
-        .iter()
-        .copied()
-        .map(tile)
-        .collect::<Result<Vec<_>, _>>()?
-        .try_into()
-        .map_err(|_| bad())?;
-    let [[first, ..], ..] = lower;
-    let mut lower_rows = HudGrid::filled(tile(*first)?);
-    for (y, row) in (0..).zip(lower) {
-        for (x, &cell) in (0..).zip(row) {
-            lower_rows.set(Place { x, y }, tile(cell)?);
-        }
-    }
-    Ok((
-        OpeningFrame {
-            upper_row,
-            lower_rows,
-        },
-        asset
-            .preview
-            .map(|row| row.map(|look| look.map_or(PreviewCell::Empty, PreviewCell::Shows))),
-    ))
-}
-
 pub(super) fn video_observations(vram: &[u16]) -> Result<[Observation; 2], Outcome> {
     const TOP: usize = 0x5800;
     const LOWER: usize = TOP + 32;

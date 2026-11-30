@@ -40,7 +40,7 @@ fn ridley_body_and_door_take_the_native_slots() {
         movement,
     };
     let seed = rows.record(0).unwrap();
-    let mut run = Run::from_record(&seed, &content, &sources.rom, &witnesses).unwrap();
+    let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
     let wanted =
         |cut| BODY.iter().any(|body| body.0 == cut) || DOOR.iter().any(|door| door.0 == cut);
