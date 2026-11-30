@@ -86,7 +86,7 @@ pub(super) fn actual(
     };
     let mut observations = expected::state(state);
     observations.extend(expected::effects(output.effects));
-    let colours = if let Some(colours) = output.colours {
+    let colours = if let Some(colours) = output.effects.and_then(|effects| effects.palette) {
         let mut palette = Palette([Colour::BLACK; PALETTE_SLOTS]);
         publish_flash(&mut palette, colours);
         let [.., row] = palette.0.as_chunks::<ROW_COLOURS>().0 else {

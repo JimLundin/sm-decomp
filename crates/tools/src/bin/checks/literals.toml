@@ -76,9 +76,6 @@
 ["crates/game/src/production/played/discovery.rs"]
 "impl Discovery::fn new" = { "2" = 1, "3" = 1, "6" = 1 }
 
-["crates/game/src/production/played/flashback.rs"]
-"fn flash_colours" = { "3" = 1, "31" = 1 }
-
 ["crates/game/src/production/played/front_end.rs"]
 "fn finished" = { "2" = 1 }
 

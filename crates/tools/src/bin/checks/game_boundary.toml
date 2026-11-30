@@ -148,10 +148,7 @@ leaks = [
 decisions = 38
 
 ["crates/game/src/production/played/flashback.rs"]
-decisions = 13
-leaks = [
-    "4.1, #1016: the discovery's order, and the flashback's art and white flash",
-]
+decisions = 12
 
 ["crates/game/src/production/played/flight.rs"]
 decisions = 10
