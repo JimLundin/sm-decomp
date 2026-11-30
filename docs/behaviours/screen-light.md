@@ -27,9 +27,10 @@ which cite their row here. Fades of colours rather than of the screen's light (d
 the intro's dissolves, the flight's flash, haze) are their owners'.
 
 **Notation.** A frame end is the moment a video frame ends. A level runs from 0 (black) to 15
-(full). The screen is blank (nothing shows, but it keeps its level) or lit at its level. A
-fade's count is in frames. A fade brightens toward full or darkens toward black; its end light
-is lit at full brightening and blank at black darkening, and its end level 15 or 0.
+(full). The screen is blank (nothing shows, but it keeps its level) or lit at its level; a fade
+reads the level the screen keeps, blank or lit. A fade's count is in frames. A fade brightens toward
+full or darkens toward black; its end light is lit at full brightening and blank at black darkening,
+and its end level 15 or 0.
 
 ## Memory
 
@@ -46,7 +47,7 @@ value. A screen whose fades step on every frame holds no count; it runs the rule
 
 ## The fade table
 
-A fade is a row, `FadeRow`, of five values:
+A fade is a row, `FadeRow`, of four values:
 
 - **way**, `Way`: `Brighten` or `Darken`;
 - **step**, `Levels`: the levels one step moves, 1 to 15;
@@ -54,8 +55,6 @@ A fade is a row, `FadeRow`, of five values:
   itself start from; and **due**, `Due`, the count at which a step falls due: `AtZero` (a frame
   that finds the count at 0) or `AtOne` (a frame that finds it at 1 or 0). Every frame steps
   under a restart of 0 due `AtZero` ("every frame" below);
-- **from blank**, `FromBlank`: the level a step reads from a blank screen, `AsBlack` (0,
-  whatever level it keeps) or `AtItsLevel` (the level it keeps);
 - **at end**, `AtEnd`: `Settles` (the end light shows, the fade is done, the count goes to 0),
   `SettlesKeepingCount` (the same, the count keeping the restart its last step set),
   `AwaitsEndLight` (the fade is done only on a frame whose light is the end light) or
@@ -65,30 +64,32 @@ A fade is a row, `FadeRow`, of five values:
 These are the rows. Each screen's entries cite their row by its name; `k`, `p` and `r` are that
 screen's rules.
 
-| Row | Read by | way | step | pace (restart, due) | from blank | at end |
-| --- | --- | --- | --- | --- | --- | --- |
-| `logo_brightens` | power-on `LogoBrightens` | `Brighten` | fade step `k` | every frame | `AtItsLevel` | `Settles` |
-| `logo_dims` | power-on `LogoHeld`, `LogoDims` | `Darken` | fade step `k` | every frame | `AtItsLevel` | `Settles` |
-| `skip_dims` | title `SkipDims` | `Darken` | fast step `k` | every frame | `AtItsLevel` | `Settles` |
-| `title_brightens` | title `TitleBrightens` | `Brighten` | fast step `k` | every frame | `AsBlack` | `Settles` |
-| `title_leaves` | title `TitleWaits`, `TitleLeaves` | `Darken` | 1 | (leaving pace `p`, `AtOne`) | `AtItsLevel` | `Settles` |
-| `menu_brightens` | file select `MenuLoads`, `MenuBrightens` | `Brighten` | 1 | (menu pace `p` − 1, `AtZero`) | `AtItsLevel` | `SettlesKeepingCount` |
-| `menu_dims` | file select `MenuDims` | `Darken` | 1 | (menu pace `p` − 1, `AtZero`) | `AtItsLevel` | `SettlesKeepingCount` |
-| `BRIGHTENS` | options `OptionsBrighten`, `Dissolve` | `Brighten` | 1 | every frame | `AsBlack` | `Settles` |
-| `DARKENS` | options `Dissolve`, `OptionsLeave` | `Darken` | 1 | every frame | `AsBlack` | `Settles` |
-| `picture_brightens` | arrival `TheStatusBarGoesUp`, `PictureBrightens` | `Brighten` | 1 | (rhythm `r`, `AtZero`) | `AtItsLevel` | `AwaitsEndLight` |
-| `SLOW_BRIGHTENS` | intro `OpeningUnfolds`, `PageOneBegins`, `SlowFade` | `Brighten` | 1 | (2, `AtOne`) | `AtItsLevel` | `Settles` |
-| `SLOW_DARKENS` | intro `OpeningUnfolds`, `SlowFade` | `Darken` | 1 | (2, `AtOne`) | `AtItsLevel` | `CountLeftAtBlack` |
-| `picture_darkens` (intro) | intro `PageEnds`, `PictureDarkens` | `Darken` | 1 | (rhythm `r`, `AtZero`) | `AtItsLevel` | `AwaitsEndLight` |
-| `picture_darkens` (flight) | flight `LabelIsTyped`, `PictureDarkens` | `Darken` | 1 | (rhythm `r`, `AtZero`) | `AtItsLevel` | `AwaitsEndLight` |
-| `GUNSHIP_APPEARS` | zebes `GunshipAppears` | `Brighten` | 1 | (1, `AtZero`) | `AsBlack` | `Settles` |
-| `STATION_BRIGHTENS` | explosion `StationPictureArrives`, `StationBrightens` | `Brighten` | 1 | (1, `AtZero`) | `AsBlack` | `Settles` |
-| `SCENE_BLACKS_OUT` | explosion `SpaceHolds`, `SceneBlacksOut` | `Darken` | 1 | (1, `AtZero`) | `AsBlack` | `Settles` |
-| `PLATFORM_DIMS` | blackout `PlatformWait` | `Darken` | 1 | every frame | `AsBlack` | `Settles` |
+| Row | Read by | way | step | pace (restart, due) | at end |
+| --- | --- | --- | --- | --- | --- |
+| `logo_brightens` | power-on `LogoBrightens` | `Brighten` | fade step `k` | every frame | `Settles` |
+| `logo_dims` | power-on `LogoHeld`, `LogoDims` | `Darken` | fade step `k` | every frame | `Settles` |
+| `skip_dims` | title `SkipDims` | `Darken` | fast step `k` | every frame | `Settles` |
+| `title_brightens` | title `TitleBrightens` | `Brighten` | fast step `k` | every frame | `Settles` |
+| `title_leaves` | title `TitleWaits`, `TitleLeaves` | `Darken` | 1 | (leaving pace `p`, `AtOne`) | `CountLeftAtBlack` |
+| `menu_brightens` | file select `MenuLoads`, `MenuBrightens` | `Brighten` | 1 | (menu pace `p` − 1, `AtZero`) | `SettlesKeepingCount` |
+| `menu_dims` | file select `MenuDims` | `Darken` | 1 | (menu pace `p` − 1, `AtZero`) | `SettlesKeepingCount` |
+| `BRIGHTENS` | options `OptionsBrighten`, `Dissolve` | `Brighten` | 1 | every frame | `Settles` |
+| `DARKENS` | options `Dissolve`, `OptionsLeave` | `Darken` | 1 | every frame | `Settles` |
+| `picture_brightens` | arrival `TheStatusBarGoesUp`, `PictureBrightens` | `Brighten` | 1 | (rhythm `r`, `AtZero`) | `AwaitsEndLight` |
+| `SLOW_BRIGHTENS` | intro `OpeningUnfolds`, `PageOneBegins`, `SlowFade` | `Brighten` | 1 | (2, `AtOne`) | `Settles` |
+| `SLOW_DARKENS` | intro `OpeningUnfolds`, `SlowFade` | `Darken` | 1 | (2, `AtOne`) | `CountLeftAtBlack` |
+| `picture_darkens` (intro) | intro `PageEnds`, `PictureDarkens` | `Darken` | 1 | (rhythm `r`, `AtZero`) | `AwaitsEndLight` |
+| `picture_darkens` (flight) | flight `LabelIsTyped`, `PictureDarkens` | `Darken` | 1 | (rhythm `r`, `AtZero`) | `AwaitsEndLight` |
+| `GUNSHIP_APPEARS` | zebes `GunshipAppears` | `Brighten` | 1 | (1, `AtZero`) | `Settles` |
+| `STATION_BRIGHTENS` | explosion `StationPictureArrives`, `StationBrightens` | `Brighten` | 1 | (1, `AtZero`) | `Settles` |
+| `SCENE_BLACKS_OUT` | explosion `SpaceHolds`, `SceneBlacksOut` | `Darken` | 1 | (1, `AtZero`) | `Settles` |
+| `PLATFORM_DIMS` | blackout `PlatformWait` | `Darken` | 1 | every frame | `Settles` |
 
 Three pairs are one row under two names: the flight's and the intro's `picture_darkens`, zebes'
 `GUNSHIP_APPEARS` and the explosion's `STATION_BRIGHTENS`, and the options' `DARKENS` and the
-blackout's `PLATFORM_DIMS`.
+blackout's `PLATFORM_DIMS`. At their reference rules more rows meet: `logo_brightens` with a fade
+step of 1 is `BRIGHTENS`, `logo_dims` with 1 is `DARKENS`, and `title_leaves` with a leaving pace
+of 2 is `SLOW_DARKENS`.
 
 ## Rules
 
@@ -97,8 +98,8 @@ blackout's `PLATFORM_DIMS`.
 - kind: mechanic
 - summary: one frame of a fade counts down, or moves the light one step toward full or black;
   at the end light, or as its row says, the fade is done.
-- params: the row: way, step `k` (levels, 1 to 15), restart `n` (frames, 0 to 32,768), due,
-  from blank and at end, each row's values as the fade table gives them
+- params: the row: way, step `k` (levels, 1 to 15), restart `n` (frames, 0 to 32,768), due and
+  at end, each row's values as the fade table gives them
 - switch: parameter
 - A fade begins → its count at its row's restart `n`, the light the screen's [screens-title
   R-press, screens-file-select R-load-unblanks, screens-arrival R-bar-up, screens-intro
@@ -114,9 +115,9 @@ blackout's `PLATFORM_DIMS`.
 - The same, under `AwaitsEndLight` with the screen at the end light → the light unchanged, the
   count 0, the fade done.
 - A frame with the count at or below the due count → a step: the count back to `n`, and the
-  level read is the screen's, except that a blank screen reads 0 under `AsBlack` [screens-title
-  R-first-light, screens-options R-dissolve-in, screens-zebes R-first-light, screens-intro
-  C-darken-from-blanked, screens-arrival C-full-blanked].
+  level read is the one the screen keeps, blank or lit: a blank screen above 0 [screens-intro
+  C-darken-from-blanked, screens-arrival C-full-blanked] and at 0 [screens-title R-first-light,
+  screens-options R-dissolve-in, screens-zebes R-first-light, screens-arrival R-first-step].
 - A step reading level `l` short of the end level, `l + k` (brightening) or `l - k` (darkening)
   strictly between 0 and 15 → `Lit` at that level, the count `n`, the fade going
   [screens-boot R-brightening, screens-boot R-dimming, screens-boot A-step-3-brightening,
@@ -153,11 +154,10 @@ blackout's `PLATFORM_DIMS`.
   screens-flight R-fade-last; screens-zebes R-first-light; screens-explosion R-handoff;
   screens-blackout R-blank-239); original only for the count left at black (screens-intro
   C-darken-at-zero, at a count of 1; a count of 0 there has no vector), a frame that counts down
-  with the screen at the end light under `AwaitsEndLight`, and a count of 0 under `AtOne`. Three
+  with the screen at the end light under `AwaitsEndLight`, and a count of 0 under `AtOne`. Two
   states lie beyond the game's reach on these screens, so no vector pins them, and they follow this
-  rule, not the original's: a blank screen at a level above 0, which a step under `AsBlack` reads
-  as black; a count above 128 under `AtOne`, which counts down one a frame; and a darkening step
-  that reads level 0 under `Settles`, which shows `Blank(0)`.
+  rule, not the original's: a count above 128 under `AtOne`, which counts down one a frame; and a
+  darkening step under `Settles` that finds the screen lit at level 0, which shows `Blank(0)`.
 
 ## Order that matters
 
