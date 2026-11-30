@@ -89,9 +89,8 @@ pub(super) fn cell(kind: types::room_cell::CellKind) -> types::room_cell::RoomCe
 }
 
 pub(super) fn content() -> world_blocks::RoomContent {
-    super::room_loading::content([world_blocks::PlacedDoor {
+    super::room_loading::content([world_blocks::DoorExit {
         key: types::room_cell::DoorPlace(0),
-        footprint: Vec::new(),
         exit: world_blocks::DoorLeads::ToAnotherRoom(types::DoorwayId(0)),
     }])
 }
