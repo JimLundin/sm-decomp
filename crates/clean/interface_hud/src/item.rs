@@ -1,29 +1,9 @@
-use enum_map::Enum;
+pub use types::supplies::{Ammo, Selectable as SelectableItem};
 
-#[derive(
-    Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Enum, serde::Serialize, serde::Deserialize,
-)]
-pub enum Ammo {
-    Missiles,
-    SuperMissiles,
-    PowerBombs,
-}
-
-#[derive(
-    Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Enum, serde::Serialize, serde::Deserialize,
-)]
-pub enum SelectableItem {
-    Ammo(Ammo),
-    GrappleBeam,
-    XRayScope,
-}
-
-impl SelectableItem {
-    pub const ORDER: [Self; 5] = [
-        Self::Ammo(Ammo::Missiles),
-        Self::Ammo(Ammo::SuperMissiles),
-        Self::Ammo(Ammo::PowerBombs),
-        Self::GrappleBeam,
-        Self::XRayScope,
-    ];
-}
+pub const CYCLE_ORDER: [SelectableItem; 5] = [
+    SelectableItem::Ammo(Ammo::Missiles),
+    SelectableItem::Ammo(Ammo::SuperMissiles),
+    SelectableItem::Ammo(Ammo::PowerBombs),
+    SelectableItem::GrappleBeam,
+    SelectableItem::XRayScope,
+];
