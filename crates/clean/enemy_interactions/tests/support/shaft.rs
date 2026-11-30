@@ -5,8 +5,9 @@ use enemy_interactions::effect::{
     ActiveEffect, Burst, BurstKind, ClipFrame, EffectClip, EffectClips, EffectPhase, EffectSlots,
 };
 use enemy_interactions::picture::{
-    Displacement, DrawView, FigureId, FigureRequest, PlacementSlot, PreScrollView, RoomPoint,
-    ScreenPoint, ShaftPictureOrder,
+    BodyChoice, Displacement, DrawView, ElevatorAtStart, FigureId, FigureRequest, PlacementSlot,
+    PreScrollView, RoomPoint, ScreenPoint, ShaftContribution, ShaftPicture,
+    ShaftPictureOpportunity, ShaftPictureOrder, ShaftRoute,
 };
 use enum_map::enum_map;
 use serde::Deserialize;
@@ -287,16 +288,39 @@ fn check_picture(vector: &Vector, mut requests: Vec<FigureRequest>) {
             order: ShaftPictureOrder::Overlay,
         });
     }
-    requests.sort_by_key(|request| request.order);
-    let first_vent =
-        requests.partition_point(|request| !matches!(request.order, ShaftPictureOrder::Vent(_)));
-    let (before_samus, vents) = requests.split_at(first_vent);
-    let actual: Vec<_> = before_samus
-        .iter()
-        .copied()
-        .map(picture)
-        .chain(vector.samus)
-        .chain(vents.iter().copied().map(picture))
+    let contributions = requests
+        .into_iter()
+        .map(|request| ShaftContribution::<Picture>::Sprite {
+            order: request.order,
+            draw: picture(request),
+        });
+    let body = vector.samus.map(|draw| ShaftContribution::Sprite {
+        order: ShaftPictureOrder::Body(BodyChoice::Ordinary),
+        draw,
+    });
+    let opportunity = ShaftPictureOpportunity::for_turn(
+        ShaftRoute::Play {
+            new_room_work: true,
+        },
+        true,
+        ElevatorAtStart::Unlocked,
+    );
+    let composed = opportunity.compose(contributions.chain(body));
+    assert!(
+        matches!(composed, ShaftPicture::Prepare(_)),
+        "{} expected a preparation",
+        vector.id
+    );
+    let ShaftPicture::Prepare(ordered) = composed else {
+        return;
+    };
+    let actual: Vec<_> = ordered
+        .into_iter()
+        .map(|row| match row {
+            ShaftContribution::Sprite { draw, .. } | ShaftContribution::HorizontalDust(draw) => {
+                draw
+            }
+        })
         .collect();
     if let Some(expected) = &vector.after.draw {
         assert_eq!(&actual, expected, "{} draw", vector.id);
