@@ -1,9 +1,15 @@
 use crate::production::played::{Content, arrival, shaft, warning};
-use crate::production::{AppearanceContent, MovementContent, ridley};
+use crate::production::{AdmissionFault, AppearanceContent, MovementContent, ridley};
 use crate::samus_appearance_bridge::body::BodyArt;
 use interface_hud::{HerMap, HudPictures};
 use types::options::Language;
 use world_doors::ColourGroup;
+
+impl MovementContent {
+    pub fn from_cartridge(assets: &data::assets::Content) -> Result<Self, AdmissionFault> {
+        Self::new(assets.samus_motion.poses.clone())
+    }
+}
 
 pub struct RoomIntake {
     pub movement: MovementContent,

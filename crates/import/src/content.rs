@@ -2,6 +2,13 @@ use data::assets::{
     Ceres, Content, Looks, RoomGraphics, Rooms, Scenes, Screens, world::rooms::MAGNET_STAIRS_ROOM,
 };
 
+use data::assets::samus::{
+    map as poses,
+    motion::{Motion, PoseContent},
+};
+use std::num::Wrapping;
+use types::Radius;
+
 use crate::rom::{Lorom, Rom};
 use crate::{
     actors, audio, blocks, countdown, discovery, explosion, flashback, flight, hud, intro,
@@ -27,7 +34,46 @@ pub struct Places {
     pub intro: intro::Places,
     pub projectile: projectile::Places,
     pub samus_poses: samus::rom_tables::records::Poses,
-    pub samus_clips: samus::clips::Clips,
+    pub samus_clips: samus::clips::ClipPlaces,
+}
+
+fn motion(
+    samus: &samus::Tables,
+    rom: Lorom<'_>,
+) -> Result<(Motion, samus::clips::ClipPlaces), Refused> {
+    use samus::rom_tables::records::Shot;
+
+    let poses = poses::MAP
+        .iter()
+        .map(|entry| {
+            let definition = samus
+                .poses
+                .get(entry.id)
+                .ok_or_else(|| Refused::new("selectable Samus pose", Why::Unknown))?;
+            Ok(PoseContent {
+                pose: entry.key,
+                radius: Radius {
+                    x: Wrapping(5),
+                    y: Wrapping(u16::from(definition.y_radius)),
+                },
+                cannon_heading: match definition.shot {
+                    Shot::Fires(direction) => Some(direction),
+                    Shot::Withheld(_) => None,
+                },
+            })
+        })
+        .collect::<Result<_, Refused>>()?;
+    let clips =
+        samus::clips::Clips::from_lists(&samus.delays, &samus::rom_tables::animation::paces(rom)?)?;
+    let (figures, paces, frames) = clips.into_content();
+    Ok((
+        Motion {
+            poses,
+            figures,
+            paces,
+        },
+        frames,
+    ))
 }
 
 pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
@@ -39,8 +85,7 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
         places: projectile,
     } = projectile::import(rom)?;
     let samus = samus::read_tables(rom)?;
-    let samus_clips =
-        samus::clips::Clips::from_lists(&samus.delays, &samus::rom_tables::animation::paces(rom)?)?;
+    let (samus_motion, samus_clips) = motion(&samus, rom)?;
     let (samus_body, standing_samus) = samus::art_from_tables(&samus)?;
     let content = Content {
         rooms: rooms(rom)?,
@@ -62,6 +107,7 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
             flashback: flashback::load(rom)?,
             demo: playback::import(rom)?,
         },
+        samus_motion,
         samus_body,
         standing_samus,
         ceres: Ceres {

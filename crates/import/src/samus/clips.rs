@@ -7,7 +7,7 @@ use crate::samus::rom_tables::records::animation::{
     RISING_FRAME, RISINGS, RunPaces, wall_jump_frame,
 };
 use data::assets::samus::key::{Dress, SpinSprite, Suit};
-use data::assets::samus::map;
+use data::assets::samus::{map, motion::FigureClip};
 use data::pose::PoseId;
 use enum_map::EnumMap;
 use samus_appearance::{Branch, Clip, Control, Figure, Hold, Instruction, Pace, Paces, Step};
@@ -39,8 +39,7 @@ pub struct Imported {
 impl Imported {
     #[must_use]
     pub fn step_of(&self, frame: AnimationFrame) -> Option<Step> {
-        let at = self.frames.iter().position(|&each| each == frame)?;
-        u8::try_from(at).ok().map(Step)
+        step_of(&self.frames, frame)
     }
 }
 
@@ -48,6 +47,40 @@ impl Imported {
 pub struct Clips {
     poses: Vec<Imported>,
     paces: Paces,
+}
+
+#[derive(Debug)]
+pub struct ClipPlace {
+    pub figure: Figure,
+    pub id: PoseId,
+    frames: Vec<AnimationFrame>,
+}
+
+impl ClipPlace {
+    #[must_use]
+    pub fn step_of(&self, frame: AnimationFrame) -> Option<Step> {
+        step_of(&self.frames, frame)
+    }
+}
+
+fn step_of(frames: &[AnimationFrame], frame: AnimationFrame) -> Option<Step> {
+    let at = frames.iter().position(|&each| each == frame)?;
+    u8::try_from(at).ok().map(Step)
+}
+
+#[derive(Debug)]
+pub struct ClipPlaces(Vec<ClipPlace>);
+
+impl ClipPlaces {
+    #[must_use]
+    pub fn of(&self, id: PoseId) -> Option<&ClipPlace> {
+        self.0.iter().find(|entry| entry.id == id)
+    }
+
+    #[must_use]
+    pub fn poses(&self) -> &[ClipPlace] {
+        &self.0
+    }
 }
 
 impl Clips {
@@ -94,6 +127,27 @@ impl Clips {
             }
         }
         Ok(clips)
+    }
+
+    pub(crate) fn into_content(self) -> (Vec<FigureClip>, Paces, ClipPlaces) {
+        let (figures, frames) = self
+            .poses
+            .into_iter()
+            .map(
+                |Imported {
+                     id,
+                     figure,
+                     clip,
+                     frames,
+                 }| {
+                    (
+                        FigureClip { figure, clip },
+                        ClipPlace { figure, id, frames },
+                    )
+                },
+            )
+            .unzip();
+        (figures, self.paces, ClipPlaces(frames))
     }
 
     #[must_use]

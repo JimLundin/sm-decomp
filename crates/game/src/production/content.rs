@@ -2,12 +2,7 @@ use super::AdmissionFault;
 use data::assets::samus::{key::shown_as, map::MAP};
 use types::{FiringDirection, Pose, Radius};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct PoseContent {
-    pub pose: Pose,
-    pub radius: Radius,
-    pub cannon_heading: Option<FiringDirection>,
-}
+pub use data::assets::samus::motion::PoseContent;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MovementContent {

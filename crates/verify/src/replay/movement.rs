@@ -5,9 +5,9 @@ use data::assets::samus::map;
 
 use data::pose::PoseId;
 use game::production::world::MovementWorld;
-use game::production::{MovementContent, PoseContent};
+use game::production::{AppearanceContent, MovementContent};
 use import::rom::Rom;
-use import::samus::rom_tables::records::Shot;
+use import::samus::clips::ClipPlaces;
 use import::samus::rom_tables::records::animation::AnimationFrame;
 use samus_movement::{
     Bounces, Carry, Choices, Dashing, FrameBefore, JumpHeld, Knockback, Phase, Push, PushFrames,
@@ -32,7 +32,7 @@ fn unsupported(dependency: &str) -> Outcome {
 
 pub struct Content {
     pub movement: MovementContent,
-    pub clips: import::samus::clips::Clips,
+    pub clips: &'static ClipPlaces,
     appearance: game::production::AppearanceContent,
     pub(super) assets: &'static data::assets::Content,
     pub(super) rom: Rom,
@@ -42,33 +42,13 @@ impl Content {
     pub fn load(path: &std::path::Path) -> Result<Self, Outcome> {
         let rom = super::cartridge::open(path)?;
         let (assets, places) = super::cartridge::with_places(&rom)?;
-        let poses = &places.samus_poses;
-        let clips = places.samus_clips.clone();
-        let entries = map::MAP
-            .iter()
-            .map(|entry| {
-                let definition = poses
-                    .get(entry.id)
-                    .ok_or_else(|| data_failure(None, "selectable pose content"))?;
-                Ok(PoseContent {
-                    pose: entry.key,
-                    radius: Radius {
-                        x: Wrapping(5),
-                        y: Wrapping(u16::from(definition.y_radius)),
-                    },
-                    cannon_heading: match definition.shot {
-                        Shot::Fires(direction) => Some(direction),
-                        Shot::Withheld(_) => None,
-                    },
-                })
-            })
-            .collect::<Result<Vec<_>, Outcome>>()?;
-        let movement = MovementContent::new(entries)
+        let movement = MovementContent::from_cartridge(assets)
             .map_err(|_| data_failure(None, "movement content relation"))?;
-        let appearance = super::appearance::production_content(&assets.rooms.samus, &clips)?;
+        let appearance = AppearanceContent::from_cartridge(assets)
+            .map_err(|_| data_failure(None, "animation content relation"))?;
         Ok(Self {
             movement,
-            clips,
+            clips: &places.samus_clips,
             appearance,
             assets,
             rom,
@@ -513,11 +493,12 @@ pub(super) fn level_cells(
         .ok()
         .and_then(|bytes| bytes.get(..count))
         .ok_or_else(|| data_failure(None, "level BTS observation"))?;
-    let room = import::room::decode(
-        content.rom.lorom(),
-        data::room::RoomKey::from_room_pointer(word(wram, source::ROOM_PTR)?),
-    )
-    .map_err(|_| data_failure(None, "room door content"))?;
+    let room = import::world::id(data::room::RoomKey::from_room_pointer(word(
+        wram,
+        source::ROOM_PTR,
+    )?))
+    .and_then(|id| content.assets.rooms.world.room(id))
+    .ok_or_else(|| data_failure(None, "room door content"))?;
     let level: Vec<data::level::Block> = words
         .as_chunks::<2>()
         .0
@@ -528,15 +509,13 @@ pub(super) fn level_cells(
     let cells = game::production::room_loading::cells(
         &level,
         width,
-        room.area,
+        room.place.area,
         &content.assets.rooms.reactions,
     )
     .map_err(|_| data_failure(None, "level cells"))?;
-    let leads = room.doors.doors.iter().map(|door| match door {
-        import::room::Door::ToRoom(_) => world_blocks::DoorLeads::ToAnotherRoom,
-        import::room::Door::Nowhere | import::room::Door::HeaderInRam(_) => {
-            world_blocks::DoorLeads::Nowhere
-        }
+    let leads = room.doors.iter().map(|door| match door.exit {
+        data::assets::world::Door::To(_) => world_blocks::DoorLeads::ToAnotherRoom,
+        data::assets::world::Door::Nowhere => world_blocks::DoorLeads::Nowhere,
     });
     let room = game::production::room_loading::content(leads, &content.assets.rooms.slopes)
         .map_err(|_| data_failure(None, "slope shape"))?;

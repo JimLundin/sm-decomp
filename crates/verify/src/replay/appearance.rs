@@ -1,8 +1,8 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use data::pose::PoseId;
-use game::production::{AppearanceContent, FigureClip};
+use game::production::AppearanceContent;
 use import::rom::Rom;
-use import::samus::clips::{Clips, Imported};
+use import::samus::clips::{ClipPlace, ClipPlaces};
 use import::samus::rom_tables::records::animation::AnimationFrame;
 use import::samus::rom_tables::records::{MovementType, Poses};
 use samus_appearance::{
@@ -15,8 +15,8 @@ use types::{Action, BoostStage, Item, Set, WholeEnergy};
 
 pub struct Content {
     pub appearance: AppearanceContent,
-    pub(super) clips: Clips,
-    poses: Poses,
+    pub(super) clips: &'static ClipPlaces,
+    poses: &'static Poses,
 }
 
 impl Content {
@@ -27,32 +27,14 @@ impl Content {
 
     pub(super) fn from_rom(rom: &Rom) -> Result<Self, Outcome> {
         let (assets, places) = super::cartridge::with_places(rom)?;
-        let palettes = &assets.rooms.samus;
-        let poses = places.samus_poses.clone();
-        let clips = places.samus_clips.clone();
+
         Ok(Self {
-            appearance: production_content(palettes, &clips)?,
-            clips,
-            poses,
+            appearance: AppearanceContent::from_cartridge(assets)
+                .map_err(|_| data_failure(None, "animation content relation"))?,
+            clips: &places.samus_clips,
+            poses: &places.samus_poses,
         })
     }
-}
-
-pub(super) fn production_content(
-    palettes: &data::assets::samus::palettes::SamusPalettes,
-    clips: &Clips,
-) -> Result<AppearanceContent, Outcome> {
-    let pulse = game::production::pulse_colours(palettes);
-    let figures = clips
-        .poses()
-        .iter()
-        .map(|entry| FigureClip {
-            figure: entry.figure,
-            clip: entry.clip.clone(),
-        })
-        .collect();
-    AppearanceContent::new(figures, clips.paces().clone(), pulse)
-        .map_err(|_| data_failure(None, "animation content relation"))
 }
 
 fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
@@ -71,7 +53,7 @@ fn unsupported(dependency: &str) -> Outcome {
     }
 }
 
-fn figure<'a>(wram: &[u8], content: &'a Content) -> Result<&'a Imported, Outcome> {
+fn figure<'a>(wram: &[u8], content: &'a Content) -> Result<&'a ClipPlace, Outcome> {
     let id = word(wram, 0x0a1c)?;
     if !matches!(id, 1 | 2 | 0x27 | 0x28) {
         return Err(unsupported("appearance standing figure interval"));
@@ -80,10 +62,14 @@ fn figure<'a>(wram: &[u8], content: &'a Content) -> Result<&'a Imported, Outcome
         .clips
         .of(PoseId(id))
         .ok_or_else(|| data_failure(None, "appearance figure content"))?;
-    if imported.clip.kick.is_some()
-        || imported.clip.fast_fall.is_some()
-        || imported.clip.rising.is_some()
-        || imported.clip.instructions.iter().any(|instruction| {
+    let clip = content
+        .appearance
+        .get(imported.figure)
+        .ok_or_else(|| data_failure(None, "appearance figure clip"))?;
+    if clip.kick.is_some()
+        || clip.fast_fall.is_some()
+        || clip.rising.is_some()
+        || clip.instructions.iter().any(|instruction| {
             !matches!(
                 instruction,
                 samus_appearance::Instruction::Show(_)
@@ -121,7 +107,7 @@ pub fn validate_step(prior: &[u8], current: &[u8]) -> Result<(), Outcome> {
     Ok(())
 }
 
-fn animation(wram: &[u8], imported: &Imported) -> Result<Animation, Outcome> {
+fn animation(wram: &[u8], imported: &ClipPlace) -> Result<Animation, Outcome> {
     let step = imported
         .step_of(AnimationFrame(word(wram, 0x0a96)?))
         .ok_or_else(|| data_failure(None, "observed playhead"))?;
@@ -195,7 +181,7 @@ fn remembered(wram: &[u8]) -> Result<(CannonDelay, ColourSequences), Outcome> {
     ))
 }
 
-fn whole(wram: &[u8], content: &Content, imported: &Imported) -> Result<AppearanceState, Outcome> {
+fn whole(wram: &[u8], content: &Content, imported: &ClipPlace) -> Result<AppearanceState, Outcome> {
     let (cannon, colours) = remembered(wram)?;
     Ok(AppearanceState {
         animation: animation(wram, imported)?,
@@ -267,7 +253,7 @@ fn running(figure: samus_appearance::Figure) -> Result<(), Outcome> {
     Ok(())
 }
 
-fn drawn<'a>(wram: &[u8], content: &'a Content) -> Result<&'a Imported, Outcome> {
+fn drawn<'a>(wram: &[u8], content: &'a Content) -> Result<&'a ClipPlace, Outcome> {
     content
         .clips
         .of(PoseId(word(wram, 0x0a1c)?))

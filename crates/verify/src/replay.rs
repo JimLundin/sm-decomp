@@ -6,7 +6,7 @@ pub mod baseline;
 mod blackout;
 mod borrowed;
 mod camera;
-mod cartridge;
+pub(crate) mod cartridge;
 mod ceres;
 mod colour_effects;
 mod compare;

@@ -38,7 +38,11 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
     let standing = StandingFrame::from_locked(&samus, camera.position(), view);
     assert_eq!(
         standing,
-        standing::LockedLook::read(&prior, rom)?.drawing(&prior)?
+        standing::LockedLook::read(
+            &prior,
+            &crate::replay::cartridge::with_places(&image)?.1.samus_clips,
+        )?
+        .drawing(&prior)?
     );
     let cut = blackout::Cut {
         standing: Some(standing),

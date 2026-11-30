@@ -1,6 +1,7 @@
 pub mod body;
 pub mod key;
 pub mod map;
+pub mod motion;
 pub mod palettes;
 
 use crate::dma::BusAddress;

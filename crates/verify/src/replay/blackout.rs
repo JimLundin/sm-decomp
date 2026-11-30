@@ -76,7 +76,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     };
     let cache = super::row_cache(sources, &case.row, case.end.cut_inclusive)?;
     let rom = super::cartridge::open(&sources.rom)?;
-    let assets = super::cartridge::from_rom(&rom)?;
+    let (assets, places) = super::cartridge::with_places(&rom)?;
     let format = game::exact::save_files::Format(assets.save.clone());
     let figures = assets.looks.clock.clone();
     let mut previous = record(&cache, frame)?;
@@ -86,7 +86,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let late = matches!(origin, Origin::Suspended | Origin::SuspendedStanding);
     let mut state = seed::read(&previous, rom.lorom(), &format, late)?;
     let locked_look = if body && !late {
-        Some(standing::LockedLook::read(&previous, rom.lorom())?)
+        Some(standing::LockedLook::read(&previous, &places.samus_clips)?)
     } else {
         None
     };

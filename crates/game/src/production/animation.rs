@@ -7,11 +7,7 @@ use samus_appearance::{
 };
 use types::Set;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FigureClip {
-    pub figure: Figure,
-    pub clip: Clip,
-}
+pub use data::assets::samus::motion::FigureClip;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppearanceContent {
@@ -46,6 +42,14 @@ impl AppearanceContent {
             paces,
             pulse,
         })
+    }
+
+    pub fn from_cartridge(assets: &data::assets::Content) -> Result<Self, ClipFault> {
+        Self::new(
+            assets.samus_motion.figures.clone(),
+            assets.samus_motion.paces.clone(),
+            pulse_colours(&assets.rooms.samus),
+        )
     }
 
     #[must_use]
