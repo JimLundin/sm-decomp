@@ -5,7 +5,7 @@ use crate::replay::{
     readers::ActualReader,
     runner, touched_cells,
 };
-use data::level::slope::{SHAPES, SQUARE_SHAPES, Slopes, Square, Surface};
+use data::level::slope::{Shape, Slopes, Square, Surface};
 use game::production::{ProductionContent, ProductionRules, ProductionSeed};
 
 fn source() -> (PathBuf, PathBuf) {
@@ -245,8 +245,10 @@ fn native_search_actual_query_refusal_retains_complete_state_and_output() {
     let mut retained = Some(output.clone());
     let air = data::level::cell::room_cell(data::level::Block::default(), None).unwrap();
     let slopes = Slopes::from_shapes(
-        vec![Square::default(); SQUARE_SHAPES],
-        vec![Surface::default(); SHAPES],
+        [Shape::Square(Square::default()); 5]
+            .into_iter()
+            .chain([Shape::Surface(Surface::default()); 27])
+            .collect(),
     );
     inputs.input.world = game::production::world::MovementWorld::new(
         world_blocks::RoomCells::new(1, vec![air]).unwrap(),

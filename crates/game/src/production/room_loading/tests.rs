@@ -13,7 +13,7 @@ use data::assets::world::{
     Pair, Room, RoomSetup, ScreenCoordinate, Version, World,
 };
 use data::id::{DoorwayId, RoomId, SpeciesId, TilesetId};
-use data::level::slope::{COLUMNS, SHAPES, SQUARE_SHAPES, Slopes, Square, Surface};
+use data::level::slope::{COLUMNS, Shape, Slopes, Square, Surface};
 use data::level::{Block, ScrollArea};
 use data::room::{Area, Screens, Scrollers};
 use types::Side;
@@ -146,19 +146,17 @@ fn rooms_of(chosen: Version, default: Version) -> Rooms {
             ..Actors::default()
         },
         slopes: Slopes::from_shapes(
-            vec![
-                Square {
-                    solid: [false, false, true, true],
-                };
-                SQUARE_SHAPES
-            ],
-            vec![
-                Surface {
-                    tops: [8; COLUMNS],
-                    factor: 0x0100,
-                };
-                SHAPES
-            ],
+            [Shape::Square(Square {
+                solid: [false, false, true, true],
+            }); 5]
+                .into_iter()
+                .chain(
+                    [Shape::Surface(Surface {
+                        tops: [8; COLUMNS],
+                        factor: 0x0100,
+                    }); 27],
+                )
+                .collect(),
         ),
         reactions: data::blocks::Reactions::default(),
         samus: SamusPalettes {

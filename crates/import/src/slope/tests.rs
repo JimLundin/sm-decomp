@@ -1,10 +1,10 @@
 use super::*;
 use crate::rom::Rom;
-use data::level::slope::Shape;
 
 #[test]
 fn the_tables_decode_shape_by_shape() {
-    let squares = [0x00, 0x00, 0x80, 0x80, 0x00, 0x80, 0x00, 0x80];
+    let mut squares = [0; 4 * SQUARE_SHAPES];
+    squares[..8].copy_from_slice(&[0x00, 0x00, 0x80, 0x80, 0x00, 0x80, 0x00, 0x80]);
     let slopes = decode(&squares, &[0; 3 * COLUMNS], &[0; 3 * FACTOR_BYTES]);
     let Some(Shape::Square(half)) = slopes.shape(0) else {
         panic!("shape 0 is square");
@@ -14,7 +14,6 @@ fn the_tables_decode_shape_by_shape() {
         panic!("shape 1 is square");
     };
     assert!(width.solid_at(true, false) && !width.solid_at(false, true));
-    assert_eq!(slopes.shape(2), None, "the square table is short");
     assert_eq!(slopes.shape(5), None, "the surface table is short");
     let mut surfaces = [0; 8 * COLUMNS];
     surfaces[7 * COLUMNS..7 * COLUMNS + 2].copy_from_slice(&[0x30, 0x0f]);
@@ -45,27 +44,24 @@ fn the_rom_holds_the_bank_log_shapes() {
     let slopes = load(cartridge.lorom()).unwrap();
     let square = |shape| match slopes.shape(shape) {
         Some(Shape::Square(square)) => square.solid,
-        other => panic!("shape {shape} is {other:?}"),
+        _ => panic!("shape {shape} has the wrong kind"),
     };
     let surface = |shape| match slopes.shape(shape) {
         Some(Shape::Surface(surface)) => surface,
-        other => panic!("shape {shape} is {other:?}"),
+        _ => panic!("shape {shape} has the wrong kind"),
     };
-    assert_eq!(square(0), [false, false, true, true]);
-    assert_eq!(square(1), [false, true, false, true]);
-    assert_eq!(square(2), [false, false, false, true]);
-    assert_eq!(square(3), [false, true, true, true]);
-    assert_eq!(square(4), [true; 4]);
+    assert!(square(0).into_iter().eq([false, false, true, true]));
+    assert!(square(1).into_iter().eq([false, true, false, true]));
+    assert!(square(2).into_iter().eq([false, false, false, true]));
+    assert!(square(3).into_iter().eq([false, true, true, true]));
+    assert!(square(4).into_iter().eq([true; 4]));
     let triangle = surface(0x12);
-    assert_eq!(
-        triangle.tops,
-        core::array::from_fn(|column| 0x10 - u8::try_from(column).unwrap())
-    );
-    assert_eq!(triangle.factor, 0x00c0);
+    assert!(triangle.tops.into_iter().eq((1..=0x10).rev()));
+    assert!(matches!(triangle.factor, 0x00c0));
     let rectangle = surface(0x13);
-    assert_eq!(rectangle.tops, [0; COLUMNS]);
-    assert_eq!(rectangle.factor, 0x0100);
-    assert_eq!(surface(0x1b).top(0), 0x14);
-    assert_eq!(surface(0x1f).factor, 0x0050);
-    assert_eq!(slopes.shape(0x20), None);
+    assert!(rectangle.tops.into_iter().all(|depth| depth == 0));
+    assert!(matches!(rectangle.factor, 0x0100));
+    assert!(matches!(surface(0x1b).top(0), 0x14));
+    assert!(matches!(surface(0x1f).factor, 0x0050));
+    assert!(slopes.shape(0x20).is_none());
 }

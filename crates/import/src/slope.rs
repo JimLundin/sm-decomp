@@ -1,6 +1,9 @@
 use crate::reader::{Reader, Refused};
 use crate::rom::{Lorom, RomAddress};
-use data::level::slope::{COLUMNS, SHAPES, SQUARE_SHAPES, Slopes, Square, Surface};
+use data::level::slope::{COLUMNS, Shape, Slopes, Square, Surface};
+
+const SHAPES: usize = 32;
+const SQUARE_SHAPES: usize = 5;
 
 const SURFACES: RomAddress = RomAddress::new(0x94, 0x8B2B);
 const FACTORS: RomAddress = RomAddress::new(0x94, 0x8586);
@@ -24,26 +27,25 @@ pub fn load(rom: Lorom<'_>) -> Result<Slopes, Refused> {
 
 #[must_use]
 fn decode(squares: &[u8], surfaces: &[u8], factors: &[u8]) -> Slopes {
-    let squares = squares
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|quadrants| Square {
+    let squares = squares.as_chunks::<4>().0.iter().map(|quadrants| {
+        Shape::Square(Square {
             solid: quadrants.map(|byte| byte & SOLID != 0),
         })
-        .collect();
+    });
     let factors = factors.as_chunks::<FACTOR_BYTES>().0;
     let surfaces = surfaces
         .as_chunks::<COLUMNS>()
         .0
         .iter()
         .zip(factors)
-        .map(|(tops, &[_, _, low, high])| Surface {
-            tops: tops.map(|byte| byte & HEIGHT),
-            factor: u16::from_le_bytes([low, high]),
-        })
-        .collect();
-    Slopes::from_shapes(squares, surfaces)
+        .skip(SQUARE_SHAPES)
+        .map(|(tops, &[_, _, low, high])| {
+            Shape::Surface(Surface {
+                tops: tops.map(|byte| byte & HEIGHT),
+                factor: u16::from_le_bytes([low, high]),
+            })
+        });
+    Slopes::from_shapes(squares.chain(surfaces).collect())
 }
 
 #[cfg(test)]
