@@ -123,7 +123,7 @@ pub(super) fn observations(
 ) -> Result<(), Outcome> {
     let trace = frame.witnesses.shaft()?;
     if trace.elevator.contains(frame.place) {
-        let looks = looks(run)?;
+        let looks = &run.played.wall_jump_dust_art.looks;
         native.extend(expected(frame.current, looks)?);
         written.extend(actual(run, looks)?);
         if let Some(slot) = trace
@@ -160,12 +160,4 @@ fn following_vent(slot: usize, prepared: &[u8], published: &[u8]) -> Result<Obse
         field: FOLLOWING_VENT.into(),
         bytes,
     })
-}
-
-fn looks<'r>(run: &'r Run<'_>) -> Result<&'r [SpriteAttributes; 4], Outcome> {
-    run.played
-        .wall_jump_dust_art
-        .as_ref()
-        .map(|art| &art.looks)
-        .ok_or_else(|| data_failure(None, "wall-jump dust art"))
 }

@@ -171,15 +171,13 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
         smoke: core::array::from_fn(|_| picture()),
         small_explosion: core::array::from_fn(|_| picture()),
     });
-    for rejected in [None, Some(&foreign)] {
-        assert_eq!(
-            restored.restore_effects(&bytes, rejected),
-            Err(Fault::ShaftEffectContent)
-        );
-        assert!(restored.effects.slots().0.iter().all(Option::is_none));
-    }
+    assert_eq!(
+        restored.restore_effects(&bytes, &foreign),
+        Err(Fault::ShaftEffectContent)
+    );
+    assert!(restored.effects.slots().0.iter().all(Option::is_none));
     restored
-        .restore_effects(&bytes, continuation.played.shaft_burst_art.as_ref())
+        .restore_effects(&bytes, &continuation.played.shaft_burst_art)
         .unwrap();
     assert_eq!(restored.effects, shaft.effects, "restored pool at {cut}");
     let video = &mut continuation.state.room_video.video;

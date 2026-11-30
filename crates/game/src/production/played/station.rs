@@ -350,7 +350,7 @@ impl super::State {
             shaft.advance_effects(
                 turns.overlay.and_then(|turn| turn.burst),
                 self.vent_camera(),
-                content.shaft_burst_art.as_ref(),
+                &content.shaft_burst_art,
             )?;
         }
         show_colours(&frame, &turns, content, palette)?;

@@ -213,7 +213,7 @@ pub(in crate::replay::played) fn restore<'a>(run: &Run<'a>, cut: u64) -> Result<
         retained
             .restore_effects(
                 &canonical::to_bytes(&shaft.effects),
-                run.played.shaft_burst_art.as_ref(),
+                &run.played.shaft_burst_art,
             )
             .map_err(|_| failed())?;
     }
@@ -301,11 +301,7 @@ pub(in crate::replay::played) fn run(
             let selected = Selection::at(run.witnesses, place, previous, current, cut)?;
             check_hall_publication(restored, run, cut, selected.writer)?;
             if selected.locked {
-                let art = run
-                    .played
-                    .shaft_vent_art
-                    .as_ref()
-                    .ok_or_else(|| data_failure(Some(cut), "mounted vent art"))?;
+                let art = &run.played.shaft_vent_art;
                 retained = retained.max(super::super::steam::mounted_picture::live_end(
                     previous, current, art,
                 )?);

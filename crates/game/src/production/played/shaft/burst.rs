@@ -137,10 +137,10 @@ impl ShaftEffects {
         self.slots().0.iter().all(Option::is_none)
     }
 
-    fn validate(&self, art: Option<&BurstArt>) -> Result<(), Fault> {
-        match (self.art, art) {
-            (None, _) if self.empty() => Ok(()),
-            (Some(expected), Some(art))
+    fn validate(&self, art: &BurstArt) -> Result<(), Fault> {
+        match self.art {
+            None if self.empty() => Ok(()),
+            Some(expected)
                 if expected == art.fingerprint
                     && self
                         .slots()
@@ -161,13 +161,12 @@ impl EscapeShaft {
         &mut self,
         arrival: Option<RumbleBurst>,
         view: Pair<Px>,
-        art: Option<&BurstArt>,
+        art: &BurstArt,
     ) -> Result<(), Fault> {
         self.effects.validate(art)?;
         if arrival.is_none() && self.effects.empty() {
             return Ok(());
         }
-        let art = art.ok_or(Fault::ShaftEffectContent)?;
         self.effects.art = Some(art.fingerprint);
         self.effects.slots.accept(arrival.map(|burst| Burst {
             kind: match burst.particle {
@@ -188,7 +187,7 @@ impl EscapeShaft {
         view: Pair<Px>,
         shake: world_quake::Offset,
     ) -> Result<Vec<FigureRequest>, Fault> {
-        self.effects.validate(Some(art))?;
+        self.effects.validate(art)?;
         Ok(self
             .effects
             .slots()
@@ -203,7 +202,7 @@ impl EscapeShaft {
             .collect())
     }
 
-    pub fn restore_effects(&mut self, bytes: &[u8], art: Option<&BurstArt>) -> Result<(), Fault> {
+    pub fn restore_effects(&mut self, bytes: &[u8], art: &BurstArt) -> Result<(), Fault> {
         let restored: ShaftEffects =
             canonical::from_bytes(bytes).map_err(|_| Fault::ShaftEffectContent)?;
         restored.validate(art)?;

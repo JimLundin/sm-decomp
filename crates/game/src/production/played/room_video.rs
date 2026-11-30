@@ -209,8 +209,8 @@ impl RoomVideo {
         content: &Content,
     ) -> Result<(), Fault> {
         let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
-        let vent_art = content.shaft_vent_art.as_ref().ok_or(Fault::Escape)?;
-        let effects = content.shaft_burst_art.as_ref().ok_or(Fault::Escape)?;
+        let vent_art = &content.shaft_vent_art;
+        let effects = &content.shaft_burst_art;
         if self.video.memory.vram.len() != VRAM_WORDS {
             return Err(Fault::Escape);
         }
@@ -234,11 +234,7 @@ impl RoomVideo {
         if let Some(overlay) = sprites.actors.overlay {
             ShaftOverlay::draw(&mut batch, art, point(overlay.origin))?;
         }
-        super::shaft::dust::append(
-            &mut batch,
-            sprites.dust,
-            content.wall_jump_dust_art.as_ref(),
-        )?;
+        super::shaft::dust::append(&mut batch, sprites.dust, &content.wall_jump_dust_art)?;
         if let Some(standing) = sprites.standing {
             let body = content
                 .standing

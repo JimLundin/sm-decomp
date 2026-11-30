@@ -253,9 +253,12 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         standing: None,
         shaft_track: None,
         graphics: None,
-        wall_jump_dust_art: None,
-        shaft_vent_art: None,
-        shaft_burst_art: None,
+        wall_jump_dust_art: data::assets::samus::WallJumpDustArt {
+            looks: [data::spritemap::SpriteAttributes::default(); 4],
+            visits: [core::num::NonZeroU16::MIN; 4],
+        },
+        shaft_vent_art: shaft_vent_art(),
+        shaft_burst_art: shaft_burst_art(),
         movement: MovementContent::new(
             poses
                 .clone()
@@ -320,13 +323,34 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
             own: types::RowColours([types::Colour::new(0x0123).unwrap(); 16]),
         },
         ridley: ridley_content(),
-        ridley_ribs_art: Some(RibsArt {
+        ridley_ribs_art: RibsArt {
             closed: strips(1, 2),
             partly_open: strips(3, 4),
             wide: strips(5, 6),
-        }),
+        },
         warning: None,
     }
+}
+
+fn shaft_vent_art() -> data::assets::shaft::VentPictures {
+    let vents = || core::array::from_fn(|_| data::spritemap::Spritemap::default());
+    data::assets::shaft::VentPictures {
+        up: vents(),
+        left: vents(),
+        down: vents(),
+        right: vents(),
+    }
+}
+
+fn shaft_burst_art() -> shaft::BurstArt {
+    let effect = || data::assets::room_effects::Picture {
+        hold: core::num::NonZeroU16::MIN,
+        sprites: data::spritemap::Spritemap::default(),
+    };
+    shaft::BurstArt::new(data::assets::room_effects::ShaftBurst {
+        smoke: core::array::from_fn(|_| effect()),
+        small_explosion: core::array::from_fn(|_| effect()),
+    })
 }
 
 fn ridley_content() -> boss_ceres_ridley::RidleyContent {

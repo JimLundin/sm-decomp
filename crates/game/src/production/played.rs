@@ -60,9 +60,9 @@ pub struct Content {
     pub standing: Option<crate::samus_appearance_bridge::elevator::Art>,
     pub shaft_track: Option<shaft::Track>,
     pub graphics: Option<std::sync::Arc<data::assets::RoomGraphics>>,
-    pub wall_jump_dust_art: Option<data::assets::samus::WallJumpDustArt>,
-    pub shaft_vent_art: Option<data::assets::shaft::VentPictures>,
-    pub shaft_burst_art: Option<shaft::BurstArt>,
+    pub wall_jump_dust_art: data::assets::samus::WallJumpDustArt,
+    pub shaft_vent_art: data::assets::shaft::VentPictures,
+    pub shaft_burst_art: shaft::BurstArt,
     pub movement: MovementContent,
     pub appearance: AppearanceContent,
     pub samus_body_art: Option<crate::samus_appearance_bridge::body::BodyArt>,
@@ -73,7 +73,7 @@ pub struct Content {
     pub map: HerMap,
     pub start: screens_arrival::Start,
     pub ridley: RidleyContent,
-    pub ridley_ribs_art: Option<data::assets::ridley_ribs::Art>,
+    pub ridley_ribs_art: data::assets::ridley_ribs::Art,
     pub warning: Option<warning::Content>,
     pub ridley_picture: Option<data::assets::ridley_picture::Art>,
 }
@@ -195,7 +195,6 @@ pub enum Fault {
     SamusBody(Figure),
     WallJumpDustArt,
     RidleyPicture,
-    RidleyRibs,
     SamusTiles(Figure),
     Sprites(crate::production::sprite_budget::Refusal),
 }
@@ -298,7 +297,7 @@ impl State {
             rules,
         )?;
 
-        self.queue_ridley_ribs(&enemies, content)?;
+        self.queue_ridley_ribs(&enemies, content);
         let sprites = self.assemble_play_picture(
             &mut enemies,
             (&hud_state, &hud_outputs),
@@ -348,16 +347,12 @@ impl State {
         })
     }
 
-    fn queue_ridley_ribs(
-        &mut self,
-        enemies: &station::Enemies,
-        content: &Content,
-    ) -> Result<(), Fault> {
+    fn queue_ridley_ribs(&mut self, enemies: &station::Enemies, content: &Content) {
         ridley_ribs::queue(
             &mut self.room_video.video.batch,
             enemies.ridley.as_ref(),
-            content.ridley_ribs_art.as_ref(),
-        )
+            &content.ridley_ribs_art,
+        );
     }
 
     fn prepare_play_tiles(
@@ -533,7 +528,7 @@ impl State {
             &mut palette,
             &mut random,
         )?;
-        self.queue_ridley_ribs(&enemies, content)?;
+        self.queue_ridley_ribs(&enemies, content);
         self.prepare_passage_shaft_picture(&mut enemies, view, moved, inputs, content)?;
         let shaft_sound_offer =
             self.shaft_outputs(enemies.shaft_actors, &exports.report, passing)?;

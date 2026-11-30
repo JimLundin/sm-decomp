@@ -33,7 +33,7 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
     });
     let restored: ShaftEffects = canonical::from_bytes(&canonical::to_bytes(&saved)).unwrap();
     assert_eq!(restored, saved);
-    assert_eq!(restored.validate(Some(&art)), Ok(()));
+    assert_eq!(restored.validate(&art), Ok(()));
 
     for (frame, remaining) in [(4, 1), (3, 2)] {
         saved.slots.0[2] = Some(ActiveEffect {
@@ -43,6 +43,6 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
                 remaining: NonZeroU16::new(remaining).unwrap(),
             },
         });
-        assert_eq!(saved.validate(Some(&art)), Err(Fault::ShaftEffectContent));
+        assert_eq!(saved.validate(&art), Err(Fault::ShaftEffectContent));
     }
 }

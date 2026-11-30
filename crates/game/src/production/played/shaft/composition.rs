@@ -100,7 +100,7 @@ impl State {
             return Ok(());
         };
         let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
-        let effects = content.shaft_burst_art.as_ref().ok_or(Fault::Escape)?;
+        let effects = &content.shaft_burst_art;
         let view = Pair {
             x: frame.view.x.pixel(),
             y: frame.view.y.pixel(),

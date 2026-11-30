@@ -5,15 +5,6 @@ fn clipped_and_held_dust_preserve_the_next_slot_until_a_whole_sprite_uses_it() {
     use core::num::NonZeroU16;
     use data::spritemap::SpriteAttributes;
 
-    let mut batch = NmiBatch::default();
-    let held = batch.clone();
-    append(&mut batch, Placement::None, None).unwrap();
-    assert_eq!(batch, held);
-
-    append(&mut batch, Placement::HorizontalOnly { left: 17 }, None).unwrap();
-    assert_eq!(batch.oam.low[0].x, 17);
-    assert_eq!(batch.sprites, held.sprites);
-
     let art = WallJumpDustArt {
         looks: [
             SpriteAttributes::default(),
@@ -23,6 +14,15 @@ fn clipped_and_held_dust_preserve_the_next_slot_until_a_whole_sprite_uses_it() {
         ],
         visits: [NonZeroU16::MIN; 4],
     };
+    let mut batch = NmiBatch::default();
+    let held = batch.clone();
+    append(&mut batch, Placement::None, &art).unwrap();
+    assert_eq!(batch, held);
+
+    append(&mut batch, Placement::HorizontalOnly { left: 17 }, &art).unwrap();
+    assert_eq!(batch.oam.low[0].x, 17);
+    assert_eq!(batch.sprites, held.sprites);
+
     append(
         &mut batch,
         Placement::SmallSprite {
@@ -30,7 +30,7 @@ fn clipped_and_held_dust_preserve_the_next_slot_until_a_whole_sprite_uses_it() {
             top: 23,
             look: DustLook::Fourth,
         },
-        Some(&art),
+        &art,
     )
     .unwrap();
     let sprite = batch.oam.low[0];

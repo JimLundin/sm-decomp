@@ -17,10 +17,7 @@ pub(super) fn advance(
     let Some(her) = her else {
         return Ok(Placement::None);
     };
-    let art = content
-        .wall_jump_dust_art
-        .as_ref()
-        .ok_or(Fault::WallJumpDustArt)?;
+    let art = &content.wall_jump_dust_art;
     let [first, second, third, fourth] = art.visits;
     let clip = DustClip(enum_map! {
         DustLook::First => first,
@@ -51,7 +48,7 @@ pub(super) fn advance(
 pub(in crate::production::played) fn append(
     batch: &mut NmiBatch,
     placement: Placement,
-    art: Option<&WallJumpDustArt>,
+    art: &WallJumpDustArt,
 ) -> Result<(), Fault> {
     match placement {
         Placement::None => (),
@@ -60,7 +57,8 @@ pub(in crate::production::played) fn append(
         }
         Placement::SmallSprite { left, top, look } => {
             let attributes = art
-                .and_then(|art| art.looks.get(look.into_usize()))
+                .looks
+                .get(look.into_usize())
                 .copied()
                 .ok_or(Fault::WallJumpDustArt)?;
             let mut draw = SpriteDraw::default();
