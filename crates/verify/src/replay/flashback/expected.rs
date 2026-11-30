@@ -362,7 +362,7 @@ fn observed_effects(previous: &FrameRecord, current: &FrameRecord) -> Option<Eff
         } else {
             let mut row = [Colour::BLACK; 16];
             for (index, colour) in row.iter_mut().enumerate() {
-                *colour = Colour::new(c(FLASH_MIRROR + index * 2))?;
+                *colour = Colour::new(c(FLASH_MIRROR.saturating_add(index.saturating_mul(2))))?;
             }
             FlashContents::Normal(RowColours(row))
         };
