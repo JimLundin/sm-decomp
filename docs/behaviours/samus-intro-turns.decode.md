@@ -40,6 +40,16 @@ on the locked movie path resolves to the already remembered standing pose.
 | R-discovery-turn | 1,389, movie 3,608 | Approach, timeline place 91 (screens-playback's R-approach-keeps-left). Holding Left, running left is chosen: prior pose running left, older standing left, radii (5, 21). $0A42 is $E6C9, so item controls run and the cannon and shots update. |
 | R-discovery-release-turn | any-intro-4323:128, movie 4,451 | Watch at entry. Samus carries her running-left pose and history (running left, then standing left) and (5, 21) px radii. The centre and clip hold are unchanged. The cannon and item controls run in the current update, with neutral current pad. |
 
+At `any-intro-4323:127` the three prospective-pose slots are absent and the ordinary
+command is clear. At 128, $0A28 holds the running-left pose and $0A2E holds its command.
+The animation and special slots stay absent. All three slots and the ordinary command carry
+at 129. The ordinary proposal agrees with the movement owner's
+[PadChart](samus-movement.md#padchart) running let-go row. Positive base speed entering the
+release agrees with its deceleration command. The cached trace has no watch at the chooser
+branch. The movement resolver does not run on the release, so the proposal is no resolved
+choice for this domain. The oracle comparison belongs with the movement publication.
+Compare this domain's cached radius, both pose history entries and previous centre separately.
+
 The scoped reference imports pose radii and reads proposal presence and final pose
 as movement observations. It uses the observed current-update authority at entry.
 Across row cuts 1–648 the radius, pose history and previous centre match all 644

@@ -171,9 +171,10 @@ id = "R-discovery-release-turn"
 source = "recorded"
 kind = "turn"
 entries = ["SampleIntroBody", "RememberIntroPose", "FinishIntroControlTurn"]
-before = { pose = "LeftwardRun", radius = [5, 21], last = "LeftwardRun", older = "StandLeft" }
+# The movement-owned running-left proposal stays pending. There is no resolved choice.
+before = { pose = "LeftwardRun", radius = [5, 21], previous = [376, 0, 147, 0], last = "LeftwardRun", older = "StandLeft" }
 inputs = { phase = "Watch", bodies = { LeftwardRun = [5, 21] } }
-after = { radius = [5, 21], last = "LeftwardRun", older = "StandLeft" }
+after = { radius = [5, 21], previous = [376, 0, 147, 0], last = "LeftwardRun", older = "StandLeft" }
 output = { item_controls = "Ran", weapons = "CannonAndShots" }
 
 [[vector]]

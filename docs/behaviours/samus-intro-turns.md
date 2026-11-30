@@ -19,7 +19,7 @@ and her cached radii.
   before BattleLocksOnLeft or DiscoveryReleasesSamus moves it. So the handoff's turn reads
   Battle, and the release turn reads Watch. The phase's place in its timeline is not read.
 - The pose bodies (content), and the pose chooser's resolved choice and her pose after
-  movement ([samus-movement](samus-movement.md)).
+  movement ([samus-movement](samus-movement.md#posefollows)).
 
 **Leaves to others.**
 - Her pose, position, pose choices, knockback and ordinary movement are samus-movement's.
@@ -165,10 +165,12 @@ replaced, and movement, animation, reactions and palette run as ever (samus-move
 samus-appearance). Existing shots advance and the cannon cooldown carries
 (weapons-projectiles).
 
-On the discovery release turn, reach the ordinary pose decision with playback's neutral pad
-and run the cannon and shots under the decision made at the start of the turn. The release order
-in [screens-playback](screens-playback.md#order-that-matters) skips the subsequent movement and
-appearance update, and Samus carries her pose and history [R-discovery-release-turn].
+On the discovery release turn, run samus-movement's
+[PadChart](samus-movement.md#padchart) with playback's neutral pad and run the cannon and shots
+under the decision made at the start of the turn. The running let-go row proposes her current
+running pose. The release order in [screens-playback](screens-playback.md#order-that-matters)
+skips the later movement and appearance update. The proposal stays pending and Samus carries her
+pose and both remembered poses [R-discovery-release-turn].
 
 The last visible room turn runs before the intro hides her and the shots. The previous
 centre stays at the room's placement through each room.
