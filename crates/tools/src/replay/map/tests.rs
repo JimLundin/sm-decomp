@@ -154,10 +154,6 @@ fn rule_and_file_lookup_preserve_passing_witness_and_held_boundaries() {
             [
                 (Role::Model, "crates/clean/samus_movement/src/travel.rs"),
                 (Role::Adapter, "crates/game/src/production/movement.rs"),
-                (
-                    Role::Navigation,
-                    "crates/clean/samus_movement/src/catalogue.rs"
-                ),
             ]
         );
     }

@@ -784,9 +784,10 @@ The checkpoints restore each disjoint window from its own starting owners.
 The read-only `map` command joins the typed index and validated reviewed baseline with
 [rule-to-code metadata](../scenarios/replay/code-map.toml). It executes no replay and needs no
 ROM or cache. Each rule declares model and adapter files; navigation targets point to its
-specification. Targets are existing repository-relative files, without line or
-symbol claims. The complete mapping is validated before filtering: missing, duplicate,
-unknown and dangling entries fail even when the query selects another rule.
+specification and to the replay and import code around it. Targets are existing
+repository-relative files, without line or symbol claims. The complete mapping is validated
+before filtering: missing, duplicate, unknown and dangling entries fail even when the query
+selects another rule.
 
 ```mermaid
 flowchart LR
