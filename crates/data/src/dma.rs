@@ -64,6 +64,12 @@ pub const HUD_TILEMAP_BUFFER: BusAddress = BusAddress {
     offset: 0xC608,
 };
 
+/// Staging buffer for the starting room's enemy tiles.
+pub const ENEMY_TILE_BUFFER: BusAddress = BusAddress {
+    bank: 0x7E,
+    offset: 0x7000,
+};
+
 /// BG1's block column buffer, the left 8x8 column then the right, which the column upload DMAs from.
 pub const BG1_COLUMN_BUFFER: BusAddress = BusAddress {
     bank: 0x7E,

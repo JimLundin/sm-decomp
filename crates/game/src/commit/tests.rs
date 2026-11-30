@@ -3,18 +3,15 @@ use data::pose::tiles::{
 };
 
 use crate::state::video::{
-    BBusRegister, Brightness, BusAddress, Colour, ColourWrite, DmaChannel, DmaControl, FixedColour,
-    Registers, RomWords, SamusTileUploads, Scroll, VRAM_WORDS, Video, VramSource, VramStep,
-    VramTransfer, VramWord,
+    BBusRegister, Brightness, Colour, ColourWrite, DmaChannel, DmaControl, FixedColour, Registers,
+    RomWords, SamusTileUploads, Scroll, VRAM_WORDS, Video, VramSource, VramStep, VramTransfer,
+    VramWord,
 };
 
-/// Words from a buffer at $7E:2000.
+/// Words from a synthetic source buffer.
 fn words(words: Vec<u16>) -> VramSource {
     VramSource::Words {
-        from: BusAddress {
-            bank: 0x7E,
-            offset: 0x2000,
-        },
+        from: data::dma::ENEMY_TILE_BUFFER,
         words,
     }
 }
@@ -52,7 +49,7 @@ fn the_queue_writes_in_order_and_empties() {
         DmaChannel {
             control: DmaControl::TO_TWO_REGISTERS,
             destination: BBusRegister::VramData,
-            source: 0x2002,
+            source: data::dma::ENEMY_TILE_BUFFER.advanced(2).offset,
             source_bank: 0x7E,
             count: 0,
             ..DmaChannel::default()
@@ -111,7 +108,7 @@ fn a_rom_upload_leaves_its_bank_and_the_bytes_past_it() {
     video.process_vram_writes(&graphics());
     assert_eq!(
         (video.dma[1].source_bank, video.dma[1].source),
-        (0x9E, 0x8006)
+        (at(0x8006).bank, 0x8006)
     );
 }
 

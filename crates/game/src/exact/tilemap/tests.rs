@@ -11,10 +11,7 @@ fn the_overlays_rows_go_up_in_one_upload_from_the_huds_buffer() {
         to: VramWord(0x5820),
         step: VramStep::Row,
         source: VramSource::Words {
-            from: BusAddress {
-                bank: 0x7E,
-                offset: 0xC608,
-            },
+            from: HUD_TILEMAP_BUFFER,
             words: (0..96).collect(),
         },
     };

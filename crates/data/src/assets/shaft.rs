@@ -3,6 +3,12 @@
 /// Number of consecutive packed sprite tile bytes in the overlay's upload.
 pub const OVERLAY_BYTES: usize = 1024;
 
+/// The DMA source of the overlay strip imported from the cartridge.
+pub const OVERLAY_SOURCE: crate::dma::BusAddress = crate::dma::BusAddress {
+    bank: 0xB0,
+    offset: 0xC400,
+};
+
 /// The number of ordered samples along the shaft's rotation arc.
 pub const ROTATION_SAMPLES: usize = 69;
 

@@ -45,7 +45,7 @@ impl Carried {
             bindings: crate::replay::hud::bindings(wram)?,
             appearance: connected::AppearanceInputs::seed(wram)?,
             quake: super::quake::seed(wram)?,
-            enemy_staging: EnemyStaging::admit(wram),
+            enemy_staging: super::room_video::admit_enemy_staging(wram),
             camera_frame: connected::camera_frame(wram, wram)?,
         })
     }
