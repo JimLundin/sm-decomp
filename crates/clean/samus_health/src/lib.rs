@@ -178,6 +178,12 @@ impl State {
         }
     }
 
+    /// Replaces the remaining protection with the encounter's grant after the actor turn.
+    #[must_use]
+    pub const fn apply_ring_protection(self, protection: ProtectionFrames) -> Self {
+        Self { protection, ..self }
+    }
+
     const fn hit(self, impact: Impact) -> (EnergyAmount, ProtectionFrames) {
         match impact {
             Impact::EligibleHit { worth } if !self.protection.is_positive() => {
