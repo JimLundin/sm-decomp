@@ -183,5 +183,5 @@ The escape setup preserves the mark byte independently of the new solid kind. Th
 cell projection carries the complete mark value through that edit. The synthetic seal case
 uses two typed marks on the four changed cells and a third on an adjacent unchanged cell.
 The level-tile adapter's round-trip witness exercises all 16 kinds, 256 marks and four
-orientations. The live room checkpoint witness exercises the edited geometry after fresh room
+orientations. The live room checkpoint witness must check the edited geometry after fresh room
 admission, where a cell rebuilt from content alone would lose the edit.
