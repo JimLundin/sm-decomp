@@ -1,11 +1,14 @@
+use types::Pair;
+use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::zebes::{
-    CaptionAge, CaptionHolds, PictureMotion, PixelPoint, PlanePose, ScenePicture, SubtitleChoice,
-    ZebesScene, ZebesStage, ZebesState,
+    CaptionAge, CaptionHolds, PictureMotion, PixelPoint, ScenePicture, SubtitleChoice, ZebesScene,
+    ZebesStage, ZebesState,
 };
 
 use crate::report::{ColourEffectRequest, Requests};
 
-const FLIGHT_START_POSE: PlanePose = PlanePose::new(32, 16, PixelPoint { x: 62, y: -112 });
+const FLIGHT_START_POSE: PlanePose =
+    PlanePose::at(PlaneAngle(32), PlaneZoom::held(16), Pair { x: 62, y: -112 });
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CaptionCue {

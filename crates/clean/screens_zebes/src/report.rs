@@ -1,10 +1,9 @@
 use types::colour_effects::ColourEffectRef;
+use types::plane::{PlaneTransform, transform};
 use types::zebes::{
     Brightness, DrawingPages, FlightView, MosaicWidth, PaletteRef, PixelPoint, SpritePictureRef,
     ZebesScene, ZebesState,
 };
-
-use crate::plane::{self, PlaneTransform};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SpriteDraw {
@@ -19,6 +18,7 @@ pub struct PublishedPicture {
     pub light: Brightness,
     pub mosaic: MosaicWidth,
     pub plane: PlaneTransform,
+    pub origin: PixelPoint,
     pub sprites: Vec<SpriteDraw>,
 }
 
@@ -89,10 +89,7 @@ pub fn publish(state: &ZebesState, scene: &ZebesScene) -> PublishedPicture {
             Some(SpriteDraw {
                 picture: content.picture,
                 palette: content.palette,
-                anchor: PixelPoint {
-                    x: placed.position.x.pixel,
-                    y: placed.position.y.pixel,
-                },
+                anchor: placed.whole_pixels(),
             })
         })
         .collect();
@@ -100,7 +97,8 @@ pub fn publish(state: &ZebesState, scene: &ZebesScene) -> PublishedPicture {
         view: state.view,
         light: state.light,
         mosaic: state.mosaic,
-        plane: plane::transform(state.pose, scene.pages.ship_origin),
+        plane: transform(state.pose),
+        origin: scene.pages.ship_origin,
         sprites,
     }
 }

@@ -6,13 +6,15 @@ use enum_map::EnumMap;
 use screens_zebes::{ColourEffectRequest, FrameAdvance, FrameReport, Rules, StartingPalette};
 use serde::Deserialize;
 use types::colour_effects::ColourEffectRef;
+use types::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use types::zebes::{
     Brightness, CaptionAge, CaptionContent, CaptionHolds, DrawingPages, FadeWait, FlightView,
     HoldFrames, LitLevel, MosaicWidth, PageRefs, PaletteRef, PictureMotion, PixelPoint,
-    PlacedPicture, PlacedPictures, PlaneAngle, PlanePose, PlaneZoom, PlanetPictures, QuarterBeat,
-    ScenePicture, SpriteGraphicsRef, SpritePictureRef, StarField, SubpixelPoint, Subpixels,
-    SubtitleChoice, TileGraphicsRef, TileMapRef, UpwardSpeed, ZebesScene, ZebesStage, ZebesState,
+    PlacedPicture, PlacedPictures, PlanetPictures, QuarterBeat, ScenePicture, SpriteGraphicsRef,
+    SpritePictureRef, StarField, SubtitleChoice, TileGraphicsRef, TileMapRef, UpwardSpeed,
+    ZebesScene, ZebesStage, ZebesState,
 };
+use types::{Fixed, Pair, Parts};
 
 const NAMES: [&str; 23] = [
     "Grid",
@@ -284,14 +286,18 @@ fn light(level: u8) -> Brightness {
     LitLevel::new(level).map_or(Brightness::Blanked, Brightness::Shown)
 }
 
+fn position(x: Number, y: Number) -> Pair<Fixed> {
+    Pair {
+        x: std::num::Wrapping(x.in_65536ths().cast_unsigned()),
+        y: std::num::Wrapping(y.in_65536ths().cast_unsigned()),
+    }
+}
+
 fn pose([angle, zoom, x, y]: [Number; 4]) -> PlanePose {
     PlanePose {
         angle: PlaneAngle(u8::try_from(angle.whole()).unwrap()),
-        zoom: PlaneZoom(u16::try_from(zoom.whole()).unwrap()),
-        scroll: SubpixelPoint {
-            x: Subpixels::from_65536ths(x.in_65536ths()),
-            y: Subpixels::from_65536ths(y.in_65536ths()),
-        },
+        zoom: PlaneZoom::new(u16::try_from(zoom.whole()).unwrap()).expect("a valid plane zoom"),
+        scroll: position(x, y),
     }
 }
 
@@ -299,10 +305,7 @@ fn pictures(listed: &BTreeMap<String, [Number; 3]>) -> PlacedPictures {
     let mut pictures = PlacedPictures::default();
     for (name, [x, y, speed]) in listed {
         pictures[label(name)] = Some(PictureMotion {
-            position: SubpixelPoint {
-                x: Subpixels::from_65536ths(x.in_65536ths()),
-                y: Subpixels::from_65536ths(y.in_65536ths()),
-            },
+            position: position(*x, *y),
             speed: UpwardSpeed(u16::try_from(speed.whole()).unwrap()),
         });
     }
@@ -423,15 +426,14 @@ fn check_requests(id: &str, output: &Output, report: &FrameReport, scene: &Zebes
     }
 }
 
-fn check_plane(id: &str, output: &Output, report: &FrameReport, scene: &ZebesScene) {
+fn check_plane(id: &str, output: &Output, report: &FrameReport) {
     let plane = report.picture.plane;
-    assert_eq!(plane.origin, scene.pages.ship_origin, "{id}: origin");
     if let Some(matrix) = output.matrix {
         let m = plane.matrix;
-        assert_eq!([m.a, m.b, m.c, m.d], matrix, "{id}: matrix");
+        assert_eq!([m.a, m.b, m.c, m.d].map(i32::from), matrix, "{id}: matrix");
     }
     if let Some(scroll) = output.scroll {
-        assert_eq!(plane.scroll, point(scroll), "{id}: scroll");
+        assert_eq!([plane.scroll.x, plane.scroll.y], scroll, "{id}: scroll");
     }
 }
 
@@ -444,7 +446,10 @@ fn check_sprites(id: &str, report: &FrameReport, state: &ZebesState, scene: &Zeb
             (
                 content.picture,
                 content.palette,
-                point([motion.position.x.pixel, motion.position.y.pixel]),
+                point([
+                    motion.position.x.words().0.cast_signed(),
+                    motion.position.y.words().0.cast_signed(),
+                ]),
             )
         })
         .collect();
@@ -478,9 +483,20 @@ fn run(sample: &SampleScene, vector: &Vector) {
     let report = screens_zebes::step(&mut state, &scene, rules, subtitles, FrameAdvance::Finished);
     check_state(&vector.id, &vector.after, &state);
     check_sprites(&vector.id, &report, &state, &scene);
+    assert_eq!(
+        report.picture.origin, scene.pages.ship_origin,
+        "{}: origin",
+        vector.id
+    );
+    assert_eq!(
+        report.picture.plane,
+        transform(state.pose),
+        "{}: plane",
+        vector.id
+    );
     if let Some(output) = &vector.output {
         check_requests(&vector.id, output, &report, &scene);
-        check_plane(&vector.id, output, &report, &scene);
+        check_plane(&vector.id, output, &report);
     }
 }
 
@@ -553,6 +569,7 @@ fn a_flight_is_seen_in_order_with_one_handoff_on_its_last_cut() {
     assert_eq!(last.picture.light, Brightness::Blanked);
     assert_eq!(last.picture.sprites.len(), 0);
     assert_eq!(last.picture.view, FlightView::SpritesOnly);
+    assert_eq!(last.picture.plane, transform(PlanePose::CLEARED));
 }
 
 #[test]
@@ -594,6 +611,9 @@ fn a_borrowed_lag_cut_holds_the_picture_and_sends_nothing() {
     let scene = scene(&file.scene, None);
     let mut state = ZebesState::pending();
     let subtitles = SubtitleChoice::WithJapanese;
+    let mut next_pack = scene;
+    next_pack.pages.ship_origin = point([-17, 23]);
+    next_pack.planet.planet.picture = SpritePictureRef(content_id("Spare"));
     for _ in 0..400 {
         let published = screens_zebes::step(
             &mut state,
@@ -605,13 +625,26 @@ fn a_borrowed_lag_cut_holds_the_picture_and_sends_nothing() {
         let before = state;
         let lag = screens_zebes::step(
             &mut state,
-            &scene,
+            &next_pack,
             Rules::REFERENCE,
             subtitles,
-            FrameAdvance::BorrowedLag,
+            FrameAdvance::BorrowedLag(&published.picture),
         );
         assert_eq!(state, before);
         assert_eq!(lag.picture, published.picture);
         assert_eq!(lag.requests, screens_zebes::Requests::NONE);
     }
+
+    let finished = screens_zebes::step(
+        &mut state,
+        &next_pack,
+        Rules::REFERENCE,
+        subtitles,
+        FrameAdvance::Finished,
+    );
+    assert_eq!(finished.picture.origin, next_pack.pages.ship_origin);
+    assert_eq!(
+        finished.picture.sprites.first().unwrap().picture,
+        next_pack.planet.planet.picture
+    );
 }
