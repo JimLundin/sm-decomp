@@ -23,7 +23,7 @@ use game::state::video::{
 };
 use oracle_record::{Cut, FrameRecord};
 use types::sprite_budget::SlotsUsed;
-use types::{RandomNumber, RandomSequence};
+use types::{RandomNumber, RandomSequence, WholeEnergy};
 
 pub(super) fn placement(
     record: &FrameRecord,
@@ -224,7 +224,9 @@ fn carry_flight(
         flow: state.flow,
         random: random.number.0,
         finished: state.finished,
-        energy: [state.health.energy.whole.get(), state.maximum],
+        health: state.health,
+        capacity: WholeEnergy::new(state.maximum)
+            .ok_or_else(|| data_failure(Some(departure), "landing departure energy capacity"))?,
         affine: words(&last, AFFINE)?,
         previous_entrance: word(&last, 0x078b)?,
         placement,
@@ -524,7 +526,6 @@ pub(super) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
         .chain(physical.high)
         .collect();
     let place = run.placement;
-    let [energy, maximum] = run.energy;
     Ok(vec![
         Observation::quantity("landing.random", i64::from(run.random)),
         packed(
@@ -533,8 +534,8 @@ pub(super) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
                 flow,
                 target,
                 run.finished,
-                energy,
-                maximum,
+                run.health.energy.whole.get(),
+                run.capacity.get(),
                 u16::from(u8::from(loader.area())),
                 entrance,
             ]
