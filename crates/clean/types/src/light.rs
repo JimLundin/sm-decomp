@@ -8,69 +8,39 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The darkest level, 0: black.
-const BLACK_LEVEL: u8 = 0;
+use crate::bounded::Bounded;
+
 /// The fullest level, 15.
-const FULL_LEVEL: u8 = 15;
-/// The fewest levels one step moves, 1.
-const FEWEST_LEVELS: u8 = 1;
+const FULL_LEVEL: u16 = 15;
 /// The most levels one step moves, 15.
-const MOST_LEVELS: u8 = 15;
+const MOST_LEVELS: u16 = 15;
 /// The longest a fade's count runs, 32,768 frames.
 const LONGEST_COUNT: u16 = 32_768;
+/// Spec: `LightFades`. What one less than a count of 0 leaves under `CountLeftAtBlack`, 255.
+const BELOW_ZERO: u16 = 255;
 
-/// A brightness level of the screen, from 0 (black) to 15 (full). It is read from and written as
-/// its number.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u8", into = "u8")]
-pub struct Level(u8);
+bounded_quantity! {
+    /// A brightness level of the screen, from 0 (black) to 15 (full), held as a byte. It is read
+    /// from and written as its number.
+    pub struct Level(Bounded<u8, 0, FULL_LEVEL>) as u8;
+}
 
 impl Level {
     /// Black: level 0.
-    pub const BLACK: Self = Self(BLACK_LEVEL);
+    pub const BLACK: Self = Self(Bounded::LOWEST);
     /// Full: level 15.
-    pub const FULL: Self = Self(FULL_LEVEL);
-
-    /// The level of this number, if it is one (0 to 15).
-    #[must_use]
-    pub const fn new(level: u8) -> Option<Self> {
-        if level <= FULL_LEVEL {
-            Some(Self(level))
-        } else {
-            None
-        }
-    }
-
-    /// Its number, 0 to 15.
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
+    pub const FULL: Self = Self(Bounded::HIGHEST);
 
     /// One level brighter, stopping at full.
     #[must_use]
-    pub fn brighter(self) -> Self {
-        Self::new(self.0.saturating_add(1)).unwrap_or(Self::FULL)
+    pub const fn brighter(self) -> Self {
+        Self(self.0.saturating_successor())
     }
 
     /// One level darker, stopping at black.
     #[must_use]
     pub const fn darker(self) -> Self {
-        Self(self.0.saturating_sub(1))
-    }
-}
-
-impl TryFrom<u8> for Level {
-    type Error = &'static str;
-
-    fn try_from(level: u8) -> Result<Self, Self::Error> {
-        Self::new(level).ok_or("a brightness level must be 0 to 15")
-    }
-}
-
-impl From<Level> for u8 {
-    fn from(level: Level) -> Self {
-        level.get()
+        Self(self.0.saturating_predecessor())
     }
 }
 
@@ -98,78 +68,40 @@ impl ScreenLight {
     }
 }
 
-/// The levels one step of a fade moves, 1 to 15.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Levels(u8);
+bounded_quantity! {
+    /// The levels one step of a fade moves, 1 to 15, held as a byte: a value of the fade's row,
+    /// never saved.
+    pub struct Levels(Bounded<u8, 1, MOST_LEVELS>) as u8;
+}
 
 impl Levels {
     /// One level a step.
-    pub const ONE: Self = Self(FEWEST_LEVELS);
-
-    /// This many levels a step, if it is a step (1 to 15).
-    #[must_use]
-    pub const fn new(levels: u8) -> Option<Self> {
-        if FEWEST_LEVELS <= levels && levels <= MOST_LEVELS {
-            Some(Self(levels))
-        } else {
-            None
-        }
-    }
-
-    /// Its number of levels, 1 to 15.
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
+    pub const ONE: Self = Self(Bounded::LOWEST);
 }
 
-/// A fade's count of frames, 0 to 32,768. It is read from and written as its number.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u16", into = "u16")]
-pub struct FadeCount(u16);
+bounded_quantity! {
+    /// A fade's count of frames, 0 to 32,768, held as a word. It is read from and written as its
+    /// number.
+    pub struct FadeCount(Bounded<u16, 0, LONGEST_COUNT>) as u16;
+}
 
 impl FadeCount {
     /// No frames.
-    pub const ZERO: Self = Self(0);
+    pub const ZERO: Self = Self(Bounded::LOWEST);
     /// One frame.
-    pub const ONE: Self = Self(1);
+    pub const ONE: Self = Self(Bounded::constant::<1>());
     /// Spec: `LightFades`. The count a step at black leaves under `CountLeftAtBlack` when the
     /// frame found the count at 0: one less than 0 is 255.
-    const LEFT_BELOW_ZERO: Self = Self(255);
+    const LEFT_BELOW_ZERO: Self = Self(Bounded::constant::<BELOW_ZERO>());
 
-    /// The count of this many frames, if it is one (0 to 32,768).
-    #[must_use]
-    pub const fn new(frames: u16) -> Option<Self> {
-        if frames <= LONGEST_COUNT {
-            Some(Self(frames))
-        } else {
-            None
-        }
-    }
-
-    /// Its number of frames, 0 to 32,768.
-    #[must_use]
-    pub const fn get(self) -> u16 {
-        self.0
+    /// One frame less, or none at 0.
+    const fn less_one(self) -> Option<Self> {
+        Self::admitted(self.0.predecessor())
     }
 
     /// One frame less: what a frame that counts down leaves (it never runs at 0).
     const fn counted_down(self) -> Self {
-        Self(self.0.saturating_sub(1))
-    }
-}
-
-impl TryFrom<u16> for FadeCount {
-    type Error = &'static str;
-
-    fn try_from(frames: u16) -> Result<Self, Self::Error> {
-        Self::new(frames).ok_or("a fade's count must be 0 to 32,768")
-    }
-}
-
-impl From<FadeCount> for u16 {
-    fn from(count: FadeCount) -> Self {
-        count.get()
+        Self(self.0.saturating_predecessor())
     }
 }
 
@@ -276,8 +208,8 @@ impl FadeRow {
     /// Whether `light` is its end light.
     const fn shows_end_light(self, light: ScreenLight) -> bool {
         match (self.way, light) {
-            (Way::Brighten, ScreenLight::Lit(level)) => level.get() == FULL_LEVEL,
-            (Way::Darken, ScreenLight::Blank(level)) => level.get() == BLACK_LEVEL,
+            (Way::Brighten, ScreenLight::Lit(level)) => level.get() == Level::FULL.get(),
+            (Way::Darken, ScreenLight::Blank(level)) => level.get() == Level::BLACK.get(),
             (Way::Brighten, ScreenLight::Blank(_)) | (Way::Darken, ScreenLight::Lit(_)) => false,
         }
     }
@@ -298,8 +230,8 @@ impl FadeRow {
             Way::Brighten => level.get().saturating_add(self.step.get()),
             Way::Darken => level.get().saturating_sub(self.step.get()),
         };
-        if BLACK_LEVEL < stepped && stepped < FULL_LEVEL {
-            Some(Level(stepped))
+        if Level::BLACK.get() < stepped && stepped < Level::FULL.get() {
+            Level::new(stepped)
         } else {
             None
         }
@@ -344,8 +276,8 @@ impl FadeRow {
             AtEnd::AwaitsEndLight => self.awaiting_end_light(light, self.pace.restart),
             AtEnd::CountLeftAtBlack => Fading {
                 light,
-                count: match count.0.checked_sub(1) {
-                    Some(left) => FadeCount(left),
+                count: match count.less_one() {
+                    Some(left) => left,
                     None => FadeCount::LEFT_BELOW_ZERO,
                 },
                 progress: Progress::Done,
@@ -413,7 +345,7 @@ pub struct Fading {
 /// done. A step that reads the end level itself does as the row's `at_end` says.
 #[must_use]
 pub const fn fade(light: ScreenLight, count: FadeCount, row: FadeRow) -> Fading {
-    if count.0 > row.pace.due.count().0 {
+    if count.get() > row.pace.due.count().get() {
         row.count_down(light, count)
     } else {
         row.step(light, count)
