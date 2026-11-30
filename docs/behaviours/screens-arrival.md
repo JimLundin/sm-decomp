@@ -1,6 +1,6 @@
 # Her arrival at Ceres as a new game begins: behaviour spec
 
-Mechanisms: types::brightness, types::palette
+Mechanisms: types::bounded, types::brightness, types::palette
 
 What the player sees as a new game starts: the screen stays dark while the station is made
 ready and the status bar is put up in the dark. Then Samus is standing at the top of the
@@ -93,9 +93,9 @@ lag frame is the platform's and carries nothing of this domain over).
 | --- | --- | --- | --- |
 | the arrival's stage | `ArrivalStage`: `Preparing`, `FadingIn` or `Playing` | whether the screen is dark, coming up, or she plays | every entry |
 | the screen's brightness | `Brightness`: a level, 0 to 15, and whether the screen is `Blanked` or `Shown` | how bright the picture is; a blanked screen shows nothing at any level | `PictureBrightens`, `PlayBegins`; output (the renderer) |
-| the fade's count | frames, 0 to 32,768: the frames left before the fade's next step | when the picture next brightens | `PictureBrightens`; set by `ANewGameBegins`, `TheStatusBarGoesUp` and `ArrivesAtTheTop` |
-| the fade's rhythm | frames, `d` (`PictureBrightens`): a rule, not State | how many frames each level holds | `TheStatusBarGoesUp`, `ArrivesAtTheTop`, `PictureBrightens` |
-| the status bar's wait | `StatusBarWait`: `NotBegun` (the music pause hasn't begun), `Pausing(n)` with `n` the frames of the pause so far, 1 to 20, or `Up` | the frame the status bar goes up, which sets the phase her cell blinks in on the mini-map once the picture comes up (interface-hud `HerBlink`) | `ANewGameBegins`, `TheStatusBarGoesUp`, `ArrivesAtTheTop` |
+| the fade's count | `FadeFrames`, frames, 0 to 32,768, inclusive: the frames left before the fade's next step | when the picture next brightens | `PictureBrightens`; set by `ANewGameBegins`, `TheStatusBarGoesUp` and `ArrivesAtTheTop` |
+| the fade's rhythm | `FadeFrames`, frames, 0 to 32,768, inclusive. The rule's value is `d` (`PictureBrightens`) | how many frames each level holds | `TheStatusBarGoesUp`, `ArrivesAtTheTop`, `PictureBrightens` |
+| the status bar's wait | `StatusBarWait`: `NotBegun` (the music pause hasn't begun), `Pausing(n)` with `n` a `PauseFrames` count of the frames of the pause so far, 1 to 20 inclusive, or `Up` | the frame the status bar goes up, which sets the phase her cell blinks in on the mini-map once the picture comes up (interface-hud `HerBlink`) | `ANewGameBegins`, `TheStatusBarGoesUp`, `ArrivesAtTheTop` |
 | the pause | frames, 20 (`TheStatusBarGoesUp`): a rule, not State | when the status bar goes up | `TheStatusBarGoesUp` |
 
 ### 1.2 What it remembers: state a caller can hold
@@ -104,6 +104,10 @@ The stage, the brightness (its level and whether it is blanked), the fade's coun
 status bar's wait: nothing else. A caller can build any of them in any value this spec allows,
 read them back, carry them and restore them; a vector's `before` builds them and its `after`
 reads them back.
+
+The count saves as two little-endian bytes. In `Pausing`, the pause count saves as one byte.
+Loading uses the same inclusive bounds as construction. The stage and wait keep their existing
+saved forms. The rhythm uses the same checked quantity as the fade count and is a rule input.
 
 ### 1.3 What it reads (Inputs)
 
@@ -231,6 +235,10 @@ reads them back.
   [R-first-step, R-step-mid, R-last-step, C-step-adjusted, C-step-from-shown]
 - `FadingIn`, the count 0, the level 15 → the count `d`, the brightness left as it is, blanked
   or shown [C-full-blanked, C-full-shown]
+- The longest count that still delays a brightness step is 32,768. That frame
+  leaves 32,767. At zero the picture can brighten on the next frame and reload 32,768 when
+  that is the rhythm. With a zero rhythm the picture can brighten on every frame. These
+  limits keep a hold and a brightness step distinct.
 - So from a blanked screen at level 0 the first step shows the picture at level 1, two frames
   after the arrival with `d` = 1, and level 15 is reached `2 × 15` = 30 frames after it
   (R-first-step, R-last-step).
