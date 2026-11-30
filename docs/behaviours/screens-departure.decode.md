@@ -101,3 +101,9 @@ integrator refuses it. A scene cut while Loading is refused in game by the fligh
   play as the load begins is Health's `PlayStarts` at the load's moment. Until the load states
   that moment, game refuses every loader cut after the open (`Fault::LandingSiteStart`), so
   replay reaches D-loader-opens' Continue arms only through the vectors.
+
+## Verifier source reference
+
+The scoped verifier checks `CinematicRandomDraws`, `EntryDoorForgotten` and
+`SceneTakesTheCut`.
+[Scoped replay](../../crates/verify/src/replay/departure/scoped.rs)
