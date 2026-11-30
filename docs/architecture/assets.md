@@ -373,12 +373,13 @@ engine's bridges ask it two questions while the engine still keeps a pose id (`k
 
 ## 6. Loading at runtime
 
-`ContentSet::load(rom)` builds the content in memory from the player's ROM at startup; that
-build is the authority. A cache of it, written with the `Canonical` codec to the user's cache
-directory and keyed by the ROM's SHA-256, the format's schema hash and the importer's revision,
-only saves time: any change to one of the three rebuilds it, and the content fingerprint checks
-it. The cache holds only the vanilla import; overlays (D15's packs) apply after it loads. It is
-never committed, and the CI check that refuses ROM bytes covers it.
+A separate importer reads the player's ROM and writes the content cache; that import is the
+authority (Jim, 2026-11-30). The app reads the cache and any packs (D15) through one loader, with
+the one codec that saves use ([engine §3](engine.md#3-looks-and-sounds-load-at-runtime)). The
+cache sits in the user's cache directory, keyed by the ROM's SHA-256, the format's schema hash and
+the importer's revision: a change to one of the three makes the importer write it again, and the
+content fingerprint checks it. The cache holds only the vanilla import; packs apply after it
+loads. It is never committed, and the CI check that refuses ROM bytes covers it.
 
 Loading time (T1) stays exact for vanilla content without the compressed layout leaving the
 edge: the importer gives each record a named load cost from the original's streams, and an

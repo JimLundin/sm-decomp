@@ -40,18 +40,22 @@ the delta, and check each earlier finding as resolved.
    Re-derive a sample of the adjusted vectors' values as you would a constructed vector's.
 5. **The brief** asks for what the spec supports and nothing more. It names spec entries and
    shape. Done when each brief item is checked against the spec.
-6. **Design fit.** Read the spec against the shared mechanisms of
-   [MODEL §5](../../../docs/architecture/MODEL.md#5-how-the-work-is-planned) and
-   [D14](../../../docs/architecture/ARCHITECTURE.md#3-decisions-at-a-glance), and against the
-   specs already landed. Answer each with its evidence, the spec's entries and the landed entries
-   they match:
-   1. Which shared mechanism or table this spec's quantities and schedules are rows of, and
-      whether the spec states them as rows.
+6. **Design fit.** Read the spec against the mechanisms that have landed
+   ([MECHANISMS](../../../docs/cleanroom/MECHANISMS.md)), the planned ones of the
+   [engine design doc](../../../docs/architecture/engine.md#2-the-mechanisms), each with the
+   shapes a spec has when it needs it, and the specs already landed. Answer
+   each with its evidence, the spec's entries and the landed entries they match:
+   1. Which mechanism of the list this spec's quantities and schedules are rows of, and whether
+      the spec states them as rows of it. A stage machine, a fade, a list interpreter, a slot
+      store, a sound cue and a bounded wait each have one: `types::phase` and `Program<F>`,
+      `types::light`, `Program<F>`, `Slots<P>`, `CueKey`, `types::wait`.
    2. What a tenth instance of this shape costs: a new domain per enemy or actor, or a new row.
    3. Which per-actor clock, state struct or schedule repeats a shape another spec already has.
 
-   Done when each answer names its rows or the shape it repeats. A spec that states a shared
-   shape per actor, or whose tenth instance costs a domain, gets DESIGN DECISION.
+   Done when each answer names its mechanism and rows, or the approved design issue the spec
+   cites for a shape no mechanism holds. A spec that brings its own version of a listed shape
+   without either, that states a shared shape per actor, or whose tenth instance costs a domain,
+   gets DESIGN DECISION.
 7. **Verdict:** LAUNCH, LAUNCH AFTER FIXES, DESIGN DECISION, or REWORK. DESIGN DECISION goes to
    the root with the mechanism, its rows and the specs that share the shape; the spec waits for
    the root's ruling or a design issue.
@@ -90,8 +94,11 @@ landing.
    them, state held twice, an adapter working around an interface that can't say what the model
    needs, and code larger than an explicit form needs; code crammed to save lines is a finding
    too. Run `uv run --locked --project tools volume origin/main` on the landing branch and report
-   `crates/game`'s net change: a net gain the integration doesn't explain is a finding for the
-   integrator, and each piece of wiring a shared type or a model output would remove is named. The
+   `crates/game`'s net change and the engine total's: a net gain the integration doesn't explain
+   is a finding for the integrator, and each piece of wiring a shared type or a model output
+   would remove is named. When the engine total grows, write the landing body's
+   `Engine growth:` line in the verdict: what the growth buys. Run `cargo checks clones
+   origin/main` on the branch; each family it names is a finding for the change that adds it. The
    root decides whether a cut is worthwhile after your report; your verdict covers the behavioural,
    barrier and engineering requirements.
 7. **The blind review**, when it ran. Compare the reviewer's "what the code does" with the spec,
