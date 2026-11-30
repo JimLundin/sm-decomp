@@ -2,6 +2,7 @@ use super::import;
 use crate::reader::{Refused, Why};
 use crate::rom::Lorom;
 use data::assets::flight::{Drifter, Keystroke, SpriteWrap, VortexLook};
+use types::program::{Frames, Step, StepIndex};
 
 struct Image(Vec<u8>);
 
@@ -70,7 +71,12 @@ fn scene() -> Image {
     for list in [0xcda3_u16, 0xce4b, 0xcc47, 0xcc4f, 0xcc57] {
         image.put(0x8b, list.wrapping_add(2), &[0x00, 0xa0]);
     }
-    image.put(0x8b, 0xcc5d, &[0x00, 0xa0]);
+    image.put(0x8b, 0xcc57, &[0x02, 0x00]);
+    image.put(
+        0x8b,
+        0xcc5b,
+        &[0x03, 0x00, 0x00, 0xa0, 0xbc, 0x94, 0x57, 0xcc],
+    );
     image.put(0x8c, 0xa000, &[0x01, 0x00, 0xfe, 0x01, 0xfd, 0x10, 0x00]);
     for palette in [0xbe95, 0xbf2e, 0xbf58, 0xbf82, 0xbfbf, 0xbeae] {
         image.load(palette, 0x0200);
@@ -92,16 +98,40 @@ fn the_scene_is_read_where_its_code_holds_it() {
     assert_eq!(station.wrap, SpriteWrap::Wraps);
     let vortex = scene.turn.vortex.unwrap();
     assert_eq!((vortex.drift.0, vortex.wrap), (-0x200, SpriteWrap::RunsOn));
-    assert_eq!(scene.label.len(), 2, "the Japanese step is skipped");
-    let Keystroke::Letter(letter) = scene.label[0].keystroke else {
+    let [
+        Step::Show {
+            shows: Keystroke::Letter(letter),
+            hold,
+        },
+        Step::Show {
+            shows: Keystroke::Pause,
+            hold: pause,
+        },
+        Step::End,
+    ] = scene.label.0.as_slice()
+    else {
         panic!("the first step types a letter");
     };
     assert_eq!(
         (letter.letter, letter.place.column, letter.place.row),
         ('A', 3, 4)
     );
-    assert_eq!(scene.label[0].hold.get(), 5);
-    assert_eq!(scene.label[1].keystroke, Keystroke::Pause);
+    assert_eq!(hold.get(), 5);
+    assert_eq!(pause.get(), 7);
+    assert_eq!(
+        scene.vortex.0,
+        [
+            Step::Show {
+                shows: VortexLook::First,
+                hold: Frames::new(2).unwrap()
+            },
+            Step::Show {
+                shows: VortexLook::Second,
+                hold: Frames::new(3).unwrap()
+            },
+            Step::Goto(StepIndex(0)),
+        ]
+    );
     let piece = scene.looks.vortex[VortexLook::Second].0[0];
     assert_eq!((piece.x(), piece.y()), (-2, -3));
 }
@@ -134,4 +164,16 @@ fn a_step_that_holds_for_no_frames_is_refused() {
         import(Lorom::new(&image.0)),
         Err(Refused::new("Ceres flight label", Why::Range))
     );
+}
+
+#[test]
+fn the_vortex_program_refuses_a_zero_hold_or_wrong_loop_target() {
+    for (offset, value, why) in [(0xcc5b, 0_u16, Why::Range), (0xcc61, 0xcc5b, Why::Layout)] {
+        let mut image = scene();
+        image.put(0x8b, offset, &value.to_le_bytes());
+        assert!(matches!(
+            import(Lorom::new(&image.0)),
+            Err(error) if error == Refused::new("Ceres flight vortex program", why)
+        ));
+    }
 }

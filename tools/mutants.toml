@@ -726,6 +726,30 @@ after = "let mut report = step(state, scene, music, rules); report.music.reverse
 case = "played any-fly-to-ceres 0 802"
 
 [[fault]]
+name = "played-flight-label-intent-withheld"
+rule = "screens-flight/LabelIsTyped"
+responsibility = "played"
+file = "crates/verify/src/replay/played/flight.rs"
+before = "let typed = report.as_ref().and_then(|report| report.typed);"
+after = "let typed = None;"
+case = "played any-fly-to-ceres 0 802"
+
+[[fault]]
+name = "played-flight-vortex-first-show-held"
+rule = "screens-flight/VortexAlternates"
+responsibility = "played"
+file = "crates/game/src/production/played/flight.rs"
+before = "let report = played(flight, end, scene, rules);"
+after = '''let mut delayed = scene.clone();
+                if let Some(types::program::Step::Show { hold, .. }) = delayed.vortex.0.first_mut() {
+                    if let Some(longer) = types::program::Frames::new(hold.get().saturating_add(1)) {
+                        *hold = longer;
+                    }
+                }
+                let report = played(flight, end, &delayed, rules);'''
+case = "played any-fly-to-ceres 0 802"
+
+[[fault]]
 name = "played-flight-arrival-waits-for-finished"
 rule = "screens-flight/FlightEnds"
 responsibility = "played"

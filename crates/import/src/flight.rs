@@ -1,14 +1,13 @@
-use std::num::NonZeroU16;
-
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use data::assets::flight::{
-    Drift, Drifter, Keystroke, LabelPlace, LabelStep, Look, PieceOffset, PlaneAngle, PlaneZoom,
+    Drift, Drifter, Keystroke, LabelPlace, LabelProgram, Look, PieceOffset, PlaneAngle, PlaneZoom,
     RushSpeed, Scene, SceneSetup, SceneTurn, SpriteArt, SpriteLooks, SpritePictures,
-    SpritePlacement, SpriteWrap, TypedLetter, WholePlace,
+    SpritePlacement, SpriteWrap, TypedLetter, VortexLook, VortexProgram, WholePlace,
 };
 use data::spritemap::Spritemap;
 use enum_map::EnumMap;
+use types::program::{Frames, Program, Step, StepIndex};
 
 const CODE: u8 = 0x8b;
 const LABEL: u8 = 0x8c;
@@ -60,6 +59,8 @@ const PLACED: [Placed; 4] = [
 ];
 const VORTEX_PLACE: [u16; 2] = [0xbfb3, 0xbfb9];
 const VORTEX_DRIFT: u16 = 0xbfc9;
+const VORTEX_LIST: u16 = 0xcc57;
+const GOTO: u16 = 0x94bc;
 const WRAP_AT: usize = 13;
 
 const LABEL_OBJECT: u16 = 0xcf69;
@@ -124,6 +125,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
         setup,
         turn,
         label: label(read.record("Ceres flight label"))?,
+        vortex: vortex(read.record("Ceres flight vortex program"))?,
         looks: looks(read.record("Ceres flight drawings"), &sprite_pictures(rom)?)?,
     })
 }
@@ -188,13 +190,40 @@ pub fn sprite_pictures(rom: Lorom<'_>) -> Result<SpritePictures, Refused> {
         large_asteroids: art("Ceres flight large asteroids", 0xce4b, 0xbf2e)?,
         station: art("Ceres flight station", 0xcc47, 0xbf58)?,
         small_asteroids: art("Ceres flight small asteroids", 0xcc4f, 0xbf82)?,
-        vortex: art("Ceres flight vortex", 0xcc57, 0xbfbf)?,
+        vortex: art("Ceres flight vortex", VORTEX_LIST, 0xbfbf)?,
         distant_stars: art("Ceres flight distant stars", 0xcda3, 0xbeae)?,
-        alternate_vortex: load_map(read.record("Ceres flight alternate vortex"), 0xcc57, 6)?,
+        alternate_vortex: load_map(read.record("Ceres flight alternate vortex"), VORTEX_LIST, 6)?,
     })
 }
 
-fn label(read: Reader<'_>) -> Result<Vec<LabelStep>, Refused> {
+fn vortex(read: Reader<'_>) -> Result<VortexProgram, Refused> {
+    let first = Place::new(CODE, VORTEX_LIST);
+    let second = read.advance(first, 4)?;
+    let back = read.advance(second, 4)?;
+    if read.word(back)? != GOTO || read.word(read.advance(back, 2)?)? != VORTEX_LIST {
+        return Err(read.refused(Why::Layout));
+    }
+    let hold = |at| {
+        let word = read.word(at)?;
+        if word & 0x8000 != 0 {
+            return Err(read.refused(Why::Layout));
+        }
+        Frames::new(word).ok_or_else(|| read.refused(Why::Range))
+    };
+    Ok(Program(vec![
+        Step::Show {
+            shows: VortexLook::First,
+            hold: hold(first)?,
+        },
+        Step::Show {
+            shows: VortexLook::Second,
+            hold: hold(second)?,
+        },
+        Step::Goto(StepIndex(0)),
+    ]))
+}
+
+fn label(read: Reader<'_>) -> Result<LabelProgram, Refused> {
     let mut at = Place::new(
         LABEL,
         read.word(read.advance(Place::new(CODE, LABEL_OBJECT), LIST_AT)?)?,
@@ -202,16 +231,19 @@ fn label(read: Reader<'_>) -> Result<Vec<LabelStep>, Refused> {
     let mut steps = Vec::new();
     while steps.len() < MAX_STEPS {
         match read.word(at)? {
-            FINISH => return Ok(steps),
+            FINISH => {
+                steps.push(Step::End);
+                return Ok(Program(steps));
+            }
             SKIP_IF_ENGLISH => at = read.advance(at, 2 + STEP)?,
             hold if hold & 0x8000 == 0 => {
-                steps.push(LabelStep {
-                    keystroke: keystroke(
+                steps.push(Step::Show {
+                    shows: keystroke(
                         read,
                         read.word(read.advance(at, 2)?)?,
                         read.word(read.advance(at, 4)?)?,
                     )?,
-                    hold: NonZeroU16::new(hold).ok_or_else(|| read.refused(Why::Range))?,
+                    hold: Frames::new(hold).ok_or_else(|| read.refused(Why::Range))?,
                 });
                 at = read.advance(at, STEP)?;
             }

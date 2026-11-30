@@ -14,6 +14,7 @@ use std::path::Path;
 use types::Fixed;
 use types::brightness::Blanking;
 use types::flight::{Drifter, FlightStage, MusicRequest, Scene, State, TypedLetter, VortexLook};
+use types::program::At;
 
 mod displayed_plane;
 
@@ -533,7 +534,7 @@ impl Run {
             |report| {
                 (
                     recorded.observations(),
-                    played(state, report, typed).observations(),
+                    played(state, report, typed, &self.scene).observations(),
                 )
             },
         );
@@ -744,7 +745,12 @@ fn fixed(place: Fixed) -> i64 {
     i64::from(place.0)
 }
 
-fn played(state: &State, report: &FrameReport, typed: Option<TypedLetter>) -> Fields {
+fn played(
+    state: &State,
+    report: &FrameReport,
+    typed: Option<TypedLetter>,
+    scene: &Scene,
+) -> Fields {
     let stars = state.sprites.rushing_stars.map(|stars| Sprite {
         x: fixed(stars.place.x),
         y: fixed(stars.place.y),
@@ -764,14 +770,18 @@ fn played(state: &State, report: &FrameReport, typed: Option<TypedLetter>) -> Fi
                 y: fixed(vortex.motion.place.y),
                 speed: None,
             },
-            look_code(vortex.look),
+            vortex
+                .cursor
+                .and_then(|cursor| scene.vortex.showing(cursor))
+                .map_or(-1, |&look| look_code(look)),
         )
     });
-    let label = if let FlightStage::Label(progress) = state.stage {
-        Some((
-            i64::try_from(progress.step).unwrap_or(i64::MAX),
-            i64::from(progress.hold_left),
-        ))
+    let label = if let FlightStage::Label(cursor) = state.stage {
+        let step = match cursor.at {
+            At::On(step) => i64::try_from(step.0).unwrap_or(i64::MAX),
+            At::Before(_) => -1,
+        };
+        Some((step, i64::from(cursor.hold.get())))
     } else {
         None
     };

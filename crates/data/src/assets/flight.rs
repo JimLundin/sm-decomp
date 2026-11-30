@@ -1,7 +1,7 @@
 pub use types::flight::{
-    Drift, Drifter, Keystroke, LabelPlace, LabelStep, Look, PieceOffset, RushSpeed, Scene,
+    Drift, Drifter, Keystroke, LabelPlace, LabelProgram, Look, PieceOffset, RushSpeed, Scene,
     SceneSetup, SceneTurn, SpriteLooks, SpritePlacement, SpriteWrap, TypedLetter, VortexLook,
-    WholePlace,
+    VortexProgram, WholePlace,
 };
 pub use types::plane::{PlaneAngle, PlaneZoom};
 
