@@ -42,7 +42,8 @@ gaps left to the engine in
 | destination | where the load takes her: LandingSite, from the flight's start until the load opens | SceneTakesTheCut, the Landing Site load |
 | load opened | whether the Landing Site load has opened, once Loading | SceneTakesTheCut |
 
-All of it is State: a caller can set any value above and read it back. The station's hand-on
+The departure model owns these quantities in `DepartureState`. A caller can set any value
+above and read it back. The station's hand-on
 values are an input on one cut, not State here. The subtitle choice is EnglishOnly or
 WithJapanese. A destination is LandingSite or BackToCeres; only LandingSite can be carried. The
 random number is the random sequence's; this domain says on which cuts it advances.
@@ -130,7 +131,3 @@ cut is refused [D-loader-waits], is a state a caller can set but a run never rea
 - [game/src/production/played/departure.rs](../../crates/game/src/production/played/departure.rs)
   - `CinematicRandomDraws` (`Run::scene_cut`)
   - `SceneTakesTheCut` (`Fault::Timing`, `Run::load`, `Run::scene_cut`, `hands_on`)
-- [verify/src/replay/departure/scoped.rs](../../crates/verify/src/replay/departure/scoped.rs)
-  - `CinematicRandomDraws`
-  - `EntryDoorForgotten`
-  - `SceneTakesTheCut`
