@@ -42,7 +42,7 @@ the shared signed 16.16 position, and each whole pixel is the floor of its axis.
 - switch: Fixed.
 - A shift → add the signed count to the current zoom. If the result is below 0, keep 0.
   If it is above 32,767, keep 32,767. Otherwise keep the sum [C-zoom-min-minus-one,
-  C-zoom-max-plus-one].
+  C-zoom-max-plus-one, C-zoom-shifts-within-range].
 - Checked entry or restore of a zoom within the inclusive range → accept that zoom
   [C-zoom-restore-maximum].
 - Checked entry or restore of a zoom above 32,767 → refuse it [C-zoom-restore-out-of-range].
