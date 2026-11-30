@@ -1,14 +1,12 @@
-use crate::exact::{oam::PARKED as HIDDEN_PIECE, plane};
+use crate::exact::oam::PARKED as HIDDEN_PIECE;
 use crate::intent::{Placing, SpriteDraw, SpritePiece};
 use crate::production::sprite_budget::Refusal;
-use crate::state::video::{
-    BgMode, Brightness, Layer, Layers, Mode7Select, TileBases, TilemapBase, Video,
-};
+use crate::state::video::Video;
 use data::assets::flight::{SpriteArt, SpritePictures};
 use data::spritemap::Spritemap;
-use screens_flight::{Appearance, DrawnSprite, FlightView, FrameReport, Landing, PlaneOverflow};
+use screens_flight::{Appearance, DrawnSprite, FrameReport, Landing};
+use types::Pair;
 use types::sprite_budget::{Draw, Pieces};
-use types::{Pair, brightness::Blanking};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
@@ -46,29 +44,7 @@ pub fn publish(
     }
     batch.finalise_oam();
     video.upload_oam();
-    let registers = &mut video.batch.registers;
-    let (mode, tilemap, tiles) = match report.view {
-        FlightView::GunshipPlane => (BgMode::AFFINE, TilemapBase(0), TileBases(0)),
-        FlightView::StationTiles => (BgMode(1), TilemapBase(0x5c), TileBases(6)),
-    };
-    registers.mode = mode;
-    registers.mode7.select = match report.view.plane_overflow() {
-        PlaneOverflow::Transparent => Mode7Select(0x80),
-        PlaneOverflow::Cleared => Mode7Select(0),
-    };
-    if let Some(bg1) = registers.tilemaps.first_mut() {
-        *bg1 = tilemap;
-    }
-    if let Some(bg12) = registers.tile_bases.first_mut() {
-        *bg12 = tiles;
-    }
-    let mut main = Layers::default();
-    main.insert(Layer::Bg1);
-    main.insert(Layer::Objects);
-    registers.main_screen = main;
-    registers.forced_blank = report.brightness.blanking == Blanking::Blanked;
-    registers.brightness = Brightness(report.brightness.level.get());
-    plane::write(registers, report.plane, report.origin);
+    crate::exact::flight::write(&mut video.batch.registers, report);
     video.commit_registers();
     Ok(())
 }

@@ -1,5 +1,6 @@
 pub mod art;
 pub mod direct_dma;
+pub(crate) mod flight;
 pub mod landing_load;
 pub mod light;
 pub mod oam;
