@@ -1,4 +1,5 @@
 import contextlib
+import fcntl
 import os
 import re
 import shutil
@@ -7,7 +8,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-lazy from collections.abc import Sequence
+lazy from collections.abc import Generator, Sequence
 
 from ordered import FrozenList, FrozenOrderedSet
 
@@ -18,6 +19,7 @@ from sm_tools.lane.core.worktree import (
     BOARD_NUMBER,
     BOARD_OWNER,
     CHECK_IN,
+    GATE_PID,
     GH_SECONDS,
     IN_PROGRESS,
     ISSUES_FILE,
@@ -30,6 +32,7 @@ from sm_tools.lane.core.worktree import (
     SEEDED,
     STATUS_FIELD,
     USAGE,
+    BuildUsage,
     Checkout,
     Lane,
     checkouts,
@@ -38,8 +41,6 @@ from sm_tools.lane.core.worktree import (
     cold,
     issues_of,
     item_query,
-    kept_line,
-    prunable,
     pruned_line,
     recorded,
     refusal,
@@ -48,6 +49,7 @@ from sm_tools.lane.core.worktree import (
     seeded,
     short_of,
     status_row,
+    usage_row,
 )
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.process import git, git_out
@@ -94,21 +96,45 @@ def take_build(seed: Path, target: Path) -> str:
     return how
 
 
-def unique_size(target: Path) -> int:
-    total = 0
+def target_sizes(target: Path) -> tuple[int, int]:
+    size = unique = 0
+    links: dict[tuple[int, int], tuple[int, int, int]] = {}
     for folder, _, names in os.walk(target):
         for name in names:
             try:
                 found = (Path(folder) / name).lstat()
-            except OSError:
+            except FileNotFoundError:
                 continue
+            allocated = found.st_blocks * 512
             if found.st_nlink == 1:
-                total += found.st_size
-    return total
+                size += allocated
+                unique += allocated
+            else:
+                key = (found.st_dev, found.st_ino)
+                count, length, total = links.get(
+                    key, (0, allocated, found.st_nlink)
+                )
+                links[key] = (count + 1, length, total)
+    return (
+        size + sum(length for _, length, _ in links.values()),
+        unique
+        + sum(
+            length for count, length, total in links.values() if count == total
+        ),
+    )
 
 
 def uncommitted(path: Path) -> FrozenList[str]:
-    status = git("status", "--porcelain", "--untracked-files=all", cwd=path)
+    status = git(
+        "--no-optional-locks",
+        "status",
+        "--porcelain",
+        "--untracked-files=all",
+        cwd=path,
+    )
+    if status.returncode:
+        message = f"git status in {path}: {status.stderr.strip()}"
+        raise LandingError(message)
     return FrozenList(
         line[3:] for line in status.stdout.splitlines() if line[3:]
     )
@@ -168,6 +194,10 @@ def landed(checkout: Checkout, repo: Path) -> bool:
             return bool(mine) and mine <= identity(repo, f"{base}..origin/main")
         except LandingError:
             return False
+    return head_on_main(checkout, repo)
+
+
+def head_on_main(checkout: Checkout, repo: Path) -> bool:
     ancestor = git(
         "merge-base", "--is-ancestor", checkout.head, "origin/main", cwd=repo
     )
@@ -191,7 +221,6 @@ def lane_of(checkout: Checkout, repo: Path) -> Lane:
     changed = uncommitted(path)
     return Lane(
         checkout,
-        (path / "target").is_dir(),
         landed(checkout, repo),
         bool(changed),
         unpushed(path, checkout),
@@ -200,16 +229,23 @@ def lane_of(checkout: Checkout, repo: Path) -> Lane:
     )
 
 
+def worktrees(repo: Path) -> FrozenList[Checkout]:
+    return checkouts(git_out("worktree", "list", "--porcelain", "-z", cwd=repo))
+
+
+def is_lane(checkout: Checkout, seed: Path) -> bool:
+    path = Path(checkout.path)
+    return (
+        path.is_dir()
+        and path.resolve() != seed
+        and not (path / SEEDED).exists()
+    )
+
+
 def lane_checkouts(repo: Path, seed: Path) -> FrozenList[Checkout]:
-    listing = git("worktree", "list", "--porcelain", cwd=repo).stdout
-    found = checkouts(listing)
-    skipped = FrozenList((str(seed.resolve()), *(c.path for c in found[:1])))
+    seed = seed.resolve()
     return FrozenList(
-        checkout
-        for checkout in found
-        if str(Path(checkout.path).resolve()) not in skipped
-        and Path(checkout.path).is_dir()
-        and not (Path(checkout.path) / SEEDED).exists()
+        checkout for checkout in worktrees(repo)[1:] if is_lane(checkout, seed)
     )
 
 
@@ -219,6 +255,95 @@ def lanes(repo: Path, seed: Path) -> FrozenList[Lane]:
     )
 
 
+def origin_branch_gone(repo: Path, branch: str | None) -> bool:
+    if branch is None:
+        return False
+    ref = git_out(
+        "for-each-ref",
+        "--format=%(upstream:remotename) %(upstream)",
+        f"refs/heads/{branch}",
+        cwd=repo,
+    )
+    remote, _, upstream = ref.strip().partition(" ")
+    return (
+        remote == "origin"
+        and bool(upstream)
+        and git(
+            "show-ref", "--verify", "--quiet", upstream, cwd=repo
+        ).returncode
+        == 1
+    )
+
+
+@contextlib.contextmanager
+def gate_available(path: Path, *, create: bool) -> Generator[bool]:
+    place = Path(
+        git_out(
+            "rev-parse",
+            "--path-format=absolute",
+            "--git-path",
+            GATE_PID,
+            cwd=path,
+        ).strip()
+    )
+    with contextlib.ExitStack() as stack:
+        try:
+            gate = stack.enter_context(place.open("a+b" if create else "rb"))
+        except FileNotFoundError:
+            if create:
+                raise
+            yield True
+            return
+        mode = fcntl.LOCK_EX if create else fcntl.LOCK_SH
+        try:
+            fcntl.flock(gate, mode | fcntl.LOCK_NB)
+        except BlockingIOError:
+            yield False
+        else:
+            yield True
+
+
+def prune_blocker(
+    checkout: Checkout, repo: Path, *, on_main: bool
+) -> str | None:
+    path = Path(checkout.path)
+    if uncommitted(path):
+        return "it has uncommitted changes"
+    if not on_main and not origin_branch_gone(repo, checkout.branch):
+        return "it has not landed"
+    return None
+
+
+def target_of(checkout: Checkout) -> Path | None:
+    target = Path(checkout.path) / "target"
+    return target if not target.is_symlink() and target.is_dir() else None
+
+
+def build_usage(checkout: Checkout, repo: Path, *, lane: bool) -> BuildUsage:
+    on_main = landed(checkout, repo) if lane else head_on_main(checkout, repo)
+    if (target := target_of(checkout)) is None:
+        return BuildUsage(checkout, on_main, 0, None)
+    size, unique = target_sizes(target)
+    if lane and prune_blocker(checkout, repo, on_main=on_main) is None:
+        with gate_available(Path(checkout.path), create=False) as available:
+            if available:
+                return BuildUsage(checkout, on_main, size, unique)
+    return BuildUsage(checkout, on_main, size, None)
+
+
+def usage(repo: Path, seed: Path) -> int:
+    seed = seed.resolve()
+    print(
+        f"{'TARGET':>12}  {'ON MAIN':>7}  {'RECLAIMABLE':>12}  BRANCH  WORKTREE"
+    )
+    for index, checkout in enumerate(worktrees(repo)):
+        build = build_usage(
+            checkout, repo, lane=index > 0 and is_lane(checkout, seed)
+        )
+        print(usage_row(build))
+    return 0
+
+
 def limit(name: str, default: int) -> int:
     try:
         return int(os.environ.get(name) or default)
@@ -226,35 +351,68 @@ def limit(name: str, default: int) -> int:
         return default
 
 
+def free_bytes(path: Path) -> int:
+    place = next(parent for parent in path.resolve().parents if parent.is_dir())
+    return shutil.disk_usage(place).free
+
+
 def capped(path: Path, repo: Path, seed: Path) -> str | None:
-    place = path.parent if path.parent.exists() else scratch()
-    builds = sum(
-        1
-        for checkout in lane_checkouts(repo, seed)
-        if (Path(checkout.path) / "target").is_dir()
+    checkouts = lane_checkouts(repo, seed)
+    targets = FrozenList(
+        checkout for checkout in checkouts if target_of(checkout)
     )
     reason = short_of(
-        shutil.disk_usage(place).free,
-        builds,
+        free_bytes(path),
+        len(targets),
         (
             limit("SM_LANE_RESERVE_GB", RESERVE_GB),
             limit("SM_LANE_BUILD_GB", LANE_GB),
             limit("SM_LANE_MAX", LANE_MAX),
         ),
     )
-    return refusal(reason, lanes(repo, seed)) if reason else None
+    if reason is None:
+        return None
+    available: list[BuildUsage] = []
+    for checkout in targets:
+        with contextlib.suppress(
+            OSError, subprocess.CalledProcessError, LandingError
+        ):
+            available.append(build_usage(checkout, repo, lane=True))
+    return refusal(reason, available)
 
 
 def prune(repo: Path, seed: Path, *, dry_run: bool) -> int:
-    for lane in lanes(repo, seed):
-        if prunable(lane):
-            target = Path(lane.checkout.path) / "target"
-            size = unique_size(target)
+    for checkout in lane_checkouts(repo, seed):
+        if (target := target_of(checkout)) is None:
+            continue
+        on_main = landed(checkout, repo)
+        if blocker := prune_blocker(checkout, repo, on_main=on_main):
+            print(f"kept {target}: {blocker}")
+            continue
+        with gate_available(
+            Path(checkout.path), create=not dry_run
+        ) as available:
+            if not available:
+                print(f"kept {target}: a gate holds its lock")
+                continue
+            if target_of(checkout) is None:
+                continue
+            _, size = target_sizes(target)
             if not dry_run:
+                path = Path(checkout.path)
+                if (
+                    git_out("rev-parse", "HEAD", cwd=path).strip()
+                    != checkout.head
+                ):
+                    print(f"kept {target}: its head changed")
+                    continue
+                if blocker := prune_blocker(checkout, repo, on_main=on_main):
+                    print(f"kept {target}: {blocker}")
+                    continue
+                if not is_lane(checkout, seed.resolve()):
+                    continue
                 shutil.rmtree(target)
-            print(pruned_line(lane, size, dry_run=dry_run))
-        elif line := kept_line(lane):
-            print(line)
+            print(pruned_line(checkout, size, dry_run=dry_run))
     return 0
 
 
@@ -478,6 +636,8 @@ def run(arguments: Sequence[str]) -> int:
             return build_seed(seed_dir())
         case ("prune", *flags) if tuple(flags) in PRUNE_FLAGS:
             return prune(Path.cwd(), seed_dir(), dry_run=bool(flags))
+        case ("usage",):
+            return usage(Path.cwd(), seed_dir())
         case ("status",):
             return status(Path.cwd(), seed_dir())
         case _:

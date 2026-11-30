@@ -3,7 +3,7 @@ lazy from collections.abc import Sequence
 
 from ordered import FrozenList
 
-USAGE = """usage: worktree add <branch> <path> <base> (--issue N... | --no-issue) | seed | status
+USAGE = """usage: worktree add <branch> <path> <base> (--issue N... | --no-issue) | seed | status | usage
        | prune [--dry-run]
 
 add: a lane worktree on a new branch, its target/ taking the build of the seed, one worktree at
@@ -20,10 +20,13 @@ worktree. --no-issue starts a lane no issue owns, such as a landing.
 
 seed: builds the one seed at origin/main with the Rust checks a lane runs (the root, off-hours).
 
-prune: deletes the target/ of every lane worktree that has landed, never the main checkout's or
-a seed's, and never one with uncommitted changes. A seed is the worktree at the
-seed path or any worktree whose target/.seeded exists, so a shell without TEMP or SM_SEED_DIR
-still keeps it. It names each kept one and why. --dry-run deletes nothing.
+usage: shows each worktree's target/ size, landing status and space prune can reclaim. Sizes
+include shared files. Reclaimable space counts only the files this target/ alone holds.
+
+prune: deletes target/ when the lane has landed or its tracked origin branch was deleted.
+It keeps the main checkout, seeds and lanes with uncommitted changes or a held gate lock.
+A seed is the worktree at the seed path or any worktree whose target/.seeded exists.
+Refresh origin with pruning to see deleted remote branches. --dry-run deletes nothing.
 
 A branch has landed when it has commits past the commit its reflog shows it created at and
 each one's author, date and subject is on origin/main, the test the landing uses to skip what it
@@ -79,6 +82,7 @@ CHECK_IN = 30
 MINUTE = 60
 GH_SECONDS = 120
 ISSUES_FILE = "sm-issues"
+GATE_PID = "gate.pid"
 BOARD_OWNER = "JimLundin"
 BOARD_NUMBER = "1"
 BOARD_ID = "PVT_kwHOBXamYs4BtuOi"
@@ -98,7 +102,6 @@ class Checkout:
 @dataclass(frozen=True, slots=True)
 class Lane:
     checkout: Checkout
-    has_target: bool
     landed: bool
     uncommitted: bool
     unpushed: int
@@ -110,7 +113,7 @@ def checkouts(listing: str) -> FrozenList[Checkout]:
     found: list[Checkout] = []
     path = head = ""
     branch: str | None = None
-    for line in (*listing.splitlines(), ""):
+    for line in listing.split("\0"):
         if line.startswith("worktree "):
             path = line.removeprefix("worktree ")
         elif line.startswith("HEAD "):
@@ -162,14 +165,29 @@ def gigabytes(size: int) -> str:
     return f"{size / GB:.1f} GB"
 
 
-def held(lane: Lane) -> str | None:
-    if lane.uncommitted:
-        return "it has uncommitted changes"
-    return None
+@dataclass(frozen=True, slots=True)
+class BuildUsage:
+    checkout: Checkout
+    landed: bool
+    size: int
+    reclaimable: int | None
 
 
-def prunable(lane: Lane) -> bool:
-    return lane.has_target and lane.landed and held(lane) is None
+def branch_name(checkout: Checkout) -> str:
+    return checkout.branch or f"detached {checkout.head[:9]}"
+
+
+def usage_row(build: BuildUsage) -> str:
+    on_main = "yes" if build.landed else "no"
+    free = "-" if build.reclaimable is None else gigabytes(build.reclaimable)
+    return (
+        f"{gigabytes(build.size):>12}  {on_main:>7}  {free:>12}  "
+        f"{branch_name(build.checkout)}  {build.checkout.path}"
+    )
+
+
+def reclaimable(build: BuildUsage) -> int:
+    return build.reclaimable or 0
 
 
 def short_of(
@@ -183,8 +201,16 @@ def short_of(
     return None
 
 
-def refusal(reason: str, lanes: Sequence[Lane]) -> str:
-    named = ", ".join(each.checkout.path for each in lanes if prunable(each))
+def refusal(reason: str, builds: Sequence[BuildUsage]) -> str:
+    candidates = sorted(
+        (build for build in builds if build.reclaimable is not None),
+        key=reclaimable,
+        reverse=True,
+    )
+    named = ", ".join(
+        f"{build.checkout.path} ({gigabytes(reclaimable(build))})"
+        for build in candidates
+    )
     hint = f"; worktree prune frees the builds of {named}" if named else ""
     return f"worktree: no new lane: {reason}{hint}"
 
@@ -197,7 +223,7 @@ def age(seconds: float) -> str:
 
 
 def status_row(lane: Lane, now: float, check_in: int) -> str:
-    branch = lane.checkout.branch or f"detached {lane.checkout.head[:9]}"
+    branch = branch_name(lane.checkout)
     quiet = now - lane.last if lane.last is not None else None
     seen = age(quiet) if quiet is not None else "never"
     marks = (
@@ -213,16 +239,6 @@ def status_row(lane: Lane, now: float, check_in: int) -> str:
     return "  ".join(part for part in parts if part)
 
 
-def pruned_line(lane: Lane, size: int, *, dry_run: bool) -> str:
+def pruned_line(checkout: Checkout, size: int, *, dry_run: bool) -> str:
     verb = "would remove" if dry_run else "removed"
-    return f"{verb} {lane.checkout.path}/target ({gigabytes(size)})"
-
-
-def kept_line(lane: Lane) -> str | None:
-    if not lane.has_target:
-        return None
-    if reason := held(lane):
-        return f"kept {lane.checkout.path}/target: {reason}"
-    if not lane.landed:
-        return f"kept {lane.checkout.path}/target: it has not landed"
-    return None
+    return f"{verb} {checkout.path}/target ({gigabytes(size)})"
