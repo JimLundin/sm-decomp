@@ -15,6 +15,7 @@ from ordered import FrozenList, FrozenOrderedSet
 from sm_tools.ci.shell.mtimes import date_since
 from sm_tools.lane.core.land import RUST_CHECKS, LandingError
 from sm_tools.lane.core.worktree import (
+    ADD_LOCK,
     BOARD_ID,
     BOARD_NUMBER,
     BOARD_OWNER,
@@ -425,6 +426,19 @@ def status(repo: Path, seed: Path) -> int:
 
 
 def add(branch: str, path: Path, base: str, seed: Path, repo: Path) -> int:
+    common = Path(
+        git_out(
+            "rev-parse", "--path-format=absolute", "--git-common-dir", cwd=repo
+        ).strip()
+    )
+    with (common / ADD_LOCK).open("a+b") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return add_and_seed(branch, path, base, seed, repo)
+
+
+def add_and_seed(
+    branch: str, path: Path, base: str, seed: Path, repo: Path
+) -> int:
     if refused := capped(path, repo, seed):
         print(refused, file=sys.stderr)
         return 3
