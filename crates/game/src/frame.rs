@@ -49,7 +49,7 @@ pub struct Bus {
     pub appearance: Option<samus_appearance::FrameOutputs>,
 }
 
-const ORDER: [System; 2] = [System::Appearance, System::Camera];
+const ORDER: &[System] = &[System::Appearance, System::Camera];
 
 pub(super) fn validate(
     world: &World,
@@ -59,7 +59,7 @@ pub(super) fn validate(
     if !selection.iter().any(|(_, &selected)| selected) {
         return Err(AdmissionFault::EmptySelection);
     }
-    for system in ORDER.into_iter().filter(|system| selection[*system]) {
+    for system in ORDER.iter().copied().filter(|system| selection[*system]) {
         let (has_state, has_content) = match system {
             System::Appearance => (world.appearance.is_some(), content.appearance.is_some()),
             System::Camera => (world.camera.is_some(), true),
@@ -82,7 +82,7 @@ pub(super) fn advance(
     input: FrameInput<'_>,
 ) -> Result<Bus, ProductionFault> {
     let mut bus = Bus::default();
-    for system in ORDER.into_iter().filter(|system| selection[*system]) {
+    for system in ORDER.iter().copied().filter(|system| selection[*system]) {
         step(system, world, content, rules, input.borrowed, &mut bus)?;
     }
     Ok(bus)
