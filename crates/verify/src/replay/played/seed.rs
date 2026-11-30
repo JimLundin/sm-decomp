@@ -282,8 +282,7 @@ pub(super) fn door_reached(
     through: data::id::DoorwayId,
 ) -> Result<world_doors::Door, Outcome> {
     let bad = || data_failure(None, "played room doors");
-    let door_cells =
-        room_loading::door_cells(world, room.id, room.geometry.cells()).map_err(|_| bad())?;
+    let door_cells = room_loading::door_cells(world, room.id, &room.geometry).map_err(|_| bad())?;
     let doorway = types::DoorwayId(through.0);
     let cell = door_cells
         .iter()

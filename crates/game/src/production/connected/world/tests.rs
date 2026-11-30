@@ -1,17 +1,16 @@
 use super::*;
 use crate::production::tests::{cell, content};
 use crate::production::world::MovementWorld;
-use types::room_cell::{CellKind, Mark, ReactingBody, ReactingKind, ReactsTo, ShapeNumber};
+use types::room_cell::{CellKind, Mark, ReactingBody, ReactingKind, ReactsTo};
 use world_blocks::{SlopeShape, SurfaceDepth};
 
 fn qualified(kind: CellKind, flip: types::Flip, shape: SlopeShape, at: Cell) -> bool {
     let mut one = cell(kind);
     if let Mark::Slope(mark) = &mut one.mark {
-        mark.flip = flip;
-        mark.shape = ShapeNumber::new(0).unwrap();
+        mark.geometry = shape.oriented(flip);
     }
     let cells = world_blocks::RoomCells::new(1, vec![one]).unwrap();
-    let world = MovementWorld::new(cells, content(shape), vec![]).unwrap();
+    let world = MovementWorld::new(cells, content(), vec![]).unwrap();
     let guard = Guard {
         world: world.within_rows(),
     };

@@ -138,9 +138,11 @@ fn the_door_list_holds_each_place_a_door_block_names() {
     let room = decode(Lorom::new(&image), SYNTHETIC).unwrap();
     assert_eq!(
         room.conditional[0].state.layers.layer1[0].kind,
-        data::level::BlockKind::Door(DoorIndex(0x81))
+        data::level::BlockKind::Door(types::room_cell::DoorMark {
+            door: types::room_cell::DoorPlace(1),
+            flag: true,
+        })
     );
-    assert_eq!(DoorIndex(0x81).place(), 1);
     assert_eq!(
         room.doors.doors,
         [

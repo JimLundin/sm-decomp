@@ -1215,5 +1215,5 @@ the rule below, and the gaps record that no observation tells it from `Air`.
 - [clean/types/src/program.rs](../../crates/clean/types/src/program.rs)
   - `TheScriptsRun` (`LONGEST_HOLD`, `MOST_TIMES`)
 - [clean/types/src/room_cell.rs](../../crates/clean/types/src/room_cell.rs)
-  - `DoorCells` (`DoorPlace`, `LAST_DOOR_PLACE`)
-  - `SlopeCells` (`LAST_SHAPE`, `SHAPE_COUNT`, `ShapeNumber`, `shape_count`)
+  - `DoorCells` (`DoorPlace`)
+  - `SlopeCells` (`ShapeNumber`, `TerrainGeometry`)

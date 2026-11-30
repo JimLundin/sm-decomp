@@ -139,8 +139,9 @@ alone where the original keeps a version's state header and scroll change lists,
 work RAM names by place. The world's `Condition` and progress's stay two types: progress is a
 clean-room model whose crate depends only on `types`, so one type would live in `types`, a
 change for progress's own round; `game::production::room_loading` maps every variant meanwhile.
-Each doorway also holds its arrival: the shared `Heading`, the view's screen coordinates and
-an optional speed in pixels and subpixels per frame. A negative speed in the source means the
+Each doorway holds its arrival direction, the view's screen coordinates and an optional speed in
+pixels and subpixels per frame. An authored arrival can also supply a fixed-point spawn position.
+The passage applies it once at the first placement cut. A negative speed in the source means the
 passage supplies its own; zero is an explicit speed. The arrival's view stays screen-aligned;
 the passage owns any adjustment for the way she leaves. The importer reads these fields once,
 and its checks reconstruct their observed values for every loaded doorway.

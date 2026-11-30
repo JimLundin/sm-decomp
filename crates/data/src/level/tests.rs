@@ -37,7 +37,13 @@ fn each_bts_is_typed_for_its_block_type() {
         BlockKind::new(0xd, 0xf0),
         BlockKind::VerticalExtension(Offset(-16))
     );
-    assert_eq!(BlockKind::new(0x9, 3), BlockKind::Door(DoorIndex(3)));
+    assert_eq!(
+        BlockKind::new(0x9, 3),
+        BlockKind::Door(DoorMark {
+            door: DoorPlace(3),
+            flag: false
+        })
+    );
     assert_eq!(
         BlockKind::new(0xc, 0x04),
         BlockKind::Shootable(PlmChoice::Common(4))
@@ -69,8 +75,18 @@ fn every_block_type_is_its_room_cell_and_back() {
     ] {
         for bts in [0x00_u8, 0x01, 0x45, 0x7f, 0x80, 0xff] {
             let block = Block::new(word, bts);
-            let cell = cell::room_cell(block, None).unwrap();
-            assert_eq!(cell::block(&cell), block, "{word:04x} {bts:02x}");
+            let resolved = matches!(block.kind, BlockKind::Slope(_)).then_some(
+                types::room_cell::Mark::Slope(types::room_cell::SlopeMark {
+                    geometry: types::room_cell::TerrainGeometry::Quarters([[false; 2]; 2]),
+                    flag: bts & 32 != 0,
+                }),
+            );
+            let cell = cell::room_cell(block, resolved).unwrap();
+            assert_eq!(
+                cell::block(&cell, block.kind),
+                block,
+                "{word:04x} {bts:02x}"
+            );
         }
     }
     for word in [0x3000_u16, 0x4001, 0x7002, 0xb003, 0xc004, 0xf005] {
@@ -85,9 +101,10 @@ fn every_block_type_is_its_room_cell_and_back() {
             means: MarkMeaning::Inert,
             inside: Inside::HoldsNoPlace,
         };
-        let cell = cell::room_cell(block, Some(mark.clone())).unwrap();
+        let cell =
+            cell::room_cell(block, Some(types::room_cell::Mark::Reacting(mark.clone()))).unwrap();
         assert_eq!(cell.mark, Mark::Reacting(mark));
-        assert_eq!(cell::block(&cell), block);
+        assert_eq!(cell::block(&cell, block.kind), block);
     }
 }
 
@@ -97,6 +114,20 @@ fn every_scroll_byte_goes_back_out_exact() {
         assert_eq!(u8::from(ScrollArea::from(value)), value);
     }
     assert_eq!(ScrollArea::from(3), ScrollArea::Unknown(3));
+}
+
+#[test]
+fn the_first_authored_place_past_the_cartridge_range_is_kept_as_a_door_key() {
+    let authored = Block {
+        kind: BlockKind::Door(DoorMark {
+            door: DoorPlace(128),
+            flag: true,
+        }),
+        ..Block::default()
+    };
+    assert_eq!(authored.kind.cartridge_bts(), None);
+    let room_cell = cell::room_cell(authored, None).unwrap();
+    assert_eq!(cell::block(&room_cell, BlockKind::default()), authored);
 }
 
 #[test]

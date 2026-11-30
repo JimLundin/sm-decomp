@@ -61,17 +61,15 @@ fn fade_count_and_protection_frames_use_a_word_and_a_byte() {
 }
 
 #[test]
-fn door_places_use_one_checked_byte() {
-    for number in [0, 127] {
-        assert_bytes(DoorPlace::new(number).unwrap(), &[number]);
+fn authored_door_places_round_trip_through_current_checkpoints() {
+    for number in [0u16, 127, 128, u16::MAX] {
+        assert_bytes(DoorPlace(number), &number.to_le_bytes());
     }
-    assert_eq!(from_bytes::<DoorPlace>(&[128]), Err(DecodeError::Refused));
 }
 
 #[test]
-fn slope_shape_numbers_use_one_checked_byte() {
-    for number in [0, 31] {
-        assert_bytes(ShapeNumber::new(number).unwrap(), &[number]);
+fn authored_shape_numbers_can_address_the_expanded_catalog() {
+    for number in [0u16, 31, 32, u16::MAX] {
+        assert_bytes(ShapeNumber(number), &number.to_le_bytes());
     }
-    assert_eq!(from_bytes::<ShapeNumber>(&[32]), Err(DecodeError::Refused));
 }

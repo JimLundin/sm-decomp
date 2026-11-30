@@ -233,6 +233,7 @@ impl Reactions {
         &self,
         block: crate::level::Block,
         area: Area,
+        slope: Option<types::room_cell::SlopeMark>,
     ) -> Result<types::room_cell::RoomCell, Refused> {
         use types::room_cell::{Inside, MarkMeaning, ReactingMark, ReactionName};
         let bts = block.kind.cartridge_bts();
@@ -265,7 +266,10 @@ impl Reactions {
                 },
             }),
         };
-        crate::level::cell::room_cell(block, reacting).ok_or(refused)
+        let supplied = reacting
+            .map(types::room_cell::Mark::Reacting)
+            .or(slope.map(types::room_cell::Mark::Slope));
+        crate::level::cell::room_cell(block, supplied).ok_or(refused)
     }
 
     #[must_use]

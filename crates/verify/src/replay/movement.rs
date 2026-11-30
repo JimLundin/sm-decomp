@@ -530,16 +530,27 @@ pub(super) fn level_cells(
         width,
         room.area,
         &content.assets.rooms.reactions,
+        &content.assets.rooms.slopes,
     )
     .map_err(|_| data_failure(None, "level cells"))?;
-    let leads = room.doors.doors.iter().map(|door| match door {
-        import::room::Door::ToRoom(_) => world_blocks::DoorLeads::ToAnotherRoom,
-        import::room::Door::Nowhere | import::room::Door::HeaderInRam(_) => {
-            world_blocks::DoorLeads::Nowhere
-        }
-    });
-    let room = game::production::room_loading::content(leads, &content.assets.rooms.slopes)
-        .map_err(|_| data_failure(None, "slope shape"))?;
+    let doors = room
+        .doors
+        .doors
+        .iter()
+        .zip(0_u16..=u16::MAX)
+        .map(|(door, place)| world_blocks::PlacedDoor {
+            key: types::room_cell::DoorPlace(place),
+            footprint: Vec::new(),
+            exit: match door {
+                import::room::Door::ToRoom(_) => {
+                    world_blocks::DoorLeads::ToAnotherRoom(types::DoorwayId(place))
+                }
+                import::room::Door::Nowhere | import::room::Door::HeaderInRam(_) => {
+                    world_blocks::DoorLeads::Nowhere
+                }
+            },
+        });
+    let room = game::production::room_loading::content(doors);
     Ok((cells, room))
 }
 

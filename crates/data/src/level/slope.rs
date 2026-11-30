@@ -41,6 +41,10 @@ impl Slopes {
         Self(shapes)
     }
 
+    pub fn shapes(&self) -> impl Iterator<Item = Shape> + '_ {
+        self.0.iter().copied()
+    }
+
     #[must_use]
     pub fn shape(&self, index: usize) -> Option<Shape> {
         self.0.get(index).copied()

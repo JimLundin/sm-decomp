@@ -309,11 +309,7 @@ fn a_new_games_start_loads_its_default_version_over_the_goal_it_began_with() {
     assert_eq!(row(goal, 5), colours(0x0055));
     assert_eq!(started.actors.doors.len(), 1);
     assert_eq!(
-        door_cells(
-            &rooms().world,
-            started.room.id,
-            started.room.geometry.cells()
-        ),
+        door_cells(&rooms().world, started.room.id, &started.room.geometry),
         Err(LoadFault::DoorNotListed(ROOM)),
         "the fixture's door at place 5 is past the room's two doors"
     );
@@ -376,13 +372,13 @@ fn building_the_room_gives_its_blocks_its_doors_by_cell_and_its_screens() {
         "a door the room lacks doesn't"
     );
     assert_eq!(
-        door_cells(&rooms().world, built.id, built.geometry.cells()),
+        door_cells(&rooms().world, built.id, &built.geometry),
         Err(LoadFault::DoorNotListed(ROOM)),
         "a door block whose place the room's doors lack is content the world rules out"
     );
     let mut geometry = built.geometry.clone();
     geometry.close(types::Cell { x: 2, y: 1 }).unwrap();
-    let cells: Vec<_> = door_cells(&rooms().world, built.id, geometry.cells())
+    let cells: Vec<_> = door_cells(&rooms().world, built.id, &geometry)
         .unwrap()
         .iter()
         .map(|door| match door.leads {
@@ -406,6 +402,28 @@ fn building_the_room_gives_its_blocks_its_doors_by_cell_and_its_screens() {
     );
 }
 
+fn reached_door(
+    world: &World,
+    grid: &super::MovementWorld,
+    reached: &[types::Cell],
+) -> Option<DoorwayId> {
+    let door_cells = door_cells(world, ROOM, grid).unwrap();
+    let reached = reached
+        .iter()
+        .map(|&cell| types::Touch {
+            cell,
+            way: types::Way::Move(Heading::Right),
+        })
+        .collect::<Vec<_>>();
+    world_doors::FrameOfPlay {
+        reached: &reached,
+        door_cells: &door_cells,
+        here_dark: false,
+    }
+    .door_gone_through()
+    .map(|door| DoorwayId(door.doorway.0))
+}
+
 #[test]
 fn an_authored_footprint_routes_its_active_cells_through_one_exit() {
     let mut rooms = rooms();
@@ -414,6 +432,7 @@ fn an_authored_footprint_routes_its_active_cells_through_one_exit() {
     let mut away = source.clone();
     away.id = destination;
     source.conditional[0].version.level[18] = Block::default();
+    source.default.level[18] = Block::default();
     let placed = |cell| DoorCellPlacement {
         version: 0,
         cell,
@@ -421,7 +440,15 @@ fn an_authored_footprint_routes_its_active_cells_through_one_exit() {
     };
     let cells = [1, 2, 3].map(|y| types::Cell { x: 1, y });
     let nowhere = types::Cell { x: 2, y: 1 };
-    source.doors[0].footprint = cells.map(placed).to_vec();
+    let other_door = types::Cell { x: 3, y: 1 };
+    source.doors.resize_with(128, || PlacedDoor {
+        exit: Door::Nowhere,
+        footprint: Vec::new(),
+    });
+    let mut wide = source.doors[0].clone();
+    source.doors[0].footprint = vec![placed(other_door)];
+    wide.footprint = cells.map(placed).to_vec();
+    source.doors.push(wide);
     source.doors.push(PlacedDoor {
         exit: Door::Nowhere,
         footprint: vec![
@@ -446,34 +473,19 @@ fn an_authored_footprint_routes_its_active_cells_through_one_exit() {
     rooms.world = join(source.clone());
     let built_before = built(&rooms).unwrap();
 
-    let reached = |world: &World, grid: &world_blocks::RoomCells, cell| {
-        let touch = types::Touch {
-            cell,
-            way: types::Way::Move(Heading::Right),
-        };
-        let doors = door_cells(world, ROOM, grid).unwrap();
-        let reached = core::slice::from_ref(&touch);
-        let play = world_doors::FrameOfPlay {
-            reached,
-            door_cells: &doors,
-            here_dark: false,
-        };
-        play.door_gone_through()
-            .map(|door| DoorwayId(door.doorway.0))
-    };
     for cell in cells {
         assert_eq!(
-            reached(&rooms.world, built_before.geometry.cells(), cell),
+            reached_door(&rooms.world, &built_before.geometry, &[cell]),
             Some(CHOSEN)
         );
     }
 
-    source.doors[0].exit = Door::To(OTHER);
+    source.doors[128].exit = Door::To(OTHER);
     rooms.world = join(source);
     let mut after = built(&rooms).unwrap();
     for cell in cells {
         assert_eq!(after.geometry.one(cell), Ok(types::Block::Air));
-        let through = reached(&rooms.world, after.geometry.cells(), cell).unwrap();
+        let through = reached_door(&rooms.world, &after.geometry, &[cell]).unwrap();
         assert_eq!(through, OTHER);
         assert_eq!(super::entered_room(&rooms.world, through), Ok(destination));
         let arrival = super::arrival(&rooms.world, through).unwrap();
@@ -482,23 +494,38 @@ fn an_authored_footprint_routes_its_active_cells_through_one_exit() {
         assert_eq!(arrival.spawn, Some(target_spawn));
     }
     assert_eq!(after.geometry.one(nowhere), Ok(types::Block::Solid));
-    assert_eq!(reached(&rooms.world, after.geometry.cells(), nowhere), None);
+    assert_eq!(
+        reached_door(&rooms.world, &after.geometry, &[nowhere]),
+        None
+    );
+
+    for (touches, selected) in [
+        ([cells[0], other_door], CHOSEN),
+        ([other_door, cells[0]], OTHER),
+        ([cells[0], nowhere], OTHER),
+    ] {
+        assert_eq!(
+            reached_door(&rooms.world, &after.geometry, &touches),
+            Some(selected)
+        );
+    }
 
     after.geometry.close(cells[1]).unwrap();
     let checkpoint = canonical::to_bytes(&after.geometry);
     let mut fresh = built(&rooms).unwrap();
     assert_eq!(fresh.geometry.one(cells[1]), Ok(types::Block::Air));
     fresh.geometry = canonical::from_bytes(&checkpoint).unwrap();
-    for (cell, expected) in [
-        (cells[0], Some(OTHER)),
-        (cells[1], None),
-        (cells[2], Some(OTHER)),
+    for (cell, passage, collision) in [
+        (cells[0], Some(OTHER), types::Block::Air),
+        (cells[1], None, types::Block::Solid),
+        (cells[2], Some(OTHER), types::Block::Air),
     ] {
         assert_eq!(
-            reached(&rooms.world, fresh.geometry.cells(), cell),
-            expected
+            reached_door(&rooms.world, &fresh.geometry, &[cell]),
+            passage
         );
-        assert_eq!(fresh.geometry.one(cell), after.geometry.one(cell));
+        assert_eq!(after.geometry.one(cell), Ok(collision));
+        assert_eq!(fresh.geometry.one(cell), Ok(collision));
     }
 }
 

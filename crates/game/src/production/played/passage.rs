@@ -93,7 +93,7 @@ impl State {
         rules: &Rules,
     ) -> Result<Exports, Fault> {
         let world = &content.rooms.world;
-        let door_cells = room_loading::door_cells(world, self.room.id, self.room.geometry.cells())
+        let door_cells = room_loading::door_cells(world, self.room.id, &self.room.geometry)
             .map_err(Fault::Load)?;
         let play = FrameOfPlay {
             reached: her

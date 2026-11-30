@@ -42,15 +42,20 @@ impl Room {
     fn new(content: IntroRoom, slopes: &Slopes) -> Result<Self, Fault> {
         let opened = content.content().ok_or(Fault::Layout)?;
         let width = u8::try_from(content.size.columns).map_err(|_| Fault::Layout)?;
+        let slopes = room_loading::slope_shapes(slopes)
+            .map_err(|fault| Fault::Samus(super::Fault::Load(fault)))?;
         let cells = content
             .cells
             .iter()
-            .map(|block| data::level::cell::room_cell(*block, None))
-            .collect::<Option<Vec<_>>>()
-            .ok_or(Fault::Layout)?;
+            .map(|block| {
+                let slope = room_loading::resolved_slope(block.kind, &slopes)
+                    .map_err(|fault| Fault::Samus(super::Fault::Load(fault)))?;
+                data::level::cell::room_cell(*block, slope.map(types::room_cell::Mark::Slope))
+                    .ok_or(Fault::Layout)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
         let cells = world_blocks::RoomCells::new(width, cells).ok_or(Fault::Layout)?;
-        let content_of = room_loading::content([], slopes)
-            .map_err(|fault| Fault::Samus(super::Fault::Load(fault)))?;
+        let content_of = room_loading::content([]);
         let world = MovementWorld::new(cells, content_of, Vec::new()).map_err(|_| Fault::Layout)?;
         Ok(Self {
             content,
