@@ -437,17 +437,19 @@ fn an_authored_footprint_routes_its_active_cells_through_one_exit() {
     let built_before = built(&rooms).unwrap();
 
     let reached = |world: &World, entry: &super::shaft_entry::State, cell| {
+        let touch = types::Touch {
+            cell,
+            way: types::Way::Move(Heading::Right),
+        };
         let doors = door_cells(world, ROOM, entry).unwrap();
-        world_doors::FrameOfPlay {
-            reached: &[types::Touch {
-                cell,
-                way: types::Way::Move(Heading::Right),
-            }],
+        let reached = core::slice::from_ref(&touch);
+        let play = world_doors::FrameOfPlay {
+            reached,
             door_cells: &doors,
             here_dark: false,
-        }
-        .door_gone_through()
-        .map(|door| DoorwayId(door.doorway.0))
+        };
+        play.door_gone_through()
+            .map(|door| DoorwayId(door.doorway.0))
     };
     for cell in cells {
         assert_eq!(
