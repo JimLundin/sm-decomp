@@ -258,6 +258,22 @@ pub(super) fn page(root: &Path) -> Result<String, String> {
          stretch still in progress from power-on is in bold.\n\n",
     );
     out.push_str(&stretches::table(&stretches, started));
+    out.push_str(
+        "
+## Lines by language
+
+![Line counts and share of repository lines by language and file format][lines]
+
+CI counts tracked text on `main`, including tests, documentation and configuration.
+Each share uses physical lines.
+
+[Browse the code map][map] · [Download the per-file CSV][csv]
+
+[lines]: https://raw.githubusercontent.com/JimLundin/sm-decomp/codebase-report/languages.svg
+[map]: https://github.com/JimLundin/sm-decomp/tree/codebase-report
+[csv]: https://raw.githubusercontent.com/JimLundin/sm-decomp/codebase-report/files.csv
+",
+    );
     out.push_str("\nBuilding and checking it are in [BUILDING](docs/BUILDING.md).\n");
     Ok(out)
 }

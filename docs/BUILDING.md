@@ -250,6 +250,20 @@ moves a played run, its own commits change the run there and regenerate the READ
 reviews the figures at landing (Jim, 2026-11-25); the replay suite's witnesses hold every run to
 the file. The `readme` suite runs `cargo run --locked -q -p tools --bin tools -- report --check`.
 
+CI publishes the language dashboard, directory map and per-file CSV to the `codebase-report`
+branch after a push to `main`. Pull requests produce the same three files as a workflow artifact.
+Regenerate the report for the current commit with the following command.
+
+```sh
+uv run --locked --project tools codebase-report target/codebase-report
+```
+
+The CSV records the commit, repository-relative path, language, physical lines, code, comments
+and blanks. The pinned `scc` classifies lines. Its code column includes prose and configuration
+values. Other UTF-8 text that `scc` skips appears under `Other text`, with each nonblank line
+counted as content. Both views use the physical line count. The map sums files under each
+directory, including its descendants.
+
 ## Credits and licence
 
 [lsnes](https://tasvideos.org/EmulatorResources/Lsnes) runs as a separate process; none of its

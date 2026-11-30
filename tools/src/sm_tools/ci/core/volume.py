@@ -31,10 +31,6 @@ BINARY = FrozenList((
 ))
 WORKTREE = FrozenList(("git", "worktree", "add", "-q", "--detach"))
 SCC = FrozenList((
-    "--no-cocomo",
-    "--by-file",
-    "--format",
-    "csv",
     "--include-ext",
     "rs",
     "--exclude-dir",
