@@ -518,11 +518,11 @@ fn an_authored_footprint_routes_its_active_cells_through_one_exit() {
     let mut sealed = open.clone();
     sealed.kind = types::room_cell::CellKind::Solid;
     *after.geometry.cells_mut().get_mut(cells[1]).unwrap() = sealed.clone();
-    let checkpoint = canonical::to_bytes(&after.geometry);
+    let checkpoint = after.checkpoint();
     let mut fresh = built(&rooms).unwrap();
     assert_eq!(fresh.geometry.one(cells[1]), Ok(types::Block::Air));
     assert_eq!(fresh.geometry.cells().get(cells[1]), Some(&open));
-    fresh.geometry = canonical::from_bytes(&checkpoint).unwrap();
+    fresh.restore(&checkpoint).unwrap();
     assert_eq!(fresh.geometry.cells().get(cells[1]), Some(&sealed));
     for (cell, passage, collision) in [
         (cells[0], Some(OTHER), types::Block::Air),
