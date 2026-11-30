@@ -11,8 +11,8 @@ use types::{
     World, ZERO, fixed,
 };
 use world_blocks::{
-    CellMet, DoorContact, DoorLeads, DoorRefusal, MissingShape, MotionRefusal, PlacedDoor,
-    RoomCells, RoomContent, RoomWorld, SlopeShapes,
+    CellMet, DoorContact, DoorExit, DoorLeads, DoorRefusal, MissingShape, MotionRefusal, RoomCells,
+    RoomContent, RoomWorld, SlopeShapes,
 };
 
 type At = (u16, u16);
@@ -41,7 +41,7 @@ impl Authored {
 
     pub(crate) fn check(&self) -> Vec<String> {
         match self {
-            Self::AuthoredDoor(row) => row.check(),
+            Self::AuthoredDoor(row) => row.check_contacts(|_, _| {}),
             Self::AuthoredTerrain(row) => row.check(),
         }
     }
@@ -57,7 +57,7 @@ pub struct DoorsRow {
     size: (u8, u16),
     version: String,
     placements: Vec<PlacementRow>,
-    arrivals: Vec<ArrivalRow>,
+    pub arrivals: Vec<ArrivalRow>,
     asks: Vec<At>,
     contacts: Vec<ContactRow>,
     approaches: Vec<ApproachRow>,
@@ -98,11 +98,11 @@ impl ExitRow {
 
 #[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct ArrivalRow {
-    doorway: u16,
-    room: String,
-    position: At,
-    way: Heading,
+pub struct ArrivalRow {
+    pub doorway: u16,
+    pub room: String,
+    pub position: At,
+    pub way: Heading,
 }
 
 #[derive(Deserialize)]
@@ -174,14 +174,14 @@ struct FreshDoors {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct TransitionRow {
-    approach: String,
-    reached: Vec<At>,
-    doorway: Option<u16>,
-    room: Option<String>,
-    position: Option<At>,
-    travel: Option<Heading>,
-    passage: Option<bool>,
+pub struct TransitionRow {
+    pub approach: String,
+    pub reached: Vec<At>,
+    pub doorway: Option<u16>,
+    pub room: Option<String>,
+    pub position: Option<At>,
+    pub travel: Option<Heading>,
+    pub passage: Option<bool>,
 }
 
 struct Reach {
@@ -247,26 +247,57 @@ fn fixed_value(value: &str) -> Fixed {
 }
 
 impl DoorsRow {
+    fn placements(&self) -> impl Iterator<Item = &PlacementRow> {
+        self.placements
+            .iter()
+            .filter(|row| row.version == self.version)
+    }
+
     fn content(&self) -> RoomContent {
         RoomContent {
             reactions: BTreeMap::new(),
             doors: self
-                .placements
-                .iter()
-                .filter(|row| row.version == self.version)
-                .map(|row| PlacedDoor {
+                .placements()
+                .map(|row| DoorExit {
                     key: DoorPlace(row.key),
-                    footprint: row.footprint.iter().copied().map(cell).collect(),
                     exit: row.exit.exit(),
                 })
                 .collect(),
         }
     }
 
-    fn prepare(&self, content: &RoomContent) -> RoomCells {
+    fn prepare(&self) -> RoomCells {
         let mut cells = empty(self.size);
-        cells.place_doors(content).unwrap();
+        let footprints = self.placements().flat_map(|row| {
+            row.footprint
+                .iter()
+                .copied()
+                .map(|at| (DoorPlace(row.key), cell(at)))
+        });
+        cells.place_doors(footprints).unwrap();
         cells
+    }
+
+    fn placement_at(&self, at: At) -> Option<&PlacementRow> {
+        self.placements().find(|row| row.footprint.contains(&at))
+    }
+
+    fn expected_contact(&self, at: At, answer: Option<&ContactRow>) -> DoorContact {
+        let Some(door) = self.placement_at(at) else {
+            return DoorContact::NotDoor;
+        };
+        let place = DoorPlace(door.key);
+        if let Some(answer) = answer {
+            return match answer.answer().1 {
+                Some(exit) => DoorContact::Passage { place, exit },
+                None if door.exit.exit() == DoorLeads::Nowhere => DoorContact::NoPassage(place),
+                None => DoorContact::NotDoor,
+            };
+        }
+        match door.exit.exit() {
+            DoorLeads::ToAnotherRoom(exit) => DoorContact::Passage { place, exit },
+            DoorLeads::Nowhere => DoorContact::NoPassage(place),
+        }
     }
 
     fn contacts(
@@ -278,7 +309,7 @@ impl DoorsRow {
     ) {
         assert_eq!(self.asks.len(), expected.len());
         for (&at, want) in self.asks.iter().zip(expected) {
-            let (block, exit) = want.answer();
+            let (block, _) = want.answer();
             let block = if block == "Air" {
                 Block::Air
             } else {
@@ -291,40 +322,45 @@ impl DoorsRow {
                 &CellMet::Room(block),
                 out,
             );
-            let placement = content
-                .doors
-                .iter()
-                .find(|door| door.footprint.contains(&cell(at)));
-            let contact = match (exit, block, placement) {
-                (Some(exit), _, Some(door)) => DoorContact::Passage {
-                    place: door.key,
-                    exit,
-                },
-                (None, Block::Solid, Some(door)) if door.exit == DoorLeads::Nowhere => {
-                    DoorContact::NoPassage(door.key)
-                }
-                (None, _, _) => DoorContact::NotDoor,
-                _ => panic!("passage requires a placement"),
-            };
-            differ(
-                &format!("contact {at:?}"),
-                &cells.door_contact(content, cell(at)),
-                &Ok(contact),
-                out,
-            );
         }
+        let reached = self.asks.iter().copied().map(cell);
+        let contacts: Vec<_> = self
+            .asks
+            .iter()
+            .copied()
+            .zip(expected)
+            .map(|(at, answer)| self.expected_contact(at, Some(answer)))
+            .collect();
+        differ(
+            "ordered contacts",
+            &cells.door_contacts(content, reached),
+            &Ok(contacts),
+            out,
+        );
     }
 
-    fn check_unlisted(cells: &RoomCells, content: &RoomContent) {
-        let door = content.doors.first().unwrap();
-        let at = door.footprint[0];
+    fn check_unlisted(&self, cells: &RoomCells, content: &RoomContent) {
+        let door = self.placements().next().unwrap();
+        let key = DoorPlace(door.key);
+        let at = cell(door.footprint[0]);
         let mut unlisted = content.clone();
-        unlisted.doors.retain(|placed| placed.key != door.key);
+        unlisted.doors.retain(|placed| placed.key != key);
         let live = world(cells, &unlisted);
         let span = Span::one(GridCell::try_from(at).unwrap());
-        let refusal = DoorRefusal::Unlisted(door.key);
+        let refusal = DoorRefusal::Unlisted(key);
         assert_eq!(live.span(span)(), Err(MotionRefusal::Door(refusal)));
-        assert_eq!(live.door_passage([at]), Err(refusal));
+        assert_eq!(cells.door_contact(&unlisted, at), Err(refusal));
+        let outside = cell((u16::from(self.size.0), 0));
+        assert_eq!(live.door_contacts([outside, at]), Err(refusal));
+        let contact = self.expected_contact(door.footprint[0], None);
+        assert_eq!(
+            cells.door_contact(content, outside),
+            Ok(DoorContact::NotDoor)
+        );
+        assert_eq!(
+            world(cells, content).door_contacts([at, outside, at]),
+            Ok(vec![contact, DoorContact::NotDoor, contact])
+        );
     }
 
     fn leading_edge(&self, approach: &ApproachRow) -> Span {
@@ -379,32 +415,26 @@ impl DoorsRow {
         reach
     }
 
-    fn transitions(
+    fn approaches(
         &self,
-        room: &RoomCells,
-        content: &RoomContent,
+        live: &RoomWorld<'_, impl Fn(Cell, Way) -> Result<bool, MotionRefusal>>,
         rows: &[TransitionRow],
+        expected: &[ContactRow],
+        observe: &mut impl FnMut(&[DoorContact], &TransitionRow),
         out: &mut Vec<String>,
     ) {
-        let live = world(room, content);
         for row in rows {
             let approach = self
                 .approaches
                 .iter()
                 .find(|a| a.name == row.approach)
                 .unwrap();
-            let reach = self.reached(&live, approach);
-            differ(
-                &format!("{} blocked", row.approach),
-                &reach.blocked,
-                &row.doorway.is_none(),
-                out,
-            );
+            let reach = self.reached(live, approach);
             let footprint: Vec<_> = reach
                 .cells
                 .iter()
-                .filter(|at| content.doors.iter().any(|door| door.footprint.contains(at)))
                 .map(|at| (at.x, at.y))
+                .filter(|&at| self.placement_at(at).is_some())
                 .collect();
             differ(
                 &format!("{} reached footprint", row.approach),
@@ -412,44 +442,54 @@ impl DoorsRow {
                 &row.reached,
                 out,
             );
-            let exit = live.door_passage(reach.cells.iter().copied()).unwrap();
+            let answer_at = |at| {
+                self.asks
+                    .iter()
+                    .position(|&ask| ask == at)
+                    .map(|i| &expected[i])
+            };
+            let blocked = row
+                .reached
+                .iter()
+                .copied()
+                .filter_map(answer_at)
+                .any(|answer| answer.answer().0 == "Solid");
             differ(
-                &format!("{} doorway", row.approach),
-                &exit,
-                &row.doorway.map(DoorwayId),
+                &format!("{} blocked", row.approach),
+                &reach.blocked,
+                &blocked,
                 out,
             );
-            self.arrival(exit, row, out);
-            check_reverse(&live, &reach.cells);
+            let contacts = live.door_contacts(reach.cells.iter().copied()).unwrap();
+            let expected_contacts: Vec<_> = reach
+                .cells
+                .iter()
+                .map(|at| (at.x, at.y))
+                .map(|at| self.expected_contact(at, answer_at(at)))
+                .collect();
+            differ(
+                &format!("{} ordered contacts", row.approach),
+                &contacts,
+                &expected_contacts,
+                out,
+            );
+            observe(&contacts, row);
         }
     }
 
-    fn arrival(&self, exit: Option<DoorwayId>, row: &TransitionRow, out: &mut Vec<String>) {
-        let actual =
-            exit.and_then(|id| self.arrivals.iter().find(|arrival| arrival.doorway == id.0));
-        let want = row
-            .room
-            .as_ref()
-            .map(|name| (name, row.position.unwrap(), row.travel.unwrap()));
-        if row.doorway.is_none() {
-            assert_eq!(row.passage, Some(false));
-        }
-        differ(
-            &format!("{} arrival", row.approach),
-            &actual.map(|a| (&a.room, a.position, a.way)),
-            &want,
-            out,
-        );
-    }
-
-    fn check(&self) -> Vec<String> {
+    pub(crate) fn check_contacts(
+        &self,
+        mut observe: impl FnMut(&[DoorContact], &TransitionRow),
+    ) -> Vec<String> {
         let mut out = Vec::new();
         let mut content = self.content();
-        let mut edited = self.prepare(&content);
+        let mut edited = self.prepare();
         let mut restored = None;
         let mut checkpoint = None;
-        self.contacts(&edited, &content, &self.contacts, &mut out);
-        Self::check_unlisted(&edited, &content);
+        let mut sealed = None;
+        let mut expected = &self.contacts;
+        self.contacts(&edited, &content, expected, &mut out);
+        self.check_unlisted(&edited, &content);
         for stage in &self.stage {
             if let Some(redirect) = &stage.redirect {
                 content
@@ -460,45 +500,62 @@ impl DoorsRow {
                     .exit = DoorLeads::ToAnotherRoom(DoorwayId(redirect.exit));
             }
             if let Some(at) = stage.seal {
-                edited.get_mut(cell(at)).unwrap().kind = CellKind::Solid;
+                let target = edited.get_mut(cell(at)).unwrap();
+                sealed = Some(target.clone());
+                target.kind = CellKind::Solid;
             }
             if stage.save.is_some() {
-                checkpoint = Some(save(&edited));
+                checkpoint = Some(
+                    toml::to_string(&SavedDoorRoom {
+                        cells: edited.clone(),
+                        content: content.clone(),
+                    })
+                    .unwrap(),
+                );
             }
             if let Some(fresh) = &stage.fresh {
-                let mut room = self.prepare(&content);
+                let room = self.prepare();
                 self.contacts(&room, &content, &fresh.contacts, &mut out);
-                if stage.restore.is_some() {
-                    restore(&mut room, checkpoint.as_deref().unwrap());
-                }
-                restored = Some(room);
+                restored = Some(if stage.restore.is_some() {
+                    toml::from_str::<SavedDoorRoom>(checkpoint.as_deref().unwrap()).unwrap()
+                } else {
+                    SavedDoorRoom {
+                        cells: room,
+                        content: content.clone(),
+                    }
+                });
             }
             if let Some(at) = stage.unseal {
-                let original = self.prepare(&content);
-                for room in core::iter::once(&mut edited).chain(restored.iter_mut()) {
-                    *room.get_mut(cell(at)).unwrap() = original.get(cell(at)).unwrap().clone();
+                let original = sealed.take().unwrap();
+                *edited.get_mut(cell(at)).unwrap() = original.clone();
+                if let Some(room) = &mut restored {
+                    *room.cells.get_mut(cell(at)).unwrap() = original;
                 }
             }
-            for room in core::iter::once(&edited).chain(restored.iter()) {
-                if let Some(contacts) = &stage.contacts {
-                    self.contacts(room, &content, contacts, &mut out);
-                }
-                self.transitions(room, &content, &stage.transition, &mut out);
+            if let Some(contacts) = &stage.contacts {
+                expected = contacts;
+            }
+            let live = core::iter::once((&edited, &content))
+                .chain(restored.iter().map(|room| (&room.cells, &room.content)));
+            for (cells, content) in live {
+                self.contacts(cells, content, expected, &mut out);
+                self.approaches(
+                    &world(cells, content),
+                    &stage.transition,
+                    expected,
+                    &mut observe,
+                    &mut out,
+                );
             }
         }
         out
     }
 }
 
-fn check_reverse<F>(live: &RoomWorld<'_, F>, reached: &[Cell]) {
-    let first =
-        reached.iter().find_map(
-            |&at| match live.cells.door_contact(live.content, at).unwrap() {
-                DoorContact::Passage { exit, .. } => Some(exit),
-                DoorContact::NotDoor | DoorContact::NoPassage(_) => None,
-            },
-        );
-    assert_eq!(live.door_passage(reached.iter().rev().copied()), Ok(first));
+#[derive(Serialize, Deserialize)]
+struct SavedDoorRoom {
+    cells: RoomCells,
+    content: RoomContent,
 }
 
 #[derive(Deserialize)]

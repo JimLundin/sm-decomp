@@ -14,9 +14,10 @@ use types::room_cell::{
 use types::{Cell, ScreenKind, Script};
 use types::{DoorwayId, Family, Look, Pair, Picture};
 use world_blocks::{
-    Becomes, Blocks, Direction, DoorLeads, OwnStep, PLACE_COUNT, PatternCell, PatternLine, Place,
-    PlaceNumber, PlacedDoor, Places, Reaction, RoomCells, RoomContent, Running, SCREEN_COUNT,
-    ScreenChange, Screens, ScreensSize, ScrollReaction, SoundRequest, State, SurfaceDepth, Touched,
+    Becomes, Blocks, Direction, DoorExit, DoorLeads, OwnStep, PLACE_COUNT, PatternCell,
+    PatternLine, Place, PlaceNumber, Places, Reaction, RoomCells, RoomContent, Running,
+    SCREEN_COUNT, ScreenChange, Screens, ScreensSize, ScrollReaction, SoundRequest, State,
+    SurfaceDepth, Touched,
 };
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -120,9 +121,8 @@ fn reaction() -> Reaction {
 fn room_content() -> RoomContent {
     RoomContent {
         reactions: BTreeMap::from([(ReactionName("bomb".into()), reaction())]),
-        doors: vec![PlacedDoor {
+        doors: vec![DoorExit {
             key: DoorPlace(128),
-            footprint: vec![Cell { x: 0, y: 1 }],
             exit: DoorLeads::ToAnotherRoom(DoorwayId(3)),
         }],
     }

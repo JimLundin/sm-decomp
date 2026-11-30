@@ -25,7 +25,7 @@ use world_blocks::{
     Start, Starter, State, SurfaceDepth, TouchRule, Touched, View,
 };
 
-mod support {
+pub mod support {
     pub mod authored;
 }
 use support::authored;
@@ -1664,9 +1664,8 @@ fn motion_content(
             } else {
                 DoorLeads::Nowhere
             };
-            world_blocks::PlacedDoor {
+            world_blocks::DoorExit {
                 key: DoorPlace(key),
-                footprint: Vec::new(),
                 exit,
             }
         })

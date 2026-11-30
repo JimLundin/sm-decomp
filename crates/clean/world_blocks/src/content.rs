@@ -6,7 +6,7 @@ use types::room_cell::{
     CellKind, DoorPlace, Mark, ReactionName, RoomCell, ShapeNumber, SlopeMark, TerrainGeometry,
 };
 use types::serde::{Deserialize, Serialize};
-use types::{Cell, DoorwayId, Flip, Slope, SlopeFaces, SlopeFactor};
+use types::{DoorwayId, Flip, Slope, SlopeFaces, SlopeFactor};
 
 use crate::reactions::Reaction;
 
@@ -14,7 +14,7 @@ use crate::reactions::Reaction;
 #[serde(crate = "types::serde")]
 pub struct RoomContent {
     pub reactions: BTreeMap<ReactionName, Reaction>,
-    pub doors: Vec<PlacedDoor>,
+    pub doors: Vec<DoorExit>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,9 +26,8 @@ pub enum DoorLeads {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(crate = "types::serde")]
-pub struct PlacedDoor {
+pub struct DoorExit {
     pub key: DoorPlace,
-    pub footprint: Vec<Cell>,
     pub exit: DoorLeads,
 }
 

@@ -1,4 +1,4 @@
-use types::room_cell::{CellKind, DoorPlace, Mark, RoomCell};
+use types::room_cell::{CellKind, DoorMark, DoorPlace, Mark, RoomCell};
 use types::{Cell, DoorwayId};
 
 use crate::cells::RoomCells;
@@ -36,18 +36,15 @@ impl DoorContact {
 }
 
 impl RoomCells {
-    pub fn place_doors(&mut self, content: &RoomContent) -> Result<(), DoorRefusal> {
-        for door in &content.doors {
-            for &at in &door.footprint {
-                let cell = self.get_mut(at).ok_or(DoorRefusal::Outside(at))?;
-                cell.kind = CellKind::Door;
-                let flag =
-                    matches!(cell.mark, Mark::Door(mark) if mark.door == door.key && mark.flag);
-                cell.mark = Mark::Door(types::room_cell::DoorMark {
-                    door: door.key,
-                    flag,
-                });
-            }
+    pub fn place_doors(
+        &mut self,
+        footprint_cells: impl IntoIterator<Item = (DoorPlace, Cell)>,
+    ) -> Result<(), DoorRefusal> {
+        for (door, at) in footprint_cells {
+            let cell = self.get_mut(at).ok_or(DoorRefusal::Outside(at))?;
+            cell.kind = CellKind::Door;
+            let flag = matches!(cell.mark, Mark::Door(mark) if mark.door == door && mark.flag);
+            cell.mark = Mark::Door(DoorMark { door, flag });
         }
         Ok(())
     }
@@ -57,20 +54,19 @@ impl RoomCells {
         content: &RoomContent,
         at: Cell,
     ) -> Result<DoorContact, DoorRefusal> {
-        DoorContact::at(self.get(at).ok_or(DoorRefusal::Outside(at))?, content)
+        self.get(at).map_or(Ok(DoorContact::NotDoor), |cell| {
+            DoorContact::at(cell, content)
+        })
     }
 
-    pub fn door_passage(
+    pub fn door_contacts(
         &self,
         content: &RoomContent,
         reached: impl IntoIterator<Item = Cell>,
-    ) -> Result<Option<DoorwayId>, DoorRefusal> {
-        // Spec: LastDoorWins.
-        reached.into_iter().try_fold(None, |previous, at| {
-            Ok(match self.door_contact(content, at)? {
-                DoorContact::Passage { exit, .. } => Some(exit),
-                DoorContact::NotDoor | DoorContact::NoPassage(_) => previous,
-            })
-        })
+    ) -> Result<Vec<DoorContact>, DoorRefusal> {
+        reached
+            .into_iter()
+            .map(|at| self.door_contact(content, at))
+            .collect()
     }
 }

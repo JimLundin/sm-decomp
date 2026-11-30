@@ -4,7 +4,7 @@ pub use types::SpanWay;
 use types::room_cell::{
     CellKind, Mark, ReactingBody, ReactingKind, ReactsTo, StandInWay, TerrainGeometry,
 };
-use types::{Block, Cell, DoorwayId, GridCell, Hitbox, Pair, Span, Way, World};
+use types::{Block, Cell, GridCell, Hitbox, Pair, Span, Way, World};
 
 use crate::cells::RoomCells;
 use crate::content::RoomContent;
@@ -187,11 +187,11 @@ pub struct RoomWorld<'a, F> {
 }
 
 impl<F> RoomWorld<'_, F> {
-    pub fn door_passage(
+    pub fn door_contacts(
         &self,
         reached: impl IntoIterator<Item = Cell>,
-    ) -> Result<Option<DoorwayId>, DoorRefusal> {
-        self.cells.door_passage(self.content, reached)
+    ) -> Result<Vec<DoorContact>, DoorRefusal> {
+        self.cells.door_contacts(self.content, reached)
     }
 }
 
