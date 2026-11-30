@@ -6,7 +6,7 @@
 use enum_map::Enum;
 use serde::{Deserialize, Serialize};
 
-use crate::power_on::ScreenLight;
+use crate::light::ScreenLight;
 
 /// Spec: `MenuBrightens`. The fewest finished frames per level, 1.
 const MENU_PACE_FEWEST: u16 = 1;

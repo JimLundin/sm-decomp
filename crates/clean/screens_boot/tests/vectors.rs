@@ -4,7 +4,7 @@
 #![cfg(test)]
 
 use screens_boot::{
-    DriverUpload, FadeStep, FinishedFrames, FrameEnd, FrameWork, HoldFrames, Level, Outcome,
+    DriverUpload, FinishedFrames, FrameEnd, FrameWork, HoldFrames, Level, Levels, Outcome,
     PowerOnStage, PowerOnState, Rules, ScreenLight, step,
 };
 use serde::Deserialize;
@@ -90,7 +90,7 @@ fn rules(record: &RulesRecord) -> Rules {
     let reference = Rules::REFERENCE;
     Rules {
         fade_step: record.fade_step.map_or(reference.fade_step, |levels| {
-            FadeStep::new(levels).expect("a fade step of 1 to 15")
+            Levels::new(levels).expect("a fade step of 1 to 15")
         }),
         hold: record.hold.map_or(reference.hold, HoldFrames),
     }
