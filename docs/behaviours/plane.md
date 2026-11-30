@@ -27,11 +27,26 @@ leaves the rule and the pose unchanged.
 | Matrix | `PlaneMatrix`, four signed values `(a, b, c, d)` in 256ths, in row order | renderer |
 | Transform | `PlaneTransform`, the matrix and whole-pixel scroll (`Pair<i16>`) | scene publication, renderer |
 
-Every angle byte is valid. An angle changed by a signed count wraps modulo 256. A zoom
-constructor that checks input rejects 32,768 through 65,535. A shift adds its signed amount
-before holding the result between 0 and 32,767. A pose at given whole pixels starts with
-fractions zero. The cleared pose has zero angle, zoom and scroll. Scroll sums wrap with
+Every angle byte is valid. An angle changed by a signed count wraps modulo 256. A pose
+at given whole pixels starts with fractions zero. The cleared pose has zero angle, zoom and scroll.
+Scroll sums wrap with
 the shared signed 16.16 position, and each whole pixel is the floor of its axis.
+
+## Zoom
+
+### PlaneZoomStaysInRange
+
+- kind: mechanic.
+- summary: the plane's zoom stays in the supported range as the scene changes it or restores it.
+- params: zoom in 256ths, 0 through 32,767 inclusive. A shift is a signed count in the same units.
+- switch: Fixed.
+- A shift → add the signed count to the current zoom. If the result is below 0, keep 0.
+  If it is above 32,767, keep 32,767. Otherwise keep the sum [C-zoom-min-minus-one,
+  C-zoom-max-plus-one].
+- Checked entry or restore of a zoom within the inclusive range → accept that zoom
+  [C-zoom-restore-maximum].
+- Checked entry or restore of a zoom above 32,767 → refuse it [C-zoom-restore-out-of-range].
+- checked: constructed.
 
 ## Transform
 
