@@ -17,6 +17,8 @@ connected = [
 ]
 
 content = [
+    "replay::authored_rooms::redirection_and_sealing_follow_the_reached_door_cells",
+    "replay::authored_rooms::movement_uses_the_loaded_and_restored_terrain",
     "replay::played::room_video::shaft_overlay_placement_publishes_its_complete_strip",
     "replay::played::room_video::return_hall_prepares_then_publishes_the_shaft_picture",
     "replay::played::room_video::arrival_produces_standard_background_before_hud",
