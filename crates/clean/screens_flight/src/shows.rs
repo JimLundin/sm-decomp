@@ -1,4 +1,4 @@
-use types::flight::{FlightShows, NoFlightAction};
+use types::flight::FlightShows;
 use types::program::{self, At, Cursor, Flow, Frames, StepIndex};
 
 pub const PROGRAM_ENTRY: Cursor = Cursor {
@@ -14,7 +14,7 @@ impl<T: program::Row> program::Owner<FlightShows<T>> for FlightShowOwner {
         *hold
     }
 
-    fn carry_out(&mut self, _own: &NoFlightAction) -> Flow {
+    fn carry_out(&mut self, _own: &program::NoRow) -> Flow {
         Flow::End
     }
 }
