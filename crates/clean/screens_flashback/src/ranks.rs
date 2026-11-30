@@ -1,4 +1,4 @@
-use types::flashback::{DrawRank, EncounterState};
+use crate::state::{DrawRank, EncounterState};
 
 const PAIR_RANK: DrawRank = DrawRank::FOREMOST;
 
