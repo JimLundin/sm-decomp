@@ -2,6 +2,7 @@
 
 Companion to the [flight's behaviour spec](screens-flight.md). Keep this note outside confined
 exports.
+See [the shared plane decode](plane.decode.md) for the matrix and scroll comparison.
 
 ## How it was made
 

@@ -1,6 +1,7 @@
 # The station explosion, decode and replay evidence
 
 Companion to the [behaviour spec](screens-explosion.md). Observer and integrator only.
+See [the shared plane decode](plane.decode.md) for the matrix and scroll comparison.
 
 ## Sources
 
