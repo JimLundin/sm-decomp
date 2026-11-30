@@ -178,7 +178,6 @@ impl State {
         }
     }
 
-    /// Replaces the remaining protection with the encounter's grant after the actor turn.
     #[must_use]
     pub const fn apply_ring_protection(self, protection: ProtectionFrames) -> Self {
         Self { protection, ..self }

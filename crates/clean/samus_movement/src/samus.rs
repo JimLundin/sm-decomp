@@ -133,8 +133,6 @@ pub struct Samus {
 }
 
 impl Samus {
-    /// Applies a ring's offer after the actor's turn, or directly if that turn was skipped.
-    /// The full time is saved without starting, changing, or advancing the push itself.
     pub const fn apply_ring_push(&mut self, hit: Hit) {
         self.knockback.take(Some(hit));
     }
