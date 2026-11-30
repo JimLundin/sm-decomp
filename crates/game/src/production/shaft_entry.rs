@@ -164,7 +164,11 @@ fn room_cell(block: Block) -> Option<RoomCell> {
 fn block(cell: RoomCell) -> Option<Block> {
     let nybble = match cell.kind {
         CellKind::Air => BlockKind::Air(data::level::Bts(0)).nybble(),
-        CellKind::Door => BlockKind::new(0x9, 0).nybble(),
+        CellKind::Door => BlockKind::Door(types::room_cell::DoorMark {
+            door: types::room_cell::DoorPlace(0),
+            flag: false,
+        })
+        .nybble(),
         CellKind::Solid => BlockKind::Solid(data::level::Bts(0)).nybble(),
         CellKind::Other(OtherCellKind(kind)) => u8::try_from(kind).ok()?,
     };
