@@ -1,4 +1,6 @@
-use boss_ceres_ridley::{MountedVent, OverlayTurn, PuffFigure, VentFacing, VentPhase};
+use boss_ceres_ridley::{
+    MountedVent, MountedVentParticipation, OverlayTurn, PuffFigure, VentFacing,
+};
 use enemy_interactions::actor::{ActorClock, ActorDrawVisit, Participation, ShaftActor};
 use enemy_interactions::picture::{
     Displacement, DrawView, FigureId, FigureRequest, PlacementSlot, PreScrollView, RoomPoint,
@@ -132,13 +134,9 @@ impl Clocks {
     }
 }
 
-pub(super) fn participation(before: VentPhase, after: VentPhase) -> Participation {
-    if before == after {
-        Participation::Skipped
-    } else {
-        Participation::Ran
+pub(super) const fn participation(turn: MountedVentParticipation) -> Participation {
+    match turn {
+        MountedVentParticipation::Ran { .. } => Participation::Ran,
+        MountedVentParticipation::Skipped => Participation::Skipped,
     }
 }
-
-#[cfg(test)]
-mod tests;
