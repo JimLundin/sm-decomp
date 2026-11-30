@@ -128,12 +128,9 @@ fn completed_station_in_a_legacy_checkpoint_admits_the_flight() {
     let Scene::Station(station) = &restored.scene else {
         panic!("the checkpoint must contain the last station picture");
     };
-    let report = scene_mode::station_work(
-        station,
-        restored.carry.progress.inventory.supplies.energy_capacity,
-        restored.station_handed_on,
-        || station_stage(station.scene.stage),
-    )
+    let report = scene_mode::station_work(station, restored.station_handed_on, || {
+        station_stage(station.scene.stage)
+    })
     .unwrap();
     let next = take_cut(
         &mut restored.departure,
@@ -142,7 +139,10 @@ fn completed_station_in_a_legacy_checkpoint_admits_the_flight() {
     let CutTaken::FlightStarts(start, _) = next else {
         panic!("the completed station must start the flight");
     };
-    assert_eq!(start.run.capacity, capacity);
+    assert_eq!(
+        restored.carry.progress.inventory.supplies.energy_capacity,
+        capacity
+    );
     assert_eq!(start.run.health, room.health);
-    assert_ne!(start.run.health.energy.whole, start.run.capacity);
+    assert_ne!(start.run.health.energy.whole, capacity);
 }
