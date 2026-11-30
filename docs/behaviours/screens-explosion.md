@@ -40,7 +40,8 @@ Mechanisms: types::colour_effects, types::plane, types::sprite_budget
 | Picture age | Count of scene frames since pictures were placed, including the placement frame | SpaceDrifts, StationBursts, SceneDrawOrder |
 | Picture | The cut's published picture: its draws, or none when the cut publishes no picture and the sprite table keeps what it holds | output (E1 and the sprite budget), SceneDrawOrder |
 | Draws | `SceneDraws`, ordered list of shown drawings, first in front, each with its drawing reference, its origin in whole screen pixels, its colours reference, and its pieces in order, each at a column and row in whole pixels or hidden. They are the picture the State describes, readable from the State on any cut. The cut's output carries them when Picture is its draws | output (E1 and the sprite budget), Picture |
-| Burst state | Each live burst's group and occurrence, signed sample age in frames, position in 65,536ths of a pixel, and current sample in presentation order | StationBursts, E1 |
+| Asteroid x | `Fixed`, signed 16.16 pixels before wrapping into the field | SpaceDrifts, E1 |
+| Burst state | Each live burst's group and occurrence, signed sample age in frames, `Pair<Fixed>` position, and current sample in presentation order | StationBursts, E1 |
 | Hold | Whole frames left, 1 through 65,535 while Holding | SpaceHolds |
 | Music busy | `MusicBusy`, a boolean given with each cut: whether a song request still waits in audio's queue after audio service on a completed WaitingForMusic frame (U1) | StationAwaitsMusic |
 
@@ -68,6 +69,9 @@ The three sky pictures have drawing references. Large asteroids start at (80, 15
 and move right 1/4 px per frame. Small asteroids start at (128, 96) and move right 1/32 px per
 frame. The purple background stays at (112, 87) and alternates its two drawings each frame
 starting with the first. The importer supplies their positions, palette and pictures.
+Asteroid starting anchors
+are whole pixels. Their signed horizontal displacements use `Fixed`, in 65,536ths of a pixel
+per frame.
 `SceneDrawOrder` states the order they draw in.
 The burst tracks contain positive frame lengths, optionally blank samples, a finite
 repetition count, and their palette references. The importer checks references and that
@@ -145,7 +149,8 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
 - params: asteroid horizontal anchors wrap at 512 px.
 - switch: Fixed.
 - Sky placement or any subsequent finished scene frame → advance both asteroids by
-  their respective imported deltas, wrapping x. Keep each y fixed. Use the sky age
+  their respective imported deltas with the fractions carried. Wrap each resulting signed
+  x into [0, 512) px, including a negative result. Keep each y fixed. Use the sky age
   to select the purple background's alternating picture. The handoff cut still advances
   them [R-sky, C-sky-wrap, R-handoff].
 - checked: oracle; constructed.
@@ -190,8 +195,10 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
 - Picture age reaches 273 → create the last group using triples
   (8, −4, 1), (12, 8, 4), (−8, −10, 8), (−12, 12, 16) [R-last-group].
 - On each placement, the initial screen anchor is the pivot minus the floor of
-  the current scroll, plus the offset. Existing bursts drift (+1/4, −1/16) px
-  on every finished frame, including when their animation is blank [R-drift].
+  the current scroll, plus the whole-pixel offset. Keep each axis in signed 16.16 pixels.
+  Existing bursts drift (+1/4, −1/16) px
+  on every finished frame, including when their animation is blank [R-drift]. The fraction
+  carries into the whole pixel. Addition wraps over the signed 16.16 range.
 - Every launch cut applies the burst's first drift and animation update. A first
   picture delay of one makes that picture visible immediately. Longer delays keep
   the burst hidden while it drifts and reduce the delay on each update

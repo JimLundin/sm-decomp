@@ -144,3 +144,13 @@ request, and the ordered draws on every settled cut. A light started at age 1 an
 the picture age gives the recorded colours on all of them. Holding the first settled light
 and draws matches 1 of 722. No settled cut parks a piece. The most entries any
 settled cut shows is 90 of 128, so the cap is never reached.
+
+## Shared position check
+
+The fixed-position reference checks both asteroid x coordinates with fractions on the
+721 settled transitions after placement (cuts 284 through 1,004). It compares their
+whole y to the previous cut. On borrowed lag cuts both positions hold. R-sky and
+C-sky-wrap pin fractional motion and the 512 px wrap. R-drift pins fractional drift on
+both axes of every live burst in that vector, including blank samples. Keep the
+vector file byte-identical. The explosion receipt compares fractional burst anchors,
+asteroid positions and their drawn whole pixels with the existing baseline.

@@ -146,3 +146,12 @@ uploads, palette initialization, room initialization and gameplay follow this cu
 The current indexed integration compares the shared finished count, flow, retained
 destination, Health, blanking and plane against the receiving record. The production load prefix remains
 Unsupported.
+
+## Shared position check
+
+The fixed-position reference carries the fraction before reading signed whole y. It checks
+six existing slide vectors including R-slide-first, C-slide-floor and C-last-star, and all
+73 slide transitions at cuts 2,050 through 2,122 in `chain-any-0011-DF45`. The record
+comparison reads the position and speed of each surviving picture and each removal.
+Keep the vector file byte-identical. The flight and receiving-load receipts compare
+placed positions and their sprite outputs with the existing baseline.
