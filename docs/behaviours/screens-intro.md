@@ -30,13 +30,9 @@ delivery and examination, the page being typed, the caret, the glowing letters, 
 the brightness and fade count, and whether the fight is still visible.
 
 **The shared shape.** The intro is built from four mechanisms, each in a player's terms:
-1. **Picture scripts** (§2): a script is a list of steps, each showing a picture (a letter, a
-   look of the eyes, a frame of the baby, the caret) at its place and holding it for its frames;
-   a step can go back to an earlier one, repeat a stretch a set count, or hand the
-   scene a signal. The pages, the eyes, the baby and the caret are scripts; a page adds the
-   caret's place, the glow and the click (§5). The flight's typed label (screens-flight
-   `LabelIsTyped`) is a page without caret, glow or click, so it can later run as a picture
-   script with no change of behaviour.
+1. **Picture scripts** (§2): the pages, eyes, baby and caret each use a shared program.
+   A picture can be a letter, a look of the eyes, a frame of the baby, the caret or a blank.
+   The page gives a new letter its caret place, glow and click (§5).
 2. **The dissolve** (§3): one set of colours dims to black while another brightens from black,
    in 32 even steps, one every 4 frames.
 3. **The brightness fades:** the fade out at the end (§6), the same rule as the flight's fade
@@ -44,6 +40,8 @@ the brightness and fade count, and whether the fight is still visible.
    page 1 (§7, §8), one level every 2 frames.
 4. **Moving pictures:** the delivery's horizontal pan (§10) and the baby's rise during the
    examination (§4). The flight owns its drifts and rush.
+
+Mechanisms: types::program
 
 **What it reads.**
 - **The pad's new presses** (the movie's input): whether any button was pressed anew this frame.
@@ -76,8 +74,8 @@ draw the baby through the intro's scripts.
 of the colour blend during a dissolve is the platform's line program (E3); the lag frames are
 the platform's (T1); playing the click and stopping the music are audio's (U1).
 
-**What it replaces.** Page 2's wait now continues into discovery. Page 4's press reaches the
-examination with the intro's carried State.
+**What it replaces.** The intro's own step walker and script position. The page, eyes, baby
+and caret keep their own choice of script, turns and the meaning of their signals.
 
 **Notation.** Places on the text layer are columns and rows of 8 px; screen places are pixels,
 x rightward and y downward, 16-bit. A colour is three channels (red, green, blue); a channel's
@@ -102,7 +100,7 @@ over).
 | the fight visible | `bool`: whether Samus and her shots appear in front of the fight sprites | `BattleDissolves`; output (the sprite drawing) |
 | the picture's scroll | x in px, 0 to 32. The height is y in px, signed 16-bit | where the picture stands | `BabyRises`, `BabyCrossesThePicture`; output |
 | the baby | its x and y in px, 16-bit, and its script's place, or none | where the baby is during delivery or examination | `BabyRises`, `BabyLeaves`, `BabyCrossesThePicture`, `ScriptSteps` |
-| a script's place | for each script (the page, the eyes, the baby, the caret): which script, its step, the frames its picture still holds (0 to 65,535), and the count left of a repeat it is in, or none | which picture shows and when it changes | `ScriptSteps` |
+| a script's place | for each script (the page, the eyes, the baby, the caret): which script and its `program::Cursor`. The hold is `program::Frames`, and the repeat count is `Option<program::Times>`. Both positive quantities range from 1 to 65,535 | which picture shows and when it changes | `ScriptSteps` |
 | the caret | its place, px, and its script's place | where the next letter goes and whether the caret shows | `LetterIsTyped`, `CaretBlinks` |
 | the glowing letters | up to 8, each its place (column, row), the colour set it takes next (0 to 3) and frames left | how bright each new letter is | `LetterGlows` |
 | the click turn | `bool`: whether the next letter's turn clicks | which letters click | `LetterIsTyped` |
@@ -159,26 +157,26 @@ and its `after` reads them back.
 
 ### ScriptSteps
 - kind: mechanic.
-- summary: a script shows one picture at a time; when its hold runs out it moves on to its next
-  step, going back or repeating where the step says, or handing the scene a signal.
+- summary: the intro's four picture scripts run their steps in order, holding what they show
+  and handing the scene their signals.
 - params: none (the steps are content).
 - switch: Fixed.
-- A script whose hold `h` is over 1 → the hold `h − 1` [R-eyes-hold]
-- The hold 1, the next step a picture (or a step showing nothing) → that picture shown at its
-  place, the hold its hold [R-eyes-next, C-script-picture]
-- The hold 1, the next step "back to step `k`" → on from step `k`, in the same frame
-  [R-eyes-back, C-script-back]
-- The hold 1, the next step "repeat from step `k`, `n` times in all", its count left `c` (`n` if
-  none yet) over 1 → the count `c − 1`, on from step `k` [C-script-repeat]
-- The hold 1, the next step "repeat from step `k`", its count left 1 → the count cleared, on to
-  the step after it [R-baby-signal, C-script-repeat-last]
-- The hold 1, the next step a signal → the signal handed to the scene, on to the step after
-  [R-baby-signal, R-page5-end]
-- The hold 1, the next step "end" → the script removed [R-page5-end]
-- A script is placed at its start with its hold 1, so its first step comes the next time it
-  runs: on the same frame for a script placed by the stage's step (§10), on the next for one
-  placed by another script's signal [R-page6-begins, R-page5-begins, R-page5-end]
-- checked: oracle (recorded cases E1-E3, B1, P5, W1-W3); constructed.
+- A page, eyes, baby or caret script takes its turn → use
+  [TheScriptsRun](world-blocks.md#thescriptsrun) with a picture or blank as its show, the
+  row's frames as its hold, and a scene cue as its signal. Its saved place is the returned
+  cursor. When the program ends, remove the script. [R-eyes-hold, R-eyes-next, R-eyes-back,
+  C-script-picture, C-script-back, C-script-repeat, C-script-repeat-last, R-page5-end]
+- A script is placed → it stands before step 0 with one frame and no repeat count.
+  See §11 for when its first turn comes.
+  [R-page6-begins, R-page5-begins, R-page5-end, R-page6-caret]
+- A script returns one or more signals → save its new place or removal first, then apply
+  the signals in the order received. See §11 for the order of signals and letters.
+  The scenes that the signals start or change are specified in their own entries.
+  [R-baby-signal, R-page5-end, R-page6-caret, C-script-signals]
+- The camera sees the eyes, baby or caret after the scripts run → show the picture where
+  its cursor stands on a picture step. A blank, an absent script or a cursor before a
+  step shows nothing. [R-caret-blink, C-caret-steady, R-page5-end]
+- checked: oracle (recorded cases E1 to E3, B1, P5 to P8, W1 to W3). Constructed.
 
 ## 3. The dissolves
 
@@ -621,8 +619,9 @@ and its `after` reads them back.
 ## 11. Order that matters
 
 - **Within a frame:** first the stage's step (§3, §5's turns, §6–§10), then the baby (`BabyLeaves`,
-  `BabyRises` or `BabyCrossesThePicture`, then its script), then the caret's script, then the page's script (its letters
-  and signals), then the eyes' script, then the glows.
+  `BabyRises` or `BabyCrossesThePicture`, then its script), then the caret's script, then the
+  page's script, then the eyes' script, then the glows. A page's signals take effect before its
+  new letter is typed.
 - So the baby's signal for page 5 takes effect on the next frame's stage step
   (`ToPageFive`); a page placed by the stage's step runs its first step in the same frame; a
   letter's glow shows set 0 in the frame the letter appears; a caret placed by a page's signal
