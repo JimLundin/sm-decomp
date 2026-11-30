@@ -9,6 +9,7 @@ use game::{
 use oracle_record::FrameRecord;
 use types::Pair;
 use types::ceres_shaft::ShaftView;
+use types::room_cell::Mark;
 use types::shaft_entry::{
     AffineView, DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample,
     RotationSeed, ScreenLines, ScreenMode, ViewSplit,
@@ -211,11 +212,17 @@ fn grid(width: u16, cells: impl IntoIterator<Item = ([u8; 2], u8)>) -> Vec<u8> {
 fn live_grid(state: &State, cells: &world_blocks::RoomCells) -> Result<Vec<u8>, Outcome> {
     let mut bytes = u16::from(cells.width()).to_le_bytes().to_vec();
     for (index, cell) in cells.cells().iter().enumerate() {
-        let source = state
-            .packed_slopes
-            .get(&index)
-            .copied()
-            .map_or_else(BlockKind::default, BlockKind::Slope);
+        let source = if matches!(cell.mark, Mark::Slope(_)) {
+            state
+                .packed_slopes
+                .get(&index)
+                .copied()
+                .map(BlockKind::Slope)
+                .filter(|kind| kind.cartridge_bts().is_some())
+                .ok_or_else(|| data_failure(None, "shaft packed slope source"))?
+        } else {
+            BlockKind::default()
+        };
         let block = cell::block(cell, source);
         let mark = block
             .kind
