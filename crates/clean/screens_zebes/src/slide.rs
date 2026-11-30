@@ -1,6 +1,8 @@
 use core::num;
 
-use types::zebes::{PictureMotion, ScenePicture, UpwardSpeed, ZebesScene, ZebesStage, ZebesState};
+use types::zebes::ZebesScene;
+
+use crate::state::{PictureMotion, ScenePicture, UpwardSpeed, ZebesStage, ZebesState};
 
 const PLANET_ACCELERATION: u16 = 64;
 const STAR_ACCELERATION: u16 = 32;

@@ -1,0 +1,308 @@
+use core::num;
+
+use enum_map::{Enum, EnumMap};
+use serde::{Deserialize, Serialize};
+use types::plane::PlanePose;
+use types::zebes::{PixelPoint, PlacedPicture, StarField, ZebesScene};
+use types::{Fixed, Pair, Parts, px};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpwardSpeed(pub u16);
+
+impl UpwardSpeed {
+    pub const AT_REST: Self = Self(0);
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PictureMotion {
+    pub position: Pair<Fixed>,
+    pub speed: UpwardSpeed,
+}
+
+impl PictureMotion {
+    #[must_use]
+    pub fn placed(anchor: PixelPoint) -> Self {
+        Self {
+            position: Pair {
+                x: px(num::Wrapping(anchor.x.cast_unsigned())),
+                y: px(num::Wrapping(anchor.y.cast_unsigned())),
+            },
+            speed: UpwardSpeed::AT_REST,
+        }
+    }
+
+    #[must_use]
+    pub fn whole_pixels(self) -> PixelPoint {
+        PixelPoint {
+            x: self.position.x.pixel().0.cast_signed(),
+            y: self.position.y.pixel().0.cast_signed(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
+pub enum ScenePicture {
+    Planet,
+    Stars(StarField),
+    English,
+    Japanese,
+}
+
+impl ScenePicture {
+    #[must_use]
+    pub fn content(self, scene: &ZebesScene) -> Option<PlacedPicture> {
+        match self {
+            Self::Planet => Some(scene.planet.planet),
+            Self::Stars(field) => Some(scene.planet.star_fields[field]),
+            Self::English => Some(scene.caption.english),
+            Self::Japanese => scene.caption.japanese,
+        }
+    }
+}
+
+pub type PlacedPictures = EnumMap<ScenePicture, Option<PictureMotion>>;
+
+const FULL_LEVEL: u8 = 15;
+const FIRST_LEVEL: u8 = 1;
+const WIDEST_BLOCK: u8 = 9;
+const SINGLE_PIXEL: u8 = 1;
+const BEATS: u8 = 4;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FlightView {
+    MosaicPage,
+    ShipAndSprites,
+    SpritesOnly,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "u8", into = "u8")]
+pub struct LitLevel(u8);
+
+impl LitLevel {
+    pub const FIRST: Self = Self(FIRST_LEVEL);
+    pub const FULL: Self = Self(FULL_LEVEL);
+
+    #[must_use]
+    pub const fn new(level: u8) -> Option<Self> {
+        if level >= FIRST_LEVEL && level <= FULL_LEVEL {
+            Some(Self(level))
+        } else {
+            None
+        }
+    }
+
+    #[must_use]
+    pub const fn get(self) -> u8 {
+        self.0
+    }
+}
+
+impl TryFrom<u8> for LitLevel {
+    type Error = &'static str;
+
+    fn try_from(level: u8) -> Result<Self, Self::Error> {
+        Self::new(level).ok_or("a shown level is 1 through 15")
+    }
+}
+
+impl From<LitLevel> for u8 {
+    fn from(level: LitLevel) -> Self {
+        level.get()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Brightness {
+    Blanked,
+    Shown(LitLevel),
+}
+
+impl Brightness {
+    pub const FULL: Self = Self::Shown(LitLevel::FULL);
+
+    #[must_use]
+    pub fn brighter(self) -> Self {
+        match self {
+            Self::Blanked => Self::Shown(LitLevel::FIRST),
+            Self::Shown(level) => {
+                Self::Shown(LitLevel::new(level.get().saturating_add(1)).unwrap_or(LitLevel::FULL))
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "u8", into = "u8")]
+pub struct MosaicWidth(u8);
+
+impl MosaicWidth {
+    pub const SINGLE_PIXEL: Self = Self(SINGLE_PIXEL);
+    pub const WIDEST: Self = Self(WIDEST_BLOCK);
+
+    #[must_use]
+    pub const fn new(pixels: u8) -> Option<Self> {
+        if pixels >= SINGLE_PIXEL && pixels <= WIDEST_BLOCK {
+            Some(Self(pixels))
+        } else {
+            None
+        }
+    }
+
+    #[must_use]
+    pub const fn get(self) -> u8 {
+        self.0
+    }
+
+    #[must_use]
+    pub fn finer(self) -> Self {
+        Self::new(self.0.saturating_sub(1)).unwrap_or(Self::SINGLE_PIXEL)
+    }
+}
+
+impl TryFrom<u8> for MosaicWidth {
+    type Error = &'static str;
+
+    fn try_from(pixels: u8) -> Result<Self, Self::Error> {
+        Self::new(pixels).ok_or("a mosaic block is 1 through 9 px wide")
+    }
+}
+
+impl From<MosaicWidth> for u8 {
+    fn from(width: MosaicWidth) -> Self {
+        width.get()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FadeWait {
+    OneFrame,
+    Elapsed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "u8", into = "u8")]
+pub struct QuarterBeat(u8);
+
+impl QuarterBeat {
+    pub const ON_BEAT: Self = Self(0);
+    pub const AFTER_BEAT: Self = Self(1);
+
+    #[must_use]
+    pub const fn new(frames: u8) -> Option<Self> {
+        if frames < BEATS {
+            Some(Self(frames))
+        } else {
+            None
+        }
+    }
+
+    #[must_use]
+    pub const fn get(self) -> u8 {
+        self.0
+    }
+
+    #[must_use]
+    pub const fn next(self) -> Self {
+        Self(self.0.wrapping_add(1).rem_euclid(BEATS))
+    }
+}
+
+impl TryFrom<u8> for QuarterBeat {
+    type Error = &'static str;
+
+    fn try_from(frames: u8) -> Result<Self, Self::Error> {
+        Self::new(frames).ok_or("the mosaic clock is 0 through 3")
+    }
+}
+
+impl From<QuarterBeat> for u8 {
+    fn from(beat: QuarterBeat) -> Self {
+        beat.get()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CaptionAge(pub u16);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "u16", into = "u16")]
+pub struct HoldFrames(u16);
+
+impl HoldFrames {
+    pub const REFERENCE: Self = Self(REFERENCE_HOLD_FRAMES);
+
+    #[must_use]
+    pub const fn new(frames: u16) -> Option<Self> {
+        if frames == 0 {
+            None
+        } else {
+            Some(Self(frames))
+        }
+    }
+
+    #[must_use]
+    pub const fn get(self) -> u16 {
+        self.0
+    }
+
+    #[must_use]
+    pub const fn counted_down(self) -> Option<Self> {
+        Self::new(self.0.saturating_sub(1))
+    }
+}
+
+impl TryFrom<u16> for HoldFrames {
+    type Error = &'static str;
+
+    fn try_from(frames: u16) -> Result<Self, Self::Error> {
+        Self::new(frames).ok_or("a hold is 1 through 65,535 frames")
+    }
+}
+
+impl From<HoldFrames> for u16 {
+    fn from(hold: HoldFrames) -> Self {
+        hold.get()
+    }
+}
+
+const REFERENCE_HOLD_FRAMES: u16 = 64;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ZebesStage {
+    Pending,
+    Revealing { fade: FadeWait, beat: QuarterBeat },
+    Caption { age: CaptionAge },
+    Rightward,
+    Banking,
+    Leftward,
+    Still { hold: HoldFrames },
+    Sliding,
+    Leaving,
+    Complete,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZebesState {
+    pub stage: ZebesStage,
+    pub view: FlightView,
+    pub light: Brightness,
+    pub mosaic: MosaicWidth,
+    pub pose: PlanePose,
+    pub pictures: PlacedPictures,
+}
+
+impl ZebesState {
+    #[must_use]
+    pub fn pending() -> Self {
+        Self {
+            stage: ZebesStage::Pending,
+            view: FlightView::MosaicPage,
+            light: Brightness::Blanked,
+            mosaic: MosaicWidth::SINGLE_PIXEL,
+            pose: PlanePose::CLEARED,
+            pictures: PlacedPictures::default(),
+        }
+    }
+}

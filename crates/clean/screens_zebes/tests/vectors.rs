@@ -3,16 +3,18 @@
 use std::collections::BTreeMap;
 
 use enum_map::EnumMap;
-use screens_zebes::{ColourEffectRequest, FrameAdvance, FrameReport, Rules, StartingPalette};
+use screens_zebes::{
+    Brightness, CaptionAge, ColourEffectRequest, FadeWait, FlightView, FrameAdvance, FrameReport,
+    HoldFrames, LitLevel, MosaicWidth, PictureMotion, PlacedPictures, QuarterBeat, Rules,
+    ScenePicture, StartingPalette, UpwardSpeed, ZebesStage, ZebesState,
+};
 use serde::Deserialize;
 use types::colour_effects::ColourEffectRef;
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use types::zebes::{
-    Brightness, CaptionAge, CaptionContent, CaptionHolds, DrawingPages, FadeWait, FlightView,
-    HoldFrames, LitLevel, MosaicWidth, PageRefs, PaletteRef, PictureMotion, PixelPoint,
-    PlacedPicture, PlacedPictures, PlanetPictures, QuarterBeat, ScenePicture, SpriteGraphicsRef,
-    SpritePictureRef, StarField, SubtitleChoice, TileGraphicsRef, TileMapRef, UpwardSpeed,
-    ZebesScene, ZebesStage, ZebesState,
+    CaptionContent, CaptionHolds, DrawingPages, PageRefs, PaletteRef, PixelPoint, PlacedPicture,
+    PlanetPictures, SpriteGraphicsRef, SpritePictureRef, StarField, SubtitleChoice,
+    TileGraphicsRef, TileMapRef, ZebesScene,
 };
 use types::{Fixed, Pair, Parts};
 
@@ -441,7 +443,7 @@ fn check_sprites(id: &str, report: &FrameReport, state: &ZebesState, scene: &Zeb
     let expected: Vec<_> = state
         .pictures
         .iter()
-        .filter_map(|(which, motion)| Some((scene.picture(which)?, (*motion)?)))
+        .filter_map(|(which, motion)| Some((which.content(scene)?, (*motion)?)))
         .map(|(content, motion)| {
             (
                 content.picture,
@@ -460,6 +462,36 @@ fn check_sprites(id: &str, report: &FrameReport, state: &ZebesState, scene: &Zeb
         .map(|sprite| (sprite.picture, sprite.palette, sprite.anchor))
         .collect();
     assert_eq!(drawn, expected, "{id}: sprites");
+}
+
+#[test]
+fn published_pictures_follow_compositing_order() {
+    let file = load();
+    let mut scene = scene(&file.scene, None);
+    let mut state = ZebesState::pending();
+    for motion in state.pictures.values_mut() {
+        *motion = Some(PictureMotion::placed(point([0, 0])));
+    }
+    let expected = [
+        "Planet",
+        "UpperLeft",
+        "UpperRight",
+        "LowerLeft",
+        "LowerRight",
+        "English",
+        "Japanese",
+    ]
+    .map(|name| SpritePictureRef(content_id(name)));
+    let drawn = |scene: &ZebesScene| {
+        screens_zebes::report::publish(&state, scene)
+            .sprites
+            .into_iter()
+            .map(|sprite| sprite.picture)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(drawn(&scene), expected);
+    scene.caption.japanese = None;
+    assert_eq!(drawn(&scene), expected[..expected.len() - 1]);
 }
 
 fn load() -> VectorFile {
