@@ -7,7 +7,7 @@ use types::intro_rooms::{
     BackedCell, BlockKind, CellMark, CollisionGrid, DemoPad, GridSize, IntroActor,
     IntroRoomContent, MarkDetail, RoomBlock, RoomStart,
 };
-use types::save_files::SelectedWeapon;
+use types::supplies::{Ammo, Selectable};
 use types::{Buttons, Look, Pair, Picture, Position, Px, button, fixed};
 use world_intro_rooms::{RoomCue, place_samus_in_intro_room, show_intro_room};
 
@@ -111,10 +111,10 @@ fn position([x, x_fraction, y, y_fraction]: [u16; 4]) -> Position {
     }
 }
 
-fn selection(name: &str) -> SelectedWeapon {
+fn selection(name: &str) -> Option<Selectable> {
     match name {
-        "None" => SelectedWeapon::Nothing,
-        "Missiles" => SelectedWeapon::Missiles,
+        "None" => None,
+        "Missiles" => Some(Selectable::Ammo(Ammo::Missiles)),
         other => panic!("unknown selection {other}"),
     }
 }

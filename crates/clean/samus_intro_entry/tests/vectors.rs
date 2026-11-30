@@ -10,7 +10,8 @@ use types::intro_entry::{
     ControlMapChoice, Creation, EquipmentChange, IntroFile, Presence, Supplies,
 };
 use types::options::Settings;
-use types::save_files::{Ammunition, Binding, Control, ControlBindings, SelectedWeapon, Supply};
+use types::save_files::{Binding, Control, ControlBindings};
+use types::supplies::{Ammo, Selectable, Stock};
 use types::{ControllerButton, Facing, Fixed, Parts, Position};
 
 const VECTOR_KEYS: [&str; 11] = [
@@ -111,38 +112,38 @@ fn position_value(p: Position) -> Value {
     nums([x, xf, y, yf])
 }
 
-fn selection_name(s: SelectedWeapon) -> &'static str {
-    match s {
-        SelectedWeapon::Nothing => "None",
-        SelectedWeapon::Missiles => "Missiles",
-        SelectedWeapon::SuperMissiles
-        | SelectedWeapon::PowerBombs
-        | SelectedWeapon::GrappleBeam
-        | SelectedWeapon::XRayScope
-        | SelectedWeapon::Unrecognized(_) => "other",
+fn selection_name(selection: Option<Selectable>) -> &'static str {
+    match selection {
+        None => "None",
+        Some(Selectable::Ammo(Ammo::Missiles)) => "Missiles",
+        Some(
+            Selectable::Ammo(Ammo::SuperMissiles | Ammo::PowerBombs)
+            | Selectable::GrappleBeam
+            | Selectable::XRayScope,
+        ) => "other",
     }
 }
 
 fn others(supplies: &Supplies) -> Value {
-    let s = supplies.ammunition[Ammunition::SuperMissiles];
-    let p = supplies.ammunition[Ammunition::PowerBombs];
+    let s = supplies.ammunition[Ammo::SuperMissiles];
+    let p = supplies.ammunition[Ammo::PowerBombs];
     let r = supplies.reserves;
     nums([
-        s.current, s.maximum, p.current, p.maximum, r.current, r.maximum,
+        s.count, s.capacity, p.count, p.capacity, r.count, r.capacity,
     ])
 }
 
 fn set_others(supplies: &mut Supplies, v: &Value) {
     let n = ints(v);
-    let pairs: Vec<Supply> = n
+    let pairs: Vec<Stock> = n
         .chunks(2)
-        .map(|pair| Supply {
-            current: pair[0],
-            maximum: pair[1],
+        .map(|pair| Stock {
+            count: pair[0],
+            capacity: pair[1],
         })
         .collect();
-    supplies.ammunition[Ammunition::SuperMissiles] = pairs[0];
-    supplies.ammunition[Ammunition::PowerBombs] = pairs[1];
+    supplies.ammunition[Ammo::SuperMissiles] = pairs[0];
+    supplies.ammunition[Ammo::PowerBombs] = pairs[1];
     supplies.reserves = pairs[2];
 }
 
@@ -150,18 +151,18 @@ fn file(v: &Value) -> IntroFile {
     let f = v.as_table().unwrap();
     let mut supplies = Supplies {
         energy_capacity: int(&f["energy_capacity"]),
-        ammunition: EnumMap::default().map(|_, ()| Supply {
-            current: 0,
-            maximum: 0,
+        ammunition: EnumMap::default().map(|_, ()| Stock {
+            count: 0,
+            capacity: 0,
         }),
-        reserves: Supply {
-            current: 0,
-            maximum: 0,
+        reserves: Stock {
+            count: 0,
+            capacity: 0,
         },
     };
-    supplies.ammunition[Ammunition::Missiles] = Supply {
-        current: int(&f["missiles"]),
-        maximum: int(&f["missile_capacity"]),
+    supplies.ammunition[Ammo::Missiles] = Stock {
+        count: int(&f["missiles"]),
+        capacity: int(&f["missile_capacity"]),
     };
     set_others(&mut supplies, &f["other_supplies"]);
     let known = [
@@ -189,9 +190,9 @@ fn change(v: &Value) -> EquipmentChange {
     let c = v.as_table().unwrap();
     assert_eq!(c.len(), 3, "{c:?}");
     EquipmentChange {
-        missiles: Supply {
-            current: int(&c["missiles"]),
-            maximum: int(&c["missile_capacity"]),
+        missiles: Stock {
+            count: int(&c["missiles"]),
+            capacity: int(&c["missile_capacity"]),
         },
         map: match text(&c["map"]) {
             "default" => ControlMapChoice::Default,
@@ -249,13 +250,13 @@ fn players_map(state: &mut IntroEntryState) -> &mut ControlBindings {
 }
 
 fn read(state: &mut IntroEntryState, key: &str) -> Value {
-    let missiles = state.supplies.ammunition[Ammunition::Missiles];
+    let missiles = state.supplies.ammunition[Ammo::Missiles];
     match key {
         "actor_started" => Value::Boolean(matches!(state.samus, Presence::Created { .. })),
         "energy" => num(*waiting_energy(state)),
         "energy_capacity" => num(state.supplies.energy_capacity),
-        "missiles" => num(missiles.current),
-        "missile_capacity" => num(missiles.maximum),
+        "missiles" => num(missiles.count),
+        "missile_capacity" => num(missiles.capacity),
         "other_supplies" => others(&state.supplies),
         "moonwalk" => Value::Boolean(state.settings.moonwalk),
         other => panic!("unknown key {other}"),
@@ -263,13 +264,13 @@ fn read(state: &mut IntroEntryState, key: &str) -> Value {
 }
 
 fn write(state: &mut IntroEntryState, key: &str, v: &Value) {
-    let missiles = &mut state.supplies.ammunition[Ammunition::Missiles];
+    let missiles = &mut state.supplies.ammunition[Ammo::Missiles];
     match key {
         "actor_started" => {}
         "energy" => *waiting_energy(state) = int(v),
         "energy_capacity" => state.supplies.energy_capacity = int(v),
-        "missiles" => missiles.current = int(v),
-        "missile_capacity" => missiles.maximum = int(v),
+        "missiles" => missiles.count = int(v),
+        "missile_capacity" => missiles.capacity = int(v),
         "other_supplies" => set_others(&mut state.supplies, v),
         "bindings" => state.controls = map(v),
         "saved_bindings" => *players_map(state) = map(v),
@@ -391,9 +392,9 @@ fn every_vector_passes() {
 fn the_state_round_trips_through_serde() {
     let mut state = blank_state();
     let lend = EquipmentChange {
-        missiles: Supply {
-            current: 0,
-            maximum: 0,
+        missiles: Stock {
+            count: 0,
+            capacity: 0,
         },
         map: ControlMapChoice::Default,
     };

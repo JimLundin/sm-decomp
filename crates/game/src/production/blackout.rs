@@ -168,7 +168,7 @@ impl State {
                 }
                 Request::CaptureEscapeSave(FlightRoute::ZebesFlight) => {
                     let (area, station) = o.location;
-                    o.run.profile.energy.current = o.health.energy.whole.get();
+                    o.run.profile.energy.count = o.health.energy.whole.get();
                     save_files::advance(
                         &mut o.files.cartridge,
                         &content.format,

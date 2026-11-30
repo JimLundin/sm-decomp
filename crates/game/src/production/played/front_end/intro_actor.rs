@@ -32,17 +32,18 @@ use screens_intro::{ButtonSetting, Equipment, FightReply, FrameAwaitingReply};
 use types::intro_entry::{ControlMapChoice, EquipmentChange, IntroFile, Presence, Supplies};
 use types::item_controls::ItemControls;
 use types::options::Settings;
-use types::save_files::{Ammunition, Control, ControlBindings, Gear, PlayerProfile, Supply};
+use types::save_files::{Control, ControlBindings, Gear, PlayerProfile};
+use types::supplies::{Ammo, Stock};
 use types::{ControllerButton, Parity, Parts, RowColours, Set};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ActorFile {
-    pub energy: Supply,
-    pub reserves: Supply,
+    pub energy: Stock,
+    pub reserves: Stock,
     pub owned: Gear,
     pub gear: Gear,
     pub buttons: ControlBindings,
-    pub ammunition: EnumMap<Ammunition, Supply>,
+    pub ammunition: EnumMap<Ammo, Stock>,
 }
 
 impl From<&PlayerProfile> for ActorFile {
@@ -145,7 +146,7 @@ impl Battle {
             .map_err(Fault::IntroRoom)?;
         let candidates = self.cannon.update(
             &mut room.actor,
-            &mut entry.supplies.ammunition[Ammunition::Missiles].current,
+            &mut entry.supplies.ammunition[Ammo::Missiles].count,
             &input,
             eligible,
             &content.missiles,
@@ -202,19 +203,17 @@ impl Battle {
 
     #[must_use]
     pub fn supplies(&self, actor: &rooms::Actor, entry: &IntroEntryState) -> missiles::Supplies {
-        self.cannon.supplies(
-            actor,
-            entry.supplies.ammunition[Ammunition::Missiles].current,
-        )
+        self.cannon
+            .supplies(actor, entry.supplies.ammunition[Ammo::Missiles].count)
     }
 }
 
 impl Actors {
     pub(super) fn waiting(file: ActorFile, settings: Settings) -> Self {
         let intro_file = IntroFile {
-            energy: file.energy.current,
+            energy: file.energy.count,
             supplies: Supplies {
-                energy_capacity: file.energy.maximum,
+                energy_capacity: file.energy.capacity,
                 ammunition: file.ammunition,
                 reserves: file.reserves,
             },
@@ -243,25 +242,25 @@ impl Actors {
     }
 
     #[must_use]
-    pub const fn energy(&self) -> Option<Supply> {
+    pub const fn energy(&self) -> Option<Stock> {
         let current = match (&self.rooms, self.entry.samus) {
             (Some(room), _) => room.actor.health.energy.whole.get(),
             (None, Presence::Waiting { energy }) => energy,
             (None, Presence::Created { .. }) => return None,
         };
-        Some(Supply {
-            current,
-            maximum: self.entry.supplies.energy_capacity,
+        Some(Stock {
+            count: current,
+            capacity: self.entry.supplies.energy_capacity,
         })
     }
 
     #[must_use]
-    pub fn ammunition(&self, kind: Ammunition) -> Supply {
+    pub fn ammunition(&self, kind: Ammo) -> Stock {
         self.entry.supplies.ammunition[kind]
     }
 
     #[must_use]
-    pub const fn reserves(&self) -> Supply {
+    pub const fn reserves(&self) -> Stock {
         self.entry.supplies.reserves
     }
 
@@ -280,9 +279,9 @@ impl Actors {
 
     pub(super) fn equip(&mut self, equipment: Equipment) -> Result<(), Fault> {
         let change = EquipmentChange {
-            missiles: Supply {
-                current: equipment.missiles,
-                maximum: equipment.missile_capacity,
+            missiles: Stock {
+                count: equipment.missiles,
+                capacity: equipment.missile_capacity,
             },
             map: match equipment.buttons {
                 ButtonSetting::Default => ControlMapChoice::Default,

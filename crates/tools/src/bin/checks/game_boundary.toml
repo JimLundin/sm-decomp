@@ -36,7 +36,7 @@ leaks = [
 ]
 
 ["crates/game/src/production/blackout/hud.rs"]
-decisions = 13
+decisions = 12
 leaks = [
     "4.1, #1000 decision 4: fixed model inputs",
 ]
