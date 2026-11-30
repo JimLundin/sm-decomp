@@ -377,7 +377,11 @@ fn building_the_room_gives_its_blocks_its_doors_by_cell_and_its_screens() {
         "a door block whose place the room's doors lack is content the world rules out"
     );
     let mut geometry = built.geometry.clone();
-    geometry.cells_mut().get_mut(types::Cell { x: 2, y: 1 }).unwrap().kind = types::room_cell::CellKind::Solid;
+    geometry
+        .cells_mut()
+        .get_mut(types::Cell { x: 2, y: 1 })
+        .unwrap()
+        .kind = types::room_cell::CellKind::Solid;
     let cells: Vec<_> = door_cells(&rooms().world, built.id, &geometry)
         .unwrap()
         .iter()

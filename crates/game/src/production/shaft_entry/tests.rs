@@ -1,6 +1,8 @@
 use super::*;
 use data::level::{BlockKind, cell};
-use types::room_cell::{DoorMark, DoorPlace, Inside, MarkMeaning, ReactingMark};
+use types::room_cell::{
+    DoorMark, DoorPlace, Inside, MarkMeaning, ReactingMark, SlopeMark, TerrainGeometry,
+};
 use types::{Flip, Picture};
 
 const ESCAPE: Setup = Setup {
@@ -56,7 +58,11 @@ fn escape_seals_keep_the_look_and_complete_mark_for_every_cell_kind() {
     let marks = [
         Mark::Number(231),
         Mark::Door(DoorMark {
-            door: DoorPlace::new(51).unwrap(),
+            door: DoorPlace(51),
+            flag: true,
+        }),
+        Mark::Slope(SlopeMark {
+            geometry: TerrainGeometry::Quarters([[true, false], [false, true]]),
             flag: true,
         }),
         Mark::Reach(-40),

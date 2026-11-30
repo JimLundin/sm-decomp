@@ -165,9 +165,8 @@ fn view_bytes(hud: BgMode, room: BgMode, lines: u8, affine: bool, transform: &Mo
 pub(super) fn seeded(record: &FrameRecord) -> Result<State, Outcome> {
     let mut state = observed(record)?;
     let (_, cells) = recorded_cells(record)?;
-    state.packed_slopes = packed_slopes(
-        cells.map(|(word, mark)| Block::new(u16::from_le_bytes(word), mark).kind),
-    );
+    state.packed_slopes =
+        packed_slopes(cells.map(|(word, mark)| Block::new(u16::from_le_bytes(word), mark).kind));
     Ok(state)
 }
 

@@ -1,8 +1,8 @@
-use std::collections::BTreeMap;
 use crate::state::video::{BgMode, Mode7, Mode7Select};
 use data::assets::world::{DoorRule, RoomSetup};
 use data::level::{BlockKind, Slope};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use types::ceres_shaft::ShaftView;
 use types::room_cell::{CellKind, Mark, RoomCell};
 use types::shaft_entry::{
@@ -136,12 +136,14 @@ impl Default for State {
 }
 
 pub fn packed_slopes(kinds: impl IntoIterator<Item = BlockKind>) -> BTreeMap<usize, Slope> {
-    kinds.into_iter().enumerate().filter_map(|(index, kind)| {
-        match kind {
+    kinds
+        .into_iter()
+        .enumerate()
+        .filter_map(|(index, kind)| match kind {
             BlockKind::Slope(slope) => Some((index, slope)),
             _ => None,
-        }
-    }).collect()
+        })
+        .collect()
 }
 
 impl State {
