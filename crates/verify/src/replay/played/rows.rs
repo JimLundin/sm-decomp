@@ -2,8 +2,8 @@ use crate::cache::Cache;
 use crate::lock::{Lock, Row, RowId};
 use crate::replay::cache_failure;
 use crate::replay::readers::record;
+use crate::replay::seeds;
 use crate::replay::{data_failure, result::Outcome};
-use crate::report::seeds;
 use oracle_record::FrameRecord;
 use std::path::Path;
 

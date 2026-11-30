@@ -76,7 +76,7 @@ impl<'a> Seeds<'a> {
     }
 }
 
-pub(super) fn movie(capture: &str) -> Option<&str> {
+fn movie(capture: &str) -> Option<&str> {
     capture.split('-').next()
 }
 

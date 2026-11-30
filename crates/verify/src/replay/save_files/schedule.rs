@@ -1,8 +1,8 @@
 use crate::cache::Cache;
 use crate::lock::{RowId, Start};
 use crate::replay::cache_failure;
+use crate::replay::seeds;
 use crate::replay::{Sources, data_failure, index::Case, readers::record, result::Outcome};
-use crate::report::seeds;
 use game::exact::save_files::BootProgress;
 use serde::{Deserialize, Serialize};
 use types::save_files::{BatteryImage, IMAGE_BYTES, PAYLOAD_WORDS};
