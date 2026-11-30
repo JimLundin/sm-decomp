@@ -6,7 +6,6 @@ mod inputs;
 
 use super::intro_sources::{self, Join};
 use super::{Sources, compare::Observation, data_failure, index::Case, readers, result::Outcome};
-use data::rom::Rom;
 use game::{
     production::{
         Production, ProductionContent, ProductionRules, ProductionSeed,
@@ -14,6 +13,7 @@ use game::{
     },
     state::owned::OwnedState,
 };
+use import::rom::Rom;
 use oracle_record::FrameRecord;
 use types::{Colour, PALETTE_SLOTS, Palette, ROW_COLOURS};
 

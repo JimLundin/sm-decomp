@@ -1,5 +1,6 @@
 use super::*;
 use crate::rom::Rom;
+use data::pose::{PoseFacing, Shot, ShotDirection};
 
 #[test]
 fn every_movement_type_round_trips_and_1c_is_an_error() {
@@ -35,7 +36,7 @@ fn every_facing_byte_round_trips() {
 #[test]
 fn an_entry_decodes_field_by_field() {
     // Pose 2 and pose $A6's layout: left, movement, next, shot, y offset, -, radius, -.
-    let poses = Poses::decode(&[
+    let poses = decode_poses(&[
         0x04, 0x00, 0xFF, 0x07, 0x06, 0x00, 0x15, 0x00, // facing left, normal
         0x08, 0x0F, 0x01, 0xFA, 0xFC, 0x00, 0x15, 0x00, // a transition
         0x00, // a partial entry
@@ -72,7 +73,7 @@ fn a_bad_movement_type_or_shot_names_its_pose() {
     let mut bytes = [0_u8; 16];
     bytes[9] = 0x1C;
     assert_eq!(
-        Poses::decode(&bytes),
+        decode_poses(&bytes),
         Err(PoseError::MovementType {
             pose: PoseId(1),
             value: 0x1C
@@ -81,7 +82,7 @@ fn a_bad_movement_type_or_shot_names_its_pose() {
     bytes[9] = 0;
     bytes[3] = 0x0A;
     assert_eq!(
-        Poses::decode(&bytes),
+        decode_poses(&bytes),
         Err(PoseError::Shot {
             pose: PoseId(0),
             value: 0x0A
@@ -104,7 +105,7 @@ fn the_pose_table_decodes_as_the_bank_log_says() {
     let Some(cartridge) = rom() else {
         return;
     };
-    let poses = Poses::load(cartridge.lorom()).unwrap();
+    let poses = crate::samus::rom_tables::poses(cartridge.lorom()).unwrap();
     assert_eq!(poses.len(), POSE_COUNT);
     // $91:B629, pose 0: facing forward, power suit.
     assert_eq!(

@@ -309,7 +309,7 @@ fn assert_clock_sprite(
 #[ignore = "pinned record cache and player ROM"]
 fn warning_clock_holds_across_the_first_passage_steps() {
     let sources = super::played::tests::sources();
-    let rom = data::rom::Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
+    let rom = import::rom::Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
     let figures = import::countdown::import(rom.lorom()).unwrap();
     let witness = |row: &str, checks: &[(u64, u8, u8, bool)]| {
         let cache = super::row_cache(&sources, row, 1612).unwrap();

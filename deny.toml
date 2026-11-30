@@ -21,7 +21,7 @@ deny = [
   { crate = "data", wrappers = ["import", "game", "app", "oracle", "verify"], reason = "crates/README.md: only these crates depend on data" },
   { crate = "game", wrappers = ["app", "verify"], reason = "rule 2: nothing below app or verify depends on game" },
   # Only the importer knows the ROM's layout: game and data never reach it.
-  { crate = "import", wrappers = ["app", "verify", "tools"], reason = "rule 2: game and data don't depend on import" },
+  { crate = "import", wrappers = ["verify", "tools"], reason = "rule 2: game, data and app do not depend on import" },
   # Verification and the oracle: no engine crate reaches them (rule 1); oracle depends only on
   # data and its record types (rule 3).
   { crate = "oracle", wrappers = ["tools"], reason = "rule 1: engine crates don't depend on oracle" },

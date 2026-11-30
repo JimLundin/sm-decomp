@@ -5,6 +5,7 @@ use crate::replay::{
     readers::ActualReader,
     runner, touched_cells,
 };
+use data::level::slope::{SHAPES, SQUARE_SHAPES, Slopes, Square, Surface};
 use game::production::{ProductionContent, ProductionRules, ProductionSeed};
 
 fn source() -> (PathBuf, PathBuf) {
@@ -245,7 +246,10 @@ fn native_search_actual_query_refusal_retains_complete_state_and_output() {
     let mut retained = Some(output.clone());
     // A room of one cell refuses the cells her step asks, so the candidate must not be retained.
     let air = data::level::cell::room_cell(data::level::Block::default(), None).unwrap();
-    let slopes = data::level::slope::Slopes::decode(&[0; 20], &[0; 512], &[0; 128]);
+    let slopes = Slopes::from_shapes(
+        vec![Square::default(); SQUARE_SHAPES],
+        vec![Surface::default(); SHAPES],
+    );
     inputs.input.world = game::production::world::MovementWorld::new(
         world_blocks::RoomCells::new(1, vec![air]).unwrap(),
         game::production::room_loading::content([], &slopes).unwrap(),

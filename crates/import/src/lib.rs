@@ -3,28 +3,38 @@
 //! formats, which `data` holds; `game` never depends on this crate.
 
 pub mod actors;
+mod address_map;
 pub mod audio;
+pub mod blocks;
+mod compression;
 pub mod countdown;
 pub mod discovery;
 pub mod enemy;
+pub mod explosion;
 pub mod flashback;
 pub mod flight;
 pub mod hud;
 pub mod intro;
 pub mod landing_site;
+mod level;
+pub mod map;
 pub mod palette;
 pub mod playback;
+mod plm;
 pub mod projectile;
 pub mod ridley_flyby;
 pub mod ridley_picture;
 pub mod ridley_ribs;
 pub mod ridley_warning;
+pub mod rom;
+pub mod room;
 pub mod room_effects;
 pub mod samus;
+pub mod save_files;
 pub mod shaft;
+pub mod slope;
+pub mod spritemap;
 pub mod start;
 pub mod tileset;
 pub mod world;
-
-pub mod explosion;
 pub mod zebes;

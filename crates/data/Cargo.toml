@@ -10,7 +10,6 @@ description = "Records, IDs and platform types, with ROM readers for retained fo
 canonical = { path = "../canonical" }
 types = { path = "../clean/types" }
 serde = { workspace = true, features = ["derive"] }
-sha2.workspace = true
 
 [lints]
 workspace = true

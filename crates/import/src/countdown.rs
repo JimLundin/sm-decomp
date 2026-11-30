@@ -1,6 +1,6 @@
 //! The countdown word and its ten digit drawings from bank 80.
+use crate::rom::{AddressError, Lorom, RomAddress};
 use data::assets::countdown::{Figures, IndirectHdmaStart};
-use data::rom::{AddressError, Lorom, RomAddress};
 use data::spritemap::Spritemap;
 
 /// Load the drawings used by the countdown picture.
@@ -8,11 +8,11 @@ use data::spritemap::Spritemap;
 /// # Errors
 /// A map or pointer outside the player image is refused.
 pub fn import(rom: Lorom<'_>) -> Result<Figures, AddressError> {
-    let frame = Spritemap::load(rom, RomAddress::new(0x80, 0xa060))?;
+    let frame = crate::spritemap::load(rom, RomAddress::new(0x80, 0xa060))?;
     let pointers = rom.read(RomAddress::new(0x80, 0x9fd4), 20)?;
     let mut digits = std::array::from_fn(|_| Spritemap::default());
     for (digit, pointer) in digits.iter_mut().zip(pointers.as_chunks::<2>().0) {
-        *digit = Spritemap::load(rom, RomAddress::new(0x80, u16::from_le_bytes(*pointer)))?;
+        *digit = crate::spritemap::load(rom, RomAddress::new(0x80, u16::from_le_bytes(*pointer)))?;
     }
     Ok(Figures { frame, digits })
 }

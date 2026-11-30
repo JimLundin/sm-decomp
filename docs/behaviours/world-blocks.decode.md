@@ -151,7 +151,7 @@ Production never holds one: `room_loading::content` builds the places empty and 
 steps the blocks (`blocks/missing-requests` stays the Unsupported boundary), and the replay
 baseline stores no State schema, so no receipt moves. The 1 to 32,767 bound leaves the model:
 the vector file's reader keeps it on a show's frames, a first wait and a wait. The importer
-keeps it on a show's frames (`crates/data/src/blocks.rs`); it reads a first wait unchecked, and
+keeps it on a show's frames (`crates/import/src/blocks.rs`); it reads a first wait unchecked, and
 that check comes with a later import round, which the root schedules. No content of the game is
 outside it (§The importer's scan).
 

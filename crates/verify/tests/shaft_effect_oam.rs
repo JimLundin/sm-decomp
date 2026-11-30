@@ -1,8 +1,8 @@
 //! Scoped proof of the effect spritemap encoder with a borrowed native origin.
 
-use data::rom::Rom;
 use game::intent::on_screen;
 use game::state::video::NmiBatch;
+use import::rom::Rom;
 use std::path::PathBuf;
 use types::Pair;
 use verify::cache::Cache;

@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
+use crate::rom::{Lorom, RomAddress};
 use data::assets::audio::{Envelope, Instrument, SampleId, SampleSource, TimbreId};
-use data::rom::{Lorom, RomAddress};
 use sha2::{Digest as _, Sha256};
 
 use super::ImportError;
@@ -65,7 +65,8 @@ pub(super) struct Upload<'rom>(Vec<Region<'rom>>);
 impl<'rom> Upload<'rom> {
     pub(super) fn read(rom: Lorom<'rom>, pointer: RomAddress) -> Result<Self, ImportError> {
         let address = rom.read(pointer, 3).map_err(ImportError::Address)?;
-        let address = RomAddress::from_long(address.try_into().map_err(|_| ImportError::Upload)?);
+        let address =
+            crate::rom::address_from_long(address.try_into().map_err(|_| ImportError::Upload)?);
         let bytes = rom.from(address).map_err(ImportError::Address)?;
         Self::parse(bytes)
     }

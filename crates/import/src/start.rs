@@ -1,9 +1,9 @@
 //! The importer of the new game's start: the room it begins in and her place across it, the
 //! only code that knows where the original keeps them.
 
+use crate::rom::{AddressError, Lorom, RomAddress};
 use data::assets::art::{Colour, ROW_COLOURS};
 use data::assets::start::NewGame;
-use data::rom::{AddressError, Lorom, RomAddress};
 use data::room::RoomKey;
 
 /// The table of each area's list of starts, and the station's place in it.
@@ -128,7 +128,7 @@ impl From<AddressError> for HudError {
 /// # Errors
 /// The start is outside the supported Ceres load recipe, or its content is malformed.
 pub fn hud(rom: Lorom<'_>, start: &NewGame) -> Result<data::assets::start::Hud, HudError> {
-    let loaded = data::room::decode(rom, start.room).map_err(|_| HudError::RoomData)?;
+    let loaded = crate::room::decode(rom, start.room).map_err(|_| HudError::RoomData)?;
     if loaded.area != data::room::Area::Ceres {
         return Err(HudError::Room);
     }
@@ -139,7 +139,7 @@ pub fn hud(rom: Lorom<'_>, start: &NewGame) -> Result<data::assets::start::Hud, 
 }
 
 /// Each of the three preview rows reads the five highest mask bits left to right.
-fn map_masks(rom: Lorom<'_>, state: &data::room::RoomState) -> Result<[u16; 3], HudError> {
+fn map_masks(rom: Lorom<'_>, state: &crate::room::RoomState) -> Result<[u16; 3], HudError> {
     // The elevator FX table entry registers its effect in the HDMA bank, which becomes
     // the high byte of the first mask. Its registration is the supported load recipe.
     const ELEVATOR_FX: u8 = 0x2a;
@@ -176,13 +176,13 @@ fn map_masks(rom: Lorom<'_>, state: &data::room::RoomState) -> Result<[u16; 3], 
 
 fn preview(
     rom: Lorom<'_>,
-    loaded: &data::room::Room,
+    loaded: &crate::room::Room,
     start: &NewGame,
     masks: [u16; 3],
 ) -> Result<data::assets::start::MapPreview, HudError> {
-    use data::map::{AreaMaps, MAP_ROWS, PAGE_COLUMNS};
+    use data::map::{MAP_ROWS, PAGE_COLUMNS};
 
-    let map = AreaMaps::load(rom)?
+    let map = crate::map::load(rom)?
         .0
         .into_iter()
         .find(|map| map.area == loaded.area)

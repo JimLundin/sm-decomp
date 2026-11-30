@@ -2,7 +2,7 @@
 
 mod run;
 
-use data::rom::{AddressError, Lorom, RomAddress};
+use data::save_files::Layout;
 use enum_map::EnumMap;
 use save_files::SaveFormat;
 use types::file_select::Slot::{First, Second, Third};
@@ -13,68 +13,9 @@ use types::save_files::{
 
 use crate::state::sram::{Check, Checks, SaveFile, SaveRam, Unused};
 
-const MAP_AREAS: usize = 6;
-const PACKED_BYTES: usize = 327;
-
 /// The original cartridge format, including map projection order.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Format {
-    completed: CompletionMark,
-    incomplete: CompletionMark,
-    projection: [Vec<u8>; MAP_AREAS],
-}
-
-/// A missing or malformed save-format asset.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ImportFault {
-    /// The ROM data is missing.
-    Address(AddressError),
-    /// The two marks are indistinguishable.
-    CompletionMarks,
-    /// The area lists do not fill the packed map.
-    ProjectionLength,
-}
-
-impl Format {
-    /// Read format data from the cartridge ROM.
-    ///
-    /// # Errors
-    /// Returns an error for missing marks, pointers or byte lists, or an invalid total length.
-    pub fn load(rom: Lorom<'_>) -> Result<Self, ImportFault> {
-        let read = |bank, address, len| {
-            rom.read(RomAddress::new(bank, address), len)
-                .map_err(ImportFault::Address)
-        };
-        let mark = |address| {
-            let mut mark = [0; MARK_BYTES];
-            mark.copy_from_slice(read(0x80, address, MARK_BYTES)?);
-            Ok(CompletionMark(mark))
-        };
-        let completed = mark(0x82b9)?;
-        let incomplete = mark(0x82ad)?;
-        if completed == incomplete {
-            return Err(ImportFault::CompletionMarks);
-        }
-        let counts = read(0x81, 0x8131, MAP_AREAS)?;
-        let pointers = read(0x81, 0x82d6, MAP_AREAS * 2)?;
-        let mut projection = std::array::from_fn(|_| Vec::new());
-        for ((list, &count), &pointer) in projection
-            .iter_mut()
-            .zip(counts)
-            .zip(pointers.as_chunks::<2>().0)
-        {
-            *list = read(0x81, u16::from_le_bytes(pointer), usize::from(count))?.to_vec();
-        }
-        if projection.iter().map(Vec::len).sum::<usize>() != PACKED_BYTES {
-            return Err(ImportFault::ProjectionLength);
-        }
-        Ok(Self {
-            completed,
-            incomplete,
-            projection,
-        })
-    }
-}
+pub struct Format(pub Layout);
 
 const fn pair(check: Check) -> CheckPair {
     CheckPair {
@@ -92,11 +33,11 @@ const fn check(pair: CheckPair) -> Check {
 
 impl SaveFormat for Format {
     fn completed_mark(&self) -> CompletionMark {
-        self.completed
+        self.0.completed
     }
 
     fn incomplete_mark(&self) -> CompletionMark {
-        self.incomplete
+        self.0.incomplete
     }
 
     fn encode(&self, run: &RunSnapshot) -> EncodedRun {
@@ -268,7 +209,7 @@ fn pattern(words: &mut [[u8; 2]], end: usize) {
 #[cfg(test)]
 impl Format {
     pub(crate) fn test_format() -> Self {
-        Self {
+        Self(Layout {
             completed: CompletionMark([1; MARK_BYTES]),
             incomplete: CompletionMark([2; MARK_BYTES]),
             projection: [
@@ -279,7 +220,7 @@ impl Format {
                 Vec::new(),
                 vec![0; 323],
             ],
-        }
+        })
     }
 }
 

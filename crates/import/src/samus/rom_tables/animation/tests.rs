@@ -1,10 +1,11 @@
 use super::*;
 use crate::rom::Rom;
+use data::pose::animation::{SCREW_ATTACK_WALL_JUMP_FRAME, WALL_JUMP_FRAME};
 
 #[test]
 fn a_looping_list_decodes_every_offset() {
     // $91:B222's shape: a delay, a delay, go back one byte.
-    let list = DelayList::decode(&[0x02, 0x10, 0xFE, 0x01, 0x55]).unwrap();
+    let list = decode_delays(&[0x02, 0x10, 0xFE, 0x01, 0x55]).unwrap();
     assert_eq!(list.at(AnimationFrame(0)), Some(DelayItem::Delay(2)));
     assert_eq!(list.at(AnimationFrame(1)), Some(DelayItem::Delay(0x10)));
     assert_eq!(
@@ -19,12 +20,12 @@ fn a_looping_list_decodes_every_offset() {
 
 #[test]
 fn the_first_nybble_is_ignored_and_operands_are_read() {
-    let list = DelayList::decode(&[0x03, 0x8D, 0x02]).unwrap();
+    let list = decode_delays(&[0x03, 0x8D, 0x02]).unwrap();
     assert_eq!(
         list.at(AnimationFrame(1)),
         Some(DelayItem::Instruction(Instruction::Transition(PoseId(2))))
     );
-    let morph = DelayList::decode(&[0x01, 0xF9, 0x02, 0x00, 0x1D, 0x31, 0x79, 0x7D]).unwrap();
+    let morph = decode_delays(&[0x01, 0xF9, 0x02, 0x00, 0x1D, 0x31, 0x79, 0x7D]).unwrap();
     assert_eq!(
         morph.at(AnimationFrame(1)),
         Some(DelayItem::Instruction(Instruction::ByItemsAndSpeed {
@@ -40,9 +41,7 @@ fn the_first_nybble_is_ignored_and_operands_are_read() {
         }))
     );
     assert_eq!(
-        DelayList::decode(&[0xF2, 0xFF])
-            .unwrap()
-            .at(AnimationFrame(0)),
+        decode_delays(&[0xF2, 0xFF]).unwrap().at(AnimationFrame(0)),
         Some(DelayItem::Instruction(Instruction::NoOp(0xF2)))
     );
 }
@@ -51,15 +50,15 @@ fn the_first_nybble_is_ignored_and_operands_are_read() {
 fn a_wall_jump_reaches_past_its_first_end_and_a_list_without_one_fails() {
     let mut bytes = vec![0xFB, 0x05, 0xFF];
     bytes.resize(0x20, 0xFF);
-    let list = DelayList::decode(&bytes).unwrap();
+    let list = decode_delays(&bytes).unwrap();
     // Its screw attack sequence's first frame, $15 bytes on, is the last it decodes.
     assert_eq!(
         list.at(AnimationFrame(0x15)),
         Some(DelayItem::Instruction(Instruction::Loop))
     );
     assert_eq!(list.at(AnimationFrame(0x16)), None);
-    assert_eq!(DelayList::decode(&[0x01; 0x101]), None);
-    assert_eq!(DelayList::decode(&[0x01, 0xFD]), None);
+    assert_eq!(decode_delays(&[0x01; 0x101]), None);
+    assert_eq!(decode_delays(&[0x01, 0xFD]), None);
 }
 
 /// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
@@ -77,8 +76,8 @@ fn the_delay_lists_decode_as_the_bank_log_says() {
     let Some(cartridge) = rom() else {
         return;
     };
-    let poses = Poses::load(cartridge.lorom()).unwrap();
-    let delays = AnimationDelays::load(cartridge.lorom(), &poses).unwrap();
+    let poses = crate::samus::rom_tables::poses(cartridge.lorom()).unwrap();
+    let delays = crate::samus::rom_tables::animation::delays(cartridge.lorom(), &poses).unwrap();
     let delay = |pose: u16, frame: u16| delays.of(PoseId(pose))?.at(AnimationFrame(frame));
     // $91:B298, poses 1 and 2: four 10-frame breaths, health check, four 8-frame, back 4.
     assert_eq!(delay(2, 0), Some(DelayItem::Delay(0x0A)));
@@ -118,8 +117,8 @@ fn a_spin_jumps_list_runs_on_to_its_wall_jump_frame() {
     let Some(cartridge) = rom() else {
         return;
     };
-    let poses = Poses::load(cartridge.lorom()).unwrap();
-    let delays = AnimationDelays::load(cartridge.lorom(), &poses).unwrap();
+    let poses = crate::samus::rom_tables::poses(cartridge.lorom()).unwrap();
+    let delays = crate::samus::rom_tables::animation::delays(cartridge.lorom(), &poses).unwrap();
     let delay = |pose: u16, frame: u16| delays.of(PoseId(pose))?.at(AnimationFrame(frame));
     // $91:B384, the spin jump's poses $19 and $1A, and $91:B391, the space jump's $1B and
     // $1C: back 8 bytes at frame 9, then the wall jump eligible frame's 8-frame delay
@@ -151,9 +150,9 @@ fn a_spin_jumps_list_runs_on_to_its_wall_jump_frame() {
 #[test]
 fn a_list_decodes_through_the_frame_reached_past_its_end() {
     let bytes = [0x04, 0xFE, 0x01, 0x08, 0xFF, 0x00];
-    let list = DelayList::decode(&bytes).unwrap();
+    let list = decode_delays(&bytes).unwrap();
     assert_eq!(list.len(), 3);
-    let through = DelayList::decode_through(&bytes, Some(AnimationFrame(3))).unwrap();
+    let through = decode_through(&bytes, Some(AnimationFrame(3))).unwrap();
     assert_eq!(through.at(AnimationFrame(3)), Some(DelayItem::Delay(8)));
     assert_eq!(through.byte(AnimationFrame(3)), Some(8));
 }

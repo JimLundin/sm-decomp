@@ -3,9 +3,9 @@
 //! The decoder emits it beside the content, for verification and tools only. Engine code
 //! refers to content by ID and never reads it (K1).
 
-use crate::id::RoomId;
 use crate::rom::RomAddress;
 use crate::room::StateIndex;
+use data::id::RoomId;
 
 /// A record of a room state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

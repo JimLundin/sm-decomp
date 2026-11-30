@@ -72,8 +72,8 @@ pub(in crate::replay) fn admit(
     tape_hash: &str,
 ) -> Result<(ProductionSeed, ProductionContent), Outcome> {
     let image = std::fs::read(&sources.rom).map_err(|_| data_failure(None, "opening Ceres ROM"))?;
-    let rom =
-        data::rom::Rom::new(image).map_err(|_| data_failure(None, "opening Ceres ROM identity"))?;
+    let rom = import::rom::Rom::new(image)
+        .map_err(|_| data_failure(None, "opening Ceres ROM identity"))?;
     let bank = import::audio::resident_ceres(&rom, MAGNET_STAIRS_ROOM)
         .map_err(|_| data_failure(None, "opening Ceres room audio import"))?;
     if bank.content != tape.content

@@ -9,46 +9,11 @@ use sha2::{Digest as _, Sha256};
 /// Bytes in a `LoROM` bank's ROM half, `$8000-$FFFF`.
 const BANK_BYTES: usize = 0x8000;
 
-/// A SNES address in the cartridge's ROM: a bank and the 16-bit offset inside it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct RomAddress {
-    /// The bank, 0x80-0xFF as the original's pointers name them (or the 0x00-0x7D mirror).
-    pub bank: u8,
-    /// The offset inside the bank; ROM is at 0x8000-0xFFFF.
-    pub offset: u16,
-}
+pub use data::address::RomAddress;
 
-impl RomAddress {
-    /// The address `bank:offset`.
-    #[must_use]
-    pub const fn new(bank: u8, offset: u16) -> Self {
-        Self { bank, offset }
-    }
-
-    /// The address of a 24-bit pointer as the original stores it: offset low, high, bank.
-    #[must_use]
-    pub const fn from_long(bytes: [u8; 3]) -> Self {
-        let [low, high, bank] = bytes;
-        Self {
-            bank,
-            offset: u16::from_le_bytes([low, high]),
-        }
-    }
-
-    /// The 24-bit value the original stores for this address, `$BBOOOO`.
-    #[must_use]
-    pub fn long(self) -> u32 {
-        (u32::from(self.bank) << 16) | u32::from(self.offset)
-    }
-
-    /// The address `count` bytes on in the same bank, or `None` if that leaves the bank.
-    #[must_use]
-    pub fn advance(self, count: usize) -> Option<Self> {
-        let offset = u16::try_from(count)
-            .ok()
-            .and_then(|count| self.offset.checked_add(count))?;
-        Some(Self { offset, ..self })
-    }
+/// Read a 24-bit cartridge pointer, with the offset's low byte first.
+pub(crate) const fn address_from_long([low, high, bank]: [u8; 3]) -> RomAddress {
+    RomAddress::new(bank, u16::from_le_bytes([low, high]))
 }
 
 /// An address that names no byte of the image.

@@ -2,14 +2,14 @@
 
 use std::num::NonZeroU16;
 
+use crate::compression::{DecompressError, decompress};
+use crate::rom::{AddressError, Lorom, RomAddress};
 use data::assets::zebes::{
     BrokenContent, CaptionContent, CaptionHolds, Colour, ColourEffect, ColourEffectRef,
     ColourSample, DrawingPages, EffectContent, EffectEnd, PageRefs, PaletteRef, PixelPoint,
     PlacedPicture, PlanetPictures, SpriteGraphicsRef, SpritePictureRef, StarField, TileGraphicsRef,
     TileMapRef, Zebes, ZebesScene,
 };
-use data::compression::{DecompressError, decompress};
-use data::rom::{AddressError, Lorom, RomAddress};
 use data::spritemap::Spritemap;
 
 /// Why the flight's content could not be imported.
@@ -155,7 +155,7 @@ fn picture(
         return Err(Fault::Layout);
     }
     let address = RomAddress::new(0x8c, word(rom, RomAddress::new(SCENE, list))?);
-    let drawing = Spritemap::load(rom, address)?;
+    let drawing = crate::spritemap::load(rom, address)?;
     if drawing.entries.is_empty() || drawing.entries.len() >= 128 {
         return Err(Fault::Layout);
     }

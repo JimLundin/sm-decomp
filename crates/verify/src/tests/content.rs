@@ -2,8 +2,9 @@
 
 use core::num::Wrapping;
 use data::plm::PlmKind;
-use data::rom::{Lorom, Rom, RomAddress};
-use data::room::{RoomKey, decode};
+use data::room::RoomKey;
+use import::rom::{Lorom, Rom, RomAddress};
+use import::room::decode;
 use run_progress::{Pickup, Supply};
 use std::collections::{BTreeMap, BTreeSet};
 use types::{Beam, Item, LocationId};
@@ -17,12 +18,11 @@ fn player_rom() -> Rom {
 #[test]
 #[ignore = "requires the player's ROM"]
 fn every_selectable_pose_has_a_unique_valid_clip() {
-    use data::pose::animation::{AnimationDelays, RunPaces};
     use samus_appearance::{Control, Instruction};
     let rom = player_rom();
-    let poses = data::pose::Poses::load(rom.lorom()).unwrap();
-    let delays = AnimationDelays::load(rom.lorom(), &poses).unwrap();
-    let paces = RunPaces::load(rom.lorom()).unwrap();
+    let poses = import::samus::rom_tables::poses(rom.lorom()).unwrap();
+    let delays = import::samus::rom_tables::animation::delays(rom.lorom(), &poses).unwrap();
+    let paces = import::samus::rom_tables::animation::paces(rom.lorom()).unwrap();
     let clips = game::samus_appearance_bridge::Clips::import(&delays, &paces).unwrap();
     let poses = clips.poses();
     assert_eq!(poses.len(), data::assets::samus::map::MAP.len());

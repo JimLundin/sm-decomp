@@ -5,9 +5,8 @@ use std::collections::BTreeMap;
 use data::assets::samus::map;
 use data::pose::animation::{AnimationDelays, AnimationFrame, DelayItem};
 use data::pose::spritemap::{Half, SamusSpritemaps};
-use data::pose::tiles::{GRAPHICS_BANKS, Graphics, SamusTiles, TileDefinition};
+use data::pose::tiles::{Graphics, SamusTiles, TileDefinition};
 use data::pose::{PoseId, Poses};
-use data::rom::Lorom;
 use data::spritemap::Spritemap;
 use samus_appearance::Step;
 use samus_appearance::{
@@ -17,7 +16,7 @@ use types::Side;
 
 use crate::state::video::{RomWords, StandingStrips};
 
-/// ROM resources for the locked standing picture.
+/// Content for the locked standing picture.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Art {
     pub(crate) pictures: ElevatorArt<RomWords>,
@@ -27,24 +26,23 @@ pub struct Art {
 /// The required standing art is unavailable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
-    /// Pose, delay, sprite or upload tables failed to decode.
-    Tables,
     /// A displayed step is missing one of its body halves or a valid tile strip.
     Picture,
 }
 
 impl Art {
-    /// Read the picture and tile assets consumed by the standing rule.
+    /// Build the picture and tile assets consumed by the standing rule.
     ///
     /// # Errors
     ///
-    /// The player's ROM must have the two forward standing clips and all their visible art.
-    pub fn load(rom: Lorom<'_>) -> Result<Self, Fault> {
-        let poses = Poses::load(rom).map_err(|_| Fault::Tables)?;
-        let delays = AnimationDelays::load(rom, &poses).map_err(|_| Fault::Tables)?;
-        let maps = SamusSpritemaps::load(rom).map_err(|_| Fault::Tables)?;
-        let tiles = SamusTiles::load(rom, &delays, &poses).map_err(|_| Fault::Tables)?;
-        let graphics = Graphics::load(rom, GRAPHICS_BANKS).map_err(|_| Fault::Tables)?;
+    /// Both side-facing standing clips must have all their visible art.
+    pub fn from_tables(
+        poses: &Poses,
+        delays: &AnimationDelays,
+        maps: &SamusSpritemaps,
+        tiles: &SamusTiles,
+        graphics: Graphics,
+    ) -> Result<Self, Fault> {
         let standing = |side| {
             let id = map::MAP
                 .iter()
@@ -62,8 +60,7 @@ impl Art {
                 .filter(|(_, (_, item))| matches!(item, DelayItem::Delay(_)))
                 .map(|(index, (frame, _))| {
                     let step = Step(u8::try_from(index).map_err(|_| Fault::Picture)?);
-                    let art =
-                        step_art(id, frame, &maps, &tiles, &graphics).ok_or(Fault::Picture)?;
+                    let art = step_art(id, frame, maps, tiles, &graphics).ok_or(Fault::Picture)?;
                     Ok((step, art))
                 })
                 .collect::<Result<BTreeMap<_, _>, Fault>>()?;

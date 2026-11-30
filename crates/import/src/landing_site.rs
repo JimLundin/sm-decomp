@@ -1,8 +1,8 @@
 //! Import the standard graphics reached by the Landing Site loader.
 
+use crate::rom::{AddressError, Lorom, RomAddress};
 use data::assets::landing_site::{Fills, Graphics};
 use data::dma::BusAddress;
-use data::rom::{AddressError, Lorom, RomAddress};
 
 const SPRITES: RomAddress = RomAddress::new(0x9a, 0xd200);
 

@@ -3,14 +3,11 @@
 use super::word;
 use crate::replay::{connected, data_failure, movement, progress, result::Outcome};
 use crate::source;
-use data::{
-    assets::world,
-    rom::{Lorom, Rom, RomAddress},
-    room::RoomKey,
-};
+use data::{assets::world, room::RoomKey};
 use game::production::connected::inputs::Inputs;
 use game::production::{played, room_loading};
 use game::{exact::save_files::Format, production::save_files};
+use import::rom::{Lorom, Rom, RomAddress};
 use types::save_files::{BatteryImage, SaveFilesState};
 
 /// Cartridge state seeded from the complete physical image in an ordinary room.
@@ -25,7 +22,9 @@ impl Battery {
         rom: Lorom<'_>,
     ) -> Result<Self, Outcome> {
         let bad = || data_failure(None, "played cartridge seed");
-        let format = Format::load(rom).map_err(|_| bad())?;
+        let format = import::save_files::load(rom)
+            .map(Format)
+            .map_err(|_| bad())?;
         let image = BatteryImage::new(record.sram.to_vec()).ok_or_else(bad)?;
         let state = save_files::power_on(&format, &image);
         Ok(Self { format, state })
@@ -221,8 +220,8 @@ pub(in crate::replay) fn rooms(image: &Rom) -> Result<room_loading::Rooms, Outco
         tilesets,
         actors: import::actors::import(image.lorom()).map_err(|_| bad())?,
         samus: import::samus::palettes::import(image.lorom()).map_err(|_| bad())?,
-        slopes: data::level::slope::Slopes::load(image.lorom()).map_err(|_| bad())?,
-        reactions: data::blocks::Reactions::load(image.lorom()).map_err(|_| bad())?,
+        slopes: import::slope::load(image.lorom()).map_err(|_| bad())?,
+        reactions: import::blocks::load(image.lorom()).map_err(|_| bad())?,
     })
 }
 

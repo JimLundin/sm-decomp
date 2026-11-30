@@ -1,7 +1,7 @@
 use super::{ImportError, import, room};
+use crate::rom::{Lorom, RomAddress};
 use data::assets::intro::{Cue, GridSize, Picture, Shows, Step, StepAt, TextPlace};
 use data::level::Block;
-use data::rom::{Lorom, RomAddress};
 
 /// An image holding an invented scene where the importer reads one.
 struct Image(Vec<u8>);

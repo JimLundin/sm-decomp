@@ -314,8 +314,9 @@ fn check_placement(
 ) -> Result<(), Outcome> {
     use boss_ceres_ridley::Stage;
     use core::num::Wrapping;
-    use data::{assets::world::doorways::FALLING_TILE_TO_ELEVATOR, rom::Rom};
+    use data::assets::world::doorways::FALLING_TILE_TO_ELEVATOR;
     use game::production::room_loading;
+    use import::rom::Rom;
     use types::{Pair, RandomNumber, RandomSequence};
 
     let native_slots = super::steam::slots(&installed.wram)?;

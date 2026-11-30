@@ -159,7 +159,8 @@ pub(super) fn actual(turn: Option<OverlayTurn>) -> [Observation; 3] {
 fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
     use super::super::{open_rows, read_lock, tests::sources};
     use super::HALL;
-    use data::{assets::actors::BeaconColours, rom::Rom};
+    use data::assets::actors::BeaconColours;
+    use import::rom::Rom;
 
     // Four low bytes of the Mode 7 map are replaced together; the tile graphics in
     // the same words' upper bytes carry through.

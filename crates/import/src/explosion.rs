@@ -1,5 +1,7 @@
 //! Resolve the station explosion's art, placements and finite animation tracks at the ROM edge.
 
+use crate::compression::{DecompressError, decompress};
+use crate::rom::{AddressError, Lorom, RomAddress};
 use core::num::NonZeroU8;
 use data::assets::explosion::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, BurstGroup, BurstTrack,
@@ -8,8 +10,6 @@ use data::assets::explosion::{
     StationFlashStyle, Subpixels, TrackSample,
 };
 use data::assets::zebes::EffectContent;
-use data::compression::{DecompressError, decompress};
-use data::rom::{AddressError, Lorom, RomAddress};
 use data::spritemap::Spritemap;
 use enum_map::enum_map;
 
@@ -64,7 +64,7 @@ struct Drawings<'a> {
 impl Drawings<'_> {
     fn drawing(&mut self, name: String, pointer: u16) -> Result<SpriteDrawing, Fault> {
         let reference = DrawingReference(name);
-        let drawing = Spritemap::load(self.rom, RomAddress::new(0x8c, pointer))?;
+        let drawing = crate::spritemap::load(self.rom, RomAddress::new(0x8c, pointer))?;
         if drawing.entries.is_empty() || drawing.entries.len() > 128 {
             return Err(Fault::Layout);
         }

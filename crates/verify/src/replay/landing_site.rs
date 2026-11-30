@@ -10,7 +10,6 @@ use super::result::Outcome;
 use super::{Sources, data_failure, production_failure};
 use data::assets::landing_site::Graphics;
 use data::map::MapCells;
-use data::rom::Rom;
 use game::production::played::landing_site::{
     Area, AreaMaps, Entrance, ExploredMap, Phase, Placement, Run, ShadowTilemaps, State,
     VideoControl, Work,
@@ -24,6 +23,7 @@ use game::state::video::{
     BBusRegister, ColourWrite, DmaChannel, DmaControl, NmiBatch, Oam, OamEntry, Registers, Video,
     VideoMemory, VramWord,
 };
+use import::rom::Rom;
 use oracle_record::{Cut, FrameRecord};
 use types::sprite_budget::SlotsUsed;
 use types::{RandomNumber, RandomSequence};
@@ -38,7 +38,7 @@ pub(super) fn placement(
     let door = match door {
         0 => None,
         pointer => Some(
-            import::world::doorway(data::rom::RomAddress::new(0x83, pointer)).ok_or_else(bad)?,
+            import::world::doorway(import::rom::RomAddress::new(0x83, pointer)).ok_or_else(bad)?,
         ),
     };
     Ok((

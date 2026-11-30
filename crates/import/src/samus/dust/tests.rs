@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn dust_looks_keep_their_order_attributes_and_visible_durations() {
-    let mut image = vec![0; data::rom::Rom::SIZE];
+    let mut image = vec![0; crate::rom::Rom::SIZE];
     let rom = Lorom::new(&image);
     let at = rom.file_offset(LOOKS).unwrap();
     let initial = rom.file_offset(INITIAL_CLOCK).unwrap();

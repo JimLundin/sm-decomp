@@ -20,9 +20,9 @@ use crate::replay::readers::ExpectedCut;
 use crate::replay::{data_failure, result::Outcome};
 use crate::source::{self, WramByte, WramWord};
 use core::num::Wrapping;
-use data::rom::Rom;
 use game::production::played::intro::{self, FightInput, FrameEnd};
 use import::intro::{ListPlaces, Places};
+use import::rom::Rom;
 use oracle_record::FrameRecord;
 use screens_intro::{
     Equipment, FightReply, FlashbackRequest, IntroContent, IntroEvent, Language, MusicRequest,

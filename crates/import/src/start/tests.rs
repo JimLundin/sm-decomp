@@ -1,4 +1,4 @@
-use data::rom::Lorom;
+use crate::rom::Lorom;
 
 /// An invented image: Ceres's list of starts names an entry whose room, view and offsets are
 /// invented, and her row's colours are invented too.

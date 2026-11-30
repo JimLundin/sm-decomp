@@ -1,7 +1,7 @@
 //! Read the steam vent figures from the shared mounted and ordinary puff art.
 
+use crate::rom::{AddressError, Lorom, RomAddress};
 use data::assets::shaft::VentPictures;
-use data::rom::{AddressError, Lorom, RomAddress};
 use data::spritemap::Spritemap;
 
 const BANK: u8 = 0xa6;
@@ -43,7 +43,7 @@ fn direction(
             .read(pointer, 2)?
             .try_into()
             .map_err(|_| AddressError::PastEnd(pointer))?;
-        *map = Spritemap::load(rom, RomAddress::new(BANK, u16::from_le_bytes(bytes)))?;
+        *map = crate::spritemap::load(rom, RomAddress::new(BANK, u16::from_le_bytes(bytes)))?;
     }
     Ok(figures)
 }

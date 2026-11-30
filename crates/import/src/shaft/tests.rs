@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn station_assets_preserve_order_and_signed_coefficients() {
-    let mut image = vec![0; data::rom::Rom::SIZE];
+    let mut image = vec![0; crate::rom::Rom::SIZE];
     let empty = Lorom::new(&image);
     let overlay_at = empty.file_offset(OVERLAY).unwrap();
     let platform_at = empty.file_offset(PLATFORM).unwrap();

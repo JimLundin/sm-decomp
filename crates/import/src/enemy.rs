@@ -6,8 +6,8 @@
 //! header; that pointer is the species' stable key, and [`SpeciesMap`] gives each
 //! loaded species its dense [`SpeciesId`].
 
+use crate::rom::{AddressError, Lorom, RomAddress};
 use data::id::SpeciesId;
-use data::rom::{AddressError, Lorom, RomAddress};
 
 /// Species headers.
 const SPECIES_BANK: u8 = 0xa0;
@@ -324,7 +324,7 @@ pub fn species(rom: Lorom<'_>, key: SpeciesKey) -> Result<Species, EnemyError> {
             shot: routine(0x19),
         },
         death_animation: at(0x11),
-        tiles: RomAddress::from_long([byte(0x36), byte(0x37), byte(0x38)]),
+        tiles: crate::rom::address_from_long([byte(0x36), byte(0x37), byte(0x38)]),
         layer: byte(0x39),
         drops: at(0x1d),
         vulnerabilities: at(0x1e),

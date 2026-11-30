@@ -1,8 +1,8 @@
 //! Import the intro's three pad timelines as named holds.
 
+use crate::rom::{AddressError, Lorom, RomAddress};
 use core::num::NonZeroU16;
 use data::assets::playback::{PadAction, PadHold, PadSample, ScenePad};
-use data::rom::{AddressError, Lorom, RomAddress};
 
 /// Why a pad recording could not be imported.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

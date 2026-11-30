@@ -3,7 +3,7 @@
 use super::{Sources, camera, colours, frame, movement, seed, word};
 use crate::replay::result::Outcome;
 use crate::source;
-use data::rom::{Rom, RomAddress};
+use import::rom::{Rom, RomAddress};
 use interface_hud::{Dropped, NewArea, OutOfPlayInputs};
 use types::Parts as _;
 use world_doors::{Activity, Doors, FadeTime, Finishing, Inputs, Passage, Phase, Scene};

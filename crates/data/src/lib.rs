@@ -1,7 +1,6 @@
-pub mod address_map;
+pub mod address;
 pub mod assets;
 pub mod blocks;
-pub mod compression;
 pub mod digest;
 pub mod dma;
 pub mod id;
@@ -9,6 +8,6 @@ pub mod level;
 pub mod map;
 pub mod plm;
 pub mod pose;
-pub mod rom;
 pub mod room;
+pub mod save_files;
 pub mod spritemap;

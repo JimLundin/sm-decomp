@@ -354,7 +354,7 @@ pub(in crate::replay) fn seed(
     record: &FrameRecord,
 ) -> Result<(ProductionSeed, Content), Outcome> {
     let image = std::fs::read(path).map_err(|_| data_failure(None, "departure ROM file"))?;
-    let rom = data::rom::Rom::new(image).map_err(|_| data_failure(None, "departure ROM pin"))?;
+    let rom = import::rom::Rom::new(image).map_err(|_| data_failure(None, "departure ROM pin"))?;
     let content = load_content(rom.lorom())?;
     let station = explosion::seed_state(record, &content.station)?;
     let (carry, departure) = carry::origin(&station, record)?;
@@ -366,7 +366,7 @@ pub(in crate::replay) fn seed(
     Ok((ProductionSeed::Departure(Box::new(run)), content))
 }
 
-fn load_content(rom: data::rom::Lorom<'_>) -> Result<Content, Outcome> {
+fn load_content(rom: import::rom::Lorom<'_>) -> Result<Content, Outcome> {
     let station = import::explosion::import(rom)
         .map_err(|_| data_failure(None, "departure station content"))?;
     let flight =
@@ -390,9 +390,9 @@ pub(super) fn live_content(
     ),
 ) -> Result<game::production::escape_departure::Content, Outcome> {
     use data::assets::countdown::shaft_opening;
-    use data::pose::tiles::{GRAPHICS_BANKS, Graphics};
-    use data::rom::Rom;
     use game::production::{blackout, escape_departure};
+    use import::rom::Rom;
+    use import::samus::rom_tables::tiles;
 
     let image = Rom::new(std::fs::read(path).map_err(|_| data_failure(None, "departure ROM"))?)
         .map_err(|_| data_failure(None, "departure ROM pin"))?;
@@ -403,7 +403,7 @@ pub(super) fn live_content(
     Ok(escape_departure::Content {
         shaft: blackout::Content {
             figures,
-            graphics: Graphics::load(image.lorom(), GRAPHICS_BANKS)
+            graphics: tiles::graphics(image.lorom(), tiles::GRAPHICS_BANKS)
                 .map_err(|_| data_failure(None, "departure sprite graphics"))?,
             format,
             standing: content.standing.clone(),

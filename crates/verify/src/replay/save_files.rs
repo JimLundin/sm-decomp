@@ -6,12 +6,12 @@ use schedule::Request;
 pub use schedule::SaveSchedule;
 pub(super) use schedule::SaveSource;
 
-use data::rom::Rom;
 use game::exact::save_files::{Format, profile_from_bytes, progress_from_bytes};
 use game::production::save_files::{self, Input};
 use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules, ProductionSeed,
 };
+use import::rom::Rom;
 use save_files_model::{ChoiceStage, SaveCut, WriteStage};
 use types::save_files::{
     BatteryImage, ExploredCells, MAP_BYTES, PlayerProfile, Progress, RememberedMaps, blank_maps,
@@ -225,7 +225,9 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let raw =
         std::fs::read(&sources.rom).map_err(|_| data_failure(None, "save format ROM asset"))?;
     let rom = Rom::new(raw).map_err(|_| data_failure(None, "checked save format ROM"))?;
-    let format = Format::load(rom.lorom()).map_err(|_| data_failure(None, "save format assets"))?;
+    let format = import::save_files::load(rom.lorom())
+        .map(Format)
+        .map_err(|_| data_failure(None, "save format assets"))?;
 
     let schedule = case
         .save_steps

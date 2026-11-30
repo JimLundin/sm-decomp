@@ -7,12 +7,12 @@
 
 use std::num::NonZeroU16;
 
+use crate::rom::{AddressError, Lorom, RomAddress};
 use data::assets::flight::{
     Angle, Drift, Drifter, Keystroke, LabelPlace, LabelStep, Look, PieceOffset, RushSpeed, Scene,
     SceneSetup, SceneTurn, SpriteArt, SpriteLooks, SpritePictures, SpritePlacement, SpriteWrap,
     TypedLetter, WholePlace, Zoom,
 };
-use data::rom::{AddressError, Lorom, RomAddress};
 use data::spritemap::Spritemap;
 use enum_map::EnumMap;
 
@@ -216,7 +216,7 @@ fn looks(pictures: &SpritePictures) -> Result<SpriteLooks, ImportError> {
 pub fn sprite_pictures(rom: Lorom<'_>) -> Result<SpritePictures, ImportError> {
     let load_map = |list, offset| {
         let pointer = word(rom, at(CODE, list), offset)?;
-        let map = Spritemap::load(rom, at(LABEL, pointer))?;
+        let map = crate::spritemap::load(rom, at(LABEL, pointer))?;
         if map.entries.is_empty() || map.entries.len() > 128 {
             return Err(ImportError::Drawing);
         }

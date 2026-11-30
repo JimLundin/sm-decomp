@@ -1,11 +1,5 @@
-//! Samus's poses: the pose definitions table, decoded into typed records.
-//!
-//! Eight bytes a pose, for poses 0 to 0xFC:
-//! the X direction, the movement type, the pose to take when no button changes it, the
-//! direction shots are fired in, the Y offset of the graphics and projectile origin, an
-//! unused byte, the Y radius and another unused byte.
+//! Samus's pose identities and definitions.
 
-use crate::rom::{AddressError, Lorom, RomAddress};
 use serde::{Deserialize, Serialize};
 
 pub mod animation;
@@ -307,36 +301,6 @@ pub struct PoseDefinition {
     pub y_radius: u8,
 }
 
-/// Where the pose definitions table starts in the ROM, for decoders that read it directly.
-pub const POSE_DEFINITIONS: RomAddress = RomAddress::new(0x91, 0xB629);
-
-/// The poses the table defines: 0 to 0xFC, ending where the next table begins.
-pub const POSE_COUNT: usize = 0xFD;
-
-/// Bytes a definition.
-const DEFINITION_BYTES: usize = 8;
-
-/// Why the pose table doesn't decode.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PoseError {
-    /// The table isn't in the image.
-    Address(AddressError),
-    /// A pose's movement type is past the movement handler's table.
-    MovementType {
-        /// The pose.
-        pose: PoseId,
-        /// The byte.
-        value: u8,
-    },
-    /// A pose's shot byte has a clear high nybble but no direction.
-    Shot {
-        /// The pose.
-        pose: PoseId,
-        /// The byte.
-        value: u8,
-    },
-}
-
 /// Every pose's definition, indexed by [`PoseId`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Poses {
@@ -344,31 +308,10 @@ pub struct Poses {
 }
 
 impl Poses {
-    /// The table in `rom`.
-    ///
-    /// # Errors
-    ///
-    /// [`PoseError`] when the table is outside the image or holds a byte no pose can.
-    pub fn load(rom: Lorom<'_>) -> Result<Self, PoseError> {
-        let bytes = rom
-            .read(POSE_DEFINITIONS, POSE_COUNT.wrapping_mul(DEFINITION_BYTES))
-            .map_err(PoseError::Address)?;
-        Self::decode(bytes)
-    }
-
-    /// The table from its bytes, eight a pose; a trailing partial entry is ignored.
-    ///
-    /// # Errors
-    ///
-    /// [`PoseError`] when an entry holds a movement type or shot byte no pose can.
-    pub fn decode(bytes: &[u8]) -> Result<Self, PoseError> {
-        let (entries, _) = bytes.as_chunks::<DEFINITION_BYTES>();
-        let definitions = entries
-            .iter()
-            .zip(0_u16..)
-            .map(|(entry, number)| definition(PoseId(number), *entry))
-            .collect::<Result<_, _>>()?;
-        Ok(Self { definitions })
+    /// A pose table with definitions ordered by pose id.
+    #[must_use]
+    pub const fn new(definitions: Vec<PoseDefinition>) -> Self {
+        Self { definitions }
     }
 
     /// The definition of `pose`, `None` past the table.
@@ -389,32 +332,3 @@ impl Poses {
         self.definitions.is_empty()
     }
 }
-
-/// One entry; its two unused bytes are not kept.
-fn definition(
-    pose: PoseId,
-    [facing, movement, next, shot, y_offset, _, y_radius, _]: [u8; DEFINITION_BYTES],
-) -> Result<PoseDefinition, PoseError> {
-    Ok(PoseDefinition {
-        facing: PoseFacing::from(facing),
-        movement: MovementType::try_from(movement)
-            .map_err(|value| PoseError::MovementType { pose, value })?,
-        next: (next != 0xFF).then_some(PoseId(u16::from(next))),
-        shot: Shot::try_from(shot).map_err(|value| PoseError::Shot { pose, value })?,
-        y_offset: i8::from_le_bytes([y_offset]),
-        y_radius,
-    })
-}
-
-#[cfg(test)]
-mod tests;
-
-// ROM sources for the data above, kept out of the public docs (the original's bank and
-// RAM addresses, as the decoders use them):
-// Samus's poses: the bank $91 pose definitions table, decoded into typed records.
-// Bank $91 log, `$91:B629` "Pose definitions": eight bytes a pose, for poses 0 to $FC:
-// (<https://patrickjohnston.org/bank/91#fB629>).
-// How a pose moves Samus: the movement type the bank $90 movement handler dispatches on.
-// The names follow the bank $90 log's movement type list.
-// The table's first entry (bank $91 log).
-// The poses the table defines: 0 to $FC, ending where the next table begins (`$91:BE11`).

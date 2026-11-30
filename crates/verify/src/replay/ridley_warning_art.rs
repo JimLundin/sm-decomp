@@ -2,8 +2,8 @@
 
 use crate::cache::Cache;
 use data::assets::ridley_warning::{Art, SheetPatch};
-use data::rom::Rom;
 use game::exact::ridley_warning;
+use import::rom::Rom;
 use oracle_record::FrameRecord;
 
 const ART_BEGIN: u64 = 1270;

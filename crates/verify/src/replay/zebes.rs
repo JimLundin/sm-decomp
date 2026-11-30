@@ -1,6 +1,5 @@
 //! Independent recorded inputs and observations for the played flight to Zebes.
 
-use data::rom::Rom;
 use game::production::played::zebes::{Colours, Flow, LoadDestination, Output, Rules, State};
 use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionFault, ProductionOutputs,
@@ -8,6 +7,7 @@ use game::production::{
 };
 use game::state::owned::OwnedState;
 use game::state::video::Oam;
+use import::rom::Rom;
 use oracle_record::FrameRecord;
 use screens_zebes::{ColourEffectRequest, FrameAdvance};
 use types::zebes::{Brightness, FlightView, ScenePicture, StarField, SubtitleChoice, ZebesStage};

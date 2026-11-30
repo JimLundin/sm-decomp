@@ -34,7 +34,7 @@ fn shaft_background_carries_across_native_fetch_cuts() {
     let Ok(path) = std::env::var("SM_ROM") else {
         return;
     };
-    let rom = data::rom::Rom::new(std::fs::read(path).unwrap()).unwrap();
+    let rom = import::rom::Rom::new(std::fs::read(path).unwrap()).unwrap();
     let effects = import::countdown::shaft_effects(rom.lorom()).unwrap();
     let mut video = game::state::video::Video::default();
     let origin = rows.record(221).unwrap();

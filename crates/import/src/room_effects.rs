@@ -1,9 +1,8 @@
 //! Import the shaft's two finite enemy-projectile clips as ordinary sprite pictures.
 
+use crate::rom::{AddressError, Lorom, RomAddress};
 use core::num::NonZeroU16;
 use data::assets::room_effects::{Picture, ShaftBurst};
-use data::rom::{AddressError, Lorom, RomAddress};
-use data::spritemap::Spritemap;
 
 const SMALL_EXPLOSION: RomAddress = RomAddress::new(0x86, 0xe138);
 const SMOKE: RomAddress = RomAddress::new(0x86, 0xe1ea);
@@ -65,7 +64,7 @@ fn picture(rom: Lorom<'_>, cursor: RomAddress) -> Result<Picture, ImportError> {
     let hold = NonZeroU16::new(u16::from_le_bytes([*low, *high]))
         .filter(|duration| duration.get() < MIN_POINTER)
         .ok_or(ImportError::Clip(cursor))?;
-    let sprites = Spritemap::load(
+    let sprites = crate::spritemap::load(
         rom,
         RomAddress::new(SPRITEMAP_BANK, u16::from_le_bytes([*map_low, *map_high])),
     )?;

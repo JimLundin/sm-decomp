@@ -6,11 +6,11 @@
 //! read. Apart from the scene, `list_places` gives where each step's list stands in the original
 //! once the step has begun, which only the verifier reads.
 
+use crate::rom::{AddressError, Lorom, RomAddress};
 use data::assets::intro::{
     BACKED_CELLS, Colour, Cue, DissolveSets, GridSize, Palette, Picture, Scene, Shows, Step,
     StepAt, TextPlace,
 };
-use data::rom::{AddressError, Lorom, RomAddress};
 
 /// Why the intro's scene cannot be imported. Errors carry no content bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

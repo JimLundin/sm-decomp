@@ -4,13 +4,14 @@ mod effect;
 mod music;
 mod source;
 
+use crate::rom::{AddressError, Lorom, Rom, RomAddress};
+use crate::room::{self, Music, RoomError};
 use data::assets::audio::{Content, ResidentAudio, ResidentMusicReply};
 use data::assets::world::rooms::{
     CERES_ELEVATOR_ROOM, DEAD_SCIENTIST_ROOM, FALLING_TILE_ROOM, MAGNET_STAIRS_ROOM,
 };
 use data::id::RoomId;
-use data::rom::{AddressError, Lorom, Rom, RomAddress};
-use data::room::{self, Area, Music, RoomError};
+use data::room::Area;
 
 use source::{Resources, Upload};
 

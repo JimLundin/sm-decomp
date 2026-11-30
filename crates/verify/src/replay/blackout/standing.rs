@@ -4,12 +4,14 @@ use super::{ExpectedCut, Outcome, data_failure, word};
 use crate::replay::compare::Observation;
 use data::pose::PoseId;
 use data::pose::animation::AnimationFrame;
-use data::pose::tiles::{GraphicsRef, TileDefinition};
-use data::rom::{Lorom, RomAddress};
+use data::pose::tiles::GraphicsRef;
 use game::production::Production;
 use game::production::blackout::{Output, StandingFrame};
+use game::samus_appearance_bridge::elevator::Art;
 use game::samus_appearance_bridge::{Clips, figure_of};
 use game::state::video::{RomWords, StandingStrips};
+use import::rom::{Lorom, RomAddress};
+use import::samus::rom_tables;
 use oracle_record::{Cut, FrameRecord, NmiKind};
 use samus_appearance::{ShaftView, Step};
 use types::{Pair, Pose};
@@ -37,10 +39,9 @@ impl LockedLook {
         let bad = || data_failure(Some(record.index), "shaft standing clip");
         let id = PoseId(word(r, 0xa1c)?);
         let pose = figure_of(id).ok_or_else(bad)?.pose;
-        let poses = data::pose::Poses::load(rom).map_err(|_| bad())?;
-        let delays =
-            data::pose::animation::AnimationDelays::load(rom, &poses).map_err(|_| bad())?;
-        let paces = data::pose::animation::RunPaces::load(rom).map_err(|_| bad())?;
+        let poses = rom_tables::poses(rom).map_err(|_| bad())?;
+        let delays = rom_tables::animation::delays(rom, &poses).map_err(|_| bad())?;
+        let paces = rom_tables::animation::paces(rom).map_err(|_| bad())?;
         let clips = Clips::import(&delays, &paces).map_err(|_| bad())?;
         let frame = AnimationFrame(word(r, 0xa96)?);
         let step = clips
@@ -94,12 +95,23 @@ pub(in crate::replay) fn admit_art(
     state: &mut game::production::blackout::State,
     rom: Lorom<'_>,
     pending_publication: bool,
-) -> Result<game::samus_appearance_bridge::elevator::Art, Outcome> {
+) -> Result<Art, Outcome> {
     if pending_publication {
         state.video.batch.standing_strips = pending(record, rom)?;
     }
-    game::samus_appearance_bridge::elevator::Art::load(rom)
-        .map_err(|_| data_failure(Some(record.index), "standing body art"))
+    load_art(rom).map_err(|()| data_failure(Some(record.index), "standing body art"))
+}
+
+pub(in crate::replay) fn load_art(rom: Lorom<'_>) -> Result<Art, ()> {
+    let tables = import::samus::read_tables(rom).map_err(|_| ())?;
+    Art::from_tables(
+        &tables.poses,
+        &tables.delays,
+        &tables.spritemaps,
+        &tables.tiles,
+        tables.graphics,
+    )
+    .map_err(|_| ())
 }
 
 fn pending(record: &FrameRecord, rom: Lorom<'_>) -> Result<StandingStrips, Outcome> {
@@ -109,20 +121,43 @@ fn pending(record: &FrameRecord, rom: Lorom<'_>) -> Result<StandingStrips, Outco
         if super::byte(ram, flag)? == 0 {
             return Ok((None, None));
         }
+        // The pending strip follows the recorded descriptor pointer directly.
         let descriptor = RomAddress::new(0x92, word(ram, pointer)?);
         let bytes = rom
             .read(descriptor, 7)
             .ok()
-            .and_then(|raw| raw.try_into().ok())
+            .and_then(<[u8]>::first_chunk::<7>)
             .ok_or_else(bad)?;
-        let tile = TileDefinition::decode(bytes);
+        let [
+            low,
+            high,
+            bank,
+            first_low,
+            first_high,
+            second_low,
+            second_high,
+        ] = *bytes;
+        let source = GraphicsRef {
+            bank,
+            offset: u16::from_le_bytes([low, high]),
+        };
+        let first = u16::from_le_bytes([first_low, first_high]);
+        let second = u16::from_le_bytes([second_low, second_high]);
         let strip = |from: GraphicsRef, size| RomWords {
             from,
             words: size / 2,
         };
         Ok((
-            Some(strip(tile.source, tile.first)),
-            (tile.second != 0).then(|| strip(tile.second_source(), tile.second)),
+            Some(strip(source, first)),
+            (second != 0).then(|| {
+                strip(
+                    GraphicsRef {
+                        offset: source.offset.wrapping_add(first),
+                        ..source
+                    },
+                    second,
+                )
+            }),
         ))
     };
     let (upper_first, upper_second) = half(0x71d, 0x71f)?;

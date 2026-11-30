@@ -6,7 +6,7 @@
 
 use data::assets::start::{Flip, Look, Picture};
 
-use data::rom::{AddressError, Lorom, RomAddress};
+use crate::rom::{AddressError, Lorom, RomAddress};
 
 // The blank's word, which the highlight compares the icon's top-left cell with: the immediate of
 // `CMP #$2C0F` at $80:9CF9.

@@ -1,7 +1,7 @@
 //! The importer: the world's rooms from the ROM, the only code that knows where the original
 //! keeps each registered room.
 //!
-//! It decodes each room's header, its states and its door list (`data::room`) and writes the
+//! It decodes each room's header, its states and its door list (`crate::room`) and writes the
 //! records of `data::assets::world`, each room under the id the registry gives it. Where the
 //! original names other content by its place (a door's doorway and destination, the doorway a
 //! condition asks about, a version's tileset), the importer names it by our id, and refuses a
@@ -13,6 +13,9 @@
 
 use std::collections::BTreeMap;
 
+use crate::plm::ScrollLists;
+use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::room::{self, BossBits, RoomError, RoomState};
 use crate::tileset::TilesetIndex;
 use data::assets::tilesets::{
     BRINSTAR, CERES, CERES_ELEVATOR, CERES_ELEVATOR_ESCAPE, CERES_ESCAPE, CERES_RIDLEY,
@@ -35,9 +38,7 @@ use data::assets::world::{
     Pair, Room, RoomSetup, ScreenCoordinate, Version, World,
 };
 use data::id::{DoorwayId, RoomId, TilesetId};
-use data::plm::ScrollLists;
-use data::rom::{AddressError, Lorom, RomAddress};
-use data::room::{self, BossBits, RoomError, RoomKey, RoomState};
+use data::room::{RoomKey, Screens};
 
 /// The original's place for each registered room: its header's pointer in the room bank.
 const PLACES: [(RoomId, u16); 10] = [
@@ -437,7 +438,7 @@ fn condition(room: RoomId, condition: room::Condition) -> Result<world::Conditio
 fn version(
     image: Lorom<'_>,
     room: RoomId,
-    size: room::Screens,
+    size: Screens,
     state: RoomState,
 ) -> Result<Version, WorldError> {
     let index = TilesetIndex(state.tileset);

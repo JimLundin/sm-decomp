@@ -1,6 +1,6 @@
 //! Samus's palette tables, and the Ceres doors' two colour sets.
 
-use data::rom::{AddressError, Lorom, RomAddress};
+use crate::rom::{AddressError, Lorom, RomAddress};
 
 /// The visor's cycle: the last three of the
 /// table's six colours, after the x-ray beam's widening three.

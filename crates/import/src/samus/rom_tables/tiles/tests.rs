@@ -1,5 +1,6 @@
 use super::*;
 use crate::rom::Rom;
+use data::pose::animation::AnimationFrame;
 
 /// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
 fn rom() -> Option<Rom> {
@@ -13,7 +14,7 @@ fn rom() -> Option<Rom> {
 
 #[test]
 fn a_definition_is_a_long_source_and_two_sizes() {
-    let definition = TileDefinition::decode([0x00, 0xE1, 0x9C, 0xC0, 0x00, 0x80, 0x00]);
+    let definition = decode_definition([0x00, 0xE1, 0x9C, 0xC0, 0x00, 0x80, 0x00]);
     assert_eq!(
         definition,
         TileDefinition {
@@ -79,9 +80,9 @@ fn the_tables_decode_as_the_bank_logs_say() {
     let Some(cartridge) = rom() else {
         return;
     };
-    let poses = Poses::load(cartridge.lorom()).unwrap();
-    let delays = AnimationDelays::load(cartridge.lorom(), &poses).unwrap();
-    let tiles = SamusTiles::load(cartridge.lorom(), &delays, &poses).unwrap();
+    let poses = crate::samus::rom_tables::poses(cartridge.lorom()).unwrap();
+    let delays = crate::samus::rom_tables::animation::delays(cartridge.lorom(), &poses).unwrap();
+    let tiles = load(cartridge.lorom(), &delays, &poses).unwrap();
     let definition = |pose, frame| {
         let frame = tiles.frame(PoseId(pose), AnimationFrame(frame)).unwrap();
         let top = tiles.definition(frame.top).copied().unwrap();
@@ -142,7 +143,7 @@ fn the_tables_decode_as_the_bank_logs_say() {
         );
     }
     assert!(tiles.definition_count() > 300);
-    let graphics = Graphics::load(cartridge.lorom(), GRAPHICS_BANKS).unwrap();
+    let graphics = super::graphics(cartridge.lorom(), GRAPHICS_BANKS).unwrap();
     for pose in 0..u16::try_from(POSE_COUNT).unwrap() {
         for frame in 0.. {
             let Some(frame) = tiles.frame(PoseId(pose), AnimationFrame(frame)) else {

@@ -525,7 +525,7 @@ impl<'a> Run<'a> {
             state,
             played: played::Content {
                 clock_figures: timer,
-                standing: game::samus_appearance_bridge::elevator::Art::load(image.lorom()).ok(),
+                standing: super::blackout::standing::load_art(image.lorom()).ok(),
                 shaft_track: shaft.as_ref().map(played::shaft::track),
                 shaft_overlay_art: shaft,
                 wall_jump_dust_art: Some(samus::dust_art(image.lorom())?),
@@ -583,7 +583,7 @@ impl<'a> Run<'a> {
 
     fn opening_hud(
         origin: Start<'_>,
-        rom: data::rom::Lorom<'_>,
+        rom: import::rom::Lorom<'_>,
         start: &data::assets::start::NewGame,
     ) -> Result<Option<(interface_hud::OpeningFrame, interface_hud::OpeningPreview)>, Outcome> {
         if !matches!(origin, Start::Preparing(..)) {

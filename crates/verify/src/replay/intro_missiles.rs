@@ -8,7 +8,6 @@ use super::{
     Sources, cache_failure, compare::Observation, data_failure, index::Case, readers,
     result::Outcome,
 };
-use data::rom::Rom;
 use game::{
     production::{
         Production, ProductionContent, ProductionRules, ProductionSeed,
@@ -18,6 +17,7 @@ use game::{
     state::owned::OwnedState,
     weapons_projectiles_bridge::PowerContent,
 };
+use import::rom::Rom;
 use oracle_record::FrameRecord;
 use weapons_projectiles as w1;
 

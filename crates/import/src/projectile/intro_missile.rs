@@ -1,10 +1,10 @@
 //! Read the ordinary missile clips and the one-sided exhaust used in the intro.
 
 use super::{ImportError, Pools, advance, word};
+use crate::rom::Lorom;
 use data::assets::projectile::{
     ClipEnd, Damage, ExhaustFrame, IntroMissile, Offset, TrailAppearanceId,
 };
-use data::rom::Lorom;
 use data::spritemap::SpriteAttributes;
 use std::num::NonZeroU16;
 

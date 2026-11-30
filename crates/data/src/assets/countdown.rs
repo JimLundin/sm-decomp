@@ -1,5 +1,5 @@
 //! The escape timer's word and digits in drawing order.
-use crate::{rom::RomAddress, spritemap::Spritemap};
+use crate::{address::RomAddress, spritemap::Spritemap};
 
 /// The timer uses a fixed word followed by six decimal digits.
 #[derive(Clone, Debug, PartialEq, Eq)]
