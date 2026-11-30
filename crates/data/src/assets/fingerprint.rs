@@ -9,8 +9,13 @@ pub struct ContentFingerprint(pub u64);
 impl ContentFingerprint {
     #[must_use]
     pub fn of<T: serde::Serialize>(content: &T) -> Self {
+        Self::of_bytes(&canonical::to_bytes(content))
+    }
+
+    #[must_use]
+    pub fn of_bytes(bytes: &[u8]) -> Self {
         let mut digest = Digest::default();
-        digest.write(&canonical::to_bytes(content));
+        digest.write(bytes);
         Self(digest.finish())
     }
 }

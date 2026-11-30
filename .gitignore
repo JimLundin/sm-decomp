@@ -7,6 +7,8 @@ __pycache__/
 /rom/
 *.sfc
 *.smc
+*.sm-content
+*.sm-content.tmp-*
 # TAS movie downloads.
 /movies/*.bk2
 /movies/*.lsmv
