@@ -7,7 +7,7 @@ use serde::Deserialize;
 use types::Colour;
 use world_haze::{
     BandIntent, BehaviourId, DisplayIntent, HazeBands, HazeColour, HazeFade, HazeLevel, HazePeak,
-    HazeState, HazeStep, Kind, Switch, ThirdBackground, catalogue, ordinary_opportunity,
+    HazeState, HazeStep, ThirdBackground, ordinary_opportunity,
 };
 
 #[derive(Deserialize)]
@@ -190,11 +190,8 @@ fn world_haze_vectors() -> Result<(), Box<dyn Error>> {
     for vector in vectors.vector {
         exercised[run_vector(vector, &mut completed)?] = true;
     }
-    for (id, entry) in catalogue() {
-        assert_eq!(entry.id, id);
-        assert_eq!(entry.kind, Kind::Mechanic);
-        assert_eq!(entry.switch, Switch::Fixed);
-        assert!(exercised[id], "no vector checks {id:?}");
+    for (id, checked) in exercised {
+        assert!(checked, "no vector checks {id:?}");
     }
     Ok(())
 }

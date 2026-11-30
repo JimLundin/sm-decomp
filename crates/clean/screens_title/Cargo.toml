@@ -8,7 +8,6 @@ description = "The screens-title model, built from its behaviour spec"
 
 [dependencies]
 types = { path = "../types" }
-enum-map.workspace = true
 
 [dev-dependencies]
 serde = { workspace = true, features = ["derive"] }

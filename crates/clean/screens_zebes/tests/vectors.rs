@@ -6,11 +6,8 @@
 use std::collections::BTreeMap;
 
 use enum_map::EnumMap;
-use screens_zebes::{
-    BehaviourId, ColourEffectRequest, FrameAdvance, FrameReport, Rules, StartingPalette, behaviour,
-};
+use screens_zebes::{ColourEffectRequest, FrameAdvance, FrameReport, Rules, StartingPalette};
 use serde::Deserialize;
-use types::Checked;
 use types::colour_effects::ColourEffectRef;
 use types::zebes::{
     Brightness, CaptionAge, CaptionContent, CaptionHolds, DrawingPages, FadeWait, FlightView,
@@ -93,7 +90,8 @@ struct PageNames {
 struct Vector {
     id: String,
     source: String,
-    entries: Vec<String>,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     before: Snapshot,
     after: Snapshot,
     output: Option<Output>,
@@ -471,13 +469,6 @@ fn check_sprites(id: &str, report: &FrameReport, state: &ZebesState, scene: &Zeb
     assert_eq!(drawn, expected, "{id}: sprites");
 }
 
-fn behaviour_id(name: &str) -> BehaviourId {
-    BehaviourId::ALL
-        .into_iter()
-        .find(|id| format!("{id:?}") == name)
-        .unwrap_or_else(|| panic!("unknown entry {name}"))
-}
-
 fn load() -> VectorFile {
     toml::from_str(&vector_file::read("screens-zebes").unwrap()).expect("the vector file parses")
 }
@@ -516,30 +507,6 @@ fn every_vector_passes() {
             vector.id
         );
         run(&file.scene, vector);
-    }
-}
-
-#[test]
-fn every_entry_checked_by_vectors_has_a_vector() {
-    let file = load();
-    let exercised: Vec<BehaviourId> = file
-        .vector
-        .iter()
-        .flat_map(|vector| vector.entries.iter().map(|name| behaviour_id(name)))
-        .collect();
-    for id in BehaviourId::ALL {
-        if behaviour(id).checked == Checked::ByVectors {
-            assert!(exercised.contains(&id), "{id:?} has no vector");
-        }
-    }
-}
-
-#[test]
-fn the_catalogue_has_one_behaviour_per_entry() {
-    for (place, id) in BehaviourId::ALL.into_iter().enumerate() {
-        assert_eq!(behaviour(id).id, id);
-        assert_ne!(behaviour(id).summary, "");
-        assert!(!BehaviourId::ALL[..place].contains(&id), "{id:?} repeated");
     }
 }
 

@@ -10,6 +10,5 @@
 //! doorway's or a version's setup, and when a setup and the first block-script turn fall on one
 //! turn, the setup comes first.
 
-pub mod catalogue;
 pub mod door;
 pub mod view;

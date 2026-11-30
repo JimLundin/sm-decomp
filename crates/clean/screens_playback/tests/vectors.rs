@@ -1,4 +1,4 @@
-//! Runs every screens-playback vector through the model, and checks the catalogue against them.
+//! Runs every screens-playback vector through the model.
 //!
 //! The recorded vectors carry no pad content: the scene's imported timelines belong to the later
 //! importer. Each recorded vector whose snapshot sits in a timeline gets an invented short hold
@@ -11,12 +11,12 @@ use core::cell::RefCell;
 use std::collections::HashMap;
 
 use serde::Deserialize;
+use types::Set;
 use types::playback::{PadAction, PadSample, ScenePhase, TimelinePlace, TimelineProgress};
-use types::{Checked, Set};
 
 use screens_playback::{
     CrossfadeCount, DemoPad, Handoff, PadHold, ScenePad, SceneStart, TurnReadings, WholeX,
-    catalogue, play_turn,
+    play_turn,
 };
 
 /// Invented holds, keyed by recorded vector id, for the timelines each one reads; `default`
@@ -121,7 +121,8 @@ struct VectorFile {
 struct Vector {
     id: String,
     source: String,
-    entries: Vec<String>,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     before: StateRecord,
     input: InputRecord,
     after: StateRecord,
@@ -419,31 +420,6 @@ fn every_recorded_timeline_snapshot_has_invented_holds() {
             id == "default" || vectors.iter().any(|v| &v.id == id),
             "{id}: invented holds for no vector"
         );
-    }
-}
-
-#[test]
-fn the_catalogue_matches_the_vectors() {
-    let vectors = vectors();
-    let catalogue = catalogue();
-    for vector in &vectors {
-        for entry in &vector.entries {
-            assert!(
-                catalogue.values().any(|b| format!("{:?}", b.id) == *entry),
-                "{}: unknown entry {entry}",
-                vector.id
-            );
-        }
-    }
-    for (id, behaviour) in &catalogue {
-        assert_eq!(behaviour.id, id);
-        let name = format!("{id:?}");
-        if behaviour.checked == Checked::ByVectors {
-            assert!(
-                vectors.iter().any(|v| v.entries.contains(&name)),
-                "{name}: no vector"
-            );
-        }
     }
 }
 

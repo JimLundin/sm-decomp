@@ -1,18 +1,16 @@
-//! Runs every vector of `scenarios/vectors/world-palette-effects.toml` through the model, and
-//! checks the catalogue against the entries the vectors exercise.
+//! Runs every vector of `scenarios/vectors/world-palette-effects.toml` through the model.
 
 #![cfg(test)]
 
 use core::num;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use serde::Deserialize;
 use types::colour_effects::{
     BrokenContent, ColourEffect, ColourEffectRef, ColourEffectsState, ColourSample, EffectContent,
     EffectEnd, Place, RunningEffect,
 };
-use types::{Checked, Colour, PALETTE_SLOTS, Palette};
-use world_palette_effects::catalogue::{BehaviourId, catalogue};
+use types::{Colour, PALETTE_SLOTS, Palette};
 use world_palette_effects::{Request, Rules, check_state, play_cut};
 
 #[derive(Deserialize)]
@@ -46,7 +44,8 @@ struct Vector {
         reason = "the source says where a vector came from, not what it checks"
     )]
     source: String,
-    entries: Vec<String>,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     #[serde(default)]
     requests: Vec<RequestRow>,
     #[serde(default = "one_frame")]
@@ -167,16 +166,6 @@ fn colours(listed: &BTreeMap<String, Colour>, mut palette: Palette) -> Palette {
     palette
 }
 
-fn behaviour_id(entry: &str) -> BehaviourId {
-    match entry {
-        "EffectStarts" => BehaviourId::EffectStarts,
-        "SampleShows" => BehaviourId::SampleShows,
-        "AfterTheLastSample" => BehaviourId::AfterTheLastSample,
-        "RefusedInput" => BehaviourId::RefusedInput,
-        _ => panic!("no spec entry {entry}"),
-    }
-}
-
 fn read_file() -> VectorFile {
     let text = vector_file::read("world-palette-effects").unwrap();
     toml::from_str(&text).unwrap()
@@ -262,26 +251,6 @@ fn every_vector_passes() {
         .collect();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     assert!(!file.vector.is_empty());
-}
-
-#[test]
-fn every_entry_checked_by_vectors_is_exercised() {
-    let file = read_file();
-    let exercised: BTreeSet<usize> = file
-        .vector
-        .iter()
-        .flat_map(|vector| vector.entries.iter())
-        .map(|entry| enum_map::Enum::into_usize(behaviour_id(entry)))
-        .collect();
-    for (id, behaviour) in catalogue() {
-        assert_eq!(behaviour.id, id);
-        if behaviour.checked == Checked::ByVectors {
-            assert!(
-                exercised.contains(&enum_map::Enum::into_usize(id)),
-                "{id:?} has no vector"
-            );
-        }
-    }
 }
 
 #[test]

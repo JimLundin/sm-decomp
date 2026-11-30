@@ -7,11 +7,9 @@
 //! it, and hands each scene's start and finish on to them. Its State is
 //! `types::playback::ScenePhase`; Samus's movement and the room keep their own.
 
-mod catalogue;
 mod content;
 mod turn;
 
-pub use catalogue::{Behaviour, BehaviourId, catalogue};
 pub use content::{PadHold, ScenePad};
 pub use turn::{
     CrossfadeCount, DemoPad, Handoff, SceneStart, TurnReadings, TurnReport, WholeX, play_turn,

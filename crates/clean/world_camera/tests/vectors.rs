@@ -1,20 +1,19 @@
-//! Runs every vector of `scenarios/vectors/world-camera.toml` through the model, and checks that every
-//! catalogue entry checked by vectors has one, from the code and the vector file alone. The checks
-//! that compare the catalogue with the spec are in the `spec` integration-test target.
+//! Runs every vector of `scenarios/vectors/world-camera.toml` through the model. The `spec`
+//! integration-test target holds the spec's entries to the vectors' `entries`.
 //!
 //! The file is read with `toml` into the shape its header defines, declared once below. Every
-//! table of it refuses a key the shape doesn't give, and every name in it (a source, a spec entry,
-//! a screen's character, a facing, a lead setting) is one the shape knows, so anything else fails the read. The shape is then turned into the model's own types.
+//! table of it refuses a key the shape doesn't give, and every name in it (a source, a screen's
+//! character, a facing, a lead setting) is one the shape knows, so anything else fails the read. The shape is then turned into the model's own types.
 
 #![cfg(test)]
 
 use core::num;
 
 use serde::Deserialize;
-use types::{Checked, Facing, Fixed, Pair, Parts, PlacementY, ScreenKind, VerticalFraction, fixed};
+use types::{Facing, Fixed, Pair, Parts, PlacementY, ScreenKind, VerticalFraction, fixed};
 use world_camera::{
-    CATALOGUE, Camera, Frame, Heights, LeadChanges, LeadSetting, Leads, Motion, MotionOutputs,
-    Reading, RememberedPosition, Room, RoomError, Rules, Samus, TurnsRound, ViewPosition,
+    Camera, Frame, Heights, LeadChanges, LeadSetting, Leads, Motion, MotionOutputs, Reading,
+    RememberedPosition, Room, RoomError, Rules, Samus, TurnsRound, ViewPosition,
 };
 
 /// The file: its `[[vector]]` tables.
@@ -34,7 +33,8 @@ struct VectorFile {
 struct Vector {
     id: String,
     source: Source,
-    entries: Vec<Entry>,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     room: RoomShape,
     #[serde(default)]
     lead: Lead,
@@ -85,7 +85,8 @@ impl AdjustedRules {
 struct DistanceVector {
     id: String,
     source: Source,
-    entries: Vec<Entry>,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     row: Option<String>,
     frame: Option<u32>,
     operation: Operation,
@@ -102,7 +103,8 @@ struct DistanceVector {
 struct LeadVector {
     id: String,
     source: Source,
-    entries: Vec<Entry>,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     before: Lead,
     #[serde(default)]
     room_built: bool,
@@ -124,23 +126,6 @@ enum Operation {
 enum Source {
     Constructed,
     Recorded,
-}
-
-/// A spec entry a vector exercises, by its name in the catalogue.
-#[derive(Deserialize)]
-#[serde(try_from = "String")]
-struct Entry(String);
-
-impl TryFrom<String> for Entry {
-    type Error = String;
-
-    fn try_from(name: String) -> Result<Self, String> {
-        if CATALOGUE.iter().any(|b| format!("{:?}", b.id) == name) {
-            Ok(Self(name))
-        } else {
-            Err(format!("a vector names {name}, no catalogue entry"))
-        }
-    }
 }
 
 /// The room: its rows of screens, the run below them, and its aim heights.
@@ -390,7 +375,7 @@ fn run(v: Vector) -> (String, Result<(), String>) {
     let Vector {
         id,
         source,
-        entries: _,
+        _entries: _,
         room,
         lead,
         lead_set,
@@ -598,28 +583,6 @@ fn every_vector_passes() {
     );
 }
 
-#[test]
-fn every_entry_checked_by_vectors_has_one() {
-    // A name no catalogue entry has fails the read (`Entry`).
-    let file = vectors();
-    let named: Vec<String> = file
-        .vector
-        .into_iter()
-        .flat_map(|v| v.entries)
-        .chain(file.distance_vector.into_iter().flat_map(|v| v.entries))
-        .chain(file.lead_vector.into_iter().flat_map(|v| v.entries))
-        .map(|entry| entry.0)
-        .collect();
-    for b in &CATALOGUE {
-        let id = format!("{:?}", b.id);
-        let has = named.contains(&id);
-        match b.checked {
-            Checked::ByVectors => assert!(has, "{id} is checked by vectors but has none"),
-            Checked::OriginalOnly => assert!(!has, "{id} is checked on the original only"),
-        }
-    }
-}
-
 /// A vector the shape reads, to change one key or name of at a time.
 const ONE: &str = r#"
 [[vector]]
@@ -646,7 +609,6 @@ fn a_key_or_a_name_the_shape_doesnt_know_fails_the_read() {
         ("after = { camera", "after = { extra = 1, camera"),
         // A name of each kind the shape doesn't know.
         ("\"constructed\"", "\"unknown\""),
-        ("[\"Settling\"]", "[\"Unknown\"]"),
         ("[\"O\"]", "[\"X\"]"),
         ("\"Right\"", "\"Up\""),
         ("facing = \"Right\"", "facing = \"Right\", backwards = true"),

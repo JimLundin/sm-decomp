@@ -4,11 +4,10 @@ use core::num;
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 
-use enum_map::{Array, Enum};
 use serde::Deserialize;
 use world_quake::{
-    BehaviourId, CATALOGUE, Check, Effects, Offset, Opportunity, Outcome, QuakeDuration, QuakeKind,
-    QuakePhase, QuakeSize, Shake, ShakeOrder, State, Time, drawn_offset, start_or_stop, step,
+    Effects, Offset, Opportunity, Outcome, QuakeDuration, QuakeKind, QuakePhase, QuakeSize, Shake,
+    ShakeOrder, State, Time, drawn_offset, start_or_stop, step,
 };
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -211,14 +210,19 @@ fn starting_state(
     restore(*prior)
 }
 
+/// The spec's entries, each checked by recorded vectors and by constructed ones.
+const ENTRIES: [&str; 5] = [
+    "QuietQuakePhase",
+    "ShakeStarts",
+    "ShakeCountsDown",
+    "ShakenLayers",
+    "ShakenActors",
+];
+
 #[test]
 fn world_quake_vectors() -> TestResult {
     let vectors: Vectors = toml::from_str(&vector_file::read("world-quake")?)?;
-    let catalogue: BTreeMap<_, _> = CATALOGUE
-        .iter()
-        .map(|row| (row.id.as_str(), row.id))
-        .collect();
-    let mut sources: BTreeMap<BehaviourId, BTreeSet<Source>> = BTreeMap::new();
+    let mut sources: BTreeMap<&str, BTreeSet<Source>> = BTreeMap::new();
     let mut completed = BTreeMap::new();
     for vector in &vectors.vector {
         let mut state = starting_state(vector, &completed)?;
@@ -230,30 +234,15 @@ fn world_quake_vectors() -> TestResult {
         );
         assert!(!vector.entries.is_empty(), "{}: missing entries", vector.id);
         for entry in &vector.entries {
-            let id = catalogue
-                .get(entry.as_str())
-                .ok_or_else(|| format!("{}: unknown entry {entry}", vector.id))?;
-            sources.entry(*id).or_default().insert(vector.source);
+            sources.entry(entry).or_default().insert(vector.source);
         }
     }
     for admission in &vectors.admission {
         check_admission(admission)?;
     }
-    assert_eq!(catalogue.len(), CATALOGUE.len(), "duplicate catalogue id");
-    assert_eq!(
-        catalogue.len(),
-        <BehaviourId as Enum>::Array::<()>::LENGTH,
-        "incomplete catalogue"
-    );
-    for row in CATALOGUE {
-        let Check::OracleAndConstructed { .. } = row.checked;
+    for entry in ENTRIES {
         let both = BTreeSet::from([Source::Recorded, Source::Constructed]);
-        assert_eq!(
-            sources.get(&row.id),
-            Some(&both),
-            "{}: evidence",
-            row.id.as_str()
-        );
+        assert_eq!(sources.get(entry), Some(&both), "{entry}: evidence");
     }
     Ok(())
 }

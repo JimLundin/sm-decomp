@@ -26,7 +26,6 @@
 //! admits a value the constructor would refuse. The 40 places and the 50 screens' kinds save as
 //! lists, and a list of any other length fails to load.
 
-mod catalogue;
 mod cells;
 mod content;
 mod drawing;
@@ -40,7 +39,6 @@ mod rules;
 mod screens;
 mod state;
 
-pub use catalogue::{Behaviour, BehaviourId, CATALOGUE};
 pub use cells::RoomCells;
 pub use content::{DoorLeads, RoomContent, SlopeShape, SlopeShapes, SurfaceDepth};
 pub use drawing::{Direction, DrawLimits, Line, View};

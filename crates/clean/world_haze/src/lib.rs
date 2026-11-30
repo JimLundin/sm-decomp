@@ -1,13 +1,22 @@
 #![cfg(not(doctest))]
 //! The single-colour Ceres backdrop haze during ordinary room time.
 
-mod catalogue;
-
-pub use catalogue::{Behaviour, BehaviourId, Kind, Switch, catalogue};
+use enum_map::Enum;
 use types::Colour;
 pub use types::haze::{
     HAZE_BAND_COUNT, HazeBands, HazeColour, HazeFade, HazeLevel, HazePeak, HazeState,
 };
+
+/// Entry identifiers from the Ceres haze specification.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+pub enum BehaviourId {
+    /// Prepare the next gradient.
+    HazeBrightens,
+    /// Finish the fade without replacing bands.
+    HazeSettles,
+    /// Hold the visible gradient.
+    HazeHolds,
+}
 
 /// What display preparation should do with the band backing for this opportunity.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

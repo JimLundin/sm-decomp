@@ -1,20 +1,16 @@
-//! Every vector of `scenarios/vectors/world-intro-rooms.toml`, run through the model, and the
-//! catalogue checked against them.
+//! Every vector of `scenarios/vectors/world-intro-rooms.toml`, run through the model.
 
 #![cfg(test)]
 
 use core::num::Wrapping;
-use std::collections::HashSet;
 
-use enum_map::EnumMap;
 use serde::Deserialize;
 use types::intro_rooms::{
     BackedCell, BlockKind, CellMark, CollisionGrid, DemoPad, GridSize, IntroActor,
     IntroRoomContent, MarkDetail, RoomBlock, RoomStart,
 };
 use types::save_files::SelectedWeapon;
-use types::{Buttons, Checked, Look, Pair, Picture, Position, Px, button, fixed};
-use world_intro_rooms::catalogue::{BehaviourId, behaviour};
+use types::{Buttons, Look, Pair, Picture, Position, Px, button, fixed};
 use world_intro_rooms::{RoomCue, place_samus_in_intro_room, show_intro_room};
 
 #[derive(Deserialize)]
@@ -156,20 +152,6 @@ fn actor(side: &Side) -> IntroActor {
     }
 }
 
-fn all_ids() -> Vec<BehaviourId> {
-    EnumMap::<BehaviourId, ()>::default()
-        .into_iter()
-        .map(|(id, ())| id)
-        .collect()
-}
-
-fn entry(name: &str) -> BehaviourId {
-    all_ids()
-        .into_iter()
-        .find(|id| format!("{id:?}") == name)
-        .unwrap_or_else(|| panic!("unknown entry {name}"))
-}
-
 fn content(vector: &Vector) -> Option<(RoomStart, IntroRoomContent)> {
     vector.input.as_ref().map(|input| {
         let content = IntroRoomContent {
@@ -219,11 +201,9 @@ fn show_looks_only(room: &mut CollisionGrid, cue: RoomCue<'_>) {
 }
 
 fn room_vectors(vectors: &[Vector]) -> impl Iterator<Item = &Vector> {
-    vectors.iter().filter(|v| {
-        v.entries
-            .iter()
-            .any(|e| entry(e) == BehaviourId::ShowIntroRoom)
-    })
+    vectors
+        .iter()
+        .filter(|v| v.entries.iter().any(|e| e == "ShowIntroRoom"))
 }
 
 fn run_placement(vector: &Vector) {
@@ -257,9 +237,10 @@ fn every_vector_passes() {
         let [name] = vector.entries.as_slice() else {
             panic!("{}: one entry per vector", vector.id)
         };
-        match entry(name) {
-            BehaviourId::ShowIntroRoom => run_room(vector),
-            BehaviourId::PlaceSamusInIntroRoom => run_placement(vector),
+        match name.as_str() {
+            "ShowIntroRoom" => run_room(vector),
+            "PlaceSamusInIntroRoom" => run_placement(vector),
+            other => panic!("unknown entry {other}"),
         }
     }
 }
@@ -285,22 +266,4 @@ fn a_model_copying_only_looks_fails_the_vectors() {
         caught,
         "the vectors pass a model that copies only the looks"
     );
-}
-
-#[test]
-fn every_entry_checked_by_vectors_has_one() {
-    let exercised: HashSet<String> = vectors()
-        .iter()
-        .flat_map(|v| v.entries.iter().map(|e| format!("{:?}", entry(e))))
-        .collect();
-    for id in all_ids() {
-        let entry = behaviour(id);
-        assert_eq!(entry.id, id);
-        if entry.checked == Checked::ByVectors {
-            assert!(
-                exercised.contains(&format!("{id:?}")),
-                "{id:?} has no vector"
-            );
-        }
-    }
 }

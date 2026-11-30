@@ -1,6 +1,6 @@
-//! The spec's vectors (`scenarios/vectors/world-blocks.toml`) run through the model, and the catalogue
-//! checked against the vectors. The file's shape is declared once below; every table refuses a
-//! key it doesn't name, and every name is read by a table of the names the format allows.
+//! The spec's vectors (`scenarios/vectors/world-blocks.toml`) run through the model. The file's
+//! shape is declared once below; every table refuses a key it doesn't name, and every name is
+//! read by a table of the names the format allows.
 
 #![cfg(test)]
 
@@ -17,14 +17,14 @@ use types::room_cell::{
     SlopeMark, StandInWay,
 };
 use types::{
-    Block, Cell, Checked, Family, Flip, GridCell, Heading, HitBy, Look, MetAs, Motion, Pair,
-    Picture, Point, ScreenKind, Script, Set, Slope, SlopeFaces, SlopeFactor, Way,
+    Block, Cell, Family, Flip, GridCell, Heading, HitBy, Look, MetAs, Motion, Pair, Picture, Point,
+    ScreenKind, Script, Set, Slope, SlopeFaces, SlopeFactor, Way,
 };
 use world_blocks::{
-    Answer, Becomes, Bodies, BodySpan, CATALOGUE, CellMet, Change, Direction, DoorLeads, FirstStep,
-    Frame, Frames, HitRule, HoldUntilRun, Line, Meeting, OtherDraw, OtherParts, PLACE_COUNT,
-    PatternCell, PatternLine, Place, PlaceNumber, Placement, Places, Reaction, Refused, Report,
-    Request, RoomCells, RoomContent, Row, Rules, Run, Running, SCREEN_COUNT, ScreenChange, Screens,
+    Answer, Becomes, Bodies, BodySpan, CellMet, Change, Direction, DoorLeads, FirstStep, Frame,
+    Frames, HitRule, HoldUntilRun, Line, Meeting, OtherDraw, OtherParts, PLACE_COUNT, PatternCell,
+    PatternLine, Place, PlaceNumber, Placement, Places, Reaction, Refused, Report, Request,
+    RoomCells, RoomContent, Row, Rules, Run, Running, SCREEN_COUNT, ScreenChange, Screens,
     ScreensAtStart, ScreensSize, ScrollReaction, SlopeShape, SlopeShapes, SoundRequest, SpanStart,
     SpanWay, Start, Starter, State, Step, SurfaceDepth, TouchRule, Touched, View,
 };
@@ -104,7 +104,8 @@ struct EndRow {
 struct Vector {
     id: String,
     source: String,
-    entries: Vec<String>,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     rules: Option<RulesRow>,
     before: Before,
     frame: Option<FrameRow>,
@@ -362,7 +363,8 @@ struct StandInRow {
 struct DrawingVector {
     id: String,
     source: String,
-    entries: Vec<String>,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     rules: Option<RulesRow>,
     frames: Vec<DrawFrameRow>,
     after: DrawnFrames,
@@ -433,7 +435,8 @@ struct DrawnRow {
 struct MotionVector {
     id: String,
     source: String,
-    entries: Vec<String>,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     room: MotionRoomRow,
     asks: Vec<AskRow>,
     after: MeetsRow,
@@ -579,14 +582,6 @@ impl VectorRow {
             Self::Blocks(vector) => &vector.source,
             Self::Drawing(vector) => &vector.source,
             Self::Motion(vector) => &vector.source,
-        }
-    }
-
-    fn entries(&self) -> &[String] {
-        match self {
-            Self::Blocks(vector) => &vector.entries,
-            Self::Drawing(vector) => &vector.entries,
-            Self::Motion(vector) => &vector.entries,
         }
     }
 
@@ -1884,12 +1879,6 @@ fn saved_and_loaded(state: &State) -> State {
         .state
 }
 
-fn known_entry(name: &str) -> bool {
-    CATALOGUE
-        .iter()
-        .any(|behaviour| format!("{:?}", behaviour.id) == name)
-}
-
 #[test]
 fn every_vector_passes() {
     let file = parse();
@@ -1898,9 +1887,6 @@ fn every_vector_passes() {
     for vector in &file.vector {
         let id = vector.id();
         assert_eq!(vector.source(), "constructed", "{id}: unknown source");
-        for entry in vector.entries() {
-            assert!(known_entry(entry), "{id}: unknown entry {entry}");
-        }
         let rules = rules(vector.rules());
         let differences = match vector {
             VectorRow::Blocks(vector) => check(&rules, &reactions, vector),
@@ -1918,21 +1904,4 @@ fn every_vector_passes() {
         file.vector.len(),
         failures.join("\n")
     );
-}
-
-#[test]
-fn every_entry_checked_by_vectors_has_one() {
-    let file = parse();
-    for behaviour in CATALOGUE {
-        let name = format!("{:?}", behaviour.id);
-        let entries = CATALOGUE.iter().filter(|other| other.id == behaviour.id);
-        assert_eq!(entries.count(), 1, "{name} is catalogued once");
-        if behaviour.checked == Checked::ByVectors {
-            let checked = file
-                .vector
-                .iter()
-                .any(|vector| vector.entries().contains(&name));
-            assert!(checked, "{name} is checked by vectors but none names it");
-        }
-    }
 }

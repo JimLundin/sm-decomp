@@ -15,7 +15,6 @@
 //!   already placed. Resuming that cut, the caller calls neither function with the start again;
 //!   the room and her placement carry over as they are.
 
-pub mod catalogue;
 pub mod placement;
 pub mod room;
 

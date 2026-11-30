@@ -1,11 +1,8 @@
-//! Runs every vector of `scenarios/vectors/world-landing-load.toml` through the model, and
-//! checks the catalogue against the vectors' entries.
+//! Runs every vector of `scenarios/vectors/world-landing-load.toml` through the model.
 
 #![cfg(test)]
 
-use std::collections::BTreeSet;
-
-use enum_map::{Enum, EnumMap, enum_map};
+use enum_map::{EnumMap, enum_map};
 use serde::Deserialize;
 use types::brightness::{Blanking, Brightness, Level};
 use types::landing_load::{
@@ -14,8 +11,7 @@ use types::landing_load::{
     MapSquare, Mosaic, MosaicSize, ObjectSizes, PreparedMap, RoomEntrance, Scanning, Selection,
     TileSize, Upload, UploadContent, Use,
 };
-use types::{Area, Checked, Colour, Picture};
-use world_landing_load::catalogue::{BehaviourId, behaviour};
+use types::{Area, Colour, Picture};
 use world_landing_load::{
     FillTile, LandingContent, Opening, Rules, Unsupported, accept, drain, open,
 };
@@ -31,7 +27,8 @@ struct VectorFile {
 struct Vector {
     id: String,
     source: String,
-    entries: Vec<String>,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     before: Before,
     after: After,
 }
@@ -682,13 +679,6 @@ fn vectors() -> Vec<Vector> {
     file.vector
 }
 
-fn behaviour_id(name: &str) -> BehaviourId {
-    (0..enum_map::enum_len::<BehaviourId>())
-        .map(BehaviourId::from_usize)
-        .find(|&id| format!("{id:?}") == name)
-        .unwrap_or_else(|| panic!("no catalogue entry {name}"))
-}
-
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
@@ -700,25 +690,5 @@ fn every_vector_passes() {
             vector.id
         );
         run_vector(vector);
-    }
-}
-
-#[test]
-fn every_entry_checked_by_vectors_has_one() {
-    let exercised: BTreeSet<usize> = vectors()
-        .iter()
-        .flat_map(|vector| {
-            vector
-                .entries
-                .iter()
-                .map(|name| behaviour_id(name).into_usize())
-        })
-        .collect();
-    for id in (0..enum_map::enum_len::<BehaviourId>()).map(BehaviourId::from_usize) {
-        let entry = behaviour(id);
-        assert_eq!(entry.id, id);
-        if entry.checked == Checked::ByVectors {
-            assert!(exercised.contains(&id.into_usize()), "{id:?} has no vector");
-        }
     }
 }

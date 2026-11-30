@@ -7,7 +7,6 @@
 //! ([`drain`]). Its State is [`types::landing_load::LandingLoadState`]; the caller carries it
 //! between receipts and may save and restore it at any cut.
 
-pub mod catalogue;
 pub mod content;
 pub mod load;
 pub mod rules;

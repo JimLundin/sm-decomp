@@ -1,5 +1,5 @@
 //! Runs every vector of `scenarios/vectors/world-doors.toml` through the model, refusing any key
-//! or name the file's header doesn't define, and checks the catalogue against the vectors.
+//! or name the file's header doesn't define.
 
 #![cfg(test)]
 
@@ -8,13 +8,12 @@ use std::collections::BTreeSet;
 
 use serde::Deserialize;
 use types::{
-    Cell, Checked, Colour, DoorwayId, Fixed, Heading, Pair, Parts, Position, Px, Set, Touch, Way,
-    fixed,
+    Cell, Colour, DoorwayId, Fixed, Heading, Pair, Parts, Position, Px, Set, Touch, Way, fixed,
 };
 use world_doors::{
-    Activity, Arrival, Axis, CATALOGUE, COLOURS, ColourGroup, Door, DoorCell, Doors, Exports,
-    FadeTime, Fetching, Finishing, FrameOfPlay, HerSound, Inputs, Leads, Palette, Passage, Phase,
-    RoomCall, RoomSound, Rules, Scene, SlideScreen, WorkFrames, catalogue,
+    Activity, Arrival, Axis, COLOURS, ColourGroup, Door, DoorCell, Doors, Exports, FadeTime,
+    Fetching, Finishing, FrameOfPlay, HerSound, Inputs, Leads, Palette, Passage, Phase, RoomCall,
+    RoomSound, Rules, Scene, SlideScreen, WorkFrames,
 };
 
 /// The door a passage holds when its record gives none (the file's header).
@@ -38,7 +37,8 @@ struct Vector {
         reason = "read only to refuse a source the header doesn't name"
     )]
     source: Source,
-    entries: Vec<String>,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     rules: Option<RulesRecord>,
     before: PhaseRecord,
     her: [String; 2],
@@ -846,16 +846,8 @@ fn vectors() -> Vec<Vector> {
         .vector
 }
 
-fn entry_names() -> BTreeSet<String> {
-    CATALOGUE
-        .iter()
-        .map(|behaviour| format!("{:?}", behaviour.id))
-        .collect()
-}
-
 #[test]
 fn every_vector_passes() {
-    let known = entry_names();
     let vectors = vectors();
     let mut ids = BTreeSet::new();
     let mut failures = Vec::new();
@@ -865,13 +857,6 @@ fn every_vector_passes() {
             "a repeated id: {}",
             vector.id
         );
-        for entry in &vector.entries {
-            assert!(
-                known.contains(entry),
-                "{}: an unknown entry {entry}",
-                vector.id
-            );
-        }
         let start = vector.start();
         for difference in differences(vector, start.0, &vector.step(start)) {
             failures.push(format!("{}: {difference}", vector.id));
@@ -934,29 +919,5 @@ fn independent_signals_preserve_the_slide_wait_and_restarts() {
                 "{id}: ready={ready}, publishes={publishes}"
             );
         }
-    }
-}
-
-#[test]
-fn the_catalogue_has_one_row_for_each_entry() {
-    for (id, behaviour) in catalogue() {
-        assert_eq!(behaviour.id, id, "a missing or repeated row");
-    }
-}
-
-#[test]
-fn every_entry_checked_by_vectors_has_one() {
-    let exercised: BTreeSet<String> = vectors()
-        .into_iter()
-        .flat_map(|vector| vector.entries)
-        .collect();
-    for behaviour in CATALOGUE {
-        let name = format!("{:?}", behaviour.id);
-        let by_vectors = behaviour.checked == Checked::ByVectors;
-        assert_eq!(
-            exercised.contains(&name),
-            by_vectors,
-            "{name}: checked by vectors is {by_vectors}"
-        );
     }
 }

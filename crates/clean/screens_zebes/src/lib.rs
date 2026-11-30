@@ -15,7 +15,6 @@
 
 mod approach;
 mod caption;
-pub mod catalogue;
 mod flight;
 mod handoff;
 mod hold;
@@ -25,7 +24,6 @@ mod reveal;
 pub mod rules;
 mod slide;
 
-pub use catalogue::{Behaviour, BehaviourId, behaviour};
 pub use flight::{FrameAdvance, step};
 pub use plane::{PlaneMatrix, PlaneTransform};
 pub use report::{

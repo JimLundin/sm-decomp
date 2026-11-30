@@ -12,7 +12,6 @@
 //! the scene as the passage leaves it, and the frame's [`Report`] (what runs, the room's call,
 //! the sound requests and whether the frame is finished).
 
-mod catalogue;
 mod colours;
 mod io;
 mod passage;
@@ -21,7 +20,6 @@ mod step;
 mod touch;
 mod view;
 
-pub use catalogue::{Behaviour, BehaviourId, CATALOGUE, catalogue};
 pub use colours::{COLOURS, ColourGroup, FadeTime, Palette};
 pub use io::{
     Activity, Exports, Finishing, HerSound, Inputs, Report, RoomCall, RoomSound, Scene, SlideScreen,

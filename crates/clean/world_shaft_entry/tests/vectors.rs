@@ -6,14 +6,12 @@ use std::collections::BTreeMap;
 use std::num::Wrapping;
 
 use serde::Deserialize;
-use types::Checked;
 use types::ceres_shaft::ShaftView;
 use types::shaft_entry::{
     AffineView, CellKind, CellMark, DoorPlacement, HoldTurns, RoomCell, RoomView,
     RotationDirection, RotationSample, RotationSeed, ScreenLines, ScreenMode, ViewSplit,
 };
 use types::{Cell, Flip, Look, Pair, Picture};
-use world_shaft_entry::catalogue::{BehaviourId, behaviour};
 use world_shaft_entry::door::{
     CLOSING_PLACEMENT_TOP, CellChange, FirstBlockScriptTurn, RoomGrid, RoomSetup, ShaftVersion,
     block_script_turn, start_room_setup,
@@ -36,7 +34,8 @@ struct Vector {
         reason = "where the vector came from, not something to check"
     )]
     source: String,
-    entries: Vec<String>,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     before: toml::Value,
     input: Input,
     after: toml::Value,
@@ -222,13 +221,6 @@ fn file() -> File {
     toml::from_str(&text).expect("a vector file the test knows every key of")
 }
 
-fn entry(name: &str) -> BehaviourId {
-    BehaviourId::ALL
-        .into_iter()
-        .find(|id| format!("{id:?}") == name)
-        .unwrap_or_else(|| panic!("unknown entry {name}"))
-}
-
 fn view_step(setup: Setup) -> ViewStep {
     match setup {
         Setup::ShaftView => ViewStep::ShaftEntrySetup,
@@ -308,9 +300,6 @@ fn every_vector_passes() {
     let file = file();
     assert!(!file.vector.is_empty());
     for vector in &file.vector {
-        for name in &vector.entries {
-            entry(name);
-        }
         match vector.input.setup {
             Setup::ShaftView | Setup::LeaveRoom | Setup::BuildRoom | Setup::ShaftExit => {
                 run_view(vector);
@@ -333,7 +322,8 @@ struct Observation {
         reason = "where the record came from, not something to check"
     )]
     source: String,
-    entries: Vec<String>,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     #[expect(dead_code, reason = "the cut's kind is the display's")]
     cut: String,
     room_mode: ScreenMode,
@@ -428,9 +418,6 @@ fn every_observation_holds() {
     let mut haze = HazeRecord::None;
     assert_eq!(file.observation.len(), 5);
     for record in &file.observation {
-        for name in &record.entries {
-            entry(name);
-        }
         match record.id.as_str() {
             "R-entry-setup" => {
                 for step in [
@@ -486,41 +473,4 @@ fn every_observation_holds() {
             assert_eq!(haze, expected, "{id}");
         }
     }
-}
-
-#[test]
-fn every_entry_checked_by_vectors_has_one() {
-    let file = file();
-    let named: Vec<BehaviourId> = file
-        .vector
-        .iter()
-        .flat_map(|vector| &vector.entries)
-        .chain(file.observation.iter().flat_map(|record| &record.entries))
-        .map(|name| entry(name))
-        .collect();
-    for id in BehaviourId::ALL {
-        let behaviour = behaviour(id);
-        assert_eq!(behaviour.id, id);
-        if behaviour.checked == Checked::ByVectors {
-            assert!(named.contains(&id), "{id:?} has no vector");
-        }
-    }
-}
-
-#[test]
-fn the_catalogue_matches_the_spec() {
-    let spec = include_str!("../../../../docs/behaviours/world-shaft-entry.md");
-    let headings: Vec<&str> = spec
-        .lines()
-        .filter_map(|line| line.strip_prefix("### "))
-        .collect();
-    let ids: Vec<String> = BehaviourId::ALL
-        .iter()
-        .map(|id| format!("{id:?}"))
-        .collect();
-    let mut sorted_headings: Vec<String> = headings.iter().map(ToString::to_string).collect();
-    sorted_headings.sort();
-    let mut sorted_ids = ids;
-    sorted_ids.sort();
-    assert_eq!(sorted_headings, sorted_ids);
 }
