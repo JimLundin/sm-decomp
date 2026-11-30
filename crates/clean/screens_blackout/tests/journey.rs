@@ -4,19 +4,16 @@ use core::num::Wrapping;
 
 use enum_map::EnumMap;
 use screens_blackout::{
-    Cut, MUSIC_STOP_DELAY, PassSprite, Reach, Request, RoomPass, RoomWork, SoundChannel,
-    Surroundings, advance,
-};
-use types::ceres_blackout::{
-    BlackoutLevel, BlackoutLight, BlackoutPhase, BlackoutState, BlackoutTimer, CountdownRuns,
-    FinishedPasses, FlightRoute, Health, OrdinaryHudInputs, PublishedPicture, RoomName, ShaftStage,
-    StatusBarFrames, StatusBarStock, TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses,
-    WorkPass,
+    BlackoutLevel, BlackoutLight, BlackoutPhase, BlackoutState, BlackoutTimer, CountdownRuns, Cut,
+    DepartureHandoff, FinishedPasses, FlightRoute, Health, MUSIC_STOP_DELAY, OrdinaryHudInputs,
+    PassSprite, PublishedPicture, Reach, Request, RoomName, RoomPass, RoomWork, ShaftStage,
+    SoundChannel, StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds,
+    TimerSprite, WaitPasses, WorkPass, advance,
 };
 use types::landing_load::Destination;
 use types::options::Language;
 use types::save_files::ExploredCells;
-use types::supplies::{ReserveMode, Stock};
+use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
 use types::zebes::SubtitleChoice;
 use types::{Colour, Facing, PALETTE_SLOTS, Pair, Palette, WholeEnergy};
 
@@ -32,13 +29,6 @@ fn colours(bits: u16) -> Palette {
 
 fn ordinary_hud() -> OrdinaryHudInputs {
     OrdinaryHudInputs {
-        capacity: WholeEnergy::new(199).unwrap(),
-        reserve: WholeEnergy::new(20).unwrap(),
-        reserve_mode: ReserveMode::Automatic,
-        ammunition: EnumMap::from_fn(|_| Stock {
-            count: 5,
-            capacity: 10,
-        }),
         stock: StatusBarStock(2),
         facing: Facing::Left,
         position: Pair {
@@ -46,7 +36,7 @@ fn ordinary_hud() -> OrdinaryHudInputs {
             y: Wrapping(180),
         },
         room: RoomName("Invented shaft".to_owned()),
-        map: ExploredCells::zeroed(),
+        map: ExploredCells::new(vec![3; 256]).unwrap(),
         mini_map_runs: true,
         mini_map_off: false,
     }
@@ -58,7 +48,15 @@ fn begin(reach: Reach) -> Cut {
         timer_sprites: timer_sprites(),
         health: Health {
             energy: WholeEnergy::new(42).unwrap(),
-            capacity: WholeEnergy::new(199).unwrap(),
+        },
+        supplies: Supplies {
+            energy_capacity: WholeEnergy::new(199).unwrap(),
+            reserve: Reserve {
+                energy: WholeEnergy::new(20).unwrap(),
+                capacity: WholeEnergy::new(100).unwrap(),
+                mode: ReserveMode::Automatic,
+            },
+            ammunition: EnumMap::from_fn(|_| Stock::EMPTY),
         },
         ordinary_hud: ordinary_hud(),
         language: Language::Japanese,
@@ -119,6 +117,10 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
         let pass = only_pass(&requests);
         assert_eq!(requests.len(), 1);
         assert_eq!(pass.countdown(), CountdownRuns::OnlyShows);
+        let RoomWork::Locked(bar) = &pass.work else {
+            panic!("no locked status bar");
+        };
+        assert_eq!(bar.ordinary, ordinary_hud());
         assert_eq!(
             pass.sprites,
             vec![PassSprite::Countdown, PassSprite::StandingPicture]
@@ -189,15 +191,16 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
     assert_eq!(advance(&mut state, published(4)), NOTHING);
     assert_eq!(state.finished, before_blank.counted_up());
 
-    let dispatch = advance(&mut state, begin(Reach::NotReached));
-    let Some(Request::DispatchExplosion(run)) = dispatch.first() else {
-        panic!("no dispatch: {dispatch:?}");
-    };
-    assert_eq!(run.finished, before_blank.counted_up());
-    assert_eq!(run.subtitles, SubtitleChoice::WithJapanese);
-    assert_eq!(run.destination, Destination::LandingSite);
-    assert_eq!(run.sprites, timer_sprites());
-    assert_eq!(run.colours, colours(3));
+    assert_eq!(
+        advance(&mut state, begin(Reach::NotReached)),
+        [Request::DispatchExplosion(Box::new(DepartureHandoff {
+            finished: before_blank.counted_up(),
+            subtitles: SubtitleChoice::WithJapanese,
+            destination: Destination::LandingSite,
+            sprites: timer_sprites(),
+            colours: colours(3),
+        }))],
+    );
     assert_eq!(advance(&mut state, begin(Reach::NotReached)), NOTHING);
     assert_eq!(state.phase, BlackoutPhase::Dispatched(route));
 }

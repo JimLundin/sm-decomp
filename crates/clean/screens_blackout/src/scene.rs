@@ -1,12 +1,16 @@
+use serde::{Deserialize, Serialize};
 use types::Palette;
-use types::ceres_blackout::{
-    BlackoutLight, BlackoutPhase, BlackoutState, CarriedRun, CountdownRuns, FlightRoute, Health,
-    Mover, OrdinaryHudInputs, PreparedPicture, PublishedPicture, ShaftStage, StatusBarInputs,
-    TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses, WorkPass,
-};
+use types::departure::FinishedPasses;
 use types::landing_load::Destination;
 use types::options::Language;
+use types::supplies::Supplies;
 use types::zebes::SubtitleChoice;
+
+use crate::hud::{CountdownRuns, Health, LockedStatusBar, Mover, OrdinaryHudInputs};
+use crate::state::{
+    BlackoutLight, BlackoutPhase, BlackoutState, FlightRoute, PreparedPicture, PublishedPicture,
+    ShaftStage, TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses, WorkPass,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reach {
@@ -19,6 +23,7 @@ pub struct Surroundings {
     pub reach: Reach,
     pub timer_sprites: Vec<TimerSprite>,
     pub health: Health,
+    pub supplies: Supplies,
     pub ordinary_hud: OrdinaryHudInputs,
     pub language: Language,
 }
@@ -54,7 +59,7 @@ pub const RANDOM_DRAWS_PER_PASS: u8 = 1;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RoomWork {
     Ordinary,
-    Locked(StatusBarInputs),
+    Locked(LockedStatusBar),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,6 +86,16 @@ impl RoomPass {
     }
 }
 
+/// The published scene inputs for the explosion. The run retains Health and Progress.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DepartureHandoff {
+    pub finished: FinishedPasses,
+    pub subtitles: SubtitleChoice,
+    pub destination: Destination,
+    pub sprites: Vec<TimerSprite>,
+    pub colours: Palette,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Request {
     RoomPass(RoomPass),
@@ -92,7 +107,7 @@ pub enum Request {
     StopMusic(WorkIntervals),
     Silence(SoundChannel),
     PrepareStationExplosion(FlightRoute),
-    DispatchExplosion(Box<CarriedRun>),
+    DispatchExplosion(Box<DepartureHandoff>),
 }
 
 pub fn advance(state: &mut BlackoutState, cut: Cut) -> Vec<Request> {
@@ -122,7 +137,7 @@ fn begin(state: &mut BlackoutState, surroundings: Surroundings) -> Vec<Request> 
             requests
         }
         (BlackoutPhase::Explosion(route), WorkPass::Finished) => {
-            dispatch(state, route, &surroundings)
+            dispatch(state, route, surroundings.language)
         }
         (
             BlackoutPhase::Shaft
@@ -173,13 +188,14 @@ fn shaft_pass(state: &mut BlackoutState, surroundings: Surroundings) -> Vec<Requ
 }
 
 fn locked_pass(state: &mut BlackoutState, surroundings: Surroundings) -> Vec<Request> {
-    let bar = StatusBarInputs {
+    let bar = LockedStatusBar {
         mover: Mover::StationElevator,
         energy: surroundings.health.energy,
         frame: state.status_bar_frames,
         finished: state.finished,
         countdown: CountdownRuns::OnlyShows,
         ordinary: surroundings.ordinary_hud,
+        supplies: surroundings.supplies,
         events: Vec::new(),
     };
     let pass = room_pass(state, RoomWork::Locked(bar), surroundings.timer_sprites);
@@ -275,16 +291,11 @@ fn publish(state: &mut BlackoutState, colours: Palette) {
     }
 }
 
-fn dispatch(
-    state: &mut BlackoutState,
-    route: FlightRoute,
-    surroundings: &Surroundings,
-) -> Vec<Request> {
+fn dispatch(state: &mut BlackoutState, route: FlightRoute, language: Language) -> Vec<Request> {
     state.phase = BlackoutPhase::Dispatched(route);
-    vec![Request::DispatchExplosion(Box::new(CarriedRun {
+    vec![Request::DispatchExplosion(Box::new(DepartureHandoff {
         finished: state.finished,
-        health: surroundings.health,
-        subtitles: subtitles(surroundings.language),
+        subtitles: subtitles(language),
         destination: destination(route),
         sprites: state.published.timer_sprites.clone(),
         colours: state.published.colours.clone(),
