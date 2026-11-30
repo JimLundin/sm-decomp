@@ -12,7 +12,6 @@ use types::options::{
     BlockSize, DissolveCursor, Dissolving, FileBegins, Language, LoadStep, OptionsItem,
     OptionsStage, OptionsState, Settings, SpecialItem, WayOut,
 };
-use types::light::{Level, ScreenLight};
 use types::{ControllerButton, FrameEnd, Set};
 
 /// The keys `after` may check, besides `requests`, `unsupported` and `begun`.
