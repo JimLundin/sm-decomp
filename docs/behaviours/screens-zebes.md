@@ -31,7 +31,7 @@ setup frame.
 | Mosaic clock | `QuarterBeat`, 0 through 3 finished frames since the previous beat, modulo 4 | `GunshipAppears`, `PlanetAppears` |
 | Ship plane pose | `PlanePose`, the [shared pose](plane.md#values) | `ShipApproachesPlanet`, output to E4 |
 | Caption age | Frames elapsed since the planet appeared, from zero up to one less than the sum of the imported holds | `PlanetIsNamed` |
-| Placed pictures | The planet, star fields and currently shown caption pictures by content ID. Each has a signed pixel position in 65,536ths and an upward speed in 256ths of a pixel per frame | `PlanetAndStarsSlide`, output to E1 |
+| Placed pictures | The planet, star fields and currently shown caption pictures by content ID. Each has a `Pair<Fixed>` signed 16.16 position and an upward speed in 256ths of a pixel per frame | `PlanetAndStarsSlide`, output to E1 |
 | Hold | Whole frames left, 1 through 65,535 while in `Still` | `PlanetHolds` |
 
 A caller can inspect and restore a valid snapshot. Caption age is stored only in `Caption`,
@@ -64,6 +64,8 @@ sprite picture reference, palette reference and signed screen anchor in whole pi
 drawn using E1. Exactly one star field is marked `last_field`. This marker supplies the slide's
 end even if the other pictures are moved in adjusted content. The original marks the
 lower-right star field. At placement, all speed and fraction values are zero.
+Placed positions wrap as
+signed 16.16 quantities. Draw each anchor at its signed whole pixels, rounded down.
 
 `CaptionContent` has an English picture, an optional Japanese subtitle picture, and their
 screen anchors and palette references. They remain at their anchors while shown. It has four positive
@@ -166,8 +168,9 @@ picture and colour references before play. Language choice changes the subtitle'
   each star field. Remove a picture when its y is below −128 px.
 - switch: Fixed.
 - A frame begins `Sliding` with a placed picture → add its acceleration to its speed,
-  then subtract its new speed from y with the fraction carried. Keep it if y is at least
-  −128 px [R-slide-first, C-slide-floor].
+  then subtract its new speed from y with the fraction carried. The speed holds at 65,535.
+  Use the new signed whole y, rounded down. Keep the picture if that y is at least −128 px
+  [R-slide-first, C-slide-floor].
 - A frame begins `Sliding`, a picture crosses below −128 px → remove it on this cut.
   If that picture is `last_field`, enter `Leaving` after all pictures have moved for
   this cut [R-slide-removes, R-last-star, C-last-star, C-unmarked-star].
