@@ -203,7 +203,6 @@ pub struct SceneTurn {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Scene {
-    /// The drawing origin in signed whole pixels, independent of plane scroll.
     pub origin: WholePlace,
     pub setup: SceneSetup,
     pub turn: SceneTurn,
