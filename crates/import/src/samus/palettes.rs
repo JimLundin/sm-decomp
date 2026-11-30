@@ -8,7 +8,8 @@
 use crate::rom::{AddressError, Lorom, RomAddress};
 use data::assets::samus::palettes::{Beam, BeamPalette, SamusPalettes, Set, Suits};
 
-use crate::actors::palette;
+use crate::ColourError;
+use crate::art::palette;
 
 /// Her suits' palettes.
 const POWER: RomAddress = RomAddress::new(0x9b, 0x9400);
@@ -29,8 +30,8 @@ const COMBINATIONS: u8 = 12;
 ///
 /// # Errors
 ///
-/// [`AddressError`] when a palette or the pointer table is outside the image.
-pub fn import(rom: Lorom<'_>) -> Result<SamusPalettes, AddressError> {
+/// [`ColourError`] for an incomplete palette or a word wider than 15 bits.
+pub fn import(rom: Lorom<'_>) -> Result<SamusPalettes, ColourError> {
     let beams = (0..COMBINATIONS)
         .map(|bits| {
             let entry = BEAM_POINTERS
@@ -46,7 +47,7 @@ pub fn import(rom: Lorom<'_>) -> Result<SamusPalettes, AddressError> {
                 palette: palette(rom, at)?,
             })
         })
-        .collect::<Result<_, AddressError>>()?;
+        .collect::<Result<_, ColourError>>()?;
     Ok(SamusPalettes {
         suits: Suits {
             power: palette(rom, POWER)?,

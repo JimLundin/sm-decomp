@@ -5,7 +5,8 @@ use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap};
 use types::Pair;
 
 use crate::state::render::BlockPoint;
-use crate::state::video::TilemapEntry;
+pub use data::assets::art::BlockLook;
+use data::assets::art::Cell;
 
 /// A point on the screen, in pixels from the picture's top-left corner, at full precision.
 ///
@@ -72,20 +73,6 @@ pub fn on_screen(at: u16, camera: u16) -> i32 {
     i32::from(at.wrapping_sub(camera).cast_signed())
 }
 
-/// What one block of the room shows: its four cells, each a picture with its palette,
-/// priority and flips.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct BlockLook {
-    /// The top-left cell.
-    pub top_left: TilemapEntry,
-    /// The top-right cell.
-    pub top_right: TilemapEntry,
-    /// The bottom-left cell.
-    pub bottom_left: TilemapEntry,
-    /// The bottom-right cell.
-    pub bottom_right: TilemapEntry,
-}
-
 /// Whole rows of the overlay, the screen-fixed layer the HUD and the message box show on:
 /// `cells` row by row, 32 to a row, from row `row` down.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -93,7 +80,7 @@ pub struct OverlayRows {
     /// The first row written, from the overlay's top.
     pub row: u16,
     /// The cells, row-major.
-    pub cells: Vec<TilemapEntry>,
+    pub cells: Vec<Cell>,
 }
 
 /// What a domain writes to a background layer: where, and the looks it writes there.

@@ -1,7 +1,7 @@
 //! Publish the warning's imported tiles and cells in Ceres's native room layout.
 
 use crate::exact::art::planar_4bpp;
-use crate::state::video::{TilemapEntry, VRAM_WORDS};
+use crate::state::video::VRAM_WORDS;
 use data::assets::art::Cell;
 use data::assets::ridley_warning::{Letter, Line, Place, SheetPatch};
 use std::ops::Range;
@@ -59,7 +59,7 @@ pub fn letter(vram: &mut [u16], letter: &Letter) -> Option<Range<usize>> {
 fn cells(vram: &mut [u16], place: Place, updates: &[Cell]) -> Option<Range<usize>> {
     let span = map_span(place, updates.len())?;
     for (word, &cell) in vram.get_mut(span.clone())?.iter_mut().zip(updates) {
-        *word = TilemapEntry::from(cell).word();
+        *word = crate::exact::art::cell_word(cell);
     }
     Some(span)
 }

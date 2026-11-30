@@ -129,14 +129,13 @@ const FONT: [(u16, char); 9] = [
     (0x1fb, 'N'),
     (0x1b9, 'Y'),
 ];
-/// The tile number of a tilemap word: its attributes dropped.
-const TILE: u16 = 0x03ff;
 
 /// The letter a tilemap word of the label's layer shows, if it is one of the label's font.
 #[must_use]
 pub fn letter(word: u16) -> Option<char> {
+    let tile = crate::art::cell(word).tile.0;
     FONT.iter()
-        .find(|(tile, _)| *tile == word & TILE)
+        .find(|(known, _)| *known == tile)
         .map(|&(_, letter)| letter)
 }
 

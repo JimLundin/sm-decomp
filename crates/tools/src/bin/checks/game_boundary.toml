@@ -12,7 +12,7 @@ decisions = 8
 decisions = 100
 
 ["crates/game/src/production/animation.rs"]
-decisions = 10
+decisions = 9
 
 ["crates/game/src/production/audio.rs"]
 decisions = 2
@@ -341,7 +341,7 @@ leaks = [
 ]
 
 ["crates/game/src/production/played/warning.rs"]
-decisions = 18
+decisions = 12
 leaks = [
     "4.2, boss_ceres_ridley: the warning's palette origins, glow index and text colours",
 ]
@@ -359,13 +359,13 @@ leaks = [
 ]
 
 ["crates/game/src/production/ridley.rs"]
-decisions = 20
+decisions = 18
 leaks = [
     "4.2, boss_ceres_ridley: the flyby look's picture table, 15 by 9 shades",
 ]
 
 ["crates/game/src/production/room_loading.rs"]
-decisions = 80
+decisions = 79
 leaks = [
     "4.1, #1023: room loading's rule tables: door kinds, vent mounting, palette order",
     "4.2, world_blocks and interface_hud: scroll table, screen fallback, map row and height",

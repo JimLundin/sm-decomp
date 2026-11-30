@@ -75,8 +75,6 @@ pub enum LoadFault {
     Area(Area),
     /// The room's version draws with a tileset that is not loaded.
     Tileset,
-    /// A colour of the content has more than 15 bits.
-    Colour,
     /// No palette is for the beams she has switched on.
     Beams,
     /// The version loads a species that has no palette of its own.
@@ -129,16 +127,7 @@ pub fn load(
         }
         Some(RoomCall::FetchTiles) => {
             let version = version(rooms, through, progress)?;
-            let tileset = rooms
-                .tilesets
-                .get(version.tileset)
-                .ok_or(LoadFault::Tileset)?;
-            let mut goal = palette.goal;
-            let colours = tileset.palettes.0.iter().flat_map(|row| row.0);
-            for (goal, colour) in goal.iter_mut().zip(colours) {
-                *goal = types::Colour::new(colour.0).ok_or(LoadFault::Colour)?;
-            }
-            palette.goal = goal;
+            tileset_colours(rooms, version.tileset, &mut palette.goal)?;
             Ok(())
         }
         None
@@ -703,14 +692,7 @@ pub fn start(
         screen: *goal,
         goal: *goal,
     };
-    let tileset = rooms
-        .tilesets
-        .get(version.tileset)
-        .ok_or(LoadFault::Tileset)?;
-    let colours = tileset.palettes.0.iter().flat_map(|row| row.0);
-    for (goal, colour) in palette.goal.iter_mut().zip(colours) {
-        *goal = types::Colour::new(colour.0).ok_or(LoadFault::Colour)?;
-    }
+    tileset_colours(rooms, version.tileset, &mut palette.goal)?;
     contents(version, run, rooms, &mut palette, ActorFetch::Place)?;
     Ok(Started {
         room: built(room, None, version, rooms, before)?,
@@ -719,6 +701,19 @@ pub fn start(
         enemy_tiles: version.starting_enemy_tiles.clone(),
         map: (map_room(room), room.place.area),
     })
+}
+
+fn tileset_colours(
+    rooms: &Rooms,
+    id: data::id::TilesetId,
+    goal: &mut [Colour; COLOURS],
+) -> Result<(), LoadFault> {
+    let tileset = rooms.tilesets.get(id).ok_or(LoadFault::Tileset)?;
+    let colours = tileset.palettes.rows().flat_map(|row| row.0);
+    for (slot, colour) in goal.iter_mut().zip(colours) {
+        *slot = colour;
+    }
+    Ok(())
 }
 
 /// Her suit's row of `colours`, the screen's or the ones they head for.
@@ -779,10 +774,10 @@ fn contents(
         .samus
         .beam(inventory.beams_switched_on)
         .ok_or(LoadFault::Beams)?;
-    set(&mut screen, SpriteRow::BEAM, 0, &beam.0)?;
-    set(&mut goal, SpriteRow::BEAM, 0, &beam.0)?;
-    set(&mut goal, SpriteRow::FLASH, 0, &rooms.actors.flash.0)?;
-    set(&mut goal, SpriteRow::COMMON, 0, &rooms.actors.common.0)?;
+    set(&mut screen, SpriteRow::BEAM, 0, &beam.0);
+    set(&mut goal, SpriteRow::BEAM, 0, &beam.0);
+    set(&mut goal, SpriteRow::FLASH, 0, &rooms.actors.flash.0);
+    set(&mut goal, SpriteRow::COMMON, 0, &rooms.actors.common.0);
     if !matches!(fetched, ActorFetch::Clearing(_)) {
         for loaded in &version.enemies {
             let own = rooms
@@ -790,18 +785,18 @@ fn contents(
                 .species(loaded.species)
                 .and_then(|species| species.palette)
                 .ok_or(LoadFault::Species(loaded.species))?;
-            set(&mut goal, loaded.row, 0, &own.0)?;
+            set(&mut goal, loaded.row, 0, &own.0);
         }
     }
     if fetched == ActorFetch::Place {
         let placed = placed(version, run);
         if let Some(ridley) = placed.ridley {
-            room_colours(ridley, &rooms.actors.ceres_ridley, &mut goal)?;
+            room_colours(ridley, &rooms.actors.ceres_ridley, &mut goal);
         }
         for colours in placed.door_colours {
-            door_goal(colours, &rooms.actors, &mut goal)?;
+            door_goal(colours, &rooms.actors, &mut goal);
         }
-        set(&mut goal, SpriteRow::SUIT, 0, &suit(rooms, inventory).0)?;
+        set(&mut goal, SpriteRow::SUIT, 0, &suit(rooms, inventory).0);
     }
     palette.screen = screen;
     palette.goal = goal;
@@ -814,7 +809,7 @@ fn contents(
 pub fn suit<'a>(
     rooms: &'a Rooms,
     inventory: &run_progress::Inventory,
-) -> &'a data::assets::art::Palette {
+) -> &'a data::assets::art::RowColours {
     let suits = &rooms.samus.suits;
     let on = &inventory.items_switched_on;
     if on[Item::GravitySuit] {
@@ -832,8 +827,8 @@ fn room_colours(
     ridley: RidleyPlacing,
     content: &actors::CeresRidleyColours,
     goal: &mut [types::Colour; COLOURS],
-) -> Result<(), LoadFault> {
-    const BLACK: [Colour; ROW_COLOURS] = [Colour(0); ROW_COLOURS];
+) {
+    const BLACK: [Colour; ROW_COLOURS] = [Colour::BLACK; ROW_COLOURS];
     let colours = ridley.colours;
     for (palette, row, own) in [
         (colours.baby, SpriteRow::BABY, &content.baby.0),
@@ -841,11 +836,10 @@ fn room_colours(
         (colours.ridley, SpriteRow::CERES_DOORS, &BLACK),
     ] {
         match palette {
-            GoalColours::RoomContent => set(goal, row, 0, own)?,
-            GoalColours::BlackButFirst => set(goal, row, 1, &BLACK)?,
+            GoalColours::RoomContent => set(goal, row, 0, own),
+            GoalColours::BlackButFirst => set(goal, row, 1, &BLACK),
         }
     }
-    Ok(())
 }
 
 /// Set the goal colours selected by a door's placement.
@@ -853,7 +847,7 @@ pub(super) fn door_goal(
     colours: DoorColours,
     actors: &Actors,
     goal: &mut [types::Colour; COLOURS],
-) -> Result<(), LoadFault> {
+) {
     let shades = match colours.set {
         ColourSet::Calm => &actors.ceres_doors.calm,
         ColourSet::Escape => &actors.ceres_doors.escape,
@@ -862,24 +856,18 @@ pub(super) fn door_goal(
         DoorPalette::Doors => SpriteRow::CERES_DOORS,
         DoorPalette::Own => SpriteRow::RIDLEY_DOOR,
     };
-    set(goal, row, 1, shades)
+    set(goal, row, 1, shades);
 }
 
 /// Set `colours` in sprite row `row` of `screen`, from its colour `from` on.
-fn set(
-    screen: &mut [types::Colour; COLOURS],
-    row: SpriteRow,
-    from: usize,
-    colours: &[Colour],
-) -> Result<(), LoadFault> {
+fn set(screen: &mut [types::Colour; COLOURS], row: SpriteRow, from: usize, colours: &[Colour]) {
     let rows = screen.as_chunks_mut::<ROW_COLOURS>().0.iter_mut();
     let Some(target) = rows.skip(SPRITE_ROW).nth(usize::from(row.get())) else {
-        return Ok(());
+        return;
     };
-    for (place, colour) in target.iter_mut().skip(from).zip(colours) {
-        *place = types::Colour::new(colour.0).ok_or(LoadFault::Colour)?;
+    for (place, &colour) in target.iter_mut().skip(from).zip(colours) {
+        *place = colour;
     }
-    Ok(())
 }
 
 /// The tiles of the version the passage loads, which its tile fetch uploads.

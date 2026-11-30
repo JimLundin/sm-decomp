@@ -7,105 +7,43 @@
 //! its place in [`DOORWAYS`]. The names say which door of which room leads through it, as labels
 //! for reading only.
 
+use crate::assets::registry::define_registry;
 use crate::id::DoorwayId;
 
-/// The Morph Ball Room's door to Green Hill Zone.
-pub const MORPH_BALL_TO_GREEN_HILL: DoorwayId = DoorwayId(0);
-/// The Morph Ball Room's door to Construction Zone.
-pub const MORPH_BALL_TO_CONSTRUCTION: DoorwayId = DoorwayId(1);
-/// The Morph Ball Room's door to the Blue Brinstar Elevator Room.
-pub const MORPH_BALL_TO_ELEVATOR: DoorwayId = DoorwayId(2);
-/// Ceres Elevator Room's door to Falling Tile Room.
-pub const ELEVATOR_TO_FALLING_TILE: DoorwayId = DoorwayId(3);
-/// Falling Tile Room's door to Ceres Elevator Room.
-pub const FALLING_TILE_TO_ELEVATOR: DoorwayId = DoorwayId(4);
-/// Falling Tile Room's door to Magnet Stairs Room.
-pub const FALLING_TILE_TO_MAGNET_STAIRS: DoorwayId = DoorwayId(5);
-/// Magnet Stairs Room's door to Falling Tile Room.
-pub const MAGNET_STAIRS_TO_FALLING_TILE: DoorwayId = DoorwayId(6);
-/// Magnet Stairs Room's door to Dead Scientist Room.
-pub const MAGNET_STAIRS_TO_DEAD_SCIENTIST: DoorwayId = DoorwayId(7);
-/// Dead Scientist Room's door to Magnet Stairs Room.
-pub const DEAD_SCIENTIST_TO_MAGNET_STAIRS: DoorwayId = DoorwayId(8);
-/// Dead Scientist Room's door to 58 Escape Room.
-pub const DEAD_SCIENTIST_TO_ESCAPE_58: DoorwayId = DoorwayId(9);
-/// 58 Escape Room's door to Dead Scientist Room.
-pub const ESCAPE_58_TO_DEAD_SCIENTIST: DoorwayId = DoorwayId(10);
-/// 58 Escape Room's door to Ceres Ridley's Room.
-pub const ESCAPE_58_TO_RIDLEY: DoorwayId = DoorwayId(11);
-/// Ceres Ridley's Room's door to 58 Escape Room.
-pub const RIDLEY_TO_ESCAPE_58: DoorwayId = DoorwayId(12);
-
-/// A registered doorway: its id and the name a reader knows it by.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Entry {
-    /// Our id.
-    pub id: DoorwayId,
-    /// Its name.
-    pub name: &'static str,
+define_registry! {
+    /// Stable doorway names in key order.
+    DOORWAYS: DoorwayId {
+        /// The Morph Ball Room's door to Green Hill Zone.
+        MORPH_BALL_TO_GREEN_HILL = 0 => "Morph Ball Room to Green Hill Zone",
+        /// The Morph Ball Room's door to Construction Zone.
+        MORPH_BALL_TO_CONSTRUCTION = 1 => "Morph Ball Room to Construction Zone",
+        /// The Morph Ball Room's door to the Blue Brinstar Elevator Room.
+        MORPH_BALL_TO_ELEVATOR = 2 => "Morph Ball Room to Blue Brinstar Elevator Room",
+        /// Ceres Elevator Room's door to Falling Tile Room.
+        ELEVATOR_TO_FALLING_TILE = 3 => "Ceres Elevator Room to Falling Tile Room",
+        /// Falling Tile Room's door to Ceres Elevator Room.
+        FALLING_TILE_TO_ELEVATOR = 4 => "Falling Tile Room to Ceres Elevator Room",
+        /// Falling Tile Room's door to Magnet Stairs Room.
+        FALLING_TILE_TO_MAGNET_STAIRS = 5 => "Falling Tile Room to Magnet Stairs Room",
+        /// Magnet Stairs Room's door to Falling Tile Room.
+        MAGNET_STAIRS_TO_FALLING_TILE = 6 => "Magnet Stairs Room to Falling Tile Room",
+        /// Magnet Stairs Room's door to Dead Scientist Room.
+        MAGNET_STAIRS_TO_DEAD_SCIENTIST = 7 => "Magnet Stairs Room to Dead Scientist Room",
+        /// Dead Scientist Room's door to Magnet Stairs Room.
+        DEAD_SCIENTIST_TO_MAGNET_STAIRS = 8 => "Dead Scientist Room to Magnet Stairs Room",
+        /// Dead Scientist Room's door to 58 Escape Room.
+        DEAD_SCIENTIST_TO_ESCAPE_58 = 9 => "Dead Scientist Room to 58 Escape Room",
+        /// 58 Escape Room's door to Dead Scientist Room.
+        ESCAPE_58_TO_DEAD_SCIENTIST = 10 => "58 Escape Room to Dead Scientist Room",
+        /// 58 Escape Room's door to Ceres Ridley's Room.
+        ESCAPE_58_TO_RIDLEY = 11 => "58 Escape Room to Ceres Ridley's Room",
+        /// Ceres Ridley's Room's door to 58 Escape Room.
+        RIDLEY_TO_ESCAPE_58 = 12 => "Ceres Ridley's Room to 58 Escape Room",
+    }
 }
-
-/// Every registered doorway, in id order.
-pub const DOORWAYS: [Entry; 13] = [
-    Entry {
-        id: MORPH_BALL_TO_GREEN_HILL,
-        name: "Morph Ball Room to Green Hill Zone",
-    },
-    Entry {
-        id: MORPH_BALL_TO_CONSTRUCTION,
-        name: "Morph Ball Room to Construction Zone",
-    },
-    Entry {
-        id: MORPH_BALL_TO_ELEVATOR,
-        name: "Morph Ball Room to Blue Brinstar Elevator Room",
-    },
-    Entry {
-        id: ELEVATOR_TO_FALLING_TILE,
-        name: "Ceres Elevator Room to Falling Tile Room",
-    },
-    Entry {
-        id: FALLING_TILE_TO_ELEVATOR,
-        name: "Falling Tile Room to Ceres Elevator Room",
-    },
-    Entry {
-        id: FALLING_TILE_TO_MAGNET_STAIRS,
-        name: "Falling Tile Room to Magnet Stairs Room",
-    },
-    Entry {
-        id: MAGNET_STAIRS_TO_FALLING_TILE,
-        name: "Magnet Stairs Room to Falling Tile Room",
-    },
-    Entry {
-        id: MAGNET_STAIRS_TO_DEAD_SCIENTIST,
-        name: "Magnet Stairs Room to Dead Scientist Room",
-    },
-    Entry {
-        id: DEAD_SCIENTIST_TO_MAGNET_STAIRS,
-        name: "Dead Scientist Room to Magnet Stairs Room",
-    },
-    Entry {
-        id: DEAD_SCIENTIST_TO_ESCAPE_58,
-        name: "Dead Scientist Room to 58 Escape Room",
-    },
-    Entry {
-        id: ESCAPE_58_TO_DEAD_SCIENTIST,
-        name: "58 Escape Room to Dead Scientist Room",
-    },
-    Entry {
-        id: ESCAPE_58_TO_RIDLEY,
-        name: "58 Escape Room to Ceres Ridley's Room",
-    },
-    Entry {
-        id: RIDLEY_TO_ESCAPE_58,
-        name: "Ceres Ridley's Room to 58 Escape Room",
-    },
-];
 
 /// The name of doorway `id`, if it is registered.
 #[must_use]
 pub fn name(id: DoorwayId) -> Option<&'static str> {
-    DOORWAYS.get(usize::from(id.0)).map(|entry| entry.name)
+    DOORWAYS.name(id.0)
 }
-
-#[cfg(test)]
-mod tests;

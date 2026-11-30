@@ -177,7 +177,7 @@ fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
         let matches = beacon.sets[usize::from(step.place())]
             .iter()
             .enumerate()
-            .all(|(index, colour)| word(cut, observed + 2 * index).ok() == Some(colour.0));
+            .all(|(index, colour)| word(cut, observed + 2 * index).ok() == Some(colour.bits()));
         assert!(matches, "beacon palette at {}", cut.index);
     };
     let show_platform = |before: &FrameRecord, after: &FrameRecord, request: Lights| {

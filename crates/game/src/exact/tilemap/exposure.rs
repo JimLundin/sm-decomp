@@ -15,6 +15,7 @@
 //! then the wrapped part unless its size is 0. A lag frame makes no upload, so the buffers and
 //! their requests carry to the next NMI.
 
+use data::assets::art::Cell;
 use data::dma::{BG1_COLUMN_BUFFER, BG1_ROW_BUFFER, BG2_BUFFER_OFFSET};
 
 use super::BG1_TILEMAP;
@@ -23,7 +24,7 @@ use crate::intent::{BlockLine, BlockLook, LayerExposure, LevelLayer};
 use crate::state::render::BlockPoint;
 use crate::state::video::{
     BBusRegister, BusAddress, ColumnUpload, DmaChannel, DmaControl, LevelUploads, RowUpload,
-    TilemapEntry, TilemapPart, Video, VramStep, VramWord,
+    TilemapPart, Video, VramStep, VramWord,
 };
 
 /// A 32x32 tilemap screen's words.
@@ -204,7 +205,7 @@ impl Shape {
 /// One upload as the DMAs see it: its two halves, where its buffer is and its two parts.
 struct Upload<'a> {
     shape: Shape,
-    halves: [&'a [TilemapEntry]; 2],
+    halves: [&'a [Cell]; 2],
     /// The first half's buffer, which the wrapped part's sources lie on from.
     buffer: BusAddress,
     first: TilemapPart,
@@ -266,7 +267,8 @@ impl<'a> Upload<'a> {
                 .iter()
                 .skip(words(skip))
                 .take(words(part.bytes))
-                .map(|entry| entry.word());
+                .copied()
+                .map(crate::exact::art::cell_word);
             write_words(vram, to, self.shape.step().words(), entries);
             let half_start = if index == 0 {
                 self.buffer

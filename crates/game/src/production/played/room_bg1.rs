@@ -4,7 +4,7 @@ use super::passage::Room;
 use crate::exact::tilemap::{commit_exposures, expose};
 use crate::intent::{BlockLine, BlockLook, LayerExposure, LevelLayer};
 use crate::state::render::BlockPoint;
-use crate::state::video::{Scroll, TilemapEntry, VramWord};
+use crate::state::video::{Scroll, VramWord};
 use data::assets::tilesets::Tilesets;
 use data::assets::world::DoorRule;
 use data::level::Tile;
@@ -202,11 +202,11 @@ fn line_looks(
         .collect()
 }
 
-fn oriented(tile: Tile, look: data::assets::art::BlockLook) -> BlockLook {
+fn oriented(tile: Tile, look: BlockLook) -> BlockLook {
     let [mut tl, mut tr, mut bl, mut br] = look.cells().map(|mut cell| {
         cell.flip_x ^= tile.x_flip;
         cell.flip_y ^= tile.y_flip;
-        TilemapEntry::from(cell)
+        cell
     });
     if tile.x_flip {
         core::mem::swap(&mut tl, &mut tr);
@@ -216,10 +216,5 @@ fn oriented(tile: Tile, look: data::assets::art::BlockLook) -> BlockLook {
         core::mem::swap(&mut tl, &mut bl);
         core::mem::swap(&mut tr, &mut br);
     }
-    BlockLook {
-        top_left: tl,
-        top_right: tr,
-        bottom_left: bl,
-        bottom_right: br,
-    }
+    BlockLook::from_cells([tl, tr, bl, br])
 }

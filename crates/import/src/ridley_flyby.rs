@@ -1,7 +1,6 @@
 //! Read the Ceres flyby's path and art from the player's ROM.
 
 use crate::rom::{AddressError, Lorom, RomAddress};
-use data::assets::art::Colour;
 use data::assets::ridley_flyby::{Flyby, PathPicture, Tiles};
 use data::assets::world::Pair;
 
@@ -60,18 +59,11 @@ pub fn import(rom: Lorom<'_>) -> Result<Flyby, Fault> {
     if word(rom, ZOOM, PICTURES.saturating_mul(2))? != u16::MAX {
         return Err(Fault::Path);
     }
-    let mut body = [[Colour::default(); 15]; 9];
+    let mut body = [[data::assets::art::Colour::BLACK; 15]; 9];
     for (set, colours) in body.iter_mut().enumerate() {
-        for (index, output) in colours.iter_mut().enumerate() {
-            let offset = set
-                .saturating_mul(32)
-                .saturating_add(index.saturating_mul(2));
-            let colour = word(rom, BODY, offset)?;
-            if colour > 0x7fff {
-                return Err(Fault::Body);
-            }
-            *output = Colour(colour);
-        }
+        let at = address(BODY, set.saturating_mul(32))?;
+        let bytes = rom.read(at, 30)?;
+        *colours = crate::art::colours(bytes).ok_or(Fault::Body)?;
     }
     Ok(Flyby {
         path,

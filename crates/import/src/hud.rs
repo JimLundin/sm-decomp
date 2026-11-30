@@ -4,7 +4,7 @@
 //! HUD's rules, not content, so a look here is a picture and its flips only. The blank and the
 //! diagonal are pictures alone: the HUD tests the blank unflipped and the diagonal by its number.
 
-use data::assets::start::{Flip, Look, Picture};
+use data::assets::start::{Look, Picture};
 
 use crate::rom::{AddressError, Lorom, RomAddress};
 
@@ -28,12 +28,6 @@ const X_RAY_SCOPE_ICON: RomAddress = RomAddress::new(0x80, 0x99C7);
 const MAP_BLANK: RomAddress = RomAddress::new(0x90, 0xAAAF);
 // The diagonal the mini-map tests her cell for: the immediate of `CMP #$0028` at $90:AB00.
 const DIAGONAL: RomAddress = RomAddress::new(0x90, 0xAB01);
-
-/// A tilemap word's picture, and its flips across and down; the bits between are its colours
-/// and its priority, which the HUD's rules set.
-const PICTURE: u16 = 0x03FF;
-const FLIP_ACROSS: u16 = 0x4000;
-const FLIP_DOWN: u16 = 0x8000;
 
 /// An item's icon: its rows top first, each left to right.
 pub type Icon<const ACROSS: usize> = [[Look; ACROSS]; 2];
@@ -77,16 +71,7 @@ pub struct HudPictures {
 /// The look of a tilemap word: its ten bits of picture, which always name one, and its flips.
 #[must_use]
 pub fn look(word: u16) -> Option<Look> {
-    let flip = match (word & FLIP_ACROSS != 0, word & FLIP_DOWN != 0) {
-        (false, false) => Flip::None,
-        (true, false) => Flip::Across,
-        (false, true) => Flip::Down,
-        (true, true) => Flip::Both,
-    };
-    Some(Look {
-        picture: Picture::new(word & PICTURE)?,
-        flip,
-    })
+    crate::art::cell(word).look()
 }
 
 /// The `N` looks of the words at `at`; every word read has its look.

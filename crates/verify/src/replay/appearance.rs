@@ -51,8 +51,7 @@ impl Content {
 pub(super) fn production_content(rom: &Rom, clips: &Clips) -> Result<AppearanceContent, Outcome> {
     let palettes = import::samus::palettes::import(rom.lorom())
         .map_err(|_| data_failure(None, "her palettes content"))?;
-    let pulse = game::production::pulse_colours(&palettes)
-        .ok_or_else(|| data_failure(None, "her hurt pulse colours"))?;
+    let pulse = game::production::pulse_colours(&palettes);
     let figures = clips
         .poses()
         .iter()

@@ -20,8 +20,6 @@ pub const GONE: PadAndCover = PadAndCover {
 /// Why the lights could not be shown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LightsFault {
-    /// A beacon colour of the content has more than 15 bits.
-    Colour,
     /// The beacon's step names a colour set past the content's.
     Set,
     /// The doors' fade is on a frame of work past the passage's fade.
@@ -93,8 +91,7 @@ pub(super) fn passage_fade(doors: Doors) -> Result<Option<PassageFade>, LightsFa
 /// colours. The platform's look is the planes', which this loop doesn't draw.
 ///
 /// # Errors
-/// [`LightsFault::Set`] for a step past the content's colour sets, and [`LightsFault::Colour`]
-/// for a content colour past 15 bits, each leaving the colours as they were.
+/// [`LightsFault::Set`] for a step past the content's colour sets,
 pub fn show(
     lights: Lights,
     beacon: &BeaconColours,
@@ -107,15 +104,14 @@ pub fn show(
         .sets
         .get(usize::from(step.place()))
         .ok_or(LightsFault::Set)?;
-    let mut screen = palette.screen;
-    let shown = screen
+    let shown = palette
+        .screen
         .iter_mut()
         .skip(BeaconColours::FIRST)
         .take(BeaconColours::SHADES);
     for (colour, shade) in shown.zip(set) {
-        *colour = types::Colour::new(shade.0).ok_or(LightsFault::Colour)?;
+        *colour = *shade;
     }
-    palette.screen = screen;
     Ok(())
 }
 

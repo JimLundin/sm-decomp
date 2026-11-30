@@ -6,6 +6,7 @@ use serde::Deserialize;
 
 mod addresses;
 mod inventory;
+mod shared_art;
 
 const ENGINE: [&str; 3] = ["data", "game", "app"];
 const ADDRESSED: [&str; 3] = ["game", "runtime", "app"];
@@ -426,6 +427,7 @@ pub fn run(root: &Path) -> Result<Vec<String>, String> {
             .to_string();
         doc_addresses(&shown, &text, &mut findings);
     }
+    shared_art::scan(root, &mut findings)?;
     Ok(findings)
 }
 

@@ -62,10 +62,10 @@ pub(super) fn opening(
 ) -> Result<(interface_hud::OpeningFrame, interface_hud::OpeningPreview), Outcome> {
     use interface_hud::{ColourSet, HudGrid, OpeningFrame, Place, PreviewCell, Tile};
     let bad = || crate::replay::data_failure(None, "played opening HUD art");
-    let tile = |cell: data::assets::start::HudCell| -> Result<Tile, Outcome> {
+    let tile = |cell: data::assets::art::Cell| -> Result<Tile, Outcome> {
         Ok(Tile::new(
-            cell.look,
-            ColourSet::new(cell.colours).ok_or_else(bad)?,
+            cell.look().ok_or_else(bad)?,
+            ColourSet::new(cell.palette.0).ok_or_else(bad)?,
         ))
     };
     let [upper, lower @ ..] = &asset.frame;

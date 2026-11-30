@@ -16,8 +16,9 @@ fn rom() -> Option<Rom> {
 
 #[test]
 fn every_registered_room_has_one_place() {
-    for entry in ROOMS {
-        assert_eq!(key(entry.id).and_then(id), Some(entry.id), "{}", entry.name);
+    for room in ROOMS.ids() {
+        let label = ROOMS.name(room.0).unwrap();
+        assert_eq!(key(room).and_then(id), Some(room), "{label}");
     }
     for (place, &(_, pointer)) in PLACES.iter().enumerate() {
         assert!(
@@ -31,18 +32,17 @@ fn every_registered_room_has_one_place() {
 
 #[test]
 fn every_registered_doorway_and_tileset_has_one_place() {
-    for entry in REGISTERED_DOORWAYS {
-        let places: Vec<_> = DOORWAYS.iter().filter(|&&(id, _)| id == entry.id).collect();
-        assert_eq!(places.len(), 1, "{}", entry.name);
-        assert_eq!(
-            doorway(RomAddress::new(DOOR_BANK, places[0].1)),
-            Some(entry.id)
-        );
+    for id in REGISTERED_DOORWAYS.ids() {
+        let label = REGISTERED_DOORWAYS.name(id.0).unwrap();
+        let places: Vec<_> = DOORWAYS.iter().filter(|&&(known, _)| known == id).collect();
+        assert_eq!(places.len(), 1, "{label}");
+        assert_eq!(doorway(RomAddress::new(DOOR_BANK, places[0].1)), Some(id));
     }
-    assert_eq!(DOORWAYS.len(), REGISTERED_DOORWAYS.len());
-    for entry in REGISTERED_TILESETS {
-        let index = tileset_index(entry.id);
-        assert!(index.is_some(), "{}", entry.name);
+    assert_eq!(DOORWAYS.len(), REGISTERED_DOORWAYS.names().len());
+    for id in REGISTERED_TILESETS.ids() {
+        let label = REGISTERED_TILESETS.name(id.0).unwrap();
+        let index = tileset_index(id);
+        assert!(index.is_some(), "{label}");
         assert_eq!(
             TILESETS
                 .iter()
@@ -51,7 +51,7 @@ fn every_registered_doorway_and_tileset_has_one_place() {
             1
         );
     }
-    assert_eq!(TILESETS.len(), REGISTERED_TILESETS.len());
+    assert_eq!(TILESETS.len(), REGISTERED_TILESETS.names().len());
 }
 
 #[test]

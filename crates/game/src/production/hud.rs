@@ -6,7 +6,7 @@ use interface_hud::{CountdownPicture, Draw, Figure, FigurePieces, HudState, Piec
 use types::Pair;
 
 use crate::intent::SpriteDraw;
-use crate::state::video::{BgPalette, TileNumber, TilemapEntry};
+use data::assets::art::{Cell, PaletteRow, TileRef};
 
 /// The actual complete HUD drawing cannot supply an encoded cell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,7 +19,7 @@ pub enum TilemapFault {
 ///
 /// # Errors
 /// An absent cell rejects the complete output instead of filling or omitting it.
-pub fn entries(state: &HudState) -> Result<Vec<TilemapEntry>, TilemapFault> {
+pub fn entries(state: &HudState) -> Result<Vec<Cell>, TilemapFault> {
     let mut entries = Vec::new();
     for y in 0_i32..3 {
         for x in 0_i32..32 {
@@ -40,17 +40,17 @@ pub fn entries(state: &HudState) -> Result<Vec<TilemapEntry>, TilemapFault> {
 pub fn tilemap(state: &HudState) -> Result<Vec<u8>, TilemapFault> {
     Ok(entries(state)?
         .into_iter()
-        .flat_map(|entry| entry.word().to_le_bytes())
+        .flat_map(|entry| crate::exact::art::cell_word(entry).to_le_bytes())
         .collect())
 }
 
 /// A HUD cell as the video hardware draws it. HUD cells always have foreground priority.
 #[must_use]
-pub const fn entry(tile: interface_hud::Tile) -> TilemapEntry {
+pub const fn entry(tile: interface_hud::Tile) -> Cell {
     let flip = tile.look.flip;
-    TilemapEntry {
-        tile: TileNumber(tile.look.picture.index()),
-        palette: BgPalette(tile.colours.number()),
+    Cell {
+        tile: TileRef(tile.look.picture.index()),
+        palette: PaletteRow(tile.colours.number()),
         priority: true,
         flip_x: matches!(
             flip,

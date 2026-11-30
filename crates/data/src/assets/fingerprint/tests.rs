@@ -1,13 +1,17 @@
 use super::ContentFingerprint;
-use crate::assets::art::{Colour, Palette, PaletteSet, TileSheet};
+use crate::assets::art::{BLACK_ROW, Colour, PaletteSet, TileSheet};
 
 #[test]
 fn equal_content_has_one_fingerprint_and_a_changed_record_another() {
-    let mut palettes = PaletteSet(vec![Palette::default(); 2]);
+    let mut rows = vec![BLACK_ROW; 2];
+    let palettes = PaletteSet::from(rows.clone());
     let before = ContentFingerprint::of(&palettes);
-    assert_eq!(before, ContentFingerprint::of(&palettes.clone()));
-    palettes.0[1].0[3] = Colour(0x7fff);
-    assert_ne!(before, ContentFingerprint::of(&palettes));
+    assert_eq!(
+        before,
+        ContentFingerprint::of(&PaletteSet::from(rows.clone()))
+    );
+    rows[1].0[3] = Colour::new(0x7fff).unwrap();
+    assert_ne!(before, ContentFingerprint::of(&PaletteSet::from(rows)));
 }
 
 #[test]

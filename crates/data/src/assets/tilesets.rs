@@ -11,6 +11,7 @@
 //! them; one that doesn't draws its own from block 0.
 
 use crate::assets::art::{BlockLook, PaletteSet, TileSheet};
+use crate::assets::registry::define_registry;
 use crate::id::TilesetId;
 use serde::{Deserialize, Serialize};
 
@@ -71,66 +72,30 @@ impl Tilesets {
     }
 }
 
-/// Brinstar's, as the Morph Ball Room shows it.
-pub const BRINSTAR: TilesetId = TilesetId(0);
-/// Ceres's station, before Ridley flees.
-pub const CERES: TilesetId = TilesetId(1);
-/// Ceres's station during the escape.
-pub const CERES_ESCAPE: TilesetId = TilesetId(2);
-/// Ceres's elevator shaft, before Ridley flees.
-pub const CERES_ELEVATOR: TilesetId = TilesetId(3);
-/// Ceres's elevator shaft during the escape.
-pub const CERES_ELEVATOR_ESCAPE: TilesetId = TilesetId(4);
-/// Ceres Ridley's Room, before Ridley flees.
-pub const CERES_RIDLEY: TilesetId = TilesetId(5);
-/// Ceres Ridley's Room during the escape.
-pub const CERES_RIDLEY_ESCAPE: TilesetId = TilesetId(6);
-
-/// A registered tileset: its id and the name a reader knows it by.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Entry {
-    /// Our id.
-    pub id: TilesetId,
-    /// Its name.
-    pub name: &'static str,
+define_registry! {
+    /// Stable tileset names in key order.
+    TILESETS: TilesetId {
+        /// Brinstar's, as the Morph Ball Room shows it.
+        BRINSTAR = 0 => "Brinstar",
+        /// Ceres's station, before Ridley flees.
+        CERES = 1 => "Ceres",
+        /// Ceres's station during the escape.
+        CERES_ESCAPE = 2 => "Ceres, escape",
+        /// Ceres's elevator shaft, before Ridley flees.
+        CERES_ELEVATOR = 3 => "Ceres elevator",
+        /// Ceres's elevator shaft during the escape.
+        CERES_ELEVATOR_ESCAPE = 4 => "Ceres elevator, escape",
+        /// Ceres Ridley's Room, before Ridley flees.
+        CERES_RIDLEY = 5 => "Ceres Ridley",
+        /// Ceres Ridley's Room during the escape.
+        CERES_RIDLEY_ESCAPE = 6 => "Ceres Ridley, escape",
+    }
 }
-
-/// Every registered tileset, in id order.
-pub const TILESETS: [Entry; 7] = [
-    Entry {
-        id: BRINSTAR,
-        name: "Brinstar",
-    },
-    Entry {
-        id: CERES,
-        name: "Ceres",
-    },
-    Entry {
-        id: CERES_ESCAPE,
-        name: "Ceres, escape",
-    },
-    Entry {
-        id: CERES_ELEVATOR,
-        name: "Ceres elevator",
-    },
-    Entry {
-        id: CERES_ELEVATOR_ESCAPE,
-        name: "Ceres elevator, escape",
-    },
-    Entry {
-        id: CERES_RIDLEY,
-        name: "Ceres Ridley",
-    },
-    Entry {
-        id: CERES_RIDLEY_ESCAPE,
-        name: "Ceres Ridley, escape",
-    },
-];
 
 /// The name of tileset `id`, if it is registered.
 #[must_use]
 pub fn name(id: TilesetId) -> Option<&'static str> {
-    TILESETS.get(usize::from(id.0)).map(|entry| entry.name)
+    TILESETS.name(id.0)
 }
 
 #[cfg(test)]

@@ -559,8 +559,7 @@ impl<'a> Run<'a> {
                 hud: hud.pictures,
                 opening_hud: Self::opening_hud(origin, image.lorom(), &start)?,
                 map: hud.map_of(room.map.1)?.clone(),
-                start: played::arrival::start(&start)
-                    .map_err(|_| data_failure(None, "played new game's start"))?,
+                start: played::arrival::start(&start),
                 ridley,
                 ridley_ribs_art: import::ridley_ribs::import(image.lorom()).ok(),
                 warning,

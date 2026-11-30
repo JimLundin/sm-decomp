@@ -1,8 +1,9 @@
 //! The importer of the new game's start: the room it begins in and her place across it, the
 //! only code that knows where the original keeps them.
 
+use crate::ColourError;
+use crate::art::palette;
 use crate::rom::{AddressError, Lorom, RomAddress};
-use data::assets::art::{Colour, ROW_COLOURS};
 use data::assets::start::NewGame;
 use data::room::RoomKey;
 
@@ -28,8 +29,8 @@ const STATION: u16 = 0;
 /// The new game's start: the first of the Ceres station's.
 ///
 /// # Errors
-/// A table or start past the end of the image.
-pub fn import(rom: Lorom<'_>) -> Result<NewGame, AddressError> {
+/// A table or start past the end of the image, or an invalid colour word.
+pub fn import(rom: Lorom<'_>) -> Result<NewGame, ColourError> {
     let list = word(rom, AREAS, CERES * 2)?;
     let first = RomAddress::new(0x80, list);
     let start = first
@@ -46,7 +47,7 @@ pub fn import(rom: Lorom<'_>) -> Result<NewGame, AddressError> {
             view.1.wrapping_add(word(rom, start, OFFSET_Y)?),
         ),
         station: STATION,
-        her_row: her_row(rom)?,
+        her_row: palette(rom, HER_ROW)?,
     })
 }
 
@@ -71,16 +72,6 @@ pub fn beam_tiles(rom: Lorom<'_>) -> Result<(data::dma::BusAddress, Vec<u16>), A
         },
         words,
     ))
-}
-
-/// The colours a new game starts with in her row, in order.
-fn her_row(rom: Lorom<'_>) -> Result<[Colour; ROW_COLOURS], AddressError> {
-    let mut colours = [Colour(0); ROW_COLOURS];
-    let bytes = rom.read(HER_ROW, ROW_COLOURS * 2)?;
-    for (colour, word) in colours.iter_mut().zip(bytes.as_chunks::<2>().0) {
-        *colour = Colour(u16::from_le_bytes(*word));
-    }
-    Ok(colours)
 }
 
 /// The little-endian word `offset` bytes past `at`.
@@ -212,9 +203,7 @@ fn preview(
     Ok(preview)
 }
 
-fn opening_frame(rom: Lorom<'_>) -> Result<[[data::assets::start::HudCell; 32]; 4], HudError> {
-    use data::assets::start::HudCell;
-
+fn opening_frame(rom: Lorom<'_>) -> Result<[[data::assets::art::Cell; 32]; 4], HudError> {
     const FRAME: RomAddress = RomAddress::new(0x80, 0x988b);
     let mut rows = Vec::new();
     for bytes in rom.read(FRAME, 4 * 64)?.as_chunks::<64>().0 {
@@ -223,16 +212,12 @@ fn opening_frame(rom: Lorom<'_>) -> Result<[[data::assets::start::HudCell; 32]; 
             .0
             .iter()
             .map(|&bytes| {
-                let [_, high] = bytes;
-                let word = u16::from_le_bytes(bytes);
+                let cell = crate::art::cell(u16::from_le_bytes(bytes));
                 // The output encoder sets priority for every HUD cell.
-                if word & 0x2000 == 0 {
+                if !cell.priority {
                     return Err(HudError::Art);
                 }
-                Ok(HudCell {
-                    look: crate::hud::look(word).ok_or(HudError::Art)?,
-                    colours: (high >> 2) & 7,
-                })
+                Ok(cell)
             })
             .collect::<Result<Vec<_>, _>>()?;
         rows.push(cells.try_into().map_err(|_| HudError::Art)?);

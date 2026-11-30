@@ -501,8 +501,8 @@ impl RoomVideo {
         let upper = opening
             .upper_row
             .iter()
-            .map(|&cell| hud::entry(cell).word());
-        let lower = lower.iter().map(|entry| entry.word());
+            .map(|&cell| crate::exact::art::cell_word(hud::entry(cell)));
+        let lower = lower.iter().copied().map(crate::exact::art::cell_word);
         for (slot, word) in words.iter_mut().zip(upper.chain(lower)) {
             *slot = word;
         }

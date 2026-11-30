@@ -39,7 +39,7 @@ impl State {
         let (arrival_state, handed_on) = screens_arrival::a_new_game_begins(
             brightness,
             types::Palette(colours.goal),
-            &arrival::start(start)?,
+            &arrival::start(start),
         );
         let mut started = crate::production::room_loading::start(
             room,

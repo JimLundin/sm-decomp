@@ -3,9 +3,49 @@
 //! A tileset's block looks go out as the tile table's words, its sheet as 4bpp planar tiles in
 //! VRAM, and its palette rows as colour RAM's words.
 
-use data::assets::art::{BlockLook, PaletteSet, TILE_SIDE, Tile, TileSheet};
+use data::assets::art::{BlockLook, Cell, PaletteSet, TILE_SIDE, Tile, TileSheet};
 
-use crate::state::video::TilemapEntry;
+#[cfg(test)]
+use data::assets::art::{PaletteRow, TileRef};
+
+/// A tilemap word's tile number bits.
+const TILE_BITS: u16 = 0x03FF;
+/// A tilemap word's palette field: its shift and width.
+const PALETTE_SHIFT: u16 = 10;
+const PALETTE_BITS: u16 = 0x07;
+const PRIORITY_BIT: u16 = 0x2000;
+const FLIP_X_BIT: u16 = 0x4000;
+const FLIP_Y_BIT: u16 = 0x8000;
+
+/// `bit` when `set`, else nothing.
+const fn bit_if(set: bool, bit: u16) -> u16 {
+    if set { bit } else { 0 }
+}
+
+/// The word the PPU reads.
+#[must_use]
+pub const fn cell_word(cell: Cell) -> u16 {
+    let palette = u16::from_le_bytes([cell.palette.0, 0]) & PALETTE_BITS;
+    (cell.tile.0 & TILE_BITS)
+        | (palette << PALETTE_SHIFT)
+        | bit_if(cell.priority, PRIORITY_BIT)
+        | bit_if(cell.flip_x, FLIP_X_BIT)
+        | bit_if(cell.flip_y, FLIP_Y_BIT)
+}
+
+#[cfg(test)]
+/// The entry the PPU reads from `word`.
+#[must_use]
+pub(super) const fn test_cell(word: u16) -> Cell {
+    let [palette, _] = ((word >> PALETTE_SHIFT) & PALETTE_BITS).to_le_bytes();
+    Cell {
+        tile: TileRef(word & TILE_BITS),
+        palette: PaletteRow(palette),
+        priority: word & PRIORITY_BIT != 0,
+        flip_x: word & FLIP_X_BIT != 0,
+        flip_y: word & FLIP_Y_BIT != 0,
+    }
+}
 
 /// The bytes of a 4bpp tile.
 const TILE_BYTES: usize = 32;
@@ -18,7 +58,7 @@ pub fn tile_table(looks: &[BlockLook]) -> Vec<u8> {
     looks
         .iter()
         .flat_map(|look| look.cells())
-        .flat_map(|cell| TilemapEntry::from(cell).word().to_le_bytes())
+        .flat_map(|cell| cell_word(cell).to_le_bytes())
         .collect()
 }
 
@@ -57,9 +97,8 @@ fn planar_tile(tile: &Tile) -> [u8; TILE_BYTES] {
 #[must_use]
 pub fn colour_words(palettes: &PaletteSet) -> Vec<u8> {
     palettes
-        .0
-        .iter()
-        .flat_map(|row| row.0)
-        .flat_map(|colour| colour.0.to_le_bytes())
+        .words()
+        .flatten()
+        .flat_map(u16::to_le_bytes)
         .collect()
 }

@@ -2,6 +2,8 @@
 //! (docs/architecture/assets.md §5). Each reads the player's ROM once and writes our own
 //! formats, which `data` holds; `game` never depends on this crate.
 
+mod art;
+pub use art::ColourError;
 pub mod actors;
 mod address_map;
 pub mod audio;

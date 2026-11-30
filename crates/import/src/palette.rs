@@ -1,6 +1,10 @@
 //! Samus's palette tables, and the Ceres doors' two colour sets.
 
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::ColourError;
+use crate::art::read_colours;
+use crate::rom::{Lorom, RomAddress};
+use data::assets::actors::CeresDoorColours;
+use data::assets::art::Colour;
 
 /// The visor's cycle: the last three of the
 /// table's six colours, after the x-ray beam's widening three.
@@ -9,30 +13,25 @@ const VISOR_CYCLE: RomAddress = RomAddress::new(0x9b, 0xa3c6);
 /// Colours in the visor's cycle.
 pub const VISOR_SHADES: usize = 3;
 
-/// The cycle's bytes: a word per colour.
-const VISOR_BYTES: usize = 6;
-
 /// The visor's colours in rooms whose colour math adds the backdrop, in the order the cycle
 /// shows them.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct VisorColours(pub [u16; VISOR_SHADES]);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VisorColours(pub [Colour; VISOR_SHADES]);
+
+impl Default for VisorColours {
+    fn default() -> Self {
+        Self([Colour::BLACK; VISOR_SHADES])
+    }
+}
 
 impl VisorColours {
     /// The cycle's colours from the ROM.
     ///
     /// # Errors
     ///
-    /// [`AddressError`] when the table is outside the image.
-    pub fn load(rom: Lorom<'_>) -> Result<Self, AddressError> {
-        let bytes: &[u8; VISOR_BYTES] = rom
-            .read(VISOR_CYCLE, VISOR_BYTES)?
-            .first_chunk()
-            .ok_or(AddressError::PastEnd(VISOR_CYCLE))?;
-        let mut colours = [0; VISOR_SHADES];
-        for (colour, &[low, high]) in colours.iter_mut().zip(bytes.as_chunks::<2>().0) {
-            *colour = u16::from_le_bytes([low, high]);
-        }
-        Ok(Self(colours))
+    /// [`ColourError`] when the table is outside the image.
+    pub fn load(rom: Lorom<'_>) -> Result<Self, ColourError> {
+        read_colours(rom, VISOR_CYCLE).map(Self)
     }
 }
 
@@ -40,43 +39,12 @@ impl VisorColours {
 const CERES_DOORS_CALM: RomAddress = RomAddress::new(0xa6, 0xf4ee);
 const CERES_DOORS_ESCAPE: RomAddress = RomAddress::new(0xa6, 0xf50e);
 
-/// Colours in a Ceres door colour set: a sprite palette's colours 1 to 15.
-pub const CERES_DOOR_SHADES: usize = 15;
-
-/// A Ceres door colour set's colours, 1 to 15 of the doors' sprite palette.
-pub type DoorShades = [u16; CERES_DOOR_SHADES];
-
 /// The two colour sets the Ceres doors' palette takes when a room places them.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct CeresDoorColours {
-    /// The set before Ridley's getaway.
-    pub calm: DoorShades,
-    /// The set from the getaway on.
-    pub escape: DoorShades,
-}
-
-impl CeresDoorColours {
-    /// Both sets from the ROM.
-    ///
-    /// # Errors
-    ///
-    /// [`AddressError`] when a set is outside the image.
-    pub fn load(rom: Lorom<'_>) -> Result<Self, AddressError> {
-        Ok(Self {
-            calm: shades(rom, CERES_DOORS_CALM)?,
-            escape: shades(rom, CERES_DOORS_ESCAPE)?,
-        })
-    }
-}
-
-/// A colour set's little-endian words at `at`.
-fn shades(rom: Lorom<'_>, at: RomAddress) -> Result<DoorShades, AddressError> {
-    let bytes = rom.read(at, 2 * CERES_DOOR_SHADES)?;
-    let mut colours = [0; CERES_DOOR_SHADES];
-    for (colour, &[low, high]) in colours.iter_mut().zip(bytes.as_chunks::<2>().0) {
-        *colour = u16::from_le_bytes([low, high]);
-    }
-    Ok(colours)
+pub(crate) fn ceres_doors(rom: Lorom<'_>) -> Result<CeresDoorColours, ColourError> {
+    Ok(CeresDoorColours {
+        calm: read_colours(rom, CERES_DOORS_CALM)?,
+        escape: read_colours(rom, CERES_DOORS_ESCAPE)?,
+    })
 }
 
 // ROM sources for the data above, kept out of the public docs (the original's bank and

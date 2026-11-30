@@ -5,8 +5,8 @@ use crate::state::video::{LayerUploads, UploadRequests};
 const RIGHT_HALF: u16 = 0x40;
 
 /// An entry whose word is `word`.
-fn entry(word: u16) -> TilemapEntry {
-    TilemapEntry::from_word(word)
+fn entry(word: u16) -> Cell {
+    crate::exact::art::test_cell(word)
 }
 
 fn column(first: u16, wrapped: u16) -> ColumnUpload {

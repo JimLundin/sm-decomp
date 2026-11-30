@@ -129,7 +129,7 @@ impl super::State {
                 &mut arrival,
                 news,
                 &content.start,
-                &suit(content, &self.progress.inventory)?,
+                &suit(content, &self.progress.inventory),
                 &types::Palette(self.palette.goal),
                 rules.arrival,
             ))
@@ -220,10 +220,7 @@ impl super::State {
 
     /// The fade's step after a frame of play (`PictureBrightens`, then `PlayBegins`); once she
     /// plays it changes nothing.
-    ///
-    /// # Errors
-    /// [`Fault::SuitColours`] for a suit the arrival can't read.
-    pub(super) fn after_play(&mut self, content: &Content, rules: &Rules) -> Result<(), Fault> {
+    pub(super) fn after_play(&mut self, content: &Content, rules: &Rules) {
         // On a frame of the fade the step reads none of the news, the start, the suit or the
         // goal: its signature asks for the preparation's inputs. The gate keeps play from
         // reading her suit from the rooms only to satisfy that signature, for a step that is a
@@ -233,12 +230,11 @@ impl super::State {
                 &mut self.arrival.arrival,
                 types::Set::default(),
                 &content.start,
-                &suit(content, &self.progress.inventory)?,
+                &suit(content, &self.progress.inventory),
                 &types::Palette(self.palette.goal),
                 rules.arrival,
             );
         }
-        Ok(())
     }
 
     fn prepare_graphics(
@@ -317,44 +313,26 @@ fn news(readiness: Readiness) -> types::Set<LoadingNews> {
 }
 
 /// The new game's start as the arrival reads it, from the imported start.
-///
-/// # Errors
-/// [`Fault::NewGame`] for her block's colours of more than 15 bits.
-pub fn start(start: &data::assets::start::NewGame) -> Result<Start, Fault> {
+#[must_use]
+pub fn start(start: &data::assets::start::NewGame) -> Start {
     let pair = |(x, y): (u16, u16)| types::Pair {
         x: core::num::Wrapping(x),
         y: core::num::Wrapping(y),
     };
-    let own: Option<Vec<_>> = start
-        .her_row
-        .iter()
-        .map(|colour| types::Colour::new(colour.0))
-        .collect();
-    Ok(Start {
+    Start {
         place: pair(start.her),
         view: pair(start.view),
         station: types::StationId(start.station),
-        own: types::RowColours(
-            own.and_then(|own| own.try_into().ok())
-                .ok_or(Fault::NewGame)?,
-        ),
-    })
+        own: start.her_row,
+    }
 }
 
 /// Her suit's colours as the room's loading chooses them.
-///
-/// # Errors
-/// [`Fault::SuitColours`] for a colour of more than 15 bits or a palette short of sixteen.
-fn suit(content: &Content, inventory: &run_progress::Inventory) -> Result<SuitColours, Fault> {
-    let colours: Option<Vec<_>> = crate::production::room_loading::suit(&content.rooms, inventory)
-        .0
-        .iter()
-        .map(|colour| types::Colour::new(colour.0))
-        .collect();
-    colours
-        .and_then(|colours| colours.try_into().ok())
-        .map(|colours| SuitColours(types::RowColours(colours)))
-        .ok_or(Fault::SuitColours)
+fn suit(content: &Content, inventory: &run_progress::Inventory) -> SuitColours {
+    SuitColours(*crate::production::room_loading::suit(
+        &content.rooms,
+        inventory,
+    ))
 }
 
 #[cfg(test)]

@@ -61,7 +61,7 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
     let mut content = content();
     let mut beacon = data::assets::actors::BeaconColours::default();
     for (step, set) in beacon.sets.iter_mut().enumerate() {
-        *set = [data::assets::art::Colour(u16::try_from(step).unwrap() + 1); 6];
+        *set = [data::assets::art::Colour::new(u16::try_from(step).unwrap() + 1).unwrap(); 6];
     }
     content.rooms.actors.beacon = beacon;
     let mut shaft = state(Vec::new());
@@ -103,7 +103,7 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
 fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_has() {
     let mut content = content();
     content.rooms.actors.beacon = data::assets::actors::BeaconColours {
-        sets: [[data::assets::art::Colour(7); 6]; 8],
+        sets: [[data::assets::art::Colour::new(7).unwrap(); 6]; 8],
     };
     let fading = |phase| {
         let mut shaft = state(Vec::new());
