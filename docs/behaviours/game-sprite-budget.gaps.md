@@ -7,7 +7,7 @@ the spec of the domain the gap belongs to.
 ## The sprite budget in the engine
 
 `game::production::sprite_budget` runs the model. The engine holds its State, the slots used so
-far, as `NmiBatch::sprites`, a pinned `Model<SlotsPin>`. `restart_sprites` is the frame's begin,
+far, as `NmiBatch::sprites`, a plain `SlotsUsed`. `restart_sprites` is the frame's begin,
 `draw_sprites` hands the model each draw, and `finalise_oam` is the finish. A draw is checked
 whole before it commits: the model steps a copy of the State, the encoder checks every placement,
 and only then are the bytes written and the State moved on. `exact::oam` writes each piece's bytes

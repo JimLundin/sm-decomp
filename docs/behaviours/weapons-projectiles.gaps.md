@@ -18,11 +18,11 @@ Legacy remains the normal gate's explicit ownership path until wider integration
 | Complete ordered contact continuation | W2 must resolve limited-row/width aliases, overlapping words, continuation past the level and every reaction in order. Unconditional Air is the checked capability; other/unreadable responses remain defects. |
 | Sound and wider protection consumers | FireSound/ImpactSound are disposed in the no-APU path. Protection has checked inactive-reader scope. Actual sound queue/APU output and other protection readers remain unsupported. |
 
-AF3's importer supplies complete power content, muzzle descriptors and sprites. Production
-holds the complete model canonically with its shape pin; PendingAimConsumed, directional
-inheritance, per-actor consumption and global Impact/Samus/Flying/trail/history order have
-checked consumers in the bounded ordinary path. The 183-cut claim covers modeled State,
-owner and all OAM bytes; it does not imply all output streams, sound or a complete M0 row.
+AF3's importer supplies complete power content, muzzle descriptors and sprites. Production holds the
+complete model as a plain value; PendingAimConsumed, directional inheritance, per-actor consumption
+and global Impact/Samus/Flying/trail/history order have checked consumers in the bounded ordinary
+path. The 183-cut claim covers modeled State, owner and all OAM bytes; it does not imply all output
+streams, sound or a complete M0 row.
 
 Unresolved wider-row differences remain visible in committed floors and coverage. The
 16-field domain harness has no after-shot outputs in its inputs, and null receives the same

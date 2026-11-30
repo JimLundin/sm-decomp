@@ -71,8 +71,8 @@ have no producer in the played loop. No cached row's touch leads into another ar
 ### G8. The doors' State has no durable codec (integrator, 2026-11-28)
 
 `Doors` (with `Passage` and `Door`) derives no serde, and the crate's manifest lists serde only
-as a dev-dependency, so the engine can't hold it as `canonical::model::Model` (MODEL decision
-29), and the played owner that steps them has no checkpoint codec until it does. The
+as a dev-dependency, so the engine can't hold it in the State, since the codec needs serde
+(MODEL decision 29), and the played owner that steps them has no checkpoint codec until it does. The
 model asks for serde as a normal dependency: the manifest change is an engineer lane's, and the
 derives on the State are the next implementer round's.
 

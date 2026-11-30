@@ -11,7 +11,8 @@ gone. Her clips and the run's paces are one importer's: `data` decodes the delay
 the frames the marks reach (`data::pose::animation::reached`), and the paces
 (`data::pose::animation::RunPaces`); the bridge turns them into the model's clips, each with its
 step map, and the harness reads the same clips from the engine's content. The engine's
-`Samus::animation` retains the complete clean State through `canonical::model::Model`, with its shape pinned for checkpoints. The RAM translation (D6, `verify::decode`)
+`Samus::animation` retains the complete clean State as a plain value. The RAM translation (D6,
+`verify::decode`)
 reads `0A96` through the step map of her pose's clip, `0A94` as is and `0B3E` as the stage and
 the laps; a frame on no step, a pose outside the domain, a time left past 255 or a stage past 4
 is a decode error. Each frame:
