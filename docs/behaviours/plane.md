@@ -33,7 +33,9 @@ before holding the result between 0 and 32,767. A pose at given whole pixels sta
 fractions zero. The cleared pose has zero angle, zoom and scroll. Scroll sums wrap with
 the shared signed 16.16 position, and each whole pixel is the floor of its axis.
 
-## PlaneTransforms
+## Transform
+
+### PlaneTransforms
 
 - kind: mechanic.
 - summary: the pose gives the scale and turn of the picture and where it stands.
