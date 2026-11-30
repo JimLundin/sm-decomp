@@ -1,7 +1,7 @@
 //! Spec: `OptionsLoad`, `OptionsBrighten`. Black while the menu loads, then the menu fading in.
 
+use types::light::ScreenLight;
 use types::options::{LoadStep, OptionsItem, OptionsStage};
-use types::power_on::ScreenLight;
 
 use crate::fade::{self, Fade};
 

@@ -7,11 +7,12 @@ use toml::{Table, Value};
 use types::file_select::{
     self, CopyAndClear, FadeWait, FileSelectStage, MenuItem, MenuPhase, MenuState, Slot,
 };
+use types::light::{Level, ScreenLight};
 use types::options::{
     BlockSize, DissolveCursor, Dissolving, FileBegins, Language, LoadStep, OptionsItem,
     OptionsStage, OptionsState, Settings, SpecialItem, WayOut,
 };
-use types::power_on::{Level, ScreenLight};
+use types::light::{Level, ScreenLight};
 use types::{ControllerButton, FrameEnd, Set};
 
 /// The keys `after` may check, besides `requests`, `unsupported` and `begun`.

@@ -11,7 +11,7 @@ use types::file_select::{
     CopyAndClear, FadeWait, FileSelectStage, FileSelectState, HelmetTurn, LoadStep, MenuItem,
     MenuPace, MenuPhase, MenuState, Slot, TurnLeft, WayOut,
 };
-use types::power_on::{Level, ScreenLight};
+use types::light::{Level, ScreenLight};
 use types::title::{DemoCountdown, DimDelay, TitleStage, TitleState};
 use types::{ControllerButton, FrameEnd, Set};
 

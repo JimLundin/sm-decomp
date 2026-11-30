@@ -1,7 +1,7 @@
 //! The screen brightening or darkening one level per finished frame, as the menu fades in, as a
 //! dissolve darkens and brightens, and as the menu fades out.
 
-use types::power_on::{Level, ScreenLight};
+use types::light::{Level, ScreenLight};
 
 /// Where a fade stands after its step.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,7 +15,7 @@ pub enum Fade {
 /// The level a fade starts its step from: a blank screen's is 0, whatever level it keeps.
 const fn shown(screen: ScreenLight) -> Level {
     match screen {
-        ScreenLight::Blank(_) => Level::DARK,
+        ScreenLight::Blank(_) => Level::BLACK,
         ScreenLight::Lit(level) => level,
     }
 }
@@ -36,8 +36,8 @@ pub fn brighten(screen: &mut ScreenLight) -> Fade {
 /// fade ends.
 pub fn darken(screen: &mut ScreenLight) -> Fade {
     let level = shown(*screen).darker();
-    if level == Level::DARK {
-        *screen = ScreenLight::Blank(Level::DARK);
+    if level == Level::BLACK {
+        *screen = ScreenLight::Blank(Level::BLACK);
         Fade::Ended
     } else {
         *screen = ScreenLight::Lit(level);

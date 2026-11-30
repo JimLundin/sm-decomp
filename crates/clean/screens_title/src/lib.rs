@@ -10,7 +10,7 @@
 //! finished with the [`ControllerButton`]s just pressed as each began, and gives the State after
 //! it with the tunes asked for. The State itself is `types::title`'s, so the game can save it.
 
-pub use types::power_on::{Level, ScreenLight};
+pub use types::light::{Level, ScreenLight};
 pub use types::title::{DemoCountdown, DemoWait, DimDelay, LeavePace, TitleStage, TitleState};
 pub use types::{ControllerButton, FrameEnd};
 
@@ -108,7 +108,7 @@ mod frame {
 
 /// The title's rules, one finished frame of work at a time.
 mod title {
-    use types::power_on::{Level, ScreenLight};
+    use types::light::{Level, ScreenLight};
     use types::title::{DemoCountdown, DimDelay, TitleStage, TitleState};
     use types::{ControllerButton, FrameEnd, Members, Set, set_of};
 
@@ -152,7 +152,7 @@ mod title {
         match state.stage {
             TitleStage::Loading => Ok(TitleState {
                 stage: TitleStage::Loading,
-                screen: ScreenLight::Blank(Level::DARK),
+                screen: ScreenLight::Blank(Level::BLACK),
             }),
             TitleStage::OpeningPlays | TitleStage::DemoBegins | TitleStage::FileSelectBegins => {
                 Err(Unsupported)
@@ -235,7 +235,7 @@ mod title {
                 tunes.push(TuneRequest::TitleTheme);
                 TitleState {
                     stage: TitleStage::Preparing,
-                    screen: ScreenLight::Blank(Level::DARK),
+                    screen: ScreenLight::Blank(Level::BLACK),
                 }
             },
             |level| TitleState {
@@ -250,7 +250,7 @@ mod title {
     /// countdown starts at the whole demo wait. Presses do nothing.
     fn brighten(state: &mut TitleState, rules: Rules) {
         let level = match state.screen {
-            ScreenLight::Blank(_) => Level::DARK,
+            ScreenLight::Blank(_) => Level::BLACK,
             ScreenLight::Lit(level) => level,
         };
         *state = brightened(level, rules.fast_step.get()).map_or_else(
@@ -313,7 +313,7 @@ mod title {
             },
             (None, None) => TitleState {
                 stage: TitleStage::FileSelectBegins,
-                screen: ScreenLight::Blank(Level::DARK),
+                screen: ScreenLight::Blank(Level::BLACK),
             },
         };
     }
@@ -324,7 +324,7 @@ mod title {
             .get()
             .checked_sub(step)
             .and_then(Level::new)
-            .filter(|&level| level != Level::DARK)
+            .filter(|&level| level != Level::BLACK)
     }
 
     /// The level `step` above `level`, if that is still below full.
