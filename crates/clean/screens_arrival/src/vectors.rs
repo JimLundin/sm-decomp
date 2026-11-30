@@ -1,4 +1,4 @@
-use core::num::Wrapping;
+use core::num;
 
 use crate::{
     LoadingNews, NewGameStart, Report, Rules, Start, SuitColours, a_new_game_begins, step,
@@ -188,10 +188,10 @@ fn colour(text: &str) -> Colour {
     Colour::new(hex(text)).unwrap()
 }
 
-fn place([x, y]: &[String; 2]) -> Pair<Wrapping<u16>> {
+fn place([x, y]: &[String; 2]) -> Pair<num::Wrapping<u16>> {
     Pair {
-        x: Wrapping(hex(x)),
-        y: Wrapping(hex(y)),
+        x: num::Wrapping(hex(x)),
+        y: num::Wrapping(hex(y)),
     }
 }
 
@@ -223,20 +223,20 @@ fn goal_after(before: &Palette, listed: Option<&Vec<IndexedGoal>>) -> Palette {
 }
 
 fn start(inputs: Option<&InputsRow>) -> Start {
-    let arrival_x = inputs.map_or(Wrapping(0), |row| Wrapping(hex(&row.arrival_x)));
+    let arrival_x = inputs.map_or(num::Wrapping(0), |row| num::Wrapping(hex(&row.arrival_x)));
     let given = inputs.and_then(|row| row.start.as_ref());
     Start {
         place: given.map_or(
             Pair {
                 x: arrival_x,
-                y: Wrapping(0),
+                y: num::Wrapping(0),
             },
             |row| place(&row.place),
         ),
         view: given.map_or(
             Pair {
-                x: Wrapping(0),
-                y: Wrapping(0),
+                x: num::Wrapping(0),
+                y: num::Wrapping(0),
             },
             |row| place(&row.view),
         ),
@@ -363,7 +363,7 @@ fn run_begins(vector: &Vector, begins: &BeginsRow) -> Vec<String> {
     wrong
 }
 
-fn run_frame(vector: &Vector, before: StateRow) -> Vec<String> {
+fn run_frame(vector: &Vector, mut state: ArrivalState) -> Vec<String> {
     let rules = vector
         .rules
         .as_ref()
@@ -371,7 +371,6 @@ fn run_frame(vector: &Vector, before: StateRow) -> Vec<String> {
     let inputs = vector.inputs.as_ref();
     let suit = SuitColours(row_colours(inputs.and_then(|row| row.suit.as_ref())));
     let goal_before = goal(inputs.and_then(|row| row.colours.as_ref()));
-    let mut state = before.state();
     let report = step(
         &mut state,
         news(inputs),
@@ -410,27 +409,56 @@ fn run_frame(vector: &Vector, before: StateRow) -> Vec<String> {
 fn run(vector: &Vector) -> Vec<String> {
     match (&vector.begins, vector.before) {
         (Some(begins), None) => run_begins(vector, begins),
-        (None, Some(before)) => run_frame(vector, before),
+        (None, Some(before)) => run_frame(vector, restored(before.state())),
         _ => vec!["a vector has either before or begins".to_owned()],
     }
 }
 
+const FADE_ENDPOINT_VECTORS: &str = r#"
+[[vector]]
+id = "C-longest-hold"
+source = "constructed"
+entries = ["PictureBrightens"]
+before = { stage = "FadingIn", level = 0, screen = "Blanked", count = 32768 }
+after = { stage = "FadingIn", level = 0, screen = "Blanked", count = 32767 }
+
+[[vector]]
+id = "C-longest-reload"
+source = "constructed"
+entries = ["PictureBrightens"]
+rules = { rhythm = 32768 }
+before = { stage = "FadingIn", level = 0, screen = "Blanked", count = 0 }
+after = { stage = "FadingIn", level = 1, screen = "Shown", count = 32768 }
+
+[[vector]]
+id = "C-zero-rhythm"
+source = "constructed"
+entries = ["PictureBrightens"]
+rules = { rhythm = 0 }
+before = { stage = "FadingIn", level = 1, screen = "Shown", count = 0 }
+after = { stage = "FadingIn", level = 2, screen = "Shown", count = 0 }
+"#;
+
+fn read_vectors(text: &str) -> Vec<Vector> {
+    let vectors = toml::from_str::<VectorFile>(text).unwrap().vector;
+    assert!(!vectors.is_empty());
+    let tables = text
+        .lines()
+        .filter(|line| line.starts_with("[[vector]]"))
+        .count();
+    assert_eq!(vectors.len(), tables);
+    vectors
+}
+
 fn vectors() -> Vec<Vector> {
-    toml::from_str::<VectorFile>(&vector_file::read("screens-arrival").unwrap())
-        .unwrap()
-        .vector
+    let mut vectors = read_vectors(&vector_file::read("screens-arrival").unwrap());
+    vectors.extend(read_vectors(FADE_ENDPOINT_VECTORS));
+    vectors
 }
 
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
-    assert!(!vectors.is_empty());
-    let tables = vector_file::read("screens-arrival")
-        .unwrap()
-        .lines()
-        .filter(|line| line.starts_with("[[vector]]"))
-        .count();
-    assert_eq!(vectors.len(), tables);
     let failures: Vec<String> = vectors
         .iter()
         .flat_map(|v| {
@@ -470,11 +498,66 @@ fn every_vector_has_a_source_and_an_entry() {
     }
 }
 
+fn restored(state: ArrivalState) -> ArrivalState {
+    let saved = toml::to_string(&state).unwrap();
+    let loaded = toml::from_str::<ArrivalState>(&saved).unwrap();
+    assert_eq!(loaded, state);
+    loaded
+}
+
 #[test]
 fn the_state_saves_and_restores_as_it_is() {
     for vector in vectors() {
-        let state = vector.after.state();
-        let saved = toml::to_string(&state).unwrap();
-        assert_eq!(toml::from_str::<ArrivalState>(&saved).unwrap(), state);
+        restored(vector.after.state());
+    }
+}
+
+const LONGEST_FADE: u16 = 32_768;
+const AFTER_LONGEST_FADE: u16 = LONGEST_FADE + 1;
+const LAST_PAUSE_FRAME: u8 = 20;
+const AFTER_LAST_PAUSE_FRAME: u8 = LAST_PAUSE_FRAME + 1;
+
+#[test]
+fn fade_count_and_rhythm_load_only_within_the_fade_range() {
+    for endpoint in [0, LONGEST_FADE] {
+        let count = FadeFrames::new(endpoint).unwrap();
+        let loaded: FadeFrames = toml::Value::Integer(i64::from(endpoint))
+            .try_into()
+            .unwrap();
+        assert_eq!(count.get(), endpoint);
+        assert_eq!(loaded, count);
+        let rule: RulesRow = toml::from_str(&format!("rhythm = {endpoint}")).unwrap();
+        assert_eq!(rule.rhythm, count);
+    }
+    assert_eq!(FadeFrames::NONE.counted_down(), None);
+    assert_eq!(FadeFrames::new(AFTER_LONGEST_FADE), None);
+    for outside in [-1, i64::from(AFTER_LONGEST_FADE)] {
+        assert!(
+            toml::Value::Integer(outside)
+                .try_into::<FadeFrames>()
+                .is_err()
+        );
+        assert!(toml::from_str::<RulesRow>(&format!("rhythm = {outside}")).is_err());
+    }
+}
+
+#[test]
+fn pause_frames_construct_and_load_only_from_one_to_twenty() {
+    for endpoint in [1, LAST_PAUSE_FRAME] {
+        let frames = PauseFrames::new(endpoint).unwrap();
+        let loaded: PauseFrames = toml::Value::Integer(i64::from(endpoint))
+            .try_into()
+            .unwrap();
+        assert_eq!(frames.get(), endpoint);
+        assert_eq!(loaded, frames);
+    }
+    assert_eq!(PauseFrames::new(LAST_PAUSE_FRAME).unwrap().one_more(), None);
+    for outside in [0, AFTER_LAST_PAUSE_FRAME] {
+        assert_eq!(PauseFrames::new(outside), None);
+        assert!(
+            toml::Value::Integer(i64::from(outside))
+                .try_into::<PauseFrames>()
+                .is_err()
+        );
     }
 }

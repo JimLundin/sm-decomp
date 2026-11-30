@@ -1,35 +1,35 @@
 use serde::{Deserialize, Serialize};
 
+use crate::bounded::Bounded;
 use crate::brightness::Brightness;
 
-const MOST_FADE_FRAMES: u16 = 32_768;
+type FadeRange = Bounded<u16, 0, 32_768>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "u16", into = "u16")]
-pub struct FadeFrames(u16);
+pub struct FadeFrames(FadeRange);
 
 impl FadeFrames {
-    pub const NONE: Self = Self(0);
-    pub const ONE: Self = Self(1);
+    pub const NONE: Self = Self(FadeRange::LOWEST);
+    pub const ONE: Self = Self(FadeRange::constant::<1>());
 
     #[must_use]
     pub const fn new(frames: u16) -> Option<Self> {
-        if frames <= MOST_FADE_FRAMES {
-            Some(Self(frames))
-        } else {
-            None
+        match FadeRange::new(frames) {
+            Some(count) => Some(Self(count)),
+            None => None,
         }
     }
 
     #[must_use]
     pub const fn get(self) -> u16 {
-        self.0
+        self.0.get()
     }
 
     #[must_use]
     pub const fn counted_down(self) -> Option<Self> {
-        match self.0.checked_sub(1) {
-            Some(frames) => Some(Self(frames)),
+        match self.0.predecessor() {
+            Some(count) => Some(Self(count)),
             None => None,
         }
     }
@@ -49,32 +49,31 @@ impl From<FadeFrames> for u16 {
     }
 }
 
-const MUSIC_PAUSE: u8 = 20;
+type PauseRange = Bounded<u8, 1, 20>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "u8", into = "u8")]
-pub struct PauseFrames(u8);
+pub struct PauseFrames(PauseRange);
 
 impl PauseFrames {
-    pub const FIRST: Self = Self(1);
+    pub const FIRST: Self = Self(PauseRange::LOWEST);
 
     #[must_use]
     pub const fn new(frames: u8) -> Option<Self> {
-        if frames >= 1 && frames <= MUSIC_PAUSE {
-            Some(Self(frames))
-        } else {
-            None
+        match PauseRange::new(frames) {
+            Some(count) => Some(Self(count)),
+            None => None,
         }
     }
 
     #[must_use]
     pub const fn get(self) -> u8 {
-        self.0
+        self.0.get()
     }
 
     #[must_use]
     pub fn one_more(self) -> Option<Self> {
-        self.0.checked_add(1).and_then(Self::new)
+        self.get().checked_add(1).and_then(Self::new)
     }
 }
 
