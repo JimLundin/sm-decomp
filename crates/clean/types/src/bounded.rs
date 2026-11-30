@@ -5,7 +5,8 @@
 //! `Option` uses for none). A value can be made only when the range holds values: its minimum at
 //! most its maximum, and both numbers the storage holds. Then its checked constructor and its
 //! load accept only the numbers from `MIN` to `MAX`, and a named constant outside them fails to
-//! build. It saves as its number alone: one byte, or one word.
+//! build. It saves as its number alone: one byte, or one word. The storage traits are sealed:
+//! no other crate adds a form.
 //!
 //! A quantity keeps its own type around one of these, declared with `bounded_quantity!`, and its
 //! own rule for a step past either bound. A quantity whose rule stops at either end takes its
@@ -30,12 +31,29 @@ use serde::{Deserialize, Serialize};
 pub struct Bounded<S: Storage, const MIN: u16, const MAX: u16>(S);
 
 /// A storage form: what a range's value is held in.
-pub trait Storage: Copy {
+///
+/// Only the three forms this module names are storage: the trait is sealed, so no other crate
+/// can add a form whose value differs from the number it was checked as.
+pub trait Storage: Copy + sealed::Sealed {
     /// The number it holds, as a caller gives and reads it.
     type Number: Copy;
 }
 
-/// A storage form's value of the number `N`, or none when the storage can't hold `N`.
+/// The seal that keeps storage to this module's three forms: a public trait in a private
+/// module, which other crates can name in no `impl`.
+mod sealed {
+    use core::num;
+
+    /// A storage form this module supports.
+    pub trait Sealed {}
+
+    impl Sealed for u8 {}
+    impl Sealed for u16 {}
+    impl Sealed for num::NonZeroU16 {}
+}
+
+/// A storage form's value of the number `N`, or none when the storage can't hold `N`. Sealed
+/// with `Storage`, so its values are only the three forms' own.
 pub trait Holds<const N: u16>: Storage {
     /// The value of `N`, if the storage holds it.
     const VALUE: Option<Self>;

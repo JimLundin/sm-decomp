@@ -162,8 +162,12 @@ fn a_conversion_admits_the_range_and_names_what_it_refuses() {
         })
     );
     assert_eq!(
-        ThreeToNine::try_from(10).map_err(|refused| refused.to_string()),
-        Err("10 lies outside its range, 3 to 9".to_owned())
+        ThreeToNine::try_from(10),
+        Err(OutOfRange {
+            number: 10,
+            min: 3,
+            max: 9
+        })
     );
 }
 
