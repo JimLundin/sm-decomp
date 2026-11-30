@@ -33,7 +33,6 @@ pub mod light;
 pub mod options;
 pub mod passage_fade;
 pub mod playback;
-pub mod power_on;
 pub mod program;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
