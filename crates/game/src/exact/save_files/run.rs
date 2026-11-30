@@ -1,10 +1,11 @@
 use enum_map::{Enum, EnumMap};
 use types::options::{Language, Settings};
 use types::save_files::{
-    Ammunition, Binding, ContentFlags, Control, Destination, EncodedRun, Gear, MoveDirection,
-    OpaqueValue, PlayerProfile, Progress, ReserveMode, RestartPoint, RetainedWords, RunSnapshot,
-    SelectedWeapon, StoredArea, Supply, UnnamedParts, blank_maps,
+    Binding, ContentFlags, Control, Destination, EncodedRun, Gear, MoveDirection, OpaqueValue,
+    PlayerProfile, Progress, RestartPoint, RetainedWords, RunSnapshot, Stored, StoredArea,
+    UnnamedParts, blank_maps,
 };
+use types::supplies::{Ammo, ReserveMode, Selectable, Stock};
 use types::{
     Area, Beam, BossKind, ControllerButton, Item, PlayFrames, PlayHours, PlayMinutes, PlaySeconds,
     PlayTime, Set, StationId,
@@ -54,17 +55,17 @@ const BOSSES: [(u16, BossKind); 3] = [
     (2, BossKind::MiniBoss),
     (4, BossKind::Torizo),
 ];
-const WEAPONS: [SelectedWeapon; 6] = [
-    SelectedWeapon::Nothing,
-    SelectedWeapon::Missiles,
-    SelectedWeapon::SuperMissiles,
-    SelectedWeapon::PowerBombs,
-    SelectedWeapon::GrappleBeam,
-    SelectedWeapon::XRayScope,
+const WEAPONS: [Option<Selectable>; 6] = [
+    None,
+    Some(Selectable::Ammo(Ammo::Missiles)),
+    Some(Selectable::Ammo(Ammo::SuperMissiles)),
+    Some(Selectable::Ammo(Ammo::PowerBombs)),
+    Some(Selectable::GrappleBeam),
+    Some(Selectable::XRayScope),
 ];
 
 const RESERVE_MODES: [(u16, ReserveMode); 3] = [
-    (0, ReserveMode::Unset),
+    (0, ReserveMode::NoTank),
     (1, ReserveMode::Automatic),
     (2, ReserveMode::Manual),
 ];
@@ -98,11 +99,11 @@ const fn binding(control: Control) -> usize {
     }
 }
 
-const fn ammo(kind: Ammunition) -> usize {
+const fn ammo(kind: Ammo) -> usize {
     match kind {
-        Ammunition::Missiles => 18,
-        Ammunition::SuperMissiles => 20,
-        Ammunition::PowerBombs => 22,
+        Ammo::Missiles => 18,
+        Ammo::SuperMissiles => 20,
+        Ammo::PowerBombs => 22,
     }
 }
 
@@ -238,10 +239,11 @@ fn decode_profile(raw: &[u16]) -> PlayerProfile {
             unnamed: unnamed_parts(items, beams),
         }
     };
-    let supply = |current, maximum| Supply {
-        current: read(raw, current),
-        maximum: read(raw, maximum),
+    let supply = |current, maximum| Stock {
+        count: read(raw, current),
+        capacity: read(raw, maximum),
     };
+    let weapon_word = read(raw, 24);
     PlayerProfile {
         owned: gear(1),
         in_use: gear(0),
@@ -262,15 +264,15 @@ fn decode_profile(raw: &[u16]) -> PlayerProfile {
             let value = read(raw, RESERVE_MODE);
             RESERVE_MODES
                 .iter()
-                .find_map(|&(mode_word, mode)| (value == mode_word).then_some(mode))
-                .unwrap_or(ReserveMode::Unrecognized(OpaqueValue::Word(value)))
+                .find_map(|&(mode_word, mode)| (value == mode_word).then_some(Stored::Known(mode)))
+                .unwrap_or(Stored::Unrecognized(OpaqueValue::Word(value)))
         },
         spare_supply_word: read(raw, SPARE_SUPPLY),
         ammunition: EnumMap::from_fn(|kind| supply(ammo(kind), ammo(kind).wrapping_add(1))),
-        weapon: WEAPONS
-            .get(usize::from(read(raw, 24)))
-            .copied()
-            .unwrap_or_else(|| SelectedWeapon::Unrecognized(OpaqueValue::Word(read(raw, 24)))),
+        weapon: WEAPONS.get(usize::from(weapon_word)).copied().map_or(
+            Stored::Unrecognized(OpaqueValue::Word(weapon_word)),
+            Stored::Known,
+        ),
         play_time: PlayTime {
             frames: PlayFrames::new(u8::try_from(read(raw, 28)).unwrap_or(u8::MAX))
                 .unwrap_or(PlayFrames::ZERO),
@@ -319,38 +321,36 @@ fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unenco
     for (out, value) in raw.iter_mut().skip(4).zip(directions) {
         *out = value;
     }
-    let reserve_mode = if let ReserveMode::Unrecognized(value) = profile.reserve_mode {
-        word(value)
-    } else {
-        RESERVE_MODES
+    let reserve_mode = match profile.reserve_mode {
+        Stored::Unrecognized(value) => word(value),
+        Stored::Known(mode) => RESERVE_MODES
             .iter()
-            .find_map(|&(mode_word, key)| (key == profile.reserve_mode).then_some(mode_word))
-            .unwrap_or_default()
+            .find_map(|&(mode_word, key)| (key == mode).then_some(mode_word))
+            .unwrap_or_default(),
     };
     write(raw, RESERVE_MODE, reserve_mode);
     write(raw, SPARE_SUPPLY, profile.spare_supply_word);
     for (slot, value) in raw.iter_mut().skip(8).zip(controls) {
         *slot = value;
     }
-    let mut supply = |current, maximum, values: Supply| {
-        write(raw, current, values.current);
-        write(raw, maximum, values.maximum);
+    let mut supply = |current, maximum, values: Stock| {
+        write(raw, current, values.count);
+        write(raw, maximum, values.capacity);
     };
     supply(16, 17, profile.energy);
     supply(26, 25, profile.reserves);
     for (kind, &values) in &profile.ammunition {
         supply(ammo(kind), ammo(kind).wrapping_add(1), values);
     }
-    let weapon = if let SelectedWeapon::Unrecognized(value) = profile.weapon {
-        word(value)
-    } else {
-        u16::try_from(
+    let weapon = match profile.weapon {
+        Stored::Unrecognized(value) => word(value),
+        Stored::Known(item) => u16::try_from(
             WEAPONS
                 .iter()
-                .position(|&entry| entry == profile.weapon)
+                .position(|&entry| entry == item)
                 .unwrap_or_default(),
         )
-        .unwrap_or_default()
+        .unwrap_or_default(),
     };
     write(raw, 24, weapon);
     let previous = decode_profile(raw);

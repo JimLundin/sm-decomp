@@ -1,14 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum SelectedItem {
-    None,
-    Missiles,
-    SuperMissiles,
-    PowerBombs,
-    Xray,
-    Grapple,
-}
+use types::supplies::Selectable;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ControlEligibility {
@@ -18,8 +10,8 @@ pub enum ControlEligibility {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemControlAnswer {
-    pub before: SelectedItem,
-    pub after: SelectedItem,
+    pub before: Option<Selectable>,
+    pub after: Option<Selectable>,
     pub eligibility: ControlEligibility,
 }
 

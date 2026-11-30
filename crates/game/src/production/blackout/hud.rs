@@ -12,7 +12,7 @@ use interface_hud::{
 use serde::{Deserialize, Serialize};
 use types::Pair;
 use types::ceres_blackout::{CountdownRuns, Mover, StatusBarInputs};
-use types::save_files::{self, ReserveMode, Supply};
+use types::supplies::{self, ReserveMode};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct LockedHud {
@@ -69,7 +69,7 @@ impl LockedHud {
             },
             reserve: Reserve {
                 energy: ordinary.reserve.get(),
-                mode: reserve_mode(ordinary.reserve_mode).ok_or(Fault::Hud)?,
+                mode: reserve_mode(ordinary.reserve_mode),
             },
             ammunition: ammunition(&ordinary.ammunition).ok_or(Fault::Hud)?,
         };
@@ -135,25 +135,21 @@ pub(super) const fn runs(countdown: CountdownRuns) -> interface_hud::CountdownRu
     }
 }
 
-const fn reserve_mode(mode: ReserveMode) -> Option<interface_hud::ReserveMode> {
+const fn reserve_mode(mode: ReserveMode) -> interface_hud::ReserveMode {
     match mode {
-        ReserveMode::Automatic => Some(interface_hud::ReserveMode::Auto),
-        ReserveMode::Unset | ReserveMode::Manual => Some(interface_hud::ReserveMode::Manual),
-        ReserveMode::Unrecognized(_) => None,
+        ReserveMode::Automatic => interface_hud::ReserveMode::Auto,
+        ReserveMode::Manual | ReserveMode::NoTank => interface_hud::ReserveMode::Manual,
     }
 }
 
-fn ammunition(supplies: &EnumMap<save_files::Ammunition, Supply>) -> Option<Ammunition> {
+fn ammunition(supplies: &EnumMap<supplies::Ammo, supplies::Stock>) -> Option<Ammunition> {
     let stock = |kind| {
-        let Supply { current, maximum } = supplies[kind];
-        Stock {
-            count: current,
-            capacity: maximum,
-        }
+        let supplies::Stock { count, capacity } = supplies[kind];
+        Stock { count, capacity }
     };
     Ammunition::new(enum_map::enum_map! {
-        Ammo::Missiles => stock(save_files::Ammunition::Missiles),
-        Ammo::SuperMissiles => stock(save_files::Ammunition::SuperMissiles),
-        Ammo::PowerBombs => stock(save_files::Ammunition::PowerBombs),
+        Ammo::Missiles => stock(supplies::Ammo::Missiles),
+        Ammo::SuperMissiles => stock(supplies::Ammo::SuperMissiles),
+        Ammo::PowerBombs => stock(supplies::Ammo::PowerBombs),
     })
 }

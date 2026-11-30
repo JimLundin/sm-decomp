@@ -2,7 +2,8 @@ use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
 
 use crate::landing_load::Destination;
-use crate::save_files::{Ammunition, ExploredCells, ReserveMode, Supply};
+use crate::save_files::ExploredCells;
+use crate::supplies::{Ammo, ReserveMode, Stock};
 use crate::zebes::SubtitleChoice;
 use crate::{Facing, Pair, Palette, Px, WholeEnergy};
 
@@ -220,7 +221,7 @@ pub struct OrdinaryHudInputs {
     pub capacity: WholeEnergy,
     pub reserve: WholeEnergy,
     pub reserve_mode: ReserveMode,
-    pub ammunition: EnumMap<Ammunition, Supply>,
+    pub ammunition: EnumMap<Ammo, Stock>,
     pub stock: StatusBarStock,
     pub facing: Facing,
     pub position: Pair<Px>,

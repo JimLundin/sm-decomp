@@ -3,11 +3,11 @@ use types::ControllerButton;
 use types::file_select::Slot;
 use types::options::{FileBegins, Settings};
 use types::save_files::{
-    Ammunition, Binding, ContentFlags, Destination, Gear, MenuInspection, MoveDirection,
-    NO_PLAY_TIME, PendingAction, PlayerProfile, Progress, ReserveMode, RestartPoint, RetainedWords,
-    RunSnapshot, SelectedWeapon, StoredArea, Supply, UnnamedParts, WorkingRun, blank_maps,
-    default_controls,
+    Binding, ContentFlags, Destination, Gear, MenuInspection, MoveDirection, NO_PLAY_TIME,
+    PendingAction, PlayerProfile, Progress, RestartPoint, RetainedWords, RunSnapshot, Stored,
+    StoredArea, UnnamedParts, WorkingRun, blank_maps, default_controls,
 };
+use types::supplies::{Ammo, ReserveMode, Stock};
 
 use crate::files::{Refusal, SaveFiles};
 use crate::format::SaveFormat;
@@ -15,13 +15,9 @@ use crate::read::{ReadOutcome, ReadReceipt};
 use crate::route::file_begins;
 use crate::selection::selection_of;
 
-const FRESH_ENERGY: Supply = Supply {
-    current: 99,
-    maximum: 99,
-};
-const NO_SUPPLY: Supply = Supply {
-    current: 0,
-    maximum: 0,
+const FRESH_ENERGY: Stock = Stock {
+    count: 99,
+    capacity: 99,
 };
 const FRESH_STARTUP_VALUE: u16 = 1;
 const FRESH_SPARE_SUPPLY_WORD: u16 = 0;
@@ -76,11 +72,11 @@ fn fresh_profile(working: &PlayerProfile) -> PlayerProfile {
         directions: EnumMap::from_fn(fresh_direction),
         settings: Settings::default(),
         energy: FRESH_ENERGY,
-        reserves: NO_SUPPLY,
-        reserve_mode: ReserveMode::Unset,
+        reserves: Stock::EMPTY,
+        reserve_mode: Stored::Known(ReserveMode::NoTank),
         spare_supply_word: FRESH_SPARE_SUPPLY_WORD,
-        ammunition: EnumMap::from_fn(|_: Ammunition| NO_SUPPLY),
-        weapon: SelectedWeapon::Nothing,
+        ammunition: EnumMap::from_fn(|_: Ammo| Stock::EMPTY),
+        weapon: Stored::Known(None),
         play_time: NO_PLAY_TIME,
         placement_disabled: FRESH_STARTUP_VALUE,
         startup_word: FRESH_STARTUP_VALUE,

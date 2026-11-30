@@ -1,5 +1,6 @@
 use types::file_select::Slot;
-use types::save_files::{CheckPair, EncodedRun, RunSnapshot, Supply, WorkingRun};
+use types::save_files::{CheckPair, EncodedRun, RunSnapshot, WorkingRun};
+use types::supplies::Stock;
 use types::{Area, PlayTime, StationId};
 
 use crate::files::{Refusal, SaveFiles};
@@ -36,7 +37,7 @@ pub struct ReadReceipt {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileSummary {
     Empty,
-    Present { energy: Supply, play_time: PlayTime },
+    Present { energy: Stock, play_time: PlayTime },
 }
 
 impl ReadReceipt {

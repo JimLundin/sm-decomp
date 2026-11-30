@@ -25,7 +25,7 @@ decisions = 60
 decisions = 8
 
 ["crates/game/src/production/blackout/hud.rs"]
-decisions = 13
+decisions = 12
 
 ["crates/game/src/production/blackout/live_room.rs"]
 decisions = 22

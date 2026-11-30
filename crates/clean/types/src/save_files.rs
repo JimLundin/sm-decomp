@@ -1,3 +1,4 @@
+use crate::supplies::{Ammo, ReserveMode, Selectable, Stock};
 use std::collections::BTreeSet;
 
 use enum_map::{Enum, EnumMap};
@@ -160,19 +161,6 @@ pub struct RestartPoint {
 pub struct RetainedWords(pub Vec<u16>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Supply {
-    pub current: u16,
-    pub maximum: u16,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
-pub enum Ammunition {
-    Missiles,
-    SuperMissiles,
-    PowerBombs,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UnnamedParts(pub u16);
 
 impl UnnamedParts {
@@ -184,17 +172,6 @@ pub struct Gear {
     pub items: Set<Item>,
     pub beams: Set<Beam>,
     pub unnamed: UnnamedParts,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum SelectedWeapon {
-    Nothing,
-    Missiles,
-    SuperMissiles,
-    PowerBombs,
-    GrappleBeam,
-    XRayScope,
-    Unrecognized(OpaqueValue),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
@@ -240,10 +217,8 @@ pub fn default_controls() -> ControlBindings {
 pub type DirectionBindings = EnumMap<MoveDirection, Binding>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ReserveMode {
-    Unset,
-    Automatic,
-    Manual,
+pub enum Stored<T> {
+    Known(T),
     Unrecognized(OpaqueValue),
 }
 
@@ -254,12 +229,12 @@ pub struct PlayerProfile {
     pub controls: ControlBindings,
     pub directions: DirectionBindings,
     pub settings: Settings,
-    pub energy: Supply,
-    pub reserves: Supply,
-    pub reserve_mode: ReserveMode,
+    pub energy: Stock,
+    pub reserves: Stock,
+    pub reserve_mode: Stored<ReserveMode>,
     pub spare_supply_word: u16,
-    pub ammunition: EnumMap<Ammunition, Supply>,
-    pub weapon: SelectedWeapon,
+    pub ammunition: EnumMap<Ammo, Stock>,
+    pub weapon: Stored<Option<Selectable>>,
     pub play_time: PlayTime,
     pub placement_disabled: u16,
     pub startup_word: u16,

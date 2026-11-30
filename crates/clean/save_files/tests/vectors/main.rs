@@ -15,9 +15,10 @@ use types::options::{FileBegins, Language, Settings};
 use types::save_files::{
     BatteryImage, Binding, Cartridge, CheckPair, Destination, EncodedRun, ExploredCells,
     IMAGE_BYTES, MoveDirection, OpaqueValue, PAYLOAD_WORDS, PendingAction, PlayerProfile,
-    RETAINED_BYTES, RememberedSelection, ReserveMode, RetainedBytes, RetainedCartridgeData,
-    RunSnapshot, SPARE_WORDS, SaveFilesState, SlotRecord, StoredArea, UnnamedParts, WorkingRun,
+    RETAINED_BYTES, RememberedSelection, RetainedBytes, RetainedCartridgeData, RunSnapshot,
+    SPARE_WORDS, SaveFilesState, SlotRecord, Stored, StoredArea, UnnamedParts, WorkingRun,
 };
+use types::supplies::ReserveMode;
 use types::{Area, ControllerButton, StationId};
 
 use fixture::{Fixture, mark_of};
@@ -277,21 +278,21 @@ fn button_name(binding: Binding) -> String {
     }
 }
 
-fn reserve_mode_named(name: &str) -> ReserveMode {
+fn reserve_mode_named(name: &str) -> Stored<ReserveMode> {
     match name {
-        "unset" => ReserveMode::Unset,
-        "auto" => ReserveMode::Automatic,
-        "manual" => ReserveMode::Manual,
+        "unset" => Stored::Known(ReserveMode::NoTank),
+        "auto" => Stored::Known(ReserveMode::Automatic),
+        "manual" => Stored::Known(ReserveMode::Manual),
         other => panic!("unknown reserve mode {other}"),
     }
 }
 
-fn reserve_mode_name(mode: ReserveMode) -> String {
+fn reserve_mode_name(mode: Stored<ReserveMode>) -> String {
     match mode {
-        ReserveMode::Unset => "unset".to_owned(),
-        ReserveMode::Automatic => "auto".to_owned(),
-        ReserveMode::Manual => "manual".to_owned(),
-        ReserveMode::Unrecognized(value) => format!("{value:?}"),
+        Stored::Known(ReserveMode::NoTank) => "unset".to_owned(),
+        Stored::Known(ReserveMode::Automatic) => "auto".to_owned(),
+        Stored::Known(ReserveMode::Manual) => "manual".to_owned(),
+        Stored::Unrecognized(value) => format!("{value:?}"),
     }
 }
 
@@ -518,8 +519,8 @@ fn observe_run(facts: &mut Facts, run: &RunSnapshot) {
     facts.destination = Some(code_of_destination(run.restart.destination));
     facts.area = Some(code_of_area(run.restart.area));
     facts.station = Some(run.restart.station.0);
-    facts.energy = Some(profile.energy.current);
-    facts.capacity = Some(profile.energy.maximum);
+    facts.energy = Some(profile.energy.count);
+    facts.capacity = Some(profile.energy.capacity);
     facts.kept_profile = profile.retained.0.first().copied();
     facts.saved_map = Some(u16::from(fixture::kept_map_byte(&run.maps)));
     facts.tail = run.tail.0.first().copied();

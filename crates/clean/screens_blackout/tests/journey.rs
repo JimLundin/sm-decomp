@@ -15,7 +15,8 @@ use types::ceres_blackout::{
 };
 use types::landing_load::Destination;
 use types::options::Language;
-use types::save_files::{ExploredCells, ReserveMode, Supply};
+use types::save_files::ExploredCells;
+use types::supplies::{ReserveMode, Stock};
 use types::zebes::SubtitleChoice;
 use types::{Colour, Facing, PALETTE_SLOTS, Pair, Palette, WholeEnergy};
 
@@ -34,9 +35,9 @@ fn ordinary_hud() -> OrdinaryHudInputs {
         capacity: WholeEnergy::new(199).unwrap(),
         reserve: WholeEnergy::new(20).unwrap(),
         reserve_mode: ReserveMode::Automatic,
-        ammunition: EnumMap::from_fn(|_| Supply {
-            current: 5,
-            maximum: 10,
+        ammunition: EnumMap::from_fn(|_| Stock {
+            count: 5,
+            capacity: 10,
         }),
         stock: StatusBarStock(2),
         facing: Facing::Left,

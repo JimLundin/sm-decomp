@@ -15,7 +15,7 @@ use types::{
         StatusBarFrames, StatusBarStock, TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
     },
     file_select::Slot,
-    save_files::{BatteryImage, PendingAction},
+    save_files::{BatteryImage, PendingAction, Stored},
 };
 
 fn oam(bytes: &[u8]) -> Option<Oam> {
@@ -176,10 +176,18 @@ pub(in crate::replay) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, 
         }
     };
     let (stock, room) = unproduced(r)?;
+    let Stored::Known(reserve_mode) = capture.profile.reserve_mode else {
+        return Err(super::production_failure(
+            r.index,
+            production::ProductionFault::Unsupported(production::Unsupported::Blackout(
+                production::blackout::Fault::Hud,
+            )),
+        ));
+    };
     Ok(OrdinaryHudInputs {
-        capacity: whole(capture.profile.energy.maximum)?,
-        reserve: whole(capture.profile.reserves.current)?,
-        reserve_mode: capture.profile.reserve_mode,
+        capacity: whole(capture.profile.energy.capacity)?,
+        reserve: whole(capture.profile.reserves.count)?,
+        reserve_mode,
         ammunition: capture.profile.ammunition,
         stock,
         facing,

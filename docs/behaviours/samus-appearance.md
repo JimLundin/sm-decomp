@@ -1,6 +1,6 @@
 # How Samus looks: behaviour spec
 
-Mechanisms: types::palette, types::sprite_budget, types::whole_energy
+Mechanisms: types::palette, types::sprite_budget, types::supplies, types::whole_energy
 
 What the player sees of Samus's animation from one frame to the next: which step of her pose's
 clip shows and for how long, how a clip loops, branches and ends, where the clip of the pose she
@@ -1497,7 +1497,7 @@ pose history after this comparison.
     `ChestPiece`, `MissingLook`, `RotatingView`, `StepPicture`)
 - [src/cannon.rs](../../crates/clean/samus_appearance/src/cannon.rs)
   - `CannonItemDelay` (`CannonDelay`, `CannonDelay::after`, `ControlEligibility`,
-    `ItemControlAnswer`, `ItemControls`, `SelectedItem`)
+    `ItemControlAnswer`, `ItemControls`)
   - `CannonReadinessReset` (`CannonDelay`, `CannonDelay::INITIAL`, `INITIAL_FRAMES`)
 - [src/clip.rs](../../crates/clean/samus_appearance/src/clip.rs)
   - `FootContact` (`Clip::contacts`)
