@@ -612,6 +612,14 @@ after = "rules: &Rules { power_on: screens_boot::Rules { hold: screens_boot::Hol
 case = "played any-power-on 0 567"
 
 [[fault]]
+name = "played-light-level-one-low"
+responsibility = "played"
+file = "crates/game/src/exact/light.rs"
+before = "registers.brightness = Brightness(light.level().get());"
+after = "registers.brightness = Brightness(light.level().get().saturating_sub(1));"
+case = "played any-power-on 0 567"
+
+[[fault]]
 name = "played-title-fast-step-3"
 responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
