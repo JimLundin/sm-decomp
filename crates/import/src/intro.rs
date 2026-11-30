@@ -377,8 +377,6 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Script, ListPla
     Err(read.refused(Why::Layout))
 }
 
-// The final jump is the only unbounded edge. A repeat in its loop can show a row
-// before the jump's target when it has more than one pass.
 fn loop_holds(steps: &[Step<IntroPictures>], to: StepIndex) -> bool {
     steps
         .iter()

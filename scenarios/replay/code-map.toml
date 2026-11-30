@@ -939,6 +939,18 @@ targets = [
 ]
 
 [[rule]]
+id = "screens-intro/ScriptSteps"
+targets = [
+  { role = "model", path = "crates/clean/screens_intro/src/script.rs" },
+  { role = "model", path = "crates/clean/screens_intro/src/frame.rs" },
+  { role = "model", path = "crates/clean/types/src/program.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/intro.rs" },
+  { role = "navigation", path = "crates/import/src/intro.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/played/intro.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/played/intro/delivery.rs" },
+]
+
+[[rule]]
 id = "screens-discovery/EggHatches"
 targets = [
   { role = "model", path = "crates/clean/screens_discovery/src/egg.rs" },
