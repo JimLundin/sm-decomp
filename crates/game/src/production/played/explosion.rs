@@ -6,6 +6,7 @@ use screens_explosion::{
 use serde::{Deserialize, Serialize};
 use types::Pair;
 use types::explosion::{ExplosionStage, ExplosionState};
+use types::plane::PlaneTransform;
 use types::sprite_budget::{Draw, Placing};
 use world_palette_effects::Request;
 
@@ -49,7 +50,7 @@ pub struct State {
     pub colours: crate::production::played::zebes::Colours,
 }
 
-pub type AffinePlane = (types::plane::PlaneMatrix, Pair<i16>, Pair<i16>);
+pub type AffinePlane = (PlaneTransform, Pair<i16>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Pages {
@@ -146,13 +147,12 @@ impl State {
             next.receive(content, event, &mut pages, &mut requests)?;
         }
         next.play_colours(content, rules.effects, &requests, frames)?;
-        let plane = match &report.picture {
-            PublishedPicture::Draws(draws) => {
-                next.draw(content, draws)?;
-                Some(next.plane(content)?)
-            }
-            PublishedPicture::None => None,
-        };
+        if let PublishedPicture::Draws(draws) = &report.picture {
+            next.draw(content, draws)?;
+        }
+        let plane = report
+            .plane
+            .map(|transform| (transform, content.scene.pivot));
         *self = next;
         Ok(Output {
             events: report.events,
@@ -160,20 +160,6 @@ impl State {
             plane,
             pages,
         })
-    }
-
-    fn plane(&self, content: &Station) -> Result<AffinePlane, Fault> {
-        use types::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
-        let pose = self.scene.pose;
-        let plane = transform(PlanePose {
-            angle: PlaneAngle(pose.angle.0),
-            zoom: PlaneZoom::new(pose.zoom.0).ok_or(Fault::State)?,
-            scroll: Pair {
-                x: std::num::Wrapping(pose.scroll.x.0.cast_unsigned()),
-                y: std::num::Wrapping(pose.scroll.y.0.cast_unsigned()),
-            },
-        });
-        Ok((plane.matrix, plane.scroll, content.scene.pivot))
     }
 
     fn receive(

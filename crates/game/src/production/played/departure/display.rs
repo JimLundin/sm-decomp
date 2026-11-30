@@ -54,7 +54,7 @@ fn publish(video: &mut Video, colours: &zebes::Colours, oam: &Oam) {
 }
 
 pub(super) fn station(video: &mut Video, state: &explosion::State, out: &explosion::Output) {
-    let Some((matrix, scroll, pivot)) = out.plane else {
+    let Some((transform, pivot)) = out.plane else {
         return;
     };
     let regs = &mut video.batch.registers;
@@ -65,12 +65,7 @@ pub(super) fn station(video: &mut Video, state: &explosion::State, out: &explosi
             types::explosion::Light::Shown(level) => Some(level.get()),
         },
     );
-    affine(
-        regs,
-        [matrix.a, matrix.b, matrix.c, matrix.d],
-        [scroll.x, scroll.y],
-        [pivot.x, pivot.y],
-    );
+    crate::exact::plane::write(regs, transform, pivot);
     publish(video, &state.colours, &state.oam);
 }
 

@@ -1,12 +1,13 @@
+use std::num::Wrapping;
+
 use super::super::compare::{Observation, framed};
 use super::super::{data_failure, result::Outcome};
 use data::assets::explosion::Station;
 use game::production::Production;
 use game::production::played::explosion::{AffinePlane, Output, Pages};
 use screens_explosion::{BurstFrame, MapRegion, MusicRequest, SceneEvent};
-use types::explosion::{
-    AsteroidField, BackdropFrame, BurstGroup, ExplosionStage, FadeWait, Light, ScreenPoint,
-};
+use types::explosion::{AsteroidField, BackdropFrame, BurstGroup, ExplosionStage, FadeWait, Light};
+use types::{Fixed, fixed};
 
 pub(super) fn bytes(field: &str, bytes: Vec<u8>) -> Observation {
     Observation {
@@ -47,8 +48,8 @@ pub(in crate::replay) fn visible(
     out
 }
 
-pub(super) fn fixed(out: &mut Vec<u16>, value: i32) {
-    let [a, b, c, d] = value.to_le_bytes();
+fn append_fixed(out: &mut Vec<u16>, value: Fixed) {
+    let [a, b, c, d] = value.0.to_le_bytes();
     out.extend([u16::from_le_bytes([c, d]), u16::from_le_bytes([a, b])]);
 }
 
@@ -198,13 +199,15 @@ fn drawn(
 ) -> Result<Vec<Observation>, Outcome> {
     let mut fields = Vec::new();
     let scene = &state.scene;
-    let mut pose = vec![u16::from(scene.pose.angle.0), scene.pose.zoom.0];
-    fixed(&mut pose, scene.pose.scroll.x.0);
-    fixed(&mut pose, scene.pose.scroll.y.0);
+    let mut pose = vec![u16::from(scene.pose.angle.0), scene.pose.zoom.get()];
+    append_fixed(&mut pose, scene.pose.scroll.x);
+    append_fixed(&mut pose, scene.pose.scroll.y);
     fields.push(words("pose", pose));
-    let Some((m, scroll, pivot)) = plane.0 else {
+    let Some((transform, pivot)) = plane.0 else {
         return Err(data_failure(None, "station plane not yet handed over"));
     };
+    let m = transform.matrix;
+    let scroll = transform.scroll;
     fields.push(words(
         "transform",
         [m.a, m.b, m.c, m.d, scroll.x, scroll.y, pivot.x, pivot.y].map(i16::cast_unsigned),
@@ -226,13 +229,9 @@ fn drawn(
     ));
     let mut sky = Vec::new();
     for field in [AsteroidField::Large, AsteroidField::Small] {
-        fixed(&mut sky, scene.asteroids[field].0);
-        fixed(
-            &mut sky,
-            ScreenPoint::at_pixels(content.scene.sky.asteroids[field].start)
-                .y
-                .0,
-        );
+        append_fixed(&mut sky, scene.asteroids[field]);
+        let y = content.scene.sky.asteroids[field].start.y;
+        append_fixed(&mut sky, fixed(Wrapping(y.cast_unsigned()), 0));
     }
     sky.push(u16::from(
         screens_explosion::backdrop_frame(scene.age) == BackdropFrame::Second,
@@ -254,8 +253,8 @@ fn drawn(
             burst.age.0.cast_unsigned(),
             sample,
         ]);
-        fixed(&mut bursts, burst.position.x.0);
-        fixed(&mut bursts, burst.position.y.0);
+        append_fixed(&mut bursts, burst.position.x);
+        append_fixed(&mut bursts, burst.position.y);
     }
     fields.push(words("bursts", bursts));
     fields.push(bytes(
