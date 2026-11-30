@@ -152,10 +152,12 @@ blackout's `PLATFORM_DIMS`.
   screens-file-select R-brighten-full; screens-intro R-darken-step; screens-arrival R-first-step;
   screens-flight R-fade-last; screens-zebes R-first-light; screens-explosion R-handoff;
   screens-blackout R-blank-239); original only for the count left at black (screens-intro
-  C-darken-at-zero, at a count of 1; a count of 0 there has no vector), a blank screen at a level
-  above 0 read as black (every vector of an `AsBlack` row finds a blank screen at 0), a frame that
-  counts down with the screen at the end light under `AwaitsEndLight`, and a count of 0 or above 128
-  under `AtOne`.
+  C-darken-at-zero, at a count of 1; a count of 0 there has no vector), a frame that counts down
+  with the screen at the end light under `AwaitsEndLight`, and a count of 0 under `AtOne`. Three
+  states lie beyond the game's reach on these screens, so no vector pins them, and they follow this
+  rule, not the original's: a blank screen at a level above 0, which a step under `AsBlack` reads
+  as black; a count above 128 under `AtOne`, which counts down one a frame; and a darkening step
+  that reads level 0 under `Settles`, which shows `Blank(0)`.
 
 ## Order that matters
 
