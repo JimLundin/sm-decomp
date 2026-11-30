@@ -181,6 +181,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "game_mode"
+version = "0.1.0"
+dependencies = [
+ "enum-map",
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
+]
+
+[[package]]
 name = "game_random"
 version = "0.1.0"
 dependencies = [
