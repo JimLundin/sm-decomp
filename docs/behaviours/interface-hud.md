@@ -1,6 +1,6 @@
 # The HUD, and the mini-map: behaviour spec
 
-Mechanisms: types::palette, types::sprite_budget
+Mechanisms: types::palette, types::sprite_budget, types::supplies
 
 What the player sees in the status bar at the top of the screen while playing: the energy, its
 tanks, the ammunition counts, the sign that says the reserve tanks refill on their own, which item
@@ -20,9 +20,11 @@ values it shows from the domains that own them (§1.3), and draws pictures the i
 (§1.4): her energy and ammunition, her reserve
 tanks, the items she has on, her room's place on her map and where she is, and the frame count;
 and, for the countdown, the escape's start, whether the scene runs it, and the count of finished
-frames.
+frames. The item-controls opportunity can also run on the selection carried by a room, including
+the opening's demo turns. It uses the same selection rules as a frame of play.
 
-**What it leaves to others** (each an input where it feeds us, §6 names who supplies each): what a
+**What it leaves to others.** The scene's turn owner decides when item controls run, including
+[samus-intro-turns](samus-intro-turns.md). Section 6 names the other inputs. They include what a
 shot does to the selection (the weapons drop it); the energy, ammunition and items themselves
 (damage, pickups, the stations that refill her); the pictures of the HUD and of her map (the
 importer); when a sound request is heard (the sound
@@ -52,6 +54,7 @@ division and its remainder.
 | the selected item | an item or none (§1.1) | its icon is highlighted; what she fires | `CyclingItems`, `SelectionHighlight`; output (the weapons) |
 | the one-shot item | the selected item or none: whether the selection is the one-shot item | its icon flashes; the weapons drop the selection after one shot of it | `OneShotFlash`, `CyclingItems`; output (the weapons) |
 | the selection after the controls | the selected item and the one-shot item as this frame's item select and item cancel leave them, before any drop | a shot this frame fires the item Select has just moved to, and her gun opens or closes for it, though a drop later in the frame puts the selection back to none | output (the weapons and her look read it in the same frame; each frame works it out, so it isn't State); `Switching` |
+| the item-control outcome | Skipped, or Ran with eligibility and the selected item identity before and after the controls, each an optional shared `Selectable` | her cannon may start or continue a wait before following the selection | output (samus-appearance); `Switching` |
 | the explored cells | a set of her map's cells | the mini-map shows them, and so does the pause screen's map | `Exploring`, `MiniMapWindow`, `DiagonalPicture`; output (the pause screen, saves) |
 | the mini-map is off | `bool`: from when a boss turns it off until it is turned on | the mini-map stops changing, her cell's blink with it | `MiniMapStill`, `OutOfPlay` |
 
@@ -112,8 +115,10 @@ when Select cycles.
 | frame count at setup | 0 to 255, the game clock as setup puts up the HUD | `NewFileMiniMap` through `HerBlink` |
 
 **She can switch** when the player or a demo moves her and she doesn't face the screen, both
-as the frame begins. While someone else or the elevator holds her, or she faces the screen,
-item select and item cancel do nothing (`CyclingItems`, `CancellingTheItem`).
+as the turn begins. An item-controls opportunity outside a HUD frame reads the same entry
+values and the turn's supplied controls and stock. While someone else or the elevator holds
+her, or she faces the screen, item select and item cancel do nothing
+(`CyclingItems`, `CancellingTheItem`).
 
 **Frames of play.** The HUD takes one frame of play for each frame the game plays her and the
 enemies: in a room, and also while the picture fades in after a load, while it fades out on
@@ -127,7 +132,8 @@ as a step outside play. The first ordinary HUD update is the first frame of the 
 Saved-file loads, the Zebes landing and demo startup have their own HUD replacements,
 owned by the load flow. The pause screen draws the status bar on its own frames (§6).
 The remaining frames with a HUD are steps outside play (`OutOfPlay`), including the rest of
-room setup, door passages and cinematics.
+room setup, door passages and cinematics. The opening's demo can run the isolated item controls
+on one of these turns. Its countdown, map and status bar stay outside that opportunity.
 
 ### 1.4 The HUD's pictures
 
@@ -408,6 +414,19 @@ this spec chooses instead (stated simplifications, docs/LEGACY.md):
   her stock as the frame begins, and a drop this frame leaves it as it was: Select landing on
   her last missile, which she fires, reports missiles though the frame ends with none selected
   (C-select-last-missile).
+- The scene skips the item controls → publish Skipped, preserve the full selection and
+  issue no switch event [C-item-controls-skipped].
+- The item controls run → publish Ran with eligibility and the identities at entry and just
+  after the controls, before any drop. When she cannot switch, keep the full selection and
+  issue no switch event [C-item-controls-facing-screen, C-item-controls-elevator].
+- Eligible controls run with no fresh Select or Cancel → keep the full selection and issue
+  no switch event. Both identities equal the selected item on entry. An ordinary selection
+  and a one-shot selection of the same item have the same identity
+  [C-item-controls-demo-neutral].
+- Eligible controls run with fresh Select or Cancel → apply `CyclingItems`,
+  `CancellingTheItem` and `OneShotItem` and report the identities they read and leave.
+  The result and switch event describe the controls before any later weapon drop
+  [C-item-controls-cancel-wins, C-item-controls-before-drop].
 - checked: constructed (neither the event nor this output is in a record; their effects are other
   domains').
 
