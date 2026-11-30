@@ -28,9 +28,10 @@ first value; the title, which begins on the first frame that finishes after the 
 The controller is read through the sequence, but nothing here acts on it.
 
 **Notation.** A frame end is the moment a video frame ends; a frame's work either finished
-by then or did not. A brightness level runs from 0
-(dark) to 15 (full). The screen is either blank (nothing shows, whatever its level) or lit at
-its level. The hold counts frames that finish.
+by then or did not. Levels and the screen are the [screen-light spec](screen-light.md)'s: a
+level runs from 0 (dark) to 15 (full), and the screen is blank (nothing shows, but it keeps its
+level) or lit at its level. The logo's fades are rows of that spec's fade table, run by its
+`LightFades`. The hold counts frames that finish.
 
 ## Memory
 
@@ -38,7 +39,7 @@ its level. The hold counts frames that finish.
 | --- | --- | --- |
 | stage | `PowerOnStage`: `BeforeLogo`, `Brightening`, `Held`, `Dimming`, `SoundLoading`, `Settling` | every entry |
 | frames of the hold left | `HoldFrames`, whole finished frames, 0 to the hold, only while `Held` | `LogoHeld` |
-| screen | `Screen`: `Blank(Level)` or `Lit(Level)`; `Level` 0 to 15 | `LogoBrightens`, `LogoHeld`, `LogoDims`, output |
+| screen | `ScreenLight`, the [screen-light spec](screen-light.md)'s: `Blank(Level)` or `Lit(Level)`; `Level` 0 to 15 | `LogoBrightens`, `LogoHeld`, `LogoDims`, output |
 | finished frames | `FinishedFrames`, frames, 16 bits, wrapping | `FramesCounted`, output |
 
 These four quantities are the owner's complete State: a caller can set any combination the
@@ -63,12 +64,16 @@ table allows, read it back, carry it forward and restore it. At power-on the Sta
 - summary: the logo brightens by the fade step on each finished frame, from dark to full.
 - params: fade step `k`, levels per finished frame, 1 to 15 (`fade_step`, reference 1)
 - switch: parameter
+- Each finished frame of `BeforeLogo` or `Brightening` is a frame of screen-light's
+  `LightFades` with the row `logo_brightens`: brightening, `k` levels a step, a step every
+  frame, a blank screen read at its level, settling at the end. The fade starts from the light
+  `Blank(0)` on `BeforeLogo`'s finished frame and from the screen on `Brightening`'s:
 - `BeforeLogo`, a finished frame, `k` below 15 → `Lit(k)`, `Brightening` [R-first-light,
   A-step-3-brightening].
 - `Brightening` at level `l`, a finished frame, `l + k` below 15 → `Lit(l + k)` [R-brightening].
 - `Brightening` at level `l` with `l + k` at least 15, or `BeforeLogo` with `k` of 15, a
-  finished frame → `Lit(15)`, `Held` with the whole hold left [C-full, A-step-4-caps, A-hold-5,
-  A-step-15-at-once].
+  finished frame → the fade done at `Lit(15)`, and the stage `Held` with the whole hold left
+  [C-full, A-step-4-caps, A-hold-5, A-step-15-at-once].
 - `Brightening`, a frame whose work did not finish → no change [C-unfinished-brightening].
 - checked: oracle (R-first-light, R-brightening); original only for reaching full (C-full,
   whose hold is the model's: the game sets its timer after that frame) and other steps.
@@ -92,10 +97,15 @@ table allows, read it back, carry it forward and restore it. At power-on the Sta
 - summary: the logo dims by the fade step on each finished frame; at dark the screen blanks.
 - params: the fade step `k` of `LogoBrightens`
 - switch: parameter
+- Each finished frame of `Dimming`, and `Held`'s at its end, is a frame of screen-light's
+  `LightFades` with the row `logo_dims`: darkening, `k` levels a step, a step every frame, a
+  blank screen read at its level, settling at the end. The fade starts from the light
+  `Lit(15)` on `Held`'s last frame and from the screen on `Dimming`'s:
 - `Dimming` at level `l` (or `Held` at its end, level 15), a finished frame, `l - k` above 0 →
   `Lit(l - k)`, `Dimming` [R-dimming-starts, R-dimming, A-step-2-dims].
-- `Dimming` at level `l` (or `Held` at its end), a finished frame, `l - k` at most 0 →
-  `Blank(0)`, `SoundLoading` [R-dark, A-step-4-dims-to-dark, A-step-15-dims-at-once].
+- `Dimming` at level `l` (or `Held` at its end), a finished frame, `l - k` at most 0 → the fade
+  done at `Blank(0)`, and the stage `SoundLoading` [R-dark, A-step-4-dims-to-dark,
+  A-step-15-dims-at-once].
 - `Dimming`, a frame whose work did not finish → no change [C-unfinished-dimming].
 - checked: oracle (R-dimming-starts, R-dimming, R-dark); original only for other steps.
 

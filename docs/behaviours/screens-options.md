@@ -54,12 +54,12 @@ controller settings screen and its bindings, a later piece; the controls are the
 and pass through unchanged here. What the settings do in play (their owners). The sounds
 themselves.
 
-**Notation.** A frame end and a finished frame are as in the title spec; levels and the screen
-as in the power-on spec. The options' items, top to bottom, are start game, English text,
-Japanese text, the controller settings and the special settings; the special settings' are
-weapon-reset, moonwalk and end. A dissolve shows the screen in square blocks; a block size `n`
-means blocks of `n + 1` pixels each side. Where a dissolve goes is the cursor's item: start game
-(the options), the special settings or the controller settings.
+**Notation.** A frame end and a finished frame are as in the title spec; levels and the screen as in
+the [screen-light spec](screen-light.md). The options' items, top to bottom, are start game, English
+text, Japanese text, the controller settings and the special settings; the special settings' are
+weapon-reset, moonwalk and end. A dissolve shows the screen in square blocks; a block size `n` means
+blocks of `n + 1` pixels each side. Where a dissolve goes is the cursor's item: start game (the
+options), the special settings or the controller settings.
 
 ## Memory
 
@@ -67,7 +67,7 @@ means blocks of `n + 1` pixels each side. Where a dissolve goes is the cursor's 
 | --- | --- | --- |
 | stage | `OptionsStage`: `Loading`, `Brightening`, `Choosing`, `Special`, `DissolvingOut`, `DissolvingIn`, `Leaving`, `Returning`, and the ways out `IntroBegins`, `EscapeBegins`, `CeresBegins`, `PlayContinues`, `FileSelectAgain`, `ControlsBegin` | every entry |
 | load step | `LoadStep`, 0 or 1, only while `Loading` | `OptionsLoad` |
-| screen | `Screen` (the power-on spec's type); `Blank(0)` while `Loading`, `Lit(15)` while `Choosing` and `Special` | every entry, output |
+| screen | `ScreenLight` (the [screen-light spec](screen-light.md)'s type); `Blank(0)` while `Loading`, `Lit(15)` while `Choosing` and `Special` | every entry, output |
 | cursor | `OptionsItem` while `Brightening`, `Choosing`, `Leaving`, `Returning`; `SpecialItem` while `Special`; while dissolving, start game, the special settings or the controller settings, the dissolve's destination | `OptionsCursor`, `OptionsChoice`, `SpecialSettings`, `Dissolve`, output |
 | block size | `BlockSize`, 0 to 15, only while dissolving | `Dissolve`, output |
 | how the file begins | `FileBegins`, the type of save memory's `StartRoute` report: `Intro`, `Escape` or `CeresArrival`, taken when start game is pressed; only while `Leaving` | `OptionsLeave` |
