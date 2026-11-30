@@ -1718,8 +1718,14 @@ name = "zebes-skips-finished-setup"
 rule = "screens-zebes/GunshipAppears"
 responsibility = "played"
 file = "crates/game/src/production/played/zebes.rs"
-before = '''rules.scene, subtitles, cut);'''
-after = '''rules.scene, subtitles, FrameAdvance::BorrowedLag);'''
+before = '''            rules.scene,
+            subtitles,
+            cut,
+        );'''
+after = '''            rules.scene,
+            subtitles,
+            Cut::BorrowedLag,
+        );'''
 case = "played chain-any-0011-DF45 239 2124"
 
 
@@ -1738,8 +1744,8 @@ name = "colour-effects-lag-cut-advances"
 rule = "world-palette-effects/SampleShows"
 responsibility = "colour-effects"
 file = "crates/game/src/production/played/zebes.rs"
-before = "let frames = u8::from(cut == FrameAdvance::Finished);"
-after = "let frames = 1;"
+before = "let frames = u8::from(cut.finished());"
+after = "let frames = u8::from(cut.finished()).max(1);"
 case = "colour-effects/flight-to-zebes"
 
 [[fault]]
