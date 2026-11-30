@@ -16,7 +16,7 @@ mod state;
 
 pub use cells::RoomCells;
 pub use content::{
-    DoorLeads, MissingShape, PlacedDoor, RoomContent, SlopeShape, SlopeShapes, SurfaceDepth,
+    DoorExit, DoorLeads, MissingShape, RoomContent, SlopeShape, SlopeShapes, SurfaceDepth,
 };
 pub use door_cells::{DoorContact, DoorRefusal};
 pub use drawing::{Direction, DrawLimits, Line, View};
