@@ -99,3 +99,13 @@ fn a_scaffolded_crate_runs_no_doctest() {
     );
     assert!(!ran, "cargo test --doc ran the doc comment's code block");
 }
+
+#[test]
+fn the_implementer_s_export_carries_the_shared_mechanisms() {
+    let implementer = super::entries("screens-title", super::Role::Implementer);
+    assert!(implementer.iter().any(|entry| entry == super::MECHANISMS));
+    let reviewer = super::entries("screens-title", super::Role::Reviewer);
+    assert!(!reviewer.iter().any(|entry| entry == super::MECHANISMS));
+    let template = super::cleanroom_md("screens-title");
+    assert!(template.contains(super::MECHANISMS), "{template}");
+}
