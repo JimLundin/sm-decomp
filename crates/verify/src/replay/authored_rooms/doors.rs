@@ -121,7 +121,7 @@ fn cell([x, y]: [u16; 2]) -> Cell {
 }
 
 fn check_reversed_contacts(
-    scene: world_doors::Scene,
+    scene: &world_doors::Scene,
     input: &world_doors::Inputs<'_>,
     rules: &world_doors::Rules,
 ) {
@@ -133,7 +133,7 @@ fn check_reversed_contacts(
         },
         ..*input
     };
-    let output = world_doors::Doors::Play.step(scene, &input, rules);
+    let output = world_doors::Doors::Play.step(*scene, &input, rules);
     let world_doors::Doors::Passing(passage) = output.doors else {
         panic!("reversed reaches must still start a passage");
     };
@@ -301,7 +301,7 @@ impl DoorCase {
         };
         assert_eq!(going.door.doorway, types::DoorwayId(id));
         if approach.name == "Both" {
-            check_reversed_contacts(scene, &inputs, &rules);
+            check_reversed_contacts(&scene, &inputs, &rules);
         }
         let through = DoorwayId(going.door.doorway.0);
         let arrival = room_loading::arrival(&rooms.world, through).unwrap();
