@@ -12,10 +12,11 @@ from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
 from sm_tools.faults.core.check_mutants import (
     MANIFEST,
     PLAYED_RUNNER,
-    PRODUCTION_ROOM_CATALOGUES,
+    Coverage,
     Fault,
     Manifest,
     Replay,
+    ReplayCase,
     catalogue_rules,
     detected,
     manifest,
@@ -38,7 +39,7 @@ from sm_tools.faults.shell.check_mutants import (
     scratch_files,
     sync_tree,
 )
-from sm_tools.shell import process
+from sm_tools.shell import manifests, process
 from tests.faults.outcomes import outcome
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -61,8 +62,6 @@ def test_rule_inventory_includes_entries_without_a_fault_or_case(
         tmp_path / "docs/architecture/domains.toml",
         '[[model]]\nname = "world-blocks"\n',
     )
-    for domain in PRODUCTION_ROOM_CATALOGUES:
-        write(specs / f"{domain}.md", "")
     write(specs / "uncatalogued.md", "### FutureRule\n")
     write(
         specs / "world-blocks.md",
@@ -521,7 +520,8 @@ def test_every_anchor_names_one_place_in_its_source() -> None:
         assert source.count(fault.before.encode()) == 1, fault.name
 
 
-def fabricated_repository(root: Path) -> None:
+def fabricated_repository(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fabricate_coverage(monkeypatch)
     write(
         root / MANIFEST,
         "\n".join((
@@ -543,17 +543,21 @@ def fabricated_repository(root: Path) -> None:
         )),
     )
     write(root / PLAYED_RUNNER, "let held = pad;\n")
-    write(
-        root / "scenarios/replay/index.toml",
-        '[[case]]\nid = "audio/example"\nresponsibilities = ["audio"]\nrules = []\n',
-    )
-    write(
-        root / "scenarios/replay/baseline.toml",
-        '[[case]]\nid = "audio/example"\nexpected = { status = "pass" }\n',
-    )
-    write(root / "docs/architecture/domains.toml", "model = []\n")
-    for domain in PRODUCTION_ROOM_CATALOGUES:
-        write(root / "docs/behaviours" / f"{domain}.md", "")
+
+
+def fabricate_coverage(monkeypatch: pytest.MonkeyPatch) -> None:
+    def known(_root: Path) -> Coverage:
+        return Coverage(
+            FrozenOrderedDict({
+                "audio/example": ReplayCase(
+                    FrozenList(("audio",)), FrozenList()
+                )
+            }),
+            FrozenOrderedSet(("audio/example",)),
+            FrozenList(),
+        )
+
+    monkeypatch.setattr(check_mutants, "coverage_inputs", known)
 
 
 def test_manifest_validation_checks_anchors_without_building(
@@ -563,7 +567,7 @@ def test_manifest_validation_checks_anchors_without_building(
         raise AssertionError((root, target))
 
     monkeypatch.setattr(check_mutants, "build_executable", never_built)
-    fabricated_repository(tmp_path)
+    fabricated_repository(tmp_path, monkeypatch)
     source = tmp_path / "crates/game/src/production.rs"
     for text, unique in (
         ("let elapsed = measured;\n", True),
@@ -579,9 +583,9 @@ def test_manifest_validation_checks_anchors_without_building(
 
 
 def test_a_source_that_resolves_outside_its_owners_is_refused(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    fabricated_repository(tmp_path)
+    fabricated_repository(tmp_path, monkeypatch)
     outside = tmp_path / "crates/other/src/lib.rs"
     write(outside, "let elapsed = measured;\n")
     adapter = tmp_path / "crates/game/src/production.rs"
@@ -603,8 +607,10 @@ def test_a_source_that_resolves_outside_its_owners_is_refused(
         _ = check_mutants.run(("validate",), tmp_path)
 
 
-def test_a_fault_in_the_exact_encoder_is_owned(tmp_path: Path) -> None:
-    fabricated_repository(tmp_path)
+def test_a_fault_in_the_exact_encoder_is_owned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fabricated_repository(tmp_path, monkeypatch)
     manifest = tmp_path / MANIFEST
     write(
         manifest,
@@ -620,19 +626,11 @@ def test_a_fault_in_the_exact_encoder_is_owned(tmp_path: Path) -> None:
 def test_a_baseline_case_without_an_expected_outcome_stops_validation(
     tmp_path: Path,
 ) -> None:
-    fabricated_repository(tmp_path)
-    write(
-        tmp_path / "crates/game/src/production.rs", "let elapsed = measured;\n"
-    )
-    write(
-        tmp_path / "scenarios/replay/baseline.toml",
-        (tmp_path / "scenarios/replay/baseline.toml").read_text()
-        + '[[case]]\nid = "audio/other"\n',
-    )
-    with pytest.raises(
-        ValueError, match="'audio/other' has no expected outcome"
-    ):
-        _ = check_mutants.run(("validate",), tmp_path)
+    baseline = tmp_path / "baseline.toml"
+    committed = ROOT / "scenarios/replay/baseline.toml"
+    write(baseline, committed.read_text() + '[[case]]\nid = "audio/other"\n')
+    with pytest.raises(manifests.ManifestError):
+        _ = manifests.baseline(tmp_path, baseline)
 
 
 def played_report(stop: str, row: str = "row-1") -> str:

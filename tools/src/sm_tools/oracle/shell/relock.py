@@ -68,6 +68,7 @@ from sm_tools.oracle.core.relock import (
     window_order,
     window_tables,
 )
+from sm_tools.shell import manifests
 
 ROOT = Path(__file__).resolve().parents[5]
 LOCK = ROOT / "scenarios/locks/lsnes.toml"
@@ -111,7 +112,7 @@ def ladder_texts(ladders: Path) -> FrozenOrderedDict[str, str]:
 
 def plan_seeds(native: Path, ladders: Path) -> FrozenList[str]:
     return plan(
-        LOCK.read_text(encoding="utf-8"),
+        manifests.lock(ROOT, LOCK),
         held_seeds(native),
         room_tables(),
         ladder_texts(ladders),
@@ -423,7 +424,7 @@ def ppu_recut(
         (path.parent.name, path.stem)
         for path in (old / "seeds").rglob("*.record")
     )
-    lock = LOCK.read_text(encoding="utf-8")
+    lock = manifests.lock(ROOT, LOCK)
     wanted = FrozenOrderedSet(lock_start(lock, row, str(LOCK)) for row in rows)
     targets = recut_targets(records, wanted)
     print(recut_count(targets))
@@ -495,6 +496,6 @@ def dispatch(arguments: Sequence[str], environment: Mapping[str, str]) -> int:
 def main() -> int:
     try:
         return dispatch(FrozenList(sys.argv[1:]), os.environ)
-    except RefusedError as error:
+    except (RefusedError, ValueError) as error:
         print(f"relock: {error}", file=sys.stderr)
         return 2

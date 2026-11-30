@@ -1,53 +1,35 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::Json;
+use super::Metadata;
 
 const TABLE_HEADER: &str = "| Crate | Owns | Workspace dependencies |";
 const TABLE_DIVIDER: &str = "| --- | --- | --- |";
 
 type Inventory<'a> = BTreeMap<&'a str, BTreeSet<&'a str>>;
 
-fn metadata_list<'a>(object: &'a Json, field: &str) -> Result<&'a [Json], String> {
-    match object.get(field) {
-        Some(Json::List(items)) => Ok(items),
-        _ => Err(format!("cargo metadata: missing {field} list")),
-    }
-}
-
-fn metadata_text<'a>(object: &'a Json, field: &str) -> Result<&'a str, String> {
-    object
-        .get(field)
-        .and_then(Json::text)
-        .ok_or_else(|| format!("cargo metadata: missing {field} text"))
-}
-
-fn workspace_inventory(metadata: &Json) -> Result<Inventory<'_>, String> {
+fn workspace_inventory(metadata: &Metadata) -> Result<Inventory<'_>, String> {
     let mut members = BTreeMap::new();
-    let packages = metadata_list(metadata, "packages")?;
-    for member in metadata_list(metadata, "workspace_members")? {
-        let id = member
-            .text()
-            .ok_or("cargo metadata: invalid workspace member")?;
-        let package = packages
+    for id in &metadata.workspace_members {
+        let package = metadata
+            .packages
             .iter()
-            .find(|package| package.get("id").and_then(Json::text) == Some(id))
+            .find(|package| package.id == *id)
             .ok_or_else(|| format!("cargo metadata: missing package {id}"))?;
-        members.insert(id, metadata_text(package, "name")?);
+        members.insert(id.as_str(), package.name.as_str());
     }
 
-    let resolve = metadata
-        .get("resolve")
-        .ok_or("cargo metadata: missing resolve")?;
-    let nodes = metadata_list(resolve, "nodes")?;
     let mut inventory = BTreeMap::new();
     for (&id, &name) in &members {
-        let node = nodes
+        let node = metadata
+            .resolve
+            .nodes
             .iter()
-            .find(|node| node.get("id").and_then(Json::text) == Some(id))
+            .find(|node| node.id == id)
             .ok_or_else(|| format!("cargo metadata: missing dependency node for {name}"))?;
-        let dependencies = metadata_list(node, "dependencies")?
+        let dependencies = node
+            .dependencies
             .iter()
-            .filter_map(|dep| members.get(dep.text()?).copied())
+            .filter_map(|dep| members.get(dep.as_str()).copied())
             .collect();
         inventory.insert(name, dependencies);
     }
@@ -96,7 +78,7 @@ fn readme_inventory(readme: &str) -> Result<Inventory<'_>, String> {
     Ok(inventory)
 }
 
-pub(super) fn findings(metadata: &Json, readme: &str) -> Result<Vec<String>, String> {
+pub(super) fn findings(metadata: &Metadata, readme: &str) -> Result<Vec<String>, String> {
     let expected = workspace_inventory(metadata)?;
     let mut documented = readme_inventory(readme)?;
     let mut findings = Vec::new();

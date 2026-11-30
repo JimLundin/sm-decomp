@@ -1,11 +1,10 @@
-import json
 import re
 from dataclasses import dataclass
-from typing import cast
 
-from ordered import FrozenList, FrozenOrderedSet
+from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-from sm_tools.ci.core.decoded import field, table, text, toml
+from sm_tools.core.cargo_messages import Artifact, messages
+from sm_tools.core.decoded import is_list, texts, toml
 
 DESCRIPTION = (
     "Run the required ignored witnesses or one exact verification library test."
@@ -53,27 +52,33 @@ class Completion:
     lines: FrozenList[str]
 
 
-def required(manifest: str) -> FrozenList[str]:
+def witness_groups(manifest: str) -> FrozenOrderedDict[str, FrozenList[str]]:
     groups = toml(manifest)
     if not groups or any(
-        not isinstance(group, list) or not group for group in groups.values()
+        not is_list(group) or not group for group in groups.values()
     ):
         message = "required witness groups must be nonempty arrays"
         raise ValueError(message)
-    names = FrozenList(
-        name
-        for group in groups.values()
-        for name in cast("list[object]", group)
-    )
+    try:
+        names = FrozenOrderedDict((key, texts(groups, key)) for key in groups)
+    except TypeError as error:
+        message = "required witnesses must be exact libtest names"
+        raise ValueError(message) from error
     if any(
-        not isinstance(name, str) or not NAME.fullmatch(name) for name in names
+        not NAME.fullmatch(name) for group in names.values() for name in group
     ):
         message = "required witnesses must be exact libtest names"
         raise ValueError(message)
+    return names
+
+
+def required(manifest: str) -> FrozenList[str]:
+    groups = witness_groups(manifest)
+    names = FrozenList(name for group in groups.values() for name in group)
     if len(names) != len(FrozenOrderedSet(names)):
         message = "duplicate required witness"
         raise ValueError(message)
-    return FrozenList(text(name) for name in names)
+    return names
 
 
 def inclusion(*, selected: bool) -> str:
@@ -84,23 +89,11 @@ def build_failure(status: int) -> str:
     return f"BUILD FAILURE (cargo exit {status})"
 
 
-def is_verify_test(message: object) -> bool:
-    return (
-        field(message, "reason") == "compiler-artifact"
-        and field(field(message, "target"), "name") == "verify"
-        and bool(field(field(message, "profile"), "test"))
-        and bool(field(message, "executable"))
-    )
-
-
 def executable(cargo_messages: str) -> str:
     executables = FrozenList(
-        text(field(message, "executable"))
-        for message in (
-            table(cast("object", json.loads(line)))
-            for line in cargo_messages.splitlines()
-        )
-        if is_verify_test(message)
+        row.executable
+        for row in messages(cargo_messages)
+        if isinstance(row, Artifact) and row.name == "verify" and row.test
     )
     if len(executables) != 1:
         message = "cargo did not report exactly one verify test executable"

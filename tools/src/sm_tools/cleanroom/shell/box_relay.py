@@ -304,13 +304,10 @@ class Server(socketserver.ThreadingUnixStreamServer):
     daemon_threads: bool = True
 
 
-def read_auth(path: str) -> object:
-    text = sys.stdin.read() if path == "-" else Path(path).read_text("utf-8")
-    return cast("object", json.loads(text))
-
-
 def load_auth(path: str) -> Auth | str:
-    return auth_of(read_auth(path), os.environ.get(API_KEY))
+    text = sys.stdin.read() if path == "-" else Path(path).read_text("utf-8")
+    settings = cast("object", json.loads(text))
+    return auth_of(settings, os.environ.get(API_KEY))
 
 
 def relay_for(

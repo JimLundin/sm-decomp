@@ -6,8 +6,8 @@
 # through another package, fails, so the engine (data, game, app) reaching verify, oracle or
 # tools, game reaching import, and a clean crate reaching anything but `types` and, for its
 # tests, `vector_file` all fail here. A new workspace crate takes its line in the same change
-# that adds it: until then any crate may depend on it. The registry crates are not constrained
-# here; tools/cleanroom/allowed_deps.txt and `cleanroom check` hold the clean crates' ones.
+# that adds it: until then any crate may depend on it. The clean crates' registry dependencies
+# are held by tools/cleanroom/allowed_deps.txt and `cleanroom check`.
 
 [graph]
 all-features = true
@@ -17,6 +17,7 @@ all-features = true
 wildcards = "allow"
 multiple-versions = "allow"
 deny = [
+  { crate = "serde_json", wrappers = ["tools"], reason = "JSON is a tooling boundary" },
   # The engine.
   { crate = "data", wrappers = ["import", "game", "app", "oracle", "verify"], reason = "crates/README.md: only these crates depend on data" },
   { crate = "game", wrappers = ["app", "verify"], reason = "rule 2: nothing below app or verify depends on game" },
@@ -74,5 +75,5 @@ deny = [
 
 # Only these versions may run a build script. `cargo checks crate-rules` requires a crates.io source.
 [bans.build]
-allow-build-scripts = ["libc@0.2.191", "proc-macro2@1.0.107", "quote@1.0.47", "serde@1.0.229", "serde_core@1.0.229"]
+allow-build-scripts = ["libc@0.2.191", "proc-macro2@1.0.107", "quote@1.0.47", "serde@1.0.229", "serde_core@1.0.229", "serde_json@1.0.154", "zmij@1.0.23"]
 include-workspace = true

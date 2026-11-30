@@ -5,6 +5,8 @@ from typing import cast
 
 from ordered import FrozenList
 
+from sm_tools.core.decoded import is_list
+
 
 class DependencyError(ValueError):
     pass
@@ -18,8 +20,7 @@ class IssueDependency:
 
 
 def dependency(row: object) -> IssueDependency:
-    fields = cast("dict[str, object]", row) if isinstance(row, dict) else {}
-    match fields:
+    match row:
         case {
             "number": int() as number,
             "state": str() as state,
@@ -43,15 +44,15 @@ def open_dependencies(text: str) -> FrozenList[IssueDependency]:
     except json.JSONDecodeError as error:
         message = "GitHub returned invalid JSON for blocked-by issues"
         raise DependencyError(message) from error
-    if not isinstance(decoded, list) or not decoded:
+    if not is_list(decoded) or not decoded:
         message = "GitHub returned no pages of blocked-by issues"
         raise DependencyError(message)
     issues: list[IssueDependency] = []
-    for page in cast("list[object]", decoded):
-        if not isinstance(page, list):
+    for page in decoded:
+        if not is_list(page):
             message = "GitHub returned an invalid page of blocked-by issues"
             raise DependencyError(message)
-        issues.extend(dependency(row) for row in cast("list[object]", page))
+        issues.extend(dependency(row) for row in page)
     return FrozenList(issue for issue in issues if issue.state == "open")
 
 

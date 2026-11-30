@@ -597,6 +597,7 @@ fn applied(round: &Round, files: &[(&str, &str)]) -> (Import, String) {
             "tools/pyproject.toml",
             "tools/uv.lock",
             "tools/src/sm_tools/__init__.py",
+            "tools/src/sm_tools/core",
             "tools/src/sm_tools/cleanroom",
         ],
     );

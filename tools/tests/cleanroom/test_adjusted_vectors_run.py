@@ -11,14 +11,13 @@ from sm_tools.cleanroom.core.adjusted_vectors_run import (
     CannotProbeError,
     Owners,
     Proven,
+    TomlTable,
     Unadjusted,
     Unproven,
     Verdict,
     artifacts,
     candidates,
     completed_test,
-    is_list,
-    is_table,
     parameter_entries,
     parsed,
     probe,
@@ -38,6 +37,7 @@ from sm_tools.cleanroom.shell.adjusted_vectors_run import (
 from sm_tools.cleanroom.shell.adjusted_vectors_run import (
     test_target as target_of,
 )
+from sm_tools.core.decoded import is_list
 
 FIXTURES = (
     Path(__file__).resolve().parents[2]
@@ -83,9 +83,9 @@ def integer(row: Mapping[str, object], key: str, default: int = 0) -> int:
     return value
 
 
-def rules(row: Mapping[str, object]) -> Mapping[str, object]:
+def rules(row: TomlTable) -> TomlTable:
     value = row.get("rules", {})
-    return value if is_table(value) else {}
+    return value if isinstance(value, dict) else {}
 
 
 def ids(text: str) -> FrozenList[str]:

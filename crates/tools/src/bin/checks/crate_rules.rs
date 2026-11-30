@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -272,168 +273,36 @@ struct Build {
     allow_build_scripts: Vec<String>,
 }
 
-/// The parts of a JSON value `cargo metadata` output needs: numbers are skipped.
-enum Json {
-    Null,
-    Bool,
-    Number,
-    Text(String),
-    List(Vec<Self>),
-    Object(Vec<(String, Self)>),
+#[derive(Deserialize)]
+struct Metadata {
+    packages: Vec<Package>,
+    workspace_members: Vec<String>,
+    resolve: Resolve,
 }
 
-impl Json {
-    fn get(&self, key: &str) -> Option<&Self> {
-        let Self::Object(fields) = self else {
-            return None;
-        };
-        fields
-            .iter()
-            .find(|(name, _)| name == key)
-            .map(|(_, value)| value)
-    }
-
-    fn text(&self) -> Option<&str> {
-        let Self::Text(text) = self else {
-            return None;
-        };
-        Some(text)
-    }
-
-    fn list(&self) -> &[Self] {
-        let Self::List(items) = self else {
-            return &[];
-        };
-        items
-    }
+#[derive(Deserialize)]
+struct Package {
+    id: String,
+    name: String,
+    version: String,
+    source: Option<String>,
+    targets: Vec<Target>,
 }
 
-struct Reader<'a> {
-    text: &'a [u8],
-    at: usize,
+#[derive(Deserialize)]
+struct Target {
+    kind: Vec<String>,
 }
 
-impl Reader<'_> {
-    fn peek(&mut self) -> Option<u8> {
-        while self.text.get(self.at).is_some_and(u8::is_ascii_whitespace) {
-            self.at = self.at.saturating_add(1);
-        }
-        self.text.get(self.at).copied()
-    }
+#[derive(Deserialize)]
+struct Resolve {
+    nodes: Vec<Node>,
+}
 
-    fn take(&mut self, byte: u8) -> Result<(), String> {
-        if self.peek() == Some(byte) {
-            self.at = self.at.saturating_add(1);
-            Ok(())
-        } else {
-            Err(format!(
-                "cargo metadata: expected `{}` at byte {}",
-                char::from(byte),
-                self.at
-            ))
-        }
-    }
-
-    fn word(&mut self, word: &str, value: Json) -> Result<Json, String> {
-        if self
-            .text
-            .get(self.at..)
-            .is_some_and(|rest| rest.starts_with(word.as_bytes()))
-        {
-            self.at = self.at.saturating_add(word.len());
-            Ok(value)
-        } else {
-            Err(format!(
-                "cargo metadata: unreadable value at byte {}",
-                self.at
-            ))
-        }
-    }
-
-    fn string(&mut self) -> Result<String, String> {
-        self.take(b'"')?;
-        let mut out = Vec::new();
-        loop {
-            let byte = *self
-                .text
-                .get(self.at)
-                .ok_or("cargo metadata: unterminated string")?;
-            self.at = self.at.saturating_add(1);
-            match byte {
-                b'"' => return String::from_utf8(out).map_err(|e| format!("cargo metadata: {e}")),
-                b'\\' => {
-                    let escaped = *self
-                        .text
-                        .get(self.at)
-                        .ok_or("cargo metadata: unterminated string")?;
-                    self.at = self.at.saturating_add(1);
-                    match escaped {
-                        b'n' => out.push(b'\n'),
-                        b't' => out.push(b'\t'),
-                        b'r' => out.push(b'\r'),
-                        b'b' => out.push(8),
-                        b'f' => out.push(12),
-                        // A code point stands as U+FFFD: no field the check reads holds one.
-                        b'u' => {
-                            self.at = self.at.saturating_add(4);
-                            out.extend_from_slice("\u{fffd}".as_bytes());
-                        }
-                        other => out.push(other),
-                    }
-                }
-                other => out.push(other),
-            }
-        }
-    }
-
-    fn value(&mut self) -> Result<Json, String> {
-        match self.peek() {
-            Some(b'{') => {
-                self.take(b'{')?;
-                let mut fields = Vec::new();
-                while self.peek() != Some(b'}') {
-                    if !fields.is_empty() {
-                        self.take(b',')?;
-                    }
-                    let key = self.string()?;
-                    self.take(b':')?;
-                    fields.push((key, self.value()?));
-                }
-                self.take(b'}')?;
-                Ok(Json::Object(fields))
-            }
-            Some(b'[') => {
-                self.take(b'[')?;
-                let mut items = Vec::new();
-                while self.peek() != Some(b']') {
-                    if !items.is_empty() {
-                        self.take(b',')?;
-                    }
-                    items.push(self.value()?);
-                }
-                self.take(b']')?;
-                Ok(Json::List(items))
-            }
-            Some(b'"') => self.string().map(Json::Text),
-            Some(b'n') => self.word("null", Json::Null),
-            Some(b't') => self.word("true", Json::Bool),
-            Some(b'f') => self.word("false", Json::Bool),
-            Some(b'-' | b'0'..=b'9') => {
-                while self
-                    .text
-                    .get(self.at)
-                    .is_some_and(|byte| byte.is_ascii_digit() || b"+-.eE".contains(byte))
-                {
-                    self.at = self.at.saturating_add(1);
-                }
-                Ok(Json::Number)
-            }
-            _ => Err(format!(
-                "cargo metadata: unreadable value at byte {}",
-                self.at
-            )),
-        }
-    }
+#[derive(Deserialize)]
+struct Node {
+    id: String,
+    dependencies: Vec<String>,
 }
 
 fn toml_file<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, String> {
@@ -450,27 +319,23 @@ fn allowed_name(entry: &str) -> &str {
 /// Every package with a build script whose source is not crates.io, from `cargo metadata` output.
 /// cargo-deny's exceptions match names and versions, which a path or git copy can share, so one
 /// deny.toml allows is refused too.
-fn build_script_findings(metadata: &Json, allowed: &[String]) -> Vec<String> {
+fn build_script_findings(metadata: &Metadata, allowed: &[String]) -> Vec<String> {
     let mut findings = Vec::new();
-    for package in metadata.get("packages").map_or(&[][..], Json::list) {
-        let source = package.get("source").and_then(Json::text);
+    for package in &metadata.packages {
+        let source = package.source.as_deref();
         let build = package
-            .get("targets")
-            .map_or(&[][..], Json::list)
+            .targets
             .iter()
-            .any(|target| {
-                target
-                    .get("kind")
-                    .map_or(&[][..], Json::list)
-                    .iter()
-                    .any(|kind| kind.text() == Some("custom-build"))
-            });
+            .any(|target| target.kind.iter().any(|kind| kind == "custom-build"));
         if source == Some(CRATES_IO) || !build {
             continue;
         }
-        let name = package.get("name").and_then(Json::text).unwrap_or("");
-        let version = package.get("version").and_then(Json::text).unwrap_or("");
-        let what = if allowed.iter().any(|entry| allowed_name(entry) == name) {
+        let name = &package.name;
+        let version = &package.version;
+        let what = if allowed
+            .iter()
+            .any(|entry| allowed_name(entry) == name.as_str())
+        {
             "build script allowed outside crates.io"
         } else {
             "build script outside crates.io"
@@ -483,7 +348,38 @@ fn build_script_findings(metadata: &Json, allowed: &[String]) -> Vec<String> {
     findings
 }
 
-fn cargo_metadata(root: &Path) -> Result<Json, String> {
+fn json_dependency_findings(metadata: &Metadata) -> Vec<String> {
+    let mut reaches_json: BTreeSet<_> = metadata
+        .packages
+        .iter()
+        .filter(|package| package.name == "serde_json")
+        .map(|package| &package.id)
+        .collect();
+    // cargo-deny permits tools to wrap serde_json. Hold that boundary across indirect edges too.
+    loop {
+        let before = reaches_json.len();
+        for node in &metadata.resolve.nodes {
+            if node.dependencies.iter().any(|id| reaches_json.contains(id)) {
+                reaches_json.insert(&node.id);
+            }
+        }
+        if reaches_json.len() == before {
+            break;
+        }
+    }
+    metadata
+        .packages
+        .iter()
+        .filter(|package| {
+            package.name != "tools"
+                && metadata.workspace_members.contains(&package.id)
+                && reaches_json.contains(&package.id)
+        })
+        .map(|package| format!("serde_json is restricted to tooling: {}", package.name))
+        .collect()
+}
+
+fn cargo_metadata(root: &Path) -> Result<Metadata, String> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let output = std::process::Command::new(cargo)
         .args([
@@ -505,8 +401,8 @@ fn cargo_metadata(root: &Path) -> Result<Json, String> {
     parse_metadata(&output.stdout)
 }
 
-fn parse_metadata(bytes: &[u8]) -> Result<Json, String> {
-    Reader { text: bytes, at: 0 }.value()
+fn parse_metadata(bytes: &[u8]) -> Result<Metadata, String> {
+    serde_json::from_slice(bytes).map_err(|e| format!("cargo metadata: {e}"))
 }
 
 pub fn run(root: &Path) -> Result<Vec<String>, String> {
@@ -515,6 +411,7 @@ pub fn run(root: &Path) -> Result<Vec<String>, String> {
     let mut findings = build_script_findings(&metadata, &deny.bans.build.allow_build_scripts);
     let readme = root.join("crates/README.md");
     let text = fs::read_to_string(&readme).map_err(|e| format!("{}: {e}", readme.display()))?;
+    findings.extend(json_dependency_findings(&metadata));
     findings.extend(inventory::findings(&metadata, &text)?);
     scan(root, &mut findings)?;
     addresses::scan(root, &mut findings)?;

@@ -1,22 +1,22 @@
 import tomllib
 from collections.abc import Mapping
-from typing import cast
+from typing import TypeIs, cast
 
 from ordered import FrozenList
 
 
 def table(value: object) -> Mapping[str, object]:
-    if not isinstance(value, Mapping):
+    if not is_table(value):
         message = f"expected a table, found {type(value).__name__}"
         raise TypeError(message)
-    return cast("Mapping[str, object]", value)
+    return value
 
 
 def array(value: object) -> FrozenList[object]:
-    if not isinstance(value, list):
+    if not is_list(value):
         message = f"expected an array, found {type(value).__name__}"
         raise TypeError(message)
-    return FrozenList(cast("list[object]", value))
+    return FrozenList(value)
 
 
 def text(value: object) -> str:
@@ -26,7 +26,11 @@ def text(value: object) -> str:
     return value
 
 
-def is_table(value: object) -> bool:
+def is_list(value: object) -> TypeIs[list[object]]:
+    return isinstance(value, list)
+
+
+def is_table(value: object) -> TypeIs[Mapping[str, object]]:
     return isinstance(value, Mapping)
 
 
@@ -54,3 +58,10 @@ def optional_tables(
 
 def optional_texts(value: Mapping[str, object], key: str) -> FrozenList[str]:
     return FrozenList(text(item) for item in array(value.get(key, [])))
+
+
+def integer(value: object) -> int:
+    if not isinstance(value, int) or isinstance(value, bool):
+        message = f"expected an integer, found {type(value).__name__}"
+        raise TypeError(message)
+    return value

@@ -7,7 +7,7 @@
 //! frame s that held h cuts holds frames s + 1 through s + h. The milestone's frames are 1
 //! through the frame of the seed that ends it; frame 0 is power-on.
 
-mod milestone;
+pub(super) mod milestone;
 mod stretches;
 
 use std::fmt::Write as _;

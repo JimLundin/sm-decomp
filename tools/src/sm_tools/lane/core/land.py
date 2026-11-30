@@ -2,10 +2,12 @@ import json
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import PurePath
-from typing import TypeIs, cast
+from typing import cast
 lazy from collections.abc import Sequence
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+
+from sm_tools.core.decoded import is_list, is_table
 
 PR_TRIES = 6
 POLL_SECONDS = 15
@@ -65,16 +67,8 @@ def positive_int(value: object) -> int | None:
     return value if type(value) is int and value > 0 else None
 
 
-def is_list(value: object) -> TypeIs[list[object]]:
-    return isinstance(value, list)
-
-
-def is_object(value: object) -> TypeIs[dict[object, object]]:
-    return isinstance(value, dict)
-
-
 def workflow_run(row: object) -> WorkflowRun:
-    if is_object(row):
+    if is_table(row):
         match row:
             case {
                 "headSha": str() as head,
@@ -138,7 +132,7 @@ def timestamp(value: object) -> datetime | None:
 
 
 def job_timing(row: object) -> JobTiming | None:
-    if not is_object(row) or row.get("conclusion") == "skipped":
+    if not is_table(row) or row.get("conclusion") == "skipped":
         return None
     name = row.get("name")
     created = timestamp(row.get("created_at"))
@@ -165,7 +159,7 @@ def job_timings(text: str) -> FrozenList[JobTiming]:
         return FrozenList()
     timings: list[JobTiming] = []
     for page in pages:
-        rows = page.get("jobs") if is_object(page) else None
+        rows = page.get("jobs") if is_table(page) else None
         if not is_list(rows):
             return FrozenList()
         timings.extend(
