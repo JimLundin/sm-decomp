@@ -6,6 +6,8 @@ mod audio_projection;
 mod authored_rooms;
 pub mod baseline;
 mod blackout;
+#[cfg(test)]
+mod block_program;
 mod borrowed;
 mod camera;
 mod cartridge;

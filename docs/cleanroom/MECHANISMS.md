@@ -97,6 +97,7 @@ bounded_end_steps! {
 | Mechanism | What it holds | How a spec states its rows | Specs that use it |
 | --- | --- | --- | --- |
 | `types::bounded` | a number within a fixed inclusive range | the units, bounds and rule at a limit, as in [checked ranges](#checked-ranges) | world-blocks, screen-light, screens-options, boss-ceres-ridley, samus-health |
+| `types::block_program` | block reaction programs and their pattern lines | a block reaction, its first wait, each line's writes and look slots | world-blocks |
 | `types::brightness` | the screen's light: its level, 0 to 15, and whether the screen is blanked | a fade: the level it starts from, the level it ends at, its pace | screens-arrival, screens-flight, world-landing-load |
 | `types::light` | the screen's light, blank or lit at a level from 0 to 15, a fade's count, and one rule that fades the light by a row | a fade row: which way, how many levels a step, its pace and count convention, how it ends | screens-boot, screen-light |
 | `types::colour_effects` | runs of colours stepped through timed samples, and the places that hold the running ones | a colour effect: its colours, each sample's hold, what happens at its end | screens-departure, screens-explosion, screens-zebes, world-palette-effects |
@@ -137,9 +138,11 @@ frames and carries out family steps. The owner saves the `Cursor`. Each call to 
 the next cursor if the program continues and an ordered list of events whose payloads borrow
 from the program. The shared execution rules are in [TheScriptsRun][program].
 
-`Family::Shows` is the payload [a look pack may replace][packs]. Qualify `program::Family`
-and `program::Event` at use sites to distinguish them from the types of the same name at the
-crate root. Use `Family::Hold` for the show's hold type and `Flow::Hold` for the owner's answer.
+A family identifies the part of `Family::Shows` that [a look pack may replace][packs].
+In `block_program`, a replacement names an existing show, line and cell. It changes that
+cell's look. Qualify `program::Family` and `program::Event` at use sites to distinguish them
+from the types of the same name at the crate root. Use `Family::Hold` for the show's hold type
+and `Flow::Hold` for the owner's answer.
 
 [packs]: ../architecture/engine.md#3-looks-and-sounds-load-at-runtime
 

@@ -1,6 +1,6 @@
 # Blocks that break and come back, and the scroll cells: behaviour spec
 
-Mechanisms: types::bounded, types::program, types::room_cell
+Mechanisms: types::block_program, types::bounded, types::program, types::room_cell
 
 What the player sees the room's blocks do when Samus or her weapons meet them: a crumble block
 falling away under her feet, a speed block shattering as she dashes through it, shot, bomb, super
