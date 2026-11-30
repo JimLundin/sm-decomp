@@ -5,10 +5,7 @@ use types::Pair;
 
 #[test]
 fn selected_camera_requires_state_at_admission() {
-    let rules = Rules {
-        camera: Some(CameraRules::new(world_camera::Rules::REFERENCE)),
-        ..Rules::default()
-    };
+    let rules = Rules::default();
     assert_eq!(
         Production::admit_world(
             World::default(),
@@ -20,13 +17,12 @@ fn selected_camera_requires_state_at_admission() {
     );
 }
 
-#[test]
-fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
+fn camera_seed() -> world_camera::Camera {
     let position = Pair {
         x: Wrapping(128 * 65536),
         y: Wrapping(128 * 65536),
     };
-    let camera = world_camera::Camera::restore(
+    world_camera::Camera::restore(
         world_camera::ViewPosition(Pair {
             x: Wrapping(0),
             y: Wrapping(0),
@@ -35,23 +31,11 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
         types::VerticalFraction(0xBEEF),
         world_camera::LeadSetting::Ahead,
         world_camera::Reading::default(),
-    );
-    let content = Content::default();
-    let rules = Rules {
-        camera: Some(CameraRules::new(world_camera::Rules::REFERENCE)),
-        ..Rules::default()
-    };
-    let mut production = Production::admit_world(
-        World {
-            camera: Some(camera),
-            ..World::default()
-        },
-        Selection::from_fn(|system| system == System::Camera),
-        content.clone(),
-        rules.clone(),
     )
-    .unwrap();
-    let room = world_camera::Room::new(
+}
+
+fn camera_room() -> world_camera::Room {
+    world_camera::Room::new(
         vec![types::ScreenKind::Open; 4],
         Pair { x: 2, y: 2 },
         world_camera::Heights {
@@ -59,12 +43,18 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
             while_rising: Wrapping(128),
         },
     )
-    .unwrap();
-    let mut frame = world_camera::Frame {
+    .unwrap()
+}
+
+fn stopped_camera<'a>(
+    camera: &world_camera::Camera,
+    room: &'a world_camera::Room,
+) -> world_camera::Frame<'a> {
+    world_camera::Frame {
         samus: world_camera::Samus {
             position: Pair {
                 y: Wrapping((128 * 65536) + 0x8000),
-                ..position
+                ..camera.seen()
             },
             facing: types::Facing::Right,
             motion: world_camera::Motion::Runs(world_camera::MotionOutputs {
@@ -78,10 +68,29 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
                 rising: false,
             }),
         },
-        room: &room,
+        room,
         lead: world_camera::LeadChanges::NONE,
         time_stopped: true,
-    };
+    }
+}
+
+#[test]
+fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
+    let camera = camera_seed();
+    let content = Content::default();
+    let rules = Rules::default();
+    let mut production = Production::admit_world(
+        World {
+            camera: Some(camera),
+            ..World::default()
+        },
+        Selection::from_fn(|system| system == System::Camera),
+        content.clone(),
+        rules.clone(),
+    )
+    .unwrap();
+    let room = camera_room();
+    let mut frame = stopped_camera(&camera, &room);
     let saved = production.save().unwrap();
     assert_eq!(
         production.advance(AdvanceInput::Systems(FrameInput::default())),
@@ -165,10 +174,7 @@ fn animation() -> (
             .unwrap(),
         )),
     }));
-    let rules = ProductionRules::Systems(Box::new(Rules {
-        appearance: Some(animation::Rules::VANILLA),
-        ..Rules::default()
-    }));
+    let rules = ProductionRules::Systems(Box::default());
     let state = animation::AppearanceState {
         animation: animation::Animation {
             playhead: animation::Playhead {
@@ -255,4 +261,55 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
         samus_appearance::Frames(6)
     );
     assert_eq!(held.kept_action, types::Action::Spinning);
+}
+
+#[test]
+fn selected_systems_commit_together_after_the_later_input_arrives() {
+    let (appearance, content, _, frame) = animation();
+    let ProductionContent::Systems(content) = content else {
+        panic!("appearance content")
+    };
+    let camera = camera_seed();
+    let mut production = Production::admit_world(
+        World {
+            camera: Some(camera),
+            ..appearance.world().unwrap().clone()
+        },
+        Selection::from_fn(|_| true),
+        *content,
+        Rules::default(),
+    )
+    .unwrap();
+    let saved = production.save().unwrap();
+    assert_eq!(
+        production.advance(appearance_frame(&frame)),
+        Err(ProductionFault::Unsupported(
+            Unsupported::MissingSystemInput(System::Camera)
+        )),
+    );
+    assert_eq!(production.save().unwrap(), saved);
+
+    let room = camera_room();
+    let camera_frame = stopped_camera(&camera, &room);
+    let ProductionOutputs::Systems(bus) = production
+        .advance(AdvanceInput::Systems(FrameInput {
+            borrowed: Borrowed {
+                appearance: Some(&frame),
+                camera: Some(&camera_frame),
+            },
+        }))
+        .unwrap()
+    else {
+        panic!("selected system publications")
+    };
+    assert!(bus.appearance.is_some());
+    let world = production.world().unwrap();
+    assert_eq!(
+        world.camera.unwrap().vertical_fraction(),
+        types::VerticalFraction(0x8000)
+    );
+    assert_eq!(
+        world.appearance.unwrap().animation.playhead.time_left,
+        samus_appearance::Frames(2)
+    );
 }

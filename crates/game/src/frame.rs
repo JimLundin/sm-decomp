@@ -2,8 +2,7 @@ use crate::World;
 use enum_map::{Enum, EnumMap};
 
 use super::{
-    AdmissionFault, AppearanceContent, CameraRules, ProductionFault, Unsupported, animation,
-    camera_semantic,
+    AdmissionFault, AppearanceContent, ProductionFault, Unsupported, animation, camera_semantic,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
@@ -19,10 +18,19 @@ pub struct Content {
     pub appearance: Option<Box<AppearanceContent>>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
-    pub appearance: Option<samus_appearance::Rules>,
-    pub camera: Option<CameraRules>,
+    pub appearance: samus_appearance::Rules,
+    pub camera: world_camera::Rules,
+}
+
+impl Default for Rules {
+    fn default() -> Self {
+        Self {
+            appearance: samus_appearance::Rules::VANILLA,
+            camera: world_camera::Rules::REFERENCE,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -47,25 +55,20 @@ pub(super) fn validate(
     world: &World,
     selection: Selection,
     content: &Content,
-    rules: &Rules,
 ) -> Result<(), AdmissionFault> {
     if !selection.iter().any(|(_, &selected)| selected) {
         return Err(AdmissionFault::EmptySelection);
     }
     for system in ORDER.into_iter().filter(|system| selection[*system]) {
-        let (has_state, has_content, has_rules) = match system {
-            System::Appearance => (
-                world.appearance.is_some(),
-                content.appearance.is_some(),
-                rules.appearance.is_some(),
-            ),
-            System::Camera => (world.camera.is_some(), true, rules.camera.is_some()),
+        let (has_state, has_content) = match system {
+            System::Appearance => (world.appearance.is_some(), content.appearance.is_some()),
+            System::Camera => (world.camera.is_some(), true),
         };
         if !has_state {
             return Err(AdmissionFault::MissingSystemState(system));
         }
-        if !has_content || !has_rules {
-            return Err(AdmissionFault::MissingSystemContext(system));
+        if !has_content {
+            return Err(AdmissionFault::MissingSystemContent(system));
         }
     }
     Ok(())
@@ -96,25 +99,23 @@ fn step(
     let missing = ProductionFault::Unsupported(Unsupported::MissingSystemInput(system));
     match system {
         System::Appearance => {
-            let (Some(state), Some(content), Some(rules)) = (
-                world.appearance.as_mut(),
-                content.appearance.as_deref(),
-                rules.appearance.as_ref(),
-            ) else {
+            let (Some(state), Some(content)) =
+                (world.appearance.as_mut(), content.appearance.as_deref())
+            else {
                 return Err(ProductionFault::WrongScope);
             };
             let frame = borrowed.appearance.ok_or(missing)?;
             bus.appearance = Some(
-                animation::play(state, content, rules, frame)
+                animation::play(state, content, &rules.appearance, frame)
                     .map_err(ProductionFault::Appearance)?,
             );
         }
         System::Camera => {
-            let (Some(state), Some(rules)) = (world.camera.as_mut(), rules.camera.as_ref()) else {
+            let Some(state) = world.camera.as_mut() else {
                 return Err(ProductionFault::WrongScope);
             };
             let frame = borrowed.camera.ok_or(missing)?;
-            camera_semantic::step(state, rules.get(), frame);
+            camera_semantic::step(state, &rules.camera, frame);
         }
     }
     Ok(())
