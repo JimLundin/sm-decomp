@@ -26,7 +26,8 @@ frame count as the station's cuts left it, her Health ([samus-health](samus-heal
 State), the subtitle choice, the last published palette and sprites, the colour effects'
 places with the navigation light running, and the destination. The flight starts with these
 values. Departure keeps the destination for the load. [Run Progress](run-progress.md) stays
-with the run and supplies capacity when the flight refills Health. At dispatch Departure
+with the run. When flight asks to refill Health, read capacity from the carried Progress
+on that cut, including after a restore. At dispatch Departure
 reads the room Samus left and keeps its entry door.
 
 This domain now decides the cinematics' random draws and the entry door, which the station's
