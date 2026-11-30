@@ -30,11 +30,12 @@ pub(super) fn placement(
 ) -> Result<(Placement, Option<data::id::DoorwayId>), Outcome> {
     let [room, door, camera_x, camera_y, samus_x, samus_y] = words(record, ROOM)?;
     let bad = || data_failure(Some(record.index), "departure room placement");
-    let room = import::world::id(data::room::RoomKey::from_room_pointer(room)).ok_or_else(bad)?;
+    let room =
+        import::Places::room(data::room::RoomKey::from_room_pointer(room)).ok_or_else(bad)?;
     let door = match door {
         0 => None,
         pointer => Some(
-            import::world::doorway(import::rom::RomAddress::new(0x83, pointer)).ok_or_else(bad)?,
+            import::Places::doorway(import::rom::RomAddress::new(0x83, pointer)).ok_or_else(bad)?,
         ),
     };
     Ok((
@@ -52,12 +53,12 @@ pub(super) fn placement_words(
     door: Option<data::id::DoorwayId>,
 ) -> Result<[u16; 6], Outcome> {
     let bad = || data_failure(None, "departure room ID");
-    let room = import::world::key(place.room)
+    let room = import::Places::room_key(place.room)
         .and_then(data::room::RoomKey::room_pointer)
         .ok_or_else(bad)?;
     let door = match door {
         None => 0,
-        Some(door) => import::world::doorway_pointer(door).ok_or_else(bad)?,
+        Some(door) => import::Places::doorway_pointer(door).ok_or_else(bad)?,
     };
     let [camera_x, camera_y] = place.camera;
     let [samus_x, samus_y] = place.samus;

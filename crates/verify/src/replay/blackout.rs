@@ -84,7 +84,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let origin = origin(case, &previous)?;
     origin.check(case, frame)?;
     let late = matches!(origin, Origin::Suspended | Origin::SuspendedStanding);
-    let mut state = seed::read(&previous, rom.lorom(), &format, late)?;
+    let mut state = seed::read(&previous, &assets.ceres.graphics.shaft, &format, late)?;
     let locked_look = if body && !late {
         Some(standing::LockedLook::read(&previous, &places.samus_clips)?)
     } else {
@@ -157,7 +157,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
 
 pub(super) fn elevator_room(record: &oracle_record::FrameRecord) -> Result<bool, Outcome> {
     let room = data::room::RoomKey::from_room_pointer(word(&record.wram, 0x079b)?);
-    Ok(import::world::id(room) == Some(data::assets::world::rooms::CERES_ELEVATOR_ROOM))
+    Ok(import::Places::room(room) == Some(data::assets::world::rooms::CERES_ELEVATOR_ROOM))
 }
 
 const FINAL_ROOM_WAIT: u32 = 0x0080_82ce;

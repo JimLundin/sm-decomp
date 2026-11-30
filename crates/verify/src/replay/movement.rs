@@ -493,7 +493,7 @@ pub(super) fn level_cells(
         .ok()
         .and_then(|bytes| bytes.get(..count))
         .ok_or_else(|| data_failure(None, "level BTS observation"))?;
-    let room = import::world::id(data::room::RoomKey::from_room_pointer(word(
+    let room = import::Places::room(data::room::RoomKey::from_room_pointer(word(
         wram,
         source::ROOM_PTR,
     )?))

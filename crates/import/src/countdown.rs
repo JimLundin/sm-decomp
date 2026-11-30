@@ -18,17 +18,6 @@ pub fn import(rom: Lorom<'_>) -> Result<Figures, Refused> {
     Ok(Figures { frame, digits })
 }
 
-pub fn platform_tiles(rom: Lorom<'_>, source: RomAddress) -> Result<[u8; 4], Refused> {
-    Reader::new(rom, "shaft platform tilemap").array(source)
-}
-
-pub fn indirect_hdma_start(
-    rom: Lorom<'_>,
-    source: RomAddress,
-) -> Result<IndirectHdmaStart, Refused> {
-    indirect_start(Reader::new(rom, "shaft raster opening"), source)
-}
-
 fn indirect_start(read: Reader<'_>, source: RomAddress) -> Result<IndirectHdmaStart, Refused> {
     let [lines, low, high] = read.array(source)?;
     Ok(IndirectHdmaStart {

@@ -680,7 +680,6 @@ impl<'a> Run<'a> {
             data_failure(Some(next), "live shaft departure lost the pending blackout")
         })?;
         let assets = explosion::live_content(
-            &self.content.movement.rom,
             self.content.movement.assets,
             &self.played,
             live.format.clone(),

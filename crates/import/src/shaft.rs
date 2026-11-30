@@ -11,7 +11,7 @@ const OVERLAY: RomAddress = RomAddress::new(
     data::assets::shaft::OVERLAY_SOURCE.offset,
 );
 const FIGURE: RomAddress = RomAddress::new(0xa6, 0xf921);
-const PLATFORM: RomAddress = RomAddress::new(0xa6, 0xf918);
+pub(crate) const PLATFORM: RomAddress = RomAddress::new(0xa6, 0xf918);
 const ROTATION: RomAddress = RomAddress::new(0x89, 0xad5f);
 
 pub fn import(rom: Lorom<'_>) -> Result<Shaft, Refused> {

@@ -13,6 +13,7 @@ pub struct Content {
     pub screens: Screens,
     pub scenes: Scenes,
     pub samus_motion: samus::motion::Motion,
+    pub samus_graphics: dma::Graphics,
     pub samus_body: samus::body::Body,
     pub standing_samus: samus::body::Standing,
     pub ceres: Ceres,

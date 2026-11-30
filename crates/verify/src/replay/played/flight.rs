@@ -1024,12 +1024,13 @@ fn drawn_lanes(wram: &[u8], image: &Rom) -> Result<usize, Outcome> {
     let mut lanes: usize = 0;
     for at in drawn_slots(wram)? {
         let pointer = slot_word(wram, SPRITE_MAP, at)?;
-        let map = import::spritemap::load(
-            image.lorom(),
-            import::rom::RomAddress::new(SPRITEMAP_BANK, pointer),
-        )
-        .map_err(|_| data_failure(None, "played flight spritemap"))?;
-        lanes = lanes.saturating_add(map.entries.len());
+        let count = image
+            .lorom()
+            .read(import::rom::RomAddress::new(SPRITEMAP_BANK, pointer), 2)
+            .ok()
+            .and_then(<[u8]>::first_chunk::<2>)
+            .ok_or_else(|| data_failure(None, "played flight spritemap count"))?;
+        lanes = lanes.saturating_add(usize::from(u16::from_le_bytes(*count)));
     }
     Ok(lanes.min(OAM_LANES))
 }
@@ -1054,7 +1055,7 @@ fn typed(previous: &FrameRecord, current: &FrameRecord) -> Result<Vec<(u32, u32,
     for ((old, new), row) in before.iter().zip(after).zip(0_u32..) {
         for ((old, &new), column) in old.iter().zip(new).zip(0_u32..) {
             if *old != new
-                && let Some(letter) = import::flight::letter(new)
+                && let Some(letter) = import::Places::flight_letter(new)
             {
                 letters.push((row, column, letter));
             }

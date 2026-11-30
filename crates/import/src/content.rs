@@ -37,6 +37,45 @@ pub struct Places {
     pub samus_clips: samus::clips::ClipPlaces,
 }
 
+impl Places {
+    #[must_use]
+    pub fn room(at: data::room::RoomKey) -> Option<data::id::RoomId> {
+        world::id(at)
+    }
+
+    #[must_use]
+    pub fn room_key(id: data::id::RoomId) -> Option<data::room::RoomKey> {
+        world::key(id)
+    }
+
+    #[must_use]
+    pub fn doorway(at: crate::rom::RomAddress) -> Option<data::id::DoorwayId> {
+        world::doorway(at)
+    }
+
+    #[must_use]
+    pub fn doorway_pointer(id: data::id::DoorwayId) -> Option<u16> {
+        world::doorway_pointer(id)
+    }
+
+    #[must_use]
+    pub fn flight_letter(word: u16) -> Option<char> {
+        flight::letter(word)
+    }
+
+    #[must_use]
+    pub fn platform(source: crate::rom::RomAddress) -> Option<usize> {
+        (0..2_usize).find(|&place| {
+            let offset = u16::try_from(place).unwrap_or_default().wrapping_mul(4);
+            source
+                == crate::rom::RomAddress::new(
+                    shaft::PLATFORM.bank,
+                    shaft::PLATFORM.offset.wrapping_add(offset),
+                )
+        })
+    }
+}
+
 fn motion(
     samus: &samus::Tables,
     rom: Lorom<'_>,
@@ -108,6 +147,7 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
             demo: playback::import(rom)?,
         },
         samus_motion,
+        samus_graphics: samus.graphics,
         samus_body,
         standing_samus,
         ceres: Ceres {

@@ -4,7 +4,6 @@ use super::{
     word,
 };
 use crate::replay::{played::platform::finished, readers::ExpectedCut, result::Outcome};
-use data::spritemap::{SpriteSize, Spritemap};
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
 
@@ -16,7 +15,7 @@ const SPRITES: u8 = 0x93;
 #[derive(Clone)]
 pub(in crate::replay) struct Expected {
     shot_pictures: Vec<u16>,
-    shot_maps: Vec<Spritemap>,
+    shot_maps: Vec<Vec<[u16; 4]>>,
     puff_pictures: Vec<u16>,
     missile_oam_attributes: Vec<u16>,
 }
@@ -34,10 +33,7 @@ impl Expected {
         }
         let shot_maps = shot_pictures
             .iter()
-            .map(|&pointer| {
-                import::spritemap::load(rom, RomAddress::new(SPRITES, pointer))
-                    .map_err(|_| data_failure(None, "independent impact picture source"))
-            })
+            .map(|&pointer| native_picture(rom, pointer))
             .collect::<Result<_, _>>()?;
         let puff_pictures = (0..4_u16)
             .map(|frame| {
@@ -279,12 +275,12 @@ impl Expected {
                 .ok_or_else(|| data_failure(Some(frame.index), "live missile impact picture"))?;
             let x = w(0x0b64)?.wrapping_sub(camera_x);
             let y = w(0x0b78)?.wrapping_sub(camera_y);
-            if map.entries.iter().any(|piece| {
+            if map.iter().any(|&[ox, oy, tile_and_style, wide]| {
                 visible.contains(&[
-                    x.wrapping_add(piece.x.cast_unsigned()) & 511,
-                    y.wrapping_add(u16::from(piece.y)) & 255,
-                    piece.attributes.word(),
-                    u16::from(piece.size == SpriteSize::Large),
+                    x.wrapping_add(ox) & 511,
+                    y.wrapping_add(oy) & 255,
+                    tile_and_style,
+                    wide,
                 ])
             }) {
                 return Err(data_failure(
@@ -295,6 +291,30 @@ impl Expected {
         }
         Ok(())
     }
+}
+
+fn native_picture(rom: Lorom<'_>, pointer: u16) -> Result<Vec<[u16; 4]>, Outcome> {
+    const PIECE_BYTES: usize = 5;
+    let count = usize::from(rom_word(rom, SPRITES, pointer)?);
+    let bytes = rom
+        .read(
+            RomAddress::new(SPRITES, pointer.wrapping_add(2)),
+            count.saturating_mul(PIECE_BYTES),
+        )
+        .map_err(|_| data_failure(None, "independent impact picture source"))?;
+    Ok(bytes
+        .as_chunks::<PIECE_BYTES>()
+        .0
+        .iter()
+        .map(|&[x, high, y, tile, style]| {
+            [
+                u16::from_le_bytes([x, high]) & 511,
+                u16::from(y),
+                u16::from_le_bytes([tile, style]),
+                u16::from(high >> 7),
+            ]
+        })
+        .collect())
 }
 
 fn slot_index(values: &[u16], value: u16) -> Option<u16> {

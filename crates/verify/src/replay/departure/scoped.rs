@@ -30,7 +30,7 @@ pub(in crate::replay) fn actual(production: &Production) -> Result<Vec<Observati
         .ok_or_else(|| data_failure(None, "departure scoped state"))?;
     let door = match run.departure.entry_door {
         EntryDoor::NoDoor => 0,
-        EntryDoor::Entered(door) => import::world::doorway_pointer(data::id::DoorwayId(door.0))
+        EntryDoor::Entered(door) => import::Places::doorway_pointer(data::id::DoorwayId(door.0))
             .ok_or_else(|| data_failure(None, "departure entry door"))?,
     };
     Ok(observed(run.carry.random, door, run.loading()))

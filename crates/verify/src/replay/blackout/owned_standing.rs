@@ -74,7 +74,7 @@ fn first_owners(
     let assets = crate::replay::cartridge::from_rom(image)?;
     let format = game::exact::save_files::Format(assets.save.clone());
     let rom = image.lorom();
-    let mut state = seed::read(prior, rom, &format, false)?;
+    let mut state = seed::read(prior, &assets.ceres.graphics.shaft, &format, false)?;
     let hud = carried_hud(prior, &assets.screens, &mut state)?;
     let standing =
         standing::admit_art(prior, &mut state, rom, assets.standing_samus.clone(), false)?;

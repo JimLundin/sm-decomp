@@ -8,7 +8,7 @@ use game::production::{
     escape_departure::{Content, Shaft, State},
 };
 use game::state::video::{DMA_CHANNELS, DmaChannel, Scroll};
-use import::rom::{Lorom, RomAddress};
+use import::rom::RomAddress;
 use oracle_record::{Cut, FrameRecord, NmiKind};
 use std::path::Path;
 
@@ -33,7 +33,7 @@ pub(super) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content)
     let format = Format(assets.save.clone());
     let figures = assets.looks.clock.clone();
     let late = interrupted(record)?;
-    let mut blackout = blackout::seed::read(record, rom, &format, late)?;
+    let mut blackout = blackout::seed::read(record, &assets.ceres.graphics.shaft, &format, late)?;
     let hud = blackout::hud::admit(record, &assets.screens, &mut blackout)?;
     let standing = blackout::standing::admit_art(
         record,
@@ -46,7 +46,11 @@ pub(super) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content)
     blackout.video.batch.fixed_colour =
         crate::replay::landing_site::queued_colour(record)?.map(game::state::video::ColourWrite);
     setup_scroll(&mut blackout.video.batch.registers.scroll, record)?;
-    let raster_opening = raster_opening(record, &blackout.video.dma, rom)?;
+    let raster_opening = raster_opening(
+        record,
+        &blackout.video.dma,
+        &assets.ceres.graphics.shaft_raster,
+    )?;
     let (placement, entry_door, area, maps, shadow) = carry::room(record)?;
     let shaft = Shaft {
         blackout,
@@ -98,7 +102,7 @@ fn setup_scroll(scroll: &mut [Scroll; 4], record: &FrameRecord) -> Result<(), Ou
 fn raster_opening(
     record: &FrameRecord,
     dma: &[DmaChannel; DMA_CHANNELS],
-    rom: Lorom<'_>,
+    raster: &[data::assets::countdown::IndirectHdmaProgram],
 ) -> Result<[Option<IndirectHdmaStart>; DMA_CHANNELS], Outcome> {
     const HDMA_ENABLE_MIRROR: usize = 0x85;
     let mask = explosion::byte(record, HDMA_ENABLE_MIRROR)?;
@@ -107,8 +111,11 @@ fn raster_opening(
         if mask & (1 << i) != 0 {
             let source = RomAddress::new(channel.source_bank, channel.source);
             *slot = Some(
-                import::countdown::indirect_hdma_start(rom, source)
-                    .map_err(|_| data_failure(Some(record.index), "shaft HDMA table"))?,
+                raster
+                    .iter()
+                    .find(|program| program.opening.source == source)
+                    .map(|program| program.opening)
+                    .ok_or_else(|| data_failure(Some(record.index), "shaft HDMA table"))?,
             );
         }
     }

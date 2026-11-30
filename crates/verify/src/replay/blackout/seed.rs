@@ -3,7 +3,7 @@ use crate::replay::{health_tail, hud, save_files::Capture};
 use game::exact::save_files::Format;
 use game::production::blackout::{Owners, Platform, State};
 use game::state::video::{Colour, Oam, OamEntry, Video, VramWord};
-use import::rom::{Lorom, RomAddress};
+use import::{Places, rom::RomAddress};
 use oracle_record::FrameRecord;
 use save_files::SaveFormat;
 use std::num::Wrapping;
@@ -37,7 +37,7 @@ fn oam(bytes: &[u8]) -> Option<Oam> {
 
 pub(in crate::replay) fn read(
     r: &FrameRecord,
-    rom: Lorom<'_>,
+    art: &data::assets::shaft::Shaft,
     format: &Format,
     late: bool,
 ) -> Result<State, Outcome> {
@@ -75,9 +75,10 @@ pub(in crate::replay) fn read(
             return Err(bad());
         }
         let source = RomAddress::new(super::byte(ram, 0x2d3)?, word(ram, 0x2d1)?);
+        let look = Places::platform(source).ok_or_else(bad)?;
         Some(Platform {
             start: VramWord(word(ram, 0x2d6)?),
-            tiles: import::countdown::platform_tiles(rom, source).map_err(|_| bad())?,
+            tiles: *art.platform.get(look).ok_or_else(bad)?,
         })
     } else {
         None
@@ -152,7 +153,7 @@ pub(in crate::replay) fn unproduced(
 ) -> Result<(StatusBarStock, RoomName), Outcome> {
     let bad = || data_failure(Some(r.index), "blackout stock and room name");
     let room = data::room::RoomKey::from_room_pointer(word(&r.wram, 0x079b)?);
-    let name = import::world::id(room)
+    let name = import::Places::room(room)
         .and_then(data::assets::world::rooms::name)
         .ok_or_else(bad)?;
     Ok((

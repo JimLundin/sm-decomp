@@ -88,7 +88,7 @@ impl From<RomAddress> for GraphicsRef {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Graphics {
     banks: Vec<(u8, Vec<u8>)>,
 }

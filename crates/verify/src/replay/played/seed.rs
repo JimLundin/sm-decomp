@@ -124,7 +124,7 @@ pub(super) fn room(
             offset: 0x078d,
         },
     )?;
-    let entrance = import::world::doorway(RomAddress::new(0x83, entrance));
+    let entrance = import::Places::doorway(RomAddress::new(0x83, entrance));
     let tileset = room_loading::tileset_of(room, entrance, &progress)
         .map_err(|_| data_failure(None, "played room graphics"))?;
     let played = played::passage::Room {
@@ -159,7 +159,7 @@ pub(super) fn room(
 
 fn imported_room<'a>(seed: &[u8], world: &'a world::World) -> Result<&'a world::Room, Outcome> {
     let bad = || data_failure(None, "played room doors");
-    let id = import::world::id(RoomKey::from_room_pointer(word(seed, source::ROOM_PTR)?))
+    let id = import::Places::room(RoomKey::from_room_pointer(word(seed, source::ROOM_PTR)?))
         .ok_or_else(bad)?;
     world.room(id).ok_or_else(bad)
 }
@@ -217,7 +217,7 @@ pub(super) fn return_fetch(
     if read(0x0998)? != 11 || read(0x099c)? != 0xe4a9 {
         return Ok(None);
     }
-    let pointer = import::world::doorway(RomAddress::new(0x83, read(0x078d)?));
+    let pointer = import::Places::doorway(RomAddress::new(0x83, read(0x078d)?));
     if pointer != Some(RIDLEY_TO_ESCAPE_58) {
         return Ok(None);
     }
@@ -247,7 +247,7 @@ pub(super) fn return_fetch(
     let bad = || data_failure(Some(record.index), "played return passage seed");
     let from = world.room(CERES_RIDLEY_ROOM).ok_or_else(bad)?;
     let through = world.doorway(RIDLEY_TO_ESCAPE_58).ok_or_else(bad)?;
-    let here = import::world::id(RoomKey::from_room_pointer(read(0x079b)?));
+    let here = import::Places::room(RoomKey::from_room_pointer(read(0x079b)?));
     if here != Some(through.room) || read(0x093f)? != 2 {
         return Err(bad());
     }

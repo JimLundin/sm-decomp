@@ -208,7 +208,7 @@ fn origin(
     };
     let room = seed::room(previous, &content, &rooms.world)?.1;
     let pointer = read(&previous.wram, 0x078d)?;
-    let identity = import::world::doorway(RomAddress::new(0x83, pointer)).unwrap();
+    let identity = import::Places::doorway(RomAddress::new(0x83, pointer)).unwrap();
     let door = Through {
         doorway: identity,
         held: seed::door_reached(&rooms.world, &room, identity)?,

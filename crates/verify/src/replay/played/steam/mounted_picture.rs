@@ -35,12 +35,11 @@ fn mounted_vents_preserve_the_hidden_sprite_suffix() -> Result<(), Outcome> {
     let lock = read_lock(&sources)?;
     let mut rows = open_rows(&sources, &lock, ROW)?;
     let image = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
-    let rom = image.lorom();
     let assets = crate::replay::cartridge::from_rom(&image)?;
     let art = &assets.looks.shaft_vents;
     let format = game::exact::save_files::Format(assets.save.clone());
     let mut previous = rows.record(164)?;
-    let mut video = seed::read(&previous, rom, &format, false)?.video;
+    let mut video = seed::read(&previous, &assets.ceres.graphics.shaft, &format, false)?.video;
     for cut in 165..=241 {
         let current = rows.record(cut)?;
         if cut <= 239 {
