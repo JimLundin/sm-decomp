@@ -1,6 +1,6 @@
 # Blackout in the shaft
 
-Mechanisms: types::palette
+Mechanisms: types::palette, types::supplies, types::whole_energy
 
 Vectors: [screens-blackout.toml](../../scenarios/vectors/screens-blackout.toml).
 
@@ -21,6 +21,10 @@ countdown are the [HUD](interface-hud.md)'s: the scene says on which passes the 
 and supplies the inputs `LockedStatusBar` lists. Samus's appearance owner supplies her standing
 picture.
 
+Screens Blackout owns the scene state and the inputs and reports specific to its work.
+Departure uses the same shared `FinishedPasses` count. Health and Run Progress remain
+with the carried run and provide the status bar's current energy and supplies.
+
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
 | phase | Shaft, Hold, Fade, AwaitBlank, Saving, Explosion, Dispatched | ElevatorStopsSamus, PlatformWait, DepartureHandoff |
@@ -32,7 +36,7 @@ picture.
 | pending save | active file, live capture and writing/check progress | save, DepartureHandoff |
 | finished passes | published room passes, 0 through 65,535, wrapping | LockedRoomPass, DepartureHandoff, the HUD's count of finished frames |
 | status bar frame count | 0 through 255, wrapping: carried from ordinary play, one more per published pass | LockedStatusBar, the HUD's frame count |
-| carried run | finished passes, Health and its capacity, subtitle choice, the last published colours and sprites | DepartureHandoff, explosion |
+| carried run | finished passes, subtitle choice, the last published colours and sprites | DepartureHandoff, explosion |
 
 Restore the scene phase with the corresponding pending room picture, scheduler counts, save
 state and destination. A suspended cut may have completed room work without publishing its
@@ -90,16 +94,16 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
 ### LockedStatusBar
 - kind: Mechanic
 - summary: On the platform the status bar is drawn as the elevator holds her, from what the last
-  ordinary frame left.
+  ordinary frame left and the carried owners' current values.
 - switch: Fixed
 - a wait or dimming pass draws the bar → the scene supplies these HUD inputs: who moves her, the
   station's elevator holds her; her energy now, as Health leaves it; the frame count, the status bar
   frame count as the pass begins; the count of finished frames, the finished passes; the countdown
   runs, only shows [B-locked-picture, R-wait-200].
-- the same pass → these HUD inputs are as the last ordinary frame left them: her energy capacity;
-  the reserve and whether it is automatic; missiles, super missiles and power bombs, each count
-  and capacity; her stock as the frame begins; she faces the screen; her position; the room she is
-  in; the map she carries; the mini-map runs; and whether the mini-map is off [B-locked-picture].
+- the same pass → supply the energy capacity, reserve and each ammunition stock from the carried
+  `Supplies`. A scoped cut reads the same fields from observed supplies [B-locked-picture].
+- the same pass → retain these HUD inputs from the last ordinary frame: her stock at frame start,
+  screen-facing pose, position, room, map and mini-map settings [B-locked-picture].
 - the same pass → the HUD's events are none: item select and item cancel not pressed, nothing
   collected, no selection dropped, no reason for no click, the mini-map not turned on, no new
   area, no boss encountered, Mother Brain not falling, no countdown start [B-locked-picture].
@@ -133,11 +137,11 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
 - the requested display publication finishes the work → commit forced blank and the final prepared room picture with the updated display settings, count one finished work pass and retain the resulting state for the explosion. Keep the prepared timer sprites through the commit even after retiring the timer. This publication enables dispatch on a later work opportunity [B-publish, B-save-restore].
 - a new work opportunity after the final room publication → dispatch the pending explosion once. The
   explosion takes that same cut as its first [B-dispatch-once, R-dispatch-242].
-- the dispatch → carry the finished pass count, her Health with its capacity, the subtitle choice
-  (Japanese subtitles when the language is Japanese) and the colours and sprites last published:
+- the dispatch → carry the finished pass count, the subtitle choice (Japanese subtitles when
+  the language is Japanese) and the colours and sprites last published:
   the published picture's sprites, and the display's colours as that publication left them. The
   Zebes flight route sends the explosion to the Landing Site [B-carry, B-carry-english,
-  R-dispatch-242].
+  R-dispatch-242]. Health and Run Progress continue with the run on that cut.
 - checked: oracle (B-save-start, B-save-finish, B-publish, B-save-restore, B-dispatch-once, B-carry,
   R-dispatch-242)
 
