@@ -1,9 +1,10 @@
 use crate::intent::SpriteDraw;
 use crate::weapons_projectiles_bridge::{Fault, PowerContent, picture};
 use data::assets::projectile as asset;
-use serde::{Deserialize, Serialize};
+use interface_hud::{Ammo, SelectableItem, Selection};
 use std::collections::BTreeMap;
 use types::Pair;
+use types::supplies::Stock;
 use weapons_projectiles as w1;
 
 const FLIGHT: &str = "cinematic-missile-flight";
@@ -112,52 +113,68 @@ fn clip(
     Ok(w1::Clip { frames, ending })
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Supplies {
-    pub ammo: u16,
-    pub selected: bool,
-    pub cancel_after_shot: bool,
-    pub protection: u16,
+pub struct Owners<'a> {
+    pub stock: &'a mut Stock,
+    pub selection: &'a mut Selection,
+    pub protection: &'a mut u16,
 }
 
-pub fn update(
-    state: &mut w1::State,
+pub const ITEM: SelectableItem = SelectableItem::Ammo(Ammo::Missiles);
+
+pub struct Prepared {
+    state: w1::State,
+    output: w1::IntroFightUpdate,
+}
+
+pub fn prepare(
+    state: &w1::State,
     input: &w1::UpdateInput,
-    supplies: &mut Supplies,
+    (stock, selection): (Stock, Selection),
     eligible: bool,
     content: &Content,
     rules: w1::Rules,
     world: &mut impl w1::World,
-) -> Result<w1::IntroFightUpdate, Fault> {
-    let mut next = state.clone();
-    let mut inventory = *supplies;
+) -> Prepared {
+    let mut state = state.clone();
     let supply = w1::MissileSupply {
         eligible,
-        selected: inventory.selected,
-        ammo: inventory.ammo,
-        cancel_after_shot: inventory.cancel_after_shot,
+        selected: selection.item() == Some(ITEM),
+        ammo: stock.count,
+        cancel_after_shot: matches!(selection, Selection::OneShot(_)),
     };
-    let result = w1::update_intro_fight(&mut next, input, supply, &content.model, rules, world);
-    for report in &result.events {
-        match report {
-            w1::Event::MissileDebit => {
-                inventory.ammo = inventory.ammo.checked_sub(1).ok_or(Fault::Applicability)?;
+    let output = w1::update_intro_fight(&mut state, input, supply, &content.model, rules, world);
+    Prepared { state, output }
+}
+
+impl Prepared {
+    pub fn commit(
+        self,
+        state: &mut w1::State,
+        owners: &mut Owners<'_>,
+    ) -> Result<w1::IntroFightUpdate, Fault> {
+        let mut stock = *owners.stock;
+        let mut selection = *owners.selection;
+        let mut protection = *owners.protection;
+        for report in &self.output.events {
+            match report {
+                w1::Event::MissileDebit => {
+                    stock = stock.spent_one().ok_or(Fault::Applicability)?;
+                }
+                w1::Event::ClearSelection => selection = Selection::None,
+                w1::Event::Protection(hold) => protection = hold.0,
+                w1::Event::PendingAimConsumed
+                | w1::Event::PuffRequest { .. }
+                | w1::Event::Trail { .. }
+                | w1::Event::FireSound(_)
+                | w1::Event::ImpactSound(_) => {}
             }
-            w1::Event::ClearSelection => {
-                inventory.selected = false;
-                inventory.cancel_after_shot = false;
-            }
-            w1::Event::Protection(hold) => inventory.protection = hold.0,
-            w1::Event::PendingAimConsumed
-            | w1::Event::PuffRequest { .. }
-            | w1::Event::Trail { .. }
-            | w1::Event::FireSound(_)
-            | w1::Event::ImpactSound(_) => {}
         }
+        *owners.stock = stock;
+        *owners.selection = selection;
+        *owners.protection = protection;
+        *state = self.state;
+        Ok(self.output)
     }
-    *state = next;
-    *supplies = inventory;
-    Ok(result)
 }
 
 pub fn hit(state: &mut w1::State, slot: w1::ShotSlot, content: &Content) -> bool {

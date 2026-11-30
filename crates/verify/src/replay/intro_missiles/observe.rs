@@ -5,10 +5,12 @@ use game::{
     exact::oam::HIDDEN_Y,
     production::{
         intro_missile_scope::{Output, State},
-        played::intro_missiles::slot_id,
+        played::intro_missiles::{ITEM, slot_id},
     },
     state::video::Oam,
 };
+use interface_hud::Selection;
+use types::supplies::Stock;
 use weapons_projectiles as w1;
 
 pub(super) const STOCK: &str = "weapons.intro-stock";
@@ -37,20 +39,23 @@ fn id(picture: Option<&w1::PictureId>) -> u16 {
 }
 
 pub(super) fn actual_state(state: &State) -> Vec<Observation> {
-    weapon_state(&state.weapons, state.supplies)
+    weapon_state(
+        &state.weapons,
+        (state.stock, state.selection, state.protection),
+    )
 }
 
 pub(super) fn weapon_state(
     weapons: &w1::State,
-    supplies: game::production::played::intro_missiles::Supplies,
+    (stock, selection, protection): (Stock, Selection, u16),
 ) -> Vec<Observation> {
     let mut fields = vec![field(
         STOCK,
         [
-            supplies.ammo,
-            u16::from(supplies.selected),
-            u16::from(supplies.cancel_after_shot),
-            supplies.protection,
+            stock.count,
+            u16::from(selection.item() == Some(ITEM)),
+            u16::from(matches!(selection, Selection::OneShot(_))),
+            protection,
         ],
     )];
     fields.extend(shots(weapons));
