@@ -23,7 +23,6 @@ screens_discovery = { path = "../clean/screens_discovery" }
 screens_zebes = { path = "../clean/screens_zebes" }
 game_time = { path = "../clean/game_time" }
 world_quake = { path = "../clean/world_quake" }
-world_haze = { path = "../clean/world_haze" }
 screens_arrival = { path = "../clean/screens_arrival" }
 samus_health = { path = "../clean/samus_health" }
 run_progress = { path = "../clean/run_progress" }

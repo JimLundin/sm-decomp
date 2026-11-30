@@ -3,6 +3,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
+mod inventory;
+
 const ENGINE: [&str; 3] = ["data", "game", "app"];
 const ADDRESSED: [&str; 2] = ["game", "app"];
 const CRATES_IO: &str = "registry+https://github.com/rust-lang/crates.io-index";
@@ -447,12 +449,7 @@ fn allowed_name(entry: &str) -> &str {
 /// Every package with a build script whose source is not crates.io, from `cargo metadata` output.
 /// cargo-deny's exceptions match names and versions, which a path or git copy can share, so one
 /// deny.toml allows is refused too.
-fn build_script_findings(metadata: &str, allowed: &[String]) -> Result<Vec<String>, String> {
-    let mut reader = Reader {
-        text: metadata.as_bytes(),
-        at: 0,
-    };
-    let metadata = reader.value()?;
+fn build_script_findings(metadata: &Json, allowed: &[String]) -> Vec<String> {
     let mut findings = Vec::new();
     for package in metadata.get("packages").map_or(&[][..], Json::list) {
         let source = package.get("source").and_then(Json::text);
@@ -482,11 +479,10 @@ fn build_script_findings(metadata: &str, allowed: &[String]) -> Result<Vec<Strin
             source.unwrap_or("a path")
         ));
     }
-    Ok(findings)
+    findings
 }
 
-fn build_script_sources(root: &Path, findings: &mut Vec<String>) -> Result<(), String> {
-    let deny: Deny = toml_file(&root.join("deny.toml"))?;
+fn cargo_metadata(root: &Path) -> Result<Json, String> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let output = std::process::Command::new(cargo)
         .args([
@@ -505,17 +501,20 @@ fn build_script_sources(root: &Path, findings: &mut Vec<String>) -> Result<(), S
             String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
-    let metadata = String::from_utf8(output.stdout).map_err(|e| format!("cargo metadata: {e}"))?;
-    findings.extend(build_script_findings(
-        &metadata,
-        &deny.bans.build.allow_build_scripts,
-    )?);
-    Ok(())
+    parse_metadata(&output.stdout)
+}
+
+fn parse_metadata(bytes: &[u8]) -> Result<Json, String> {
+    Reader { text: bytes, at: 0 }.value()
 }
 
 pub fn run(root: &Path) -> Result<Vec<String>, String> {
-    let mut findings = Vec::new();
-    build_script_sources(root, &mut findings)?;
+    let metadata = cargo_metadata(root)?;
+    let deny: Deny = toml_file(&root.join("deny.toml"))?;
+    let mut findings = build_script_findings(&metadata, &deny.bans.build.allow_build_scripts);
+    let readme = root.join("crates/README.md");
+    let text = fs::read_to_string(&readme).map_err(|e| format!("{}: {e}", readme.display()))?;
+    findings.extend(inventory::findings(&metadata, &text)?);
     scan(root, &mut findings)?;
     let mut files = Vec::new();
     rust_files(&root.join("crates/data/src"), &mut files)?;

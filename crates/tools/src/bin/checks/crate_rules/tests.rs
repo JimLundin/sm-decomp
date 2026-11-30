@@ -67,7 +67,7 @@ fn a_build_script_outside_crates_io_is_found_by_its_name_allowed_or_not() {
         "proc-macro2:^1".to_owned(),
     ];
     assert_eq!(
-        build_script_findings(metadata, &allowed).unwrap(),
+        build_script_findings(&parse_metadata(metadata.as_bytes()).unwrap(), &allowed),
         [
             "build script allowed outside crates.io: quote@9.9.9 from git+https://example.com/quote?rev=1#abc",
             "build script allowed outside crates.io: proc-macro2@1.0.107 from a path",
@@ -78,6 +78,52 @@ fn a_build_script_outside_crates_io_is_found_by_its_name_allowed_or_not() {
 
 #[test]
 fn unreadable_metadata_is_an_error() {
-    assert!(build_script_findings(r#"{"packages": [}"#, &[]).is_err());
-    assert!(build_script_findings(r#"{"packages": ["#, &[]).is_err());
+    assert!(parse_metadata(br#"{"packages": [}"#).is_err());
+    assert!(parse_metadata(br#"{"packages": ["#).is_err());
+}
+
+const WORKSPACE: &[u8] = br#"{
+    "packages": [
+        {"id": "path+engine", "name": "engine"},
+        {"id": "path+types", "name": "types"},
+        {"id": "registry+types", "name": "types"}
+    ],
+    "workspace_members": ["path+engine", "path+types"],
+    "resolve": {"nodes": [
+        {"id": "path+engine", "dependencies": ["path+types"]},
+        {"id": "path+types", "dependencies": ["registry+types"]},
+        {"id": "registry+types", "dependencies": []}
+    ]}
+}"#;
+
+const CRATE_TABLE: &str = "| Crate | Owns | Workspace dependencies |
+| --- | --- | --- |
+| `engine` | Runs the game. | `types` |
+| `types` | Shared types. | none |
+";
+
+#[test]
+fn crate_inventory_matches_workspace_member_edges() {
+    let metadata = parse_metadata(WORKSPACE).unwrap();
+    assert_eq!(
+        inventory::findings(&metadata, CRATE_TABLE).unwrap(),
+        Vec::<String>::new(),
+    );
+}
+
+#[test]
+fn crate_inventory_requires_a_row_for_each_workspace_member() {
+    let metadata = parse_metadata(WORKSPACE).unwrap();
+    let missing = CRATE_TABLE.replace("| `types` | Shared types. | none |\n", "");
+    assert_eq!(inventory::findings(&metadata, &missing).unwrap().len(), 1);
+}
+
+#[test]
+fn crate_inventory_rejects_missing_and_stale_dependencies() {
+    let metadata = parse_metadata(WORKSPACE).unwrap();
+    let missing = CRATE_TABLE.replace("| `types` |\n", "| none |\n");
+    let stale = CRATE_TABLE.replace("| none |", "| `engine` |");
+    for readme in [missing, stale] {
+        assert_eq!(inventory::findings(&metadata, &readme).unwrap().len(), 1);
+    }
 }
