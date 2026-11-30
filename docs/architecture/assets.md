@@ -211,6 +211,9 @@ A version's `enemies` is its `EnemyGraphicsSet`: the species it loads, in order,
 sprite palette row. `import::actors` builds both and refuses a species no id stands for or a
 row past the eight. Their round trip is still to come.
 
+For Ceres Ridley, `Actors::ceres_tail_worth` holds the damage from a tail hit, 15 energy in
+vanilla. The importer reads this separately from his species' contact damage.
+
 `data::assets::projectile` holds the uncharged power beam's content. `PowerBeam` owns the
 shared `samus::SpriteSheet` shape, a complete typed heading map of flight clips, a common
 finite impact clip, nonnegative damage and a pool of trail appearances. Vertical headings
@@ -398,7 +401,11 @@ frame use distinct indices.
 ## 6. Loading at runtime
 
 A separate importer reads the player's ROM and writes the content cache; that import is the
-authority (Jim, 2026-11-30). The app reads the cache and any packs (D15) through one loader, with
+authority (Jim, 2026-11-30). The importer accepts every required `Content` record before a
+production recipe is chosen. A refusal names the required record. Verification references
+live apart from production records.
+
+The app uses one loader for the cache and packs (D15), with
 the one codec that saves use ([engine §3](engine.md#3-looks-and-sounds-load-at-runtime)). The
 cache sits in the user's cache directory, keyed by the ROM's SHA-256, the format's schema hash and
 the importer's revision: a change to one of the three makes the importer write it again, and the
