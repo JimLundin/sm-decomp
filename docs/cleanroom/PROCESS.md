@@ -156,16 +156,17 @@ Each step names its owner, what it waits for, and its done-condition.
      they take a brief.
 3. **Spec gate** (adversary), after 1 and 2, on a domain's first spec and on a spec delta that
    adds a mechanism (a new table, interpreter or kind of state) or crosses into another domain
-   (MODEL §1 decision 20). It gates the spec and the brief together, and checks its design fit:
-   which shared mechanism or table ([MODEL §5](../architecture/MODEL.md#5-how-the-work-is-planned),
-   [D14](../architecture/ARCHITECTURE.md#3-decisions-at-a-glance)) its quantities and schedules
-   are rows of. Done on a verdict of LAUNCH. DESIGN DECISION sends the spec to the root, who
-   rules or opens a design issue before the launch. LAUNCH AFTER FIXES sends numbered findings
-   to their owners (the observer for the spec, the root for the brief). The adversary re-gates
-   the delta only when a fix changes a decision, an interface or a vector; the root or the
-   coordinator re-reads a wording-only fix and launches. Any other amendment skips this step: its
-   scans still pass before the launch, and the round gate (step 10) reviews the spec
-   delta with the code.
+   (MODEL §1 decision 20). It gates the spec and the brief together, and checks its design fit,
+   the mechanism its quantities and schedules are rows of. That is a landed mechanism of
+   [MECHANISMS](MECHANISMS.md) or a planned one of [engine](../architecture/engine.md). A spec
+   with its own stage machine, fade, list interpreter, slot store, cue or bounded wait uses the
+   shared mechanism or cites an approved design issue. Done on a verdict of LAUNCH. DESIGN
+   DECISION sends the spec to the root, who rules or opens a design issue before the launch.
+   LAUNCH AFTER FIXES sends numbered findings to their owners (the observer for the spec, the
+   root for the brief). The adversary re-gates the delta only when a fix changes a decision, an
+   interface or a vector; the root or the coordinator re-reads a wording-only fix and launches.
+   Any other amendment skips this step: its scans still pass before the launch, and the round
+   gate (step 10) reviews the spec delta with the code.
 4. **Hold the spec** (root). A round lands whole (step 11), so the spec stays on the
    round's branch, a new domain's first spec as much as an amendment, and the round exports from
    that branch's commit. An amendment couldn't land alone anyway: it changes what the landed
@@ -267,10 +268,14 @@ Each step names its owner, what it waits for, and its done-condition.
        provider independence, carried production State, case outcomes and first differences
        against `main`, and the blind review.
     4. Both parts judge size by readability (decision 38). The model part reads the model for
-       duplication, near-duplicate types and code larger than an explicit form needs. The
-       integration part reports `crates/game`'s net change and names each piece of wiring that a
-       shared type or a model output would remove. A net gain in game without a reason is a
-       finding for the integrator, and so is code crammed to save lines.
+       duplication, near-duplicate types and code larger than an explicit form needs, and for a
+       shape the [engine's shared mechanisms](../architecture/engine.md) hold. The integration
+       part reports `crates/game`'s net change and names each piece of wiring that a shared type
+       or a model output would remove. The gate reports the round's change in the engine total
+       from `uv run --locked --project tools volume origin/main`. When the total grows, the
+       verdict gives the `Engine growth:` line for the landing body: what the growth buys. A net
+       gain without a reason is a finding for the integrator, and so is code crammed to save
+       lines.
     5. The gate says whether the next round needs a blind review.
     6. A finding that only corrects wording (stale docs, a gaps line, a ledger record's
        description, a missing limit) is fixed by the root on the landing branch. The adversary
@@ -294,7 +299,9 @@ Each step names its owner, what it waits for, and its done-condition.
     complete reviewed baseline with its exact expected Unsupported boundaries and the played runs
     among its required witnesses, and the full fault run. A landing that fails sends the failing
     change back ([root](../../.agents/skills/root/SKILL.md#landing)). The landing body gives the
-    round's line change for the model, game's wiring and the tests apart.
+    round's line change for the model, game's wiring and the tests apart, and the gate's
+    `Engine growth:` line when the engine grows: the land tool stops a growing landing without
+    one. The `clones` suite refuses a block the engine holds in more places than `main`.
 12. **Queue** (root). Every gap goes to the observer, and every shape finding to the next brief.
     A finding that names a shape another domain also holds is a mechanism item: the root runs it
     as its own round in `types` before the next behaviour round of either domain, and lists the
@@ -394,7 +401,7 @@ Each work issue contains:
   increasing played frames, say so.
 - **Evidence:** the landed commit and PR for code, the reviewed result for research, applicable
   test/CI receipts, and actual versus intended results, including unchanged figures. For a
-  delivered feature, link its [feature architecture review](#feature-architecture-review).
+  delivered feature, link its [design review at a feature's end](#whole-engine-design-review).
 
 The issue type is its kind: Task for a work issue, Feature for a milestone or umbrella whose work
 is its sub-issues, and Bug for a defect. An issue awaiting scope or priority has no type, and
@@ -433,22 +440,58 @@ issues is not the fraction of the game reproduced. Session issues select work ID
 owner/stage and intended outcomes, and link the final results. A missed outcome names its cause
 and next work item; it does not silently reset the same goal.
 
-## Feature architecture review
+## Whole-engine design review
 
-At the end of every feature, after delivery and any planned trial, the root reviews the
-feature before closing its work issue. For a feature delivered across several rounds or PRs,
-use the issue that owns the complete feature. Pin the delivered commit and acceptance
-receipts. Scope the review to the feature, its callers and the responsibilities it touches.
+The engine grows as one game engine: each new screen, actor or weapon is rows of a shared
+mechanism, not a bespoke copy. A whole-engine design review checks that it does. It reads the
+whole engine, not one feature, in four areas:
 
-Use the [project architecture review](../../.agents/skills/architecture-review/SKILL.md) to
-trace the feature from a real caller through its owners and its proof. Give a fresh reviewer
-the same revision, scope and evidence under [Who sees what](#who-sees-what). Have them run
-Matt Pocock's `improve-codebase-architecture` skill before sharing the project findings.
+- **the clean domains:** the specs and the clean crates, for shapes two domains each write;
+- **game:** the production entries, the scenes, the frame loop and the encoders;
+- **the asset pipeline:** `data` and `import`, against [assets](../architecture/assets.md);
+- **the core:** `canonical`, the state and `app`.
 
-The root compares the two reports on the feature issue. Cite where they agree, what either
-pass added, and how the source or trial resolves any disagreement. Record a disposition for
-each material finding, with an owner and a distinguishing check for follow-up work. When
-both passes recommend keeping the existing design, record the reasoning and close the review.
+**When.** At each milestone boundary, when a rung or the headline milestone is reached (MODEL §1
+decisions 14 and 18), and before a new area opens, such as a new region's first round. The next
+one runs before the first Zebes round.
+
+**How.** The root pins one revision and gives each area its own fresh reviewer, under
+[Who sees what](#who-sees-what). Each reviewer uses the home's `deepen` skill and the
+project's [architecture review](../../.agents/skills/architecture-review/SKILL.md), and writes
+the area's review to `$TEMP/collab/reviews/design-review-<area>.md`: the area as it is, the
+target, findings ranked by the lines they save, and a proposed issue for each with its outcome
+and its proof. Each reviewer reads [engine](../architecture/engine.md) first, so a
+finding names the mechanism it extends or proposes a new one. Done when each area has its review.
+
+**Its findings become issues.** The root files them under one umbrella Feature issue, as #1170
+is for the first run, each a sub-issue with its blocked-by links.
+- A finding that needs a design gets a proposal with its types and data model in code. Jim
+  approves the proposal before any round builds it. The change that records his approval adds
+  the mechanism to [engine](../architecture/engine.md) as planned.
+- A small finding, one lane's work with no design decision, such as dead code, a rename or one
+  conversion, goes to the [standing backlog lane](#what-can-run-at-once).
+
+**At a feature's end.** The review also closes every delivered feature, on the issue that owns
+the whole feature, before it closes. The root pins the delivered commit and the acceptance
+receipts and scopes the review to the feature, its callers and the responsibilities it touches.
+The root traces the feature from a real caller through its owners and its proof with the
+project's architecture review. A fresh reviewer gets the same revision, scope and evidence and
+runs Matt Pocock's `improve-codebase-architecture` skill before the project's findings are
+shared with it. The root compares the two reports on the feature issue: where they agree, what
+either pass added, and how the source or trial resolves a disagreement. Each material finding
+gets a disposition, an owner and a check that tells the options apart. When both passes keep the
+existing design, the root records why and closes the review.
+
+**The first run** (2026-11-29 and 2026-11-30) had four reviews, with #1170 as their umbrella:
+1. The three spec design reviews of 2026-11-29 read the clean specs: actors and the world,
+   the screens, and Samus and shared state. They filed #1171 to #1183 and widened #1138 and
+   #1155.
+2. The core review, `design-review-core.md`, filed #1192 to #1196.
+3. The asset pipeline review, `design-review-assets.md`, filed #1197 to #1203.
+4. The game review, `design-review-game.md`, waits on Jim's decision; it overlaps #1193.
+
+Jim approved the proposals of the first three on 2026-11-30, and
+[engine](../architecture/engine.md) lists their mechanisms.
 
 ## Working hours
 

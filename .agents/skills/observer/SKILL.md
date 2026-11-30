@@ -33,10 +33,12 @@ design doc in `docs/architecture` and the engine's current code for your domain.
    §5](../../../docs/architecture/MODEL.md#5-how-the-work-is-planned), in arm form. Group them by
    what a player sees. Done when every rule is an arm citing the vectors that check it, and every
    quantity has its units, a domain type and **Read by**. A quantity, clock, schedule or state with
-   the shape of a mechanism in MECHANISMS is stated as rows of that mechanism. A rule another landed
-   spec already states is cited from that spec, not stated again. A shape another landed spec has
-   and no mechanism holds is stated in that spec's form, and your report names it to the root as a
-   mechanism item. The spec gate checks this (its design fit).
+   the shape of a mechanism in MECHANISMS is stated as rows of that mechanism. One with the shape
+   of a planned mechanism in [engine](../../../docs/architecture/engine.md#2-the-mechanisms) is
+   stated as its rows, naming the entry and its issue. A rule another landed spec already states
+   is cited from that spec, not stated again. A shape another landed spec has and no mechanism
+   holds is stated in that spec's form, and your report names it to the root as a mechanism item.
+   The spec gate checks this (its design fit).
 4. **Vectors.** Take recorded ones from the records, naming the row and frame. Construct the
    cases no record reaches, and each switch's other variants. A vector holds RAM observations and
    invented content only (MODEL §1 decision 13). If a recorded case needs the game's content,

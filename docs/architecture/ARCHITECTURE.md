@@ -2,6 +2,7 @@
 
 How the engine is built, under [MODEL](MODEL.md), which wins where they disagree. Each decision
 below cites the [PRINCIPLES](PRINCIPLES.md) it follows; the oracle is [ORACLE](../ORACLE.md).
+The shared mechanisms that new behaviour is rows of are [engine](engine.md).
 
 ## 1. Summary
 
@@ -160,6 +161,8 @@ one converter in `app`.
 
 ## 7. Actors, slots and the interpreter
 
+The slot store (D12), the interpreter (D13) and the phase tables (D14) are planned as
+`Slots<P>`, `Program<F>` and `types::phase` ([engine §2](engine.md#2-the-mechanisms)).
 Clean owners retain their own typed populations, including shots and trails. Typed imported
 behaviour tables stay data, interpreted by the clean model specified for that mechanism. Ceres
 door/contact selection does not imply general enemy AI, protection ordering, RNG, actor timing

@@ -112,6 +112,7 @@ ROM-derived bytes never go in commits or logs ([ORACLE §7](ORACLE.md#7-data-the
     ([PROCESS](cleanroom/PROCESS.md#working-hours)).
 20. The root decides a cut from independent findings (decision 19,
     [PROCESS](cleanroom/PROCESS.md#the-loop)).
-20a. Close each delivered feature with its [feature architecture review](cleanroom/PROCESS.md#feature-architecture-review).
+20a. A whole-engine design review runs at each milestone boundary and before a new area opens,
+    and closes each delivered feature ([PROCESS](cleanroom/PROCESS.md#whole-engine-design-review)).
 22. Commits: one change, a title naming its area that says what is true afterwards, its kind
     last ([lane](../.agents/skills/lane/SKILL.md#commit-rules)).
