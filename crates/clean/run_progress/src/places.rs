@@ -27,7 +27,6 @@ pub enum MapStatus {
     #[default]
     Unmapped,
     Downloaded,
-    /// Known in play, but recorded as downloaded only after leaving the area.
     OnArrival,
 }
 
