@@ -1,7 +1,7 @@
 use types::plane::PlanePose;
-use types::zebes::{Brightness, PlacedPictures, ZebesStage, ZebesState};
 
 use crate::report::{BeginLandingSiteLoad, Handoff, Requests, RestoreFullEnergy};
+use crate::state::{Brightness, PlacedPictures, ZebesStage, ZebesState};
 
 #[must_use]
 pub fn leave(state: &mut ZebesState) -> Requests {

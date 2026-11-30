@@ -1,9 +1,8 @@
 use types::colour_effects::ColourEffectRef;
 use types::plane::{PlaneTransform, transform};
-use types::zebes::{
-    Brightness, DrawingPages, FlightView, MosaicWidth, PaletteRef, PixelPoint, SpritePictureRef,
-    ZebesScene, ZebesState,
-};
+use types::zebes::{DrawingPages, PaletteRef, PixelPoint, SpritePictureRef, ZebesScene};
+
+use crate::state::{Brightness, FlightView, MosaicWidth, ZebesState};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SpriteDraw {
@@ -85,7 +84,7 @@ pub fn publish(state: &ZebesState, scene: &ZebesScene) -> PublishedPicture {
         .iter()
         .filter_map(|(which, motion)| {
             let placed = (*motion)?;
-            let content = scene.picture(which)?;
+            let content = which.content(scene)?;
             Some(SpriteDraw {
                 picture: content.picture,
                 palette: content.palette,

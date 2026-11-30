@@ -1,7 +1,8 @@
-use types::zebes::{SubtitleChoice, ZebesScene, ZebesStage, ZebesState};
+use types::zebes::{SubtitleChoice, ZebesScene};
 
 use crate::report::{self, FrameReport, PublishedPicture, Requests};
 use crate::rules::Rules;
+use crate::state::{ZebesStage, ZebesState};
 use crate::{approach, caption, handoff, hold, reveal, slide};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

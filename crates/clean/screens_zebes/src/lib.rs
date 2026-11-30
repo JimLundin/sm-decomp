@@ -9,6 +9,7 @@ pub mod report;
 mod reveal;
 pub mod rules;
 mod slide;
+mod state;
 
 pub use flight::{FrameAdvance, step};
 pub use report::{
@@ -16,3 +17,7 @@ pub use report::{
     RestoreFullEnergy, SpriteDraw, StartingPalette,
 };
 pub use rules::Rules;
+pub use state::{
+    Brightness, CaptionAge, FadeWait, FlightView, HoldFrames, LitLevel, MosaicWidth, PictureMotion,
+    PlacedPictures, QuarterBeat, ScenePicture, UpwardSpeed, ZebesStage, ZebesState,
+};

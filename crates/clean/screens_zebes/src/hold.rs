@@ -1,6 +1,5 @@
-use types::zebes::{HoldFrames, ZebesStage};
-
 use crate::rules::Rules;
+use crate::state::{HoldFrames, ZebesStage};
 
 #[must_use]
 pub const fn hold_begins(rules: Rules) -> ZebesStage {

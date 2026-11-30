@@ -1,4 +1,4 @@
-use types::zebes::HoldFrames;
+use crate::state::HoldFrames;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
