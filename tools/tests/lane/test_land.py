@@ -15,7 +15,8 @@ from sm_tools.lane.core.land import (
     PR_TRIES,
     LandingError,
     RunListingError,
-    ci_state,
+    WorkflowRun,
+    ci_run,
 )
 from sm_tools.lane.shell import land as lane_land
 from sm_tools.lane.shell.land import Landing, git, pick, push_notes
@@ -56,6 +57,8 @@ class FakeGitHub:
         self.stale: int = stale
         self.failures: int = failures
         self.listing: str | None = None
+        self.jobs_payload: str | None = None
+        self.job_requests: list[tuple[int, int]] = []
         self.prs: dict[str, int] = {}
         self.comments: list[int] = []
         self.noted_before_pr: list[bool] = []
@@ -84,11 +87,22 @@ class FakeGitHub:
         branch = next(b for b, n in self.prs.items() if n == pr)
         return git(self.repo, "rev-parse", f"origin/{branch}")
 
-    def ci(self, branch: str, head: str) -> str:
+    def ci(self, branch: str, head: str) -> WorkflowRun | None:
         if self.listing is not None:
-            return ci_state(self.listing, head)
+            return ci_run(self.listing, head)
         pushed = git(self.repo, "rev-parse", f"origin/{branch}")
-        return self.state if pushed == head else "pending"
+        return (
+            WorkflowRun(head, "completed", self.state, "pull_request")
+            if pushed == head and self.state != "pending"
+            else None
+        )
+
+    def jobs(self, run_id: int, attempt: int) -> str:
+        self.job_requests.append((run_id, attempt))
+        if self.jobs_payload is None:
+            message = "Actions jobs unavailable"
+            raise LandingError(message)
+        return self.jobs_payload
 
     def comment(self, pr: int, body: str) -> None:
         assert body
@@ -96,7 +110,12 @@ class FakeGitHub:
 
     def github(self) -> lane_land.GitHub:
         return lane_land.GitHub(
-            self.open_pr, self.create_pr, self.pr_head, self.ci, self.comment
+            self.open_pr,
+            self.create_pr,
+            self.pr_head,
+            self.ci,
+            self.comment,
+            self.jobs,
         )
 
 
@@ -191,8 +210,8 @@ def fixture(
     return made
 
 
-def runs(*rows: tuple[str, str, str, str]) -> str:
-    keys = ("headSha", "status", "conclusion", "event")
+def runs(*rows: tuple[str, str, str, str, int, int]) -> str:
+    keys = ("headSha", "status", "conclusion", "event", "databaseId", "attempt")
     return json.dumps([dict(zip(keys, row, strict=True)) for row in rows])
 
 
@@ -401,19 +420,69 @@ def test_a_volume_without_its_change_line_stops_the_landing(
     assert "volume named no engine change" in out
 
 
-def test_ci_state_reads_only_the_pull_request_run_on_the_head() -> None:
-    assert ci_state(runs(), "h") == "pending"
-    old = runs(("old", "completed", "success", "pull_request"))
-    assert ci_state(old, "h") == "pending"
-    pushed = runs(("h", "completed", "success", "push"))
-    assert ci_state(pushed, "h") == "pending"
-    running = runs(("h", "in_progress", "", "pull_request"))
-    assert ci_state(running, "h") == "pending"
-    newest = runs(
-        ("h", "completed", "cancelled", "pull_request"),
-        ("h", "completed", "success", "pull_request"),
+def test_ci_run_reads_only_the_pull_request_run_on_the_head() -> None:
+    assert ci_run(runs(), "h") is None
+    listing = runs(
+        ("old", "completed", "success", "pull_request", 10, 1),
+        ("h", "completed", "success", "push", 11, 1),
+        ("h", "in_progress", "", "pull_request", 12, 2),
+        ("h", "completed", "success", "pull_request", 9, 1),
     )
-    assert ci_state(newest, "h") == "cancelled"
+    assert ci_run(listing, "h") == WorkflowRun(
+        "h", "in_progress", "", "pull_request", 12, 2
+    )
+
+
+def test_landing_reports_queues_for_the_verified_run(fixture: Fixture) -> None:
+    lane = fixture.lane("lane/a", "main", "a.txt")
+    head = git(lane, "rev-parse", "HEAD")
+    github = FakeGitHub(fixture.repo)
+    github.listing = runs(
+        (head, "completed", "success", "push", 11, 1),
+        (head, "completed", "success", "pull_request", 12, 2),
+        (head, "completed", "success", "pull_request", 9, 1),
+    )
+    github.jobs_payload = """[
+        {"jobs": [
+            {"name": "checks", "conclusion": "success",
+             "created_at": "2026-11-30T14:54:50Z", "started_at": "2026-11-30T14:54:52Z",
+             "completed_at": "2026-11-30T14:55:28Z"},
+            {"name": "target", "conclusion": "skipped",
+             "created_at": "2026-11-30T14:54:50Z", "started_at": "2026-11-30T14:54:50Z",
+             "completed_at": "2026-11-30T14:54:50Z"}
+        ]},
+        {"jobs": [
+            {"name": "more-checks", "conclusion": "success",
+             "created_at": "2026-11-30T14:54:55Z", "started_at": "2026-11-30T14:54:59Z",
+             "completed_at": "2026-11-30T14:55:15Z"},
+            {"name": "cancelled", "conclusion": "cancelled", "started_at": null}
+        ]}
+    ]"""
+    code, out = fixture.run_land("timed", ("lane/a",), github)
+    assert (code, fixture.main_tip()) == (0, head), out
+    assert github.job_requests == [(12, 2)]
+    assert (
+        "#1 run 12: 2 timed jobs, queue max 4s (more-checks), total wall 38s"
+        in out
+    )
+    assert "Job queues: checks 2s, more-checks 4s" in out
+
+
+@pytest.mark.parametrize(
+    "payload", [None, "garbled", '[{"jobs":[{"conclusion":"skipped"}]}]']
+)
+def test_unavailable_job_timings_leave_landing_verification_intact(
+    fixture: Fixture, payload: str | None
+) -> None:
+    lane = fixture.lane("lane/a", "main", "a.txt")
+    head = git(lane, "rev-parse", "HEAD")
+    github = FakeGitHub(fixture.repo)
+    github.listing = runs((head, "completed", "success", "pull_request", 12, 2))
+    github.jobs_payload = payload
+    code, out = fixture.run_land("untimed", ("lane/a",), github)
+    assert (code, fixture.main_tip()) == (0, head), out
+    assert github.job_requests == [(12, 2)]
+    assert "#1 run 12: job queue times unavailable" in out
 
 
 @pytest.mark.parametrize(
@@ -430,7 +499,7 @@ def test_ci_state_reads_only_the_pull_request_run_on_the_head() -> None:
 )
 def test_malformed_run_listings_are_refused(listing: str, reason: str) -> None:
     with pytest.raises(RunListingError, match=reason):
-        _ = ci_state(listing, "h")
+        _ = ci_run(listing, "h")
 
 
 def test_a_malformed_run_listing_stops_the_wait_at_once(

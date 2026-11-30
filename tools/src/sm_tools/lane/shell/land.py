@@ -3,6 +3,7 @@ import shutil
 import subprocess
 import sys
 import time
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 lazy from collections.abc import Callable, Sequence
@@ -20,20 +21,24 @@ from sm_tools.lane.core.land import (
     POLL_SECONDS,
     POLLS,
     PR_TRIES,
+    RUN_FIELDS,
     SUCCESS,
     VOLUME,
     LandingError,
     RunListingError,
-    ci_state,
+    WorkflowRun,
+    ci_run,
     conflict,
     failed_check,
     growth_hint,
     growth_refused,
     held,
+    job_timings,
     landed_comment,
     notes_rejected,
     on,
     proving,
+    queue_summary,
     worktrees,
 )
 from sm_tools.lane.core.worktree import GH_SECONDS
@@ -47,17 +52,18 @@ class GitHub:
     open_pr: Callable[[str], int | None]
     create_pr: Callable[[str, str, Path], None]
     pr_head: Callable[[int], str]
-    ci: Callable[[str, str], str]
+    ci: Callable[[str, str], WorkflowRun | None]
     comment: Callable[[int, str], None]
+    jobs: Callable[[int, int], str]
 
 
-def gh(*arguments: str) -> str:
+def gh(*arguments: str, timeout: int = GH_SECONDS) -> str:
     try:
         done = subprocess.run(
             ("gh", *arguments),
             capture_output=True,
             text=True,
-            timeout=GH_SECONDS,
+            timeout=timeout,
             check=False,
         )
     except subprocess.TimeoutExpired as error:
@@ -109,8 +115,7 @@ class Gh:
         ).strip()
 
     @staticmethod
-    def ci(branch: str, head: str) -> str:
-        fields = "headSha,status,conclusion,event"
+    def ci(branch: str, head: str) -> WorkflowRun | None:
         listing = gh(
             "run",
             "list",
@@ -119,9 +124,19 @@ class Gh:
             "--workflow",
             "ci.yml",
             "--json",
-            fields,
+            RUN_FIELDS,
         )
-        return ci_state(listing, head)
+        return ci_run(listing, head)
+
+    @staticmethod
+    def jobs(run_id: int, attempt: int) -> str:
+        return gh(
+            "api",
+            f"repos/{{owner}}/{{repo}}/actions/runs/{run_id}/attempts/{attempt}/jobs",
+            "--paginate",
+            "--slurp",
+            timeout=POLL_SECONDS,
+        )
 
     @staticmethod
     def comment(pr: int, body: str) -> None:
@@ -292,7 +307,9 @@ def open_pr(
     raise LandingError(message)
 
 
-def ci_now(landing: Landing, github: GitHub, pr: int, head: str) -> str:
+def ci_now(
+    landing: Landing, github: GitHub, pr: int, head: str
+) -> WorkflowRun | None:
     _ = git(landing.repo, "fetch", "-q", "origin")
     if landing.after and not holds(
         landing.repo,
@@ -302,13 +319,23 @@ def ci_now(landing: Landing, github: GitHub, pr: int, head: str) -> str:
         "origin/main",
     ):
         print(f"#{pr} waits for {landing.after[:9]} to land", flush=True)
-        return PENDING
+        return None
     if github.pr_head(pr) != head:
         print(f"#{pr} waits for GitHub to show {head[:9]}", flush=True)
-        return PENDING
-    state = github.ci(landing.branch, head)
+        return None
+    run = github.ci(landing.branch, head)
+    state = run.conclusion if run and run.status == "completed" else PENDING
     print(f"#{pr} {head[:9]} ci={state}", flush=True)
-    return state
+    return run
+
+
+def report_run(github: GitHub, pr: int, run: WorkflowRun) -> None:
+    label = f"#{pr} run {run.id}" if run.id is not None else f"#{pr}"
+    timings = FrozenList()
+    if run.id is not None and run.attempt is not None:
+        with suppress(LandingError):
+            timings = job_timings(github.jobs(run.id, run.attempt))
+    print(f"{label}: {queue_summary(timings)}", flush=True)
 
 
 def wait_for_ci(
@@ -320,16 +347,19 @@ def wait_for_ci(
 ) -> None:
     for _ in range(POLLS):
         try:
-            state = ci_now(landing, github, pr, head)
+            run = ci_now(landing, github, pr, head)
         except RunListingError:
             raise
         except LandingError as error:
             print(f"#{pr} is not ready: {error}", flush=True)
-            state = PENDING
-        if state == SUCCESS:
-            return
-        if state != PENDING:
-            message = f"the CI run on {head[:9]} ended {state}; read its log"
+            run = None
+        if run and run.status == "completed" and run.conclusion != PENDING:
+            report_run(github, pr, run)
+            if run.conclusion == SUCCESS:
+                return
+            message = (
+                f"the CI run on {head[:9]} ended {run.conclusion}; read its log"
+            )
             raise LandingError(message, 4)
         wait()
     message = f"#{pr} timed out"
@@ -548,7 +578,9 @@ def run(arguments: Sequence[str]) -> int:
         title,
         parsed.body_file,
     )
-    github = GitHub(Gh.open_pr, Gh.create_pr, Gh.pr_head, Gh.ci, Gh.comment)
+    github = GitHub(
+        Gh.open_pr, Gh.create_pr, Gh.pr_head, Gh.ci, Gh.comment, Gh.jobs
+    )
     try:
         land(landing, github, checks_in, wait_a_poll, engine_volume)
     except LandingError as error:

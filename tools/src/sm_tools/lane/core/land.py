@@ -1,8 +1,9 @@
 import json
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import PurePath
-from typing import cast
+from typing import TypeIs, cast
+lazy from collections.abc import Sequence
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
@@ -21,7 +22,7 @@ SUCCESS = "success"
 HEAD_PREFIX = "branch refs/heads/"
 WORKTREE_PREFIX = "worktree "
 IGNORED = "!! "
-RUN_FIELDS = FrozenList(("headSha", "status", "conclusion", "event"))
+RUN_FIELDS = "headSha,status,conclusion,event,databaseId,attempt"
 RUST_CHECKS = "--checks=format,lint,test,workflows"
 PREREVIEW = FrozenList((
     "uv",
@@ -56,18 +57,43 @@ class WorkflowRun:
     status: str
     conclusion: str
     event: str
+    id: int | None = None
+    attempt: int | None = None
+
+
+def positive_int(value: object) -> int | None:
+    return value if type(value) is int and value > 0 else None
+
+
+def is_list(value: object) -> TypeIs[list[object]]:
+    return isinstance(value, list)
+
+
+def is_object(value: object) -> TypeIs[dict[object, object]]:
+    return isinstance(value, dict)
 
 
 def workflow_run(row: object) -> WorkflowRun:
-    fields: Mapping[str, object] = (
-        cast("Mapping[str, object]", row) if isinstance(row, Mapping) else {}
-    )
-    values = FrozenList(fields.get(name) for name in RUN_FIELDS)
-    texts = FrozenList(value for value in values if isinstance(value, str))
-    if len(texts) != len(RUN_FIELDS):
-        message = f"gh run list printed a run without {', '.join(RUN_FIELDS)}: {row!r}"
-        raise RunListingError(message)
-    return WorkflowRun(*texts)
+    if is_object(row):
+        match row:
+            case {
+                "headSha": str() as head,
+                "status": str() as status,
+                "conclusion": str() as conclusion,
+                "event": str() as event,
+            }:
+                return WorkflowRun(
+                    head,
+                    status,
+                    conclusion,
+                    event,
+                    positive_int(row.get("databaseId")),
+                    positive_int(row.get("attempt")),
+                )
+            case _:
+                pass
+    message = f"gh run list printed a run without headSha, status, conclusion, event: {row!r}"
+    raise RunListingError(message)
 
 
 def workflow_runs(text: str) -> FrozenList[WorkflowRun]:
@@ -76,19 +102,92 @@ def workflow_runs(text: str) -> FrozenList[WorkflowRun]:
     except json.JSONDecodeError as error:
         message = f"gh run list printed no JSON: {error}"
         raise RunListingError(message) from error
-    if not isinstance(decoded, list):
+    if not is_list(decoded):
         message = f"gh run list printed no list of runs: {text[:200]!r}"
         raise RunListingError(message)
-    return FrozenList(
-        workflow_run(row) for row in cast("list[object]", decoded)
-    )
+    return FrozenList(workflow_run(row) for row in decoded)
 
 
-def ci_state(runs: str, head: str) -> str:
+def ci_run(runs: str, head: str) -> WorkflowRun | None:
     for run in workflow_runs(runs):
         if run.head == head and run.event == "pull_request":
-            return run.conclusion if run.status == "completed" else PENDING
-    return PENDING
+            return run
+    return None
+
+
+@dataclass(frozen=True, slots=True)
+class JobTiming:
+    name: str
+    created: datetime
+    started: datetime
+    completed: datetime | None
+
+    @property
+    def queued(self) -> float:
+        return (self.started - self.created).total_seconds()
+
+
+def timestamp(value: object) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        stamp = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return stamp if stamp.tzinfo is not None else None
+
+
+def job_timing(row: object) -> JobTiming | None:
+    if not is_object(row) or row.get("conclusion") == "skipped":
+        return None
+    name = row.get("name")
+    created = timestamp(row.get("created_at"))
+    started = timestamp(row.get("started_at"))
+    if (
+        not isinstance(name, str)
+        or created is None
+        or started is None
+        or started < created
+    ):
+        return None
+    completed = timestamp(row.get("completed_at"))
+    if completed is not None and completed < started:
+        completed = None
+    return JobTiming(name, created, started, completed)
+
+
+def job_timings(text: str) -> FrozenList[JobTiming]:
+    try:
+        pages = cast("object", json.loads(text))
+    except json.JSONDecodeError:
+        return FrozenList()
+    if not is_list(pages):
+        return FrozenList()
+    timings: list[JobTiming] = []
+    for page in pages:
+        rows = page.get("jobs") if is_object(page) else None
+        if not is_list(rows):
+            return FrozenList()
+        timings.extend(
+            timing for row in rows if (timing := job_timing(row)) is not None
+        )
+    return FrozenList(timings)
+
+
+def queue_summary(jobs: Sequence[JobTiming]) -> str:
+    if not jobs:
+        return "job queue times unavailable"
+    longest = max(jobs, key=lambda job: job.queued)
+    detail = ", ".join(f"{job.name} {job.queued:g}s" for job in jobs)
+    noun = "timed job" if len(jobs) == 1 else "timed jobs"
+    summary = (
+        f"{len(jobs)} {noun}, queue max {longest.queued:g}s ({longest.name})"
+    )
+    ends = [job.completed for job in jobs if job.completed is not None]
+    if len(ends) == len(jobs):
+        wall = max(ends) - min(job.created for job in jobs)
+        summary += f", total wall {wall.total_seconds():g}s"
+    return f"{summary}. Job queues: {detail}"
 
 
 def held(status: str) -> str | None:
