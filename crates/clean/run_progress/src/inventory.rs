@@ -20,7 +20,6 @@ pub struct Inventory {
     pub items_switched_on: Set<Item>,
     pub beams: Set<Beam>,
     pub beams_switched_on: Set<Beam>,
-    /// Current main energy belongs to Health; only its capacity is stored here.
     pub supplies: Supplies,
 }
 
