@@ -151,9 +151,9 @@ Production never holds one: `room_loading::content` builds the places empty and 
 steps the blocks (`blocks/missing-requests` stays the Unsupported boundary), and the replay
 baseline stores no State schema, so no receipt moves. The 1 to 32,767 bound leaves the model:
 the vector file's reader keeps it on a show's frames, a first wait and a wait. The importer
-keeps it on a show's frames (`crates/import/src/blocks.rs`); it reads a first wait unchecked, and
-that check comes with a later import round, which the root schedules. No content of the game is
-outside it (§The importer's scan).
+checks both a show's frames and the first wait (`crates/import/src/blocks.rs`). The native wait
+comes from the word at `$84:CE5B`, or one frame for a setup without an override. The instruction
+timer observations R1, R6 and R12 distinguish the native wait and its first show.
 
 ## The split of W2
 
@@ -274,10 +274,32 @@ refusing a cell some asker of which reads past its table's end (§The importer's
 | Fh, 7 (bombable) | BTS < 10h: `$94:936B` (touch) and `$94:A012` (hit), the same block's two PLMs, `$B62F` for 8..Fh → `Nothing` met as `Bomb`; BTS ≥ 80h → `Inert` (`$94:9348`, `$94:9FF4`: solid to her and her weapons, or air for type 7, with no spawn) |
 | 5, Dh | the reach, BTS signed |
 
-**Reactions.** The importer refuses a list with a `Show` of 0 or of 8000h and more frames (the
-original waits 65,536 frames, or reads the word as an instruction), and a bomb block's broken list
-whose first instruction isn't a queue sound (`$84:CF0C` skips three bytes for a bomb). None of the
-game's lists does.
+**Admission.** The first wait and every show hold are in 1..7FFFh. Zero first wait would
+take 65,536 decrements, and a show word at 8000h or above decodes as an instruction. Test first
+waits of 0, 1, 7FFFh and 8000h with invented source words. Preserve the leading sound check
+for a bomb block's broken list. A `Regrow` requires a whole look. Keep the source address
+map outside the program, including aliases for followed jumps.
+
+**Native import witness.** Call the Rust importer on the pinned player ROM and run the shared
+block model with the returned program for a regrowing crumble block. Use a constructed room
+and a marked cell. A downward touch allocates its place, then the starting frame spends
+the first wait's first frame. Carry that state across cuts until the sound and first show,
+then until regrow and free. The independent source walk sees ten events over 51 turns,
+counting the start as turn 1. The sound and first show land on turn 4. Regrow lands on turn
+50 and retirement on turn 51. Compare the complete written cell, ordered writes and draw
+looks, holds, sound and slot retirement against the source and the corresponding recorded
+edges R1, R6, R13 and R16. Use the model's normal frame entry point for the whole sequence.
+An empty or stationary program must differ. The witness requires the pinned ROM fixture.
+It owns the importer-to-model seam. The indexed `blocks/missing-requests` case continues
+to name the missing production request stream.
+
+**Look witness.** A source pattern header starts a line, with the direction and offset above.
+Emit one ordered write and look slot per level word. An invented pattern with an Across line
+and a Down line distinguishes retained grouping from one-cell lines. Compare baseline and
+replacement runs for equal written positions, line origins, directions, holds, signals, kinds
+and carried marks, with the two replacement looks changed. Reject a look for an absent slot.
+The constructed C-pattern-replaced-looks checks cell writes and the wait independently of
+the native ROM. No pack loader is needed for these checks.
 
 ## The importer's scan
 

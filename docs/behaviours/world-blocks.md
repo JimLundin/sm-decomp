@@ -40,7 +40,9 @@ catalogue, so this spec states the programs' step rules (`TheScriptsRun`, and th
 "The shared steps' cases"), and each later domain whose scripts are programs points to them. This
 replaces world_blocks' own script runner: the walk in `Running::advance` (`places.rs`), the
 script's step `Step` and the wait `Frames` with its bound `MOST_FRAMES` (`reactions.rs`), and the
-first step's index `FirstStep::index` (`rules.rs`). Nothing in `game`, `verify` or `data` changes.
+first step's index `FirstStep::index` (`rules.rs`). The importer supplies the same program rows
+to the block owner and to the native import witness. This replaces the duplicate step and
+pattern types in `data::blocks` and the flat pattern decoder in `import::blocks`.
 
 **Shared room cells.** [Shared checked ranges](../cleanroom/MECHANISMS.md#checked-ranges)
 describe the program counts. `DoorCells` and `SlopeCells` describe live room cells.
@@ -279,8 +281,8 @@ repeat with 1 left goes on without a count (`TheScriptsRun`).
 **The content's bound.** The model takes any hold of 1 to 65,535 frames. 1 to 32,767 frames is
 the bound of the blocks' content, for a show's frames and a first wait. The vector file's reader
 keeps it on both, refusing a wait, a first wait or a show's frames outside it, as the file's
-header says. The importer keeps it on a show's frames; its check of a first wait comes with a
-later import round.
+header says. The importer checks a show's frames and the first wait before admitting a
+reaction. A default first wait is one frame. The revealed script still waits one frame.
 
 A **pattern** is a list of lines, drawn in order. A line is a row of cells rightward (`Across`)
 or a column of cells downward (`Down`) from its first cell, an offset from the reaction's cell
@@ -311,10 +313,12 @@ answers her motion and how the steps run are rules: they are the arms below and 
 The family names the rules a reaction follows; it is the only part of a reaction the code
 decides on.
 
-A pack, which a player may load in place of the game's looks and sounds, may replace what a
-program's shows show, and nothing else of it: never its steps, its holds, its signals or the
-family's own steps. A blocks show's pattern also says what each of its cells becomes, which is
-gameplay; whether a pack may replace only a pattern's looks is an open question (§10).
+A block show has a write and a look for each cell. Its write gives what the cell becomes.
+A replacement look names an existing show, line and cell in that line. Replacements can change
+the picture and flip of any named slot. Each slot keeps the original write, offset and line
+direction. The program keeps the same steps, holds and signals. An absent replacement keeps the
+imported look. Each slot takes at most one replacement. An absent slot or duplicate
+replacement is refused.
 
 **The rules' rows.** What her touches and each hit ask of a family's blocks, and of the cells
 marked `Nothing` met as each family, is one row of the rules: six rows for the families and three
@@ -535,6 +539,8 @@ stands on no step; step 1 is the family's own step, not a show.
 - switch: none.
 - A pattern cell → the cell at the reaction's cell plus its offset takes the pattern's kind and look,
   and keeps its mark [C-pattern-1x2-air, C-pattern-2x1-regrow]
+- A show with replacement looks → use those looks for the cell writes and the draw, with the
+  same kinds, marks, written cells and wait [C-pattern-replaced-looks]
 - A pattern cell that becomes `BombBlock`, `ShotBlock` or `TouchBlock` → the cell becomes that
   reacting block, whatever it was, so a broken block's own cell comes back as the block its pattern
   names [C-pattern-2x1-regrow, C-pb-by-bomb, C-reveal-crumble-2x1]
@@ -1211,11 +1217,6 @@ the rule below, and the gaps record that no observation tells it from `Air`.
    this domain reports outside the room is refused, and game refuses her frame as typed
    Unsupported ([samus-movement](samus-movement.md)'s `TheRoomRefuses`; its gaps, 39); the
    integration's replay says whether a cached frame asks about one.
-4. A pack may replace what a program's shows show (§2, "The boundary between assets and the
-   spec"). A blocks show's pattern says both what each cell becomes, which is gameplay, and its
-   look. Whether a pack may replace a pattern's looks alone, keeping what its cells become, is
-   for the root to settle; this spec doesn't settle it.
-
 ## Source references
 
 - [clean/types/src/program.rs](../../crates/clean/types/src/program.rs)
