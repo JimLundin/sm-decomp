@@ -9,7 +9,7 @@ observation of the continuous run, with no new seed fed to the engine.
 
 | Vector | Movie cut | Record evidence and reporting authority |
 | --- | ---: | --- |
-| R-title | 271 | `any-power-on:271`: `0998` changes from 0 to 1 as [boot settles][boot]. |
+| R-title | 271 | `any-power-on:271`: `0998` changes from 0 to 1 as [boot settles][boot]. The title takes the first finished frame on that cut. |
 | R-file-select | 392 | `any-power-on:392`: `0998` changes from 1 to 4. File select's first work is 393. See the [title][title] and [file-select][file] notes. |
 | R-options | 464 | `any-power-on:464`: `0998` changes from 4 to 2. The first options frame is 465. See the [options notes][opts]. |
 | R-intro | 568 | `any-intro-0568:0`: `0998` is 1Eh and `1F51` is A395h, the intro's initial function. See the [opening join][intro]. |
