@@ -1,6 +1,7 @@
 # The flight to Zebes, decode and replay evidence
 
 Companion to the [behaviour spec](screens-zebes.md). Observer and integrator only.
+See [the shared plane decode](plane.decode.md) for the matrix and scroll comparison.
 
 ## Sources
 
