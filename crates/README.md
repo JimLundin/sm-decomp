@@ -72,7 +72,10 @@ observer in the engine, no SNES address literal in `game` or `app`, no `expect` 
 the engine, and no routine-label names). The Rust runner's lint unit runs the lints, and the
 `crate-rules` suite the crate rules.
 
-Two more suites read only what a change adds since `origin/main`.
+Three more suites read only what a change adds since `origin/main`.
+[`cargo checks clones BASE`](tools/src/bin/checks/clones.rs) refuses a run of at least 100 tokens
+that the engine's crates hold in more places than at the base, its names read as placeholders, so
+a copy with renamed fields counts. `cargo checks clones --list` prints the families main holds.
 [`cargo checks copies BASE`](tools/src/bin/checks/copies.rs) refuses a block of lines added to
 `game`, `data` or `app` that `verify` or `import` holds.
 [`cargo checks literals BASE`](tools/src/bin/checks/literals.rs) refuses a numeric literal added
