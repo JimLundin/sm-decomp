@@ -427,5 +427,19 @@ fn checked_ranges() -> TestResult {
     assert!(toml::from_str::<State>(&text.replace("protection = 0", "protection = 97")).is_err());
     assert!(toml::from_str::<State>(&text.replace("protection = 0", "protection = -1")).is_err());
     assert!(toml::from_str::<State>(&text.replace("protection = 0", "")).is_err());
+    let at_grant = toml::from_str::<State>(&text.replace("protection = 0", "protection = 96"))?;
+    assert_eq!(at_grant.protection, ProtectionFrames::HIT_GRANT);
+    assert!(toml::from_str::<State>(&text.replace("protection = 0", "protection = 256")).is_err());
+    assert_eq!(ProtectionFrames::ZERO.get(), 0);
+    assert_eq!(ProtectionFrames::HIT_GRANT.get(), 96);
+    Ok(())
+}
+
+#[test]
+fn a_frame_spent_without_protection_leaves_none() -> TestResult {
+    let state = independent_state(99, 0, Warning::Off)?;
+    let played = state.play_frame(Impact::Absent, &Rules::REFERENCE);
+    assert_eq!(played.protection_drawn, ProtectionFrames::ZERO);
+    assert_eq!(played.state.protection, ProtectionFrames::ZERO);
     Ok(())
 }

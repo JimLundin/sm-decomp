@@ -10,6 +10,7 @@
 
 use serde::{Deserialize, Serialize};
 use types::WholeEnergy;
+use types::bounded::Bounded;
 
 /// Spec: `LowEnergyWarning`. The reference warning threshold's whole-energy count.
 const REFERENCE_THRESHOLD_COUNT: u16 = 30;
@@ -122,50 +123,31 @@ pub enum Impact {
     },
 }
 
-/// Spec: `TailHit`, `ProtectionTime`. Remaining protection in active gameplay frames.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u8", into = "u8")]
-pub struct ProtectionFrames(u8);
+/// Spec: `TailHit`. The frames of protection a hit that lands grants, 96.
+const HIT_GRANT_FRAMES: u16 = 96;
+
+types::bounded_quantity! {
+    /// Spec: `TailHit`, `ProtectionTime`. Remaining protection in active gameplay frames, 0 to
+    /// 96, held as a byte. It is read from and written as its number, and a saved count above
+    /// the hit's grant fails to load.
+    pub struct ProtectionFrames(Bounded<u8, 0, HIT_GRANT_FRAMES>) as u8;
+}
 
 impl ProtectionFrames {
     /// No protection remains.
-    pub const ZERO: Self = Self(0);
+    pub const ZERO: Self = Self(Bounded::LOWEST);
     /// Spec: `TailHit`. A hit that lands grants 96 frames, whatever it is worth.
-    pub const HIT_GRANT: Self = Self(96);
+    pub const HIT_GRANT: Self = Self(Bounded::HIGHEST);
 
-    /// Constructs a remaining count in the admitted range 0..=96.
-    #[must_use]
-    pub const fn new(frames: u8) -> Option<Self> {
-        if frames <= Self::HIT_GRANT.0 {
-            Some(Self(frames))
-        } else {
-            None
-        }
-    }
-
-    /// The remaining count.
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
-
-    /// Spec: `ProtectionTime`. One frame less, with a floor of zero.
+    /// Spec: `ProtectionTime`. One frame less, with a floor of zero: a frame spent with no
+    /// protection left leaves none.
     const fn spent_one(self) -> Self {
-        Self(self.0.saturating_sub(1))
+        Self(self.0.saturating_predecessor())
     }
-}
 
-impl TryFrom<u8> for ProtectionFrames {
-    type Error = &'static str;
-
-    fn try_from(frames: u8) -> Result<Self, Self::Error> {
-        Self::new(frames).ok_or("protection exceeds 96 frames")
-    }
-}
-
-impl From<ProtectionFrames> for u8 {
-    fn from(frames: ProtectionFrames) -> Self {
-        frames.get()
+    /// Whether any protection remains.
+    const fn is_positive(self) -> bool {
+        self.0.predecessor().is_some()
     }
 }
 
@@ -298,7 +280,7 @@ impl State {
     /// with.
     const fn hit(self, impact: Impact) -> (EnergyAmount, ProtectionFrames) {
         match impact {
-            Impact::EligibleHit { worth } if self.protection.0 == 0 => {
+            Impact::EligibleHit { worth } if !self.protection.is_positive() => {
                 (self.energy.less_whole(worth), ProtectionFrames::HIT_GRANT)
             }
             Impact::EligibleHit { .. } | Impact::Absent => (self.energy, self.protection),
