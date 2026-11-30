@@ -6,11 +6,14 @@ F4 owns the scene after the station explosion blacks out. It holds the picture a
 through the cut that asks to load the Landing Site. Button presses never change the scene.
 
 The scene reads imported `ZebesScene` content, the player's subtitle selection, and permission
-to advance one finished frame from the scheduler (T1). The scheduler carries the destination context to the loader. E2 installs the scene's pages, E4 transforms the ship plane, and E1 draws the planet,
+to advance one finished frame from the scheduler (T1). The scheduler carries the destination
+context to the loader. E2 installs the scene's pages. E4 draws the ship plane from the scene's
+[shared transform](plane.md#planetransforms). E1 draws the planet,
 stars and label. The model chooses which drawing to show and when, and supplies its position,
 brightness and mosaic. R4 plays colour effects on request. The Loader (R2) and Samus's health
-owner receive the two events on the final cut. The current engine has no production owner for
-this flight.
+owner receive the two events on the final cut.
+
+Mechanisms: types::colour_effects, types::plane
 
 ## Values the scene carries
 
@@ -26,7 +29,7 @@ setup frame.
 | Fade wait | One frame or zero frames left | `GunshipAppears` |
 | Mosaic block size | Square width in screen pixels, 1 through 9 | `GunshipAppears`, `PlanetAppears`, output |
 | Mosaic clock | `QuarterBeat`, 0 through 3 finished frames since the previous beat, modulo 4 | `GunshipAppears`, `PlanetAppears` |
-| Ship plane pose | `PlanePose`, angle in 256ths of a turn increasing clockwise on screen, zoom in 256ths (256 is actual size), and two signed pixel scroll positions with fractions in 65,536ths | `ShipApproachesPlanet`, output to E4 |
+| Ship plane pose | `PlanePose`, the [shared pose](plane.md#values) | `ShipApproachesPlanet`, output to E4 |
 | Caption age | Frames elapsed since the planet appeared, from zero up to one less than the sum of the imported holds | `PlanetIsNamed` |
 | Placed pictures | The planet, star fields and currently shown caption pictures by content ID. Each has a signed pixel position in 65,536ths and an upward speed in 256ths of a pixel per frame | `PlanetAndStarsSlide`, output to E1 |
 | Hold | Whole frames left, 1 through 65,535 while in `Still` | `PlanetHolds` |
@@ -38,8 +41,10 @@ pose as current picture values, including while the ship plane is hidden. The fi
 retains `SpritesOnly` and the mosaic width as it blanks the display and clears the pose and
 pictures. Each finished frame publishes the resulting picture values. Page installations,
 palette-effect requests and the two hand-off outputs occur only on their specified cuts.
-The shared E4 plane rule takes the pose, uses the imported origin, and gives the matrix and
-integer scroll, rounding toward the lower whole pixel. E1 uses the whole-pixel anchors, with
+Each finished frame publishes a `PlaneTransform` from its resulting pose and the imported
+ship origin as a separate `PixelPoint`. This applies to all drawing selections, including
+the final blank. A borrowed lag cut holds the last publication. E1 uses the whole-pixel
+anchors, with
 the planet first, then the star fields in their imported compositing order, then English and
 Japanese caption pictures. Changing an anchor leaves the compositing order intact. E1 handles clipping and the tile art's priorities.
 
@@ -127,7 +132,8 @@ picture and colour references before play. Language choice changes the subtitle'
 - kind: mechanic.
 - summary: the ship drifts right, banks left and then recedes as it drifts left.
 - params: a shift along y of +1/8 px per frame. A shift along x of −1/2 px per frame while
-  `Rightward` or `Banking`, +1/8 px per frame while `Leftward`. Each row tests the zoom
+  `Rightward` or `Banking`, +1/8 px per frame while `Leftward`. Each increase holds zoom at 32,767 if
+  it would go higher. Each row tests the zoom
   before the increment, and banking tests x after its drift.
 - switch: Fixed.
 - `Rightward`, zoom below 1,152 → drift and add 4 to zoom [R-right].
