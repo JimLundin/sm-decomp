@@ -1,6 +1,6 @@
 # The baby's discovery
 
-Mechanisms: none
+Mechanisms: types::program
 
 In the second played scene of the intro, Samus approaches an egg. It rocks, cracks and scatters
 shell fragments. The baby rises through the shell, sheds droplets and floats in place. Then it
@@ -85,15 +85,19 @@ the release has already happened.
 
 - kind: mechanic.
 - summary: the egg waits for Samus, then rocks and opens.
-- params: Samus's approach threshold is x 169 px.
+- params: Samus's approach threshold is x 169 px. The hatch program is an imported sequence
+  of picture shows with frame holds, followed by End. It uses the shared
+  [program rules](world-blocks.md#thescriptsrun).
 - switch: Fixed.
 - Absent, on `StartDiscovery` → place egg and baby at `Home`, set the egg waiting and the baby inside,
   clear the encounter's motion, and set `SceneFirst`. Pictures begin on the first finished
   frame after placement, which may be the completion of the same game frame [R-placement, C-start].
 - Waiting, Samus's x at least 169 → show the closed picture [R-first-draw, C-boundary].
-- Waiting, Samus's x below 169 → enter hatching at age zero and show its first picture [R-trigger, C-trigger].
-- Hatching, a further finished frame before the animation's end → advance one age and show the
-  picture whose hold includes it [C-next-picture].
+- Waiting, Samus's x below 169 → start the hatch program and show its first picture on this
+  cut. The first picture has age zero [R-trigger, C-trigger].
+- Hatching on a further finished frame → run the hatch program once. Include the active
+  picture for its whole hold [C-next-picture]. Scatter and release keep their own timing
+  relative to the first hatch picture [R-break, R-release].
 - checked: oracle; constructed.
 
 ### ShellScatters
@@ -143,20 +147,23 @@ the release has already happened.
   keeps flying and counts the applied step. At `y >= 168` it enters splash at the
   resulting position, drops its flight age and shows the first splash picture at age zero
   [R-slime-flight, R-impact, C-impact].
-- Splash at its stopped place → show its successive pictures for their imported holds.
-  Remove it before draw on the frame its final hold expires [R-splash, R-splash-end, C-splash-end].
+- Splash at its stopped place → run its imported picture program. Its rows are picture shows
+  with frame holds and End. Remove the droplet before draw on the cut when the program ends
+  [R-splash, R-splash-end, C-splash-end].
 - checked: oracle; constructed.
 
 ### BabyPulses
 
 - kind: mechanic.
 - summary: the baby's shape cycles through its pulse, even behind the egg.
-- params: the imported baby picture sequence and its holds.
+- params: the imported baby pulse program. Its picture shows hold for their frame counts.
+  After the final picture, the program goes back to its first show.
 - switch: Fixed.
 - Baby placed and taking its first finished frame → show the first picture at pulse age zero
   [R-first-draw, C-first-pulse].
-- Baby still present on a later finished frame → advance pulse age by one modulo the cycle
-  length and show the picture whose hold includes that age [R-pulse, C-pulse-advance, C-pulse-loop].
+- Baby still present on a later finished frame → run the pulse program once and keep its
+  current show. The wrap begins the first show on the same cut that the final hold expires
+  [R-pulse, C-pulse-advance, C-pulse-loop].
 - checked: oracle; constructed.
 
 ### BabyFollows
@@ -185,7 +192,7 @@ the release has already happened.
 - summary: the hatch calls for the next page, then the room's figures disappear into the dissolve.
 - params: the imported hatch duration and the intro's finish signal.
 - switch: Fixed.
-- Hatch animation's last hold ends → enter spent, show the spent picture and send
+- Hatch program ends → enter spent, show the spent picture and send
   `ReadyForPageThree` on that cut. The baby and room retain their normal turns [R-page-cue, C-page-cue].
 - Spent before `FinishDiscovery` → keep showing the spent picture without sending the cue
   again. The baby continues its pulse and movement [R-return-start, R-before-hide, C-spent].
