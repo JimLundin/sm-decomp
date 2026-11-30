@@ -25,6 +25,8 @@ fades remain outside this scope.
 
 ## Memory and boundary
 
+The haze model owns the following quantities in its `HazeState`.
+
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
 | colour | one of red, green and blue, `HazeColour` | HazeBrightens, display |
