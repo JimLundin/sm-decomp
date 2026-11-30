@@ -3,7 +3,6 @@
 
 use data::dma::{OAM_BUFFER, PALETTE_BUFFER};
 use data::pose::tiles::{Graphics, GraphicsRef, SamusTiles, TileDefinitionId};
-use data::video::OAM_BYTES;
 
 use crate::state::video::{
     BBusRegister, BusAddress, CGRAM_COLOURS, DmaChannel, DmaControl, Mode7, Scroll, StandingStrips,
@@ -16,6 +15,8 @@ const VRAM_ADDRESS_MASK: usize = VRAM_WORDS - 1;
 /// Samus's tiles' VRAM destinations: each half's part 1, then its part 2 (`$80:9376`).
 const SAMUS_TOP_TILES: [VramWord; 2] = [VramWord(0x6000), VramWord(0x6100)];
 const SAMUS_BOTTOM_TILES: [VramWord; 2] = [VramWord(0x6080), VramWord(0x6180)];
+/// Bytes of object attribute memory: 512 of the low table, then 32 of the high table.
+const OAM_BYTES: usize = 544;
 /// The DMA channel OAM goes through (`$80:933A`).
 const OAM_CHANNEL: usize = 0;
 /// The DMA channel CGRAM, Samus's tiles and the VRAM write table go through (`$80:933A`,

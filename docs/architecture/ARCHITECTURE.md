@@ -47,7 +47,7 @@ A scoped entry does not imply boot, general actor dispatch, room loading or CPU 
 | D14 | AI concrete per species until two share a shape; bosses as data-driven phase tables | P16, P15 | 7 |
 | D15 | Content decoded at load; dense IDs inside, stable keys outside; overlays | P1, P7, K1 | 8 |
 | D16 | Intents are the model's primary output; one encoder makes the exact output | P18, K4 | 9 |
-| D17 | A CPU line compositor writing PPU-domain pixels; `wgpu` presents | P12, P14 | 9 |
+| D17 | A CPU line compositor writing PPU-domain pixels; `wgpu` presents. The compositor returns with its first caller | P12, P14 | 9 |
 | D18 | Sound: protocol and driver model in the Session; synthesis in `runtime` | P18, P4 | 9 |
 | D19 | Profiles: Reference, Gameplay (resolved `Rules`), Timing source, Presentation, Input | P17, P4 | 10 |
 | D20 | The oracle contract: one record per video frame, cut at each NMI return | P5, P12 | 11 |
@@ -154,9 +154,9 @@ the sender service, whether the service runs, and the music turns) is a borrowed
 audio owner's frame, like a lag cut, until T1 models the CPU's frame timing and the audio
 clock. Required missing timing remains unsupported.
 
-The compositor takes a separate `DisplayFrame` with line-1 registers, writes ordered by their
-first visible line, overscan and field parity, plus `VideoMemory`. No production path assembles
-that compositor input yet.
+No production path composes a picture yet. The line compositor, with no caller, was removed
+and stays readable at `dfebc11d2`; it returns with D17's window, reading game's `Video` through
+one converter in `app`.
 
 ## 7. Actors, slots and the interpreter
 
@@ -179,9 +179,8 @@ its plan declares: actual model receipts and selected exact encodings. Motion, s
 contacts, travel and intents can be compared without pixels. The scoped HUD entry returns
 semantic events; delivery of item switches and click requests has no production path yet.
 
-`runtime` composes immutable display records into pictures, and presentation feeds no gameplay
-State back. Compositing independently admitted records proves the compositor, not production
-generation. D17 describes the window presentation target.
+Presentation will compose immutable display records into pictures and feed no gameplay State
+back. D17 describes the window presentation target.
 
 **Sound.** `Scope::Audio` holds the complete `audio_transport::State`: the three senders and
 their queues, the request lines, each group's audio side and the song. `ProductionContent::Audio`

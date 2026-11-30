@@ -8,7 +8,6 @@ version = "0.1.0"
 dependencies = [
  "data",
  "game",
- "runtime",
 ]
 
 [[package]]
@@ -253,13 +252,6 @@ dependencies = [
  "toml",
  "types",
  "vector_file",
-]
-
-[[package]]
-name = "runtime"
-version = "0.1.0"
-dependencies = [
- "data",
 ]
 
 [[package]]
@@ -590,7 +582,6 @@ name = "tools"
 version = "0.1.0"
 dependencies = [
  "oracle",
- "runtime",
  "rustc-demangle",
  "serde",
  "toml",
@@ -632,7 +623,6 @@ dependencies = [
  "interface_hud",
  "oracle_record",
  "run_progress",
- "runtime",
  "samus_appearance",
  "samus_health",
  "samus_intro_turns",

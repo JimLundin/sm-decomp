@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-const ENGINE: [&str; 4] = ["data", "game", "runtime", "app"];
-const ADDRESSED: [&str; 3] = ["game", "runtime", "app"];
+const ENGINE: [&str; 3] = ["data", "game", "app"];
+const ADDRESSED: [&str; 2] = ["game", "app"];
 const CRATES_IO: &str = "registry+https://github.com/rust-lang/crates.io-index";
 
 struct Rule {
