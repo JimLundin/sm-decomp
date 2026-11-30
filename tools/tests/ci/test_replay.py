@@ -6,6 +6,7 @@ import pytest
 from ordered import FrozenList
 
 from sm_tools.ci.core.replay import shards
+from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
 from sm_tools.ci.shell import check_replay_transition
 from sm_tools.ci.shell.replay import run_baseline, run_case
 
@@ -50,18 +51,6 @@ sys.exit(87)
 """
 TRANSITION = FrozenList(("transition",))
 CHECK = FrozenList(("tools", "replay", "check", "scenarios/replay/index.toml"))
-INPUTS = FrozenList((
-    "--baseline",
-    "scenarios/replay/baseline.toml",
-    "--cache",
-    "recorded-cache",
-    "--rom",
-    "player-rom",
-    "--native",
-    "recorded-native",
-    "--bundle",
-    "",
-))
 MERGE = FrozenList((
     "tools",
     "replay",
@@ -74,6 +63,21 @@ MERGE = FrozenList((
 CASE = "blocks/missing-requests"
 
 
+def inputs(root: Path) -> FrozenList[str]:
+    return FrozenList((
+        "--baseline",
+        "scenarios/replay/baseline.toml",
+        "--cache",
+        str(root / "recorded-cache"),
+        "--rom",
+        "player-rom",
+        "--native",
+        "recorded-native",
+        "--bundle",
+        "",
+    ))
+
+
 def fakes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, transition_status: int = 0
 ) -> Path:
@@ -83,11 +87,12 @@ def fakes(
         fake.chmod(0o755)
     log = tmp_path / "calls"
     log.touch()
+    _ = (tmp_path / INSTALLED).write_text(stamp(PINS), encoding="utf-8")
     monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
     for name, value in (
         ("SM_TOOLS", str(tmp_path / "tools")),
         ("FAKE_LOG", str(log)),
-        ("SM_CACHE", "recorded-cache"),
+        ("SM_CACHE", str(tmp_path / "recorded-cache")),
         ("SM_ROM", "player-rom"),
         ("SM_AUDIO_NATIVE", "recorded-native"),
         ("FAKE_CASES", "77"),
@@ -116,7 +121,10 @@ def test_checks_one_case_after_the_transition_claims(
 ) -> None:
     log = fakes(tmp_path, monkeypatch)
     assert run_case(CASE, FrozenList[str]()) == 0
-    assert calls(log) == (TRANSITION, (*CHECK, "--case", CASE, *INPUTS))
+    assert calls(log) == (
+        TRANSITION,
+        (*CHECK, "--case", CASE, *inputs(tmp_path)),
+    )
 
 
 def test_propagates_the_check_status(
@@ -148,15 +156,41 @@ def test_merges_every_shard_after_one_transition_check(
     checks = [call for call in made if call[:3] == CHECK[:3]]
     shards = sorted(call[call.index("--shard") + 1] for call in checks)
     assert shards == ["0/3", "1/3", "2/3"]
+    arguments = inputs(tmp_path)
     for call in checks:
-        assert call[: len(CHECK) + 1 + len(INPUTS)] == (
+        assert call[: len(CHECK) + 1 + len(arguments)] == (
             *CHECK,
             "--all",
-            *INPUTS,
+            *arguments,
         )
     merges = [call for call in made if call[:3] == MERGE[:3]]
     assert len(merges) == 1
     assert merges[0][: merges[0].index("--receipt")] == MERGE
+
+
+@pytest.mark.parametrize(
+    ("cached", "stamped", "status"),
+    [(False, None, 2), (True, None, 3), (True, "asset_sha256 = 'old'\n", 3)],
+)
+def test_baseline_refuses_missing_or_stale_cache_before_running(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    cached: bool,
+    stamped: str | None,
+    status: int,
+) -> None:
+    log = fakes(tmp_path, monkeypatch)
+    if not cached:
+        monkeypatch.delenv("SM_CACHE")
+    if stamped is None:
+        (tmp_path / INSTALLED).unlink()
+    else:
+        _ = (tmp_path / INSTALLED).write_text(stamped, encoding="utf-8")
+    receipt = tmp_path / "receipt"
+    assert run_baseline(str(receipt)) == status
+    assert calls(log) == ()
+    assert not receipt.exists()
 
 
 def test_a_failed_shard_fails_before_merging(

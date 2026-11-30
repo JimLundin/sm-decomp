@@ -5,6 +5,7 @@ import lzma
 import os
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 from pathlib import Path
@@ -185,7 +186,7 @@ def fetch(
 def stamped(destination: Path) -> str | None:
     try:
         return (destination / INSTALLED).read_text(encoding="utf-8")
-    except OSError:
+    except OSError, UnicodeError:
         return None
 
 
@@ -200,6 +201,15 @@ def check(destination: Path, pins: Pins = PINS) -> int:
     return 0
 
 
+def check_cache(cache: str | None, root: Path) -> int:
+    if not cache:
+        print(
+            "SM_CACHE is required; run through replay-data run", file=sys.stderr
+        )
+        return 2
+    return check((root / cache).parent)
+
+
 def installed() -> Path:
     chosen = os.environ.get("SM_REPLAY_DATA")
     return Path(chosen) if chosen else scratch() / "collab/replay-data/current"
@@ -207,14 +217,15 @@ def installed() -> Path:
 
 def run_witnessed(command: Sequence[str], pins: Pins = PINS) -> int:
     destination = installed()
-    if refusal := current(destination, pins):
+    resolved = destination.resolve()
+    if refusal := stale(str(destination), stamped(resolved), pins):
         print(refusal)
         return 3
-    if not (destination / ROM_LINK).is_file():
+    if not (resolved / ROM_LINK).is_file():
         print(no_rom(str(destination)))
         return 3
     with tempfile.TemporaryDirectory(prefix="receipts.") as receipts:
-        found = witness(destination.resolve(), Path.cwd(), Path(receipts))
+        found = witness(resolved, Path.cwd(), Path(receipts))
         done = subprocess.run(command, env=os.environ | found, check=False)
     return done.returncode
 

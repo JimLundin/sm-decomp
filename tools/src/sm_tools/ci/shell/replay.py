@@ -19,6 +19,7 @@ from sm_tools.ci.core.replay import (
     shards,
 )
 from sm_tools.ci.shell import check_replay_transition
+from sm_tools.ci.shell.replay_data import check_cache
 
 
 def transition() -> int:
@@ -43,6 +44,8 @@ def reported(logs: Path, label: str, process: subprocess.Popen[bytes]) -> int:
 
 
 def run_baseline(receipt: str) -> int:
+    if status := check_cache(os.environ.get("SM_CACHE"), Path.cwd()):
+        return status
     if missing := missing_input(os.environ):
         print(missing, file=sys.stderr)
         return 2

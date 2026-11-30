@@ -13,6 +13,7 @@ from pathlib import Path, PurePosixPath
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
+from sm_tools.ci.shell.replay_data import check_cache
 from sm_tools.faults.core.check_mutants import (
     ADAPTERS,
     BASELINE,
@@ -444,6 +445,10 @@ def parser() -> argparse.ArgumentParser:
 
 def run(arguments: Sequence[str], root: Path) -> int:
     parsed = parser().parse_args(arguments, namespace=Arguments())
+    if parsed.command in {None, "selectable"} and (
+        status := check_cache(os.environ.get("SM_CACHE"), root)
+    ):
+        return status
     raw = (root / MANIFEST).read_bytes()
     loaded = manifest(raw.decode())
     known = coverage_inputs(root)
