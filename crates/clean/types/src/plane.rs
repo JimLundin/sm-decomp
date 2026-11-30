@@ -9,7 +9,6 @@ const HALF_TURN: u8 = 128;
 const RATIO_ONE: u16 = 256;
 const MAX_ZOOM: u16 = 32_767;
 
-/// Sine in 256ths, truncated toward zero, from square to a quarter turn inclusive.
 const QUARTER_SINE: [i16; 65] = [
     0, 6, 12, 18, 25, 31, 37, 43, 49, 56, 62, 68, 74, 80, 86, 92, 97, 103, 109, 115, 120, 126, 131,
     136, 142, 147, 152, 157, 162, 167, 171, 176, 181, 185, 189, 193, 197, 201, 205, 209, 212, 216,
@@ -17,7 +16,6 @@ const QUARTER_SINE: [i16; 65] = [
     255, 255, 255, 256,
 ];
 
-/// A clockwise angle in 256ths of a turn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlaneAngle(pub u8);
 
@@ -60,7 +58,6 @@ impl PlaneAngle {
 }
 
 bounded_quantity! {
-    /// Plane size in 256ths, with checked construction and restoration.
     pub struct PlaneZoom(Bounded<u16, 0, MAX_ZOOM>) as u16;
 }
 
@@ -108,7 +105,6 @@ impl PlanePose {
         }
     }
 
-    /// Floors each signed 16.16 coordinate, including negative fractions.
     #[must_use]
     pub const fn whole_pixels(self) -> Pair<i16> {
         Pair {
@@ -118,21 +114,18 @@ impl PlanePose {
     }
 }
 
-/// Converts a signed whole-pixel coordinate to 16.16 with zero fraction.
 #[must_use]
 pub const fn fixed_at(pixel: i16) -> Fixed {
     let [high, low] = pixel.to_be_bytes();
     num::Wrapping(u32::from_be_bytes([high, low, 0, 0]))
 }
 
-/// Floors a signed 16.16 coordinate to whole pixels.
 #[must_use]
 pub const fn whole_pixel(position: Fixed) -> i16 {
     let [high, low, ..] = position.0.to_be_bytes();
     i16::from_be_bytes([high, low])
 }
 
-/// The four signed coefficients of the plane matrix, in 256ths.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlaneMatrix {
     pub a: i16,
@@ -147,7 +140,6 @@ pub struct PlaneTransform {
     pub scroll: Pair<i16>,
 }
 
-/// Scales the ratios by zoom and floors before negating the off-diagonal coefficient.
 #[must_use]
 pub const fn transform(pose: PlanePose) -> PlaneTransform {
     let along = scaled(pose.angle.cosine(), pose.zoom);

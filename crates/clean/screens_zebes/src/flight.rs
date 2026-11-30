@@ -7,7 +7,6 @@ use crate::{approach, caption, handoff, hold, reveal, slide};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameAdvance<'a> {
     Finished,
-    /// Holds the caller's last publication without advancing the scene.
     BorrowedLag(&'a PublishedPicture),
 }
 

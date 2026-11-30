@@ -17,17 +17,13 @@ pub enum RandomDraws {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FlightView {
-    /// Draw the gunship plane with sprites.
     GunshipPlane,
-    /// Draw the tiled station picture with sprites.
     StationTiles,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlaneOverflow {
-    /// Samples outside the gunship picture are transparent.
     Transparent,
-    /// No plane overflow selection is active in the tiled view.
     Cleared,
 }
 
@@ -68,7 +64,6 @@ pub struct FrameReport {
     pub done: bool,
 }
 
-/// Finishes one flight frame. A borrowed cut keeps the previous report without stepping.
 pub fn step(state: &mut State, scene: &Scene, music: MusicQueue, rules: Rules) -> FrameReport {
     let random_draws = random_draws(state.stage);
     alternate(&mut state.sprites);
