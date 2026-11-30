@@ -4226,7 +4226,7 @@ cells = [
   { at = [7, 0], shape = 5, flip = "xy" },
   { at = [16, 17], shape = 32, flip = "" },
   { at = [20, 25], shape = 32, flip = "" },
-  { at = [3, 67], shape = 32, flip = "xy" },
+  { at = [3, 67], shape = 32, flip = "y" },
 ]
 asks = [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [6, 0], [7, 0]]
 geometry = [
